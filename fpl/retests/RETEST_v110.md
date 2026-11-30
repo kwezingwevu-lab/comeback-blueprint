@@ -1355,3 +1355,51 @@ The manager sent four more screenshots (taken at about 16:46Z, read at about 18:
       - The Chips tab's dated steps show only while the solved plan stands.
       - smoke_wk's deadline check is restated for the dated form.
       - Five tautological or weak checks are now rules with mutations.
+- **Round 4, the manager's fourth ask (from about 11:00Z): the Draft full assault first; Classic only after 21:00 SAST.**
+
+  His asks were:
+  - "Best possible draft squad for a full on assault to score the maximum points";
+  - "Juxtapose taking wildcard 1 now vs before gw19 deadline … full season points impact";
+  - "Provide estimated remaining time".
+
+  His instruction on the plan was "Prioritise draft. Only refresh and update classic after 9pm SAST". His answers:
+  - Wildcard: show both, he decides. The plan of record stays GW19.
+  - Draft: free agents, plus trade asks listed apart.
+
+  - **Draft, built and shipped in the afternoon (E-217).** pipeline/draft_assault.cjs writes PRE.draftAssault. df-assault is now the Draft tab's primary panel, and df-claims comes second, one tap away.
+  - **On the 11:05Z Draft block (scratch, not committed):**
+    - Tonight: claim Mbeumo, drop Anderson. Yoh-Nited is 1st of 8 in the waiver order, so the claim lands in the model (land 100%).
+    - The fifteen: Roefs, Tzolakis; Hill, N.Williams, Murillo, Mukiele, Silva; Janelt, Gomez, Mbeumo, Cunha, McAtee; N.Jackson, McBurnie, Isidor.
+
+    | Draft points | As is | The fifteen | With the weekly plan |
+    |---|---|---|---|
+    | GW13–18 | 268.9 | 275.7 | 277.9 |
+    | To GW20 | 360.4 | 369.5 | 371.3 |
+
+    The best look-ahead was 4 weeks. The weekly plan:
+    - GW13 (after tonight's waivers): Manzambi for Janelt;
+    - GW14: Branthwaite for N.Williams;
+    - GW16: Schade for Manzambi, and Elvedi for Branthwaite;
+    - GW19: Affengruber for Elvedi, and Sels for Tzolakis;
+    - GW20: O'Shea for Mukiele.
+    The weekly gain on top of the fifteen is +1.8 to GW20, within the model's error; the claim is the lever.
+
+    December head-to-heads, today's roster against the assault:
+
+    | Week | Opponent | Win now | Win with the assault |
+    |---|---|---|---|
+    | GW13 | Isak at this game | 81% | 82% |
+    | GW14 | Muggles & Wizards | 60% | 70% |
+    | GW15 | Thabz Appeal | 57% | 60% |
+    | GW16 | Penderentials FC | 55% | 54% |
+    | GW17 | Sizobona Phambili FC | 49% | 53% |
+    | GW18 | Unique Stars | 68% | 73% |
+
+    Expected wins go from 3.7 to 3.9. League to GW20: first 0% before and after; top three 3% to 4%.
+
+    Trade asks (never counted):
+    - E.Le Fée from Isak at this game, for Gomez or McAtee;
+    - Vuskovic from Penderentials FC, for N.Williams;
+    - Rice from Thabz Appeal, for McAtee;
+    - Calafiori from Muggles & Wizards, for Mukiele.
+  - **Tests.** Components passed 385/385 on the committed block, with the D3 first paint restated and 11 E-217 rules with three mutations. On the 11:05Z block every Draft rule passed; its Classic plan was not re-solved, so the Classic rules were not run there. A 390px Draft screenshot was read by eye: 124 words on first paint, no overflow, no page errors. One copy fix came from it. The weekly lines said "claim" for every week; GW13's line is now "after tonight's waivers, sign", and the note says later weeks go in as a claim or a signing.

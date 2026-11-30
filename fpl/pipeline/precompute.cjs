@@ -10,7 +10,7 @@
  *   layer (src/mc_analysis.js), so the same searches run here, once per build, and the app reads their results
  *   from the PRECOMPUTED block (CONTRACT §2) as `PRE`. Every search can still be re-run in the page on `props.mc.E`.
  *
- * WHAT IT WRITES — { at, hash, claims, trades, transfers, classicSim, h2h, review, draftMoves, changes }
+ * WHAT IT WRITES — { at, hash, claims, trades, transfers, classicSim, h2h, review, draftMoves, changes, december, season, draftAssault }
  *   hash        the export hash of data/mc_data.json (pipeline/export.js buildInput): the data this was computed on.
  *   claims      buildDraftSheet(M, MC, PLAN.draft.pairs, { mc: true, fitOnly: true }) — the Draft claims sheet in
  *               lodging order with the Monte Carlo orderings; no flagged player lodged, the held pairs in .held.
@@ -104,7 +104,12 @@ function compute() {
       season = { from: SS.from, to: SS.to, proven: SS.proven, delta: SS.delta, paths };
     } else season = { ok: false, why: SS.hash !== hash ? "solved on other data (" + SS.hash + ")" : "solved for another plan on this data (" + SS.planKey + ", this plan " + pk + ")" };
   }
-  const payload = { hash, claims, trades, transfers, classicSim, h2h, review, draftMoves, changes: CHANGES, december, season };
+  /* The Draft full assault (pipeline/draft_assault.cjs, the manager's ask of 30 Nov 2026): the best fifteen, the month's weekly
+     signings, the trade asks apart, and the month's head-to-heads on today's roster and the assault's. Draft only. */
+  let draftAssault = null;
+  try { draftAssault = require(path.join(ROOT, "pipeline", "draft_assault.cjs")).draftAssault(M, MC, PLAN, { claims, trades }, AN); }
+  catch (e) { draftAssault = { ok: false, why: String(e && e.message || e) }; }
+  const payload = { hash, claims, trades, transfers, classicSim, h2h, review, draftMoves, changes: CHANGES, december, season, draftAssault };
 
   /* The WEEKLY block lodges the same sheet: same call, same plan. Compared by Draft code, as the block writes it. */
   let weeklyNote = "";

@@ -1,5 +1,5 @@
 {
- "at": "2026-11-30T10:27:13.890Z",
+ "at": "2026-11-30T11:37:11.150Z",
  "hash": "d124125fa8a15576",
  "claims": {
   "game": "draft",
@@ -1996,5 +1996,457 @@
    "expectedWins": 0.6
   }
  },
- "season": null
+ "season": null,
+ "draftAssault": {
+  "ok": true,
+  "game": "draft",
+  "gw": 12,
+  "monthEnd": 12,
+  "month": "November",
+  "dEnd": 20,
+  "me": "Yoh-Nited",
+  "waiversProcessed": true,
+  "waiverOrder": [
+   "Unique Stars",
+   "Yoh-Nited",
+   "Isak at this game",
+   "Thabz Appeal",
+   "Sizobona Phambili FC",
+   "Saka Potatoes",
+   "Penderentials FC",
+   "Muggles & Wizards"
+  ],
+  "place": {
+   "run": 13,
+   "min": 1,
+   "max": 3,
+   "of": 8,
+   "after": 12,
+   "known": false
+  },
+  "best": {
+   "roster": [
+    529,
+    295,
+    533,
+    98,
+    428,
+    481,
+    486,
+    553,
+    60,
+    572,
+    566,
+    127,
+    166,
+    472,
+    469
+   ],
+   "moves": [
+    {
+     "add": 469,
+     "drop": 650,
+     "pos": 2,
+     "how": "free",
+     "when": "sign",
+     "from": 12,
+     "land": null,
+     "fit": true
+    },
+    {
+     "add": 481,
+     "drop": 455,
+     "pos": 3,
+     "how": "free",
+     "when": "sign",
+     "from": 12,
+     "land": null,
+     "fit": true
+    },
+    {
+     "add": 529,
+     "drop": 2,
+     "pos": 1,
+     "how": "free",
+     "when": "sign",
+     "from": 12,
+     "land": null,
+     "fit": true
+    }
+   ],
+   "held": [],
+   "solved": [
+    60,
+    98,
+    127,
+    166,
+    295,
+    428,
+    469,
+    472,
+    481,
+    486,
+    529,
+    533,
+    553,
+    566,
+    572
+   ]
+  },
+  "weekly": [
+   {
+    "gw": 12,
+    "moves": [],
+    "xi": 46.6
+   },
+   {
+    "gw": 13,
+    "moves": [],
+    "xi": 44.1
+   },
+   {
+    "gw": 14,
+    "moves": [],
+    "xi": 46.6
+   },
+   {
+    "gw": 15,
+    "moves": [],
+    "xi": 43.6
+   },
+   {
+    "gw": 16,
+    "moves": [],
+    "xi": 49
+   },
+   {
+    "gw": 17,
+    "moves": [],
+    "xi": 43.1
+   },
+   {
+    "gw": 18,
+    "moves": [],
+    "xi": 43.8
+   },
+   {
+    "gw": 19,
+    "moves": [
+     {
+      "add": 467,
+      "drop": 572,
+      "gain": 0.308,
+      "how": "waiver"
+     }
+    ],
+    "xi": 48.2
+   },
+   {
+    "gw": 20,
+    "moves": [
+     {
+      "add": 230,
+      "drop": 533,
+      "gain": 0.737,
+      "how": "free"
+     },
+     {
+      "add": 619,
+      "drop": 98,
+      "gain": 0.289,
+      "how": "free"
+     }
+    ],
+    "xi": 45.4
+   }
+  ],
+  "lookahead": 9,
+  "lookaheads": [
+   {
+    "L": 1,
+    "total": 406.4,
+    "moves": 13
+   },
+   {
+    "L": 2,
+    "total": 406.5,
+    "moves": 8
+   },
+   {
+    "L": 3,
+    "total": 409.1,
+    "moves": 7
+   },
+   {
+    "L": 4,
+    "total": 409.3,
+    "moves": 7
+   },
+   {
+    "L": 5,
+    "total": 409.3,
+    "moves": 4
+   },
+   {
+    "L": 6,
+    "total": 409.2,
+    "moves": 4
+   },
+   {
+    "L": 9,
+    "total": 410.4,
+    "moves": 3
+   }
+  ],
+  "rosterAt": {
+   "12": [
+    529,
+    295,
+    533,
+    98,
+    428,
+    481,
+    486,
+    553,
+    60,
+    572,
+    566,
+    127,
+    166,
+    472,
+    469
+   ],
+   "13": [
+    529,
+    295,
+    533,
+    98,
+    428,
+    481,
+    486,
+    553,
+    60,
+    572,
+    566,
+    127,
+    166,
+    472,
+    469
+   ],
+   "14": [
+    529,
+    295,
+    533,
+    98,
+    428,
+    481,
+    486,
+    553,
+    60,
+    572,
+    566,
+    127,
+    166,
+    472,
+    469
+   ],
+   "15": [
+    529,
+    295,
+    533,
+    98,
+    428,
+    481,
+    486,
+    553,
+    60,
+    572,
+    566,
+    127,
+    166,
+    472,
+    469
+   ],
+   "16": [
+    529,
+    295,
+    533,
+    98,
+    428,
+    481,
+    486,
+    553,
+    60,
+    572,
+    566,
+    127,
+    166,
+    472,
+    469
+   ],
+   "17": [
+    529,
+    295,
+    533,
+    98,
+    428,
+    481,
+    486,
+    553,
+    60,
+    572,
+    566,
+    127,
+    166,
+    472,
+    469
+   ],
+   "18": [
+    529,
+    295,
+    533,
+    98,
+    428,
+    481,
+    486,
+    553,
+    60,
+    572,
+    566,
+    127,
+    166,
+    472,
+    469
+   ],
+   "19": [
+    529,
+    295,
+    533,
+    98,
+    428,
+    481,
+    486,
+    553,
+    60,
+    467,
+    566,
+    127,
+    166,
+    472,
+    469
+   ],
+   "20": [
+    529,
+    295,
+    230,
+    619,
+    428,
+    481,
+    486,
+    553,
+    60,
+    467,
+    566,
+    127,
+    166,
+    472,
+    469
+   ]
+  },
+  "rivalTaken": [],
+  "end": [
+   529,
+   295,
+   230,
+   619,
+   428,
+   481,
+   486,
+   553,
+   60,
+   467,
+   566,
+   127,
+   166,
+   472,
+   469
+  ],
+  "trades": [
+   {
+    "rival": "Sizobona Phambili FC",
+    "get": 350,
+    "give": 2,
+    "mine": 2.997,
+    "theirs": -2.469
+   },
+   {
+    "rival": "Thabz Appeal",
+    "get": 330,
+    "give": 650,
+    "mine": 2.709,
+    "theirs": -1.488
+   },
+   {
+    "rival": "Sizobona Phambili FC",
+    "get": 67,
+    "give": 428,
+    "mine": 2.613,
+    "theirs": -2.416
+   },
+   {
+    "rival": "Sizobona Phambili FC",
+    "get": 350,
+    "give": 572,
+    "mine": 2.483,
+    "theirs": -0.981
+   },
+   {
+    "rival": "Muggles & Wizards",
+    "get": 366,
+    "give": 486,
+    "mine": 2.458,
+    "theirs": -2.458
+   }
+  ],
+  "h2h": [
+   {
+    "gw": 12,
+    "opp": "Saka Potatoes",
+    "ok": true,
+    "winNow": 0.622,
+    "winAssault": 0.623,
+    "meNow": 46.7,
+    "meAssault": 47.1,
+    "them": 41.7,
+    "seed": 20261201,
+    "draws": 2000
+   }
+  ],
+  "winsNow": 0.6,
+  "winsAssault": 0.6,
+  "race": {
+   "to": 20,
+   "on": "the fifteen held",
+   "nextRunFromNow": false,
+   "firstNow": 0.001,
+   "firstBest": 0.001,
+   "top3Now": 0.091,
+   "top3Best": 0.104,
+   "posNow": 5.6,
+   "posBest": 5.5
+  },
+  "values": {
+   "month": {
+    "asIs": 46.4,
+    "best": 46.6,
+    "weekly": 46.6
+   },
+   "toRedraft": {
+    "asIs": 403.1,
+    "best": 409.1,
+    "weekly": 410.4
+   }
+  },
+  "note": "A model: it assumes the sign-now lines are made before the deadline and the next run's claims land, and that each weekly signing is still a free agent when its week comes; players the waiver model expects rivals to claim are not modelled after the run. Rivals sign too. Trade asks need the rival's agreement and are never counted."
+ }
 }

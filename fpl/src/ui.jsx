@@ -21,7 +21,7 @@ const TABS = [
 
 const TOKENS = ["--bg", "--bg2", "--bg3", "--line", "--text", "--dim", "--mute", "--grn", "--grn2", "--pnk", "--pnk2", "--amb", "--cyn", "--blu", "--pur", "--wht", "--shadow", "--focus", "--ok", "--warn", "--err"];
 
-const PRIMARY = { command: "cmd-stand", plan: "plan-solved", squad: "sq-fifteen", rivals: "rv-december", draft: "df-claims", chips: "ch-now", odds: "od-next", review: "rw-classic", lab: "lab-data" };
+const PRIMARY = { command: "cmd-stand", plan: "plan-solved", squad: "sq-fifteen", rivals: "rv-december", draft: "df-assault", chips: "ch-now", odds: "od-next", review: "rw-classic", lab: "lab-data" };
 
 const STYLE = `
 :root{--sat:env(safe-area-inset-top,0px);--sar:env(safe-area-inset-right,0px);--sab:env(safe-area-inset-bottom,0px);--sal:env(safe-area-inset-left,0px)}
@@ -3270,6 +3270,68 @@ function checkClaims(claims, ctx, roster) {
    · every figure is read from the blocks or the engine when the panel draws, never typed (§1.7).
    Both helpers are total: junk in any slot returns an empty answer, never a throw. */
 
+/* The Draft full assault (pipeline/draft_assault.cjs, folded into PRE by precompute.cjs; the manager's ask of 30 Nov 2026:
+   "best possible draft squad for a full on assault to score the maximum points", free agents with trade asks apart). Shown
+   only on this plan's PRE (one hash) and while no match price is typed on the Odds tab (it was worked on the built-in
+   prices). Draft only: never added to a Classic figure (N3). */
+function draftAssaultView(mc, now, overrides) {
+  const out = { ok: false, note: "", processed: false, tonight: "", tonightDue: "", place: "", fifteen: [], moves: [], held: [], weekly: [], rivalOut: [], values: null, h2h: [], wins: null, race: null, trades: [], month: "", gw: 0, end: 0, dEnd: 0, model: "" };
+  try {
+    const isO = function (v) { return !!v && typeof v === "object" && !Array.isArray(v); };
+    const fin = function (x) { return typeof x === "number" && isFinite(x); };
+    const f1 = function (x) { return (Math.round(x * 10) / 10).toFixed(1); };
+    const sgn = function (x) { return (x >= 0 ? "+" : "−") + f1(Math.abs(x)); };
+    const pc = function (x) { return fin(x) ? Math.round(x * 100) + "%" : "—"; };
+    if (!isO(mc) || !isO(mc.PRE) || !isO(mc.PLAN) || !isO(mc.E) || !isO(mc.E.P) || typeof mc.PRE.hash !== "string" || mc.PRE.hash !== mc.PLAN.hash) { out.note = "The full assault is made with each build; this build does not carry one for this plan."; return out; }
+    const A = mc.PRE.draftAssault;
+    if (!isO(A) || A.ok !== true || !isO(A.best) || !Array.isArray(A.best.roster)) { out.note = "The full assault is made with each build; this build does not carry one" + (isO(A) && typeof A.why === "string" ? " (" + A.why + ")" : "") + "."; return out; }
+    if (fin(overrides) && overrides > 0) { out.note = "The full assault was worked on the built-in match prices, and " + overrides + (overrides === 1 ? " match price is" : " match prices are") + " typed on the Odds tab, so it is hidden until that is undone."; return out; }
+    const P = mc.E.P, nm = function (id) { return isO(P[id]) && typeof P[id].n === "string" ? P[id].n : "?"; };
+    const POS = { 1: "GK", 2: "DEF", 3: "MID", 4: "FWD" };
+    out.gw = A.gw; out.end = A.monthEnd; out.dEnd = A.dEnd; out.month = typeof A.month === "string" ? A.month : "";
+    out.processed = A.waiversProcessed === true;
+    // the place: before the run, the run's own order; after it, the next run's place as a range until the gameweek
+    // before it is played (E-205), never today's pick
+    const pl = A.place;
+    out.place = !isO(pl) || !fin(pl.min) || !fin(pl.max) || !fin(pl.of) || pl.min < 1 ? ""
+      : !out.processed ? "You are " + ordinalOf(pl.min) + " of " + pl.of + " in the waiver order."
+      : "Your place at the GW" + pl.run + " run: " + (pl.min === pl.max ? ordinalOf(pl.min) : ordinalOf(pl.min) + " to " + ordinalOf(pl.max)) + " of " + pl.of + (pl.min === pl.max ? "." : ", set by the table after GW" + pl.after + ".");
+    // tonight's step: the claims sheet's own instruction and due time (the landing reads the same)
+    const dcv = draftClaimsView(mc, now, fin(overrides) ? overrides : 0);
+    out.tonight = dcv.act || dcv.line || ""; out.tonightDue = dcv.due ? sastDate(dcv.due) : "";
+    // the best fifteen, by position, each name labelled keep / claim / sign
+    // each change tagged by how and when it is made: a claim at tonight's run, a signing now, or a claim at the next run
+    const tagOf = function (m) { return m.when === "sign" ? "sign" : m.when === "next" ? "GW" + m.from + " run" : "claim"; };
+    const mv = {}; (A.best.moves || []).forEach(function (m) { if (isO(m)) mv[m.add] = m; });
+    out.moves = (A.best.moves || []).filter(function (m) { return isO(m) && P[m.add] && P[m.drop]; }).map(function (m) {
+      return { add: nm(m.add), drop: nm(m.drop), tag: tagOf(m), land: fin(m.land) ? pc(m.land) : "" };
+    });
+    [1, 2, 3, 4].forEach(function (k) {
+      const ids = A.best.roster.filter(function (id) { return isO(P[id]) && P[id].p === k; });
+      out.fifteen.push({ pos: POS[k], names: ids.map(function (id) { return { n: nm(id), tag: mv[id] ? tagOf(mv[id]) : "" }; }) });
+    });
+    out.held = (Array.isArray(A.best.held) ? A.best.held : []).filter(function (h) { return isO(h) && P[h.add]; }).map(function (h) {
+      return nm(h.add) + (P[h.drop] ? " for " + nm(h.drop) : "") + " (" + (typeof h.status === "string" ? h.status : "?") + (fin(h.chance) ? " " + h.chance + "%" : "") + ")";
+    });
+    out.rivalOut = (Array.isArray(A.rivalTaken) ? A.rivalTaken : []).filter(function (id) { return P[id]; }).map(nm);
+    // the weekly signings, then the values (Draft points, each week's best eleven)
+    out.weekly = (A.weekly || []).filter(isO).map(function (w) {
+      // this week's line comes after tonight's claims, so it is an instant signing once they settle; later weeks go in as a
+      // claim before that week's waivers or as a signing straight after them (the note under the list says so)
+      const lead = w.gw !== A.gw ? "" : out.processed ? "sign now: " : "claim below tonight's claims, or sign after the waivers if still free: ";
+      return { gw: w.gw, text: Array.isArray(w.moves) && w.moves.length ? lead + w.moves.map(function (m) { return nm(m.add) + " for " + nm(m.drop) + " (" + sgn(m.gain) + ")"; }).join("; ") : "hold" };
+    });
+    if (isO(A.values) && isO(A.values.month) && isO(A.values.toRedraft)) out.values = A.values;
+    out.h2h = (A.h2h || []).filter(function (h) { return isO(h) && h.ok; }).map(function (h) { return { gw: h.gw, opp: String(h.opp || ""), now: pc(h.winNow), after: pc(h.winAssault) }; });
+    out.wins = fin(A.winsNow) && fin(A.winsAssault) ? { now: A.winsNow, after: A.winsAssault } : null;
+    out.race = isO(A.race) ? A.race : null;
+    out.trades = (A.trades || []).filter(function (t) { return isO(t) && P[t.get] && P[t.give]; }).map(function (t) { return nm(t.get) + " from " + t.rival + " for " + nm(t.give) + " (" + sgn(t.mine) + " for you, " + sgn(t.theirs) + " for them)"; });
+    out.model = typeof A.note === "string" ? A.note : "";
+    out.ok = true;
+  } catch (e) { out.ok = false; out.note = "The full assault could not be read from this build."; }
+  return out;
+}
+
 /* What df-claims, df-solved and df-trades show. now is the clock in ms (ctx.now); overrides is how many match prices
    the manager has typed on the Odds tab (state.market). The claims sheet, the solved roster and the trades were all
    worked out on the built-in prices, so any override hides them behind one note each; the waiver paragraph and the
@@ -3602,6 +3664,7 @@ function TabDraft(props) {
   const dRev = ui && ui.reveals && typeof ui.reveals === "object" ? ui.reveals : {};
   const dOpen = sec("df-claims") || sec("df-solved") || sec("df-trades"), poolOpen = sec("df-pool");
   const clock = ctx ? Number(ctx.now) : NaN;
+  const dav = sec("df-assault") ? draftAssaultView(mc, clock, mktCount) : { ok: false, note: "" };
   const dfTitle = (function () {
     const settledPre = isMcObj(mc.MC.draft) && mc.MC.draft.waiversProcessed === true && isMcObj(mc.PRE) && isMcObj(mc.PRE.claims) && mc.PRE.claims.phase === "free";
     if (!settledPre) return "Claims to lodge, in this order";
@@ -3648,6 +3711,46 @@ function TabDraft(props) {
       {pool && !complete ? (
         <div className="note note-w">The league answers, but your fifteen is {roster.length} of 15.</div>
       ) : null}
+
+      <Section id="df-assault" game="Draft" title="Full assault: the best fifteen" open={sec("df-assault")} onToggle={on.sec}>
+        {!dav.ok ? <div className="note" data-testid="df-assault-none">{dav.note}</div> : (
+          <div data-testid="df-assault">
+            {dav.tonight ? <div className="panel" data-testid="df-assault-tonight"><div className="panel-k">{(dav.processed ? "1. Now" : "1. Tonight") + (dav.tonightDue ? ", by " + dav.tonightDue : "")}</div><div className="panel-v">{dav.tonight}{dav.place ? <span className="dim">{" " + dav.place}</span> : null}</div></div> : null}
+            <div className="panel" data-testid="df-assault-fifteen">
+              <div className="panel-k">{"2. The fifteen to field" + (dav.moves.length ? " (" + dav.moves.length + (dav.moves.length === 1 ? " change)" : " changes)") : " (no change)")}</div>
+              {dav.fifteen.map(function (r) {
+                return <div key={"f-" + r.pos} className="dfln"><b>{r.pos}</b>{" "}{r.names.map(function (x, i) { return <span key={i}>{i ? ", " : ""}{x.n}{x.tag ? <span className="go">{" (" + x.tag + ")"}</span> : null}</span>; })}</div>;
+              })}
+              {dav.held.length ? <div className="dim">{"Held back (flagged): " + dav.held.join(", ")}</div> : null}
+            </div>
+            {dav.values ? (
+              <div className="tbl" data-testid="df-assault-values">
+                <Row head cols="minmax(0,1fr) 56px 56px 56px"><span>Draft points</span><span className="rt">As is</span><span className="rt">Fifteen</span><span className="rt">Weekly</span></Row>
+                <Row cols="minmax(0,1fr) 56px 56px 56px"><span>{"GW" + dav.gw + "–" + dav.end}</span><span className="rt dim">{dav.values.month.asIs.toFixed(1)}</span><span className="rt">{dav.values.month.best.toFixed(1)}</span><span className="rt go">{dav.values.month.weekly.toFixed(1)}</span></Row>
+                <Row cols="minmax(0,1fr) 56px 56px 56px"><span>{"To GW" + dav.dEnd + " (re-draft)"}</span><span className="rt dim">{dav.values.toRedraft.asIs.toFixed(1)}</span><span className="rt">{dav.values.toRedraft.best.toFixed(1)}</span><span className="rt go">{dav.values.toRedraft.weekly.toFixed(1)}</span></Row>
+              </div>
+            ) : null}
+            <Reveal id="df-assault-weekly" label="3. Week by week: who to sign" open={!!dRev["df-assault-weekly"]} onToggle={on.rev}>
+              <div data-testid="df-assault-weekly">
+                {dav.weekly.map(function (w) { return <div key={"w-" + w.gw} className="dfln"><b>{"GW" + w.gw}</b>{" " + w.text}</div>; })}
+                <div className="dim">{"From next week, lodge each line as a claim before that week's waivers settle, or sign him straight after them if he is still free. Each week's signings are the free agents that add most to the re-draft from that week on, re-worked as the weeks pass; a player you drop goes to waivers, so nobody is signed back. " + dav.model + (dav.rivalOut.length ? " Left out: " + dav.rivalOut.join(", ") + ", whom the waiver model expects rivals to claim tonight." : "")}</div>
+              </div>
+            </Reveal>
+            <Reveal id="df-assault-h2h" label="Head-to-heads, today's roster against the assault" open={!!dRev["df-assault-h2h"]} onToggle={on.rev}>
+              <div data-testid="df-assault-h2h">
+                {dav.h2h.map(function (h) { return <div key={"h-" + h.gw} className="dfln">{"GW" + h.gw + " v " + h.opp + ": win " + h.now + " → " + h.after}</div>; })}
+                {dav.wins ? <div>{"Wins expected: " + dav.wins.now.toFixed(1) + " → " + dav.wins.after.toFixed(1) + "."}</div> : null}
+                {dav.race ? <div>{"League to GW" + dav.race.to + ", today's roster against the fifteen held (the race does not see the weekly signings): first " + Math.round(dav.race.firstNow * 100) + "% → " + Math.round(dav.race.firstBest * 100) + "%, top three " + Math.round(dav.race.top3Now * 100) + "% → " + Math.round(dav.race.top3Best * 100) + "%."}</div> : null}
+              </div>
+            </Reveal>
+            {dav.trades.length ? (
+              <Reveal id="df-assault-trades" label="Trade asks (need the rival's yes; not counted above)" open={!!dRev["df-assault-trades"]} onToggle={on.rev}>
+                <div data-testid="df-assault-trades">{dav.trades.map(function (t, i) { return <div key={"t" + i} className="dfln">{t}</div>; })}</div>
+              </Reveal>
+            ) : null}
+          </div>
+        )}
+      </Section>
 
       <Section id="df-claims" title={dfTitle} open={sec("df-claims")} onToggle={on.sec}>
         {dv ? (

@@ -429,6 +429,7 @@ const MCP_SEASON = MCP && MCP.PLAN && MCP.PLAN.plan && MCP.PLAN.timing && MCP.PL
     delta: { plan_vs_solver: d("plan", "solver"), plan_vs_never: d("plan", "never"), wc_timing: d("latest", "solver"), wc_vs_none: d("latest", "never"), freehit: d("plan", "latest") } } }) });
 })() : null;
 const MCP_NODEC = MCP ? Object.assign({}, MCP, { PRE: Object.assign({}, MCP.PRE || {}, { december: null }) }) : null;
+const MCP_NOASSAULT = MCP ? Object.assign({}, MCP, { PRE: Object.assign({}, MCP.PRE || {}, { draftAssault: null }) }) : null;
 const STATE_MKT = (function () {
   const s = clone(baseState);
   const team = MCP && MCP.E && Array.isArray(MCP.E.teamNames) ? MCP.E.teamNames[0] : null;
@@ -569,6 +570,8 @@ const FIX = {
       .concat(CTX_NO_LEAGUE ? [{ ctx: CTX_NO_LEAGUE, ui: uiFor("draft", true), on: ON, state: STATE_NO_LEAGUE, onLeague: noop, mc: MCP }] : [])
       // v110 D3: a match price typed on the Odds tab, which hides every build-time Draft answer behind its own note
       .concat([{ ctx: CTX_MKT, ui: uiFor("draft", true), on: ON, state: STATE_MKT, onLeague: noop, mc: MCP }])
+      // E-217: the full assault absent from the build, so its own note (df-assault-none) is drawn
+      .concat(MCP_NOASSAULT ? [{ ctx: CTX, ui: uiFor("draft", true), on: ON, state: baseState, onLeague: noop, mc: MCP_NOASSAULT }] : [])
       // E-203: the settled phase, where df-claims draws the two-part sheet (df-signnow, df-nextrun)
       .concat(MCP_SETTLED ? [{ ctx: CTX, ui: uiFor("draft", true), on: ON, state: baseState, onLeague: noop, mc: MCP_SETTLED }] : [])
       // E-205: after the deadline the sign-now part closes and the next run's claims stay (df-signnow-closed)
@@ -1342,7 +1345,8 @@ console.log("--- v110 D3 · the Draft tab ---");
       .replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, "\"").replace(/&#x27;|&#39;/g, "'")
       .replace(/\s+/g, " ").trim();
   };
-  const MARKS = ["sec-df-claims", "df-claims", "df-horizon", "df-phase", "df-claims-note", "df-sheet", "df-strip", "df-stress", "rev-df-orderings", "df-orderings-list", "df-signnow", "df-nextrun", "df-held", "df-signnow-closed",
+  const MARKS = ["sec-df-assault", "df-assault", "df-assault-none", "df-assault-tonight", "df-assault-fifteen", "df-assault-values", "rev-df-assault-weekly", "df-assault-weekly",
+    "rev-df-assault-h2h", "df-assault-h2h", "rev-df-assault-trades", "df-assault-trades", "sec-df-claims", "df-claims", "df-horizon", "df-phase", "df-claims-note", "df-sheet", "df-strip", "df-stress", "rev-df-orderings", "df-orderings-list", "df-signnow", "df-nextrun", "df-held", "df-signnow-closed",
     "rev-df-rivals", "df-rivals-list", "sec-df-solved", "df-solved", "df-solved-note", "sec-df-waivers", "sec-df-pool", "df-pool-horizon", "rev-df-pool-app", "df-pool-app",
     "sec-df-trades", "df-trades", "df-trades-note", "sec-df-h2h"];
   const raw = function (html, id) {
@@ -1362,29 +1366,40 @@ console.log("--- v110 D3 · the Draft tab ---");
   const props = function (over) {
     const p = {};
     Object.keys(FIX.TabDraft.props).forEach(function (k) { p[k] = FIX.TabDraft.props[k]; });
-    p.ui = { mode: "full", tab: "draft", open: {}, reveals: {} };
+    // E-217: the claims sheet is second now, one tap away, so its own rules read it opened; first paint is read with nothing opened
+    p.ui = { mode: "full", tab: "draft", open: { "df-claims": true }, reveals: {} };
     Object.keys(over || {}).forEach(function (k) { p[k] = over[k]; });
     return p;
   };
-  const uiOpen = function (open, reveals) { return { mode: "full", tab: "draft", open: open || {}, reveals: reveals || {} }; };
+  // E-217: df-claims used to be the primary panel, open unless closed; it is second now, so these rules open it as before
+  const uiOpen = function (open, reveals) { return { mode: "full", tab: "draft", open: Object.assign({ "df-claims": true }, open || {}), reveals: reveals || {} }; };
   // a moved copy of the baked block, with its own engine, for the branches today's data does not reach
   const moved = function (fn) { const M2 = JSON.parse(JSON.stringify(MB)); fn(M2); return { MC: M2, PLAN: SP, PRE: PR, E: MCB.MCEngine.create(M2) }; };
   const next = MB.gw.next, rd = MB.draft.league.redraft, hz = rd.fromGw - 1;
 
   // first paint: the claims sheet alone, the app's own search kept, closed and retitled
-  const r1 = tryRender("TabDraft", props({}));
-  if (!assert("D3-the-draft-tab-first-paint-renders", r1.ok, r1.err && r1.err.message)) return;
-  const h1 = r1.html;
+  const r0 = tryRender("TabDraft", props({ ui: { mode: "full", tab: "draft", open: {}, reveals: {} } }));
+  if (!assert("D3-the-draft-tab-first-paint-renders", r0.ok, r0.err && r0.err.message)) return;
+  const h0 = r0.html, r1 = tryRender("TabDraft", props({})), h1 = r1.ok ? r1.html : "";
   {
+    /* E-217 (30 Nov 2026, the manager's "full on assault"): the Draft tab opens on the full assault, which leads with tonight's
+       claim, and the claims sheet follows it, one tap away. Restated as rules, never loosened (E-193): the primary panel is
+       df-assault and is the only one open; when the build carries the assault it names tonight's step (the claims sheet's own
+       first instruction); df-claims comes straight after it, closed; opened, df-claims still draws the whole sheet; and the
+       app's own search stays closed, after it, titled as a quick check. */
     const need = ["df-claims", "df-horizon", "df-phase", "df-sheet", "df-strip", "df-stress", "rev-df-orderings", "rev-df-rivals"];
-    const cAt = h1.indexOf('data-testid="sec-df-claims"'), wAt = h1.indexOf('data-testid="sec-df-waivers"');
-    const title = wAt >= 0 ? plain(h1.slice(h1.lastIndexOf("<", wAt), h1.indexOf("</button>", wAt))) : "";
-    assert("D3-first-paint-opens-the-claims-sheet-alone-and-keeps-the-app's-own-search-closed-as-a-quick-check",
-      APP_PRIMARY.draft === "df-claims" && /data-testid="sec-df-claims" aria-expanded="true"/.test(h1) && /data-testid="sec-df-waivers" aria-expanded="false"/.test(h1) &&
-        /data-testid="sec-df-solved" aria-expanded="false"/.test(h1) && /data-testid="sec-df-trades" aria-expanded="false"/.test(h1) &&
-        cAt >= 0 && wAt > cAt && title === "Quick check: the app's own claim search" && need.every(function (id) { return has(h1, id); }) &&
-        /data-testid="rev-df-orderings" aria-expanded="false"/.test(h1) && /data-testid="rev-df-rivals" aria-expanded="false"/.test(h1) && !has(h1, "df-orderings-list"),
-      "PRIMARY.draft " + APP_PRIMARY.draft + "; df-waivers title «" + title + "»; " + need.map(function (id) { return id + (has(h1, id) ? " yes" : " no"); }).join(", "));
+    const rC = tryRender("TabDraft", props({ ui: uiOpen({ "df-claims": true }) })), hC = rC.ok ? rC.html : "";
+    const aAt = h0.indexOf('data-testid="sec-df-assault"'), cAt = h0.indexOf('data-testid="sec-df-claims"'), wAt = h0.indexOf('data-testid="sec-df-waivers"');
+    const title = wAt >= 0 ? plain(h0.slice(h0.lastIndexOf("<", wAt), h0.indexOf("</button>", wAt))) : "";
+    const secsBetween = aAt >= 0 && cAt > aAt ? (h0.slice(aAt + 10, cAt).match(/data-testid="sec-/g) || []).length : -1;
+    const dcv0 = F("draftClaimsView")(MCP, CTX.now, 0), tonightOk = !has(h0, "df-assault") || !(dcv0.act || dcv0.line) || part(h0, "df-assault-tonight").indexOf((dcv0.act || dcv0.line).slice(0, 30)) >= 0;
+    assert("D3-E217-first-paint-opens-the-full-assault-with-tonight's-claim-then-the-claims-sheet-and-keeps-the-app's-own-search-closed",
+      APP_PRIMARY.draft === "df-assault" && /data-testid="sec-df-assault" aria-expanded="true"/.test(h0) && (has(h0, "df-assault") || has(h0, "df-assault-none")) &&
+        /data-testid="sec-df-claims" aria-expanded="false"/.test(h0) && secsBetween === 0 && tonightOk &&
+        /data-testid="sec-df-waivers" aria-expanded="false"/.test(h0) && /data-testid="sec-df-solved" aria-expanded="false"/.test(h0) && /data-testid="sec-df-trades" aria-expanded="false"/.test(h0) &&
+        wAt > cAt && title === "Quick check: the app's own claim search" && rC.ok && need.every(function (id) { return has(hC, id); }) &&
+        /data-testid="rev-df-orderings" aria-expanded="false"/.test(hC) && /data-testid="rev-df-rivals" aria-expanded="false"/.test(hC) && !has(hC, "df-orderings-list"),
+      "PRIMARY.draft " + APP_PRIMARY.draft + "; sections between assault and claims " + secsBetween + "; tonight " + tonightOk + "; df-waivers title «" + title + "»; " + need.map(function (id) { return id + (has(hC, id) ? " yes" : " no"); }).join(", "));
   }
 
   // the Draft horizon, read from the league's own draft settings
@@ -2805,7 +2820,7 @@ DEGRADED.forEach(function (d) {
     const p = {};
     Object.keys(FIX.TabDraft.props).forEach(function (k) { p[k] = FIX.TabDraft.props[k]; });
     p.ctx = d.ctx; p.state = d.state; p.mc = MCP ? { MC: MCP.MC, PLAN: MCP.PLAN, PRE: v.pre, E: MCP.E } : null;
-    p.ui = { mode: "full", tab: "draft", open: { "df-trades": true }, reveals: {} };
+    p.ui = { mode: "full", tab: "draft", open: { "df-trades": true, "df-claims": true }, reveals: {} };
     const c = tally("TabDraft");
     c.b++;
     const r = tryRender("TabDraft", p);
@@ -3080,6 +3095,122 @@ console.log("junk renders " + junkCalls + " · produced markup " + junkRendered 
     const WORD = { i: "injured", s: "suspended", d: "doubtful", u: "unavailable", n: "not available" };
     const reasonBad = lv.pairs.filter(function (p) { const f = CTX.flags[p.outId]; const want = f && f.flagged ? (WORD[f.status] || f.status || "flagged") : ""; return p.why !== want; });
     assert("first-sight-sale-reasons-match-the-flags", reasonBad.length === 0, reasonBad.map(function (p) { return p.out + " «" + p.why + "»"; }).join(", "));
+  }
+}
+
+/* E-217 (30 Nov 2026): the Draft full assault, as rules over whatever block is committed, each with a mutation. Restated
+   after the round's review (two reviewers, two skeptics per finding): the fifteen follows the waiver phase exactly as the
+   claims sheet lodges it (a flagged add held back; after the run a locked player only from the next run, E-203); the
+   weekly plan leaves out the players the waiver model hands to rivals; the head-to-heads are paired (one simulation, three
+   sides); the place after the run is a range (E-205); and no week left means no assault. */
+{
+  const A = MCP && MCP.PRE ? MCP.PRE.draftAssault : null;
+  const DA = require(path.join(ROOT, "pipeline", "draft_assault.cjs")).draftAssault, ANx = require(path.join(ROOT, "src", "mc_analysis.js"));
+  if (A && A.ok === true) {
+    const E = MCP.E, P = E.P, roster0 = E.draftRoster().map(function (p) { return p.id; }), today = new Set(roster0), poolIds = new Set(E.waiverPool().map(function (p) { return p.id; }));
+    const applied = function (X) { const r = roster0.slice(); (X.best.moves || []).forEach(function (m) { const k = r.indexOf(m.drop); if (k >= 0) r[k] = m.add; }); return r.slice().sort(); };
+    const legal = function (X) {
+      const r = X.best.roster, cnt = { 1: 0, 2: 0, 3: 0, 4: 0 };
+      r.forEach(function (id) { if (P[id]) cnt[P[id].p]++; });
+      const shape = r.length === 15 && new Set(r).size === 15 && cnt[1] === 2 && cnt[2] === 5 && cnt[3] === 5 && cnt[4] === 3;
+      const addsFromPool = r.every(function (id) { return today.has(id) || poolIds.has(id); });
+      const addsFit = r.every(function (id) { return today.has(id) || (P[id] && P[id].st === "a"); });
+      const movesOk = (X.best.moves || []).every(function (m) { return P[m.add] && P[m.drop] && P[m.add].p === P[m.drop].p && poolIds.has(m.add) && P[m.add].st === "a"; });
+      const isApplied = JSON.stringify(applied(X)) === JSON.stringify(r.slice().sort());
+      return { ok: shape && addsFromPool && addsFit && movesOk && isApplied, why: "shape " + JSON.stringify(cnt) + " · adds from the pool " + addsFromPool + " · adds fit " + addsFit + " · moves like for like " + movesOk + " · today's roster with the moves " + isApplied };
+    };
+    const weeklyOk = function (X, processed) {
+      const signed = new Set((X.best.moves || []).map(function (m) { return m.add; })), dropped = new Set((X.best.moves || []).map(function (m) { return m.drop; })), rival = new Set(X.rivalTaken || []); let ok = true;
+      (X.weekly || []).forEach(function (w) { (w.moves || []).forEach(function (m) {
+        if (!P[m.add] || !P[m.drop] || P[m.add].p !== P[m.drop].p || !poolIds.has(m.add) || P[m.add].st !== "a" || today.has(m.add) || signed.has(m.add) || dropped.has(m.add) || rival.has(m.add)) ok = false;
+        if (processed && w.gw === X.gw && P[m.add].ds === "l") ok = false;
+        signed.add(m.add); dropped.add(m.drop); }); });
+      if (processed && X.rosterAt && (X.rosterAt[X.gw] || []).some(function (id) { return !today.has(id) && P[id] && P[id].ds === "l"; })) ok = false;
+      return ok;
+    };
+    const lg = legal(A);
+    assert("E-217-the-fifteen-is-legal-fit-and-today's-roster-with-its-moves-each-a-pool-player-for-a-same-position-drop", lg.ok, lg.why);
+    const m1 = JSON.parse(JSON.stringify(A)), fwd = Object.keys(P).map(Number).filter(function (id) { return P[id].p === 4 && !m1.best.roster.includes(id); })[0];
+    const def = m1.best.roster.filter(function (id) { return P[id] && P[id].p === 2; })[0]; m1.best.roster[m1.best.roster.indexOf(def)] = fwd;
+    assert("E-217-mutation-an-illegal-fifteen-is-caught", !legal(m1).ok, "");
+    const rivalOwned = Object.keys(P).map(Number).filter(function (id) { return !today.has(id) && !poolIds.has(id) && P[id].p === 3; })[0];
+    if (rivalOwned) { const m2 = JSON.parse(JSON.stringify(A)), mid = m2.best.roster.filter(function (id) { return P[id] && P[id].p === 3; })[0]; m2.best.roster[m2.best.roster.indexOf(mid)] = rivalOwned;
+      assert("E-217-mutation-a-rival-owned-player-in-the-fifteen-is-caught", !legal(m2).ok, ""); }
+    const flagged = E.waiverPool().filter(function (p) { return p.st !== "a" && p.p === 3; })[0];
+    if (flagged) { const m2b = JSON.parse(JSON.stringify(A)), mid = roster0.filter(function (id) { return P[id].p === 3 && m2b.best.roster.includes(id); })[0];
+      m2b.best.roster[m2b.best.roster.indexOf(mid)] = flagged.id; m2b.best.moves.push({ add: flagged.id, drop: mid, when: "claim", from: A.gw });
+      assert("E-217-mutation-a-flagged-add-in-the-fifteen-is-caught", !legal(m2b).ok, P[flagged.id].n + " " + P[flagged.id].st); }
+    const held = (A.best.held || []).length, pending = (A.best.moves || []).some(function (m) { return m.from > A.gw; });
+    assert("E-217-with-nothing-held-before-the-run-the-fifteen-is-the-solved-roster-worth-its-value",
+      held > 0 || A.waiversProcessed || (JSON.stringify(A.best.roster.slice().sort()) === JSON.stringify(MCP.PLAN.draft.roster.slice().sort()) && Math.abs(A.values.toRedraft.best - MCP.PLAN.draft.value) <= 0.06),
+      held + " held · processed " + A.waiversProcessed + " · " + A.values.toRedraft.best + " against " + MCP.PLAN.draft.value);
+    assert("E-217-the-weekly-plan-signs-fit-pool-players-like-for-like-never-twice-never-back-and-none-the-model-gives-a-rival", weeklyOk(A, A.waiversProcessed), JSON.stringify(A.rivalTaken));
+    assert("E-217-the-weekly-plan-is-worth-at-least-the-fifteen-held-and-is-the-best-look-ahead-tried", A.values.toRedraft.weekly >= A.values.toRedraft.best - 0.05 && Array.isArray(A.lookaheads) && A.lookaheads.every(function (t) { return t.total <= A.values.toRedraft.weekly + 0.05; }),
+      A.values.toRedraft.weekly + " against " + A.values.toRedraft.best + " · " + JSON.stringify(A.lookaheads));
+    const m3 = JSON.parse(JSON.stringify(A)), firstDrop = (function () { for (const w of m3.weekly) for (const m of w.moves) return m.drop; return (m3.best.moves[0] || {}).drop; })();
+    if (firstDrop) { m3.weekly.push({ gw: 99, moves: [{ add: firstDrop, drop: m3.best.roster.filter(function (id) { return P[id] && P[firstDrop] && P[id].p === P[firstDrop].p; })[0], gain: 1 }] });
+      assert("E-217-mutation-a-weekly-line-signing-back-a-dropped-player-is-caught", !weeklyOk(m3, false), ""); }
+    // the rivals' modelled claims at this run, recomputed here as buildClaimSheet runs them
+    if (!A.waiversProcessed) {
+      const mineL = (MCP.PRE.claims && Array.isArray(MCP.PRE.claims.sheet) ? MCP.PRE.claims.sheet : []).map(function (c) { return { add: c.add, drop: c.drop }; });
+      const rt = E.waiverSim(mineL, E.rivalClaimLists(A.gw, A.dEnd, ANx.MC_RIVAL_TOP), E.waiverOrder()).log.filter(function (x) { return x.ok && x.who !== MCP.MC.draft.me; }).map(function (x) { return x.add; });
+      assert("E-217-before-the-run-the-left-out-players-are-the-waiver-model's-rival-claims", JSON.stringify(rt.slice().sort()) === JSON.stringify((A.rivalTaken || []).slice().sort()), JSON.stringify(rt) + " against " + JSON.stringify(A.rivalTaken));
+      const rOut = rt.filter(function (id) { return P[id] && P[id].p > 1; })[0];
+      if (rOut) { const m4 = JSON.parse(JSON.stringify(A)), dr = m4.best.roster.filter(function (id) { return P[id] && P[id].p === P[rOut].p && today.has(id); })[0];
+        m4.weekly.push({ gw: 98, moves: [{ add: rOut, drop: dr, gain: 1 }] });
+        assert("E-217-mutation-a-weekly-line-signing-a-player-the-model-gives-a-rival-is-caught", !weeklyOk(m4, false), P[rOut].n); }
+    }
+    const sum = A.h2h.filter(function (h) { return h.ok; }).reduce(function (s, h) { return s + h.winAssault; }, 0);
+    assert("E-217-the-head-to-head-expected-wins-are-the-sum-of-the-win-chances", A.winsAssault === null ? A.h2h.every(function (h) { return !h.ok; }) : Math.abs(sum - A.winsAssault) <= 0.06, sum.toFixed(2) + " against " + A.winsAssault);
+    // paired: one simulation, three sides; recomputed here for the first match
+    const h0 = A.h2h.filter(function (h) { return h.ok; })[0];
+    if (h0 && A.rosterAt && A.rosterAt[h0.gw]) {
+      const side = function (ids) { return E.sideFromRoster(ids.map(function (i) { return P[i]; }), h0.gw); }, opp = E.sideFromRoster(E.draftRoster(h0.opp), h0.gw);
+      const S = E.simulate(h0.gw, [side(roster0), side(A.rosterAt[h0.gw]), opp], h0.draws, h0.seed); let w0 = 0, w1 = 0;
+      for (let k = 0; k < h0.draws; k++) { if (S[0][k] > S[2][k]) w0++; if (S[1][k] > S[2][k]) w1++; }
+      const r3 = function (x) { return Math.round(x * 1000) / 1000; }, paired = r3(w0 / h0.draws) === h0.winNow && r3(w1 / h0.draws) === h0.winAssault;
+      const unpaired = r3(E.h2h(h0.gw, side(A.rosterAt[h0.gw]), opp, h0.draws, h0.seed).win);
+      assert("E-217-the-head-to-heads-are-paired-one-simulation-three-sides", paired, "GW" + h0.gw + " " + h0.winNow + "/" + h0.winAssault + " against " + r3(w0 / h0.draws) + "/" + r3(w1 / h0.draws));
+      if (unpaired !== h0.winAssault) assert("E-217-mutation-an-unpaired-assault-figure-is-caught", unpaired !== r3(w1 / h0.draws), unpaired + "");
+    }
+    // the place before the run is the run's own order
+    if (!A.waiversProcessed) { const k = E.waiverOrder().indexOf(MCP.MC.draft.me) + 1;
+      assert("E-217-before-the-run-the-place-is-the-run's-own-order", A.place && A.place.min === k && A.place.max === k && A.place.run === A.gw, JSON.stringify(A.place)); }
+    // after the run: a flipped copy with the three best fit pool players locked, the sheet built as the build builds it
+    try {
+      const MCs = JSON.parse(JSON.stringify(MCP.MC)); MCs.draft.waiversProcessed = true;
+      const E0 = MCB.MCEngine.create(MCs), g0 = A.gw, dE = A.dEnd;
+      const top = E0.waiverPool().filter(function (p) { return p.st === "a"; }).sort(function (a, b) { return E0.epRange(b, g0, dE) - E0.epRange(a, g0, dE); }).slice(0, 3).map(function (p) { return p.id; });
+      MCs.players.forEach(function (p) { if (top.includes(p.id)) p.ds = "l"; });
+      const Es = MCB.MCEngine.create(MCs), Ss = ANx.buildDraftSheet(Es, MCs, MCP.PLAN.draft.pairs, { fitOnly: true });
+      const As = DA(Es, MCs, MCP.PLAN, { claims: Ss, trades: MCP.PRE.trades }, ANx);
+      const PsL = Es.P, lockedAt0 = As.ok ? (As.rosterAt[g0] || []).filter(function (id) { return !today.has(id) && PsL[id].ds === "l"; }) : ["not ok"];
+      const lockedLine = As.ok ? (As.weekly[0].moves || []).filter(function (m) { return PsL[m.add].ds === "l"; }) : [];
+      const nextOk = As.ok && As.best.moves.every(function (m) { return PsL[m.add].ds === "l" ? m.when === "next" && m.from === g0 + 1 && m.land === null : m.when === "sign" && m.from === g0; });
+      assert("E-217-after-the-run-no-locked-player-is-fielded-or-signed-this-week-and-each-next-run-claim-starts-the-week-after",
+        As.ok && lockedAt0.length === 0 && lockedLine.length === 0 && nextOk, "locked " + top.map(function (i) { return PsL[i].n; }).join(", ") + " · fielded at GW" + g0 + " " + JSON.stringify(lockedAt0) + " · lines " + lockedLine.length + " · moves " + JSON.stringify(As.best && As.best.moves));
+      const pr = ANx.waiverPlaceRange(MCs, g0 + 1);
+      assert("E-217-after-the-run-the-place-is-the-next-run's-range-not-today's-pick", As.ok && pr && As.place.run === g0 + 1 && As.place.min === pr.min && As.place.max === pr.max, JSON.stringify(As.place) + " against " + JSON.stringify(pr));
+      const pick = Es.waiverOrder().indexOf(MCs.draft.me) + 1, mutP = { run: g0 + 1, min: pick, max: pick };
+      if (pr && (pr.min !== pick || pr.max !== pick)) assert("E-217-mutation-today's-pick-as-the-place-after-the-run-is-caught", !(mutP.min === pr.min && mutP.max === pr.max), "");
+      const mut = JSON.parse(JSON.stringify(As)), lk = top.filter(function (id) { return PsL[id].p > 1; })[0];
+      if (lk && mut.ok) { const dr = mut.rosterAt[g0].filter(function (id) { return PsL[id].p === PsL[lk].p; })[0]; mut.rosterAt[g0][mut.rosterAt[g0].indexOf(dr)] = lk; mut.weekly[0].moves.push({ add: lk, drop: dr, gain: 1 });
+        const lockedAgain = (mut.rosterAt[g0] || []).filter(function (id) { return !today.has(id) && PsL[id].ds === "l"; }).length + mut.weekly[0].moves.filter(function (m) { return PsL[m.add].ds === "l"; }).length;
+        assert("E-217-mutation-a-locked-player-fielded-this-week-after-the-run-is-caught", lockedAgain > 0, PsL[lk].n); }
+    } catch (e) { assert("E-217-after-the-run-no-locked-player-is-fielded-or-signed-this-week-and-each-next-run-claim-starts-the-week-after", false, "threw " + e.message); }
+    // no week left before the re-draft: no assault, and it says why
+    try {
+      const MCn = JSON.parse(JSON.stringify(MCP.MC)); MCn.draft.league.redraft.fromGw = MCn.gw.next;
+      const En = MCB.MCEngine.create(MCn), An = DA(En, MCn, MCP.PLAN, { claims: MCP.PRE.claims, trades: MCP.PRE.trades }, ANx);
+      assert("E-217-with-no-week-left-before-the-re-draft-there-is-no-assault-and-it-says-why", An.ok === false && /no Draft gameweek is left/.test(String(An.why)), JSON.stringify(An).slice(0, 160));
+    } catch (e) { assert("E-217-with-no-week-left-before-the-re-draft-there-is-no-assault-and-it-says-why", false, "threw " + e.message); }
+    const rd = tryRender("TabDraft", { ctx: CTX, ui: { mode: "full", tab: "draft", open: {}, reveals: {} }, on: ON, state: baseState, onLeague: noop, mc: MCP });
+    const dv = F("draftAssaultView")(MCP, CTX.now, 0);
+    assert("E-217-the-Draft-tab-opens-on-the-assault-with-its-fifteen-and-values", rd.ok && rd.html.indexOf('data-testid="df-assault-fifteen"') >= 0 && rd.html.indexOf('data-testid="df-assault-values"') >= 0 &&
+      dv.ok && dv.fifteen.reduce(function (n, r) { return n + r.names.length; }, 0) === 15, rd.ok ? "" : String(rd.err));
+    assert("E-217-the-assault-hides-while-a-match-price-is-typed", F("draftAssaultView")(MCP, CTX.now, 2).ok === false, "");
+  } else {
+    assert("E-217-the-assault-says-it-is-not-in-this-build", F("draftAssaultView")(MCP, CTX.now, 0).ok === false, A ? String(A.why) : "absent");
   }
 }
 

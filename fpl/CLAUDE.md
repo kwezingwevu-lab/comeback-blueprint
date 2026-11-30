@@ -518,6 +518,15 @@ point: a rule in a prompt that no function names is a rule nobody applies.
   `waiver_pick` is the order of the run just gone. Say "1st or 2nd of 8, set by the table after GW11", never a
   single place, while that gameweek is unplayed. After this gameweek's deadline the sign-now part closes but the
   next run's claims stay on the Draft tab and in the checklist until that run.
+- **The full assault (30 Nov 2026, ERRORS.md E-217).** The Draft tab opens on `df-assault`. It shows:
+  - tonight's step (the claims sheet's own first instruction);
+  - the fifteen to field (`PLAN.draft`, each change marked claim or sign);
+  - a values table: as is, the fifteen, and the weekly plan, for the month and to the re-draft;
+  - three reveals: the week-by-week signings, the head-to-heads before and after, and the trade asks (never counted).
+
+  `pipeline/draft_assault.cjs` writes it through precompute. A weekly line is never below the fifteen held, and a
+  dropped player is never signed back. The weekly gain on top of the fifteen is small: +1.8 to GW20 on 30 Nov, within
+  the model's error. The claim is the lever, so say that.
 - **Re-draft.** Read `league.drafts` from `/api/league/{id}/details`. The unfinished draft's `event`
   is the first gameweek of the new rosters, so the Draft horizon is that gameweek minus one. On this
   league it is event 21, so the horizon is GW20 — read, not assumed (§7.12).
