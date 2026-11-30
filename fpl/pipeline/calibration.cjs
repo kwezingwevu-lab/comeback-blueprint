@@ -344,7 +344,7 @@ function binaryRow(id, what, obs, W, rows, maps, opts, extra, noMap) {
   rows.push(rowOf(id, "both", what, "calibration error in ten bins above what chance alone gives", 0, raw, cal, { weeks: A.weeks, obs: A.N }, method, verdictOf(0, raw, cal),
     (extra ? extra + " " : "") + "Raw: " + line(A.raw) + " (base rate alone: Brier " + f3(A.raw.rate * (1 - A.raw.rate)) + ")." +
     (noMap ? " " + noMap.note : Scal ? " Recalibrated (" + (chosen === "platt" ? "two-parameter beta" : chosen) + ", without the week scored): " + line(Scal) + "." : " Kept as it is: " + A.whyShort + ".")));
-  const fitted = Object.assign({ map: chosen === "platt" ? "beta" : chosen }, mapParams(A.chosen, A.fitAll));
+  const fitted = Object.assign({ map: A.chosen === "platt" ? "beta" : A.chosen }, mapParams(A.chosen, A.fitAll));
   const params = Object.assign(noMap ? { flagBlindOnly: Object.assign(fitted, { evidence: noMap.evidence }) } : mapParams(chosen, A.fitAll), {
       brier: { raw: rd(A.raw.brier), cal: A.cal ? rd(A.cal.brier) : null, baseRate: rd(A.raw.rate * (1 - A.raw.rate)) }, logLoss: { raw: rd(A.raw.logLoss), cal: A.cal ? rd(A.cal.logLoss) : null },
       ece: { raw: rd(A.raw.ece), chance: rd(A.raw.chance), cal: A.cal ? rd(A.cal.ece) : null }, reliability: A.raw.bins,

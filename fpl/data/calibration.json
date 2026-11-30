@@ -709,7 +709,7 @@
    "method": "identity",
    "params": {
     "flagBlindOnly": {
-     "map": "identity",
+     "map": "beta",
      "a": 0.701,
      "b": 0.9994,
      "c": -0.3893,
@@ -944,7 +944,7 @@
    "method": "identity",
    "params": {
     "flagBlindOnly": {
-     "map": "identity",
+     "map": "isotonic",
      "x": [
       0.1571,
       0.1827,
