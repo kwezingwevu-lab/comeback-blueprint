@@ -179,6 +179,9 @@ try {
   // by an older builder cannot stand in for the rule under test
   const ANs = require(path.join(ROOT, "src", "mc_analysis.js")), Ms = MCB.MCEngine.create(MCs);
   const PREs = Object.assign({}, MCB.PRE, { claims: ANs.buildDraftSheet(Ms, MCs, MCB.PLAN.draft.pairs, { fitOnly: true }) });
+  // and the assault rebuilt on the same settled copy and sheet, so a pre-run build still reaches the settled assault panels
+  // (step 1's GW line, df-assault-week; the 30 Nov pre-run block left it unrendered)
+  try { PREs.draftAssault = require(path.join(ROOT, "pipeline", "draft_assault.cjs")).draftAssault(Ms, MCs, MCB.PLAN, { claims: PREs.claims, trades: MCB.PRE.trades }, ANs); } catch (e) { /* the E-219 rules report a missing assault */ }
   MCP_SETTLED = { MC: MCs, PLAN: MCB.PLAN, PRE: PREs, E: MCB.MCEngine.create(MCs) };
 } catch (e) { MCP_SETTLED = null; }
 /* E-207 (26 Nov 2026): the settled panels that only some weeks reach (a held-back player, df-held; a next-run claim, and so
@@ -3699,6 +3702,62 @@ if (MCP_SETTLED && MCP_SETTLED.PRE && MCP_SETTLED.PRE.claims && MCP_SETTLED.PRE.
       "weeks " + weeks.join(",") + " · " + tW.slice(0, 400));
     assert("E-219-mutation-two-bench-places-swapped-in-a-week's-line-are-caught", !weeksOk(true), "");
   } else assert("E-219-every-week-to-the-re-draft-prints-its-best-eleven-and-bench-order-on-that-week's-roster-in-the-plan", false, "the settled block carries no assault");
+  // (h) each horizon alone (df-horizons): every cell recomputed from the engine. As is: today's roster. Your plan: the rosters the
+  // plan fields week by week. Best: an independent greedy over every fit free agent for that window alone, floored at the plan.
+  // Its cost: what that best gives up on the other rows. Best is never below the plan or as is on its own row.
+  const AH = MCP_SETTLED.PRE.draftAssault;
+  if (AH && AH.ok && AH.horizons && Array.isArray(AH.horizons.rows)) {
+    const r1 = function (x) { return Math.round(x * 10) / 10; }, near = function (x, y) { return typeof x === "number" && Math.abs(x - y) <= 0.051; };
+    const fa = fitFA.filter(function (p) { return !ids0.has(p.id); });
+    const planAt = function (w) { return (AH.rosterAt[w] || AH.end).map(function (id) { return P[id]; }); };
+    const planVal = function (a, b) { let v = 0; for (let w = a; w <= b; w++) v += ES.squadValue(planAt(w), w, w, false); return r1(v); };
+    const greedy = function (a, b) {
+      let cur = roster0.slice(), v0 = ES.squadValue(cur, a, b, false); const dr = new Set(), ad = new Set();
+      for (let k = 0; k < 15; k++) {
+        let bst = null;
+        cur.forEach(function (d, i) { if (!ids0.has(d.id) || dr.has(d.id)) return; fa.forEach(function (x) { if (x.p !== d.p || ad.has(x.id)) return; const t = cur.slice(); t[i] = x; const v = ES.squadValue(t, a, b, false); if (!bst || v > bst.v) bst = { x: x, d: d, i: i, v: v }; }); });
+        if (!bst || !(bst.v - v0 > UP)) break;
+        dr.add(bst.d.id); ad.add(bst.x.id); cur = cur.slice(); cur[bst.i] = bst.x; v0 = bst.v;
+      }
+      return { after: cur, value: v0 };
+    };
+    const wins = [{ key: "week", a: AH.gw, b: AH.gw }, { key: "month", a: AH.gw, b: AH.monthEnd }, { key: "redraft", a: AH.gw, b: AH.dEnd }];
+    const want = wins.map(function (w) {
+      const S = greedy(w.a, w.b), plan = planVal(w.a, w.b), fromPlan = plan > r1(S.value);
+      return { key: w.key, a: w.a, b: w.b, asIs: r1(ES.squadValue(roster0, w.a, w.b, false)), plan: plan, best: fromPlan ? plan : r1(S.value), fromPlan: fromPlan, after: S.after };
+    });
+    want.forEach(function (r) { r.cost = {}; want.forEach(function (o) { if (o !== r) r.cost[o.key] = r1((r.fromPlan ? planVal(o.a, o.b) : r1(ES.squadValue(r.after, o.a, o.b, false))) - o.best); }); });
+    const cellsOk = function (X) {
+      const rows = X.horizons.rows; if (rows.length !== 3) return false;
+      return want.every(function (w, i) { const r = rows[i];
+        return r.key === w.key && r.a === w.a && r.b === w.b && near(r.asIs, w.asIs) && near(r.plan, w.plan) && near(r.best, w.best) && (r.bestFrom === "plan") === w.fromPlan &&
+          Object.keys(w.cost).every(function (k) { return near(r.cost[k], w.cost[k]); }); });
+    };
+    const orderOk = function (X) { return X.horizons.rows.every(function (r) { return r.best >= r.plan - 0.05 && r.best >= r.asIs - 0.05; }); };
+    assert("E-219-each-horizon's-as-is-plan-best-and-cost-are-the-engine's-recomputed-and-best-is-never-below-the-plan-or-as-is",
+      cellsOk(AH) && orderOk(AH), JSON.stringify(AH.horizons.rows.map(function (r) { return [r.key, r.asIs, r.plan, r.best, r.bestFrom, r.cost]; })) + " against " +
+        JSON.stringify(want.map(function (r) { return [r.key, r.asIs, r.plan, r.best, r.fromPlan, r.cost]; })));
+    const renderH = function (X) {
+      const mc = Object.assign({}, MCP_SETTLED, { PRE: Object.assign({}, MCP_SETTLED.PRE, { draftAssault: X }) });
+      const r = tryRender("TabDraft", { ctx: CTX, ui: { mode: "full", tab: "draft", open: {}, reveals: { "df-assault-horizons": true } }, on: ON, state: baseState, onLeague: noop, mc: mc });
+      return r.ok ? seg(r.html, "df-horizons") : "";
+    };
+    const printsH = function (X, t) {
+      return t.indexOf("As is Your plan Best Its cost") >= 0 && t.indexOf("GW" + AH.gw + " first") >= 0 && X.horizons.rows.every(function (r) {
+        return t.indexOf(r.label + " " + f1(r.asIs) + " " + f1(r.plan) + " " + f1(r.best) + (r.bestFrom === "plan" ? "*" : "")) >= 0; });
+    };
+    const tH = renderH(AH);
+    assert("E-219-the-horizons-table-prints-each-row's-as-is-plan-and-best-in-their-columns", printsH(AH, tH), tH.slice(0, 600));
+    { // mutation: swapped columns (as is and best on the row where they differ most)
+      const Xm = JSON.parse(JSON.stringify(AH)), r = Xm.horizons.rows.slice().sort(function (x, y) { return Math.abs(y.best - y.asIs) - Math.abs(x.best - x.asIs); })[0];
+      if (r && Math.abs(r.best - r.asIs) > 0.05) { const t0 = r.asIs; r.asIs = r.best; r.best = t0;
+        assert("E-219-mutation-swapped-horizon-columns-are-caught", !cellsOk(Xm) && !orderOk(Xm) && !printsH(AH, renderH(Xm)), r.label); }
+      else assert("E-219-mutation-swapped-horizon-columns-are-caught", false, "no row where best and as is differ, so the mutation has nothing to swap");
+    }
+    { // mutation: a best below the plan
+      const Xm = JSON.parse(JSON.stringify(AH)), r = Xm.horizons.rows[Xm.horizons.rows.length - 1]; r.best = r.plan - 1;
+      assert("E-219-mutation-a-best-below-the-plan-is-caught", !orderOk(Xm) && !cellsOk(Xm), r.label); }
+  } else assert("E-219-each-horizon's-as-is-plan-best-and-cost-are-the-engine's-recomputed-and-best-is-never-below-the-plan-or-as-is", false, "the settled block carries no horizons");
 } else {
   assert("E-219-the-settled-sheet-is-the-week-first-two-part-sheet", false, "no settled constructed block");
 }

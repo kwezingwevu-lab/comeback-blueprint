@@ -363,6 +363,30 @@ function weekFirstSwaps(M, roster, pool, g, g1, opts) {
   }
   return { lines: lines, after: cur, checked: { agents: pool.length, pairs: pairs0 || 0 }, weekOnly: lines.filter(function (l) { return l.gain < 0; }) };
 }
+/* The most one window alone can reach (the manager's ask of 30 Nov 2026, "most points from any player, in each gameweek, month
+   and the full season"): every fit free agent against every same-position original roster player, greedily, each step the swap
+   that adds most to the best elevens over [a, b], until none adds more than MC_WEEK_UP. Each add once, each original player
+   dropped at most once. Free-agent signings only; trades are never counted. */
+function windowBestSwaps(M, roster, pool, a, b) {
+  let cur = roster.slice(), value = M.squadValue(cur, a, b, false);
+  const start = new Set(roster.map(function (p) { return p.id; })), dropped = new Set(), added = new Set(), lines = [];
+  const pool0 = pool.filter(function (p) { return p && !start.has(p.id); });
+  for (let k = 0; k < roster.length; k++) {
+    let best = null;
+    cur.forEach(function (d, i) {
+      if (!start.has(d.id) || dropped.has(d.id)) return;
+      pool0.forEach(function (x) {
+        if (x.p !== d.p || added.has(x.id)) return;
+        const t = cur.slice(); t[i] = x; const v = M.squadValue(t, a, b, false);
+        if (!best || v > best.v) best = { x: x, d: d, i: i, v: v };
+      });
+    });
+    if (!best || !(best.v - value > MC_WEEK_UP)) break;
+    lines.push({ add: best.x.id, drop: best.d.id, gain: best.v - value });
+    added.add(best.x.id); dropped.add(best.d.id); cur = cur.slice(); cur[best.i] = best.x; value = best.v;
+  }
+  return { lines: lines, after: cur, value: value };
+}
 /* the last gameweek of the FPL month holding g (DATA.gw.phases; phase 1 is the whole season), capped at g1 */
 function monthEndOf(DATA, g, g1) {
   const ph = (DATA && DATA.gw && Array.isArray(DATA.gw.phases) ? DATA.gw.phases : []).find(function (x) { return x && x.id !== 1 && x.start <= g && g <= x.stop; });
@@ -423,7 +447,7 @@ if (typeof module !== "undefined" && module.exports) {
     mcHorizon: mcHorizon, buildClaimSheet: buildClaimSheet, findTrades: findTrades, tradeGroups: tradeGroups,
     classicReviewSummary: classicReviewSummary, draftReviewSummary: draftReviewSummary, reviewSummary: reviewSummary,
     classicGameweekSim: classicGameweekSim, headToHead: headToHead, greedyTransfers: greedyTransfers, claimability: claimability, claimablePairs: claimablePairs,
-    buildDraftSheet: buildDraftSheet, weekFirstSwaps: weekFirstSwaps, monthEndOf: monthEndOf, MC_WEEK_UP: MC_WEEK_UP, MC_WEEK_TIE: MC_WEEK_TIE, sheetLines: sheetLines, greedySwaps: greedySwaps, waiverPlaceRange: waiverPlaceRange,
+    buildDraftSheet: buildDraftSheet, weekFirstSwaps: weekFirstSwaps, windowBestSwaps: windowBestSwaps, monthEndOf: monthEndOf, MC_WEEK_UP: MC_WEEK_UP, MC_WEEK_TIE: MC_WEEK_TIE, sheetLines: sheetLines, greedySwaps: greedySwaps, waiverPlaceRange: waiverPlaceRange,
     MC_SIGN_MIN_GAIN: MC_SIGN_MIN_GAIN, MC_SIGN_PER_POS: MC_SIGN_PER_POS, MC_PLACE_MAX_OPEN: MC_PLACE_MAX_OPEN,
     MC_SIM_DRAWS: MC_SIM_DRAWS, MC_SIM_SEED: MC_SIM_SEED, MC_H2H_DRAWS: MC_H2H_DRAWS, MC_H2H_SEED: MC_H2H_SEED,
     MC_CLAIM_RUNS: MC_CLAIM_RUNS, MC_CLAIM_SEED: MC_CLAIM_SEED, MC_PILOT_RUNS: MC_PILOT_RUNS, MC_PILOT_SEED: MC_PILOT_SEED,

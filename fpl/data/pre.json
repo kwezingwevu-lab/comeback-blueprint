@@ -1,5 +1,5 @@
 {
- "at": "2026-11-30T13:52:09.137Z",
+ "at": "2026-11-30T14:12:33.214Z",
  "hash": "d124125fa8a15576",
  "claims": {
   "game": "draft",
@@ -2681,6 +2681,89 @@
     "agents": 7,
     "pairs": 30
    }
+  },
+  "horizons": {
+   "rows": [
+    {
+     "key": "week",
+     "label": "GW12",
+     "a": 12,
+     "b": 12,
+     "asIs": 46.4,
+     "plan": 47.4,
+     "best": 47.4,
+     "bestFrom": "search",
+     "lines": [
+      {
+       "add": 202,
+       "drop": 650,
+       "gain": 0.773
+      },
+      {
+       "add": 529,
+       "drop": 2,
+       "gain": 0.162
+      },
+      {
+       "add": 338,
+       "drop": 98,
+       "gain": 0.041
+      }
+     ],
+     "cost": {
+      "month": 0,
+      "redraft": -9.6
+     }
+    },
+    {
+     "key": "month",
+     "label": "November (GW12–12)",
+     "a": 12,
+     "b": 12,
+     "asIs": 46.4,
+     "plan": 47.4,
+     "best": 47.4,
+     "bestFrom": "search",
+     "lines": [
+      {
+       "add": 202,
+       "drop": 650,
+       "gain": 0.773
+      },
+      {
+       "add": 529,
+       "drop": 2,
+       "gain": 0.162
+      },
+      {
+       "add": 338,
+       "drop": 98,
+       "gain": 0.041
+      }
+     ],
+     "cost": {
+      "week": 0,
+      "redraft": -9.6
+     }
+    },
+    {
+     "key": "redraft",
+     "label": "To GW20",
+     "a": 12,
+     "b": 20,
+     "asIs": 403.1,
+     "plan": 411,
+     "best": 411,
+     "bestFrom": "plan",
+     "lines": [],
+     "cost": {
+      "week": 0,
+      "month": 0
+     }
+    }
+   ],
+   "rule": "week-first",
+   "note": "Best is what each horizon alone would choose, from fit free agents; the action rule stays GW12 first. Trades are never counted."
   },
   "values": {
    "month": {

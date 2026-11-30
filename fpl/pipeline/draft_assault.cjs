@@ -162,6 +162,30 @@ function draftAssault(M, MC, PLAN, parts, AN) {
       race: race ? { to: race.to, posNow: race.posNow, posHeld: race.posBest, top3Now: race.top3Now, top3Held: race.top3Best } : null,
       checked: sheetChecked, nextChecked: sheetNextChecked };
   })();
+  // each horizon alone (the manager's ask of 30 Nov 2026, "most points from any player, in each gameweek, month and the full
+  // season"): this gameweek, the month, the re-draft. As is: today's roster. Your plan: the rosters the plan fields, week by week
+  // (this week: the sheet's lines). Best: the most that window alone reaches with fit free agents (AN.windowBestSwaps), floored
+  // at the plan (when the plan scores more, best is the plan, and says so). Its cost: what that best gives up on the other two.
+  // The action rule stays this gameweek first; trades are never counted.
+  const horizons = (function () {
+    if (typeof AN.windowBestSwaps !== "function") return null;
+    const W = [{ key: "week", a: g0, b: g0, label: "GW" + g0 }, { key: "month", a: g0, b: mEnd, label: (mo ? mo.name : "Month") + " (GW" + g0 + "–" + mEnd + ")" },
+      { key: "redraft", a: g0, b: dEnd, label: "To GW" + dEnd }];
+    const fa = M.freeAgents().filter((p) => fit(p) && !ids0.has(p.id));
+    const planAt = (g) => rosterAt[g] || end;
+    const rows = W.map((w) => {
+      const S = AN.windowBestSwaps(M, roster0, fa, w.a, w.b), plan = valOf(planAt, w.a, w.b);
+      const fromPlan = plan > r1(S.value);   // both on the one-decimal rounding the row prints
+      return { key: w.key, label: w.label, a: w.a, b: w.b, asIs: val(roster0, w.a, w.b), plan, best: fromPlan ? plan : r1(S.value), bestFrom: fromPlan ? "plan" : "search",
+        lines: fromPlan ? [] : S.lines.map((l) => ({ add: l.add, drop: l.drop, gain: r3(l.gain) })), _after: S.after, _fromPlan: fromPlan };
+    });
+    rows.forEach((r) => {
+      r.cost = {};
+      rows.forEach((o) => { if (o === r) return; const on = r._fromPlan ? valOf(planAt, o.a, o.b) : r1(M.squadValue(r._after, o.a, o.b, false)); r.cost[o.key] = r1(on - o.best); });
+    });
+    rows.forEach((r) => { delete r._after; delete r._fromPlan; });
+    return { rows, rule: "week-first", note: "Best is what each horizon alone would choose, from fit free agents; the action rule stays GW" + g0 + " first. Trades are never counted." };
+  })();
   const pr = processed ? AN.waiverPlaceRange(MC, run) : null, mine0 = order.indexOf(me) + 1;
   const place = processed ? (pr ? { run, min: pr.min, max: pr.max, of: pr.of, after: pr.after, known: pr.min === pr.max } : { run, min: 1, max: order.length, of: order.length, after: run - 1, known: false })
     : { run, min: mine0, max: mine0, of: order.length, after: null, known: mine0 > 0 };
@@ -173,7 +197,7 @@ function draftAssault(M, MC, PLAN, parts, AN) {
     end: end.map((p) => p.id), trades: asks, tradesFlagged: asksFlagged, droppedHere, h2h,
     // the eleven to set this week with the fifteen (the audit of 30 Nov: df-xi and df-asis both show today's roster's)
     xiNow: (function () { const x = M.bestXI(rosterAt[g0] || bestAt(g0), g0); return x ? { gw: g0, xi: x.xi.slice().sort((a, b) => a.p - b.p).map((p) => p.id), bench: (x.benchGk ? [x.benchGk] : []).concat(x.bench || []).map((p) => p.id), tot: r1(x.tot) } : null; })(),
-    winsNow: sumWin("winNow"), winsAssault: sumWin("winAssault"), race, weekNow, gw13: weekNow,
+    winsNow: sumWin("winNow"), winsAssault: sumWin("winAssault"), race, weekNow, gw13: weekNow, horizons,
     values: { month: { asIs: val(roster0, g0, mEnd), best: valOf(bestAt, g0, mEnd), weekly: valOf((g) => rosterAt[g] || end, g0, mEnd) },
       toRedraft: { asIs: val(roster0, g0, dEnd), best: valOf(bestAt, g0, dEnd), weekly: valOf((g) => rosterAt[g] || end, g0, dEnd) } },
     note: "A model: it assumes " + (processed ? "the sign-now lines are made before the deadline and the next run's claims land" : "tonight's claims land") +
@@ -199,6 +223,7 @@ if (require.main === module) {
   console.log("  values, month: as is " + R.values.month.asIs + " · best " + R.values.month.best + " · weekly " + R.values.month.weekly + "; to GW" + R.dEnd + ": " + R.values.toRedraft.asIs + " · " + R.values.toRedraft.best + " · " + R.values.toRedraft.weekly);
   console.log("  head-to-heads: " + R.h2h.map((h) => "GW" + h.gw + " v " + h.opp + " " + (h.ok ? Math.round(h.winNow * 100) + "%→" + Math.round(h.winAssault * 100) + "%" : "-")).join(" · ") + " · wins " + R.winsNow + "→" + R.winsAssault);
   if (R.gw13) console.log("  GW" + R.gw13.gw + " with the signings: " + R.gw13.ptsHeld + " (" + R.gw13.ptsNow + " as is)" + (R.gw13.opp ? ", win " + Math.round(R.gw13.winNow * 100) + "%→" + Math.round(R.gw13.winHeld * 100) + "% v " + R.gw13.opp : "") + (R.gw13.checked ? ", checked " + R.gw13.checked.agents + " agents / " + R.gw13.checked.pairs + " swaps" : ""));
+  if (R.horizons) R.horizons.rows.forEach((h) => console.log("  " + h.label + ": as is " + h.asIs + " · plan " + h.plan + " · best " + h.best + " (" + h.bestFrom + ") · cost " + JSON.stringify(h.cost)));
   if (R.race) console.log("  league to GW" + R.race.to + ": first " + Math.round(R.race.firstNow * 100) + "%→" + Math.round(R.race.firstBest * 100) + "%, top three " + Math.round(R.race.top3Now * 100) + "%→" + Math.round(R.race.top3Best * 100) + "%");
   console.log("  trade asks: " + (R.trades.map((t) => n(t.get) + " from " + t.rival + " for " + n(t.give) + " (+" + t.mine.toFixed(1) + ")").join(", ") || "none"));
 }

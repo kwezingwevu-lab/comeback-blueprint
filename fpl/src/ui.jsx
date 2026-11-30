@@ -3439,7 +3439,7 @@ function checkClaims(claims, ctx, roster) {
    only on this plan's PRE (one hash) and while no match price is typed on the Odds tab (it was worked on the built-in
    prices). Draft only: never added to a Classic figure (N3). */
 function draftAssaultView(mc, now, overrides) {
-  const out = { ok: false, stale: false, note: "", processed: false, tonight: "", tonightDue: "", place: "", weekLine: "", xiWeeks: [], fifteen: [], moves: [], interim: [], held: [], xiNow: "", weekly: [], rivalOut: [], values: null, h2h: [], wins: null, race: null, trades: [], month: "", gw: 0, end: 0, dEnd: 0, model: "" };
+  const out = { ok: false, stale: false, note: "", processed: false, tonight: "", tonightDue: "", place: "", weekLine: "", xiWeeks: [], horizons: [], fifteen: [], moves: [], interim: [], held: [], xiNow: "", weekly: [], rivalOut: [], values: null, h2h: [], wins: null, race: null, trades: [], month: "", gw: 0, end: 0, dEnd: 0, model: "" };
   try {
     const isO = function (v) { return !!v && typeof v === "object" && !Array.isArray(v); };
     const fin = function (x) { return typeof x === "number" && isFinite(x); };
@@ -3530,6 +3530,16 @@ function draftAssaultView(mc, now, overrides) {
         (fin(W.winNow) && fin(W.winHeld) && typeof W.opp === "string" ? ", win chance " + pc(W.winNow) + " \u2192 " + pc(W.winHeld) + " against " + W.opp : "") + "." : "";
     // every gameweek to the re-draft (the manager's ask of 30 Nov 2026): the best eleven and the bench order of that week's
     // roster in the plan (A.rosterAt, so the sign-now lines and every later planned move count), by M.bestXI; Draft has no captain
+    // each horizon alone (the manager's ask of 30 Nov 2026): as is, the plan, the most that window alone reaches, and what that
+    // best gives up on the other two; the action rule stays this gameweek first
+    out.horizons = [];
+    if (isO(A.horizons) && Array.isArray(A.horizons.rows)) {
+      const labOf = {}; A.horizons.rows.forEach(function (r) { if (isO(r)) labOf[r.key] = r.key === "week" ? "GW" + r.b : r.key === "redraft" ? "GW" + r.b : String(r.label || "").split(" ")[0]; });
+      out.horizons = A.horizons.rows.filter(function (r) { return isO(r) && fin(r.asIs) && fin(r.plan) && fin(r.best) && isO(r.cost); }).map(function (r) {
+        return { key: r.key, label: String(r.label || ""), asIs: f1(r.asIs), plan: f1(r.plan), best: f1(r.best), fromPlan: r.bestFrom === "plan",
+          cost: Object.keys(r.cost).filter(function (k) { return fin(r.cost[k]); }).map(function (k) { return (labOf[k] || k) + " " + sgn(r.cost[k]); }).join(" · ") };
+      });
+    }
     out.xiWeeks = [];
     if (isO(A.rosterAt) && typeof mc.E.bestXI === "function") {
       for (let g = Number(A.gw); g <= Number(A.dEnd); g++) {
@@ -3542,7 +3552,8 @@ function draftAssaultView(mc, now, overrides) {
           text: "GW" + g + ": eleven " + bx.xi.map(function (p) { return p.n; }).join(", ") + "; bench in order " + bo.map(function (p) { return p.n + (p.p === 1 ? " (GK)" : ""); }).join(", ") });
       }
     }
-    out.xiNow = X0 ? "GW" + X0.gw + " eleven with the fifteen: " + X0.xi.map(nm).join(", ") + (Array.isArray(X0.bench) && X0.bench.length ? "; bench " + X0.bench.filter(function (id) { return P[id]; }).map(nm).join(", ") : "") + "." : "";
+    out.xiNow = X0 ? "GW" + X0.gw + " eleven with the fifteen: " + X0.xi.map(nm).join(", ") + (Array.isArray(X0.bench) && X0.bench.length ? "; bench in order " + X0.bench.filter(function (id) { return P[id] && P[id].p !== 1; }).concat(X0.bench.filter(function (id) { return P[id] && P[id].p === 1; }))
+      .map(function (id) { return nm(id) + (P[id].p === 1 ? " (GK)" : ""); }).join(", ") : "") + "." : "";   // E-219: the outfield bench in order, then the keeper
     out.ok = true;
   } catch (e) { out.ok = false; out.note = "The full assault could not be read from this build."; }
   return out;
@@ -4002,6 +4013,21 @@ function TabDraft(props) {
                 <Row cols="minmax(0,1fr) 56px 56px 56px"><span>{"GW" + dav.gw + "–" + dav.end}</span><span className="rt dim">{dav.values.month.asIs.toFixed(1)}</span><span className="rt">{dav.values.month.best.toFixed(1)}</span><span className="rt go">{dav.values.month.weekly.toFixed(1)}</span></Row>
                 <Row cols="minmax(0,1fr) 56px 56px 56px"><span>{"To GW" + dav.dEnd + " (re-draft)"}</span><span className="rt dim">{dav.values.toRedraft.asIs.toFixed(1)}</span><span className="rt">{dav.values.toRedraft.best.toFixed(1)}</span><span className="rt go">{dav.values.toRedraft.weekly.toFixed(1)}</span></Row>
               </div>
+            ) : null}
+            {dav.horizons && dav.horizons.length ? (
+              <Reveal id="df-assault-horizons" label="Each horizon alone: best and its cost" open={!!dRev["df-assault-horizons"]} onToggle={on.rev}>
+                <div className="tbl" data-testid="df-horizons">
+                  <Row head cols="minmax(0,1fr) 44px 48px 48px 74px"><span>Draft points</span><span className="rt">As is</span><span className="rt">Your plan</span><span className="rt">Best</span><span className="rt">Its cost</span></Row>
+                  {dav.horizons.map(function (h) {
+                    return (
+                      <Row key={"hz-" + h.key} cols="minmax(0,1fr) 44px 48px 48px 74px">
+                        <span>{h.label}</span><span className="rt dim">{h.asIs}</span><span className="rt">{h.plan}</span><span className="rt">{h.best + (h.fromPlan ? "*" : "")}</span><span className="rt dim">{h.cost}</span>
+                      </Row>
+                    );
+                  })}
+                  <div className="dim">{"The action rule stays GW" + dav.gw + " first (your answer of 30 Nov: GW" + dav.gw + " points above all; GW" + dav.dEnd + " only breaks ties). Best is what each horizon alone would choose from fit free agents; its cost is what that choice gives up on the other rows." + (dav.horizons.some(function (h) { return h.fromPlan; }) ? " * The plan itself: its week-by-week signings beat any one set." : "") + " Trades are never counted."}</div>
+                </div>
+              </Reveal>
             ) : null}
             <Reveal id="df-assault-weekly" label="3. Week by week: who to sign" open={!!dRev["df-assault-weekly"]} onToggle={on.rev}>
               <div data-testid="df-assault-weekly">

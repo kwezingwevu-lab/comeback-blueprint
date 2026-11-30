@@ -513,6 +513,13 @@ point: a rule in a prompt that no function names is a rule nobody applies.
   claim at the next waiver run, with its time and the manager's place, each drop taken from the roster the
   signings leave. No line after the run is called a first choice or a backup, and a locked player appears only
   in the second part. Before the run the sheet is the claims sheet above, unchanged.
+- **This gameweek first (the manager's rule of 30 Nov 2026, ERRORS.md E-219).** "GW13 points above all": since E-219 both parts
+  after the run come from `weekFirstSwaps`, not the horizon-first choice above. It checks every fit free agent against every
+  same-position player and ranks by this gameweek's best eleven first. Ties within 0.005 are broken by the points to the
+  re-draft, and it never signs a line that lowers this gameweek. A line that loses points to the re-draft is marked "costs
+  later". The sheet carries the counts it checked. The Draft tab names each week's best eleven and bench order to the
+  re-draft (outfield bench by expected points, then the keeper), and `df-horizons` shows each horizon alone (gameweek, month,
+  re-draft) as a lens. The action rule stays this gameweek first.
 - **The place at the next run is a range until the gameweek before it is played (21 Nov 2026, ERRORS.md E-205).**
   This league orders each waiver run by the table after the previous gameweek, bottom first; today's
   `waiver_pick` is the order of the run just gone. Say "1st or 2nd of 8, set by the table after GW11", never a
