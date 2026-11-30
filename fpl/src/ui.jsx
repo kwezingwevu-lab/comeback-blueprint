@@ -3804,7 +3804,7 @@ function TabDraft(props) {
       <Section id="df-assault" game="Draft" title="Full assault: the best fifteen" open={sec("df-assault")} onToggle={on.sec}>
         {!dav.ok ? (dav.stale ? <div className="note" data-testid="df-assault-stale">{dav.note}</div> : <div className="note" data-testid="df-assault-none">{dav.note}</div>) : (
           <div data-testid="df-assault">
-            {dav.tonight ? <div className="panel" data-testid="df-assault-tonight"><div className="panel-k">{(dav.processed ? "1. Now" : "1. Tonight") + (dav.tonightDue ? ", by " + dav.tonightDue : "")}</div><div className="panel-v">{dav.tonight}{dav.place ? <span className="dim">{" " + dav.place}</span> : null}</div></div> : null}
+            {dav.tonight ? <div className="panel" data-testid="df-assault-tonight"><div className="panel-k">{(dav.processed ? "1. Now" : "1. Tonight") + (dav.tonightDue ? ", by " + dav.tonightDue + " SAST" : "")}</div><div className="panel-v">{dav.tonight}{dav.place ? <span className="dim">{" " + dav.place}</span> : null}</div></div> : null}
             <div className="panel" data-testid="df-assault-fifteen">
               <div className="panel-k">{"2. The fifteen to field" + (dav.moves.length ? " (" + dav.moves.length + (dav.moves.length === 1 ? " change)" : " changes)") : " (no change)")}</div>
               {dav.fifteen.map(function (r) {

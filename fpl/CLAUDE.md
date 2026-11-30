@@ -525,8 +525,13 @@ point: a rule in a prompt that no function names is a rule nobody applies.
   - three reveals: the week-by-week signings, the head-to-heads before and after, and the trade asks (never counted).
 
   `pipeline/draft_assault.cjs` writes it through precompute. A weekly line is never below the fifteen held, and a
-  dropped player is never signed back. The weekly gain on top of the fifteen is small: +1.8 to GW20 on 30 Nov, within
+  dropped player is never signed back. The weekly gain on top of the fifteen is small: +1.1 to GW20 on 30 Nov, within
   the model's error. The claim is the lever, so say that.
+- **After the run's time (30 Nov 2026, ERRORS.md E-218).** One predicate on every Draft panel: the run has happened when
+  waivers are processed or the clock is past the run's time. A build made before the run says so, and never says
+  "claims to lodge" again.
+- **The weekly plan starts the week after.** This week belongs to the claims sheet. Trade asks are fit players only,
+  measured from the week a trade agreed now first counts (the league's trade time).
 - **Re-draft.** Read `league.drafts` from `/api/league/{id}/details`. The unfinished draft's `event`
   is the first gameweek of the new rosters, so the Draft horizon is that gameweek minus one. On this
   league it is event 21, so the horizon is GW20 — read, not assumed (§7.12).

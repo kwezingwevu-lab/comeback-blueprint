@@ -2479,3 +2479,41 @@ SECOND REVIEW (the full review workflow's final verdicts, read 30 Nov about 12:1
   Each rule is checked against a mutated block run through the same predicate.
 - Two mutations could never fail (their guard was their own assertion). Both now mutate the block. Every E-217 rule has a real mutation.
 Components passed 420/420 on the committed block and on the fresh 12:02Z block.
+
+### E-218 · v110 · closed · the Draft app at first sight: a pre-run build read as pre-run after the run, injured trade targets led the asks, and the landing could lose the Draft step
+CAUSE: the manager asked (30 Nov, about 12:00Z) to "complete everything in the app that relates to Draft and publish the app asap". An audit workflow (wf_476e58a2-506) ran four lenses, each finding checked by two skeptics: first sight, Draft outside its tab, the waiver phases, and live truth against the Draft API. Of 34 findings, 29 survived and 5 were refuted. The ones fixed:
+- **After the run's time** (the window between tonight's 20:30 SAST run and the next rebuild), a pre-run build still read as pre-run. The claims title said "Claims to lodge", the phase paragraph said "Until then every move is a claim … You are 1st of 8", and the quick check said "Your claim order". The pool said "waiver claim", the checklist said "Once waivers settle", and the solved panel showed the claim unlabelled. Only df-claims hid itself.
+- **Trade asks** led with E.Le Fée (knee, 25% to play), twice. Four of the five assault asks were flagged, and no flag was shown on either trade panel. The gains also counted GW13, whose trade time had already passed (Sun 29 Nov 20:30 SAST).
+- **The weekly plan** gave a second answer for this week: "GW13 Ampadu for Janelt" sat beside a one-claim sheet. After the run it labelled lines "sign now" that the sheet rejects, and it could sign back the player dropped at the run.
+- **The landing** dropped the Draft step whenever the Classic solved plan was set aside (a typed price, a flag, another hash).
+- **The header** named only the Classic deadline, and its free transfers and bank had no game label.
+- **The league route and Part M** asked for "about 10 wins" from 7 matches, and labelled the expected total at GW19 as points "from your 7 matches".
+- **After the deadline**, with no claim waiting, the sheet said "out of date until the next rebuild", a rebuild that only comes after the next run.
+- **Smaller items:**
+  - the checklist said "Lodge the 1 Draft claims … first";
+  - the solved panel after the run did not say the solve ignores the lock;
+  - the "left out" note named rivals' fourth claims without saying so;
+  - the step key had no SAST.
+CAUGHT: 30 Nov 2026, about 12:05–12:40Z, by the audit workflow, before anything shipped.
+RULE:
+- **One predicate for "the run has happened":** waiversProcessed, or the clock past the run's time on a build made before it. Every Draft panel reads it: the assault, the claims title and phase paragraph, the solved panel (df-solved-before), the pool, the quick check (df-waivers-scope) and the checklist.
+- **Flags before trades:** the assault's asks are fit players only, and the flagged ones are counted apart. df-trades names each flagged target with status and chance.
+- **Trade timing:** findTrades measures gains from the week a trade agreed now first counts (the league's trade time, MC.asOf), and df-trades-when says so.
+- **The weekly plan** starts the week after: this week belongs to the claims sheet. A player dropped this gameweek (MC.draft.tx) is never signed back.
+- **The landing's fallback card** keeps the Draft step (ld-draft-app).
+- **The header** shows "Draft claims Nh left" while the run is ahead, and labels the deadline Classic (status-draft).
+- **A target beyond every remaining match** reads "out of reach", and the expected figure is the total at the stop.
+TEST: components, with these rules and their mutations:
+- E-217-audit: after the run's time; the landing keeps the Draft step; the header countdown;
+- E-217: the sheet's own week; asks fit and timed; this week's drop never signed back;
+- R-route: never more wins than matches.
+Restated, not loosened (E-193): D3 trades (a flagged target carries its status), D1 cmd-next (one claim in the singular), and R-route (the expected total at the stop). Components passed 417/417 on the committed block and 432/432 on the fresh 12:02Z block.
+NOT FIXED (named, low; for a later round):
+- a next-run claim never reaches the simple landing between the deadline and that run;
+- "Since the last build" lists Classic price moves for Draft-only players;
+- one claim shows +9.2 on the sheet line against +9.1 in the totals (a per-player difference against squad value);
+- the Draft tab shows no eleven for the fifteen after the claim.
+Three more clear once FPL marks GW12 finished (Classic events[12].finished was still false at 13:00Z):
+- the Draft surfaces that still treat GW12 as unplayed;
+- the GW12 head-to-head focus;
+- Mbeumo's GW12 minutes.

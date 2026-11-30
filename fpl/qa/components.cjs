@@ -1556,7 +1556,9 @@ console.log("--- v110 D3 · the Draft tab ---");
     const T = PR.trades;
     const r = tryRender("TabDraft", props({ ui: uiOpen({ "df-trades": true }) }));
     const tr = r.ok ? part(r.html, "df-trades") : "";
-    const line = function (x) { return "Get " + nm(x.get) + " from " + x.rival + " for " + nm(x.give) + " " + pos(x.get) + " you " + sgn(x.mine) + ", they " + sgn(x.theirs); };
+    // the audit of 30 Nov, restated (E-193): a flagged player to get carries his status and chance on the row
+    const gn = function (id) { const p = EN.P[id]; return nm(id) + (p && p.st !== "a" ? " (" + p.st + (typeof p.cop === "number" && isFinite(p.cop) ? " " + Math.round(p.cop) + "%" : "") + ")" : ""); };
+    const line = function (x) { return "Get " + gn(x.get) + " from " + x.rival + " for " + nm(x.give) + " " + pos(x.get) + " you " + sgn(x.mine) + ", they " + sgn(x.theirs); };
     const bad = [];
     if (!r.ok) bad.push("threw " + (r.err && r.err.message));
     const bAt = tr.indexOf("Both sides gain"), aAt = tr.indexOf("Worth asking");
@@ -1579,7 +1581,7 @@ console.log("--- v110 D3 · the Draft tab ---");
     const t2 = r2.ok ? part(r2.html, "df-trades") : "";
     const a2 = t2.indexOf("Worth asking");
     assert("D3-moved-a-cross-position-swap-and-a-swap-with-yourself-are-never-shown-and-a-both-gain-swap-lists-under-both",
-      r2.ok && t2.indexOf("Get " + nm(gk) + " from " + rv + " for " + nm(fw)) < 0 && t2.indexOf("from " + me) < 0 && t2.indexOf(line(PR2.trades.both[0])) >= 0 && t2.indexOf(line(PR2.trades.both[0])) < a2,
+      r2.ok && t2.indexOf("Get " + gn(gk) + " from " + rv + " for " + nm(fw)) < 0 && t2.indexOf("Get " + nm(gk) + " from " + rv + " for " + nm(fw)) < 0 && t2.indexOf("from " + me) < 0 && t2.indexOf(line(PR2.trades.both[0])) >= 0 && t2.indexOf(line(PR2.trades.both[0])) < a2,
       "«" + t2.slice(0, 260) + "»");
   }
 
@@ -2319,7 +2321,9 @@ console.log("--- v110 D1 · Today: the landing card and the Command tab ---");
     const want = [];
     if (both.length && dev.tr) want.push({ id: "trade", due: dev.tr, has: "Propose " + nmE(both[0].get) + " from " + both[0].rival + " for " + nmE(both[0].give), game: "Draft" });
     want.push({ id: "rebuild", due: new Date(Date.parse(dev.wv || ev.dl) - 24 * 3600000).toISOString(), has: "rebuild", game: "" });
-    want.push({ id: "claims", due: dev.wv, has: "Lodge the " + sheet.length + " Draft claims in the order on the Draft tab, first " + nmE(sheet[0].add) + " for " + nmE(sheet[0].drop), game: "Draft" });
+    // the audit of 30 Nov, restated: one claim reads in the singular, with no "first" and no "order"
+    want.push({ id: "claims", due: dev.wv, has: sheet.length === 1 ? "Lodge the Draft claim on the Draft tab: " + nmE(sheet[0].add) + " for " + nmE(sheet[0].drop)
+      : "Lodge the " + sheet.length + " Draft claims in the order on the Draft tab, first " + nmE(sheet[0].add) + " for " + nmE(sheet[0].drop), game: "Draft" });
     want.push({ id: "classic", due: ev.dl, game: "Classic",
       has: kind === "wildcard" ? "Play the Wildcard and build the planned fifteen; captain " + nmL(w.cap) + ", vice " + nmL(w.vice) : "captain " + nmL(w.cap) + ", vice " + nmL(w.vice) });
     want.push({ id: "draftxi", due: ev.dl, has: "set the Draft eleven", game: "Draft" });

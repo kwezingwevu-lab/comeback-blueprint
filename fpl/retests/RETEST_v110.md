@@ -1403,3 +1403,14 @@ The manager sent four more screenshots (taken at about 16:46Z, read at about 18:
     - Rice from Thabz Appeal, for McAtee;
     - Calafiori from Muggles & Wizards, for Mukiele.
   - **Tests.** Components passed 385/385 on the committed block, with the D3 first paint restated and 11 E-217 rules with three mutations. On the 11:05Z block every Draft rule passed; its Classic plan was not re-solved, so the Classic rules were not run there. A 390px Draft screenshot was read by eye: 124 words on first paint, no overflow, no page errors. One copy fix came from it. The weekly lines said "claim" for every week; GW13's line is now "after tonight's waivers, sign", and the note says later weeks go in as a claim or a signing.
+- **Round 4, continued: the review's fixes (about 11:30–12:30Z).** Seven findings first, then four more, all fixed (ERRORS.md E-217, review and second review). The 11:05Z figures above are superseded:
+  - The weekly plan now leaves out the five players the waiver model gives rivals tonight (Branthwaite, Affengruber, Elvedi, Gonzalo, Manzambi). It also starts the week after this one.
+  - On the 12:02Z block: GW13–18 is 268.9 as is, 275.7 with the fifteen, 276.0 weekly. To GW20 it is 360.4, 369.5 and 370.6. The weekly plan adds +1.1 to GW20, so the claim is the lever.
+  - Head-to-heads are now paired (one simulation, three sides): 3.7 to 3.9 expected wins. GW16 falls from 56% to 53% because Mbeumo's GW16 fixture is his weakest (3.2 expected against Anderson's 3.8).
+- **Round 5, the manager's fifth ask (about 11:55Z): "Complete everything in the app that relates to Draft and publish the app asap."** He chose "Refresh all now" over "Classic only after 9pm SAST": a fresh pull and the full re-solve now, green CI, then publish. The plan of record is unchanged (Wildcard 1 GW19).
+  - **Dry run** (12:02Z, scratch copy). Pull, bake and the full chain ran in 12 minutes, every solve HiGHS Optimal. The data hash, 4a600cc28eea607a, is the same as at 11:05Z.
+    - Classic: free hit GW15, bench boost GW16, Wildcard 1 GW19, 464.92 to GW19.
+    - Season, like for like with the free hit held: GW19 against the solver's GW13 is −8.92; against none it is +3.68; the free hit is worth +3.66.
+  - **Gate on the dry run.** Only two data checks fail, validate_live's "current_event is finished" and bake A6. Both come from FPL not yet marking GW12 finished (all ten matches done; events[12].finished false at 12:00Z and still at 13:00Z). A6 counts GW12's picks while the last finished week is still GW11. The browser suite's Chips histogram drifted 4.72pp on the new data; the baseline is re-recorded with the real run.
+  - **The Draft audit** (wf_476e58a2-506, four lenses, two skeptics per finding): 29 findings survived, 5 were refuted. Fixed in E-218; four low ones are named there as not fixed.
+  - **Publishing waits for FPL to mark GW12 finished.** A watcher polls the feed every 2 minutes; the real run starts when the flag flips.
