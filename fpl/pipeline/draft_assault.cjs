@@ -157,6 +157,8 @@ function draftAssault(M, MC, PLAN, parts, AN) {
     best: { roster: best.map((p) => p.id), moves, held, solved: D.roster.slice() }, weekly, lookahead: pick.L, lookaheads: tried.map((t) => ({ L: t.L, total: r1(t.total), moves: t.moves })),
     rosterAt: Object.fromEntries(Object.keys(rosterAt).map((g) => [g, rosterAt[g].map((p) => p.id)])), rivalTaken,
     end: end.map((p) => p.id), trades: asks, tradesFlagged: asksFlagged, droppedHere, h2h,
+    // the eleven to set this week with the fifteen (the audit of 30 Nov: df-xi and df-asis both show today's roster's)
+    xiNow: (function () { const x = M.bestXI(rosterAt[g0] || bestAt(g0), g0); return x ? { gw: g0, xi: x.xi.slice().sort((a, b) => a.p - b.p).map((p) => p.id), bench: (x.benchGk ? [x.benchGk] : []).concat(x.bench || []).map((p) => p.id), tot: r1(x.tot) } : null; })(),
     winsNow: sumWin("winNow"), winsAssault: sumWin("winAssault"), race,
     values: { month: { asIs: val(roster0, g0, mEnd), best: valOf(bestAt, g0, mEnd), weekly: valOf((g) => rosterAt[g] || end, g0, mEnd) },
       toRedraft: { asIs: val(roster0, g0, dEnd), best: valOf(bestAt, g0, dEnd), weekly: valOf((g) => rosterAt[g] || end, g0, dEnd) } },

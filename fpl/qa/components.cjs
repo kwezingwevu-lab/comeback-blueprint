@@ -3325,6 +3325,17 @@ if (MCP_PRERUN && WV_PASSED) {
     };
     assert("E-217-the-Draft-tab-opens-on-the-assault-with-its-fifteen-and-values", opensOk(MCP), "");
     if (MCP_NOASSAULT) assert("E-217-mutation-a-build-without-the-assault-does-not-pass-for-one", !opensOk(MCP_NOASSAULT), "");
+    // the eleven to set this week with the fifteen (the audit of 30 Nov): eleven of the fifteen, a legal shape, the best by the engine
+    const xiOk = function (X) {
+      const x = X.xiNow; if (!x || !Array.isArray(x.xi) || x.xi.length !== 11) return false;
+      const ros = (X.rosterAt && X.rosterAt[X.gw]) || X.best.roster, c = { 1: 0, 2: 0, 3: 0, 4: 0 };
+      x.xi.forEach(function (id) { if (P[id]) c[P[id].p]++; });
+      const b = E.bestXI(ros.map(function (i) { return P[i]; }), X.gw);
+      return x.xi.every(function (id) { return ros.indexOf(id) >= 0; }) && c[1] === 1 && c[2] >= 3 && c[3] >= 2 && c[4] >= 1 && !!b && Math.abs(b.tot - x.tot) <= 0.06;
+    };
+    assert("E-217-audit-the-assault-names-this-week's-eleven-from-the-fifteen", xiOk(A), JSON.stringify(A.xiNow));
+    { const m12 = JSON.parse(JSON.stringify(A)); const outP = Object.keys(P).map(Number).filter(function (id) { return !(m12.rosterAt[m12.gw] || m12.best.roster).includes(id) && P[id].p === P[m12.xiNow.xi[5]].p; })[0];
+      m12.xiNow.xi[5] = outP; assert("E-217-audit-mutation-an-eleven-with-a-player-outside-the-fifteen-is-caught", !xiOk(m12), ""); }
     const hidesOk = function (k) { return F("draftAssaultView")(MCP, CTX.now, k).ok === false; };
     assert("E-217-the-assault-hides-while-a-match-price-is-typed", hidesOk(2), "");
     assert("E-217-mutation-with-no-typed-price-the-assault-is-not-hidden", !hidesOk(0), "");

@@ -1145,7 +1145,8 @@ function draftClaimsView(mc, now, overrides) {
       // first sight (30 Nov 2026): the instruction itself, in verbs, for the landing
       view.what = view.state === "signnow" && sl.length ? "Draft " + (sl.length === 1 ? "signing" : "signings") : k ? (k === 1 ? "Draft claim" : k + " Draft claims") : "";
       view.act = view.state === "signnow" && sl.length
-        ? "Sign " + sl[0].add + ", drop " + sl[0].drop + (sl.length > 1 ? "; then " + (sl.length - 1) + " more on the Draft tab" : "") + "."
+        ? "Sign " + sl[0].add + ", drop " + sl[0].drop + (sl.length > 1 ? "; then " + (sl.length - 1) + " more on the Draft tab" : "") +
+          (k ? "; then claim " + nl[0].add + " for " + nl[0].drop + (k > 1 ? " and " + (k - 1) + " more" : "") + " before the waiver run " + (dv.claims.nextAt || "") + " SAST" : "") + "."
         : k ? "Claim " + nl[0].add + ", drop " + nl[0].drop + (k > 1 ? "; then " + (k - 1) + " more on the Draft tab" : "") + ", before the waiver run " + (dv.claims.nextAt || "") + "." : "";
       // the review of 30 Nov (E-215 in the sign-now phase): the figures go to the Why reveal here too, and a claim for the next
       // waiver run carries that run's time as its due time
@@ -1930,7 +1931,11 @@ function commandView(mc, ctx, lv) {
           isO(PRE.claims) && Array.isArray(PRE.claims.now) ? PRE.claims.now.map(function (q) { return isO(q) ? q.add : null; }) : [],
           isO(PRE.claims) && isO(PRE.claims.next) && Array.isArray(PRE.claims.next.claims) ? PRE.claims.next.claims.map(function (q) { return isO(q) ? q.add : null; }) : [],
           isO(PRE.claims) && Array.isArray(PRE.claims.heldBack) ? PRE.claims.heldBack.map(function (q) { return isO(q) ? q.add : null; }) : []).forEach(function (id) { if (fin(id)) mine[id] = true; });
-        const hit = pr.filter(function (x) { return mine[x.id]; }).map(function (x) { return pName(x.id) + " " + cash(x.from) + " to " + cash(x.to); })
+        // the audit of 30 Nov (N3): prices are Classic only, so a price move counts only for the Classic squad and plan, and says so;
+        // a flag counts for either game
+        const cMine = {};
+        (Array.isArray(ctx.squadIds) ? ctx.squadIds : []).concat(Array.isArray(L.squadIds) ? L.squadIds : []).forEach(function (id) { if (fin(id)) cMine[id] = true; });
+        const hit = pr.filter(function (x) { return cMine[x.id]; }).map(function (x) { return "Classic price, " + pName(x.id) + " " + cash(x.from) + " to " + cash(x.to); })
           .concat(fl.filter(function (x) { return mine[x.id]; }).map(function (x) { return pName(x.id) + ": " + (txt(x.news) || "flag cleared"); }));
         view.flags.delta = "Since the last build (" + sastDate(d.since) + " SAST): " + pr.length + plural(pr.length, " price change", " price changes") + " and " +
           fl.length + plural(fl.length, " flag change", " flag changes") + " across the game. " +
@@ -3302,7 +3307,7 @@ function checkClaims(claims, ctx, roster) {
    only on this plan's PRE (one hash) and while no match price is typed on the Odds tab (it was worked on the built-in
    prices). Draft only: never added to a Classic figure (N3). */
 function draftAssaultView(mc, now, overrides) {
-  const out = { ok: false, stale: false, note: "", processed: false, tonight: "", tonightDue: "", place: "", fifteen: [], moves: [], interim: [], held: [], weekly: [], rivalOut: [], values: null, h2h: [], wins: null, race: null, trades: [], month: "", gw: 0, end: 0, dEnd: 0, model: "" };
+  const out = { ok: false, stale: false, note: "", processed: false, tonight: "", tonightDue: "", place: "", fifteen: [], moves: [], interim: [], held: [], xiNow: "", weekly: [], rivalOut: [], values: null, h2h: [], wins: null, race: null, trades: [], month: "", gw: 0, end: 0, dEnd: 0, model: "" };
   try {
     const isO = function (v) { return !!v && typeof v === "object" && !Array.isArray(v); };
     const fin = function (x) { return typeof x === "number" && isFinite(x); };
@@ -3380,6 +3385,8 @@ function draftAssaultView(mc, now, overrides) {
     out.tradesFlagged = fin(A.tradesFlagged) ? A.tradesFlagged : 0;
     out.model = typeof A.note === "string" ? A.note : "";
     out.lookahead = fin(A.lookahead) ? A.lookahead : null;
+    const X0 = isO(A.xiNow) && Array.isArray(A.xiNow.xi) && A.xiNow.xi.length === 11 && A.xiNow.xi.every(function (id) { return P[id]; }) ? A.xiNow : null;
+    out.xiNow = X0 ? "GW" + X0.gw + " eleven with the fifteen: " + X0.xi.map(nm).join(", ") + (Array.isArray(X0.bench) && X0.bench.length ? "; bench " + X0.bench.filter(function (id) { return P[id]; }).map(nm).join(", ") : "") + "." : "";
     out.ok = true;
   } catch (e) { out.ok = false; out.note = "The full assault could not be read from this build."; }
   return out;
@@ -3578,7 +3585,9 @@ function draftTabView(mc, now, overrides) {
       const land = isO(C.land) ? C.land : {};
       const runs = fin(C.runs) && C.runs > 0 ? C.runs : null;
       view.claims.runs = runs ? grp(runs) : "";
-      view.claims.head = "Lodge them in exactly this order. Gain: Draft points to " + toHz + "." +
+      // the audit of 30 Nov: a line's gain is the player's points against the drop's; the totals count each week's best eleven,
+      // so the two can differ by a little (+9.2 on the line, +9.1 in the totals on 30 Nov)
+      view.claims.head = "Lodge them in exactly this order. Gain: the player's Draft points to " + toHz + " less the drop's; the totals count each week's best eleven, so they can differ by a little." +
         (runs ? " Chance: how often it lands in " + grp(runs) + " simulated waiver runs." : "") + " Label: what happens under the stress test, every rival lodging the moves the model rates best for them.";
       let nL = 0, nT = 0, nR = 0;
       view.claims.lines = sheet.map(function (q, i) {
@@ -3822,6 +3831,7 @@ function TabDraft(props) {
             ) : null}
             <Reveal id="df-assault-weekly" label="3. Week by week: who to sign" open={!!dRev["df-assault-weekly"]} onToggle={on.rev}>
               <div data-testid="df-assault-weekly">
+                {dav.xiNow ? <div className="dfln" data-testid="df-assault-xi">{dav.xiNow}</div> : null}
                 {dav.weekly.map(function (w) { return <div key={"w-" + w.gw} className="dfln"><b>{"GW" + w.gw}</b>{" " + w.text}</div>; })}
                 <div className="dim">{"Each line from next week goes in as a claim before that week's waivers settle, or as a signing straight after them if the player is still free. Each week's signings are the free agents that add most over the next " + (dav.lookahead || 1) + (dav.lookahead === 1 ? " week" : " weeks") + " (the look-ahead that scores most to the re-draft, searched from 1 to 6 weeks and the whole run), so a later line can swap one out again; a player you drop goes to waivers, so nobody is signed back. " + dav.model + (dav.rivalOut.length ? " Left out: " + dav.rivalOut.join(", ") + ", whom the waiver model expects rivals to claim tonight (from each rival's four likeliest claims)." : "")}</div>
               </div>

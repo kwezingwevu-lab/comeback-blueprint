@@ -2508,11 +2508,12 @@ TEST: components, with these rules and their mutations:
 - E-217: the sheet's own week; asks fit and timed; this week's drop never signed back;
 - R-route: never more wins than matches.
 Restated, not loosened (E-193): D3 trades (a flagged target carries its status), D1 cmd-next (one claim in the singular), and R-route (the expected total at the stop). Components passed 417/417 on the committed block and 432/432 on the fresh 12:02Z block.
-NOT FIXED (named, low; for a later round):
-- a next-run claim never reaches the simple landing between the deadline and that run;
-- "Since the last build" lists Classic price moves for Draft-only players;
-- one claim shows +9.2 on the sheet line against +9.1 in the totals (a per-player difference against squad value);
-- the Draft tab shows no eleven for the fifteen after the claim.
+LOW ITEMS, fixed the same afternoon:
+- The assault names this week's eleven with the fifteen (df-assault-xi, in the week-by-week reveal; a rule checks eleven of the fifteen, a legal shape, and the engine's best, with a mutation).
+- "Since the last build" counts price moves only for the Classic squad and plan, and labels each one "Classic price".
+- The sheet head says a line's gain is the player against the drop, and the totals count the best eleven, so +9.2 and +9.1 can differ.
+- The sign-now instruction carries the next run's claim with its time.
+STILL OPEN: the live match-day card (simple mode, after the deadline) has no Draft line, so a next-run claim is only on the Draft tab and in the full-mode checklist until that run.
 Three more clear once FPL marks GW12 finished (Classic events[12].finished was still false at 13:00Z):
 - the Draft surfaces that still treat GW12 as unplayed;
 - the GW12 head-to-head focus;
