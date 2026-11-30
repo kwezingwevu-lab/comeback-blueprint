@@ -3275,17 +3275,27 @@ function checkClaims(claims, ctx, roster) {
    only on this plan's PRE (one hash) and while no match price is typed on the Odds tab (it was worked on the built-in
    prices). Draft only: never added to a Classic figure (N3). */
 function draftAssaultView(mc, now, overrides) {
-  const out = { ok: false, note: "", processed: false, tonight: "", tonightDue: "", place: "", fifteen: [], moves: [], held: [], weekly: [], rivalOut: [], values: null, h2h: [], wins: null, race: null, trades: [], month: "", gw: 0, end: 0, dEnd: 0, model: "" };
+  const out = { ok: false, stale: false, note: "", processed: false, tonight: "", tonightDue: "", place: "", fifteen: [], moves: [], interim: [], held: [], weekly: [], rivalOut: [], values: null, h2h: [], wins: null, race: null, trades: [], month: "", gw: 0, end: 0, dEnd: 0, model: "" };
   try {
     const isO = function (v) { return !!v && typeof v === "object" && !Array.isArray(v); };
     const fin = function (x) { return typeof x === "number" && isFinite(x); };
     const f1 = function (x) { return (Math.round(x * 10) / 10).toFixed(1); };
     const sgn = function (x) { return (x >= 0 ? "+" : "−") + f1(Math.abs(x)); };
     const pc = function (x) { return fin(x) ? Math.round(x * 100) + "%" : "—"; };
-    if (!isO(mc) || !isO(mc.PRE) || !isO(mc.PLAN) || !isO(mc.E) || !isO(mc.E.P) || typeof mc.PRE.hash !== "string" || mc.PRE.hash !== mc.PLAN.hash) { out.note = "The full assault is made with each build; this build does not carry one for this plan."; return out; }
+    if (!isO(mc) || !isO(mc.PRE) || !isO(mc.PLAN) || !isO(mc.E) || !isO(mc.E.P) || !isO(mc.MC) || !isO(mc.MC.gw) || !isO(mc.MC.draft)) { out.note = "The full assault is made with each build; this build does not carry one."; return out; }
+    if (typeof mc.PRE.hash !== "string" || mc.PRE.hash !== mc.PLAN.hash) { out.stale = true; out.note = "The full assault in this build was worked out for another plan, so it is hidden until the next rebuild."; return out; }
     const A = mc.PRE.draftAssault;
     if (!isO(A) || A.ok !== true || !isO(A.best) || !Array.isArray(A.best.roster)) { out.note = "The full assault is made with each build; this build does not carry one" + (isO(A) && typeof A.why === "string" ? " (" + A.why + ")" : "") + "."; return out; }
     if (fin(overrides) && overrides > 0) { out.note = "The full assault was worked on the built-in match prices, and " + overrides + (overrides === 1 ? " match price is" : " match prices are") + " typed on the Odds tab, so it is hidden until that is undone."; return out; }
+    // the clock (the review of 30 Nov): the assault is a snapshot of one waiver phase, so it steps aside, with its own note,
+    // once that phase is over: built for another gameweek; built before the run and the run's time has passed; built after
+    // the run and the deadline has passed. The claims sheet below says what still applies.
+    const nextGw = Number(mc.MC.gw.next), evs = isO(mc.MC.draft.events) ? mc.MC.draft.events : {}, ev = isO(evs[String(A.gw)]) ? evs[String(A.gw)] : {};
+    const tNow = fin(now) ? now : NaN, wvMs = typeof ev.wv === "string" ? Date.parse(ev.wv) : NaN, dlMs = typeof ev.dl === "string" ? Date.parse(ev.dl) : NaN;
+    const hide = function (why) { out.stale = true; out.note = why + ", so it is hidden until the next rebuild; the claims sheet below says what still applies."; return out; };
+    if (Number(A.gw) !== nextGw) return hide("The full assault in this build was made for GW" + A.gw + " and the app is on GW" + nextGw);
+    if (A.waiversProcessed !== true && isFinite(wvMs) && isFinite(tNow) && tNow >= wvMs) return hide("Draft waivers for GW" + A.gw + " settled " + sastDate(ev.wv) + " SAST, and this full assault was worked out before them");
+    if (A.waiversProcessed === true && isFinite(dlMs) && isFinite(tNow) && tNow >= dlMs) return hide("The GW" + A.gw + " deadline passed " + sastDate(ev.dl) + " SAST, and this full assault was worked out for that week");
     const P = mc.E.P, nm = function (id) { return isO(P[id]) && typeof P[id].n === "string" ? P[id].n : "?"; };
     const POS = { 1: "GK", 2: "DEF", 3: "MID", 4: "FWD" };
     out.gw = A.gw; out.end = A.monthEnd; out.dEnd = A.dEnd; out.month = typeof A.month === "string" ? A.month : "";
@@ -3310,6 +3320,12 @@ function draftAssaultView(mc, now, overrides) {
       const ids = A.best.roster.filter(function (id) { return isO(P[id]) && P[id].p === k; });
       out.fifteen.push({ pos: POS[k], names: ids.map(function (id) { return { n: nm(id), tag: mv[id] ? tagOf(mv[id]) : "" }; }) });
     });
+    // a signing the next run swaps out again is in the plan for the weeks before that run only (the sheet's own "until")
+    const inEnd = new Set(A.best.roster);
+    out.interim = (A.best.moves || []).filter(function (m) { return isO(m) && P[m.add] && P[m.drop] && !inEnd.has(m.add); }).map(function (m) {
+      const nx = (A.best.moves || []).filter(function (x) { return isO(x) && x.drop === m.add; })[0];
+      return nm(m.add) + " (" + tagOf(m) + ") for " + nm(m.drop) + (nx && fin(nx.from) ? ", until the GW" + nx.from + " run" : "");
+    });
     out.held = (Array.isArray(A.best.held) ? A.best.held : []).filter(function (h) { return isO(h) && P[h.add]; }).map(function (h) {
       return nm(h.add) + (P[h.drop] ? " for " + nm(h.drop) : "") + " (" + (typeof h.status === "string" ? h.status : "?") + (fin(h.chance) ? " " + h.chance + "%" : "") + ")";
     });
@@ -3319,7 +3335,10 @@ function draftAssaultView(mc, now, overrides) {
       // this week's line comes after tonight's claims, so it is an instant signing once they settle; later weeks go in as a
       // claim before that week's waivers or as a signing straight after them (the note under the list says so)
       const lead = w.gw !== A.gw ? "" : out.processed ? "sign now: " : "claim below tonight's claims, or sign after the waivers if still free: ";
-      return { gw: w.gw, text: Array.isArray(w.moves) && w.moves.length ? lead + w.moves.map(function (m) { return nm(m.add) + " for " + nm(m.drop) + " (" + sgn(m.gain) + ")"; }).join("; ") : "hold" };
+      // each gain is measured over the look-ahead the plan kept (the review of 30 Nov), so the window is printed with it
+      const L = fin(A.lookahead) && A.lookahead >= 1 ? A.lookahead : 1, hiW = Math.min(fin(A.dEnd) ? A.dEnd : w.gw, w.gw + L - 1);
+      const win = hiW > w.gw ? " over GW" + w.gw + "–" + hiW : " in GW" + w.gw;
+      return { gw: w.gw, text: Array.isArray(w.moves) && w.moves.length ? lead + w.moves.map(function (m) { return nm(m.add) + " for " + nm(m.drop) + " (" + sgn(m.gain) + win + ")"; }).join("; ") : "hold" };
     });
     if (isO(A.values) && isO(A.values.month) && isO(A.values.toRedraft)) out.values = A.values;
     out.h2h = (A.h2h || []).filter(function (h) { return isO(h) && h.ok; }).map(function (h) { return { gw: h.gw, opp: String(h.opp || ""), now: pc(h.winNow), after: pc(h.winAssault) }; });
@@ -3327,6 +3346,7 @@ function draftAssaultView(mc, now, overrides) {
     out.race = isO(A.race) ? A.race : null;
     out.trades = (A.trades || []).filter(function (t) { return isO(t) && P[t.get] && P[t.give]; }).map(function (t) { return nm(t.get) + " from " + t.rival + " for " + nm(t.give) + " (" + sgn(t.mine) + " for you, " + sgn(t.theirs) + " for them)"; });
     out.model = typeof A.note === "string" ? A.note : "";
+    out.lookahead = fin(A.lookahead) ? A.lookahead : null;
     out.ok = true;
   } catch (e) { out.ok = false; out.note = "The full assault could not be read from this build."; }
   return out;
@@ -3713,7 +3733,7 @@ function TabDraft(props) {
       ) : null}
 
       <Section id="df-assault" game="Draft" title="Full assault: the best fifteen" open={sec("df-assault")} onToggle={on.sec}>
-        {!dav.ok ? <div className="note" data-testid="df-assault-none">{dav.note}</div> : (
+        {!dav.ok ? (dav.stale ? <div className="note" data-testid="df-assault-stale">{dav.note}</div> : <div className="note" data-testid="df-assault-none">{dav.note}</div>) : (
           <div data-testid="df-assault">
             {dav.tonight ? <div className="panel" data-testid="df-assault-tonight"><div className="panel-k">{(dav.processed ? "1. Now" : "1. Tonight") + (dav.tonightDue ? ", by " + dav.tonightDue : "")}</div><div className="panel-v">{dav.tonight}{dav.place ? <span className="dim">{" " + dav.place}</span> : null}</div></div> : null}
             <div className="panel" data-testid="df-assault-fifteen">
@@ -3721,6 +3741,7 @@ function TabDraft(props) {
               {dav.fifteen.map(function (r) {
                 return <div key={"f-" + r.pos} className="dfln"><b>{r.pos}</b>{" "}{r.names.map(function (x, i) { return <span key={i}>{i ? ", " : ""}{x.n}{x.tag ? <span className="go">{" (" + x.tag + ")"}</span> : null}</span>; })}</div>;
               })}
+              {dav.interim.length ? <div className="dim">{"For this week only: " + dav.interim.join("; ") + "."}</div> : null}
               {dav.held.length ? <div className="dim">{"Held back (flagged): " + dav.held.join(", ")}</div> : null}
             </div>
             {dav.values ? (
@@ -3733,7 +3754,7 @@ function TabDraft(props) {
             <Reveal id="df-assault-weekly" label="3. Week by week: who to sign" open={!!dRev["df-assault-weekly"]} onToggle={on.rev}>
               <div data-testid="df-assault-weekly">
                 {dav.weekly.map(function (w) { return <div key={"w-" + w.gw} className="dfln"><b>{"GW" + w.gw}</b>{" " + w.text}</div>; })}
-                <div className="dim">{"From next week, lodge each line as a claim before that week's waivers settle, or sign him straight after them if he is still free. Each week's signings are the free agents that add most to the re-draft from that week on, re-worked as the weeks pass; a player you drop goes to waivers, so nobody is signed back. " + dav.model + (dav.rivalOut.length ? " Left out: " + dav.rivalOut.join(", ") + ", whom the waiver model expects rivals to claim tonight." : "")}</div>
+                <div className="dim">{"From next week, lodge each line as a claim before that week's waivers settle, or sign him straight after them if he is still free. Each week's signings are the free agents that add most over the next " + (dav.lookahead || 1) + (dav.lookahead === 1 ? " week" : " weeks") + " (the look-ahead that scores most to the re-draft, searched from 1 to 6 weeks and the whole run), so a later line can swap one out again; a player you drop goes to waivers, so nobody is signed back. " + dav.model + (dav.rivalOut.length ? " Left out: " + dav.rivalOut.join(", ") + ", whom the waiver model expects rivals to claim tonight." : "")}</div>
               </div>
             </Reveal>
             <Reveal id="df-assault-h2h" label="Head-to-heads, today's roster against the assault" open={!!dRev["df-assault-h2h"]} onToggle={on.rev}>

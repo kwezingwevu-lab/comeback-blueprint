@@ -35988,7 +35988,7 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
     });
   }
   function draftAssaultView(mc, now, overrides) {
-    let out = { ok: !1, note: "", processed: !1, tonight: "", tonightDue: "", place: "", fifteen: [], moves: [], held: [], weekly: [], rivalOut: [], values: null, h2h: [], wins: null, race: null, trades: [], month: "", gw: 0, end: 0, dEnd: 0, model: "" };
+    let out = { ok: !1, stale: !1, note: "", processed: !1, tonight: "", tonightDue: "", place: "", fifteen: [], moves: [], interim: [], held: [], weekly: [], rivalOut: [], values: null, h2h: [], wins: null, race: null, trades: [], month: "", gw: 0, end: 0, dEnd: 0, model: "" };
     try {
       let isO = function(v) {
         return !!v && typeof v == "object" && !Array.isArray(v);
@@ -36001,13 +36001,21 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
       }, pc2 = function(x) {
         return fin(x) ? Math.round(x * 100) + "%" : "\u2014";
       };
-      if (!isO(mc) || !isO(mc.PRE) || !isO(mc.PLAN) || !isO(mc.E) || !isO(mc.E.P) || typeof mc.PRE.hash != "string" || mc.PRE.hash !== mc.PLAN.hash)
-        return out.note = "The full assault is made with each build; this build does not carry one for this plan.", out;
+      if (!isO(mc) || !isO(mc.PRE) || !isO(mc.PLAN) || !isO(mc.E) || !isO(mc.E.P) || !isO(mc.MC) || !isO(mc.MC.gw) || !isO(mc.MC.draft))
+        return out.note = "The full assault is made with each build; this build does not carry one.", out;
+      if (typeof mc.PRE.hash != "string" || mc.PRE.hash !== mc.PLAN.hash)
+        return out.stale = !0, out.note = "The full assault in this build was worked out for another plan, so it is hidden until the next rebuild.", out;
       let A = mc.PRE.draftAssault;
       if (!isO(A) || A.ok !== !0 || !isO(A.best) || !Array.isArray(A.best.roster))
         return out.note = "The full assault is made with each build; this build does not carry one" + (isO(A) && typeof A.why == "string" ? " (" + A.why + ")" : "") + ".", out;
       if (fin(overrides) && overrides > 0)
         return out.note = "The full assault was worked on the built-in match prices, and " + overrides + (overrides === 1 ? " match price is" : " match prices are") + " typed on the Odds tab, so it is hidden until that is undone.", out;
+      let nextGw = Number(mc.MC.gw.next), evs = isO(mc.MC.draft.events) ? mc.MC.draft.events : {}, ev = isO(evs[String(A.gw)]) ? evs[String(A.gw)] : {}, tNow = fin(now) ? now : NaN, wvMs = typeof ev.wv == "string" ? Date.parse(ev.wv) : NaN, dlMs = typeof ev.dl == "string" ? Date.parse(ev.dl) : NaN, hide = function(why) {
+        return out.stale = !0, out.note = why + ", so it is hidden until the next rebuild; the claims sheet below says what still applies.", out;
+      };
+      if (Number(A.gw) !== nextGw) return hide("The full assault in this build was made for GW" + A.gw + " and the app is on GW" + nextGw);
+      if (A.waiversProcessed !== !0 && isFinite(wvMs) && isFinite(tNow) && tNow >= wvMs) return hide("Draft waivers for GW" + A.gw + " settled " + sastDate(ev.wv) + " SAST, and this full assault was worked out before them");
+      if (A.waiversProcessed === !0 && isFinite(dlMs) && isFinite(tNow) && tNow >= dlMs) return hide("The GW" + A.gw + " deadline passed " + sastDate(ev.dl) + " SAST, and this full assault was worked out for that week");
       let P = mc.E.P, nm = function(id) {
         return isO(P[id]) && typeof P[id].n == "string" ? P[id].n : "?";
       }, POS = { 1: "GK", 2: "DEF", 3: "MID", 4: "FWD" };
@@ -36032,6 +36040,15 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
         out.fifteen.push({ pos: POS[k], names: ids.map(function(id) {
           return { n: nm(id), tag: mv[id] ? tagOf(mv[id]) : "" };
         }) });
+      });
+      let inEnd = new Set(A.best.roster);
+      out.interim = (A.best.moves || []).filter(function(m) {
+        return isO(m) && P[m.add] && P[m.drop] && !inEnd.has(m.add);
+      }).map(function(m) {
+        let nx = (A.best.moves || []).filter(function(x) {
+          return isO(x) && x.drop === m.add;
+        })[0];
+        return nm(m.add) + " (" + tagOf(m) + ") for " + nm(m.drop) + (nx && fin(nx.from) ? ", until the GW" + nx.from + " run" : "");
       }), out.held = (Array.isArray(A.best.held) ? A.best.held : []).filter(function(h) {
         return isO(h) && P[h.add];
       }).map(function(h) {
@@ -36039,9 +36056,9 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
       }), out.rivalOut = (Array.isArray(A.rivalTaken) ? A.rivalTaken : []).filter(function(id) {
         return P[id];
       }).map(nm), out.weekly = (A.weekly || []).filter(isO).map(function(w) {
-        let lead = w.gw !== A.gw ? "" : out.processed ? "sign now: " : "claim below tonight's claims, or sign after the waivers if still free: ";
+        let lead = w.gw !== A.gw ? "" : out.processed ? "sign now: " : "claim below tonight's claims, or sign after the waivers if still free: ", L = fin(A.lookahead) && A.lookahead >= 1 ? A.lookahead : 1, hiW = Math.min(fin(A.dEnd) ? A.dEnd : w.gw, w.gw + L - 1), win = hiW > w.gw ? " over GW" + w.gw + "\u2013" + hiW : " in GW" + w.gw;
         return { gw: w.gw, text: Array.isArray(w.moves) && w.moves.length ? lead + w.moves.map(function(m) {
-          return nm(m.add) + " for " + nm(m.drop) + " (" + sgn(m.gain) + ")";
+          return nm(m.add) + " for " + nm(m.drop) + " (" + sgn(m.gain) + win + ")";
         }).join("; ") : "hold" };
       }), isO(A.values) && isO(A.values.month) && isO(A.values.toRedraft) && (out.values = A.values), out.h2h = (A.h2h || []).filter(function(h) {
         return isO(h) && h.ok;
@@ -36051,7 +36068,7 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
         return isO(t) && P[t.get] && P[t.give];
       }).map(function(t) {
         return nm(t.get) + " from " + t.rival + " for " + nm(t.give) + " (" + sgn(t.mine) + " for you, " + sgn(t.theirs) + " for them)";
-      }), out.model = typeof A.note == "string" ? A.note : "", out.ok = !0;
+      }), out.model = typeof A.note == "string" ? A.note : "", out.lookahead = fin(A.lookahead) ? A.lookahead : null, out.ok = !0;
     } catch {
       out.ok = !1, out.note = "The full assault could not be read from this build.";
     }
@@ -36495,6 +36512,7 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
               })
             ] }, "f-" + r2.pos);
           }),
+          dav.interim.length ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "dim", children: "For this week only: " + dav.interim.join("; ") + "." }) : null,
           dav.held.length ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "dim", children: "Held back (flagged): " + dav.held.join(", ") }) : null
         ] }),
         dav.values ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "tbl", "data-testid": "df-assault-values", children: [
@@ -36524,7 +36542,7 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
               " " + w.text
             ] }, "w-" + w.gw);
           }),
-          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "dim", children: "From next week, lodge each line as a claim before that week's waivers settle, or sign him straight after them if he is still free. Each week's signings are the free agents that add most to the re-draft from that week on, re-worked as the weeks pass; a player you drop goes to waivers, so nobody is signed back. " + dav.model + (dav.rivalOut.length ? " Left out: " + dav.rivalOut.join(", ") + ", whom the waiver model expects rivals to claim tonight." : "") })
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "dim", children: "From next week, lodge each line as a claim before that week's waivers settle, or sign him straight after them if he is still free. Each week's signings are the free agents that add most over the next " + (dav.lookahead || 1) + (dav.lookahead === 1 ? " week" : " weeks") + " (the look-ahead that scores most to the re-draft, searched from 1 to 6 weeks and the whole run), so a later line can swap one out again; a player you drop goes to waivers, so nobody is signed back. " + dav.model + (dav.rivalOut.length ? " Left out: " + dav.rivalOut.join(", ") + ", whom the waiver model expects rivals to claim tonight." : "") })
         ] }) }),
         /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Reveal, { id: "df-assault-h2h", label: "Head-to-heads, today's roster against the assault", open: !!dRev["df-assault-h2h"], onToggle: on.rev, children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { "data-testid": "df-assault-h2h", children: [
           dav.h2h.map(function(h) {
@@ -36536,7 +36554,7 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
         dav.trades.length ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Reveal, { id: "df-assault-trades", label: "Trade asks (need the rival's yes; not counted above)", open: !!dRev["df-assault-trades"], onToggle: on.rev, children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { "data-testid": "df-assault-trades", children: dav.trades.map(function(t, i) {
           return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "dfln", children: t }, "t" + i);
         }) }) }) : null
-      ] }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "note", "data-testid": "df-assault-none", children: dav.note }) }),
+      ] }) : dav.stale ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "note", "data-testid": "df-assault-stale", children: dav.note }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "note", "data-testid": "df-assault-none", children: dav.note }) }),
       /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Section, { id: "df-claims", title: dfTitle, open: sec("df-claims"), onToggle: on.sec, children: dv ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "dfv", "data-testid": "df-claims", children: [
         /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "dim", "data-testid": "df-horizon", children: [
           /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "tag", children: "Draft" }),

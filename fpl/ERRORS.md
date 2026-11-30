@@ -2455,7 +2455,7 @@ The first panel was the claims sheet, so a first-time reader saw lodging mechani
 CAUGHT: 30 Nov 2026, by the manager's ask. His scope (AskUserQuestion): free agents, plus trade asks listed apart.
 RULE: pipeline/draft_assault.cjs writes PRE.draftAssault, tied to the data hash through precompute. It uses the engine's own functions only (mc_engine, mc_analysis); solve.classic() and solve.py are untouched.
 - The best fifteen is the Draft solve's roster, PLAN.draft. Each change is labelled by how it is made (a claim before the waiver run, with its modelled chance of landing, or a signing after it).
-- The weekly plan starts from that fifteen. Each week it signs the fit free agents that add most to the re-draft, like for like. It searches the look-ahead window (1 to 6 weeks, or the whole span) and keeps the best total. It never re-signs a dropped player and is never below the fifteen held.
+- The weekly plan starts from that fifteen. Each week it signs the fit free agents that add most over the next L weeks, like for like. L is searched (1 to 6 weeks, or the whole span), and the L whose plan scores most to the re-draft is kept, so a later line can swap a signing out again. Each gain is printed with its window, e.g. "(+0.4 over GW13–15)". It never re-signs a dropped player and is never below the fifteen held.
 - Trade asks are the top five by the manager's gain. They are marked "needs their yes" and never counted.
 - The December head-to-heads and the league race are replayed for today's roster and the assault, on the same seeds.
 - The values are Draft points only, never added to a Classic figure.
@@ -2469,3 +2469,13 @@ TEST: components D3 first paint is restated as a rule (E-193), not loosened. df-
 - the tab draws the panel, and hides it under a typed price.
 The mutations are an illegal fifteen, a rival-owned player, and a weekly line signing a dropped player back. MCP_NOASSAULT covers df-assault-none. Components passed 385/385 on the committed block. On the 30 Nov 11:05Z Draft block, every Draft rule passed; its Classic plan was not re-solved, so the Classic rules were not run there.
 REVIEW (wf_5b12d08c-8af, two reviewers, two skeptics): seven findings, all fixed before the commit. After the run, the fifteen and the weekly plan count a locked player only from the next run (E-203's class). The weekly plan leaves out players the waiver model gives rivals tonight. A flagged add is held back. The head-to-heads are paired (one simulation, three sides). The place after the run is a range (E-205). The race is labelled "the fifteen held". No week left means ok:false. Components passed 393/393 with the new rules and their mutations.
+SECOND REVIEW (the full review workflow's final verdicts, read 30 Nov about 12:15Z): four more findings survived, all fixed.
+- The panel ignored the clock. It now steps aside with its own note (df-assault-stale): when it was built for another gameweek or another plan, when a pre-run assault's waiver time has passed, or when a settled one's deadline has passed.
+- Each weekly gain was printed without its window, under a note that said "to the re-draft". The gains are measured over the kept look-ahead, which is now printed on every line.
+- No rule read what the panel prints. New rules read the rendered df-assault:
+  - every values cell in its column, every tag, every head-to-head line, the wins, and every weekly gain with its window;
+  - after the run, the place range, the "sign now" lead and each tag;
+  - a signing the next run swaps out is named "for this week only".
+  Each rule is checked against a mutated block run through the same predicate.
+- Two mutations could never fail (their guard was their own assertion). Both now mutate the block. Every E-217 rule has a real mutation.
+Components passed 420/420 on the committed block and on the fresh 12:02Z block.
