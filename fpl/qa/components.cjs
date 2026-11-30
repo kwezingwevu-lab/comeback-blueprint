@@ -1783,10 +1783,23 @@ console.log("--- v110 D3 · the Draft tab ---");
        drop), "costs later" when it loses points to the horizon, and the stress-test label; above it, one line with the expected
        week. The horizon sheet keeps its own columns. */
     const WF = C.rule === "week-first";
+    /* E-229 restated (E-193): the Lands cell is no longer the model's own odds where the block carries the record of lodged
+       claims (PRE.calibration.maps["land-odds"], for this plan). Recomputed here from that map: a first choice the model calls
+       certain prints the record of such claims, any other first choice the flat rate, each as the simplest fraction within two
+       points, a backup none; without the map, the model's figure capped at 99%. Never 100%. */
+    const LOm = (function () { try { const K = PR.calibration; return K && K.hash === SP.hash && K.maps && K.maps["land-odds"] ? K.maps["land-odds"].params : null; } catch (e) { return null; } })();
+    const fracOf = function (q) { for (let d = 2; d <= 10; d++) { const n = Math.round(q * d); if (n > 0 && n < d && Math.abs(n / d - q) <= 0.02) return n + "/" + d; } return Math.min(99, Math.round(q * 100)) + "%"; };
+    const landCell = function (S, q) {
+      const x = S.land[q.add];
+      if (typeof x !== "number" || !isFinite(x)) return "\u2014";
+      if (!LOm) return Math.min(99, Math.round(x * 100)) + "%";
+      if (q.kind === "backup") return "\u2014";
+      return x >= 0.995 ? fracOf(LOm.certain.landed < LOm.certain.of ? LOm.certain.landed / LOm.certain.of : (LOm.certain.landed + 1) / (LOm.certain.of + 2)) : fracOf(LOm.flat);
+    };
     const sheetLines = function (S) { return S.sheet.map(function (q, i) {
-      return WF ? (i + 1) + " " + nm(q.add) + " for " + nm(q.drop) + " " + sgn(q.gainWeek) + " " + sgn(q.gain) + " " + pct(S.land[q.add]) + " " + pos(q.add) +
+      return WF ? (i + 1) + " " + nm(q.add) + " for " + nm(q.drop) + " " + sgn(q.gainWeek) + " " + sgn(q.gain) + " " + landCell(S, q) + " " + pos(q.add) +
           (q.kind === "backup" ? (q.of != null ? " backup for " + nm(q.of) : " backup") : "") + (q.gain < 0 ? " costs later" : "") + " " + worstOf(q.add)
-        : (i + 1) + " " + nm(q.add) + " for " + nm(q.drop) + " " + sgn(q.gain) + " " + pct(S.land[q.add]) + " " + pos(q.add) + " " + worstOf(q.add) +
+        : (i + 1) + " " + nm(q.add) + " for " + nm(q.drop) + " " + sgn(q.gain) + " " + landCell(S, q) + " " + pos(q.add) + " " + worstOf(q.add) +
         (q.kind === "backup" ? " backup for " + nm(q.of) : "");
     }); };
     const lines = sheetLines(C);
@@ -4349,7 +4362,7 @@ if (MCP_SETTLED && MCP_SETTLED.PRE && MCP_SETTLED.PRE.claims && MCP_SETTLED.PRE.
       const r = tryRender("TabDraft", { ctx: CTX, ui: { mode: "full", tab: "draft", open: { "df-claims": true }, reveals: {} }, on: ON, state: baseState, onLeague: noop, mc: Object.assign({}, BE, { PRE: Object.assign({}, BE.PRE, { claims: C }) }) });
       return r.ok ? r.html : "";
     };
-    const wantE = function (C) { return "Nothing to sign now: no fit free agent raises GW" + gE + "'s best eleven, or keeps it level and adds Draft points to GW" + hE + " (" + C.checked.agents + " players, " + C.checked.pairs + " swaps checked)."; };
+    const wantE = function (C) { return "Nothing to sign now: no fit free agent raises GW" + gE + "'s best eleven, or adds enough by GW" + hE + " at no cost to it (" + C.checked.agents + " players, " + C.checked.pairs + " swaps checked)."; };
     const emptyOk = function (C, html) {
       const sn = K.seg(html, "df-signnow"), cut = sn.indexOf("GW" + gE + " eleven after the signings"), head = cut >= 0 ? sn.slice(0, cut) : sn;
       const nums = (head.match(/\d[\d,.]*/g) || []).map(function (x) { return Number(x.replace(/,/g, "")); });
@@ -4364,6 +4377,9 @@ if (MCP_SETTLED && MCP_SETTLED.PRE && MCP_SETTLED.PRE.claims && MCP_SETTLED.PRE.
     if (CE.checked) {
       const old = hE0.split(wantE(CE).replace(/'/g, "&#x27;")).join("Nothing to sign now: no fit free agent improves your roster to GW" + hE + ".");
       assert("E-219-mutation-the-old-to-GW-horizon-wording-is-caught", old !== hE0 && !emptyOk(CE, old), "");
+      // E-229: the sentence of 30 Nov said no free agent "adds Draft points", stronger than the rule (a level swap is signed only from a set gain)
+      const old2 = hE0.split(wantE(CE).replace(/'/g, "&#x27;")).join(wantE(CE).replace("or adds enough by GW" + hE + " at no cost to it", "or keeps it level and adds Draft points to GW" + hE).replace(/'/g, "&#x27;"));
+      assert("E-229-mutation-the-stronger-adds-Draft-points-wording-is-caught", old2 !== hE0 && !emptyOk(CE, old2), "");
       const Cm = JSON.parse(JSON.stringify(CE)); Cm.checked.agents += 1;
       assert("E-219-mutation-a-wrong-count-printed-in-the-empty-part-is-caught", !emptyOk(CE, renderE(Cm)), "");
       const extra = hE0.split("swaps checked).").join("swaps checked). Worth +2.4 to GW" + hE + ".");
@@ -4481,6 +4497,14 @@ if (MCP_SETTLED && MCP_SETTLED.PRE && MCP_SETTLED.PRE.claims && MCP_SETTLED.PRE.
     ["the settled sheet with junk in every figure", setC ? withSheet(MCP_SETTLED_LINES, junk(setC)) : null],
     ["the flipped copy with the builder's own pre-run sheet", flippedOwn]
   ];
+  // the reviewer's finding of 30 Nov: no fixture handed the panels an empty sheet with its counts missing, empty or junk
+  const emptyOf = function (B, C, key) { return [undefined, {}, { agents: "many", pairs: NaN }].map(function (ck) {
+    if (!B || !C) return null;
+    const X = JSON.parse(JSON.stringify(C)); X[key] = []; if (key === "now") X.weekOnly = [];
+    if (ck === undefined) delete X.checked; else X.checked = ck;
+    return withSheet(B, X); }); };
+  const eS = emptyOf(MCP_SETTLED_LINES || MCP_SETTLED, setC, "now"), eP = emptyOf(MCP, preC ? Object.assign({}, preC, { rule: "week-first" }) : null, "sheet");
+  ["missing", "empty", "junk"].forEach(function (w, i) { cases.push(["an empty settled sheet with its counts " + w, eS[i]]); cases.push(["an empty pre-run sheet with its counts " + w, eP[i]]); });
   const drawAll = function (mc) {
     const out = [];
     const t = tryRender("TabDraft", { ctx: CTX, ui: uiFor("draft", true), on: ON, state: baseState, onLeague: noop, mc: mc }); out.push(t.ok ? t.html : "THREW TabDraft " + (t.err && t.err.message));
@@ -4506,14 +4530,118 @@ if (MCP_SETTLED && MCP_SETTLED.PRE && MCP_SETTLED.PRE.claims && MCP_SETTLED.PRE.
   assert("FIX-30NOV-a-settled-sheet-on-a-pre-run-block-is-hidden-behind-its-own-note", !nF.sheet && !nW.sheet && /written after a waiver run/.test(nF.note) && /written after a waiver run/.test(nW.note) && nF.note.indexOf("GW" + nx + " run is still to come") >= 0,
     "«" + nF.note + "» · «" + nW.note + "»");
   assert("FIX-30NOV-mutation-a-pre-run-sheet-on-its-own-block-is-drawn", !!(preC && preC.sheet.length) && nP.sheet && !/written after a waiver run/.test(nP.note), preC ? preC.sheet.length + " lines" : "no pre-run sheet");
-  if (flippedOwn && flippedOwn.PRE.claims.rule === "week-first" && !flippedOwn.PRE.claims.sheet.length) {
+  const emptyWF = preC && MCP ? withSheet(MCP, Object.assign(JSON.parse(JSON.stringify(preC)), { sheet: [], rule: "week-first" })) : null;
+  const wfB = flippedOwn && flippedOwn.PRE.claims.rule === "week-first" && !flippedOwn.PRE.claims.sheet.length ? flippedOwn : emptyWF;
+  if (assert("FIX-30NOV-an-empty-week-first-claims-sheet-is-read-on-every-block", !!wfB, wfB === flippedOwn ? "the builder's own empty sheet" : wfB ? "a copy of the pre-run sheet with no line" : "no pre-run sheet to empty")) {
+    const flippedOwn = wfB;   // the rule below reads this block
     const nO = noteOf(flippedOwn), ck = flippedOwn.PRE.claims.checked;
-    const wantO = "No claim to lodge before the GW" + nx + " waiver run: no fit player in the waiver pool raises GW" + nx + "'s best eleven, or keeps it level and adds Draft points to GW" + flippedOwn.E.CFG.draftEnd +
+    const wantO = "No claim to lodge before the GW" + nx + " waiver run: no fit player in the waiver pool raises GW" + nx + "'s best eleven, or adds enough by GW" + flippedOwn.E.CFG.draftEnd + " at no cost to it" +
       (ck ? " (" + ck.agents + " players, " + ck.pairs + " swaps checked)" : "") + ".";
     const lv = F("draftClaimsView")(flippedOwn, Date.parse(NOW), 0);
     assert("FIX-30NOV-an-empty-week-first-claims-sheet-says-no-fit-pool-player-raises-the-week-with-the-counts", !nO.sheet && nO.note.indexOf(wantO) === 0 && lv.state === "none" && /raises GW/.test(lv.line), "«" + nO.note + "» · landing «" + lv.line + "»");
     assert("FIX-30NOV-mutation-the-old-not-in-this-build's-data-note-is-caught", "The Draft claims sheet is not in this build's data, so there is nothing to lodge from here until the next rebuild.".indexOf(wantO) !== 0, "");
   }
 }
+
+/* E-229 (30 Nov 2026, the conformance check of the calibration layer). A chance the app prints is the calibrated one where
+   the block carries it, and the drawn figure is named as drawn: (1) the December table prints firstCal in both columns, the
+   range and the drawn figure sit behind "How sure", and a block without a sound firstCal for every league prints the drawn
+   figures and says so, never a mixed table; (2) the Draft month table prints each match's calibrated chance from the
+   certainty block, on the same all-or-none rule; (3) the head-to-head panel names its drawn win chance and gives the
+   calibrated one under it; (4) no claim prints 100%: the Lands column is the record of lodged claims (the D3 rule above
+   recomputes each cell), the note sits behind the orderings reveal, and the landing says the same. */
+console.log("");
+console.log("--- E-229 \u00b7 calibrated chances lead; drawn figures are named ---");
+(function () {
+  const cl = function (o) { return JSON.parse(JSON.stringify(o)); };
+  const dec = function (t) { return String(t).replace(/&#x27;|&#39;/g, "'").replace(/&amp;/g, "&").replace(/&quot;/g, '"'); };
+  const vt = function (h) { return dec(String(h).replace(/<[^>]*>/g, " ")).replace(/\s+/g, " ").trim(); };
+  const cells = function (html, id) { const out = [], re = new RegExp('data-testid="' + id + '"[^>]*>([^<]*)<', "g"); let m; while ((m = re.exec(html))) out.push(dec(m[1])); return out; };
+  const pcr = function (x) { return Math.round(x * 100); };
+  const D = MCP && MCP.PRE ? MCP.PRE.december : null;
+  const rvR = function (mc, rev) { const r = tryRender("TabRivals", { ctx: CTX, ui: { mode: "full", tab: "rivals", open: {}, reveals: rev || {} }, on: ON, plan: PLAN, simLeague: 0, onSimLeague: noop, onConfirm: noop, mc: mc }); return r.ok ? r.html : "THREW " + (r.err && r.err.message); };
+  const calAll = !!(D && D.ok === true && D.leagues.length && D.leagues.every(function (L) { return ["held", "chips"].every(function (v) { const k = L[v].firstCal; return k && [k.p, k.lo, k.hi].every(function (x) { return typeof x === "number" && isFinite(x) && x >= 0 && x <= 1; }) && k.lo <= k.hi; }); }));
+  if (assert("E-229-the-December-block-carries-a-calibrated-first-place-chance-for-every-league", calAll, D && D.leagues ? D.leagues.map(function (L) { return L.held.first + "/" + (L.held.firstCal ? L.held.firstCal.p : "none"); }).join(" \u00b7 ") : "no December block")) {
+    const h = rvR(MCP), held = cells(h, "rv-december-held"), chips = cells(h, "rv-december-chips");
+    const wantH = D.leagues.map(function (L) { return pcr(L.held.firstCal.p) + "%"; }), wantC = D.leagues.map(function (L) { return pcr(L.chips.firstCal.p) + "%"; });
+    const rawH = D.leagues.map(function (L) { return pcr(L.held.first) + "%"; }), rawC = D.leagues.map(function (L) { return pcr(L.chips.first) + "%"; });
+    assert("E-229-the-December-table-prints-the-calibrated-chance-in-both-columns-and-says-so", held.join() === wantH.join() && chips.join() === wantC.join() && /Chances are calibrated/.test(vt(h)) && !/not calibrated/.test(vt(h)),
+      "held " + held.join(" ") + " \u00b7 chips " + chips.join(" "));
+    assert("E-229-mutation-the-drawn-figures-under-the-calibrated-heading-are-caught", rawH.join() !== wantH.join() && rawC.join() !== wantC.join(), "drawn " + rawH.join(" "));
+    const ho = rvR(MCP, { "rv-december-sure": true }), st = vt(ho);
+    const rowOf = function (L) { return L.name + ": they hold " + pcr(L.held.firstCal.p) + "% (range " + pcr(L.held.firstCal.lo) + " to " + pcr(L.held.firstCal.hi) + "%, as drawn " + pcr(L.held.first) + "%); they use chips " +
+      pcr(L.chips.firstCal.p) + "% (" + pcr(L.chips.firstCal.lo) + " to " + pcr(L.chips.firstCal.hi) + "%, as drawn " + pcr(L.chips.first) + "%)"; };
+    const missR = D.leagues.filter(function (L) { return st.indexOf(rowOf(L)) < 0; });
+    const basis = String(D.leagues[0].held.firstCal.note || "").split(";")[0].trim();
+    assert("E-229-How-sure-gives-each-league's-range-and-drawn-figure-with-the-judgment-behind-them-and-stays-closed-on-first-paint",
+      missR.length === 0 && basis.length > 20 && st.indexOf(basis) >= 0 && /None of these chances has been scored yet/.test(st) && vt(h).indexOf("as drawn") < 0 && h.indexOf('data-testid="rv-december-sure-row"') < 0 && vt(h).indexOf("How sure are these chances") >= 0,
+      missR.length ? "missing \u00ab" + rowOf(missR[0]) + "\u00bb" : D.leagues.length + " leagues; basis \u00ab" + basis.slice(0, 90) + "\u00bb");
+    const noCal = cl(MCP.PRE); noCal.december.leagues.forEach(function (L) { delete L.held.firstCal; delete L.chips.firstCal; });
+    const hm = rvR(Object.assign({}, MCP, { PRE: noCal }));
+    assert("E-229-mutation-without-the-calibrated-chance-the-table-prints-the-drawn-figures-and-says-so", cells(hm, "rv-december-held").join() === rawH.join() && cells(hm, "rv-december-chips").join() === rawC.join() &&
+      /as drawn, not calibrated/.test(vt(hm)) && vt(hm).indexOf("How sure are these chances") < 0, cells(hm, "rv-december-held").join(" "));
+    const junkList = [{ p: NaN, lo: 0.1, hi: 0.9 }, { p: 0.4, lo: 0.9, hi: 0.1 }, { p: 1.4, lo: 0.1, hi: 0.9 }, { p: "0.4", lo: 0.1, hi: 0.9 }, null, "x", { p: 0.4, lo: -0.1, hi: 0.9 }];
+    const badJ = [];
+    junkList.forEach(function (j, i) {
+      const X = cl(MCP.PRE); X.december.leagues[X.december.leagues.length - 1].chips.firstCal = j;
+      const hj = rvR(Object.assign({}, MCP, { PRE: X })), hjo = rvR(Object.assign({}, MCP, { PRE: X }), { "rv-december-sure": true });
+      if (/^THREW/.test(hj) || /^THREW/.test(hjo) || cells(hj, "rv-december-held").join() !== rawH.join() || cells(hj, "rv-december-chips").join() !== rawC.join() || !/as drawn, not calibrated/.test(vt(hj)) || /NaN|undefined|\[object/.test(vt(hj) + vt(hjo))) badJ.push("junk " + i);
+    });
+    assert("E-229-mutation-one-unsound-calibrated-chance-and-the-whole-table-is-the-drawn-one-never-mixed-never-NaN", badJ.length === 0, badJ.join(", ") || junkList.length + " unsound values, each the drawn table");
+  }
+
+  // (2) the Draft month table
+  const CEn = MCP && MCP.PRE && MCP.PRE.certainty && MCP.PRE.certainty.entries ? MCP.PRE.certainty.entries : {};
+  const dmAll = D && D.draft && Array.isArray(D.draft.matches) ? D.draft.matches : [], dm = dmAll.filter(function (m) { return m.ok; });
+  const calOf = function (m) { const e = CEn["d-h2h-" + m.gw]; if (!e || e.ok !== true) return null; const q = e.favours === "a" ? e.p : 1 - e.p, pct = Math.min(99, Math.max(1, Math.floor(q * 100 + 1e-9))); return e.favours === "a" ? pct : 100 - pct; };
+  const rd = function (mc, open) { const r = tryRender("TabDraft", { ctx: CTX, ui: { mode: "full", tab: "draft", open: open, reveals: {} }, on: ON, state: baseState, onLeague: noop, mc: mc }); return r.ok ? r.html : "THREW " + (r.err && r.err.message); };
+  if (assert("E-229-the-certainty-block-carries-every-Draft-match-of-the-month", dm.length > 0 && dm.every(function (m) { return calOf(m) !== null; }), dm.map(function (m) { return "GW" + m.gw + " " + calOf(m); }).join(", "))) {
+    const hd = rd(MCP, { "df-december": true }), win = cells(hd, "df-december-win"), note = cells(hd, "df-december-note")[0] || "";
+    const want = dmAll.map(function (m) { return m.ok ? calOf(m) + "%" : "\u2014"; }), rawW = dmAll.map(function (m) { return m.ok ? pcr(m.win) + "%" : "\u2014"; });
+    const wins = (Math.round(dm.reduce(function (s, m) { return s + calOf(m); }, 0) / 10) / 10).toFixed(1);
+    assert("E-229-the-Draft-month-table-prints-each-match's-calibrated-chance-and-its-note-names-both-figures", win.join() === want.join() && want.join() !== rawW.join() && note.indexOf("after calibration") >= 0 &&
+      note.indexOf("About " + wins + " wins expected from " + dmAll.length) >= 0 && note.indexOf(D.draft.expectedWins + " as drawn") >= 0 && /never added to Classic/.test(note), win.join(" ") + " \u00b7 \u00ab" + note + "\u00bb");
+    const hn = rd(withCert(MCP, null, MCP.PRE.calibration), { "df-december": true });
+    assert("E-229-mutation-without-the-certainty-block-the-Draft-month-table-prints-the-drawn-chances-and-says-so", cells(hn, "df-december-win").join() === rawW.join() && /^Win: as drawn, not calibrated/.test(cells(hn, "df-december-note")[0] || ""), cells(hn, "df-december-win").join(" "));
+    const one = cl(MCP.PRE); delete one.certainty.entries["d-h2h-" + dm[dm.length - 1].gw];
+    const h1x = rd(Object.assign({}, MCP, { PRE: one }), { "df-december": true });
+    assert("E-229-mutation-one-match-without-an-entry-and-the-whole-column-is-the-drawn-figure", cells(h1x, "df-december-win").join() === rawW.join() && /^Win: as drawn, not calibrated/.test(cells(h1x, "df-december-note")[0] || ""), cells(h1x, "df-december-win").join(" "));
+
+    // (3) the head-to-head panel: the build-time figure is named as drawn, the calibrated one sits under it
+    const pre = MCP.PRE.h2h, hh = rd(MCP, { "df-h2h": true }), hhN = rd(withCert(MCP, null, MCP.PRE.calibration), { "df-h2h": true });
+    const drawnPanel = hh.indexOf('data-testid="df-h2h-pre"') >= 0;
+    assert("E-229-the-head-to-head-panel-names-its-win-chance-as-drawn-and-gives-the-calibrated-one-under-it",
+      !!pre && drawnPanel && hh.indexOf("Win, draw, lose, as drawn") >= 0 && /After calibration: How sure: \d+% that /.test((cells(hh, "df-h2h-pre-sure")[0] || "")),
+      drawnPanel ? "\u00ab" + (cells(hh, "df-h2h-pre-sure")[0] || "").slice(0, 140) + "\u00bb" : "the build-time panel is not drawn on this fixture (PRE.h2h GW" + (pre ? pre.gw : "?") + ", context GW" + CTX.nextEvent + ")");
+    assert("E-229-mutation-without-the-certainty-block-the-head-to-head-panel-keeps-its-own-label-and-no-calibrated-line",
+      hhN.indexOf("Win, draw, lose, as drawn") < 0 && hhN.indexOf('data-testid="df-h2h-pre-sure"') < 0 && (!drawnPanel || hhN.indexOf("Win, draw, lose") >= 0), "");
+  }
+
+  // (4) the Lands column and the landing
+  const C = MCP && MCP.PRE && MCP.PRE.claims && Array.isArray(MCP.PRE.claims.sheet) && MCP.PRE.claims.sheet.length ? MCP.PRE.claims : null;
+  const LOm = MCP && MCP.PRE && MCP.PRE.calibration && MCP.PRE.calibration.maps ? MCP.PRE.calibration.maps["land-odds"] : null;
+  if (assert("E-229-the-fixture-has-a-claims-sheet-and-the-scorecard-the-record-of-lodged-claims", !!(C && LOm && LOm.params && LOm.params.certain), C ? C.sheet.length + " claims" : "no pre-run claims sheet")) {
+    const hs = rd(MCP, { "df-claims": true }), lands = cells(hs, "df-claim-land");
+    assert("E-229-no-claim-prints-100%-a-first-choice-prints-a-fraction-from-the-record-and-a-backup-none",
+      lands.length === C.sheet.length && lands.every(function (x, i) { return C.sheet[i].kind === "backup" ? x === "\u2014" : /^\d\/\d{1,2}$/.test(x); }) && hs.indexOf(">100%<") < 0 && C.sheet.some(function (q) { return C.land[q.add] >= 0.995; }),
+      lands.join(" ") + " for the model's " + C.sheet.map(function (q) { return pcr(C.land[q.add]) + "%"; }).join(" "));
+    const noMap = cl(MCP.PRE); delete noMap.calibration.maps["land-odds"];
+    const lm = cells(rd(Object.assign({}, MCP, { PRE: noMap }), { "df-claims": true }), "df-claim-land");
+    assert("E-229-mutation-without-the-record-the-model's-own-figure-prints-capped-at-99%", lm.length === C.sheet.length && lm.every(function (x, i) { return x === Math.min(99, pcr(C.land[C.sheet[i].add])) + "%"; }) && lm.indexOf("100%") < 0, lm.join(" "));
+    const badL = [];
+    [function (p) { p.flat = NaN; }, function (p) { p.flat = 1; }, function (p) { p.lo = 0.9; p.hi = 0.1; }, function (p) { p.certain = { landed: 11, of: 10 }; }, function (p) { p.certain = null; }, function (p) { p.n = 0; }].forEach(function (fn, i) {
+      const X = cl(MCP.PRE); fn(X.calibration.maps["land-odds"].params);
+      const hx = rd(Object.assign({}, MCP, { PRE: X }), { "df-claims": true }), lx = cells(hx, "df-claim-land");
+      if (/^THREW/.test(hx) || lx.join() !== lm.join() || /NaN|undefined/.test(vt(hx))) badL.push("junk " + i + ": " + lx.join(" "));
+    });
+    assert("E-229-mutation-an-unsound-record-is-refused-and-the-capped-model-figure-prints", badL.length === 0, badL.join(" | ") || "6 unsound records, each refused");
+    const ro = tryRender("TabDraft", { ctx: CTX, ui: { mode: "full", tab: "draft", open: { "df-claims": true }, reveals: { "df-orderings": true } }, on: ON, state: baseState, onLeague: noop, mc: MCP });
+    const noteL = ro.ok ? (cells(ro.html, "df-land-note")[0] || "") : "";
+    assert("E-229-the-Lands-note-sits-behind-the-orderings-reveal-and-names-the-record", /^Lands column: the record of claims lodged, not the model's own odds/.test(noteL) && noteL.indexOf(LOm.params.certain.landed + " of " + LOm.params.certain.of + " landed") >= 0 &&
+      noteL.indexOf(LOm.params.n + " claims") >= 0 && hs.indexOf('data-testid="df-land-note"') < 0, "\u00ab" + noteL + "\u00bb");
+    const lvw = F("draftClaimsView")(MCP, Date.parse(NOW), 0);
+    assert("E-229-the-landing-says-how-often-a-claim-like-the-first-lands-on-the-record-never-100%", lvw.state === "sheet" && /lands about \d+ times in \d+ on the record of lodged claims/.test(lvw.why) && !/100%/.test(lvw.why), lvw.state + " \u00b7 \u00ab" + lvw.why + "\u00bb");
+  }
+})();
 
 done();

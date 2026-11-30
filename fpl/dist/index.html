@@ -33580,7 +33580,7 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
         let expd = fin(C.meanValue) && fin(C.valueNow) ? C.meanValue - C.valueNow : null, chance = lines[0].chance && lines[0].chance !== "\u2014" ? lines[0].chance : "";
         view.what = lines.length === 1 ? "Draft claim" : lines.length + " Draft claims", view.act = "Claim " + lines[0].add + ", drop " + lines[0].drop + (lines.length > 1 ? "; then " + (lines.length - 1) + " more, in the Draft tab's order" : "") + ".";
         let wkL = typeof dv.claims.weekLine == "string" ? dv.claims.weekLine : "";
-        view.why = "Draft: " + lines.length + (lines.length === 1 ? " claim" : " claims") + "; " + (lines.length === 1 ? "it" : "the first") + (chance ? " lands in " + chance + " of simulated waiver runs" : " has no landing chance in this build") + (wkL ? ". " + wkL.replace(/\.$/, "") + (expd !== null ? "; to " + (dv.toHz || "the re-draft") + " the claims are worth " + sgn(expd) + " Draft points on average" : "") : (expd !== null ? ", and " + (lines.length === 1 ? "it is" : "the claims are") + " worth " + sgn(expd) + " Draft points on average" : "") + (fin(all) && fin(C.valueNow) ? " (" + sgn(all - C.valueNow) + " if every first choice lands" + (fin(C.valueStress) ? ", " + sgn(C.valueStress - C.valueNow) + " under the stress test" : "") + ")" : "")) + ".", view.due = typeof ev.wv == "string" ? ev.wv : "", view.line = lines.length + (lines.length === 1 ? " claim" : " claims") + ", first " + view.first + (wkL ? ": " + wkL : (fin(all) && fin(C.valueNow) ? ": " + sgn(all - C.valueNow) + " Draft points if every first choice lands" : "") + (fin(C.valueStress) && fin(C.valueNow) ? ", " + sgn(C.valueStress - C.valueNow) + " under the stress test." : ".")) + (view.wv ? " Waivers settle " + view.wv + " SAST." : "");
+        view.why = "Draft: " + lines.length + (lines.length === 1 ? " claim" : " claims") + "; " + (lines.length === 1 ? "it" : "the first") + (chance ? lines[0].chanceKind === "model" || !lines[0].chanceDen ? " lands in " + chance + " of simulated waiver runs" : " lands about " + lines[0].chanceNum + " times in " + lines[0].chanceDen + " on the record of lodged claims" : " has no landing chance in this build") + (wkL ? ". " + wkL.replace(/\.$/, "") + (expd !== null ? "; to " + (dv.toHz || "the re-draft") + " the claims are worth " + sgn(expd) + " Draft points on average" : "") : (expd !== null ? ", and " + (lines.length === 1 ? "it is" : "the claims are") + " worth " + sgn(expd) + " Draft points on average" : "") + (fin(all) && fin(C.valueNow) ? " (" + sgn(all - C.valueNow) + " if every first choice lands" + (fin(C.valueStress) ? ", " + sgn(C.valueStress - C.valueNow) + " under the stress test" : "") + ")" : "")) + ".", view.due = typeof ev.wv == "string" ? ev.wv : "", view.line = lines.length + (lines.length === 1 ? " claim" : " claims") + ", first " + view.first + (wkL ? ": " + wkL : (fin(all) && fin(C.valueNow) ? ": " + sgn(all - C.valueNow) + " Draft points if every first choice lands" : "") + (fin(C.valueStress) && fin(C.valueNow) ? ", " + sgn(C.valueStress - C.valueNow) + " under the stress test." : ".")) + (view.wv ? " Waivers settle " + view.wv + " SAST." : "");
       } else view.state === "stale" ? view.line = "Waivers " + (view.wv ? "settled " + view.wv + " SAST" : "have settled") + ": sign any free agent still worth it before the deadline." : view.state === "hidden" ? view.line = "The claims sheet is hidden while a match price is overridden on the Odds tab." : view.state === "none" ? view.line = "No Draft claim to lodge: no fit player in the waiver pool raises GW" + next + "'s best eleven." : (view.state = "absent", view.line = "No claims sheet in this build; the Draft tab has the app's own search.");
     } catch {
       return { state: "absent", count: 0, first: "", line: "", wv: "", wvDate: "" };
@@ -33610,7 +33610,7 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
     }
   }
   function decemberView(mc) {
-    let out = { ok: !1, month: "", span: "", played: "", draws: 0, mine: null, planEp: null, rows: [], draft: [], wins: null, chipsNote: "", levers: [] };
+    let out = { ok: !1, month: "", span: "", played: "", draws: 0, mine: null, planEp: null, rows: [], draft: [], wins: null, chipsNote: "", levers: [], cal: !1, calBasis: "" };
     try {
       let isO = function(v) {
         return !!v && typeof v == "object" && !Array.isArray(v);
@@ -33623,7 +33623,12 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
       let pc2 = function(x) {
         return fin(x) ? Math.round(x * 100) : null;
       }, gws = Array.isArray(D.gws) && D.gws.length ? D.gws : [D.month.start, D.month.stop];
-      out.month = String(D.month.name || "The month"), out.span = "GW" + gws[0] + "\u2013" + gws[gws.length - 1], out.draws = fin(D.draws) ? D.draws : 0, out.played = gws[0] > D.month.start ? "GW" + D.month.start + (gws[0] - 1 > D.month.start ? "\u2013" + (gws[0] - 1) : "") : "", out.mine = isO(D.me) && fin(D.me.mean) ? Math.round(D.me.mean) : null, out.planEp = isO(D.me) && fin(D.me.planEp) ? Math.round(D.me.planEp) : null, D.leagues.forEach(function(L) {
+      out.month = String(D.month.name || "The month"), out.span = "GW" + gws[0] + "\u2013" + gws[gws.length - 1], out.draws = fin(D.draws) ? D.draws : 0, out.played = gws[0] > D.month.start ? "GW" + D.month.start + (gws[0] - 1 > D.month.start ? "\u2013" + (gws[0] - 1) : "") : "", out.mine = isO(D.me) && fin(D.me.mean) ? Math.round(D.me.mean) : null, out.planEp = isO(D.me) && fin(D.me.planEp) ? Math.round(D.me.planEp) : null;
+      let calOf = function(S) {
+        let c = isO(S) ? S.firstCal : null;
+        return isO(c) && fin(c.p) && fin(c.lo) && fin(c.hi) && c.p >= 0 && c.p <= 1 && c.lo >= 0 && c.hi <= 1 && c.lo <= c.hi ? { p: pc2(c.p), lo: pc2(c.lo), hi: pc2(c.hi) } : null;
+      };
+      D.leagues.forEach(function(L) {
         if (!isO(L) || !isO(L.held) || !isO(L.chips)) return;
         let tb = isO(L.chips.toBeat) ? L.chips.toBeat : isO(L.held.toBeat) ? L.held.toBeat : null;
         out.rows.push({
@@ -33631,6 +33636,9 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
           name: String(L.name || ""),
           held: pc2(L.held.first),
           chips: pc2(L.chips.first),
+          heldCal: calOf(L.held),
+          chipsCal: calOf(L.chips),
+          per4: isO(L.held.firstCal) && fin(L.held.firstCal.per4) ? Math.abs(Math.round(L.held.firstCal.per4)) : null,
           rival: tb ? String(tb.name || "") : "\u2014",
           rivalMean: tb && fin(tb.mean) ? Math.round(tb.mean) : null,
           rivals: fin(L.rivals) ? L.rivals : 0,
@@ -33640,7 +33648,13 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
             return d.name + " " + d.own + "%";
           }) : []
         });
+      }), out.cal = out.rows.length > 0 && out.rows.every(function(r2) {
+        return r2.held !== null && r2.chips !== null && !!r2.heldCal && !!r2.chipsCal;
       });
+      let L0 = out.cal ? D.leagues.filter(function(L) {
+        return isO(L) && isO(L.held) && isO(L.chips);
+      })[0] : null, n0 = L0 && typeof L0.held.firstCal.note == "string" && !/undefined|NaN|\[object Object\]/.test(L0.held.firstCal.note) ? L0.held.firstCal.note.split(";")[0].trim() : "";
+      out.calBasis = n0 && n0.length <= 320 ? n0.replace(/\.$/, "") + "." : "";
       let A = isO(D.assumptions) ? D.assumptions : {};
       out.chipsNote = "Second column: each rival also plays his remaining Bench Boost and Triple Captain in his best weeks, makes " + (fin(A.transferPerWeek) ? A.transferPerWeek : 1) + " good transfer a week" + (fin(A.freeHitGain) ? ", and gains " + A.freeHitGain + " from a Free Hit" : "") + (fin(A.wildcardGainPerWeek) ? " and " + A.wildcardGainPerWeek + " a week from a Wildcard" : "") + ", the plan's own chip values.", isO(D.draft) && Array.isArray(D.draft.matches) && (D.draft.matches.forEach(function(m) {
         isO(m) && fin(m.gw) && out.draft.push({ gw: m.gw, opp: String(m.opp || ""), win: m.ok ? pc2(m.win) : null, me: fin(m.me) ? Math.round(m.me) : null, them: fin(m.them) ? Math.round(m.them) : null });
@@ -33997,6 +34011,46 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
       return none();
     }
     return out;
+  }
+  function landOddsView(mc) {
+    let none = function() {
+      return { ok: !1, flat: null, lo: null, hi: null, n: 0, sure: null, sureN: 0, sureOf: 0 };
+    };
+    try {
+      let isO = function(v) {
+        return !!v && typeof v == "object" && !Array.isArray(v);
+      }, fin = function(x) {
+        return typeof x == "number" && isFinite(x);
+      };
+      if (!isO(mc) || !isO(mc.PRE) || !isO(mc.PLAN) || typeof mc.PLAN.hash != "string" || !mc.PLAN.hash) return none();
+      let K = mc.PRE.calibration;
+      if (!isO(K) || K.hash !== mc.PLAN.hash || !isO(K.maps) || !isO(K.maps["land-odds"])) return none();
+      let p = K.maps["land-odds"].params;
+      if (!isO(p) || !fin(p.flat) || !(p.flat > 0 && p.flat < 1) || !fin(p.lo) || !fin(p.hi) || p.lo < 0 || p.hi > 1 || !(p.lo <= p.flat && p.flat <= p.hi) || !fin(p.n) || !(p.n > 0)) return none();
+      let c = p.certain;
+      if (!isO(c) || !fin(c.landed) || !fin(c.of) || !(c.of > 0) || c.landed < 0 || c.landed > c.of) return none();
+      let sure = c.landed < c.of ? c.landed / c.of : (c.landed + 1) / (c.of + 2);
+      return { ok: !0, flat: p.flat, lo: p.lo, hi: p.hi, n: p.n, sure, sureN: c.landed, sureOf: c.of };
+    } catch {
+      return none();
+    }
+  }
+  function landOddsText(lv, x, backup) {
+    let out = function(text, kind2, num2, den) {
+      return { text, kind: kind2, num: num2 || 0, den: den || 0 };
+    };
+    if (typeof x != "number" || !isFinite(x)) return out("\u2014", "none");
+    let cap = function(q2) {
+      return Math.min(99, Math.round(Math.max(0, Math.min(1, q2)) * 100)) + "%";
+    };
+    if (!lv || lv.ok !== !0) return out(cap(x), "model");
+    if (backup === !0) return out("\u2014", "backup");
+    let kind = x >= 0.995 ? "sure" : "flat", q = kind === "sure" ? lv.sure : lv.flat;
+    for (let d = 2; d <= 10; d++) {
+      let n = Math.round(q * d);
+      if (n > 0 && n < d && Math.abs(n / d - q) <= 0.02) return out(n + "/" + d, kind, n, d);
+    }
+    return out(cap(q), kind);
   }
   function CertaintyLine(props) {
     if (!props || typeof props != "object" || Array.isArray(props)) throw new TypeError("CertaintyLine: props must be an object");
@@ -36440,7 +36494,7 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
     }, 0) / PLW.length : null }) : null;
     return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
       /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Section, { id: "rv-december", game: "Classic", title: (dv.ok ? dv.month : "The month") + ": who wins each league" + (dv.ok ? " (" + dv.span + ")" : ""), open: sec("rv-december"), onToggle: on.sec, children: dv.ok ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { "data-testid": "rv-december", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "dim", children: "Points in " + dv.span + " only, " + grp(dv.draws) + " simulated runs of the month. Your plan: about " + dv.mine + " points." + (dv.played ? " " + dv.played + ", already played, is not counted for anyone." : "") }),
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "dim", "data-testid": "rv-december-lead", children: "Points in " + dv.span + " only, " + grp(dv.draws) + " simulated runs of the month. Your plan: about " + dv.mine + " points." + (dv.played ? " " + dv.played + ", already played, is not counted for anyone." : "") + (dv.cal ? " Chances are calibrated; the ranges are under How sure." : " Chances are as drawn, not calibrated: read them as optimistic.") }),
         /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "tbl", children: [
           /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Row, { head: !0, cols: "minmax(0,1fr) 52px 52px", children: [
             /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "League and main rival" }),
@@ -36450,18 +36504,26 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
           dv.rows.map(function(r2) {
             let tone = function(v) {
               return v === null ? "dim" : v >= 50 ? "go" : v >= 25 ? "" : "out";
-            };
+            }, hv = dv.cal ? r2.heldCal.p : r2.held, cv = dv.cal ? r2.chipsCal.p : r2.chips;
             return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Row, { cols: "minmax(0,1fr) 52px 52px", children: [
               /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { className: "nmw", children: [
                 r2.name,
                 /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "nms", children: "Rival to beat: " + r2.rival + (r2.rivalMean === null ? "" : ", about " + r2.rivalMean) + (r2.unread ? "; " + r2.unread + (r2.unread === 1 ? " rival" : " rivals") + " not read" : "") })
               ] }),
-              /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "rt " + tone(r2.held), children: r2.held === null ? "\u2014" : r2.held + "%" }),
-              /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "rt " + tone(r2.chips), children: r2.chips === null ? "\u2014" : r2.chips + "%" })
+              /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "rt " + tone(hv), "data-testid": "rv-december-held", children: hv === null ? "\u2014" : hv + "%" }),
+              /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "rt " + tone(cv), "data-testid": "rv-december-chips", children: cv === null ? "\u2014" : cv + "%" })
             ] }, "dec-" + r2.id);
           })
         ] }),
         /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "note", children: "Each figure is your chance of the most points in that league over these weeks. Nobody can guarantee first: the right-hand column is the honest one, because rivals will play chips and make transfers." }),
+        dv.cal ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Reveal, { id: "rv-december-sure", label: "How sure are these chances", open: !!ui.reveals["rv-december-sure"], onToggle: on.rev, children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { "data-testid": "rv-december-sure", children: [
+          dv.calBasis ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { "data-testid": "rv-december-basis", children: dv.calBasis }) : null,
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "dim", children: "Range: the chance across the likely eight in ten of that judgment. As drawn: the simulation's own figure, your plan scoring its full forecast." }),
+          dv.rows.map(function(r2) {
+            return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { "data-testid": "rv-december-sure-row", children: r2.name + ": they hold " + r2.heldCal.p + "% (range " + r2.heldCal.lo + " to " + r2.heldCal.hi + "%, as drawn " + r2.held + "%); they use chips " + r2.chipsCal.p + "% (" + r2.chipsCal.lo + " to " + r2.chipsCal.hi + "%, as drawn " + r2.chips + "%)" + (r2.per4 === null ? "" : "; each 4% of level moves it about " + r2.per4 + " points") + "." }, "sure-" + r2.id);
+          }),
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "dim", children: "Limits: one month, " + dv.rows.length + " leagues that share players, and a judgment for the level. None of these chances has been scored yet; the forecast ledger scores them when the month's table closes." })
+        ] }) }) : null,
         /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Reveal, { id: "rv-december-how", label: "What moves these odds", open: !!ui.reveals["rv-december-how"], onToggle: on.rev, children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { "data-testid": "rv-december-how", children: [
           /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { children: dv.chipsNote }),
           dv.rows.map(function(r2) {
@@ -36932,7 +36994,7 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
       if (otherPhase)
         view.claims.state = "mismatch", view.claims.note = "The Draft sheet in this build was written after a waiver run, but the league data in it says the GW" + next + " run is still to come, so the sheet is hidden until the next rebuild." + QUICK;
       else if (wfEmpty && !count)
-        view.claims.state = "none", view.claims.note = "No claim to lodge before the GW" + next + " waiver run: no fit player in the waiver pool raises GW" + next + "'s best eleven, or keeps it level and adds Draft points to " + toHz + ckN(C.checked) + "." + QUICK;
+        view.claims.state = "none", view.claims.note = "No claim to lodge before the GW" + next + " waiver run: no fit player in the waiver pool raises GW" + next + "'s best eleven, or adds enough by " + toHz + " at no cost to it" + ckN(C.checked) + "." + QUICK;
       else if (!C || !hashOk || !twoPart && !sheet.length)
         C && !hashOk && (view.claims.note = "The Draft claims sheet in this build was made from a different plan, so it is hidden until the next rebuild." + QUICK);
       else if (count)
@@ -37025,7 +37087,7 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
           } catch {
             view.claims.signXi = "";
           }
-          if (view.claims.signEmpty = "Nothing to sign now: no fit free agent raises GW" + next + "'s best eleven, or keeps it level and adds Draft points to " + toHz + ckN(C.checked) + ".", view.claims.signNone = "Nothing to sign now: no fit free agent raises GW" + next + (isO(C.checked) && fin(C.checked.agents) ? " (" + C.checked.agents + " checked)" : "") + ".", view.claims.signClosed = pastDl ? "The GW" + next + " deadline has passed, so the sign-now lines are closed." + (nowL.length ? " The claims below assume you made " + (nowL.length === 1 ? "that signing" : "those " + nowL.length + " signings") + "; if you did not, a drop below may not be on your roster." : "") : "", fin(C.valueAfter) && fin(C.valueNow) && nowL.length && (view.claims.gainAll = C.valueAfter - C.valueNow), nx0) {
+          if (view.claims.signEmpty = "Nothing to sign now: no fit free agent raises GW" + next + "'s best eleven, or adds enough by " + toHz + " at no cost to it" + ckN(C.checked) + ".", view.claims.signNone = "Nothing to sign now: no fit free agent raises GW" + next + (isO(C.checked) && fin(C.checked.agents) ? " (" + C.checked.agents + " checked)" : "") + ".", view.claims.signClosed = pastDl ? "The GW" + next + " deadline has passed, so the sign-now lines are closed." + (nowL.length ? " The claims below assume you made " + (nowL.length === 1 ? "that signing" : "those " + nowL.length + " signings") + "; if you did not, a drop below may not be on your roster." : "") : "", fin(C.valueAfter) && fin(C.valueNow) && nowL.length && (view.claims.gainAll = C.valueAfter - C.valueNow), nx0) {
             view.claims.nextAt = sastDay(nx0.wv), view.claims.nextIso = typeof nx0.wv == "string" ? nx0.wv : "";
             let placeS = nx0.placeMin === nx0.placeMax ? ord(nx0.placeMin) : ord(nx0.placeMin) + (nx0.placeMax === nx0.placeMin + 1 ? " or " : " to ") + ord(nx0.placeMax), whereS = function(verb) {
               return nx0.placeKnown ? "where you " + verb + " " + placeS + " of " + nx0.of : "where your place is not known yet";
@@ -37049,7 +37111,12 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
         view.claims.state = "stale", view.claims.note = "Draft waivers for GW" + next + (wv ? " settled " + wv + " SAST" : " have settled") + ", and this sheet was built for that run, so it is hidden until the next rebuild." + QUICK;
       else {
         view.claims.state = "sheet";
-        let landed = Array.isArray(C.landed) ? C.landed : [], lost = Array.isArray(C.lost) ? C.lost : [], land = isO(C.land) ? C.land : {}, runs = fin(C.runs) && C.runs > 0 ? C.runs : null;
+        let landed = Array.isArray(C.landed) ? C.landed : [], lost = Array.isArray(C.lost) ? C.lost : [], land = isO(C.land) ? C.land : {}, LO = landOddsView(mc), fr = function(q) {
+          let t2 = landOddsText(LO, q < 0.995 ? q : 0.5, !1);
+          return t2.den ? "about " + t2.num + " in " + t2.den : t2.text;
+        };
+        view.claims.landNote = LO.ok ? "Lands column: the record of claims lodged, not the model's own odds, which scored worse than a flat rate on " + LO.n + " claims. Where the model saw no rival ahead, " + LO.sureN + " of " + LO.sureOf + " landed; of the others, " + fr(LO.flat) + " (" + Math.round(LO.lo * 100) + " to " + Math.round(LO.hi * 100) + "%). A backup carries no figure: it is reached only if its first choice is taken." : "";
+        let runs = fin(C.runs) && C.runs > 0 ? C.runs : null;
         view.claims.runs = runs ? grp(runs) : "";
         let WF = C.rule === "week-first";
         view.claims.wf = WF, view.claims.weekGw = next, view.claims.head = WF ? "Lodge them in exactly this order. First choices raise GW" + next + "'s best eleven most; points to " + toHz + " only break ties. A backup is added only if it raises the expected GW" + next + " points" + (runs ? " over " + grp(runs) + " simulated waiver runs" : "") + "; \u2018costs later\u2019 marks a line that loses Draft points to " + toHz + "." : "Lodge them in exactly this order. Gain: the player's Draft points to " + toHz + " less the drop's; the totals count each week's best eleven, so they can differ by a little." + (runs ? " Chance: how often it lands in " + grp(runs) + " simulated waiver runs." : "") + " Label: what happens under the stress test, every rival lodging the moves the model rates best for them.", view.claims.weekLine = WF && fin(C.weekExpected) && fin(C.weekNow) && fin(C.weekIfAll) ? "GW" + next + " expected " + f1(C.weekExpected) + " with these claims (" + f1(C.weekNow) + " as is, " + f1(C.weekIfAll) + " if every first choice lands)." : "";
@@ -37063,7 +37130,10 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
             drop: name(q.drop),
             pos: posOf(q.add),
             gain: sgn(q.gain),
-            chance: fin(land[q.add]) ? pctS(land[q.add]) : "\u2014",
+            chance: landOddsText(LO, land[q.add], q.kind === "backup").text,
+            chanceKind: landOddsText(LO, land[q.add], q.kind === "backup").kind,
+            chanceNum: landOddsText(LO, land[q.add], q.kind === "backup").num,
+            chanceDen: landOddsText(LO, land[q.add], q.kind === "backup").den,
             worst,
             tone: worst === "lands" ? "go" : worst === "taken first" ? "out" : "dim",
             backupFor: q.kind === "backup" && pl(q.of) ? name(q.of) : "",
@@ -37233,7 +37303,15 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
       throw new TypeError("TabDraft: props.mc must be the { MC, PLAN, PRE, E } object App builds");
     let sec = function(id) {
       return openOf(ui, "draft", id);
-    }, decD = sec("df-december") ? decemberView(mc) : { ok: !1, draft: [] }, pool = ctx.draft.hasPool, rosterInfo = draftRoster(state, ctx), roster = rosterInfo.codes, complete = rosterInfo.complete || state.draft.roster_complete === !0, checked = checkClaims(WEEKLY.draft.claims, ctx, roster), engine = sec("df-waivers") ? draftWaivers(state, ctx) : [], free = sec("df-pool") ? draftPool(ctx) : [], order = pool ? waiverOrder(ctx) : null, xi = sec("df-xi") ? draftXI(roster, ctx) : null, h2h = sec("df-h2h") ? h2hProjection(ctx, { codes: roster }) : null, race = sec("df-route") ? draftRouteView(mc, 19) : null, audit = sec("df-watch") ? watchlistAudit(state.draft.watchlist, ctx) : null, wHours = ctx.draft.waiversTime ? (msOf(ctx.draft.waiversTime) - ctx.now) / 36e5 : null, wvPassed = isMcObj(mc) && isMcObj(mc.MC) && isMcObj(mc.MC.draft) && mc.MC.draft.waiversProcessed === !0 || wHours !== null && wHours <= 0, saved = state.draft.league_input || (state.draft.league_id === null ? state.draft.entry_id === null ? "" : String(state.draft.entry_id) : String(state.draft.league_id)), mktOf = function(s) {
+    }, decD = sec("df-december") ? decemberView(mc) : { ok: !1, draft: [] }, decH = (function() {
+      let out = { rows: [], cal: !1, wins: null };
+      if (!decD.ok || !Array.isArray(decD.draft) || !decD.draft.length) return out;
+      let all = !0, sum2 = 0;
+      return out.rows = decD.draft.map(function(m) {
+        let e = certaintyEntry(mc, "d-h2h-" + m.gw), t = e ? certaintyText(e) : null, cal = t && t.ok ? e.favours === "a" ? t.pct : 100 - t.pct : null;
+        return cal === null ? all = !1 : sum2 += cal, { gw: m.gw, opp: m.opp, raw: m.win, cal, me: m.me, them: m.them };
+      }), out.cal = all, out.wins = all ? Math.round(sum2 / 10) / 10 : null, out;
+    })(), pool = ctx.draft.hasPool, rosterInfo = draftRoster(state, ctx), roster = rosterInfo.codes, complete = rosterInfo.complete || state.draft.roster_complete === !0, checked = checkClaims(WEEKLY.draft.claims, ctx, roster), engine = sec("df-waivers") ? draftWaivers(state, ctx) : [], free = sec("df-pool") ? draftPool(ctx) : [], order = pool ? waiverOrder(ctx) : null, xi = sec("df-xi") ? draftXI(roster, ctx) : null, h2h = sec("df-h2h") ? h2hProjection(ctx, { codes: roster }) : null, race = sec("df-route") ? draftRouteView(mc, 19) : null, audit = sec("df-watch") ? watchlistAudit(state.draft.watchlist, ctx) : null, wHours = ctx.draft.waiversTime ? (msOf(ctx.draft.waiversTime) - ctx.now) / 36e5 : null, wvPassed = isMcObj(mc) && isMcObj(mc.MC) && isMcObj(mc.MC.draft) && mc.MC.draft.waiversProcessed === !0 || wHours !== null && wHours <= 0, saved = state.draft.league_input || (state.draft.league_id === null ? state.draft.entry_id === null ? "" : String(state.draft.entry_id) : String(state.draft.league_id)), mktOf = function(s) {
       return s && typeof s == "object" && s.market && typeof s.market == "object" && !Array.isArray(s.market) ? s.market : null;
     }, mkt = mktOf(ctx && ctx.state) || mktOf(state) || {}, mktCount = Object.keys(mkt).reduce(function(n, g) {
       return n + (mkt[g] && typeof mkt[g] == "object" ? Object.keys(mkt[g]).length : 0);
@@ -37593,7 +37671,8 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
                     /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "rt", children: o.range })
                   ] }, o.key);
                 }),
-                /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { children: "Each rival is active as often as the league's own log shows and picks from the moves the model rates best for them; every " + (dv.claims.wf ? "list" : "ordering") + " meets the same rival behaviour. " + (dv.claims.wf ? "The list lodged is the one with the most expected GW" + dv.claims.weekGw + " points." : "The stress test above decides the order lodged.") })
+                /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { children: "Each rival is active as often as the league's own log shows and picks from the moves the model rates best for them; every " + (dv.claims.wf ? "list" : "ordering") + " meets the same rival behaviour. " + (dv.claims.wf ? "The list lodged is the one with the most expected GW" + dv.claims.weekGw + " points." : "The stress test above decides the order lodged.") }),
+                dv.claims.landNote ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "dim", "data-testid": "df-land-note", children: dv.claims.landNote }) : null
               ] })
             }
           ),
@@ -37622,16 +37701,17 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
             /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "rt", children: "Win" }),
             /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "rt", children: "Points" })
           ] }),
-          decD.draft.map(function(m) {
+          decH.rows.map(function(m) {
+            let w = decH.cal ? m.cal : m.raw;
             return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Row, { cols: "40px minmax(0,1fr) 52px 64px", children: [
               /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: m.gw }),
               /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "nm", children: m.opp }),
-              /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "rt " + (m.win === null ? "dim" : m.win >= 60 ? "go" : m.win >= 40 ? "" : "out"), children: m.win === null ? "\u2014" : m.win + "%" }),
+              /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "rt " + (w === null ? "dim" : w >= 60 ? "go" : w >= 40 ? "" : "out"), "data-testid": "df-december-win", children: w === null ? "\u2014" : w + "%" }),
               /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "rt dim", children: m.me === null ? "\u2014" : m.me + "\u2013" + m.them })
             ] }, "dd-" + m.gw);
           })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "dim", children: "About " + (decD.wins === null ? "\u2014" : decD.wins) + " wins expected from " + decD.draft.length + ", your current Draft roster against each opponent's, simulated. Draft only; never added to Classic." })
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "dim", "data-testid": "df-december-note", children: (decH.cal ? "Win: your chance of coming out ahead after calibration on the record (a tie counts half). About " + decH.wins.toFixed(1) + " wins expected from " + decH.rows.length + (decD.wins === null ? "" : ", " + decD.wins + " as drawn") : "Win: as drawn, not calibrated. About " + (decD.wins === null ? "\u2014" : decD.wins) + " wins expected from " + decD.draft.length) + "; your current Draft roster against each opponent's, simulated. Draft only; never added to Classic." })
       ] }) }),
       /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Section, { id: "df-solved", title: "Best roster to the re-draft, solved", open: sec("df-solved"), onToggle: on.sec, children: dv ? dv.solved.state !== "solved" ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "note note-w", "data-testid": "df-solved-note", children: dv.solved.note }) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "dfv", "data-testid": "df-solved", children: [
         dv.solved.before ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "note note-w", "data-testid": "df-solved-before", children: dv.solved.before }) : null,
@@ -37857,7 +37937,11 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
             ] }),
             h2h && h2h.ok && h2h.opponent ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(KV, { k: "Opponent", v: h2h.opponent.name }) : null,
             /* @__PURE__ */ (0, import_jsx_runtime.jsx)(KV, { k: "Projected", v: one2(ph.me.mean) + " against " + one2(ph.them.mean) }),
-            /* @__PURE__ */ (0, import_jsx_runtime.jsx)(KV, { k: "Win, draw, lose", v: pct(ph.win) + ", " + pct(ph.draw) + ", " + pct(ph.lose), tone: ph.win >= ph.lose ? "go" : "out" }),
+            /* @__PURE__ */ (0, import_jsx_runtime.jsx)(KV, { k: certaintyEntry(mc, "d-h2h-" + ph.gw) ? "Win, draw, lose, as drawn" : "Win, draw, lose", v: pct(ph.win) + ", " + pct(ph.draw) + ", " + pct(ph.lose), tone: ph.win >= ph.lose ? "go" : "out" }),
+            (function() {
+              let ce = certaintyEntry(mc, "d-h2h-" + ph.gw);
+              return ce ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(CertaintyLine, { entry: ce, testid: "df-h2h-pre-sure", lead: "After calibration:" }) : null;
+            })(),
             /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "dim", children: [
               "Your score: tenth to ninetieth " + ph.me.p10 + " to " + ph.me.p90 + "; theirs " + ph.them.p10 + " to " + ph.them.p90 + ", over " + Number(ph.draws || ph.n).toLocaleString("en-GB") + " draws.",
               " ",

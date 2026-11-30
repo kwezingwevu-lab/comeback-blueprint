@@ -129,7 +129,7 @@ let draft = "**Draft GW" + gw + ": " + (cl.length ? cl.length + (MC.draft.waiver
           : "you claim " + (nr.place_min === nr.place_max ? ordN(nr.place_min) : ordN(nr.place_min) + (nr.place_max === nr.place_min + 1 ? " or " : " to ") + ordN(nr.place_max)) + " of " + nr.of +
             (nr.place_min === nr.place_max ? "" : ", set by the table after GW" + nr.order_after);
         const worth = cs && isFinite(cs.valueAfter) && isFinite(cs.valueNow) ? " Roster " + f1(cs.valueNow) + " today, " + f1(cs.valueAfter) + " after the signings (Draft expected points to GW" + M.CFG.draftEnd + ")." : "";
-        return (cl.length ? "Sign now, as free agents, in this order: " + cl.join("; ") + "." + worth + " " : "Nothing to sign now: no fit free agent improves the roster to GW" + M.CFG.draftEnd + ". ") +
+        return (cl.length ? "Sign now, as free agents, in this order: " + cl.join("; ") + "." + worth + " " : "Nothing to sign now: no fit free agent raises GW" + gw + "'s best eleven, or adds enough by GW" + M.CFG.draftEnd + " at no cost to it. ") +
           (nr ? (nx.length ? "Cannot be signed this week, so claim at the next waiver run (" + sast(nr.waivers) + ", " + where + "; each drop assumes the signings above): " + nx.join("; ") + ". "
                            : "Nobody locked is worth a claim at the next waiver run (" + sast(nr.waivers) + (where ? ", where " + where.replace(/^you claim/, "you pick") : "") + "). ")
               : "The next waiver run falls after the re-draft. ");
@@ -194,10 +194,18 @@ const chips = "**Chips:** " + (used.length ? "used " + used.join(", ") : "all fo
 let monthL = "", seasonL = "";
 if (PRE && PRE.hash === PLAN.hash && PRE.december && PRE.december.ok) {
   const R = PRE.december, pc = (x) => Math.round(x * 100) + "%";
+  // E-229: the calibrated chance leads where the block carries one (firstCal, pipeline/december.cjs); the drawn figure is named as drawn
+  const calOk = (c) => !!c && [c.p, c.lo, c.hi].every((x) => typeof x === "number" && isFinite(x) && x >= 0 && x <= 1) && c.lo <= c.hi;
+  const firstS = (S) => calOk(S.firstCal) ? "in about " + pc(S.firstCal.p) + " after calibration (range " + Math.round(S.firstCal.lo * 100) + " to " + pc(S.firstCal.hi) + "; " + pc(S.first) + " of draws as drawn)" : "in " + pc(S.first) + " of draws, as drawn";
+  const CE = PRE.certainty && PRE.certainty.hash === PLAN.hash && PRE.certainty.entries ? PRE.certainty.entries : {};
+  const h2hCal = (m) => { const e = CE["d-h2h-" + m.gw]; return e && e.ok === true && typeof e.p === "number" && isFinite(e.p) && e.p >= 0 && e.p <= 1 ? e.p : null; };
+  const dm = R.draft && Array.isArray(R.draft.matches) ? R.draft.matches.filter((x) => x.ok) : [], allCal = dm.length > 0 && dm.every((x) => h2hCal(x) !== null);
   monthL = "**" + R.month.name + " leagues** (GW" + R.gws[0] + "–" + R.gws[R.gws.length - 1] + (R.banked && R.banked.length ? ", with GW" + R.banked[0] + (R.banked.length > 1 ? "–" + R.banked[R.banked.length - 1] : "") + " banked" : "") + "; Classic only; a model, " + R.draws + " draws on shared scorelines; rival picks as of " + (R.liveAt || "?") + "). The plan scores " + f1(R.me.mean) + " in the simulation. " +
-    R.leagues.map((L) => L.name + ": first in " + pc(L.held.first) + " of draws if the rivals hold their teams, " + pc(L.chips.first) + " once their chips and transfers are counted" +
+    R.leagues.map((L) => L.name + ": first " + firstS(L.held) + " if the rivals hold their teams, " + firstS(L.chips) + " once their chips and transfers are counted" +
       (L.chips.toBeat ? " (to beat: " + L.chips.toBeat.name + ", " + f1(L.chips.toBeat.mean) + ")" : "") + "; captain " + L.captain.name + " shared by " + L.captain.sharedBy + " of " + L.captain.of + (L.missing ? " (" + L.missing + " rivals unread)" : "")).join("; ") + ". " +
-    (R.draft && Array.isArray(R.draft.matches) && R.draft.matches.length ? "Draft, apart: " + R.draft.matches.map((m) => "GW" + m.gw + " v " + m.opp + (m.ok ? " " + pc(m.win) : "")).join(", ") + ", about " + R.draft.expectedWins + " wins expected." : "");
+    (R.draft && Array.isArray(R.draft.matches) && R.draft.matches.length ? "Draft, apart" + (allCal ? " (the chance of coming out ahead after calibration, the drawn win chance in brackets)" : " (as drawn)") + ": " +
+      R.draft.matches.map((m) => "GW" + m.gw + " v " + m.opp + (m.ok ? " " + (allCal ? pc(h2hCal(m)) + " (" + pc(m.win) + ")" : pc(m.win)) : "")).join(", ") + ", about " +
+      (allCal ? f1(dm.reduce((s, x) => s + h2hCal(x), 0)) + " wins expected (" + R.draft.expectedWins + " as drawn)." : R.draft.expectedWins + " wins expected.") : "");
 }
 if (PRE && PRE.hash === PLAN.hash && PRE.season && PRE.season.delta && PRE.season.paths) {
   // the review of 30 Nov 2026: the wildcard's timing is compared between paths that all hold the free hit (latest, solver,
