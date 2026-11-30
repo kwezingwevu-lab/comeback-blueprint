@@ -195,8 +195,9 @@ let monthL = "", seasonL = "";
 if (PRE && PRE.hash === PLAN.hash && PRE.december && PRE.december.ok) {
   const R = PRE.december, pc = (x) => Math.round(x * 100) + "%";
   // E-229: the calibrated chance leads where the block carries one (firstCal, pipeline/december.cjs); the drawn figure is named as drawn
+  const c99 = (x) => Math.min(99, Math.max(1, Math.round(x * 100)));
   const calOk = (c) => !!c && [c.p, c.lo, c.hi].every((x) => typeof x === "number" && isFinite(x) && x >= 0 && x <= 1) && c.lo <= c.hi;
-  const firstS = (S) => calOk(S.firstCal) ? "in about " + pc(S.firstCal.p) + " after calibration (range " + Math.round(S.firstCal.lo * 100) + " to " + pc(S.firstCal.hi) + "; " + pc(S.first) + " of draws as drawn)" : "in " + pc(S.first) + " of draws, as drawn";
+  const firstS = (S) => calOk(S.firstCal) ? "in about " + c99(S.firstCal.p) + "% after adjustment (range " + c99(S.firstCal.lo) + " to " + c99(S.firstCal.hi) + "%" + "; " + pc(S.first) + " of draws as drawn)" : "in " + pc(S.first) + " of draws, as drawn";
   const CE = PRE.certainty && PRE.certainty.hash === PLAN.hash && PRE.certainty.entries ? PRE.certainty.entries : {};
   const h2hCal = (m) => { const e = CE["d-h2h-" + m.gw]; return e && e.ok === true && typeof e.p === "number" && isFinite(e.p) && e.p >= 0 && e.p <= 1 ? e.p : null; };
   // the drawn figure on the same count (a tie as half), and both rounded down as the app rounds them

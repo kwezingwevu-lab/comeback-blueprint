@@ -4586,7 +4586,7 @@ console.log("--- E-229 · calibrated chances lead; drawn figures are named ---")
     const missR = D.leagues.filter(function (L) { return st.indexOf(rowOf(L)) < 0; });
     const k0 = D.leagues[0].held.firstCal, pr = k0.prior || {};
     const wantB = "Your plan's level is a judgment, not a fit: taken as " + pr.mean + " of its forecast, give or take " + pr.sd + ", because its record so far is below forecast. Every side's spread is widened by " + k0.k +
-      ", the measured factor. Rivals are kept at their full forecast, which leans against you.";
+      ", the measured factor. Rivals are kept at their full forecast.";
     const p4 = D.leagues.map(function (L) { return Math.abs(Math.round(L.held.firstCal.per4)); }), lo4 = Math.min.apply(null, p4), hi4 = Math.max.apply(null, p4);
     const wantP = "A 4% change in the level moves a ‘they hold’ chance by about " + (lo4 === hi4 ? lo4 : lo4 + " to " + hi4) + " percentage points.";
     assert("E-229-How-sure-gives-each-league's-range-and-drawn-figure-the-judgment-in-the-block's-own-numbers-and-stays-closed-on-first-paint",
@@ -4664,7 +4664,8 @@ console.log("--- E-229 · calibrated chances lead; drawn figures are named ---")
     const BS = MCP_SETTLED || MCP, t0 = vt(rd(BS, {})), tO = vt(rd(BS, {}, { "df-assault-weekly": true, "df-assault-h2h": true }));
     const wkDrawn = /win chance as drawn \d+% → \d+% against /.test(t0), anyWk = /win chance /.test(t0);
     assert("E-229-the-week-line's-win-chance-on-the-Draft-first-paint-is-named-as-drawn", anyWk && wkDrawn && !/win chance \d/.test(t0), (t0.match(/.{0,60}win chance.{0,60}/) || ["no week line with a win chance on this block"])[0]);
-    assert("E-229-the-assault's-expected-wins-and-its-league-race-are-named-as-drawn-and-simulated", /Wins expected, as drawn: /.test(tO) && !/Wins expected: /.test(tO) && (!/League to GW\d+/.test(tO) || /League to GW\d+, simulated and not calibrated, /.test(tO)),
+    assert("E-229-the-assault's-expected-wins-and-its-league-race-are-named-as-drawn-and-simulated", /Wins expected, as drawn: /.test(tO) && !/Wins expected: /.test(tO) && (!/League to GW\d+/.test(tO) || (/League to GW\d+, simulated and not calibrated, /.test(tO) && !/League to GW[^.]*\b(0|100)%/.test(tO))) &&
+      F("racePc")(0) === "under 1%" && F("racePc")(0.004) === "under 1%" && F("racePc")(1) === "over 99%" && F("racePc")(0.03) === "3%" && F("racePc")(NaN) === "\u2014" && !/which leans against you/.test(tO),
       (tO.match(/Wins expected.{0,40}/) || ["no wins line"])[0] + " · " + (tO.match(/League to GW.{0,50}/) || ["no race line"])[0]);
   }
 
@@ -4700,7 +4701,7 @@ console.log("--- E-229 · calibrated chances lead; drawn figures are named ---")
     });
     assert("E-229-mutation-an-unsound-record-is-refused-and-the-capped-model-figure-prints", badL.length === 0, badL.join(" | ") || "6 unsound records (a rate outside its own interval among them), each refused");
     const ro = rd(MCP, { "df-claims": true }, { "df-orderings": true }), noteL = cells(ro, "df-land-note")[0] || "";
-    const wantN = "Lands column: the record of claims lodged, not the model's own odds. Of " + P0.n + " lodged claims that were not certain by rule, " + landedN + " landed (" + pcr(P0.lo) + " to " + pcr(P0.hi) + "%)";
+    const wantN = "Lands column: the record of claims lodged, not the model's own odds. Of " + P0.n + " lodged claims that were not certain by rule, " + landedN + " landed (95% range " + pcr(P0.lo) + " to " + pcr(P0.hi) + "%)";
     assert("E-229-the-Lands-note-sits-behind-the-orderings-reveal-and-states-the-record's-own-counts", noteL.indexOf(wantN) === 0 && /A claim is certain by rule only when you pick first and it is first on your list/.test(noteL) &&
       (!P0.certain || noteL.indexOf("the model's own certainties were not (" + P0.certain.landed + " of " + P0.certain.of + " landed)") >= 0) && /still weigh each claim by the model's own odds\.$/.test(noteL) && hs.indexOf('data-testid="df-land-note"') < 0,
       "«" + noteL + "»");

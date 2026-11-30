@@ -1278,7 +1278,7 @@ function decemberView(mc) {
     const c0 = L0 ? L0.held.firstCal : null, pr = c0 && isO(c0.prior) ? c0.prior : null;
     out.calBasis = pr && fin(pr.mean) && fin(pr.sd) && pr.mean > 0 && pr.mean <= 1.5 && pr.sd > 0 && fin(c0.k) && c0.k >= 1
       ? "Your plan's level is a judgment, not a fit: taken as " + pr.mean + " of its forecast, give or take " + pr.sd + ", because its record so far is below forecast. Every side's spread is widened by " + c0.k +
-        ", the measured factor. Rivals are kept at their full forecast, which leans against you." : "";
+        ", the measured factor. Rivals are kept at their full forecast." : "";
     const p4 = out.cal ? out.rows.map(function (r) { return r.per4; }).filter(function (x) { return x !== null; }) : [];
     out.per4 = p4.length === out.rows.length && p4.length ? { lo: Math.min.apply(null, p4), hi: Math.max.apply(null, p4) } : null;
     const A = isO(D.assumptions) ? D.assumptions : {};
@@ -1581,6 +1581,8 @@ function calibrationView(mc) {
    manager picks first and it is the first line on his list, says "by rule"; every other first choice prints the flat rate as
    the simplest fraction within two points; a backup prints none (it is reached only when its first choice is taken). Nothing
    prints 100%. Without the map (an older block, another plan's) the model's own figure prints, capped at 99%. */
+/* E-229: a simulated share never prints 0% or 100% (N5): under 1% and over 99% say so. */
+function racePc(x) { const v = Math.round(Number(x) * 100); return !isFinite(v) ? "—" : v < 1 ? "under 1%" : v > 99 ? "over 99%" : v + "%"; }
 function landOddsView(mc) {
   const none = function () { return { ok: false, flat: null, lo: null, hi: null, n: 0, landed: 0, mcN: 0, mcOf: 0, bModel: null, bFlat: null }; };
   try {
@@ -4296,7 +4298,7 @@ function draftTabView(mc, now, overrides) {
       const LO = landOddsView(mc);
       // certain by rule: he picks first in this run and the line is the first on his list (the scorecard's own definition)
       const landOf = function (q, i) { return landOddsText(LO, land[q.add], { backup: q.kind === "backup", byRule: at === 1 && i === 0 && q.kind !== "backup" }); };
-      view.claims.landNote = LO.ok ? "Lands column: the record of claims lodged, not the model's own odds. Of " + LO.n + " lodged claims that were not certain by rule, " + LO.landed + " landed (" +
+      view.claims.landNote = LO.ok ? "Lands column: the record of claims lodged, not the model's own odds. Of " + LO.n + " lodged claims that were not certain by rule, " + LO.landed + " landed (95% range " +
         Math.round(LO.lo * 100) + " to " + Math.round(LO.hi * 100) + "%)" + (LO.bModel !== null ? "; the model's odds for them scored worse than that flat rate (Brier " + LO.bModel + " against " + LO.bFlat + ")" : "") +
         ". A claim is certain by rule only when you pick first and it is first on your list" + (LO.mcOf ? "; the model's own certainties were not (" + LO.mcN + " of " + LO.mcOf + " landed)" : "") +
         ". A backup carries no figure: it is reached only if its first choice is taken. The expected-week figures above still weigh each claim by the model's own odds." : "";
@@ -4631,7 +4633,7 @@ function TabDraft(props) {
                     ce ? <CertaintyLine key={"hs-" + h.gw} entry={ce} testid="df-h2h-sure" lead="After calibration:" scale={h2hSure.cert.scale} /> : null];
                 })}
                 {dav.wins ? <div>{"Wins expected, as drawn: " + dav.wins.now.toFixed(1) + " → " + dav.wins.after.toFixed(1) + "."}</div> : null}
-                {dav.race ? <div>{"League to GW" + dav.race.to + ", simulated and not calibrated, today's roster against the fifteen held (the race does not see the weekly signings): first " + Math.round(dav.race.firstNow * 100) + "% → " + Math.round(dav.race.firstBest * 100) + "%, top three " + Math.round(dav.race.top3Now * 100) + "% → " + Math.round(dav.race.top3Best * 100) + "%."}</div> : null}
+                {dav.race ? <div>{"League to GW" + dav.race.to + ", simulated and not calibrated, today's roster against the fifteen held (the race does not see the weekly signings): first " + racePc(dav.race.firstNow) + " → " + racePc(dav.race.firstBest) + ", top three " + racePc(dav.race.top3Now) + " → " + racePc(dav.race.top3Best) + "."}</div> : null}
                 {h2hSure.ids.length ? (
                   <Reveal id="df-sure" label="How sure are these calls?" open={!!dRev["df-sure"]} onToggle={on.rev}>
                     <CertaintyNote cert={h2hSure.cert} testid="df-sure" game="draft" ids={h2hSure.ids} labels={h2hSure.labels} />
