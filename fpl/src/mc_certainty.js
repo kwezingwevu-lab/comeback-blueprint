@@ -6,7 +6,8 @@
  *   per draw, summed over the weeks, is D. Two things the draws do not hold are then added once, analytically:
  *     - the discrimination slope beta: across GW6-12 a one-point edge in expected points delivered beta0 of a point
  *       next week (the constants file holds the figure and its SE), less further out, so the mean of D is shrunk
- *       towards what the record says it delivers;
+ *       towards what the record says it delivers; the slope is read by the decision's class ("searched" when one
+ *       option was chosen by a search, "given" for two sides nobody searched against each other);
  *     - model error: the spread the simulation lacks (the constants file's coverage80 shows how far short the bare 80%
  *       ranges fell over one week and over three), split into a team part and a player part, each with a week-only
  *       and a persistent piece.
@@ -111,17 +112,34 @@ function simFamily(E, gw, sides, n, seed) {
 const CAL_KEYS = ["beta0", "betaSlope", "betaFloor", "seBeta0", "seBetaSlope", "TP", "TW", "PP", "W0", "W1", "restBeta", "restSeBeta", "maxH"];
 function calOk(cal) { return isO(cal) && CAL_KEYS.every((k) => fin(cal[k])) && cal.TP >= 0 && cal.TW >= 0 && cal.PP >= 0 && cal.W0 >= 0 && cal.W1 >= 0; }
 
+/* The edge shrink a decision takes, by its class (data/certainty_cal.json constants.shrink):
+     "searched"  one option was chosen by a search or on expected points (a plan against holding, a transfer, a wildcard
+                 path, an armband, a claim)
+     "given"     two sides nobody searched against each other (a Draft head-to-head between two rosters as they stand)
+   No class named: the top-level figures (the searched fit, as every caller before the split used). A class named that
+   the constants do not carry is refused, never filled in from the other class. */
+const SHRINK_KEYS = ["beta0", "betaSlope", "betaFloor", "seBeta0", "seBetaSlope"];
+function shrinkOf(cal, cls) {
+  if (cls === undefined || cls === null) return { cls: null, beta0: cal.beta0, betaSlope: cal.betaSlope, betaFloor: cal.betaFloor, seBeta0: cal.seBeta0, seBetaSlope: cal.seBetaSlope };
+  if (cls !== "searched" && cls !== "given") return null;
+  const S = isO(cal.shrink) && isO(cal.shrink[cls]) ? cal.shrink[cls] : null;
+  if (!S || !SHRINK_KEYS.every((k) => fin(S[k]))) return null;
+  return { cls, beta0: S.beta0, betaSlope: S.betaSlope, betaFloor: S.betaFloor, seBeta0: S.seBeta0, seBetaSlope: S.seBetaSlope };
+}
+
 /* The model error the draws lack, for weeks = [{ h, w: {id: weight}, ep: {id: expected points}, nf: {id: fixtures},
-   team: {id: team}, mbar }]. A player with no fixture that week counts for nothing. Returns { ok, shift, V, differing,
-   extrapolated } where shift moves the mean of D and V is its added variance. */
-function modelError(weeks, cal) {
+   team: {id: team}, mbar }]. A player with no fixture that week counts for nothing. cls is the decision's shrink class
+   (see shrinkOf). Returns { ok, shift, V, differing, extrapolated, shrink } where shift moves the mean of D and V is its
+   added variance. */
+function modelError(weeks, cal, cls) {
   try {
     if (!calOk(cal)) return { ok: false, why: "no calibration constants" };
     if (!Array.isArray(weeks)) return { ok: false, why: "no weeks" };
+    const SK = shrinkOf(cal, cls); if (!SK) return { ok: false, why: "no edge shrink for the class " + String(cls) + " in the calibration constants" };
     let shift = 0, sbe = 0, V = 0, extrapolated = false; const per = {}, perTeam = {}, diff = new Set();
     for (const wk of weeks) {
       if (!isO(wk) || !isO(wk.w) || !fin(wk.h) || wk.h < 0) return { ok: false, why: "a week is not described" };
-      const h = wk.h, beta = Math.max(cal.betaFloor, cal.beta0 + cal.betaSlope * h), se = cal.seBeta0 + cal.seBetaSlope * h, W = h === 0 ? cal.W0 : cal.W1;
+      const h = wk.h, beta = Math.max(SK.betaFloor, SK.beta0 + SK.betaSlope * h), se = SK.seBeta0 + SK.seBetaSlope * h, W = h === 0 ? cal.W0 : cal.W1;
       if (h > cal.maxH) extrapolated = true;
       const mbar = num(wk.mbar, 0), teamW = {}, teamNf = {}; let c = 0;
       for (const id of Object.keys(wk.w)) {
@@ -142,7 +160,7 @@ function modelError(weeks, cal) {
     Object.keys(perTeam).forEach((tk) => { V += cal.TP * perTeam[tk] * perTeam[tk]; });
     V += sbe * sbe;
     if (!fin(V) || !fin(shift) || V < 0) return { ok: false, why: "model error did not compute" };
-    return { ok: true, shift, V, differing: diff.size, extrapolated };
+    return { ok: true, shift, V, differing: diff.size, extrapolated, shrink: SK };
   } catch (e) { return { ok: false, why: "model error failed: " + String(e && e.message || e) }; }
 }
 
@@ -175,7 +193,8 @@ function tiesHalf(D, add) { let s = 0; for (let i = 0; i < D.length; i++) { cons
 /* compare(spec): spec = { D: per-draw difference a - b summed over the weeks (or null with rest only), sure: points
    certain on a's side minus b's (hits), weeks: the model-error descriptors (see modelError; required with D, [] for
    none), cal, epDiff: the
-   summed expected-points difference, rest (optional, see compareTotals) }.
+   summed expected-points difference, rest (optional, see compareTotals), shrink: the edge shrink's class ("searched"
+   or "given"; none named takes the top-level searched fit) }.
    Returns { ok, p, pRaw, favours, word, beyondRecord, mean, meanSim, meanEp, p10, p50, p90, sd, sdSim, sdModel, mcSe,
    differing, approx: [] } or { ok: false, why }. */
 function compare(spec) { return compareTotals(spec); }
@@ -202,7 +221,7 @@ function compareTotals(spec) {
       for (let i = 0; i < D.length; i++) if (!fin(D[i])) return { ok: false, why: "a draw is not a number" };
     }
     if (D && !Array.isArray(spec.weeks)) return { ok: false, why: "no weeks to add the model error to (an empty list says there are none)" };
-    const ME = D ? modelError(spec.weeks, cal) : { ok: true, shift: 0, V: 0, differing: 0, extrapolated: false };
+    const ME = D ? modelError(spec.weeks, cal, spec.shrink) : (shrinkOf(cal, spec.shrink) ? { ok: true, shift: 0, V: 0, differing: 0, extrapolated: false } : { ok: false, why: "no edge shrink for the class " + String(spec.shrink) + " in the calibration constants" });
     if (!ME.ok) return { ok: false, why: ME.why };
     const approx = [];
     let Dw = D, off = ME.shift + sure, V = ME.V, rawSig = 0, rawAdd = sure;
@@ -261,5 +280,5 @@ function fmtLine(entry) {
   } catch (e) { return ""; }
 }
 
-return { SCALE, WORDS, BASE_SEED, SEED_STEP, CAL_KEYS, phi, sideKey, weights, seedFor, simFamily, calOk, modelError, compare, compareTotals, verbal, pct, pctDown, fmtLine };
+return { SCALE, WORDS, BASE_SEED, SEED_STEP, CAL_KEYS, phi, sideKey, weights, seedFor, simFamily, calOk, shrinkOf, modelError, compare, compareTotals, verbal, pct, pctDown, fmtLine };
 });

@@ -76,6 +76,7 @@ function calView(F) {
     beta0: K.beta0, betaSlope: K.betaSlope, betaFloor: K.betaFloor, seBeta0: K.seBeta0, seBetaSlope: K.seBetaSlope,
     TP: K.TP, TW: K.TW, PP: K.PP, W0: K.W0, W1: K.W1, poolMin: K.poolMin,
     k: K.k, kSe: K.kSe, rmse: K.rmse, benchRmse: K.benchRmse, calSd: K.calSd, maxTested: K.maxTested,
+    shrink: isO(K.shrink) ? K.shrink : null,
     reliability: isO(F) && Array.isArray(F.reliability) ? F.reliability : [],
     coverage80: isO(F) && isO(F.coverage80) ? F.coverage80 : null,
     commits: isO(F) && isO(F.commits) ? Object.keys(F.commits).sort((a, b) => a - b).map((g) => F.commits[g]) : []
@@ -161,7 +162,7 @@ function build(opts) {
           sure += sureOf(g, "a") - sureOf(g, "b");
           if (benchDiffers(A, B)) bw0 = true;
         }
-        const spec = Object.assign({ D, sure, weeks, cal: K, epDiff, nWeeks: gws.length }, extra && extra.spec ? extra.spec(D, sure, weeks, epDiff) : {});
+        const spec = Object.assign({ D, sure, weeks, cal: K, epDiff, nWeeks: gws.length, shrink: meta.shrink }, extra && extra.spec ? extra.spec(D, sure, weeks, epDiff) : {});
         return { n, diff, r: (extra && extra.compareTotals ? C.compareTotals : C.compare)(spec) };
       };
       let run = once(fam);
@@ -177,6 +178,14 @@ function build(opts) {
       const approx = r.approx.slice(); (meta.approx || []).concat(bw0 ? ["bench-weight-0"] : []).forEach((x) => { if (approx.indexOf(x) < 0) approx.push(x); });
       const limits = LIMITS.concat(meta.limits || []);
       const hs = gws.map((g) => g - next);
+      // the edge shrink this decision takes, named with its class and its figure one week ahead of its first week
+      const SK = C.shrinkOf(K, meta.shrink), h0 = Math.max(0, Math.min.apply(null, hs)), bAt = Math.max(SK.betaFloor, SK.beta0 + SK.betaSlope * h0), seAt = SK.seBeta0 + SK.seBetaSlope * h0;
+      const other = C.shrinkOf(K, meta.shrink === "given" ? "searched" : "given");
+      const shrink = { class: meta.shrink, beta: r3(bAt), se: r3(seAt), h: h0, beta0: SK.beta0, betaSlope: SK.betaSlope, betaFloor: SK.betaFloor };
+      limits.push((meta.shrink === "given" ? "Two given sides (nobody searched one against the other): " : "One option was chosen by a search or on expected points: ") +
+        "each point of rated edge is credited at " + r3(bAt) + " (SE " + r3(seAt) + ")" + (h0 ? " " + h0 + " week" + (h0 === 1 ? "" : "s") + " out" : "") + ", the " + meta.shrink + " class's fit" +
+        (other ? (function () { const bo = Math.max(other.betaFloor, other.beta0 + other.betaSlope * h0), so = other.seBeta0 + other.seBetaSlope * h0;
+          return "; the " + (meta.shrink === "given" ? "searched" : "given") + " class's is " + r3(bo) + (Math.abs(bAt - bo) < 2 * Math.max(seAt, so) ? ", and the record cannot tell the two apart" : ", a difference beyond two SEs"); })() : "") + ".");
       if (hs.some((h) => h >= 4)) limits.push("Horizons of four to six weeks rest on three, two and one origins of the record.");
       if (hs.some((h) => h > K.maxH)) limits.push("GW" + (next + K.maxH + 1) + " onward is further ahead than anything measured; the slope is held at its floor (" + K.betaFloor + ").");
       if (n < nBase) limits.push("Drawn " + n + " times, not " + nBase + ": the stage ran past its time.");
@@ -189,7 +198,7 @@ function build(opts) {
       E_[id] = { ok: true, game: meta.game, kind: meta.kind, a: meta.a, b: meta.b, favours: r.favours, p: r6(r.p), pRaw: r6(r.pRaw), word: r.word, beyondRecord: r.beyondRecord,
         mean: r3(r.mean), meanSim: r3(r.meanSim), meanEp: r.meanEp === null ? null : r3(r.meanEp), p10: r3(r.p10), p50: r3(r.p50), p90: r3(r.p90),
         sd: r3(r.sd), sdSim: r3(r.sdSim), sdModel: r3(r.sdModel), mcSe: r6(r.mcSe),
-        basis: { n, weeks: allW, seed: base, differing: diff.size, approx, limits } };
+        basis: Object.assign({ n, weeks: allW, seed: base, differing: diff.size, approx, limits, shrink }, meta.basis || {}) };
       return E_[id];
     } catch (e) { return fail(id, meta.game, meta.kind, meta.a, meta.b, "failed: " + String(e && e.message || e), gws); }
   };
@@ -257,7 +266,7 @@ function build(opts) {
   PATHS.forEach((q) => {
     const po = pathOk[q.key] || {}, a = po.label || null;
     if (planWhy || po.why) { fail(q.id, "classic", "wildcard-timing", a, planLabel, planWhy || po.why, gwsPlan); fail(q.id + "-season", "classic", "wildcard-timing", a, planLabel, planWhy || po.why, gwsPlan); return; }
-    const meta = { game: "classic", kind: "wildcard-timing", a, b: planLabel, ka: q.key, kb: "plan",
+    const meta = { game: "classic", kind: "wildcard-timing", a, b: planLabel, ka: q.key, kb: "plan", shrink: "searched",
       limits: ["Both paths are scored as fixed line-ups with no re-optimisation as news arrives; the worth of holding the wildcard to react to injuries is not priced."] };
     const sideOf = (g, s) => (s === "a" ? po.ss[g].side : planSides[g].side), sureOf = (g, s) => (s === "a" ? po.ss[g].sure : planSides[g].sure);
     const win = entry(q.id, meta, fam, gwsPlan, sideOf, sureOf);
@@ -289,7 +298,7 @@ function build(opts) {
     else {
       const Bs = Object.assign({}, A, { captain: vice, vice: cap });
       const famA = runFamily({ [g0]: { a: A, b: Bs } });
-      entry("c-armband-" + g0, { game: "classic", kind: "armband", a: cap.n + " captain", b: vice.n + " captain", ka: "a", kb: "b",
+      entry("c-armband-" + g0, { game: "classic", kind: "armband", a: cap.n + " captain", b: vice.n + " captain", ka: "a", kb: "b", shrink: "searched",
         limits: ["The record tested single-player swaps, not a whole eleven with an armband; only the armband differs here, so everything else cancels."] },
         famA, [g0], (g, s) => (s === "a" ? A : Bs), () => 0);
     }
@@ -306,7 +315,7 @@ function build(opts) {
       const nIn = Array.isArray(w0.in) ? w0.in.length : 0, hitsN = fin(w0.hits) ? w0.hits : 0;
       const a = w0.chip === "wildcard" || w0.chip === "freehit" ? "the plan's GW" + g0 + " fifteen" : "the plan's " + nIn + " move" + (nIn === 1 ? "" : "s") + (hitsN ? " (" + hitsN + " hit" + (hitsN === 1 ? "" : "s") + ")" : "");
       const famM = runFamily({ [g0]: { a: s0.side, b: H } });
-      entry("c-moves-" + g0, { game: "classic", kind: "moves", a, b: "holding the saved fifteen", ka: "a", kb: "b", approx: ["bestXI-sides"],
+      entry("c-moves-" + g0, { game: "classic", kind: "moves", a, b: "holding the saved fifteen", ka: "a", kb: "b", approx: ["bestXI-sides"], shrink: "searched",
         limits: ["One gameweek only: the worth of banking the transfers instead is not priced.", "The held fifteen fields its best eleven on expected points, armband by C1."] },
         famM, [g0], (g, s) => (s === "a" ? s0.side : H), (g, s) => (s === "a" ? s0.sure : 0));
     }
@@ -325,9 +334,14 @@ function build(opts) {
       const famH = runFamily({ [m.gw]: { a: mine, b: theirs } });
       let drawShare = null;
       if (!famH.why) { const A = famH.S[m.gw].a, B = famH.S[m.gw].b; let t = 0; for (let i = 0; i < A.length; i++) if (A[i] === B[i]) t++; drawShare = t / A.length; }
-      entry(id, { game: "draft", kind: "h2h", a: me, b: opp, ka: "a", kb: "b", approx: ["bestXI-sides"],
+      // the bare simulated win chance published for the same match elsewhere on the block (PRE.h2h): named, so no page shows
+      // the two figures for one match without saying which is raw
+      const HH = preOk && isO(PRE.h2h) && PRE.h2h.game === "draft" && PRE.h2h.gw === m.gw && PRE.h2h.opp === opp && fin(PRE.h2h.win) ? PRE.h2h : null;
+      entry(id, { game: "draft", kind: "h2h", a: me, b: opp, ka: "a", kb: "b", approx: ["bestXI-sides"], shrink: "given",
+        basis: HH ? { raw: { source: "PRE.h2h.win", p: HH.win, draw: fin(HH.draw) ? HH.draw : null, note: "the bare simulated win chance, a draw not a win; this entry adds the model error and the edge shrink, a draw counting half" } } : undefined,
         limits: ["Both elevens are the best eleven of each roster as it stands today; the real picks publish at the deadline, and rosters change before later weeks.",
-          "A drawn match counts as half a win" + (drawShare === null ? "." : " (drawn on " + Math.round(drawShare * 1000) / 10 + "% of draws).")] },
+          "A drawn match counts as half a win" + (drawShare === null ? "." : " (drawn on " + Math.round(drawShare * 1000) / 10 + "% of draws).")]
+          .concat(HH ? ["The " + Math.round(HH.win * 1000) / 10 + "% win chance shown elsewhere for this match is the bare simulation (a draw not a win), before the model error and the edge shrink; this is the calibrated figure."] : []) },
         famH, [m.gw], (g, s) => (s === "a" ? mine : theirs), () => 0);
     });
     if (!games.length) fail("d-h2h-" + next, "draft", "h2h", me, null, "no head-to-head left before the re-draft (GW" + dEnd + ")", [next]);
@@ -356,7 +370,7 @@ function build(opts) {
       valid.forEach((x, i) => {
         const gws = []; for (let g = x.from; g <= dEnd; g++) gws.push(g);
         const claim = x.pre === "d-claim-";
-        entry(x.pre + x.l.add + "-" + x.l.drop, { game: "draft", kind: claim ? "claim" : "sign-now", a: nm(x.l.add) + " for " + nm(x.l.drop), b: "the roster as it is", ka: "L" + i, kb: "asis", approx: ["bestXI-sides"],
+        entry(x.pre + x.l.add + "-" + x.l.drop, { game: "draft", kind: claim ? "claim" : "sign-now", a: nm(x.l.add) + " for " + nm(x.l.drop), b: "the roster as it is", ka: "L" + i, kb: "asis", approx: ["bestXI-sides"], shrink: "searched",
           limits: (claim ? ["Not conditioned on the claim landing: it compares the roster with the claim against the roster as it is, from GW" + x.from + "."] : [])
             .concat(["Each line is judged alone on today's roster, to the re-draft (GW" + dEnd + "); rosters are held as they are today."]) },
           famS, gws, (g, s) => sides[g][s === "a" ? "L" + i : "asis"], () => 0);

@@ -25,12 +25,36 @@
    Results are the expected month total, the chance of finishing first in each league's month table (ties shared), the
    rank band (10th to 90th percentile) and the rival to beat. Classic only; the Draft December matches are reported apart
    and never added (N3).
+   The first-place chance as drawn (first) takes the plan's level at face value and the simulated spread as it is; both
+   are wrong in a known direction (the decision-level calibration of 30 Nov 2026: real score differences spread wider than
+   the draws, and the plan's own sides have scored below their expected points). So each figure carries firstCal beside
+   it, the one the app prints instead: every side's month deviations widened by the measured spread factor (constants.k in
+   data/certainty_cal.json) and the plan's level f, which multiplies his simulated month (banked points apart), averaged
+   over a stated judgment, f ~ Normal(0.93, 0.07) held to 0.72–1.14, read at LEVEL_GRID fixed quantiles (no random draw):
+   { p (the average), lo, hi (the 10th and 90th percentiles of the chance across that judgment), n (points of the
+   judgment), per4 (how many points of chance 4% of level moves, read at 0.91 and 0.95), k, prior, note }.
 
    node pipeline/december.cjs [--draws N]   (prints the race; pipeline/precompute.cjs calls decemberRace() for data/pre.json) */
 "use strict";
 const fs = require("fs"), path = require("path");
 const ROOT = path.resolve(__dirname, "..");
 const TRANSFER_PER_WEEK = 1.0, DRAWS = 3000, SEED = 20261201;
+/* The plan's level, a judgment (not a fit): between its record (about 0.86 of expected points over GW6–12, and 0.925 over
+   GW3–12) and 1 (the plan at face value), centred on 0.93 with SD 0.07, held to three SDs either side. */
+const LEVEL_PRIOR = { mean: 0.93, sd: 0.07, lo: 0.72, hi: 1.14 }, LEVEL_GRID = 101;
+/* The inverse normal (Acklam), for the judgment's fixed quantiles. */
+function invNorm(p) {
+  const a = [-39.69683028665376, 220.9460984245205, -275.9285104469687, 138.357751867269, -30.66479806614716, 2.506628277459239],
+    b = [-54.47609879822406, 161.5858368580409, -155.6989798598866, 66.80131188771972, -13.28068155288572],
+    c = [-0.007784894002430293, -0.3223964580411365, -2.400758277161838, -2.549732539343734, 4.374664141464968, 2.938163982698783],
+    d = [0.007784695709041462, 0.3224671290700398, 2.445134137142996, 3.754408661907416], lo = 0.02425;
+  if (p < lo) { const q = Math.sqrt(-2 * Math.log(p)); return (((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) / ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1); }
+  if (p > 1 - lo) { const q = Math.sqrt(-2 * Math.log(1 - p)); return -(((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) / ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1); }
+  const q = p - 0.5, r = q * q; return (((((a[0] * r + a[1]) * r + a[2]) * r + a[3]) * r + a[4]) * r + a[5]) * q / (((((b[0] * r + b[1]) * r + b[2]) * r + b[3]) * r + b[4]) * r + 1);
+}
+function levelGrid(P, n) { const out = []; for (let j = 0; j < n; j++) { const f = P.mean + P.sd * invNorm((j + 0.5) / n); out.push(Math.min(P.hi, Math.max(P.lo, f))); } return out; }
+/* The measured spread factor: data/certainty_cal.json constants.k (the root's own file), or none. */
+function spreadK(root) { try { const F = JSON.parse(fs.readFileSync(path.join(root || ROOT, "data", "certainty_cal.json"), "utf8")); const k = F && F.constants && F.constants.k; return typeof k === "number" && isFinite(k) && k >= 1 ? k : null; } catch (e) { return null; } }
 // the free hit's and the first wildcard's worth, read from the plan's own model when it carries them (fallbacks: 30 Nov)
 function chipWorth(PLAN) {
   const T = (PLAN && PLAN.timing) || {}, F = T.freehit, n = ((PLAN && PLAN.plan && PLAN.plan.weeks) || []).length || 7;
@@ -111,6 +135,21 @@ function decemberRace(M, MC, PLAN, LIVE, opts) {
   });
   const mean = (a) => { let s = 0; for (let i = 0; i < a.length; i++) s += a[i]; return s / a.length; };
   const myMean = mean(tot.me);
+  // the calibrated first-place chance: deviations widened by k on every side, his level averaged over the judgment
+  const PRIOR = opts.prior || LEVEL_PRIOR, K = opts.k !== undefined ? opts.k : spreadK(opts.root), grid = levelGrid(PRIOR, LEVEL_GRID), r3 = (x) => Math.round(x * 1000) / 1000;
+  const myDev = new Float64Array(n); for (let i = 0; i < n; i++) myDev[i] = tot.me[i] - myMean;
+  const firstAt = (f, maxR, cntR, kk) => { const lvl = myBank + f * (myMean - myBank); let s = 0; for (let i = 0; i < n; i++) { const m = lvl + kk * myDev[i]; s += m > maxR[i] ? 1 : m === maxR[i] ? 1 / (cntR[i] + 1) : 0; } return s / n; };
+  const firstCal = (inRace, kind) => {
+    if (!(typeof K === "number" && isFinite(K) && K >= 1)) return { p: null, lo: null, hi: null, n: 0, why: "no measured spread factor (data/certainty_cal.json constants.k)" };
+    const maxR = new Float64Array(n).fill(-Infinity), cntR = new Float64Array(n);
+    inRace.forEach((e) => { const a = tot[kind][e], m = mean(a), sh = kind === "chips" ? info[e].shift : 0;
+      for (let i = 0; i < n; i++) { const v = m + K * (a[i] - m) + sh; if (v > maxR[i]) { maxR[i] = v; cntR[i] = 1; } else if (v === maxR[i]) cntR[i]++; } });
+    const ps = grid.map((f) => firstAt(f, maxR, cntR, K)), avg = ps.reduce((a, x) => a + x, 0) / ps.length, srt = ps.slice().sort((a, b) => a - b);
+    const q = (t) => srt[Math.min(srt.length - 1, Math.max(0, Math.round(t * (srt.length - 1))))];
+    const per4 = Math.round((firstAt(0.95, maxR, cntR, K) - firstAt(0.91, maxR, cntR, K)) * 100);
+    return { p: r3(avg), lo: r3(q(0.1)), hi: r3(q(0.9)), n: grid.length, per4, k: K, prior: { mean: PRIOR.mean, sd: PRIOR.sd, lo: PRIOR.lo, hi: PRIOR.hi },
+      note: "The plan's level is a judgment, not a fit: between its record (about 0.86 of expected points) and 1, taken as " + PRIOR.mean + " give or take " + PRIOR.sd + ", with every side's spread widened by " + K + "; every 4% of level moves this chance about " + Math.abs(per4) + " points." };
+  };
   const myWeek = {}; gws.forEach((g) => { const w = weeks.find((x) => x.gw === g); myWeek[g] = w ? w.epNet : null; });
   const leagues = (LIVE.leagues || []).map((L) => {
     const ents = (L.standings || []).map((s) => String(s.entry)).filter((e) => e !== String(me));
@@ -125,7 +164,7 @@ function decemberRace(M, MC, PLAN, LIVE, opts) {
       const sorted = Array.from(ranks).sort((a, b) => a - b), q = (p) => sorted[Math.min(n - 1, Math.floor(p * n))];
       const rivalsMean = inRace.map((e) => ({ entry: Number(e), name: ((L.standings || []).find((s) => String(s.entry) === e) || {}).entry_name || e,
         mean: Math.round((mean(tot[kind][e]) + (kind === "chips" ? info[e].shift : 0)) * 10) / 10, chipsLeft: info[e].left })).sort((a, b) => b.mean - a.mean);
-      return { first: Math.round(first / n * 1000) / 1000, rankMedian: q(0.5), rankP10: q(0.1), rankP90: q(0.9), toBeat: rivalsMean[0] || null, top: rivalsMean.slice(0, 3) };
+      return { first: Math.round(first / n * 1000) / 1000, firstCal: firstCal(inRace, kind), rankMedian: q(0.5), rankP10: q(0.1), rankP90: q(0.9), toBeat: rivalsMean[0] || null, top: rivalsMean.slice(0, 3) };
     };
     // the levers: who his captain is shared with, and which of his players the league does not own
     const w0 = weeks[0], capId = w0.cap;
@@ -158,7 +197,7 @@ function decemberRace(M, MC, PLAN, LIVE, opts) {
     leagues, draft };
 }
 
-module.exports = { decemberRace };
+module.exports = { decemberRace, levelGrid, invNorm, LEVEL_PRIOR, LEVEL_GRID };
 
 if (require.main === module) {
   const argv = process.argv.slice(2), i = argv.indexOf("--draws");
@@ -168,6 +207,8 @@ if (require.main === module) {
   const t0 = Date.now(), R = decemberRace(M, MC, PLAN, LIVE, { draws: i >= 0 ? Number(argv[i + 1]) : DRAWS });
   if (!R.ok) { console.log("december.cjs: " + R.why); process.exit(3); }
   console.log(R.month.name + " GW" + R.gws[0] + "–" + R.gws[R.gws.length - 1] + " · plan " + R.me.mean + " simulated (" + R.me.planEp + " expected) · " + R.draws + " draws · " + (Date.now() - t0) + " ms");
+  R.leagues.forEach((L) => console.log("  " + L.name + ": first as drawn " + Math.round(L.held.first * 100) + "%, calibrated " + (L.held.firstCal.p === null ? "-" : Math.round(L.held.firstCal.p * 100) + "% (" + Math.round(L.held.firstCal.lo * 100) + "–" + Math.round(L.held.firstCal.hi * 100) + "%, 4% of level = " + L.held.firstCal.per4 + " points)") +
+    " · with their chips " + Math.round(L.chips.first * 100) + "%, calibrated " + (L.chips.firstCal.p === null ? "-" : Math.round(L.chips.firstCal.p * 100) + "% (" + Math.round(L.chips.firstCal.lo * 100) + "–" + Math.round(L.chips.firstCal.hi * 100) + "%)")));
   R.leagues.forEach((L) => console.log("  " + L.name + " (" + L.rivals + " rivals" + (L.missing ? ", " + L.missing + " unread" : "") + (L.reverted ? ", " + L.reverted + " back from a free hit" : "") + (L.unknownPlayers ? ", " + L.unknownPlayers + " players unknown to the model scored as 0" : "") + "): rivals hold → first " + Math.round(L.held.first * 100) + "%, rank " + L.held.rankP10 + "–" + L.held.rankP90 + " (median " + L.held.rankMedian + "), to beat " + (L.held.toBeat ? L.held.toBeat.name + " " + L.held.toBeat.mean : "-") +
     " · with their chips and transfers → first " + Math.round(L.chips.first * 100) + "%, rank " + L.chips.rankP10 + "–" + L.chips.rankP90 + ", to beat " + (L.chips.toBeat ? L.chips.toBeat.name + " " + L.chips.toBeat.mean + " (" + L.chips.toBeat.chipsLeft.join("/") + ")" : "-") +
     " · captain " + L.captain.name + " shared by " + L.captain.sharedBy + "/" + L.captain.of + " · differentials " + (L.differentials.map((d) => d.name + " " + d.own + "%").join(", ") || "none")));
