@@ -33,7 +33,9 @@
  *     sheet (the shipped one, or buildDraftSheet's on the block rebuilt from the run's log), the B7 horizon rules on the
  *     claims part of a settled sheet, the sign-now rules on a settled sheet that has lines whatever the week holds, an empty
  *     sign-now part as shipped proved empty by an independent search, and the next run's claims measured from the week they
- *     first count to the Draft horizon (on the shipped sheet, or a copy with its signings locked when it has none)
+ *     first count to the Draft horizon (on the shipped sheet, or a copy with its signings locked when it has none); and the
+ *     settled sheet's rules that need no sign-now line run again on the shipped settled block when it is not the block with
+ *     lines (round three), while a mutation the week cannot feed is fed by a planted qualifier (qa/lib_prerun.cjs)
  *   Trades: data/pre.json's trades are this search's, split both-gain first, and every trade meets the thresholds
  *   Price watch (on the plan's first week, with the bank from PLAN.replay, never the solver's field — §6): the
  *     shortfall is never negative, and a suggested fix is like for like, frees enough and keeps the club cap
@@ -365,6 +367,16 @@ ok("a settled block whose sign-now part has lines is rebuilt from this one (" + 
     lines(AN.buildDraftSheet(Ms, MCs, PLAN.draft.pairs, { mc: true, fitOnly: true })) === lines(S) && lines(AN.buildDraftSheet(Mp, MCp, PLAN.draft.pairs, { mc: true, fitOnly: true })) === lines(Sp), "");
 
   const fit = (p) => !!p && p.st === "a", MIN = AN.MC_SIGN_MIN_GAIN, PER = AN.MC_SIGN_PER_POS;
+  /* The fix of 30 Nov 2026, round three (the review of 6e44476): the rules of the settled sheet are a function of the settled
+     block. They run on the block whose sign-now part has lines (SET_BLK) with every mutation; and, when that is not the
+     shipped block (a settled week shipped with an empty sign-now part), again on the shipped settled block with every rule
+     that needs no sign-now line (the sign-now replay, the roster after the signings, the exhaustive bound, the next run's
+     replay with its place and time, both held-back rules), each named " — on the settled block as shipped". The mutations
+     that need a line (the pairing, the order, the first signing undone or flagged, a next-run claim dropping a signing's
+     drop, the held-back first version) run on the block with lines only (E-193: the rules on this week's figures stay asserted). */
+  const settledPart = (MCs, sfx, full) => {
+  const Ms = ENG.create(MCs), Hs = AN.mcHorizon(Ms, MCs), nx = Hs.next, hz = Hs.dEnd, Ps = Ms.P;
+  const S = AN.buildDraftSheet(Ms, MCs, PLAN.draft.pairs, { fitOnly: true }), ok = (n, c, d, sh) => okBase(n + sfx, c, d, sh);
   /* E-219 restated (E-193; the manager's rule of 30 Nov 2026, "GW13 points above all"): the sign-now lines are no longer the
      largest gain to the horizon; each is, on the roster the lines above leave, the like-for-like swap from every fit free
      agent that raises this gameweek's best eleven most (above 0.01; swaps within 0.005 of that best tied and broken by the
@@ -402,12 +414,12 @@ ok("a settled block whose sign-now part has lines is rebuilt from this one (" + 
     r1.bad.length === 0 && S.now.every((l) => fit(Ps[l.add]) && Ps[l.add].ds === "a"), r1.bad.slice(0, 3).join("; "));
   ok("the roster after the signings (" + f1(S.valueAfter) + ") is today's (" + f1(S.valueNow) + ") plus the lines' gains",
     Math.abs(S.valueAfter - S.valueNow - S.now.reduce((t, l) => t + l.gain, 0)) < 1e-6 && Math.abs(S.valueAfter - Ms.squadValue(r1.after, nx, hz, false)) < 1e-6, "");
-  if (S.now.length) {
+  if (full && S.now.length) {
     const other = roster.find((x) => x.p === Ps[S.now[0].add].p && x.id !== S.now[0].drop);
     const mut = [Object.assign({}, S.now[0], { drop: other.id })].concat(S.now.slice(1));
     ok("mutation: the first line paired with another of my players (E-200's pairing) is caught by the replay", replay(mut, roster, fa, nx).bad.length > 0, replay(mut, roster, fa, nx).bad.slice(0, 1).join(""));
   }
-  if (S.now.length >= 2 && Math.abs(S.now[0].gainWeek - S.now[1].gainWeek) > 0.006) {
+  if (full && S.now.length >= 2 && Math.abs(S.now[0].gainWeek - S.now[1].gainWeek) > 0.006) {
     const swp = [S.now[1], S.now[0]].concat(S.now.slice(2));
     ok("mutation: the first two lines in the other order (the horizon's order, not the week's) are caught", replay(swp, roster, fa, nx).bad.length > 0, "");
   }
@@ -436,7 +448,7 @@ ok("a settled block whose sign-now part has lines is rebuilt from this one (" + 
   const weekAfter = wkv(r1.after, nx);
   ok("the signings' GW" + nx + " eleven (" + f2(weekAfter) + ") is within +" + MIN + " of an exhaustive search over " + GK.length + "×" + DF.length + "×" + MD.length + "×" + FW.length + " like-for-like fifteens on that week (" + f2(bestV) + ")",
     isFinite(bestV) && bestV - weekAfter < MIN, "");
-  if (S.now.length && S.now[0].gainWeek >= MIN + 0.01) {
+  if (full && S.now.length && S.now[0].gainWeek >= MIN + 0.01) {
     const undone = r1.after.map((p) => p.id === S.now[0].add ? Ps[S.now[0].drop] : p);
     ok("mutation: with the first signing undone the same comparison fires", bestV - wkv(undone, nx) >= MIN, "");
   }
@@ -453,7 +465,7 @@ ok("a settled block whose sign-now part has lines is rebuilt from this one (" + 
     ok("the next run is GW" + run + " at the league's waiver time, and the place is the range the table after GW" + (run - 1) + " allows (" + S.next.placeMin + " to " + S.next.placeMax + " of " + S.next.of + ")",
       S.next.gw === run && S.next.wv === ev.wv && !!pr && S.next.placeMin === pr.min && S.next.placeMax === pr.max && S.next.orderAfter === run - 1 &&
         S.next.placeKnown === true && S.next.of === order.length && !("place" in S.next), "");
-    if (S.now.length && S.next.claims.length) {
+    if (full && S.now.length && S.next.claims.length) {
       const mut = [Object.assign({}, S.next.claims[0], { drop: S.now[0].drop })].concat(S.next.claims.slice(1));
       ok("mutation: a next-run claim that drops a player a signing has already dropped is caught", replay(mut, r1.after, locked, run).bad.length > 0, "");
     }
@@ -470,11 +482,19 @@ ok("a settled block whose sign-now part has lines is rebuilt from this one (" + 
   });
   ok("every held-back player is priced on the roster both parts leave, from the week he could arrive, and adds at least +" + MIN,
     heldRule(S.heldBack, lastR), S.heldBack.map((h) => who(Ps[h.add]) + " for " + who(Ps[h.drop]) + " " + f2(h.gain) + " from GW" + h.from).join(", "));
-  if (S.heldBack.length && S.next && S.next.claims.length) {
+  if (full && S.heldBack.length && S.next && S.next.claims.length) {
     const first = S.heldBack.map((h) => { const b = Ms.draftMoves(r1.after, h.from, hz, { pool: [Ps[h.add]] })[0]; return Object.assign({}, h, { drop: b ? b.drop.id : h.drop, gain: b ? b.gain : h.gain }); });
     const differs = first.some((h, i) => h.drop !== S.heldBack[i].drop);
     if (differs) ok("mutation: held-back players priced on the roster part one leaves (the first version) fail the rule", !heldRule(first, lastR), "");
   }
+  if (full) {
+    const firstId = S.now.length ? S.now[0].add : null, MCf = JSON.parse(JSON.stringify(MCs)); MCf.players.forEach((p) => { if (p.id === firstId) { p.st = "d"; p.cop = 75; } });
+    const Mf = ENG.create(MCf), Sf = AN.buildDraftSheet(Mf, MCf, PLAN.draft.pairs, { fitOnly: true });
+    ok("mutation: flag the first signing and he leaves the sign-now lines", !!firstId && !Sf.now.some((l) => l.add === firstId), firstId ? "" : "no sign-now line");
+  }
+  };
+  settledPart(MCs, "", true);
+  if (MC.draft.waiversProcessed === true && MCs !== MC) settledPart(MC, " — on the settled block as shipped", false);
   // the order rule itself, on fixtures: bottom on 7 against 9 in an unplayed match is 1st or 2nd; with every match played
   // it is exact, a tie on points broken by points for; a match in the run's own gameweek does not count
   {
@@ -493,11 +513,6 @@ ok("a settled block whose sign-now part has lines is rebuilt from this one (" + 
       JSON.stringify(AN.waiverPlaceRange(fx(ST, open.concat([{ gw: 12, a: "Y", b: "A", fin: false }])), 12)) === JSON.stringify(r), "");
     ok("mutation: today's waiver_pick as the place (1 and 1) is not the range", !(r.min === 1 && r.max === 1), "");
     ok("waiverPlaceRange: no standings for the manager gives null", AN.waiverPlaceRange(fx(ST.filter((x) => x.name !== "Y"), open), 12) === null, "");
-  }
-  {
-    const firstId = S.now.length ? S.now[0].add : null, MCf = JSON.parse(JSON.stringify(MCs)); MCf.players.forEach((p) => { if (p.id === firstId) { p.st = "d"; p.cop = 75; } });
-    const Mf = ENG.create(MCf), Sf = AN.buildDraftSheet(Mf, MCf, PLAN.draft.pairs, { fitOnly: true });
-    ok("mutation: flag the first signing and he leaves the sign-now lines", !!firstId && !Sf.now.some((l) => l.add === firstId), firstId ? "" : "no sign-now line");
   }
 
   /* The sheet after the run, beyond the block above, replayed from the rule with each block's engine, not with the builder:
@@ -542,8 +557,12 @@ ok("a settled block whose sign-now part has lines is rebuilt from this one (" + 
       t1.bad.length === 0 && !!T.checked && T.checked.agents === K.fa.length && T.checked.pairs === nPairs, t1.bad.slice(0, 2).join("; ") + " " + JSON.stringify(T.checked));
     // mutation: on the roster as it stood before the run, with the run's landed claims back in the pool (the pre-run block), the
     // same search finds a swap, so the empty answer above is a finding, not a search that cannot find anything
-    const Xr = LP.markProcessed(PRE_BLK.MC), Kr = engineOf(Xr), tm = Kr.replayT([], Kr.roster, Kr.fa, Kr.g);
-    ok("mutation: on the roster before the run, with the run's claims back in the pool, the same search finds a swap (an empty part there is caught)", PRE_BLK.rewound && tm.bad.length > 0, tm.bad.slice(0, 1).join(""));
+    // (when that week's pool holds no swap either, a copy with one fit free agent raised above every player of his position
+    // in GW<next> is searched instead, and the search must find him: the mutation bites whatever the week holds, E-193)
+    const Xr = LP.markProcessed(PRE_BLK.MC), Kr0 = engineOf(Xr), tm0 = Kr0.replayT([], Kr0.roster, Kr0.fa, Kr0.g);
+    const pl = tm0.bad.length ? null : LP.plantQualifier(Xr, ENG, Kr0.g, "a"), Kr = pl ? engineOf(pl.MC) : Kr0, tm = pl ? Kr.replayT([], Kr.roster, Kr.fa, Kr.g) : tm0;
+    ok("mutation: on the roster before the run, with the run's claims back in the pool" + (pl ? " and " + who(Kr.P[pl.id]) + " planted above every player of his position in GW" + Kr.g : "") + ", the same search finds a swap (an empty part there is caught)",
+      PRE_BLK.rewound && tm.bad.length > 0 && (!pl || tm.bad[0].indexOf(who(Kr.P[pl.id])) >= 0), tm.bad.slice(0, 1).join(""));
   }
   // (B) the next run's claims
   {
@@ -553,8 +572,13 @@ ok("a settled block whose sign-now part has lines is rebuilt from this one (" + 
     else if (SET_BLK) {
       Xn = JSON.parse(JSON.stringify(SET_BLK.MC)); const lockIds = new Set(SET_BLK.sheet.now.map((l) => l.add));
       Xn.players.forEach((p) => { if (lockIds.has(p.id)) p.ds = "l"; });
-      Sn = AN.buildDraftSheet(ENG.create(Xn), Xn, PLAN.draft.pairs, { fitOnly: true });
       how = "a copy of the settled block above with its " + lockIds.size + " sign-now players locked";
+      // claims are required only once a fit locked player is shown to qualify from the run week on the roster the signings
+      // leave; when none does, one fit outfield player is locked and raised above every player of his position in that week
+      Sn = AN.buildDraftSheet(ENG.create(Xn), Xn, PLAN.draft.pairs, { fitOnly: true });
+      const K0 = engineOf(Xn), t0 = K0.replayT([], K0.replayT(Sn.now, K0.roster, K0.fa, K0.g).after, K0.lock, K0.g + 1);
+      if (!t0.bad.length) { const pl = LP.plantQualifier(Xn, ENG, K0.g + 1, "l");
+        if (pl) { Xn = pl.MC; Sn = AN.buildDraftSheet(ENG.create(Xn), Xn, PLAN.draft.pairs, { fitOnly: true }); how += ", and " + who(K0.P[pl.id]) + " locked and planted above every player of his position in GW" + (K0.g + 1); } }
     }
     const K = Xn ? engineOf(Xn) : null, runN = K ? K.g + 1 : NaN, evN = Xn ? ((Xn.draft.events || {})[String(runN)] || {}) : {};
     if (K && runN <= K.hz && typeof evN.wv === "string") {

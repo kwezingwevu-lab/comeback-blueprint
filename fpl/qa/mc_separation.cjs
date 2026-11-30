@@ -313,9 +313,17 @@ ok("the two kinds of block are rebuilt from this one: pre-run " + (PRE_BLK.rewou
     const T0 = AN.buildDraftSheet(ENG.create(MC), MC, PLAN.draft.pairs, { fitOnly: true }), nxt = T0.next ? T0.next.claims : [];
     ok("the two-part sheet as shipped (" + T0.now.length + " to sign now, " + nxt.length + " next-run claims from GW" + (T0.next ? T0.next.gw : "?") + ") is identical with the Classic changes",
       T0.phase === "free" && sheetOf(MC) === sheetOf(classicChanged(MC)), "");
-    const q = nxt[0], other = Object.keys(MC.draft.rosters).find((n) => n !== MC.draft.me), S3 = clone(MC);
-    if (q && other) S3.players.forEach((p) => { if (p.id === q.add) { p.ds = "o"; p.do = other; } });
-    ok("mutation: with the first next-run claim's player owned by another manager the shipped two-part sheet differs", !!q && !!other && sheetOf(S3) !== sheetOf(MC), q ? "claim " + q.add : "no next-run claim on the shipped sheet");
+    /* the mutation bites whatever the week holds (E-193): with no next-run claim on the shipped sheet it runs on a copy with
+       one fit outfield player locked and raised above every player of his position in the run's week (qa/lib_prerun.cjs),
+       whose sheet must then claim him; with no next run at all, one of my players handed to another manager stands in */
+    const other = Object.keys(MC.draft.rosters).find((n) => n !== MC.draft.me);
+    const pl = !nxt.length && T0.next ? LP.plantQualifier(MC, ENG, T0.next.gw, "l") : null, B0 = pl ? pl.MC : MC;
+    const T1 = pl ? AN.buildDraftSheet(ENG.create(B0), B0, PLAN.draft.pairs, { fitOnly: true }) : T0, q = T1.next ? T1.next.claims[0] : null;
+    const tid = q ? q.add : !T0.next ? MC.draft.rosters[MC.draft.me][0] : null, S3 = clone(B0);
+    if (tid != null && other) S3.players.forEach((p) => { if (p.id === tid) { p.ds = "o"; p.do = other; } });
+    if (tid != null && other && !q) { const r = S3.draft.rosters; r[MC.draft.me] = r[MC.draft.me].filter((i) => i !== tid); r[other] = r[other].concat([tid]); }
+    ok("mutation: with " + (q ? "the first next-run claim's player" + (pl ? " (planted: no claim on the shipped sheet)" : "") : "one of my players") + " owned by another manager the shipped two-part sheet differs",
+      tid != null && !!other && (!pl || q.add === pl.id) && sheetOf(S3) !== sheetOf(B0), tid != null ? "player " + tid : "nothing could be planted");
   }
   ok("the Draft search reads nothing of the Classic game: with the Classic bank, selling prices, free transfers and squad changed, the Draft moves, the rivals' claims and the claims sheet are identical",
     same && moved, "draft identical " + same + ", classic changed " + moved);

@@ -23,6 +23,12 @@
  *                    processed, as if the run had passed with no claim landing, so the players it would have taken are
  *                    free agents. Every sheet on it comes from the builder's own call. { MC, M, sheet, source } or null.
  *   processedClaims(MC)  this gameweek's processed waiver claims that landed.
+ *   plantQualifier(MC, ENG, gw, ds)
+ *                    { MC, id } or null: a copy of the block in which one fit outfield free agent with a fixture in GW gw
+ *                    is given Draft status ds ("a" signable now, "l" locked until the next run) and his goal and assist
+ *                    figures are raised until his GW gw figure is above every player of his position that week, so a
+ *                    like-for-like swap for him raises that week's best eleven on any roster. For a mutation that needs a
+ *                    qualifying line when the week holds none (E-193: the rule bites whatever the week holds).
  *
  * Nothing here is typed from a week: every figure comes from the block and the engine.
  */
@@ -78,6 +84,17 @@ function settledLines(MC0, ENG, AN, pairs) {
     : null;
 }
 
+function plantQualifier(MC0, ENG, gw, ds) {
+  const M0 = ENG.create(MC0);
+  const cands = M0.waiverPool().filter((p) => p.st === "a" && p.p !== 1 && M0.ep(p, gw) > 0).sort((a, b) => M0.ep(b, gw) - M0.ep(a, gw)).slice(0, 5);
+  for (const c of cands) for (let boost = 4; boost <= 256; boost *= 2) {
+    const X = clone(MC0), q = X.players.find((p) => p.id === c.id); q.ds = ds; q.xg = (q.xg || 0) + boost; q.xa = (q.xa || 0) + boost;
+    const Mx = ENG.create(X), best = Math.max.apply(null, X.players.filter((p) => p.p === c.p && p.id !== c.id).map((p) => Mx.ep(Mx.P[p.id], gw)));
+    if (Mx.ep(Mx.P[c.id], gw) > best + 1) return { MC: X, id: c.id };
+  }
+  return null;
+}
+
 /* the rosters and the Draft ownership of two blocks, compared: "" when they are the same, else the first difference */
 function sameDraft(A, B) {
   const names = Object.keys(A.draft.rosters).sort();
@@ -88,4 +105,4 @@ function sameDraft(A, B) {
   return "";
 }
 
-module.exports = { rewindRun: rewindRun, preRun: preRun, markProcessed: markProcessed, settledLines: settledLines, processedClaims: processedClaims, sameDraft: sameDraft };
+module.exports = { rewindRun: rewindRun, preRun: preRun, markProcessed: markProcessed, settledLines: settledLines, processedClaims: processedClaims, sameDraft: sameDraft, plantQualifier: plantQualifier };
