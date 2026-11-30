@@ -23,8 +23,12 @@
  *   headToHead(M, DATA, opts)              the Draft head-to-head for the gameweek in focus (B8)
  *   greedyTransfers(M, DATA, opts)         the greedy transfer search, moves named out -> in (B4)
  *   claimability(M, DATA)                  the waiver pool with the phase-aware "how to get him" (B5)
- *   buildDraftSheet(M, DATA, pairs, opts)  the sheet the app writes (E-203, E-200): before waivers process, exactly
- *                                           buildClaimSheet's object; after, the same object plus the two parts —
+ *   weekFirstClaims(M, DATA, pairs, opts)  the claims sheet before the run (E-225, "GW13 points above all"): first choices
+ *                                           from weekFirstSwaps over the fit waiver pool, then the claim list (backups,
+ *                                           adjacent swaps) that maximises the expected next-gameweek best eleven over
+ *                                           claimsMC's rival draws; buildClaimSheet(…, { weekFirst: true }) returns it
+ *   buildDraftSheet(M, DATA, pairs, opts)  the sheet the app writes (E-203, E-200, E-225): before waivers process, the
+ *                                           week-first claims sheet; after, buildClaimSheet's object plus the two parts —
  *                                           now (free agents to sign before the deadline, each with the drop that
  *                                           costs least) and next (locked players worth a claim at the next run)
  *   sheetLines(S)                          the lines a sheet writes: { phase, now, next }
@@ -66,6 +70,7 @@ function mcHorizon(M, DATA, opts) {
 /* ─────────────── B7 · the claims sheet ─────────────── */
 function buildClaimSheet(M, DATA, pairs, opts) {
   opts = opts || {};
+  if (opts.weekFirst === true) return weekFirstClaims(M, DATA, pairs, opts);   // E-225: the sheet the app writes before the run
   const H = mcHorizon(M, DATA, opts), next = H.next, dEnd = H.dEnd, P = M.P;
   let list = (pairs || []).slice(), held = [];
   /* opts.fitOnly (v110, data/weekly.js and data/pre.json): no flagged player is lodged, first choice or backup —
@@ -392,10 +397,110 @@ function monthEndOf(DATA, g, g1) {
   const ph = (DATA && DATA.gw && Array.isArray(DATA.gw.phases) ? DATA.gw.phases : []).find(function (x) { return x && x.id !== 1 && x.start <= g && g <= x.stop; });
   return ph ? Math.min(ph.stop, g1) : null;
 }
+/* ─────────────── the week-first claims sheet before the run (E-225, the manager's rule of 30 Nov 2026) ───────────────
+   "GW13 points above all": before the waiver run the sheet the app writes ranks its first choices as weekFirstSwaps does
+   after it (every fit player in the waiver pool against every same-position roster player; the coming gameweek's best
+   eleven first, the Draft horizon only breaking ties within 0.005; never a line that lowers the week), and then lodges the
+   claim LIST that gives the most expected next-gameweek points over the rivals' claims, drawn as M.claimsMC draws them
+   (activity-weighted rivals, their lists ranked to the horizon), on common random numbers at a fixed seed:
+     start  the week-first lines, in order;
+     append greedily the backup (a fit pool player not already on the list, for a drop already on it or any outfield roster
+            player, that raises the week as a single swap on today's roster) that raises the expected week most, while it
+            raises it by more than MC_LIST_STEP;
+     swap   then the adjacent swap that raises it most, by more than MC_LIST_STEP, and back to append, until neither moves it.
+   Each line carries kind (first, or backup with `of`, the first choice for the same drop, or null for another drop), gainWeek
+   (the single swap on the roster the earlier first choices leave; on today's roster for a backup), gain (the same swap to
+   the horizon), land (how often it lands in the runs) and costsLater (gain < 0). The stress test (waiverSim against each
+   rival's four likeliest claims) and the horizon figures consumers read are kept: valueNow, valueStress, valueAll/allFirst,
+   altValue (the first choices alone under the stress test), meanValue/p10/p90 (the lodged list's Draft value to the
+   horizon over the same runs). The sheet adds weekNow, weekIfAll, weekExpected (with weekP10/weekP90), weekStress, runs,
+   checked, candidates and rule "week-first". buildClaimSheet without opts.weekFirst is the parity-proven B7 sheet, unchanged. */
+const MC_WEEK_RUNS = 2000, MC_WEEK_SEED = 909, MC_LIST_STEP = 0.005, MC_LIST_MAX = 15;
+function weekFirstClaims(M, DATA, pairs, opts) {
+  opts = opts || {};
+  const H = mcHorizon(M, DATA, opts), next = H.next, dEnd = H.dEnd, P = M.P;
+  const list0 = (pairs || []).slice();
+  list0.forEach(function (q) {
+    const a = P[q.add], d = P[q.drop];
+    if (!a || !d) throw new Error("claims sheet: unknown player in the pair " + q.add + " for " + q.drop);
+    if (a.p !== d.p) throw new Error("claims sheet: " + a.n + " (" + M.POS[a.p] + ") for " + d.n + " (" + M.POS[d.p] + ") is not position for position, so it cannot be lodged");
+  });
+  const held = opts.fitOnly ? claimablePairs(M, list0).held : [];
+  const fit = function (p) { return !!p && p.st === "a"; };
+  const rosterP = M.draftRoster(), roster = rosterP.map(function (p) { return p.id; }), onRoster = new Set(roster);
+  const pool = M.waiverPool().filter(fit);
+  const wf = weekFirstSwaps(M, rosterP, pool, next, dEnd, { mEnd: monthEndOf(DATA, next, dEnd) });
+  const cacheW = new Map();
+  const wkOf = function (ids) { const k = ids.slice().sort(function (a, b) { return a - b; }).join(","); if (cacheW.has(k)) return cacheW.get(k); const x = M.bestXI(ids.map(function (i) { return P[i]; }), next), v = x ? x.tot : 0; cacheW.set(k, v); return v; };
+  const hzOf = function (ids) { return M.squadValue(ids.map(function (i) { return P[i]; }), next, dEnd, false); };
+  const weekNow = wkOf(roster), hzNow = hzOf(roster), afterAll = wf.after.map(function (p) { return p.id; });
+  const firsts = wf.lines.map(function (l) { return { add: l.add, drop: l.drop, kind: "first" }; });
+  // the backups the list may append: fit pool players off the roster, like for like, each raising the week as one swap on today's roster
+  const swap1 = function (a, d) { return roster.map(function (i) { return i === d ? a : i; }); };
+  const drops = []; firsts.forEach(function (l) { if (drops.indexOf(l.drop) < 0) drops.push(l.drop); });
+  rosterP.forEach(function (p) { if (p.p !== 1 && drops.indexOf(p.id) < 0) drops.push(p.id); });
+  const cands = [];
+  drops.forEach(function (d) { pool.forEach(function (a) {
+    if (a.p !== P[d].p || onRoster.has(a.id)) return;
+    const gW = wkOf(swap1(a.id, d)) - weekNow;
+    if (gW > MC_WEEK_UP) cands.push({ add: a.id, drop: d, kind: "backup" });
+  }); });
+  const mcO = opts.mc && typeof opts.mc === "object" ? opts.mc : {};
+  const runs = mcO.weekRuns || MC_WEEK_RUNS, seed = mcO.weekSeed || MC_WEEK_SEED;
+  const strip = function (l) { return l.map(function (c) { return { add: c.add, drop: c.drop }; }); };
+  const evalLists = function (lists) { return M.claimsMC(lists.map(function (l, i) { return { name: "list " + i, list: strip(l) }; }), { runs: runs, seed: seed, g0: next, g1: dEnd, value: wkOf }).res; };
+  const bestOf = function (r) { let bi = 0; r.forEach(function (x, i) { if (x.mean > r[bi].mean) bi = i; }); return bi; };
+  let cur = firsts.slice(), curRes = evalLists([cur])[0], tried = 1;
+  for (let it = 0; it < 40; it++) {
+    let moved = false;
+    while (cur.length < MC_LIST_MAX) {
+      const used = new Set(cur.map(function (c) { return c.add; })), opt2 = cands.filter(function (c) { return !used.has(c.add); });
+      if (!opt2.length) break;
+      const r = evalLists(opt2.map(function (c) { return cur.concat([c]); })), bi = bestOf(r); tried += r.length;
+      if (!(r[bi].mean - curRes.mean > MC_LIST_STEP)) break;
+      cur = cur.concat([opt2[bi]]); curRes = r[bi]; moved = true;
+    }
+    if (cur.length >= 2) {
+      const sw = []; for (let i = 0; i + 1 < cur.length; i++) { const t = cur.slice(), x = t[i]; t[i] = t[i + 1]; t[i + 1] = x; sw.push(t); }
+      const r = evalLists(sw), bi = bestOf(r); tried += r.length;
+      if (r[bi].mean - curRes.mean > MC_LIST_STEP) { cur = sw[bi]; curRes = r[bi]; moved = true; }
+    }
+    if (!moved) break;
+  }
+  // each line's figures: a first choice on the roster the earlier first choices leave, a backup on today's roster
+  let rf = roster.slice();
+  const lines = cur.map(function (c) {
+    const base = c.kind === "first" ? rf : roster, t = base.map(function (i) { return i === c.drop ? c.add : i; });
+    const line = { add: c.add, drop: c.drop, gain: hzOf(t) - hzOf(base), gainWeek: wkOf(t) - wkOf(base), kind: c.kind };
+    if (c.kind === "first") rf = t;
+    else { const f = cur.find(function (x) { return x.kind === "first" && x.drop === c.drop; }); line.of = f ? f.add : null; }
+    line.land = curRes.land[c.add];
+    line.costsLater = line.gain < 0;
+    return line;
+  });
+  // the stress test (the league's own processing, each rival lodging their four likeliest claims), as buildClaimSheet runs it
+  const RL = M.rivalClaimLists(next, dEnd, MC_RIVAL_TOP), order = M.waiverOrder();
+  const stress = function (l) { const sim = M.waiverSim(strip(l), RL, order), after = roster.slice(); sim.mine.filter(function (x) { return x.ok; }).forEach(function (x) { const k = after.indexOf(x.drop); if (k >= 0) after[k] = x.add; }); return { sim: sim, after: after }; };
+  const rs = stress(lines), r1st = stress(firsts);
+  const firstOnly = evalLists([firsts])[0], hz = M.claimsMC([{ name: "lodged", list: strip(lines) }], { runs: runs, seed: seed, g0: next, g1: dEnd }).res[0];
+  return {
+    game: "draft", rule: "week-first", gw: next, sheet: lines, strategy: "week-first", altValue: hzOf(r1st.after),
+    sim: rs.sim.mine.map(function (x) { return { round: x.round, add: x.add, drop: x.drop, ok: x.ok, why: x.why || null }; }),
+    landed: rs.sim.mine.filter(function (x) { return x.ok; }).map(function (x) { return x.add; }),
+    lost: rs.sim.mine.filter(function (x) { return !x.ok && x.why === "already claimed"; }).map(function (x) { return x.add; }),
+    valueNow: hzNow, valueStress: hzOf(rs.after), valueAll: hzOf(afterAll), allFirst: hzOf(afterAll), held: held,
+    rivals: Object.fromEntries(Object.entries(RL).map(function (kv) { return [kv[0], kv[1].slice(0, 3).map(function (c) { return c.add; })]; })),
+    weekNow: weekNow, weekIfAll: wkOf(afterAll), weekExpected: curRes.mean, weekP10: curRes.p10, weekP90: curRes.p90, weekStress: wkOf(rs.after),
+    orderings: [{ name: "the week-first list, lodged", mean: curRes.mean, p10: curRes.p10, p90: curRes.p90 }, { name: "the first choices alone", mean: firstOnly.mean, p10: firstOnly.p10, p90: firstOnly.p90 }],
+    land: curRes.land, meanValue: hz.mean, p10: hz.p10, p90: hz.p90, runs: runs, seed: seed,
+    checked: wf.checked, candidates: cands.length, tried: tried
+  };
+}
 function buildDraftSheet(M, DATA, pairs, opts) {
   opts = opts || {};
+  // E-225: before the run the sheet is the week-first claims list (weekFirstClaims); after it, the horizon sheet plus the two parts
+  if (!DATA || !DATA.draft || DATA.draft.waiversProcessed !== true) return buildClaimSheet(M, DATA, pairs, Object.assign({}, opts, { weekFirst: true }));
   const out = buildClaimSheet(M, DATA, pairs, opts);
-  if (!DATA || !DATA.draft || DATA.draft.waiversProcessed !== true) return out;
   const H = mcHorizon(M, DATA, opts), next = H.next, dEnd = H.dEnd, P = M.P;
   const fit = function (p) { return !!p && p.st === "a"; };
   // the manager's rule (30 Nov 2026, E-219): this gameweek's points first, the Draft horizon only breaks ties
@@ -447,7 +552,7 @@ if (typeof module !== "undefined" && module.exports) {
     mcHorizon: mcHorizon, buildClaimSheet: buildClaimSheet, findTrades: findTrades, tradeGroups: tradeGroups,
     classicReviewSummary: classicReviewSummary, draftReviewSummary: draftReviewSummary, reviewSummary: reviewSummary,
     classicGameweekSim: classicGameweekSim, headToHead: headToHead, greedyTransfers: greedyTransfers, claimability: claimability, claimablePairs: claimablePairs,
-    buildDraftSheet: buildDraftSheet, weekFirstSwaps: weekFirstSwaps, windowBestSwaps: windowBestSwaps, monthEndOf: monthEndOf, MC_WEEK_UP: MC_WEEK_UP, MC_WEEK_TIE: MC_WEEK_TIE, sheetLines: sheetLines, greedySwaps: greedySwaps, waiverPlaceRange: waiverPlaceRange,
+    buildDraftSheet: buildDraftSheet, weekFirstSwaps: weekFirstSwaps, weekFirstClaims: weekFirstClaims, MC_WEEK_RUNS: MC_WEEK_RUNS, MC_WEEK_SEED: MC_WEEK_SEED, MC_LIST_STEP: MC_LIST_STEP, MC_LIST_MAX: MC_LIST_MAX, windowBestSwaps: windowBestSwaps, monthEndOf: monthEndOf, MC_WEEK_UP: MC_WEEK_UP, MC_WEEK_TIE: MC_WEEK_TIE, sheetLines: sheetLines, greedySwaps: greedySwaps, waiverPlaceRange: waiverPlaceRange,
     MC_SIGN_MIN_GAIN: MC_SIGN_MIN_GAIN, MC_SIGN_PER_POS: MC_SIGN_PER_POS, MC_PLACE_MAX_OPEN: MC_PLACE_MAX_OPEN,
     MC_SIM_DRAWS: MC_SIM_DRAWS, MC_SIM_SEED: MC_SIM_SEED, MC_H2H_DRAWS: MC_H2H_DRAWS, MC_H2H_SEED: MC_H2H_SEED,
     MC_CLAIM_RUNS: MC_CLAIM_RUNS, MC_CLAIM_SEED: MC_CLAIM_SEED, MC_PILOT_RUNS: MC_PILOT_RUNS, MC_PILOT_SEED: MC_PILOT_SEED,

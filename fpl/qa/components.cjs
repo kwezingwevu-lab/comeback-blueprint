@@ -1597,15 +1597,35 @@ console.log("--- v110 D3 · the Draft tab ---");
   const worstOf = function (id) { return landed.indexOf(id) >= 0 ? "lands" : lost.indexOf(id) >= 0 ? "taken first" : "not reached"; };
   {
     const raw1 = raw(h1, "df-sheet"), sh = plain(raw1);
-    const lines = C.sheet.map(function (q, i) {
-      return (i + 1) + " " + nm(q.add) + " for " + nm(q.drop) + " " + sgn(q.gain) + " " + pct(C.land[q.add]) + " " + pos(q.add) + " " + worstOf(q.add) +
+    /* E-225 restated (E-193; the manager's rule of 30 Nov 2026, "GW13 points above all"): a week-first sheet prints each line's
+       GW figure and its points to the horizon, then the chance it lands, the position, "backup for X" (or "backup" for another
+       drop), "costs later" when it loses points to the horizon, and the stress-test label; above it, one line with the expected
+       week. The horizon sheet keeps its own columns. */
+    const WF = C.rule === "week-first";
+    const sheetLines = function (S) { return S.sheet.map(function (q, i) {
+      return WF ? (i + 1) + " " + nm(q.add) + " for " + nm(q.drop) + " " + sgn(q.gainWeek) + " " + sgn(q.gain) + " " + pct(S.land[q.add]) + " " + pos(q.add) +
+          (q.kind === "backup" ? (q.of != null ? " backup for " + nm(q.of) : " backup") : "") + (q.gain < 0 ? " costs later" : "") + " " + worstOf(q.add)
+        : (i + 1) + " " + nm(q.add) + " for " + nm(q.drop) + " " + sgn(q.gain) + " " + pct(S.land[q.add]) + " " + pos(q.add) + " " + worstOf(q.add) +
         (q.kind === "backup" ? " backup for " + nm(q.of) : "");
-    });
-    const miss = lines.filter(function (s) { return sh.indexOf(s) < 0; });
+    }); };
+    const lines = sheetLines(C);
+    const missOf = function (L) { return L.filter(function (s) { return sh.indexOf(s) < 0; }); };
+    const miss = missOf(lines);
     const rows = (raw1.match(/class="row"/g) || []).length;
     const likeForLike = C.sheet.every(function (q) { return EN.P[q.add].p === EN.P[q.drop].p; });
-    assert("D3-the-sheet-lists-every-claim-in-lodging-order-with-position-gain-chance-and-worst-case", miss.length === 0 && inOrder(sh, lines) && rows === C.sheet.length && likeForLike,
-      (miss.length ? "missing «" + miss.slice(0, 3).join("» «") + "» · " : "") + rows + " rows for " + C.sheet.length + " claims; «" + sh.slice(0, 200) + "»");
+    const wkLine = WF ? "GW" + C.gw + " expected " + f1(C.weekExpected) + " with these claims (" + f1(C.weekNow) + " as is, " + f1(C.weekIfAll) + " if every first choice lands)." : "";
+    const wkShown = !WF || plain(raw(h1, "df-claims-week")).indexOf(wkLine) === 0;   // the week line opens the panel
+    assert("D3-the-sheet-lists-every-claim-in-lodging-order-with-position-gain-chance-and-worst-case", miss.length === 0 && inOrder(sh, lines) && rows === C.sheet.length && likeForLike && wkShown,
+      (miss.length ? "missing «" + miss.slice(0, 3).join("» «") + "» · " : "") + rows + " rows for " + C.sheet.length + " claims; «" + sh.slice(0, 200) + "»" + (WF ? " · week «" + plain(raw(h1, "df-claims-week")) + "»" : ""));
+    if (WF) {
+      // mutations: the lines without their GW figure (the horizon sheet's columns) are not what is printed, nor is another expected week
+      const m1 = JSON.parse(JSON.stringify(C)); m1.sheet.forEach(function (q) { q.gainWeek = q.gain; });
+      assert("E-225-mutation-the-sheet-printed-without-its-GW-figures-is-caught", missOf(sheetLines(m1)).length > 0, "");
+      assert("E-225-mutation-another-expected-week-is-caught", plain(raw(h1, "df-claims-week")).indexOf("GW" + C.gw + " expected " + f1(C.weekExpected + 0.5) + " with these claims (" + f1(C.weekNow) + " as is, " + f1(C.weekIfAll) + " if every first choice lands).") !== 0, "");
+      const bk = C.sheet.filter(function (q) { return q.kind === "backup"; }), cl = C.sheet.filter(function (q) { return q.gain < 0; });
+      assert("E-225-the-backups-and-the-costs-later-lines-are-marked-on-the-sheet", (sh.match(/backup/g) || []).length === bk.length && (sh.match(/costs later/g) || []).length === cl.length,
+        bk.length + " backups, " + cl.length + " costs later · «" + sh.slice(0, 160) + "»");
+    }
     const held = (C.held || []).map(function (h) { return nm(h.add) + " for " + nm(h.drop) + ", status " + h.status; });
     assert("D3-a-flagged-pair-held-back-from-the-sheet-is-named-with-its-status", held.every(function (s) { return sh.indexOf(s) >= 0; }) &&
       (C.held || []).every(function (h) { return !C.sheet.some(function (q) { return q.add === h.add; }); }),
@@ -1615,10 +1635,15 @@ console.log("--- v110 D3 · the Draft tab ---");
   // the strip and the stress-test note
   {
     const st = part(h1, "df-strip");
-    const want = ["Roster today " + f0(C.valueNow) + " Draft points to GW" + hz, "Expected after claims " + f0(C.meanValue) + " " + sgn(C.meanValue - C.valueNow) + ", " + f0(C.p10) + " to " + f0(C.p90),
-      "Stress scenario " + f0(C.valueStress), "Every first choice " + f0(C.valueAll) + " the ceiling"];
-    const miss = want.filter(function (s) { return st.indexOf(s) < 0; });
+    /* E-225 restated (E-193): a week-first sheet's strip reads the horizon figures beside the week line above it: the expected
+       Draft points to the horizon with today's, the stress scenario and the ceiling. */
+    const WFs = C.rule === "week-first";
+    const wantOf = function (X) { return WFs ? ["To GW" + hz + ", expected " + f0(X.meanValue) + " " + sgn(X.meanValue - X.valueNow) + " on " + f0(X.valueNow) + " today", "Stress scenario " + f0(X.valueStress), "Every first choice " + f0(X.valueAll) + " to GW" + hz + ", the ceiling"]
+      : ["Roster today " + f0(X.valueNow) + " Draft points to GW" + hz, "Expected after claims " + f0(X.meanValue) + " " + sgn(X.meanValue - X.valueNow) + ", " + f0(X.p10) + " to " + f0(X.p90),
+      "Stress scenario " + f0(X.valueStress), "Every first choice " + f0(X.valueAll) + " the ceiling"]; };
+    const miss = wantOf(C).filter(function (s) { return st.indexOf(s) < 0; });
     assert("D3-the-strip-reads-roster-today-expected-after-claims-worst-case-and-the-ceiling-from-the-sheet", miss.length === 0, (miss.length ? "missing «" + miss.join("» «") + "» · " : "") + "«" + st + "»");
+    if (WFs) assert("E-225-mutation-a-strip-read-off-another-expected-value-is-caught", wantOf(Object.assign({}, C, { meanValue: C.meanValue + 3 })).some(function (s) { return st.indexOf(s) < 0; }), "");
     const ss = part(h1, "df-stress");
     const nL = C.sheet.filter(function (q) { return worstOf(q.add) === "lands"; }).length, nT = C.sheet.filter(function (q) { return worstOf(q.add) === "taken first"; }).length;
     const nR = C.sheet.length - nL - nT;
@@ -1626,6 +1651,11 @@ console.log("--- v110 D3 · the Draft tab ---");
     const kept = NAMES[C.strategy], other = C.strategy === "firsts" ? NAMES.paired : NAMES.firsts;
     const bad = [];
     if (ss.indexOf(nL + " of " + C.sheet.length + " claims land, " + nT + " are taken first and " + nR) < 0) bad.push("the counts " + nL + "/" + nT + "/" + nR);
+    // E-225 restated (E-193): a week-first list has no "ordering kept"; the note names what the list ends on under the stress test,
+    // to the horizon and in the week, against the first choices alone
+    if (C.rule === "week-first") {
+      if (ss.indexOf("this list ends on " + f1(C.valueStress) + " Draft points to GW" + hz + " and " + f1(C.weekStress) + " in GW" + C.gw + "; the first choices alone end on " + f1(C.altValue)) < 0) bad.push("the list under the stress test " + f1(C.valueStress) + " / " + f1(C.weekStress) + " against " + f1(C.altValue));
+    } else
     if (ss.indexOf(kept) < 0 || ss.indexOf(f1(C.valueStress)) < 0 || ss.indexOf(other) < 0 || ss.indexOf(f1(C.altValue)) < 0) bad.push("the kept ordering " + kept + " " + f1(C.valueStress) + " against " + f1(C.altValue));
     assert("D3-the-stress-note-counts-lands-taken-first-and-not-reached-and-names-the-ordering-it-keeps", bad.length === 0, (bad.length ? bad.join("; ") + " · " : "") + "«" + ss + "»");
   }
@@ -1636,9 +1666,13 @@ console.log("--- v110 D3 · the Draft tab ---");
     const ol = r.ok ? part(r.html, "df-orderings-list") : "", rl = r.ok ? part(r.html, "df-rivals-list") : "";
     const bad = [];
     if (!r.ok) bad.push("threw " + (r.err && r.err.message));
-    C.orderings.slice().sort(function (a, b) { return b.mean - a.mean; }).forEach(function (o) { if (ol.indexOf(o.name) < 0 || ol.indexOf(f1(o.mean)) < 0 || ol.indexOf(f0(o.p10) + " to " + f0(o.p90)) < 0) bad.push("ordering " + o.name); });
+    // E-225 restated (E-193): a week-first sheet compares claim lists on the week's points (one decimal, ranges too), the lodged
+    // list marked; the horizon sheet keeps its orderings
+    const WFo = C.rule === "week-first", rng = function (o) { return WFo ? f1(o.p10) + " to " + f1(o.p90) : f0(o.p10) + " to " + f0(o.p90); };
+    C.orderings.slice().sort(function (a, b) { return b.mean - a.mean; }).forEach(function (o) { if (ol.indexOf(o.name) < 0 || ol.indexOf(f1(o.mean)) < 0 || ol.indexOf(rng(o)) < 0) bad.push("ordering " + o.name); });
     const NAMES = { firsts: "all first choices, then backups", paired: "each backup under its first choice" };
-    if (ol.indexOf(NAMES[C.strategy] + " lodged") < 0) bad.push("the lodged ordering is not marked");
+    if (ol.indexOf((WFo ? C.orderings[0].name : NAMES[C.strategy]) + " lodged") < 0) bad.push("the lodged ordering is not marked");
+    if (WFo && ol.indexOf(C.orderings[1].name + " lodged") >= 0) bad.push("a list not lodged is marked lodged");
     const teams = MB.draft.entries.map(function (e) { return e.name; });
     Object.keys(C.rivals).filter(function (k) { return k !== me; }).forEach(function (k) {
       const s = k + " " + C.rivals[k].map(nm).join(", ");
@@ -2250,8 +2284,15 @@ console.log("--- v110 D1 · Today: the landing card and the Command tab ---");
     const all = isFinite(C.valueAll) ? C.valueAll : C.allFirst;
     const preWv = isFinite(Date.parse(dev.wv)) && Date.parse(dev.wv) > Number(CTX.now);
     const want = (preWv ? [sastAt(dev.wv).day] : []).concat(["Claim " + nmE(sheet[0].add) + ", drop " + nmE(sheet[0].drop)]);
-    const wantWhy = ["Draft: " + sheet.length + (sheet.length === 1 ? " claim" : " claims")].concat(isFinite(C.meanValue) && isFinite(C.valueNow) ? [sgn(C.meanValue - C.valueNow) + " Draft points on average"] : [])
-      .concat(isFinite(all) && isFinite(C.valueNow) ? ["(" + sgn(all - C.valueNow) + " if every first choice lands" + (isFinite(C.valueStress) ? ", " + sgn(C.valueStress - C.valueNow) + " under the stress test)" : ")")] : []);
+    /* E-225 restated (E-193): a week-first sheet's Why says what the claims do to this gameweek first, the Draft tab's week line,
+       then their average worth to the horizon; the first claim named is the same sheet's first line */
+    const whyOf = function (X) { return X.rule === "week-first"
+      ? ["Draft: " + sheet.length + (sheet.length === 1 ? " claim" : " claims"), "GW" + X.gw + " expected " + f1(X.weekExpected) + " with these claims (" + f1(X.weekNow) + " as is, " + f1(X.weekIfAll) + " if every first choice lands)"]
+        .concat(isFinite(X.meanValue) && isFinite(X.valueNow) ? [sgn(X.meanValue - X.valueNow) + " Draft points on average"] : [])
+      : ["Draft: " + sheet.length + (sheet.length === 1 ? " claim" : " claims")].concat(isFinite(X.meanValue) && isFinite(X.valueNow) ? [sgn(X.meanValue - X.valueNow) + " Draft points on average"] : [])
+      .concat(isFinite(all) && isFinite(X.valueNow) ? ["(" + sgn(all - X.valueNow) + " if every first choice lands" + (isFinite(X.valueStress) ? ", " + sgn(X.valueStress - X.valueNow) + " under the stress test)" : ")")] : []); };
+    const wantWhy = whyOf(C);
+    if (C.rule === "week-first") assert("E-225-mutation-a-Why-off-another-expected-week-is-caught", whyOf(Object.assign({}, C, { weekExpected: C.weekExpected + 0.5 })).some(function (s) { return whyD.indexOf(s) < 0; }), "");
     const miss = want.filter(function (s) { return dr.indexOf(s) < 0; }).concat(wantWhy.filter(function (s) { return whyD.indexOf(s) < 0; }).map(function (s) { return "Why: " + s; }));
     assert("D1-the-landing-Draft-step-reads-the-claims-sheet-from-PRE-and-its-figures-sit-in-the-Why-reveal-as-a-Draft-sentence",
       miss.length === 0 && /^(\d+\. )?Draft\b/.test(dr) && !/Classic/.test(dr) && !/Classic/.test(whyD), (miss.length ? "missing «" + miss.join("» «") + "» · " : "") + "«" + dr + "» · Why «" + whyD + "»");
@@ -3488,9 +3529,18 @@ if (MCP_PRERUN && WV_PASSED) {
       m2b.best.roster[m2b.best.roster.indexOf(mid)] = flagged.id; m2b.best.moves.push({ add: flagged.id, drop: mid, when: "claim", from: A.gw });
       assert("E-217-mutation-a-flagged-add-in-the-fifteen-is-caught", !legal(m2b).ok, P[flagged.id].n + " " + P[flagged.id].st); }
     const held = (A.best.held || []).length;
-    const solvedOk = function (X) { return (X.best.held || []).length > 0 || X.waiversProcessed || (JSON.stringify(X.best.roster.slice().sort()) === JSON.stringify(MCP.PLAN.draft.roster.slice().sort()) && Math.abs(X.values.toRedraft.best - MCP.PLAN.draft.value) <= 0.06); };
-    assert("E-217-with-nothing-held-before-the-run-the-fifteen-is-the-solved-roster-worth-its-value", solvedOk(A),
-      held + " held · processed " + A.waiversProcessed + " · " + A.values.toRedraft.best + " against " + MCP.PLAN.draft.value);
+    /* E-225 restated (E-193): with a week-first sheet before the run, the fifteen is today's roster with the sheet's first choices
+       (the claims it lodges), worth that roster's Draft value to the re-draft; with an older sheet, the solved roster as before. */
+    const CW = MCP.PRE && MCP.PRE.claims && MCP.PRE.claims.rule === "week-first" ? MCP.PRE.claims : null;
+    const wfRoster = CW ? (function () { const r = roster0.slice(); CW.sheet.filter(function (q) { return q.kind === "first"; }).forEach(function (q) { const k = r.indexOf(q.drop); if (k >= 0) r[k] = q.add; }); return r; })() : null;
+    const solvedOk = function (X) { return (X.best.held || []).length > 0 || X.waiversProcessed || (CW
+      ? JSON.stringify(X.best.roster.slice().sort()) === JSON.stringify(wfRoster.slice().sort()) && Math.abs(X.values.toRedraft.best - E.squadValue(wfRoster.map(function (i) { return P[i]; }), X.gw, X.dEnd, false)) <= 0.06
+      : JSON.stringify(X.best.roster.slice().sort()) === JSON.stringify(MCP.PLAN.draft.roster.slice().sort()) && Math.abs(X.values.toRedraft.best - MCP.PLAN.draft.value) <= 0.06); };
+    assert("E-217-with-nothing-held-before-the-run-the-fifteen-is-the-solved-roster-worth-its-value" + (CW ? " (E-225: the week-first sheet's first choices)" : ""), solvedOk(A),
+      held + " held · processed " + A.waiversProcessed + " · " + A.values.toRedraft.best + " against " + (CW ? "the first choices' roster" : MCP.PLAN.draft.value));
+    if (CW && !held && !A.waiversProcessed && JSON.stringify(MCP.PLAN.draft.roster.slice().sort()) !== JSON.stringify(wfRoster.slice().sort())) {
+      const m6 = JSON.parse(JSON.stringify(A)); m6.best.roster = MCP.PLAN.draft.roster.slice();
+      assert("E-225-mutation-the-solver's-fifteen-in-place-of-the-sheet's-first-choices-is-caught", !solvedOk(m6), ""); }
     if (!held && !A.waiversProcessed) { const m5 = JSON.parse(JSON.stringify(A)); m5.values.toRedraft.best += 1;
       assert("E-217-mutation-a-fifteen-valued-off-the-solve-is-caught", !solvedOk(m5), ""); }
     assert("E-217-the-weekly-plan-signs-fit-pool-players-like-for-like-never-twice-never-back-and-none-the-model-gives-a-rival", weeklyOk(A, A.waiversProcessed), JSON.stringify(A.rivalTaken));

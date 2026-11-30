@@ -165,15 +165,49 @@ const roster = M.draftRoster(), mine = new Set(roster.map((p) => p.id)), poolIds
     S.length > 0 && S.every((e) => poolIds.has(e.add) && mine.has(e.drop) && P[e.add].p === P[e.drop].p), "");
   ok("nobody is asked for twice on the sheet", new Set(S.map((e) => e.add)).size === S.length, "");
   const wanted = new Set([].concat.apply([], Object.values(C.rivals)));
+  const WF = C.rule === "week-first";
+  /* E-225 restated (E-193): a week-first sheet adds a backup because it raises the expected next-gameweek points, wanted by a
+     rival or not; its `of` names the first choice for the same drop, or is null when no first choice has that drop. The
+     horizon sheet (B7) keeps its own rule. */
+  const backOk = (bb) => bb.every((b) => b.of == null ? !firsts.some((f) => f.drop === b.drop) : firsts.some((f) => f.add === b.of && f.drop === b.drop));
+  if (WF) {
+    ok("E-225 each backup names the first choice for the same drop, or none when no first choice has that drop (" + backs.map((b) => who(P[b.add]) + " of " + (b.of == null ? "none" : who(P[b.of]))).join(", ") + ")",
+      backOk(backs), "");
+    if (backs.length) {
+      const other = firsts.find((f) => f.drop !== backs[0].drop);
+      const mb = [Object.assign({}, backs[0], { of: other ? other.add : -1 })].concat(backs.slice(1));
+      ok("mutation: a backup naming the first choice for another drop is caught", !backOk(mb), "");
+    }
+  } else
   ok("each backup sits under a first choice for the same drop, and is never a name a rival is modelled to want",
     backs.every((b) => firsts.some((f) => f.add === b.of && f.drop === b.drop) && !wanted.has(b.add)), backs.map((b) => b.add + " of " + b.of).join(", "));
   ok("no flagged player is lodged, and every held-back pair is flagged (" + (C.held || []).map((h) => who(P[h.add]) + " " + h.status + (h.chance != null ? " " + h.chance + "%" : "")).join(", ") + ")",
     S.every((e) => P[e.add].st === "a") && (C.held || []).every((h) => P[h.add] && P[h.add].st !== "a"), "");
-  const off = S.filter((e) => Math.abs(e.gain - (M.epRange(P[e.add], next, dEnd) - M.epRange(P[e.drop], next, dEnd))) > 1e-9);
-  ok("every gain on the sheet is measured to the Draft horizon, GW" + next + " to GW" + dEnd + " (E-126)", off.length === 0, off.map((e) => e.add).join(","));
+  /* E-225 restated (E-193): on a week-first sheet a line's gain is the swap on the roster (to the horizon) and its gainWeek the
+     same swap on GW next's best eleven: a first choice on the roster the earlier first choices leave, a backup on today's.
+     Both still run GW next to the Draft horizon (E-126), never five gameweeks. */
+  const wfOff = (L) => { const ids0 = roster.map((p) => p.id), sq = (ids) => ids.map((i) => P[i]); let rf = ids0.slice(); const bad = [];
+    L.forEach((e) => { const base = e.kind === "first" ? rf : ids0, t = base.map((i) => i === e.drop ? e.add : i);
+      const g = M.squadValue(sq(t), next, dEnd, false) - M.squadValue(sq(base), next, dEnd, false), w = (M.bestXI(sq(t), next) || { tot: 0 }).tot - (M.bestXI(sq(base), next) || { tot: 0 }).tot;
+      if (Math.abs(e.gain - g) > 1e-9 || Math.abs(e.gainWeek - w) > 1e-9) bad.push(who(P[e.add])); if (e.kind === "first") rf = t; }); return bad; };
+  const off = WF ? wfOff(S) : S.filter((e) => Math.abs(e.gain - (M.epRange(P[e.add], next, dEnd) - M.epRange(P[e.drop], next, dEnd))) > 1e-9).map((e) => e.add);
+  ok("every gain on the sheet is measured to the Draft horizon, GW" + next + " to GW" + dEnd + " (E-126)" + (WF ? ", as the swap on the roster, with the GW" + next + " figure beside it (E-225)" : ""), off.length === 0, off.join(","));
+  if (WF && S.length) {
+    const pp = M.epRange(P[S[0].add], next, dEnd) - M.epRange(P[S[0].drop], next, dEnd);
+    if (Math.abs(pp - S[0].gain) > 1e-6) ok("mutation: the first line's gain as the player-for-player difference (the horizon sheet's measure) is caught", wfOff([Object.assign({}, S[0], { gain: pp })].concat(S.slice(1))).length > 0, "");
+  }
   ok("the stress-test roster (" + f1(C.valueStress) + ") is worth no more than every first choice landing (" + f1(C.valueAll) + ") and no less than today's (" + f1(C.valueNow) + ")",
     C.valueStress <= C.valueAll + 1e-6 && C.valueStress >= C.valueNow - 1e-6, "");
   const best = (C.orderings || []).slice().sort((a, b) => b.mean - a.mean)[0];
+  /* E-225 restated (E-193; the manager's rule of 30 Nov 2026, "GW13 points above all"): before the run the list kept is the one
+     with the most expected next-gameweek points over the simulated runs, not the one the stress test values most to the
+     horizon. The orderings reported are lists valued on that week, the lodged one first and never beaten. */
+  const keptWf = (O) => Array.isArray(O) && O.length >= 2 && /lodged/.test(O[0].name) && Math.abs(O[0].mean - C.weekExpected) < 1e-9 && O.every((o) => o.mean <= O[0].mean + 1e-9);
+  if (WF) {
+    ok("E-225 the list kept has the most expected GW" + next + " points of the " + (C.orderings || []).length + " lists reported (" + (C.orderings || []).map((o) => o.name + " " + f1(o.mean)).join(", ") + "), strategy week-first",
+      C.strategy === "week-first" && keptWf(C.orderings), "");
+    ok("mutation: a reported list beating the lodged one is caught", !keptWf([C.orderings[0], Object.assign({}, C.orderings[1], { mean: C.orderings[0].mean + 0.1 })]), "");
+  } else
   ok("the ordering kept is the one the league's own processing values higher (" + C.strategy + " " + f1(C.valueStress) + " against " + f1(C.altValue) + "), with the " + (C.orderings || []).length + " Monte Carlo orderings reported beside it (kept " + f1(C.meanValue) + ", best " + (best ? best.name + " " + f1(best.mean) : "none") + ")",
     C.valueStress >= C.altValue - 1e-9 && (C.orderings || []).length === 4 && (C.orderings || []).some((o) => Math.abs(o.mean - C.meanValue) < 1e-9) && ["firsts", "paired"].indexOf(C.strategy) >= 0, "");
   ok("every landing chance is a probability (" + Object.keys(C.land || {}).length + ")", Object.values(C.land || {}).every((x) => x >= 0 && x <= 1) && Object.keys(C.land || {}).length === S.length, "");
@@ -200,10 +234,71 @@ const roster = M.draftRoster(), mine = new Set(roster.map((p) => p.id)), poolIds
   const MCs = clone(true), MCp = clone(false), Ms = ENG.create(MCs), Mp = ENG.create(MCp), Hs = AN.mcHorizon(Ms, MCs), nx = Hs.next, hz = Hs.dEnd, Ps = Ms.P;
   const S = AN.buildDraftSheet(Ms, MCs, PLAN.draft.pairs, { fitOnly: true });
   const Sp = AN.buildDraftSheet(Mp, MCp, PLAN.draft.pairs, { fitOnly: true }), Cp = AN.buildClaimSheet(Mp, MCp, PLAN.draft.pairs, { fitOnly: true });
-  const NEW = ["phase", "now", "next", "heldBack", "valueAfter"];
-  ok("before the waiver run buildDraftSheet is buildClaimSheet, byte for byte, with none of the two-part keys (constraint d)",
-    JSON.stringify(Sp) === JSON.stringify(Cp) && NEW.every((k) => !(k in Sp)), "");
+  const NEW = ["phase", "now", "next", "heldBack", "valueAfter"], Hp0 = AN.mcHorizon(Mp, MCp);
+  /* E-225 restated (E-193): before the run the sheet the app writes is buildClaimSheet's week-first sheet, byte for byte; the
+     parity-proven horizon sheet (B7, no weekFirst) is no longer what it writes. */
+  const Cwf = AN.buildClaimSheet(Mp, MCp, PLAN.draft.pairs, { fitOnly: true, weekFirst: true });
+  ok("before the waiver run buildDraftSheet is buildClaimSheet's week-first sheet, byte for byte, with none of the two-part keys (constraint d, E-225)",
+    JSON.stringify(Sp) === JSON.stringify(Cwf) && Sp.rule === "week-first" && NEW.every((k) => !(k in Sp)), "");
+  ok("mutation: the horizon sheet (B7, ranked to the Draft horizon) is not the one written before the run", JSON.stringify(Sp) !== JSON.stringify(Cp) && Cp.rule === undefined, "");
   ok("mutation: after the run the same comparison fails, and all five two-part keys are there", JSON.stringify(S) !== JSON.stringify(AN.buildClaimSheet(Ms, MCs, PLAN.draft.pairs, { fitOnly: true })) && NEW.every((k) => k in S), "");
+  /* ---- E-225 (the manager's rule of 30 Nov 2026, "GW13 points above all"): the claims sheet before the run, recomputed here
+     from the rule and from the rivals' model (M.claimsMC's draws, rebuilt in this suite with the same seed), not with the builder. */
+  {
+    const g = Hp0.next, hzE = Hp0.dEnd, Pp = Mp.P, fitP = (p) => !!p && p.st === "a", ids0 = Mp.draftRoster().map((p) => p.id);
+    const cW = new Map(), wkI = (ids) => { const k = ids.slice().sort((a, b) => a - b).join(","); if (!cW.has(k)) { const x = Mp.bestXI(ids.map((i) => Pp[i]), g); cW.set(k, x ? x.tot : 0); } return cW.get(k); };
+    const L = Sp.sheet, F = L.filter((l) => l.kind === "first"), Bk = L.filter((l) => l.kind === "backup");
+    const wfx = AN.weekFirstSwaps(Mp, Mp.draftRoster(), Mp.waiverPool().filter(fitP), g, hzE);
+    const sameFirst = (FF) => FF.length === wfx.lines.length && wfx.lines.every((w) => FF.some((f) => f.add === w.add && f.drop === w.drop));
+    ok("E-225 the first choices are weekFirstSwaps' lines over the fit waiver pool for GW" + g + " (" + F.map((f) => who(Pp[f.add]) + " for " + who(Pp[f.drop])).join(", ") + ")", Sp.rule === "week-first" && sameFirst(F), "");
+    if (F.length) { const o2 = Mp.draftRoster().find((x) => x.p === Pp[F[0].add].p && x.id !== F[0].drop && !F.some((f) => f.drop === x.id));
+      if (o2) ok("mutation: the first choice paired with another of my players is caught", !sameFirst([Object.assign({}, F[0], { drop: o2.id })].concat(F.slice(1))), ""); }
+    // no line lowers the week: each line's GW figure recomputed (a first choice on the roster the earlier first choices leave)
+    const lowers = (LL) => { let rf = ids0.slice(); const bad = []; LL.forEach((l) => { const base = l.kind === "first" ? rf : ids0, t = base.map((i) => i === l.drop ? l.add : i), w = wkI(t) - wkI(base);
+      if (w < -AN.MC_WEEK_TIE || Math.abs(w - l.gainWeek) > 1e-9 || (l.kind === "backup" && !(w > AN.MC_WEEK_UP))) bad.push(who(Pp[l.add]) + " " + f1(w)); if (l.kind === "first") rf = t; }); return bad; };
+    ok("E-225 no line lowers GW" + g + "'s best eleven, and every GW figure is the swap's (" + L.map((l) => (l.gainWeek >= 0 ? "+" : "") + l.gainWeek.toFixed(2)).join(", ") + ")", lowers(L).length === 0, lowers(L).join("; "));
+    { const d0 = Mp.draftRoster().filter((x) => x.p !== 1).sort((a, b) => Mp.ep(b, g) - Mp.ep(a, g))[0], a0 = Mp.waiverPool().filter((x) => fitP(x) && x.p === d0.p).sort((a, b) => Mp.ep(a, g) - Mp.ep(b, g))[0];
+      if (d0 && a0) { const w0 = wkI(ids0.map((i) => i === d0.id ? a0.id : i)) - wkI(ids0);
+        if (w0 < -AN.MC_WEEK_TIE) ok("mutation: a backup that drops my best outfield player for the pool's worst (" + f1(w0) + " in GW" + g + ") is caught", lowers(L.concat([{ add: a0.id, drop: d0.id, kind: "backup", gainWeek: w0 }])).length > 0, ""); } }
+    // the rivals' draws, as M.claimsMC draws them (seeded mulberry; activity; each rival's eight best moves to the horizon)
+    const runs = Sp.runs, order = Mp.waiverOrder();
+    ok("E-225 the list is valued over " + runs + " simulated waiver runs at seed " + Sp.seed + " (between 1,500 and 4,000)", runs >= 1500 && runs <= 4000 && Sp.seed === AN.MC_WEEK_SEED, "");
+    const draws = []; { const rnd = Mp.maths.mulberry(Sp.seed), act = MCp.draft.activity || {}, top = Mp.rivalClaimLists(g, hzE, 8), tau = 6;
+      for (let r = 0; r < runs; r++) { const lists = {};
+        Object.keys(top).forEach((nm) => { const a = act[nm] || { runs: 0, active: 0, claims: 0 }, pAct = (a.active + 1) / (a.runs + 2), mean = a.active ? a.claims / a.active : 2;
+          if (rnd() >= pAct) { lists[nm] = []; return; }
+          let n = 1; const lam = Math.max(0, mean - 1); if (lam > 0) { const Lx = Math.exp(-lam); let pr = 1, k = 0; do { k++; pr *= rnd(); } while (pr > Lx && k < 20); n += k - 1; } n = Math.min(n, top[nm].length);
+          const pool = top[nm].slice(), pick = []; while (pick.length < n && pool.length) { const w = pool.map((c) => Math.exp(c.gain / tau)), tot = w.reduce((x, y) => x + y, 0); let u = rnd() * tot, j = 0; while (j < w.length - 1 && u > w[j]) { u -= w[j]; j++; } pick.push(pool.splice(j, 1)[0]); }
+          lists[nm] = pick.map((c) => ({ add: c.add, drop: c.drop })); });
+        draws.push(lists); } }
+    const evalL = (LL) => { let sum = 0; const land = {}; LL.forEach((c) => { land[c.add] = 0; });
+      draws.forEach((lists) => { const sim = Mp.waiverSim(LL.map((c) => ({ add: c.add, drop: c.drop })), lists, order), after = ids0.slice();
+        sim.mine.filter((x) => x.ok).forEach((x) => { const k = after.indexOf(x.drop); if (k >= 0) after[k] = x.add; land[x.add]++; }); sum += wkI(after); });
+      Object.keys(land).forEach((k) => { land[k] /= runs; }); return { mean: sum / runs, land: land }; };
+    const E0 = evalL(L);
+    ok("E-225 the list's expected GW" + g + " points, recomputed over the same draws, are the sheet's (" + E0.mean.toFixed(3) + " against " + Sp.weekExpected.toFixed(3) + ")", Math.abs(E0.mean - Sp.weekExpected) < 1e-6, "");
+    const landOk = (LL) => LL.every((l) => Math.abs(E0.land[l.add] - l.land) < 1e-9) && Object.keys(Sp.land).length === LL.length && LL.every((l) => Math.abs(Sp.land[l.add] - l.land) < 1e-12);
+    ok("E-225 every land probability matches a recount over the same draws (" + L.map((l) => who(Pp[l.add]) + " " + Math.round(100 * l.land) + "%").join(", ") + ")", landOk(L), "");
+    if (L.length >= 2 && Math.abs(L[0].land - L[1].land) > 1e-9) ok("mutation: the first two lines' land probabilities exchanged are caught", !landOk([Object.assign({}, L[0], { land: L[1].land }), Object.assign({}, L[1], { land: L[0].land })].concat(L.slice(2))), "");
+    // the candidates a backup may be, rebuilt from the rule: fit pool players off the roster, like for like, for a drop on the list or
+    // any outfield player of mine, each raising GW g as one swap on today's roster
+    const drops = new Set(F.map((f) => f.drop)); Mp.draftRoster().forEach((x) => { if (x.p !== 1) drops.add(x.id); });
+    const cands = []; drops.forEach((d) => Mp.waiverPool().forEach((a) => { if (!fitP(a) || a.p !== Pp[d].p || ids0.indexOf(a.id) >= 0) return; if (wkI(ids0.map((i) => i === d ? a.id : i)) - wkI(ids0) > AN.MC_WEEK_UP) cands.push({ add: a.id, drop: d }); }));
+    const better = (LL) => { const base = evalL(LL).mean, used = new Set(LL.map((c) => c.add)), up = [];
+      if (LL.length < AN.MC_LIST_MAX) cands.filter((c) => !used.has(c.add)).forEach((c) => { const m = evalL(LL.concat([c])).mean; if (m - base > AN.MC_LIST_STEP) up.push("+" + who(Pp[c.add]) + " for " + who(Pp[c.drop]) + " " + (m - base).toFixed(3)); });
+      for (let i = 0; i + 1 < LL.length; i++) { const t = LL.slice(), x = t[i]; t[i] = t[i + 1]; t[i + 1] = x; const m = evalL(t).mean; if (m - base > AN.MC_LIST_STEP) up.push("swap " + (i + 1) + "/" + (i + 2) + " " + (m - base).toFixed(3)); }
+      return up; };
+    const up0 = better(L);
+    ok("E-225 no single appended backup (" + cands.length + " candidates) or adjacent swap raises the list's expected GW" + g + " points by more than " + AN.MC_LIST_STEP, up0.length === 0, up0.slice(0, 3).join("; "));
+    if (Bk.length && E0.mean - evalL(L.slice(0, -1)).mean > AN.MC_LIST_STEP) ok("mutation: the list without its last backup is caught (re-adding it raises the week)", better(L.slice(0, -1)).length > 0, "");
+    // between today's week and every first choice landing (backups for another drop may add on top)
+    const tol = 1e-6 + Bk.filter((b) => b.of == null).reduce((t, b) => t + Math.max(0, b.gainWeek), 0);
+    const allUp = F.every((f) => f.gainWeek > AN.MC_WEEK_UP), between = (x) => x >= Sp.weekNow - 1e-9 && x <= Sp.weekIfAll + tol;
+    let rA = ids0.slice(); F.forEach((f) => { rA = rA.map((i) => i === f.drop ? f.add : i); });
+    ok("E-225 GW" + g + " as is " + Sp.weekNow.toFixed(2) + " and with every first choice " + Sp.weekIfAll.toFixed(2) + " are the roster's, and the expected " + Sp.weekExpected.toFixed(2) + " sits between them" + (allUp ? "" : " (not every first choice raises the week: the bound is not asserted)"),
+      Math.abs(Sp.weekNow - wkI(ids0)) < 1e-9 && Math.abs(Sp.weekIfAll - wkI(rA)) < 1e-9 && (!allUp || between(Sp.weekExpected)), "");
+    if (allUp) ok("mutation: an expected figure above every first choice landing is caught", !between(Sp.weekIfAll + tol + 0.5), "");
+  }
   const lines = (X) => JSON.stringify(AN.sheetLines(X));
   ok("the written lines do not depend on the Monte Carlo option, in either phase",
     lines(AN.buildDraftSheet(Ms, MCs, PLAN.draft.pairs, { mc: true, fitOnly: true })) === lines(S) && lines(AN.buildDraftSheet(Mp, MCp, PLAN.draft.pairs, { mc: true, fitOnly: true })) === lines(Sp), "");

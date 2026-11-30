@@ -507,10 +507,15 @@ point: a rule in a prompt that no function names is a rule nobody applies.
     gone" if its drop has left the roster;
   - **nobody moves to the bottom** after a success;
   - a failed claim is consumed and not retried.
-- **Lodging order.** The claims sheet is built from the Draft solve's pairs (`buildClaimSheet`): each first
-  choice ranked by its gain to the Draft horizon, each backup lodged for the same drop, and the order that lands
-  the most value under the league's own processing kept — the deterministic stress test decides, the Monte Carlo
-  orderings are reported beside it. Lodge exactly the written order.
+- **Lodging order (restated 30 Nov 2026, E-225: "GW13 points above all" before the run too).** The claims sheet the app
+  writes before the run is `weekFirstClaims` (src/mc_analysis.js, through `buildDraftSheet`): the first choices are
+  `weekFirstSwaps` over the fit waiver pool for the coming gameweek (its best eleven first, the horizon only breaking ties,
+  never a line that lowers the week); backups (fit pool players for a drop on the list or any outfield player, each raising
+  the week as one swap) are appended, and adjacent lines swapped, while the expected next-gameweek points over `claimsMC`'s
+  rival draws (2000 runs, seed 909, common random numbers) rise by more than 0.005. Each line shows its GW and To-GW20
+  figures, its land odds, and "backup" / "costs later"; the sheet says "GW<n> expected X with these claims (Y as is, Z if
+  every first choice lands)". The stress test and the horizon figures are reported beside it. `buildClaimSheet` without
+  `weekFirst` stays the parity-proven horizon sheet (B7). Lodge exactly the written order.
 - **Flags before claims.** No flagged player is lodged, as a first choice or a backup: the sheet is built with
   `fitOnly`, the held-back pair is named with its status, and it is re-checked after the Thursday pressers (D2).
   The gain that justifies a claim is measured to the Draft horizon, never over five gameweeks (E-126).

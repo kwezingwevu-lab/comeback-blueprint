@@ -167,6 +167,7 @@ const tag = (c) => sheet.landed.indexOf(c.add) >= 0 ? "lands" : sheet.lost.index
 // signed instantly until the deadline, and one dropped in that run is locked until the next. The waiver-run odds and the
 // stress-test label describe a run that has already happened, so they are not written then.
 const settled = !!MC.draft.waiversProcessed;
+const WK = !settled && sheet.rule === "week-first";   // E-225: the week-first claims sheet before the run
 if (settled !== (LN.phase === "free")) refuse("the Draft sheet's phase (" + LN.phase + ") is not the block's (waivers processed " + settled + ")");
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], MONS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const sastDay = (iso) => { const d = new Date(Date.parse(iso) + 2 * 3600000); return DAYS[d.getUTCDay()] + " " + d.getUTCDate() + " " + MONS[d.getUTCMonth()] + " " + String(d.getUTCHours()).padStart(2, "0") + ":" + String(d.getUTCMinutes()).padStart(2, "0"); };
@@ -186,8 +187,11 @@ const claims = settled ? LN.now.map((c) => ({
     (c.gain < 0 ? " (costs later: kept for GW" + next + " points first)" : "") + (c.until ? " (a next-run claim below swaps him out after GW" + c.until + ")" : "") + ", sign now (a free agent until the GW" + next + " deadline)"
 })) : sheet.sheet.map((c) => ({
   out: code(c.drop), in: code(c.add),
-  why: nm(c.add) + " for " + nm(c.drop) + " (" + POS[P[c.add].p] + "), " + (c.kind === "backup" ? "backup for " + nm(c.of) : "first choice") +
-    ": +" + f1(c.gain) + " Draft expected points to GW" + dEnd +
+  // E-225 (the manager's rule of 30 Nov 2026, "GW13 points above all"): before the run the sheet is week-first too; each line
+  // gives its points in this gameweek and to the horizon, and a line that loses points to the horizon says so
+  why: nm(c.add) + " for " + nm(c.drop) + " (" + POS[P[c.add].p] + "), " + (c.kind === "backup" ? (c.of ? "backup for " + nm(c.of) : "backup (another drop)") : "first choice") +
+    (WK ? ": " + sg1(c.gainWeek) + " Draft expected points in GW" + next + ", " + sg1(c.gain) + " to GW" + dEnd + (c.gain < 0 ? " (costs later: kept for GW" + next + " points first)" : "")
+      : ": +" + f1(c.gain) + " Draft expected points to GW" + dEnd) +
     (sheet.land && sheet.land[c.add] !== undefined ? ", lands in " + Math.round(100 * sheet.land[c.add]) + "% of " + sheet.runs + " simulated waiver runs" : "") + ", stress test: " + tag(c)
 }));
 const nextClaims = NR ? NR.claims.map((c) => ({
@@ -215,10 +219,10 @@ LN.now.forEach((q) => {
   if (!o || !i) { conflicts.push("claim " + nm(q.add) + " for " + nm(q.drop) + ": a code does not resolve in data/live.json"); return; }
   const eo = E.draftEV(o, CTX), ei = E.draftEV(i, CTX), forced = String(o.status) !== "a" || eo.starts_last3 === 0;
   // after the run each line's gain is the roster's (squadValue on the roster the lines above leave); before it, player for player
-  const g = settled ? q.gain : M.epRange(P[q.add], next, dEnd) - M.epRange(P[q.drop], next, dEnd);
+  const g = settled || WK ? q.gain : M.epRange(P[q.add], next, dEnd) - M.epRange(P[q.drop], next, dEnd);
   // E-219 (the manager's rule of 30 Nov 2026): after the run a signing that raises this gameweek's points is made even when
   // it costs points to the horizon, so it is no conflict
-  const wkUp = settled && typeof q.gainWeek === "number" && q.gainWeek > 0.01;
+  const wkUp = (settled || WK) && typeof q.gainWeek === "number" && q.gainWeek > 0.01;   // E-225: the same rule before the run
   if (!forced && !(g > 0) && !wkUp) conflicts.push("claim " + i.web_name + " for " + o.web_name + " is neither forced nor a gain to GW" + dEnd + " (" + f2(g) + ")");
   if (!forced && ei.ev - eo.ev <= 0) notes5.push(i.web_name + " for " + o.web_name + " " + f2(ei.ev - eo.ev));
   if (String(i.status) !== "a") conflicts.push("claim " + i.web_name + " is status " + i.status + " in the Draft feed");
@@ -314,9 +318,18 @@ if (settled) {
   L("    // holds only free agents to sign before the deadline, each with the drop that costs least, in this order; next_run holds the");
   L("    // locked players worth a claim at the next waiver run, each drop taken from the roster those signings leave.");
 } else {
-  L("    // buildDraftSheet (src/mc_analysis.js) on the solved roster's pairs, with the Monte Carlo orderings — the same call");
-  L("    // data/pre.json makes. Lodge in exactly this order: " + (sheet.strategy === "firsts" ? "every first choice, then the backups" : "each backup directly under its first choice") + " — the ordering that lands more value under the league's own processing (strategy " + J(sheet.strategy) + ").");
-  if (sheet.orderings) L("    // Monte Carlo over " + sheet.runs + " runs, mean Draft value by ordering: " + sheet.orderings.map((o) => o.name + " " + f1(o.mean)).join("; ") + ".");
+  if (WK) {
+    L("    // buildDraftSheet (src/mc_analysis.js) before the waiver run, the same call data/pre.json makes. Week-first (E-225, the manager's");
+    L("    // rule of 30 Nov 2026, \"GW" + next + " points above all\"): the first choices are the swaps that raise GW" + next + "'s best eleven most, the");
+    L("    // points to GW" + dEnd + " only breaking ties; backups are added while they raise the expected GW" + next + " points over " + sheet.runs + " simulated");
+    L("    // waiver runs (each rival as active as the league's log shows). Lodge in exactly this order.");
+    L("    // GW" + next + " expected " + f2(sheet.weekExpected) + " with these claims (" + f2(sheet.weekNow) + " as is, " + f2(sheet.weekIfAll) + " if every first choice lands).");
+    if (sheet.orderings) L("    // Mean GW" + next + " points by list: " + sheet.orderings.map((o) => o.name + " " + f2(o.mean)).join("; ") + ".");
+  } else {
+    L("    // buildDraftSheet (src/mc_analysis.js) on the solved roster's pairs, with the Monte Carlo orderings — the same call");
+    L("    // data/pre.json makes. Lodge in exactly this order: " + (sheet.strategy === "firsts" ? "every first choice, then the backups" : "each backup directly under its first choice") + " — the ordering that lands more value under the league's own processing (strategy " + J(sheet.strategy) + ").");
+    if (sheet.orderings) L("    // Monte Carlo over " + sheet.runs + " runs, mean Draft value by ordering: " + sheet.orderings.map((o) => o.name + " " + f1(o.mean)).join("; ") + ".");
+  }
 }
 const heldText = (settled ? sheet.heldBack : CP.held).map((h) => nm(h.add) + " for " + nm(h.drop) + " (status " + h.status + (h.chance !== null ? ", " + h.chance + "%" : "") + ")").join(", ");
 L("    pool: \"api\",");
@@ -375,7 +388,7 @@ if (settled && (NR ? !(back.draft.next_run && back.draft.next_run.claims.length 
 console.log("weekly.cjs · v" + OPT.version + " GW" + next + " · plan " + PLAN.hash + " · " + kind + (choice ? " (" + choice + ")" : "") + (R0 ? " · " + buys.length + " transfer(s), " + R0.hitCount + " hit(s), FT " + R0.ftBefore + "→" + R0.ftAfter + ", bank " + R0.bank : "") + " · captain " + nm(w0.cap) + ", vice " + nm(w0.vice) +
   " · chips " + chipWeeks.map((c) => c.chip + " GW" + c.gw).join(", ") + " · locks " + (locks.map(nm).join(", ") || "none") + " · cost " + money(cost) + " of " + money(CTX.budget) +
   " · fallback " + fbMoves.map((m) => nm(m.out) + "→" + nm(m.in)).join(", ") + " (captain " + nm(fbCap) + ", from " + (fbSource.indexOf("transferProtocol") >= 0 ? "the app's protocol" : "the optimiser") + ")" +
-  " · Draft " + claims.length + " claims (" + sheet.strategy + "), mean " + (sheet.meanValue !== undefined ? f1(sheet.meanValue) : "-") + " p10 " + (sheet.p10 !== undefined ? f1(sheet.p10) : "-") + " p90 " + (sheet.p90 !== undefined ? f1(sheet.p90) : "-") + ", stress " + f1(sheet.valueStress) + ", all first " + f1(sheet.valueAll) + ", now " + f1(sheet.valueNow));
+  " · Draft " + claims.length + " claims (" + sheet.strategy + ")" + (WK ? ", GW" + next + " expected " + f2(sheet.weekExpected) + " (as is " + f2(sheet.weekNow) + ", every first choice " + f2(sheet.weekIfAll) + ")" : "") + ", mean " + (sheet.meanValue !== undefined ? f1(sheet.meanValue) : "-") + " p10 " + (sheet.p10 !== undefined ? f1(sheet.p10) : "-") + " p90 " + (sheet.p90 !== undefined ? f1(sheet.p90) : "-") + ", stress " + f1(sheet.valueStress) + ", all first " + f1(sheet.valueAll) + ", now " + f1(sheet.valueNow));
 claims.forEach((c, i) => console.log("  " + (i + 1) + ". " + c.why));
 if (settled) console.log(NR ? "next waiver run GW" + NR.gw + " " + sastDay(NR.wv) + " SAST, place " + placeText(NR) + ", " + nextClaims.length + " claim(s), roster " + f1(sheet.valueNow) + " → " + f1(sheet.valueAfter) + " to GW" + dEnd : "next waiver run: after the re-draft");
 nextClaims.forEach((c, i) => console.log("  next " + (i + 1) + ". " + c.why));

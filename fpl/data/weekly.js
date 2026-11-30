@@ -66,22 +66,27 @@ const WEEKLY = {
   },
 
   draft: {
-    // buildDraftSheet (src/mc_analysis.js) on the solved roster's pairs, with the Monte Carlo orderings — the same call
-    // data/pre.json makes. Lodge in exactly this order: every first choice, then the backups — the ordering that lands more value under the league's own processing (strategy "firsts").
-    // Monte Carlo over 1500 runs, mean Draft value by ordering: all first choices, then backups 362.6; each backup under its first choice 362.6; highest expected gain first 362.6; likeliest to land first 362.6.
+    // buildDraftSheet (src/mc_analysis.js) before the waiver run, the same call data/pre.json makes. Week-first (E-225, the manager's
+    // rule of 30 Nov 2026, "GW13 points above all"): the first choices are the swaps that raise GW13's best eleven most, the
+    // points to GW20 only breaking ties; backups are added while they raise the expected GW13 points over 2000 simulated
+    // waiver runs (each rival as active as the league's log shows). Lodge in exactly this order.
+    // GW13 expected 44.80 with these claims (43.33 as is, 45.06 if every first choice lands).
+    // Mean GW13 points by list: the week-first list, lodged 44.80; the first choices alone 44.39.
     pool: "api",
-    pool_note: "League 46148: the ins are free agents in the league's own feed, and the waiver model reproduces the league's claim log (qa/waiver_log.cjs). 3 claims, 0 of them backups.",
+    pool_note: "League 46148: the ins are free agents in the league's own feed, and the waiver model reproduces the league's claim log (qa/waiver_log.cjs). 5 claims, 2 of them backups.",
     claims: [
-      { out: 430871, in: 446008, why: "Mbeumo for Cunha (MID), first choice: +6.6 Draft expected points to GW20, lands in 100% of 1500 simulated waiver runs, stress test: lands" },
-      { out: 215379, in: 614071, why: "Manzambi for Anderson (MID), first choice: +2.3 Draft expected points to GW20, lands in 38% of 1500 simulated waiver runs, stress test: taken first" },
-      { out: 200834, in: 480455, why: "Branthwaite for Mukiele (DEF), first choice: +1.0 Draft expected points to GW20, lands in 13% of 1500 simulated waiver runs, stress test: taken first" }
+      { out: 204580, in: 446008, why: "Mbeumo for Janelt (MID), first choice: +0.8 Draft expected points in GW13, +5.5 to GW20, lands in 100% of 2000 simulated waiver runs, stress test: lands" },
+      { out: 430871, in: 614071, why: "Manzambi for Cunha (MID), first choice: +0.5 Draft expected points in GW13, +2.0 to GW20, lands in 38% of 2000 simulated waiver runs, stress test: taken first" },
+      { out: 200834, in: 480455, why: "Branthwaite for Mukiele (DEF), first choice: +0.4 Draft expected points in GW13, +1.0 to GW20, lands in 13% of 2000 simulated waiver runs, stress test: taken first" },
+      { out: 200834, in: 231065, why: "Pinnock for Mukiele (DEF), backup for Branthwaite: +0.5 Draft expected points in GW13, -3.1 to GW20 (costs later: kept for GW13 points first), lands in 87% of 2000 simulated waiver runs, stress test: lands" },
+      { out: 430871, in: 432422, why: "Tonali for Cunha (MID), backup for Manzambi: +0.2 Draft expected points in GW13, -1.2 to GW20 (costs later: kept for GW13 points first), lands in 62% of 2000 simulated waiver runs, stress test: lands" }
     ],
-    // The best eleven of the roster the stress test leaves (src/mc_engine.js bestXI for GW13): 4-4-2, Tzolakis, Murillo, Hill, Silva, N.Williams, Mbeumo, McAtee, Anderson, Gomez, N.Jackson, McBurnie.
+    // The best eleven of the roster the stress test leaves (src/mc_engine.js bestXI for GW13): 5-3-2, Tzolakis, Murillo, Hill, Silva, N.Williams, Pinnock, Mbeumo, McAtee, Tonali, N.Jackson, McBurnie.
     xi: {
-      formation: "4-4-2",
+      formation: "5-3-2",
       gk: 473284,
-      def: [575476, 463981, 483067, 215136],
-      mid: [446008, 432714, 215379, 514254],
+      def: [575476, 463981, 483067, 215136, 231065],
+      mid: [446008, 432714, 432422],
       fwd: [517052, 169432]
     },
     watchlist: []

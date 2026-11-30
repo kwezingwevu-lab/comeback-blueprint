@@ -1168,13 +1168,17 @@ function draftClaimsView(mc, now, overrides) {
       view.what = lines.length === 1 ? "Draft claim" : lines.length + " Draft claims";
       view.act = "Claim " + lines[0].add + ", drop " + lines[0].drop + (lines.length > 1 ? "; then " + (lines.length - 1) + " more, in the Draft tab's order" : "") + ".";
       // the critics' fix (30 Nov 2026): the figures stay off the instruction and go to the Why reveal, as a Draft sentence of its own
+      // E-225: a week-first sheet says what the claims do to this gameweek first, the line the Draft tab prints
+      const wkL = typeof dv.claims.weekLine === "string" ? dv.claims.weekLine : "";
       view.why = "Draft: " + lines.length + (lines.length === 1 ? " claim" : " claims") + "; " + (lines.length === 1 ? "it" : "the first") + (chance ? " lands in " + chance + " of simulated waiver runs" : " has no landing chance in this build") +
-        (expd !== null ? ", and " + (lines.length === 1 ? "it is" : "the claims are") + " worth " + sgn(expd) + " Draft points on average" : "") +
-        (fin(all) && fin(C.valueNow) ? " (" + sgn(all - C.valueNow) + " if every first choice lands" + (fin(C.valueStress) ? ", " + sgn(C.valueStress - C.valueNow) + " under the stress test" : "") + ")" : "") + ".";
+        (wkL ? ". " + wkL.replace(/\.$/, "") + (expd !== null ? "; to " + (dv.toHz || "the re-draft") + " the claims are worth " + sgn(expd) + " Draft points on average" : "")
+          : (expd !== null ? ", and " + (lines.length === 1 ? "it is" : "the claims are") + " worth " + sgn(expd) + " Draft points on average" : "") +
+        (fin(all) && fin(C.valueNow) ? " (" + sgn(all - C.valueNow) + " if every first choice lands" + (fin(C.valueStress) ? ", " + sgn(C.valueStress - C.valueNow) + " under the stress test" : "") + ")" : "")) + ".";
       view.due = typeof ev.wv === "string" ? ev.wv : "";
       view.line = lines.length + (lines.length === 1 ? " claim" : " claims") + ", first " + view.first +
-        (fin(all) && fin(C.valueNow) ? ": " + sgn(all - C.valueNow) + " Draft points if every first choice lands" : "") +
-        (fin(C.valueStress) && fin(C.valueNow) ? ", " + sgn(C.valueStress - C.valueNow) + " under the stress test." : ".") +
+        (wkL ? ": " + wkL
+          : (fin(all) && fin(C.valueNow) ? ": " + sgn(all - C.valueNow) + " Draft points if every first choice lands" : "") +
+        (fin(C.valueStress) && fin(C.valueNow) ? ", " + sgn(C.valueStress - C.valueNow) + " under the stress test." : ".")) +
         (view.wv ? " Waivers settle " + view.wv + " SAST." : "");
     } else if (view.state === "stale") {
       view.line = "Waivers " + (view.wv ? "settled " + view.wv + " SAST" : "have settled") + ": sign any free agent still worth it before the deadline.";
@@ -3861,28 +3865,42 @@ function draftTabView(mc, now, overrides) {
       view.claims.runs = runs ? grp(runs) : "";
       // the audit of 30 Nov: a line's gain is the player's points against the drop's; the totals count each week's best eleven,
       // so the two can differ by a little (+9.2 on the line, +9.1 in the totals on 30 Nov)
-      view.claims.head = "Lodge them in exactly this order. Gain: the player's Draft points to " + toHz + " less the drop's; the totals count each week's best eleven, so they can differ by a little." +
+      // E-225 (the manager's rule of 30 Nov 2026, "GW13 points above all"): a week-first sheet ranks its first choices by this
+      // gameweek's best eleven, the horizon only breaking ties, and adds the backups that raise the expected week
+      const WF = C.rule === "week-first";
+      view.claims.wf = WF;
+      view.claims.weekGw = next;
+      view.claims.head = WF
+        ? "Lodge them in exactly this order. First choices raise GW" + next + "'s best eleven most; points to " + toHz + " only break ties. A backup is added only if it raises the expected GW" + next + " points" +
+          (runs ? " over " + grp(runs) + " simulated waiver runs" : "") + "; \u2018costs later\u2019 marks a line that loses Draft points to " + toHz + "."
+        : "Lodge them in exactly this order. Gain: the player's Draft points to " + toHz + " less the drop's; the totals count each week's best eleven, so they can differ by a little." +
         (runs ? " Chance: how often it lands in " + grp(runs) + " simulated waiver runs." : "") + " Label: what happens under the stress test, every rival lodging the moves the model rates best for them.";
+      view.claims.weekLine = WF && fin(C.weekExpected) && fin(C.weekNow) && fin(C.weekIfAll)
+        ? "GW" + next + " expected " + f1(C.weekExpected) + " with these claims (" + f1(C.weekNow) + " as is, " + f1(C.weekIfAll) + " if every first choice lands)." : "";
       let nL = 0, nT = 0, nR = 0;
       view.claims.lines = sheet.map(function (q, i) {
         const worst = landed.indexOf(q.add) >= 0 ? "lands" : lost.indexOf(q.add) >= 0 ? "taken first" : "not reached";
         if (worst === "lands") nL++; else if (worst === "taken first") nT++; else nR++;
         return { key: "cl" + i + "-" + f0(q.add), n: String(i + 1), add: name(q.add), drop: name(q.drop), pos: posOf(q.add), gain: sgn(q.gain),
           chance: fin(land[q.add]) ? pctS(land[q.add]) : "—", worst: worst, tone: worst === "lands" ? "go" : worst === "taken first" ? "out" : "dim",
-          backupFor: q.kind === "backup" && pl(q.of) ? name(q.of) : "" };
+          backupFor: q.kind === "backup" && pl(q.of) ? name(q.of) : "", backup: q.kind === "backup",
+          week: fin(q.gainWeek) ? sgn(q.gainWeek) : "—", later: fin(q.gain) && q.gain < 0 };
       });
       const s0 = [];
-      if (fin(C.valueNow)) s0.push({ k: "Roster today", v: f0(C.valueNow), sub: "Draft points to " + toHz });
-      if (fin(C.meanValue)) s0.push({ k: "Expected after claims", v: f0(C.meanValue), sub: (fin(C.valueNow) ? sgn(C.meanValue - C.valueNow) + ", " : "") + (fin(C.p10) && fin(C.p90) ? f0(C.p10) + " to " + f0(C.p90) : "") });
+      if (WF && fin(C.meanValue) && fin(C.valueNow)) s0.push({ k: "To " + toHz + ", expected", v: f0(C.meanValue), sub: sgn(C.meanValue - C.valueNow) + " on " + f0(C.valueNow) + " today" });
+      else if (fin(C.valueNow)) s0.push({ k: "Roster today", v: f0(C.valueNow), sub: "Draft points to " + toHz });
+      if (fin(C.meanValue) && !WF) s0.push({ k: "Expected after claims", v: f0(C.meanValue), sub: (fin(C.valueNow) ? sgn(C.meanValue - C.valueNow) + ", " : "") + (fin(C.p10) && fin(C.p90) ? f0(C.p10) + " to " + f0(C.p90) : "") });
       if (fin(C.valueStress)) s0.push({ k: "Stress scenario", v: f0(C.valueStress), sub: "every rival's best moves" });
       const all = fin(C.valueAll) ? C.valueAll : C.allFirst;
-      if (fin(all)) s0.push({ k: "Every first choice", v: f0(all), sub: "the ceiling" });
+      if (fin(all)) s0.push({ k: "Every first choice", v: f0(all), sub: WF ? "to " + toHz + ", the ceiling" : "the ceiling" });
       view.claims.strip = s0;
       const NAMES = { firsts: "all first choices, then backups", paired: "each backup under its first choice" };
       const kept = NAMES[C.strategy] || txt(C.strategy), other = C.strategy === "firsts" ? NAMES.paired : C.strategy === "paired" ? NAMES.firsts : "";
       view.claims.stress = "Stress test, the league's own processing with every rival lodging the moves the model rates best for them: " +
         nL + " of " + sheet.length + " claims land, " + nT + " are taken first and " + nR + (nR === 1 ? " is" : " are") + " not reached." +
-        (kept && fin(C.valueStress) ? " This order (" + kept + ") ends on " + f1(C.valueStress) + " Draft points to " + toHz +
+        (WF ? (fin(C.valueStress) ? " Under it this list ends on " + f1(C.valueStress) + " Draft points to " + toHz + (fin(C.weekStress) ? " and " + f1(C.weekStress) + " in GW" + next : "") +
+          (fin(C.altValue) ? "; the first choices alone end on " + f1(C.altValue) + " to " + toHz : "") + "." : "")
+        : kept && fin(C.valueStress) ? " This order (" + kept + ") ends on " + f1(C.valueStress) + " Draft points to " + toHz +
           (other && fin(C.altValue) ? ", against " + f1(C.altValue) + " with " + other : "") + "." : "");
       const held = Array.isArray(C.held) ? C.held.filter(function (h) { return isO(h) && pl(h.add) && pl(h.drop); }) : [];
       view.claims.held = held.length ? "Held back because flagged: " + held.map(function (h) {
@@ -3890,7 +3908,7 @@ function draftTabView(mc, now, overrides) {
       }).join("; ") + ". Re-check once the team news is in before lodging." : "";
       view.claims.orderings = (Array.isArray(C.orderings) ? C.orderings : []).filter(function (o) { return isO(o) && txt(o.name) && fin(o.mean); })
         .slice().sort(function (a, b) { return b.mean - a.mean; })
-        .map(function (o, i) { return { key: "or" + i, name: o.name, mean: f1(o.mean), range: fin(o.p10) && fin(o.p90) ? f0(o.p10) + " to " + f0(o.p90) : "—", kept: o.name === kept }; });
+        .map(function (o, i) { return { key: "or" + i, name: o.name, mean: f1(o.mean), range: fin(o.p10) && fin(o.p90) ? (WF ? f1(o.p10) + " to " + f1(o.p90) : f0(o.p10) + " to " + f0(o.p90)) : "—", kept: o.name === kept || (WF && /lodged/.test(o.name)) }; });
       const R = isO(C.rivals) ? C.rivals : {};
       view.claims.rivals = Object.keys(R).filter(function (k) { return txt(k) && k !== me && Array.isArray(R[k]); }).map(function (k, i) {
         return { key: "rv" + i, team: k, wants: R[k].filter(function (id) { return pl(id); }).map(name).join(", ") || "nothing the model rates" };
@@ -4206,13 +4224,34 @@ function TabDraft(props) {
               </div>
             ) : dv.claims.state !== "sheet" ? <div className="note note-w" data-testid="df-claims-note">{dv.claims.note}</div> : (
               <div className="dfv">
+                {dv.claims.weekLine ? <div className="panel-v" data-testid="df-claims-week">{dv.claims.weekLine}</div> : null}
                 <div className="dim">{dv.claims.head}</div>
                 <div className="tbl" data-testid="df-sheet">
-                  <Row head cols="20px minmax(0,1fr) 46px 54px">
-                    <span>#</span><span>Claim: add for drop</span><span className="rt">Gain</span><span className="rt">Chance</span>
-                  </Row>
+                  {dv.claims.wf ? (
+                    <Row head cols="20px minmax(0,1fr) 44px 52px 46px">
+                      <span>#</span><span>Claim: add for drop</span><span className="rt">{"GW" + dv.claims.weekGw}</span><span className="rt">{"To " + dv.toHz}</span><span className="rt">Lands</span>
+                    </Row>
+                  ) : (
+                    <Row head cols="20px minmax(0,1fr) 46px 54px">
+                      <span>#</span><span>Claim: add for drop</span><span className="rt">Gain</span><span className="rt">Chance</span>
+                    </Row>
+                  )}
                   {dv.claims.lines.map(function (c) {
-                    return (
+                    return dv.claims.wf ? (
+                      <Row key={c.key} cols="20px minmax(0,1fr) 44px 52px 46px">
+                        <span className="dim">{c.n}</span>
+                        <span className="dfln"><span className="go">{c.add}</span> <span className="dim">for</span> <span className="out">{c.drop}</span></span>
+                        <span className="rt" data-testid="df-claim-week">{c.week}</span>
+                        <span className="rt" data-testid="df-claim-hz">{c.gain}</span>
+                        <span className="rt" data-testid="df-claim-land">{c.chance}</span>
+                        <span className="mini">
+                          <span>{c.pos}</span>
+                          {c.backup ? <span data-testid="df-claim-backup">{c.backupFor ? "backup for " + c.backupFor : "backup"}</span> : null}
+                          {c.later ? <span className="out" data-testid="df-claim-later">costs later</span> : null}
+                          <span className={c.tone}>{c.worst}</span>
+                        </span>
+                      </Row>
+                    ) : (
                       <Row key={c.key} cols="20px minmax(0,1fr) 46px 54px">
                         <span className="dim">{c.n}</span>
                         <span className="dfln"><span className="go">{c.add}</span> <span className="dim">for</span> <span className="out">{c.drop}</span></span>
@@ -4240,7 +4279,7 @@ function TabDraft(props) {
                   })}
                 </div>
                 <div className="dim" data-testid="df-stress">{dv.claims.stress}</div>
-                <Reveal id="df-orderings" label={dv.claims.orderings.length + " orderings of the same Draft claims" + (dv.claims.runs ? ", " + dv.claims.runs + " simulated waiver runs each" : "")}
+                <Reveal id="df-orderings" label={dv.claims.wf ? dv.claims.orderings.length + " claim lists compared on GW" + dv.claims.weekGw + " points" + (dv.claims.runs ? ", " + dv.claims.runs + " simulated waiver runs each" : "") : dv.claims.orderings.length + " orderings of the same Draft claims" + (dv.claims.runs ? ", " + dv.claims.runs + " simulated waiver runs each" : "")}
                   open={!!dRev["df-orderings"]} onToggle={on.rev}>
                   <div className="tbl" data-testid="df-orderings-list">
                     <Row head cols="minmax(0,1fr) 66px 80px"><span>Ordering</span><span className="rt">Expected</span><span className="rt">Range</span></Row>
@@ -4253,7 +4292,7 @@ function TabDraft(props) {
                         </Row>
                       );
                     })}
-                    <div>Each rival is active as often as the league's own log shows and picks from the moves the model rates best for them; every ordering meets the same rival behaviour. The stress test above decides the order lodged.</div>
+                    <div>{"Each rival is active as often as the league's own log shows and picks from the moves the model rates best for them; every " + (dv.claims.wf ? "list" : "ordering") + " meets the same rival behaviour. " + (dv.claims.wf ? "The list lodged is the one with the most expected GW" + dv.claims.weekGw + " points." : "The stress test above decides the order lodged.")}</div>
                   </div>
                 </Reveal>
                 <Reveal id="df-rivals" label="What the model has each rival claiming" open={!!dRev["df-rivals"]} onToggle={on.rev}>

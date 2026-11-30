@@ -61,7 +61,9 @@ function draftAssault(M, MC, PLAN, parts, AN) {
   let pairs = [], held = [], sheetChecked = null, sheetNextChecked = null;
   if (!processed) {
     const cp = AN.claimablePairs(M, D.pairs || []);
-    pairs = cp.pairs.filter((q) => like(q) && ids0.has(q.drop) && !ids0.has(q.add)).map((q) => ({ add: q.add, drop: q.drop, from: g0, when: "claim" }));
+    // E-225: the week-first sheet's first choices are the claims it lodges (the solver's pairs only for an older sheet)
+    const wfS = parts.claims && parts.claims.rule === "week-first" && Array.isArray(parts.claims.sheet) ? parts.claims.sheet.filter((c) => c && c.kind === "first") : null;
+    pairs = (wfS || cp.pairs).filter((q) => like(q) && ids0.has(q.drop) && !ids0.has(q.add) && fit(P[q.add])).map((q) => ({ add: q.add, drop: q.drop, from: g0, when: "claim" }));
     held = cp.held.filter((h) => P[h.add] && P[h.drop]).map((h) => ({ add: h.add, drop: h.drop, status: h.status, chance: h.chance }));
   } else {
     const S = parts.claims && parts.claims.phase === "free" ? parts.claims : AN.buildDraftSheet(M, MC, D.pairs || [], { fitOnly: true });

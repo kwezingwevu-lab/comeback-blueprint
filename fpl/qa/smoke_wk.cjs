@@ -869,8 +869,22 @@ async function main() {
     // 21 Nov 2026 (E-203): after the waiver run each sign-now line's gain is the roster's (src/mc_engine.js squadValue to
     // the Draft horizon on the roster the lines above leave), replayed here; before it, player for player, as before.
     const settled28 = !!MCD.draft.waiversProcessed;
+    /* E-225 restated (E-193; the manager's rule of 30 Nov 2026, "GW13 points above all"): before the run a week-first sheet
+       lodges a claim because it raises GW next's best eleven, even when it costs points to the horizon. So a written line is
+       valid when it is forced, a gain to the horizon, or (week-first) a gain in GW next above 0.01, each measured here on the
+       roster the sheet's rule names: a first choice on the roster the earlier first choices leave, a backup on today's.
+       Measured with src/mc_engine.js bestXI and squadValue, not with the builder. */
+    const SB28 = AN.buildDraftSheet(MM, MCD, PLANF.draft.pairs, { fitOnly: true }), WF28 = !settled28 && SB28.rule === "week-first";
+    const vxi = (sq) => (MM.bestXI(sq, dNext) || { tot: 0 }).tot;
+    const wfGains = (list) => { let rf = MM.draftRoster(); const r0 = MM.draftRoster(); return list.map((c) => {
+      const po = pOf(c.out), pi = pOf(c.in), backup = /\bbackup\b/.test(String(c.why || "")), base = backup ? r0 : rf;
+      if (!po || !pi || base.indexOf(po) < 0) return { gain: NaN, week: NaN };
+      const t = base.map((x) => x === po ? pi : x), g = { gain: MM.squadValue(t, dNext, dHorizon, false) - MM.squadValue(base, dNext, dHorizon, false), week: vxi(t) - vxi(base) };
+      if (!backup) rf = t; return g; }); };
+    const lineOk = (forced, g) => forced || g.gain > 0 || (WF28 && g.week > 0.01);
+    const G28 = WF28 ? wfGains(claims) : null;
     let rosterNow = MM.draftRoster();
-    claims.forEach((c) => {
+    claims.forEach((c, ci) => {
       const out = E.draftEl(c.out, ctx), inn = E.draftEl(c.in, ctx);
       const outLive = draftFresh && draftFresh.get(Number(c.out)) ? draftFresh.get(Number(c.out)) : out.draft;
       const inLive = draftFresh && draftFresh.get(Number(c.in)) ? draftFresh.get(Number(c.in)) : inn.draft;
@@ -882,13 +896,22 @@ async function main() {
         const trial = rosterNow.map((x) => x === po ? pi : x);
         gain = rosterNow.indexOf(po) >= 0 ? MM.squadValue(trial, dNext, dHorizon, false) - MM.squadValue(rosterNow, dNext, dHorizon, false) : NaN;
         rosterNow = trial;
-      } else if (po && pi) gain = MM.epRange(pi, dNext, dHorizon) - MM.epRange(po, dNext, dHorizon);
+      } else if (po && pi && WF28) gain = G28[ci].gain;
+      else if (po && pi) gain = MM.epRange(pi, dNext, dHorizon) - MM.epRange(po, dNext, dHorizon);
       if (!po || !pi) bad.push("code " + (po ? c.in : c.out) + " is not in the baked block");
-      else if (!forced && !(gain > 0)) bad.push(out.web_name + "→" + inn.web_name + " is neither forced nor a gain to GW" + dHorizon + " (" + gain.toFixed(2) + ")");
+      else if (!lineOk(forced, { gain: gain, week: WF28 ? G28[ci].week : NaN })) bad.push(out.web_name + "→" + inn.web_name + " is neither forced nor a gain to GW" + dHorizon + " (" + gain.toFixed(2) + ")" + (WF28 ? " nor a gain in GW" + dNext + " (" + G28[ci].week.toFixed(2) + ")" : ""));
       if (!forced && inEv.ev - outEv.ev <= 0) disagree.push(out.web_name + "→" + inn.web_name + " " + (inEv.ev - outEv.ev).toFixed(2));
       if (String(inLive.status) !== "a") bad.push(inn.web_name + " is status " + inLive.status + " in the draft API");
       if (inEv.starts_last3 < 3) notes.push(inn.web_name + " has " + inEv.starts_last3 + " of 3 starts");
     });
+    if (WF28 && claims.length) {
+      // mutation: the last written line re-pointed at the worst fit pool player for its drop (lower in GW next and to the horizon) is caught
+      const last = claims[claims.length - 1], po = pOf(last.out);
+      const worst = po ? MM.waiverPool().filter((x) => x.st === "a" && x.p === po.p).sort((a, b) => MM.ep(a, dNext) - MM.ep(b, dNext))[0] : null;
+      const wcode = worst ? Number((ctx.els[worst.id] || {}).code) : NaN;
+      if (worst && isFinite(wcode)) { const mut = claims.slice(0, -1).concat([Object.assign({}, last, { in: wcode })]), gm = wfGains(mut)[mut.length - 1];
+        if (gm.week <= 0.01 && !(gm.gain > 0)) assert("E225-mutation-a-written-claim-that-lowers-the-week-and-the-horizon-is-caught", !lineOk(false, gm), worst.n + " " + gm.week.toFixed(2) + " / " + gm.gain.toFixed(2)); }
+    }
     let exportHash = null;
     try { exportHash = require(path.join(ROOT, "pipeline", "export.js")).buildInput(MCD, MM).hash; } catch (e) { exportHash = null; }
     const oneHash = !!WEEKLY.hash && WEEKLY.hash === PLANF.hash && PLANF.hash === exportHash;

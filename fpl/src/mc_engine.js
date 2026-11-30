@@ -250,7 +250,9 @@ function create(DATA, opts) {
         let n = 1; const lam = Math.max(0, mean - 1); if (lam > 0) { const Lx = Math.exp(-lam); let p = 1, k = 0; do { k++; p *= rnd(); } while (p > Lx && k < 20); n += k - 1; } n = Math.min(n, top[nm].length);
         const pool = top[nm].slice(), pick = []; while (pick.length < n && pool.length) { const w = pool.map((c) => Math.exp(c.gain / tau)), tot = w.reduce((x, y) => x + y, 0); let u = rnd() * tot, j = 0; while (j < w.length - 1 && u > w[j]) { u -= w[j]; j++; } pick.push(pool.splice(j, 1)[0]); }
         lists[nm] = pick.map((c) => ({ add: c.add, drop: c.drop })); }); draws.push(lists); }
-    const roster = draftRoster().map((p) => p.id), cacheV = new Map(), value = (ids) => { const key = ids.slice().sort((a, b) => a - b).join(","); if (cacheV.has(key)) return cacheV.get(key); const v = squadValue(ids.map((i) => P[i]), g0, g1, false); cacheV.set(key, v); return v; };
+    // opt.value (E-225, optional): a valuation of the roster ids each draw leaves, in place of its Draft value g0..g1 (the
+    // week-first claims sheet scores the next gameweek's best eleven); the draws and the rivals' lists are the same either way
+    const roster = draftRoster().map((p) => p.id), cacheV = new Map(), value = (ids) => { const key = ids.slice().sort((a, b) => a - b).join(","); if (cacheV.has(key)) return cacheV.get(key); const v = typeof opt.value === "function" ? opt.value(ids) : squadValue(ids.map((i) => P[i]), g0, g1, false); cacheV.set(key, v); return v; };
     const res = orderings.map((o) => { const vals = [], land = {}; o.list.forEach((c) => { land[c.add] = 0; });
       draws.forEach((lists) => { const sim = waiverSim(o.list, lists, order), after = roster.slice(); sim.mine.filter((x) => x.ok).forEach((x) => { const k = after.indexOf(x.drop); if (k >= 0) after[k] = x.add; land[x.add]++; }); vals.push(value(after)); });
       vals.sort((a, b) => a - b); const mean = vals.reduce((a, b) => a + b, 0) / vals.length;
