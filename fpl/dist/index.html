@@ -34904,7 +34904,46 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
         { k: "GW" + gw, v: wc ? "Wildcard" : ins.length ? ins.length + " in" + (hits0 ? " (\u2212" + hits0 + ")" : "") : "Roll", sub: "captain " + name(w.cap) + (w.chip && !wc && CHIP[w.chip] ? ", " + CHIP[w.chip] : "") },
         FHT ? { k: "Free Hit", v: "GW" + pl.freeHitGw, sub: "best " + FHT.month.name + " week, " + sgn(FHT.best.total - FHT.base.total) + " on holding it" } : { k: "Free Hit", v: fh ? "GW" + fh.gw : "\u2014", sub: fh ? sgn(fh.gain) + " that week" : "no week with it free" }
       ];
-      let H = isO(PLAN2.horizons) ? PLAN2.horizons : null, hs = function(o) {
+      let FX = isO(pl.fixedWeek) && fin(pl.fixedWeek.gw) ? pl.fixedWeek : null, weekXiLine = function(x) {
+        let g = Number(x.gw), xi2 = ids(x.xi), bn = ids(x.bench), k2 = fin(x.gk2) ? [x.gk2] : [], cap = x.cap, vice = x.vice;
+        if (xi2.length !== 11) return "";
+        let fixed = !!FX && g >= FX.gw && g <= (fin(FX.lastGw) ? FX.lastGw : FX.gw);
+        if (x.chip === "bboost" && !fixed && typeof E.bestXI == "function")
+          try {
+            let b = E.bestXI(xi2.concat(bn, k2).map(function(id) {
+              return P[id];
+            }).filter(isO), g);
+            isO(b) && Array.isArray(b.xi) && b.xi.length === 11 && (xi2 = b.xi.map(function(p) {
+              return p.id;
+            }), bn = (b.bench || []).map(function(p) {
+              return p.id;
+            }), k2 = isO(b.benchGk) ? [b.benchGk.id] : [], cap = isO(b.cap) ? b.cap.id : cap, vice = isO(b.vice) ? b.vice.id : vice);
+          } catch {
+          }
+        let epG = function(id) {
+          let p = P[id];
+          if (!isO(p) || typeof E.ep != "function") return 0;
+          try {
+            let v = Number(E.ep(p, g));
+            return isFinite(v) ? v : 0;
+          } catch {
+            return 0;
+          }
+        }, lines = [1, 2, 3, 4].map(function(k) {
+          return xi2.filter(function(id) {
+            return isO(P[id]) && P[id].p === k;
+          }).sort(function(a, b) {
+            return epG(b) - epG(a);
+          });
+        }), arm = x.chip === "3xc" ? "Triple Captain " : "Captain ";
+        return "GW" + g + (fixed ? " (your own team, fixed by your rule)" : "") + " eleven " + lines[1].length + "-" + lines[2].length + "-" + lines[3].length + ": " + lines.filter(function(l) {
+          return l.length;
+        }).map(function(l) {
+          return l.map(name).join(", ");
+        }).join("; ") + ". " + arm + name(cap) + (fin(vice) ? ", vice " + name(vice) : "") + ". Bench in order: " + bn.map(function(id, i) {
+          return i + 1 + " " + name(id);
+        }).join(", ") + (k2.length ? "; keeper " + name(k2[0]) : "") + (x.chip === "bboost" ? " (Bench Boost: all fifteen score; this eleven is the one to set in case the chip is not played)" : x.chip === "freehit" ? " (the Free Hit fifteen, this week only)" : "") + ".";
+      }, H = isO(PLAN2.horizons) ? PLAN2.horizons : null, hs = function(o) {
         return isO(o) && fin(o.gameweek) && fin(o.month) && fin(o.season);
       };
       if (H && hs(H.plan) && isO(H.month) && fin(H.month.start) && fin(H.month.stop) && Array.isArray(H.candidates) && isO(H.best)) {
@@ -34961,11 +35000,20 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
             return SHORT[x.chip] + " GW" + x.gw;
           }), row = { k: l.label + " (" + c[1], text: "GW" + gw + ": " + (fi.chip === "wildcard" ? "Wildcard, " + ids(fi.in).length + " changes" : prs.length ? prs.map(function(pr) {
             return pr.out + " to " + pr.inn;
-          }).join(", ") : "no transfers") + (fin(fi.hits) && fi.hits > 0 ? " (" + fi.hits + plural(fi.hits, " hit", " hits") + ")" : "") + "; captain " + name(fi.cap) + (fi.chip && fi.chip !== "wildcard" && CHIP[fi.chip] ? ", " + CHIP[fi.chip] : "") + ". Chips: " + (chips.length ? chips.join(", ") : "none") + ". " + f1(l.score.gameweek) + " in GW" + gw + ", " + f0(banked + l.score.month) + " in " + mName + ", " + f0(l.score.season) + " to GW" + lastGw + "." };
+          }).join(", ") : "no transfers") + (fin(fi.hits) && fi.hits > 0 ? " (" + fi.hits + plural(fi.hits, " hit", " hits") + ")" : "") + "; captain " + name(fi.cap) + (fi.chip && fi.chip !== "wildcard" && CHIP[fi.chip] ? ", " + CHIP[fi.chip] : "") + ". Chips: " + (chips.length ? chips.join(", ") : "none") + ". " + f1(l.score.gameweek) + " in GW" + gw + ", " + f0(banked + l.score.month) + " in " + mName + ", " + f0(l.score.season) + " to GW" + lastGw + "." + (Array.isArray(fi.xi) && fi.xi.length === 11 ? " " + weekXiLine(fi) : "") };
           seen[l.key] = row, view.horizons.lenses.push(row);
         }), view.horizons.lenses.forEach(function(r2) {
           r2.k += ")";
         });
+        let SV = seasonView(mc), sp = SV.ok ? SV.rows.filter(function(r2) {
+          return r2.k === "plan";
+        })[0] : null;
+        if (sp) {
+          let sb = SV.rows.slice().sort(function(a, b) {
+            return b.season - a.season;
+          })[0], sGive = sp.window - sb.window;
+          view.horizons.rows.push({ k: "Season, to GW" + SV.to, mine: f0(sp.season), best: f0(sb.season), cost: sb.k === "plan" || !(sGive > 0.05) ? "none" : "\u2212" + f1(sGive) + " to GW" + lastGw }), view.horizons.lenses.push({ k: "Best full season, to GW" + SV.to, text: sb.k === "plan" ? "your plan, " + f0(sp.season) + "." : sb.label + ": " + f0(sb.season) + " against your " + f0(sp.season) + " (" + sgn(sb.season - sp.season) + "), " + f0(sb.window) + " to GW" + lastGw + " and " + f0(sb.rest) + " after. " + (Math.abs(sb.season - sp.season) <= sb.tol + sp.tol ? "Inside the solves' proofs, so a free choice on points." : "Outside the solves' proofs.") });
+        }
       }
       if (wc && T && ok(T.now) && ok(T.later) && ok(T.never)) {
         let gap = function(r2) {
@@ -35061,46 +35109,6 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
           view.price = { warn: shortBy > 0, text: bits.join(" ") };
         }
       }
-      let FX = isO(pl.fixedWeek) && fin(pl.fixedWeek.gw) ? pl.fixedWeek : null, weekXiLine = function(x) {
-        let g = Number(x.gw), xi2 = ids(x.xi), bn = ids(x.bench), k2 = fin(x.gk2) ? [x.gk2] : [], cap = x.cap, vice = x.vice;
-        if (xi2.length !== 11) return "";
-        let fixed = !!FX && g >= FX.gw && g <= (fin(FX.lastGw) ? FX.lastGw : FX.gw);
-        if (x.chip === "bboost" && !fixed && typeof E.bestXI == "function")
-          try {
-            let b = E.bestXI(xi2.concat(bn, k2).map(function(id) {
-              return P[id];
-            }).filter(isO), g);
-            isO(b) && Array.isArray(b.xi) && b.xi.length === 11 && (xi2 = b.xi.map(function(p) {
-              return p.id;
-            }), bn = (b.bench || []).map(function(p) {
-              return p.id;
-            }), k2 = isO(b.benchGk) ? [b.benchGk.id] : [], cap = isO(b.cap) ? b.cap.id : cap, vice = isO(b.vice) ? b.vice.id : vice);
-          } catch {
-          }
-        let epG = function(id) {
-          let p = P[id];
-          if (!isO(p) || typeof E.ep != "function") return 0;
-          try {
-            let v = Number(E.ep(p, g));
-            return isFinite(v) ? v : 0;
-          } catch {
-            return 0;
-          }
-        }, lines = [1, 2, 3, 4].map(function(k) {
-          return xi2.filter(function(id) {
-            return isO(P[id]) && P[id].p === k;
-          }).sort(function(a, b) {
-            return epG(b) - epG(a);
-          });
-        }), arm = x.chip === "3xc" ? "Triple Captain " : "Captain ";
-        return "GW" + g + (fixed ? " (your own team, fixed by your rule)" : "") + " eleven " + lines[1].length + "-" + lines[2].length + "-" + lines[3].length + ": " + lines.filter(function(l) {
-          return l.length;
-        }).map(function(l) {
-          return l.map(name).join(", ");
-        }).join("; ") + ". " + arm + name(cap) + (fin(vice) ? ", vice " + name(vice) : "") + ". Bench in order: " + bn.map(function(id, i) {
-          return i + 1 + " " + name(id);
-        }).join(", ") + (k2.length ? "; keeper " + name(k2[0]) : "") + (x.chip === "bboost" ? " (Bench Boost: all fifteen score; this eleven is the one to set in case the chip is not played)" : x.chip === "freehit" ? " (the Free Hit fifteen, this week only)" : "") + ".";
-      };
       view.weekRows = pl.weeks.filter(function(x) {
         return isO(x) && fin(x.gw);
       }).map(function(x) {

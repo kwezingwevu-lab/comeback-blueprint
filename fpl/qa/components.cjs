@@ -3197,6 +3197,47 @@ console.log("junk renders " + junkCalls + " · produced markup " + junkRendered 
     }
   }
 
+  // E-221 (the manager, 30 Nov: "score the most ... in a particular GW, Month and the full season"; his answer "Most points,
+  // any player"): the horizons table carries the full season to GW38 beside the gameweek, the month and the chip stop, from
+  // the season block solved for this plan; best is the highest season total of its paths. Each lens line names the eleven
+  // and bench its first week would field. Mutations: a render from swapped paths, a season block of another plan.
+  {
+    const MS = F("seasonView")(MCP).ok ? MCP : MCP_SEASON;
+    if (MS && F("seasonView")(MS).ok) {
+      const drawH = function (mc) { const r = tryRender("TabPlan", Object.assign({}, FIX.TabPlan.props, { mc: mc, ui: { mode: "full", tab: "plan", open: {}, reveals: { "pl-horizons": true } } })); return r.ok ? visibleText(r.html).replace(/\s+/g, " ") : ""; };
+      const seasonRule = function (mc, t) {
+        const Sp = mc.PRE.season.paths, ks = Object.keys(Sp).filter(function (k) { return Sp[k] && isFinite(Sp[k].season); });
+        const best = ks.map(function (k) { return Sp[k]; }).sort(function (a, b) { return b.season - a.season; })[0], mine = Sp.plan;
+        const row = "Season, to GW" + (mc.PRE.season.to || 38) + " " + String(Math.round(mine.season)) + " " + String(Math.round(best.season));
+        return t.indexOf(row) >= 0 && t.indexOf("Best full season, to GW" + (mc.PRE.season.to || 38)) >= 0;
+      };
+      const tH = drawH(MS);
+      assert("E-221-the-horizons-table-carries-the-full-season-to-GW38-with-the-plan's-total-and-the-best-path's", seasonRule(MS, tH), tH.slice(tH.indexOf("Classic, expected"), tH.indexOf("Classic, expected") + 400));
+      const Mx = Object.assign({}, MS, { PRE: JSON.parse(JSON.stringify(MS.PRE)) }), Sx = Mx.PRE.season.paths;
+      const top = Object.keys(Sx).filter(function (k) { return k !== "plan" && Sx[k] && isFinite(Sx[k].season); }).sort(function (a, b) { return Sx[b].season - Sx[a].season; })[0];
+      if (top && Math.abs(Sx[top].season - Sx.plan.season) > 1) { Sx.plan.season -= 7; assert("E-221-mutation-a-stale-season-row-is-caught", !seasonRule(MS, drawH(Mx)), ""); }
+      const Mo = Object.assign({}, MS, { PRE: Object.assign({}, MS.PRE, { hash: "another-plan" }) });
+      assert("E-221-mutation-another-plan's-season-block-shows-no-season-row", drawH(Mo).indexOf("Season, to GW") < 0 && drawH(MS).indexOf("Season, to GW") >= 0, "");
+    }
+    // the lens lines: each names the first week's eleven when the block carries it (plan.cjs since 30 Nov)
+    const H = MCP && MCP.PLAN && MCP.PLAN.horizons, C = H && Array.isArray(H.candidates) ? H.candidates.filter(function (c) { return c && c.first && Array.isArray(c.first.xi) && c.first.xi.length === 11 && c.key !== "plan"; }) : [];
+    if (C.length) {
+      const r = tryRender("TabPlan", Object.assign({}, FIX.TabPlan.props, { mc: MCP, ui: { mode: "full", tab: "plan", open: {}, reveals: { "pl-horizons": true } } }));
+      const html = r.ok ? r.html : "", lens = []; let k = -1;
+      while ((k = html.indexOf('data-testid="plan-horizons-lens"', k + 1)) >= 0) lens.push(visibleText(html.slice(html.lastIndexOf("<", k), html.indexOf("</div>", k))).replace(/\s+/g, " "));
+      const nmP = function (id) { return MCP.E.P[id] ? MCP.E.P[id].n : "?"; };
+      const shown = C.filter(function (c) { return lens.some(function (l) { return l.indexOf(c.label) === 0; }); });
+      const lensRule = function (cs, ls) { return cs.every(function (c) { const l = ls.filter(function (x) { return x.indexOf(c.label) === 0; })[0] || "";
+        const e = l.indexOf(" eleven "); return e >= 0 && (c.first.chip === "bboost" || c.first.xi.every(function (id) { return l.slice(e).indexOf(nmP(id)) >= 0; })); }); };
+      assert("E-221-each-horizon-lens-names-the-eleven-its-first-week-would-field", shown.length > 0 && lensRule(shown, lens), lens.slice(0, 2).join(" | ").slice(0, 400));
+      if (shown.length >= 2 && shown[0].first.chip !== "bboost") {
+        const swapped = shown.map(function (c, i) { return Object.assign({}, c, { first: Object.assign({}, c.first, { xi: shown[(i + 1) % shown.length].first.xi }) }); });
+        const differ = shown[0].first.xi.some(function (id) { return shown[1].first.xi.indexOf(id) < 0; });
+        if (differ) assert("E-221-mutation-a-lens-line-read-against-another-lens's-eleven-is-caught", !lensRule(swapped, lens), "");
+      }
+    }
+  }
+
   // 4. The Chips tab's dated steps: one per chip week of the plan of record, in its order, each with that week's deadline.
   const ct = F("chipTimelineView")(MCP, CTX);
   const want = (MCP.PLAN.plan && Array.isArray(MCP.PLAN.plan.weeks) ? MCP.PLAN.plan.weeks : []).filter(function (w) { return typeof w.chip === "string" && w.chip; });

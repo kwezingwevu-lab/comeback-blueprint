@@ -8578,6 +8578,37 @@ function solvedPlanView(mc, now, setting) {
         : { k: "Free Hit", v: fh ? "GW" + fh.gw : "—", sub: fh ? sgn(fh.gain) + " that week" : "no week with it free" }
     ];
 
+    // (6b) E-221 (the manager, 30 Nov: "hyperfocus on the best 11 and bench order for each discreet gameweek"): every planned
+    // week names its own eleven by line, each line sorted on that week's expected points, the armband, and the bench in the
+    // order it is stored (outfield by expected points, the keeper apart), from PLAN.plan.weeks[i] as solved.
+    // A week the manager fixed himself (plan.fixedWeek, his rule of 5 Nov) prints as he set it and says so. In the Bench
+    // Boost week all fifteen score, so the solver's split between eleven and bench is arbitrary; the line prints the best
+    // legal eleven of that fifteen instead (E.bestXI on that week's points), the one to set in case the chip is not played.
+    const FX = isO(pl.fixedWeek) && fin(pl.fixedWeek.gw) ? pl.fixedWeek : null;
+    const weekXiLine = function (x) {
+      const g = Number(x.gw);
+      let xi = ids(x.xi), bn = ids(x.bench), k2 = fin(x.gk2) ? [x.gk2] : [], cap = x.cap, vice = x.vice;
+      if (xi.length !== 11) return "";
+      const fixed = !!FX && g >= FX.gw && g <= (fin(FX.lastGw) ? FX.lastGw : FX.gw);
+      if (x.chip === "bboost" && !fixed && typeof E.bestXI === "function") {
+        try {
+          const b = E.bestXI(xi.concat(bn, k2).map(function (id) { return P[id]; }).filter(isO), g);
+          if (isO(b) && Array.isArray(b.xi) && b.xi.length === 11) {
+            xi = b.xi.map(function (p) { return p.id; }); bn = (b.bench || []).map(function (p) { return p.id; }); k2 = isO(b.benchGk) ? [b.benchGk.id] : [];
+            cap = isO(b.cap) ? b.cap.id : cap; vice = isO(b.vice) ? b.vice.id : vice;
+          }
+        } catch (e) { /* the stored split stands */ }
+      }
+      const epG = function (id) { const p = P[id]; if (!isO(p) || typeof E.ep !== "function") return 0; try { const v = Number(E.ep(p, g)); return isFinite(v) ? v : 0; } catch (e) { return 0; } };
+      const lines = [1, 2, 3, 4].map(function (k) { return xi.filter(function (id) { return isO(P[id]) && P[id].p === k; }).sort(function (a, b) { return epG(b) - epG(a); }); });
+      const arm = x.chip === "3xc" ? "Triple Captain " : "Captain ";
+      return "GW" + g + (fixed ? " (your own team, fixed by your rule)" : "") + " eleven " + lines[1].length + "-" + lines[2].length + "-" + lines[3].length + ": " +
+        lines.filter(function (l) { return l.length; }).map(function (l) { return l.map(name).join(", "); }).join("; ") + ". " +
+        arm + name(cap) + (fin(vice) ? ", vice " + name(vice) : "") + ". Bench in order: " +
+        bn.map(function (id, i) { return (i + 1) + " " + name(id); }).join(", ") + (k2.length ? "; keeper " + name(k2[0]) : "") +
+        (x.chip === "bboost" ? " (Bench Boost: all fifteen score; this eleven is the one to set in case the chip is not played)" : x.chip === "freehit" ? " (the Free Hit fifteen, this week only)" : "") + ".";
+    };
+
     // (1b) The gameweek, the month and the season (the manager's ask of 15 Oct 2026: "maximise the gameweek, the monthly
     // and the season points"). PLAN.horizons scores every plan solved on this input (the plan of record, the wildcard-timing
     // cases and pipeline/horizons.py's three lenses) by gameweek, by FPL month and to the chip stop, and names the best
@@ -8633,10 +8664,21 @@ function solvedPlanView(mc, now, setting) {
         const chips = (Array.isArray(l.chips) ? l.chips : []).filter(function (x) { return isO(x) && fin(x.gw) && SHORT[x.chip]; }).map(function (x) { return SHORT[x.chip] + " GW" + x.gw; });
         const row = { k: l.label + " (" + c[1], text: "GW" + gw + ": " + (fi.chip === "wildcard" ? "Wildcard, " + ids(fi.in).length + " changes" : prs.length ? prs.map(function (pr) { return pr.out + " to " + pr.inn; }).join(", ") : "no transfers") +
           (fin(fi.hits) && fi.hits > 0 ? " (" + fi.hits + plural(fi.hits, " hit", " hits") + ")" : "") + "; captain " + name(fi.cap) + (fi.chip && fi.chip !== "wildcard" && CHIP[fi.chip] ? ", " + CHIP[fi.chip] : "") +
-          ". Chips: " + (chips.length ? chips.join(", ") : "none") + ". " + f1(l.score.gameweek) + " in GW" + gw + ", " + f0(banked + l.score.month) + " in " + mName + ", " + f0(l.score.season) + " to GW" + lastGw + "." };
+          ". Chips: " + (chips.length ? chips.join(", ") : "none") + ". " + f1(l.score.gameweek) + " in GW" + gw + ", " + f0(banked + l.score.month) + " in " + mName + ", " + f0(l.score.season) + " to GW" + lastGw + "." +
+          (Array.isArray(fi.xi) && fi.xi.length === 11 ? " " + weekXiLine(fi) : "") };
         seen[l.key] = row; view.horizons.lenses.push(row);
       });
       view.horizons.lenses.forEach(function (r) { r.k += ")"; });
+      // E-221: the full season, to GW38, from the season block (season.py) when it was solved for this plan; best is the
+      // highest season total among its paths, its cost what that path gives up against the plan to the chip stop
+      const SV = seasonView(mc), sp = SV.ok ? SV.rows.filter(function (r) { return r.k === "plan"; })[0] : null;
+      if (sp) {
+        const sb = SV.rows.slice().sort(function (a, b) { return b.season - a.season; })[0], sGive = sp.window - sb.window;
+        view.horizons.rows.push({ k: "Season, to GW" + SV.to, mine: f0(sp.season), best: f0(sb.season), cost: sb.k === "plan" || !(sGive > 0.05) ? "none" : "−" + f1(sGive) + " to GW" + lastGw });
+        view.horizons.lenses.push({ k: "Best full season, to GW" + SV.to, text: sb.k === "plan" ? "your plan, " + f0(sp.season) + "." :
+          sb.label + ": " + f0(sb.season) + " against your " + f0(sp.season) + " (" + sgn(sb.season - sp.season) + "), " + f0(sb.window) + " to GW" + lastGw + " and " + f0(sb.rest) + " after. " +
+          (Math.abs(sb.season - sp.season) <= sb.tol + sp.tol ? "Inside the solves' proofs, so a free choice on points." : "Outside the solves' proofs.") });
+      }
     }
 
     // (2) the timing verdict. A solve's gap bounds its own objective, so the most a restricted case could still reach
@@ -8779,37 +8821,6 @@ function solvedPlanView(mc, now, setting) {
         view.price = { warn: shortBy > 0, text: bits.join(" ") };
       }
     }
-
-    // (6b) E-221 (the manager, 30 Nov: "hyperfocus on the best 11 and bench order for each discreet gameweek"): every planned
-    // week names its own eleven by line, each line sorted on that week's expected points, the armband, and the bench in the
-    // order it is stored (outfield by expected points, the keeper apart), from PLAN.plan.weeks[i] as solved.
-    // A week the manager fixed himself (plan.fixedWeek, his rule of 5 Nov) prints as he set it and says so. In the Bench
-    // Boost week all fifteen score, so the solver's split between eleven and bench is arbitrary; the line prints the best
-    // legal eleven of that fifteen instead (E.bestXI on that week's points), the one to set in case the chip is not played.
-    const FX = isO(pl.fixedWeek) && fin(pl.fixedWeek.gw) ? pl.fixedWeek : null;
-    const weekXiLine = function (x) {
-      const g = Number(x.gw);
-      let xi = ids(x.xi), bn = ids(x.bench), k2 = fin(x.gk2) ? [x.gk2] : [], cap = x.cap, vice = x.vice;
-      if (xi.length !== 11) return "";
-      const fixed = !!FX && g >= FX.gw && g <= (fin(FX.lastGw) ? FX.lastGw : FX.gw);
-      if (x.chip === "bboost" && !fixed && typeof E.bestXI === "function") {
-        try {
-          const b = E.bestXI(xi.concat(bn, k2).map(function (id) { return P[id]; }).filter(isO), g);
-          if (isO(b) && Array.isArray(b.xi) && b.xi.length === 11) {
-            xi = b.xi.map(function (p) { return p.id; }); bn = (b.bench || []).map(function (p) { return p.id; }); k2 = isO(b.benchGk) ? [b.benchGk.id] : [];
-            cap = isO(b.cap) ? b.cap.id : cap; vice = isO(b.vice) ? b.vice.id : vice;
-          }
-        } catch (e) { /* the stored split stands */ }
-      }
-      const epG = function (id) { const p = P[id]; if (!isO(p) || typeof E.ep !== "function") return 0; try { const v = Number(E.ep(p, g)); return isFinite(v) ? v : 0; } catch (e) { return 0; } };
-      const lines = [1, 2, 3, 4].map(function (k) { return xi.filter(function (id) { return isO(P[id]) && P[id].p === k; }).sort(function (a, b) { return epG(b) - epG(a); }); });
-      const arm = x.chip === "3xc" ? "Triple Captain " : "Captain ";
-      return "GW" + g + (fixed ? " (your own team, fixed by your rule)" : "") + " eleven " + lines[1].length + "-" + lines[2].length + "-" + lines[3].length + ": " +
-        lines.filter(function (l) { return l.length; }).map(function (l) { return l.map(name).join(", "); }).join("; ") + ". " +
-        arm + name(cap) + (fin(vice) ? ", vice " + name(vice) : "") + ". Bench in order: " +
-        bn.map(function (id, i) { return (i + 1) + " " + name(id); }).join(", ") + (k2.length ? "; keeper " + name(k2[0]) : "") +
-        (x.chip === "bboost" ? " (Bench Boost: all fifteen score; this eleven is the one to set in case the chip is not played)" : x.chip === "freehit" ? " (the Free Hit fifteen, this week only)" : "") + ".";
-    };
 
     // (6) week by week: moves from the in and out lists; free transfers, hits and bank from the replay
     view.weekRows = pl.weeks.filter(function (x) { return isO(x) && fin(x.gw); }).map(function (x) {

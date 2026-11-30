@@ -292,7 +292,7 @@ function main() {
         if (!l || l.ok !== true || !Array.isArray(l.weeks) || l.weeks.length !== plan.weeks.length || l.weeks[0].gw !== first) return null;
         const w0 = l.weeks[0];
         return { gap: l.gap, secs: l.secs, params: l.params, score: score(l.weeks),
-          first: { gw: w0.gw, chip: w0.chip || null, cap: w0.cap, vice: w0.vice, in: w0.in, out: w0.out, hits: w0.hits },
+          first: { gw: w0.gw, chip: w0.chip || null, cap: w0.cap, vice: w0.vice, in: w0.in, out: w0.out, hits: w0.hits, xi: w0.xi, bench: w0.bench, gk2: w0.gk2 },
           chips: l.weeks.filter((w) => w.chip).map((w) => ({ gw: w.gw, chip: w.chip })) };
       };
       const banked = (DATA.classic && Array.isArray(DATA.classic.gws) ? DATA.classic.gws : []).filter((g) => g && g.gw >= month.start && g.gw <= month.stop && g.gw < first);
@@ -322,7 +322,7 @@ function main() {
       });
       horizons.candidates = cand.filter((c) => Array.isArray(c.weeks) && c.weeks.length === plan.weeks.length).map((c) => {
         const w0 = c.weeks[0];
-        return { key: c.key, label: c.label, score: score(c.weeks), first: { gw: w0.gw, chip: w0.chip || null, cap: w0.cap, vice: w0.vice, in: w0.in, out: w0.out, hits: w0.hits },
+        return { key: c.key, label: c.label, score: score(c.weeks), first: { gw: w0.gw, chip: w0.chip || null, cap: w0.cap, vice: w0.vice, in: w0.in, out: w0.out, hits: w0.hits, xi: w0.xi, bench: w0.bench, gk2: w0.gk2 },
           chips: c.weeks.filter((w) => w.chip).map((w) => ({ gw: w.gw, chip: w.chip })) };
       });
       horizons.best = {};
