@@ -21,7 +21,85 @@
   "rmse": 3.187,
   "benchRmse": 3.05,
   "calSd": 0.08,
-  "maxTested": 0.75
+  "maxTested": 0.75,
+  "shrink": {
+   "searched": {
+    "beta0": 0.735,
+    "betaSlope": -0.074,
+    "betaFloor": 0.289,
+    "seBeta0": 0.219,
+    "seBetaSlope": 0.026
+   },
+   "given": {
+    "beta0": 0.702,
+    "betaSlope": -0.087,
+    "betaFloor": 0.289,
+    "seBeta0": 0.192,
+    "seBetaSlope": 0.036
+   }
+  }
+ },
+ "shrink": {
+  "searched": {
+   "what": "one option chosen by a search or on expected points: a plan against holding, a transfer, a wildcard path, an armband, a claim",
+   "fittedOn": "single players rated 2.5+ against each other within each origin and week (the fit of beta0 above)",
+   "beta0": 0.735,
+   "se": 0.2403,
+   "playerWeeks": 4149,
+   "agrees": "calib_result5's swaps chosen as the best of 20 delivered 0.735 (0.39–1.06); calib_result6's EP-chosen options 0.866 (0.665–1.032)"
+  },
+  "given": {
+   "what": "two sides nobody searched against each other: a Draft head-to-head between two rosters as they stand",
+   "fittedOn": "random legal elevens of the same pool against the same eleven with one to five random like-for-like swaps, 1500 pairs per origin and week, seed 20261203",
+   "beta0": 0.702,
+   "se": 0.219,
+   "betaSlope": -0.087,
+   "seSlope": 0.0632,
+   "pairs": 42000,
+   "pairsH0": 10500,
+   "betaByH": [
+    0.697,
+    0.661,
+    0.574,
+    0.281,
+    0.39,
+    0.05,
+    0.712
+   ],
+   "seBetaLine": [
+    0.219,
+    0.224,
+    0.246,
+    0.28,
+    0.324,
+    0.373,
+    0.426
+   ],
+   "scale": "the slope of the actual gap on the RATED gap (expected points), the units src/mc_certainty.js shifts the mean in, as the searched fit is",
+   "simScaleH0": 0.762,
+   "simScaleH0Se": 0.2094,
+   "simScaleNote": "the same pairs one week ahead regressed on the SIMULATED gap instead, the scale the outside measurement used",
+   "searchedVsGiven": "the two classes differ by 0.033 at one week ahead against SEs of about 0.24: this record cannot tell them apart",
+   "floor": "held at the searched fit's floor or above, whichever is higher, beyond the horizons measured",
+   "outside": {
+    "b": 0.89,
+    "ci95": [
+     0.58,
+     1.18
+    ],
+    "se": 0.161,
+    "pairs": "about 79,600 legal-eleven pairs, GW3–12 rebuilt before each deadline (10 weeks)",
+    "asShipped": {
+     "b": 0.908,
+     "ci95": [
+      0.531,
+      1.328
+     ],
+     "weeks": "GW6–12 as committed"
+    },
+    "source": "decision-level calibration analysis of 30 Nov 2026 (calib_result5, section 2); an outside measurement, not rebuilt by this script"
+   }
+  }
  },
  "se": {
   "beta0": 0.2403,
@@ -393,6 +471,7 @@
   "Horizons of four to six weeks rest on three, two and one origins.",
   "The variance components were fitted on the weeks they were tested on; only the one-week check is out of sample.",
   "The pseudo-decisions are single-player swaps, not whole elevens with an armband.",
+  "The edge shrink comes in two classes, searched (single players) and given (whole elevens with random like-for-like swaps, no armband); on this record they differ by less than one SE, and an outside walk-forward measured the given slope at 0.89 (0.58–1.18) on the simulated gap's scale, where this record gives 0.762.",
   "No double or blank gameweek is in the sample."
  ]
 }
