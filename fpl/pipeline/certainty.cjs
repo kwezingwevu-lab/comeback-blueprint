@@ -1,0 +1,350 @@
+#!/usr/bin/env node
+/* pipeline/certainty.cjs — PRE.certainty: how sure each decision is (the manager's asks of 30 Nov 2026: "Attempt to
+   incorporate an element of statistical certainty", "include a statistically grounded measure of certainty and state the
+   assumptions or limitations behind it").
+
+   WHAT IT BUILDS. For every decision on the block, the chance that option a is the better call (p), the range of a's
+   margin over b, and the basis behind both, from src/mc_certainty.js:
+     Classic  c-wc-nowfh, c-wc-now, c-wc-latest, c-wc-never   a Wildcard 1 timing path against the plan of record, to the
+                                                              chip stop (GW19); each with a -season twin to GW38
+              c-armband-<gw>                                  the first planned week's captain against its vice
+              c-moves-<gw>                                    the plan's first-week moves against holding the saved fifteen
+     Draft    d-h2h-<gw>                                      each remaining head-to-head to the re-draft
+              d-signnow-<add>-<drop>, d-claim-<add>-<drop>    each line of the Draft sheet against the roster as it is
+   Each entry belongs to one game and is never added to or compared with the other game's (N3). An entry whose data is
+   absent is kept with ok false and the reason.
+
+   HOW. One engine call per gameweek scores every option of a family on the same scoreline draws (mc_certainty.simFamily,
+   sides in sideKey order), 10,000 draws, seed (20261201 + 7919 x gw). Armbands follow the house rule C1 (c1Arm below, a
+   copy of src/ui.jsx's, which this file must not import). A bench boost week scores all fifteen; a triple captain week
+   sets tc; a free hit week is that week's own fifteen; every hit is -4 sure points. Model error is added once,
+   analytically, from data/certainty_cal.json; players common to both options cancel. GW20-38 exist only as solved totals
+   (PRE.season), so the -season entries add them as a stated normal approximation ("normal-rest").
+
+   BUDGET. The whole stage is meant to finish well inside 60 s. Past 30 s the remaining decisions draw 5,000 times and say so;
+   past 45 s they stop with ok false and why "time".
+
+   DETERMINISTIC. Fixed seeds; two runs give the same output apart from at and ms.
+
+     node pipeline/certainty.cjs --print          a short summary
+     node pipeline/certainty.cjs --out <file>     the JSON (never a tracked file unless you name one)
+   build(opts) returns the object; opts.root is the fpl directory (default: this file's parent's parent). It reads
+   data/mc_data.json, data/plan.json, data/pre.json, state/kwezi.json and data/certainty_cal.json, and writes nothing. */
+"use strict";
+const fs = require("fs"), path = require("path");
+
+const N_DRAWS = 10000, N_SLOW = 5000, SLOW_AT = 30000, STOP_AT = 45000;
+const CAL_FILE = "data/certainty_cal.json";
+const r6 = (x) => Math.round(x * 1e6) / 1e6, r3 = (x) => Math.round(x * 1e3) / 1e3;
+const isO = (v) => !!v && typeof v === "object" && !Array.isArray(v);
+const fin = (v) => typeof v === "number" && isFinite(v);
+
+function load(root, rel) { try { return JSON.parse(fs.readFileSync(path.join(root, rel), "utf8")); } catch (e) { return null; } }
+
+/* C1 rule 2, as src/ui.jsx applies it (copied, not imported; qa/certainty.cjs holds the two bodies byte-equal): the armband
+   goes to the eleven's best unflagged attacker on expected points; the vice is the best other unflagged player. */
+function c1Arm(xi, gw, E) {
+  const isO = function (v) { return !!v && typeof v === "object" && !Array.isArray(v); };
+  if (!Array.isArray(xi) || !isO(E) || !isO(E.P) || typeof E.ep !== "function") return { cap: null, vice: null, ep: function () { return 0; } };
+  const ok = function (id) { return isO(E.P[id]) && E.P[id].st === "a"; };
+  const ep = function (id) { try { const v = Number(E.ep(E.P[id], gw)); return isFinite(v) ? v : 0; } catch (e) { return 0; } };
+  const by = function (a, b) { return ep(b) - ep(a); };
+  const att = xi.filter(function (id) { return ok(id) && (E.P[id].p === 3 || E.P[id].p === 4); }).sort(by);
+  const cap = att.length ? att[0] : (xi.filter(ok).sort(by)[0] || xi.slice().sort(by)[0]);
+  const rest = xi.filter(function (id) { return id !== cap; });
+  const vice = rest.filter(ok).sort(by)[0] || rest.slice().sort(by)[0];
+  return { cap: cap, vice: vice, ep: ep };
+}
+
+/* The limits every entry carries (certainty design section 10), and the ones particular decisions add. */
+const LIMITS = [
+  "Calibrated on one season so far: seven deadlines, GW6 to GW12. Decisions share players, so the effective sample is about seven weeks.",
+  "The model-error constants were fitted on the same weeks they were tested on; only the one-week test was out of sample.",
+  "Model errors are taken as normal, and each player's persistent error as constant over the horizon, which may overstate long ranges.",
+  "The bench and the vice enter through the simulated substitutions only, not the model-error term.",
+  "The plan is assumed followed. Injuries, rotation, doubles and blanks beyond today's flags are not seen."
+];
+
+function calView(F) {
+  const K = isO(F) && isO(F.constants) ? F.constants : {};
+  return {
+    window: isO(F) && typeof F.window === "string" ? F.window : null, origins: isO(F) && fin(F.origins) ? F.origins : null, playerWeeks: isO(F) && fin(F.playerWeeks) ? F.playerWeeks : null,
+    beta0: K.beta0, betaSlope: K.betaSlope, betaFloor: K.betaFloor, seBeta0: K.seBeta0, seBetaSlope: K.seBetaSlope,
+    TP: K.TP, TW: K.TW, PP: K.PP, W0: K.W0, W1: K.W1, poolMin: K.poolMin,
+    k: K.k, kSe: K.kSe, rmse: K.rmse, benchRmse: K.benchRmse, calSd: K.calSd, maxTested: K.maxTested,
+    reliability: isO(F) && Array.isArray(F.reliability) ? F.reliability : [],
+    coverage80: isO(F) && isO(F.coverage80) ? F.coverage80 : null,
+    commits: isO(F) && isO(F.commits) ? Object.keys(F.commits).sort((a, b) => a - b).map((g) => F.commits[g]) : []
+  };
+}
+
+function build(opts) {
+  opts = opts || {};
+  const root = opts.root || path.join(__dirname, "..");
+  const now = typeof opts.now === "function" ? opts.now : Date.now;
+  const t0 = now();
+  let C; try { C = opts.C || require(path.join(root, "src", "mc_certainty.js")); } catch (e) { C = require(path.join(__dirname, "..", "src", "mc_certainty.js")); }
+  const IN = isO(opts.inputs) ? opts.inputs : {};
+  const get = (k, rel) => (k in IN ? IN[k] : load(root, rel));
+  const MC = get("MC", "data/mc_data.json"), PLAN = get("PLAN", "data/plan.json"), PRE = get("PRE", "data/pre.json"), STATE = get("STATE", "state/kwezi.json"), CALF = get("CAL", CAL_FILE);
+  const nBase = fin(opts.n) && opts.n >= 2 ? Math.floor(opts.n) : N_DRAWS, base = fin(opts.seed) ? opts.seed >>> 0 : C.BASE_SEED;
+  const cal = calView(CALF), K = isO(CALF) && isO(CALF.constants) ? CALF.constants : null;
+  const out = { at: new Date().toISOString(), hash: isO(PLAN) && typeof PLAN.hash === "string" ? PLAN.hash : null, n: nBase, seed: base, ms: 0, cal, scale: C.SCALE.slice(), entries: {} };
+  const E_ = out.entries;
+  const basis0 = (weeks, n) => ({ n: n || 0, weeks: weeks || [], seed: base, differing: 0, approx: [], limits: LIMITS.slice() });
+  const fail = (id, game, kind, a, b, why, weeks) => {
+    E_[id] = { ok: false, game, kind, a: a || null, b: b || null, favours: null, p: null, pRaw: null, word: null, beyondRecord: null,
+      mean: null, meanSim: null, meanEp: null, p10: null, p50: null, p90: null, sd: null, sdSim: null, sdModel: null, mcSe: null, basis: basis0(weeks, 0), why: String(why) };
+  };
+  const finish = () => { out.ms = Math.max(0, now() - t0); return out; };
+  const fixedIds = ["c-wc-nowfh", "c-wc-nowfh-season", "c-wc-now", "c-wc-now-season", "c-wc-latest", "c-wc-latest-season", "c-wc-never", "c-wc-never-season"];
+
+  // the engine and the constants, or every entry says why not
+  let E = null, why0 = null;
+  if (!K || !C.calOk(K)) why0 = "no calibration constants (" + CAL_FILE + ")";
+  else if (!isO(MC) || !isO(MC.gw) || !fin(MC.gw.next) || !Array.isArray(MC.players)) why0 = "no engine data (data/mc_data.json)";
+  else { try { E = (opts.MCE || require(path.join(root, "src", "mc_engine.js"))).create(MC); } catch (e) { why0 = "the engine did not load: " + String(e && e.message || e); } }
+  if (why0) { fixedIds.forEach((id) => fail(id, "classic", "wildcard-timing", null, null, why0)); return finish(); }
+  const next = MC.gw.next, P = E.P;
+  const preOk = isO(PRE) && out.hash !== null && PRE.hash === out.hash;
+  const preWhy = !isO(PRE) ? "no data/pre.json" : "data/pre.json was computed on other data (" + PRE.hash + ", the plan " + out.hash + ")";
+
+  // the clock: past SLOW_AT draw less, past STOP_AT stop
+  const budget = () => { const el = now() - t0; return el > STOP_AT ? { stop: true } : { stop: false, n: el > SLOW_AT ? Math.min(N_SLOW, nBase) : nBase }; };
+
+  const mbarCache = {};
+  const mbar = (g) => { if (!(g in mbarCache)) { let s = 0, c = 0; Object.keys(P).forEach((id) => { const e = E.ep(P[id], g); if (e >= K.poolMin) { s += e; c++; } }); mbarCache[g] = c ? s / c : 0; } return mbarCache[g]; };
+  const descr = (g, A, B) => {
+    const w = C.weights(A, B), ep = {}, nf = {}, team = {}; let epd = 0;
+    Object.keys(w).forEach((id) => { const p = P[id]; ep[id] = E.ep(p, g); nf[id] = E.fx(p.t, g).length; team[id] = p.t; epd += w[id] * ep[id]; });
+    return { d: { h: g - next, w, ep, nf, team, mbar: mbar(g) }, epd, w };
+  };
+  const nm = (id) => (P[id] ? P[id].n : String(id));
+
+  /* One family: sides[g][name] per week; one engine call per week. Returns { n, S: {g: {name: Float64Array}} } or why. */
+  const runFamily = (sidesByWeek) => {
+    const B = budget(); if (B.stop) return { why: "time" };
+    const S = {};
+    for (const g of Object.keys(sidesByWeek).map(Number).sort((a, b) => a - b)) {
+      const names = Object.keys(sidesByWeek[g]), r = C.simFamily(E, g, names.map((k) => sidesByWeek[g][k]), B.n, C.seedFor(g, base));
+      if (!r.ok) return { why: r.why };
+      S[g] = {}; names.forEach((k, i) => { S[g][k] = r.scores[i]; });
+    }
+    return { n: B.n, S };
+  };
+
+  /* One entry from a family: a against b over the weeks gws, with each week's sides and sure points. */
+  const entry = (id, meta, fam, gws, sideOf, sureOf, extra) => {
+    try {
+      if (fam.why) return fail(id, meta.game, meta.kind, meta.a, meta.b, fam.why, gws);
+      const n = fam.n, D = new Float64Array(n), weeks = []; let sure = 0, epDiff = 0; const diff = new Set();
+      for (const g of gws) {
+        const A = sideOf(g, "a"), B = sideOf(g, "b"), SA = fam.S[g][meta.ka], SB = fam.S[g][meta.kb];
+        for (let i = 0; i < n; i++) D[i] += SA[i] - SB[i];
+        const ds = descr(g, A, B); weeks.push(ds.d); epDiff += ds.epd; Object.keys(ds.w).forEach((k) => { if (ds.d.nf[k] > 0) diff.add(k); });
+        sure += sureOf(g, "a") - sureOf(g, "b");
+      }
+      const spec = Object.assign({ D, sure, weeks, cal: K, epDiff, nWeeks: gws.length }, extra && extra.spec ? extra.spec(D, sure, weeks, epDiff) : {});
+      const r = (extra && extra.compareTotals ? C.compareTotals : C.compare)(spec);
+      if (!r.ok) return fail(id, meta.game, meta.kind, meta.a, meta.b, r.why, gws);
+      const approx = r.approx.slice(); (meta.approx || []).forEach((x) => { if (approx.indexOf(x) < 0) approx.push(x); });
+      const limits = LIMITS.concat(meta.limits || []);
+      const hs = gws.map((g) => g - next);
+      if (hs.some((h) => h >= 4)) limits.push("Horizons of four to six weeks rest on three, two and one origins of the record.");
+      if (hs.some((h) => h > K.maxH)) limits.push("GW" + (next + K.maxH + 1) + " onward is further ahead than anything measured; the slope is held at its floor (" + K.betaFloor + ").");
+      if (n < nBase) limits.push("Drawn " + n + " times, not " + nBase + ": the stage ran past its time.");
+      if (r.beyondRecord) limits.push("A chance this far from even is beyond anything the record has tested (about " + Math.round(K.maxTested * 100) + "%).");
+      const allW = extra && extra.weeksShown ? extra.weeksShown : gws;
+      E_[id] = { ok: true, game: meta.game, kind: meta.kind, a: meta.a, b: meta.b, favours: r.favours, p: r6(r.p), pRaw: r6(r.pRaw), word: r.word, beyondRecord: r.beyondRecord,
+        mean: r3(r.mean), meanSim: r3(r.meanSim), meanEp: r.meanEp === null ? null : r3(r.meanEp), p10: r3(r.p10), p50: r3(r.p50), p90: r3(r.p90),
+        sd: r3(r.sd), sdSim: r3(r.sdSim), sdModel: r3(r.sdModel), mcSe: r6(r.mcSe),
+        basis: { n, weeks: allW, seed: base, differing: diff.size, approx, limits } };
+      return E_[id];
+    } catch (e) { return fail(id, meta.game, meta.kind, meta.a, meta.b, "failed: " + String(e && e.message || e), gws); }
+  };
+
+  /* ───────── Classic ───────── */
+  const weeks0 = isO(PLAN) && isO(PLAN.plan) && Array.isArray(PLAN.plan.weeks) ? PLAN.plan.weeks : [];
+  const FX = isO(PLAN) && isO(PLAN.plan) && isO(PLAN.plan.fixedWeek) && fin(PLAN.plan.fixedWeek.gw) ? PLAN.plan.fixedWeek : null;
+  const fixedWk = (g) => !!FX && g >= FX.gw && g <= (fin(FX.lastGw) ? FX.lastGw : FX.gw);
+  const known = (id) => fin(id) && isO(P[id]);
+  /* A planned week as the side it fields: the bench boost scores all fifteen (armband on the best eleven of them, as the
+     Plan tab prints it), the triple captain sets tc, every other week its eleven, bench and second keeper; the armband
+     through C1 unless the manager fixed the week himself. */
+  const pathSide = (w) => {
+    if (!isO(w) || !fin(w.gw) || !Array.isArray(w.xi) || w.xi.length !== 11 || !w.xi.every(known)) return null;
+    const bench = Array.isArray(w.bench) ? w.bench : []; if (!bench.every(known)) return null;
+    const gk2 = known(w.gk2) ? w.gk2 : null, hits = fin(w.hits) ? w.hits : 0;
+    let cap = w.cap, vice = w.vice;
+    if (w.chip === "bboost") {
+      const all = w.xi.concat(bench, gk2 !== null ? [gk2] : []);
+      if (!fixedWk(w.gw)) { const b = E.bestXI(all.map((i) => P[i]), w.gw), eleven = b && b.xi.length === 11 ? b.xi.map((p) => p.id) : w.xi; const a = c1Arm(eleven, w.gw, E); cap = a.cap; vice = a.vice; }
+      if (!known(cap)) return null;
+      return { side: { xi: all.map((i) => P[i]), bench: [], benchGk: null, captain: P[cap], vice: known(vice) ? P[vice] : null, tc: false }, sure: -4 * hits };
+    }
+    if (!fixedWk(w.gw)) { const a = c1Arm(w.xi, w.gw, E); cap = a.cap; vice = a.vice; }
+    if (!known(cap)) return null;
+    return { side: { xi: w.xi.map((i) => P[i]), bench: bench.map((i) => P[i]), benchGk: gk2 !== null ? P[gk2] : null, captain: P[cap], vice: known(vice) ? P[vice] : null, tc: w.chip === "3xc" }, sure: -4 * hits };
+  };
+  const T = isO(PLAN) && isO(PLAN.timing) ? PLAN.timing : {};
+  const wcGw = (p) => { const w = (p.weeks || []).find((x) => x.chip === "wildcard"); return w ? w.gw : null; };
+  const fhHeld = (p) => !(p.weeks || []).some((x) => x.chip === "freehit");
+  const PATHS = [
+    { key: "nowFh", id: "c-wc-nowfh", season: "nowfh" },
+    { key: "now", id: "c-wc-now", season: "solver" },
+    { key: "latest", id: "c-wc-latest", season: "latest" },
+    { key: "never", id: "c-wc-never", season: "never" }
+  ];
+  const labelOf = (k, p) => {
+    const g = wcGw(p), held = fhHeld(p) ? ", free hit held" : "";
+    if (g === null) return "no Wildcard 1 before GW" + (E.CFG.classicEnd + 1);
+    return "Wildcard 1 " + (g === next ? "now" : "GW" + g) + (k === "nowFh" ? "" : held);
+  };
+  const planLabel = "the plan of record";
+  const gwsPlan = weeks0.map((w) => w.gw);
+  const planSides = {}; let planWhy = null;
+  if (!weeks0.length) planWhy = "no plan of record (data/plan.json)";
+  else weeks0.forEach((w) => { const s = pathSide(w); if (!s) planWhy = planWhy || "the plan's GW" + w.gw + " side is not a legal side"; else planSides[w.gw] = s; });
+
+  // the wildcard family: every path and the plan, one engine call per week
+  const famSides = {}, pathOk = {};
+  if (!planWhy) {
+    gwsPlan.forEach((g) => { famSides[g] = { plan: planSides[g].side }; });
+    PATHS.forEach((q) => {
+      const p = T[q.key];
+      if (!isO(p) || !Array.isArray(p.weeks)) { pathOk[q.key] = { why: "the plan carries no timing." + q.key + " path" }; return; }
+      if (p.weeks.map((w) => w.gw).join() !== gwsPlan.join()) { pathOk[q.key] = { why: "timing." + q.key + " does not run over the plan's weeks" }; return; }
+      const ss = {}; let bad = null;
+      p.weeks.forEach((w) => { const s = pathSide(w); if (!s) bad = bad || "timing." + q.key + " GW" + w.gw + " is not a legal side"; else ss[w.gw] = s; });
+      if (bad) { pathOk[q.key] = { why: bad }; return; }
+      pathOk[q.key] = { ss, label: labelOf(q.key, p), total: p.total };
+      gwsPlan.forEach((g) => { famSides[g][q.key] = ss[g].side; });
+    });
+  }
+  const fam = planWhy ? { why: planWhy } : runFamily(famSides);
+  const SEASON = preOk && isO(PRE.season) && isO(PRE.season.paths) ? PRE.season : null;
+  PATHS.forEach((q) => {
+    const po = pathOk[q.key] || {}, a = po.label || null;
+    if (planWhy || po.why) { fail(q.id, "classic", "wildcard-timing", a, planLabel, planWhy || po.why, gwsPlan); fail(q.id + "-season", "classic", "wildcard-timing", a, planLabel, planWhy || po.why, gwsPlan); return; }
+    const meta = { game: "classic", kind: "wildcard-timing", a, b: planLabel, ka: q.key, kb: "plan",
+      limits: ["Both paths are scored as fixed line-ups with no re-optimisation as news arrives; the worth of holding the wildcard to react to injuries is not priced."] };
+    const sideOf = (g, s) => (s === "a" ? po.ss[g].side : planSides[g].side), sureOf = (g, s) => (s === "a" ? po.ss[g].sure : planSides[g].sure);
+    const win = entry(q.id, meta, fam, gwsPlan, sideOf, sureOf);
+    // to GW38: the window's draws plus the solved totals of GW20-38 as a normal approximation
+    const sid = q.id + "-season";
+    if (!SEASON) return fail(sid, "classic", "wildcard-timing", a, planLabel, preOk ? "data/pre.json carries no season paths" : preWhy, gwsPlan);
+    const SA = SEASON.paths[q.season], SB = SEASON.paths.plan;
+    if (!isO(SA) || !isO(SB)) return fail(sid, "classic", "wildcard-timing", a, planLabel, "the season view carries no " + q.season + " path", gwsPlan);
+    if (!(fin(SA.window) && fin(SB.window) && Math.abs(SA.window - po.total) <= 0.01 && Math.abs(SB.window - PLAN.plan.total) <= 0.01))
+      return fail(sid, "classic", "wildcard-timing", a, planLabel, "the season path " + q.season + " is not this path (window " + SA.window + " against " + po.total + ")", gwsPlan);
+    if (!win || !win.ok) return fail(sid, "classic", "wildcard-timing", a, planLabel, fam.why === "time" ? "time" : "the window to GW" + gwsPlan[gwsPlan.length - 1] + " did not compute", gwsPlan);
+    const from = SEASON.from, to = SEASON.to, restW = []; for (let g = from; g <= to; g++) restW.push(g);
+    const sdWeek = win.sd / Math.sqrt(gwsPlan.length);
+    entry(sid, Object.assign({}, meta, { limits: meta.limits.concat([
+      "GW" + from + " to GW" + to + " exist only as solved totals: a normal approximation with the weekly spread of the window, weeks independent, the two paths taken to stay as different as they are to GW" + gwsPlan[gwsPlan.length - 1] + " (cautious: it pulls towards 50%).",
+      "The rest-of-season gap (" + r3(SA.rest - SB.rest) + " points) is credited at the slope's floor; the solves' own tolerances (" + SA.tol + " and " + SB.tol + ") are in its spread."]) }),
+      fam, gwsPlan, sideOf, sureOf, { compareTotals: true, weeksShown: gwsPlan.concat(restW),
+        spec: () => ({ rest: { dRest: SA.rest - SB.rest, nRest: to - from + 1, tolA: fin(SA.tol) ? SA.tol : 0, tolB: fin(SB.tol) ? SB.tol : 0, sdWeek } }) });
+  });
+
+  // the first planned week: the armband (captain against the vice) and the moves (against holding the saved fifteen)
+  const w0 = weeks0[0], g0 = w0 ? w0.gw : next;
+  const s0 = !planWhy && w0 ? planSides[w0.gw] : null;
+  if (!s0) { fail("c-armband-" + g0, "classic", "armband", null, null, planWhy || "no first planned week", [g0]); }
+  else {
+    const A = s0.side, cap = A.captain, vice = A.vice;
+    if (!cap || !vice || cap.id === vice.id) fail("c-armband-" + g0, "classic", "armband", cap ? cap.n + " captain" : null, null, "no vice to set against the captain", [g0]);
+    else {
+      const Bs = Object.assign({}, A, { captain: vice, vice: cap });
+      const famA = runFamily({ [g0]: { a: A, b: Bs } });
+      entry("c-armband-" + g0, { game: "classic", kind: "armband", a: cap.n + " captain", b: vice.n + " captain", ka: "a", kb: "b",
+        limits: ["The record tested single-player swaps, not a whole eleven with an armband; only the armband differs here, so everything else cancels."] },
+        famA, [g0], (g, s) => (s === "a" ? A : Bs), () => 0);
+    }
+  }
+  const squadIds = isO(STATE) && Array.isArray(STATE.squad) ? STATE.squad.map((x) => (isO(x) ? x.id : x)) : null;
+  if (!s0) fail("c-moves-" + g0, "classic", "moves", null, "holding the saved fifteen", planWhy || "no first planned week", [g0]);
+  else if (!squadIds || squadIds.length !== 15 || !squadIds.every(known)) fail("c-moves-" + g0, "classic", "moves", null, "holding the saved fifteen", "no saved fifteen (state/kwezi.json)", [g0]);
+  else {
+    const b = E.bestXI(squadIds.map((i) => P[i]), g0);
+    if (!b || b.xi.length !== 11) fail("c-moves-" + g0, "classic", "moves", null, "holding the saved fifteen", "the saved fifteen has no legal eleven", [g0]);
+    else {
+      const arm = c1Arm(b.xi.map((p) => p.id), g0, E);
+      const H = { xi: b.xi, bench: b.bench, benchGk: b.benchGk, captain: P[arm.cap], vice: known(arm.vice) ? P[arm.vice] : null, tc: false };
+      const nIn = Array.isArray(w0.in) ? w0.in.length : 0, hitsN = fin(w0.hits) ? w0.hits : 0;
+      const a = w0.chip === "wildcard" || w0.chip === "freehit" ? "the plan's GW" + g0 + " fifteen" : "the plan's " + nIn + " move" + (nIn === 1 ? "" : "s") + (hitsN ? " (" + hitsN + " hit" + (hitsN === 1 ? "" : "s") + ")" : "");
+      const famM = runFamily({ [g0]: { a: s0.side, b: H } });
+      entry("c-moves-" + g0, { game: "classic", kind: "moves", a, b: "holding the saved fifteen", ka: "a", kb: "b", approx: ["bestXI-sides"],
+        limits: ["One gameweek only: the worth of banking the transfers instead is not priced.", "The held fifteen fields its best eleven on expected points, armband by C1."] },
+        famM, [g0], (g, s) => (s === "a" ? s0.side : H), (g, s) => (s === "a" ? s0.sure : 0));
+    }
+  }
+
+  /* ───────── Draft (never added to or compared with Classic, N3) ───────── */
+  const DR = isO(MC.draft) ? MC.draft : null, me = DR ? DR.me : null, dEnd = E.CFG.draftEnd;
+  const roster = me ? E.draftRoster() : [];
+  if (!DR || !me || roster.length < 11) fail("d-h2h-" + next, "draft", "h2h", me || null, null, "no Draft roster in data/mc_data.json", [next]);
+  else {
+    const games = (DR.matches || []).filter((m) => isO(m) && !m.fin && fin(m.gw) && m.gw >= next && m.gw <= dEnd && (m.a === me || m.b === me)).sort((x, y) => x.gw - y.gw);
+    games.forEach((m) => {
+      const id = "d-h2h-" + m.gw, opp = m.a === me ? m.b : m.a;
+      const mine = E.sideFromRoster(roster, m.gw), theirs = E.sideFromRoster(E.draftRoster(opp), m.gw);
+      if (!mine || !theirs) return fail(id, "draft", "h2h", me, opp, "no legal eleven for one of the two rosters", [m.gw]);
+      const famH = runFamily({ [m.gw]: { a: mine, b: theirs } });
+      let drawShare = null;
+      if (!famH.why) { const A = famH.S[m.gw].a, B = famH.S[m.gw].b; let t = 0; for (let i = 0; i < A.length; i++) if (A[i] === B[i]) t++; drawShare = t / A.length; }
+      entry(id, { game: "draft", kind: "h2h", a: me, b: opp, ka: "a", kb: "b", approx: ["bestXI-sides"],
+        limits: ["Both elevens are the best eleven of each roster as it stands today; the real picks publish at the deadline, and rosters change before later weeks.",
+          "A drawn match counts as half a win" + (drawShare === null ? "." : " (drawn on " + Math.round(drawShare * 1000) / 10 + "% of draws).")] },
+        famH, [m.gw], (g, s) => (s === "a" ? mine : theirs), () => 0);
+    });
+    if (!games.length) fail("d-h2h-" + next, "draft", "h2h", me, null, "no head-to-head left before the re-draft (GW" + dEnd + ")", [next]);
+    // the Draft sheet's lines, each against the roster as it is
+    const CL = preOk && isO(PRE.claims) && PRE.claims.game === "draft" ? PRE.claims : null;
+    const lines = [];
+    if (CL) {
+      (Array.isArray(CL.now) ? CL.now : []).forEach((l) => lines.push({ pre: "d-signnow-", l, from: next }));
+      const NX = isO(CL.next) ? CL.next : null;
+      (NX && Array.isArray(NX.claims) ? NX.claims : []).forEach((l) => lines.push({ pre: "d-claim-", l, from: fin(NX.gw) ? NX.gw : next + 1 }));
+    }
+    const rIds = new Set(roster.map((p) => p.id));
+    const valid = lines.filter((x) => {
+      const l = x.l, id = x.pre + (isO(l) ? l.add + "-" + l.drop : "?");
+      if (!isO(l) || !known(l.add) || !known(l.drop)) { fail(id, "draft", x.pre === "d-claim-" ? "claim" : "sign-now", null, null, "the line names a player the block does not carry", []); return false; }
+      if (!rIds.has(l.drop) || rIds.has(l.add) || P[l.add].p !== P[l.drop].p) { fail(id, "draft", x.pre === "d-claim-" ? "claim" : "sign-now", nm(l.add) + " for " + nm(l.drop), "the roster as it is", "the line is not a like-for-like swap on today's roster", []); return false; }
+      if (x.from > dEnd) { fail(id, "draft", x.pre === "d-claim-" ? "claim" : "sign-now", nm(l.add) + " for " + nm(l.drop), "the roster as it is", "the line lands after the re-draft", []); return false; }
+      return true;
+    });
+    if (valid.length) {
+      const g1 = Math.min.apply(null, valid.map((x) => x.from)), sides = {}, trials = valid.map((x) => roster.filter((p) => p.id !== x.l.drop).concat([P[x.l.add]]));
+      const side = (sq, g) => { const b = E.bestXI(sq, g); return b ? { xi: b.xi, bench: b.bench, benchGk: b.benchGk } : null; };
+      let bad = null;
+      for (let g = g1; g <= dEnd; g++) { sides[g] = { asis: side(roster, g) }; valid.forEach((x, i) => { if (g >= x.from) sides[g]["L" + i] = side(trials[i], g); }); Object.keys(sides[g]).forEach((k) => { if (!sides[g][k]) bad = "no legal eleven in GW" + g; }); }
+      const famS = bad ? { why: bad } : runFamily(sides);
+      valid.forEach((x, i) => {
+        const gws = []; for (let g = x.from; g <= dEnd; g++) gws.push(g);
+        const claim = x.pre === "d-claim-";
+        entry(x.pre + x.l.add + "-" + x.l.drop, { game: "draft", kind: claim ? "claim" : "sign-now", a: nm(x.l.add) + " for " + nm(x.l.drop), b: "the roster as it is", ka: "L" + i, kb: "asis", approx: ["bestXI-sides"],
+          limits: (claim ? ["Not conditioned on the claim landing: it compares the roster with the claim against the roster as it is, from GW" + x.from + "."] : [])
+            .concat(["Each line is judged alone on today's roster, to the re-draft (GW" + dEnd + "); rosters are held as they are today."]) },
+          famS, gws, (g, s) => sides[g][s === "a" ? "L" + i : "asis"], () => 0);
+      });
+    }
+  }
+  return finish();
+}
+
+module.exports = { build, c1Arm, LIMITS, N_DRAWS };
+
+if (require.main === module) {
+  const args = process.argv.slice(2), at = (k) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : null; };
+  if (args.includes("--write")) { console.error("certainty.cjs writes no tracked file: pipeline/precompute.cjs folds build() into data/pre.json. Use --out <file>."); process.exit(2); }
+  const R = build();
+  const o = at("--out"); if (o) fs.writeFileSync(o, JSON.stringify(R, null, 1) + "\n");
+  if (args.includes("--print") || !o) {
+    const C = require(path.join(__dirname, "..", "src", "mc_certainty.js"));
+    console.log("certainty · hash " + R.hash + " · " + Object.keys(R.entries).length + " entries · " + R.ms + " ms · n " + R.n + " · seed " + R.seed);
+    Object.keys(R.entries).forEach((id) => { const e = R.entries[id];
+      console.log("  " + id + " [" + e.game + "] " + (e.ok ? "p " + e.p.toFixed(3) + " (raw " + e.pRaw.toFixed(3) + ", " + e.word + ") mean " + e.mean + " · 80% " + e.p10 + " to " + e.p90 + " · mcSe " + e.mcSe + " · " + C.fmtLine(e) : "not computed: " + e.why)); });
+  }
+}
