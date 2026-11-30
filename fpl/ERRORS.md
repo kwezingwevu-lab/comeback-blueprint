@@ -2567,3 +2567,46 @@ TEST: components:
   - components 429/429 on the 27 Nov block;
   - components 445/445 and plan_legality 67/67 on the 30 Nov 12:02Z block (plan.cjs re-folded);
   - the 390px screenshots of the week table and the horizons were read by eye.
+
+### E-222 · v110 · closed · a defender could wear the plan's armband, and the as-is eleven ranked on another model than the plan's
+CAUSE: the read-only audit of 30 Nov 2026 (workflow wf_ecaaa400-0b9) recomputed every week's eleven, armband and bench order in both games. Four auditors produced seven findings, and each finding went to two skeptics. Two survived both skeptics:
+- **The armband (CLS-NOW-2).** solve.classic sets the armband on the eleven's highest expected points in any position. In GW19 it named Gabriel, a defender (6.578), over Isak (6.562). C1 rule 2 is a hard gate (master prompt, rule 4): attackers only, never a flagged player. With the vice fallback counted, Isak is worth +0.32. The same armband stood in the plan of record, in timing.now and in the GW19 free-hit list.
+- **The as-is eleven (CLS-NOW-1).** asIsClassic ranked the fifteen on engine.js xp1, while the plan ranks on the ported engine. So the Squad tab started Verbruggen and the Plan tab started Kinsky from the same two players, about 0.84 lost on the plan's points.
+- **Refuted (under the 0.05 threshold, or cosmetic):**
+  - the plan-wcnow strings put the keeper first (now last anyway, for consistency);
+  - the as-is benches ran in position blocks (now in points order);
+  - the 12:02Z block had no nowFh (a coverage note).
+- **Confirmed as optimal:** every other eleven in both games. The audit also confirmed expected-points order as the bench rule. An exact auto-sub enumeration finds ordering by points-if-he-plays better by 0.001 and 0.004 in two Classic weeks, under the threshold.
+CAUGHT: 30 Nov 2026, about 14:20–14:45Z, by the audit, before anything shipped.
+RULE:
+- **The armband gate.** `c1Arm` gives the armband to the eleven's best unflagged MID or FWD on that week's points, and the vice to the best other unflagged player. As the app makes `mc`, `c1PlanArmbands` puts every planned week of every path through it once: plan, noWildcard, undecayed, timing.*, the free-hit best, horizon candidates and the free-hit list.
+  - Where the armband moves, the week keeps `c1 = {from, give}`, and its line says "The armband stays off X (house rule …), N less on paper".
+  - The solver's figures stay as solved, and solve.classic is untouched. A fixed week is the manager's own.
+- **One lineup builder.** `weekLineup` (the Bench Boost week's best eleven, plus the gate) is shared by the week lines, the week table's captain column and plan-wcnow, with the keeper last.
+- **The as-is elevens** rank on the plan's engine (`asIsMc`), with engine.js as the fallback. CLAUDE.md N2b is restated to match.
+- **The first-paint word gate.** With plan-wcnow leading, the held-free-hit season line (plan-season) moved behind the reveal `pl-season-held`, keeping the Plan tab's first paint under the 500-word gate: 530 words on the fresh block before the move.
+TEST: components.
+- **E-222 rules, each with its mutation:**
+  - every planned week's armband is C1's, and a moved one keeps the solver's pick; mutation: a defender's armband in the raw plan is moved and noted;
+  - the week line's armband and vice are C1's; mutation: a line putting the armband on the best defender;
+  - the Classic as-is eleven is the best legal eleven on the plan's points, with the bench in order and C1's armband; mutations: the engine.js eleven, and a worse starter;
+  - the Squad tab prints that eleven;
+  - the Draft as-is eleven is the best on the plan's points, with the keeper last.
+- **Restated (E-193):**
+  - E-221's armband check (previously the eleven's top points, now C1's), with its fixed-week mutation judged against the real block;
+  - first-sight-season (the line shows on first paint, or behind its reveal under plan-wcnow).
+- **Counts:** components 462/462 and smoke 73/73 on the 27 Nov block. On the 30 Nov dry-run block (pre-waiver live data, the chain re-run with E-223): components 472/472, smoke 73/73, plan_legality 76/76.
+
+### E-223 · v110 · closed · the Wildcard 1 now comparison would have dropped out of tonight's build on a 0.01 rounding difference
+CAUSE: the dry run of pipeline/fullchain.sh (30 Nov, about 14:30Z, on live pre-waiver data) ended with every stage at exit 0. plan.cjs still left timing.nowFh out: "it was built on another timing.now than this file's".
+- free_hit.py recorded the base total as the sum of the rounded weeks (468.32). solve.classic's own total rounds the unrounded sum (468.33). plan.cjs's fold check, within 0.005, refused on the 0.01.
+- The default (latest) base passes, because latest_wildcard.py's total is that sum already.
+- Without the dry run, v38 would have shipped without the Wildcard 1 now panel and without the fifth season path, and no suite would have gone red.
+CAUGHT: 30 Nov 2026, about 14:40Z, by rehearsing tonight's chain.
+RULE:
+- free_hit.py records the base plan's own total (`LT["total"]`), falling back to the sum.
+- Re-run on the dry-run copy, the fold reads "Wildcard 1 now with the free hit folded as timing.nowFh (WC GW13, FH GW14, BB GW16, 472.66)".
+- season.py then solves five paths: nowfh 1719.37 to GW38 against the plan's 1711.21 on that pre-waiver data.
+- The default base is unchanged. The other run-to-run differences are the re-solves landing elsewhere inside their proven gaps.
+- **Rehearse the night's chain whenever the chain changes.** A stage that exits 0 can still leave a fold out; read plan.log's fold lines.
+TEST: plan_legality nowFhVerdict passes 76/76 on the dry-run block with the fold present. The routine (retests/ROUTINE_30NOV_EVENING.md, step 3) checks that data/pre.json carries five season paths.

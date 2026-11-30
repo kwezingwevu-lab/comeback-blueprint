@@ -167,7 +167,8 @@ let MCP = null;
 let BUILT_SETTLED = false;
 try { if (MCB.MC && MCB.MC.draft && MCB.MC.draft.waiversProcessed) { BUILT_SETTLED = true; MCB.MC.draft.waiversProcessed = false; } } catch (e) { /* the block check below reports it */ }
 if (BUILT_SETTLED) console.log("# the shipped block is baked after this week's waivers; rendering the pre-settle phase from it, the settled phase by moving the data");
-try { MCP = { MC: MCB.MC, PLAN: MCB.PLAN, PRE: MCB.PRE, E: MCB.MCEngine.create(MCB.MC) }; } catch (e) { MCP = null; }
+/* E-222: the app's plan passes C1 rule 2's armband gate once as it loads (c1PlanArmbands); the suite reads the same plan. */
+try { const E0 = MCB.MCEngine.create(MCB.MC); MCP = { MC: MCB.MC, PLAN: F("c1PlanArmbands")(MCB.PLAN, E0), PRE: MCB.PRE, E: E0 }; } catch (e) { MCP = null; }
 /* E-203 (21 Nov 2026): after the week's waiver run the build writes a two-part Draft sheet (PRE.claims.phase "free": now
    and next). MCP_SETTLED is the same block with waivers processed and that sheet: the shipped PRE when it is already
    two-part, else one built here with the same builder on the flipped copy, so the settled panels are reached whichever
@@ -1241,11 +1242,13 @@ console.log("--- v110 D2 · the Classic plan panel ---");
       return best;
     };
     const inOrd = function (t, xs) { let at = -1; return xs.every(function (x) { const k = t.indexOf(x, at + 1); if (k < 0) return false; at = k; return true; }); };
-    const weekRule = function (plan) {
+    const weekRule = function (plan, tamper, judgeBy) {   // judgeBy: the block the lines are judged against (default: the one rendered)
       const r = tryRender("TabPlan", props({ mc: mcWith(plan), ui: { mode: "full", tab: "plan", open: {}, reveals: { "pl-week": true } } }));
       if (!r.ok) return ["render threw " + (r.err && r.err.message)];
-      const lines = []; let k = -1;
+      let lines = []; let k = -1;
       while ((k = r.html.indexOf('data-testid="plan-week-xi"', k + 1)) >= 0) lines.push(plain(r.html.slice(r.html.lastIndexOf("<", k), r.html.indexOf("</div>", k))));
+      if (typeof tamper === "function") lines = tamper(lines);
+      const rendered = plan; plan = judgeBy || plan;
       const bad = [];
       if (lines.length !== plan.plan.weeks.length) bad.push(lines.length + " eleven lines for " + plan.plan.weeks.length + " weeks");
       const FX = plan.plan.fixedWeek && isFinite(plan.plan.fixedWeek.gw) ? plan.plan.fixedWeek : null;
@@ -1267,16 +1270,21 @@ console.log("--- v110 D2 · the Classic plan panel ---");
         const order = x.chip === "bboost" && !fixed ? benchShown.slice().sort(function (a, b) { return epW(b, x.gw) - epW(a, x.gw); }) : x.bench;
         const want = order.map(function (id, i) { return (i + 1) + " " + nm(id); }).concat(gkShown.length ? ["keeper " + nm(gkShown[0])] : []);
         if (!inOrd(bt, want)) bad.push("GW" + x.gw + " bench order is not " + want.join(", "));
-        const capId = x.chip === "bboost" && !fixed ? shown.slice().sort(function (a, b) { return epW(b, x.gw) - epW(a, x.gw); })[0] : x.cap;
+        // E-222: the armband is C1 rule 2's, recomputed here: the printed eleven's best unflagged attacker (MID or FWD) on this
+        // week's points, the vice the best other unflagged player; a week he fixed keeps his own
+        const okP = function (id) { return EN.P[id] && EN.P[id].st === "a"; }, byEp = function (a, b) { return epW(b, x.gw) - epW(a, x.gw); };
+        const att = shown.filter(function (id) { return okP(id) && (EN.P[id].p === 3 || EN.P[id].p === 4); }).sort(byEp);
+        const capId = fixed ? x.cap : (att[0] != null ? att[0] : shown.filter(okP).sort(byEp)[0]);
+        const viceId = fixed ? x.vice : shown.filter(function (id) { return id !== capId && okP(id); }).sort(byEp)[0];
         if (t.indexOf((x.chip === "3xc" ? "Triple Captain " : "Captain ") + nm(capId)) < 0) bad.push("GW" + x.gw + " armband is not " + nm(capId));
+        if (viceId != null && t.indexOf("vice " + nm(viceId)) < 0) bad.push("GW" + x.gw + " vice is not " + nm(viceId));
+        if (!fixed && EN.P[capId] && EN.P[capId].p <= 2 && att.length) bad.push("GW" + x.gw + " a defender or keeper wears the armband");
         if (fixed) return;   // his own team, as he set it: printed, never re-judged
         // the selection itself: the printed eleven is the best legal one on this week's points, the bench runs in points order,
         // and the armband is on the eleven's best (in the Bench Boost week, the fifteen's best)
         const mine = shown.reduce(function (a, id) { return a + epW(id, x.gw); }, 0), top = bestXiEp(fifteen, x.gw);
         if (mine < top - 0.01) bad.push("GW" + x.gw + " eleven " + mine.toFixed(2) + " below the best legal " + top.toFixed(2));
         for (let i = 1; i < order.length; i++) if (epW(order[i], x.gw) > epW(order[i - 1], x.gw) + 0.01) bad.push("GW" + x.gw + " bench " + nm(order[i]) + " above " + nm(order[i - 1]));
-        const pool = x.chip === "bboost" ? fifteen : shown, xiMax = Math.max.apply(null, pool.map(function (id) { return epW(id, x.gw); }));
-        if (epW(capId, x.gw) < xiMax - 0.01) bad.push("GW" + x.gw + " captain " + nm(capId) + " " + epW(capId, x.gw).toFixed(2) + " below " + xiMax.toFixed(2));
       });
       return bad;
     };
@@ -1305,8 +1313,15 @@ console.log("--- v110 D2 · the Classic plan panel ---");
       if (x) { const bid = x.bench[0], q = EN.P[bid].p, sid = x.xi.filter(function (id) { return EN.P[id].p === q; }).sort(function (a, b) { return epW(b, x.gw) - epW(a, x.gw); })[0];
         x.xi[x.xi.indexOf(sid)] = bid; x.bench[0] = sid; swapped = epW(sid, x.gw) > epW(bid, x.gw) + 0.01; } }
     assert("E-221-mutation-a-worse-starter-is-caught-by-the-brute-force", weekRule(M2).length > 0, "");
+    // E-222 mutation: a line that puts the armband on the eleven's best defender (the solver's rule when he scores most) is caught
+    {
+      const wk = pl.weeks.filter(function (x) { return x.chip !== "bboost" && !(FX2 && x.gw >= FX2.gw && x.gw <= (isFinite(FX2.lastGw) ? FX2.lastGw : FX2.gw)); })[0];
+      const dfn = wk ? wk.xi.filter(function (id) { return EN.P[id] && EN.P[id].p === 2; }).sort(function (a, b) { return epW(b, wk.gw) - epW(a, wk.gw); })[0] : null;
+      if (wk && dfn != null) assert("E-222-mutation-a-defender-wearing-the-armband-is-caught",
+        weekRule(SP, function (ls) { return ls.map(function (l) { return l.indexOf("GW" + wk.gw + " eleven ") === 0 ? l.replace(/Captain [^,.]+/, "Captain " + nm(dfn)) : l; }); }).length > 0, "");
+    }
     if (SP.plan.fixedWeek) { const M3 = JSON.parse(JSON.stringify(SP)); M3.plan.fixedWeek = Object.assign({}, M3.plan.fixedWeek, { gw: 99, lastGw: 99 });
-      assert("E-221-mutation-a-fixed-week-judged-as-the-solver's-is-caught", weekRule(M3).length > 0 && weekRule(SP).length === 0, ""); }
+      assert("E-221-mutation-a-fixed-week-judged-as-the-solver's-is-caught", weekRule(M3, null, SP).length > 0 && weekRule(SP).length === 0, ""); }
   }
 
   // hidden behind one note: the wildcard lock, an Odds override, no solved plan, a first deadline already passed
@@ -3161,7 +3176,13 @@ console.log("junk renders " + junkCalls + " · produced markup " + junkRendered 
     const Sm = clone(S); Sm.paths.plan.rest += 4;
     assert("first-sight-season-mutation-a-rest-that-does-not-add-up-is-caught", !seasonRule(Sm, MCP.PLAN), "");
     const sv = F("seasonView")(MCP);
-    assert("first-sight-season-shows-on-the-Plan-tab", sv.ok && rp.ok && rp.html.indexOf('data-testid="plan-season"') >= 0 && /Full season, to GW38/.test(visibleText(rp.html)) && /both holding the Free Hit/.test(visibleText(rp.html)), rp.ok ? "" : String(rp.err));
+    // E-222, restated (E-193): with the Wildcard 1 now panel leading, the held-free-hit line sits behind its reveal and shows
+    // when opened; without it, the line shows on first paint as before
+    const wcOn = F("wcNowView")(MCP, CTX).ok === true;
+    const rpO = wcOn ? tryRender("TabPlan", Object.assign({}, FIX.TabPlan.props, { mc: MCP, ui: { mode: "full", tab: "plan", open: {}, reveals: { "pl-season-held": true } } })) : rp;
+    assert("first-sight-season-shows-on-the-Plan-tab-on-first-paint-or-behind-its-reveal-under-the-Wildcard-1-now-panel",
+      sv.ok && rp.ok && rpO.ok && rpO.html.indexOf('data-testid="plan-season"') >= 0 && /Full season, to GW38/.test(visibleText(rpO.html)) && /both holding the Free Hit/.test(visibleText(rpO.html)) &&
+        (!wcOn || (rp.html.indexOf('data-testid="rev-pl-season-held"') >= 0 && !/both holding the Free Hit/.test(visibleText(rp.html)))), rp.ok ? "" : String(rp.err));
     // the mutation the review asked for: a season block whose like-for-like delta is the free-hit-inclusive one must fail
     const Sm2 = clone(S); Sm2.delta.wc_timing = clone(Sm2.delta.plan_vs_solver);
     assert("first-sight-season-mutation-the-free-hit-inside-the-wildcard-delta-is-caught", Math.abs(S.delta.plan_vs_solver.season - S.delta.wc_timing.season) < 0.02 || !seasonRule(Sm2, MCP.PLAN), "");
@@ -3236,6 +3257,71 @@ console.log("junk renders " + junkCalls + " · produced markup " + junkRendered 
         const swapped = shown.map(function (c, i) { return Object.assign({}, c, { first: Object.assign({}, c.first, { xi: shown[(i + 1) % shown.length].first.xi }) }); });
         const differ = shown[0].first.xi.some(function (id) { return shown[1].first.xi.indexOf(id) < 0; });
         if (differ) assert("E-221-mutation-a-lens-line-read-against-another-lens's-eleven-is-caught", !lensRule(swapped, lens), "");
+      }
+    }
+  }
+
+  // E-222 (the audit of 30 Nov 2026): c1PlanArmbands puts every planned week through C1 rule 2 (the eleven's best unflagged
+  // attacker; never a defender or keeper while an attacker is fit), keeps the solver's pick in c1 where it moves, and leaves
+  // a fixed week alone. Recomputed here on the raw block; mutation: a raw week with the armband on a defender is moved.
+  {
+    const EN = MCP && MCP.E, RAW = MCB && MCB.PLAN;
+    if (EN && RAW && RAW.plan && Array.isArray(RAW.plan.weeks)) {
+      const G = F("c1PlanArmbands"), epW = function (id, g) { const v = Number(EN.ep(EN.P[id], g)); return isFinite(v) ? v : 0; };
+      const fx = RAW.plan.fixedWeek && isFinite(RAW.plan.fixedWeek.gw) ? RAW.plan.fixedWeek : null;
+      const isFx = function (g) { return !!fx && g >= fx.gw && g <= (isFinite(fx.lastGw) ? fx.lastGw : fx.gw); };
+      const want = function (w) { const ok = function (id) { return EN.P[id] && EN.P[id].st === "a"; }, by = function (a, b) { return epW(b, w.gw) - epW(a, w.gw); };
+        const att = w.xi.filter(function (id) { return ok(id) && (EN.P[id].p === 3 || EN.P[id].p === 4); }).sort(by); return att.length ? att[0] : w.xi.filter(ok).sort(by)[0]; };
+      const gateRule = function (raw) { const g = G(raw, EN), bad = [];
+        raw.plan.weeks.forEach(function (w, i) { const o = g.plan.weeks[i];
+          if (isFx(w.gw)) { if (o.cap !== w.cap || o.c1) bad.push("GW" + w.gw + " fixed week moved"); return; }
+          const c = want(w); if (o.cap !== c) bad.push("GW" + w.gw + " armband " + o.cap + " not " + c);
+          if ((w.cap !== c) !== !!o.c1 || (o.c1 && o.c1.from !== w.cap)) bad.push("GW" + w.gw + " c1 note");
+        });
+        return bad; };
+      const b0 = gateRule(RAW);
+      assert("E-222-every-planned-week's-armband-passes-C1-rule-2-and-a-moved-one-keeps-the-solver's-pick", b0.length === 0, b0.join(" · "));
+      const R2 = JSON.parse(JSON.stringify(RAW)), w2 = R2.plan.weeks.filter(function (w) { return !isFx(w.gw); })[0];
+      const d2 = w2 ? w2.xi.filter(function (id) { return EN.P[id] && EN.P[id].p === 2; })[0] : null;
+      if (w2 && d2 != null) { w2.cap = d2; const g2 = G(R2, EN), o2 = g2.plan.weeks[R2.plan.weeks.indexOf(w2)];
+        assert("E-222-mutation-a-defender's-armband-in-the-raw-plan-is-moved-to-an-attacker-and-noted", o2.cap !== d2 && EN.P[o2.cap].p >= 3 && o2.c1 && o2.c1.from === d2 && gateRule(R2).length === 0, JSON.stringify(o2.c1)); }
+    }
+    // the as-is elevens (N2b) on the plan's own expected points: the best legal eleven of the fifteen (Classic) or the roster
+    // (Draft) for the next gameweek, the bench in points order with the keeper last, the Classic armband through C1
+    if (EN && MCP.MC && MCP.MC.gw && isFinite(MCP.MC.gw.next)) {
+      const g = MCP.MC.gw.next, epG = function (id) { const v = Number(EN.ep(EN.P[id], g)); return isFinite(v) ? v : 0; };
+      const best = function (ids) { const gks = ids.filter(function (id) { return EN.P[id].p === 1; }), out = ids.filter(function (id) { return EN.P[id].p !== 1; }); let b = -Infinity;
+        for (let m = 0; m < (1 << out.length); m++) { let c = 0, d = 0, mi = 0, f = 0, e = 0;
+          for (let i = 0; i < out.length; i++) if (m & (1 << i)) { c++; const q = EN.P[out[i]].p; if (q === 2) d++; else if (q === 3) mi++; else f++; e += epG(out[i]); }
+          if (c !== 10 || d < 3 || d > 5 || mi < 2 || mi > 5 || f < 1 || f > 3) continue; gks.forEach(function (k) { if (e + epG(k) > b) b = e + epG(k); }); }
+        return b; };
+      const asIsRule = function (v, ids, classic) { const bad = [];
+        if (!v || !v.ok || v.xi.length !== 11) return ["no eleven"];
+        const mine = v.xi.reduce(function (a, id) { return a + epG(id); }, 0), top = best(ids);
+        if (mine < top - 0.01) bad.push("eleven " + mine.toFixed(2) + " below the best " + top.toFixed(2));
+        const outf = (classic ? v.bench : v.bench.filter(function (id) { return EN.P[id].p !== 1; }));
+        for (let i = 1; i < outf.length; i++) if (epG(outf[i]) > epG(outf[i - 1]) + 0.01) bad.push("bench out of points order");
+        if (!classic && EN.P[v.bench[v.bench.length - 1]].p !== 1) bad.push("the Draft keeper is not last");
+        if (classic) { const ok = function (id) { return EN.P[id].st === "a"; }, att = v.xi.filter(function (id) { return ok(id) && EN.P[id].p >= 3; }).sort(function (a, b) { return epG(b) - epG(a); });
+          if (att.length && v.cap !== att[0]) bad.push("armband not C1's"); }
+        return bad; };
+      const cIds = (CTX.squadIds || []).slice(), vC = F("asIsClassic")(CTX, MCP);
+      if (cIds.length === 15 && cIds.every(function (id) { return EN.P[id]; })) {
+        const bC = asIsRule(vC, cIds, true);
+        assert("E-222-the-Classic-as-is-eleven-is-the-best-legal-eleven-on-the-plan's-points-with-the-bench-in-order-and-C1's-armband", bC.length === 0 && vC.model === "plan", bC.join(" · "));
+        const vOld = F("asIsClassic")(CTX, null);
+        if (vOld && vOld.ok && asIsRule(vOld, cIds, true).length) assert("E-222-mutation-the-engine.js-as-is-eleven-is-caught", true, "");
+        const vX = JSON.parse(JSON.stringify(vC)), sw = vX.bench.findIndex(function (id) { return EN.P[id].p === EN.P[vX.xi[vX.xi.length - 1]].p; });
+        if (sw >= 0) { const t = vX.xi[vX.xi.length - 1]; vX.xi[vX.xi.length - 1] = vX.bench[sw]; vX.bench[sw] = t;
+          if (epG(t) > epG(vX.xi[vX.xi.length - 1]) + 0.01) assert("E-222-mutation-an-as-is-eleven-with-a-worse-starter-is-caught", asIsRule(vX, cIds, true).length > 0, ""); }
+        const rS = tryRender("TabSquad", { ctx: CTX, ui: { mode: "full", tab: "squad", open: { "sq-asis": true }, reveals: {} }, on: ON, onConfirm: noop, mc: MCP });
+        const tS = rS.ok ? visibleText(rS.html).replace(/\s+/g, " ") : "";
+        assert("E-222-the-Squad-tab-prints-that-eleven", rS.ok && vC.xi.every(function (id) { return tS.indexOf(CTX.els[id] ? CTX.els[id].web_name : "?") >= 0; }), tS.slice(tS.indexOf("Starting eleven"), tS.indexOf("Starting eleven") + 300));
+      }
+      const dIds = typeof EN.draftRoster === "function" ? EN.draftRoster().map(function (p) { return p.id; }) : [];
+      if (dIds.length === 15) {
+        const vD = F("asIsDraft")(dIds, CTX, MCP), bD = asIsRule(vD, dIds, false);
+        assert("E-222-the-Draft-as-is-eleven-is-the-best-legal-eleven-on-the-plan's-points-with-the-bench-in-order-and-the-keeper-last", bD.length === 0 && vD.model === "plan", bD.join(" · "));
       }
     }
   }

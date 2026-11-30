@@ -556,10 +556,16 @@ point: a rule in a prompt that no function names is a rule nobody applies.
 
 Every gameweek reply, and the app, carry an **as-is, no-transfer** starting eleven and bench for **both** games, beside the
 plan's own:
-- **Classic.** The saved fifteen as it stands (state/kwezi.json), with no transfers. Use engine.js `bestXI` and `captainPick`
-  (C1 rules 2 and 3), the bench in `bestXI` order, and the second goalkeeper named.
-- **Draft.** The live roster with no signings. Use the best legal eleven on the gameweek's expected points (one keeper, at
-  least 3 DEF, 2 MID and 1 FWD), and order the bench by expected points.
+- **Classic.** The saved fifteen as it stands (state/kwezi.json), with no transfers. Since 30 Nov 2026 (E-222) the eleven
+  ranks on the plan's own expected points (mc_engine `bestXI` for the next gameweek, `asIsMc`), so the Squad and Plan tabs
+  never start different players from the same fifteen; the armband passes C1 rule 2 (`c1Arm`: the eleven's best unflagged
+  attacker), the bench is in expected-points order and the second goalkeeper is named. engine.js `bestXI`/`captainPick`
+  is only the fallback when the block carries no ported engine.
+- **Draft.** The live roster with no signings. The best legal eleven on the gameweek's expected points (the same engine,
+  one keeper, at least 3 DEF, 2 MID and 1 FWD), the bench by expected points with the keeper last.
+- **The armband everywhere (E-222).** Every planned week of every path passes C1 rule 2 once as the app loads
+  (`c1PlanArmbands`); where the solver's armband (the eleven's highest expected points, any position) moves, the week line
+  says so with the points it gives up on paper. The solver's figures stay as solved; a fixed week is the manager's own.
 
 Each is labelled with its game and never summed across games (N3). In the app: the Squad tab's `sq-asis` and the Draft tab's
 `df-asis` panels (src/ui.jsx `asIsClassic` / `asIsDraft`, built 31 Oct 2026), held by components `N2b-as-is-elevens-and-benches-show-in-both-games`.

@@ -1260,6 +1260,87 @@ function decemberView(mc) {
 /* First sight (30 Nov 2026): the full-season view of the first wildcard (pipeline/season_ep.cjs, then season.py: the
    rest of the season solved by solve.classic from where each path leaves the squad after GW19). Shown only when PRE
    carries it for this plan (precompute.cjs folds it only on a matching hash). */
+/* E-222 (the audit of 30 Nov 2026, wf_ecaaa400-0b9, each finding confirmed by two skeptics). C1 rule 2 is a hard gate
+   (master prompt, rule 4): the armband goes to the eleven's best attacker (MID or FWD) on expected points, never to a
+   flagged player. The solver's armband is the eleven's highest expected points in any position (solve.classic, untouched),
+   so in GW19 it named Gabriel, a defender, by 0.02. c1Arm applies the gate to one eleven. c1PlanArmbands puts every planned
+   week of every path through it once, as the app loads, so every panel names the same armband. A week where the armband
+   moves keeps c1 = { from, give }: the solver's pick, and the points the gate gives up on paper, said beside it. The
+   solver's figures stay as solved. A week the manager fixed himself is his and is left alone. */
+function c1Arm(xi, gw, E) {
+  const isO = function (v) { return !!v && typeof v === "object" && !Array.isArray(v); };
+  const ok = function (id) { return isO(E.P[id]) && E.P[id].st === "a"; };
+  const ep = function (id) { try { const v = Number(E.ep(E.P[id], gw)); return isFinite(v) ? v : 0; } catch (e) { return 0; } };
+  const by = function (a, b) { return ep(b) - ep(a); };
+  const att = xi.filter(function (id) { return ok(id) && (E.P[id].p === 3 || E.P[id].p === 4); }).sort(by);
+  const cap = att.length ? att[0] : (xi.filter(ok).sort(by)[0] || xi.slice().sort(by)[0]);
+  const rest = xi.filter(function (id) { return id !== cap; });
+  const vice = rest.filter(ok).sort(by)[0] || rest.slice().sort(by)[0];
+  return { cap: cap, vice: vice, ep: ep };
+}
+function c1PlanArmbands(PLAN, E) {
+  const isO = function (v) { return !!v && typeof v === "object" && !Array.isArray(v); };
+  const fin = function (x) { return typeof x === "number" && isFinite(x); };
+  try {
+    if (!isO(PLAN) || !isO(E) || !isO(E.P) || typeof E.ep !== "function") return PLAN;
+    const out = JSON.parse(JSON.stringify(PLAN));
+    const FX = isO(out.plan) && isO(out.plan.fixedWeek) && fin(out.plan.fixedWeek.gw) ? out.plan.fixedWeek : null;
+    const gate = function (w) {
+      if (!isO(w) || !fin(w.gw) || !Array.isArray(w.xi) || w.xi.length !== 11) return;
+      if (FX && w.gw >= FX.gw && w.gw <= (fin(FX.lastGw) ? FX.lastGw : FX.gw)) return;
+      if (!w.xi.every(function (id) { return isO(E.P[id]); })) return;
+      const a = c1Arm(w.xi, w.gw, E);
+      if (fin(w.cap) && a.cap !== w.cap) w.c1 = { from: w.cap, give: Math.round((a.ep(w.cap) - a.ep(a.cap)) * (w.chip === "3xc" ? 2 : 1) * 100) / 100 };
+      w.cap = a.cap; w.vice = a.vice;
+    };
+    const path = function (p) { if (isO(p) && Array.isArray(p.weeks)) p.weeks.forEach(gate); };
+    path(out.plan); path(out.noWildcard); path(out.undecayed);
+    if (isO(out.timing)) {
+      ["now", "later", "never", "latest", "nowFh"].forEach(function (k) { path(out.timing[k]); });
+      if (isO(out.timing.freehit)) path(out.timing.freehit.best);
+    }
+    if (isO(out.horizons) && Array.isArray(out.horizons.candidates)) out.horizons.candidates.forEach(function (c) { if (isO(c)) gate(c.first); });
+    if (Array.isArray(out.freeHit)) out.freeHit.forEach(gate);
+    return out;
+  } catch (e) { return PLAN; }
+}
+/* E-221/E-222: the lineup a planned week prints. As stored, except the Bench Boost week, whose eleven is the best legal
+   eleven of its fifteen (E.bestXI), the one to set if the chip is not played; the armband through c1Arm. A week the manager
+   fixed himself (FX, plan.fixedWeek) is printed as he set it. */
+function weekLineup(x, E, FX) {
+  const isO = function (v) { return !!v && typeof v === "object" && !Array.isArray(v); };
+  const fin = function (v) { return typeof v === "number" && isFinite(v); };
+  const out = { xi: Array.isArray(x.xi) ? x.xi.slice() : [], bench: Array.isArray(x.bench) ? x.bench.slice() : [], gk2: fin(x.gk2) ? [x.gk2] : [], cap: x.cap, vice: x.vice, fixed: false };
+  const g = Number(x.gw);
+  if (isO(FX) && fin(FX.gw) && g >= FX.gw && g <= (fin(FX.lastGw) ? FX.lastGw : FX.gw)) { out.fixed = true; return out; }
+  if (out.xi.length !== 11 || !isO(E) || !isO(E.P) || typeof E.ep !== "function") return out;
+  if (x.chip === "bboost" && typeof E.bestXI === "function") {
+    try {
+      const b = E.bestXI(out.xi.concat(out.bench, out.gk2).map(function (id) { return E.P[id]; }).filter(isO), g);
+      if (isO(b) && Array.isArray(b.xi) && b.xi.length === 11) {
+        out.xi = b.xi.map(function (p) { return p.id; }); out.bench = (b.bench || []).map(function (p) { return p.id; }); out.gk2 = isO(b.benchGk) ? [b.benchGk.id] : [];
+      }
+    } catch (e) { /* the stored split stands */ }
+  }
+  if (out.xi.every(function (id) { return isO(E.P[id]); })) { const a = c1Arm(out.xi, g, E); out.cap = a.cap; out.vice = a.vice; }
+  return out;
+}
+/* E-222 (CLS-NOW-1): the as-is elevens rank on the plan's own expected points (the ported engine) when the block carries
+   it, so the Squad and Plan tabs never start different keepers from the same two players; the bench is in expected-points
+   order with the keeper last, and the Classic armband passes c1Arm. engine.js stays the fallback. */
+function asIsMc(ids, mc, classic) {
+  try {
+    if (!mc || !mc.E || typeof mc.E.bestXI !== "function" || !mc.MC || !mc.MC.gw || !isFinite(mc.MC.gw.next)) return null;
+    const objs = ids.map(function (id) { return mc.E.P[id]; });
+    if (objs.length !== 15 || objs.some(function (p) { return !p; })) return null;
+    const g = mc.MC.gw.next, b = mc.E.bestXI(objs, g);
+    if (!b || !Array.isArray(b.xi) || b.xi.length !== 11) return null;
+    const xi = b.xi.map(function (p) { return p.id; }), bench = (b.bench || []).map(function (p) { return p.id; }), gk2 = b.benchGk ? [b.benchGk.id] : [];
+    const a = classic ? c1Arm(xi, g, mc.E) : { cap: null, vice: null };
+    return { ok: true, formation: String(b.form || ""), xi: xi, bench: classic ? bench : bench.concat(gk2), gk2: gk2, cap: a.cap, vice: a.vice, gw: g, model: "plan" };
+  } catch (e) { return null; }
+}
+
 function seasonView(mc) {
   const out = { ok: false, to: 38, rows: [], solverGw: null, vsSolver: null, vsNever: null, wc: null, wcNone: null, fh: null, wcFh: null, fhNow: null, after: "", proven: false };
   try {
@@ -1328,16 +1409,17 @@ function wcNowView(mc, ctx) {
     const sg = function (x) { return (x >= 0 ? "+" : "−") + Math.abs(x).toFixed(1); };
     // this week's action under each: the fifteen rebuilt, or the transfers
     const nm = function (id) { return nameOf(ctx, id); };
+    const FXw = mc.PLAN.plan && mc.PLAN.plan.fixedWeek ? mc.PLAN.plan.fixedWeek : null;
     const act = function (w, wc) {
       const ins = Array.isArray(w.in) ? w.in : [], outs = Array.isArray(w.out) ? w.out : [];
       const head = wc ? "Play Wildcard 1: " + ins.length + " new of the fifteen" : ins.length ? ins.length + (ins.length === 1 ? " transfer" : " transfers") : "No transfer";
       // the best eleven and the bench in order (the manager's rule of 30 Nov: hyper-focus on the eleven and the bench order)
-      const xi = Array.isArray(w.xi) ? w.xi : [], bn = (Array.isArray(w.bench) ? w.bench : []), gk = w.gk2 != null ? [w.gk2] : [];
-      return head + (ins.length ? " (in " + ins.map(nm).join(", ") + "; out " + outs.map(nm).join(", ") + ")" : "") + ". Captain " + nm(w.cap) + ", vice " + nm(w.vice) + "." +
-        (xi.length === 11 ? " Eleven: " + xi.map(nm).join(", ") + ". Bench in order: " + gk.concat(bn).map(nm).join(", ") + "." : "");
+      const L = weekLineup(w, mc.E, FXw), xi = L.xi, bn = L.bench, gk = L.gk2;
+      return head + (ins.length ? " (in " + ins.map(nm).join(", ") + "; out " + outs.map(nm).join(", ") + ")" : "") + ". Captain " + nm(L.cap) + ", vice " + nm(L.vice) + "." +
+        (xi.length === 11 ? " Eleven: " + xi.map(nm).join(", ") + ". Bench in order: " + bn.map(nm).join(", ") + (gk.length ? "; keeper " + nm(gk[0]) : "") + "." : "");
     };
     // every planned week's eleven and bench order under each, for the reveal
-    out.xiWeeks = A.weeks.map(function (w, i) { const v = B.weeks[i], line = function (x) { return Array.isArray(x.xi) && x.xi.length === 11 ? "eleven " + x.xi.map(nm).join(", ") + "; C " + nm(x.cap) + ", V " + nm(x.vice) + "; bench in order " + (x.gk2 != null ? [x.gk2] : []).concat(Array.isArray(x.bench) ? x.bench : []).map(nm).join(", ") : ""; };
+    out.xiWeeks = A.weeks.map(function (w, i) { const v = B.weeks[i], line = function (x) { const L = weekLineup(x, mc.E, FXw); return L.xi.length === 11 ? "eleven " + L.xi.map(nm).join(", ") + "; C " + nm(L.cap) + ", V " + nm(L.vice) + "; bench in order " + L.bench.map(nm).join(", ") + (L.gk2.length ? ", keeper " + nm(L.gk2[0]) : "") : ""; };
       return { gw: w.gw, b: line(v), a: line(w) }; });
     out.actions = [act(B.weeks[0], B.weeks[0].chip === "wildcard"), act(A.weeks[0], A.weeks[0].chip === "wildcard")];
     const dl = (mc.MC.gw.events || []).filter(function (e) { return isO(e) && Number(e.id) === next; })[0];
@@ -2279,19 +2361,9 @@ function solvedPlanView(mc, now, setting) {
     // legal eleven of that fifteen instead (E.bestXI on that week's points), the one to set in case the chip is not played.
     const FX = isO(pl.fixedWeek) && fin(pl.fixedWeek.gw) ? pl.fixedWeek : null;
     const weekXiLine = function (x) {
-      const g = Number(x.gw);
-      let xi = ids(x.xi), bn = ids(x.bench), k2 = fin(x.gk2) ? [x.gk2] : [], cap = x.cap, vice = x.vice;
+      const g = Number(x.gw), L = weekLineup(x, E, FX), fixed = L.fixed;
+      const xi = ids(L.xi), bn = ids(L.bench), k2 = ids(L.gk2), cap = L.cap, vice = L.vice;
       if (xi.length !== 11) return "";
-      const fixed = !!FX && g >= FX.gw && g <= (fin(FX.lastGw) ? FX.lastGw : FX.gw);
-      if (x.chip === "bboost" && !fixed && typeof E.bestXI === "function") {
-        try {
-          const b = E.bestXI(xi.concat(bn, k2).map(function (id) { return P[id]; }).filter(isO), g);
-          if (isO(b) && Array.isArray(b.xi) && b.xi.length === 11) {
-            xi = b.xi.map(function (p) { return p.id; }); bn = (b.bench || []).map(function (p) { return p.id; }); k2 = isO(b.benchGk) ? [b.benchGk.id] : [];
-            cap = isO(b.cap) ? b.cap.id : cap; vice = isO(b.vice) ? b.vice.id : vice;
-          }
-        } catch (e) { /* the stored split stands */ }
-      }
       const epG = function (id) { const p = P[id]; if (!isO(p) || typeof E.ep !== "function") return 0; try { const v = Number(E.ep(p, g)); return isFinite(v) ? v : 0; } catch (e) { return 0; } };
       const lines = [1, 2, 3, 4].map(function (k) { return xi.filter(function (id) { return isO(P[id]) && P[id].p === k; }).sort(function (a, b) { return epG(b) - epG(a); }); });
       const arm = x.chip === "3xc" ? "Triple Captain " : "Captain ";
@@ -2299,7 +2371,8 @@ function solvedPlanView(mc, now, setting) {
         lines.filter(function (l) { return l.length; }).map(function (l) { return l.map(name).join(", "); }).join("; ") + ". " +
         arm + name(cap) + (fin(vice) ? ", vice " + name(vice) : "") + ". Bench in order: " +
         bn.map(function (id, i) { return (i + 1) + " " + name(id); }).join(", ") + (k2.length ? "; keeper " + name(k2[0]) : "") +
-        (x.chip === "bboost" ? " (Bench Boost: all fifteen score; this eleven is the one to set in case the chip is not played)" : x.chip === "freehit" ? " (the Free Hit fifteen, this week only)" : "") + ".";
+        (x.chip === "bboost" ? " (Bench Boost: all fifteen score; this eleven is the one to set in case the chip is not played)" : x.chip === "freehit" ? " (the Free Hit fifteen, this week only)" : "") + "." +
+        (!fixed && isO(x.c1) && fin(x.c1.from) && x.c1.from !== cap ? " The armband stays off " + name(x.c1.from) + " (house rule: attackers only, never a flagged player), " + Math.max(0, x.c1.give).toFixed(2) + " less on paper." : "");
     };
 
     // (1b) The gameweek, the month and the season (the manager's ask of 15 Oct 2026: "maximise the gameweek, the monthly
@@ -2524,7 +2597,7 @@ function solvedPlanView(mc, now, setting) {
           : planPairUp(P, xout, xin).map(function (pr) { return pr.out + " to " + pr.inn; }).join(", ");
       const hit = r && fin(r.hits) && r.hits > 0 ? " (−" + r.hits + ")" : "";
       return { gw: Number(x.gw), what: what + hit, sub: r && fin(r.ftBefore) ? r.ftBefore + " free, bank " + cash(r.bank) : "not replayed",
-        chip: x.chip && SHORT[x.chip] ? SHORT[x.chip] : "", cap: name(x.cap), ep: f1(x.epNet), xiLine: weekXiLine(x) };
+        chip: x.chip && SHORT[x.chip] ? SHORT[x.chip] : "", cap: name(weekLineup(x, E, FX).cap), ep: f1(x.epNet), xiLine: weekXiLine(x) };
     });
     const und = ok(PLAN.undecayed) && (!fin(PLAN.undecayed.gap) || PLAN.undecayed.gap < 0.05) && Array.isArray(PLAN.undecayed.weeks) && isO(PLAN.undecayed.weeks[0]) ? PLAN.undecayed : null;
     const same = und ? und.weeks[0].chip === w.chip && und.weeks[0].cap === w.cap : false;
@@ -2637,6 +2710,12 @@ function TabPlan(props) {
             ) : null}
             {seasonV.ok ? (
               <div data-testid="plan-season">
+                {(function (body) {
+                  // E-222: with the Wildcard 1 now panel leading (the like-for-like answer, both with the free hit and bench
+                  // boost), the held-free-hit line is the wildcard week alone; it waits behind a reveal so the tab stays
+                  // under the 500-word gate
+                  return wcNowV.ok ? <Reveal id="pl-season-held" label="The season with the Free Hit held in both: the wildcard week alone" open={!!rev["pl-season-held"]} onToggle={on.rev}>{body}</Reveal> : body;
+                })(<div>
                 <div className="note">{(function () { const sg = function (x) { return (x >= 0 ? "+" : "−") + Math.abs(x).toFixed(1); };
                   return "Full season, to GW" + seasonV.to + " (model). Wildcard 1 in GW19 instead of GW" + (seasonV.solverGw || "?") + ", both holding the Free Hit: " + sg(seasonV.wc.season) +
                     " over the season (" + sg(seasonV.wc.window) + " to GW19, " + seasonV.after + "). Against no first wildcard: " + sg(seasonV.wcNone.season) +
@@ -2659,6 +2738,7 @@ function TabPlan(props) {
                   </div>
                   <div className="dim">The rest of the season is solved from where each path leaves the squad after GW19, in windows of at most eight weeks with the second set of chips, prices held at today's. Expected points from the model; the far weeks know nothing of injuries or form, so differences of a few points are within its error.{seasonV.proven ? "" : " One window was not proven within the solver's gap."}</div>
                 </Reveal>
+                </div>)}
               </div>
             ) : null}
             {sv.horizons ? (
@@ -2999,7 +3079,9 @@ function TabPlan(props) {
 /* ------------------------------------------------------------------ tab: squad */
 
 /* N2b (the manager, 31 Oct 2026): every gameweek shows an as-is, no-transfer eleven and bench beside the plan's, in both games. */
-function asIsClassic(ctx) {
+function asIsClassic(ctx, mc) {
+  const viaPlan = asIsMc(ctx.squadIds || [], mc, true);
+  if (viaPlan) return viaPlan;
   try {
     const sq = ctx.squadIds.slice();
     const bx = bestXI(sq, ctx), cp = captainPick(bx.ids, ctx);
@@ -3010,7 +3092,9 @@ function asIsClassic(ctx) {
     return { ok: bx.ids.length === 11, formation: String(bx.formation || ""), xi: bx.ids.slice(), bench: bench, gk2: gk2, cap: cp.capId, vice: cp.viceId };
   } catch (e) { return { ok: false, formation: "", xi: [], bench: [], gk2: [], cap: null, vice: null }; }
 }
-function asIsDraft(codes, ctx) {
+function asIsDraft(codes, ctx, mc) {
+  const viaPlan = asIsMc(Array.isArray(codes) ? codes : [], mc, false);
+  if (viaPlan) return viaPlan;
   try {
     const r = draftXIBase(codes, ctx);
     return { ok: r.ids.length === 11, formation: String(r.formation || ""), xi: r.ids.slice(), bench: r.benchIds.slice() };
@@ -3089,7 +3173,7 @@ function TabSquad(props) {
       </Section>
       <Section id="sq-asis" game="Classic" title="As is, no transfers" open={sec("sq-asis")} onToggle={on.sec}>
         {(function () {
-          const v = sec("sq-asis") ? asIsClassic(ctx) : null;
+          const v = sec("sq-asis") ? asIsClassic(ctx, props.mc) : null;
           if (!v) return null;
           const nm = function (i) { return ctx.els[i] ? ctx.els[i].web_name : "#" + i; };
           if (!v.ok) return <div className="dim">No legal eleven from the fifteen as it stands.</div>;
@@ -4488,7 +4572,7 @@ function TabDraft(props) {
       </Section>
       <Section id="df-asis" game="Draft" title="As is, no signings" open={sec("df-asis")} onToggle={on.sec}>
         {(function () {
-          const v = sec("df-asis") ? asIsDraft(roster, ctx) : null;
+          const v = sec("df-asis") ? asIsDraft(roster, ctx, props.mc) : null;
           if (!v) return null;
           const nm = function (i) { return ctx.els[i] ? ctx.els[i].web_name : "#" + i; };
           if (!v.ok) return <div className="dim">No legal eleven from the roster as it stands.</div>;
@@ -5415,7 +5499,7 @@ export default function App() {
      baked block, the solved plan, the build-time searches and the engine instance. src/engine.js keeps driving what it
      drives; where both engines answer one question the panel shows the proven answer and keeps the other in a Reveal. */
   const mce = React.useMemo(function () { return MCEngine.create(MC); }, []);
-  const mc = React.useMemo(function () { return { MC: MC, PLAN: PLAN, PRE: PRE, E: mce }; }, [mce]);
+  const mc = React.useMemo(function () { return { MC: MC, PLAN: c1PlanArmbands(PLAN, mce), PRE: PRE, E: mce }; }, [mce]);
   /* The Odds tab's overrides (state.market) are validated against the engine's own team list, and applied to the
      engine before any child renders, so every panel reading E sees the same prices. PRE stays as built. */
   const known = React.useMemo(function () { return { teams: mce.teamNames }; }, [mce]);

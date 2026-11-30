@@ -33646,6 +33646,103 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
     }
     return out;
   }
+  function c1Arm(xi, gw, E) {
+    let isO = function(v) {
+      return !!v && typeof v == "object" && !Array.isArray(v);
+    }, ok = function(id) {
+      return isO(E.P[id]) && E.P[id].st === "a";
+    }, ep = function(id) {
+      try {
+        let v = Number(E.ep(E.P[id], gw));
+        return isFinite(v) ? v : 0;
+      } catch {
+        return 0;
+      }
+    }, by = function(a, b) {
+      return ep(b) - ep(a);
+    }, att = xi.filter(function(id) {
+      return ok(id) && (E.P[id].p === 3 || E.P[id].p === 4);
+    }).sort(by), cap = att.length ? att[0] : xi.filter(ok).sort(by)[0] || xi.slice().sort(by)[0], rest = xi.filter(function(id) {
+      return id !== cap;
+    }), vice = rest.filter(ok).sort(by)[0] || rest.slice().sort(by)[0];
+    return { cap, vice, ep };
+  }
+  function c1PlanArmbands(PLAN2, E) {
+    let isO = function(v) {
+      return !!v && typeof v == "object" && !Array.isArray(v);
+    }, fin = function(x) {
+      return typeof x == "number" && isFinite(x);
+    };
+    try {
+      if (!isO(PLAN2) || !isO(E) || !isO(E.P) || typeof E.ep != "function") return PLAN2;
+      let out = JSON.parse(JSON.stringify(PLAN2)), FX = isO(out.plan) && isO(out.plan.fixedWeek) && fin(out.plan.fixedWeek.gw) ? out.plan.fixedWeek : null, gate = function(w) {
+        if (!isO(w) || !fin(w.gw) || !Array.isArray(w.xi) || w.xi.length !== 11 || FX && w.gw >= FX.gw && w.gw <= (fin(FX.lastGw) ? FX.lastGw : FX.gw) || !w.xi.every(function(id) {
+          return isO(E.P[id]);
+        })) return;
+        let a = c1Arm(w.xi, w.gw, E);
+        fin(w.cap) && a.cap !== w.cap && (w.c1 = { from: w.cap, give: Math.round((a.ep(w.cap) - a.ep(a.cap)) * (w.chip === "3xc" ? 2 : 1) * 100) / 100 }), w.cap = a.cap, w.vice = a.vice;
+      }, path = function(p) {
+        isO(p) && Array.isArray(p.weeks) && p.weeks.forEach(gate);
+      };
+      return path(out.plan), path(out.noWildcard), path(out.undecayed), isO(out.timing) && (["now", "later", "never", "latest", "nowFh"].forEach(function(k) {
+        path(out.timing[k]);
+      }), isO(out.timing.freehit) && path(out.timing.freehit.best)), isO(out.horizons) && Array.isArray(out.horizons.candidates) && out.horizons.candidates.forEach(function(c) {
+        isO(c) && gate(c.first);
+      }), Array.isArray(out.freeHit) && out.freeHit.forEach(gate), out;
+    } catch {
+      return PLAN2;
+    }
+  }
+  function weekLineup(x, E, FX) {
+    let isO = function(v) {
+      return !!v && typeof v == "object" && !Array.isArray(v);
+    }, fin = function(v) {
+      return typeof v == "number" && isFinite(v);
+    }, out = { xi: Array.isArray(x.xi) ? x.xi.slice() : [], bench: Array.isArray(x.bench) ? x.bench.slice() : [], gk2: fin(x.gk2) ? [x.gk2] : [], cap: x.cap, vice: x.vice, fixed: !1 }, g = Number(x.gw);
+    if (isO(FX) && fin(FX.gw) && g >= FX.gw && g <= (fin(FX.lastGw) ? FX.lastGw : FX.gw))
+      return out.fixed = !0, out;
+    if (out.xi.length !== 11 || !isO(E) || !isO(E.P) || typeof E.ep != "function") return out;
+    if (x.chip === "bboost" && typeof E.bestXI == "function")
+      try {
+        let b = E.bestXI(out.xi.concat(out.bench, out.gk2).map(function(id) {
+          return E.P[id];
+        }).filter(isO), g);
+        isO(b) && Array.isArray(b.xi) && b.xi.length === 11 && (out.xi = b.xi.map(function(p) {
+          return p.id;
+        }), out.bench = (b.bench || []).map(function(p) {
+          return p.id;
+        }), out.gk2 = isO(b.benchGk) ? [b.benchGk.id] : []);
+      } catch {
+      }
+    if (out.xi.every(function(id) {
+      return isO(E.P[id]);
+    })) {
+      let a = c1Arm(out.xi, g, E);
+      out.cap = a.cap, out.vice = a.vice;
+    }
+    return out;
+  }
+  function asIsMc(ids, mc, classic) {
+    try {
+      if (!mc || !mc.E || typeof mc.E.bestXI != "function" || !mc.MC || !mc.MC.gw || !isFinite(mc.MC.gw.next)) return null;
+      let objs = ids.map(function(id) {
+        return mc.E.P[id];
+      });
+      if (objs.length !== 15 || objs.some(function(p) {
+        return !p;
+      })) return null;
+      let g = mc.MC.gw.next, b = mc.E.bestXI(objs, g);
+      if (!b || !Array.isArray(b.xi) || b.xi.length !== 11) return null;
+      let xi = b.xi.map(function(p) {
+        return p.id;
+      }), bench = (b.bench || []).map(function(p) {
+        return p.id;
+      }), gk2 = b.benchGk ? [b.benchGk.id] : [], a = classic ? c1Arm(xi, g, mc.E) : { cap: null, vice: null };
+      return { ok: !0, formation: String(b.form || ""), xi, bench: classic ? bench : bench.concat(gk2), gk2, cap: a.cap, vice: a.vice, gw: g, model: "plan" };
+    } catch {
+      return null;
+    }
+  }
   function seasonView(mc) {
     let out = { ok: !1, to: 38, rows: [], solverGw: null, vsSolver: null, vsNever: null, wc: null, wcNone: null, fh: null, wcFh: null, fhNow: null, after: "", proven: !1 };
     try {
@@ -33739,13 +33836,14 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
         return (x >= 0 ? "+" : "\u2212") + Math.abs(x).toFixed(1);
       }, nm = function(id) {
         return nameOf(ctx, id);
-      }, act = function(w, wc) {
-        let ins = Array.isArray(w.in) ? w.in : [], outs = Array.isArray(w.out) ? w.out : [], head = wc ? "Play Wildcard 1: " + ins.length + " new of the fifteen" : ins.length ? ins.length + (ins.length === 1 ? " transfer" : " transfers") : "No transfer", xi = Array.isArray(w.xi) ? w.xi : [], bn = Array.isArray(w.bench) ? w.bench : [], gk = w.gk2 != null ? [w.gk2] : [];
-        return head + (ins.length ? " (in " + ins.map(nm).join(", ") + "; out " + outs.map(nm).join(", ") + ")" : "") + ". Captain " + nm(w.cap) + ", vice " + nm(w.vice) + "." + (xi.length === 11 ? " Eleven: " + xi.map(nm).join(", ") + ". Bench in order: " + gk.concat(bn).map(nm).join(", ") + "." : "");
+      }, FXw = mc.PLAN.plan && mc.PLAN.plan.fixedWeek ? mc.PLAN.plan.fixedWeek : null, act = function(w, wc) {
+        let ins = Array.isArray(w.in) ? w.in : [], outs = Array.isArray(w.out) ? w.out : [], head = wc ? "Play Wildcard 1: " + ins.length + " new of the fifteen" : ins.length ? ins.length + (ins.length === 1 ? " transfer" : " transfers") : "No transfer", L = weekLineup(w, mc.E, FXw), xi = L.xi, bn = L.bench, gk = L.gk2;
+        return head + (ins.length ? " (in " + ins.map(nm).join(", ") + "; out " + outs.map(nm).join(", ") + ")" : "") + ". Captain " + nm(L.cap) + ", vice " + nm(L.vice) + "." + (xi.length === 11 ? " Eleven: " + xi.map(nm).join(", ") + ". Bench in order: " + bn.map(nm).join(", ") + (gk.length ? "; keeper " + nm(gk[0]) : "") + "." : "");
       };
       out.xiWeeks = A.weeks.map(function(w, i) {
         let v = B.weeks[i], line = function(x) {
-          return Array.isArray(x.xi) && x.xi.length === 11 ? "eleven " + x.xi.map(nm).join(", ") + "; C " + nm(x.cap) + ", V " + nm(x.vice) + "; bench in order " + (x.gk2 != null ? [x.gk2] : []).concat(Array.isArray(x.bench) ? x.bench : []).map(nm).join(", ") : "";
+          let L = weekLineup(x, mc.E, FXw);
+          return L.xi.length === 11 ? "eleven " + L.xi.map(nm).join(", ") + "; C " + nm(L.cap) + ", V " + nm(L.vice) + "; bench in order " + L.bench.map(nm).join(", ") + (L.gk2.length ? ", keeper " + nm(L.gk2[0]) : "") : "";
         };
         return { gw: w.gw, b: line(v), a: line(w) };
       }), out.actions = [act(B.weeks[0], B.weeks[0].chip === "wildcard"), act(A.weeks[0], A.weeks[0].chip === "wildcard")];
@@ -34909,21 +35007,8 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
         FHT ? { k: "Free Hit", v: "GW" + pl.freeHitGw, sub: "best " + FHT.month.name + " week, " + sgn(FHT.best.total - FHT.base.total) + " on holding it" } : { k: "Free Hit", v: fh ? "GW" + fh.gw : "\u2014", sub: fh ? sgn(fh.gain) + " that week" : "no week with it free" }
       ];
       let FX = isO(pl.fixedWeek) && fin(pl.fixedWeek.gw) ? pl.fixedWeek : null, weekXiLine = function(x) {
-        let g = Number(x.gw), xi2 = ids(x.xi), bn = ids(x.bench), k2 = fin(x.gk2) ? [x.gk2] : [], cap = x.cap, vice = x.vice;
+        let g = Number(x.gw), L = weekLineup(x, E, FX), fixed = L.fixed, xi2 = ids(L.xi), bn = ids(L.bench), k2 = ids(L.gk2), cap = L.cap, vice = L.vice;
         if (xi2.length !== 11) return "";
-        let fixed = !!FX && g >= FX.gw && g <= (fin(FX.lastGw) ? FX.lastGw : FX.gw);
-        if (x.chip === "bboost" && !fixed && typeof E.bestXI == "function")
-          try {
-            let b = E.bestXI(xi2.concat(bn, k2).map(function(id) {
-              return P[id];
-            }).filter(isO), g);
-            isO(b) && Array.isArray(b.xi) && b.xi.length === 11 && (xi2 = b.xi.map(function(p) {
-              return p.id;
-            }), bn = (b.bench || []).map(function(p) {
-              return p.id;
-            }), k2 = isO(b.benchGk) ? [b.benchGk.id] : [], cap = isO(b.cap) ? b.cap.id : cap, vice = isO(b.vice) ? b.vice.id : vice);
-          } catch {
-          }
         let epG = function(id) {
           let p = P[id];
           if (!isO(p) || typeof E.ep != "function") return 0;
@@ -34946,7 +35031,7 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
           return l.map(name).join(", ");
         }).join("; ") + ". " + arm + name(cap) + (fin(vice) ? ", vice " + name(vice) : "") + ". Bench in order: " + bn.map(function(id, i) {
           return i + 1 + " " + name(id);
-        }).join(", ") + (k2.length ? "; keeper " + name(k2[0]) : "") + (x.chip === "bboost" ? " (Bench Boost: all fifteen score; this eleven is the one to set in case the chip is not played)" : x.chip === "freehit" ? " (the Free Hit fifteen, this week only)" : "") + ".";
+        }).join(", ") + (k2.length ? "; keeper " + name(k2[0]) : "") + (x.chip === "bboost" ? " (Bench Boost: all fifteen score; this eleven is the one to set in case the chip is not played)" : x.chip === "freehit" ? " (the Free Hit fifteen, this week only)" : "") + "." + (!fixed && isO(x.c1) && fin(x.c1.from) && x.c1.from !== cap ? " The armband stays off " + name(x.c1.from) + " (house rule: attackers only, never a flagged player), " + Math.max(0, x.c1.give).toFixed(2) + " less on paper." : "");
       }, H = isO(PLAN2.horizons) ? PLAN2.horizons : null, hs = function(o) {
         return isO(o) && fin(o.gameweek) && fin(o.month) && fin(o.season);
       };
@@ -35124,7 +35209,7 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
           what: what + hit,
           sub: r2 && fin(r2.ftBefore) ? r2.ftBefore + " free, bank " + cash(r2.bank) : "not replayed",
           chip: x.chip && SHORT[x.chip] ? SHORT[x.chip] : "",
-          cap: name(x.cap),
+          cap: name(weekLineup(x, E, FX).cap),
           ep: f1(x.epNet),
           xiLine: weekXiLine(x)
         };
@@ -35225,7 +35310,9 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
             /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "dim", children: "Expected points from the model, each week's best eleven with its captain, hits taken off. Both columns play the Free Hit and the Bench Boost in their best December pair, searched as a pair; GW20 to GW38 is solved from where each leaves the squad after GW19, with the second set of chips and prices held at today's." })
           ] })
         ] }) : null,
-        seasonV.ok ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { "data-testid": "plan-season", children: [
+        seasonV.ok ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { "data-testid": "plan-season", children: (function(body) {
+          return wcNowV.ok ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Reveal, { id: "pl-season-held", label: "The season with the Free Hit held in both: the wildcard week alone", open: !!rev["pl-season-held"], onToggle: on.rev, children: body }) : body;
+        })(/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
           /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "note", children: (function() {
             let sg = function(x) {
               return (x >= 0 ? "+" : "\u2212") + Math.abs(x).toFixed(1);
@@ -35266,7 +35353,7 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
               seasonV.proven ? "" : " One window was not proven within the solver's gap."
             ] })
           ] })
-        ] }) : null,
+        ] })) }) : null,
         sv.horizons ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { "data-testid": "plan-horizons", children: [
           /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "tbl", children: [
             /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Row, { head: !0, cols: "minmax(0,1fr) 64px 52px minmax(0,84px)", children: [
@@ -35691,7 +35778,9 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
       ] })
     ] });
   }
-  function asIsClassic(ctx) {
+  function asIsClassic(ctx, mc) {
+    let viaPlan = asIsMc(ctx.squadIds || [], mc, !0);
+    if (viaPlan) return viaPlan;
     try {
       let sq = ctx.squadIds.slice(), bx = bestXI(sq, ctx), cp = captainPick(bx.ids, ctx), rest = sq.filter(function(i) {
         return bx.ids.indexOf(i) < 0;
@@ -35707,7 +35796,9 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
       return { ok: !1, formation: "", xi: [], bench: [], gk2: [], cap: null, vice: null };
     }
   }
-  function asIsDraft(codes, ctx) {
+  function asIsDraft(codes, ctx, mc) {
+    let viaPlan = asIsMc(Array.isArray(codes) ? codes : [], mc, !1);
+    if (viaPlan) return viaPlan;
     try {
       let r2 = draftXIBase(codes, ctx);
       return { ok: r2.ids.length === 11, formation: String(r2.formation || ""), xi: r2.ids.slice(), bench: r2.benchIds.slice() };
@@ -35811,7 +35902,7 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
         ] })
       ] }) }),
       /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Section, { id: "sq-asis", game: "Classic", title: "As is, no transfers", open: sec("sq-asis"), onToggle: on.sec, children: (function() {
-        let v = sec("sq-asis") ? asIsClassic(ctx) : null;
+        let v = sec("sq-asis") ? asIsClassic(ctx, props.mc) : null;
         if (!v) return null;
         let nm = function(i) {
           return ctx.els[i] ? ctx.els[i].web_name : "#" + i;
@@ -37451,7 +37542,7 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
         /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "dim", children: "With it the roster, the free agents, the claim order and this week's opponent come from the draft API instead of being typed in. The next refresh of the snapshot picks it up." })
       ] }),
       /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Section, { id: "df-asis", game: "Draft", title: "As is, no signings", open: sec("df-asis"), onToggle: on.sec, children: (function() {
-        let v = sec("df-asis") ? asIsDraft(roster, ctx) : null;
+        let v = sec("df-asis") ? asIsDraft(roster, ctx, props.mc) : null;
         if (!v) return null;
         let nm = function(i) {
           return ctx.els[i] ? ctx.els[i].web_name : "#" + i;
@@ -38375,7 +38466,7 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
     }, [ctx, premLocked]), mce = import_react52.default.useMemo(function() {
       return MCEngine.create(MC);
     }, []), mc = import_react52.default.useMemo(function() {
-      return { MC, PLAN, PRE, E: mce };
+      return { MC, PLAN: c1PlanArmbands(PLAN, mce), PRE, E: mce };
     }, [mce]), known = import_react52.default.useMemo(function() {
       return { teams: mce.teamNames };
     }, [mce]), marketKey = JSON.stringify(state.market && typeof state.market == "object" ? state.market : {});
