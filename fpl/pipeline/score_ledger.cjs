@@ -12,7 +12,8 @@
      ref        the reference chance the row is scored against where a coin is not the right one (December: one in the
                 number of sides in the race; the claims' land odds: a flat three in four)
      void       set instead of an outcome when the forecast's premise did not happen: a claim never lodged (claim_not_lodged) or
-                lodged with another drop or at another place in the order (claim_order_changed). Counted apart, never scored.
+                lodged with another drop or below a sheet line not lodged, out of order, or under an extra claim of his that landed
+                (claim_order_changed). Counted apart, never scored. A run the block no longer holds whole waits, never voids.
      event      what happens in the world (one Draft match is one event however many rows describe it)
      cond       null for an unconditional forecast; "as-is" or "plan" for a forecast that assumes a roster (resolve.roster)
      target     what will settle it, in plain words
@@ -51,6 +52,9 @@ const rd = (x) => (Number.isFinite(x) ? Math.round(x * 1e6) / 1e6 : null);
 /* Fewer resolved gameweeks than this and a series (or a game's pooled figure) prints "too few to say" (the decision-level
    calibration's ledger design: under 8 blocks no score is shown). */
 const MIN_WEEKS = 8;
+/* pipeline/bake.js keeps the league's last 40 Draft transactions (draft.tx); a run that starts at the window's first row of a
+   full window may have been cut, so its claims wait rather than settle on part of the run. */
+const TX_WINDOW = 40;
 
 /* ─────────────── what a published figure says ─────────────── */
 const UNIT = { m: 1e6, k: 1e3 };
@@ -173,7 +177,7 @@ function rowsFrom(pre, ctx) {
       Object.keys(CL.land).sort().forEach((add) => { const sheet = CL.sheet || [], at = sheet.findIndex((l) => String(l.add) === add), line = at >= 0 ? sheet[at] : null, p = CL.land[add]; if (!Number.isFinite(p)) return;
         // the sheet's drop and line number go into resolve: a claim lodged with another drop or at another place is void
         out.push(Object.assign({}, base, { id: "land-" + g + "-" + add, game: "draft", kind: "waiver-land", event: "land-" + g + "-" + add, cond: null, target: "Draft: the claim for player " + add + (line ? " (dropping " + line.drop + ", line " + (at + 1) + " of the sheet)" : "") + " lands at the GW" + g + " waiver run", resolveGw: g, p, ref: 0.75, outcome: null, scoredAt: null,
-          resolve: { type: "land", gw: g, add: +add, drop: line ? +line.drop : null, order: line ? at + 1 : null, me } })); }); }
+          resolve: { type: "land", gw: g, add: +add, drop: line ? +line.drop : null, order: line ? at + 1 : null, sheet: sheet.map((l) => [+l.add, +l.drop]), me } })); }); }
     else skipped.push("claims land odds (the run they describe has already processed)");
   }
   out.push.apply(out, forecastRows(ctx.FORECAST, base, skipped, DATA));
@@ -207,10 +211,24 @@ function settle(r, D) {
     case "h2h": { const m = matches.find((x) => x.gw === R.gw && ((x.a === R.me && x.b === R.opp) || (x.b === R.me && x.a === R.opp))); if (!m) return null; const mine = m.a === R.me ? m.ap : m.bp, theirs = m.a === R.me ? m.bp : m.ap;
       return mine > theirs ? 1 : mine < theirs ? 0 : R.ties === "half" ? 0.5 : 0; }
     case "land": {           // his lodged claims for that run, in the order the game processed them (his own order)
-      const tx = ((D.draft && D.draft.tx) || []).filter((t) => t.gw === R.gw && t.who === R.me && t.kind === "w"); if (!tx.length && !(done >= R.gw)) return null;
+      const DD = D.draft || {}, all = Array.isArray(DD.tx) ? DD.tx : [], runs = DD.waiverRuns;
+      if (!landRunProcessed(R, D) || !Array.isArray(runs)) return null;
+      // the block keeps only the league's last TX_WINDOW transactions (pipeline/bake.js): a run it no longer holds, or holds
+      // from the window's first row (so perhaps cut), waits; a claim is never voided for want of rows the block dropped
+      const i0 = all.findIndex((t) => t.gw === R.gw && t.kind === "w");
+      if (i0 < 0) return runs.indexOf(R.gw) >= 0 ? null : { void: "claim_not_lodged" };      // a run with no claim from anyone
+      if (i0 === 0 && all.length >= TX_WINDOW && runs[0] !== R.gw) return null;
+      const tx = all.filter((t) => t.gw === R.gw && t.who === R.me && t.kind === "w");
       const hits = tx.filter((t) => t.in === R.add); if (!hits.length) return { void: "claim_not_lodged" };
-      const t = (R.drop != null && hits.find((x) => x.out === R.drop)) || hits[0];
-      if ((R.drop != null && t.out !== R.drop) || (R.order != null && tx.indexOf(t) + 1 !== R.order)) return { void: "claim_order_changed" };
+      const t = R.drop != null ? hits.find((x) => x.out === R.drop) : hits[0]; if (!t) return { void: "claim_order_changed" };   // lodged with another drop
+      const above = tx.slice(0, tx.indexOf(t));
+      if (Array.isArray(R.sheet) && R.order != null) {
+        // the sheet's lines above it, every one lodged and in the sheet's order; a line of his own above it changes the
+        // premise only if it landed (a claim that fails is passed over and the next one tried)
+        const onSheet = (x) => R.sheet.some((l) => l[0] === x.in && l[1] === x.out), sheetAbove = above.filter(onSheet);
+        if (sheetAbove.length !== R.order - 1 || sheetAbove.some((x, j) => x.in !== R.sheet[j][0] || x.out !== R.sheet[j][1])) return { void: "claim_order_changed" };
+        if (above.some((x) => !onSheet(x) && x.ok)) return { void: "claim_order_changed" };
+      } else if (R.order != null && above.length + 1 !== R.order) return { void: "claim_order_changed" };
       return t.ok ? 1 : 0; }
     case "classic-league-month": {   // the league's month table, when the block carries it for exactly that month
       if (!(done >= R.to)) return null; const L = ((D.classic && D.classic.leagues) || []).find((x) => x.id === R.id), M = L && L.month;
@@ -229,6 +247,8 @@ function settle(r, D) {
     default: return null;
   }
 }
+/* A waiver run has processed once its gameweek is done, or once the block, still before that gameweek, says the run is in. */
+function landRunProcessed(R, D) { const done = (D.gw && D.gw.lastDone) || 0; return done >= R.gw || (!!D.gw && D.gw.next === R.gw && !!D.draft && D.draft.waiversProcessed === true); }
 function sideScore(s, g, played, pts) {       // the game's automatic substitutions and armband, on the block's minutes
   let xi = s.xi.slice(); const bench = (s.bench || []).slice(), pos = (id) => sideScore.pos[id] || 0;
   xi.forEach((id, i) => { if (played(id, g)) return; if (pos(id) === 1) { if (s.gk && played(s.gk, g)) xi[i] = s.gk; return; }
@@ -241,7 +261,9 @@ sideScore.pos = {};
 function fill(L, D) {
   sideScore.pos = {}; (D.players || []).forEach((p) => { sideScore.pos[p.id] = p.p; });
   const done = (D.gw && D.gw.lastDone) || 0, at = D.asOf || null;
-  L.rows.forEach((r) => { if (r.outcome != null || r.void || !(r.resolveGw <= done)) return; const o = settle(r, D);
+  // a claim's land odds settle as soon as its run has processed, while the block still holds the run's transactions
+  const ready = (r) => r.resolveGw <= done || (!!r.resolve && r.resolve.type === "land" && landRunProcessed(r.resolve, D));
+  L.rows.forEach((r) => { if (r.outcome != null || r.void || !ready(r)) return; const o = settle(r, D);
     if (o && typeof o === "object" && typeof o.void === "string") { r.void = o.void; r.scoredAt = at; return; }
     if (o == null || !Number.isFinite(o)) return; r.outcome = o; r.scoredAt = at;
     if (r.cond) r.condMet = condMet(r, D); });
@@ -340,7 +362,7 @@ function score(root, data, opts) {
   return summarise(L, D, opts);
 }
 
-module.exports = { load, save, rowsFrom, append, fill, settle, summarise, scoredRows, condMet, leagueFor, score, parseRange, parsePct, keyOf, FILE, MIN_WEEKS, madeOf, refOf, jackknife };
+module.exports = { TX_WINDOW, landRunProcessed, load, save, rowsFrom, append, fill, settle, summarise, scoredRows, condMet, leagueFor, score, parseRange, parsePct, keyOf, FILE, MIN_WEEKS, madeOf, refOf, jackknife };
 
 if (require.main === module) {
   const argv = process.argv.slice(2), root = path.join(__dirname, ".."), write = argv.includes("--write");

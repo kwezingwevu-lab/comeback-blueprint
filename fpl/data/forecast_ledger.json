@@ -6790,6 +6790,190 @@
     "from": 13,
     "to": 18
    }
+  },
+  {
+   "at": "2026-11-30T22:16:21.094Z",
+   "hash": "ba0c3bec2d496d1a",
+   "made": 13,
+   "id": "cert:d-h2h-13",
+   "game": "draft",
+   "kind": "certainty:h2h",
+   "event": "draft-h2h-13",
+   "cond": null,
+   "target": "Yoh-Nited outscore Isak at this game in Draft GW13 (a draw counts half)",
+   "resolveGw": 13,
+   "p": 0.782888,
+   "pRaw": 0.8625,
+   "outcome": null,
+   "scoredAt": null,
+   "resolve": {
+    "type": "h2h",
+    "gw": 13,
+    "me": "Yoh-Nited",
+    "opp": "Isak at this game",
+    "ties": "half"
+   }
+  },
+  {
+   "at": "2026-11-30T22:16:21.094Z",
+   "hash": "ba0c3bec2d496d1a",
+   "made": 13,
+   "id": "cert:d-h2h-14",
+   "game": "draft",
+   "kind": "certainty:h2h",
+   "event": "draft-h2h-14",
+   "cond": null,
+   "target": "Yoh-Nited outscore Muggles & Wizards in Draft GW14 (a draw counts half)",
+   "resolveGw": 14,
+   "p": 0.601809,
+   "pRaw": 0.655913,
+   "outcome": null,
+   "scoredAt": null,
+   "resolve": {
+    "type": "h2h",
+    "gw": 14,
+    "me": "Yoh-Nited",
+    "opp": "Muggles & Wizards",
+    "ties": "half"
+   }
+  },
+  {
+   "at": "2026-11-30T22:16:21.094Z",
+   "hash": "ba0c3bec2d496d1a",
+   "made": 13,
+   "id": "cert:d-h2h-15",
+   "game": "draft",
+   "kind": "certainty:h2h",
+   "event": "draft-h2h-15",
+   "cond": null,
+   "target": "Yoh-Nited outscore Thabz Appeal in Draft GW15 (a draw counts half)",
+   "resolveGw": 15,
+   "p": 0.532514,
+   "pRaw": 0.5798,
+   "outcome": null,
+   "scoredAt": null,
+   "resolve": {
+    "type": "h2h",
+    "gw": 15,
+    "me": "Yoh-Nited",
+    "opp": "Thabz Appeal",
+    "ties": "half"
+   }
+  },
+  {
+   "at": "2026-11-30T22:16:21.094Z",
+   "hash": "ba0c3bec2d496d1a",
+   "made": 13,
+   "id": "cert:d-h2h-16",
+   "game": "draft",
+   "kind": "certainty:h2h",
+   "event": "draft-h2h-16",
+   "cond": null,
+   "target": "Yoh-Nited outscore Penderentials FC in Draft GW16 (a draw counts half)",
+   "resolveGw": 16,
+   "p": 0.522847,
+   "pRaw": 0.54015,
+   "outcome": null,
+   "scoredAt": null,
+   "resolve": {
+    "type": "h2h",
+    "gw": 16,
+    "me": "Yoh-Nited",
+    "opp": "Penderentials FC",
+    "ties": "half"
+   }
+  },
+  {
+   "at": "2026-11-30T22:16:21.094Z",
+   "hash": "ba0c3bec2d496d1a",
+   "made": 13,
+   "id": "cert:d-h2h-17",
+   "game": "draft",
+   "kind": "certainty:h2h",
+   "event": "draft-h2h-17",
+   "cond": null,
+   "target": "Yoh-Nited outscore Sizobona Phambili FC in Draft GW17 (a draw counts half)",
+   "resolveGw": 17,
+   "p": 0.511548,
+   "pRaw": 0.531,
+   "outcome": null,
+   "scoredAt": null,
+   "resolve": {
+    "type": "h2h",
+    "gw": 17,
+    "me": "Yoh-Nited",
+    "opp": "Sizobona Phambili FC",
+    "ties": "half"
+   }
+  },
+  {
+   "at": "2026-11-30T22:16:21.094Z",
+   "hash": "ba0c3bec2d496d1a",
+   "made": 13,
+   "id": "cert:d-h2h-18",
+   "game": "draft",
+   "kind": "certainty:h2h",
+   "event": "draft-h2h-18",
+   "cond": null,
+   "target": "Yoh-Nited outscore Unique Stars in Draft GW18 (a draw counts half)",
+   "resolveGw": 18,
+   "p": 0.553044,
+   "pRaw": 0.71005,
+   "outcome": null,
+   "scoredAt": null,
+   "resolve": {
+    "type": "h2h",
+    "gw": 18,
+    "me": "Yoh-Nited",
+    "opp": "Unique Stars",
+    "ties": "half"
+   }
+  },
+  {
+   "at": "2026-11-30T22:16:21.094Z",
+   "hash": "ba0c3bec2d496d1a",
+   "made": 13,
+   "id": "cert:d-h2h-19",
+   "game": "draft",
+   "kind": "certainty:h2h",
+   "event": "draft-h2h-19",
+   "cond": null,
+   "target": "Yoh-Nited outscore Saka Potatoes in Draft GW19 (a draw counts half)",
+   "resolveGw": 19,
+   "p": 0.499606,
+   "pRaw": 0.48725,
+   "outcome": null,
+   "scoredAt": null,
+   "resolve": {
+    "type": "h2h",
+    "gw": 19,
+    "me": "Yoh-Nited",
+    "opp": "Saka Potatoes",
+    "ties": "half"
+   }
+  },
+  {
+   "at": "2026-11-30T22:16:21.094Z",
+   "hash": "ba0c3bec2d496d1a",
+   "made": 13,
+   "id": "cert:d-h2h-20",
+   "game": "draft",
+   "kind": "certainty:h2h",
+   "event": "draft-h2h-20",
+   "cond": null,
+   "target": "Yoh-Nited outscore Isak at this game in Draft GW20 (a draw counts half)",
+   "resolveGw": 20,
+   "p": 0.524745,
+   "pRaw": 0.6894,
+   "outcome": null,
+   "scoredAt": null,
+   "resolve": {
+    "type": "h2h",
+    "gw": 20,
+    "me": "Yoh-Nited",
+    "opp": "Isak at this game",
+    "ties": "half"
+   }
   }
  ]
 }

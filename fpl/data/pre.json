@@ -1,5 +1,5 @@
 {
- "at": "2026-11-30T21:41:02.904Z",
+ "at": "2026-11-30T22:16:46.881Z",
  "hash": "ba0c3bec2d496d1a",
  "claims": {
   "game": "draft",
@@ -4970,11 +4970,11 @@
    }
   },
   "ledger": {
-   "rows": 95,
+   "rows": 103,
    "resolved": 0,
    "brier": null,
    "coverage80": null,
-   "note": "95 forecasts logged since 2026-11-30 in 35 series; 0 settled, 0 scored (one per event in each series); 95 waiting, the first at GW13. Nothing has been scored yet. Classic and Draft are never pooled.",
+   "note": "103 forecasts logged since 2026-11-30 in 35 series; 0 settled, 0 scored (one per event in each series); 103 waiting, the first at GW13. Nothing has been scored yet. Classic and Draft are never pooled.",
    "series": [
     {
      "series": "certainty:armband",
@@ -5218,7 +5218,7 @@
      "series": "certainty:h2h",
      "game": "draft",
      "horizon": 0,
-     "logged": 2,
+     "logged": 3,
      "voided": 0,
      "scored": 0,
      "weeks": 0,
@@ -5235,7 +5235,7 @@
      "series": "certainty:h2h",
      "game": "draft",
      "horizon": 1,
-     "logged": 2,
+     "logged": 3,
      "voided": 0,
      "scored": 0,
      "weeks": 0,
@@ -5252,7 +5252,7 @@
      "series": "certainty:h2h",
      "game": "draft",
      "horizon": 2,
-     "logged": 2,
+     "logged": 3,
      "voided": 0,
      "scored": 0,
      "weeks": 0,
@@ -5269,7 +5269,7 @@
      "series": "certainty:h2h",
      "game": "draft",
      "horizon": 3,
-     "logged": 2,
+     "logged": 3,
      "voided": 0,
      "scored": 0,
      "weeks": 0,
@@ -5286,7 +5286,7 @@
      "series": "certainty:h2h",
      "game": "draft",
      "horizon": 4,
-     "logged": 2,
+     "logged": 3,
      "voided": 0,
      "scored": 0,
      "weeks": 0,
@@ -5303,7 +5303,7 @@
      "series": "certainty:h2h",
      "game": "draft",
      "horizon": 5,
-     "logged": 2,
+     "logged": 3,
      "voided": 0,
      "scored": 0,
      "weeks": 0,
@@ -5320,7 +5320,7 @@
      "series": "certainty:h2h",
      "game": "draft",
      "horizon": 6,
-     "logged": 2,
+     "logged": 3,
      "voided": 0,
      "scored": 0,
      "weeks": 0,
@@ -5337,7 +5337,7 @@
      "series": "certainty:h2h",
      "game": "draft",
      "horizon": 7,
-     "logged": 2,
+     "logged": 3,
      "voided": 0,
      "scored": 0,
      "weeks": 0,
@@ -5627,11 +5627,64 @@
      "seBetaSlope": 0.026
     },
     "given": {
-     "beta0": 0.702,
-     "betaSlope": -0.087,
-     "betaFloor": 0.289,
-     "seBeta0": 0.192,
+     "beta0": 0.856,
+     "betaSlope": -0.093,
+     "betaFloor": 0.3,
+     "seBeta0": 0.248,
      "seBetaSlope": 0.036
+    }
+   },
+   "given": {
+    "pool": "the top 14/44/44/22 by rating (keepers, defenders, midfielders, forwards) each week",
+    "byPool": {
+     "top": {
+      "pool": "the top 14/44/44/22 by rating (keepers, defenders, midfielders, forwards) each week",
+      "beta0": 0.856,
+      "se": 0.2746,
+      "betaSlope": -0.093,
+      "seSlope": 0.0679,
+      "simScaleH0": 0.977,
+      "simScaleH0Se": 0.2681,
+      "playerWeeksH0": 868
+     },
+     "rated25": {
+      "pool": "every player rated 2.5+",
+      "beta0": 0.702,
+      "se": 0.219,
+      "betaSlope": -0.087,
+      "seSlope": 0.0632,
+      "simScaleH0": 0.762,
+      "simScaleH0Se": 0.2094,
+      "playerWeeksH0": 1000
+     },
+     "rated30": {
+      "pool": "every player rated 3.0+",
+      "beta0": 0.811,
+      "se": 0.283,
+      "betaSlope": -0.123,
+      "seSlope": 0.0687,
+      "simScaleH0": 0.983,
+      "simScaleH0Se": 0.2912,
+      "playerWeeksH0": 667
+     }
+    },
+    "outside": {
+     "b": 0.89,
+     "ci95": [
+      0.58,
+      1.18
+     ],
+     "se": 0.161,
+     "pairs": "about 79,600 legal-eleven pairs, GW3–12 rebuilt before each deadline (10 weeks)",
+     "asShipped": {
+      "b": 0.908,
+      "ci95": [
+       0.531,
+       1.328
+      ],
+      "weeks": "GW6–12 as committed"
+     },
+     "source": "decision-level calibration analysis of 30 Nov 2026 (calib_result5, section 2); an outside measurement, not rebuilt by this script"
     }
    },
    "reliability": [
@@ -5791,7 +5844,7 @@
       "The bench and the vice enter through the simulated substitutions only, not the model-error term.",
       "The plan is assumed followed. Injuries, rotation, doubles and blanks beyond today's flags are not seen.",
       "Both paths are scored as fixed line-ups with no re-optimisation as news arrives; the worth of holding the wildcard to react to injuries is not priced.",
-      "One option was chosen by a search or on expected points: each point of rated edge is credited at 0.735 (SE 0.219), the searched class's fit; the given class's is 0.702, and the record cannot tell the two apart.",
+      "One option was chosen by a search or on expected points: each point of rated edge is credited at 0.735 (SE 0.219), the searched class's fit; the given class's is 0.856, and the record cannot tell the two apart.",
       "Horizons of four to six weeks rest on three, two and one origins of the record."
      ],
      "shrink": {
@@ -5873,7 +5926,7 @@
       "GW20 to GW38 exist only as solved totals: a normal approximation with the weekly spread of the window, weeks independent, the two paths taken to stay as different as they are to GW19 (cautious: it pulls towards 50%).",
       "The rest-of-season gap (-2.69 points) is credited at the slope's floor; the solves' own tolerances (5.65 and 4.42) are in its spread.",
       "The model figure here includes the outcome spread of GW20 to GW38, which is not simulated; only the window's part of it is model error.",
-      "One option was chosen by a search or on expected points: each point of rated edge is credited at 0.735 (SE 0.219), the searched class's fit; the given class's is 0.702, and the record cannot tell the two apart.",
+      "One option was chosen by a search or on expected points: each point of rated edge is credited at 0.735 (SE 0.219), the searched class's fit; the given class's is 0.856, and the record cannot tell the two apart.",
       "Horizons of four to six weeks rest on three, two and one origins of the record."
      ],
      "shrink": {
@@ -5931,7 +5984,7 @@
       "The bench and the vice enter through the simulated substitutions only, not the model-error term.",
       "The plan is assumed followed. Injuries, rotation, doubles and blanks beyond today's flags are not seen.",
       "Both paths are scored as fixed line-ups with no re-optimisation as news arrives; the worth of holding the wildcard to react to injuries is not priced.",
-      "One option was chosen by a search or on expected points: each point of rated edge is credited at 0.735 (SE 0.219), the searched class's fit; the given class's is 0.702, and the record cannot tell the two apart.",
+      "One option was chosen by a search or on expected points: each point of rated edge is credited at 0.735 (SE 0.219), the searched class's fit; the given class's is 0.856, and the record cannot tell the two apart.",
       "Horizons of four to six weeks rest on three, two and one origins of the record."
      ],
      "shrink": {
@@ -6013,7 +6066,7 @@
       "GW20 to GW38 exist only as solved totals: a normal approximation with the weekly spread of the window, weeks independent, the two paths taken to stay as different as they are to GW19 (cautious: it pulls towards 50%).",
       "The rest-of-season gap (0.03 points) is credited at the slope's floor; the solves' own tolerances (4.49 and 4.42) are in its spread.",
       "The model figure here includes the outcome spread of GW20 to GW38, which is not simulated; only the window's part of it is model error.",
-      "One option was chosen by a search or on expected points: each point of rated edge is credited at 0.735 (SE 0.219), the searched class's fit; the given class's is 0.702, and the record cannot tell the two apart.",
+      "One option was chosen by a search or on expected points: each point of rated edge is credited at 0.735 (SE 0.219), the searched class's fit; the given class's is 0.856, and the record cannot tell the two apart.",
       "Horizons of four to six weeks rest on three, two and one origins of the record."
      ],
      "shrink": {
@@ -6071,7 +6124,7 @@
       "The bench and the vice enter through the simulated substitutions only, not the model-error term.",
       "The plan is assumed followed. Injuries, rotation, doubles and blanks beyond today's flags are not seen.",
       "Both paths are scored as fixed line-ups with no re-optimisation as news arrives; the worth of holding the wildcard to react to injuries is not priced.",
-      "One option was chosen by a search or on expected points: each point of rated edge is credited at 0.735 (SE 0.219), the searched class's fit; the given class's is 0.702, and the record cannot tell the two apart.",
+      "One option was chosen by a search or on expected points: each point of rated edge is credited at 0.735 (SE 0.219), the searched class's fit; the given class's is 0.856, and the record cannot tell the two apart.",
       "Horizons of four to six weeks rest on three, two and one origins of the record."
      ],
      "shrink": {
@@ -6153,7 +6206,7 @@
       "GW20 to GW38 exist only as solved totals: a normal approximation with the weekly spread of the window, weeks independent, the two paths taken to stay as different as they are to GW19 (cautious: it pulls towards 50%).",
       "The rest-of-season gap (1.18 points) is credited at the slope's floor; the solves' own tolerances (3.63 and 4.42) are in its spread.",
       "The model figure here includes the outcome spread of GW20 to GW38, which is not simulated; only the window's part of it is model error.",
-      "One option was chosen by a search or on expected points: each point of rated edge is credited at 0.735 (SE 0.219), the searched class's fit; the given class's is 0.702, and the record cannot tell the two apart.",
+      "One option was chosen by a search or on expected points: each point of rated edge is credited at 0.735 (SE 0.219), the searched class's fit; the given class's is 0.856, and the record cannot tell the two apart.",
       "Horizons of four to six weeks rest on three, two and one origins of the record."
      ],
      "shrink": {
@@ -6211,7 +6264,7 @@
       "The bench and the vice enter through the simulated substitutions only, not the model-error term.",
       "The plan is assumed followed. Injuries, rotation, doubles and blanks beyond today's flags are not seen.",
       "Both paths are scored as fixed line-ups with no re-optimisation as news arrives; the worth of holding the wildcard to react to injuries is not priced.",
-      "One option was chosen by a search or on expected points: each point of rated edge is credited at 0.735 (SE 0.219), the searched class's fit; the given class's is 0.702, and the record cannot tell the two apart.",
+      "One option was chosen by a search or on expected points: each point of rated edge is credited at 0.735 (SE 0.219), the searched class's fit; the given class's is 0.856, and the record cannot tell the two apart.",
       "Horizons of four to six weeks rest on three, two and one origins of the record."
      ],
      "shrink": {
@@ -6293,7 +6346,7 @@
       "GW20 to GW38 exist only as solved totals: a normal approximation with the weekly spread of the window, weeks independent, the two paths taken to stay as different as they are to GW19 (cautious: it pulls towards 50%).",
       "The rest-of-season gap (-3.16 points) is credited at the slope's floor; the solves' own tolerances (4.25 and 4.42) are in its spread.",
       "The model figure here includes the outcome spread of GW20 to GW38, which is not simulated; only the window's part of it is model error.",
-      "One option was chosen by a search or on expected points: each point of rated edge is credited at 0.735 (SE 0.219), the searched class's fit; the given class's is 0.702, and the record cannot tell the two apart.",
+      "One option was chosen by a search or on expected points: each point of rated edge is credited at 0.735 (SE 0.219), the searched class's fit; the given class's is 0.856, and the record cannot tell the two apart.",
       "Horizons of four to six weeks rest on three, two and one origins of the record."
      ],
      "shrink": {
@@ -6343,7 +6396,7 @@
       "The bench and the vice enter through the simulated substitutions only, not the model-error term.",
       "The plan is assumed followed. Injuries, rotation, doubles and blanks beyond today's flags are not seen.",
       "The record tested single-player swaps, not a whole eleven with an armband; only the armband differs here, so everything else cancels.",
-      "One option was chosen by a search or on expected points: each point of rated edge is credited at 0.735 (SE 0.219), the searched class's fit; the given class's is 0.702, and the record cannot tell the two apart."
+      "One option was chosen by a search or on expected points: each point of rated edge is credited at 0.735 (SE 0.219), the searched class's fit; the given class's is 0.856, and the record cannot tell the two apart."
      ],
      "shrink": {
       "class": "searched",
@@ -6396,7 +6449,7 @@
       "The plan is assumed followed. Injuries, rotation, doubles and blanks beyond today's flags are not seen.",
       "One gameweek only: the worth of banking the transfers instead is not priced.",
       "The held fifteen fields its best eleven on expected points, armband by C1.",
-      "One option was chosen by a search or on expected points: each point of rated edge is credited at 0.735 (SE 0.219), the searched class's fit; the given class's is 0.702, and the record cannot tell the two apart."
+      "One option was chosen by a search or on expected points: each point of rated edge is credited at 0.735 (SE 0.219), the searched class's fit; the given class's is 0.856, and the record cannot tell the two apart."
      ],
      "shrink": {
       "class": "searched",
@@ -6416,22 +6469,22 @@
     "a": "Yoh-Nited",
     "b": "Isak at this game",
     "favours": "a",
-    "p": 0.742187,
-    "pRaw": 0.863238,
-    "word": "leaning",
-    "beyondRecord": false,
-    "mean": 10.768,
-    "meanSim": 15.016,
+    "p": 0.782888,
+    "pRaw": 0.8625,
+    "word": "likely",
+    "beyondRecord": true,
+    "mean": 13.154,
+    "meanSim": 15.207,
     "meanEp": 14.256,
-    "p10": -10.52,
-    "p50": 10.784,
-    "p90": 32.046,
-    "sd": 16.619,
-    "sdSim": 13.755,
-    "sdModel": 9.326,
-    "mcSe": 0.001479,
+    "p10": -8.402,
+    "p50": 13.163,
+    "p90": 34.743,
+    "sd": 16.81,
+    "sdSim": 13.805,
+    "sdModel": 9.591,
+    "mcSe": 0.002729,
     "basis": {
-     "n": 40000,
+     "n": 10000,
      "weeks": [
       13
      ],
@@ -6449,24 +6502,38 @@
       "The plan is assumed followed. Injuries, rotation, doubles and blanks beyond today's flags are not seen.",
       "Both elevens are the best eleven of each roster as it stands today; the real picks publish at the deadline, and rosters change before later weeks.",
       "A drawn match counts as half a win (drawn on 1.6% of draws).",
+      "4 of the 22 starters are outside the top 14/44/44/22 by rating (keepers, defenders, midfielders, forwards) each week, the pool the given class was fitted on; on every player rated 2.5+ the same fit credits the edge at 0.702.",
       "The 85.8% win chance shown elsewhere for this match is the bare simulation (a draw not a win), before the model error and the edge shrink; this is the calibrated figure.",
-      "Two given sides (nobody searched one against the other): each point of rated edge is credited at 0.702 (SE 0.192), the given class's fit; the searched class's is 0.735, and the record cannot tell the two apart.",
-      "Drawn 40000 times, not 10000: at 10000 the chance sat within sampling error of a line its wording turns on."
+      "Two given sides (nobody searched one against the other): each point of rated edge is credited at 0.856 (SE 0.248), the given class's fit; the searched class's is 0.735, and the record cannot tell the two apart.",
+      "A chance this far from even is beyond anything the record has tested (about 75%).",
+      "An outside walk-forward on whole elevens credits each point of edge at 0.89 (0.58–1.18) one week ahead; with it this chance is about 79% (71–85%). This record's 7 weeks cannot separate that from the figure used here."
      ],
      "shrink": {
       "class": "given",
-      "beta": 0.702,
-      "se": 0.192,
+      "beta": 0.856,
+      "se": 0.248,
       "h": 0,
-      "beta0": 0.702,
-      "betaSlope": -0.087,
-      "betaFloor": 0.289
+      "beta0": 0.856,
+      "betaSlope": -0.093,
+      "betaFloor": 0.3
      },
      "raw": {
       "source": "PRE.h2h.win",
       "p": 0.8575,
       "draw": 0.015833333333333335,
       "note": "the bare simulated win chance, a draw not a win; this entry adds the model error and the edge shrink, a draw counting half"
+     },
+     "alt": {
+      "beta0": 0.89,
+      "ci95": [
+       0.58,
+       1.18
+      ],
+      "p": 0.79126,
+      "lo": 0.70818,
+      "hi": 0.854654,
+      "source": "decision-level calibration analysis of 30 Nov 2026 (calib_result5, section 2); an outside measurement, not rebuilt by this script",
+      "note": "the same draws and model error with the given class's one-week slope set to the outside measurement on whole elevens (and to each end of its 95% interval); kept beside, not used"
      }
     }
    },
@@ -6477,22 +6544,22 @@
     "a": "Yoh-Nited",
     "b": "Muggles & Wizards",
     "favours": "a",
-    "p": 0.585046,
-    "pRaw": 0.65865,
-    "word": "coin flip",
+    "p": 0.601809,
+    "pRaw": 0.655913,
+    "word": "leaning",
     "beyondRecord": false,
-    "mean": 3.463,
-    "meanSim": 5.575,
+    "mean": 4.16,
+    "meanSim": 5.46,
     "meanEp": 5.486,
-    "p10": -17.246,
-    "p50": 3.452,
-    "p90": 24.15,
-    "sd": 16.215,
-    "sdSim": 13.826,
-    "sdModel": 8.473,
-    "mcSe": 0.003523,
+    "p10": -16.734,
+    "p50": 4.185,
+    "p90": 25.013,
+    "sd": 16.338,
+    "sdSim": 13.938,
+    "sdModel": 8.523,
+    "mcSe": 0.001752,
     "basis": {
-     "n": 10000,
+     "n": 40000,
      "weeks": [
       14
      ],
@@ -6510,16 +6577,32 @@
       "The plan is assumed followed. Injuries, rotation, doubles and blanks beyond today's flags are not seen.",
       "Both elevens are the best eleven of each roster as it stands today; the real picks publish at the deadline, and rosters change before later weeks.",
       "A drawn match counts as half a win (drawn on 2.6% of draws).",
-      "Two given sides (nobody searched one against the other): each point of rated edge is credited at 0.615 (SE 0.228) 1 week out, the given class's fit; the searched class's is 0.661, and the record cannot tell the two apart."
+      "2 of the 22 starters are outside the top 14/44/44/22 by rating (keepers, defenders, midfielders, forwards) each week, the pool the given class was fitted on; on every player rated 2.5+ the same fit credits the edge at 0.702.",
+      "Two given sides (nobody searched one against the other): each point of rated edge is credited at 0.763 (SE 0.284) 1 week out, the given class's fit; the searched class's is 0.661, and the record cannot tell the two apart.",
+      "Drawn 40000 times, not 10000: at 10000 the chance sat within sampling error of a line its wording turns on.",
+      "This chance is within sampling error of the line between two words.",
+      "An outside walk-forward on whole elevens credits each point of edge at 0.89 (0.58–1.18) one week ahead; with it this chance is about 61% (57–64%). This record's 7 weeks cannot separate that from the figure used here."
      ],
      "shrink": {
       "class": "given",
-      "beta": 0.615,
-      "se": 0.228,
+      "beta": 0.763,
+      "se": 0.284,
       "h": 1,
-      "beta0": 0.702,
-      "betaSlope": -0.087,
-      "betaFloor": 0.289
+      "beta0": 0.856,
+      "betaSlope": -0.093,
+      "betaFloor": 0.3
+     },
+     "alt": {
+      "beta0": 0.89,
+      "ci95": [
+       0.58,
+       1.18
+      ],
+      "p": 0.606236,
+      "lo": 0.565423,
+      "hi": 0.64336,
+      "source": "decision-level calibration analysis of 30 Nov 2026 (calib_result5, section 2); an outside measurement, not rebuilt by this script",
+      "note": "the same draws and model error with the given class's one-week slope set to the outside measurement on whole elevens (and to each end of its 95% interval); kept beside, not used"
      }
     }
    },
@@ -6530,20 +6613,20 @@
     "a": "Yoh-Nited",
     "b": "Thabz Appeal",
     "favours": "a",
-    "p": 0.515276,
+    "p": 0.532514,
     "pRaw": 0.5798,
     "word": "coin flip",
     "beyondRecord": false,
-    "mean": 0.736,
+    "mean": 1.43,
     "meanSim": 3.043,
     "meanEp": 4.888,
-    "p10": -19.786,
-    "p50": 0.613,
-    "p90": 21.362,
-    "sd": 16.14,
+    "p10": -19.124,
+    "p50": 1.307,
+    "p90": 22.088,
+    "sd": 16.164,
     "sdSim": 13.802,
-    "sdModel": 8.366,
-    "mcSe": 0.003596,
+    "sdModel": 8.413,
+    "mcSe": 0.003581,
     "basis": {
      "n": 10000,
      "weeks": [
@@ -6563,16 +6646,29 @@
       "The plan is assumed followed. Injuries, rotation, doubles and blanks beyond today's flags are not seen.",
       "Both elevens are the best eleven of each roster as it stands today; the real picks publish at the deadline, and rosters change before later weeks.",
       "A drawn match counts as half a win (drawn on 2.7% of draws).",
-      "Two given sides (nobody searched one against the other): each point of rated edge is credited at 0.528 (SE 0.264) 2 weeks out, the given class's fit; the searched class's is 0.587, and the record cannot tell the two apart."
+      "Two given sides (nobody searched one against the other): each point of rated edge is credited at 0.67 (SE 0.32) 2 weeks out, the given class's fit; the searched class's is 0.587, and the record cannot tell the two apart.",
+      "An outside walk-forward on whole elevens credits each point of edge at 0.89 (0.58–1.18) one week ahead; with it this chance is about 54% (50–57%). This record's 7 weeks cannot separate that from the figure used here."
      ],
      "shrink": {
       "class": "given",
-      "beta": 0.528,
-      "se": 0.264,
+      "beta": 0.67,
+      "se": 0.32,
       "h": 2,
-      "beta0": 0.702,
-      "betaSlope": -0.087,
-      "betaFloor": 0.289
+      "beta0": 0.856,
+      "betaSlope": -0.093,
+      "betaFloor": 0.3
+     },
+     "alt": {
+      "beta0": 0.89,
+      "ci95": [
+       0.58,
+       1.18
+      ],
+      "p": 0.536638,
+      "lo": 0.498958,
+      "hi": 0.571634,
+      "source": "decision-level calibration analysis of 30 Nov 2026 (calib_result5, section 2); an outside measurement, not rebuilt by this script",
+      "note": "the same draws and model error with the given class's one-week slope set to the outside measurement on whole elevens (and to each end of its 95% interval); kept beside, not used"
      }
     }
    },
@@ -6583,20 +6679,20 @@
     "a": "Yoh-Nited",
     "b": "Penderentials FC",
     "favours": "a",
-    "p": 0.519164,
+    "p": 0.522847,
     "pRaw": 0.54015,
     "word": "coin flip",
     "beyondRecord": false,
-    "mean": 0.803,
+    "mean": 0.957,
     "meanSim": 1.435,
     "meanEp": 1.13,
-    "p10": -20.638,
-    "p50": 0.799,
-    "p90": 22.291,
-    "sd": 16.754,
+    "p10": -20.486,
+    "p50": 0.953,
+    "p90": 22.446,
+    "sd": 16.756,
     "sdSim": 14.504,
-    "sdModel": 8.387,
-    "mcSe": 0.003653,
+    "sdModel": 8.39,
+    "mcSe": 0.003652,
     "basis": {
      "n": 10000,
      "weeks": [
@@ -6616,16 +6712,30 @@
       "The plan is assumed followed. Injuries, rotation, doubles and blanks beyond today's flags are not seen.",
       "Both elevens are the best eleven of each roster as it stands today; the real picks publish at the deadline, and rosters change before later weeks.",
       "A drawn match counts as half a win (drawn on 2.6% of draws).",
-      "Two given sides (nobody searched one against the other): each point of rated edge is credited at 0.441 (SE 0.3) 3 weeks out, the given class's fit; the searched class's is 0.513, and the record cannot tell the two apart."
+      "1 of the 22 starters are outside the top 14/44/44/22 by rating (keepers, defenders, midfielders, forwards) each week, the pool the given class was fitted on; on every player rated 2.5+ the same fit credits the edge at 0.702.",
+      "Two given sides (nobody searched one against the other): each point of rated edge is credited at 0.577 (SE 0.356) 3 weeks out, the given class's fit; the searched class's is 0.513, and the record cannot tell the two apart.",
+      "An outside walk-forward on whole elevens credits each point of edge at 0.89 (0.58–1.18) one week ahead; with it this chance is about 52% (52–53%). This record's 7 weeks cannot separate that from the figure used here."
      ],
      "shrink": {
       "class": "given",
-      "beta": 0.441,
-      "se": 0.3,
+      "beta": 0.577,
+      "se": 0.356,
       "h": 3,
-      "beta0": 0.702,
-      "betaSlope": -0.087,
-      "betaFloor": 0.289
+      "beta0": 0.856,
+      "betaSlope": -0.093,
+      "betaFloor": 0.3
+     },
+     "alt": {
+      "beta0": 0.89,
+      "ci95": [
+       0.58,
+       1.18
+      ],
+      "p": 0.523767,
+      "lo": 0.515368,
+      "hi": 0.531616,
+      "source": "decision-level calibration analysis of 30 Nov 2026 (calib_result5, section 2); an outside measurement, not rebuilt by this script",
+      "note": "the same draws and model error with the given class's one-week slope set to the outside measurement on whole elevens (and to each end of its 95% interval); kept beside, not used"
      }
     }
    },
@@ -6636,20 +6746,20 @@
     "a": "Yoh-Nited",
     "b": "Sizobona Phambili FC",
     "favours": "a",
-    "p": 0.508093,
+    "p": 0.511548,
     "pRaw": 0.531,
     "word": "coin flip",
     "beyondRecord": false,
-    "mean": 0.275,
+    "mean": 0.415,
     "meanSim": 0.974,
     "meanEp": 1.082,
-    "p10": -20.449,
-    "p50": 0.329,
-    "p90": 20.964,
-    "sd": 16.144,
+    "p10": -20.311,
+    "p50": 0.47,
+    "p90": 21.107,
+    "sd": 16.146,
     "sdSim": 13.863,
-    "sdModel": 8.274,
-    "mcSe": 0.003642,
+    "sdModel": 8.277,
+    "mcSe": 0.003641,
     "basis": {
      "n": 10000,
      "weeks": [
@@ -6669,17 +6779,30 @@
       "The plan is assumed followed. Injuries, rotation, doubles and blanks beyond today's flags are not seen.",
       "Both elevens are the best eleven of each roster as it stands today; the real picks publish at the deadline, and rosters change before later weeks.",
       "A drawn match counts as half a win (drawn on 2.8% of draws).",
-      "Two given sides (nobody searched one against the other): each point of rated edge is credited at 0.354 (SE 0.336) 4 weeks out, the given class's fit; the searched class's is 0.439, and the record cannot tell the two apart.",
-      "Horizons of four to six weeks rest on three, two and one origins of the record."
+      "Two given sides (nobody searched one against the other): each point of rated edge is credited at 0.484 (SE 0.392) 4 weeks out, the given class's fit; the searched class's is 0.439, and the record cannot tell the two apart.",
+      "Horizons of four to six weeks rest on three, two and one origins of the record.",
+      "An outside walk-forward on whole elevens credits each point of edge at 0.89 (0.58–1.18) one week ahead; with it this chance is about 51% (51–52%). This record's 7 weeks cannot separate that from the figure used here."
      ],
      "shrink": {
       "class": "given",
-      "beta": 0.354,
-      "se": 0.336,
+      "beta": 0.484,
+      "se": 0.392,
       "h": 4,
-      "beta0": 0.702,
-      "betaSlope": -0.087,
-      "betaFloor": 0.289
+      "beta0": 0.856,
+      "betaSlope": -0.093,
+      "betaFloor": 0.3
+     },
+     "alt": {
+      "beta0": 0.89,
+      "ci95": [
+       0.58,
+       1.18
+      ],
+      "p": 0.512451,
+      "lo": 0.506656,
+      "hi": 0.520156,
+      "source": "decision-level calibration analysis of 30 Nov 2026 (calib_result5, section 2); an outside measurement, not rebuilt by this script",
+      "note": "the same draws and model error with the given class's one-week slope set to the outside measurement on whole elevens (and to each end of its 95% interval); kept beside, not used"
      }
     }
    },
@@ -6690,20 +6813,20 @@
     "a": "Yoh-Nited",
     "b": "Unique Stars",
     "favours": "a",
-    "p": 0.532146,
+    "p": 0.553044,
     "pRaw": 0.71005,
     "word": "coin flip",
     "beyondRecord": false,
-    "mean": 1.334,
+    "mean": 2.152,
     "meanSim": 7.037,
     "meanEp": 8.022,
-    "p10": -18.239,
-    "p50": 1.236,
-    "p90": 21.035,
-    "sd": 15.326,
+    "p10": -17.54,
+    "p50": 2.056,
+    "p90": 21.973,
+    "sd": 15.42,
     "sdSim": 12.705,
-    "sdModel": 8.571,
-    "mcSe": 0.003463,
+    "sdModel": 8.737,
+    "mcSe": 0.003421,
     "basis": {
      "n": 10000,
      "weeks": [
@@ -6723,17 +6846,31 @@
       "The plan is assumed followed. Injuries, rotation, doubles and blanks beyond today's flags are not seen.",
       "Both elevens are the best eleven of each roster as it stands today; the real picks publish at the deadline, and rosters change before later weeks.",
       "A drawn match counts as half a win (drawn on 2.5% of draws).",
-      "Two given sides (nobody searched one against the other): each point of rated edge is credited at 0.289 (SE 0.372) 5 weeks out, the given class's fit; the searched class's is 0.365, and the record cannot tell the two apart.",
-      "Horizons of four to six weeks rest on three, two and one origins of the record."
+      "2 of the 22 starters are outside the top 14/44/44/22 by rating (keepers, defenders, midfielders, forwards) each week, the pool the given class was fitted on; on every player rated 2.5+ the same fit credits the edge at 0.702.",
+      "Two given sides (nobody searched one against the other): each point of rated edge is credited at 0.391 (SE 0.428) 5 weeks out, the given class's fit; the searched class's is 0.365, and the record cannot tell the two apart.",
+      "Horizons of four to six weeks rest on three, two and one origins of the record.",
+      "An outside walk-forward on whole elevens credits each point of edge at 0.89 (0.58–1.18) one week ahead; with it this chance is about 56% (53–62%). This record's 7 weeks cannot separate that from the figure used here."
      ],
      "shrink": {
       "class": "given",
-      "beta": 0.289,
-      "se": 0.372,
+      "beta": 0.391,
+      "se": 0.428,
       "h": 5,
-      "beta0": 0.702,
-      "betaSlope": -0.087,
-      "betaFloor": 0.289
+      "beta0": 0.856,
+      "betaSlope": -0.093,
+      "betaFloor": 0.3
+     },
+     "alt": {
+      "beta0": 0.89,
+      "ci95": [
+       0.58,
+       1.18
+      ],
+      "p": 0.560038,
+      "lo": 0.534257,
+      "hi": 0.618778,
+      "source": "decision-level calibration analysis of 30 Nov 2026 (calib_result5, section 2); an outside measurement, not rebuilt by this script",
+      "note": "the same draws and model error with the given class's one-week slope set to the outside measurement on whole elevens (and to each end of its 95% interval); kept beside, not used"
      }
     }
    },
@@ -6744,19 +6881,19 @@
     "a": "Yoh-Nited",
     "b": "Saka Potatoes",
     "favours": "b",
-    "p": 0.499855,
+    "p": 0.499606,
     "pRaw": 0.48725,
     "word": "coin flip",
     "beyondRecord": false,
-    "mean": -0.194,
+    "mean": -0.204,
     "meanSim": -0.872,
     "meanEp": -0.954,
-    "p10": -21.787,
-    "p50": -0.006,
-    "p90": 21.211,
-    "sd": 16.816,
+    "p10": -21.799,
+    "p50": -0.017,
+    "p90": 21.202,
+    "sd": 16.818,
     "sdSim": 14.444,
-    "sdModel": 8.611,
+    "sdModel": 8.614,
     "mcSe": 0.003635,
     "basis": {
      "n": 10000,
@@ -6777,17 +6914,30 @@
       "The plan is assumed followed. Injuries, rotation, doubles and blanks beyond today's flags are not seen.",
       "Both elevens are the best eleven of each roster as it stands today; the real picks publish at the deadline, and rosters change before later weeks.",
       "A drawn match counts as half a win (drawn on 2.8% of draws).",
-      "Two given sides (nobody searched one against the other): each point of rated edge is credited at 0.289 (SE 0.408) 6 weeks out, the given class's fit; the searched class's is 0.291, and the record cannot tell the two apart.",
-      "Horizons of four to six weeks rest on three, two and one origins of the record."
+      "Two given sides (nobody searched one against the other): each point of rated edge is credited at 0.3 (SE 0.464) 6 weeks out, the given class's fit; the searched class's is 0.291, and the record cannot tell the two apart.",
+      "Horizons of four to six weeks rest on three, two and one origins of the record.",
+      "An outside walk-forward on whole elevens credits each point of edge at 0.89 (0.58–1.18) one week ahead; with it this chance is about 50% (49–50%). This record's 7 weeks cannot separate that from the figure used here."
      ],
      "shrink": {
       "class": "given",
-      "beta": 0.289,
-      "se": 0.408,
+      "beta": 0.3,
+      "se": 0.464,
       "h": 6,
-      "beta0": 0.702,
-      "betaSlope": -0.087,
-      "betaFloor": 0.289
+      "beta0": 0.856,
+      "betaSlope": -0.093,
+      "betaFloor": 0.3
+     },
+     "alt": {
+      "beta0": 0.89,
+      "ci95": [
+       0.58,
+       1.18
+      ],
+      "p": 0.498881,
+      "lo": 0.492313,
+      "hi": 0.499606,
+      "source": "decision-level calibration analysis of 30 Nov 2026 (calib_result5, section 2); an outside measurement, not rebuilt by this script",
+      "note": "the same draws and model error with the given class's one-week slope set to the outside measurement on whole elevens (and to each end of its 95% interval); kept beside, not used"
      }
     }
    },
@@ -6798,20 +6948,20 @@
     "a": "Yoh-Nited",
     "b": "Isak at this game",
     "favours": "a",
-    "p": 0.52283,
+    "p": 0.524745,
     "pRaw": 0.6894,
     "word": "coin flip",
     "beyondRecord": false,
-    "mean": 0.801,
+    "mean": 0.892,
     "meanSim": 6.655,
     "meanEp": 8.233,
-    "p10": -21.34,
-    "p50": 0.976,
-    "p90": 22.736,
-    "sd": 17.24,
+    "p10": -21.381,
+    "p50": 1.065,
+    "p90": 22.961,
+    "sd": 17.343,
     "sdSim": 14.289,
-    "sdModel": 9.645,
-    "mcSe": 0.003444,
+    "sdModel": 9.829,
+    "mcSe": 0.003418,
     "basis": {
      "n": 10000,
      "weeks": [
@@ -6832,18 +6982,32 @@
       "The plan is assumed followed. Injuries, rotation, doubles and blanks beyond today's flags are not seen.",
       "Both elevens are the best eleven of each roster as it stands today; the real picks publish at the deadline, and rosters change before later weeks.",
       "A drawn match counts as half a win (drawn on 2.3% of draws).",
-      "Two given sides (nobody searched one against the other): each point of rated edge is credited at 0.289 (SE 0.444) 7 weeks out, the given class's fit; the searched class's is 0.289, and the record cannot tell the two apart.",
+      "2 of the 22 starters are outside the top 14/44/44/22 by rating (keepers, defenders, midfielders, forwards) each week, the pool the given class was fitted on; on every player rated 2.5+ the same fit credits the edge at 0.702.",
+      "Two given sides (nobody searched one against the other): each point of rated edge is credited at 0.3 (SE 0.5) 7 weeks out, the given class's fit; the searched class's is 0.289, and the record cannot tell the two apart.",
       "Horizons of four to six weeks rest on three, two and one origins of the record.",
-      "GW20 onward is further ahead than anything measured; the slope is held at its floor (0.289)."
+      "GW20 onward is further ahead than anything measured; the slope is held at its floor (0.289).",
+      "An outside walk-forward on whole elevens credits each point of edge at 0.89 (0.58–1.18) one week ahead; with it this chance is about 52% (52–57%). This record's 7 weeks cannot separate that from the figure used here."
      ],
      "shrink": {
       "class": "given",
-      "beta": 0.289,
-      "se": 0.444,
+      "beta": 0.3,
+      "se": 0.5,
       "h": 7,
-      "beta0": 0.702,
-      "betaSlope": -0.087,
-      "betaFloor": 0.289
+      "beta0": 0.856,
+      "betaSlope": -0.093,
+      "betaFloor": 0.3
+     },
+     "alt": {
+      "beta0": 0.89,
+      "ci95": [
+       0.58,
+       1.18
+      ],
+      "p": 0.524745,
+      "lo": 0.524745,
+      "hi": 0.568182,
+      "source": "decision-level calibration analysis of 30 Nov 2026 (calib_result5, section 2); an outside measurement, not rebuilt by this script",
+      "note": "the same draws and model error with the given class's one-week slope set to the outside measurement on whole elevens (and to each end of its 95% interval); kept beside, not used"
      }
     }
    },
@@ -6894,7 +7058,7 @@
       "The plan is assumed followed. Injuries, rotation, doubles and blanks beyond today's flags are not seen.",
       "Not conditioned on the claim landing: it compares the roster with the claim against the roster as it is, from GW14.",
       "Each line is judged alone on today's roster, to the re-draft (GW20); rosters are held as they are today.",
-      "One option was chosen by a search or on expected points: each point of rated edge is credited at 0.661 (SE 0.245) 1 week out, the searched class's fit; the given class's is 0.615, and the record cannot tell the two apart.",
+      "One option was chosen by a search or on expected points: each point of rated edge is credited at 0.661 (SE 0.245) 1 week out, the searched class's fit; the given class's is 0.763, and the record cannot tell the two apart.",
       "Horizons of four to six weeks rest on three, two and one origins of the record.",
       "GW20 onward is further ahead than anything measured; the slope is held at its floor (0.289)."
      ],
@@ -6956,7 +7120,7 @@
       "The plan is assumed followed. Injuries, rotation, doubles and blanks beyond today's flags are not seen.",
       "Not conditioned on the claim landing: it compares the roster with the claim against the roster as it is, from GW14.",
       "Each line is judged alone on today's roster, to the re-draft (GW20); rosters are held as they are today.",
-      "One option was chosen by a search or on expected points: each point of rated edge is credited at 0.661 (SE 0.245) 1 week out, the searched class's fit; the given class's is 0.615, and the record cannot tell the two apart.",
+      "One option was chosen by a search or on expected points: each point of rated edge is credited at 0.661 (SE 0.245) 1 week out, the searched class's fit; the given class's is 0.763, and the record cannot tell the two apart.",
       "Horizons of four to six weeks rest on three, two and one origins of the record.",
       "GW20 onward is further ahead than anything measured; the slope is held at its floor (0.289)."
      ],

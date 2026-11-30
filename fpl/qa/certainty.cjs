@@ -398,6 +398,17 @@ bites("the class ignored (every decision shrunk by the top-level fit)", () => pr
 const prop17b = (Cm) => { const K2 = JSON.parse(JSON.stringify(K)); delete K2.shrink.given; const r = Cm.compare({ D: [1, 2, 3], weeks: [], cal: K2, shrink: "given" }), q = Cm.compare({ D: [1, 2, 3], weeks: [], cal: K, shrink: "drafted" });
   return !!r && r.ok === false && /given/.test(r.why) && !!q && q.ok === false; };
 ok("17 a class the constants do not carry, or a class that does not exist, is refused, never filled in from the other class", prop17b(C));
+// the class's own standard error: at one week ahead the two classes' model variances differ only in (se x c)^2, so the gap
+// between them is (seGiven^2 - seSearched^2) x c^2 on the same case
+const sdFor = (Cm, cls) => { const D = new Float64Array(N), w = Cm.weights(Scap, S), ep = {}, nf = {}, team = {}; let epDiff = 0;
+  const f = Cm.simFamily(E, next, [Scap, S], N, Cm.seedFor(next, 171)); if (!f.ok) return NaN; for (let i = 0; i < N; i++) D[i] = f.scores[0][i] - f.scores[1][i];
+  Object.keys(w).forEach((id) => { ep[id] = E.ep(P[id], next); nf[id] = E.fx(P[id].t, next).length; team[id] = P[id].t; epDiff += w[id] * ep[id]; });
+  let s0 = 0, c0 = 0; Object.keys(P).forEach((id) => { const e = E.ep(P[id], next); if (e >= K.poolMin) { s0 += e; c0++; } });
+  const r = Cm.compare({ D, weeks: [{ h: 0, w, ep, nf, team, mbar: s0 / c0 }], cal: K, epDiff, shrink: cls }); return r.ok ? r.sdModel : NaN; };
+const prop17se = (Cm) => { const x = armExpect(), cc = x.shift / (Math.max(K.betaFloor, K.beta0) - 1), want = (SH.given.seBeta0 * SH.given.seBeta0 - SH.searched.seBeta0 * SH.searched.seBeta0) * cc * cc;
+  const g = sdFor(Cm, "given"), s0 = sdFor(Cm, "searched"); return isFinite(g) && isFinite(s0) && Math.abs(want) > 1e-6 && Math.abs((g * g - s0 * s0) - want) < 1e-9 * Math.max(1, Math.abs(want)); };
+ok("17 each class carries its own standard error: the two model variances differ by (" + SH.given.seBeta0 + "² − " + SH.searched.seBeta0 + "²) × c² on the armband case", prop17se(C));
+bites("every class given the top-level standard error", () => prop17se(mutant("src/mc_certainty.js", "se = SK.seBeta0 + SK.seBetaSlope * h", "se = cal.seBeta0 + cal.seBetaSlope * h")));
 bites("a missing class filled in from the top-level fit", () => prop17b(mutant("src/mc_certainty.js", "if (!S || !SHRINK_KEYS.every((k) => fin(S[k]))) return null;", "if (!S || !SHRINK_KEYS.every((k) => fin(S[k]))) return shrinkOf(cal, null);")));
 const prop17c = (R) => { const es = Object.keys(R.entries).filter((id) => R.entries[id].ok);
   return es.length > 0 && es.every((id) => { const e = R.entries[id], b = e.basis.shrink, want = /^d-h2h-/.test(id) ? "given" : "searched", S2 = SH[want];
@@ -412,6 +423,30 @@ bites("a head-to-head passed as a searched choice", () => prop17c(mutant("pipeli
     bites("the raw figure left unnamed", () => raw(mutant("pipeline/certainty.cjs", 'basis: HH ? { raw: { source: "PRE.h2h.win"', 'basis: false ? { raw: { source: "PRE.h2h.win"').build({ root: ROOT, n: 1000 })));
   } else ok("17 PRE.h2h is not this week's match on this plan's data, so there is no raw twin to name", true);
 }
+// the head-to-head's alternative: the outside measurement on whole elevens (and each end of its interval) in place of the given
+// class's one-week slope, recomputed here on the entry's own draws; first the same recompute with nothing swapped gives p
+{ const OUT = CALF.shrink && CALF.shrink.given && CALF.shrink.given.outside, id = "d-h2h-" + next;
+  const recompute = (e, b) => { const m = (MC.draft.matches || []).find((x) => x.gw === next && (x.a === MC.draft.me || x.b === MC.draft.me)); if (!m || !e || !e.ok) return NaN;
+    const opp = m.a === MC.draft.me ? m.b : m.a, A = E.sideFromRoster(E.draftRoster(), next), B = E.sideFromRoster(E.draftRoster(opp), next), n = e.basis.n;
+    const f = C.simFamily(E, next, [A, B], n, C.seedFor(next, e.basis.seed)); if (!f.ok) return NaN; const D = new Float64Array(n); for (let i = 0; i < n; i++) D[i] = f.scores[0][i] - f.scores[1][i];
+    const w = C.weights(A, B), ep = {}, nf = {}, team = {}; let epDiff = 0; Object.keys(w).forEach((k) => { ep[k] = E.ep(P[k], next); nf[k] = E.fx(P[k].t, next).length; team[k] = P[k].t; epDiff += w[k] * ep[k]; });
+    let s0 = 0, c0 = 0; Object.keys(P).forEach((k) => { const v = E.ep(P[k], next); if (v >= K.poolMin) { s0 += v; c0++; } });
+    const K2 = JSON.parse(JSON.stringify(K)); if (b !== null) K2.shrink.given.beta0 = b;
+    const r = C.compare({ D, sure: 0, weeks: [{ h: 0, w, ep, nf, team, mbar: s0 / c0 }], cal: K2, epDiff, nWeeks: 1, shrink: "given" }); return r.ok ? r.p : NaN; };
+  const altOk = (R) => { const e = R.entries[id], a = e && e.basis && e.basis.alt; if (!a || !OUT) return false;
+    const p0 = recompute(e, null), p = recompute(e, OUT.b), lo = recompute(e, OUT.ci95[0]), hi = recompute(e, OUT.ci95[1]);
+    return Math.abs(p0 - e.p) < 2e-6 && a.beta0 === OUT.b && Math.abs(a.p - p) < 2e-6 && Math.abs(a.lo - Math.min(lo, hi)) < 2e-6 && Math.abs(a.hi - Math.max(lo, hi)) < 2e-6 && a.lo <= a.p && a.p <= a.hi &&
+      /outside measurement/.test(a.source) && e.basis.limits.some((x) => /outside walk-forward on whole elevens/.test(x) && x.indexOf(Math.round(a.p * 100) + "% (" + Math.round(a.lo * 100) + "–" + Math.round(a.hi * 100) + "%)") >= 0); };
+  const e13 = R1.entries[id];
+  ok("17 the head-to-head stores and prints the chance on the outside slope for whole elevens (" + (OUT && OUT.b) + ", " + (OUT && OUT.ci95.join("–")) + "): " + (e13 && e13.basis.alt ? e13.basis.alt.p + " (" + e13.basis.alt.lo + "–" + e13.basis.alt.hi + ") beside " + e13.p : "none") + ", each recomputed here on the entry's own draws", altOk(R1));
+  bites("the alternative left out", () => altOk(mutant("pipeline/certainty.cjs", "shrink: \"given\", alt: givenAlt,", "shrink: \"given\", alt: null,").build({ root: ROOT, n: 1000 })));
+}
+// a fresh build as precompute runs it (clock frozen, the block without its certainty) gives data/pre.json's entries, id for id
+{ const fresh = (Cm) => CERT.build({ root: ROOT, now: () => 0, C: Cm, inputs: { MC, PLAN, PRE: Object.assign({}, PRE, { certainty: null }) } });
+  const same = (R) => { const A = R.entries, B = PRE.certainty && PRE.certainty.entries; if (!B) return false; const ids = Object.keys(B);
+    return ids.length > 0 && ids.length === Object.keys(A).length && ids.every((k) => A[k] && A[k].ok === B[k].ok && A[k].p === B[k].p && A[k].pRaw === B[k].pRaw && A[k].sdModel === B[k].sdModel && JSON.stringify(A[k].basis.alt || null) === JSON.stringify(B[k].basis.alt || null)); };
+  ok("17 data/pre.json's certainty entries are a fresh build's: p, pRaw, sdModel and the alternative, id for id (" + Object.keys((PRE.certainty && PRE.certainty.entries) || {}).length + " entries)", PRE.hash === PLAN.hash && same(fresh(C)));
+  bites("every class given the top-level standard error (seen against the block)", () => same(fresh(mutant("src/mc_certainty.js", "se = SK.seBeta0 + SK.seBetaSlope * h", "se = cal.seBeta0 + cal.seBetaSlope * h")))); }
 { const F = CALF, bad = [];
   ["searched", "given"].forEach((c) => { const k = F.constants.shrink && F.constants.shrink[c], d = F.shrink && F.shrink[c];
     if (!isObj(k) || !["beta0", "betaSlope", "betaFloor", "seBeta0", "seBetaSlope"].every((x) => typeof k[x] === "number" && isFinite(k[x]))) bad.push("constants.shrink." + c);
@@ -419,7 +454,12 @@ bites("a head-to-head passed as a searched choice", () => prop17c(mutant("pipeli
   if (F.constants.shrink && F.constants.shrink.searched && F.constants.shrink.searched.beta0 !== F.constants.beta0) bad.push("searched is not the top-level fit");
   const g = F.shrink && F.shrink.given;
   if (!g || !(g.pairs > 0) || !isObj(g.outside) || !/outside measurement/.test(g.outside.source) || !Array.isArray(g.outside.ci95)) bad.push("given's pairs or its outside measurement");
-  ok("data/certainty_cal.json carries both shrink classes with their SEs and samples, the given class fitted here on " + (g && g.pairs) + " eleven-level pairs and the outside measurement kept apart, labelled as one", bad.length === 0, bad.join(", "));
+  // the given fit is the within-position single-player slope on its pool: the three pools are kept with their SEs, the one used
+  // is the top pool, and the text says what the sample is (player-weeks, not independent pairs)
+  const bp = g && g.byPool; if (!isObj(bp) || !["top", "rated25", "rated30"].every((k) => isObj(bp[k]) && typeof bp[k].beta0 === "number" && bp[k].se > 0 && bp[k].playerWeeksH0 > 0)) bad.push("given.byPool");
+  else { if (bp.top.beta0 !== F.constants.shrink.given.beta0 || bp.top.beta0 !== g.beta0) bad.push("given is not the top pool's fit"); if (bp.rated25.beta0 === bp.top.beta0) bad.push("the pools do not differ"); }
+  if (!g || !/single-player slope/.test(g.fittedOn) || !/player-weeks/.test(g.fittedOn) || !(g.playerWeeksH0 > 0) || !isObj(g.poolSizes)) bad.push("given's fittedOn or its sample");
+  ok("data/certainty_cal.json carries both shrink classes with their SEs and samples, the given class as the within-position slope on the top-rated pool (" + (g && g.playerWeeksH0) + " player-weeks one week ahead; " + (bp ? ["top", "rated25", "rated30"].map((k) => k + " " + (bp[k] && bp[k].beta0)).join(", ") : "no pools") + ") and the outside measurement kept apart, labelled as one", bad.length === 0, bad.join(", "));
 }
 
 /* ───────── 18 December's calibrated first-place chances (conformance of 30 Nov 2026, the blocker) ───────── */
@@ -435,9 +475,14 @@ bites("a head-to-head passed as a searched choice", () => prop17c(mutant("pipeli
   const id = run(DEC, { k: 1, prior: { mean: 1, sd: 0, lo: 1, hi: 1 } });
   const idOk = (R) => R.ok && R.leagues.every((L) => ["held", "chips"].every((v) => Math.abs(L[v].firstCal.p - L[v].first) <= 0.01 && L[v].firstCal.lo === L[v].firstCal.hi));
   ok("18 with no widening and the level at face value the calibrated chance is the drawn one in every league (" + id.leagues.map((L) => L.held.first + "/" + L.held.firstCal.p).join(", ") + ")", idOk(id));
-  bites("the rivals' chips and transfers left out of the calibrated race", () => idOk(mutant("pipeline/december.cjs", "const v = m + K * (a[i] - m) + sh;", "const v = m + K * (a[i] - m);").decemberRace(E, MC, PLAN, LIVE, { draws: 600, k: 1, prior: { mean: 1, sd: 0, lo: 1, hi: 1 } })));
+  bites("the rivals' chips and transfers left out of the calibrated race", () => idOk(mutant("pipeline/december.cjs", "const v = m + KR * (a[i] - m) + sh;", "const v = m + KR * (a[i] - m);").decemberRace(E, MC, PLAN, LIVE, { draws: 600, k: 1, prior: { mean: 1, sd: 0, lo: 1, hi: 1 } })));
   const wide = run(DEC, { k: 1, prior: { mean: 1, sd: 0, lo: 1, hi: 1 } }), wk = run(DEC, { k: K.k, prior: { mean: 1, sd: 0, lo: 1, hi: 1 } });
   ok("18 the spread factor moves the chance on its own (level at face value: k 1 against k " + K.k + ": " + wide.leagues.map((L, i) => L.held.firstCal.p + "/" + wk.leagues[i].held.firstCal.p).join(", ") + ")", wide.leagues.some((L, i) => L.held.firstCal.p !== wk.leagues[i].held.firstCal.p));
+  // his own spread on its own: the rivals left unwidened (kRivals 1), his side widened by k against not, the level at face value
+  const ownK = (Dm) => { const a = run(Dm, { k: K.k, kRivals: 1, prior: { mean: 1, sd: 0, lo: 1, hi: 1 } }), b = run(Dm, { k: 1, kRivals: 1, prior: { mean: 1, sd: 0, lo: 1, hi: 1 } });
+    return a.ok && b.ok && a.leagues.some((L, i) => L.held.firstCal.p !== b.leagues[i].held.firstCal.p); };
+  ok("18 his own spread moves the chance with the rivals' held (k " + K.k + " on his side only, against none)", ownK(DEC));
+  bites("his own side never widened", () => ownK(mutant("pipeline/december.cjs", "const m = lvl + kk * myDev[i];", "const m = lvl + myDev[i];")));
   // the level matters: a lower judgment of the plan's level lowers every first-place chance, and 4% of level moves it
   const lower = run(DEC, { prior: { mean: 0.86, sd: 0.07, lo: 0.65, hi: 1.07 } });
   const lvl = (A, B) => A.leagues.every((L, i) => B.leagues[i].held.firstCal.p <= L.held.firstCal.p && B.leagues[i].chips.firstCal.p <= L.chips.firstCal.p) && A.leagues.some((L, i) => B.leagues[i].held.firstCal.p < L.held.firstCal.p) && A.leagues.every((L) => L.held.firstCal.per4 >= 0);

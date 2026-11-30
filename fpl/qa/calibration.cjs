@@ -569,6 +569,32 @@ if (F && block && kit) {
       ok("(k) a land-odds row settles 1 or 0 only on the claim lodged as the sheet wrote it; not lodged, another drop or another place is void (counted apart, not waiting, not lapsed, never scored): " + v0.map((x) => x.name + " " + (x.void || x.outcome)).join(", "), voidOk(v0));
       let vm = null; try { vm = settleAll(mutLed('const hits = tx.filter((t) => t.in === R.add); if (!hits.length) return { void: "claim_not_lodged" };', "const hits = tx.filter((t) => t.in === R.add); if (!hits.length) return 0;", "lodged")); } catch (e) { vm = null; }
       ok("(k) mutation: a copy that scores an unlodged claim as a miss is caught", !!vm && !voidOk(vm));
+
+      // (k1b) the block keeps only the league's last TX_WINDOW transactions: a run it no longer holds, or holds from the window's
+      // first row (perhaps cut), waits; it is never voided for rows the block dropped. A sheet's claim is judged against the
+      // sheet: an extra claim of his above it voids it only if it landed. The odds settle once the run is in, before the week.
+      const Q = 9006, Rr = 9007, TXW = LED.TX_WINDOW, later = (n) => Array.from({ length: n }, (_, i) => ({ at: "y", gw: g + 1, who: "another", in: 8000 + i, out: 8100 + i, kind: "f", ok: true }));
+      const win = (list, opts2) => { const d = tx(list); d.draft.waiverRuns = (opts2 && opts2.runs) || [g - 1, g]; if (opts2 && opts2.pad) d.draft.tx = d.draft.tx.concat(later(TXW - d.draft.tx.length)); if (opts2 && opts2.gone) d.draft.tx = later(TXW); return d; };
+      const sheetRow = () => { const r = landRow(); r.resolve.sheet = [[X, Y], [A, B]]; return r; };
+      const one1 = (M, row, d) => { const L = M.fill({ v: 1, rows: [row] }, d); return { outcome: L.rows[0].outcome, void: L.rows[0].void || null, S: M.summarise(L, d) }; };
+      const early = (() => { const d = win([[X, Y, false], [A, B, true]]); d.gw.lastDone = g - 1; d.gw.next = g; d.draft.waiversProcessed = true; return d; })();
+      const winCases = (M) => ({
+        gone: one1(M, landRow(), win([], { gone: true })),                                         // the run is out of the window
+        cut: one1(M, landRow(), win([[A, B, true]], { pad: true })),                               // the run starts at a full window's first row
+        failedExtra: one1(M, sheetRow(), win([[X, Y, false], [Q, Rr, false], [A, B, true]])),      // his own extra line failed: scored
+        landedExtra: one1(M, sheetRow(), win([[X, Y, false], [Q, Rr, true], [A, B, true]])),       // his own extra line landed: void
+        early: one1(M, landRow(), early),                                                          // processed, the week not yet played
+        notYet: one1(M, landRow(), (() => { const d = clone(early); d.draft.waiversProcessed = false; return d; })()) });
+      const winOk = (c) => c.gone.outcome === null && c.gone.void === null && c.gone.S.voided === 0 && c.cut.outcome === null && c.cut.void === null &&
+        c.failedExtra.outcome === 1 && !c.failedExtra.void && c.landedExtra.void === "claim_order_changed" && c.early.outcome === 1 && c.notYet.outcome === null && c.notYet.void === null;
+      const wc = winCases(LED);
+      ok("(k) a run the block no longer holds, or holds from a full window's first row, waits (never void); an extra claim above a sheet line voids it only if it landed; the odds settle once the run is in (" + Object.keys(wc).map((k) => k + " " + (wc[k].void || wc[k].outcome)).join(", ") + ")", winOk(wc));
+      [["a run gone from the window voided as not lodged", 'if (i0 < 0) return runs.indexOf(R.gw) >= 0 ? null : { void: "claim_not_lodged" };', 'if (i0 < 0) return { void: "claim_not_lodged" };', "gone"],
+        ["a run cut at the window's edge settled on part of it", "if (i0 === 0 && all.length >= TX_WINDOW && runs[0] !== R.gw) return null;", "", "cut"],
+        ["an extra claim that failed counted as a change of order", "if (above.some((x) => !onSheet(x) && x.ok)) return { void: \"claim_order_changed\" };", "if (above.some((x) => !onSheet(x))) return { void: \"claim_order_changed\" };", "extra"],
+        ["the odds held back until the gameweek is played", '(!!r.resolve && r.resolve.type === "land" && landRunProcessed(r.resolve, D))', "false", "early"]].forEach(([name, from, to, tag]) => {
+        let mm = null; try { mm = winCases(mutLed(from, to, "win_" + tag)); } catch (e) { mm = null; }
+        ok("(k) mutation: " + name + " is caught", !!mm && !winOk(mm)); });
       { const p2 = clone(pre), d2 = clone(block), line = (p2.claims.sheet || [])[0]; d2.draft.waiversProcessed = false;
         const got = line ? (p2.claims.land = { [line.add]: 0.8 }, LED.rowsFrom(p2, Object.assign({}, ctx, { DATA: d2 })).rows.find((r) => r.kind === "waiver-land")) : null;
         ok("(k) a land row written before a run carries the sheet's drop and line number to settle by, and a flat three in four as its reference", !!got && got.resolve.drop === line.drop && got.resolve.order === 1 && got.ref === 0.75, got ? JSON.stringify(got.resolve) : "no sheet line"); }
@@ -582,6 +608,16 @@ if (F && block && kit) {
         !!ar && ar.resolve.type === "sides" && (() => { const s2 = ar.resolve.weeks[w0.gw]; return s2 && s2.a.c === s2.b.v && s2.a.v === s2.b.c && JSON.stringify(s2.a.xi) === JSON.stringify(s2.b.xi); })() && armOutcome(rows0) === 0.5);
       let am = null; try { am = mutLed('row({ type: "sides", weeks: { [g]: { a, b } } }, "Classic GW" + g + ": the plan\'s side with "', 'row({ type: "players", gw: g, a: w.cap, b: w.vice }, "Classic GW" + g + ": the plan\'s side with "', "arm"); } catch (e) { am = null; }
       ok("(k) mutation: a copy that settles the armband on the two players' points scores that tie as a loss and is caught (" + (am ? armOutcome(am.rowsFrom(pre, ctx).rows) : "no copy") + ")", !!am && armOutcome(am.rowsFrom(pre, ctx).rows) === 0);
+      // the latest republish of one row is the one scored: the committed ledger's two armband rows under one hash (the first
+      // settling on the two players, the republish on the two sides), else a synthetic pair; on a week the captain misses,
+      // the two players' row scores 0 and the two sides' row 0.5
+      { const led = readJson(LEDJ), pair = ((led && led.rows) || []).filter((r) => r.id === "cert:c-armband-" + w0.gw && r.resolve && (r.resolve.type === "players" || r.resolve.type === "sides"));
+        const two = pair.length === 2 && pair[0].hash === pair[1].hash && pair[0].at !== pair[1].at ? clone(pair) : (() => { const nu = clone(ar); nu.at = "2026-12-02T00:00:00Z"; const old = clone(ar); old.at = "2026-12-01T00:00:00Z"; old.resolve = { type: "players", gw: w0.gw, a: w0.cap, b: w0.vice }; return [old, nu]; })();
+        const latestOut = (M) => { const L = M.fill({ v: 1, rows: clone(two) }, capOut), S2 = M.scoredRows(L.rows); return S2.out.length === 1 ? S2.out[0].outcome : null; };
+        const lastAt = two.map((r) => r.at).sort().pop(), want = two.find((r) => r.at === lastAt).resolve.type === "sides" ? 0.5 : 0;
+        ok("(k) of two rows for one event under one hash the later is scored (" + two.map((r) => r.at.slice(11, 19) + " " + r.resolve.type).join(" then ") + ": scored " + latestOut(LED) + ")", want === 0.5 && latestOut(LED) === 0.5);
+        let lm = null; try { lm = mutLed("return x > y ? -1 : x < y ? 1 : 0; };", "return x > y ? 1 : x < y ? -1 : 0; };", "latest"); } catch (e) { lm = null; }
+        ok("(k) mutation: a copy that scores the earliest republish is caught", !!lm && latestOut(lm) !== 0.5); }
 
       // (k3) December: raw and calibrated first-place chances, rivals held and with their chips, logged to wait for the month's table
       const DEC = pre.december, dec = rows0.filter((r) => /^december-first:/.test(r.kind));
