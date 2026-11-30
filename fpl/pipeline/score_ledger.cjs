@@ -1,0 +1,204 @@
+#!/usr/bin/env node
+/* pipeline/score_ledger.cjs — the forecast ledger: every chance and every range the app publishes that a later gameweek
+   can settle is written down the day it is published, and scored once that gameweek is played. Calibration measured on
+   the app's own published words, not only on a backtest (the manager's ask of 30 Nov 2026 for a statistically grounded
+   measure of certainty; CLAUDE.md A2: shown with its error, never certified "100").
+
+   data/forecast_ledger.json = { v: 1, rows: [ { id, at, hash, game, kind, target, resolveGw, p | range {p10, p50, p90},
+                                                 outcome: null, scoredAt: null, resolve } ] }
+     target     what will settle it, in plain words
+     resolve    how the block settles it (the players, sides, match or table it reads); written at append time so the
+                score never depends on a file that has since moved on
+
+   append(root, pre)   adds the forecasts published in PRE once per (id, hash): every PRE.certainty entry that settles on
+                       points (when PRE.certainty exists), each Draft head-to-head win chance (PRE.h2h, PRE.draftAssault.h2h),
+                       the waiver land odds while a run is still to come (PRE.claims.land), and the finishing-forecast bands
+                       of data/forecast.json as ranges. Writes the ledger unless { write: false }.
+   score(root, data)   fills outcome for every row whose gameweek has finished, from the baked block (data/mc_data.json),
+                       and returns { rows, resolved, brier, logLoss, coverage80, note }. Writes only with { write: true }.
+
+   node pipeline/score_ledger.cjs --print                 the summary
+   node pipeline/score_ledger.cjs --append [--write]      what today's data/pre.json adds (written only with --write)
+   node pipeline/score_ledger.cjs --score [--write]       fill the outcomes the block can settle (written only with --write)
+   node pipeline/score_ledger.cjs --out <file>            the summary as JSON
+   Classic and Draft rows are never added together in a figure the app shows; the summary's pooled Brier score is a
+   check of calibration across forecasts, and each row keeps its game. No manager's personal name is ever written. */
+"use strict";
+const fs = require("fs"), path = require("path");
+
+const FILE = (root) => path.join(root, "data", "forecast_ledger.json");
+function load(root) { try { const L = JSON.parse(fs.readFileSync(FILE(root), "utf8")); if (L && L.v === 1 && Array.isArray(L.rows)) return L; } catch (e) { /* a new ledger */ } return { v: 1, rows: [] }; }
+function save(root, L) { fs.writeFileSync(FILE(root), JSON.stringify(L, null, 1) + "\n"); }
+const readJson = (root, rel) => { try { return JSON.parse(fs.readFileSync(path.join(root, rel), "utf8")); } catch (e) { return null; } };
+const rd = (x) => (Number.isFinite(x) ? Math.round(x * 1e6) / 1e6 : null);
+
+/* ─────────────── what a published figure says ─────────────── */
+const UNIT = { m: 1e6, k: 1e3 };
+function num(s, u) { const v = parseFloat(s); return Number.isFinite(v) ? v * (UNIT[u] || 1) : NaN; }
+function parseRange(cell) {          // "5th (2–8)", "3.81m (1.99m–5.81m)", "22.6 (18–28)" → {p10, p50, p90}; the bracket is the 10th–90th
+  const m = /^\s*([\d.]+)\s*(m|k)?(?:st|nd|rd|th)?\s*\(\s*([\d.]+)\s*(m|k)?(?:st|nd|rd|th)?\s*[–-]\s*([\d.]+)\s*(m|k)?(?:st|nd|rd|th)?\s*\)\s*$/.exec(String(cell || ""));
+  if (!m) return null; const a = num(m[1], m[2]), b = num(m[3], m[4]), c = num(m[5], m[6]); if (![a, b, c].every(Number.isFinite)) return null;
+  return { p10: Math.min(b, c), p50: a, p90: Math.max(b, c) };
+}
+function parsePct(cell) { const m = /^\s*([\d.]+)\s*%\s*$/.exec(String(cell || "")); return m ? parseFloat(m[1]) / 100 : null; }
+const colGw = (c) => { const m = /^GW(\d+)$/.exec(String(c || "").trim()); return m ? +m[1] : String(c).trim() === "Final" ? 38 : null; };
+const slug = (s) => String(s).toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+
+function sideOf(week, chip) {         // a planned week as a side the block can score: eleven, bench in order, keeper, armband, chip
+  if (!week || !Array.isArray(week.xi)) return null; const bb = (chip || week.chip) === "bboost";
+  return { xi: bb ? week.xi.concat(week.bench || [], week.gk2 ? [week.gk2] : []) : week.xi.slice(), bench: bb ? [] : (week.bench || []).slice(), gk: bb ? null : week.gk2 || null,
+    c: week.cap || null, v: week.vice || null, tc: (chip || week.chip) === "3xc", hits: week.hits || 0 }; }
+
+function certaintyRows(pre, ctx, base, skipped) {
+  const C = pre && pre.certainty, out = []; if (!C || !C.entries) return out;
+  const PLAN = ctx.PLAN, P = {}; ((ctx.DATA && ctx.DATA.players) || []).forEach((p) => { P[p.id] = p; });
+  const planWeek = (g) => PLAN && PLAN.plan && (PLAN.plan.weeks || []).find((w) => w.gw === g);
+  Object.keys(C.entries).sort().forEach((id) => {
+    const e = C.entries[id]; if (!e || !e.ok || !Number.isFinite(e.p)) return;
+    const weeks = (e.basis && Array.isArray(e.basis.weeks) ? e.basis.weeks : []).filter(Number.isFinite), last = weeks.length ? Math.max.apply(null, weeks) : null;
+    const row = (resolve, target, gw) => out.push(Object.assign({}, base, { id: "cert:" + id, game: e.game, kind: "certainty:" + (e.kind || "pair"), target, resolveGw: gw, p: e.p, outcome: null, scoredAt: null, resolve }));
+    let m;
+    if (/-season$/.test(id)) { skipped.push(id + " (settles at GW38 on a path never played)"); return; }
+    if ((m = /^d-h2h-(\d+)$/.exec(id))) { const g = +m[1]; row({ type: "h2h", gw: g, me: ctx.me, opp: e.b, ties: "half" }, ctx.me + " outscore " + e.b + " in Draft GW" + g + " (a draw counts half)", g); return; }
+    if ((m = /^c-armband-(\d+)$/.exec(id))) { const g = +m[1], w = planWeek(g); if (!w || !P[w.cap] || !P[w.vice] || String(e.a).indexOf(P[w.cap].n) < 0) { skipped.push(id + " (its captain is not the plan's)"); return; }
+      row({ type: "players", gw: g, a: w.cap, b: w.vice }, "Classic GW" + g + ": " + P[w.cap].n + " scores more than " + P[w.vice].n + " (equal counts half)", g); return; }
+    if ((m = /^c-moves-(\d+)$/.exec(id))) { const g = +m[1], w = planWeek(g); let hold = null;
+      try { const M = ctx.E.create(ctx.DATA), b = M.bestXI(M.classicSquad().squad, g); hold = b ? { xi: b.xi.map((p) => p.id), bench: b.bench.map((p) => p.id), gk: b.benchGk ? b.benchGk.id : null, c: b.cap.id, v: b.vice.id, tc: false, hits: 0 } : null; } catch (err) { hold = null; }
+      const a = sideOf(w); if (!a || !hold) { skipped.push(id + " (the sides could not be rebuilt)"); return; }
+      row({ type: "sides", weeks: { [g]: { a, b: hold } } }, "Classic GW" + g + ": the plan's moves outscore holding the saved fifteen (after hits; equal counts half)", g); return; }
+    if ((m = /^c-wc-(now|nowfh|latest|never)$/.exec(id))) { const path_ = { now: "now", nowfh: "nowFh", latest: "latest", never: "never" }[m[1]], T = PLAN && PLAN.timing && PLAN.timing[path_];
+      const aw = (T && T.weeks) || [], bw = (PLAN && PLAN.plan && PLAN.plan.weeks) || [], spec = {};
+      weeks.forEach((g) => { const a = sideOf(aw.find((x) => x.gw === g)), b = sideOf(bw.find((x) => x.gw === g)); if (a && b) spec[g] = { a, b }; });
+      if (!weeks.length || Object.keys(spec).length !== weeks.length) { skipped.push(id + " (a week of either path is missing)"); return; }
+      row({ type: "sides", weeks: spec }, "Classic GW" + weeks[0] + "–" + last + ": " + e.a + " outscores " + e.b + " (after hits; equal counts half)", last); return; }
+    if ((m = /^d-(claim|signnow)-(\d+)-(\d+)$/.exec(id))) { const add = +m[2], drop = +m[3]; if (!weeks.length) { skipped.push(id + " (no weeks)"); return; }
+      row({ type: "swap", weeks, add, drop }, "Draft GW" + weeks[0] + "–" + last + ": " + ((P[add] && P[add].n) || add) + " outscores " + ((P[drop] && P[drop].n) || drop) + " (equal counts half; the eleven around them is not re-picked)", last); return; }
+    skipped.push(id + " (does not settle on points)");
+  });
+  return out;
+}
+function forecastRows(F, base, skipped) {
+  const out = []; if (!F) return out;
+  const push = (r) => out.push(Object.assign({}, base, { outcome: null, scoredAt: null }, r));
+  ((F.classic && F.classic.sections) || []).forEach((s) => s.rows.forEach((r) => s.cols.forEach((c, j) => {
+    const g = colGw(c); if (!g) return; const rg = parseRange(r.cells[j]); if (!rg) return;
+    if (/^Mini-leagues/i.test(s.title) || /^Head-to-head/i.test(s.title)) push({ id: "fc-c-league-" + slug(r.k) + "-" + g, game: "classic", kind: "forecast:league-place", target: "Classic: place in " + r.k + " after GW" + g, resolveGw: g, range: rg, resolve: { type: "classic-league", name: r.k, gw: g } });
+    else if (/^Overall/i.test(s.title) && r.k === "Central case") push({ id: "fc-c-rank-" + g, game: "classic", kind: "forecast:overall-rank", target: "Classic: overall rank after GW" + g, resolveGw: g, range: rg, resolve: { type: "classic-rank", gw: g } });
+    else if (/^Overall/i.test(s.title) && r.k === "Your points") push({ id: "fc-c-points-" + g, game: "classic", kind: "forecast:points", target: "Classic: total points after GW" + g, resolveGw: g, range: rg, resolve: { type: "classic-points", gw: g } });
+    else skipped.push("forecast " + s.title + " / " + r.k + " (a scenario, not the forecast)"); })));
+  ((F.draft && F.draft.sections) || []).forEach((s) => { if (!/league place/i.test(s.title)) { skipped.push("forecast " + s.title + " (scenarios after the re-draft)"); return; }
+    s.rows.forEach((r) => s.cols.forEach((c, j) => { const g = colGw(c); if (!g) return; const cell = r.cells[j], rg = parseRange(cell), p = parsePct(cell);
+      if (r.k === "Place" && rg) push({ id: "fc-d-place-" + g, game: "draft", kind: "forecast:league-place", target: "Draft: league place after GW" + g, resolveGw: g, range: rg, resolve: { type: "draft-place", gw: g } });
+      else if (r.k === "H2H points" && rg) push({ id: "fc-d-points-" + g, game: "draft", kind: "forecast:league-points", target: "Draft: head-to-head league points after GW" + g, resolveGw: g, range: rg, resolve: { type: "draft-points", gw: g } });
+      else if (r.k === "Top 3" && p != null) push({ id: "fc-d-top3-" + g, game: "draft", kind: "forecast:top3", target: "Draft: in the top three after GW" + g, resolveGw: g, p, resolve: { type: "draft-place-at-most", gw: g, n: 3 } });
+      else if (r.k === "Last" && p != null) push({ id: "fc-d-last-" + g, game: "draft", kind: "forecast:last", target: "Draft: last after GW" + g, resolveGw: g, p, resolve: { type: "draft-place-last", gw: g } });
+      else if (cell) skipped.push("forecast Draft " + r.k + " " + c + " (not a number the block can settle)"); })); });
+  return out;
+}
+
+/* Every forecast PRE publishes that a later gameweek can settle. */
+function rowsFrom(pre, ctx) {
+  ctx = ctx || {}; const base = { at: pre && pre.at || null, hash: pre && pre.hash || null }, skipped = [], out = [], DATA = ctx.DATA || {};
+  const me = ctx.me || (DATA.draft && DATA.draft.me) || "my team"; ctx = Object.assign({}, ctx, { me });
+  out.push.apply(out, certaintyRows(pre, ctx, base, skipped));
+  const H = pre && pre.h2h;
+  if (H && Number.isFinite(H.win) && H.game === "draft") out.push(Object.assign({}, base, { id: "h2h-" + H.gw, game: "draft", kind: "h2h-win", target: me + " beat " + H.opp + " in Draft GW" + H.gw + " (a draw is not a win)", resolveGw: H.gw, p: H.win, outcome: null, scoredAt: null, resolve: { type: "h2h", gw: H.gw, me, opp: H.opp, ties: "lose" } }));
+  ((pre && pre.draftAssault && pre.draftAssault.h2h) || []).forEach((x) => { if (!x || !x.ok) return;
+    [["now", x.winNow, "with the roster as it stands"], ["plan", x.winAssault, "with the weekly plan's signings"]].forEach(([k, p, how]) => { if (!Number.isFinite(p)) return;
+      out.push(Object.assign({}, base, { id: "assault-h2h-" + x.gw + "-" + k, game: "draft", kind: "h2h-win", target: me + " beat " + x.opp + " in Draft GW" + x.gw + ", " + how + " (a draw is not a win)", resolveGw: x.gw, p, outcome: null, scoredAt: null, resolve: { type: "h2h", gw: x.gw, me, opp: x.opp, ties: "lose" } })); }); });
+  const CL = pre && pre.claims;
+  if (CL && CL.land && Object.keys(CL.land).length) {
+    if (DATA.draft && DATA.draft.waiversProcessed === false) { const g = DATA.gw && DATA.gw.next;
+      Object.keys(CL.land).sort().forEach((add) => { const line = (CL.sheet || []).find((l) => String(l.add) === add), p = CL.land[add]; if (!Number.isFinite(p)) return;
+        out.push(Object.assign({}, base, { id: "land-" + g + "-" + add, game: "draft", kind: "waiver-land", target: "Draft: the claim for player " + add + (line ? " (dropping " + line.drop + ")" : "") + " lands at the GW" + g + " waiver run", resolveGw: g, p, outcome: null, scoredAt: null, resolve: { type: "land", gw: g, add: +add, me } })); }); }
+    else skipped.push("claims land odds (the run they describe has already processed)");
+  }
+  out.push.apply(out, forecastRows(ctx.FORECAST, base, skipped));
+  return { rows: out, skipped };
+}
+
+function append(root, pre, opts) {
+  opts = opts || {}; const L = load(root), have = new Set(L.rows.map((r) => r.id + "|" + r.hash));
+  const ctx = { DATA: opts.data || readJson(root, "data/mc_data.json"), PLAN: opts.plan || readJson(root, "data/plan.json"), FORECAST: opts.forecast !== undefined ? opts.forecast : readJson(root, "data/forecast.json") };
+  try { ctx.E = require(path.join(root, "src", "mc_engine.js")); } catch (e) { ctx.E = null; }
+  const got = rowsFrom(pre || {}, ctx), added = got.rows.filter((r) => !have.has(r.id + "|" + r.hash));
+  L.rows = L.rows.concat(added);
+  if (opts.write !== false && added.length) save(root, L);
+  return { added: added.length, total: L.rows.length, skipped: got.skipped, ledger: L };
+}
+
+/* ─────────────── settling ─────────────── */
+function settle(r, D) {
+  const R = r.resolve || {}, done = D.gw && D.gw.lastDone, FULL = {}; (D.players || []).forEach((p) => { FULL[p.id] = p; });
+  const h = (id, g) => (FULL[id] && FULL[id].h && FULL[id].h[g]) || null, pts = (id, g) => (h(id, g) ? h(id, g)[1] : 0), played = (id, g) => !!(h(id, g) && h(id, g)[0] > 0);
+  const cmp = (a, b) => (a > b ? 1 : a === b ? 0.5 : 0);
+  const matches = ((D.draft && D.draft.matches) || []).filter((m) => m.fin);
+  const table = (g) => { const T = {}; ((D.draft && D.draft.entries) || []).forEach((e) => { T[e.name] = { pts: 0, pf: 0 }; });
+    matches.filter((m) => m.gw <= g).forEach((m) => { [[m.a, m.ap, m.bp], [m.b, m.bp, m.ap]].forEach(([t, f, a]) => { T[t] = T[t] || { pts: 0, pf: 0 }; T[t].pf += f; T[t].pts += f > a ? 3 : f === a ? 1 : 0; }); });
+    const order = Object.keys(T).sort((x, y) => T[y].pts - T[x].pts || T[y].pf - T[x].pf || (x < y ? -1 : 1)); return { T, order }; };
+  const me = R.me || (D.draft && D.draft.me);
+  switch (R.type) {
+    case "h2h": { const m = matches.find((x) => x.gw === R.gw && ((x.a === R.me && x.b === R.opp) || (x.b === R.me && x.a === R.opp))); if (!m) return null; const mine = m.a === R.me ? m.ap : m.bp, theirs = m.a === R.me ? m.bp : m.ap;
+      return mine > theirs ? 1 : mine < theirs ? 0 : R.ties === "half" ? 0.5 : 0; }
+    case "land": { const tx = ((D.draft && D.draft.tx) || []).filter((t) => t.gw === R.gw && t.who === R.me && t.kind === "w"); if (!tx.length && !(done >= R.gw)) return null; return tx.some((t) => t.ok && t.in === R.add) ? 1 : 0; }
+    case "players": return cmp(played(R.a, R.gw) ? pts(R.a, R.gw) : 0, played(R.b, R.gw) ? pts(R.b, R.gw) : 0);
+    case "swap": { let a = 0, b = 0; R.weeks.forEach((g) => { a += pts(R.add, g); b += pts(R.drop, g); }); return cmp(a, b); }
+    case "sides": { let a = 0, b = 0; Object.keys(R.weeks).forEach((g) => { a += sideScore(R.weeks[g].a, +g, played, pts); b += sideScore(R.weeks[g].b, +g, played, pts); }); return cmp(a, b); }
+    case "classic-league": { if (done !== R.gw) return null; const want = slug(R.name), L = ((D.classic && D.classic.leagues) || []).find((x) => { const s = slug(x.name); return s === want || s.indexOf(want) === 0 || want.indexOf(s) === 0; }); return L && Number.isFinite(L.rank) ? L.rank : null; }
+    case "classic-rank": { const g = ((D.classic && D.classic.gws) || []).find((x) => x.gw === R.gw); return g && Number.isFinite(g.rank) ? g.rank : null; }
+    case "classic-points": { const g = ((D.classic && D.classic.gws) || []).find((x) => x.gw === R.gw); return g && Number.isFinite(g.total) ? g.total : null; }
+    case "draft-place": { const t = table(R.gw); const i = t.order.indexOf(me); return i < 0 ? null : i + 1; }
+    case "draft-points": { const t = table(R.gw); return t.T[me] ? t.T[me].pts : null; }
+    case "draft-place-at-most": { const t = table(R.gw); const i = t.order.indexOf(me); return i < 0 ? null : i + 1 <= R.n ? 1 : 0; }
+    case "draft-place-last": { const t = table(R.gw); const i = t.order.indexOf(me); return i < 0 ? null : i + 1 === t.order.length ? 1 : 0; }
+    default: return null;
+  }
+}
+function sideScore(s, g, played, pts) {       // the game's automatic substitutions and armband, on the block's minutes
+  let xi = s.xi.slice(); const bench = (s.bench || []).slice(), pos = (id) => sideScore.pos[id] || 0;
+  xi.forEach((id, i) => { if (played(id, g)) return; if (pos(id) === 1) { if (s.gk && played(s.gk, g)) xi[i] = s.gk; return; }
+    for (let b = 0; b < bench.length; b++) { const c = bench[b]; if (c == null || !played(c, g)) continue; const trial = xi.slice(); trial[i] = c; const cnt = { 2: 0, 3: 0, 4: 0 }; trial.forEach((x) => { if (pos(x) > 1) cnt[pos(x)]++; }); if (cnt[2] >= 3 && cnt[3] >= 2 && cnt[4] >= 1) { xi = trial; bench[b] = null; break; } } });
+  let t = 0; xi.forEach((id) => { t += pts(id, g); }); const m = s.tc ? 2 : 1;
+  if (s.c != null && played(s.c, g) && xi.indexOf(s.c) >= 0) t += m * pts(s.c, g); else if (s.v != null && played(s.v, g) && xi.indexOf(s.v) >= 0) t += m * pts(s.v, g);
+  return t - 4 * (s.hits || 0); }
+sideScore.pos = {};
+
+function fill(L, D) {
+  sideScore.pos = {}; (D.players || []).forEach((p) => { sideScore.pos[p.id] = p.p; });
+  const done = (D.gw && D.gw.lastDone) || 0, at = D.asOf || null;
+  L.rows.forEach((r) => { if (r.outcome != null || !(r.resolveGw <= done)) return; const o = settle(r, D); if (o == null || !Number.isFinite(o)) return; r.outcome = o; r.scoredAt = at; });
+  return L;
+}
+function summarise(L, D) {
+  const done = (D && D.gw && D.gw.lastDone) || 0, rows = L.rows, res = rows.filter((r) => r.outcome != null);
+  const P = res.filter((r) => Number.isFinite(r.p)), G = res.filter((r) => r.range);
+  const clip = (p) => Math.min(1 - 1e-3, Math.max(1e-3, p));
+  const brier = P.length ? P.reduce((a, r) => a + (r.p - r.outcome) * (r.p - r.outcome), 0) / P.length : null;
+  const logLoss = P.length ? P.reduce((a, r) => a - (r.outcome * Math.log(clip(r.p)) + (1 - r.outcome) * Math.log(1 - clip(r.p))), 0) / P.length : null;
+  const coverage80 = G.length ? G.filter((r) => r.outcome >= r.range.p10 && r.outcome <= r.range.p90).length / G.length : null;
+  const waiting = rows.filter((r) => r.outcome == null && !(r.resolveGw <= done)), lapsed = rows.filter((r) => r.outcome == null && r.resolveGw <= done);
+  const next = waiting.length ? Math.min.apply(null, waiting.map((r) => r.resolveGw)) : null, first = rows.length ? rows.map((r) => r.at).filter(Boolean).sort()[0] : null;
+  const note = !rows.length ? "Nothing is logged yet." :
+    rows.length + " published forecasts logged" + (first ? " since " + first.slice(0, 10) : "") + "; " + res.length + " settled (" + P.length + " chances, " + G.length + " ranges)" +
+    (waiting.length ? ", " + waiting.length + " waiting, the first at GW" + next : "") + (lapsed.length ? ", " + lapsed.length + " past their week that the block cannot settle" : "") + "." +
+    (P.length ? " Brier " + brier.toFixed(3) + " on " + P.length + "." : " No chance has been settled yet, so there is no Brier score.") +
+    (G.length ? " " + Math.round(coverage80 * 100) + "% of " + G.length + " ranges held the outcome inside their 10th–90th band." : " No range has been settled yet.");
+  return { rows: rows.length, resolved: res.length, brier: rd(brier), logLoss: rd(logLoss), coverage80: rd(coverage80), note };
+}
+function score(root, data, opts) {
+  opts = opts || {}; const D = data || readJson(root, "data/mc_data.json") || {}, L = fill(load(root), D);
+  if (opts.write) save(root, L);
+  return summarise(L, D);
+}
+
+module.exports = { load, save, rowsFrom, append, fill, settle, summarise, score, parseRange, parsePct, FILE };
+
+if (require.main === module) {
+  const argv = process.argv.slice(2), root = path.join(__dirname, ".."), write = argv.includes("--write");
+  if (argv.includes("--append")) { const pre = readJson(root, "data/pre.json"); const r = append(root, pre, { write });
+    console.log("ledger: " + r.added + " new row(s) from data/pre.json (hash " + (pre && pre.hash) + "), " + r.total + " in all" + (write ? (r.added ? ", written" : ", nothing to write") : ", dry run (pass --write)"));
+    r.skipped.forEach((s) => console.log("  not logged: " + s)); }
+  const s = score(root, null, { write: write && argv.includes("--score") });
+  const oi = argv.indexOf("--out"); if (oi >= 0 && argv[oi + 1]) fs.writeFileSync(argv[oi + 1], JSON.stringify(s, null, 1) + "\n");
+  console.log("ledger: " + s.note);
+}
