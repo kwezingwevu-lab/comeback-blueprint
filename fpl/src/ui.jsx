@@ -1336,7 +1336,7 @@ function wcNowView(mc, ctx) {
         (xi.length === 11 ? " Eleven: " + xi.map(nm).join(", ") + ". Bench in order: " + gk.concat(bn).map(nm).join(", ") + "." : "");
     };
     // every planned week's eleven and bench order under each, for the reveal
-    out.xiWeeks = A.weeks.map(function (w, i) { const v = B.weeks[i], line = function (x) { return Array.isArray(x.xi) && x.xi.length === 11 ? "C " + nm(x.cap) + ", bench " + (x.gk2 != null ? [x.gk2] : []).concat(Array.isArray(x.bench) ? x.bench : []).map(nm).join(", ") : ""; };
+    out.xiWeeks = A.weeks.map(function (w, i) { const v = B.weeks[i], line = function (x) { return Array.isArray(x.xi) && x.xi.length === 11 ? "eleven " + x.xi.map(nm).join(", ") + "; C " + nm(x.cap) + ", V " + nm(x.vice) + "; bench in order " + (x.gk2 != null ? [x.gk2] : []).concat(Array.isArray(x.bench) ? x.bench : []).map(nm).join(", ") : ""; };
       return { gw: w.gw, b: line(v), a: line(w) }; });
     out.actions = [act(B.weeks[0], B.weeks[0].chip === "wildcard"), act(A.weeks[0], A.weeks[0].chip === "wildcard")];
     const dl = (mc.MC.gw.events || []).filter(function (e) { return isO(e) && Number(e.id) === next; })[0];
