@@ -10,7 +10,8 @@
  *   layer (src/mc_analysis.js), so the same searches run here, once per build, and the app reads their results
  *   from the PRECOMPUTED block (CONTRACT §2) as `PRE`. Every search can still be re-run in the page on `props.mc.E`.
  *
- * WHAT IT WRITES — { at, hash, claims, trades, transfers, classicSim, h2h, review, draftMoves, changes, december, season, draftAssault }
+ * WHAT IT WRITES — { at, hash, claims, trades, transfers, classicSim, h2h, review, draftMoves, changes, december, season, draftAssault,
+ *                    forecast, calibration, certainty }
  *   hash        the export hash of data/mc_data.json (pipeline/export.js buildInput): the data this was computed on.
  *   claims      buildDraftSheet(M, MC, PLAN.draft.pairs, { mc: true, fitOnly: true }) — the Draft claims sheet in
  *               lodging order with the Monte Carlo orderings; no flagged player lodged, the held pairs in .held.
@@ -117,7 +118,21 @@ function compute() {
     try { const F = readJson("data/forecast.json"); forecast = F && typeof F === "object" && typeof F.at === "string" ? F : { ok: false, why: "no time on the forecast" }; }
     catch (e) { forecast = { ok: false, why: String(e && e.message || e) }; }
   }
-  const payload = { hash, claims, trades, transfers, classicSim, h2h, review, draftMoves, changes: CHANGES, december, season, draftAssault, forecast };
+  /* E-228 (30 Nov 2026, the manager's asks on statistical certainty and calibration).
+     The calibration scorecard is measured by its own chain stage (pipeline/calibration.cjs --write: data/calibration.json) and
+     folded only when it was measured on this block (the same hash); a scorecard from other data draws nothing. */
+  let calibration = null;
+  if (fs.existsSync(path.join(ROOT, "data", "calibration.json"))) {
+    try { const CB = readJson("data/calibration.json"); calibration = CB && typeof CB === "object" && CB.hash === hash && Array.isArray(CB.rows) ? CB : null; }
+    catch (e) { calibration = null; }
+  }
+  const payload = { hash, claims, trades, transfers, classicSim, h2h, review, draftMoves, changes: CHANGES, december, season, draftAssault, forecast, calibration, certainty: null };
+  /* How sure each call is (pipeline/certainty.cjs): built last, from the block above and the plan, on fixed seeds. Its clock is
+     held still and its time is the data's own, so the payload is the same bytes on every run (precompute writes only on change). */
+  try {
+    const CT = require(path.join(ROOT, "pipeline", "certainty.cjs")).build({ root: ROOT, now: function () { return 0; }, inputs: { MC: MC, PLAN: PLAN, PRE: payload } });
+    if (CT && typeof CT === "object" && CT.entries && typeof CT.entries === "object") { CT.at = typeof MC.asOf === "string" ? MC.asOf : null; CT.ms = 0; payload.certainty = CT; }
+  } catch (e) { payload.certainty = null; }
 
   /* The WEEKLY block lodges the same sheet: same call, same plan. Compared by Draft code, as the block writes it. */
   let weeklyNote = "";

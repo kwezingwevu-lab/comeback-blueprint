@@ -32,5 +32,9 @@ node qa/plan_legality.cjs --plan=data/plan.json > pipeline/logs/legal.log 2>&1; 
 node pipeline/season_ep.cjs > pipeline/logs/season_ep.log 2>&1; st SEASON_EP $?
 python3 pipeline/season.py 600 > pipeline/logs/season.log 2>&1; st SEASON $?
 node pipeline/weekly.cjs --version 110 > pipeline/logs/weekly.log 2>&1; st WEEKLY $?
+# E-228: the block's forecasts are logged and scored, the calibration scorecard is measured on this block, then the build folds both
+node pipeline/precompute.cjs > pipeline/logs/precompute.log 2>&1; st PRECOMPUTE $?
+(node pipeline/score_ledger.cjs --score --write && node pipeline/score_ledger.cjs --append --write) > pipeline/logs/ledger.log 2>&1; st LEDGER $?
+node pipeline/calibration.cjs --write > pipeline/logs/scorecard.log 2>&1; st SCORECARD $?
 node build.cjs > pipeline/logs/build.log 2>&1; st BUILD $?
 echo CHAINDONE
