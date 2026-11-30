@@ -1,0 +1,398 @@
+{
+ "asOf": "2026-11-30",
+ "window": "GW6–12",
+ "constants": {
+  "beta0": 0.735,
+  "betaSlope": -0.074,
+  "betaFloor": 0.289,
+  "seBeta0": 0.219,
+  "seBetaSlope": 0.026,
+  "TP": 0.346,
+  "TW": 0.599,
+  "PP": 1.351,
+  "W0": 0.458,
+  "W1": 0.81,
+  "poolMin": 2.5,
+  "restBeta": 0.289,
+  "restSeBeta": 0.376,
+  "maxH": 6,
+  "k": 1.173,
+  "kSe": 0.0254,
+  "rmse": 3.187,
+  "benchRmse": 3.05,
+  "calSd": 0.08,
+  "maxTested": 0.75
+ },
+ "se": {
+  "beta0": 0.2403,
+  "betaSlope": 0.0541,
+  "TP": 0.3787,
+  "TW": 0.1986,
+  "PP": 0.2104,
+  "W0": 0.4752,
+  "W1": 0.644,
+  "k": 0.0254
+ },
+ "origins": 7,
+ "playerWeeks": 4149,
+ "playerWeeksH0": 1000,
+ "pairs": {
+  "samePlayerTwoWeeks": 7475,
+  "teamMatesTwoWeeks": 57567,
+  "teamMatesSameWeek": 3379,
+  "otherTeamsSameWeek": 67598
+ },
+ "measured": {
+  "tau2h0": 2.755,
+  "tau2h1": 3.107,
+  "covSamePlayer": 1.698,
+  "covTeamTwoWeeks": 0.346,
+  "covTeamSameWeek": 0.946,
+  "covOtherTeams": -0.142,
+  "sdSim": 2.717,
+  "betaByH": [
+   0.748,
+   0.672,
+   0.541,
+   0.564,
+   0.414,
+   0.122,
+   0.705
+  ],
+  "seBetaByH": [
+   0.204,
+   0.237,
+   0.291,
+   0.366,
+   0.537,
+   0.372,
+   0
+  ],
+  "seBetaLine": [
+   0.24,
+   0.243,
+   0.258,
+   0.283,
+   0.315,
+   0.352,
+   0.393
+  ]
+ },
+ "reliability": [
+  {
+   "lo": 0.5,
+   "hi": 0.55,
+   "n": 42864,
+   "predicted": 0.5233,
+   "observed": 0.5316,
+   "horizon": 1
+  },
+  {
+   "lo": 0.55,
+   "hi": 0.6,
+   "n": 21162,
+   "predicted": 0.5707,
+   "observed": 0.5753,
+   "horizon": 1
+  },
+  {
+   "lo": 0.6,
+   "hi": 0.65,
+   "n": 5744,
+   "predicted": 0.6183,
+   "observed": 0.6047,
+   "horizon": 1
+  },
+  {
+   "lo": 0.65,
+   "hi": 0.7,
+   "n": 1119,
+   "predicted": 0.6678,
+   "observed": 0.6537,
+   "horizon": 1
+  },
+  {
+   "lo": 0.7,
+   "hi": 0.75,
+   "n": 88,
+   "predicted": 0.711,
+   "observed": 0.5625,
+   "horizon": 1
+  },
+  {
+   "lo": 0.5,
+   "hi": 0.55,
+   "n": 19961,
+   "predicted": 0.5234,
+   "observed": 0.5182,
+   "horizon": 3
+  },
+  {
+   "lo": 0.55,
+   "hi": 0.6,
+   "n": 10535,
+   "predicted": 0.5712,
+   "observed": 0.5594,
+   "horizon": 3
+  },
+  {
+   "lo": 0.6,
+   "hi": 0.65,
+   "n": 3521,
+   "predicted": 0.6193,
+   "observed": 0.6271,
+   "horizon": 3
+  },
+  {
+   "lo": 0.65,
+   "hi": 0.7,
+   "n": 925,
+   "predicted": 0.6711,
+   "observed": 0.6757,
+   "horizon": 3
+  },
+  {
+   "lo": 0.7,
+   "hi": 0.75,
+   "n": 295,
+   "predicted": 0.7168,
+   "observed": 0.7034,
+   "horizon": 3
+  },
+  {
+   "lo": 0.75,
+   "hi": 0.8,
+   "n": 5,
+   "predicted": 0.7547,
+   "observed": 0.8,
+   "horizon": 3
+  }
+ ],
+ "reliabilityRaw": [
+  {
+   "lo": 0.5,
+   "hi": 0.55,
+   "n": 23872,
+   "predicted": 0.5247,
+   "observed": 0.5178,
+   "horizon": 1
+  },
+  {
+   "lo": 0.55,
+   "hi": 0.6,
+   "n": 20644,
+   "predicted": 0.5738,
+   "observed": 0.5493,
+   "horizon": 1
+  },
+  {
+   "lo": 0.6,
+   "hi": 0.65,
+   "n": 14941,
+   "predicted": 0.6231,
+   "observed": 0.5777,
+   "horizon": 1
+  },
+  {
+   "lo": 0.65,
+   "hi": 0.7,
+   "n": 7906,
+   "predicted": 0.6716,
+   "observed": 0.5983,
+   "horizon": 1
+  },
+  {
+   "lo": 0.7,
+   "hi": 0.75,
+   "n": 2744,
+   "predicted": 0.7197,
+   "observed": 0.6396,
+   "horizon": 1
+  },
+  {
+   "lo": 0.75,
+   "hi": 0.8,
+   "n": 727,
+   "predicted": 0.7693,
+   "observed": 0.6933,
+   "horizon": 1
+  },
+  {
+   "lo": 0.8,
+   "hi": 1,
+   "n": 143,
+   "predicted": 0.8167,
+   "observed": 0.7273,
+   "horizon": 1
+  },
+  {
+   "lo": 0.5,
+   "hi": 0.55,
+   "n": 10172,
+   "predicted": 0.5247,
+   "observed": 0.5135,
+   "horizon": 3
+  },
+  {
+   "lo": 0.55,
+   "hi": 0.6,
+   "n": 8595,
+   "predicted": 0.5741,
+   "observed": 0.5311,
+   "horizon": 3
+  },
+  {
+   "lo": 0.6,
+   "hi": 0.65,
+   "n": 6628,
+   "predicted": 0.6237,
+   "observed": 0.5462,
+   "horizon": 3
+  },
+  {
+   "lo": 0.65,
+   "hi": 0.7,
+   "n": 4559,
+   "predicted": 0.673,
+   "observed": 0.5687,
+   "horizon": 3
+  },
+  {
+   "lo": 0.7,
+   "hi": 0.75,
+   "n": 2790,
+   "predicted": 0.7224,
+   "observed": 0.5955,
+   "horizon": 3
+  },
+  {
+   "lo": 0.75,
+   "hi": 0.8,
+   "n": 1415,
+   "predicted": 0.7717,
+   "observed": 0.6318,
+   "horizon": 3
+  },
+  {
+   "lo": 0.8,
+   "hi": 1,
+   "n": 1083,
+   "predicted": 0.8469,
+   "observed": 0.675,
+   "horizon": 3
+  }
+ ],
+ "coverage80": {
+  "w1": 0.7866,
+  "w3": 0.8094,
+  "raw1": 0.7642,
+  "raw3": 0.6744
+ },
+ "brier": {
+  "w1": 0.2138,
+  "w1Raw": 0.2145,
+  "w1Coin": 0.2175,
+  "w3": 0.2348,
+  "w3Raw": 0.2412,
+  "w3Coin": 0.2388
+ },
+ "pseudoDecisions": {
+  "w1": 70977,
+  "w3": 35242,
+  "w1OutOfSample": true,
+  "w3OutOfSample": false
+ },
+ "byOrigin60": [
+  {
+   "origin": 6,
+   "n": 976,
+   "predicted": 0.6388,
+   "observed": 0.5128
+  },
+  {
+   "origin": 7,
+   "n": 916,
+   "predicted": 0.6335,
+   "observed": 0.6179
+  },
+  {
+   "origin": 8,
+   "n": 813,
+   "predicted": 0.6337,
+   "observed": 0.7109
+  },
+  {
+   "origin": 9,
+   "n": 830,
+   "predicted": 0.6411,
+   "observed": 0.6717
+  },
+  {
+   "origin": 10,
+   "n": 1211,
+   "predicted": 0.6322,
+   "observed": 0.6957
+  }
+ ],
+ "firstFit": {
+  "beta0": 0.767,
+  "betaSlope": -0.073,
+  "betaFloor": 0.33,
+  "seBeta0": 0.26,
+  "seBetaSlope": 0.022,
+  "TP": 0.36,
+  "TW": 0.53,
+  "PP": 1.35,
+  "W0": 0.49,
+  "W1": 0.76,
+  "k": 1.174,
+  "kSe": 0.026,
+  "rmse": 3.2,
+  "calSd": 0.09,
+  "maxTested": 0.77,
+  "coverage80": {
+   "w1": 0.79,
+   "w3": 0.82,
+   "raw1": 0.76,
+   "raw3": 0.68
+  },
+  "brierW3": {
+   "cal": 0.233,
+   "raw": 0.2397,
+   "coin": 0.2386
+  }
+ },
+ "commits": {
+  "6": "61bc0fd",
+  "7": "aa7be27",
+  "8": "1df02de",
+  "9": "4cef5b7",
+  "10": "0cf58b5",
+  "11": "20351fc",
+  "12": "5a9ea6c"
+ },
+ "dataAsOf": {
+  "6": "2026-10-09T16:18:55.006Z",
+  "7": "2026-10-16T10:11:01.931Z",
+  "8": "2026-10-23T05:38:54.074Z",
+  "9": "2026-10-31T10:08:06.322Z",
+  "10": "2026-11-06T15:02:46.508Z",
+  "11": "2026-11-21T06:41:57.602Z",
+  "12": "2026-11-27T07:15:00.505Z"
+ },
+ "provenance": {
+  "method": "For each origin the engine (src/mc_engine.js) and data/mc_data.json were read from the commit listed (git show), every player rated at least 2.5 expected points simulated as a one-man side, one E.simulate call per target week (4000 draws, seed 20261130 + 100 origin + week); actual points from data/live.json.",
+  "model": "The mean shift (beta) is fitted first and taken out of the error, so the variance components are what is left after it: nothing is counted twice. k is stored for display only.",
+  "se": "Standard errors are jackknife over the target weeks (one dropped at a time).",
+  "check": "One-week pseudo-decisions use constants refitted without the week tested (out of sample); three-week sums use the full fit (in sample).",
+  "script": "pipeline/certainty_cal.cjs",
+  "games": "Fitted on Classic player points; Draft scoring is the same apart from a goalkeeper goal. Classic and Draft decisions are never added or compared."
+ },
+ "limits": [
+  "One season so far: 7 origins, target weeks GW6 to GW12. The same players recur, so player-weeks are not independent.",
+  "Horizons of four to six weeks rest on three, two and one origins.",
+  "The variance components were fitted on the weeks they were tested on; only the one-week check is out of sample.",
+  "The pseudo-decisions are single-player swaps, not whole elevens with an armband.",
+  "No double or blank gameweek is in the sample."
+ ]
+}

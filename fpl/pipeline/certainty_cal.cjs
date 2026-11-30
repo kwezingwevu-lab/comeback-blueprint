@@ -1,0 +1,262 @@
+#!/usr/bin/env node
+/* pipeline/certainty_cal.cjs — rebuilds data/certainty_cal.json, the constants src/mc_certainty.js adds to the engine's
+   draws, from the engine's own record. Offline: it reads git history, so pipeline/certainty.cjs (which runs in
+   precompute) never calls it. Run it once a gameweek after the results are in.
+
+   THE BACKTEST. For each origin (the last commit before a deadline, ORIGINS below) the engine and data/mc_data.json are
+   read as they stood at that commit (git show) and every player rated at least poolMin expected points is simulated as a
+   one-man side, in one E.simulate call per target week (shared draws), for every target week from the origin to the last
+   finished one. Actual points come from data/live.json (gw[g].elements[id][2], minutes [0]). Each player-week gives the
+   rating (ep), the simulated mean and variance, and the actual score.
+
+   WHAT IT FITS (all on the same weeks; the jackknife drops one target week at a time for the standard errors):
+     beta_h    the slope of actual on rating within each origin and week, pooled per horizon h = target - origin, then a
+               straight line in h (beta0 + betaSlope h), floored at its value at the longest horizon measured (maxH)
+     e         the model error: actual - simulated mean - (beta_h - 1)(rating - the week's mean rating). The mean shift is
+               applied separately (src/mc_certainty.js), so it is taken out of the error first and never counted twice.
+     tau2      mean e^2 minus the simulated variance: the spread the draws lack, at h = 0 and at h >= 1
+     covPD     same player, two different weeks of one origin            = PP + TP
+     covTD     team-mates, two different weeks of one origin             = TP
+     covTS     team-mates, the same week, beyond the draws' own covariance = TP + TW
+     W0, W1    tau2 minus PP + TP + TW, at h = 0 and h >= 1
+     k         RMSE / simulated SD at h = 0 (stored for display; never applied on top of the components)
+   THE CHECK. Pseudo-decisions, player A against player B on shared draws, A the higher rated: one week ahead (constants
+   refitted without the week tested: out of sample) and three-week sums from one origin (in sample). Reliability by the
+   favourite's stated chance, 80% range coverage (raw and calibrated), the Brier score against a coin, and calSd, the
+   spread across origins of how often the calibrated 60%-and-over calls came in.
+
+     node pipeline/certainty_cal.cjs --print           fit and print, write nothing
+     node pipeline/certainty_cal.cjs --out <file>      write the JSON to a file you name
+     node pipeline/certainty_cal.cjs --write           write data/certainty_cal.json (the frozen constants)
+   build(opts) returns the object; opts.root is the fpl directory. Deterministic: fixed seeds, no clock in the output. */
+"use strict";
+const fs = require("fs"), path = require("path"), cp = require("child_process"), Module = require("module");
+
+const ORIGINS = { 6: "61bc0fd", 7: "aa7be27", 8: "1df02de", 9: "4cef5b7", 10: "0cf58b5", 11: "20351fc", 12: "5a9ea6c" };
+/* The figures of the first fit of this backtest (30 Nov 2026, before this script existed), kept beside every refit so a
+   drift is seen; the refit's own figures are the ones used. */
+const FIRST_FIT = { beta0: 0.767, betaSlope: -0.073, betaFloor: 0.33, seBeta0: 0.26, seBetaSlope: 0.022, TP: 0.36, TW: 0.53, PP: 1.35, W0: 0.49, W1: 0.76, k: 1.174, kSe: 0.026, rmse: 3.2, calSd: 0.09, maxTested: 0.77,
+  coverage80: { w1: 0.79, w3: 0.82, raw1: 0.76, raw3: 0.68 }, brierW3: { cal: 0.233, raw: 0.2397, coin: 0.2386 } };
+const DRAWS = 4000, KEEP = 2000, SEED = 20261130, POOL_MIN = 2.5, MAX_H = 6;
+const r3 = (x) => Math.round(x * 1000) / 1000, r4 = (x) => Math.round(x * 10000) / 10000;
+
+function gitShow(root, commit, rel) {
+  const pre = cp.execFileSync("git", ["-C", root, "rev-parse", "--show-prefix"]).toString().trim();
+  return cp.execFileSync("git", ["-C", root, "show", commit + ":" + pre + rel], { maxBuffer: 1 << 28 }).toString();
+}
+function loadEngine(src, tag) { const m = new Module("mce_" + tag); m.paths = []; m._compile(src, "/virtual/mc_engine_" + tag + ".js"); return m.exports; }
+
+function backtest(root, opts) {
+  const C = require(path.join(root, "src", "mc_certainty.js"));
+  const LIVE = JSON.parse(fs.readFileSync(path.join(root, "data", "live.json"), "utf8"));
+  const finished = new Set((LIVE.events || []).filter((e) => e.finished).map((e) => e.id));
+  const act = (id, g) => { const r = LIVE.gw && LIVE.gw[g] && LIVE.gw[g].elements && LIVE.gw[g].elements[id]; return r ? { y: r[2], min: r[0] } : { y: 0, min: 0 }; };
+  const origins = Object.keys(ORIGINS).map(Number).sort((a, b) => a - b);
+  const lastG = Math.max.apply(null, origins.filter((g) => finished.has(g)));
+  const recs = [], tw = [], cells = [], draws = {}, asOf = {};
+  origins.forEach((o) => {
+    const M = JSON.parse(gitShow(root, ORIGINS[o], "data/mc_data.json"));
+    if (!M.gw || M.gw.next !== o) throw new Error("origin GW" + o + " (" + ORIGINS[o] + ") holds data for GW" + (M.gw && M.gw.next));
+    asOf[o] = M.asOf || null;
+    const E = loadEngine(gitShow(root, ORIGINS[o], "src/mc_engine.js"), ORIGINS[o]).create(M);
+    for (let g = o; g <= lastG; g++) {
+      if (!finished.has(g)) continue;
+      const pool = M.players.map((p) => E.P[p.id]).filter((p) => p && E.fx(p.t, g).length && E.ep(p, g) >= POOL_MIN).sort((a, b) => a.id - b.id);
+      if (pool.length < 2) continue;
+      const S = E.simulate(g, pool.map((p) => ({ xi: [p] })), DRAWS, (SEED + 100 * o + g) >>> 0);
+      const ci = cells.length, idx = [];
+      pool.forEach((p, k) => {
+        const a = S[k]; let m = 0; for (let i = 0; i < DRAWS; i++) m += a[i]; m /= DRAWS; let v = 0; for (let i = 0; i < DRAWS; i++) v += (a[i] - m) * (a[i] - m); v /= DRAWS;
+        const A = act(p.id, g); idx.push(recs.length);
+        recs.push({ o, g, h: g - o, id: p.id, t: p.t, ep: E.ep(p, g), m, v, y: A.y, min: A.min, cell: ci, nf: E.fx(p.t, g).length });
+      });
+      // team-mates in the same week: the draws' own covariance, to take out of the error products
+      const byT = {}; pool.forEach((p, k) => { (byT[p.t] = byT[p.t] || []).push(k); });
+      Object.keys(byT).forEach((t) => { const ks = byT[t]; for (let x = 0; x < ks.length; x++) for (let z = x + 1; z < ks.length; z++) {
+        const A = S[ks[x]], B = S[ks[z]], ra = recs[idx[ks[x]]], rb = recs[idx[ks[z]]]; let c = 0; for (let i = 0; i < DRAWS; i++) c += (A[i] - ra.m) * (B[i] - rb.m);
+        tw.push({ i: idx[ks[x]], j: idx[ks[z]], sc: c / DRAWS, g }); } });
+      if (g - o <= 2) draws[ci] = pool.map((p, k) => Float32Array.from(S[k].subarray(0, KEEP)));
+      cells.push({ o, g, h: g - o, idx });
+    }
+  });
+  return { recs, tw, cells, draws, asOf, lastG, C };
+}
+
+/* The fit on every record whose target week is not `excl`. */
+function fit(B, excl) {
+  const { recs, tw, cells } = B, keep = (r) => r.g !== excl;
+  const H = MAX_H + 1, sxy = new Array(H).fill(0), sxx = new Array(H).fill(0), cellMean = {};
+  cells.forEach((c, ci) => { const rs = c.idx.map((i) => recs[i]); let m = 0; rs.forEach((r) => { m += r.ep; }); cellMean[ci] = m / rs.length; });
+  cells.forEach((c, ci) => { if (c.g === excl || c.h > MAX_H) return; const rs = c.idx.map((i) => recs[i]); let my = 0; rs.forEach((r) => { my += r.y; }); my /= rs.length;
+    rs.forEach((r) => { const dx = r.ep - cellMean[ci]; sxy[c.h] += dx * (r.y - my); sxx[c.h] += dx * dx; }); });
+  const bh = sxx.map((x, h) => (x > 0 ? sxy[h] / x : null));
+  // a straight line in h, weighted by each horizon's information
+  let W = 0, Sx = 0, Sy = 0, Sxx = 0, Sxy = 0; bh.forEach((b, h) => { if (b === null) return; const w = sxx[h]; W += w; Sx += w * h; Sy += w * b; Sxx += w * h * h; Sxy += w * h * b; });
+  const slope = (W * Sxy - Sx * Sy) / (W * Sxx - Sx * Sx), b0 = (Sy - slope * Sx) / W, floor = b0 + slope * MAX_H;
+  const beta = (h) => Math.max(floor, b0 + slope * h);
+  const e = recs.map((r) => r.y - r.m - (beta(r.h) - 1) * (r.ep - cellMean[r.cell]));
+  const acc = () => ({ s: 0, n: 0 }), add = (a, x) => { a.s += x; a.n++; }, mean = (a) => (a.n ? a.s / a.n : 0);
+  const m0 = acc(), v0 = acc(), m1 = acc(), v1 = acc(), raw0 = acc(), pd = acc(), td = acc(), ts = acc(), xs = acc();
+  recs.forEach((r, i) => { if (!keep(r)) return; if (r.h === 0) { add(m0, e[i] * e[i]); add(v0, r.v); add(raw0, (r.y - r.m) * (r.y - r.m)); } else if (r.h <= MAX_H) { add(m1, e[i] * e[i]); add(v1, r.v); } });
+  // pairs across different weeks of one origin
+  const byO = {}; recs.forEach((r, i) => { if (keep(r) && r.h <= MAX_H) (byO[r.o] = byO[r.o] || []).push(i); });
+  Object.keys(byO).forEach((o) => { const L = byO[o], byId = {}, byT = {};
+    L.forEach((i) => { (byId[recs[i].id] = byId[recs[i].id] || []).push(i); (byT[recs[i].t] = byT[recs[i].t] || []).push(i); });
+    Object.values(byId).forEach((ls) => { for (let x = 0; x < ls.length; x++) for (let z = x + 1; z < ls.length; z++) add(pd, e[ls[x]] * e[ls[z]]); });
+    Object.values(byT).forEach((ls) => { for (let x = 0; x < ls.length; x++) for (let z = x + 1; z < ls.length; z++) { const a = recs[ls[x]], b = recs[ls[z]]; if (a.g !== b.g && a.id !== b.id) add(td, e[ls[x]] * e[ls[z]]); } }); });
+  // team-mates in the same week, at h = 0 only: next week's draws, where the record is cleanest (3,379 pairs on GW6-12)
+  tw.forEach((q) => { if (q.g !== excl && recs[q.i].h === 0) add(ts, e[q.i] * e[q.j] - q.sc); });
+  cells.forEach((c) => { if (c.g === excl || c.h !== 0) return; const L = c.idx; for (let x = 0; x < L.length; x++) for (let z = x + 1; z < L.length; z++) if (recs[L[x]].t !== recs[L[z]].t) add(xs, e[L[x]] * e[L[z]]); });
+  const tau0 = mean(m0) - mean(v0), tau1 = mean(m1) - mean(v1);
+  const TP = Math.max(0, mean(td)), TW = Math.max(0, mean(ts) - TP), PP = Math.max(0, mean(pd) - TP);
+  return { beta0: b0, betaSlope: slope, betaFloor: floor, betaH: bh, tau0, tau1, covPD: mean(pd), covTD: mean(td), covTS: mean(ts), covX: mean(xs), nPD: pd.n, nTD: td.n, nTS: ts.n, nX: xs.n,
+    TP, TW, PP, W0: Math.max(0, tau0 - PP - TP - TW), W1: Math.max(0, tau1 - PP - TP - TW),
+    rmse: Math.sqrt(mean(raw0)), sdSim: Math.sqrt(mean(v0)), k: Math.sqrt(mean(raw0)) / Math.sqrt(mean(v0)), n0: m0.n, n1: m1.n, cellMean };
+}
+
+function jackSe(vals) { const n = vals.length, m = vals.reduce((s, x) => s + x, 0) / n; return Math.sqrt((n - 1) / n * vals.reduce((s, x) => s + (x - m) * (x - m), 0)); }
+
+/* Pseudo-decisions: A (higher rated) against B on shared draws. */
+function pseudo(B, F, Fby, C) {
+  const { recs, cells, draws } = B, out = { w1: [], w3: [] };
+  const consts = (f) => ({ beta0: f.beta0, betaSlope: f.betaSlope, betaFloor: f.betaFloor, seBeta0: f.seBeta0, seBetaSlope: f.seBetaSlope, TP: f.TP, TW: f.TW, PP: f.PP, W0: f.W0, W1: f.W1, restBeta: 0, restSeBeta: 0, maxH: MAX_H });
+  const one = (D, wk, cal, yA, yB) => {
+    // the same arithmetic as mc_certainty.compare, without its quantiles (a pair needs only p and where the outcome fell)
+    const me = C.modelError(wk, cal); if (!me.ok) return null;
+    const y = yA - yB, o = y > 0 ? 1 : y < 0 ? 0 : 0.5, sig = Math.sqrt(me.V), off = me.shift, n = D.length;
+    // p, and the PIT of the outcome: calibrated (normal mixture), raw (closed interval on the draws)
+    let p = 0, pRaw = 0, F = 0, lo = 0, eq = 0;
+    for (let i = 0; i < n; i++) { const d = D[i]; p += C.phi((d + off) / sig); pRaw += d > 0 ? 1 : d < 0 ? 0 : 0.5; F += C.phi((y - d - off) / sig); if (d < y) lo++; else if (d === y) eq++; }
+    p /= n; pRaw /= n; F /= n; const Flo = lo / n, Fhi = (lo + eq) / n;
+    return { p, pRaw, o, cov: F >= 0.1 && F <= 0.9 ? 1 : 0, covRaw: Flo <= 0.9 && Fhi >= 0.1 ? 1 : 0 };
+  };
+  const wk = (f, rs, h) => { const w = {}, ep = {}, nf = {}, team = {}; rs.forEach((r, k) => { const s = k === 0 ? 1 : -1; w[r.id] = s; ep[r.id] = r.ep; nf[r.id] = r.nf; team[r.id] = r.t; }); return { h, w, ep, nf, team, mbar: f.cellMean[rs[0].cell] }; };
+  cells.forEach((c, ci) => {
+    if (c.h !== 0 || !draws[ci]) return;
+    const f = Fby[c.g], cal = consts(f), L = c.idx.map((i) => recs[i]);
+    for (let x = 0; x < L.length; x++) for (let z = x + 1; z < L.length; z++) {
+      let A = L[x], Bb = L[z], ka = x, kb = z; if (Bb.ep > A.ep) { [A, Bb] = [Bb, A]; [ka, kb] = [kb, ka]; }
+      const da = draws[ci][ka], db = draws[ci][kb], D = new Float64Array(KEEP); for (let i = 0; i < KEEP; i++) D[i] = da[i] - db[i];
+      const q = one(D, [wk(f, [A, Bb], 0)], cal, A.y, Bb.y); if (q) { q.o0 = c.o; out.w1.push(q); }
+    }
+  });
+  // three-week sums from one origin, in sample
+  const cal = consts(F), origins = Array.from(new Set(cells.map((c) => c.o)));
+  origins.forEach((o) => {
+    const cs = [0, 1, 2].map((h) => cells.findIndex((c) => c.o === o && c.h === h)); if (cs.some((ci) => ci < 0 || !draws[ci])) return;
+    const pos = cs.map((ci) => { const m = {}; cells[ci].idx.forEach((i, k) => { m[recs[i].id] = k; }); return m; });
+    const ids = Object.keys(pos[0]).filter((id) => id in pos[1] && id in pos[2]).map(Number);
+    const rec = (id, h) => recs[cells[cs[h]].idx[pos[h][id]]];
+    const tot = (id) => rec(id, 0).ep + rec(id, 1).ep + rec(id, 2).ep;
+    for (let x = 0; x < ids.length; x++) for (let z = x + 1; z < ids.length; z++) {
+      let a = ids[x], b = ids[z]; if (tot(b) > tot(a)) [a, b] = [b, a];
+      const D = new Float64Array(KEEP), wks = [];
+      for (let h = 0; h < 3; h++) { const da = draws[cs[h]][pos[h][a]], db = draws[cs[h]][pos[h][b]]; for (let i = 0; i < KEEP; i++) D[i] += da[i] - db[i]; wks.push(wk(F, [rec(a, h), rec(b, h)], h)); }
+      const yA = rec(a, 0).y + rec(a, 1).y + rec(a, 2).y, yB = rec(b, 0).y + rec(b, 1).y + rec(b, 2).y;
+      const q = one(D, wks, cal, yA, yB); if (q) { q.o0 = o; out.w3.push(q); }
+    }
+  });
+  return out;
+}
+
+function summarise(list, horizon) {
+  const edges = [0.5, 0.55, 0.6, 0.65, 0.7, 0.75, 0.8, 1.0001], rel = [], relRaw = [];
+  const bin = (key, arr) => { for (let b = 0; b + 1 < edges.length; b++) { const s = list.filter((q) => { const f = Math.max(q[key], 1 - q[key]); return f >= edges[b] && f < edges[b + 1]; });
+    if (!s.length) continue; const pr = s.reduce((t, q) => t + Math.max(q[key], 1 - q[key]), 0) / s.length, ob = s.reduce((t, q) => t + (q[key] >= 0.5 ? q.o : 1 - q.o), 0) / s.length;
+    arr.push({ lo: edges[b], hi: Math.min(1, edges[b + 1]), n: s.length, predicted: r4(pr), observed: r4(ob), horizon }); } };
+  bin("p", rel); bin("pRaw", relRaw);
+  const brier = (k) => list.reduce((t, q) => t + Math.pow(q[k] - q.o, 2), 0) / list.length;
+  const coin = list.reduce((t, q) => t + Math.pow(0.5 - q.o, 2), 0) / list.length;
+  const fav = list.map((q) => Math.max(q.p, 1 - q.p)).sort((a, b) => a - b);
+  return { n: list.length, rel, relRaw, brier: r4(brier("p")), brierRaw: r4(brier("pRaw")), brierCoin: r4(coin),
+    cover80: r4(list.reduce((t, q) => t + q.cov, 0) / list.length), cover80Raw: r4(list.reduce((t, q) => t + q.covRaw, 0) / list.length), favQ99: fav.length ? fav[Math.floor(0.99 * (fav.length - 1))] : null };
+}
+
+function build(opts) {
+  opts = opts || {};
+  const root = opts.root || path.join(__dirname, "..");
+  const B = backtest(root, opts), C = B.C;
+  const weeks = Array.from(new Set(B.recs.map((r) => r.g))).sort((a, b) => a - b);
+  const F = fit(B, null), J = weeks.map((g) => fit(B, g));
+  // per horizon, for the record; the SE used is that of the fitted line itself at each h (jackknife of beta0 + slope h),
+  // which every target week informs, then a straight line in h through those
+  const seBetaH = []; for (let h = 0; h <= MAX_H; h++) { const v = J.map((f) => f.betaH[h]).filter((x) => x !== null && isFinite(x)); seBetaH.push(v.length > 2 ? jackSe(v) : null); }
+  const seLine = []; for (let h = 0; h <= MAX_H; h++) seLine.push(jackSe(J.map((f) => f.beta0 + f.betaSlope * h)));
+  const hs = seLine.map((s, h) => [h, s]);
+  const mh = hs.reduce((t, x) => t + x[0], 0) / hs.length, ms = hs.reduce((t, x) => t + x[1], 0) / hs.length;
+  const seSlope = hs.reduce((t, x) => t + (x[0] - mh) * (x[1] - ms), 0) / hs.reduce((t, x) => t + (x[0] - mh) * (x[0] - mh), 0), se0 = ms - seSlope * mh;
+  const withSe = (f) => Object.assign(f, { seBeta0: se0, seBetaSlope: seSlope });
+  withSe(F); J.forEach(withSe);
+  const Fby = {}; weeks.forEach((g, i) => { Fby[g] = J[i]; });
+  const PS = pseudo(B, F, Fby, C), S1 = summarise(PS.w1, 1), S3 = summarise(PS.w3, 3);
+  // calSd: across origins, how often the calibrated three-week calls of 60% and over came in
+  const byO = {}; PS.w3.forEach((q) => { const f = Math.max(q.p, 1 - q.p); if (f < 0.6) return; const g = (byO[q.o0] = byO[q.o0] || { n: 0, hit: 0, pr: 0 }); g.n++; g.pr += f; g.hit += q.p >= 0.5 ? q.o : 1 - q.o; });
+  const rates = Object.keys(byO).sort((a, b) => a - b).map((o) => ({ origin: Number(o), n: byO[o].n, predicted: r4(byO[o].pr / byO[o].n), observed: r4(byO[o].hit / byO[o].n) }));
+  const se = (k) => r4(jackSe(J.map((f) => f[k])));
+  // the highest calibrated band with at least 50 calls behind it, in either check: nothing above it has been tested
+  const maxTested = S1.rel.concat(S3.rel).filter((x) => x.n >= 50).reduce((m, x) => Math.max(m, x.hi), 0.5);
+  const sd = (xs) => { const m = xs.reduce((t, x) => t + x, 0) / xs.length; return Math.sqrt(xs.reduce((t, x) => t + (x - m) * (x - m), 0) / (xs.length - 1)); };
+  const LIVE = JSON.parse(fs.readFileSync(path.join(root, "data", "live.json"), "utf8"));
+  return {
+    asOf: String(LIVE.fetched_at || "").slice(0, 10) || null,
+    window: "GW" + weeks[0] + "–" + weeks[weeks.length - 1],
+    constants: {
+      beta0: r3(F.beta0), betaSlope: r3(F.betaSlope), betaFloor: r3(F.betaFloor), seBeta0: r3(F.seBeta0), seBetaSlope: r3(F.seBetaSlope),
+      TP: r3(F.TP), TW: r3(F.TW), PP: r3(F.PP), W0: r3(F.W0), W1: r3(F.W1), poolMin: POOL_MIN,
+      restBeta: r3(F.betaFloor), restSeBeta: r3(F.seBeta0 + F.seBetaSlope * MAX_H), maxH: MAX_H,
+      k: r3(F.k), kSe: se("k"), rmse: r3(F.rmse), benchRmse: 3.05, calSd: rates.length > 1 ? r3(sd(rates.map((x) => x.observed))) : null, maxTested
+    },
+    se: { beta0: se("beta0"), betaSlope: se("betaSlope"), TP: se("TP"), TW: se("TW"), PP: se("PP"), W0: se("W0"), W1: se("W1"), k: se("k") },
+    origins: Object.keys(ORIGINS).length,
+    playerWeeks: B.recs.filter((r) => r.h <= MAX_H).length,
+    playerWeeksH0: F.n0,
+    pairs: { samePlayerTwoWeeks: F.nPD, teamMatesTwoWeeks: F.nTD, teamMatesSameWeek: F.nTS, otherTeamsSameWeek: F.nX },
+    measured: { tau2h0: r3(F.tau0), tau2h1: r3(F.tau1), covSamePlayer: r3(F.covPD), covTeamTwoWeeks: r3(F.covTD), covTeamSameWeek: r3(F.covTS), covOtherTeams: r3(F.covX),
+      sdSim: r3(F.sdSim), betaByH: F.betaH.map((b) => (b === null ? null : r3(b))), seBetaByH: seBetaH.map((s) => (s === null ? null : r3(s))), seBetaLine: seLine.map(r3) },
+    reliability: S1.rel.concat(S3.rel),
+    reliabilityRaw: S1.relRaw.concat(S3.relRaw),
+    coverage80: { w1: S1.cover80, w3: S3.cover80, raw1: S1.cover80Raw, raw3: S3.cover80Raw },
+    brier: { w1: S1.brier, w1Raw: S1.brierRaw, w1Coin: S1.brierCoin, w3: S3.brier, w3Raw: S3.brierRaw, w3Coin: S3.brierCoin },
+    pseudoDecisions: { w1: S1.n, w3: S3.n, w1OutOfSample: true, w3OutOfSample: false },
+    byOrigin60: rates,
+    firstFit: FIRST_FIT,
+    commits: ORIGINS,
+    dataAsOf: B.asOf,
+    provenance: {
+      method: "For each origin the engine (src/mc_engine.js) and data/mc_data.json were read from the commit listed (git show), every player rated at least " + POOL_MIN + " expected points simulated as a one-man side, one E.simulate call per target week (" + DRAWS + " draws, seed " + SEED + " + 100 origin + week); actual points from data/live.json.",
+      model: "The mean shift (beta) is fitted first and taken out of the error, so the variance components are what is left after it: nothing is counted twice. k is stored for display only.",
+      se: "Standard errors are jackknife over the target weeks (one dropped at a time).",
+      check: "One-week pseudo-decisions use constants refitted without the week tested (out of sample); three-week sums use the full fit (in sample).",
+      script: "pipeline/certainty_cal.cjs",
+      games: "Fitted on Classic player points; Draft scoring is the same apart from a goalkeeper goal. Classic and Draft decisions are never added or compared."
+    },
+    limits: [
+      "One season so far: " + Object.keys(ORIGINS).length + " origins, target weeks GW" + weeks[0] + " to GW" + weeks[weeks.length - 1] + ". The same players recur, so player-weeks are not independent.",
+      "Horizons of four to six weeks rest on three, two and one origins.",
+      "The variance components were fitted on the weeks they were tested on; only the one-week check is out of sample.",
+      "The pseudo-decisions are single-player swaps, not whole elevens with an armband.",
+      "No double or blank gameweek is in the sample."
+    ]
+  };
+}
+
+module.exports = { build, backtest, fit, ORIGINS };
+
+if (require.main === module) {
+  const args = process.argv.slice(2), at = (k) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : null; };
+  const t0 = Date.now(), R = build();
+  const txt = JSON.stringify(R, null, 1) + "\n";
+  if (at("--out")) fs.writeFileSync(at("--out"), txt);
+  if (args.includes("--write")) fs.writeFileSync(path.join(__dirname, "..", "data", "certainty_cal.json"), txt);
+  if (args.includes("--print") || (!at("--out") && !args.includes("--write"))) {
+    console.log("certainty_cal · " + R.window + " · " + R.playerWeeks + " player-weeks (" + R.playerWeeksH0 + " at h=0) · " + (Date.now() - t0) + " ms");
+    console.log("  constants " + JSON.stringify(R.constants));
+    console.log("  se " + JSON.stringify(R.se));
+    console.log("  measured " + JSON.stringify(R.measured));
+    console.log("  pairs " + JSON.stringify(R.pairs));
+    console.log("  coverage80 " + JSON.stringify(R.coverage80) + " · brier " + JSON.stringify(R.brier));
+    console.log("  by origin (3-week calls >= 60%) " + JSON.stringify(R.byOrigin60));
+    R.reliability.forEach((x, i) => console.log("  cal  h" + x.horizon + " " + x.lo + "-" + x.hi + " n " + x.n + " said " + x.predicted + " came in " + x.observed));
+    R.reliabilityRaw.forEach((x) => console.log("  raw  h" + x.horizon + " " + x.lo + "-" + x.hi + " n " + x.n + " said " + x.predicted + " came in " + x.observed));
+  }
+}
