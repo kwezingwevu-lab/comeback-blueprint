@@ -590,16 +590,22 @@ words "verify before trusting" for that reason.
 
 ## N5. Certainty and calibration (the manager's asks of 30 Nov 2026, E-228)
 
-- **Every decision the app prints carries how sure it is.** Beside the call go the chance that the named option is the
-  better choice (a whole percent, never below 1% or above 99%), an 80% range of its margin in points, and the basis behind a
-  closed reveal: the method, the evidence, the approximations and the limits. Between 45% and 55% the app says "a coin flip".
-  A chance above the highest the record has tested says so. Each entry belongs to one game and is never combined with the
-  other game's (N3).
-- **The calibration scorecard is re-fitted walk-forward at every refresh and shows its error.** Each measure is printed raw and
-  calibrated, each with a 90% interval from resampling whole weeks, with the weeks and observations behind it and a verdict.
+- **These calls carry how sure they are, behind a closed reveal next to the call:** Wildcard 1 now against the plan of record,
+  to the chip stop and to GW38 (Plan); the first planned week's moves and armband (the landing's Why); each Draft head-to-head
+  to the re-draft, under its match and led "After calibration:" beneath a sentence saying the match line's win chance is the raw
+  simulation (Draft); each two-part sheet line, sign-now and next-run (Draft claims). Any new printed decision gets an entry and
+  a line. Each line gives the chance that the named option is the better call, rounded down to a whole percent and never below
+  1% or above 99%, the word off that chance (under 60% "a coin flip", the pipeline's word, and always at 55% or under), and an
+  80% range of its margin in points. Its note, one closed reveal per panel, gives the method, the evidence, and every limit of
+  exactly the calls that panel prints. A chance above the highest the record has tested says so. Each entry belongs to one game
+  and is never combined with the other game's (N3). An entry whose favours contradicts its p, or whose word is not one of the
+  five, is malformed and draws nothing. Review's first paint gains only the closed section's six-word title.
+- **The calibration scorecard shows its error.** Each measure is printed raw and calibrated, each with a 90% interval from
+  resampling whole weeks, with the weeks and observations behind it and a verdict; a measure outside the agreed shape is left
+  out and counted on the card. How each map is fitted is the block's own limits to state, not the card's.
 - **Nothing is certified 100** (A2.5). Calibrated means measured, with its error shown, not perfect.
 - **Calibrated inputs drive the solver only under Part J's promotion rule.** Until a correction earns promotion it is reported
   beside the figures, never applied to the solver's inputs, and never applied twice.
-- **The forecast ledger scores every published forecast when it resolves**, and the scorecard prints its Brier score and its
-  range coverage as they build up.
+- **The forecast ledger scores every published forecast when it resolves.** The scorecard prints counts: none resolved, or
+  too few to say under eight, then the Brier score and how often the 80% ranges held, never as 100%.
 
