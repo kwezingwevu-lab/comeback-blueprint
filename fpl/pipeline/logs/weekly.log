@@ -1,7 +1,6 @@
-weekly.cjs · v110 GW12 · plan d124125fa8a15576 · hold (wildcard GW19) · 0 transfer(s), 0 hit(s), FT 4→5, bank 2.7 · captain Gomez, vice Mbeumo · chips BB GW16, WC GW19 · locks Rogers, Verbruggen, De Cuyper, Haaland · cost £96.6m of £99.3m · fallback  (captain Gomez, from the optimiser) · Draft 3 claims (firsts), mean 406.1 p10 405.6 p90 406.5, stress 405.6, all first 409.1, now 403.1
-  1. N.Williams for Affengruber (DEF), +2.5 Draft expected points to GW20 on your roster if kept, sign now (a free agent until the GW12 deadline)
-  2. Anderson for Tonali (MID), +1.9 Draft expected points to GW20 on your roster if kept, sign now (a free agent until the GW12 deadline)
-  3. Roefs for Arrizabalaga (GKP), +1.7 Draft expected points to GW20 on your roster if kept, sign now (a free agent until the GW12 deadline)
-next waiver run GW13 Mon 30 Nov 20:30 SAST, place between 1st and 3rd of 8 (the order is the table after GW12, bottom first, and GW12 is still to be played), 0 claim(s), roster 403.1 → 409.1 to GW20
-note: kept but flagged (bench or held, legal in a transfer week): Tarkowski s 0%, Saka i 0%, Brobbey i 0%
-wrote data/weekly.js (9095 chars)
+weekly.cjs · v110 GW13 · plan dff83c16b0e64450 · transfers (wildcard GW19) · 5 transfer(s), 0 hit(s), FT 5→1, bank 2.2 · captain Haaland, vice Rogers · chips FH GW15, BB GW17, WC GW19 · locks Rogers, Tavernier, De Cuyper, Haaland · cost £96.8m of £99.0m · fallback Brobbey→Evanilson, Saka→Wirtz, Tarkowski→Muharemović, van Ewijk→Hill, Guéhi→Gabriel (captain Evanilson, from the app's protocol) · Draft 3 claims (firsts), mean 362.6 p10 361.6 p90 364.0, stress 361.6, all first 364.8, now 356.1
+  1. Mbeumo for Cunha (MID), first choice: +6.6 Draft expected points to GW20, lands in 100% of 1500 simulated waiver runs, stress test: lands
+  2. Manzambi for Anderson (MID), first choice: +2.3 Draft expected points to GW20, lands in 38% of 1500 simulated waiver runs, stress test: taken first
+  3. Branthwaite for Mukiele (DEF), first choice: +1.0 Draft expected points to GW20, lands in 13% of 1500 simulated waiver runs, stress test: taken first
+note: src/engine.js draftEV (five gameweeks) scores 1 of the claims as no gain: Manzambi for Anderson -2.55
+wrote data/weekly.js (9278 chars)

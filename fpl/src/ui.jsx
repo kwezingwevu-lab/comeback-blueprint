@@ -1433,7 +1433,7 @@ function wcNowView(mc, ctx) {
       out.verdict = Math.abs(out.d) <= out.tol
         ? "Level over the season within the solves' proofs (" + sg(out.d) + ", proofs about ±" + out.tol.toFixed(0) + "): Wildcard 1 now gives " + sg(w19) + " to GW" + out.toGw + " and " + sg(after) + " after."
         : "Over the season Wildcard 1 now scores " + sg(out.d) + " against your plan: " + sg(w19) + " to GW" + out.toGw + ", " + sg(after) + " from GW" + (out.toGw + 1) + " to GW38.";
-      out.verdict += " Both play the Free Hit and Bench Boost in their best December weeks. Your call before " + out.due + ".";
+      out.verdict += " Both with the Free Hit and Bench Boost. Your call before " + out.due + ".";
     } else out.verdict = "Wildcard 1 now gives " + sg(B.total - A.total) + " to GW" + out.toGw + "; the rest of the season is not solved in this build. Your call before " + out.due + ".";
     out.ok = true;
   } catch (e) { out.ok = false; }
@@ -2688,7 +2688,7 @@ function TabPlan(props) {
             </div>
             {wcNowV.ok ? (
               <div data-testid="plan-wcnow">
-                <div className="panel-k">Wildcard 1 now or in GW19: the points, week by week and to GW38</div>
+                <div className="panel-k">Wildcard 1 now or in GW19, to GW38</div>
                 <div className="tbl" data-testid="plan-wcnow-table">
                   <Row head cols="minmax(0,1fr) 64px 64px">
                     <span>Expected points</span><span className="rt">{"WC GW" + wcNowV.wcGw + " (now)"}</span><span className="rt">WC GW19 (yours)</span>
@@ -2717,7 +2717,7 @@ function TabPlan(props) {
                   // E-222: with the Wildcard 1 now panel leading (the like-for-like answer, both with the free hit and bench
                   // boost), the held-free-hit line is the wildcard week alone; it waits behind a reveal so the tab stays
                   // under the 500-word gate
-                  return wcNowV.ok ? <Reveal id="pl-season-held" label="The season with the Free Hit held in both: the wildcard week alone" open={!!rev["pl-season-held"]} onToggle={on.rev}>{body}</Reveal> : body;
+                  return wcNowV.ok ? <Reveal id="pl-season-held" label="The season, Free Hit held in both" open={!!rev["pl-season-held"]} onToggle={on.rev}>{body}</Reveal> : body;
                 })(<div>
                 <div className="note">{(function () { const sg = function (x) { return (x >= 0 ? "+" : "−") + Math.abs(x).toFixed(1); };
                   return "Full season, to GW" + seasonV.to + " (model). Wildcard 1 in GW19 instead of GW" + (seasonV.solverGw || "?") + ", both holding the Free Hit: " + sg(seasonV.wc.season) +

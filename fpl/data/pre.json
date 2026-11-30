@@ -1,252 +1,137 @@
 {
- "at": "2026-11-30T14:12:33.214Z",
- "hash": "d124125fa8a15576",
+ "at": "2026-11-30T15:40:49.582Z",
+ "hash": "dff83c16b0e64450",
  "claims": {
   "game": "draft",
   "sheet": [
    {
-    "add": 529,
-    "drop": 2,
-    "gain": 17.812210727795936,
+    "add": 427,
+    "drop": 428,
+    "gain": 6.63314556165081,
     "kind": "first"
    },
    {
-    "add": 481,
-    "drop": 455,
-    "gain": 5.219090006506445,
+    "add": 53,
+    "drop": 481,
+    "gain": 2.302326854381004,
     "kind": "first"
    },
    {
-    "add": 469,
-    "drop": 650,
-    "gain": 2.4347933777398154,
+    "add": 230,
+    "drop": 533,
+    "gain": 1.0036829867830654,
     "kind": "first"
-   },
-   {
-    "add": 467,
-    "drop": 2,
-    "gain": 16.746281649658798,
-    "kind": "backup",
-    "of": 529
-   },
-   {
-    "add": 338,
-    "drop": 455,
-    "gain": 4.3106162064208355,
-    "kind": "backup",
-    "of": 481
    }
   ],
   "strategy": "firsts",
-  "altValue": 405.64724025360005,
+  "altValue": 361.5892097873342,
   "sim": [
    {
     "round": 1,
-    "add": 529,
-    "drop": 2,
+    "add": 427,
+    "drop": 428,
     "ok": true,
     "why": null
    },
    {
     "round": 2,
-    "add": 481,
-    "drop": 455,
+    "add": 53,
+    "drop": 481,
     "ok": false,
     "why": "already claimed"
    },
    {
     "round": 2,
-    "add": 469,
-    "drop": 650,
+    "add": 230,
+    "drop": 533,
     "ok": false,
     "why": "already claimed"
-   },
-   {
-    "round": 2,
-    "add": 467,
-    "drop": 2,
-    "ok": false,
-    "why": "drop already gone"
-   },
-   {
-    "round": 2,
-    "add": 338,
-    "drop": 455,
-    "ok": true,
-    "why": null
    }
   ],
   "landed": [
-   529,
-   338
+   427
   ],
   "lost": [
-   481,
-   469
+   53,
+   230
   ],
-  "valueNow": 403.05505579490614,
-  "valueStress": 405.64724025360005,
-  "valueAll": 409.1080443155116,
-  "allFirst": 409.1080443155116,
+  "valueNow": 356.0736903452112,
+  "valueStress": 361.5892097873342,
+  "valueAll": 364.82600705811683,
+  "allFirst": 364.82600705811683,
   "held": [],
   "rivals": {
    "Muggles & Wizards": [
-    469,
+    427,
     230,
-    481
+    53
    ],
    "Sizobona Phambili FC": [
-    469,
+    427,
     230,
-    481
+    598
    ],
    "Isak at this game": [
-    469,
-    481,
-    230
+    427,
+    230,
+    598
    ],
    "Saka Potatoes": [
-    469,
     230,
-    529
+    598,
+    427
    ],
    "Penderentials FC": [
-    469,
-    481,
-    619
+    427,
+    230,
+    53
    ],
    "Thabz Appeal": [
-    469,
+    427,
     230,
-    390
+    598
    ],
    "Unique Stars": [
-    469,
+    427,
     230,
-    481
+    53
    ]
   },
   "orderings": [
    {
     "name": "all first choices, then backups",
-    "mean": 406.07404033847536,
-    "p10": 405.64724025360005,
-    "p90": 406.50531524249516
+    "mean": 362.59618124681384,
+    "p10": 361.5892097873342,
+    "p90": 363.9603574111002
    },
    {
     "name": "each backup under its first choice",
-    "mean": 405.9685721137072,
-    "p10": 405.64724025360005,
-    "p90": 406.50531524249516
+    "mean": 362.59618124681384,
+    "p10": 361.5892097873342,
+    "p90": 363.9603574111002
    },
    {
     "name": "highest expected gain first",
-    "mean": 406.07404033847536,
-    "p10": 405.64724025360005,
-    "p90": 406.50531524249516
+    "mean": 362.59618124681384,
+    "p10": 361.5892097873342,
+    "p90": 363.9603574111002
    },
    {
     "name": "likeliest to land first",
-    "mean": 406.07404033847536,
-    "p10": 405.64724025360005,
-    "p90": 406.50531524249516
+    "mean": 362.59618124681384,
+    "p10": 361.5892097873342,
+    "p90": 363.9603574111002
    }
   ],
   "land": {
-   "338": 0.6146666666666667,
-   "467": 0,
-   "469": 0.08,
-   "481": 0.33066666666666666,
-   "529": 1
+   "53": 0.376,
+   "230": 0.13333333333333333,
+   "427": 1
   },
-  "meanValue": 406.07404033847536,
-  "p10": 405.64724025360005,
-  "p90": 406.50531524249516,
-  "runs": 1500,
-  "nextChecked": {
-   "agents": 7,
-   "pairs": 30
-  },
-  "phase": "free",
-  "now": [
-   {
-    "add": 202,
-    "drop": 650,
-    "gainWeek": 0.7730759138289613,
-    "gain": -2.271027382849013,
-    "gainMonth": 0.7730759138289613,
-    "until": 12
-   },
-   {
-    "add": 529,
-    "drop": 2,
-    "gainWeek": 0.16188068989207238,
-    "gain": 1.682130405210387,
-    "gainMonth": 0.16188068989207238
-   },
-   {
-    "add": 338,
-    "drop": 455,
-    "gainWeek": 0.04148352333035632,
-    "gain": 1.0555489901951205,
-    "gainMonth": 0.04148352333035632,
-    "until": 12
-   },
-   {
-    "add": 481,
-    "drop": 98,
-    "gainWeek": 0,
-    "gain": 0.25650319693670554,
-    "gainMonth": 0
-   }
-  ],
-  "rule": "week-first",
-  "checked": {
-   "agents": 365,
-   "pairs": 1642
-  },
-  "weekOnly": [
-   {
-    "add": 202,
-    "drop": 650,
-    "gainWeek": 0.7730759138289613,
-    "gain": -2.271027382849013,
-    "gainMonth": 0.7730759138289613,
-    "until": 12
-   }
-  ],
-  "next": {
-   "gw": 13,
-   "wv": "2026-11-30T18:30:00Z",
-   "placeMin": 1,
-   "placeMax": 3,
-   "orderAfter": 12,
-   "of": 8,
-   "placeKnown": true,
-   "claims": [
-    {
-     "add": 390,
-     "drop": 202,
-     "gainWeek": 0.5428729343406005,
-     "gain": 2.0329834755622755,
-     "gainMonth": 1.6188511795989484
-    },
-    {
-     "add": 53,
-     "drop": 338,
-     "gainWeek": 0.07194540198771904,
-     "gain": 0.300426466466547,
-     "gainMonth": 0.33867634203488706
-    }
-   ],
-   "checked": {
-    "agents": 7,
-    "pairs": 30
-   },
-   "weekOnly": []
-  },
-  "heldBack": [],
-  "valueAfter": 403.77821100439934
+  "meanValue": 362.59618124681384,
+  "p10": 361.5892097873342,
+  "p90": 363.9603574111002,
+  "runs": 1500
  },
  "trades": {
   "game": "draft",
@@ -254,12 +139,23 @@
   "ask": [
    {
     "rival": "Sizobona Phambili FC",
-    "get": 109,
-    "give": 2,
-    "mine": 1.7812016587545827,
-    "theirs": -0.4074686106492891,
+    "get": 67,
+    "give": 127,
+    "mine": 1.4743623465338374,
+    "theirs": -1.0140622641844175,
     "both": false,
-    "from": 13,
+    "from": 14,
+    "st": "a",
+    "cop": null
+   },
+   {
+    "rival": "Sizobona Phambili FC",
+    "get": 350,
+    "give": 529,
+    "mine": 1.3476101039797754,
+    "theirs": -0.9403749950350857,
+    "both": false,
+    "from": 14,
     "st": "a",
     "cop": null
    },
@@ -267,109 +163,54 @@
     "rival": "Sizobona Phambili FC",
     "get": 350,
     "give": 572,
-    "mine": 2.354992029480968,
-    "theirs": -0.9812589813756745,
+    "mine": 1.1891087232075392,
+    "theirs": -0.9541346903175167,
     "both": false,
-    "from": 13,
+    "from": 14,
     "st": "a",
     "cop": null
    },
    {
-    "rival": "Sizobona Phambili FC",
-    "get": 350,
-    "give": 2,
-    "mine": 2.8687927860792115,
-    "theirs": -2.4687528460739827,
+    "rival": "Thabz Appeal",
+    "get": 87,
+    "give": 469,
+    "mine": 1.057630158748566,
+    "theirs": -0.89133395641079,
     "both": false,
-    "from": 13,
+    "from": 14,
     "st": "a",
     "cop": null
    },
    {
-    "rival": "Sizobona Phambili FC",
-    "get": 67,
-    "give": 127,
-    "mine": 2.377441857198562,
-    "theirs": -1.9961690308637685,
-    "both": false,
-    "from": 13,
-    "st": "a",
-    "cop": null
-   },
-   {
-    "rival": "Sizobona Phambili FC",
-    "get": 67,
-    "give": 486,
-    "mine": 1.0717961857944829,
-    "theirs": -0.690523359459803,
-    "both": false,
-    "from": 13,
-    "st": "a",
-    "cop": null
-   },
-   {
-    "rival": "Isak at this game",
-    "get": 57,
-    "give": 2,
-    "mine": 1.3345702046957513,
-    "theirs": -1.0351423938565176,
-    "both": false,
-    "from": 13,
-    "st": "a",
-    "cop": null
-   },
-   {
-    "rival": "Sizobona Phambili FC",
-    "get": 332,
+    "rival": "Unique Stars",
+    "get": 112,
     "give": 533,
-    "mine": 2.1720859514708764,
-    "theirs": -1.9138638058593074,
+    "mine": 2.64910914758417,
+    "theirs": -2.486199982056064,
     "both": false,
-    "from": 13,
+    "from": 14,
     "st": "a",
-    "cop": null
+    "cop": 100
+   },
+   {
+    "rival": "Thabz Appeal",
+    "get": 13,
+    "give": 481,
+    "mine": 2.1107164020851314,
+    "theirs": -1.9648714798905758,
+    "both": false,
+    "from": 14,
+    "st": "d",
+    "cop": 75
    },
    {
     "rival": "Sizobona Phambili FC",
     "get": 86,
-    "give": 98,
-    "mine": 1.1927218563420183,
-    "theirs": -0.9729120766413644,
+    "give": 481,
+    "mine": 1.728389851248835,
+    "theirs": -1.6480707203371026,
     "both": false,
-    "from": 13,
-    "st": "a",
-    "cop": null
-   },
-   {
-    "rival": "Sizobona Phambili FC",
-    "get": 67,
-    "give": 428,
-    "mine": 2.356789476162305,
-    "theirs": -2.1599498008953333,
-    "both": false,
-    "from": 13,
-    "st": "a",
-    "cop": null
-   },
-   {
-    "rival": "Muggles & Wizards",
-    "get": 249,
-    "give": 166,
-    "mine": 2.238093017747815,
-    "theirs": -2.238093017747758,
-    "both": false,
-    "from": 13,
-    "st": "a",
-    "cop": null
-   },
-   {
-    "rival": "Sizobona Phambili FC",
-    "get": 236,
-    "give": 127,
-    "mine": 1.742730462898919,
-    "theirs": -1.7427304628988622,
-    "both": false,
-    "from": 13,
+    "from": 14,
     "st": "a",
     "cop": null
    },
@@ -377,161 +218,224 @@
     "rival": "Saka Potatoes",
     "get": 31,
     "give": 472,
-    "mine": 2.4646368964113208,
-    "theirs": -2.4646368964113208,
+    "mine": 1.627990831844329,
+    "theirs": -1.6279908318442722,
     "both": false,
-    "from": 13,
+    "from": 14,
     "st": "a",
     "cop": 100
    },
    {
-    "rival": "Isak at this game",
-    "get": 579,
-    "give": 650,
-    "mine": 1.438123298472533,
-    "theirs": -1.4396956061941637,
+    "rival": "Muggles & Wizards",
+    "get": 366,
+    "give": 486,
+    "mine": 2.479717259178585,
+    "theirs": -2.479717259178585,
     "both": false,
-    "from": 13,
+    "from": 14,
     "st": "a",
-    "cop": null
+    "cop": 100
    },
    {
-    "rival": "Sizobona Phambili FC",
-    "get": 236,
-    "give": 428,
-    "mine": 1.7220780818626054,
-    "theirs": -1.9065112329304839,
+    "rival": "Muggles & Wizards",
+    "get": 249,
+    "give": 166,
+    "mine": 1.5237821931277153,
+    "theirs": -1.5237821931277153,
     "both": false,
-    "from": 13,
+    "from": 14,
     "st": "a",
     "cop": null
    },
    {
     "rival": "Sizobona Phambili FC",
     "get": 453,
-    "give": 98,
-    "mine": 1.7952968786840984,
-    "theirs": -2.0176292603165393,
+    "give": 127,
+    "mine": 1.0840709845916763,
+    "theirs": -1.0887333094408973,
     "both": false,
-    "from": 13,
+    "from": 14,
+    "st": "a",
+    "cop": null
+   },
+   {
+    "rival": "Sizobona Phambili FC",
+    "get": 236,
+    "give": 127,
+    "mine": 1.2160179452182547,
+    "theirs": -1.2206802700674757,
+    "both": false,
+    "from": 14,
     "st": "a",
     "cop": null
    },
    {
     "rival": "Penderentials FC",
-    "get": 400,
-    "give": 98,
-    "mine": 1.0458604885025693,
-    "theirs": -1.2681928701350103,
+    "get": 504,
+    "give": 533,
+    "mine": 2.3541085938333026,
+    "theirs": -2.398728842783669,
     "both": false,
-    "from": 13,
+    "from": 14,
+    "st": "d",
+    "cop": 75
+   },
+   {
+    "rival": "Muggles & Wizards",
+    "get": 8,
+    "give": 533,
+    "mine": 1.0704332158750276,
+    "theirs": -1.1150534648254506,
+    "both": false,
+    "from": 14,
     "st": "a",
     "cop": 100
    },
    {
-    "rival": "Isak at this game",
-    "get": 226,
-    "give": 2,
-    "mine": 1.1065284278494687,
-    "theirs": -2.005757863996905,
+    "rival": "Sizobona Phambili FC",
+    "get": 86,
+    "give": 98,
+    "mine": 1.4446325986390889,
+    "theirs": -1.5603396895692754,
     "both": false,
-    "from": 13,
+    "from": 14,
     "st": "a",
     "cop": null
+   },
+   {
+    "rival": "Thabz Appeal",
+    "get": 13,
+    "give": 98,
+    "mine": 1.8320050248462962,
+    "theirs": -1.9869992320167853,
+    "both": false,
+    "from": 14,
+    "st": "d",
+    "cop": 75
+   },
+   {
+    "rival": "Muggles & Wizards",
+    "get": 8,
+    "give": 469,
+    "mine": 1.190231876165626,
+    "theirs": -1.3935033427165422,
+    "both": false,
+    "from": 14,
+    "st": "a",
+    "cop": 100
+   },
+   {
+    "rival": "Thabz Appeal",
+    "get": 13,
+    "give": 428,
+    "mine": 1.3347137754693108,
+    "theirs": -2.4559390201399083,
+    "both": false,
+    "from": 14,
+    "st": "d",
+    "cop": 75
    }
   ]
  },
  "transfers": {
   "game": "classic",
-  "gw": 12,
+  "gw": 13,
   "horizonEnd": 19,
-  "maxMoves": 4,
+  "maxMoves": 5,
   "moves": [
    {
     "out": 229,
     "inn": 4,
     "label": "Tarkowski -> Gabriel",
-    "gain": 21.43890230104705,
-    "gainNext": 2.633462424552995,
-    "bankAfter": 0.8
+    "gain": 19.23866690619218,
+    "gainNext": 2.0381783556272026,
+    "bankAfter": 0.7
    },
    {
     "out": 12,
     "inn": 68,
     "label": "Saka -> Tavernier",
-    "gain": 18.82815245167086,
-    "gainNext": 2.6819790446445495,
-    "bankAfter": 3.4
-   },
-   {
-    "out": 175,
-    "inn": 60,
-    "label": "van Ewijk -> Hill",
-    "gain": 16.189064596657772,
-    "gainNext": 2.3899419705037985,
-    "bankAfter": 1.6
+    "gain": 18.327343044241672,
+    "gainNext": 2.170646514660646,
+    "bankAfter": 3.3
    },
    {
     "out": 259,
+    "inn": 60,
+    "label": "Diop -> Hill",
+    "gain": 12.990989809110147,
+    "gainNext": 1.5241352082239885,
+    "bankAfter": 1.4
+   },
+   {
+    "out": 175,
     "inn": 566,
-    "label": "Diop -> Silva",
-    "gain": 12.105241069466388,
-    "gainNext": 1.6400784968260993,
-    "bankAfter": 0.4
+    "label": "van Ewijk -> Silva",
+    "gain": 10.382071712760478,
+    "gainNext": 1.2237630667217516,
+    "bankAfter": 0.2
+   },
+   {
+    "out": 388,
+    "inn": 31,
+    "label": "Guéhi -> Konsa",
+    "gain": 8.366421916723027,
+    "gainNext": 0.9973151258908857,
+    "bankAfter": 1.2
    }
   ],
-  "value": 479.09683999808726,
-  "baseValue": 410.5354795792452,
-  "bank": 0.4
+  "value": 425.6869589155209,
+  "baseValue": 356.3814655264934,
+  "bank": 1.2
  },
  "classicSim": {
   "game": "classic",
-  "gw": 12,
+  "gw": 13,
   "saved": false,
   "draws": 20000,
   "seed": 11,
-  "mean": 45.57555,
-  "sd": 11.744926232101115,
-  "p10": 31,
-  "p25": 37,
-  "p50": 45,
-  "p75": 53,
-  "p90": 61,
-  "min": 14,
-  "max": 106
+  "mean": 47.3103,
+  "sd": 12.111841887591089,
+  "p10": 32,
+  "p25": 39,
+  "p50": 46,
+  "p75": 55,
+  "p90": 64,
+  "min": 13,
+  "max": 102
  },
  "h2h": {
   "game": "draft",
-  "gw": 12,
-  "opp": "Saka Potatoes",
+  "gw": 13,
+  "opp": "Isak at this game",
   "mySaved": false,
   "theirSaved": false,
   "draws": 30000,
   "seed": 5,
-  "win": 0.6266333333333334,
-  "draw": 0.0268,
-  "lose": 0.3465666666666667,
+  "win": 0.8121333333333334,
+  "draw": 0.0196,
+  "lose": 0.16826666666666668,
   "me": {
-   "mean": 46.96986666666667,
-   "sd": 10.058579686792392,
-   "p10": 34,
-   "p25": 40,
-   "p50": 46,
-   "p75": 54,
-   "p90": 60,
-   "min": 16,
-   "max": 91
+   "mean": 43.8179,
+   "sd": 9.193305875653527,
+   "p10": 32,
+   "p25": 37,
+   "p50": 43,
+   "p75": 50,
+   "p90": 56,
+   "min": 15,
+   "max": 90
   },
   "them": {
-   "mean": 42.05246666666667,
-   "sd": 10.147442070897739,
-   "p10": 30,
-   "p25": 35,
-   "p50": 41,
-   "p75": 48,
-   "p90": 56,
-   "min": 16,
-   "max": 107
+   "mean": 31.34786666666667,
+   "sd": 9.107022315163746,
+   "p10": 20,
+   "p25": 25,
+   "p50": 31,
+   "p75": 37,
+   "p90": 44,
+   "min": 7,
+   "max": 79
   },
   "n": 30000
  },
@@ -540,59 +444,6 @@
    "game": "classic",
    "weeks": 5,
    "rows": [
-    {
-     "gw": 7,
-     "pts": 74,
-     "avg": 59,
-     "rank": 3448512,
-     "bench": 6,
-     "tx": 5,
-     "hit": 0,
-     "chip": "3xc",
-     "cap": {
-      "n": "Haaland",
-      "pts": 13
-     },
-     "bestCap": {
-      "n": "Haaland",
-      "pts": 13
-     },
-     "capGap": 0,
-     "xiPts": 48,
-     "bestXiPts": 53,
-     "leftOnBench": 5,
-     "top": [
-      {
-       "n": "Haaland",
-       "pts": 13
-      },
-      {
-       "n": "Calvert-Lewin",
-       "pts": 9
-      },
-      {
-       "n": "Gomez",
-       "pts": 8
-      }
-     ],
-     "blanks": [
-      "Tarkowski",
-      "Guéhi",
-      "Semenyo",
-      "Rogers",
-      "Janelt"
-     ],
-     "benchBest": [
-      {
-       "n": "Diop",
-       "pts": 3
-      },
-      {
-       "n": "Kinsky",
-       "pts": 2
-      }
-     ]
-    },
     {
      "gw": 8,
      "pts": 31,
@@ -813,13 +664,69 @@
        "pts": 0
       }
      ]
+    },
+    {
+     "gw": 12,
+     "pts": 34,
+     "avg": 46,
+     "rank": 5677632,
+     "bench": 6,
+     "tx": 0,
+     "hit": 0,
+     "chip": null,
+     "cap": {
+      "n": "Gomez",
+      "pts": 2
+     },
+     "bestCap": {
+      "n": "Haaland",
+      "pts": 9
+     },
+     "capGap": 7,
+     "xiPts": 32,
+     "bestXiPts": 36,
+     "leftOnBench": 4,
+     "top": [
+      {
+       "n": "Haaland",
+       "pts": 9
+      },
+      {
+       "n": "Calvert-Lewin",
+       "pts": 7
+      },
+      {
+       "n": "Kinsky",
+       "pts": 6
+      }
+     ],
+     "blanks": [
+      "Verbruggen",
+      "De Cuyper",
+      "Diop",
+      "Guéhi",
+      "van Ewijk",
+      "Mbeumo",
+      "Rogers",
+      "Gomez"
+     ],
+     "benchBest": [
+      {
+       "n": "Kinsky",
+       "pts": 6
+      },
+      {
+       "n": "Tarkowski",
+       "pts": 0
+      }
+     ]
     }
    ],
    "benchScored": 38,
-   "avoidable": 27,
-   "captainGap": 25,
-   "captainBest": 1,
-   "vsAverage": -9,
+   "avoidable": 26,
+   "captainGap": 32,
+   "captainBest": 0,
+   "vsAverage": -36,
    "noTransfers": false,
    "flags": {
     "captain": true,
@@ -831,41 +738,6 @@
    "game": "draft",
    "weeks": 5,
    "rows": [
-    {
-     "gw": 7,
-     "mine": 30,
-     "opp": 46,
-     "oppName": "Muggles & Wizards",
-     "res": "L",
-     "xiPts": 30,
-     "bestXiPts": 39,
-     "leftOnBench": 9,
-     "flip": false,
-     "top": [
-      {
-       "n": "Silva",
-       "pts": 8
-      },
-      {
-       "n": "Hill",
-       "pts": 7
-      },
-      {
-       "n": "Affengruber",
-       "pts": 6
-      }
-     ],
-     "benchBest": [
-      {
-       "n": "Affengruber",
-       "pts": 6
-      },
-      {
-       "n": "Mukiele",
-       "pts": 3
-      }
-     ]
-    },
     {
      "gw": 8,
      "mine": 41,
@@ -1005,13 +877,44 @@
        "pts": 2
       }
      ]
+    },
+    {
+     "gw": 12,
+     "mine": 35,
+     "opp": 57,
+     "oppName": "Saka Potatoes",
+     "res": "L",
+     "xiPts": 35,
+     "bestXiPts": 39,
+     "leftOnBench": 4,
+     "flip": false,
+     "top": [
+      {
+       "n": "McBurnie",
+       "pts": 12
+      },
+      {
+       "n": "Hill",
+       "pts": 4
+      },
+      {
+       "n": "Silva",
+       "pts": 4
+      }
+     ],
+     "benchBest": [
+      {
+       "n": "Janelt",
+       "pts": 3
+      },
+      {
+       "n": "Anderson",
+       "pts": 2
+      }
+     ]
     }
    ],
    "perWeek": [
-    {
-     "gw": 7,
-     "benchScored": 11
-    },
     {
      "gw": 8,
      "benchScored": 16
@@ -1027,10 +930,14 @@
     {
      "gw": 11,
      "benchScored": 8
+    },
+    {
+     "gw": 12,
+     "benchScored": 8
     }
    ],
-   "benchScored": 53,
-   "avoidable": 39,
+   "benchScored": 50,
+   "avoidable": 34,
    "flipped": [
     8
    ],
@@ -1046,69 +953,34 @@
  },
  "draftMoves": {
   "game": "draft",
-  "gw": 12,
+  "gw": 13,
   "horizonEnd": 20,
   "top": [
    {
-    "add": 469,
-    "drop": 650,
-    "how": "free",
-    "gain": 2.4755706737157084,
-    "gainNext": 0.08823149665952457
-   },
-   {
-    "add": 481,
-    "drop": 455,
-    "how": "free",
-    "gain": 1.768129042378689,
-    "gainNext": 0
-   },
-   {
-    "add": 529,
-    "drop": 2,
-    "how": "free",
-    "gain": 1.68213040521033,
-    "gainNext": 0.16188068989207238
-   }
-  ],
-  "ahead": [
-   "Unique Stars"
-  ],
-  "contested": {
-   "Unique Stars": [
-    {
-     "add": 469,
-     "drop": 6,
-     "gain": 14.973799591426655
-    },
-    {
-     "add": 230,
-     "drop": 116,
-     "gain": 9.76590038508715
-    },
-    {
-     "add": 481,
-     "drop": 398,
-     "gain": 9.644263483697216
-    }
-   ]
-  },
-  "backups": [
-   {
-    "add": 529,
-    "drop": 2,
-    "how": "free",
-    "gain": 1.68213040521033,
-    "gainNext": 0.16188068989207238
+    "add": 427,
+    "drop": 481,
+    "how": "waiver",
+    "gain": 5.891701276760671,
+    "gainNext": 0.7279688533996875
    },
    {
     "add": 53,
-    "drop": 455,
+    "drop": 98,
     "how": "waiver",
-    "gain": 1.3428693084259749,
-    "gainNext": 0.18371390867987714
+    "gain": 1.955239662200995,
+    "gainNext": 0.5242479510907145
+   },
+   {
+    "add": 230,
+    "drop": 533,
+    "how": "waiver",
+    "gain": 0.8901947171603979,
+    "gainNext": 0.5045120909529146
    }
-  ]
+  ],
+  "ahead": [],
+  "contested": {},
+  "backups": []
  },
  "changes": [
   "The engine that turns bookmaker match prices into goals and expected points now runs inside the app beside the original one. Where both answer the same question, the panel shows the answer proven against the reference and keeps the other behind a reveal.",
@@ -1125,31 +997,42 @@
   "ok": true,
   "game": "classic",
   "month": {
-   "id": 5,
-   "name": "November",
-   "start": 10,
-   "stop": 12
+   "id": 6,
+   "name": "December",
+   "start": 13,
+   "stop": 18
   },
   "gws": [
-   12
+   13,
+   14,
+   15,
+   16,
+   17,
+   18
   ],
-  "banked": [
-   10,
-   11
-  ],
-  "liveAt": "2026-11-27T07:14:57Z",
+  "banked": [],
+  "liveAt": "2026-11-30T15:28:05Z",
   "draws": 3000,
   "seed": 20261201,
   "me": {
-   "mean": 117.5,
-   "banked": 73,
-   "planEp": 45.44,
-   "chips": []
+   "mean": 385.2,
+   "banked": 0,
+   "planEp": 392.18,
+   "chips": [
+    {
+     "gw": 15,
+     "chip": "freehit"
+    },
+    {
+     "gw": 17,
+     "chip": "bboost"
+    }
+   ]
   },
   "assumptions": {
    "transferPerWeek": 1,
-   "freeHitGain": 4.8,
-   "wildcardGainPerWeek": 2.59
+   "freeHitGain": 5.43,
+   "wildcardGainPerWeek": 2.04
   },
   "leagues": [
    {
@@ -1161,122 +1044,99 @@
     "reverted": 0,
     "unknownPlayers": 0,
     "held": {
-     "first": 0,
-     "rankMedian": 10,
-     "rankP10": 8,
-     "rankP90": 10,
+     "first": 0.695,
+     "rankMedian": 1,
+     "rankP10": 1,
+     "rankP90": 3,
      "toBeat": {
       "entry": 2192804,
       "name": "Mo Salah Chai",
-      "mean": 175,
+      "mean": 366.8,
       "chipsLeft": [
-       "freehit",
-       "bboost"
+       "freehit"
       ]
      },
      "top": [
       {
        "entry": 2192804,
        "name": "Mo Salah Chai",
-       "mean": 175,
+       "mean": 366.8,
+       "chipsLeft": [
+        "freehit"
+       ]
+      },
+      {
+       "entry": 4582184,
+       "name": "Touch Littlebit F.C",
+       "mean": 349.3,
        "chipsLeft": [
         "freehit",
         "bboost"
        ]
       },
       {
-       "entry": 5995239,
-       "name": "Bruno Braai Masters",
-       "mean": 171.9,
-       "chipsLeft": []
-      },
-      {
        "entry": 2580139,
        "name": "Kitkat FC",
-       "mean": 158.7,
+       "mean": 345.6,
        "chipsLeft": [
-        "freehit",
-        "bboost"
+        "freehit"
        ]
       }
      ]
     },
     "chips": {
-     "first": 0,
-     "rankMedian": 10,
-     "rankP10": 9,
-     "rankP90": 10,
+     "first": 0.47,
+     "rankMedian": 2,
+     "rankP10": 1,
+     "rankP90": 5,
      "toBeat": {
       "entry": 2192804,
       "name": "Mo Salah Chai",
-      "mean": 193.5,
+      "mean": 378.2,
       "chipsLeft": [
-       "freehit",
-       "bboost"
+       "freehit"
       ]
      },
      "top": [
       {
        "entry": 2192804,
        "name": "Mo Salah Chai",
-       "mean": 193.5,
+       "mean": 378.2,
+       "chipsLeft": [
+        "freehit"
+       ]
+      },
+      {
+       "entry": 4582184,
+       "name": "Touch Littlebit F.C",
+       "mean": 368,
        "chipsLeft": [
         "freehit",
         "bboost"
        ]
       },
       {
-       "entry": 2580139,
-       "name": "Kitkat FC",
-       "mean": 175.1,
+       "entry": 6563269,
+       "name": "Budget Cuts FC",
+       "mean": 361,
        "chipsLeft": [
         "freehit",
-        "bboost"
+        "bboost",
+        "3xc"
        ]
-      },
-      {
-       "entry": 5995239,
-       "name": "Bruno Braai Masters",
-       "mean": 172.9,
-       "chipsLeft": []
       }
      ]
     },
     "captain": {
-     "id": 127,
-     "name": "Gomez",
-     "sharedBy": 0,
+     "id": 411,
+     "name": "Haaland",
+     "sharedBy": 5,
      "of": 9
     },
     "differentials": [
      {
-      "id": 109,
-      "name": "Verbruggen",
-      "own": 11
-     },
-     {
-      "id": 259,
-      "name": "Diop",
-      "own": 0
-     },
-     {
-      "id": 388,
-      "name": "Guéhi",
-      "own": 11
-     },
-     {
-      "id": 175,
-      "name": "van Ewijk",
-      "own": 0
-     },
-     {
-      "id": 127,
-      "name": "Gomez",
-      "own": 11
-     },
-     {
-      "id": 98,
-      "name": "Janelt",
+      "id": 4,
+      "name": "Gabriel",
       "own": 11
      },
      {
@@ -1285,9 +1145,34 @@
       "own": 22
      },
      {
+      "id": 60,
+      "name": "Hill",
+      "own": 0
+     },
+     {
+      "id": 249,
+      "name": "Barry",
+      "own": 0
+     },
+     {
       "id": 346,
       "name": "Calvert-Lewin",
       "own": 22
+     },
+     {
+      "id": 427,
+      "name": "Mbeumo",
+      "own": 22
+     },
+     {
+      "id": 496,
+      "name": "Kinsky",
+      "own": 22
+     },
+     {
+      "id": 566,
+      "name": "Silva",
+      "own": 0
      }
     ],
     "template": [
@@ -1299,7 +1184,7 @@
      {
       "id": 411,
       "name": "Haaland",
-      "own": 100
+      "own": 89
      }
     ]
    },
@@ -1312,33 +1197,73 @@
     "reverted": 0,
     "unknownPlayers": 0,
     "held": {
-     "first": 0,
-     "rankMedian": 9,
-     "rankP10": 7,
-     "rankP90": 11,
+     "first": 0.741,
+     "rankMedian": 1,
+     "rankP10": 1,
+     "rankP90": 2,
      "toBeat": {
-      "entry": 3975686,
-      "name": "Big Dharaz",
-      "mean": 169.8,
+      "entry": 3606970,
+      "name": "EyeUnderM Gooners",
+      "mean": 350.9,
       "chipsLeft": [
        "freehit",
-       "bboost"
+       "bboost",
+       "3xc"
       ]
      },
      "top": [
       {
-       "entry": 3975686,
-       "name": "Big Dharaz",
-       "mean": 169.8,
+       "entry": 3606970,
+       "name": "EyeUnderM Gooners",
+       "mean": 350.9,
        "chipsLeft": [
         "freehit",
-        "bboost"
+        "bboost",
+        "3xc"
+       ]
+      },
+      {
+       "entry": 3975686,
+       "name": "Big Dharaz",
+       "mean": 345,
+       "chipsLeft": [
+        "freehit"
        ]
       },
       {
        "entry": 9698802,
        "name": "Benchwarmers",
-       "mean": 157.5,
+       "mean": 343.8,
+       "chipsLeft": [
+        "wildcard",
+        "freehit",
+        "bboost",
+        "3xc"
+       ]
+      }
+     ]
+    },
+    "chips": {
+     "first": 0.269,
+     "rankMedian": 3,
+     "rankP10": 1,
+     "rankP90": 6,
+     "toBeat": {
+      "entry": 9698802,
+      "name": "Benchwarmers",
+      "mean": 386.4,
+      "chipsLeft": [
+       "wildcard",
+       "freehit",
+       "bboost",
+       "3xc"
+      ]
+     },
+     "top": [
+      {
+       "entry": 9698802,
+       "name": "Benchwarmers",
+       "mean": 386.4,
        "chipsLeft": [
         "wildcard",
         "freehit",
@@ -1349,45 +1274,8 @@
       {
        "entry": 3606970,
        "name": "EyeUnderM Gooners",
-       "mean": 153.5,
+       "mean": 381.7,
        "chipsLeft": [
-        "freehit",
-        "bboost",
-        "3xc"
-       ]
-      }
-     ]
-    },
-    "chips": {
-     "first": 0,
-     "rankMedian": 10,
-     "rankP10": 8,
-     "rankP90": 11,
-     "toBeat": {
-      "entry": 3975686,
-      "name": "Big Dharaz",
-      "mean": 186.6,
-      "chipsLeft": [
-       "freehit",
-       "bboost"
-      ]
-     },
-     "top": [
-      {
-       "entry": 3975686,
-       "name": "Big Dharaz",
-       "mean": 186.6,
-       "chipsLeft": [
-        "freehit",
-        "bboost"
-       ]
-      },
-      {
-       "entry": 9698802,
-       "name": "Benchwarmers",
-       "mean": 173.8,
-       "chipsLeft": [
-        "wildcard",
         "freehit",
         "bboost",
         "3xc"
@@ -1396,7 +1284,7 @@
       {
        "entry": 4028552,
        "name": "limpopo fc",
-       "mean": 167.9,
+       "mean": 364.1,
        "chipsLeft": [
         "wildcard",
         "freehit",
@@ -1406,41 +1294,41 @@
      ]
     },
     "captain": {
-     "id": 127,
-     "name": "Gomez",
-     "sharedBy": 0,
+     "id": 411,
+     "name": "Haaland",
+     "sharedBy": 3,
      "of": 10
     },
     "differentials": [
      {
-      "id": 109,
-      "name": "Verbruggen",
+      "id": 4,
+      "name": "Gabriel",
+      "own": 10
+     },
+     {
+      "id": 60,
+      "name": "Hill",
       "own": 20
      },
      {
-      "id": 259,
-      "name": "Diop",
-      "own": 0
-     },
-     {
-      "id": 175,
-      "name": "van Ewijk",
-      "own": 0
-     },
-     {
-      "id": 127,
-      "name": "Gomez",
-      "own": 0
-     },
-     {
-      "id": 98,
-      "name": "Janelt",
-      "own": 0
+      "id": 249,
+      "name": "Barry",
+      "own": 10
      },
      {
       "id": 346,
       "name": "Calvert-Lewin",
       "own": 10
+     },
+     {
+      "id": 496,
+      "name": "Kinsky",
+      "own": 10
+     },
+     {
+      "id": 566,
+      "name": "Silva",
+      "own": 0
      }
     ],
     "template": [
@@ -1455,92 +1343,92 @@
     "id": 26474,
     "name": "Marvelous Matchups",
     "size": 15,
-    "rivals": 13,
-    "missing": 1,
-    "reverted": 0,
+    "rivals": 14,
+    "missing": 0,
+    "reverted": 2,
     "unknownPlayers": 0,
     "held": {
-     "first": 0,
-     "rankMedian": 14,
-     "rankP10": 13,
-     "rankP90": 14,
+     "first": 0.634,
+     "rankMedian": 1,
+     "rankP10": 1,
+     "rankP90": 5,
      "toBeat": {
-      "entry": 1162588,
-      "name": "Ramz-FC",
-      "mean": 169.7,
+      "entry": 41918,
+      "name": "Mugglez & Wizards",
+      "mean": 352.9,
       "chipsLeft": [
        "freehit",
-       "bboost"
+       "3xc"
       ]
      },
      "top": [
       {
-       "entry": 1162588,
-       "name": "Ramz-FC",
-       "mean": 169.7,
-       "chipsLeft": [
-        "freehit",
-        "bboost"
-       ]
-      },
-      {
        "entry": 41918,
        "name": "Mugglez & Wizards",
-       "mean": 168.5,
+       "mean": 352.9,
        "chipsLeft": [
         "freehit",
         "3xc"
        ]
       },
       {
-       "entry": 197043,
-       "name": "Sizobona Phambili FC",
-       "mean": 167.5,
-       "chipsLeft": [
-        "freehit"
-       ]
+       "entry": 5080771,
+       "name": "Basics FC",
+       "mean": 350.3,
+       "chipsLeft": []
+      },
+      {
+       "entry": 3093744,
+       "name": "Cole's World",
+       "mean": 348.8,
+       "chipsLeft": []
       }
      ]
     },
     "chips": {
-     "first": 0,
-     "rankMedian": 14,
-     "rankP10": 14,
-     "rankP90": 14,
+     "first": 0.327,
+     "rankMedian": 2,
+     "rankP10": 1,
+     "rankP90": 9,
      "toBeat": {
-      "entry": 1162588,
-      "name": "Ramz-FC",
-      "mean": 181.9,
+      "entry": 5186063,
+      "name": "Kak Defence FC",
+      "mean": 373,
       "chipsLeft": [
+       "wildcard",
        "freehit",
-       "bboost"
+       "bboost",
+       "3xc"
       ]
      },
      "top": [
       {
-       "entry": 1162588,
-       "name": "Ramz-FC",
-       "mean": 181.9,
+       "entry": 5186063,
+       "name": "Kak Defence FC",
+       "mean": 373,
        "chipsLeft": [
+        "wildcard",
         "freehit",
-        "bboost"
+        "bboost",
+        "3xc"
+       ]
+      },
+      {
+       "entry": 2256115,
+       "name": "Kirwan's Team",
+       "mean": 372.8,
+       "chipsLeft": [
+        "wildcard",
+        "freehit",
+        "bboost",
+        "3xc"
        ]
       },
       {
        "entry": 41918,
        "name": "Mugglez & Wizards",
-       "mean": 179.3,
+       "mean": 371.8,
        "chipsLeft": [
-        "freehit",
-        "3xc"
-       ]
-      },
-      {
-       "entry": 152961,
-       "name": "Pogi power",
-       "mean": 173.4,
-       "chipsLeft": [
-        "wildcard",
         "freehit",
         "3xc"
        ]
@@ -1548,45 +1436,40 @@
      ]
     },
     "captain": {
-     "id": 127,
-     "name": "Gomez",
-     "sharedBy": 0,
-     "of": 13
+     "id": 411,
+     "name": "Haaland",
+     "sharedBy": 3,
+     "of": 14
     },
     "differentials": [
      {
-      "id": 259,
-      "name": "Diop",
-      "own": 8
+      "id": 4,
+      "name": "Gabriel",
+      "own": 21
      },
      {
-      "id": 388,
-      "name": "Guéhi",
-      "own": 8
-     },
-     {
-      "id": 175,
-      "name": "van Ewijk",
+      "id": 60,
+      "name": "Hill",
       "own": 0
      },
      {
-      "id": 127,
-      "name": "Gomez",
-      "own": 0
-     },
-     {
-      "id": 427,
-      "name": "Mbeumo",
-      "own": 15
-     },
-     {
-      "id": 98,
-      "name": "Janelt",
+      "id": 249,
+      "name": "Barry",
       "own": 0
      },
      {
       "id": 346,
       "name": "Calvert-Lewin",
+      "own": 7
+     },
+     {
+      "id": 427,
+      "name": "Mbeumo",
+      "own": 14
+     },
+     {
+      "id": 566,
+      "name": "Silva",
       "own": 0
      }
     ],
@@ -1594,12 +1477,12 @@
      {
       "id": 40,
       "name": "Rogers",
-      "own": 77
+      "own": 79
      },
      {
       "id": 411,
       "name": "Haaland",
-      "own": 100
+      "own": 93
      }
     ]
    },
@@ -1609,77 +1492,87 @@
     "size": 23,
     "rivals": 22,
     "missing": 0,
-    "reverted": 0,
-    "unknownPlayers": 1,
+    "reverted": 2,
+    "unknownPlayers": 0,
     "held": {
-     "first": 0,
-     "rankMedian": 23,
-     "rankP10": 21,
-     "rankP90": 23,
+     "first": 0.486,
+     "rankMedian": 2,
+     "rankP10": 1,
+     "rankP90": 8,
      "toBeat": {
-      "entry": 6474926,
-      "name": "Kae kapa Kai",
-      "mean": 185.4,
-      "chipsLeft": []
+      "entry": 2248345,
+      "name": "FPL4ED",
+      "mean": 362.6,
+      "chipsLeft": [
+       "freehit",
+       "3xc"
+      ]
      },
      "top": [
       {
-       "entry": 6474926,
-       "name": "Kae kapa Kai",
-       "mean": 185.4,
-       "chipsLeft": []
+       "entry": 2248345,
+       "name": "FPL4ED",
+       "mean": 362.6,
+       "chipsLeft": [
+        "freehit",
+        "3xc"
+       ]
       },
       {
-       "entry": 1030488,
-       "name": "Quantum of Tzolis",
-       "mean": 177.6,
+       "entry": 31905,
+       "name": "$n€aK¥ FC",
+       "mean": 355.5,
        "chipsLeft": [
-        "wildcard",
         "freehit"
        ]
       },
       {
-       "entry": 1162588,
-       "name": "Ramz-FC",
-       "mean": 169.7,
+       "entry": 1030488,
+       "name": "Quantum of Tzolis",
+       "mean": 355,
        "chipsLeft": [
-        "freehit",
-        "bboost"
+        "wildcard"
        ]
       }
      ]
     },
     "chips": {
-     "first": 0,
-     "rankMedian": 23,
-     "rankP10": 22,
-     "rankP90": 23,
+     "first": 0.177,
+     "rankMedian": 4,
+     "rankP10": 1,
+     "rankP90": 15,
      "toBeat": {
-      "entry": 6474926,
-      "name": "Kae kapa Kai",
-      "mean": 186.4,
-      "chipsLeft": []
+      "entry": 2248345,
+      "name": "FPL4ED",
+      "mean": 381.5,
+      "chipsLeft": [
+       "freehit",
+       "3xc"
+      ]
      },
      "top": [
       {
-       "entry": 6474926,
-       "name": "Kae kapa Kai",
-       "mean": 186.4,
-       "chipsLeft": []
-      },
-      {
-       "entry": 1030488,
-       "name": "Quantum of Tzolis",
-       "mean": 186,
+       "entry": 2248345,
+       "name": "FPL4ED",
+       "mean": 381.5,
        "chipsLeft": [
-        "wildcard",
-        "freehit"
+        "freehit",
+        "3xc"
        ]
       },
       {
-       "entry": 1162588,
-       "name": "Ramz-FC",
-       "mean": 181.9,
+       "entry": 149074,
+       "name": "Chigumula",
+       "mean": 377.1,
+       "chipsLeft": [
+        "freehit",
+        "bboost"
+       ]
+      },
+      {
+       "entry": 81537,
+       "name": "061_Los_Kinnes_CF",
+       "mean": 374.9,
        "chipsLeft": [
         "freehit",
         "bboost"
@@ -1688,41 +1581,31 @@
      ]
     },
     "captain": {
-     "id": 127,
-     "name": "Gomez",
-     "sharedBy": 0,
+     "id": 411,
+     "name": "Haaland",
+     "sharedBy": 1,
      "of": 22
     },
     "differentials": [
      {
-      "id": 259,
-      "name": "Diop",
-      "own": 0
-     },
-     {
-      "id": 388,
-      "name": "Guéhi",
-      "own": 5
-     },
-     {
-      "id": 175,
-      "name": "van Ewijk",
-      "own": 5
-     },
-     {
-      "id": 127,
-      "name": "Gomez",
+      "id": 4,
+      "name": "Gabriel",
       "own": 14
      },
      {
-      "id": 98,
-      "name": "Janelt",
-      "own": 0
+      "id": 60,
+      "name": "Hill",
+      "own": 5
      },
      {
-      "id": 346,
-      "name": "Calvert-Lewin",
-      "own": 0
+      "id": 249,
+      "name": "Barry",
+      "own": 5
+     },
+     {
+      "id": 566,
+      "name": "Silva",
+      "own": 23
      }
     ],
     "template": [
@@ -1732,9 +1615,14 @@
       "own": 82
      },
      {
+      "id": 68,
+      "name": "Tavernier",
+      "own": 82
+     },
+     {
       "id": 411,
       "name": "Haaland",
-      "own": 100
+      "own": 82
      }
     ]
    },
@@ -1744,20 +1632,19 @@
     "size": 25,
     "rivals": 24,
     "missing": 0,
-    "reverted": 0,
+    "reverted": 2,
     "unknownPlayers": 4,
     "held": {
-     "first": 0,
-     "rankMedian": 20,
-     "rankP10": 17,
-     "rankP90": 23,
+     "first": 0.638,
+     "rankMedian": 1,
+     "rankP10": 1,
+     "rankP90": 4,
      "toBeat": {
       "entry": 4312685,
       "name": "Mlanga FC",
-      "mean": 164.2,
+      "mean": 356.3,
       "chipsLeft": [
        "wildcard",
-       "freehit",
        "bboost",
        "3xc"
       ]
@@ -1766,29 +1653,27 @@
       {
        "entry": 4312685,
        "name": "Mlanga FC",
-       "mean": 164.2,
+       "mean": 356.3,
        "chipsLeft": [
         "wildcard",
-        "freehit",
         "bboost",
         "3xc"
        ]
       },
       {
-       "entry": 7189759,
-       "name": "VELORIAN FC",
-       "mean": 161.7,
+       "entry": 5919337,
+       "name": "SupaStrikas",
+       "mean": 352.8,
        "chipsLeft": [
-        "wildcard",
-        "freehit",
-        "bboost"
+        "freehit"
        ]
       },
       {
-       "entry": 403024,
-       "name": "Two4Joy",
-       "mean": 157.6,
+       "entry": 5817377,
+       "name": "115 FC",
+       "mean": 346,
        "chipsLeft": [
+        "wildcard",
         "freehit",
         "bboost"
        ]
@@ -1796,17 +1681,16 @@
      ]
     },
     "chips": {
-     "first": 0,
-     "rankMedian": 23,
-     "rankP10": 19,
-     "rankP90": 25,
+     "first": 0.166,
+     "rankMedian": 4,
+     "rankP10": 1,
+     "rankP90": 11,
      "toBeat": {
       "entry": 4312685,
       "name": "Mlanga FC",
-      "mean": 179.5,
+      "mean": 390.9,
       "chipsLeft": [
        "wildcard",
-       "freehit",
        "bboost",
        "3xc"
       ]
@@ -1815,66 +1699,57 @@
       {
        "entry": 4312685,
        "name": "Mlanga FC",
-       "mean": 179.5,
+       "mean": 390.9,
+       "chipsLeft": [
+        "wildcard",
+        "bboost",
+        "3xc"
+       ]
+      },
+      {
+       "entry": 5817377,
+       "name": "115 FC",
+       "mean": 382.2,
+       "chipsLeft": [
+        "wildcard",
+        "freehit",
+        "bboost"
+       ]
+      },
+      {
+       "entry": 6357234,
+       "name": "A-Cunha Mateta",
+       "mean": 380.9,
        "chipsLeft": [
         "wildcard",
         "freehit",
         "bboost",
         "3xc"
        ]
-      },
-      {
-       "entry": 7189759,
-       "name": "VELORIAN FC",
-       "mean": 177.4,
-       "chipsLeft": [
-        "wildcard",
-        "freehit",
-        "bboost"
-       ]
-      },
-      {
-       "entry": 403024,
-       "name": "Two4Joy",
-       "mean": 171.4,
-       "chipsLeft": [
-        "freehit",
-        "bboost"
-       ]
       }
      ]
     },
     "captain": {
-     "id": 127,
-     "name": "Gomez",
-     "sharedBy": 0,
+     "id": 411,
+     "name": "Haaland",
+     "sharedBy": 6,
      "of": 24
     },
     "differentials": [
      {
-      "id": 109,
-      "name": "Verbruggen",
-      "own": 17
+      "id": 60,
+      "name": "Hill",
+      "own": 0
      },
      {
-      "id": 259,
-      "name": "Diop",
+      "id": 249,
+      "name": "Barry",
       "own": 13
      },
      {
-      "id": 388,
-      "name": "Guéhi",
-      "own": 0
-     },
-     {
-      "id": 175,
-      "name": "van Ewijk",
-      "own": 8
-     },
-     {
-      "id": 127,
-      "name": "Gomez",
-      "own": 0
+      "id": 346,
+      "name": "Calvert-Lewin",
+      "own": 25
      },
      {
       "id": 427,
@@ -1882,23 +1757,17 @@
       "own": 21
      },
      {
-      "id": 98,
-      "name": "Janelt",
-      "own": 0
+      "id": 496,
+      "name": "Kinsky",
+      "own": 8
      },
      {
-      "id": 346,
-      "name": "Calvert-Lewin",
-      "own": 17
+      "id": 566,
+      "name": "Silva",
+      "own": 8
      }
     ],
-    "template": [
-     {
-      "id": 411,
-      "name": "Haaland",
-      "own": 75
-     }
-    ]
+    "template": []
    },
    {
     "id": 512550,
@@ -1906,122 +1775,118 @@
     "size": 28,
     "rivals": 27,
     "missing": 0,
-    "reverted": 0,
-    "unknownPlayers": 2,
+    "reverted": 2,
+    "unknownPlayers": 1,
     "held": {
-     "first": 0,
-     "rankMedian": 28,
-     "rankP10": 25,
-     "rankP90": 28,
+     "first": 0.494,
+     "rankMedian": 1,
+     "rankP10": 1,
+     "rankP90": 9,
      "toBeat": {
-      "entry": 1030488,
-      "name": "Quantum of Tzolis",
-      "mean": 177.6,
+      "entry": 53491,
+      "name": "Kwisasatz Havertzach",
+      "mean": 356.7,
       "chipsLeft": [
-       "wildcard",
        "freehit"
       ]
      },
      "top": [
       {
-       "entry": 1030488,
-       "name": "Quantum of Tzolis",
-       "mean": 177.6,
+       "entry": 53491,
+       "name": "Kwisasatz Havertzach",
+       "mean": 356.7,
        "chipsLeft": [
-        "wildcard",
         "freehit"
        ]
       },
       {
-       "entry": 1162588,
-       "name": "Ramz-FC",
-       "mean": 169.7,
+       "entry": 31905,
+       "name": "$n€aK¥ FC",
+       "mean": 355.5,
        "chipsLeft": [
-        "freehit",
-        "bboost"
+        "freehit"
        ]
       },
       {
-       "entry": 41918,
-       "name": "Mugglez & Wizards",
-       "mean": 168.5,
+       "entry": 1030488,
+       "name": "Quantum of Tzolis",
+       "mean": 355,
        "chipsLeft": [
-        "freehit",
-        "3xc"
+        "wildcard"
        ]
       }
      ]
     },
     "chips": {
-     "first": 0,
-     "rankMedian": 28,
-     "rankP10": 27,
-     "rankP90": 28,
+     "first": 0.181,
+     "rankMedian": 5,
+     "rankP10": 1,
+     "rankP90": 17,
      "toBeat": {
-      "entry": 1030488,
-      "name": "Quantum of Tzolis",
-      "mean": 186,
+      "entry": 81537,
+      "name": "061_Los_Kinnes_CF",
+      "mean": 374.9,
       "chipsLeft": [
-       "wildcard",
-       "freehit"
+       "freehit",
+       "bboost"
       ]
      },
      "top": [
       {
-       "entry": 1030488,
-       "name": "Quantum of Tzolis",
-       "mean": 186,
-       "chipsLeft": [
-        "wildcard",
-        "freehit"
-       ]
-      },
-      {
-       "entry": 1162588,
-       "name": "Ramz-FC",
-       "mean": 181.9,
+       "entry": 81537,
+       "name": "061_Los_Kinnes_CF",
+       "mean": 374.9,
        "chipsLeft": [
         "freehit",
         "bboost"
        ]
       },
       {
-       "entry": 41918,
-       "name": "Mugglez & Wizards",
-       "mean": 179.3,
+       "entry": 114836,
+       "name": "Yawa LeMbeumo",
+       "mean": 374.6,
        "chipsLeft": [
         "freehit",
+        "bboost",
         "3xc"
+       ]
+      },
+      {
+       "entry": 1030488,
+       "name": "Quantum of Tzolis",
+       "mean": 373.3,
+       "chipsLeft": [
+        "wildcard"
        ]
       }
      ]
     },
     "captain": {
-     "id": 127,
-     "name": "Gomez",
-     "sharedBy": 0,
+     "id": 411,
+     "name": "Haaland",
+     "sharedBy": 4,
      "of": 27
     },
     "differentials": [
      {
-      "id": 259,
-      "name": "Diop",
-      "own": 4
-     },
-     {
-      "id": 388,
-      "name": "Guéhi",
-      "own": 4
-     },
-     {
-      "id": 175,
-      "name": "van Ewijk",
+      "id": 4,
+      "name": "Gabriel",
       "own": 7
      },
      {
-      "id": 127,
-      "name": "Gomez",
-      "own": 11
+      "id": 60,
+      "name": "Hill",
+      "own": 7
+     },
+     {
+      "id": 249,
+      "name": "Barry",
+      "own": 4
+     },
+     {
+      "id": 346,
+      "name": "Calvert-Lewin",
+      "own": 22
      },
      {
       "id": 427,
@@ -2029,26 +1894,21 @@
       "own": 22
      },
      {
-      "id": 98,
-      "name": "Janelt",
-      "own": 0
-     },
-     {
-      "id": 346,
-      "name": "Calvert-Lewin",
-      "own": 4
+      "id": 566,
+      "name": "Silva",
+      "own": 19
      }
     ],
     "template": [
      {
       "id": 40,
       "name": "Rogers",
-      "own": 78
+      "own": 81
      },
      {
       "id": 411,
       "name": "Haaland",
-      "own": 100
+      "own": 89
      }
     ]
    }
@@ -2057,31 +1917,360 @@
    "game": "draft",
    "matches": [
     {
-     "gw": 12,
-     "opp": "Saka Potatoes",
+     "gw": 13,
+     "opp": "Isak at this game",
      "ok": true,
-     "win": 0.617,
-     "draw": 0.02,
-     "me": 46.2,
-     "them": 42.1
+     "win": 0.828,
+     "draw": 0.019,
+     "me": 44,
+     "them": 31.3
+    },
+    {
+     "gw": 14,
+     "opp": "Muggles & Wizards",
+     "ok": true,
+     "win": 0.604,
+     "draw": 0.031,
+     "me": 46.8,
+     "them": 42.5
+    },
+    {
+     "gw": 15,
+     "opp": "Thabz Appeal",
+     "ok": true,
+     "win": 0.575,
+     "draw": 0.029,
+     "me": 44,
+     "them": 41.2
+    },
+    {
+     "gw": 16,
+     "opp": "Penderentials FC",
+     "ok": true,
+     "win": 0.56,
+     "draw": 0.03,
+     "me": 49.6,
+     "them": 46.6
+    },
+    {
+     "gw": 17,
+     "opp": "Sizobona Phambili FC",
+     "ok": true,
+     "win": 0.513,
+     "draw": 0.023,
+     "me": 43.5,
+     "them": 42.9
+    },
+    {
+     "gw": 18,
+     "opp": "Unique Stars",
+     "ok": true,
+     "win": 0.666,
+     "draw": 0.031,
+     "me": 43.6,
+     "them": 37.5
     }
    ],
-   "expectedWins": 0.6
+   "expectedWins": 3.7
   }
  },
- "season": null,
+ "season": {
+  "from": 20,
+  "to": 38,
+  "proven": true,
+  "delta": {
+   "plan_vs_solver": {
+    "window": -5.86,
+    "rest": 1.75,
+    "season": -4.11
+   },
+   "plan_vs_never": {
+    "window": 8.39,
+    "rest": 0.42,
+    "season": 8.81
+   },
+   "wc_timing": {
+    "window": -11.29,
+    "rest": -0.26,
+    "season": -11.55
+   },
+   "wc_vs_none": {
+    "window": 2.96,
+    "rest": -1.59,
+    "season": 1.37
+   },
+   "freehit": {
+    "window": 5.43,
+    "rest": 2.01,
+    "season": 7.44
+   },
+   "wc_timing_fh": {
+    "window": -8.37,
+    "rest": 1.47,
+    "season": -6.9
+   },
+   "freehit_now": {
+    "window": 2.51,
+    "rest": 0.28,
+    "season": 2.79
+   }
+  },
+  "paths": {
+   "plan": {
+    "label": "your plan: free hit GW15, bench boost GW17, Wildcard 1 GW19",
+    "window": 461.01,
+    "rest": 1236.05,
+    "season": 1697.06,
+    "tol": 3.73,
+    "proven": true,
+    "chipsPlayed": [
+     "freehit",
+     "bboost",
+     "wildcard"
+    ],
+    "windows": [
+     {
+      "from": 20,
+      "to": 27,
+      "total": 524.05,
+      "gap": 0.00484199777889599,
+      "chips": [
+       {
+        "gw": 20,
+        "chip": "wildcard"
+       },
+       {
+        "gw": 21,
+        "chip": "3xc"
+       },
+       {
+        "gw": 23,
+        "chip": "bboost"
+       }
+      ]
+     },
+     {
+      "from": 28,
+      "to": 35,
+      "total": 518.46,
+      "gap": 0.0018687528994149947,
+      "chips": []
+     },
+     {
+      "from": 36,
+      "to": 38,
+      "total": 193.54,
+      "gap": 0.0011804396865007648,
+      "chips": []
+     }
+    ]
+   },
+   "latest": {
+    "label": "Wildcard 1 GW19, the free hit held",
+    "window": 455.58,
+    "rest": 1234.04,
+    "season": 1689.62,
+    "tol": 5.39,
+    "proven": true,
+    "chipsPlayed": [
+     "bboost",
+     "wildcard"
+    ],
+    "windows": [
+     {
+      "from": 20,
+      "to": 27,
+      "total": 524.83,
+      "gap": 0.004703385109992122,
+      "chips": [
+       {
+        "gw": 20,
+        "chip": "wildcard"
+       },
+       {
+        "gw": 21,
+        "chip": "3xc"
+       },
+       {
+        "gw": 22,
+        "chip": "bboost"
+       }
+      ]
+     },
+     {
+      "from": 28,
+      "to": 35,
+      "total": 516.18,
+      "gap": 0.004955144610494308,
+      "chips": []
+     },
+     {
+      "from": 36,
+      "to": 38,
+      "total": 193.03,
+      "gap": 0.0019066004717591476,
+      "chips": []
+     }
+    ]
+   },
+   "solver": {
+    "label": "the solver's own best (Wildcard 1 GW13)",
+    "window": 466.87,
+    "rest": 1234.3,
+    "season": 1701.17,
+    "tol": 4.85,
+    "proven": true,
+    "chipsPlayed": [
+     "wildcard",
+     "bboost"
+    ],
+    "windows": [
+     {
+      "from": 20,
+      "to": 27,
+      "total": 525.26,
+      "gap": 0.004971939861434068,
+      "chips": [
+       {
+        "gw": 20,
+        "chip": "bboost"
+       },
+       {
+        "gw": 21,
+        "chip": "3xc"
+       },
+       {
+        "gw": 24,
+        "chip": "wildcard"
+       }
+      ]
+     },
+     {
+      "from": 28,
+      "to": 35,
+      "total": 516.17,
+      "gap": 0.00432916626050343,
+      "chips": []
+     },
+     {
+      "from": 36,
+      "to": 38,
+      "total": 192.87,
+      "gap": 0,
+      "chips": []
+     }
+    ]
+   },
+   "never": {
+    "label": "no first wildcard before GW20",
+    "window": 452.62,
+    "rest": 1235.63,
+    "season": 1688.25,
+    "tol": 3.65,
+    "proven": true,
+    "chipsPlayed": [
+     "bboost"
+    ],
+    "windows": [
+     {
+      "from": 20,
+      "to": 27,
+      "total": 524.54,
+      "gap": 0.004881162779986553,
+      "chips": [
+       {
+        "gw": 20,
+        "chip": "wildcard"
+       },
+       {
+        "gw": 21,
+        "chip": "3xc"
+       },
+       {
+        "gw": 22,
+        "chip": "bboost"
+       }
+      ]
+     },
+     {
+      "from": 28,
+      "to": 35,
+      "total": 517.94,
+      "gap": 0.0017245265420597151,
+      "chips": []
+     },
+     {
+      "from": 36,
+      "to": 38,
+      "total": 193.15,
+      "gap": 0.001032326035300253,
+      "chips": []
+     }
+    ]
+   },
+   "nowfh": {
+    "label": "Wildcard 1 GW13 (now), free hit GW15, bench boost GW16",
+    "window": 469.38,
+    "rest": 1234.58,
+    "season": 1703.96,
+    "tol": 3.25,
+    "proven": true,
+    "chipsPlayed": [
+     "wildcard",
+     "freehit",
+     "bboost"
+    ],
+    "windows": [
+     {
+      "from": 20,
+      "to": 27,
+      "total": 523.38,
+      "gap": 0.0024255061601724495,
+      "chips": [
+       {
+        "gw": 20,
+        "chip": "bboost"
+       },
+       {
+        "gw": 21,
+        "chip": "3xc"
+       },
+       {
+        "gw": 25,
+        "chip": "wildcard"
+       }
+      ]
+     },
+     {
+      "from": 28,
+      "to": 35,
+      "total": 518.05,
+      "gap": 0.0032707627368569634,
+      "chips": []
+     },
+     {
+      "from": 36,
+      "to": 38,
+      "total": 193.15,
+      "gap": 0.0014851840141979042,
+      "chips": []
+     }
+    ]
+   }
+  }
+ },
  "draftAssault": {
   "ok": true,
   "game": "draft",
-  "gw": 12,
-  "monthEnd": 12,
-  "month": "November",
+  "gw": 13,
+  "monthEnd": 18,
+  "month": "December",
   "dEnd": 20,
   "me": "Yoh-Nited",
-  "waiversProcessed": true,
+  "waiversProcessed": false,
   "waiverOrder": [
-   "Unique Stars",
    "Yoh-Nited",
+   "Unique Stars",
    "Isak at this game",
    "Thabz Appeal",
    "Sizobona Phambili FC",
@@ -2092,105 +2281,75 @@
   "place": {
    "run": 13,
    "min": 1,
-   "max": 3,
+   "max": 1,
    "of": 8,
-   "after": 12,
-   "known": false
+   "after": null,
+   "known": true
   },
   "best": {
    "roster": [
-    529,
     295,
-    533,
-    481,
-    428,
+    230,
+    98,
+    469,
     53,
+    427,
     486,
     553,
     60,
     572,
     566,
+    529,
     127,
     166,
-    472,
-    390
+    472
    ],
    "moves": [
     {
-     "add": 202,
-     "drop": 650,
-     "pos": 2,
-     "how": "free",
-     "when": "sign",
-     "from": 12,
-     "land": null,
-     "fit": true
-    },
-    {
-     "add": 529,
-     "drop": 2,
-     "pos": 1,
-     "how": "free",
-     "when": "sign",
-     "from": 12,
-     "land": null,
-     "fit": true
-    },
-    {
-     "add": 338,
-     "drop": 455,
-     "pos": 3,
-     "how": "free",
-     "when": "sign",
-     "from": 12,
-     "land": null,
-     "fit": true
-    },
-    {
-     "add": 481,
-     "drop": 98,
-     "pos": 3,
-     "how": "free",
-     "when": "sign",
-     "from": 12,
-     "land": null,
-     "fit": true
-    },
-    {
-     "add": 390,
-     "drop": 202,
+     "add": 230,
+     "drop": 533,
      "pos": 2,
      "how": "waiver",
-     "when": "next",
+     "when": "claim",
      "from": 13,
-     "land": null,
+     "land": 0.13333333333333333,
+     "fit": true
+    },
+    {
+     "add": 427,
+     "drop": 428,
+     "pos": 3,
+     "how": "waiver",
+     "when": "claim",
+     "from": 13,
+     "land": 1,
      "fit": true
     },
     {
      "add": 53,
-     "drop": 338,
+     "drop": 481,
      "pos": 3,
      "how": "waiver",
-     "when": "next",
+     "when": "claim",
      "from": 13,
-     "land": null,
+     "land": 0.376,
      "fit": true
     }
    ],
    "held": [],
    "solved": [
+    53,
     60,
     98,
     127,
     166,
+    230,
     295,
-    428,
+    427,
     469,
     472,
-    481,
     486,
     529,
-    533,
     553,
     566,
     572
@@ -2198,585 +2357,598 @@
   },
   "weekly": [
    {
-    "gw": 12,
-    "moves": [],
-    "xi": 47.4
-   },
-   {
     "gw": 13,
-    "moves": [
-     {
-      "add": 230,
-      "drop": 390,
-      "gain": 1.42,
-      "how": "free"
-     }
-    ],
-    "xi": 43.8
+    "moves": [],
+    "xi": 45.1
    },
    {
     "gw": 14,
     "moves": [],
-    "xi": 48.5
+    "xi": 49.1
    },
    {
     "gw": 15,
     "moves": [],
-    "xi": 43.4
+    "xi": 44
    },
    {
     "gw": 16,
     "moves": [],
-    "xi": 48
+    "xi": 47.6
    },
    {
     "gw": 17,
-    "moves": [
-     {
-      "add": 94,
-      "drop": 53,
-      "gain": 0.344,
-      "how": "free"
-     }
-    ],
-    "xi": 43.8
+    "moves": [],
+    "xi": 43.6
    },
    {
     "gw": 18,
-    "moves": [
-     {
-      "add": 469,
-      "drop": 230,
-      "gain": 1.516,
-      "how": "free"
-     }
-    ],
-    "xi": 43.5
+    "moves": [],
+    "xi": 43.8
    },
    {
     "gw": 19,
-    "moves": [],
-    "xi": 48
+    "moves": [
+     {
+      "add": 467,
+      "drop": 572,
+      "gain": 0.299,
+      "how": "waiver"
+     }
+    ],
+    "xi": 46.5
    },
    {
     "gw": 20,
-    "moves": [
-     {
-      "add": 304,
-      "drop": 533,
-      "gain": 0.29,
-      "how": "free"
-     },
-     {
-      "add": 619,
-      "drop": 481,
-      "gain": 0.289,
-      "how": "free"
-     }
-    ],
-    "xi": 44.6
+    "moves": [],
+    "xi": 45.5
    }
   ],
-  "lookahead": 3,
+  "lookahead": 4,
   "lookaheads": [
    {
     "L": 1,
-    "total": 408.2,
-    "moves": 8
+    "total": 364.7,
+    "moves": 4
    },
    {
     "L": 2,
-    "total": 406.8,
-    "moves": 7
+    "total": 363.8,
+    "moves": 5
    },
    {
     "L": 3,
-    "total": 411,
-    "moves": 5
+    "total": 364.8,
+    "moves": 2
    },
    {
     "L": 4,
-    "total": 410.1,
-    "moves": 5
+    "total": 365.1,
+    "moves": 1
    },
    {
     "L": 5,
-    "total": 410.9,
-    "moves": 5
+    "total": 365.1,
+    "moves": 1
    },
    {
     "L": 6,
-    "total": 410.9,
-    "moves": 5
+    "total": 365.1,
+    "moves": 1
    },
    {
-    "L": 9,
-    "total": 410.7,
-    "moves": 4
+    "L": 8,
+    "total": 365.1,
+    "moves": 1
    }
   ],
   "rosterAt": {
-   "12": [
-    529,
-    295,
-    533,
-    481,
-    428,
-    338,
-    486,
-    553,
-    60,
-    572,
-    566,
-    127,
-    166,
-    472,
-    202
-   ],
    "13": [
-    529,
     295,
-    533,
-    481,
-    428,
+    230,
+    98,
+    469,
     53,
+    427,
     486,
     553,
     60,
     572,
     566,
+    529,
     127,
     166,
-    472,
-    230
+    472
    ],
    "14": [
-    529,
     295,
-    533,
-    481,
-    428,
+    230,
+    98,
+    469,
     53,
+    427,
     486,
     553,
     60,
     572,
     566,
+    529,
     127,
     166,
-    472,
-    230
+    472
    ],
    "15": [
-    529,
     295,
-    533,
-    481,
-    428,
+    230,
+    98,
+    469,
     53,
+    427,
     486,
     553,
     60,
     572,
     566,
+    529,
     127,
     166,
-    472,
-    230
+    472
    ],
    "16": [
-    529,
     295,
-    533,
-    481,
-    428,
+    230,
+    98,
+    469,
     53,
+    427,
     486,
     553,
     60,
     572,
     566,
+    529,
     127,
     166,
-    472,
-    230
+    472
    ],
    "17": [
-    529,
     295,
-    533,
-    481,
-    428,
-    94,
+    230,
+    98,
+    469,
+    53,
+    427,
     486,
     553,
     60,
     572,
     566,
+    529,
     127,
     166,
-    472,
-    230
+    472
    ],
    "18": [
-    529,
     295,
-    533,
-    481,
-    428,
-    94,
+    230,
+    98,
+    469,
+    53,
+    427,
     486,
     553,
     60,
     572,
     566,
+    529,
     127,
     166,
-    472,
-    469
+    472
    ],
    "19": [
-    529,
     295,
-    533,
-    481,
-    428,
-    94,
+    230,
+    98,
+    469,
+    53,
+    427,
     486,
     553,
     60,
-    572,
+    467,
     566,
+    529,
     127,
     166,
-    472,
-    469
+    472
    ],
    "20": [
-    529,
     295,
-    304,
-    619,
-    428,
-    94,
+    230,
+    98,
+    469,
+    53,
+    427,
     486,
     553,
     60,
-    572,
+    467,
     566,
+    529,
     127,
     166,
-    472,
-    469
+    472
    ]
   },
-  "rivalTaken": [],
+  "rivalTaken": [
+   230,
+   598,
+   650,
+   569,
+   53
+  ],
   "end": [
-   529,
    295,
-   304,
-   619,
-   428,
-   94,
+   230,
+   98,
+   469,
+   53,
+   427,
    486,
    553,
    60,
-   572,
+   467,
    566,
+   529,
    127,
    166,
-   472,
-   469
+   472
   ],
   "trades": [
    {
+    "rival": "Unique Stars",
+    "get": 112,
+    "give": 533,
+    "mine": 2.649,
+    "theirs": -2.486,
+    "from": 14
+   },
+   {
+    "rival": "Muggles & Wizards",
+    "get": 366,
+    "give": 486,
+    "mine": 2.48,
+    "theirs": -2.48,
+    "from": 14
+   },
+   {
     "rival": "Sizobona Phambili FC",
-    "get": 350,
-    "give": 2,
-    "mine": 2.869,
-    "theirs": -2.469,
-    "from": 13
+    "get": 86,
+    "give": 481,
+    "mine": 1.728,
+    "theirs": -1.648,
+    "from": 14
    },
    {
     "rival": "Saka Potatoes",
     "get": 31,
     "give": 472,
-    "mine": 2.465,
-    "theirs": -2.465,
-    "from": 13
+    "mine": 1.628,
+    "theirs": -1.628,
+    "from": 14
    },
    {
-    "rival": "Sizobona Phambili FC",
-    "get": 67,
-    "give": 127,
-    "mine": 2.377,
-    "theirs": -1.996,
-    "from": 13
-   },
-   {
-    "rival": "Sizobona Phambili FC",
-    "get": 67,
-    "give": 428,
-    "mine": 2.357,
-    "theirs": -2.16,
-    "from": 13
-   },
-   {
-    "rival": "Sizobona Phambili FC",
-    "get": 350,
-    "give": 572,
-    "mine": 2.355,
-    "theirs": -0.981,
-    "from": 13
+    "rival": "Muggles & Wizards",
+    "get": 249,
+    "give": 166,
+    "mine": 1.524,
+    "theirs": -1.524,
+    "from": 14
    }
   ],
-  "tradesFlagged": 0,
-  "droppedHere": [
-   467
-  ],
+  "tradesFlagged": 4,
+  "droppedHere": [],
   "h2h": [
    {
-    "gw": 12,
-    "opp": "Saka Potatoes",
+    "gw": 13,
+    "opp": "Isak at this game",
     "ok": true,
-    "winNow": 0.629,
-    "winAssault": 0.632,
-    "meNow": 46.8,
-    "meAssault": 47.6,
-    "them": 42.1,
+    "winNow": 0.808,
+    "winAssault": 0.836,
+    "meNow": 44,
+    "meAssault": 46,
+    "them": 31.7,
     "seed": 20261201,
+    "draws": 2000
+   },
+   {
+    "gw": 14,
+    "opp": "Muggles & Wizards",
+    "ok": true,
+    "winNow": 0.609,
+    "winAssault": 0.699,
+    "meNow": 46.6,
+    "meAssault": 50.1,
+    "them": 42.5,
+    "seed": 20261214,
+    "draws": 2000
+   },
+   {
+    "gw": 15,
+    "opp": "Thabz Appeal",
+    "ok": true,
+    "winNow": 0.586,
+    "winAssault": 0.587,
+    "meNow": 44.1,
+    "meAssault": 44.7,
+    "them": 40.8,
+    "seed": 20261227,
+    "draws": 2000
+   },
+   {
+    "gw": 16,
+    "opp": "Penderentials FC",
+    "ok": true,
+    "winNow": 0.566,
+    "winAssault": 0.543,
+    "meNow": 49.4,
+    "meAssault": 48.8,
+    "them": 46.6,
+    "seed": 20261240,
+    "draws": 2000
+   },
+   {
+    "gw": 17,
+    "opp": "Sizobona Phambili FC",
+    "ok": true,
+    "winNow": 0.503,
+    "winAssault": 0.542,
+    "meNow": 43.4,
+    "meAssault": 44.5,
+    "them": 42.8,
+    "seed": 20261253,
+    "draws": 2000
+   },
+   {
+    "gw": 18,
+    "opp": "Unique Stars",
+    "ok": true,
+    "winNow": 0.678,
+    "winAssault": 0.696,
+    "meNow": 43.5,
+    "meAssault": 44.5,
+    "them": 37.1,
+    "seed": 20261266,
     "draws": 2000
    }
   ],
   "xiNow": {
-   "gw": 12,
+   "gw": 13,
    "xi": [
-    529,
+    572,
+    472,
     60,
     566,
-    472,
-    202,
-    533,
-    127,
+    469,
+    230,
+    427,
     486,
-    338,
+    53,
     166,
     295
    ],
    "bench": [
-    572,
-    428,
-    481,
+    529,
+    127,
+    98,
     553
    ],
-   "tot": 47.4
+   "tot": 45.1
   },
-  "winsNow": 0.6,
-  "winsAssault": 0.6,
+  "winsNow": 3.8,
+  "winsAssault": 3.9,
   "race": {
    "to": 20,
    "on": "the fifteen held",
-   "nextRunFromNow": true,
-   "firstNow": 0.001,
-   "firstBest": 0.001,
-   "top3Now": 0.091,
-   "top3Best": 0.099,
-   "posNow": 5.6,
-   "posBest": 5.5
+   "nextRunFromNow": false,
+   "firstNow": 0,
+   "firstBest": 0,
+   "top3Now": 0.028,
+   "top3Best": 0.036,
+   "posNow": 6,
+   "posBest": 5.8
   },
   "weekNow": {
-   "gw": 12,
-   "ptsNow": 46.4,
-   "ptsHeld": 47.4,
+   "gw": 13,
+   "ptsNow": 43.3,
+   "ptsHeld": 45.1,
    "xiNow": [
     572,
+    472,
     60,
     566,
-    472,
-    533,
-    650,
-    127,
+    469,
     486,
+    481,
+    127,
     428,
     166,
     295
    ],
    "xiHeld": [
-    529,
+    572,
+    472,
     60,
     566,
-    472,
-    202,
-    533,
-    127,
+    469,
+    230,
+    427,
     486,
-    338,
+    53,
     166,
     295
    ],
-   "opp": "Saka Potatoes",
-   "winNow": 0.629,
-   "winHeld": 0.632,
+   "opp": "Isak at this game",
+   "winNow": 0.808,
+   "winHeld": 0.836,
    "race": {
     "to": 20,
-    "posNow": 5.6,
-    "posHeld": 5.5,
-    "top3Now": 0.091,
-    "top3Held": 0.099
+    "posNow": 6,
+    "posHeld": 5.8,
+    "top3Now": 0.028,
+    "top3Held": 0.036
    },
-   "checked": {
-    "agents": 365,
-    "pairs": 1642
-   },
-   "nextChecked": {
-    "agents": 7,
-    "pairs": 30
-   }
+   "checked": null,
+   "nextChecked": null
   },
   "gw13": {
-   "gw": 12,
-   "ptsNow": 46.4,
-   "ptsHeld": 47.4,
+   "gw": 13,
+   "ptsNow": 43.3,
+   "ptsHeld": 45.1,
    "xiNow": [
     572,
+    472,
     60,
     566,
-    472,
-    533,
-    650,
-    127,
+    469,
     486,
+    481,
+    127,
     428,
     166,
     295
    ],
    "xiHeld": [
-    529,
+    572,
+    472,
     60,
     566,
-    472,
-    202,
-    533,
-    127,
+    469,
+    230,
+    427,
     486,
-    338,
+    53,
     166,
     295
    ],
-   "opp": "Saka Potatoes",
-   "winNow": 0.629,
-   "winHeld": 0.632,
+   "opp": "Isak at this game",
+   "winNow": 0.808,
+   "winHeld": 0.836,
    "race": {
     "to": 20,
-    "posNow": 5.6,
-    "posHeld": 5.5,
-    "top3Now": 0.091,
-    "top3Held": 0.099
+    "posNow": 6,
+    "posHeld": 5.8,
+    "top3Now": 0.028,
+    "top3Held": 0.036
    },
-   "checked": {
-    "agents": 365,
-    "pairs": 1642
-   },
-   "nextChecked": {
-    "agents": 7,
-    "pairs": 30
-   }
+   "checked": null,
+   "nextChecked": null
   },
   "horizons": {
    "rows": [
     {
      "key": "week",
-     "label": "GW12",
-     "a": 12,
-     "b": 12,
-     "asIs": 46.4,
-     "plan": 47.4,
-     "best": 47.4,
+     "label": "GW13",
+     "a": 13,
+     "b": 13,
+     "asIs": 43.3,
+     "plan": 45.1,
+     "best": 45.1,
      "bestFrom": "search",
      "lines": [
       {
-       "add": 202,
-       "drop": 650,
-       "gain": 0.773
-      },
-      {
-       "add": 529,
-       "drop": 2,
-       "gain": 0.162
-      },
-      {
-       "add": 338,
+       "add": 427,
        "drop": 98,
-       "gain": 0.041
+       "gain": 0.811
+      },
+      {
+       "add": 53,
+       "drop": 428,
+       "gain": 0.5
+      },
+      {
+       "add": 230,
+       "drop": 533,
+       "gain": 0.422
       }
      ],
      "cost": {
-      "month": 0,
-      "redraft": -9.6
+      "month": -0.5,
+      "redraft": -0.5
      }
     },
     {
      "key": "month",
-     "label": "November (GW12–12)",
-     "a": 12,
-     "b": 12,
-     "asIs": 46.4,
-     "plan": 47.4,
-     "best": 47.4,
+     "label": "December (GW13–18)",
+     "a": 13,
+     "b": 18,
+     "asIs": 265.6,
+     "plan": 273.1,
+     "best": 273.7,
      "bestFrom": "search",
      "lines": [
       {
-       "add": 202,
-       "drop": 650,
-       "gain": 0.773
+       "add": 427,
+       "drop": 481,
+       "gain": 4.509
       },
       {
-       "add": 529,
-       "drop": 2,
-       "gain": 0.162
+       "add": 53,
+       "drop": 428,
+       "gain": 2.114
+      },
+      {
+       "add": 230,
+       "drop": 469,
+       "gain": 0.995
+      },
+      {
+       "add": 598,
+       "drop": 533,
+       "gain": 0.373
       },
       {
        "add": 338,
        "drop": 98,
-       "gain": 0.041
+       "gain": 0.042
       }
      ],
      "cost": {
-      "week": 0,
-      "redraft": -9.6
+      "week": -0.8,
+      "redraft": -1.5
      }
     },
     {
      "key": "redraft",
      "label": "To GW20",
-     "a": 12,
+     "a": 13,
      "b": 20,
-     "asIs": 403.1,
-     "plan": 411,
-     "best": 411,
+     "asIs": 356.1,
+     "plan": 365.1,
+     "best": 365.1,
      "bestFrom": "plan",
      "lines": [],
      "cost": {
       "week": 0,
-      "month": 0
+      "month": -0.6
      }
     }
    ],
    "rule": "week-first",
-   "note": "Best is what each horizon alone would choose, from fit free agents; the action rule stays GW12 first. Trades are never counted."
+   "note": "Best is what each horizon alone would choose, from fit free agents; the action rule stays GW13 first. Trades are never counted."
   },
   "values": {
    "month": {
-    "asIs": 46.4,
-    "best": 47.4,
-    "weekly": 47.4
+    "asIs": 265.6,
+    "best": 273.1,
+    "weekly": 273.1
    },
    "toRedraft": {
-    "asIs": 403.1,
-    "best": 406.1,
-    "weekly": 411
+    "asIs": 356.1,
+    "best": 364.8,
+    "weekly": 365.1
    }
   },
-  "note": "A model: it assumes the sign-now lines are made before the deadline and the next run's claims land, and that each weekly signing is still a free agent when its week comes; players the waiver model expects rivals to claim are not modelled after the run. Rivals sign too. Trade asks need the rival's agreement and are never counted."
+  "note": "A model: it assumes tonight's claims land, and that each weekly signing is still a free agent when its week comes; players the waiver model expects rivals to claim tonight are left out. Rivals sign too. Trade asks need the rival's agreement and are never counted."
  }
 }

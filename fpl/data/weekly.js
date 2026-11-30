@@ -2,10 +2,10 @@
 // change the inputs and re-run it after pipeline/plan.cjs. Classic entries are FPL element ids; Draft entries are
 // player codes (join on code, never on id). The figures in the comments and the why lines are the plan's own at
 // the moment of writing; the app's engines recompute every figure it shows.
-// Plan d124125fa8a15576 (the manager's choice: wildcard GW19 (built from the never plan)), block baked 2026-11-27T07:15:00.505Z, live snapshot 2026-11-27T07:14:57Z.
+// Plan dff83c16b0e64450 (the manager's choice: wildcard GW19 (built from the never plan); free hit GW15 added (pipeline/free_hit.py)), block baked 2026-11-30T15:28:12.155Z, live snapshot 2026-11-30T15:28:05Z.
 const WEEKLY = {
-  version: 110, gw: 12, written: "2026-11-27", hash: "d124125fa8a15576",
-  source: "pipeline/plan.cjs on data/mc_data.json baked 2026-11-27T07:15:00.505Z (export hash d124125fa8a15576); data/live.json fetched 2026-11-27T07:14:57Z",
+  version: 110, gw: 13, written: "2026-11-30", hash: "dff83c16b0e64450",
+  source: "pipeline/plan.cjs on data/mc_data.json baked 2026-11-30T15:28:12.155Z (export hash dff83c16b0e64450); data/live.json fetched 2026-11-30T15:28:05Z",
 
   // The plan this block replaces, recorded rather than deleted (v89 rule). `previous` carries the one before it.
   superseded: {
@@ -28,68 +28,60 @@ const WEEKLY = {
   },
 
   classic: {
-    plan: "hold",                                   // "wildcard" | "transfers" | "hold"
-    // data/plan.json weeks[0].squad: Verbruggen, De Cuyper, van Ewijk, Tarkowski, Guéhi, Gomez, Mbeumo, Rogers, Janelt, Calvert-Lewin, Haaland, Kinsky, Diop, Saka, Brobbey.
-    // Buys ; sells .
-    wildcard15: [109, 115, 175, 229, 388, 127, 427, 40, 98, 346, 411, 496, 259, 12, 552],
+    plan: "transfers",                                   // "wildcard" | "transfers" | "hold"
+    // data/plan.json weeks[0].squad: Gabriel, Rogers, Hill, Tavernier, Janelt, Verbruggen, De Cuyper, Gomez, Barry, Diop, Calvert-Lewin, Haaland, Mbeumo, Kinsky, Silva.
+    // Buys Gabriel, Hill, Tavernier, Barry, Silva; sells Guéhi, Tarkowski, Brobbey, Saka, van Ewijk.
+    wildcard15: [4, 40, 60, 68, 98, 109, 115, 127, 249, 259, 346, 411, 427, 496, 566],
     // Rule C1.6's only exemption, declared (smoke_wk reads it): the fifteen's players at or over the 60% rival-ownership
     // gate. The plan keeps them because they maximise expected points (v110 §1.2).
-    locks: [40, 109, 115, 411],
+    locks: [40, 68, 115, 411],
     // The fifteen's cost at today's prices, recorded so the Plan tab reads it out of the block (E-088).
-    wildcard15_cost_written: 966,
-    captain: 127, vice: 427,                            // Gomez, Mbeumo — the plan's own armband for GW12
-    // Without the chip: the plan of record's own GW12 week (no chip is played in it).
+    wildcard15_cost_written: 968,
+    captain: 411, vice: 40,                            // Haaland, Rogers — the plan's own armband for GW13
+    // Without the chip: src/engine.js transferProtocol (CLAUDE.md C2), because the optimiser's no-wildcard week brings in 3 from one club; 5 moves, 0 hits, confidence HIGH.
     fallback: {
-      moves: [],
-      captain: 127, vice: 427                            // Gomez, Mbeumo
+      moves: [{out: 552, in: 79}, {out: 12, in: 366}, {out: 229, in: 334}, {out: 175, in: 60}, {out: 388, in: 4}],
+      captain: 79, vice: 366                            // Evanilson, Wirtz
     },
     chip: null,
     // The week's own ledger, replayed from the rules (data/plan.json replay), never the solver's variables (E-180).
-    transfers: [],
-    hits: 0, ft_before: 4, ft_after: 5, bank_after: 27,
+    transfers: [{out: 229, in: 4}, {out: 388, in: 60}, {out: 175, in: 566}, {out: 12, in: 68}, {out: 552, in: 249}],
+    hits: 0, ft_before: 5, ft_after: 1, bank_after: 22,
     manager_choice: "wildcard GW19",
     notes: [
-      "The plan of record is the manager's choice (wildcard GW19): the optimiser's no-wildcard plan (pipeline/solve.py, HiGHS), proved within 0.39% of the best plan without a wildcard, with the fifteen rebuilt in GW19: 509.32 Classic expected points from GW12 to GW19, 1 hits.",
-      "Chips in the plan: BB GW16, WC GW19; the best free-hit week is GW15 at +5.37, not taken.",
-      "Free transfers come from the replayed ledger (data/plan.json replay), never the solver's own variables: 4 into GW12, 5 after it.",
+      "The plan of record is the manager's choice (wildcard GW19): the optimiser's no-wildcard plan (pipeline/solve.py, HiGHS), proved within 0.30% of the best plan without a wildcard, with the fifteen rebuilt in GW19: 461.01 Classic expected points from GW13 to GW19, 0 hits.",
+      "Chips in the plan: FH GW15, BB GW17, WC GW19.",
+      "Free transfers come from the replayed ledger (data/plan.json replay), never the solver's own variables: 5 into GW13, 1 after it.",
       "No chip before GW13 (the manager's rule of 22 Oct 2026: chips are kept for his last-man-standing league too) and Wildcard 1 in GW19 (his choice of 20 Oct 2026).",
-      "Kept but flagged, so not in the eleven unless cleared: Tarkowski s 0%, Saka i 0%, Brobbey i 0%.",
-      "Rogers, Verbruggen, De Cuyper, Haaland are at or over the 60% rival-ownership gate and kept on purpose; the rule-pure search on the Plan tab prices the difference."
+      "No flagged player is kept outside the eleven.",
+      "Rogers, Tavernier, De Cuyper, Haaland are at or over the 60% rival-ownership gate and kept on purpose; the rule-pure search on the Plan tab prices the difference."
     ],
     why: [
-      "The cost of the manager's rules: the solver's own best plan under the GW13 rule plays the wildcard in GW13 for 527.87 Classic expected points to GW19; the plan of record (wildcard GW19) is 509.32, 18.55 less.",
-      "Timing (data/plan.json timing): wildcard at the solver's week (GW13) 527.87, later (GW14) 524.92, never 507.17 Classic expected points to GW19.",
-      "The wildcard as late as the rules allow, GW19 (the last deadline before set one expires): the no-wildcard plan to the week before, then the fifteen rebuilt for that week (6 changes, 2.15 that week), worth 509.32 Classic expected points, which is 0.00 below the plan, so waiting to the end costs at most that plus the proof tolerance. It is a plan built from a proven one and replayed against the rules, and a floor, not a proved best. Points are counted only to GW19, so a wildcard played in the last week is credited with that week alone and none after it: the cost is what waiting gives up, not the whole comparison.",
-      "Without the wildcard the best plan found is 516.77, so the chip is worth -7.45 over the window.",
-      "The app's own timing model (src/engine.js wildcardTiming) puts the five-gameweek deficit of the current fifteen at 39.7 and the break-even for waiting at 63.9 by GW19."
+      "The cost of the manager's rules: the solver's own best plan under the GW13 rule plays the wildcard in GW13 for 466.87 Classic expected points to GW19; the plan of record (wildcard GW19) is 461.01, 5.86 less.",
+      "Timing (data/plan.json timing): wildcard at the solver's week (GW13) 466.87, later (GW14) 462.75, never 452.62 Classic expected points to GW19.",
+      "The wildcard as late as the rules allow, GW19 (the last deadline before set one expires): the no-wildcard plan to the week before, then the fifteen rebuilt for that week (5 changes, 2.97 that week), worth 455.58 Classic expected points, which is 5.43 below the plan, so waiting to the end costs at most that plus the proof tolerance. It is a plan built from a proven one and replayed against the rules, and a floor, not a proved best. Points are counted only to GW19, so a wildcard played in the last week is credited with that week alone and none after it: the cost is what waiting gives up, not the whole comparison.",
+      "Without the wildcard the best plan found is 452.62, so the chip is worth 8.39 over the window.",
+      "The app's own timing model (src/engine.js wildcardTiming) puts the five-gameweek deficit of the current fifteen at 40.9 and the break-even for waiting at 61.0 by GW19."
     ]
   },
 
   draft: {
-    // buildDraftSheet (src/mc_analysis.js), the same call data/pre.json makes. This gameweek's waivers have settled (E-203): claims
-    // holds only free agents to sign before the deadline, each with the drop that costs least, in this order; next_run holds the
-    // locked players worth a claim at the next waiver run, each drop taken from the roster those signings leave.
+    // buildDraftSheet (src/mc_analysis.js) on the solved roster's pairs, with the Monte Carlo orderings — the same call
+    // data/pre.json makes. Lodge in exactly this order: every first choice, then the backups — the ordering that lands more value under the league's own processing (strategy "firsts").
+    // Monte Carlo over 1500 runs, mean Draft value by ordering: all first choices, then backups 362.6; each backup under its first choice 362.6; highest expected gain first 362.6; likeliest to land first 362.6.
     pool: "api",
-    pool_note: "League 46148: the ins are players in the league's own feed, and the waiver model reproduces the league's claim log (qa/waiver_log.cjs). Waivers for GW12 have settled, so a free agent is signed instantly until the deadline and a player dropped in that run is locked until the next. 4 players to sign now; 2 claims for the next waiver run, Mon 30 Nov 20:30 SAST, where you claim between 1st and 3rd of 8 (the order is the table after GW12, bottom first, and GW12 is still to be played).",
+    pool_note: "League 46148: the ins are free agents in the league's own feed, and the waiver model reproduces the league's claim log (qa/waiver_log.cjs). 3 claims, 0 of them backups.",
     claims: [
-      { out: 442299, in: 427623, why: "Richards for Affengruber (DEF), +0.8 Draft expected points in GW12, -2.3 to GW20 on your roster if kept (costs later: kept for GW12 points first) (a next-run claim below swaps him out after GW12), sign now (a free agent until the GW12 deadline)" },
-      { out: 109745, in: 498016, why: "Roefs for Arrizabalaga (GKP), +0.2 Draft expected points in GW12, +1.7 to GW20 on your roster if kept, sign now (a free agent until the GW12 deadline)" },
-      { out: 432422, in: 199598, why: "Ampadu for Tonali (MID), +0.0 Draft expected points in GW12, +1.1 to GW20 on your roster if kept (a next-run claim below swaps him out after GW12), sign now (a free agent until the GW12 deadline)" },
-      { out: 204580, in: 215379, why: "Anderson for Janelt (MID), +0.0 Draft expected points in GW12, +0.3 to GW20 on your roster if kept, sign now (a free agent until the GW12 deadline)" }
+      { out: 430871, in: 446008, why: "Mbeumo for Cunha (MID), first choice: +6.6 Draft expected points to GW20, lands in 100% of 1500 simulated waiver runs, stress test: lands" },
+      { out: 215379, in: 614071, why: "Manzambi for Anderson (MID), first choice: +2.3 Draft expected points to GW20, lands in 38% of 1500 simulated waiver runs, stress test: taken first" },
+      { out: 200834, in: 480455, why: "Branthwaite for Mukiele (DEF), first choice: +1.0 Draft expected points to GW20, lands in 13% of 1500 simulated waiver runs, stress test: taken first" }
     ],
-    next_run: {
-      gw: 13, waivers: "2026-11-30T18:30:00Z", place_min: 1, place_max: 3, order_after: 12, place_known: true, of: 8,
-      claims: [
-        { out: 427623, in: 171314, why: "Rúben for Richards (DEF), +0.5 Draft expected points in GW13, +2.0 from GW13 to GW20, locked until the next waiver run, Mon 30 Nov 20:30 SAST, so lodge it as a claim before then" },
-        { out: 199598, in: 614071, why: "Manzambi for Ampadu (MID), +0.1 Draft expected points in GW13, +0.3 from GW13 to GW20, locked until the next waiver run, Mon 30 Nov 20:30 SAST, so lodge it as a claim before then" }
-      ]
-    },
-    // The best eleven of the roster the sign-now lines leave (src/mc_engine.js bestXI for GW12): 5-3-2, Roefs, Hill, Silva, Murillo, Richards, Mukiele, Gomez, McAtee, Ampadu, N.Jackson, McBurnie.
+    // The best eleven of the roster the stress test leaves (src/mc_engine.js bestXI for GW13): 4-4-2, Tzolakis, Murillo, Hill, Silva, N.Williams, Mbeumo, McAtee, Anderson, Gomez, N.Jackson, McBurnie.
     xi: {
-      formation: "5-3-2",
-      gk: 498016,
-      def: [463981, 483067, 575476, 427623, 200834],
-      mid: [514254, 432714, 199598],
+      formation: "4-4-2",
+      gk: 473284,
+      def: [575476, 463981, 483067, 215136],
+      mid: [446008, 432714, 215379, 514254],
       fwd: [517052, 169432]
     },
     watchlist: []
@@ -97,15 +89,15 @@ const WEEKLY = {
 
   chips: {
     set1_expires_gw: 19,
-    planned: [{set: 1, chip: "BB", gw: 16},{set: 1, chip: "WC", gw: 19}],
+    planned: [{set: 1, chip: "FH", gw: 15},{set: 1, chip: "BB", gw: 17},{set: 1, chip: "WC", gw: 19}],
     rule: "No chip before GW13 (the manager's rule of 22 Oct 2026: chips are kept for his last-man-standing league too) and Wildcard 1 in GW19 (his choice of 20 Oct 2026).", chips_from_gw: 13, wc1_gw: 19,
-    note: "Chips from data/plan.json: BB GW16, WC GW19. The free hit is held; its best week is GW15."
+    note: "Chips from data/plan.json: FH GW15, BB GW17, WC GW19. free hit GW15, bench boost GW17: the best December weeks (the manager's rule of 30 Nov 2026), the two searched together over 30 pairs of weeks; the squad and bank go back after the free hit."
   },
 
   // tournament(live) on data/live.json: notes only; the engine recomputes them every render.
-  tournament: { leader: "player_xg", transitions: 10, promote_at_gw: 12 },
+  tournament: { leader: "player_xg", transitions: 11, promote_at_gw: 13 },
 
   // wildcardTiming(ctx) — the app engine's note; `solved` is the optimiser's (data/plan.json timing).
-  timing: { now_vs_later: { by_gw19: 64, by_gw38: 73, breakeven_double_gw17: null, breakeven_later_value: 64 },
-    solved: { now: 527.87, later: 524.92, later_gw: 14, never: 507.17, latest: 509.32, latest_gw: 19 } }
+  timing: { now_vs_later: { by_gw19: 61, by_gw38: 75, breakeven_double_gw17: null, breakeven_later_value: 61 },
+    solved: { now: 466.87, later: 462.75, later_gw: 14, never: 452.62, latest: 455.58, latest_gw: 19 } }
 };

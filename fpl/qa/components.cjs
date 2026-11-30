@@ -226,6 +226,17 @@ const richFrom = function (claimsIn) {
 };
 const MCP_SETTLED_RICH = MCP_SETTLED ? richFrom(MCP_SETTLED.PRE.claims) : null;
 const MCP_SETTLED_RICH_NONEXT = MCP_SETTLED ? richFrom(Object.assign({}, MCP_SETTLED.PRE.claims || {}, { next: null })) : null;
+/* E-219 (30 Nov 2026): the "costs later" mark (df-costs-later) shows only in a week whose sign-now part has a line that raises
+   this gameweek but loses points to the re-draft. A week without one (the 30 Nov 17:28 SAST block) is reached through a copy
+   of the settled sheet whose first line is moved to such a line, so the testid coverage check reads the app, not the week. */
+const MCP_SETTLED_COSTS = (function () {
+  try {
+    const C = MCP_SETTLED && MCP_SETTLED.PRE && MCP_SETTLED.PRE.claims;
+    if (!C || !Array.isArray(C.now) || !C.now.length || C.now.some(function (l) { return l.gain < 0; })) return null;
+    const C2 = JSON.parse(JSON.stringify(C)); C2.now[0].gain = -Math.abs(C2.now[0].gain) - 1; C2.weekOnly = [C2.now[0]];
+    return Object.assign({}, MCP_SETTLED, { PRE: Object.assign({}, MCP_SETTLED.PRE, { claims: C2 }) });
+  } catch (e) { return null; }
+})();
 assert("components-the-mc-engine-data-plan-and-precomputed-blocks-are-in-scope",
   !!(MCP && MCP.MC && Array.isArray(MCP.MC.players) && MCP.PLAN && MCP.PRE && MCP.E && typeof MCP.E.ep === "function" &&
     typeof MCP.PLAN.hash === "string" && MCP.PLAN.hash === MCP.PRE.hash),
@@ -612,6 +623,8 @@ const FIX = {
       .concat(MCP_SETTLED_RICH && CTX_AFTER_DL ? [{ ctx: CTX_AFTER_DL, ui: uiFor("draft", true), on: ON, state: baseState, onLeague: noop, mc: MCP_SETTLED_RICH }] : [])
       // and the copy built from a sheet with no next run (the GW20 week), after the deadline
       .concat(MCP_SETTLED_RICH_NONEXT && CTX_AFTER_DL ? [{ ctx: CTX_AFTER_DL, ui: uiFor("draft", true), on: ON, state: baseState, onLeague: noop, mc: MCP_SETTLED_RICH_NONEXT }] : [])
+      // E-219: a sign-now line that costs points later, so df-costs-later renders in a week that has none
+      .concat(MCP_SETTLED_COSTS ? [{ ctx: CTX, ui: uiFor("draft", true), on: ON, state: baseState, onLeague: noop, mc: MCP_SETTLED_COSTS }] : [])
       // E-210: the build's head-to-head for the next deadline, so df-h2h-pre renders while a gameweek is still in play too
       .concat(MCP_H2H_NEXT ? [{ ctx: CTX, ui: uiFor("draft", true), on: ON, state: baseState, onLeague: noop, mc: MCP_H2H_NEXT }] : [])
   },
