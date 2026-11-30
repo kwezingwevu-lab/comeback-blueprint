@@ -424,9 +424,19 @@ const MCP_SEASON = MCP && MCP.PLAN && MCP.PLAN.plan && MCP.PLAN.timing && MCP.PL
   const sw = ((T.now.weeks || []).filter(function (x) { return x && x.chip === "wildcard"; })[0] || {}).gw || 13;
   const P = { plan: mk("your plan", MCP.PLAN.plan.total), latest: mk("Wildcard 1 GW19, the free hit held", (T.latest && T.latest.total) || MCP.PLAN.plan.total),
     solver: mk("the solver's own best (Wildcard 1 GW" + sw + ")", T.now.total), never: mk("no first wildcard before GW20", T.never.total) };
-  const d = function (a, b) { return { window: P[a].window - P[b].window, rest: 0, season: P[a].season - P[b].season }; };
-  return Object.assign({}, MCP, { PRE: Object.assign({}, MCP.PRE, { season: { hash: MCP.PLAN.hash, from: 20, to: 38, proven: true, paths: P,
-    delta: { plan_vs_solver: d("plan", "solver"), plan_vs_never: d("plan", "never"), wc_timing: d("latest", "solver"), wc_vs_none: d("latest", "never"), freehit: d("plan", "latest") } } }) });
+  // E-220: Wildcard 1 now beside the plan (the plan file's own timing.nowFh when it carries one; else, as a render fixture, the
+  // plan's own weeks with the wildcard moved to the first week, so the comparison's testids are reached on any block)
+  const PLANx = JSON.parse(JSON.stringify(MCP.PLAN));
+  if (!PLANx.timing.nowFh) {
+    const ws = PLANx.plan.weeks.map(function (w, i) { return Object.assign({}, w, { chip: i === 0 ? "wildcard" : (w.chip === "wildcard" ? null : w.chip), epNet: w.epNet + (i === 0 ? 3 : 0) }); });
+    PLANx.timing.nowFh = { ok: true, constructed: true, weeks: ws, total: Math.round(ws.reduce(function (a, w) { return a + w.epNet; }, 0) * 100) / 100, wcGw: ws[0].gw, fhGw: null, bbGw: null,
+      month: { name: "December", start: ws[0].gw, stop: Math.min(ws[0].gw + 5, ws[ws.length - 1].gw) } };
+  }
+  P.nowfh = mk("Wildcard 1 GW" + PLANx.timing.nowFh.wcGw + " (now)", PLANx.timing.nowFh.total);
+  const d = function (a, b) { return { window: P[a].window - P[b].window, rest: P[a].rest - P[b].rest, season: P[a].season - P[b].season }; };
+  return Object.assign({}, MCP, { PLAN: PLANx, PRE: Object.assign({}, MCP.PRE, { season: { hash: MCP.PLAN.hash, from: 20, to: 38, proven: true, paths: P,
+    delta: { plan_vs_solver: d("plan", "solver"), plan_vs_never: d("plan", "never"), wc_timing: d("latest", "solver"), wc_vs_none: d("latest", "never"), freehit: d("plan", "latest"),
+      wc_timing_fh: d("plan", "nowfh"), freehit_now: d("nowfh", "solver") } } }) });
 })() : null;
 const MCP_NODEC = MCP ? Object.assign({}, MCP, { PRE: Object.assign({}, MCP.PRE || {}, { december: null }) }) : null;
 const MCP_NOASSAULT = MCP ? Object.assign({}, MCP, { PRE: Object.assign({}, MCP.PRE || {}, { draftAssault: null }) }) : null;
@@ -3046,7 +3056,11 @@ console.log("junk renders " + junkCalls + " · produced markup " + junkRendered 
   const seasonRule = function (SS, PL) {
     const T = PL.timing || {}, near = function (a, b) { return Math.abs(Number(a) - Number(b)) <= 0.02; };
     const P = SS.paths, ok4 = ["plan", "latest", "solver", "never"].every(function (k) { return P[k] && near(P[k].season, P[k].window + P[k].rest); });
-    return ok4 && near(P.plan.window, PL.plan.total) && T.latest && near(P.latest.window, T.latest.total) && T.now && near(P.solver.window, T.now.total) && T.never && near(P.never.window, T.never.total) &&
+    // E-220: the fifth path, Wildcard 1 now with the free hit, ties to the plan file's timing.nowFh and its deltas are the differences
+    const ok5 = !T.nowFh ? !P.nowfh : !!P.nowfh && near(P.nowfh.season, P.nowfh.window + P.nowfh.rest) && near(P.nowfh.window, T.nowFh.total) && !!SS.delta.wc_timing_fh &&
+      near(SS.delta.wc_timing_fh.season, P.plan.season - P.nowfh.season) && near(SS.delta.wc_timing_fh.window, P.plan.window - P.nowfh.window) && near(SS.delta.wc_timing_fh.rest, P.plan.rest - P.nowfh.rest) &&
+      !!SS.delta.freehit_now && near(SS.delta.freehit_now.season, P.nowfh.season - P.solver.season);
+    return ok4 && ok5 && near(P.plan.window, PL.plan.total) && T.latest && near(P.latest.window, T.latest.total) && T.now && near(P.solver.window, T.now.total) && T.never && near(P.never.window, T.never.total) &&
       near(SS.delta.plan_vs_solver.season, P.plan.season - P.solver.season) && near(SS.delta.plan_vs_never.season, P.plan.season - P.never.season) &&
       !!SS.delta.wc_timing && near(SS.delta.wc_timing.season, P.latest.season - P.solver.season) && near(SS.delta.wc_vs_none.season, P.latest.season - P.never.season) &&
       near(SS.delta.freehit.season, P.plan.season - P.latest.season);
@@ -3062,8 +3076,38 @@ console.log("junk renders " + junkCalls + " · produced markup " + junkRendered 
     // the mutation the review asked for: a season block whose like-for-like delta is the free-hit-inclusive one must fail
     const Sm2 = clone(S); Sm2.delta.wc_timing = clone(Sm2.delta.plan_vs_solver);
     assert("first-sight-season-mutation-the-free-hit-inside-the-wildcard-delta-is-caught", Math.abs(S.delta.plan_vs_solver.season - S.delta.wc_timing.season) < 0.02 || !seasonRule(Sm2, MCP.PLAN), "");
+    if (S.paths.nowfh) { const Sm3 = clone(S); Sm3.delta.wc_timing_fh.season += 3;
+      assert("E-220-mutation-a-Wildcard-1-now-delta-that-is-not-the-difference-is-caught", !seasonRule(Sm3, MCP.PLAN), ""); }
   } else {
     assert("first-sight-season-absent-means-no-season-line", F("seasonView")(MCP).ok === false && rp.ok && rp.html.indexOf('data-testid="plan-season"') < 0, "PRE.season absent for this plan");
+  }
+
+  // E-220: the Plan tab's Wildcard 1 now / GW19 panel prints, in their own columns, the month, to GW19, GW20-38 and the season,
+  // each from the plan file and the season block, every gameweek with its chip, and the verdict's season difference
+  {
+    const MW = MCP && MCP.PLAN && MCP.PLAN.timing && MCP.PLAN.timing.nowFh && MCP.PRE && MCP.PRE.season && MCP.PRE.season.paths && MCP.PRE.season.paths.nowfh ? MCP : MCP_SEASON;
+    if (MW) {
+      const draw = function (mc) { const r = tryRender("TabPlan", Object.assign({}, FIX.TabPlan.props, { mc: mc, ui: { mode: "full", tab: "plan", open: {}, reveals: { "plan-wcnow-weeks": true } } })); return r.ok ? visibleText(r.html).replace(/\s+/g, " ") : ""; };
+      const inOrd = function (t, xs) { let at = -1; return xs.every(function (x) { const k = t.indexOf(x, at + 1); if (k < 0) return false; at = k; return true; }); };
+      const sumW = function (ws, lo, hi) { return ws.filter(function (w) { return w.gw >= lo && w.gw <= hi; }).reduce(function (a, w) { return a + w.epNet; }, 0); };
+      const wcRule = function (mc, t) {
+        const A = mc.PLAN.plan, B = mc.PLAN.timing.nowFh, Sp = mc.PRE.season.paths, mo = B.month;
+        const rows = [];
+        if (mo) rows.push(["GW" + mo.start + "–" + Math.min(mo.stop, A.weeks[A.weeks.length - 1].gw), sumW(B.weeks, mo.start, mo.stop).toFixed(1), sumW(A.weeks, mo.start, mo.stop).toFixed(1)]);
+        rows.push(["To GW" + A.weeks[A.weeks.length - 1].gw, B.total.toFixed(1), A.total.toFixed(1)]);
+        rows.push(["–38", Sp.nowfh.rest.toFixed(1), Sp.plan.rest.toFixed(1)]);
+        rows.push(["Season, to GW38", Sp.nowfh.season.toFixed(1), Sp.plan.season.toFixed(1)]);
+        const weeks = A.weeks.map(function (w, i) { return ["GW" + w.gw, B.weeks[i].epNet.toFixed(1), w.epNet.toFixed(1)]; });
+        const d = Sp.nowfh.season - Sp.plan.season, dS = (d >= 0 ? "+" : "−") + Math.abs(d).toFixed(1);
+        return rows.concat(weeks).every(function (r) { return inOrd(t, r); }) && t.indexOf(dS) >= 0 && t.indexOf("Wildcard 1 now or in GW19") >= 0;
+      };
+      const tW = draw(MW);
+      assert("E-220-the-Plan-tab-prints-Wildcard-1-now-against-GW19-each-figure-in-its-column-week-by-week-month-to-GW19-GW20-38-and-the-season", wcRule(MW, tW), tW.slice(tW.indexOf("Wildcard 1 now or"), tW.indexOf("Wildcard 1 now or") + 700));
+      const Mx = Object.assign({}, MW, { PRE: JSON.parse(JSON.stringify(MW.PRE)) }); const t0 = Mx.PRE.season.paths.nowfh; Mx.PRE.season.paths.nowfh = Mx.PRE.season.paths.plan; Mx.PRE.season.paths.plan = t0;
+      if (Math.abs(t0.season - Mx.PRE.season.paths.nowfh.season) > 0.05) assert("E-220-mutation-swapped-columns-are-caught", !wcRule(MW, draw(Mx)), "");
+      const Mn = Object.assign({}, MW, { MC: Object.assign({}, MW.MC, { gw: Object.assign({}, MW.MC.gw, { next: MW.MC.gw.next + 1 }) }) });
+      assert("E-220-the-panel-reads-now-only-when-the-wildcard-week-is-the-next-deadline", F("wcNowView")(MW, CTX).ok === true && F("wcNowView")(Mn, CTX).ok === false, "");
+    }
   }
 
   // 4. The Chips tab's dated steps: one per chip week of the plan of record, in its order, each with that week's deadline.

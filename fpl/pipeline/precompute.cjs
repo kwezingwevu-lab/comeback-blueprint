@@ -100,7 +100,7 @@ function compute() {
     if (SS.hash === hash && SS.planKey === pk) {
       const slimPath = (r) => ({ label: r.label, window: r.window, rest: r.rest, season: r.season, tol: r.tol, proven: r.proven, chipsPlayed: r.chipsPlayed,
         windows: r.windows.map((w) => ({ from: w.from, to: w.to, total: w.total, gap: w.gap, chips: w.chips })) });
-      const paths = {}; ["plan", "latest", "solver", "never"].forEach((k) => { if (SS.paths[k]) paths[k] = slimPath(SS.paths[k]); });
+      const paths = {}; ["plan", "latest", "solver", "never", "nowfh"].forEach((k) => { if (SS.paths[k]) paths[k] = slimPath(SS.paths[k]); });
       season = { from: SS.from, to: SS.to, proven: SS.proven, delta: SS.delta, paths };
     } else season = { ok: false, why: SS.hash !== hash ? "solved on other data (" + SS.hash + ")" : "solved for another plan on this data (" + SS.planKey + ", this plan " + pk + ")" };
   }

@@ -33642,7 +33642,7 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
     return out;
   }
   function seasonView(mc) {
-    let out = { ok: !1, to: 38, rows: [], solverGw: null, vsSolver: null, vsNever: null, wc: null, wcNone: null, fh: null, after: "", proven: !1 };
+    let out = { ok: !1, to: 38, rows: [], solverGw: null, vsSolver: null, vsNever: null, wc: null, wcNone: null, fh: null, wcFh: null, fhNow: null, after: "", proven: !1 };
     try {
       let isO = function(v) {
         return !!v && typeof v == "object" && !Array.isArray(v);
@@ -33658,9 +33658,10 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
         latest: "Wildcard 1 in GW19, Free Hit held",
         solver: "Wildcard 1 in GW" + (out.solverGw || "?") + " (the solver's week), Free Hit held",
         never: "No first wildcard, Free Hit held",
-        plan: "Your plan: Free Hit and Bench Boost in December, Wildcard 1 in GW19"
+        plan: "Your plan: Free Hit and Bench Boost in December, Wildcard 1 in GW19",
+        nowfh: "Wildcard 1 now: " + (isO(S.paths.nowfh) && typeof S.paths.nowfh.label == "string" ? S.paths.nowfh.label : "")
       };
-      ["latest", "solver", "never", "plan"].forEach(function(k) {
+      ["latest", "solver", "never", "plan", "nowfh"].forEach(function(k) {
         let p = S.paths[k];
         !isO(p) || !fin(p.window) || !fin(p.rest) || !fin(p.season) || out.rows.push({
           k,
@@ -33685,7 +33686,73 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
         }, 0);
         out.after = Math.abs(out.wc.rest) <= tl ? "level after GW19 within the solves' proofs" : (out.wc.rest >= 0 ? "+" : "\u2212") + Math.abs(out.wc.rest).toFixed(1) + " after GW19";
       }
-      out.proven = S.proven === !0, out.ok = !!out.wc && !!out.wcNone && !!out.fh && out.rows.length === 4;
+      out.wcFh = dl("wc_timing_fh"), out.fhNow = dl("freehit_now"), out.proven = S.proven === !0, out.ok = !!out.wc && !!out.wcNone && !!out.fh && out.rows.length >= 4;
+    } catch {
+      out.ok = !1;
+    }
+    return out;
+  }
+  function wcNowView(mc, ctx) {
+    let out = { ok: !1, note: "", wcGw: null, fhGw: null, bbGw: null, rows: [], month: null, toGw: null, cols: [], verdict: "", tol: 0, d: null, actions: [], due: "" };
+    try {
+      let isO = function(v) {
+        return !!v && typeof v == "object" && !Array.isArray(v);
+      }, fin = function(x) {
+        return typeof x == "number" && isFinite(x);
+      };
+      if (!isO(mc) || !isO(mc.PLAN) || !isO(mc.PRE) || !isO(mc.MC) || mc.PRE.hash !== mc.PLAN.hash) return out;
+      let PL = mc.PLAN, T = isO(PL.timing) ? PL.timing : {}, A = PL.plan, B = T.nowFh;
+      if (!isO(A) || !Array.isArray(A.weeks) || !isO(B) || !Array.isArray(B.weeks) || A.weeks.length !== B.weeks.length || !A.weeks.every(function(w, i) {
+        return B.weeks[i] && B.weeks[i].gw === w.gw;
+      })) return out;
+      let next = Number(mc.MC.gw && mc.MC.gw.next);
+      if (!fin(B.wcGw) || B.wcGw !== next)
+        return out.note = "Wildcard 1 now is worked out for GW" + B.wcGw + " and the app's next deadline is GW" + next + ", so it is not shown.", out;
+      let S = isO(mc.PRE.season) && isO(mc.PRE.season.paths) ? mc.PRE.season : null, sa = S ? S.paths.plan : null, sb = S ? S.paths.nowfh : null, ch = function(w) {
+        return { wildcard: "WC", freehit: "FH", bboost: "BB", "3xc": "TC" }[w.chip] || "";
+      };
+      out.wcGw = B.wcGw, out.fhGw = B.fhGw, out.bbGw = B.bbGw, out.rows = A.weeks.map(function(w, i) {
+        let v = B.weeks[i];
+        return { gw: w.gw, a: w.epNet, b: v.epNet, ca: ch(w), cb: ch(v) };
+      });
+      let mo = isO(B.month) && fin(B.month.start) && fin(B.month.stop) ? B.month : null, sum2 = function(ws, lo, hi) {
+        return ws.filter(function(w) {
+          return w.gw >= lo && w.gw <= hi;
+        }).reduce(function(s0, w) {
+          return s0 + (fin(w.epNet) ? w.epNet : 0);
+        }, 0);
+      };
+      mo && (out.month = { name: String(mo.name || "the month"), a: sum2(A.weeks, mo.start, mo.stop), b: sum2(B.weeks, mo.start, mo.stop), from: mo.start, to: Math.min(mo.stop, A.weeks[A.weeks.length - 1].gw) }), out.toGw = A.weeks[A.weeks.length - 1].gw;
+      let seasonOk = isO(sa) && isO(sb) && fin(sa.rest) && fin(sb.rest) && fin(sa.season) && fin(sb.season);
+      out.cols = [
+        { k: "nowfh", title: "Wildcard 1 GW" + B.wcGw + " (now)", window: B.total, rest: seasonOk ? sb.rest : null, season: seasonOk ? sb.season : null },
+        { k: "plan", title: "Wildcard 1 GW" + ((A.weeks.filter(function(w) {
+          return w.chip === "wildcard";
+        })[0] || {}).gw || "?") + " (your plan)", window: A.total, rest: seasonOk ? sa.rest : null, season: seasonOk ? sa.season : null }
+      ], out.tol = seasonOk ? (fin(sa.tol) ? sa.tol : 0) + (fin(sb.tol) ? sb.tol : 0) : 0;
+      let sg = function(x) {
+        return (x >= 0 ? "+" : "\u2212") + Math.abs(x).toFixed(1);
+      }, nm = function(id) {
+        return nameOf(ctx, id);
+      }, act = function(w, wc) {
+        let ins = Array.isArray(w.in) ? w.in : [], outs = Array.isArray(w.out) ? w.out : [], head = wc ? "Play Wildcard 1: " + ins.length + " new of the fifteen" : ins.length ? ins.length + (ins.length === 1 ? " transfer" : " transfers") : "No transfer", xi = Array.isArray(w.xi) ? w.xi : [], bn = Array.isArray(w.bench) ? w.bench : [], gk = w.gk2 != null ? [w.gk2] : [];
+        return head + (ins.length ? " (in " + ins.map(nm).join(", ") + "; out " + outs.map(nm).join(", ") + ")" : "") + ". Captain " + nm(w.cap) + ", vice " + nm(w.vice) + "." + (xi.length === 11 ? " Eleven: " + xi.map(nm).join(", ") + ". Bench in order: " + gk.concat(bn).map(nm).join(", ") + "." : "");
+      };
+      out.xiWeeks = A.weeks.map(function(w, i) {
+        let v = B.weeks[i], line = function(x) {
+          return Array.isArray(x.xi) && x.xi.length === 11 ? "C " + nm(x.cap) + ", bench " + (x.gk2 != null ? [x.gk2] : []).concat(Array.isArray(x.bench) ? x.bench : []).map(nm).join(", ") : "";
+        };
+        return { gw: w.gw, b: line(v), a: line(w) };
+      }), out.actions = [act(B.weeks[0], B.weeks[0].chip === "wildcard"), act(A.weeks[0], A.weeks[0].chip === "wildcard")];
+      let dl = (mc.MC.gw.events || []).filter(function(e) {
+        return isO(e) && Number(e.id) === next;
+      })[0];
+      if (out.due = dl && typeof dl.dl == "string" ? sastDate(dl.dl) + " SAST" : "the GW" + next + " deadline", seasonOk) {
+        out.d = sb.season - sa.season;
+        let w19 = B.total - A.total, after = sb.rest - sa.rest;
+        out.verdict = Math.abs(out.d) <= out.tol ? "Level over the season within the solves' proofs (" + sg(out.d) + ", proofs about \xB1" + out.tol.toFixed(0) + "): Wildcard 1 now gives " + sg(w19) + " to GW" + out.toGw + " and " + sg(after) + " after." : "Over the season Wildcard 1 now scores " + sg(out.d) + " against your plan: " + sg(w19) + " to GW" + out.toGw + ", " + sg(after) + " from GW" + (out.toGw + 1) + " to GW38.", out.verdict += " Both play the Free Hit and Bench Boost in their best December weeks. Your call before " + out.due + ".";
+      } else out.verdict = "Wildcard 1 now gives " + sg(B.total - A.total) + " to GW" + out.toGw + "; the rest of the season is not solved in this build. Your call before " + out.due + ".";
+      out.ok = !0;
     } catch {
       out.ok = !1;
     }
@@ -35023,7 +35090,7 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
       throw new TypeError("TabPlan: props.mc must be the { MC, PLAN, PRE, E } object App builds");
     let sec = function(id) {
       return openOf(ui, "plan", id);
-    }, rev = ui.reveals, seasonV = sec("plan-solved") ? seasonView(mc) : { ok: !1 }, tp = plan.tp || transferProtocol(null, ctx), hidden = plan.kind === "live", wc = sec("plan-wc") ? plan.wc && plan.wc.ok ? plan.wc : wildcardSolver(ctx, {}) : null, bxWc = plan.kind === "wildcard" && Array.isArray(plan.ids) && plan.ids.length === 15, bx = sec("plan-xi") ? bestXI(bxWc ? plan.ids : ctx.squadIds, ctx) : null, wcXi = plan.kind === "wildcard" && plan.wc && plan.wc.ok && plan.wc.xi ? plan.wc.xi.ids : null, capIds = wcXi || bestXI(ctx.squadIds, ctx).ids, cap = sec("plan-cap") ? captainPick(capIds, ctx) : null, tim = sec("plan-time") ? plan.timing || wildcardTiming(ctx) : null, premLocked = !!(ui.reveals && ui.reveals["wc-lock"]), mkt = ctx && ctx.state && ctx.state.market && typeof ctx.state.market == "object" ? ctx.state.market : {}, mktCount = Object.keys(mkt).reduce(function(s, g) {
+    }, rev = ui.reveals, seasonV = sec("plan-solved") ? seasonView(mc) : { ok: !1 }, wcNowV = sec("plan-solved") ? wcNowView(mc, ctx) : { ok: !1 }, tp = plan.tp || transferProtocol(null, ctx), hidden = plan.kind === "live", wc = sec("plan-wc") ? plan.wc && plan.wc.ok ? plan.wc : wildcardSolver(ctx, {}) : null, bxWc = plan.kind === "wildcard" && Array.isArray(plan.ids) && plan.ids.length === 15, bx = sec("plan-xi") ? bestXI(bxWc ? plan.ids : ctx.squadIds, ctx) : null, wcXi = plan.kind === "wildcard" && plan.wc && plan.wc.ok && plan.wc.xi ? plan.wc.xi.ids : null, capIds = wcXi || bestXI(ctx.squadIds, ctx).ids, cap = sec("plan-cap") ? captainPick(capIds, ctx) : null, tim = sec("plan-time") ? plan.timing || wildcardTiming(ctx) : null, premLocked = !!(ui.reveals && ui.reveals["wc-lock"]), mkt = ctx && ctx.state && ctx.state.market && typeof ctx.state.market == "object" ? ctx.state.market : {}, mktCount = Object.keys(mkt).reduce(function(s, g) {
       return s + (mkt[g] && typeof mkt[g] == "object" ? Object.keys(mkt[g]).length : 0);
     }, 0), solvedOpen = sec("plan-solved"), clock = ctx ? Number(ctx.now) : NaN, sv = import_react52.default.useMemo(function() {
       return solvedOpen ? solvedPlanView(mc, clock, { locked: premLocked, overrides: mktCount }) : null;
@@ -35050,6 +35117,60 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
             /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "pst-s", children: c.sub })
           ] }, c.k);
         }) }),
+        wcNowV.ok ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { "data-testid": "plan-wcnow", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "panel-k", children: "Wildcard 1 now or in GW19: the points, week by week and to GW38" }),
+          /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "tbl", "data-testid": "plan-wcnow-table", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Row, { head: !0, cols: "minmax(0,1fr) 64px 64px", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Expected points" }),
+              /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "rt", children: "WC GW" + wcNowV.wcGw + " (now)" }),
+              /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "rt", children: "WC GW19 (yours)" })
+            ] }),
+            wcNowV.month ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Row, { cols: "minmax(0,1fr) 64px 64px", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: wcNowV.month.name + ", GW" + wcNowV.month.from + "\u2013" + wcNowV.month.to }),
+              /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "rt", children: wcNowV.month.b.toFixed(1) }),
+              /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "rt", children: wcNowV.month.a.toFixed(1) })
+            ] }) : null,
+            /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Row, { cols: "minmax(0,1fr) 64px 64px", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "To GW" + wcNowV.toGw }),
+              /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "rt", children: wcNowV.cols[0].window.toFixed(1) }),
+              /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "rt", children: wcNowV.cols[1].window.toFixed(1) })
+            ] }),
+            wcNowV.cols[0].rest !== null ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Row, { cols: "minmax(0,1fr) 64px 64px", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "GW" + (wcNowV.toGw + 1) + "\u201338" }),
+              /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "rt", children: wcNowV.cols[0].rest.toFixed(1) }),
+              /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "rt", children: wcNowV.cols[1].rest.toFixed(1) })
+            ] }) : null,
+            wcNowV.cols[0].season !== null ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Row, { cols: "minmax(0,1fr) 64px 64px", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("b", { children: "Season, to GW38" }) }),
+              /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "rt", children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("b", { children: wcNowV.cols[0].season.toFixed(1) }) }),
+              /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "rt", children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("b", { children: wcNowV.cols[1].season.toFixed(1) }) })
+            ] }) : null
+          ] }),
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "note", "data-testid": "plan-wcnow-verdict", children: wcNowV.verdict }),
+          /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Reveal, { id: "plan-wcnow-weeks", label: "Each gameweek, and this week's moves under each", open: !!rev["plan-wcnow-weeks"], onToggle: on.rev, children: [
+            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "tbl", "data-testid": "plan-wcnow-weeks", children: wcNowV.rows.map(function(r2) {
+              return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Row, { cols: "minmax(0,1fr) 64px 64px", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "GW" + r2.gw }),
+                /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "rt", children: r2.b.toFixed(1) + (r2.cb ? " " + r2.cb : "") }),
+                /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "rt", children: r2.a.toFixed(1) + (r2.ca ? " " + r2.ca : "") })
+              ] }, "wcn-" + r2.gw);
+            }) }),
+            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "dim", "data-testid": "plan-wcnow-bench", children: (wcNowV.xiWeeks || []).map(function(r2) {
+              return "GW" + r2.gw + ": now " + r2.b + " \xB7 yours " + r2.a;
+            }).join(" | ") }),
+            /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { "data-testid": "plan-wcnow-action", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
+                /* @__PURE__ */ (0, import_jsx_runtime.jsx)("b", { children: "Now (WC GW" + wcNowV.wcGw + "): " }),
+                wcNowV.actions[0]
+              ] }),
+              /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
+                /* @__PURE__ */ (0, import_jsx_runtime.jsx)("b", { children: "Yours (WC GW19): " }),
+                wcNowV.actions[1]
+              ] })
+            ] }),
+            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "dim", children: "Expected points from the model, each week's best eleven with its captain, hits taken off. Both columns play the Free Hit and the Bench Boost in their best December pair, searched as a pair; GW20 to GW38 is solved from where each leaves the squad after GW19, with the second set of chips and prices held at today's." })
+          ] })
+        ] }) : null,
         seasonV.ok ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { "data-testid": "plan-season", children: [
           /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "note", children: (function() {
             let sg = function(x) {

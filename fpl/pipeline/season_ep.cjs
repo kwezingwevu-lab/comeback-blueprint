@@ -24,7 +24,10 @@ const ROOT = path.resolve(__dirname, "..");
 function planKey(PLAN) {
   const T = (PLAN && PLAN.timing) || {};
   const wk = (pl) => (pl && Array.isArray(pl.weeks) ? pl.weeks.map((w) => [w.gw, w.chip || null, (w.squad || []).slice().sort((a, b) => a - b), w.bank, w.ftBefore, w.used]) : null);
-  return crypto.createHash("sha1").update(JSON.stringify([wk(PLAN && PLAN.plan), wk(T.latest), wk(T.now), wk(T.never)])).digest("hex").slice(0, 16);
+  // E-220: the Wildcard 1 now path joins the digest only when the plan file carries it, so a block without it keeps its key
+  const parts = [wk(PLAN && PLAN.plan), wk(T.latest), wk(T.now), wk(T.never)];
+  if (T.nowFh) parts.push(wk(T.nowFh));
+  return crypto.createHash("sha1").update(JSON.stringify(parts)).digest("hex").slice(0, 16);
 }
 module.exports = { planKey };
 
@@ -65,6 +68,11 @@ if (require.main === module) {
     never: endState(T.never, "no first wildcard before GW" + (cEnd + 1)),
   };
   Object.keys(paths).forEach((k) => { if (!paths[k]) refuse("the plan file has no '" + k + "' path"); });
+  // E-220: Wildcard 1 now with the free hit and bench boost in their best December pair, beside the plan of record (optional)
+  if (T.nowFh) {
+    const nf = endState(T.nowFh, "Wildcard 1 GW" + T.nowFh.wcGw + " (now), free hit GW" + T.nowFh.fhGw + (T.nowFh.bbGw ? ", bench boost GW" + T.nowFh.bbGw : ""));
+    if (nf) paths.nowfh = nf;
+  }
   const sell = Object.assign({}, input.classic.sell);
   const out = { hash: input.hash, planKey: planKey(PLAN), at: PLAN.at, from: cEnd + 1, to: last, gws, ep, sell, maxFt, clubLimit: DATA.rules.clubLimit,
     usedBefore: (DATA.classic.chipsUsed || []).filter((c) => c.gw <= cEnd).map((c) => c.name), paths };

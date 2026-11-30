@@ -35,7 +35,7 @@ if S.get("hash") != B.get("hash"):
 GWS = S["gws"]; WINDOWS = [GWS[i:i + 8] for i in range(0, len(GWS), 8)]
 P = {p["id"]: p for p in B["players"]}
 own0 = set(B["classic"]["squad"])
-PATHS = [k for k in ("plan", "latest", "solver", "never") if k in S["paths"]]
+PATHS = [k for k in ("plan", "latest", "solver", "never", "nowfh") if k in S["paths"]]   # nowfh: Wildcard 1 now with the free hit (E-220), when the plan file carries it
 
 SOLVE_PY = ("import json, os, solve\n"
             "a = json.load(open(os.environ['SEASON_ARGS']))\n"
@@ -94,7 +94,7 @@ def run_path(key, tmp):
             "proven": not bad, "windows": wins, "chipsPlayed": st["chipsPlayed"], "gw19": {"bank": st["bank"], "ft": st["ft"]}}
 
 with tempfile.TemporaryDirectory(prefix="season-") as tmp:
-    with cf.ThreadPoolExecutor(max_workers=len(PATHS)) as ex:
+    with cf.ThreadPoolExecutor(max_workers=min(len(PATHS), max(1, (os.cpu_count() or 2)))) as ex:
         futs = {k: ex.submit(run_path, k, tmp) for k in PATHS}
         res = {k: f.result() for k, f in futs.items()}
 for k, r in res.items():
@@ -105,10 +105,15 @@ d = lambda a, b: {"window": round(res[a]["window"] - res[b]["window"], 2), "rest
 delta = {"plan_vs_solver": d("plan", "solver"), "plan_vs_never": d("plan", "never")}
 if "latest" in res:
     delta.update({"wc_timing": d("latest", "solver"), "wc_vs_none": d("latest", "never"), "freehit": d("plan", "latest")})
+# E-220: the manager's juxtaposition, like for like with the free hit and bench boost in their best December pair in both:
+# the plan of record (Wildcard 1 GW19) against Wildcard 1 now; and the free hit's worth on the Wildcard 1 now plan
+if "nowfh" in res:
+    delta.update({"wc_timing_fh": d("plan", "nowfh"), "freehit_now": d("nowfh", "solver")})
 out = {"hash": S["hash"], "planKey": S.get("planKey"), "from": S["from"], "to": S["to"], "windows": [[w[0], w[-1]] for w in WINDOWS], "paths": res,
        "delta": delta,
        "proven": all(r["proven"] for r in res.values()), "tl": TL, "gap": GAP}
 json.dump(out, open(OUT, "w"))
 print("season to GW%d: plan %+.2f against the solver's own best, %+.2f against no first wildcard" % (S["to"], delta["plan_vs_solver"]["season"], delta["plan_vs_never"]["season"]) +
       ((" · like for like (free hit held): Wildcard 1 GW19 %+.2f against the solver's, %+.2f against none; the free hit %+.2f" % (delta["wc_timing"]["season"], delta["wc_vs_none"]["season"], delta["freehit"]["season"])) if "wc_timing" in delta else "") +
+      ((" · like for like (the free hit and bench boost in both): Wildcard 1 GW19 %+.2f against Wildcard 1 now (%+.2f to GW%d, %+.2f after); the free hit on the now plan %+.2f" % (delta["wc_timing_fh"]["season"], delta["wc_timing_fh"]["window"], S["from"] - 1, delta["wc_timing_fh"]["rest"], delta["freehit_now"]["season"])) if "wc_timing_fh" in delta else "") +
       " · written to %s" % OUT, flush=True)

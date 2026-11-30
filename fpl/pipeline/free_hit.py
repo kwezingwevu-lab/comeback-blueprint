@@ -37,7 +37,15 @@ with the plan it was built on). Three solves run at a time. A pinned pair that c
 incomplete; qa/plan_legality.cjs then goes red.
 
 It refuses, naming why, when the timing file was solved on other data, has no "latest" plan, the month has no week in
-which the free hit may be played, or a re-solve after the free hit does not come back proven within the gap."""
+which the free hit may be played, or a re-solve after the free hit does not come back proven within the gap.
+
+Wildcard 1 now (FH_BASE=now; the manager's ask of 30 Nov 2026: "a clear comparison between taking the WC 1 now or before
+GW19 deadline", ERRORS.md E-220). The same search built on timing.now, the solver's own best with Wildcard 1 in the first
+week of the window, instead of timing.latest: the GW13 wildcard week is the kept prefix, every re-solve after it has the
+wildcard spent (so latest_wildcard.py is not run), and the pinned bench-boost bases are the weeks after the wildcard solved
+again from the squad it builds. It writes timing.freehitNow and never touches timing.freehit, so the plan of record's
+search is unchanged. It refuses when timing.now plays its wildcard anywhere but the first week (that would not be "now").
+The base comes in through the environment, because solve.ARGS reads a leading number on the command line as its time limit."""
 import json, os, subprocess, sys, tempfile, hashlib
 import concurrent.futures as cf
 import solve
@@ -55,9 +63,13 @@ if not os.path.exists(path):
 T = json.load(open(path))
 if T.get("hash") != solve.IN.get("hash"):
     sys.exit("the timing file at %s was solved on other data (hash %s vs %s)" % (path, T.get("hash"), solve.IN.get("hash")))
-LT = T.get("latest")
+BASE = os.environ.get("FH_BASE", "latest")
+if BASE not in ("latest", "now"):
+    sys.exit("FH_BASE must be 'latest' (the plan of record, Wildcard 1 GW19) or 'now' (Wildcard 1 in the first week), not %r" % BASE)
+OUT_KEY = "freehit" if BASE == "latest" else "freehitNow"
+LT = T.get(BASE)
 if not (LT and LT.get("ok") and LT.get("weeks")):
-    sys.exit("the timing file has no 'latest' plan (the GW19 wildcard plan) to build on — run latest_wildcard.py first")
+    sys.exit("the timing file has no '%s' plan to build on — run %s first" % (BASE, "latest_wildcard.py" if BASE == "latest" else "chip_timing and solve_scenario.py now"))
 C = solve.IN["classic"]; P = solve.P; GWS = solve.GWS
 if not C["chips"].get("freehit"):
     sys.exit("the free hit is already played; nothing to place")
@@ -71,7 +83,12 @@ phases = [x for x in (json.load(open(data_path)).get("gw") or {}).get("phases") 
 month = next((x for x in phases if x["start"] <= W[0] <= x["stop"]), None)
 if not month:
     sys.exit("the data carries no FPL month for GW%d (gw.phases)" % W[0])
-wc_gw = LT.get("wcGw")
+wc_gw = LT.get("wcGw") if BASE == "latest" else next((w["gw"] for w in weeks if w.get("chip") == "wildcard"), None)
+if BASE == "now":
+    if wc_gw != W[0]:
+        sys.exit("FH_BASE=now: the solver's own best plays Wildcard 1 in GW%s, not in GW%d, so it is not 'now'" % (wc_gw, W[0]))
+    if not (isinstance(LT.get("gap"), (int, float)) and LT["gap"] < GAP_MAX):
+        sys.exit("FH_BASE=now: timing.now is not proven (gap %s)" % LT.get("gap"))
 # the manager's own weeks (pipeline/fixed_week.cjs, E-186, E-195) are his: a free hit is never built on one (the 30 Nov review)
 fx = LT.get("fixedWeek") or T.get("fixedWeek") or None
 fixed = set(range(fx["gw"], (fx.get("lastGw") or fx["gw"]) + 1)) if isinstance(fx, dict) and isinstance(fx.get("gw"), int) else set()
@@ -102,14 +119,20 @@ PIN_PY = ("import json, os, solve\n"
           "t = json.load(open(solve.ARGS.timing)); t['never'] = {k: r[k] for k in solve.TIMING_KEYS if k in r}; solve.dump(t, solve.ARGS.timing)\n"
           "print('bench boost pinned to GW%%d:' %% b, r.get('status'), r.get('secs'), r.get('gap'), r.get('total'), flush=True)\n") % (TL, GAP)
 
-def solve_window(fin, ftim, pin):
+def solve_window(fin, ftim, pin, wc_spent=False):
     """The 'never' case on the input at `fin` (the bench boost free, or pinned to week `pin`), then its GW19 wildcard.
+    With the wildcard already spent (FH_BASE=now) the never plan is the plan: latest_wildcard.py is not run.
     Returns (never, latest, log) from the timing file at `ftim`."""
     env = dict(os.environ, SOLVER_IN=fin, SOLVER_TIMING=ftim)
+    env.pop("FH_BASE", None)
     if pin is None:
         o1 = run(["solve_scenario.py", "never", str(TL), "--gap", str(GAP)], env)
     else:
         o1 = run(["-c", PIN_PY], dict(env, FH_PIN_BB=str(pin)))
+    if wc_spent:
+        ST = json.load(open(ftim))
+        nv = ST.get("never") or {}
+        return nv, nv, (o1.stdout + o1.stderr).strip()[-400:]
     o2 = run(["latest_wildcard.py"], env)
     ST = json.load(open(ftim))
     return ST.get("never") or {}, ST.get("latest") or {}, (o1.stdout + o1.stderr + o2.stdout + o2.stderr).strip()[-400:]
@@ -147,12 +170,13 @@ def suffix(g, fw, pin, tmp, tag):
         for p in SH["players"]:
             p["ep"] = [-99.0] * len(p["ep"][k:]) if p["id"] in sold else p["ep"][k:]
         SH["classic"]["squad"] = fw["sq0"]; SH["classic"]["sell"] = {str(i): sellv(i) for i in fw["sq0"]}; SH["classic"]["bank"] = fw["bank0"]; SH["classic"]["ft"] = fw["ft"]
-        SH["classic"]["chips"] = dict(C["chips"], bboost=bool(C["chips"]["bboost"]) and "bboost" not in played, **{"3xc": bool(C["chips"]["3xc"]) and "3xc" not in played}, freehit=False)
+        SH["classic"]["chips"] = dict(C["chips"], bboost=bool(C["chips"]["bboost"]) and "bboost" not in played, **{"3xc": bool(C["chips"]["3xc"]) and "3xc" not in played}, freehit=False,
+                                      wildcard=bool(C["chips"].get("wildcard")) and "wildcard" not in played)
         SH["hash"] = "freehit-" + hashlib.sha1((solve.IN["hash"] + ":" + tag).encode()).hexdigest()[:12]
         fin, ftim = os.path.join(tmp, "in_%s.json" % tag), os.path.join(tmp, "timing_%s.json" % tag)
         json.dump(SH, open(fin, "w")); json.dump({"hash": SH["hash"]}, open(ftim, "w"))
         use_pin = pin if (pin is not None and pin > g and SH["classic"]["chips"]["bboost"]) else None
-        nv, lt, log = solve_window(fin, ftim, use_pin)
+        nv, lt, log = solve_window(fin, ftim, use_pin, wc_spent="wildcard" in played)
         if not (nv.get("ok") and lt.get("weeks")):
             return {"ok": False, "why": "the re-solve after the free hit failed: " + log}
         if not proven(nv):
@@ -173,7 +197,8 @@ sig = lambda ws: [[w["gw"], w.get("chip"), list(w["squad"])] for w in ws]
 # The bases: the GW19 wildcard plan of record (the bench boost where the solver put it), and, with the bench boost in hand,
 # the same plan with the bench boost pinned to each open week of the month (E-211, the manager's rule: both chips in the
 # week that maximises points, searched together, not one after the other).
-bases = [{"key": "latest", "pin": None, "weeks": weeks, "proof": {"status": (T.get("never") or {}).get("status"), "gap": (T.get("never") or {}).get("gap")}}]
+_bp = (T.get("never") or {}) if BASE == "latest" else LT
+bases = [{"key": BASE, "pin": None, "weeks": weeks, "proof": {"status": _bp.get("status"), "gap": _bp.get("gap")}}]
 # The joint search runs only where pinning means what it says (the 30 Nov review of E-211): with the bench boost in hand; with no
 # week fixed by the manager (the pinned plans are solved on the unshifted input and cannot hold his own weeks); with the triple
 # captain spent (no_chip closes every chip outside b, so an unspent triple captain would be confined to b too); and with at
@@ -185,10 +210,33 @@ pin_skip = ("the bench boost is already played" if not C["chips"].get("bboost") 
 pins = [] if pin_skip else list(cands_gw)
 results = []
 with tempfile.TemporaryDirectory(prefix="freehit-") as tmp:
+    def shifted_after_wc(tag):
+        """FH_BASE=now: the input shifted to the week after the wildcard week, from the fifteen, bank and free transfers that
+        week leaves, the wildcard and the free hit spent or held out, anyone sold in it priced out (the model's no-rebuy rule)."""
+        w0, w1 = weeks[0], weeks[1]
+        SH = json.loads(json.dumps(solve.IN)); k = 1
+        SH["next"] = GWS[k]; SH["gws"] = GWS[k:]
+        sold = set(w0["out"])
+        for p in SH["players"]:
+            p["ep"] = [-99.0] * len(p["ep"][k:]) if p["id"] in sold else p["ep"][k:]
+        sq0 = list(w0["squad"])
+        SH["classic"]["squad"] = sq0; SH["classic"]["sell"] = {str(i): sellv(i) for i in sq0}; SH["classic"]["bank"] = w0["bank"]; SH["classic"]["ft"] = w1["ftBefore"]
+        SH["classic"]["chips"] = dict(C["chips"], wildcard=False, freehit=False)
+        SH["hash"] = "wcnow-" + hashlib.sha1((solve.IN["hash"] + ":" + tag).encode()).hexdigest()[:12]
+        fin = os.path.join(tmp, "in_%s.json" % tag)
+        json.dump(SH, open(fin, "w"))
+        return fin, SH["hash"]
     def base_job(b):
         ftim = os.path.join(tmp, "timing_base_%d.json" % b)
-        json.dump({"hash": solve.IN["hash"]}, open(ftim, "w"))
-        nv, lt, log = solve_window(os.path.abspath(solve.ARGS.inp), ftim, b)   # absolute: the child runs in pipeline/
+        if BASE == "now":
+            fin, h = shifted_after_wc("base_%d" % b)
+            json.dump({"hash": h}, open(ftim, "w"))
+            nv, lt, log = solve_window(fin, ftim, b, wc_spent=True)
+            if nv.get("ok") and nv.get("weeks"):
+                lt = dict(nv, weeks=[dict(weeks[0])] + [dict(w) for w in nv["weeks"]], total=round(weeks[0]["epNet"] + sum(w["epNet"] for w in nv["weeks"]), 2))
+        else:
+            json.dump({"hash": solve.IN["hash"]}, open(ftim, "w"))
+            nv, lt, log = solve_window(os.path.abspath(solve.ARGS.inp), ftim, b)   # absolute: the child runs in pipeline/
         if not (nv.get("ok") and lt.get("weeks") and proven(nv)):
             return {"key": "bb GW%d" % b, "pin": b, "ok": False, "why": "the plan with the bench boost pinned to GW%d is not proven: %s" % (b, log)}
         if [w["gw"] for w in lt["weeks"]] != W:
@@ -223,27 +271,27 @@ with tempfile.TemporaryDirectory(prefix="freehit-") as tmp:
         results = list(ex.map(pair_job, jobs))
 for r in results:
     print("free hit GW%d on %s:" % (r["gw"], r["base"]), ("total %.2f · %s %.2f · bench boost GW%s · re-solve %s gap %s" % (r["total"], month["name"], r["month"], r["bbGw"], r["proof"]["status"], r["proof"]["gap"])) if r["ok"] else "refused: " + r["why"], flush=True)
-free = [r for r in results if r["base"] == "latest"]
+free = [r for r in results if r["base"] == BASE]
 bad = [r for r in free if not r["ok"]]
 if bad:
-    sys.exit("free hit: %d week(s) could not be built on the GW19 wildcard plan, so the choice would not be proven over the whole month: %s" % (len(bad), "; ".join("GW%d %s" % (r["gw"], r["why"]) for r in bad)))
+    sys.exit("free hit: %d week(s) could not be built on the %s plan, so the choice would not be proven over the whole month: %s" % (len(bad), "GW19 wildcard" if BASE == "latest" else "Wildcard 1 now", "; ".join("GW%d %s" % (r["gw"], r["why"]) for r in bad)))
 ok = [r for r in results if r["ok"]]
-rank = lambda r: (r["total"], r["month"], -r["gw"], r["base"] == "latest")   # ties: the earlier free-hit week, then the unpinned plan
+rank = lambda r: (r["total"], r["month"], -r["gw"], r["base"] == BASE)   # ties: the earlier free-hit week, then the unpinned plan
 best = max(ok, key=rank)
-mbest = max(ok, key=lambda r: (r["month"], r["total"], -r["gw"], r["base"] == "latest"))
+mbest = max(ok, key=lambda r: (r["month"], r["total"], -r["gw"], r["base"] == BASE))
 per_week = [max([r for r in ok if r["gw"] == g], key=rank) for g in cands_gw]
 base_total = round(sum(w["epNet"] for w in weeks), 2); base_month = round(sum(w["epNet"] for w in weeks if month["start"] <= w["gw"] <= month["stop"]), 2)
 bb_gw = best["bbGw"]; bb_in_month = bb_gw is None or (month["start"] <= bb_gw <= month["stop"])
 failed = [r for r in results if not r["ok"]] + [{"gw": None, "base": b["key"], "why": b["why"]} for b in bad_bases]
 distinct = len({(r["gw"], r["bbGw"]) for r in ok})   # pairs of weeks: a plan-of-record row repeats a pinned one
-note = ("free hit GW%d (the best week of %s: %.2f to GW%d, %+.2f on holding it, which is worth nothing once set one ends at GW%d)" %
+note = (("" if BASE == "latest" else "Wildcard 1 GW%d (now), then " % wc_gw) + "free hit GW%d (the best week of %s: %.2f to GW%d, %+.2f on holding it, which is worth nothing once set one ends at GW%d)" %
         (best["gw"], month["name"], best["total"], W[-1], best["total"] - base_total, solve.SET1_LAST))
 if bb_gw is not None:
     note += "; bench boost GW%d%s" % (bb_gw, "" if bb_in_month else " (outside %s: no %s week was better)" % (month["name"], month["name"]))
 note += ("; the two weeks searched together over %d pairs of weeks (%d plans built%s)" % (distinct, len(ok), "" if not failed else ", %d not built" % len(failed))) if pins else "; the bench boost was not searched with it: %s" % pin_skip
 if (mbest["gw"], mbest["bbGw"]) != (best["gw"], best["bbGw"]):
     note += "; %s alone scores most with the free hit in GW%d and the bench boost in GW%s (%.2f against %.2f)" % (month["name"], mbest["gw"], mbest["bbGw"], mbest["month"], best["month"])
-out = {"ok": True, "constructed": True, "month": {"id": month["id"], "name": month["name"], "start": month["start"], "stop": month["stop"]},
+out = {"ok": True, "constructed": True, "baseKey": BASE, "wcGw": wc_gw, "month": {"id": month["id"], "name": month["name"], "start": month["start"], "stop": month["stop"]},
        "base": {"total": base_total, "month": base_month, "weeks": sig(weeks)},   # the GW19 wildcard plan it was built on, for plan.cjs's fold check
        "fixed": sorted(fixed),
        "best": {"ok": True, "constructed": True, "from": best["base"], "fhGw": best["gw"], "wcGw": wc_gw, "total": best["total"], "month": best["month"],
@@ -258,6 +306,6 @@ out = {"ok": True, "constructed": True, "month": {"id": month["id"], "name": mon
 T = json.load(open(path))
 if T.get("hash") != solve.IN.get("hash"):
     sys.exit("the timing file changed to other data while this ran")
-T["freehit"] = out
+T[OUT_KEY] = out
 solve.dump(T, path)
-print("free hit: " + note + " · written to " + path, flush=True)
+print(("free hit: " if BASE == "latest" else "free hit on Wildcard 1 now: ") + note + " · written to " + path + " (" + OUT_KEY + ")", flush=True)

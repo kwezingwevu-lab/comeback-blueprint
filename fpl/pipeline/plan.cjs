@@ -174,6 +174,39 @@ function main() {
           timingNote += "; free hit folded (GW" + fhW.gw + ", built from " + (b.from || "latest") + ", " + (f.pinned === true ? f.pairsDistinct + " pairs of weeks" : "bench boost not searched with it: " + (f.pinSkip || "no reason given")) + ")";
         } else timingNote += "; free hit left out (" + why + ")";
       }
+      /* E-220 (30 Nov 2026, the manager's ask: "a clear comparison between taking the WC 1 now or before GW19 deadline"):
+         Wildcard 1 now with the free hit and bench boost in their best December pair (pipeline/free_hit.py, FH_BASE=now),
+         built on this timing file's own timing.now (the solver's own best, the wildcard in the first week). Folded as
+         timing.nowFh only when: it plays one wildcard, in that first week, on the solver's own wildcard fifteen; its weeks
+         before the free hit are the plan it was built on; the base it records is this file's timing.now; the free hit falls
+         in the month; every re-solve is proven under 0.01. It sits beside the plan of record for the juxtaposition and
+         never becomes the plan of record (E-179: the choice is the manager's). Optional. */
+      if (st.freehitNow && st.now && Array.isArray(st.now.weeks) && st.now.weeks.length) {
+        const f = st.freehitNow, b = f.best, N = st.now, g1 = N.weeks[0].gw;
+        const fhW = b && Array.isArray(b.weeks) ? b.weeks.find((w) => w.chip === "freehit") : null;
+        const wcs = b && Array.isArray(b.weeks) ? b.weeks.filter((w) => w.chip === "wildcard") : [];
+        const pinned = !!(b && b.from && b.from !== "now");
+        const nowSig = N.weeks.map((w) => [w.gw, w.chip || null, w.squad]);
+        const ref = pinned ? (Array.isArray(b.baseWeeks) ? b.baseWeeks : null) : nowSig;
+        const why = !(f.ok && b && b.ok && b.constructed === true && fhW) ? "no free-hit plan"
+          : !(b.weeks.length === N.weeks.length && b.weeks.every((w, i) => w.gw === N.weeks[i].gw)) ? "other weeks than timing.now's"
+          : !(N.weeks[0].chip === "wildcard" && wcs.length === 1 && wcs[0].gw === g1) ? "it does not play Wildcard 1 once, in GW" + g1
+          : JSON.stringify(b.weeks[0].squad) !== JSON.stringify(N.weeks[0].squad) ? "its wildcard fifteen is not the solver's own"
+          : !(ref && ref.length === N.weeks.length && b.weeks.filter((w) => w.gw < fhW.gw).every((w, i) => JSON.stringify(w.squad) === JSON.stringify(ref[i][2]) && (w.chip || null) === (ref[i][1] || null))) ? "its weeks before the free hit are not the plan it was built on" + (pinned ? " (" + b.from + ")" : " (timing.now)")
+          : !(f.base && Math.abs(f.base.total - N.total) < 0.005 && JSON.stringify(f.base.weeks) === JSON.stringify(nowSig)) ? "it was built on another timing.now than this file's (re-run FH_BASE=now free_hit.py after the scenarios)"
+          : !(f.month && fhW.gw >= f.month.start && fhW.gw <= f.month.stop) ? "the free hit falls outside the month it was built for"
+          : !(b.proof && typeof b.proof.gap === "number" && b.proof.gap < 0.01) ? "the re-solve after the free hit is not proven"
+          : pinned && !(b.baseProof && typeof b.baseProof.gap === "number" && b.baseProof.gap < 0.01) ? "the plan with the " + b.from + " it was built on is not proven"
+          : !(typeof N.gap === "number" && N.gap < 0.01) ? "timing.now itself is not proven"
+          : null;
+        if (!why) {
+          timing.nowFh = Object.assign(slim(Object.assign({}, b, { obj: null, secs: b.proof.secs, gap: Math.max(b.proof.gap, pinned && b.baseProof ? b.baseProof.gap : 0, N.gap), params: b.proof.params })), {
+            constructed: true, wcGw: g1, fhGw: fhW.gw, bbGw: b.bbGw == null ? null : b.bbGw, month: f.month, monthPts: b.month, proof: b.proof, from: b.from || "now", pin: b.pin == null ? null : b.pin,
+            baseProof: b.baseProof || null, base: f.base, cands: f.cands, pairs: Array.isArray(f.pairs) ? f.pairs : [], pairsComplete: f.pairsComplete === true,
+            pinned: f.pinned === true, pairsDistinct: Number.isInteger(f.pairsDistinct) ? f.pairsDistinct : 0, note: f.note });
+          timingNote += "; Wildcard 1 now with the free hit folded as timing.nowFh (WC GW" + g1 + ", FH GW" + fhW.gw + ", BB GW" + b.bbGw + ", " + b.total + ")";
+        } else timingNote += "; Wildcard 1 now with the free hit left out (" + why + ")";
+      }
     } else timingNote = st.hash === nowHash ? "incomplete (needs now, later and never)" : "stale (hash " + st.hash + ")";
   }
 

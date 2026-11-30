@@ -7567,7 +7567,7 @@ function decemberView(mc) {
    rest of the season solved by solve.classic from where each path leaves the squad after GW19). Shown only when PRE
    carries it for this plan (precompute.cjs folds it only on a matching hash). */
 function seasonView(mc) {
-  const out = { ok: false, to: 38, rows: [], solverGw: null, vsSolver: null, vsNever: null, wc: null, wcNone: null, fh: null, after: "", proven: false };
+  const out = { ok: false, to: 38, rows: [], solverGw: null, vsSolver: null, vsNever: null, wc: null, wcNone: null, fh: null, wcFh: null, fhNow: null, after: "", proven: false };
   try {
     const isO = function (v) { return !!v && typeof v === "object" && !Array.isArray(v); };
     const fin = function (x) { return typeof x === "number" && isFinite(x); };
@@ -7579,8 +7579,9 @@ function seasonView(mc) {
     // the review of 30 Nov 2026: the wildcard question is answered between paths that all hold the free hit; the plan's own
     // free hit and bench boost are said apart
     const lab = { latest: "Wildcard 1 in GW19, Free Hit held", solver: "Wildcard 1 in GW" + (out.solverGw || "?") + " (the solver's week), Free Hit held",
-      never: "No first wildcard, Free Hit held", plan: "Your plan: Free Hit and Bench Boost in December, Wildcard 1 in GW19" };
-    ["latest", "solver", "never", "plan"].forEach(function (k) {
+      never: "No first wildcard, Free Hit held", plan: "Your plan: Free Hit and Bench Boost in December, Wildcard 1 in GW19",
+      nowfh: "Wildcard 1 now: " + (isO(S.paths.nowfh) && typeof S.paths.nowfh.label === "string" ? S.paths.nowfh.label : "") };
+    ["latest", "solver", "never", "plan", "nowfh"].forEach(function (k) {
       const p = S.paths[k];
       if (!isO(p) || !fin(p.window) || !fin(p.rest) || !fin(p.season)) return;
       out.rows.push({ k: k, label: lab[k], window: p.window, rest: p.rest, season: p.season, tol: fin(p.tol) ? p.tol : 0,
@@ -7593,8 +7594,69 @@ function seasonView(mc) {
       const tl = out.rows.filter(function (r) { return r.k === "latest" || r.k === "solver"; }).reduce(function (a, r) { return a + r.tol; }, 0);
       out.after = Math.abs(out.wc.rest) <= tl ? "level after GW19 within the solves' proofs" : (out.wc.rest >= 0 ? "+" : "−") + Math.abs(out.wc.rest).toFixed(1) + " after GW19";
     }
+    out.wcFh = dl("wc_timing_fh"); out.fhNow = dl("freehit_now");
     out.proven = S.proven === true;
-    out.ok = !!out.wc && !!out.wcNone && !!out.fh && out.rows.length === 4;
+    out.ok = !!out.wc && !!out.wcNone && !!out.fh && out.rows.length >= 4;
+  } catch (e) { out.ok = false; }
+  return out;
+}
+
+/* E-220 (30 Nov 2026, the manager's ask: "a clear comparison between taking the WC 1 now or before GW19 deadline", the
+   objective being the most points by GW38, every week, every month and the season). Two columns, like for like (the free
+   hit and bench boost in their best December pair in both): the plan of record, Wildcard 1 in GW19 (PLAN.plan), and
+   Wildcard 1 now (PLAN.timing.nowFh, built by free_hit.py on the solver's own wildcard week). Each gameweek to GW19 with
+   its chip, the month, to GW19, GW20 to GW38 (pipeline/season.py, from where each leaves the squad) and the season; this
+   week's action under each; one verdict against the two solves' proofs. The choice is the manager's (E-179). It reads "now"
+   only when the wildcard week is the app's next deadline. */
+function wcNowView(mc, ctx) {
+  const out = { ok: false, note: "", wcGw: null, fhGw: null, bbGw: null, rows: [], month: null, toGw: null, cols: [], verdict: "", tol: 0, d: null, actions: [], due: "" };
+  try {
+    const isO = function (v) { return !!v && typeof v === "object" && !Array.isArray(v); };
+    const fin = function (x) { return typeof x === "number" && isFinite(x); };
+    if (!isO(mc) || !isO(mc.PLAN) || !isO(mc.PRE) || !isO(mc.MC) || mc.PRE.hash !== mc.PLAN.hash) return out;
+    const PL = mc.PLAN, T = isO(PL.timing) ? PL.timing : {}, A = PL.plan, B = T.nowFh;
+    if (!isO(A) || !Array.isArray(A.weeks) || !isO(B) || !Array.isArray(B.weeks) || A.weeks.length !== B.weeks.length || !A.weeks.every(function (w, i) { return B.weeks[i] && B.weeks[i].gw === w.gw; })) return out;
+    const next = Number(mc.MC.gw && mc.MC.gw.next);
+    if (!fin(B.wcGw) || B.wcGw !== next) { out.note = "Wildcard 1 now is worked out for GW" + B.wcGw + " and the app's next deadline is GW" + next + ", so it is not shown."; return out; }
+    const S = isO(mc.PRE.season) && isO(mc.PRE.season.paths) ? mc.PRE.season : null, sa = S ? S.paths.plan : null, sb = S ? S.paths.nowfh : null;
+    const ch = function (w) { return ({ wildcard: "WC", freehit: "FH", bboost: "BB", "3xc": "TC" })[w.chip] || ""; };
+    out.wcGw = B.wcGw; out.fhGw = B.fhGw; out.bbGw = B.bbGw;
+    out.rows = A.weeks.map(function (w, i) { const v = B.weeks[i]; return { gw: w.gw, a: w.epNet, b: v.epNet, ca: ch(w), cb: ch(v) }; });
+    const mo = isO(B.month) && fin(B.month.start) && fin(B.month.stop) ? B.month : null;
+    const sum = function (ws, lo, hi) { return ws.filter(function (w) { return w.gw >= lo && w.gw <= hi; }).reduce(function (s0, w) { return s0 + (fin(w.epNet) ? w.epNet : 0); }, 0); };
+    if (mo) out.month = { name: String(mo.name || "the month"), a: sum(A.weeks, mo.start, mo.stop), b: sum(B.weeks, mo.start, mo.stop), from: mo.start, to: Math.min(mo.stop, A.weeks[A.weeks.length - 1].gw) };
+    out.toGw = A.weeks[A.weeks.length - 1].gw;
+    const seasonOk = isO(sa) && isO(sb) && fin(sa.rest) && fin(sb.rest) && fin(sa.season) && fin(sb.season);
+    out.cols = [
+      { k: "nowfh", title: "Wildcard 1 GW" + B.wcGw + " (now)", window: B.total, rest: seasonOk ? sb.rest : null, season: seasonOk ? sb.season : null },
+      { k: "plan", title: "Wildcard 1 GW" + ((A.weeks.filter(function (w) { return w.chip === "wildcard"; })[0] || {}).gw || "?") + " (your plan)", window: A.total, rest: seasonOk ? sa.rest : null, season: seasonOk ? sa.season : null }];
+    out.tol = seasonOk ? (fin(sa.tol) ? sa.tol : 0) + (fin(sb.tol) ? sb.tol : 0) : 0;
+    const sg = function (x) { return (x >= 0 ? "+" : "−") + Math.abs(x).toFixed(1); };
+    // this week's action under each: the fifteen rebuilt, or the transfers
+    const nm = function (id) { return nameOf(ctx, id); };
+    const act = function (w, wc) {
+      const ins = Array.isArray(w.in) ? w.in : [], outs = Array.isArray(w.out) ? w.out : [];
+      const head = wc ? "Play Wildcard 1: " + ins.length + " new of the fifteen" : ins.length ? ins.length + (ins.length === 1 ? " transfer" : " transfers") : "No transfer";
+      // the best eleven and the bench in order (the manager's rule of 30 Nov: hyper-focus on the eleven and the bench order)
+      const xi = Array.isArray(w.xi) ? w.xi : [], bn = (Array.isArray(w.bench) ? w.bench : []), gk = w.gk2 != null ? [w.gk2] : [];
+      return head + (ins.length ? " (in " + ins.map(nm).join(", ") + "; out " + outs.map(nm).join(", ") + ")" : "") + ". Captain " + nm(w.cap) + ", vice " + nm(w.vice) + "." +
+        (xi.length === 11 ? " Eleven: " + xi.map(nm).join(", ") + ". Bench in order: " + gk.concat(bn).map(nm).join(", ") + "." : "");
+    };
+    // every planned week's eleven and bench order under each, for the reveal
+    out.xiWeeks = A.weeks.map(function (w, i) { const v = B.weeks[i], line = function (x) { return Array.isArray(x.xi) && x.xi.length === 11 ? "C " + nm(x.cap) + ", bench " + (x.gk2 != null ? [x.gk2] : []).concat(Array.isArray(x.bench) ? x.bench : []).map(nm).join(", ") : ""; };
+      return { gw: w.gw, b: line(v), a: line(w) }; });
+    out.actions = [act(B.weeks[0], B.weeks[0].chip === "wildcard"), act(A.weeks[0], A.weeks[0].chip === "wildcard")];
+    const dl = (mc.MC.gw.events || []).filter(function (e) { return isO(e) && Number(e.id) === next; })[0];
+    out.due = dl && typeof dl.dl === "string" ? sastDate(dl.dl) + " SAST" : "the GW" + next + " deadline";
+    if (seasonOk) {
+      out.d = sb.season - sa.season;
+      const w19 = B.total - A.total, after = sb.rest - sa.rest;
+      out.verdict = Math.abs(out.d) <= out.tol
+        ? "Level over the season within the solves' proofs (" + sg(out.d) + ", proofs about ±" + out.tol.toFixed(0) + "): Wildcard 1 now gives " + sg(w19) + " to GW" + out.toGw + " and " + sg(after) + " after."
+        : "Over the season Wildcard 1 now scores " + sg(out.d) + " against your plan: " + sg(w19) + " to GW" + out.toGw + ", " + sg(after) + " from GW" + (out.toGw + 1) + " to GW38.";
+      out.verdict += " Both play the Free Hit and Bench Boost in their best December weeks. Your call before " + out.due + ".";
+    } else out.verdict = "Wildcard 1 now gives " + sg(B.total - A.total) + " to GW" + out.toGw + "; the rest of the season is not solved in this build. Your call before " + out.due + ".";
+    out.ok = true;
   } catch (e) { out.ok = false; }
   return out;
 }
@@ -8755,6 +8817,7 @@ function TabPlan(props) {
   const sec = function (id) { return openOf(ui, "plan", id); };
   const rev = ui.reveals;
   const seasonV = sec("plan-solved") ? seasonView(mc) : { ok: false };
+  const wcNowV = sec("plan-solved") ? wcNowView(mc, ctx) : { ok: false };
   const tp = plan.tp || transferProtocol(null, ctx);
   const hidden = plan.kind === "live";
   const wc = sec("plan-wc") ? (plan.wc && plan.wc.ok ? plan.wc : wildcardSolver(ctx, {})) : null;
@@ -8811,6 +8874,31 @@ function TabPlan(props) {
                 );
               })}
             </div>
+            {wcNowV.ok ? (
+              <div data-testid="plan-wcnow">
+                <div className="panel-k">Wildcard 1 now or in GW19: the points, week by week and to GW38</div>
+                <div className="tbl" data-testid="plan-wcnow-table">
+                  <Row head cols="minmax(0,1fr) 64px 64px">
+                    <span>Expected points</span><span className="rt">{"WC GW" + wcNowV.wcGw + " (now)"}</span><span className="rt">WC GW19 (yours)</span>
+                  </Row>
+                  {wcNowV.month ? <Row cols="minmax(0,1fr) 64px 64px"><span>{wcNowV.month.name + ", GW" + wcNowV.month.from + "–" + wcNowV.month.to}</span><span className="rt">{wcNowV.month.b.toFixed(1)}</span><span className="rt">{wcNowV.month.a.toFixed(1)}</span></Row> : null}
+                  <Row cols="minmax(0,1fr) 64px 64px"><span>{"To GW" + wcNowV.toGw}</span><span className="rt">{wcNowV.cols[0].window.toFixed(1)}</span><span className="rt">{wcNowV.cols[1].window.toFixed(1)}</span></Row>
+                  {wcNowV.cols[0].rest !== null ? <Row cols="minmax(0,1fr) 64px 64px"><span>{"GW" + (wcNowV.toGw + 1) + "–38"}</span><span className="rt">{wcNowV.cols[0].rest.toFixed(1)}</span><span className="rt">{wcNowV.cols[1].rest.toFixed(1)}</span></Row> : null}
+                  {wcNowV.cols[0].season !== null ? <Row cols="minmax(0,1fr) 64px 64px"><span><b>Season, to GW38</b></span><span className="rt"><b>{wcNowV.cols[0].season.toFixed(1)}</b></span><span className="rt"><b>{wcNowV.cols[1].season.toFixed(1)}</b></span></Row> : null}
+                </div>
+                <div className="note" data-testid="plan-wcnow-verdict">{wcNowV.verdict}</div>
+                <Reveal id="plan-wcnow-weeks" label="Each gameweek, and this week's moves under each" open={!!rev["plan-wcnow-weeks"]} onToggle={on.rev}>
+                  <div className="tbl" data-testid="plan-wcnow-weeks">
+                    {wcNowV.rows.map(function (r) {
+                      return <Row key={"wcn-" + r.gw} cols="minmax(0,1fr) 64px 64px"><span>{"GW" + r.gw}</span><span className="rt">{r.b.toFixed(1) + (r.cb ? " " + r.cb : "")}</span><span className="rt">{r.a.toFixed(1) + (r.ca ? " " + r.ca : "")}</span></Row>;
+                    })}
+                  </div>
+                  <div className="dim" data-testid="plan-wcnow-bench">{(wcNowV.xiWeeks || []).map(function (r) { return "GW" + r.gw + ": now " + r.b + " · yours " + r.a; }).join(" | ")}</div>
+                  <div data-testid="plan-wcnow-action"><div><b>{"Now (WC GW" + wcNowV.wcGw + "): "}</b>{wcNowV.actions[0]}</div><div><b>{"Yours (WC GW19): "}</b>{wcNowV.actions[1]}</div></div>
+                  <div className="dim">Expected points from the model, each week's best eleven with its captain, hits taken off. Both columns play the Free Hit and the Bench Boost in their best December pair, searched as a pair; GW20 to GW38 is solved from where each leaves the squad after GW19, with the second set of chips and prices held at today's.</div>
+                </Reveal>
+              </div>
+            ) : null}
             {seasonV.ok ? (
               <div data-testid="plan-season">
                 <div className="note">{(function () { const sg = function (x) { return (x >= 0 ? "+" : "−") + Math.abs(x).toFixed(1); };

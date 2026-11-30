@@ -520,6 +520,62 @@ function latestVerdict(pf, data, eng) {
   if (lv) lv.forEach((c) => ok(c.name, c.ok, c.detail));
 }
 
+/* E-220 (30 Nov 2026): Wildcard 1 now with the free hit and bench boost in their best December pair (timing.nowFh, folded by
+   plan.cjs from free_hit.py's FH_BASE=now search), the juxtaposition beside the plan of record. Its rules: it replays legal
+   under the full rule replay; it plays one wildcard, in the first planned week, on timing.now's own wildcard fifteen; the
+   free hit and the bench boost fall in the month it was built for; its total is the sum of its weeks; the pair grid is built
+   on timing.now (base "now"), complete over every open week, every pair proven, and its total is the best pair's. One
+   function, so the checks and their mutations run the same code. */
+function nowFhVerdict(pf, data, eng) {
+  const T = pf.timing, F = T && T.nowFh, N = T && T.now;
+  if (!F) return null;
+  const out = [], first = Array.isArray(F.weeks) && F.weeks.length ? F.weeks[0].gw : null;
+  const wcs = (F.weeks || []).filter((w) => w.chip === "wildcard").map((w) => w.gw), fh = (F.weeks || []).filter((w) => w.chip === "freehit").map((w) => w.gw), bb = (F.weeks || []).filter((w) => w.chip === "bboost").map((w) => w.gw);
+  out.push({ name: "E-220: 'nowFh' plays exactly one wildcard, in the first planned week (GW" + first + "), on timing.now's own wildcard fifteen",
+    ok: wcs.length === 1 && wcs[0] === first && F.wcGw === first && !!N && Array.isArray(N.weeks) && N.weeks[0] && N.weeks[0].chip === "wildcard" && JSON.stringify(N.weeks[0].squad) === JSON.stringify(F.weeks[0].squad),
+    detail: "wildcard weeks " + wcs.join(",") + " · timing.now week 1 " + (N && N.weeks && N.weeks[0] ? N.weeks[0].chip : "none") });
+  const mo = F.month || {};
+  out.push({ name: "E-220: 'nowFh' plays the free hit and the bench boost once each, inside " + (mo.name || "the month") + " (GW" + mo.start + "–" + mo.stop + ")",
+    ok: fh.length === 1 && fh[0] >= mo.start && fh[0] <= mo.stop && fh[0] === F.fhGw && bb.length <= 1 && (bb.length === 0 || (bb[0] >= mo.start && bb[0] <= mo.stop)),
+    detail: "free hit " + fh.join(",") + " · bench boost " + bb.join(",") });
+  if (Array.isArray(F.weeks) && F.weeks.length) {
+    const R = checkPlan({ plan: F, freeHit: [], replay: null }, data, eng), bad = [];
+    R.weeks.forEach((w) => w.checks.filter((c) => !c.ok).forEach((c) => bad.push("GW" + w.gw + " " + c.name + ": " + c.detail)));
+    R.plan.filter((c) => !c.ok && !/^free-hit weeks|replay block/.test(c.name)).forEach((c) => bad.push(c.name + ": " + c.detail));
+    out.push({ name: "E-220: every week of 'nowFh' is legal under the full rule replay (" + F.weeks.length + " weeks: chips once, bank, free transfers, hits, the free-hit revert, points re-derived, no rebuy)", ok: bad.length === 0, detail: bad.slice(0, 3).join(" | ") });
+    const tot = Math.round(F.weeks.reduce((a, w) => a + (w.epNet || 0), 0) * 100) / 100;
+    out.push({ name: "E-220: the total of 'nowFh' is the sum of its weeks", ok: Math.abs(tot - F.total) < 0.011, detail: "weeks sum " + tot + " · total " + F.total });
+  } else out.push({ name: "E-220: 'nowFh' has weeks to replay", ok: false, detail: "none" });
+  const pairs = Array.isArray(F.pairs) ? F.pairs : [], open = Array.isArray(F.cands) ? F.cands.map((c) => c.gw) : [];
+  const missing = [];
+  open.forEach((t) => { if (!pairs.some((x) => x.ok && x.base === "now" && x.gw === t)) missing.push("free hit GW" + t + " on Wildcard 1 now"); });
+  if (F.pinned === true) open.forEach((b) => open.forEach((t) => { if (t !== b && !pairs.some((x) => x.ok && x.pin === b && x.gw === t)) missing.push("free hit GW" + t + " with the bench boost pinned to GW" + b); }));
+  const badP = pairs.filter((x) => !x.ok || !(typeof x.gap === "number" && x.gap < 0.01) || (x.baseGap != null && !(x.baseGap < 0.01)));
+  const top = pairs.filter((x) => x.ok).reduce((a, x) => (x.total > a ? x.total : a), -Infinity);
+  out.push({ name: "E-220: the Wildcard 1 now grid is built on timing.now, complete over every open week of the month, every pair proven, and 'nowFh' is the best pair",
+    ok: open.length > 0 && !missing.length && !badP.length && F.pairsComplete !== false && Math.abs(F.total - top) < 1e-6 && !!F.base && !!N && Math.abs(F.base.total - N.total) < 0.005,
+    detail: missing.length ? missing.length + " missing: " + missing.slice(0, 2).join("; ") : badP.length ? badP.length + " not proven" : "best " + top + " · nowFh " + F.total + " · base " + (F.base && F.base.total) + " vs now " + (N && N.total) });
+  return out;
+}
+{
+  const nv = nowFhVerdict(PF, DATA, M);
+  if (nv) {
+    nv.forEach((c) => ok(c.name, c.ok, c.detail));
+    const red = (pf) => nowFhVerdict(pf, DATA, M).filter((c) => !c.ok).map((c) => c.name.slice(0, 60));
+    const m1 = JSON.parse(JSON.stringify(PF)); const w19 = m1.timing.nowFh.weeks[m1.timing.nowFh.weeks.length - 1]; w19.chip = "wildcard";
+    ok("E-220 mutation: a second wildcard in 'nowFh' goes red", red(m1).length > 0, red(m1).join("; "));
+    const m2 = JSON.parse(JSON.stringify(PF)); m2.timing.nowFh.pairs.push(Object.assign({}, m2.timing.nowFh.pairs.find((x) => x.ok), { total: PF.timing.nowFh.total + 1 }));
+    ok("E-220 mutation: a pair better than 'nowFh' goes red", red(m2).length > 0, red(m2).join("; "));
+    const m3 = JSON.parse(JSON.stringify(PF)); m3.timing.nowFh.weeks[0].squad = m3.timing.nowFh.weeks[0].squad.slice().reverse().slice(1).concat([m3.timing.nowFh.weeks[0].squad[0]]);
+    m3.timing.nowFh.weeks[0].squad[0] = (PF.timing.nowFh.weeks[1].out || [])[0] || m3.timing.nowFh.weeks[0].squad[0] + 100000;
+    ok("E-220 mutation: a wildcard fifteen that is not timing.now's goes red", red(m3).length > 0, red(m3).join("; "));
+    const m4 = JSON.parse(JSON.stringify(PF)); m4.timing.nowFh.total += 2;
+    ok("E-220 mutation: a total that is not the sum of its weeks goes red", red(m4).length > 0, red(m4).join("; "));
+    const m5 = JSON.parse(JSON.stringify(PF)); const i5 = m5.timing.nowFh.pairs.findIndex((x) => x.base === "now"); if (i5 >= 0) m5.timing.nowFh.pairs.splice(i5, 1);
+    ok("E-220 mutation: a grid missing a free-hit week on Wildcard 1 now goes red", i5 >= 0 && red(m5).length > 0, red(m5).join("; "));
+  } else ok("E-220: the plan file carries no 'nowFh' (Wildcard 1 now was not built for this data); nothing to check", true, "absent");
+}
+
 /* the Draft roster (C5), a separate game: nothing here touches a Classic number */
 if (PF.draft && PF.draft.ok) {
   const dr = PF.draft, r0 = new Set(M.draftRoster().map((p) => p.id)), pool = new Set(M.waiverPool().map((p) => p.id)), c = { 1: 0, 2: 0, 3: 0, 4: 0 };
