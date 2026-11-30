@@ -21,6 +21,10 @@
    analytically, from data/certainty_cal.json; players common to both options cancel. GW20-38 exist only as solved totals
    (PRE.season), so the -season entries add them as a stated normal approximation ("normal-rest").
 
+   NEAR A LINE. A chance within two Monte Carlo SEs of a word's threshold or of the edge of the record (maxTested) is
+   drawn again for its two options at four times the draws, and says so; if it is still that close, it says that too.
+   FLAGS. "bench-weight-0" marks an entry whose two sides differ on the bench (weight 0 in the model-error term).
+
    BUDGET. The whole stage is meant to finish well inside 60 s. Past 30 s the remaining decisions draw 5,000 times and say so;
    past 45 s they stop with ok false and why "time".
 
@@ -121,38 +125,65 @@ function build(opts) {
   };
   const nm = (id) => (P[id] ? P[id].n : String(id));
 
-  /* One family: sides[g][name] per week; one engine call per week. Returns { n, S: {g: {name: Float64Array}} } or why. */
-  const runFamily = (sidesByWeek) => {
+  /* One family: sides[g][name] per week; one engine call per week. Returns { n, S: {g: {name: Float64Array}}, sides } or
+     why. nForce draws that many instead (the re-run of a chance that sits on a line). */
+  const runFamily = (sidesByWeek, nForce) => {
     const B = budget(); if (B.stop) return { why: "time" };
-    const S = {};
+    const n = fin(nForce) ? nForce : B.n, S = {};
     for (const g of Object.keys(sidesByWeek).map(Number).sort((a, b) => a - b)) {
-      const names = Object.keys(sidesByWeek[g]), r = C.simFamily(E, g, names.map((k) => sidesByWeek[g][k]), B.n, C.seedFor(g, base));
+      const names = Object.keys(sidesByWeek[g]), r = C.simFamily(E, g, names.map((k) => sidesByWeek[g][k]), n, C.seedFor(g, base));
       if (!r.ok) return { why: r.why };
       S[g] = {}; names.forEach((k, i) => { S[g][k] = r.scores[i]; });
     }
-    return { n: B.n, S };
+    return { n, S, sides: sidesByWeek };
   };
+  /* The bench and the second keeper carry weight 0 in the model-error term. When the two sides' benches differ, or a
+     player starts for one side and sits on the other's bench, that weight-0 part is not the same on both sides. */
+  const idSet = (list, gk) => new Set((Array.isArray(list) ? list : []).concat(gk ? [gk] : []).map((p) => (isO(p) ? p.id : p)));
+  const benchDiffers = (A, B) => {
+    const bA = idSet(A.bench, A.benchGk), bB = idSet(B.bench, B.benchGk), xA = idSet(A.xi), xB = idSet(B.xi);
+    return bA.size !== bB.size || [...bA].some((x) => !bB.has(x)) || [...xA].some((x) => bB.has(x)) || [...xB].some((x) => bA.has(x));
+  };
+  /* The lines a printed word or flag turns on: the word thresholds and the edge of the record. */
+  const nearLines = (r) => { const q = Math.max(r.p, 1 - r.p); return C.SCALE.concat([K.maxTested]).filter((t) => Math.abs(q - t) < 2 * r.mcSe); };
 
   /* One entry from a family: a against b over the weeks gws, with each week's sides and sure points. */
   const entry = (id, meta, fam, gws, sideOf, sureOf, extra) => {
     try {
       if (fam.why) return fail(id, meta.game, meta.kind, meta.a, meta.b, fam.why, gws);
-      const n = fam.n, D = new Float64Array(n), weeks = []; let sure = 0, epDiff = 0; const diff = new Set();
-      for (const g of gws) {
-        const A = sideOf(g, "a"), B = sideOf(g, "b"), SA = fam.S[g][meta.ka], SB = fam.S[g][meta.kb];
-        for (let i = 0; i < n; i++) D[i] += SA[i] - SB[i];
-        const ds = descr(g, A, B); weeks.push(ds.d); epDiff += ds.epd; Object.keys(ds.w).forEach((k) => { if (ds.d.nf[k] > 0) diff.add(k); });
-        sure += sureOf(g, "a") - sureOf(g, "b");
+      let bw0 = false;
+      const once = (F) => {
+        const n = F.n, D = new Float64Array(n), weeks = []; let sure = 0, epDiff = 0; const diff = new Set();
+        for (const g of gws) {
+          const A = sideOf(g, "a"), B = sideOf(g, "b"), SA = F.S[g][meta.ka], SB = F.S[g][meta.kb];
+          for (let i = 0; i < n; i++) D[i] += SA[i] - SB[i];
+          const ds = descr(g, A, B); weeks.push(ds.d); epDiff += ds.epd; Object.keys(ds.w).forEach((k) => { if (ds.d.nf[k] > 0) diff.add(k); });
+          sure += sureOf(g, "a") - sureOf(g, "b");
+          if (benchDiffers(A, B)) bw0 = true;
+        }
+        const spec = Object.assign({ D, sure, weeks, cal: K, epDiff, nWeeks: gws.length }, extra && extra.spec ? extra.spec(D, sure, weeks, epDiff) : {});
+        return { n, diff, r: (extra && extra.compareTotals ? C.compareTotals : C.compare)(spec) };
+      };
+      let run = once(fam);
+      if (!run.r.ok) return fail(id, meta.game, meta.kind, meta.a, meta.b, run.r.why, gws);
+      // a chance within two Monte Carlo SEs of a line its word or flag turns on is drawn again, four times over
+      let redrawn = false;
+      if (nearLines(run.r).length && fam.sides && fam.n === nBase) {
+        const sub = {}; gws.forEach((g) => { sub[g] = { [meta.ka]: fam.sides[g][meta.ka], [meta.kb]: fam.sides[g][meta.kb] }; });
+        const F2 = runFamily(sub, 4 * nBase);
+        if (!F2.why) { const run2 = once(F2); if (run2.r.ok) { run = run2; redrawn = true; } }
       }
-      const spec = Object.assign({ D, sure, weeks, cal: K, epDiff, nWeeks: gws.length }, extra && extra.spec ? extra.spec(D, sure, weeks, epDiff) : {});
-      const r = (extra && extra.compareTotals ? C.compareTotals : C.compare)(spec);
-      if (!r.ok) return fail(id, meta.game, meta.kind, meta.a, meta.b, r.why, gws);
-      const approx = r.approx.slice(); (meta.approx || []).forEach((x) => { if (approx.indexOf(x) < 0) approx.push(x); });
+      const r = run.r, n = run.n, diff = run.diff;
+      const approx = r.approx.slice(); (meta.approx || []).concat(bw0 ? ["bench-weight-0"] : []).forEach((x) => { if (approx.indexOf(x) < 0) approx.push(x); });
       const limits = LIMITS.concat(meta.limits || []);
       const hs = gws.map((g) => g - next);
       if (hs.some((h) => h >= 4)) limits.push("Horizons of four to six weeks rest on three, two and one origins of the record.");
       if (hs.some((h) => h > K.maxH)) limits.push("GW" + (next + K.maxH + 1) + " onward is further ahead than anything measured; the slope is held at its floor (" + K.betaFloor + ").");
       if (n < nBase) limits.push("Drawn " + n + " times, not " + nBase + ": the stage ran past its time.");
+      if (redrawn) limits.push("Drawn " + n + " times, not " + nBase + ": at " + nBase + " the chance sat within sampling error of a line its wording turns on.");
+      const still = nearLines(r);
+      if (still.some((t) => C.SCALE.indexOf(t) >= 0)) limits.push("This chance is within sampling error of the line between two words.");
+      if (still.indexOf(K.maxTested) >= 0) limits.push("This chance is within sampling error of the edge of what the record has tested.");
       if (r.beyondRecord) limits.push("A chance this far from even is beyond anything the record has tested (about " + Math.round(K.maxTested * 100) + "%).");
       const allW = extra && extra.weeksShown ? extra.weeksShown : gws;
       E_[id] = { ok: true, game: meta.game, kind: meta.kind, a: meta.a, b: meta.b, favours: r.favours, p: r6(r.p), pRaw: r6(r.pRaw), word: r.word, beyondRecord: r.beyondRecord,
@@ -242,7 +273,8 @@ function build(opts) {
     const sdWeek = win.sd / Math.sqrt(gwsPlan.length);
     entry(sid, Object.assign({}, meta, { limits: meta.limits.concat([
       "GW" + from + " to GW" + to + " exist only as solved totals: a normal approximation with the weekly spread of the window, weeks independent, the two paths taken to stay as different as they are to GW" + gwsPlan[gwsPlan.length - 1] + " (cautious: it pulls towards 50%).",
-      "The rest-of-season gap (" + r3(SA.rest - SB.rest) + " points) is credited at the slope's floor; the solves' own tolerances (" + SA.tol + " and " + SB.tol + ") are in its spread."]) }),
+      "The rest-of-season gap (" + r3(SA.rest - SB.rest) + " points) is credited at the slope's floor; the solves' own tolerances (" + SA.tol + " and " + SB.tol + ") are in its spread.",
+      "The model figure here includes the outcome spread of GW" + from + " to GW" + to + ", which is not simulated; only the window's part of it is model error."]) }),
       fam, gwsPlan, sideOf, sureOf, { compareTotals: true, weeksShown: gwsPlan.concat(restW),
         spec: () => ({ rest: { dRest: SA.rest - SB.rest, nRest: to - from + 1, tolA: fin(SA.tol) ? SA.tol : 0, tolB: fin(SB.tol) ? SB.tol : 0, sdWeek } }) });
   });

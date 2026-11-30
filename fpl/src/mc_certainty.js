@@ -4,10 +4,12 @@
  *   Pure functions over numbers the engine has already drawn. A decision compares option a with option b over some
  *   gameweeks. The engine scores both options on the same scoreline draws (common random numbers), and the difference
  *   per draw, summed over the weeks, is D. Two things the draws do not hold are then added once, analytically:
- *     - the discrimination slope beta: across GW6-12 a one-point edge in expected points delivered about 0.77 of a
- *       point next week, less further out, so the mean of D is shrunk towards what the record says it delivers;
- *     - model error: the spread the simulation lacks (its 80% ranges held 76% of one-week outcomes, 68% of three-week
- *       sums), split into a team part and a player part, each with a week-only and a persistent piece.
+ *     - the discrimination slope beta: across GW6-12 a one-point edge in expected points delivered beta0 of a point
+ *       next week (the constants file holds the figure and its SE), less further out, so the mean of D is shrunk
+ *       towards what the record says it delivers;
+ *     - model error: the spread the simulation lacks (the constants file's coverage80 shows how far short the bare 80%
+ *       ranges fell over one week and over three), split into a team part and a player part, each with a week-only
+ *       and a persistent piece.
  *   A player both options field the same way has weight 0 and cancels exactly. Sure points (a -4 hit) shift D and are
  *   never scaled.
  *   The constants come from data/certainty_cal.json (pipeline/certainty_cal.cjs rebuilds them from git history).
@@ -187,6 +189,7 @@ function compareTotals(spec) {
   try {
     if (!isO(spec)) return { ok: false, why: "nothing to compare" };
     const cal = spec.cal; if (!calOk(cal)) return { ok: false, why: "no calibration constants" };
+    if (!fin(cal.maxTested)) return { ok: false, why: "no edge of the record (maxTested) in the calibration constants" };
     const sure = spec.sure === undefined ? 0 : spec.sure; if (!fin(sure)) return { ok: false, why: "sure points are not a number" };
     const R = spec.rest === undefined || spec.rest === null ? null : spec.rest;
     if (R !== null && !(isO(R) && fin(R.dRest) && fin(R.nRest) && R.nRest >= 0 && fin(R.tolA) && fin(R.tolB) && fin(R.sdWeek) && R.sdWeek >= 0)) return { ok: false, why: "the later horizon is not described" };
@@ -219,7 +222,7 @@ function compareTotals(spec) {
     const pRaw = rawSig > 0 ? mixture(Dw, rawAdd, rawSig, []).p : tiesHalf(Dw, rawAdd);
     const p = M.p, qf = Math.max(p, 1 - p);
     const out = {
-      ok: true, p, pRaw, favours: p >= 0.5 ? "a" : "b", word: verbal(p), beyondRecord: qf > num(cal.maxTested, 0.77),
+      ok: true, p, pRaw, favours: p >= 0.5 ? "a" : "b", word: verbal(p), beyondRecord: qf > cal.maxTested,
       mean: sim.m + off, meanSim: sim.m + rawAdd, meanEp: fin(spec.epDiff) ? spec.epDiff + sure + (R !== null ? R.dRest : 0) : null,
       p10: M.q[0.1], p50: M.q[0.5], p90: M.q[0.9], sd: Math.sqrt(sim.v + V), sdSim: Math.sqrt(sim.v), sdModel: sig, mcSe: D ? M.mcSe : 0,
       differing: ME.differing, approx
@@ -229,8 +232,8 @@ function compareTotals(spec) {
   } catch (e) { return { ok: false, why: "comparison failed: " + String(e && e.message || e) }; }
 }
 
-/* The word for a chance, read on the favoured side: q = max(p, 1 - p). Under 0.60 is inside one calibration SD (0.09)
-   of a coin plus the Monte Carlo error, so it is called a coin flip. "" for anything that is not a chance. */
+/* The word for a chance, read on the favoured side: q = max(p, 1 - p). Under 0.60 is inside about one calibration SD
+   (calSd in data/certainty_cal.json) of a coin plus the Monte Carlo error, so it is called a coin flip. "" for anything that is not a chance. */
 function verbal(p) {
   if (!fin(p) || p < 0 || p > 1) return "";
   const q = Math.max(p, 1 - p); let i = 0; while (i < SCALE.length && q >= SCALE[i]) i++;
