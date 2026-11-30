@@ -1159,7 +1159,7 @@ function draftClaimsView(mc, now, overrides) {
         : (sl.length
           ? sl.length + " to sign now, first " + view.first + " (" + sl[0].gain + ")" +
             (fin(dv.claims.gainAll) ? (sl.length > 1 ? "; together " : ": ") + sgn(dv.claims.gainAll) + " Draft points to " + (dv.toHz || "the re-draft") + "." : ".")
-          : "Nothing to sign now.") +
+          : (dv.claims.signNone || "Nothing to sign now.")) +
           (k && dv.claims.nextAt ? " " + k + (k === 1 ? " claim waits" : " claims wait") + " for the waiver run " + dv.claims.nextAt + " SAST." : "");
     } else if (view.state === "sheet" && lines.length) {
       const all = fin(C.valueAll) ? C.valueAll : C.allFirst;
@@ -1185,6 +1185,9 @@ function draftClaimsView(mc, now, overrides) {
       view.line = "Waivers " + (view.wv ? "settled " + view.wv + " SAST" : "have settled") + ": sign any free agent still worth it before the deadline.";
     } else if (view.state === "hidden") {
       view.line = "The claims sheet is hidden while a match price is overridden on the Odds tab.";
+    } else if (view.state === "none") {
+      // the fix of 30 Nov 2026: a week-first sheet with no line says so, in the Draft tab's words
+      view.line = "No Draft claim to lodge: no fit player in the waiver pool raises GW" + next + "'s best eleven.";
     } else {
       view.state = "absent";
       view.line = "No claims sheet in this build; the Draft tab has the app's own search.";
@@ -3815,7 +3818,18 @@ function draftTabView(mc, now, overrides) {
     // E-203: after the week's waiver run the build writes two parts (PRE.claims.now and .next) instead of a claims sheet
     const twoPart = processed && !!C && C.phase === "free" && Array.isArray(C.now) && (C.next === null || (isO(C.next) && Array.isArray(C.next.claims)));
     const dlMs = typeof ev.dl === "string" ? Date.parse(ev.dl) : (gwEv && typeof gwEv.dl === "string" ? Date.parse(gwEv.dl) : NaN);
-    if (!C || !hashOk || (!twoPart && !sheet.length)) {
+    // the fix of 30 Nov 2026: a sheet of the other phase, or an empty week-first sheet, draws this phase's own words, never a
+    // half-read sheet (a settled two-part sheet handed to the pre-run panel printed its lines with no GW figure)
+    const ckN = function (c) { return isO(c) && fin(c.agents) && fin(c.pairs) ? " (" + c.agents + " players, " + c.pairs + " swaps checked)" : ""; };
+    const otherPhase = !!C && hashOk && !processed && C.phase === "free";
+    const wfEmpty = !!C && hashOk && !processed && !otherPhase && C.rule === "week-first" && Array.isArray(C.sheet) && !sheet.length && !(isFinite(wvMs) && isFinite(t) && t >= wvMs);
+    if (otherPhase) {
+      view.claims.state = "mismatch";
+      view.claims.note = "The Draft sheet in this build was written after a waiver run, but the league data in it says the GW" + next + " run is still to come, so the sheet is hidden until the next rebuild." + QUICK;
+    } else if (wfEmpty && !count) {
+      view.claims.state = "none";
+      view.claims.note = "No claim to lodge before the GW" + next + " waiver run: no fit player in the waiver pool raises GW" + next + "'s best eleven, or keeps it level and adds Draft points to " + toHz + ckN(C.checked) + "." + QUICK;
+    } else if (!C || !hashOk || (!twoPart && !sheet.length)) {
       if (C && !hashOk) view.claims.note = "The Draft claims sheet in this build was made from a different plan, so it is hidden until the next rebuild." + QUICK;
     } else if (count) {
       view.claims.state = "hidden";
@@ -3884,7 +3898,9 @@ function draftTabView(mc, now, overrides) {
               "; bench in order " + bo.map(function (p) { return p.n + (p.p === 1 ? " (GK)" : ""); }).join(", ") + ".";
           }
         } catch (e) { view.claims.signXi = ""; }
-        view.claims.signEmpty = "Nothing to sign now: no fit free agent improves your roster to " + toHz + ".";
+        // the fix of 30 Nov 2026: the empty part follows the gameweek-first rule (E-219) and says how many it checked
+        view.claims.signEmpty = "Nothing to sign now: no fit free agent raises GW" + next + "'s best eleven, or keeps it level and adds Draft points to " + toHz + ckN(C.checked) + ".";
+        view.claims.signNone = "Nothing to sign now: no fit free agent raises GW" + next + (isO(C.checked) && fin(C.checked.agents) ? " (" + C.checked.agents + " checked)" : "") + ".";
         view.claims.signClosed = pastDl ? "The GW" + next + " deadline has passed, so the sign-now lines are closed." + (nowL.length ? " The claims below assume you made " +
           (nowL.length === 1 ? "that signing" : "those " + nowL.length + " signings") + "; if you did not, a drop below may not be on your roster." : "") : "";
         if (fin(C.valueAfter) && fin(C.valueNow) && nowL.length) view.claims.gainAll = C.valueAfter - C.valueNow;
