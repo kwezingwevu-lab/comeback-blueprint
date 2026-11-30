@@ -33877,6 +33877,15 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
     }
     return out;
   }
+  var CERT_WORDS = ["coin flip", "leaning", "likely", "very likely", "near certain"], CERT_SCALE = [0.6, 0.75, 0.9, 0.97];
+  function certScale(sc) {
+    let fin = function(x) {
+      return typeof x == "number" && isFinite(x);
+    };
+    return Array.isArray(sc) && sc.length === 4 && sc.every(function(x, i) {
+      return fin(x) && x > 0.5 && x <= 1 && (i === 0 || x > sc[i - 1]);
+    }) ? sc : CERT_SCALE;
+  }
   function certaintyBlock(mc) {
     try {
       let isO = function(v) {
@@ -33898,7 +33907,7 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
       }, str = function(v, max2) {
         return typeof v == "string" && v.trim().length > 0 && v.length <= max2 && !/undefined|NaN|\[object Object\]/.test(v);
       };
-      return !isO(e) || e.ok !== !0 || e.game !== "classic" && e.game !== "draft" || typeof id == "string" && (id.charAt(0) === "c" ? "classic" : "draft") !== e.game || !str(e.a, 80) || !str(e.b, 80) || e.favours !== "a" && e.favours !== "b" || !str(e.word, 24) || !fin(e.p) || e.p < 0 || e.p > 1 || !fin(e.p10) || !fin(e.p90) || e.p10 > e.p90 ? !1 : isO(e.basis) && Array.isArray(e.basis.approx);
+      return !isO(e) || e.ok !== !0 || e.game !== "classic" && e.game !== "draft" || typeof id == "string" && (id.charAt(0) === "c" ? "classic" : "draft") !== e.game || !str(e.a, 80) || !str(e.b, 80) || e.favours !== "a" && e.favours !== "b" || CERT_WORDS.indexOf(e.word) < 0 || !fin(e.p) || e.p < 0 || e.p > 1 || !fin(e.p10) || !fin(e.p90) || e.p10 > e.p90 || e.p !== 0.5 && e.favours === "a" != e.p > 0.5 ? !1 : isO(e.basis) && Array.isArray(e.basis.approx);
     } catch {
       return !1;
     }
@@ -33914,18 +33923,20 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
       return null;
     }
   }
-  function certaintyText(entry) {
+  function certaintyText(entry, scale) {
     let none = function() {
       return { ok: !1, pct: 0, option: "", other: "", word: "", lo: 0, hi: 0, approx: !1, beyond: !1, line: "" };
     }, out = none();
     try {
       if (!certaintyValid(entry, null)) return out;
-      let fa = entry.favours === "a", q = fa ? entry.p : 1 - entry.p, pct = Math.min(99, Math.max(1, Math.round(q * 100))), lo = Math.round(fa ? entry.p10 : -entry.p90), hi = Math.round(fa ? entry.p90 : -entry.p10), sg = function(x) {
+      let fa = entry.favours === "a", q = fa ? entry.p : 1 - entry.p, pct = Math.min(99, Math.max(1, Math.floor(q * 100 + 1e-9))), sc = certScale(scale), wi = 0;
+      for (; wi < sc.length && q >= sc[wi]; ) wi++;
+      let lo = Math.round(fa ? entry.p10 : -entry.p90), hi = Math.round(fa ? entry.p90 : -entry.p10), sg = function(x) {
         return x > 0 ? "+" + x : x < 0 ? "\u2212" + Math.abs(x) : "0";
       };
-      out.pct = pct, out.option = fa ? entry.a : entry.b, out.other = fa ? entry.b : entry.a, out.word = pct >= 45 && pct <= 55 || entry.word === "coin flip" ? "a coin flip" : entry.word, out.lo = lo === 0 ? 0 : lo, out.hi = hi === 0 ? 0 : hi, out.approx = entry.basis.approx.length > 0, out.beyond = entry.beyondRecord === !0;
-      let what = entry.game === "draft" && /^h2h/.test(String(entry.kind || "")) ? " comes out ahead" : " is the better call";
-      out.line = "How sure: " + pct + "% that " + out.option + what + " (" + out.word + "). 80% range " + sg(out.lo) + " to " + sg(out.hi) + " points" + (out.approx ? " (part approximated)" : "") + (out.beyond ? "; beyond what the record can test" : "") + ".", out.ok = !0;
+      out.pct = pct, out.option = fa ? entry.a : entry.b, out.other = fa ? entry.b : entry.a, out.word = pct <= 55 || wi === 0 ? "a coin flip" : CERT_WORDS[wi], out.lo = lo === 0 ? 0 : lo, out.hi = hi === 0 ? 0 : hi, out.approx = entry.basis.approx.length > 0, out.beyond = entry.beyondRecord === !0;
+      let h2h = entry.game === "draft" && /^h2h/.test(String(entry.kind || ""));
+      out.line = "How sure: " + pct + "% that " + (h2h ? out.option + " comes out ahead" : "the better call is " + out.option) + " (" + out.word + "). 80% range " + sg(out.lo) + " to " + sg(out.hi) + " points" + (out.approx ? " (part approximated)" : "") + (out.beyond ? "; beyond what the record can test" : "") + ".", out.ok = !0;
     } catch {
       return none();
     }
@@ -33933,7 +33944,7 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
   }
   function calibrationView(mc) {
     let none = function() {
-      return { ok: !1, at: "", window: null, rows: [], ledger: null, limits: [] };
+      return { ok: !1, at: "", window: null, rows: [], left: 0, ledger: null, limits: [] };
     }, out = none();
     try {
       let isO = function(v) {
@@ -33952,9 +33963,13 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
         return isO(x) && fin(x.v) && fin(x.lo) && fin(x.hi) && x.lo <= x.hi ? { v: x.v, lo: x.lo, hi: x.hi } : null;
       }, METHODS = ["identity", "linear", "isotonic", "beta", "spread", "conformal", "none"], VERDICTS = ["within error", "corrected", "off", "cannot be scored yet"];
       K.rows.forEach(function(r2) {
-        if (out.rows.length >= 40 || !isO(r2) || !str(r2.id, 60) || ["both", "classic", "draft"].indexOf(r2.game) < 0 || !str(r2.what, 120) || !str(r2.metric, 120) || !(r2.target === null || r2.target === void 0 || fin(r2.target))) return;
+        let left = function() {
+          out.left++;
+        };
+        if (out.rows.length >= 40 || !isO(r2) || !str(r2.id, 60) || ["both", "classic", "draft"].indexOf(r2.game) < 0 || !str(r2.what, 120) || !str(r2.metric, 120) || !(r2.target === null || r2.target === void 0 || fin(r2.target))) return left();
         let hasCal = r2.cal !== null && r2.cal !== void 0, raw = iv(r2.raw), cal = hasCal ? iv(r2.cal) : null;
-        !raw || hasCal && !cal || !isO(r2.n) || !fin(r2.n.weeks) || !fin(r2.n.obs) || METHODS.indexOf(r2.method) < 0 || VERDICTS.indexOf(r2.verdict) < 0 || out.rows.push({
+        if (!raw || hasCal && !cal || !isO(r2.n) || !fin(r2.n.weeks) || !fin(r2.n.obs) || METHODS.indexOf(r2.method) < 0 || VERDICTS.indexOf(r2.verdict) < 0) return left();
+        out.rows.push({
           id: r2.id,
           game: r2.game,
           what: r2.what,
@@ -33987,7 +34002,8 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
     if (!props || typeof props != "object" || Array.isArray(props)) throw new TypeError("CertaintyLine: props must be an object");
     if (typeof props.testid != "string" || !/^[a-z][a-z0-9-]{0,40}$/.test(props.testid)) throw new TypeError("CertaintyLine: testid");
     if (props.lead !== void 0 && (typeof props.lead != "string" || !/^[A-Za-z0-9 ]{1,40}:$/.test(props.lead))) throw new TypeError("CertaintyLine: lead");
-    let t = certaintyText(props.entry);
+    if (props.scale !== void 0 && !Array.isArray(props.scale)) throw new TypeError("CertaintyLine: scale");
+    let t = certaintyText(props.entry, props.scale);
     if (!t.ok) throw new TypeError("CertaintyLine: entry is not a certainty entry");
     return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "cert", "data-testid": props.testid, "data-pct": String(t.pct), children: (props.lead ? props.lead + " " : "") + t.line });
   }
@@ -33999,6 +34015,10 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
     if (!isO(cert) || !isO(cert.cal) || !isO(cert.entries)) throw new TypeError("CertaintyNote: cert is not a certainty block");
     if (typeof props.testid != "string" || !/^[a-z][a-z0-9-]{0,40}$/.test(props.testid)) throw new TypeError("CertaintyNote: testid");
     if (props.game !== void 0 && props.game !== "classic" && props.game !== "draft") throw new TypeError("CertaintyNote: game");
+    if (props.ids !== void 0 && (!Array.isArray(props.ids) || !props.ids.every(function(x) {
+      return typeof x == "string";
+    }))) throw new TypeError("CertaintyNote: ids");
+    if (props.labels !== void 0 && !isO(props.labels)) throw new TypeError("CertaintyNote: labels");
     let fin = function(x) {
       return typeof x == "number" && isFinite(x);
     }, okS = function(v, max2) {
@@ -34010,21 +34030,50 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
       "The model's own error is then added once, sized from how far its forecasts missed " + (win ? "in " + win : "on the record") + ", and each expected margin is pulled towards zero as far as that record says it should be.",
       "The chance printed is how often the named option comes out ahead, never shown below 1% or above 99%; the 80% range holds that option's margin in eight cases out of ten."
     ], ev = [];
-    fin(cov.raw1) && fin(cov.w1) && fin(cov.raw3) && fin(cov.w3) && ev.push("On the record the 80% ranges covered " + pc2(cov.raw1) + " of outcomes one week ahead before calibration and " + pc2(cov.w1) + " after; three weeks ahead, " + pc2(cov.raw3) + " before and " + pc2(cov.w3) + " after."), fin(K.rmse) && fin(K.benchRmse) && ev.push("Player error: " + K.rmse.toFixed(2) + " points a player a week, against " + K.benchRmse.toFixed(2) + " for the published benchmark."), fin(K.origins) && fin(K.playerWeeks) && ev.push("Fitted on " + grp(K.origins) + " deadlines" + (win ? " (" + win + ")" : "") + " and " + grp(K.playerWeeks) + " player-weeks."), fin(K.calSd) && fin(K.maxTested) && ev.push("A printed chance is itself uncertain by about " + Math.round(K.calSd * 100) + " points either way, and nothing above " + pc2(K.maxTested) + " has been tested yet: a call beyond it says so.");
-    let lim = [];
-    return Object.keys(cert.entries).forEach(function(id) {
+    fin(cov.raw1) && fin(cov.w1) && fin(cov.raw3) && fin(cov.w3) && ev.push("On the record the 80% ranges covered " + pc2(cov.raw1) + " of outcomes one week ahead before calibration and " + pc2(cov.w1) + " after; three weeks ahead, " + pc2(cov.raw3) + " before and " + pc2(cov.w3) + " after."), fin(K.rmse) && fin(K.benchRmse) && ev.push("Player error: " + K.rmse.toFixed(2) + " points a player a week, against about " + K.benchRmse.toFixed(2) + " for an outside benchmark whose player pool is not known (indicative only)."), fin(K.origins) && fin(K.playerWeeks) && ev.push("Fitted on " + grp(K.origins) + " deadlines" + (win ? " (" + win + ")" : "") + " and " + grp(K.playerWeeks) + " player-weeks."), fin(K.calSd) && fin(K.maxTested) && ev.push("A printed chance is itself uncertain by about " + Math.round(K.calSd * 100) + " points either way, and nothing above " + pc2(K.maxTested) + " has been tested yet: a call beyond it says so.");
+    let pick = (props.ids || Object.keys(cert.entries)).filter(function(id, i, a) {
       let e = cert.entries[id];
-      !isO(e) || props.game && e.game !== props.game || !isO(e.basis) || !Array.isArray(e.basis.limits) || e.basis.limits.forEach(function(s) {
-        okS(s, 400) && lim.indexOf(s) < 0 && lim.length < 12 && lim.push(s);
+      return a.indexOf(id) === i && Object.prototype.hasOwnProperty.call(cert.entries, id) && certaintyValid(e, id) && (!props.game || e.game === props.game) && Array.isArray(e.basis.limits);
+    }), limsOf = function(id) {
+      let out = [];
+      return cert.entries[id].basis.limits.forEach(function(s) {
+        okS(s, 400) && out.indexOf(s) < 0 && out.push(s);
+      }), out;
+    }, seen = {};
+    pick.forEach(function(id) {
+      limsOf(id).forEach(function(s) {
+        seen[s] = (seen[s] || 0) + 1;
       });
-    }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "cert-n", "data-testid": props.testid, children: [
+    });
+    let shared = pick.length > 1 ? Object.keys(seen).filter(function(s) {
+      return seen[s] > 1;
+    }) : [], own = pick.map(function(id) {
+      let e = cert.entries[id], lb = props.labels && okS(props.labels[id], 80) ? props.labels[id] : e.a + " or " + e.b;
+      return { id, label: lb, lims: limsOf(id).filter(function(s) {
+        return shared.indexOf(s) < 0;
+      }) };
+    }).filter(function(g) {
+      return g.lims.length > 0;
+    }), ul = function(arr2, k) {
+      return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("ul", { children: arr2.map(function(s, i) {
+        return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("li", { children: s }, k + i);
+      }) });
+    };
+    return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "cert-n", "data-testid": props.testid, children: [
       /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { "data-testid": props.testid + "-method", children: method.join(" ") }),
       ev.length ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "dim", "data-testid": props.testid + "-evidence", children: ev.join(" ") }) : null,
-      lim.length ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { "data-testid": props.testid + "-limits", children: [
+      shared.length || own.length ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { "data-testid": props.testid + "-limits", children: [
         /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "panel-k", children: "Limits" }),
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("ul", { children: lim.map(function(s, i) {
-          return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("li", { children: s }, "l" + i);
-        }) })
+        shared.length ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { "data-testid": props.testid + "-limits-shared", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "dim", children: "Every call here:" }),
+          ul(shared, "s")
+        ] }) : null,
+        own.map(function(g) {
+          return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { "data-testid": props.testid + "-limits-own", "data-id": g.id, children: [
+            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "dim", children: g.label + ":" }),
+            ul(g.lims, "o" + g.id)
+          ] }, "o-" + g.id);
+        })
       ] }) : null
     ] });
   }
@@ -34040,21 +34089,27 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
     }, num2 = function(x) {
       if (!fin(x)) return "\u2014";
       let a = Math.abs(x), s = a >= 100 ? x.toFixed(0) : a >= 10 ? x.toFixed(1) : x.toFixed(2);
-      return s.charAt(0) === "-" ? "\u2212" + s.slice(1) : s;
+      return Number(s) === 0 ? s.replace("-", "") : s.charAt(0) === "-" ? "\u2212" + s.slice(1) : s;
     }, ivOk = function(x) {
       return !!x && typeof x == "object" && fin(x.v) && fin(x.lo) && fin(x.hi);
     }, iv = function(x) {
       return ivOk(x) ? num2(x.v) + " (" + num2(x.lo) + " to " + num2(x.hi) + ")" : "\u2014";
-    }, HOW = { identity: "no fix needed", linear: "a straight-line fix", isotonic: "an order-keeping fit", beta: "a beta fit", spread: "the spread rescaled", conformal: "ranges from past misses", none: "no fix" }, sast = function(iso) {
+    }, HOW = { identity: "no fix needed", linear: "a straight-line fix", isotonic: "an order-keeping fit", beta: "a curve fitted to the misses", spread: "the spread rescaled", conformal: "ranges from past misses", none: "no fix" }, sast = function(iso) {
       let t = Date.parse(iso);
       if (!isFinite(t)) return "";
       let d = new Date(t + 2 * 36e5);
       return d.getUTCDate() + " " + ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][d.getUTCMonth()] + " " + String(d.getUTCHours()).padStart(2, "0") + ":" + String(d.getUTCMinutes()).padStart(2, "0") + " SAST";
     }, W = v.window && typeof v.window == "object" && fin(v.window.from) && fin(v.window.to) ? v.window : null, L = v.ledger && typeof v.ledger == "object" && fin(v.ledger.rows) && fin(v.ledger.resolved) ? v.ledger : null, made = sast(v.at), rows = v.rows.filter(function(r2) {
       return !!r2 && typeof r2 == "object" && okS(r2.what, 120) && okS(r2.metric, 120) && ivOk(r2.raw) && okS(r2.verdict, 40);
-    }), cols = "minmax(0,1fr) minmax(0,1fr) 76px";
+    }), left = (fin(v.left) && v.left > 0 ? Math.round(v.left) : 0) + v.rows.length - rows.length, ledgerText = function(L2) {
+      let head = "Forecast ledger: " + grp(L2.rows) + " forecasts published, ", note = okS(L2.note, 400) ? " " + L2.note : "";
+      if (L2.resolved <= 0) return head + "none resolved yet." + note;
+      if (L2.resolved < 8) return head + grp(L2.resolved) + " resolved: too few to say yet." + note;
+      let br = fin(L2.brier) ? " Brier score " + (L2.brier < 5e-4 ? "below 0.001" : L2.brier.toFixed(3)) + " (a coin flip scores 0.250; lower is better)." : " No Brier score yet.", cv = fin(L2.coverage80) ? Math.round(L2.coverage80 * 100) >= 100 ? " Every settled 80% range has held so far." : " The 80% ranges held " + Math.round(L2.coverage80 * 100) + "% of the time." : " No 80% range settled yet.";
+      return head + grp(L2.resolved) + " resolved." + br + cv + note;
+    }, cols = "minmax(0,1fr) minmax(0,1fr) 76px";
     return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "cert-n", "data-testid": props.testid, children: [
-      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "dim", children: "Scored walk-forward" + (W ? " on GW" + W.from + "\u2013" + W.to + (fin(W.weeks) ? " (" + W.weeks + " weeks)" : "") : "") + " and re-fitted at every refresh; each range is 90%, from resampling whole weeks." + (made ? " Made " + made + "." : "") + " Nothing here is certified: every figure carries its error." }),
+      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "dim", children: "Forecasts made before each deadline, scored" + (W ? " on GW" + W.from + "\u2013" + W.to + (fin(W.weeks) ? " (" + W.weeks + " weeks)" : "") : " on the record") + "; each range is 90%, from resampling whole weeks." + (made ? " Made " + made + "." : "") + " Nothing here is certified: every figure carries its error." }),
       /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "tbl", "data-testid": props.testid + "-rows", children: [
         /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Row, { head: !0, cols, children: [
           /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Raw" }),
@@ -34081,7 +34136,8 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
           ];
         })
       ] }),
-      L ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "note", "data-testid": props.testid + "-ledger", children: "Forecast ledger: " + grp(L.rows) + " forecasts published, " + grp(L.resolved) + " resolved. " + (fin(L.brier) ? "Brier score " + L.brier.toFixed(3) + " (a coin flip scores 0.250; lower is better). " : "No Brier score yet. ") + (fin(L.coverage80) ? "The 80% ranges held " + Math.round(L.coverage80 * 100) + "% of the time." : "The 80% ranges cannot be scored yet.") + (okS(L.note, 400) ? " " + L.note : "") }) : null,
+      left ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "dim", "data-testid": props.testid + "-left", children: left + (left === 1 ? " measure" : " measures") + " left out: not in the agreed shape." }) : null,
+      L ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "note", "data-testid": props.testid + "-ledger", children: ledgerText(L) }) : null,
       v.limits.length ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { "data-testid": props.testid + "-limits", children: [
         /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "panel-k", children: "Limits" }),
         /* @__PURE__ */ (0, import_jsx_runtime.jsx)("ul", { children: v.limits.filter(function(s) {
@@ -34365,7 +34421,7 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
       if (!rev["ld-why"]) return { moves: null, arm: null };
       try {
         let w0 = props.mc.PLAN.plan.weeks[0], g = w0 && typeof w0.gw == "number" && isFinite(w0.gw) ? w0.gw : null;
-        return g === null ? { moves: null, arm: null } : { gw: g, moves: certaintyEntry(props.mc, "c-moves-" + g), arm: certaintyEntry(props.mc, "c-armband-" + g) };
+        return g === null ? { moves: null, arm: null } : { gw: g, moves: certaintyEntry(props.mc, "c-moves-" + g), arm: certaintyEntry(props.mc, "c-armband-" + g), cert: certaintyBlock(props.mc) };
       } catch {
         return { moves: null, arm: null };
       }
@@ -34453,8 +34509,18 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
         ] }) : null,
         /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Reveal, { id: "ld-why", label: "Why this plan", open: !!rev["ld-why"], onToggle: onRev, children: [
           /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { "data-testid": "ld-why", children: lv.whyText }),
-          ldSure.moves ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(CertaintyLine, { entry: ldSure.moves, testid: "ld-why-sure-moves", lead: "GW" + ldSure.gw + " moves:" }) : null,
-          ldSure.arm ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(CertaintyLine, { entry: ldSure.arm, testid: "ld-why-sure-armband", lead: "GW" + ldSure.gw + " armband:" }) : null,
+          ldSure.moves ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(CertaintyLine, { entry: ldSure.moves, testid: "ld-why-sure-moves", lead: "GW" + ldSure.gw + " moves:", scale: ldSure.cert.scale }) : null,
+          ldSure.arm ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(CertaintyLine, { entry: ldSure.arm, testid: "ld-why-sure-armband", lead: "GW" + ldSure.gw + " armband:", scale: ldSure.cert.scale }) : null,
+          ldSure.moves || ldSure.arm ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Reveal, { id: "ld-sure", label: "How sure are these calls?", open: !!rev["ld-sure"], onToggle: onRev, children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+            CertaintyNote,
+            {
+              cert: ldSure.cert,
+              testid: "ld-sure",
+              game: "classic",
+              ids: (ldSure.moves ? ["c-moves-" + ldSure.gw] : []).concat(ldSure.arm ? ["c-armband-" + ldSure.gw] : []),
+              labels: { ["c-moves-" + ldSure.gw]: "GW" + ldSure.gw + " moves", ["c-armband-" + ldSure.gw]: "GW" + ldSure.gw + " armband" }
+            }
+          ) }) : null,
           lv.draftWhy ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { "data-testid": "ld-why-draft", children: lv.draftWhy }) : null
         ] }),
         /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Reveal, { id: "ld-cost", label: "Bank and free transfers", open: !!rev["ld-cost"], onToggle: onRev, children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { "data-testid": "ld-cost", children: lv.costText }) }),
@@ -35604,9 +35670,18 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
           ] }),
           /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "note", "data-testid": "plan-wcnow-verdict", children: wcNowV.verdict }),
           /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Reveal, { id: "plan-wcnow-weeks", label: "Each gameweek, and this week's moves under each", open: !!rev["plan-wcnow-weeks"], onToggle: on.rev, children: [
-            certWc ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(CertaintyLine, { entry: certWc, testid: "plan-wcnow-sure", lead: "To GW" + wcNowV.toGw + ":" }) : null,
-            certWcS ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(CertaintyLine, { entry: certWcS, testid: "plan-wcnow-sure-season", lead: "To GW38:" }) : null,
-            certPl && (certWc || certWcS) ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Reveal, { id: "pl-sure", label: "How sure are these calls?", open: !!rev["pl-sure"], onToggle: on.rev, children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(CertaintyNote, { cert: certPl, testid: "pl-sure", game: "classic" }) }) : null,
+            certWc ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(CertaintyLine, { entry: certWc, testid: "plan-wcnow-sure", lead: "To GW" + wcNowV.toGw + ":", scale: certPl.scale }) : null,
+            certWcS ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(CertaintyLine, { entry: certWcS, testid: "plan-wcnow-sure-season", lead: "To GW38:", scale: certPl.scale }) : null,
+            certPl && (certWc || certWcS) ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Reveal, { id: "pl-sure", label: "How sure are these calls?", open: !!rev["pl-sure"], onToggle: on.rev, children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+              CertaintyNote,
+              {
+                cert: certPl,
+                testid: "pl-sure",
+                game: "classic",
+                ids: (certWc ? ["c-wc-nowfh"] : []).concat(certWcS ? ["c-wc-nowfh-season"] : []),
+                labels: { "c-wc-nowfh": "To GW" + wcNowV.toGw, "c-wc-nowfh-season": "To GW38" }
+              }
+            ) }) : null,
             /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "tbl", "data-testid": "plan-wcnow-weeks", children: wcNowV.rows.map(function(r2) {
               return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Row, { cols: "minmax(0,1fr) 64px 64px", children: [
                 /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "GW" + r2.gw }),
@@ -37171,7 +37246,22 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
       return isFinite(dlT) && isFinite(clock) && clock >= dlT ? "Claims for the next waiver run" : "Sign now, then claims for the next run";
     })(), dv = import_react52.default.useMemo(function() {
       return dOpen ? draftTabView(mc, clock, mktCount) : null;
-    }, [dOpen, mc, clock, mktCount]), pv = import_react52.default.useMemo(function() {
+    }, [dOpen, mc, clock, mktCount]), h2hSure = (function() {
+      let out = { ids: [], byGw: {}, labels: {}, cert: null };
+      return !dav.ok || !dRev["df-assault-h2h"] || !Array.isArray(dav.h2h) || (out.cert = certaintyBlock(mc), !out.cert) || dav.h2h.forEach(function(h) {
+        let id = "d-h2h-" + h.gw, e = certaintyEntry(mc, id);
+        e && !out.byGw[h.gw] && (out.byGw[h.gw] = e, out.ids.push(id), out.labels[id] = "GW" + h.gw + " v " + h.opp);
+      }), out;
+    })(), sheetSure = (function() {
+      let out = { ids: [], byId: {}, labels: {}, cert: null };
+      if (!dv || !(dv.claims.state === "signnow" || dv.claims.state === "nextonly") || (out.cert = certaintyBlock(mc), !out.cert)) return out;
+      let add = function(c) {
+        if (!c || typeof c.cid != "string" || !c.cid || out.byId[c.cid]) return;
+        let e = certaintyEntry(mc, c.cid);
+        e && (out.byId[c.cid] = e, out.ids.push(c.cid), out.labels[c.cid] = c.add + " for " + c.drop);
+      };
+      return dv.claims.signClosed || (dv.claims.signLines || []).forEach(add), (dv.claims.nextLines || []).forEach(add), out;
+    })(), pv = import_react52.default.useMemo(function() {
       return poolOpen ? draftPoolView(mc, 12, clock) : null;
     }, [poolOpen, mc, mktKey, clock]), poolTable = pv && pv.rows.length ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "dfv", "data-testid": "df-pool-horizon", children: [
       /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "dim", children: pv.head }),
@@ -37304,18 +37394,17 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
           /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "dim", children: "Each line from next week goes in as a claim before that week's waivers settle, or as a signing straight after them if the player is still free. Each week's signings are the free agents that add most over the next " + (dav.lookahead || 1) + (dav.lookahead === 1 ? " week" : " weeks") + " (the look-ahead that scores most to the re-draft, searched from 1 to 6 weeks and the whole run), so a later line can swap one out again; a player you drop goes to waivers, so nobody is signed back. " + dav.model + (dav.rivalOut.length ? " Left out: " + dav.rivalOut.join(", ") + ", whom the waiver model expects rivals to claim tonight (from each rival's four likeliest claims)." : "") })
         ] }) }),
         /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Reveal, { id: "df-assault-h2h", label: "Head-to-heads, today's roster against the assault", open: !!dRev["df-assault-h2h"], onToggle: on.rev, children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { "data-testid": "df-assault-h2h", children: [
+          h2hSure.ids.length ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "dim", "data-testid": "df-h2h-cal", children: "The win chances on each match line are the raw simulation; the line under each is the same match, today's roster, after calibration on the record." }) : null,
           dav.h2h.map(function(h) {
-            let ce = dRev["df-assault-h2h"] ? certaintyEntry(mc, "d-h2h-" + h.gw) : null;
+            let ce = h2hSure.byGw[h.gw] || null;
             return [
               /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "dfln", children: "GW" + h.gw + " v " + h.opp + ": win " + h.now + " \u2192 " + h.after }, "h-" + h.gw),
-              ce ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(CertaintyLine, { entry: ce, testid: "df-h2h-sure" }, "hs-" + h.gw) : null
+              ce ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(CertaintyLine, { entry: ce, testid: "df-h2h-sure", lead: "After calibration:", scale: h2hSure.cert.scale }, "hs-" + h.gw) : null
             ];
           }),
           dav.wins ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { children: "Wins expected: " + dav.wins.now.toFixed(1) + " \u2192 " + dav.wins.after.toFixed(1) + "." }) : null,
           dav.race ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { children: "League to GW" + dav.race.to + ", today's roster against the fifteen held (the race does not see the weekly signings): first " + Math.round(dav.race.firstNow * 100) + "% \u2192 " + Math.round(dav.race.firstBest * 100) + "%, top three " + Math.round(dav.race.top3Now * 100) + "% \u2192 " + Math.round(dav.race.top3Best * 100) + "%." }) : null,
-          dRev["df-assault-h2h"] && certaintyBlock(mc) && Object.keys(certaintyBlock(mc).entries).some(function(id) {
-            return /^d-/.test(id) && certaintyEntry(mc, id) !== null;
-          }) ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Reveal, { id: "df-sure", label: "How sure are these calls?", open: !!dRev["df-sure"], onToggle: on.rev, children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(CertaintyNote, { cert: certaintyBlock(mc), testid: "df-sure", game: "draft" }) }) : null
+          h2hSure.ids.length ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Reveal, { id: "df-sure", label: "How sure are these calls?", open: !!dRev["df-sure"], onToggle: on.rev, children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(CertaintyNote, { cert: h2hSure.cert, testid: "df-sure", game: "draft", ids: h2hSure.ids, labels: h2hSure.labels }) }) : null
         ] }) }),
         dav.trades.length ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Reveal, { id: "df-assault-trades", label: "Trade asks (need the rival's yes; not counted above)", open: !!dRev["df-assault-trades"], onToggle: on.rev, children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { "data-testid": "df-assault-trades", children: [
           dav.trades.map(function(t, i) {
@@ -37362,8 +37451,8 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
                   ] }),
                   /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "rt", "data-testid": "df-sign-week", children: c.week }),
                   /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "rt", "data-testid": "df-sign-hz", children: c.gain })
-                ] }, c.key), ce = c.cid ? certaintyEntry(mc, c.cid) : null;
-                return ce ? [row, /* @__PURE__ */ (0, import_jsx_runtime.jsx)(CertaintyLine, { entry: ce, testid: "df-sign-sure" }, c.key + "-s")] : row;
+                ] }, c.key), ce = sheetSure.byId[c.cid] || null;
+                return ce ? [row, /* @__PURE__ */ (0, import_jsx_runtime.jsx)(CertaintyLine, { entry: ce, testid: "df-sign-sure", scale: sheetSure.cert.scale }, c.key + "-s")] : row;
               })
             ] }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "dim", children: dv.claims.signEmpty }),
             dv.claims.signXi && !dv.claims.signClosed ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "dfln", "data-testid": "df-signnow-xi", children: dv.claims.signXi }) : null
@@ -37397,11 +37486,12 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
                   ] }),
                   /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "rt", children: c.week }),
                   /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "rt", children: c.gain })
-                ] }, c.key), ce = c.cid ? certaintyEntry(mc, c.cid) : null;
-                return ce ? [row, /* @__PURE__ */ (0, import_jsx_runtime.jsx)(CertaintyLine, { entry: ce, testid: "df-claim-sure" }, c.key + "-s")] : row;
+                ] }, c.key), ce = sheetSure.byId[c.cid] || null;
+                return ce ? [row, /* @__PURE__ */ (0, import_jsx_runtime.jsx)(CertaintyLine, { entry: ce, testid: "df-claim-sure", scale: sheetSure.cert.scale }, c.key + "-s")] : row;
               })
             ] }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "dim", children: dv.claims.nextEmpty })
           ] }),
+          sheetSure.ids.length ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Reveal, { id: "df-claims-sure", label: "How sure are these lines?", open: !!dRev["df-claims-sure"], onToggle: on.rev, children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(CertaintyNote, { cert: sheetSure.cert, testid: "df-claims-sure", game: "draft", ids: sheetSure.ids, labels: sheetSure.labels }) }) : null,
           dv.claims.held ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "note note-w", "data-testid": "df-held", children: dv.claims.held }) : null,
           dv.claims.strip.length ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "pstrip", children: dv.claims.strip.map(function(c) {
             return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "pst", children: [
