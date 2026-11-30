@@ -1,5 +1,5 @@
 {
- "at": "2026-11-30T13:05:29.511Z",
+ "at": "2026-11-30T14:12:33.214Z",
  "hash": "d124125fa8a15576",
  "claims": {
   "game": "draft",
@@ -163,22 +163,56 @@
   "p10": 405.64724025360005,
   "p90": 406.50531524249516,
   "runs": 1500,
+  "nextChecked": {
+   "agents": 7,
+   "pairs": 30
+  },
   "phase": "free",
   "now": [
    {
-    "add": 469,
+    "add": 202,
     "drop": 650,
-    "gain": 2.4755706737157084
-   },
-   {
-    "add": 481,
-    "drop": 455,
-    "gain": 1.895287441679443
+    "gainWeek": 0.7730759138289613,
+    "gain": -2.271027382849013,
+    "gainMonth": 0.7730759138289613,
+    "until": 12
    },
    {
     "add": 529,
     "drop": 2,
-    "gain": 1.68213040521033
+    "gainWeek": 0.16188068989207238,
+    "gain": 1.682130405210387,
+    "gainMonth": 0.16188068989207238
+   },
+   {
+    "add": 338,
+    "drop": 455,
+    "gainWeek": 0.04148352333035632,
+    "gain": 1.0555489901951205,
+    "gainMonth": 0.04148352333035632,
+    "until": 12
+   },
+   {
+    "add": 481,
+    "drop": 98,
+    "gainWeek": 0,
+    "gain": 0.25650319693670554,
+    "gainMonth": 0
+   }
+  ],
+  "rule": "week-first",
+  "checked": {
+   "agents": 365,
+   "pairs": 1642
+  },
+  "weekOnly": [
+   {
+    "add": 202,
+    "drop": 650,
+    "gainWeek": 0.7730759138289613,
+    "gain": -2.271027382849013,
+    "gainMonth": 0.7730759138289613,
+    "until": 12
    }
   ],
   "next": {
@@ -189,10 +223,30 @@
    "orderAfter": 12,
    "of": 8,
    "placeKnown": true,
-   "claims": []
+   "claims": [
+    {
+     "add": 390,
+     "drop": 202,
+     "gainWeek": 0.5428729343406005,
+     "gain": 2.0329834755622755,
+     "gainMonth": 1.6188511795989484
+    },
+    {
+     "add": 53,
+     "drop": 338,
+     "gainWeek": 0.07194540198771904,
+     "gain": 0.300426466466547,
+     "gainMonth": 0.33867634203488706
+    }
+   ],
+   "checked": {
+    "agents": 7,
+    "pairs": 30
+   },
+   "weekOnly": []
   },
   "heldBack": [],
-  "valueAfter": 409.1080443155116
+  "valueAfter": 403.77821100439934
  },
  "trades": {
   "game": "draft",
@@ -2048,9 +2102,9 @@
     529,
     295,
     533,
-    98,
-    428,
     481,
+    428,
+    53,
     486,
     553,
     60,
@@ -2059,23 +2113,13 @@
     127,
     166,
     472,
-    469
+    390
    ],
    "moves": [
     {
-     "add": 469,
+     "add": 202,
      "drop": 650,
      "pos": 2,
-     "how": "free",
-     "when": "sign",
-     "from": 12,
-     "land": null,
-     "fit": true
-    },
-    {
-     "add": 481,
-     "drop": 455,
-     "pos": 3,
      "how": "free",
      "when": "sign",
      "from": 12,
@@ -2089,6 +2133,46 @@
      "how": "free",
      "when": "sign",
      "from": 12,
+     "land": null,
+     "fit": true
+    },
+    {
+     "add": 338,
+     "drop": 455,
+     "pos": 3,
+     "how": "free",
+     "when": "sign",
+     "from": 12,
+     "land": null,
+     "fit": true
+    },
+    {
+     "add": 481,
+     "drop": 98,
+     "pos": 3,
+     "how": "free",
+     "when": "sign",
+     "from": 12,
+     "land": null,
+     "fit": true
+    },
+    {
+     "add": 390,
+     "drop": 202,
+     "pos": 2,
+     "how": "waiver",
+     "when": "next",
+     "from": 13,
+     "land": null,
+     "fit": true
+    },
+    {
+     "add": 53,
+     "drop": 338,
+     "pos": 3,
+     "how": "waiver",
+     "when": "next",
+     "from": 13,
      "land": null,
      "fit": true
     }
@@ -2116,98 +2200,119 @@
    {
     "gw": 12,
     "moves": [],
-    "xi": 46.6
+    "xi": 47.4
    },
    {
     "gw": 13,
-    "moves": [],
-    "xi": 44.1
+    "moves": [
+     {
+      "add": 230,
+      "drop": 390,
+      "gain": 1.42,
+      "how": "free"
+     }
+    ],
+    "xi": 43.8
    },
    {
     "gw": 14,
     "moves": [],
-    "xi": 46.6
+    "xi": 48.5
    },
    {
     "gw": 15,
     "moves": [],
-    "xi": 43.6
+    "xi": 43.4
    },
    {
     "gw": 16,
     "moves": [],
-    "xi": 49
+    "xi": 48
    },
    {
     "gw": 17,
-    "moves": [],
-    "xi": 43.1
+    "moves": [
+     {
+      "add": 94,
+      "drop": 53,
+      "gain": 0.344,
+      "how": "free"
+     }
+    ],
+    "xi": 43.8
    },
    {
     "gw": 18,
-    "moves": [],
-    "xi": 43.8
+    "moves": [
+     {
+      "add": 469,
+      "drop": 230,
+      "gain": 1.516,
+      "how": "free"
+     }
+    ],
+    "xi": 43.5
    },
    {
     "gw": 19,
     "moves": [],
-    "xi": 48.2
+    "xi": 48
    },
    {
     "gw": 20,
     "moves": [
      {
-      "add": 230,
+      "add": 304,
       "drop": 533,
-      "gain": 0.737,
+      "gain": 0.29,
       "how": "free"
      },
      {
       "add": 619,
-      "drop": 98,
+      "drop": 481,
       "gain": 0.289,
       "how": "free"
      }
     ],
-    "xi": 45.1
+    "xi": 44.6
    }
   ],
-  "lookahead": 9,
+  "lookahead": 3,
   "lookaheads": [
    {
     "L": 1,
-    "total": 407.5,
+    "total": 408.2,
     "moves": 8
    },
    {
     "L": 2,
-    "total": 406.2,
+    "total": 406.8,
     "moves": 7
    },
    {
     "L": 3,
-    "total": 409,
+    "total": 411,
     "moves": 5
    },
    {
     "L": 4,
-    "total": 409.4,
+    "total": 410.1,
     "moves": 5
    },
    {
     "L": 5,
-    "total": 409,
-    "moves": 3
+    "total": 410.9,
+    "moves": 5
    },
    {
     "L": 6,
-    "total": 409,
-    "moves": 3
+    "total": 410.9,
+    "moves": 5
    },
    {
     "L": 9,
-    "total": 410.1,
-    "moves": 2
+    "total": 410.7,
+    "moves": 4
    }
   ],
   "rosterAt": {
@@ -2215,9 +2320,9 @@
     529,
     295,
     533,
-    98,
-    428,
     481,
+    428,
+    338,
     486,
     553,
     60,
@@ -2226,15 +2331,15 @@
     127,
     166,
     472,
-    469
+    202
    ],
    "13": [
     529,
     295,
     533,
-    98,
-    428,
     481,
+    428,
+    53,
     486,
     553,
     60,
@@ -2243,15 +2348,15 @@
     127,
     166,
     472,
-    469
+    230
    ],
    "14": [
     529,
     295,
     533,
-    98,
-    428,
     481,
+    428,
+    53,
     486,
     553,
     60,
@@ -2260,15 +2365,15 @@
     127,
     166,
     472,
-    469
+    230
    ],
    "15": [
     529,
     295,
     533,
-    98,
-    428,
     481,
+    428,
+    53,
     486,
     553,
     60,
@@ -2277,15 +2382,15 @@
     127,
     166,
     472,
-    469
+    230
    ],
    "16": [
     529,
     295,
     533,
-    98,
-    428,
     481,
+    428,
+    53,
     486,
     553,
     60,
@@ -2294,15 +2399,15 @@
     127,
     166,
     472,
-    469
+    230
    ],
    "17": [
     529,
     295,
     533,
-    98,
-    428,
     481,
+    428,
+    94,
     486,
     553,
     60,
@@ -2311,15 +2416,15 @@
     127,
     166,
     472,
-    469
+    230
    ],
    "18": [
     529,
     295,
     533,
-    98,
-    428,
     481,
+    428,
+    94,
     486,
     553,
     60,
@@ -2334,9 +2439,9 @@
     529,
     295,
     533,
-    98,
-    428,
     481,
+    428,
+    94,
     486,
     553,
     60,
@@ -2350,10 +2455,10 @@
    "20": [
     529,
     295,
-    230,
+    304,
     619,
     428,
-    481,
+    94,
     486,
     553,
     60,
@@ -2369,10 +2474,10 @@
   "end": [
    529,
    295,
-   230,
+   304,
    619,
    428,
-   481,
+   94,
    486,
    553,
    60,
@@ -2434,11 +2539,11 @@
     "gw": 12,
     "opp": "Saka Potatoes",
     "ok": true,
-    "winNow": 0.622,
-    "winAssault": 0.623,
-    "meNow": 46.7,
-    "meAssault": 47.1,
-    "them": 41.7,
+    "winNow": 0.629,
+    "winAssault": 0.632,
+    "meNow": 46.8,
+    "meAssault": 47.6,
+    "them": 42.1,
     "seed": 20261201,
     "draws": 2000
    }
@@ -2450,45 +2555,226 @@
     60,
     566,
     472,
+    202,
     533,
-    469,
     127,
     486,
-    428,
+    338,
     166,
     295
    ],
    "bench": [
     572,
-    98,
+    428,
     481,
     553
    ],
-   "tot": 46.6
+   "tot": 47.4
   },
   "winsNow": 0.6,
   "winsAssault": 0.6,
   "race": {
    "to": 20,
    "on": "the fifteen held",
-   "nextRunFromNow": false,
+   "nextRunFromNow": true,
    "firstNow": 0.001,
    "firstBest": 0.001,
    "top3Now": 0.091,
-   "top3Best": 0.104,
+   "top3Best": 0.099,
    "posNow": 5.6,
    "posBest": 5.5
+  },
+  "weekNow": {
+   "gw": 12,
+   "ptsNow": 46.4,
+   "ptsHeld": 47.4,
+   "xiNow": [
+    572,
+    60,
+    566,
+    472,
+    533,
+    650,
+    127,
+    486,
+    428,
+    166,
+    295
+   ],
+   "xiHeld": [
+    529,
+    60,
+    566,
+    472,
+    202,
+    533,
+    127,
+    486,
+    338,
+    166,
+    295
+   ],
+   "opp": "Saka Potatoes",
+   "winNow": 0.629,
+   "winHeld": 0.632,
+   "race": {
+    "to": 20,
+    "posNow": 5.6,
+    "posHeld": 5.5,
+    "top3Now": 0.091,
+    "top3Held": 0.099
+   },
+   "checked": {
+    "agents": 365,
+    "pairs": 1642
+   },
+   "nextChecked": {
+    "agents": 7,
+    "pairs": 30
+   }
+  },
+  "gw13": {
+   "gw": 12,
+   "ptsNow": 46.4,
+   "ptsHeld": 47.4,
+   "xiNow": [
+    572,
+    60,
+    566,
+    472,
+    533,
+    650,
+    127,
+    486,
+    428,
+    166,
+    295
+   ],
+   "xiHeld": [
+    529,
+    60,
+    566,
+    472,
+    202,
+    533,
+    127,
+    486,
+    338,
+    166,
+    295
+   ],
+   "opp": "Saka Potatoes",
+   "winNow": 0.629,
+   "winHeld": 0.632,
+   "race": {
+    "to": 20,
+    "posNow": 5.6,
+    "posHeld": 5.5,
+    "top3Now": 0.091,
+    "top3Held": 0.099
+   },
+   "checked": {
+    "agents": 365,
+    "pairs": 1642
+   },
+   "nextChecked": {
+    "agents": 7,
+    "pairs": 30
+   }
+  },
+  "horizons": {
+   "rows": [
+    {
+     "key": "week",
+     "label": "GW12",
+     "a": 12,
+     "b": 12,
+     "asIs": 46.4,
+     "plan": 47.4,
+     "best": 47.4,
+     "bestFrom": "search",
+     "lines": [
+      {
+       "add": 202,
+       "drop": 650,
+       "gain": 0.773
+      },
+      {
+       "add": 529,
+       "drop": 2,
+       "gain": 0.162
+      },
+      {
+       "add": 338,
+       "drop": 98,
+       "gain": 0.041
+      }
+     ],
+     "cost": {
+      "month": 0,
+      "redraft": -9.6
+     }
+    },
+    {
+     "key": "month",
+     "label": "November (GW12–12)",
+     "a": 12,
+     "b": 12,
+     "asIs": 46.4,
+     "plan": 47.4,
+     "best": 47.4,
+     "bestFrom": "search",
+     "lines": [
+      {
+       "add": 202,
+       "drop": 650,
+       "gain": 0.773
+      },
+      {
+       "add": 529,
+       "drop": 2,
+       "gain": 0.162
+      },
+      {
+       "add": 338,
+       "drop": 98,
+       "gain": 0.041
+      }
+     ],
+     "cost": {
+      "week": 0,
+      "redraft": -9.6
+     }
+    },
+    {
+     "key": "redraft",
+     "label": "To GW20",
+     "a": 12,
+     "b": 20,
+     "asIs": 403.1,
+     "plan": 411,
+     "best": 411,
+     "bestFrom": "plan",
+     "lines": [],
+     "cost": {
+      "week": 0,
+      "month": 0
+     }
+    }
+   ],
+   "rule": "week-first",
+   "note": "Best is what each horizon alone would choose, from fit free agents; the action rule stays GW12 first. Trades are never counted."
   },
   "values": {
    "month": {
     "asIs": 46.4,
-    "best": 46.6,
-    "weekly": 46.6
+    "best": 47.4,
+    "weekly": 47.4
    },
    "toRedraft": {
     "asIs": 403.1,
-    "best": 409.1,
-    "weekly": 410.1
+    "best": 406.1,
+    "weekly": 411
    }
   },
   "note": "A model: it assumes the sign-now lines are made before the deadline and the next run's claims land, and that each weekly signing is still a free agent when its week comes; players the waiver model expects rivals to claim are not modelled after the run. Rivals sign too. Trade asks need the rival's agreement and are never counted."

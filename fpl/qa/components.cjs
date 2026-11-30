@@ -175,11 +175,13 @@ try { MCP = { MC: MCB.MC, PLAN: MCB.PLAN, PRE: MCB.PRE, E: MCB.MCEngine.create(M
 let MCP_SETTLED = null;
 try {
   const MCs = JSON.parse(JSON.stringify(MCB.MC)); MCs.draft.waiversProcessed = true;
-  let PREs = MCB.PRE;
-  if (!(PREs && PREs.claims && PREs.claims.phase === "free")) {
-    const ANs = require(path.join(ROOT, "src", "mc_analysis.js")), Ms = MCB.MCEngine.create(MCs);
-    PREs = Object.assign({}, MCB.PRE, { claims: ANs.buildDraftSheet(Ms, MCs, MCB.PLAN.draft.pairs, { fitOnly: true }) });
-  }
+  // E-219: always rebuilt here with this code's buildDraftSheet (the week-first sheet), never the shipped PRE's, so a block baked
+  // by an older builder cannot stand in for the rule under test
+  const ANs = require(path.join(ROOT, "src", "mc_analysis.js")), Ms = MCB.MCEngine.create(MCs);
+  const PREs = Object.assign({}, MCB.PRE, { claims: ANs.buildDraftSheet(Ms, MCs, MCB.PLAN.draft.pairs, { fitOnly: true }) });
+  // and the assault rebuilt on the same settled copy and sheet, so a pre-run build still reaches the settled assault panels
+  // (step 1's GW line, df-assault-week; the 30 Nov pre-run block left it unrendered)
+  try { PREs.draftAssault = require(path.join(ROOT, "pipeline", "draft_assault.cjs")).draftAssault(Ms, MCs, MCB.PLAN, { claims: PREs.claims, trades: MCB.PRE.trades }, ANs); } catch (e) { /* the E-219 rules report a missing assault */ }
   MCP_SETTLED = { MC: MCs, PLAN: MCB.PLAN, PRE: PREs, E: MCB.MCEngine.create(MCs) };
 } catch (e) { MCP_SETTLED = null; }
 /* E-207 (26 Nov 2026): the settled panels that only some weeks reach (a held-back player, df-held; a next-run claim, and so
@@ -3558,6 +3560,206 @@ if (MCP_PRERUN && WV_PASSED) {
   } else {
     assert("E-217-the-assault-says-it-is-not-in-this-build", F("draftAssaultView")(MCP, CTX.now, 0).ok === false, A ? String(A.why) : "absent");
   }
+}
+
+
+/* E-219 (30 Nov 2026, the manager's rule "GW13 points above all", and "hyperfocus on the best 11 and bench order"): after the
+   run the sign-now part is weekFirstSwaps: every fit free agent against every same-position roster player, this gameweek's
+   points first, the points to the re-draft only breaking ties, never a line that lowers this gameweek. Every rule reads the
+   settled constructed block (MCP_SETTLED, its sheet rebuilt by buildDraftSheet on this code) and recomputes independently from
+   the engine; each has a mutation that must go red. */
+if (MCP_SETTLED && MCP_SETTLED.PRE && MCP_SETTLED.PRE.claims && MCP_SETTLED.PRE.claims.phase === "free") {
+  const MS = MCP_SETTLED.MC, ES = MCP_SETTLED.E, CS = MCP_SETTLED.PRE.claims, g = Number(MS.gw.next), dE = ES.CFG.draftEnd, P = ES.P;
+  const UP = 0.01, TIE = 0.005, MIN = 0.25;
+  const f1 = function (x) { return (Math.round(x * 10) / 10).toFixed(1); };
+  const sgn = function (x) { return (x >= 0 ? "+" : "\u2212") + f1(Math.abs(x)); };
+  const txt = function (html) {
+    return String(html).replace(/<style[^>]*>[\s\S]*?<\/style>/gi, "").replace(/<!--[\s\S]*?-->/g, "").replace(/<[^>]*>/g, " ")
+      .replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, "\"").replace(/&#x27;|&#39;/g, "'").replace(/\s+/g, " ").trim();
+  };
+  const seg = function (html, id) {
+    const hit = html.indexOf('data-testid="' + id + '"'); if (hit < 0) return "";
+    const at = html.lastIndexOf("<", hit), tag = html.slice(at + 1).match(/^[a-zA-Z0-9]+/)[0];
+    let depth = 0, i = at;
+    const re = new RegExp("<(/?)" + tag + "\\b[^>]*?(/?)>", "g"); re.lastIndex = at;
+    let m; while ((m = re.exec(html))) { if (m[2] === "/") { if (depth === 0) { i = re.lastIndex; break; } continue; } depth += m[1] ? -1 : 1; if (depth === 0) { i = re.lastIndex; break; } }
+    return txt(html.slice(at, i));
+  };
+  const fitFA = MS.players.filter(function (p) { return p.did && !p.do && p.ds === "a" && p.st === "a"; });
+  const roster0 = ES.draftRoster(), ids0 = new Set(roster0.map(function (p) { return p.id; }));
+  const wk = function (sq) { const x = ES.bestXI(sq, g); return x ? x.tot : 0; };
+  // the independent search: every fit free agent against every same-position roster player on `cur` (drops only original players
+  // not yet dropped, adds not yet added), ranked as the rule says
+  const bestSwap = function (cur, droppedS, addedS) {
+    const w0 = wk(cur), h0 = ES.squadValue(cur, g, dE, false), all = [];
+    let n = 0;
+    cur.forEach(function (d, i) {
+      if (!ids0.has(d.id) || droppedS.has(d.id)) return;
+      fitFA.forEach(function (a) {
+        if (a.p !== d.p || addedS.has(a.id) || ids0.has(a.id)) return; n++;
+        const t = cur.slice(); t[i] = a; all.push({ add: a.id, drop: d.id, i: i, dW: wk(t) - w0, dH: ES.squadValue(t, g, dE, false) - h0 });
+      });
+    });
+    const ok = all.filter(function (c) { return c.dW >= -TIE; }), maxW = ok.reduce(function (m, c) { return Math.max(m, c.dW); }, -Infinity);
+    const from = maxW > UP ? ok.filter(function (c) { return c.dW >= maxW - TIE; }) : ok.filter(function (c) { return Math.abs(c.dW) <= TIE && c.dH >= MIN; });
+    const best = from.reduce(function (b, c) { return !b || c.dH > b.dH ? c : b; }, null);
+    return { best: best, n: n, all: all };
+  };
+  const first = bestSwap(roster0, new Set(), new Set());
+  // (a) the first sign-now line is the best swap of the whole pool
+  const firstOk = function (C) {
+    const l = C.now[0], b = first.best;
+    if (!b) return !l;
+    if (!l) return false;
+    const mine = first.all.find(function (c) { return c.add === l.add && c.drop === l.drop; });
+    // the same pair, or a pair the rule cannot tell apart from it (same week figure within the tie and the same horizon figure)
+    return !!mine && Math.abs(mine.dW - b.dW) <= TIE && Math.abs(mine.dH - b.dH) <= 1e-6 && Math.abs(l.gainWeek - mine.dW) <= 1e-6 && Math.abs(l.gain - mine.dH) <= 1e-6;
+  };
+  assert("E-219-the-first-sign-now-line-is-the-best-swap-of-every-fit-free-agent-against-every-same-position-player",
+    firstOk(CS), (CS.now[0] ? P[CS.now[0].add].n + " for " + P[CS.now[0].drop].n : "none") + " · best " + (first.best ? P[first.best.add].n + " for " + P[first.best.drop].n + " GW" + g + " " + first.best.dW.toFixed(3) + ", to GW" + dE + " " + first.best.dH.toFixed(3) : "none") + " · " + first.n + " swaps");
+  { // mutation: a skipped better swap (the sheet led with a lesser one)
+    const lesser = first.all.filter(function (c) { return c.dW >= -TIE && first.best && (c.dW < first.best.dW - TIE || c.dH < first.best.dH - 1e-6); })
+      .sort(function (a, b) { return b.dW - a.dW || b.dH - a.dH; })[0];
+    if (lesser) { const Cm = JSON.parse(JSON.stringify(CS)); Cm.now[0] = { add: lesser.add, drop: lesser.drop, gainWeek: lesser.dW, gain: lesser.dH };
+      assert("E-219-mutation-a-sheet-that-skips-the-better-swap-is-caught", !firstOk(Cm), P[lesser.add].n + " for " + P[lesser.drop].n); }
+  }
+  // (b) no line lowers this gameweek: replayed line by line on the changed roster, each line's week figure is the engine's and >= -0.005
+  const noLower = function (C) {
+    let cur = roster0.slice();
+    return C.now.every(function (l) {
+      const i = cur.findIndex(function (p) { return p.id === l.drop; }), a = P[l.add];
+      if (i < 0 || !a || a.p !== cur[i].p) return false;
+      const t = cur.slice(); t[i] = a; const dW = wk(t) - wk(cur); cur = t;
+      return dW >= -TIE && Math.abs(dW - l.gainWeek) <= 1e-6;
+    });
+  };
+  assert("E-219-no-sign-now-line-lowers-this-gameweek's-best-eleven", noLower(CS), CS.now.map(function (l) { return P[l.add].n + " " + sgn(l.gainWeek); }).join(", "));
+  { // mutation: a line that lowers this gameweek (the first-round swap that costs this gameweek most, put first)
+    const low = first.all.filter(function (c) { return c.dW < -TIE; }).sort(function (x, y) { return x.dW - y.dW; })[0];
+    if (low) { const Cm = JSON.parse(JSON.stringify(CS)); Cm.now = [{ add: low.add, drop: low.drop, gainWeek: low.dW, gain: low.dH }].concat(Cm.now.filter(function (l) { return l.add !== low.add && l.drop !== low.drop; }));
+      assert("E-219-mutation-a-line-that-lowers-this-gameweek-is-caught", !noLower(Cm), P[low.add].n + " for " + P[low.drop].n + " " + low.dW.toFixed(2)); }
+    else assert("E-219-mutation-a-line-that-lowers-this-gameweek-is-caught", false, "no swap lowers this gameweek, so the mutation has nothing to plant");
+  }
+  // (c) the count: every fit free agent (league status a, FPL status a, owned by nobody), and every like-for-like swap of the first round
+  const countOk = function (C) { return !!C.checked && C.checked.agents === fitFA.length && C.checked.pairs === first.n; };
+  assert("E-219-the-sheet-counts-every-fit-free-agent-and-every-like-for-like-swap-it-checked", countOk(CS),
+    JSON.stringify(CS.checked) + " against " + fitFA.length + " agents, " + first.n + " swaps");
+  { const Cm = JSON.parse(JSON.stringify(CS)); Cm.checked.agents += 1; assert("E-219-mutation-a-wrong-free-agent-count-is-caught", !countOk(Cm), ""); }
+  // (d) weekOnly is exactly the lines that lose Draft points to the re-draft
+  const key = function (l) { return l.add + ">" + l.drop; };
+  const weekOnlyOk = function (C) { const a = (C.weekOnly || []).map(key).sort().join(), b = C.now.filter(function (l) { return l.gain < 0; }).map(key).sort().join(); return a === b; };
+  assert("E-219-weekOnly-is-exactly-the-lines-that-cost-points-to-the-re-draft", weekOnlyOk(CS) && CS.rule === "week-first", JSON.stringify(CS.weekOnly));
+  { const Cm = JSON.parse(JSON.stringify(CS)); Cm.weekOnly = Cm.weekOnly.length ? [] : Cm.now.slice(0, 1);
+    if (Cm.now.length) assert("E-219-mutation-a-wrong-costs-later-list-is-caught", !weekOnlyOk(Cm), ""); }
+  // (e) the panel prints each line's GW figure and its To GW figure, and marks each line that costs later
+  const render = function (C) {
+    const mc = Object.assign({}, MCP_SETTLED, { PRE: Object.assign({}, MCP_SETTLED.PRE, { claims: C }) });
+    const r = tryRender("TabDraft", { ctx: CTX, ui: { mode: "full", tab: "draft", open: { "df-claims": true }, reveals: {} }, on: ON, state: baseState, onLeague: noop, mc: mc });
+    return r.ok ? r.html : "";
+  };
+  const printsOk = function (C, html) {
+    const sn = seg(html, "df-signnow"); if (!sn) return false;
+    if (sn.indexOf("GW" + g) < 0 || sn.indexOf("To GW" + dE) < 0 || sn.indexOf("Ranked by GW" + g + " points first") < 0) return false;
+    if (C.checked && sn.indexOf("(" + C.checked.agents + " players, " + C.checked.pairs + " swaps)") < 0) return false;
+    const marks = (html.match(/data-testid="df-costs-later"/g) || []).length;
+    return marks === C.now.filter(function (l) { return l.gain < 0; }).length && C.now.every(function (l) {
+      const row = new RegExp(P[l.add].n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + " for " + P[l.drop].n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "[^#]*?" + (l.gain < 0 ? "costs later " : "") + "\\" + sgn(l.gainWeek).charAt(0) + sgn(l.gainWeek).slice(1).replace(".", "\\.") + " \\" + sgn(l.gain).charAt(0) + sgn(l.gain).slice(1).replace(".", "\\."));
+      return row.test(sn);
+    });
+  };
+  const hS = render(CS);
+  assert("E-219-the-sign-now-panel-prints-each-line's-GW-and-To-GW-figures-and-marks-each-line-that-costs-later", printsOk(CS, hS), seg(hS, "df-signnow").slice(0, 900));
+  { const Cm = JSON.parse(JSON.stringify(CS)), l = Cm.now.find(function (x) { return x.gain < 0; }) || Cm.now[0];
+    if (l) { l.gain = l.gain < 0 ? -l.gain : -Math.max(1, l.gain); Cm.weekOnly = Cm.now.filter(function (x) { return x.gain < 0; });
+      assert("E-219-mutation-a-missing-or-wrong-costs-later-mark-is-caught", !printsOk(CS, render(Cm)), P[l.add].n); } }
+  // (f) the eleven and the bench order this gameweek on the roster the signings leave (df-signnow-xi): M.bestXI's, a legal shape
+  let after = roster0.slice(); CS.now.forEach(function (l) { const i = after.findIndex(function (p) { return p.id === l.drop; }); if (i >= 0) after[i] = P[l.add]; });
+  const legal = function (xi) { const c = [0, 0, 0, 0, 0]; xi.forEach(function (p) { c[p.p]++; }); return xi.length === 11 && c[1] === 1 && c[2] >= 3 && c[3] >= 2 && c[4] >= 1; };
+  const benchName = function (p) { return p.n + (p.p === 1 ? " (GK)" : ""); };
+  const bx = ES.bestXI(after, g), benchO = bx ? bx.bench.concat(bx.benchGk ? [bx.benchGk] : []) : [];
+  const xiOk = function (html, bench) {
+    const t = seg(html, "df-signnow-xi");
+    return !!bx && legal(bx.xi) && bx.xi.every(function (p) { return after.indexOf(p) >= 0; }) &&
+      t.indexOf("GW" + g + " eleven after the signings (" + bx.form + "): " + bx.xi.map(function (p) { return p.n; }).join(", ") + "; bench in order " + bench.map(benchName).join(", ") + ".") >= 0;
+  };
+  assert("E-219-the-sign-now-part-prints-this-gameweek's-best-eleven-and-bench-order-on-the-roster-the-signings-leave", xiOk(hS, benchO), seg(hS, "df-signnow-xi"));
+  if (benchO.length >= 2) { const sw = benchO.slice(); const t0 = sw[0]; sw[0] = sw[1]; sw[1] = t0;
+    assert("E-219-mutation-two-bench-places-swapped-are-caught", !xiOk(hS, sw), ""); }
+  // (g) every week to the re-draft (df-assault-xiweeks): each week's eleven and bench order on that week's roster in the plan
+  const A = MCP_SETTLED.PRE.draftAssault;
+  if (A && A.ok && A.rosterAt) {
+    const rA = tryRender("TabDraft", { ctx: CTX, ui: { mode: "full", tab: "draft", open: {}, reveals: { "df-assault-weekly": true } }, on: ON, state: baseState, onLeague: noop, mc: MCP_SETTLED });
+    const tW = rA.ok ? seg(rA.html, "df-assault-xiweeks") : "";
+    const weekLine = function (w, swap) {
+      const sq = (A.rosterAt[w] || A.end).map(function (id) { return P[id]; }), b = ES.bestXI(sq, w); if (!b || !legal(b.xi)) return null;
+      const bo = b.bench.concat(b.benchGk ? [b.benchGk] : []); if (swap && bo.length >= 2) { const t0 = bo[0]; bo[0] = bo[1]; bo[1] = t0; }
+      return "GW" + w + ": eleven " + b.xi.map(function (p) { return p.n; }).join(", ") + "; bench in order " + bo.map(benchName).join(", ");
+    };
+    const weeks = [A.gw, Math.min(A.dEnd, A.gw + 1), A.dEnd].filter(function (w, i, a) { return a.indexOf(w) === i; });
+    const weeksOk = function (swap) { return weeks.every(function (w) { const s = weekLine(w, swap); return !!s && tW.indexOf(s) >= 0; }); };
+    const allWeeks = (function () { let n = 0; for (let w = A.gw; w <= A.dEnd; w++) if (tW.indexOf("GW" + w + ": eleven ") >= 0) n++; return n === A.dEnd - A.gw + 1; })();
+    assert("E-219-every-week-to-the-re-draft-prints-its-best-eleven-and-bench-order-on-that-week's-roster-in-the-plan", rA.ok && allWeeks && weeksOk(false),
+      "weeks " + weeks.join(",") + " · " + tW.slice(0, 400));
+    assert("E-219-mutation-two-bench-places-swapped-in-a-week's-line-are-caught", !weeksOk(true), "");
+  } else assert("E-219-every-week-to-the-re-draft-prints-its-best-eleven-and-bench-order-on-that-week's-roster-in-the-plan", false, "the settled block carries no assault");
+  // (h) each horizon alone (df-horizons): every cell recomputed from the engine. As is: today's roster. Your plan: the rosters the
+  // plan fields week by week. Best: an independent greedy over every fit free agent for that window alone, floored at the plan.
+  // Its cost: what that best gives up on the other rows. Best is never below the plan or as is on its own row.
+  const AH = MCP_SETTLED.PRE.draftAssault;
+  if (AH && AH.ok && AH.horizons && Array.isArray(AH.horizons.rows)) {
+    const r1 = function (x) { return Math.round(x * 10) / 10; }, near = function (x, y) { return typeof x === "number" && Math.abs(x - y) <= 0.051; };
+    const fa = fitFA.filter(function (p) { return !ids0.has(p.id); });
+    const planAt = function (w) { return (AH.rosterAt[w] || AH.end).map(function (id) { return P[id]; }); };
+    const planVal = function (a, b) { let v = 0; for (let w = a; w <= b; w++) v += ES.squadValue(planAt(w), w, w, false); return r1(v); };
+    const greedy = function (a, b) {
+      let cur = roster0.slice(), v0 = ES.squadValue(cur, a, b, false); const dr = new Set(), ad = new Set();
+      for (let k = 0; k < 15; k++) {
+        let bst = null;
+        cur.forEach(function (d, i) { if (!ids0.has(d.id) || dr.has(d.id)) return; fa.forEach(function (x) { if (x.p !== d.p || ad.has(x.id)) return; const t = cur.slice(); t[i] = x; const v = ES.squadValue(t, a, b, false); if (!bst || v > bst.v) bst = { x: x, d: d, i: i, v: v }; }); });
+        if (!bst || !(bst.v - v0 > UP)) break;
+        dr.add(bst.d.id); ad.add(bst.x.id); cur = cur.slice(); cur[bst.i] = bst.x; v0 = bst.v;
+      }
+      return { after: cur, value: v0 };
+    };
+    const wins = [{ key: "week", a: AH.gw, b: AH.gw }, { key: "month", a: AH.gw, b: AH.monthEnd }, { key: "redraft", a: AH.gw, b: AH.dEnd }];
+    const want = wins.map(function (w) {
+      const S = greedy(w.a, w.b), plan = planVal(w.a, w.b), fromPlan = plan > r1(S.value);
+      return { key: w.key, a: w.a, b: w.b, asIs: r1(ES.squadValue(roster0, w.a, w.b, false)), plan: plan, best: fromPlan ? plan : r1(S.value), fromPlan: fromPlan, after: S.after };
+    });
+    want.forEach(function (r) { r.cost = {}; want.forEach(function (o) { if (o !== r) r.cost[o.key] = r1((r.fromPlan ? planVal(o.a, o.b) : r1(ES.squadValue(r.after, o.a, o.b, false))) - o.best); }); });
+    const cellsOk = function (X) {
+      const rows = X.horizons.rows; if (rows.length !== 3) return false;
+      return want.every(function (w, i) { const r = rows[i];
+        return r.key === w.key && r.a === w.a && r.b === w.b && near(r.asIs, w.asIs) && near(r.plan, w.plan) && near(r.best, w.best) && (r.bestFrom === "plan") === w.fromPlan &&
+          Object.keys(w.cost).every(function (k) { return near(r.cost[k], w.cost[k]); }); });
+    };
+    const orderOk = function (X) { return X.horizons.rows.every(function (r) { return r.best >= r.plan - 0.05 && r.best >= r.asIs - 0.05; }); };
+    assert("E-219-each-horizon's-as-is-plan-best-and-cost-are-the-engine's-recomputed-and-best-is-never-below-the-plan-or-as-is",
+      cellsOk(AH) && orderOk(AH), JSON.stringify(AH.horizons.rows.map(function (r) { return [r.key, r.asIs, r.plan, r.best, r.bestFrom, r.cost]; })) + " against " +
+        JSON.stringify(want.map(function (r) { return [r.key, r.asIs, r.plan, r.best, r.fromPlan, r.cost]; })));
+    const renderH = function (X) {
+      const mc = Object.assign({}, MCP_SETTLED, { PRE: Object.assign({}, MCP_SETTLED.PRE, { draftAssault: X }) });
+      const r = tryRender("TabDraft", { ctx: CTX, ui: { mode: "full", tab: "draft", open: {}, reveals: { "df-assault-horizons": true } }, on: ON, state: baseState, onLeague: noop, mc: mc });
+      return r.ok ? seg(r.html, "df-horizons") : "";
+    };
+    const printsH = function (X, t) {
+      return t.indexOf("As is Your plan Best Its cost") >= 0 && t.indexOf("GW" + AH.gw + " first") >= 0 && X.horizons.rows.every(function (r) {
+        return t.indexOf(r.label + " " + f1(r.asIs) + " " + f1(r.plan) + " " + f1(r.best) + (r.bestFrom === "plan" ? "*" : "")) >= 0; });
+    };
+    const tH = renderH(AH);
+    assert("E-219-the-horizons-table-prints-each-row's-as-is-plan-and-best-in-their-columns", printsH(AH, tH), tH.slice(0, 600));
+    { // mutation: swapped columns (as is and best on the row where they differ most)
+      const Xm = JSON.parse(JSON.stringify(AH)), r = Xm.horizons.rows.slice().sort(function (x, y) { return Math.abs(y.best - y.asIs) - Math.abs(x.best - x.asIs); })[0];
+      if (r && Math.abs(r.best - r.asIs) > 0.05) { const t0 = r.asIs; r.asIs = r.best; r.best = t0;
+        assert("E-219-mutation-swapped-horizon-columns-are-caught", !cellsOk(Xm) && !orderOk(Xm) && !printsH(AH, renderH(Xm)), r.label); }
+      else assert("E-219-mutation-swapped-horizon-columns-are-caught", false, "no row where best and as is differ, so the mutation has nothing to swap");
+    }
+    { // mutation: a best below the plan
+      const Xm = JSON.parse(JSON.stringify(AH)), r = Xm.horizons.rows[Xm.horizons.rows.length - 1]; r.best = r.plan - 1;
+      assert("E-219-mutation-a-best-below-the-plan-is-caught", !orderOk(Xm) && !cellsOk(Xm), r.label); }
+  } else assert("E-219-each-horizon's-as-is-plan-best-and-cost-are-the-engine's-recomputed-and-best-is-never-below-the-plan-or-as-is", false, "the settled block carries no horizons");
+} else {
+  assert("E-219-the-settled-sheet-is-the-week-first-two-part-sheet", false, "no settled constructed block");
 }
 
 done();
