@@ -109,7 +109,15 @@ function compute() {
   let draftAssault = null;
   try { draftAssault = require(path.join(ROOT, "pipeline", "draft_assault.cjs")).draftAssault(M, MC, PLAN, { claims, trades }, AN); }
   catch (e) { draftAssault = { ok: false, why: String(e && e.message || e) }; }
-  const payload = { hash, claims, trades, transfers, classicSim, h2h, review, draftMoves, changes: CHANGES, december, season, draftAssault };
+  /* The finishing forecast (the manager's asks of 30 Nov 2026: "predict the rank in mini leagues and overall", "at the end of
+     GW19 and at the end of GW38", "also H2H and Cup"): a checked snapshot written by the rank analysis (data/forecast.json),
+     folded as it stands with its own time, never recomputed here. Optional: absent is said. */
+  let forecast = null;
+  if (fs.existsSync(path.join(ROOT, "data", "forecast.json"))) {
+    try { const F = readJson("data/forecast.json"); forecast = F && typeof F === "object" && typeof F.at === "string" ? F : { ok: false, why: "no time on the forecast" }; }
+    catch (e) { forecast = { ok: false, why: String(e && e.message || e) }; }
+  }
+  const payload = { hash, claims, trades, transfers, classicSim, h2h, review, draftMoves, changes: CHANGES, december, season, draftAssault, forecast };
 
   /* The WEEKLY block lodges the same sheet: same call, same plan. Compared by Draft code, as the block writes it. */
   let weeklyNote = "";

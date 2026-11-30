@@ -199,6 +199,7 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
 .pst-k,.pst-s{font-size:11px;line-height:1.35;color:var(--dim);overflow-wrap:anywhere}
 .pst-v{font-size:17px;line-height:1.25;font-weight:700;color:var(--text);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .pwk{min-width:0;white-space:normal;overflow-wrap:anywhere;font-size:12px}
+.fcs{margin-top:8px}
 .pwx{font-size:11px;line-height:1.4;color:var(--dim);overflow-wrap:anywhere;padding:0 0 6px 26px}
 @media (min-width:600px){ .pstrip{grid-template-columns:repeat(4,minmax(0,1fr))} }
 /* v110 D2 · the solved Classic plan — END */
@@ -1346,6 +1347,55 @@ function asIsMc(ids, mc, classic) {
     const a = classic ? c1Arm(xi, g, mc.E) : { cap: null, vice: null };
     return { ok: true, formation: String(b.form || ""), xi: xi, bench: classic ? bench : bench.concat(gk2), gk2: gk2, cap: a.cap, vice: a.vice, gw: g, model: "plan" };
   } catch (e) { return null; }
+}
+
+/* The finishing forecast (PRE.forecast, data/forecast.json): a checked, dated snapshot. forecastView(mc, game) returns the
+   sections of one game (Classic or Draft, never mixed: N3), each a small table whose every cell is the snapshot's, plus its
+   notes, the basis line and the snapshot's time. Absent or malformed: ok false and nothing is drawn. */
+function forecastView(mc, game) {
+  const out = { ok: false, at: "", dataAt: "", basis: "", sections: [], cup: "" };
+  try {
+    const isO = function (v) { return !!v && typeof v === "object" && !Array.isArray(v); };
+    const F = isO(mc) && isO(mc.PRE) && isO(mc.PRE.forecast) ? mc.PRE.forecast : null;
+    const G = F && isO(F[game]) ? F[game] : null;
+    if (!F || typeof F.at !== "string" || !G || !Array.isArray(G.sections)) return out;
+    const str = function (v) { return typeof v === "string" ? v : typeof v === "number" && isFinite(v) ? String(v) : ""; };
+    out.sections = G.sections.filter(function (x) { return isO(x) && typeof x.title === "string" && Array.isArray(x.cols) && Array.isArray(x.rows); }).map(function (x) {
+      return { title: x.title, cols: x.cols.map(str), rows: x.rows.filter(isO).map(function (r) { return { k: str(r.k), cells: (Array.isArray(r.cells) ? r.cells : []).map(str), note: str(r.note) }; }),
+        notes: (Array.isArray(x.notes) ? x.notes : []).map(str).filter(Boolean) };
+    }).filter(function (x) { return x.rows.length > 0; });
+    out.at = F.at; out.dataAt = str(F.dataAt); out.basis = str(G.basis || F.basis); out.cup = str(G.cup);
+    out.ok = out.sections.length > 0 || !!out.cup;
+  } catch (e) { out.ok = false; }
+  return out;
+}
+function ForecastBlock(props) {
+  if (!props || !props.fv || typeof props.fv !== "object" || Array.isArray(props.fv) || !Array.isArray(props.fv.sections) || typeof props.fv.at !== "string") throw new TypeError("ForecastBlock: fv is not a forecast view");
+  if (typeof props.testid !== "string" || !/^[a-z][a-z0-9-]{0,40}$/.test(props.testid)) throw new TypeError("ForecastBlock: testid");
+  const fv = props.fv, sast = function (iso) { const t = Date.parse(iso); if (!isFinite(t)) return iso; const d = new Date(t + 2 * 3600000);
+    return d.getUTCDate() + " " + ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][d.getUTCMonth()] + " " + String(d.getUTCHours()).padStart(2, "0") + ":" + String(d.getUTCMinutes()).padStart(2, "0") + " SAST"; };
+  return (
+    <div data-testid={props.testid}>
+      <div className="dim">{"Forecast made " + sast(fv.at) + (fv.dataAt ? " on data from " + sast(fv.dataAt) : "") + ". " + fv.basis}</div>
+      {fv.sections.map(function (x, i) {
+        const cols = "minmax(0,1.4fr) " + x.cols.map(function () { return "minmax(0,1fr)"; }).join(" ");
+        return (
+          <div key={"fs" + i} className="fcs" data-testid={props.testid + "-section"}>
+            <div className="panel-k">{x.title}</div>
+            <div className="tbl">
+              <Row head cols={cols}><span></span>{x.cols.map(function (c, j) { return <span key={"c" + j} className="rt">{c}</span>; })}</Row>
+              {x.rows.map(function (r, j) {
+                return [<Row key={"r" + j} cols={cols}><span className="nm">{r.k}</span>{r.cells.map(function (c, m) { return <span key={"v" + m} className="rt">{c}</span>; })}</Row>,
+                  r.note ? <div key={"n" + j} className="pwx">{r.note}</div> : null];
+              })}
+            </div>
+            {x.notes.map(function (n, j) { return <div key={"x" + j} className="dim">{n}</div>; })}
+          </div>
+        );
+      })}
+      {fv.cup ? <div className="note" data-testid={props.testid + "-cup"}><b>Cup.</b> {fv.cup}</div> : null}
+    </div>
+  );
 }
 
 function seasonView(mc) {
@@ -3344,6 +3394,14 @@ function TabRivals(props) {
         )}
       </Section>
 
+      {(function () {
+        const fv = forecastView(props.mc, "classic");
+        return fv.ok ? (
+          <Section id="rv-forecast" game="Classic" title="Where you finish: GW19 and GW38 (forecast)" open={sec("rv-forecast")} onToggle={on.sec}>
+            {sec("rv-forecast") ? <ForecastBlock fv={fv} testid="rv-forecast" /> : null}
+          </Section>
+        ) : null;
+      })()}
       <Section id="rv-table" game="Classic" title="The six leagues" open={sec("rv-table")} onToggle={on.sec}>
         <div className="tbl">
           <Row head cols="minmax(0,1fr) 34px 40px 46px">
@@ -4523,6 +4581,16 @@ function TabDraft(props) {
       </Section>
 
       <Section id="df-route" title="Route to the top by GW19" open={sec("df-route")} onToggle={on.sec}>
+        {(function () {
+          /* the finishing forecast (30 Nov 2026) sits in the route, behind its own reveal: the Draft first paint is at the
+             500-word gate, so it takes no section header of its own there */
+          const fv = forecastView(props.mc, "draft");
+          return fv.ok ? (
+            <Reveal id="df-forecast-r" label="Where you finish: GW19 and GW38 (forecast)" open={!!dRev["df-forecast-r"]} onToggle={on.rev}>
+              <ForecastBlock fv={fv} testid="df-forecast" />
+            </Reveal>
+          ) : null;
+        })()}
         {race && race.ok ? (
           <div data-testid="df-route">
             <div className="tbl">

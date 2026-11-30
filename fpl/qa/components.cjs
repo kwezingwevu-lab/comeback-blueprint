@@ -454,6 +454,20 @@ const MCP_SEASON = MCP && MCP.PLAN && MCP.PLAN.plan && MCP.PLAN.timing && MCP.PL
 })() : null;
 const MCP_NODEC = MCP ? Object.assign({}, MCP, { PRE: Object.assign({}, MCP.PRE || {}, { december: null }) }) : null;
 const MCP_NOASSAULT = MCP ? Object.assign({}, MCP, { PRE: Object.assign({}, MCP.PRE || {}, { draftAssault: null }) }) : null;
+/* The finishing forecast (30 Nov 2026, "Predict the rank in mini leagues and overall … at the end of gw19 and at the end of
+   gw38 … Also predict H2H and Cup"): PRE.forecast is a dated, checked snapshot (data/forecast.json). FORECAST_FIX is one built
+   here with a marker in every cell, so rv-forecast and df-forecast render whatever the shipped block holds; each game's
+   markers are its own (CLX / DRX), so a panel that drew the other game's rows is caught (N3). */
+const FORECAST_FIX = { at: "2026-11-30T17:30:00Z", dataAt: "2026-11-30T15:28:00Z", basis: "Basis-ALL.",
+  classic: { basis: "Basis-CLX.", cup: "Cup-CLX: not drawn yet.", sections: [
+    { title: "Title-CLX-1", cols: ["Col-CLX-a", "Col-CLX-b", "Col-CLX-c"], rows: [{ k: "Key-CLX-1", cells: ["v-CLX-11", "v-CLX-12", "v-CLX-13"], note: "Note-CLX-1" },
+      { k: "Key-CLX-2", cells: ["v-CLX-21", "v-CLX-22", "v-CLX-23"] }], notes: ["Foot-CLX-1"] },
+    { title: "Title-CLX-2", cols: ["Col-CLX-d", "Col-CLX-e"], rows: [{ k: "Key-CLX-3", cells: ["v-CLX-31", "v-CLX-32"] }] }] },
+  draft: { basis: "Basis-DRX.", cup: "Cup-DRX: no cup in this league.", sections: [
+    { title: "Title-DRX-1", cols: ["Col-DRX-a", "Col-DRX-b"], rows: [{ k: "Key-DRX-1", cells: ["v-DRX-11", "v-DRX-12"], note: "Note-DRX-1" }], notes: ["Foot-DRX-1"] }] } };
+const withForecast = function (f) { return MCP ? Object.assign({}, MCP, { PRE: Object.assign({}, MCP.PRE || {}, { forecast: f }) }) : null; };
+const MCP_FORECAST = withForecast(FORECAST_FIX);
+const MCP_NOFORECAST = withForecast(null);
 /* The audit of 30 Nov: between the run's time and the next rebuild the build in the manager's hands is a pre-run one. MCP_PRERUN
    is that block (the shipped one when it is pre-run, else a flipped copy carrying the pre-run sheet); WV_PASSED is a minute after
    its run. */
@@ -601,7 +615,9 @@ const FIX = {
     /* 15 Oct 2026: the route's verdict reads the plan's weekly rate, which only exists while the solved plan stands, and the
        all-open fixture opens the wc-lock reveal that sets it aside; this variant keeps every section and reveal open but that one. */
     variants: [{ ctx: CTX, ui: { mode: "full", tab: "rivals", open: allOpen(), reveals: allOpenExcept(["wc-lock"]) }, on: ON, plan: PLAN, simLeague: 0, onSimLeague: noop, onConfirm: noop, mc: MCP },
-      { ctx: CTX, ui: { mode: "full", tab: "rivals", open: allOpen(), reveals: allOpenExcept(["wc-lock"]) }, on: ON, plan: PLAN, simLeague: 0, onSimLeague: noop, onConfirm: noop, mc: MCP_NODEC }] },
+      { ctx: CTX, ui: { mode: "full", tab: "rivals", open: allOpen(), reveals: allOpenExcept(["wc-lock"]) }, on: ON, plan: PLAN, simLeague: 0, onSimLeague: noop, onConfirm: noop, mc: MCP_NODEC }]
+      // the finishing forecast (30 Nov 2026): a block that carries one, so rv-forecast renders whatever the shipped block holds
+      .concat(MCP_FORECAST ? [{ ctx: CTX, ui: uiFor("rivals", true), on: ON, plan: PLAN, simLeague: 0, onSimLeague: noop, onConfirm: noop, mc: MCP_FORECAST }] : []) },
   TabDraft: {
     props: { ctx: CTX, ui: uiFor("draft", true), on: ON, state: baseState, onLeague: noop, mc: MCP }, text: [],
     variants: (CTX_LEAGUE ? [{ ctx: CTX_LEAGUE, ui: uiFor("draft", true), on: ON, state: STATE_LEAGUE, onLeague: noop, mc: MCP }] : [])
@@ -627,7 +643,11 @@ const FIX = {
       .concat(MCP_SETTLED_COSTS ? [{ ctx: CTX, ui: uiFor("draft", true), on: ON, state: baseState, onLeague: noop, mc: MCP_SETTLED_COSTS }] : [])
       // E-210: the build's head-to-head for the next deadline, so df-h2h-pre renders while a gameweek is still in play too
       .concat(MCP_H2H_NEXT ? [{ ctx: CTX, ui: uiFor("draft", true), on: ON, state: baseState, onLeague: noop, mc: MCP_H2H_NEXT }] : [])
+      // the finishing forecast (30 Nov 2026): a block that carries one, so df-forecast renders whatever the shipped block holds
+      .concat(MCP_FORECAST ? [{ ctx: CTX, ui: uiFor("draft", true), on: ON, state: baseState, onLeague: noop, mc: MCP_FORECAST }] : [])
   },
+  ForecastBlock: { props: { fv: F("forecastView")(MCP_FORECAST, "classic"), testid: "rv-forecast" }, text: ["testid"],
+    variants: [{ fv: F("forecastView")(MCP_FORECAST, "draft"), testid: "df-forecast" }] },
   TabChips: { props: { ctx: CTX, ui: uiFor("chips", true), on: ON, plan: PLAN, onConfirm: noop, mc: MCP }, text: [],
     fuzz: { ctx: CTX, ui: uiFor("chips", false), on: ON, plan: PLAN, onConfirm: noop, mc: MCP } },
   /* v110 D0: the two tabs the port adds (D4 Odds, D5 Review), scaffolded by the integration in src/mc_ui.jsx and
@@ -3034,6 +3054,45 @@ DEGRADED.forEach(function (d) {
     assert("B-TabDraft-with-" + v.key + "-says-so-" + d.key, bad.length === 0, bad.join(" · ") || txt.slice(0, 120));
   });
 });
+
+/* The finishing forecast (30 Nov 2026). The rules: (1) every title, column, row, cell, note, footnote and cup line of a game's
+   snapshot is printed in that game's panel, verbatim; (2) the Classic panel (Rivals) never prints a Draft figure and the Draft
+   panel never a Classic one (N3); (3) no snapshot, no section; (4) a malformed snapshot draws nothing and never throws. Each
+   rule is shown to bite: a dropped cell, the two games swapped, and a section drawn from an absent snapshot all go red. */
+{
+  const fvw = F("forecastView"), esc = function (s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); };
+  const want = function (snap, game) { const G = snap[game], out = [G.basis, G.cup];
+    G.sections.forEach(function (x) { out.push(x.title); x.cols.forEach(function (v) { out.push(v); }); (x.notes || []).forEach(function (v) { out.push(v); });
+      x.rows.forEach(function (r) { out.push(r.k); r.cells.forEach(function (v) { out.push(v); }); if (r.note) out.push(r.note); }); });
+    return out; };
+  const missing = function (html, snap, game) { return want(snap, game).filter(function (s) { return html.indexOf(esc(s)) < 0; }); };
+  const blk = function (fv, id) { const r = tryRender("ForecastBlock", { fv: fv, testid: id }); return r.ok ? r.html : ""; };
+  const hC = blk(fvw(MCP_FORECAST, "classic"), "rv-forecast"), hD = blk(fvw(MCP_FORECAST, "draft"), "df-forecast");
+  const mC = missing(hC, FORECAST_FIX, "classic"), mD = missing(hD, FORECAST_FIX, "draft");
+  // mutation: the view loses one cell before it is drawn
+  const cut = fvw(MCP_FORECAST, "classic"); cut.sections[0].rows[1].cells.pop();
+  const mCut = missing(blk(cut, "rv-forecast"), FORECAST_FIX, "classic");
+  assert("FC1-every-cell-of-each-game's-forecast-is-printed-verbatim", hC !== "" && hD !== "" && mC.length === 0 && mD.length === 0 && mCut.length === 1,
+    "classic missing " + mC.length + ", draft missing " + mD.length + "; the dropped-cell mutation is caught (" + mCut.join(",") + ")");
+  const tab = function (name, mc) { const p = name === "TabRivals" ? { ctx: CTX, ui: uiFor("rivals", true), on: ON, plan: PLAN, simLeague: 0, onSimLeague: noop, onConfirm: noop, mc: mc }
+      : { ctx: CTX, ui: uiFor("draft", true), on: ON, state: baseState, onLeague: noop, mc: mc }; const r = tryRender(name, p); return r.ok ? r.html : ""; };
+  const tR = tab("TabRivals", MCP_FORECAST), tD = tab("TabDraft", MCP_FORECAST);
+  const clean = function (html, own, other) { return html.indexOf(own) >= 0 && html.indexOf(other) < 0; };
+  const SWAP = Object.assign({}, FORECAST_FIX, { classic: FORECAST_FIX.draft, draft: FORECAST_FIX.classic });
+  const tRs = tab("TabRivals", withForecast(SWAP));
+  assert("FC2-the-Classic-forecast-never-prints-a-Draft-figure-and-the-Draft-one-never-a-Classic-figure-(N3)",
+    clean(tR, "v-CLX-11", "DRX") && clean(tD, "v-DRX-11", "CLX") && !clean(tRs, "v-CLX-11", "DRX"),
+    "Rivals " + clean(tR, "v-CLX-11", "DRX") + ", Draft " + clean(tD, "v-DRX-11", "CLX") + "; the two games swapped is caught");
+  const tR0 = tab("TabRivals", MCP_NOFORECAST), tD0 = tab("TabDraft", MCP_NOFORECAST);
+  assert("FC3-no-snapshot-no-forecast-in-either-game",
+    tR0 !== "" && tD0 !== "" && tR0.indexOf("sec-rv-forecast") < 0 && tD0.indexOf("df-forecast") < 0 && tR.indexOf("sec-rv-forecast") >= 0 && tD.indexOf('data-testid="df-forecast"') >= 0,
+    "absent: no section (Rivals) and no reveal (Draft, inside the route); present: both drawn");
+  const JK = [null, undefined, 3, "x", [], { at: 5, classic: FORECAST_FIX.classic }, { at: "x", classic: [] }, { at: "x", classic: { sections: "y" } },
+    { at: "x", classic: { sections: [null, 4, { title: 1 }, { title: "t", cols: "c", rows: [] }] } }, { at: "x", classic: { sections: [{ title: "t", cols: [], rows: [] }] } }];
+  const bad = []; JK.forEach(function (j, i) { let v; try { v = fvw(withForecast(j), "classic"); } catch (e) { bad.push(i + " threw"); return; } if (v.ok) bad.push(i + " ok"); });
+  let jt = 0; [null, "x", 3, [], { sections: "x", at: "y" }, { sections: [], at: 1 }].forEach(function (j) { try { blk(j, "rv-forecast"); const r = tryRender("ForecastBlock", { fv: j, testid: "rv-forecast" }); if (!r.ok) jt++; } catch (e) { jt++; } });
+  assert("FC4-a-malformed-snapshot-draws-nothing-and-junk-views-are-refused", bad.length === 0 && jt === 6, bad.join("; ") || "10 malformed snapshots give ok false; 6 junk views refused");
+}
 
 // ---------------------------------------------------------------- 8. pass C — junk props
 
