@@ -1220,6 +1220,93 @@ console.log("--- v110 D2 · the Classic plan panel ---");
       rows + " rows for " + pl.weeks.length + " planned weeks" + (bad.length ? "; missing " + bad.join(", ") : ""));
   }
 
+  // E-221 (the manager, 30 Nov: "hyperfocus on the best 11 and bench order for each discreet gameweek", in both games):
+  // every planned week prints its own eleven, the armband and the bench in its stored order with the keeper last; and,
+  // recomputed here by brute force over that week's fifteen on that week's expected points, no legal eleven beats the
+  // shipped one and the outfield bench runs in expected-points order. Two mutations: a swapped bench and a swapped starter.
+  {
+    const epW = function (id, g) { const p = EN.P[id]; if (!p) return 0; const v = Number(EN.ep(p, g)); return isFinite(v) ? v : 0; };
+    const bestXiEp = function (fifteen, g) {
+      const gks = fifteen.filter(function (id) { return EN.P[id] && EN.P[id].p === 1; }), out = fifteen.filter(function (id) { return EN.P[id] && EN.P[id].p !== 1; });
+      let best = -Infinity;
+      const n = out.length;
+      for (let mask = 0; mask < (1 << n); mask++) {
+        let c = 0, d = 0, m = 0, f = 0, e = 0;
+        for (let i = 0; i < n; i++) if (mask & (1 << i)) { c++; const q = EN.P[out[i]].p; if (q === 2) d++; else if (q === 3) m++; else f++; e += epW(out[i], g); }
+        if (c !== 10 || d < 3 || d > 5 || m < 2 || m > 5 || f < 1 || f > 3) continue;
+        gks.forEach(function (k) { if (e + epW(k, g) > best) best = e + epW(k, g); });
+      }
+      return best;
+    };
+    const inOrd = function (t, xs) { let at = -1; return xs.every(function (x) { const k = t.indexOf(x, at + 1); if (k < 0) return false; at = k; return true; }); };
+    const weekRule = function (plan) {
+      const r = tryRender("TabPlan", props({ mc: mcWith(plan), ui: { mode: "full", tab: "plan", open: {}, reveals: { "pl-week": true } } }));
+      if (!r.ok) return ["render threw " + (r.err && r.err.message)];
+      const lines = []; let k = -1;
+      while ((k = r.html.indexOf('data-testid="plan-week-xi"', k + 1)) >= 0) lines.push(plain(r.html.slice(r.html.lastIndexOf("<", k), r.html.indexOf("</div>", k))));
+      const bad = [];
+      if (lines.length !== plan.plan.weeks.length) bad.push(lines.length + " eleven lines for " + plan.plan.weeks.length + " weeks");
+      const FX = plan.plan.fixedWeek && isFinite(plan.plan.fixedWeek.gw) ? plan.plan.fixedWeek : null;
+      plan.plan.weeks.forEach(function (x) {
+        const fixed = !!FX && x.gw >= FX.gw && x.gw <= (isFinite(FX.lastGw) ? FX.lastGw : FX.gw);
+        const head = "GW" + x.gw + (fixed ? " (your own team, fixed by your rule)" : "") + " eleven ";
+        const t = lines.filter(function (l) { return l.indexOf(head) === 0; })[0] || "";
+        if (!t) { bad.push("GW" + x.gw + " has no eleven line" + (fixed ? " marked as his own fixed team" : "")); return; }
+        const fifteen = x.xi.concat(x.bench).concat(x.gk2 != null ? [x.gk2] : []);
+        const xiSeg = t.slice(head.length, t.indexOf(". ", head.length)), bt = t.slice(t.indexOf("Bench in order:"));
+        // the eleven the line prints, read back from the names: in the Bench Boost week it is recomputed, not the stored split
+        const shown = x.chip === "bboost" && !fixed ? fifteen.filter(function (id) { return xiSeg.indexOf(nm(id)) >= 0; }) : x.xi;
+        if (shown.length !== 11) { bad.push("GW" + x.gw + " prints " + shown.length + " starters"); return; }
+        const cnt = [2, 3, 4].map(function (q) { return shown.filter(function (id) { return EN.P[id] && EN.P[id].p === q; }).length; }).join("-");
+        if (xiSeg.indexOf(cnt + ":") !== 0) bad.push("GW" + x.gw + " shape is not " + cnt);
+        shown.forEach(function (id) { if (xiSeg.indexOf(nm(id)) < 0) bad.push("GW" + x.gw + " misses starter " + nm(id)); });
+        const benchShown = fifteen.filter(function (id) { return shown.indexOf(id) < 0 && EN.P[id] && EN.P[id].p !== 1; });
+        const gkShown = fifteen.filter(function (id) { return shown.indexOf(id) < 0 && EN.P[id] && EN.P[id].p === 1; });
+        const order = x.chip === "bboost" && !fixed ? benchShown.slice().sort(function (a, b) { return epW(b, x.gw) - epW(a, x.gw); }) : x.bench;
+        const want = order.map(function (id, i) { return (i + 1) + " " + nm(id); }).concat(gkShown.length ? ["keeper " + nm(gkShown[0])] : []);
+        if (!inOrd(bt, want)) bad.push("GW" + x.gw + " bench order is not " + want.join(", "));
+        const capId = x.chip === "bboost" && !fixed ? shown.slice().sort(function (a, b) { return epW(b, x.gw) - epW(a, x.gw); })[0] : x.cap;
+        if (t.indexOf((x.chip === "3xc" ? "Triple Captain " : "Captain ") + nm(capId)) < 0) bad.push("GW" + x.gw + " armband is not " + nm(capId));
+        if (fixed) return;   // his own team, as he set it: printed, never re-judged
+        // the selection itself: the printed eleven is the best legal one on this week's points, the bench runs in points order,
+        // and the armband is on the eleven's best (in the Bench Boost week, the fifteen's best)
+        const mine = shown.reduce(function (a, id) { return a + epW(id, x.gw); }, 0), top = bestXiEp(fifteen, x.gw);
+        if (mine < top - 0.01) bad.push("GW" + x.gw + " eleven " + mine.toFixed(2) + " below the best legal " + top.toFixed(2));
+        for (let i = 1; i < order.length; i++) if (epW(order[i], x.gw) > epW(order[i - 1], x.gw) + 0.01) bad.push("GW" + x.gw + " bench " + nm(order[i]) + " above " + nm(order[i - 1]));
+        const pool = x.chip === "bboost" ? fifteen : shown, xiMax = Math.max.apply(null, pool.map(function (id) { return epW(id, x.gw); }));
+        if (epW(capId, x.gw) < xiMax - 0.01) bad.push("GW" + x.gw + " captain " + nm(capId) + " " + epW(capId, x.gw).toFixed(2) + " below " + xiMax.toFixed(2));
+      });
+      return bad;
+    };
+    const b0 = weekRule(SP);
+    assert("E-221-every-planned-week-prints-its-best-eleven-armband-and-bench-in-order-and-no-legal-eleven-beats-it", b0.length === 0, b0.slice(0, 6).join(" · "));
+    // mutation 1: the bench of the first week whose first two bench places differ in points, swapped
+    const iw = pl.weeks.findIndex(function (x) { return x.chip !== "bboost" && !(SP.plan.fixedWeek && x.gw >= SP.plan.fixedWeek.gw && x.gw <= (SP.plan.fixedWeek.lastGw || SP.plan.fixedWeek.gw)) && x.bench.length >= 2 && Math.abs(epW(x.bench[0], x.gw) - epW(x.bench[1], x.gw)) > 0.02; });
+    if (iw >= 0) {
+      const M1 = JSON.parse(JSON.stringify(SP)), b = M1.plan.weeks[iw].bench, t0 = b[0]; b[0] = b[1]; b[1] = t0;
+      assert("E-221-mutation-a-swapped-bench-is-caught", weekRule(M1).length > 0, "");
+    }
+    // mutation 2: a starter swapped for the best bench player of the same position who scores more that week
+    const M2 = JSON.parse(JSON.stringify(SP));
+    let swapped = false;
+    const FX2 = SP.plan.fixedWeek && isFinite(SP.plan.fixedWeek.gw) ? SP.plan.fixedWeek : null;
+    M2.plan.weeks.some(function (x) {
+      if (x.chip === "bboost" || (FX2 && x.gw >= FX2.gw && x.gw <= (isFinite(FX2.lastGw) ? FX2.lastGw : FX2.gw))) return false;
+      return x.bench.some(function (bid) {
+        const q = EN.P[bid] && EN.P[bid].p, sid = x.xi.filter(function (id) { return EN.P[id] && EN.P[id].p === q && epW(id, x.gw) < epW(bid, x.gw) - 0.02; })[0];
+        if (sid == null) return false;
+        x.xi[x.xi.indexOf(sid)] = bid; x.bench[x.bench.indexOf(bid)] = sid; swapped = true; return true;
+      });
+    });
+    if (!swapped) {   // the stored elevens are already the best: put the first eligible week's top same-position starter on the bench
+      const x = M2.plan.weeks.filter(function (y) { return y.chip !== "bboost" && !(FX2 && y.gw >= FX2.gw && y.gw <= (isFinite(FX2.lastGw) ? FX2.lastGw : FX2.gw)); })[0];
+      if (x) { const bid = x.bench[0], q = EN.P[bid].p, sid = x.xi.filter(function (id) { return EN.P[id].p === q; }).sort(function (a, b) { return epW(b, x.gw) - epW(a, x.gw); })[0];
+        x.xi[x.xi.indexOf(sid)] = bid; x.bench[0] = sid; swapped = epW(sid, x.gw) > epW(bid, x.gw) + 0.01; } }
+    assert("E-221-mutation-a-worse-starter-is-caught-by-the-brute-force", weekRule(M2).length > 0, "");
+    if (SP.plan.fixedWeek) { const M3 = JSON.parse(JSON.stringify(SP)); M3.plan.fixedWeek = Object.assign({}, M3.plan.fixedWeek, { gw: 99, lastGw: 99 });
+      assert("E-221-mutation-a-fixed-week-judged-as-the-solver's-is-caught", weekRule(M3).length > 0 && weekRule(SP).length === 0, ""); }
+  }
+
   // hidden behind one note: the wildcard lock, an Odds override, no solved plan, a first deadline already passed
   {
     const rLock = tryRender("TabPlan", props({ ui: { mode: "full", tab: "plan", open: {}, reveals: { "wc-lock": true } } }));

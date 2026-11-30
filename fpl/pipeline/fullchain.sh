@@ -1,0 +1,35 @@
+#!/bin/bash
+# Full refresh chain (the routine's steps 2-3): bash pipeline/fullchain.sh <fpl dir> <prev mc_data.json>.
+# Logs to <dir>/pipeline/logs; prints one line per stage with its exit code and UTC time; ends CHAINDONE.
+# Since 30 Nov (E-220) it also runs FH_BASE=now free_hit.py so plan.cjs can fold timing.nowFh (Wildcard 1 now, like for like).
+# About 12 minutes plus 3.5 for season.py with five paths, on 4 cores.
+D="$1"; PREV="$2"; set -o pipefail
+cd "$D" || exit 9
+mkdir -p pipeline/logs
+st() { echo "$1 $2 $(date -u +%T)"; }
+bash pipeline/pull.sh > pipeline/logs/pull.log 2>&1; rc=$?; st PULL $rc; [ $rc -ne 0 ] && { tail -3 pipeline/logs/pull.log; exit $rc; }
+node data/fetch_live.cjs --draft-league 46148 > pipeline/logs/fetch.log 2>&1; st FETCH $?
+node pipeline/bake.js --prev "$PREV" > pipeline/logs/bake.log 2>&1; rc=$?; st BAKE $rc; [ $rc -ne 0 ] && { tail -5 pipeline/logs/bake.log; exit $rc; }
+node pipeline/calibrate.js > pipeline/logs/calibrate.log 2>&1; st CALIBRATE $?
+node pipeline/export.js > pipeline/logs/export.log 2>&1; st EXPORT $?
+node pipeline/state.cjs > pipeline/logs/state.log 2>&1; st STATE $?
+rm -f data/solver_timing.json data/solver_horizons.json
+python3 pipeline/solve.py 240 > pipeline/logs/solve.log 2>&1; st SOLVE $?
+(cd pipeline && python3 -c "import solve; solve.chip_timing(TL=240)") > pipeline/logs/timing.log 2>&1; st TIMING $?
+python3 pipeline/solve_scenario.py now 900 --gap 0.004 > pipeline/logs/sc_now.log 2>&1 &
+python3 pipeline/solve_scenario.py later 900 --gap 0.004 > pipeline/logs/sc_later.log 2>&1 &
+python3 pipeline/solve_scenario.py never 900 --gap 0.004 > pipeline/logs/sc_never.log 2>&1 &
+wait; st SCENARIOS done
+python3 pipeline/latest_wildcard.py > pipeline/logs/latest.log 2>&1; st LATEST $?
+python3 pipeline/free_hit.py > pipeline/logs/free_hit.log 2>&1; st FREEHIT $?
+FH_BASE=now python3 pipeline/free_hit.py > pipeline/logs/free_hit_now.log 2>&1; st FREEHIT_NOW $?
+python3 pipeline/horizons.py season > pipeline/logs/hz_season.log 2>&1 &
+python3 pipeline/horizons.py month > pipeline/logs/hz_month.log 2>&1 &
+python3 pipeline/horizons.py gameweek > pipeline/logs/hz_gw.log 2>&1 &
+wait; st HORIZONS done
+node pipeline/plan.cjs > pipeline/logs/plan.log 2>&1; st PLAN $?
+node pipeline/season_ep.cjs > pipeline/logs/season_ep.log 2>&1; st SEASON_EP $?
+python3 pipeline/season.py 600 > pipeline/logs/season.log 2>&1; st SEASON $?
+node pipeline/weekly.cjs --version 110 > pipeline/logs/weekly.log 2>&1; st WEEKLY $?
+node build.cjs > pipeline/logs/build.log 2>&1; st BUILD $?
+echo CHAINDONE

@@ -32618,6 +32618,7 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
 .pst-k,.pst-s{font-size:11px;line-height:1.35;color:var(--dim);overflow-wrap:anywhere}
 .pst-v{font-size:17px;line-height:1.25;font-weight:700;color:var(--text);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .pwk{min-width:0;white-space:normal;overflow-wrap:anywhere;font-size:12px}
+.pwx{font-size:11px;line-height:1.4;color:var(--dim);overflow-wrap:anywhere;padding:0 0 6px 26px}
 @media (min-width:600px){ .pstrip{grid-template-columns:repeat(4,minmax(0,1fr))} }
 /* v110 D2 \xB7 the solved Classic plan \u2014 END */
 /* v110 D3 \xB7 the Draft tab (TabDraft: df-claims, df-solved, df-pool, df-trades) \u2014 START */
@@ -35060,6 +35061,46 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
           view.price = { warn: shortBy > 0, text: bits.join(" ") };
         }
       }
+      let FX = isO(pl.fixedWeek) && fin(pl.fixedWeek.gw) ? pl.fixedWeek : null, weekXiLine = function(x) {
+        let g = Number(x.gw), xi2 = ids(x.xi), bn = ids(x.bench), k2 = fin(x.gk2) ? [x.gk2] : [], cap = x.cap, vice = x.vice;
+        if (xi2.length !== 11) return "";
+        let fixed = !!FX && g >= FX.gw && g <= (fin(FX.lastGw) ? FX.lastGw : FX.gw);
+        if (x.chip === "bboost" && !fixed && typeof E.bestXI == "function")
+          try {
+            let b = E.bestXI(xi2.concat(bn, k2).map(function(id) {
+              return P[id];
+            }).filter(isO), g);
+            isO(b) && Array.isArray(b.xi) && b.xi.length === 11 && (xi2 = b.xi.map(function(p) {
+              return p.id;
+            }), bn = (b.bench || []).map(function(p) {
+              return p.id;
+            }), k2 = isO(b.benchGk) ? [b.benchGk.id] : [], cap = isO(b.cap) ? b.cap.id : cap, vice = isO(b.vice) ? b.vice.id : vice);
+          } catch {
+          }
+        let epG = function(id) {
+          let p = P[id];
+          if (!isO(p) || typeof E.ep != "function") return 0;
+          try {
+            let v = Number(E.ep(p, g));
+            return isFinite(v) ? v : 0;
+          } catch {
+            return 0;
+          }
+        }, lines = [1, 2, 3, 4].map(function(k) {
+          return xi2.filter(function(id) {
+            return isO(P[id]) && P[id].p === k;
+          }).sort(function(a, b) {
+            return epG(b) - epG(a);
+          });
+        }), arm = x.chip === "3xc" ? "Triple Captain " : "Captain ";
+        return "GW" + g + (fixed ? " (your own team, fixed by your rule)" : "") + " eleven " + lines[1].length + "-" + lines[2].length + "-" + lines[3].length + ": " + lines.filter(function(l) {
+          return l.length;
+        }).map(function(l) {
+          return l.map(name).join(", ");
+        }).join("; ") + ". " + arm + name(cap) + (fin(vice) ? ", vice " + name(vice) : "") + ". Bench in order: " + bn.map(function(id, i) {
+          return i + 1 + " " + name(id);
+        }).join(", ") + (k2.length ? "; keeper " + name(k2[0]) : "") + (x.chip === "bboost" ? " (Bench Boost: all fifteen score; this eleven is the one to set in case the chip is not played)" : x.chip === "freehit" ? " (the Free Hit fifteen, this week only)" : "") + ".";
+      };
       view.weekRows = pl.weeks.filter(function(x) {
         return isO(x) && fin(x.gw);
       }).map(function(x) {
@@ -35072,7 +35113,8 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
           sub: r2 && fin(r2.ftBefore) ? r2.ftBefore + " free, bank " + cash(r2.bank) : "not replayed",
           chip: x.chip && SHORT[x.chip] ? SHORT[x.chip] : "",
           cap: name(x.cap),
-          ep: f1(x.epNet)
+          ep: f1(x.epNet),
+          xiLine: weekXiLine(x)
         };
       });
       let und = ok(PLAN2.undecayed) && (!fin(PLAN2.undecayed.gap) || PLAN2.undecayed.gap < 0.05) && Array.isArray(PLAN2.undecayed.weeks) && isO(PLAN2.undecayed.weeks[0]) ? PLAN2.undecayed : null, same = und ? und.weeks[0].chip === w.chip && und.weeks[0].cap === w.cap : !1, agrees = isO(PLAN2.replay) && PLAN2.replay.agrees === !0, diffs = isO(PLAN2.replay) && Array.isArray(PLAN2.replay.differences) ? PLAN2.replay.differences.length : 0;
@@ -35317,16 +35359,19 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
               /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "rt", children: "xP" })
             ] }),
             sv.weekRows.map(function(x) {
-              return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Row, { cols: "26px minmax(0,1fr) 34px minmax(0,64px) 34px", children: [
-                /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: x.gw === sv.gw ? "go" : "dim", children: x.gw }),
-                /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { className: "pwk", children: [
-                  x.what,
-                  /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "dim", children: " \xB7 " + x.sub })
-                ] }),
-                /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "dim", children: x.chip }),
-                /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "nm", children: x.cap }),
-                /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "rt", children: x.ep })
-              ] }, "wk" + x.gw);
+              return [
+                /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Row, { cols: "26px minmax(0,1fr) 34px minmax(0,64px) 34px", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: x.gw === sv.gw ? "go" : "dim", children: x.gw }),
+                  /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { className: "pwk", children: [
+                    x.what,
+                    /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "dim", children: " \xB7 " + x.sub })
+                  ] }),
+                  /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "dim", children: x.chip }),
+                  /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "nm", children: x.cap }),
+                  /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "rt", children: x.ep })
+                ] }, "wk" + x.gw),
+                x.xiLine ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "pwx", "data-testid": "plan-week-xi", children: x.xiLine }, "wx" + x.gw) : null
+              ];
             })
           ] }),
           /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { children: sv.foot })

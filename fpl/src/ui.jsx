@@ -199,6 +199,7 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
 .pst-k,.pst-s{font-size:11px;line-height:1.35;color:var(--dim);overflow-wrap:anywhere}
 .pst-v{font-size:17px;line-height:1.25;font-weight:700;color:var(--text);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .pwk{min-width:0;white-space:normal;overflow-wrap:anywhere;font-size:12px}
+.pwx{font-size:11px;line-height:1.4;color:var(--dim);overflow-wrap:anywhere;padding:0 0 6px 26px}
 @media (min-width:600px){ .pstrip{grid-template-columns:repeat(4,minmax(0,1fr))} }
 /* v110 D2 · the solved Classic plan — END */
 /* v110 D3 · the Draft tab (TabDraft: df-claims, df-solved, df-pool, df-trades) — START */
@@ -2472,6 +2473,37 @@ function solvedPlanView(mc, now, setting) {
       }
     }
 
+    // (6b) E-221 (the manager, 30 Nov: "hyperfocus on the best 11 and bench order for each discreet gameweek"): every planned
+    // week names its own eleven by line, each line sorted on that week's expected points, the armband, and the bench in the
+    // order it is stored (outfield by expected points, the keeper apart), from PLAN.plan.weeks[i] as solved.
+    // A week the manager fixed himself (plan.fixedWeek, his rule of 5 Nov) prints as he set it and says so. In the Bench
+    // Boost week all fifteen score, so the solver's split between eleven and bench is arbitrary; the line prints the best
+    // legal eleven of that fifteen instead (E.bestXI on that week's points), the one to set in case the chip is not played.
+    const FX = isO(pl.fixedWeek) && fin(pl.fixedWeek.gw) ? pl.fixedWeek : null;
+    const weekXiLine = function (x) {
+      const g = Number(x.gw);
+      let xi = ids(x.xi), bn = ids(x.bench), k2 = fin(x.gk2) ? [x.gk2] : [], cap = x.cap, vice = x.vice;
+      if (xi.length !== 11) return "";
+      const fixed = !!FX && g >= FX.gw && g <= (fin(FX.lastGw) ? FX.lastGw : FX.gw);
+      if (x.chip === "bboost" && !fixed && typeof E.bestXI === "function") {
+        try {
+          const b = E.bestXI(xi.concat(bn, k2).map(function (id) { return P[id]; }).filter(isO), g);
+          if (isO(b) && Array.isArray(b.xi) && b.xi.length === 11) {
+            xi = b.xi.map(function (p) { return p.id; }); bn = (b.bench || []).map(function (p) { return p.id; }); k2 = isO(b.benchGk) ? [b.benchGk.id] : [];
+            cap = isO(b.cap) ? b.cap.id : cap; vice = isO(b.vice) ? b.vice.id : vice;
+          }
+        } catch (e) { /* the stored split stands */ }
+      }
+      const epG = function (id) { const p = P[id]; if (!isO(p) || typeof E.ep !== "function") return 0; try { const v = Number(E.ep(p, g)); return isFinite(v) ? v : 0; } catch (e) { return 0; } };
+      const lines = [1, 2, 3, 4].map(function (k) { return xi.filter(function (id) { return isO(P[id]) && P[id].p === k; }).sort(function (a, b) { return epG(b) - epG(a); }); });
+      const arm = x.chip === "3xc" ? "Triple Captain " : "Captain ";
+      return "GW" + g + (fixed ? " (your own team, fixed by your rule)" : "") + " eleven " + lines[1].length + "-" + lines[2].length + "-" + lines[3].length + ": " +
+        lines.filter(function (l) { return l.length; }).map(function (l) { return l.map(name).join(", "); }).join("; ") + ". " +
+        arm + name(cap) + (fin(vice) ? ", vice " + name(vice) : "") + ". Bench in order: " +
+        bn.map(function (id, i) { return (i + 1) + " " + name(id); }).join(", ") + (k2.length ? "; keeper " + name(k2[0]) : "") +
+        (x.chip === "bboost" ? " (Bench Boost: all fifteen score; this eleven is the one to set in case the chip is not played)" : x.chip === "freehit" ? " (the Free Hit fifteen, this week only)" : "") + ".";
+    };
+
     // (6) week by week: moves from the in and out lists; free transfers, hits and bank from the replay
     view.weekRows = pl.weeks.filter(function (x) { return isO(x) && fin(x.gw); }).map(function (x) {
       const r = rOf(x.gw), xin = ids(x.in), xout = ids(x.out);
@@ -2481,7 +2513,7 @@ function solvedPlanView(mc, now, setting) {
           : planPairUp(P, xout, xin).map(function (pr) { return pr.out + " to " + pr.inn; }).join(", ");
       const hit = r && fin(r.hits) && r.hits > 0 ? " (−" + r.hits + ")" : "";
       return { gw: Number(x.gw), what: what + hit, sub: r && fin(r.ftBefore) ? r.ftBefore + " free, bank " + cash(r.bank) : "not replayed",
-        chip: x.chip && SHORT[x.chip] ? SHORT[x.chip] : "", cap: name(x.cap), ep: f1(x.epNet) };
+        chip: x.chip && SHORT[x.chip] ? SHORT[x.chip] : "", cap: name(x.cap), ep: f1(x.epNet), xiLine: weekXiLine(x) };
     });
     const und = ok(PLAN.undecayed) && (!fin(PLAN.undecayed.gap) || PLAN.undecayed.gap < 0.05) && Array.isArray(PLAN.undecayed.weeks) && isO(PLAN.undecayed.weeks[0]) ? PLAN.undecayed : null;
     const same = und ? und.weeks[0].chip === w.chip && und.weeks[0].cap === w.cap : false;
@@ -2711,15 +2743,16 @@ function TabPlan(props) {
                   <span>GW</span><span>Moves</span><span>Chip</span><span>Captain</span><span className="rt">xP</span>
                 </Row>
                 {sv.weekRows.map(function (x) {
-                  return (
+                  return [
                     <Row key={"wk" + x.gw} cols="26px minmax(0,1fr) 34px minmax(0,64px) 34px">
                       <span className={x.gw === sv.gw ? "go" : "dim"}>{x.gw}</span>
                       <span className="pwk">{x.what}<span className="dim">{" · " + x.sub}</span></span>
                       <span className="dim">{x.chip}</span>
                       <span className="nm">{x.cap}</span>
                       <span className="rt">{x.ep}</span>
-                    </Row>
-                  );
+                    </Row>,
+                    x.xiLine ? <div key={"wx" + x.gw} className="pwx" data-testid="plan-week-xi">{x.xiLine}</div> : null
+                  ];
                 })}
               </div>
               <div>{sv.foot}</div>
