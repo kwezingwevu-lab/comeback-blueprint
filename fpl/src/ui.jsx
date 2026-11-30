@@ -229,6 +229,12 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
 .labn{margin-top:10px;font-size:12px;line-height:1.5;color:var(--text);overflow-wrap:anywhere}
 .labn>div+div{margin-top:6px}
 /* v110 D6 · the Lab — END */
+/* E-228 · certainty and calibration (CertaintyLine, CertaintyNote, CalibrationCard) — START */
+.cert{font-size:12px;line-height:1.45;color:var(--text);margin:6px 0;padding:3px 0 3px 8px;border-left:2px solid var(--cyn);overflow-wrap:anywhere}
+.cert-n{font-size:12px;line-height:1.45;overflow-wrap:anywhere}.cert-n>*+*{margin-top:6px}
+.cert-n ul{margin:0;padding-left:18px}.cert-n li{font-size:11px;line-height:1.45;color:var(--dim)}
+.cal-v{min-width:0;font-size:12px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.cal-m{padding-left:0}
+/* E-228 · certainty and calibration — END */
 /* v110 interface — END */
 `;
 
@@ -1435,6 +1441,207 @@ function seasonView(mc) {
   return out;
 }
 
+/* E-228 (30 Nov 2026, the manager's asks: "include a statistically grounded measure of certainty and state the assumptions or
+   limitations behind it"; "make sure everything is appropriately calibrated"). PRE.certainty carries, for each decision the app
+   prints, the chance that option a is the better choice (calibrated on the record, stored unclamped), the 80% range of the
+   margin and the basis; PRE.calibration is the app's own scorecard, re-fitted walk-forward at every refresh. The views below read
+   them for the plan they were built on (the hash guard seasonView uses). Absent, from another plan, or malformed: nothing, so
+   nothing is drawn. What is printed is clamped to 1%..99%: no call is ever certified. Classic entries ("c-") and Draft entries
+   ("d-") are never mixed (N3): an entry whose game is not its id's is refused. */
+function certaintyBlock(mc) {
+  try {
+    const isO = function (v) { return !!v && typeof v === "object" && !Array.isArray(v); };
+    if (!isO(mc) || !isO(mc.PRE) || !isO(mc.PLAN) || typeof mc.PLAN.hash !== "string" || !mc.PLAN.hash) return null;
+    const C = mc.PRE.certainty;
+    if (!isO(C) || typeof C.hash !== "string" || C.hash !== mc.PLAN.hash || !isO(C.entries) || !isO(C.cal)) return null;
+    return C;
+  } catch (e) { return null; }
+}
+function certaintyValid(e, id) {
+  try {
+    const isO = function (v) { return !!v && typeof v === "object" && !Array.isArray(v); };
+    const fin = function (x) { return typeof x === "number" && isFinite(x); };
+    const str = function (v, max) { return typeof v === "string" && v.trim().length > 0 && v.length <= max && !/undefined|NaN|\[object Object\]/.test(v); };
+    if (!isO(e) || e.ok !== true || (e.game !== "classic" && e.game !== "draft")) return false;
+    if (typeof id === "string" && (id.charAt(0) === "c" ? "classic" : "draft") !== e.game) return false;
+    if (!str(e.a, 80) || !str(e.b, 80) || (e.favours !== "a" && e.favours !== "b") || !str(e.word, 24)) return false;
+    if (!fin(e.p) || e.p < 0 || e.p > 1 || !fin(e.p10) || !fin(e.p90) || e.p10 > e.p90) return false;
+    return isO(e.basis) && Array.isArray(e.basis.approx);
+  } catch (err) { return false; }
+}
+function certaintyEntry(mc, id) {
+  try {
+    if (typeof id !== "string" || !/^[cd]-[a-z0-9-]{1,80}$/.test(id)) return null;
+    const C = certaintyBlock(mc);
+    if (!C || !Object.prototype.hasOwnProperty.call(C.entries, id)) return null;
+    const e = C.entries[id];
+    return certaintyValid(e, id) ? e : null;
+  } catch (e) { return null; }
+}
+/* The printed parts of one entry: the chance of the option it favours as a whole percent clamped to 1..99, the word (a coin
+   flip whenever that percent is 45 to 55, whatever the entry's word), and the 80% range of that option's margin in whole points
+   with signs (the entry stores the margin of a over b, so a range for b is the same range turned round). */
+function certaintyText(entry) {
+  const none = function () { return { ok: false, pct: 0, option: "", other: "", word: "", lo: 0, hi: 0, approx: false, beyond: false, line: "" }; };
+  const out = none();
+  try {
+    if (!certaintyValid(entry, null)) return out;
+    const fa = entry.favours === "a", q = fa ? entry.p : 1 - entry.p;
+    const pct = Math.min(99, Math.max(1, Math.round(q * 100)));
+    const lo = Math.round(fa ? entry.p10 : -entry.p90), hi = Math.round(fa ? entry.p90 : -entry.p10);
+    const sg = function (x) { return x > 0 ? "+" + x : x < 0 ? "−" + Math.abs(x) : "0"; };
+    out.pct = pct; out.option = fa ? entry.a : entry.b; out.other = fa ? entry.b : entry.a;
+    out.word = pct >= 45 && pct <= 55 || entry.word === "coin flip" ? "a coin flip" : entry.word;
+    out.lo = lo === 0 ? 0 : lo; out.hi = hi === 0 ? 0 : hi;
+    out.approx = entry.basis.approx.length > 0; out.beyond = entry.beyondRecord === true;
+    const what = entry.game === "draft" && /^h2h/.test(String(entry.kind || "")) ? " comes out ahead" : " is the better call";
+    out.line = "How sure: " + pct + "% that " + out.option + what + " (" + out.word + "). 80% range " + sg(out.lo) + " to " + sg(out.hi) + " points" +
+      (out.approx ? " (part approximated)" : "") + (out.beyond ? "; beyond what the record can test" : "") + ".";
+    out.ok = true;
+  } catch (e) { return none(); }
+  return out;
+}
+/* The calibration scorecard (PRE.calibration), for the plan it was built on. Each row is copied field by field and checked; a
+   row that fails a check is left out, and with no row left the card is not drawn. */
+function calibrationView(mc) {
+  const none = function () { return { ok: false, at: "", window: null, rows: [], ledger: null, limits: [] }; };
+  const out = none();
+  try {
+    const isO = function (v) { return !!v && typeof v === "object" && !Array.isArray(v); };
+    const fin = function (x) { return typeof x === "number" && isFinite(x); };
+    const str = function (v, max) { return typeof v === "string" && v.trim().length > 0 && v.length <= max && !/undefined|NaN|\[object Object\]/.test(v); };
+    if (!isO(mc) || !isO(mc.PRE) || !isO(mc.PLAN) || typeof mc.PLAN.hash !== "string" || !mc.PLAN.hash) return out;
+    const K = mc.PRE.calibration;
+    if (!isO(K) || typeof K.hash !== "string" || K.hash !== mc.PLAN.hash || typeof K.at !== "string" || !isFinite(Date.parse(K.at)) || !Array.isArray(K.rows)) return out;
+    const W = K.window;
+    out.window = isO(W) && fin(W.from) && fin(W.to) && fin(W.weeks) && W.from <= W.to ? { from: W.from, to: W.to, weeks: W.weeks } : null;
+    const iv = function (x) { return isO(x) && fin(x.v) && fin(x.lo) && fin(x.hi) && x.lo <= x.hi ? { v: x.v, lo: x.lo, hi: x.hi } : null; };
+    const METHODS = ["identity", "linear", "isotonic", "beta", "spread", "conformal", "none"];
+    const VERDICTS = ["within error", "corrected", "off", "cannot be scored yet"];
+    K.rows.forEach(function (r) {
+      if (out.rows.length >= 40 || !isO(r) || !str(r.id, 60) || ["both", "classic", "draft"].indexOf(r.game) < 0 || !str(r.what, 120) || !str(r.metric, 120)) return;
+      if (!(r.target === null || r.target === undefined || fin(r.target))) return;
+      const hasCal = r.cal !== null && r.cal !== undefined, raw = iv(r.raw), cal = hasCal ? iv(r.cal) : null;
+      if (!raw || (hasCal && !cal) || !isO(r.n) || !fin(r.n.weeks) || !fin(r.n.obs)) return;
+      if (METHODS.indexOf(r.method) < 0 || VERDICTS.indexOf(r.verdict) < 0) return;
+      out.rows.push({ id: r.id, game: r.game, what: r.what, metric: r.metric, target: fin(r.target) ? r.target : null, raw: raw, cal: cal,
+        n: { weeks: r.n.weeks, obs: r.n.obs }, method: r.method, verdict: r.verdict, note: str(r.note, 400) ? r.note : "" });
+    });
+    const L = K.ledger;
+    out.ledger = isO(L) && fin(L.rows) && fin(L.resolved) ? { rows: L.rows, resolved: L.resolved, brier: fin(L.brier) ? L.brier : null,
+      coverage80: fin(L.coverage80) ? L.coverage80 : null, note: str(L.note, 400) ? L.note : "" } : null;
+    out.limits = (Array.isArray(K.limits) ? K.limits : []).filter(function (s) { return str(s, 400); }).slice(0, 12);
+    out.at = K.at;
+    out.ok = out.rows.length > 0;
+  } catch (e) { return none(); }
+  return out;
+}
+function CertaintyLine(props) {
+  if (!props || typeof props !== "object" || Array.isArray(props)) throw new TypeError("CertaintyLine: props must be an object");
+  if (typeof props.testid !== "string" || !/^[a-z][a-z0-9-]{0,40}$/.test(props.testid)) throw new TypeError("CertaintyLine: testid");
+  if (props.lead !== undefined && (typeof props.lead !== "string" || !/^[A-Za-z0-9 ]{1,40}:$/.test(props.lead))) throw new TypeError("CertaintyLine: lead");
+  const t = certaintyText(props.entry);
+  if (!t.ok) throw new TypeError("CertaintyLine: entry is not a certainty entry");
+  return <div className="cert" data-testid={props.testid} data-pct={String(t.pct)}>{(props.lead ? props.lead + " " : "") + t.line}</div>;
+}
+/* How the chances are made, the evidence for them, and their limits. game ("classic" or "draft") keeps the limits to that game's
+   entries (N3); without it every entry's limits are listed. */
+function CertaintyNote(props) {
+  if (!props || typeof props !== "object" || Array.isArray(props)) throw new TypeError("CertaintyNote: props must be an object");
+  const isO = function (v) { return !!v && typeof v === "object" && !Array.isArray(v); };
+  const cert = props.cert;
+  if (!isO(cert) || !isO(cert.cal) || !isO(cert.entries)) throw new TypeError("CertaintyNote: cert is not a certainty block");
+  if (typeof props.testid !== "string" || !/^[a-z][a-z0-9-]{0,40}$/.test(props.testid)) throw new TypeError("CertaintyNote: testid");
+  if (props.game !== undefined && props.game !== "classic" && props.game !== "draft") throw new TypeError("CertaintyNote: game");
+  const fin = function (x) { return typeof x === "number" && isFinite(x); };
+  const okS = function (v, max) { return typeof v === "string" && v.trim().length > 0 && v.length <= max && !/undefined|NaN|\[object Object\]/.test(v); };
+  const K = cert.cal, cov = isO(K.coverage80) ? K.coverage80 : {};
+  const pc = function (x) { return Math.round(x * 100) + "%"; };
+  const win = okS(K.window, 40) ? K.window : "";
+  const method = [
+    "Each call is played out " + (fin(cert.n) && cert.n > 0 ? grp(cert.n) + " times" : "many times") + " on the same simulated matches for both options, so the luck they share cancels out.",
+    "The model's own error is then added once, sized from how far its forecasts missed " + (win ? "in " + win : "on the record") + ", and each expected margin is pulled towards zero as far as that record says it should be.",
+    "The chance printed is how often the named option comes out ahead, never shown below 1% or above 99%; the 80% range holds that option's margin in eight cases out of ten."
+  ];
+  const ev = [];
+  if (fin(cov.raw1) && fin(cov.w1) && fin(cov.raw3) && fin(cov.w3)) {
+    ev.push("On the record the 80% ranges covered " + pc(cov.raw1) + " of outcomes one week ahead before calibration and " + pc(cov.w1) + " after; three weeks ahead, " + pc(cov.raw3) + " before and " + pc(cov.w3) + " after.");
+  }
+  if (fin(K.rmse) && fin(K.benchRmse)) ev.push("Player error: " + K.rmse.toFixed(2) + " points a player a week, against " + K.benchRmse.toFixed(2) + " for the published benchmark.");
+  if (fin(K.origins) && fin(K.playerWeeks)) ev.push("Fitted on " + grp(K.origins) + " deadlines" + (win ? " (" + win + ")" : "") + " and " + grp(K.playerWeeks) + " player-weeks.");
+  if (fin(K.calSd) && fin(K.maxTested)) ev.push("A printed chance is itself uncertain by about " + Math.round(K.calSd * 100) + " points either way, and nothing above " + pc(K.maxTested) + " has been tested yet: a call beyond it says so.");
+  const lim = [];
+  Object.keys(cert.entries).forEach(function (id) {
+    const e = cert.entries[id];
+    if (!isO(e) || (props.game && e.game !== props.game) || !isO(e.basis) || !Array.isArray(e.basis.limits)) return;
+    e.basis.limits.forEach(function (s) { if (okS(s, 400) && lim.indexOf(s) < 0 && lim.length < 12) lim.push(s); });
+  });
+  return (
+    <div className="cert-n" data-testid={props.testid}>
+      <div data-testid={props.testid + "-method"}>{method.join(" ")}</div>
+      {ev.length ? <div className="dim" data-testid={props.testid + "-evidence"}>{ev.join(" ")}</div> : null}
+      {lim.length ? <div data-testid={props.testid + "-limits"}><div className="panel-k">Limits</div><ul>{lim.map(function (s, i) { return <li key={"l" + i}>{s}</li>; })}</ul></div> : null}
+    </div>
+  );
+}
+/* The calibration scorecard: one row per measure, its raw value and its calibrated value each with a 90% range from resampling
+   whole weeks, the weeks and observations behind it, and the verdict. A Classic-only or Draft-only row carries its game's tag and
+   stands alone (N3). */
+function CalibrationCard(props) {
+  if (!props || typeof props !== "object" || Array.isArray(props)) throw new TypeError("CalibrationCard: props must be an object");
+  const v = props.view;
+  if (!v || typeof v !== "object" || Array.isArray(v) || v.ok !== true || !Array.isArray(v.rows) || typeof v.at !== "string" || !Array.isArray(v.limits)) throw new TypeError("CalibrationCard: view is not a calibration view");
+  if (typeof props.testid !== "string" || !/^[a-z][a-z0-9-]{0,40}$/.test(props.testid)) throw new TypeError("CalibrationCard: testid");
+  const fin = function (x) { return typeof x === "number" && isFinite(x); };
+  const okS = function (v2, max) { return typeof v2 === "string" && v2.trim().length > 0 && v2.length <= max && !/undefined|NaN|\[object Object\]/.test(v2); };
+  const num = function (x) { if (!fin(x)) return "—"; const a = Math.abs(x), s = a >= 100 ? x.toFixed(0) : a >= 10 ? x.toFixed(1) : x.toFixed(2); return s.charAt(0) === "-" ? "−" + s.slice(1) : s; };
+  const ivOk = function (x) { return !!x && typeof x === "object" && fin(x.v) && fin(x.lo) && fin(x.hi); };
+  const iv = function (x) { return ivOk(x) ? num(x.v) + " (" + num(x.lo) + " to " + num(x.hi) + ")" : "—"; };
+  const HOW = { identity: "no fix needed", linear: "a straight-line fix", isotonic: "an order-keeping fit", beta: "a beta fit", spread: "the spread rescaled", conformal: "ranges from past misses", none: "no fix" };
+  const sast = function (iso) { const t = Date.parse(iso); if (!isFinite(t)) return ""; const d = new Date(t + 2 * 3600000);
+    return d.getUTCDate() + " " + ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][d.getUTCMonth()] + " " + String(d.getUTCHours()).padStart(2, "0") + ":" + String(d.getUTCMinutes()).padStart(2, "0") + " SAST"; };
+  const W = v.window && typeof v.window === "object" && fin(v.window.from) && fin(v.window.to) ? v.window : null;
+  const L = v.ledger && typeof v.ledger === "object" && fin(v.ledger.rows) && fin(v.ledger.resolved) ? v.ledger : null;
+  const made = sast(v.at);
+  const rows = v.rows.filter(function (r) { return !!r && typeof r === "object" && okS(r.what, 120) && okS(r.metric, 120) && ivOk(r.raw) && okS(r.verdict, 40); });
+  const cols = "minmax(0,1fr) minmax(0,1fr) 76px";
+  return (
+    <div className="cert-n" data-testid={props.testid}>
+      <div className="dim">{"Scored walk-forward" + (W ? " on GW" + W.from + "–" + W.to + (fin(W.weeks) ? " (" + W.weeks + " weeks)" : "") : "") + " and re-fitted at every refresh; each range is 90%, from resampling whole weeks." + (made ? " Made " + made + "." : "") + " Nothing here is certified: every figure carries its error."}</div>
+      <div className="tbl" data-testid={props.testid + "-rows"}>
+        <Row head cols={cols}><span>Raw</span><span>Calibrated</span><span className="rt">Weeks · obs</span></Row>
+        {rows.map(function (r, i) {
+          const tagged = r.game === "classic" || r.game === "draft";
+          return [
+            <div key={"k" + i} className="fck" data-testid={props.testid + "-row"} data-game={tagged ? r.game : "both"}>{r.game === "classic" ? <span className="tag tag-s">Classic</span> : r.game === "draft" ? <span className="tag tag-d">Draft</span> : null}{(tagged ? " " : "") + r.what}</div>,
+            <div key={"m" + i} className="pwx cal-m">{r.metric + (fin(r.target) ? ", target " + num(r.target) : "")}</div>,
+            <Row key={"r" + i} cols={cols}><span className="cal-v">{iv(r.raw)}</span><span className="cal-v">{iv(r.cal)}</span><span className="rt cal-v">{(r.n && fin(r.n.weeks) ? String(r.n.weeks) : "—") + " · " + (r.n && fin(r.n.obs) ? grp(r.n.obs) : "—")}</span></Row>,
+            <div key={"v" + i} className="pwx cal-m"><b>{r.verdict}</b>{" (" + (HOW[r.method] || "no fix") + ")" + (okS(r.note, 400) ? ". " + r.note : ".")}</div>
+          ];
+        })}
+      </div>
+      {L ? <div className="note" data-testid={props.testid + "-ledger"}>{"Forecast ledger: " + grp(L.rows) + " forecasts published, " + grp(L.resolved) + " resolved. " +
+        (fin(L.brier) ? "Brier score " + L.brier.toFixed(3) + " (a coin flip scores 0.250; lower is better). " : "No Brier score yet. ") +
+        (fin(L.coverage80) ? "The 80% ranges held " + Math.round(L.coverage80 * 100) + "% of the time." : "The 80% ranges cannot be scored yet.") + (okS(L.note, 400) ? " " + L.note : "")}</div> : null}
+      {v.limits.length ? <div data-testid={props.testid + "-limits"}><div className="panel-k">Limits</div><ul>{v.limits.filter(function (s) { return okS(s, 400); }).map(function (s, i) { return <li key={"l" + i}>{s}</li>; })}</ul></div> : null}
+    </div>
+  );
+}
+/* The Review tab's calibration section (E-228): closed at first paint, drawn only when the build carries a scorecard for its plan. */
+function CalibrationSection(props) {
+  if (!props || typeof props !== "object" || Array.isArray(props)) throw new TypeError("CalibrationSection: props must be an object");
+  const ui = props.ui, on = props.on;
+  if (!ui || typeof ui !== "object" || Array.isArray(ui)) throw new TypeError("CalibrationSection: props.ui must be the { mode, tab, open, reveals } object");
+  if (!on || typeof on !== "object" || typeof on.sec !== "function") throw new TypeError("CalibrationSection: props.on must carry the sec toggle");
+  const cv = calibrationView(props.mc);
+  if (!cv.ok) return null;
+  return (
+    <Section id="rw-calib" title="How well calibrated is this app?" open={openOf(ui, "review", "rw-calib")} onToggle={on.sec}>
+      <CalibrationCard view={cv} testid="rw-calib" />
+    </Section>
+  );
+}
+
 /* E-220 (30 Nov 2026, the manager's ask: "a clear comparison between taking the WC 1 now or before GW19 deadline", the
    objective being the most points by GW38, every week, every month and the season). Two columns, like for like (the free
    hit and bench boost in their best December pair in both): the plan of record, Wildcard 1 in GW19 (PLAN.plan), and
@@ -1676,6 +1883,14 @@ function GwActionCard(props) {
   /* v110 D1: the solved plan's instruction when PLAN and PRE share a hash and nothing it was not solved on is in play;
      otherwise the app's own card below stands, with one line saying why the solved plan is set aside. */
   const lv = landingPlanView(props.mc, ctx, { locked: !!rev["wc-lock"], overrides: overrideCount(ctx) });
+  // E-228: how sure the first planned week's moves and armband are (Classic entries only), behind the closed Why reveal
+  const ldSure = (function () {
+    if (!rev["ld-why"]) return { moves: null, arm: null };
+    try {
+      const w0 = props.mc.PLAN.plan.weeks[0], g = w0 && typeof w0.gw === "number" && isFinite(w0.gw) ? w0.gw : null;
+      return g === null ? { moves: null, arm: null } : { gw: g, moves: certaintyEntry(props.mc, "c-moves-" + g), arm: certaintyEntry(props.mc, "c-armband-" + g) };
+    } catch (e) { return { moves: null, arm: null }; }
+  })();
   // the audit of 30 Nov: the Draft step does not depend on the Classic plan, so the app's own card keeps it when the solved
   // plan is set aside (a typed price, a flag, another hash): the claims sheet's own instruction and due time
   const appDraft = (function () {
@@ -1731,6 +1946,8 @@ function GwActionCard(props) {
         ) : null}
         <Reveal id="ld-why" label="Why this plan" open={!!rev["ld-why"]} onToggle={onRev}>
           <div data-testid="ld-why">{lv.whyText}</div>
+          {ldSure.moves ? <CertaintyLine entry={ldSure.moves} testid="ld-why-sure-moves" lead={"GW" + ldSure.gw + " moves:"} /> : null}
+          {ldSure.arm ? <CertaintyLine entry={ldSure.arm} testid="ld-why-sure-armband" lead={"GW" + ldSure.gw + " armband:"} /> : null}
           {lv.draftWhy ? <div data-testid="ld-why-draft">{lv.draftWhy}</div> : null}
         </Reveal>
         <Reveal id="ld-cost" label="Bank and free transfers" open={!!rev["ld-cost"]} onToggle={onRev}>
@@ -2687,6 +2904,10 @@ function TabPlan(props) {
   const rev = ui.reveals;
   const seasonV = sec("plan-solved") ? seasonView(mc) : { ok: false };
   const wcNowV = sec("plan-solved") ? wcNowView(mc, ctx) : { ok: false };
+  // E-228: how sure the Wildcard 1 now call is, to the chip stop and to GW38; drawn only behind the closed reveal that holds it
+  const certWc = wcNowV.ok && rev["plan-wcnow-weeks"] ? certaintyEntry(mc, "c-wc-nowfh") : null;
+  const certWcS = wcNowV.ok && rev["plan-wcnow-weeks"] ? certaintyEntry(mc, "c-wc-nowfh-season") : null;
+  const certPl = certWc || certWcS ? certaintyBlock(mc) : null;
   const tp = plan.tp || transferProtocol(null, ctx);
   const hidden = plan.kind === "live";
   const wc = sec("plan-wc") ? (plan.wc && plan.wc.ok ? plan.wc : wildcardSolver(ctx, {})) : null;
@@ -2757,6 +2978,13 @@ function TabPlan(props) {
                 </div>
                 <div className="note" data-testid="plan-wcnow-verdict">{wcNowV.verdict}</div>
                 <Reveal id="plan-wcnow-weeks" label="Each gameweek, and this week's moves under each" open={!!rev["plan-wcnow-weeks"]} onToggle={on.rev}>
+                  {certWc ? <CertaintyLine entry={certWc} testid="plan-wcnow-sure" lead={"To GW" + wcNowV.toGw + ":"} /> : null}
+                  {certWcS ? <CertaintyLine entry={certWcS} testid="plan-wcnow-sure-season" lead="To GW38:" /> : null}
+                  {certPl && (certWc || certWcS) ? (
+                    <Reveal id="pl-sure" label="How sure are these calls?" open={!!rev["pl-sure"]} onToggle={on.rev}>
+                      <CertaintyNote cert={certPl} testid="pl-sure" game="classic" />
+                    </Reveal>
+                  ) : null}
                   <div className="tbl" data-testid="plan-wcnow-weeks">
                     {wcNowV.rows.map(function (r) {
                       return <Row key={"wcn-" + r.gw} cols="minmax(0,1fr) 64px 64px"><span>{"GW" + r.gw}</span><span className="rt">{r.b.toFixed(1) + (r.cb ? " " + r.cb : "")}</span><span className="rt">{r.a.toFixed(1) + (r.ca ? " " + r.ca : "")}</span></Row>;
@@ -3864,7 +4092,9 @@ function draftTabView(mc, now, overrides) {
         // E-219 (the manager's rule of 30 Nov 2026, "GW13 points above all"): each line carries its points this gameweek
         // (week) beside its points to the horizon (gain); a line that loses Draft points to the horizon is marked "costs later"
         const line = function (q, i, g) { return { key: g + i + "-" + f0(q.add), n: String(i + 1), add: name(q.add), drop: name(q.drop), pos: posOf(q.add) + (g === "sn" ? kept(q) : ""), gain: sgn(q.gain),
-          week: fin(q.gainWeek) ? sgn(q.gainWeek) : "—", later: fin(q.gain) && q.gain < 0 }; };
+          week: fin(q.gainWeek) ? sgn(q.gainWeek) : "—", later: fin(q.gain) && q.gain < 0,
+          // E-228: the line's own certainty entry id (Draft only, N3)
+          cid: fin(q.add) && fin(q.drop) ? (g === "sn" ? "d-signnow-" : "d-claim-") + q.add + "-" + q.drop : "" }; };
         const anyKept = nowL.some(function (q) { return fin(q.until); });
         const ck = function (c, who) { return isO(c) && fin(c.agents) && fin(c.pairs) ? "Every fit " + who + " checked (" + c.agents + " players, " + c.pairs + " swaps). " : ""; };
         const rankS = function (w) { return "Ranked by GW" + w + " points first; points to " + toHz + " only break ties; a line marked \u2018costs later\u2019 gains GW" + w + " but loses Draft points to " + toHz + "."; };
@@ -4206,9 +4436,18 @@ function TabDraft(props) {
             </Reveal>
             <Reveal id="df-assault-h2h" label="Head-to-heads, today's roster against the assault" open={!!dRev["df-assault-h2h"]} onToggle={on.rev}>
               <div data-testid="df-assault-h2h">
-                {dav.h2h.map(function (h) { return <div key={"h-" + h.gw} className="dfln">{"GW" + h.gw + " v " + h.opp + ": win " + h.now + " → " + h.after}</div>; })}
+                {dav.h2h.map(function (h) {
+                  const ce = dRev["df-assault-h2h"] ? certaintyEntry(mc, "d-h2h-" + h.gw) : null;
+                  return [<div key={"h-" + h.gw} className="dfln">{"GW" + h.gw + " v " + h.opp + ": win " + h.now + " → " + h.after}</div>,
+                    ce ? <CertaintyLine key={"hs-" + h.gw} entry={ce} testid="df-h2h-sure" /> : null];
+                })}
                 {dav.wins ? <div>{"Wins expected: " + dav.wins.now.toFixed(1) + " → " + dav.wins.after.toFixed(1) + "."}</div> : null}
                 {dav.race ? <div>{"League to GW" + dav.race.to + ", today's roster against the fifteen held (the race does not see the weekly signings): first " + Math.round(dav.race.firstNow * 100) + "% → " + Math.round(dav.race.firstBest * 100) + "%, top three " + Math.round(dav.race.top3Now * 100) + "% → " + Math.round(dav.race.top3Best * 100) + "%."}</div> : null}
+                {dRev["df-assault-h2h"] && certaintyBlock(mc) && Object.keys(certaintyBlock(mc).entries).some(function (id) { return /^d-/.test(id) && certaintyEntry(mc, id) !== null; }) ? (
+                  <Reveal id="df-sure" label="How sure are these calls?" open={!!dRev["df-sure"]} onToggle={on.rev}>
+                    <CertaintyNote cert={certaintyBlock(mc)} testid="df-sure" game="draft" />
+                  </Reveal>
+                ) : null}
               </div>
             </Reveal>
             {dav.trades.length ? (
@@ -4235,14 +4474,15 @@ function TabDraft(props) {
                     <div>
                       <Row head cols="20px minmax(0,1fr) 44px 52px"><span>#</span><span>Sign: add for drop</span><span className="rt">{"GW" + dv.claims.weekGw}</span><span className="rt">{"To " + dv.toHz}</span></Row>
                       {dv.claims.signLines.map(function (c) {
-                        return (
+                        const row = (
                           <Row key={c.key} cols="20px minmax(0,1fr) 44px 52px">
                             <span className="dim">{c.n}</span>
                             <span className="dfln"><span className="go">{c.add}</span> <span className="dim">for</span> <span className="out">{c.drop}</span> <span className="dim">{c.pos}</span>{c.later ? <span className="out" data-testid="df-costs-later">{" costs later"}</span> : null}</span>
                             <span className="rt" data-testid="df-sign-week">{c.week}</span>
                             <span className="rt" data-testid="df-sign-hz">{c.gain}</span>
                           </Row>
-                        );
+                        ), ce = c.cid ? certaintyEntry(mc, c.cid) : null;
+                        return ce ? [row, <CertaintyLine key={c.key + "-s"} entry={ce} testid="df-sign-sure" />] : row;
                       })}
                     </div>
                   ) : <div className="dim">{dv.claims.signEmpty}</div>}
@@ -4255,14 +4495,15 @@ function TabDraft(props) {
                     <div>
                       <Row head cols="20px minmax(0,1fr) 44px 52px"><span>#</span><span>Claim: add for drop</span><span className="rt">{"GW" + dv.claims.nextGw}</span><span className="rt">{"To " + dv.toHz}</span></Row>
                       {dv.claims.nextLines.map(function (c) {
-                        return (
+                        const row = (
                           <Row key={c.key} cols="20px minmax(0,1fr) 44px 52px">
                             <span className="dim">{c.n}</span>
                             <span className="dfln"><span className="go">{c.add}</span> <span className="dim">for</span> <span className="out">{c.drop}</span> <span className="dim">{c.pos}</span>{c.later ? <span className="out">{" costs later"}</span> : null}</span>
                             <span className="rt">{c.week}</span>
                             <span className="rt">{c.gain}</span>
                           </Row>
-                        );
+                        ), ce = c.cid ? certaintyEntry(mc, c.cid) : null;
+                        return ce ? [row, <CertaintyLine key={c.key + "-s"} entry={ce} testid="df-claim-sure" />] : row;
                       })}
                     </div>
                   ) : <div className="dim">{dv.claims.nextEmpty}</div>}
@@ -5827,7 +6068,7 @@ export default function App() {
     if (ui.tab === "draft") return <TabDraft ctx={ctx} ui={ui} on={on} state={state} onLeague={onLeague} mc={mc} />;
     if (ui.tab === "chips") return <TabChips ctx={ctx} ui={ui} on={on} plan={plan} onConfirm={onConfirm} mc={mc} />;
     if (ui.tab === "odds") return <TabOdds ctx={ctx} ui={ui} on={on} mc={mc} />;
-    if (ui.tab === "review") return <TabReview ctx={ctx} ui={ui} on={on} mc={mc} />;
+    if (ui.tab === "review") return [<TabReview key="rw" ctx={ctx} ui={ui} on={on} mc={mc} />, <CalibrationSection key="rw-calib" ui={ui} on={on} mc={mc} />];
     return <TabLab ctx={ctx} ui={ui} on={on} state={state} onDownload={onDownload} onCopy={onCopy} onImport={onImport} importErr={importErr} storeMode={boot.save.mode}
       refresh={{ busy: busy, err: refErr, okMsg: okMsg, onRefresh: routine.avail ? function () { fireRoutine("the Lab"); } : isDist ? onCheck : onRefresh, onPair: onPair, dist: isDist,
         routine: routine.avail ? { line: routine.run ? routineLine(routine.run) : "", err: routine.err } : null }} mc={mc} />;
