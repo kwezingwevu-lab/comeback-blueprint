@@ -6342,7 +6342,7 @@ const STYLE = `
 .mc-root button,.mc-root select,.mc-root input,.mc-root textarea{font-family:inherit;color:inherit}
 .wrap{max-width:720px;margin:0 auto;padding:0 max(12px,var(--sar)) 0 max(12px,var(--sal))}
 
-.hdr{display:flex;align-items:flex-start;gap:8px;padding:calc(12px + var(--sat)) max(12px,var(--sar)) 8px max(12px,var(--sal));border-bottom:1px solid var(--line);background:var(--bg2)}
+.hdr{position:relative;display:flex;align-items:flex-start;gap:8px;padding:calc(12px + var(--sat)) max(12px,var(--sar)) 8px max(12px,var(--sal));border-bottom:1px solid var(--line);background:var(--bg2)}
 .hdr-l{flex:1 1 auto;min-width:0}
 .hdr h1{margin:0;font-size:16px;font-weight:700;letter-spacing:.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .status{display:flex;flex-wrap:wrap;gap:10px;margin-top:3px;font-size:11px;color:var(--dim)}
@@ -6456,7 +6456,7 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
 .meter i{display:block;height:100%;background:var(--cyn)}
 .chips-r{display:flex;flex-wrap:wrap;gap:12px}
 
-.menu{position:absolute;right:max(10px,var(--sar));top:calc(70px + var(--sat));z-index:9;min-width:190px;background:var(--bg3);border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 30px var(--shadow);overflow:hidden}
+.menu{position:absolute;right:max(10px,var(--sar));top:calc(100% + 4px);z-index:9;min-width:190px;background:var(--bg3);border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 30px var(--shadow);overflow:hidden}
 .menu-i{min-height:44px;width:100%;display:flex;align-items:center;gap:8px;padding:10px 12px;background:none;border:0;border-bottom:1px solid var(--line);color:var(--text);font-size:13px;text-align:left;cursor:pointer}
 .menu-i:last-child{border-bottom:0}
 .menu-i[aria-current="true"]{color:var(--grn)}
@@ -8180,6 +8180,7 @@ function Header(props) {
           <Ellipsis aria-hidden="true" />
         </button>
       </div>
+      {props.menu || null}
     </div>
   );
 }
@@ -12030,10 +12031,10 @@ export default function App() {
       <style>{STYLE}</style>
       <Announcer text={said} />
       <Header ctx={ctx} onRefresh={routine.avail ? function () { fireRoutine("the refresh button"); } : isDist ? onCheck : onRefresh} check={isDist && !routine.avail} routine={routine.avail}
-        onMenu={function () { setMenuOpen(!menuOpen); }} menuOpen={menuOpen} busy={busy} />
+        onMenu={function () { setMenuOpen(!menuOpen); }} menuOpen={menuOpen} busy={busy}
+        menu={menuOpen ? <Menu mode={ui.mode} onMode={setMode} onJump={jump} /> : null} />
       {busy ? <div className="refbar" data-testid="refbar"><i /></div> : null}
       <div className="gwbar" data-testid="gwbar" data-pct={pct} role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Gameweek progress"><i style={{ width: pct + "%" }} /></div>
-      {menuOpen ? <Menu mode={ui.mode} onMode={setMode} onJump={jump} /> : null}
       {ui.mode === "full" ? <Tabs tab={ui.tab} onTab={goTab} /> : null}
       <div className="wrap">
         <StoreNotes save={boot.save} update={swNew} onReload={reloadIntoNewBuild}

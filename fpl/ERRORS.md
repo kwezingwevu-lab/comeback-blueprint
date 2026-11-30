@@ -2649,3 +2649,8 @@ TEST:
   - 27 Nov block: components 462/462, mc_optimisers 59/59, smoke 73/73, mc_full 346/346.
   - Dry-run block on live data: components 472/472, mc_optimisers 58/58, smoke 73/73, smoke_wk 40/40, mc_full 346/346.
 - **Same commit, the mc_full fix:** the run.sh pass found c1Arm, c1PlanArmbands, weekLineup and asIsClassic (E-222) throwing or returning NaN on junk input. Each now guards its input.
+
+### E-224 · v110 · closed · on an iPhone 17 in portrait the ⋯ menu opened over the header
+CAUSE: the menu was a sibling of the header with a fixed `top:calc(70px + var(--sat))`. The header's height follows its status line, and on the 30 Nov 17:28 SAST block that line carried six items ("Draft claims 2h left" and the Classic deadline among them). It wrapped, so the header ended at 148px against the menu's 129px. CI's iOS suite caught it on f85f44c (IOS27-02), after v38 had been published.
+RULE: the menu renders inside the header (`.hdr` is `position:relative`) at `top:calc(100% + 4px)`, so it always opens just below the header, whatever the status line holds.
+TEST: checked in Chromium at four sizes with the long status line, menu top against header bottom: 402×874 (180 against 177), 390×844, 320×568, and 874×402 landscape. Also run: components 472/472, smoke 73/73, buttons 10/10, and browser.py's visual signatures. IOS27-02 runs on CI (WebKit).
