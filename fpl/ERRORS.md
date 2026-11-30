@@ -2654,3 +2654,44 @@ TEST:
 CAUSE: the menu was a sibling of the header with a fixed `top:calc(70px + var(--sat))`. The header's height follows its status line, and on the 30 Nov 17:28 SAST block that line carried six items ("Draft claims 2h left" and the Classic deadline among them). It wrapped, so the header ended at 148px against the menu's 129px. CI's iOS suite caught it on f85f44c (IOS27-02), after v38 had been published.
 RULE: the menu renders inside the header (`.hdr` is `position:relative`) at `top:calc(100% + 4px)`, so it always opens just below the header, whatever the status line holds.
 TEST: checked in Chromium at four sizes with the long status line, menu top against header bottom: 402×874 (180 against 177), 390×844, 320×568, and 874×402 landscape. Also run: components 472/472, smoke 73/73, buttons 10/10, and browser.py's visual signatures. IOS27-02 runs on CI (WebKit).
+
+### E-225 · v110 · closed · before the waiver run the Draft claims sheet still ranked by points to GW20, against the manager's rule "GW13 points above all"
+CAUSE: E-219 (30 Nov 2026) put the sheet after the waiver run on the manager's rule (weekFirstSwaps). The sheet before the run (buildDraftSheet returned buildClaimSheet's B7 object) still ranked first choices by each player's gain to the Draft horizon, paired the solver's adds with the solver's drops, and kept the order the deterministic stress test valued most to GW20. On the 30 Nov 17:28 SAST block it opened with "Mbeumo for Cunha (+6.6 to GW20)". The week-first answer, worked out by hand that evening, was Mbeumo for Janelt, then Manzambi for Cunha and Branthwaite for Mukiele, plus two backups the rivals do not list (Pinnock for Mukiele, Tonali for Cunha): GW13 expected 44.81 against 44.40 for the first three alone and 43.33 for none. Over the rivals' modelled claims, claims 2 and 3 land only about 40% and 12% of the time.
+CAUGHT: the manager's rule of 30 Nov 2026, checked by hand against tonight's block before the 20:30 SAST waiver run.
+RULE:
+- Before the run, buildDraftSheet returns buildClaimSheet(…, { weekFirst: true }), which is weekFirstClaims in src/mc_analysis.js.
+- First choices: weekFirstSwaps over the fit waiver pool for the coming gameweek. Its best eleven comes first, the horizon only breaks ties within 0.005, and no line may lower the week.
+- The list is then optimised on the expected next-gameweek best eleven over claimsMC's rival draws (activity-weighted rivals, lists ranked to the horizon). It uses 2000 runs at seed 909 with common random numbers, through claimsMC's new optional opt.value hook.
+  - Backups are appended greedily while the mean rises by more than 0.005. A backup is a fit pool player off the roster, for a drop already on the list or any outfield roster player, that raises the week as a single swap on today's roster.
+  - Then the best adjacent swap is taken if it rises by more than 0.005, and the search goes back to appending, until neither moves the mean.
+- Each line carries kind (first, or backup with of = the first choice for the same drop, or null) and gainWeek: on the roster the earlier first choices leave, or on today's roster for a backup. It also carries gain (the same swap to the horizon), land and costsLater (gain < 0).
+- The sheet carries rule "week-first", weekNow, weekIfAll, weekExpected (with weekP10/weekP90), weekStress, runs, seed, checked, candidates and tried. It keeps sheet, sim, landed, lost, valueNow, valueStress, valueAll/allFirst, altValue (the first choices alone under the stress test), held, rivals, land, meanValue/p10/p90 (the list's horizon value over the same runs) and orderings (the lodged list against the first choices alone, on GW points).
+- buildClaimSheet without weekFirst stays the parity-proven B7 horizon sheet.
+- weekly.cjs writes each line's GW and To-GW20 figures and "costs later". Before the run too, a line that raises the week by more than 0.01 is not a conflict. precompute must agree line for line.
+- draft_assault's pre-run fifteen is the sheet's first choices.
+- df-claims prints # / claim / GW13 / To GW20 / Lands, with "backup for X" and "costs later" marks, and opens with "GW<n> expected X with these claims (Y as is, Z if every first choice lands)". The strip carries the horizon figures. The landing's Draft step names the same sheet's first claim, and its line and Why carry the week line.
+TEST:
+- mc_optimisers, new E-225 rules, each with its mutation:
+  - the first choices are weekFirstSwaps' lines (mutation: the first choice paired with another of my players);
+  - no line lowers the week, and every GW figure is the swap's (mutation: a backup dropping my best outfield player for the pool's worst, -1.8);
+  - runs are between 1500 and 4000 at MC_WEEK_SEED;
+  - the expected GW13 mean, recomputed over draws rebuilt independently in the suite, equals weekExpected (44.801 against 44.801);
+  - land odds match a recount (mutation: two lines' odds exchanged);
+  - no single appended backup (23 candidates) or adjacent swap raises the mean by more than 0.005 (mutation: the list without its last backup);
+  - weekNow and weekIfAll are the roster's, and weekExpected sits between them (mutation: a figure above every first choice landing).
+- Restated, never loosened (E-193):
+  - mc_optimisers:
+    - "before the run buildDraftSheet is buildClaimSheet byte for byte" now means the week-first buildClaimSheet (mutation: the B7 horizon sheet is not it);
+    - the E-126 gain check now measures the roster's swap (mutation: the player-for-player gain);
+    - the backups rule now requires `of` to name the first choice for the same drop (mutation: of pointing at another first choice);
+    - "the ordering kept" is now "the lodged list has the most expected GW points" (mutation: a reported list beating it).
+  - components:
+    - D3 sheet lines with GW/To-GW20/Lands, backup and costs-later marks and the week line (mutations: lines without their GW figures, another expected week; plus a count check of backup and costs-later marks);
+    - D3 strip (mutation: another expected value);
+    - D3 stress note (the list under the stress test against the first choices alone);
+    - D3 orderings (the lodged list marked, the other not);
+    - D1 landing Why (mutation: a Why off another expected week);
+    - E-217 fifteen before the run is the first choices' roster at its value (mutation: the solver's fifteen in its place).
+  - smoke_wk: draft-claims-are-valid-against-the-draft-api accepts a week-first line that raises GW13, measured independently with bestXI and squadValue (mutation: the last claim re-pointed at the worst fit pool player is caught).
+- Counts, on both the committed block and the 30 Nov scratch copy (they are the same data): components 479/479, mc_optimisers 74/74, smoke 73/73, smoke_wk 42/42, mc_full 3000 346/346, plan_legality 76/76; also parity 51/51, mc_separation 45/45, mc_rules 46/46, mc_render 67/67.
+OPEN (review, 30 Nov): components does not yet assert outright that the pre-run sheet is week-first (its checks branch on C.rule); the smoke_wk E-225 mutation is conditional; three low test-strength items. To close in the next round.
