@@ -2705,3 +2705,42 @@ RULE:
 - pipeline/fullchain.sh runs qa/plan_legality.cjs straight after plan.cjs (stage LEGAL) and stops on a red line, so a block that breaks its own rules is never carried to season.py, weekly.cjs or the build.
 - A refresh is committed only after the local gate has been read, or, when it is pushed first for CI, nothing from it is quoted as final until CI is green.
 TEST: qa/plan_legality.cjs E-220 as it stood (the fifteen and the base total against timing.now, with its mutation "a wildcard fifteen that is not timing.now's goes red"); the chain's LEGAL stage on every run.
+
+### E-228 · v110 · closed · the app printed its calls without saying how sure it was, and nothing showed how well its own figures were calibrated
+CAUSE: every decision the app printed (Wildcard 1 now or in GW19, the week's moves, the armband, each Draft head-to-head and each claims-sheet line) was a point estimate, or at best a solver's proof tolerance used as if it were forecast error. The GW6–12 backtest showed the raw simulation is overconfident: one week ahead its 80% ranges held 76% of outcomes, three weeks ahead 68%, and its three-week chances scored worse than a coin flip on Brier. Nothing in the app said so, and no figure was scored against what happened.
+CAUGHT: the manager's asks of 30 Nov 2026: "Attempt to incorporate an element of statistical certainty." "Where possible, include a statistically grounded measure of certainty and state the assumptions or limitations behind it." "Make sure everything is 100% appropriately calibrated using the most technological advanced techniques methods methodologies technologies and all the best available resources." House law A2.5 answers the last one: calibration is measured and shown with its error, never certified "100".
+RULE:
+- Three tracks built it against one contract.
+  - The certainty track writes PRE.certainty (pipeline/certainty.cjs on src/mc_certainty.js, constants frozen with provenance in data/certainty_cal.json). For each decision it gives the chance that option a is the better choice, from common random numbers (one simulation per week, sides in canonical order) plus the model's own error added once and analytically (variance components and a mean shrink fitted on GW6–12). It carries the mean, p10/p50/p90, the split of the spread and the basis (weeks, seed, players that differ, approximations, limits).
+  - The calibration track writes PRE.calibration (pipeline/calibration.cjs): a scorecard of every probability and range the app shows, raw and calibrated, each with a 90% interval from resampling whole weeks, re-fitted walk-forward at every refresh. Its forecast ledger (pipeline/score_ledger.cjs) scores every published forecast when it resolves.
+  - The UI track (src/ui.jsx) reads them through certaintyEntry(mc, id), certaintyText(entry) and calibrationView(mc), all total on junk. certaintyEntry answers only when PRE.certainty.hash is the plan's hash, and refuses an entry whose game is not its id's ("c-" Classic, "d-" Draft: N3). Absent, stale or malformed blocks draw nothing anywhere.
+- CertaintyLine prints one line:
+  - the chance of the option the entry favours, as a whole percent clamped to 1%..99%;
+  - the entry's word, or "a coin flip" whenever that percent is 45 to 55 (and for the pipeline's own word "coin flip");
+  - the 80% range of that option's margin in whole points with signs;
+  - "(part approximated)" when basis.approx is not empty, and "beyond what the record can test" when beyondRecord is true.
+- Placements, each behind something closed at first paint, so no first paint grows:
+  - Plan, the plan-wcnow-weeks reveal: "c-wc-nowfh" (to the chip stop) and "c-wc-nowfh-season" (to GW38), each led by its horizon, then the closed pl-sure reveal with CertaintyNote.
+  - The landing's Why reveal: "c-moves-<gw>" and "c-armband-<gw>" of the first planned week, each led by the week.
+  - Draft, the df-assault-h2h reveal: one line per "d-h2h-<gw>" under its match, then the closed df-sure reveal (drawn only when a valid Draft entry exists).
+  - Draft, inside the closed df-claims section: each sign-now and next-run line's own "d-signnow-<add>-<drop>" or "d-claim-<add>-<drop>".
+  - Review: the closed rw-calib section holding CalibrationCard, drawn by CalibrationSection after TabReview (TabReview lives in src/mc_ui.jsx).
+- CertaintyNote says the method in three plain sentences, the evidence from cert.cal (80% coverage before and after calibration at one and three weeks, player error against the published benchmark, deadlines and player-weeks, the error of a printed chance and the highest chance tested), and the limits of its own game's entries only.
+- CalibrationCard prints one row per measure: the raw value and its interval, the calibrated value and its interval or a dash, the weeks and observations, the verdict and the fix used. Then the ledger line and the limits. A Classic-only or Draft-only row carries its game's tag and stands alone.
+- The engine keeps using DATA.model.calib. Nothing calibrated feeds the solver except under Part J's promotion rule.
+TEST:
+- qa/components.cjs builds CERT_FIX and CALIB_FIX from the contract, with a distinct marker in every field and the plan's hash, and MCP_SIGN (a constructed sign-now line, so a sheet line's own entry is reached in a week that has none). New FIX entries for CertaintyLine, CertaintyNote, CalibrationCard and CalibrationSection; TabPlan and TabDraft variants carrying the fixtures.
+- The rules, each with its mutation:
+  - CE1 every printed number is its entry's (a moved p90 is caught);
+  - CE2 0.999 prints 99% and 0.001 prints 1% (an unclamped print is caught);
+  - CE3 the favoured option is the one named (a and b swapped is caught);
+  - CE4 45–55% prints "a coin flip" whatever the word, 0.44 and 0.56 print the word (0.6 read as a half is caught);
+  - CE5 every placement reaches its testids, each line is its own entry's with its horizon or week, and seven bad blocks (absent, another plan's hash, entries not an object, junk entries, ok false, out of range, a string) draw nothing in any of the four placements;
+  - CE6 N3 both ways, with entries that claim the other game refused (the entry check without its id would accept one);
+  - CE7 first paint word for word the same with the fixtures on Plan, Draft, the landing card, Command, Review, Rivals, Chips and Squad; Review gains only the closed section's title (a line on first paint is caught);
+  - CE8 every figure of the note, and only its own game's limits (a changed figure is caught);
+  - CE9 every scorecard row, tag and the ledger (a changed range is caught);
+  - CE10 the views are total on junk.
+- Counts on the committed block: components 499/504, smoke 73/73, mc_full 3000 357/357, mc_render 67/67, visual 56/56, privacy 25/25, no_frozen 6/6, buttons 10/10, realistic 8/8, mc_separation 44/45. The five red components checks and the red mc_separation check fail identically on the base commit a1c9545 before this change (see OPEN).
+- Rendered at 390px, on the fixtures and on the two pipeline tracks' real output for the committed block: no horizontal scroll, no type under 11px.
+OPEN: components' D3 sheet, D3 stress note, D1 landing Draft step and E-219 sign-now checks, the df-costs-later, df-claims-week, df-claim-backup and df-claim-later testids, and mc_separation's "one signing's Draft status changed" mutation were already red on a1c9545. The 30 Nov post-run block has no sign-now line, and the suite's pre-settle world carries the post-run sheet. To close at integration.

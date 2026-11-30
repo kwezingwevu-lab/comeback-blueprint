@@ -587,3 +587,19 @@ No figure that the engine can compute. A gameweek number, a deadline, a free-tra
 league position or a price in this file is stale within the week and will be quoted by a future
 session as if it were true. Part M is the one exception, and it carries its own timestamp and the
 words "verify before trusting" for that reason.
+
+## N5. Certainty and calibration (the manager's asks of 30 Nov 2026, E-228)
+
+- **Every decision the app prints carries how sure it is.** Beside the call go the chance that the named option is the
+  better choice (a whole percent, never below 1% or above 99%), an 80% range of its margin in points, and the basis behind a
+  closed reveal: the method, the evidence, the approximations and the limits. Between 45% and 55% the app says "a coin flip".
+  A chance above the highest the record has tested says so. Each entry belongs to one game and is never combined with the
+  other game's (N3).
+- **The calibration scorecard is re-fitted walk-forward at every refresh and shows its error.** Each measure is printed raw and
+  calibrated, each with a 90% interval from resampling whole weeks, with the weeks and observations behind it and a verdict.
+- **Nothing is certified 100** (A2.5). Calibrated means measured, with its error shown, not perfect.
+- **Calibrated inputs drive the solver only under Part J's promotion rule.** Until a correction earns promotion it is reported
+  beside the figures, never applied to the solver's inputs, and never applied twice.
+- **The forecast ledger scores every published forecast when it resolves**, and the scorecard prints its Brier score and its
+  range coverage as they build up.
+
