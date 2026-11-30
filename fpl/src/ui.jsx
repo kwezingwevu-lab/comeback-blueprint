@@ -1246,7 +1246,7 @@ function landingPlanView(mc, ctx, setting) {
     const choice = typeof pl.managerChoice === "string" && T && ok(T.now) ? T.now : null;
     const solverWc = choice && Array.isArray(choice.weeks) ? (choice.weeks.filter(function (x) { return isO(x) && x.chip === "wildcard"; })[0] || {}).gw : null;
     view.whyText = "Classic: the plan is worth " + f0(pl.total) + " expected points to GW" + lastGw +
-      (choice ? " with your rules (no chip before GW13, Wildcard GW19); the solver's own best, wildcard GW" + (solverWc || "—") + ", is " + f0(choice.total) + " (" + sgn(pl.total - choice.total) + ")"
+      (choice ? " with your rules (no chip before GW13, Wildcard GW19); the solver's own best, wildcard GW" + (solverWc || "—") + ", is " + f0(choice.total) + " (" + sgn(pl.total - choice.total) + (fin(pl.freeHitGw) ? "; it holds the free hit, yours plays it in GW" + pl.freeHitGw : "") + ")"
         : nw ? ", " + sgn(pl.total - nw.total) + " on the best plan that keeps the wildcard unplayed" : "") + ". " +
       (later.length ? "Then " + later.join(", ") + ". " : "") +
       "It is solved week by week with every transfer, hit and chip, and the Plan tab has the eleven, the timing verdict and every week.";
@@ -1343,7 +1343,7 @@ function GwActionCard(props) {
         {lv.steps.length ? (
           <div className="panel">
             <div className="panel-k">Classic · in order</div>
-            <div className="panel-v">{lv.steps.join(" · ")}</div>
+            <div className="panel-v">{lv.steps.join(", ")}</div>{/* E-210: commas, not middots; a five-transfer week ran to 104 words with nine middots */}
           </div>
         ) : null}
         <div className="panel">
@@ -2002,6 +2002,8 @@ function solvedPlanView(mc, now, setting) {
     const choice = typeof pl.managerChoice === "string" && T && ok(T.now) ? T.now : null;   // E-179/E-181: the plan of record is the manager's, the solver's own is beside it
     const wcOf = function (r) { const x = r && Array.isArray(r.weeks) ? r.weeks.filter(function (y) { return isO(y) && y.chip === "wildcard"; })[0] : null; return x && fin(x.gw) ? x.gw : null; };
     const hits0 = r0 && fin(r0.hits) ? r0.hits : 0;
+    // E-209: the plan of record plays the free hit in its best week of the month (pipeline/free_hit.py); the lens above is then empty
+    const FHT = fin(pl.freeHitGw) && T && isO(T.freehit) && isO(T.freehit.best) && fin(T.freehit.best.total) && isO(T.freehit.base) && fin(T.freehit.base.total) && isO(T.freehit.month) ? T.freehit : null;
     view.strip = [
       { k: "Expected points", v: f0(pl.total), sub: "to GW" + lastGw },
       choice
@@ -2010,7 +2012,8 @@ function solvedPlanView(mc, now, setting) {
         ? { k: "Wildcard later", v: f0(T.later.total), sub: sgn(pl.total - T.later.total) + " for playing it now" }
         : { k: "Without the wildcard", v: nw ? f0(nw.total) : "—", sub: nw ? "the plan is " + sgn(pl.total - nw.total) : "not solved" },
       { k: "GW" + gw, v: wc ? "Wildcard" : ins.length ? ins.length + " in" + (hits0 ? " (−" + hits0 + ")" : "") : "Roll", sub: "captain " + name(w.cap) + (w.chip && !wc && CHIP[w.chip] ? ", " + CHIP[w.chip] : "") },
-      { k: "Free Hit", v: fh ? "GW" + fh.gw : "—", sub: fh ? sgn(fh.gain) + " that week" : "no week with it free" }
+      FHT ? { k: "Free Hit", v: "GW" + pl.freeHitGw, sub: "best " + FHT.month.name + " week, " + sgn(FHT.best.total - FHT.base.total) + " on holding it" }
+        : { k: "Free Hit", v: fh ? "GW" + fh.gw : "—", sub: fh ? sgn(fh.gain) + " that week" : "no week with it free" }
     ];
 
     // (1b) The gameweek, the month and the season (the manager's ask of 15 Oct 2026: "maximise the gameweek, the monthly
@@ -2147,15 +2150,16 @@ function solvedPlanView(mc, now, setting) {
     if (choice && T && ok(T.never)) {
       const gp = function (r) { return fin(r.gap) ? r.gap : 0; };
       const tol = Math.round(Math.max(gp(choice), gp(T.never)) * pl.total);
-      const cost = choice.total - pl.total;
+      const cost = choice.total - (FHT ? FHT.base.total : pl.total);   // E-209: like for like, both plans holding the free hit
       const lwk = wcOf(pl);
       view.choice = {
         head: "Your chip rules: no chip before GW13, Wildcard 1 in GW" + (lwk || cEnd) + "." + (isO(pl.fixedWeek) ? (pl.fixedWeek.weeks > 1 ? " GW" + pl.fixedWeek.gw + "–GW" + pl.fixedWeek.lastGw + " are your own weeks (" + (pl.fixedWeek.in && pl.fixedWeek.in.length ? "your moves, then " : "") + "no transfer); GW" + (pl.fixedWeek.lastGw + 1) + " onward is solved from the squad they leave." : " GW" + pl.fixedWeek.gw + " is your own survival-first week; the weeks after it are solved from the squad it leaves.") : ""),
         text: "Your plan, wildcard GW" + (lwk || cEnd) + ": " + f0(pl.total) + ". The solver's best under the GW13 rule, wildcard GW" + (wcOf(choice) || "—") + ": " + f0(choice.total) +
-          ". No wildcard to GW" + cEnd + ": " + f0(T.never.total) + ". " +
-          (cost > tol ? "Waiting for GW" + (lwk || cEnd) + " costs about " + f1(cost) + " points to GW" + cEnd + ", more than the tolerance of about " + tol + "."
+          (FHT ? " (it holds the free hit)" : "") + ". No wildcard to GW" + cEnd + ": " + f0(T.never.total) + ". " +
+          (cost > tol ? "Waiting for GW" + (lwk || cEnd) + " costs about " + f1(cost) + " points to GW" + cEnd + (FHT ? " (both plans holding the free hit)" : "") + ", more than the tolerance of about " + tol + "."
             : "The two are level within the tolerance of about " + tol + " points, so your week costs nothing measurable.") +
-          " Points count only to GW" + cEnd + ", so a GW" + (lwk || cEnd) + " wildcard is credited with one week."
+          " Points count only to GW" + cEnd + ", so a GW" + (lwk || cEnd) + " wildcard is credited with one week." +
+          (FHT ? " Free Hit GW" + pl.freeHitGw + " (your rule of 30 Nov: the best " + FHT.month.name + " week, " + f0(FHT.best.total) + " against " + f0(FHT.base.total) + " holding it, and a held one is lost at GW" + cEnd + "); the squad goes back after it." : "")
       };
     }
 
@@ -2178,7 +2182,9 @@ function solvedPlanView(mc, now, setting) {
     const bank = r0 && fin(r0.bank) ? r0.bank : null;
     view.bankText = cash(bank === null ? NaN : bank);
     view.budgetLine = bank !== null && bank < 0.35 && view.pairs.length > 0;
-    if (!wc && r0 && fin(r0.ftBefore) && fin(r0.ftAfter)) {
+    if (w.chip === "freehit" && r0 && fin(r0.ftBefore)) {
+      view.keptText = "The Free Hit fifteen is for GW" + gw + " only; the squad and the bank go back after it, and your " + r0.ftBefore + plural(r0.ftBefore, " free transfer is", " free transfers are") + " kept for GW" + (gw + 1) + ".";
+    } else if (!wc && r0 && fin(r0.ftBefore) && fin(r0.ftAfter)) {
       view.keptText = (ins.length ? ins.length + plural(ins.length, " transfer", " transfers") + " with " + r0.ftBefore + plural(r0.ftBefore, " free", " free") + (hits0 ? ", a hit of " + hits0 + " points" : ", no hit") + ". " : "") +
         "You carry " + r0.ftAfter + plural(r0.ftAfter, " free transfer", " free transfers") + " into GW" + (gw + 1) + ".";
     } else if (wc && r0 && fin(r0.ftBefore) && fin(r0.ftAfter)) {
@@ -2215,6 +2221,7 @@ function solvedPlanView(mc, now, setting) {
     view.weekRows = pl.weeks.filter(function (x) { return isO(x) && fin(x.gw); }).map(function (x) {
       const r = rOf(x.gw), xin = ids(x.in), xout = ids(x.out);
       const what = x.chip === "wildcard" ? "Wildcard: " + xin.length + " changes"
+        : x.chip === "freehit" ? "Free Hit: " + xin.length + " changes for this week only"
         : !xin.length ? (x.held === true ? "hold the squad" : "roll")
           : planPairUp(P, xout, xin).map(function (pr) { return pr.out + " to " + pr.inn; }).join(", ");
       const hit = r && fin(r.hits) && r.hits > 0 ? " (−" + r.hits + ")" : "";

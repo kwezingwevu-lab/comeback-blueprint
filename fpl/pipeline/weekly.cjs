@@ -90,7 +90,7 @@ if (!L15.ok) conflicts.push("the planned fifteen is not legal15 under the app's 
 // kept are the manager's own and may sit flagged on the bench; what must be fit is what the week asks him to do: the
 // buys, the captain and the vice. A flagged player kept is named in the notes, not refused.
 const isFlag = (id) => (CTX.flags[id] || {}).flagged, flagTxt = (id) => nm(id) + " " + CTX.els[id].status + " " + (CTX.flags[id] || {}).chance + "%";
-const mustBeFit = kind === "wildcard" ? fifteen : [...new Set((w0.in || []).concat([w0.cap, w0.vice]))];
+const mustBeFit = kind === "wildcard" || w0.chip === "freehit" ? fifteen : [...new Set((w0.in || []).concat([w0.cap, w0.vice]))];   // E-209: a free-hit fifteen plays whole, like a wildcard's
 const flagged = mustBeFit.filter(isFlag);
 if (flagged.length) conflicts.push((kind === "wildcard" ? "the planned fifteen carries flagged players: " : "the week's buys or armband carry flagged players: ") + flagged.map(flagTxt).join(", "));
 const keptFlagged = kind === "wildcard" ? [] : fifteen.filter((id) => isFlag(id) && mustBeFit.indexOf(id) < 0);
@@ -133,7 +133,7 @@ const nw0 = kind === "wildcard" ? (NW ? NW.weeks[0] : null) : w0;
 let fbMoves = nw0 ? pairUp(nw0.out || [], nw0.in || []) : [], fbCap = nw0 ? nw0.cap : null, fbVice = nw0 ? nw0.vice : null, fbSource, fbWhy = [];
 if (nw0 && fbMoves.length !== (nw0.in || []).length) fbWhy.push("its transfers do not pair position for position");
 if (nw0) fbWhy = fbWhy.concat(fallbackBreaks(fbMoves, fbCap, fbVice));
-if (nw0 && !fbWhy.length && kind !== "wildcard") fbSource = "the plan of record's own GW" + next + " week (no chip is played in it)";
+if (nw0 && !fbWhy.length && kind !== "wildcard") fbSource = "the plan of record's own GW" + next + " week (" + (w0.chip === "freehit" ? "the free-hit week: the squad goes back after it" : "no chip is played in it") + ")";
 else if (nw0 && !fbWhy.length) fbSource = "the optimiser's no-wildcard scenario, week one (data/plan.json noWildcard, " + f2(NW.total) + " Classic expected points to GW" + cEnd + ")";
 else {
   const tp = E.transferProtocol(null, CTX);
@@ -350,7 +350,7 @@ L("  chips: {");
 L("    set1_expires_gw: " + MC.rules.chipStop + ",");
 L("    planned: " + J(chipWeeks.map((c) => ({ set: c.set, chip: c.chip, gw: c.gw }))).replace(/"(\w+)":/g, "$1: ").replace(/,(?=[a-z])/g, ", ") + ",");
 L("    rule: " + J(RULE_NOTE) + ", chips_from_gw: 13, wc1_gw: 19,");
-L("    note: " + J("Chips from data/plan.json: " + chipWeeks.map((c) => c.chip + " GW" + c.gw).join(", ") + "." + (fhBest ? " The free hit is held; its best week is GW" + fhBest.gw + "." : "")));
+L("    note: " + J("Chips from data/plan.json: " + chipWeeks.map((c) => c.chip + " GW" + c.gw).join(", ") + "." + (fhBest ? " The free hit is held; its best week is GW" + fhBest.gw + "." : "") + (PLAN.plan.freeHitGw && T.freehit && T.freehit.best ? " " + PLAN.plan.chipChoice + "; the squad and bank go back after the free hit." : "")));
 L("  },");
 L("");
 L("  // tournament(live) on data/live.json: notes only; the engine recomputes them every render.");

@@ -251,9 +251,13 @@ function checkPlan(pf, data, eng) {
     chk("transfer lists", sameSet(ins, Array.isArray(w.in) ? w.in : []) && sameSet(outs, Array.isArray(w.out) ? w.out : []),
       "squad difference in " + ins.map(nm).join(",") + " out " + outs.map(nm).join(",") + " · listed in " + (w.in || []).map(nm).join(",") + " out " + (w.out || []).map(nm).join(","));
     chk("held week", !w.held || ins.length === 0, "a held week with " + ins.length + " move(s)");
-    const rebought = ins.filter((i) => sold.has(i));
+    const isFh = w.chip === "freehit";
+    /* E-209: a free hit is a one-week loan, so its fifteen is not a purchase in the model's no-rebuy sense, and the players
+       it leaves out come back the week after: neither side counts toward 'sold' */
+    const rebought = isFh ? [] : ins.filter((i) => sold.has(i));
     chk("no rebuy", rebought.length === 0, "bought back after being sold inside the window: " + rebought.map(nm).join(","));
-    outs.forEach((i) => sold.add(i));
+    if (!isFh) outs.forEach((i) => sold.add(i));
+    const bankBefore = bank;
     /* the ledger, from the rules (Part N1): a wildcard or free-hit week spends nothing and adds nothing */
     const chipWeek = w.chip === "wildcard" || w.chip === "freehit";
     const moves = ins.length, used = chipWeek ? 0 : Math.min(ft, moves), hitCount = chipWeek ? 0 : Math.max(0, moves - ft);
@@ -270,7 +274,9 @@ function checkPlan(pf, data, eng) {
       "re-derived " + epX.toFixed(2) + " vs the plan's " + w.ep + " · net " + w.epNet + " vs " + (w.ep - HIT_POINTS * w.hits).toFixed(2));
     const ftAfter = chipWeek ? ft : Math.max(1, Math.min(maxFt, ft - used + 1));
     replay.push({ gw: w.gw, chip: w.chip || null, ftBefore: ft, moves, used, hitCount, hits: HIT_POINTS * hitCount, bank, ftAfter });
-    ft = ftAfter; prev = new Set(ids);
+    ft = ftAfter;
+    /* E-209: the week after a free hit starts from the squad and the bank as they were before it */
+    if (isFh) bank = bankBefore; else prev = new Set(ids);
     weeks.push({ gw: w.gw, checks: C });
   });
 
@@ -290,12 +296,13 @@ function checkPlan(pf, data, eng) {
   planChecks.push({ name: "the weeks run from the next deadline to the chip stop without a gap", ok: gws.length === last - first + 1 && gws.every((g, i) => g === first + i), detail: "weeks " + gws.join(",") + " · expected " + first + "–" + last });
   const tot = sum(pl.weeks, (w) => w.ep) - HIT_POINTS * sum(pl.weeks, (w) => w.hits);
   planChecks.push({ name: "the plan's total is the sum of its weeks' points less four per hit", ok: near(tot, pl.total, EP_TOL), detail: tot.toFixed(2) + " vs " + pl.total });
-  /* free hit: priced against the kept plan, a week is free only if the plan plays no chip in it */
+  /* free hit: priced against the kept plan, a week is free only if the plan plays no chip in it and does not play the
+     free hit in any week (E-209) */
   {
-    const fh = Array.isArray(pf.freeHit) ? pf.freeHit : [], bad = [];
+    const fh = Array.isArray(pf.freeHit) ? pf.freeHit : [], bad = [], fhPlayed = pl.weeks.some((x) => x.chip === "freehit");
     fh.forEach((f) => {
       const w = pl.weeks.find((x) => x.gw === f.gw); if (!w) { bad.push("GW" + f.gw + ": no such week"); return; }
-      if (f.free !== !w.chip) bad.push("GW" + f.gw + ": free " + f.free + " but the plan plays " + (w.chip || "no chip"));
+      if (f.free !== (!w.chip && !fhPlayed)) bad.push("GW" + f.gw + ": free " + f.free + " but the plan plays " + (w.chip || "no chip") + " there" + (fhPlayed ? " and the free hit elsewhere" : ""));
       const sq = (f.squad || []).map((i) => P[i]).filter(Boolean), cnt = { 1: 0, 2: 0, 3: 0, 4: 0 }, club = {}; sq.forEach((p) => { cnt[p.p]++; club[p.t] = (club[p.t] || 0) + 1; });
       if (sq.length !== SQUAD_SIZE || [1, 2, 3, 4].some((k) => cnt[k] !== SQUAD_SHAPE[k]) || Object.keys(club).some((t) => club[t] > clubLimit)) bad.push("GW" + f.gw + ": the free-hit squad is not a legal fifteen");
       const xi = (f.xi || []).map((i) => P[i]).filter(Boolean), xc = { 1: 0, 2: 0, 3: 0, 4: 0 }; xi.forEach((p) => xc[p.p]++);
@@ -372,7 +379,7 @@ const timingProved = (T) => !!T && !!T.later && !!T.never && typeof T.later.gap 
 if (PF.timing && PF.timing.now && PF.timing.later && PF.timing.never) {
   const T = PF.timing, wcOf = (r) => (r.weeks || []).filter((w) => w.chip === "wildcard").map((w) => w.gw);
   // E-179: under the manager's choice the kept plan is the GW19 wildcard plan (timing.latest), and 'now' is the solver's own
-  const keptIsNow = PF.plan.managerChoice ? (!!T.latest && T.latest.total === PF.plan.total && wcOf(PF.plan).join() === "19") : (T.now.total === PF.plan.total && T.now.obj === PF.plan.obj);
+  const keptIsNow = PF.plan.managerChoice ? (!!T.latest && (T.freehit && T.freehit.best ? T.freehit.best.total : T.latest.total) === PF.plan.total && wcOf(PF.plan).join() === "19") : (T.now.total === PF.plan.total && T.now.obj === PF.plan.obj);
   ok("timing: 'now' is the kept plan (or, by the manager's choice, the GW19 wildcard plan is), 'later' plays the wildcard after the first week, 'never' plays none",
     keptIsNow && wcOf(T.later).every((g) => g > PF.plan.weeks[0].gw) && wcOf(T.never).length === 0,
     "now " + T.now.total + "/" + PF.plan.total + " · later wildcard " + wcOf(T.later).join(",") + " · never wildcard " + wcOf(T.never).join(","));
@@ -387,6 +394,52 @@ if (PF.timing && PF.timing.now && PF.timing.later && PF.timing.never) {
   if (rulesOn(T)) {
     const mut = Object.assign({}, PF, { plan: Object.assign({}, T.now, { managerChoice: undefined }) });
     ok("E-206 mutation: the solver's own plan (wildcard GW" + wcOf(T.now).join(",") + ") kept as the plan of record goes red", !choiceKept(mut), "");
+  }
+  /* E-209 (30 Nov 2026). The manager's rule: "Wildcard needs to be take for gw19 ... The other chips should be taken in
+     December but in the gw that maximises points scored." Under his rules, while the free hit is in hand and the month
+     holding the first planned week has a week for it, the plan of record plays the free hit and any bench boost inside
+     that month (no later than GW18, before the wildcard week) and the wildcard in GW19, and the free-hit week is the best
+     of the weeks free_hit.py built (its total is the top candidate's). One function, so the check and its mutations run
+     the same code; a second mutation feeds the replay a week after the free hit that keeps the free-hit fifteen. */
+  const fhInHand = !(DATA.classic.chipsUsed || []).some((c) => c && c.name === "freehit" && c.gw <= M.CFG.classicEnd);
+  const monthOf = (g) => ((DATA.gw && DATA.gw.phases) || []).find((x) => x && Number.isInteger(x.start) && Number.isInteger(x.stop) && x.start <= g && g <= x.stop) || null;
+  const chipsKept = (pf) => {
+    if (!rulesOn(pf.timing) || !fhInHand) return { ok: true, applies: false, why: "not applicable (rules " + rulesOn(pf.timing) + ", free hit in hand " + fhInHand + ")" };
+    const ws = pf.plan.weeks, mo = monthOf(ws[0].gw);
+    const open = mo ? ws.filter((w) => w.gw >= mo.start && w.gw <= mo.stop && w.gw >= RULES.from && w.gw < RULES.last).map((w) => w.gw) : [];
+    if (!open.length) return { ok: true, applies: false, why: "no week of the month open to the free hit" };
+    const fh = ws.filter((w) => w.chip === "freehit").map((w) => w.gw), bb = ws.filter((w) => w.chip === "bboost").map((w) => w.gw);
+    const cands = pf.timing && pf.timing.freehit && Array.isArray(pf.timing.freehit.cands) ? pf.timing.freehit.cands : [];
+    const top = cands.reduce((a, c) => (c && typeof c.total === "number" && c.total > a ? c.total : a), -Infinity);
+    const why = fh.length !== 1 ? "the free hit is played " + fh.length + " times (" + fh.join(",") + ")"
+      : open.indexOf(fh[0]) < 0 ? "free hit GW" + fh[0] + " is outside " + mo.name + " (open GW" + open.join(",") + ")"
+      : bb.some((g) => open.indexOf(g) < 0) ? "bench boost GW" + bb.join(",") + " is outside " + mo.name
+      : wcOf(pf.plan).join() !== "19" ? "the wildcard is in GW" + wcOf(pf.plan).join(",")
+      : !(cands.length === open.length && near(pf.plan.total, top, 1e-6)) ? "the plan's " + pf.plan.total + " is not the best built week's " + top + " (" + cands.length + " of " + open.length + " weeks built)"
+      : null;
+    return { ok: !why, applies: true, why: why || "free hit GW" + fh[0] + ", bench boost GW" + (bb.join(",") || "none") + ", wildcard GW19 · best of " + cands.length + " built weeks" };
+  };
+  const ck = chipsKept(PF);
+  ok("E-209: under the manager's rules the free hit and bench boost are played in their best " + ((monthOf(PF.plan.weeks[0].gw) || {}).name || "month") + " weeks and the wildcard in GW19", ck.ok, ck.why);
+  /* the 30 Nov review: the free-hit block must have been built on this file's GW19 wildcard plan, or its "holding it" figure
+     and its best week belong to another plan. One predicate, the check and its mutation. */
+  const builtOn = (TT) => !TT.freehit || (!!TT.latest && !!TT.freehit.base && Math.abs(TT.freehit.base.total - TT.latest.total) < 0.005 &&
+    JSON.stringify(TT.freehit.base.weeks) === JSON.stringify(TT.latest.weeks.map((w) => [w.gw, w.chip || null, w.squad])));
+  if (T.freehit) {
+    ok("E-209: the free-hit block was built on this file's GW19 wildcard plan (total and weeks)", builtOn(T), "base " + (T.freehit.base || {}).total + " · latest " + (T.latest || {}).total);
+    const mb = JSON.parse(JSON.stringify(T)); mb.freehit.base.weeks[0][2] = mb.freehit.base.weeks[0][2].slice(1).concat([-1]);
+    ok("E-209 mutation: a free-hit block built on another GW19 wildcard plan goes red", !builtOn(mb), "");
+  }
+  if (ck.applies && T.latest) {   // the 30 Nov review: never asserted where the check does not apply (the GW19 run)
+    const held = chipsKept(Object.assign({}, PF, { plan: Object.assign({}, T.latest, { total: T.latest.total }) }));
+    ok("E-209 mutation: the GW19 wildcard plan still holding the free hit, kept as the plan of record, goes red", !held.ok, held.why);
+    const k = PF.plan.weeks.findIndex((w) => w.chip === "freehit");
+    if (k >= 0 && k + 1 < PF.plan.weeks.length) {
+      const mk = JSON.parse(JSON.stringify(PF)), nx = mk.plan.weeks[k + 1];
+      nx.squad = mk.plan.weeks[k].squad.slice(); nx.in = []; nx.out = []; nx.xi = mk.plan.weeks[k].xi.slice(); nx.bench = mk.plan.weeks[k].bench.slice(); nx.gk2 = mk.plan.weeks[k].gk2; nx.cap = mk.plan.weeks[k].cap; nx.vice = mk.plan.weeks[k].vice;
+      const wk = checkPlan(mk, DATA, M).weeks.find((x) => x.gw === nx.gw), lists = wk && wk.checks.find((c) => c.name === "transfer lists");
+      ok("E-209 mutation: GW" + nx.gw + " keeping the free-hit fifteen (no revert) goes red on 'transfer lists'", !!lists && !lists.ok, lists ? lists.detail.slice(0, 160) : "no check");
+    }
   }
   /* E-129. The timing verdict compares three solves, so each must carry its own proof: a scenario stopped by the
      240 s clock at 6% or 11% (the 28 Sep refresh: 5.8% and 11.3%, on problems that prove to 0.4% in 250 to 430 s) makes
@@ -520,9 +573,11 @@ const earlyAnywhere = (pf) => chipsAnywhere(pf).filter((c) => c.gw < RULES.from 
     const m2 = JSON.parse(JSON.stringify(PF)); m2.plan.weeks[m2.plan.weeks.length - 1] = Object.assign({}, m2.plan.weeks[m2.plan.weeks.length - 1], { gw: RULES.last + 1, chip: "freehit" });
     const c2 = checkPlan(m2, DATA, M).plan.find((c) => c.name.indexOf("no set-1 chip is played after") === 0);
     ok("mutation: the last week relabelled GW" + (RULES.last + 1) + " with a chip goes red on 'no set-1 chip after GW" + RULES.last + "' (E-183: the check is live)", !!c2 && !c2.ok, c2 ? c2.detail : "no check");
-    const m3 = JSON.parse(JSON.stringify(PF)); m3.freeHit = (m3.freeHit || []).concat([{ gw: PF.plan.weeks[0].gw, gain: 1, free: true }]);
+    // 30 Nov 2026: this case used the plan's first week, which was outside the window only while the data started before
+    // GW13; from GW13 it was inside and the mutation could not fire. It now takes the week before the window opens.
+    const m3 = JSON.parse(JSON.stringify(PF)); m3.freeHit = (m3.freeHit || []).concat([{ gw: RULES.from - 1, gain: 1, free: true }]);
     const c3 = checkPlan(m3, DATA, M).plan.find((c) => c.name.indexOf("free-hit window") === 0);
-    ok("mutation: a free-hit entry in GW" + PF.plan.weeks[0].gw + " goes red on the free-hit window", !!c3 && !c3.ok, c3 ? c3.detail : "no check");
+    ok("mutation: a free-hit entry in GW" + (RULES.from - 1) + " goes red on the free-hit window", !!c3 && !c3.ok, c3 ? c3.detail : "no check");
     if (PF.timing && PF.timing.never && early) {
       const m4 = JSON.parse(JSON.stringify(PF)); const w4 = m4.timing.never.weeks.find((w) => w.gw === early.gw); if (w4) w4.chip = "bboost";
       ok("mutation: a chip in GW" + early.gw + " on timing.never goes red on the whole-file check", earlyAnywhere(m4).length > 0, earlyAnywhere(m4).map((c) => c.where + " GW" + c.gw).join(","));
@@ -563,7 +618,7 @@ const earlyAnywhere = (pf) => chipsAnywhere(pf).filter((c) => c.gw < RULES.from 
   /* 3. a player sold in a week and bought back in the next (§7.10). E-195: the first selling week, which is no longer
      always the first week now that the manager can hold for several weeks. */
   {
-    const c = clone(PF), k = Math.max(0, c.plan.weeks.findIndex((w, i) => (w.out || []).length > 0 && !!c.plan.weeks[i + 1] && !c.plan.weeks[i + 1].chip));
+    const c = clone(PF), k = Math.max(0, c.plan.weeks.findIndex((w, i) => (w.out || []).length > 0 && w.chip !== "freehit" && !!c.plan.weeks[i + 1] && !c.plan.weeks[i + 1].chip));   // E-209: a free hit's outs come back, so they are not sales
     const a = c.plan.weeks[k], b = c.plan.weeks[k + 1];
     const back = (a.out || [])[0], victim = back != null && b ? b.squad.find((i) => posOf(i) === posOf(back) && i !== b.cap && i !== b.vice) : null;
     if (victim != null) { swapIn(b, victim, back); if (!b.in.includes(back)) b.in.push(back); b.out = (b.out || []).concat([victim]); }

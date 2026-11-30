@@ -312,6 +312,11 @@ function clone(o) { return JSON.parse(JSON.stringify(o)); }
 function ctxOf(live, state) { return F("buildCtx")(live, state, NOW); }
 
 const CTX = ctxOf(LIVE, baseState);
+// E-210 (30 Nov 2026): df-h2h-pre draws only when the build's head-to-head is for the app's next deadline. While a gameweek is
+// still in play (all its matches kicked off, FPL not yet marking it finished) the build's focus is that week and the panel
+// rightly stays away, so the ownership check failed on the day's data. This copy states the rule instead: the same block
+// with its head-to-head moved to the next deadline, so df-h2h-pre renders whatever day the suite runs.
+const MCP_H2H_NEXT = MCP && MCP.PRE && MCP.PRE.h2h && CTX ? Object.assign({}, MCP, { PRE: Object.assign({}, MCP.PRE, { h2h: Object.assign({}, MCP.PRE.h2h, { gw: CTX.nextEvent }) }) }) : null;
 assert("components-the-shipped-snapshot-builds-a-usable-context",
   !!(CTX && CTX.ok === true && CTX.squadIds.length === 15), CTX ? String(CTX.error) : "no ctx");
 
@@ -556,6 +561,8 @@ const FIX = {
       .concat(MCP_SETTLED_RICH && CTX_AFTER_DL ? [{ ctx: CTX_AFTER_DL, ui: uiFor("draft", true), on: ON, state: baseState, onLeague: noop, mc: MCP_SETTLED_RICH }] : [])
       // and the copy built from a sheet with no next run (the GW20 week), after the deadline
       .concat(MCP_SETTLED_RICH_NONEXT && CTX_AFTER_DL ? [{ ctx: CTX_AFTER_DL, ui: uiFor("draft", true), on: ON, state: baseState, onLeague: noop, mc: MCP_SETTLED_RICH_NONEXT }] : [])
+      // E-210: the build's head-to-head for the next deadline, so df-h2h-pre renders while a gameweek is still in play too
+      .concat(MCP_H2H_NEXT ? [{ ctx: CTX, ui: uiFor("draft", true), on: ON, state: baseState, onLeague: noop, mc: MCP_H2H_NEXT }] : [])
   },
   TabChips: { props: { ctx: CTX, ui: uiFor("chips", true), on: ON, plan: PLAN, onConfirm: noop, mc: MCP }, text: [],
     fuzz: { ctx: CTX, ui: uiFor("chips", false), on: ON, plan: PLAN, onConfirm: noop, mc: MCP } },
@@ -961,7 +968,10 @@ console.log("--- v110 D2 · the Classic plan panel ---");
     }
     want.push("GW" + w.gw + " " + (wc ? "Wildcard" : w.in.length ? w.in.length + " in" + (w.hits > 0 ? " (−" + 4 * w.hits + ")" : "") : "Roll") + " captain " + nm(w.cap));
     const fh = (SP.freeHit || []).filter(function (f) { return f && f.free === true && isFinite(f.gain); }).sort(function (a, b) { return b.gain - a.gain; })[0];
-    want.push("Free Hit " + (fh ? "GW" + fh.gw + " " + sgn(fh.gain) + " that week" : "—"));
+    // E-209: once the plan of record plays the free hit (pipeline/free_hit.py), the strip names its week and what holding it would give up
+    const FHT = isFinite(pl.freeHitGw) && T && T.freehit && T.freehit.best && T.freehit.base && T.freehit.month ? T.freehit : null;
+    want.push(FHT ? "Free Hit GW" + pl.freeHitGw + " best " + FHT.month.name + " week, " + sgn(FHT.best.total - FHT.base.total) + " on holding it"
+      : "Free Hit " + (fh ? "GW" + fh.gw + " " + sgn(fh.gain) + " that week" : "—"));
     const miss = want.filter(function (s) { return strip.indexOf(s) < 0; });
     const lead = part(h1, "plan-solved");
     assert("D2-the-stat-strip-reads-the-plan-total-the-wildcard-case-the-next-action-and-the-free-hit-week-from-PLAN",
@@ -978,6 +988,25 @@ console.log("--- v110 D2 · the Classic plan panel ---");
     const miss = want.filter(function (x) { return ch.indexOf(x) < 0; });
     assert("D2-E181-the-choice-panel-prices-the-manager's-GW19-wildcard-against-the-solver's-best-and-never-and-names-the-rules", has(h1, "plan-choice") && miss.length === 0 && /tolerance of about \d+/.test(ch),
       (miss.length ? "missing «" + miss.join("» «") + "» · " : "") + "«" + ch.slice(0, 260) + "»");
+  }
+  // (1c) E-209: the free hit in its best week of the month is named in the strip, the choice panel and the week table; the
+  //      GW19 wildcard plan that still holds it names none of that. One predicate, run by the check and by its mutation.
+  {
+    const fhShown = function (html, gw, mName) {
+      const strip = part(html, "plan-strip"), ch = part(html, "plan-choice"), wt = part(html, "plan-week-table");
+      return strip.indexOf("Free Hit GW" + gw + " best " + mName + " week") >= 0 && ch.indexOf("Free Hit GW" + gw + " (your rule of 30 Nov: the best " + mName + " week") >= 0 &&
+        /Free Hit: \d+ changes for this week only/.test(wt);
+    };
+    const uiW = { mode: "full", tab: "plan", open: {}, reveals: { "pl-week": true } };
+    if (isFinite(pl.freeHitGw) && T && T.freehit && T.freehit.month && T.latest) {
+      const mName = T.freehit.month.name, r = tryRender("TabPlan", props({ mc: mcWith(SP), ui: uiW }));
+      assert("E-209-the-plan-tab-names-the-free-hit-week-in-the-strip-the-choice-panel-and-the-week-table", r.ok && fhShown(r.html, pl.freeHitGw, mName),
+        r.ok ? "strip «" + part(r.html, "plan-strip").slice(-90) + "» · choice «" + part(r.html, "plan-choice").slice(-200) + "»" : "threw " + (r.err && r.err.message));
+      const P4 = JSON.parse(JSON.stringify(SP)); P4.plan = Object.assign({}, P4.timing.latest, { managerChoice: P4.plan.managerChoice, detail: P4.plan.detail }); delete P4.timing.freehit;
+      const r4 = tryRender("TabPlan", props({ mc: mcWith(P4), ui: uiW }));
+      assert("E-209-mutation-the-GW19-wildcard-plan-still-holding-the-free-hit-names-no-free-hit-week", r4.ok && !fhShown(r4.html, pl.freeHitGw, mName),
+        r4.ok ? "strip «" + part(r4.html, "plan-strip").slice(-90) + "»" : "threw " + (r4.err && r4.err.message));
+    } else console.log("     E-209 Plan-tab free-hit checks not applicable: the plan of record plays no free hit built by free_hit.py (free hit used, or no week left for it)");
   }
   {
     const rc = tryRender("TabChips", { ctx: CTX, ui: uiFor("chips", true), on: ON, plan: PLAN, onConfirm: noop, mc: MCP });
@@ -2138,7 +2167,7 @@ console.log("--- v110 D1 · Today: the landing card and the Command tab ---");
     if (!r.ok) bad.push("threw " + (r.err && r.err.message));
     if (!/^Classic\b/.test(why) || why.indexOf(f0(pl.total) + " expected points to GW" + lastGw) < 0) bad.push("why «" + why.slice(0, 120) + "»");
     if (pl.managerChoice && T && okc(T.now)) {   // E-179/E-181: the solver's own best is priced beside the manager's plan
-      if (why.indexOf("with your rules (no chip before GW13") < 0 || why.indexOf(f0(T.now.total) + " (" + sgn(pl.total - T.now.total) + ")") < 0) bad.push("why lacks the solver's own best and the cost of the choice, " + f0(T.now.total) + " (" + sgn(pl.total - T.now.total) + ")");
+      if (why.indexOf("with your rules (no chip before GW13") < 0 || why.indexOf(f0(T.now.total) + " (" + sgn(pl.total - T.now.total) + (isFinite(pl.freeHitGw) ? "; it holds the free hit, yours plays it in GW" + pl.freeHitGw : "") + ")") < 0) bad.push("why lacks the solver's own best and the cost of the choice, " + f0(T.now.total) + " (" + sgn(pl.total - T.now.total) + (isFinite(pl.freeHitGw) ? "; it holds the free hit, yours plays it in GW" + pl.freeHitGw : "") + ")");   // E-209: and, once yours plays the free hit, that the solver's holds it
     } else if (nw && why.indexOf(sgn(pl.total - nw.total)) < 0) bad.push("why lacks the edge over the best plan that keeps the wildcard, " + sgn(pl.total - nw.total));
     if (!r0 || cost.indexOf(cash(r0.bank)) < 0) bad.push("cost lacks the replayed bank " + (r0 ? cash(r0.bank) : "?"));
     if (r0 && /budget line/.test(cost) !== (r0.bank < 0.35)) bad.push("the budget-line warning against a replayed bank of " + cash(r0.bank));

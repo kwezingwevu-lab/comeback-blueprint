@@ -445,6 +445,13 @@ point: a rule in a prompt that no function names is a rule nobody applies.
   eliminations start. `pipeline/fixed_week.cjs --in "" --out "" --weeks 3` pins the three holds and the plan is solved from
   GW13; the app and qa/plan_legality hold every fixed week after the first to no transfer. Re-pin it after every pull until
   GW12's deadline has passed, and never offer a GW11 or GW12 transfer as the plan (a lens may still price one, labelled).
+- **The manager's rule (30 Nov 2026, E-209):** "Wildcard needs to be take for gw19 in order to prime the squad for maximising
+  points scored. The other chips should be taken in December but in the gw that maximises points scored." Wildcard 1 stays in
+  GW19. `pipeline/free_hit.py` (run after `latest_wildcard.py`, before the horizons and `plan.cjs`) builds the GW19 wildcard plan
+  with the free hit in each week of the month and keeps the best to GW19; `plan.cjs` step 4b3 folds it (`chipChoice`,
+  `freeHitGw`) and the bench boost is the re-solve's own week. A free-hit week keeps the count, and the next week starts from
+  the squad and the bank as they were before it (both replays). Never ship a plan that still holds the free hit while the
+  month has a week for it; plan_legality's E-209 check goes red.
 - **Selling price.** The price paid plus half of any rise, rounded down to £0.1m; a fall is taken in
   full. Price paid is `now_cost − cost_change_start` for the original fifteen and `element_in_cost`
   from `/api/entry/{id}/transfers/` for anyone bought since. A screenshot is not a source: prices

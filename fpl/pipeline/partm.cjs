@@ -53,8 +53,14 @@ const wcWeek = pl.weeks.find((x) => x.chip === "wildcard");
 let timing = "";
 const choice = pl.managerChoice && T && T.now ? T.now : null;   // E-179/E-181: the plan of record is the manager's; the solver's best is priced beside it
 const wcOf = (r) => ((r && r.weeks) || []).find((x) => x.chip === "wildcard");
+/* E-209: the free hit in its best week of the month (pipeline/free_hit.py), the other weeks priced beside it */
+const FHT = pl.freeHitGw && T && T.freehit && T.freehit.best ? T.freehit : null;
+const fhLine = FHT ? " The free hit goes in GW" + pl.freeHitGw + ", the best " + FHT.month.name + " week: " + f2(FHT.best.total) + " to GW" + last + " against " + f2(FHT.base.total) +
+  " holding it (set one expires at GW" + last + ", so a held free hit is lost); the squad and the bank go back after it. The other weeks: " +
+  FHT.cands.filter((c) => c.gw !== pl.freeHitGw).map((c) => "GW" + c.gw + " " + f2(c.total)).join(", ") + "." +
+  (FHT.monthBest !== pl.freeHitGw ? " " + FHT.month.name + " alone scores most with it in GW" + FHT.monthBest + "." : "") : "";
 if (choice && T.never) {
-  timing = (pl.fixedWeek ? (pl.fixedWeek.weeks > 1 ? " GW" + pl.fixedWeek.gw + "–GW" + pl.fixedWeek.lastGw + " are the manager's own weeks (" + pl.fixedWeek.why + "); GW" + (pl.fixedWeek.lastGw + 1) + " onward is solved from the squad they leave." : " GW" + pl.fixedWeek.gw + " is the manager's own week (" + pl.fixedWeek.why + "); GW" + (pl.fixedWeek.gw + 1) + " onward is solved from the squad it leaves.") : "") + " The solver's own best under the GW13 rule plays the wildcard in GW" + ((wcOf(choice) || {}).gw || "—") + ": " + f2(choice.total) + " (" + sgn(choice.total - pl.total) + " against your GW" + (wcWeek ? wcWeek.gw : last) + " choice)." +
+  timing = (pl.fixedWeek ? (pl.fixedWeek.weeks > 1 ? " GW" + pl.fixedWeek.gw + "–GW" + pl.fixedWeek.lastGw + " are the manager's own weeks (" + pl.fixedWeek.why + "); GW" + (pl.fixedWeek.lastGw + 1) + " onward is solved from the squad they leave." : " GW" + pl.fixedWeek.gw + " is the manager's own week (" + pl.fixedWeek.why + "); GW" + (pl.fixedWeek.gw + 1) + " onward is solved from the squad it leaves.") : "") + " The solver's own best under the GW13 rule plays the wildcard in GW" + ((wcOf(choice) || {}).gw || "—") + ": " + f2(choice.total) + " (" + sgn(choice.total - pl.total) + " against your GW" + (wcWeek ? wcWeek.gw : last) + " choice" + (FHT ? "; it holds the free hit" : "") + ")." +
     " Never: " + f2(T.never.total) + " (" + sgn(T.never.total - pl.total) + ")." +
     " The proof's tolerance is about " + f1(tol) + " points.";
 } else if (T && T.later && T.never) {
@@ -73,8 +79,9 @@ let classic = "**Classic GW" + gw + ": " + lead + "** (deadline " + sast(ev.dl) 
   "Captain **" + nm(w.cap) + "**, vice **" + nm(w.vice) + "**. " + cash(rp.bank) + " in the bank, " +
   (wc ? ftAfter + " free transfers kept (a wildcard week keeps the count)." : ftAfter + (ftAfter === 1 ? " free transfer" : " free transfers") + " into GW" + (gw + 1) + ".") +
   (later.length ? " Then " + later.join(", ") + "." : "") +
-  (fh ? " The free hit is held (best week GW" + fh.gw + ", " + sgn(fh.gain) + ")." : "") +
-  " The plan is worth " + f2(pl.total) + " Classic expected points to GW" + last + (choice ? ", the proven no-wildcard plan (within " + ((pl.gap || 0) * 100).toFixed(2) + "% of the best plan without a wildcard) to GW" + (((wcWeek || {}).gw || last) - 1) + " with the fifteen rebuilt in GW" + ((wcWeek || {}).gw || last) + ", a plan built from a proof, not itself a solve."
+  (fh ? " The free hit is held (best week GW" + fh.gw + ", " + sgn(fh.gain) + ")." : "") + fhLine +
+  " The plan is worth " + f2(pl.total) + " Classic expected points to GW" + last + (choice && FHT ? (pl.freeHitGw > gw ? ", the proven no-wildcard plan to GW" + (pl.freeHitGw - 1) + ", the free hit in GW" + pl.freeHitGw : ", the free hit this week") +  + ", every week after it solved again from the squad it hands back (within " + ((pl.gap || 0) * 100).toFixed(2) + "%), and the fifteen rebuilt in GW" + ((wcWeek || {}).gw || last) + ": built from proofs, not itself a solve, so a floor."
+    : choice ? ", the proven no-wildcard plan (within " + ((pl.gap || 0) * 100).toFixed(2) + "% of the best plan without a wildcard) to GW" + (((wcWeek || {}).gw || last) - 1) + " with the fifteen rebuilt in GW" + ((wcWeek || {}).gw || last) + ", a plan built from a proof, not itself a solve."
     : ", proved within " + ((pl.gap || 0) * 100).toFixed(2) + "% of the best possible.") + timing +
   (locks.length ? " " + andList(locks) + (locks.length === 1 ? " is the declared lock" : " are the declared locks") + " (at or over the C1.6 rival-ownership gate, kept on purpose)." : "");
 

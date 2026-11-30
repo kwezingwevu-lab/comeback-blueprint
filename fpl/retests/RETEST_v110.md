@@ -1251,3 +1251,64 @@ The manager sent four more screenshots (taken at about 16:46Z, read at about 18:
   - E-200 stays open for the sheet before a waiver run.
   - E-202, start rates for new starters, is open.
   - The landing after a deadline still shows the match-day card rather than the Draft line.
+
+## 30 Nov 2026: GW13, the December assault: the free hit placed by the manager's rule (E-209), a run before the waivers and one after (version 37)
+
+- **The ask (30 Nov).** "Update and hyper-focus on a full-on assault on the December month to maximise points." The manager chose two runs: one now, before the Monday Draft waiver run (18:30Z), for the claim and the December plan, and the scheduled one tonight (19:30Z) for the final moves.
+- **His chip rule, 30 Nov:** "Wildcard needs to be take for gw19 in order to prime the squad for maximising points scored. The other chips should be taken in December but in the gw that maximises points scored." The triple captain is spent; the wildcard, bench boost and free hit are left.
+- **Pre-waiver pull at 07:12:24Z** (GW12 bonus still pending). Plan 2997bc7c9c608df7. FT 5, bank £2.7m, confirmed through GW12.
+  - The plan of record held the free hit, priced only as a lens: the optimiser cannot place one. Set one ends at GW19, so a held free hit is lost.
+  - A scratch scan (each December week for the free hit, the weeks after it solved again) found every week better than holding it. GW15 was the best: 464.98 to GW19 against 461.05.
+  - The wildcard in GW13 instead would give 470.78, but the manager keeps it in GW19.
+- **E-209, built and tested before anything shipped.**
+  - `pipeline/free_hit.py` builds the scan as a pipeline step.
+  - `plan.cjs` 4b3 folds the best week over the GW19 wildcard plan.
+  - Both rule replays now put the squad and the bank back after a free-hit week. Before this, the first legality run over the free-hit plan showed GW16 as "10 moves, 9 hits" and the bank at −0.4 for GW17 to GW19.
+  - The step reproduced the scan exactly, with every re-solve HiGHS Optimal:
+
+    | Free hit in | Total to GW19 |
+    |---|---|
+    | GW13 | 462.62 |
+    | GW14 | 462.75 |
+    | **GW15** | **464.98** |
+    | GW16 | 461.47 |
+    | GW17 | 463.20 |
+    | GW18 | 462.55 |
+
+  - The bench boost stays in GW16.
+  - plan_legality 59/59, with E-209 and its two mutations.
+- **Classic GW13, morning plan:**
+  - 5 transfers, no hit: Gabriel, Konsa, Hill, Tavernier and Evanilson in for Guéhi, Tarkowski, Brobbey, Saka and van Ewijk.
+  - Captain Haaland, vice Rogers. £1.4m in the bank, 1 free transfer into GW14.
+  - Then free hit GW15, bench boost GW16, Wildcard 1 GW19.
+- **Draft, pre-waiver:**
+  - One claim, Mbeumo in for Anderson (MID), worth +8.9 to GW20 and landing in 84% of runs. Under the stress test he is taken first.
+  - No backup cleared the fit-only filter. The manager was told before 20:30 SAST.
+- **Why the morning build did not ship.**
+  - GW12 was still in play: every match had kicked off, but `finished` was false at 07:12Z and still false at 07:45Z.
+  - Four suites are written for a finished week and went red on that data:
+    - validate_live ("current_event … is finished");
+    - bake A4 and A6 (GW12 reported 10 against 29 rebuilt);
+    - mc_data's season total (603 against 622).
+  - CI would fail the same way, and E-199 forbids republishing before CI is green.
+  - The code was proven on the morning's data (everything else green except webkit and ios, which are CI-only). It ships with tonight's post-waiver run. That run's prompt now waits for `finished` before pulling.
+- **E-210:** two first-paint checks rested on the day's data:
+  - A-TabDraft, through the head-to-head while a gameweek is in play;
+  - D1's word count, which counted nine middots in the first five-transfer week (104 words).
+  
+  A constructed variant and a comma join fixed them; components 352/352.
+- **Pre-ship code review (30 Nov, about 08:00–08:30Z).**
+  - Ten agents: two reviewers, two skeptics on each of the top four findings, and none was refuted.
+  - Seven minor defects, none reachable on today's plan. All are fixed and listed in the E-209 addendum:
+    - the manager's fixed weeks;
+    - where the free-hit plan came from;
+    - the triple-captain flag in the re-solve;
+    - two legality mutations;
+    - the wildcard's like-for-like cost on the Plan tab (9.7, both plans holding the free hit, not 5.8);
+    - copy for a plan that opens with the free hit.
+  - plan_legality is now 61/61 with the provenance check and its mutation.
+- **Second gate on the morning data.** Everything green except:
+  - the four suites written for a finished week (validate_live, bake A4/A6, mc_data);
+  - webkit and ios, which run in CI only.
+  
+  Counts: components 352/352; plan_legality 61/61 and 69/69 on the reference plan; browser.py 185/185.

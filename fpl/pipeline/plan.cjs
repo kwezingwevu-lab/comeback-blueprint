@@ -17,7 +17,11 @@
         one expires), it is folded as timing.latest, flagged constructed, with no gap of its own. A stale or incomplete
         timing file is named and left out. The reference tree has no long solve; both files are optional.
      5. Free-hit weeks are re-labelled and re-priced against whichever plan was kept: a week is free only if that plan
-        plays no chip in it, its budget is the kept squad's selling value plus the bank, and only affordable weeks stay.
+        plays no chip in it and does not play the free hit anywhere (E-209), its budget is the kept squad's selling value
+        plus the bank, and only affordable weeks stay.
+     4b3. The free hit in its best week of the month (pipeline/free_hit.py, the manager's rule of 30 Nov 2026, E-209) is
+        folded over the GW19 wildcard plan when the timing file carries it; the replay then puts the squad and the bank
+        back after the free-hit week.
      6. REPLAY (C3, §7.1, E-102). The solver's free-transfer variables are upper bounds, so the ledger, the hits and the
         bank are recomputed week by week from the rules of the game (CLAUDE.md Part N1; v110 §4 Classic):
           · free transfers before each week: one added per ordinary week; a wildcard or free-hit week keeps the count
@@ -80,6 +84,7 @@ function replayLedger(weeks, ctx) {
   let ft = ctx.ft0, bank = ctx.bank0, prev = new Set(ctx.own0);
   const out = [];
   for (const w of weeks) {
+    const bankBefore = bank;
     const ins = w.squad.filter((i) => !prev.has(i)), outs = [...prev].filter((i) => !w.squad.includes(i));
     const chipWeek = w.chip === "wildcard" || w.chip === "freehit";                 // keeps the count exactly as it was: nothing spent, nothing added
     const moves = ins.length;
@@ -88,7 +93,10 @@ function replayLedger(weeks, ctx) {
     bank = r1(bank + outs.reduce((a, i) => a + ctx.sellOf(i), 0) - ins.reduce((a, i) => a + ctx.buyOf(i), 0));
     const ftAfter = chipWeek ? ft : Math.max(1, Math.min(ctx.maxFt, ft - used + 1)); // one more after the deadline, capped, floor 1
     out.push({ gw: w.gw, chip: w.chip || null, ftBefore: ft, moves, used, hitCount, hits: HIT_POINTS * hitCount, bank, ftAfter });
-    ft = ftAfter; prev = new Set(w.squad);
+    ft = ftAfter;
+    /* E-209 (30 Nov 2026): a free hit is for one week only. The next week starts from the squad and the bank as they were
+       before it, so neither moves on to the free-hit fifteen; the count is kept as above. */
+    if (w.chip === "freehit") bank = bankBefore; else prev = new Set(w.squad);
   }
   return out;
 }
@@ -136,6 +144,28 @@ function main() {
         if (same) { timing.latest = Object.assign(slim(l), { constructed: true, from: l.from, reshuffle: l.reshuffle, note: l.note, fixedWeek: l.fixedWeek || null }); timingNote += "; latest wildcard folded (built from never)"; }
         else timingNote += "; latest wildcard left out (not feasible, or not built from the never plan in this file)";
       }
+      /* The free hit in its best week of the month (pipeline/free_hit.py, E-209): the GW19 wildcard plan before that week,
+         the free hit, then every later week solved again from the squad the free hit hands back. Built from proven
+         plans, not solved jointly. Folded only when its weeks before the free hit are timing.latest's own, it still
+         plays the wildcard in GW19 and the free hit falls inside the month it was built for. Optional. */
+      if (st.freehit && timing.latest) {
+        const f = st.freehit, b = f.best, L = timing.latest, lwc = (L.weeks.find((w) => w.chip === "wildcard") || {}).gw;
+        const fhW = b && Array.isArray(b.weeks) ? b.weeks.find((w) => w.chip === "freehit") : null;
+        const why = !(f.ok && b && b.ok && b.constructed === true && fhW) ? "no free-hit plan"
+          : !(b.weeks.length === L.weeks.length && b.weeks.every((w, i) => w.gw === L.weeks[i].gw)) ? "other weeks than the plan's"
+          : !b.weeks.filter((w) => w.gw < fhW.gw).every((w, i) => JSON.stringify(w.squad) === JSON.stringify(L.weeks[i].squad) && w.chip === L.weeks[i].chip) ? "its weeks before the free hit are not the GW19 wildcard plan's"
+          : !(lwc && b.weeks.some((w) => w.chip === "wildcard" && w.gw === lwc)) ? "it does not keep the wildcard in GW" + lwc
+          : !(f.base && Math.abs(f.base.total - L.total) < 0.005 && JSON.stringify(f.base.weeks) === JSON.stringify(L.weeks.map((w) => [w.gw, w.chip || null, w.squad]))) ? "it was built on another GW19 wildcard plan than this file's (re-run free_hit.py after latest_wildcard.py)"
+          : L.fixedWeek && fhW.gw >= L.fixedWeek.gw && fhW.gw <= (L.fixedWeek.lastGw || L.fixedWeek.gw) ? "the free hit falls on the manager's own week GW" + fhW.gw
+          : !(f.month && fhW.gw >= f.month.start && fhW.gw <= f.month.stop) ? "the free hit falls outside the month it was built for"
+          : !(b.proof && typeof b.proof.gap === "number" && b.proof.gap < 0.01) ? "the re-solve after the free hit is not proven"
+          : null;
+        if (!why) {
+          timing.freehit = { month: f.month, base: f.base, cands: f.cands, monthBest: f.monthBest, bbInMonth: f.bbInMonth, note: f.note,
+            best: Object.assign(slim(Object.assign({}, b, { obj: null, secs: b.proof.secs, gap: b.proof.gap, params: b.proof.params })), { constructed: true, fhGw: fhW.gw, wcGw: b.wcGw, month: b.month, bbGw: b.bbGw, proof: b.proof }) };
+          timingNote += "; free hit folded (GW" + fhW.gw + ", built from latest)";
+        } else timingNote += "; free hit left out (" + why + ")";
+      }
     } else timingNote = st.hash === nowHash ? "incomplete (needs now, later and never)" : "stale (hash " + st.hash + ")";
   }
 
@@ -172,6 +202,21 @@ function main() {
     solvedBy = "the manager's choice: wildcard GW" + WC1_GW + " (built from the never plan)";
     choiceNote = "wildcard GW" + WC1_GW + " kept as the plan of record (" + timing.latest.total + " against the solver's " + timing.now.total + ")";
   } else if (WC1_GW) choiceNote = "wildcard GW" + WC1_GW + " asked for but no GW" + WC1_GW + " wildcard plan in the timing file; the solver's plan is kept";
+
+  /* 4b3. The manager's rule of 30 Nov 2026 (ERRORS.md E-209): "The other chips should be taken in December but in the gw
+     that maximises points scored." The free hit is outside the optimiser, so pipeline/free_hit.py builds the GW19 wildcard
+     plan with the free hit in each week of the month and keeps the best; it is folded here over the GW19 wildcard plan.
+     The bench boost is the re-solve's own week after the free hit. managerChoice stays "wildcard GW19" (the wildcard has
+     not moved); chipChoice says what was added. Its proof is the never solve's to the free-hit week and the re-solve's
+     after it, the larger gap carried. */
+  if (plan.managerChoice && timing && timing.freehit && timing.freehit.best) {
+    const fb = timing.freehit.best, nv = timing.never;
+    plan = Object.assign({}, fb, { obj: nv.obj, gap: Math.max(nv.gap || 0, fb.proof.gap || 0), secs: r1((nv.secs || 0) + (fb.proof.secs || 0)), status: nv.status, detail: plan.detail, params: nv.params,
+      managerChoice: plan.managerChoice, fixedWeek: plan.fixedWeek || null, freeHitGw: fb.fhGw,
+      chipChoice: "free hit GW" + fb.fhGw + (fb.bbGw ? ", bench boost GW" + fb.bbGw : "") + ": the best " + timing.freehit.month.name + " weeks (the manager's rule of 30 Nov 2026)" });
+    solvedBy += "; free hit GW" + fb.fhGw + " added (pipeline/free_hit.py)";
+    choiceNote += "; " + plan.chipChoice + " (" + fb.total + " against " + timing.latest.total + " holding it)";
+  }
 
   /* 4c. The gameweek, the month and the season (the manager's ask of 15 Oct 2026: "maximise the gameweek, the monthly and
      the season points"). pipeline/horizons.py solves classic() three more times on this input, each with one horizon
@@ -250,11 +295,12 @@ function main() {
   const sellOf = (i) => (sellMap.has(i) ? sellMap.get(i) : M.P[i].pr);   // the selling price the export gave the solver for the original fifteen; purchase price otherwise
   const buyOf = (i) => M.P[i].pr;
   const chipWeeks = new Set(plan.weeks.filter((w) => w.chip).map((w) => w.gw));
+  const fhPlayed = plan.weeks.some((w) => w.chip === "freehit");   // E-209: once the plan of record plays the free hit, no week holds it free
   const freeHit = (so.freeHit || []).map((f) => ({ gw: f.gw, gain: f.gain, free: f.free, budget: f.budget, cap: f.cap, xi: f.xi, squad: f.squad })).map((f) => {
     const w = plan.weeks.find((x) => x.gw === f.gw); if (!w || !f.squad) return null;
     const budget = r1(w.squad.reduce((a, i) => a + sellOf(i), 0) + w.bank), cost = r1(f.squad.reduce((a, i) => a + buyOf(i), 0));
     const fhEp = f.xi.reduce((a, i) => a + M.ep(M.P[i], f.gw), 0) + M.ep(M.P[f.cap], f.gw), base = w.xi.reduce((a, i) => a + M.ep(M.P[i], f.gw), 0) + M.ep(M.P[w.cap], f.gw);
-    return Object.assign({}, f, { free: !chipWeeks.has(f.gw), budget, cost, affordable: cost <= budget + 1e-9, gain: r2(fhEp - base) });
+    return Object.assign({}, f, { free: !chipWeeks.has(f.gw) && !fhPlayed, budget, cost, affordable: cost <= budget + 1e-9, gain: r2(fhEp - base) });
   }).filter(Boolean).filter((f) => f.affordable).filter((f) => f.gw >= ((so.plan.params || {}).chipFrom || 0) && f.gw <= 19);   // E-181: no free hit before GW13; set 1 ends GW19
 
   /* 6. the replay, and its comparison with the solver's own fields */
