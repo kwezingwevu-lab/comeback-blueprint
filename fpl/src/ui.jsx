@@ -199,7 +199,7 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
 .pst-k,.pst-s{font-size:11px;line-height:1.35;color:var(--dim);overflow-wrap:anywhere}
 .pst-v{font-size:17px;line-height:1.25;font-weight:700;color:var(--text);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .pwk{min-width:0;white-space:normal;overflow-wrap:anywhere;font-size:12px}
-.fcs{margin-top:8px}
+.fcs{margin-top:8px}.fck{font-size:13px;font-weight:600;padding:8px 0 0;overflow-wrap:anywhere}
 .pwx{font-size:11px;line-height:1.4;color:var(--dim);overflow-wrap:anywhere;padding:0 0 6px 26px}
 @media (min-width:600px){ .pstrip{grid-template-columns:repeat(4,minmax(0,1fr))} }
 /* v110 D2 · the solved Classic plan — END */
@@ -1378,14 +1378,16 @@ function ForecastBlock(props) {
     <div data-testid={props.testid}>
       <div className="dim">{"Forecast made " + sast(fv.at) + (fv.dataAt ? " on data from " + sast(fv.dataAt) : "") + ". " + fv.basis}</div>
       {fv.sections.map(function (x, i) {
-        const cols = "minmax(0,1.4fr) " + x.cols.map(function () { return "minmax(0,1fr)"; }).join(" ");
+        // each row's name on its own full-width line, so long league names are never cut at 390px (30 Nov screenshot)
+        const cols = x.cols.map(function () { return "minmax(0,1fr)"; }).join(" ");
         return (
           <div key={"fs" + i} className="fcs" data-testid={props.testid + "-section"}>
             <div className="panel-k">{x.title}</div>
             <div className="tbl">
-              <Row head cols={cols}><span></span>{x.cols.map(function (c, j) { return <span key={"c" + j} className="rt">{c}</span>; })}</Row>
+              <Row head cols={cols}>{x.cols.map(function (c, j) { return <span key={"c" + j} className="rt">{c}</span>; })}</Row>
               {x.rows.map(function (r, j) {
-                return [<Row key={"r" + j} cols={cols}><span className="nm">{r.k}</span>{r.cells.map(function (c, m) { return <span key={"v" + m} className="rt">{c}</span>; })}</Row>,
+                return [<div key={"k" + j} className="fck">{r.k}</div>,
+                  <Row key={"r" + j} cols={cols}>{r.cells.map(function (c, m) { return <span key={"v" + m} className="rt">{c}</span>; })}</Row>,
                   r.note ? <div key={"n" + j} className="pwx">{r.note}</div> : null];
               })}
             </div>

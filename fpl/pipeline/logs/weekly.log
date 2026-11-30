@@ -1,6 +1,5 @@
-weekly.cjs · v110 GW13 · plan dff83c16b0e64450 · transfers (wildcard GW19) · 5 transfer(s), 0 hit(s), FT 5→1, bank 2.2 · captain Haaland, vice Rogers · chips FH GW15, BB GW17, WC GW19 · locks Rogers, Tavernier, De Cuyper, Haaland · cost £96.8m of £99.0m · fallback Brobbey→Evanilson, Saka→Wirtz, Tarkowski→Muharemović, van Ewijk→Hill, Guéhi→Gabriel (captain Evanilson, from the app's protocol) · Draft 3 claims (firsts), mean 362.6 p10 361.6 p90 364.0, stress 361.6, all first 364.8, now 356.1
-  1. Mbeumo for Cunha (MID), first choice: +6.6 Draft expected points to GW20, lands in 100% of 1500 simulated waiver runs, stress test: lands
-  2. Manzambi for Anderson (MID), first choice: +2.3 Draft expected points to GW20, lands in 38% of 1500 simulated waiver runs, stress test: taken first
-  3. Branthwaite for Mukiele (DEF), first choice: +1.0 Draft expected points to GW20, lands in 13% of 1500 simulated waiver runs, stress test: taken first
-note: src/engine.js draftEV (five gameweeks) scores 1 of the claims as no gain: Manzambi for Anderson -2.55
-wrote data/weekly.js (9278 chars)
+weekly.cjs · v110 GW13 · plan ba0c3bec2d496d1a · transfers (wildcard GW19) · 5 transfer(s), 0 hit(s), FT 5→1, bank 2.2 · captain Haaland, vice Rogers · chips FH GW15, BB GW17, WC GW19 · locks Rogers, Tavernier, De Cuyper, Haaland · cost £96.8m of £99.0m · fallback Brobbey→Evanilson, Saka→Wirtz, Tarkowski→Muharemović, van Ewijk→Hill, Guéhi→Gabriel (captain Evanilson, from the app's protocol) · Draft 0 claims (firsts), mean 362.7 p10 362.7 p90 362.7, stress 362.7, all first 362.7, now 361.4
+next waiver run GW14 Fri 4 Dec 16:00 SAST, place between 1st and 3rd of 8 (the order is the table after GW13, bottom first, and GW13 is still to be played), 2 claim(s), roster 361.4 → 361.4 to GW20
+  next 1. Cunha for Tonali (MID), +0.7 Draft expected points in GW14, +1.4 from GW14 to GW20, locked until the next waiver run, Fri 4 Dec 16:00 SAST, so lodge it as a claim before then
+  next 2. Mukiele for N.Williams (DEF), +0.3 Draft expected points in GW14, +0.1 from GW14 to GW20, locked until the next waiver run, Fri 4 Dec 16:00 SAST, so lodge it as a claim before then
+wrote data/weekly.js (9503 chars)

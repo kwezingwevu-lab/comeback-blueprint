@@ -249,7 +249,7 @@
       ]
      },
      {
-      "k": "Win 49% (the forecast)",
+      "k": "Win 49% (the forecast's coin flip)",
       "cells": [
        "6th (3–8)",
        "14.1%"
@@ -275,6 +275,6 @@
     ]
    }
   ],
-  "cup": "No cup: this league has no knockout (ko_rounds 0); all 152 fixtures are league matches."
+  "cup": "No cup: this league has no knockout rounds; all 152 fixtures are league matches."
  }
 }
