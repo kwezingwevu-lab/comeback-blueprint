@@ -29,6 +29,11 @@
  *     orderings reported beside it (Part N2 "Lodging order"); every landing chance a probability; a first choice
  *     and its backup never landing more than once between them; the expected roster between today and the
  *     ceiling; the stress-test roster 2/5/5/3 — and the sheet is buildClaimSheet's answer on the shipped data
+ *   On both kinds of block (the fix of 30 Nov 2026, round two; qa/lib_prerun.cjs): the pre-run claims rules on a pre-run
+ *     sheet (the shipped one, or buildDraftSheet's on the block rebuilt from the run's log), the B7 horizon rules on the
+ *     claims part of a settled sheet, the sign-now rules on a settled sheet that has lines whatever the week holds, an empty
+ *     sign-now part as shipped proved empty by an independent search, and the next run's claims measured from the week they
+ *     first count to the Draft horizon (on the shipped sheet, or a copy with its signings locked when it has none)
  *   Trades: data/pre.json's trades are this search's, split both-gain first, and every trade meets the thresholds
  *   Price watch (on the plan's first week, with the bank from PLAN.replay, never the solver's field — §6): the
  *     shortfall is never negative, and a suggested fix is like for like, frees enough and keeps the club cap
@@ -67,6 +72,7 @@ const path = require("path");
 const ROOT = path.resolve(__dirname, "..");
 const ENG = require(path.join(ROOT, "src", "mc_engine.js"));
 const AN = require(path.join(ROOT, "src", "mc_analysis.js"));
+const LP = require(path.join(__dirname, "lib_prerun.cjs"));
 
 let pass = 0, fail = 0;
 const ok = (name, cond, detail, show) => {
@@ -158,14 +164,36 @@ const roster = M.draftRoster(), mine = new Set(roster.map((p) => p.id)), poolIds
     JSON.stringify(PRE.draftMoves.contested) === JSON.stringify(ct.picks) && JSON.stringify(PRE.draftMoves.backups) === JSON.stringify(backups) && PRE.draftMoves.horizonEnd === dEnd, "");
 }
 
-/* ---------------------------------------------------------------- the claims sheet */
-{
-  const C = PRE.claims, S = C.sheet, firsts = S.filter((e) => e.kind === "first"), backs = S.filter((e) => e.kind === "backup");
+/* ---------------------------------------------------------------- the claims sheet
+   The fix of 30 Nov 2026, round two (after qa/components.cjs, 456477b). On a block baked after the week's waiver run
+   PRE.claims carries the two-part sheet: its rule ("week-first") is the sign-now part's, and its `sheet` is the B7 horizon
+   sheet buildClaimSheet writes on the settled rosters, with no GW figure on a line and orderings valued to the horizon. The
+   E-225 rules, keyed on C.rule, read that horizon sheet as the pre-run week-first sheet and went red on Cunha (no gainWeek)
+   and on the orderings (no weekExpected). Restated, never loosened (E-193), by the phase the sheet belongs to:
+     - the pre-run rules (E-225, E-126 on the roster's swap, the backups, the list kept) run on a pre-run sheet: the shipped
+       one when the block is pre-run, else the one buildDraftSheet writes on the pre-run block rebuilt from the run's log
+       (qa/lib_prerun.cjs, the builder's own call, as pipeline/precompute.cjs makes it); a pre-run sheet must be week-first;
+     - the settled sheet's claims part runs the B7 horizon rules (E-126 player for player, the ordering the league's own
+       processing values higher), each with a mutation, and is buildClaimSheet's horizon sheet field for field;
+     - data/pre.json's claims are buildDraftSheet's answer on the shipped data, whatever the phase. */
+const claimsRules = (BLK, sfx) => {
+  const MCx = BLK.MC, Mx = BLK.M, C = BLK.C, Px = Mx.P, Hx = AN.mcHorizon(Mx, MCx), next = Hx.next, dEnd = Hx.dEnd;
+  const roster = Mx.draftRoster(), mine = new Set(roster.map((p) => p.id)), poolIds = new Set(Mx.waiverPool().map((p) => p.id));
+  const M = Mx, P = Px, ok = (n, c, d, sh) => okBase(n + sfx, c, d, sh);
+  const S = C.sheet, firsts = S.filter((e) => e.kind === "first"), backs = S.filter((e) => e.kind === "backup");
   ok("every claim on the sheet adds a claimable player and drops one of mine, like for like (" + S.length + " lines: " + firsts.length + " first choices, " + backs.length + " backups)",
     S.length > 0 && S.every((e) => poolIds.has(e.add) && mine.has(e.drop) && P[e.add].p === P[e.drop].p), "");
   ok("nobody is asked for twice on the sheet", new Set(S.map((e) => e.add)).size === S.length, "");
   const wanted = new Set([].concat.apply([], Object.values(C.rivals)));
-  const WF = C.rule === "week-first";
+  const WF = C.phase !== "free";
+  if (WF) ok("a pre-run claims sheet is the week-first sheet (rule " + C.rule + ", " + S.length + " lines, every line with its GW" + next + " figure)",
+    C.rule === "week-first" && S.length > 0 && S.every((e) => typeof e.gainWeek === "number" && isFinite(e.gainWeek)), "");
+  else {
+    // after the run the claims part is buildClaimSheet's B7 horizon sheet on the settled rosters, field for field
+    const strip = (X) => { const Y = JSON.parse(JSON.stringify(X)); ["phase", "now", "next", "heldBack", "valueAfter", "rule", "checked", "weekOnly", "nextChecked"].forEach((k) => { delete Y[k]; }); return JSON.stringify(Y); };
+    const B7 = AN.buildClaimSheet(Mx, MCx, PLAN.draft.pairs, { mc: true, fitOnly: true });
+    ok("after the run the claims part of the sheet is buildClaimSheet's horizon sheet (B7) on the settled rosters, field for field", strip(C) === JSON.stringify(B7) && B7.rule === undefined, "");
+  }
   /* E-225 restated (E-193): a week-first sheet adds a backup because it raises the expected next-gameweek points, wanted by a
      rival or not; its `of` names the first choice for the same drop, or is null when no first choice has that drop. The
      horizon sheet (B7) keeps its own rule. */
@@ -190,11 +218,18 @@ const roster = M.draftRoster(), mine = new Set(roster.map((p) => p.id)), poolIds
     L.forEach((e) => { const base = e.kind === "first" ? rf : ids0, t = base.map((i) => i === e.drop ? e.add : i);
       const g = M.squadValue(sq(t), next, dEnd, false) - M.squadValue(sq(base), next, dEnd, false), w = (M.bestXI(sq(t), next) || { tot: 0 }).tot - (M.bestXI(sq(base), next) || { tot: 0 }).tot;
       if (Math.abs(e.gain - g) > 1e-9 || Math.abs(e.gainWeek - w) > 1e-9) bad.push(who(P[e.add])); if (e.kind === "first") rf = t; }); return bad; };
-  const off = WF ? wfOff(S) : S.filter((e) => Math.abs(e.gain - (M.epRange(P[e.add], next, dEnd) - M.epRange(P[e.drop], next, dEnd))) > 1e-9).map((e) => e.add);
-  ok("every gain on the sheet is measured to the Draft horizon, GW" + next + " to GW" + dEnd + " (E-126)" + (WF ? ", as the swap on the roster, with the GW" + next + " figure beside it (E-225)" : ""), off.length === 0, off.join(","));
+  const ppOff = (L) => L.filter((e) => Math.abs(e.gain - (M.epRange(P[e.add], next, dEnd) - M.epRange(P[e.drop], next, dEnd))) > 1e-9).map((e) => who(P[e.add]));
+  const off = WF ? wfOff(S) : ppOff(S);
+  ok("every gain on the sheet is measured to the Draft horizon, GW" + next + " to GW" + dEnd + " (E-126)" + (WF ? ", as the swap on the roster, with the GW" + next + " figure beside it (E-225)" : ", player for player (B7)"), off.length === 0, off.join(","));
   if (WF && S.length) {
     const pp = M.epRange(P[S[0].add], next, dEnd) - M.epRange(P[S[0].drop], next, dEnd);
-    if (Math.abs(pp - S[0].gain) > 1e-6) ok("mutation: the first line's gain as the player-for-player difference (the horizon sheet's measure) is caught", wfOff([Object.assign({}, S[0], { gain: pp })].concat(S.slice(1))).length > 0, "");
+    ok("mutation: the first line's gain as the player-for-player difference (the horizon sheet's measure) is caught", Math.abs(pp - S[0].gain) > 1e-6 && wfOff([Object.assign({}, S[0], { gain: pp })].concat(S.slice(1))).length > 0, f2(pp) + " against " + f2(S[0].gain));
+  }
+  if (!WF && S.length) {
+    // mutation: the first line's gain as the swap on the roster (the week-first sheet's measure), or off by a point when the two agree
+    const sq = (ids) => ids.map((i) => P[i]), ids0 = roster.map((p) => p.id), sw = M.squadValue(sq(ids0.map((i) => i === S[0].drop ? S[0].add : i)), next, dEnd, false) - M.squadValue(roster, next, dEnd, false);
+    const g2 = Math.abs(sw - S[0].gain) > 1e-6 ? sw : S[0].gain + 1;
+    ok("mutation: the first line's gain measured another way (" + f2(g2) + " for " + f2(S[0].gain) + ") is caught", ppOff([Object.assign({}, S[0], { gain: g2 })].concat(S.slice(1))).length > 0, "");
   }
   ok("the stress-test roster (" + f1(C.valueStress) + ") is worth no more than every first choice landing (" + f1(C.valueAll) + ") and no less than today's (" + f1(C.valueNow) + ")",
     C.valueStress <= C.valueAll + 1e-6 && C.valueStress >= C.valueNow - 1e-6, "");
@@ -207,9 +242,12 @@ const roster = M.draftRoster(), mine = new Set(roster.map((p) => p.id)), poolIds
     ok("E-225 the list kept has the most expected GW" + next + " points of the " + (C.orderings || []).length + " lists reported (" + (C.orderings || []).map((o) => o.name + " " + f1(o.mean)).join(", ") + "), strategy week-first",
       C.strategy === "week-first" && keptWf(C.orderings), "");
     ok("mutation: a reported list beating the lodged one is caught", !keptWf([C.orderings[0], Object.assign({}, C.orderings[1], { mean: C.orderings[0].mean + 0.1 })]), "");
-  } else
-  ok("the ordering kept is the one the league's own processing values higher (" + C.strategy + " " + f1(C.valueStress) + " against " + f1(C.altValue) + "), with the " + (C.orderings || []).length + " Monte Carlo orderings reported beside it (kept " + f1(C.meanValue) + ", best " + (best ? best.name + " " + f1(best.mean) : "none") + ")",
-    C.valueStress >= C.altValue - 1e-9 && (C.orderings || []).length === 4 && (C.orderings || []).some((o) => Math.abs(o.mean - C.meanValue) < 1e-9) && ["firsts", "paired"].indexOf(C.strategy) >= 0, "");
+  } else {
+    const keptB7 = (X) => X.valueStress >= X.altValue - 1e-9 && (X.orderings || []).length === 4 && (X.orderings || []).some((o) => Math.abs(o.mean - X.meanValue) < 1e-9) && ["firsts", "paired"].indexOf(X.strategy) >= 0;
+    ok("the ordering kept is the one the league's own processing values higher (" + C.strategy + " " + f1(C.valueStress) + " against " + f1(C.altValue) + "), with the " + (C.orderings || []).length + " Monte Carlo orderings reported beside it (kept " + f1(C.meanValue) + ", best " + (best ? best.name + " " + f1(best.mean) : "none") + ")",
+      keptB7(C), "");
+    ok("mutation: an ordering kept below the one it was weighed against (altValue above valueStress) is caught", !keptB7(Object.assign({}, C, { altValue: C.valueStress + 0.5 })), "");
+  }
   ok("every landing chance is a probability (" + Object.keys(C.land || {}).length + ")", Object.values(C.land || {}).every((x) => x >= 0 && x <= 1) && Object.keys(C.land || {}).length === S.length, "");
   ok("a first choice and its backup never land more than once between them",
     firsts.every((f) => { const bk = backs.find((b) => b.of === f.add); return !bk || C.land[f.add] + C.land[bk.add] <= 1 + 1e-9; }), "");
@@ -217,21 +255,44 @@ const roster = M.draftRoster(), mine = new Set(roster.map((p) => p.id)), poolIds
   const after = roster.map((p) => p.id); C.sim.filter((x) => x.ok).forEach((x) => { const k = after.indexOf(x.drop); if (k >= 0) after[k] = x.add; });
   ok("the stress-test roster stays 2/5/5/3 (" + C.landed.length + " claims land)", shapeOk(after.map((i) => P[i])), "");
   // 21 Nov 2026 (E-203): both writers call buildDraftSheet, which is buildClaimSheet's object before the waiver run and that
-  // object plus the two parts after it; the shipped claims are compared with it, field for field.
-  const rebuilt = AN.buildDraftSheet(M, MC, PLAN.draft.pairs, { mc: true, fitOnly: true });
-  ok("data/pre.json's claims are buildDraftSheet's answer on the shipped data and the solved pairs, field for field", JSON.stringify(rebuilt) === JSON.stringify(C), "");
-  const sw = JSON.parse(JSON.stringify(C)); const L0 = sw.phase === "free" ? sw.now : sw.sheet;
+  // object plus the two parts after it; the sheet is compared with it, field for field.
+  const rebuilt = AN.buildDraftSheet(M, MCx, PLAN.draft.pairs, { mc: true, fitOnly: true });
+  ok((BLK.shipped ? "data/pre.json's claims are" : "the sheet is") + " buildDraftSheet's answer on " + (BLK.shipped ? "the shipped data" : "this block") + " and the solved pairs, field for field", JSON.stringify(rebuilt) === JSON.stringify(C), "");
+  // mutation: two lines swapped (on the part with two or more lines: sign now, the next run's claims, or the claims sheet)
+  const sw = JSON.parse(JSON.stringify(C)); const L0 = [sw.phase === "free" ? sw.now : null, sw.phase === "free" && sw.next ? sw.next.claims : null, sw.sheet].find((L) => Array.isArray(L) && L.length >= 2) || [];
   if (L0.length >= 2) { const t = L0[0]; L0[0] = L0[1]; L0[1] = t; }
-  ok("mutation: the same claims with two lines swapped are not the builder's", L0.length < 2 || JSON.stringify(rebuilt) !== JSON.stringify(sw), L0.length < 2 ? "fewer than two lines" : "");
+  ok("mutation: the same claims with two lines swapped are not the builder's", L0.length >= 2 && JSON.stringify(rebuilt) !== JSON.stringify(sw), L0.length < 2 ? "no part with two lines" : "");
+};
+const okBase = ok;
+const PRE_BLK = LP.preRun(MC), SHIP_PRE = !PRE_BLK.rewound;
+{
+  // the pre-run rules on a pre-run sheet: the shipped one, or the one the builder writes on the block rebuilt from the run's log
+  const Mr = SHIP_PRE ? M : ENG.create(PRE_BLK.MC);
+  const Cr = SHIP_PRE ? PRE.claims : AN.buildDraftSheet(Mr, PRE_BLK.MC, PLAN.draft.pairs, { mc: true, fitOnly: true });
+  ok("the pre-run claims rules read a pre-run sheet: " + (SHIP_PRE ? "the shipped one" : "buildDraftSheet's on the pre-run block, the run's " + PRE_BLK.taken + " processed claims taken back out of the league's log") + " (" + (Cr.sheet || []).length + " lines)",
+    Cr.phase === undefined && PRE_BLK.MC.draft.waiversProcessed !== true && LP.processedClaims(PRE_BLK.MC).length === 0, "", true);
+  claimsRules({ MC: PRE_BLK.MC, M: Mr, C: Cr, shipped: SHIP_PRE }, SHIP_PRE ? "" : " — on the pre-run block");
+  // the settled rules on a settled sheet: the shipped one, or the pre-run block marked processed (its claims part is the B7 sheet)
+  if (SHIP_PRE) { const X = LP.markProcessed(MC), Mx = ENG.create(X); claimsRules({ MC: X, M: Mx, C: AN.buildDraftSheet(Mx, X, PLAN.draft.pairs, { mc: true, fitOnly: true }), shipped: false }, " — on the block marked processed"); }
+  else claimsRules({ MC: MC, M: M, C: PRE.claims, shipped: true }, " — on the settled block as shipped");
 }
 
 /* ---------------------------------------------------------------- the two-part Draft sheet (E-203, E-200; 21 Nov 2026)
    After the week's waiver run the sheet is two parts: free agents to sign now, each the best like-for-like swap left on the
    roster the lines above leave, and the locked players worth a claim at the next run. These checks run on clones in both
    phases, so they run whichever phase the shipped data is in. */
+/* The fix of 30 Nov 2026, round two: these checks ran on the shipped block with the flag flipped each way. On a block baked
+   after the run the flipped "pre-run" copy already holds the run's claims (a week that never existed), and the sign-now
+   part can be empty, so every sign-now mutation was skipped. Restated (E-193): MCp is the pre-run block (the shipped one, or
+   the settled one with the run taken back out of the league's log); MCs is a settled block whose sign-now part has lines
+   whatever the week holds (the shipped one when it has lines, else the pre-run block marked processed); and a settled
+   shipped sheet with no sign-now line gets its own rules below (the part is empty because nothing qualifies, and the next
+   run's claims are measured from the week they first count to the Draft horizon). */
+const SET_BLK = LP.settledLines(MC, ENG, AN, PLAN.draft.pairs);
+ok("a settled block whose sign-now part has lines is rebuilt from this one (" + (SET_BLK ? SET_BLK.source + ", " + SET_BLK.sheet.now.length + " lines" : "none could be built") + ")", !!SET_BLK && SET_BLK.sheet.now.length > 0, "", true);
 {
   const clone = (processed) => { const X = JSON.parse(JSON.stringify(MC)); X.draft.waiversProcessed = processed; return X; };
-  const MCs = clone(true), MCp = clone(false), Ms = ENG.create(MCs), Mp = ENG.create(MCp), Hs = AN.mcHorizon(Ms, MCs), nx = Hs.next, hz = Hs.dEnd, Ps = Ms.P;
+  const MCs = SET_BLK ? SET_BLK.MC : clone(true), MCp = PRE_BLK.MC, Ms = ENG.create(MCs), Mp = ENG.create(MCp), Hs = AN.mcHorizon(Ms, MCs), nx = Hs.next, hz = Hs.dEnd, Ps = Ms.P;
   const S = AN.buildDraftSheet(Ms, MCs, PLAN.draft.pairs, { fitOnly: true });
   const Sp = AN.buildDraftSheet(Mp, MCp, PLAN.draft.pairs, { fitOnly: true }), Cp = AN.buildClaimSheet(Mp, MCp, PLAN.draft.pairs, { fitOnly: true });
   const NEW = ["phase", "now", "next", "heldBack", "valueAfter"], Hp0 = AN.mcHorizon(Mp, MCp);
@@ -433,10 +494,80 @@ const roster = M.draftRoster(), mine = new Set(roster.map((p) => p.id)), poolIds
     ok("mutation: today's waiver_pick as the place (1 and 1) is not the range", !(r.min === 1 && r.max === 1), "");
     ok("waiverPlaceRange: no standings for the manager gives null", AN.waiverPlaceRange(fx(ST.filter((x) => x.name !== "Y"), open), 12) === null, "");
   }
-  if (S.now.length) {
-    const firstId = S.now[0].add, MCf = clone(true); MCf.players.forEach((p) => { if (p.id === firstId) { p.st = "d"; p.cop = 75; } });
+  {
+    const firstId = S.now.length ? S.now[0].add : null, MCf = JSON.parse(JSON.stringify(MCs)); MCf.players.forEach((p) => { if (p.id === firstId) { p.st = "d"; p.cop = 75; } });
     const Mf = ENG.create(MCf), Sf = AN.buildDraftSheet(Mf, MCf, PLAN.draft.pairs, { fitOnly: true });
-    ok("mutation: flag the first signing and he leaves the sign-now lines", !Sf.now.some((l) => l.add === firstId), "");
+    ok("mutation: flag the first signing and he leaves the sign-now lines", !!firstId && !Sf.now.some((l) => l.add === firstId), firstId ? "" : "no sign-now line");
+  }
+
+  /* The sheet after the run, beyond the block above, replayed from the rule with each block's engine, not with the builder:
+     (A) a settled week shipped with an empty sign-now part (30 Nov 19:17Z: no swap raises GW13) is the rule's answer, proved
+         by an independent search, and the search is shown not to be vacuous on the roster as it stood before the run;
+     (B) the next run's claims are measured from the week they first count (GW<next+1>) to the Draft horizon, on a settled
+         sheet whose next-run part has lines whatever the week holds: the shipped one when it has them, else a copy of the
+         settled block above with its sign-now players locked (dropped since the last run), as the builder's own call writes it. */
+  const engineOf = (X) => {
+    const Mt = ENG.create(X), Ht = AN.mcHorizon(Mt, X), hT = Ht.dEnd, Pt = Mt.P;
+    const wkT = (sq, g) => { const x = Mt.bestXI(sq, g); return x ? x.tot : 0; };
+    // the same week-first choice as `replay` above, on this block's engine
+    const chooseT = (cur, start, pool, g0, used) => {
+      const w0 = wkT(cur, g0), h0 = Mt.squadValue(cur, g0, hT, false), c = [];
+      cur.forEach((d, i) => { if (!start.has(d.id) || used.drop.has(d.id)) return;
+        pool.forEach((a) => { if (a.p !== d.p || used.add.has(a.id) || start.has(a.id)) return;
+          const t = cur.slice(); t[i] = a; const dW = wkT(t, g0) - w0; if (dW < -0.005) return; c.push({ a, d, dW, dH: Mt.squadValue(t, g0, hT, false) - h0 }); }); });
+      if (!c.length) return null;
+      const mW = Math.max.apply(null, c.map((x) => x.dW));
+      const from = mW > 0.01 ? c.filter((x) => x.dW >= mW - 0.005) : c.filter((x) => Math.abs(x.dW) <= 0.005 && x.dH >= MIN);
+      return from.reduce((m, x) => !m || x.dH > m.dH ? x : m, null);
+    };
+    const replayT = (ls, roster0, pool, g0) => {
+      const bad = [], start = new Set(roster0.map((p) => p.id)), used = { add: new Set(), drop: new Set() }; let cur = roster0.slice();
+      ls.forEach((l, i) => { const a = Pt[l.add], d = cur.find((x) => x.id === l.drop), b = chooseT(cur, start, pool, g0, used);
+        if (!a || !d || a.p !== d.p) { bad.push("line " + (i + 1) + " is not like for like on the roster"); return; }
+        if (!b || b.a.id !== l.add || b.d.id !== l.drop || Math.abs(b.dH - l.gain) > 1e-9 || Math.abs(b.dW - l.gainWeek) > 1e-9)
+          bad.push("line " + (i + 1) + " " + who(a) + " for " + who(d) + " is not the week-first swap from GW" + g0 + (b ? " (" + who(b.a) + " for " + who(b.d) + ")" : " (none qualifies)"));
+        used.add.add(l.add); used.drop.add(l.drop); cur = cur.map((x) => x === d ? a : x); });
+      const more = chooseT(cur, start, pool, g0, used);
+      if (more) bad.push("after the last line " + who(more.a) + " for " + who(more.d) + " still qualifies from GW" + g0);
+      return { bad, after: cur };
+    };
+    return { M: Mt, g: Ht.next, hz: hT, P: Pt, replayT: replayT, roster: Mt.draftRoster(), fa: Mt.freeAgents().filter(fit), lock: Mt.lockedFreeAgents().filter(fit) };
+  };
+  // (A) the empty sign-now part as shipped
+  if (MC.draft.waiversProcessed === true && PRE.claims.phase === "free" && !PRE.claims.now.length) {
+    const T = PRE.claims, K = engineOf(MC);
+    let nPairs = 0; K.roster.forEach((d) => K.fa.forEach((a) => { if (a.p === d.p) nPairs++; }));
+    const t1 = K.replayT(T.now, K.roster, K.fa, K.g);
+    ok("the sign-now part as shipped is empty because nothing qualifies: no fit free agent (" + K.fa.length + ", " + nPairs + " like-for-like swaps) raises GW" + K.g + "'s best eleven, or keeps it level and adds +" + MIN + " to GW" + K.hz + ", and the sheet's counts are those",
+      t1.bad.length === 0 && !!T.checked && T.checked.agents === K.fa.length && T.checked.pairs === nPairs, t1.bad.slice(0, 2).join("; ") + " " + JSON.stringify(T.checked));
+    // mutation: on the roster as it stood before the run, with the run's landed claims back in the pool (the pre-run block), the
+    // same search finds a swap, so the empty answer above is a finding, not a search that cannot find anything
+    const Xr = LP.markProcessed(PRE_BLK.MC), Kr = engineOf(Xr), tm = Kr.replayT([], Kr.roster, Kr.fa, Kr.g);
+    ok("mutation: on the roster before the run, with the run's claims back in the pool, the same search finds a swap (an empty part there is caught)", PRE_BLK.rewound && tm.bad.length > 0, tm.bad.slice(0, 1).join(""));
+  }
+  // (B) the next run's claims
+  {
+    const shipNext = MC.draft.waiversProcessed === true && PRE.claims.next && PRE.claims.next.claims.length > 0;
+    let Xn = null, Sn = null, how = "";
+    if (shipNext) { Xn = MC; Sn = PRE.claims; how = "the sheet as shipped"; }
+    else if (SET_BLK) {
+      Xn = JSON.parse(JSON.stringify(SET_BLK.MC)); const lockIds = new Set(SET_BLK.sheet.now.map((l) => l.add));
+      Xn.players.forEach((p) => { if (lockIds.has(p.id)) p.ds = "l"; });
+      Sn = AN.buildDraftSheet(ENG.create(Xn), Xn, PLAN.draft.pairs, { fitOnly: true });
+      how = "a copy of the settled block above with its " + lockIds.size + " sign-now players locked";
+    }
+    const K = Xn ? engineOf(Xn) : null, runN = K ? K.g + 1 : NaN, evN = Xn ? ((Xn.draft.events || {})[String(runN)] || {}) : {};
+    if (K && runN <= K.hz && typeof evN.wv === "string") {
+      const t1 = K.replayT(Sn.now, K.roster, K.fa, K.g), t2 = K.replayT(Sn.next ? Sn.next.claims : [], t1.after, K.lock, runN), NC = Sn.next ? Sn.next.claims : [];
+      ok("the next run's claims on " + how + " (" + NC.length + ": " + NC.map((l) => who(K.P[l.add]) + " for " + who(K.P[l.drop]) + " GW" + runN + " " + f2(l.gainWeek) + ", to GW" + K.hz + " " + f2(l.gain)).join("; ") + ") are measured from GW" + runN + ", the week they first count, to the Draft horizon, on the roster the " + Sn.now.length + " signings leave",
+        Sn.next.gw === runN && NC.length > 0 && t1.bad.length === 0 && t2.bad.length === 0 && NC.every((l) => fit(K.P[l.add]) && K.P[l.add].ds === "l"), t1.bad.concat(t2.bad).slice(0, 2).join("; "));
+      const tw = K.replayT(NC, t1.after, K.lock, K.g);
+      ok("mutation: the same claims measured from GW" + K.g + " (this week, when they cannot count) are caught", NC.length > 0 && tw.bad.length > 0, tw.bad.slice(0, 1).join(""));
+      const q = NC[0], o2 = q ? t1.after.find((x) => x.p === K.P[q.add].p && x.id !== q.drop) : null;
+      ok("mutation: the first next-run claim paired with another of my players is caught", !!o2 && K.replayT([Object.assign({}, q, { drop: o2.id })].concat(NC.slice(1)), t1.after, K.lock, runN).bad.length > 0, "");
+      if (Sn.now.length) ok("mutation: a next-run claim that drops a player a signing has already dropped is caught",
+        K.replayT([Object.assign({}, q, { drop: Sn.now[0].drop })].concat(NC.slice(1)), t1.after, K.lock, runN).bad.length > 0, "");
+    } else ok("after the re-draft there is no next run on the sheet", !Sn || Sn.next === null, Xn ? "" : "no settled block to read");
   }
 }
 

@@ -27,6 +27,10 @@
  *       same to the last digit;
  *     · every precomputed result (data/pre.json) carries the one game it belongs to, and the review keeps the two
  *       apart.
+ *   On both kinds of block (the fix of 30 Nov 2026, round two; qa/lib_prerun.cjs). The pre-run claims sheet is checked on
+ *   a pre-run block (the shipped one, or a settled one with this gameweek's processed claims taken back out of the league's
+ *   log), the two-part sheet on a settled block whose sign-now part has lines whatever the week holds, and a settled sheet
+ *   as shipped with no sign-now line on its own (its next run's claims included); each with a mutation that bites.
  *
  * HOW THE APP IS LOADED
  *   As qa/components.cjs loads it (the same esbuild transform, epilogue and real react-dom/server), with the MC
@@ -53,6 +57,7 @@ const ROOT = path.resolve(__dirname, "..");
 const APP = path.join(ROOT, "app", "FPL_Mission_Control.jsx");
 const ENG = require(path.join(ROOT, "src", "mc_engine.js"));
 const AN = require(path.join(ROOT, "src", "mc_analysis.js"));
+const LP = require(path.join(__dirname, "lib_prerun.cjs"));
 
 let pass = 0, fail = 0;
 const ok = (name, cond, detail, show) => {
@@ -250,26 +255,67 @@ const M = ENG.create(MC), next = MC.gw.next;
     "Draft " + M.CFG.draftEnd + "/" + Ma.CFG.draftEnd + "/" + Mb.CFG.draftEnd + " Classic " + M.CFG.classicEnd + "/" + Ma.CFG.classicEnd + "/" + Mb.CFG.classicEnd);
 }
 const pack = (mv) => mv.map((m) => m.add.id + ">" + m.drop.id + ":" + m.gain + ":" + m.gainNext).join("|");
-{
-  /* Everything Classic changes: bank, selling prices, free transfers, the published squad (its eleven reversed). */
-  const c = clone(MC), last = c.classic.gws[c.classic.gws.length - 1];
+/* Everything Classic changes: bank, selling prices, free transfers, the published squad (its eleven reversed). */
+const classicChanged = (X) => {
+  const c = clone(X), last = c.classic.gws[c.classic.gws.length - 1];
   c.classic.gws.forEach((g) => { g.bank = g.bank + 5; }); Object.keys(c.classic.sell).forEach((k) => { c.classic.sell[k].sell += 1; });
   c.classic.ftNext = 1; c.classic.ftSure = !c.classic.ftSure; last.picks = last.picks.slice().reverse().map((k, i) => Object.assign({}, k, { pos: i + 1 }));
-  const Mc = ENG.create(c), dEnd = M.CFG.draftEnd;
+  return c;
+};
+/* The fix of 30 Nov 2026, round two (after qa/components.cjs, 456477b). On the 19:17Z block, baked after the week's waiver
+   run, the two-part sheet's sign-now part is empty (364 fit free agents, 1,637 swaps, none raises GW13), so the mutation
+   "one signing's Draft status changed" had no signing to change and went red on an honest week; and the pre-run claims sheet
+   was built on the settled block itself, a sheet for a week that never existed. Restated, never loosened (E-193): each rule
+   runs on the kind of block it is about, rebuilt from the block by the builder's own calls (qa/lib_prerun.cjs):
+     - the pre-run claims sheet on the pre-run block (the shipped one, or the settled one with this gameweek's processed
+       claims taken back out of the league's log), with a mutation that bites;
+     - the two-part sheet on a settled block whose sign-now part has lines whatever the week holds (the shipped one when it
+       has lines, else the pre-run block marked processed), with the signing mutation;
+     - and the two-part sheet as shipped gets its own rule when it is not that block: identical, next run's claims included,
+       with a mutation on a next-run claim. */
+const PRE_BLK = LP.preRun(MC), MCr = PRE_BLK.MC;
+const SET_BLK = LP.settledLines(MC, ENG, AN, PLAN.draft.pairs);
+ok("the two kinds of block are rebuilt from this one: pre-run " + (PRE_BLK.rewound ? "with the run's " + PRE_BLK.taken + " processed claims taken back out" : "as shipped") +
+  "; settled with sign-now lines: " + (SET_BLK ? SET_BLK.source + ", " + SET_BLK.sheet.now.length + " lines" : "none could be built"),
+  MCr.draft.waiversProcessed !== true && LP.processedClaims(MCr).length === 0 && !!SET_BLK && SET_BLK.sheet.now.length > 0, "", true);
+{
+  const c = classicChanged(MC), Mc = ENG.create(c), dEnd = M.CFG.draftEnd;
   const same = pack(M.draftMoves(M.draftRoster(), next, dEnd, { perPos: 4 })) === pack(Mc.draftMoves(Mc.draftRoster(), next, dEnd, { perPos: 4 }))
     && JSON.stringify(M.rivalClaimLists(next, dEnd, 4)) === JSON.stringify(Mc.rivalClaimLists(next, dEnd, 4))
     && JSON.stringify(AN.buildClaimSheet(M, MC, PLAN.draft.pairs, { fitOnly: true })) === JSON.stringify(AN.buildClaimSheet(Mc, c, PLAN.draft.pairs, { fitOnly: true }));
-  // 21 Nov 2026 (E-203): the two-part sheet, built after the waiver run, reads nothing of the Classic game either
-  const settledCopy = (X) => { const Y = clone(X); Y.draft.waiversProcessed = true; return Y; };
-  const S0 = settledCopy(MC), S1 = settledCopy(c);
-  const sameTwo = JSON.stringify(AN.buildDraftSheet(ENG.create(S0), S0, PLAN.draft.pairs, { fitOnly: true })) === JSON.stringify(AN.buildDraftSheet(ENG.create(S1), S1, PLAN.draft.pairs, { fitOnly: true }));
   const moved = Mc.classicSquad().bank !== M.classicSquad().bank;
-  ok("the two-part Draft sheet is identical with the Classic bank, selling prices, free transfers and squad changed", sameTwo && moved, "two-part identical " + sameTwo);
+  const sheetOf = (X) => JSON.stringify(AN.buildDraftSheet(ENG.create(X), X, PLAN.draft.pairs, { fitOnly: true }));
+  // the pre-run claims sheet the app writes (buildDraftSheet, week-first, E-225) reads nothing of the Classic game, on the pre-run block
   {
-    // mutation: change one fit free agent's Draft status instead, and the two-part sheet changes
-    const S2 = settledCopy(MC), first = AN.buildDraftSheet(ENG.create(S0), S0, PLAN.draft.pairs, { fitOnly: true }).now[0];
+    const C0 = AN.buildDraftSheet(ENG.create(MCr), MCr, PLAN.draft.pairs, { fitOnly: true }), Cr = classicChanged(MCr);
+    const samePre = sheetOf(MCr) === sheetOf(Cr) && ENG.create(Cr).classicSquad().bank !== ENG.create(MCr).classicSquad().bank;
+    ok("the pre-run claims sheet (" + (C0.sheet || []).length + " lines, rule " + C0.rule + ") is identical with the Classic bank, selling prices, free transfers and squad changed, on the pre-run block",
+      samePre && C0.rule === "week-first" && !("phase" in C0) && (C0.sheet || []).length > 0, "identical " + samePre);
+    // mutation: flag the sheet's first claim instead (a Draft-side input), and the pre-run sheet changes
+    const first = (C0.sheet || [])[0], Cf = clone(MCr);
+    if (first) Cf.players.forEach((p) => { if (p.id === first.add) { p.st = "d"; p.cop = 75; } });
+    ok("mutation: with the pre-run sheet's first claim flagged the pre-run sheet differs", !!first && sheetOf(Cf) !== sheetOf(MCr), first ? "flagged " + first.add : "no line to flag");
+  }
+  // 21 Nov 2026 (E-203): the two-part sheet, built after the waiver run, reads nothing of the Classic game either; on a settled
+  // block whose sign-now part has lines (the shipped one, or the pre-run block marked processed)
+  const S0 = SET_BLK ? SET_BLK.MC : null, S1 = S0 ? classicChanged(S0) : null;
+  const sameTwo = !!S0 && sheetOf(S0) === sheetOf(S1);
+  ok("the two-part Draft sheet is identical with the Classic bank, selling prices, free transfers and squad changed (" + (SET_BLK ? SET_BLK.source : "no settled block with lines") + ")", sameTwo && moved, "two-part identical " + sameTwo);
+  {
+    // mutation: change one sign-now line's Draft status instead (signable to locked), and the two-part sheet changes
+    const first = SET_BLK ? SET_BLK.sheet.now[0] : null, S2 = S0 ? clone(S0) : null;
     if (first) S2.players.forEach((p) => { if (p.id === first.add) p.ds = "l"; });
-    ok("mutation: with one signing's Draft status changed the two-part sheet differs", !!first && JSON.stringify(AN.buildDraftSheet(ENG.create(S2), S2, PLAN.draft.pairs, { fitOnly: true })) !== JSON.stringify(AN.buildDraftSheet(ENG.create(S0), S0, PLAN.draft.pairs, { fitOnly: true })), "");
+    ok("mutation: with one signing's Draft status changed the two-part sheet differs", !!first && sheetOf(S2) !== sheetOf(S0), first ? "signing " + first.add : "no sign-now line");
+  }
+  // the two-part sheet as shipped, when it is not the block above (a settled week whose sign-now part is empty): identical
+  // under the Classic changes, its next run's claims included, and a next-run claim moved to another manager changes it
+  if (MC.draft.waiversProcessed === true && (!SET_BLK || SET_BLK.MC !== MC)) {
+    const T0 = AN.buildDraftSheet(ENG.create(MC), MC, PLAN.draft.pairs, { fitOnly: true }), nxt = T0.next ? T0.next.claims : [];
+    ok("the two-part sheet as shipped (" + T0.now.length + " to sign now, " + nxt.length + " next-run claims from GW" + (T0.next ? T0.next.gw : "?") + ") is identical with the Classic changes",
+      T0.phase === "free" && sheetOf(MC) === sheetOf(classicChanged(MC)), "");
+    const q = nxt[0], other = Object.keys(MC.draft.rosters).find((n) => n !== MC.draft.me), S3 = clone(MC);
+    if (q && other) S3.players.forEach((p) => { if (p.id === q.add) { p.ds = "o"; p.do = other; } });
+    ok("mutation: with the first next-run claim's player owned by another manager the shipped two-part sheet differs", !!q && !!other && sheetOf(S3) !== sheetOf(MC), q ? "claim " + q.add : "no next-run claim on the shipped sheet");
   }
   ok("the Draft search reads nothing of the Classic game: with the Classic bank, selling prices, free transfers and squad changed, the Draft moves, the rivals' claims and the claims sheet are identical",
     same && moved, "draft identical " + same + ", classic changed " + moved);
