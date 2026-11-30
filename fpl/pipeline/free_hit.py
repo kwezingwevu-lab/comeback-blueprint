@@ -280,7 +280,10 @@ rank = lambda r: (r["total"], r["month"], -r["gw"], r["base"] == BASE)   # ties:
 best = max(ok, key=rank)
 mbest = max(ok, key=lambda r: (r["month"], r["total"], -r["gw"], r["base"] == BASE))
 per_week = [max([r for r in ok if r["gw"] == g], key=rank) for g in cands_gw]
-base_total = round(sum(w["epNet"] for w in weeks), 2); base_month = round(sum(w["epNet"] for w in weeks if month["start"] <= w["gw"] <= month["stop"]), 2)
+# E-223 (30 Nov 2026, found by the dry run): the base total is the base plan's own total, which plan.cjs checks it
+# against within 0.005. A solve.classic total rounds the unrounded sum; the sum of the rounded weeks can differ by 0.01
+# (468.32 against 468.33), and the Wildcard-1-now fold was then left out. latest_wildcard.py's total is that sum already.
+base_total = LT["total"] if isinstance(LT.get("total"), (int, float)) else round(sum(w["epNet"] for w in weeks), 2); base_month = round(sum(w["epNet"] for w in weeks if month["start"] <= w["gw"] <= month["stop"]), 2)
 bb_gw = best["bbGw"]; bb_in_month = bb_gw is None or (month["start"] <= bb_gw <= month["stop"])
 failed = [r for r in results if not r["ok"]] + [{"gw": None, "base": b["key"], "why": b["why"]} for b in bad_bases]
 distinct = len({(r["gw"], r["bbGw"]) for r in ok})   # pairs of weeks: a plan-of-record row repeats a pinned one
