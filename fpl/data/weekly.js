@@ -70,23 +70,26 @@ const WEEKLY = {
     // holds only free agents to sign before the deadline, each with the drop that costs least, in this order; next_run holds the
     // locked players worth a claim at the next waiver run, each drop taken from the roster those signings leave.
     pool: "api",
-    pool_note: "League 46148: the ins are players in the league's own feed, and the waiver model reproduces the league's claim log (qa/waiver_log.cjs). Waivers for GW12 have settled, so a free agent is signed instantly until the deadline and a player dropped in that run is locked until the next. 3 players to sign now; 0 claims for the next waiver run, Mon 30 Nov 20:30 SAST, where you claim between 1st and 3rd of 8 (the order is the table after GW12, bottom first, and GW12 is still to be played).",
+    pool_note: "League 46148: the ins are players in the league's own feed, and the waiver model reproduces the league's claim log (qa/waiver_log.cjs). Waivers for GW12 have settled, so a free agent is signed instantly until the deadline and a player dropped in that run is locked until the next. 4 players to sign now; 2 claims for the next waiver run, Mon 30 Nov 20:30 SAST, where you claim between 1st and 3rd of 8 (the order is the table after GW12, bottom first, and GW12 is still to be played).",
     claims: [
-      { out: 442299, in: 215136, why: "N.Williams for Affengruber (DEF), +2.5 Draft expected points to GW20 on your roster if kept, sign now (a free agent until the GW12 deadline)" },
-      { out: 432422, in: 215379, why: "Anderson for Tonali (MID), +1.9 Draft expected points to GW20 on your roster if kept, sign now (a free agent until the GW12 deadline)" },
-      { out: 109745, in: 498016, why: "Roefs for Arrizabalaga (GKP), +1.7 Draft expected points to GW20 on your roster if kept, sign now (a free agent until the GW12 deadline)" }
+      { out: 442299, in: 427623, why: "Richards for Affengruber (DEF), +0.8 Draft expected points in GW12, -2.3 to GW20 on your roster if kept (costs later: kept for GW12 points first) (a next-run claim below swaps him out after GW12), sign now (a free agent until the GW12 deadline)" },
+      { out: 109745, in: 498016, why: "Roefs for Arrizabalaga (GKP), +0.2 Draft expected points in GW12, +1.7 to GW20 on your roster if kept, sign now (a free agent until the GW12 deadline)" },
+      { out: 432422, in: 199598, why: "Ampadu for Tonali (MID), +0.0 Draft expected points in GW12, +1.1 to GW20 on your roster if kept (a next-run claim below swaps him out after GW12), sign now (a free agent until the GW12 deadline)" },
+      { out: 204580, in: 215379, why: "Anderson for Janelt (MID), +0.0 Draft expected points in GW12, +0.3 to GW20 on your roster if kept, sign now (a free agent until the GW12 deadline)" }
     ],
     next_run: {
       gw: 13, waivers: "2026-11-30T18:30:00Z", place_min: 1, place_max: 3, order_after: 12, place_known: true, of: 8,
       claims: [
+        { out: 427623, in: 171314, why: "Rúben for Richards (DEF), +0.5 Draft expected points in GW13, +2.0 from GW13 to GW20, locked until the next waiver run, Mon 30 Nov 20:30 SAST, so lodge it as a claim before then" },
+        { out: 199598, in: 614071, why: "Manzambi for Ampadu (MID), +0.1 Draft expected points in GW13, +0.3 from GW13 to GW20, locked until the next waiver run, Mon 30 Nov 20:30 SAST, so lodge it as a claim before then" }
       ]
     },
-    // The best eleven of the roster the sign-now lines leave (src/mc_engine.js bestXI for GW12): 5-3-2, Roefs, Hill, Silva, Murillo, Mukiele, N.Williams, Gomez, McAtee, Cunha, N.Jackson, McBurnie.
+    // The best eleven of the roster the sign-now lines leave (src/mc_engine.js bestXI for GW12): 5-3-2, Roefs, Hill, Silva, Murillo, Richards, Mukiele, Gomez, McAtee, Ampadu, N.Jackson, McBurnie.
     xi: {
       formation: "5-3-2",
       gk: 498016,
-      def: [463981, 483067, 575476, 200834, 215136],
-      mid: [514254, 432714, 430871],
+      def: [463981, 483067, 575476, 427623, 200834],
+      mid: [514254, 432714, 199598],
       fwd: [517052, 169432]
     },
     watchlist: []

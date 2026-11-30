@@ -316,20 +316,74 @@ function greedySwaps(M, roster, pool, g0, g1) {
   }
   return { lines: lines, after: cur };
 }
+/* The manager's rule of 30 Nov 2026 (E-219): "GW13 points above all". Every fit free agent against every same-position roster
+   player, exhaustively, one line at a time on the changed roster: the swap that raises week g's best eleven most (above 0.01;
+   swaps within 0.005 of that best are tied and broken by the larger gain to the horizon g..g1); when nothing raises week g, a
+   swap that leaves week g level (within 0.005) and gains at least MC_SIGN_MIN_GAIN to the horizon; never a swap that lowers
+   week g by more than 0.005. Each add once, each original roster player dropped at most once (greedySwaps' sets).
+   opts.mEnd: also report each line's gain over g..mEnd (the FPL month holding g). */
+const MC_WEEK_UP = 0.01, MC_WEEK_TIE = 0.005;
+function weekFirstSwaps(M, roster, pool, g, g1, opts) {
+  opts = opts || {};
+  let cur = roster.slice();
+  const start = new Set(roster.map(function (p) { return p.id; })), dropped = new Set(), added = new Set(), lines = [];
+  const mEnd = typeof opts.mEnd === "number" && opts.mEnd >= g ? Math.min(opts.mEnd, g1) : null;
+  const wk = function (sq) { const x = M.bestXI(sq, g); return x ? x.tot : 0; };
+  const pool0 = pool.filter(function (p) { return p && !start.has(p.id); });
+  let pairs0 = null;
+  for (let k = 0; k < roster.length; k++) {
+    const avail = pool0.filter(function (p) { return !added.has(p.id); });
+    if (!avail.length) break;
+    const w0 = wk(cur), h0 = M.squadValue(cur, g, g1, false), cands = [];
+    let n = 0;
+    cur.forEach(function (d, i) {
+      if (!start.has(d.id) || dropped.has(d.id)) return;
+      avail.forEach(function (a) {
+        if (a.p !== d.p) return;
+        n++;
+        const trial = cur.slice(); trial[i] = a;
+        const dW = wk(trial) - w0;
+        if (dW < -MC_WEEK_TIE) return;                                  // never lowers this week
+        cands.push({ a: a, d: d, i: i, dW: dW, dH: M.squadValue(trial, g, g1, false) - h0 });
+      });
+    });
+    if (pairs0 === null) pairs0 = n;
+    if (!cands.length) break;
+    const maxW = cands.reduce(function (m, c) { return Math.max(m, c.dW); }, -Infinity);
+    const pickFrom = maxW > MC_WEEK_UP
+      ? cands.filter(function (c) { return c.dW >= maxW - MC_WEEK_TIE; })
+      : cands.filter(function (c) { return Math.abs(c.dW) <= MC_WEEK_TIE && c.dH >= MC_SIGN_MIN_GAIN; });
+    if (!pickFrom.length) break;
+    const mv = pickFrom.reduce(function (b, c) { return !b || c.dH > b.dH ? c : b; }, null);
+    const after = cur.slice(); after[mv.i] = mv.a;
+    const line = { add: mv.a.id, drop: mv.d.id, gainWeek: mv.dW, gain: mv.dH };
+    if (mEnd != null) line.gainMonth = M.squadValue(after, g, mEnd, false) - M.squadValue(cur, g, mEnd, false);
+    lines.push(line);
+    added.add(mv.a.id); dropped.add(mv.d.id); cur = after;
+  }
+  return { lines: lines, after: cur, checked: { agents: pool.length, pairs: pairs0 || 0 }, weekOnly: lines.filter(function (l) { return l.gain < 0; }) };
+}
+/* the last gameweek of the FPL month holding g (DATA.gw.phases; phase 1 is the whole season), capped at g1 */
+function monthEndOf(DATA, g, g1) {
+  const ph = (DATA && DATA.gw && Array.isArray(DATA.gw.phases) ? DATA.gw.phases : []).find(function (x) { return x && x.id !== 1 && x.start <= g && g <= x.stop; });
+  return ph ? Math.min(ph.stop, g1) : null;
+}
 function buildDraftSheet(M, DATA, pairs, opts) {
   opts = opts || {};
   const out = buildClaimSheet(M, DATA, pairs, opts);
   if (!DATA || !DATA.draft || DATA.draft.waiversProcessed !== true) return out;
   const H = mcHorizon(M, DATA, opts), next = H.next, dEnd = H.dEnd, P = M.P;
   const fit = function (p) { return !!p && p.st === "a"; };
-  const one = greedySwaps(M, M.draftRoster(), M.freeAgents().filter(fit), next, dEnd);
+  // the manager's rule (30 Nov 2026, E-219): this gameweek's points first, the Draft horizon only breaks ties
+  const one = weekFirstSwaps(M, M.draftRoster(), M.freeAgents().filter(fit), next, dEnd, { mEnd: monthEndOf(DATA, next, dEnd) });
   const run = next + 1, evs = DATA.draft.events || {}, ev = evs[String(run)] || {};
   let nx = null, last = one.after;
   if (run <= dEnd && typeof ev.wv === "string") {
     const order = M.waiverOrder(), pr = waiverPlaceRange(DATA, run);
-    const two = greedySwaps(M, one.after, M.lockedFreeAgents().filter(fit), run, dEnd);
+    const two = weekFirstSwaps(M, one.after, M.lockedFreeAgents().filter(fit), run, dEnd, { mEnd: monthEndOf(DATA, run, dEnd) });
     nx = { gw: run, wv: ev.wv, placeMin: pr ? pr.min : 1, placeMax: pr ? pr.max : order.length, orderAfter: run - 1, of: order.length,
-      placeKnown: !!pr, claims: two.lines };
+      placeKnown: !!pr, claims: two.lines, checked: two.checked, weekOnly: two.weekOnly };
+    out.nextChecked = two.checked;
     last = two.after;
     // a signing the next run swaps out again is kept only to the gameweek before that run: say so on the line
     const out2 = new Set(two.lines.map(function (l) { return l.drop; }));
@@ -338,6 +392,9 @@ function buildDraftSheet(M, DATA, pairs, opts) {
   const used = new Set(one.lines.map(function (l) { return l.add; }).concat(nx ? nx.claims.map(function (l) { return l.add; }) : []));
   out.phase = "free";
   out.now = one.lines;
+  out.rule = "week-first";
+  out.checked = one.checked;
+  out.weekOnly = one.weekOnly;
   out.next = nx;
   out.heldBack = (out.held || []).filter(function (h) { return !used.has(h.add) && P[h.add]; }).map(function (h) {
     const a = P[h.add], how = M.howToGet(a), from = how === "free" ? next : run;
@@ -366,7 +423,7 @@ if (typeof module !== "undefined" && module.exports) {
     mcHorizon: mcHorizon, buildClaimSheet: buildClaimSheet, findTrades: findTrades, tradeGroups: tradeGroups,
     classicReviewSummary: classicReviewSummary, draftReviewSummary: draftReviewSummary, reviewSummary: reviewSummary,
     classicGameweekSim: classicGameweekSim, headToHead: headToHead, greedyTransfers: greedyTransfers, claimability: claimability, claimablePairs: claimablePairs,
-    buildDraftSheet: buildDraftSheet, sheetLines: sheetLines, greedySwaps: greedySwaps, waiverPlaceRange: waiverPlaceRange,
+    buildDraftSheet: buildDraftSheet, weekFirstSwaps: weekFirstSwaps, monthEndOf: monthEndOf, MC_WEEK_UP: MC_WEEK_UP, MC_WEEK_TIE: MC_WEEK_TIE, sheetLines: sheetLines, greedySwaps: greedySwaps, waiverPlaceRange: waiverPlaceRange,
     MC_SIGN_MIN_GAIN: MC_SIGN_MIN_GAIN, MC_SIGN_PER_POS: MC_SIGN_PER_POS, MC_PLACE_MAX_OPEN: MC_PLACE_MAX_OPEN,
     MC_SIM_DRAWS: MC_SIM_DRAWS, MC_SIM_SEED: MC_SIM_SEED, MC_H2H_DRAWS: MC_H2H_DRAWS, MC_H2H_SEED: MC_H2H_SEED,
     MC_CLAIM_RUNS: MC_CLAIM_RUNS, MC_CLAIM_SEED: MC_CLAIM_SEED, MC_PILOT_RUNS: MC_PILOT_RUNS, MC_PILOT_SEED: MC_PILOT_SEED,

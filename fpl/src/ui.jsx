@@ -3439,7 +3439,7 @@ function checkClaims(claims, ctx, roster) {
    only on this plan's PRE (one hash) and while no match price is typed on the Odds tab (it was worked on the built-in
    prices). Draft only: never added to a Classic figure (N3). */
 function draftAssaultView(mc, now, overrides) {
-  const out = { ok: false, stale: false, note: "", processed: false, tonight: "", tonightDue: "", place: "", fifteen: [], moves: [], interim: [], held: [], xiNow: "", weekly: [], rivalOut: [], values: null, h2h: [], wins: null, race: null, trades: [], month: "", gw: 0, end: 0, dEnd: 0, model: "" };
+  const out = { ok: false, stale: false, note: "", processed: false, tonight: "", tonightDue: "", place: "", weekLine: "", xiWeeks: [], fifteen: [], moves: [], interim: [], held: [], xiNow: "", weekly: [], rivalOut: [], values: null, h2h: [], wins: null, race: null, trades: [], month: "", gw: 0, end: 0, dEnd: 0, model: "" };
   try {
     const isO = function (v) { return !!v && typeof v === "object" && !Array.isArray(v); };
     const fin = function (x) { return typeof x === "number" && isFinite(x); };
@@ -3476,7 +3476,7 @@ function draftAssaultView(mc, now, overrides) {
       : "Your place at the GW" + pl.run + " run: " + (pl.min === pl.max ? ordinalOf(pl.min) : ordinalOf(pl.min) + " to " + ordinalOf(pl.max)) + " of " + pl.of + (pl.min === pl.max ? "." : ", set by the table after GW" + pl.after + ".");
     // tonight's step: the claims sheet's own instruction and due time (the landing reads the same)
     const dcv = draftClaimsView(mc, now, fin(overrides) ? overrides : 0);
-    out.tonight = dcv.act || dcv.line || ""; out.tonightDue = dcv.due ? sastDate(dcv.due) : "";
+    out.signState = dcv.state === "signnow"; out.tonight = dcv.act || dcv.line || ""; out.tonightDue = dcv.due ? sastDate(dcv.due) : "";
     // the best fifteen, by position, each name labelled keep / claim / sign
     // each change tagged by how and when it is made: a claim at tonight's run, a signing now, or a claim at the next run
     const tagOf = function (m) { return m.when === "sign" ? "sign" : m.when === "next" ? "GW" + m.from + " run" : "claim"; };
@@ -3490,10 +3490,14 @@ function draftAssaultView(mc, now, overrides) {
     });
     // a signing the next run swaps out again is in the plan for the weeks before that run only (the sheet's own "until")
     const inEnd = new Set(A.best.roster);
-    out.interim = (A.best.moves || []).filter(function (m) { return isO(m) && P[m.add] && P[m.drop] && !inEnd.has(m.add); }).map(function (m) {
-      const nx = (A.best.moves || []).filter(function (x) { return isO(x) && x.drop === m.add; })[0];
-      return nm(m.add) + " (" + tagOf(m) + ") for " + nm(m.drop) + (nx && fin(nx.from) ? ", until the GW" + nx.from + " run" : "");
+    // grouped by the run that swaps them out, so the run is named once (E-219: the week-first sheet keeps more of them)
+    const byRun = {}, runOrder = [];
+    (A.best.moves || []).filter(function (m) { return isO(m) && P[m.add] && P[m.drop] && !inEnd.has(m.add); }).forEach(function (m) {
+      const nx = (A.best.moves || []).filter(function (x) { return isO(x) && x.drop === m.add; })[0], k = nx && fin(nx.from) ? String(nx.from) : "";
+      if (!byRun[k]) { byRun[k] = []; runOrder.push(k); }
+      byRun[k].push(nm(m.add) + " (" + tagOf(m) + ") for " + nm(m.drop));
     });
+    out.interim = runOrder.map(function (k) { return (k ? "until the GW" + k + " run: " : "") + byRun[k].join("; "); });
     out.held = (Array.isArray(A.best.held) ? A.best.held : []).filter(function (h) { return isO(h) && P[h.add]; }).map(function (h) {
       return nm(h.add) + (P[h.drop] ? " for " + nm(h.drop) : "") + " (" + (typeof h.status === "string" ? h.status : "?") + (fin(h.chance) ? " " + h.chance + "%" : "") + ")";
     });
@@ -3518,6 +3522,26 @@ function draftAssaultView(mc, now, overrides) {
     out.model = typeof A.note === "string" ? A.note : "";
     out.lookahead = fin(A.lookahead) ? A.lookahead : null;
     const X0 = isO(A.xiNow) && Array.isArray(A.xiNow.xi) && A.xiNow.xi.length === 11 && A.xiNow.xi.every(function (id) { return P[id]; }) ? A.xiNow : null;
+    // E-219: this gameweek with the signings, from the build's weekNow block (points of each week's best eleven, and the paired
+    // win chance against this week's opponent)
+    const W = isO(A.weekNow) ? A.weekNow : null;
+    out.weekLine = W && fin(W.ptsHeld) && fin(W.ptsNow) && Number(W.gw) === Number(A.gw)
+      ? "GW" + W.gw + " with the signings: " + f1(W.ptsHeld) + " Draft points (" + f1(W.ptsNow) + " as is)" +
+        (fin(W.winNow) && fin(W.winHeld) && typeof W.opp === "string" ? ", win chance " + pc(W.winNow) + " \u2192 " + pc(W.winHeld) + " against " + W.opp : "") + "." : "";
+    // every gameweek to the re-draft (the manager's ask of 30 Nov 2026): the best eleven and the bench order of that week's
+    // roster in the plan (A.rosterAt, so the sign-now lines and every later planned move count), by M.bestXI; Draft has no captain
+    out.xiWeeks = [];
+    if (isO(A.rosterAt) && typeof mc.E.bestXI === "function") {
+      for (let g = Number(A.gw); g <= Number(A.dEnd); g++) {
+        const ids = Array.isArray(A.rosterAt[g]) ? A.rosterAt[g] : Array.isArray(A.end) ? A.end : null;
+        const sq = ids ? ids.map(function (id) { return P[id]; }).filter(Boolean) : [];
+        const bx = sq.length === 15 ? mc.E.bestXI(sq, g) : null;
+        if (!bx) continue;
+        const bo = bx.bench.concat(bx.benchGk ? [bx.benchGk] : []);
+        out.xiWeeks.push({ gw: g, xi: bx.xi.map(function (p) { return p.id; }), bench: bo.map(function (p) { return p.id; }),
+          text: "GW" + g + ": eleven " + bx.xi.map(function (p) { return p.n; }).join(", ") + "; bench in order " + bo.map(function (p) { return p.n + (p.p === 1 ? " (GK)" : ""); }).join(", ") });
+      }
+    }
     out.xiNow = X0 ? "GW" + X0.gw + " eleven with the fifteen: " + X0.xi.map(nm).join(", ") + (Array.isArray(X0.bench) && X0.bench.length ? "; bench " + X0.bench.filter(function (id) { return P[id]; }).map(nm).join(", ") : "") + "." : "";
     out.ok = true;
   } catch (e) { out.ok = false; out.note = "The full assault could not be read from this build."; }
@@ -3534,7 +3558,7 @@ function draftTabView(mc, now, overrides) {
     game: "draft", league: "", horizon: "", toHz: "the horizon", phase: "",
     claims: { state: "absent", note: "The Draft claims sheet is not in this build's data, so there is nothing to lodge from here until the next rebuild." + QUICK,
       head: "", lines: [], strip: [], stress: "", held: "", orderings: [], rivals: [], activity: "", runs: "",
-      signHead: "", signLines: [], signEmpty: "", signClosed: "", nextHead: "", nextLines: [], nextEmpty: "", nextAt: "", nextIso: "", nextCount: 0, gainAll: null },
+      signHead: "", signLines: [], weekGw: "", nextGw: "", signEmpty: "", signClosed: "", nextHead: "", nextLines: [], nextEmpty: "", nextAt: "", nextIso: "", nextCount: 0, gainAll: null },
     solved: { state: "absent", note: "The best Draft roster is not solved for this data, so this panel stays empty until the next rebuild.", head: "", pairs: [], ifTaken: "", before: "" },
     trades: { state: "absent", note: "The Draft trade search is not in this build's data, so this panel stays empty until the next rebuild.", both: [], ask: [], more: "", when: "" }
   };
@@ -3674,11 +3698,29 @@ function draftTabView(mc, now, overrides) {
       } else {
         view.claims.state = pastDl ? "nextonly" : "signnow";
         const kept = function (q) { return fin(q.until) ? " · to GW" + q.until : ""; };
-        const line = function (q, i, g) { return { key: g + i + "-" + f0(q.add), n: String(i + 1), add: name(q.add), drop: name(q.drop), pos: posOf(q.add) + (g === "sn" ? kept(q) : ""), gain: sgn(q.gain) }; };
+        // E-219 (the manager's rule of 30 Nov 2026, "GW13 points above all"): each line carries its points this gameweek
+        // (week) beside its points to the horizon (gain); a line that loses Draft points to the horizon is marked "costs later"
+        const line = function (q, i, g) { return { key: g + i + "-" + f0(q.add), n: String(i + 1), add: name(q.add), drop: name(q.drop), pos: posOf(q.add) + (g === "sn" ? kept(q) : ""), gain: sgn(q.gain),
+          week: fin(q.gainWeek) ? sgn(q.gainWeek) : "—", later: fin(q.gain) && q.gain < 0 }; };
         const anyKept = nowL.some(function (q) { return fin(q.until); });
-        view.claims.signHead = nowL.length ? "Free agents you can sign before the GW" + next + " deadline" + (dl ? ", " + dl + " SAST" : "") + ", in this order. Gain: Draft points to " + toHz +
-          " on your roster if kept, with the lines above already done." + (anyKept ? " A line marked \u201cto GW" + (next) + "\u201d is swapped out again by a claim below." : "") : "";
+        const ck = function (c, who) { return isO(c) && fin(c.agents) && fin(c.pairs) ? "Every fit " + who + " checked (" + c.agents + " players, " + c.pairs + " swaps). " : ""; };
+        const rankS = function (w) { return "Ranked by GW" + w + " points first; points to " + toHz + " only break ties; a line marked \u2018costs later\u2019 gains GW" + w + " but loses Draft points to " + toHz + "."; };
+        view.claims.weekGw = next;
+        view.claims.signHead = nowL.length ? "Sign before the GW" + next + " deadline" + (dl ? ", " + dl + " SAST" : "") + ", in this order, each line on the roster the lines above leave. " +
+          ck(C.checked, "free agent") + rankS(next) + (anyKept ? " A line marked \u201cto GW" + (next) + "\u201d is swapped out again by a claim below." : "") : "";
         view.claims.signLines = nowL.map(function (q, i) { return line(q, i, "sn"); });
+        // the manager's rule (30 Nov 2026, "hyperfocus on the best 11 and bench order"): the best eleven and the bench order for this
+        // gameweek on the roster the signings leave (M.bestXI: the outfield bench by expected points, best first, then the keeper)
+        view.claims.signXi = "";
+        try {
+          const sq = rosterAfter.map(function (id) { return E.P[id]; }).filter(Boolean), bx = sq.length === 15 && typeof E.bestXI === "function" ? E.bestXI(sq, next) : null;
+          if (bx) {
+            const bo = bx.bench.concat(bx.benchGk ? [bx.benchGk] : []);
+            view.claims.signXiIds = { xi: bx.xi.map(function (p) { return p.id; }), bench: bo.map(function (p) { return p.id; }) };
+            view.claims.signXi = "GW" + next + " eleven after the signings (" + bx.form + "): " + bx.xi.map(function (p) { return p.n; }).join(", ") +
+              "; bench in order " + bo.map(function (p) { return p.n + (p.p === 1 ? " (GK)" : ""); }).join(", ") + ".";
+          }
+        } catch (e) { view.claims.signXi = ""; }
         view.claims.signEmpty = "Nothing to sign now: no fit free agent improves your roster to " + toHz + ".";
         view.claims.signClosed = pastDl ? "The GW" + next + " deadline has passed, so the sign-now lines are closed." + (nowL.length ? " The claims below assume you made " +
           (nowL.length === 1 ? "that signing" : "those " + nowL.length + " signings") + "; if you did not, a drop below may not be on your roster." : "") : "";
@@ -3689,8 +3731,9 @@ function draftTabView(mc, now, overrides) {
           const whereS = function (verb) { return !nx0.placeKnown ? "where your place is not known yet" : "where you " + verb + " " + placeS + " of " + nx0.of; };
           view.claims.nextHead = nxL.length ? "Locked until the next waiver run, " + view.claims.nextAt + " SAST, " + whereS("claim") +
             (nx0.placeKnown && nx0.placeMin !== nx0.placeMax ? " (the order is the table after GW" + nx0.orderAfter + ", bottom first, so it moves with that gameweek's results)" : "") +
-            ". Lodge these as claims before then, in this order." + (nowL.length ? " Each drop assumes the signings above are done." : "") +
-            " Gain: Draft points from GW" + nx0.gw + " to " + toHz + ", on today's flags." : "";
+            ". Lodge these as claims before then, in this order." + (nowL.length ? " Each drop assumes the signings above are done." : "") + " " +
+            ck(isO(C.nextChecked) ? C.nextChecked : nx0.checked, "locked player") + rankS(nx0.gw) + " Points to " + toHz + " count from GW" + nx0.gw + ", on today's flags." : "";
+          view.claims.nextGw = nx0.gw;
           view.claims.nextEmpty = "Nobody locked is worth a claim at the next waiver run, " + view.claims.nextAt + " SAST, " + whereS("pick") +
             (nx0.placeKnown && nx0.placeMin !== nx0.placeMax ? " (the order is the table after GW" + nx0.orderAfter + ", bottom first)" : "") + ".";
         } else {
@@ -3945,13 +3988,12 @@ function TabDraft(props) {
       <Section id="df-assault" game="Draft" title="Full assault: the best fifteen" open={sec("df-assault")} onToggle={on.sec}>
         {!dav.ok ? (dav.stale ? <div className="note" data-testid="df-assault-stale">{dav.note}</div> : <div className="note" data-testid="df-assault-none">{dav.note}</div>) : (
           <div data-testid="df-assault">
-            {dav.tonight ? <div className="panel" data-testid="df-assault-tonight"><div className="panel-k">{(dav.processed ? "1. Now" : "1. Tonight") + (dav.tonightDue ? ", by " + dav.tonightDue + " SAST" : "")}</div><div className="panel-v">{dav.tonight}{dav.place ? <span className="dim">{" " + dav.place}</span> : null}</div></div> : null}
+            {dav.tonight ? <div className="panel" data-testid="df-assault-tonight"><div className="panel-k">{(dav.processed ? "1. Now" : "1. Tonight") + (dav.tonightDue ? ", by " + dav.tonightDue + " SAST" : "")}</div><div className="panel-v">{dav.tonight}{dav.place ? <span className="dim">{" " + dav.place}</span> : null}</div>{dav.processed && dav.weekLine && dav.signState ? <div className="dim" data-testid="df-assault-week">{dav.weekLine}</div> : null}</div> : null}
             <div className="panel" data-testid="df-assault-fifteen">
               <div className="panel-k">{"2. The fifteen to field" + (dav.moves.length ? " (" + dav.moves.length + (dav.moves.length === 1 ? " change)" : " changes)") : " (no change)")}</div>
               {dav.fifteen.map(function (r) {
                 return <div key={"f-" + r.pos} className="dfln"><b>{r.pos}</b>{" "}{r.names.map(function (x, i) { return <span key={i}>{i ? ", " : ""}{x.n}{x.tag ? <span className="go">{" (" + x.tag + ")"}</span> : null}</span>; })}</div>;
               })}
-              {dav.interim.length ? <div className="dim">{"For this week only: " + dav.interim.join("; ") + "."}</div> : null}
               {dav.held.length ? <div className="dim">{"Held back (flagged): " + dav.held.join(", ")}</div> : null}
             </div>
             {dav.values ? (
@@ -3964,6 +4006,8 @@ function TabDraft(props) {
             <Reveal id="df-assault-weekly" label="3. Week by week: who to sign" open={!!dRev["df-assault-weekly"]} onToggle={on.rev}>
               <div data-testid="df-assault-weekly">
                 {dav.xiNow ? <div className="dfln" data-testid="df-assault-xi">{dav.xiNow}</div> : null}
+                {dav.interim.length ? <div className="dim">{"For this week only, " + dav.interim.join("; ") + "."}</div> : null}
+                {dav.xiWeeks && dav.xiWeeks.length ? <div data-testid="df-assault-xiweeks"><div className="dim">{"Best eleven and bench order each week, on that week's roster in the plan (Draft points, no captain):"}</div>{dav.xiWeeks.map(function (w) { return <div key={"xw-" + w.gw} className="dfln" data-gw={w.gw}>{w.text}</div>; })}</div> : null}
                 {dav.weekly.map(function (w) { return <div key={"w-" + w.gw} className="dfln"><b>{"GW" + w.gw}</b>{" " + w.text}</div>; })}
                 <div className="dim">{"Each line from next week goes in as a claim before that week's waivers settle, or as a signing straight after them if the player is still free. Each week's signings are the free agents that add most over the next " + (dav.lookahead || 1) + (dav.lookahead === 1 ? " week" : " weeks") + " (the look-ahead that scores most to the re-draft, searched from 1 to 6 weeks and the whole run), so a later line can swap one out again; a player you drop goes to waivers, so nobody is signed back. " + dav.model + (dav.rivalOut.length ? " Left out: " + dav.rivalOut.join(", ") + ", whom the waiver model expects rivals to claim tonight (from each rival's four likeliest claims)." : "")}</div>
               </div>
@@ -3997,30 +4041,33 @@ function TabDraft(props) {
                   {dv.claims.signHead && !dv.claims.signClosed ? <div className="dim">{dv.claims.signHead}</div> : null}
                   {dv.claims.signClosed ? null : dv.claims.signLines.length ? (
                     <div>
-                      <Row head cols="20px minmax(0,1fr) 46px"><span>#</span><span>Sign: add for drop</span><span className="rt">Gain</span></Row>
+                      <Row head cols="20px minmax(0,1fr) 44px 52px"><span>#</span><span>Sign: add for drop</span><span className="rt">{"GW" + dv.claims.weekGw}</span><span className="rt">{"To " + dv.toHz}</span></Row>
                       {dv.claims.signLines.map(function (c) {
                         return (
-                          <Row key={c.key} cols="20px minmax(0,1fr) 46px">
+                          <Row key={c.key} cols="20px minmax(0,1fr) 44px 52px">
                             <span className="dim">{c.n}</span>
-                            <span className="dfln"><span className="go">{c.add}</span> <span className="dim">for</span> <span className="out">{c.drop}</span> <span className="dim">{c.pos}</span></span>
-                            <span className="rt">{c.gain}</span>
+                            <span className="dfln"><span className="go">{c.add}</span> <span className="dim">for</span> <span className="out">{c.drop}</span> <span className="dim">{c.pos}</span>{c.later ? <span className="out" data-testid="df-costs-later">{" costs later"}</span> : null}</span>
+                            <span className="rt" data-testid="df-sign-week">{c.week}</span>
+                            <span className="rt" data-testid="df-sign-hz">{c.gain}</span>
                           </Row>
                         );
                       })}
                     </div>
                   ) : <div className="dim">{dv.claims.signEmpty}</div>}
+                  {dv.claims.signXi && !dv.claims.signClosed ? <div className="dfln" data-testid="df-signnow-xi">{dv.claims.signXi}</div> : null}
                 </div>
                 <div className="tbl" data-testid="df-nextrun">
                   <div className="panel-v"><span className="tag">Draft</span> <b>Cannot be signed this week</b></div>
                   {dv.claims.nextHead ? <div className="dim">{dv.claims.nextHead}</div> : null}
                   {dv.claims.nextLines.length ? (
                     <div>
-                      <Row head cols="20px minmax(0,1fr) 46px"><span>#</span><span>Claim: add for drop</span><span className="rt">Gain</span></Row>
+                      <Row head cols="20px minmax(0,1fr) 44px 52px"><span>#</span><span>Claim: add for drop</span><span className="rt">{"GW" + dv.claims.nextGw}</span><span className="rt">{"To " + dv.toHz}</span></Row>
                       {dv.claims.nextLines.map(function (c) {
                         return (
-                          <Row key={c.key} cols="20px minmax(0,1fr) 46px">
+                          <Row key={c.key} cols="20px minmax(0,1fr) 44px 52px">
                             <span className="dim">{c.n}</span>
-                            <span className="dfln"><span className="go">{c.add}</span> <span className="dim">for</span> <span className="out">{c.drop}</span> <span className="dim">{c.pos}</span></span>
+                            <span className="dfln"><span className="go">{c.add}</span> <span className="dim">for</span> <span className="out">{c.drop}</span> <span className="dim">{c.pos}</span>{c.later ? <span className="out">{" costs later"}</span> : null}</span>
+                            <span className="rt">{c.week}</span>
                             <span className="rt">{c.gain}</span>
                           </Row>
                         );

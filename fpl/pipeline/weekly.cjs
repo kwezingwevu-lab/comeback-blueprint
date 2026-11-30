@@ -73,6 +73,7 @@ if (PLAN.plan.weeks[0].gw !== next) refuse("the plan starts at GW" + PLAN.plan.w
 const nm = (id) => (P[id] ? P[id].n : CTX.els[id] ? CTX.els[id].web_name : "#" + id);
 const code = (id) => { const e = CTX.els[id]; if (!e || !Number.isInteger(Number(e.code))) refuse("no code for classic id " + id + " in data/live.json"); return Number(e.code); };
 const POS = { 1: "GKP", 2: "DEF", 3: "MID", 4: "FWD" };
+const sg1 = (x) => (x < 0 ? "-" : "+") + (Math.round(Math.abs(x) * 10) / 10).toFixed(1);
 const f1 = (x) => (Math.round(x * 10) / 10).toFixed(1), f2 = (x) => (Math.round(x * 100) / 100).toFixed(2);
 const money = (tenths) => "£" + (tenths / 10).toFixed(1) + "m";
 const sastDate = (iso) => new Date(Date.parse(iso) + 2 * 3600000).toISOString().slice(0, 10);
@@ -180,8 +181,9 @@ const placeText = (nr) => !nr.placeKnown ? "not yet known (of " + nr.of + ")"
 // under next_run, each with a drop taken from the roster those signings leave.
 const claims = settled ? LN.now.map((c) => ({
   out: code(c.drop), in: code(c.add),
-  why: nm(c.add) + " for " + nm(c.drop) + " (" + POS[P[c.add].p] + "), +" + f1(c.gain) + " Draft expected points to GW" + dEnd + " on your roster if kept" +
-    (c.until ? " (a next-run claim below swaps him out after GW" + c.until + ")" : "") + ", sign now (a free agent until the GW" + next + " deadline)"
+  // E-219: ranked by this gameweek's points first, the horizon only breaks ties; a line that costs points later says so
+  why: nm(c.add) + " for " + nm(c.drop) + " (" + POS[P[c.add].p] + "), " + sg1(typeof c.gainWeek === "number" ? c.gainWeek : 0) + " Draft expected points in GW" + next + ", " + sg1(c.gain) + " to GW" + dEnd + " on your roster if kept" +
+    (c.gain < 0 ? " (costs later: kept for GW" + next + " points first)" : "") + (c.until ? " (a next-run claim below swaps him out after GW" + c.until + ")" : "") + ", sign now (a free agent until the GW" + next + " deadline)"
 })) : sheet.sheet.map((c) => ({
   out: code(c.drop), in: code(c.add),
   why: nm(c.add) + " for " + nm(c.drop) + " (" + POS[P[c.add].p] + "), " + (c.kind === "backup" ? "backup for " + nm(c.of) : "first choice") +
@@ -190,7 +192,7 @@ const claims = settled ? LN.now.map((c) => ({
 }));
 const nextClaims = NR ? NR.claims.map((c) => ({
   out: code(c.drop), in: code(c.add),
-  why: nm(c.add) + " for " + nm(c.drop) + " (" + POS[P[c.add].p] + "), +" + f1(c.gain) + " Draft expected points from GW" + NR.gw + " to GW" + dEnd + ", locked until the next waiver run, " + sastDay(NR.wv) + " SAST, so lodge it as a claim before then"
+  why: nm(c.add) + " for " + nm(c.drop) + " (" + POS[P[c.add].p] + "), " + sg1(typeof c.gainWeek === "number" ? c.gainWeek : 0) + " Draft expected points in GW" + NR.gw + ", " + sg1(c.gain) + " from GW" + NR.gw + " to GW" + dEnd + ", locked until the next waiver run, " + sastDay(NR.wv) + " SAST, so lodge it as a claim before then"
 })) : [];
 const rosterNow = M.draftRoster().map((p) => p.id);
 const after = rosterNow.slice();
@@ -214,7 +216,10 @@ LN.now.forEach((q) => {
   const eo = E.draftEV(o, CTX), ei = E.draftEV(i, CTX), forced = String(o.status) !== "a" || eo.starts_last3 === 0;
   // after the run each line's gain is the roster's (squadValue on the roster the lines above leave); before it, player for player
   const g = settled ? q.gain : M.epRange(P[q.add], next, dEnd) - M.epRange(P[q.drop], next, dEnd);
-  if (!forced && !(g > 0)) conflicts.push("claim " + i.web_name + " for " + o.web_name + " is neither forced nor a gain to GW" + dEnd + " (" + f2(g) + ")");
+  // E-219 (the manager's rule of 30 Nov 2026): after the run a signing that raises this gameweek's points is made even when
+  // it costs points to the horizon, so it is no conflict
+  const wkUp = settled && typeof q.gainWeek === "number" && q.gainWeek > 0.01;
+  if (!forced && !(g > 0) && !wkUp) conflicts.push("claim " + i.web_name + " for " + o.web_name + " is neither forced nor a gain to GW" + dEnd + " (" + f2(g) + ")");
   if (!forced && ei.ev - eo.ev <= 0) notes5.push(i.web_name + " for " + o.web_name + " " + f2(ei.ev - eo.ev));
   if (String(i.status) !== "a") conflicts.push("claim " + i.web_name + " is status " + i.status + " in the Draft feed");
 });
