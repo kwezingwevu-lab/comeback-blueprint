@@ -20,6 +20,9 @@
      covTS     team-mates, the same week, beyond the draws' own covariance = TP + TW
      W0, W1    tau2 minus PP + TP + TW, at h = 0 and h >= 1
      k         RMSE / simulated SD at h = 0 (stored for display; never applied on top of the components)
+   SHRINK BY CLASS. beta above is the "searched" class (one option chosen by a search or on expected points); the
+   "given" class (two sides nobody searched against each other, a Draft head-to-head) is fitted on eleven-level pairs of
+   the same record (fitGiven below) and stored beside it in constants.shrink, with an outside measurement kept for comparison.
    THE CHECK. Pseudo-decisions, player A against player B on shared draws, A the higher rated: one week ahead (constants
    refitted without the week tested: out of sample) and three-week sums from one origin (in sample). Reliability by the
    favourite's stated chance, 80% range coverage (raw and calibrated), the Brier score against a coin, and calSd, the
@@ -68,7 +71,7 @@ function backtest(root, opts) {
       pool.forEach((p, k) => {
         const a = S[k]; let m = 0; for (let i = 0; i < DRAWS; i++) m += a[i]; m /= DRAWS; let v = 0; for (let i = 0; i < DRAWS; i++) v += (a[i] - m) * (a[i] - m); v /= DRAWS;
         const A = act(p.id, g); idx.push(recs.length);
-        recs.push({ o, g, h: g - o, id: p.id, t: p.t, ep: E.ep(p, g), m, v, y: A.y, min: A.min, cell: ci, nf: E.fx(p.t, g).length });
+        recs.push({ o, g, h: g - o, id: p.id, t: p.t, pos: p.p, ep: E.ep(p, g), m, v, y: A.y, min: A.min, cell: ci, nf: E.fx(p.t, g).length });
       });
       // team-mates in the same week: the draws' own covariance, to take out of the error products
       const byT = {}; pool.forEach((p, k) => { (byT[p.t] = byT[p.t] || []).push(k); });
@@ -113,6 +116,65 @@ function fit(B, excl) {
     TP, TW, PP, W0: Math.max(0, tau0 - PP - TP - TW), W1: Math.max(0, tau1 - PP - TP - TW),
     rmse: Math.sqrt(mean(raw0)), sdSim: Math.sqrt(mean(v0)), k: Math.sqrt(mean(raw0)) / Math.sqrt(mean(v0)), n0: m0.n, n1: m1.n, cellMean };
 }
+
+/* The edge shrink for two GIVEN sides (nobody searched one against the other): the slope of the actual gap on the rated
+   gap between two legal elevens, one a random eleven of the week's pool (formation drawn, at most three a club) and the
+   other the same eleven with one to five like-for-like swaps drawn at random. Every pair is a whole-eleven comparison
+   with no search behind either side, which is the shape of a Draft head-to-head between two fixed rosters. No armband:
+   the record's sides are summed players. Fitted per horizon and then as a straight line in h, weighted by each
+   horizon's information, as the searched fit is; the jackknife drops one target week at a time. */
+const GIVEN_PAIRS = 1500, GIVEN_SEED = 20261203;
+function mulberry(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+const FORMS = []; for (let d = 3; d <= 5; d++) for (let m = 2; m <= 5; m++) for (let f = 1; f <= 3; f++) if (d + m + f === 10) FORMS.push([d, m, f]);
+function givenPairs(B) {
+  if (B._given) return B._given;
+  const { recs, cells } = B, out = [];
+  cells.forEach((c) => {
+    if (c.h > MAX_H) return;
+    const rnd = mulberry((GIVEN_SEED + 1000 * c.o + c.g) >>> 0), byPos = {};
+    c.idx.forEach((i) => { const r = recs[i]; (byPos[r.pos] = byPos[r.pos] || []).push(r); });
+    let sxy = 0, sxx = 0, syS = 0, sxS = 0, n = 0;
+    for (let q = 0; q < GIVEN_PAIRS; q++) {
+      const f = FORMS[Math.floor(rnd() * FORMS.length)], need = { 1: 1, 2: f[0], 3: f[1], 4: f[2] }, clubs = {}, inA = new Set(), xi = []; let ok = true;
+      for (const pos of [1, 2, 3, 4]) {
+        const L = byPos[pos] || []; let got = 0;
+        for (let t = 0; t < 60 && got < need[pos]; t++) { const r = L[Math.floor(rnd() * L.length)]; if (!r || inA.has(r.id) || (clubs[r.t] || 0) >= 3) continue; inA.add(r.id); clubs[r.t] = (clubs[r.t] || 0) + 1; xi.push(r); got++; }
+        if (got < need[pos]) { ok = false; break; }
+      }
+      if (!ok) continue;
+      const m = 1 + Math.floor(rnd() * 5), slots = []; while (slots.length < m) { const k = Math.floor(rnd() * 11); if (slots.indexOf(k) < 0) slots.push(k); }
+      let dEp = 0, dY = 0, dS = 0, swapped = 0; const used = new Set(inA);
+      slots.forEach((k) => { const a = xi[k], L = byPos[a.pos] || [];
+        for (let t = 0; t < 60; t++) { const b = L[Math.floor(rnd() * L.length)]; if (!b || used.has(b.id) || (b.t !== a.t && (clubs[b.t] || 0) >= 3)) continue;
+          used.add(b.id); if (b.t !== a.t) { clubs[b.t] = (clubs[b.t] || 0) + 1; clubs[a.t]--; } dEp += a.ep - b.ep; dY += a.y - b.y; dS += a.m - b.m; swapped++; break; } });
+      if (!swapped) continue;
+      sxy += dEp * dY; sxx += dEp * dEp; syS += dS * dY; sxS += dS * dS; n++;
+    }
+    out.push({ g: c.g, h: c.h, sxy, sxx, syS, sxS, n });
+  });
+  B._given = out; return out;
+}
+function fitGiven(B, excl) {
+  const P = givenPairs(B), H = MAX_H + 1, sxy = new Array(H).fill(0), sxx = new Array(H).fill(0), n = new Array(H).fill(0);
+  P.forEach((c) => { if (c.g === excl) return; sxy[c.h] += c.sxy; sxx[c.h] += c.sxx; n[c.h] += c.n; });
+  const bh = sxx.map((x, h) => (x > 0 ? sxy[h] / x : null));
+  let W = 0, Sx = 0, Sy = 0, Sxx = 0, Sxy = 0; bh.forEach((b, h) => { if (b === null) return; const w = sxx[h]; W += w; Sx += w * h; Sy += w * b; Sxx += w * h * h; Sxy += w * h * b; });
+  const slope = (W * Sxy - Sx * Sy) / (W * Sxx - Sx * Sx), b0 = (Sy - slope * Sx) / W;
+  // the same pairs on the simulated gap's scale (the outside measurement's scale), at one week ahead, for the record only
+  let yS = 0, xS = 0; P.forEach((c) => { if (c.g !== excl && c.h === 0) { yS += c.syS; xS += c.sxS; } });
+  return { beta0: b0, betaSlope: slope, betaFloor: b0 + slope * MAX_H, betaH: bh, pairs: n.reduce((a, x) => a + x, 0), pairsH0: n[0], simScaleH0: xS > 0 ? yS / xS : null };
+}
+/* The jackknife SE of a fitted line in h, then a straight line through those SEs (as the searched fit carries it). */
+function lineSe(J) {
+  const seLine = []; for (let h = 0; h <= MAX_H; h++) seLine.push(jackSe(J.map((f) => f.beta0 + f.betaSlope * h)));
+  const hs = seLine.map((s, h) => [h, s]), mh = hs.reduce((t, x) => t + x[0], 0) / hs.length, ms = hs.reduce((t, x) => t + x[1], 0) / hs.length;
+  const seSlope = hs.reduce((t, x) => t + (x[0] - mh) * (x[1] - ms), 0) / hs.reduce((t, x) => t + (x[0] - mh) * (x[0] - mh), 0);
+  return { seLine, se0: ms - seSlope * mh, seSlope };
+}
+/* calib_result5 (30 Nov 2026, section 2): the same slope measured on its own walk-forward of legal-eleven pairs, kept
+   beside this fit as an outside check, never used in its place. */
+const GIVEN_OUTSIDE = { b: 0.89, ci95: [0.58, 1.18], se: 0.161, pairs: "about 79,600 legal-eleven pairs, GW3–12 rebuilt before each deadline (10 weeks)", asShipped: { b: 0.908, ci95: [0.531, 1.328], weeks: "GW6–12 as committed" },
+  source: "decision-level calibration analysis of 30 Nov 2026 (calib_result5, section 2); an outside measurement, not rebuilt by this script" };
 
 function jackSe(vals) { const n = vals.length, m = vals.reduce((s, x) => s + x, 0) / n; return Math.sqrt((n - 1) / n * vals.reduce((s, x) => s + (x - m) * (x - m), 0)); }
 
@@ -189,6 +251,9 @@ function build(opts) {
   withSe(F); J.forEach(withSe);
   const Fby = {}; weeks.forEach((g, i) => { Fby[g] = J[i]; });
   const PS = pseudo(B, F, Fby, C), S1 = summarise(PS.w1, 1), S3 = summarise(PS.w3, 3);
+  // the given-sides class: eleven-level pairs nobody searched, the same weeks and the same jackknife
+  const G = fitGiven(B, null), JG = weeks.map((g) => fitGiven(B, g)), GS = lineSe(JG);
+  const seG = (k) => r4(jackSe(JG.map((f) => f[k])));
   // calSd: across origins, how often the calibrated three-week calls of 60% and over came in
   const byO = {}; PS.w3.forEach((q) => { const f = Math.max(q.p, 1 - q.p); if (f < 0.6) return; const g = (byO[q.o0] = byO[q.o0] || { n: 0, hit: 0, pr: 0 }); g.n++; g.pr += f; g.hit += q.p >= 0.5 ? q.o : 1 - q.o; });
   const rates = Object.keys(byO).sort((a, b) => a - b).map((o) => ({ origin: Number(o), n: byO[o].n, predicted: r4(byO[o].pr / byO[o].n), observed: r4(byO[o].hit / byO[o].n) }));
@@ -204,7 +269,25 @@ function build(opts) {
       beta0: r3(F.beta0), betaSlope: r3(F.betaSlope), betaFloor: r3(F.betaFloor), seBeta0: r3(F.seBeta0), seBetaSlope: r3(F.seBetaSlope),
       TP: r3(F.TP), TW: r3(F.TW), PP: r3(F.PP), W0: r3(F.W0), W1: r3(F.W1), poolMin: POOL_MIN,
       restBeta: r3(F.betaFloor), restSeBeta: r3(F.seBeta0 + F.seBetaSlope * MAX_H), maxH: MAX_H,
-      k: r3(F.k), kSe: se("k"), rmse: r3(F.rmse), benchRmse: 3.05, calSd: rates.length > 1 ? r3(sd(rates.map((x) => x.observed))) : null, maxTested
+      k: r3(F.k), kSe: se("k"), rmse: r3(F.rmse), benchRmse: 3.05, calSd: rates.length > 1 ? r3(sd(rates.map((x) => x.observed))) : null, maxTested,
+      /* the edge shrink by class (src/mc_certainty.js modelError reads the class the decision names): "searched" when one
+         option was chosen by a search or on expected points (the single-player fit above, the same figures as beta0 to
+         seBetaSlope), "given" for two sides nobody searched against each other (eleven-level pairs) */
+      shrink: {
+        searched: { beta0: r3(F.beta0), betaSlope: r3(F.betaSlope), betaFloor: r3(F.betaFloor), seBeta0: r3(F.seBeta0), seBetaSlope: r3(F.seBetaSlope) },
+        given: { beta0: r3(G.beta0), betaSlope: r3(G.betaSlope), betaFloor: r3(Math.max(F.betaFloor, G.betaFloor)), seBeta0: r3(GS.se0), seBetaSlope: r3(GS.seSlope) }
+      }
+    },
+    shrink: {
+      searched: { what: "one option chosen by a search or on expected points: a plan against holding, a transfer, a wildcard path, an armband, a claim", fittedOn: "single players rated " + POOL_MIN + "+ against each other within each origin and week (the fit of beta0 above)",
+        beta0: r3(F.beta0), se: se("beta0"), playerWeeks: B.recs.filter((r) => r.h <= MAX_H).length,
+        agrees: "calib_result5's swaps chosen as the best of 20 delivered 0.735 (0.39–1.06); calib_result6's EP-chosen options 0.866 (0.665–1.032)" },
+      given: { what: "two sides nobody searched against each other: a Draft head-to-head between two rosters as they stand", fittedOn: "random legal elevens of the same pool against the same eleven with one to five random like-for-like swaps, " + GIVEN_PAIRS + " pairs per origin and week, seed " + GIVEN_SEED,
+        beta0: r3(G.beta0), se: seG("beta0"), betaSlope: r3(G.betaSlope), seSlope: seG("betaSlope"), pairs: G.pairs, pairsH0: G.pairsH0, betaByH: G.betaH.map((b) => (b === null ? null : r3(b))), seBetaLine: GS.seLine.map(r3),
+        scale: "the slope of the actual gap on the RATED gap (expected points), the units src/mc_certainty.js shifts the mean in, as the searched fit is",
+        simScaleH0: r3(G.simScaleH0), simScaleH0Se: seG("simScaleH0"), simScaleNote: "the same pairs one week ahead regressed on the SIMULATED gap instead, the scale the outside measurement used",
+        searchedVsGiven: "the two classes differ by " + r3(Math.abs(F.beta0 - G.beta0)) + " at one week ahead against SEs of about " + r3(Math.max(se("beta0"), seG("beta0"))) + ": this record cannot tell them apart",
+        floor: "held at the searched fit's floor or above, whichever is higher, beyond the horizons measured", outside: GIVEN_OUTSIDE }
     },
     se: { beta0: se("beta0"), betaSlope: se("betaSlope"), TP: se("TP"), TW: se("TW"), PP: se("PP"), W0: se("W0"), W1: se("W1"), k: se("k") },
     origins: Object.keys(ORIGINS).length,
@@ -235,6 +318,7 @@ function build(opts) {
       "Horizons of four to six weeks rest on three, two and one origins.",
       "The variance components were fitted on the weeks they were tested on; only the one-week check is out of sample.",
       "The pseudo-decisions are single-player swaps, not whole elevens with an armband.",
+      "The edge shrink comes in two classes, searched (single players) and given (whole elevens with random like-for-like swaps, no armband); on this record they differ by less than one SE, and an outside walk-forward measured the given slope at 0.89 (0.58–1.18) on the simulated gap's scale, where this record gives " + r3(G.simScaleH0) + ".",
       "No double or blank gameweek is in the sample."
     ]
   };

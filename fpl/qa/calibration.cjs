@@ -297,7 +297,11 @@ if (F && block && kit) {
  *   (j) the ledger: append is idempotent, accepts a PRE without certainty and one with it, logs a corrected republish,
  *       logs a league only when the forecast's own place now matches the block's league, settles a claim on the two
  *       rosters' elevens; scoring a finished week fills outcomes from the block (and an unfinished week fills none),
- *       scores one row per match, never pools Classic with Draft (a pooling copy is caught)
+ *       scores one row per match in each series, never pools Classic with Draft (a pooling copy is caught)
+ *   (k) the conformance fixes (30 Nov 2026): a claim not lodged as written is void, not a miss; the armband settles on the two
+ *       sides; December's first-place chances are logged raw and calibrated; pRaw beside p; the summary per series and
+ *       horizon with its reference, a week-jackknife SE and "too few to say" under eight weeks; the top-rated elevens' ranges
+ *       recounted; the two range rows scoped; the land-odds row and the helper the screens print. Each with a mutation.
  * No frozen live values: every expectation is derived from the block or from the object under test. Nothing here prints
  * or stores a manager's personal name; (f) checks the two files for the one the block carries.
  * ================================================================================================================ */
@@ -320,7 +324,7 @@ if (F && block && kit) {
       (r.target === null || Number.isFinite(r.target)) && ivOk(r.raw) && ivOk(r.cal) && r.n && Number.isInteger(r.n.weeks) && Number.isInteger(r.n.obs) && METH.includes(r.method) && VERD.includes(r.verdict) && typeof r.note === "string" && r.note.length > 20));
     ok("(f) every row carries id, game, what, metric, target, raw {v, lo, hi}, cal or null, n {weeks, obs}, method, verdict and a note (" + R.rows.length + " rows)", badShape.length === 0, badShape.map((r) => r.id).join(" · "));
     const ids = R.rows.map((r) => r.id), want = ["ep-level-all", "ep-level-gk", "ep-level-def", "ep-level-mid", "ep-level-fwd", "ep-level-fringe", "ep-slope", "ep-slope-start", "ep-top15", "ep-top-attack", "ep-armband",
-      "p-start", "p-60", "p-play", "p-cs", "match-odds", "p-big6", "p-big10", "range-random", "range-best"];
+      "p-start", "p-60", "p-play", "p-cs", "match-odds", "p-big6", "p-big10", "range-random", "range-best", "range-top", "land-odds"];
     ok("(f) every kind of row is there, each once (" + want.length + " ids)", want.every((i) => ids.filter((x) => x === i).length === 1) && new Set(ids).size === ids.length, want.filter((i) => !ids.includes(i)).join(","));
     ok("(f) window, seed, hash, maps, ledger and limits are in the contract's shape",
       R.window.from === W[0].k && R.window.to === W[W.length - 1].k && R.window.weeks === W.length && R.window.to === block.gw.lastDone && Number.isInteger(R.seed) && typeof R.hash === "string" &&
@@ -345,9 +349,10 @@ if (F && block && kit) {
     const fb = ["p-start", "p-play"].map((i) => R.rows.find((r) => r.id === i));
     ok("(f) no map is offered on the flag-blind chance of starting or of playing (fitted here a map has the wrong sign for the forecasts as issued); the fitted map is kept apart under flagBlindOnly and the note says so",
       fb.every((r) => r && r.method === "identity" && r.cal === null && R.maps[r.id].params.flagBlindOnly && /No map offered/.test(r.note)), fb.map((r) => r && r.id + ":" + r.method).join(" "));
-    const ledKeys = Object.keys(R.ledger).sort().join(",");
-    ok("(f) every note, the ledger note and every limit fit the card (at most 400 characters), and the ledger summary carries the contract's keys only (" + ledKeys + ")",
-      R.rows.every((r) => r.note.length <= 400) && R.ledger.note.length <= 400 && R.limits.every((l) => l.length <= 400) && ledKeys === "brier,coverage80,note,resolved,rows",
+    const ledKeys = Object.keys(R.ledger).sort().join(","), ledOk = (Lg) => Object.keys(Lg).sort().join(",") === "brier,coverage80,note,resolved,rows,series" && Array.isArray(Lg.series) &&
+      Lg.series.every((x) => typeof x.series === "string" && ["classic", "draft"].includes(x.game) && typeof x.say === "string" && Number.isInteger(x.logged) && Number.isInteger(x.scored) && Number.isInteger(x.weeks));
+    ok("(f) every note, the ledger note and every limit fit the card (at most 400 characters), and the ledger summary carries the contract's keys plus series, an array of per-series lines (" + ledKeys + "; " + (R.ledger.series || []).length + " series); mutation: a planted extra key is caught",
+      R.rows.every((r) => r.note.length <= 400) && R.ledger.note.length <= 400 && R.limits.every((l) => l.length <= 400) && ledOk(R.ledger) && !ledOk(Object.assign({ extra: 1 }, R.ledger)) && (R.ledger.series || []).length > 0,
       R.rows.filter((r) => r.note.length > 400).map((r) => r.id + " " + r.note.length).concat(R.limits.filter((l) => l.length > 400).map((l) => l.slice(0, 40))).join(" · "));
     const fileObj = readJson(CALJ);
     ok("(f) the committed file carries the contract's at (the block's own time, so two runs give the same bytes) and no ms",
@@ -464,11 +469,19 @@ if (F && block && kit) {
       const pre = readJson(path.join(ROOT, "data", "pre.json")), plan = readJson(path.join(ROOT, "data", "plan.json")), fc = readJson(path.join(ROOT, "data", "forecast.json"));
       const o = { data: block, plan, forecast: fc };
       const a1 = LED.append(root2, pre, o), bytes1 = fs.readFileSync(path.join(root2, "data", "forecast_ledger.json"), "utf8"), a2 = LED.append(root2, pre, o), bytes2 = fs.readFileSync(path.join(root2, "data", "forecast_ledger.json"), "utf8");
-      ok("(j) append adds today's forecasts once per (id, hash) and a second append adds none, leaving the file's bytes as they were (" + a1.added + " rows; PRE without certainty accepted)",
-        a1.added > 0 && a2.added === 0 && a2.total === a1.total && bytes1 === bytes2 && !("certainty" in pre), a1.added + " then " + a2.added);
-      const seeded = readJson(LEDJ), again = LED.rowsFrom(pre, { DATA: block, PLAN: plan, FORECAST: fc }).rows;
-      ok("(j) the committed ledger is exactly what append writes from the committed data/pre.json (" + seeded.rows.length + " rows, hash " + pre.hash + ")",
-        JSON.stringify(seeded.rows) === JSON.stringify(again) && seeded.rows.every((r) => r.hash === pre.hash && r.outcome === null && r.scoredAt === null && (Number.isFinite(r.p) || (r.range && r.range.p10 <= r.range.p50 && r.range.p50 <= r.range.p90))), seeded.rows.length + " v " + again.length);
+      const noCert = Object.assign(clone(pre), { hash: "test-nocert" }); delete noCert.certainty;
+      const root3 = path.join(tmp2, "root3"); fs.mkdirSync(path.join(root3, "data"), { recursive: true }); fs.mkdirSync(path.join(root3, "src")); fs.copyFileSync(ENGINE, path.join(root3, "src", "mc_engine.js"));
+      const a0 = LED.append(root3, noCert, o), certIn0 = LED.load(root3).rows.filter((r) => /^cert:/.test(r.id)).length;
+      ok("(j) append adds today's forecasts once per (id, hash, figure and settlement) and a second append adds none, leaving the file's bytes as they were (" + a1.added + " rows from the committed PRE, with its certainty entries); a PRE without certainty is accepted too (" + a0.added + " rows, none a certainty row)",
+        a1.added > 0 && a2.added === 0 && a2.total === a1.total && bytes1 === bytes2 && "certainty" in pre && a1.ledger.rows.some((r) => /^cert:/.test(r.id)) && a0.added > 0 && certIn0 === 0, a1.added + " then " + a2.added);
+      const seeded = readJson(LEDJ), again = LED.rowsFrom(pre, { DATA: block, PLAN: plan, FORECAST: fc, E: require(ENGINE) }).rows;
+      // append-only over publishes: every row the committed PRE gives is already in the committed ledger (by its key), no key twice,
+      // and nothing in it is settled before its week; a ledger with one of today's rows taken out is caught
+      const keysIn = (L) => new Set(L.map(LED.keyOf)), missingFrom = (L) => again.filter((r) => !keysIn(L).has(LED.keyOf(r))).length;
+      const dropped = seeded.rows.filter((r) => LED.keyOf(r) !== LED.keyOf(again[0]));
+      ok("(j) the committed ledger holds every row append writes from the committed data/pre.json (" + again.length + " of " + seeded.rows.length + " logged, hash " + pre.hash + "), each key once, nothing settled; mutation: with one of them taken out it is caught (" + missingFrom(dropped) + " missing)",
+        missingFrom(seeded.rows) === 0 && keysIn(seeded.rows).size === seeded.rows.length && missingFrom(dropped) === 1 &&
+        seeded.rows.every((r) => r.hash === pre.hash && r.outcome === null && r.scoredAt === null && (Number.isFinite(r.p) || (r.range && r.range.p10 <= r.range.p50 && r.range.p50 <= r.range.p90))), seeded.rows.length + " v " + again.length);
       const g = block.gw.next, me = block.draft.me, mt = block.draft.matches.find((m) => m.gw === g && (m.a === me || m.b === me)), opp = mt && (mt.a === me ? mt.b : mt.a), w0 = plan.plan.weeks[0];
       const P = {}; block.players.forEach((p) => { P[p.id] = p; });
       const withCert = Object.assign(clone(pre), { hash: "test-cert", certainty: { entries: {
@@ -476,7 +489,7 @@ if (F && block && kit) {
         ["c-armband-" + g]: { ok: true, game: "classic", kind: "armband", a: P[w0.cap].n, b: P[w0.vice].n, p: 0.55, basis: { weeks: [g] } },
         "c-wc-nowfh-season": { ok: true, game: "classic", kind: "wildcard", a: "now", b: "plan", p: 0.6, basis: { weeks: [g] } },
         "d-assault": { ok: false, game: "draft", p: 0.5 } } } });
-      const a3 = LED.append(root2, withCert, o), L3 = LED.load(root2), cert = L3.rows.filter((r) => /^cert:/.test(r.id));
+      const a3 = LED.append(root2, withCert, o), L3 = LED.load(root2), cert = L3.rows.filter((r) => /^cert:/.test(r.id) && r.hash === "test-cert");
       ok("(j) with PRE.certainty present, the entries that settle on points are logged (" + cert.map((r) => r.id).join(", ") + ") and the season one and the failed one are not",
         cert.length === 2 && cert.some((r) => r.id === "cert:d-h2h-" + g) && cert.some((r) => r.id === "cert:c-armband-" + g) && a3.skipped.some((s) => /c-wc-nowfh-season/.test(s)), a3.skipped.join(" · "));
       // a finished week: the block with GW g played, a win for me, the captain outscoring the vice
@@ -487,9 +500,10 @@ if (F && block && kit) {
       const at = (id, hs) => byId[id + "|" + (hs || pre.hash)];
       const due = filled.rows.filter((r) => r.resolveGw <= g), notDue = filled.rows.filter((r) => r.resolveGw > g);
       const S = LED.summarise(filled, done);
-      // one row per match (event) per publish, recounted here: a certainty entry first, then the unconditional row
-      const pick = {}; filled.rows.filter((r) => r.outcome != null && Number.isFinite(r.p)).forEach((r) => { const k = r.game + "|" + (r.event || r.id) + "|" + r.hash, pr = /^cert:/.test(r.id) ? 0 : r.cond ? 2 : 1;
-        if (pr < 2 && (!pick[k] || pr < pick[k].pr)) pick[k] = { pr, r }; });
+      // one row per match (event) per publish in each series (the row's kind), recounted here: the unconditional row first, the latest
+      // republish of it; the raw win chance and the certainty entry for one match are two series, each scored
+      const pick = {}; filled.rows.filter((r) => r.outcome != null && Number.isFinite(r.p)).forEach((r) => { const k = r.game + "|" + (r.event || r.id) + "|" + r.hash + "|" + r.kind, pr = r.cond ? 2 : 1;
+        if (pr < 2 && (!pick[k] || pr < pick[k].pr || (pr === pick[k].pr && String(r.at) > String(pick[k].r.at)))) pick[k] = { pr, r }; });
       const brierOf = (g) => { const L = Object.values(pick).filter((x) => x.r.game === g).map((x) => x.r); return L.length ? L.reduce((s, r) => s + (r.p - r.outcome) * (r.p - r.outcome), 0) / L.length : null; };
       const mineD = brierOf("draft"), mineC = brierOf("classic"), P2 = filled.rows.filter((r) => r.outcome != null && Number.isFinite(r.p)), pooled = P2.reduce((s, r) => s + (r.p - r.outcome) * (r.p - r.outcome), 0) / P2.length;
       ok("(j) scoring a finished week fills its outcomes from the block — the head-to-heads " + (at("h2h-" + g) || {}).outcome + ", the certainty pair " + (at("cert:d-h2h-" + g, "test-cert") || {}).outcome + ", the armband " + (at("cert:c-armband-" + g, "test-cert") || {}).outcome +
@@ -498,13 +512,13 @@ if (F && block && kit) {
         due.every((r) => r.outcome != null && r.scoredAt === done.asOf) && notDue.every((r) => r.outcome === null) && S.resolved === due.length,
         JSON.stringify(S));
       const nD = Object.values(pick).filter((x) => x.r.game === "draft").length;
-      ok("(j) one row per match per publish is scored: " + P2.filter((r) => r.game === "draft").length + " settled Draft chances on " + nD + " matches-and-publishes give " + S.byGame.draft.chances + " scored; Draft Brier " + (S.byGame.draft.brier) + " and Classic " + S.byGame.classic.brier +
+      ok("(j) one row per match per publish in each series is scored: " + P2.filter((r) => r.game === "draft").length + " settled Draft chances on " + nD + " matches-and-publishes give " + S.byGame.draft.chances + " scored; Draft Brier " + (S.byGame.draft.brier) + " and Classic " + S.byGame.classic.brier +
         " recounted here; with both games settled the top-level Brier is null and the note keeps them apart (pooled, every row once, it would read " + pooled.toFixed(4) + ")",
         S.byGame.draft.chances === nD && Math.abs(S.byGame.draft.brier - mineD) < 1e-6 && Math.abs(S.byGame.classic.brier - mineC) < 1e-6 && S.brier === null && S.logLoss === null && /never pooled/.test(S.note) && S.note.length <= 400 &&
         Math.abs(pooled - mineD) > 1e-6, JSON.stringify(S.byGame));
       let pool = null, perr = ""; try { const src = fs.readFileSync(LEDP, "utf8"), anchor = "const both = (k) => byGame.classic[k] && byGame.draft[k]"; if (src.split(anchor).length !== 2) throw new Error("anchor not found once");
         const f = path.join(tmp2, "score_ledger_pooled.cjs"); fs.writeFileSync(f, src.split(anchor).join("const both = (k) => false")); pool = require(f); } catch (e) { perr = e.message; }
-      const PS = pool && pool.summarise(filled, done);
+      const PS = pool && pool.summarise(filled, done, { minWeeks: 0 });
       ok("(j) mutation: a copy that lets one game's figure stand for both when both are settled is caught (it reports Brier " + (PS && PS.brier) + " where the rule says null)", !!PS && PS.brier !== null, perr);
       // the roster a conditional row assumes: met only when it is the fifteen fielded
       const asIsRow = filled.rows.find((r) => r.id === "assault-h2h-" + g + "-now" && r.hash === pre.hash), fielded = clone(done);
@@ -534,6 +548,97 @@ if (F && block && kit) {
       const fixed = clone(pre); fixed.h2h.win = Math.round((pre.h2h.win - 0.05) * 1e4) / 1e4; const before = LED.load(root2).rows.length, a5 = LED.append(root2, fixed, o), a6 = LED.append(root2, fixed, o);
       ok("(j) a republish with the same input hash but a changed figure is logged once (" + a5.added + " row), and repeating it adds none", a5.added === 1 && a6.added === 0 && LED.load(root2).rows.length === before + 1, a5.added + " then " + a6.added);
     }
+
+    /* (k) the conformance fixes of 30 Nov 2026: voided claims, the armband on two sides, December logged raw and calibrated,
+       the summary per series and horizon, pRaw beside p, the top-rated elevens' ranges and the land-odds row */
+    {
+      const pre = readJson(path.join(ROOT, "data", "pre.json")), plan = readJson(path.join(ROOT, "data", "plan.json")), fc = readJson(path.join(ROOT, "data", "forecast.json"));
+      const ctx = { DATA: block, PLAN: plan, FORECAST: fc, E: require(ENGINE) }, rows0 = LED.rowsFrom(pre, ctx).rows, g = block.gw.next, me = block.draft.me;
+      const mutLed = (anchor, to, tag) => { const src = fs.readFileSync(LEDP, "utf8"); if (src.split(anchor).length !== 2) throw new Error("anchor not found once: " + anchor.slice(0, 50));
+        const f = path.join(tmp2, "score_ledger_" + tag + ".cjs"); fs.writeFileSync(f, src.split(anchor).join(to)); return require(f); };
+
+      // (k1) a claim never lodged, or lodged with another drop or at another place, is void, not a miss
+      const A = 9001, B = 9002, X = 9003, Y = 9004, Z = 9005;
+      const landRow = () => ({ id: "land-t", at: "2026-12-01T00:00:00Z", hash: "t", game: "draft", kind: "waiver-land", event: "land-t", cond: null, resolveGw: g, p: 0.8, ref: 0.75, outcome: null, scoredAt: null, resolve: { type: "land", gw: g, add: A, drop: B, order: 2, me } });
+      const tx = (list) => { const d = clone(block); d.gw.lastDone = g; d.asOf = "2026-12-08T00:00:00Z"; d.draft.tx = list.map(([i, o2, ok2]) => ({ at: "x", gw: g, who: me, in: i, out: o2, kind: "w", ok: ok2 })); return d; };
+      const cases = [["none", tx([[X, Y, true]])], ["other drop", tx([[X, Y, false], [A, Z, true]])], ["other place", tx([[A, B, true], [X, Y, false]])], ["landed", tx([[X, Y, false], [A, B, true]])], ["lost", tx([[X, Y, true], [A, B, false]])]];
+      const settleAll = (M) => cases.map(([name, d]) => { const L = M.fill({ v: 1, rows: [landRow()] }, d), r = L.rows[0]; return { name, outcome: r.outcome, void: r.void || null, S: M.summarise(L, d) }; });
+      const voidOk = (res) => res[0].void === "claim_not_lodged" && res[0].outcome === null && res[1].void === "claim_order_changed" && res[2].void === "claim_order_changed" && res[3].outcome === 1 && res[4].outcome === 0 && !res[3].void &&
+        res.slice(0, 3).every((x) => x.S.voided === 1 && x.S.resolved === 0 && x.S.scored === 0 && !/past their week/.test(x.S.note) && /void/.test(x.S.note));
+      const v0 = settleAll(LED);
+      ok("(k) a land-odds row settles 1 or 0 only on the claim lodged as the sheet wrote it; not lodged, another drop or another place is void (counted apart, not waiting, not lapsed, never scored): " + v0.map((x) => x.name + " " + (x.void || x.outcome)).join(", "), voidOk(v0));
+      let vm = null; try { vm = settleAll(mutLed('const hits = tx.filter((t) => t.in === R.add); if (!hits.length) return { void: "claim_not_lodged" };', "const hits = tx.filter((t) => t.in === R.add); if (!hits.length) return 0;", "lodged")); } catch (e) { vm = null; }
+      ok("(k) mutation: a copy that scores an unlodged claim as a miss is caught", !!vm && !voidOk(vm));
+      { const p2 = clone(pre), d2 = clone(block), line = (p2.claims.sheet || [])[0]; d2.draft.waiversProcessed = false;
+        const got = line ? (p2.claims.land = { [line.add]: 0.8 }, LED.rowsFrom(p2, Object.assign({}, ctx, { DATA: d2 })).rows.find((r) => r.kind === "waiver-land")) : null;
+        ok("(k) a land row written before a run carries the sheet's drop and line number to settle by, and a flat three in four as its reference", !!got && got.resolve.drop === line.drop && got.resolve.order === 1 && got.ref === 0.75, got ? JSON.stringify(got.resolve) : "no sheet line"); }
+
+      // (k2) the armband row compares the two sides: the plan's week with the armband one way and the other
+      const w0 = plan.plan.weeks[0], arm = (rows) => rows.find((r) => r.id === "cert:c-armband-" + w0.gw);
+      const capOut = clone(block); capOut.gw.lastDone = w0.gw; capOut.asOf = "2026-12-08T00:00:00Z"; { const vp = capOut.players.find((p) => p.id === w0.vice); vp.h = vp.h || {}; vp.h[w0.gw] = [90, 5, 0, 0, 0, 1, 0, 0, 0, 0]; }
+      const armOutcome = (rows) => { const r = arm(rows); if (!r) return null; const L = LED.fill({ v: 1, rows: [clone(r)] }, capOut); return L.rows[0].outcome; };
+      const ar = arm(rows0);
+      ok("(k) the armband row settles on the two sides (" + (ar && ar.resolve.type) + "), the armband swapped and nothing else; a captain who does not play passes it on and the two tie (" + armOutcome(rows0) + ")",
+        !!ar && ar.resolve.type === "sides" && (() => { const s2 = ar.resolve.weeks[w0.gw]; return s2 && s2.a.c === s2.b.v && s2.a.v === s2.b.c && JSON.stringify(s2.a.xi) === JSON.stringify(s2.b.xi); })() && armOutcome(rows0) === 0.5);
+      let am = null; try { am = mutLed('row({ type: "sides", weeks: { [g]: { a, b } } }, "Classic GW" + g + ": the plan\'s side with "', 'row({ type: "players", gw: g, a: w.cap, b: w.vice }, "Classic GW" + g + ": the plan\'s side with "', "arm"); } catch (e) { am = null; }
+      ok("(k) mutation: a copy that settles the armband on the two players' points scores that tie as a loss and is caught (" + (am ? armOutcome(am.rowsFrom(pre, ctx).rows) : "no copy") + ")", !!am && armOutcome(am.rowsFrom(pre, ctx).rows) === 0);
+
+      // (k3) December: raw and calibrated first-place chances, rivals held and with their chips, logged to wait for the month's table
+      const DEC = pre.december, dec = rows0.filter((r) => /^december-first:/.test(r.kind));
+      const decOk = (rows) => !!DEC && DEC.ok && rows.length === DEC.leagues.length * 4 && DEC.leagues.every((L) => ["held", "chips"].every((v) => {
+        const raw = rows.find((r) => r.id === "dec-first-" + DEC.month.id + "-" + L.id + "-" + v + "-raw"), cal = rows.find((r) => r.id === "dec-first-" + DEC.month.id + "-" + L.id + "-" + v + "-cal");
+        return raw && cal && raw.p === L[v].first && cal.p === L[v].firstCal.p && raw.event === cal.event && raw.kind !== cal.kind && raw.resolveGw === DEC.month.stop &&
+          raw.resolve.type === "classic-league-month" && raw.resolve.id === L.id && raw.resolve.from === DEC.month.start && raw.resolve.to === DEC.month.stop && Math.abs(raw.ref - 1 / (L.rivals + 1)) < 1e-6; }));
+      const monthEnd = clone(block); monthEnd.gw.lastDone = DEC ? DEC.month.stop : 18;
+      const L0 = DEC && DEC.leagues[0], one = dec.filter((r) => L0 && r.resolve.id === L0.id), waitOut = LED.fill({ v: 1, rows: clone(one) }, monthEnd).rows.map((r) => r.outcome);
+      const withTable = clone(monthEnd); if (L0) { const bl = withTable.classic.leagues.find((x) => x.id === L0.id); if (bl) bl.month = { from: DEC.month.start, to: DEC.month.stop, rank: 1 }; }
+      const tableOut = LED.fill({ v: 1, rows: clone(one) }, withTable).rows.map((r) => r.outcome);
+      ok("(k) December's first-place chances are logged before the month, raw and calibrated as separate rows in separate series for both rival cases (" + dec.length + " rows), each waiting for the league's month table: none settles without it, all settle 1 when it says first",
+        decOk(dec) && waitOut.every((x) => x === null) && tableOut.length === 4 && tableOut.every((x) => x === 1), dec.length + " rows · " + waitOut.join(",") + " · " + tableOut.join(","));
+      let dm = null; try { dm = mutLed('if (DEC && DEC.ok && DEC.game === "classic"', 'if (false && DEC && DEC.ok && DEC.game === "classic"', "dec"); } catch (e) { dm = null; }
+      ok("(k) mutation: a copy that skips December again is caught", !!dm && !decOk(dm.rowsFrom(pre, ctx).rows.filter((r) => /^december-first:/.test(r.kind))));
+
+      // (k4) pRaw beside p on every certainty row
+      const certRows = rows0.filter((r) => /^cert:/.test(r.id)), praw = (rows) => rows.length > 0 && rows.every((r) => { const e = pre.certainty.entries[r.id.slice(5)]; return e && r.pRaw === e.pRaw && r.p === e.p; });
+      ok("(k) every certainty row stores the bare-draws chance (pRaw) beside the calibrated one, so the two are scored on the same events (" + certRows.length + " rows)", praw(certRows));
+      let pm = null; try { pm = mutLed("Number.isFinite(e.pRaw) ? { pRaw: e.pRaw } : {}", "{}", "praw"); } catch (e) { pm = null; }
+      ok("(k) mutation: a copy that drops pRaw is caught", !!pm && !praw(pm.rowsFrom(pre, ctx).rows.filter((r) => /^cert:/.test(r.id))));
+
+      // (k5) the summary per series and horizon: a synthetic ledger of nine weeks in two series on the same events and three weeks in a third
+      const syn = []; let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+      for (let w = 1; w <= 9; w++) { const y = rnd() < 0.6 ? 1 : 0, p = 0.55 + 0.3 * rnd();
+        syn.push({ id: "cert:t" + w, at: "2026-01-01T00:00:00Z", hash: "s", game: "draft", kind: "certainty:h2h", event: "e" + w, cond: null, resolveGw: w, made: w, p, pRaw: Math.min(0.99, p + 0.1), outcome: y, resolve: {} });
+        syn.push({ id: "h2h-" + w, at: "2026-01-01T00:00:00Z", hash: "s", game: "draft", kind: "h2h-win", event: "e" + w, cond: null, resolveGw: w, made: w, p: Math.min(0.99, p + 0.1), outcome: y, resolve: {} }); }
+      for (let w = 1; w <= 3; w++) syn.push({ id: "land-" + w, at: "2026-01-01T00:00:00Z", hash: "s", game: "draft", kind: "waiver-land", event: "l" + w, cond: null, resolveGw: w, made: w, p: 0.9, ref: 0.75, outcome: 1, resolve: {} });
+      const Dsyn = { gw: { lastDone: 20, events: [] }, draft: { entries: [] } };
+      const sumOk = (M) => { const S2 = M.summarise({ v: 1, rows: syn }, Dsyn), c = S2.series.find((x) => x.series === "certainty:h2h"), hw = S2.series.find((x) => x.series === "h2h-win"), ld = S2.series.find((x) => x.series === "waiver-land");
+        const cr = syn.filter((r) => r.kind === "certainty:h2h"), br = (L, k) => L.reduce((a, r) => a + (r[k] - r.outcome) * (r[k] - r.outcome), 0) / L.length;
+        const jk = (() => { const v = cr.map((r) => br(cr.filter((x) => x !== r), "p")), m = v.reduce((a, x) => a + x, 0) / v.length; return Math.sqrt((v.length - 1) / v.length * v.reduce((a, x) => a + (x - m) * (x - m), 0)); })();
+        return !!c && !!hw && !!ld && c.horizon === 0 && c.scored === 9 && hw.scored === 9 && c.weeks === 9 && Math.abs(c.brier - br(cr, "p")) < 1e-6 && Math.abs(c.brierRaw - br(cr, "pRaw")) < 1e-6 && Math.abs(c.refBrier - 0.25) < 1e-6 && c.reference === 0.5 &&
+          Math.abs(c.se - jk) < 1e-6 && ld.brier === null && ld.say === "too few to say" && ld.reference === 0.75 && ld.weeks === 3 && S2.series.every((x) => x.brier === null || x.weeks >= 8) && !/Brier \d/.test(S2.note); };
+      ok("(k) the summary scores each series and horizon apart: nine weeks of a certainty series give its Brier, its raw Brier on the same events, a coin's 0.25 and a week-jackknife SE, all recounted here; the raw win chances on the same matches are their own series; three weeks say \"too few to say\" with no figure; the note carries no pooled Brier", sumOk(LED));
+      let gm = null; try { gm = mutLed("enough = weeks >= minWeeks && R.length > 0", "enough = R.length > 0", "gate"); } catch (e) { gm = null; }
+      ok("(k) mutation: a copy without the eight-week rule prints a figure on three weeks and is caught", !!gm && !sumOk(gm));
+
+      // (k6) the scorecard: top-rated elevens, the scope of the two range rows, the limits, and the land-odds row and helper
+      const top = R.rows.find((r) => r.id === "range-top"), sp = (t) => (t.pe > t.pl ? Math.max(0, Math.min(t.pe, 0.9) - Math.max(t.pl, 0.1)) / (t.pe - t.pl) : (t.pl >= 0.1 && t.pl <= 0.9 ? 1 : 0));
+      const recount = (Wk) => { let n = 0, s2 = 0; Wk.forEach((wk) => ((wk.sim && wk.sim.top) || []).forEach((t) => { n++; s2 += sp(t); })); return n ? s2 / n : NaN; };
+      ok("(k) range-top: the top-EP eleven and best elevens of half the pool each week, raw 80% coverage recounted here " + recount(W).toFixed(4) + " against " + (top && top.raw.v) + ", no map and no corrected figure, the widened coverages and the scope reported",
+        !!top && Math.abs(recount(W) - top.raw.v) < 6e-5 && top.method === "identity" && top.cal === null && /spread factor/.test(top.note) && /conformal/.test(top.note) && /do not widen/.test(R.maps["range-top"].params.scope) && R.maps["range-top"].params.topEp === W.length);
+      let tm = null; try { const src = fs.readFileSync(CALP, "utf8"), an = "raw = bootstrap(per, (s) => s[2] / s[0]), level"; if (src.split(an).length !== 2) throw new Error("anchor");
+        const f = path.join(tmp2, "calibration_topwide.cjs"); fs.writeFileSync(f, src.split(an).join("raw = bootstrap(per, (s) => s[5] / s[0]), level")); tm = require(f); } catch (e) { tm = null; }
+      const small2 = { root: ROOT, weeks: W.slice(-4).map((w) => w.k), nsim: 300, nrand: 20, nbest: 10, nhalf: 10, keep: true };
+      const tr = tm && tm.build(small2), ttop = tr && tr.rows.find((r) => r.id === "range-top");
+      ok("(k) mutation: a copy that reports the widened ranges as the plain ones for top-rated elevens is caught by the recount", !!ttop && Math.abs(recount(tr._debug.weeks) - ttop.raw.v) > 1e-3);
+      const scoped = ["range-random", "range-best"].every((i) => /^Unselected and lightly optimised elevens only/.test(R.rows.find((r) => r.id === i).note) && /not the plan's own eleven/.test(R.maps[i].params.scope));
+      const lim = R.limits.some((l) => /^Do not apply these ranges to the plan's own eleven or a wildcard eleven/.test(l)) && R.limits.some((l) => /land odds have shown no skill on 16 lodged claims/.test(l));
+      ok("(k) the two range rows are scoped to unselected and lightly optimised elevens, and the limits say not to widen the plan's own or a wildcard eleven and that land odds have shown no skill", scoped && lim);
+      const lr = R.rows.find((r) => r.id === "land-odds"), lm = R.maps["land-odds"];
+      ok("(k) land-odds: a Draft row, too few to say, with the flat rate and its interval on 16 claims; maps[\"land-odds\"] carries the helper the screens print (about 3 in 4, never 100%) and its provenance as an outside replay",
+        !!lr && lr.game === "draft" && lr.method === "none" && lr.cal === null && lr.raw.v === 0.75 && lr.raw.lo === 0.51 && lr.raw.hi === 0.9 && lr.n.obs === 16 && /^Too few to say/.test(lr.note) &&
+        !!lm && lm.method === "none" && lm.params.flat === 0.75 && lm.params.lo === 0.51 && lm.params.hi === 0.9 && lm.params.n === 16 && lm.params.certainByRule === "first in the order and first on the list" && /never 100%/.test(lm.params.print) && lm.fittedOn.outside === true);
+    }
+
     try { fs.rmSync(tmp2, { recursive: true, force: true }); } catch (e) { /* leave it */ }
   }
 }

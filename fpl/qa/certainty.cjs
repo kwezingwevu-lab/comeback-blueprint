@@ -24,6 +24,10 @@
  *   14 the draws point the way the expected points do (a against b, not b against a)
  *   15 the armband follows C1 unless the manager fixed the week himself
  *   16 a chance within sampling error of a line is drawn again at four times the draws, and says so if still close
+ *   17 the edge shrink follows the decision's class (given: a head-to-head; searched: everything chosen by a search), a class
+ *      the constants lack is refused, and the head-to-head names the raw figure published for the same match
+ *   18 December's first-place chances carry a calibrated twin (spread widened by k, the plan's level averaged over its
+ *      stated judgment) that reduces to the drawn figure with no widening at face value and falls with a lower level
  * Plus the contract: PRE.certainty's shape, the entries the block must carry (when their data exists), the flags,
  * the c1Arm copy byte-equal to src/ui.jsx's, and the constants file's drift from its first fit.
  */
@@ -375,6 +379,75 @@ const APPROX = ["bench-weight-0", "bestXI-sides", "normal-rest", "beta-extrapola
   // the shipped constants are the script's refit; each stays within 1.5 of its own SE of the first fit it is kept beside
   const se = isObj(F.se) ? F.se : {}, ff = isObj(F.firstFit) ? F.firstFit : {}, keys = Object.keys(se), drift = keys.filter((k) => !(Math.abs(F.constants[k] - ff[k]) <= 1.5 * se[k]));
   ok("data/certainty_cal.json: every refit constant with an SE is within 1.5 SE of the first fit (" + keys.length + ": " + keys.join(", ") + ")", keys.length >= 8 && drift.length === 0, drift.map((k) => k + " " + F.constants[k] + " v " + ff[k] + " (SE " + se[k] + ")").join("; "));
+}
+
+/* ───────── 17 the edge shrink by class (conformance of 30 Nov 2026, finding 2) ───────── */
+// a "given" decision is shrunk by the given class's slope, a "searched" one by the searched class's, each read from the
+// constants file; the shift is (beta_class - 1) x c on the suite's own armband case, so the two classes move the mean apart
+const SH = K.shrink || {};
+const shiftFor = (Cm, cls) => { const r = (function () { const D = new Float64Array(N), w = Cm.weights(Scap, S), ep = {}, nf = {}, team = {}; let epDiff = 0;
+  const f = Cm.simFamily(E, next, [Scap, S], N, Cm.seedFor(next, 171)); if (!f.ok) return f; for (let i = 0; i < N; i++) D[i] = f.scores[0][i] - f.scores[1][i];
+  Object.keys(w).forEach((id) => { ep[id] = E.ep(P[id], next); nf[id] = E.fx(P[id].t, next).length; team[id] = P[id].t; epDiff += w[id] * ep[id]; });
+  let s = 0, c = 0; Object.keys(P).forEach((id) => { const e = E.ep(P[id], next); if (e >= K.poolMin) { s += e; c++; } });
+  return Cm.compare({ D, weeks: [{ h: 0, w, ep, nf, team, mbar: s / c }], cal: K, epDiff, shrink: cls }); })(); return r.ok ? r.mean - r.meanSim : NaN; };
+const prop17 = (Cm) => { const x = armExpect(), cc = x.shift / (Math.max(K.betaFloor, K.beta0) - 1);           // c, from the searched case built in 12
+  const g = shiftFor(Cm, "given"), s = shiftFor(Cm, "searched");
+  return isObj(SH.given) && isObj(SH.searched) && Math.abs(g - (SH.given.beta0 - 1) * cc) < 1e-9 && Math.abs(s - (SH.searched.beta0 - 1) * cc) < 1e-9 && Math.abs(g - s) > 1e-6; };
+ok("17 the edge shrink follows the decision's class: given " + (SH.given && SH.given.beta0) + ", searched " + (SH.searched && SH.searched.beta0) + " (shifts " + safe(() => shiftFor(C, "given").toFixed(4)) + " and " + safe(() => shiftFor(C, "searched").toFixed(4)) + ")", prop17(C));
+bites("the class ignored (every decision shrunk by the top-level fit)", () => prop17(mutant("src/mc_certainty.js", "const SK = shrinkOf(cal, cls); if (!SK)", "const SK = shrinkOf(cal, null); if (!SK)")));
+const prop17b = (Cm) => { const K2 = JSON.parse(JSON.stringify(K)); delete K2.shrink.given; const r = Cm.compare({ D: [1, 2, 3], weeks: [], cal: K2, shrink: "given" }), q = Cm.compare({ D: [1, 2, 3], weeks: [], cal: K, shrink: "drafted" });
+  return !!r && r.ok === false && /given/.test(r.why) && !!q && q.ok === false; };
+ok("17 a class the constants do not carry, or a class that does not exist, is refused, never filled in from the other class", prop17b(C));
+bites("a missing class filled in from the top-level fit", () => prop17b(mutant("src/mc_certainty.js", "if (!S || !SHRINK_KEYS.every((k) => fin(S[k]))) return null;", "if (!S || !SHRINK_KEYS.every((k) => fin(S[k]))) return shrinkOf(cal, null);")));
+const prop17c = (R) => { const es = Object.keys(R.entries).filter((id) => R.entries[id].ok);
+  return es.length > 0 && es.every((id) => { const e = R.entries[id], b = e.basis.shrink, want = /^d-h2h-/.test(id) ? "given" : "searched", S2 = SH[want];
+    return b && b.class === want && Math.abs(b.beta - Math.max(S2.betaFloor, S2.beta0 + S2.betaSlope * b.h)) < 6e-4 && e.basis.limits.some((x) => x.indexOf("the " + want + " class's fit") >= 0); }); };
+ok("17 the stage: every head-to-head takes the given class, every move, wildcard path, armband and claim the searched class, and each entry's basis names its class and its shrink", prop17c(R1),
+  Object.keys(R1.entries).filter((id) => R1.entries[id].ok).map((id) => id + ":" + (R1.entries[id].basis.shrink || {}).class).slice(0, 6).join(" "));
+bites("a head-to-head passed as a searched choice", () => prop17c(mutant("pipeline/certainty.cjs", 'approx: ["bestXI-sides"], shrink: "given",', 'approx: ["bestXI-sides"], shrink: "searched",').build({ root: ROOT, n: 1000 })));
+{ const h = R1.entries["d-h2h-" + next], H = PRE.h2h;
+  const raw = (R) => { const e = R.entries["d-h2h-" + next]; return !!e && e.ok && !!e.basis.raw && e.basis.raw.p === H.win && e.basis.limits.some((x) => /bare simulation/.test(x)); };
+  if (H && H.game === "draft" && H.gw === next && PRE.hash === PLAN.hash) {
+    ok("17 the head-to-head entry names the bare win chance published for the same match (PRE.h2h.win " + H.win + ") as raw, beside its own " + (h && h.p), raw(R1));
+    bites("the raw figure left unnamed", () => raw(mutant("pipeline/certainty.cjs", 'basis: HH ? { raw: { source: "PRE.h2h.win"', 'basis: false ? { raw: { source: "PRE.h2h.win"').build({ root: ROOT, n: 1000 })));
+  } else ok("17 PRE.h2h is not this week's match on this plan's data, so there is no raw twin to name", true);
+}
+{ const F = CALF, bad = [];
+  ["searched", "given"].forEach((c) => { const k = F.constants.shrink && F.constants.shrink[c], d = F.shrink && F.shrink[c];
+    if (!isObj(k) || !["beta0", "betaSlope", "betaFloor", "seBeta0", "seBetaSlope"].every((x) => typeof k[x] === "number" && isFinite(k[x]))) bad.push("constants.shrink." + c);
+    if (!isObj(d) || typeof d.what !== "string" || typeof d.fittedOn !== "string" || !(d.se > 0)) bad.push("shrink." + c); });
+  if (F.constants.shrink && F.constants.shrink.searched && F.constants.shrink.searched.beta0 !== F.constants.beta0) bad.push("searched is not the top-level fit");
+  const g = F.shrink && F.shrink.given;
+  if (!g || !(g.pairs > 0) || !isObj(g.outside) || !/outside measurement/.test(g.outside.source) || !Array.isArray(g.outside.ci95)) bad.push("given's pairs or its outside measurement");
+  ok("data/certainty_cal.json carries both shrink classes with their SEs and samples, the given class fitted here on " + (g && g.pairs) + " eleven-level pairs and the outside measurement kept apart, labelled as one", bad.length === 0, bad.join(", "));
+}
+
+/* ───────── 18 December's calibrated first-place chances (conformance of 30 Nov 2026, the blocker) ───────── */
+{
+  const DEC = require(path.join(ROOT, "pipeline", "december.cjs")), LIVE = read("data/live.json");
+  const run = (Dm, o) => Dm.decemberRace(E, MC, PLAN, LIVE, Object.assign({ draws: 600 }, o || {}));
+  const r0 = run(DEC);
+  const shape = (R) => R.ok && R.leagues.length > 0 && R.leagues.every((L) => ["held", "chips"].every((v) => { const S2 = L[v], c = S2 && S2.firstCal;
+    return c && [c.p, c.lo, c.hi].every((x) => typeof x === "number" && x >= 0 && x <= 1) && c.lo <= c.hi && c.n === DEC.LEVEL_GRID && typeof c.note === "string" && /judgment/.test(c.note) && /every 4% of level/.test(c.note) && c.k === K.k; }));
+  ok("18 every league, held and with the rivals' chips, carries firstCal {p, lo, hi, n, note} beside its raw first, with the measured spread factor (k " + K.k + ") and the level judgment named", shape(r0));
+  // with no widening (k 1) and the level held at face value (f exactly 1) the calibrated figure is the drawn one; the shared
+  // ties of whole-number totals may split differently by rounding, so within a hundredth
+  const id = run(DEC, { k: 1, prior: { mean: 1, sd: 0, lo: 1, hi: 1 } });
+  const idOk = (R) => R.ok && R.leagues.every((L) => ["held", "chips"].every((v) => Math.abs(L[v].firstCal.p - L[v].first) <= 0.01 && L[v].firstCal.lo === L[v].firstCal.hi));
+  ok("18 with no widening and the level at face value the calibrated chance is the drawn one in every league (" + id.leagues.map((L) => L.held.first + "/" + L.held.firstCal.p).join(", ") + ")", idOk(id));
+  bites("the rivals' chips and transfers left out of the calibrated race", () => idOk(mutant("pipeline/december.cjs", "const v = m + K * (a[i] - m) + sh;", "const v = m + K * (a[i] - m);").decemberRace(E, MC, PLAN, LIVE, { draws: 600, k: 1, prior: { mean: 1, sd: 0, lo: 1, hi: 1 } })));
+  const wide = run(DEC, { k: 1, prior: { mean: 1, sd: 0, lo: 1, hi: 1 } }), wk = run(DEC, { k: K.k, prior: { mean: 1, sd: 0, lo: 1, hi: 1 } });
+  ok("18 the spread factor moves the chance on its own (level at face value: k 1 against k " + K.k + ": " + wide.leagues.map((L, i) => L.held.firstCal.p + "/" + wk.leagues[i].held.firstCal.p).join(", ") + ")", wide.leagues.some((L, i) => L.held.firstCal.p !== wk.leagues[i].held.firstCal.p));
+  // the level matters: a lower judgment of the plan's level lowers every first-place chance, and 4% of level moves it
+  const lower = run(DEC, { prior: { mean: 0.86, sd: 0.07, lo: 0.65, hi: 1.07 } });
+  const lvl = (A, B) => A.leagues.every((L, i) => B.leagues[i].held.firstCal.p <= L.held.firstCal.p && B.leagues[i].chips.firstCal.p <= L.chips.firstCal.p) && A.leagues.some((L, i) => B.leagues[i].held.firstCal.p < L.held.firstCal.p) && A.leagues.every((L) => L.held.firstCal.per4 >= 0);
+  ok("18 a lower judgment of the plan's level lowers every league's calibrated chance (0.93 to 0.86: " + r0.leagues.map((L, i) => L.held.firstCal.p + "→" + lower.leagues[i].held.firstCal.p).join(", ") + ")", lvl(r0, lower));
+  bites("the plan's level never applied", () => { const Dm = mutant("pipeline/december.cjs", "const lvl = myBank + f * (myMean - myBank);", "const lvl = myBank + 1 * (myMean - myBank);"); return lvl(run(Dm), run(Dm, { prior: { mean: 0.86, sd: 0.07, lo: 0.65, hi: 1.07 } })); });
+  // the block's own figures are a fresh run's: precompute folds exactly what decemberRace writes, raw beside calibrated
+  const fresh = DEC.decemberRace(E, MC, PLAN, LIVE), pd = PRE.december;
+  ok("18 data/pre.json's December block is a fresh run's, field for field (raw first and firstCal side by side, " + (pd && pd.leagues ? pd.leagues.length : 0) + " leagues)", PRE.hash === PLAN.hash && JSON.stringify(fresh) === JSON.stringify(pd));
+  const D2 = (MC.draft && MC.draft.matches) ? pd && pd.draft : null;
+  ok("18 the Draft December block publishes per-match win chances only, no month first-place figure, so there is no Draft figure of the same kind to correct", !!D2 && !("first" in D2) && Array.isArray(D2.matches) && D2.matches.every((m) => !("first" in m)));
 }
 
 finish();

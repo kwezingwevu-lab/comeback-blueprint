@@ -1,5 +1,5 @@
 {
- "at": "2026-11-30T21:06:01.382Z",
+ "at": "2026-11-30T21:41:02.904Z",
  "hash": "ba0c3bec2d496d1a",
  "claims": {
   "game": "draft",
@@ -1011,6 +1011,21 @@
     "unknownPlayers": 0,
     "held": {
      "first": 0.694,
+     "firstCal": {
+      "p": 0.342,
+      "lo": 0.044,
+      "hi": 0.711,
+      "n": 101,
+      "per4": 17,
+      "k": 1.173,
+      "prior": {
+       "mean": 0.93,
+       "sd": 0.07,
+       "lo": 0.72,
+       "hi": 1.14
+      },
+      "note": "The plan's level is a judgment, not a fit: between its record (about 0.86 of expected points) and 1, taken as 0.93 give or take 0.07, with every side's spread widened by 1.173; every 4% of level moves this chance about 17 points."
+     },
      "rankMedian": 1,
      "rankP10": 1,
      "rankP90": 3,
@@ -1052,6 +1067,21 @@
     },
     "chips": {
      "first": 0.472,
+     "firstCal": {
+      "p": 0.209,
+      "lo": 0.012,
+      "hi": 0.518,
+      "n": 101,
+      "per4": 12,
+      "k": 1.173,
+      "prior": {
+       "mean": 0.93,
+       "sd": 0.07,
+       "lo": 0.72,
+       "hi": 1.14
+      },
+      "note": "The plan's level is a judgment, not a fit: between its record (about 0.86 of expected points) and 1, taken as 0.93 give or take 0.07, with every side's spread widened by 1.173; every 4% of level moves this chance about 12 points."
+     },
      "rankMedian": 2,
      "rankP10": 1,
      "rankP90": 5,
@@ -1164,6 +1194,21 @@
     "unknownPlayers": 0,
     "held": {
      "first": 0.725,
+     "firstCal": {
+      "p": 0.346,
+      "lo": 0.048,
+      "hi": 0.713,
+      "n": 101,
+      "per4": 17,
+      "k": 1.173,
+      "prior": {
+       "mean": 0.93,
+       "sd": 0.07,
+       "lo": 0.72,
+       "hi": 1.14
+      },
+      "note": "The plan's level is a judgment, not a fit: between its record (about 0.86 of expected points) and 1, taken as 0.93 give or take 0.07, with every side's spread widened by 1.173; every 4% of level moves this chance about 17 points."
+     },
      "rankMedian": 1,
      "rankP10": 1,
      "rankP90": 3,
@@ -1211,6 +1256,21 @@
     },
     "chips": {
      "first": 0.268,
+     "firstCal": {
+      "p": 0.12,
+      "lo": 0.005,
+      "hi": 0.322,
+      "n": 101,
+      "per4": 6,
+      "k": 1.173,
+      "prior": {
+       "mean": 0.93,
+       "sd": 0.07,
+       "lo": 0.72,
+       "hi": 1.14
+      },
+      "note": "The plan's level is a judgment, not a fit: between its record (about 0.86 of expected points) and 1, taken as 0.93 give or take 0.07, with every side's spread widened by 1.173; every 4% of level moves this chance about 6 points."
+     },
      "rankMedian": 3,
      "rankP10": 1,
      "rankP90": 6,
@@ -1315,6 +1375,21 @@
     "unknownPlayers": 0,
     "held": {
      "first": 0.619,
+     "firstCal": {
+      "p": 0.279,
+      "lo": 0.033,
+      "hi": 0.62,
+      "n": 101,
+      "per4": 16,
+      "k": 1.173,
+      "prior": {
+       "mean": 0.93,
+       "sd": 0.07,
+       "lo": 0.72,
+       "hi": 1.14
+      },
+      "note": "The plan's level is a judgment, not a fit: between its record (about 0.86 of expected points) and 1, taken as 0.93 give or take 0.07, with every side's spread widened by 1.173; every 4% of level moves this chance about 16 points."
+     },
      "rankMedian": 1,
      "rankP10": 1,
      "rankP90": 5,
@@ -1353,6 +1428,21 @@
     },
     "chips": {
      "first": 0.35,
+     "firstCal": {
+      "p": 0.147,
+      "lo": 0.005,
+      "hi": 0.392,
+      "n": 101,
+      "per4": 7,
+      "k": 1.173,
+      "prior": {
+       "mean": 0.93,
+       "sd": 0.07,
+       "lo": 0.72,
+       "hi": 1.14
+      },
+      "note": "The plan's level is a judgment, not a fit: between its record (about 0.86 of expected points) and 1, taken as 0.93 give or take 0.07, with every side's spread widened by 1.173; every 4% of level moves this chance about 7 points."
+     },
      "rankMedian": 2,
      "rankP10": 1,
      "rankP90": 9,
@@ -1460,6 +1550,21 @@
     "unknownPlayers": 0,
     "held": {
      "first": 0.481,
+     "firstCal": {
+      "p": 0.193,
+      "lo": 0.008,
+      "hi": 0.495,
+      "n": 101,
+      "per4": 11,
+      "k": 1.173,
+      "prior": {
+       "mean": 0.93,
+       "sd": 0.07,
+       "lo": 0.72,
+       "hi": 1.14
+      },
+      "note": "The plan's level is a judgment, not a fit: between its record (about 0.86 of expected points) and 1, taken as 0.93 give or take 0.07, with every side's spread widened by 1.173; every 4% of level moves this chance about 11 points."
+     },
      "rankMedian": 2,
      "rankP10": 1,
      "rankP90": 8,
@@ -1502,6 +1607,21 @@
     },
     "chips": {
      "first": 0.184,
+     "firstCal": {
+      "p": 0.082,
+      "lo": 0.001,
+      "hi": 0.236,
+      "n": 101,
+      "per4": 4,
+      "k": 1.173,
+      "prior": {
+       "mean": 0.93,
+       "sd": 0.07,
+       "lo": 0.72,
+       "hi": 1.14
+      },
+      "note": "The plan's level is a judgment, not a fit: between its record (about 0.86 of expected points) and 1, taken as 0.93 give or take 0.07, with every side's spread widened by 1.173; every 4% of level moves this chance about 4 points."
+     },
      "rankMedian": 5,
      "rankP10": 1,
      "rankP90": 15,
@@ -1600,6 +1720,21 @@
     "unknownPlayers": 4,
     "held": {
      "first": 0.616,
+     "firstCal": {
+      "p": 0.27,
+      "lo": 0.027,
+      "hi": 0.606,
+      "n": 101,
+      "per4": 15,
+      "k": 1.173,
+      "prior": {
+       "mean": 0.93,
+       "sd": 0.07,
+       "lo": 0.72,
+       "hi": 1.14
+      },
+      "note": "The plan's level is a judgment, not a fit: between its record (about 0.86 of expected points) and 1, taken as 0.93 give or take 0.07, with every side's spread widened by 1.173; every 4% of level moves this chance about 15 points."
+     },
      "rankMedian": 1,
      "rankP10": 1,
      "rankP90": 4,
@@ -1646,6 +1781,21 @@
     },
     "chips": {
      "first": 0.176,
+     "firstCal": {
+      "p": 0.08,
+      "lo": 0.001,
+      "hi": 0.222,
+      "n": 101,
+      "per4": 4,
+      "k": 1.173,
+      "prior": {
+       "mean": 0.93,
+       "sd": 0.07,
+       "lo": 0.72,
+       "hi": 1.14
+      },
+      "note": "The plan's level is a judgment, not a fit: between its record (about 0.86 of expected points) and 1, taken as 0.93 give or take 0.07, with every side's spread widened by 1.173; every 4% of level moves this chance about 4 points."
+     },
      "rankMedian": 4,
      "rankP10": 1,
      "rankP90": 11,
@@ -1743,6 +1893,21 @@
     "unknownPlayers": 1,
     "held": {
      "first": 0.475,
+     "firstCal": {
+      "p": 0.192,
+      "lo": 0.008,
+      "hi": 0.482,
+      "n": 101,
+      "per4": 11,
+      "k": 1.173,
+      "prior": {
+       "mean": 0.93,
+       "sd": 0.07,
+       "lo": 0.72,
+       "hi": 1.14
+      },
+      "note": "The plan's level is a judgment, not a fit: between its record (about 0.86 of expected points) and 1, taken as 0.93 give or take 0.07, with every side's spread widened by 1.173; every 4% of level moves this chance about 11 points."
+     },
      "rankMedian": 2,
      "rankP10": 1,
      "rankP90": 9,
@@ -1783,6 +1948,21 @@
     },
     "chips": {
      "first": 0.185,
+     "firstCal": {
+      "p": 0.081,
+      "lo": 0.001,
+      "hi": 0.231,
+      "n": 101,
+      "per4": 4,
+      "k": 1.173,
+      "prior": {
+       "mean": 0.93,
+       "sd": 0.07,
+       "lo": 0.72,
+       "hi": 1.14
+      },
+      "note": "The plan's level is a judgment, not a fit: between its record (about 0.86 of expected points) and 1, taken as 0.93 give or take 0.07, with every side's spread widened by 1.173; every 4% of level moves this chance about 4 points."
+     },
      "rankMedian": 5,
      "rankP10": 1,
      "rankP90": 18,
@@ -3593,7 +3773,7 @@
     },
     "method": "conformal",
     "verdict": "corrected",
-    "note": "Inside the central 50 / 80 / 90% ranges: 43% / 71% / 83% as simulated (47% / 73% / 84% counting the closed range). Fitted without the week scored: one spread factor 52% / 79% / 90%, conformal 50% / 80% / 90%. Kept: the conformal ranges."
+    "note": "Unselected and lightly optimised elevens only. Inside the central 50 / 80 / 90% ranges: 43% / 71% / 83% as simulated (47% / 73% / 84% counting the closed range). Fitted without the week scored: one spread factor 52% / 79% / 90%, conformal 50% / 80% / 90%. Kept: the conformal ranges."
    },
    {
     "id": "range-best",
@@ -3617,7 +3797,47 @@
     },
     "method": "spread",
     "verdict": "corrected",
-    "note": "Inside the central 50 / 80 / 90% ranges: 42% / 72% / 84% as simulated (46% / 74% / 85% counting the closed range). Fitted without the week scored: one spread factor 50% / 81% / 91%, conformal 50% / 80% / 90%. Kept: the spread factor, k 1.18."
+    "note": "Unselected and lightly optimised elevens only. Inside the central 50 / 80 / 90% ranges: 42% / 72% / 84% as simulated (46% / 74% / 85% counting the closed range). Fitted without the week scored: one spread factor 50% / 81% / 91%, conformal 50% / 80% / 90%. Kept: the spread factor, k 1.18."
+   },
+   {
+    "id": "range-top",
+    "game": "both",
+    "what": "Team score ranges: top-rated elevens (the top-EP eleven and best elevens of half the pool)",
+    "metric": "share of actual scores inside the central 80% range (a tie at the edge split by the simulated mass)",
+    "target": 0.8,
+    "raw": {
+     "v": 0.8047,
+     "lo": 0.7319,
+     "hi": 0.8783
+    },
+    "cal": null,
+    "n": {
+     "weeks": 10,
+     "obs": 510
+    },
+    "method": "identity",
+    "verdict": "within error",
+    "note": "Inside the central 50 / 80 / 90% ranges as simulated: 53% / 80% / 91%; widened by the spread factor 58% / 88% / 96%, conformal 60% / 88% / 95%. No map: the open error for these elevens is the centre (actual / simulated 1.016), not the width."
+   },
+   {
+    "id": "land-odds",
+    "game": "draft",
+    "what": "Waiver land odds, claims not certain by rule",
+    "metric": "share of the lodged claims not certain by rule that landed (the flat rate printed in place of the model's odds)",
+    "target": null,
+    "raw": {
+     "v": 0.75,
+     "lo": 0.51,
+     "hi": 0.9
+    },
+    "cal": null,
+    "n": {
+     "weeks": 6,
+     "obs": 16
+    },
+    "method": "none",
+    "verdict": "cannot be scored yet",
+    "note": "Too few to say. On 16 lodged claims the model's odds scored Brier 0.273 against 0.188 for a flat three in four and 0.250 for a coin; 12 of 16 landed. Claims shown as certain landed 9 in 10. An outside replay, not rebuilt here."
    }
   ],
   "maps": {
@@ -4609,7 +4829,8 @@
        "kept": true
       }
      ],
-     "chosenBy": "simplest first; a richer map is kept only when its out-of-sample gain in mean distance from nominal (50, 80 and 90%) exceeds one bootstrap standard error, on at least 6 weeks and 300 observations"
+     "chosenBy": "simplest first; a richer map is kept only when its out-of-sample gain in mean distance from nominal (50, 80 and 90%) exceeds one bootstrap standard error, on at least 6 weeks and 300 observations",
+     "scope": "unselected and lightly optimised elevens only; not the plan's own eleven, a wildcard eleven or any top-rated eleven (range-top)"
     },
     "fittedOn": {
      "weeks": 10,
@@ -4672,20 +4893,685 @@
        "kept": false
       }
      ],
-     "chosenBy": "simplest first; a richer map is kept only when its out-of-sample gain in mean distance from nominal (50, 80 and 90%) exceeds one bootstrap standard error, on at least 6 weeks and 300 observations"
+     "chosenBy": "simplest first; a richer map is kept only when its out-of-sample gain in mean distance from nominal (50, 80 and 90%) exceeds one bootstrap standard error, on at least 6 weeks and 300 observations",
+     "scope": "unselected and lightly optimised elevens only; not the plan's own eleven, a wildcard eleven or any top-rated eleven (range-top)"
     },
     "fittedOn": {
      "weeks": 10,
      "obs": 1000
     }
+   },
+   "range-top": {
+    "method": "identity",
+    "params": {
+     "coverage": {
+      "identity": {
+       "50": 0.5302,
+       "80": 0.8047,
+       "90": 0.9092
+      },
+      "spread": {
+       "50": 0.5824,
+       "80": 0.8804,
+       "90": 0.9569
+      },
+      "conformal": {
+       "50": 0.6,
+       "80": 0.8843,
+       "90": 0.949
+      }
+     },
+     "widenedBy": {
+      "spreadK": 1.1764,
+      "from": "range-best's spread factor and range-random's conformal quantiles, fitted on other elevens"
+     },
+     "level": {
+      "v": 1.0163,
+      "lo": 0.9308,
+      "hi": 1.0964
+     },
+     "topEp": 10,
+     "halfPool": 500,
+     "scope": "the plan's own eleven, a wildcard eleven and any top-rated eleven: do not widen their ranges with range-random or range-best",
+     "applied": false
+    },
+    "fittedOn": {
+     "weeks": 10,
+     "obs": 510
+    }
+   },
+   "land-odds": {
+    "method": "none",
+    "params": {
+     "flat": 0.75,
+     "lo": 0.51,
+     "hi": 0.9,
+     "n": 16,
+     "certainByRule": "first in the order and first on the list",
+     "print": "about 3 in 4 (51–90%, 16 claims) for any claim not certain by rule; never 100%",
+     "brier": {
+      "model": 0.273,
+      "flat": 0.188,
+      "coin": 0.25
+     },
+     "certain": {
+      "landed": 9,
+      "of": 10
+     },
+     "rivalTargetHit": 0.37,
+     "applied": false,
+     "source": "walk-forward replay of the claims model on the claims lodged at six waiver runs (rosters rebuilt 88 of 88 team-weeks, order 11 of 11), decision-level calibration analysis of 30 Nov 2026, section 4; not rebuilt by this script"
+    },
+    "fittedOn": {
+     "weeks": 6,
+     "obs": 16,
+     "outside": true
+    }
    }
   },
   "ledger": {
-   "rows": 55,
+   "rows": 95,
    "resolved": 0,
    "brier": null,
    "coverage80": null,
-   "note": "55 forecasts logged since 2026-11-30; 0 settled, 0 scored (one per match or event); 55 waiting, the first at GW13. Nothing has been scored yet, so there is no Brier score or coverage."
+   "note": "95 forecasts logged since 2026-11-30 in 35 series; 0 settled, 0 scored (one per event in each series); 95 waiting, the first at GW13. Nothing has been scored yet. Classic and Draft are never pooled.",
+   "series": [
+    {
+     "series": "certainty:armband",
+     "game": "classic",
+     "horizon": 0,
+     "logged": 2,
+     "voided": 0,
+     "scored": 0,
+     "weeks": 0,
+     "brier": null,
+     "se": null,
+     "reference": 0.5,
+     "refBrier": null,
+     "brierRaw": null,
+     "nRaw": 0,
+     "coverage80": null,
+     "say": "nothing settled yet"
+    },
+    {
+     "series": "certainty:moves",
+     "game": "classic",
+     "horizon": 0,
+     "logged": 2,
+     "voided": 0,
+     "scored": 0,
+     "weeks": 0,
+     "brier": null,
+     "se": null,
+     "reference": 0.5,
+     "refBrier": null,
+     "brierRaw": null,
+     "nRaw": 0,
+     "coverage80": null,
+     "say": "nothing settled yet"
+    },
+    {
+     "series": "certainty:wildcard-timing",
+     "game": "classic",
+     "horizon": 6,
+     "logged": 8,
+     "voided": 0,
+     "scored": 0,
+     "weeks": 0,
+     "brier": null,
+     "se": null,
+     "reference": 0.5,
+     "refBrier": null,
+     "brierRaw": null,
+     "nRaw": 0,
+     "coverage80": null,
+     "say": "nothing settled yet"
+    },
+    {
+     "series": "december-first:chips:cal",
+     "game": "classic",
+     "horizon": 5,
+     "logged": 6,
+     "voided": 0,
+     "scored": 0,
+     "weeks": 0,
+     "brier": null,
+     "se": null,
+     "reference": "per row",
+     "refBrier": null,
+     "brierRaw": null,
+     "nRaw": 0,
+     "coverage80": null,
+     "say": "nothing settled yet"
+    },
+    {
+     "series": "december-first:chips:raw",
+     "game": "classic",
+     "horizon": 5,
+     "logged": 6,
+     "voided": 0,
+     "scored": 0,
+     "weeks": 0,
+     "brier": null,
+     "se": null,
+     "reference": "per row",
+     "refBrier": null,
+     "brierRaw": null,
+     "nRaw": 0,
+     "coverage80": null,
+     "say": "nothing settled yet"
+    },
+    {
+     "series": "december-first:held:cal",
+     "game": "classic",
+     "horizon": 5,
+     "logged": 6,
+     "voided": 0,
+     "scored": 0,
+     "weeks": 0,
+     "brier": null,
+     "se": null,
+     "reference": "per row",
+     "refBrier": null,
+     "brierRaw": null,
+     "nRaw": 0,
+     "coverage80": null,
+     "say": "nothing settled yet"
+    },
+    {
+     "series": "december-first:held:raw",
+     "game": "classic",
+     "horizon": 5,
+     "logged": 6,
+     "voided": 0,
+     "scored": 0,
+     "weeks": 0,
+     "brier": null,
+     "se": null,
+     "reference": "per row",
+     "refBrier": null,
+     "brierRaw": null,
+     "nRaw": 0,
+     "coverage80": null,
+     "say": "nothing settled yet"
+    },
+    {
+     "series": "forecast:league-place",
+     "game": "classic",
+     "horizon": 6,
+     "logged": 7,
+     "voided": 0,
+     "scored": 0,
+     "weeks": 0,
+     "brier": null,
+     "se": null,
+     "reference": null,
+     "refBrier": null,
+     "brierRaw": null,
+     "nRaw": 0,
+     "coverage80": null,
+     "say": "nothing settled yet"
+    },
+    {
+     "series": "forecast:league-place",
+     "game": "classic",
+     "horizon": 25,
+     "logged": 7,
+     "voided": 0,
+     "scored": 0,
+     "weeks": 0,
+     "brier": null,
+     "se": null,
+     "reference": null,
+     "refBrier": null,
+     "brierRaw": null,
+     "nRaw": 0,
+     "coverage80": null,
+     "say": "nothing settled yet"
+    },
+    {
+     "series": "forecast:overall-rank",
+     "game": "classic",
+     "horizon": 6,
+     "logged": 1,
+     "voided": 0,
+     "scored": 0,
+     "weeks": 0,
+     "brier": null,
+     "se": null,
+     "reference": null,
+     "refBrier": null,
+     "brierRaw": null,
+     "nRaw": 0,
+     "coverage80": null,
+     "say": "nothing settled yet"
+    },
+    {
+     "series": "forecast:overall-rank",
+     "game": "classic",
+     "horizon": 25,
+     "logged": 1,
+     "voided": 0,
+     "scored": 0,
+     "weeks": 0,
+     "brier": null,
+     "se": null,
+     "reference": null,
+     "refBrier": null,
+     "brierRaw": null,
+     "nRaw": 0,
+     "coverage80": null,
+     "say": "nothing settled yet"
+    },
+    {
+     "series": "forecast:points",
+     "game": "classic",
+     "horizon": 6,
+     "logged": 1,
+     "voided": 0,
+     "scored": 0,
+     "weeks": 0,
+     "brier": null,
+     "se": null,
+     "reference": null,
+     "refBrier": null,
+     "brierRaw": null,
+     "nRaw": 0,
+     "coverage80": null,
+     "say": "nothing settled yet"
+    },
+    {
+     "series": "forecast:points",
+     "game": "classic",
+     "horizon": 25,
+     "logged": 1,
+     "voided": 0,
+     "scored": 0,
+     "weeks": 0,
+     "brier": null,
+     "se": null,
+     "reference": null,
+     "refBrier": null,
+     "brierRaw": null,
+     "nRaw": 0,
+     "coverage80": null,
+     "say": "nothing settled yet"
+    },
+    {
+     "series": "certainty:claim",
+     "game": "draft",
+     "horizon": 7,
+     "logged": 4,
+     "voided": 0,
+     "scored": 0,
+     "weeks": 0,
+     "brier": null,
+     "se": null,
+     "reference": 0.5,
+     "refBrier": null,
+     "brierRaw": null,
+     "nRaw": 0,
+     "coverage80": null,
+     "say": "nothing settled yet"
+    },
+    {
+     "series": "certainty:h2h",
+     "game": "draft",
+     "horizon": 0,
+     "logged": 2,
+     "voided": 0,
+     "scored": 0,
+     "weeks": 0,
+     "brier": null,
+     "se": null,
+     "reference": 0.5,
+     "refBrier": null,
+     "brierRaw": null,
+     "nRaw": 0,
+     "coverage80": null,
+     "say": "nothing settled yet"
+    },
+    {
+     "series": "certainty:h2h",
+     "game": "draft",
+     "horizon": 1,
+     "logged": 2,
+     "voided": 0,
+     "scored": 0,
+     "weeks": 0,
+     "brier": null,
+     "se": null,
+     "reference": 0.5,
+     "refBrier": null,
+     "brierRaw": null,
+     "nRaw": 0,
+     "coverage80": null,
+     "say": "nothing settled yet"
+    },
+    {
+     "series": "certainty:h2h",
+     "game": "draft",
+     "horizon": 2,
+     "logged": 2,
+     "voided": 0,
+     "scored": 0,
+     "weeks": 0,
+     "brier": null,
+     "se": null,
+     "reference": 0.5,
+     "refBrier": null,
+     "brierRaw": null,
+     "nRaw": 0,
+     "coverage80": null,
+     "say": "nothing settled yet"
+    },
+    {
+     "series": "certainty:h2h",
+     "game": "draft",
+     "horizon": 3,
+     "logged": 2,
+     "voided": 0,
+     "scored": 0,
+     "weeks": 0,
+     "brier": null,
+     "se": null,
+     "reference": 0.5,
+     "refBrier": null,
+     "brierRaw": null,
+     "nRaw": 0,
+     "coverage80": null,
+     "say": "nothing settled yet"
+    },
+    {
+     "series": "certainty:h2h",
+     "game": "draft",
+     "horizon": 4,
+     "logged": 2,
+     "voided": 0,
+     "scored": 0,
+     "weeks": 0,
+     "brier": null,
+     "se": null,
+     "reference": 0.5,
+     "refBrier": null,
+     "brierRaw": null,
+     "nRaw": 0,
+     "coverage80": null,
+     "say": "nothing settled yet"
+    },
+    {
+     "series": "certainty:h2h",
+     "game": "draft",
+     "horizon": 5,
+     "logged": 2,
+     "voided": 0,
+     "scored": 0,
+     "weeks": 0,
+     "brier": null,
+     "se": null,
+     "reference": 0.5,
+     "refBrier": null,
+     "brierRaw": null,
+     "nRaw": 0,
+     "coverage80": null,
+     "say": "nothing settled yet"
+    },
+    {
+     "series": "certainty:h2h",
+     "game": "draft",
+     "horizon": 6,
+     "logged": 2,
+     "voided": 0,
+     "scored": 0,
+     "weeks": 0,
+     "brier": null,
+     "se": null,
+     "reference": 0.5,
+     "refBrier": null,
+     "brierRaw": null,
+     "nRaw": 0,
+     "coverage80": null,
+     "say": "nothing settled yet"
+    },
+    {
+     "series": "certainty:h2h",
+     "game": "draft",
+     "horizon": 7,
+     "logged": 2,
+     "voided": 0,
+     "scored": 0,
+     "weeks": 0,
+     "brier": null,
+     "se": null,
+     "reference": 0.5,
+     "refBrier": null,
+     "brierRaw": null,
+     "nRaw": 0,
+     "coverage80": null,
+     "say": "nothing settled yet"
+    },
+    {
+     "series": "forecast:last",
+     "game": "draft",
+     "horizon": 6,
+     "logged": 1,
+     "voided": 0,
+     "scored": 0,
+     "weeks": 0,
+     "brier": null,
+     "se": null,
+     "reference": 0.125,
+     "refBrier": null,
+     "brierRaw": null,
+     "nRaw": 0,
+     "coverage80": null,
+     "say": "nothing settled yet"
+    },
+    {
+     "series": "forecast:last",
+     "game": "draft",
+     "horizon": 25,
+     "logged": 1,
+     "voided": 0,
+     "scored": 0,
+     "weeks": 0,
+     "brier": null,
+     "se": null,
+     "reference": 0.125,
+     "refBrier": null,
+     "brierRaw": null,
+     "nRaw": 0,
+     "coverage80": null,
+     "say": "nothing settled yet"
+    },
+    {
+     "series": "forecast:league-points",
+     "game": "draft",
+     "horizon": 6,
+     "logged": 1,
+     "voided": 0,
+     "scored": 0,
+     "weeks": 0,
+     "brier": null,
+     "se": null,
+     "reference": null,
+     "refBrier": null,
+     "brierRaw": null,
+     "nRaw": 0,
+     "coverage80": null,
+     "say": "nothing settled yet"
+    },
+    {
+     "series": "forecast:league-points",
+     "game": "draft",
+     "horizon": 25,
+     "logged": 1,
+     "voided": 0,
+     "scored": 0,
+     "weeks": 0,
+     "brier": null,
+     "se": null,
+     "reference": null,
+     "refBrier": null,
+     "brierRaw": null,
+     "nRaw": 0,
+     "coverage80": null,
+     "say": "nothing settled yet"
+    },
+    {
+     "series": "forecast:top3",
+     "game": "draft",
+     "horizon": 6,
+     "logged": 1,
+     "voided": 0,
+     "scored": 0,
+     "weeks": 0,
+     "brier": null,
+     "se": null,
+     "reference": 0.375,
+     "refBrier": null,
+     "brierRaw": null,
+     "nRaw": 0,
+     "coverage80": null,
+     "say": "nothing settled yet"
+    },
+    {
+     "series": "forecast:top3",
+     "game": "draft",
+     "horizon": 25,
+     "logged": 1,
+     "voided": 0,
+     "scored": 0,
+     "weeks": 0,
+     "brier": null,
+     "se": null,
+     "reference": 0.375,
+     "refBrier": null,
+     "brierRaw": null,
+     "nRaw": 0,
+     "coverage80": null,
+     "say": "nothing settled yet"
+    },
+    {
+     "series": "h2h-score",
+     "game": "draft",
+     "horizon": 0,
+     "logged": 2,
+     "voided": 0,
+     "scored": 0,
+     "weeks": 0,
+     "brier": null,
+     "se": null,
+     "reference": null,
+     "refBrier": null,
+     "brierRaw": null,
+     "nRaw": 0,
+     "coverage80": null,
+     "say": "nothing settled yet"
+    },
+    {
+     "series": "h2h-win",
+     "game": "draft",
+     "horizon": 0,
+     "logged": 3,
+     "voided": 0,
+     "scored": 0,
+     "weeks": 0,
+     "brier": null,
+     "se": null,
+     "reference": 0.5,
+     "refBrier": null,
+     "brierRaw": null,
+     "nRaw": 0,
+     "coverage80": null,
+     "say": "nothing settled yet"
+    },
+    {
+     "series": "h2h-win",
+     "game": "draft",
+     "horizon": 1,
+     "logged": 2,
+     "voided": 0,
+     "scored": 0,
+     "weeks": 0,
+     "brier": null,
+     "se": null,
+     "reference": 0.5,
+     "refBrier": null,
+     "brierRaw": null,
+     "nRaw": 0,
+     "coverage80": null,
+     "say": "nothing settled yet"
+    },
+    {
+     "series": "h2h-win",
+     "game": "draft",
+     "horizon": 2,
+     "logged": 2,
+     "voided": 0,
+     "scored": 0,
+     "weeks": 0,
+     "brier": null,
+     "se": null,
+     "reference": 0.5,
+     "refBrier": null,
+     "brierRaw": null,
+     "nRaw": 0,
+     "coverage80": null,
+     "say": "nothing settled yet"
+    },
+    {
+     "series": "h2h-win",
+     "game": "draft",
+     "horizon": 3,
+     "logged": 2,
+     "voided": 0,
+     "scored": 0,
+     "weeks": 0,
+     "brier": null,
+     "se": null,
+     "reference": 0.5,
+     "refBrier": null,
+     "brierRaw": null,
+     "nRaw": 0,
+     "coverage80": null,
+     "say": "nothing settled yet"
+    },
+    {
+     "series": "h2h-win",
+     "game": "draft",
+     "horizon": 4,
+     "logged": 2,
+     "voided": 0,
+     "scored": 0,
+     "weeks": 0,
+     "brier": null,
+     "se": null,
+     "reference": 0.5,
+     "refBrier": null,
+     "brierRaw": null,
+     "nRaw": 0,
+     "coverage80": null,
+     "say": "nothing settled yet"
+    },
+    {
+     "series": "h2h-win",
+     "game": "draft",
+     "horizon": 5,
+     "logged": 2,
+     "voided": 0,
+     "scored": 0,
+     "weeks": 0,
+     "brier": null,
+     "se": null,
+     "reference": 0.5,
+     "refBrier": null,
+     "brierRaw": null,
+     "nRaw": 0,
+     "coverage80": null,
+     "say": "nothing settled yet"
+    }
+   ]
   },
   "limits": [
    "This rests on 10 gameweeks (GW3 to GW12) of one season; every interval is wide. A bootstrap over so few weeks runs narrow, so each half-width is widened by the t to normal ratio (1.114).",
@@ -4698,6 +5584,8 @@
    "No double or blank gameweek falls in the window, so nothing here speaks for one.",
    "Every map here is reported beside the forecasts, never applied to the solver's inputs: a correction drives only after three transitions ahead and a two-week hold-out.",
    "Team ranges are tested on random and optimised elevens, not on the manager's own picks week by week, which are too few to score.",
+   "Do not apply these ranges to the plan's own eleven or a wildcard eleven: for top-rated elevens the plain 90% range held 91% here (92%, 88–96, in an outside check) and the widened ones 96% and 95%; their open error is the centre, which runs low for the plan's sides, and the conformal range leans high.",
+   "Claim-by-claim land odds have shown no skill on 16 lodged claims (Brier 0.273 against 0.188 for a flat three in four); a claim shown as certain has landed 9 times in 10.",
    "Bookmaker prices are in the block for 2 gameweek(s) only (GW7, GW8), too few to say whether the engine or the market is better calibrated.",
    "Classic and Draft forecasts are scored apart and never added together; the player-level rows above serve both games.",
    "Every point estimate fell inside its own percentile interval; none had to be widened."
@@ -4730,6 +5618,22 @@
    "benchRmse": 3.05,
    "calSd": 0.08,
    "maxTested": 0.75,
+   "shrink": {
+    "searched": {
+     "beta0": 0.735,
+     "betaSlope": -0.074,
+     "betaFloor": 0.289,
+     "seBeta0": 0.219,
+     "seBetaSlope": 0.026
+    },
+    "given": {
+     "beta0": 0.702,
+     "betaSlope": -0.087,
+     "betaFloor": 0.289,
+     "seBeta0": 0.192,
+     "seBetaSlope": 0.036
+    }
+   },
    "reliability": [
     {
      "lo": 0.5,
@@ -4887,8 +5791,18 @@
       "The bench and the vice enter through the simulated substitutions only, not the model-error term.",
       "The plan is assumed followed. Injuries, rotation, doubles and blanks beyond today's flags are not seen.",
       "Both paths are scored as fixed line-ups with no re-optimisation as news arrives; the worth of holding the wildcard to react to injuries is not priced.",
+      "One option was chosen by a search or on expected points: each point of rated edge is credited at 0.735 (SE 0.219), the searched class's fit; the given class's is 0.702, and the record cannot tell the two apart.",
       "Horizons of four to six weeks rest on three, two and one origins of the record."
-     ]
+     ],
+     "shrink": {
+      "class": "searched",
+      "beta": 0.735,
+      "se": 0.219,
+      "h": 0,
+      "beta0": 0.735,
+      "betaSlope": -0.074,
+      "betaFloor": 0.289
+     }
     }
    },
    "c-wc-nowfh-season": {
@@ -4959,8 +5873,18 @@
       "GW20 to GW38 exist only as solved totals: a normal approximation with the weekly spread of the window, weeks independent, the two paths taken to stay as different as they are to GW19 (cautious: it pulls towards 50%).",
       "The rest-of-season gap (-2.69 points) is credited at the slope's floor; the solves' own tolerances (5.65 and 4.42) are in its spread.",
       "The model figure here includes the outcome spread of GW20 to GW38, which is not simulated; only the window's part of it is model error.",
+      "One option was chosen by a search or on expected points: each point of rated edge is credited at 0.735 (SE 0.219), the searched class's fit; the given class's is 0.702, and the record cannot tell the two apart.",
       "Horizons of four to six weeks rest on three, two and one origins of the record."
-     ]
+     ],
+     "shrink": {
+      "class": "searched",
+      "beta": 0.735,
+      "se": 0.219,
+      "h": 0,
+      "beta0": 0.735,
+      "betaSlope": -0.074,
+      "betaFloor": 0.289
+     }
     }
    },
    "c-wc-now": {
@@ -5007,8 +5931,18 @@
       "The bench and the vice enter through the simulated substitutions only, not the model-error term.",
       "The plan is assumed followed. Injuries, rotation, doubles and blanks beyond today's flags are not seen.",
       "Both paths are scored as fixed line-ups with no re-optimisation as news arrives; the worth of holding the wildcard to react to injuries is not priced.",
+      "One option was chosen by a search or on expected points: each point of rated edge is credited at 0.735 (SE 0.219), the searched class's fit; the given class's is 0.702, and the record cannot tell the two apart.",
       "Horizons of four to six weeks rest on three, two and one origins of the record."
-     ]
+     ],
+     "shrink": {
+      "class": "searched",
+      "beta": 0.735,
+      "se": 0.219,
+      "h": 0,
+      "beta0": 0.735,
+      "betaSlope": -0.074,
+      "betaFloor": 0.289
+     }
     }
    },
    "c-wc-now-season": {
@@ -5079,8 +6013,18 @@
       "GW20 to GW38 exist only as solved totals: a normal approximation with the weekly spread of the window, weeks independent, the two paths taken to stay as different as they are to GW19 (cautious: it pulls towards 50%).",
       "The rest-of-season gap (0.03 points) is credited at the slope's floor; the solves' own tolerances (4.49 and 4.42) are in its spread.",
       "The model figure here includes the outcome spread of GW20 to GW38, which is not simulated; only the window's part of it is model error.",
+      "One option was chosen by a search or on expected points: each point of rated edge is credited at 0.735 (SE 0.219), the searched class's fit; the given class's is 0.702, and the record cannot tell the two apart.",
       "Horizons of four to six weeks rest on three, two and one origins of the record."
-     ]
+     ],
+     "shrink": {
+      "class": "searched",
+      "beta": 0.735,
+      "se": 0.219,
+      "h": 0,
+      "beta0": 0.735,
+      "betaSlope": -0.074,
+      "betaFloor": 0.289
+     }
     }
    },
    "c-wc-latest": {
@@ -5127,8 +6071,18 @@
       "The bench and the vice enter through the simulated substitutions only, not the model-error term.",
       "The plan is assumed followed. Injuries, rotation, doubles and blanks beyond today's flags are not seen.",
       "Both paths are scored as fixed line-ups with no re-optimisation as news arrives; the worth of holding the wildcard to react to injuries is not priced.",
+      "One option was chosen by a search or on expected points: each point of rated edge is credited at 0.735 (SE 0.219), the searched class's fit; the given class's is 0.702, and the record cannot tell the two apart.",
       "Horizons of four to six weeks rest on three, two and one origins of the record."
-     ]
+     ],
+     "shrink": {
+      "class": "searched",
+      "beta": 0.735,
+      "se": 0.219,
+      "h": 0,
+      "beta0": 0.735,
+      "betaSlope": -0.074,
+      "betaFloor": 0.289
+     }
     }
    },
    "c-wc-latest-season": {
@@ -5199,8 +6153,18 @@
       "GW20 to GW38 exist only as solved totals: a normal approximation with the weekly spread of the window, weeks independent, the two paths taken to stay as different as they are to GW19 (cautious: it pulls towards 50%).",
       "The rest-of-season gap (1.18 points) is credited at the slope's floor; the solves' own tolerances (3.63 and 4.42) are in its spread.",
       "The model figure here includes the outcome spread of GW20 to GW38, which is not simulated; only the window's part of it is model error.",
+      "One option was chosen by a search or on expected points: each point of rated edge is credited at 0.735 (SE 0.219), the searched class's fit; the given class's is 0.702, and the record cannot tell the two apart.",
       "Horizons of four to six weeks rest on three, two and one origins of the record."
-     ]
+     ],
+     "shrink": {
+      "class": "searched",
+      "beta": 0.735,
+      "se": 0.219,
+      "h": 0,
+      "beta0": 0.735,
+      "betaSlope": -0.074,
+      "betaFloor": 0.289
+     }
     }
    },
    "c-wc-never": {
@@ -5247,8 +6211,18 @@
       "The bench and the vice enter through the simulated substitutions only, not the model-error term.",
       "The plan is assumed followed. Injuries, rotation, doubles and blanks beyond today's flags are not seen.",
       "Both paths are scored as fixed line-ups with no re-optimisation as news arrives; the worth of holding the wildcard to react to injuries is not priced.",
+      "One option was chosen by a search or on expected points: each point of rated edge is credited at 0.735 (SE 0.219), the searched class's fit; the given class's is 0.702, and the record cannot tell the two apart.",
       "Horizons of four to six weeks rest on three, two and one origins of the record."
-     ]
+     ],
+     "shrink": {
+      "class": "searched",
+      "beta": 0.735,
+      "se": 0.219,
+      "h": 0,
+      "beta0": 0.735,
+      "betaSlope": -0.074,
+      "betaFloor": 0.289
+     }
     }
    },
    "c-wc-never-season": {
@@ -5319,8 +6293,18 @@
       "GW20 to GW38 exist only as solved totals: a normal approximation with the weekly spread of the window, weeks independent, the two paths taken to stay as different as they are to GW19 (cautious: it pulls towards 50%).",
       "The rest-of-season gap (-3.16 points) is credited at the slope's floor; the solves' own tolerances (4.25 and 4.42) are in its spread.",
       "The model figure here includes the outcome spread of GW20 to GW38, which is not simulated; only the window's part of it is model error.",
+      "One option was chosen by a search or on expected points: each point of rated edge is credited at 0.735 (SE 0.219), the searched class's fit; the given class's is 0.702, and the record cannot tell the two apart.",
       "Horizons of four to six weeks rest on three, two and one origins of the record."
-     ]
+     ],
+     "shrink": {
+      "class": "searched",
+      "beta": 0.735,
+      "se": 0.219,
+      "h": 0,
+      "beta0": 0.735,
+      "betaSlope": -0.074,
+      "betaFloor": 0.289
+     }
     }
    },
    "c-armband-13": {
@@ -5358,8 +6342,18 @@
       "Model errors are taken as normal, and each player's persistent error as constant over the horizon, which may overstate long ranges.",
       "The bench and the vice enter through the simulated substitutions only, not the model-error term.",
       "The plan is assumed followed. Injuries, rotation, doubles and blanks beyond today's flags are not seen.",
-      "The record tested single-player swaps, not a whole eleven with an armband; only the armband differs here, so everything else cancels."
-     ]
+      "The record tested single-player swaps, not a whole eleven with an armband; only the armband differs here, so everything else cancels.",
+      "One option was chosen by a search or on expected points: each point of rated edge is credited at 0.735 (SE 0.219), the searched class's fit; the given class's is 0.702, and the record cannot tell the two apart."
+     ],
+     "shrink": {
+      "class": "searched",
+      "beta": 0.735,
+      "se": 0.219,
+      "h": 0,
+      "beta0": 0.735,
+      "betaSlope": -0.074,
+      "betaFloor": 0.289
+     }
     }
    },
    "c-moves-13": {
@@ -5401,8 +6395,18 @@
       "The bench and the vice enter through the simulated substitutions only, not the model-error term.",
       "The plan is assumed followed. Injuries, rotation, doubles and blanks beyond today's flags are not seen.",
       "One gameweek only: the worth of banking the transfers instead is not priced.",
-      "The held fifteen fields its best eleven on expected points, armband by C1."
-     ]
+      "The held fifteen fields its best eleven on expected points, armband by C1.",
+      "One option was chosen by a search or on expected points: each point of rated edge is credited at 0.735 (SE 0.219), the searched class's fit; the given class's is 0.702, and the record cannot tell the two apart."
+     ],
+     "shrink": {
+      "class": "searched",
+      "beta": 0.735,
+      "se": 0.219,
+      "h": 0,
+      "beta0": 0.735,
+      "betaSlope": -0.074,
+      "betaFloor": 0.289
+     }
     }
    },
    "d-h2h-13": {
@@ -5412,20 +6416,20 @@
     "a": "Yoh-Nited",
     "b": "Isak at this game",
     "favours": "a",
-    "p": 0.750364,
+    "p": 0.742187,
     "pRaw": 0.863238,
-    "word": "likely",
-    "beyondRecord": true,
-    "mean": 11.238,
+    "word": "leaning",
+    "beyondRecord": false,
+    "mean": 10.768,
     "meanSim": 15.016,
     "meanEp": 14.256,
-    "p10": -10.137,
-    "p50": 11.255,
-    "p90": 32.603,
-    "sd": 16.686,
+    "p10": -10.52,
+    "p50": 10.784,
+    "p90": 32.046,
+    "sd": 16.619,
     "sdSim": 13.755,
-    "sdModel": 9.446,
-    "mcSe": 0.001453,
+    "sdModel": 9.326,
+    "mcSe": 0.001479,
     "basis": {
      "n": 40000,
      "weeks": [
@@ -5445,11 +6449,25 @@
       "The plan is assumed followed. Injuries, rotation, doubles and blanks beyond today's flags are not seen.",
       "Both elevens are the best eleven of each roster as it stands today; the real picks publish at the deadline, and rosters change before later weeks.",
       "A drawn match counts as half a win (drawn on 1.6% of draws).",
-      "Drawn 40000 times, not 10000: at 10000 the chance sat within sampling error of a line its wording turns on.",
-      "This chance is within sampling error of the line between two words.",
-      "This chance is within sampling error of the edge of what the record has tested.",
-      "A chance this far from even is beyond anything the record has tested (about 75%)."
-     ]
+      "The 85.8% win chance shown elsewhere for this match is the bare simulation (a draw not a win), before the model error and the edge shrink; this is the calibrated figure.",
+      "Two given sides (nobody searched one against the other): each point of rated edge is credited at 0.702 (SE 0.192), the given class's fit; the searched class's is 0.735, and the record cannot tell the two apart.",
+      "Drawn 40000 times, not 10000: at 10000 the chance sat within sampling error of a line its wording turns on."
+     ],
+     "shrink": {
+      "class": "given",
+      "beta": 0.702,
+      "se": 0.192,
+      "h": 0,
+      "beta0": 0.702,
+      "betaSlope": -0.087,
+      "betaFloor": 0.289
+     },
+     "raw": {
+      "source": "PRE.h2h.win",
+      "p": 0.8575,
+      "draw": 0.015833333333333335,
+      "note": "the bare simulated win chance, a draw not a win; this entry adds the model error and the edge shrink, a draw counting half"
+     }
     }
    },
    "d-h2h-14": {
@@ -5459,20 +6477,20 @@
     "a": "Yoh-Nited",
     "b": "Muggles & Wizards",
     "favours": "a",
-    "p": 0.591112,
+    "p": 0.585046,
     "pRaw": 0.65865,
     "word": "coin flip",
     "beyondRecord": false,
-    "mean": 3.715,
+    "mean": 3.463,
     "meanSim": 5.575,
     "meanEp": 5.486,
-    "p10": -17.003,
-    "p50": 3.704,
-    "p90": 24.412,
-    "sd": 16.223,
+    "p10": -17.246,
+    "p50": 3.452,
+    "p90": 24.15,
+    "sd": 16.215,
     "sdSim": 13.826,
-    "sdModel": 8.487,
-    "mcSe": 0.003512,
+    "sdModel": 8.473,
+    "mcSe": 0.003523,
     "basis": {
      "n": 10000,
      "weeks": [
@@ -5491,8 +6509,18 @@
       "The bench and the vice enter through the simulated substitutions only, not the model-error term.",
       "The plan is assumed followed. Injuries, rotation, doubles and blanks beyond today's flags are not seen.",
       "Both elevens are the best eleven of each roster as it stands today; the real picks publish at the deadline, and rosters change before later weeks.",
-      "A drawn match counts as half a win (drawn on 2.6% of draws)."
-     ]
+      "A drawn match counts as half a win (drawn on 2.6% of draws).",
+      "Two given sides (nobody searched one against the other): each point of rated edge is credited at 0.615 (SE 0.228) 1 week out, the given class's fit; the searched class's is 0.661, and the record cannot tell the two apart."
+     ],
+     "shrink": {
+      "class": "given",
+      "beta": 0.615,
+      "se": 0.228,
+      "h": 1,
+      "beta0": 0.702,
+      "betaSlope": -0.087,
+      "betaFloor": 0.289
+     }
     }
    },
    "d-h2h-15": {
@@ -5502,20 +6530,20 @@
     "a": "Yoh-Nited",
     "b": "Thabz Appeal",
     "favours": "a",
-    "p": 0.522457,
+    "p": 0.515276,
     "pRaw": 0.5798,
     "word": "coin flip",
     "beyondRecord": false,
-    "mean": 1.025,
+    "mean": 0.736,
     "meanSim": 3.043,
     "meanEp": 4.888,
-    "p10": -19.502,
-    "p50": 0.901,
-    "p90": 21.654,
-    "sd": 16.143,
+    "p10": -19.786,
+    "p50": 0.613,
+    "p90": 21.362,
+    "sd": 16.14,
     "sdSim": 13.802,
-    "sdModel": 8.372,
-    "mcSe": 0.003593,
+    "sdModel": 8.366,
+    "mcSe": 0.003596,
     "basis": {
      "n": 10000,
      "weeks": [
@@ -5534,8 +6562,18 @@
       "The bench and the vice enter through the simulated substitutions only, not the model-error term.",
       "The plan is assumed followed. Injuries, rotation, doubles and blanks beyond today's flags are not seen.",
       "Both elevens are the best eleven of each roster as it stands today; the real picks publish at the deadline, and rosters change before later weeks.",
-      "A drawn match counts as half a win (drawn on 2.7% of draws)."
-     ]
+      "A drawn match counts as half a win (drawn on 2.7% of draws).",
+      "Two given sides (nobody searched one against the other): each point of rated edge is credited at 0.528 (SE 0.264) 2 weeks out, the given class's fit; the searched class's is 0.587, and the record cannot tell the two apart."
+     ],
+     "shrink": {
+      "class": "given",
+      "beta": 0.528,
+      "se": 0.264,
+      "h": 2,
+      "beta0": 0.702,
+      "betaSlope": -0.087,
+      "betaFloor": 0.289
+     }
     }
    },
    "d-h2h-16": {
@@ -5545,16 +6583,16 @@
     "a": "Yoh-Nited",
     "b": "Penderentials FC",
     "favours": "a",
-    "p": 0.521115,
+    "p": 0.519164,
     "pRaw": 0.54015,
     "word": "coin flip",
     "beyondRecord": false,
-    "mean": 0.885,
+    "mean": 0.803,
     "meanSim": 1.435,
     "meanEp": 1.13,
-    "p10": -20.557,
-    "p50": 0.88,
-    "p90": 22.372,
+    "p10": -20.638,
+    "p50": 0.799,
+    "p90": 22.291,
     "sd": 16.754,
     "sdSim": 14.504,
     "sdModel": 8.387,
@@ -5577,8 +6615,18 @@
       "The bench and the vice enter through the simulated substitutions only, not the model-error term.",
       "The plan is assumed followed. Injuries, rotation, doubles and blanks beyond today's flags are not seen.",
       "Both elevens are the best eleven of each roster as it stands today; the real picks publish at the deadline, and rosters change before later weeks.",
-      "A drawn match counts as half a win (drawn on 2.6% of draws)."
-     ]
+      "A drawn match counts as half a win (drawn on 2.6% of draws).",
+      "Two given sides (nobody searched one against the other): each point of rated edge is credited at 0.441 (SE 0.3) 3 weeks out, the given class's fit; the searched class's is 0.513, and the record cannot tell the two apart."
+     ],
+     "shrink": {
+      "class": "given",
+      "beta": 0.441,
+      "se": 0.3,
+      "h": 3,
+      "beta0": 0.702,
+      "betaSlope": -0.087,
+      "betaFloor": 0.289
+     }
     }
    },
    "d-h2h-17": {
@@ -5588,16 +6636,16 @@
     "a": "Yoh-Nited",
     "b": "Sizobona Phambili FC",
     "favours": "a",
-    "p": 0.510353,
+    "p": 0.508093,
     "pRaw": 0.531,
     "word": "coin flip",
     "beyondRecord": false,
-    "mean": 0.367,
+    "mean": 0.275,
     "meanSim": 0.974,
     "meanEp": 1.082,
-    "p10": -20.357,
-    "p50": 0.421,
-    "p90": 21.056,
+    "p10": -20.449,
+    "p50": 0.329,
+    "p90": 20.964,
     "sd": 16.144,
     "sdSim": 13.863,
     "sdModel": 8.274,
@@ -5621,8 +6669,18 @@
       "The plan is assumed followed. Injuries, rotation, doubles and blanks beyond today's flags are not seen.",
       "Both elevens are the best eleven of each roster as it stands today; the real picks publish at the deadline, and rosters change before later weeks.",
       "A drawn match counts as half a win (drawn on 2.8% of draws).",
+      "Two given sides (nobody searched one against the other): each point of rated edge is credited at 0.354 (SE 0.336) 4 weeks out, the given class's fit; the searched class's is 0.439, and the record cannot tell the two apart.",
       "Horizons of four to six weeks rest on three, two and one origins of the record."
-     ]
+     ],
+     "shrink": {
+      "class": "given",
+      "beta": 0.354,
+      "se": 0.336,
+      "h": 4,
+      "beta0": 0.702,
+      "betaSlope": -0.087,
+      "betaFloor": 0.289
+     }
     }
    },
    "d-h2h-18": {
@@ -5632,20 +6690,20 @@
     "a": "Yoh-Nited",
     "b": "Unique Stars",
     "favours": "a",
-    "p": 0.548043,
+    "p": 0.532146,
     "pRaw": 0.71005,
     "word": "coin flip",
     "beyondRecord": false,
-    "mean": 1.943,
+    "mean": 1.334,
     "meanSim": 7.037,
     "meanEp": 8.022,
-    "p10": -17.584,
-    "p50": 1.846,
-    "p90": 21.6,
-    "sd": 15.291,
+    "p10": -18.239,
+    "p50": 1.236,
+    "p90": 21.035,
+    "sd": 15.326,
     "sdSim": 12.705,
-    "sdModel": 8.508,
-    "mcSe": 0.003461,
+    "sdModel": 8.571,
+    "mcSe": 0.003463,
     "basis": {
      "n": 10000,
      "weeks": [
@@ -5665,8 +6723,18 @@
       "The plan is assumed followed. Injuries, rotation, doubles and blanks beyond today's flags are not seen.",
       "Both elevens are the best eleven of each roster as it stands today; the real picks publish at the deadline, and rosters change before later weeks.",
       "A drawn match counts as half a win (drawn on 2.5% of draws).",
+      "Two given sides (nobody searched one against the other): each point of rated edge is credited at 0.289 (SE 0.372) 5 weeks out, the given class's fit; the searched class's is 0.365, and the record cannot tell the two apart.",
       "Horizons of four to six weeks rest on three, two and one origins of the record."
-     ]
+     ],
+     "shrink": {
+      "class": "given",
+      "beta": 0.289,
+      "se": 0.372,
+      "h": 5,
+      "beta0": 0.702,
+      "betaSlope": -0.087,
+      "betaFloor": 0.289
+     }
     }
    },
    "d-h2h-19": {
@@ -5676,19 +6744,19 @@
     "a": "Yoh-Nited",
     "b": "Saka Potatoes",
     "favours": "b",
-    "p": 0.499811,
+    "p": 0.499855,
     "pRaw": 0.48725,
     "word": "coin flip",
     "beyondRecord": false,
-    "mean": -0.196,
+    "mean": -0.194,
     "meanSim": -0.872,
     "meanEp": -0.954,
-    "p10": -21.788,
-    "p50": -0.008,
-    "p90": 21.208,
+    "p10": -21.787,
+    "p50": -0.006,
+    "p90": 21.211,
     "sd": 16.816,
     "sdSim": 14.444,
-    "sdModel": 8.61,
+    "sdModel": 8.611,
     "mcSe": 0.003635,
     "basis": {
      "n": 10000,
@@ -5709,8 +6777,18 @@
       "The plan is assumed followed. Injuries, rotation, doubles and blanks beyond today's flags are not seen.",
       "Both elevens are the best eleven of each roster as it stands today; the real picks publish at the deadline, and rosters change before later weeks.",
       "A drawn match counts as half a win (drawn on 2.8% of draws).",
+      "Two given sides (nobody searched one against the other): each point of rated edge is credited at 0.289 (SE 0.408) 6 weeks out, the given class's fit; the searched class's is 0.291, and the record cannot tell the two apart.",
       "Horizons of four to six weeks rest on three, two and one origins of the record."
-     ]
+     ],
+     "shrink": {
+      "class": "given",
+      "beta": 0.289,
+      "se": 0.408,
+      "h": 6,
+      "beta0": 0.702,
+      "betaSlope": -0.087,
+      "betaFloor": 0.289
+     }
     }
    },
    "d-h2h-20": {
@@ -5720,20 +6798,20 @@
     "a": "Yoh-Nited",
     "b": "Isak at this game",
     "favours": "a",
-    "p": 0.522959,
+    "p": 0.52283,
     "pRaw": 0.6894,
     "word": "coin flip",
     "beyondRecord": false,
     "mean": 0.801,
     "meanSim": 6.655,
     "meanEp": 8.233,
-    "p10": -21.248,
-    "p50": 0.977,
-    "p90": 22.643,
-    "sd": 17.168,
+    "p10": -21.34,
+    "p50": 0.976,
+    "p90": 22.736,
+    "sd": 17.24,
     "sdSim": 14.289,
-    "sdModel": 9.517,
-    "mcSe": 0.003462,
+    "sdModel": 9.645,
+    "mcSe": 0.003444,
     "basis": {
      "n": 10000,
      "weeks": [
@@ -5754,9 +6832,19 @@
       "The plan is assumed followed. Injuries, rotation, doubles and blanks beyond today's flags are not seen.",
       "Both elevens are the best eleven of each roster as it stands today; the real picks publish at the deadline, and rosters change before later weeks.",
       "A drawn match counts as half a win (drawn on 2.3% of draws).",
+      "Two given sides (nobody searched one against the other): each point of rated edge is credited at 0.289 (SE 0.444) 7 weeks out, the given class's fit; the searched class's is 0.289, and the record cannot tell the two apart.",
       "Horizons of four to six weeks rest on three, two and one origins of the record.",
       "GW20 onward is further ahead than anything measured; the slope is held at its floor (0.289)."
-     ]
+     ],
+     "shrink": {
+      "class": "given",
+      "beta": 0.289,
+      "se": 0.444,
+      "h": 7,
+      "beta0": 0.702,
+      "betaSlope": -0.087,
+      "betaFloor": 0.289
+     }
     }
    },
    "d-claim-428-455": {
@@ -5806,9 +6894,19 @@
       "The plan is assumed followed. Injuries, rotation, doubles and blanks beyond today's flags are not seen.",
       "Not conditioned on the claim landing: it compares the roster with the claim against the roster as it is, from GW14.",
       "Each line is judged alone on today's roster, to the re-draft (GW20); rosters are held as they are today.",
+      "One option was chosen by a search or on expected points: each point of rated edge is credited at 0.661 (SE 0.245) 1 week out, the searched class's fit; the given class's is 0.615, and the record cannot tell the two apart.",
       "Horizons of four to six weeks rest on three, two and one origins of the record.",
       "GW20 onward is further ahead than anything measured; the slope is held at its floor (0.289)."
-     ]
+     ],
+     "shrink": {
+      "class": "searched",
+      "beta": 0.661,
+      "se": 0.245,
+      "h": 1,
+      "beta0": 0.735,
+      "betaSlope": -0.074,
+      "betaFloor": 0.289
+     }
     }
    },
    "d-claim-533-469": {
@@ -5858,9 +6956,19 @@
       "The plan is assumed followed. Injuries, rotation, doubles and blanks beyond today's flags are not seen.",
       "Not conditioned on the claim landing: it compares the roster with the claim against the roster as it is, from GW14.",
       "Each line is judged alone on today's roster, to the re-draft (GW20); rosters are held as they are today.",
+      "One option was chosen by a search or on expected points: each point of rated edge is credited at 0.661 (SE 0.245) 1 week out, the searched class's fit; the given class's is 0.615, and the record cannot tell the two apart.",
       "Horizons of four to six weeks rest on three, two and one origins of the record.",
       "GW20 onward is further ahead than anything measured; the slope is held at its floor (0.289)."
-     ]
+     ],
+     "shrink": {
+      "class": "searched",
+      "beta": 0.661,
+      "se": 0.245,
+      "h": 1,
+      "beta0": 0.735,
+      "betaSlope": -0.074,
+      "betaFloor": 0.289
+     }
     }
    }
   }

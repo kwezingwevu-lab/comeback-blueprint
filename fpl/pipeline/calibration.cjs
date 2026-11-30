@@ -38,7 +38,13 @@
 "use strict";
 const fs = require("fs"), path = require("path");
 
-const SEED = 20261130, BOOT = 2000, NSIM = 2000, NRAND = 200, NBEST = 100;
+const SEED = 20261130, BOOT = 2000, NSIM = 2000, NRAND = 200, NBEST = 100, NHALF = 50;
+/* Waiver land odds (no rebuild here: the block has no per-run roster archive): the walk-forward replay of claimsMC on the
+   claims he actually lodged (the decision-level calibration analysis of 30 Nov 2026, section 4), carried as an outside
+   measurement with its provenance until the forecast ledger scores its own. */
+const LAND_ODDS = { n: 16, landed: 12, flat: 0.75, lo: 0.51, hi: 0.90, brierModel: 0.273, brierFlat: 0.188, brierCoin: 0.250, runs: 6, certainLanded: 9, certainN: 10, rivalTargetHit: 0.37,
+  certainByRule: "first in the order and first on the list",
+  source: "walk-forward replay of the claims model on the claims lodged at six waiver runs (rosters rebuilt 88 of 88 team-weeks, order 11 of 11), decision-level calibration analysis of 30 Nov 2026, section 4; not rebuilt by this script" };
 const QS = [0.05, 0.1, 0.25, 0.5, 0.75, 0.9, 0.95];
 const LEVELS = [{ a: 0.5, lo: 2, hi: 4 }, { a: 0.8, lo: 1, hi: 5 }, { a: 0.9, lo: 0, hi: 6 }];
 const EPS = 1e-3, MIN_WEEKS = 6, MIN_OBS = 300, SHAPE = { 1: 2, 2: 5, 3: 5, 4: 3 };
@@ -226,6 +232,16 @@ function collect(ctx) {
         return { w, m, sd: Math.sqrt(v / n), q: QS.map((q) => quantile(a, q)), y, pl: below / n, pe: (below + at) / n, ids: { xi: s.xi.map((p) => p.id), bench: (s.bench || []).map((p) => p.id), gk: s.benchGk ? s.benchGk.id : null, c: s.captain ? s.captain.id : null, v: s.vice ? s.vice.id : null } }; };
       const big = oneIdx.map((pi, j) => { const arr = S[randoms.length + bests.length + j]; let a6 = 0, a10 = 0; for (let i = 0; i < n; i++) { if (arr[i] >= 6) a6++; if (arr[i] >= 10) a10++; } return { p6: a6 / n, p10: a10 / n, pts: players[pi].pts }; });
       sim = { random: randoms.map((s, i) => team(s, S[i])), best: bests.map((s, i) => team(s, S[randoms.length + i])), big };
+      /* top-rated elevens (heavily selected, as the plan's own eleven is): the best eleven of the whole pool of likely players
+         (the top-EP eleven) and best elevens of random halves of the pool, simulated in a call of their own so the rows
+         above keep their draws; like the analysis's, they ignore the club cap */
+      if (o.nhalf > 0) {
+        const rh = mulberry((SEED + 15485863 + 7919 * k) >>> 0), poolXI = [].concat(byPosXI[1] || [], byPosXI[2] || [], byPosXI[3] || [], byPosXI[4] || []).sort((a, b) => a.id - b.id), tops = [];
+        const asSide = (b) => (b ? { xi: b.xi, bench: b.bench, benchGk: b.benchGk, captain: b.cap, vice: b.vice } : null);
+        const t0 = asSide(M.bestXI(poolXI, k)); if (t0) tops.push(t0);
+        for (let i = 0; i < o.nhalf; i++) { const half = poolXI.filter(() => rh() < 0.5), b = asSide(M.bestXI(half, k)); if (b && b.xi.length === 11) tops.push(b); }
+        if (tops.length) { const ST = M.simulate(k, tops, o.nsim, (SEED + 32452843 + 104729 * k) >>> 0); sim.top = tops.map((s, i) => Object.assign(team(s, ST[i]), { kind: i === 0 && t0 ? "top-ep" : "half-pool" })); }
+      }
     } catch (e) { sim = null; simErr = String(e && e.message || e); }
     return { k, w, players, startRows, fixtures, sim, simErr };
   });
@@ -400,13 +416,50 @@ function rangeRow(id, label, sets, Wn, rows, maps, o) {
   const cT = new Float64Array(4); perClosed.forEach((v) => { for (let j = 0; j < 4; j++) cT[j] += v[j]; });
   const trip = (c) => c.map((x) => pc(x)).join(" / "), all = rangeFit(zAll, -1, {});
   rows.push(rowOf(id, "both", "Team score ranges: " + label, "share of actual scores inside the central 80% range (a tie at the edge split by the simulated mass)", 0.8, raw, cal, { weeks: W, obs: n }, chosen, verdictOf(0.8, raw, cal),
-    "Inside the central 50 / 80 / 90% ranges: " + trip(cov.identity) + " as simulated (" + trip(LEVELS.map((L, j) => cT[1 + j] / cT[0])) + " counting the closed range). Fitted without the week scored: one spread factor " + trip(cov.spread) + ", conformal " + trip(cov.conformal) +
+    "Unselected and lightly optimised elevens only. Inside the central 50 / 80 / 90% ranges: " + trip(cov.identity) + " as simulated (" + trip(LEVELS.map((L, j) => cT[1 + j] / cT[0])) + " counting the closed range). Fitted without the week scored: one spread factor " + trip(cov.spread) + ", conformal " + trip(cov.conformal) +
     ". Kept: " + (chosen === "identity" ? "the ranges as simulated" : chosen === "spread" ? "the spread factor, k " + f2(all.k) : "the conformal ranges") + (ok ? "" : " (too few weeks for a map)") + "."));
   maps[id] = { method: chosen, params: { k: rd(all.k), conformal: Object.fromEntries(LEVELS.map((L, j) => [String(Math.round(L.a * 100)), [rd(all.conf[j][0]), rd(all.conf[j][1])]])),
       coverage: Object.fromEntries(Object.keys(cov).map((m) => [m, Object.fromEntries(LEVELS.map((L, j) => [String(Math.round(L.a * 100)), rd(cov[m][j])]))])),
       closedCoverage: Object.fromEntries(LEVELS.map((L, j) => [String(Math.round(L.a * 100)), rd(cT[1 + j] / cT[0])])),
-      steps, chosenBy: "simplest first; a richer map is kept only when its out-of-sample gain in mean distance from nominal (50, 80 and 90%) exceeds one bootstrap standard error, on at least " + MIN_WEEKS + " weeks and " + MIN_OBS + " observations" },
+      steps, chosenBy: "simplest first; a richer map is kept only when its out-of-sample gain in mean distance from nominal (50, 80 and 90%) exceeds one bootstrap standard error, on at least " + MIN_WEEKS + " weeks and " + MIN_OBS + " observations",
+      scope: "unselected and lightly optimised elevens only; not the plan's own eleven, a wildcard eleven or any top-rated eleven (range-top)" },
     fittedOn: { weeks: W, obs: n } };
+}
+
+/* Top-rated elevens: the plain ranges and what the two widenings above (the best-of-fifteen spread factor, the random elevens'
+   conformal quantiles) would do to them. No map is fitted or offered here: the row says whether the plain ranges hold. */
+function topRow(id, sets, rows, maps, o, kBest, confRandom) {
+  const W = sets.length, n = sets.reduce((a, s) => a + s.length, 0);
+  if (W < 2 || !n) { unscored(o.skipped, id, "Team score ranges: top-rated elevens", "the simulation could not be rebuilt for enough weeks"); return; }
+  const closed = (lo, hi, y) => (y >= lo - 1e-9 && y <= hi + 1e-9 ? 1 : 0);
+  const split = (t, a) => { const lo = (1 - a) / 2, hi = (1 + a) / 2; if (t.pe > t.pl) return Math.max(0, Math.min(t.pe, hi) - Math.max(t.pl, lo)) / (t.pe - t.pl); return t.pl >= lo && t.pl <= hi ? 1 : 0; };
+  const per = sets.map((S) => { const v = new Float64Array(12); S.forEach((t) => { v[0]++; v[10] += t.y; v[11] += t.m; LEVELS.forEach((L, j) => { v[1 + j] += split(t, L.a);
+    if (kBest) v[4 + j] += closed(t.m + kBest * (t.q[L.lo] - t.m), t.m + kBest * (t.q[L.hi] - t.m), t.y);
+    if (confRandom) v[7 + j] += closed(t.m + t.sd * confRandom[j][0], t.m + t.sd * confRandom[j][1], t.y); }); }); return v; });
+  const tot = new Float64Array(12); per.forEach((v) => { for (let j = 0; j < 12; j++) tot[j] += v[j]; });
+  const cov = (off) => LEVELS.map((L, j) => tot[off + j] / tot[0]), trip = (c) => c.map((x) => pc(x)).join(" / ");
+  const raw = bootstrap(per, (s) => s[2] / s[0]), level = bootstrap(per, (s) => s[10] / s[11]);
+  const nTop = sets.reduce((a, s) => a + s.filter((t) => t.kind === "top-ep").length, 0);
+  rows.push(rowOf(id, "both", "Team score ranges: top-rated elevens (the top-EP eleven and best elevens of half the pool)", "share of actual scores inside the central 80% range (a tie at the edge split by the simulated mass)", 0.8, raw, null, { weeks: W, obs: n }, "identity", verdictOf(0.8, raw, null),
+    "Inside the central 50 / 80 / 90% ranges as simulated: " + trip(cov(1)) + "; widened by the spread factor " + trip(cov(4)) + ", conformal " + trip(cov(7)) + ". No map: the open error for these elevens is the centre (actual / simulated " + f3(level.v) + "), not the width."));
+  maps[id] = { method: "identity", params: { coverage: { identity: Object.fromEntries(LEVELS.map((L, j) => [String(Math.round(L.a * 100)), rd(cov(1)[j])])),
+      spread: kBest ? Object.fromEntries(LEVELS.map((L, j) => [String(Math.round(L.a * 100)), rd(cov(4)[j])])) : null, conformal: confRandom ? Object.fromEntries(LEVELS.map((L, j) => [String(Math.round(L.a * 100)), rd(cov(7)[j])])) : null },
+      widenedBy: { spreadK: kBest ? rd(kBest) : null, from: "range-best's spread factor and range-random's conformal quantiles, fitted on other elevens" }, level: iv(level), topEp: nTop, halfPool: n - nTop,
+      scope: "the plan's own eleven, a wildcard eleven and any top-rated eleven: do not widen their ranges with range-random or range-best", applied: false },
+    fittedOn: { weeks: W, obs: n } };
+}
+
+/* Waiver land odds: an outside measurement (LAND_ODDS) until the ledger has its own; no map is applied, and the app's helper
+   says what to print for any claim not certain by rule. */
+function landRow(rows, maps) {
+  const L = LAND_ODDS;
+  rows.push(rowOf("land-odds", "draft", "Waiver land odds, claims not certain by rule", "share of the lodged claims not certain by rule that landed (the flat rate printed in place of the model's odds)", null,
+    { v: L.landed / L.n, lo: L.lo, hi: L.hi }, null, { weeks: L.runs, obs: L.n }, "none", verdictOf(null, { v: 0 }, null),
+    "Too few to say. On " + L.n + " lodged claims the model's odds scored Brier " + L.brierModel.toFixed(3) + " against " + L.brierFlat.toFixed(3) + " for a flat three in four and " + L.brierCoin.toFixed(3) + " for a coin; " + L.landed + " of " + L.n + " landed. Claims shown as certain landed " + L.certainLanded + " in " + L.certainN + ". An outside replay, not rebuilt here."));
+  maps["land-odds"] = { method: "none", params: { flat: L.flat, lo: L.lo, hi: L.hi, n: L.n, certainByRule: L.certainByRule,
+      print: "about 3 in 4 (" + Math.round(L.lo * 100) + "–" + Math.round(L.hi * 100) + "%, " + L.n + " claims) for any claim not certain by rule; never 100%",
+      brier: { model: L.brierModel, flat: L.brierFlat, coin: L.brierCoin }, certain: { landed: L.certainLanded, of: L.certainN }, rivalTargetHit: L.rivalTargetHit, applied: false, source: L.source },
+    fittedOn: { weeks: L.runs, obs: L.n, outside: true } };
 }
 
 /* ─────────────── build ─────────────── */
@@ -417,7 +470,7 @@ function build(opts) {
   let floor = 3; try { const m = /g >= (\d+) && g <= DATA\.gw\.lastDone/.exec(fs.readFileSync(path.join(root, "pipeline", "calibrate.js"), "utf8")); if (m) floor = +m[1]; } catch (e) { /* the default floor */ }
   const ks = opts.weeks || DATA.gw.withData.filter((g) => g >= floor && g <= DATA.gw.lastDone);
   let hash = null; try { const { buildInput } = require(path.join(root, "pipeline", "export.js")); hash = buildInput(DATA, E.create(DATA)).hash; } catch (e) { hash = null; }
-  const o = { nsim: opts.nsim != null ? opts.nsim : NSIM, nrand: opts.nrand != null ? opts.nrand : NRAND, nbest: opts.nbest != null ? opts.nbest : NBEST };
+  const o = { nsim: opts.nsim != null ? opts.nsim : NSIM, nrand: opts.nrand != null ? opts.nrand : NRAND, nbest: opts.nbest != null ? opts.nbest : NBEST, nhalf: opts.nhalf != null ? opts.nhalf : NHALF };
   const weeks = collect({ DATA, E, B, ks, o }), W = weeks.length, rows = [], maps = {};
   const skipped = [], bopts = { minWeeks: opts.minWeeks, minObs: opts.minObs, leak: opts.leak, skipped };
 
@@ -438,10 +491,13 @@ function build(opts) {
   else { unscored(skipped, "p-big6", "A score of 6 or more", "the simulation could not be rebuilt for any week"); unscored(skipped, "p-big10", "A score of 10 or more", "the simulation could not be rebuilt for any week"); }
   rangeRow("range-random", "random legal elevens with an armband", simWeeks.map((wk) => wk.sim.random), W, rows, maps, bopts);
   rangeRow("range-best", "best elevens of random fifteens", simWeeks.map((wk) => wk.sim.best), W, rows, maps, bopts);
+  { const topWeeks = simWeeks.filter((wk) => Array.isArray(wk.sim.top) && wk.sim.top.length), mb = maps["range-best"], mr = maps["range-random"];
+    topRow("range-top", topWeeks.map((wk) => wk.sim.top), rows, maps, bopts, mb ? mb.params.k : null, mr ? LEVELS.map((L) => mr.params.conformal[String(Math.round(L.a * 100))]) : null); }
+  landRow(rows, maps);
 
   // the contract's ledger keys only; the per-game split and the log loss stay in score_ledger's own summary
-  let ledger = { rows: 0, resolved: 0, brier: null, coverage80: null, note: "The forecast ledger could not be read." };
-  try { const S = require(path.join(root, "pipeline", "score_ledger.cjs")).score(root, DATA); ledger = { rows: S.rows, resolved: S.resolved, brier: S.brier, coverage80: S.coverage80, note: S.note }; }
+  let ledger = { rows: 0, resolved: 0, brier: null, coverage80: null, note: "The forecast ledger could not be read.", series: [] };
+  try { const S = require(path.join(root, "pipeline", "score_ledger.cjs")).score(root, DATA); ledger = { rows: S.rows, resolved: S.resolved, brier: S.brier, coverage80: S.coverage80, note: S.note, series: S.series }; }
   catch (e) { ledger.note = "The forecast ledger could not be scored: " + String(e && e.message || e).slice(0, 300); }
 
   const nWide = WIDENED, teams = (DATA.teams || []).map((t) => t.s), odd = [];
@@ -458,6 +514,9 @@ function build(opts) {
     odd.length ? "The window holds " + odd.length + " blank or double team-week(s) (" + odd.slice(0, 4).join(", ") + (odd.length > 4 ? ", …" : "") + "), too few to say how the forecasts behave in one." : "No double or blank gameweek falls in the window, so nothing here speaks for one.",
     "Every map here is reported beside the forecasts, never applied to the solver's inputs: a correction drives only after three transitions ahead and a two-week hold-out.",
     "Team ranges are tested on random and optimised elevens, not on the manager's own picks week by week, which are too few to score.",
+    (function () { const T = maps["range-top"] && maps["range-top"].params.coverage, w = T ? [T.spread && T.spread["90"], T.conformal && T.conformal["90"]].filter((x) => x != null) : [];
+      return "Do not apply these ranges to the plan's own eleven or a wildcard eleven: for top-rated elevens the plain 90% range held " + (T ? pc(T.identity["90"]) + " here" : "about 92%") + " (92%, 88–96, in an outside check) and the widened ones " + (w.length ? w.map(pc).join(" and ") : "94–96%") + "; their open error is the centre, which runs low for the plan's sides, and the conformal range leans high."; })(),
+    "Claim-by-claim land odds have shown no skill on " + LAND_ODDS.n + " lodged claims (Brier " + LAND_ODDS.brierModel.toFixed(3) + " against " + LAND_ODDS.brierFlat.toFixed(3) + " for a flat three in four); a claim shown as certain has landed " + LAND_ODDS.certainLanded + " times in " + LAND_ODDS.certainN + ".",
     bkW.length ? "Bookmaker prices are in the block for " + bkW.length + " gameweek(s) only (GW" + bkW.join(", GW") + "), too few to say whether the engine or the market is better calibrated." : "The block carries no bookmaker prices in the window, so there is no market benchmark.",
     "Classic and Draft forecasts are scored apart and never added together; the player-level rows above serve both games.",
     nWide ? "Where a few-week statistic fell outside its percentile interval, the interval was widened to reach it (" + nWide + " statistic(s))." : "Every point estimate fell inside its own percentile interval; none had to be widened.",
