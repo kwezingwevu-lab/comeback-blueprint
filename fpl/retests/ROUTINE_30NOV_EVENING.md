@@ -1,6 +1,6 @@
-FPL Mission Control: post-waiver run, Mon 30 Nov 2026, shipped as v38 at 21:45 SAST (19:45Z).
+FPL Mission Control: post-waiver run, Mon 30 Nov 2026, shipped as v38 as soon as it is gated (about 22:30 SAST).
 
-Scheduled task trig_01QuZE4jqj5L9gq3dPhYFNfr fires into session_01Nkqc6yjcoMDTrXm34s8E4S at 18:35Z.
+Scheduled task trig_01QuZE4jqj5L9gq3dPhYFNfr fires into session_01Nkqc6yjcoMDTrXm34s8E4S at 19:30Z (21:30 SAST). The manager moved it on 30 Nov (about 16:40 SAST): "Rather leave the scheduled refresh to a full hour after the deadline has closed", meaning the Draft waiver deadline of 20:30 SAST. This supersedes the earlier 21:45 SAST push.
 
 Work from fpl/ on branch claude/fpl-mission-control-master-aw29xl. Never main, never a PR.
 
@@ -28,7 +28,7 @@ THE CODE (all on the branch before this run)
 
 STEPS
 1. Read ReadNotifications until it is empty. Then `git pull`.
-2. **Wait for the waiver run to settle.** Poll https://draft.premierleague.com/api/game every 2 minutes until `waivers_processed` is true. Do not pull before then. If it is still false at 19:15Z, run on what is there and say so.
+2. **Confirm the waiver run has settled.** Read https://draft.premierleague.com/api/game. If `waivers_processed` is still false, poll every 2 minutes and do not pull before it is true. If it is still false at 20:15Z, run on what is there and say so.
 3. **Run the full chain** in the repo with the previous block:
    `git show HEAD:fpl/data/mc_data.json > /tmp/prev_mc.json && bash pipeline/fullchain.sh "$PWD" /tmp/prev_mc.json`
    It takes about 12 minutes, plus about 3.5 for season.py with five paths.
@@ -46,7 +46,7 @@ STEPS
    - Never loosen a test; restate a live check as its rule (E-193).
    - **GW12 flag:** if FPL still has events[12].finished false (all 10 GW12 fixtures were finished by 29 Nov 18:30Z, so only the flag lags), validate_live and bake A6 stay red. Name them and do not fake them.
 5. **Commit and push once,** then read CI on that commit to its conclusion.
-6. **19:45Z:** republish https://claude.ai/artifact/D4v61urpJ5jCUTShqzkcdQ as v38.
+6. **As soon as the gate and CI are read (about 20:30Z):** republish https://claude.ai/artifact/D4v61urpJ5jCUTShqzkcdQ as v38.
    - Publish even if CI is red only on the GW12-finished checks, and name them, as agreed for v37.
    - Read it back for: the hash, the data time, "Wildcard 1 GW13 (now)", "Every fit free agent checked", "Bench in order", and "Season, to GW38".
 7. **Reply, decision first (E-188), with Classic and Draft kept separate.** Never add a Classic figure to a Draft figure.
