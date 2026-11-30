@@ -18,8 +18,14 @@
  *   9  Classic and Draft entries stay apart (N3): every entry is one game's, by its id
  *   10 the words change exactly at 0.60, 0.75, 0.90 and 0.97, and a printed figure never crosses its word
  *   11 the stage runs inside its 60 s budget, and stops at its hard limit rather than run on
- * Plus the contract: PRE.certainty's shape, the entries the block must carry, and the c1Arm copy byte-equal to
- * src/ui.jsx's.
+ *   12 the shift and the model error, as design section 3 writes them, on a case built here: the mean moves by
+ *      (beta - 1) x c and the model variance is added once
+ *   13 one engine call per week scores both options on shared draws; a bench boost week fields all fifteen
+ *   14 the draws point the way the expected points do (a against b, not b against a)
+ *   15 the armband follows C1 unless the manager fixed the week himself
+ *   16 a chance within sampling error of a line is drawn again at four times the draws, and says so if still close
+ * Plus the contract: PRE.certainty's shape, the entries the block must carry (when their data exists), the flags,
+ * the c1Arm copy byte-equal to src/ui.jsx's, and the constants file's drift from its first fit.
  */
 "use strict";
 const fs = require("fs"), path = require("path"), Module = require("module");
@@ -38,6 +44,7 @@ const ok = (name, cond, detail) => {
   fail++; console.log("FAIL " + name + (detail ? " — " + detail : "")); return false;
 };
 const finish = () => { console.log("SUITE certainty " + pass + "/" + (pass + fail)); process.exit(fail ? 1 : 0); };
+const isObj = (v) => !!v && typeof v === "object" && !Array.isArray(v);
 const safe = (f) => { try { return f(); } catch (e) { return { threw: String(e && e.message || e) }; } };
 
 /* A copy of a source with one exact replacement, loaded as a module of its own (the original is untouched). */
@@ -55,13 +62,21 @@ const b0 = E.bestXI(squad, next);
 const S = { xi: b0.xi, bench: b0.bench, benchGk: b0.benchGk, captain: b0.cap, vice: b0.vice, tc: false };
 const Srev = Object.assign({}, S, { xi: S.xi.slice().reverse() });                  // the same choice, listed in another order
 const Scap = Object.assign({}, S, { captain: S.vice, vice: S.captain });              // only the armband differs
-// a dominated eleven: one starter replaced by a better-rated team-mate in the same position (so the same fixture)
-let Sdom = null, swapOut = null, swapIn = null;
-for (const p of S.xi) {
-  if (!E.fx(p.t, next).length) continue;
-  const inXi = new Set(S.xi.concat(S.bench, S.benchGk ? [S.benchGk] : []).map((x) => x.id));
-  const q = MC.players.map((x) => P[x.id]).filter((x) => x && x.t === p.t && x.p === p.p && !inXi.has(x.id) && E.ep(x, next) > E.ep(p, next) + 1).sort((a, b) => E.ep(b, next) - E.ep(a, next))[0];
-  if (q && p.id !== S.captain.id && p.id !== (S.vice && S.vice.id)) { Sdom = Object.assign({}, S, { xi: S.xi.map((x) => (x.id === p.id ? q : x)) }); swapOut = p; swapIn = q; break; }
+// a dominated pair, from the whole league: two players of one club and one position (so the same fixture), rated more
+// than a point apart, neither in the saved fifteen, each put in the same starter's slot (not the captain's or vice's)
+let Sdom = null, Slo = null, swapOut = null, swapIn = null;
+{
+  const in15 = new Set(S.xi.concat(S.bench, S.benchGk ? [S.benchGk] : []).map((x) => x.id)), groups = {};
+  MC.players.forEach((x) => { const p = P[x.id]; if (!p || in15.has(p.id) || !E.fx(p.t, next).length) return; (groups[p.t + "|" + p.p] = groups[p.t + "|" + p.p] || []).push(p); });
+  const slotFor = (pos) => S.xi.find((x) => x.p === pos && x.id !== S.captain.id && x.id !== (S.vice && S.vice.id));
+  let best = null;
+  Object.keys(groups).sort().forEach((k) => {
+    const g = groups[k].slice().sort((a, b) => E.ep(b, next) - E.ep(a, next) || a.id - b.id); if (g.length < 2) return;
+    const hi = g[0], lo = g[g.length - 1], gap = E.ep(hi, next) - E.ep(lo, next);
+    if (gap > 1 && slotFor(hi.p) && (!best || gap > best.gap)) best = { hi, lo, gap };
+  });
+  if (best) { const slot = slotFor(best.hi.p); swapIn = best.hi; swapOut = best.lo;
+    Sdom = Object.assign({}, S, { xi: S.xi.map((x) => (x.id === slot.id ? best.hi : x)) }); Slo = Object.assign({}, S, { xi: S.xi.map((x) => (x.id === slot.id ? best.lo : x)) }); }
 }
 
 /* One decision, as the stage makes it: one engine call per week, draws summed, model error added once. */
@@ -87,7 +102,7 @@ bites("ties counted as losses, not half", () => prop1(mutant("src/mc_certainty.j
 /* ───────── 2 swap ───────── */
 const prop2 = (Cm) => { const ab = decide(Cm, Scap, S, GW1, 0, N, 21), ba = decide(Cm, S, Scap, GW1, 0, N, 21);
   return ab.ok && ba.ok && Math.abs(ab.p + ba.p - 1) < 1e-12 && Math.abs(ab.pRaw + ba.pRaw - 1) < 1e-12 && Math.abs(ab.p10 + ba.p90) < 1e-6 && Math.abs(ab.p50 + ba.p50) < 1e-6 && Math.abs(ab.mean + ba.mean) < 1e-9; };
-const prop2b = (Cm) => { const A = Sdom || Scap, ab = decide(Cm, A, S, GW2, 0, N, 22), ba = decide(Cm, S, A, GW2, 0, N, 22); return ab.ok && ba.ok && Math.abs(ab.p + ba.p - 1) < 1e-12 && Math.abs(ab.p10 + ba.p90) < 1e-6; };
+const prop2b = (Cm) => { const A = Sdom || Scap, B = Slo || S, ab = decide(Cm, A, B, GW2, 0, N, 22), ba = decide(Cm, B, A, GW2, 0, N, 22); return ab.ok && ba.ok && Math.abs(ab.p + ba.p - 1) < 1e-12 && Math.abs(ab.p10 + ba.p90) < 1e-6; };
 ok("2 swapping a and b gives exactly 1 - p and the mirrored range (armband swap, one week)", prop2(C));
 ok("2 the same holds over two weeks for a starter swap", prop2b(C));
 bites("the sides go to the engine in the order given, not sorted by key", () => prop2b(mutant("src/mc_certainty.js", "const uniq = Array.from(new Set(keys)).sort();", "const uniq = Array.from(new Set(keys));")));
@@ -96,9 +111,9 @@ bites("the sides go to the engine in the order given, not sorted by key", () => 
 const prop3 = (Cm) => { const r = decide(Cm, S, Srev, GW1, 2, N, 31); return r.ok && r.p > 0.5 && r.mean > 0; };
 ok("3 an option with sure points on top of an identical one is favoured (p " + safe(() => decide(C, S, Srev, GW1, 2, N, 31).p) + ")", prop3(C));
 if (Sdom) {
-  const r = decide(C, Sdom, S, GW1, 0, N, 32);
-  ok("3 a better-rated team-mate in the same fixture is favoured (" + swapIn.n + " for " + swapOut.n + ": p " + r.p.toFixed(3) + ", mean " + r.mean.toFixed(2) + ")", r.ok && r.p > 0.5 && r.mean > 0);
-} else ok("3 a better-rated team-mate exists in the saved eleven's clubs to build the dominated case", false);
+  const r = decide(C, Sdom, Slo, GW1, 0, N, 32);
+  ok("3 a better-rated team-mate in the same fixture is favoured (" + swapIn.n + " against " + swapOut.n + " in one slot: p " + r.p.toFixed(3) + ", mean " + r.mean.toFixed(2) + ")", r.ok && r.p > 0.5 && r.mean > 0);
+} else ok("3 some club in the league has two players in one position, outside the saved fifteen, rated more than a point apart", false);
 bites("sure points counted against the option that holds them", () => prop3(mutant("src/mc_certainty.js", "let Dw = D, off = ME.shift + sure,", "let Dw = D, off = ME.shift - sure,")));
 
 /* ───────── 4 one more sure point ───────── */
@@ -164,6 +179,10 @@ const prop6 = (Cm) => {
 }
 bites("a printed chance taken from a value that is not a number", () => prop6(mutant("src/mc_certainty.js", "function pct(p) { if (!fin(p)) return null;", "function pct(p) {")).length === 0);
 
+{ const noEdge = (Cm) => { const K2 = Object.assign({}, K); delete K2.maxTested; const r = Cm.compare({ D: [1, 2, 3], weeks: [], cal: K2 }); return !!r && r.ok === false && /maxTested/.test(r.why); };
+  ok("6 constants without the edge of the record are refused, never filled in with a figure typed into the code", noEdge(C));
+  bites("a missing edge of the record let through", () => noEdge(mutant("src/mc_certainty.js", 'if (!fin(cal.maxTested)) return { ok: false, why: "no edge of the record (maxTested) in the calibration constants" };', ""))); }
+
 /* ───────── 7 ranges ───────── */
 const prop7 = (R, Cm) => Object.keys(R.entries).every((id) => { const e = R.entries[id]; if (!e.ok) return true;
   const line = Cm.fmtLine(e), m = /(\d+)% likely/.exec(line), v = m ? Number(m[1]) : -1;
@@ -178,7 +197,7 @@ bites("the printed chance unclamped", () => { const Cm = mutant("src/mc_certaint
 const prop8 = (Cm) => { const same = decide(Cm, S, Srev, GW1, 0, 500, 81), arm = decide(Cm, Scap, S, GW1, 0, 500, 81), w = Cm.weights(Scap, S);
   return same.ok && arm.ok && same.sdModel === 0 && Object.keys(Cm.weights(S, Srev)).length === 0 && arm.sdModel > 0 && Object.keys(w).length === 2 && w[S.vice.id] === 1 && w[S.captain.id] === -1; };
 ok("8 sdModel is 0 for identical options and above 0 when only the armband moves (weights +1 and -1, everyone else cancels)", prop8(C));
-if (Sdom) { const w = C.weights(Sdom, S); ok("8 a starter swap weighs the two players swapped and no one else", Object.keys(w).length === 2 && w[swapIn.id] === 1 && w[swapOut.id] === -1); }
+if (Sdom) { const w = C.weights(Sdom, Slo); ok("8 a starter swap weighs the two players swapped and no one else", Object.keys(w).length === 2 && w[swapIn.id] === 1 && w[swapOut.id] === -1); }
 bites("the armband's extra multiplier forgotten", () => prop8(mutant("src/mc_certainty.js", "if (c !== null && m[c]) m[c] += side.tc === true ? 2 : 1;", "if (c !== null && m[c]) m[c] += 0;")));
 
 /* ───────── 9 N3 ───────── */
@@ -204,6 +223,89 @@ const clock = () => { let t = 0; return () => (t += 50000); };
 const prop11 = (Cx) => { const R = Cx.build({ root: ROOT, now: clock() }); const v = Object.values(R.entries); return v.length > 0 && v.every((e) => e.ok === false && e.why === "time"); };
 ok("11 past its hard limit (45 s) the stage stops: every decision says why \"time\", none runs on", prop11(CERT));
 bites("the hard limit taken out", () => prop11(mutant("pipeline/certainty.cjs", "return el > STOP_AT ? { stop: true }", "return false ? { stop: true }")));
+
+/* ───────── 12 the shift and the model error, on the suite's own armband case ───────── */
+// design section 3: the mean moves by (beta_h - 1) x c, c = sum of w x (ep - mbar x fixtures); the model variance is
+// W x sum w^2 nf + TW x sum over clubs nf (sum w)^2 + PP x sum (w nf)^2 + TP x sum over clubs (sum w nf)^2 + (se_h x c)^2,
+// added once. Here only the captain and the vice carry weight (+1 the vice, -1 the captain).
+const armExpect = () => {
+  const g = next, h = 0, v = S.vice, c = S.captain, beta = Math.max(K.betaFloor, K.beta0 + K.betaSlope * h), se = K.seBeta0 + K.seBetaSlope * h;
+  let sm = 0, cn = 0; Object.keys(P).forEach((id) => { const e = E.ep(P[id], g); if (e >= K.poolMin) { sm += e; cn++; } }); const mb = sm / cn;
+  const nv = E.fx(v.t, g).length, nc = E.fx(c.t, g).length;
+  const cc = (nv ? E.ep(v, g) - mb * nv : 0) - (nc ? E.ep(c, g) - mb * nc : 0);
+  const pl = [[1, nv, v.t], [-1, nc, c.t]].filter((x) => x[1] > 0), clubs = {};
+  let V = 0; pl.forEach(([w, nf, t]) => { V += K.W0 * w * w * nf + K.PP * (w * nf) * (w * nf); const k = String(t); clubs[k] = clubs[k] || { w: 0, nf: 0, wnf: 0 }; clubs[k].w += w; clubs[k].nf = Math.max(clubs[k].nf, nf); clubs[k].wnf += w * nf; });
+  Object.values(clubs).forEach((k) => { V += K.TW * k.nf * k.w * k.w + K.TP * k.wnf * k.wnf; });
+  V += (se * cc) * (se * cc);
+  return { shift: (beta - 1) * cc, V, nv, nc };
+};
+const prop12s = (Cm) => { const r = decide(Cm, Scap, S, GW1, 0, N, 121), x = armExpect(); return r.ok && x.nv > 0 && x.nc > 0 && Math.abs((r.mean - r.meanSim) - x.shift) < 1e-9; };
+const prop12v = (Cm) => { const r = decide(Cm, Scap, S, GW1, 0, N, 121), x = armExpect(); return r.ok && x.nv > 0 && x.nc > 0 && Math.abs(r.sdModel * r.sdModel - x.V) < 1e-9 * Math.max(1, x.V); };
+{ const x = armExpect(); ok("12 the mean moves by (beta - 1) x c, never away from what the record delivers (shift " + x.shift.toFixed(3) + ")", prop12s(C));
+  ok("12 the model variance is added once, as design section 3 writes it (" + x.V.toFixed(3) + ")", prop12v(C)); }
+bites("the edge inflated instead of shrunk", () => prop12s(mutant("src/mc_certainty.js", "shift += (beta - 1) * c;", "shift += (1 - beta) * c;")));
+bites("the model error counted twice", () => prop12v(mutant("src/mc_certainty.js", "const sig = Math.sqrt(Math.max(0, V));", "const sig = Math.sqrt(Math.max(0, 2 * V));")));
+
+/* ───────── 13 shared draws and the bench boost, seen at the engine ───────── */
+const spyBuild = (Cx, Cm, inputs) => {
+  const calls = [];
+  const R = Cx.build({ root: ROOT, n: 1000, C: Cm, inputs, MCE: { create: (d) => { const E0 = MCE.create(d);
+    return Object.assign({}, E0, { simulate: (g, s, n, seed) => { calls.push({ g, k: s.length, xi: s.map((x) => x.xi.length), bench: s.map((x) => (x.bench || []).length) }); return E0.simulate(g, s, n, seed); } }); } } });
+  return { R, calls };
+};
+const prop13 = (Cx, Cm) => {
+  const { calls } = spyBuild(Cx, Cm), gws = PLAN.plan.weeks.map((w) => w.gw), fam = calls.slice(0, gws.length);
+  if (!calls.length || !calls.every((c) => c.k >= 2)) return false;                                  // never one option alone
+  if (fam.map((c) => c.g).join() !== gws.join()) return false;                                        // the wildcard family: one call per week
+  const paths = [PLAN.plan].concat(Object.keys(PLAN.timing || {}).map((k) => PLAN.timing[k]).filter((p) => p && Array.isArray(p.weeks)));
+  const bb = new Set(); paths.forEach((p) => p.weeks.forEach((w) => { if (w.chip === "bboost") bb.add(w.gw); }));
+  return bb.size > 0 && [...bb].every((g) => { const c = fam[gws.indexOf(g)]; return c && c.xi.some((x, i) => x === 15 && c.bench[i] === 0); });
+};
+ok("13 every engine call scores at least two options on shared draws, the wildcard family once per week, and a bench boost week fields all fifteen", prop13(CERT, C));
+bites("one engine call per option, each on its own draws", () => prop13(CERT, mutant("src/mc_certainty.js", "const S = E.simulate(gw, bySide, N, fin(seed) ? seed : seedFor(gw));",
+  "const S = bySide.map((s, j) => E.simulate(gw, [s], N, (fin(seed) ? seed : seedFor(gw)) + j)[0]);")));
+bites("a bench boost week scoring only its eleven", () => prop13(mutant("pipeline/certainty.cjs", "return { side: { xi: all.map((i) => P[i]), bench: [],", "return { side: { xi: w.xi.map((i) => P[i]), bench: [],"), C));
+
+/* ───────── 14 direction ───────── */
+const prop14 = (R) => {
+  const es = Object.keys(R.entries).map((id) => R.entries[id]).filter((e) => e.ok && Math.abs(e.meanEp) >= 3);
+  if (!es.length || !es.every((e) => Math.sign(e.meanSim) === Math.sign(e.meanEp))) return false;
+  const T = PLAN.timing && PLAN.timing.nowFh, e = R.entries["c-wc-nowfh"];
+  return !(T && e && e.ok && Math.abs(T.total - PLAN.plan.total) >= 1) || Math.sign(e.meanEp) === Math.sign(T.total - PLAN.plan.total);
+};
+ok("14 the draws point the way the expected points do on every entry with a gap of 3 or more, and the wildcard's gap has the solver's sign", prop14(R1));
+bites("a and b reversed in the draws", () => prop14(mutant("pipeline/certainty.cjs", "for (let i = 0; i < n; i++) D[i] += SA[i] - SB[i];", "for (let i = 0; i < n; i++) D[i] += SB[i] - SA[i];").build({ root: ROOT, n: 1000 })));
+
+/* ───────── 15 C1 ───────── */
+const prop15 = (Cx) => {
+  const w0 = PLAN.plan.weeks[0], def = w0.xi.find((id) => P[id] && P[id].p === 2 && id !== w0.cap && id !== w0.vice); if (!def) return false;
+  const P2 = JSON.parse(JSON.stringify(PLAN)); P2.plan.weeks[0].cap = def; delete P2.plan.fixedWeek;
+  const P0 = JSON.parse(JSON.stringify(PLAN)); delete P0.plan.fixedWeek;
+  const base = Cx.build({ root: ROOT, n: 1000, inputs: { PLAN: P0 } }), moved = Cx.build({ root: ROOT, n: 1000, inputs: { PLAN: P2 } });
+  if (JSON.stringify(base.entries) !== JSON.stringify(moved.entries)) return false;                   // C1 sets the armband, not the stored one
+  P2.plan.fixedWeek = { gw: w0.gw };
+  const fixed = Cx.build({ root: ROOT, n: 1000, inputs: { PLAN: P2 } }).entries["c-armband-" + w0.gw];
+  return !!fixed && fixed.a === P[def].n + " captain";                                                // a week he fixed keeps his armband
+};
+ok("15 the armband follows C1 (a defender stored as captain changes nothing), and a week the manager fixed keeps his own", prop15(CERT));
+bites("the stored captain kept, C1 skipped", () => prop15(mutant("pipeline/certainty.cjs", "if (!fixedWk(w.gw)) { const a = c1Arm(w.xi, w.gw, E); cap = a.cap; vice = a.vice; }", "if (false) { const a = c1Arm(w.xi, w.gw, E); cap = a.cap; vice = a.vice; }")));
+
+/* ───────── 16 near a line ───────── */
+// built here: the edge of the record is set to exactly an entry's own chance at 1,000 draws, so that entry sits on a line
+const prop16 = (Cx) => {
+  const id = "c-armband-" + PLAN.plan.weeks[0].gw, b = Cx.build({ root: ROOT, n: 1000 }), e0 = b.entries[id]; if (!e0 || !e0.ok) return false;
+  const CAL2 = JSON.parse(JSON.stringify(CALF)); CAL2.constants.maxTested = Math.max(e0.p, 1 - e0.p);
+  const R = Cx.build({ root: ROOT, n: 1000, inputs: { CAL: CAL2 } }), e = R.entries[id]; if (!e || !e.ok || e.basis.n !== 4000) return false;
+  const still = Math.abs(Math.max(e.p, 1 - e.p) - CAL2.constants.maxTested) < 2 * e.mcSe;
+  if (still !== e.basis.limits.some((x) => /within sampling error of the edge/.test(x))) return false;
+  if (!e.basis.limits.some((x) => /^Drawn 4000 times, not 1000/.test(x))) return false;
+  // an entry left at 1,000 draws is far from every line; an entry redrawn says why
+  return Object.keys(R.entries).every((k) => { const x = R.entries[k]; if (!x.ok) return true; const q = Math.max(x.p, 1 - x.p);
+    if (x.basis.n === 1000) return !C.SCALE.concat([CAL2.constants.maxTested]).some((t) => Math.abs(q - t) < 2 * x.mcSe);
+    return x.basis.n === 4000 && x.basis.limits.some((y) => /^Drawn 4000 times, not 1000/.test(y)); });
+};
+ok("16 a chance on a line is drawn again at four times the draws and says whether it is still within sampling error; others are not redrawn", prop16(CERT));
+bites("no redraw near a line", () => prop16(mutant("pipeline/certainty.cjs", "if (nearLines(run.r).length && fam.sides && fam.n === nBase) {", "if (false) {")));
 
 /* ───────── the contract ───────── */
 const TOP = ["at", "hash", "n", "seed", "ms", "cal", "scale", "entries"];
@@ -231,15 +333,31 @@ const APPROX = ["bench-weight-0", "bestXI-sides", "normal-rest", "beta-extrapola
   ok("contract: PRE.certainty's shape (top level, cal, every entry and its basis; words, favours and approximations as fixed)", bad.length === 0, bad.slice(0, 8).join("; "));
 }
 {
-  // the entries the block must carry, derived from the inputs (never a list typed in)
-  const want = ["c-wc-nowfh", "c-wc-nowfh-season", "c-armband-" + PLAN.plan.weeks[0].gw, "c-moves-" + PLAN.plan.weeks[0].gw];
+  // the entries the block must carry, derived from the inputs (never a list typed in): the Wildcard 1 now path only when
+  // the plan carries timing.nowFh, its season twin only when data/pre.json is on the same data and has that path too
+  const hasNowFh = !!(PLAN.timing && PLAN.timing.nowFh), hasSeason = hasNowFh && PRE.hash === PLAN.hash && !!(PRE.season && PRE.season.paths && PRE.season.paths.nowfh);
+  const want = ["c-armband-" + PLAN.plan.weeks[0].gw, "c-moves-" + PLAN.plan.weeks[0].gw].concat(hasNowFh ? ["c-wc-nowfh"] : [], hasSeason ? ["c-wc-nowfh-season"] : []);
+  const absent = ["c-wc-nowfh", "c-wc-nowfh-season"].filter((id) => want.indexOf(id) < 0);
+  ok("contract: a wildcard entry whose data is absent is kept with ok false and its reason (" + (absent.join(", ") || "none absent today") + ")", absent.every((id) => R1.entries[id] && R1.entries[id].ok === false && typeof R1.entries[id].why === "string" && R1.entries[id].why.length > 0));
+  { const P2 = JSON.parse(JSON.stringify(PLAN)); if (P2.timing) delete P2.timing.nowFh; const R = CERT.build({ root: ROOT, n: 200, inputs: { PLAN: P2 } });
+    ok("contract: with no timing.nowFh both Wildcard 1 now entries are kept, ok false, with a reason", ["c-wc-nowfh", "c-wc-nowfh-season"].every((id) => R.entries[id] && R.entries[id].ok === false && /nowFh/.test(R.entries[id].why)), ["c-wc-nowfh", "c-wc-nowfh-season"].map((id) => R.entries[id] && R.entries[id].why).join(" · ")); }
   (MC.draft.matches || []).filter((m) => !m.fin && m.gw >= next && m.gw <= E.CFG.draftEnd && (m.a === MC.draft.me || m.b === MC.draft.me)).forEach((m) => want.push("d-h2h-" + m.gw));
   (PRE.claims.now || []).forEach((l) => want.push("d-signnow-" + l.add + "-" + l.drop));
   ((PRE.claims.next && PRE.claims.next.claims) || []).forEach((l) => want.push("d-claim-" + l.add + "-" + l.drop));
   const missing = want.filter((id) => !R1.entries[id] || !R1.entries[id].ok);
   ok("contract: every decision the block holds has a computed entry (" + want.length + ": the wildcard now and its season, the armband, the moves, " + want.filter((x) => x.startsWith("d-h2h")).length + " head-to-heads, " + want.filter((x) => /^d-(claim|signnow)/.test(x)).length + " sheet lines)", missing.length === 0, missing.join(", "));
   const s = R1.entries["c-wc-nowfh-season"];
-  ok("contract: the season entry says its later weeks are a normal approximation and runs to GW38", s && s.ok && s.basis.approx.includes("normal-rest") && s.basis.weeks[s.basis.weeks.length - 1] === PRE.season.to);
+  if (hasSeason) {
+    ok("contract: the season entry says its later weeks are a normal approximation and runs to GW38", s && s.ok && s.basis.approx.includes("normal-rest") && s.basis.weeks[s.basis.weeks.length - 1] === PRE.season.to);
+    const seas = Object.keys(R1.entries).filter((id) => /-season$/.test(id) && R1.entries[id].ok).map((id) => R1.entries[id]);
+    ok("contract: every season entry says its model figure holds the unsimulated outcome spread of the later weeks", seas.length > 0 && seas.every((e) => e.basis.limits.some((x) => /outcome spread of GW\d+ to GW\d+, which is not simulated/.test(x))));
+  } else ok("contract: with no season path the season entry is kept, ok false, with a reason", s && s.ok === false && typeof s.why === "string" && s.why.length > 0);
+  // the bench flag, by construction: an armband swap keeps the bench; two Draft rosters never share a bench player
+  const arm = R1.entries["c-armband-" + PLAN.plan.weeks[0].gw];
+  const benchFlag = (R) => { const hh = Object.keys(R.entries).filter((id) => id.startsWith("d-h2h-") && R.entries[id].ok).map((id) => R.entries[id]), a = R.entries["c-armband-" + PLAN.plan.weeks[0].gw];
+    return hh.length > 0 && hh.every((e) => e.basis.approx.includes("bench-weight-0")) && (!a || !a.ok || !a.basis.approx.includes("bench-weight-0")); };
+  ok("contract: \"bench-weight-0\" is set when the benches differ (every head-to-head) and not when they cannot (the armband)", benchFlag(R1), arm && arm.ok ? "armband " + JSON.stringify(arm.basis.approx) : "");
+  bites("the bench flag never set", () => benchFlag(mutant("pipeline/certainty.cjs", "if (benchDiffers(A, B)) bw0 = true;", "if (false) bw0 = true;").build({ root: ROOT, n: 1000 })));
   const h = Object.keys(R1.entries).filter((id) => id.startsWith("d-h2h-")).map((id) => R1.entries[id]);
   ok("contract: every head-to-head names Yoh-Nited's team as a and says a draw counts half", h.length > 0 && h.every((e) => e.a === MC.draft.me && e.basis.limits.some((x) => /draw/.test(x))));
 }
@@ -254,6 +372,9 @@ const APPROX = ["bench-weight-0", "bestXI-sides", "normal-rest", "beta-extrapola
   if (!C.calOk(F.constants)) bad.push("constants");
   if (Object.keys(F.commits || {}).length !== F.origins) bad.push("commits");
   ok("data/certainty_cal.json carries its constants with provenance (window, origins, player-weeks, standard errors, commits, date)", bad.length === 0, bad.join(", "));
+  // the shipped constants are the script's refit; each stays within 1.5 of its own SE of the first fit it is kept beside
+  const se = isObj(F.se) ? F.se : {}, ff = isObj(F.firstFit) ? F.firstFit : {}, keys = Object.keys(se), drift = keys.filter((k) => !(Math.abs(F.constants[k] - ff[k]) <= 1.5 * se[k]));
+  ok("data/certainty_cal.json: every refit constant with an SE is within 1.5 SE of the first fit (" + keys.length + ": " + keys.join(", ") + ")", keys.length >= 8 && drift.length === 0, drift.map((k) => k + " " + F.constants[k] + " v " + ff[k] + " (SE " + se[k] + ")").join("; "));
 }
 
 finish();
