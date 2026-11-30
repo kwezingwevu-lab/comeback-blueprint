@@ -151,19 +151,27 @@ function main() {
       if (st.freehit && timing.latest) {
         const f = st.freehit, b = f.best, L = timing.latest, lwc = (L.weeks.find((w) => w.chip === "wildcard") || {}).gw;
         const fhW = b && Array.isArray(b.weeks) ? b.weeks.find((w) => w.chip === "freehit") : null;
+        // E-211: a pair found on a plan with the bench boost pinned is checked against the plan it was built on (recorded in the
+        // block); the unpinned GW19 wildcard plan stays the reference for the "holding it" figure (f.base, checked below)
+        const pinned = !!(b && b.from && b.from !== "latest");
+        const ref = pinned ? (Array.isArray(b.baseWeeks) ? b.baseWeeks : null) : L.weeks.map((w) => [w.gw, w.chip || null, w.squad]);
         const why = !(f.ok && b && b.ok && b.constructed === true && fhW) ? "no free-hit plan"
           : !(b.weeks.length === L.weeks.length && b.weeks.every((w, i) => w.gw === L.weeks[i].gw)) ? "other weeks than the plan's"
-          : !b.weeks.filter((w) => w.gw < fhW.gw).every((w, i) => JSON.stringify(w.squad) === JSON.stringify(L.weeks[i].squad) && w.chip === L.weeks[i].chip) ? "its weeks before the free hit are not the GW19 wildcard plan's"
+          : !(ref && ref.length === L.weeks.length && b.weeks.filter((w) => w.gw < fhW.gw).every((w, i) => JSON.stringify(w.squad) === JSON.stringify(ref[i][2]) && (w.chip || null) === (ref[i][1] || null))) ? "its weeks before the free hit are not the plan it was built on" + (pinned ? " (" + b.from + ")" : " (the GW19 wildcard plan)")
           : !(lwc && b.weeks.some((w) => w.chip === "wildcard" && w.gw === lwc)) ? "it does not keep the wildcard in GW" + lwc
           : !(f.base && Math.abs(f.base.total - L.total) < 0.005 && JSON.stringify(f.base.weeks) === JSON.stringify(L.weeks.map((w) => [w.gw, w.chip || null, w.squad]))) ? "it was built on another GW19 wildcard plan than this file's (re-run free_hit.py after latest_wildcard.py)"
           : L.fixedWeek && fhW.gw >= L.fixedWeek.gw && fhW.gw <= (L.fixedWeek.lastGw || L.fixedWeek.gw) ? "the free hit falls on the manager's own week GW" + fhW.gw
           : !(f.month && fhW.gw >= f.month.start && fhW.gw <= f.month.stop) ? "the free hit falls outside the month it was built for"
           : !(b.proof && typeof b.proof.gap === "number" && b.proof.gap < 0.01) ? "the re-solve after the free hit is not proven"
+          : pinned && !(b.baseProof && typeof b.baseProof.gap === "number" && b.baseProof.gap < 0.01) ? "the plan with the " + b.from + " it was built on is not proven"
           : null;
         if (!why) {
-          timing.freehit = { month: f.month, base: f.base, cands: f.cands, monthBest: f.monthBest, bbInMonth: f.bbInMonth, note: f.note,
-            best: Object.assign(slim(Object.assign({}, b, { obj: null, secs: b.proof.secs, gap: b.proof.gap, params: b.proof.params })), { constructed: true, fhGw: fhW.gw, wcGw: b.wcGw, month: b.month, bbGw: b.bbGw, proof: b.proof }) };
-          timingNote += "; free hit folded (GW" + fhW.gw + ", built from latest)";
+          timing.freehit = { month: f.month, base: f.base, cands: f.cands, pairs: Array.isArray(f.pairs) ? f.pairs : [], pairsComplete: f.pairsComplete === true,
+            pinned: f.pinned === true, pinSkip: typeof f.pinSkip === "string" ? f.pinSkip : null, pairsDistinct: Number.isInteger(f.pairsDistinct) ? f.pairsDistinct : 0,
+            monthBest: f.monthBest, monthBestBb: f.monthBestBb == null ? null : f.monthBestBb, bbInMonth: f.bbInMonth, note: f.note,
+            best: Object.assign(slim(Object.assign({}, b, { obj: null, secs: b.proof.secs, gap: b.proof.gap, params: b.proof.params })), { constructed: true, fhGw: fhW.gw, wcGw: b.wcGw, month: b.month, bbGw: b.bbGw, proof: b.proof,
+              from: b.from || "latest", pin: b.pin == null ? null : b.pin, baseProof: b.baseProof || null }) };
+          timingNote += "; free hit folded (GW" + fhW.gw + ", built from " + (b.from || "latest") + ", " + (f.pinned === true ? f.pairsDistinct + " pairs of weeks" : "bench boost not searched with it: " + (f.pinSkip || "no reason given")) + ")";
         } else timingNote += "; free hit left out (" + why + ")";
       }
     } else timingNote = st.hash === nowHash ? "incomplete (needs now, later and never)" : "stale (hash " + st.hash + ")";
@@ -211,9 +219,13 @@ function main() {
      after it, the larger gap carried. */
   if (plan.managerChoice && timing && timing.freehit && timing.freehit.best) {
     const fb = timing.freehit.best, nv = timing.never;
-    plan = Object.assign({}, fb, { obj: nv.obj, gap: Math.max(nv.gap || 0, fb.proof.gap || 0), secs: r1((nv.secs || 0) + (fb.proof.secs || 0)), status: nv.status, detail: plan.detail, params: nv.params,
+    const np = timing.freehit.pinned ? timing.freehit.pairsDistinct : 0, pin = fb.from && fb.from !== "latest" && fb.baseProof;
+    // the 30 Nov review: a pinned winner's weeks before the free hit come from its own pinned solve, so its time and status are
+    // that solve's; obj and params stay the never solve's (the problem the proof checks in plan_legality are stated against)
+    plan = Object.assign({}, fb, { obj: nv.obj, gap: Math.max(nv.gap || 0, fb.proof.gap || 0, (fb.baseProof && fb.baseProof.gap) || 0),
+      secs: r1(((pin ? fb.baseProof.secs : nv.secs) || 0) + (fb.proof.secs || 0)), status: pin ? fb.baseProof.status : nv.status, detail: plan.detail, params: nv.params,
       managerChoice: plan.managerChoice, fixedWeek: plan.fixedWeek || null, freeHitGw: fb.fhGw,
-      chipChoice: "free hit GW" + fb.fhGw + (fb.bbGw ? ", bench boost GW" + fb.bbGw : "") + ": the best " + timing.freehit.month.name + " weeks (the manager's rule of 30 Nov 2026)" });
+      chipChoice: "free hit GW" + fb.fhGw + (fb.bbGw ? ", bench boost GW" + fb.bbGw : "") + ": the best " + timing.freehit.month.name + " weeks (the manager's rule of 30 Nov 2026)" + (np > 0 ? ", the two searched together over " + np + " pairs of weeks" : "") });
     solvedBy += "; free hit GW" + fb.fhGw + " added (pipeline/free_hit.py)";
     choiceNote += "; " + plan.chipChoice + " (" + fb.total + " against " + timing.latest.total + " holding it)";
   }

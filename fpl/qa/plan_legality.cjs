@@ -430,6 +430,45 @@ if (PF.timing && PF.timing.now && PF.timing.later && PF.timing.never) {
     const mb = JSON.parse(JSON.stringify(T)); mb.freehit.base.weeks[0][2] = mb.freehit.base.weeks[0][2].slice(1).concat([-1]);
     ok("E-209 mutation: a free-hit block built on another GW19 wildcard plan goes red", !builtOn(mb), "");
   }
+  /* E-211 (30 Nov 2026): the free hit and the bench boost searched together. Every pair in the grid is built and proven
+     (its re-solve and the plan it was built on under 0.01), and the plan of record's total is the grid's best. One predicate,
+     run by the check and by its two mutations. */
+  // the 30 Nov review: the grid must exist and be complete wherever the joint search applies (bench boost in hand, triple
+  // captain spent, no fixed week, two or more open weeks); elsewhere the block must say why it was not run
+  const usedSet1 = (DATA.classic.chipsUsed || []).filter((c) => c && c.gw <= M.CFG.classicEnd).map((c) => c.name);
+  const pairsOk = (pf) => {
+    const F = pf.timing && pf.timing.freehit;
+    if (!F) return { ok: true, why: "no free-hit block in the file" };
+    const open = Array.isArray(F.cands) ? F.cands.map((c) => c.gw) : [];
+    const due = usedSet1.indexOf("bboost") < 0 && usedSet1.indexOf("3xc") >= 0 && !(Array.isArray(F.fixed) && F.fixed.length) && open.length >= 2;
+    if (!due) return { ok: true, why: "not due here" + (F.pinSkip ? " (" + F.pinSkip + ")" : "") };
+    if (F.pinned !== true || !Array.isArray(F.pairs) || !F.pairs.length) return { ok: false, why: "the joint search was due (bench boost in hand, " + open.length + " open weeks) but the block carries no pair grid" };
+    const missing = [];
+    open.forEach((b) => open.forEach((t) => { if (t !== b && !F.pairs.some((x) => x.ok && x.pin === b && x.gw === t)) missing.push("free hit GW" + t + " with the bench boost pinned to GW" + b); }));
+    open.forEach((t) => { if (!F.pairs.some((x) => x.ok && x.base === "latest" && x.gw === t)) missing.push("free hit GW" + t + " on the plan of record"); });
+    if (missing.length) return { ok: false, why: missing.length + " pair(s) missing: " + missing.slice(0, 3).join("; ") };
+    const bad = F.pairs.filter((x) => !x.ok || !(typeof x.gap === "number" && x.gap < 0.01) || (x.baseGap != null && !(x.baseGap < 0.01)));
+    const top = F.pairs.filter((x) => x.ok).reduce((a, x) => (x.total > a ? x.total : a), -Infinity);
+    const why = F.pairsComplete === false || bad.length ? bad.length + " pair(s) not built or not proven: " + bad.slice(0, 3).map((x) => "free hit GW" + x.gw + " on " + x.base + (x.why ? " (" + String(x.why).slice(0, 80) + ")" : " gap " + x.gap + "/" + x.baseGap)).join("; ")
+      : !near(pf.plan.total, top, 1e-6) ? "the plan's " + pf.plan.total + " is not the best pair's " + top : null;
+    return { ok: !why, why: why || F.pairs.length + " pairs built and proven, best " + top };
+  };
+  if (T.freehit) {
+    const pk = pairsOk(PF);
+    ok("E-211: the free hit and bench boost weeks were searched together, every pair built and proven, and the plan is the best pair", pk.ok, pk.why);
+    if (Array.isArray(T.freehit.pairs) && T.freehit.pairs.length) {
+      const m1 = JSON.parse(JSON.stringify(PF)); m1.timing.freehit.pairs[0].gap = 0.05;
+      ok("E-211 mutation: a pair proven only to 5% goes red", !pairsOk(m1).ok, pairsOk(m1).why);
+      const m2 = JSON.parse(JSON.stringify(PF)); m2.timing.freehit.pairs.push(Object.assign({}, m2.timing.freehit.pairs[0], { total: PF.plan.total + 1 }));
+      ok("E-211 mutation: a pair better than the plan of record goes red", !pairsOk(m2).ok, pairsOk(m2).why);
+      if (T.freehit.pinned === true) {
+        const m3 = JSON.parse(JSON.stringify(PF)); const i3 = m3.timing.freehit.pairs.findIndex((x) => x.pin != null); m3.timing.freehit.pairs.splice(i3, 1);
+        ok("E-211 mutation: a grid missing one pinned pair goes red", !pairsOk(m3).ok, pairsOk(m3).why);
+        const m4 = JSON.parse(JSON.stringify(PF)); m4.timing.freehit.pairs = []; m4.timing.freehit.pinned = false; m4.timing.freehit.pinSkip = null;
+        ok("E-211 mutation: no pair grid where the joint search was due goes red", !pairsOk(m4).ok, pairsOk(m4).why);
+      }
+    }
+  }
   if (ck.applies && T.latest) {   // the 30 Nov review: never asserted where the check does not apply (the GW19 run)
     const held = chipsKept(Object.assign({}, PF, { plan: Object.assign({}, T.latest, { total: T.latest.total }) }));
     ok("E-209 mutation: the GW19 wildcard plan still holding the free hit, kept as the plan of record, goes red", !held.ok, held.why);

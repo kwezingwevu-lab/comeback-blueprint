@@ -449,7 +449,8 @@ point: a rule in a prompt that no function names is a rule nobody applies.
   points scored. The other chips should be taken in December but in the gw that maximises points scored." Wildcard 1 stays in
   GW19. `pipeline/free_hit.py` (run after `latest_wildcard.py`, before the horizons and `plan.cjs`) builds the GW19 wildcard plan
   with the free hit in each week of the month and keeps the best to GW19; `plan.cjs` step 4b3 folds it (`chipChoice`,
-  `freeHitGw`) and the bench boost is the re-solve's own week. A free-hit week keeps the count, and the next week starts from
+  `freeHitGw`). Since E-211 the two chips are searched as a pair: the bench boost is pinned to each open week of the month in
+  turn (classic's own `allow`/`no_chip`), the free hit tried in every other week, and the best pair kept. A free-hit week keeps the count, and the next week starts from
   the squad and the bank as they were before it (both replays). Never ship a plan that still holds the free hit while the
   month has a week for it; plan_legality's E-209 check goes red.
 - **Selling price.** The price paid plus half of any rise, rounded down to £0.1m; a fall is taken in

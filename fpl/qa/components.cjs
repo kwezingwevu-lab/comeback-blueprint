@@ -2896,4 +2896,15 @@ console.log("");
 console.log("junk renders " + junkCalls + " · produced markup " + junkRendered + " · threw " + junkThrew +
   " (TypeError " + junkTypeError + ", React child guard " + junkReactGuard + ", other " + junkOther + ")");
 
+// E-212 (30 Nov 2026): Part M is a sentence built from data, and a stray unary plus once turned "every week after it solved
+// again" into "GW15NaN0.33%)" with every suite green. partm.cjs now refuses a block carrying NaN, undefined or an object's
+// name; this runs it in --print mode on the committed data, and the mutation feeds the 30 Nov sentence to the same pattern.
+{
+  const junkIn = function (t) { return /NaN|undefined|\[object Object\]/.test(t); };   // the same pattern as partm.cjs
+  const pm = require("child_process").spawnSync(process.execPath, [path.join(ROOT, "pipeline", "partm.cjs"), "--replaced", "a check run by qa/components.cjs", "--print"], { cwd: ROOT, encoding: "utf8" });
+  assert("E-212-Part-M-prints-without-NaN-undefined-or-an-object-name", pm.status === 0 && (pm.stdout || "").length > 200 && !junkIn(pm.stdout || ""),
+    "exit " + pm.status + " · " + ((pm.stderr || "").slice(0, 160) || (pm.stdout || "").slice(0, 80)));
+  assert("E-212-mutation-the-30-Nov-sentence-is-caught", junkIn("the free hit in GW15NaN0.33%), and the fifteen rebuilt in GW19"), "");
+}
+
 done();

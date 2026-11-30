@@ -2159,7 +2159,8 @@ function solvedPlanView(mc, now, setting) {
           (cost > tol ? "Waiting for GW" + (lwk || cEnd) + " costs about " + f1(cost) + " points to GW" + cEnd + (FHT ? " (both plans holding the free hit)" : "") + ", more than the tolerance of about " + tol + "."
             : "The two are level within the tolerance of about " + tol + " points, so your week costs nothing measurable.") +
           " Points count only to GW" + cEnd + ", so a GW" + (lwk || cEnd) + " wildcard is credited with one week." +
-          (FHT ? " Free Hit GW" + pl.freeHitGw + " (your rule of 30 Nov: the best " + FHT.month.name + " week, " + f0(FHT.best.total) + " against " + f0(FHT.base.total) + " holding it, and a held one is lost at GW" + cEnd + "); the squad goes back after it." : "")
+          (FHT ? " Free Hit GW" + pl.freeHitGw + " (your rule of 30 Nov: the best " + FHT.month.name + " week, " + f0(FHT.best.total) + " against " + f0(FHT.base.total) + " holding it, and a held one is lost at GW" + cEnd + "); the squad goes back after it." +
+            (FHT.pinned === true && fin(FHT.pairsDistinct) && FHT.pairsDistinct > 0 ? " It and the Bench Boost were searched together over " + FHT.pairsDistinct + " pairs of weeks." : "") : "")
       };
     }
 

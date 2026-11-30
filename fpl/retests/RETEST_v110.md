@@ -1312,3 +1312,10 @@ The manager sent four more screenshots (taken at about 16:46Z, read at about 18:
   - webkit and ios, which run in CI only.
   
   Counts: components 352/352; plan_legality 61/61 and 69/69 on the reference plan; browser.py 185/185.
+- **Round 2, the manager's ask re-sent with ultracode on (about 08:50–10:00Z).**
+  - CI on 9b9dd0d failed only on the stale 27 Nov block's live checks: prices, ownership, deadline, rank and flags. Two of them were new flags: Vuskovic d 75, who is in the GW15 free-hit fifteen, and Bogle s.
+  - **E-211, the free hit and the bench boost searched together.** The bench boost is pinned to each December week in turn (classic's own allow/no_chip) and the free hit is tried in every other week. That is 30 pairs of weeks over 36 plans, about 47 s, three solves at a time.
+  - On the morning block, the best is **free hit GW15 with bench boost GW18: 465.83**. It beats free hit GW15 with bench boost GW16 (464.98) and GW17 (464.98). That margin (0.85) is inside the proofs' tolerance (about 1.5), and December alone agrees (396.61).
+  - The GW13 moves change with it: Gabriel, Hill, Tavernier, Barry and Silva in for the same five out, and £2.2m in the bank.
+  - The review fixed ten findings (the E-211 addendum), including E-212: Part M printed "GW15NaN0.33%)", from a stray unary plus in the morning's E-209 fix.
+  - Counts on the morning block: plan_legality 66/66, components 354/354, browser.py 185/185.
