@@ -1700,13 +1700,20 @@ function DeviceReadout(props) {
 
 function Header(props) {
   const ctx = props.ctx;
+  // the audit of 30 Nov: the first thing to close is often the Draft claim (the waiver run, a day before the deadline), so the
+  // header names it while it is ahead, and the deadline is labelled Classic (N3: every figure names its game)
+  const draftHours = (function () {
+    const w = ctx && ctx.draft && typeof ctx.draft.waiversTime === "string" ? msOf(ctx.draft.waiversTime) : 0, n = ctx ? Number(ctx.now) : NaN;
+    return w && isFinite(n) && w > n ? (w - n) / 3600000 : null;
+  })();
   return (
     <div className="hdr">
       <div className="hdr-l">
         <h1 data-testid="title">FPL Mission Control</h1>
         <div className="status" data-testid="status">
           <span><b>{"GW" + ctx.nextEvent}</b></span>
-          <span>{deadlineLine(ctx.hoursToDeadline)}</span>
+          {draftHours !== null ? <span data-testid="status-draft">{"Draft claims " + leftLine(draftHours)}</span> : null}
+          <span>{"Classic " + deadlineLine(ctx.hoursToDeadline)}</span>
           <span>{typeof ctx.ft === "number" && isFinite(ctx.ft) ? ctx.ft + (ctx.ft === 1 ? " free transfer" : " free transfers") : "free transfers —"}</span>
           {props.busy ? <span>Refreshing…</span> : <span>{money(ctx.bank) + " in the bank"}</span>}
           {props.busy ? null : <span className={dataAgeTone(dataAgeH(ctx)) || undefined} data-testid="data-age" aria-label={dataAgeText(dataAgeH(ctx))}>{dataAgeShort(dataAgeH(ctx))}</span>}
@@ -3038,7 +3045,11 @@ function draftRouteView(mc, endGw) {
       return { k: x.name, now: String(now[x.name] || 0), exp: one(x.pts), pos: one(x.pos), mine: x.name === me };
     });
     v.line = "First at GW" + end + " takes about " + Math.ceil(target) + " league points, the most any rival is expected to reach (" + others[0].name + "). You have " + myNow +
-      " and the model expects " + one(mine.pts) + " from your " + games.length + routeWord(games.length, " match", " matches") + ": about " + needW + routeWord(needW, " win", " wins") + " needed against " + one(expW) + " expected. " +
+      // the audit of 30 Nov: the expected figure is the total at the stop (league points held plus those from the matches left),
+      // and a target beyond every remaining match is said to be out of reach, never "about 10 wins" from 7
+      " and the model expects " + one(mine.pts) + " at GW" + end + ", " + one(mine.pts - myNow) + " of them from your " + games.length + routeWord(games.length, " match", " matches") + ": " +
+      (needW > games.length ? "first is out of reach by GW" + end + ", since " + games.length + routeWord(games.length, " win", " wins") + " from " + games.length + " would reach " + (myNow + 3 * games.length) + ". "
+        : "about " + needW + routeWord(needW, " win", " wins") + " needed against " + one(expW) + " expected. ") +
       "Your eleven is expected to score " + one(mine.strength) + " a week" + (strongest ? ", " + (mine.strength >= strongest.strength ? "the most in the league (next " + one(strongest.strength) + ")" : "against " + one(strongest.strength) + " for the strongest") : "") +
       ", so the deficit is the table, not the team.";
     v.six = sixes.length ? sixes.length + " of the " + games.length + " are against the two teams expected to lead (" + sixes.map(function (m) { return "GW" + m.gw + " " + (m.a === me ? m.b : m.a); }).join(", ") +
@@ -3515,7 +3526,12 @@ function draftTabView(mc, now, overrides) {
         view.claims.note = "The Draft sheet in this build no longer matches the league's ownership, so it is hidden until the next rebuild." + QUICK;
       } else if (pastDl && !claimsLive) {
         view.claims.state = "stale";
-        view.claims.note = "The GW" + next + " deadline has passed, so this Draft sheet is out of date until the next rebuild." + QUICK;
+        // the audit of 30 Nov: with no claim waiting for a run still ahead, say so, with the run's time and the place, rather
+        // than pointing at a rebuild that only comes after that run
+        const nwvS = nx0 && typeof nx0.wv === "string" ? sastDay(nx0.wv) : "", rangeS = nx0 && fin(nx0.placeMin) && fin(nx0.placeMax) ? (nx0.placeMin === nx0.placeMax ? ord(nx0.placeMin) : ord(nx0.placeMin) + " to " + ord(nx0.placeMax)) + " of " + nx0.of : "";
+        view.claims.note = nx0 && isFinite(nwvMs) && isFinite(t) && t < nwvMs
+          ? "The GW" + next + " deadline has passed, so the sign-now part is closed. Nobody locked is worth a claim at the next waiver run, " + nwvS + " SAST" + (rangeS ? ", where you pick " + rangeS : "") + "; the next rebuild comes after that run." + QUICK
+          : "The GW" + next + " deadline has passed, so this Draft sheet is out of date until the next rebuild." + QUICK;
       } else {
         view.claims.state = pastDl ? "nextonly" : "signnow";
         const kept = function (q) { return fin(q.until) ? " · to GW" + q.until : ""; };
@@ -3611,7 +3627,9 @@ function draftTabView(mc, now, overrides) {
       view.solved.state = "solved";
       const pairs = A.pairs.filter(function (q) { return isO(q) && pl(q.add) && pl(q.drop) && same(q.add, q.drop); });
       const last = Array.isArray(A.weeks) && fin(A.weeks[A.weeks.length - 1]) ? A.weeks[A.weeks.length - 1] : hz;
-      view.solved.before = view.runPassed ? "Worked out before the GW" + next + " waiver run settled " + wv + " SAST: what landed is not in this build, and the next rebuild solves again from the settled rosters." : "";
+      view.solved.before = view.runPassed ? "Worked out before the GW" + next + " waiver run settled " + wv + " SAST: what landed is not in this build, and the next rebuild solves again from the settled rosters."
+        // the audit of 30 Nov: after the run the solve does not see the lock, so the sheet above is what to act on
+        : processed && pairs.some(function (q) { const a = pl(q.add); return a && a.ds === "l"; }) ? "After the run this is the best fifteen as if nobody were locked. Act on the sheet above: it signs free agents now and claims a locked player at the next run, each with the drop that costs least then." : "";
       view.solved.head = pairs.length + (pairs.length === 1 ? " claim, " : " claims, ") + (fin(A.value) && fin(A.base) ? sgn(A.value - A.base) + " Draft points to GW" + last + " (" + f0(A.base) + " to " + f0(A.value) + ")." : "to GW" + last + ".");
       view.solved.pairs = pairs.map(function (q, i) {
         const a = pl(q.add);
@@ -3805,7 +3823,7 @@ function TabDraft(props) {
             <Reveal id="df-assault-weekly" label="3. Week by week: who to sign" open={!!dRev["df-assault-weekly"]} onToggle={on.rev}>
               <div data-testid="df-assault-weekly">
                 {dav.weekly.map(function (w) { return <div key={"w-" + w.gw} className="dfln"><b>{"GW" + w.gw}</b>{" " + w.text}</div>; })}
-                <div className="dim">{"Each line from next week goes in as a claim before that week's waivers settle, or as a signing straight after them if the player is still free. Each week's signings are the free agents that add most over the next " + (dav.lookahead || 1) + (dav.lookahead === 1 ? " week" : " weeks") + " (the look-ahead that scores most to the re-draft, searched from 1 to 6 weeks and the whole run), so a later line can swap one out again; a player you drop goes to waivers, so nobody is signed back. " + dav.model + (dav.rivalOut.length ? " Left out: " + dav.rivalOut.join(", ") + ", whom the waiver model expects rivals to claim tonight." : "")}</div>
+                <div className="dim">{"Each line from next week goes in as a claim before that week's waivers settle, or as a signing straight after them if the player is still free. Each week's signings are the free agents that add most over the next " + (dav.lookahead || 1) + (dav.lookahead === 1 ? " week" : " weeks") + " (the look-ahead that scores most to the re-draft, searched from 1 to 6 weeks and the whole run), so a later line can swap one out again; a player you drop goes to waivers, so nobody is signed back. " + dav.model + (dav.rivalOut.length ? " Left out: " + dav.rivalOut.join(", ") + ", whom the waiver model expects rivals to claim tonight (from each rival's four likeliest claims)." : "")}</div>
               </div>
             </Reveal>
             <Reveal id="df-assault-h2h" label="Head-to-heads, today's roster against the assault" open={!!dRev["df-assault-h2h"]} onToggle={on.rev}>

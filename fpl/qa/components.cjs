@@ -1965,8 +1965,15 @@ console.log("--- v110 D3 · the Draft tab ---");
   const needW = Math.max(0, Math.ceil((others[0].pts - now[nm]) / 3 - 1e-9)), expW = Math.max(0, (mine.pts - now[nm]) / 3);
   const top2 = others.slice(0, 2).map(function (x) { return x.name; });
   const sixes = games.filter(function (m) { return top2.indexOf(m.a === nm ? m.b : m.a) >= 0; }).map(function (m) { return "GW" + m.gw + " " + (m.a === nm ? m.b : m.a); });
-  const lineWant = ["First at GW" + dEnd + " takes about " + Math.ceil(others[0].pts) + " league points", "(" + others[0].name + ")", "You have " + now[nm], "the model expects " + f1(mine.pts) + " from your " + games.length,
-    "about " + needW + (needW === 1 ? " win" : " wins") + " needed against " + f1(expW) + " expected", "expected to score " + f1(mine.strength) + " a week"];
+  // the audit of 30 Nov, restated (E-193): the expected figure is the total at the stop and the part of it from the matches left;
+  // a target beyond every remaining match reads "out of reach", never a count of wins larger than the matches
+  const reach = needW > games.length;
+  const lineWant = ["First at GW" + dEnd + " takes about " + Math.ceil(others[0].pts) + " league points", "(" + others[0].name + ")", "You have " + now[nm],
+    "the model expects " + f1(mine.pts) + " at GW" + dEnd + ", " + f1(mine.pts - now[nm]) + " of them from your " + games.length,
+    reach ? "first is out of reach by GW" + dEnd + ", since " + games.length + (games.length === 1 ? " win" : " wins") + " from " + games.length + " would reach " + (now[nm] + 3 * games.length)
+      : "about " + needW + (needW === 1 ? " win" : " wins") + " needed against " + f1(expW) + " expected", "expected to score " + f1(mine.strength) + " a week"];
+  const winsBad = new RegExp("about (\\d+) wins? needed").exec(D);
+  assert("R-route-draft-mutation-never-more-wins-needed-than-matches-left", !(winsBad && Number(winsBad[1]) > games.length), winsBad ? winsBad[0] : "");
   assert("R-route-draft-the-line-says-what-first-takes-in-wins-against-the-wins-expected-and-each-side's-weekly-strength",
     lineWant.every(function (x) { return D.indexOf(x) >= 0; }), "want «" + lineWant.join("» «") + "» in «" + D.slice(0, 700) + "»");
   assert("R-route-draft-the-six-point-weeks-are-the-fixtures-against-the-two-teams-expected-to-lead-and-no-chance-of-winning-is-shown",
@@ -3121,6 +3128,17 @@ function assaultText(html) {
   const i = html.indexOf('data-testid="df-assault"'), a = i >= 0 ? html.lastIndexOf("<", i) : -1, j = a >= 0 ? html.indexOf('data-testid="sec-df-claims"', a) : -1, b = j >= 0 ? html.lastIndexOf("<", j) : -1;
   const h = a >= 0 ? html.slice(a, b > a ? b : html.length) : "";
   return visibleText(h.replace(/&amp;/g, "&")).replace(/&amp;/g, "&").replace(/&#x27;|&#39;/g, "'").replace(/\s+/g, " ").replace(/ ,/g, ",");
+}
+/* The audit of 30 Nov (E-217): the header names the Draft claim's close while it is ahead, and labels the deadline Classic. */
+{
+  const wt = CTX && CTX.draft && typeof CTX.draft.waiversTime === "string" ? Date.parse(CTX.draft.waiversTime) : NaN;
+  if (isFinite(wt)) {
+    const hdr = function (iso) { const r = tryRender("Header", { ctx: F("buildCtx")(LIVE, baseState, iso), busy: false, onRefresh: noop, onMenu: noop, menuOpen: false }); return r.ok ? visibleText(r.html) : ""; };
+    const hdrOk = function (t) { return /Draft claims \S.* left/.test(t) && /Classic .*(to deadline|deadline closed|deadline unknown)/.test(t); };
+    const before = hdr(new Date(wt - 6 * 3600000).toISOString()), after = hdr(new Date(wt + 60000).toISOString());
+    assert("E-217-audit-the-header-names-the-Draft-claim's-close-while-it-is-ahead-and-labels-the-deadline-Classic", hdrOk(before), before);
+    assert("E-217-audit-mutation-after-the-waiver-time-the-header-drops-the-Draft-countdown", !hdrOk(after) && /Classic /.test(after), after);
+  }
 }
 /* The audit of 30 Nov (E-217): the Draft step does not hang on the Classic plan. With the solved plan set aside (here, a PRE from
    another plan), the app's own card still carries the claims sheet's instruction; the mutation is the card with no Draft data. */

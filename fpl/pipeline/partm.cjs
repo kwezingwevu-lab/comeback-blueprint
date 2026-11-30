@@ -165,8 +165,9 @@ try {
   const needW = Math.max(0, Math.ceil((oth[0].pts - nowPts[me]) / 3 - 1e-9));
   const strongest = oth.slice().sort((a, b) => b.strength - a.strength)[0];
   const draftL = "Draft, " + games.length + " matches to GW" + dEnd + ": " + (myRank ? "rank " + myRank + " of " + MC.draft.standings.length + " on " : "") + nowPts[me] + " league points. The engine's race (" +
-    EG.DRAFT_ROUTE_DRAWS + " draws, today's rosters) expects " + f1(mineD.pts) + " against " + f1(oth[0].pts) + " for " + oth[0].name + ": first takes about " + Math.ceil(oth[0].pts) + ", so about " + needW + " wins of " + games.length +
-    " against " + f1((mineD.pts - nowPts[me]) / 3) + " expected. " + (sixes.length ? sixes.length + " are six-pointers (" + sixes.join(", ") + "). " : "") +
+    EG.DRAFT_ROUTE_DRAWS + " draws, today's rosters) expects " + f1(mineD.pts) + " against " + f1(oth[0].pts) + " for " + oth[0].name + ": first takes about " + Math.ceil(oth[0].pts) + (needW > games.length
+      ? ", out of reach by GW" + dEnd + " (" + games.length + " wins from " + games.length + " would reach " + (nowPts[me] + 3 * games.length) + "). "
+      : ", so about " + needW + " wins of " + games.length + " against " + f1((mineD.pts - nowPts[me]) / 3) + " expected. ") + (sixes.length ? sixes.length + " are six-pointers (" + sixes.join(", ") + "). " : "") +
     "Your eleven is expected to score " + f1(mineD.strength) + " a week" + (strongest && mineD.strength >= strongest.strength ? ", the most in the league: the deficit is the table, not the team." : " against " + f1(strongest.strength) + " for the strongest.");
   leagues = "**Leagues to GW19** (the manager's ask of 15 Oct 2026; Classic and Draft never added together; points, wins and places, no chance of winning, E4). " + classicL + " " + draftL;
 } catch (e) { leagues = "**Leagues to GW19:** not written (" + e.message + ")."; }

@@ -34223,13 +34223,17 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
     ] });
   }
   function Header(props) {
-    let ctx = props.ctx;
+    let ctx = props.ctx, draftHours = (function() {
+      let w = ctx && ctx.draft && typeof ctx.draft.waiversTime == "string" ? msOf(ctx.draft.waiversTime) : 0, n = ctx ? Number(ctx.now) : NaN;
+      return w && isFinite(n) && w > n ? (w - n) / 36e5 : null;
+    })();
     return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "hdr", children: [
       /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "hdr-l", children: [
         /* @__PURE__ */ (0, import_jsx_runtime.jsx)("h1", { "data-testid": "title", children: "FPL Mission Control" }),
         /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "status", "data-testid": "status", children: [
           /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("b", { children: "GW" + ctx.nextEvent }) }),
-          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: deadlineLine(ctx.hoursToDeadline) }),
+          draftHours !== null ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { "data-testid": "status-draft", children: "Draft claims " + leftLine(draftHours) }) : null,
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Classic " + deadlineLine(ctx.hoursToDeadline) }),
           /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: typeof ctx.ft == "number" && isFinite(ctx.ft) ? ctx.ft + (ctx.ft === 1 ? " free transfer" : " free transfers") : "free transfers \u2014" }),
           props.busy ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Refreshing\u2026" }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: money(ctx.bank) + " in the bank" }),
           props.busy ? null : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: dataAgeTone(dataAgeH(ctx)) || void 0, "data-testid": "data-age", "aria-label": dataAgeText(dataAgeH(ctx)), children: dataAgeShort(dataAgeH(ctx)) })
@@ -35736,7 +35740,9 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
         return b.pts - a.pts || a.pos - b.pos;
       }).map(function(x) {
         return { k: x.name, now: String(now[x.name] || 0), exp: one2(x.pts), pos: one2(x.pos), mine: x.name === me };
-      }), v.line = "First at GW" + end + " takes about " + Math.ceil(target) + " league points, the most any rival is expected to reach (" + others[0].name + "). You have " + myNow + " and the model expects " + one2(mine.pts) + " from your " + games.length + routeWord(games.length, " match", " matches") + ": about " + needW + routeWord(needW, " win", " wins") + " needed against " + one2(expW) + " expected. Your eleven is expected to score " + one2(mine.strength) + " a week" + (strongest ? ", " + (mine.strength >= strongest.strength ? "the most in the league (next " + one2(strongest.strength) + ")" : "against " + one2(strongest.strength) + " for the strongest") : "") + ", so the deficit is the table, not the team.", v.six = sixes.length ? sixes.length + " of the " + games.length + " are against the two teams expected to lead (" + sixes.map(function(m) {
+      }), v.line = "First at GW" + end + " takes about " + Math.ceil(target) + " league points, the most any rival is expected to reach (" + others[0].name + "). You have " + myNow + // the audit of 30 Nov: the expected figure is the total at the stop (league points held plus those from the matches left),
+      // and a target beyond every remaining match is said to be out of reach, never "about 10 wins" from 7
+      " and the model expects " + one2(mine.pts) + " at GW" + end + ", " + one2(mine.pts - myNow) + " of them from your " + games.length + routeWord(games.length, " match", " matches") + ": " + (needW > games.length ? "first is out of reach by GW" + end + ", since " + games.length + routeWord(games.length, " win", " wins") + " from " + games.length + " would reach " + (myNow + 3 * games.length) + ". " : "about " + needW + routeWord(needW, " win", " wins") + " needed against " + one2(expW) + " expected. ") + "Your eleven is expected to score " + one2(mine.strength) + " a week" + (strongest ? ", " + (mine.strength >= strongest.strength ? "the most in the league (next " + one2(strongest.strength) + ")" : "against " + one2(strongest.strength) + " for the strongest") : "") + ", so the deficit is the table, not the team.", v.six = sixes.length ? sixes.length + " of the " + games.length + " are against the two teams expected to lead (" + sixes.map(function(m) {
         return "GW" + m.gw + " " + (m.a === me ? m.b : m.a);
       }).join(", ") + "): each is a six-point swing, so those weeks get the strongest eleven and every claim that helps it." : "", v.method = "Every Draft fixture to GW" + end + " played " + DRAFT_ROUTE_DRAWS.toLocaleString("en-GB") + " times by the engine, each side's best eleven from today's rosters: a claim or trade changes it. Points, wins and average places, never a chance of winning, until eight gameweeks of data (E4).", v.ok = !0;
     } catch (e) {
@@ -36233,9 +36239,11 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
         }), nwvMs = nx0 && typeof nx0.wv == "string" ? Date.parse(nx0.wv) : NaN, pastDl = isFinite(dlMs) && isFinite(t) && t >= dlMs, claimsLive = !!nx0 && nxL.length > 0 && isFinite(nwvMs) && isFinite(t) && t < nwvMs;
         if (!okNow || !okNext)
           view.claims.state = "stale", view.claims.note = "The Draft sheet in this build no longer matches the league's ownership, so it is hidden until the next rebuild." + QUICK;
-        else if (pastDl && !claimsLive)
-          view.claims.state = "stale", view.claims.note = "The GW" + next + " deadline has passed, so this Draft sheet is out of date until the next rebuild." + QUICK;
-        else {
+        else if (pastDl && !claimsLive) {
+          view.claims.state = "stale";
+          let nwvS = nx0 && typeof nx0.wv == "string" ? sastDay(nx0.wv) : "", rangeS = nx0 && fin(nx0.placeMin) && fin(nx0.placeMax) ? (nx0.placeMin === nx0.placeMax ? ord(nx0.placeMin) : ord(nx0.placeMin) + " to " + ord(nx0.placeMax)) + " of " + nx0.of : "";
+          view.claims.note = nx0 && isFinite(nwvMs) && isFinite(t) && t < nwvMs ? "The GW" + next + " deadline has passed, so the sign-now part is closed. Nobody locked is worth a claim at the next waiver run, " + nwvS + " SAST" + (rangeS ? ", where you pick " + rangeS : "") + "; the next rebuild comes after that run." + QUICK : "The GW" + next + " deadline has passed, so this Draft sheet is out of date until the next rebuild." + QUICK;
+        } else {
           view.claims.state = pastDl ? "nextonly" : "signnow";
           let kept = function(q) {
             return fin(q.until) ? " \xB7 to GW" + q.until : "";
@@ -36331,7 +36339,10 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
         let pairs = A.pairs.filter(function(q) {
           return isO(q) && pl(q.add) && pl(q.drop) && same(q.add, q.drop);
         }), last = Array.isArray(A.weeks) && fin(A.weeks[A.weeks.length - 1]) ? A.weeks[A.weeks.length - 1] : hz;
-        view.solved.before = view.runPassed ? "Worked out before the GW" + next + " waiver run settled " + wv + " SAST: what landed is not in this build, and the next rebuild solves again from the settled rosters." : "", view.solved.head = pairs.length + (pairs.length === 1 ? " claim, " : " claims, ") + (fin(A.value) && fin(A.base) ? sgn(A.value - A.base) + " Draft points to GW" + last + " (" + f0(A.base) + " to " + f0(A.value) + ")." : "to GW" + last + "."), view.solved.pairs = pairs.map(function(q, i) {
+        view.solved.before = view.runPassed ? "Worked out before the GW" + next + " waiver run settled " + wv + " SAST: what landed is not in this build, and the next rebuild solves again from the settled rosters." : processed && pairs.some(function(q) {
+          let a = pl(q.add);
+          return a && a.ds === "l";
+        }) ? "After the run this is the best fifteen as if nobody were locked. Act on the sheet above: it signs free agents now and claims a locked player at the next run, each with the drop that costs least then." : "", view.solved.head = pairs.length + (pairs.length === 1 ? " claim, " : " claims, ") + (fin(A.value) && fin(A.base) ? sgn(A.value - A.base) + " Draft points to GW" + last + " (" + f0(A.base) + " to " + f0(A.value) + ")." : "to GW" + last + "."), view.solved.pairs = pairs.map(function(q, i) {
           let a = pl(q.add);
           return {
             key: "sp" + i,
@@ -36566,7 +36577,7 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
               " " + w.text
             ] }, "w-" + w.gw);
           }),
-          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "dim", children: "Each line from next week goes in as a claim before that week's waivers settle, or as a signing straight after them if the player is still free. Each week's signings are the free agents that add most over the next " + (dav.lookahead || 1) + (dav.lookahead === 1 ? " week" : " weeks") + " (the look-ahead that scores most to the re-draft, searched from 1 to 6 weeks and the whole run), so a later line can swap one out again; a player you drop goes to waivers, so nobody is signed back. " + dav.model + (dav.rivalOut.length ? " Left out: " + dav.rivalOut.join(", ") + ", whom the waiver model expects rivals to claim tonight." : "") })
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "dim", children: "Each line from next week goes in as a claim before that week's waivers settle, or as a signing straight after them if the player is still free. Each week's signings are the free agents that add most over the next " + (dav.lookahead || 1) + (dav.lookahead === 1 ? " week" : " weeks") + " (the look-ahead that scores most to the re-draft, searched from 1 to 6 weeks and the whole run), so a later line can swap one out again; a player you drop goes to waivers, so nobody is signed back. " + dav.model + (dav.rivalOut.length ? " Left out: " + dav.rivalOut.join(", ") + ", whom the waiver model expects rivals to claim tonight (from each rival's four likeliest claims)." : "") })
         ] }) }),
         /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Reveal, { id: "df-assault-h2h", label: "Head-to-heads, today's roster against the assault", open: !!dRev["df-assault-h2h"], onToggle: on.rev, children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { "data-testid": "df-assault-h2h", children: [
           dav.h2h.map(function(h) {
