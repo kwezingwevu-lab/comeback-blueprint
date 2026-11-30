@@ -2610,3 +2610,42 @@ RULE:
 - The default base is unchanged. The other run-to-run differences are the re-solves landing elsewhere inside their proven gaps.
 - **Rehearse the night's chain whenever the chain changes.** A stage that exits 0 can still leave a fold out; read plan.log's fold lines.
 TEST: plan_legality nowFhVerdict passes 76/76 on the dry-run block with the fold present. The routine (retests/ROUTINE_30NOV_EVENING.md, step 3) checks that data/pre.json carries five season paths.
+
+### E-219 · v110 · closed · after the run, the Draft sign-now part ranked free agents by points to the re-draft, not by this gameweek's points, and named no eleven, bench order or horizons
+(Written after E-220 to E-223: the work ran in a worktree and merged at 764b412.)
+CAUSE: the manager's rule of 30 Nov 2026 was to "check all the remaining free agents that can improve my team for primarily GW13 and secondarily to get as close to the top of my pool by GW20". His answer: "GW13 points above all". The sign-now part after the run (buildDraftSheet, E-203) fell short in three ways:
+- **It ranked by points to the horizon.** It used greedySwaps, which takes the largest gain to the Draft horizon, so a signing that raised this gameweek but cost points to GW20 was never made.
+- **It screened too few players.** It checked only the top 14 free agents a position (draftMoves perPos).
+- **It never said how many it checked.**
+He also asked to "hyperfocus on the best 11 and bench order" and for "most points from any player, in each gameweek, month and the full season". The Draft tab named neither the eleven nor the bench after the signings, and Classic's plan-horizons had no Draft twin.
+CAUGHT: 30 Nov 2026, from the manager's asks, before the 20:30 SAST waiver run.
+RULE:
+- **weekFirstSwaps (src/mc_analysis.js) builds both parts of the sheet after the run.**
+  - It checks every fit free agent against every same-position roster player, one line at a time.
+  - It takes the swap that raises this gameweek's best eleven most, above 0.01. Swaps within 0.005 of that are tied, and the tie goes to the larger gain to the re-draft.
+  - When nothing raises the week, it takes a swap that leaves the week level and gains at least MC_SIGN_MIN_GAIN.
+  - It never takes a swap that lowers the week by more than 0.005.
+  - The sheet carries rule "week-first", checked {agents, pairs}, nextChecked and weekOnly.
+- **What each line shows.** Each line carries its GW figure and its To-GW20 figure; a line that loses points to GW20 is marked "costs later".
+- **Step 1 of the assault** prints the gameweek with the signings, the as-is figure, and the win chance against the opponent (draft_assault.cjs weekNow).
+- **Elevens and bench order.**
+  - df-signnow-xi shows this gameweek's eleven and bench order after the signings.
+  - df-assault-xiweeks shows one line a week to the re-draft, on that week's planned roster.
+  - Both use M.bestXI: the outfield bench by points, then the keeper marked (GK).
+- **df-horizons**, in a closed reveal: rows GW / month / re-draft; columns As is / Your plan / Best (windowBestSwaps, floored at the plan) / Its cost.
+TEST:
+- components: 18 E-219 checks, rules and mutations:
+  - the first sign-now line is the best swap;
+  - no line lowers the week;
+  - the counts;
+  - weekOnly;
+  - the GW and To-GW figures and the "costs later" marks;
+  - the elevens and bench orders on both panels;
+  - the horizons' cells and columns.
+- **Restated at the freeze (E-193):** two mc_optimisers checks still held the sheet to the old horizon rule and went red in run.sh. The Draft agent had not run that suite.
+  - The replay now checks every line is the week-first swap left, and that none qualifies after the last. Mutations: the first line paired with another player; the first two lines in the horizon's order.
+  - The exhaustive check is now on the gameweek: the signings' GW eleven comes within +0.25 of every like-for-like fifteen. Mutation: the first signing undone.
+- **Counts:**
+  - 27 Nov block: components 462/462, mc_optimisers 59/59, smoke 73/73, mc_full 346/346.
+  - Dry-run block on live data: components 472/472, mc_optimisers 58/58, smoke 73/73, smoke_wk 40/40, mc_full 346/346.
+- **Same commit, the mc_full fix:** the run.sh pass found c1Arm, c1PlanArmbands, weekLineup and asIsClassic (E-222) throwing or returning NaN on junk input. Each now guards its input.

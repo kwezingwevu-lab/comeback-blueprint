@@ -33649,7 +33649,11 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
   function c1Arm(xi, gw, E) {
     let isO = function(v) {
       return !!v && typeof v == "object" && !Array.isArray(v);
-    }, ok = function(id) {
+    };
+    if (!Array.isArray(xi) || !isO(E) || !isO(E.P) || typeof E.ep != "function") return { cap: null, vice: null, ep: function() {
+      return 0;
+    } };
+    let ok = function(id) {
       return isO(E.P[id]) && E.P[id].st === "a";
     }, ep = function(id) {
       try {
@@ -33674,7 +33678,8 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
       return typeof x == "number" && isFinite(x);
     };
     try {
-      if (!isO(PLAN2) || !isO(E) || !isO(E.P) || typeof E.ep != "function") return PLAN2;
+      if (!isO(PLAN2)) return null;
+      if (!isO(E) || !isO(E.P) || typeof E.ep != "function") return PLAN2;
       let out = JSON.parse(JSON.stringify(PLAN2)), FX = isO(out.plan) && isO(out.plan.fixedWeek) && fin(out.plan.fixedWeek.gw) ? out.plan.fixedWeek : null, gate = function(w) {
         if (!isO(w) || !fin(w.gw) || !Array.isArray(w.xi) || w.xi.length !== 11 || FX && w.gw >= FX.gw && w.gw <= (fin(FX.lastGw) ? FX.lastGw : FX.gw) || !w.xi.every(function(id) {
           return isO(E.P[id]);
@@ -33690,7 +33695,7 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
         isO(c) && gate(c.first);
       }), Array.isArray(out.freeHit) && out.freeHit.forEach(gate), out;
     } catch {
-      return PLAN2;
+      return isO(PLAN2) ? PLAN2 : null;
     }
   }
   function weekLineup(x, E, FX) {
@@ -33698,7 +33703,9 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
       return !!v && typeof v == "object" && !Array.isArray(v);
     }, fin = function(v) {
       return typeof v == "number" && isFinite(v);
-    }, out = { xi: Array.isArray(x.xi) ? x.xi.slice() : [], bench: Array.isArray(x.bench) ? x.bench.slice() : [], gk2: fin(x.gk2) ? [x.gk2] : [], cap: x.cap, vice: x.vice, fixed: !1 }, g = Number(x.gw);
+    };
+    if (!isO(x)) return { xi: [], bench: [], gk2: [], cap: null, vice: null, fixed: !1 };
+    let out = { xi: Array.isArray(x.xi) ? x.xi.slice() : [], bench: Array.isArray(x.bench) ? x.bench.slice() : [], gk2: fin(x.gk2) ? [x.gk2] : [], cap: x.cap, vice: x.vice, fixed: !1 }, g = Number(x.gw);
     if (isO(FX) && fin(FX.gw) && g >= FX.gw && g <= (fin(FX.lastGw) ? FX.lastGw : FX.gw))
       return out.fixed = !0, out;
     if (out.xi.length !== 11 || !isO(E) || !isO(E.P) || typeof E.ep != "function") return out;
@@ -35779,7 +35786,7 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
     ] });
   }
   function asIsClassic(ctx, mc) {
-    let viaPlan = asIsMc(ctx.squadIds || [], mc, !0);
+    let viaPlan = asIsMc(ctx && Array.isArray(ctx.squadIds) ? ctx.squadIds : [], mc, !0);
     if (viaPlan) return viaPlan;
     try {
       let sq = ctx.squadIds.slice(), bx = bestXI(sq, ctx), cp = captainPick(bx.ids, ctx), rest = sq.filter(function(i) {

@@ -209,27 +209,40 @@ const roster = M.draftRoster(), mine = new Set(roster.map((p) => p.id)), poolIds
     lines(AN.buildDraftSheet(Ms, MCs, PLAN.draft.pairs, { mc: true, fitOnly: true })) === lines(S) && lines(AN.buildDraftSheet(Mp, MCp, PLAN.draft.pairs, { mc: true, fitOnly: true })) === lines(Sp), "");
 
   const fit = (p) => !!p && p.st === "a", MIN = AN.MC_SIGN_MIN_GAIN, PER = AN.MC_SIGN_PER_POS;
-  // a replay of the greedy rule: each line must be the largest like-for-like gain left, from players still on the roster
-  // the pass started from, at least MIN; and after the last line nothing reaches MIN
+  /* E-219 restated (E-193; the manager's rule of 30 Nov 2026, "GW13 points above all"): the sign-now lines are no longer the
+     largest gain to the horizon; each is, on the roster the lines above leave, the like-for-like swap from every fit free
+     agent that raises this gameweek's best eleven most (above 0.01; swaps within 0.005 of that best tied and broken by the
+     larger gain to the horizon), or, when nothing raises the week, a swap that leaves it level (within 0.005) and gains at
+     least MIN to the horizon; never one that lowers the week by more than 0.005. After the last line nothing qualifies.
+     Replayed here from the rule with the engine's bestXI and squadValue, not with the builder. */
+  const wkv = (sq, g) => { const x = Ms.bestXI(sq, g); return x ? x.tot : 0; };
   const replay = (ls, roster, pool, g0) => {
     const bad = [], start = new Set(roster.map((p) => p.id)), dropped = new Set(), added = new Set(); let cur = roster.slice();
+    const choose = () => {
+      const w0 = wkv(cur, g0), h0 = Ms.squadValue(cur, g0, hz, false), c = [];
+      cur.forEach((d, i) => { if (!start.has(d.id) || dropped.has(d.id)) return;
+        pool.forEach((a) => { if (a.p !== d.p || added.has(a.id) || start.has(a.id)) return;
+          const t = cur.slice(); t[i] = a; const dW = wkv(t, g0) - w0; if (dW < -0.005) return; c.push({ a, d, dW, dH: Ms.squadValue(t, g0, hz, false) - h0 }); }); });
+      if (!c.length) return null;
+      const mW = Math.max.apply(null, c.map((x) => x.dW));
+      const from = mW > 0.01 ? c.filter((x) => x.dW >= mW - 0.005) : c.filter((x) => Math.abs(x.dW) <= 0.005 && x.dH >= MIN);
+      return from.reduce((m, x) => !m || x.dH > m.dH ? x : m, null);
+    };
     ls.forEach((l, i) => {
-      const avail = pool.filter((p) => !added.has(p.id) && !start.has(p.id));
-      const best = Ms.draftMoves(cur, g0, hz, { pool: avail, perPos: PER }).filter((m) => start.has(m.drop.id) && !dropped.has(m.drop.id))[0];
-      const a = Ps[l.add], d = cur.find((x) => x.id === l.drop);
+      const a = Ps[l.add], d = cur.find((x) => x.id === l.drop), best = choose();
       if (!a || !d || a.p !== d.p) { bad.push("line " + (i + 1) + " is not like for like on the roster"); return; }
-      if (!best || Math.abs(best.gain - l.gain) > 1e-9 || l.gain < MIN || best.add.id !== l.add || best.drop.id !== l.drop) bad.push("line " + (i + 1) + " " + who(a) + " for " + who(d) + " " + f1(l.gain) + " is not the best swap left" + (best ? " (" + who(best.add) + " for " + who(best.drop) + " " + f1(best.gain) + ")" : ""));
+      if (!best || best.a.id !== l.add || best.d.id !== l.drop || Math.abs(best.dH - l.gain) > 1e-9 || (l.gainWeek !== undefined && Math.abs(best.dW - l.gainWeek) > 1e-9))
+        bad.push("line " + (i + 1) + " " + who(a) + " for " + who(d) + " (week " + f1(l.gainWeek) + ", horizon " + f1(l.gain) + ") is not the week-first swap left" + (best ? " (" + who(best.a) + " for " + who(best.d) + " week " + f1(best.dW) + ", horizon " + f1(best.dH) + ")" : " (none qualifies)"));
       if (l.kind !== undefined || l.of !== undefined) bad.push("line " + (i + 1) + " carries a claims-sheet kind");
       added.add(l.add); dropped.add(l.drop); cur = cur.map((x) => x === d ? a : x);
     });
-    const avail = pool.filter((p) => !added.has(p.id) && !start.has(p.id));
-    const more = avail.length ? Ms.draftMoves(cur, g0, hz, { pool: avail, perPos: PER }).filter((m) => start.has(m.drop.id) && !dropped.has(m.drop.id))[0] : null;
-    if (more && more.gain >= MIN) bad.push("after the last line " + who(more.add) + " for " + who(more.drop) + " still adds " + f1(more.gain));
+    const more = choose();
+    if (more) bad.push("after the last line " + who(more.a) + " for " + who(more.d) + " still qualifies (week " + f1(more.dW) + ", horizon " + f1(more.dH) + ")");
     return { bad, after: cur };
   };
   const roster = Ms.draftRoster(), fa = Ms.freeAgents().filter(fit), locked = Ms.lockedFreeAgents().filter(fit);
   const r1 = replay(S.now, roster, fa, nx);
-  ok("sign now (" + S.now.length + " lines): each is a fit free agent for one of my players, like for like, the best swap left on the roster the lines above leave, at least +" + MIN,
+  ok("sign now (" + S.now.length + " lines): each is the week-first like-for-like swap left from every fit free agent (this gameweek first, the horizon breaking ties, never lowering the week), and none is left after the last",
     r1.bad.length === 0 && S.now.every((l) => fit(Ps[l.add]) && Ps[l.add].ds === "a"), r1.bad.slice(0, 3).join("; "));
   ok("the roster after the signings (" + f1(S.valueAfter) + ") is today's (" + f1(S.valueNow) + ") plus the lines' gains",
     Math.abs(S.valueAfter - S.valueNow - S.now.reduce((t, l) => t + l.gain, 0)) < 1e-6 && Math.abs(S.valueAfter - Ms.squadValue(r1.after, nx, hz, false)) < 1e-6, "");
@@ -238,43 +251,38 @@ const roster = M.draftRoster(), mine = new Set(roster.map((p) => p.id)), poolIds
     const mut = [Object.assign({}, S.now[0], { drop: other.id })].concat(S.now.slice(1));
     ok("mutation: the first line paired with another of my players (E-200's pairing) is caught by the replay", replay(mut, roster, fa, nx).bad.length > 0, replay(mut, roster, fa, nx).bad.slice(0, 1).join(""));
   }
+  if (S.now.length >= 2 && Math.abs(S.now[0].gainWeek - S.now[1].gainWeek) > 0.006) {
+    const swp = [S.now[1], S.now[0]].concat(S.now.slice(2));
+    ok("mutation: the first two lines in the other order (the horizon's order, not the week's) are caught", replay(swp, roster, fa, nx).bad.length > 0, "");
+  }
 
-  // greedy against an exhaustive search over every like-for-like fifteen from my roster and the top PER fit free agents a
-  // position (by points to the horizon). A group of a position is dropped only when another beats or equals it in every
-  // week at every count the elevens can use; the survivors' cross product is scored as bestXI scores an eleven.
-  const weeks = []; for (let g = nx; g <= hz; g++) weeks.push(g);
-  const need = { 1: 2, 2: 5, 3: 5, 4: 3 }, FORM = ENG.FORMATIONS;
+  // the week the rule puts first, against an exhaustive search: every like-for-like fifteen from my roster and the top PER
+  // fit free agents a position by this gameweek's points, scored as bestXI scores an eleven; the signings' week must come
+  // within MIN of the best of them (E-219, restated from the horizon search the old rule was held to)
   const groupsOf = (k) => {
-    const cands = roster.filter((p) => p.p === k).concat(fa.filter((p) => p.p === k).map((p) => ({ p, v: Ms.epRange(p, nx, hz) })).sort((a, b) => b.v - a.v).slice(0, PER).map((x) => x.p));
-    const ev = cands.map((p) => weeks.map((g) => Ms.ep(p, g))), n = cands.length, r = need[k], out = [];
+    const cands = roster.filter((p) => p.p === k).concat(fa.filter((p) => p.p === k).map((p) => ({ p, v: Ms.ep(p, nx) })).sort((a, b) => b.v - a.v).slice(0, PER).map((x) => x.p));
+    const ev = cands.map((p) => Ms.ep(p, nx)), n = cands.length, r = { 1: 2, 2: 5, 3: 5, 4: 3 }[k], out = [];
     const pick = (from, chosen) => {
-      if (chosen.length === r) {
-        const pre = weeks.map((_, w) => { const v = chosen.map((i) => ev[i][w]).sort((a, b) => b - a); const c = [0]; v.forEach((x) => c.push(c[c.length - 1] + x)); return c; });
-        out.push({ ids: chosen.map((i) => cands[i].id), pre, tot: pre.reduce((t, c) => t + c[r], 0) }); return;
-      }
+      if (chosen.length === r) { const v = chosen.map((i) => ev[i]).sort((a, b) => b - a), c = [0]; v.forEach((x) => c.push(c[c.length - 1] + x)); out.push({ ids: chosen.map((i) => cands[i].id), pre: c }); return; }
       for (let i = from; i <= n - (r - chosen.length); i++) pick(i + 1, chosen.concat([i]));
     };
     pick(0, []);
-    out.sort((a, b) => b.tot - a.tot);
-    const keep = [];
-    out.forEach((g) => { if (!keep.some((h) => h.pre.every((c, w) => c.every((x, j) => x >= g.pre[w][j] - 1e-12)))) keep.push(g); });
+    const keep = []; out.sort((a, b) => b.pre[r] - a.pre[r]);
+    out.forEach((g) => { if (!keep.some((h) => h.pre.every((x, j) => x >= g.pre[j] - 1e-12))) keep.push(g); });
     return keep;
   };
-  const GK = groupsOf(1), DF = groupsOf(2), MD = groupsOf(3), FW = groupsOf(4);
-  let bestV = -Infinity, bestSet = null;
+  const GK = groupsOf(1), DF = groupsOf(2), MD = groupsOf(3), FW = groupsOf(4), FORM = ENG.FORMATIONS;
+  let bestV = -Infinity;
   GK.forEach((g) => DF.forEach((d) => MD.forEach((m) => FW.forEach((f) => {
-    let v = 0;
-    for (let w = 0; w < weeks.length; w++) { let b = -Infinity; FORM.forEach(([a, b2, c]) => { const t = d.pre[w][a] + m.pre[w][b2] + f.pre[w][c]; if (t > b) b = t; }); v += g.pre[w][1] + b; }
-    if (v > bestV) { bestV = v; bestSet = [].concat(g.ids, d.ids, m.ids, f.ids); }
+    let b = -Infinity; FORM.forEach(([x, y, z]) => { const t = d.pre[x] + m.pre[y] + f.pre[z]; if (t > b) b = t; });
+    if (g.pre[1] + b > bestV) bestV = g.pre[1] + b;
   }))));
-  const exact = bestSet ? Ms.squadValue(bestSet.map((i) => Ps[i]), nx, hz, false) : NaN;
-  const gap = (val) => exact - val;
-  const extra = bestSet ? bestSet.filter((i) => !r1.after.some((p) => p.id === i)).map((i) => who(Ps[i])) : [];
-  ok("the greedy signings are within +" + MIN + " of an exhaustive search over " + GK.length + "×" + DF.length + "×" + MD.length + "×" + FW.length + " like-for-like fifteens (exhaustive " + f2(exact) + ", greedy " + f2(S.valueAfter) + ")",
-    isFinite(exact) && gap(S.valueAfter) < MIN, extra.length ? "the search also signs " + extra.join(", ") : "");
-  if (S.now.length) {
+  const weekAfter = wkv(r1.after, nx);
+  ok("the signings' GW" + nx + " eleven (" + f2(weekAfter) + ") is within +" + MIN + " of an exhaustive search over " + GK.length + "×" + DF.length + "×" + MD.length + "×" + FW.length + " like-for-like fifteens on that week (" + f2(bestV) + ")",
+    isFinite(bestV) && bestV - weekAfter < MIN, "");
+  if (S.now.length && S.now[0].gainWeek >= MIN + 0.01) {
     const undone = r1.after.map((p) => p.id === S.now[0].add ? Ps[S.now[0].drop] : p);
-    ok("mutation: with the first signing undone the same comparison fires", gap(Ms.squadValue(undone, nx, hz, false)) >= MIN, "");
+    ok("mutation: with the first signing undone the same comparison fires", bestV - wkv(undone, nx) >= MIN, "");
   }
 
   // the next run: locked, fit players, from the gameweek after this one, on the roster the signings leave; its time and

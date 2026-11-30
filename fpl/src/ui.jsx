@@ -1269,6 +1269,7 @@ function decemberView(mc) {
    solver's figures stay as solved. A week the manager fixed himself is his and is left alone. */
 function c1Arm(xi, gw, E) {
   const isO = function (v) { return !!v && typeof v === "object" && !Array.isArray(v); };
+  if (!Array.isArray(xi) || !isO(E) || !isO(E.P) || typeof E.ep !== "function") return { cap: null, vice: null, ep: function () { return 0; } };
   const ok = function (id) { return isO(E.P[id]) && E.P[id].st === "a"; };
   const ep = function (id) { try { const v = Number(E.ep(E.P[id], gw)); return isFinite(v) ? v : 0; } catch (e) { return 0; } };
   const by = function (a, b) { return ep(b) - ep(a); };
@@ -1282,7 +1283,8 @@ function c1PlanArmbands(PLAN, E) {
   const isO = function (v) { return !!v && typeof v === "object" && !Array.isArray(v); };
   const fin = function (x) { return typeof x === "number" && isFinite(x); };
   try {
-    if (!isO(PLAN) || !isO(E) || !isO(E.P) || typeof E.ep !== "function") return PLAN;
+    if (!isO(PLAN)) return null;
+    if (!isO(E) || !isO(E.P) || typeof E.ep !== "function") return PLAN;
     const out = JSON.parse(JSON.stringify(PLAN));
     const FX = isO(out.plan) && isO(out.plan.fixedWeek) && fin(out.plan.fixedWeek.gw) ? out.plan.fixedWeek : null;
     const gate = function (w) {
@@ -1302,7 +1304,7 @@ function c1PlanArmbands(PLAN, E) {
     if (isO(out.horizons) && Array.isArray(out.horizons.candidates)) out.horizons.candidates.forEach(function (c) { if (isO(c)) gate(c.first); });
     if (Array.isArray(out.freeHit)) out.freeHit.forEach(gate);
     return out;
-  } catch (e) { return PLAN; }
+  } catch (e) { return isO(PLAN) ? PLAN : null; }
 }
 /* E-221/E-222: the lineup a planned week prints. As stored, except the Bench Boost week, whose eleven is the best legal
    eleven of its fifteen (E.bestXI), the one to set if the chip is not played; the armband through c1Arm. A week the manager
@@ -1310,6 +1312,7 @@ function c1PlanArmbands(PLAN, E) {
 function weekLineup(x, E, FX) {
   const isO = function (v) { return !!v && typeof v === "object" && !Array.isArray(v); };
   const fin = function (v) { return typeof v === "number" && isFinite(v); };
+  if (!isO(x)) return { xi: [], bench: [], gk2: [], cap: null, vice: null, fixed: false };
   const out = { xi: Array.isArray(x.xi) ? x.xi.slice() : [], bench: Array.isArray(x.bench) ? x.bench.slice() : [], gk2: fin(x.gk2) ? [x.gk2] : [], cap: x.cap, vice: x.vice, fixed: false };
   const g = Number(x.gw);
   if (isO(FX) && fin(FX.gw) && g >= FX.gw && g <= (fin(FX.lastGw) ? FX.lastGw : FX.gw)) { out.fixed = true; return out; }
@@ -3080,7 +3083,7 @@ function TabPlan(props) {
 
 /* N2b (the manager, 31 Oct 2026): every gameweek shows an as-is, no-transfer eleven and bench beside the plan's, in both games. */
 function asIsClassic(ctx, mc) {
-  const viaPlan = asIsMc(ctx.squadIds || [], mc, true);
+  const viaPlan = asIsMc(ctx && Array.isArray(ctx.squadIds) ? ctx.squadIds : [], mc, true);
   if (viaPlan) return viaPlan;
   try {
     const sq = ctx.squadIds.slice();
