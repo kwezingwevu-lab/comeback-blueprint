@@ -7,6 +7,8 @@
    "id": "h2h-13",
    "game": "draft",
    "kind": "h2h-win",
+   "event": "draft-h2h-13",
+   "cond": null,
    "target": "Yoh-Nited beat Isak at this game in Draft GW13 (a draw is not a win)",
    "resolveGw": 13,
    "p": 0.8575,
@@ -23,9 +25,61 @@
   {
    "at": "2026-11-30T19:54:59.060Z",
    "hash": "ba0c3bec2d496d1a",
+   "id": "h2h-score-me-13",
+   "game": "draft",
+   "kind": "h2h-score",
+   "event": "draft-h2h-score-me-13",
+   "cond": null,
+   "target": "Yoh-Nited's points in the Draft GW13 match against Isak at this game",
+   "resolveGw": 13,
+   "range": {
+    "p10": 34,
+    "p50": 45,
+    "p90": 58
+   },
+   "outcome": null,
+   "scoredAt": null,
+   "resolve": {
+    "type": "h2h-score",
+    "gw": 13,
+    "me": "Yoh-Nited",
+    "opp": "Isak at this game",
+    "side": "me"
+   }
+  },
+  {
+   "at": "2026-11-30T19:54:59.060Z",
+   "hash": "ba0c3bec2d496d1a",
+   "id": "h2h-score-opp-13",
+   "game": "draft",
+   "kind": "h2h-score",
+   "event": "draft-h2h-score-opp-13",
+   "cond": null,
+   "target": "Isak at this game's points in the Draft GW13 match against Yoh-Nited",
+   "resolveGw": 13,
+   "range": {
+    "p10": 20,
+    "p50": 30,
+    "p90": 43
+   },
+   "outcome": null,
+   "scoredAt": null,
+   "resolve": {
+    "type": "h2h-score",
+    "gw": 13,
+    "me": "Yoh-Nited",
+    "opp": "Isak at this game",
+    "side": "opp"
+   }
+  },
+  {
+   "at": "2026-11-30T19:54:59.060Z",
+   "hash": "ba0c3bec2d496d1a",
    "id": "assault-h2h-13-now",
    "game": "draft",
    "kind": "h2h-win",
+   "event": "draft-h2h-13",
+   "cond": "as-is",
    "target": "Yoh-Nited beat Isak at this game in Draft GW13, with the roster as it stands (a draw is not a win)",
    "resolveGw": 13,
    "p": 0.865,
@@ -36,7 +90,24 @@
     "gw": 13,
     "me": "Yoh-Nited",
     "opp": "Isak at this game",
-    "ties": "lose"
+    "ties": "lose",
+    "roster": [
+     60,
+     127,
+     166,
+     230,
+     295,
+     427,
+     455,
+     469,
+     472,
+     481,
+     486,
+     529,
+     553,
+     566,
+     572
+    ]
    }
   },
   {
@@ -45,6 +116,8 @@
    "id": "assault-h2h-13-plan",
    "game": "draft",
    "kind": "h2h-win",
+   "event": "draft-h2h-13",
+   "cond": "plan",
    "target": "Yoh-Nited beat Isak at this game in Draft GW13, with the weekly plan's signings (a draw is not a win)",
    "resolveGw": 13,
    "p": 0.865,
@@ -55,7 +128,24 @@
     "gw": 13,
     "me": "Yoh-Nited",
     "opp": "Isak at this game",
-    "ties": "lose"
+    "ties": "lose",
+    "roster": [
+     60,
+     127,
+     166,
+     230,
+     295,
+     427,
+     455,
+     469,
+     472,
+     481,
+     486,
+     529,
+     553,
+     566,
+     572
+    ]
    }
   },
   {
@@ -64,6 +154,8 @@
    "id": "assault-h2h-14-now",
    "game": "draft",
    "kind": "h2h-win",
+   "event": "draft-h2h-14",
+   "cond": "as-is",
    "target": "Yoh-Nited beat Muggles & Wizards in Draft GW14, with the roster as it stands (a draw is not a win)",
    "resolveGw": 14,
    "p": 0.648,
@@ -74,7 +166,24 @@
     "gw": 14,
     "me": "Yoh-Nited",
     "opp": "Muggles & Wizards",
-    "ties": "lose"
+    "ties": "lose",
+    "roster": [
+     60,
+     127,
+     166,
+     230,
+     295,
+     427,
+     455,
+     469,
+     472,
+     481,
+     486,
+     529,
+     553,
+     566,
+     572
+    ]
    }
   },
   {
@@ -83,6 +192,8 @@
    "id": "assault-h2h-14-plan",
    "game": "draft",
    "kind": "h2h-win",
+   "event": "draft-h2h-14",
+   "cond": "plan",
    "target": "Yoh-Nited beat Muggles & Wizards in Draft GW14, with the weekly plan's signings (a draw is not a win)",
    "resolveGw": 14,
    "p": 0.671,
@@ -93,7 +204,24 @@
     "gw": 14,
     "me": "Yoh-Nited",
     "opp": "Muggles & Wizards",
-    "ties": "lose"
+    "ties": "lose",
+    "roster": [
+     60,
+     127,
+     166,
+     230,
+     295,
+     427,
+     428,
+     472,
+     481,
+     486,
+     529,
+     533,
+     553,
+     566,
+     572
+    ]
    }
   },
   {
@@ -102,6 +230,8 @@
    "id": "assault-h2h-15-now",
    "game": "draft",
    "kind": "h2h-win",
+   "event": "draft-h2h-15",
+   "cond": "as-is",
    "target": "Yoh-Nited beat Thabz Appeal in Draft GW15, with the roster as it stands (a draw is not a win)",
    "resolveGw": 15,
    "p": 0.569,
@@ -112,7 +242,24 @@
     "gw": 15,
     "me": "Yoh-Nited",
     "opp": "Thabz Appeal",
-    "ties": "lose"
+    "ties": "lose",
+    "roster": [
+     60,
+     127,
+     166,
+     230,
+     295,
+     427,
+     455,
+     469,
+     472,
+     481,
+     486,
+     529,
+     553,
+     566,
+     572
+    ]
    }
   },
   {
@@ -121,6 +268,8 @@
    "id": "assault-h2h-15-plan",
    "game": "draft",
    "kind": "h2h-win",
+   "event": "draft-h2h-15",
+   "cond": "plan",
    "target": "Yoh-Nited beat Thabz Appeal in Draft GW15, with the weekly plan's signings (a draw is not a win)",
    "resolveGw": 15,
    "p": 0.599,
@@ -131,7 +280,24 @@
     "gw": 15,
     "me": "Yoh-Nited",
     "opp": "Thabz Appeal",
-    "ties": "lose"
+    "ties": "lose",
+    "roster": [
+     60,
+     127,
+     166,
+     230,
+     295,
+     427,
+     428,
+     472,
+     481,
+     486,
+     529,
+     533,
+     553,
+     566,
+     572
+    ]
    }
   },
   {
@@ -140,6 +306,8 @@
    "id": "assault-h2h-16-now",
    "game": "draft",
    "kind": "h2h-win",
+   "event": "draft-h2h-16",
+   "cond": "as-is",
    "target": "Yoh-Nited beat Penderentials FC in Draft GW16, with the roster as it stands (a draw is not a win)",
    "resolveGw": 16,
    "p": 0.548,
@@ -150,7 +318,24 @@
     "gw": 16,
     "me": "Yoh-Nited",
     "opp": "Penderentials FC",
-    "ties": "lose"
+    "ties": "lose",
+    "roster": [
+     60,
+     127,
+     166,
+     230,
+     295,
+     427,
+     455,
+     469,
+     472,
+     481,
+     486,
+     529,
+     553,
+     566,
+     572
+    ]
    }
   },
   {
@@ -159,6 +344,8 @@
    "id": "assault-h2h-16-plan",
    "game": "draft",
    "kind": "h2h-win",
+   "event": "draft-h2h-16",
+   "cond": "plan",
    "target": "Yoh-Nited beat Penderentials FC in Draft GW16, with the weekly plan's signings (a draw is not a win)",
    "resolveGw": 16,
    "p": 0.578,
@@ -169,7 +356,24 @@
     "gw": 16,
     "me": "Yoh-Nited",
     "opp": "Penderentials FC",
-    "ties": "lose"
+    "ties": "lose",
+    "roster": [
+     60,
+     127,
+     129,
+     166,
+     230,
+     295,
+     427,
+     472,
+     481,
+     486,
+     529,
+     533,
+     553,
+     566,
+     572
+    ]
    }
   },
   {
@@ -178,6 +382,8 @@
    "id": "assault-h2h-17-now",
    "game": "draft",
    "kind": "h2h-win",
+   "event": "draft-h2h-17",
+   "cond": "as-is",
    "target": "Yoh-Nited beat Sizobona Phambili FC in Draft GW17, with the roster as it stands (a draw is not a win)",
    "resolveGw": 17,
    "p": 0.524,
@@ -188,7 +394,24 @@
     "gw": 17,
     "me": "Yoh-Nited",
     "opp": "Sizobona Phambili FC",
-    "ties": "lose"
+    "ties": "lose",
+    "roster": [
+     60,
+     127,
+     166,
+     230,
+     295,
+     427,
+     455,
+     469,
+     472,
+     481,
+     486,
+     529,
+     553,
+     566,
+     572
+    ]
    }
   },
   {
@@ -197,6 +420,8 @@
    "id": "assault-h2h-17-plan",
    "game": "draft",
    "kind": "h2h-win",
+   "event": "draft-h2h-17",
+   "cond": "plan",
    "target": "Yoh-Nited beat Sizobona Phambili FC in Draft GW17, with the weekly plan's signings (a draw is not a win)",
    "resolveGw": 17,
    "p": 0.544,
@@ -207,7 +432,24 @@
     "gw": 17,
     "me": "Yoh-Nited",
     "opp": "Sizobona Phambili FC",
-    "ties": "lose"
+    "ties": "lose",
+    "roster": [
+     60,
+     127,
+     129,
+     166,
+     230,
+     295,
+     427,
+     472,
+     481,
+     486,
+     529,
+     533,
+     553,
+     566,
+     572
+    ]
    }
   },
   {
@@ -216,6 +458,8 @@
    "id": "assault-h2h-18-now",
    "game": "draft",
    "kind": "h2h-win",
+   "event": "draft-h2h-18",
+   "cond": "as-is",
    "target": "Yoh-Nited beat Unique Stars in Draft GW18, with the roster as it stands (a draw is not a win)",
    "resolveGw": 18,
    "p": 0.684,
@@ -226,7 +470,24 @@
     "gw": 18,
     "me": "Yoh-Nited",
     "opp": "Unique Stars",
-    "ties": "lose"
+    "ties": "lose",
+    "roster": [
+     60,
+     127,
+     166,
+     230,
+     295,
+     427,
+     455,
+     469,
+     472,
+     481,
+     486,
+     529,
+     553,
+     566,
+     572
+    ]
    }
   },
   {
@@ -235,6 +496,8 @@
    "id": "assault-h2h-18-plan",
    "game": "draft",
    "kind": "h2h-win",
+   "event": "draft-h2h-18",
+   "cond": "plan",
    "target": "Yoh-Nited beat Unique Stars in Draft GW18, with the weekly plan's signings (a draw is not a win)",
    "resolveGw": 18,
    "p": 0.697,
@@ -245,12 +508,31 @@
     "gw": 18,
     "me": "Yoh-Nited",
     "opp": "Unique Stars",
-    "ties": "lose"
+    "ties": "lose",
+    "roster": [
+     60,
+     127,
+     129,
+     166,
+     230,
+     295,
+     427,
+     472,
+     481,
+     486,
+     529,
+     533,
+     553,
+     566,
+     572
+    ]
    }
   },
   {
    "at": "2026-11-30T19:54:59.060Z",
    "hash": "ba0c3bec2d496d1a",
+   "event": "fc-c-league-nineteen45-league-19",
+   "cond": null,
    "outcome": null,
    "scoredAt": null,
    "id": "fc-c-league-nineteen45-league-19",
@@ -265,6 +547,7 @@
    },
    "resolve": {
     "type": "classic-league",
+    "id": 1683215,
     "name": "Nineteen45 League",
     "gw": 19
    }
@@ -272,6 +555,8 @@
   {
    "at": "2026-11-30T19:54:59.060Z",
    "hash": "ba0c3bec2d496d1a",
+   "event": "fc-c-league-nineteen45-league-38",
+   "cond": null,
    "outcome": null,
    "scoredAt": null,
    "id": "fc-c-league-nineteen45-league-38",
@@ -286,6 +571,7 @@
    },
    "resolve": {
     "type": "classic-league",
+    "id": 1683215,
     "name": "Nineteen45 League",
     "gw": 38
    }
@@ -293,6 +579,8 @@
   {
    "at": "2026-11-30T19:54:59.060Z",
    "hash": "ba0c3bec2d496d1a",
+   "event": "fc-c-league-marvelous-matchups-19",
+   "cond": null,
    "outcome": null,
    "scoredAt": null,
    "id": "fc-c-league-marvelous-matchups-19",
@@ -307,6 +595,7 @@
    },
    "resolve": {
     "type": "classic-league",
+    "id": 26474,
     "name": "Marvelous Matchups",
     "gw": 19
    }
@@ -314,6 +603,8 @@
   {
    "at": "2026-11-30T19:54:59.060Z",
    "hash": "ba0c3bec2d496d1a",
+   "event": "fc-c-league-marvelous-matchups-38",
+   "cond": null,
    "outcome": null,
    "scoredAt": null,
    "id": "fc-c-league-marvelous-matchups-38",
@@ -328,6 +619,7 @@
    },
    "resolve": {
     "type": "classic-league",
+    "id": 26474,
     "name": "Marvelous Matchups",
     "gw": 38
    }
@@ -335,6 +627,8 @@
   {
    "at": "2026-11-30T19:54:59.060Z",
    "hash": "ba0c3bec2d496d1a",
+   "event": "fc-c-league-forecast-to-glory-19",
+   "cond": null,
    "outcome": null,
    "scoredAt": null,
    "id": "fc-c-league-forecast-to-glory-19",
@@ -349,6 +643,7 @@
    },
    "resolve": {
     "type": "classic-league",
+    "id": 1314671,
     "name": "Forecast to Glory",
     "gw": 19
    }
@@ -356,6 +651,8 @@
   {
    "at": "2026-11-30T19:54:59.060Z",
    "hash": "ba0c3bec2d496d1a",
+   "event": "fc-c-league-forecast-to-glory-38",
+   "cond": null,
    "outcome": null,
    "scoredAt": null,
    "id": "fc-c-league-forecast-to-glory-38",
@@ -370,6 +667,7 @@
    },
    "resolve": {
     "type": "classic-league",
+    "id": 1314671,
     "name": "Forecast to Glory",
     "gw": 38
    }
@@ -377,6 +675,8 @@
   {
    "at": "2026-11-30T19:54:59.060Z",
    "hash": "ba0c3bec2d496d1a",
+   "event": "fc-c-league-gentlemen-s-sport-bar-19",
+   "cond": null,
    "outcome": null,
    "scoredAt": null,
    "id": "fc-c-league-gentlemen-s-sport-bar-19",
@@ -391,6 +691,7 @@
    },
    "resolve": {
     "type": "classic-league",
+    "id": 989793,
     "name": "Gentlemen's Sport Bar",
     "gw": 19
    }
@@ -398,6 +699,8 @@
   {
    "at": "2026-11-30T19:54:59.060Z",
    "hash": "ba0c3bec2d496d1a",
+   "event": "fc-c-league-gentlemen-s-sport-bar-38",
+   "cond": null,
    "outcome": null,
    "scoredAt": null,
    "id": "fc-c-league-gentlemen-s-sport-bar-38",
@@ -412,6 +715,7 @@
    },
    "resolve": {
     "type": "classic-league",
+    "id": 989793,
     "name": "Gentlemen's Sport Bar",
     "gw": 38
    }
@@ -419,6 +723,8 @@
   {
    "at": "2026-11-30T19:54:59.060Z",
    "hash": "ba0c3bec2d496d1a",
+   "event": "fc-c-league-champions-league-mini-league-19",
+   "cond": null,
    "outcome": null,
    "scoredAt": null,
    "id": "fc-c-league-champions-league-mini-league-19",
@@ -433,6 +739,7 @@
    },
    "resolve": {
     "type": "classic-league",
+    "id": 512557,
     "name": "Champions League Mini League",
     "gw": 19
    }
@@ -440,6 +747,8 @@
   {
    "at": "2026-11-30T19:54:59.060Z",
    "hash": "ba0c3bec2d496d1a",
+   "event": "fc-c-league-champions-league-mini-league-38",
+   "cond": null,
    "outcome": null,
    "scoredAt": null,
    "id": "fc-c-league-champions-league-mini-league-38",
@@ -454,6 +763,7 @@
    },
    "resolve": {
     "type": "classic-league",
+    "id": 512557,
     "name": "Champions League Mini League",
     "gw": 38
    }
@@ -461,6 +771,8 @@
   {
    "at": "2026-11-30T19:54:59.060Z",
    "hash": "ba0c3bec2d496d1a",
+   "event": "fc-c-league-champions-league-2026-27-19",
+   "cond": null,
    "outcome": null,
    "scoredAt": null,
    "id": "fc-c-league-champions-league-2026-27-19",
@@ -475,6 +787,7 @@
    },
    "resolve": {
     "type": "classic-league",
+    "id": 512550,
     "name": "Champions League!! 2026/27",
     "gw": 19
    }
@@ -482,6 +795,8 @@
   {
    "at": "2026-11-30T19:54:59.060Z",
    "hash": "ba0c3bec2d496d1a",
+   "event": "fc-c-league-champions-league-2026-27-38",
+   "cond": null,
    "outcome": null,
    "scoredAt": null,
    "id": "fc-c-league-champions-league-2026-27-38",
@@ -496,6 +811,7 @@
    },
    "resolve": {
     "type": "classic-league",
+    "id": 512550,
     "name": "Champions League!! 2026/27",
     "gw": 38
    }
@@ -503,6 +819,8 @@
   {
    "at": "2026-11-30T19:54:59.060Z",
    "hash": "ba0c3bec2d496d1a",
+   "event": "fc-c-rank-19",
+   "cond": null,
    "outcome": null,
    "scoredAt": null,
    "id": "fc-c-rank-19",
@@ -523,6 +841,8 @@
   {
    "at": "2026-11-30T19:54:59.060Z",
    "hash": "ba0c3bec2d496d1a",
+   "event": "fc-c-rank-38",
+   "cond": null,
    "outcome": null,
    "scoredAt": null,
    "id": "fc-c-rank-38",
@@ -543,6 +863,8 @@
   {
    "at": "2026-11-30T19:54:59.060Z",
    "hash": "ba0c3bec2d496d1a",
+   "event": "fc-c-points-19",
+   "cond": null,
    "outcome": null,
    "scoredAt": null,
    "id": "fc-c-points-19",
@@ -563,6 +885,8 @@
   {
    "at": "2026-11-30T19:54:59.060Z",
    "hash": "ba0c3bec2d496d1a",
+   "event": "fc-c-points-38",
+   "cond": null,
    "outcome": null,
    "scoredAt": null,
    "id": "fc-c-points-38",
@@ -583,90 +907,8 @@
   {
    "at": "2026-11-30T19:54:59.060Z",
    "hash": "ba0c3bec2d496d1a",
-   "outcome": null,
-   "scoredAt": null,
-   "id": "fc-c-league-champions-league-h2h-19",
-   "game": "classic",
-   "kind": "forecast:league-place",
-   "target": "Classic: place in Champions League H2H after GW19",
-   "resolveGw": 19,
-   "range": {
-    "p10": 8,
-    "p50": 16,
-    "p90": 24
-   },
-   "resolve": {
-    "type": "classic-league",
-    "name": "Champions League H2H",
-    "gw": 19
-   }
-  },
-  {
-   "at": "2026-11-30T19:54:59.060Z",
-   "hash": "ba0c3bec2d496d1a",
-   "outcome": null,
-   "scoredAt": null,
-   "id": "fc-c-league-champions-league-h2h-38",
-   "game": "classic",
-   "kind": "forecast:league-place",
-   "target": "Classic: place in Champions League H2H after GW38",
-   "resolveGw": 38,
-   "range": {
-    "p10": 3,
-    "p50": 10,
-    "p90": 22
-   },
-   "resolve": {
-    "type": "classic-league",
-    "name": "Champions League H2H",
-    "gw": 38
-   }
-  },
-  {
-   "at": "2026-11-30T19:54:59.060Z",
-   "hash": "ba0c3bec2d496d1a",
-   "outcome": null,
-   "scoredAt": null,
-   "id": "fc-c-league-fpl-south-africa-19",
-   "game": "classic",
-   "kind": "forecast:league-place",
-   "target": "Classic: place in FPL South Africa after GW19",
-   "resolveGw": 19,
-   "range": {
-    "p10": 28,
-    "p50": 58,
-    "p90": 81
-   },
-   "resolve": {
-    "type": "classic-league",
-    "name": "FPL South Africa",
-    "gw": 19
-   }
-  },
-  {
-   "at": "2026-11-30T19:54:59.060Z",
-   "hash": "ba0c3bec2d496d1a",
-   "outcome": null,
-   "scoredAt": null,
-   "id": "fc-c-league-fpl-south-africa-38",
-   "game": "classic",
-   "kind": "forecast:league-place",
-   "target": "Classic: place in FPL South Africa after GW38",
-   "resolveGw": 38,
-   "range": {
-    "p10": 9,
-    "p50": 39,
-    "p90": 81
-   },
-   "resolve": {
-    "type": "classic-league",
-    "name": "FPL South Africa",
-    "gw": 38
-   }
-  },
-  {
-   "at": "2026-11-30T19:54:59.060Z",
-   "hash": "ba0c3bec2d496d1a",
+   "event": "fc-d-place-19",
+   "cond": null,
    "outcome": null,
    "scoredAt": null,
    "id": "fc-d-place-19",
@@ -687,6 +929,8 @@
   {
    "at": "2026-11-30T19:54:59.060Z",
    "hash": "ba0c3bec2d496d1a",
+   "event": "fc-d-place-38",
+   "cond": null,
    "outcome": null,
    "scoredAt": null,
    "id": "fc-d-place-38",
@@ -707,6 +951,8 @@
   {
    "at": "2026-11-30T19:54:59.060Z",
    "hash": "ba0c3bec2d496d1a",
+   "event": "fc-d-top3-19",
+   "cond": null,
    "outcome": null,
    "scoredAt": null,
    "id": "fc-d-top3-19",
@@ -724,6 +970,8 @@
   {
    "at": "2026-11-30T19:54:59.060Z",
    "hash": "ba0c3bec2d496d1a",
+   "event": "fc-d-top3-38",
+   "cond": null,
    "outcome": null,
    "scoredAt": null,
    "id": "fc-d-top3-38",
@@ -741,6 +989,8 @@
   {
    "at": "2026-11-30T19:54:59.060Z",
    "hash": "ba0c3bec2d496d1a",
+   "event": "fc-d-last-19",
+   "cond": null,
    "outcome": null,
    "scoredAt": null,
    "id": "fc-d-last-19",
@@ -757,6 +1007,8 @@
   {
    "at": "2026-11-30T19:54:59.060Z",
    "hash": "ba0c3bec2d496d1a",
+   "event": "fc-d-last-38",
+   "cond": null,
    "outcome": null,
    "scoredAt": null,
    "id": "fc-d-last-38",
@@ -773,6 +1025,8 @@
   {
    "at": "2026-11-30T19:54:59.060Z",
    "hash": "ba0c3bec2d496d1a",
+   "event": "fc-d-points-19",
+   "cond": null,
    "outcome": null,
    "scoredAt": null,
    "id": "fc-d-points-19",
@@ -793,6 +1047,8 @@
   {
    "at": "2026-11-30T19:54:59.060Z",
    "hash": "ba0c3bec2d496d1a",
+   "event": "fc-d-points-38",
+   "cond": null,
    "outcome": null,
    "scoredAt": null,
    "id": "fc-d-points-38",
