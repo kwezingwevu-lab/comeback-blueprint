@@ -1319,3 +1319,39 @@ The manager sent four more screenshots (taken at about 16:46Z, read at about 18:
   - The GW13 moves change with it: Gabriel, Hill, Tavernier, Barry and Silva in for the same five out, and £2.2m in the bank.
   - The review fixed ten findings (the E-211 addendum), including E-212: Part M printed "GW15NaN0.33%)", from a stray unary plus in the morning's E-209 fix.
   - Counts on the morning block: plan_legality 66/66, components 354/354, browser.py 185/185.
+- **Round 3, the manager's third ask (about 09:15–10:30Z): the full-season delta, the December leagues, and the app at first sight.**
+  - **The full season, the first wildcard.** `season_ep.cjs`, then `season.py`, solve GW20–38 from where each path leaves the squad after GW19. They use solve.classic unchanged, in three windows, with set two of the chips. On the morning block:
+    - your plan (FH GW15, BB GW18, WC1 GW19): 465.83 to GW19, 1708.02 for the season;
+    - the solver's own best (WC1 GW13, holding the free hit): 470.78, 1711.35;
+    - no first wildcard: 458.15, 1701.79.
+    - So GW19 instead of GW13 is −3.33 over the season (−4.95 to GW19, +1.62 after); against no first wildcard it is +6.23. Every window was proven under 0.005, and the run took 1 min 45 s. After GW19 the three paths are level within the model's error.
+  - **December, six Classic leagues and the Draft.** `december.cjs` simulates GW13–18 on shared draws: 3 000 Decembers against every rival. The plan's simulated December is 386, against 397 by the solver's expected points. The simulation runs lower, and the race scores both sides with it alike.
+    - Chance of first if the rivals hold their teams, then with their chips counted: Forecast to Glory 69/49, Nineteen45 73/28, Marvelous Matchups 60/35, CL Mini 52/21, Gentlemen's 62/19, CL!! 54/22.
+    - Draft head-to-heads: GW13 82%, GW14 60%, GW15 56%, GW16 57%, GW17 52%, GW18 67%; about 3.7 wins from 6.
+    - Nobody can promise first in all six. The chips-counted column is the honest one.
+  - **First-sight audit workflow.** Four personas at 390 px (cold reader, manager on his phone, FPL expert, designer), a synthesis and two critics; 7 agents. Built from its ranked list:
+    - the landing in the order the steps close (Draft claim 20:30 tonight, then the five transfers by Tue 20:30), Out/In side by side with the flagged sales marked, captain and vice in the Classic step, the plan's chips in a panel, and the Draft figures moved to the Why reveal (88 words);
+    - plain header words ("5 free transfers", "£2.7m in the bank", "data 2h old"), and reveal labels "Why this plan", "Bank and free transfers", "Second opinion: the quick search", "Flagged players";
+    - the standing line and the Now tab saying "so far, not final" while GW12 is in play (E-213);
+    - Rivals opening on the December race (`rv-december`, now primary);
+    - the Plan tab's full-season line with a window-by-window reveal;
+    - the Chips tab's dated chip steps first, with the quick model behind a reveal;
+    - the Draft tab's December head-to-heads;
+    - the Squad tab's selling prices from FPL's own transfer record (E-214: De Cuyper showed £5.0m, FPL £5.3m).
+  - Left as is: the Odds tab still opens on the week in play. That is its documented design (the live week, then the next).
+  - Tests: D1's three landing checks are restated as rules, not loosened (E-215). New first-sight checks, each with a mutation: components 377/377 on the morning block.
+  - **The round's review (wf_0f05aa45-687, two reviewers, two skeptics per finding).** 23 findings, all fixed before the commit; E-216 has the model ones.
+    - **The season view, like for like, with every path holding the free hit:**
+      - Wildcard 1 in GW19 instead of GW13 is −6.28 over the season: −9.73 to GW19, then +3.45 after, which is inside the proofs.
+      - Against no first wildcard it is +1.01. Wildcard 2 opens in GW20, so a GW19 Wildcard 1 buys little after it.
+      - The free hit is worth +5.35.
+      - The plan of record against the solver's best is −0.93.
+      - These replace the first figures above (−3.33 and +6.23), which put the free hit inside the wildcard delta.
+    - **The month race.** The five rivals who played the free hit in GW12 are now held on their GW11 picks, fetched for this check. Players the model does not carry score nothing, so nobody is dropped.
+      - With chips counted: Forecast to Glory 47%, Nineteen45 27%, Marvelous Matchups 35%, CL Mini 21%, Gentlemen's 18%, CL!! 21%.
+      - If rivals hold: 68%, 71%, 63%, 50%, 63% and 50%.
+    - **App and tests:**
+      - Each Draft step names its own time, and in the sign-now phase too its figures sit in the Why reveal.
+      - The Chips tab's dated steps show only while the solved plan stands.
+      - smoke_wk's deadline check is restated for the dated form.
+      - Five tautological or weak checks are now rules with mutations.

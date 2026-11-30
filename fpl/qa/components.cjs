@@ -416,6 +416,19 @@ function allOpenExcept(skip) {
   return new Proxy({}, { get: function (t, k) { return k === "toJSON" ? undefined : skip.indexOf(k) < 0; }, has: function () { return true; }, ownKeys: function () { return []; } });
 }
 const MCP_NOPLAN = MCP ? { MC: MCP.MC, PLAN: { hash: MCP.PLAN.hash }, PRE: MCP.PRE, E: MCP.E } : null;
+/* First sight (30 Nov 2026): render fixtures for the panels that exist only when a build carries them. MCP_SEASON gives
+   PRE a full-season block built from the plan file's own totals (a render fixture, not a data claim: the rule check below
+   tests the real block when one is committed); MCP_NODEC takes the December race away. */
+const MCP_SEASON = MCP && MCP.PLAN && MCP.PLAN.plan && MCP.PLAN.timing && MCP.PLAN.timing.now && MCP.PLAN.timing.never ? (function () {
+  const T = MCP.PLAN.timing, mk = function (label, w) { return { label: label, window: w, rest: 1000, season: w + 1000, proven: true, chipsPlayed: [], windows: [{ from: 20, to: 27, total: 400, chips: [{ gw: 20, chip: "wildcard" }] }, { from: 28, to: 35, total: 400, chips: [] }, { from: 36, to: 38, total: 200, chips: [] }] }; };
+  const sw = ((T.now.weeks || []).filter(function (x) { return x && x.chip === "wildcard"; })[0] || {}).gw || 13;
+  const P = { plan: mk("your plan", MCP.PLAN.plan.total), latest: mk("Wildcard 1 GW19, the free hit held", (T.latest && T.latest.total) || MCP.PLAN.plan.total),
+    solver: mk("the solver's own best (Wildcard 1 GW" + sw + ")", T.now.total), never: mk("no first wildcard before GW20", T.never.total) };
+  const d = function (a, b) { return { window: P[a].window - P[b].window, rest: 0, season: P[a].season - P[b].season }; };
+  return Object.assign({}, MCP, { PRE: Object.assign({}, MCP.PRE, { season: { hash: MCP.PLAN.hash, from: 20, to: 38, proven: true, paths: P,
+    delta: { plan_vs_solver: d("plan", "solver"), plan_vs_never: d("plan", "never"), wc_timing: d("latest", "solver"), wc_vs_none: d("latest", "never"), freehit: d("plan", "latest") } } }) });
+})() : null;
+const MCP_NODEC = MCP ? Object.assign({}, MCP, { PRE: Object.assign({}, MCP.PRE || {}, { december: null }) }) : null;
 const STATE_MKT = (function () {
   const s = clone(baseState);
   const team = MCP && MCP.E && Array.isArray(MCP.E.teamNames) ? MCP.E.teamNames[0] : null;
@@ -496,7 +509,9 @@ const FIX = {
       { plan: PLAN, ctx: CTX, mode: "full", reveals: allOpenExcept(["wc-lock"]), onReveal: noop, onConfirm: noop, mc: MCP },
       { plan: PLAN, ctx: CTX, mode: "simple", reveals: {}, onReveal: noop, onConfirm: noop, mc: MCP_NOPLAN },
       { plan: PLAN, ctx: CTX_MKT, mode: "simple", reveals: {}, onReveal: noop, onConfirm: noop, mc: MCP }
-    ]
+    ].concat(MCP_MOVES ? [
+      /* first sight (30 Nov 2026): a week with transfers, so the Out/In grid (ld-moves) is drawn whatever the committed week holds */
+      { plan: PLAN, ctx: CTX, mode: "full", reveals: allOpenExcept(["wc-lock"]), onReveal: noop, onConfirm: noop, mc: MCP_MOVES }] : [])
   },
   /* 2 Oct 2026: the data's age on the landing card once it is a day old. Renders nothing while the data is fresh. */
   StaleNote: { props: { ctx: Object.assign({}, CTX, { now: Date.parse(CTX.live.fetched_at) + 30 * 3600000 }) }, text: [] },
@@ -534,6 +549,7 @@ const FIX = {
     variants: [{ ctx: CTX, ui: uiFor("plan", true), on: ON, plan: PLAN_LOCKED, onConfirm: noop, mc: MCP },
       // v110 D2: the solved plan with every part open, then the two worlds that must hide it behind one note
       { ctx: CTX, ui: UI_PLAN_SOLVED, on: ON, plan: PLAN, onConfirm: noop, mc: MCP },
+      { ctx: CTX, ui: UI_PLAN_SOLVED, on: ON, plan: PLAN, onConfirm: noop, mc: MCP_SEASON || MCP },
       { ctx: CTX, ui: uiFor("plan", false), on: ON, plan: PLAN, onConfirm: noop, mc: MCP_NOPLAN },
       { ctx: CTX_MKT, ui: uiFor("plan", false), on: ON, plan: PLAN, onConfirm: noop, mc: MCP }]
       .concat(MCP_WC ? [{ ctx: CTX, ui: UI_PLAN_SOLVED, on: ON, plan: PLAN, onConfirm: noop, mc: MCP_WC }] : [])
@@ -545,7 +561,8 @@ const FIX = {
   TabRivals: { props: { ctx: CTX, ui: uiFor("rivals", true), on: ON, plan: PLAN, simLeague: 0, onSimLeague: noop, onConfirm: noop, mc: MCP }, text: [],
     /* 15 Oct 2026: the route's verdict reads the plan's weekly rate, which only exists while the solved plan stands, and the
        all-open fixture opens the wc-lock reveal that sets it aside; this variant keeps every section and reveal open but that one. */
-    variants: [{ ctx: CTX, ui: { mode: "full", tab: "rivals", open: allOpen(), reveals: allOpenExcept(["wc-lock"]) }, on: ON, plan: PLAN, simLeague: 0, onSimLeague: noop, onConfirm: noop, mc: MCP }] },
+    variants: [{ ctx: CTX, ui: { mode: "full", tab: "rivals", open: allOpen(), reveals: allOpenExcept(["wc-lock"]) }, on: ON, plan: PLAN, simLeague: 0, onSimLeague: noop, onConfirm: noop, mc: MCP },
+      { ctx: CTX, ui: { mode: "full", tab: "rivals", open: allOpen(), reveals: allOpenExcept(["wc-lock"]) }, on: ON, plan: PLAN, simLeague: 0, onSimLeague: noop, onConfirm: noop, mc: MCP_NODEC }] },
   TabDraft: {
     props: { ctx: CTX, ui: uiFor("draft", true), on: ON, state: baseState, onLeague: noop, mc: MCP }, text: [],
     variants: (CTX_LEAGUE ? [{ ctx: CTX_LEAGUE, ui: uiFor("draft", true), on: ON, state: STATE_LEAGUE, onLeague: noop, mc: MCP }] : [])
@@ -635,7 +652,7 @@ assert("components-every-component-has-a-valid-props-fixture", missingFix.length
   const ageSpan = function (html) { const m = /<span[^>]*data-testid="data-age"[^>]*>((?:[^<]|&lt;)*)<\/span>/.exec(html); const c = /<span class="([^"]*)" data-testid="data-age"/.exec(html); return m ? { text: m[1], cls: c ? c[1] : "", empty: /class="" data-testid="data-age"/.test(html) } : null; };
   const h0 = ageSpan(hdr(0.5)), h1 = ageSpan(hdr(5)), h2 = ageSpan(hdr(30)), h3 = ageSpan(hdr(100));
   assert("FRESH-the-header-says-how-old-the-data-is-and-the-tone-rises-past-a-day-and-past-three",
-    !!h0 && /<1h old|&lt;1h old/.test(h0.text) && !!h1 && /^5h old$/.test(h1.text) && !/warnt|out/.test(h1.cls) && !h1.empty && !!h2 && /warnt/.test(h2.cls) && !!h3 && /\bout\b/.test(h3.cls),
+    !!h0 && /<1h old|&lt;1h old/.test(h0.text) && !!h1 && /^data 5h old$/.test(h1.text) && !/warnt|out/.test(h1.cls) && !h1.empty && !!h2 && /warnt/.test(h2.cls) && !!h3 && /\bout\b/.test(h3.cls),
     JSON.stringify([h0, h1, h2, h3]));
   const sn = function (h) { const r = tryRender("StaleNote", { ctx: mk(h) }); return r.ok ? r.html : "threw"; };
   const fresh = sn(23), stale = sn(25);
@@ -2022,7 +2039,10 @@ console.log("--- v110 D1 · Today: the landing card and the Command tab ---");
         : (w.chip && CHIP[w.chip] ? "Play the " + CHIP[w.chip] : "Roll the free transfer");
     const bad = [];
     if (h0.indexOf('data-plan="solved"') < 0) bad.push("the card is not marked as the solved plan");
-    if (plain(h0).indexOf(lead + " before " + sastAt(ev.dl).wd + " SAST.") < 0) bad.push("the lead «" + lead + " before " + sastAt(ev.dl).wd + " SAST.»");
+    // first sight (30 Nov 2026): the lead names the Classic step and its deadline with day and date; when the Draft step closes
+    // first it leads, so the Classic step follows in lower case
+    const leadM = /<div class="lead">([\s\S]*?)<\/div>/.exec(h0), leadT = leadM ? plain(leadM[1]) : "";
+    if (leadT.toLowerCase().indexOf((lead + " by " + sastAt(ev.dl).day + " SAST.").toLowerCase()) < 0) bad.push("the lead «" + leadT + "» lacks «" + lead + " by " + sastAt(ev.dl).day + " SAST.»");
     const cm = /Captain <b>([^<]+)<\/b>, vice <b>([^<]+)<\/b>\./.exec(h0);
     if (!cm || cm[1] !== nmL(w.cap) || cm[2] !== nmL(w.vice)) bad.push("captain and vice read " + (cm ? cm[1] + " / " + cm[2] : "nothing") + ", the plan has " + nmL(w.cap) + " / " + nmL(w.vice));
     const bx = F("bestXI")(w.squad, CTX);
@@ -2037,7 +2057,16 @@ console.log("--- v110 D1 · Today: the landing card and the Command tab ---");
     if (kind === "transfers") w.in.concat(w.out).forEach(function (id) { if (plain(h0).indexOf(nmL(id)) < 0) bad.push("the move list lacks " + nmL(id)); });
     const keys = []; let km; const KRE = /<div class="panel-k">([\s\S]*?)<\/div>/g; while ((km = KRE.exec(h0))) keys.push(plain(km[1]));
     if (keys.some(function (k) { return /Classic/.test(k) && /Draft/.test(k); })) bad.push("a panel names both games");
-    if (!keys.some(function (k) { return /^Classic\b/.test(k); }) || !keys.some(function (k) { return /^Draft\b/.test(k); })) bad.push("panels «" + keys.join("» «") + "» do not name each game");
+    // each step's key opens with its number (or nothing) and then its game; the Draft step comes first only when it closes first
+    if (!keys.some(function (k) { return /^(\d+\. )?Classic\b/.test(k); }) || !keys.some(function (k) { return /^(\d+\. )?Draft\b/.test(k); })) bad.push("panels «" + keys.join("» «") + "» do not name each game");
+    const kD = keys.findIndex(function (k) { return /^(\d+\. )?Draft\b/.test(k); }), kC = keys.findIndex(function (k) { return /^(\d+\. )?Classic\b/.test(k); });
+    const dueD = Date.parse(dev.wv), dueC = Date.parse(ev.dl), nowT = Number(CTX.now);
+    const draftFirst = C && isFinite(dueD) && dueD < dueC && dueD > nowT;
+    if (kD >= 0 && kC >= 0 && draftFirst !== (kD < kC)) bad.push("the steps are not in the order they close (Draft " + (dev.wv || "?") + ", Classic " + ev.dl + "): «" + keys.join("» «") + "»");
+    const steps = keys.filter(function (k) { return !/chips/i.test(k); });
+    if (steps.some(function (k) { return !/^\d+\. (Classic|Draft)\b/.test(k); })) bad.push("a step key is not numbered with its game: «" + steps.join("» «") + "»");
+    const nums = steps.map(function (k) { const m = /^(\d+)\. /.exec(k); return m ? Number(m[1]) : null; });
+    if (nums.length < 2 || nums.some(function (n, i) { return n !== i + 1; })) bad.push("the step numbers run " + nums.join(","));
     const panels = (h0.match(/class="panel"/g) || []).length, words = wordsOf(h0);
     assert("D1-the-landing-shows-the-solved-plan's-instruction-captain-vice-and-SAST-deadline-with-each-game-labelled-in-at-most-4-panels-under-100-words",
       bad.length === 0 && panels <= 4 && words < 100,
@@ -2046,14 +2075,17 @@ console.log("--- v110 D1 · Today: the landing card and the Command tab ---");
 
   // (2) the Draft claims line: count, the first claim, the value if all land and under the stress test, the settle time
   {
-    const dr = part(h0, "ld-draft");
+    const drM = /<div class="panel" data-testid="ld-draft">([\s\S]*?)<\/div><\/div>/.exec(h0), dr = drM ? plain(drM[1]) : "";
+    const whyD = (function () { const r = tryRender("GwActionCard", landing({ reveals: { "ld-why": true } })); const m = r.ok ? /data-testid="ld-why-draft">([\s\S]*?)<\/div>/.exec(r.html) : null; return m ? plain(m[1]) : ""; })();
     const sheet = C.sheet.filter(function (q) { return EN.P[q.add] && EN.P[q.drop] && EN.P[q.add].p === EN.P[q.drop].p; });
     const all = isFinite(C.valueAll) ? C.valueAll : C.allFirst;
-    const want = [sheet.length + (sheet.length === 1 ? " claim" : " claims") + ", first " + nmE(sheet[0].add) + " for " + nmE(sheet[0].drop) + ": " +
-      sgn(all - C.valueNow) + " Draft points if every first choice lands, " + sgn(C.valueStress - C.valueNow) + " under the stress test.", "Waivers settle " + sastAt(dev.wv).wd + " SAST."];
-    const miss = want.filter(function (s) { return dr.indexOf(s) < 0; });
-    assert("D1-the-landing-Draft-line-reads-the-claims-sheet-from-PRE-and-the-settle-time-from-the-league",
-      miss.length === 0 && /^Draft\b/.test(dr) && !/Classic/.test(dr), (miss.length ? "missing «" + miss.join("» «") + "» · " : "") + "«" + dr + "»");
+    const preWv = isFinite(Date.parse(dev.wv)) && Date.parse(dev.wv) > Number(CTX.now);
+    const want = (preWv ? [sastAt(dev.wv).day] : []).concat(["Claim " + nmE(sheet[0].add) + ", drop " + nmE(sheet[0].drop)]);
+    const wantWhy = ["Draft: " + sheet.length + (sheet.length === 1 ? " claim" : " claims")].concat(isFinite(C.meanValue) && isFinite(C.valueNow) ? [sgn(C.meanValue - C.valueNow) + " Draft points on average"] : [])
+      .concat(isFinite(all) && isFinite(C.valueNow) ? ["(" + sgn(all - C.valueNow) + " if every first choice lands" + (isFinite(C.valueStress) ? ", " + sgn(C.valueStress - C.valueNow) + " under the stress test)" : ")")] : []);
+    const miss = want.filter(function (s) { return dr.indexOf(s) < 0; }).concat(wantWhy.filter(function (s) { return whyD.indexOf(s) < 0; }).map(function (s) { return "Why: " + s; }));
+    assert("D1-the-landing-Draft-step-reads-the-claims-sheet-from-PRE-and-its-figures-sit-in-the-Why-reveal-as-a-Draft-sentence",
+      miss.length === 0 && /^(\d+\. )?Draft\b/.test(dr) && !/Classic/.test(dr) && !/Classic/.test(whyD), (miss.length ? "missing «" + miss.join("» «") + "» · " : "") + "«" + dr + "» · Why «" + whyD + "»");
   }
 
   // (3) E-122: the league-table figures are read from the table and move with it, on the landing and on the Command tab
@@ -2081,7 +2113,9 @@ console.log("--- v110 D1 · Today: the landing card and the Command tab ---");
         if (top) { me.pts = top.pts + 2; top.rank = me.rank; me.rank = 1; } } }
     ];
     const base = tableOf(MB), bad = [];
-    if (part(h0, "ld-draft").indexOf("Draft · " + base.key) < 0) bad.push("the landing does not read «Draft · " + base.key + "»");
+    // first sight (30 Nov 2026): the card no longer prints the Draft table; any "Nth of M" on it must be the table's own
+    const tabFig = function (html) { const m = /\b(\d+(?:st|nd|rd|th) of \d+)\b/.exec(plain(html)); return m ? m[1] : ""; };
+    if (tabFig(h0) && base.key.indexOf(tabFig(h0)) !== 0) bad.push("the landing prints «" + tabFig(h0) + "», the table says «" + base.key + "»");
     const cl0 = tryRender("TabCommand", cmd({ ui: openCmd(["cmd-last"]) }));
     if (!cl0.ok || part(cl0.html, "cmd-last-draft").indexOf("Draft table " + base.row) < 0) bad.push("cmd-last does not read «Draft table " + base.row + "»");
     const seen = [base.key];
@@ -2092,7 +2126,7 @@ console.log("--- v110 D1 · Today: the landing card and the Command tab ---");
       const rc = tryRender("TabCommand", cmd({ ui: openCmd(["cmd-last"]), mc: mcWith({ MC: M2 }) }));
       const lk = rl.ok ? part(rl.html, "ld-draft") : "threw " + (rl.err && rl.err.message), ck = rc.ok ? part(rc.html, "cmd-last-draft") : "threw " + (rc.err && rc.err.message);
       if (want.key === base.key) bad.push(mv.why + " did not move the expectation");
-      if (lk.indexOf("Draft · " + want.key) < 0 || lk.indexOf("Draft · " + base.key) >= 0) bad.push(mv.why + ": landing «" + lk.slice(0, 60) + "» for «" + want.key + "»");
+      if (rl.ok && tabFig(rl.html) && want.key.indexOf(tabFig(rl.html)) !== 0) bad.push(mv.why + ": landing «" + tabFig(rl.html) + "» for «" + want.key + "»");
       if (ck.indexOf("Draft table " + want.row) < 0) bad.push(mv.why + ": cmd-last «" + ck.slice(0, 120) + "» for «" + want.row + "»");
       seen.push(want.key);
     });
@@ -2905,6 +2939,148 @@ console.log("junk renders " + junkCalls + " · produced markup " + junkRendered 
   assert("E-212-Part-M-prints-without-NaN-undefined-or-an-object-name", pm.status === 0 && (pm.stdout || "").length > 200 && !junkIn(pm.stdout || ""),
     "exit " + pm.status + " · " + ((pm.stderr || "").slice(0, 160) || (pm.stdout || "").slice(0, 80)));
   assert("E-212-mutation-the-30-Nov-sentence-is-caught", junkIn("the free hit in GW15NaN0.33%), and the fifteen rebuilt in GW19"), "");
+}
+
+/* First sight (30 Nov 2026), E-213/E-214: the standing line, the December race, the full-season view of the first wildcard,
+   the Chips tab's dated steps and the flagged sales on the landing. Each is stated as a rule over whatever data is
+   committed, with a mutation the rule must catch, so a new block re-tests them instead of breaking a pinned figure. */
+{
+  const clone = function (o) { return JSON.parse(JSON.stringify(o)); };
+  // 1. The standing line: "so far" while the week is in play, the finished row against the average once it is not.
+  const sT = F("standingText");
+  const ctxWith = function (fin, histPts, livePts) {
+    const L = clone(CTX.live), cur = Number(CTX.currentEvent);
+    const evs = clone(CTX.events).map(function (e) { if (Number(e.id) === cur) { e.finished = fin; e.average_entry_score = 11; } return e; });
+    L.entry = Object.assign({}, L.entry || {}, { current_event: cur, summary_event_points: livePts });
+    L.history = Object.assign({}, L.history || {}, { current: [{ event: cur, points: histPts }] });
+    return Object.assign({}, CTX, { live: L, events: evs });
+  };
+  const inPlay = sT(ctxWith(false, 10, 29)), finished = sT(ctxWith(true, 47, 52));
+  const inPlayOk = function (t) { return /so far/.test(t) && /not final/.test(t) && !/ scored /.test(t); };
+  const cur = Number(CTX.currentEvent), evC = (CTX.events || []).filter(function (e) { return Number(e.id) === cur; })[0];
+  const realOk = (function () {
+    const t = sT(CTX);
+    if (!evC) return /^Classic: rank /.test(t);
+    return evC.finished === true ? / scored /.test(t) && !/so far/.test(t) : inPlayOk(t);
+  })();
+  assert("first-sight-standing-line-matches-the-week's-state-on-the-committed-data", realOk, sT(CTX));
+  assert("first-sight-standing-line-in-play-reads-the-live-points-and-says-not-final", inPlayOk(inPlay) && /so far: 29/.test(inPlay) && !/: 10\b/.test(inPlay), inPlay);
+  assert("first-sight-standing-line-finished-reads-the-history-row-against-the-average", /scored 47 against an average of 11\./.test(finished) && !/52/.test(finished), finished);
+  assert("first-sight-mutation-the-30-Nov-line-fails-the-in-play-rule", !inPlayOk("Rank 5 757 634, 622 points. GW12 scored 10 against 11."), "");
+
+  // 2. The December race: shown only on this plan's PRE, and the chips column never beats the held column (rivals only
+  //    gain points in it, on the same draws).
+  const D = MCP && MCP.PRE ? MCP.PRE.december : null;
+  // 0.01: a bench or an armband can score below zero in a draw, so the rule allows one point in a hundred
+  const chipsNoBetter = function (DD) { return !!DD && Array.isArray(DD.leagues) && DD.leagues.every(function (L) { return L.chips.first <= L.held.first + 0.01; });    };
+  if (D && D.ok === true) {
+    const dv = F("decemberView")(MCP);
+    assert("first-sight-December-race-reads-every-league", dv.ok && dv.rows.length === D.leagues.length && dv.rows.every(function (r) { return r.held !== null && r.chips !== null && r.rival; }),
+      dv.rows.length + " rows of " + D.leagues.length);
+    assert("first-sight-December-rule-the-chips-column-never-beats-the-held-column", chipsNoBetter(D), D.leagues.map(function (L) { return L.name + " " + L.held.first + "/" + L.chips.first; }).join(" · "));
+    const Dm = clone(D); Dm.leagues[0].chips.first = Dm.leagues[0].held.first + 0.05;
+    assert("first-sight-December-mutation-a-chips-column-above-the-held-one-is-caught", !chipsNoBetter(Dm), "");
+    const off = F("decemberView")(Object.assign({}, MCP, { PRE: Object.assign({}, MCP.PRE, { hash: "not-this-plan" }) }));
+    assert("first-sight-December-race-is-not-shown-on-another-plan's-PRE", off.ok === false, "");
+    const rr = tryRender("TabRivals", { ctx: CTX, ui: { mode: "full", tab: "rivals", open: {}, reveals: {} }, on: ON, plan: PLAN, simLeague: 0, onSimLeague: noop, onConfirm: noop, mc: MCP });
+    const dec = function (t) { return String(t).replace(/&#x27;|&#39;/g, "'").replace(/&amp;/g, "&").replace(/&quot;/g, '"'); };
+    const rt = rr.ok ? visibleText(dec(rr.html)) : "";
+    assert("first-sight-Rivals-opens-on-the-December-race-with-every-league", rr.ok && rr.html.indexOf('data-testid="rv-december"') >= 0 && D.leagues.every(function (L) { return rt.indexOf(L.name) >= 0; }) && APP_PRIMARY.rivals === "rv-december",
+      rr.ok ? rt.slice(0, 160) : String(rr.err));
+    if (D.draft && Array.isArray(D.draft.matches) && D.draft.matches.length) {
+      const rd = tryRender("TabDraft", { ctx: CTX, ui: { mode: "full", tab: "draft", open: { "df-december": true }, reveals: {} }, on: ON, state: baseState, onLeague: noop, mc: MCP });
+      assert("first-sight-Draft-December-head-to-heads-list-every-match", rd.ok && rd.html.indexOf('data-testid="df-december"') >= 0 && D.draft.matches.every(function (m) { return visibleText(dec(rd.html.slice(rd.html.indexOf('data-testid="df-december"')))).indexOf(String(m.opp)) >= 0; }),
+        rd.ok ? (rd.html.indexOf('data-testid="df-december"') < 0 ? "no df-december panel" : D.draft.matches.map(function (m) { return m.opp; }).join(", ")) : String(rd.err));
+    }
+  } else {
+    assert("first-sight-December-race-says-it-is-not-in-this-build", F("decemberView")(MCP).ok === false, "PRE.december " + (D ? "not ok" : "absent"));
+  }
+
+  // 3. The full-season view: each path's window is the plan file's own total, season = window + rest, the deltas are the
+  //    differences, and it is shown only when PRE carries it for this plan.
+  const S = MCP && MCP.PRE ? MCP.PRE.season : null;
+  const seasonRule = function (SS, PL) {
+    const T = PL.timing || {}, near = function (a, b) { return Math.abs(Number(a) - Number(b)) <= 0.02; };
+    const P = SS.paths, ok4 = ["plan", "latest", "solver", "never"].every(function (k) { return P[k] && near(P[k].season, P[k].window + P[k].rest); });
+    return ok4 && near(P.plan.window, PL.plan.total) && T.latest && near(P.latest.window, T.latest.total) && T.now && near(P.solver.window, T.now.total) && T.never && near(P.never.window, T.never.total) &&
+      near(SS.delta.plan_vs_solver.season, P.plan.season - P.solver.season) && near(SS.delta.plan_vs_never.season, P.plan.season - P.never.season) &&
+      !!SS.delta.wc_timing && near(SS.delta.wc_timing.season, P.latest.season - P.solver.season) && near(SS.delta.wc_vs_none.season, P.latest.season - P.never.season) &&
+      near(SS.delta.freehit.season, P.plan.season - P.latest.season);
+  };
+  const rp = tryRender("TabPlan", Object.assign({}, FIX.TabPlan.props, { ui: { mode: "full", tab: "plan", open: {}, reveals: {} } }));
+  if (S) {
+    assert("first-sight-season-rule-windows-are-the-plan-file's-totals-and-deltas-are-the-differences", seasonRule(S, MCP.PLAN),
+      ["plan", "latest", "solver", "never"].map(function (k) { return S.paths[k] ? k + " " + S.paths[k].window + "+" + S.paths[k].rest + "=" + S.paths[k].season : k + " absent"; }).join(" · "));
+    const Sm = clone(S); Sm.paths.plan.rest += 4;
+    assert("first-sight-season-mutation-a-rest-that-does-not-add-up-is-caught", !seasonRule(Sm, MCP.PLAN), "");
+    const sv = F("seasonView")(MCP);
+    assert("first-sight-season-shows-on-the-Plan-tab", sv.ok && rp.ok && rp.html.indexOf('data-testid="plan-season"') >= 0 && /Full season, to GW38/.test(visibleText(rp.html)) && /both holding the Free Hit/.test(visibleText(rp.html)), rp.ok ? "" : String(rp.err));
+    // the mutation the review asked for: a season block whose like-for-like delta is the free-hit-inclusive one must fail
+    const Sm2 = clone(S); Sm2.delta.wc_timing = clone(Sm2.delta.plan_vs_solver);
+    assert("first-sight-season-mutation-the-free-hit-inside-the-wildcard-delta-is-caught", Math.abs(S.delta.plan_vs_solver.season - S.delta.wc_timing.season) < 0.02 || !seasonRule(Sm2, MCP.PLAN), "");
+  } else {
+    assert("first-sight-season-absent-means-no-season-line", F("seasonView")(MCP).ok === false && rp.ok && rp.html.indexOf('data-testid="plan-season"') < 0, "PRE.season absent for this plan");
+  }
+
+  // 4. The Chips tab's dated steps: one per chip week of the plan of record, in its order, each with that week's deadline.
+  const ct = F("chipTimelineView")(MCP, CTX);
+  const want = (MCP.PLAN.plan && Array.isArray(MCP.PLAN.plan.weeks) ? MCP.PLAN.plan.weeks : []).filter(function (w) { return typeof w.chip === "string" && w.chip; });
+  assert("first-sight-chip-steps-are-the-plan's-chip-weeks-with-their-deadlines", ct.length === want.length && ct.every(function (c, i) {
+    const ev = (CTX.events || []).filter(function (e) { return Number(e.id) === want[i].gw; })[0];
+    const own = function (iso) { const t = Date.parse(iso); if (!isFinite(t)) return ""; const d = new Date(t + 2 * 3600000);
+      return ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][d.getUTCDay()] + " " + d.getUTCDate() + " " + ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][d.getUTCMonth()] + " " +
+        String(d.getUTCHours()).padStart(2, "0") + ":" + String(d.getUTCMinutes()).padStart(2, "0"); };
+    return c.gw === want[i].gw && c.when === (ev && ev.deadline_time ? own(ev.deadline_time) : "");
+  }), ct.map(function (c) { return c.chip + " GW" + c.gw + " " + c.when; }).join(" · "));
+  assert("first-sight-chip-steps-are-not-shown-on-another-plan's-PRE", F("chipTimelineView")(Object.assign({}, MCP, { PRE: Object.assign({}, MCP.PRE, { hash: "x" }) }), CTX).length === 0, "");
+
+  // 6. The Squad tab's selling prices are FPL's own (the baked transfer record) wherever the block carries one; moving a baked
+  //    price moves the row, so the display cannot fall back to a price seeded from the season start.
+  {
+    const SB = MCP && MCP.MC && MCP.MC.classic && MCP.MC.classic.sell ? MCP.MC.classic.sell : null;
+    const sqHtml = function (mc) { const r = tryRender("TabSquad", { ctx: CTX, ui: { mode: "full", tab: "squad", open: {}, reveals: {} }, on: ON, onConfirm: noop, mc: mc }); return r.ok ? r.html : ""; };
+    const sellOf = function (html, name) { const i = html.indexOf(">" + name + " "); if (i < 0) return null; const m = /sell £(\d+\.\d)m/.exec(html.slice(i, i + 600)); return m ? Number(m[1]) : null; };
+    if (SB) {
+      const h = sqHtml(MCP), bad = [];
+      CTX.squadIds.forEach(function (id) { const b = SB[String(id)], nm = CTX.els[id].web_name, v = sellOf(h, nm); if (b && typeof b.sell === "number" && v !== Math.round(b.sell * 10) / 10) bad.push(nm + " shows " + v + ", FPL " + b.sell); });
+      assert("first-sight-Squad-sell-prices-are-FPL's-own", bad.length === 0, bad.join(" · "));
+      const id0 = CTX.squadIds.filter(function (id) { return SB[String(id)]; })[0];
+      if (id0) {
+        const M2 = clone(MCP.MC); M2.classic.sell[String(id0)].sell = Math.round((M2.classic.sell[String(id0)].sell + 0.7) * 10) / 10;
+        const v2 = sellOf(sqHtml(Object.assign({}, MCP, { MC: M2 })), CTX.els[id0].web_name);
+        assert("first-sight-Squad-mutation-a-moved-baked-price-moves-the-row", v2 === M2.classic.sell[String(id0)].sell, CTX.els[id0].web_name + " " + v2);
+      }
+    }
+  }
+  // 7. The Now tab never reports a week in play as scored.
+  {
+    const cur = Number(CTX.currentEvent);
+    const standKV = function (ctx) { const r = tryRender("TabCommand", Object.assign({}, FIX.TabCommand.props, { ctx: ctx, ui: { mode: "full", tab: "command", open: { "cmd-stand": true }, reveals: {} } })); return r.ok ? visibleText(r.html) : "threw"; };
+    const mk = function (fin) { const L = clone(CTX.live); L.entry = Object.assign({}, L.entry || {}, { current_event: cur, summary_event_points: 29 }); return Object.assign({}, CTX, { live: L, events: clone(CTX.events).map(function (e) { if (Number(e.id) === cur) e.finished = fin; return e; }) }); };
+    const tIn = standKV(mk(false)), tFin = standKV(mk(true));
+    assert("first-sight-Now-tab-says-so-far-while-the-week-is-in-play", tIn.indexOf("GW" + cur + " so far 29, not final") >= 0 && tIn.indexOf("GW" + cur + " points") < 0, tIn.slice(0, 200));
+    assert("first-sight-Now-tab-reports-the-finished-week-as-points", tFin.indexOf("GW" + cur + " points") >= 0 && tFin.indexOf("so far") < 0, "");
+  }
+  // 4b. After the waivers (the sign-now phase most builds ship in), the Draft step is verbs only and any figure sits in the Why reveal.
+  if (MCP_SETTLED) {
+    const rs = tryRender("GwActionCard", Object.assign({}, FIX.GwActionCard.props, { mode: "full", mc: MCP_SETTLED, reveals: { "ld-why": true } }));
+    const ds = rs.ok ? /<div class="panel" data-testid="ld-draft">([\s\S]*?)<\/div><\/div>/.exec(rs.html) : null, wd = rs.ok ? /data-testid="ld-why-draft">([\s\S]*?)<\/div>/.exec(rs.html) : null;
+    const dsT = ds ? visibleText(ds[1]) : "", wdT = wd ? visibleText(wd[1]) : "";
+    assert("first-sight-sign-now-Draft-step-is-verbs-only-and-its-figures-sit-in-Why", rs.ok && (!ds || (!/[+−]\d/.test(dsT) && (!wd || /^Draft:/.test(wdT)))), "step «" + dsT + "» · Why «" + wdT + "»");
+  }
+  // 5. A flagged sale says why it goes; an unflagged one carries nothing.
+  const lv = F("landingPlanView")(MCP, CTX, { locked: false, overrides: 0 });
+  if (lv.state === "solved" && lv.pairs.length) {
+    const outs = (MCP.PLAN.plan.weeks[0].out || []);
+    const flagsM = Object.assign({}, CTX.flags), first = outs[0];
+    flagsM[first] = Object.assign({}, flagsM[first] || {}, { flagged: true, status: "s" });
+    const lvM = F("landingPlanView")(MCP, Object.assign({}, CTX, { flags: flagsM }), { locked: false, overrides: 0 });
+    const nameOut = F("nameOf")(CTX, first);
+    assert("first-sight-a-flagged-sale-says-why", lvM.pairs.some(function (p) { return p.out === MCP.E.P[first].n && p.why === "suspended"; }), nameOut + " → " + JSON.stringify(lvM.pairs));
+    const WORD = { i: "injured", s: "suspended", d: "doubtful", u: "unavailable", n: "not available" };
+    const reasonBad = lv.pairs.filter(function (p) { const f = CTX.flags[p.outId]; const want = f && f.flagged ? (WORD[f.status] || f.status || "flagged") : ""; return p.why !== want; });
+    assert("first-sight-sale-reasons-match-the-flags", reasonBad.length === 0, reasonBad.map(function (p) { return p.out + " «" + p.why + "»"; }).join(", "));
+  }
 }
 
 done();

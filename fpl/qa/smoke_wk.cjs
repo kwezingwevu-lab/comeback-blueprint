@@ -295,6 +295,14 @@ function sast(iso) {
   return days[d.getUTCDay()] + " " + String(d.getUTCHours()).padStart(2, "0") + ":" + String(d.getUTCMinutes()).padStart(2, "0");
 }
 
+function sastDated(iso) {
+  const t = Date.parse(iso);
+  if (!isFinite(t)) return "";
+  const d = new Date(t + 2 * 3600000);
+  const days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], mons = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  return days[d.getUTCDay()] + " " + d.getUTCDate() + " " + mons[d.getUTCMonth()] + " " + String(d.getUTCHours()).padStart(2, "0") + ":" + String(d.getUTCMinutes()).padStart(2, "0");
+}
+
 // ---------------------------------------------------------------- checks
 
 async function main() {
@@ -313,9 +321,11 @@ async function main() {
 
   // ---- 2 · and that deadline is what the page actually shows
   {
-    const want = sast(ctx.deadline);
+    // first sight (30 Nov 2026, E-215): the solved card names the deadline with its date ("Tue 1 Dec 20:30"), the app's own card
+    // in the short form ("Tue 20:30"); both are computed here, apart from the app, and the landing must carry one of them
+    const want = sastDated(ctx.deadline) + "» or «" + sast(ctx.deadline);
     const okGw = /\bGW4\b|\bGW\d+\b/.test(ui.status) && ui.status.indexOf("GW" + ctx.nextEvent) >= 0;
-    const okDl = ui.landing.indexOf(want) >= 0;
+    const okDl = !!sast(ctx.deadline) && (ui.landing.indexOf(sastDated(ctx.deadline)) >= 0 || ui.landing.indexOf(sast(ctx.deadline)) >= 0);
     assert("deadline-shown-on-the-page",
       ui.ok && okGw && okDl,
       ui.ok ? "header \"" + ui.status.replace(/\n/g, " · ") + "\"; landing " + (okDl ? "names " + want : "does not name " + want) : "the page did not render: " + ui.why);

@@ -453,6 +453,19 @@ point: a rule in a prompt that no function names is a rule nobody applies.
   turn (classic's own `allow`/`no_chip`), the free hit tried in every other week, and the best pair kept. A free-hit week keeps the count, and the next week starts from
   the squad and the bank as they were before it (both replays). Never ship a plan that still holds the free hit while the
   month has a week for it; plan_legality's E-209 check goes red.
+- **The manager's asks (30 Nov 2026, E-213/E-214):** "a view on the points delta for the full season if I take the first
+  wildcard after GW18 but before the GW19 deadline", and "make sure I win all my mini leagues for the month of December".
+  After `plan.cjs`: `node pipeline/season_ep.cjs` (the engine's GW20-38 expected points and the GW19 end state of four paths:
+  the plan, `timing.latest` (Wildcard 1 GW19, free hit held), the solver's own best `timing.now`, and `timing.never`), then
+  `python3 pipeline/season.py 600` (solve.classic, untouched, chained over GW20-27, GW28-35 and GW36-38 from each end state
+  with set two of the chips; about 3 min). The wildcard question is answered like for like, between the three paths that all
+  hold the free hit; the plan against latest is the free hit's worth (E-216). It writes `data/solver_season.json`, which
+  `precompute.cjs` folds into PRE only when the data hash and the plan digest (planKey) both match. `precompute.cjs` also runs
+  `pipeline/december.cjs` (the month's points simulated on shared draws against every rival in the six Classic leagues,
+  held and with their chips counted, plus the six Draft head-to-heads). The app shows them on Plan (`plan-season`), Rivals
+  (`rv-december`, the tab's primary panel) and Draft (`df-december`), and Part M says both. A rival back from a free hit is
+  held on the week before's picks (fetch_live.cjs fetches them), never the free-hit fifteen (E-216). Nobody can promise first place:
+  the reply gives the chips-counted figure as the honest one. Classic and Draft figures are never added together.
 - **Selling price.** The price paid plus half of any rise, rounded down to £0.1m; a fall is taken in
   full. Price paid is `now_cost − cost_change_start` for the original fifteen and `element_in_cost`
   from `/api/entry/{id}/transfers/` for anyone bought since. A screenshot is not a source: prices

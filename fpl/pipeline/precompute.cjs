@@ -89,7 +89,22 @@ function compute() {
   const draftMoves = { game: "draft", gw: H.next, horizonEnd: H.dEnd, top: pack(M.bestDistinctMoves(all, TOP_MOVES, DISTINCT_MIN)),
     ahead: ct.ahead, contested: ct.picks, backups: backups };
 
-  const payload = { hash, claims, trades, transfers, classicSim, h2h, review, draftMoves, changes: CHANGES };
+  /* The month's mini-league race (pipeline/december.cjs, the manager's ask of 30 Nov 2026) and the full-season view of
+     the first wildcard (pipeline/season.py, folded only when it was solved on this data). Both optional: absent is said. */
+  let december = null, season = null;
+  try { december = require(path.join(ROOT, "pipeline", "december.cjs")).decemberRace(M, MC, PLAN, readJson("data/live.json")); }
+  catch (e) { december = { ok: false, why: String(e && e.message || e) }; }
+  if (fs.existsSync(path.join(ROOT, "data", "solver_season.json"))) {
+    const SS = readJson("data/solver_season.json");
+    const pk = require(path.join(ROOT, "pipeline", "season_ep.cjs")).planKey(PLAN);
+    if (SS.hash === hash && SS.planKey === pk) {
+      const slimPath = (r) => ({ label: r.label, window: r.window, rest: r.rest, season: r.season, tol: r.tol, proven: r.proven, chipsPlayed: r.chipsPlayed,
+        windows: r.windows.map((w) => ({ from: w.from, to: w.to, total: w.total, gap: w.gap, chips: w.chips })) });
+      const paths = {}; ["plan", "latest", "solver", "never"].forEach((k) => { if (SS.paths[k]) paths[k] = slimPath(SS.paths[k]); });
+      season = { from: SS.from, to: SS.to, proven: SS.proven, delta: SS.delta, paths };
+    } else season = { ok: false, why: SS.hash !== hash ? "solved on other data (" + SS.hash + ")" : "solved for another plan on this data (" + SS.planKey + ", this plan " + pk + ")" };
+  }
+  const payload = { hash, claims, trades, transfers, classicSim, h2h, review, draftMoves, changes: CHANGES, december, season };
 
   /* The WEEKLY block lodges the same sheet: same call, same plan. Compared by Draft code, as the block writes it. */
   let weeklyNote = "";

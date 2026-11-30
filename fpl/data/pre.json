@@ -1,5 +1,5 @@
 {
- "at": "2026-11-27T07:26:23.415Z",
+ "at": "2026-11-30T10:27:13.890Z",
  "hash": "d124125fa8a15576",
  "claims": {
   "game": "draft",
@@ -1047,5 +1047,954 @@
   "Rival managers' personal names are removed at the source; the app keeps team names and entry numbers only.",
   "Once the week's Draft waivers have run, the Draft sheet has two parts: the free agents you can sign now, best first, each with the player to drop, and under them the locked players worth a claim at the next waiver run, with its day, time and your place in the order.",
   "After this gameweek's deadline the Draft tab keeps the next waiver run's claims on screen until that run, and gives your place in it as the range the table still allows, because the league sets each run's order from the table after the gameweek before it."
- ]
+ ],
+ "december": {
+  "ok": true,
+  "game": "classic",
+  "month": {
+   "id": 5,
+   "name": "November",
+   "start": 10,
+   "stop": 12
+  },
+  "gws": [
+   12
+  ],
+  "banked": [
+   10,
+   11
+  ],
+  "liveAt": "2026-11-27T07:14:57Z",
+  "draws": 3000,
+  "seed": 20261201,
+  "me": {
+   "mean": 117.5,
+   "banked": 73,
+   "planEp": 45.44,
+   "chips": []
+  },
+  "assumptions": {
+   "transferPerWeek": 1,
+   "freeHitGain": 4.8,
+   "wildcardGainPerWeek": 2.59
+  },
+  "leagues": [
+   {
+    "id": 1314671,
+    "name": "Forecast to Glory League",
+    "size": 10,
+    "rivals": 9,
+    "missing": 0,
+    "reverted": 0,
+    "unknownPlayers": 0,
+    "held": {
+     "first": 0,
+     "rankMedian": 10,
+     "rankP10": 8,
+     "rankP90": 10,
+     "toBeat": {
+      "entry": 2192804,
+      "name": "Mo Salah Chai",
+      "mean": 175,
+      "chipsLeft": [
+       "freehit",
+       "bboost"
+      ]
+     },
+     "top": [
+      {
+       "entry": 2192804,
+       "name": "Mo Salah Chai",
+       "mean": 175,
+       "chipsLeft": [
+        "freehit",
+        "bboost"
+       ]
+      },
+      {
+       "entry": 5995239,
+       "name": "Bruno Braai Masters",
+       "mean": 171.9,
+       "chipsLeft": []
+      },
+      {
+       "entry": 2580139,
+       "name": "Kitkat FC",
+       "mean": 158.7,
+       "chipsLeft": [
+        "freehit",
+        "bboost"
+       ]
+      }
+     ]
+    },
+    "chips": {
+     "first": 0,
+     "rankMedian": 10,
+     "rankP10": 9,
+     "rankP90": 10,
+     "toBeat": {
+      "entry": 2192804,
+      "name": "Mo Salah Chai",
+      "mean": 193.5,
+      "chipsLeft": [
+       "freehit",
+       "bboost"
+      ]
+     },
+     "top": [
+      {
+       "entry": 2192804,
+       "name": "Mo Salah Chai",
+       "mean": 193.5,
+       "chipsLeft": [
+        "freehit",
+        "bboost"
+       ]
+      },
+      {
+       "entry": 2580139,
+       "name": "Kitkat FC",
+       "mean": 175.1,
+       "chipsLeft": [
+        "freehit",
+        "bboost"
+       ]
+      },
+      {
+       "entry": 5995239,
+       "name": "Bruno Braai Masters",
+       "mean": 172.9,
+       "chipsLeft": []
+      }
+     ]
+    },
+    "captain": {
+     "id": 127,
+     "name": "Gomez",
+     "sharedBy": 0,
+     "of": 9
+    },
+    "differentials": [
+     {
+      "id": 109,
+      "name": "Verbruggen",
+      "own": 11
+     },
+     {
+      "id": 259,
+      "name": "Diop",
+      "own": 0
+     },
+     {
+      "id": 388,
+      "name": "Guéhi",
+      "own": 11
+     },
+     {
+      "id": 175,
+      "name": "van Ewijk",
+      "own": 0
+     },
+     {
+      "id": 127,
+      "name": "Gomez",
+      "own": 11
+     },
+     {
+      "id": 98,
+      "name": "Janelt",
+      "own": 11
+     },
+     {
+      "id": 40,
+      "name": "Rogers",
+      "own": 22
+     },
+     {
+      "id": 346,
+      "name": "Calvert-Lewin",
+      "own": 22
+     }
+    ],
+    "template": [
+     {
+      "id": 115,
+      "name": "De Cuyper",
+      "own": 89
+     },
+     {
+      "id": 411,
+      "name": "Haaland",
+      "own": 100
+     }
+    ]
+   },
+   {
+    "id": 1683215,
+    "name": "Nineteen45 League",
+    "size": 11,
+    "rivals": 10,
+    "missing": 0,
+    "reverted": 0,
+    "unknownPlayers": 0,
+    "held": {
+     "first": 0,
+     "rankMedian": 9,
+     "rankP10": 7,
+     "rankP90": 11,
+     "toBeat": {
+      "entry": 3975686,
+      "name": "Big Dharaz",
+      "mean": 169.8,
+      "chipsLeft": [
+       "freehit",
+       "bboost"
+      ]
+     },
+     "top": [
+      {
+       "entry": 3975686,
+       "name": "Big Dharaz",
+       "mean": 169.8,
+       "chipsLeft": [
+        "freehit",
+        "bboost"
+       ]
+      },
+      {
+       "entry": 9698802,
+       "name": "Benchwarmers",
+       "mean": 157.5,
+       "chipsLeft": [
+        "wildcard",
+        "freehit",
+        "bboost",
+        "3xc"
+       ]
+      },
+      {
+       "entry": 3606970,
+       "name": "EyeUnderM Gooners",
+       "mean": 153.5,
+       "chipsLeft": [
+        "freehit",
+        "bboost",
+        "3xc"
+       ]
+      }
+     ]
+    },
+    "chips": {
+     "first": 0,
+     "rankMedian": 10,
+     "rankP10": 8,
+     "rankP90": 11,
+     "toBeat": {
+      "entry": 3975686,
+      "name": "Big Dharaz",
+      "mean": 186.6,
+      "chipsLeft": [
+       "freehit",
+       "bboost"
+      ]
+     },
+     "top": [
+      {
+       "entry": 3975686,
+       "name": "Big Dharaz",
+       "mean": 186.6,
+       "chipsLeft": [
+        "freehit",
+        "bboost"
+       ]
+      },
+      {
+       "entry": 9698802,
+       "name": "Benchwarmers",
+       "mean": 173.8,
+       "chipsLeft": [
+        "wildcard",
+        "freehit",
+        "bboost",
+        "3xc"
+       ]
+      },
+      {
+       "entry": 4028552,
+       "name": "limpopo fc",
+       "mean": 167.9,
+       "chipsLeft": [
+        "wildcard",
+        "freehit",
+        "bboost"
+       ]
+      }
+     ]
+    },
+    "captain": {
+     "id": 127,
+     "name": "Gomez",
+     "sharedBy": 0,
+     "of": 10
+    },
+    "differentials": [
+     {
+      "id": 109,
+      "name": "Verbruggen",
+      "own": 20
+     },
+     {
+      "id": 259,
+      "name": "Diop",
+      "own": 0
+     },
+     {
+      "id": 175,
+      "name": "van Ewijk",
+      "own": 0
+     },
+     {
+      "id": 127,
+      "name": "Gomez",
+      "own": 0
+     },
+     {
+      "id": 98,
+      "name": "Janelt",
+      "own": 0
+     },
+     {
+      "id": 346,
+      "name": "Calvert-Lewin",
+      "own": 10
+     }
+    ],
+    "template": [
+     {
+      "id": 40,
+      "name": "Rogers",
+      "own": 80
+     }
+    ]
+   },
+   {
+    "id": 26474,
+    "name": "Marvelous Matchups",
+    "size": 15,
+    "rivals": 13,
+    "missing": 1,
+    "reverted": 0,
+    "unknownPlayers": 0,
+    "held": {
+     "first": 0,
+     "rankMedian": 14,
+     "rankP10": 13,
+     "rankP90": 14,
+     "toBeat": {
+      "entry": 1162588,
+      "name": "Ramz-FC",
+      "mean": 169.7,
+      "chipsLeft": [
+       "freehit",
+       "bboost"
+      ]
+     },
+     "top": [
+      {
+       "entry": 1162588,
+       "name": "Ramz-FC",
+       "mean": 169.7,
+       "chipsLeft": [
+        "freehit",
+        "bboost"
+       ]
+      },
+      {
+       "entry": 41918,
+       "name": "Mugglez & Wizards",
+       "mean": 168.5,
+       "chipsLeft": [
+        "freehit",
+        "3xc"
+       ]
+      },
+      {
+       "entry": 197043,
+       "name": "Sizobona Phambili FC",
+       "mean": 167.5,
+       "chipsLeft": [
+        "freehit"
+       ]
+      }
+     ]
+    },
+    "chips": {
+     "first": 0,
+     "rankMedian": 14,
+     "rankP10": 14,
+     "rankP90": 14,
+     "toBeat": {
+      "entry": 1162588,
+      "name": "Ramz-FC",
+      "mean": 181.9,
+      "chipsLeft": [
+       "freehit",
+       "bboost"
+      ]
+     },
+     "top": [
+      {
+       "entry": 1162588,
+       "name": "Ramz-FC",
+       "mean": 181.9,
+       "chipsLeft": [
+        "freehit",
+        "bboost"
+       ]
+      },
+      {
+       "entry": 41918,
+       "name": "Mugglez & Wizards",
+       "mean": 179.3,
+       "chipsLeft": [
+        "freehit",
+        "3xc"
+       ]
+      },
+      {
+       "entry": 152961,
+       "name": "Pogi power",
+       "mean": 173.4,
+       "chipsLeft": [
+        "wildcard",
+        "freehit",
+        "3xc"
+       ]
+      }
+     ]
+    },
+    "captain": {
+     "id": 127,
+     "name": "Gomez",
+     "sharedBy": 0,
+     "of": 13
+    },
+    "differentials": [
+     {
+      "id": 259,
+      "name": "Diop",
+      "own": 8
+     },
+     {
+      "id": 388,
+      "name": "Guéhi",
+      "own": 8
+     },
+     {
+      "id": 175,
+      "name": "van Ewijk",
+      "own": 0
+     },
+     {
+      "id": 127,
+      "name": "Gomez",
+      "own": 0
+     },
+     {
+      "id": 427,
+      "name": "Mbeumo",
+      "own": 15
+     },
+     {
+      "id": 98,
+      "name": "Janelt",
+      "own": 0
+     },
+     {
+      "id": 346,
+      "name": "Calvert-Lewin",
+      "own": 0
+     }
+    ],
+    "template": [
+     {
+      "id": 40,
+      "name": "Rogers",
+      "own": 77
+     },
+     {
+      "id": 411,
+      "name": "Haaland",
+      "own": 100
+     }
+    ]
+   },
+   {
+    "id": 512557,
+    "name": "Champions League Mini League",
+    "size": 23,
+    "rivals": 22,
+    "missing": 0,
+    "reverted": 0,
+    "unknownPlayers": 1,
+    "held": {
+     "first": 0,
+     "rankMedian": 23,
+     "rankP10": 21,
+     "rankP90": 23,
+     "toBeat": {
+      "entry": 6474926,
+      "name": "Kae kapa Kai",
+      "mean": 185.4,
+      "chipsLeft": []
+     },
+     "top": [
+      {
+       "entry": 6474926,
+       "name": "Kae kapa Kai",
+       "mean": 185.4,
+       "chipsLeft": []
+      },
+      {
+       "entry": 1030488,
+       "name": "Quantum of Tzolis",
+       "mean": 177.6,
+       "chipsLeft": [
+        "wildcard",
+        "freehit"
+       ]
+      },
+      {
+       "entry": 1162588,
+       "name": "Ramz-FC",
+       "mean": 169.7,
+       "chipsLeft": [
+        "freehit",
+        "bboost"
+       ]
+      }
+     ]
+    },
+    "chips": {
+     "first": 0,
+     "rankMedian": 23,
+     "rankP10": 22,
+     "rankP90": 23,
+     "toBeat": {
+      "entry": 6474926,
+      "name": "Kae kapa Kai",
+      "mean": 186.4,
+      "chipsLeft": []
+     },
+     "top": [
+      {
+       "entry": 6474926,
+       "name": "Kae kapa Kai",
+       "mean": 186.4,
+       "chipsLeft": []
+      },
+      {
+       "entry": 1030488,
+       "name": "Quantum of Tzolis",
+       "mean": 186,
+       "chipsLeft": [
+        "wildcard",
+        "freehit"
+       ]
+      },
+      {
+       "entry": 1162588,
+       "name": "Ramz-FC",
+       "mean": 181.9,
+       "chipsLeft": [
+        "freehit",
+        "bboost"
+       ]
+      }
+     ]
+    },
+    "captain": {
+     "id": 127,
+     "name": "Gomez",
+     "sharedBy": 0,
+     "of": 22
+    },
+    "differentials": [
+     {
+      "id": 259,
+      "name": "Diop",
+      "own": 0
+     },
+     {
+      "id": 388,
+      "name": "Guéhi",
+      "own": 5
+     },
+     {
+      "id": 175,
+      "name": "van Ewijk",
+      "own": 5
+     },
+     {
+      "id": 127,
+      "name": "Gomez",
+      "own": 14
+     },
+     {
+      "id": 98,
+      "name": "Janelt",
+      "own": 0
+     },
+     {
+      "id": 346,
+      "name": "Calvert-Lewin",
+      "own": 0
+     }
+    ],
+    "template": [
+     {
+      "id": 40,
+      "name": "Rogers",
+      "own": 82
+     },
+     {
+      "id": 411,
+      "name": "Haaland",
+      "own": 100
+     }
+    ]
+   },
+   {
+    "id": 989793,
+    "name": "Gentlemen's Sport Bar",
+    "size": 25,
+    "rivals": 24,
+    "missing": 0,
+    "reverted": 0,
+    "unknownPlayers": 4,
+    "held": {
+     "first": 0,
+     "rankMedian": 20,
+     "rankP10": 17,
+     "rankP90": 23,
+     "toBeat": {
+      "entry": 4312685,
+      "name": "Mlanga FC",
+      "mean": 164.2,
+      "chipsLeft": [
+       "wildcard",
+       "freehit",
+       "bboost",
+       "3xc"
+      ]
+     },
+     "top": [
+      {
+       "entry": 4312685,
+       "name": "Mlanga FC",
+       "mean": 164.2,
+       "chipsLeft": [
+        "wildcard",
+        "freehit",
+        "bboost",
+        "3xc"
+       ]
+      },
+      {
+       "entry": 7189759,
+       "name": "VELORIAN FC",
+       "mean": 161.7,
+       "chipsLeft": [
+        "wildcard",
+        "freehit",
+        "bboost"
+       ]
+      },
+      {
+       "entry": 403024,
+       "name": "Two4Joy",
+       "mean": 157.6,
+       "chipsLeft": [
+        "freehit",
+        "bboost"
+       ]
+      }
+     ]
+    },
+    "chips": {
+     "first": 0,
+     "rankMedian": 23,
+     "rankP10": 19,
+     "rankP90": 25,
+     "toBeat": {
+      "entry": 4312685,
+      "name": "Mlanga FC",
+      "mean": 179.5,
+      "chipsLeft": [
+       "wildcard",
+       "freehit",
+       "bboost",
+       "3xc"
+      ]
+     },
+     "top": [
+      {
+       "entry": 4312685,
+       "name": "Mlanga FC",
+       "mean": 179.5,
+       "chipsLeft": [
+        "wildcard",
+        "freehit",
+        "bboost",
+        "3xc"
+       ]
+      },
+      {
+       "entry": 7189759,
+       "name": "VELORIAN FC",
+       "mean": 177.4,
+       "chipsLeft": [
+        "wildcard",
+        "freehit",
+        "bboost"
+       ]
+      },
+      {
+       "entry": 403024,
+       "name": "Two4Joy",
+       "mean": 171.4,
+       "chipsLeft": [
+        "freehit",
+        "bboost"
+       ]
+      }
+     ]
+    },
+    "captain": {
+     "id": 127,
+     "name": "Gomez",
+     "sharedBy": 0,
+     "of": 24
+    },
+    "differentials": [
+     {
+      "id": 109,
+      "name": "Verbruggen",
+      "own": 17
+     },
+     {
+      "id": 259,
+      "name": "Diop",
+      "own": 13
+     },
+     {
+      "id": 388,
+      "name": "Guéhi",
+      "own": 0
+     },
+     {
+      "id": 175,
+      "name": "van Ewijk",
+      "own": 8
+     },
+     {
+      "id": 127,
+      "name": "Gomez",
+      "own": 0
+     },
+     {
+      "id": 427,
+      "name": "Mbeumo",
+      "own": 21
+     },
+     {
+      "id": 98,
+      "name": "Janelt",
+      "own": 0
+     },
+     {
+      "id": 346,
+      "name": "Calvert-Lewin",
+      "own": 17
+     }
+    ],
+    "template": [
+     {
+      "id": 411,
+      "name": "Haaland",
+      "own": 75
+     }
+    ]
+   },
+   {
+    "id": 512550,
+    "name": "Champions League!! 2026/27",
+    "size": 28,
+    "rivals": 27,
+    "missing": 0,
+    "reverted": 0,
+    "unknownPlayers": 2,
+    "held": {
+     "first": 0,
+     "rankMedian": 28,
+     "rankP10": 25,
+     "rankP90": 28,
+     "toBeat": {
+      "entry": 1030488,
+      "name": "Quantum of Tzolis",
+      "mean": 177.6,
+      "chipsLeft": [
+       "wildcard",
+       "freehit"
+      ]
+     },
+     "top": [
+      {
+       "entry": 1030488,
+       "name": "Quantum of Tzolis",
+       "mean": 177.6,
+       "chipsLeft": [
+        "wildcard",
+        "freehit"
+       ]
+      },
+      {
+       "entry": 1162588,
+       "name": "Ramz-FC",
+       "mean": 169.7,
+       "chipsLeft": [
+        "freehit",
+        "bboost"
+       ]
+      },
+      {
+       "entry": 41918,
+       "name": "Mugglez & Wizards",
+       "mean": 168.5,
+       "chipsLeft": [
+        "freehit",
+        "3xc"
+       ]
+      }
+     ]
+    },
+    "chips": {
+     "first": 0,
+     "rankMedian": 28,
+     "rankP10": 27,
+     "rankP90": 28,
+     "toBeat": {
+      "entry": 1030488,
+      "name": "Quantum of Tzolis",
+      "mean": 186,
+      "chipsLeft": [
+       "wildcard",
+       "freehit"
+      ]
+     },
+     "top": [
+      {
+       "entry": 1030488,
+       "name": "Quantum of Tzolis",
+       "mean": 186,
+       "chipsLeft": [
+        "wildcard",
+        "freehit"
+       ]
+      },
+      {
+       "entry": 1162588,
+       "name": "Ramz-FC",
+       "mean": 181.9,
+       "chipsLeft": [
+        "freehit",
+        "bboost"
+       ]
+      },
+      {
+       "entry": 41918,
+       "name": "Mugglez & Wizards",
+       "mean": 179.3,
+       "chipsLeft": [
+        "freehit",
+        "3xc"
+       ]
+      }
+     ]
+    },
+    "captain": {
+     "id": 127,
+     "name": "Gomez",
+     "sharedBy": 0,
+     "of": 27
+    },
+    "differentials": [
+     {
+      "id": 259,
+      "name": "Diop",
+      "own": 4
+     },
+     {
+      "id": 388,
+      "name": "Guéhi",
+      "own": 4
+     },
+     {
+      "id": 175,
+      "name": "van Ewijk",
+      "own": 7
+     },
+     {
+      "id": 127,
+      "name": "Gomez",
+      "own": 11
+     },
+     {
+      "id": 427,
+      "name": "Mbeumo",
+      "own": 22
+     },
+     {
+      "id": 98,
+      "name": "Janelt",
+      "own": 0
+     },
+     {
+      "id": 346,
+      "name": "Calvert-Lewin",
+      "own": 4
+     }
+    ],
+    "template": [
+     {
+      "id": 40,
+      "name": "Rogers",
+      "own": 78
+     },
+     {
+      "id": 411,
+      "name": "Haaland",
+      "own": 100
+     }
+    ]
+   }
+  ],
+  "draft": {
+   "game": "draft",
+   "matches": [
+    {
+     "gw": 12,
+     "opp": "Saka Potatoes",
+     "ok": true,
+     "win": 0.617,
+     "draw": 0.02,
+     "me": 46.2,
+     "them": 42.1
+    }
+   ],
+   "expectedWins": 0.6
+  }
+ },
+ "season": null
 }

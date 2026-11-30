@@ -41,7 +41,7 @@ const LIVE_NOW = isoAt(NEXT_DL + 5 * 3600000);      // inside the live window of
 // v110 D0: nine tabs — odds and review join before lab (GAP_v110 D4, D5). Every count below is TABS.length, and
 // "suite-TABS-equal-the-app-tab-strip" compares this list once with the rendered .tabi ids, so the two cannot drift.
 const TABS = ["command", "plan", "squad", "rivals", "draft", "chips", "odds", "review", "lab"];
-const PRIMARY = { command: "cmd-stand", plan: "plan-solved", squad: "sq-fifteen", rivals: "rv-table", draft: "df-claims", chips: "ch-now", odds: "od-next", review: "rw-classic", lab: "lab-data" };
+const PRIMARY = { command: "cmd-stand", plan: "plan-solved", squad: "sq-fifteen", rivals: "rv-december", draft: "df-claims", chips: "ch-now", odds: "od-next", review: "rw-classic", lab: "lab-data" };
 const TOKENS = ["--amb", "--bg", "--bg2", "--bg3", "--blu", "--cyn", "--dim", "--err", "--focus", "--grn", "--grn2", "--line", "--mute", "--ok", "--pnk", "--pnk2", "--pur", "--shadow", "--text", "--warn", "--wht"];
 const FLOORS = { ".btn": 44, ".btn-sm": 32, ".btn-ic": 44, ".tabi": 52, ".sec-h": 48, ".menu-i": 44, ".inp": 44, ".row": 38, ".reveal": 44 };
 const GAKPO = 367;
@@ -866,7 +866,7 @@ async function main() {
     await page.click('[data-testid="tab-rivals"]');
     await page.waitForTimeout(150);
     await page.click('[data-testid="sec-rv-own"]');
-    await page.click('[data-testid="sec-rv-table"]');
+    await page.click('[data-testid="sec-rv-december"]');
     await page.waitForTimeout(150);
     await page.click('[data-testid="tab-command"]');
     await page.waitForTimeout(150);

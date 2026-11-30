@@ -189,9 +189,31 @@ const tm = old.match(/\*\*Tournament:\*\*[\s\S]*$/);
 const used = (MC.classic.chipsUsed || []).map((c) => c.name + " GW" + c.gw);
 const chips = "**Chips:** " + (used.length ? "used " + used.join(", ") : "all four of both sets unused") + ". Set 1 expires at the GW" + MC.rules.chipStop + " deadline." + (tm ? " " + tm[0].trim() : "");
 
+/* the month's leagues and the full season (data/pre.json, written on this data by precompute; the manager's asks of 30 Nov 2026) */
+let monthL = "", seasonL = "";
+if (PRE && PRE.hash === PLAN.hash && PRE.december && PRE.december.ok) {
+  const R = PRE.december, pc = (x) => Math.round(x * 100) + "%";
+  monthL = "**" + R.month.name + " leagues** (GW" + R.gws[0] + "–" + R.gws[R.gws.length - 1] + (R.banked && R.banked.length ? ", with GW" + R.banked[0] + (R.banked.length > 1 ? "–" + R.banked[R.banked.length - 1] : "") + " banked" : "") + "; Classic only; a model, " + R.draws + " draws on shared scorelines; rival picks as of " + (R.liveAt || "?") + "). The plan scores " + f1(R.me.mean) + " in the simulation. " +
+    R.leagues.map((L) => L.name + ": first in " + pc(L.held.first) + " of draws if the rivals hold their teams, " + pc(L.chips.first) + " once their chips and transfers are counted" +
+      (L.chips.toBeat ? " (to beat: " + L.chips.toBeat.name + ", " + f1(L.chips.toBeat.mean) + ")" : "") + "; captain " + L.captain.name + " shared by " + L.captain.sharedBy + " of " + L.captain.of + (L.missing ? " (" + L.missing + " rivals unread)" : "")).join("; ") + ". " +
+    (R.draft && Array.isArray(R.draft.matches) && R.draft.matches.length ? "Draft, apart: " + R.draft.matches.map((m) => "GW" + m.gw + " v " + m.opp + (m.ok ? " " + pc(m.win) : "")).join(", ") + ", about " + R.draft.expectedWins + " wins expected." : "");
+}
+if (PRE && PRE.hash === PLAN.hash && PRE.season && PRE.season.delta && PRE.season.paths) {
+  // the review of 30 Nov 2026: the wildcard's timing is compared between paths that all hold the free hit (latest, solver,
+  // never); the plan against latest is the free hit's own worth; "level after GW19" is read against each path's proof
+  const Z = PRE.season, d = Z.delta, P4 = Z.paths, g = Z.from - 1;
+  const tolOf = (a, b) => (Number(P4[a] && P4[a].tol) || 0) + (Number(P4[b] && P4[b].tol) || 0);
+  const after = (k, a, b) => Math.abs(d[k].rest) <= tolOf(a, b) ? "level after GW" + g + " within the solves' proofs (" + sgn(d[k].rest) + ")" : sgn(d[k].rest) + " after GW" + g + ", outside the solves' proofs";
+  seasonL = "**Full season, the first wildcard** (a model to GW" + Z.to + "; GW" + Z.from + "–" + Z.to + " solved in windows from where each path leaves the squad after GW" + g + "). " +
+    (d.wc_timing ? "Like for like, every path holding the free hit: Wildcard 1 in GW19 scores " + f1(P4.latest.season) + "; in GW" + ((/GW(\d+)/.exec(P4.solver.label) || [])[1] || "?") + ", as the solver would, " + f1(P4.solver.season) +
+      " (" + sgn(d.wc_timing.season) + " for GW19: " + sgn(d.wc_timing.window) + " to GW" + g + ", " + after("wc_timing", "latest", "solver") + "); never, " + f1(P4.never.season) + " (" + sgn(d.wc_vs_none.season) + " for GW19). " +
+      "Your plan adds the free hit and moves the bench boost: " + f1(P4.plan.season) + " (" + sgn(d.freehit.season) + " on Wildcard 1 GW19 alone, " + sgn(d.plan_vs_solver.season) + " on the solver's best)."
+      : "Your plan " + f1(P4.plan.season) + "; the solver's own best " + f1(P4.solver.season) + " (" + sgn(d.plan_vs_solver.season) + " for yours); no first wildcard " + f1(P4.never.season) + " (" + sgn(d.plan_vs_never.season) + " for yours).") +
+    (Z.proven ? "" : " Not every window is proven to 1%.");
+}
 const block = ["# PART M — CURRENT PLAN (v110 · " + date + " · verify before trusting)",
   "> The plan of record is `data/plan.json` (the optimiser's, replayed from the rules) and `data/weekly.js`, which\n> `pipeline/weekly.cjs` writes from it. Nothing here is an input: this block is the human-readable copy, written\n> by `pipeline/partm.cjs` from those files at the moment of writing, dated, and it carries the record of the plan it replaced.",
-  history, classic].concat(horizons ? [horizons] : []).concat([draft]).concat(leagues ? [leagues] : []).concat([flags, chips]).join("\n\n") + "\n";
+  history, classic].concat(horizons ? [horizons] : []).concat(seasonL ? [seasonL] : []).concat([draft]).concat(leagues ? [leagues] : []).concat(monthL ? [monthL] : []).concat([flags, chips]).join("\n\n") + "\n";
 // E-212 (30 Nov 2026): a sentence assembled from data must never reach the file as NaN, undefined or an object's name
 const junk = block.match(/NaN|undefined|\[object Object\]/);   // no \b: "GW15NaN0" has no word boundary around NaN
 if (junk) { console.error("partm.cjs refused: the block carries '" + junk[0] + "' near: " + block.slice(Math.max(0, junk.index - 120), junk.index + 40)); process.exit(3); }

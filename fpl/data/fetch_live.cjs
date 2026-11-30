@@ -329,6 +329,21 @@ async function main() {
     };
   });
 
+  // A free hit reverts (the review of 30 Nov 2026): a rival who played it in the current event goes back to the fifteen he
+  // held the week before, so that week's picks are fetched for exactly those rivals (same fields, no name of any kind) and
+  // the month race holds him on them. Without them he is counted unread, never held on the free-hit fifteen.
+  const fhList = rivalList.filter((rid) => rivals[String(rid)] && rivals[String(rid)].active_chip === "freehit" && current_event > 1);
+  const fhRaw = await pool(fhList, async (rid) => {
+    try { return await getJSON(`${CLASSIC}/entry/${rid}/event/${current_event - 1}/picks/`); }
+    catch (e) { warnings.push(`rival ${rid} GW${current_event - 1} picks (free hit): ${e.message}`); return null; }
+  });
+  fhList.forEach((rid, i) => {
+    const R = fhRaw[i];
+    if (!R || !Array.isArray(R.picks)) return;
+    rivals[String(rid)].prevEvent = current_event - 1;
+    rivals[String(rid)].prevPicks = R.picks.map((p) => ({ element: p.element, is_captain: !!p.is_captain, multiplier: p.multiplier, position: p.position }));
+  });
+
   // Rivals' seasons (15 Oct 2026, the manager: "a clear plan to win ... all my mini leagues by the end of GW19"). The
   // route to first place needs what the table cannot say: each rival's points week by week, net of hits, and the chips
   // already spent. entry/{id}/history/ is public; only the week number, the points, the hit cost and the chips are kept
