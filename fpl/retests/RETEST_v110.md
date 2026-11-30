@@ -1414,3 +1414,46 @@ The manager sent four more screenshots (taken at about 16:46Z, read at about 18:
   - **Gate on the dry run.** Only two data checks fail, validate_live's "current_event is finished" and bake A6. Both come from FPL not yet marking GW12 finished (all ten matches done; events[12].finished false at 12:00Z and still at 13:00Z). A6 counts GW12's picks while the last finished week is still GW11. The browser suite's Chips histogram drifted 4.72pp on the new data; the baseline is re-recorded with the real run.
   - **The Draft audit** (wf_476e58a2-506, four lenses, two skeptics per finding): 29 findings survived, 5 were refuted. Fixed in E-218; four low ones are named there as not fixed.
   - **Publishing waits for FPL to mark GW12 finished.** A watcher polls the feed every 2 minutes; the real run starts when the flag flips.
+- **Round 6, the manager's asks of the afternoon (about 13:40–16:40 SAST).**
+  - **The asks:**
+    - "The two still to do items should both be pushed at 21:45" (later moved, see below).
+    - Draft: GW13 first ("GW13 points above all").
+    - Classic: Wildcard 1 now or before the GW19 deadline, to GW38.
+    - Twice: "hyperfocus on the best 11 and bench order for each discreet gameweek", "for both draft and classic".
+    - "Score the most out of all players in a particular GW, Month and the full season". His answer: "Most points, any player".
+    - "Rather leave the scheduled refresh to a full hour after the deadline has closed". The trigger moved from 18:35Z to 19:30Z (21:30 SAST), and v38 publishes once gated.
+  - **What was built:**
+    - E-220 (b10277c, c0c50d9): Wildcard 1 now against GW19 like for like.
+    - E-221 (b785bcf, 618d752): every Classic week's eleven, armband and bench order; the Bench Boost week's best eleven; the horizons table to GW38; each lens's eleven.
+    - E-219 (5f09e6a, 600c42e, merged 764b412): Draft GW13-first over every fit free agent, each week's eleven and bench to GW20, and df-horizons.
+    - E-222 (21a20fe): C1 rule 2's armband gate on every planned week; the as-is elevens on the plan's engine.
+    - E-223 (0e2cf96): the Wildcard-1-now base total.
+    - pipeline/fullchain.sh is committed.
+  - **The audit** (wf_ecaaa400-0b9: four auditors, two skeptics per finding, read-only on the 12:02Z block).
+    - Seven findings; two confirmed (E-222) and five refuted:
+      - the Bench Boost eleven: zero points with the chip, and fixed anyway in E-221;
+      - the keeper first in the plan-wcnow strings: cosmetic, fixed anyway;
+      - no nowFh in that block: a coverage note;
+      - the Classic as-is bench in position blocks: 0.00 this week, fixed anyway;
+      - the Draft as-is bench (Mukiele ahead of Janelt): 0.009, fixed anyway.
+    - Every other eleven in both games is the unique best legal eleven.
+    - Bench order by expected points was tested against an exact auto-sub enumeration with each player's chance of playing. It is the best order in 13 of 15 weeks. Ordering by points-if-he-plays (expected points over the chance of playing) is better by 0.001 (Classic GW14) and 0.004 (GW17). Both are under the 0.05 threshold, so they were not acted on and are recorded here.
+  - **The dry run of tonight's chain** (r6/dry, live pre-waiver data, 14:29–14:41Z) ended with every stage at exit 0, CHAINDONE. It found E-223. Re-run with the fix:
+    - nowFh folded: WC GW13, FH GW14, BB GW16, 472.66 to GW19.
+    - Season to GW38, five paths:
+
+      | Path | Season | To GW19 | GW20–38 |
+      |---|---|---|---|
+      | nowfh | 1719.37 | 472.66 | 1246.71 |
+      | plan | 1711.21 | 465.07 | 1246.14 |
+      | solver | 1714.64 | — | — |
+      | latest | 1707.52 | — | — |
+      | never | 1704.38 | — | — |
+
+    - On that pre-waiver data, Wildcard 1 in GW19 is −8.2 on the season against Wildcard 1 now, like for like.
+    - The re-solves move between runs inside their proven gaps (the best free-hit pair was 466.19 on one run and 465.07 on the next; a GW20–38 window can move by about 2.6 points). Tonight's figures will differ, and the verdict reads them against the proofs' tolerance.
+  - **Counts at the freeze:**
+    - committed 27 Nov block: components 462/462, smoke 73/73;
+    - dry-run block: components 472/472, smoke 73/73, plan_legality 76/76.
+    - The Plan tab's first paint on the dry-run block was 530 words with plan-wcnow leading, so the held-free-hit line moved behind its reveal (E-222).
+  - **CI on the round's pushes** fails only in `verify`, on the committed 27 Nov block's live checks: GW12 as next, price and ownership drift. Tonight's pull replaces that block.
