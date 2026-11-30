@@ -28,6 +28,7 @@ python3 pipeline/horizons.py month > pipeline/logs/hz_month.log 2>&1 &
 python3 pipeline/horizons.py gameweek > pipeline/logs/hz_gw.log 2>&1 &
 wait; st HORIZONS done
 node pipeline/plan.cjs > pipeline/logs/plan.log 2>&1; st PLAN $?
+node qa/plan_legality.cjs --plan=data/plan.json > pipeline/logs/legal.log 2>&1; rc=$?; st LEGAL $rc; [ $rc -ne 0 ] && { grep -n "^FAIL" pipeline/logs/legal.log | head -5; exit $rc; }
 node pipeline/season_ep.cjs > pipeline/logs/season_ep.log 2>&1; st SEASON_EP $?
 python3 pipeline/season.py 600 > pipeline/logs/season.log 2>&1; st SEASON $?
 node pipeline/weekly.cjs --version 110 > pipeline/logs/weekly.log 2>&1; st WEEKLY $?

@@ -181,8 +181,9 @@ function main() {
          before the free hit are the plan it was built on; the base it records is this file's timing.now; the free hit falls
          in the month; every re-solve is proven under 0.01. It sits beside the plan of record for the juxtaposition and
          never becomes the plan of record (E-179: the choice is the manager's). Optional. */
-      if (st.freehitNow && st.now && Array.isArray(st.now.weeks) && st.now.weeks.length) {
-        const f = st.freehitNow, b = f.best, N = st.now, g1 = N.weeks[0].gw;
+      if (st.freehitNow && plan && Array.isArray(plan.weeks) && plan.weeks.length) {
+        // E-227: N is the kept plan, the one this file writes as timing.now (line "now := the kept plan"), never the timing file's own "now"
+        const f = st.freehitNow, b = f.best, N = plan, g1 = N.weeks[0].gw;
         const fhW = b && Array.isArray(b.weeks) ? b.weeks.find((w) => w.chip === "freehit") : null;
         const wcs = b && Array.isArray(b.weeks) ? b.weeks.filter((w) => w.chip === "wildcard") : [];
         const pinned = !!(b && b.from && b.from !== "now");

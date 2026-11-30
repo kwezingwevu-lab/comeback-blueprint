@@ -1,5 +1,5 @@
 {
- "at": "2026-11-30T19:30:30.465Z",
+ "at": "2026-11-30T19:54:59.060Z",
  "hash": "ba0c3bec2d496d1a",
  "claims": {
   "game": "draft",
@@ -1946,47 +1946,47 @@
   "delta": {
    "plan_vs_solver": {
     "window": -4.7,
-    "rest": -2.56,
-    "season": -7.26
+    "rest": -0.03,
+    "season": -4.73
    },
    "plan_vs_never": {
     "window": 8.39,
-    "rest": -2.76,
-    "season": 5.63
+    "rest": 3.16,
+    "season": 11.55
    },
    "wc_timing": {
     "window": -10.13,
-    "rest": -0.53,
-    "season": -10.66
+    "rest": 1.15,
+    "season": -8.98
    },
    "wc_vs_none": {
     "window": 2.96,
-    "rest": -0.73,
-    "season": 2.23
+    "rest": 4.34,
+    "season": 7.3
    },
    "freehit": {
     "window": 5.43,
-    "rest": -2.03,
-    "season": 3.4
+    "rest": -1.18,
+    "season": 4.25
    },
    "wc_timing_fh": {
-    "window": -7.76,
-    "rest": -1.51,
-    "season": -9.27
+    "window": -8.48,
+    "rest": 2.69,
+    "season": -5.79
    },
    "freehit_now": {
-    "window": 3.06,
-    "rest": -1.05,
-    "season": 2.01
+    "window": 3.78,
+    "rest": -2.72,
+    "season": 1.06
    }
   },
   "paths": {
    "plan": {
     "label": "your plan: free hit GW15, bench boost GW17, Wildcard 1 GW19",
     "window": 461.01,
-    "rest": 1232.53,
-    "season": 1693.54,
-    "tol": 5.1,
+    "rest": 1235.41,
+    "season": 1696.42,
+    "tol": 4.42,
     "proven": true,
     "chipsPlayed": [
      "freehit",
@@ -1997,8 +1997,8 @@
      {
       "from": 20,
       "to": 27,
-      "total": 523.94,
-      "gap": 0.004970011263859887,
+      "total": 524.98,
+      "gap": 0.004995775387018182,
       "chips": [
        {
         "gw": 20,
@@ -2009,7 +2009,7 @@
         "chip": "3xc"
        },
        {
-        "gw": 22,
+        "gw": 24,
         "chip": "bboost"
        }
       ]
@@ -2017,15 +2017,15 @@
      {
       "from": 28,
       "to": 35,
-      "total": 516.53,
-      "gap": 0.004684413505030474,
+      "total": 516.7,
+      "gap": 0.003380675919901301,
       "chips": []
      },
      {
       "from": 36,
       "to": 38,
-      "total": 192.06,
-      "gap": 0.00038080642747987813,
+      "total": 193.73,
+      "gap": 0.0002850490923190494,
       "chips": []
      }
     ]
@@ -2033,9 +2033,9 @@
    "latest": {
     "label": "Wildcard 1 GW19, the free hit held",
     "window": 455.58,
-    "rest": 1234.56,
-    "season": 1690.14,
-    "tol": 4.4,
+    "rest": 1236.59,
+    "season": 1692.17,
+    "tol": 3.63,
     "proven": true,
     "chipsPlayed": [
      "bboost",
@@ -2045,8 +2045,8 @@
      {
       "from": 20,
       "to": 27,
-      "total": 523.91,
-      "gap": 0.0049888120677174476,
+      "total": 524.59,
+      "gap": 0.0046382595085602074,
       "chips": [
        {
         "gw": 20,
@@ -2065,15 +2065,15 @@
      {
       "from": 28,
       "to": 35,
-      "total": 516.86,
-      "gap": 0.002895279150508769,
+      "total": 518.46,
+      "gap": 0.0018687528994157571,
       "chips": []
      },
      {
       "from": 36,
       "to": 38,
-      "total": 193.79,
-      "gap": 0.001500948386881115,
+      "total": 193.54,
+      "gap": 0.0011804396865007648,
       "chips": []
      }
     ]
@@ -2081,9 +2081,9 @@
    "solver": {
     "label": "the solver's own best (Wildcard 1 GW13)",
     "window": 465.71,
-    "rest": 1235.09,
-    "season": 1700.8,
-    "tol": 3.61,
+    "rest": 1235.44,
+    "season": 1701.15,
+    "tol": 4.49,
     "proven": true,
     "chipsPlayed": [
      "wildcard",
@@ -2093,104 +2093,8 @@
      {
       "from": 20,
       "to": 27,
-      "total": 524.97,
-      "gap": 0.0049455171975881325,
-      "chips": [
-       {
-        "gw": 20,
-        "chip": "bboost"
-       },
-       {
-        "gw": 21,
-        "chip": "3xc"
-       },
-       {
-        "gw": 25,
-        "chip": "wildcard"
-       }
-      ]
-     },
-     {
-      "from": 28,
-      "to": 35,
-      "total": 517.21,
-      "gap": 0.0019626311083031497,
-      "chips": []
-     },
-     {
-      "from": 36,
-      "to": 38,
-      "total": 192.91,
-      "gap": 0,
-      "chips": []
-     }
-    ]
-   },
-   "never": {
-    "label": "no first wildcard before GW20",
-    "window": 452.62,
-    "rest": 1235.29,
-    "season": 1687.91,
-    "tol": 4.1,
-    "proven": true,
-    "chipsPlayed": [
-     "bboost"
-    ],
-    "windows": [
-     {
-      "from": 20,
-      "to": 27,
-      "total": 524.09,
-      "gap": 0.004979364215996393,
-      "chips": [
-       {
-        "gw": 20,
-        "chip": "wildcard"
-       },
-       {
-        "gw": 21,
-        "chip": "3xc"
-       },
-       {
-        "gw": 22,
-        "chip": "bboost"
-       }
-      ]
-     },
-     {
-      "from": 28,
-      "to": 35,
-      "total": 518.05,
-      "gap": 0.0025011689537566776,
-      "chips": []
-     },
-     {
-      "from": 36,
-      "to": 38,
-      "total": 193.15,
-      "gap": 0.001031961424662006,
-      "chips": []
-     }
-    ]
-   },
-   "nowfh": {
-    "label": "Wildcard 1 GW13 (now), free hit GW15, bench boost GW16",
-    "window": 468.77,
-    "rest": 1234.04,
-    "season": 1702.81,
-    "tol": 5.15,
-    "proven": true,
-    "chipsPlayed": [
-     "wildcard",
-     "freehit",
-     "bboost"
-    ],
-    "windows": [
-     {
-      "from": 20,
-      "to": 27,
-      "total": 524.65,
-      "gap": 0.004983736910635388,
+      "total": 525.73,
+      "gap": 0.004999907440033538,
       "chips": [
        {
         "gw": 20,
@@ -2209,15 +2113,111 @@
      {
       "from": 28,
       "to": 35,
-      "total": 516.24,
-      "gap": 0.0044201547332075545,
+      "total": 517.4,
+      "gap": 0.0028726108136807836,
       "chips": []
      },
      {
       "from": 36,
       "to": 38,
-      "total": 193.15,
-      "gap": 0.001334158722611683,
+      "total": 192.31,
+      "gap": 0.0019305851943327407,
+      "chips": []
+     }
+    ]
+   },
+   "never": {
+    "label": "no first wildcard before GW20",
+    "window": 452.62,
+    "rest": 1232.25,
+    "season": 1684.87,
+    "tol": 4.25,
+    "proven": true,
+    "chipsPlayed": [
+     "bboost"
+    ],
+    "windows": [
+     {
+      "from": 20,
+      "to": 27,
+      "total": 524.67,
+      "gap": 0.004968197103749556,
+      "chips": [
+       {
+        "gw": 20,
+        "chip": "wildcard"
+       },
+       {
+        "gw": 21,
+        "chip": "3xc"
+       },
+       {
+        "gw": 22,
+        "chip": "bboost"
+       }
+      ]
+     },
+     {
+      "from": 28,
+      "to": 35,
+      "total": 516.05,
+      "gap": 0.003102210016581757,
+      "chips": []
+     },
+     {
+      "from": 36,
+      "to": 38,
+      "total": 191.53,
+      "gap": 0.00020442983080687434,
+      "chips": []
+     }
+    ]
+   },
+   "nowfh": {
+    "label": "Wildcard 1 GW13 (now), free hit GW15, bench boost GW16",
+    "window": 469.49,
+    "rest": 1232.72,
+    "season": 1702.21,
+    "tol": 5.65,
+    "proven": true,
+    "chipsPlayed": [
+     "wildcard",
+     "freehit",
+     "bboost"
+    ],
+    "windows": [
+     {
+      "from": 20,
+      "to": 27,
+      "total": 523.75,
+      "gap": 0.004999765673126049,
+      "chips": [
+       {
+        "gw": 20,
+        "chip": "bboost"
+       },
+       {
+        "gw": 21,
+        "chip": "3xc"
+       },
+       {
+        "gw": 22,
+        "chip": "wildcard"
+       }
+      ]
+     },
+     {
+      "from": 28,
+      "to": 35,
+      "total": 516.24,
+      "gap": 0.004832324985654955,
+      "chips": []
+     },
+     {
+      "from": 36,
+      "to": 38,
+      "total": 192.73,
+      "gap": 0.0028042631986308804,
       "chips": []
      }
     ]

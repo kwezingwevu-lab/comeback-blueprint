@@ -70,6 +70,30 @@ OUT_KEY = "freehit" if BASE == "latest" else "freehitNow"
 LT = T.get(BASE)
 if not (LT and LT.get("ok") and LT.get("weeks")):
     sys.exit("the timing file has no '%s' plan to build on — run %s first" % (BASE, "latest_wildcard.py" if BASE == "latest" else "chip_timing and solve_scenario.py now"))
+if BASE == "now":
+    # E-227 (30 Nov 2026): pipeline/plan.cjs writes, as timing.now, the best of the solves of this one problem (the main plan in
+    # solver_out.json, the long solve, this file's "now": same params, highest objective). The grid is built on that kept plan,
+    # chosen the same way and in the same order, or it is built on a plan the app never shows (CI on 99fe731: plan_legality
+    # E-220, base 465.31 against timing.now 465.71).
+    def _same_problem(p, need_done):
+        try:
+            d = json.load(open(p))
+        except Exception:
+            return None
+        q = d.get("plan")
+        ok = d.get("hash") == solve.IN.get("hash") and q and q.get("ok") and q.get("weeks") and (d.get("done") is True or not need_done)
+        return q if ok else None
+    _main = _same_problem(solve.ARGS.out, True)
+    if _main:
+        _kept, _from = _main, "the main plan (solver_out)"
+        _long = _same_problem(solve.ARGS.long, False) if os.path.exists(solve.ARGS.long) else None
+        if _long and json.dumps(_long.get("params")) == json.dumps(_main.get("params")) and (_long.get("obj") or 0) > (_kept.get("obj") or 0):
+            _kept, _from = _long, "the long solve"
+        if json.dumps(LT.get("params")) == json.dumps(_main.get("params")) and (LT.get("obj") or 0) > (_kept.get("obj") or 0):
+            _kept, _from = LT, "this file's now"
+        if _kept is not LT:
+            print("FH_BASE=now: built on the kept plan, %s (total %s, objective %s), not this file's now (total %s, objective %s)" % (_from, _kept.get("total"), _kept.get("obj"), LT.get("total"), LT.get("obj")))
+        LT = _kept
 C = solve.IN["classic"]; P = solve.P; GWS = solve.GWS
 if not C["chips"].get("freehit"):
     sys.exit("the free hit is already played; nothing to place")
