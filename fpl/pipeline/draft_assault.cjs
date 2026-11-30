@@ -89,7 +89,10 @@ function draftAssault(M, MC, PLAN, parts, AN) {
     const mine = (parts.claims && Array.isArray(parts.claims.sheet) ? parts.claims.sheet : pairs).filter((c) => c && P[c.add] && P[c.drop]).map((c) => ({ add: c.add, drop: c.drop }));
     rivalTaken = M.waiverSim(mine, RL, order).log.filter((x) => x.ok && x.who !== me).map((x) => x.add);
   }
-  const out0 = new Set(rivalTaken);
+  // a player this roster dropped this gameweek is on waivers, never signed back (the audit of 30 Nov: after the run the
+  // plan signed back the player dropped at it)
+  const droppedHere = (MC.draft.tx || []).filter((t) => t && t.who === me && t.gw === g0 && t.ok !== false && P[t.out]).map((t) => t.out);
+  const out0 = new Set(rivalTaken.concat(droppedHere));
   const poolAll = M.waiverPool().filter((p) => fit(p) && !ids0.has(p.id) && !out0.has(p.id));
   const openAt = (p, g) => !(processed && p.ds === "l" && g < run);
   const stream = (L) => {
@@ -98,7 +101,9 @@ function draftAssault(M, MC, PLAN, parts, AN) {
     const weekly = [], rosterAt = {}; let total = 0, n = 0;
     for (let g = g0; g <= dEnd; g++) {
       if (g > g0) pairs.filter((q) => q.from === g).forEach((q) => apply(cur, q, repl));
-      const avail = poolAll.filter((p) => openAt(p, g) && !signedEver.has(p.id) && !droppedEver.has(p.id) && !cur.includes(p));
+      // this week belongs to the claims sheet above (tonight's claims, or its sign-now part); the weekly plan starts the week
+      // after, so the panel never gives a second answer to "what do I do this week" (the audit of 30 Nov)
+      const avail = g === g0 ? [] : poolAll.filter((p) => openAt(p, g) && !signedEver.has(p.id) && !droppedEver.has(p.id) && !cur.includes(p));
       const sw = AN.greedySwaps(M, cur, avail, g, Math.min(dEnd, g + L - 1));
       const lines = sw.lines.map((l) => ({ add: l.add, drop: l.drop, gain: r3(l.gain), how: M.howToGet(P[l.add]) }));
       lines.forEach((l) => { signedEver.add(l.add); droppedEver.add(l.drop); repl[l.drop] = l.add; }); n += lines.length;
@@ -113,8 +118,12 @@ function draftAssault(M, MC, PLAN, parts, AN) {
   const weekly = pick.weekly, rosterAt = pick.rosterAt, end = pick.end;
 
   // 3. trade asks, apart
-  const asks = (parts.trades && Array.isArray(parts.trades.ask) ? parts.trades.ask : []).filter((t) => P[t.get] && P[t.give])
-    .slice().sort((a, b) => b.mine - a.mine).slice(0, TRADE_TOP).map((t) => ({ rival: t.rival, get: t.get, give: t.give, mine: r3(t.mine), theirs: r3(t.theirs) }));
+  // flags before trades too (the audit of 30 Nov: the top asks were a player at 25%): an ask for a flagged player is left out
+  // and counted; each ask carries the gameweek it first counts (the league's trade time)
+  const askAll = (parts.trades && Array.isArray(parts.trades.ask) ? parts.trades.ask : []).filter((t) => P[t.get] && P[t.give]);
+  const asks = askAll.filter((t) => P[t.get].st === "a").slice().sort((a, b) => b.mine - a.mine).slice(0, TRADE_TOP)
+    .map((t) => ({ rival: t.rival, get: t.get, give: t.give, mine: r3(t.mine), theirs: r3(t.theirs), from: typeof t.from === "number" ? t.from : g0 }));
+  const asksFlagged = askAll.filter((t) => P[t.get].st !== "a").length;
 
   // 4. the month's head-to-heads: one simulation per match with three sides (today's eleven, the assault's eleven that
   //    week, the opponent's), so both win chances are read off the very same draws of the opponent (paired)
@@ -147,7 +156,7 @@ function draftAssault(M, MC, PLAN, parts, AN) {
     waiversProcessed: processed, waiverOrder: order, place,
     best: { roster: best.map((p) => p.id), moves, held, solved: D.roster.slice() }, weekly, lookahead: pick.L, lookaheads: tried.map((t) => ({ L: t.L, total: r1(t.total), moves: t.moves })),
     rosterAt: Object.fromEntries(Object.keys(rosterAt).map((g) => [g, rosterAt[g].map((p) => p.id)])), rivalTaken,
-    end: end.map((p) => p.id), trades: asks, h2h,
+    end: end.map((p) => p.id), trades: asks, tradesFlagged: asksFlagged, droppedHere, h2h,
     winsNow: sumWin("winNow"), winsAssault: sumWin("winAssault"), race,
     values: { month: { asIs: val(roster0, g0, mEnd), best: valOf(bestAt, g0, mEnd), weekly: valOf((g) => rosterAt[g] || end, g0, mEnd) },
       toRedraft: { asIs: val(roster0, g0, dEnd), best: valOf(bestAt, g0, dEnd), weekly: valOf((g) => rosterAt[g] || end, g0, dEnd) } },

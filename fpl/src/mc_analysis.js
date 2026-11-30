@@ -138,7 +138,12 @@ function buildClaimSheet(M, DATA, pairs, opts) {
 
 /* ─────────────── trades ─────────────── */
 function findTrades(M, DATA, opts) {
-  const H = mcHorizon(M, DATA, opts), next = H.next, dEnd = H.dEnd, myRoster = M.draftRoster();
+  const H = mcHorizon(M, DATA, opts), dEnd = H.dEnd, myRoster = M.draftRoster();
+  // the league's trade time (the audit of 30 Nov): once the next gameweek's trade time has passed at the build, a trade
+  // agreed now first counts the gameweek after, so its gain is measured from there
+  const evs = (DATA.draft && DATA.draft.events) || {}, ev0 = evs[String(H.next)] || {}, asOf = Date.parse(DATA.asOf || "");
+  const next = typeof ev0.tr === "string" && isFinite(asOf) && Date.parse(ev0.tr) <= asOf ? H.next + 1 : H.next;
+  if (next > dEnd) return [];
   const base = M.squadValue(myRoster, next, dEnd, false), out = [];
   DATA.draft.entries.forEach(function (e) {
     if (e.name === DATA.draft.me) return;
@@ -149,7 +154,7 @@ function findTrades(M, DATA, opts) {
       const quick = M.epRange(get, next, dEnd) - M.epRange(give, next, dEnd); if (quick < MC_TRADE.quick) return;
       const mine = M.squadValue(mineSq, next, dEnd, false) - base; if (mine < MC_TRADE.mine) return;
       const th = M.squadValue(theirSq, next, dEnd, false) - tb; if (th < MC_TRADE.theirsFloor) return;
-      out.push({ rival: e.name, get: get.id, give: give.id, mine: mine, theirs: th, both: th > MC_TRADE.both });
+      out.push({ rival: e.name, get: get.id, give: give.id, mine: mine, theirs: th, both: th > MC_TRADE.both, from: next, st: get.st, cop: get.cop == null ? null : get.cop });
     }); });
   });
   return out.sort(function (a, b) { return (b.both ? 1 : 0) - (a.both ? 1 : 0) || b.mine + b.theirs - (a.mine + a.theirs); });

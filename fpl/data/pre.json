@@ -1,5 +1,5 @@
 {
- "at": "2026-11-30T11:37:11.150Z",
+ "at": "2026-11-30T12:41:18.993Z",
  "hash": "d124125fa8a15576",
  "claims": {
   "game": "draft",
@@ -200,171 +200,190 @@
   "ask": [
    {
     "rival": "Sizobona Phambili FC",
-    "get": 350,
-    "give": 572,
-    "mine": 2.4831586652005626,
-    "theirs": -0.9812589813756745,
-    "both": false
-   },
-   {
-    "rival": "Sizobona Phambili FC",
     "get": 109,
     "give": 2,
-    "mine": 1.9730066185620672,
-    "theirs": -0.47110693473723586,
-    "both": false
+    "mine": 1.7812016587545827,
+    "theirs": -0.4074686106492891,
+    "both": false,
+    "from": 13,
+    "st": "a",
+    "cop": null
    },
    {
-    "rival": "Thabz Appeal",
-    "get": 330,
-    "give": 650,
-    "mine": 2.7088258093509694,
-    "theirs": -1.4883140811492126,
-    "both": false
-   },
-   {
-    "rival": "Penderentials FC",
-    "get": 400,
-    "give": 98,
-    "mine": 1.0458604885025125,
-    "theirs": -0.5117632145341418,
-    "both": false
+    "rival": "Sizobona Phambili FC",
+    "get": 350,
+    "give": 572,
+    "mine": 2.354992029480968,
+    "theirs": -0.9812589813756745,
+    "both": false,
+    "from": 13,
+    "st": "a",
+    "cop": null
    },
    {
     "rival": "Sizobona Phambili FC",
     "get": 350,
     "give": 2,
-    "mine": 2.9969594217986923,
+    "mine": 2.8687927860792115,
     "theirs": -2.4687528460739827,
-    "both": false
-   },
-   {
-    "rival": "Sizobona Phambili FC",
-    "get": 67,
-    "give": 486,
-    "mine": 1.014693435931406,
-    "theirs": -0.6334206095965556,
-    "both": false
+    "both": false,
+    "from": 13,
+    "st": "a",
+    "cop": null
    },
    {
     "rival": "Sizobona Phambili FC",
     "get": 67,
     "give": 127,
-    "mine": 2.2330831631103365,
-    "theirs": -1.851810336775543,
-    "both": false
+    "mine": 2.377441857198562,
+    "theirs": -1.9961690308637685,
+    "both": false,
+    "from": 13,
+    "st": "a",
+    "cop": null
    },
    {
     "rival": "Sizobona Phambili FC",
     "get": 67,
-    "give": 428,
-    "mine": 2.6125910109392976,
-    "theirs": -2.415751335672212,
-    "both": false
-   },
-   {
-    "rival": "Sizobona Phambili FC",
-    "get": 86,
-    "give": 98,
-    "mine": 1.365658161673366,
-    "theirs": -1.174618341276414,
-    "both": false
-   },
-   {
-    "rival": "Penderentials FC",
-    "get": 79,
-    "give": 166,
-    "mine": 2.1136755155313836,
-    "theirs": -1.9803606562252298,
-    "both": false
-   },
-   {
-    "rival": "Penderentials FC",
-    "get": 1,
-    "give": 572,
-    "mine": 2.401982016976717,
-    "theirs": -2.3434724712467982,
-    "both": false
-   },
-   {
-    "rival": "Sizobona Phambili FC",
-    "get": 453,
-    "give": 98,
-    "mine": 1.7952968786840984,
-    "theirs": -1.7704453943818521,
-    "both": false
-   },
-   {
-    "rival": "Muggles & Wizards",
-    "get": 249,
-    "give": 166,
-    "mine": 1.572789483790416,
-    "theirs": -1.572789483790416,
-    "both": false
-   },
-   {
-    "rival": "Sizobona Phambili FC",
-    "get": 236,
-    "give": 127,
-    "mine": 1.3961259671935409,
-    "theirs": -1.3961259671935409,
-    "both": false
-   },
-   {
-    "rival": "Saka Potatoes",
-    "get": 31,
-    "give": 472,
-    "mine": 2.325035835457811,
-    "theirs": -2.325035835457811,
-    "both": false
-   },
-   {
-    "rival": "Muggles & Wizards",
-    "get": 366,
     "give": 486,
-    "mine": 2.4577705479329666,
-    "theirs": -2.4577705479330234,
-    "both": false
-   },
-   {
-    "rival": "Isak at this game",
-    "get": 579,
-    "give": 650,
-    "mine": 1.5866341921162075,
-    "theirs": -1.5882064998378382,
-    "both": false
-   },
-   {
-    "rival": "Muggles & Wizards",
-    "get": 8,
-    "give": 533,
-    "mine": 2.021024137866675,
-    "theirs": -2.093070982245308,
-    "both": false
+    "mine": 1.0717961857944829,
+    "theirs": -0.690523359459803,
+    "both": false,
+    "from": 13,
+    "st": "a",
+    "cop": null
    },
    {
     "rival": "Isak at this game",
     "get": 57,
     "give": 2,
     "mine": 1.3345702046957513,
-    "theirs": -1.4617458682052415,
-    "both": false
+    "theirs": -1.0351423938565176,
+    "both": false,
+    "from": 13,
+    "st": "a",
+    "cop": null
+   },
+   {
+    "rival": "Sizobona Phambili FC",
+    "get": 332,
+    "give": 533,
+    "mine": 2.1720859514708764,
+    "theirs": -1.9138638058593074,
+    "both": false,
+    "from": 13,
+    "st": "a",
+    "cop": null
+   },
+   {
+    "rival": "Sizobona Phambili FC",
+    "get": 86,
+    "give": 98,
+    "mine": 1.1927218563420183,
+    "theirs": -0.9729120766413644,
+    "both": false,
+    "from": 13,
+    "st": "a",
+    "cop": null
+   },
+   {
+    "rival": "Sizobona Phambili FC",
+    "get": 67,
+    "give": 428,
+    "mine": 2.356789476162305,
+    "theirs": -2.1599498008953333,
+    "both": false,
+    "from": 13,
+    "st": "a",
+    "cop": null
+   },
+   {
+    "rival": "Muggles & Wizards",
+    "get": 249,
+    "give": 166,
+    "mine": 2.238093017747815,
+    "theirs": -2.238093017747758,
+    "both": false,
+    "from": 13,
+    "st": "a",
+    "cop": null
+   },
+   {
+    "rival": "Sizobona Phambili FC",
+    "get": 236,
+    "give": 127,
+    "mine": 1.742730462898919,
+    "theirs": -1.7427304628988622,
+    "both": false,
+    "from": 13,
+    "st": "a",
+    "cop": null
+   },
+   {
+    "rival": "Saka Potatoes",
+    "get": 31,
+    "give": 472,
+    "mine": 2.4646368964113208,
+    "theirs": -2.4646368964113208,
+    "both": false,
+    "from": 13,
+    "st": "a",
+    "cop": 100
+   },
+   {
+    "rival": "Isak at this game",
+    "get": 579,
+    "give": 650,
+    "mine": 1.438123298472533,
+    "theirs": -1.4396956061941637,
+    "both": false,
+    "from": 13,
+    "st": "a",
+    "cop": null
    },
    {
     "rival": "Sizobona Phambili FC",
     "get": 236,
     "give": 428,
-    "mine": 1.7756338150223883,
-    "theirs": -1.9600669660902668,
-    "both": false
+    "mine": 1.7220780818626054,
+    "theirs": -1.9065112329304839,
+    "both": false,
+    "from": 13,
+    "st": "a",
+    "cop": null
+   },
+   {
+    "rival": "Sizobona Phambili FC",
+    "get": 453,
+    "give": 98,
+    "mine": 1.7952968786840984,
+    "theirs": -2.0176292603165393,
+    "both": false,
+    "from": 13,
+    "st": "a",
+    "cop": null
+   },
+   {
+    "rival": "Penderentials FC",
+    "get": 400,
+    "give": 98,
+    "mine": 1.0458604885025693,
+    "theirs": -1.2681928701350103,
+    "both": false,
+    "from": 13,
+    "st": "a",
+    "cop": 100
    },
    {
     "rival": "Isak at this game",
     "get": 226,
     "give": 2,
-    "mine": 1.1065284278495255,
+    "mine": 1.1065284278494687,
     "theirs": -2.005757863996905,
-    "both": false
+    "both": false,
+    "from": 13,
+    "st": "a",
+    "cop": null
    }
   ]
  },
@@ -2131,14 +2150,7 @@
    },
    {
     "gw": 19,
-    "moves": [
-     {
-      "add": 467,
-      "drop": 572,
-      "gain": 0.308,
-      "how": "waiver"
-     }
-    ],
+    "moves": [],
     "xi": 48.2
    },
    {
@@ -2157,45 +2169,45 @@
       "how": "free"
      }
     ],
-    "xi": 45.4
+    "xi": 45.1
    }
   ],
   "lookahead": 9,
   "lookaheads": [
    {
     "L": 1,
-    "total": 406.4,
-    "moves": 13
-   },
-   {
-    "L": 2,
-    "total": 406.5,
+    "total": 407.5,
     "moves": 8
    },
    {
-    "L": 3,
-    "total": 409.1,
+    "L": 2,
+    "total": 406.2,
     "moves": 7
+   },
+   {
+    "L": 3,
+    "total": 409,
+    "moves": 5
    },
    {
     "L": 4,
-    "total": 409.3,
-    "moves": 7
+    "total": 409.4,
+    "moves": 5
    },
    {
     "L": 5,
-    "total": 409.3,
-    "moves": 4
+    "total": 409,
+    "moves": 3
    },
    {
     "L": 6,
-    "total": 409.2,
-    "moves": 4
+    "total": 409,
+    "moves": 3
    },
    {
     "L": 9,
-    "total": 410.4,
-    "moves": 3
+    "total": 410.1,
+    "moves": 2
    }
   ],
   "rosterAt": {
@@ -2328,7 +2340,7 @@
     486,
     553,
     60,
-    467,
+    572,
     566,
     127,
     166,
@@ -2345,7 +2357,7 @@
     486,
     553,
     60,
-    467,
+    572,
     566,
     127,
     166,
@@ -2364,7 +2376,7 @@
    486,
    553,
    60,
-   467,
+   572,
    566,
    127,
    166,
@@ -2376,37 +2388,46 @@
     "rival": "Sizobona Phambili FC",
     "get": 350,
     "give": 2,
-    "mine": 2.997,
-    "theirs": -2.469
+    "mine": 2.869,
+    "theirs": -2.469,
+    "from": 13
    },
    {
-    "rival": "Thabz Appeal",
-    "get": 330,
-    "give": 650,
-    "mine": 2.709,
-    "theirs": -1.488
+    "rival": "Saka Potatoes",
+    "get": 31,
+    "give": 472,
+    "mine": 2.465,
+    "theirs": -2.465,
+    "from": 13
+   },
+   {
+    "rival": "Sizobona Phambili FC",
+    "get": 67,
+    "give": 127,
+    "mine": 2.377,
+    "theirs": -1.996,
+    "from": 13
    },
    {
     "rival": "Sizobona Phambili FC",
     "get": 67,
     "give": 428,
-    "mine": 2.613,
-    "theirs": -2.416
+    "mine": 2.357,
+    "theirs": -2.16,
+    "from": 13
    },
    {
     "rival": "Sizobona Phambili FC",
     "get": 350,
     "give": 572,
-    "mine": 2.483,
-    "theirs": -0.981
-   },
-   {
-    "rival": "Muggles & Wizards",
-    "get": 366,
-    "give": 486,
-    "mine": 2.458,
-    "theirs": -2.458
+    "mine": 2.355,
+    "theirs": -0.981,
+    "from": 13
    }
+  ],
+  "tradesFlagged": 0,
+  "droppedHere": [
+   467
   ],
   "h2h": [
    {
@@ -2444,7 +2465,7 @@
    "toRedraft": {
     "asIs": 403.1,
     "best": 409.1,
-    "weekly": 410.4
+    "weekly": 410.1
    }
   },
   "note": "A model: it assumes the sign-now lines are made before the deadline and the next run's claims land, and that each weekly signing is still a free agent when its week comes; players the waiver model expects rivals to claim are not modelled after the run. Rivals sign too. Trade asks need the rival's agreement and are never counted."

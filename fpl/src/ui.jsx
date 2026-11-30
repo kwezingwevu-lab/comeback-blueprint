@@ -1471,6 +1471,14 @@ function GwActionCard(props) {
   /* v110 D1: the solved plan's instruction when PLAN and PRE share a hash and nothing it was not solved on is in play;
      otherwise the app's own card below stands, with one line saying why the solved plan is set aside. */
   const lv = landingPlanView(props.mc, ctx, { locked: !!rev["wc-lock"], overrides: overrideCount(ctx) });
+  // the audit of 30 Nov: the Draft step does not depend on the Classic plan, so the app's own card keeps it when the solved
+  // plan is set aside (a typed price, a flag, another hash): the claims sheet's own instruction and due time
+  const appDraft = (function () {
+    try {
+      const dc = draftClaimsView(props.mc, Number(ctx.now), overrideCount(ctx)), due = dc.due && isFinite(Date.parse(dc.due)) && Date.parse(dc.due) > Number(ctx.now) ? sastDate(dc.due) : "";
+      return { text: dc.act || dc.line || "", when: due ? due + " SAST" : "" };
+    } catch (e) { return { text: "", when: "" }; }
+  })();
   if (lv.state === "solved") {
     return (
       <div className="landing card" data-plan="solved">
@@ -1611,6 +1619,12 @@ function GwActionCard(props) {
         </Reveal>
       ) : null}
 
+      {appDraft.text ? (
+        <div className="panel" data-testid="ld-draft-app">
+          <div className="panel-k">{"Draft" + (appDraft.when ? ", by " + appDraft.when : "")}</div>
+          <div className="panel-v">{appDraft.text}</div>
+        </div>
+      ) : null}
       {lv.state === "aside" ? <div className="dim" data-testid="ld-aside" style={{ marginTop: "8px" }}>{lv.note}</div> : null}
       <div className="dim" style={{ marginTop: "8px" }}><Tier k="model" /> xP on xG strength · <Tier k="T0" /> prices, flags, deadline</div>
     </div>
@@ -1863,13 +1877,15 @@ function commandView(mc, ctx, lv) {
       const before = typeof (de.wv || dl) === "string" && isFinite(Date.parse(de.wv || dl)) ? new Date(Date.parse(de.wv || dl) - 24 * 3600000).toISOString() : "";
       add("rebuild", "", before, "Refresh the data and ask for a rebuild, so the plan and the claims carry the latest injury news and prices");
       const cv = draftClaimsView(mc, now, count);
-      if (cv.state === "sheet" && cv.count) add("claims", "Draft", de.wv, "Lodge the " + cv.count + " Draft claims in the order on the Draft tab, first " + cv.first);
+      const wvMsC = typeof de.wv === "string" && isFinite(Date.parse(de.wv)) ? Date.parse(de.wv) : null;
+      if (cv.state === "sheet" && cv.count) add("claims", "Draft", de.wv, cv.count === 1 ? "Lodge the Draft claim on the Draft tab: " + cv.first : "Lodge the " + cv.count + " Draft claims in the order on the Draft tab, first " + cv.first);
       const blocked = isO(ctx.block) && ctx.block.block === true;
       add("classic", "Classic", dl, blocked ? "Confirm the squad first: the entry's picks and the saved fifteen differ"
         : L.state === "solved" && txt(L.todo) ? L.todo : "Carry out the instruction on the card above, captain and vice included");
       add("draftxi", "Draft", dl, cv.state === "signnow"
         ? (cv.count ? "Sign the " + cv.count + " Draft " + (cv.count === 1 ? "free agent" : "free agents") + " on the Draft tab, first " + cv.first + ", then set the Draft eleven" : "Nothing to sign in Draft this week; set the Draft eleven")
         : cv.state === "nextonly" ? "Set the Draft eleven (the sign-now lines closed at the deadline)"
+        : cv.state === "stale" && wvMsC !== null && now >= wvMsC ? "Waivers have settled: check on the Draft site what landed, sign any free agent still worth it, and set the Draft eleven"
         : "Once waivers settle, sign any free agent still worth it and set the Draft eleven");
       // the next run's claims have their own due time: the waiver run, not this gameweek's deadline
       if ((cv.state === "signnow" || cv.state === "nextonly") && cv.nextCount && isO(mc.PRE) && isO(mc.PRE.claims) && isO(mc.PRE.claims.next) && typeof mc.PRE.claims.next.wv === "string") {
@@ -3294,7 +3310,11 @@ function draftAssaultView(mc, now, overrides) {
     const tNow = fin(now) ? now : NaN, wvMs = typeof ev.wv === "string" ? Date.parse(ev.wv) : NaN, dlMs = typeof ev.dl === "string" ? Date.parse(ev.dl) : NaN;
     const hide = function (why) { out.stale = true; out.note = why + ", so it is hidden until the next rebuild; the claims sheet below says what still applies."; return out; };
     if (Number(A.gw) !== nextGw) return hide("The full assault in this build was made for GW" + A.gw + " and the app is on GW" + nextGw);
-    if (A.waiversProcessed !== true && isFinite(wvMs) && isFinite(tNow) && tNow >= wvMs) return hide("Draft waivers for GW" + A.gw + " settled " + sastDate(ev.wv) + " SAST, and this full assault was worked out before them");
+    if (A.waiversProcessed !== true && isFinite(wvMs) && isFinite(tNow) && tNow >= wvMs) {
+      out.stale = true;
+      out.note = "Draft waivers for GW" + A.gw + " settled " + sastDate(ev.wv) + " SAST, and this full assault was worked out before them, so it is hidden until the next rebuild re-plans from the settled rosters. Check on the Draft site what landed, then sign any free agent still worth it before the GW" + A.gw + " deadline" + (typeof ev.dl === "string" ? ", " + sastDate(ev.dl) + " SAST" : "") + ".";
+      return out;
+    }
     if (A.waiversProcessed === true && isFinite(dlMs) && isFinite(tNow) && tNow >= dlMs) return hide("The GW" + A.gw + " deadline passed " + sastDate(ev.dl) + " SAST, and this full assault was worked out for that week");
     const P = mc.E.P, nm = function (id) { return isO(P[id]) && typeof P[id].n === "string" ? P[id].n : "?"; };
     const POS = { 1: "GK", 2: "DEF", 3: "MID", 4: "FWD" };
@@ -3338,13 +3358,15 @@ function draftAssaultView(mc, now, overrides) {
       // each gain is measured over the look-ahead the plan kept (the review of 30 Nov), so the window is printed with it
       const L = fin(A.lookahead) && A.lookahead >= 1 ? A.lookahead : 1, hiW = Math.min(fin(A.dEnd) ? A.dEnd : w.gw, w.gw + L - 1);
       const win = hiW > w.gw ? " over GW" + w.gw + "–" + hiW : " in GW" + w.gw;
-      return { gw: w.gw, text: Array.isArray(w.moves) && w.moves.length ? lead + w.moves.map(function (m) { return nm(m.add) + " for " + nm(m.drop) + " (" + sgn(m.gain) + win + ")"; }).join("; ") : "hold" };
+      const own = w.gw === A.gw ? (out.processed ? "the sign-now part above, nothing more this week" : "tonight's claims above, nothing more this week") : "hold";
+      return { gw: w.gw, text: Array.isArray(w.moves) && w.moves.length ? lead + w.moves.map(function (m) { return nm(m.add) + " for " + nm(m.drop) + " (" + sgn(m.gain) + win + ")"; }).join("; ") : own };
     });
     if (isO(A.values) && isO(A.values.month) && isO(A.values.toRedraft)) out.values = A.values;
     out.h2h = (A.h2h || []).filter(function (h) { return isO(h) && h.ok; }).map(function (h) { return { gw: h.gw, opp: String(h.opp || ""), now: pc(h.winNow), after: pc(h.winAssault) }; });
     out.wins = fin(A.winsNow) && fin(A.winsAssault) ? { now: A.winsNow, after: A.winsAssault } : null;
     out.race = isO(A.race) ? A.race : null;
-    out.trades = (A.trades || []).filter(function (t) { return isO(t) && P[t.get] && P[t.give]; }).map(function (t) { return nm(t.get) + " from " + t.rival + " for " + nm(t.give) + " (" + sgn(t.mine) + " for you, " + sgn(t.theirs) + " for them)"; });
+    out.trades = (A.trades || []).filter(function (t) { return isO(t) && P[t.get] && P[t.give]; }).map(function (t) { return nm(t.get) + " from " + t.rival + " for " + nm(t.give) + " (" + sgn(t.mine) + " for you, " + sgn(t.theirs) + " for them, Draft points to GW" + A.dEnd + (fin(t.from) && t.from > A.gw ? " from GW" + t.from : "") + ")"; });
+    out.tradesFlagged = fin(A.tradesFlagged) ? A.tradesFlagged : 0;
     out.model = typeof A.note === "string" ? A.note : "";
     out.lookahead = fin(A.lookahead) ? A.lookahead : null;
     out.ok = true;
@@ -3363,8 +3385,8 @@ function draftTabView(mc, now, overrides) {
     claims: { state: "absent", note: "The Draft claims sheet is not in this build's data, so there is nothing to lodge from here until the next rebuild." + QUICK,
       head: "", lines: [], strip: [], stress: "", held: "", orderings: [], rivals: [], activity: "", runs: "",
       signHead: "", signLines: [], signEmpty: "", signClosed: "", nextHead: "", nextLines: [], nextEmpty: "", nextAt: "", nextIso: "", nextCount: 0, gainAll: null },
-    solved: { state: "absent", note: "The best Draft roster is not solved for this data, so this panel stays empty until the next rebuild.", head: "", pairs: [], ifTaken: "" },
-    trades: { state: "absent", note: "The Draft trade search is not in this build's data, so this panel stays empty until the next rebuild.", both: [], ask: [], more: "" }
+    solved: { state: "absent", note: "The best Draft roster is not solved for this data, so this panel stays empty until the next rebuild.", head: "", pairs: [], ifTaken: "", before: "" },
+    trades: { state: "absent", note: "The Draft trade search is not in this build's data, so this panel stays empty until the next rebuild.", both: [], ask: [], more: "", when: "" }
   };
   try {
     const isO = function (v) { return !!v && typeof v === "object" && !Array.isArray(v); };
@@ -3427,7 +3449,18 @@ function draftTabView(mc, now, overrides) {
           : ", so you pick " + ord(nxP.placeMin) + " of " + nxP.of + " there.");
     const until = dl ? "until the GW" + next + " deadline, " + dl + " SAST" : "until the GW" + next + " deadline";
     const processed = D.waiversProcessed === true;
-    view.phase = processed
+    // one predicate for "the run has happened" on a build made before it (the audit of 30 Nov): the clock is past the run's
+    // time and the data still says the run is to come. Every Draft panel reads it the same way.
+    const tPh = fin(now) ? now : NaN, wvPh = typeof ev.wv === "string" ? Date.parse(ev.wv) : NaN;
+    const runPassed = !processed && isFinite(wvPh) && isFinite(tPh) && tPh >= wvPh;
+    view.runPassed = runPassed;
+    const plannedC = isO(PRE.claims) && Array.isArray(PRE.claims.sheet) ? PRE.claims.sheet.filter(function (q) { return isO(q) && pl(q.add) && pl(q.drop); }) : [];
+    view.phase = runPassed
+      ? "Draft waivers for GW" + next + " settled " + wv + " SAST, after this build was made. Check on the Draft site what landed" +
+        (plannedC.length ? " (the claim" + (plannedC.length === 1 ? " was " : "s were led by ") + name(plannedC[0].add) + " for " + name(plannedC[0].drop) + ")" : "") +
+        "; anyone still unclaimed can be signed instantly " + until + ", and the next rebuild re-plans from the settled rosters." +
+        (list ? " The order at the run: " + list + "." + placeWas + nextOrderS : "")
+      : processed
       ? "Draft waivers for GW" + next + " have settled. Anyone unclaimed can be signed instantly " + until + "; anyone dropped since is locked until the next waiver run." +
         (list ? " The order at the run just gone: " + list + "." + placeWas + nextOrderS : "")
       : (wv ? "Draft waivers settle " + wv + " SAST. Until then every move is a claim" : "Until Draft waivers settle every move is a claim") +
@@ -3578,6 +3611,7 @@ function draftTabView(mc, now, overrides) {
       view.solved.state = "solved";
       const pairs = A.pairs.filter(function (q) { return isO(q) && pl(q.add) && pl(q.drop) && same(q.add, q.drop); });
       const last = Array.isArray(A.weeks) && fin(A.weeks[A.weeks.length - 1]) ? A.weeks[A.weeks.length - 1] : hz;
+      view.solved.before = view.runPassed ? "Worked out before the GW" + next + " waiver run settled " + wv + " SAST: what landed is not in this build, and the next rebuild solves again from the settled rosters." : "";
       view.solved.head = pairs.length + (pairs.length === 1 ? " claim, " : " claims, ") + (fin(A.value) && fin(A.base) ? sgn(A.value - A.base) + " Draft points to GW" + last + " (" + f0(A.base) + " to " + f0(A.value) + ")." : "to GW" + last + ".");
       view.solved.pairs = pairs.map(function (q, i) {
         const a = pl(q.add);
@@ -3600,9 +3634,17 @@ function draftTabView(mc, now, overrides) {
       view.trades.note = "The Draft trade search was run on the built-in match prices, and " + hiddenBy + ", so it is hidden until that is undone or the build is refreshed.";
     } else if (T && Array.isArray(T.both) && Array.isArray(T.ask)) {
       view.trades.state = "trades";
+      // flags before trades (the audit of 30 Nov): a flagged player is named with his status and chance on the row
       const line = function (x, i, g) {
-        return { key: g + i, rival: txt(x.rival), get: name(x.get), give: name(x.give), pos: posOf(x.get), mine: sgn(x.mine), theirs: sgn(x.theirs) };
+        const a = pl(x.get), flag = a && a.st !== "a" ? " (" + a.st + (fin(a.cop) ? " " + Math.round(a.cop) + "%" : "") + ")" : "";
+        return { key: g + i, rival: txt(x.rival), get: name(x.get) + flag, give: name(x.give), pos: posOf(x.get), mine: sgn(x.mine), theirs: sgn(x.theirs) };
       };
+      // the league's trade time: once the next gameweek's has passed, a trade agreed now counts from the week after
+      const tFrom = [].concat(T.both, T.ask).filter(isO).map(function (x) { return x.from; }).filter(fin)[0];
+      const evT = isO(D.events) ? D.events : {}, trNow = isO(evT[String(next)]) ? evT[String(next)].tr : null, trNext = isO(evT[String(next + 1)]) ? evT[String(next + 1)].tr : null;
+      view.trades.when = fin(tFrom) && tFrom > next && typeof trNow === "string"
+        ? "GW" + next + "'s trade time passed " + sastDay(trNow) + " SAST, so a trade agreed now counts from GW" + tFrom + (typeof trNext === "string" ? " (its trade time is " + sastDay(trNext) + " SAST)" : "") + "; the gains are measured from then."
+        : typeof trNow === "string" ? "Trades for GW" + next + " close " + sastDay(trNow) + " SAST." : "";
       const ok = function (x) { return isO(x) && txt(x.rival) && x.rival !== me && pl(x.get) && pl(x.give) && same(x.get, x.give) && fin(x.mine) && fin(x.theirs); };
       const both = T.both.filter(ok), ask = T.ask.filter(ok);
       view.trades.both = both.slice(0, 4).map(function (x, i) { return line(x, i, "tb"); });
@@ -3619,7 +3661,7 @@ function draftTabView(mc, now, overrides) {
 /* The free agents, ranked by Draft points to the horizon, each with the phase-aware "how to get him" (E.howToGet:
    before waivers settle every unowned player is a claim; afterwards an available player signs instantly and one
    dropped since the last run is locked until the next, §7.4). limit caps the rows. */
-function draftPoolView(mc, limit) {
+function draftPoolView(mc, limit, now) {
   const view = { game: "draft", rows: [], total: "", head: "", toHz: "" };
   try {
     const isO = function (v) { return !!v && typeof v === "object" && !Array.isArray(v); };
@@ -3629,6 +3671,9 @@ function draftPoolView(mc, limit) {
     if (!isFinite(next) || !isFinite(end) || typeof E.waiverPool !== "function" || typeof E.epRange !== "function" || typeof E.howToGet !== "function") return view;
     const n = Number(limit), cap = isFinite(n) && n >= 1 ? Math.min(40, Math.floor(n)) : 12;
     const processed = MC.draft.waiversProcessed === true;
+    // after the run's time on a build made before it (the audit of 30 Nov), nobody can be claimed for this run any more
+    const evP = isO(MC.draft.events) && isO(MC.draft.events[String(next)]) ? MC.draft.events[String(next)] : {}, wvP = typeof evP.wv === "string" ? Date.parse(evP.wv) : NaN;
+    const runPassed = !processed && isFinite(wvP) && typeof now === "number" && isFinite(now) && now >= wvP;
     const pool = (function () { try { const v = E.waiverPool(); return Array.isArray(v) ? v : []; } catch (e) { return []; } })()
       .filter(function (p) { return isO(p) && typeof p.n === "string" && [1, 2, 3, 4].indexOf(p.p) >= 0; });
     const ranked = pool.map(function (p) { let h = NaN; try { h = Number(E.epRange(p, next, end)); } catch (e) { h = NaN; } return { pl: p, h: h }; })
@@ -3637,11 +3682,11 @@ function draftPoolView(mc, limit) {
     view.toHz = "GW" + end;
     const lg = isO(MC.draft.league) && typeof MC.draft.league.name === "string" && MC.draft.league.name.length < 200 ? MC.draft.league.name : "";
     view.head = "From this build's Draft data" + (lg ? " for " + lg : "") + ", ranked by expected points to GW" + end + ", with how each one can be had " +
-      (processed ? "now that waivers have settled." : "before waivers settle.");
+      (processed ? "now that waivers have settled." : runPassed ? "as this build saw them before tonight's waiver run; who is still free after it is not known until the next rebuild." : "before waivers settle.");
     view.rows = ranked.slice(0, cap).map(function (x, i) {
       const p = x.pl;
       let how = "";
-      try { how = E.howToGet(p) === "waiver" ? (processed ? "locked until next waivers" : "waiver claim") : "sign now"; } catch (e) { how = ""; }
+      try { how = E.howToGet(p) === "waiver" ? (processed ? "locked until next waivers" : runPassed ? "sign if still free" : "waiver claim") : "sign now"; } catch (e) { how = ""; }
       const cop = Number(p.cop);
       return { key: "fh" + i + "-" + String(p.id), rank: String(i + 1), name: p.n, pos: typeof POS[p.p] === "string" ? POS[p.p] : "", team: typeof p.t === "string" ? p.t : "",
         pts: String(Math.round(x.h)), how: how, flag: p.st && p.st !== "a" ? String(p.st) + (isFinite(cop) && p.cop !== null ? " " + Math.round(cop) + "%" : "") : "" };
@@ -3673,6 +3718,8 @@ function TabDraft(props) {
   const race = sec("df-route") ? draftRouteView(mc, 19) : null;
   const audit = sec("df-watch") ? watchlistAudit(state.draft.watchlist, ctx) : null;
   const wHours = ctx.draft.waiversTime ? (msOf(ctx.draft.waiversTime) - ctx.now) / 3600000 : null;
+  // the run has happened: settled in the data, or past the run's time on a build made before it (the audit of 30 Nov)
+  const wvPassed = (isMcObj(mc) && isMcObj(mc.MC) && isMcObj(mc.MC.draft) && mc.MC.draft.waiversProcessed === true) || (wHours !== null && wHours <= 0);
   const saved = state.draft.league_input || (state.draft.league_id === null ? (state.draft.entry_id === null ? "" : String(state.draft.entry_id)) : String(state.draft.league_id));
   /* v110 D3: every build-time Draft answer (the claims sheet, the solved roster, the trades) was worked out on the built-in
      match prices, so a price typed on the Odds tab (state.market, carried into ctx.state) hides each behind its own note.
@@ -3687,7 +3734,11 @@ function TabDraft(props) {
   const dav = sec("df-assault") ? draftAssaultView(mc, clock, mktCount) : { ok: false, note: "" };
   const dfTitle = (function () {
     const settledPre = isMcObj(mc.MC.draft) && mc.MC.draft.waiversProcessed === true && isMcObj(mc.PRE) && isMcObj(mc.PRE.claims) && mc.PRE.claims.phase === "free";
-    if (!settledPre) return "Claims to lodge, in this order";
+    if (!settledPre) {
+      const nx0 = Number(mc.MC.gw && mc.MC.gw.next), ev0 = isMcObj(mc.MC.draft) && isMcObj(mc.MC.draft.events) && isMcObj(mc.MC.draft.events[String(nx0)]) ? mc.MC.draft.events[String(nx0)] : {};
+      const wv0 = typeof ev0.wv === "string" ? Date.parse(ev0.wv) : NaN;
+      return isFinite(wv0) && isFinite(clock) && clock >= wv0 ? "Waivers have settled: what still applies" : "Claims to lodge, in this order";
+    }
     const nx = Number(mc.MC.gw && mc.MC.gw.next), evs = isMcObj(mc.MC.draft) && isMcObj(mc.MC.draft.events) ? mc.MC.draft.events : {};
     const e = isMcObj(evs[String(nx)]) ? evs[String(nx)] : {}, dlT = typeof e.dl === "string" ? Date.parse(e.dl) : NaN;
     return isFinite(dlT) && isFinite(clock) && clock >= dlT ? "Claims for the next waiver run" : "Sign now, then claims for the next run";
@@ -3696,8 +3747,8 @@ function TabDraft(props) {
     return dOpen ? draftTabView(mc, clock, mktCount) : null;
   }, [dOpen, mc, clock, mktCount]);
   const pv = React.useMemo(function () {
-    return poolOpen ? draftPoolView(mc, 12) : null;
-  }, [poolOpen, mc, mktKey]);
+    return poolOpen ? draftPoolView(mc, 12, clock) : null;
+  }, [poolOpen, mc, mktKey, clock]);
   const poolTable = pv && pv.rows.length ? (
     <div className="dfv" data-testid="df-pool-horizon">
       <div className="dim">{pv.head}</div>
@@ -3754,7 +3805,7 @@ function TabDraft(props) {
             <Reveal id="df-assault-weekly" label="3. Week by week: who to sign" open={!!dRev["df-assault-weekly"]} onToggle={on.rev}>
               <div data-testid="df-assault-weekly">
                 {dav.weekly.map(function (w) { return <div key={"w-" + w.gw} className="dfln"><b>{"GW" + w.gw}</b>{" " + w.text}</div>; })}
-                <div className="dim">{"From next week, lodge each line as a claim before that week's waivers settle, or sign him straight after them if he is still free. Each week's signings are the free agents that add most over the next " + (dav.lookahead || 1) + (dav.lookahead === 1 ? " week" : " weeks") + " (the look-ahead that scores most to the re-draft, searched from 1 to 6 weeks and the whole run), so a later line can swap one out again; a player you drop goes to waivers, so nobody is signed back. " + dav.model + (dav.rivalOut.length ? " Left out: " + dav.rivalOut.join(", ") + ", whom the waiver model expects rivals to claim tonight." : "")}</div>
+                <div className="dim">{"Each line from next week goes in as a claim before that week's waivers settle, or as a signing straight after them if the player is still free. Each week's signings are the free agents that add most over the next " + (dav.lookahead || 1) + (dav.lookahead === 1 ? " week" : " weeks") + " (the look-ahead that scores most to the re-draft, searched from 1 to 6 weeks and the whole run), so a later line can swap one out again; a player you drop goes to waivers, so nobody is signed back. " + dav.model + (dav.rivalOut.length ? " Left out: " + dav.rivalOut.join(", ") + ", whom the waiver model expects rivals to claim tonight." : "")}</div>
               </div>
             </Reveal>
             <Reveal id="df-assault-h2h" label="Head-to-heads, today's roster against the assault" open={!!dRev["df-assault-h2h"]} onToggle={on.rev}>
@@ -3766,7 +3817,7 @@ function TabDraft(props) {
             </Reveal>
             {dav.trades.length ? (
               <Reveal id="df-assault-trades" label="Trade asks (need the rival's yes; not counted above)" open={!!dRev["df-assault-trades"]} onToggle={on.rev}>
-                <div data-testid="df-assault-trades">{dav.trades.map(function (t, i) { return <div key={"t" + i} className="dfln">{t}</div>; })}</div>
+                <div data-testid="df-assault-trades">{dav.trades.map(function (t, i) { return <div key={"t" + i} className="dfln">{t}</div>; })}{dav.tradesFlagged ? <div className="dim">{dav.tradesFlagged + (dav.tradesFlagged === 1 ? " ask for a flagged player is" : " asks for flagged players are") + " left out; the Trades panel names them with their status."}</div> : null}</div>
               </Reveal>
             ) : null}
           </div>
@@ -3929,6 +3980,7 @@ function TabDraft(props) {
       <Section id="df-solved" title="Best roster to the re-draft, solved" open={sec("df-solved")} onToggle={on.sec}>
         {!dv ? null : dv.solved.state !== "solved" ? <div className="note note-w" data-testid="df-solved-note">{dv.solved.note}</div> : (
           <div className="dfv" data-testid="df-solved">
+            {dv.solved.before ? <div className="note note-w" data-testid="df-solved-before">{dv.solved.before}</div> : null}
             <div className="panel-v"><span className="tag">Draft</span> <b>{dv.solved.head}</b></div>
             <div className="dim">The optimiser picks the best fifteen from your roster and every claimable player, re-picking the best eleven every gameweek to the re-draft. In head to head that is also what raises the chance of winning each week.</div>
             {dv.solved.pairs.length ? (
@@ -3952,7 +4004,8 @@ function TabDraft(props) {
 
       <Section id="df-waivers" title="Quick check: the app's own claim search" open={sec("df-waivers")} onToggle={on.sec}>
         <KV k={"GW" + ctx.nextEvent + " waivers process"} v={ctx.draft.waiversTime ? sastText(ctx.draft.waiversTime) + ", " + leftLine(wHours) : "unknown"} tone={wHours !== null && wHours < 6 ? "out" : ""} />
-        {pool ? <KV k="Your claim order" v={order && order.mine ? order.mine.position + " of " + order.mine.of : "not known"} /> : null}
+        {pool ? <KV k={wvPassed ? "Your place at the run just gone" : "Your claim order"} v={order && order.mine ? order.mine.position + " of " + order.mine.of : "not known"} /> : null}
+        {pool ? <div className="dim" data-testid="df-waivers-scope">{wvPassed ? "Waivers have settled, so these rows are signings now, if the player is still free; the next rebuild re-checks them." : "A quick search on the app's own five-week engine. Where it differs from the claims sheet above, lodge the sheet: it is measured to the re-draft and checked against the rivals' claims."}</div> : null}
         {pool ? (
           <div>
             {engine.length ? engine.slice(0, 8).map(function (c) {
@@ -4062,6 +4115,7 @@ function TabDraft(props) {
             }) : <div className="dim">No swap is worth asking for on these numbers.</div>}
             {dv.trades.ask.length ? <div className="dim">They lose a little on paper, so lead with why the swap fits their squad.</div> : null}
             {dv.trades.more ? <div className="dim">{dv.trades.more}</div> : null}
+            {dv.trades.when ? <div className="dim" data-testid="df-trades-when">{dv.trades.when}</div> : null}
             <div className="dim"><Tier k="model" /> Draft points to {dv.toHz}, searched against every rival at build time</div>
           </div>
         )}

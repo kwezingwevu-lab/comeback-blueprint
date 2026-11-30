@@ -430,6 +430,20 @@ const MCP_SEASON = MCP && MCP.PLAN && MCP.PLAN.plan && MCP.PLAN.timing && MCP.PL
 })() : null;
 const MCP_NODEC = MCP ? Object.assign({}, MCP, { PRE: Object.assign({}, MCP.PRE || {}, { december: null }) }) : null;
 const MCP_NOASSAULT = MCP ? Object.assign({}, MCP, { PRE: Object.assign({}, MCP.PRE || {}, { draftAssault: null }) }) : null;
+/* The audit of 30 Nov: between the run's time and the next rebuild the build in the manager's hands is a pre-run one. MCP_PRERUN
+   is that block (the shipped one when it is pre-run, else a flipped copy carrying the pre-run sheet); WV_PASSED is a minute after
+   its run. */
+let MCP_PRERUN = null, WV_PASSED = null, WV_BEFORE = null;
+try {
+  if (MCP && MCP.MC.draft.waiversProcessed !== true) MCP_PRERUN = MCP;
+  else if (MCP) {
+    const MCr = JSON.parse(JSON.stringify(MCB.MC)); MCr.draft.waiversProcessed = false;
+    const Er = MCB.MCEngine.create(MCr), ANr = require(path.join(ROOT, "src", "mc_analysis.js"));
+    MCP_PRERUN = { MC: MCr, PLAN: MCB.PLAN, PRE: Object.assign({}, MCB.PRE, { claims: ANr.buildDraftSheet(Er, MCr, MCB.PLAN.draft.pairs, { fitOnly: true }), draftAssault: null }), E: Er };
+  }
+  const evr = MCP_PRERUN ? (MCP_PRERUN.MC.draft.events || {})[String(MCP_PRERUN.MC.gw.next)] : null;
+  if (evr && typeof evr.wv === "string") { WV_PASSED = new Date(Date.parse(evr.wv) + 60000).toISOString(); WV_BEFORE = new Date(Date.parse(evr.wv) - 3600000).toISOString(); }
+} catch (e) { MCP_PRERUN = null; }
 const STATE_MKT = (function () {
   const s = clone(baseState);
   const team = MCP && MCP.E && Array.isArray(MCP.E.teamNames) ? MCP.E.teamNames[0] : null;
@@ -572,6 +586,8 @@ const FIX = {
       .concat([{ ctx: CTX_MKT, ui: uiFor("draft", true), on: ON, state: STATE_MKT, onLeague: noop, mc: MCP }])
       // E-217: the full assault absent from the build, so its own note (df-assault-none) is drawn
       .concat(MCP_NOASSAULT ? [{ ctx: CTX, ui: uiFor("draft", true), on: ON, state: baseState, onLeague: noop, mc: MCP_NOASSAULT }] : [])
+      // the audit of 30 Nov: a pre-run build opened after its run's time labels the solved panel (df-solved-before)
+      .concat(MCP_PRERUN && WV_PASSED ? [{ ctx: F("buildCtx")(LIVE, baseState, WV_PASSED), ui: uiFor("draft", true), on: ON, state: baseState, onLeague: noop, mc: MCP_PRERUN }] : [])
       // the review of 30 Nov: an assault from another plan draws its own note (df-assault-stale)
       .concat(MCP ? [{ ctx: CTX, ui: uiFor("draft", true), on: ON, state: baseState, onLeague: noop, mc: Object.assign({}, MCP, { PRE: Object.assign({}, MCP.PRE || {}, { hash: "another-plan" }) }) }] : [])
       // E-203: the settled phase, where df-claims draws the two-part sheet (df-signnow, df-nextrun)
@@ -3106,6 +3122,32 @@ function assaultText(html) {
   const h = a >= 0 ? html.slice(a, b > a ? b : html.length) : "";
   return visibleText(h.replace(/&amp;/g, "&")).replace(/&amp;/g, "&").replace(/&#x27;|&#39;/g, "'").replace(/\s+/g, " ").replace(/ ,/g, ",");
 }
+/* The audit of 30 Nov (E-217): the Draft step does not hang on the Classic plan. With the solved plan set aside (here, a PRE from
+   another plan), the app's own card still carries the claims sheet's instruction; the mutation is the card with no Draft data. */
+if (MCP_PRERUN) {
+  const asideMc = Object.assign({}, MCP_PRERUN, { PRE: Object.assign({}, MCP_PRERUN.PRE, { hash: "another-plan" }) });
+  const card = function (mc) { const r = tryRender("GwActionCard", { plan: PLAN, ctx: CTX, mode: "simple", reveals: {}, onReveal: noop, onConfirm: noop, mc: mc }); return r.ok ? r.html : ""; };
+  const dc = F("draftClaimsView")(asideMc, CTX.now, 0), want = (dc.act || dc.line || "").slice(0, 40);
+  const keepsOk = function (h) { const i = h.indexOf('data-testid="ld-draft-app"'); if (!want || i < 0) return false; const j = h.indexOf("</div></div>", i);
+    return visibleText(h.slice(h.lastIndexOf("<", i), j > i ? j : h.length).replace(/&amp;/g, "&")).replace(/&#x27;|&#39;/g, "'").indexOf(want) >= 0; };
+  const hA = card(asideMc);
+  assert("E-217-audit-with-the-solved-plan-set-aside-the-landing-keeps-the-Draft-step", keepsOk(hA), "want «" + want + "» · aside " + (hA.indexOf('data-testid="ld-aside"') >= 0));
+  assert("E-217-audit-mutation-a-card-without-Draft-data-has-no-Draft-step", !keepsOk(card(null)), "");
+}
+/* The audit of 30 Nov (E-217): a build made before the waiver run and opened after the run's time says so on every Draft panel,
+   with one predicate (the run has happened), never "claims to lodge", "until then every move is a claim" or "your claim order". */
+if (MCP_PRERUN && WV_PASSED) {
+  const draw = function (iso) { const r = tryRender("TabDraft", { ctx: F("buildCtx")(LIVE, baseState, iso), ui: uiFor("draft", true), on: ON, state: baseState, onLeague: noop, mc: MCP_PRERUN });
+    return r.ok ? visibleText(r.html.replace(/&amp;/g, "&")).replace(/&#x27;|&#39;/g, "'").replace(/\s+/g, " ") + " " + r.html : "threw " + (r.err && r.err.message); };
+  const settledOk = function (t) {
+    const bad = ["Claims to lodge, in this order", "Until then every move is a claim", "before waivers settle.", "Your claim order", "waiver claim"].filter(function (x) { return t.indexOf(x) >= 0; });
+    const need = ["Waivers have settled: what still applies", "after this build was made", 'data-testid="df-solved-before"', "Your place at the run just gone"].filter(function (x) { return t.indexOf(x) < 0; });
+    return { ok: bad.length === 0 && need.length === 0, why: "still says " + JSON.stringify(bad) + " · missing " + JSON.stringify(need) };
+  };
+  const a = settledOk(draw(WV_PASSED)), b = settledOk(draw(WV_BEFORE));
+  assert("E-217-audit-a-pre-run-build-opened-after-the-run's-time-says-so-on-every-Draft-panel", a.ok, a.why);
+  assert("E-217-audit-mutation-the-same-build-before-the-run's-time-still-reads-as-a-claims-sheet", !b.ok, b.why);
+}
 /* E-217 (30 Nov 2026): the Draft full assault, as rules over whatever block is committed, each with a mutation. Restated
    after the round's review (two reviewers, two skeptics per finding): the fifteen follows the waiver phase exactly as the
    claims sheet lodges it (a flagged add held back; after the run a locked player only from the next run, E-203); the
@@ -3128,7 +3170,9 @@ function assaultText(html) {
       return { ok: shape && addsFromPool && addsFit && movesOk && isApplied, why: "shape " + JSON.stringify(cnt) + " · adds from the pool " + addsFromPool + " · adds fit " + addsFit + " · moves like for like " + movesOk + " · today's roster with the moves " + isApplied };
     };
     const weeklyOk = function (X, processed) {
-      const signed = new Set((X.best.moves || []).map(function (m) { return m.add; })), dropped = new Set((X.best.moves || []).map(function (m) { return m.drop; })), rival = new Set(X.rivalTaken || []); let ok = true;
+      const signed = new Set((X.best.moves || []).map(function (m) { return m.add; })), dropped = new Set((X.best.moves || []).map(function (m) { return m.drop; }).concat(X.droppedHere || [])), rival = new Set(X.rivalTaken || []); let ok = true;
+      // this week belongs to the claims sheet (the audit of 30 Nov): the weekly plan starts the week after
+      if ((X.weekly || []).some(function (w) { return w.gw === X.gw && (w.moves || []).length; })) ok = false;
       (X.weekly || []).forEach(function (w) { (w.moves || []).forEach(function (m) {
         if (!P[m.add] || !P[m.drop] || P[m.add].p !== P[m.drop].p || !poolIds.has(m.add) || P[m.add].st !== "a" || today.has(m.add) || signed.has(m.add) || dropped.has(m.add) || rival.has(m.add)) ok = false;
         if (processed && w.gw === X.gw && P[m.add].ds === "l") ok = false;
@@ -3155,6 +3199,18 @@ function assaultText(html) {
     if (!held && !A.waiversProcessed) { const m5 = JSON.parse(JSON.stringify(A)); m5.values.toRedraft.best += 1;
       assert("E-217-mutation-a-fifteen-valued-off-the-solve-is-caught", !solvedOk(m5), ""); }
     assert("E-217-the-weekly-plan-signs-fit-pool-players-like-for-like-never-twice-never-back-and-none-the-model-gives-a-rival", weeklyOk(A, A.waiversProcessed), JSON.stringify(A.rivalTaken));
+    { const m9 = JSON.parse(JSON.stringify(A)), fa = E.freeAgents().filter(function (p) { return p.st === "a" && p.p > 1 && !(A.rivalTaken || []).includes(p.id); })[0];
+      if (fa) { const dr = A.best.roster.filter(function (id) { return P[id] && P[id].p === fa.p; })[0]; m9.weekly[0].moves.push({ add: fa.id, drop: dr, gain: 1 });
+        assert("E-217-mutation-a-weekly-line-in-the-sheet's-own-week-is-caught", !weeklyOk(m9, false), P[fa.id].n); } }
+    { const firstAdd = (function () { for (const w of A.weekly) for (const m of w.moves) return m.add; return null; })();
+      if (firstAdd) { const m11 = JSON.parse(JSON.stringify(A)); m11.droppedHere = [firstAdd];
+        assert("E-217-mutation-a-weekly-line-signing-back-this-gameweek's-own-drop-is-caught", !weeklyOk(m11, false), P[firstAdd].n); } }
+    // flags before trades: every ask is for a fit player and carries the week it first counts
+    const asksOk = function (X) { return (X.trades || []).every(function (t) { return P[t.get] && P[t.get].st === "a" && typeof t.from === "number" && t.from >= X.gw; }); };
+    assert("E-217-every-trade-ask-is-for-a-fit-player-and-carries-the-week-it-first-counts", asksOk(A), JSON.stringify(A.trades));
+    { const flaggedP = Object.keys(P).map(Number).filter(function (id) { return P[id].st !== "a" && !today.has(id); })[0];
+      if (flaggedP && (A.trades || []).length) { const m10 = JSON.parse(JSON.stringify(A)); m10.trades[0].get = flaggedP;
+        assert("E-217-mutation-a-trade-ask-for-a-flagged-player-is-caught", !asksOk(m10), P[flaggedP].n + " " + P[flaggedP].st); } }
     const floorOk = function (X) { return X.values.toRedraft.weekly >= X.values.toRedraft.best - 0.05 && Array.isArray(X.lookaheads) && X.lookaheads.every(function (t) { return t.total <= X.values.toRedraft.weekly + 0.05; }); };
     { const m6 = JSON.parse(JSON.stringify(A)); m6.values.toRedraft.weekly = m6.values.toRedraft.best - 1;
       assert("E-217-mutation-a-weekly-plan-worth-less-than-the-fifteen-is-caught", !floorOk(m6), ""); }
@@ -3220,7 +3276,7 @@ function assaultText(html) {
       const ordS = function (n) { const m = n % 100, sfx = m >= 11 && m <= 13 ? "th" : ({ 1: "st", 2: "nd", 3: "rd" })[n % 10] || "th"; return n + sfx; };
       const settledOk = function (X, tx) {
         const want = "Your place at the GW" + (g0 + 1) + " run: " + (pr.min === pr.max ? ordS(pr.min) : ordS(pr.min) + " to " + ordS(pr.max)) + " of " + pr.of;
-        const lead = X.weekly[0] && X.weekly[0].moves.length ? tx.indexOf("GW" + g0 + " sign now: ") >= 0 : tx.indexOf("GW" + g0 + " hold") >= 0;
+        const lead = X.weekly[0] && X.weekly[0].moves.length === 0 && tx.indexOf("GW" + g0 + " the sign-now part above, nothing more this week") >= 0;
         const tag = function (m) { return m.when === "sign" ? "sign" : m.when === "next" ? "GW" + m.from + " run" : "claim"; };
         const tags = X.best.moves.every(function (m) { return X.best.roster.indexOf(m.add) >= 0 ? tx.indexOf(PsL[m.add].n + " (" + tag(m) + ")") >= 0 : tx.indexOf(PsL[m.add].n + " (" + tag(m) + ") for " + PsL[m.drop].n) >= 0; });
         return !!pr && tx.indexOf(want) >= 0 && tx.indexOf("in the waiver order") < 0 && lead && tags && tx.indexOf("below tonight's claims") < 0;
