@@ -468,6 +468,84 @@ const FORECAST_FIX = { at: "2026-11-30T17:30:00Z", dataAt: "2026-11-30T15:28:00Z
 const withForecast = function (f) { return MCP ? Object.assign({}, MCP, { PRE: Object.assign({}, MCP.PRE || {}, { forecast: f }) }) : null; };
 const MCP_FORECAST = withForecast(FORECAST_FIX);
 const MCP_NOFORECAST = withForecast(null);
+/* E-228 (30 Nov 2026, the manager's asks: "include a statistically grounded measure of certainty and state the assumptions or
+   limitations behind it", "make sure everything is appropriately calibrated"). The committed block carries no PRE.certainty and
+   no PRE.calibration yet, so both are built here from the shared contract (the certainty design's section 8 and the scorecard
+   shape) with a distinct marker in every field: each entry's labels and limits carry its own (CWN, CWS, CMV, CAR, DH<gw>, DS<n>,
+   DC<n>), and every number is a value no other field holds, so a panel that prints the wrong field, or the other game's entry
+   (N3), is caught. The hash is the plan's, as the pipeline writes it. Render fixtures, not data claims. */
+/* A settled sheet with a sign-now line, so each sheet line's own entry (df-sign-sure) is reached in a week whose sheet has none
+   (the 30 Nov post-run block): one fit free agent nobody owns, signed for a roster player of his position that the next-run
+   claims leave alone, built from the block through the engine's own howToGet, nothing typed. */
+const MCP_SIGN = (function () {
+  try {
+    const base = MCP_SETTLED_RICH || MCP_SETTLED;
+    if (!base || !base.PRE || !base.PRE.claims || !Array.isArray(base.PRE.claims.now)) return null;
+    if (base.PRE.claims.now.length) return base;
+    const C = JSON.parse(JSON.stringify(base.PRE.claims)), E2 = base.E, Ps = base.MC.players;
+    const owned = E2.draftRoster().map(function (p) { return p.id; });
+    const nxt = (C.next && Array.isArray(C.next.claims) ? C.next.claims : []), nDrops = nxt.map(function (q) { return q.drop; }), nAdds = nxt.map(function (q) { return q.add; });
+    const posOf = function (id) { const q = Ps.filter(function (x) { return x.id === id; })[0]; return q ? q.p : null; };
+    const fa = Ps.filter(function (x) { return x.ds === "a" && x.st === "a" && x.did && !x.do && owned.indexOf(x.id) < 0 && nAdds.indexOf(x.id) < 0 && E2.howToGet(x) === "free" &&
+      owned.some(function (o) { return posOf(o) === x.p && nDrops.indexOf(o) < 0; }); })[0];
+    if (!fa) return null;
+    const drop = owned.filter(function (o) { return posOf(o) === fa.p && nDrops.indexOf(o) < 0; })[0];
+    C.now = [{ add: fa.id, drop: drop, gain: 0.8, gainWeek: 0.4 }];
+    return Object.assign({}, base, { PRE: Object.assign({}, base.PRE, { claims: C }) });
+  } catch (e) { return null; }
+})();
+const CERT_GW = (function () { try { const w = MCP.PLAN.plan.weeks[0]; return typeof w.gw === "number" ? w.gw : null; } catch (e) { return null; } })();
+const certE = function (game, kind, mk, p, favours, p10, p90, extra) {
+  return Object.assign({ ok: true, game: game, kind: kind, a: "A-" + mk + " option", b: "B-" + mk + " option", favours: favours, p: p, pRaw: p - 0.0123,
+    word: "word-" + mk, beyondRecord: false, mean: (p10 + p90) / 2 + 0.11, meanSim: (p10 + p90) / 2 + 0.22, meanEp: (p10 + p90) / 2 + 0.33,
+    p10: p10, p50: (p10 + p90) / 2, p90: p90, sd: 21.7, sdSim: 19.3, sdModel: 9.1, mcSe: 0.0042,
+    basis: { n: 10000, weeks: [13, 14, 15, 16, 17, 18, 19], seed: 20261201, differing: 7, approx: [], limits: ["Limit-" + mk + ": the plan is assumed followed."] } }, extra || {});
+};
+const CERT_DRAFT_IDS = { h2h: [], sign: [], claim: [] };
+const CERT_FIX = (function () {
+  if (!MCP || !MCP.PLAN || typeof MCP.PLAN.hash !== "string" || CERT_GW === null) return null;
+  const en = {};
+  en["c-wc-nowfh"] = certE("classic", "wc-timing", "CWN", 0.634, "a", -23.4, 40.2);
+  en["c-wc-nowfh-season"] = certE("classic", "wc-timing-season", "CWS", 0.212, "b", -61.3, 12.6, { word: "likely", beyondRecord: true,
+    basis: { n: 10000, weeks: [13, 14, 15, 16, 17, 18, 19], seed: 20261201, differing: 9, approx: ["normal-rest"], limits: ["Limit-CWS: the rest of the season is a normal approximation."] } });
+  en["c-moves-" + CERT_GW] = certE("classic", "moves", "CMV", 0.5, "a", -7.6, 8.4);
+  en["c-armband-" + CERT_GW] = certE("classic", "armband", "CAR", 0.999, "a", 3.7, 18.2, { word: "near certain" });
+  // the Draft entries: one per head-to-head the assault lists, one per sign-now line and one per next-run claim of the settled sheets
+  const seen = {};
+  [MCP, MCP_SETTLED, MCP_SETTLED_RICH, MCP_SIGN].forEach(function (m) {
+    try { (m.PRE.draftAssault.h2h || []).forEach(function (h) { if (h && h.ok && !seen["h" + h.gw]) { seen["h" + h.gw] = 1; CERT_DRAFT_IDS.h2h.push("d-h2h-" + h.gw); } }); } catch (e) { /* none */ }
+    try { (m.PRE.claims.now || []).forEach(function (q) { const id = "d-signnow-" + q.add + "-" + q.drop; if (!seen[id]) { seen[id] = 1; CERT_DRAFT_IDS.sign.push(id); } }); } catch (e) { /* none */ }
+    try { ((m.PRE.claims.next || {}).claims || []).forEach(function (q) { const id = "d-claim-" + q.add + "-" + q.drop; if (!seen[id]) { seen[id] = 1; CERT_DRAFT_IDS.claim.push(id); } }); } catch (e) { /* none */ }
+  });
+  CERT_DRAFT_IDS.h2h.forEach(function (id, i) { en[id] = certE("draft", "h2h", "DH" + i, 0.712 - 0.01 * i, "a", -9.2 - i, 21.8 + i); });
+  CERT_DRAFT_IDS.sign.forEach(function (id, i) { en[id] = certE("draft", "signnow", "DS" + i, 0.381 - 0.01 * i, "b", -14.6 - i, 5.3 + i); });
+  CERT_DRAFT_IDS.claim.forEach(function (id, i) { en[id] = certE("draft", "claim", "DC" + i, 0.827 + 0.01 * i, "a", 1.9 + i, 16.4 + i, { word: "likely" }); });
+  return { at: "2026-11-30T19:40:00Z", hash: MCP.PLAN.hash, n: 10000, seed: 20261201, ms: 4321,
+    cal: { window: "GW6–12", origins: 7, playerWeeks: 4149, beta0: 0.767, betaSlope: -0.073, betaFloor: 0.33, seBeta0: 0.26, seBetaSlope: 0.022,
+      TP: 0.36, TW: 0.53, PP: 1.35, W0: 0.49, W1: 0.76, poolMin: 2.5, k: 1.174, kSe: 0.026, rmse: 3.21, benchRmse: 3.05, calSd: 0.09, maxTested: 0.77,
+      reliability: [{ lo: 0.6, hi: 0.65, n: 412, predicted: 0.62, observed: 0.61, horizon: 1 }],
+      coverage80: { w1: 0.79, w3: 0.82, raw1: 0.76, raw3: 0.68 }, commits: ["61bc0fd"] },
+    scale: [0.60, 0.75, 0.90, 0.97], entries: en };
+})();
+const CALIB_FIX = MCP && MCP.PLAN ? { at: "2026-11-30T19:45:00Z", hash: MCP.PLAN.hash, window: { from: 6, to: 12, weeks: 7 }, seed: 777, ms: 2345,
+  rows: [
+    { id: "ep-level", game: "both", what: "What-BTH expected points: level", metric: "Metric-BTH actual / expected", target: 1, raw: { v: 1.094, lo: 1.071, hi: 1.12 },
+      cal: { v: 1.013, lo: 0.982, hi: 1.046 }, n: { weeks: 7, obs: 4149 }, method: "linear", verdict: "corrected", note: "Note-BTH: refitted each week." },
+    { id: "c-plan-total", game: "classic", what: "What-CLA plan total", metric: "Metric-CLA actual / expected", target: null, raw: { v: 0.873, lo: 0.761, hi: 0.986 },
+      cal: null, n: { weeks: 6, obs: 66 }, method: "none", verdict: "off", note: "Note-CLA: the plan total runs high." },
+    { id: "d-win", game: "draft", what: "What-DRA win chances", metric: "Metric-DRA Brier score", target: 0.25, raw: { v: 0.247, lo: 0.168, hi: 0.326 },
+      cal: { v: 0.239, lo: 0.171, hi: 0.312 }, n: { weeks: 5, obs: 35 }, method: "beta", verdict: "within error", note: "" },
+    { id: "d-spread", game: "draft", what: "What-DRS team spread", metric: "Metric-DRS SD of z-scores", target: 1, raw: { v: 14.3, lo: 11.6, hi: 17.2 },
+      cal: { v: 12.4, lo: 10.1, hi: 15.8 }, n: { weeks: 4, obs: 96 }, method: "spread", verdict: "cannot be scored yet", note: "Note-DRS: too few weeks." }],
+  maps: { "ep-level": { method: "linear", params: { a: 0.1, b: 0.9 }, fittedOn: { weeks: 7, obs: 4149 } } },
+  ledger: { rows: 58, resolved: 41, brier: 0.233, coverage80: 0.83, note: "Note-LED: scored as each forecast resolves." },
+  limits: ["Limit-CAL-1: one season, seven deadlines.", "Limit-CAL-2: the same players recur across weeks."] } : null;
+const withCert = function (base, cert, calib) {
+  return base ? Object.assign({}, base, { PRE: Object.assign({}, base.PRE || {}, { certainty: cert, calibration: calib }) }) : null;
+};
+const MCP_CERT = withCert(MCP_SEASON || MCP, CERT_FIX, CALIB_FIX);
+const MCP_CERT_DRAFT = withCert(MCP_SIGN || MCP_SETTLED_RICH || MCP_SETTLED || MCP, CERT_FIX, CALIB_FIX);
+const MCP_CERT_LAND = withCert(MCP, CERT_FIX, CALIB_FIX);
 /* The audit of 30 Nov: between the run's time and the next rebuild the build in the manager's hands is a pre-run one. MCP_PRERUN
    is that block (the shipped one when it is pre-run, else a flipped copy carrying the pre-run sheet); WV_PASSED is a minute after
    its run. */
@@ -607,7 +685,9 @@ const FIX = {
       { ctx: CTX_MKT, ui: uiFor("plan", false), on: ON, plan: PLAN, onConfirm: noop, mc: MCP }]
       .concat(MCP_WC ? [{ ctx: CTX, ui: UI_PLAN_SOLVED, on: ON, plan: PLAN, onConfirm: noop, mc: MCP_WC }] : [])
       .concat(MCP_DEAR ? [{ ctx: CTX, ui: UI_PLAN_SOLVED, on: ON, plan: PLAN, onConfirm: noop, mc: MCP_DEAR }] : [])
-      .concat(MCP_MOVES ? [{ ctx: CTX, ui: UI_PLAN_SOLVED, on: ON, plan: PLAN, onConfirm: noop, mc: MCP_MOVES }] : []),
+      .concat(MCP_MOVES ? [{ ctx: CTX, ui: UI_PLAN_SOLVED, on: ON, plan: PLAN, onConfirm: noop, mc: MCP_MOVES }] : [])
+      // E-228: a block carrying PRE.certainty for its plan, so the Wildcard 1 now lines and the pl-sure note render
+      .concat(MCP_CERT ? [{ ctx: CTX, ui: UI_PLAN_SOLVED, on: ON, plan: PLAN, onConfirm: noop, mc: MCP_CERT }] : []),
     fuzz: { ctx: CTX, ui: uiFor("plan", false), on: ON, plan: PLAN, onConfirm: noop, mc: MCP }
   },
   TabSquad: { props: { ctx: CTX, ui: uiFor("squad", true), on: ON, onConfirm: noop, mc: MCP }, text: [] },
@@ -645,9 +725,18 @@ const FIX = {
       .concat(MCP_H2H_NEXT ? [{ ctx: CTX, ui: uiFor("draft", true), on: ON, state: baseState, onLeague: noop, mc: MCP_H2H_NEXT }] : [])
       // the finishing forecast (30 Nov 2026): a block that carries one, so df-forecast renders whatever the shipped block holds
       .concat(MCP_FORECAST ? [{ ctx: CTX, ui: uiFor("draft", true), on: ON, state: baseState, onLeague: noop, mc: MCP_FORECAST }] : [])
+      // E-228: the settled sheet with PRE.certainty, so the head-to-head and sheet lines and the df-sure note render
+      .concat(MCP_CERT_DRAFT ? [{ ctx: CTX, ui: uiFor("draft", true), on: ON, state: baseState, onLeague: noop, mc: MCP_CERT_DRAFT }] : [])
   },
   ForecastBlock: { props: { fv: F("forecastView")(MCP_FORECAST, "classic"), testid: "rv-forecast" }, text: ["testid"],
     variants: [{ fv: F("forecastView")(MCP_FORECAST, "draft"), testid: "df-forecast" }] },
+  /* E-228: the certainty line, the note and the calibration scorecard, from the contract-built fixtures */
+  CertaintyLine: { props: { entry: CERT_FIX ? CERT_FIX.entries["c-wc-nowfh"] : null, testid: "plan-wcnow-sure", lead: "To GW19:" }, text: ["testid", "lead"],
+    variants: CERT_FIX ? [{ entry: CERT_FIX.entries["c-wc-nowfh-season"], testid: "plan-wcnow-sure-season" }] : [] },
+  CertaintyNote: { props: { cert: CERT_FIX, testid: "pl-sure", game: "classic" }, text: ["testid", "game"], variants: [{ cert: CERT_FIX, testid: "df-sure", game: "draft" }] },
+  CalibrationCard: { props: { view: F("calibrationView")(MCP_CERT), testid: "rw-calib" }, text: ["testid"] },
+  CalibrationSection: { props: { ui: { mode: "full", tab: "review", open: allOpen(), reveals: {} }, on: ON, mc: MCP_CERT }, text: [],
+    variants: [{ ui: uiFor("review", false), on: ON, mc: MCP_CERT }] },
   TabChips: { props: { ctx: CTX, ui: uiFor("chips", true), on: ON, plan: PLAN, onConfirm: noop, mc: MCP }, text: [],
     fuzz: { ctx: CTX, ui: uiFor("chips", false), on: ON, plan: PLAN, onConfirm: noop, mc: MCP } },
   /* v110 D0: the two tabs the port adds (D4 Odds, D5 Review), scaffolded by the integration in src/mc_ui.jsx and
@@ -3093,6 +3182,183 @@ DEGRADED.forEach(function (d) {
   let jt = 0; [null, "x", 3, [], { sections: "x", at: "y" }, { sections: [], at: 1 }].forEach(function (j) { try { blk(j, "rv-forecast"); const r = tryRender("ForecastBlock", { fv: j, testid: "rv-forecast" }); if (!r.ok) jt++; } catch (e) { jt++; } });
   assert("FC4-a-malformed-snapshot-draws-nothing-and-junk-views-are-refused", bad.length === 0 && jt === 6, bad.join("; ") || "10 malformed snapshots give ok false; 6 junk views refused");
 }
+
+/* E-228 · certainty and calibration (30 Nov 2026). The rules, each shown to bite:
+   CE1 every printed number of a line is its entry's (the percent of the favoured option, the range of its margin), and a line
+       drawn from a moved p90 is caught; CE2 0.999 prints 99% and 0.001 prints 1% (an unclamped print is caught); CE3 the option
+       named is the one the entry favours (a and b swapped is caught); CE4 within 0.05 of a half the line says "a coin flip"
+       whatever the entry's word, and outside it the word (0.6 is not a coin flip); CE5 every placement draws its lines and notes
+       on the fixture, and nothing at all on an absent, stale-hash or malformed block; CE6 Classic placements never print a Draft
+       entry and the reverse (N3), even when an entry claims the other game; CE7 the first paint of every tab and of the landing
+       card is word for word the same with the fixtures present; CE8 the note prints the method, every calibration figure and
+       only its own game's limits; CE9 the scorecard prints every row's value and range, a dash for a missing calibrated value,
+       the weeks, the observations, the verdict and the game tag, and a dropped value is caught; CE10 the views are total on junk. */
+console.log("");
+console.log("--- E-228 · certainty and calibration ---");
+(function () {
+  if (!CERT_FIX || !CALIB_FIX || !MCP_CERT || !MCP_CERT_DRAFT) { assert("CE0-the-certainty-and-calibration-fixtures-build", false, "fixtures missing"); return; }
+  const cT = F("certaintyText"), cE = F("certaintyEntry"), cV = F("calibrationView");
+  const vt = function (html) { return visibleText(html); };
+  const lineOf = function (e) { const r = tryRender("CertaintyLine", { entry: e, testid: "ce-x" }); return r.ok ? vt(r.html) : "threw " + (r.err && r.err.message); };
+  const sg = function (x) { const r = Math.round(x); return r > 0 ? "+" + r : r < 0 ? "−" + Math.abs(r) : "0"; };
+  // the independent expectation: the favoured option, its percent clamped to 1..99, and the range of its margin
+  const expect = function (e) { const fa = e.favours === "a", q = fa ? e.p : 1 - e.p, pct = Math.min(99, Math.max(1, Math.round(q * 100)));
+    return { pct: pct, opt: fa ? e.a : e.b, other: fa ? e.b : e.a, lo: sg(fa ? e.p10 : -e.p90), hi: sg(fa ? e.p90 : -e.p10), coin: pct >= 45 && pct <= 55 }; };
+  const problems = function (txt, e) { const x = expect(e), out = [];
+    if (txt.indexOf("How sure: " + x.pct + "% that " + x.opt + " ") < 0) out.push("percent or option");
+    if (txt.indexOf("80% range " + x.lo + " to " + x.hi + " points") < 0) out.push("range");
+    if (txt.indexOf(x.other) >= 0) out.push("names the other option");
+    if (x.coin || e.word === "coin flip" ? txt.indexOf("(a coin flip)") < 0 || (e.word !== "coin flip" && txt.indexOf(e.word) >= 0) : txt.indexOf("(" + e.word + ")") < 0) out.push("word");
+    if ((e.basis.approx.length > 0) !== (txt.indexOf("(part approximated)") >= 0)) out.push("approx mark");
+    if ((e.beyondRecord === true) !== (txt.indexOf("beyond what the record can test") >= 0)) out.push("record mark");
+    return out; };
+  const ids = Object.keys(CERT_FIX.entries);
+  const bad1 = [];
+  ids.forEach(function (id) { const p = problems(lineOf(CERT_FIX.entries[id]), CERT_FIX.entries[id]); if (p.length) bad1.push(id + ": " + p.join(",")); });
+  const moved = JSON.parse(JSON.stringify(CERT_FIX.entries["c-wc-nowfh"])); moved.p90 += 5;
+  const mut1 = problems(lineOf(moved), CERT_FIX.entries["c-wc-nowfh"]);
+  assert("CE1-every-printed-number-of-a-certainty-line-is-its-entry's-field", bad1.length === 0 && ids.length >= 4 && mut1.indexOf("range") >= 0,
+    (bad1.join("; ") || ids.length + " entries printed exactly") + "; the moved-p90 mutation is caught (" + mut1.join(",") + ")");
+  const at = function (p, fav) { return Object.assign({}, CERT_FIX.entries["c-wc-nowfh"], { p: p, favours: fav || "a" }); };
+  const t999 = lineOf(at(0.999)), t001 = lineOf(at(0.001)), t0 = lineOf(at(0)), t1 = lineOf(at(1));
+  const unclamped = function (e) { const x = expect(e), q = e.favours === "a" ? e.p : 1 - e.p; return "How sure: " + Math.round(q * 100) + "% that " + x.opt + " is the better call (" + e.word + "). 80% range " + x.lo + " to " + x.hi + " points."; };
+  assert("CE2-a-chance-of-0.999-prints-99%-and-0.001-prints-1%-never-100-or-0",
+    /How sure: 99% /.test(t999) && /How sure: 1% /.test(t001) && /How sure: 1% /.test(t0) && /How sure: 99% /.test(t1) &&
+      problems(unclamped(at(0.999)), at(0.999)).indexOf("percent or option") >= 0 && problems(unclamped(at(0.001)), at(0.001)).indexOf("percent or option") >= 0,
+    "«" + t999.slice(0, 40) + "» «" + t001.slice(0, 40) + "»; an unclamped print (100%, 0%) is caught");
+  const fb = CERT_FIX.entries["c-wc-nowfh-season"], tb = lineOf(fb), sw = Object.assign({}, fb, { a: fb.b, b: fb.a });
+  assert("CE3-the-option-named-is-the-one-the-entry-favours",
+    tb.indexOf("that " + fb.b + " is the better call") >= 0 && tb.indexOf(fb.a) < 0 && problems(lineOf(sw), fb).length > 0,
+    "«" + tb.slice(0, 120) + "»; a and b swapped is caught");
+  const coin = [0.45, 0.47, 0.5, 0.53, 0.55].map(function (p) { return lineOf(at(p)); });
+  const notCoin = [0.44, 0.56, 0.6].map(function (p) { return lineOf(at(p)); });
+  assert("CE4-within-0.05-of-a-half-the-line-says-a-coin-flip-whatever-the-word",
+    coin.every(function (t) { return t.indexOf("(a coin flip)") >= 0 && t.indexOf("word-CWN") < 0; }) &&
+      notCoin.every(function (t) { return t.indexOf("(word-CWN)") >= 0 && t.indexOf("coin flip") < 0; }) &&
+      problems(lineOf(at(0.6)), Object.assign({}, at(0.6), { p: 0.5 })).indexOf("word") >= 0 &&
+      // the pipeline's own word for 0.55..0.60 is "coin flip": it prints as "a coin flip", the same words as the 45..55 band
+      lineOf(Object.assign({}, at(0.59), { word: "coin flip" })).indexOf("(a coin flip)") >= 0,
+    coin.map(function (t) { return (/\(([^)]*)\)/.exec(t) || [])[1]; }).join(" | ") + " · " + notCoin.map(function (t) { return (/\(([^)]*)\)/.exec(t) || [])[1]; }).join(" | "));
+
+  // the placements: Plan (inside the plan-wcnow reveal), the landing's Why reveal, the Draft head-to-heads and sheet lines, the notes, Review
+  const UIP = { mode: "full", tab: "plan", open: allOpen(), reveals: allOpenExcept(["wc-lock"]) };
+  const plan = function (mc) { const r = tryRender("TabPlan", { ctx: CTX, ui: UIP, on: ON, plan: PLAN, onConfirm: noop, mc: mc }); return r.ok ? r.html : "threw " + (r.err && r.err.message); };
+  const land = function (mc) { const r = tryRender("GwActionCard", { plan: PLAN, ctx: CTX, mode: "full", reveals: allOpenExcept(["wc-lock"]), onReveal: noop, onConfirm: noop, mc: mc }); return r.ok ? r.html : "threw " + (r.err && r.err.message); };
+  const draft = function (mc, ctx) { const r = tryRender("TabDraft", { ctx: ctx || CTX, ui: uiFor("draft", true), on: ON, state: baseState, onLeague: noop, mc: mc }); return r.ok ? r.html : "threw " + (r.err && r.err.message); };
+  const review = function (mc) { const r = tryRender("CalibrationSection", { ui: { mode: "full", tab: "review", open: allOpen(), reveals: {} }, on: ON, mc: mc }); return r.ok ? r.html : "threw " + (r.err && r.err.message); };
+  const T = function (id) { return 'data-testid="' + id + '"'; };
+  const hP = plan(MCP_CERT), hL = land(MCP_CERT_LAND), hD = draft(MCP_CERT_DRAFT), hR = review(MCP_CERT);
+  const reach = { "plan-wcnow-sure": hP, "plan-wcnow-sure-season": hP, "rev-pl-sure": hP, "pl-sure": hP, "ld-why-sure-moves": hL, "ld-why-sure-armband": hL,
+    "df-h2h-sure": hD, "rev-df-sure": hD, "df-sure": hD, "sec-rw-calib": hR, "rw-calib": hR };
+  // the sheet lines are reached through the constructed sign-now copy and the rich copy's next-run claim, whatever the week holds
+  if (MCP_SIGN) reach["df-sign-sure"] = hD;
+  if (MCP_SETTLED_RICH) reach["df-claim-sure"] = hD;
+  const miss = Object.keys(reach).filter(function (id) { return reach[id].indexOf(T(id)) < 0; });
+  // and each line in a placement is its own entry's
+  const inPlace = [["plan-wcnow-sure", hP, "c-wc-nowfh"], ["plan-wcnow-sure-season", hP, "c-wc-nowfh-season"], ["ld-why-sure-moves", hL, "c-moves-" + CERT_GW], ["ld-why-sure-armband", hL, "c-armband-" + CERT_GW]]
+    .concat(CERT_DRAFT_IDS.h2h.map(function (id) { return ["df-h2h-sure", hD, id]; })).concat(CERT_DRAFT_IDS.sign.map(function (id) { return ["df-sign-sure", hD, id]; }))
+    .concat(CERT_DRAFT_IDS.claim.map(function (id) { return ["df-claim-sure", hD, id]; }));
+  const linesIn = function (html, tid) { const out = []; let m; const RE = /<div class="cert" data-testid="([^"]+)"[^>]*>([^<]*)<\/div>/g; while ((m = RE.exec(html))) if (m[1] === tid) out.push(m[2]); return out; };
+  const leadOk = linesIn(hP, "plan-wcnow-sure").every(function (l) { return /^To GW\d+: How sure: /.test(l); }) && linesIn(hP, "plan-wcnow-sure-season").every(function (l) { return /^To GW38: How sure: /.test(l); }) &&
+    linesIn(hL, "ld-why-sure-moves").every(function (l) { return l.indexOf("GW" + CERT_GW + " moves: How sure: ") === 0; }) && linesIn(hL, "ld-why-sure-armband").every(function (l) { return l.indexOf("GW" + CERT_GW + " armband: How sure: ") === 0; });
+  if (!leadOk) miss.push("the horizon or week lead");
+  const wrong = inPlace.filter(function (t) { return !linesIn(t[1], t[0]).some(function (l) { return problems(l, CERT_FIX.entries[t[2]]).length === 0; }); }).map(function (t) { return t[2]; });
+  // stale: another plan's hash; absent; malformed in five ways
+  const variantsOf = function (base) {
+    const bad = function (f) { const c = JSON.parse(JSON.stringify(CERT_FIX)); f(c); return c; };
+    const badK = function (f) { const c = JSON.parse(JSON.stringify(CALIB_FIX)); f(c); return c; };
+    return [["absent", withCert(base, null, null)], ["stale", withCert(base, Object.assign({}, CERT_FIX, { hash: "another-plan" }), Object.assign({}, CALIB_FIX, { hash: "another-plan" }))],
+      ["no-entries", withCert(base, bad(function (c) { c.entries = [1, 2]; }), badK(function (c) { c.rows = "x"; }))],
+      ["junk-entries", withCert(base, bad(function (c) { Object.keys(c.entries).forEach(function (k) { c.entries[k] = { ok: true, p: NaN, a: 3 }; }); }), badK(function (c) { c.rows = [null, { id: 1 }, { id: "x", game: "both", what: "w", metric: "m", raw: { v: NaN, lo: 0, hi: 1 }, n: { weeks: 1, obs: 1 }, method: "linear", verdict: "off" }]; }))],
+      ["not-ok", withCert(base, bad(function (c) { Object.keys(c.entries).forEach(function (k) { c.entries[k].ok = false; }); }), badK(function (c) { c.rows.forEach(function (r) { r.method = "magic"; }); }))],
+      ["out-of-range", withCert(base, bad(function (c) { Object.keys(c.entries).forEach(function (k) { c.entries[k].p = 1.7; c.entries[k].p10 = 50; c.entries[k].p90 = -50; }); }), badK(function (c) { c.at = "not a date"; }))],
+      ["string", withCert(base, "certainty", "calibration")]];
+  };
+  const drew = function (html) { return html.indexOf('class="cert"') >= 0 || html.indexOf("rev-pl-sure") >= 0 || html.indexOf("rev-df-sure") >= 0 || html.indexOf("cert-n") >= 0 || html.indexOf("sec-rw-calib") >= 0; };
+  const leaks = [];
+  variantsOf(MCP_SEASON || MCP).forEach(function (v) { const h = plan(v[1]); if (drew(h) || /^threw/.test(h)) leaks.push("plan " + v[0]); });
+  variantsOf(MCP).forEach(function (v) { const h = land(v[1]); if (drew(h) || /^threw/.test(h)) leaks.push("landing " + v[0]); });
+  variantsOf(MCP_SIGN || MCP_SETTLED_RICH || MCP_SETTLED || MCP).forEach(function (v) { const h = draft(v[1]); if (drew(h) || /^threw/.test(h)) leaks.push("draft " + v[0]); });
+  variantsOf(MCP).forEach(function (v) { const h = review(v[1]); if (h !== "" ) leaks.push("review " + v[0]); });
+  assert("CE5-every-placement-draws-its-lines-on-the-fixture-and-nothing-on-an-absent-stale-or-malformed-block",
+    miss.length === 0 && wrong.length === 0 && leaks.length === 0 && drew(hP) && drew(hD),
+    (miss.length ? "unreached " + miss.join(",") + " · " : "") + (wrong.length ? "wrong entry in " + wrong.join(",") + " · " : "") + (leaks.length ? "drawn on " + leaks.join(",") : "") ||
+      Object.keys(reach).length + " testids reached, " + inPlace.length + " lines each its own entry's; 7 bad blocks x 4 placements draw nothing");
+  // N3: the Classic placements print no Draft marker and the Draft placements no Classic marker; an entry that claims the other game is refused
+  const dMarks = /A-D[HSC]\d|B-D[HSC]\d|Limit-D[HSC]\d/, cMarks = /A-C(WN|WS|MV|AR)|B-C(WN|WS|MV|AR)|Limit-C(WN|WS|MV|AR)/;
+  const cross = JSON.parse(JSON.stringify(CERT_FIX));
+  cross.entries["c-wc-nowfh"].game = "draft"; cross.entries["c-moves-" + CERT_GW].game = "draft";
+  CERT_DRAFT_IDS.h2h.concat(CERT_DRAFT_IDS.sign).forEach(function (id) { cross.entries[id].game = "classic"; });
+  const hPx = plan(withCert(MCP_SEASON || MCP, cross, CALIB_FIX)), hLx = land(withCert(MCP, cross, CALIB_FIX)), hDx = draft(withCert(MCP_SIGN || MCP_SETTLED_RICH || MCP_SETTLED || MCP, cross, CALIB_FIX));
+  const crossOk = hPx.indexOf("A-CWN") < 0 && hPx.indexOf("B-CWS") >= 0 && hLx.indexOf("A-CMV") < 0 && hLx.indexOf("A-CAR") >= 0 &&
+    CERT_DRAFT_IDS.h2h.concat(CERT_DRAFT_IDS.sign).every(function (id) { return vt(hDx).indexOf(expect(CERT_FIX.entries[id]).opt) < 0; });
+  // mutation: without its id, the entry check alone would accept the Draft-claimed entry; certaintyEntry refuses it
+  const guardBites = F("certaintyValid")(cross.entries["c-wc-nowfh"], null) === true && cE(withCert(MCP, cross, CALIB_FIX), "c-wc-nowfh") === null;
+  assert("CE6-Classic-placements-never-print-a-Draft-entry-and-Draft-placements-never-a-Classic-one-(N3)",
+    !dMarks.test(vt(hP)) && !dMarks.test(vt(hL)) && !cMarks.test(vt(hD)) && cMarks.test(vt(hP)) && dMarks.test(vt(hD)) && crossOk && guardBites,
+    "Plan " + !dMarks.test(vt(hP)) + ", landing " + !dMarks.test(vt(hL)) + ", Draft " + !cMarks.test(vt(hD)) + "; entries claiming the other game refused " + crossOk + "; the id guard bites " + guardBites);
+  // first paint, word for word, with and without the fixtures (and the mutation: the Plan with its reveals open is not the same)
+  const fp = [
+    ["plan", function (mc) { return tryRender("TabPlan", { ctx: CTX, ui: uiFor("plan", false), on: ON, plan: PLAN, onConfirm: noop, mc: mc }); }, MCP_SEASON || MCP],
+    ["draft", function (mc) { return tryRender("TabDraft", { ctx: CTX, ui: uiFor("draft", false), on: ON, state: baseState, onLeague: noop, mc: mc }); }, MCP_SIGN || MCP_SETTLED_RICH || MCP_SETTLED || MCP],
+    ["landing", function (mc) { return tryRender("GwActionCard", FIX.GwActionCard ? Object.assign({}, FIX.GwActionCard.props, { mc: mc }) : {}); }, MCP],
+    ["command", function (mc) { return tryRender("TabCommand", { ctx: CTX, ui: uiFor("command", false), on: { sec: noop, rev: noop, done: noop }, mc: mc }); }, MCP],
+    ["review", function (mc) { return tryRender("TabReview", { ctx: CTX, ui: uiFor("review", false), on: ON, mc: mc }); }, MCP],
+    ["rivals", function (mc) { return tryRender("TabRivals", { ctx: CTX, ui: uiFor("rivals", false), on: ON, plan: PLAN, simLeague: 0, onSimLeague: noop, onConfirm: noop, mc: mc }); }, MCP],
+    ["chips", function (mc) { return tryRender("TabChips", { ctx: CTX, ui: uiFor("chips", false), on: ON, plan: PLAN, onConfirm: noop, mc: mc }); }, MCP],
+    ["squad", function (mc) { return tryRender("TabSquad", { ctx: CTX, ui: uiFor("squad", false), on: ON, onConfirm: noop, mc: mc }); }, MCP]];
+  const diffs = [], counts = [];
+  fp.forEach(function (t) { const a = t[1](t[2]), b = t[1](withCert(t[2], CERT_FIX, CALIB_FIX));
+    if (!a.ok || !b.ok || vt(a.html) !== vt(b.html)) diffs.push(t[0] + " " + (a.ok ? wordsOf(a.html) : "threw") + "→" + (b.ok ? wordsOf(b.html) : "threw")); else counts.push(t[0] + " " + wordsOf(a.html)); });
+  const rcClosed = review(MCP_CERT).length ? tryRender("CalibrationSection", { ui: uiFor("review", false), on: ON, mc: MCP_CERT }) : { ok: false };
+  const closedOnly = rcClosed.ok && vt(rcClosed.html) === "How well calibrated is this app?";
+  const openP = tryRender("TabPlan", { ctx: CTX, ui: { mode: "full", tab: "plan", open: {}, reveals: { "plan-wcnow-weeks": true } }, on: ON, plan: PLAN, onConfirm: noop, mc: MCP_CERT });
+  const closedP = tryRender("TabPlan", { ctx: CTX, ui: uiFor("plan", false), on: ON, plan: PLAN, onConfirm: noop, mc: MCP_CERT });
+  const bites = openP.ok && closedP.ok && wordsOf(openP.html) > wordsOf(closedP.html) && openP.html.indexOf('class="cert"') >= 0 && closedP.html.indexOf('class="cert"') < 0;
+  assert("CE7-first-paint-of-every-tab-and-the-landing-card-is-word-for-word-the-same-with-the-fixtures-present",
+    diffs.length === 0 && closedOnly && bites,
+    (diffs.length ? "changed: " + diffs.join(", ") : counts.join(", ")) + "; Review gains only the closed section title " + closedOnly + "; a line on first paint would be caught " + bites);
+  // the note: method, every calibration figure, the game's own limits
+  const note = function (game) { const r = tryRender("CertaintyNote", game ? { cert: CERT_FIX, testid: "pl-sure", game: game } : { cert: CERT_FIX, testid: "pl-sure" }); return r.ok ? vt(r.html) : ""; };
+  const K = CERT_FIX.cal, nC = note("classic"), nD = note("draft"), nAll = note(null);
+  const figs = ["10 000 times", "in " + K.window, Math.round(K.coverage80.raw1 * 100) + "% of outcomes one week ahead before calibration and " + Math.round(K.coverage80.w1 * 100) + "% after",
+    "three weeks ahead, " + Math.round(K.coverage80.raw3 * 100) + "% before and " + Math.round(K.coverage80.w3 * 100) + "% after", K.rmse.toFixed(2) + " points a player a week", "against " + K.benchRmse.toFixed(2),
+    K.origins + " deadlines", "4 149 player-weeks", "about " + Math.round(K.calSd * 100) + " points", "above " + Math.round(K.maxTested * 100) + "%"];
+  const nMiss = figs.filter(function (f) { return nC.indexOf(f) < 0; });
+  const cutK = JSON.parse(JSON.stringify(CERT_FIX)); cutK.cal.rmse = 3.99;
+  const rCut = tryRender("CertaintyNote", { cert: cutK, testid: "pl-sure", game: "classic" }), cutMiss = figs.filter(function (f) { return !rCut.ok || vt(rCut.html).indexOf(f) < 0; });
+  assert("CE8-the-note-prints-the-method-every-calibration-figure-and-only-its-own-game's-limits",
+    nMiss.length === 0 && cutMiss.length === 1 && /Limit-CWN/.test(nC) && !/Limit-D/.test(nC) && /Limit-DH0|Limit-DS0|Limit-DC0/.test(nD) && !/Limit-C/.test(nD) && /Limit-CWN/.test(nAll) && /Limit-D/.test(nAll),
+    (nMiss.length ? "missing «" + nMiss.join("» «") + "»" : figs.length + " figures printed") + "; a changed figure is caught (" + cutMiss.length + "); limits kept to their game");
+  // the scorecard
+  const view = cV(MCP_CERT), card = tryRender("CalibrationCard", { view: view, testid: "rw-calib" }), cTxt = card.ok ? vt(card.html) : "";
+  const num = function (x) { const a = Math.abs(x), s = a >= 100 ? x.toFixed(0) : a >= 10 ? x.toFixed(1) : x.toFixed(2); return s.charAt(0) === "-" ? "−" + s.slice(1) : s; };
+  const ivS = function (x) { return x ? num(x.v) + " (" + num(x.lo) + " to " + num(x.hi) + ")" : "—"; };
+  const cMiss = [];
+  CALIB_FIX.rows.forEach(function (r) {
+    [r.what, r.metric, ivS(r.raw), ivS(r.cal), r.n.weeks + " · " + String(r.n.obs).replace(/\B(?=(\d{3})+(?!\d))/g, " "), r.verdict].concat(r.note ? [r.note] : []).concat(r.target === null ? [] : ["target " + num(r.target)])
+      .forEach(function (s) { if (cTxt.indexOf(s) < 0) cMiss.push(r.id + ":" + s); });
+  });
+  const L = CALIB_FIX.ledger, ledS = ["58 forecasts published, 41 resolved", "Brier score " + L.brier.toFixed(3), "held " + Math.round(L.coverage80 * 100) + "%", L.note, "GW6–12 (7 weeks)"].concat(CALIB_FIX.limits);
+  ledS.forEach(function (s) { if (cTxt.indexOf(s) < 0) cMiss.push("ledger:" + s); });
+  const tagOk = card.ok && /data-game="classic"[^>]*><span class="tag tag-s">Classic<\/span> What-CLA/.test(card.html) && /data-game="draft"[^>]*><span class="tag tag-d">Draft<\/span> What-DRA/.test(card.html) &&
+    /data-game="both"[^>]*>What-BTH/.test(card.html) && (card.html.match(/data-testid="rw-calib-row"/g) || []).length === CALIB_FIX.rows.length;
+  const dropped = JSON.parse(JSON.stringify(view)); dropped.rows[0].raw.hi = 1.99;
+  const dTxt = vt(tryRender("CalibrationCard", { view: dropped, testid: "rw-calib" }).html || "");
+  assert("CE9-the-scorecard-prints-every-row's-value-range-weeks-observations-verdict-and-game-tag-and-the-ledger",
+    view.ok && view.rows.length === CALIB_FIX.rows.length && cMiss.length === 0 && tagOk && dTxt.indexOf(ivS(CALIB_FIX.rows[0].raw)) < 0,
+    (cMiss.length ? "missing " + cMiss.join(" | ") : CALIB_FIX.rows.length + " rows and the ledger printed") + "; tags " + tagOk + "; a changed range is caught");
+  // total on junk: the views never throw, never give NaN, and refuse every malformed block
+  const JK = [null, undefined, 0, "x", [], {}, { PRE: {}, PLAN: {} }, { PRE: { certainty: CERT_FIX, calibration: CALIB_FIX }, PLAN: { hash: 5 } },
+    { PRE: { certainty: [], calibration: [] }, PLAN: { hash: CERT_FIX.hash } }, { PRE: null, PLAN: { hash: CERT_FIX.hash } }];
+  const jb = [];
+  JK.forEach(function (j, i) {
+    try { if (cE(j, "c-wc-nowfh") !== null) jb.push(i + " entry"); const v = cV(j); if (v.ok || v.rows.length) jb.push(i + " view"); const t = cT(j); if (t.ok || /NaN|undefined/.test(JSON.stringify(t))) jb.push(i + " text"); }
+    catch (e) { jb.push(i + " threw"); }
+  });
+  ["", "C-WC", "c-", "x-wc-now", 7, null, "c-wc-nowfh\n"].forEach(function (id) { if (cE(MCP_CERT, id) !== null) jb.push("id " + JSON.stringify(id)); });
+  assert("CE10-the-certainty-and-calibration-views-are-total-on-junk", jb.length === 0, jb.join(", ") || JK.length + " junk blocks and 7 junk ids give nothing");
+})();
 
 // ---------------------------------------------------------------- 8. pass C — junk props
 
