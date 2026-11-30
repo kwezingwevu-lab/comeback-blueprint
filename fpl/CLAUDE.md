@@ -466,6 +466,14 @@ point: a rule in a prompt that no function names is a rule nobody applies.
   (`rv-december`, the tab's primary panel) and Draft (`df-december`), and Part M says both. A rival back from a free hit is
   held on the week before's picks (fetch_live.cjs fetches them), never the free-hit fifteen (E-216). Nobody can promise first place:
   the reply gives the chips-counted figure as the honest one. Classic and Draft figures are never added together.
+- **The manager's rules of 30 Nov 2026 (E-220, E-221):** "hyperfocus on the best 11 and bench order for each discreet
+  gameweek" in both games, and "score the most ... in a particular GW, Month and the full season" (his answer: "Most points,
+  any player"; expected points, never rank-seeking). Every planned week prints its eleven by line, the armband and the
+  bench in order (plan-week-xi); the Bench Boost week prints the best legal eleven of its fifteen (E.bestXI), the one to set
+  if the chip is not played; a fixed week is his and is never re-judged. The horizons table runs GW, month, to the chip stop
+  and the season to GW38 side by side, each with its best and the cost of chasing it. Wildcard 1 now is compared like for
+  like: `FH_BASE=now python3 pipeline/free_hit.py` after `free_hit.py`, folded as timing.nowFh and the season path nowfh
+  (plan-wcnow). The whole refresh chain is `bash pipeline/fullchain.sh <fpl dir> <prev mc_data.json>`.
 - **Selling price.** The price paid plus half of any rise, rounded down to £0.1m; a fall is taken in
   full. Price paid is `now_cost − cost_change_start` for the original fifteen and `element_in_cost`
   from `/api/entry/{id}/transfers/` for anyone bought since. A screenshot is not a source: prices

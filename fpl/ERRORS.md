@@ -2518,3 +2518,52 @@ Three more clear once FPL marks GW12 finished (Classic events[12].finished was s
 - the Draft surfaces that still treat GW12 as unplayed;
 - the GW12 head-to-head focus;
 - Mbeumo's GW12 minutes.
+
+### E-220 · v110 · closed · "Wildcard 1 now or before GW19" was not answered like for like: the now path held the free hit while the plan of record played it
+CAUSE: the manager asked (30 Nov, about 13:40Z) to "maximise points scored by GW38" with "a clear comparison between taking the WC 1 now or before GW19 deadline". The plan of record plays the free hit and bench boost in their best December pair (GW15 and GW16, E-209 and E-211) and Wildcard 1 in GW19 (E-179). The solver's own path (Wildcard 1 in GW13) was only solved holding the free hit. So the season view's GW13-against-GW19 delta mixed a chip difference into the wildcard question.
+CAUGHT: 30 Nov 2026, while planning the evening run (round 6), before anything shipped.
+RULE:
+- **The same pair search from the now path.** `FH_BASE=now python3 pipeline/free_hit.py` runs the free-hit and bench-boost pair search from timing.now.
+  - It refuses unless the wildcard is in the first window week and every gap is under 0.01.
+  - Once the prefix has played the wildcard, the suffix carries wildcard=False, and `solve_window(..., wc_spent=True)` skips latest_wildcard.
+  - It writes timing.freehitNow and never timing.freehit; the default run stays byte-identical.
+- **plan.cjs folds it as timing.nowFh,** checked against st.now: one wildcard, in the first week; the same prefix and base signature; the December month; and every gap under 0.01.
+- **The season view gains a fifth path, nowfh** (season_ep.cjs, season.py, precompute.cjs), with two deltas: wc_timing_fh = plan − nowfh, and freehit_now = nowfh − solver.
+- **The plan-wcnow panel** shows two columns, Wildcard 1 GW13 (now) and Wildcard 1 GW19 (your plan):
+  - rows: each week, December, to GW19, GW20–38, and the season;
+  - this week's action under each;
+  - each week's eleven, captain, vice and bench in order;
+  - one verdict.
+  It reads "now" only when the wildcard week is the next deadline.
+- **Result on the 12:02Z block:** WC GW13, FH GW15, BB GW16 gives 472.77 to GW19 (20 pairs, all Optimal). Season to GW38: 1715.61 against the plan's 1709.73, so GW19 is −5.88 on the season (−7.85 to GW19, +1.97 after). It is the manager's call (E-179).
+TEST:
+- plan_legality nowFhVerdict: the rule replay is legal; one wildcard, in GW13; the free hit and bench boost in December; the prefix is now's GW13 row; total = Σ epNet; the grid is complete; best = max. Each has a mutation.
+- components:
+  - the season rule over five paths (the deltas equal the path differences), with a mutation;
+  - E-220: the panel's cells come from the plan file and the season block; swapped columns are caught; "now" shows only when it is next.
+- Counts: components 422/422; plan_legality 76/76 on the fresh block.
+
+### E-221 · v110 · closed · the best eleven and bench order were not shown for every gameweek, and the full season stood apart from the gameweek and month
+CAUSE: the manager asked, twice on 30 Nov, to "hyperfocus" on "the best 11 and bench order for each discreet gameweek", "for both draft and classic". He then asked for "score the most out of all players in a particular GW, Month and the full season" and chose "Most points, any player" (not rank-seeking).
+- **Classic week table (plan-week-table):** it showed moves, chip, captain and expected points only. Each week's eleven, bench and second keeper were in PLAN.plan.weeks and never shown.
+- **Classic horizons table:** it stopped at the chip window (to GW19). The full season to GW38 lived only in the season view.
+- **Draft:** it showed only GW13's eleven. Its part is in E-219.
+- **What the new rule caught on the committed 27 Nov block:**
+  - GW12 captain Gomez (3.96) against Calvert-Lewin (4.98) in the eleven. GW12 was plan.fixedWeek, the manager's own team under his rule of 5 Nov, not the solver's.
+  - The GW16 Bench Boost eleven was 58.66 against a best legal 62.78. With the chip, all fifteen score, so the solver's split between eleven and bench is arbitrary. The points were unaffected, but the printed "eleven" would lose 4.1 if the chip were not played.
+CAUGHT: 30 Nov 2026, about 13:55–14:20Z, by the new components rule on its first run, before anything shipped.
+RULE:
+- **Every planned Classic week prints its own eleven by line** (weekXiLine), each line sorted on that week's expected points (E.ep). It also prints the captain and vice ("Triple Captain" if played), and the bench in its stored order with the keeper last.
+- **A fixed week** prints as the manager set it, marked "(your own team, fixed by your rule)", and is never re-judged.
+- **The Bench Boost week** prints the best legal eleven of that fifteen (E.bestXI), with the bench in points order and the armband on the best. It says "this eleven is the one to set in case the chip is not played". solve.py classic() is untouched.
+- **The horizons table carries four rows:** GW13, December, to GW19, and "Season, to GW38" (from the season block solved for this plan). Best is the highest season total of its paths; its cost is what that path gives up to GW19.
+- **A lens line** names the best full-season path against the plan, inside or outside the solves' proofs.
+- **plan.cjs keeps each horizon candidate's first-week eleven, bench and second keeper,** so every lens line prints the eleven it would field.
+TEST: components:
+- **The week rule:** each week's line names the eleven, the armband and the bench in order. A brute force over that week's fifteen finds no legal eleven above the printed one (0.01). The bench runs in points order, and the armband is on the best. Mutations: a swapped bench; a worse starter; a fixed week judged as the solver's.
+- **The season row's cells.** Mutations: a stale row; another plan's season block shows no row.
+- **Each lens names its first week's eleven.** Mutation: a lens read against another lens's eleven.
+- **Counts:**
+  - components 429/429 on the 27 Nov block;
+  - components 445/445 and plan_legality 67/67 on the 30 Nov 12:02Z block (plan.cjs re-folded);
+  - the 390px screenshots of the week table and the horizons were read by eye.
