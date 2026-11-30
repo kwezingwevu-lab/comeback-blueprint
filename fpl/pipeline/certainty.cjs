@@ -77,6 +77,8 @@ function calView(F) {
     TP: K.TP, TW: K.TW, PP: K.PP, W0: K.W0, W1: K.W1, poolMin: K.poolMin,
     k: K.k, kSe: K.kSe, rmse: K.rmse, benchRmse: K.benchRmse, calSd: K.calSd, maxTested: K.maxTested,
     shrink: isO(K.shrink) ? K.shrink : null,
+    /* the given class's pool, its fit on the other pools, and the outside measurement on whole elevens (kept beside, never used) */
+    given: isO(F) && isO(F.shrink) && isO(F.shrink.given) ? { pool: F.shrink.given.pool || null, byPool: isO(F.shrink.given.byPool) ? F.shrink.given.byPool : null, outside: isO(F.shrink.given.outside) ? F.shrink.given.outside : null } : null,
     reliability: isO(F) && Array.isArray(F.reliability) ? F.reliability : [],
     coverage80: isO(F) && isO(F.coverage80) ? F.coverage80 : null,
     commits: isO(F) && isO(F.commits) ? Object.keys(F.commits).sort((a, b) => a - b).map((g) => F.commits[g]) : []
@@ -163,7 +165,8 @@ function build(opts) {
           if (benchDiffers(A, B)) bw0 = true;
         }
         const spec = Object.assign({ D, sure, weeks, cal: K, epDiff, nWeeks: gws.length, shrink: meta.shrink }, extra && extra.spec ? extra.spec(D, sure, weeks, epDiff) : {});
-        return { n, diff, r: (extra && extra.compareTotals ? C.compareTotals : C.compare)(spec) };
+        const fn = extra && extra.compareTotals ? C.compareTotals : C.compare;
+        return { n, diff, spec, fn, r: fn(spec) };
       };
       let run = once(fam);
       if (!run.r.ok) return fail(id, meta.game, meta.kind, meta.a, meta.b, run.r.why, gws);
@@ -194,11 +197,14 @@ function build(opts) {
       if (still.some((t) => C.SCALE.indexOf(t) >= 0)) limits.push("This chance is within sampling error of the line between two words.");
       if (still.indexOf(K.maxTested) >= 0) limits.push("This chance is within sampling error of the edge of what the record has tested.");
       if (r.beyondRecord) limits.push("A chance this far from even is beyond anything the record has tested (about " + Math.round(K.maxTested * 100) + "%).");
+      // the same draws and the same model error with one constant swapped (meta.alt): an alternative stored and printed beside
+      const alt = typeof meta.alt === "function" ? meta.alt(run.spec, run.fn) : null;
+      if (alt && alt.limit) limits.push(alt.limit);
       const allW = extra && extra.weeksShown ? extra.weeksShown : gws;
       E_[id] = { ok: true, game: meta.game, kind: meta.kind, a: meta.a, b: meta.b, favours: r.favours, p: r6(r.p), pRaw: r6(r.pRaw), word: r.word, beyondRecord: r.beyondRecord,
         mean: r3(r.mean), meanSim: r3(r.meanSim), meanEp: r.meanEp === null ? null : r3(r.meanEp), p10: r3(r.p10), p50: r3(r.p50), p90: r3(r.p90),
         sd: r3(r.sd), sdSim: r3(r.sdSim), sdModel: r3(r.sdModel), mcSe: r6(r.mcSe),
-        basis: Object.assign({ n, weeks: allW, seed: base, differing: diff.size, approx, limits, shrink }, meta.basis || {}) };
+        basis: Object.assign({ n, weeks: allW, seed: base, differing: diff.size, approx, limits, shrink }, meta.basis || {}, alt ? { alt: alt.alt } : {}) };
       return E_[id];
     } catch (e) { return fail(id, meta.game, meta.kind, meta.a, meta.b, "failed: " + String(e && e.message || e), gws); }
   };
@@ -323,6 +329,21 @@ function build(opts) {
 
   /* ───────── Draft (never added to or compared with Classic, N3) ───────── */
   const DR = isO(MC.draft) ? MC.draft : null, me = DR ? DR.me : null, dEnd = E.CFG.draftEnd;
+  /* The given class's pool each week (the top keepers, defenders, midfielders and forwards by rating), and the head-to-head's
+     alternative: the outside walk-forward's slope on whole elevens in place of this record's, on the same draws. */
+  const GP = isO(CALF) && isO(CALF.shrink) && isO(CALF.shrink.given) ? CALF.shrink.given : null, topCache = {};
+  const topAt = (g) => { if (!topCache[g]) { const S0 = new Set(), sz = GP && isO(GP.poolSizes) ? GP.poolSizes : {};
+      [1, 2, 3, 4].forEach((pos) => { Object.keys(P).map((id) => P[id]).filter((p) => p.p === pos && E.fx(p.t, g).length).sort((a, b) => E.ep(b, g) - E.ep(a, g) || a.id - b.id).slice(0, fin(sz[pos]) ? sz[pos] : 0).forEach((p) => S0.add(p.id)); });
+      topCache[g] = S0; } return topCache[g]; };
+  const OUT = GP && isO(GP.outside) && fin(GP.outside.b) && Array.isArray(GP.outside.ci95) && GP.outside.ci95.every(fin) ? GP.outside : null;
+  const givenAlt = (spec, fn) => {
+    if (!OUT) return null;
+    const at = (b) => { const K2 = JSON.parse(JSON.stringify(K)); K2.shrink.given.beta0 = b; const r = fn(Object.assign({}, spec, { cal: K2 })); return r && r.ok ? r.p : null; };
+    const p = at(OUT.b), a = at(OUT.ci95[0]), z = at(OUT.ci95[1]); if (![p, a, z].every(fin)) return null;
+    const lo = Math.min(a, z), hi = Math.max(a, z), pc = (x) => Math.round(x * 100);
+    return { alt: { beta0: OUT.b, ci95: OUT.ci95.slice(), p: r6(p), lo: r6(lo), hi: r6(hi), source: OUT.source, note: "the same draws and model error with the given class's one-week slope set to the outside measurement on whole elevens (and to each end of its 95% interval); kept beside, not used" },
+      limit: "An outside walk-forward on whole elevens credits each point of edge at " + OUT.b + " (" + OUT.ci95[0] + "–" + OUT.ci95[1] + ") one week ahead; with it this chance is about " + pc(p) + "% (" + pc(lo) + "–" + pc(hi) + "%). This record's " + (cal.origins || "few") + " weeks cannot separate that from the figure used here." };
+  };
   const roster = me ? E.draftRoster() : [];
   if (!DR || !me || roster.length < 11) fail("d-h2h-" + next, "draft", "h2h", me || null, null, "no Draft roster in data/mc_data.json", [next]);
   else {
@@ -331,16 +352,18 @@ function build(opts) {
       const id = "d-h2h-" + m.gw, opp = m.a === me ? m.b : m.a;
       const mine = E.sideFromRoster(roster, m.gw), theirs = E.sideFromRoster(E.draftRoster(opp), m.gw);
       if (!mine || !theirs) return fail(id, "draft", "h2h", me, opp, "no legal eleven for one of the two rosters", [m.gw]);
-      const famH = runFamily({ [m.gw]: { a: mine, b: theirs } });
+      const famH = runFamily({ [m.gw]: { a: mine, b: theirs } }), starters = mine.xi.concat(theirs.xi).map((x) => (isO(x) ? x.id : x));
       let drawShare = null;
       if (!famH.why) { const A = famH.S[m.gw].a, B = famH.S[m.gw].b; let t = 0; for (let i = 0; i < A.length; i++) if (A[i] === B[i]) t++; drawShare = t / A.length; }
       // the bare simulated win chance published for the same match elsewhere on the block (PRE.h2h): named, so no page shows
       // the two figures for one match without saying which is raw
       const HH = preOk && isO(PRE.h2h) && PRE.h2h.game === "draft" && PRE.h2h.gw === m.gw && PRE.h2h.opp === opp && fin(PRE.h2h.win) ? PRE.h2h : null;
-      entry(id, { game: "draft", kind: "h2h", a: me, b: opp, ka: "a", kb: "b", approx: ["bestXI-sides"], shrink: "given",
+      const outPool = starters.filter((x) => !topAt(m.gw).has(x)).length, starters0 = starters.length;
+      entry(id, { game: "draft", kind: "h2h", a: me, b: opp, ka: "a", kb: "b", approx: ["bestXI-sides"], shrink: "given", alt: givenAlt,
         basis: HH ? { raw: { source: "PRE.h2h.win", p: HH.win, draw: fin(HH.draw) ? HH.draw : null, note: "the bare simulated win chance, a draw not a win; this entry adds the model error and the edge shrink, a draw counting half" } } : undefined,
         limits: ["Both elevens are the best eleven of each roster as it stands today; the real picks publish at the deadline, and rosters change before later weeks.",
           "A drawn match counts as half a win" + (drawShare === null ? "." : " (drawn on " + Math.round(drawShare * 1000) / 10 + "% of draws).")]
+          .concat(outPool && GP && GP.byPool && GP.byPool.rated25 ? [outPool + " of the " + starters0 + " starters are outside " + GP.pool + ", the pool the given class was fitted on; on every player rated " + K.poolMin + "+ the same fit credits the edge at " + GP.byPool.rated25.beta0 + "."] : [])
           .concat(HH ? ["The " + Math.round(HH.win * 1000) / 10 + "% win chance shown elsewhere for this match is the bare simulation (a draw not a win), before the model error and the edge shrink; this is the calibrated figure."] : []) },
         famH, [m.gw], (g, s) => (s === "a" ? mine : theirs), () => 0);
     });

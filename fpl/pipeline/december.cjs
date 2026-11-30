@@ -136,14 +136,15 @@ function decemberRace(M, MC, PLAN, LIVE, opts) {
   const mean = (a) => { let s = 0; for (let i = 0; i < a.length; i++) s += a[i]; return s / a.length; };
   const myMean = mean(tot.me);
   // the calibrated first-place chance: deviations widened by k on every side, his level averaged over the judgment
-  const PRIOR = opts.prior || LEVEL_PRIOR, K = opts.k !== undefined ? opts.k : spreadK(opts.root), grid = levelGrid(PRIOR, LEVEL_GRID), r3 = (x) => Math.round(x * 1000) / 1000;
+  // opts.kRivals widens the rivals by another factor than his own side (the suite's check that his own spread counts; default k)
+  const PRIOR = opts.prior || LEVEL_PRIOR, K = opts.k !== undefined ? opts.k : spreadK(opts.root), KR = opts.kRivals !== undefined ? opts.kRivals : K, grid = levelGrid(PRIOR, LEVEL_GRID), r3 = (x) => Math.round(x * 1000) / 1000;
   const myDev = new Float64Array(n); for (let i = 0; i < n; i++) myDev[i] = tot.me[i] - myMean;
   const firstAt = (f, maxR, cntR, kk) => { const lvl = myBank + f * (myMean - myBank); let s = 0; for (let i = 0; i < n; i++) { const m = lvl + kk * myDev[i]; s += m > maxR[i] ? 1 : m === maxR[i] ? 1 / (cntR[i] + 1) : 0; } return s / n; };
   const firstCal = (inRace, kind) => {
     if (!(typeof K === "number" && isFinite(K) && K >= 1)) return { p: null, lo: null, hi: null, n: 0, why: "no measured spread factor (data/certainty_cal.json constants.k)" };
     const maxR = new Float64Array(n).fill(-Infinity), cntR = new Float64Array(n);
     inRace.forEach((e) => { const a = tot[kind][e], m = mean(a), sh = kind === "chips" ? info[e].shift : 0;
-      for (let i = 0; i < n; i++) { const v = m + K * (a[i] - m) + sh; if (v > maxR[i]) { maxR[i] = v; cntR[i] = 1; } else if (v === maxR[i]) cntR[i]++; } });
+      for (let i = 0; i < n; i++) { const v = m + KR * (a[i] - m) + sh; if (v > maxR[i]) { maxR[i] = v; cntR[i] = 1; } else if (v === maxR[i]) cntR[i]++; } });
     const ps = grid.map((f) => firstAt(f, maxR, cntR, K)), avg = ps.reduce((a, x) => a + x, 0) / ps.length, srt = ps.slice().sort((a, b) => a - b);
     const q = (t) => srt[Math.min(srt.length - 1, Math.max(0, Math.round(t * (srt.length - 1))))];
     const per4 = Math.round((firstAt(0.95, maxR, cntR, K) - firstAt(0.91, maxR, cntR, K)) * 100);

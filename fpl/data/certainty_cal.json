@@ -31,10 +31,10 @@
     "seBetaSlope": 0.026
    },
    "given": {
-    "beta0": 0.702,
-    "betaSlope": -0.087,
-    "betaFloor": 0.289,
-    "seBeta0": 0.192,
+    "beta0": 0.856,
+    "betaSlope": -0.093,
+    "betaFloor": 0.3,
+    "seBeta0": 0.248,
     "seBetaSlope": 0.036
    }
   }
@@ -50,36 +50,78 @@
   },
   "given": {
    "what": "two sides nobody searched against each other: a Draft head-to-head between two rosters as they stand",
-   "fittedOn": "random legal elevens of the same pool against the same eleven with one to five random like-for-like swaps, 1500 pairs per origin and week, seed 20261203",
-   "beta0": 0.702,
-   "se": 0.219,
-   "betaSlope": -0.087,
-   "seSlope": 0.0632,
+   "pool": "the top 14/44/44/22 by rating (keepers, defenders, midfielders, forwards) each week",
+   "poolSizes": {
+    "1": 14,
+    "2": 44,
+    "3": 44,
+    "4": 22
+   },
+   "poolWhy": "the pool the sides of a Draft head-to-head come from: eight rosters of fifteen hold about 120 players",
+   "fittedOn": "the within-position single-player slope of the actual on the rated points, summed over swaps: random legal elevens of the pool against the same eleven with one to five random like-for-like swaps (1500 pairs per origin and week, seed 20261203). A sum of like-for-like swaps has the single-player slope by construction, so the fit rests on 868 player-weeks one week ahead, not on 42000 independent pairs; it is not a measurement on whole elevens.",
+   "beta0": 0.856,
+   "se": 0.2746,
+   "betaSlope": -0.093,
+   "seSlope": 0.0679,
    "pairs": 42000,
    "pairsH0": 10500,
+   "playerWeeksH0": 868,
    "betaByH": [
-    0.697,
-    0.661,
-    0.574,
-    0.281,
-    0.39,
-    0.05,
-    0.712
+    0.9,
+    0.768,
+    0.538,
+    0.727,
+    0.386,
+    0.045,
+    1.125
    ],
    "seBetaLine": [
-    0.219,
-    0.224,
-    0.246,
-    0.28,
-    0.324,
-    0.373,
-    0.426
+    0.275,
+    0.281,
+    0.303,
+    0.338,
+    0.381,
+    0.431,
+    0.485
    ],
+   "byPool": {
+    "top": {
+     "pool": "the top 14/44/44/22 by rating (keepers, defenders, midfielders, forwards) each week",
+     "beta0": 0.856,
+     "se": 0.2746,
+     "betaSlope": -0.093,
+     "seSlope": 0.0679,
+     "simScaleH0": 0.977,
+     "simScaleH0Se": 0.2681,
+     "playerWeeksH0": 868
+    },
+    "rated25": {
+     "pool": "every player rated 2.5+",
+     "beta0": 0.702,
+     "se": 0.219,
+     "betaSlope": -0.087,
+     "seSlope": 0.0632,
+     "simScaleH0": 0.762,
+     "simScaleH0Se": 0.2094,
+     "playerWeeksH0": 1000
+    },
+    "rated30": {
+     "pool": "every player rated 3.0+",
+     "beta0": 0.811,
+     "se": 0.283,
+     "betaSlope": -0.123,
+     "seSlope": 0.0687,
+     "simScaleH0": 0.983,
+     "simScaleH0Se": 0.2912,
+     "playerWeeksH0": 667
+    }
+   },
+   "byPoolNote": "the same fit on three pools, each with its week-jackknife SE: the slope rises with the pool's rating, so a side with players outside the pool used is credited on a slope fitted elsewhere",
    "scale": "the slope of the actual gap on the RATED gap (expected points), the units src/mc_certainty.js shifts the mean in, as the searched fit is",
-   "simScaleH0": 0.762,
-   "simScaleH0Se": 0.2094,
+   "simScaleH0": 0.977,
+   "simScaleH0Se": 0.2681,
    "simScaleNote": "the same pairs one week ahead regressed on the SIMULATED gap instead, the scale the outside measurement used",
-   "searchedVsGiven": "the two classes differ by 0.033 at one week ahead against SEs of about 0.24: this record cannot tell them apart",
+   "searchedVsGiven": "the two classes differ by 0.121 at one week ahead against SEs of about 0.275: this record cannot tell them apart; they share most of their player-weeks, so the difference is the pool's, not a second measurement",
    "floor": "held at the searched fit's floor or above, whichever is higher, beyond the horizons measured",
    "outside": {
     "b": 0.89,
@@ -471,7 +513,7 @@
   "Horizons of four to six weeks rest on three, two and one origins.",
   "The variance components were fitted on the weeks they were tested on; only the one-week check is out of sample.",
   "The pseudo-decisions are single-player swaps, not whole elevens with an armband.",
-  "The edge shrink comes in two classes, searched (single players) and given (whole elevens with random like-for-like swaps, no armband); on this record they differ by less than one SE, and an outside walk-forward measured the given slope at 0.89 (0.58–1.18) on the simulated gap's scale, where this record gives 0.762.",
+  "The edge shrink comes in two classes: searched (single players rated 2.5+, 0.735) and given (the same within-position slope on the top 14/44/44/22 by rating, 0.856; 0.702 on every player rated 2.5+, 0.811 on 3.0+). Both are single-player slopes; neither is measured on whole elevens. An outside walk-forward on whole elevens measured 0.89 (0.58–1.18) on the simulated gap's scale, where this record's given pool gives 0.977.",
   "No double or blank gameweek is in the sample."
  ]
 }
