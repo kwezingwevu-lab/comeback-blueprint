@@ -495,21 +495,29 @@ const MCP_SIGN = (function () {
   } catch (e) { return null; }
 })();
 const CERT_GW = (function () { try { const w = MCP.PLAN.plan.weeks[0]; return typeof w.gw === "number" ? w.gw : null; } catch (e) { return null; } })();
+/* The pipeline's word for a chance (src/mc_certainty.js verbal: read on the favoured side, scale 0.60/0.75/0.90/0.97). */
+const CERT_VERBAL = function (p) { const q = Math.max(p, 1 - p), S = [0.60, 0.75, 0.90, 0.97]; let i = 0; while (i < S.length && q >= S[i]) i++; return ["coin flip", "leaning", "likely", "very likely", "near certain"][i]; };
+/* Seven limits of its own per entry and one its game shares, so a note that drops any (a cap of twelve) or lists another
+   entry's is caught. */
+const certLims = function (game, mk) { const out = []; for (let i = 1; i <= 7; i++) out.push("Limit-" + mk + "-" + i + ": its own assumption number " + i + "."); out.push("Limit-SH-" + game + ": an assumption every " + game + " call here shares."); return out; };
 const certE = function (game, kind, mk, p, favours, p10, p90, extra) {
   return Object.assign({ ok: true, game: game, kind: kind, a: "A-" + mk + " option", b: "B-" + mk + " option", favours: favours, p: p, pRaw: p - 0.0123,
-    word: "word-" + mk, beyondRecord: false, mean: (p10 + p90) / 2 + 0.11, meanSim: (p10 + p90) / 2 + 0.22, meanEp: (p10 + p90) / 2 + 0.33,
+    word: CERT_VERBAL(p), beyondRecord: false, mean: (p10 + p90) / 2 + 0.11, meanSim: (p10 + p90) / 2 + 0.22, meanEp: (p10 + p90) / 2 + 0.33,
     p10: p10, p50: (p10 + p90) / 2, p90: p90, sd: 21.7, sdSim: 19.3, sdModel: 9.1, mcSe: 0.0042,
-    basis: { n: 10000, weeks: [13, 14, 15, 16, 17, 18, 19], seed: 20261201, differing: 7, approx: [], limits: ["Limit-" + mk + ": the plan is assumed followed."] } }, extra || {});
+    basis: { n: 10000, weeks: [13, 14, 15, 16, 17, 18, 19], seed: 20261201, differing: 7, approx: [], limits: certLims(game, mk) } }, extra || {});
 };
 const CERT_DRAFT_IDS = { h2h: [], sign: [], claim: [] };
 const CERT_FIX = (function () {
   if (!MCP || !MCP.PLAN || typeof MCP.PLAN.hash !== "string" || CERT_GW === null) return null;
   const en = {};
   en["c-wc-nowfh"] = certE("classic", "wc-timing", "CWN", 0.634, "a", -23.4, 40.2);
-  en["c-wc-nowfh-season"] = certE("classic", "wc-timing-season", "CWS", 0.212, "b", -61.3, 12.6, { word: "likely", beyondRecord: true,
-    basis: { n: 10000, weeks: [13, 14, 15, 16, 17, 18, 19], seed: 20261201, differing: 9, approx: ["normal-rest"], limits: ["Limit-CWS: the rest of the season is a normal approximation."] } });
+  en["c-wc-nowfh-season"] = certE("classic", "wc-timing-season", "CWS", 0.212, "b", -61.3, 12.6, { beyondRecord: true,
+    basis: { n: 10000, weeks: [13, 14, 15, 16, 17, 18, 19], seed: 20261201, differing: 9, approx: ["normal-rest"], limits: certLims("classic", "CWS") } });
   en["c-moves-" + CERT_GW] = certE("classic", "moves", "CMV", 0.5, "a", -7.6, 8.4);
-  en["c-armband-" + CERT_GW] = certE("classic", "armband", "CAR", 0.999, "a", 3.7, 18.2, { word: "near certain" });
+  en["c-armband-" + CERT_GW] = certE("classic", "armband", "CAR", 0.999, "a", 3.7, 18.2);
+  // entries no panel prints (the pipeline writes them; the app has no line for them): their limits must never reach a note
+  en["c-wc-never-season"] = certE("classic", "wc-timing-season", "CNV", 0.482, "b", -40.2, 30.1);
+  en["d-h2h-99"] = certE("draft", "h2h", "DNP", 0.523, "a", -20.4, 22.9);
   // the Draft entries: one per head-to-head the assault lists, one per sign-now line and one per next-run claim of the settled sheets
   const seen = {};
   [MCP, MCP_SETTLED, MCP_SETTLED_RICH, MCP_SIGN].forEach(function (m) {
@@ -519,7 +527,7 @@ const CERT_FIX = (function () {
   });
   CERT_DRAFT_IDS.h2h.forEach(function (id, i) { en[id] = certE("draft", "h2h", "DH" + i, 0.712 - 0.01 * i, "a", -9.2 - i, 21.8 + i); });
   CERT_DRAFT_IDS.sign.forEach(function (id, i) { en[id] = certE("draft", "signnow", "DS" + i, 0.381 - 0.01 * i, "b", -14.6 - i, 5.3 + i); });
-  CERT_DRAFT_IDS.claim.forEach(function (id, i) { en[id] = certE("draft", "claim", "DC" + i, 0.827 + 0.01 * i, "a", 1.9 + i, 16.4 + i, { word: "likely" }); });
+  CERT_DRAFT_IDS.claim.forEach(function (id, i) { en[id] = certE("draft", "claim", "DC" + i, 0.827 + 0.01 * i, "a", 1.9 + i, 16.4 + i); });
   return { at: "2026-11-30T19:40:00Z", hash: MCP.PLAN.hash, n: 10000, seed: 20261201, ms: 4321,
     cal: { window: "GW6–12", origins: 7, playerWeeks: 4149, beta0: 0.767, betaSlope: -0.073, betaFloor: 0.33, seBeta0: 0.26, seBetaSlope: 0.022,
       TP: 0.36, TW: 0.53, PP: 1.35, W0: 0.49, W1: 0.76, poolMin: 2.5, k: 1.174, kSe: 0.026, rmse: 3.21, benchRmse: 3.05, calSd: 0.09, maxTested: 0.77,
@@ -643,6 +651,8 @@ const FIX = {
     ].concat(MCP_MOVES ? [
       /* first sight (30 Nov 2026): a week with transfers, so the Out/In grid (ld-moves) is drawn whatever the committed week holds */
       { plan: PLAN, ctx: CTX, mode: "full", reveals: allOpenExcept(["wc-lock"]), onReveal: noop, onConfirm: noop, mc: MCP_MOVES }] : [])
+      // E-228: the block carrying PRE.certainty, so the Why reveal's two lines and its closed ld-sure note render
+      .concat(MCP_CERT_LAND ? [{ plan: PLAN, ctx: CTX, mode: "full", reveals: allOpenExcept(["wc-lock"]), onReveal: noop, onConfirm: noop, mc: MCP_CERT_LAND }] : [])
   },
   /* 2 Oct 2026: the data's age on the landing card once it is a day old. Renders nothing while the data is fresh. */
   StaleNote: { props: { ctx: Object.assign({}, CTX, { now: Date.parse(CTX.live.fetched_at) + 30 * 3600000 }) }, text: [] },
@@ -3184,31 +3194,48 @@ DEGRADED.forEach(function (d) {
 }
 
 /* E-228 · certainty and calibration (30 Nov 2026). The rules, each shown to bite:
-   CE1 every printed number of a line is its entry's (the percent of the favoured option, the range of its margin), and a line
-       drawn from a moved p90 is caught; CE2 0.999 prints 99% and 0.001 prints 1% (an unclamped print is caught); CE3 the option
-       named is the one the entry favours (a and b swapped is caught); CE4 within 0.05 of a half the line says "a coin flip"
-       whatever the entry's word, and outside it the word (0.6 is not a coin flip); CE5 every placement draws its lines and notes
-       on the fixture, and nothing at all on an absent, stale-hash or malformed block; CE6 Classic placements never print a Draft
-       entry and the reverse (N3), even when an entry claims the other game; CE7 the first paint of every tab and of the landing
-       card is word for word the same with the fixtures present; CE8 the note prints the method, every calibration figure and
-       only its own game's limits; CE9 the scorecard prints every row's value and range, a dash for a missing calibrated value,
-       the weeks, the observations, the verdict and the game tag, and a dropped value is caught; CE10 the views are total on junk. */
+   CE1 every printed number of a line is its entry's (the percent of the favoured option rounded down, the range of its margin)
+       and the sentence names the better call ("the better call is X", or "X comes out ahead" for a head-to-head); a moved p90
+       is caught; CE2 a chance of 1 (or 0 for b) prints 99%, never 100% (an unclamped print is caught); CE3 the option named is
+       the one the entry favours (a and b swapped is caught); CE4 the percent is rounded down, as the pipeline does, and the
+       word is read off it with the block's scale, never the entry's own word (a rounded or entry-word print is caught); CE5
+       every placement draws its lines and notes, the head-to-head lines lead "After calibration:" under a sentence that says
+       which figure is which, and nothing is drawn on an absent, stale-hash or malformed block, including one whose favours
+       contradicts its p, one whose word is not one of the five, and one whose p alone is out of range; CE6 Classic placements
+       never print a Draft entry and the reverse (N3); CE7 the first paint of every tab and of the landing card is word for word
+       the same with the fixtures present (Review gains exactly the closed section's title); CE8 the note prints the method,
+       every calibration figure, every limit of each entry its panel prints and none of an entry it does not (a cap of twelve
+       is caught); CE9 the scorecard prints every row, the game tags, the ledger in counts (never 100%, never "−0.00") and how
+       many rows it left out; CE10 the views are total on junk. */
 console.log("");
 console.log("--- E-228 · certainty and calibration ---");
 (function () {
-  if (!CERT_FIX || !CALIB_FIX || !MCP_CERT || !MCP_CERT_DRAFT) { assert("CE0-the-certainty-and-calibration-fixtures-build", false, "fixtures missing"); return; }
+  if (!CERT_FIX || !CALIB_FIX || !MCP_CERT || !MCP_CERT_DRAFT || !MCP_SIGN || !MCP_SETTLED_RICH) {
+    assert("CE0-the-certainty-and-calibration-fixtures-build", false, "fixtures missing: " + [["CERT_FIX", CERT_FIX], ["CALIB_FIX", CALIB_FIX], ["MCP_CERT", MCP_CERT], ["MCP_CERT_DRAFT", MCP_CERT_DRAFT], ["MCP_SIGN", MCP_SIGN], ["MCP_SETTLED_RICH", MCP_SETTLED_RICH]].filter(function (x) { return !x[1]; }).map(function (x) { return x[0]; }).join(","));
+    return;
+  }
+  assert("CE0-the-certainty-and-calibration-fixtures-build", true, "the certainty block, the scorecard and the sign-now and settled sheets all built");
   const cT = F("certaintyText"), cE = F("certaintyEntry"), cV = F("calibrationView");
   const vt = function (html) { return visibleText(html); };
-  const lineOf = function (e) { const r = tryRender("CertaintyLine", { entry: e, testid: "ce-x" }); return r.ok ? vt(r.html) : "threw " + (r.err && r.err.message); };
+  const lineOf = function (e, scale) { const r = tryRender("CertaintyLine", scale ? { entry: e, testid: "ce-x", scale: scale } : { entry: e, testid: "ce-x" }); return r.ok ? vt(r.html) : "threw " + (r.err && r.err.message); };
   const sg = function (x) { const r = Math.round(x); return r > 0 ? "+" + r : r < 0 ? "−" + Math.abs(r) : "0"; };
-  // the independent expectation: the favoured option, its percent clamped to 1..99, and the range of its margin
-  const expect = function (e) { const fa = e.favours === "a", q = fa ? e.p : 1 - e.p, pct = Math.min(99, Math.max(1, Math.round(q * 100)));
-    return { pct: pct, opt: fa ? e.a : e.b, other: fa ? e.b : e.a, lo: sg(fa ? e.p10 : -e.p90), hi: sg(fa ? e.p90 : -e.p10), coin: pct >= 45 && pct <= 55 }; };
-  const problems = function (txt, e) { const x = expect(e), out = [];
-    if (txt.indexOf("How sure: " + x.pct + "% that " + x.opt + " ") < 0) out.push("percent or option");
+  const WORDS = ["coin flip", "leaning", "likely", "very likely", "near certain"];
+  // the independent expectation: the favoured option, its percent rounded down and clamped to 1..99, the word off that chance
+  const expect = function (e, scale) {
+    const fa = e.favours === "a", q = fa ? e.p : 1 - e.p, pct = Math.min(99, Math.max(1, Math.floor(q * 100 + 1e-9)));
+    const S = scale || [0.60, 0.75, 0.90, 0.97]; let i = 0; while (i < S.length && q >= S[i]) i++;
+    const word = pct <= 55 || i === 0 ? "a coin flip" : WORDS[i];
+    const h2h = e.game === "draft" && /^h2h/.test(String(e.kind || ""));
+    const opt = fa ? e.a : e.b;
+    return { pct: pct, opt: opt, other: fa ? e.b : e.a, lo: sg(fa ? e.p10 : -e.p90), hi: sg(fa ? e.p90 : -e.p10), word: word,
+      head: "How sure: " + pct + "% that " + (h2h ? opt + " comes out ahead" : "the better call is " + opt) + " (" + word + ")." };
+  };
+  const problems = function (txt, e, scale) { const x = expect(e, scale), out = [];
+    if (txt.indexOf("How sure: " + x.pct + "% that ") < 0) out.push("percent");
+    if (txt.indexOf(x.head.replace(/ \([^)]*\)\.$/, "")) < 0) out.push("sentence or option");
+    if (txt.indexOf("(" + x.word + ")") < 0) out.push("word");
     if (txt.indexOf("80% range " + x.lo + " to " + x.hi + " points") < 0) out.push("range");
     if (txt.indexOf(x.other) >= 0) out.push("names the other option");
-    if (x.coin || e.word === "coin flip" ? txt.indexOf("(a coin flip)") < 0 || (e.word !== "coin flip" && txt.indexOf(e.word) >= 0) : txt.indexOf("(" + e.word + ")") < 0) out.push("word");
     if ((e.basis.approx.length > 0) !== (txt.indexOf("(part approximated)") >= 0)) out.push("approx mark");
     if ((e.beyondRecord === true) !== (txt.indexOf("beyond what the record can test") >= 0)) out.push("record mark");
     return out; };
@@ -3217,28 +3244,40 @@ console.log("--- E-228 · certainty and calibration ---");
   ids.forEach(function (id) { const p = problems(lineOf(CERT_FIX.entries[id]), CERT_FIX.entries[id]); if (p.length) bad1.push(id + ": " + p.join(",")); });
   const moved = JSON.parse(JSON.stringify(CERT_FIX.entries["c-wc-nowfh"])); moved.p90 += 5;
   const mut1 = problems(lineOf(moved), CERT_FIX.entries["c-wc-nowfh"]);
-  assert("CE1-every-printed-number-of-a-certainty-line-is-its-entry's-field", bad1.length === 0 && ids.length >= 4 && mut1.indexOf("range") >= 0,
-    (bad1.join("; ") || ids.length + " entries printed exactly") + "; the moved-p90 mutation is caught (" + mut1.join(",") + ")");
-  const at = function (p, fav) { return Object.assign({}, CERT_FIX.entries["c-wc-nowfh"], { p: p, favours: fav || "a" }); };
-  const t999 = lineOf(at(0.999)), t001 = lineOf(at(0.001)), t0 = lineOf(at(0)), t1 = lineOf(at(1));
-  const unclamped = function (e) { const x = expect(e), q = e.favours === "a" ? e.p : 1 - e.p; return "How sure: " + Math.round(q * 100) + "% that " + x.opt + " is the better call (" + e.word + "). 80% range " + x.lo + " to " + x.hi + " points."; };
-  assert("CE2-a-chance-of-0.999-prints-99%-and-0.001-prints-1%-never-100-or-0",
-    /How sure: 99% /.test(t999) && /How sure: 1% /.test(t001) && /How sure: 1% /.test(t0) && /How sure: 99% /.test(t1) &&
-      problems(unclamped(at(0.999)), at(0.999)).indexOf("percent or option") >= 0 && problems(unclamped(at(0.001)), at(0.001)).indexOf("percent or option") >= 0,
-    "«" + t999.slice(0, 40) + "» «" + t001.slice(0, 40) + "»; an unclamped print (100%, 0%) is caught");
+  // the old sentence ("X is the better call") on a plural option read "the plan's 5 moves is the better call": it is caught
+  const oldS = "How sure: 63% that A-CWN option is the better call (leaning). 80% range −23 to +40 points.";
+  const mut1b = problems(oldS, CERT_FIX.entries["c-wc-nowfh"]);
+  assert("CE1-every-printed-number-of-a-certainty-line-is-its-entry's-field-and-the-sentence-names-the-better-call", bad1.length === 0 && ids.length >= 6 && mut1.indexOf("range") >= 0 && mut1b.indexOf("sentence or option") >= 0,
+    (bad1.join("; ") || ids.length + " entries printed exactly") + "; the moved-p90 mutation is caught (" + mut1.join(",") + "); the old sentence is caught (" + mut1b.join(",") + ")");
+  const at = function (p, fav, extra) { return Object.assign({}, CERT_FIX.entries["c-wc-nowfh"], { p: p, favours: fav || "a", word: CERT_VERBAL(p) }, extra || {}); };
+  const t999 = lineOf(at(0.999)), t1 = lineOf(at(1)), t001 = lineOf(at(0.001, "b")), t0 = lineOf(at(0, "b"));
+  const unclamped = function (e) { const x = expect(e), q = e.favours === "a" ? e.p : 1 - e.p; return "How sure: " + Math.floor(q * 100) + "% that the better call is " + x.opt + " (" + x.word + "). 80% range " + x.lo + " to " + x.hi + " points."; };
+  assert("CE2-a-chance-of-1-prints-99%-never-100-for-either-side",
+    [t999, t1].every(function (t) { return /How sure: 99% that the better call is A-CWN option /.test(t); }) &&
+      [t001, t0].every(function (t) { return /How sure: 99% that the better call is B-CWN option /.test(t); }) &&
+      problems(unclamped(at(1)), at(1)).indexOf("percent") >= 0 && problems(unclamped(at(0, "b")), at(0, "b")).indexOf("percent") >= 0,
+    "«" + t1.slice(0, 50) + "» «" + t0.slice(0, 50) + "»; an unclamped print (100%) is caught");
   const fb = CERT_FIX.entries["c-wc-nowfh-season"], tb = lineOf(fb), sw = Object.assign({}, fb, { a: fb.b, b: fb.a });
   assert("CE3-the-option-named-is-the-one-the-entry-favours",
-    tb.indexOf("that " + fb.b + " is the better call") >= 0 && tb.indexOf(fb.a) < 0 && problems(lineOf(sw), fb).length > 0,
+    tb.indexOf("the better call is " + fb.b + " (") >= 0 && tb.indexOf(fb.a) < 0 && problems(lineOf(sw), fb).length > 0,
     "«" + tb.slice(0, 120) + "»; a and b swapped is caught");
-  const coin = [0.45, 0.47, 0.5, 0.53, 0.55].map(function (p) { return lineOf(at(p)); });
-  const notCoin = [0.44, 0.56, 0.6].map(function (p) { return lineOf(at(p)); });
-  assert("CE4-within-0.05-of-a-half-the-line-says-a-coin-flip-whatever-the-word",
-    coin.every(function (t) { return t.indexOf("(a coin flip)") >= 0 && t.indexOf("word-CWN") < 0; }) &&
-      notCoin.every(function (t) { return t.indexOf("(word-CWN)") >= 0 && t.indexOf("coin flip") < 0; }) &&
-      problems(lineOf(at(0.6)), Object.assign({}, at(0.6), { p: 0.5 })).indexOf("word") >= 0 &&
-      // the pipeline's own word for 0.55..0.60 is "coin flip": it prints as "a coin flip", the same words as the 45..55 band
-      lineOf(Object.assign({}, at(0.59), { word: "coin flip" })).indexOf("(a coin flip)") >= 0,
-    coin.map(function (t) { return (/\(([^)]*)\)/.exec(t) || [])[1]; }).join(" | ") + " · " + notCoin.map(function (t) { return (/\(([^)]*)\)/.exec(t) || [])[1]; }).join(" | "));
+  // rounded down and the word off the chance: [p, favours, printed percent, word]
+  const BANDS = [[0.5, "a", 50, "a coin flip"], [0.45, "b", 55, "a coin flip"], [0.53, "a", 53, "a coin flip"], [0.44, "b", 56, "a coin flip"], [0.596, "a", 59, "a coin flip"],
+    [0.6, "a", 60, "leaning"], [0.7496, "a", 74, "leaning"], [0.75, "a", 75, "likely"], [0.8996, "a", 89, "likely"], [0.2, "b", 80, "likely"],
+    [0.9, "a", 90, "very likely"], [0.9696, "a", 96, "very likely"], [0.97, "a", 97, "near certain"], [0.03, "b", 97, "near certain"]];
+  const bandBad = BANDS.filter(function (b) { const t = lineOf(at(b[0], b[1])); return t.indexOf("How sure: " + b[2] + "% ") < 0 || t.indexOf("(" + b[3] + ")") < 0; }).map(function (b) { return b[0] + b[1]; });
+  // the entry's own word never prints against its chance, and the block's scale is the one read
+  const wrongWord = [lineOf(at(0.58, "a", { word: "near certain" })).indexOf("(a coin flip)") >= 0, lineOf(at(0.99, "a", { word: "coin flip" })).indexOf("(near certain)") >= 0,
+    lineOf(at(0.58), [0.55, 0.70, 0.85, 0.95]).indexOf("How sure: 58% that the better call is A-CWN option (leaning)") >= 0,
+    lineOf(at(0.58), [0.9, 0.2]).indexOf("(a coin flip)") >= 0];
+  // mutations: a print rounded to the nearest (0.596 as 60%, 0.7496 as 75%) and a print of the entry's word are caught
+  const roundPrint = function (p) { const e = at(p), x = expect(e); return "How sure: " + Math.round(p * 100) + "% that the better call is " + x.opt + " (" + x.word + "). 80% range " + x.lo + " to " + x.hi + " points."; };
+  const bitesR = problems(roundPrint(0.596), at(0.596)).indexOf("percent") >= 0 && problems(roundPrint(0.7496), at(0.7496)).indexOf("percent") >= 0;
+  const ew = at(0.58, "a", { word: "near certain" }), ewx = expect(ew);
+  const bitesW = problems("How sure: 58% that the better call is " + ewx.opt + " (near certain). 80% range " + ewx.lo + " to " + ewx.hi + " points.", ew).indexOf("word") >= 0;
+  assert("CE4-the-percent-is-rounded-down-and-the-word-is-read-off-it-with-the-block's-scale",
+    bandBad.length === 0 && wrongWord.every(Boolean) && bitesR && bitesW,
+    (bandBad.length ? "wrong at " + bandBad.join(",") : BANDS.length + " chances print their floor and word") + "; entry word ignored, scale read " + wrongWord.join("/") + "; a rounded print caught " + bitesR + ", an entry-word print caught " + bitesW);
 
   // the placements: Plan (inside the plan-wcnow reveal), the landing's Why reveal, the Draft head-to-heads and sheet lines, the notes, Review
   const UIP = { mode: "full", tab: "plan", open: allOpen(), reveals: allOpenExcept(["wc-lock"]) };
@@ -3248,48 +3287,66 @@ console.log("--- E-228 · certainty and calibration ---");
   const review = function (mc) { const r = tryRender("CalibrationSection", { ui: { mode: "full", tab: "review", open: allOpen(), reveals: {} }, on: ON, mc: mc }); return r.ok ? r.html : "threw " + (r.err && r.err.message); };
   const T = function (id) { return 'data-testid="' + id + '"'; };
   const hP = plan(MCP_CERT), hL = land(MCP_CERT_LAND), hD = draft(MCP_CERT_DRAFT), hR = review(MCP_CERT);
+  // every placement, the sheet lines included (both constructed sheets exist: CE0)
   const reach = { "plan-wcnow-sure": hP, "plan-wcnow-sure-season": hP, "rev-pl-sure": hP, "pl-sure": hP, "ld-why-sure-moves": hL, "ld-why-sure-armband": hL,
-    "df-h2h-sure": hD, "rev-df-sure": hD, "df-sure": hD, "sec-rw-calib": hR, "rw-calib": hR };
-  // the sheet lines are reached through the constructed sign-now copy and the rich copy's next-run claim, whatever the week holds
-  if (MCP_SIGN) reach["df-sign-sure"] = hD;
-  if (MCP_SETTLED_RICH) reach["df-claim-sure"] = hD;
+    "rev-ld-sure": hL, "ld-sure": hL, "df-h2h-cal": hD, "df-h2h-sure": hD, "rev-df-sure": hD, "df-sure": hD, "df-sign-sure": hD, "df-claim-sure": hD,
+    "rev-df-claims-sure": hD, "df-claims-sure": hD, "sec-rw-calib": hR, "rw-calib": hR };
   const miss = Object.keys(reach).filter(function (id) { return reach[id].indexOf(T(id)) < 0; });
   // and each line in a placement is its own entry's
   const inPlace = [["plan-wcnow-sure", hP, "c-wc-nowfh"], ["plan-wcnow-sure-season", hP, "c-wc-nowfh-season"], ["ld-why-sure-moves", hL, "c-moves-" + CERT_GW], ["ld-why-sure-armband", hL, "c-armband-" + CERT_GW]]
     .concat(CERT_DRAFT_IDS.h2h.map(function (id) { return ["df-h2h-sure", hD, id]; })).concat(CERT_DRAFT_IDS.sign.map(function (id) { return ["df-sign-sure", hD, id]; }))
     .concat(CERT_DRAFT_IDS.claim.map(function (id) { return ["df-claim-sure", hD, id]; }));
   const linesIn = function (html, tid) { const out = []; let m; const RE = /<div class="cert" data-testid="([^"]+)"[^>]*>([^<]*)<\/div>/g; while ((m = RE.exec(html))) if (m[1] === tid) out.push(m[2]); return out; };
-  const leadOk = linesIn(hP, "plan-wcnow-sure").every(function (l) { return /^To GW\d+: How sure: /.test(l); }) && linesIn(hP, "plan-wcnow-sure-season").every(function (l) { return /^To GW38: How sure: /.test(l); }) &&
-    linesIn(hL, "ld-why-sure-moves").every(function (l) { return l.indexOf("GW" + CERT_GW + " moves: How sure: ") === 0; }) && linesIn(hL, "ld-why-sure-armband").every(function (l) { return l.indexOf("GW" + CERT_GW + " armband: How sure: ") === 0; });
+  const leadOf = function (html) {
+    return linesIn(html, "plan-wcnow-sure").every(function (l) { return /^To GW\d+: How sure: /.test(l); }) && linesIn(html, "plan-wcnow-sure-season").every(function (l) { return /^To GW38: How sure: /.test(l); }); };
+  const h2hLead = function (html) { const ls = linesIn(html, "df-h2h-sure"); return ls.length > 0 && ls.every(function (l) { return l.indexOf("After calibration: How sure: ") === 0; }) &&
+    /The win chances on each match line are the raw simulation; the line under each is the same match, today(?:'|&#x27;|&#39;)s roster, after calibration on the record\./.test(vt(html)); };
+  const leadOk = leadOf(hP) && linesIn(hL, "ld-why-sure-moves").every(function (l) { return l.indexOf("GW" + CERT_GW + " moves: How sure: ") === 0; }) &&
+    linesIn(hL, "ld-why-sure-armband").every(function (l) { return l.indexOf("GW" + CERT_GW + " armband: How sure: ") === 0; });
   if (!leadOk) miss.push("the horizon or week lead");
+  if (!h2hLead(hD)) miss.push("the head-to-head lead or its sentence");
+  // mutation: the head-to-head lines without their lead are caught
+  const bitesLead = !h2hLead(hD.replace(/After calibration: /g, ""));
+  if (!bitesLead) miss.push("the lead check does not bite");
   const wrong = inPlace.filter(function (t) { return !linesIn(t[1], t[0]).some(function (l) { return problems(l, CERT_FIX.entries[t[2]]).length === 0; }); }).map(function (t) { return t[2]; });
-  // stale: another plan's hash; absent; malformed in five ways
+  // stale: another plan's hash; absent; malformed in eight ways
   const variantsOf = function (base) {
     const bad = function (f) { const c = JSON.parse(JSON.stringify(CERT_FIX)); f(c); return c; };
     const badK = function (f) { const c = JSON.parse(JSON.stringify(CALIB_FIX)); f(c); return c; };
+    const each = function (f) { return bad(function (c) { Object.keys(c.entries).forEach(function (k) { f(c.entries[k]); }); }); };
     return [["absent", withCert(base, null, null)], ["stale", withCert(base, Object.assign({}, CERT_FIX, { hash: "another-plan" }), Object.assign({}, CALIB_FIX, { hash: "another-plan" }))],
       ["no-entries", withCert(base, bad(function (c) { c.entries = [1, 2]; }), badK(function (c) { c.rows = "x"; }))],
-      ["junk-entries", withCert(base, bad(function (c) { Object.keys(c.entries).forEach(function (k) { c.entries[k] = { ok: true, p: NaN, a: 3 }; }); }), badK(function (c) { c.rows = [null, { id: 1 }, { id: "x", game: "both", what: "w", metric: "m", raw: { v: NaN, lo: 0, hi: 1 }, n: { weeks: 1, obs: 1 }, method: "linear", verdict: "off" }]; }))],
-      ["not-ok", withCert(base, bad(function (c) { Object.keys(c.entries).forEach(function (k) { c.entries[k].ok = false; }); }), badK(function (c) { c.rows.forEach(function (r) { r.method = "magic"; }); }))],
-      ["out-of-range", withCert(base, bad(function (c) { Object.keys(c.entries).forEach(function (k) { c.entries[k].p = 1.7; c.entries[k].p10 = 50; c.entries[k].p90 = -50; }); }), badK(function (c) { c.at = "not a date"; }))],
+      ["junk-entries", withCert(base, each(function (e) { e.p = NaN; e.a = 3; }), badK(function (c) { c.rows = [null, { id: 1 }, { id: "x", game: "both", what: "w", metric: "m", raw: { v: NaN, lo: 0, hi: 1 }, n: { weeks: 1, obs: 1 }, method: "linear", verdict: "off" }]; }))],
+      ["not-ok", withCert(base, each(function (e) { e.ok = false; }), badK(function (c) { c.rows.forEach(function (r) { r.method = "magic"; }); }))],
+      ["out-of-range", withCert(base, each(function (e) { e.p = 1.7; e.p10 = 50; e.p90 = -50; }), badK(function (c) { c.at = "not a date"; }))],
+      // one fault alone each: p above 1, p below 0, favours against p, a word that is not one of the five
+      ["p-above-1", withCert(base, each(function (e) { e.p = 1.7; }), null)],
+      ["p-below-0", withCert(base, each(function (e) { e.p = -0.2; }), null)],
+      ["favours-against-p", withCert(base, each(function (e) { if (e.p !== 0.5) e.favours = e.favours === "a" ? "b" : "a"; else e.p = 0.31; }), null)],
+      ["word-unknown", withCert(base, each(function (e) { e.word = "word-X"; }), null)],
       ["string", withCert(base, "certainty", "calibration")]];
   };
-  const drew = function (html) { return html.indexOf('class="cert"') >= 0 || html.indexOf("rev-pl-sure") >= 0 || html.indexOf("rev-df-sure") >= 0 || html.indexOf("cert-n") >= 0 || html.indexOf("sec-rw-calib") >= 0; };
+  const drew = function (html) { return html.indexOf('class="cert"') >= 0 || /rev-(pl|ld|df|df-claims)-sure/.test(html) || html.indexOf("cert-n") >= 0 || html.indexOf("sec-rw-calib") >= 0 || html.indexOf("df-h2h-cal") >= 0; };
   const leaks = [];
-  variantsOf(MCP_SEASON || MCP).forEach(function (v) { const h = plan(v[1]); if (drew(h) || /^threw/.test(h)) leaks.push("plan " + v[0]); });
+  let nVar = 0;
+  variantsOf(MCP_SEASON || MCP).forEach(function (v) { nVar++; const h = plan(v[1]); if (drew(h) || /^threw/.test(h)) leaks.push("plan " + v[0]); });
   variantsOf(MCP).forEach(function (v) { const h = land(v[1]); if (drew(h) || /^threw/.test(h)) leaks.push("landing " + v[0]); });
-  variantsOf(MCP_SIGN || MCP_SETTLED_RICH || MCP_SETTLED || MCP).forEach(function (v) { const h = draft(v[1]); if (drew(h) || /^threw/.test(h)) leaks.push("draft " + v[0]); });
-  variantsOf(MCP).forEach(function (v) { const h = review(v[1]); if (h !== "" ) leaks.push("review " + v[0]); });
+  variantsOf(MCP_SIGN).forEach(function (v) { const h = draft(v[1]); if (drew(h) || /^threw/.test(h)) leaks.push("draft " + v[0]); });
+  variantsOf(MCP).forEach(function (v) { const h = review(v[1]); if (h !== "") leaks.push("review " + v[0]); });
+  // mutation: the guard on p alone is what refuses "p-above-1" (with it gone the line would print 99%)
+  const pOnly = Object.assign({}, CERT_FIX.entries["c-wc-nowfh"], { p: 1.7 });
+  const guardP = F("certaintyValid")(pOnly, "c-wc-nowfh") === false && F("certaintyValid")(Object.assign({}, pOnly, { p: 1 }), "c-wc-nowfh") === true;
+  if (!guardP) leaks.push("the p guard alone does not decide");
   assert("CE5-every-placement-draws-its-lines-on-the-fixture-and-nothing-on-an-absent-stale-or-malformed-block",
     miss.length === 0 && wrong.length === 0 && leaks.length === 0 && drew(hP) && drew(hD),
     (miss.length ? "unreached " + miss.join(",") + " · " : "") + (wrong.length ? "wrong entry in " + wrong.join(",") + " · " : "") + (leaks.length ? "drawn on " + leaks.join(",") : "") ||
-      Object.keys(reach).length + " testids reached, " + inPlace.length + " lines each its own entry's; 7 bad blocks x 4 placements draw nothing");
+      Object.keys(reach).length + " testids reached, " + inPlace.length + " lines each its own entry's, the head-to-head lead bites; " + nVar + " bad blocks x 4 placements draw nothing");
   // N3: the Classic placements print no Draft marker and the Draft placements no Classic marker; an entry that claims the other game is refused
-  const dMarks = /A-D[HSC]\d|B-D[HSC]\d|Limit-D[HSC]\d/, cMarks = /A-C(WN|WS|MV|AR)|B-C(WN|WS|MV|AR)|Limit-C(WN|WS|MV|AR)/;
+  const dMarks = /A-D[HSCN]|B-D[HSCN]|Limit-D[HSCN]|Limit-SH-draft/, cMarks = /A-C(WN|WS|MV|AR|NV)|B-C(WN|WS|MV|AR|NV)|Limit-C(WN|WS|MV|AR|NV)|Limit-SH-classic/;
   const cross = JSON.parse(JSON.stringify(CERT_FIX));
   cross.entries["c-wc-nowfh"].game = "draft"; cross.entries["c-moves-" + CERT_GW].game = "draft";
   CERT_DRAFT_IDS.h2h.concat(CERT_DRAFT_IDS.sign).forEach(function (id) { cross.entries[id].game = "classic"; });
-  const hPx = plan(withCert(MCP_SEASON || MCP, cross, CALIB_FIX)), hLx = land(withCert(MCP, cross, CALIB_FIX)), hDx = draft(withCert(MCP_SIGN || MCP_SETTLED_RICH || MCP_SETTLED || MCP, cross, CALIB_FIX));
+  const hPx = plan(withCert(MCP_SEASON || MCP, cross, CALIB_FIX)), hLx = land(withCert(MCP, cross, CALIB_FIX)), hDx = draft(withCert(MCP_SIGN, cross, CALIB_FIX));
   const crossOk = hPx.indexOf("A-CWN") < 0 && hPx.indexOf("B-CWS") >= 0 && hLx.indexOf("A-CMV") < 0 && hLx.indexOf("A-CAR") >= 0 &&
     CERT_DRAFT_IDS.h2h.concat(CERT_DRAFT_IDS.sign).every(function (id) { return vt(hDx).indexOf(expect(CERT_FIX.entries[id]).opt) < 0; });
   // mutation: without its id, the entry check alone would accept the Draft-claimed entry; certaintyEntry refuses it
@@ -3300,64 +3357,108 @@ console.log("--- E-228 · certainty and calibration ---");
   // first paint, word for word, with and without the fixtures (and the mutation: the Plan with its reveals open is not the same)
   const fp = [
     ["plan", function (mc) { return tryRender("TabPlan", { ctx: CTX, ui: uiFor("plan", false), on: ON, plan: PLAN, onConfirm: noop, mc: mc }); }, MCP_SEASON || MCP],
-    ["draft", function (mc) { return tryRender("TabDraft", { ctx: CTX, ui: uiFor("draft", false), on: ON, state: baseState, onLeague: noop, mc: mc }); }, MCP_SIGN || MCP_SETTLED_RICH || MCP_SETTLED || MCP],
+    ["draft", function (mc) { return tryRender("TabDraft", { ctx: CTX, ui: uiFor("draft", false), on: ON, state: baseState, onLeague: noop, mc: mc }); }, MCP_SIGN],
     ["landing", function (mc) { return tryRender("GwActionCard", FIX.GwActionCard ? Object.assign({}, FIX.GwActionCard.props, { mc: mc }) : {}); }, MCP],
     ["command", function (mc) { return tryRender("TabCommand", { ctx: CTX, ui: uiFor("command", false), on: { sec: noop, rev: noop, done: noop }, mc: mc }); }, MCP],
-    ["review", function (mc) { return tryRender("TabReview", { ctx: CTX, ui: uiFor("review", false), on: ON, mc: mc }); }, MCP],
     ["rivals", function (mc) { return tryRender("TabRivals", { ctx: CTX, ui: uiFor("rivals", false), on: ON, plan: PLAN, simLeague: 0, onSimLeague: noop, onConfirm: noop, mc: mc }); }, MCP],
     ["chips", function (mc) { return tryRender("TabChips", { ctx: CTX, ui: uiFor("chips", false), on: ON, plan: PLAN, onConfirm: noop, mc: mc }); }, MCP],
-    ["squad", function (mc) { return tryRender("TabSquad", { ctx: CTX, ui: uiFor("squad", false), on: ON, onConfirm: noop, mc: mc }); }, MCP]];
+    ["squad", function (mc) { return tryRender("TabSquad", { ctx: CTX, ui: uiFor("squad", false), on: ON, onConfirm: noop, mc: mc }); }, MCP],
+    ["odds", function (mc) { return tryRender("TabOdds", Object.assign({}, FIX.TabOdds.props, { ui: uiFor("odds", false), mc: mc })); }, MCP],
+    ["lab", function (mc) { return tryRender("TabLab", Object.assign({}, FIX.TabLab.props, { ui: uiFor("lab", false), mc: mc })); }, MCP]];
   const diffs = [], counts = [];
   fp.forEach(function (t) { const a = t[1](t[2]), b = t[1](withCert(t[2], CERT_FIX, CALIB_FIX));
     if (!a.ok || !b.ok || vt(a.html) !== vt(b.html)) diffs.push(t[0] + " " + (a.ok ? wordsOf(a.html) : "threw") + "→" + (b.ok ? wordsOf(b.html) : "threw")); else counts.push(t[0] + " " + wordsOf(a.html)); });
-  const rcClosed = review(MCP_CERT).length ? tryRender("CalibrationSection", { ui: uiFor("review", false), on: ON, mc: MCP_CERT }) : { ok: false };
-  const closedOnly = rcClosed.ok && vt(rcClosed.html) === "How well calibrated is this app?";
+  // Review: App draws TabReview and then CalibrationSection; with the fixtures that is TabReview's own text plus exactly the closed title
+  const TITLE = "How well calibrated is this app?";
+  const rvA = tryRender("TabReview", { ctx: CTX, ui: uiFor("review", false), on: ON, mc: MCP }), rvB = tryRender("TabReview", { ctx: CTX, ui: uiFor("review", false), on: ON, mc: MCP_CERT });
+  const rcB = tryRender("CalibrationSection", { ui: uiFor("review", false), on: ON, mc: MCP_CERT }), rcA = tryRender("CalibrationSection", { ui: uiFor("review", false), on: ON, mc: MCP });
+  const words = function (t) { return t.split(" ").filter(Boolean); };
+  const reviewOk = rvA.ok && rvB.ok && rcA.ok && rcB.ok && rcA.html === "" && vt(rcB.html) === TITLE &&
+    JSON.stringify(words(vt(rvB.html)).concat(words(vt(rcB.html)))) === JSON.stringify(words(vt(rvA.html)).concat(words(TITLE)));
+  if (reviewOk) counts.push("review " + wordsOf(rvA.html) + "+" + words(TITLE).length); else diffs.push("review");
   const openP = tryRender("TabPlan", { ctx: CTX, ui: { mode: "full", tab: "plan", open: {}, reveals: { "plan-wcnow-weeks": true } }, on: ON, plan: PLAN, onConfirm: noop, mc: MCP_CERT });
   const closedP = tryRender("TabPlan", { ctx: CTX, ui: uiFor("plan", false), on: ON, plan: PLAN, onConfirm: noop, mc: MCP_CERT });
   const bites = openP.ok && closedP.ok && wordsOf(openP.html) > wordsOf(closedP.html) && openP.html.indexOf('class="cert"') >= 0 && closedP.html.indexOf('class="cert"') < 0;
-  assert("CE7-first-paint-of-every-tab-and-the-landing-card-is-word-for-word-the-same-with-the-fixtures-present",
-    diffs.length === 0 && closedOnly && bites,
-    (diffs.length ? "changed: " + diffs.join(", ") : counts.join(", ")) + "; Review gains only the closed section title " + closedOnly + "; a line on first paint would be caught " + bites);
-  // the note: method, every calibration figure, the game's own limits
+  assert("CE7-first-paint-of-every-tab-and-the-landing-card-is-word-for-word-the-same-with-the-fixtures-and-Review-gains-only-the-closed-title",
+    diffs.length === 0 && bites && fp.length + 1 === 10,
+    (diffs.length ? "changed: " + diffs.join(", ") : counts.join(", ")) + "; a line on first paint would be caught " + bites);
+  // the note: method, every calibration figure; on each placement the limits of exactly the entries it prints, nothing dropped
   const note = function (game) { const r = tryRender("CertaintyNote", game ? { cert: CERT_FIX, testid: "pl-sure", game: game } : { cert: CERT_FIX, testid: "pl-sure" }); return r.ok ? vt(r.html) : ""; };
   const K = CERT_FIX.cal, nC = note("classic"), nD = note("draft"), nAll = note(null);
   const figs = ["10 000 times", "in " + K.window, Math.round(K.coverage80.raw1 * 100) + "% of outcomes one week ahead before calibration and " + Math.round(K.coverage80.w1 * 100) + "% after",
-    "three weeks ahead, " + Math.round(K.coverage80.raw3 * 100) + "% before and " + Math.round(K.coverage80.w3 * 100) + "% after", K.rmse.toFixed(2) + " points a player a week", "against " + K.benchRmse.toFixed(2),
+    "three weeks ahead, " + Math.round(K.coverage80.raw3 * 100) + "% before and " + Math.round(K.coverage80.w3 * 100) + "% after", K.rmse.toFixed(2) + " points a player a week",
+    "against about " + K.benchRmse.toFixed(2) + " for an outside benchmark whose player pool is not known (indicative only)",
     K.origins + " deadlines", "4 149 player-weeks", "about " + Math.round(K.calSd * 100) + " points", "above " + Math.round(K.maxTested * 100) + "%"];
   const nMiss = figs.filter(function (f) { return nC.indexOf(f) < 0; });
   const cutK = JSON.parse(JSON.stringify(CERT_FIX)); cutK.cal.rmse = 3.99;
   const rCut = tryRender("CertaintyNote", { cert: cutK, testid: "pl-sure", game: "classic" }), cutMiss = figs.filter(function (f) { return !rCut.ok || vt(rCut.html).indexOf(f) < 0; });
-  assert("CE8-the-note-prints-the-method-every-calibration-figure-and-only-its-own-game's-limits",
-    nMiss.length === 0 && cutMiss.length === 1 && /Limit-CWN/.test(nC) && !/Limit-D/.test(nC) && /Limit-DH0|Limit-DS0|Limit-DC0/.test(nD) && !/Limit-C/.test(nD) && /Limit-CWN/.test(nAll) && /Limit-D/.test(nAll),
-    (nMiss.length ? "missing «" + nMiss.join("» «") + "»" : figs.length + " figures printed") + "; a changed figure is caught (" + cutMiss.length + "); limits kept to their game");
+  // the limits inside each placed note: html between the note's testid and the end of its limits block
+  const noteHtml = function (html, tid) { const a = html.indexOf('data-testid="' + tid + '"'); if (a < 0) return ""; const b = html.indexOf('data-testid="' + tid + '-limits"', a); if (b < 0) return ""; const c = html.indexOf("</ul></div></div>", b); return html.slice(a, c < 0 ? html.length : c + 17); };
+  const lisOf = function (h) { const out = []; let m; const RE = /<li>([^<]*)<\/li>/g; while ((m = RE.exec(h))) out.push(m[1]); return out; };
+  const limCheck = function (lis, printed, all) {
+    const want = [], out = [];
+    printed.forEach(function (id) { CERT_FIX.entries[id].basis.limits.forEach(function (s) { if (want.indexOf(s) < 0) want.push(s); }); });
+    want.forEach(function (s) { if (lis.indexOf(s) < 0) out.push("missing «" + s.slice(0, 22) + "»"); });
+    all.filter(function (id) { return printed.indexOf(id) < 0; }).forEach(function (id) { CERT_FIX.entries[id].basis.limits.forEach(function (s) { if (want.indexOf(s) < 0 && lis.indexOf(s) >= 0) out.push("unprinted " + id); }); });
+    lis.forEach(function (s, i) { if (lis.indexOf(s) !== i) out.push("twice «" + s.slice(0, 22) + "»"); });
+    return { out: out, n: want.length };
+  };
+  const notes = [["pl-sure", hP, ["c-wc-nowfh", "c-wc-nowfh-season"]], ["ld-sure", hL, ["c-moves-" + CERT_GW, "c-armband-" + CERT_GW]],
+    ["df-sure", hD, CERT_DRAFT_IDS.h2h.slice()], ["df-claims-sure", hD, CERT_DRAFT_IDS.sign.concat(CERT_DRAFT_IDS.claim)]];
+  const limBad = [], limN = [];
+  notes.forEach(function (n) { const lis = lisOf(noteHtml(n[1], n[0])), r = limCheck(lis, n[2], ids); limN.push(n[0] + " " + r.n); if (r.out.length) limBad.push(n[0] + ": " + r.out.slice(0, 3).join(", ")); });
+  // the shared limit is printed once under "Every call here", each entry's own under its label
+  const plN = noteHtml(hP, "pl-sure"), grouped = /pl-sure-limits-shared[\s\S]*Limit-SH-classic/.test(plN) && (plN.match(/Limit-SH-classic/g) || []).length === 1 &&
+    /<div class="dim">To GW\d+:<\/div><ul><li>Limit-CWN-1/.test(plN) && /<div class="dim">To GW38:<\/div><ul><li>Limit-CWS-1/.test(plN);
+  // mutation: a note capped at twelve limits is caught on Plan (fifteen to print)
+  const plLis = lisOf(plN), capBites = plLis.length > 12 && limCheck(plLis.slice(0, 12), ["c-wc-nowfh", "c-wc-nowfh-season"], ids).out.length > 0;
+  assert("CE8-the-note-prints-the-method-every-figure-and-every-limit-of-the-calls-its-panel-prints-and-no-other",
+    nMiss.length === 0 && cutMiss.length === 1 && limBad.length === 0 && grouped && capBites && /Limit-CWN/.test(nC) && !/Limit-D/.test(nC) && /Limit-DH0/.test(nD) && !/Limit-C/.test(nD) && /Limit-CWN/.test(nAll) && /Limit-D/.test(nAll),
+    (nMiss.length ? "missing «" + nMiss.join("» «") + "»" : figs.length + " figures printed") + "; a changed figure is caught (" + cutMiss.length + "); " +
+      (limBad.length ? limBad.join("; ") : "limits " + limN.join(", ")) + "; grouped " + grouped + "; a cap of twelve is caught " + capBites);
   // the scorecard
   const view = cV(MCP_CERT), card = tryRender("CalibrationCard", { view: view, testid: "rw-calib" }), cTxt = card.ok ? vt(card.html) : "";
-  const num = function (x) { const a = Math.abs(x), s = a >= 100 ? x.toFixed(0) : a >= 10 ? x.toFixed(1) : x.toFixed(2); return s.charAt(0) === "-" ? "−" + s.slice(1) : s; };
+  const num = function (x) { const a = Math.abs(x), s = a >= 100 ? x.toFixed(0) : a >= 10 ? x.toFixed(1) : x.toFixed(2); return Number(s) === 0 ? s.replace("-", "") : s.charAt(0) === "-" ? "−" + s.slice(1) : s; };
   const ivS = function (x) { return x ? num(x.v) + " (" + num(x.lo) + " to " + num(x.hi) + ")" : "—"; };
   const cMiss = [];
   CALIB_FIX.rows.forEach(function (r) {
     [r.what, r.metric, ivS(r.raw), ivS(r.cal), r.n.weeks + " · " + String(r.n.obs).replace(/\B(?=(\d{3})+(?!\d))/g, " "), r.verdict].concat(r.note ? [r.note] : []).concat(r.target === null ? [] : ["target " + num(r.target)])
       .forEach(function (s) { if (cTxt.indexOf(s) < 0) cMiss.push(r.id + ":" + s); });
   });
-  const L = CALIB_FIX.ledger, ledS = ["58 forecasts published, 41 resolved", "Brier score " + L.brier.toFixed(3), "held " + Math.round(L.coverage80 * 100) + "%", L.note, "GW6–12 (7 weeks)"].concat(CALIB_FIX.limits);
+  const L = CALIB_FIX.ledger, ledS = ["58 forecasts published, 41 resolved", "Brier score " + L.brier.toFixed(3), "held " + Math.round(L.coverage80 * 100) + "%", L.note, "GW6–12 (7 weeks)", "a curve fitted to the misses"].concat(CALIB_FIX.limits);
   ledS.forEach(function (s) { if (cTxt.indexOf(s) < 0) cMiss.push("ledger:" + s); });
+  if (/left out/.test(cTxt)) cMiss.push("a left-out sentence with every row sound");
   const tagOk = card.ok && /data-game="classic"[^>]*><span class="tag tag-s">Classic<\/span> What-CLA/.test(card.html) && /data-game="draft"[^>]*><span class="tag tag-d">Draft<\/span> What-DRA/.test(card.html) &&
     /data-game="both"[^>]*>What-BTH/.test(card.html) && (card.html.match(/data-testid="rw-calib-row"/g) || []).length === CALIB_FIX.rows.length;
   const dropped = JSON.parse(JSON.stringify(view)); dropped.rows[0].raw.hi = 1.99;
   const dTxt = vt(tryRender("CalibrationCard", { view: dropped, testid: "rw-calib" }).html || "");
-  assert("CE9-the-scorecard-prints-every-row's-value-range-weeks-observations-verdict-and-game-tag-and-the-ledger",
-    view.ok && view.rows.length === CALIB_FIX.rows.length && cMiss.length === 0 && tagOk && dTxt.indexOf(ivS(CALIB_FIX.rows[0].raw)) < 0,
-    (cMiss.length ? "missing " + cMiss.join(" | ") : CALIB_FIX.rows.length + " rows and the ledger printed") + "; tags " + tagOk + "; a changed range is caught");
+  // a row outside the agreed shape (a method the contract does not list) is left out and counted
+  const withRows = function (f) { const k = JSON.parse(JSON.stringify(CALIB_FIX)); f(k); return withCert(MCP, CERT_FIX, k); };
+  const v1 = cV(withRows(function (k) { k.rows.push(Object.assign({}, k.rows[0], { id: "p-big6", method: "platt" })); k.rows.push(Object.assign({}, k.rows[1], { id: "x2", verdict: "great" })); }));
+  const t1L = v1.ok ? vt(tryRender("CalibrationCard", { view: v1, testid: "rw-calib" }).html || "") : "";
+  const leftOk = function (t, n) { return t.indexOf(n + (n === 1 ? " measure" : " measures") + " left out: not in the agreed shape.") >= 0; };
+  const leftBites = v1.left === 2 && v1.rows.length === CALIB_FIX.rows.length && leftOk(t1L, 2) && !leftOk(t1L.replace(/\d+ measures? left out: not in the agreed shape\./, ""), 2);
+  // the ledger in counts: none resolved, too few, a range that always held, a perfect Brier; never "100%"; and no "−0.00"
+  const ledgerTxt = function (L2) { const k = JSON.parse(JSON.stringify(CALIB_FIX)); k.ledger = L2; const v = cV(withCert(MCP, CERT_FIX, k)); return vt(tryRender("CalibrationCard", { view: v, testid: "rw-calib" }).html || ""); };
+  const l0 = ledgerTxt({ rows: 41, resolved: 0, brier: null, coverage80: null, note: "Note-L0." }), l3 = ledgerTxt({ rows: 41, resolved: 3, brier: 0.2, coverage80: 1, note: "" });
+  const l9 = ledgerTxt({ rows: 41, resolved: 9, brier: 0, coverage80: 1, note: "" });
+  const ledOk = l0.indexOf("Forecast ledger: 41 forecasts published, none resolved yet. Note-L0.") >= 0 && !/Brier|ranges/.test(l0.slice(l0.indexOf("Forecast ledger"))) &&
+    l3.indexOf("3 resolved: too few to say yet.") >= 0 && !/Brier score|held/.test(l3.slice(l3.indexOf("Forecast ledger"))) &&
+    l9.indexOf("Brier score below 0.001") >= 0 && l9.indexOf("Every settled 80% range has held so far.") >= 0 && !/100%|0\.000/.test(l9);
+  const negZ = (function () { const k = JSON.parse(JSON.stringify(CALIB_FIX)); k.rows[0].raw = { v: -0.003, lo: -0.004, hi: 0.002 }; const t = vt(tryRender("CalibrationCard", { view: cV(withCert(MCP, CERT_FIX, k)), testid: "rw-calib" }).html || ""); return t.indexOf("0.00 (0.00 to 0.00)") >= 0 && t.indexOf("−0.00") < 0; })();
+  assert("CE9-the-scorecard-prints-every-row-the-tags-the-ledger-in-counts-and-the-rows-it-left-out",
+    view.ok && view.rows.length === CALIB_FIX.rows.length && view.left === 0 && cMiss.length === 0 && tagOk && dTxt.indexOf(ivS(CALIB_FIX.rows[0].raw)) < 0 && leftBites && ledOk && negZ,
+    (cMiss.length ? "missing " + cMiss.join(" | ") : CALIB_FIX.rows.length + " rows and the ledger printed") + "; tags " + tagOk + "; a changed range is caught; left out counted " + leftBites + "; ledger in counts " + ledOk + "; no −0.00 " + negZ);
   // total on junk: the views never throw, never give NaN, and refuse every malformed block
   const JK = [null, undefined, 0, "x", [], {}, { PRE: {}, PLAN: {} }, { PRE: { certainty: CERT_FIX, calibration: CALIB_FIX }, PLAN: { hash: 5 } },
     { PRE: { certainty: [], calibration: [] }, PLAN: { hash: CERT_FIX.hash } }, { PRE: null, PLAN: { hash: CERT_FIX.hash } }];
   const jb = [];
   JK.forEach(function (j, i) {
-    try { if (cE(j, "c-wc-nowfh") !== null) jb.push(i + " entry"); const v = cV(j); if (v.ok || v.rows.length) jb.push(i + " view"); const t = cT(j); if (t.ok || /NaN|undefined/.test(JSON.stringify(t))) jb.push(i + " text"); }
+    try { if (cE(j, "c-wc-nowfh") !== null) jb.push(i + " entry"); const v = cV(j); if (v.ok || v.rows.length) jb.push(i + " view"); const t = cT(j); if (t.ok || /NaN|undefined/.test(JSON.stringify(t))) jb.push(i + " text"); const t2 = cT(CERT_FIX.entries["c-wc-nowfh"], j); if (!t2.ok) jb.push(i + " scale"); }
     catch (e) { jb.push(i + " threw"); }
   });
   ["", "C-WC", "c-", "x-wc-now", 7, null, "c-wc-nowfh\n"].forEach(function (id) { if (cE(MCP_CERT, id) !== null) jb.push("id " + JSON.stringify(id)); });
-  assert("CE10-the-certainty-and-calibration-views-are-total-on-junk", jb.length === 0, jb.join(", ") || JK.length + " junk blocks and 7 junk ids give nothing");
+  assert("CE10-the-certainty-and-calibration-views-are-total-on-junk", jb.length === 0, jb.join(", ") || JK.length + " junk blocks (and as scales) and 7 junk ids give nothing");
 })();
 
 // ---------------------------------------------------------------- 8. pass C — junk props
