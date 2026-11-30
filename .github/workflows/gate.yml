@@ -135,6 +135,9 @@ jobs:
       - name: calibration (the calibration stage reproduces the kit's model block; the backtest is uncalibrated and idempotent; the committed block carries it — A9)
         run: node qa/calibration.cjs 2>&1 | tee -a "$GATE_LOG"
 
+      - name: certainty (the chance one option beats another — shared draws, ties half, the model's error once, every property with a mutation that bites; E-228)
+        run: node qa/certainty.cjs 2>&1 | tee -a "$GATE_LOG"
+
       # E3. The suite itself fails loudly when the plan file is absent (a FAIL line and exit 1): a gate that runs
       # without a plan proves nothing. data/plan_reference.json is the reference solve through pipeline/plan.cjs.
       - name: plan_legality (every week of the shipped plan obeys the rules; the ledger replayed, never the solver's fields — E3, C1-C3, C5)

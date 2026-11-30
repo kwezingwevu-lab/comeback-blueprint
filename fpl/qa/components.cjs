@@ -1784,22 +1784,25 @@ console.log("--- v110 D3 · the Draft tab ---");
        week. The horizon sheet keeps its own columns. */
     const WF = C.rule === "week-first";
     /* E-229 restated (E-193): the Lands cell is no longer the model's own odds where the block carries the record of lodged
-       claims (PRE.calibration.maps["land-odds"], for this plan). Recomputed here from that map: a first choice the model calls
-       certain prints the record of such claims, any other first choice the flat rate, each as the simplest fraction within two
-       points, a backup none; without the map, the model's figure capped at 99%. Never 100%. */
+       claims (PRE.calibration.maps["land-odds"], for this plan). A claim certain by rule (he picks first and it is the first
+       line) says "by rule"; every other first choice prints the record's flat rate, stated here by reducing landed over lodged
+       (12 of 16 is 3/4), not by the app's own search for a fraction; a backup prints none; without the map, the model's figure
+       capped at 99%. Never 100%. */
     const LOm = (function () { try { const K = PR.calibration; return K && K.hash === SP.hash && K.maps && K.maps["land-odds"] ? K.maps["land-odds"].params : null; } catch (e) { return null; } })();
-    const fracOf = function (q) { for (let d = 2; d <= 10; d++) { const n = Math.round(q * d); if (n > 0 && n < d && Math.abs(n / d - q) <= 0.02) return n + "/" + d; } return Math.min(99, Math.round(q * 100)) + "%"; };
-    const landCell = function (S, q) {
+    const gcdOf = function (a, b) { return b ? gcdOf(b, a % b) : a; };
+    const flatFrac = LOm ? (function () { const landedN = Math.round(LOm.flat * LOm.n), g = gcdOf(landedN, LOm.n); return (landedN / g) + "/" + (LOm.n / g); })() : "";
+    const meFirst = EN.waiverOrder().indexOf(MB.draft.me) === 0;
+    const landCell = function (S, q, i) {
       const x = S.land[q.add];
       if (typeof x !== "number" || !isFinite(x)) return "\u2014";
       if (!LOm) return Math.min(99, Math.round(x * 100)) + "%";
       if (q.kind === "backup") return "\u2014";
-      return x >= 0.995 ? fracOf(LOm.certain.landed < LOm.certain.of ? LOm.certain.landed / LOm.certain.of : (LOm.certain.landed + 1) / (LOm.certain.of + 2)) : fracOf(LOm.flat);
+      return meFirst && i === 0 ? "by rule" : flatFrac;
     };
     const sheetLines = function (S) { return S.sheet.map(function (q, i) {
-      return WF ? (i + 1) + " " + nm(q.add) + " for " + nm(q.drop) + " " + sgn(q.gainWeek) + " " + sgn(q.gain) + " " + landCell(S, q) + " " + pos(q.add) +
+      return WF ? (i + 1) + " " + nm(q.add) + " for " + nm(q.drop) + " " + sgn(q.gainWeek) + " " + sgn(q.gain) + " " + landCell(S, q, i) + " " + pos(q.add) +
           (q.kind === "backup" ? (q.of != null ? " backup for " + nm(q.of) : " backup") : "") + (q.gain < 0 ? " costs later" : "") + " " + worstOf(q.add)
-        : (i + 1) + " " + nm(q.add) + " for " + nm(q.drop) + " " + sgn(q.gain) + " " + landCell(S, q) + " " + pos(q.add) + " " + worstOf(q.add) +
+        : (i + 1) + " " + nm(q.add) + " for " + nm(q.drop) + " " + sgn(q.gain) + " " + landCell(S, q, i) + " " + pos(q.add) + " " + worstOf(q.add) +
         (q.kind === "backup" ? " backup for " + nm(q.of) : "");
     }); };
     const lines = sheetLines(C);
@@ -4177,7 +4180,7 @@ if (MCP_PRERUN && WV_PASSED) {
       const V = X.values, vals = inOrd(tx, ["GW" + X.gw + "–" + X.monthEnd, f1(V.month.asIs), f1(V.month.best), f1(V.month.weekly), "To GW" + X.dEnd + " (re-draft)", f1(V.toRedraft.asIs), f1(V.toRedraft.best), f1(V.toRedraft.weekly)]);
       const tags = X.best.moves.every(function (m) { return tx.indexOf(P[m.add].n + " (" + (m.when === "sign" ? "sign" : m.when === "next" ? "GW" + m.from + " run" : "claim") + ")") >= 0; });
       const h2 = X.h2h.filter(function (h) { return h.ok; }).every(function (h) { return tx.indexOf("GW" + h.gw + " v " + h.opp + ": win " + fmtP(h.winNow) + " → " + fmtP(h.winAssault)) >= 0; });
-      const wins = X.winsAssault === null || tx.indexOf("Wins expected: " + X.winsNow.toFixed(1) + " → " + X.winsAssault.toFixed(1) + ".") >= 0;
+      const wins = X.winsAssault === null || tx.indexOf("Wins expected, as drawn: " + X.winsNow.toFixed(1) + " → " + X.winsAssault.toFixed(1) + ".") >= 0;
       const L = X.lookahead, wk = X.weekly.every(function (w) { return w.moves.every(function (m) { const hi = Math.min(X.dEnd, w.gw + L - 1); return tx.indexOf(P[m.add].n + " for " + P[m.drop].n + " (" + sg(m.gain) + (hi > w.gw ? " over GW" + w.gw + "–" + hi : " in GW" + w.gw) + ")") >= 0; }); });
       return vals && tags && h2 && wins && wk;
     };
@@ -4362,7 +4365,7 @@ if (MCP_SETTLED && MCP_SETTLED.PRE && MCP_SETTLED.PRE.claims && MCP_SETTLED.PRE.
       const r = tryRender("TabDraft", { ctx: CTX, ui: { mode: "full", tab: "draft", open: { "df-claims": true }, reveals: {} }, on: ON, state: baseState, onLeague: noop, mc: Object.assign({}, BE, { PRE: Object.assign({}, BE.PRE, { claims: C }) }) });
       return r.ok ? r.html : "";
     };
-    const wantE = function (C) { return "Nothing to sign now: no fit free agent raises GW" + gE + "'s best eleven, or adds enough by GW" + hE + " at no cost to it (" + C.checked.agents + " players, " + C.checked.pairs + " swaps checked)."; };
+    const wantE = function (C) { return "Nothing to sign now: no fit free agent raises GW" + gE + "'s best eleven, or is worth a move by GW" + hE + " at no cost to it (" + C.checked.agents + " players, " + C.checked.pairs + " swaps checked)."; };
     const emptyOk = function (C, html) {
       const sn = K.seg(html, "df-signnow"), cut = sn.indexOf("GW" + gE + " eleven after the signings"), head = cut >= 0 ? sn.slice(0, cut) : sn;
       const nums = (head.match(/\d[\d,.]*/g) || []).map(function (x) { return Number(x.replace(/,/g, "")); });
@@ -4378,7 +4381,7 @@ if (MCP_SETTLED && MCP_SETTLED.PRE && MCP_SETTLED.PRE.claims && MCP_SETTLED.PRE.
       const old = hE0.split(wantE(CE).replace(/'/g, "&#x27;")).join("Nothing to sign now: no fit free agent improves your roster to GW" + hE + ".");
       assert("E-219-mutation-the-old-to-GW-horizon-wording-is-caught", old !== hE0 && !emptyOk(CE, old), "");
       // E-229: the sentence of 30 Nov said no free agent "adds Draft points", stronger than the rule (a level swap is signed only from a set gain)
-      const old2 = hE0.split(wantE(CE).replace(/'/g, "&#x27;")).join(wantE(CE).replace("or adds enough by GW" + hE + " at no cost to it", "or keeps it level and adds Draft points to GW" + hE).replace(/'/g, "&#x27;"));
+      const old2 = hE0.split(wantE(CE).replace(/'/g, "&#x27;")).join(wantE(CE).replace("or is worth a move by GW" + hE + " at no cost to it", "or keeps it level and adds Draft points to GW" + hE).replace(/'/g, "&#x27;"));
       assert("E-229-mutation-the-stronger-adds-Draft-points-wording-is-caught", old2 !== hE0 && !emptyOk(CE, old2), "");
       const Cm = JSON.parse(JSON.stringify(CE)); Cm.checked.agents += 1;
       assert("E-219-mutation-a-wrong-count-printed-in-the-empty-part-is-caught", !emptyOk(CE, renderE(Cm)), "");
@@ -4535,7 +4538,7 @@ if (MCP_SETTLED && MCP_SETTLED.PRE && MCP_SETTLED.PRE.claims && MCP_SETTLED.PRE.
   if (assert("FIX-30NOV-an-empty-week-first-claims-sheet-is-read-on-every-block", !!wfB, wfB === flippedOwn ? "the builder's own empty sheet" : wfB ? "a copy of the pre-run sheet with no line" : "no pre-run sheet to empty")) {
     const flippedOwn = wfB;   // the rule below reads this block
     const nO = noteOf(flippedOwn), ck = flippedOwn.PRE.claims.checked;
-    const wantO = "No claim to lodge before the GW" + nx + " waiver run: no fit player in the waiver pool raises GW" + nx + "'s best eleven, or adds enough by GW" + flippedOwn.E.CFG.draftEnd + " at no cost to it" +
+    const wantO = "No claim to lodge before the GW" + nx + " waiver run: no fit player in the waiver pool raises GW" + nx + "'s best eleven, or is worth a move by GW" + flippedOwn.E.CFG.draftEnd + " at no cost to it" +
       (ck ? " (" + ck.agents + " players, " + ck.pairs + " swaps checked)" : "") + ".";
     const lv = F("draftClaimsView")(flippedOwn, Date.parse(NOW), 0);
     assert("FIX-30NOV-an-empty-week-first-claims-sheet-says-no-fit-pool-player-raises-the-week-with-the-counts", !nO.sheet && nO.note.indexOf(wantO) === 0 && lv.state === "none" && /raises GW/.test(lv.line), "«" + nO.note + "» · landing «" + lv.line + "»");
@@ -4543,39 +4546,53 @@ if (MCP_SETTLED && MCP_SETTLED.PRE && MCP_SETTLED.PRE.claims && MCP_SETTLED.PRE.
   }
 }
 
-/* E-229 (30 Nov 2026, the conformance check of the calibration layer). A chance the app prints is the calibrated one where
-   the block carries it, and the drawn figure is named as drawn: (1) the December table prints firstCal in both columns, the
-   range and the drawn figure sit behind "How sure", and a block without a sound firstCal for every league prints the drawn
-   figures and says so, never a mixed table; (2) the Draft month table prints each match's calibrated chance from the
-   certainty block, on the same all-or-none rule; (3) the head-to-head panel names its drawn win chance and gives the
-   calibrated one under it; (4) no claim prints 100%: the Lands column is the record of lodged claims (the D3 rule above
-   recomputes each cell), the note sits behind the orderings reveal, and the landing says the same. */
+/* E-229 (30 Nov 2026, the conformance check of the calibration layer, then an independent review of the first cut). A chance
+   the app prints is the adjusted one where the block carries it, and a drawn figure is named as drawn:
+   (1) the December table prints firstCal in both columns, held to 1..99, and says what was done to the figures; the range, the
+       drawn figure and the judgment (in the block's own numbers) sit behind "How sure"; a block without a sound firstCal for
+       every league prints the drawn figures and says so, never a mixed table;
+   (2) the Draft month table prints the manager's own chance from the certainty block, rounded down (never up, whichever side
+       the entry favours), all or none, with both totals on the same count (a tie as half);
+   (3) the head-to-head panel names its drawn win chance, gives the calibrated one under it and the outside check beside it;
+       the week line on first paint and the assault's totals are named as drawn;
+   (4) the Lands column: "by rule" only when he picks first and the line is first on his list, the record's flat rate for
+       every other first choice whatever the model's own odds say, none for a backup, never 100%; the note sits behind the
+       orderings reveal and the landing says the same.
+   The first cut gave a model certainty the record of claims certain by rule, rounded a chance up when the entry favoured the
+   opponent, and compared totals on unlike counts; each has a fixture here that the first cut fails. */
 console.log("");
-console.log("--- E-229 \u00b7 calibrated chances lead; drawn figures are named ---");
+console.log("--- E-229 · calibrated chances lead; drawn figures are named ---");
 (function () {
   const cl = function (o) { return JSON.parse(JSON.stringify(o)); };
   const dec = function (t) { return String(t).replace(/&#x27;|&#39;/g, "'").replace(/&amp;/g, "&").replace(/&quot;/g, '"'); };
   const vt = function (h) { return dec(String(h).replace(/<[^>]*>/g, " ")).replace(/\s+/g, " ").trim(); };
   const cells = function (html, id) { const out = [], re = new RegExp('data-testid="' + id + '"[^>]*>([^<]*)<', "g"); let m; while ((m = re.exec(html))) out.push(dec(m[1])); return out; };
-  const pcr = function (x) { return Math.round(x * 100); };
+  const pcr = function (x) { return Math.round(x * 100); };                               // a drawn figure, as counted
+  const c99 = function (x) { return Math.min(99, Math.max(1, Math.round(x * 100))); };    // an adjusted chance: never 0% or 100%
   const D = MCP && MCP.PRE ? MCP.PRE.december : null;
   const rvR = function (mc, rev) { const r = tryRender("TabRivals", { ctx: CTX, ui: { mode: "full", tab: "rivals", open: {}, reveals: rev || {} }, on: ON, plan: PLAN, simLeague: 0, onSimLeague: noop, onConfirm: noop, mc: mc }); return r.ok ? r.html : "THREW " + (r.err && r.err.message); };
   const calAll = !!(D && D.ok === true && D.leagues.length && D.leagues.every(function (L) { return ["held", "chips"].every(function (v) { const k = L[v].firstCal; return k && [k.p, k.lo, k.hi].every(function (x) { return typeof x === "number" && isFinite(x) && x >= 0 && x <= 1; }) && k.lo <= k.hi; }); }));
-  if (assert("E-229-the-December-block-carries-a-calibrated-first-place-chance-for-every-league", calAll, D && D.leagues ? D.leagues.map(function (L) { return L.held.first + "/" + (L.held.firstCal ? L.held.firstCal.p : "none"); }).join(" \u00b7 ") : "no December block")) {
+  if (assert("E-229-the-December-block-carries-a-calibrated-first-place-chance-for-every-league", calAll, D && D.leagues ? D.leagues.map(function (L) { return L.held.first + "/" + (L.held.firstCal ? L.held.firstCal.p : "none"); }).join(" · ") : "no December block")) {
     const h = rvR(MCP), held = cells(h, "rv-december-held"), chips = cells(h, "rv-december-chips");
-    const wantH = D.leagues.map(function (L) { return pcr(L.held.firstCal.p) + "%"; }), wantC = D.leagues.map(function (L) { return pcr(L.chips.firstCal.p) + "%"; });
+    const wantH = D.leagues.map(function (L) { return c99(L.held.firstCal.p) + "%"; }), wantC = D.leagues.map(function (L) { return c99(L.chips.firstCal.p) + "%"; });
     const rawH = D.leagues.map(function (L) { return pcr(L.held.first) + "%"; }), rawC = D.leagues.map(function (L) { return pcr(L.chips.first) + "%"; });
-    assert("E-229-the-December-table-prints-the-calibrated-chance-in-both-columns-and-says-so", held.join() === wantH.join() && chips.join() === wantC.join() && /Chances are calibrated/.test(vt(h)) && !/not calibrated/.test(vt(h)),
-      "held " + held.join(" ") + " \u00b7 chips " + chips.join(" "));
-    assert("E-229-mutation-the-drawn-figures-under-the-calibrated-heading-are-caught", rawH.join() !== wantH.join() && rawC.join() !== wantC.join(), "drawn " + rawH.join(" "));
+    assert("E-229-the-December-table-prints-the-adjusted-chance-in-both-columns-and-says-what-was-done-to-it", held.join() === wantH.join() && chips.join() === wantC.join() &&
+      /The chances mark your plan down for its record and widen every side's spread; ranges under How sure\./.test(vt(h)) && /points if it scores its full forecast\./.test(vt(h)) && !/not calibrated/.test(vt(h)) && !/Chances are calibrated/.test(vt(h)),
+      "held " + held.join(" ") + " · chips " + chips.join(" "));
+    assert("E-229-the-drawn-and-the-adjusted-figures-differ-on-this-block-so-the-rule-above-tells-them-apart", rawH.join() !== wantH.join() && rawC.join() !== wantC.join(), "drawn " + rawH.join(" "));
     const ho = rvR(MCP, { "rv-december-sure": true }), st = vt(ho);
-    const rowOf = function (L) { return L.name + ": they hold " + pcr(L.held.firstCal.p) + "% (range " + pcr(L.held.firstCal.lo) + " to " + pcr(L.held.firstCal.hi) + "%, as drawn " + pcr(L.held.first) + "%); they use chips " +
-      pcr(L.chips.firstCal.p) + "% (" + pcr(L.chips.firstCal.lo) + " to " + pcr(L.chips.firstCal.hi) + "%, as drawn " + pcr(L.chips.first) + "%)"; };
+    const rowOf = function (L) { return L.name + ": they hold " + c99(L.held.firstCal.p) + "% (range " + c99(L.held.firstCal.lo) + " to " + c99(L.held.firstCal.hi) + "%, as drawn " + pcr(L.held.first) + "%); they use chips " +
+      c99(L.chips.firstCal.p) + "% (" + c99(L.chips.firstCal.lo) + " to " + c99(L.chips.firstCal.hi) + "%, as drawn " + pcr(L.chips.first) + "%)."; };
     const missR = D.leagues.filter(function (L) { return st.indexOf(rowOf(L)) < 0; });
-    const basis = String(D.leagues[0].held.firstCal.note || "").split(";")[0].trim();
-    assert("E-229-How-sure-gives-each-league's-range-and-drawn-figure-with-the-judgment-behind-them-and-stays-closed-on-first-paint",
-      missR.length === 0 && basis.length > 20 && st.indexOf(basis) >= 0 && /None of these chances has been scored yet/.test(st) && vt(h).indexOf("as drawn") < 0 && h.indexOf('data-testid="rv-december-sure-row"') < 0 && vt(h).indexOf("How sure are these chances") >= 0,
-      missR.length ? "missing \u00ab" + rowOf(missR[0]) + "\u00bb" : D.leagues.length + " leagues; basis \u00ab" + basis.slice(0, 90) + "\u00bb");
+    const k0 = D.leagues[0].held.firstCal, pr = k0.prior || {};
+    const wantB = "Your plan's level is a judgment, not a fit: taken as " + pr.mean + " of its forecast, give or take " + pr.sd + ", because its record so far is below forecast. Every side's spread is widened by " + k0.k +
+      ", the measured factor. Rivals are kept at their full forecast, which leans against you.";
+    const p4 = D.leagues.map(function (L) { return Math.abs(Math.round(L.held.firstCal.per4)); }), lo4 = Math.min.apply(null, p4), hi4 = Math.max.apply(null, p4);
+    const wantP = "A 4% change in the level moves a ‘they hold’ chance by about " + (lo4 === hi4 ? lo4 : lo4 + " to " + hi4) + " percentage points.";
+    assert("E-229-How-sure-gives-each-league's-range-and-drawn-figure-the-judgment-in-the-block's-own-numbers-and-stays-closed-on-first-paint",
+      missR.length === 0 && typeof pr.mean === "number" && st.indexOf(wantB) >= 0 && p4.every(isFinite) && st.indexOf(wantP) >= 0 && /adjusted figures, not yet tested ones\. None has been scored/.test(st) &&
+        vt(h).indexOf("as drawn") < 0 && h.indexOf('data-testid="rv-december-sure-row"') < 0 && vt(h).indexOf("How sure are these chances") >= 0,
+      missR.length ? "missing «" + rowOf(missR[0]) + "»" : st.indexOf(wantB) < 0 ? "basis missing: «" + wantB + "»" : st.indexOf(wantP) < 0 ? "missing «" + wantP + "»" : D.leagues.length + " leagues");
     const noCal = cl(MCP.PRE); noCal.december.leagues.forEach(function (L) { delete L.held.firstCal; delete L.chips.firstCal; });
     const hm = rvR(Object.assign({}, MCP, { PRE: noCal }));
     assert("E-229-mutation-without-the-calibrated-chance-the-table-prints-the-drawn-figures-and-says-so", cells(hm, "rv-december-held").join() === rawH.join() && cells(hm, "rv-december-chips").join() === rawC.join() &&
@@ -4588,22 +4605,33 @@ console.log("--- E-229 \u00b7 calibrated chances lead; drawn figures are named -
       if (/^THREW/.test(hj) || /^THREW/.test(hjo) || cells(hj, "rv-december-held").join() !== rawH.join() || cells(hj, "rv-december-chips").join() !== rawC.join() || !/as drawn, not calibrated/.test(vt(hj)) || /NaN|undefined|\[object/.test(vt(hj) + vt(hjo))) badJ.push("junk " + i);
     });
     assert("E-229-mutation-one-unsound-calibrated-chance-and-the-whole-table-is-the-drawn-one-never-mixed-never-NaN", badJ.length === 0, badJ.join(", ") || junkList.length + " unsound values, each the drawn table");
+    // the clamp, on literals: a chance of 1 prints 99% and a chance of 0 prints 1%, in the table and in the reveal
+    const XC = cl(MCP.PRE); XC.december.leagues[0].held.firstCal.p = 1; XC.december.leagues[0].held.firstCal.hi = 1; XC.december.leagues[0].chips.firstCal.p = 0; XC.december.leagues[0].chips.firstCal.lo = 0;
+    const hc = rvR(Object.assign({}, MCP, { PRE: XC }), { "rv-december-sure": true }), r0 = cells(hc, "rv-december-sure-row")[0] || "";
+    assert("E-229-a-chance-of-1-prints-99%-and-a-chance-of-0-prints-1%-in-the-table-and-in-the-reveal", cells(hc, "rv-december-held")[0] === "99%" && cells(hc, "rv-december-chips")[0] === "1%" &&
+      /they hold 99% \(range \d+ to 99%, as drawn/.test(r0) && /they use chips 1% \(1 to \d+%, as drawn/.test(r0), "«" + r0 + "»");
   }
 
   // (2) the Draft month table
   const CEn = MCP && MCP.PRE && MCP.PRE.certainty && MCP.PRE.certainty.entries ? MCP.PRE.certainty.entries : {};
-  const dmAll = D && D.draft && Array.isArray(D.draft.matches) ? D.draft.matches : [], dm = dmAll.filter(function (m) { return m.ok; });
-  const calOf = function (m) { const e = CEn["d-h2h-" + m.gw]; if (!e || e.ok !== true) return null; const q = e.favours === "a" ? e.p : 1 - e.p, pct = Math.min(99, Math.max(1, Math.floor(q * 100 + 1e-9))); return e.favours === "a" ? pct : 100 - pct; };
-  const rd = function (mc, open) { const r = tryRender("TabDraft", { ctx: CTX, ui: { mode: "full", tab: "draft", open: open, reveals: {} }, on: ON, state: baseState, onLeague: noop, mc: mc }); return r.ok ? r.html : "THREW " + (r.err && r.err.message); };
-  if (assert("E-229-the-certainty-block-carries-every-Draft-match-of-the-month", dm.length > 0 && dm.every(function (m) { return calOf(m) !== null; }), dm.map(function (m) { return "GW" + m.gw + " " + calOf(m); }).join(", "))) {
+  const dmAll = D && D.draft && Array.isArray(D.draft.matches) ? D.draft.matches : [];
+  // the rule, stated on the entry: p is the manager's own chance (a tie as half); it prints rounded down, held to 1..99
+  const calOf = function (m) { const e = CEn["d-h2h-" + m.gw]; return e && e.ok === true && typeof e.p === "number" && isFinite(e.p) ? Math.min(99, Math.max(1, Math.floor(e.p * 100 + 1e-9))) : null; };
+  const rd = function (mc, open, rev) { const r = tryRender("TabDraft", { ctx: CTX, ui: { mode: "full", tab: "draft", open: open, reveals: rev || {} }, on: ON, state: baseState, onLeague: noop, mc: mc }); return r.ok ? r.html : "THREW " + (r.err && r.err.message); };
+  if (assert("E-229-the-certainty-block-carries-every-Draft-match-of-the-month", dmAll.length > 0 && dmAll.every(function (m) { return calOf(m) !== null; }), dmAll.map(function (m) { return "GW" + m.gw + " " + calOf(m); }).join(", "))) {
     const hd = rd(MCP, { "df-december": true }), win = cells(hd, "df-december-win"), note = cells(hd, "df-december-note")[0] || "";
-    const want = dmAll.map(function (m) { return m.ok ? calOf(m) + "%" : "\u2014"; }), rawW = dmAll.map(function (m) { return m.ok ? pcr(m.win) + "%" : "\u2014"; });
-    const wins = (Math.round(dm.reduce(function (s, m) { return s + calOf(m); }, 0) / 10) / 10).toFixed(1);
-    assert("E-229-the-Draft-month-table-prints-each-match's-calibrated-chance-and-its-note-names-both-figures", win.join() === want.join() && want.join() !== rawW.join() && note.indexOf("after calibration") >= 0 &&
-      note.indexOf("About " + wins + " wins expected from " + dmAll.length) >= 0 && note.indexOf(D.draft.expectedWins + " as drawn") >= 0 && /never added to Classic/.test(note), win.join(" ") + " \u00b7 \u00ab" + note + "\u00bb");
+    const want = dmAll.map(function (m) { return calOf(m) + "%"; }), rawW = dmAll.map(function (m) { return m.ok ? pcr(m.win) + "%" : "—"; });
+    const sumP = dmAll.reduce(function (s, m) { return s + CEn["d-h2h-" + m.gw].p; }, 0), sumR = dmAll.reduce(function (s, m) { return s + CEn["d-h2h-" + m.gw].pRaw; }, 0);
+    assert("E-229-the-Draft-month-table-prints-his-own-chance-rounded-down-and-both-totals-on-the-same-count", win.join() === want.join() && want.join() !== rawW.join() &&
+      note.indexOf("after calibration on the record (a tie counts half), rounded down") >= 0 && note.indexOf("About " + (Math.round(sumP * 10) / 10).toFixed(1) + " wins expected from " + dmAll.length) >= 0 &&
+      isFinite(sumR) && note.indexOf(", " + (Math.round(sumR * 10) / 10).toFixed(1) + " as drawn on the same count") >= 0 && /never added to Classic/.test(note), win.join(" ") + " · «" + note + "»");
+    // the review's finding: with the entry favouring the opponent the first cut printed 100 minus a floor, rounding his chance up
+    const XB = cl(MCP.PRE), eB = XB.certainty.entries["d-h2h-" + dmAll[0].gw]; eB.p = 0.4099; eB.favours = "b";
+    const hb = rd(Object.assign({}, MCP, { PRE: XB }), { "df-december": true });
+    assert("E-229-a-chance-of-0.4099-with-the-opponent-favoured-prints-40%-never-41%", cells(hb, "df-december-win")[0] === "40%", cells(hb, "df-december-win").join(" "));
     const hn = rd(withCert(MCP, null, MCP.PRE.calibration), { "df-december": true });
     assert("E-229-mutation-without-the-certainty-block-the-Draft-month-table-prints-the-drawn-chances-and-says-so", cells(hn, "df-december-win").join() === rawW.join() && /^Win: as drawn, not calibrated/.test(cells(hn, "df-december-note")[0] || ""), cells(hn, "df-december-win").join(" "));
-    const one = cl(MCP.PRE); delete one.certainty.entries["d-h2h-" + dm[dm.length - 1].gw];
+    const one = cl(MCP.PRE); delete one.certainty.entries["d-h2h-" + dmAll[dmAll.length - 1].gw];
     const h1x = rd(Object.assign({}, MCP, { PRE: one }), { "df-december": true });
     assert("E-229-mutation-one-match-without-an-entry-and-the-whole-column-is-the-drawn-figure", cells(h1x, "df-december-win").join() === rawW.join() && /^Win: as drawn, not calibrated/.test(cells(h1x, "df-december-note")[0] || ""), cells(h1x, "df-december-win").join(" "));
 
@@ -4612,35 +4640,92 @@ console.log("--- E-229 \u00b7 calibrated chances lead; drawn figures are named -
     const drawnPanel = hh.indexOf('data-testid="df-h2h-pre"') >= 0;
     assert("E-229-the-head-to-head-panel-names-its-win-chance-as-drawn-and-gives-the-calibrated-one-under-it",
       !!pre && drawnPanel && hh.indexOf("Win, draw, lose, as drawn") >= 0 && /After calibration: How sure: \d+% that /.test((cells(hh, "df-h2h-pre-sure")[0] || "")),
-      drawnPanel ? "\u00ab" + (cells(hh, "df-h2h-pre-sure")[0] || "").slice(0, 140) + "\u00bb" : "the build-time panel is not drawn on this fixture (PRE.h2h GW" + (pre ? pre.gw : "?") + ", context GW" + CTX.nextEvent + ")");
+      drawnPanel ? "«" + (cells(hh, "df-h2h-pre-sure")[0] || "").slice(0, 140) + "»" : "the build-time panel is not drawn on this fixture (PRE.h2h GW" + (pre ? pre.gw : "?") + ", context GW" + CTX.nextEvent + ")");
+    // the outside check of the same match (basis.alt), for the side the line names; absent or unsound, no line and no NaN
+    const eH = pre ? CEn["d-h2h-" + pre.gw] : null, aH = eH && eH.basis ? eH.basis.alt : null;
+    if (assert("E-229-the-head-to-head-entry-carries-an-outside-check-of-the-same-match", !!(aH && [aH.p, aH.lo, aH.hi].every(function (x) { return typeof x === "number" && isFinite(x); }) && aH.lo <= aH.hi), aH ? aH.p + " (" + aH.lo + " to " + aH.hi + ")" : "no basis.alt")) {
+      const fa = eH.favours === "a", pcA = function (x) { return Math.min(99, Math.max(1, Math.round((fa ? x : 1 - x) * 100))); };
+      const wantA = "An outside check on whole elevens puts it at about " + pcA(aH.p) + "% (" + pcA(fa ? aH.lo : aH.hi) + " to " + pcA(fa ? aH.hi : aH.lo) + "%); this record cannot yet tell the two apart.";
+      assert("E-229-the-head-to-head-panel-prints-the-outside-check-beside-the-calibrated-figure", (cells(hh, "df-h2h-alt")[0] || "") === wantA && pcA(fa ? aH.lo : aH.hi) <= pcA(aH.p) && pcA(aH.p) <= pcA(fa ? aH.hi : aH.lo), "«" + (cells(hh, "df-h2h-alt")[0] || "") + "»");
+      const badA = [];
+      [null, "x", { p: NaN, lo: 0.1, hi: 0.9 }, { p: 0.8, lo: 0.9, hi: 0.1 }, { p: 1.8, lo: 0.1, hi: 0.9 }, { p: 0.8 }].forEach(function (j, i) {
+        const X = cl(MCP.PRE); X.certainty.entries["d-h2h-" + pre.gw].basis.alt = j;
+        const hx = rd(Object.assign({}, MCP, { PRE: X }), { "df-h2h": true });
+        if (/^THREW/.test(hx) || hx.indexOf('data-testid="df-h2h-alt"') >= 0 || hx.indexOf('data-testid="df-h2h-pre-sure"') < 0 || /NaN|undefined/.test(vt(hx))) badA.push("junk " + i);
+      });
+      assert("E-229-mutation-an-absent-or-unsound-outside-check-prints-no-line-and-the-calibrated-line-stays", badA.length === 0, badA.join(", ") || "6 unsound checks, none printed");
+    }
     assert("E-229-mutation-without-the-certainty-block-the-head-to-head-panel-keeps-its-own-label-and-no-calibrated-line",
-      hhN.indexOf("Win, draw, lose, as drawn") < 0 && hhN.indexOf('data-testid="df-h2h-pre-sure"') < 0 && (!drawnPanel || hhN.indexOf("Win, draw, lose") >= 0), "");
+      hhN.indexOf("Win, draw, lose, as drawn") < 0 && hhN.indexOf('data-testid="df-h2h-pre-sure"') < 0 && hhN.indexOf('data-testid="df-h2h-alt"') < 0 && (!drawnPanel || hhN.indexOf("Win, draw, lose") >= 0), "");
+  }
+  // the week line on the Draft first paint and the assault's own totals are named as drawn (the review's first finding: a drawn
+  // win chance stood unlabelled on first paint beside a calibrated one for the same match)
+  {
+    const BS = MCP_SETTLED || MCP, t0 = vt(rd(BS, {})), tO = vt(rd(BS, {}, { "df-assault-weekly": true, "df-assault-h2h": true }));
+    const wkDrawn = /win chance as drawn \d+% → \d+% against /.test(t0), anyWk = /win chance /.test(t0);
+    assert("E-229-the-week-line's-win-chance-on-the-Draft-first-paint-is-named-as-drawn", anyWk && wkDrawn && !/win chance \d/.test(t0), (t0.match(/.{0,60}win chance.{0,60}/) || ["no week line with a win chance on this block"])[0]);
+    assert("E-229-the-assault's-expected-wins-and-its-league-race-are-named-as-drawn-and-simulated", /Wins expected, as drawn: /.test(tO) && !/Wins expected: /.test(tO) && (!/League to GW\d+/.test(tO) || /League to GW\d+, simulated and not calibrated, /.test(tO)),
+      (tO.match(/Wins expected.{0,40}/) || ["no wins line"])[0] + " · " + (tO.match(/League to GW.{0,50}/) || ["no race line"])[0]);
   }
 
   // (4) the Lands column and the landing
   const C = MCP && MCP.PRE && MCP.PRE.claims && Array.isArray(MCP.PRE.claims.sheet) && MCP.PRE.claims.sheet.length ? MCP.PRE.claims : null;
   const LOm = MCP && MCP.PRE && MCP.PRE.calibration && MCP.PRE.calibration.maps ? MCP.PRE.calibration.maps["land-odds"] : null;
-  if (assert("E-229-the-fixture-has-a-claims-sheet-and-the-scorecard-the-record-of-lodged-claims", !!(C && LOm && LOm.params && LOm.params.certain), C ? C.sheet.length + " claims" : "no pre-run claims sheet")) {
+  if (assert("E-229-the-fixture-has-a-claims-sheet-and-the-scorecard-the-record-of-lodged-claims", !!(C && LOm && LOm.params && LOm.params.n >= 1), C ? C.sheet.length + " claims" : "no pre-run claims sheet")) {
+    const P0 = LOm.params, landedN = Math.round(P0.flat * P0.n), gcdOf = function (a, b) { return b ? gcdOf(b, a % b) : a; }, g = gcdOf(landedN, P0.n), fracW = (landedN / g) + "/" + (P0.n / g);
+    const meName = MCP.MC.draft.me, firstNow = MCP.E.waiverOrder().indexOf(meName) === 0;
+    const wantOf = function (first) { return C.sheet.map(function (q, i) { return q.kind === "backup" ? "—" : first && i === 0 ? "by rule" : fracW; }); };
     const hs = rd(MCP, { "df-claims": true }), lands = cells(hs, "df-claim-land");
-    assert("E-229-no-claim-prints-100%-a-first-choice-prints-a-fraction-from-the-record-and-a-backup-none",
-      lands.length === C.sheet.length && lands.every(function (x, i) { return C.sheet[i].kind === "backup" ? x === "\u2014" : /^\d\/\d{1,2}$/.test(x); }) && hs.indexOf(">100%<") < 0 && C.sheet.some(function (q) { return C.land[q.add] >= 0.995; }),
-      lands.join(" ") + " for the model's " + C.sheet.map(function (q) { return pcr(C.land[q.add]) + "%"; }).join(" "));
+    assert("E-229-a-claim-certain-by-rule-says-so-every-other-first-choice-prints-the-record-as-a-fraction-a-backup-none-and-nothing-prints-100%",
+      P0.n / g <= 10 && lands.join() === wantOf(firstNow).join() && hs.indexOf(">100%<") < 0 && C.sheet.some(function (q) { return q.kind !== "backup"; }),
+      lands.join(" ") + " (he picks " + (firstNow ? "first" : "later") + "; the record " + landedN + " of " + P0.n + ") for the model's " + C.sheet.map(function (q) { return pcr(C.land[q.add]) + "%"; }).join(" "));
+    // moved: the same sheet with his place in the order changed. The review's finding: the first cut gave any line the model put at
+    // 100% the record of claims certain by rule; certain by rule is his place and the line's, never the model's odds
+    const M2 = cl(MCP.MC), ents = M2.draft.entries, mine = ents.filter(function (e) { return e.name === meName; })[0];
+    const other = ents.filter(function (e) { return e.name === MCP.E.waiverOrder()[firstNow ? 1 : 0]; })[0];
+    const okSwap = !!(mine && other); if (okSwap) { const w = mine.waiver; mine.waiver = other.waiver; other.waiver = w; }
+    const mv = okSwap ? { MC: M2, PLAN: MCP.PLAN, PRE: MCP.PRE, E: MCB.MCEngine.create(M2) } : null;
+    const lands2 = mv ? cells(rd(mv, { "df-claims": true }), "df-claim-land") : [];
+    const firstMv = mv ? mv.E.waiverOrder().indexOf(meName) === 0 : null, certModel = C.sheet[0].kind !== "backup" && C.land[C.sheet[0].add] >= 0.995;
+    assert("E-229-moved-the-first-line-is-certain-by-rule-only-when-he-picks-first-whatever-the-model's-own-odds", !!mv && firstMv === !firstNow && lands2.join() === wantOf(firstMv).join() && lands2.join() !== lands.join(),
+      "he picks " + (firstMv ? "first" : "later") + ": " + lands2.join(" ") + (certModel ? " (the model puts the first line at 100% in both)" : ""));
     const noMap = cl(MCP.PRE); delete noMap.calibration.maps["land-odds"];
     const lm = cells(rd(Object.assign({}, MCP, { PRE: noMap }), { "df-claims": true }), "df-claim-land");
     assert("E-229-mutation-without-the-record-the-model's-own-figure-prints-capped-at-99%", lm.length === C.sheet.length && lm.every(function (x, i) { return x === Math.min(99, pcr(C.land[C.sheet[i].add])) + "%"; }) && lm.indexOf("100%") < 0, lm.join(" "));
     const badL = [];
-    [function (p) { p.flat = NaN; }, function (p) { p.flat = 1; }, function (p) { p.lo = 0.9; p.hi = 0.1; }, function (p) { p.certain = { landed: 11, of: 10 }; }, function (p) { p.certain = null; }, function (p) { p.n = 0; }].forEach(function (fn, i) {
+    [function (p) { p.flat = NaN; }, function (p) { p.flat = 1; }, function (p) { p.lo = 0.9; p.hi = 0.1; }, function (p) { p.n = 0; }, function (p) { p.n = 16.5; }, function (p) { p.flat = 0.95; }].forEach(function (fn, i) {
       const X = cl(MCP.PRE); fn(X.calibration.maps["land-odds"].params);
       const hx = rd(Object.assign({}, MCP, { PRE: X }), { "df-claims": true }), lx = cells(hx, "df-claim-land");
       if (/^THREW/.test(hx) || lx.join() !== lm.join() || /NaN|undefined/.test(vt(hx))) badL.push("junk " + i + ": " + lx.join(" "));
     });
-    assert("E-229-mutation-an-unsound-record-is-refused-and-the-capped-model-figure-prints", badL.length === 0, badL.join(" | ") || "6 unsound records, each refused");
-    const ro = tryRender("TabDraft", { ctx: CTX, ui: { mode: "full", tab: "draft", open: { "df-claims": true }, reveals: { "df-orderings": true } }, on: ON, state: baseState, onLeague: noop, mc: MCP });
-    const noteL = ro.ok ? (cells(ro.html, "df-land-note")[0] || "") : "";
-    assert("E-229-the-Lands-note-sits-behind-the-orderings-reveal-and-names-the-record", /^Lands column: the record of claims lodged, not the model's own odds/.test(noteL) && noteL.indexOf(LOm.params.certain.landed + " of " + LOm.params.certain.of + " landed") >= 0 &&
-      noteL.indexOf(LOm.params.n + " claims") >= 0 && hs.indexOf('data-testid="df-land-note"') < 0, "\u00ab" + noteL + "\u00bb");
-    const lvw = F("draftClaimsView")(MCP, Date.parse(NOW), 0);
-    assert("E-229-the-landing-says-how-often-a-claim-like-the-first-lands-on-the-record-never-100%", lvw.state === "sheet" && /lands about \d+ times in \d+ on the record of lodged claims/.test(lvw.why) && !/100%/.test(lvw.why), lvw.state + " \u00b7 \u00ab" + lvw.why + "\u00bb");
+    assert("E-229-mutation-an-unsound-record-is-refused-and-the-capped-model-figure-prints", badL.length === 0, badL.join(" | ") || "6 unsound records (a rate outside its own interval among them), each refused");
+    const ro = rd(MCP, { "df-claims": true }, { "df-orderings": true }), noteL = cells(ro, "df-land-note")[0] || "";
+    const wantN = "Lands column: the record of claims lodged, not the model's own odds. Of " + P0.n + " lodged claims that were not certain by rule, " + landedN + " landed (" + pcr(P0.lo) + " to " + pcr(P0.hi) + "%)";
+    assert("E-229-the-Lands-note-sits-behind-the-orderings-reveal-and-states-the-record's-own-counts", noteL.indexOf(wantN) === 0 && /A claim is certain by rule only when you pick first and it is first on your list/.test(noteL) &&
+      (!P0.certain || noteL.indexOf("the model's own certainties were not (" + P0.certain.landed + " of " + P0.certain.of + " landed)") >= 0) && /still weigh each claim by the model's own odds\.$/.test(noteL) && hs.indexOf('data-testid="df-land-note"') < 0,
+      "«" + noteL + "»");
+    // the model-certainties clause is its own: unsound, it is dropped and the cells stand
+    const XM = cl(MCP.PRE); XM.calibration.maps["land-odds"].params.certain = { landed: 11, of: 10 };
+    const hmC = rd(Object.assign({}, MCP, { PRE: XM }), { "df-claims": true }, { "df-orderings": true });
+    assert("E-229-an-unsound-count-of-the-model's-certainties-drops-that-clause-and-the-cells-stand", cells(hmC, "df-claim-land").join() === lands.join() && (cells(hmC, "df-land-note")[0] || "").indexOf("certainties were not") < 0 && !/NaN|undefined/.test(vt(hmC)), cells(hmC, "df-land-note")[0] || "");
+    const lvw = F("draftClaimsView")(MCP, Date.parse(NOW), 0), lvm = mv ? F("draftClaimsView")(mv, Date.parse(NOW), 0) : { state: "", why: "" };
+    const ruleS = /the first is certain by rule \(you pick first and it is first on your list\)|it is certain by rule \(you pick first and it is first on your list\)/, recS = new RegExp("lands about " + (landedN / g) + " times in " + (P0.n / g) + " on the record of lodged claims");
+    assert("E-229-the-landing-says-certain-by-rule-only-when-he-picks-first-else-the-record-and-never-100%", lvw.state === "sheet" && lvm.state === "sheet" && (firstNow ? ruleS : recS).test(lvw.why) && (firstMv ? ruleS : recS).test(lvm.why) && !/100%/.test(lvw.why + lvm.why),
+      "«" + lvw.why.slice(0, 140) + "» · moved «" + lvm.why.slice(0, 140) + "»");
+    // one cell, on literals (not on the app's own arithmetic): every class, the fractions, the refusals
+    const T = F("landOddsText"), lvA = { ok: true, flat: 0.75 }, lvOff = { ok: false };
+    const tab = [[lvA, 0.37, {}, "3/4", "flat"], [lvA, 1, {}, "3/4", "flat"], [lvA, 1, { byRule: true }, "by rule", "rule"], [lvA, 0.9, { backup: true }, "—", "backup"], [lvA, 1, { backup: true, byRule: true }, "—", "backup"],
+      [lvA, NaN, {}, "—", "none"], [lvA, 1.2, {}, "—", "none"], [lvA, -0.1, {}, "—", "none"], [lvA, "0.5", {}, "—", "none"], [lvA, 0.5, undefined, "3/4", "flat"],
+      [{ ok: true, flat: 0.71 }, 0.5, {}, "5/7", "flat"], [{ ok: true, flat: 0.5 }, 0.5, {}, "1/2", "flat"], [{ ok: true, flat: 0.8 }, 0.5, {}, "4/5", "flat"], [{ ok: true, flat: 0.97 }, 0.5, {}, "97%", "flat"],
+      [lvOff, 1, {}, "99%", "model"], [lvOff, 0.37, {}, "37%", "model"], [lvOff, 0, {}, "0%", "model"], [null, 0.996, { byRule: true }, "99%", "model"]];
+    const badT = tab.filter(function (r) { let o; try { o = T(r[0], r[1], r[2]); } catch (e) { return true; } return !o || o.text !== r[3] || o.kind !== r[4]; });
+    assert("E-229-one-Lands-cell-on-literals-every-class-the-fractions-and-the-refusals", typeof T === "function" && badT.length === 0, badT.length ? badT.map(function (r) { let o; try { o = T(r[0], r[1], r[2]); } catch (e) { o = { text: "threw" }; } return JSON.stringify(r[1]) + " → " + (o && o.text) + " (want " + r[3] + ")"; }).join(" | ") : tab.length + " cells");
+    // a record with no small fraction is still the record on the landing, never "simulated waiver runs"
+    if (mv || !firstNow) {
+      const BN = firstNow ? mv : MCP, X97 = cl(MCP.PRE); X97.calibration.maps["land-odds"].params.flat = 0.97; X97.calibration.maps["land-odds"].params.hi = 0.99; X97.calibration.maps["land-odds"].params.lo = 0.9;
+      const l97 = F("draftClaimsView")(Object.assign({}, BN, { PRE: X97 }), Date.parse(NOW), 0);
+      assert("E-229-a-record-with-no-small-fraction-reads-as-the-record-on-the-landing", /lands about 97% of the time on the record of lodged claims/.test(l97.why) && !/simulated waiver runs/.test(l97.why.split(".")[0]), "«" + l97.why.slice(0, 160) + "»");
+    }
   }
 })();
 

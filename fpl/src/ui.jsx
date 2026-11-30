@@ -1177,7 +1177,8 @@ function draftClaimsView(mc, now, overrides) {
       // the critics' fix (30 Nov 2026): the figures stay off the instruction and go to the Why reveal, as a Draft sentence of its own
       // E-225: a week-first sheet says what the claims do to this gameweek first, the line the Draft tab prints
       const wkL = typeof dv.claims.weekLine === "string" ? dv.claims.weekLine : "";
-      view.why = "Draft: " + lines.length + (lines.length === 1 ? " claim" : " claims") + "; " + (lines.length === 1 ? "it" : "the first") + (!chance ? " has no landing chance in this build" : lines[0].chanceKind === "model" || !lines[0].chanceDen ? " lands in " + chance + " of simulated waiver runs" : " lands about " + lines[0].chanceNum + " times in " + lines[0].chanceDen + " on the record of lodged claims") +
+      view.why = "Draft: " + lines.length + (lines.length === 1 ? " claim" : " claims") + "; " + (lines.length === 1 ? "it" : "the first") + (!chance ? " has no landing chance in this build" : lines[0].chanceKind === "rule" ? " is certain by rule (you pick first and it is first on your list)" : lines[0].chanceKind === "model" ? " lands in " + chance + " of simulated waiver runs"
+          : lines[0].chanceDen ? " lands about " + lines[0].chanceNum + " times in " + lines[0].chanceDen + " on the record of lodged claims" : " lands about " + chance + " of the time on the record of lodged claims") +
         (wkL ? ". " + wkL.replace(/\.$/, "") + (expd !== null ? "; to " + (dv.toHz || "the re-draft") + " the claims are worth " + sgn(expd) + " Draft points on average" : "")
           : (expd !== null ? ", and " + (lines.length === 1 ? "it is" : "the claims are") + " worth " + sgn(expd) + " Draft points on average" : "") +
         (fin(all) && fin(C.valueNow) ? " (" + sgn(all - C.valueNow) + " if every first choice lands" + (fin(C.valueStress) ? ", " + sgn(C.valueStress - C.valueNow) + " under the stress test" : "") + ")" : "")) + ".";
@@ -1258,7 +1259,9 @@ function decemberView(mc) {
        calibrated figures print only when every league carries a sound one. */
     const calOf = function (S) {
       const c = isO(S) ? S.firstCal : null;
-      return isO(c) && fin(c.p) && fin(c.lo) && fin(c.hi) && c.p >= 0 && c.p <= 1 && c.lo >= 0 && c.hi <= 1 && c.lo <= c.hi ? { p: pc(c.p), lo: pc(c.lo), hi: pc(c.hi) } : null;
+      // no chance prints 0% or 100% (N5): each figure is held to 1..99
+      const cl = function (x) { return Math.min(99, Math.max(1, Math.round(x * 100))); };
+      return isO(c) && fin(c.p) && fin(c.lo) && fin(c.hi) && c.p >= 0 && c.p <= 1 && c.lo >= 0 && c.hi <= 1 && c.lo <= c.hi ? { p: cl(c.p), lo: cl(c.lo), hi: cl(c.hi) } : null;
     };
     D.leagues.forEach(function (L) {
       if (!isO(L) || !isO(L.held) || !isO(L.chips)) return;
@@ -1271,8 +1274,13 @@ function decemberView(mc) {
     });
     out.cal = out.rows.length > 0 && out.rows.every(function (r) { return r.held !== null && r.chips !== null && !!r.heldCal && !!r.chipsCal; });
     const L0 = out.cal ? D.leagues.filter(function (L) { return isO(L) && isO(L.held) && isO(L.chips); })[0] : null;
-    const n0 = L0 && typeof L0.held.firstCal.note === "string" && !/undefined|NaN|\[object Object\]/.test(L0.held.firstCal.note) ? L0.held.firstCal.note.split(";")[0].trim() : "";
-    out.calBasis = n0 && n0.length <= 320 ? n0.replace(/\.$/, "") + "." : "";
+    // the basis, from the block's own numbers (the level judgment and the spread factor), never a figure written here
+    const c0 = L0 ? L0.held.firstCal : null, pr = c0 && isO(c0.prior) ? c0.prior : null;
+    out.calBasis = pr && fin(pr.mean) && fin(pr.sd) && pr.mean > 0 && pr.mean <= 1.5 && pr.sd > 0 && fin(c0.k) && c0.k >= 1
+      ? "Your plan's level is a judgment, not a fit: taken as " + pr.mean + " of its forecast, give or take " + pr.sd + ", because its record so far is below forecast. Every side's spread is widened by " + c0.k +
+        ", the measured factor. Rivals are kept at their full forecast, which leans against you." : "";
+    const p4 = out.cal ? out.rows.map(function (r) { return r.per4; }).filter(function (x) { return x !== null; }) : [];
+    out.per4 = p4.length === out.rows.length && p4.length ? { lo: Math.min.apply(null, p4), hi: Math.max.apply(null, p4) } : null;
     const A = isO(D.assumptions) ? D.assumptions : {};
     out.chipsNote = "Second column: each rival also plays his remaining Bench Boost and Triple Captain in his best weeks, makes " + (fin(A.transferPerWeek) ? A.transferPerWeek : 1) +
       " good transfer a week" + (fin(A.freeHitGain) ? ", and gains " + A.freeHitGain + " from a Free Hit" : "") + (fin(A.wildcardGainPerWeek) ? " and " + A.wildcardGainPerWeek + " a week from a Wildcard" : "") + ", the plan's own chip values.";
@@ -1567,13 +1575,14 @@ function calibrationView(mc) {
   } catch (e) { return none(); }
   return out;
 }
-/* E-229: the claims model's land odds are not printed where the scorecard carries the record. On the claims lodged at six
-   waiver runs the model's odds scored worse than a flat rate (PRE.calibration.maps["land-odds"]), so a first choice the model
-   calls certain prints the record of such claims, any other first choice prints the flat rate, each as a small fraction, and a
-   backup prints none (it is reached only when its first choice is taken). Nothing prints 100%. Without the map (an older
-   block, another plan's) the model's own figure prints, capped at 99%. */
+/* E-229: the claims model's land odds are not printed where the scorecard carries the record. On the lodged claims that were
+   not certain by rule the model's odds scored worse than a flat rate (PRE.calibration.maps["land-odds"]: flat, its interval and
+   n; the claims the model itself put at 100% did not all land either). So a claim that is certain by rule, which means the
+   manager picks first and it is the first line on his list, says "by rule"; every other first choice prints the flat rate as
+   the simplest fraction within two points; a backup prints none (it is reached only when its first choice is taken). Nothing
+   prints 100%. Without the map (an older block, another plan's) the model's own figure prints, capped at 99%. */
 function landOddsView(mc) {
-  const none = function () { return { ok: false, flat: null, lo: null, hi: null, n: 0, sure: null, sureN: 0, sureOf: 0 }; };
+  const none = function () { return { ok: false, flat: null, lo: null, hi: null, n: 0, landed: 0, mcN: 0, mcOf: 0, bModel: null, bFlat: null }; };
   try {
     const isO = function (v) { return !!v && typeof v === "object" && !Array.isArray(v); };
     const fin = function (x) { return typeof x === "number" && isFinite(x); };
@@ -1581,23 +1590,26 @@ function landOddsView(mc) {
     const K = mc.PRE.calibration;
     if (!isO(K) || K.hash !== mc.PLAN.hash || !isO(K.maps) || !isO(K.maps["land-odds"])) return none();
     const p = K.maps["land-odds"].params;
-    if (!isO(p) || !fin(p.flat) || !(p.flat > 0 && p.flat < 1) || !fin(p.lo) || !fin(p.hi) || p.lo < 0 || p.hi > 1 || !(p.lo <= p.flat && p.flat <= p.hi) || !fin(p.n) || !(p.n > 0)) return none();
-    const c = p.certain;
-    if (!isO(c) || !fin(c.landed) || !fin(c.of) || !(c.of > 0) || c.landed < 0 || c.landed > c.of) return none();
-    // a perfect record is still not a certainty: one more claim counted on each side
-    const sure = c.landed < c.of ? c.landed / c.of : (c.landed + 1) / (c.of + 2);
-    return { ok: true, flat: p.flat, lo: p.lo, hi: p.hi, n: p.n, sure: sure, sureN: c.landed, sureOf: c.of };
+    if (!isO(p) || !fin(p.flat) || !(p.flat > 0 && p.flat < 1) || !fin(p.lo) || !fin(p.hi) || p.lo < 0 || p.hi > 1 || !(p.lo <= p.flat && p.flat <= p.hi) || !fin(p.n) || !(p.n >= 1) || p.n !== Math.round(p.n)) return none();
+    const out = none();
+    out.ok = true; out.flat = p.flat; out.lo = p.lo; out.hi = p.hi; out.n = p.n; out.landed = Math.round(p.flat * p.n);
+    const c = p.certain, b = p.brier;
+    if (isO(c) && fin(c.landed) && fin(c.of) && c.of >= 1 && c.landed >= 0 && c.landed <= c.of) { out.mcN = c.landed; out.mcOf = c.of; }
+    if (isO(b) && fin(b.model) && fin(b.flat) && b.model >= 0 && b.flat >= 0) { out.bModel = b.model; out.bFlat = b.flat; }
+    return out;
   } catch (e) { return none(); }
 }
-function landOddsText(lv, x, backup) {
+/* One Lands cell. x is the model's own odds for the line (0..1, anything else prints a dash); o.backup marks a backup line and
+   o.byRule a claim that is certain by rule. kind says which figure was printed: "rule", "flat", "backup", "model" or "none". */
+function landOddsText(lv, x, o) {
   const out = function (text, kind, num, den) { return { text: text, kind: kind, num: num || 0, den: den || 0 }; };
-  if (typeof x !== "number" || !isFinite(x)) return out("—", "none");
-  const cap = function (q) { return Math.min(99, Math.round(Math.max(0, Math.min(1, q)) * 100)) + "%"; };
+  if (typeof x !== "number" || !isFinite(x) || x < 0 || x > 1) return out("—", "none");
+  const cap = function (q) { return Math.min(99, Math.round(q * 100)) + "%"; };
   if (!lv || lv.ok !== true) return out(cap(x), "model");
-  if (backup === true) return out("—", "backup");
-  const kind = x >= 0.995 ? "sure" : "flat", q = kind === "sure" ? lv.sure : lv.flat;
-  for (let d = 2; d <= 10; d++) { const n = Math.round(q * d); if (n > 0 && n < d && Math.abs(n / d - q) <= 0.02) return out(n + "/" + d, kind, n, d); }
-  return out(cap(q), kind);
+  if (o && o.backup === true) return out("—", "backup");
+  if (o && o.byRule === true) return out("by rule", "rule");
+  for (let d = 2; d <= 10; d++) { const n = Math.round(lv.flat * d); if (n > 0 && n < d && Math.abs(n / d - lv.flat) <= 0.02) return out(n + "/" + d, "flat", n, d); }
+  return out(cap(lv.flat), "flat");
 }
 function CertaintyLine(props) {
   if (!props || typeof props !== "object" || Array.isArray(props)) throw new TypeError("CertaintyLine: props must be an object");
@@ -3695,8 +3707,8 @@ function TabRivals(props) {
       <Section id="rv-december" game="Classic" title={(dv.ok ? dv.month : "The month") + ": who wins each league" + (dv.ok ? " (" + dv.span + ")" : "")} open={sec("rv-december")} onToggle={on.sec}>
         {!dv.ok ? <div className="note" data-testid="rv-december-none">The month's race is made with each build; this build does not carry one for the plan on the landing card.</div> : (
           <div data-testid="rv-december">
-            <div className="dim" data-testid="rv-december-lead">{"Points in " + dv.span + " only, " + grp(dv.draws) + " simulated runs of the month. Your plan: about " + dv.mine + " points." + (dv.played ? " " + dv.played + ", already played, is not counted for anyone." : "") +
-              (dv.cal ? " Chances are calibrated; the ranges are under How sure." : " Chances are as drawn, not calibrated: read them as optimistic.")}</div>
+            <div className="dim" data-testid="rv-december-lead">{"Points in " + dv.span + " only, " + grp(dv.draws) + " simulated runs of the month. Your plan: about " + dv.mine + " points if it scores its full forecast." + (dv.played ? " " + dv.played + ", already played, is not counted for anyone." : "") +
+              (dv.cal ? " The chances mark your plan down for its record and widen every side's spread; ranges under How sure." : " Chances are as drawn, not calibrated: read them as optimistic.")}</div>
             <div className="tbl">
               <Row head cols="minmax(0,1fr) 52px 52px">
                 <span>League and main rival</span><span className="rt">They hold</span><span className="rt">They use chips</span>
@@ -3718,12 +3730,12 @@ function TabRivals(props) {
               <Reveal id="rv-december-sure" label="How sure are these chances" open={!!ui.reveals["rv-december-sure"]} onToggle={on.rev}>
                 <div data-testid="rv-december-sure">
                   {dv.calBasis ? <div data-testid="rv-december-basis">{dv.calBasis}</div> : null}
-                  <div className="dim">{"Range: the chance across the likely eight in ten of that judgment. As drawn: the simulation's own figure, your plan scoring its full forecast."}</div>
+                  <div className="dim">{"Range: the chance across the likely eight in ten of that judgment. As drawn: the simulation's own figure, your plan scoring its full forecast." +
+                    (dv.per4 ? " A 4% change in the level moves a \u2018they hold\u2019 chance by about " + (dv.per4.lo === dv.per4.hi ? dv.per4.lo : dv.per4.lo + " to " + dv.per4.hi) + " percentage points." : "")}</div>
                   {dv.rows.map(function (r) {
-                    return <div key={"sure-" + r.id} data-testid="rv-december-sure-row">{r.name + ": they hold " + r.heldCal.p + "% (range " + r.heldCal.lo + " to " + r.heldCal.hi + "%, as drawn " + r.held + "%); they use chips " + r.chipsCal.p + "% (" + r.chipsCal.lo + " to " + r.chipsCal.hi + "%, as drawn " + r.chips + "%)" +
-                      (r.per4 === null ? "" : "; each 4% of level moves it about " + r.per4 + " points") + "."}</div>;
+                    return <div key={"sure-" + r.id} data-testid="rv-december-sure-row">{r.name + ": they hold " + r.heldCal.p + "% (range " + r.heldCal.lo + " to " + r.heldCal.hi + "%, as drawn " + r.held + "%); they use chips " + r.chipsCal.p + "% (" + r.chipsCal.lo + " to " + r.chipsCal.hi + "%, as drawn " + r.chips + "%)."}</div>;
                   })}
-                  <div className="dim">{"Limits: one month, " + dv.rows.length + " leagues that share players, and a judgment for the level. None of these chances has been scored yet; the forecast ledger scores them when the month's table closes."}</div>
+                  <div className="dim">{"Limits: one month, " + dv.rows.length + " leagues that share players, and a judgment for the level, so these are adjusted figures, not yet tested ones. None has been scored; the forecast ledger scores them when the month's table closes."}</div>
                 </div>
               </Reveal>
             ) : null}
@@ -4023,7 +4035,7 @@ function draftAssaultView(mc, now, overrides) {
     const W = isO(A.weekNow) ? A.weekNow : null;
     out.weekLine = W && fin(W.ptsHeld) && fin(W.ptsNow) && Number(W.gw) === Number(A.gw)
       ? "GW" + W.gw + " with the signings: " + f1(W.ptsHeld) + " Draft points (" + f1(W.ptsNow) + " as is)" +
-        (fin(W.winNow) && fin(W.winHeld) && typeof W.opp === "string" ? ", win chance " + pc(W.winNow) + " \u2192 " + pc(W.winHeld) + " against " + W.opp : "") + "." : "";
+        (fin(W.winNow) && fin(W.winHeld) && typeof W.opp === "string" ? ", win chance as drawn " + pc(W.winNow) + " \u2192 " + pc(W.winHeld) + " against " + W.opp : "") + "." : "";
     // every gameweek to the re-draft (the manager's ask of 30 Nov 2026): the best eleven and the bench order of that week's
     // roster in the plan (A.rosterAt, so the sign-now lines and every later planned move count), by M.bestXI; Draft has no captain
     // each horizon alone (the manager's ask of 30 Nov 2026): as is, the plan, the most that window alone reaches, and what that
@@ -4169,7 +4181,7 @@ function draftTabView(mc, now, overrides) {
       view.claims.note = "The Draft sheet in this build was written after a waiver run, but the league data in it says the GW" + next + " run is still to come, so the sheet is hidden until the next rebuild." + QUICK;
     } else if (wfEmpty && !count) {
       view.claims.state = "none";
-      view.claims.note = "No claim to lodge before the GW" + next + " waiver run: no fit player in the waiver pool raises GW" + next + "'s best eleven, or adds enough by " + toHz + " at no cost to it" + ckN(C.checked) + "." + QUICK;
+      view.claims.note = "No claim to lodge before the GW" + next + " waiver run: no fit player in the waiver pool raises GW" + next + "'s best eleven, or is worth a move by " + toHz + " at no cost to it" + ckN(C.checked) + "." + QUICK;
     } else if (!C || !hashOk || (!twoPart && !sheet.length)) {
       if (C && !hashOk) view.claims.note = "The Draft claims sheet in this build was made from a different plan, so it is hidden until the next rebuild." + QUICK;
     } else if (count) {
@@ -4242,7 +4254,7 @@ function draftTabView(mc, now, overrides) {
           }
         } catch (e) { view.claims.signXi = ""; }
         // the fix of 30 Nov 2026: the empty part follows the gameweek-first rule (E-219) and says how many it checked
-        view.claims.signEmpty = "Nothing to sign now: no fit free agent raises GW" + next + "'s best eleven, or adds enough by " + toHz + " at no cost to it" + ckN(C.checked) + ".";
+        view.claims.signEmpty = "Nothing to sign now: no fit free agent raises GW" + next + "'s best eleven, or is worth a move by " + toHz + " at no cost to it" + ckN(C.checked) + ".";
         view.claims.signNone = "Nothing to sign now: no fit free agent raises GW" + next + (isO(C.checked) && fin(C.checked.agents) ? " (" + C.checked.agents + " checked)" : "") + ".";
         view.claims.signClosed = pastDl ? "The GW" + next + " deadline has passed, so the sign-now lines are closed." + (nowL.length ? " The claims below assume you made " +
           (nowL.length === 1 ? "that signing" : "those " + nowL.length + " signings") + "; if you did not, a drop below may not be on your roster." : "") : "";
@@ -4282,9 +4294,12 @@ function draftTabView(mc, now, overrides) {
       const land = isO(C.land) ? C.land : {};
       // E-229: the Lands column reads the record of lodged claims where the scorecard carries it (landOddsView)
       const LO = landOddsView(mc);
-      const fr = function (q) { const t = landOddsText(LO, q < 0.995 ? q : 0.5, false); return t.den ? "about " + t.num + " in " + t.den : t.text; };
-      view.claims.landNote = LO.ok ? "Lands column: the record of claims lodged, not the model's own odds, which scored worse than a flat rate on " + LO.n + " claims. Where the model saw no rival ahead, " +
-        LO.sureN + " of " + LO.sureOf + " landed; of the others, " + fr(LO.flat) + " (" + Math.round(LO.lo * 100) + " to " + Math.round(LO.hi * 100) + "%). A backup carries no figure: it is reached only if its first choice is taken." : "";
+      // certain by rule: he picks first in this run and the line is the first on his list (the scorecard's own definition)
+      const landOf = function (q, i) { return landOddsText(LO, land[q.add], { backup: q.kind === "backup", byRule: at === 1 && i === 0 && q.kind !== "backup" }); };
+      view.claims.landNote = LO.ok ? "Lands column: the record of claims lodged, not the model's own odds. Of " + LO.n + " lodged claims that were not certain by rule, " + LO.landed + " landed (" +
+        Math.round(LO.lo * 100) + " to " + Math.round(LO.hi * 100) + "%)" + (LO.bModel !== null ? "; the model's odds for them scored worse than that flat rate (Brier " + LO.bModel + " against " + LO.bFlat + ")" : "") +
+        ". A claim is certain by rule only when you pick first and it is first on your list" + (LO.mcOf ? "; the model's own certainties were not (" + LO.mcN + " of " + LO.mcOf + " landed)" : "") +
+        ". A backup carries no figure: it is reached only if its first choice is taken. The expected-week figures above still weigh each claim by the model's own odds." : "";
       const runs = fin(C.runs) && C.runs > 0 ? C.runs : null;
       view.claims.runs = runs ? grp(runs) : "";
       // the audit of 30 Nov: a line's gain is the player's points against the drop's; the totals count each week's best eleven,
@@ -4298,7 +4313,7 @@ function draftTabView(mc, now, overrides) {
         ? "Lodge them in exactly this order. First choices raise GW" + next + "'s best eleven most; points to " + toHz + " only break ties. A backup is added only if it raises the expected GW" + next + " points" +
           (runs ? " over " + grp(runs) + " simulated waiver runs" : "") + "; \u2018costs later\u2019 marks a line that loses Draft points to " + toHz + "."
         : "Lodge them in exactly this order. Gain: the player's Draft points to " + toHz + " less the drop's; the totals count each week's best eleven, so they can differ by a little." +
-        (runs ? " Chance: how often it lands in " + grp(runs) + " simulated waiver runs." : "") + " Label: what happens under the stress test, every rival lodging the moves the model rates best for them.";
+        (LO.ok ? " Chance: the record of lodged claims, not the model's own odds." : runs ? " Chance: how often it lands in " + grp(runs) + " simulated waiver runs." : "") + " Label: what happens under the stress test, every rival lodging the moves the model rates best for them.";
       view.claims.weekLine = WF && fin(C.weekExpected) && fin(C.weekNow) && fin(C.weekIfAll)
         ? "GW" + next + " expected " + f1(C.weekExpected) + " with these claims (" + f1(C.weekNow) + " as is, " + f1(C.weekIfAll) + " if every first choice lands)." : "";
       let nL = 0, nT = 0, nR = 0;
@@ -4306,8 +4321,7 @@ function draftTabView(mc, now, overrides) {
         const worst = landed.indexOf(q.add) >= 0 ? "lands" : lost.indexOf(q.add) >= 0 ? "taken first" : "not reached";
         if (worst === "lands") nL++; else if (worst === "taken first") nT++; else nR++;
         return { key: "cl" + i + "-" + f0(q.add), n: String(i + 1), add: name(q.add), drop: name(q.drop), pos: posOf(q.add), gain: sgn(q.gain),
-          chance: landOddsText(LO, land[q.add], q.kind === "backup").text, chanceKind: landOddsText(LO, land[q.add], q.kind === "backup").kind,
-          chanceNum: landOddsText(LO, land[q.add], q.kind === "backup").num, chanceDen: landOddsText(LO, land[q.add], q.kind === "backup").den, worst: worst, tone: worst === "lands" ? "go" : worst === "taken first" ? "out" : "dim",
+          chance: landOf(q, i).text, chanceKind: landOf(q, i).kind, chanceNum: landOf(q, i).num, chanceDen: landOf(q, i).den, worst: worst, tone: worst === "lands" ? "go" : worst === "taken first" ? "out" : "dim",
           backupFor: q.kind === "backup" && pl(q.of) ? name(q.of) : "", backup: q.kind === "backup",
           week: fin(q.gainWeek) ? sgn(q.gainWeek) : "—", later: fin(q.gain) && q.gain < 0 };
       });
@@ -4453,16 +4467,18 @@ function TabDraft(props) {
      manager's side is option a), and the note says which figure the column holds. Unless every match has one the drawn
      figure prints for all, named as drawn, so one column never mixes the two. */
   const decH = (function () {
-    const out = { rows: [], cal: false, wins: null };
+    const out = { rows: [], cal: false, wins: null, winsRaw: null };
     if (!decD.ok || !Array.isArray(decD.draft) || !decD.draft.length) return out;
-    let all = true, sum = 0;
+    let all = true, sum = 0, sumRaw = 0, rawOk = true;
     out.rows = decD.draft.map(function (m) {
-      const e = certaintyEntry(mc, "d-h2h-" + m.gw), t = e ? certaintyText(e) : null;
-      const cal = t && t.ok ? (e.favours === "a" ? t.pct : 100 - t.pct) : null;
-      if (cal === null) all = false; else sum += cal;
+      // p is the manager's own chance (a tie as half), whichever side the entry favours; it is rounded down, never up
+      const e = certaintyEntry(mc, "d-h2h-" + m.gw);
+      const cal = e ? Math.min(99, Math.max(1, Math.floor(e.p * 100 + 1e-9))) : null;
+      if (cal === null) all = false; else sum += e.p;
+      if (e && typeof e.pRaw === "number" && isFinite(e.pRaw) && e.pRaw >= 0 && e.pRaw <= 1) sumRaw += e.pRaw; else rawOk = false;
       return { gw: m.gw, opp: m.opp, raw: m.win, cal: cal, me: m.me, them: m.them };
     });
-    out.cal = all; out.wins = all ? Math.round(sum / 10) / 10 : null;
+    out.cal = all; out.wins = all ? Math.round(sum * 10) / 10 : null; out.winsRaw = all && rawOk ? Math.round(sumRaw * 10) / 10 : null;
     return out;
   })();
   const pool = ctx.draft.hasPool;
@@ -4614,8 +4630,8 @@ function TabDraft(props) {
                   return [<div key={"h-" + h.gw} className="dfln">{"GW" + h.gw + " v " + h.opp + ": win " + h.now + " → " + h.after}</div>,
                     ce ? <CertaintyLine key={"hs-" + h.gw} entry={ce} testid="df-h2h-sure" lead="After calibration:" scale={h2hSure.cert.scale} /> : null];
                 })}
-                {dav.wins ? <div>{"Wins expected: " + dav.wins.now.toFixed(1) + " → " + dav.wins.after.toFixed(1) + "."}</div> : null}
-                {dav.race ? <div>{"League to GW" + dav.race.to + ", today's roster against the fifteen held (the race does not see the weekly signings): first " + Math.round(dav.race.firstNow * 100) + "% → " + Math.round(dav.race.firstBest * 100) + "%, top three " + Math.round(dav.race.top3Now * 100) + "% → " + Math.round(dav.race.top3Best * 100) + "%."}</div> : null}
+                {dav.wins ? <div>{"Wins expected, as drawn: " + dav.wins.now.toFixed(1) + " → " + dav.wins.after.toFixed(1) + "."}</div> : null}
+                {dav.race ? <div>{"League to GW" + dav.race.to + ", simulated and not calibrated, today's roster against the fifteen held (the race does not see the weekly signings): first " + Math.round(dav.race.firstNow * 100) + "% → " + Math.round(dav.race.firstBest * 100) + "%, top three " + Math.round(dav.race.top3Now * 100) + "% → " + Math.round(dav.race.top3Best * 100) + "%."}</div> : null}
                 {h2hSure.ids.length ? (
                   <Reveal id="df-sure" label="How sure are these calls?" open={!!dRev["df-sure"]} onToggle={on.rev}>
                     <CertaintyNote cert={h2hSure.cert} testid="df-sure" game="draft" ids={h2hSure.ids} labels={h2hSure.labels} />
@@ -4707,7 +4723,7 @@ function TabDraft(props) {
                 <div className="dim">{dv.claims.head}</div>
                 <div className="tbl" data-testid="df-sheet">
                   {dv.claims.wf ? (
-                    <Row head cols="20px minmax(0,1fr) 44px 52px 46px">
+                    <Row head cols="20px minmax(0,1fr) 44px 50px 52px">
                       <span>#</span><span>Claim: add for drop</span><span className="rt">{"GW" + dv.claims.weekGw}</span><span className="rt">{"To " + dv.toHz}</span><span className="rt">Lands</span>
                     </Row>
                   ) : (
@@ -4717,7 +4733,7 @@ function TabDraft(props) {
                   )}
                   {dv.claims.lines.map(function (c) {
                     return dv.claims.wf ? (
-                      <Row key={c.key} cols="20px minmax(0,1fr) 44px 52px 46px">
+                      <Row key={c.key} cols="20px minmax(0,1fr) 44px 50px 52px">
                         <span className="dim">{c.n}</span>
                         <span className="dfln"><span className="go">{c.add}</span> <span className="dim">for</span> <span className="out">{c.drop}</span></span>
                         <span className="rt" data-testid="df-claim-week">{c.week}</span>
@@ -4814,7 +4830,7 @@ function TabDraft(props) {
               })}
             </div>
             <div className="dim" data-testid="df-december-note">{(decH.cal
-              ? "Win: your chance of coming out ahead after calibration on the record (a tie counts half). About " + decH.wins.toFixed(1) + " wins expected from " + decH.rows.length + (decD.wins === null ? "" : ", " + decD.wins + " as drawn")
+              ? "Win: your chance of coming out ahead after calibration on the record (a tie counts half), rounded down. About " + decH.wins.toFixed(1) + " wins expected from " + decH.rows.length + (decH.winsRaw === null ? "" : ", " + decH.winsRaw.toFixed(1) + " as drawn on the same count")
               : "Win: as drawn, not calibrated. About " + (decD.wins === null ? "—" : decD.wins) + " wins expected from " + decD.draft.length) +
               "; your current Draft roster against each opponent's, simulated. Draft only; never added to Classic."}</div>
           </div>
@@ -4981,7 +4997,17 @@ function TabDraft(props) {
               {h2h && h2h.ok && h2h.opponent ? <KV k="Opponent" v={h2h.opponent.name} /> : null}
               <KV k="Projected" v={one(ph.me.mean) + " against " + one(ph.them.mean)} />
               <KV k={certaintyEntry(mc, "d-h2h-" + ph.gw) ? "Win, draw, lose, as drawn" : "Win, draw, lose"} v={pct(ph.win) + ", " + pct(ph.draw) + ", " + pct(ph.lose)} tone={ph.win >= ph.lose ? "go" : "out"} />
-              {(function () { const ce = certaintyEntry(mc, "d-h2h-" + ph.gw); return ce ? <CertaintyLine entry={ce} testid="df-h2h-pre-sure" lead="After calibration:" /> : null; })()}
+              {(function () {
+                const ce = certaintyEntry(mc, "d-h2h-" + ph.gw);
+                if (!ce) return null;
+                /* E-229: where the entry carries an outside check of the same match (basis.alt: the same draws with an outside
+                   measurement of how much of an edge to credit), it is printed beside the figure, for the side the line names */
+                const a = ce.basis && typeof ce.basis.alt === "object" && ce.basis.alt ? ce.basis.alt : null;
+                const okA = !!a && [a.p, a.lo, a.hi].every(function (x) { return typeof x === "number" && isFinite(x) && x >= 0 && x <= 1; }) && a.lo <= a.hi;
+                const fa = ce.favours === "a", pcA = function (x) { return Math.min(99, Math.max(1, Math.round((fa ? x : 1 - x) * 100))); };
+                return [<CertaintyLine key="hs" entry={ce} testid="df-h2h-pre-sure" lead="After calibration:" />,
+                  okA ? <div key="ha" className="dim" data-testid="df-h2h-alt">{"An outside check on whole elevens puts it at about " + pcA(a.p) + "% (" + pcA(fa ? a.lo : a.hi) + " to " + pcA(fa ? a.hi : a.lo) + "%); this record cannot yet tell the two apart."}</div> : null];
+              })()}
               <div className="dim">{"Your score: tenth to ninetieth " + ph.me.p10 + " to " + ph.me.p90 + "; theirs " + ph.them.p10 + " to " + ph.them.p90 + ", over " + Number(ph.draws || ph.n).toLocaleString("en-GB") + " draws."} <Tier k="model" /> Monte Carlo</div>
               <div className="note">{ph.me.mean < ph.them.mean ? "Behind on the projection: the eleven takes the higher ceiling." : ph.me.mean > ph.them.mean ? "Ahead on the projection: the eleven takes the steadier floor." : "Level: the eleven is simply the highest expected points."}</div>
             </div>
