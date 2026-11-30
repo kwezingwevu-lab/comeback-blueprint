@@ -1,4 +1,4 @@
-FPL Mission Control: post-waiver run, Mon 30 Nov 2026, shipped as v38 as soon as it is gated (about 22:30 SAST).
+FPL Mission Control: post-waiver run, Mon 30 Nov 2026, shipped as v39 as soon as it is gated (about 22:30 SAST). v38 went out at 17:48 SAST on the manager's word ("Publish app as at right now"), from a pre-waiver refresh at 17:28 SAST (f85f44c).
 
 Scheduled task trig_01QuZE4jqj5L9gq3dPhYFNfr fires into session_01Nkqc6yjcoMDTrXm34s8E4S at 19:30Z (21:30 SAST). The manager moved it on 30 Nov (about 16:40 SAST): "Rather leave the scheduled refresh to a full hour after the deadline has closed", meaning the Draft waiver deadline of 20:30 SAST. This supersedes the earlier 21:45 SAST push.
 
@@ -46,8 +46,8 @@ STEPS
    - Never loosen a test; restate a live check as its rule (E-193).
    - **GW12 flag:** if FPL still has events[12].finished false (all 10 GW12 fixtures were finished by 29 Nov 18:30Z, so only the flag lags), validate_live and bake A6 stay red. Name them and do not fake them.
 5. **Commit and push once,** then read CI on that commit to its conclusion.
-6. **As soon as the gate and CI are read (about 20:30Z):** republish https://claude.ai/artifact/D4v61urpJ5jCUTShqzkcdQ as v38.
-   - Publish even if CI is red only on the GW12-finished checks, and name them, as agreed for v37.
+6. **As soon as the gate and CI are read (about 20:30Z):** republish https://claude.ai/artifact/D4v61urpJ5jCUTShqzkcdQ as v39.
+   - FPL marked GW12 finished at about 15:00Z, so the GW12 checks should be green; name any that are not.
    - Read it back for: the hash, the data time, "Wildcard 1 GW13 (now)", "Every fit free agent checked", "Bench in order", and "Season, to GW38".
 7. **Reply, decision first (E-188), with Classic and Draft kept separate.** Never add a Classic figure to a Draft figure.
    - **Draft:**
