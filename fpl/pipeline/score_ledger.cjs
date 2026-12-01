@@ -281,15 +281,24 @@ function condMet(r, D) {
    latest (the last published before that gameweek's deadline, whatever input hash it was published under, so a refresh
    before the deadline replaces the earlier figure rather than adding a second score). The rest are counted as repeats, not
    scored. A raw head-to-head win chance and the certainty entry for the same match are different series, so each is
-   scored; a row made a week earlier for the same match is another horizon, so it is scored in its own line. */
+   scored; a row made a week earlier for the same match is another horizon, so it is scored in its own line.
+   "Before the deadline" is checked, not assumed: a row whose time is at or after the deadline of the gameweek it was made
+   for (a republish after the lock on a block not pulled again keeps `made`) is counted and never scored, so a figure
+   written once the matches were under way cannot replace the forecast. Without the block's calendar nothing is late. */
+function lateRow(r, D) {
+  const m = madeOf(r, D); if (m === null) return false;
+  const e = ((D && D.gw && D.gw.events) || []).find((x) => x && x.id === m), dl = e && e.dl ? Date.parse(e.dl) : NaN, at = r.at ? Date.parse(r.at) : NaN;
+  return Number.isFinite(dl) && Number.isFinite(at) && at >= dl;
+}
 function scoredRows(rows, D) {
   const G = new Map(); rows.forEach((r) => { if (r.outcome == null) return; const m = madeOf(r, D);
     const k = (r.event || r.id) + "|" + (r.kind || "") + "|" + (m === null ? "?" : r.resolveGw - m) + "|" + (Number.isFinite(r.p) ? "p" : "r"); if (!G.has(k)) G.set(k, []); G.get(k).push(r); });
   const out = [], counter = []; G.forEach((list) => {
     const rank = (r) => (!r.cond ? 1 : r.condMet === true ? (r.cond === "as-is" ? 2 : 3) : 9);
     const later = (a, b) => { const x = String(a.at || ""), y = String(b.at || ""); return x > y ? -1 : x < y ? 1 : 0; };
-    const best = list.slice().sort((a, b) => rank(a) - rank(b) || later(a, b) || (a.id < b.id ? -1 : 1))[0];
-    if (rank(best) < 9) out.push(best); list.forEach((r) => { if (r !== best || rank(best) >= 9) counter.push(r); }); });
+    const best = list.filter((r) => !lateRow(r, D)).sort((a, b) => rank(a) - rank(b) || later(a, b) || (a.id < b.id ? -1 : 1))[0] || null;
+    const scored = best && rank(best) < 9 ? best : null;
+    if (scored) out.push(scored); list.forEach((r) => { if (r !== scored) counter.push(r); }); });
   return { out, counter };
 }
 function figures(P, G) {
@@ -367,7 +376,7 @@ function score(root, data, opts) {
   return summarise(L, D, opts);
 }
 
-module.exports = { TX_WINDOW, landRunProcessed, load, save, rowsFrom, append, fill, settle, summarise, scoredRows, condMet, leagueFor, score, parseRange, parsePct, keyOf, FILE, MIN_WEEKS, madeOf, refOf, jackknife };
+module.exports = { TX_WINDOW, landRunProcessed, load, save, rowsFrom, append, fill, settle, summarise, scoredRows, lateRow, condMet, leagueFor, score, parseRange, parsePct, keyOf, FILE, MIN_WEEKS, madeOf, refOf, jackknife };
 
 if (require.main === module) {
   const argv = process.argv.slice(2), root = path.join(__dirname, ".."), write = argv.includes("--write");

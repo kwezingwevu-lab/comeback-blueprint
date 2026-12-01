@@ -638,7 +638,17 @@ if (F && block && kit) {
         let hm = null; try { hm = mutLed('const k = (r.event || r.id) + "|" + (r.kind || "") + "|"', 'const k = (r.event || r.id) + "|" + r.hash + "|" + (r.kind || "") + "|"', "hashkey"); } catch (e) { hm = null; }
         ok("(k) mutation: a copy that puts the input hash back in the key scores the one event twice and is caught", !!hm && !twoHash(hm));
         let hz = null; try { hz = mutLed('+ "|" + (m === null ? "?" : r.resolveGw - m) + "|" + (Number.isFinite(r.p) ? "p" : "r")', '+ "|" + (Number.isFinite(r.p) ? "p" : "r")', "horizonkey"); } catch (e) { hz = null; }
-        ok("(k) mutation: a copy that drops the horizon from the key merges the two horizons and is caught", !!hz && !twoHash(hz)); }
+        ok("(k) mutation: a copy that drops the horizon from the key merges the two horizons and is caught", !!hz && !twoHash(hz));
+        // the lock, checked: a third row for the same event and horizon published half an hour after that gameweek's deadline
+        // (a republish after the lock on a block not pulled again) is the latest, and is still not the row scored
+        const evDl = ((capOut.gw && capOut.gw.events) || []).find((e) => e && e.id === hashed[0].made), dlMs = evDl && evDl.dl ? Date.parse(evDl.dl) : NaN;
+        const lateSet = (() => { const a3 = clone(hashed[1]); a3.hash = "hash-late"; a3.at = Number.isFinite(dlMs) ? new Date(dlMs + 30 * 60000).toISOString() : ""; a3.resolve = { type: "players", gw: w0.gw, a: w0.cap, b: w0.vice }; return [clone(hashed[0]), clone(hashed[1]), a3]; })();
+        const lateRule = (M) => { const L = M.fill({ v: 1, rows: clone(lateSet) }, capOut), S2 = M.scoredRows(L.rows, capOut);
+          return S2.out.length === 1 && S2.out[0].hash === "hash-two" && S2.out[0].outcome === 0.5 && S2.counter.length === 2 && S2.counter.some((r) => r.hash === "hash-late") && M.summarise(L, capOut).scored === 1; };
+        ok("(k) a row published after its gameweek's deadline is counted and never scored: the last row before the lock stands (deadline " + (evDl ? evDl.dl : "not in the block") + ", late row " + lateSet[2].at.slice(11, 16) + ")",
+          Number.isFinite(dlMs) && Date.parse(hashed[1].at) < dlMs && lateRule(LED) && typeof LED.lateRow === "function" && LED.lateRow(lateSet[2], capOut) === true && LED.lateRow(lateSet[1], capOut) === false && LED.lateRow(lateSet[2], undefined) === false);
+        let lk = null; try { lk = mutLed("const best = list.filter((r) => !lateRow(r, D)).sort(", "const best = list.slice().sort(", "latelock"); } catch (e) { lk = null; }
+        ok("(k) mutation: a copy that lets a row published after the lock be the one scored is caught", !!lk && !lateRule(lk)); }
 
       // (k2b) the armband row is logged only when the entry names the plan week's captain as a and its vice as b; either one
       // not the plan's and it is not logged, with the reason

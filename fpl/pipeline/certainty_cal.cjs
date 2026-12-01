@@ -205,10 +205,13 @@ function jackSe(vals) { const n = vals.length, m = vals.reduce((s, x) => s + x, 
 /* Pseudo-decisions: A (higher rated) against B on shared draws. */
 function pseudo(B, F, Fby, C) {
   const { recs, cells, draws } = B, out = { w1: [], w3: [] };
-  const consts = (f) => ({ beta0: f.beta0, betaSlope: f.betaSlope, betaFloor: f.betaFloor, seBeta0: f.seBeta0, seBetaSlope: f.seBetaSlope, TP: f.TP, TW: f.TW, PP: f.PP, W0: f.W0, W1: f.W1, restBeta: 0, restSeBeta: 0, maxH: MAX_H });
+  // the check names the searched class, so its standard error is the jackknife line the decisions use (seLine), not the
+  // straight line through it, which runs under it one week ahead
+  const consts = (f) => ({ beta0: f.beta0, betaSlope: f.betaSlope, betaFloor: f.betaFloor, seBeta0: f.seBeta0, seBetaSlope: f.seBetaSlope, TP: f.TP, TW: f.TW, PP: f.PP, W0: f.W0, W1: f.W1, restBeta: 0, restSeBeta: 0, maxH: MAX_H,
+    shrink: { searched: { beta0: f.beta0, betaSlope: f.betaSlope, betaFloor: f.betaFloor, seBeta0: f.seBeta0, seBetaSlope: f.seBetaSlope, seLine: f.seLine } } });
   const one = (D, wk, cal, yA, yB) => {
     // the same arithmetic as mc_certainty.compare, without its quantiles (a pair needs only p and where the outcome fell)
-    const me = C.modelError(wk, cal); if (!me.ok) return null;
+    const me = C.modelError(wk, cal, "searched"); if (!me.ok) return null;
     const y = yA - yB, o = y > 0 ? 1 : y < 0 ? 0 : 0.5, sig = Math.sqrt(me.V), off = me.shift, n = D.length;
     // p, and the PIT of the outcome: calibrated (normal mixture), raw (closed interval on the draws)
     let p = 0, pRaw = 0, F = 0, lo = 0, eq = 0;
@@ -271,7 +274,7 @@ function build(opts) {
   const hs = seLine.map((s, h) => [h, s]);
   const mh = hs.reduce((t, x) => t + x[0], 0) / hs.length, ms = hs.reduce((t, x) => t + x[1], 0) / hs.length;
   const seSlope = hs.reduce((t, x) => t + (x[0] - mh) * (x[1] - ms), 0) / hs.reduce((t, x) => t + (x[0] - mh) * (x[0] - mh), 0), se0 = ms - seSlope * mh;
-  const withSe = (f) => Object.assign(f, { seBeta0: se0, seBetaSlope: seSlope });
+  const withSe = (f) => Object.assign(f, { seBeta0: se0, seBetaSlope: seSlope, seLine: seLine.slice() });
   withSe(F); J.forEach(withSe);
   const Fby = {}; weeks.forEach((g, i) => { Fby[g] = J[i]; });
   const PS = pseudo(B, F, Fby, C), S1 = summarise(PS.w1, 1), S3 = summarise(PS.w3, 3);
@@ -341,7 +344,8 @@ function build(opts) {
       method: "For each origin the engine (src/mc_engine.js) and data/mc_data.json were read from the commit listed (git show), every player rated at least " + POOL_MIN + " expected points simulated as a one-man side, one E.simulate call per target week (" + DRAWS + " draws, seed " + SEED + " + 100 origin + week); actual points from data/live.json.",
       model: "The mean shift (beta) is fitted first and taken out of the error, so the variance components are what is left after it: nothing is counted twice. k is stored for display only.",
       se: "Standard errors are jackknife over the target weeks (one dropped at a time).",
-      check: "One-week pseudo-decisions use constants refitted without the week tested (out of sample); three-week sums use the full fit (in sample).",
+      check: "One-week pseudo-decisions use constants refitted without the week tested (out of sample); three-week sums use the full fit (in sample). The model error in the check is the searched class's, with its jackknife standard errors by horizon, as the decisions use it.",
+      checkShrink: "searched, seLine",
       script: "pipeline/certainty_cal.cjs",
       games: "Fitted on Classic player points; Draft scoring is the same apart from a goalkeeper goal. Classic and Draft decisions are never added or compared."
     },

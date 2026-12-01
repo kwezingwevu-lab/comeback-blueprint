@@ -1,5 +1,5 @@
 {
- "at": "2026-12-01T10:14:09.656Z",
+ "at": "2026-12-01T10:46:11.580Z",
  "hash": "ba0c3bec2d496d1a",
  "claims": {
   "game": "draft",
@@ -5622,7 +5622,7 @@
    "kSe": 0.0254,
    "rmse": 3.187,
    "benchRmse": 3.05,
-   "calSd": 0.08,
+   "calSd": 0.081,
    "maxTested": 0.75,
    "shrink": {
     "searched": {
@@ -5723,7 +5723,7 @@
     {
      "lo": 0.55,
      "hi": 0.6,
-     "n": 21162,
+     "n": 21172,
      "predicted": 0.5707,
      "observed": 0.5753,
      "horizon": 1
@@ -5731,25 +5731,25 @@
     {
      "lo": 0.6,
      "hi": 0.65,
-     "n": 5744,
-     "predicted": 0.6183,
-     "observed": 0.6047,
+     "n": 5747,
+     "predicted": 0.6184,
+     "observed": 0.6044,
      "horizon": 1
     },
     {
      "lo": 0.65,
      "hi": 0.7,
-     "n": 1119,
-     "predicted": 0.6678,
-     "observed": 0.6537,
+     "n": 1109,
+     "predicted": 0.6679,
+     "observed": 0.6564,
      "horizon": 1
     },
     {
      "lo": 0.7,
      "hi": 0.75,
-     "n": 88,
-     "predicted": 0.711,
-     "observed": 0.5625,
+     "n": 85,
+     "predicted": 0.7108,
+     "observed": 0.5471,
      "horizon": 1
     },
     {
@@ -5763,7 +5763,7 @@
     {
      "lo": 0.55,
      "hi": 0.6,
-     "n": 10535,
+     "n": 10536,
      "predicted": 0.5712,
      "observed": 0.5594,
      "horizon": 3
@@ -5771,38 +5771,38 @@
     {
      "lo": 0.6,
      "hi": 0.65,
-     "n": 3521,
+     "n": 3519,
      "predicted": 0.6193,
-     "observed": 0.6271,
+     "observed": 0.6269,
      "horizon": 3
     },
     {
      "lo": 0.65,
      "hi": 0.7,
-     "n": 925,
+     "n": 927,
      "predicted": 0.6711,
-     "observed": 0.6757,
+     "observed": 0.6764,
      "horizon": 3
     },
     {
      "lo": 0.7,
      "hi": 0.75,
-     "n": 295,
-     "predicted": 0.7168,
-     "observed": 0.7034,
+     "n": 294,
+     "predicted": 0.7167,
+     "observed": 0.7024,
      "horizon": 3
     },
     {
      "lo": 0.75,
      "hi": 0.8,
      "n": 5,
-     "predicted": 0.7547,
+     "predicted": 0.7545,
      "observed": 0.8,
      "horizon": 3
     }
    ],
    "coverage80": {
-    "w1": 0.7866,
+    "w1": 0.7867,
     "w3": 0.8094,
     "raw1": 0.7642,
     "raw3": 0.6744
@@ -7009,7 +7009,7 @@
       "2 of the 22 starters are outside the top 14/44/44/22 by rating (keepers, defenders, midfielders, forwards) each week, the pool the given class was fitted on; on every player rated 2.5+ the same fit credits the edge at 0.702.",
       "Two given sides (nobody searched one against the other): each point of rated edge is credited at 0.3 (SE 0.485) 7 weeks out, the given class's fit; the searched class's is 0.289, and the record cannot tell the two apart.",
       "Horizons of four to six weeks rest on three, two and one origins of the record.",
-      "GW20 onward is further ahead than anything measured; the slope is held at its floor (0.289).",
+      "GW20 onward is further ahead than anything measured; the slope is held at its floor (0.289) and its standard error at the last horizon measured (0.485).",
       "An outside walk-forward on whole elevens credits each point of edge at 0.89 (0.58–1.18) one week ahead; with it this chance is about 52% (52–57%). This record's 7 weeks cannot separate that from the figure used here."
      ],
      "shrink": {
@@ -7084,7 +7084,7 @@
       "Each line is judged alone on today's roster, to the re-draft (GW20); rosters are held as they are today.",
       "One option was chosen by a search or on expected points: each point of rated edge is credited at 0.661 (SE 0.243) 1 week out, the searched class's fit; the given class's is 0.763, and the record cannot tell the two apart.",
       "Horizons of four to six weeks rest on three, two and one origins of the record.",
-      "GW20 onward is further ahead than anything measured; the slope is held at its floor (0.289)."
+      "GW20 onward is further ahead than anything measured; the slope is held at its floor (0.289) and its standard error at the last horizon measured (0.393)."
      ],
      "shrink": {
       "class": "searched",
@@ -7146,7 +7146,7 @@
       "Each line is judged alone on today's roster, to the re-draft (GW20); rosters are held as they are today.",
       "One option was chosen by a search or on expected points: each point of rated edge is credited at 0.661 (SE 0.243) 1 week out, the searched class's fit; the given class's is 0.763, and the record cannot tell the two apart.",
       "Horizons of four to six weeks rest on three, two and one origins of the record.",
-      "GW20 onward is further ahead than anything measured; the slope is held at its floor (0.289)."
+      "GW20 onward is further ahead than anything measured; the slope is held at its floor (0.289) and its standard error at the last horizon measured (0.393)."
      ],
      "shrink": {
       "class": "searched",

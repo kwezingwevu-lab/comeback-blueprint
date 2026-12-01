@@ -61,7 +61,17 @@ function mutant(rel, from, to) {
   const m = new Module(file + ".mutant", null); m.filename = file; m.paths = Module._nodeModulePaths(path.dirname(file));
   m._compile(src.replace(from, to), file); return m.exports;
 }
-const bites = (name, run) => { let r; try { r = run(); } catch (e) { r = false; } ok("mutation bites: " + name, r === false, r === false ? "the property goes red" : "the mutated source still passes"); };
+/* A mutation counts only if it was applied: a mutant whose anchor is not in the source throws before anything is tested,
+   and that is a failure of the check, never a bite (found 1 Dec 2026: an anchor that had moved still printed PASS). A
+   mutated source that throws while the property runs has gone red and does count. */
+const biteVerdict = (run) => { try { return { r: run(), miss: "" }; } catch (e) { const m = String(e && e.message || e); return /^mutation anchor not found/.test(m) ? { r: null, miss: m } : { r: false, miss: "" }; } };
+const bites = (name, run) => { const v = biteVerdict(run);
+  ok("mutation bites: " + name, v.r === false, v.r === false ? "the property goes red" : v.miss ? "never applied: " + v.miss : "the mutated source still passes"); };
+// the harness held to its own rule: a missing anchor is not a bite; a property that goes red is; one that still passes is not
+{ const gone = biteVerdict(() => { mutant("src/mc_certainty.js", "an anchor that is not in the source, 1 Dec 2026", "x"); return false; });
+  const red = biteVerdict(() => false), crash = biteVerdict(() => { throw new Error("the mutated property threw"); }), still = biteVerdict(() => true);
+  ok("the mutation harness: a mutant whose anchor is missing reads as never applied, not as a bite; a red property and a crash inside it read as bites; a property that still passes does not",
+    gone.r === null && /^mutation anchor not found exactly once/.test(gone.miss) && red.r === false && crash.r === false && still.r === true, gone.miss.slice(0, 70)); }
 
 /* ───────── the cases, built here ───────── */
 const squad = E.classicSquad().squad.map((p) => P[p.id]);

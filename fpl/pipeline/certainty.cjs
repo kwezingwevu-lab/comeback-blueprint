@@ -191,7 +191,7 @@ function build(opts) {
         (other ? (function () { const bo = Math.max(other.betaFloor, other.beta0 + other.betaSlope * h0), so = C.seAt(other, h0, K.maxH);
           return "; the " + (meta.shrink === "given" ? "searched" : "given") + " class's is " + r3(bo) + (Math.abs(bAt - bo) < 2 * Math.max(seAt, so) ? ", and the record cannot tell the two apart" : ", a difference beyond two SEs"); })() : "") + ".");
       if (hs.some((h) => h >= 4)) limits.push("Horizons of four to six weeks rest on three, two and one origins of the record.");
-      if (hs.some((h) => h > K.maxH)) limits.push("GW" + (next + K.maxH + 1) + " onward is further ahead than anything measured; the slope is held at its floor (" + K.betaFloor + ").");
+      if (hs.some((h) => h > K.maxH)) limits.push("GW" + (next + K.maxH + 1) + " onward is further ahead than anything measured; the slope is held at its floor (" + K.betaFloor + ") and its standard error at the last horizon measured (" + C.seAt(SK, K.maxH, K.maxH) + ").");
       if (n < nBase) limits.push("Drawn " + n + " times, not " + nBase + ": the stage ran past its time.");
       if (redrawn) limits.push("Drawn " + n + " times, not " + nBase + ": at " + nBase + " the chance sat within sampling error of a line its wording turns on.");
       const still = nearLines(r);
