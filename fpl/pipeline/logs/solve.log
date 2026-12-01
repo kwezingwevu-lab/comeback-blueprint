@@ -1,6 +1,27 @@
-plan Optimization terminated successfully. (HiGHS Status 7: Optimal) 71.7 s · gap 0.004434273583998402 · total 465.71
-no-wildcard 21.1 s · gap 0.004455674190905527 · total 453.81
-free hit [(13, 2.11), (14, 1.74), (15, 3.77), (16, 3.15), (17, 1.17), (18, 2.14), (19, 1.96)]
-draft 0.0 s · value 362.67 base 361.39 [('Cunha', 'Tonali')]
-draft if taken 362.67 [('Cunha', 'Tonali')]
-done in 93.2 s · /home/user/comeback-blueprint/fpl/data/solver_out.json
+HighsMipSolverData::transformNewIntegerFeasibleSolution tmpSolver.run();
+HighsMipSolverData::transformNewIntegerFeasibleSolution tmpSolver.run();
+HighsMipSolverData::transformNewIntegerFeasibleSolution tmpSolver.run();
+HighsMipSolverData::transformNewIntegerFeasibleSolution tmpSolver.run();
+HighsMipSolverData::transformNewIntegerFeasibleSolution tmpSolver.run();
+HighsMipSolverData::transformNewIntegerFeasibleSolution tmpSolver.run();
+HighsMipSolverData::transformNewIntegerFeasibleSolution tmpSolver.run();
+HighsMipSolverData::transformNewIntegerFeasibleSolution tmpSolver.run();
+HighsMipSolverData::transformNewIntegerFeasibleSolution tmpSolver.run();
+HighsMipSolverData::transformNewIntegerFeasibleSolution tmpSolver.run();
+HighsMipSolverData::transformNewIntegerFeasibleSolution tmpSolver.run();
+HighsMipSolverData::transformNewIntegerFeasibleSolution tmpSolver.run();
+HighsMipSolverData::transformNewIntegerFeasibleSolution tmpSolver.run();
+HighsMipSolverData::transformNewIntegerFeasibleSolution tmpSolver.run();
+HighsMipSolverData::transformNewIntegerFeasibleSolution tmpSolver.run();
+HighsMipSolverData::transformNewIntegerFeasibleSolution tmpSolver.run();
+HighsMipSolverData::transformNewIntegerFeasibleSolution tmpSolver.run();
+HighsMipSolverData::transformNewIntegerFeasibleSolution tmpSolver.run();
+HighsMipSolverData::transformNewIntegerFeasibleSolution tmpSolver.run();
+HighsMipSolverData::transformNewIntegerFeasibleSolution tmpSolver.run();
+HighsMipSolverData::transformNewIntegerFeasibleSolution tmpSolver.run();
+plan Optimization terminated successfully. (HiGHS Status 7: Optimal) 83.8 s · gap 0.00499324972475545 · total 464.7
+no-wildcard 34.8 s · gap 0.0029313397119477206 · total 451.44
+free hit [(13, 3.14), (14, 2.14), (15, 3.5), (16, 4.45), (17, 1.44), (18, 2.12), (19, 1.5)]
+draft 0.0 s · value 362.76 base 361.51 [('Cunha', 'Tonali')]
+draft if taken 362.76 [('Cunha', 'Tonali')]
+done in 119.2 s · /home/user/comeback-blueprint/fpl/data/solver_out.json

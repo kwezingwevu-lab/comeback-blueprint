@@ -14,11 +14,13 @@ node pipeline/calibrate.js > pipeline/logs/calibrate.log 2>&1; st CALIBRATE $?
 node pipeline/export.js > pipeline/logs/export.log 2>&1; st EXPORT $?
 node pipeline/state.cjs > pipeline/logs/state.log 2>&1; st STATE $?
 rm -f data/solver_timing.json data/solver_horizons.json
+# E-230: each chip scenario is solved again to a 0.1% proof and kept only when its objective is better (solve_scenario.py),
+# so the plan of record is built on the best plan found, not on whichever one a 0.4% tolerance stopped at first.
 python3 pipeline/solve.py 240 > pipeline/logs/solve.log 2>&1; st SOLVE $?
 (cd pipeline && python3 -c "import solve; solve.chip_timing(TL=240)") > pipeline/logs/timing.log 2>&1; st TIMING $?
-python3 pipeline/solve_scenario.py now 900 --gap 0.004 > pipeline/logs/sc_now.log 2>&1 &
-python3 pipeline/solve_scenario.py later 900 --gap 0.004 > pipeline/logs/sc_later.log 2>&1 &
-python3 pipeline/solve_scenario.py never 900 --gap 0.004 > pipeline/logs/sc_never.log 2>&1 &
+python3 pipeline/solve_scenario.py now 900 --gap 0.001 > pipeline/logs/sc_now.log 2>&1 &
+python3 pipeline/solve_scenario.py later 900 --gap 0.001 > pipeline/logs/sc_later.log 2>&1 &
+python3 pipeline/solve_scenario.py never 900 --gap 0.001 > pipeline/logs/sc_never.log 2>&1 &
 wait; st SCENARIOS done
 python3 pipeline/latest_wildcard.py > pipeline/logs/latest.log 2>&1; st LATEST $?
 python3 pipeline/free_hit.py > pipeline/logs/free_hit.log 2>&1; st FREEHIT $?

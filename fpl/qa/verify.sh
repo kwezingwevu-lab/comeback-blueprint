@@ -562,6 +562,19 @@ if [ -f "$DIST" ]; then
   fi
 fi
 
+# I14c · the chain solves each chip scenario again to a 0.1% proof (E-230).
+# On 1 Dec 2026 one programme solved twice in one chain at a 0.4% tolerance gave totals two points apart
+# (449.38 and 451.44), and the plan of record changed two of its five buys on inputs that had barely moved;
+# asked for 0.1% the same solve closed in 38 seconds at 452.79. solve_scenario.py keeps a result only when
+# its objective is better, so the tighter request cannot make the kept plan worse.
+sc_lines="$(grep -c '^python3 pipeline/solve_scenario.py \(now\|later\|never\) [0-9][0-9]* --gap ' pipeline/fullchain.sh || true)"
+sc_tight="$(grep -c '^python3 pipeline/solve_scenario.py \(now\|later\|never\) [0-9][0-9]* --gap 0\.001 ' pipeline/fullchain.sh || true)"
+if [ "$sc_lines" = "3" ] && [ "$sc_tight" = "3" ]; then
+  ok "chain-solves-each-scenario-to-a-tenth-of-a-percent" "3 scenario solves in pipeline/fullchain.sh, each asked for a 0.1% proof"
+else
+  bad "chain-solves-each-scenario-to-a-tenth-of-a-percent" "$sc_lines scenario solves in pipeline/fullchain.sh, $sc_tight of them at --gap 0.001 (want 3 and 3)"
+fi
+
 # I15 · the draft-league block is in the shipped snapshot and carries exactly the league the manager supplied in
 # state/kwezi.json: none while he has supplied none (every league field empty), his once he has (the league present
 # and his own entry found in it by the entry id he supplied). Never an invented one (E-125: this used to require

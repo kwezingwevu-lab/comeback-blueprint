@@ -1,3 +1,24 @@
-now Optimization terminated successfully. (HiGHS Status 7: Optimal) 74.7 s · gap 0.003999856744513766 · total 463.17 · wc week 13
-later Optimization terminated successfully. (HiGHS Status 7: Optimal) 76.1 s · gap 0.0008764187979409359 · total 462.28 · wc week 14
-never Optimization terminated successfully. (HiGHS Status 7: Optimal) 37.0 s · gap 0.003988269270060127 · total 451.1 · wc week None
+HighsMipSolverData::transformNewIntegerFeasibleSolution tmpSolver.run();
+HighsMipSolverData::transformNewIntegerFeasibleSolution tmpSolver.run();
+HighsMipSolverData::transformNewIntegerFeasibleSolution tmpSolver.run();
+HighsMipSolverData::transformNewIntegerFeasibleSolution tmpSolver.run();
+HighsMipSolverData::transformNewIntegerFeasibleSolution tmpSolver.run();
+HighsMipSolverData::transformNewIntegerFeasibleSolution tmpSolver.run();
+HighsMipSolverData::transformNewIntegerFeasibleSolution tmpSolver.run();
+HighsMipSolverData::transformNewIntegerFeasibleSolution tmpSolver.run();
+HighsMipSolverData::transformNewIntegerFeasibleSolution tmpSolver.run();
+HighsMipSolverData::transformNewIntegerFeasibleSolution tmpSolver.run();
+HighsMipSolverData::transformNewIntegerFeasibleSolution tmpSolver.run();
+HighsMipSolverData::transformNewIntegerFeasibleSolution tmpSolver.run();
+HighsMipSolverData::transformNewIntegerFeasibleSolution tmpSolver.run();
+HighsMipSolverData::transformNewIntegerFeasibleSolution tmpSolver.run();
+HighsMipSolverData::transformNewIntegerFeasibleSolution tmpSolver.run();
+HighsMipSolverData::transformNewIntegerFeasibleSolution tmpSolver.run();
+HighsMipSolverData::transformNewIntegerFeasibleSolution tmpSolver.run();
+HighsMipSolverData::transformNewIntegerFeasibleSolution tmpSolver.run();
+HighsMipSolverData::transformNewIntegerFeasibleSolution tmpSolver.run();
+HighsMipSolverData::transformNewIntegerFeasibleSolution tmpSolver.run();
+HighsMipSolverData::transformNewIntegerFeasibleSolution tmpSolver.run();
+now Time limit reached. (HiGHS Status 13: Time limit reached) 240.1 s · gap 0.0780229270453052 · total 464.87 · wc week 13
+later Optimization terminated successfully. (HiGHS Status 7: Optimal) 63.3 s · gap 0.0024760136666556035 · total 461.39 · wc week 14
+never Optimization terminated successfully. (HiGHS Status 7: Optimal) 33.3 s · gap 0.002496936113924804 · total 451.44 · wc week None

@@ -481,13 +481,24 @@ if (F && block && kit) {
       ok("(j) append adds today's forecasts once per (id, hash, figure and settlement) and a second append adds none, leaving the file's bytes as they were (" + a1.added + " rows from the committed PRE, with its certainty entries); a PRE without certainty is accepted too (" + a0.added + " rows, none a certainty row)",
         a1.added > 0 && a2.added === 0 && a2.total === a1.total && bytes1 === bytes2 && "certainty" in pre && a1.ledger.rows.some((r) => /^cert:/.test(r.id)) && a0.added > 0 && certIn0 === 0, a1.added + " then " + a2.added);
       const seeded = readJson(LEDJ), again = LED.rowsFrom(pre, { DATA: block, PLAN: plan, FORECAST: fc, E: require(ENGINE) }).rows;
-      // append-only over publishes: every row the committed PRE gives is already in the committed ledger (by its key), no key twice,
-      // and nothing in it is settled before its week; a ledger with one of today's rows taken out is caught
+      // The rule, restated on 1 Dec 2026 (E-193). The check held every ledger row to the day's input hash and to no outcome at
+      // all, a photograph of the ledger's first day: a second refresh before the deadline put a second hash in the ledger and
+      // turned it red on correct code, and the first settled gameweek would have done the same. The ledger is append-only over
+      // publishes, so: (1) every row the committed PRE gives is in it by its key, and some row carries this PRE's hash;
+      // (2) no key is there twice; (3) every row is a chance between 0 and 1 or an ordered range; (4) rows under an earlier
+      // hash stay; (5) nothing is settled before its week: a row carries an outcome or a void only once its gameweek is done on
+      // the block (a claim's land odds settle with their waiver run, as fill() says), and an outcome carries the time it was scored.
       const keysIn = (L) => new Set(L.map(LED.keyOf)), missingFrom = (L) => again.filter((r) => !keysIn(L).has(LED.keyOf(r))).length;
       const dropped = seeded.rows.filter((r) => LED.keyOf(r) !== LED.keyOf(again[0]));
-      ok("(j) the committed ledger holds every row append writes from the committed data/pre.json (" + again.length + " of " + seeded.rows.length + " logged, hash " + pre.hash + "), each key once, nothing settled; mutation: with one of them taken out it is caught (" + missingFrom(dropped) + " missing)",
-        missingFrom(seeded.rows) === 0 && keysIn(seeded.rows).size === seeded.rows.length && missingFrom(dropped) === 1 &&
-        seeded.rows.every((r) => r.hash === pre.hash && r.outcome === null && r.scoredAt === null && (Number.isFinite(r.p) || (r.range && r.range.p10 <= r.range.p50 && r.range.p50 <= r.range.p90))), seeded.rows.length + " v " + again.length);
+      const doneGw = (block.gw && block.gw.lastDone) || 0, isLand = (r) => !!(r.resolve && r.resolve.type === "land");
+      const soundRow = (r) => (Number.isFinite(r.p) ? r.p >= 0 && r.p <= 1 : !!(r.range && r.range.p10 <= r.range.p50 && r.range.p50 <= r.range.p90));
+      const beforeWeek = (L) => L.filter((r) => (r.outcome != null || r.void) && !(r.resolveGw <= doneGw) && !isLand(r)).length, unstamped = (L) => L.filter((r) => r.outcome != null && r.scoredAt == null).length;
+      const ledgerRule = (L) => missingFrom(L) === 0 && keysIn(L).size === L.length && L.every(soundRow) && beforeWeek(L) === 0 && unstamped(L) === 0 && L.some((r) => r.hash === pre.hash);
+      const byHash = {}; seeded.rows.forEach((r) => { byHash[r.hash] = (byHash[r.hash] || 0) + 1; });
+      const settledEarly = clone(seeded.rows), ahead = settledEarly.find((r) => r.resolveGw > doneGw && !isLand(r)); if (ahead) { ahead.outcome = 1; ahead.scoredAt = block.asOf || null; }
+      const twice = seeded.rows.concat([clone(seeded.rows[0])]), unsound = clone(seeded.rows); { const x = unsound.find((r) => Number.isFinite(r.p)); if (x) x.p = 1.2; }
+      ok("(j) the committed ledger is append-only over publishes: it holds every row append writes from the committed data/pre.json (" + again.length + " of " + seeded.rows.length + " rows; by input hash " + Object.keys(byHash).map((h) => String(h).slice(0, 6) + " " + byHash[h]).join(", ") + "; this PRE's is " + String(pre.hash).slice(0, 6) + "), each key once, every row a sound chance or range, and nothing settled before its week (GW" + doneGw + " is the last done); mutations: one of today's rows taken out (" + missingFrom(dropped) + " missing), a row settled before its week, a key written twice, a chance above 1",
+        ledgerRule(seeded.rows) && missingFrom(dropped) === 1 && !ledgerRule(dropped) && !!ahead && !ledgerRule(settledEarly) && !ledgerRule(twice) && !ledgerRule(unsound), seeded.rows.length + " v " + again.length);
       const g = block.gw.next, me = block.draft.me, mt = block.draft.matches.find((m) => m.gw === g && (m.a === me || m.b === me)), opp = mt && (mt.a === me ? mt.b : mt.a), w0 = plan.plan.weeks[0];
       const P = {}; block.players.forEach((p) => { P[p.id] = p; });
       const withCert = Object.assign(clone(preJ), { hash: "test-cert", certainty: { entries: {
@@ -546,13 +557,22 @@ if (F && block && kit) {
       ok("(j) a draw settles the strict win chance as 0 and the ties-half certainty pair as 0.5, as each row's target says",
         bd["h2h-" + g + "|" + pre.hash].outcome === 0 && bd["cert:d-h2h-" + g + "|test-cert"].outcome === 0.5, "");
       // leagues: a forecast's league is the block's only when its place now matches; the row settles on that league's id
-      const leagueRows = seeded.rows.filter((r) => r.resolve.type === "classic-league"), LG = {}; block.classic.leagues.forEach((l) => { LG[l.id] = l; });
+      // Restated on 1 Dec 2026 (E-193): the rows held are the ones this PRE writes on this block. The check read every league
+      // row in the ledger against the day's block, so rows logged the night before for a league FPL has since begun to
+      // recalculate (a new team joined: place 0, every total 0, one more in its size) turned it red on correct code. Those
+      // rows stay in the ledger and settle on the league's id at their gameweek; today's publish must not log that league,
+      // and no row may settle on a league the block carries without a place.
+      const leagueRows = again.filter((r) => r.resolve.type === "classic-league"), LG = {}; block.classic.leagues.forEach((l) => { LG[l.id] = l; });
+      const noPlace = block.classic.leagues.filter((l) => l.type === "x" && !(l.rank > 0)), fcLeagues = fc.classic.sections.filter((s2) => !/^Head-to-head/i.test(s2.title) && s2.cols.some((c) => String(c).trim() === "Now")).reduce((a, s2) => a.concat(s2.rows.map((r) => r.k)), []);
+      const unlogged = fcLeagues.filter((k, i) => fcLeagues.indexOf(k) === i && block.classic.leagues.some((l) => l.name === k) && !leagueRows.some((r) => r.resolve.name === k));
       const nowOf = (name) => { let cell = null; fc.classic.sections.forEach((s2) => { const j = s2.cols.findIndex((c) => String(c).trim() === "Now"); s2.rows.forEach((r) => { if (r.k === name && j >= 0) cell = r.cells[j]; }); }); return cell; };
       const matched = leagueRows.every((r) => { const l = LG[r.resolve.id], m = /^(\d+)\D+of\s+(\d+)$/.exec(String(nowOf(r.resolve.name)).trim()); return l && m && l.rank === +m[1] && l.n === +m[2]; });
       const stray = fc.classic.sections.filter((s2) => /^Head-to-head/i.test(s2.title)).reduce((a, s2) => a.concat(s2.rows.map((r) => r.k)), []).filter((k) => !leagueRows.some((r) => r.resolve.name === k));
-      const anyL = block.classic.leagues.find((l) => l.type === "x"), sfx = (n) => n + (n % 10 === 1 && n % 100 !== 11 ? "st" : n % 10 === 2 && n % 100 !== 12 ? "nd" : n % 10 === 3 && n % 100 !== 13 ? "rd" : "th");
-      ok("(j) every league row settles on a league id whose place and size now are the forecast's own (" + leagueRows.length + " rows); the head-to-head leagues the block does not carry, or carries under another place, are not logged (" + stray.join(", ") + "); the matcher finds a league given its true place",
-        leagueRows.length > 0 && matched && stray.length > 0 && LED.leagueFor(anyL.name, sfx(anyL.rank) + " of " + anyL.n, block).id === anyL.id && LED.leagueFor(anyL.name, sfx(anyL.rank + 1) + " of " + anyL.n, block).id == null, "");
+      const anyL = block.classic.leagues.find((l) => l.type === "x" && l.rank > 0), sfx = (n) => n + (n % 10 === 1 && n % 100 !== 11 ? "st" : n % 10 === 2 && n % 100 !== 12 ? "nd" : n % 10 === 3 && n % 100 !== 13 ? "rd" : "th");
+      ok("(j) every league row this publish writes settles on a league id whose place and size now are the forecast's own (" + leagueRows.length + " rows); the head-to-head leagues the block does not carry are not logged (" + stray.join(", ") + "), nor is a league the block carries under another place or with no place while FPL recalculates its table (" + (unlogged.join(", ") || "none today") + "; " + noPlace.length + " with no place); the matcher finds a league given its true place and not one place off",
+        leagueRows.length > 0 && matched && stray.length > 0 && leagueRows.every((r) => LG[r.resolve.id] && LG[r.resolve.id].rank > 0) && noPlace.every((l) => !leagueRows.some((r) => r.resolve.id === l.id)) && !!anyL &&
+        LED.leagueFor(anyL.name, sfx(anyL.rank) + " of " + anyL.n, block).id === anyL.id && LED.leagueFor(anyL.name, sfx(anyL.rank + 1) + " of " + anyL.n, block).id == null &&
+        noPlace.every((l) => LED.leagueFor(l.name, sfx(l.last || 1) + " of " + l.n, block).id == null), "");
       // a claim settles on the two rosters' best elevens, the event the certainty entry forecasts
       const line = (pre.claims && pre.claims.sheet || [])[0], cl = line && Object.assign(clone(preJ), { hash: "test-claim", certainty: { entries: { ["d-claim-" + line.add + "-" + line.drop]: { ok: true, game: "draft", kind: "claim", a: "x", b: "y", p: 0.6, basis: { weeks: [g + 1, g + 2] } } } } });
       const a4 = cl ? LED.append(root2, cl, o) : null, crow = cl ? LED.load(root2).rows.find((r) => r.id === "cert:d-claim-" + line.add + "-" + line.drop) : null;
