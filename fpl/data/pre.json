@@ -1,6 +1,6 @@
 {
- "at": "2026-12-01T12:06:40.938Z",
- "hash": "46d98c7170020578",
+ "at": "2026-12-01T15:16:17.148Z",
+ "hash": "9b1446e2d7804b19",
  "claims": {
   "game": "draft",
   "sheet": [
@@ -109,8 +109,8 @@
   "now": [],
   "rule": "week-first",
   "checked": {
-   "agents": 363,
-   "pairs": 1634
+   "agents": 362,
+   "pairs": 1629
   },
   "weekOnly": [],
   "next": {
@@ -966,7 +966,7 @@
    18
   ],
   "banked": [],
-  "liveAt": "2026-12-01T11:29:18Z",
+  "liveAt": "2026-12-01T15:01:46Z",
   "draws": 3000,
   "seed": 20261201,
   "me": {
@@ -987,7 +987,7 @@
   "assumptions": {
    "transferPerWeek": 1,
    "freeHitGain": 4.54,
-   "wildcardGainPerWeek": 1.83
+   "wildcardGainPerWeek": 1.84
   },
   "leagues": [
    {
@@ -1256,7 +1256,7 @@
      "toBeat": {
       "entry": 9698802,
       "name": "Benchwarmers",
-      "mean": 384.2,
+      "mean": 384.3,
       "chipsLeft": [
        "wildcard",
        "freehit",
@@ -1268,7 +1268,7 @@
       {
        "entry": 9698802,
        "name": "Benchwarmers",
-       "mean": 384.2,
+       "mean": 384.3,
        "chipsLeft": [
         "wildcard",
         "freehit",
@@ -1289,7 +1289,7 @@
       {
        "entry": 4028552,
        "name": "limpopo fc",
-       "mean": 360.5,
+       "mean": 360.6,
        "chipsLeft": [
         "wildcard",
         "freehit",
@@ -1398,7 +1398,7 @@
     "chips": {
      "first": 0.334,
      "firstCal": {
-      "p": 0.144,
+      "p": 0.143,
       "lo": 0.006,
       "hi": 0.384,
       "n": 101,
@@ -1437,7 +1437,7 @@
       {
        "entry": 5186063,
        "name": "Kak Defence FC",
-       "mean": 370.2,
+       "mean": 370.3,
        "chipsLeft": [
         "wildcard",
         "freehit",
@@ -1560,7 +1560,7 @@
      ]
     },
     "chips": {
-     "first": 0.183,
+     "first": 0.18,
      "firstCal": {
       "p": 0.075,
       "lo": 0,
@@ -1724,7 +1724,7 @@
      ]
     },
     "chips": {
-     "first": 0.178,
+     "first": 0.174,
      "firstCal": {
       "p": 0.078,
       "lo": 0.002,
@@ -1767,7 +1767,7 @@
       {
        "entry": 5817377,
        "name": "115 FC",
-       "mean": 378.9,
+       "mean": 379,
        "chipsLeft": [
         "wildcard",
         "freehit",
@@ -1777,7 +1777,7 @@
       {
        "entry": 6357234,
        "name": "A-Cunha Mateta",
-       "mean": 376.6,
+       "mean": 376.7,
        "chipsLeft": [
         "wildcard",
         "freehit",
@@ -1896,7 +1896,7 @@
      ]
     },
     "chips": {
-     "first": 0.174,
+     "first": 0.172,
      "firstCal": {
       "p": 0.074,
       "lo": 0,
@@ -1947,7 +1947,7 @@
       {
        "entry": 1030488,
        "name": "Quantum of Tzolis",
-       "mean": 370.7,
+       "mean": 370.8,
        "chipsLeft": [
         "wildcard"
        ]
@@ -2063,48 +2063,48 @@
   "proven": true,
   "delta": {
    "plan_vs_solver": {
-    "window": -5.3,
-    "rest": 0,
-    "season": -5.3
+    "window": -5.36,
+    "rest": -4.96,
+    "season": -10.32
    },
    "plan_vs_never": {
     "window": 7.53,
-    "rest": -0.03,
-    "season": 7.5
+    "rest": -4.33,
+    "season": 3.2
    },
    "wc_timing": {
-    "window": -9.84,
-    "rest": -0.67,
-    "season": -10.51
+    "window": -9.9,
+    "rest": -4.88,
+    "season": -14.78
    },
    "wc_vs_none": {
     "window": 2.99,
-    "rest": -0.7,
-    "season": 2.29
+    "rest": -4.25,
+    "season": -1.26
    },
    "freehit": {
     "window": 4.54,
-    "rest": 0.67,
-    "season": 5.21
+    "rest": -0.08,
+    "season": 4.46
    },
    "wc_timing_fh": {
-    "window": -9.2,
-    "rest": -2.14,
-    "season": -11.34
+    "window": -9.26,
+    "rest": -5.18,
+    "season": -14.44
    },
    "freehit_now": {
     "window": 3.9,
-    "rest": 2.14,
-    "season": 6.04
+    "rest": 0.22,
+    "season": 4.12
    }
   },
   "paths": {
    "plan": {
     "label": "your plan: free hit GW15, bench boost GW17, Wildcard 1 GW19",
     "window": 460.32,
-    "rest": 1234.14,
-    "season": 1694.46,
-    "tol": 3.84,
+    "rest": 1232.46,
+    "season": 1692.78,
+    "tol": 5.13,
     "proven": true,
     "chipsPlayed": [
      "freehit",
@@ -2115,8 +2115,8 @@
      {
       "from": 20,
       "to": 27,
-      "total": 524.25,
-      "gap": 0.004867480004929665,
+      "total": 524.54,
+      "gap": 0.004988456558013284,
       "chips": [
        {
         "gw": 20,
@@ -2135,15 +2135,15 @@
      {
       "from": 28,
       "to": 35,
-      "total": 517.49,
-      "gap": 0.0024566307226646616,
+      "total": 516.46,
+      "gap": 0.004779996505982449,
       "chips": []
      },
      {
       "from": 36,
       "to": 38,
-      "total": 192.4,
-      "gap": 0.0000839855258768091,
+      "total": 191.46,
+      "gap": 0.0002484686886665217,
       "chips": []
      }
     ]
@@ -2151,9 +2151,9 @@
    "latest": {
     "label": "Wildcard 1 GW19, the free hit held",
     "window": 455.78,
-    "rest": 1233.47,
-    "season": 1689.25,
-    "tol": 4.48,
+    "rest": 1232.54,
+    "season": 1688.32,
+    "tol": 3.96,
     "proven": true,
     "chipsPlayed": [
      "bboost",
@@ -2163,8 +2163,8 @@
      {
       "from": 20,
       "to": 27,
-      "total": 523.98,
-      "gap": 0.004922927097210337,
+      "total": 522.85,
+      "gap": 0.004938731911462099,
       "chips": [
        {
         "gw": 20,
@@ -2175,7 +2175,7 @@
         "chip": "3xc"
        },
        {
-        "gw": 22,
+        "gw": 23,
         "chip": "bboost"
        }
       ]
@@ -2183,56 +2183,8 @@
      {
       "from": 28,
       "to": 35,
-      "total": 515.95,
-      "gap": 0.0036849001161376677,
-      "chips": []
-     },
-     {
-      "from": 36,
-      "to": 38,
-      "total": 193.54,
-      "gap": 0,
-      "chips": []
-     }
-    ]
-   },
-   "solver": {
-    "label": "the solver's own best (Wildcard 1 GW13)",
-    "window": 465.62,
-    "rest": 1234.14,
-    "season": 1699.76,
-    "tol": 3.9,
-    "proven": true,
-    "chipsPlayed": [
-     "wildcard",
-     "bboost"
-    ],
-    "windows": [
-     {
-      "from": 20,
-      "to": 27,
-      "total": 524.25,
-      "gap": 0.0049771750512506,
-      "chips": [
-       {
-        "gw": 20,
-        "chip": "wildcard"
-       },
-       {
-        "gw": 21,
-        "chip": "3xc"
-       },
-       {
-        "gw": 22,
-        "chip": "bboost"
-       }
-      ]
-     },
-     {
-      "from": 28,
-      "to": 35,
-      "total": 517.49,
-      "gap": 0.0024566307226646616,
+      "total": 517.29,
+      "gap": 0.0026228722573070707,
       "chips": []
      },
      {
@@ -2244,71 +2196,23 @@
      }
     ]
    },
-   "never": {
-    "label": "no first wildcard before GW20",
-    "window": 452.79,
-    "rest": 1234.17,
-    "season": 1686.96,
-    "tol": 4.72,
-    "proven": true,
-    "chipsPlayed": [
-     "bboost"
-    ],
-    "windows": [
-     {
-      "from": 20,
-      "to": 27,
-      "total": 524.75,
-      "gap": 0.004992787978430902,
-      "chips": [
-       {
-        "gw": 20,
-        "chip": "wildcard"
-       },
-       {
-        "gw": 21,
-        "chip": "3xc"
-       },
-       {
-        "gw": 22,
-        "chip": "bboost"
-       }
-      ]
-     },
-     {
-      "from": 28,
-      "to": 35,
-      "total": 516.4,
-      "gap": 0.003979835582901716,
-      "chips": []
-     },
-     {
-      "from": 36,
-      "to": 38,
-      "total": 193.02,
-      "gap": 0.00021322639112059515,
-      "chips": []
-     }
-    ]
-   },
-   "nowfh": {
-    "label": "Wildcard 1 GW13 (now), free hit GW15, bench boost GW16",
-    "window": 469.52,
-    "rest": 1236.28,
-    "season": 1705.8,
-    "tol": 3.9,
+   "solver": {
+    "label": "the solver's own best (Wildcard 1 GW13)",
+    "window": 465.68,
+    "rest": 1237.42,
+    "season": 1703.1,
+    "tol": 4.71,
     "proven": true,
     "chipsPlayed": [
      "wildcard",
-     "freehit",
      "bboost"
     ],
     "windows": [
      {
       "from": 20,
       "to": 27,
-      "total": 525.57,
-      "gap": 0.004982974260918454,
+      "total": 525.89,
+      "gap": 0.004994000123744234,
       "chips": [
        {
         "gw": 20,
@@ -2327,15 +2231,111 @@
      {
       "from": 28,
       "to": 35,
-      "total": 517.44,
-      "gap": 0.002088022690524182,
+      "total": 518.26,
+      "gap": 0.003529941418864483,
       "chips": []
      },
      {
       "from": 36,
       "to": 38,
       "total": 193.27,
-      "gap": 0.001030912422930082,
+      "gap": 0.0013332189051889808,
+      "chips": []
+     }
+    ]
+   },
+   "never": {
+    "label": "no first wildcard before GW20",
+    "window": 452.79,
+    "rest": 1236.79,
+    "season": 1689.58,
+    "tol": 3.34,
+    "proven": true,
+    "chipsPlayed": [
+     "bboost"
+    ],
+    "windows": [
+     {
+      "from": 20,
+      "to": 27,
+      "total": 525.37,
+      "gap": 0.004891844799633095,
+      "chips": [
+       {
+        "gw": 20,
+        "chip": "wildcard"
+       },
+       {
+        "gw": 21,
+        "chip": "3xc"
+       },
+       {
+        "gw": 22,
+        "chip": "bboost"
+       }
+      ]
+     },
+     {
+      "from": 28,
+      "to": 35,
+      "total": 518.15,
+      "gap": 0.0012080313777736913,
+      "chips": []
+     },
+     {
+      "from": 36,
+      "to": 38,
+      "total": 193.27,
+      "gap": 0.0007293704859383039,
+      "chips": []
+     }
+    ]
+   },
+   "nowfh": {
+    "label": "Wildcard 1 GW13 (now), free hit GW15, bench boost GW16",
+    "window": 469.58,
+    "rest": 1237.64,
+    "season": 1707.22,
+    "tol": 3.81,
+    "proven": true,
+    "chipsPlayed": [
+     "wildcard",
+     "freehit",
+     "bboost"
+    ],
+    "windows": [
+     {
+      "from": 20,
+      "to": 27,
+      "total": 526.14,
+      "gap": 0.004968647057786612,
+      "chips": [
+       {
+        "gw": 20,
+        "chip": "bboost"
+       },
+       {
+        "gw": 21,
+        "chip": "wildcard"
+       },
+       {
+        "gw": 26,
+        "chip": "3xc"
+       }
+      ]
+     },
+     {
+      "from": 28,
+      "to": 35,
+      "total": 518.23,
+      "gap": 0.002274864667774631,
+      "chips": []
+     },
+     {
+      "from": 36,
+      "to": 38,
+      "total": 193.27,
+      "gap": 0.00009248898979608412,
       "chips": []
      }
     ]
@@ -2877,8 +2877,8 @@
     "top3Held": 0.031
    },
    "checked": {
-    "agents": 363,
-    "pairs": 1634
+    "agents": 362,
+    "pairs": 1629
    },
    "nextChecked": {
     "agents": 7,
@@ -2926,8 +2926,8 @@
     "top3Held": 0.031
    },
    "checked": {
-    "agents": 363,
-    "pairs": 1634
+    "agents": 362,
+    "pairs": 1629
    },
    "nextChecked": {
     "agents": 7,
@@ -3280,8 +3280,8 @@
   }
  },
  "calibration": {
-  "at": "2026-12-01T11:29:21.529Z",
-  "hash": "46d98c7170020578",
+  "at": "2026-12-01T15:01:49.464Z",
+  "hash": "9b1446e2d7804b19",
   "window": {
    "from": 3,
    "to": 12,
@@ -4914,17 +4914,17 @@
    }
   },
   "ledger": {
-   "rows": 207,
+   "rows": 282,
    "resolved": 0,
    "brier": null,
    "coverage80": null,
-   "note": "207 forecasts logged since 2026-11-30 in 35 series; 0 settled, 0 scored (one per event in each series and horizon); 207 waiting, the first at GW13. Nothing has been scored yet. Classic and Draft are never pooled.",
+   "note": "282 forecasts logged since 2026-11-30 in 35 series; 0 settled, 0 scored (one per event in each series and horizon); 282 waiting, the first at GW13. Nothing has been scored yet. Classic and Draft are never pooled.",
    "series": [
     {
      "series": "certainty:armband",
      "game": "classic",
      "horizon": 0,
-     "logged": 4,
+     "logged": 5,
      "voided": 0,
      "scored": 0,
      "weeks": 0,
@@ -4941,7 +4941,7 @@
      "series": "certainty:moves",
      "game": "classic",
      "horizon": 0,
-     "logged": 4,
+     "logged": 5,
      "voided": 0,
      "scored": 0,
      "weeks": 0,
@@ -4958,7 +4958,7 @@
      "series": "certainty:wildcard-timing",
      "game": "classic",
      "horizon": 6,
-     "logged": 20,
+     "logged": 24,
      "voided": 0,
      "scored": 0,
      "weeks": 0,
@@ -4975,7 +4975,7 @@
      "series": "december-first:chips:cal",
      "game": "classic",
      "horizon": 5,
-     "logged": 18,
+     "logged": 24,
      "voided": 0,
      "scored": 0,
      "weeks": 0,
@@ -4992,7 +4992,7 @@
      "series": "december-first:chips:raw",
      "game": "classic",
      "horizon": 5,
-     "logged": 18,
+     "logged": 24,
      "voided": 0,
      "scored": 0,
      "weeks": 0,
@@ -5009,7 +5009,7 @@
      "series": "december-first:held:cal",
      "game": "classic",
      "horizon": 5,
-     "logged": 12,
+     "logged": 18,
      "voided": 0,
      "scored": 0,
      "weeks": 0,
@@ -5026,7 +5026,7 @@
      "series": "december-first:held:raw",
      "game": "classic",
      "horizon": 5,
-     "logged": 12,
+     "logged": 18,
      "voided": 0,
      "scored": 0,
      "weeks": 0,
@@ -5043,7 +5043,7 @@
      "series": "forecast:league-place",
      "game": "classic",
      "horizon": 6,
-     "logged": 12,
+     "logged": 17,
      "voided": 0,
      "scored": 0,
      "weeks": 0,
@@ -5060,7 +5060,7 @@
      "series": "forecast:league-place",
      "game": "classic",
      "horizon": 25,
-     "logged": 12,
+     "logged": 17,
      "voided": 0,
      "scored": 0,
      "weeks": 0,
@@ -5077,7 +5077,7 @@
      "series": "forecast:overall-rank",
      "game": "classic",
      "horizon": 6,
-     "logged": 2,
+     "logged": 3,
      "voided": 0,
      "scored": 0,
      "weeks": 0,
@@ -5094,7 +5094,7 @@
      "series": "forecast:overall-rank",
      "game": "classic",
      "horizon": 25,
-     "logged": 2,
+     "logged": 3,
      "voided": 0,
      "scored": 0,
      "weeks": 0,
@@ -5111,7 +5111,7 @@
      "series": "forecast:points",
      "game": "classic",
      "horizon": 6,
-     "logged": 2,
+     "logged": 3,
      "voided": 0,
      "scored": 0,
      "weeks": 0,
@@ -5128,7 +5128,7 @@
      "series": "forecast:points",
      "game": "classic",
      "horizon": 25,
-     "logged": 2,
+     "logged": 3,
      "voided": 0,
      "scored": 0,
      "weeks": 0,
@@ -5145,7 +5145,7 @@
      "series": "certainty:claim",
      "game": "draft",
      "horizon": 7,
-     "logged": 7,
+     "logged": 9,
      "voided": 0,
      "scored": 0,
      "weeks": 0,
@@ -5160,261 +5160,6 @@
     },
     {
      "series": "certainty:h2h",
-     "game": "draft",
-     "horizon": 0,
-     "logged": 5,
-     "voided": 0,
-     "scored": 0,
-     "weeks": 0,
-     "brier": null,
-     "se": null,
-     "reference": 0.5,
-     "refBrier": null,
-     "brierRaw": null,
-     "nRaw": 0,
-     "coverage80": null,
-     "say": "nothing settled yet"
-    },
-    {
-     "series": "certainty:h2h",
-     "game": "draft",
-     "horizon": 1,
-     "logged": 5,
-     "voided": 0,
-     "scored": 0,
-     "weeks": 0,
-     "brier": null,
-     "se": null,
-     "reference": 0.5,
-     "refBrier": null,
-     "brierRaw": null,
-     "nRaw": 0,
-     "coverage80": null,
-     "say": "nothing settled yet"
-    },
-    {
-     "series": "certainty:h2h",
-     "game": "draft",
-     "horizon": 2,
-     "logged": 5,
-     "voided": 0,
-     "scored": 0,
-     "weeks": 0,
-     "brier": null,
-     "se": null,
-     "reference": 0.5,
-     "refBrier": null,
-     "brierRaw": null,
-     "nRaw": 0,
-     "coverage80": null,
-     "say": "nothing settled yet"
-    },
-    {
-     "series": "certainty:h2h",
-     "game": "draft",
-     "horizon": 3,
-     "logged": 4,
-     "voided": 0,
-     "scored": 0,
-     "weeks": 0,
-     "brier": null,
-     "se": null,
-     "reference": 0.5,
-     "refBrier": null,
-     "brierRaw": null,
-     "nRaw": 0,
-     "coverage80": null,
-     "say": "nothing settled yet"
-    },
-    {
-     "series": "certainty:h2h",
-     "game": "draft",
-     "horizon": 4,
-     "logged": 4,
-     "voided": 0,
-     "scored": 0,
-     "weeks": 0,
-     "brier": null,
-     "se": null,
-     "reference": 0.5,
-     "refBrier": null,
-     "brierRaw": null,
-     "nRaw": 0,
-     "coverage80": null,
-     "say": "nothing settled yet"
-    },
-    {
-     "series": "certainty:h2h",
-     "game": "draft",
-     "horizon": 5,
-     "logged": 5,
-     "voided": 0,
-     "scored": 0,
-     "weeks": 0,
-     "brier": null,
-     "se": null,
-     "reference": 0.5,
-     "refBrier": null,
-     "brierRaw": null,
-     "nRaw": 0,
-     "coverage80": null,
-     "say": "nothing settled yet"
-    },
-    {
-     "series": "certainty:h2h",
-     "game": "draft",
-     "horizon": 6,
-     "logged": 5,
-     "voided": 0,
-     "scored": 0,
-     "weeks": 0,
-     "brier": null,
-     "se": null,
-     "reference": 0.5,
-     "refBrier": null,
-     "brierRaw": null,
-     "nRaw": 0,
-     "coverage80": null,
-     "say": "nothing settled yet"
-    },
-    {
-     "series": "certainty:h2h",
-     "game": "draft",
-     "horizon": 7,
-     "logged": 5,
-     "voided": 0,
-     "scored": 0,
-     "weeks": 0,
-     "brier": null,
-     "se": null,
-     "reference": 0.5,
-     "refBrier": null,
-     "brierRaw": null,
-     "nRaw": 0,
-     "coverage80": null,
-     "say": "nothing settled yet"
-    },
-    {
-     "series": "forecast:last",
-     "game": "draft",
-     "horizon": 6,
-     "logged": 2,
-     "voided": 0,
-     "scored": 0,
-     "weeks": 0,
-     "brier": null,
-     "se": null,
-     "reference": 0.125,
-     "refBrier": null,
-     "brierRaw": null,
-     "nRaw": 0,
-     "coverage80": null,
-     "say": "nothing settled yet"
-    },
-    {
-     "series": "forecast:last",
-     "game": "draft",
-     "horizon": 25,
-     "logged": 2,
-     "voided": 0,
-     "scored": 0,
-     "weeks": 0,
-     "brier": null,
-     "se": null,
-     "reference": 0.125,
-     "refBrier": null,
-     "brierRaw": null,
-     "nRaw": 0,
-     "coverage80": null,
-     "say": "nothing settled yet"
-    },
-    {
-     "series": "forecast:league-points",
-     "game": "draft",
-     "horizon": 6,
-     "logged": 2,
-     "voided": 0,
-     "scored": 0,
-     "weeks": 0,
-     "brier": null,
-     "se": null,
-     "reference": null,
-     "refBrier": null,
-     "brierRaw": null,
-     "nRaw": 0,
-     "coverage80": null,
-     "say": "nothing settled yet"
-    },
-    {
-     "series": "forecast:league-points",
-     "game": "draft",
-     "horizon": 25,
-     "logged": 2,
-     "voided": 0,
-     "scored": 0,
-     "weeks": 0,
-     "brier": null,
-     "se": null,
-     "reference": null,
-     "refBrier": null,
-     "brierRaw": null,
-     "nRaw": 0,
-     "coverage80": null,
-     "say": "nothing settled yet"
-    },
-    {
-     "series": "forecast:top3",
-     "game": "draft",
-     "horizon": 6,
-     "logged": 2,
-     "voided": 0,
-     "scored": 0,
-     "weeks": 0,
-     "brier": null,
-     "se": null,
-     "reference": 0.375,
-     "refBrier": null,
-     "brierRaw": null,
-     "nRaw": 0,
-     "coverage80": null,
-     "say": "nothing settled yet"
-    },
-    {
-     "series": "forecast:top3",
-     "game": "draft",
-     "horizon": 25,
-     "logged": 2,
-     "voided": 0,
-     "scored": 0,
-     "weeks": 0,
-     "brier": null,
-     "se": null,
-     "reference": 0.375,
-     "refBrier": null,
-     "brierRaw": null,
-     "nRaw": 0,
-     "coverage80": null,
-     "say": "nothing settled yet"
-    },
-    {
-     "series": "h2h-score",
-     "game": "draft",
-     "horizon": 0,
-     "logged": 4,
-     "voided": 0,
-     "scored": 0,
-     "weeks": 0,
-     "brier": null,
-     "se": null,
-     "reference": null,
-     "refBrier": null,
-     "brierRaw": null,
-     "nRaw": 0,
-     "coverage80": null,
-     "say": "nothing settled yet"
-    },
-    {
-     "series": "h2h-win",
      "game": "draft",
      "horizon": 0,
      "logged": 6,
@@ -5431,10 +5176,265 @@
      "say": "nothing settled yet"
     },
     {
+     "series": "certainty:h2h",
+     "game": "draft",
+     "horizon": 1,
+     "logged": 6,
+     "voided": 0,
+     "scored": 0,
+     "weeks": 0,
+     "brier": null,
+     "se": null,
+     "reference": 0.5,
+     "refBrier": null,
+     "brierRaw": null,
+     "nRaw": 0,
+     "coverage80": null,
+     "say": "nothing settled yet"
+    },
+    {
+     "series": "certainty:h2h",
+     "game": "draft",
+     "horizon": 2,
+     "logged": 6,
+     "voided": 0,
+     "scored": 0,
+     "weeks": 0,
+     "brier": null,
+     "se": null,
+     "reference": 0.5,
+     "refBrier": null,
+     "brierRaw": null,
+     "nRaw": 0,
+     "coverage80": null,
+     "say": "nothing settled yet"
+    },
+    {
+     "series": "certainty:h2h",
+     "game": "draft",
+     "horizon": 3,
+     "logged": 5,
+     "voided": 0,
+     "scored": 0,
+     "weeks": 0,
+     "brier": null,
+     "se": null,
+     "reference": 0.5,
+     "refBrier": null,
+     "brierRaw": null,
+     "nRaw": 0,
+     "coverage80": null,
+     "say": "nothing settled yet"
+    },
+    {
+     "series": "certainty:h2h",
+     "game": "draft",
+     "horizon": 4,
+     "logged": 5,
+     "voided": 0,
+     "scored": 0,
+     "weeks": 0,
+     "brier": null,
+     "se": null,
+     "reference": 0.5,
+     "refBrier": null,
+     "brierRaw": null,
+     "nRaw": 0,
+     "coverage80": null,
+     "say": "nothing settled yet"
+    },
+    {
+     "series": "certainty:h2h",
+     "game": "draft",
+     "horizon": 5,
+     "logged": 6,
+     "voided": 0,
+     "scored": 0,
+     "weeks": 0,
+     "brier": null,
+     "se": null,
+     "reference": 0.5,
+     "refBrier": null,
+     "brierRaw": null,
+     "nRaw": 0,
+     "coverage80": null,
+     "say": "nothing settled yet"
+    },
+    {
+     "series": "certainty:h2h",
+     "game": "draft",
+     "horizon": 6,
+     "logged": 6,
+     "voided": 0,
+     "scored": 0,
+     "weeks": 0,
+     "brier": null,
+     "se": null,
+     "reference": 0.5,
+     "refBrier": null,
+     "brierRaw": null,
+     "nRaw": 0,
+     "coverage80": null,
+     "say": "nothing settled yet"
+    },
+    {
+     "series": "certainty:h2h",
+     "game": "draft",
+     "horizon": 7,
+     "logged": 6,
+     "voided": 0,
+     "scored": 0,
+     "weeks": 0,
+     "brier": null,
+     "se": null,
+     "reference": 0.5,
+     "refBrier": null,
+     "brierRaw": null,
+     "nRaw": 0,
+     "coverage80": null,
+     "say": "nothing settled yet"
+    },
+    {
+     "series": "forecast:last",
+     "game": "draft",
+     "horizon": 6,
+     "logged": 3,
+     "voided": 0,
+     "scored": 0,
+     "weeks": 0,
+     "brier": null,
+     "se": null,
+     "reference": 0.125,
+     "refBrier": null,
+     "brierRaw": null,
+     "nRaw": 0,
+     "coverage80": null,
+     "say": "nothing settled yet"
+    },
+    {
+     "series": "forecast:last",
+     "game": "draft",
+     "horizon": 25,
+     "logged": 3,
+     "voided": 0,
+     "scored": 0,
+     "weeks": 0,
+     "brier": null,
+     "se": null,
+     "reference": 0.125,
+     "refBrier": null,
+     "brierRaw": null,
+     "nRaw": 0,
+     "coverage80": null,
+     "say": "nothing settled yet"
+    },
+    {
+     "series": "forecast:league-points",
+     "game": "draft",
+     "horizon": 6,
+     "logged": 3,
+     "voided": 0,
+     "scored": 0,
+     "weeks": 0,
+     "brier": null,
+     "se": null,
+     "reference": null,
+     "refBrier": null,
+     "brierRaw": null,
+     "nRaw": 0,
+     "coverage80": null,
+     "say": "nothing settled yet"
+    },
+    {
+     "series": "forecast:league-points",
+     "game": "draft",
+     "horizon": 25,
+     "logged": 3,
+     "voided": 0,
+     "scored": 0,
+     "weeks": 0,
+     "brier": null,
+     "se": null,
+     "reference": null,
+     "refBrier": null,
+     "brierRaw": null,
+     "nRaw": 0,
+     "coverage80": null,
+     "say": "nothing settled yet"
+    },
+    {
+     "series": "forecast:top3",
+     "game": "draft",
+     "horizon": 6,
+     "logged": 3,
+     "voided": 0,
+     "scored": 0,
+     "weeks": 0,
+     "brier": null,
+     "se": null,
+     "reference": 0.375,
+     "refBrier": null,
+     "brierRaw": null,
+     "nRaw": 0,
+     "coverage80": null,
+     "say": "nothing settled yet"
+    },
+    {
+     "series": "forecast:top3",
+     "game": "draft",
+     "horizon": 25,
+     "logged": 3,
+     "voided": 0,
+     "scored": 0,
+     "weeks": 0,
+     "brier": null,
+     "se": null,
+     "reference": 0.375,
+     "refBrier": null,
+     "brierRaw": null,
+     "nRaw": 0,
+     "coverage80": null,
+     "say": "nothing settled yet"
+    },
+    {
+     "series": "h2h-score",
+     "game": "draft",
+     "horizon": 0,
+     "logged": 6,
+     "voided": 0,
+     "scored": 0,
+     "weeks": 0,
+     "brier": null,
+     "se": null,
+     "reference": null,
+     "refBrier": null,
+     "brierRaw": null,
+     "nRaw": 0,
+     "coverage80": null,
+     "say": "nothing settled yet"
+    },
+    {
+     "series": "h2h-win",
+     "game": "draft",
+     "horizon": 0,
+     "logged": 9,
+     "voided": 0,
+     "scored": 0,
+     "weeks": 0,
+     "brier": null,
+     "se": null,
+     "reference": 0.5,
+     "refBrier": null,
+     "brierRaw": null,
+     "nRaw": 0,
+     "coverage80": null,
+     "say": "nothing settled yet"
+    },
+    {
      "series": "h2h-win",
      "game": "draft",
      "horizon": 1,
-     "logged": 4,
+     "logged": 6,
      "voided": 0,
      "scored": 0,
      "weeks": 0,
@@ -5451,7 +5451,7 @@
      "series": "h2h-win",
      "game": "draft",
      "horizon": 2,
-     "logged": 4,
+     "logged": 6,
      "voided": 0,
      "scored": 0,
      "weeks": 0,
@@ -5468,7 +5468,7 @@
      "series": "h2h-win",
      "game": "draft",
      "horizon": 3,
-     "logged": 4,
+     "logged": 6,
      "voided": 0,
      "scored": 0,
      "weeks": 0,
@@ -5485,7 +5485,7 @@
      "series": "h2h-win",
      "game": "draft",
      "horizon": 4,
-     "logged": 4,
+     "logged": 6,
      "voided": 0,
      "scored": 0,
      "weeks": 0,
@@ -5502,7 +5502,7 @@
      "series": "h2h-win",
      "game": "draft",
      "horizon": 5,
-     "logged": 4,
+     "logged": 6,
      "voided": 0,
      "scored": 0,
      "weeks": 0,
@@ -5536,8 +5536,8 @@
   ]
  },
  "certainty": {
-  "at": "2026-12-01T11:29:21.529Z",
-  "hash": "46d98c7170020578",
+  "at": "2026-12-01T15:01:49.464Z",
+  "hash": "9b1446e2d7804b19",
   "n": 10000,
   "seed": 20261201,
   "ms": 0,
@@ -5769,20 +5769,20 @@
     "a": "Wildcard 1 now",
     "b": "the plan of record",
     "favours": "a",
-    "p": 0.564486,
-    "pRaw": 0.61875,
+    "p": 0.567864,
+    "pRaw": 0.6214,
     "word": "coin flip",
     "beyondRecord": false,
-    "mean": 5.686,
-    "meanSim": 8.574,
-    "meanEp": 9.207,
-    "p10": -40.623,
-    "p50": 5.842,
-    "p90": 51.775,
-    "sd": 36.126,
-    "sdSim": 29.423,
-    "sdModel": 20.962,
-    "mcSe": 0.003357,
+    "mean": 5.945,
+    "meanSim": 8.85,
+    "meanEp": 9.271,
+    "p10": -39.448,
+    "p50": 6.044,
+    "p90": 51.268,
+    "sd": 35.423,
+    "sdSim": 28.874,
+    "sdModel": 20.522,
+    "mcSe": 0.003361,
     "basis": {
      "n": 10000,
      "weeks": [
@@ -5795,7 +5795,7 @@
       19
      ],
      "seed": 20261201,
-     "differing": 25,
+     "differing": 24,
      "approx": [
       "bench-weight-0"
      ],
@@ -5827,20 +5827,20 @@
     "a": "Wildcard 1 now",
     "b": "the plan of record",
     "favours": "a",
-    "p": 0.536267,
-    "pRaw": 0.575389,
+    "p": 0.543498,
+    "pRaw": 0.599852,
     "word": "coin flip",
     "beyondRecord": false,
-    "mean": 6.304,
-    "meanSim": 10.714,
-    "meanEp": 11.347,
-    "p10": -83.033,
-    "p50": 6.343,
-    "p90": 95.589,
-    "sd": 69.7,
-    "sdSim": 29.423,
-    "sdModel": 63.185,
-    "mcSe": 0.00168,
+    "mean": 7.442,
+    "meanSim": 14.03,
+    "meanEp": 14.451,
+    "p10": -80.226,
+    "p50": 7.472,
+    "p90": 95.073,
+    "sd": 68.397,
+    "sdSim": 28.874,
+    "sdModel": 62.003,
+    "mcSe": 0.001679,
     "basis": {
      "n": 10000,
      "weeks": [
@@ -5872,7 +5872,7 @@
       38
      ],
      "seed": 20261201,
-     "differing": 25,
+     "differing": 24,
      "approx": [
       "normal-rest",
       "beta-extrapolated",
@@ -5886,7 +5886,7 @@
       "The plan is assumed followed. Injuries, rotation, doubles and blanks beyond today's flags are not seen.",
       "Both paths are scored as fixed line-ups with no re-optimisation as news arrives; the worth of holding the wildcard to react to injuries is not priced.",
       "GW20 to GW38 exist only as solved totals: a normal approximation with the weekly spread of the window, weeks independent, the two paths taken to stay as different as they are to GW19 (cautious: it pulls towards 50%).",
-      "The rest-of-season gap (2.14 points) is credited at the slope's floor; the solves' own tolerances (3.9 and 3.84) are in its spread.",
+      "The rest-of-season gap (5.18 points) is credited at the slope's floor; the solves' own tolerances (3.81 and 5.13) are in its spread.",
       "The model figure here includes the outcome spread of GW20 to GW38, which is not simulated; only the window's part of it is model error.",
       "One option was chosen by a search or on expected points: each point of rated edge is credited at 0.735 (SE 0.24), the searched class's fit; the given class's is 0.856, and the record cannot tell the two apart.",
       "Horizons of four to six weeks rest on three, two and one origins of the record."
@@ -5909,20 +5909,20 @@
     "a": "Wildcard 1 now, free hit held",
     "b": "the plan of record",
     "favours": "a",
-    "p": 0.544104,
-    "pRaw": 0.56855,
+    "p": 0.547632,
+    "pRaw": 0.57555,
     "word": "coin flip",
     "beyondRecord": false,
-    "mean": 4.084,
-    "meanSim": 5.368,
-    "meanEp": 5.32,
-    "p10": -44.346,
-    "p50": 4.176,
-    "p90": 52.4,
-    "sd": 37.805,
-    "sdSim": 30.927,
-    "sdModel": 21.743,
-    "mcSe": 0.003394,
+    "mean": 4.343,
+    "meanSim": 5.644,
+    "meanEp": 5.384,
+    "p10": -43.211,
+    "p50": 4.433,
+    "p90": 51.803,
+    "sd": 37.111,
+    "sdSim": 30.433,
+    "sdModel": 21.239,
+    "mcSe": 0.003405,
     "basis": {
      "n": 10000,
      "weeks": [
@@ -5935,7 +5935,7 @@
       19
      ],
      "seed": 20261201,
-     "differing": 29,
+     "differing": 27,
      "approx": [
       "bench-weight-0"
      ],
@@ -5967,20 +5967,20 @@
     "a": "Wildcard 1 now, free hit held",
     "b": "the plan of record",
     "favours": "a",
-    "p": 0.522484,
-    "pRaw": 0.536171,
+    "p": 0.532266,
+    "pRaw": 0.571998,
     "word": "coin flip",
     "beyondRecord": false,
-    "mean": 4.084,
-    "meanSim": 5.368,
-    "meanEp": 5.32,
-    "p10": -89.386,
-    "p50": 4.112,
-    "p90": 97.518,
-    "sd": 72.928,
-    "sdSim": 30.927,
-    "sdModel": 66.046,
-    "mcSe": 0.001692,
+    "mean": 5.777,
+    "meanSim": 10.604,
+    "meanEp": 10.344,
+    "p10": -86.069,
+    "p50": 5.801,
+    "p90": 97.59,
+    "sd": 71.659,
+    "sdSim": 30.433,
+    "sdModel": 64.876,
+    "mcSe": 0.001693,
     "basis": {
      "n": 10000,
      "weeks": [
@@ -6012,7 +6012,7 @@
       38
      ],
      "seed": 20261201,
-     "differing": 29,
+     "differing": 27,
      "approx": [
       "normal-rest",
       "beta-extrapolated",
@@ -6026,7 +6026,7 @@
       "The plan is assumed followed. Injuries, rotation, doubles and blanks beyond today's flags are not seen.",
       "Both paths are scored as fixed line-ups with no re-optimisation as news arrives; the worth of holding the wildcard to react to injuries is not priced.",
       "GW20 to GW38 exist only as solved totals: a normal approximation with the weekly spread of the window, weeks independent, the two paths taken to stay as different as they are to GW19 (cautious: it pulls towards 50%).",
-      "The rest-of-season gap (0 points) is credited at the slope's floor; the solves' own tolerances (3.9 and 3.84) are in its spread.",
+      "The rest-of-season gap (4.96 points) is credited at the slope's floor; the solves' own tolerances (4.71 and 5.13) are in its spread.",
       "The model figure here includes the outcome spread of GW20 to GW38, which is not simulated; only the window's part of it is model error.",
       "One option was chosen by a search or on expected points: each point of rated edge is credited at 0.735 (SE 0.24), the searched class's fit; the given class's is 0.856, and the record cannot tell the two apart.",
       "Horizons of four to six weeks rest on three, two and one origins of the record."
@@ -6049,16 +6049,16 @@
     "a": "Wildcard 1 GW19, free hit held",
     "b": "the plan of record",
     "favours": "b",
-    "p": 0.474924,
+    "p": 0.474882,
     "pRaw": 0.40935,
     "word": "coin flip",
     "beyondRecord": false,
-    "mean": -0.983,
-    "meanSim": -3.155,
+    "mean": -0.986,
+    "meanSim": -3.158,
     "meanEp": -4.523,
-    "p10": -22.491,
-    "p50": -1.054,
-    "p90": 20.652,
+    "p10": -22.494,
+    "p50": -1.056,
+    "p90": 20.65,
     "sd": 16.788,
     "sdSim": 14.854,
     "sdModel": 7.823,
@@ -6107,20 +6107,20 @@
     "a": "Wildcard 1 GW19, free hit held",
     "b": "the plan of record",
     "favours": "b",
-    "p": 0.485432,
-    "pRaw": 0.446661,
+    "p": 0.488069,
+    "pRaw": 0.456994,
     "word": "coin flip",
     "beyondRecord": false,
-    "mean": -1.177,
-    "meanSim": -3.825,
-    "meanEp": -5.193,
-    "p10": -42.869,
-    "p50": -1.189,
-    "p90": 40.533,
-    "sd": 32.535,
+    "mean": -0.963,
+    "meanSim": -3.078,
+    "meanEp": -4.443,
+    "p10": -42.701,
+    "p50": -0.975,
+    "p90": 40.792,
+    "sd": 32.57,
     "sdSim": 14.854,
-    "sdModel": 28.946,
-    "mcSe": 0.001829,
+    "sdModel": 28.986,
+    "mcSe": 0.001828,
     "basis": {
      "n": 10000,
      "weeks": [
@@ -6166,7 +6166,7 @@
       "The plan is assumed followed. Injuries, rotation, doubles and blanks beyond today's flags are not seen.",
       "Both paths are scored as fixed line-ups with no re-optimisation as news arrives; the worth of holding the wildcard to react to injuries is not priced.",
       "GW20 to GW38 exist only as solved totals: a normal approximation with the weekly spread of the window, weeks independent, the two paths taken to stay as different as they are to GW19 (cautious: it pulls towards 50%).",
-      "The rest-of-season gap (-0.67 points) is credited at the slope's floor; the solves' own tolerances (4.48 and 3.84) are in its spread.",
+      "The rest-of-season gap (0.08 points) is credited at the slope's floor; the solves' own tolerances (3.96 and 5.13) are in its spread.",
       "The model figure here includes the outcome spread of GW20 to GW38, which is not simulated; only the window's part of it is model error.",
       "One option was chosen by a search or on expected points: each point of rated edge is credited at 0.735 (SE 0.24), the searched class's fit; the given class's is 0.856, and the record cannot tell the two apart.",
       "Horizons of four to six weeks rest on three, two and one origins of the record."
@@ -6189,16 +6189,16 @@
     "a": "no Wildcard 1 before GW20",
     "b": "the plan of record",
     "favours": "b",
-    "p": 0.467295,
-    "pRaw": 0.3614,
+    "p": 0.467274,
+    "pRaw": 0.36155,
     "word": "coin flip",
     "beyondRecord": false,
-    "mean": -1.595,
-    "meanSim": -5.885,
+    "mean": -1.598,
+    "meanSim": -5.888,
     "meanEp": -7.511,
-    "p10": -26.992,
-    "p50": -1.617,
-    "p90": 23.873,
+    "p10": -26.998,
+    "p50": -1.618,
+    "p90": 23.871,
     "sd": 19.842,
     "sdSim": 17.271,
     "sdModel": 9.768,
@@ -6247,20 +6247,20 @@
     "a": "no Wildcard 1 before GW20",
     "b": "the plan of record",
     "favours": "b",
-    "p": 0.483497,
-    "pRaw": 0.430127,
+    "p": 0.496384,
+    "pRaw": 0.481299,
     "word": "coin flip",
     "beyondRecord": false,
-    "mean": -1.586,
-    "meanSim": -5.855,
-    "meanEp": -7.481,
-    "p10": -50.797,
-    "p50": -1.589,
-    "p90": 47.625,
-    "sd": 38.401,
+    "mean": -0.346,
+    "meanSim": -1.558,
+    "meanEp": -3.181,
+    "p10": -49.604,
+    "p50": -0.348,
+    "p90": 48.912,
+    "sd": 38.438,
     "sdSim": 17.271,
-    "sdModel": 34.298,
-    "mcSe": 0.001798,
+    "sdModel": 34.339,
+    "mcSe": 0.001797,
     "basis": {
      "n": 10000,
      "weeks": [
@@ -6306,7 +6306,7 @@
       "The plan is assumed followed. Injuries, rotation, doubles and blanks beyond today's flags are not seen.",
       "Both paths are scored as fixed line-ups with no re-optimisation as news arrives; the worth of holding the wildcard to react to injuries is not priced.",
       "GW20 to GW38 exist only as solved totals: a normal approximation with the weekly spread of the window, weeks independent, the two paths taken to stay as different as they are to GW19 (cautious: it pulls towards 50%).",
-      "The rest-of-season gap (0.03 points) is credited at the slope's floor; the solves' own tolerances (4.72 and 3.84) are in its spread.",
+      "The rest-of-season gap (4.33 points) is credited at the slope's floor; the solves' own tolerances (3.34 and 5.13) are in its spread.",
       "The model figure here includes the outcome spread of GW20 to GW38, which is not simulated; only the window's part of it is model error.",
       "One option was chosen by a search or on expected points: each point of rated edge is credited at 0.735 (SE 0.24), the searched class's fit; the given class's is 0.856, and the record cannot tell the two apart.",
       "Horizons of four to six weeks rest on three, two and one origins of the record."

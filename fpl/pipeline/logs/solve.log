@@ -19,9 +19,9 @@ HighsMipSolverData::transformNewIntegerFeasibleSolution tmpSolver.run();
 HighsMipSolverData::transformNewIntegerFeasibleSolution tmpSolver.run();
 HighsMipSolverData::transformNewIntegerFeasibleSolution tmpSolver.run();
 HighsMipSolverData::transformNewIntegerFeasibleSolution tmpSolver.run();
-plan Optimization terminated successfully. (HiGHS Status 7: Optimal) 83.8 s · gap 0.00499324972475545 · total 464.7
-no-wildcard 34.8 s · gap 0.0029313397119477206 · total 451.44
-free hit [(13, 3.14), (14, 2.14), (15, 3.5), (16, 4.45), (17, 1.44), (18, 2.12), (19, 1.5)]
+plan Time limit reached. (HiGHS Status 13: Time limit reached) 240.0 s · gap 0.08040332853616933 · total 462.07
+no-wildcard 35.1 s · gap 0.002645103166854031 · total 452.23
+free hit [(13, 1.15), (14, 8.49), (15, 4.89), (16, 1.45), (17, 0.99), (18, 1.83), (19, 0.67)]
 draft 0.0 s · value 362.76 base 361.51 [('Cunha', 'Tonali')]
 draft if taken 362.76 [('Cunha', 'Tonali')]
-done in 119.2 s · /home/user/comeback-blueprint/fpl/data/solver_out.json
+done in 275.8 s · /home/user/comeback-blueprint/fpl/data/solver_out.json

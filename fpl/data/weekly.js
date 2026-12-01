@@ -2,10 +2,10 @@
 // change the inputs and re-run it after pipeline/plan.cjs. Classic entries are FPL element ids; Draft entries are
 // player codes (join on code, never on id). The figures in the comments and the why lines are the plan's own at
 // the moment of writing; the app's engines recompute every figure it shows.
-// Plan 46d98c7170020578 (the manager's choice: wildcard GW19 (built from the never plan); free hit GW15 added (pipeline/free_hit.py)), block baked 2026-12-01T11:29:21.529Z, live snapshot 2026-12-01T11:29:18Z.
+// Plan 9b1446e2d7804b19 (the manager's choice: wildcard GW19 (built from the never plan); free hit GW15 added (pipeline/free_hit.py)), block baked 2026-12-01T15:01:49.464Z, live snapshot 2026-12-01T15:01:46Z.
 const WEEKLY = {
-  version: 110, gw: 13, written: "2026-12-01", hash: "46d98c7170020578",
-  source: "pipeline/plan.cjs on data/mc_data.json baked 2026-12-01T11:29:21.529Z (export hash 46d98c7170020578); data/live.json fetched 2026-12-01T11:29:18Z",
+  version: 110, gw: 13, written: "2026-12-01", hash: "9b1446e2d7804b19",
+  source: "pipeline/plan.cjs on data/mc_data.json baked 2026-12-01T15:01:49.464Z (export hash 9b1446e2d7804b19); data/live.json fetched 2026-12-01T15:01:46Z",
 
   // The plan this block replaces, recorded rather than deleted (v89 rule). `previous` carries the one before it.
   superseded: {
@@ -57,8 +57,8 @@ const WEEKLY = {
       "Rogers, Tavernier, Verbruggen, De Cuyper, Haaland are at or over the 60% rival-ownership gate and kept on purpose; the rule-pure search on the Plan tab prices the difference."
     ],
     why: [
-      "The cost of the manager's rules: the solver's own best plan under the GW13 rule plays the wildcard in GW13 for 465.62 Classic expected points to GW19; the plan of record (wildcard GW19) is 460.32, 5.30 less.",
-      "Timing (data/plan.json timing): wildcard at the solver's week (GW13) 465.62, later (GW14) 462.32, never 452.79 Classic expected points to GW19.",
+      "The cost of the manager's rules: the solver's own best plan under the GW13 rule plays the wildcard in GW13 for 465.68 Classic expected points to GW19; the plan of record (wildcard GW19) is 460.32, 5.36 less.",
+      "Timing (data/plan.json timing): wildcard at the solver's week (GW13) 465.68, later (GW14) 462.37, never 452.79 Classic expected points to GW19.",
       "The wildcard as late as the rules allow, GW19 (the last deadline before set one expires): the no-wildcard plan to the week before, then the fifteen rebuilt for that week (6 changes, 2.99 that week), worth 455.78 Classic expected points, which is 4.54 below the plan, so waiting to the end costs at most that plus the proof tolerance. It is a plan built from a proven one and replayed against the rules, and a floor, not a proved best. Points are counted only to GW19, so a wildcard played in the last week is credited with that week alone and none after it: the cost is what waiting gives up, not the whole comparison.",
       "Without the wildcard the best plan found is 452.79, so the chip is worth 7.53 over the window.",
       "The app's own timing model (src/engine.js wildcardTiming) puts the five-gameweek deficit of the current fifteen at 38.6 and the break-even for waiting at 59.1 by GW19."
@@ -103,5 +103,5 @@ const WEEKLY = {
 
   // wildcardTiming(ctx) — the app engine's note; `solved` is the optimiser's (data/plan.json timing).
   timing: { now_vs_later: { by_gw19: 59, by_gw38: 77, breakeven_double_gw17: null, breakeven_later_value: 59 },
-    solved: { now: 465.62, later: 462.32, later_gw: 14, never: 452.79, latest: 455.78, latest_gw: 19 } }
+    solved: { now: 465.68, later: 462.37, later_gw: 14, never: 452.79, latest: 455.78, latest_gw: 19 } }
 };
