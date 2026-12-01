@@ -27,9 +27,10 @@
                        data/forecast.json as ranges. Writes the ledger unless { write: false }.
    score(root, data)   fills outcome for every row whose gameweek has finished, from the baked block (data/mc_data.json),
                        and returns { rows, resolved, voided, scored, brier, logLoss, coverage80, byGame {classic, draft}, series, note }.
-                       One row per event per publish IN EACH SERIES is scored (the unconditional one, else the one whose
-                       roster was the roster fielded; among republishes the latest): a raw head-to-head win chance and the
-                       certainty entry for the same match are two series, each scored. series: one line per series (the row's
+                       One row per event IN EACH SERIES AND HORIZON is scored (the unconditional one, else the one whose
+                       roster was the roster fielded; among the rows for one event at one horizon the latest, whatever
+                       input hash it was published under): a raw head-to-head win chance and the certainty entry for the
+                       same match are two series, each scored. series: one line per series (the row's
                        kind) and horizon, with n, weeks, Brier against its reference and a week-jackknife SE, the raw Brier
                        beside it where pRaw is stored, coverage for ranges; under MIN_WEEKS resolved gameweeks a series says
                        "too few to say" and carries no figure. The top-level brier and coverage80 are one game's pooled figure
@@ -86,7 +87,7 @@ function certaintyRows(pre, ctx, base, skipped) {
     let m;
     if (/-season$/.test(id)) { skipped.push(id + " (settles at GW38 on a path never played)"); return; }
     if ((m = /^d-h2h-(\d+)$/.exec(id))) { const g = +m[1]; row({ type: "h2h", gw: g, me: ctx.me, opp: e.b, ties: "half" }, ctx.me + " outscore " + e.b + " in Draft GW" + g + " (a draw counts half)", g, "draft-h2h-" + g); return; }
-    if ((m = /^c-armband-(\d+)$/.exec(id))) { const g = +m[1], w = planWeek(g); if (!w || !P[w.cap] || !P[w.vice] || String(e.a).indexOf(P[w.cap].n) < 0) { skipped.push(id + " (its captain is not the plan's)"); return; }
+    if ((m = /^c-armband-(\d+)$/.exec(id))) { const g = +m[1], w = planWeek(g); if (!w || !P[w.cap] || !P[w.vice] || String(e.a).indexOf(P[w.cap].n) < 0 || String(e.b).indexOf(P[w.vice].n) < 0) { skipped.push(id + " (its captain is not the plan's)"); return; }
       // the two sides the entry compares: the plan's week with the armband one way and the other (the game's own armband
       // and substitution rules, so a captain who does not play passes the armband on and the two sides tie)
       const a = sideOf(w); if (!a) { skipped.push(id + " (the plan's week is not a side)"); return; } const b = Object.assign({}, a, { c: a.v, v: a.c });
@@ -275,11 +276,15 @@ function condMet(r, D) {
   if (!mine || !Array.isArray(mine.picks) || !Array.isArray(R.roster)) return null;
   const f = mine.picks.map((p) => p.id).sort((a, b) => a - b); return f.length === R.roster.length && f.every((id, i) => id === R.roster[i]);
 }
-/* One row per event per publish in each series (the row's kind): the unconditional row, else the conditional row whose
-   roster was fielded; among republishes of one row, the latest. The rest are counted, not scored. A raw head-to-head
-   win chance and the certainty entry for the same match are different series, so each is scored. */
-function scoredRows(rows) {
-  const G = new Map(); rows.forEach((r) => { if (r.outcome == null) return; const k = (r.event || r.id) + "|" + r.hash + "|" + (r.kind || "") + "|" + (Number.isFinite(r.p) ? "p" : "r"); if (!G.has(k)) G.set(k, []); G.get(k).push(r); });
+/* One row per event in each series (the row's kind) and horizon (resolveGw minus the gameweek the row was made for): the
+   unconditional row, else the conditional row whose roster was fielded; among the rows for one event at one horizon, the
+   latest (the last published before that gameweek's deadline, whatever input hash it was published under, so a refresh
+   before the deadline replaces the earlier figure rather than adding a second score). The rest are counted as repeats, not
+   scored. A raw head-to-head win chance and the certainty entry for the same match are different series, so each is
+   scored; a row made a week earlier for the same match is another horizon, so it is scored in its own line. */
+function scoredRows(rows, D) {
+  const G = new Map(); rows.forEach((r) => { if (r.outcome == null) return; const m = madeOf(r, D);
+    const k = (r.event || r.id) + "|" + (r.kind || "") + "|" + (m === null ? "?" : r.resolveGw - m) + "|" + (Number.isFinite(r.p) ? "p" : "r"); if (!G.has(k)) G.set(k, []); G.get(k).push(r); });
   const out = [], counter = []; G.forEach((list) => {
     const rank = (r) => (!r.cond ? 1 : r.condMet === true ? (r.cond === "as-is" ? 2 : 3) : 9);
     const later = (a, b) => { const x = String(a.at || ""), y = String(b.at || ""); return x > y ? -1 : x < y ? 1 : 0; };
@@ -341,7 +346,7 @@ function seriesOf(rows, scored, D, minWeeks) {
 }
 function summarise(L, D, opts) {
   opts = opts || {}; const minWeeks = Number.isFinite(opts.minWeeks) ? opts.minWeeks : MIN_WEEKS;
-  const done = (D && D.gw && D.gw.lastDone) || 0, rows = L.rows, res = rows.filter((r) => r.outcome != null), voids = rows.filter((r) => r.void), S = scoredRows(rows);
+  const done = (D && D.gw && D.gw.lastDone) || 0, rows = L.rows, res = rows.filter((r) => r.outcome != null), voids = rows.filter((r) => r.void), S = scoredRows(rows, D);
   const byGame = {}; ["classic", "draft"].forEach((g) => { const mine = S.out.filter((r) => r.game === g); byGame[g] = Object.assign(figures(mine.filter((r) => Number.isFinite(r.p)), mine.filter((r) => r.range)), { weeks: new Set(mine.map((r) => r.resolveGw)).size }); });
   // a game's pooled figure stands at the top only when it is the only game settled and spans minWeeks gameweeks
   const both = (k) => byGame.classic[k] && byGame.draft[k], one = (key, n) => { if (both(n)) return null; const g = byGame.classic[n] ? byGame.classic : byGame.draft; return g.weeks >= minWeeks ? g[key] : null; };
@@ -349,7 +354,7 @@ function summarise(L, D, opts) {
   const next = waiting.length ? Math.min.apply(null, waiting.map((r) => r.resolveGw)) : null, first = rows.length ? rows.map((r) => r.at).filter(Boolean).sort()[0] : null;
   const series = seriesOf(rows, S.out, D, minWeeks), withScore = series.filter((x) => x.brier !== null || x.coverage80 !== null), scoredSeries = series.filter((x) => x.scored > 0);
   const note = !rows.length ? "Nothing is logged yet." :
-    rows.length + " forecasts logged" + (first ? " since " + first.slice(0, 10) : "") + " in " + series.length + " series; " + res.length + " settled, " + S.out.length + " scored (one per event in each series)" +
+    rows.length + " forecasts logged" + (first ? " since " + first.slice(0, 10) : "") + " in " + series.length + " series; " + res.length + " settled, " + S.out.length + " scored (one per event in each series and horizon)" +
     (voids.length ? ", " + voids.length + " void (a claim not lodged as published)" : "") + (S.counter.length ? ", " + S.counter.length + " not scored as a repeat or a roster not fielded" : "") +
     (waiting.length ? "; " + waiting.length + " waiting, the first at GW" + next : "") + (lapsed.length ? "; " + lapsed.length + " past their week that the block cannot settle" : "") + "." +
     (!S.out.length ? " Nothing has been scored yet." : withScore.length ? " " + withScore.length + " of " + scoredSeries.length + " series rest on " + minWeeks + "+ gameweeks and carry a score against their reference; the rest are too few to say." :

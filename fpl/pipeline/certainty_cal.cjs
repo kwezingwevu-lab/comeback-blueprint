@@ -299,10 +299,12 @@ function build(opts) {
       k: r3(F.k), kSe: se("k"), rmse: r3(F.rmse), benchRmse: 3.05, calSd: rates.length > 1 ? r3(sd(rates.map((x) => x.observed))) : null, maxTested,
       /* the edge shrink by class (src/mc_certainty.js modelError reads the class the decision names): "searched" when one
          option was chosen by a search or on expected points (the single-player fit above, the same figures as beta0 to
-         seBetaSlope), "given" for two sides nobody searched against each other (eleven-level pairs) */
+         seBetaSlope), "given" for two sides nobody searched against each other (eleven-level pairs). seLine is the
+         week-jackknife SE of the fitted line at each horizon 0..maxH, the SE modelError uses: those SEs bend upward with h,
+         so the straight line through them (seBeta0 + seBetaSlope h, kept for the record) runs under them one week ahead */
       shrink: {
-        searched: { beta0: r3(F.beta0), betaSlope: r3(F.betaSlope), betaFloor: r3(F.betaFloor), seBeta0: r3(F.seBeta0), seBetaSlope: r3(F.seBetaSlope) },
-        given: { beta0: r3(G.beta0), betaSlope: r3(G.betaSlope), betaFloor: r3(Math.max(F.betaFloor, G.betaFloor)), seBeta0: r3(GS.se0), seBetaSlope: r3(GS.seSlope) }
+        searched: { beta0: r3(F.beta0), betaSlope: r3(F.betaSlope), betaFloor: r3(F.betaFloor), seBeta0: r3(F.seBeta0), seBetaSlope: r3(F.seBetaSlope), seLine: seLine.map(r3) },
+        given: { beta0: r3(G.beta0), betaSlope: r3(G.betaSlope), betaFloor: r3(Math.max(F.betaFloor, G.betaFloor)), seBeta0: r3(GS.se0), seBetaSlope: r3(GS.seSlope), seLine: GS.seLine.map(r3) }
       }
     },
     shrink: {

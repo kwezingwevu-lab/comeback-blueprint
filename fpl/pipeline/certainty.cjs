@@ -181,13 +181,14 @@ function build(opts) {
       const approx = r.approx.slice(); (meta.approx || []).concat(bw0 ? ["bench-weight-0"] : []).forEach((x) => { if (approx.indexOf(x) < 0) approx.push(x); });
       const limits = LIMITS.concat(meta.limits || []);
       const hs = gws.map((g) => g - next);
-      // the edge shrink this decision takes, named with its class and its figure one week ahead of its first week
-      const SK = C.shrinkOf(K, meta.shrink), h0 = Math.max(0, Math.min.apply(null, hs)), bAt = Math.max(SK.betaFloor, SK.beta0 + SK.betaSlope * h0), seAt = SK.seBeta0 + SK.seBetaSlope * h0;
+      // the edge shrink this decision takes, named with its class and its figure one week ahead of its first week; its SE is
+      // the one modelError uses (the class's seLine at that horizon where the constants carry it, else the straight line)
+      const SK = C.shrinkOf(K, meta.shrink), h0 = Math.max(0, Math.min.apply(null, hs)), bAt = Math.max(SK.betaFloor, SK.beta0 + SK.betaSlope * h0), seAt = C.seAt(SK, h0, K.maxH);
       const other = C.shrinkOf(K, meta.shrink === "given" ? "searched" : "given");
       const shrink = { class: meta.shrink, beta: r3(bAt), se: r3(seAt), h: h0, beta0: SK.beta0, betaSlope: SK.betaSlope, betaFloor: SK.betaFloor };
       limits.push((meta.shrink === "given" ? "Two given sides (nobody searched one against the other): " : "One option was chosen by a search or on expected points: ") +
         "each point of rated edge is credited at " + r3(bAt) + " (SE " + r3(seAt) + ")" + (h0 ? " " + h0 + " week" + (h0 === 1 ? "" : "s") + " out" : "") + ", the " + meta.shrink + " class's fit" +
-        (other ? (function () { const bo = Math.max(other.betaFloor, other.beta0 + other.betaSlope * h0), so = other.seBeta0 + other.seBetaSlope * h0;
+        (other ? (function () { const bo = Math.max(other.betaFloor, other.beta0 + other.betaSlope * h0), so = C.seAt(other, h0, K.maxH);
           return "; the " + (meta.shrink === "given" ? "searched" : "given") + " class's is " + r3(bo) + (Math.abs(bAt - bo) < 2 * Math.max(seAt, so) ? ", and the record cannot tell the two apart" : ", a difference beyond two SEs"); })() : "") + ".");
       if (hs.some((h) => h >= 4)) limits.push("Horizons of four to six weeks rest on three, two and one origins of the record.");
       if (hs.some((h) => h > K.maxH)) limits.push("GW" + (next + K.maxH + 1) + " onward is further ahead than anything measured; the slope is held at its floor (" + K.betaFloor + ").");

@@ -25,9 +25,12 @@
  *   15 the armband follows C1 unless the manager fixed the week himself
  *   16 a chance within sampling error of a line is drawn again at four times the draws, and says so if still close
  *   17 the edge shrink follows the decision's class (given: a head-to-head; searched: everything chosen by a search), a class
- *      the constants lack is refused, and the head-to-head names the raw figure published for the same match
+ *      the constants lack is refused, and the head-to-head names the raw figure published for the same match; each class's
+ *      standard error h weeks ahead is its seLine at min(h, maxH) (the jackknife SE of the fitted line, not a straight line
+ *      through those SEs), the same figure in the model variance, basis.shrink.se and the limit sentence
  *   18 December's first-place chances carry a calibrated twin (spread widened by k, the plan's level averaged over its
- *      stated judgment) that reduces to the drawn figure with no widening at face value and falls with a lower level
+ *      stated judgment) that reduces to the drawn figure with no widening at face value and falls with a lower level; its
+ *      range is the chance at the judgment's own 10th and 90th percentiles of level, and its note carries no literal record
  * Plus the contract: PRE.certainty's shape, the entries the block must carry (when their data exists), the flags,
  * the c1Arm copy byte-equal to src/ui.jsx's, and the constants file's drift from its first fit.
  */
@@ -396,26 +399,46 @@ const prop17 = (Cm) => { const x = armExpect(), cc = x.shift / (Math.max(K.betaF
 ok("17 the edge shrink follows the decision's class: given " + (SH.given && SH.given.beta0) + ", searched " + (SH.searched && SH.searched.beta0) + " (shifts " + safe(() => shiftFor(C, "given").toFixed(4)) + " and " + safe(() => shiftFor(C, "searched").toFixed(4)) + ")", prop17(C));
 bites("the class ignored (every decision shrunk by the top-level fit)", () => prop17(mutant("src/mc_certainty.js", "const SK = shrinkOf(cal, cls); if (!SK)", "const SK = shrinkOf(cal, null); if (!SK)")));
 const prop17b = (Cm) => { const K2 = JSON.parse(JSON.stringify(K)); delete K2.shrink.given; const r = Cm.compare({ D: [1, 2, 3], weeks: [], cal: K2, shrink: "given" }), q = Cm.compare({ D: [1, 2, 3], weeks: [], cal: K, shrink: "drafted" });
-  return !!r && r.ok === false && /given/.test(r.why) && !!q && q.ok === false; };
-ok("17 a class the constants do not carry, or a class that does not exist, is refused, never filled in from the other class", prop17b(C));
+  const K3 = JSON.parse(JSON.stringify(K)); K3.shrink.given.seLine = (K3.shrink.given.seLine || [0.3]).slice(0, 2); const t = Cm.compare({ D: [1, 2, 3], weeks: [], cal: K3, shrink: "given" });
+  const K4 = JSON.parse(JSON.stringify(K)); K4.shrink.searched.seLine = (K4.shrink.searched.seLine || []).map((x, i) => (i === 1 ? "x" : x)); const u = Cm.compare({ D: [1, 2, 3], weeks: [], cal: K4, shrink: "searched" });
+  return !!r && r.ok === false && /given/.test(r.why) && !!q && q.ok === false && !!t && t.ok === false && !!u && u.ok === false; };
+ok("17 a class the constants do not carry, or a class that does not exist, or a class whose seLine is there but short or not numbers, is refused, never filled in from the other class or the straight line", prop17b(C));
 // the class's own standard error: at one week ahead the two classes' model variances differ only in (se x c)^2, so the gap
 // between them is (seGiven^2 - seSearched^2) x c^2 on the same case
-const sdFor = (Cm, cls) => { const D = new Float64Array(N), w = Cm.weights(Scap, S), ep = {}, nf = {}, team = {}; let epDiff = 0;
+const sdFor = (Cm, cls, hh) => { const D = new Float64Array(N), w = Cm.weights(Scap, S), ep = {}, nf = {}, team = {}; let epDiff = 0;
   const f = Cm.simFamily(E, next, [Scap, S], N, Cm.seedFor(next, 171)); if (!f.ok) return NaN; for (let i = 0; i < N; i++) D[i] = f.scores[0][i] - f.scores[1][i];
   Object.keys(w).forEach((id) => { ep[id] = E.ep(P[id], next); nf[id] = E.fx(P[id].t, next).length; team[id] = P[id].t; epDiff += w[id] * ep[id]; });
   let s0 = 0, c0 = 0; Object.keys(P).forEach((id) => { const e = E.ep(P[id], next); if (e >= K.poolMin) { s0 += e; c0++; } });
-  const r = Cm.compare({ D, weeks: [{ h: 0, w, ep, nf, team, mbar: s0 / c0 }], cal: K, epDiff, shrink: cls }); return r.ok ? r.sdModel : NaN; };
-const prop17se = (Cm) => { const x = armExpect(), cc = x.shift / (Math.max(K.betaFloor, K.beta0) - 1), want = (SH.given.seBeta0 * SH.given.seBeta0 - SH.searched.seBeta0 * SH.searched.seBeta0) * cc * cc;
-  const g = sdFor(Cm, "given"), s0 = sdFor(Cm, "searched"); return isFinite(g) && isFinite(s0) && Math.abs(want) > 1e-6 && Math.abs((g * g - s0 * s0) - want) < 1e-9 * Math.max(1, Math.abs(want)); };
-ok("17 each class carries its own standard error: the two model variances differ by (" + SH.given.seBeta0 + "² − " + SH.searched.seBeta0 + "²) × c² on the armband case", prop17se(C));
-bites("every class given the top-level standard error", () => prop17se(mutant("src/mc_certainty.js", "se = SK.seBeta0 + SK.seBetaSlope * h", "se = cal.seBeta0 + cal.seBetaSlope * h")));
+  const r = Cm.compare({ D, weeks: [{ h: hh || 0, w, ep, nf, team, mbar: s0 / c0 }], cal: K, epDiff, shrink: cls }); return r.ok ? r.sdModel : NaN; };
+// restated (E-193) when the SE became the jackknife SE of the fitted line at each horizon (seLine) in place of a straight line
+// through those SEs, which runs under them one week ahead: at one week ahead, two weeks ahead and beyond the longest horizon
+// measured (held at maxH) the two classes' model variances differ by exactly (seLine_given[i]² − seLine_searched[i]²) × c²,
+// i = min(h, maxH), on the armband case; and the stored seLine is the fit's own jackknife SEs (measured.seBetaLine,
+// shrink.given.seBetaLine), maxH + 1 of them
+const HS = [0, 2, K.maxH + 2], seIdx = (h) => Math.min(h, K.maxH);
+const prop17se = (Cm) => { const x = armExpect(), cc = x.shift / (Math.max(K.betaFloor, K.beta0) - 1), G2 = SH.given && SH.given.seLine, S2 = SH.searched && SH.searched.seLine;
+  if (!Array.isArray(G2) || !Array.isArray(S2) || G2.length !== K.maxH + 1 || S2.length !== K.maxH + 1) return false;
+  if (JSON.stringify(S2) !== JSON.stringify(CALF.measured.seBetaLine) || JSON.stringify(G2) !== JSON.stringify(CALF.shrink.given.seBetaLine)) return false;
+  return HS.every((h) => { const i = seIdx(h), want = (G2[i] * G2[i] - S2[i] * S2[i]) * cc * cc, g = sdFor(Cm, "given", h), s0 = sdFor(Cm, "searched", h);
+    return isFinite(g) && isFinite(s0) && Math.abs(want) > 1e-6 && Math.abs((g * g - s0 * s0) - want) < 1e-9 * Math.max(1, Math.abs(want)); }); };
+ok("17 each class carries its own standard error, its seLine at the horizon: one week ahead given " + (SH.given.seLine || [])[0] + " (the straight line's " + SH.given.seBeta0 + "), searched " + (SH.searched.seLine || [])[0] + " (" + SH.searched.seBeta0 +
+  "); the two model variances differ by (seLine_given² − seLine_searched²) × c² at h " + HS.join(", ") + " on the armband case", prop17se(C));
+bites("every class given the top-level standard error", () => prop17se(mutant("src/mc_certainty.js", "se = seAt(SK, h, cal.maxH)", "se = cal.seBeta0 + cal.seBetaSlope * h")));
+bites("the straight line through the jackknife SEs used in place of seLine", () => prop17se(mutant("src/mc_certainty.js", "se = seAt(SK, h, cal.maxH)", "se = SK.seBeta0 + SK.seBetaSlope * h")));
+bites("seLine read past maxH (the straight line beyond the longest horizon measured)", () => prop17se(mutant("src/mc_certainty.js", "Math.min(Math.round(h), maxH)", "Math.round(h)")));
+bites("seLine stored as the straight line's values (planted in the constants this suite reads)", () => { const keep = SH.searched.seLine;
+  SH.searched.seLine = keep.map((x, h) => Math.round((SH.searched.seBeta0 + SH.searched.seBetaSlope * h) * 1000) / 1000); try { return prop17se(C); } finally { SH.searched.seLine = keep; } });
+bites("a malformed seLine read instead of refused", () => prop17b(mutant("src/mc_certainty.js", "!S.seLine.every((x) => fin(x) && x >= 0)) return null;", "!S.seLine.every((x) => fin(x) && x >= 0)) return out;")));
 bites("a missing class filled in from the top-level fit", () => prop17b(mutant("src/mc_certainty.js", "if (!S || !SHRINK_KEYS.every((k) => fin(S[k]))) return null;", "if (!S || !SHRINK_KEYS.every((k) => fin(S[k]))) return shrinkOf(cal, null);")));
 const prop17c = (R) => { const es = Object.keys(R.entries).filter((id) => R.entries[id].ok);
   return es.length > 0 && es.every((id) => { const e = R.entries[id], b = e.basis.shrink, want = /^d-h2h-/.test(id) ? "given" : "searched", S2 = SH[want];
-    return b && b.class === want && Math.abs(b.beta - Math.max(S2.betaFloor, S2.beta0 + S2.betaSlope * b.h)) < 6e-4 && e.basis.limits.some((x) => x.indexOf("the " + want + " class's fit") >= 0); }); };
+    const se = S2.seLine[Math.min(b.h, K.maxH)];
+    return b && b.class === want && Math.abs(b.beta - Math.max(S2.betaFloor, S2.beta0 + S2.betaSlope * b.h)) < 6e-4 && b.se === Math.round(se * 1000) / 1000 &&
+      e.basis.limits.some((x) => x.indexOf("the " + want + " class's fit") >= 0 && x.indexOf("(SE " + Math.round(se * 1000) / 1000 + ")") >= 0); }); };
 ok("17 the stage: every head-to-head takes the given class, every move, wildcard path, armband and claim the searched class, and each entry's basis names its class and its shrink", prop17c(R1),
   Object.keys(R1.entries).filter((id) => R1.entries[id].ok).map((id) => id + ":" + (R1.entries[id].basis.shrink || {}).class).slice(0, 6).join(" "));
 bites("a head-to-head passed as a searched choice", () => prop17c(mutant("pipeline/certainty.cjs", 'approx: ["bestXI-sides"], shrink: "given",', 'approx: ["bestXI-sides"], shrink: "searched",').build({ root: ROOT, n: 1000 })));
+bites("the straight line's SE printed in basis.shrink.se and the limit sentence", () => prop17c(mutant("pipeline/certainty.cjs", "seAt = C.seAt(SK, h0, K.maxH);", "seAt = SK.seBeta0 + SK.seBetaSlope * h0;").build({ root: ROOT, n: 1000 })));
 { const h = R1.entries["d-h2h-" + next], H = PRE.h2h;
   const raw = (R) => { const e = R.entries["d-h2h-" + next]; return !!e && e.ok && !!e.basis.raw && e.basis.raw.p === H.win && e.basis.limits.some((x) => /bare simulation/.test(x)); };
   if (H && H.game === "draft" && H.gw === next && PRE.hash === PLAN.hash) {
@@ -446,7 +469,7 @@ bites("a head-to-head passed as a searched choice", () => prop17c(mutant("pipeli
   const same = (R) => { const A = R.entries, B = PRE.certainty && PRE.certainty.entries; if (!B) return false; const ids = Object.keys(B);
     return ids.length > 0 && ids.length === Object.keys(A).length && ids.every((k) => A[k] && A[k].ok === B[k].ok && A[k].p === B[k].p && A[k].pRaw === B[k].pRaw && A[k].sdModel === B[k].sdModel && JSON.stringify(A[k].basis.alt || null) === JSON.stringify(B[k].basis.alt || null)); };
   ok("17 data/pre.json's certainty entries are a fresh build's: p, pRaw, sdModel and the alternative, id for id (" + Object.keys((PRE.certainty && PRE.certainty.entries) || {}).length + " entries)", PRE.hash === PLAN.hash && same(fresh(C)));
-  bites("every class given the top-level standard error (seen against the block)", () => same(fresh(mutant("src/mc_certainty.js", "se = SK.seBeta0 + SK.seBetaSlope * h", "se = cal.seBeta0 + cal.seBetaSlope * h")))); }
+  bites("every class given the top-level standard error (seen against the block)", () => same(fresh(mutant("src/mc_certainty.js", "se = seAt(SK, h, cal.maxH)", "se = cal.seBeta0 + cal.seBetaSlope * h")))); }
 { const F = CALF, bad = [];
   ["searched", "given"].forEach((c) => { const k = F.constants.shrink && F.constants.shrink[c], d = F.shrink && F.shrink[c];
     if (!isObj(k) || !["beta0", "betaSlope", "betaFloor", "seBeta0", "seBetaSlope"].every((x) => typeof k[x] === "number" && isFinite(k[x]))) bad.push("constants.shrink." + c);
@@ -488,6 +511,19 @@ bites("a head-to-head passed as a searched choice", () => prop17c(mutant("pipeli
   const lvl = (A, B) => A.leagues.every((L, i) => B.leagues[i].held.firstCal.p <= L.held.firstCal.p && B.leagues[i].chips.firstCal.p <= L.chips.firstCal.p) && A.leagues.some((L, i) => B.leagues[i].held.firstCal.p < L.held.firstCal.p) && A.leagues.every((L) => L.held.firstCal.per4 >= 0);
   ok("18 a lower judgment of the plan's level lowers every league's calibrated chance (0.93 to 0.86: " + r0.leagues.map((L, i) => L.held.firstCal.p + "→" + lower.leagues[i].held.firstCal.p).join(", ") + ")", lvl(r0, lower));
   bites("the plan's level never applied", () => { const Dm = mutant("pipeline/december.cjs", "const lvl = myBank + f * (myMean - myBank);", "const lvl = myBank + 1 * (myMean - myBank);"); return lvl(run(Dm), run(Dm, { prior: { mean: 0.86, sd: 0.07, lo: 0.65, hi: 1.07 } })); });
+  // the range: lo and hi are the chance at the judgment's own 10th and 90th percentiles of level (mean + sd x the normal's
+  // 10th and 90th percentile, each held to the judgment's bounds), which, the chance rising with the level, are the chance's
+  // own 10th and 90th percentiles; each is recomputed here as the whole chance under a judgment fixed at that level
+  const PR = DEC.LEVEL_PRIOR, lv = (t) => Math.min(PR.hi, Math.max(PR.lo, PR.mean + PR.sd * DEC.invNorm(t))), L10 = lv(0.1), L90 = lv(0.9);
+  const at10 = run(DEC, { prior: { mean: L10, sd: 0, lo: L10, hi: L10 } }), at90 = run(DEC, { prior: { mean: L90, sd: 0, lo: L90, hi: L90 } });
+  const rangeOk = (R) => R.ok && R.leagues.length > 0 && R.leagues.every((L, i) => ["held", "chips"].every((v) => L[v].firstCal.lo === at10.leagues[i][v].firstCal.p && L[v].firstCal.hi === at90.leagues[i][v].firstCal.p && L[v].firstCal.lo <= L[v].firstCal.hi));
+  ok("18 firstCal's range is the chance at the judgment's 10th and 90th percentiles of level (" + L10.toFixed(4) + " and " + L90.toFixed(4) + "), recomputed here in every league held and with chips: " + r0.leagues.map((L) => L.held.firstCal.lo + "–" + L.held.firstCal.hi).join(", "), rangeOk(r0));
+  bites("the range read off the grid's mid-point quantiles (the 10.4th and 89.6th percentiles)", () => rangeOk(run(mutant("pipeline/december.cjs", "lo: r3(Math.min(a10, a90)), hi: r3(Math.max(a10, a90)),",
+    "lo: r3(ps.slice().sort((x, y) => x - y)[Math.round(0.1 * (ps.length - 1))]), hi: r3(ps.slice().sort((x, y) => x - y)[Math.round(0.9 * (ps.length - 1))]),"))));
+  // the note names the judgment and no figure for the plan's record that the script does not read
+  const noteOk = (R) => R.ok && R.leagues.every((L) => ["held", "chips"].every((v) => { const nt = L[v].firstCal.note; return /record so far, which is below its forecast/.test(nt) && !/about 0\.\d/.test(nt) && !/0\.8\d/.test(nt); }));
+  ok("18 firstCal's note says the plan's record is below its forecast without a literal figure for it", noteOk(r0));
+  bites("a literal record figure in the note", () => noteOk(run(mutant("pipeline/december.cjs", "between its record so far, which is below its forecast, and 1,", "between its record (about 0.86 of expected points) and 1,"))));
   // the block's own figures are a fresh run's: precompute folds exactly what decemberRace writes, raw beside calibrated
   const fresh = DEC.decemberRace(E, MC, PLAN, LIVE), pd = PRE.december;
   ok("18 data/pre.json's December block is a fresh run's, field for field (raw first and firstCal side by side, " + (pd && pd.leagues ? pd.leagues.length : 0) + " leagues)", PRE.hash === PLAN.hash && JSON.stringify(fresh) === JSON.stringify(pd));

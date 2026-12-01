@@ -117,14 +117,27 @@ function calOk(cal) { return isO(cal) && CAL_KEYS.every((k) => fin(cal[k])) && c
                  path, an armband, a claim)
      "given"     two sides nobody searched against each other (a Draft head-to-head between two rosters as they stand)
    No class named: the top-level figures (the searched fit, as every caller before the split used). A class named that
-   the constants do not carry is refused, never filled in from the other class. */
+   the constants do not carry is refused, never filled in from the other class.
+   A class may carry seLine, the week-jackknife SE of its fitted line at each horizon 0..maxH: the jackknife errors bend
+   upward with h, so a straight line through them runs under the measured SE one week ahead. Where seLine is there it is
+   the SE used (seAt); a seLine that is there but not maxH + 1 finite non-negative numbers refuses the class. */
 const SHRINK_KEYS = ["beta0", "betaSlope", "betaFloor", "seBeta0", "seBetaSlope"];
 function shrinkOf(cal, cls) {
   if (cls === undefined || cls === null) return { cls: null, beta0: cal.beta0, betaSlope: cal.betaSlope, betaFloor: cal.betaFloor, seBeta0: cal.seBeta0, seBetaSlope: cal.seBetaSlope };
   if (cls !== "searched" && cls !== "given") return null;
   const S = isO(cal.shrink) && isO(cal.shrink[cls]) ? cal.shrink[cls] : null;
   if (!S || !SHRINK_KEYS.every((k) => fin(S[k]))) return null;
-  return { cls, beta0: S.beta0, betaSlope: S.betaSlope, betaFloor: S.betaFloor, seBeta0: S.seBeta0, seBetaSlope: S.seBetaSlope };
+  const out = { cls, beta0: S.beta0, betaSlope: S.betaSlope, betaFloor: S.betaFloor, seBeta0: S.seBeta0, seBetaSlope: S.seBetaSlope };
+  if (S.seLine !== undefined) {
+    if (!Array.isArray(S.seLine) || !fin(cal.maxH) || S.seLine.length !== cal.maxH + 1 || !S.seLine.every((x) => fin(x) && x >= 0)) return null;
+    out.seLine = S.seLine.slice();
+  }
+  return out;
+}
+/* The SE of a class's edge shrink h weeks ahead: its seLine at min(h, maxH) where it carries one, else the straight line. */
+function seAt(SK, h, maxH) {
+  if (Array.isArray(SK.seLine) && fin(maxH)) { const i = Math.max(0, Math.min(Math.round(h), maxH)); if (fin(SK.seLine[i])) return SK.seLine[i]; }
+  return SK.seBeta0 + SK.seBetaSlope * h;
 }
 
 /* The model error the draws lack, for weeks = [{ h, w: {id: weight}, ep: {id: expected points}, nf: {id: fixtures},
@@ -139,7 +152,7 @@ function modelError(weeks, cal, cls) {
     let shift = 0, sbe = 0, V = 0, extrapolated = false; const per = {}, perTeam = {}, diff = new Set();
     for (const wk of weeks) {
       if (!isO(wk) || !isO(wk.w) || !fin(wk.h) || wk.h < 0) return { ok: false, why: "a week is not described" };
-      const h = wk.h, beta = Math.max(SK.betaFloor, SK.beta0 + SK.betaSlope * h), se = SK.seBeta0 + SK.seBetaSlope * h, W = h === 0 ? cal.W0 : cal.W1;
+      const h = wk.h, beta = Math.max(SK.betaFloor, SK.beta0 + SK.betaSlope * h), se = seAt(SK, h, cal.maxH), W = h === 0 ? cal.W0 : cal.W1;
       if (h > cal.maxH) extrapolated = true;
       const mbar = num(wk.mbar, 0), teamW = {}, teamNf = {}; let c = 0;
       for (const id of Object.keys(wk.w)) {
@@ -280,5 +293,5 @@ function fmtLine(entry) {
   } catch (e) { return ""; }
 }
 
-return { SCALE, WORDS, BASE_SEED, SEED_STEP, CAL_KEYS, phi, sideKey, weights, seedFor, simFamily, calOk, shrinkOf, modelError, compare, compareTotals, verbal, pct, pctDown, fmtLine };
+return { SCALE, WORDS, BASE_SEED, SEED_STEP, CAL_KEYS, phi, sideKey, weights, seedFor, simFamily, calOk, shrinkOf, seAt, modelError, compare, compareTotals, verbal, pct, pctDown, fmtLine };
 });
