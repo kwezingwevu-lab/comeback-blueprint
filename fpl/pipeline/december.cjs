@@ -31,16 +31,19 @@
    it, the one the app prints instead: every side's month deviations widened by the measured spread factor (constants.k in
    data/certainty_cal.json) and the plan's level f, which multiplies his simulated month (banked points apart), averaged
    over a stated judgment, f ~ Normal(0.93, 0.07) held to 0.72–1.14, read at LEVEL_GRID fixed quantiles (no random draw):
-   { p (the average), lo, hi (the 10th and 90th percentiles of the chance across that judgment), n (points of the
-   judgment), per4 (how many points of chance 4% of level moves, read at 0.91 and 0.95), k, prior, note }.
+   { p (the average over the grid), lo, hi (the chance at the judgment's own 10th and 90th percentiles of level, mean + sd x
+   the normal's 10th and 90th percentile, each held to the judgment's bounds: the chance rises with the level, so these are
+   the 10th and 90th percentiles of the chance itself), n (points of the judgment), per4 (how many points of chance 4% of
+   level moves, read at 0.91 and 0.95), k, prior, note }.
 
    node pipeline/december.cjs [--draws N]   (prints the race; pipeline/precompute.cjs calls decemberRace() for data/pre.json) */
 "use strict";
 const fs = require("fs"), path = require("path");
 const ROOT = path.resolve(__dirname, "..");
 const TRANSFER_PER_WEEK = 1.0, DRAWS = 3000, SEED = 20261201;
-/* The plan's level, a judgment (not a fit): between its record (about 0.86 of expected points over GW6–12, and 0.925 over
-   GW3–12) and 1 (the plan at face value), centred on 0.93 with SD 0.07, held to three SDs either side. */
+/* The plan's level, a judgment (not a fit): between its record so far, which is below its forecast, and 1 (the plan at
+   face value), centred on 0.93 with SD 0.07, held to three SDs either side. The record's own ratio is not read here, and
+   so is not printed: the note names the judgment, not a measurement. */
 const LEVEL_PRIOR = { mean: 0.93, sd: 0.07, lo: 0.72, hi: 1.14 }, LEVEL_GRID = 101;
 /* The inverse normal (Acklam), for the judgment's fixed quantiles. */
 function invNorm(p) {
@@ -145,11 +148,14 @@ function decemberRace(M, MC, PLAN, LIVE, opts) {
     const maxR = new Float64Array(n).fill(-Infinity), cntR = new Float64Array(n);
     inRace.forEach((e) => { const a = tot[kind][e], m = mean(a), sh = kind === "chips" ? info[e].shift : 0;
       for (let i = 0; i < n; i++) { const v = m + KR * (a[i] - m) + sh; if (v > maxR[i]) { maxR[i] = v; cntR[i] = 1; } else if (v === maxR[i]) cntR[i]++; } });
-    const ps = grid.map((f) => firstAt(f, maxR, cntR, K)), avg = ps.reduce((a, x) => a + x, 0) / ps.length, srt = ps.slice().sort((a, b) => a - b);
-    const q = (t) => srt[Math.min(srt.length - 1, Math.max(0, Math.round(t * (srt.length - 1))))];
+    const ps = grid.map((f) => firstAt(f, maxR, cntR, K)), avg = ps.reduce((a, x) => a + x, 0) / ps.length;
+    // the range: the chance at the judgment's 10th and 90th percentiles of level (the chance is monotone in the level, so
+    // these are the chance's own percentiles), not read off the grid's mid-point quantiles
+    const lvAt = (t) => Math.min(PRIOR.hi, Math.max(PRIOR.lo, PRIOR.mean + PRIOR.sd * invNorm(t)));
+    const a10 = firstAt(lvAt(0.1), maxR, cntR, K), a90 = firstAt(lvAt(0.9), maxR, cntR, K);
     const per4 = Math.round((firstAt(0.95, maxR, cntR, K) - firstAt(0.91, maxR, cntR, K)) * 100);
-    return { p: r3(avg), lo: r3(q(0.1)), hi: r3(q(0.9)), n: grid.length, per4, k: K, prior: { mean: PRIOR.mean, sd: PRIOR.sd, lo: PRIOR.lo, hi: PRIOR.hi },
-      note: "The plan's level is a judgment, not a fit: between its record (about 0.86 of expected points) and 1, taken as " + PRIOR.mean + " give or take " + PRIOR.sd + ", with every side's spread widened by " + K + "; every 4% of level moves this chance about " + Math.abs(per4) + " points." };
+    return { p: r3(avg), lo: r3(Math.min(a10, a90)), hi: r3(Math.max(a10, a90)), n: grid.length, per4, k: K, prior: { mean: PRIOR.mean, sd: PRIOR.sd, lo: PRIOR.lo, hi: PRIOR.hi },
+      note: "The plan's level is a judgment, not a fit: between its record so far, which is below its forecast, and 1, taken as " + PRIOR.mean + " give or take " + PRIOR.sd + ", with every side's spread widened by " + K + "; every 4% of level moves this chance about " + Math.abs(per4) + " points." };
   };
   const myWeek = {}; gws.forEach((g) => { const w = weeks.find((x) => x.gw === g); myWeek[g] = w ? w.epNet : null; });
   const leagues = (LIVE.leagues || []).map((L) => {

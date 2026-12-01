@@ -427,24 +427,28 @@ function rangeRow(id, label, sets, Wn, rows, maps, o) {
 }
 
 /* Top-rated elevens: the plain ranges and what the two widenings above (the best-of-fifteen spread factor, the random elevens'
-   conformal quantiles) would do to them. No map is fitted or offered here: the row says whether the plain ranges hold. */
+   conformal quantiles) would do to them. No map is fitted or offered here: the row says whether the plain ranges hold,
+   gives the centre (actual / simulated) with its interval over all of them, and the same ratio on the top-EP elevens alone
+   with their count, which are too few to say anything (stored as maps[id].params.topEpLevel). */
 function topRow(id, sets, rows, maps, o, kBest, confRandom) {
   const W = sets.length, n = sets.reduce((a, s) => a + s.length, 0);
   if (W < 2 || !n) { unscored(o.skipped, id, "Team score ranges: top-rated elevens", "the simulation could not be rebuilt for enough weeks"); return; }
   const closed = (lo, hi, y) => (y >= lo - 1e-9 && y <= hi + 1e-9 ? 1 : 0);
   const split = (t, a) => { const lo = (1 - a) / 2, hi = (1 + a) / 2; if (t.pe > t.pl) return Math.max(0, Math.min(t.pe, hi) - Math.max(t.pl, lo)) / (t.pe - t.pl); return t.pl >= lo && t.pl <= hi ? 1 : 0; };
-  const per = sets.map((S) => { const v = new Float64Array(12); S.forEach((t) => { v[0]++; v[10] += t.y; v[11] += t.m; LEVELS.forEach((L, j) => { v[1 + j] += split(t, L.a);
+  const per = sets.map((S) => { const v = new Float64Array(14); S.forEach((t) => { v[0]++; v[10] += t.y; v[11] += t.m; if (t.kind === "top-ep") { v[12] += t.y; v[13] += t.m; } LEVELS.forEach((L, j) => { v[1 + j] += split(t, L.a);
     if (kBest) v[4 + j] += closed(t.m + kBest * (t.q[L.lo] - t.m), t.m + kBest * (t.q[L.hi] - t.m), t.y);
     if (confRandom) v[7 + j] += closed(t.m + t.sd * confRandom[j][0], t.m + t.sd * confRandom[j][1], t.y); }); }); return v; });
-  const tot = new Float64Array(12); per.forEach((v) => { for (let j = 0; j < 12; j++) tot[j] += v[j]; });
+  const tot = new Float64Array(14); per.forEach((v) => { for (let j = 0; j < 14; j++) tot[j] += v[j]; });
   const cov = (off) => LEVELS.map((L, j) => tot[off + j] / tot[0]), trip = (c) => c.map((x) => pc(x)).join(" / ");
   const raw = bootstrap(per, (s) => s[2] / s[0]), level = bootstrap(per, (s) => s[10] / s[11]);
-  const nTop = sets.reduce((a, s) => a + s.filter((t) => t.kind === "top-ep").length, 0);
+  const nTop = sets.reduce((a, s) => a + s.filter((t) => t.kind === "top-ep").length, 0), topLv = tot[13] > 0 ? tot[12] / tot[13] : null;
   rows.push(rowOf(id, "both", "Team score ranges: top-rated elevens (the top-EP eleven and best elevens of half the pool)", "share of actual scores inside the central 80% range (a tie at the edge split by the simulated mass)", 0.8, raw, null, { weeks: W, obs: n }, "identity", verdictOf(0.8, raw, null),
-    "Inside the central 50 / 80 / 90% ranges as simulated: " + trip(cov(1)) + "; widened by the spread factor " + trip(cov(4)) + ", conformal " + trip(cov(7)) + ". No map: the open error for these elevens is the centre (actual / simulated " + f3(level.v) + "), not the width."));
+    "Inside the central 50 / 80 / 90% ranges as simulated: " + trip(cov(1)) + "; widened by the spread factor " + trip(cov(4)) + ", conformal " + trip(cov(7)) + ". No map: the plain ranges " + (inside(0.8, raw) ? "hold" : "miss their 80%") +
+    ". The centre (actual / simulated) over all " + n + " elevens is " + ivs(level) + (inside(1, level) ? ", on target" : level.v < 1 ? ", low" : ", high") + "; on the " + nTop + " top-EP elevens alone it is " + f3(topLv) + ", too few to say."));
   maps[id] = { method: "identity", params: { coverage: { identity: Object.fromEntries(LEVELS.map((L, j) => [String(Math.round(L.a * 100)), rd(cov(1)[j])])),
       spread: kBest ? Object.fromEntries(LEVELS.map((L, j) => [String(Math.round(L.a * 100)), rd(cov(4)[j])])) : null, conformal: confRandom ? Object.fromEntries(LEVELS.map((L, j) => [String(Math.round(L.a * 100)), rd(cov(7)[j])])) : null },
       widenedBy: { spreadK: kBest ? rd(kBest) : null, from: "range-best's spread factor and range-random's conformal quantiles, fitted on other elevens" }, level: iv(level), topEp: nTop, halfPool: n - nTop,
+      topEpLevel: { v: topLv === null ? null : rd(topLv), n: nTop, say: "too few to say", what: "actual / simulated on the top-EP elevens alone, one a week" },
       scope: "the plan's own eleven, a wildcard eleven and any top-rated eleven: do not widen their ranges with range-random or range-best", applied: false },
     fittedOn: { weeks: W, obs: n } };
 }

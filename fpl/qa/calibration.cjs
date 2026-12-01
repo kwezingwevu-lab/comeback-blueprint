@@ -500,9 +500,11 @@ if (F && block && kit) {
       const at = (id, hs) => byId[id + "|" + (hs || pre.hash)];
       const due = filled.rows.filter((r) => r.resolveGw <= g), notDue = filled.rows.filter((r) => r.resolveGw > g);
       const S = LED.summarise(filled, done);
-      // one row per match (event) per publish in each series (the row's kind), recounted here: the unconditional row first, the latest
-      // republish of it; the raw win chance and the certainty entry for one match are two series, each scored
-      const pick = {}; filled.rows.filter((r) => r.outcome != null && Number.isFinite(r.p)).forEach((r) => { const k = r.game + "|" + (r.event || r.id) + "|" + r.hash + "|" + r.kind, pr = r.cond ? 2 : 1;
+      // one row per match (event) in each series (the row's kind) and horizon, recounted here: the unconditional row first, the
+      // latest of them whatever input hash it was published under; the raw win chance and the certainty entry for one match are
+      // two series, each scored. Restated (E-193) when a refresh under a second hash before the deadline stopped counting twice
+      // (E-229's open finding): the recount keyed on the hash was the defect's own rule.
+      const pick = {}; filled.rows.filter((r) => r.outcome != null && Number.isFinite(r.p)).forEach((r) => { const k = r.game + "|" + (r.event || r.id) + "|" + r.kind + "|" + (r.resolveGw - LED.madeOf(r, done)), pr = r.cond ? 2 : 1;
         if (pr < 2 && (!pick[k] || pr < pick[k].pr || (pr === pick[k].pr && String(r.at) > String(pick[k].r.at)))) pick[k] = { pr, r }; });
       const brierOf = (g) => { const L = Object.values(pick).filter((x) => x.r.game === g).map((x) => x.r); return L.length ? L.reduce((s, r) => s + (r.p - r.outcome) * (r.p - r.outcome), 0) / L.length : null; };
       const mineD = brierOf("draft"), mineC = brierOf("classic"), P2 = filled.rows.filter((r) => r.outcome != null && Number.isFinite(r.p)), pooled = P2.reduce((s, r) => s + (r.p - r.outcome) * (r.p - r.outcome), 0) / P2.length;
@@ -512,7 +514,7 @@ if (F && block && kit) {
         due.every((r) => r.outcome != null && r.scoredAt === done.asOf) && notDue.every((r) => r.outcome === null) && S.resolved === due.length,
         JSON.stringify(S));
       const nD = Object.values(pick).filter((x) => x.r.game === "draft").length;
-      ok("(j) one row per match per publish in each series is scored: " + P2.filter((r) => r.game === "draft").length + " settled Draft chances on " + nD + " matches-and-publishes give " + S.byGame.draft.chances + " scored; Draft Brier " + (S.byGame.draft.brier) + " and Classic " + S.byGame.classic.brier +
+      ok("(j) one row per match in each series and horizon is scored, whatever hash it was published under: " + P2.filter((r) => r.game === "draft").length + " settled Draft chances on " + nD + " match-series give " + S.byGame.draft.chances + " scored; Draft Brier " + (S.byGame.draft.brier) + " and Classic " + S.byGame.classic.brier +
         " recounted here; with both games settled the top-level Brier is null and the note keeps them apart (pooled, every row once, it would read " + pooled.toFixed(4) + ")",
         S.byGame.draft.chances === nD && Math.abs(S.byGame.draft.brier - mineD) < 1e-6 && Math.abs(S.byGame.classic.brier - mineC) < 1e-6 && S.brier === null && S.logLoss === null && /never pooled/.test(S.note) && S.note.length <= 400 &&
         Math.abs(pooled - mineD) > 1e-6, JSON.stringify(S.byGame));
@@ -617,7 +619,46 @@ if (F && block && kit) {
         const lastAt = two.map((r) => r.at).sort().pop(), want = two.find((r) => r.at === lastAt).resolve.type === "sides" ? 0.5 : 0;
         ok("(k) of two rows for one event under one hash the later is scored (" + two.map((r) => r.at.slice(11, 19) + " " + r.resolve.type).join(" then ") + ": scored " + latestOut(LED) + ")", want === 0.5 && latestOut(LED) === 0.5);
         let lm = null; try { lm = mutLed("return x > y ? -1 : x < y ? 1 : 0; };", "return x > y ? 1 : x < y ? -1 : 0; };", "latest"); } catch (e) { lm = null; }
-        ok("(k) mutation: a copy that scores the earliest republish is caught", !!lm && latestOut(lm) !== 0.5); }
+        ok("(k) mutation: a copy that scores the earliest republish is caught", !!lm && latestOut(lm) !== 0.5);
+        // the rule, restated for a refresh before the deadline: one event, one series, one horizon is scored once whatever input
+        // hash each row was published under, and the row kept is the latest; a row made a week earlier for the same event is
+        // another horizon and is scored in its own line. Built here: the same armband event under two hashes at two times
+        // (the earlier settling on the two players, 0 on a week the captain misses; the later on the two sides, 0.5), and a
+        // third under a third hash made one gameweek earlier.
+        const hashed = (() => { const a1 = clone(ar), a2 = clone(ar), a0 = clone(ar);
+          a1.hash = "hash-one"; a1.at = "2026-12-01T09:00:00Z"; a1.resolve = { type: "players", gw: w0.gw, a: w0.cap, b: w0.vice };
+          a2.hash = "hash-two"; a2.at = "2026-12-01T15:00:00Z";
+          a0.hash = "hash-zero"; a0.at = "2026-11-24T09:00:00Z"; a0.made = a1.made - 1; return [a1, a2, a0]; })();
+        const twoHash = (M) => { const L = M.fill({ v: 1, rows: clone(hashed) }, capOut), S2 = M.scoredRows(L.rows, capOut), h = (r) => r.resolveGw - r.made;
+          const same = S2.out.filter((r) => h(r) === h(hashed[0])), early = S2.out.filter((r) => h(r) === h(hashed[2]));
+          return S2.out.length === 2 && same.length === 1 && same[0].hash === "hash-two" && same[0].outcome === 0.5 && early.length === 1 && S2.counter.length === 1 && S2.counter[0].hash === "hash-one" &&
+            M.summarise(L, capOut).scored === 2; };
+        ok("(k) one event refreshed under two input hashes before its deadline is scored once, the later row's outcome (" + hashed.slice(0, 2).map((r) => r.hash + " " + r.at.slice(11, 16) + " " + r.resolve.type).join(" then ") +
+          "), the earlier counted as a repeat; the same event made a week earlier is its own horizon and scored apart", twoHash(LED));
+        let hm = null; try { hm = mutLed('const k = (r.event || r.id) + "|" + (r.kind || "") + "|"', 'const k = (r.event || r.id) + "|" + r.hash + "|" + (r.kind || "") + "|"', "hashkey"); } catch (e) { hm = null; }
+        ok("(k) mutation: a copy that puts the input hash back in the key scores the one event twice and is caught", !!hm && !twoHash(hm));
+        let hz = null; try { hz = mutLed('+ "|" + (m === null ? "?" : r.resolveGw - m) + "|" + (Number.isFinite(r.p) ? "p" : "r")', '+ "|" + (Number.isFinite(r.p) ? "p" : "r")', "horizonkey"); } catch (e) { hz = null; }
+        ok("(k) mutation: a copy that drops the horizon from the key merges the two horizons and is caught", !!hz && !twoHash(hz));
+        // the lock, checked: a third row for the same event and horizon published half an hour after that gameweek's deadline
+        // (a republish after the lock on a block not pulled again) is the latest, and is still not the row scored
+        const evDl = ((capOut.gw && capOut.gw.events) || []).find((e) => e && e.id === hashed[0].made), dlMs = evDl && evDl.dl ? Date.parse(evDl.dl) : NaN;
+        const lateSet = (() => { const a3 = clone(hashed[1]); a3.hash = "hash-late"; a3.at = Number.isFinite(dlMs) ? new Date(dlMs + 30 * 60000).toISOString() : ""; a3.resolve = { type: "players", gw: w0.gw, a: w0.cap, b: w0.vice }; return [clone(hashed[0]), clone(hashed[1]), a3]; })();
+        const lateRule = (M) => { const L = M.fill({ v: 1, rows: clone(lateSet) }, capOut), S2 = M.scoredRows(L.rows, capOut);
+          return S2.out.length === 1 && S2.out[0].hash === "hash-two" && S2.out[0].outcome === 0.5 && S2.counter.length === 2 && S2.counter.some((r) => r.hash === "hash-late") && M.summarise(L, capOut).scored === 1; };
+        ok("(k) a row published after its gameweek's deadline is counted and never scored: the last row before the lock stands (deadline " + (evDl ? evDl.dl : "not in the block") + ", late row " + lateSet[2].at.slice(11, 16) + ")",
+          Number.isFinite(dlMs) && Date.parse(hashed[1].at) < dlMs && lateRule(LED) && typeof LED.lateRow === "function" && LED.lateRow(lateSet[2], capOut) === true && LED.lateRow(lateSet[1], capOut) === false && LED.lateRow(lateSet[2], undefined) === false);
+        let lk = null; try { lk = mutLed("const best = list.filter((r) => !lateRow(r, D)).sort(", "const best = list.slice().sort(", "latelock"); } catch (e) { lk = null; }
+        ok("(k) mutation: a copy that lets a row published after the lock be the one scored is caught", !!lk && !lateRule(lk)); }
+
+      // (k2b) the armband row is logged only when the entry names the plan week's captain as a and its vice as b; either one
+      // not the plan's and it is not logged, with the reason
+      { const armId = "c-armband-" + w0.gw, withAB = (a, b) => { const p2 = clone(pre); if (a !== null) p2.certainty.entries[armId].a = a; if (b !== null) p2.certainty.entries[armId].b = b; return p2; };
+        const armRule = (M) => { const run = (p2) => M.rowsFrom(p2, ctx), base0 = run(pre), noV = run(withAB(null, "Nobody-of-the-plan captain")), noC = run(withAB("Nobody-of-the-plan captain", null));
+          const skippedFor = (r) => r.skipped.some((x) => x === armId + " (its captain is not the plan's)"), hasRow = (r) => r.rows.some((x) => x.id === "cert:" + armId);
+          return hasRow(base0) && !skippedFor(base0) && !hasRow(noV) && skippedFor(noV) && !hasRow(noC) && skippedFor(noC); };
+        ok("(k) the armband row is logged only when the entry names the plan week's captain (a) and vice (b); an entry whose vice is not the plan's is not logged, with the reason, as one whose captain is not", armRule(LED));
+        let vm2 = null; try { vm2 = mutLed(" || String(e.b).indexOf(P[w.vice].n) < 0", "", "vice"); } catch (e) { vm2 = null; }
+        ok("(k) mutation: a copy that checks the captain and not the vice logs the row and is caught", !!vm2 && !armRule(vm2)); }
 
       // (k3) December: raw and calibrated first-place chances, rivals held and with their chips, logged to wait for the month's table
       const DEC = pre.december, dec = rows0.filter((r) => /^december-first:/.test(r.kind));
@@ -666,6 +707,23 @@ if (F && block && kit) {
       const small2 = { root: ROOT, weeks: W.slice(-4).map((w) => w.k), nsim: 300, nrand: 20, nbest: 10, nhalf: 10, keep: true };
       const tr = tm && tm.build(small2), ttop = tr && tr.rows.find((r) => r.id === "range-top");
       ok("(k) mutation: a copy that reports the widened ranges as the plain ones for top-rated elevens is caught by the recount", !!ttop && Math.abs(recount(tr._debug.weeks) - ttop.raw.v) > 1e-3);
+      // the note says what its own figures say: the plain ranges hold exactly when 80% is inside the row's interval; the centre
+      // over all the elevens with its interval ("on target" exactly when 1 is inside it, and then no "open error" named); the
+      // ratio on the top-EP elevens alone, recounted here, with their count and "too few to say", stored in the map
+      const f3q = (x) => (Math.round(x * 1000) / 1000).toFixed(3);
+      const topNoteOk = (row, mp, Wk) => { if (!row || !mp) return false; const lv = mp.params.level, te = mp.params.topEpLevel, hold = row.raw.lo <= 0.8 && 0.8 <= row.raw.hi, on = lv.lo <= 1 && 1 <= lv.hi;
+        let y = 0, m = 0, k = 0; Wk.forEach((wk) => ((wk.sim && wk.sim.top) || []).forEach((t) => { if (t.kind === "top-ep") { y += t.y; m += t.m; k++; } }));
+        return row.note.indexOf("No map: the plain ranges " + (hold ? "hold" : "miss their 80%")) >= 0 && row.note.indexOf(f3q(lv.v) + " (" + f3q(lv.lo) + " to " + f3q(lv.hi) + ")") >= 0 &&
+          (on ? /on target/.test(row.note) && !/open error/.test(row.note) : !/on target/.test(row.note)) && !!te && te.n === k && k === mp.params.topEp && m > 0 && Math.abs(te.v - y / m) < 6e-5 && te.say === "too few to say" &&
+          row.note.indexOf("on the " + k + " top-EP elevens alone it is " + f3q(y / m) + ", too few to say") >= 0 && row.note.length <= 400; };
+      ok("(k) range-top's note says whether the plain ranges hold by its own interval (" + (top && top.raw.lo) + " to " + (top && top.raw.hi) + "), gives the centre " + (R.maps["range-top"] && JSON.stringify(R.maps["range-top"].params.level)) + " over all the elevens and, recounted here, " +
+        (R.maps["range-top"] && R.maps["range-top"].params.topEpLevel ? R.maps["range-top"].params.topEpLevel.v + " on the " + R.maps["range-top"].params.topEpLevel.n + " top-EP elevens alone (too few to say)" : "no top-EP ratio") + "; the limits keep the plan's own sides' sentence",
+        topNoteOk(top, R.maps["range-top"], W) && R.limits.some((l) => /their open error is the centre, which runs low for the plan's sides/.test(l)));
+      [["the old note, naming the centre as the open error beside a centre on target", '". No map: the plain ranges " + (inside(0.8, raw) ? "hold" : "miss their 80%") +', '". No map: the open error for these elevens is the centre, not the width" +', "topnote"],
+        ["the top-EP ratio taken over every eleven", 'if (t.kind === "top-ep") { v[12] += t.y; v[13] += t.m; }', "v[12] += t.y; v[13] += t.m;", "topall"]].forEach(([name, from, to, tag]) => {
+        let mm = null; try { const src = fs.readFileSync(CALP, "utf8"); if (src.split(from).length !== 2) throw new Error("anchor");
+          const f = path.join(tmp2, "calibration_" + tag + ".cjs"); fs.writeFileSync(f, src.split(from).join(to)); const mr = require(f).build(small2); mm = topNoteOk(mr.rows.find((r) => r.id === "range-top"), mr.maps["range-top"], mr._debug.weeks); } catch (e) { mm = null; }
+        ok("(k) mutation: " + name + " is caught", mm === false); });
       const scoped = ["range-random", "range-best"].every((i) => /^Unselected and lightly optimised elevens only/.test(R.rows.find((r) => r.id === i).note) && /not the plan's own eleven/.test(R.maps[i].params.scope));
       const lim = R.limits.some((l) => /^Do not apply these ranges to the plan's own eleven or a wildcard eleven/.test(l)) && R.limits.some((l) => /land odds have shown no skill on 16 lodged claims/.test(l));
       ok("(k) the two range rows are scoped to unselected and lightly optimised elevens, and the limits say not to widen the plan's own or a wildcard eleven and that land odds have shown no skill", scoped && lim);
