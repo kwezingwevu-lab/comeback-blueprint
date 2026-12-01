@@ -1,5 +1,5 @@
 {
- "at": "2026-12-01T10:46:11.580Z",
+ "at": "2026-12-01T11:22:07.631Z",
  "hash": "ba0c3bec2d496d1a",
  "claims": {
   "game": "draft",
@@ -7009,7 +7009,7 @@
       "2 of the 22 starters are outside the top 14/44/44/22 by rating (keepers, defenders, midfielders, forwards) each week, the pool the given class was fitted on; on every player rated 2.5+ the same fit credits the edge at 0.702.",
       "Two given sides (nobody searched one against the other): each point of rated edge is credited at 0.3 (SE 0.485) 7 weeks out, the given class's fit; the searched class's is 0.289, and the record cannot tell the two apart.",
       "Horizons of four to six weeks rest on three, two and one origins of the record.",
-      "GW20 onward is further ahead than anything measured; the slope is held at its floor (0.289) and its standard error at the last horizon measured (0.485).",
+      "GW20 onward is further ahead than anything measured; the slope is held at its floor (0.3) and its standard error at the last horizon measured (0.485).",
       "An outside walk-forward on whole elevens credits each point of edge at 0.89 (0.58–1.18) one week ahead; with it this chance is about 52% (52–57%). This record's 7 weeks cannot separate that from the figure used here."
      ],
      "shrink": {

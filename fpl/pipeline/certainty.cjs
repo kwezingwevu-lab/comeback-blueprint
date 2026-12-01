@@ -191,7 +191,7 @@ function build(opts) {
         (other ? (function () { const bo = Math.max(other.betaFloor, other.beta0 + other.betaSlope * h0), so = C.seAt(other, h0, K.maxH);
           return "; the " + (meta.shrink === "given" ? "searched" : "given") + " class's is " + r3(bo) + (Math.abs(bAt - bo) < 2 * Math.max(seAt, so) ? ", and the record cannot tell the two apart" : ", a difference beyond two SEs"); })() : "") + ".");
       if (hs.some((h) => h >= 4)) limits.push("Horizons of four to six weeks rest on three, two and one origins of the record.");
-      if (hs.some((h) => h > K.maxH)) limits.push("GW" + (next + K.maxH + 1) + " onward is further ahead than anything measured; the slope is held at its floor (" + K.betaFloor + ") and its standard error at the last horizon measured (" + C.seAt(SK, K.maxH, K.maxH) + ").");
+      { const hz = horizonLimit(C, K, SK, next, hs); if (hz) limits.push(hz); }
       if (n < nBase) limits.push("Drawn " + n + " times, not " + nBase + ": the stage ran past its time.");
       if (redrawn) limits.push("Drawn " + n + " times, not " + nBase + ": at " + nBase + " the chance sat within sampling error of a line its wording turns on.");
       const still = nearLines(r);
@@ -404,7 +404,15 @@ function build(opts) {
   return finish();
 }
 
-module.exports = { build, c1Arm, LIMITS, N_DRAWS };
+/* The limit an entry carries when one of its weeks is further ahead than the longest horizon measured: the slope is held at
+   the floor of the entry's own class and the standard error at that class's last measured horizon (1 Dec 2026: a
+   head-to-head, the given class, printed the searched class's floor, and no check read the sentence). Null when every
+   week is inside the horizon. */
+function horizonLimit(C, K, SK, next, hs) {
+  if (!C || !K || !SK || !Array.isArray(hs) || !hs.some((h) => h > K.maxH)) return null;
+  return "GW" + (next + K.maxH + 1) + " onward is further ahead than anything measured; the slope is held at its floor (" + SK.betaFloor + ") and its standard error at the last horizon measured (" + C.seAt(SK, K.maxH, K.maxH) + ").";
+}
+module.exports = { build, c1Arm, LIMITS, N_DRAWS, horizonLimit };
 
 if (require.main === module) {
   const args = process.argv.slice(2), at = (k) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : null; };

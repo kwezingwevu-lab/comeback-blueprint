@@ -311,7 +311,8 @@ function figures(P, G) {
 /* The gameweek a row was logged for: its own `made`, else the first deadline after its time on the block's calendar. */
 function madeOf(r, D) {
   if (Number.isFinite(r.made)) return r.made;
-  const ev = ((D && D.gw && D.gw.events) || []).filter((e) => e && e.dl && r.at && e.dl > r.at).sort((a, b) => a.id - b.id);
+  // as times, not strings: a deadline is written without milliseconds and a row's time with them, or with an offset
+  const ev = ((D && D.gw && D.gw.events) || []).filter((e) => e && e.dl && r.at && Date.parse(e.dl) > Date.parse(r.at)).sort((a, b) => a.id - b.id);
   return ev.length ? ev[0].id : null;
 }
 /* The reference a series is scored against: the row's stored ref, else a coin for a pair of options or a match, a flat three
@@ -341,7 +342,7 @@ function seriesOf(rows, scored, D, minWeeks) {
     const out = { series: x.series, game: x.game, horizon: x.horizon, logged: x.logged, voided: x.voided, scored: R.length, weeks,
       brier: null, se: null, reference: null, refBrier: null, brierRaw: null, nRaw: 0, coverage80: null, say: "too few to say" };
     { const A = x.all.filter((r) => Number.isFinite(r.p)); if (A.length) { const refs = A.map((r) => refOf(r, D)); out.reference = refs.every((q) => q === refs[0]) ? refs[0] : "per row"; } }
-    if (!enough) { if (!R.length) out.say = "nothing settled yet"; return out; }
+    if (!enough) { if (!R.length) out.say = x.all.some((r) => r.outcome != null) ? "none scored" : "nothing settled yet"; return out; }
     if (P.length) {
       out.brier = rd(brierOf(P, "p")); out.se = rd(jackknife(P, (L) => brierOf(L, "p")));
       const withRef = P.filter((r) => refOf(r, D) !== null); if (withRef.length === P.length) out.refBrier = rd(P.reduce((a, r) => { const q = refOf(r, D); return a + (q - r.outcome) * (q - r.outcome); }, 0) / P.length);
@@ -362,9 +363,11 @@ function summarise(L, D, opts) {
   const waiting = rows.filter((r) => r.outcome == null && !r.void && !(r.resolveGw <= done)), lapsed = rows.filter((r) => r.outcome == null && !r.void && r.resolveGw <= done);
   const next = waiting.length ? Math.min.apply(null, waiting.map((r) => r.resolveGw)) : null, first = rows.length ? rows.map((r) => r.at).filter(Boolean).sort()[0] : null;
   const series = seriesOf(rows, S.out, D, minWeeks), withScore = series.filter((x) => x.brier !== null || x.coverage80 !== null), scoredSeries = series.filter((x) => x.scored > 0);
+  // rows left out of the score, by reason: published after the lock, or a repeat or a roster not fielded
+  const nLate = S.counter.filter((r) => lateRow(r, D)).length, nRep = S.counter.length - nLate;
   const note = !rows.length ? "Nothing is logged yet." :
     rows.length + " forecasts logged" + (first ? " since " + first.slice(0, 10) : "") + " in " + series.length + " series; " + res.length + " settled, " + S.out.length + " scored (one per event in each series and horizon)" +
-    (voids.length ? ", " + voids.length + " void (a claim not lodged as published)" : "") + (S.counter.length ? ", " + S.counter.length + " not scored as a repeat or a roster not fielded" : "") +
+    (voids.length ? ", " + voids.length + " void (a claim not lodged as published)" : "") + (nRep ? ", " + nRep + " not scored as a repeat or a roster not fielded" : "") + (nLate ? ", " + nLate + " published after the deadline and never scored" : "") +
     (waiting.length ? "; " + waiting.length + " waiting, the first at GW" + next : "") + (lapsed.length ? "; " + lapsed.length + " past their week that the block cannot settle" : "") + "." +
     (!S.out.length ? " Nothing has been scored yet." : withScore.length ? " " + withScore.length + " of " + scoredSeries.length + " series rest on " + minWeeks + "+ gameweeks and carry a score against their reference; the rest are too few to say." :
       " No series rests on " + minWeeks + " resolved gameweeks yet, so every one is too few to say.") + " Classic and Draft are never pooled.";

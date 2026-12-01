@@ -548,6 +548,20 @@ else
   fi
 fi
 
+# I14b · the shipped bundle was built in the main tree: no module path in it leaves the tree.
+# On 1 Dec 2026 a bundle built in a worktree through a symlinked node_modules carried 378 comment lines
+# naming ../../../../fpl/node_modules/... and was 20 KB larger than the same source built in place;
+# nothing held it. esbuild names each bundled module in a comment line, relative to the build's cwd.
+if [ -f "$DIST" ]; then
+  out_paths="$(grep -c '^[[:space:]]*// \.\./.*node_modules/' "$DIST" || true)"
+  in_paths="$(grep -c '^[[:space:]]*// node_modules/' "$DIST" || true)"
+  if [ "$out_paths" = "0" ] && [ "$in_paths" -gt 0 ]; then
+    ok "dist-bundle-built-in-the-main-tree" "$in_paths module paths in $DIST, none leaves the tree"
+  else
+    bad "dist-bundle-built-in-the-main-tree" "$out_paths module paths in $DIST start with ../ and $in_paths with node_modules/ (a bundle built through a symlinked node_modules: rebuild with node build.cjs in the main checkout)"
+  fi
+fi
+
 # I15 · the draft-league block is in the shipped snapshot and carries exactly the league the manager supplied in
 # state/kwezi.json: none while he has supplied none (every league field empty), his once he has (the league present
 # and his own entry found in it by the entry id he supplied). Never an invented one (E-125: this used to require

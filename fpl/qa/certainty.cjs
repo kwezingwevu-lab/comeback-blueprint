@@ -56,22 +56,28 @@ const safe = (f) => { try { return f(); } catch (e) { return { threw: String(e &
 
 /* A copy of a source with one exact replacement, loaded as a module of its own (the original is untouched). */
 function mutant(rel, from, to) {
-  const file = path.join(ROOT, rel), src = fs.readFileSync(file, "utf8");
+  const file = path.join(ROOT, rel), why = (e) => String(e && e.message || e).split("\n")[0].slice(0, 90); let src;
+  try { src = fs.readFileSync(file, "utf8"); } catch (e) { throw new Error("mutation not applied: " + rel + " could not be read (" + why(e) + ")"); }
   if (src.split(from).length !== 2) throw new Error("mutation anchor not found exactly once in " + rel + ": " + from.slice(0, 60));
   const m = new Module(file + ".mutant", null); m.filename = file; m.paths = Module._nodeModulePaths(path.dirname(file));
-  m._compile(src.replace(from, to), file); return m.exports;
+  try { m._compile(src.replace(from, to), file); } catch (e) { throw new Error("mutation not applied: the mutated " + rel + " did not load (" + why(e) + ")"); }
+  return m.exports;
 }
-/* A mutation counts only if it was applied: a mutant whose anchor is not in the source throws before anything is tested,
-   and that is a failure of the check, never a bite (found 1 Dec 2026: an anchor that had moved still printed PASS). A
-   mutated source that throws while the property runs has gone red and does count. */
-const biteVerdict = (run) => { try { return { r: run(), miss: "" }; } catch (e) { const m = String(e && e.message || e); return /^mutation anchor not found/.test(m) ? { r: null, miss: m } : { r: false, miss: "" }; } };
+/* A mutation counts only if it was applied: a mutant whose anchor is not in the source, whose file cannot be read or whose
+   mutated source does not load throws before anything is tested, and that is a failure of the check, never a bite (found
+   1 Dec 2026: an anchor that had moved still printed PASS, and so did a file that was not there and a replacement that
+   did not compile). A mutated source that throws while the property runs has gone red and does count. */
+const biteVerdict = (run) => { try { return { r: run(), miss: "" }; } catch (e) { const m = String(e && e.message || e); return /^mutation (anchor not found|not applied)/.test(m) ? { r: null, miss: m } : { r: false, miss: "" }; } };
 const bites = (name, run) => { const v = biteVerdict(run);
   ok("mutation bites: " + name, v.r === false, v.r === false ? "the property goes red" : v.miss ? "never applied: " + v.miss : "the mutated source still passes"); };
 // the harness held to its own rule: a missing anchor is not a bite; a property that goes red is; one that still passes is not
 { const gone = biteVerdict(() => { mutant("src/mc_certainty.js", "an anchor that is not in the source, 1 Dec 2026", "x"); return false; });
+  const unread = biteVerdict(() => { mutant("src/mc_certainty_not_there.js", "x", "y"); return false; });
+  const broken = biteVerdict(() => { mutant("src/mc_certainty.js", "Math.min(Math.round(h), maxH)", "Math.min(Math.round(h), maxH"); return false; });
   const red = biteVerdict(() => false), crash = biteVerdict(() => { throw new Error("the mutated property threw"); }), still = biteVerdict(() => true);
-  ok("the mutation harness: a mutant whose anchor is missing reads as never applied, not as a bite; a red property and a crash inside it read as bites; a property that still passes does not",
-    gone.r === null && /^mutation anchor not found exactly once/.test(gone.miss) && red.r === false && crash.r === false && still.r === true, gone.miss.slice(0, 70)); }
+  ok("the mutation harness: a mutant whose anchor is missing, whose file cannot be read or whose mutated source does not load reads as never applied, not as a bite; a red property and a crash inside it read as bites; a property that still passes does not",
+    gone.r === null && /^mutation anchor not found exactly once/.test(gone.miss) && unread.r === null && /^mutation not applied: \S+ could not be read/.test(unread.miss) &&
+    broken.r === null && /^mutation not applied: the mutated \S+ did not load/.test(broken.miss) && red.r === false && crash.r === false && still.r === true, [gone.miss, unread.miss, broken.miss].map((s) => s.slice(0, 60)).join(" | ")); }
 
 /* ───────── the cases, built here ───────── */
 const squad = E.classicSquad().squad.map((p) => P[p.id]);
@@ -449,6 +455,32 @@ ok("17 the stage: every head-to-head takes the given class, every move, wildcard
   Object.keys(R1.entries).filter((id) => R1.entries[id].ok).map((id) => id + ":" + (R1.entries[id].basis.shrink || {}).class).slice(0, 6).join(" "));
 bites("a head-to-head passed as a searched choice", () => prop17c(mutant("pipeline/certainty.cjs", 'approx: ["bestXI-sides"], shrink: "given",', 'approx: ["bestXI-sides"], shrink: "searched",').build({ root: ROOT, n: 1000 })));
 bites("the straight line's SE printed in basis.shrink.se and the limit sentence", () => prop17c(mutant("pipeline/certainty.cjs", "seAt = C.seAt(SK, h0, K.maxH);", "seAt = SK.seBeta0 + SK.seBetaSlope * h0;").build({ root: ROOT, n: 1000 })));
+// the horizon sentence, held (1 Dec 2026: a head-to-head, the given class, printed the searched class's floor, and no check
+// read the sentence). On constants of its own, where the two classes' floors and last standard errors all differ, so the
+// rule rests neither on the day's fit nor on which entries the day's block has past the horizon: an entry with a week past
+// maxH carries the sentence with its own class's floor and its own class's seLine at maxH; one wholly inside carries none.
+const HZK = (() => { const k = JSON.parse(JSON.stringify(K)), line = (b) => (x, h) => Math.round((b + h / 100) * 1000) / 1000; k.betaFloor = 0.111; k.shrink.searched.betaFloor = 0.111; k.shrink.given.betaFloor = 0.222;
+  k.shrink.searched.seLine = k.shrink.searched.seLine.map(line(0.31)); k.shrink.given.seLine = k.shrink.given.seLine.map(line(0.41)); return k; })();
+const hzWant = (k, cls, nx) => { const S2 = k.shrink[cls]; return "GW" + (nx + k.maxH + 1) + " onward is further ahead than anything measured; the slope is held at its floor (" + S2.betaFloor + ") and its standard error at the last horizon measured (" + S2.seLine[k.maxH] + ")."; };
+const prop17d = (M) => ["given", "searched"].every((cls) => { const SK = C.shrinkOf(HZK, cls);
+  return !!SK && M.horizonLimit(C, HZK, SK, 30, [0, HZK.maxH + 1]) === hzWant(HZK, cls, 30) && M.horizonLimit(C, HZK, SK, 30, [0, HZK.maxH]) === null && M.horizonLimit(C, HZK, SK, 30, []) === null; });
+ok("17 past the longest horizon measured the limit names the entry's own class, its floor and its standard error at maxH (on constants built here: given " + HZK.shrink.given.betaFloor + " and " + HZK.shrink.given.seLine[HZK.maxH] + ", searched " + HZK.shrink.searched.betaFloor + " and " + HZK.shrink.searched.seLine[HZK.maxH] + "), and an entry wholly inside the horizon carries no such sentence",
+  prop17d(CERT), safe(() => String(CERT.horizonLimit(C, HZK, C.shrinkOf(HZK, "given"), 30, [HZK.maxH + 1]))));
+bites("the searched class's floor printed for a given-class entry", () => prop17d(mutant("pipeline/certainty.cjs", 'the slope is held at its floor (" + SK.betaFloor + ")', 'the slope is held at its floor (" + K.betaFloor + ")')));
+bites("the standard error read at the entry's first week, not at the last horizon measured", () => prop17d(mutant("pipeline/certainty.cjs", 'the last horizon measured (" + C.seAt(SK, K.maxH, K.maxH) + ").";', 'the last horizon measured (" + C.seAt(SK, 0, K.maxH) + ").";')));
+bites("the sentence carried by an entry whose last week is exactly the longest horizon measured", () => prop17d(mutant("pipeline/certainty.cjs", "!hs.some((h) => h > K.maxH)) return null;", "!hs.some((h) => h >= K.maxH)) return null;")));
+// and the stage on the day's block: every entry carries exactly that sentence for its class when one of its simulated weeks
+// is past maxH, and none otherwise (how many are past the horizon depends on the day; the rule above does not). A season
+// entry simulates its window only: its later weeks are solved totals, named by a sentence of their own, not by this one.
+const prop17e = (R) => { let past = 0; const es = Object.keys(R.entries).filter((id) => R.entries[id].ok);
+  const good = es.length > 0 && es.every((id) => { const e = R.entries[id], SK = C.shrinkOf(K, e.basis.shrink.class), hs = (e.basis.weeks || []).map((g) => g - next);
+    const got = e.basis.limits.filter((x) => x.indexOf("is further ahead than anything measured") >= 0);
+    if (/-season$/.test(id)) return got.length === 0 && e.basis.limits.some((x) => x.indexOf("exist only as solved totals") >= 0);
+    const want = CERT.horizonLimit(C, K, SK, next, hs);
+    if (want === null) return got.length === 0; past++;
+    return got.length === 1 && got[0] === want && got[0].indexOf("(" + SK.betaFloor + ")") >= 0 && got[0].indexOf("(" + SK.seLine[K.maxH] + ")") >= 0; });
+  return { good, past }; };
+{ const v = safe(() => prop17e(R1)); ok("17 the stage: each entry with a week past GW" + (next + K.maxH) + " carries the horizon sentence with its own class's floor and last standard error, once, and no other entry carries it (a season entry's later weeks are solved totals with a sentence of their own; " + (v.past || 0) + " past the horizon on this block)", v.good === true, v.threw || ""); }
 { const h = R1.entries["d-h2h-" + next], H = PRE.h2h;
   const raw = (R) => { const e = R.entries["d-h2h-" + next]; return !!e && e.ok && !!e.basis.raw && e.basis.raw.p === H.win && e.basis.limits.some((x) => /bare simulation/.test(x)); };
   if (H && H.game === "draft" && H.gw === next && PRE.hash === PLAN.hash) {
