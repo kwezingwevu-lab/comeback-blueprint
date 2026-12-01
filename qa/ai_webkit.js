@@ -2,7 +2,7 @@
 // Weekly Review explained, debrief, the sentence log, the meal check, not_granted.
 const path=require('path');const fs=require('fs');const http=require('http');const {webkit}=require('playwright');
 const {FRAME,W,DEMO}=require('./aih');const SH='shots';
-module.exports=async function(T){let cur={iso:'2026-11-28',seed:DEMO()};
+module.exports=async function(T){let cur={iso:'2026-12-12',seed:DEMO()};
   const srv=http.createServer((rq,rs)=>{if(rq.url.startsWith('/frame'))return rs.writeHead(200,{'content-type':'text/html'}),rs.end(FRAME(cur.iso,cur.seed));rs.writeHead(200,{'content-type':'text/html'});rs.end('<!doctype html><html><body style="margin:0;background:#0A0D14"><script>window.__ai={delay:120};</script><iframe id="f" sandbox="allow-scripts allow-same-origin" src="/frame.html" style="width:390px;height:844px;border:0;display:block"></iframe></body></html>');});
   await new Promise(r=>srv.listen(0,'127.0.0.1',r));const base='http://127.0.0.1:'+srv.address().port;
   const b=await webkit.launch();const ctx=await b.newContext({viewport:{width:390,height:844}});const q=await ctx.newPage();const errs=[];q.on('pageerror',e=>errs.push(e.message));q.on('console',m=>{if(m.type()==='error')errs.push('console: '+m.text());});
@@ -37,7 +37,7 @@ module.exports=async function(T){let cur={iso:'2026-11-28',seed:DEMO()};
   await ev(()=>{const b=document.getElementById('aiLogSave');if(b)b.click();});await W(250);
   const lg2=await ev(()=>({ls:localStorage.getItem('cb2_sleep')||'',undo:!!document.querySelector('#toast .undo')}));await ev(()=>{const u=document.querySelector('#toast .undo');if(u)u.click();});await W(250);
   const lg3=await ev(()=>JSON.stringify(DB.sleep));
-  T('WK sentence log: a 16 px box in the quick log; the preview keeps what is valid (Save 2 items) and strikes the 884 kg weigh-in; Save writes cb2_sleep; Undo restores the log exactly',lg0.box&&lg0.px==='16px'&&lg1.px==='16px'&&lg1.save==='Save 2 items'&&lg1.rows.some(r=>/^Weight 884 kg Not saved/.test(r))&&lg1.sleepNow===lg0.sleep0&&/"date":"2026-11-28","h":7.5/.test(lg2.ls)&&lg2.undo&&lg3===lg0.sleep0,JSON.stringify({lg0,rows:lg1.rows,save:lg1.save,ls:lg2.ls.slice(-60)}).slice(0,600));
+  T('WK sentence log: a 16 px box in the quick log; the preview keeps what is valid (Save 2 items) and strikes the 884 kg weigh-in; Save writes cb2_sleep; Undo restores the log exactly',lg0.box&&lg0.px==='16px'&&lg1.px==='16px'&&lg1.save==='Save 2 items'&&lg1.rows.some(r=>/^Weight 884 kg Not saved/.test(r))&&lg1.sleepNow===lg0.sleep0&&/"date":"2026-12-12","h":7.5/.test(lg2.ls)&&lg2.undo&&lg3===lg0.sleep0,JSON.stringify({lg0,rows:lg1.rows,save:lg1.save,ls:lg2.ls.slice(-60)}).slice(0,600));
   await q.evaluate(()=>{window.__ai={delay:60,chunks:[JSON.stringify({kind:'meal',name:'Eggs on toast',items:[{name:'3 eggs',kcal:210,protein_g:18},{name:'toast',kcal:160,protein_g:6}],kcal_low:300,kcal_high:450,protein_low:20,protein_high:28})]};});
   await ev(()=>{switchView('fuel');});await W(200);
   await ev(()=>{const t=document.getElementById('aiMealQ');if(!t)return;t.value='3 eggs and 2 slices of toast';t.dispatchEvent(new Event('input',{bubbles:true}));const b=document.querySelector('[data-ai-act="mealread"]');if(b)b.click();});await idle();await W(150);

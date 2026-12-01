@@ -33,10 +33,10 @@ const FRAME=(iso,seed)=>'<!doctype html><html><head><meta charset="utf-8"><meta 
 const W=ms=>new Promise(r=>setTimeout(r,ms));
 const DEMO=()=>fs.readFileSync(path.join(__dirname,'fixtures','demo.setup.js'),'utf8').trim().split('\n').pop();
 async function start(){const b=await puppeteer.launch({headless:'new',args:['--no-sandbox','--disable-setuid-sandbox']});
-  let cur={iso:'2026-11-28',seed:''};
+  let cur={iso:'2026-12-12',seed:''};
   const srv=http.createServer((rq,rs)=>{if(rq.url.startsWith('/frame'))return rs.writeHead(200,{'content-type':'text/html'}),rs.end(FRAME(cur.iso,cur.seed));rs.writeHead(200,{'content-type':'text/html'});rs.end('<!doctype html><html><body style="margin:0;background:#0A0D14"><iframe id="f" sandbox="allow-scripts allow-same-origin" src="/frame.html" style="width:'+(cur.w||390)+'px;height:844px;border:0;display:block"></iframe></body></html>');});
   await new Promise(r=>srv.listen(0,'127.0.0.1',r));const base='http://127.0.0.1:'+srv.address().port;
-  const open=async(o)=>{o=o||{};cur={iso:o.iso||'2026-11-28',seed:o.seed||'',w:o.w||390};const c=await b.createBrowserContext();const q=await c.newPage();await q.setRequestInterception(true);
+  const open=async(o)=>{o=o||{};cur={iso:o.iso||'2026-12-12',seed:o.seed||'',w:o.w||390};const c=await b.createBrowserContext();const q=await c.newPage();await q.setRequestInterception(true);
     q.on('request',r=>{const u=r.url();if(u.startsWith(base)||u.startsWith('data:')||u.startsWith('blob:')||u.startsWith('about:'))r.continue();else r.respond(fontReply(u)||{status:200,contentType:'text/css',body:''});});
     q.__errs=[];q.on('pageerror',e=>q.__errs.push(e.message));q.on('console',m=>{if(m.type()==='error')q.__errs.push('console: '+m.text());});
     await q.evaluateOnNewDocument(fontsOff());await q.evaluateOnNewDocument((ai,nc)=>{if(window===window.top){window.__ai=ai;window.__noclaude=nc;}},o.ai||{},!!o.noclaude);

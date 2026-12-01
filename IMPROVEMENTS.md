@@ -236,6 +236,7 @@ Each is pinned by a section AU check that fails under its own mutation.
 - **K40 Vault and the abrupt close (Polish B trade-off).** In Safari's engine an abrupt close can lose the last 0.5 s of typing from the vault (local storage keeps it). Check on a real iPhone, together with the 46 px header under the 47 px top inset and the tab bar over the home indicator.
 - **K41 A carried row with only an RPE typed.** `{rpe}` stays in entries; after a reload the row shows only that RPE and not the carried reps and kg. Decide whether a reload should keep the suggestion.
 
+- **K43 Threshold count: the plan has one threshold session (week 7) because week 6 is the deload. Approved 30 Nov 2026 (option 2).**
 - **K44 Training-tips image (1 Dec 2026, Kwezi: "only incorporate what makes sense").** Kept out of the programme until he approves each set or exercise change. Sensible and worth a look: (a) more medial and rear delt volume (lateral raises, rear-delt fly, face pulls) within the existing shoulder band; (b) a lagging-muscle add-on on leg day (e.g. calves or biceps) only if the weekly set limits allow; (c) pinwheel curls as the brachialis exercise. Not adopted: the "growth hormone and testosterone on leg day" claim (short post-workout spikes do not drive growth), a PR every session (too much fatigue after a layoff), and dropping the push-pull-legs split (the week is built around it). Needs his yes before any change.
 
 ## L. Not possible from a web app (and the honest alternative)

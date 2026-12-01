@@ -1,5 +1,12 @@
 # CHANGELOG.md — what has shipped (newest first)
 
+## 2026-12-01 - Day 1 is Tue 1 Dec 2026; week 1 starts Sat 28 Nov (Kwezi, 30 Nov: "Update start date as at 1 December 2026")
+- `START_ISO` 2026-11-28 and `DAY1_ISO` 2026-12-01. Sat 28, Sun 29 and Mon 30 Nov are pre-Day-1 days with nothing due. Day 1 is the 1 km check with the Day-1 checklist on its card; Pull A Wed 2 Dec, Legs B Thu 3 Dec, Upper B Fri 4 Dec. Block Tue 1 - Tue 22 Dec; top sets RIR 3 to Fri 18 Dec; Aggressive to Fri 4 Jun 2027.
+- The 10K build is 11 weeks to the Randburg Harriers Valentine 10K on Fri 12 Feb 2027 (race week 11). Kwezi chose option 2 on 30 Nov: five quality sessions kept (5 km time trial Tue 29 Dec, threshold 3 x 8 min in week 7, 5 x 1 km week 8, 5 km time trial Tue 26 Jan, taper 4 x 1 km); threshold 2 x 12 min and 3 x 2 km dropped. Week 6 (Sat 2 Jan) is a deload.
+- Week 1's "How the week works" note lists the three lifts and one run that are really in week 1, and the full five-lift week from Sat 5 Dec.
+- Deload weeks now 2 Jan, 13 Feb, 27 Mar, 8 May, 31 Jul, 11 Sep and 23 Oct 2027.
+- Gate on the final tree: ALL PASS 879/879, AI 118/118, PWA 14/14, both self-tests PASS, WebKit 87/87, sweeps clean at 390 and 375 px (744 each).
+
 ## 2026-11-21 - Polish B: faster saves and views, slimmer chrome, a smoother Lift session, navigation that remembers
 - Speed (P2): typing a set writes only the sessions key, and the vault and account copy are written when typing pauses (1.5 s, 6 s at most), when the cell is done, when the page hides, or at most every 0.5 s while typing goes on. Weekly Review, compute() and runForDate() are worked out once per task, not six times per Home render. A 668-session log builds 3,156 Date objects switching to Lift instead of 44,815. Track draws each pane when its tab is opened. Every number shown is identical to before (golden checks on the demo, long and heavy logs).
 - Look (P4a): hairline borders at the device's pixel, a fine dither against banding, Display-P3 accents where the screen has them, no label under 11 px, pressed states on every tappable row.

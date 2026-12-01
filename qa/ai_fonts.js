@@ -1,4 +1,4 @@
-// P1 (17 Nov 2026): the artifact build in the viewer-like frame boots and draws its own fonts without the network.
+// P1 (1 Dec 2026): the artifact build in the viewer-like frame boots and draws its own fonts without the network.
 // F1: every request that leaves the local frame server is held 1500 ms; Home's text is painted (and first contentful paint happens) before any of them arrives.
 // F2: every such request is refused; document.fonts in the frame still reports the three families loaded (they are inlined as data: URIs).
 // F3 (P1-R2-1): the frame's font script ran: the inlined faces are in document.fonts, the fallback block is disabled and no fallback face was looked up.

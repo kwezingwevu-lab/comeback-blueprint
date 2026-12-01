@@ -7,7 +7,7 @@ const ask=async(p,q)=>{await p.ev(q=>{const t=document.getElementById('coachQ');
 const idle=p=>p.poll(()=>!aiBusy());
 module.exports=async function(T){const H=await start();
   { // ---- A. coach: Stop, errors, XSS, turn cap, dialog
-    const p=await H.open({iso:'2026-11-28',seed:DEMO(),ai:{hold:true}});
+    const p=await H.open({iso:'2026-12-12',seed:DEMO(),ai:{hold:true}});
     await p.ev(()=>{switchView('lift');});await W(150);
     await p.ev(()=>{const b=document.querySelector('#view-lift [data-ai-chip="lift:0"]');b.focus();b.click();});await W(250);
     const th=await p.ev(()=>({open:!!document.getElementById('coachSheet'),think:(document.getElementById('aiLive-coach')||{}).textContent,scope:_ai.scope,lock:getComputedStyle(document.body).overflow+'/'+getComputedStyle(document.documentElement).overflow,hdr:Math.round(document.querySelector('header.app').getBoundingClientRect().top)}));
@@ -50,7 +50,7 @@ module.exports=async function(T){const H=await start();
     T('A14 not_granted removes every AI control in every view, closes the sheet, keeps the copy-text check-in',!h.ok&&h.n.every(v=>v===0)&&/not available in this view/.test(h.toast)&&h.lock!=='hidden'&&h.note==='The app itself sends nothing anywhere.'&&h.copy,JSON.stringify(h));
     T('A: no page errors',p.errs.length===0,p.errs.join(' | ').slice(0,400));await p.close();}
   { // ---- B. Weekly Review explained
-    const p=await H.open({iso:'2026-11-27',seed:DEMO(),ai:{delay:120,chunks:['What happened: four sessions and three weigh-ins.\n\n','Why the app said so: the rate sits near the target.\n\nOne thing for next week: keep the Sunday run easy.']}});
+    const p=await H.open({iso:'2026-12-11',seed:DEMO(),ai:{delay:120,chunks:['What happened: four sessions and three weigh-ins.\n\n','Why the app said so: the rate sits near the target.\n\nOne thing for next week: keep the Sunday run easy.']}});
     await p.ev(()=>{document.getElementById('reviewCard').scrollIntoView({block:'start'});window.scrollBy(0,-70);});
     const b0=await p.ev(()=>{const b=document.querySelector('#reviewCard [data-ai-act="rev"]');return b&&{t:b.textContent,h:Math.round(b.getBoundingClientRect().height)};});
     await p.ev(()=>document.querySelector('#reviewCard [data-ai-act="rev"]').click());await W(60);
@@ -65,7 +65,7 @@ module.exports=async function(T){const H=await start();
     await p.ev(()=>document.querySelector('#aiReview [data-ai-act="rev"]').click());await W(120);const h2=await p.ev(()=>({out:!!document.getElementById('aiOut-rev')}));
     T('B3 second and third tap make no call (hide, show)',(await calls(p))===1&&!h1.out&&h1.btn==='Explain this week'&&h2.out,JSON.stringify({h1,h2,n:await calls(p)}));
     await p.ev(()=>{switchView('lift');switchView('home');});const keep=await p.ev(()=>!!document.getElementById('aiOut-rev'));T('B4 the explanation survives a re-render, still no call',keep&&(await calls(p))===1,String(keep));
-    await setAI(p,{err:'rate_limited',delay:40});await p.ev(()=>{DB.weight.push({date:'2026-11-26',v:88.9});DB.save();renderHome();});await W(80);
+    await setAI(p,{err:'rate_limited',delay:40});await p.ev(()=>{DB.weight.push({date:'2026-12-10',v:88.9});DB.save();renderHome();});await W(80);
     const nb=await p.ev(()=>({out:!!document.getElementById('aiOut-rev'),btn:(document.querySelector('#aiReview [data-ai-act="rev"]')||{}).textContent}));
     await p.ev(()=>document.querySelector('#aiReview [data-ai-act="rev"]').click());await idle(p);await W(100);
     const e=await p.ev(()=>({note:(document.querySelector('#aiReview .ai-note')||{}).textContent,btn:(document.querySelector('#aiReview [data-ai-act="rev"]')||{}).textContent}));
@@ -73,7 +73,7 @@ module.exports=async function(T){const H=await start();
     await p.ev(()=>{document.getElementById('reviewCard').scrollIntoView({block:'start'});window.scrollBy(0,-70);});await p.shot(path.join(SH,'12-review-rate-limited.png'));
     T('B: no page errors',p.errs.length===0,p.errs.join(' | ').slice(0,400));await p.close();}
   { // ---- C. Debrief on Lift
-    const p=await H.open({iso:'2026-11-28',seed:DEMO(),ai:{delay:100,chunks:['Went well: the squat top set moved.\n','Watch: the last leg-curl set dropped a rep.\n','Next time: own the bottom of the range first.']}});
+    const p=await H.open({iso:'2026-12-12',seed:DEMO(),ai:{delay:100,chunks:['Went well: the squat top set moved.\n','Watch: the last leg-curl set dropped a rep.\n','Next time: own the bottom of the range first.']}});
     await p.ev(()=>switchView('lift'));await W(200);
     const b=await p.ev(()=>({btn:(document.querySelector('#aiDebrief [data-ai-act="deb"]')||{}).textContent,has:aiDebHas(),day:curDay}));
     await p.ev(()=>document.querySelector('#aiDebrief [data-ai-act="deb"]').click());await idle(p);await W(120);
@@ -95,7 +95,7 @@ module.exports=async function(T){const H=await start();
     for(const v of ['track','fuel','run']){await p.ev(v=>{switchView(v);window.scrollTo(0,0);},v);await W(150);await p.shot(path.join(SH,'16-'+v+'-chips.png'));}
     T('C: no page errors',p.errs.length===0,p.errs.join(' | ').slice(0,400));await p.close();}
   { // ---- D. tools
-    const p=await H.open({iso:'2026-11-28',seed:DEMO(),ai:{delay:30,limits:{maxPromptBytes:262144,tools:{maxCount:8}},callTools:[{name:'get_lift_history',input:{id:'ga1'}},{name:'get_lift_history',input:{id:'Leg Press'}},{name:'get_lift_history',input:{id:'nope'}},{name:'get_day_plan',input:{date:'2026-12-01'}},{name:'get_day_plan',input:{date:'tomorrow'}},{name:'get_runs',input:{days:9999}},{name:'get_events',input:{days:84}},{name:'get_review',input:{}}]}});
+    const p=await H.open({iso:'2026-12-12',seed:DEMO(),ai:{delay:30,limits:{maxPromptBytes:262144,tools:{maxCount:8}},callTools:[{name:'get_lift_history',input:{id:'ga1'}},{name:'get_lift_history',input:{id:'Leg Press'}},{name:'get_lift_history',input:{id:'nope'}},{name:'get_day_plan',input:{date:'2026-12-15'}},{name:'get_day_plan',input:{date:'tomorrow'}},{name:'get_runs',input:{days:9999}},{name:'get_events',input:{days:84}},{name:'get_review',input:{}}]}});
     await p.ev(()=>{window.top.__snap=()=>JSON.stringify(DB)+'|'+JSON.stringify(Object.keys(localStorage).filter(k=>k!=='cb2_ts').sort().map(k=>[k,localStorage.getItem(k)]));});
     await p.ev(()=>document.querySelector('#view-home [data-ai-open="home"]').click());await W(150);await ask(p,'How is my squat going?');await idle(p);await W(100);
     const c=await p.top(()=>{const c=window.__aicalls[0];return {keys:c.keys,cache:c.cache,tools:c.tools,runs:c.toolRuns.map(r=>({n:r.name,ok:r.ok,b:r.bytes,same:r.same,err:r.err,out:JSON.stringify(r.out||'').slice(0,160)}))};});
@@ -108,17 +108,17 @@ module.exports=async function(T){const H=await start();
     T('D3 tools_unavailable hides only the tools: the coach stays, the retry goes without tools and with cache:false',!tu.can&&tu.ok&&/cannot look things up/.test(tu.note)&&tu.retry&&c2.tools.length===0&&c2.cache===false,JSON.stringify({tu,c2}));
     T('D: no page errors',p.errs.length===0,p.errs.join(' | ').slice(0,400));await p.close();}
   { // ---- E. no sample; and limits() failing
-    const p=await H.open({iso:'2026-11-28',seed:DEMO(),ai:{none:true}});
+    const p=await H.open({iso:'2026-12-12',seed:DEMO(),ai:{none:true}});
     const r=await p.ev(()=>{const n=['home','lift','run','fuel','track','roadmap','numbers','guide'].map(v=>{switchView(v);return document.querySelectorAll('[data-ai],[data-ai-chip],[data-ai-open],[data-ai-act],#coachWrap,.ai-chip,.ai-btn,.ai-box').length;});switchView('home');const slots=[...document.querySelectorAll('[data-ai-slot]')];return {ok:aiOK(),n,slots:slots.length,vis:slots.filter(s=>s.getClientRects().length).length,note:document.getElementById('coachSendNote').textContent,copy:!!document.getElementById('coachBtn')};});
     await p.ev(()=>document.getElementById('coachBtn').click());await W(300);const cp=await p.ev(()=>/Weekly check-in/.test(window.__coach||''));
     T('E1 use("sample") null: no AI control in any view, slots empty and not rendered, the copy-text check-in works',!r.ok&&r.n.every(v=>v===0)&&r.vis===0&&r.note==='The app itself sends nothing anywhere.'&&cp&&(await calls(p))===0,JSON.stringify({r,cp}));
     T('E: no page errors',p.errs.length===0,p.errs.join(' | ').slice(0,400));await p.close();
-    const p2=await H.open({iso:'2026-11-28',seed:DEMO(),ai:{limErr:true}});const r2=await p2.ev(()=>({ok:aiOK(),tools:aiCan('tools'),images:aiCan('images'),max:_ai.lim.maxPromptBytes}));
+    const p2=await H.open({iso:'2026-12-12',seed:DEMO(),ai:{limErr:true}});const r2=await p2.ev(()=>({ok:aiOK(),tools:aiCan('tools'),images:aiCan('images'),max:_ai.lim.maxPromptBytes}));
     T('E2 limits() rejecting leaves the text features on and both affordances off',r2.ok&&!r2.tools&&!r2.images&&r2.max===262144,JSON.stringify(r2));await p2.close();}
   { // ---- F. pre-start day: brief button there, no review card, coach context says before Day 1
-    const p=await H.open({iso:'2026-11-12',seed:'',ai:{delay:20}});
+    const p=await H.open({iso:'2026-11-26',seed:'',ai:{delay:20}});
     const r=await p.ev(()=>({btn:!!document.querySelector('#view-home [data-ai-open="home"]'),rev:!!document.getElementById('aiReview'),ctx:aiContext('home'),bytes:aiBytes(JSON.stringify(aiContext('home')))}));
-    T('F1 before Day 1 (Thu 12 Nov, 3 days to Sun 15 Nov): the coach button is there, no review explain, context says so',r.btn&&!r.rev&&r.ctx.today.state==='before Day 1'&&r.ctx.today.days_to_day1===3&&r.ctx.today.day1==='2026-11-15',JSON.stringify(r).slice(0,700));
+    T('F1 before Day 1 (Thu 26 Nov, 5 days to Tue 1 Dec): the coach button is there, no review explain, context says so',r.btn&&!r.rev&&r.ctx.today.state==='before Day 1'&&r.ctx.today.days_to_day1===5&&r.ctx.today.day1==='2026-12-01',JSON.stringify(r).slice(0,700));
     await p.ev(()=>{const b=document.querySelector('#view-home [data-ai-open="home"]');b.scrollIntoView({block:'center'});});await W(150);await p.shot(path.join(SH,'17-prestart-brief.png'));
     T('F: no page errors',p.errs.length===0,p.errs.join(' | ').slice(0,400));await p.close();}
   await H.close();

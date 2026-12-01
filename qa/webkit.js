@@ -4,7 +4,7 @@
 const {webkit}=require('playwright');const path=require('path');const fs=require('fs');
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const R=[];const T=(n,ok,d)=>R.push({name:n,ok:!!ok,detail:d});
-(async()=>{const iso=process.argv[2]||'2026-11-21'; // Sat 21 Nov 2026: the first Legs A after Day 1 (Sun 15 Nov)
+(async()=>{const iso=process.argv[2]||'2026-12-05'; // Sat 5 Dec 2026: the first Legs A after Day 1 (Tue 1 Dec)
 const b=await webkit.launch();const ctx=await b.newContext({viewport:{width:390,height:844},deviceScaleFactor:2,timezoneId:'Africa/Johannesburg'});
 await ctx.route(u=>!(u.protocol==='file:'||u.protocol==='data:'||u.protocol==='blob:'),r=>r.fulfill({status:200,contentType:'text/css',body:''}));
 await ctx.addInitScript(iso=>{const R=Date;const fixed=new R(iso+'T09:00:00+02:00').getTime();class M extends R{constructor(...a){if(a.length===0)super(fixed);else super(...a);}static now(){return fixed;}}window.Date=M;
@@ -13,9 +13,9 @@ const p=await ctx.newPage();const errs=[];p.on('pageerror',e=>errs.push(e.messag
 const file=fs.existsSync(path.resolve(__dirname,'ComebackBlueprint.html'))?path.resolve(__dirname,'ComebackBlueprint.html'):path.resolve(__dirname,'../dist/ComebackBlueprint.html');
 await p.goto('file://'+file,{waitUntil:'load'});await wait(1200);
 T('webkit boot: DB + switchView defined',await p.evaluate(()=>typeof DB==='object'&&typeof switchView==='function'));
-T('webkit boot: Legs A CTA (Sat 21 Nov)',/Start today.*Legs A/.test(await p.evaluate(()=>document.querySelector('.cta')?.textContent||'')));
-T('webkit dates: Johannesburg zone, dateAdd/todayISO stay on the local day',await p.evaluate(()=>dateAdd(START_ISO,0)===START_ISO&&dateAdd(START_ISO,7)==='2026-11-21'&&todayISO()==='2026-11-21'&&weekStartISO(1)===START_ISO&&weekStartISO(2)==='2026-11-21'));
-T('webkit copy: run-era copy retired on Lift/Numbers/footer',await p.evaluate(()=>{switchView('lift');const l=document.getElementById('view-lift').innerText;switchView('numbers');const n=document.getElementById('view-numbers').innerText;switchView('guide');const g=document.getElementById('view-guide').innerText;return /five lifting days and three runs/.test(l)&&!/Post-race|4 lifting days|six lifting days/.test(l)&&/Maintenance week/.test(n)&&!/Race Block|Race Time Predictor|Goal 10K/.test(n)&&/Muscle · Strength · Health · FFMI 25 · Day 1 Sun 15 Nov 2026 · week 1 from Sat 14 Nov/.test(g)&&!/Strength \+ Speed/.test(g);}));
+T('webkit boot: Legs A CTA (Sat 5 Dec)',/Start today.*Legs A/.test(await p.evaluate(()=>document.querySelector('.cta')?.textContent||'')));
+T('webkit dates: Johannesburg zone, dateAdd/todayISO stay on the local day',await p.evaluate(()=>dateAdd(START_ISO,0)===START_ISO&&dateAdd(START_ISO,7)==='2026-12-05'&&todayISO()==='2026-12-05'&&weekStartISO(1)===START_ISO&&weekStartISO(2)==='2026-12-05'));
+T('webkit copy: run-era copy retired on Lift/Numbers/footer',await p.evaluate(()=>{switchView('lift');const l=document.getElementById('view-lift').innerText;switchView('numbers');const n=document.getElementById('view-numbers').innerText;switchView('guide');const g=document.getElementById('view-guide').innerText;return /five lifting days and three runs/.test(l)&&!/Post-race|4 lifting days|six lifting days/.test(l)&&/Maintenance week/.test(n)&&!/Race Block|Race Time Predictor|Goal 10K/.test(n)&&/Muscle · Strength · Health · FFMI 25 · Day 1 Tue 1 Dec 2026 · week 1 from Sat 28 Nov/.test(g)&&!/Strength \+ Speed/.test(g);}));
 for(const v of ['home','lift','run','roadmap','fuel','numbers','track','guide']){await p.evaluate(n=>switchView(n),v);await wait(150);
   T('webkit view: '+v,await p.evaluate(n=>{const e=document.getElementById('view-'+n);return e&&e.offsetParent!==null&&e.innerHTML.length>500;},v));}
 // Storage path 1: real input → DB.save → localStorage + IndexedDB mirror + account mirror (window.storage mock).
@@ -42,7 +42,7 @@ T('webkit visual: roadmap, ETA and gauge labels render at 10.5 px or more at 390
 const rd=await p.evaluate(async()=>{switchView('roadmap');await new Promise(r=>setTimeout(r,200));const s=document.querySelector('#rmChart svg[data-tip]');s.scrollIntoView({block:'center'});const b=s.getBoundingClientRect();return {x:b.left+b.width*0.3,y:b.top+b.height/2,id:s.dataset.tip};});
 await p.mouse.click(rd.x,rd.y);await wait(150);const rt=await p.evaluate(id=>(document.getElementById(id+'r')||{innerText:''}).innerText.trim(),rd.id);
 T('webkit readout: a tap on the roadmap chart prints date, weight and phase',/^\d{1,2} [A-Z][a-z]{2} ’\d\d · \d+\.\d kg · \S/.test(rt),rt);
-// Progress photos (27 Sep; P7 18 Nov): a photo picked through the file chooser is stored in IndexedDB as bytes plus the type the encoder really wrote, and decodes on screen.
+// Progress photos (27 Sep; P7 2 Dec): a photo picked through the file chooser is stored in IndexedDB as bytes plus the type the encoder really wrote, and decodes on screen.
 {const img=path.resolve(__dirname,'shots/webkit-photo-src.jpg');fs.mkdirSync(path.dirname(img),{recursive:true});await p.screenshot({path:img,type:'jpeg'});
  await p.evaluate(()=>{switchView('track');document.querySelector('.track-tabs button[data-tp="measure"]').click();});await wait(300);
  const [fc]=await Promise.all([p.waitForEvent('filechooser',{timeout:5000}),p.click('[data-ph="front"]')]);await fc.setFiles(img);for(let i=0;i<80;i++){await wait(100);if(await p.evaluate(()=>/^Saved · /.test(document.getElementById('toast').innerText)))break;}await wait(300);
@@ -83,10 +83,10 @@ T('webkit tech: no manifest or service worker on file:// (install layer is http-
  T('webkit lift: guided Next lands on the current exercise below the header, first set row on screen',!g.err&&g.top>=g.hb-2&&g.top<422&&g.row<=g.nt,JSON.stringify(g));}
 // A South African keypad types "88,4": the log fields are text fields with a decimal keypad, so Safari keeps the comma; refusals are named and save nothing.
 {await p.evaluate(()=>{switchView('track');document.querySelector('[data-tp="weight"]').click();});await wait(300);
- await p.fill('#wDate','2026-11-13');await p.fill('#wVal','88,9');await p.click('#wAdd');await wait(300);
- const c1=await p.evaluate(()=>({has:DB.weight.some(x=>x.date==='2026-11-13'&&x.v===88.9),typ:document.getElementById('wVal')?document.getElementById('wVal').type:'gone'}));
- await p.fill('#wDate','2026-11-12');await p.fill('#wVal','886');await p.click('#wAdd');await wait(300);
- const c2=await p.evaluate(()=>({none:!DB.weight.some(x=>x.date==='2026-11-12'),err:/^err/.test(document.getElementById('toast').className),msg:document.getElementById('toast').innerText}));
+ await p.fill('#wDate','2026-11-27');await p.fill('#wVal','88,9');await p.click('#wAdd');await wait(300);
+ const c1=await p.evaluate(()=>({has:DB.weight.some(x=>x.date==='2026-11-27'&&x.v===88.9),typ:document.getElementById('wVal')?document.getElementById('wVal').type:'gone'}));
+ await p.fill('#wDate','2026-11-26');await p.fill('#wVal','886');await p.click('#wAdd');await wait(300);
+ const c2=await p.evaluate(()=>({none:!DB.weight.some(x=>x.date==='2026-11-26'),err:/^err/.test(document.getElementById('toast').className),msg:document.getElementById('toast').innerText}));
  T('webkit data: "88,9" is read as 88.9 kg from a text field with a decimal keypad; 886 kg is refused with an error toast and nothing is saved',c1.has&&c2.none&&c2.err&&/between 30 and 250/.test(c2.msg),JSON.stringify({c1,c2}));}
 // Round-2 audit (27 Sep 2026): the toast, macro tiles and lean-tier tiles as Safari lays them out (WebKit clipped the Fat tile).
 {const u=await p.evaluate(async()=>{const W=ms=>new Promise(r=>setTimeout(r,ms));switchView('home');undoToast('Weigh-in deleted',()=>{});await W(450);const t=document.getElementById('toast'),sp=t.querySelector('span');const o={tw:Math.round(t.getBoundingClientRect().width),th:Math.round(sp.getBoundingClientRect().height)};t.className='';
@@ -104,20 +104,20 @@ T('webkit tech: no manifest or service worker on file:// (install layer is http-
    await c.addInitScript(init);return c;};
  const open=async(c)=>{const pg=await c.newPage();pg.__errs=[];pg.on('pageerror',e=>pg.__errs.push(e.message));pg.on('console',m=>{if(m.type()==='error')pg.__errs.push(m.text());});await pg.goto('file://'+file,{waitUntil:'load'});await wait(1200);return pg;};
  // fonts and the policy
- {const c=await mkctx(MOCKS('2026-11-30')+CSPW,true);const pg=await open(c);let r=null;
+ {const c=await mkctx(MOCKS('2026-12-14')+CSPW,true);const pg=await open(c);let r=null;
   for(let i=0;i<50&&!(r&&r.mano&&r.media==='none');i++){await wait(150);r=await safe(pg,()=>{const L=[...document.fonts].filter(f=>f.status==='loaded').map(f=>f.family.replace(/['"]/g,''));const lk=document.querySelector('link[rel=stylesheet][href*="fonts.googleapis"]');return {mano:L.includes('Manrope'),media:lk?lk.media:'none',csp:window.__csp.length};});}
   const bootErrs=pg.__errs.length;const n=await safe(pg,async()=>{const m=document.querySelector('meta[http-equiv="Content-Security-Policy"]');let f='allowed';try{await fetch('data:text/plain,hi');}catch(e){f='blocked';}await new Promise(r=>setTimeout(r,200));return {pol:m?m.content:'',fetch:f,viol:window.__csp.filter(v=>/^connect-src/.test(v)).length};});
   T('webkit CSP: the page policy (font-src data:) lets the inlined fonts load (Manrope loads, no Google Fonts stylesheet), boot raises no violation, and fetch is refused',!!r&&r.mano&&r.media==='none'&&r.csp===0&&!!n&&/connect-src 'none'/.test(n.pol||'')&&n.fetch==='blocked'&&n.viol>=1&&bootErrs===0,JSON.stringify({r,n,bootErrs,e:pg.__errs.join('|').slice(0,160)}));await c.close();}
  // a corrupt store already on the device
  {const BAD={cb2_weight:'[null,{},{"date":5,"v":"x"}]',cb2_sessions:'"abc"',cb2_measure:'{"a":1}',cb2_profile:'[]',cb2_bulk:'"zzz"',cb2_steps:'{oops',cb2_ceilbf:'1e999'};
-  const c=await mkctx(MOCKS('2026-11-30')+RAWS(BAD));const pg=await open(c);
+  const c=await mkctx(MOCKS('2026-12-14')+RAWS(BAD));const pg=await open(c);
   const v=await safe(pg,async(V)=>{const o=[];for(const x of V){try{switchView(x);await new Promise(r=>setTimeout(r,90));const e=document.getElementById('view-'+x);o.push(e&&e.innerHTML.length>500?1:0);}catch(err){o.push('E');}}const ban=document.getElementById('storageWarnAll');return {o,ban:ban.classList.contains('show')&&/could not be read/.test(ban.textContent),bad:Object.keys(_bad).length,w:DB.weight.length,mode:bulkMode};},['home','lift','run','roadmap','fuel','numbers','track','guide']);
   T('webkit boot: seven keys holding the wrong shape still boot in Safari; all eight views render on the defaults and one banner says what was set aside',!!v&&Array.isArray(v.o)&&v.o.every(x=>x===1)&&v.ban&&v.bad>=6&&v.w===0&&v.mode==='aggr'&&pg.__errs.length===0,JSON.stringify(v)+pg.__errs.join('|').slice(0,120));
   const rr=await safe(pg,()=>{const snap=()=>{const o={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);o[k]=localStorage.getItem(k);}return JSON.stringify(o);};window.confirm=()=>true;const before=snap();doRestore();const ta=document.getElementById('dataTa');if(ta)ta.value='{"cb2_weight":[null,{},{"date":5,"v":"x"}]}';const ap=document.getElementById('dataApply');if(ap)ap.click();const t=document.getElementById('toast');const a={err:/^err/.test(t.className),msg:t.innerText.slice(0,70),same:snap()===before};
-    doRestore();if(ta)ta.value='\uFEFF'+JSON.stringify({cb2_weight:[{date:'2026-11-24',v:87.7}]})+'\r\n';if(ap)ap.click();a.bom=/87\.7/.test(localStorage.getItem('cb2_weight')||'');return a;});
+    doRestore();if(ta)ta.value='\uFEFF'+JSON.stringify({cb2_weight:[{date:'2026-12-08',v:87.7}]})+'\r\n';if(ap)ap.click();a.bom=/87\.7/.test(localStorage.getItem('cb2_weight')||'');return a;});
   T('webkit restore: a wrong-shaped file is refused with nothing written, and a pasted file that starts with a byte-order mark restores',!!rr&&rr.err&&/valid backup/.test(rr.msg||'')&&rr.same&&rr.bom,JSON.stringify(rr));await c.close();}
  // full storage, and the vault connection
- {const c=await mkctx(MOCKS('2026-11-30')+RAWS({cb2_pure:'true',cb2_weight:'[{"date":"2026-11-22","v":88.4}]'}));const pg=await open(c);
+ {const c=await mkctx(MOCKS('2026-12-14')+RAWS({cb2_pure:'true',cb2_weight:'[{"date":"2026-12-06","v":88.4}]'}));const pg=await open(c);
   const r=await safe(pg,async()=>{const W=ms=>new Promise(r=>setTimeout(r,ms));const out={};const orig=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(/^cb2_/.test(k))throw new DOMException('quota','QuotaExceededError');return orig.call(this,k,v);};
     const el=document.getElementById('qW');if(el){el.value='90.5';quickLogWeight();}await W(80);const t=document.getElementById('toast');out.toast=t.className+'|'+t.innerText;out.undo=!!t.querySelector('.undo');const ban=document.getElementById('storageWarnAll');out.ban=ban.classList.contains('show')&&/full or refusing/.test(ban.textContent);
     Storage.prototype.setItem=orig;switchView('track');await W(150);const w2=document.getElementById('wVal');if(w2){w2.value='90.7';const ad2=document.getElementById('wAdd');if(ad2)ad2.click();}await W(80);out.ok=document.getElementById('toast').className;out.banGone=!document.getElementById('storageWarnAll').classList.contains('show');
@@ -126,8 +126,8 @@ T('webkit tech: no manifest or service worker on file:// (install layer is http-
     out.del=await new Promise(res=>{const d=indexedDB.deleteDatabase('cb2');d.onsuccess=()=>res('deleted');d.onblocked=()=>res('blocked');d.onerror=()=>res('error');setTimeout(()=>res('timeout'),3000);});return out;});
   T('webkit storage: with the store full a log says "Not saved" with no Undo and the banner shows; the banner clears when writes work again; the vault connection is closed after each save',!!r&&/^err/.test(r.toast||'')&&/Not saved/.test(r.toast||'')&&r.undo===false&&r.ban===true&&!/^err/.test(r.ok||'')&&r.banGone===true&&r.opened>=3&&r.stillOpen===0&&r.del==='deleted',JSON.stringify(r));await c.close();}
  // two open copies
- {const c=await mkctx(MOCKS('2026-11-30')+"if(!sessionStorage.getItem('__s')){sessionStorage.setItem('__s','1');}");const A=await open(c);
-  await safe(A,()=>{localStorage.setItem('cb2_weight',JSON.stringify([{date:'2026-11-22',v:88.4}]));reloadDB();});
+ {const c=await mkctx(MOCKS('2026-12-14')+"if(!sessionStorage.getItem('__s')){sessionStorage.setItem('__s','1');}");const A=await open(c);
+  await safe(A,()=>{localStorage.setItem('cb2_weight',JSON.stringify([{date:'2026-12-06',v:88.4}]));reloadDB();});
   const B2=await open(c);
   await safe(B2,async()=>{const el=document.getElementById('qW');if(el){el.value='91,0';quickLogWeight();}await new Promise(r=>setTimeout(r,120));});
   let ra=null;for(let i=0;i<30&&!(ra&&ra.n===2);i++){await wait(120);ra=await safe(A,()=>({n:DB.weight.length,toast:document.getElementById('toast').innerText}));}
@@ -135,19 +135,19 @@ T('webkit tech: no manifest or service worker on file:// (install layer is http-
 }
 // Round-3 stage S2 (29 Sep 2026): the Lift's logging states as Safari runs them -- Fill is a suggestion until the tick, a tap selects the cell (iOS ignores a synchronous select), gym and home sets are two records in localStorage, the Lift tab keeps its place, a resumed page redraws Home.
 {const MOCKS=iso=>"(function(){var R=Date;var base=new R('"+iso+"T09:00:00+02:00').getTime();window.__off=0;class M extends R{constructor(...a){if(a.length===0)super(base+window.__off);else super(...a);}static now(){return base+window.__off;}}window.Date=M;})();";
- const SEEDW='localStorage.clear();localStorage.setItem("cb2_pure","true");localStorage.setItem("cb2_sessions",JSON.stringify([{id:"w1",dateISO:"2026-11-25",day:"pullA",loc:"gym",entries:{la1:[{r:"10",w:"80"},{r:"10",w:"80"},{r:"9",w:"80"}]}}]));';
+ const SEEDW='localStorage.clear();localStorage.setItem("cb2_pure","true");localStorage.setItem("cb2_sessions",JSON.stringify([{id:"w1",dateISO:"2026-12-09",day:"pullA",loc:"gym",entries:{la1:[{r:"10",w:"80"},{r:"10",w:"80"},{r:"9",w:"80"}]}}]));';
  const safe=async(pg,fn,arg)=>{try{return await pg.evaluate(fn,arg);}catch(e){return {err:String(e&&e.message||e).slice(0,140)};}};
  const c=await b.newContext({viewport:{width:390,height:844},deviceScaleFactor:2,timezoneId:'Africa/Johannesburg'});
  await c.route(u=>!(u.protocol==='file:'||u.protocol==='data:'||u.protocol==='blob:'),r=>r.fulfill({status:200,contentType:'text/css',body:''}));
- await c.addInitScript(MOCKS('2026-12-02')+SEEDW);
+ await c.addInitScript(MOCKS('2026-12-16')+SEEDW);
  const pg=await c.newPage();const perr=[];pg.on('pageerror',e=>perr.push(e.message));pg.on('console',m=>{if(m.type()==='error')perr.push(m.text());});
  await pg.goto('file://'+file,{waitUntil:'load'});await wait(1200);
  const cell=(ex,i,f)=>'input[data-ex="'+ex+'"][data-i="'+i+'"][data-f="'+f+'"]';
  await safe(pg,()=>goToLift());await wait(300);
  await safe(pg,()=>fillFromLast('la1'));await wait(200);
- const f0=await safe(pg,()=>{const raw=JSON.parse(localStorage.getItem('cb2_sessions')||'[]');return {today:raw.filter(x=>x.dateISO==='2026-12-02').length,pend:document.querySelectorAll('#liftBody tr.set-row.pending').length,on:document.querySelectorAll('#liftBody .chk.on').length};});
+ const f0=await safe(pg,()=>{const raw=JSON.parse(localStorage.getItem('cb2_sessions')||'[]');return {today:raw.filter(x=>x.dateISO==='2026-12-16').length,pend:document.querySelectorAll('#liftBody tr.set-row.pending').length,on:document.querySelectorAll('#liftBody .chk.on').length};});
  await safe(pg,()=>document.querySelector('#liftBody .chk[data-chk="la1"][data-i="0"]').click());await wait(250);
- const f1=await safe(pg,()=>{const raw=JSON.parse(localStorage.getItem('cb2_sessions')||'[]').filter(x=>x.dateISO==='2026-12-02');return {n:raw.length,la:raw[0]&&raw[0].entries.la1?JSON.stringify(raw[0].entries.la1):null,pend:document.querySelectorAll('#liftBody tr.set-row.pending').length};});
+ const f1=await safe(pg,()=>{const raw=JSON.parse(localStorage.getItem('cb2_sessions')||'[]').filter(x=>x.dateISO==='2026-12-16');return {n:raw.length,la:raw[0]&&raw[0].entries.la1?JSON.stringify(raw[0].entries.la1):null,pend:document.querySelectorAll('#liftBody tr.set-row.pending').length};});
  T('webkit lift: Fill prefills dashed rows that are not in localStorage; the tick writes exactly that set',!!f0&&f0.today===0&&f0.pend===3&&f0.on===0&&!!f1&&f1.n===1&&f1.la==='[{"r":"5","w":"80"}]'&&f1.pend===2,JSON.stringify({f0,f1}));
  // a tap on a filled cell selects it (iOS ignores a synchronous select, so the handler also selects on a timer)
  const _wc=await pg.$(cell('la1',0,'w'));if(_wc)await _wc.click();else console.log('FAIL WebKit lift weight cell missing (la1 row 0): the seeded session is not on the mocked day any more');let sel=null;for(let i=0;i<20;i++){await wait(60);sel=await safe(pg,()=>{const e=document.activeElement;return {f:e&&e.dataset&&e.dataset.f,a:e&&e.selectionStart,b:e&&e.selectionEnd,n:e&&e.value.length};});if(sel&&sel.n===2&&sel.a===0&&sel.b===2)break;}
@@ -157,7 +157,7 @@ T('webkit tech: no manifest or service worker on file:// (install layer is http-
  await safe(pg,()=>document.querySelector('#locSeg button[data-loc="home"]').click());await wait(300);
  const h0=await safe(pg,()=>({r0:document.querySelector('input[data-ex="la1"][data-i="0"][data-f="r"]').value,toast:document.getElementById('toast').innerText}));
  await safe(pg,()=>{const e=document.querySelector('input[data-ex="la1"][data-i="0"][data-f="r"]');e.value='12';e.dispatchEvent(new Event('input',{bubbles:true}));const w=document.querySelector('input[data-ex="la1"][data-i="0"][data-f="w"]');w.value='15';w.dispatchEvent(new Event('input',{bubbles:true}));});await wait(200);
- const h1=await safe(pg,()=>{const raw=JSON.parse(localStorage.getItem('cb2_sessions')||'[]').filter(x=>x.dateISO==='2026-12-02');return raw.map(x=>x.loc+':'+x.entries.la1.map(q=>q.r+'x'+q.w).join('/')).sort().join(' | ');});
+ const h1=await safe(pg,()=>{const raw=JSON.parse(localStorage.getItem('cb2_sessions')||'[]').filter(x=>x.dateISO==='2026-12-16');return raw.map(x=>x.loc+':'+x.entries.la1.map(q=>q.r+'x'+q.w).join('/')).sort().join(' | ');});
  T('webkit lift: after gym sets, Home opens its own empty grid and its own record; localStorage holds one record per place',!!h0&&h0.r0===''&&/Commercial Gym log/.test(h0.toast||'')&&h1==='gym:5x80/9x82.5 | home:12x15',JSON.stringify({h0,h1}));
  // the Lift tab: a re-tap changes nothing, and a round trip through Fuel comes back to the same place
  await safe(pg,()=>document.querySelector('#locSeg button[data-loc="gym"]').click());await wait(300);
@@ -171,7 +171,7 @@ T('webkit tech: no manifest or service worker on file:// (install layer is http-
  await safe(pg,()=>switchView('home'));await wait(250);
  await safe(pg,()=>{window.__off=20*60*1000+15*3600*1000;window.dispatchEvent(new Event('pageshow'));});await wait(300);
  const d1=await safe(pg,()=>({today:todayISO(),cta:(document.querySelector('#view-home .cta')||{}).textContent}));
- T('webkit home: a resumed page (pageshow) after the date has moved redraws Home for the new day',!!d1&&d1.today==='2026-12-03'&&/Legs B/.test(d1.cta||''),JSON.stringify(d1));
+ T('webkit home: a resumed page (pageshow) after the date has moved redraws Home for the new day',!!d1&&d1.today==='2026-12-17'&&/Legs B/.test(d1.cta||''),JSON.stringify(d1));
  T('webkit S2: no page errors in these steps',perr.length===0,perr.join('|').slice(0,200));
  await c.close();}
 // Round-3 stage S3 (29 Sep 2026): accessibility as Safari runs it -- the keyboard pattern on the tab bar and the custom accordion buttons, the focus ring (Safari's own default ring was 2.94:1 on the segment buttons), the toast live region, the Lift toggles keeping the page in place, and the tab bar's layout unchanged by the new tablist wrapper.
@@ -180,7 +180,7 @@ T('webkit tech: no manifest or service worker on file:// (install layer is http-
  const safe=async(pg,fn,arg)=>{try{return await pg.evaluate(fn,arg);}catch(e){return {err:String(e&&e.message||e).slice(0,140)};}};
  const c=await b.newContext({viewport:{width:390,height:844},deviceScaleFactor:2,timezoneId:'Africa/Johannesburg'});
  await c.route(u=>!(u.protocol==='file:'||u.protocol==='data:'||u.protocol==='blob:'),r=>r.fulfill({status:200,contentType:'text/css',body:''}));
- await c.addInitScript(MOCKS('2026-11-30')+'try{localStorage.clear();}catch(e){}'+DEMO);
+ await c.addInitScript(MOCKS('2026-12-14')+'try{localStorage.clear();}catch(e){}'+DEMO);
  const pg=await c.newPage();const perr=[];pg.on('pageerror',e=>perr.push(e.message));pg.on('console',m=>{if(m.type()==='error')perr.push(m.text());});
  await pg.goto('file://'+file,{waitUntil:'load'});await wait(1200);
  // tab bar layout: eight columns edge to edge (the tablist wrapper must not change the layout). Since P4b a tab is never narrower than its label, so a long label (Roadmap, Numbers) may take a little more than an equal share; every tab stays 48 px+ at 390
@@ -222,7 +222,7 @@ T('webkit tech: no manifest or service worker on file:// (install layer is http-
 {const MOCKS=iso=>"(function(){var R=Date;var base=new R('"+iso+"T09:00:00+02:00').getTime();class M extends R{constructor(...a){if(a.length===0)super(base);else super(...a);}static now(){return base;}}window.Date=M;})();";
  const c=await b.newContext({viewport:{width:390,height:844},deviceScaleFactor:2,timezoneId:'Africa/Johannesburg'});
  await c.route(u=>!(u.protocol==='file:'||u.protocol==='data:'||u.protocol==='blob:'),r=>r.fulfill({status:200,contentType:'text/css',body:''}));
- await c.addInitScript(MOCKS('2026-12-12')+'localStorage.clear();localStorage.setItem("cb2_pure","true");');
+ await c.addInitScript(MOCKS('2026-12-26')+'localStorage.clear();localStorage.setItem("cb2_pure","true");');
  const pg=await c.newPage();const perr=[];pg.on('pageerror',e=>perr.push(e.message));
  await pg.goto('file://'+file,{waitUntil:'load'});await wait(1200);
  let g=null;try{g=await pg.evaluate(()=>{switchView('lift');curDay='legsA';renderDayPills();renderLiftDay();const ex=document.querySelector('#liftBody .ex');const rows=[...ex.querySelectorAll('.set-row')];const w=document.querySelector('input[data-ex="ga1"][data-i="0"][data-f="w"]'),r=document.querySelector('input[data-ex="ga1"][data-i="0"][data-f="r"]');
@@ -249,7 +249,7 @@ T('webkit tech: no manifest or service worker on file:// (install layer is http-
 {const MOCKS=iso=>"(function(){var R=Date;var base=new R('"+iso+"T09:00:00+02:00').getTime();class M extends R{constructor(...a){if(a.length===0)super(base);else super(...a);}static now(){return base;}}window.Date=M;})();";
  const c=await b.newContext({viewport:{width:390,height:844},deviceScaleFactor:2,timezoneId:'Africa/Johannesburg'});
  await c.route(u=>!(u.protocol==='file:'||u.protocol==='data:'||u.protocol==='blob:'),r=>r.fulfill({status:200,contentType:'text/css',body:''}));
- await c.addInitScript(MOCKS('2026-11-15')+'if(!sessionStorage.getItem("wkrl")){sessionStorage.setItem("wkrl","1");localStorage.clear();}');
+ await c.addInitScript(MOCKS('2026-12-06')+'if(!sessionStorage.getItem("wkrl")){sessionStorage.setItem("wkrl","1");localStorage.clear();}');
  const pg=await c.newPage();const perr=[];pg.on('pageerror',e=>perr.push(e.message));
  await pg.goto('file://'+file,{waitUntil:'load'});await wait(1200);
  let g=null;try{g=await pg.evaluate(async()=>{const W=ms=>new Promise(r=>setTimeout(r,ms)),el=id=>document.getElementById(id);switchView('lift');await W(300);
@@ -259,14 +259,14 @@ T('webkit tech: no manifest or service worker on file:// (install layer is http-
    o.ls=JSON.parse(localStorage.getItem('cb2_runs')||'[]');o.toast=((el('toast')||{}).innerText||'').replace(/\s+/g,' ').slice(0,60);
    switchView('track');await W(300);const tb=document.querySelector('.track-tabs button[data-tp="mileage"]');if(tb)tb.click();await W(300);const pane=el('tp-mileage');
    o.tab=!!tb;o.pane=!!(pane&&pane.getClientRects().length);o.rows=[...document.querySelectorAll('#runList .log-row')].map(r=>r.innerText.replace(/\s+/g,' ').trim());o.tabsFit=(w=>!!w&&w.scrollWidth<=w.clientWidth+1)(document.querySelector('.track-tabs'));return o;});}catch(e){g={err:String(e&&e.message||e).slice(0,200)};}
- T('webkit run log: on Sun 15 Nov the Lift tab shows "Log a run" inside the Run section, prefilled Long / 7 km / today with 16 px fields; 49:00 saves one row to cb2_runs with an Undo toast, and Track lists it under a Runs tab that fits at 390 px',
-   !!g&&g.inSec&&g.vis&&g.type==='Long'&&g.dist==='7'&&g.date==='2026-11-15'&&Array.isArray(g.px)&&g.px.every(x=>x>=16)&&g.wide&&Array.isArray(g.ls)&&g.ls.length===1&&g.ls[0].dist===7&&g.ls[0].time===2940&&g.ls[0].type==='Long'&&/^Run logged · 7 km · 7:00\/km/.test(g.toast||'')&&g.tab&&g.pane&&g.tabsFit&&Array.isArray(g.rows)&&g.rows.length===1&&/^15 Nov 7km 7:00\/km · Long · 49:00/.test(g.rows[0]),JSON.stringify(g).slice(0,380)+' '+perr.join('|').slice(0,120));
+ T('webkit run log: on Sun 6 Dec (the first long run, 7 km) the Lift tab shows "Log a run" inside the Run section, prefilled Long / 7 km / today with 16 px fields; 49:00 saves one row to cb2_runs with an Undo toast, and Track lists it under a Runs tab that fits at 390 px',
+   !!g&&g.inSec&&g.vis&&g.type==='Long'&&g.dist==='7'&&g.date==='2026-12-06'&&Array.isArray(g.px)&&g.px.every(x=>x>=16)&&g.wide&&Array.isArray(g.ls)&&g.ls.length===1&&g.ls[0].dist===7&&g.ls[0].time===2940&&g.ls[0].type==='Long'&&/^Run logged · 7 km · 7:00\/km/.test(g.toast||'')&&g.tab&&g.pane&&g.tabsFit&&Array.isArray(g.rows)&&g.rows.length===1&&/^6 Dec 7km 7:00\/km · Long · 49:00/.test(g.rows[0]),JSON.stringify(g).slice(0,380)+' '+perr.join('|').slice(0,120));
  errs.push(...perr);await c.close();}
 // The body is the game (17 Nov 2026) on Safari's engine: the Home card and Track > Regions with the qa stub of MuscleMap, a pick, a re-render,
 // a moment from the set tick, and the numbers-only card when no module is there. Own context (storage isolated).
 {const gctx=async(stub,extra)=>{const c=await b.newContext({viewport:{width:390,height:844},deviceScaleFactor:1,timezoneId:'Africa/Johannesburg'});await c.route(u=>!(u.protocol==='file:'||u.protocol==='data:'||u.protocol==='blob:'),r=>r.fulfill({status:200,contentType:'text/css',body:''}));
-   await c.addInitScript(()=>{const R=Date;const fixed=new R('2026-11-28T09:00:00+02:00').getTime();class M extends R{constructor(...a){if(a.length===0)super(fixed);else super(...a);}static now(){return fixed;}}window.Date=M;try{localStorage.clear();
-     localStorage.setItem('cb2_sessions',JSON.stringify([{id:'w1',dateISO:'2026-11-21',day:'legsA',loc:'gym',entries:{ga1:[{r:'5',w:'100',rpe:'7'},{r:'6',w:'90'}]}},{id:'w2',dateISO:'2026-11-28',day:'legsA',loc:'gym',entries:{ga3:[{r:'10',w:'60'}]}}]));}catch(e){}});
+   await c.addInitScript(()=>{const R=Date;const fixed=new R('2026-12-12T09:00:00+02:00').getTime();class M extends R{constructor(...a){if(a.length===0)super(fixed);else super(...a);}static now(){return fixed;}}window.Date=M;try{localStorage.clear();
+     localStorage.setItem('cb2_sessions',JSON.stringify([{id:'w1',dateISO:'2026-12-05',day:'legsA',loc:'gym',entries:{ga1:[{r:'5',w:'100',rpe:'7'},{r:'6',w:'90'}]}},{id:'w2',dateISO:'2026-12-12',day:'legsA',loc:'gym',entries:{ga3:[{r:'10',w:'60'}]}}]));}catch(e){}});
    if(stub==='stub')await c.addInitScript({content:fs.readFileSync(path.resolve(__dirname,'mm_stub.js'),'utf8')});
    if(stub==='none')await c.addInitScript({content:'Object.defineProperty(window,"MuscleMap",{get:function(){return undefined;},set:function(){},configurable:false});'});if(extra)await c.addInitScript({content:extra});const q=await c.newPage();const e=[];q.on('pageerror',x=>e.push(x.message));await q.goto('file://'+file,{waitUntil:'load'});await wait(1200);return {c,q,e};};
  const g=await gctx('stub');const r=await g.q.evaluate(async()=>{const W=ms=>new Promise(r=>setTimeout(r,ms));const o={};for(let i=0;i<60;i++){const f=document.getElementById('gmFig-home');if(f&&f.getAttribute('data-gm')==='on')break;await W(100);}o.card=/Weeks complete: \d+/.test((document.getElementById('gmCard')||{}).innerText||'');o.home=(document.getElementById('gmFig-home')||{}).getAttribute?document.getElementById('gmFig-home').getAttribute('data-gm'):null;
@@ -332,8 +332,8 @@ T('webkit tech: no manifest or service worker on file:// (install layer is http-
 // (the seed runs once, behind a marker key that is not an app key, so the wipe below removes every app key and the seed does not run again after Restore's reload)
 // Rewards (17 Nov 2026) on Safari's engine: settings saved from the card -> cb2_rewards in localStorage -> backup -> wipe -> restore across the reload; the card on Track › Regions with its chips. Own context.
 {const c=await b.newContext({viewport:{width:390,height:844},deviceScaleFactor:1,timezoneId:'Africa/Johannesburg'});await c.route(u=>!(u.protocol==='file:'||u.protocol==='data:'||u.protocol==='blob:'),r=>r.fulfill({status:200,contentType:'text/css',body:''}));
- await c.addInitScript(()=>{const R=Date;const fixed=new R('2026-11-27T09:00:00+02:00').getTime();class M extends R{constructor(...a){if(a.length===0)super(fixed);else super(...a);}static now(){return fixed;}}window.Date=M;
-   try{if(!localStorage.getItem('__rwWk')){localStorage.clear();localStorage.setItem('__rwWk','1');localStorage.setItem('cb2_pure','true');localStorage.setItem('cb2_weight',JSON.stringify([{date:'2026-11-21',v:88.2}]));}}catch(e){}});
+ await c.addInitScript(()=>{const R=Date;const fixed=new R('2026-12-11T09:00:00+02:00').getTime();class M extends R{constructor(...a){if(a.length===0)super(fixed);else super(...a);}static now(){return fixed;}}window.Date=M;
+   try{if(!localStorage.getItem('__rwWk')){localStorage.clear();localStorage.setItem('__rwWk','1');localStorage.setItem('cb2_pure','true');localStorage.setItem('cb2_weight',JSON.stringify([{date:'2026-12-05',v:88.2}]));}}catch(e){}});
  const q=await c.newPage();const e=[];q.on('pageerror',x=>e.push(x.message));let o={};
  try{await q.goto('file://'+file,{waitUntil:'load'});await wait(1200);
   o=await q.evaluate(async()=>{const W=ms=>new Promise(r=>setTimeout(r,ms));const set=async(id,v)=>{const el=document.getElementById(id);if(!el)return;if(el.type==='checkbox'){if(el.checked!==v)el.click();}else{el.value=v;el.dispatchEvent(new Event('change',{bubbles:true}));}await W(80);};
@@ -350,7 +350,7 @@ T('webkit tech: no manifest or service worker on file:// (install layer is http-
 // fallbacks keep Home within 1% of its real-font height.
 {const {FONTS_OFF}=require('./fontroute');const DEMO=fs.readFileSync(path.join(__dirname,'fixtures','demo.setup.js'),'utf8').trim().split('\n').pop();
  const run=async(off)=>{const c=await b.newContext({viewport:{width:390,height:844},deviceScaleFactor:1,timezoneId:'Africa/Johannesburg'});await c.route(u=>!(u.protocol==='file:'||u.protocol==='data:'||u.protocol==='blob:'),r=>r.abort('internetdisconnected'));
-   await c.addInitScript(i=>{const R=Date;const fixed=new R(i+'T09:00:00+02:00').getTime();class M extends R{constructor(...a){if(a.length===0)super(fixed);else super(...a);}static now(){return fixed;}}window.Date=M;},'2026-11-28');
+   await c.addInitScript(i=>{const R=Date;const fixed=new R(i+'T09:00:00+02:00').getTime();class M extends R{constructor(...a){if(a.length===0)super(fixed);else super(...a);}static now(){return fixed;}}window.Date=M;},'2026-12-12');
    await c.addInitScript('try{localStorage.clear();}catch(e){}'+DEMO);if(off)await c.addInitScript(FONTS_OFF);
    const pg=await c.newPage();let r=null;try{await pg.goto('file://'+file,{waitUntil:'load'});await wait(1500);r=await pg.evaluate(async()=>{await document.fonts.ready;switchView('home');await new Promise(z=>setTimeout(z,300));
      const h=document.documentElement.scrollHeight;const hb=document.querySelector('header.app');const hdr=hb?Math.round(hb.getBoundingClientRect().height*100)/100:-1;switchView('lift');await new Promise(z=>setTimeout(z,300));const rs=document.getElementById('runSec');const runSec=rs?Math.round(rs.getBoundingClientRect().height):0;switchView('run');await new Promise(z=>setTimeout(z,300));const run=document.documentElement.scrollHeight;switchView('home');
@@ -393,8 +393,8 @@ T('webkit tech: no manifest or service worker on file:// (install layer is http-
 // a height-only change (the iOS toolbar) redraws nothing; labels 10.5-12.6 px at 390 and 844.
 {const c=await b.newContext({viewport:{width:390,height:844},deviceScaleFactor:2,timezoneId:'Africa/Johannesburg'});
  await c.route(u=>!(u.protocol==='file:'||u.protocol==='data:'||u.protocol==='blob:'),r=>r.fulfill({status:200,contentType:'text/css',body:''}));
- await c.addInitScript(()=>{const R=Date;const fixed=new R('2026-11-28T09:00:00+02:00').getTime();class M extends R{constructor(...a){if(a.length===0)super(fixed);else super(...a);}static now(){return fixed;}}window.Date=M;
-  try{localStorage.clear();localStorage.setItem('cb2_pure','true');localStorage.setItem('cb2_weight',JSON.stringify([{date:'2026-11-14',v:88},{date:'2026-11-21',v:88.4},{date:'2026-11-27',v:88.8}]));}catch(e){}});
+ await c.addInitScript(()=>{const R=Date;const fixed=new R('2026-12-12T09:00:00+02:00').getTime();class M extends R{constructor(...a){if(a.length===0)super(fixed);else super(...a);}static now(){return fixed;}}window.Date=M;
+  try{localStorage.clear();localStorage.setItem('cb2_pure','true');localStorage.setItem('cb2_weight',JSON.stringify([{date:'2026-11-28',v:88},{date:'2026-12-05',v:88.4},{date:'2026-12-11',v:88.8}]));}catch(e){}});
  let r=null;const e6=[];try{const pg=await c.newPage();pg.on('pageerror',e=>e6.push(e.message));pg.on('console',m=>{if(m.type()==='error')e6.push(m.text());});
   await pg.goto('file://'+file,{waitUntil:'load'});await pg.waitForFunction(()=>typeof switchView==='function'&&typeof chartDraw==='function'&&typeof DB==='object',null,{timeout:15000});await wait(800);
   const m=()=>pg.evaluate(()=>{const s=document.querySelector('#wChart svg[data-tip]');if(!s)return null;const bb=s.getBoundingClientRect(),vb=s.viewBox.baseVal.width,fs=[...s.querySelectorAll('text')].filter(t=>t.textContent.trim()).map(t=>parseFloat(getComputedStyle(t).fontSize)*bb.width/vb);
@@ -408,12 +408,12 @@ T('webkit tech: no manifest or service worker on file:// (install layer is http-
   r={a,h,b2,cd};}catch(e){r={err:String(e&&e.message||e).slice(0,200)};}
  await c.close();
  T('webkit P6 charts: labels 10.5-12.6 px at 390 and 844, a height-only change and a scroll redraw nothing (same drawing node), a rotation redraws the chart once at 560 and keeps the reading',
-   !!r&&!r.err&&r.a&&r.b2&&r.a.mn>=10.5&&r.a.mx<=12.6&&r.a.vb===r.a.w&&r.h===0&&r.cd.length===1&&r.b2.vb===560&&r.b2.w===560&&r.b2.mn>=10.5&&r.b2.mx<=12.6&&r.a.r==='21 Nov · 88.4 kg'&&r.b2.r===r.a.r&&r.b2.id!==r.a.id&&e6.length===0,JSON.stringify({r,e6}).slice(0,400));}
+   !!r&&!r.err&&r.a&&r.b2&&r.a.mn>=10.5&&r.a.mx<=12.6&&r.a.vb===r.a.w&&r.h===0&&r.cd.length===1&&r.b2.vb===560&&r.b2.w===560&&r.b2.mn>=10.5&&r.b2.mx<=12.6&&r.a.r==='5 Dec · 88.4 kg'&&r.b2.r===r.a.r&&r.b2.id!==r.a.id&&e6.length===0,JSON.stringify({r,e6}).slice(0,400));}
 // P6 (repair P6-V2-1) the Runs tab on Safari's engine: the weekly-volume bar chart and the longest-run and easy-pace line charts draw at their own width, at 390 and 820
 {const c=await b.newContext({viewport:{width:390,height:844},deviceScaleFactor:2,timezoneId:'Africa/Johannesburg'});
  await c.route(u=>!(u.protocol==='file:'||u.protocol==='data:'||u.protocol==='blob:'),r=>r.fulfill({status:200,contentType:'text/css',body:''}));
- await c.addInitScript(()=>{const R=Date;const fixed=new R('2026-11-28T09:00:00+02:00').getTime();class M extends R{constructor(...a){if(a.length===0)super(fixed);else super(...a);}static now(){return fixed;}}window.Date=M;
-  try{localStorage.clear();localStorage.setItem('cb2_pure','true');localStorage.setItem('cb2_runs',JSON.stringify([{date:'2026-11-15',type:'Long',dist:6,time:2340},{date:'2026-11-17',type:'Check',dist:1,time:390},{date:'2026-11-19',type:'Easy',dist:4,time:1560},{date:'2026-11-22',type:'Long',dist:7,time:2730},{date:'2026-11-24',type:'Easy',dist:5,time:1950},{date:'2026-11-26',type:'Easy',dist:4.5,time:1755}]));}catch(e){}});
+ await c.addInitScript(()=>{const R=Date;const fixed=new R('2026-12-12T09:00:00+02:00').getTime();class M extends R{constructor(...a){if(a.length===0)super(fixed);else super(...a);}static now(){return fixed;}}window.Date=M;
+  try{localStorage.clear();localStorage.setItem('cb2_pure','true');localStorage.setItem('cb2_runs',JSON.stringify([{date:'2026-11-29',type:'Long',dist:6,time:2340},{date:'2026-12-01',type:'Check',dist:1,time:390},{date:'2026-12-03',type:'Easy',dist:4,time:1560},{date:'2026-12-06',type:'Long',dist:7,time:2730},{date:'2026-12-08',type:'Easy',dist:5,time:1950},{date:'2026-12-10',type:'Easy',dist:4.5,time:1755}]));}catch(e){}});
  let r=null;const e7=[];try{const pg=await c.newPage();pg.on('pageerror',e=>e7.push(e.message));
   await pg.goto('file://'+file,{waitUntil:'load'});await pg.waitForFunction(()=>typeof switchView==='function'&&typeof DB==='object',null,{timeout:15000});await wait(800);
   const m=()=>pg.evaluate(()=>['mChart','lrChart','paceChart'].map(id=>{const s=document.querySelector('#'+id+' svg.chart-svg');if(!s)return {id,none:true};const bb=s.getBoundingClientRect(),vb=s.viewBox.baseVal.width,fs=[...s.querySelectorAll('text')].filter(t=>t.textContent.trim()).map(t=>parseFloat(getComputedStyle(t).fontSize)*bb.width/vb);
@@ -430,7 +430,7 @@ T('webkit tech: no manifest or service worker on file:// (install layer is http-
  const c=await b.newContext({viewport:{width:390,height:844},deviceScaleFactor:2,timezoneId:'Africa/Johannesburg'});
  await c.route(u=>!(u.protocol==='file:'||u.protocol==='data:'||u.protocol==='blob:'),r=>r.fulfill({status:200,contentType:'text/css',body:''}));
  const DEMO=fs.readFileSync(path.resolve(__dirname,'fixtures/demo.setup.js'),'utf8').trim().split('\n').pop();
- await c.addInitScript(MOCKS('2026-11-28')+'if(!sessionStorage.getItem("wkp2")){sessionStorage.setItem("wkp2","1");localStorage.clear();'+DEMO+'}');
+ await c.addInitScript(MOCKS('2026-12-12')+'if(!sessionStorage.getItem("wkp2")){sessionStorage.setItem("wkp2","1");localStorage.clear();'+DEMO+'}');
  const pg=await c.newPage();const perr=[];pg.on('pageerror',e=>perr.push(e.message));
  await pg.goto('file://'+file,{waitUntil:'load'});await wait(1500);
  let a=null,z=null,h=null;
@@ -451,7 +451,7 @@ T('webkit tech: no manifest or service worker on file:// (install layer is http-
  const c=await b.newContext({viewport:{width:390,height:844},timezoneId:'Africa/Johannesburg'});
  await c.route(u=>!(u.protocol==='file:'||u.protocol==='data:'||u.protocol==='blob:'),r=>r.fulfill({status:200,contentType:'text/css',body:''}));
  const DEMO=fs.readFileSync(path.resolve(__dirname,'fixtures/demo.setup.js'),'utf8').trim().split('\n').pop();
- await c.addInitScript(MOCKS('2026-11-28')+'if(!sessionStorage.getItem("wkp2v")){sessionStorage.setItem("wkp2v","1");localStorage.clear();'+DEMO+'}');
+ await c.addInitScript(MOCKS('2026-12-12')+'if(!sessionStorage.getItem("wkp2v")){sessionStorage.setItem("wkp2v","1");localStorage.clear();'+DEMO+'}');
  const pg=await c.newPage();const perr=[];pg.on('pageerror',e=>perr.push(e.message));let t=null,v=null;
  try{await pg.goto('file://'+file,{waitUntil:'load'});await wait(1500);
   t=await pg.evaluate(async()=>{const W=ms=>new Promise(r=>setTimeout(r,ms));switchView('lift');await W(300);const i=document.querySelector('#liftBody input.cell[data-f="w"]');if(!i)return {missing:true};
@@ -489,7 +489,7 @@ for(const dsf of [3,1]){let r=null;const perr=[];const c=await b.newContext({vie
  const c=await b.newContext({viewport:{width:390,height:844},deviceScaleFactor:2,timezoneId:'Africa/Johannesburg'});
  const DEMO=fs.readFileSync(path.resolve(__dirname,'fixtures/demo.setup.js'),'utf8').trim().split('\n').pop();
  await c.route(u=>!(u.protocol==='file:'||u.protocol==='data:'||u.protocol==='blob:'),r=>r.fulfill(P5F(r.request().url())||{status:200,contentType:'text/css',body:''}));
- await c.addInitScript(MOCKS('2026-11-23')+'localStorage.clear();'+DEMO);
+ await c.addInitScript(MOCKS('2026-12-07')+'localStorage.clear();'+DEMO);
  const pg=await c.newPage();const perr=[];pg.on('pageerror',e=>perr.push(e.message));let o={};
  try{await pg.goto('file://'+file,{waitUntil:'load'});await wait(1500);await pg.evaluate(()=>{window.__p5s=e=>new Promise(res=>{const t0=performance.now();const f=()=>{const busy=document.getAnimations().some(x=>x.playState==='running'&&x.effect&&x.effect.target&&x.effect.target.contains&&x.effect.target.contains(e));if(busy&&performance.now()-t0<1500)setTimeout(f,40);else res();};f();});}); // readings wait for the card entrance slide to end (WebKit ran it past 400 ms)
   for(const [v,x] of [['home','fuel'],['fuel','roadmap']]){await pg.click('#tab-'+v);await wait(400);
