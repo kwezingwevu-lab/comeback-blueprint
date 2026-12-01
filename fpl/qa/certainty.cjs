@@ -463,24 +463,29 @@ const HZK = (() => { const k = JSON.parse(JSON.stringify(K)), line = (b) => (x, 
   k.shrink.searched.seLine = k.shrink.searched.seLine.map(line(0.31)); k.shrink.given.seLine = k.shrink.given.seLine.map(line(0.41)); return k; })();
 const hzWant = (k, cls, nx) => { const S2 = k.shrink[cls]; return "GW" + (nx + k.maxH + 1) + " onward is further ahead than anything measured; the slope is held at its floor (" + S2.betaFloor + ") and its standard error at the last horizon measured (" + S2.seLine[k.maxH] + ")."; };
 const prop17d = (M) => ["given", "searched"].every((cls) => { const SK = C.shrinkOf(HZK, cls);
-  return !!SK && M.horizonLimit(C, HZK, SK, 30, [0, HZK.maxH + 1]) === hzWant(HZK, cls, 30) && M.horizonLimit(C, HZK, SK, 30, [0, HZK.maxH]) === null && M.horizonLimit(C, HZK, SK, 30, []) === null; });
+  return !!SK && M.horizonLimit(C, HZK, SK, 30, [0, HZK.maxH + 1]) === hzWant(HZK, cls, 30) && M.horizonLimit(C, HZK, SK, 30, [0, HZK.maxH + 3]) === hzWant(HZK, cls, 30) &&
+    M.horizonLimit(C, HZK, SK, 30, [0, HZK.maxH]) === null && M.horizonLimit(C, HZK, SK, 30, []) === null; });
 ok("17 past the longest horizon measured the limit names the entry's own class, its floor and its standard error at maxH (on constants built here: given " + HZK.shrink.given.betaFloor + " and " + HZK.shrink.given.seLine[HZK.maxH] + ", searched " + HZK.shrink.searched.betaFloor + " and " + HZK.shrink.searched.seLine[HZK.maxH] + "), and an entry wholly inside the horizon carries no such sentence",
   prop17d(CERT), safe(() => String(CERT.horizonLimit(C, HZK, C.shrinkOf(HZK, "given"), 30, [HZK.maxH + 1]))));
 bites("the searched class's floor printed for a given-class entry", () => prop17d(mutant("pipeline/certainty.cjs", 'the slope is held at its floor (" + SK.betaFloor + ")', 'the slope is held at its floor (" + K.betaFloor + ")')));
 bites("the standard error read at the entry's first week, not at the last horizon measured", () => prop17d(mutant("pipeline/certainty.cjs", 'the last horizon measured (" + C.seAt(SK, K.maxH, K.maxH) + ").";', 'the last horizon measured (" + C.seAt(SK, 0, K.maxH) + ").";')));
 bites("the sentence carried by an entry whose last week is exactly the longest horizon measured", () => prop17d(mutant("pipeline/certainty.cjs", "!hs.some((h) => h > K.maxH)) return null;", "!hs.some((h) => h >= K.maxH)) return null;")));
+bites("the gameweek named is the entry's furthest week, not the first one past the horizon", () => prop17d(mutant("pipeline/certainty.cjs", 'return "GW" + (next + K.maxH + 1) + " onward is further ahead', 'return "GW" + (next + Math.max.apply(null, hs)) + " onward is further ahead')));
 // and the stage on the day's block: every entry carries exactly that sentence for its class when one of its simulated weeks
 // is past maxH, and none otherwise (how many are past the horizon depends on the day; the rule above does not). A season
 // entry simulates its window only: its later weeks are solved totals, named by a sentence of their own, not by this one.
 const prop17e = (R) => { let past = 0; const es = Object.keys(R.entries).filter((id) => R.entries[id].ok);
   const good = es.length > 0 && es.every((id) => { const e = R.entries[id], SK = C.shrinkOf(K, e.basis.shrink.class), hs = (e.basis.weeks || []).map((g) => g - next);
     const got = e.basis.limits.filter((x) => x.indexOf("is further ahead than anything measured") >= 0);
-    if (/-season$/.test(id)) return got.length === 0 && e.basis.limits.some((x) => x.indexOf("exist only as solved totals") >= 0);
+    if (/-season$/.test(id)) { const sib = R.entries[id.replace(/-season$/, "")];
+      if (!e.basis.limits.some((x) => x.indexOf("exist only as solved totals") >= 0)) return false; if (!sib || !sib.ok) return true;
+      const wantS = CERT.horizonLimit(C, K, SK, next, (sib.basis.weeks || []).map((g) => g - next)); if (wantS !== null) past++;
+      return wantS === null ? got.length === 0 : got.length === 1 && got[0] === wantS; }
     const want = CERT.horizonLimit(C, K, SK, next, hs);
     if (want === null) return got.length === 0; past++;
     return got.length === 1 && got[0] === want && got[0].indexOf("(" + SK.betaFloor + ")") >= 0 && got[0].indexOf("(" + SK.seLine[K.maxH] + ")") >= 0; });
   return { good, past }; };
-{ const v = safe(() => prop17e(R1)); ok("17 the stage: each entry with a week past GW" + (next + K.maxH) + " carries the horizon sentence with its own class's floor and last standard error, once, and no other entry carries it (a season entry's later weeks are solved totals with a sentence of their own; " + (v.past || 0) + " past the horizon on this block)", v.good === true, v.threw || ""); }
+{ const v = safe(() => prop17e(R1)); ok("17 the stage: each entry with a week past GW" + (next + K.maxH) + " carries the horizon sentence with its own class's floor and last standard error, once, and no other entry carries it (a season entry is held on its simulated window, its sibling's weeks: its later weeks are solved totals with a sentence of their own; " + (v.past || 0) + " past the horizon on this block)", v.good === true, v.threw || ""); }
 { const h = R1.entries["d-h2h-" + next], H = PRE.h2h;
   const raw = (R) => { const e = R.entries["d-h2h-" + next]; return !!e && e.ok && !!e.basis.raw && e.basis.raw.p === H.win && e.basis.limits.some((x) => /bare simulation/.test(x)); };
   if (H && H.game === "draft" && H.gw === next && PRE.hash === PLAN.hash) {

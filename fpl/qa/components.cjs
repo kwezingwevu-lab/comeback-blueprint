@@ -2289,6 +2289,26 @@ console.log("--- v110 D3 · the Draft tab ---");
     const L4 = JSON.parse(JSON.stringify(LIVE)); const cur = Number(L4.current_event);
     L4.survivor = { id: 817455, members: [me, 11, 12, 13].map(function (e, i) { const gws = []; for (let g = 1; g <= cur; g++) gws.push([g, 50 + 5 * i + (g % 3), 0]); return { entry: e, gws: gws }; }) };
     const s1 = svOpen(L4), T1 = s1.ok ? txt(secOf(s1.html, "rv-survivor")) : "";
+    // 1 Dec 2026: a table FPL is recalculating (a team joined: place 0, every total 0) is not "no scores yet". Two leagues are
+    // built here from the block's own: one that had a place last gameweek (recalculating) and one that never had (not started).
+    { const tbOpen = function (live) { const p = rivProps({ ctx: ctxOf(live, baseState) }); p.ui = { mode: "full", tab: "rivals", open: { "rv-table": true }, reveals: {} }; return tryRender("TabRivals", p); };
+      const zero = function (lg, name, last) { lg.name = name; lg.rank = 0; lg.last_rank = last; lg.standings.forEach(function (r) { r.total = 0; r.rank = 0; }); return lg; };
+      const L5 = JSON.parse(JSON.stringify(LIVE)), two = L5.leagues.filter(function (l) { return Array.isArray(l.standings) && l.standings.length > 1; });
+      if (assert("RV-table-the-block-carries-two-leagues-with-tables-to-build-the-recalculating-fixture-on", two.length >= 2, two.length + " leagues with standings")) {
+        zero(two[0], "Recalc League A", 15); zero(two[1], "Unstarted League B", 0);
+        const t5 = tbOpen(L5), T5 = t5.ok ? txt(secOf(t5.html, "rv-table")) : "", note5 = t5.ok ? (/data-testid="rv-table-recalc"[^>]*>([^<]*)</.exec(t5.html) || [])[1] || "" : "";
+        assert("RV-table-a-table-FPL-is-recalculating-is-named-as-that-with-last-week's-place-and-never-as-no-scores-yet",
+          t5.ok && T5.indexOf("Recalc League A · recalculating") >= 0 && T5.indexOf("Recalc League A · no scores yet") < 0 &&
+          /^FPL is recalculating /.test(note5) && note5.indexOf("Recalc League A (you were 15th after the last gameweek)") >= 0 && /no place or gap until it has finished/.test(note5),
+          t5.ok ? "note «" + note5 + "» table «" + T5.slice(0, 260) + "»" : String(t5.err && t5.err.message));
+        assert("RV-table-a-league-that-never-had-a-place-still-says-no-scores-yet-and-is-not-in-the-recalculating-note",
+          t5.ok && T5.indexOf("Unstarted League B · no scores yet") >= 0 && T5.indexOf("Unstarted League B · recalculating") < 0 && note5.indexOf("Unstarted League B") < 0, "note «" + note5 + "»");
+        // and a block with every table started carries no note and neither label
+        const L6 = JSON.parse(JSON.stringify(LIVE)); L6.leagues.forEach(function (l, i) { l.rank = l.rank || i + 1; l.last_rank = l.last_rank || i + 1; (l.standings || []).forEach(function (r, j) { r.total = 500 - 3 * j; r.rank = j + 1; }); });
+        const t6 = tbOpen(L6), T6 = t6.ok ? txt(secOf(t6.html, "rv-table")) : "";
+        assert("RV-table-with-every-table-started-there-is-no-recalculating-note-and-neither-label",
+          t6.ok && t6.html.indexOf('data-testid="rv-table-recalc"') < 0 && T6.indexOf("recalculating") < 0 && T6.indexOf("no scores yet") < 0 && L6.leagues.length > 0, t6.ok ? T6.slice(0, 200) : String(t6.err && t6.err.message));
+      } }
     // N2b: the as-is panels. Classic: eleven, captain and bench from the fifteen owned today; Draft: eleven and bench from the roster.
     const asIs = function (tab, sid) { const p = {}; Object.keys(FIX[tab].props).forEach(function (k) { p[k] = FIX[tab].props[k]; });
       p.ui = { mode: "full", tab: tab === "TabSquad" ? "squad" : "draft", open: {}, reveals: {} }; p.ui.open[sid] = true; return tryRender(tab, p); };

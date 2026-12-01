@@ -558,7 +558,7 @@ if [ -f "$DIST" ]; then
   if [ "$out_paths" = "0" ] && [ "$in_paths" -gt 0 ]; then
     ok "dist-bundle-built-in-the-main-tree" "$in_paths module paths in $DIST, none leaves the tree"
   else
-    bad "dist-bundle-built-in-the-main-tree" "$out_paths module paths in $DIST start with ../ and $in_paths with node_modules/ (a bundle built through a symlinked node_modules: rebuild with node build.cjs in the main checkout)"
+    bad "dist-bundle-built-in-the-main-tree" "$out_paths module paths in $DIST start with ../ and $in_paths with node_modules/ (a bundle built through a symlinked node_modules, or from outside fpl/: run node build.cjs from fpl/ in the main checkout)"
   fi
 fi
 

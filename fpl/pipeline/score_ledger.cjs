@@ -287,6 +287,8 @@ function condMet(r, D) {
    written once the matches were under way cannot replace the forecast. Without the block's calendar nothing is late. */
 function lateRow(r, D) {
   const m = madeOf(r, D); if (m === null) return false;
+  // a row that settles on a gameweek before the one it was logged for was published after that gameweek's lock
+  if (Number.isFinite(r.resolveGw) && r.resolveGw < m) return true;
   const e = ((D && D.gw && D.gw.events) || []).find((x) => x && x.id === m), dl = e && e.dl ? Date.parse(e.dl) : NaN, at = r.at ? Date.parse(r.at) : NaN;
   return Number.isFinite(dl) && Number.isFinite(at) && at >= dl;
 }
@@ -295,7 +297,9 @@ function scoredRows(rows, D) {
     const k = (r.event || r.id) + "|" + (r.kind || "") + "|" + (m === null ? "?" : r.resolveGw - m) + "|" + (Number.isFinite(r.p) ? "p" : "r"); if (!G.has(k)) G.set(k, []); G.get(k).push(r); });
   const out = [], counter = []; G.forEach((list) => {
     const rank = (r) => (!r.cond ? 1 : r.condMet === true ? (r.cond === "as-is" ? 2 : 3) : 9);
-    const later = (a, b) => { const x = String(a.at || ""), y = String(b.at || ""); return x > y ? -1 : x < y ? 1 : 0; };
+    // the later of two rows is the later in time, whatever notation each time is written in; string order only where a time does not parse
+    const tm = (r) => { const t = r.at ? Date.parse(r.at) : NaN; return Number.isFinite(t) ? t : null; };
+    const later = (a, b) => { const x = tm(a), y = tm(b); if (x !== null && y !== null && x !== y) return x > y ? -1 : 1; const s = String(a.at || ""), u = String(b.at || ""); return s > u ? -1 : s < u ? 1 : 0; };
     const best = list.filter((r) => !lateRow(r, D)).sort((a, b) => rank(a) - rank(b) || later(a, b) || (a.id < b.id ? -1 : 1))[0] || null;
     const scored = best && rank(best) < 9 ? best : null;
     if (scored) out.push(scored); list.forEach((r) => { if (r !== scored) counter.push(r); }); });
@@ -367,7 +371,7 @@ function summarise(L, D, opts) {
   const nLate = S.counter.filter((r) => lateRow(r, D)).length, nRep = S.counter.length - nLate;
   const note = !rows.length ? "Nothing is logged yet." :
     rows.length + " forecasts logged" + (first ? " since " + first.slice(0, 10) : "") + " in " + series.length + " series; " + res.length + " settled, " + S.out.length + " scored (one per event in each series and horizon)" +
-    (voids.length ? ", " + voids.length + " void (a claim not lodged as published)" : "") + (nRep ? ", " + nRep + " not scored as a repeat or a roster not fielded" : "") + (nLate ? ", " + nLate + " published after the deadline and never scored" : "") +
+    (voids.length ? ", " + voids.length + " void (a claim not lodged as published)" : "") + (nRep ? ", " + nRep + " not scored as a repeat or a roster not fielded" : "") + (nLate ? ", " + nLate + " logged after the deadline" : "") +
     (waiting.length ? "; " + waiting.length + " waiting, the first at GW" + next : "") + (lapsed.length ? "; " + lapsed.length + " past their week that the block cannot settle" : "") + "." +
     (!S.out.length ? " Nothing has been scored yet." : withScore.length ? " " + withScore.length + " of " + scoredSeries.length + " series rest on " + minWeeks + "+ gameweeks and carry a score against their reference; the rest are too few to say." :
       " No series rests on " + minWeeks + " resolved gameweeks yet, so every one is too few to say.") + " Classic and Draft are never pooled.";

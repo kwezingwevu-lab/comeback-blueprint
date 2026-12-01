@@ -1633,11 +1633,11 @@
   }
  },
  "ledger": {
-  "rows": 191,
+  "rows": 207,
   "resolved": 0,
   "brier": null,
   "coverage80": null,
-  "note": "191 forecasts logged since 2026-11-30 in 35 series; 0 settled, 0 scored (one per event in each series and horizon); 191 waiting, the first at GW13. Nothing has been scored yet. Classic and Draft are never pooled.",
+  "note": "207 forecasts logged since 2026-11-30 in 35 series; 0 settled, 0 scored (one per event in each series and horizon); 207 waiting, the first at GW13. Nothing has been scored yet. Classic and Draft are never pooled.",
   "series": [
    {
     "series": "certainty:armband",
@@ -1677,7 +1677,7 @@
     "series": "certainty:wildcard-timing",
     "game": "classic",
     "horizon": 6,
-    "logged": 16,
+    "logged": 20,
     "voided": 0,
     "scored": 0,
     "weeks": 0,
@@ -1694,7 +1694,7 @@
     "series": "december-first:chips:cal",
     "game": "classic",
     "horizon": 5,
-    "logged": 12,
+    "logged": 18,
     "voided": 0,
     "scored": 0,
     "weeks": 0,
@@ -1711,7 +1711,7 @@
     "series": "december-first:chips:raw",
     "game": "classic",
     "horizon": 5,
-    "logged": 12,
+    "logged": 18,
     "voided": 0,
     "scored": 0,
     "weeks": 0,

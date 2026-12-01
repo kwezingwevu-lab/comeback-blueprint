@@ -3771,13 +3771,16 @@ function TabRivals(props) {
             const st = L.standings || [];
             const first = st[0] ? Number(st[0].total) : 0;
             const mine = st.filter(function (r) { return Number(r.entry) === me; })[0];
-            /* Audit F-09: a league whose table has not started (rank 0, every total 0) has no rank, no gap and no move. */
+            /* Audit F-09: a league whose table has not started (rank 0, every total 0) has no rank, no gap and no move.
+               1 Dec 2026: a table FPL is recalculating reads the same way (a team joined: place 0, every total 0), but the
+               league had a place last gameweek, so the row names it as that and never as "no scores yet". */
             const unstarted = !Number(mine ? mine.rank : L.rank) || (st.length > 0 && st.every(function (r) { return !Number(r.total); }));
+            const recalc = unstarted && Number(L.last_rank) > 0;
             const gap = mine && !unstarted ? first - Number(mine.total) : null;
             const dir = !unstarted && mine && Number(L.last_rank) ? Number(L.last_rank) - Number(mine.rank || L.rank) : 0;
             return (
               <Row key={L.id} cols="minmax(0,1fr) 34px 40px 46px">
-                <span className="nm">{L.name}{unstarted ? <span className="dim"> · no scores yet</span> : null}</span>
+                <span className="nm">{L.name}{unstarted ? <span className="dim">{recalc ? " · recalculating" : " · no scores yet"}</span> : null}</span>
                 <span className="rt dim">{L.size}</span>
                 <span className={"rt " + (dir > 0 ? "go" : dir < 0 ? "out" : "dim")}>{unstarted ? "—" : mine ? mine.rank : L.rank}</span>
                 <span className="rt dim">{gap === null ? "—" : gap}</span>
@@ -3785,6 +3788,16 @@ function TabRivals(props) {
             );
           })}
         </div>
+        {(function () {
+          const re = ctx.leagues.filter(function (L) {
+            const st = L.standings || [], mine = st.filter(function (r) { return Number(r.entry) === me; })[0];
+            return (!Number(mine ? mine.rank : L.rank) || (st.length > 0 && st.every(function (r) { return !Number(r.total); }))) && Number(L.last_rank) > 0;
+          });
+          return re.length ? (
+            <div className="note note-w" data-testid="rv-table-recalc">{"FPL is recalculating " + (re.length === 1 ? "this table, so it shows" : "these tables, so they show") + " no place or gap until it has finished: " +
+              re.map(function (L) { return L.name + " (you were " + (ordinalOf(L.last_rank) || "placed") + " after the last gameweek)"; }).join(", ") + "."}</div>
+          ) : null;
+        })()}
         <div className="dim">Gap is points behind the leader. Rank colour is the move since last gameweek. <Tier k="T0" /> standings</div>
       </Section>
 

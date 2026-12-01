@@ -49,7 +49,7 @@ const WEEKLY = {
     hits: 0, ft_before: 5, ft_after: 1, bank_after: 15,
     manager_choice: "wildcard GW19",
     notes: [
-      "The plan of record is the manager's choice (wildcard GW19): the optimiser's no-wildcard plan (pipeline/solve.py, HiGHS), proved within 0.25% of the best plan without a wildcard, with the fifteen rebuilt in GW19: 460.32 Classic expected points from GW13 to GW19, 0 hits.",
+      "The plan of record is the manager's choice (wildcard GW19): the optimiser's no-wildcard plan (pipeline/solve.py, HiGHS), proved within 0.21% of the best plan without a wildcard, with the fifteen rebuilt in GW19: 460.32 Classic expected points from GW13 to GW19, 0 hits.",
       "Chips in the plan: FH GW15, BB GW17, WC GW19.",
       "Free transfers come from the replayed ledger (data/plan.json replay), never the solver's own variables: 5 into GW13, 1 after it.",
       "No chip before GW13 (the manager's rule of 22 Oct 2026: chips are kept for his last-man-standing league too) and Wildcard 1 in GW19 (his choice of 20 Oct 2026).",
@@ -57,10 +57,10 @@ const WEEKLY = {
       "Rogers, Tavernier, Verbruggen, De Cuyper, Haaland are at or over the 60% rival-ownership gate and kept on purpose; the rule-pure search on the Plan tab prices the difference."
     ],
     why: [
-      "The cost of the manager's rules: the solver's own best plan under the GW13 rule plays the wildcard in GW13 for 464.70 Classic expected points to GW19; the plan of record (wildcard GW19) is 460.32, 4.38 less.",
-      "Timing (data/plan.json timing): wildcard at the solver's week (GW13) 464.70, later (GW14) 461.39, never 451.44 Classic expected points to GW19.",
-      "The wildcard as late as the rules allow, GW19 (the last deadline before set one expires): the no-wildcard plan to the week before, then the fifteen rebuilt for that week (6 changes, 2.76 that week), worth 454.20 Classic expected points, which is 6.12 below the plan, so waiting to the end costs at most that plus the proof tolerance. It is a plan built from a proven one and replayed against the rules, and a floor, not a proved best. Points are counted only to GW19, so a wildcard played in the last week is credited with that week alone and none after it: the cost is what waiting gives up, not the whole comparison.",
-      "Without the wildcard the best plan found is 451.44, so the chip is worth 8.88 over the window.",
+      "The cost of the manager's rules: the solver's own best plan under the GW13 rule plays the wildcard in GW13 for 465.62 Classic expected points to GW19; the plan of record (wildcard GW19) is 460.32, 5.30 less.",
+      "Timing (data/plan.json timing): wildcard at the solver's week (GW13) 465.62, later (GW14) 462.32, never 452.79 Classic expected points to GW19.",
+      "The wildcard as late as the rules allow, GW19 (the last deadline before set one expires): the no-wildcard plan to the week before, then the fifteen rebuilt for that week (6 changes, 2.99 that week), worth 455.78 Classic expected points, which is 4.54 below the plan, so waiting to the end costs at most that plus the proof tolerance. It is a plan built from a proven one and replayed against the rules, and a floor, not a proved best. Points are counted only to GW19, so a wildcard played in the last week is credited with that week alone and none after it: the cost is what waiting gives up, not the whole comparison.",
+      "Without the wildcard the best plan found is 452.79, so the chip is worth 7.53 over the window.",
       "The app's own timing model (src/engine.js wildcardTiming) puts the five-gameweek deficit of the current fifteen at 38.6 and the break-even for waiting at 59.1 by GW19."
     ]
   },
@@ -103,5 +103,5 @@ const WEEKLY = {
 
   // wildcardTiming(ctx) — the app engine's note; `solved` is the optimiser's (data/plan.json timing).
   timing: { now_vs_later: { by_gw19: 59, by_gw38: 77, breakeven_double_gw17: null, breakeven_later_value: 59 },
-    solved: { now: 464.7, later: 461.39, later_gw: 14, never: 451.44, latest: 454.2, latest_gw: 19 } }
+    solved: { now: 465.62, later: 462.32, later_gw: 14, never: 452.79, latest: 455.78, latest_gw: 19 } }
 };

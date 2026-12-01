@@ -19,5 +19,4 @@ HighsMipSolverData::transformNewIntegerFeasibleSolution tmpSolver.run();
 HighsMipSolverData::transformNewIntegerFeasibleSolution tmpSolver.run();
 HighsMipSolverData::transformNewIntegerFeasibleSolution tmpSolver.run();
 HighsMipSolverData::transformNewIntegerFeasibleSolution tmpSolver.run();
-HighsMipSolverData::transformNewIntegerFeasibleSolution tmpSolver.run();
-now Optimization terminated successfully. (HiGHS Status 7: Optimal) 95.7 s · gap 0.003998835587620758 · total 464.06 · obj 407.67 · stored objective was 408.08 · not better on the same params, the file is unchanged
+now Optimization terminated successfully. (HiGHS Status 7: Optimal) 101.1 s · gap 0.000998951167425821 · total 465.62 · obj 408.99 · stored objective was 408.08 · folded into /home/user/comeback-blueprint/fpl/data/solver_timing.json

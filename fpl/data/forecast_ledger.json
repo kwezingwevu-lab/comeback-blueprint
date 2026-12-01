@@ -13355,6 +13355,1810 @@
     "type": "draft-points",
     "gw": 38
    }
+  },
+  {
+   "at": "2026-12-01T12:06:14.341Z",
+   "hash": "46d98c7170020578",
+   "made": 13,
+   "id": "cert:c-wc-latest",
+   "game": "classic",
+   "kind": "certainty:wildcard-timing",
+   "event": "cert:c-wc-latest",
+   "cond": null,
+   "target": "Classic GW13–19: Wildcard 1 GW19, free hit held outscores the plan of record (after hits; equal counts half)",
+   "resolveGw": 19,
+   "p": 0.474924,
+   "pRaw": 0.40935,
+   "outcome": null,
+   "scoredAt": null,
+   "resolve": {
+    "type": "sides",
+    "weeks": {
+     "13": {
+      "a": {
+       "xi": [
+        31,
+        40,
+        60,
+        68,
+        115,
+        346,
+        379,
+        411,
+        427,
+        496,
+        566
+       ],
+       "bench": [
+        127,
+        98,
+        175
+       ],
+       "gk": 109,
+       "c": 411,
+       "v": 379,
+       "tc": false,
+       "hits": 0
+      },
+      "b": {
+       "xi": [
+        31,
+        40,
+        60,
+        68,
+        115,
+        346,
+        379,
+        411,
+        427,
+        496,
+        566
+       ],
+       "bench": [
+        127,
+        98,
+        259
+       ],
+       "gk": 109,
+       "c": 411,
+       "v": 379,
+       "tc": false,
+       "hits": 0
+      }
+     },
+     "14": {
+      "a": {
+       "xi": [
+        31,
+        40,
+        60,
+        68,
+        109,
+        334,
+        346,
+        379,
+        411,
+        427,
+        566
+       ],
+       "bench": [
+        115,
+        127,
+        98
+       ],
+       "gk": 496,
+       "c": 411,
+       "v": 68,
+       "tc": false,
+       "hits": 0
+      },
+      "b": {
+       "xi": [
+        31,
+        40,
+        60,
+        68,
+        109,
+        334,
+        346,
+        379,
+        411,
+        427,
+        566
+       ],
+       "bench": [
+        115,
+        127,
+        98
+       ],
+       "gk": 496,
+       "c": 411,
+       "v": 68,
+       "tc": false,
+       "hits": 0
+      }
+     },
+     "15": {
+      "a": {
+       "xi": [
+        31,
+        40,
+        60,
+        109,
+        115,
+        127,
+        334,
+        379,
+        411,
+        427,
+        566
+       ],
+       "bench": [
+        68,
+        346,
+        98
+       ],
+       "gk": 496,
+       "c": 411,
+       "v": 379,
+       "tc": false,
+       "hits": 0
+      },
+      "b": {
+       "xi": [
+        4,
+        31,
+        109,
+        112,
+        115,
+        124,
+        166,
+        411,
+        426,
+        453,
+        472
+       ],
+       "bench": [
+        489,
+        51,
+        272
+       ],
+       "gk": 572,
+       "c": 411,
+       "v": 426,
+       "tc": false,
+       "hits": 0
+      }
+     },
+     "16": {
+      "a": {
+       "xi": [
+        31,
+        40,
+        60,
+        68,
+        109,
+        115,
+        127,
+        346,
+        379,
+        411,
+        566,
+        334,
+        15,
+        98,
+        385
+       ],
+       "bench": [],
+       "gk": null,
+       "c": 411,
+       "v": 68,
+       "tc": false,
+       "hits": 0
+      },
+      "b": {
+       "xi": [
+        15,
+        31,
+        40,
+        60,
+        68,
+        109,
+        115,
+        334,
+        379,
+        411,
+        566
+       ],
+       "bench": [
+        346,
+        127,
+        98
+       ],
+       "gk": 496,
+       "c": 411,
+       "v": 68,
+       "tc": false,
+       "hits": 0
+      }
+     },
+     "17": {
+      "a": {
+       "xi": [
+        15,
+        31,
+        40,
+        60,
+        68,
+        115,
+        334,
+        379,
+        385,
+        411,
+        566
+       ],
+       "bench": [
+        346,
+        127,
+        98
+       ],
+       "gk": 109,
+       "c": 411,
+       "v": 379,
+       "tc": false,
+       "hits": 0
+      },
+      "b": {
+       "xi": [
+        15,
+        31,
+        60,
+        68,
+        98,
+        109,
+        115,
+        334,
+        379,
+        411,
+        566,
+        40,
+        346,
+        127,
+        385
+       ],
+       "bench": [],
+       "gk": null,
+       "c": 411,
+       "v": 379,
+       "tc": false,
+       "hits": 0
+      }
+     },
+     "18": {
+      "a": {
+       "xi": [
+        15,
+        31,
+        40,
+        60,
+        68,
+        334,
+        346,
+        379,
+        385,
+        411,
+        566
+       ],
+       "bench": [
+        115,
+        98,
+        127
+       ],
+       "gk": 109,
+       "c": 411,
+       "v": 68,
+       "tc": false,
+       "hits": 0
+      },
+      "b": {
+       "xi": [
+        15,
+        31,
+        40,
+        60,
+        68,
+        334,
+        346,
+        379,
+        385,
+        411,
+        566
+       ],
+       "bench": [
+        115,
+        98,
+        127
+       ],
+       "gk": 109,
+       "c": 411,
+       "v": 68,
+       "tc": false,
+       "hits": 0
+      }
+     },
+     "19": {
+      "a": {
+       "xi": [
+        4,
+        15,
+        31,
+        68,
+        124,
+        334,
+        356,
+        379,
+        385,
+        411,
+        566
+       ],
+       "bench": [
+        98,
+        489,
+        272
+       ],
+       "gk": 572,
+       "c": 379,
+       "v": 411,
+       "tc": false,
+       "hits": 0
+      },
+      "b": {
+       "xi": [
+        4,
+        15,
+        31,
+        68,
+        124,
+        334,
+        356,
+        379,
+        385,
+        411,
+        566
+       ],
+       "bench": [
+        98,
+        489,
+        272
+       ],
+       "gk": 572,
+       "c": 379,
+       "v": 411,
+       "tc": false,
+       "hits": 0
+      }
+     }
+    }
+   }
+  },
+  {
+   "at": "2026-12-01T12:06:14.341Z",
+   "hash": "46d98c7170020578",
+   "made": 13,
+   "id": "cert:c-wc-never",
+   "game": "classic",
+   "kind": "certainty:wildcard-timing",
+   "event": "cert:c-wc-never",
+   "cond": null,
+   "target": "Classic GW13–19: no Wildcard 1 before GW20 outscores the plan of record (after hits; equal counts half)",
+   "resolveGw": 19,
+   "p": 0.467295,
+   "pRaw": 0.3614,
+   "outcome": null,
+   "scoredAt": null,
+   "resolve": {
+    "type": "sides",
+    "weeks": {
+     "13": {
+      "a": {
+       "xi": [
+        31,
+        40,
+        60,
+        68,
+        115,
+        346,
+        379,
+        411,
+        427,
+        496,
+        566
+       ],
+       "bench": [
+        127,
+        98,
+        175
+       ],
+       "gk": 109,
+       "c": 411,
+       "v": 379,
+       "tc": false,
+       "hits": 0
+      },
+      "b": {
+       "xi": [
+        31,
+        40,
+        60,
+        68,
+        115,
+        346,
+        379,
+        411,
+        427,
+        496,
+        566
+       ],
+       "bench": [
+        127,
+        98,
+        259
+       ],
+       "gk": 109,
+       "c": 411,
+       "v": 379,
+       "tc": false,
+       "hits": 0
+      }
+     },
+     "14": {
+      "a": {
+       "xi": [
+        31,
+        40,
+        60,
+        68,
+        109,
+        334,
+        346,
+        379,
+        411,
+        427,
+        566
+       ],
+       "bench": [
+        115,
+        127,
+        98
+       ],
+       "gk": 496,
+       "c": 411,
+       "v": 68,
+       "tc": false,
+       "hits": 0
+      },
+      "b": {
+       "xi": [
+        31,
+        40,
+        60,
+        68,
+        109,
+        334,
+        346,
+        379,
+        411,
+        427,
+        566
+       ],
+       "bench": [
+        115,
+        127,
+        98
+       ],
+       "gk": 496,
+       "c": 411,
+       "v": 68,
+       "tc": false,
+       "hits": 0
+      }
+     },
+     "15": {
+      "a": {
+       "xi": [
+        31,
+        40,
+        60,
+        109,
+        115,
+        127,
+        334,
+        379,
+        411,
+        427,
+        566
+       ],
+       "bench": [
+        68,
+        346,
+        98
+       ],
+       "gk": 496,
+       "c": 411,
+       "v": 379,
+       "tc": false,
+       "hits": 0
+      },
+      "b": {
+       "xi": [
+        4,
+        31,
+        109,
+        112,
+        115,
+        124,
+        166,
+        411,
+        426,
+        453,
+        472
+       ],
+       "bench": [
+        489,
+        51,
+        272
+       ],
+       "gk": 572,
+       "c": 411,
+       "v": 426,
+       "tc": false,
+       "hits": 0
+      }
+     },
+     "16": {
+      "a": {
+       "xi": [
+        31,
+        40,
+        60,
+        68,
+        109,
+        115,
+        127,
+        346,
+        379,
+        411,
+        566,
+        334,
+        15,
+        98,
+        385
+       ],
+       "bench": [],
+       "gk": null,
+       "c": 411,
+       "v": 68,
+       "tc": false,
+       "hits": 0
+      },
+      "b": {
+       "xi": [
+        15,
+        31,
+        40,
+        60,
+        68,
+        109,
+        115,
+        334,
+        379,
+        411,
+        566
+       ],
+       "bench": [
+        346,
+        127,
+        98
+       ],
+       "gk": 496,
+       "c": 411,
+       "v": 68,
+       "tc": false,
+       "hits": 0
+      }
+     },
+     "17": {
+      "a": {
+       "xi": [
+        15,
+        31,
+        40,
+        60,
+        68,
+        115,
+        334,
+        379,
+        385,
+        411,
+        566
+       ],
+       "bench": [
+        346,
+        127,
+        98
+       ],
+       "gk": 109,
+       "c": 411,
+       "v": 379,
+       "tc": false,
+       "hits": 0
+      },
+      "b": {
+       "xi": [
+        15,
+        31,
+        60,
+        68,
+        98,
+        109,
+        115,
+        334,
+        379,
+        411,
+        566,
+        40,
+        346,
+        127,
+        385
+       ],
+       "bench": [],
+       "gk": null,
+       "c": 411,
+       "v": 379,
+       "tc": false,
+       "hits": 0
+      }
+     },
+     "18": {
+      "a": {
+       "xi": [
+        15,
+        31,
+        40,
+        60,
+        68,
+        334,
+        346,
+        379,
+        385,
+        411,
+        566
+       ],
+       "bench": [
+        115,
+        98,
+        127
+       ],
+       "gk": 109,
+       "c": 411,
+       "v": 68,
+       "tc": false,
+       "hits": 0
+      },
+      "b": {
+       "xi": [
+        15,
+        31,
+        40,
+        60,
+        68,
+        334,
+        346,
+        379,
+        385,
+        411,
+        566
+       ],
+       "bench": [
+        115,
+        98,
+        127
+       ],
+       "gk": 109,
+       "c": 411,
+       "v": 68,
+       "tc": false,
+       "hits": 0
+      }
+     },
+     "19": {
+      "a": {
+       "xi": [
+        15,
+        31,
+        40,
+        60,
+        68,
+        115,
+        334,
+        379,
+        385,
+        411,
+        566
+       ],
+       "bench": [
+        346,
+        127,
+        98
+       ],
+       "gk": 109,
+       "c": 379,
+       "v": 411,
+       "tc": false,
+       "hits": 0
+      },
+      "b": {
+       "xi": [
+        4,
+        15,
+        31,
+        68,
+        124,
+        334,
+        356,
+        379,
+        385,
+        411,
+        566
+       ],
+       "bench": [
+        98,
+        489,
+        272
+       ],
+       "gk": 572,
+       "c": 379,
+       "v": 411,
+       "tc": false,
+       "hits": 0
+      }
+     }
+    }
+   }
+  },
+  {
+   "at": "2026-12-01T12:06:14.341Z",
+   "hash": "46d98c7170020578",
+   "made": 13,
+   "id": "cert:c-wc-now",
+   "game": "classic",
+   "kind": "certainty:wildcard-timing",
+   "event": "cert:c-wc-now",
+   "cond": null,
+   "target": "Classic GW13–19: Wildcard 1 now, free hit held outscores the plan of record (after hits; equal counts half)",
+   "resolveGw": 19,
+   "p": 0.544104,
+   "pRaw": 0.56855,
+   "outcome": null,
+   "scoredAt": null,
+   "resolve": {
+    "type": "sides",
+    "weeks": {
+     "13": {
+      "a": {
+       "xi": [
+        31,
+        40,
+        68,
+        79,
+        112,
+        154,
+        249,
+        350,
+        411,
+        453,
+        566
+       ],
+       "bench": [
+        334,
+        127,
+        332
+       ],
+       "gk": 109,
+       "c": 411,
+       "v": 40,
+       "tc": false,
+       "hits": 0
+      },
+      "b": {
+       "xi": [
+        31,
+        40,
+        60,
+        68,
+        115,
+        346,
+        379,
+        411,
+        427,
+        496,
+        566
+       ],
+       "bench": [
+        127,
+        98,
+        259
+       ],
+       "gk": 109,
+       "c": 411,
+       "v": 379,
+       "tc": false,
+       "hits": 0
+      }
+     },
+     "14": {
+      "a": {
+       "xi": [
+        31,
+        68,
+        79,
+        249,
+        332,
+        334,
+        385,
+        411,
+        426,
+        453,
+        566
+       ],
+       "bench": [
+        124,
+        112,
+        127
+       ],
+       "gk": 109,
+       "c": 426,
+       "v": 411,
+       "tc": false,
+       "hits": 0
+      },
+      "b": {
+       "xi": [
+        31,
+        40,
+        60,
+        68,
+        109,
+        334,
+        346,
+        379,
+        411,
+        427,
+        566
+       ],
+       "bench": [
+        115,
+        127,
+        98
+       ],
+       "gk": 496,
+       "c": 411,
+       "v": 68,
+       "tc": false,
+       "hits": 0
+      }
+     },
+     "15": {
+      "a": {
+       "xi": [
+        31,
+        109,
+        112,
+        124,
+        127,
+        249,
+        334,
+        411,
+        426,
+        453,
+        566
+       ],
+       "bench": [
+        68,
+        79,
+        332
+       ],
+       "gk": 385,
+       "c": 411,
+       "v": 426,
+       "tc": false,
+       "hits": 0
+      },
+      "b": {
+       "xi": [
+        4,
+        31,
+        109,
+        112,
+        115,
+        124,
+        166,
+        411,
+        426,
+        453,
+        472
+       ],
+       "bench": [
+        489,
+        51,
+        272
+       ],
+       "gk": 572,
+       "c": 411,
+       "v": 426,
+       "tc": false,
+       "hits": 0
+      }
+     },
+     "16": {
+      "a": {
+       "xi": [
+        4,
+        15,
+        31,
+        68,
+        79,
+        249,
+        332,
+        334,
+        385,
+        411,
+        480,
+        124,
+        566,
+        127,
+        109
+       ],
+       "bench": [],
+       "gk": null,
+       "c": 411,
+       "v": 68,
+       "tc": false,
+       "hits": 0
+      },
+      "b": {
+       "xi": [
+        15,
+        31,
+        40,
+        60,
+        68,
+        109,
+        115,
+        334,
+        379,
+        411,
+        566
+       ],
+       "bench": [
+        346,
+        127,
+        98
+       ],
+       "gk": 496,
+       "c": 411,
+       "v": 68,
+       "tc": false,
+       "hits": 0
+      }
+     },
+     "17": {
+      "a": {
+       "xi": [
+        4,
+        15,
+        31,
+        68,
+        124,
+        249,
+        334,
+        385,
+        411,
+        480,
+        566
+       ],
+       "bench": [
+        332,
+        79,
+        127
+       ],
+       "gk": 109,
+       "c": 411,
+       "v": 4,
+       "tc": false,
+       "hits": 0
+      },
+      "b": {
+       "xi": [
+        15,
+        31,
+        60,
+        68,
+        98,
+        109,
+        115,
+        334,
+        379,
+        411,
+        566,
+        40,
+        346,
+        127,
+        385
+       ],
+       "bench": [],
+       "gk": null,
+       "c": 411,
+       "v": 379,
+       "tc": false,
+       "hits": 0
+      }
+     },
+     "18": {
+      "a": {
+       "xi": [
+        4,
+        31,
+        68,
+        79,
+        249,
+        332,
+        334,
+        385,
+        411,
+        480,
+        566
+       ],
+       "bench": [
+        15,
+        124,
+        127
+       ],
+       "gk": 109,
+       "c": 411,
+       "v": 68,
+       "tc": false,
+       "hits": 0
+      },
+      "b": {
+       "xi": [
+        15,
+        31,
+        40,
+        60,
+        68,
+        334,
+        346,
+        379,
+        385,
+        411,
+        566
+       ],
+       "bench": [
+        115,
+        98,
+        127
+       ],
+       "gk": 109,
+       "c": 411,
+       "v": 68,
+       "tc": false,
+       "hits": 0
+      }
+     },
+     "19": {
+      "a": {
+       "xi": [
+        4,
+        15,
+        31,
+        68,
+        79,
+        124,
+        334,
+        385,
+        411,
+        480,
+        566
+       ],
+       "bench": [
+        332,
+        127,
+        249
+       ],
+       "gk": 109,
+       "c": 411,
+       "v": 4,
+       "tc": false,
+       "hits": 0
+      },
+      "b": {
+       "xi": [
+        4,
+        15,
+        31,
+        68,
+        124,
+        334,
+        356,
+        379,
+        385,
+        411,
+        566
+       ],
+       "bench": [
+        98,
+        489,
+        272
+       ],
+       "gk": 572,
+       "c": 379,
+       "v": 411,
+       "tc": false,
+       "hits": 0
+      }
+     }
+    }
+   }
+  },
+  {
+   "at": "2026-12-01T12:06:14.341Z",
+   "hash": "46d98c7170020578",
+   "made": 13,
+   "id": "cert:c-wc-nowfh",
+   "game": "classic",
+   "kind": "certainty:wildcard-timing",
+   "event": "cert:c-wc-nowfh",
+   "cond": null,
+   "target": "Classic GW13–19: Wildcard 1 now outscores the plan of record (after hits; equal counts half)",
+   "resolveGw": 19,
+   "p": 0.564486,
+   "pRaw": 0.61875,
+   "outcome": null,
+   "scoredAt": null,
+   "resolve": {
+    "type": "sides",
+    "weeks": {
+     "13": {
+      "a": {
+       "xi": [
+        31,
+        40,
+        68,
+        79,
+        112,
+        154,
+        249,
+        350,
+        411,
+        453,
+        566
+       ],
+       "bench": [
+        334,
+        127,
+        332
+       ],
+       "gk": 109,
+       "c": 411,
+       "v": 40,
+       "tc": false,
+       "hits": 0
+      },
+      "b": {
+       "xi": [
+        31,
+        40,
+        60,
+        68,
+        115,
+        346,
+        379,
+        411,
+        427,
+        496,
+        566
+       ],
+       "bench": [
+        127,
+        98,
+        259
+       ],
+       "gk": 109,
+       "c": 411,
+       "v": 379,
+       "tc": false,
+       "hits": 0
+      }
+     },
+     "14": {
+      "a": {
+       "xi": [
+        31,
+        68,
+        79,
+        249,
+        332,
+        334,
+        385,
+        411,
+        426,
+        453,
+        566
+       ],
+       "bench": [
+        124,
+        112,
+        127
+       ],
+       "gk": 109,
+       "c": 426,
+       "v": 411,
+       "tc": false,
+       "hits": 0
+      },
+      "b": {
+       "xi": [
+        31,
+        40,
+        60,
+        68,
+        109,
+        334,
+        346,
+        379,
+        411,
+        427,
+        566
+       ],
+       "bench": [
+        115,
+        127,
+        98
+       ],
+       "gk": 496,
+       "c": 411,
+       "v": 68,
+       "tc": false,
+       "hits": 0
+      }
+     },
+     "15": {
+      "a": {
+       "xi": [
+        4,
+        31,
+        109,
+        112,
+        115,
+        124,
+        166,
+        411,
+        426,
+        453,
+        472
+       ],
+       "bench": [
+        489,
+        51,
+        272
+       ],
+       "gk": 572,
+       "c": 411,
+       "v": 426,
+       "tc": false,
+       "hits": 0
+      },
+      "b": {
+       "xi": [
+        4,
+        31,
+        109,
+        112,
+        115,
+        124,
+        166,
+        411,
+        426,
+        453,
+        472
+       ],
+       "bench": [
+        489,
+        51,
+        272
+       ],
+       "gk": 572,
+       "c": 411,
+       "v": 426,
+       "tc": false,
+       "hits": 0
+      }
+     },
+     "16": {
+      "a": {
+       "xi": [
+        4,
+        15,
+        124,
+        127,
+        249,
+        332,
+        334,
+        385,
+        411,
+        480,
+        566,
+        68,
+        79,
+        31,
+        109
+       ],
+       "bench": [],
+       "gk": null,
+       "c": 411,
+       "v": 124,
+       "tc": false,
+       "hits": 0
+      },
+      "b": {
+       "xi": [
+        15,
+        31,
+        40,
+        60,
+        68,
+        109,
+        115,
+        334,
+        379,
+        411,
+        566
+       ],
+       "bench": [
+        346,
+        127,
+        98
+       ],
+       "gk": 496,
+       "c": 411,
+       "v": 68,
+       "tc": false,
+       "hits": 0
+      }
+     },
+     "17": {
+      "a": {
+       "xi": [
+        4,
+        15,
+        31,
+        68,
+        124,
+        249,
+        334,
+        385,
+        411,
+        480,
+        566
+       ],
+       "bench": [
+        332,
+        79,
+        127
+       ],
+       "gk": 109,
+       "c": 411,
+       "v": 4,
+       "tc": false,
+       "hits": 0
+      },
+      "b": {
+       "xi": [
+        15,
+        31,
+        60,
+        68,
+        98,
+        109,
+        115,
+        334,
+        379,
+        411,
+        566,
+        40,
+        346,
+        127,
+        385
+       ],
+       "bench": [],
+       "gk": null,
+       "c": 411,
+       "v": 379,
+       "tc": false,
+       "hits": 0
+      }
+     },
+     "18": {
+      "a": {
+       "xi": [
+        4,
+        31,
+        68,
+        79,
+        249,
+        332,
+        334,
+        385,
+        411,
+        480,
+        566
+       ],
+       "bench": [
+        15,
+        124,
+        127
+       ],
+       "gk": 109,
+       "c": 411,
+       "v": 68,
+       "tc": false,
+       "hits": 0
+      },
+      "b": {
+       "xi": [
+        15,
+        31,
+        40,
+        60,
+        68,
+        334,
+        346,
+        379,
+        385,
+        411,
+        566
+       ],
+       "bench": [
+        115,
+        98,
+        127
+       ],
+       "gk": 109,
+       "c": 411,
+       "v": 68,
+       "tc": false,
+       "hits": 0
+      }
+     },
+     "19": {
+      "a": {
+       "xi": [
+        4,
+        15,
+        31,
+        68,
+        79,
+        124,
+        334,
+        385,
+        411,
+        480,
+        566
+       ],
+       "bench": [
+        332,
+        127,
+        249
+       ],
+       "gk": 109,
+       "c": 411,
+       "v": 4,
+       "tc": false,
+       "hits": 0
+      },
+      "b": {
+       "xi": [
+        4,
+        15,
+        31,
+        68,
+        124,
+        334,
+        356,
+        379,
+        385,
+        411,
+        566
+       ],
+       "bench": [
+        98,
+        489,
+        272
+       ],
+       "gk": 572,
+       "c": 379,
+       "v": 411,
+       "tc": false,
+       "hits": 0
+      }
+     }
+    }
+   }
+  },
+  {
+   "at": "2026-12-01T12:06:14.341Z",
+   "hash": "46d98c7170020578",
+   "made": 13,
+   "id": "dec-first-6-1314671-chips-raw",
+   "game": "classic",
+   "kind": "december-first:chips:raw",
+   "event": "dec-first-6-1314671",
+   "cond": null,
+   "target": "Classic: first in Forecast to Glory League's December table (GW13–18), rivals playing their chips and transfers, as drawn (the plan at face value)",
+   "resolveGw": 18,
+   "p": 0.477,
+   "ref": 0.1,
+   "outcome": null,
+   "scoredAt": null,
+   "resolve": {
+    "type": "classic-league-month",
+    "id": 1314671,
+    "from": 13,
+    "to": 18
+   }
+  },
+  {
+   "at": "2026-12-01T12:06:14.341Z",
+   "hash": "46d98c7170020578",
+   "made": 13,
+   "id": "dec-first-6-1314671-chips-cal",
+   "game": "classic",
+   "kind": "december-first:chips:cal",
+   "event": "dec-first-6-1314671",
+   "cond": null,
+   "target": "Classic: first in Forecast to Glory League's December table (GW13–18), rivals playing their chips and transfers, calibrated (spread widened, the plan's level averaged over its judgment)",
+   "resolveGw": 18,
+   "p": 0.208,
+   "ref": 0.1,
+   "outcome": null,
+   "scoredAt": null,
+   "resolve": {
+    "type": "classic-league-month",
+    "id": 1314671,
+    "from": 13,
+    "to": 18
+   }
+  },
+  {
+   "at": "2026-12-01T12:06:14.341Z",
+   "hash": "46d98c7170020578",
+   "made": 13,
+   "id": "dec-first-6-1683215-chips-raw",
+   "game": "classic",
+   "kind": "december-first:chips:raw",
+   "event": "dec-first-6-1683215",
+   "cond": null,
+   "target": "Classic: first in Nineteen45 League's December table (GW13–18), rivals playing their chips and transfers, as drawn (the plan at face value)",
+   "resolveGw": 18,
+   "p": 0.273,
+   "ref": 0.090909,
+   "outcome": null,
+   "scoredAt": null,
+   "resolve": {
+    "type": "classic-league-month",
+    "id": 1683215,
+    "from": 13,
+    "to": 18
+   }
+  },
+  {
+   "at": "2026-12-01T12:06:14.341Z",
+   "hash": "46d98c7170020578",
+   "made": 13,
+   "id": "dec-first-6-1683215-chips-cal",
+   "game": "classic",
+   "kind": "december-first:chips:cal",
+   "event": "dec-first-6-1683215",
+   "cond": null,
+   "target": "Classic: first in Nineteen45 League's December table (GW13–18), rivals playing their chips and transfers, calibrated (spread widened, the plan's level averaged over its judgment)",
+   "resolveGw": 18,
+   "p": 0.121,
+   "ref": 0.090909,
+   "outcome": null,
+   "scoredAt": null,
+   "resolve": {
+    "type": "classic-league-month",
+    "id": 1683215,
+    "from": 13,
+    "to": 18
+   }
+  },
+  {
+   "at": "2026-12-01T12:06:14.341Z",
+   "hash": "46d98c7170020578",
+   "made": 13,
+   "id": "dec-first-6-26474-chips-raw",
+   "game": "classic",
+   "kind": "december-first:chips:raw",
+   "event": "dec-first-6-26474",
+   "cond": null,
+   "target": "Classic: first in Marvelous Matchups's December table (GW13–18), rivals playing their chips and transfers, as drawn (the plan at face value)",
+   "resolveGw": 18,
+   "p": 0.334,
+   "ref": 0.0625,
+   "outcome": null,
+   "scoredAt": null,
+   "resolve": {
+    "type": "classic-league-month",
+    "id": 26474,
+    "from": 13,
+    "to": 18
+   }
+  },
+  {
+   "at": "2026-12-01T12:06:14.341Z",
+   "hash": "46d98c7170020578",
+   "made": 13,
+   "id": "dec-first-6-26474-chips-cal",
+   "game": "classic",
+   "kind": "december-first:chips:cal",
+   "event": "dec-first-6-26474",
+   "cond": null,
+   "target": "Classic: first in Marvelous Matchups's December table (GW13–18), rivals playing their chips and transfers, calibrated (spread widened, the plan's level averaged over its judgment)",
+   "resolveGw": 18,
+   "p": 0.144,
+   "ref": 0.0625,
+   "outcome": null,
+   "scoredAt": null,
+   "resolve": {
+    "type": "classic-league-month",
+    "id": 26474,
+    "from": 13,
+    "to": 18
+   }
+  },
+  {
+   "at": "2026-12-01T12:06:14.341Z",
+   "hash": "46d98c7170020578",
+   "made": 13,
+   "id": "dec-first-6-512557-chips-raw",
+   "game": "classic",
+   "kind": "december-first:chips:raw",
+   "event": "dec-first-6-512557",
+   "cond": null,
+   "target": "Classic: first in Champions League Mini League's December table (GW13–18), rivals playing their chips and transfers, as drawn (the plan at face value)",
+   "resolveGw": 18,
+   "p": 0.183,
+   "ref": 0.043478,
+   "outcome": null,
+   "scoredAt": null,
+   "resolve": {
+    "type": "classic-league-month",
+    "id": 512557,
+    "from": 13,
+    "to": 18
+   }
+  },
+  {
+   "at": "2026-12-01T12:06:14.341Z",
+   "hash": "46d98c7170020578",
+   "made": 13,
+   "id": "dec-first-6-512557-chips-cal",
+   "game": "classic",
+   "kind": "december-first:chips:cal",
+   "event": "dec-first-6-512557",
+   "cond": null,
+   "target": "Classic: first in Champions League Mini League's December table (GW13–18), rivals playing their chips and transfers, calibrated (spread widened, the plan's level averaged over its judgment)",
+   "resolveGw": 18,
+   "p": 0.075,
+   "ref": 0.043478,
+   "outcome": null,
+   "scoredAt": null,
+   "resolve": {
+    "type": "classic-league-month",
+    "id": 512557,
+    "from": 13,
+    "to": 18
+   }
+  },
+  {
+   "at": "2026-12-01T12:06:14.341Z",
+   "hash": "46d98c7170020578",
+   "made": 13,
+   "id": "dec-first-6-989793-chips-raw",
+   "game": "classic",
+   "kind": "december-first:chips:raw",
+   "event": "dec-first-6-989793",
+   "cond": null,
+   "target": "Classic: first in Gentlemen's Sport Bar's December table (GW13–18), rivals playing their chips and transfers, as drawn (the plan at face value)",
+   "resolveGw": 18,
+   "p": 0.178,
+   "ref": 0.04,
+   "outcome": null,
+   "scoredAt": null,
+   "resolve": {
+    "type": "classic-league-month",
+    "id": 989793,
+    "from": 13,
+    "to": 18
+   }
+  },
+  {
+   "at": "2026-12-01T12:06:14.341Z",
+   "hash": "46d98c7170020578",
+   "made": 13,
+   "id": "dec-first-6-989793-chips-cal",
+   "game": "classic",
+   "kind": "december-first:chips:cal",
+   "event": "dec-first-6-989793",
+   "cond": null,
+   "target": "Classic: first in Gentlemen's Sport Bar's December table (GW13–18), rivals playing their chips and transfers, calibrated (spread widened, the plan's level averaged over its judgment)",
+   "resolveGw": 18,
+   "p": 0.078,
+   "ref": 0.04,
+   "outcome": null,
+   "scoredAt": null,
+   "resolve": {
+    "type": "classic-league-month",
+    "id": 989793,
+    "from": 13,
+    "to": 18
+   }
+  },
+  {
+   "at": "2026-12-01T12:06:14.341Z",
+   "hash": "46d98c7170020578",
+   "made": 13,
+   "id": "dec-first-6-512550-chips-raw",
+   "game": "classic",
+   "kind": "december-first:chips:raw",
+   "event": "dec-first-6-512550",
+   "cond": null,
+   "target": "Classic: first in Champions League!! 2026/27's December table (GW13–18), rivals playing their chips and transfers, as drawn (the plan at face value)",
+   "resolveGw": 18,
+   "p": 0.174,
+   "ref": 0.035714,
+   "outcome": null,
+   "scoredAt": null,
+   "resolve": {
+    "type": "classic-league-month",
+    "id": 512550,
+    "from": 13,
+    "to": 18
+   }
+  },
+  {
+   "at": "2026-12-01T12:06:14.341Z",
+   "hash": "46d98c7170020578",
+   "made": 13,
+   "id": "dec-first-6-512550-chips-cal",
+   "game": "classic",
+   "kind": "december-first:chips:cal",
+   "event": "dec-first-6-512550",
+   "cond": null,
+   "target": "Classic: first in Champions League!! 2026/27's December table (GW13–18), rivals playing their chips and transfers, calibrated (spread widened, the plan's level averaged over its judgment)",
+   "resolveGw": 18,
+   "p": 0.074,
+   "ref": 0.035714,
+   "outcome": null,
+   "scoredAt": null,
+   "resolve": {
+    "type": "classic-league-month",
+    "id": 512550,
+    "from": 13,
+    "to": 18
+   }
   }
  ]
 }

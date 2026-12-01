@@ -545,7 +545,8 @@ if (F && block && kit) {
         const preLate = Object.assign(clone(pre), Number.isFinite(dlJ) ? { at: new Date(dlJ + 30 * 60000).toISOString() } : {}); LED.append(root4, preLate, o);
         const fl = LED.fill(LED.load(root4), done), SL = LED.summarise(fl, done), settledL = fl.rows.filter((r) => r.outcome != null).length;
         ok("(j) the same forecasts stamped half an hour after the deadline of the gameweek they were made for settle and are never scored (" + settledL + " settled, " + SL.scored + " scored), which is why this part's rows carry a time of their own",
-          Number.isFinite(dlJ) && preJ.at !== preLate.at && Date.parse(preJ.at) < dlJ && settledL > 0 && SL.scored === 0 && SL.resolved === settledL && S.scored > 0, SL.note); }
+          Number.isFinite(dlJ) && preJ.at !== preLate.at && Date.parse(preJ.at) < dlJ && settledL > 0 && SL.scored === 0 && SL.resolved === settledL && S.scored > 0 &&
+          new RegExp(", " + settledL + " logged after the deadline[.;]").test(SL.note) && !/not scored as a repeat/.test(SL.note) && !/(^|[\s,(])-\d/.test(SL.note) && SL.note.length <= 400, SL.note); }
       // the roster a conditional row assumes: met only when it is the fifteen fielded
       const asIsRow = filled.rows.find((r) => r.id === "assault-h2h-" + g + "-now" && r.hash === pre.hash), fielded = clone(done);
       fielded.draft.myGws = (fielded.draft.myGws || []).filter((x) => x.gw !== g).concat([{ gw: g, picks: asIsRow.resolve.roster.map((id, i) => ({ id, pos: i + 1, pts: 0 })) }]);
@@ -656,8 +657,17 @@ if (F && block && kit) {
         const latestOut = (M) => { const L = M.fill({ v: 1, rows: clone(two) }, capOut), S2 = M.scoredRows(L.rows, capOut); return S2.out.length === 1 ? S2.out[0].outcome : null; };
         const lastAt = two.map((r) => r.at).sort().pop(), want = two.find((r) => r.at === lastAt).resolve.type === "sides" ? 0.5 : 0;
         ok("(k) of two rows for one event under one hash the later is scored (" + two.map((r) => r.at.slice(11, 19) + " " + r.resolve.type).join(" then ") + ": scored " + latestOut(LED) + ")", want === 0.5 && latestOut(LED) === 0.5 && two.every((r) => LED.lateRow(r, capOut) === false));
-        let lm = null; try { lm = mutLed("return x > y ? -1 : x < y ? 1 : 0; };", "return x > y ? 1 : x < y ? -1 : 0; };", "latest"); } catch (e) { lm = null; }
+        let lm = null; try { lm = mutLed("if (x !== null && y !== null && x !== y) return x > y ? -1 : 1; ", "if (x !== null && y !== null && x !== y) return x > y ? 1 : -1; ", "latest"); } catch (e) { lm = null; }
         ok("(k) mutation: a copy that scores the earliest republish is caught", !!lm && latestOut(lm) !== 0.5);
+        // "the later" is the later in time, not the greater string: the earlier row here is written with a +02:00 offset and its
+        // string sorts above the later row's, which is written in Z
+        const offPair = (() => { const nu = clone(ar); nu.hash = "hash-z"; nu.at = iso(dlAr - 2.5 * 3600000, ""); const old = clone(ar); old.hash = "hash-offset"; old.at = iso(dlAr - 3 * 3600000 + 2 * 3600000, "").replace(/Z$/, "+02:00");
+          old.resolve = { type: "players", gw: w0.gw, a: w0.cap, b: w0.vice }; return [old, nu]; })();
+        const offOut = (M) => { const L = M.fill({ v: 1, rows: clone(offPair) }, capOut), S2 = M.scoredRows(L.rows, capOut); return S2.out.length === 1 ? S2.out[0].hash : null; };
+        ok("(k) the later of two rows is the later in time whatever notation each is written in (" + offPair.map((r) => r.at).join(" then ") + ": scored " + offOut(LED) + ")",
+          Number.isFinite(dlAr) && Date.parse(offPair[0].at) < Date.parse(offPair[1].at) && String(offPair[0].at) > String(offPair[1].at) && offPair.every((r) => LED.lateRow(r, capOut) === false) && offOut(LED) === "hash-z");
+        let lt = null; try { lt = mutLed("if (x !== null && y !== null && x !== y) return x > y ? -1 : 1; ", "", "laterstring"); } catch (e) { lt = null; }
+        ok("(k) mutation: a copy that orders the two times as strings scores the earlier row and is caught", !!lt && offOut(lt) === "hash-offset");
         // the rule, restated for a refresh before the deadline: one event, one series, one horizon is scored once whatever input
         // hash each row was published under, and the row kept is the latest; a row made a week earlier for the same event is
         // another horizon and is scored in its own line. Built here: the same armband event under two hashes at two times
@@ -687,6 +697,15 @@ if (F && block && kit) {
           Number.isFinite(dlMs) && Date.parse(hashed[1].at) < dlMs && lateRule(LED) && typeof LED.lateRow === "function" && LED.lateRow(lateSet[2], capOut) === true && LED.lateRow(lateSet[1], capOut) === false && LED.lateRow(lateSet[2], undefined) === false);
         let lk = null; try { lk = mutLed("const best = list.filter((r) => !lateRow(r, D)).sort(", "const best = list.slice().sort(", "latelock"); } catch (e) { lk = null; }
         ok("(k) mutation: a copy that lets a row published after the lock be the one scored is caught", !!lk && !lateRule(lk));
+        // the lock is the deadline of the gameweek a row was made for, not of the one it settles at: a row made a week earlier
+        // and stamped half an hour after that earlier deadline is late, though the week it settles at had not locked
+        const dlPrev = dlOf(hashed[2].made), lateEarly = clone(hashed[2]); lateEarly.hash = "hash-late-early"; lateEarly.at = iso(dlPrev + 30 * 60000, "");
+        const earlyRule = (M) => { const L = M.fill({ v: 1, rows: [clone(hashed[2]), clone(lateEarly)] }, capOut), S2 = M.scoredRows(L.rows, capOut);
+          return M.lateRow(lateEarly, capOut) === true && M.lateRow(hashed[2], capOut) === false && S2.out.length === 1 && S2.out[0].hash === "hash-zero" && S2.counter.length === 1 && S2.counter[0].hash === "hash-late-early"; };
+        ok("(k) the lock is the deadline of the gameweek a row was made for: made for GW" + hashed[2].made + " and stamped half an hour after that deadline it is late, though GW" + hashed[2].resolveGw + ", where it settles, had not locked (" + lateEarly.at + ")",
+          Number.isFinite(dlPrev) && Number.isFinite(dlMs) && Date.parse(lateEarly.at) < dlMs && earlyRule(LED));
+        let le = null; try { le = mutLed(".find((x) => x && x.id === m), dl = e && e.dl ? Date.parse(e.dl) : NaN, at = r.at", ".find((x) => x && x.id === r.resolveGw), dl = e && e.dl ? Date.parse(e.dl) : NaN, at = r.at", "lateresolve"); } catch (e) { le = null; }
+        ok("(k) mutation: a copy that reads the deadline of the gameweek the row settles at is caught", !!le && !earlyRule(le));
         // the lock compares times, not strings: a row stamped at the deadline to the millisecond is late, one a millisecond
         // before it written with a +02:00 offset is not (a deadline carries no milliseconds, so string order gets both wrong)
         const atDl = clone(hashed[1]); atDl.at = iso(dlMs, "");
@@ -699,15 +718,25 @@ if (F && block && kit) {
         ok("(k) mutation: a copy that lets a row stamped exactly at the deadline through is caught", !!lgt && !edge(lgt));
         // and so does the gameweek a row without one of its own is taken to be logged for
         const noMade = (at) => { const r = clone(hashed[1]); delete r.made; r.at = at; return r; };
-        const madeEdge = (M) => M.madeOf(noMade(iso(dlMs + 500, "")), capOut) !== hashed[1].made && M.madeOf(noMade(justBefore.at), capOut) === hashed[1].made && M.madeOf(noMade(iso(dlMs - 3600000, "")), capOut) === hashed[1].made;
-        ok("(k) a row with no gameweek of its own takes the first deadline after its time, as times: half a second after GW" + hashed[1].made + "'s deadline it is not that gameweek's, a millisecond before it (written +02:00) it is", Number.isFinite(dlMs) && madeEdge(LED));
+        const madeEdge = (M) => M.madeOf(noMade(iso(dlMs + 500, "")), capOut) !== hashed[1].made && M.madeOf(noMade(iso(dlMs, "")), capOut) !== hashed[1].made && M.madeOf(noMade(justBefore.at), capOut) === hashed[1].made && M.madeOf(noMade(iso(dlMs - 3600000, "")), capOut) === hashed[1].made;
+        ok("(k) a row with no gameweek of its own takes the first deadline after its time, as times: at GW" + hashed[1].made + "'s deadline to the millisecond and half a second after it, it is no longer that gameweek's; a millisecond before it (written +02:00) it is", Number.isFinite(dlMs) && madeEdge(LED));
         let ms2 = null; try { ms2 = mutLed("Date.parse(e.dl) > Date.parse(r.at)", "e.dl > r.at", "madestring"); } catch (e) { ms2 = null; }
         ok("(k) mutation: a copy that orders the deadline and the row's time as strings is caught", !!ms2 && !madeEdge(ms2));
+        let ms3 = null; try { ms3 = mutLed("Date.parse(e.dl) > Date.parse(r.at)", "Date.parse(e.dl) >= Date.parse(r.at)", "madeinstant"); } catch (e) { ms3 = null; }
+        ok("(k) mutation: a copy that still gives a row stamped exactly at the deadline to that gameweek is caught", !!ms3 && !madeEdge(ms3));
+        // and such a row, which settles on a gameweek before the one it is taken to be logged for, is late: it was published
+        // at or after the lock of the week it forecasts, so it is counted and never scored
+        const afterOwn = noMade(iso(dlMs + 500, "")), atOwn = noMade(iso(dlMs, ""));
+        const ownRule = (M) => M.lateRow(afterOwn, capOut) === true && M.lateRow(atOwn, capOut) === true && M.lateRow(noMade(iso(dlMs - 3600000, "")), capOut) === false &&
+          M.scoredRows(M.fill({ v: 1, rows: [clone(afterOwn)] }, capOut).rows, capOut).out.length === 0 && M.scoredRows(M.fill({ v: 1, rows: [noMade(iso(dlMs - 3600000, ""))] }, capOut).rows, capOut).out.length === 1;
+        ok("(k) a row with no gameweek of its own, stamped at or after the lock of the week it settles at, is late and never scored; an hour before that lock it is scored", Number.isFinite(dlMs) && ownRule(LED));
+        let lg2 = null; try { lg2 = mutLed("if (Number.isFinite(r.resolveGw) && r.resolveGw < m) return true;", "", "lateguard"); } catch (e) { lg2 = null; }
+        ok("(k) mutation: a copy without that rule scores a forecast made after its own week had locked and is caught", !!lg2 && !ownRule(lg2));
         // what the summary says of them: late rows under a count of their own, and a series whose only settled row is late
         // says "none scored", not "nothing settled yet"
         const noteRule = (M) => { const L = M.fill({ v: 1, rows: clone(lateSet) }, capOut), S3 = M.summarise(L, capOut), L1 = M.fill({ v: 1, rows: [clone(lateSet[2])] }, capOut), S1 = M.summarise(L1, capOut);
-          return /, 1 not scored as a repeat or a roster not fielded, 1 published after the deadline and never scored/.test(S3.note) && S3.note.length <= 400 && S1.scored === 0 && S1.series.length === 1 && S1.series[0].say === "none scored" &&
-            /, 1 published after the deadline and never scored/.test(S1.note) && !/not scored as a repeat/.test(S1.note); };
+          return /, 1 not scored as a repeat or a roster not fielded, 1 logged after the deadline[.;]/.test(S3.note) && S3.note.length <= 400 && S1.scored === 0 && S1.series.length === 1 && S1.series[0].say === "none scored" &&
+            /, 1 logged after the deadline[.;]/.test(S1.note) && !/not scored as a repeat/.test(S1.note); };
         ok("(k) the summary counts rows published after the deadline apart from repeats, and a series whose only settled row is one says \"none scored\", not \"nothing settled yet\"", noteRule(LED), (() => { try { return LED.summarise(LED.fill({ v: 1, rows: clone(lateSet) }, capOut), capOut).note; } catch (e) { return String(e && e.message || e); } })());
         let ln = null; try { ln = mutLed("const nLate = S.counter.filter((r) => lateRow(r, D)).length", "const nLate = 0", "latenote"); } catch (e) { ln = null; }
         ok("(k) mutation: a copy that counts a late row as a repeat is caught", !!ln && !noteRule(ln));
