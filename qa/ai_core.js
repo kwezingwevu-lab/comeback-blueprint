@@ -116,9 +116,9 @@ module.exports=async function(T){const H=await start();
     const p2=await H.open({iso:'2026-12-12',seed:DEMO(),ai:{limErr:true}});const r2=await p2.ev(()=>({ok:aiOK(),tools:aiCan('tools'),images:aiCan('images'),max:_ai.lim.maxPromptBytes}));
     T('E2 limits() rejecting leaves the text features on and both affordances off',r2.ok&&!r2.tools&&!r2.images&&r2.max===262144,JSON.stringify(r2));await p2.close();}
   { // ---- F. pre-start day: brief button there, no review card, coach context says before Day 1
-    const p=await H.open({iso:'2026-11-26',seed:'',ai:{delay:20}});
+    const p=await H.open({iso:'2026-12-03',seed:'',ai:{delay:20}});
     const r=await p.ev(()=>({btn:!!document.querySelector('#view-home [data-ai-open="home"]'),rev:!!document.getElementById('aiReview'),ctx:aiContext('home'),bytes:aiBytes(JSON.stringify(aiContext('home')))}));
-    T('F1 before Day 1 (Thu 26 Nov, 5 days to Tue 1 Dec): the coach button is there, no review explain, context says so',r.btn&&!r.rev&&r.ctx.today.state==='before Day 1'&&r.ctx.today.days_to_day1===5&&r.ctx.today.day1==='2026-12-01',JSON.stringify(r).slice(0,700));
+    T('F1 before Day 1 (Thu 3 Dec, 2 days to Sat 5 Dec): the coach button is there, no review explain, context says so',r.btn&&!r.rev&&r.ctx.today.state==='before Day 1'&&r.ctx.today.days_to_day1===2&&r.ctx.today.day1==='2026-12-05',JSON.stringify(r).slice(0,700));
     await p.ev(()=>{const b=document.querySelector('#view-home [data-ai-open="home"]');b.scrollIntoView({block:'center'});});await W(150);await p.shot(path.join(SH,'17-prestart-brief.png'));
     T('F: no page errors',p.errs.length===0,p.errs.join(' | ').slice(0,400));await p.close();}
   await H.close();
