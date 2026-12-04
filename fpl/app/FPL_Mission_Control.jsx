@@ -6547,8 +6547,9 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
 /* 4D · the three drawn views (pitch view, season runway, certainty bars) and the card lift — START
    Colour only through the 21 custom properties on .mc-root, the 11px floor in every rule (SVG text included), no transition or animation: the one
    moving thing, the runway's Play, is a timer in the component and is not drawn at all under prefers-reduced-motion. */
-.section{box-shadow:inset 0 1px 0 var(--bg3),0 3px 8px -5px var(--shadow)}
-.sec-h{background-image:linear-gradient(180deg,var(--bg3),var(--bg2))}
+/* the card lift is a crisp highlight line with no blur and no gradient: WebKit at 3x rasterises a blurred shadow or a gradient
+   differently from one render to the next, which broke qa/ios.cjs's byte-identical screenshots on CI (E-235) */
+.section{box-shadow:inset 0 1px 0 var(--bg3),0 1px 0 var(--bg)}
 .pv{margin:2px 0}
 .pv-cap{font-size:11px;line-height:1.4;color:var(--dim);margin-bottom:4px;overflow-wrap:anywhere}
 .pv-3d{position:relative;height:288px;margin-top:-26px;perspective:720px}
