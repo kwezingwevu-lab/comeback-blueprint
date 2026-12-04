@@ -233,6 +233,28 @@ const claimsRules = (BLK, sfx) => {
     const g2 = Math.abs(sw - S[0].gain) > 1e-6 ? sw : S[0].gain + 1;
     ok("mutation: the first line's gain measured another way (" + f2(g2) + " for " + f2(S[0].gain) + ") is caught", ppOff([Object.assign({}, S[0], { gain: g2 })].concat(S.slice(1))).length > 0, "");
   }
+  /* E-231 restated (E-193; the manager's rule of 30 Nov 2026, "GW13 points above all", and of 4 Dec, "the maximum possible
+     points in GW14"). A week-first list is chosen for the coming gameweek and may give points up later (its "costs later"
+     lines), so its values to the horizon are not ordered: on 4 Dec every first choice landing was worth 313.6 to GW20 against
+     315.0 for the roster as it stood, and this check, written for the horizon sheet, went red on a list that did what it was
+     asked. What a week-first list must order is the week it is chosen on: today's eleven is the floor, every first choice
+     landing the ceiling, and the stress test, the expected figure and its 10th to 90th percentile lie between. The horizon
+     figures are still reported beside it and must be what they say: the roster's value today and with every first choice in.
+     The horizon sheet (B7) keeps the horizon ordering it was written for. */
+  const idsNow = roster.map((p) => p.id), idsAll = firsts.reduce((a, f) => a.map((i) => i === f.drop ? f.add : i), idsNow.slice());
+  const sqv = (ids) => M.squadValue(ids.map((i) => P[i]), next, dEnd, false), wkv = (ids) => (M.bestXI(ids.map((i) => P[i]), next) || { tot: 0 }).tot;
+  const wkOrder = (X) => [X.weekNow, X.weekStress, X.weekIfAll, X.weekExpected, X.weekP10, X.weekP90].every((v) => typeof v === "number" && isFinite(v))
+    && X.weekNow <= X.weekStress + 1e-6 && X.weekStress <= X.weekIfAll + 1e-6 && X.weekNow <= X.weekExpected + 1e-6 && X.weekExpected <= X.weekIfAll + 1e-6
+    && X.weekNow <= X.weekP10 + 1e-6 && X.weekP10 <= X.weekP90 + 1e-9 && X.weekP90 <= X.weekIfAll + 1e-6;
+  const figsOk = (X) => Math.abs(X.weekNow - wkv(idsNow)) < 1e-9 && Math.abs(X.weekIfAll - wkv(idsAll)) < 1e-9 && Math.abs(X.valueNow - sqv(idsNow)) < 1e-9 && Math.abs(X.valueAll - sqv(idsAll)) < 1e-9;
+  if (WF) {
+    ok("E-231 on a week-first sheet the coming gameweek is ordered: today's eleven " + f2(C.weekNow) + " is the floor, every first choice landing " + f2(C.weekIfAll) + " the ceiling, and the stress test (" + f2(C.weekStress) + "), the expected figure (" + f2(C.weekExpected) + ") and its range (" + f2(C.weekP10) + " to " + f2(C.weekP90) + ") lie between; the values to GW" + dEnd + " beside it are the roster's today (" + f1(C.valueNow) + ") and with every first choice in (" + f1(C.valueAll) + "), in whichever order they fall",
+      wkOrder(C) && figsOk(C), "ordered " + wkOrder(C) + " · figures " + figsOk(C));
+    ok("mutation: an expected gameweek above the ceiling, or a stress test below today's eleven, is caught",
+      !wkOrder(Object.assign({}, C, { weekExpected: C.weekIfAll + 0.01 })) && !wkOrder(Object.assign({}, C, { weekStress: C.weekNow - 0.01 })), "");
+    ok("mutation: the horizon value of every first choice landing swapped for today's (" + f1(C.valueNow) + " for " + f1(C.valueAll) + "), or the ceiling written as today's eleven, is caught",
+      (Math.abs(C.valueAll - C.valueNow) < 1e-6 || !figsOk(Object.assign({}, C, { valueAll: C.valueNow }))) && (Math.abs(C.weekIfAll - C.weekNow) < 1e-6 || !figsOk(Object.assign({}, C, { weekIfAll: C.weekNow }))), "");
+  } else
   ok("the stress-test roster (" + f1(C.valueStress) + ") is worth no more than every first choice landing (" + f1(C.valueAll) + ") and no less than today's (" + f1(C.valueNow) + ")",
     C.valueStress <= C.valueAll + 1e-6 && C.valueStress >= C.valueNow - 1e-6, "");
   const best = (C.orderings || []).slice().sort((a, b) => b.mean - a.mean)[0];
@@ -253,6 +275,20 @@ const claimsRules = (BLK, sfx) => {
   ok("every landing chance is a probability (" + Object.keys(C.land || {}).length + ")", Object.values(C.land || {}).every((x) => x >= 0 && x <= 1) && Object.keys(C.land || {}).length === S.length, "");
   ok("a first choice and its backup never land more than once between them",
     firsts.every((f) => { const bk = backs.find((b) => b.of === f.add); return !bk || C.land[f.add] + C.land[bk.add] <= 1 + 1e-9; }), "");
+  /* E-231 restated: the horizon sheet's expected roster sits between today and its ceiling; a week-first list's expected value
+     to the horizon is reported with its range (ordered, finite) and is not asked to beat today's, which its week is. */
+  if (WF) {
+    /* The figures are tied to their source, not to an order a mean need not keep (with one long-shot line the mean sits above
+       both percentiles): the lodged list is run again here over the sheet's own runs and seed and must give the same three
+       numbers; the same runs on a list one first choice short must not. */
+    const mcOf = (list) => M.claimsMC([{ name: "lodged", list: list.map((c) => ({ add: c.add, drop: c.drop })) }], { runs: C.runs, seed: C.seed, g0: next, g1: dEnd }).res[0];
+    const sameAs = (r) => Math.abs(r.mean - C.meanValue) < 1e-9 && Math.abs(r.p10 - C.p10) < 1e-9 && Math.abs(r.p90 - C.p90) < 1e-9;
+    const again = Number.isInteger(C.runs) && C.runs > 0 && Number.isInteger(C.seed) ? mcOf(S) : null;
+    ok("E-231 on a week-first sheet the expected value to GW" + dEnd + " (" + f1(C.meanValue) + ", " + f1(C.p10) + " to " + f1(C.p90) + ") is the lodged list's own over the sheet's " + C.runs + " runs on seed " + C.seed + ", recomputed here; it is the week above that is held between today and the ceiling",
+      !!again && sameAs(again) && C.p10 <= C.p90 + 1e-9, again ? f1(again.mean) + ", " + f1(again.p10) + " to " + f1(again.p90) : "no runs or seed on the sheet");
+    if (again && S.length >= 2) { const short = mcOf(S.slice(0, S.length - 1)), alone = mcOf(firsts.slice(0, 1));
+      ok("mutation: the same runs on a list one line short, or on the first line alone, give other figures (" + f1(short.mean) + ", " + f1(alone.mean) + " against " + f1(C.meanValue) + ")", !sameAs(short) || !sameAs(alone), ""); }
+  } else
   ok("the expected roster (" + f1(C.meanValue) + ", " + f1(C.p10) + " to " + f1(C.p90) + ") sits between today and the ceiling", C.meanValue >= C.valueNow - 1e-6 && C.meanValue <= C.valueAll + 1e-6 && C.p10 <= C.p90, "");
   const after = roster.map((p) => p.id); C.sim.filter((x) => x.ok).forEach((x) => { const k = after.indexOf(x.drop); if (k >= 0) after[k] = x.add; });
   ok("the stress-test roster stays 2/5/5/3 (" + C.landed.length + " claims land)", shapeOk(after.map((i) => P[i])), "");

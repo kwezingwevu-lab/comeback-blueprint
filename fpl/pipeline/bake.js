@@ -71,6 +71,26 @@ function ftLedger(classicGws, nextGw, maxFt) {
   return { ft, ftKnownThrough, ftSure: ftKnownThrough >= nextGw - 1 };
 }
 
+/* splitPhases — the game's phases, less "Overall", split into the months and the rest.
+   The months are the one chain of phases that starts at gameweek 1, ends at the last gameweek and leaves no gap and no
+   overlap: each starts the gameweek after the one before stops. Where two phases could continue the chain, the shorter
+   is tried first (the months are the finest tiling, so a phase spanning two whole months is never taken for one), then
+   the one the game listed first (the lower id), and a branch that cannot reach the last gameweek is given up. Every phase
+   off the chain is an overlay. If no chain reaches the end, nothing is guessed: all the phases come back as months, in
+   the feed's order, and the gate's tiling check (qa/bake.cjs A9) refuses the block. */
+function splitPhases(all, last) {
+  const list = (Array.isArray(all) ? all : []).filter((x) => x && Number.isInteger(x.start) && Number.isInteger(x.stop) && x.stop >= x.start);
+  const walk = (at, used) => {
+    if (at - 1 === last) return [];
+    const next = list.filter((x) => x.start === at && used.indexOf(x) < 0).sort((a, c) => (a.stop - c.stop) || (a.id - c.id));
+    for (const x of next) { const rest = walk(x.stop + 1, used.concat([x])); if (rest) return [x].concat(rest); }
+    return null;
+  };
+  const chain = last > 0 ? walk(1, []) : null;
+  if (!chain) return { months: list.slice(), overlays: [] };
+  return { months: chain, overlays: list.filter((x) => chain.indexOf(x) < 0) };
+}
+
 function bake(opts) {
   const feeds = opts.feeds, out = opts.out;
   const J = (f) => { try { return JSON.parse(fs.readFileSync(path.join(feeds, f), "utf8")); } catch (e) { return null; } };
@@ -92,8 +112,12 @@ function bake(opts) {
   const lastDone = [...events].reverse().find((e) => e.fin) || { id: 0 };
   /* The game's own months ("phases" in bootstrap-static: October is gameweeks 6–9 this season), read and never typed, so the
      plan can be scored by gameweek, by month and by season (the manager's ask of 15 Oct 2026). "Overall" is the season. */
-  const phases = (Array.isArray(b.phases) ? b.phases : []).filter((x) => x && x.name !== "Overall" && Number.isInteger(x.start_event) && Number.isInteger(x.stop_event))
+  const phasesAll = (Array.isArray(b.phases) ? b.phases : []).filter((x) => x && x.name !== "Overall" && Number.isInteger(x.start_event) && Number.isInteger(x.stop_event))
     .map((x) => ({ id: x.id, name: x.name, start: x.start_event, stop: x.stop_event }));
+  /* (4 Dec 2026, ERRORS.md E-231) The game added a phase that is not a month: "Festive Fixtures", gameweeks 16 to 19, lying
+     across December and January. The months are the phases that tile the season end to end; any other phase is an overlay
+     and is carried apart (gw.overlays), so every reader of gw.phases still gets months and nothing else. */
+  const split = splitPhases(phasesAll, events.length), phases = split.months, overlays = split.overlays;
   const dEvents = {}; db.events.data.forEach((e) => { dEvents[e.id] = { dl: e.deadline_time, wv: e.waivers_time, tr: e.trades_time || null }; });
 
   /* ── teams and fixtures ────────────────────────────────────────────────── */
@@ -246,7 +270,7 @@ function bake(opts) {
     players.forEach((p) => { const q = pv[p.id]; if (!q) return;
       if (q.pr !== p.pr) delta.prices.push({ id: p.id, from: q.pr, to: p.pr });
       if (q.st !== p.st || q.cop !== p.cop || (q.news || "") !== (p.news || "")) delta.flags.push({ id: p.id, from: q.st + (q.cop != null ? " " + q.cop + "%" : ""), to: p.st + (p.cop != null ? " " + p.cop + "%" : ""), news: p.news || "" }); }); }
-  const DATA = { asOf, delta, screen: SCREEN, gw: { live: liveEv.id, next: nextEv.id, lastDone: lastDone.id, events, withData: gwsWithData, phases }, teams, fixtures, players, teamSeason, classic, draft, intel: INTEL,
+  const DATA = { asOf, delta, screen: SCREEN, gw: { live: liveEv.id, next: nextEv.id, lastDone: lastDone.id, events, withData: gwsWithData, phases, overlays }, teams, fixtures, players, teamSeason, classic, draft, intel: INTEL,
     rules: { maxFt, clubLimit: b.game_settings.squad_team_limit || 3, chipStop } };
   const json = JSON.stringify(DATA);
   const line = `baked ${asOf} · live GW${liveEv.id} · next GW${nextEv.id} (deadline ${nextEv.dl}) · ${players.length} players · ${fixtures.length} fixtures · classic picks for GW ${Object.keys(picks).join(",")} · FT into GW${nextEv.id}: ${ft} · draft rosters ${Object.keys(rosters).length} · my draft elevens ${myDraftGws.map((x) => x.gw).join(",")} · rivals' elevens now ${Object.keys(rivalsNow).length} · leagues with tables ${leagues.filter((l) => l.top).length} · ${(Buffer.byteLength(json) / 1024).toFixed(0)} kB`;
@@ -261,5 +285,5 @@ function main() {
   console.log(r.line);
 }
 
-module.exports = { DEFAULTS, parseArgs, loadIntel, ftLedger, bake };
+module.exports = { DEFAULTS, parseArgs, loadIntel, ftLedger, splitPhases, bake };
 if (require.main === module) main();

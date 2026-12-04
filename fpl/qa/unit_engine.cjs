@@ -2799,16 +2799,34 @@ if (!LIVE) {
     const hist = LIVE.history.current;
     const txWeeks = hist.filter(function (h) { return Number(h.event_transfers) > 0; });
     const bad = [];
-    // Every id that was in the GW1 fifteen and is still here must be priced at its season start.
-    const gw1 = new Set(LIVE.picks["1"].picks.map(function (p) { return Number(p.element); }));
-    let held = 0;
-    Object.keys(pur).forEach(function (k) {
-      const id = Number(k), el = byId[id];
-      if (!gw1.has(id)) return;
-      held++;
-      const want = Number(el.now_cost) - Number(el.cost_change_start);
-      if (pur[id] !== want) bad.push(el.web_name + " priced " + pur[id] + ", season start is " + want);
-    });
+    /* (4 Dec 2026, ERRORS.md E-231) Restated. The rule was "in the GW1 fifteen and here now, so priced at the season start",
+       which is only true of a player held without a break. Konsa was in the GW1 fifteen, was sold, and was bought back in GW13
+       for 4.9: his purchase price is what was paid then (N1, selling price), not his 4.5 at the start. So:
+       held in every gameweek's picks from GW1 to now -> the season-start price; anyone else -> what the entry's own transfers
+       feed says was paid the last time he came in (the block's classic.transfersLog), to the tenth. */
+    const gwKeys = Object.keys(LIVE.picks).map(Number).filter(function (g) { return g >= 1 && g <= Number(LIVE.current_event); }).sort(function (a, b) { return a - b; });
+    const inGw = {}; gwKeys.forEach(function (g) { inGw[g] = new Set(LIVE.picks[String(g)].picks.map(function (p) { return Number(p.element); })); });
+    const unbroken = function (id) { return gwKeys.length > 0 && gwKeys[0] === 1 && gwKeys.every(function (g) { return inGw[g].has(id); }); };
+    let TLOG = null; try { TLOG = JSON.parse(fs.readFileSync(path.join(ROOT, "data", "mc_data.json"), "utf8")).classic.transfersLog; } catch (e) { TLOG = null; }
+    const paid = function (id) { const t = (TLOG || []).filter(function (x) { return Number(x.in) === id; }).sort(function (a, b) { return String(a.at) < String(b.at) ? -1 : 1; }).pop(); return t ? Math.round(Number(t.inCost) * 10) : null; };
+    const priceBad = function (PUR) {
+      const out = []; let h = 0, b = 0;
+      Object.keys(PUR).forEach(function (k) {
+        const id = Number(k), el = byId[id];
+        if (unbroken(id)) { h++; const want = Number(el.now_cost) - Number(el.cost_change_start); if (PUR[id] !== want) out.push(el.web_name + " priced " + PUR[id] + ", season start is " + want); return; }
+        const want = paid(id);
+        if (want == null) { if (TLOG) out.push(el.web_name + " was not held throughout and the transfers feed has no purchase for him"); return; }
+        b++; if (PUR[id] !== want) out.push(el.web_name + " priced " + PUR[id] + ", the transfers feed says " + want + " was paid");
+      });
+      return { out: out, held: h, bought: b };
+    };
+    const pb = priceBad(pur); pb.out.forEach(function (x) { bad.push(x); });
+    const held = pb.held;
+    // mutations: a holder moved a tenth, and a bought-back player priced at his season start where that differs from what was paid
+    const holder = Object.keys(pur).map(Number).filter(unbroken)[0];
+    if (holder != null) { const m1 = Object.assign({}, pur); m1[holder] = pur[holder] + 1; if (priceBad(m1).out.length !== pb.out.length + 1) bad.push("mutation missed: a holder's price moved a tenth passed"); }
+    const back = Object.keys(pur).map(Number).filter(function (id) { return !unbroken(id) && paid(id) != null && paid(id) !== Number(byId[id].now_cost) - Number(byId[id].cost_change_start); })[0];
+    if (back != null) { const m2 = Object.assign({}, pur); m2[back] = Number(byId[back].now_cost) - Number(byId[back].cost_change_start); if (priceBad(m2).out.length !== pb.out.length + 1) bad.push("mutation missed: a bought player priced at his season start passed"); }
     // The one transfer: bank_after - bank_before === sell(out) - buy(in), exactly, with no hit.
     let pinned = "no single-transfer week to pin";
     if (txWeeks.length === 1 && Number(txWeeks[0].event_transfers) === 1 && Number(txWeeks[0].event_transfers_cost) === 0) {
@@ -2833,7 +2851,7 @@ if (!LIVE) {
     const move = Object.keys(pur).reduce(function (a, k) { return a + Math.abs(Number(byId[k].now_cost) - pur[k]); }, 0);
     if (Math.abs(gap) > move) bad.push("the reconciliation gap " + gap + " exceeds the total price movement " + move + " — a price is wrong, not merely stale");
     return { ok: !bad.length && held >= 1 && Object.keys(pur).length === 15,
-      detail: bad.slice(0, 3).join("; ") || held + " of 15 held since GW1 priced at now_cost - cost_change_start; " + pinned +
+      detail: bad.slice(0, 3).join("; ") || held + " of 15 held without a break since GW1 priced at now_cost - cost_change_start, " + pb.bought + " bought since priced at what the transfers feed says was paid" + (TLOG ? "" : " (no block here, so not checked)") + "; mutations run: a holder moved a tenth " + (holder != null ? "yes" : "no holder to try") + ", a bought-back player at his season start " + (back != null ? "yes" : "none bought back at another price") + "; " + pinned +
         "; purchase sum " + purSum + " + bank " + last.bank + " = " + (purSum + Number(last.bank)) + " against the GW" + last.event +
         " value of " + last.value + ", a gap of " + gap + " tenths inside a total price movement of " + move };
   });
@@ -2975,9 +2993,19 @@ if (!LIVE) {
   check("LIVE-growing-a-plan-past-three-swaps-never-lowers-its-value", function () {
     const three = E.transferProtocol(Object.assign({}, LSTATE, { ft: 2 }), LCTX);   // week limit 3
     const five = E.transferProtocol(Object.assign({}, LSTATE, { ft: 4 }), LCTX);    // week limit 5
-    const ok = five.k >= three.k && five.value >= three.value - 1e-9;
-    return { ok: ok, detail: "at FT2 " + three.k + " swaps worth " + r2(three.value) +
-      "; at FT4 " + five.k + " swaps worth " + r2(five.value) };
+    /* (4 Dec 2026, ERRORS.md E-231) Restated on the plan the search found, not the plan it shipped. C2 step 4 holds when the
+       best plan leads the next genuinely different one by under 0.8, and a hold ships nothing (k 0, value 0), keeping the
+       best plan it considered at the head of `alternatives`. With four free transfers the two best five-swap plans were
+       that close (GW14), so the shipped value was 0 against 18.46 at two free transfers, and this check read a hold as the
+       search losing points. What must not fall as the limit widens is the best plan considered. */
+    const best = function (tp) { return tp.moves.length ? { k: tp.k, value: tp.value, held: false } : tp.alternatives[0] ? { k: tp.alternatives[0].k, value: tp.alternatives[0].value, held: true } : { k: 0, value: 0, held: true }; };
+    const grows = function (a, b) { const x = best(a), y = best(b); return y.k >= x.k && y.value >= x.value - 1e-9 && [a, b].every(function (tp) { return tp.moves.length > 0 || tp.confidence === "hold" || tp.confidence === "LOW"; }); };
+    const b3 = best(three), b5 = best(five);
+    // mutation: the wider search's best plan priced a point under the narrower one's is caught, shipped or held
+    const worse = five.moves.length ? Object.assign({}, five, { value: b3.value - 1 }) : Object.assign({}, five, { alternatives: [Object.assign({}, five.alternatives[0] || { k: b3.k, moves: [] }, { value: b3.value - 1 })].concat(five.alternatives.slice(1)) });
+    const ok = grows(three, five) && !grows(three, worse);
+    return { ok: ok, detail: "at FT2 the best plan is " + b3.k + " swaps worth " + r2(b3.value) + (b3.held ? " (held: margin " + r2(three.margin) + ")" : "") +
+      "; at FT4 " + b5.k + " swaps worth " + r2(b5.value) + (b5.held ? " (held: margin " + r2(five.margin) + ", so nothing is shipped)" : "") + "; a best plan a point lower is caught: " + !grows(three, worse) };
   });
   // And a forced sell the plan declines to make is named with its reason, not left silent (E-082).
   check("LIVE-a-forced-sell-the-plan-keeps-is-named-with-its-reason", function () {

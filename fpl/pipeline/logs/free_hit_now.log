@@ -1,31 +1,21 @@
-base: bench boost pinned to GW14, total 463.39, gap 0.0005472741643147602
-base: bench boost pinned to GW15, total 462.42, gap 0.001200708129125941
-base: bench boost pinned to GW16, total 465.69, gap 0.0012227644844674127
-base: bench boost pinned to GW17, total 464.05, gap 0.0007400049015768269
-base: bench boost pinned to GW18, total 463.74, gap 0.0006647537295440096
-free hit GW14 on now: total 468.75 · December 401.78 · bench boost GW16 · re-solve Optimization terminated successfully. (HiGHS Status 7: Optimal) gap 0.0025670026369283166
-free hit GW15 on now: total 469.58 · December 402.61 · bench boost GW16 · re-solve Optimization terminated successfully. (HiGHS Status 7: Optimal) gap 0.0
-free hit GW16 on now: total 462.81 · December 396.53 · bench boost GW17 · re-solve Optimization terminated successfully. (HiGHS Status 7: Optimal) gap 0.001271913255974393
-free hit GW17 on now: total 467.06 · December 400.09 · bench boost GW16 · re-solve Optimization terminated successfully. (HiGHS Status 7: Optimal) gap 0.0
-free hit GW18 on now: total 467.02 · December 400.05 · bench boost GW16 · re-solve Optimization terminated successfully. (HiGHS Status 7: Optimal) gap 0.0
-free hit GW15 on bb GW14: total 467.28 · December 400.31 · bench boost GW14 · re-solve Optimization terminated successfully. (HiGHS Status 7: Optimal) gap 0.00015229926163565195
-free hit GW16 on bb GW14: total 462.57 · December 396.29 · bench boost GW14 · re-solve Optimization terminated successfully. (HiGHS Status 7: Optimal) gap 0.0018730367706620958
-free hit GW17 on bb GW14: total 464.76 · December 397.79 · bench boost GW14 · re-solve Optimization terminated successfully. (HiGHS Status 7: Optimal) gap 0.0
-free hit GW18 on bb GW14: total 464.72 · December 397.75 · bench boost GW14 · re-solve Optimization terminated successfully. (HiGHS Status 7: Optimal) gap 0.0
-free hit GW14 on bb GW15: total 467.64 · December 399.57 · bench boost GW15 · re-solve Optimization terminated successfully. (HiGHS Status 7: Optimal) gap 0.0013362454883941563
-free hit GW16 on bb GW15: total 461.60 · December 395.32 · bench boost GW15 · re-solve Optimization terminated successfully. (HiGHS Status 7: Optimal) gap 0.0018730367706620958
-free hit GW17 on bb GW15: total 463.79 · December 396.82 · bench boost GW15 · re-solve Optimization terminated successfully. (HiGHS Status 7: Optimal) gap 0.0
-free hit GW18 on bb GW15: total 463.75 · December 396.78 · bench boost GW15 · re-solve Optimization terminated successfully. (HiGHS Status 7: Optimal) gap 0.0
-free hit GW14 on bb GW16: total 468.75 · December 401.78 · bench boost GW16 · re-solve Optimization terminated successfully. (HiGHS Status 7: Optimal) gap 0.0010785871190651687
-free hit GW15 on bb GW16: total 469.58 · December 402.61 · bench boost GW16 · re-solve Optimization terminated successfully. (HiGHS Status 7: Optimal) gap 0.000569625005940308
-free hit GW17 on bb GW16: total 467.06 · December 400.09 · bench boost GW16 · re-solve Optimization terminated successfully. (HiGHS Status 7: Optimal) gap 0.0
-free hit GW18 on bb GW16: total 467.02 · December 400.05 · bench boost GW16 · re-solve Optimization terminated successfully. (HiGHS Status 7: Optimal) gap 0.0
-free hit GW14 on bb GW17: total 467.36 · December 399.12 · bench boost GW17 · re-solve Optimization terminated successfully. (HiGHS Status 7: Optimal) gap 0.0019467851332463006
-free hit GW15 on bb GW17: total 467.94 · December 400.97 · bench boost GW17 · re-solve Optimization terminated successfully. (HiGHS Status 7: Optimal) gap 0.0
-free hit GW16 on bb GW17: total 462.81 · December 396.53 · bench boost GW17 · re-solve Optimization terminated successfully. (HiGHS Status 7: Optimal) gap 0.0
-free hit GW18 on bb GW17: total 465.38 · December 398.41 · bench boost GW17 · re-solve Optimization terminated successfully. (HiGHS Status 7: Optimal) gap 0.0
-free hit GW14 on bb GW18: total 466.70 · December 398.46 · bench boost GW18 · re-solve Optimization terminated successfully. (HiGHS Status 7: Optimal) gap 0.0014203728919123617
-free hit GW15 on bb GW18: total 467.63 · December 400.66 · bench boost GW18 · re-solve Optimization terminated successfully. (HiGHS Status 7: Optimal) gap 0.0005694537890505434
-free hit GW16 on bb GW18: total 462.51 · December 396.23 · bench boost GW18 · re-solve Optimization terminated successfully. (HiGHS Status 7: Optimal) gap 0.0
-free hit GW17 on bb GW18: total 465.11 · December 398.14 · bench boost GW18 · re-solve Optimization terminated successfully. (HiGHS Status 7: Optimal) gap 0.0
-free hit on Wildcard 1 now: Wildcard 1 GW13 (now), then free hit GW15 (the best week of December: 469.58 to GW19, +3.90 on holding it, which is worth nothing once set one ends at GW19); bench boost GW16; the two weeks searched together over 20 pairs of weeks (25 plans built) · written to /home/user/comeback-blueprint/fpl/data/solver_timing.json (freehitNow)
+base: bench boost pinned to GW15, total 398.55, gap 0.0016732893842785785
+base: bench boost pinned to GW16, total 401.26, gap 0.0015708670533956302
+base: bench boost pinned to GW17, total 400.26, gap 0.0021184962809910972
+base: bench boost pinned to GW18, total 399.90, gap 0.0014873371777955986
+free hit GW15 on now: total 405.54 · December 339.63 · bench boost GW16 · re-solve Optimization terminated successfully. (HiGHS Status 7: Optimal) gap 8.27399779353067e-05
+free hit GW16 on now: total 401.70 · December 335.79 · bench boost GW17 · re-solve Optimization terminated successfully. (HiGHS Status 7: Optimal) gap 0.0
+free hit GW17 on now: total 402.88 · December 336.97 · bench boost GW16 · re-solve Optimization terminated successfully. (HiGHS Status 7: Optimal) gap 0.0
+free hit GW18 on now: total 403.15 · December 337.24 · bench boost GW16 · re-solve Optimization terminated successfully. (HiGHS Status 7: Optimal) gap 0.0
+free hit GW16 on bb GW15: total 399.99 · December 334.08 · bench boost GW15 · re-solve Optimization terminated successfully. (HiGHS Status 7: Optimal) gap 0.0
+free hit GW17 on bb GW15: total 400.17 · December 334.26 · bench boost GW15 · re-solve Optimization terminated successfully. (HiGHS Status 7: Optimal) gap 0.0
+free hit GW18 on bb GW15: total 400.44 · December 334.53 · bench boost GW15 · re-solve Optimization terminated successfully. (HiGHS Status 7: Optimal) gap 0.0
+free hit GW15 on bb GW16: total 405.54 · December 339.63 · bench boost GW16 · re-solve Optimization terminated successfully. (HiGHS Status 7: Optimal) gap 0.0
+free hit GW17 on bb GW16: total 402.88 · December 336.97 · bench boost GW16 · re-solve Optimization terminated successfully. (HiGHS Status 7: Optimal) gap 0.0
+free hit GW18 on bb GW16: total 403.15 · December 337.24 · bench boost GW16 · re-solve Optimization terminated successfully. (HiGHS Status 7: Optimal) gap 0.0
+free hit GW15 on bb GW17: total 404.54 · December 338.63 · bench boost GW17 · re-solve Optimization terminated successfully. (HiGHS Status 7: Optimal) gap 0.0
+free hit GW16 on bb GW17: total 401.70 · December 335.79 · bench boost GW17 · re-solve Optimization terminated successfully. (HiGHS Status 7: Optimal) gap 0.0
+free hit GW18 on bb GW17: total 402.15 · December 336.24 · bench boost GW17 · re-solve Optimization terminated successfully. (HiGHS Status 7: Optimal) gap 0.0
+free hit GW15 on bb GW18: total 404.18 · December 338.27 · bench boost GW18 · re-solve Optimization terminated successfully. (HiGHS Status 7: Optimal) gap 0.0
+free hit GW16 on bb GW18: total 401.34 · December 335.43 · bench boost GW18 · re-solve Optimization terminated successfully. (HiGHS Status 7: Optimal) gap 0.0
+free hit GW17 on bb GW18: total 401.52 · December 335.61 · bench boost GW18 · re-solve Optimization terminated successfully. (HiGHS Status 7: Optimal) gap 0.0
+free hit on Wildcard 1 now: Wildcard 1 GW14 (now), then free hit GW15 (the best week of December: 405.54 to GW19, +4.28 on holding it, which is worth nothing once set one ends at GW19); bench boost GW16; the two weeks searched together over 12 pairs of weeks (16 plans built) · written to /home/user/comeback-blueprint/fpl/data/solver_timing.json (freehitNow)

@@ -426,8 +426,36 @@ assert("components-a-league-loaded-context-builds-from-the-recorded-fixtures",
 
 // The wildcard already played: the landing drops to the transfer plan and the saved fifteen's
 // own flags (Shaw, status d) become the thing the manager has to be told about.
-const chipUsedLive = (function () { const l = clone(LIVE); l.history.chips = [{ name: "wildcard", event: 3 }]; return l; })();
+/* (4 Dec 2026, ERRORS.md E-231) The flag this world needs was the saved fifteen's own, so the fixture, and every check
+   built on it, went red the first week the fifteen was fully fit (GW14, after five transfers took the three flagged
+   players out). A fit fifteen is not a defect. Where the snapshot's fifteen carries no flag, one is planted the way the
+   smoke suite plants its own (status d, 75%, on the cheapest of the fifteen), and the check below says which it used. */
+let CHIPUSED_FLAG = "";
+const chipUsedLive = (function () {
+  const l = clone(LIVE); l.history.chips = [{ name: "wildcard", event: 3 }];
+  const own = {}; ((baseState && baseState.squad) || []).forEach(function (q) { own[Number(q.id)] = true; });
+  const mine = l.elements.filter(function (e) { return own[Number(e.id)]; });
+  const flagged = mine.filter(function (e) { return e.status !== "a" || (e.chance !== null && e.chance !== undefined && Number(e.chance) < 100); });
+  if (flagged.length) CHIPUSED_FLAG = "the snapshot's own (" + flagged.map(function (e) { return e.web_name; }).join(", ") + ")";
+  else if (mine.length) {
+    const el = mine.slice().sort(function (a, b) { return Number(a.now_cost) - Number(b.now_cost) || Number(a.id) - Number(b.id); })[0];
+    el.status = "d"; el.chance = 75; el.news = "Knock - 75% chance of playing";
+    CHIPUSED_FLAG = "planted on " + el.web_name + " (the fifteen is fully fit in this snapshot)";
+  }
+  return l;
+})();
 const CTX_CHIPUSED = ctxOf(chipUsedLive, baseState);
+/* (4 Dec 2026, E-231) A league table FPL is recalculating (place 0, every total 0, a place the gameweek before). On 1 Dec three
+   of the block's own leagues were in that state and the Rivals tab's note for it (rv-table-recalc) was drawn from the shipped
+   data; three days later none was, and the check that every test id the tab owns is rendered went red. The world is built
+   here, as the RV-table check builds its own, so the note is rendered whatever the week holds. */
+const recalcLive = (function () {
+  const l = clone(LIVE), lg = (l.leagues || []).filter(function (x) { return Array.isArray(x.standings) && x.standings.length > 1; })[0];
+  if (!lg) return null;
+  lg.last_rank = Number(lg.last_rank) > 0 ? lg.last_rank : (Number(lg.rank) > 0 ? lg.rank : 5); lg.rank = 0; lg.standings.forEach(function (r) { r.total = 0; r.rank = 0; });
+  return l;
+})();
+const CTX_RECALC = recalcLive ? ctxOf(recalcLive, baseState) : null;
 
 /* The four degraded-but-legal worlds: a snapshot pulled before the fixture list published, a
    manager in no mini-league, a fresh install with nothing saved, and the D3 block. */
@@ -477,8 +505,13 @@ const TP = F("transferProtocol")(null, CTX);
 const KID = React.createElement("div", { className: "dim" }, "child content");
 
 assert("components-the-chip-used-world-reaches-the-transfer-landing-with-a-real-flag",
-  PLAN_CHIPUSED.kind !== "wildcard" && PLAN_CHIPUSED.flags.length > 0,
-  "kind " + PLAN_CHIPUSED.kind + ", " + PLAN_CHIPUSED.flags.length + " flags");
+  PLAN_CHIPUSED.kind !== "wildcard" && PLAN_CHIPUSED.flags.length > 0 && CHIPUSED_FLAG !== "",
+  "kind " + PLAN_CHIPUSED.kind + ", " + PLAN_CHIPUSED.flags.length + " flags, " + (CHIPUSED_FLAG || "no flag could be found or planted"));
+// mutation: the same world with every flag on the fifteen lifted carries none, so the count above is the flag's and not the fixture's
+{ const l0 = clone(chipUsedLive), own0 = {}; ((baseState && baseState.squad) || []).forEach(function (q) { own0[Number(q.id)] = true; });
+  l0.elements.forEach(function (e) { if (own0[Number(e.id)]) { e.status = "a"; e.chance = null; e.news = ""; } });
+  const p0 = F("buildPlan")(ctxOf(l0, baseState), false);
+  assert("components-mutation-the-chip-used-world-with-every-flag-on-the-fifteen-lifted-carries-no-flag", Array.isArray(p0.flags) && p0.flags.length === 0, p0.flags ? p0.flags.length + " flags" : "no flags array"); }
 
 /* v110 §5 D2 · the fixtures the Classic plan panel (TabPlan, section plan-solved) is rendered from. allOpen() answers
    true for every reveal, and one of them is "wc-lock" — the planning setting that HIDES the solved plan — so the
@@ -707,6 +740,9 @@ const FIX = {
          the PLAN block carries no plan, and the solved plan set aside by a match price typed on the Odds tab */
       { plan: PLAN, ctx: CTX, mode: "full", reveals: allOpenExcept(["wc-lock"]), onReveal: noop, onConfirm: noop, mc: MCP },
       { plan: PLAN, ctx: CTX, mode: "simple", reveals: {}, onReveal: noop, onConfirm: noop, mc: MCP_NOPLAN },
+      /* E-231: the app's own card in the chip-used world, whose fifteen always carries a flag (the snapshot's own or a planted
+         one), so the Flagged players reveal is drawn in a week when the real fifteen is fully fit */
+      { plan: PLAN_CHIPUSED, ctx: CTX_CHIPUSED, mode: "full", reveals: {}, onReveal: noop, onConfirm: noop, mc: MCP_NOPLAN },
       { plan: PLAN, ctx: CTX_MKT, mode: "simple", reveals: {}, onReveal: noop, onConfirm: noop, mc: MCP }
     ].concat(MCP_MOVES ? [
       /* first sight (30 Nov 2026): a week with transfers, so the Out/In grid (ld-moves) is drawn whatever the committed week holds */
@@ -767,7 +803,9 @@ const FIX = {
     variants: [{ ctx: CTX, ui: { mode: "full", tab: "rivals", open: allOpen(), reveals: allOpenExcept(["wc-lock"]) }, on: ON, plan: PLAN, simLeague: 0, onSimLeague: noop, onConfirm: noop, mc: MCP },
       { ctx: CTX, ui: { mode: "full", tab: "rivals", open: allOpen(), reveals: allOpenExcept(["wc-lock"]) }, on: ON, plan: PLAN, simLeague: 0, onSimLeague: noop, onConfirm: noop, mc: MCP_NODEC }]
       // the finishing forecast (30 Nov 2026): a block that carries one, so rv-forecast renders whatever the shipped block holds
-      .concat(MCP_FORECAST ? [{ ctx: CTX, ui: uiFor("rivals", true), on: ON, plan: PLAN, simLeague: 0, onSimLeague: noop, onConfirm: noop, mc: MCP_FORECAST }] : []) },
+      .concat(MCP_FORECAST ? [{ ctx: CTX, ui: uiFor("rivals", true), on: ON, plan: PLAN, simLeague: 0, onSimLeague: noop, onConfirm: noop, mc: MCP_FORECAST }] : [])
+      // E-231: a table FPL is recalculating, so rv-table-recalc renders whatever the shipped leagues hold
+      .concat(CTX_RECALC ? [{ ctx: CTX_RECALC, ui: uiFor("rivals", true), on: ON, plan: PLAN, simLeague: 0, onSimLeague: noop, onConfirm: noop, mc: MCP }] : []) },
   TabDraft: {
     props: { ctx: CTX, ui: uiFor("draft", true), on: ON, state: baseState, onLeague: noop, mc: MCP }, text: [],
     variants: (CTX_LEAGUE ? [{ ctx: CTX_LEAGUE, ui: uiFor("draft", true), on: ON, state: STATE_LEAGUE, onLeague: noop, mc: MCP }] : [])
@@ -1231,7 +1269,10 @@ console.log("--- v110 D2 · the Classic plan panel ---");
     const want = ["Your chip rules: no chip before GW13, Wildcard 1 in GW" + wcAt(pl), "Your plan, wildcard GW" + wcAt(pl) + ": " + f0(pl.total),
       "wildcard GW" + wcAt(T.now) + ": " + f0(T.now.total), "No wildcard to GW" + lastGw + ": " + f0(T.never.total)];
     const miss = want.filter(function (x) { return ch.indexOf(x) < 0; });
-    assert("D2-E181-the-choice-panel-prices-the-manager's-GW19-wildcard-against-the-solver's-best-and-never-and-names-the-rules", has(h1, "plan-choice") && miss.length === 0 && /tolerance of about \d+/.test(ch),
+    assert("D2-E181-the-choice-panel-prices-the-manager's-GW19-wildcard-against-the-solver's-best-and-never-and-names-the-rules", has(h1, "plan-choice") && miss.length === 0 && /tolerance of about \d+/.test(ch) &&
+      /* E-231: the tolerance is the proof gap in points to one decimal, never a positive gap printed as "about 0" */
+      (function () { const g = function (r) { return r && isFinite(r.gap) ? r.gap : 0; }, raw = Math.max(g(T.now), g(T.never)) * pl.total, one = Math.ceil(raw * 10 - 1e-9) / 10;
+        return ch.indexOf("tolerance of about " + one) >= 0 && !(raw > 1e-9 && /tolerance of about 0(?![.\d])/.test(ch)); })(),
       (miss.length ? "missing «" + miss.join("» «") + "» · " : "") + "«" + ch.slice(0, 260) + "»");
   }
   // (1c) E-209: the free hit in its best week of the month is named in the strip, the choice panel and the week table; the
@@ -1264,7 +1305,7 @@ console.log("--- v110 D2 · the Classic plan panel ---");
   if (timingDue) {
     const tim = part(h1, "plan-timing");
     const gap = function (r) { return isFinite(r.gap) ? r.gap : 0; };
-    tol = Math.round(Math.max(gap(T.now), gap(T.later), gap(T.never)) * pl.total);
+    tol = Math.ceil(Math.max(gap(T.now), gap(T.later), gap(T.never)) * pl.total * 10 - 1e-9) / 10;   // rounded up to a tenth, as the app prints it (E-231)
     const bound = function (r) { return isFinite(r.obj) ? r.obj * (1 + gap(r)) : 0; };
     const provedNever = T.now.obj > bound(T.never);
     const edge = T.now.total - T.later.total, clear = edge > tol;
@@ -2287,8 +2328,21 @@ console.log("--- v110 D3 · the Draft tab ---");
     const L3 = JSON.parse(JSON.stringify(LIVE)); delete L3.survivor;
     const s0 = svOpen(L3), T0 = s0.ok ? txt(secOf(s0.html, "rv-survivor")) : "";
     const L4 = JSON.parse(JSON.stringify(LIVE)); const cur = Number(L4.current_event);
-    L4.survivor = { id: 817455, members: [me, 11, 12, 13].map(function (e, i) { const gws = []; for (let g = 1; g <= cur; g++) gws.push([g, 50 + 5 * i + (g % 3), 0]); return { entry: e, gws: gws }; }) };
+    /* (4 Dec 2026, ERRORS.md E-231) Restated. The fixture was four members with the manager on the lowest score every week and
+       the check asked for "Still in 4 of 4", which held only while no elimination week had been played: from GW13 the lowest
+       score goes out each week, so the fixture put the manager out the moment GW13 counted, and the check went red on the
+       league's own rule. The fixture now follows the rule in any week: the first elimination week is read off the panel's own
+       sentence, one member has gone for each week counted so far (K), there are always three rivals left, scores are five
+       apart so nobody ties, and the manager is the top scorer in one world and the bottom one in the other. */
+    // the first elimination week is the rule as written (CLAUDE.md N1, "From GW13 the lowest gameweek score ..."); the panel's own sentence must say the same week
+    const svRule = Number((/From GW(\d+) the lowest gameweek score after hits/.exec(fs.readFileSync(path.join(ROOT, "CLAUDE.md"), "utf8")) || [])[1]) || 0;
+    const svSaid = Number((/from GW(\d+)/.exec(T0) || [])[1]) || 0, svFrom = svRule && svRule === svSaid ? svRule : 0, svK = svFrom ? Math.max(0, cur - svFrom + 1) : 0, svRiv = svK + 3;
+    const svWorld = function (meTop) { const ids = [me]; for (let i = 0; i < svRiv; i++) ids.push(11 + i);
+      return { id: 817455, members: ids.map(function (e, i) { const lvl = e === me ? (meTop ? svRiv + 1 : -1) : i; const gws = []; for (let g = 1; g <= cur; g++) gws.push([g, 50 + 5 * lvl + (g % 3), 0]); return { entry: e, gws: gws }; }) }; };
+    L4.survivor = svWorld(true);
     const s1 = svOpen(L4), T1 = s1.ok ? txt(secOf(s1.html, "rv-survivor")) : "";
+    const L4b = JSON.parse(JSON.stringify(LIVE)); L4b.survivor = svWorld(false);
+    const s1b = svOpen(L4b), T1b = s1b.ok ? txt(secOf(s1b.html, "rv-survivor")) : "", svLeft = (svRiv + 1 - svK) + " of " + (svRiv + 1);
     // 1 Dec 2026: a table FPL is recalculating (a team joined: place 0, every total 0) is not "no scores yet". Two leagues are
     // built here from the block's own: one that had a place last gameweek (recalculating) and one that never had (not started).
     { const tbOpen = function (live) { const p = rivProps({ ctx: ctxOf(live, baseState) }); p.ui = { mode: "full", tab: "rivals", open: { "rv-table": true }, reveals: {} }; return tryRender("TabRivals", p); };
@@ -2319,8 +2373,11 @@ console.log("--- v110 D3 · the Draft tab ---");
       aC.ok && elevenOf(TC).length === 11 && /Captain, vice \S/.test(TC) && /Bench, in order \S/.test(TC) && aD.ok && elevenOf(TD).length === 11 && /Bench, in order \S/.test(TD) && !/Captain/.test(TD),
       "Classic «" + TC.slice(0, 300) + "» Draft «" + TD.slice(0, 300) + "»" + (aC.ok ? "" : " C " + String(aC.err && aC.err.message)) + (aD.ok ? "" : " D " + String(aD.err && aD.err.message)));
     assert("SURVIVOR-panel-waits-for-its-data-then-shows-alive-count-state-and-a-band",
-      s0.ok && /arrive with the next refresh/.test(T0) && s1.ok && /Still in 4 of 4/.test(T1) && /You alive/.test(T1) && /(low|medium|high)/.test(T1) && !/\d+(\.\d+)?%(?! \))/.test(T1.replace(/under 5%|over 15%/g, "")),
-      "«" + T0.slice(0, 160) + "» «" + T1.slice(0, 400) + "»" + (s1.ok ? "" : " " + String(s1.err && s1.err.message)));
+      s0.ok && /arrive with the next refresh/.test(T0) && svFrom > 0 && s1.ok && T1.indexOf("Still in " + svLeft) >= 0 && /You alive/.test(T1) && /(low|medium|high)/.test(T1) && !/\d+(\.\d+)?%(?! \))/.test(T1.replace(/under 5%|over 15%/g, "")),
+      "first elimination week GW" + svRule + " by the written rule, GW" + svSaid + " on the panel, " + svK + " counted so far, expecting " + svLeft + " · «" + T0.slice(0, 160) + "» «" + T1.slice(0, 400) + "»" + (s1.ok ? "" : " " + String(s1.err && s1.err.message)));
+    assert("SURVIVOR-the-manager-on-the-lowest-score-is-shown-out-once-an-elimination-week-has-counted-and-alive-before-it",
+      s1b.ok && T1b.indexOf("Still in " + svLeft) >= 0 && (svK >= 1 ? /You out/.test(T1b) && !/You alive/.test(T1b) : /You alive/.test(T1b)),
+      svK + " weeks counted · «" + T1b.slice(0, 240) + "»" + (s1b.ok ? "" : " " + String(s1b.err && s1b.err.message)));
   }
 
   // the Draft race: the engine's own titleRace on the same draws and seed, rows by expected points, and what first takes
@@ -2602,10 +2659,21 @@ console.log("--- v110 D1 · Today: the landing card and the Command tab ---");
     if (R.lock && R.lock.ok && plain(R.lock.html).indexOf("Premiums locked") < 0) bad.push("lock: the app's own locked card is not the one shown");
     /* The flagged captain may be named only as a player the app's own fifteen drops (the "Not your written fifteen" panel,
        E-161): never as the captain, a pick or a buy. A name inside "The convergence rule drops …" is the card saying he is out. */
-    if (R.flag.ok) {
-      const ft = plain(R.flag.html), rest = ft.replace(/The convergence rule drops [^.]*\./g, ""), at = rest.indexOf(nmL(w.cap));
-      if (at >= 0) bad.push("flag: the flagged captain " + nmL(w.cap) + " is still named outside the dropped list: «…" + rest.slice(Math.max(0, at - 90), at + 60) + "…»");
-    }
+    /* (4 Dec 2026, ERRORS.md E-231) Restated for a transfer-week card: C2 step 1 makes a flagged player a forced sell, so
+       the app's own card may answer the flag with a step that sells him ("Sell Haaland"). That is the card saying he is out,
+       like the convergence sentence. He is still never the captain, the vice or a buy, and never named anywhere else. */
+    const flagRule = function (ft, name) {
+      const e = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const rest = ft.replace(/The convergence rule drops [^.]*\./g, "").replace(new RegExp("\\bSell\\s+" + e + "(?![\\w'’-])", "g"), "Sell");
+      if (new RegExp("(Captain|vice|Buy)\\s+" + e, "i").test(ft)) return "is named as the captain, the vice or a buy";
+      const at = rest.indexOf(name);
+      return at >= 0 ? "is still named outside the dropped list and the sell steps: «…" + rest.slice(Math.max(0, at - 90), at + 60) + "…»" : "";
+    };
+    if (R.flag.ok) { const why = flagRule(plain(R.flag.html), nmL(w.cap)); if (why) bad.push("flag: the flagged captain " + nmL(w.cap) + " " + why); }
+    assert("D1-the-flag-rule-reads-a-sell-step-as-out-and-a-buy-the-armband-or-a-pick-as-still-in",
+      flagRule("In order Sell Haaland · Sell Diop · Buy Barry Then Captain Isak, vice Barry", "Haaland") === "" && flagRule("In order Sell Diop · Buy Haaland", "Haaland") !== "" &&
+      flagRule("Hold. Captain Haaland, vice Isak", "Haaland") !== "" && flagRule("Captain Isak, vice Haaland", "Haaland") !== "" && flagRule("Start Haaland ahead of Barry", "Haaland") !== "",
+      "a sell step passes; a buy, the armband, the vice and a pick are each caught");
     assert("D1-the-solved-card-steps-aside-for-another-hash-another-gameweek-a-passed-deadline-the-lock-a-typed-price-or-a-new-flag-and-says-why", bad.length === 0,
       bad.length ? bad.slice(0, 5).join("; ") : Object.keys(R).map(function (k) { return k + " «" + aside(R[k]).slice(23, 90) + "»"; }).join(" · "));
     const rNo = tryRender("GwActionCard", landing({ mc: MCP_NOPLAN }));
@@ -3289,6 +3357,20 @@ DEGRADED.forEach(function (d) {
   const bad = []; JK.forEach(function (j, i) { let v; try { v = fvw(withForecast(j), "classic"); } catch (e) { bad.push(i + " threw"); return; } if (v.ok) bad.push(i + " ok"); });
   let jt = 0; [null, "x", 3, [], { sections: "x", at: "y" }, { sections: [], at: 1 }].forEach(function (j) { try { blk(j, "rv-forecast"); const r = tryRender("ForecastBlock", { fv: j, testid: "rv-forecast" }); if (!r.ok) jt++; } catch (e) { jt++; } });
   assert("FC4-a-malformed-snapshot-draws-nothing-and-junk-views-are-refused", bad.length === 0 && jt === 6, bad.join("; ") || "10 malformed snapshots give ok false; 6 junk views refused");
+  /* FC5 (4 Dec 2026, E-231): the forecast is one day's snapshot, and the panel names every gameweek the block has finished
+     since its data, in both games; a forecast made on the block's own data names none; a gameweek not yet marked finished is
+     not counted. */
+  { const evs = MCP_FORECAST.MC.gw.events, t0 = Date.parse(FORECAST_FIX.dataAt), wantS = evs.filter(function (e) { return e.fin === true && Date.parse(e.dl) > t0; }).map(function (e) { return e.id; });
+    const vC = fvw(MCP_FORECAST, "classic"), vD = fvw(MCP_FORECAST, "draft"), line = wantS.length ? "GW" + wantS.join(", GW") + (wantS.length > 1 ? " have" : " has") + " been played since" : "";
+    const today = withForecast(Object.assign({}, FORECAST_FIX, { at: MCP_FORECAST.MC.asOf, dataAt: MCP_FORECAST.MC.asOf })), vT = fvw(today, "classic"), hT = blk(vT, "rv-forecast");
+    const lastFin = evs.filter(function (e) { return e.fin === true; }).pop(), open = withForecast(FORECAST_FIX);
+    open.MC = JSON.parse(JSON.stringify(open.MC)); open.MC.gw.events.forEach(function (e) { if (lastFin && e.id === lastFin.id) e.fin = false; });
+    const vO = fvw(open, "classic"), wantO = wantS.filter(function (g) { return !lastFin || g !== lastFin.id; });
+    assert("FC5-the-forecast-names-every-gameweek-finished-since-its-data-and-none-when-it-is-made-on-the-block's-own",
+      JSON.stringify(vC.since) === JSON.stringify(wantS) && JSON.stringify(vD.since) === JSON.stringify(wantS) &&
+      (wantS.length ? hC.indexOf(line) >= 0 && hD.indexOf(line) >= 0 && hC.indexOf('data-testid="rv-forecast-since"') >= 0 && hD.indexOf('data-testid="df-forecast-since"') >= 0 : hC.indexOf("been played since") < 0) &&
+      vT.since.length === 0 && hT !== "" && hT.indexOf("been played since") < 0 && JSON.stringify(vO.since) === JSON.stringify(wantO),
+      "since the fixture's data: " + (wantS.length ? "GW" + wantS.join(", GW") : "none") + "; made on the block's own data: " + vT.since.length + "; with the last finished gameweek reopened: " + (wantO.length ? "GW" + wantO.join(", GW") : "none")); }
 }
 
 /* E-228 · certainty and calibration (30 Nov 2026). The rules, each shown to bite:

@@ -570,8 +570,29 @@ if (F && block && kit) {
       const matched = leagueRows.every((r) => { const l = LG[r.resolve.id], m = /^(\d+)\D+of\s+(\d+)$/.exec(String(nowOf(r.resolve.name)).trim()); return l && m && l.rank === +m[1] && l.n === +m[2]; });
       const stray = fc.classic.sections.filter((s2) => /^Head-to-head/i.test(s2.title)).reduce((a, s2) => a.concat(s2.rows.map((r) => r.k)), []).filter((k) => !leagueRows.some((r) => r.resolve.name === k));
       const anyL = block.classic.leagues.find((l) => l.type === "x" && l.rank > 0), sfx = (n) => n + (n % 10 === 1 && n % 100 !== 11 ? "st" : n % 10 === 2 && n % 100 !== 12 ? "nd" : n % 10 === 3 && n % 100 !== 13 ? "rd" : "th");
-      ok("(j) every league row this publish writes settles on a league id whose place and size now are the forecast's own (" + leagueRows.length + " rows); the head-to-head leagues the block does not carry are not logged (" + stray.join(", ") + "), nor is a league the block carries under another place or with no place while FPL recalculates its table (" + (unlogged.join(", ") || "none today") + "; " + noPlace.length + " with no place); the matcher finds a league given its true place and not one place off",
-        leagueRows.length > 0 && matched && stray.length > 0 && leagueRows.every((r) => LG[r.resolve.id] && LG[r.resolve.id].rank > 0) && noPlace.every((l) => !leagueRows.some((r) => r.resolve.id === l.id)) && !!anyL &&
+      /* Restated on 4 Dec 2026 (E-231, E-193). The check asked for at least one league row from every publish. data/forecast.json is
+         a snapshot made on one day's tables (30 Nov, before GW13); once a gameweek has been played every place in its Now column
+         has moved, so a later publish rightly logs no league row from it (the rows it earned were logged the day it was made),
+         and the check went red on correct code. The rule is the matcher's, in both directions: this publish logs a row for exactly
+         the forecast's leagues whose place and size now are still the block's, and for no other; and the same forecast with its
+         Now column re-pointed to the block's own tables logs every league the block carries with a place, and stops logging one
+         whose place is then moved by one. */
+      const slugT = (x) => String(x).toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+      const fcMini = fc.classic.sections.filter((s2) => /^Mini-leagues/i.test(s2.title)).reduce((a, s2) => a.concat(s2.rows.map((r) => r.k)), []).filter((k, i, a) => a.indexOf(k) === i);
+      const twin = (k, cell) => { const m = /^\s*(\d+)(?:st|nd|rd|th)\s+of\s+(\d+)\s*$/.exec(String(cell || "")); if (!m) return null;
+        const hit = block.classic.leagues.filter((x) => { const sx = slugT(x.name), w = slugT(k); return sx === w || sx.indexOf(w + "-") === 0; }).filter((x) => x.rank === +m[1] && x.n === +m[2]); return hit.length === 1 ? hit[0] : null; };
+      const wantNames = fcMini.filter((k) => !!twin(k, nowOf(k))).sort();
+      const gotNames = leagueRows.map((r) => r.resolve.name).filter((k, i, a) => a.indexOf(k) === i).sort();
+      const repoint = (shiftName) => { const F2 = clone(fc); F2.classic.sections.forEach((s2) => { if (!/^Mini-leagues/i.test(s2.title)) return; const j = s2.cols.findIndex((c) => String(c).trim() === "Now"); if (j < 0) return;
+        s2.rows.forEach((r) => { const l = block.classic.leagues.find((x) => x.name === r.k); if (l && l.rank > 0) r.cells[j] = sfx(l.rank + (r.k === shiftName ? 1 : 0)) + " of " + l.n; }); }); return F2; };
+      const rowsOn = (F2) => LED.rowsFrom(pre, { DATA: block, PLAN: plan, FORECAST: F2, E: require(ENGINE) }).rows.filter((r) => r.resolve.type === "classic-league");
+      const placed = fcMini.filter((k) => block.classic.leagues.some((l) => l.name === k && l.rank > 0)).sort();
+      const fresh = rowsOn(repoint(null)), freshNames = fresh.map((r) => r.resolve.name).filter((k, i, a) => a.indexOf(k) === i).sort();
+      const moved = placed.length ? rowsOn(repoint(placed[0])).map((r) => r.resolve.name) : [];
+      ok("(j) a forecast re-pointed to the block's own tables logs a row for every league the block carries with a place (" + freshNames.length + " of " + placed.length + "), each on that league's id; with one league's place moved by one that league is no longer logged and the rest still are",
+        placed.length > 0 && JSON.stringify(freshNames) === JSON.stringify(placed) && fresh.every((r) => LG[r.resolve.id] && LG[r.resolve.id].name === r.resolve.name) && moved.indexOf(placed[0]) < 0 && placed.slice(1).every((k) => moved.indexOf(k) >= 0), "");
+      ok("(j) every league row this publish writes settles on a league id whose place and size now are the forecast's own (" + leagueRows.length + " rows, for " + (gotNames.join(", ") || "no league: the forecast of " + String(fc.dataAt).slice(0, 10) + " predates the tables in this block") + "); the head-to-head leagues the block does not carry are not logged (" + stray.join(", ") + "), nor is a league the block carries under another place or with no place while FPL recalculates its table (" + (unlogged.join(", ") || "none today") + "; " + noPlace.length + " with no place); the matcher finds a league given its true place and not one place off",
+        JSON.stringify(gotNames) === JSON.stringify(wantNames) && matched && stray.length > 0 && leagueRows.every((r) => LG[r.resolve.id] && LG[r.resolve.id].rank > 0) && noPlace.every((l) => !leagueRows.some((r) => r.resolve.id === l.id)) && !!anyL &&
         LED.leagueFor(anyL.name, sfx(anyL.rank) + " of " + anyL.n, block).id === anyL.id && LED.leagueFor(anyL.name, sfx(anyL.rank + 1) + " of " + anyL.n, block).id == null &&
         noPlace.every((l) => LED.leagueFor(l.name, sfx(l.last || 1) + " of " + l.n, block).id == null), "");
       // a claim settles on the two rosters' best elevens, the event the certainty entry forecasts

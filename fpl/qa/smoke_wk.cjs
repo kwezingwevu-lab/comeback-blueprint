@@ -1039,9 +1039,42 @@ async function main() {
     const altOuts = alt ? alt.moves.map((m) => m.out).sort((a, b) => a - b).join(",") : "";
     const different = !!alt && (altIns !== bestIns || altOuts !== bestOuts);
     const reconciles = !!alt && Math.abs(tp.margin - (tp.value - alt.value)) < 1e-9;
+    /* (4 Dec 2026, ERRORS.md E-231) Restated for the week the protocol holds. C2 step 4 says a margin under 0.8 is LOW and
+       the answer is "hold": nothing is shipped, so moves is empty, value, k and hits are 0, and the engine keeps the best
+       plan it considered at the head of `alternatives` with the next genuinely different one behind it. This check asked
+       for moves on every week and went red on the first week the protocol held for a thin margin (GW14: 13.88 against
+       13.65). E-008's rule is the same on both paths: the margin is the best plan less the next plan that is a different
+       set of players out or in, never the same pair swapped. */
+    const setKey = (p) => p ? p.moves.map((m) => m.out).sort((a, b) => a - b).join(",") + ">" + p.moves.map((m) => m.in).sort((a, b) => a - b).join(",") : "";
+    const MED = E.MARGIN_MED;   // the engine's own threshold (exported 4 Dec 2026), C2 step 4's 0.8
+    assert("margin-the-engine-exports-its-hold-threshold-and-it-is-C2-step-4's", MED === 0.8 && E.MARGIN_HIGH === 2.0, "MARGIN_MED " + MED + ", MARGIN_HIGH " + E.MARGIN_HIGH);
+    const holdOk = (T) => {
+      const a0 = T.alternatives[0] || null, a1 = T.alternatives[1] || null;
+      return T.confidence === "hold" && T.moves.length === 0 && T.value === 0 && T.k === 0 && T.hits === 0 && !!a0 && a0.moves.length > 0
+        && (!a1 || setKey(a1) !== setKey(a0)) && Math.abs(T.margin - (a1 ? a0.value - a1.value : a0.value)) < 1e-9 && T.margin >= 0 && T.margin < MED;
+    };
+    const shipped = tp.moves.length > 0;
     assert("margin-against-a-genuinely-different-plan",
-      tp.moves.length > 0 && different && reconciles && tp.margin > 0,
-      "best plan " + tp.value.toFixed(2) + " (" + tp.moves.map((m) => m.outName + "→" + m.inName).join(", ") + "), next genuinely different " + (alt ? alt.value.toFixed(2) + " (" + alt.moves.map((m) => m.outName + "→" + m.inName).join(", ") + ")" : "none") + ", margin " + tp.margin.toFixed(2) + " → " + tp.confidence);
+      shipped ? (different && reconciles && tp.margin > 0) : holdOk(tp),
+      shipped
+        ? "best plan " + tp.value.toFixed(2) + " (" + tp.moves.map((m) => m.outName + "→" + m.inName).join(", ") + "), next genuinely different " + (alt ? alt.value.toFixed(2) + " (" + alt.moves.map((m) => m.outName + "→" + m.inName).join(", ") + ")" : "none") + ", margin " + tp.margin.toFixed(2) + " → " + tp.confidence
+        : "the protocol holds: best considered " + (tp.alternatives[0] ? tp.alternatives[0].value.toFixed(2) + " (" + tp.alternatives[0].moves.map((m) => m.outName + "→" + m.inName).join(", ") + ")" : "none") + ", next genuinely different " + (tp.alternatives[1] ? tp.alternatives[1].value.toFixed(2) + " (" + tp.alternatives[1].moves.map((m) => m.outName + "→" + m.inName).join(", ") + ")" : "none") + ", margin " + tp.margin.toFixed(2) + " under " + MED + " → " + tp.confidence);
+    /* The hold path is held every week, not only in a week the protocol happens to hold: when this week ships moves, the
+       protocol is asked again at each free-transfer count and the first answer that holds for a thin margin is the one the
+       rule and its mutations run on (more free transfers can give a hold: the larger plans cluster). If no count holds,
+       the check says so and nothing is claimed. */
+    const holdTp = !shipped ? tp : [0, 1, 2, 3, 4, 5].map((n) => { try { return E.transferProtocol(Object.assign({}, STATE, { ft: n }), ctx); } catch (e) { return null; } })
+      .filter((T) => T && T.confidence === "hold" && T.moves.length === 0 && T.alternatives.length >= 2)[0] || null;
+    assert("margin-the-hold-path-holds-the-same-rule-at-a-free-transfer-count-where-the-protocol-holds", !holdTp || holdOk(holdTp),
+      holdTp ? "ft " + holdTp.ft + ": best considered " + holdTp.alternatives[0].value.toFixed(2) + ", next " + holdTp.alternatives[1].value.toFixed(2) + ", margin " + holdTp.margin.toFixed(2) : "the protocol ships moves at every free-transfer count from 0 to 5 on this snapshot, so there is no hold to test");
+    if (holdTp) { const tp = holdTp;
+      // the same pair swapped as runner-up, with the margin such a runner-up would give (0), so nothing but the genuinely-different clause can catch it
+      const swapped = Object.assign({}, tp, { margin: 0, alternatives: [tp.alternatives[0], Object.assign({}, tp.alternatives[0], { moves: tp.alternatives[0].moves.slice().reverse() })].concat(tp.alternatives.slice(2)) });
+      const offBy = Object.assign({}, tp, { margin: tp.margin + 0.5 });
+      const withMoves = Object.assign({}, tp, { value: tp.alternatives[0].value });
+      assert("margin-mutations-on-a-hold-week-the-same-pair-swapped-as-runner-up-a-margin-half-a-point-off-and-a-hold-that-still-reports-the-plan's-value-are-each-caught",
+        !holdOk(swapped) && !holdOk(offBy) && !holdOk(withMoves), "same pair swapped " + !holdOk(swapped) + " · margin off " + !holdOk(offBy) + " · value kept " + !holdOk(withMoves));
+    }
   }
 
   // ---- 32 · E-004: the free-transfer budget is respected, and a hit is charged when it is not

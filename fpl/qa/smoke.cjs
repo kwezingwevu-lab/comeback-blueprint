@@ -390,15 +390,28 @@ async function main() {
     /* E-161, E-167: a flagged player may still be NAMED on the card, inside "The convergence rule drops …", which is the
        card saying he is out; he must never be the captain, the vice, a pick or a buy. The sentence is cut before the name
        is looked for, exactly as the components twin cuts it. */
-    const outSaid = function (text) { return text.replace(/The convergence rule drops [^.]*\./g, ""); };
-    const gone = function (name, text) {
-      const e = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      return !new RegExp("(Captain|vice)\\s+" + e).test(text) && !rx(name).test(outSaid(text));
+    /* (4 Dec 2026, ERRORS.md E-231) Restated for a transfer-week card. C2 step 1 makes a flagged player a forced sell, so
+       in a week with a transfer to spend the app's own card answers a flag on the captain with "Sell Haaland": the card
+       saying he goes, as the convergence sentence does on a wildcard card. That is the rule being kept, and this check read
+       his name in the sell step as the rule being broken. He may be named only where the card says he is out, in the
+       convergence sentence or as a step that sells him; never as the captain, the vice, a buy or a pick. */
+    const escN = function (name) { return name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); };
+    const outSaid = function (text, name) {
+      const t = text.replace(/The convergence rule drops [^.]*\./g, "");
+      return name ? t.replace(new RegExp("\\bSell\\s+" + escN(name) + "(?![\\w'’-])", "g"), "Sell") : t;
     };
+    const gone = function (name, text) {
+      const e = escN(name);
+      return !new RegExp("(Captain|vice|Buy)\\s+" + e, "i").test(text) && !rx(name).test(outSaid(text, name));
+    };
+    H.assert("C1-the-flag-rule-reads-a-sell-step-as-out-and-anything-else-as-still-in",
+      gone("Haaland", "Make 2 transfers. IN ORDER Sell Haaland · Sell Diop · Buy Barry THEN Captain Isak, vice Barry") &&
+      !gone("Haaland", "IN ORDER Sell Diop · Buy Haaland THEN Captain Isak") && !gone("Haaland", "Hold. Captain Haaland, vice Isak") &&
+      !gone("Haaland", "Captain Isak, vice Haaland") && !gone("Haaland", "Sell Diop. Start Haaland ahead of Barry") && !gone("Haaland", "IN ORDER Sell Haalander · Buy Barry"),
+      "a sell step passes; a buy, the armband, the vice, a pick and a longer name that only starts the same are each caught");
     H.assert("C1-flagged-player-is-never-captain-nor-vice",
       !!capEl && new RegExp("Captain\\s+" + shippedCap.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).test(oneLine) &&
-      !new RegExp("(Captain|vice)\\s+" + shippedCap.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).test(capFlaggedText) &&
-      !rx(shippedCap.trim()).test(outSaid(capFlaggedText)) && !!appCapEl && gone(appCap.trim(), appCapFlagged),
+      gone(shippedCap.trim(), capFlaggedText) && !!appCapEl && gone(appCap.trim(), appCapFlagged),
       (capEl ? "the shipped " + (simple ? simple.plan : "?") + " card captains " + shippedCap.trim() + " (id " + capEl.id + "); with a 75% flag on him and nothing else changed the landing reads «" +
         capFlaggedText.slice(0, 120) + "»" : "no captain could be read off the shipped landing: «" + oneLine.slice(0, 120) + "»") +
         " · the app's own card captains " + (appCap ? appCap.trim() : "nobody") + "; flagged, it reads «" + appCapFlagged.slice(0, 100) + "»");

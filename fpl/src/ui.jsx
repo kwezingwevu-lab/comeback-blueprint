@@ -1384,7 +1384,7 @@ function asIsMc(ids, mc, classic) {
    sections of one game (Classic or Draft, never mixed: N3), each a small table whose every cell is the snapshot's, plus its
    notes, the basis line and the snapshot's time. Absent or malformed: ok false and nothing is drawn. */
 function forecastView(mc, game) {
-  const out = { ok: false, at: "", dataAt: "", basis: "", sections: [], cup: "" };
+  const out = { ok: false, at: "", dataAt: "", basis: "", sections: [], cup: "", since: [] };
   try {
     const isO = function (v) { return !!v && typeof v === "object" && !Array.isArray(v); };
     const F = isO(mc) && isO(mc.PRE) && isO(mc.PRE.forecast) ? mc.PRE.forecast : null;
@@ -1396,6 +1396,11 @@ function forecastView(mc, game) {
         notes: (Array.isArray(x.notes) ? x.notes : []).map(str).filter(Boolean) };
     }).filter(function (x) { return x.rows.length > 0; });
     out.at = F.at; out.dataAt = str(F.dataAt); out.basis = str(G.basis || F.basis); out.cup = str(G.cup);
+    /* (4 Dec 2026, ERRORS.md E-231) The forecast is a snapshot of one day's tables. Every gameweek the block marks finished
+       with a deadline after the forecast's data is one it has not seen: the panel names them, so a Now column from before
+       GW13 is never read as today's table. */
+    const evs = isO(mc.MC) && isO(mc.MC.gw) && Array.isArray(mc.MC.gw.events) ? mc.MC.gw.events : [], t0 = Date.parse(out.dataAt || out.at);
+    out.since = isFinite(t0) ? evs.filter(function (e) { return isO(e) && e.fin === true && isFinite(Date.parse(e.dl)) && Date.parse(e.dl) > t0 && Number.isInteger(e.id); }).map(function (e) { return e.id; }) : [];
     out.ok = out.sections.length > 0 || !!out.cup;
   } catch (e) { out.ok = false; }
   return out;
@@ -1408,6 +1413,7 @@ function ForecastBlock(props) {
   return (
     <div data-testid={props.testid}>
       <div className="dim">{"Forecast made " + sast(fv.at) + (fv.dataAt ? " on data from " + sast(fv.dataAt) : "") + ". " + fv.basis}</div>
+      {Array.isArray(fv.since) && fv.since.length ? <div className="note" data-testid={props.testid + "-since"}>{"GW" + fv.since.join(", GW") + (fv.since.length > 1 ? " have" : " has") + " been played since, so the Now column and every forecast here are as they stood then."}</div> : null}
       {fv.sections.map(function (x, i) {
         // each row's name on its own full-width line, so long league names are never cut at 390px (30 Nov screenshot)
         const cols = x.cols.map(function () { return "minmax(0,1fr)"; }).join(" ");
@@ -1802,8 +1808,8 @@ function wcNowView(mc, ctx) {
       out.d = sb.season - sa.season;
       const w19 = B.total - A.total, after = sb.rest - sa.rest;
       out.verdict = Math.abs(out.d) <= out.tol
-        ? "Level over the season within the solves' proofs (" + sg(out.d) + ", proofs about ±" + out.tol.toFixed(0) + "): Wildcard 1 now gives " + sg(w19) + " to GW" + out.toGw + " and " + sg(after) + " after."
-        : "Over the season Wildcard 1 now scores " + sg(out.d) + " against your plan: " + sg(w19) + " to GW" + out.toGw + ", " + sg(after) + " from GW" + (out.toGw + 1) + " to GW38.";
+        ? "Level over the season within the solves' proofs (" + sg(out.d) + ", proofs about ±" + (Math.ceil(out.tol * 10 - 1e-9) / 10) + "): Wildcard 1 now gives " + sg(w19) + " to GW" + out.toGw + " and " + sg(after) + " after."
+        : "Over the season Wildcard 1 now scores " + sg(out.d) + " against your plan.";   // the split by period is the table's own rows, just above (E-231: the Plan tab's first paint)
       out.verdict += " Both with the Free Hit and Bench Boost. Your call before " + out.due + ".";
     } else out.verdict = "Wildcard 1 now gives " + sg(B.total - A.total) + " to GW" + out.toGw + "; the rest of the season is not solved in this build. Your call before " + out.due + ".";
     out.ok = true;
@@ -2843,7 +2849,7 @@ function solvedPlanView(mc, now, setting) {
     // objective space; the display is in points, and "settled" needs the points gap to beat the solver's tolerance.
     if (wc && T && ok(T.now) && ok(T.later) && ok(T.never)) {
       const gap = function (r) { return fin(r.gap) ? r.gap : 0; };
-      const tol = Math.round(Math.max(gap(T.now), gap(T.later), gap(T.never)) * pl.total);
+      const tol = Math.ceil(Math.max(gap(T.now), gap(T.later), gap(T.never)) * pl.total * 10 - 1e-9) / 10;   // rounded up to a tenth (E-231): "about 0" read as no tolerance at all
       const bound = function (r) { return fin(r.obj) ? r.obj * (1 + gap(r)) : 0; };
       const proved = function (r) { return fin(T.now.obj) && T.now.obj > bound(r); };
       const lw = Array.isArray(T.later.weeks) ? T.later.weeks.filter(function (x) { return isO(x) && x.chip === "wildcard"; })[0] : null;
@@ -2910,7 +2916,7 @@ function solvedPlanView(mc, now, setting) {
     // priced beside it in one currency (Classic expected points to the chip stop), with the proof's tolerance.
     if (choice && T && ok(T.never)) {
       const gp = function (r) { return fin(r.gap) ? r.gap : 0; };
-      const tol = Math.round(Math.max(gp(choice), gp(T.never)) * pl.total);
+      const tol = Math.ceil(Math.max(gp(choice), gp(T.never)) * pl.total * 10 - 1e-9) / 10;   // rounded up to a tenth (E-231)
       const cost = choice.total - (FHT ? FHT.base.total : pl.total);   // E-209: like for like, both plans holding the free hit
       const lwk = wcOf(pl);
       view.choice = {
@@ -2919,9 +2925,9 @@ function solvedPlanView(mc, now, setting) {
           (FHT ? " (it holds the free hit)" : "") + ". No wildcard to GW" + cEnd + ": " + f0(T.never.total) + ". " +
           (cost > tol ? "Waiting for GW" + (lwk || cEnd) + " costs about " + f1(cost) + " points to GW" + cEnd + (FHT ? " (both plans holding the free hit)" : "") + ", more than the tolerance of about " + tol + "."
             : "The two are level within the tolerance of about " + tol + " points, so your week costs nothing measurable.") +
-          " Points count only to GW" + cEnd + ", so a GW" + (lwk || cEnd) + " wildcard is credited with one week." +
-          (FHT ? " Free Hit GW" + pl.freeHitGw + " (your rule of 30 Nov: the best " + FHT.month.name + " week, " + f0(FHT.best.total) + " against " + f0(FHT.base.total) + " holding it, and a held one is lost at GW" + cEnd + "); the squad goes back after it." +
-            (FHT.pinned === true && fin(FHT.pairsDistinct) && FHT.pairsDistinct > 0 ? " It and the Bench Boost were searched together over " + FHT.pairsDistinct + " pairs of weeks." : "") : "")
+          " Points count only to GW" + cEnd + ", so a GW" + (lwk || cEnd) + " wildcard earns one week." +
+          (FHT ? " Free Hit GW" + pl.freeHitGw + " (your rule of 30 Nov: the best " + FHT.month.name + " week, " + f0(FHT.best.total) + " against " + f0(FHT.base.total) + " holding it, and a held one is lost at GW" + cEnd + ")." +
+            (FHT.pinned === true && fin(FHT.pairsDistinct) && FHT.pairsDistinct > 0 ? " It and the Bench Boost were searched over " + FHT.pairsDistinct + " pairs of weeks." : "") : "")
       };
     }
 
@@ -3212,7 +3218,7 @@ function TabPlan(props) {
             {sv.pairs.length ? (
               <div data-testid="plan-changes">
                 <KV k={"Classic bank after GW" + sv.gw + "'s changes"} v={sv.bankText} tone={sv.budgetLine ? "out" : ""} />
-                {sv.budgetLine ? <div className="note note-w">At the budget line: if a planned buy rises before the deadline, one player must give way, so rebuild the plan in the last two days.</div> : null}
+                {sv.budgetLine ? <div className="note note-w">At the budget line: a price rise on a planned buy before the deadline breaks the plan; rebuild it then.</div> : null}
                 {sv.keptText ? <div className="dim">{sv.keptText}</div> : null}
                 <Reveal id="pl-changes" label={(sv.wildcard ? "Classic wildcard: the " + sv.pairs.length + " changes" : "Classic transfers: the " + sv.pairs.length + (sv.pairs.length === 1 ? " change" : " changes")) + ", out then in"}
                   open={!!(rev && rev["pl-changes"])} onToggle={on.rev}>

@@ -7,7 +7,6 @@ PASS mutation: a one-byte edit inside classic() outside the declared delta goes 
 PASS mutation: solve.py with the reference region restored (the E-181 gate missing) goes red
 PASS mutation: a declared delta whose old text is not in the reference goes red
 PASS pipeline/solve.py declares the manager's chip window (SET1_FROM 13, SET1_LAST 19)
-PASS GW13 legal (14/14 rules)
 PASS GW14 legal (14/14 rules)
 PASS GW15 legal (14/14 rules)
 PASS GW16 legal (14/14 rules)
@@ -20,14 +19,14 @@ PASS no chip is played before GW13 (the manager's rule, E-181)
 PASS free-hit window: every priced free-hit week lies in GW13–19 (E-181)
 PASS the weeks run from the next deadline to the chip stop without a gap
 PASS the plan's total is the sum of its weeks' points less four per hit
-PASS free-hit weeks carry no other chip, and each priced free-hit squad is legal, affordable and re-derived (7 weeks)
+PASS free-hit weeks carry no other chip, and each priced free-hit squad is legal, affordable and re-derived (6 weeks)
 PASS the plan's replay block agrees with this suite's own replay of the rules, week for week
 PASS the plan is proven close to the best possible (gap under 0.03, §7.9)
-PASS the plan's gap is no tighter than the tightest bound the raw solves prove (E-128): floor 0.00111
+PASS the plan's gap is no tighter than the tightest bound the raw solves prove (E-128): floor 0.00100
 PASS the plan is at least as good as keeping the wildcard
 PASS timing: 'now' is the kept plan (or, by the manager's choice, the GW19 wildcard plan is), 'later' plays the wildcard after the first week, 'never' plays none
 PASS E-206: under the manager's rules the plan of record is his GW19 wildcard plan, never the solver's own pick (E-179)
-PASS E-206 mutation: the solver's own plan (wildcard GW13) kept as the plan of record goes red
+PASS E-206 mutation: the solver's own plan (wildcard GW14) kept as the plan of record goes red
 PASS E-209: under the manager's rules the free hit and bench boost are played in their best December weeks and the wildcard in GW19
 PASS E-209: the free-hit block was built on this file's GW19 wildcard plan (total and weeks)
 PASS E-209 mutation: a free-hit block built on another GW19 wildcard plan goes red
@@ -38,14 +37,14 @@ PASS E-211 mutation: a grid missing one pinned pair goes red
 PASS E-211 mutation: no pair grid where the joint search was due goes red
 PASS E-209 mutation: the GW19 wildcard plan still holding the free hit, kept as the plan of record, goes red
 PASS E-209 mutation: GW16 keeping the free-hit fifteen (no revert) goes red on 'transfer lists'
-PASS timing: 'later' and 'never' are each proven within the 0.03 ceiling (E-129) — later 0.0007507573769964197, never 0.0011058125133758343
+PASS timing: 'later' and 'never' are each proven within the 0.03 ceiling (E-129) — later 0.003868272027306806, never 0.0009960078939467794
 PASS timing: 'latest' is marked constructed, plays exactly one wildcard, in GW19 (the last deadline before set one expires), and carries no gap of its own
 PASS timing: every week of 'latest' before the last is the proven 'never' plan's own (squad, chip, bank, points)
-PASS timing: every week of 'latest' is legal under the full rule replay (7 weeks: chips once, bank, free transfers, hits, points re-derived, no rebuy)
+PASS timing: every week of 'latest' is legal under the full rule replay (6 weeks: chips once, bank, free transfers, hits, points re-derived, no rebuy)
 PASS timing: the total of 'latest' is the sum of its weeks, and it is not below the 'never' plan it was built from
-PASS E-220: 'nowFh' plays exactly one wildcard, in the first planned week (GW13), on timing.now's own wildcard fifteen
+PASS E-220: 'nowFh' plays exactly one wildcard, in the first planned week (GW14), on timing.now's own wildcard fifteen
 PASS E-220: 'nowFh' plays the free hit and the bench boost once each, inside December (GW13–18)
-PASS E-220: every week of 'nowFh' is legal under the full rule replay (7 weeks: chips once, bank, free transfers, hits, the free-hit revert, points re-derived, no rebuy)
+PASS E-220: every week of 'nowFh' is legal under the full rule replay (6 weeks: chips once, bank, free transfers, hits, the free-hit revert, points re-derived, no rebuy)
 PASS E-220: the total of 'nowFh' is the sum of its weeks
 PASS E-220: the Wildcard 1 now grid is built on timing.now, complete over every open week of the month, every pair proven, and 'nowFh' is the best pair
 PASS E-220 mutation: a second wildcard in 'nowFh' goes red
@@ -54,7 +53,7 @@ PASS E-220 mutation: a wildcard fifteen that is not timing.now's goes red
 PASS E-220 mutation: a total that is not the sum of its weeks goes red
 PASS E-220 mutation: a grid missing a free-hit week on Wildcard 1 now goes red
 PASS Draft: the solved roster is fifteen, 2/5/5/3
-PASS Draft: every add is claimable, every drop is mine, position for position (1 pairs)
+PASS Draft: every add is claimable, every drop is mine, position for position (2 pairs)
 PASS Draft: the solved roster is worth at least the current one
 PASS Draft: the contested version never adds a player the manager ahead is modelled to take
      acceptance against golden.json not run: this plan was not built from reference/v109/app/solver_out.json (source.out data/solver_out.json); the golden numbers were recorded on the reference data
@@ -75,4 +74,4 @@ PASS mutation: a 'latest' wildcard moved to the first week goes red
 PASS mutation: an earlier 'latest' week that is no longer the never plan's goes red
 PASS mutation: a last week whose bank the rules do not give goes red
 PASS mutation: a 'latest' total that is not the sum of its weeks goes red
-SUITE plan_legality 76/76
+SUITE plan_legality 75/75

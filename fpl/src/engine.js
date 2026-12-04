@@ -5751,7 +5751,7 @@ if (typeof module !== "undefined" && module.exports) {
     dcMatches: dcMatches, dixonColes: dixonColes, dcLambdas: dcLambdas, dcPcs: dcPcs,
     cleanSheetCalibration: cleanSheetCalibration,
     logGamma: logGamma, nbDispersion: nbDispersion, pointsPmf: pointsPmf, crpsDiscrete: crpsDiscrete, logScoreDiscrete: logScoreDiscrete,
-    MINUTES_FEATURES: MINUTES_FEATURES, CHIP_SETS: CHIP_SETS, MANAGER_CHIPS: MANAGER_CHIPS, SURVIVOR: SURVIVOR, survivorReplay: survivorReplay, survivorLowest: survivorLowest, survivorBacktest: survivorBacktest, survivorView: survivorView, survivorBand: survivorBand, CHIP_NAMES: CHIP_NAMES, PROMOTION_HOLDOUT_WEEKS: PROMOTION_HOLDOUT_WEEKS,
+    MINUTES_FEATURES: MINUTES_FEATURES, MARGIN_MED: MARGIN_MED, MARGIN_HIGH: MARGIN_HIGH, CHIP_SETS: CHIP_SETS, MANAGER_CHIPS: MANAGER_CHIPS, SURVIVOR: SURVIVOR, survivorReplay: survivorReplay, survivorLowest: survivorLowest, survivorBacktest: survivorBacktest, survivorView: survivorView, survivorBand: survivorBand, CHIP_NAMES: CHIP_NAMES, PROMOTION_HOLDOUT_WEEKS: PROMOTION_HOLDOUT_WEEKS,
     TOURNAMENT_PROMOTE_AT: TOURNAMENT_PROMOTE_AT, MC_MIN_GWS_FOR_PWIN: MC_MIN_GWS_FOR_PWIN,
     WINNABLE_MAX_SIZE: WINNABLE_MAX_SIZE, WINPROB_TOP_N: WINPROB_TOP_N, AUTOSUB_MAX_BLANKS: AUTOSUB_MAX_BLANKS,
     DC_DECAY_PER_DAY: DC_DECAY_PER_DAY, PTS_DIST_MIN: PTS_DIST_MIN, PTS_DIST_MAX: PTS_DIST_MAX, SHRINK_K: SHRINK_K

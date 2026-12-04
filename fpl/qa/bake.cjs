@@ -177,7 +177,7 @@ let got = null, refLine = "";
   ok("A2 every path in reference/v109/app/data.json is reproduced — " + (cmp.diffs.length ? cmp.diffs.length + " differing" : "0 differing, 0 excluded"),
     cmp.diffs.length === 0, "first ten:\n       " + firstTen(cmp.diffs));
 
-  const ADDED = ["delta", "gw.phases", "players[*].press", "draft.events.*.tr", "draft.activity", "draft.waiverRuns"];   // gw.phases: the game's months (15 Oct 2026)
+  const ADDED = ["delta", "gw.phases", "gw.overlays", "players[*].press", "draft.events.*.tr", "draft.activity", "draft.waiverRuns"];   // gw.phases: the game's months (15 Oct 2026); gw.overlays: its phases that are not months (4 Dec 2026, E-231)
   const extraShapes = [...new Set(cmp.extra.map(shape))].sort();
   ok("A2 the only paths the port adds are the v111 additions: " + ADDED.join(", "),
     got !== null && extraShapes.length === ADDED.length && ADDED.slice().sort().every((a, i) => a === extraShapes[i]),
@@ -228,10 +228,41 @@ ok("A4 the committed repo block data/mc_data.json exists and parses",
     why === "", why || (repo.gw.phases.map((x) => x.name + " " + x.start + "–" + x.stop).join(", ")));
   const bootPath = path.join(ROOT, "pipeline", "feeds", "bootstrap.json");
   const boot = fs.existsSync(bootPath) ? readJson(bootPath) : null;
+  /* (4 Dec 2026, ERRORS.md E-231) The game added a phase that is not a month ("Festive Fixtures", GW16 to 19, across
+     December and January). The rule above is unchanged: gw.phases are months and tile the season. What is new is where the
+     rest goes: every other phase of the feed is carried in gw.overlays, so nothing the game publishes is dropped and
+     nothing that is not a month is read as one. */
+  const key = (x) => x.name + ":" + x.start + "-" + x.stop;
+  const overlays = repo && repo.gw ? repo.gw.overlays : null;
+  ok("A9 the block carries gw.overlays, an array of named phases with whole gameweeks, none of them a month of the block",
+    Array.isArray(overlays) && overlays.every((x) => x && typeof x.name === "string" && x.name && x.name !== "Overall" && Number.isInteger(x.start) && Number.isInteger(x.stop) && x.stop >= x.start)
+      && overlays.every((x) => !(repo.gw.phases || []).some((m) => key(m) === key(x))),
+    Array.isArray(overlays) ? (overlays.map(key).join(", ") || "none") : "gw.overlays is " + JSON.stringify(overlays));
+  const { splitPhases } = require(path.join(ROOT, "pipeline", "bake.js"));
+  const FEED = [{ id: 2, name: "August", start: 1, stop: 2 }, { id: 3, name: "September", start: 3, stop: 5 }, { id: 4, name: "Winter", start: 6, stop: 8 }, { id: 5, name: "Cup Weeks", start: 4, stop: 6 }];
+  const sp = splitPhases(FEED, 8), spLow = splitPhases([{ id: 1, name: "Decoy", start: 6, stop: 7 }].concat(FEED), 8), spNone = splitPhases(FEED.filter((x) => x.name !== "September"), 8);
+  const spWide = splitPhases([{ id: 1, name: "Autumn Run", start: 3, stop: 8 }].concat(FEED), 8);   // listed first and spanning two whole months: with the lower id tried first it would replace them
+  ok("A9 splitPhases: the months are the one chain that tiles the season, a phase lying across two of them is an overlay, a phase that starts on a month's gameweek but leads nowhere is an overlay too, so is one listed first that spans two whole months, and with no chain nothing is guessed (all come back as months, for the tiling check to refuse)",
+    sp.months.map((x) => x.name).join() === "August,September,Winter" && sp.overlays.map((x) => x.name).join() === "Cup Weeks" && tiles(sp.months, 8) === ""
+      && spLow.months.map((x) => x.name).join() === "August,September,Winter" && spLow.overlays.map((x) => x.name).sort().join() === "Cup Weeks,Decoy"
+      && spWide.months.map((x) => x.name).join() === "August,September,Winter" && spWide.overlays.map((x) => x.name).sort().join() === "Autumn Run,Cup Weeks"
+      && spNone.overlays.length === 0 && spNone.months.length === 3 && tiles(spNone.months, 8) !== "",
+    "months " + sp.months.map((x) => x.name).join() + " · overlays " + sp.overlays.map((x) => x.name).join() + " · with a dead-end decoy " + spLow.overlays.map((x) => x.name).join() + " · no chain: " + tiles(spNone.months, 8));
+  ok("A9 mutation: a bake that leaves the overlay among the months turns the tiling check red",
+    tiles(FEED, 8) !== "" && tiles(sp.months, 8) === "", "an unsplit list: " + (tiles(FEED, 8) || "passed"));
   if (boot && Array.isArray(boot.phases)) {
-    const want = boot.phases.filter((x) => x.name !== "Overall").map((x) => x.name + ":" + x.start_event + "-" + x.stop_event).join(",");
-    const got = (repo.gw.phases || []).map((x) => x.name + ":" + x.start + "-" + x.stop).join(",");
-    ok("A9 the months are the feed's own, name for name and gameweek for gameweek (pipeline/feeds/bootstrap.json)", want === got, "feed " + want + " · block " + got);
+    const feed = boot.phases.filter((x) => x.name !== "Overall").map((x) => ({ id: x.id, name: x.name, start: x.start_event, stop: x.stop_event }));
+    const fs2 = splitPhases(feed, lastEv);
+    const sameMonths = fs2.months.map(key).join(",") === (repo.gw.phases || []).map(key).join(",");
+    const sameOver = fs2.overlays.map(key).join(",") === (overlays || []).map(key).join(",");
+    const all = (repo.gw.phases || []).concat(overlays || []).map(key).sort().join(","), want = feed.map(key).sort().join(",");
+    ok("A9 the months and the overlays are the feed's own, name for name and gameweek for gameweek, and between them every phase of the feed but Overall is carried (pipeline/feeds/bootstrap.json)",
+      sameMonths && sameOver && all === want, "feed " + want + " · block months " + (repo.gw.phases || []).map(key).join(",") + " · overlays " + (overlays || []).map(key).join(","));
+    const dropped = (repo.gw.phases || []).concat((overlays || []).slice(1)).map(key).sort().join(",");
+    ok("A9 mutation: a block that drops one of the feed's phases, or files a month under the overlays, no longer matches the feed",
+      (!(overlays || []).length || dropped !== want) && (repo.gw.phases || []).slice(1).concat(overlays || []).map(key).sort().join(",") !== want
+        && fs2.months.slice(1).map(key).join(",") !== (repo.gw.phases || []).map(key).join(","),
+      (overlays || []).length ? "one overlay dropped: " + (dropped !== want ? "caught" : "missed") : "no overlay in this feed; a dropped month is caught");
   } else ok("A9 the feeds are absent here, so the months are checked against the block alone (a clean checkout has no pipeline/feeds)", true, "no pipeline/feeds/bootstrap.json");
 }
 
@@ -318,23 +349,59 @@ ok("A6 the reference bake's classic.transfersLog equals the reference data's, an
 /* Points since, the way the reference interface derives them: Σ h[g][1] for g from the transfer's
    gameweek to the last finished one. The buyer's figure is cross-checked against the published
    squads, which come from a different part of the feeds. */
-function ledgerCheck(label, block) {
-  if (!block) { ok("A6 " + label + ": every entry carries in, out, gw, the price paid and the points since", false, "no block"); return; }
+function ledgerRows(block) {
   const P = {}; block.players.forEach((p) => { P[p.id] = p; });
   const last = block.gw.lastDone;
-  const rows = block.classic.transfersLog.map((t) => {
+  return block.classic.transfersLog.map((t) => {
     const hi = (P[t.in] && P[t.in].h) || {}, ho = (P[t.out] && P[t.out].h) || {};
     let pi = 0, po = 0; for (let g = t.gw; g <= last; g++) { pi += hi[g] ? hi[g][1] : 0; po += ho[g] ? ho[g][1] : 0; }
-    const fromPicks = block.classic.gws.filter((g) => g.gw >= t.gw).reduce((a, g) => { const k = g.picks.find((x) => x.id === t.in); return a + (k ? (k.pts || 0) : 0); }, 0);
+    /* (4 Dec 2026, E-231) The cross-check against the published squads runs over the gameweeks the buyer was in the squad and
+       the game has finished: from the transfer's own gameweek to the one before he was next sold, or the last finished one.
+       Two things broke the older form (every pick from the transfer's gameweek on, against his history to the last finished
+       one) in the same week. A refresh made between a deadline and the game marking that gameweek finished carries its live
+       picks, which the history side does not count yet. And a buyer who is later sold goes on scoring in his history after he
+       has left the picks: van Ewijk, bought in GW7 and sold in GW13, had 14 points since against 5 while held. `pi`, the
+       points since that the interface shows, is unchanged and still runs to the last finished gameweek. */
+    const log = block.classic.transfersLog, sold = log.filter((x) => x.out === t.in && (x.gw > t.gw || (x.gw === t.gw && String(x.at) > String(t.at)))).sort((a, b) => a.gw - b.gw)[0];
+    const end = Math.min(last, sold ? sold.gw - 1 : last);
+    // a Free Hit gameweek's picks are the one-week squad: a held buyer is out of them and still scores in his history, so that week is left out of both sides
+    const fhWeek = {}; block.classic.gws.forEach((g) => { if (g.chip === "freehit") fhWeek[g.gw] = true; });
+    let piHeld = 0; for (let g = t.gw; g <= end; g++) if (!fhWeek[g]) piHeld += hi[g] ? hi[g][1] : 0;
+    const fromPicks = block.classic.gws.filter((g) => g.gw >= t.gw && g.gw <= end && !fhWeek[g.gw]).reduce((a, g) => { const k = g.picks.find((x) => x.id === t.in); return a + (k ? (k.pts || 0) : 0); }, 0);
     const shape = Number.isInteger(t.in) && Number.isInteger(t.out) && Number.isInteger(t.gw) && typeof t.inCost === "number" && typeof t.outCost === "number" && typeof t.at === "string";
-    return { gw: t.gw, in: t.in, out: t.out, paid: t.inCost, pi, po, fromPicks, shape, known: !!P[t.in] && !!P[t.out] };
+    return { gw: t.gw, in: t.in, out: t.out, paid: t.inCost, pi, po, piHeld, heldTo: end, fromPicks, shape, known: !!P[t.in] && !!P[t.out] };
   });
-  const bad = rows.filter((r) => !r.shape || !r.known || r.pi !== r.fromPicks);
-  ok("A6 " + label + ": every entry carries in, out, gw, the price paid, and the points since (in " + rows.map((r) => r.pi).join(",") + " · out " + rows.map((r) => r.po).join(",") + ") agree with the published squads",
+}
+function ledgerCheck(label, block) {
+  if (!block) { ok("A6 " + label + ": every entry carries in, out, gw, the price paid and the points since", false, "no block"); return; }
+  const rows = ledgerRows(block);
+  const bad = rows.filter((r) => !r.shape || !r.known || r.piHeld !== r.fromPicks);
+  ok("A6 " + label + ": every entry carries in, out, gw, the price paid, and the points since (in " + rows.map((r) => r.pi).join(",") + " · out " + rows.map((r) => r.po).join(",") + "); the buyer's points while held (" + rows.map((r) => r.piHeld).join(",") + ") agree with the published squads",
     rows.length > 0 && bad.length === 0, JSON.stringify(bad));
 }
 ledgerCheck("reference bake", got);
 ledgerCheck("repo block", repo);
+if (repo && repo.classic.transfersLog.length) {
+  /* E-231: the two sides are compared inside the finished gameweeks only. One point planted on a buyer's pick in a finished
+     gameweek is still caught; the same block one gameweek earlier (the game not yet marking its last gameweek finished, the
+     picks carrying its live points) still agrees, which is the state the check failed on by construction on 4 Dec 2026. */
+  const off = (rows) => rows.filter((r) => r.piHeld !== r.fromPicks).length;
+  const t = repo.classic.transfersLog.find((x) => x.gw <= repo.gw.lastDone && repo.classic.gws.some((g) => g.gw === x.gw && g.picks.some((k) => k.id === x.in)));
+  const planted = JSON.parse(JSON.stringify(repo));
+  if (t) { const g = planted.classic.gws.find((w) => w.gw === t.gw); g.picks.find((k) => k.id === t.in).pts = (g.picks.find((k) => k.id === t.in).pts || 0) + 1; }
+  const early = JSON.parse(JSON.stringify(repo)); early.gw.lastDone = repo.gw.lastDone - 1;
+  // a buyer later sold: his history after the sale must not be counted against the picks he is no longer in
+  const resold = ledgerRows(repo).filter((r) => r.heldTo < repo.gw.lastDone && r.pi !== r.piHeld);
+  // a Free Hit week: the buyer taken out of one finished week's picks. Marked as a Free Hit week the check still agrees; not marked, it does not.
+  const fhT = repo.classic.transfersLog.map((x) => ({ x, g: repo.classic.gws.find((w) => w.gw > x.gw && w.gw <= repo.gw.lastDone && w.picks.some((k) => k.id === x.in && (k.pts || 0) !== 0) && !repo.classic.transfersLog.some((y) => y.out === x.in && y.gw <= w.gw && y.gw > x.gw)) })).filter((z) => z.g)[0];
+  const fhOn = JSON.parse(JSON.stringify(repo)), fhOff = JSON.parse(JSON.stringify(repo));
+  if (fhT) [fhOn, fhOff].forEach((blk, i) => { const w = blk.classic.gws.find((y) => y.gw === fhT.g.gw); w.picks = w.picks.filter((k) => k.id !== fhT.x.in); if (i === 0) w.chip = "freehit"; });
+  ok("A6 mutation: a held buyer taken out of one finished week's picks agrees when that week is marked a Free Hit week and disagrees when it is not" + (fhT ? " (GW" + fhT.g.gw + ")" : " (no held buyer has scored in a later finished week to try it on)"),
+    !fhT || (off(ledgerRows(fhOn)) === 0 && off(ledgerRows(fhOff)) === 1), fhT ? "marked " + off(ledgerRows(fhOn)) + " off · not marked " + off(ledgerRows(fhOff)) + " off" : "");
+  ok("A6 mutation: one point planted on a buyer's pick in the gameweek he was bought no longer agrees with his history; the block read one gameweek earlier (its last gameweek live, not finished) still agrees; and a buyer sold since is checked on the weeks he was held (" + (resold.length ? resold.length + " such, whose points since differ from his points while held, so the older comparison fails on him" : "none in this block has scored since leaving") + ")",
+    !!t && off(ledgerRows(repo)) === 0 && off(ledgerRows(planted)) === 1 && off(ledgerRows(early)) === 0 && resold.every((r) => r.pi !== r.fromPicks && r.piHeld === r.fromPicks),
+    t ? "planted " + off(ledgerRows(planted)) + " off · one gameweek earlier " + off(ledgerRows(early)) + " off" : "no transfer inside the finished gameweeks to plant on");
+}
 if (got) {
   const copy = JSON.parse(JSON.stringify(got)); delete copy.classic.transfersLog[0].in;
   const shapeOk = copy.classic.transfersLog.every((t) => Number.isInteger(t.in));

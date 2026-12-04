@@ -1,6 +1,6 @@
-plan window 460.32 + rest 1232.46 = season 1692.78 (GW20-27 524.54 gap 0.0050, GW28-35 516.46 gap 0.0048, GW36-38 191.46 gap 0.0002)
-latest window 455.78 + rest 1232.54 = season 1688.32 (GW20-27 522.85 gap 0.0049, GW28-35 517.29 gap 0.0026, GW36-38 192.40 gap 0.0001)
-solver window 465.68 + rest 1237.42 = season 1703.10 (GW20-27 525.89 gap 0.0050, GW28-35 518.26 gap 0.0035, GW36-38 193.27 gap 0.0013)
-never window 452.79 + rest 1236.79 = season 1689.58 (GW20-27 525.37 gap 0.0049, GW28-35 518.15 gap 0.0012, GW36-38 193.27 gap 0.0007)
-nowfh window 469.58 + rest 1237.64 = season 1707.22 (GW20-27 526.14 gap 0.0050, GW28-35 518.23 gap 0.0023, GW36-38 193.27 gap 0.0001)
-season to GW38: plan -10.32 against the solver's own best, +3.20 against no first wildcard · like for like (free hit held): Wildcard 1 GW19 -14.78 against the solver's, -1.26 against none; the free hit +4.46 · like for like (the free hit and bench boost in both): Wildcard 1 GW19 -14.44 against Wildcard 1 now (-9.26 to GW19, -5.18 after); the free hit on the now plan +4.12 · written to /home/user/comeback-blueprint/fpl/data/solver_season.json
+plan window 399.50 + rest 1224.28 = season 1623.78 (GW20-27 521.83 gap 0.0047, GW28-35 509.40 gap 0.0035, GW36-38 193.05 gap 0.0001)
+latest window 393.40 + rest 1222.89 = season 1616.29 (GW20-27 521.92 gap 0.0049, GW28-35 507.52 gap 0.0030, GW36-38 193.45 gap 0.0003)
+solver window 401.26 + rest 1226.05 = season 1627.31 (GW20-27 520.43 gap 0.0049, GW28-35 512.17 gap 0.0030, GW36-38 193.45 gap 0.0004)
+never window 389.47 + rest 1224.01 = season 1613.48 (GW20-27 519.98 gap 0.0049, GW28-35 510.58 gap 0.0049, GW36-38 193.45 gap 0.0000)
+nowfh window 405.54 + rest 1227.46 = season 1633.00 (GW20-27 520.68 gap 0.0044, GW28-35 513.28 gap 0.0020, GW36-38 193.50 gap 0.0002)
+season to GW38: plan -3.53 against the solver's own best, +10.30 against no first wildcard · like for like (free hit held): Wildcard 1 GW19 -11.02 against the solver's, +2.81 against none; the free hit +7.49 · like for like (the free hit and bench boost in both): Wildcard 1 GW19 -9.22 against Wildcard 1 now (-6.04 to GW19, -3.18 after); the free hit on the now plan +5.69 · written to /home/user/comeback-blueprint/fpl/data/solver_season.json
