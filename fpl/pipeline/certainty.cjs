@@ -9,6 +9,8 @@
                                                               chip stop (GW19); each with a -season twin to GW38
               c-armband-<gw>                                  the first planned week's captain against its vice
               c-moves-<gw>                                    the plan's first-week moves against holding the saved fifteen
+              c-bb-now                                        Bench Boost now (timing.bbNow) against the plan of record, to the
+                                                              chip stop; only when the plan carries that path (E-233)
      Draft    d-h2h-<gw>                                      each remaining head-to-head to the re-draft
               d-signnow-<add>-<drop>, d-claim-<add>-<drop>    each line of the Draft sheet against the roster as it is
    Each entry belongs to one game and is never added to or compared with the other game's (N3). An entry whose data is
@@ -399,6 +401,31 @@ function build(opts) {
             .concat(["Each line is judged alone on today's roster, to the re-draft (GW" + dEnd + "); rosters are held as they are today."]) },
           famS, gws, (g, s) => sides[g][s === "a" ? "L" + i : "asis"], () => 0);
       });
+    }
+  }
+
+  /* ───────── Classic: Bench Boost now (E-233, 4 Dec 2026) ─────────
+     timing.bbNow against the plan of record, to the chip stop. Optional: no entry when the plan carries no such path. It
+     is drawn last and in a family of its own, so the wildcard family's draws, and every figure already printed from them,
+     are the same with or without it. No season entry: the season view solves no path for it. */
+  const BBN = T.bbNow;
+  if (isO(BBN) && Array.isArray(BBN.weeks)) {
+    const id = "c-bb-now", a = "Bench Boost now", ss = {}; let bad = planWhy;
+    if (bad) { /* the plan of record is not a set of legal sides: said once, as the wildcard entries say it */ }
+    else if (BBN.weeks.map((w) => w.gw).join() !== gwsPlan.join()) bad = "timing.bbNow does not run over the plan's weeks";
+    else BBN.weeks.forEach((w) => { const s = pathSide(w); if (!s) bad = bad || "timing.bbNow GW" + w.gw + " is not a legal side"; else ss[w.gw] = s; });
+    if (bad) fail(id, "classic", "chip-timing", a, planLabel, bad, gwsPlan);
+    else {
+      const two = {}; gwsPlan.forEach((g) => { two[g] = { bbNow: ss[g].side, plan: planSides[g].side }; });
+      // the bench this path would boost, as flagged today (the expected points already carry any flag)
+      const w0b = BBN.weeks[0], benchIds = (Array.isArray(w0b.bench) ? w0b.bench : []).concat(known(w0b.gk2) ? [w0b.gk2] : []).filter(known);
+      const flagged = benchIds.filter((i) => P[i].st !== "a" || (fin(P[i].cop) && P[i].cop < 100)).map(nm), stop = gwsPlan[gwsPlan.length - 1];
+      entry(id, { game: "classic", kind: "chip-timing", a, b: planLabel, ka: "bbNow", kb: "plan", shrink: "searched",
+        limits: ["Both paths are scored as fixed line-ups with no re-optimisation as news arrives. " +
+            (flagged.length ? "The bench this path would boost carries a flag today (" + flagged.join(", ") + "), which its expected points already count. " : "The bench this path would boost carries no flag today. ") +
+            "A bench held for a later week can lose a player to injury or a ban before then; that risk is not priced, so this leans towards waiting.",
+          "Compared to GW" + stop + " only. What each path hands into GW" + (stop + 1) + " (the fifteen, the bank, the free transfers) is not priced, and this choice has no figure for the rest of the season."] },
+        runFamily(two), gwsPlan, (g, s) => (s === "a" ? ss[g].side : planSides[g].side), (g, s) => (s === "a" ? ss[g].sure : planSides[g].sure));
     }
   }
   return finish();

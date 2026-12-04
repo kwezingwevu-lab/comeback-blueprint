@@ -280,11 +280,23 @@ const prop13 = (Cx, Cm) => {
   const { calls } = spyBuild(Cx, Cm), gws = PLAN.plan.weeks.map((w) => w.gw), fam = calls.slice(0, gws.length);
   if (!calls.length || !calls.every((c) => c.k >= 2)) return false;                                  // never one option alone
   if (fam.map((c) => c.g).join() !== gws.join()) return false;                                        // the wildcard family: one call per week
-  const paths = [PLAN.plan].concat(Object.keys(PLAN.timing || {}).map((k) => PLAN.timing[k]).filter((p) => p && Array.isArray(p.weeks)));
-  const bb = new Set(); paths.forEach((p) => p.weeks.forEach((w) => { if (w.chip === "bboost") bb.add(w.gw); }));
-  return bb.size > 0 && [...bb].every((g) => { const c = fam[gws.indexOf(g)]; return c && c.xi.some((x, i) => x === 15 && c.bench[i] === 0); });
+  /* Restated 4 Dec 2026 (E-233): the rule is per family. A bench boost week of any path a family draws fields all fifteen in
+     that family's call for the week. The check used to read every timing path against the wildcard family's calls, which
+     held only while every path with a bench boost was drawn there; Bench Boost now is drawn in a family of its own (last,
+     two sides a week), so each family is now read against its own paths. */
+  const T = PLAN.timing || {};
+  const bbOf = (paths) => { const b = new Set(); paths.filter((q) => q && Array.isArray(q.weeks)).forEach((q) => q.weeks.forEach((w) => { if (w.chip === "bboost") b.add(w.gw); })); return [...b]; };
+  const fields15 = (F, weeks) => weeks.every((g) => { const c = F.find((x) => x.g === g); return !!c && c.xi.some((x, i) => x === 15 && c.bench[i] === 0); });
+  const wcBb = bbOf([PLAN.plan, T.nowFh, T.now, T.latest, T.never]);
+  if (!(wcBb.length > 0 && fields15(fam, wcBb))) return false;
+  if (!(T.bbNow && Array.isArray(T.bbNow.weeks))) return true;
+  // its own family is the last one drawn: the trailing calls over the plan's weeks in order (a week in which both paths
+  // field the same side needs no call), two sides each
+  const own = []; for (let i = calls.length - 1; i >= gws.length; i--) { const c = calls[i]; if (gws.indexOf(c.g) < 0 || (own.length && c.g >= own[0].g)) break; own.unshift(c); }
+  const ownBb = bbOf([PLAN.plan, T.bbNow]);
+  return own.length > 0 && own.every((c) => c.k === 2) && ownBb.indexOf(gws[0]) >= 0 && ownBb.every((g) => own.some((c) => c.g === g)) && fields15(own, ownBb);
 };
-ok("13 every engine call scores at least two options on shared draws, the wildcard family once per week, and a bench boost week fields all fifteen", prop13(CERT, C));
+ok("13 every engine call scores at least two options on shared draws, the wildcard family once per week, Bench Boost now in a family of its own, and a bench boost week fields all fifteen in the family that draws it", prop13(CERT, C));
 bites("one engine call per option, each on its own draws", () => prop13(CERT, mutant("src/mc_certainty.js", "const S = E.simulate(gw, bySide, N, fin(seed) ? seed : seedFor(gw));",
   "const S = bySide.map((s, j) => E.simulate(gw, [s], N, (fin(seed) ? seed : seedFor(gw)) + j)[0]);")));
 bites("a bench boost week scoring only its eleven", () => prop13(mutant("pipeline/certainty.cjs", "return { side: { xi: all.map((i) => P[i]), bench: [],", "return { side: { xi: w.xi.map((i) => P[i]), bench: [],"), C));
@@ -576,6 +588,52 @@ const prop17e = (R) => { let past = 0; const es = Object.keys(R.entries).filter(
   ok("18 data/pre.json's December block is a fresh run's, field for field (raw first and firstCal side by side, " + (pd && pd.leagues ? pd.leagues.length : 0) + " leagues)", PRE.hash === PLAN.hash && JSON.stringify(fresh) === JSON.stringify(pd));
   const D2 = (MC.draft && MC.draft.matches) ? pd && pd.draft : null;
   ok("18 the Draft December block publishes per-match win chances only, no month first-place figure, so there is no Draft figure of the same kind to correct", !!D2 && !("first" in D2) && Array.isArray(D2.matches) && D2.matches.every((m) => !("first" in m)));
+}
+
+/* 19 · Bench Boost now (E-233, 4 Dec 2026). The rule: the entry c-bb-now exists exactly when the plan carries timing.bbNow;
+   it is a Classic chip-timing entry of Bench Boost now against the plan of record over the plan's own weeks; its expected
+   gap is the two plans' own gap (so the bench boost week fields all fifteen on both sides); the draws point the way that gap
+   does; and it is drawn in a family of its own, so with or without it every other entry is the same to the last digit. */
+{
+  const BBN = PLAN.timing && PLAN.timing.bbNow;
+  const prop19 = (Cx) => {
+    const P2 = JSON.parse(JSON.stringify(PLAN)); if (P2.timing) delete P2.timing.bbNow;
+    const A = Cx.build({ root: ROOT, n: 2000 }), B = Cx.build({ root: ROOT, n: 2000, inputs: { PLAN: P2 } }), e = A.entries["c-bb-now"];
+    if ("c-bb-now" in B.entries || "c-bb-now-season" in A.entries) return false;
+    if (!Object.keys(B.entries).every((id) => JSON.stringify(B.entries[id]) === JSON.stringify(A.entries[id]))) return false;
+    if (!BBN) return !e && Object.keys(A.entries).length === Object.keys(B.entries).length;
+    const gap = BBN.total - PLAN.plan.total, weeks = PLAN.plan.weeks.map((w) => w.gw);
+    if (!(!!e && e.ok === true && e.game === "classic" && e.kind === "chip-timing" && e.a === "Bench Boost now" && e.b === "the plan of record" && JSON.stringify(e.basis.weeks) === JSON.stringify(weeks) &&
+      e.basis.shrink.class === "searched" && Object.keys(A.entries).length === Object.keys(B.entries).length + 1 && Math.abs(e.meanEp - gap) < 0.5)) return false;
+    // the limits: the unpriced bench risk, said with today's flags on that bench, and that the comparison stops at the chip stop
+    const w0 = BBN.weeks[0], bench = (w0.bench || []).concat(w0.gk2 ? [w0.gk2] : []), byId = {}; MC.players.forEach((q) => { byId[q.id] = q; });
+    const flagged = bench.filter((i) => byId[i] && (byId[i].st !== "a" || (typeof byId[i].cop === "number" && byId[i].cop < 100))), stop = weeks[weeks.length - 1];
+    if (!(e.basis.limits.some((l) => /not priced, so this leans towards waiting/.test(l) && (flagged.length ? flagged.every((i) => l.indexOf(byId[i].n) >= 0) && /carries a flag today/.test(l) : /carries no flag today/.test(l))) &&
+      e.basis.limits.some((l) => l.indexOf("Compared to GW" + stop + " only. What each path hands into GW" + (stop + 1)) === 0 && /this choice has no figure for the rest of the season/.test(l)))) return false;
+    // the way the draws point, read off a path made plainly worse (the same path with its bench boost taken away): its draws
+    // and its expected points must both fall by about the bench's worth and favour the plan. A fixed window between the two
+    // means on the real block only held while the plans' own gap was wide (4 Dec review).
+    const P3 = JSON.parse(JSON.stringify(PLAN)); P3.timing.bbNow.weeks[0].chip = null;
+    const x = Cx.build({ root: ROOT, n: 2000, inputs: { PLAN: P3 } }).entries["c-bb-now"];
+    const benchEp = (() => { const E0 = MCE.create(MC); return bench.reduce((s, i) => s + (E0.P[i] ? E0.ep(E0.P[i], w0.gw) : 0), 0); })();
+    return !!x && x.ok === true && benchEp > 4 && x.favours === "b" && x.meanSim < 0 && x.meanEp < 0 && Math.abs((e.meanEp - x.meanEp) - benchEp) < 0.5 * benchEp && e.meanSim - x.meanSim > 0.5 * benchEp;
+  };
+  const e19 = R1.entries["c-bb-now"];
+  ok("19 Bench Boost now has an entry exactly when the plan carries that path (" + (BBN ? "it does: " + (e19 && e19.ok ? Math.floor(Math.max(e19.p, 1 - e19.p) * 100) + "% for " + (e19.favours === "a" ? e19.a : e19.b) + ", " + e19.word + ", expected gap " + e19.meanEp + " against the plans' " + (Math.round((BBN.total - PLAN.plan.total) * 100) / 100) : "not ok") : "it does not") +
+    "), a Classic chip-timing entry over the plan's weeks, and every other entry is the same with or without it", prop19(CERT));
+  if (BBN) {
+    bites("Bench Boost now and the plan reversed in its entry", () => prop19(mutant("pipeline/certainty.cjs", 'kind: "chip-timing", a, b: planLabel, ka: "bbNow", kb: "plan"', 'kind: "chip-timing", a, b: planLabel, ka: "plan", kb: "bbNow"')));
+    bites("Bench Boost now drawn inside the wildcard family, moving every figure drawn there", () => prop19(mutant("pipeline/certainty.cjs", "gwsPlan.forEach((g) => { famSides[g] = { plan: planSides[g].side }; });",
+      "gwsPlan.forEach((g) => { famSides[g] = { plan: planSides[g].side }; const wz = isO(T.bbNow) && Array.isArray(T.bbNow.weeks) ? T.bbNow.weeks.find((x) => x.gw === g) : null, sz = wz ? pathSide(wz) : null; if (sz) famSides[g].zz = sz.side; });")));
+    bites("the bench boost week of that path scored as an eleven", () => prop19(mutant("pipeline/certainty.cjs", "BBN.weeks.forEach((w) => { const s = pathSide(w);", "BBN.weeks.forEach((w) => { const s = pathSide(Object.assign({}, w, { chip: null }));")));
+    bites("the bench boost week of that path scored as an eleven, seen at the engine by rule 13's own-family check", () => prop13(mutant("pipeline/certainty.cjs", "BBN.weeks.forEach((w) => { const s = pathSide(w);", "BBN.weeks.forEach((w) => { const s = pathSide(Object.assign({}, w, { chip: null }));"), C));
+    { const MC2 = JSON.parse(JSON.stringify(MC)), b0 = (BBN.weeks[0].bench || [])[0], nb = (MC.players.find((q) => q.id === b0) || {}).n; MC2.players.forEach((q) => { if (q.id === b0) { q.st = "d"; q.cop = 75; } });
+      const e2 = CERT.build({ root: ROOT, n: 500, inputs: { MC: MC2 } }).entries["c-bb-now"];
+      ok("19 with a flag planted on the bench Bench Boost now would boost (" + nb + ", doubtful at 75%), its limit names him and says the bench carries a flag today", !!e2 && e2.ok && e2.basis.limits.some((l) => /carries a flag today/.test(l) && l.indexOf(nb) >= 0) && !e2.basis.limits.some((l) => /carries no flag today/.test(l))); }
+    bites("the limit that says the bench carries no flag printed whatever the flags are", () => { const MC2 = JSON.parse(JSON.stringify(MC)), b0 = (BBN.weeks[0].bench || [])[0]; MC2.players.forEach((q) => { if (q.id === b0) { q.st = "d"; q.cop = 75; } });
+      const R = mutant("pipeline/certainty.cjs", '(flagged.length ? "The bench this path would boost carries a flag today ("', '(false ? "The bench this path would boost carries a flag today ("').build({ root: ROOT, n: 500, inputs: { MC: MC2 } }), e = R.entries["c-bb-now"];
+      return !!e && e.ok && e.basis.limits.some((l) => /carries a flag today/.test(l)); });
+  }
 }
 
 finish();

@@ -368,6 +368,44 @@ if (F && block && kit) {
       "differs at char " + [...fresh].findIndex((c, i) => c !== committed[i]));
     const small = { root: ROOT, weeks: W.slice(-4).map((w) => w.k), nsim: 200, nrand: 20, nbest: 10 };
     const s1 = CAL.stable(CAL.build(small)), s2 = CAL.stable(CAL.build(small));
+    /* E-233 (4 Dec 2026): the guard behind (f)'s 400 characters. A note carries the block's figures, so its length moves
+       with the data (ep-level-gk reached 416 on a block that never shipped). The rule: every note, the ledger note and
+       every limit fit, whatever the block says, and nothing is dropped to make them fit: what a note cannot hold is printed
+       in the limits. Proved three ways: lines inside the limit come back byte for byte; every shipped note doubled, and one
+       unbroken sentence three limits long, still fit and lose no text; and the real block built at half the limit keeps
+       every word of every note between the note and the limits. Two copies of the builder without the guard are caught. */
+    {
+      const M = CAL.NOTE_MAX, MORE = CAL.NOTE_MORE, ELL = "\u2026", norm = (t) => String(t).replace(/\s+/g, " ").trim();
+      const body = (n) => (n.endsWith(MORE) ? n.slice(0, -MORE.length) : n);
+      const whole = (f) => { const b = body(f.note); return norm(b.endsWith(ELL) ? b.slice(0, -1) + " " + f.rest : b + " " + f.rest); };
+      const notes = R.rows.map((r) => r.note).concat([R.ledger.note]).concat(R.limits);
+      const kept = notes.every((n) => { const f = CAL.fitNote(n); return f.note === n && f.rest === "" && CAL.splitFit(n).length === 1 && CAL.splitFit(n)[0] === n; });
+      const longOne = Array.from({ length: 3 * M / 8 }, (_, i) => "figure" + (i % 10)).join(" ") + ".";
+      const worst = R.rows.map((r) => r.note + " " + r.note).concat([longOne, longOne + " " + R.rows[0].note]);
+      const badW = worst.filter((n) => { const f = CAL.fitNote(n), sp = CAL.splitFit(n); return !(n.length > M && f.note.length <= M && f.note.endsWith(MORE) && f.rest.length > 0 && whole(f) === norm(n) &&
+        sp.length > 1 && sp.every((x) => x.length <= M) && norm(sp.join(" ").split(ELL + " ").join(" ")) === norm(n)); });
+      ok("E-233 a note, the ledger note and a limit inside " + M + " characters come back byte for byte (" + notes.length + " lines), and the worst cases (" + worst.length + ": every note doubled, one unbroken sentence of " + longOne.length + " characters) fit with no text lost",
+        kept && badW.length === 0, kept ? badW.length + " bad, the first «" + (badW[0] || "").slice(0, 80) + "»" : "a line inside the limit was changed");
+      const half = M / 2, joinL = (X) => norm(X.limits.join(" ").split(ELL + " ").join(" "));
+      const holds = (X, R0) => { const L = joinL(X); const over = R0.rows.filter((r) => r.note.length > half);
+        const lost = over.filter((r0) => { const rs = X.rows.find((x) => x.id === r0.id); if (!rs || rs.note.length > half) return true; const b = body(rs.note), cut = b.endsWith(ELL), head = norm(cut ? b.slice(0, -1) : b), full = norm(r0.note);
+          return !(rs.note.endsWith(MORE) && full.indexOf(head) === 0 && L.indexOf(norm(full.slice(head.length))) >= 0 && L.indexOf("From the note on " + r0.what + " (" + r0.id + "):") >= 0); });
+        return { over: over.length, lost: lost.map((r) => r.id), fits: X.rows.every((r) => r.note.length <= half) && X.ledger.note.length <= half && X.limits.every((l) => l.length <= half) }; };
+      // R0 is the same build with the limit lifted out of reach, so its notes are the text as written; RH is the build at half
+      const R0 = CAL.build(Object.assign({}, small, { noteMax: 1000000 })), RH = CAL.build(Object.assign({}, small, { noteMax: half })), hv = holds(RH, R0);
+      const over400 = R0.rows.filter((r) => r.note.length > M).map((r) => r.id + " " + r.note.length), RS = JSON.parse(s1);
+      ok("E-233 the real block built at half the limit (" + half + " characters): every note, the ledger note and every limit fit, and each of the " + hv.over + " notes that ran over keeps all its text between the note and the limits, under its own name; on four weeks " +
+        over400.length + " notes run past " + M + " as written (" + over400.slice(0, 3).join(", ") + ") and the build at the card's own limit holds them too",
+        hv.over > 0 && hv.fits && hv.lost.length === 0 && CAL.stable(CAL.build(small)) === s1 && RS.rows.every((r) => r.note.length <= M) && RS.limits.every((l) => l.length <= M) && RS.ledger.note.length <= M,
+        hv.over + " over · fits " + hv.fits + " · lost " + hv.lost.join(" "));
+      [["the builder writes the note as given, with no guard", "const f = fitNote(note, noteMax), row =", "const f = { note: note, rest: \"\" }, row =", "noguard"],
+        ["the guard shortens the note and throws the rest away", "if (rest) limits.push(\"From the note on \" + r.what + \" (\" + r.id + \"): \" + rest);", "if (rest) rest.trim();", "norest"]].forEach(([name, from, to, tag]) => {
+        let caught = null;
+        try { const src = fs.readFileSync(CALP, "utf8"); if (src.split(from).length !== 2) throw new Error("anchor");
+          const f = path.join(tmp2, "calibration_" + tag + ".cjs"); fs.writeFileSync(f, src.split(from).join(to)); const hm = holds(require(f).build(Object.assign({}, small, { noteMax: half })), R0); caught = !hm.fits || hm.lost.length > 0; } catch (e) { caught = null; }
+        ok("E-233 mutation: " + name + " is caught", caught === true, String(caught));
+      });
+    }
     let mut = null, err = "";
     try { const src = fs.readFileSync(CALP, "utf8"), anchor = "(SEED + 104729 * k) >>> 0";
       if (src.split(anchor).length !== 2) throw new Error("anchor not found once"); const f = path.join(tmp2, "calibration_unseeded.cjs"); fs.writeFileSync(f, src.split(anchor).join("(Math.random() * 1e9) >>> 0")); mut = require(f); } catch (e) { err = e.message; }

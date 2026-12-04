@@ -545,6 +545,23 @@ function saveAsFile(json, name) {
     setTimeout(function () { URL.revokeObjectURL(url); }, 0);
   } catch (e) { /* a blocked download is not an error worth a panel */ }
 }
+/* 4 Dec 2026: Export inside the claude.ai viewer. The page is framed there, so an anchor download does nothing; the viewer's
+   downloads capability saves the file instead (window.claude.use("downloads") resolves its namespace, or null where it is
+   not offered). viewerHas says whether the page runs in a viewer at all; exportSaveText words one save's outcome: saved,
+   declined by the viewer (nothing alarming), or any other refusal (Copy named as the way out). */
+function viewerHas() {
+  try { return typeof window !== "undefined" && !!window.claude && typeof window.claude === "object" && typeof window.claude.use === "function"; } catch (e) { return false; }
+}
+const EXPORT_NO_SAVE = "Saving a file is not available in this view. Use Copy instead.";
+function exportSaveText(outcome, name) {
+  try {
+    const nm = typeof name === "string" && /^[A-Za-z0-9_.-]{1,80}$/.test(name) ? name : "the file";
+    if (outcome && typeof outcome === "object" && outcome.status === "saved") return "Saved as " + nm + ".";
+    const code = outcome && typeof outcome === "object" && typeof outcome.code === "string" ? outcome.code : "";
+    if (code === "declined") return "Not saved.";
+    return "The file could not be saved in this view" + (code === "too_large" ? " (it is too large)" : code === "rate_limited" ? " (too many saves just now)" : "") + ". Use Copy instead.";
+  } catch (e) { return "The file could not be saved in this view. Use Copy instead."; }
+}
 /* File.text() where it exists (Safari 14 and later), a FileReader before that. */
 function readFileText(file) {
   if (file && typeof file.text === "function") return file.text();
@@ -1334,7 +1351,7 @@ function c1PlanArmbands(PLAN, E) {
     const path = function (p) { if (isO(p) && Array.isArray(p.weeks)) p.weeks.forEach(gate); };
     path(out.plan); path(out.noWildcard); path(out.undecayed);
     if (isO(out.timing)) {
-      ["now", "later", "never", "latest", "nowFh"].forEach(function (k) { path(out.timing[k]); });
+      ["now", "later", "never", "latest", "nowFh", "bbNow"].forEach(function (k) { path(out.timing[k]); });
       if (isO(out.timing.freehit)) path(out.timing.freehit.best);
     }
     if (isO(out.horizons) && Array.isArray(out.horizons.candidates)) out.horizons.candidates.forEach(function (c) { if (isO(c)) gate(c.first); });
@@ -1384,7 +1401,7 @@ function asIsMc(ids, mc, classic) {
    sections of one game (Classic or Draft, never mixed: N3), each a small table whose every cell is the snapshot's, plus its
    notes, the basis line and the snapshot's time. Absent or malformed: ok false and nothing is drawn. */
 function forecastView(mc, game) {
-  const out = { ok: false, at: "", dataAt: "", basis: "", sections: [], cup: "", since: [] };
+  const out = { ok: false, at: "", dataAt: "", basis: "", sections: [], cup: "", since: [], undated: false };
   try {
     const isO = function (v) { return !!v && typeof v === "object" && !Array.isArray(v); };
     const F = isO(mc) && isO(mc.PRE) && isO(mc.PRE.forecast) ? mc.PRE.forecast : null;
@@ -1400,6 +1417,7 @@ function forecastView(mc, game) {
        with a deadline after the forecast's data is one it has not seen: the panel names them, so a Now column from before
        GW13 is never read as today's table. */
     const evs = isO(mc.MC) && isO(mc.MC.gw) && Array.isArray(mc.MC.gw.events) ? mc.MC.gw.events : [], t0 = Date.parse(out.dataAt || out.at);
+    out.undated = !isFinite(t0);   // 4 Dec 2026: a date that cannot be read is said, never passed over in silence
     out.since = isFinite(t0) ? evs.filter(function (e) { return isO(e) && e.fin === true && isFinite(Date.parse(e.dl)) && Date.parse(e.dl) > t0 && Number.isInteger(e.id); }).map(function (e) { return e.id; }) : [];
     out.ok = out.sections.length > 0 || !!out.cup;
   } catch (e) { out.ok = false; }
@@ -1413,6 +1431,7 @@ function ForecastBlock(props) {
   return (
     <div data-testid={props.testid}>
       <div className="dim">{"Forecast made " + sast(fv.at) + (fv.dataAt ? " on data from " + sast(fv.dataAt) : "") + ". " + fv.basis}</div>
+      {fv.undated === true ? <div className="note" data-testid={props.testid + "-undated"}>The date of this forecast's data could not be read, so how old its Now column is cannot be told: read it as possibly out of date.</div> : null}
       {Array.isArray(fv.since) && fv.since.length ? <div className="note" data-testid={props.testid + "-since"}>{"GW" + fv.since.join(", GW") + (fv.since.length > 1 ? " have" : " has") + " been played since, so the Now column and every forecast here are as they stood then."}</div> : null}
       {fv.sections.map(function (x, i) {
         // each row's name on its own full-width line, so long league names are never cut at 390px (30 Nov screenshot)
@@ -1834,6 +1853,29 @@ function chipTimelineView(mc, ctx) {
   return rows;
 }
 
+/* 4 Dec 2026: Bench Boost now against the plan of record, in one sentence for the landing's Why (closed reveal). From
+   PLAN.timing.bbNow (the best plan of the pair search that plays the Bench Boost in the first planned week) and the plan's
+   own first week and total; the tolerance is the horizons block's. Absent path or plan: ok false, nothing is said. */
+function bbNowWhy(mc) {
+  const none = { ok: false, text: "", gw: null };
+  try {
+    const isO = function (v) { return !!v && typeof v === "object" && !Array.isArray(v); };
+    const fin = function (x) { return typeof x === "number" && isFinite(x); };
+    if (!isO(mc) || !isO(mc.PLAN) || !isO(mc.PLAN.plan) || !isO(mc.PLAN.timing)) return none;
+    const pl = mc.PLAN.plan, B = mc.PLAN.timing.bbNow;
+    if (pl.ok !== true || !fin(pl.total) || !Array.isArray(pl.weeks) || !isO(pl.weeks[0]) || !fin(pl.weeks[0].gw) || !fin(pl.weeks[0].epNet)) return none;
+    if (!isO(B) || B.ok !== true || !fin(B.total) || !Array.isArray(B.weeks) || !isO(B.weeks[0]) || B.weeks[0].gw !== pl.weeks[0].gw || B.weeks[0].chip !== "bboost" || !fin(B.weeks[0].epNet)) return none;
+    const last = pl.weeks[pl.weeks.length - 1], lastGw = isO(last) && fin(last.gw) ? last.gw : null;
+    if (lastGw === null) return none;
+    const H = mc.PLAN.horizons, tol = isO(H) && fin(H.tol) && H.tol >= 0 ? H.tol : null;
+    const f1 = function (x) { return (Math.round(x * 10) / 10).toFixed(1); };
+    const gw = pl.weeks[0].gw, gain = B.weeks[0].epNet - pl.weeks[0].epNet, cost = pl.total - B.total;
+    const costTxt = cost > 0.05 ? "gives up " + f1(cost) : "gives up nothing";
+    const tail = tol === null ? ", and it is your call." : cost <= tol ? ", inside the solver's tolerance of about " + f1(tol) + ", so the two are level and it is your call."
+      : ", more than the solver's tolerance of about " + f1(tol) + ", so the plan's own week is ahead; it is still your call.";
+    return { ok: true, gw: gw, text: "Bench Boost now " + (gain >= 0 ? "adds " + f1(gain) : "loses " + f1(-gain)) + " expected points in GW" + gw + " and " + costTxt + " to GW" + lastGw + tail };
+  } catch (e) { return none; }
+}
 function landingPlanView(mc, ctx, setting) {
   const empty = function () {
     return { state: "none", note: "", gw: 0, kind: "", lead: "", dlText: "", deadline: "", hours: null, fifteen: [], steps: [], squadIds: [],
@@ -2002,7 +2044,10 @@ function GwActionCard(props) {
     if (!rev["ld-why"]) return { moves: null, arm: null };
     try {
       const w0 = props.mc.PLAN.plan.weeks[0], g = w0 && typeof w0.gw === "number" && isFinite(w0.gw) ? w0.gw : null;
-      return g === null ? { moves: null, arm: null } : { gw: g, moves: certaintyEntry(props.mc, "c-moves-" + g), arm: certaintyEntry(props.mc, "c-armband-" + g), cert: certaintyBlock(props.mc) };
+      if (g === null) return { moves: null, arm: null };
+      // 4 Dec 2026: Bench Boost now, only when its path and an ok c-bb-now entry both exist
+      const bw = bbNowWhy(props.mc), be = bw.ok ? certaintyEntry(props.mc, "c-bb-now") : null;
+      return { gw: g, moves: certaintyEntry(props.mc, "c-moves-" + g), arm: certaintyEntry(props.mc, "c-armband-" + g), bb: be, bbText: be ? bw.text : "", cert: certaintyBlock(props.mc) };
     } catch (e) { return { moves: null, arm: null }; }
   })();
   // the audit of 30 Nov: the Draft step does not depend on the Classic plan, so the app's own card keeps it when the solved
@@ -2062,10 +2107,12 @@ function GwActionCard(props) {
           <div data-testid="ld-why">{lv.whyText}</div>
           {ldSure.moves ? <CertaintyLine entry={ldSure.moves} testid="ld-why-sure-moves" lead={"GW" + ldSure.gw + " moves:"} scale={ldSure.cert.scale} /> : null}
           {ldSure.arm ? <CertaintyLine entry={ldSure.arm} testid="ld-why-sure-armband" lead={"GW" + ldSure.gw + " armband:"} scale={ldSure.cert.scale} /> : null}
-          {ldSure.moves || ldSure.arm ? (
+          {ldSure.bb ? <div data-testid="ld-why-bbnow">{ldSure.bbText}</div> : null}
+          {ldSure.bb ? <CertaintyLine entry={ldSure.bb} testid="ld-why-sure-bbnow" lead="Bench Boost now:" scale={ldSure.cert.scale} /> : null}
+          {ldSure.moves || ldSure.arm || ldSure.bb ? (
             <Reveal id="ld-sure" label="How sure are these calls?" open={!!rev["ld-sure"]} onToggle={onRev}>
-              <CertaintyNote cert={ldSure.cert} testid="ld-sure" game="classic" ids={(ldSure.moves ? ["c-moves-" + ldSure.gw] : []).concat(ldSure.arm ? ["c-armband-" + ldSure.gw] : [])}
-                labels={{ ["c-moves-" + ldSure.gw]: "GW" + ldSure.gw + " moves", ["c-armband-" + ldSure.gw]: "GW" + ldSure.gw + " armband" }} />
+              <CertaintyNote cert={ldSure.cert} testid="ld-sure" game="classic" ids={(ldSure.moves ? ["c-moves-" + ldSure.gw] : []).concat(ldSure.arm ? ["c-armband-" + ldSure.gw] : []).concat(ldSure.bb ? ["c-bb-now"] : [])}
+                labels={{ ["c-moves-" + ldSure.gw]: "GW" + ldSure.gw + " moves", ["c-armband-" + ldSure.gw]: "GW" + ldSure.gw + " armband", "c-bb-now": "Bench Boost now" }} />
             </Reveal>
           ) : null}
           {lv.draftWhy ? <div data-testid="ld-why-draft">{lv.draftWhy}</div> : null}
@@ -2797,7 +2844,8 @@ function solvedPlanView(mc, now, setting) {
           { k: "To GW" + lastGw, mine: f0(pS) + (fin(H.seasonBanked) ? " (+" + f0(H.seasonBanked) + " banked)" : ""), best: bs ? f0(bs.score.season) : "—",
             cost: mGive > 0.05 ? "−" + f1(mGive) + " in " + mName : "none" }
         ],
-        verdict: "", chase: "", lenses: []
+        verdict: "", chase: "", lenses: [],
+        bbNow: !!(T && ok(T.bbNow))   // the Bench Boost now path exists, so its certainty line may print under its lens row
       };
       // A free choice (inside the proof's tolerance) is said on first paint; a costly chase is already priced in the table's
       // last column, so its sentence waits behind the reveal and the tab stays under the 500-word gate.
@@ -2813,7 +2861,11 @@ function solvedPlanView(mc, now, setting) {
         // E-181: under the manager's choice a lens that plays the wildcard in another week is not free: it breaks his rule
         const lwc = (Array.isArray(l.chips) ? l.chips : []).filter(function (x) { return isO(x) && x.chip === "wildcard"; })[0];
         const myWc = pl.weeks.filter(function (x) { return isO(x) && x.chip === "wildcard"; })[0];
-        if (pl.managerChoice && lwc && myWc && lwc.gw !== myWc.gw) dear.push("chasing " + what + " would add " + f1(gain) + " there, but it plays the wildcard in GW" + lwc.gw + ", against your GW" + myWc.gw + " choice");
+        // 4 Dec 2026: the Bench Boost now candidate (timing.bbNow) is named by its chip, not as "chasing" a horizon
+        const bb = l.key === "bbnow", costTxt = c2 > 0.05 ? f1(c2) : "nothing";
+        if (pl.managerChoice && lwc && myWc && lwc.gw !== myWc.gw) dear.push((bb ? "Bench Boost now" : "chasing " + what) + " would add " + f1(gain) + (bb ? " in " + what : " there") + ", but it plays the wildcard in GW" + lwc.gw + ", against your GW" + myWc.gw + " choice");
+        else if (bb && c2 <= tol) acts.push("Bench Boost now adds " + f1(gain) + " in " + what + " and costs " + costTxt + " to GW" + lastGw + ", inside the solver's tolerance of about " + f1(tol) + " points: your call, with the moves below");
+        else if (bb) dear.push("Bench Boost now would add " + f1(gain) + " in " + what + " and take " + f1(c2) + " off the total to GW" + lastGw);
         else if (c2 <= tol) acts.push("chasing " + what + " (+" + f1(gain) + ") costs " + (c2 > 0.05 ? f1(c2) : "nothing") + " to GW" + lastGw + ", inside the proof's tolerance of about " + f1(tol) + " points, so it is a free choice: the moves are below");
         else dear.push("chasing " + what + " would add " + f1(gain) + " there and take " + f1(c2) + " off the total to GW" + lastGw);
       });
@@ -2825,7 +2877,7 @@ function solvedPlanView(mc, now, setting) {
         if (seen[l.key]) { seen[l.key].k += ", " + c[1]; return; }
         const fi = l.first, prs = planPairUp(P, ids(fi.out), ids(fi.in));
         const chips = (Array.isArray(l.chips) ? l.chips : []).filter(function (x) { return isO(x) && fin(x.gw) && SHORT[x.chip]; }).map(function (x) { return SHORT[x.chip] + " GW" + x.gw; });
-        const row = { k: l.label + " (" + c[1], text: "GW" + gw + ": " + (fi.chip === "wildcard" ? "Wildcard, " + ids(fi.in).length + " changes" : prs.length ? prs.map(function (pr) { return pr.out + " to " + pr.inn; }).join(", ") : "no transfers") +
+        const row = { key: l.key, k: l.label + " (" + c[1], text: "GW" + gw + ": " + (fi.chip === "wildcard" ? "Wildcard, " + ids(fi.in).length + " changes" : prs.length ? prs.map(function (pr) { return pr.out + " to " + pr.inn; }).join(", ") : "no transfers") +
           (fin(fi.hits) && fi.hits > 0 ? " (" + fi.hits + plural(fi.hits, " hit", " hits") + ")" : "") + "; captain " + name(fi.cap) + (fi.chip && fi.chip !== "wildcard" && CHIP[fi.chip] ? ", " + CHIP[fi.chip] : "") +
           ". Chips: " + (chips.length ? chips.join(", ") : "none") + ". " + f1(l.score.gameweek) + " in GW" + gw + ", " + f0(banked + l.score.month) + " in " + mName + ", " + f0(l.score.season) + " to GW" + lastGw + "." +
           (Array.isArray(fi.xi) && fi.xi.length === 11 ? " " + weekXiLine(fi) : "") };
@@ -2921,10 +2973,12 @@ function solvedPlanView(mc, now, setting) {
       const lwk = wcOf(pl);
       view.choice = {
         head: "Your chip rules: no chip before GW13, Wildcard 1 in GW" + (lwk || cEnd) + "." + (isO(pl.fixedWeek) ? (pl.fixedWeek.weeks > 1 ? " GW" + pl.fixedWeek.gw + "–GW" + pl.fixedWeek.lastGw + " are your own weeks (" + (pl.fixedWeek.in && pl.fixedWeek.in.length ? "your moves, then " : "") + "no transfer); GW" + (pl.fixedWeek.lastGw + 1) + " onward is solved from the squad they leave." : " GW" + pl.fixedWeek.gw + " is your own survival-first week; the weeks after it are solved from the squad it leaves.") : ""),
-        text: "Your plan, wildcard GW" + (lwk || cEnd) + ": " + f0(pl.total) + ". The solver's best under the GW13 rule, wildcard GW" + (wcOf(choice) || "—") + ": " + f0(choice.total) +
-          (FHT ? " (it holds the free hit)" : "") + ". No wildcard to GW" + cEnd + ": " + f0(T.never.total) + ". " +
-          (cost > tol ? "Waiting for GW" + (lwk || cEnd) + " costs about " + f1(cost) + " points to GW" + cEnd + (FHT ? " (both plans holding the free hit)" : "") + ", more than the tolerance of about " + tol + "."
-            : "The two are level within the tolerance of about " + tol + " points, so your week costs nothing measurable.") +
+        /* Part G (4 Dec 2026): first paint carries the head and the verdict alone; the totals, the caveat and the chip
+           sentences sit behind the closed pl-choice reveal (more), every one of them still printed there. */
+        verdict: cost > tol ? "Waiting for GW" + (lwk || cEnd) + " costs about " + f1(cost) + " points to GW" + cEnd + (FHT ? " (both plans holding the free hit)" : "") + ", more than the tolerance of about " + tol + "."
+          : "The two are level within the tolerance of about " + tol + " points, so your week costs nothing measurable.",
+        more: "Your plan, wildcard GW" + (lwk || cEnd) + ": " + f0(pl.total) + ". The solver's best under the GW13 rule, wildcard GW" + (wcOf(choice) || "—") + ": " + f0(choice.total) +
+          (FHT ? " (it holds the free hit)" : "") + ". No wildcard to GW" + cEnd + ": " + f0(T.never.total) + "." +
           " Points count only to GW" + cEnd + ", so a GW" + (lwk || cEnd) + " wildcard earns one week." +
           (FHT ? " Free Hit GW" + pl.freeHitGw + " (your rule of 30 Nov: the best " + FHT.month.name + " week, " + f0(FHT.best.total) + " against " + f0(FHT.base.total) + " holding it, and a held one is lost at GW" + cEnd + ")." +
             (FHT.pinned === true && fin(FHT.pairsDistinct) && FHT.pairsDistinct > 0 ? " It and the Bench Boost were searched over " + FHT.pairsDistinct + " pairs of weeks." : "") : "")
@@ -3049,6 +3103,9 @@ function TabPlan(props) {
   const sv = React.useMemo(function () {
     return solvedOpen ? solvedPlanView(mc, clock, { locked: premLocked, overrides: mktCount }) : null;
   }, [solvedOpen, mc, clock, premLocked, mktCount]);
+  // 4 Dec 2026: how sure Bench Boost now is, under its lens row inside the closed pl-horizons reveal; only when the path and the entry both exist
+  const certBb = sv && sv.horizons && sv.horizons.bbNow && rev["pl-horizons"] && sv.horizons.lenses.some(function (l) { return l.key === "bbnow"; }) ? certaintyEntry(mc, "c-bb-now") : null;
+  const certHz = certBb ? certaintyBlock(mc) : null;
   /* Three priced fifteens cost two solver runs, so they are computed once per snapshot and
      only while the panel is open: without the memo every click on the tab paid for them again. */
   const optsOpen = sec("plan-opts") && !hidden;
@@ -3159,7 +3216,7 @@ function TabPlan(props) {
                   {sv.horizons.rows.map(function (r) {
                     return (
                       <Row key={r.k} cols="minmax(0,1fr) 64px 52px minmax(0,84px)">
-                        <span className="nm">{r.k}</span><span className="rt">{r.mine}</span><span className="rt">{r.best}</span><span className="rt dim">{r.cost}</span>
+                        <span className="nmw">{r.k}</span><span className="rt">{r.mine}</span><span className="rt">{r.best}</span><span className="rt dim">{r.cost}</span>
                       </Row>
                     );
                   })}
@@ -3169,8 +3226,14 @@ function TabPlan(props) {
                   <Reveal id="pl-horizons" label="What chasing each horizon would change" open={!!(rev && rev["pl-horizons"])} onToggle={on.rev}>
                     {sv.horizons.chase ? <div className="dim" data-testid="plan-horizons-chase">{sv.horizons.chase}</div> : null}
                     {sv.horizons.lenses.map(function (l) {
-                      return <div key={l.k} className="dim" data-testid="plan-horizons-lens"><b>{l.k}.</b> {l.text}</div>;
+                      const lens = <div key={l.k} className="dim" data-testid="plan-horizons-lens"><b>{l.k}.</b> {l.text}</div>;
+                      return l.key === "bbnow" && certBb ? [lens, <CertaintyLine key={l.k + "-s"} entry={certBb} testid="plan-bbnow-sure" lead={"To GW" + sv.lastGw + ":"} scale={certHz.scale} />] : lens;
                     })}
+                    {certBb ? (
+                      <Reveal id="pl-hz-sure" label="How sure is this call?" open={!!rev["pl-hz-sure"]} onToggle={on.rev}>
+                        <CertaintyNote cert={certHz} testid="pl-hz-sure" game="classic" ids={["c-bb-now"]} labels={{ "c-bb-now": "Bench Boost now, to GW" + sv.lastGw }} />
+                      </Reveal>
+                    ) : null}
                     <div className="dim">Each line is a plan solved on the same data: the wildcard-timing cases, and the optimiser run again with one horizon weighted four times over (every week equal, no discount, for the total). All are scored on the plain expected points, hits taken off, and the best of them for each horizon is shown.</div>
                   </Reveal>
                 ) : null}
@@ -3183,7 +3246,10 @@ function TabPlan(props) {
             ) : null}
             {sv.choice ? (
               <div className="note" data-testid="plan-choice">
-                <b>{sv.choice.head}</b> {sv.choice.text}
+                <b>{sv.choice.head}</b> {sv.choice.verdict}
+                <Reveal id="pl-choice" label="The totals behind it" open={!!(rev && rev["pl-choice"])} onToggle={on.rev}>
+                  <div className="dim" data-testid="plan-choice-more">{sv.choice.more}</div>
+                </Reveal>
               </div>
             ) : null}
             {sv.timing && sv.timing.latestMore ? (
@@ -3906,7 +3972,11 @@ function TabRivals(props) {
       </Section>
       <Section id="rv-survivor" game="Classic" title="Survivor league" open={sec("rv-survivor")} onToggle={on.sec}>
         {(function () {
-          const sv = sec("rv-survivor") ? survivorView(ctx.live, me, Number(ctx.live.next_event), solvedW ? Number(solvedW.epNet) : NaN, Number(ctx.live.current_event)) : null;
+          if (!sec("rv-survivor")) return null;
+          /* 4 Dec 2026: while the current gameweek is still being played (its event not finished), its lowest score is not
+             settled: the panel counts eliminations to the gameweek before it, and says this week's line is provisional. */
+          const pv = survivorProvisional(ctx.live, me);
+          const sv = survivorView(ctx.live, me, Number(ctx.live.next_event), solvedW ? Number(solvedW.epNet) : NaN, pv.settledTo);
           if (!sv) return null;
           if (!sv.ok) return <div className="dim">Champions League Survivor (lowest score after hits goes out each week from GW{SURVIVOR.from}). Its standings arrive with the next refresh. <Tier k="model" /></div>;
           const bt = sv.backtest || {};
@@ -3914,6 +3984,7 @@ function TabRivals(props) {
             <div>
               <KV k="Still in" v={sv.alive + " of " + sv.total} />
               <KV k="You" v={sv.meAlive ? "alive" : "out"} tone={sv.meAlive ? "go" : "out"} />
+              {pv.text ? <div className="note" data-testid="rv-survivor-provisional">{pv.text}</div> : null}
               <KV k={"Next week's risk" + (Number(ctx.live.next_event) < sv.from ? " (no eliminations before GW" + sv.from + ")" : "")} v={sv.band ? sv.band : "—"} tone={sv.band === "high" ? "out" : ""} />
               <div className="dim">A model, not a promise: your planned score against each alive rival's own form, shown as a band (low under 5%, high over 15%). Checked on the weeks played: Brier {bt.brier === null || bt.brier === undefined ? "—" : bt.brier.toFixed(3)} against {bt.naive === null || bt.naive === undefined ? "—" : bt.naive.toFixed(3)} for a flat guess, over {bt.weeks || 0} weeks; too few to steer anything. Ties: {sv.ties}. <Tier k="model" /></div>
             </div>
@@ -3922,6 +3993,33 @@ function TabRivals(props) {
       </Section>
     </div>
   );
+}
+
+/* 4 Dec 2026: the survivor league while a gameweek is being played. settledTo is the last gameweek whose lowest score is
+   settled (the current one once its event is finished, else the one before it); text is the one provisional line for the
+   current gameweek, said only while it is unfinished and from the league's first elimination week, and never words anyone
+   as out for it. */
+function survivorProvisional(live, me) {
+  const out = { settledTo: 0, live: false, text: "" };
+  try {
+    const isO = function (v) { return !!v && typeof v === "object" && !Array.isArray(v); };
+    if (!isO(live)) return out;
+    const cur = Math.round(Number(live.current_event));
+    if (!(cur >= 1 && cur <= 38)) return out;
+    out.settledTo = cur;
+    const ev = (Array.isArray(live.events) ? live.events : []).filter(function (e) { return isO(e) && Number(e.id) === cur; })[0];
+    if (!ev || ev.finished === true) return out;
+    out.live = true; out.settledTo = cur - 1;
+    const from = isO(SURVIVOR) && Number(SURVIVOR.from) > 0 ? Number(SURVIVOR.from) : 1;
+    if (cur < from || !isO(live.survivor) || !Array.isArray(live.survivor.members) || !live.survivor.members.length) return out;
+    const full = survivorReplay(live.survivor.members, cur, from);
+    const low = (Array.isArray(full.out) ? full.out : []).filter(function (o) { return o && o.gw === cur; });
+    const mine = low.some(function (o) { return Number(o.entry) === Number(me); });
+    out.text = "GW" + cur + " is still being played, so its line is provisional until the gameweek is finished: " +
+      (low.length ? "on the scores so far " + low.length + (low.length === 1 ? " manager is" : " managers are") + " on the lowest score" + (mine ? ", you among them." : ", not you.")
+        : "on the scores so far nobody is alone on the lowest score.");
+    return out;
+  } catch (e) { return { settledTo: 0, live: false, text: "" }; }
 }
 
 /* ------------------------------------------------------------------ tab: draft */
@@ -4622,10 +4720,10 @@ function TabDraft(props) {
             {dav.horizons && dav.horizons.length ? (
               <Reveal id="df-assault-horizons" label="Each horizon alone: best and its cost" open={!!dRev["df-assault-horizons"]} onToggle={on.rev}>
                 <div className="tbl" data-testid="df-horizons">
-                  <Row head cols="minmax(0,1fr) 44px 48px 48px 74px"><span>Draft points</span><span className="rt">As is</span><span className="rt">Your plan</span><span className="rt">Best</span><span className="rt">Its cost</span></Row>
+                  <Row head cols="minmax(0,1fr) 42px 46px 46px 66px"><span>Draft points</span><span className="rt">As is</span><span className="rt">Your plan</span><span className="rt">Best</span><span className="rt">Its cost</span></Row>
                   {dav.horizons.map(function (h) {
                     return (
-                      <Row key={"hz-" + h.key} cols="minmax(0,1fr) 44px 48px 48px 74px">
+                      <Row key={"hz-" + h.key} cols="minmax(0,1fr) 42px 46px 46px 66px">
                         <span>{h.label}</span><span className="rt dim">{h.asIs}</span><span className="rt">{h.plan}</span><span className="rt">{h.best + (h.fromPlan ? "*" : "")}</span><span className="rt dim">{h.cost}</span>
                       </Row>
                     );
@@ -5570,6 +5668,8 @@ function labView(mc) {
 function TabLab(props) {
   const ctx = props.ctx, ui = props.ui, on = props.on, state = props.state, rf = props.refresh;
   const sharing = canShareFiles();
+  const dlMode = props.dl && typeof props.dl === "object" && ["plain", "pending", "viewer", "none"].indexOf(props.dl.mode) >= 0 ? props.dl.mode : "plain";
+  const dlMsg = props.dl && typeof props.dl === "object" && typeof props.dl.msg === "string" ? props.dl.msg : "";
   const sec = function (id) { return openOf(ui, "lab", id); };
   const tour = sec("lab-tour") ? tournament(ctx.live) : null;
   const mwf = sec("lab-minutes") ? minutesWalkForward(ctx.live, { bins: 5 }) : null;
@@ -5877,11 +5977,13 @@ function TabLab(props) {
 
       <Section id="lab-export" title="Export" open={sec("lab-export")} onToggle={on.sec}>
         <div className="chips-r">
-          <button className="btn" data-testid="export-download" onClick={function () { props.onDownload(json); }}><Download aria-hidden="true" />{sharing ? "Share or save" : "Download"}</button>
+          {dlMode !== "none" ? <button className="btn" data-testid="export-download" onClick={function () { props.onDownload(json); }}><Download aria-hidden="true" />{dlMode === "plain" && sharing ? "Share or save" : "Download"}</button> : null}
           {canCopy() ? <button className="btn" data-testid="export-copy" onClick={function () { props.onCopy(json).then(function (ok) { setCopied(ok ? "copied to the clipboard" : "the clipboard refused; use Download"); }); }}>Copy</button> : null}
         </div>
         {copied ? <div className="dim">{copied}</div> : null}
-        <div className="dim">On an iPhone this opens the share sheet: choose Save to Files. Elsewhere the file downloads.</div>
+        {dlMode === "none" ? <div className="note" data-testid="export-unavailable">{EXPORT_NO_SAVE}</div> : null}
+        {dlMsg ? <div className="dim" data-testid="export-status">{dlMsg}</div> : null}
+        <div className="dim">{dlMode === "plain" ? "On an iPhone this opens the share sheet: choose Save to Files. Elsewhere the file downloads." : "In this view the file is saved through the viewer, which asks you to confirm."}</div>
         <div className="dim">The repository is the permanent store: commit the exported file as the state of record. The app's own storage is per device and not linked to any drive.</div>
       </Section>
 
@@ -6021,6 +6123,18 @@ export default function App() {
   /* E-171: the refresh routine, reached through the viewer's Claude Code Remote connector when this view offers one */
   const [routine, setRoutine] = React.useState({ avail: false, run: null, msg: "", err: "" });
   const mcpRef = React.useRef(null), ctxRef = React.useRef(ctx), autoRef = React.useRef(false);
+  // 4 Dec 2026: the viewer's downloads capability, asked for once; mode "plain" outside a viewer, "pending" while use()
+  // resolves (up to 10 s), "viewer" with the capability, "none" without it
+  const dlRef = React.useRef(null);
+  const [dl, setDl] = React.useState(function () { return { mode: viewerHas() ? "pending" : "plain", msg: "" }; });
+  const askDownloads = React.useCallback(function () {
+    if (dlRef.current) return dlRef.current;
+    dlRef.current = (async function () {
+      try { const ns = await window.claude.use("downloads"); return ns && typeof ns === "object" && typeof ns.save === "function" ? ns : null; }
+      catch (e) { return null; }
+    })();
+    return dlRef.current;
+  }, []);
   ctxRef.current = ctx;
   const fireRoutine = React.useCallback(async function (origin) {
     const mcp = mcpRef.current;
@@ -6070,6 +6184,12 @@ export default function App() {
     })();
     return function () { alive = false; };
   }, []);
+  React.useEffect(function () {
+    let alive = true;
+    if (!viewerHas()) return function () { alive = false; };
+    askDownloads().then(function (ns) { if (alive) setDl(function (d) { return Object.assign({}, d, { mode: ns ? "viewer" : "none" }); }); });
+    return function () { alive = false; };
+  }, [askDownloads]);
   React.useEffect(function () {
     if (busy) { wasBusy.current = true; setSaid(function (t) { return t ? "" : t; }); return; }
     if (!wasBusy.current) return;
@@ -6204,10 +6324,21 @@ export default function App() {
      or a sheet that refused). The download happens in the tap's own tick when there is no sheet to open. */
   const onDownload = React.useCallback(function (json) {
     const name = "mc_state_gw" + ctx.nextEvent + ".json";
+    // inside the claude.ai viewer the file goes through its downloads capability, once per tap; never an anchor there
+    if (viewerHas()) {
+      setDl(function (d) { return Object.assign({}, d, { msg: "" }); });
+      askDownloads().then(function (ns) {
+        if (!ns) { setDl({ mode: "none", msg: "" }); return; }
+        let p;
+        try { p = Promise.resolve(ns.save({ filename: name, data: json })); } catch (e) { p = Promise.reject(e); }
+        p.then(function (r) { setDl({ mode: "viewer", msg: exportSaveText(r, name) }); }, function (e) { setDl({ mode: "viewer", msg: exportSaveText(e, name) }); });
+      });
+      return;
+    }
     const p = tryShare(json, name);
     if (!p) { saveAsFile(json, name); return; }
     p.then(function (done) { if (!done) saveAsFile(json, name); });
-  }, [ctx.nextEvent]);
+  }, [ctx.nextEvent, askDownloads]);
 
   const onCopy = React.useCallback(function (json) {
     try { return navigator.clipboard.writeText(json).then(function () { return true; }, function () { return false; }); }
@@ -6300,7 +6431,7 @@ export default function App() {
     if (ui.tab === "chips") return <TabChips ctx={ctx} ui={ui} on={on} plan={plan} onConfirm={onConfirm} mc={mc} />;
     if (ui.tab === "odds") return <TabOdds ctx={ctx} ui={ui} on={on} mc={mc} />;
     if (ui.tab === "review") return [<TabReview key="rw" ctx={ctx} ui={ui} on={on} mc={mc} />, <CalibrationSection key="rw-calib" ui={ui} on={on} mc={mc} />];
-    return <TabLab ctx={ctx} ui={ui} on={on} state={state} onDownload={onDownload} onCopy={onCopy} onImport={onImport} importErr={importErr} storeMode={boot.save.mode}
+    return <TabLab ctx={ctx} ui={ui} on={on} state={state} onDownload={onDownload} dl={dl} onCopy={onCopy} onImport={onImport} importErr={importErr} storeMode={boot.save.mode}
       refresh={{ busy: busy, err: refErr, okMsg: okMsg, onRefresh: routine.avail ? function () { fireRoutine("the Lab"); } : isDist ? onCheck : onRefresh, onPair: onPair, dist: isDist,
         routine: routine.avail ? { line: routine.run ? routineLine(routine.run) : "", err: routine.err } : null }} mc={mc} />;
   };

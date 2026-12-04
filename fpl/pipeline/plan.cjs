@@ -174,6 +174,35 @@ function main() {
           timingNote += "; free hit folded (GW" + fhW.gw + ", built from " + (b.from || "latest") + ", " + (f.pinned === true ? f.pairsDistinct + " pairs of weeks" : "bench boost not searched with it: " + (f.pinSkip || "no reason given")) + ")";
         } else timingNote += "; free hit left out (" + why + ")";
       }
+      /* E-233 (4 Dec 2026): Bench Boost now. The pair search above already solves the plan with the bench boost pinned to
+         the first planned week and the free hit in its best other week (free_hit.py's bbFirst: the best such pair, its weeks
+         kept). Folded as timing.bbNow, beside the plan of record and never in its place, only when the free hit itself was
+         folded from this file, the pair is not the plan's own, it plays the bench boost once and in that first week, the
+         free hit in the month, the wildcard in the manager's week, its weeks before the free hit are the pinned plan it was
+         built on, both proofs are under 0.01 and its total is the sum of its weeks. Optional. */
+      if (timing.freehit && st.freehit && st.freehit.bbFirst) {
+        const f = st.freehit, b = f.bbFirst, L = timing.latest, kept = timing.freehit.best, lwc = (L.weeks.find((w) => w.chip === "wildcard") || {}).gw;
+        const ws = b && Array.isArray(b.weeks) ? b.weeks : [], fhW = ws.find((w) => w.chip === "freehit"), bbs = ws.filter((w) => w.chip === "bboost");
+        const pinned = !!(b && b.from && b.from !== "latest");
+        const ref = pinned ? (Array.isArray(b.baseWeeks) ? b.baseWeeks : null) : L.weeks.map((w) => [w.gw, w.chip || null, w.squad]);
+        const own = "it is the plan of record's own pair";
+        const why = !(b && b.ok && b.constructed === true && fhW) ? "no such plan"
+          : kept && kept.fhGw === fhW.gw && kept.bbGw === b.bbGw ? own
+          : !(ws.length === L.weeks.length && ws.every((w, i) => w.gw === L.weeks[i].gw)) ? "other weeks than the plan's"
+          : !(bbs.length === 1 && bbs[0].gw === ws[0].gw && b.bbGw === ws[0].gw) ? "it does not play the bench boost once, in GW" + ws[0].gw
+          : !(ref && ref.length === L.weeks.length && ws.filter((w) => w.gw < fhW.gw).every((w, i) => JSON.stringify(w.squad) === JSON.stringify(ref[i][2]) && (w.chip || null) === (ref[i][1] || null))) ? "its weeks before the free hit are not the plan it was built on"
+          : !(lwc && ws.some((w) => w.chip === "wildcard" && w.gw === lwc)) ? "it does not keep the wildcard in GW" + lwc
+          : !(f.month && fhW.gw >= f.month.start && fhW.gw <= f.month.stop) ? "the free hit falls outside the month it was built for"
+          : !(b.proof && typeof b.proof.gap === "number" && b.proof.gap < 0.01) ? "the re-solve after the free hit is not proven"
+          : pinned && !(b.baseProof && typeof b.baseProof.gap === "number" && b.baseProof.gap < 0.01) ? "the pinned plan it was built on is not proven"
+          : !(Math.abs(r2(ws.reduce((a, w) => a + w.epNet, 0)) - b.total) < 0.011) ? "its total is not the sum of its weeks"
+          : null;
+        if (!why) {
+          timing.bbNow = Object.assign(slim(Object.assign({}, b, { obj: null, secs: b.proof.secs, gap: Math.max(b.proof.gap, pinned && b.baseProof ? b.baseProof.gap : 0), params: b.proof.params })), {
+            constructed: true, fhGw: fhW.gw, wcGw: lwc, bbGw: b.bbGw, monthPts: b.month, proof: b.proof, from: b.from || "latest", pin: b.pin == null ? null : b.pin, baseProof: b.baseProof || null });
+          timingNote += "; Bench Boost now folded as timing.bbNow (BB GW" + b.bbGw + ", FH GW" + fhW.gw + ", " + b.total + ")";
+        } else if (why !== own) timingNote += "; Bench Boost now left out (" + why + ")";
+      }
       /* E-220 (30 Nov 2026, the manager's ask: "a clear comparison between taking the WC 1 now or before GW19 deadline"):
          Wildcard 1 now with the free hit and bench boost in their best December pair (pipeline/free_hit.py, FH_BASE=now),
          built on this timing file's own timing.now (the solver's own best, the wildcard in the first week). Folded as
@@ -263,6 +292,13 @@ function main() {
     solvedBy += "; free hit GW" + fb.fhGw + " added (pipeline/free_hit.py)";
     choiceNote += "; " + plan.chipChoice + " (" + fb.total + " against " + timing.latest.total + " holding it)";
   }
+  // E-233: Bench Boost now stands only beside the free-hit plan of record it was searched with, and only while that plan does
+  // not play the bench boost in its first week itself (step 4a3 folds it before the plan of record is chosen)
+  if (timing && timing.bbNow && !(typeof plan.chipChoice === "string" && timing.freehit && timing.freehit.best && plan.total === timing.freehit.best.total &&
+      plan.freeHitGw === timing.freehit.best.fhGw && plan.weeks[0].chip !== "bboost")) {
+    delete timing.bbNow;
+    timingNote += "; Bench Boost now dropped (the plan of record is not the free-hit plan it was searched beside, or plays the bench boost first itself)";
+  }
 
   /* 4c. The gameweek, the month and the season (the manager's ask of 15 Oct 2026: "maximise the gameweek, the monthly and
      the season points"). pipeline/horizons.py solves classic() three more times on this input, each with one horizon
@@ -315,6 +351,8 @@ function main() {
         if (plan.managerChoice && timing.now) cand.push({ key: "now", label: "The solver's wildcard week", weeks: timing.now.weeks });
         if (timing.later) cand.push({ key: "later", label: "Wildcard held past GW" + (timing.later.weeks[Math.max(0, ((timing.later.params || {}).wcFrom || 1) - 1)] || {}).gw, weeks: timing.later.weeks });
         if (timing.never) cand.push({ key: "never", label: "No wildcard before GW" + plan.weeks[plan.weeks.length - 1].gw, weeks: timing.never.weeks });
+        // E-233: the bench boost in the first planned week, the rest as the pair search built it (the true best of the gameweek when no lens reaches it)
+        if (timing.bbNow && plan.weeks[0].chip !== "bboost") cand.push({ key: "bbnow", label: "Bench Boost now", weeks: timing.bbNow.weeks });
       }
       ["season", "month", "gameweek"].forEach((k) => {
         const l = sh.lenses && sh.lenses[k];

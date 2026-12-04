@@ -253,8 +253,41 @@ function verdictOf(target, raw, cal) {
   if (inside(target, raw)) return "within error";
   if (cal && inside(target, cal)) return "corrected";
   return "off"; }
+/* E-233 (4 Dec 2026): the card prints a note, the ledger note and each limit in at most NOTE_MAX characters (QA (f)). These
+   lines carry the block's own figures, so one that fits today can run over on the next block: ep-level-gk reached 416 on
+   the noon block of 4 Dec 2026 and stopped that refresh. Nothing is dropped. fitNote keeps the whole sentences that fit,
+   ends the note by saying where the rest is, and hands the rest back; build() prints it in the limits under the row's name.
+   splitFit turns one long line into consecutive lines, each inside the limit. A line inside the limit comes back byte for
+   byte. noteMax is NOTE_MAX outside the QA, which lowers it to watch the guard work on the real block. */
+const NOTE_MAX = 400, NOTE_MORE = " The rest is in the limits below.", NOTE_REST = new WeakMap();
+let noteMax = NOTE_MAX;
+const maxOf = (m) => (Number.isInteger(m) && m >= 2 * NOTE_MORE.length ? m : NOTE_MAX);
+function fitNote(note, max) {
+  const s = typeof note === "string" ? note : "", M = maxOf(max);
+  if (s.length <= M) return { note: s, rest: "" };
+  const parts = s.split(/(?<=[.!?])\s+/), keep = []; let len = 0;
+  for (const p of parts) { const add = (keep.length ? 1 : 0) + p.length; if (len + add + NOTE_MORE.length > M) break; keep.push(p); len += add; }
+  if (!keep.length) {   // one sentence longer than the card: cut at a word
+    const room = M - NOTE_MORE.length - 1, sp = s.lastIndexOf(" ", room), at = sp > 0 ? sp : room;
+    return { note: s.slice(0, at) + "\u2026" + NOTE_MORE, rest: s.slice(at).trim() };
+  }
+  return { note: keep.join(" ") + NOTE_MORE, rest: parts.slice(keep.length).join(" ") };
+}
+function splitFit(text, max) {
+  const s = typeof text === "string" ? text : "", M = maxOf(max), out = []; let cur = "";
+  if (s.length <= M) return s ? [s] : [];
+  s.split(/(?<=[.!?])\s+/).forEach((p0) => {
+    let p = p0;
+    while (p.length > M) { const sp = p.lastIndexOf(" ", M - 2), at = sp > 0 ? sp : M - 1; if (cur) { out.push(cur); cur = ""; } out.push(p.slice(0, at) + "\u2026"); p = p.slice(at).trim(); }
+    if (!cur) cur = p; else if (cur.length + 1 + p.length <= M) cur += " " + p; else { out.push(cur); cur = p; }
+  });
+  if (cur) out.push(cur);
+  return out;
+}
 function rowOf(id, game, what, metric, target, raw, cal, n, method, verdict, note) {
-  return { id, game, what, metric, target, raw: iv(raw), cal: iv(cal), n, method, verdict, note }; }
+  const f = fitNote(note, noteMax), row = { id, game, what, metric, target, raw: iv(raw), cal: iv(cal), n, method, verdict, note: f.note };
+  if (f.rest) NOTE_REST.set(row, f.rest);
+  return row; }
 /* A row that cannot be scored is left out of rows (the contract's raw is always {v, lo, hi}) and named in the limits. */
 function unscored(skipped, id, what, why) { skipped.push(what + " (" + id + "): " + why); }
 const f2 = (x) => (x == null ? "–" : (Math.round(x * 100) / 100).toFixed(2)), f3 = (x) => (x == null ? "–" : (Math.round(x * 1000) / 1000).toFixed(3)), pc = (x) => (x == null ? "–" : Math.round(x * 100) + "%");
@@ -469,6 +502,10 @@ function landRow(rows, maps) {
 /* ─────────────── build ─────────────── */
 function build(opts) {
   opts = opts || {}; const t0 = Date.now(), root = opts.root || path.join(__dirname, ".."); WIDENED = 0;
+  noteMax = maxOf(opts.noteMax);
+  try { return build1(opts, t0, root); } finally { noteMax = NOTE_MAX; }
+}
+function build1(opts, t0, root) {
   const DATA = opts.data || JSON.parse(fs.readFileSync(path.join(root, "data", "mc_data.json"), "utf8"));
   const E = require(path.join(root, "src", "mc_engine.js")), B = require(path.join(root, "pipeline", "backtest.js"));
   let floor = 3; try { const m = /g >= (\d+) && g <= DATA\.gw\.lastDone/.exec(fs.readFileSync(path.join(root, "pipeline", "calibrate.js"), "utf8")); if (m) floor = +m[1]; } catch (e) { /* the default floor */ }
@@ -527,6 +564,10 @@ function build(opts) {
   ];
   weeks.filter((wk) => wk.simErr).forEach((wk) => limits.push("GW" + wk.k + "'s simulation could not be rebuilt (" + String(wk.simErr).slice(0, 200) + "), so the simulated rows leave it out."));
   skipped.forEach((s) => limits.push("Not scored: " + s + "."));
+  // E-233: what a note could not hold is printed here under the row's name, and every line fits the card
+  rows.forEach((r) => { const rest = NOTE_REST.get(r); if (rest) limits.push("From the note on " + r.what + " (" + r.id + "): " + rest); });
+  { const f = fitNote(ledger.note, noteMax); if (f.rest) { ledger.note = f.note; limits.push("From the ledger's note: " + f.rest); } }
+  { const fit = []; limits.forEach((l) => splitFit(l, noteMax).forEach((x) => fit.push(x))); limits.length = 0; fit.forEach((x) => limits.push(x)); }
 
   const out = { at: new Date().toISOString(), hash, window: { from: ks[0], to: ks[ks.length - 1], weeks: W }, seed: SEED, ms: Date.now() - t0, rows, maps, ledger, limits };
   if (opts.keep) Object.defineProperty(out, "_debug", { value: { weeks }, enumerable: false });
@@ -538,7 +579,7 @@ function build(opts) {
 const stable = (o) => { const c = Object.assign({}, o); if (o._asOf) c.at = o._asOf; else delete c.at; delete c.ms; return JSON.stringify(c, null, 1) + "\n"; };
 
 module.exports = { build, stable, analyseBinary, lowoPredict, fitIsotonic, isoPredict, isMonotone, bootstrap, MAPS, actualScore, eceOf, eceChance, SEED, BOOT,
-  ratioFit, levelFactors, slopeFit, rangeFit, widenOf, tq95, MIN_WEEKS, MIN_OBS };
+  ratioFit, levelFactors, slopeFit, rangeFit, widenOf, tq95, MIN_WEEKS, MIN_OBS, fitNote, splitFit, NOTE_MAX, NOTE_MORE };
 
 if (require.main === module) {
   const argv = process.argv.slice(2), root = path.join(__dirname, ".."), r = build({ root });

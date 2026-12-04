@@ -1,6 +1,6 @@
 {
- "at": "2026-12-04T15:01:08.638Z",
- "hash": "3df165855424d44d",
+ "at": "2026-12-04T17:20:55.915Z",
+ "hash": "92468fb1a2fc8f41",
  "claims": {
   "game": "draft",
   "sheet": [
@@ -125,8 +125,8 @@
   "now": [],
   "rule": "week-first",
   "checked": {
-   "agents": 362,
-   "pairs": 1623
+   "agents": 363,
+   "pairs": 1628
   },
   "weekOnly": [],
   "next": {
@@ -992,7 +992,7 @@
   "banked": [
    13
   ],
-  "liveAt": "2026-12-04T14:53:12Z",
+  "liveAt": "2026-12-04T17:09:36Z",
   "draws": 3000,
   "seed": 20261201,
   "me": {
@@ -1025,13 +1025,13 @@
     "reverted": 0,
     "unknownPlayers": 0,
     "held": {
-     "first": 0.773,
+     "first": 0.787,
      "firstCal": {
-      "p": 0.437,
-      "lo": 0.114,
-      "hi": 0.788,
+      "p": 0.44,
+      "lo": 0.115,
+      "hi": 0.798,
       "n": 101,
-      "per4": 16,
+      "per4": 17,
       "k": 1.173,
       "prior": {
        "mean": 0.93,
@@ -1039,7 +1039,7 @@
        "lo": 0.72,
        "hi": 1.14
       },
-      "note": "The plan's level is a judgment, not a fit: between its record so far, which is below its forecast, and 1, taken as 0.93 give or take 0.07, with every side's spread widened by 1.173; every 4% of level moves this chance about 16 points."
+      "note": "The plan's level is a judgment, not a fit: between its record so far, which is below its forecast, and 1, taken as 0.93 give or take 0.07, with every side's spread widened by 1.173; every 4% of level moves this chance about 17 points."
      },
      "rankMedian": 1,
      "rankP10": 1,
@@ -1047,7 +1047,7 @@
      "toBeat": {
       "entry": 2192804,
       "name": "Mo Salah Chai",
-      "mean": 356.3,
+      "mean": 356,
       "chipsLeft": [
        "freehit"
       ]
@@ -1056,7 +1056,7 @@
       {
        "entry": 2192804,
        "name": "Mo Salah Chai",
-       "mean": 356.3,
+       "mean": 356,
        "chipsLeft": [
         "freehit"
        ]
@@ -1064,7 +1064,7 @@
       {
        "entry": 4582184,
        "name": "Touch Littlebit F.C",
-       "mean": 335.7,
+       "mean": 335.2,
        "chipsLeft": [
         "freehit",
         "bboost"
@@ -1073,7 +1073,7 @@
       {
        "entry": 6563269,
        "name": "Budget Cuts FC",
-       "mean": 330.6,
+       "mean": 330.1,
        "chipsLeft": [
         "freehit",
         "bboost",
@@ -1083,11 +1083,11 @@
      ]
     },
     "chips": {
-     "first": 0.537,
+     "first": 0.546,
      "firstCal": {
-      "p": 0.27,
-      "lo": 0.04,
-      "hi": 0.578,
+      "p": 0.269,
+      "lo": 0.038,
+      "hi": 0.587,
       "n": 101,
       "per4": 13,
       "k": 1.173,
@@ -1105,7 +1105,7 @@
      "toBeat": {
       "entry": 2192804,
       "name": "Mo Salah Chai",
-      "mean": 367.4,
+      "mean": 367.1,
       "chipsLeft": [
        "freehit"
       ]
@@ -1114,7 +1114,7 @@
       {
        "entry": 2192804,
        "name": "Mo Salah Chai",
-       "mean": 367.4,
+       "mean": 367.1,
        "chipsLeft": [
         "freehit"
        ]
@@ -1122,7 +1122,7 @@
       {
        "entry": 6563269,
        "name": "Budget Cuts FC",
-       "mean": 360.3,
+       "mean": 359.7,
        "chipsLeft": [
         "freehit",
         "bboost",
@@ -1132,7 +1132,7 @@
       {
        "entry": 4582184,
        "name": "Touch Littlebit F.C",
-       "mean": 352.6,
+       "mean": 352.2,
        "chipsLeft": [
         "freehit",
         "bboost"
@@ -1147,11 +1147,6 @@
      "of": 9
     },
     "differentials": [
-     {
-      "id": 40,
-      "name": "Rogers",
-      "own": 11
-     },
      {
       "id": 60,
       "name": "Hill",
@@ -1185,6 +1180,11 @@
     ],
     "template": [
      {
+      "id": 115,
+      "name": "De Cuyper",
+      "own": 89
+     },
+     {
       "id": 411,
       "name": "Haaland",
       "own": 89
@@ -1200,13 +1200,13 @@
     "reverted": 1,
     "unknownPlayers": 0,
     "held": {
-     "first": 0.79,
+     "first": 0.791,
      "firstCal": {
-      "p": 0.423,
+      "p": 0.422,
       "lo": 0.099,
-      "hi": 0.781,
+      "hi": 0.783,
       "n": 101,
-      "per4": 17,
+      "per4": 16,
       "k": 1.173,
       "prior": {
        "mean": 0.93,
@@ -1214,7 +1214,7 @@
        "lo": 0.72,
        "hi": 1.14
       },
-      "note": "The plan's level is a judgment, not a fit: between its record so far, which is below its forecast, and 1, taken as 0.93 give or take 0.07, with every side's spread widened by 1.173; every 4% of level moves this chance about 17 points."
+      "note": "The plan's level is a judgment, not a fit: between its record so far, which is below its forecast, and 1, taken as 0.93 give or take 0.07, with every side's spread widened by 1.173; every 4% of level moves this chance about 16 points."
      },
      "rankMedian": 1,
      "rankP10": 1,
@@ -1222,7 +1222,7 @@
      "toBeat": {
       "entry": 3606970,
       "name": "EyeUnderM Gooners",
-      "mean": 345.6,
+      "mean": 345.1,
       "chipsLeft": [
        "freehit",
        "bboost",
@@ -1233,7 +1233,7 @@
       {
        "entry": 3606970,
        "name": "EyeUnderM Gooners",
-       "mean": 345.6,
+       "mean": 345.1,
        "chipsLeft": [
         "freehit",
         "bboost",
@@ -1253,17 +1253,17 @@
       {
        "entry": 3975686,
        "name": "Big Dharaz",
-       "mean": 334.3,
+       "mean": 333.7,
        "chipsLeft": []
       }
      ]
     },
     "chips": {
-     "first": 0.334,
+     "first": 0.336,
      "firstCal": {
       "p": 0.154,
-      "lo": 0.011,
-      "hi": 0.377,
+      "lo": 0.014,
+      "hi": 0.381,
       "n": 101,
       "per4": 8,
       "k": 1.173,
@@ -1281,7 +1281,7 @@
      "toBeat": {
       "entry": 3606970,
       "name": "EyeUnderM Gooners",
-      "mean": 375.3,
+      "mean": 374.8,
       "chipsLeft": [
        "freehit",
        "bboost",
@@ -1292,7 +1292,7 @@
       {
        "entry": 3606970,
        "name": "EyeUnderM Gooners",
-       "mean": 375.3,
+       "mean": 374.8,
        "chipsLeft": [
         "freehit",
         "bboost",
@@ -1360,13 +1360,7 @@
       "own": 0
      }
     ],
-    "template": [
-     {
-      "id": 40,
-      "name": "Rogers",
-      "own": 80
-     }
-    ]
+    "template": []
    },
    {
     "id": 26474,
@@ -1379,11 +1373,11 @@
     "held": {
      "first": 0.629,
      "firstCal": {
-      "p": 0.315,
-      "lo": 0.056,
-      "hi": 0.641,
+      "p": 0.318,
+      "lo": 0.057,
+      "hi": 0.64,
       "n": 101,
-      "per4": 15,
+      "per4": 14,
       "k": 1.173,
       "prior": {
        "mean": 0.93,
@@ -1391,7 +1385,7 @@
        "lo": 0.72,
        "hi": 1.14
       },
-      "note": "The plan's level is a judgment, not a fit: between its record so far, which is below its forecast, and 1, taken as 0.93 give or take 0.07, with every side's spread widened by 1.173; every 4% of level moves this chance about 15 points."
+      "note": "The plan's level is a judgment, not a fit: between its record so far, which is below its forecast, and 1, taken as 0.93 give or take 0.07, with every side's spread widened by 1.173; every 4% of level moves this chance about 14 points."
      },
      "rankMedian": 1,
      "rankP10": 1,
@@ -1427,7 +1421,7 @@
       {
        "entry": 41918,
        "name": "Mugglez & Wizards",
-       "mean": 351.2,
+       "mean": 350.4,
        "chipsLeft": [
         "freehit",
         "3xc"
@@ -1436,11 +1430,11 @@
      ]
     },
     "chips": {
-     "first": 0.245,
+     "first": 0.254,
      "firstCal": {
-      "p": 0.124,
+      "p": 0.129,
       "lo": 0.009,
-      "hi": 0.311,
+      "hi": 0.317,
       "n": 101,
       "per4": 6,
       "k": 1.173,
@@ -1481,7 +1475,7 @@
       {
        "entry": 2256115,
        "name": "Kirwan's Team",
-       "mean": 373.5,
+       "mean": 373.4,
        "chipsLeft": [
         "wildcard",
         "freehit",
@@ -1490,12 +1484,11 @@
        ]
       },
       {
-       "entry": 41918,
-       "name": "Mugglez & Wizards",
-       "mean": 369.6,
+       "entry": 3583414,
+       "name": "Coast2Coast Jets",
+       "mean": 369,
        "chipsLeft": [
-        "freehit",
-        "3xc"
+        "freehit"
        ]
       }
      ]
@@ -1550,13 +1543,13 @@
     "reverted": 0,
     "unknownPlayers": 0,
     "held": {
-     "first": 0.578,
+     "first": 0.586,
      "firstCal": {
-      "p": 0.252,
-      "lo": 0.026,
-      "hi": 0.582,
+      "p": 0.254,
+      "lo": 0.021,
+      "hi": 0.6,
       "n": 101,
-      "per4": 14,
+      "per4": 13,
       "k": 1.173,
       "prior": {
        "mean": 0.93,
@@ -1564,7 +1557,7 @@
        "lo": 0.72,
        "hi": 1.14
       },
-      "note": "The plan's level is a judgment, not a fit: between its record so far, which is below its forecast, and 1, taken as 0.93 give or take 0.07, with every side's spread widened by 1.173; every 4% of level moves this chance about 14 points."
+      "note": "The plan's level is a judgment, not a fit: between its record so far, which is below its forecast, and 1, taken as 0.93 give or take 0.07, with every side's spread widened by 1.173; every 4% of level moves this chance about 13 points."
      },
      "rankMedian": 1,
      "rankP10": 1,
@@ -1572,7 +1565,7 @@
      "toBeat": {
       "entry": 114836,
       "name": "Yawa LeMbeumo",
-      "mean": 356.1,
+      "mean": 356,
       "chipsLeft": [
        "freehit",
        "bboost",
@@ -1583,7 +1576,7 @@
       {
        "entry": 114836,
        "name": "Yawa LeMbeumo",
-       "mean": 356.1,
+       "mean": 356,
        "chipsLeft": [
         "freehit",
         "bboost",
@@ -1593,7 +1586,7 @@
       {
        "entry": 3518914,
        "name": "Isak at this Game",
-       "mean": 351.5,
+       "mean": 351.6,
        "chipsLeft": [
         "freehit",
         "3xc"
@@ -1602,7 +1595,7 @@
       {
        "entry": 41918,
        "name": "Mugglez & Wizards",
-       "mean": 351.2,
+       "mean": 350.4,
        "chipsLeft": [
         "freehit",
         "3xc"
@@ -1611,13 +1604,13 @@
      ]
     },
     "chips": {
-     "first": 0.213,
+     "first": 0.211,
      "firstCal": {
-      "p": 0.097,
-      "lo": 0.003,
-      "hi": 0.273,
+      "p": 0.098,
+      "lo": 0.002,
+      "hi": 0.266,
       "n": 101,
-      "per4": 4,
+      "per4": 5,
       "k": 1.173,
       "prior": {
        "mean": 0.93,
@@ -1625,7 +1618,7 @@
        "lo": 0.72,
        "hi": 1.14
       },
-      "note": "The plan's level is a judgment, not a fit: between its record so far, which is below its forecast, and 1, taken as 0.93 give or take 0.07, with every side's spread widened by 1.173; every 4% of level moves this chance about 4 points."
+      "note": "The plan's level is a judgment, not a fit: between its record so far, which is below its forecast, and 1, taken as 0.93 give or take 0.07, with every side's spread widened by 1.173; every 4% of level moves this chance about 5 points."
      },
      "rankMedian": 3,
      "rankP10": 1,
@@ -1633,7 +1626,7 @@
      "toBeat": {
       "entry": 114836,
       "name": "Yawa LeMbeumo",
-      "mean": 387,
+      "mean": 386.9,
       "chipsLeft": [
        "freehit",
        "bboost",
@@ -1644,7 +1637,7 @@
       {
        "entry": 114836,
        "name": "Yawa LeMbeumo",
-       "mean": 387,
+       "mean": 386.9,
        "chipsLeft": [
         "freehit",
         "bboost",
@@ -1654,7 +1647,7 @@
       {
        "entry": 3518914,
        "name": "Isak at this Game",
-       "mean": 369.9,
+       "mean": 370,
        "chipsLeft": [
         "freehit",
         "3xc"
@@ -1663,7 +1656,7 @@
       {
        "entry": 41918,
        "name": "Mugglez & Wizards",
-       "mean": 369.6,
+       "mean": 368.8,
        "chipsLeft": [
         "freehit",
         "3xc"
@@ -1701,11 +1694,6 @@
     ],
     "template": [
      {
-      "id": 40,
-      "name": "Rogers",
-      "own": 82
-     },
-     {
       "id": 68,
       "name": "Tavernier",
       "own": 86
@@ -1726,11 +1714,11 @@
     "reverted": 0,
     "unknownPlayers": 4,
     "held": {
-     "first": 0.692,
+     "first": 0.685,
      "firstCal": {
-      "p": 0.341,
-      "lo": 0.054,
-      "hi": 0.69,
+      "p": 0.34,
+      "lo": 0.057,
+      "hi": 0.687,
       "n": 101,
       "per4": 16,
       "k": 1.173,
@@ -1748,7 +1736,7 @@
      "toBeat": {
       "entry": 5817377,
       "name": "115 FC",
-      "mean": 356.9,
+      "mean": 356.2,
       "chipsLeft": [
        "wildcard",
        "freehit",
@@ -1759,7 +1747,7 @@
       {
        "entry": 5817377,
        "name": "115 FC",
-       "mean": 356.9,
+       "mean": 356.2,
        "chipsLeft": [
         "wildcard",
         "freehit",
@@ -1769,7 +1757,7 @@
       {
        "entry": 5919337,
        "name": "SupaStrikas",
-       "mean": 345.6,
+       "mean": 345.1,
        "chipsLeft": [
         "freehit"
        ]
@@ -1786,11 +1774,11 @@
      ]
     },
     "chips": {
-     "first": 0.259,
+     "first": 0.268,
      "firstCal": {
-      "p": 0.119,
+      "p": 0.123,
       "lo": 0.007,
-      "hi": 0.311,
+      "hi": 0.309,
       "n": 101,
       "per4": 6,
       "k": 1.173,
@@ -1808,7 +1796,7 @@
      "toBeat": {
       "entry": 5817377,
       "name": "115 FC",
-      "mean": 388.5,
+      "mean": 387.7,
       "chipsLeft": [
        "wildcard",
        "freehit",
@@ -1819,7 +1807,7 @@
       {
        "entry": 5817377,
        "name": "115 FC",
-       "mean": 388.5,
+       "mean": 387.7,
        "chipsLeft": [
         "wildcard",
         "freehit",
@@ -1829,7 +1817,7 @@
       {
        "entry": 403024,
        "name": "Two4Joy",
-       "mean": 363.1,
+       "mean": 363,
        "chipsLeft": [
         "freehit",
         "bboost"
@@ -1838,7 +1826,7 @@
       {
        "entry": 4765818,
        "name": "Quantum of Tzolis",
-       "mean": 361.6,
+       "mean": 360.8,
        "chipsLeft": [
         "wildcard",
         "freehit",
@@ -1902,13 +1890,13 @@
     "reverted": 0,
     "unknownPlayers": 1,
     "held": {
-     "first": 0.526,
+     "first": 0.537,
      "firstCal": {
-      "p": 0.227,
-      "lo": 0.021,
-      "hi": 0.533,
+      "p": 0.228,
+      "lo": 0.017,
+      "hi": 0.551,
       "n": 101,
-      "per4": 11,
+      "per4": 12,
       "k": 1.173,
       "prior": {
        "mean": 0.93,
@@ -1916,15 +1904,15 @@
        "lo": 0.72,
        "hi": 1.14
       },
-      "note": "The plan's level is a judgment, not a fit: between its record so far, which is below its forecast, and 1, taken as 0.93 give or take 0.07, with every side's spread widened by 1.173; every 4% of level moves this chance about 11 points."
+      "note": "The plan's level is a judgment, not a fit: between its record so far, which is below its forecast, and 1, taken as 0.93 give or take 0.07, with every side's spread widened by 1.173; every 4% of level moves this chance about 12 points."
      },
      "rankMedian": 1,
      "rankP10": 1,
-     "rankP90": 7,
+     "rankP90": 6,
      "toBeat": {
       "entry": 114836,
       "name": "Yawa LeMbeumo",
-      "mean": 356.1,
+      "mean": 356,
       "chipsLeft": [
        "freehit",
        "bboost",
@@ -1935,7 +1923,7 @@
       {
        "entry": 114836,
        "name": "Yawa LeMbeumo",
-       "mean": 356.1,
+       "mean": 356,
        "chipsLeft": [
         "freehit",
         "bboost",
@@ -1956,7 +1944,7 @@
       {
        "entry": 3518914,
        "name": "Isak at this Game",
-       "mean": 351.5,
+       "mean": 351.6,
        "chipsLeft": [
         "freehit",
         "3xc"
@@ -1965,11 +1953,11 @@
      ]
     },
     "chips": {
-     "first": 0.157,
+     "first": 0.164,
      "firstCal": {
-      "p": 0.076,
+      "p": 0.079,
       "lo": 0.002,
-      "hi": 0.216,
+      "hi": 0.217,
       "n": 101,
       "per4": 4,
       "k": 1.173,
@@ -2010,7 +1998,7 @@
       {
        "entry": 114836,
        "name": "Yawa LeMbeumo",
-       "mean": 387,
+       "mean": 386.9,
        "chipsLeft": [
         "freehit",
         "bboost",
@@ -2020,7 +2008,7 @@
       {
        "entry": 3518914,
        "name": "Isak at this Game",
-       "mean": 369.9,
+       "mean": 370,
        "chipsLeft": [
         "freehit",
         "3xc"
@@ -2062,11 +2050,6 @@
      }
     ],
     "template": [
-     {
-      "id": 40,
-      "name": "Rogers",
-      "own": 81
-     },
      {
       "id": 411,
       "name": "Haaland",
@@ -2134,38 +2117,38 @@
   "delta": {
    "plan_vs_solver": {
     "window": -1.76,
-    "rest": -1.77,
-    "season": -3.53
+    "rest": -4.5,
+    "season": -6.26
    },
    "plan_vs_never": {
     "window": 10.03,
-    "rest": 0.27,
-    "season": 10.3
+    "rest": 1.53,
+    "season": 11.56
    },
    "wc_timing": {
     "window": -7.86,
-    "rest": -3.16,
-    "season": -11.02
+    "rest": -2.32,
+    "season": -10.18
    },
    "wc_vs_none": {
     "window": 3.93,
-    "rest": -1.12,
-    "season": 2.81
+    "rest": 3.71,
+    "season": 7.64
    },
    "freehit": {
     "window": 6.1,
-    "rest": 1.39,
-    "season": 7.49
+    "rest": -2.18,
+    "season": 3.92
    },
    "wc_timing_fh": {
     "window": -6.04,
-    "rest": -3.18,
-    "season": -9.22
+    "rest": -2.95,
+    "season": -8.99
    },
    "freehit_now": {
     "window": 4.28,
-    "rest": 1.41,
-    "season": 5.69
+    "rest": -1.55,
+    "season": 2.73
    }
   },
   "paths": {
@@ -2174,7 +2157,7 @@
     "window": 399.5,
     "rest": 1224.28,
     "season": 1623.78,
-    "tol": 4.27,
+    "tol": 3.78,
     "proven": true,
     "chipsPlayed": [
      "freehit",
@@ -2186,7 +2169,7 @@
       "from": 20,
       "to": 27,
       "total": 521.83,
-      "gap": 0.004727229633991593,
+      "gap": 0.003790776517868737,
       "chips": [
        {
         "gw": 20,
@@ -2221,9 +2204,9 @@
    "latest": {
     "label": "Wildcard 1 GW19, the free hit held",
     "window": 393.4,
-    "rest": 1222.89,
-    "season": 1616.29,
-    "tol": 4.17,
+    "rest": 1226.46,
+    "season": 1619.86,
+    "tol": 3.87,
     "proven": true,
     "chipsPlayed": [
      "bboost",
@@ -2233,19 +2216,19 @@
      {
       "from": 20,
       "to": 27,
-      "total": 521.92,
-      "gap": 0.004926890764775308,
+      "total": 522.66,
+      "gap": 0.004991960267693054,
       "chips": [
-       {
-        "gw": 20,
-        "chip": "wildcard"
-       },
        {
         "gw": 21,
         "chip": "3xc"
        },
        {
         "gw": 23,
+        "chip": "wildcard"
+       },
+       {
+        "gw": 25,
         "chip": "bboost"
        }
       ]
@@ -2253,15 +2236,15 @@
      {
       "from": 28,
       "to": 35,
-      "total": 507.52,
-      "gap": 0.003021116404561331,
+      "total": 510.09,
+      "gap": 0.0023703351384228525,
       "chips": []
      },
      {
       "from": 36,
       "to": 38,
-      "total": 193.45,
-      "gap": 0.00033285163852057333,
+      "total": 193.71,
+      "gap": 0.0002614870682145935,
       "chips": []
      }
     ]
@@ -2269,9 +2252,9 @@
    "solver": {
     "label": "the solver's own best (Wildcard 1 GW14)",
     "window": 401.26,
-    "rest": 1226.05,
-    "season": 1627.31,
-    "tol": 4.11,
+    "rest": 1228.78,
+    "season": 1630.04,
+    "tol": 3.82,
     "proven": true,
     "chipsPlayed": [
      "wildcard",
@@ -2281,8 +2264,8 @@
      {
       "from": 20,
       "to": 27,
-      "total": 520.43,
-      "gap": 0.004853003323439606,
+      "total": 520.49,
+      "gap": 0.0048088928457169725,
       "chips": [
        {
         "gw": 20,
@@ -2293,7 +2276,7 @@
         "chip": "3xc"
        },
        {
-        "gw": 22,
+        "gw": 25,
         "chip": "wildcard"
        }
       ]
@@ -2301,15 +2284,15 @@
      {
       "from": 28,
       "to": 35,
-      "total": 512.17,
-      "gap": 0.0029537891771546634,
+      "total": 514.49,
+      "gap": 0.002569295599680529,
       "chips": []
      },
      {
       "from": 36,
       "to": 38,
-      "total": 193.45,
-      "gap": 0.0003864529784510773,
+      "total": 193.8,
+      "gap": 0,
       "chips": []
      }
     ]
@@ -2317,9 +2300,9 @@
    "never": {
     "label": "no first wildcard before GW20",
     "window": 389.47,
-    "rest": 1224.01,
-    "season": 1613.48,
-    "tol": 5.07,
+    "rest": 1222.75,
+    "season": 1612.22,
+    "tol": 5.14,
     "proven": true,
     "chipsPlayed": [
      "bboost"
@@ -2328,34 +2311,34 @@
      {
       "from": 20,
       "to": 27,
-      "total": 519.98,
-      "gap": 0.004924849766307493,
+      "total": 518.45,
+      "gap": 0.004996207983145782,
       "chips": [
        {
         "gw": 20,
-        "chip": "wildcard"
+        "chip": "bboost"
        },
        {
         "gw": 21,
         "chip": "3xc"
        },
        {
-        "gw": 22,
-        "chip": "bboost"
+        "gw": 23,
+        "chip": "wildcard"
        }
       ]
      },
      {
       "from": 28,
       "to": 35,
-      "total": 510.58,
-      "gap": 0.004924124240307723,
+      "total": 511.21,
+      "gap": 0.004988302624867211,
       "chips": []
      },
      {
       "from": 36,
       "to": 38,
-      "total": 193.45,
+      "total": 193.09,
       "gap": 0,
       "chips": []
      }
@@ -2364,9 +2347,9 @@
    "nowfh": {
     "label": "Wildcard 1 GW14 (now), free hit GW15, bench boost GW16",
     "window": 405.54,
-    "rest": 1227.46,
-    "season": 1633,
-    "tol": 3.34,
+    "rest": 1227.23,
+    "season": 1632.77,
+    "tol": 3.56,
     "proven": true,
     "chipsPlayed": [
      "wildcard",
@@ -2377,8 +2360,8 @@
      {
       "from": 20,
       "to": 27,
-      "total": 520.68,
-      "gap": 0.0044050530327411595,
+      "total": 521.19,
+      "gap": 0.004990132736259937,
       "chips": [
        {
         "gw": 20,
@@ -2386,26 +2369,26 @@
        },
        {
         "gw": 21,
-        "chip": "wildcard"
+        "chip": "3xc"
        },
        {
-        "gw": 26,
-        "chip": "3xc"
+        "gw": 25,
+        "chip": "wildcard"
        }
       ]
      },
      {
       "from": 28,
       "to": 35,
-      "total": 513.28,
-      "gap": 0.0019571445585507886,
+      "total": 512.59,
+      "gap": 0.0017662946846088397,
       "chips": []
      },
      {
       "from": 36,
       "to": 38,
-      "total": 193.5,
-      "gap": 0.0001909281890018631,
+      "total": 193.45,
+      "gap": 0.0002855821299951146,
       "chips": []
      }
     ]
@@ -2924,8 +2907,8 @@
     "top3Held": 0.06
    },
    "checked": {
-    "agents": 362,
-    "pairs": 1623
+    "agents": 363,
+    "pairs": 1628
    },
    "nextChecked": {
     "agents": 6,
@@ -2973,8 +2956,8 @@
     "top3Held": 0.06
    },
    "checked": {
-    "agents": 362,
-    "pairs": 1623
+    "agents": 363,
+    "pairs": 1628
    },
    "nextChecked": {
     "agents": 6,
@@ -3327,8 +3310,8 @@
   }
  },
  "calibration": {
-  "at": "2026-12-04T14:53:15.326Z",
-  "hash": "3df165855424d44d",
+  "at": "2026-12-04T17:09:39.571Z",
+  "hash": "92468fb1a2fc8f41",
   "window": {
    "from": 3,
    "to": 13,
@@ -4964,17 +4947,17 @@
    }
   },
   "ledger": {
-   "rows": 347,
+   "rows": 413,
    "resolved": 31,
    "brier": null,
    "coverage80": null,
-   "note": "347 forecasts logged since 2026-11-30 in 53 series; 31 settled, 6 scored (one per event in each series and horizon), 25 not scored as a repeat or a roster not fielded; 316 waiting, the first at GW14. No series rests on 8 resolved gameweeks yet, so every one is too few to say. Classic and Draft are never pooled.",
+   "note": "413 forecasts logged since 2026-11-30 in 54 series; 31 settled, 6 scored (one per event in each series and horizon), 25 not scored as a repeat or a roster not fielded; 382 waiting, the first at GW14. No series rests on 8 resolved gameweeks yet, so every one is too few to say. Classic and Draft are never pooled.",
    "series": [
     {
      "series": "certainty:armband",
      "game": "classic",
      "horizon": 0,
-     "logged": 6,
+     "logged": 7,
      "voided": 0,
      "scored": 1,
      "weeks": 1,
@@ -4986,12 +4969,29 @@
      "nRaw": 0,
      "coverage80": null,
      "say": "too few to say"
+    },
+    {
+     "series": "certainty:chip-timing",
+     "game": "classic",
+     "horizon": 5,
+     "logged": 1,
+     "voided": 0,
+     "scored": 0,
+     "weeks": 0,
+     "brier": null,
+     "se": null,
+     "reference": 0.5,
+     "refBrier": null,
+     "brierRaw": null,
+     "nRaw": 0,
+     "coverage80": null,
+     "say": "nothing settled yet"
     },
     {
      "series": "certainty:moves",
      "game": "classic",
      "horizon": 0,
-     "logged": 6,
+     "logged": 7,
      "voided": 0,
      "scored": 1,
      "weeks": 1,
@@ -5008,7 +5008,7 @@
      "series": "certainty:wildcard-timing",
      "game": "classic",
      "horizon": 5,
-     "logged": 4,
+     "logged": 8,
      "voided": 0,
      "scored": 0,
      "weeks": 0,
@@ -5042,7 +5042,7 @@
      "series": "december-first:chips:cal",
      "game": "classic",
      "horizon": 4,
-     "logged": 6,
+     "logged": 12,
      "voided": 0,
      "scored": 0,
      "weeks": 0,
@@ -5076,7 +5076,7 @@
      "series": "december-first:chips:raw",
      "game": "classic",
      "horizon": 4,
-     "logged": 6,
+     "logged": 12,
      "voided": 0,
      "scored": 0,
      "weeks": 0,
@@ -5110,7 +5110,7 @@
      "series": "december-first:held:cal",
      "game": "classic",
      "horizon": 4,
-     "logged": 6,
+     "logged": 12,
      "voided": 0,
      "scored": 0,
      "weeks": 0,
@@ -5144,7 +5144,7 @@
      "series": "december-first:held:raw",
      "game": "classic",
      "horizon": 4,
-     "logged": 6,
+     "logged": 12,
      "voided": 0,
      "scored": 0,
      "weeks": 0,
@@ -5212,7 +5212,7 @@
      "series": "forecast:overall-rank",
      "game": "classic",
      "horizon": 5,
-     "logged": 1,
+     "logged": 2,
      "voided": 0,
      "scored": 0,
      "weeks": 0,
@@ -5246,7 +5246,7 @@
      "series": "forecast:overall-rank",
      "game": "classic",
      "horizon": 24,
-     "logged": 1,
+     "logged": 2,
      "voided": 0,
      "scored": 0,
      "weeks": 0,
@@ -5280,7 +5280,7 @@
      "series": "forecast:points",
      "game": "classic",
      "horizon": 5,
-     "logged": 1,
+     "logged": 2,
      "voided": 0,
      "scored": 0,
      "weeks": 0,
@@ -5314,7 +5314,7 @@
      "series": "forecast:points",
      "game": "classic",
      "horizon": 24,
-     "logged": 1,
+     "logged": 2,
      "voided": 0,
      "scored": 0,
      "weeks": 0,
@@ -5348,7 +5348,7 @@
      "series": "certainty:claim",
      "game": "draft",
      "horizon": 6,
-     "logged": 3,
+     "logged": 6,
      "voided": 0,
      "scored": 0,
      "weeks": 0,
@@ -5382,7 +5382,7 @@
      "series": "certainty:h2h",
      "game": "draft",
      "horizon": 0,
-     "logged": 7,
+     "logged": 8,
      "voided": 0,
      "scored": 1,
      "weeks": 1,
@@ -5399,7 +5399,7 @@
      "series": "certainty:h2h",
      "game": "draft",
      "horizon": 1,
-     "logged": 7,
+     "logged": 8,
      "voided": 0,
      "scored": 0,
      "weeks": 0,
@@ -5416,7 +5416,7 @@
      "series": "certainty:h2h",
      "game": "draft",
      "horizon": 2,
-     "logged": 7,
+     "logged": 8,
      "voided": 0,
      "scored": 0,
      "weeks": 0,
@@ -5433,7 +5433,7 @@
      "series": "certainty:h2h",
      "game": "draft",
      "horizon": 3,
-     "logged": 6,
+     "logged": 7,
      "voided": 0,
      "scored": 0,
      "weeks": 0,
@@ -5450,7 +5450,7 @@
      "series": "certainty:h2h",
      "game": "draft",
      "horizon": 4,
-     "logged": 6,
+     "logged": 7,
      "voided": 0,
      "scored": 0,
      "weeks": 0,
@@ -5467,7 +5467,7 @@
      "series": "certainty:h2h",
      "game": "draft",
      "horizon": 5,
-     "logged": 7,
+     "logged": 8,
      "voided": 0,
      "scored": 0,
      "weeks": 0,
@@ -5484,7 +5484,7 @@
      "series": "certainty:h2h",
      "game": "draft",
      "horizon": 6,
-     "logged": 7,
+     "logged": 8,
      "voided": 0,
      "scored": 0,
      "weeks": 0,
@@ -5518,7 +5518,7 @@
      "series": "forecast:last",
      "game": "draft",
      "horizon": 5,
-     "logged": 1,
+     "logged": 2,
      "voided": 0,
      "scored": 0,
      "weeks": 0,
@@ -5552,7 +5552,7 @@
      "series": "forecast:last",
      "game": "draft",
      "horizon": 24,
-     "logged": 1,
+     "logged": 2,
      "voided": 0,
      "scored": 0,
      "weeks": 0,
@@ -5586,7 +5586,7 @@
      "series": "forecast:league-place",
      "game": "draft",
      "horizon": 5,
-     "logged": 1,
+     "logged": 2,
      "voided": 0,
      "scored": 0,
      "weeks": 0,
@@ -5603,7 +5603,7 @@
      "series": "forecast:league-place",
      "game": "draft",
      "horizon": 24,
-     "logged": 1,
+     "logged": 2,
      "voided": 0,
      "scored": 0,
      "weeks": 0,
@@ -5620,7 +5620,7 @@
      "series": "forecast:league-points",
      "game": "draft",
      "horizon": 5,
-     "logged": 1,
+     "logged": 2,
      "voided": 0,
      "scored": 0,
      "weeks": 0,
@@ -5654,7 +5654,7 @@
      "series": "forecast:league-points",
      "game": "draft",
      "horizon": 24,
-     "logged": 1,
+     "logged": 2,
      "voided": 0,
      "scored": 0,
      "weeks": 0,
@@ -5688,7 +5688,7 @@
      "series": "forecast:top3",
      "game": "draft",
      "horizon": 5,
-     "logged": 1,
+     "logged": 2,
      "voided": 0,
      "scored": 0,
      "weeks": 0,
@@ -5722,7 +5722,7 @@
      "series": "forecast:top3",
      "game": "draft",
      "horizon": 24,
-     "logged": 1,
+     "logged": 2,
      "voided": 0,
      "scored": 0,
      "weeks": 0,
@@ -5756,7 +5756,7 @@
      "series": "h2h-score",
      "game": "draft",
      "horizon": 0,
-     "logged": 8,
+     "logged": 10,
      "voided": 0,
      "scored": 2,
      "weeks": 1,
@@ -5773,7 +5773,7 @@
      "series": "h2h-win",
      "game": "draft",
      "horizon": 0,
-     "logged": 12,
+     "logged": 15,
      "voided": 0,
      "scored": 1,
      "weeks": 1,
@@ -5790,7 +5790,7 @@
      "series": "h2h-win",
      "game": "draft",
      "horizon": 1,
-     "logged": 8,
+     "logged": 10,
      "voided": 0,
      "scored": 0,
      "weeks": 0,
@@ -5807,7 +5807,7 @@
      "series": "h2h-win",
      "game": "draft",
      "horizon": 2,
-     "logged": 8,
+     "logged": 10,
      "voided": 0,
      "scored": 0,
      "weeks": 0,
@@ -5824,7 +5824,7 @@
      "series": "h2h-win",
      "game": "draft",
      "horizon": 3,
-     "logged": 8,
+     "logged": 10,
      "voided": 0,
      "scored": 0,
      "weeks": 0,
@@ -5841,7 +5841,7 @@
      "series": "h2h-win",
      "game": "draft",
      "horizon": 4,
-     "logged": 8,
+     "logged": 10,
      "voided": 0,
      "scored": 0,
      "weeks": 0,
@@ -5892,8 +5892,8 @@
   ]
  },
  "certainty": {
-  "at": "2026-12-04T14:53:15.326Z",
-  "hash": "3df165855424d44d",
+  "at": "2026-12-04T17:09:39.571Z",
+  "hash": "92468fb1a2fc8f41",
   "n": 10000,
   "seed": 20261201,
   "ms": 0,
@@ -6125,20 +6125,20 @@
     "a": "Wildcard 1 now",
     "b": "the plan of record",
     "favours": "a",
-    "p": 0.545718,
-    "pRaw": 0.57555,
+    "p": 0.54332,
+    "pRaw": 0.57415,
     "word": "coin flip",
     "beyondRecord": false,
-    "mean": 3.68,
-    "meanSim": 5.02,
+    "mean": 3.445,
+    "meanSim": 4.783,
     "meanEp": 5.966,
-    "p10": -37.499,
-    "p50": 3.688,
-    "p90": 44.795,
-    "sd": 32.088,
-    "sdSim": 25.835,
-    "sdModel": 19.032,
-    "mcSe": 0.003335,
+    "p10": -37.839,
+    "p50": 3.499,
+    "p90": 44.718,
+    "sd": 32.181,
+    "sdSim": 25.993,
+    "sdModel": 18.974,
+    "mcSe": 0.003346,
     "basis": {
      "n": 10000,
      "weeks": [
@@ -6182,20 +6182,20 @@
     "a": "Wildcard 1 now",
     "b": "the plan of record",
     "favours": "a",
-    "p": 0.527938,
-    "pRaw": 0.561767,
+    "p": 0.526171,
+    "pRaw": 0.558153,
     "word": "coin flip",
     "beyondRecord": false,
-    "mean": 4.599,
-    "meanSim": 8.2,
-    "meanEp": 9.146,
-    "p10": -79.454,
-    "p50": 4.597,
-    "p90": 88.651,
-    "sd": 65.585,
-    "sdSim": 25.835,
-    "sdModel": 60.282,
-    "mcSe": 0.001572,
+    "mean": 4.297,
+    "meanSim": 7.733,
+    "meanEp": 8.916,
+    "p10": -80.003,
+    "p50": 4.318,
+    "p90": 88.573,
+    "sd": 65.767,
+    "sdSim": 25.993,
+    "sdModel": 60.413,
+    "mcSe": 0.001578,
     "basis": {
      "n": 10000,
      "weeks": [
@@ -6240,7 +6240,7 @@
       "The plan is assumed followed. Injuries, rotation, doubles and blanks beyond today's flags are not seen.",
       "Both paths are scored as fixed line-ups with no re-optimisation as news arrives; the worth of holding the wildcard to react to injuries is not priced.",
       "GW20 to GW38 exist only as solved totals: a normal approximation with the weekly spread of the window, weeks independent, the two paths taken to stay as different as they are to GW19 (cautious: it pulls towards 50%).",
-      "The rest-of-season gap (3.18 points) is credited at the slope's floor; the solves' own tolerances (3.34 and 4.27) are in its spread.",
+      "The rest-of-season gap (2.95 points) is credited at the slope's floor; the solves' own tolerances (3.56 and 3.78) are in its spread.",
       "The model figure here includes the outcome spread of GW20 to GW38, which is not simulated; only the window's part of it is model error.",
       "One option was chosen by a search or on expected points: each point of rated edge is credited at 0.735 (SE 0.24), the searched class's fit; the given class's is 0.856, and the record cannot tell the two apart.",
       "Horizons of four to six weeks rest on three, two and one origins of the record."
@@ -6263,20 +6263,20 @@
     "a": "Wildcard 1 now, free hit held",
     "b": "the plan of record",
     "favours": "a",
-    "p": 0.523247,
-    "pRaw": 0.52705,
+    "p": 0.521377,
+    "pRaw": 0.52855,
     "word": "coin flip",
     "beyondRecord": false,
-    "mean": 1.993,
-    "meanSim": 1.884,
+    "mean": 1.757,
+    "meanSim": 1.647,
     "meanEp": 1.692,
-    "p10": -41.945,
-    "p50": 1.997,
-    "p90": 45.903,
-    "sd": 34.254,
-    "sdSim": 27.69,
-    "sdModel": 20.166,
-    "mcSe": 0.003361,
+    "p10": -42.416,
+    "p50": 1.847,
+    "p90": 45.844,
+    "sd": 34.386,
+    "sdSim": 27.879,
+    "sdModel": 20.128,
+    "mcSe": 0.00338,
     "basis": {
      "n": 10000,
      "weeks": [
@@ -6320,20 +6320,20 @@
     "a": "Wildcard 1 now, free hit held",
     "b": "the plan of record",
     "favours": "a",
-    "p": 0.514263,
-    "pRaw": 0.525775,
+    "p": 0.517491,
+    "pRaw": 0.543248,
     "word": "coin flip",
     "beyondRecord": false,
-    "mean": 2.504,
-    "meanSim": 3.654,
-    "meanEp": 3.462,
-    "p10": -87.215,
-    "p50": 2.504,
-    "p90": 92.221,
-    "sd": 70.008,
-    "sdSim": 27.69,
-    "sdModel": 64.299,
-    "mcSe": 0.00158,
+    "mean": 3.058,
+    "meanSim": 6.147,
+    "meanEp": 6.192,
+    "p10": -87.031,
+    "p50": 3.083,
+    "p90": 93.116,
+    "sd": 70.279,
+    "sdSim": 27.879,
+    "sdModel": 64.513,
+    "mcSe": 0.001587,
     "basis": {
      "n": 10000,
      "weeks": [
@@ -6378,7 +6378,7 @@
       "The plan is assumed followed. Injuries, rotation, doubles and blanks beyond today's flags are not seen.",
       "Both paths are scored as fixed line-ups with no re-optimisation as news arrives; the worth of holding the wildcard to react to injuries is not priced.",
       "GW20 to GW38 exist only as solved totals: a normal approximation with the weekly spread of the window, weeks independent, the two paths taken to stay as different as they are to GW19 (cautious: it pulls towards 50%).",
-      "The rest-of-season gap (1.77 points) is credited at the slope's floor; the solves' own tolerances (4.11 and 4.27) are in its spread.",
+      "The rest-of-season gap (4.5 points) is credited at the slope's floor; the solves' own tolerances (3.82 and 3.78) are in its spread.",
       "The model figure here includes the outcome spread of GW20 to GW38, which is not simulated; only the window's part of it is model error.",
       "One option was chosen by a search or on expected points: each point of rated edge is credited at 0.735 (SE 0.24), the searched class's fit; the given class's is 0.856, and the record cannot tell the two apart.",
       "Horizons of four to six weeks rest on three, two and one origins of the record."
@@ -6401,20 +6401,20 @@
     "a": "Wildcard 1 GW19, free hit held",
     "b": "the plan of record",
     "favours": "b",
-    "p": 0.466621,
-    "pRaw": 0.40435,
+    "p": 0.467857,
+    "pRaw": 0.4049,
     "word": "coin flip",
     "beyondRecord": false,
-    "mean": -1.533,
-    "meanSim": -3.825,
+    "mean": -1.543,
+    "meanSim": -3.836,
     "meanEp": -6.09,
-    "p10": -24.609,
-    "p50": -1.51,
-    "p90": 21.56,
-    "sd": 18.07,
-    "sdSim": 15.885,
-    "sdModel": 8.613,
-    "mcSe": 0.003737,
+    "p10": -24.643,
+    "p50": -1.451,
+    "p90": 21.393,
+    "sd": 18.003,
+    "sdSim": 15.809,
+    "sdModel": 8.614,
+    "mcSe": 0.003734,
     "basis": {
      "n": 10000,
      "weeks": [
@@ -6458,20 +6458,20 @@
     "a": "Wildcard 1 GW19, free hit held",
     "b": "the plan of record",
     "favours": "b",
-    "p": 0.479283,
-    "pRaw": 0.436243,
+    "p": 0.490361,
+    "pRaw": 0.479875,
     "word": "coin flip",
     "beyondRecord": false,
-    "mean": -1.935,
-    "meanSim": -5.215,
-    "meanEp": -7.48,
-    "p10": -49.414,
-    "p50": -1.924,
-    "p90": 45.533,
-    "sd": 37.05,
-    "sdSim": 15.885,
-    "sdModel": 33.471,
-    "mcSe": 0.00171,
+    "mean": -0.913,
+    "meanSim": -1.656,
+    "meanEp": -3.91,
+    "p10": -48.195,
+    "p50": -0.891,
+    "p90": 46.344,
+    "sd": 36.89,
+    "sdSim": 15.809,
+    "sdModel": 33.331,
+    "mcSe": 0.001711,
     "basis": {
      "n": 10000,
      "weeks": [
@@ -6516,7 +6516,7 @@
       "The plan is assumed followed. Injuries, rotation, doubles and blanks beyond today's flags are not seen.",
       "Both paths are scored as fixed line-ups with no re-optimisation as news arrives; the worth of holding the wildcard to react to injuries is not priced.",
       "GW20 to GW38 exist only as solved totals: a normal approximation with the weekly spread of the window, weeks independent, the two paths taken to stay as different as they are to GW19 (cautious: it pulls towards 50%).",
-      "The rest-of-season gap (-1.39 points) is credited at the slope's floor; the solves' own tolerances (4.17 and 4.27) are in its spread.",
+      "The rest-of-season gap (2.18 points) is credited at the slope's floor; the solves' own tolerances (3.87 and 3.78) are in its spread.",
       "The model figure here includes the outcome spread of GW20 to GW38, which is not simulated; only the window's part of it is model error.",
       "One option was chosen by a search or on expected points: each point of rated edge is credited at 0.735 (SE 0.24), the searched class's fit; the given class's is 0.856, and the record cannot tell the two apart.",
       "Horizons of four to six weeks rest on three, two and one origins of the record."
@@ -6539,20 +6539,20 @@
     "a": "no Wildcard 1 before GW20",
     "b": "the plan of record",
     "favours": "b",
-    "p": 0.46397,
-    "pRaw": 0.3653,
+    "p": 0.462858,
+    "pRaw": 0.35925,
     "word": "coin flip",
     "beyondRecord": false,
-    "mean": -2.107,
-    "meanSim": -6.853,
+    "mean": -2.116,
+    "meanSim": -6.864,
     "meanEp": -9.957,
-    "p10": -31.173,
-    "p50": -2.051,
-    "p90": 26.9,
-    "sd": 22.727,
-    "sdSim": 19.505,
+    "p10": -31.103,
+    "p50": -2.111,
+    "p90": 26.834,
+    "sd": 22.666,
+    "sdSim": 19.434,
     "sdModel": 11.665,
-    "mcSe": 0.003615,
+    "mcSe": 0.003612,
     "basis": {
      "n": 10000,
      "weeks": [
@@ -6596,20 +6596,20 @@
     "a": "no Wildcard 1 before GW20",
     "b": "the plan of record",
     "favours": "b",
-    "p": 0.481411,
-    "pRaw": 0.429163,
+    "p": 0.478035,
+    "pRaw": 0.41619,
     "word": "coin flip",
     "beyondRecord": false,
-    "mean": -2.185,
-    "meanSim": -7.123,
-    "meanEp": -10.227,
-    "p10": -61.838,
-    "p50": -2.169,
-    "p90": 57.449,
-    "sd": 46.549,
-    "sdSim": 19.505,
-    "sdModel": 42.265,
-    "mcSe": 0.001671,
+    "mean": -2.558,
+    "meanSim": -8.394,
+    "meanEp": -11.487,
+    "p10": -62.035,
+    "p50": -2.556,
+    "p90": 56.916,
+    "sd": 46.417,
+    "sdSim": 19.434,
+    "sdModel": 42.153,
+    "mcSe": 0.001669,
     "basis": {
      "n": 10000,
      "weeks": [
@@ -6654,7 +6654,7 @@
       "The plan is assumed followed. Injuries, rotation, doubles and blanks beyond today's flags are not seen.",
       "Both paths are scored as fixed line-ups with no re-optimisation as news arrives; the worth of holding the wildcard to react to injuries is not priced.",
       "GW20 to GW38 exist only as solved totals: a normal approximation with the weekly spread of the window, weeks independent, the two paths taken to stay as different as they are to GW19 (cautious: it pulls towards 50%).",
-      "The rest-of-season gap (-0.27 points) is credited at the slope's floor; the solves' own tolerances (5.07 and 4.27) are in its spread.",
+      "The rest-of-season gap (-1.53 points) is credited at the slope's floor; the solves' own tolerances (5.14 and 3.78) are in its spread.",
       "The model figure here includes the outcome spread of GW20 to GW38, which is not simulated; only the window's part of it is model error.",
       "One option was chosen by a search or on expected points: each point of rated edge is credited at 0.735 (SE 0.24), the searched class's fit; the given class's is 0.856, and the record cannot tell the two apart.",
       "Horizons of four to six weeks rest on three, two and one origins of the record."
@@ -6677,20 +6677,20 @@
     "a": "Haaland captain",
     "b": "Silva captain",
     "favours": "b",
-    "p": 0.478458,
-    "pRaw": 0.47645,
+    "p": 0.485104,
+    "pRaw": 0.4834,
     "word": "coin flip",
     "beyondRecord": false,
-    "mean": -0.114,
-    "meanSim": 0.039,
+    "mean": 0.026,
+    "meanSim": 0.179,
     "meanEp": 0.577,
-    "p10": -7.096,
-    "p50": -0.279,
-    "p90": 7.164,
-    "sd": 5.637,
-    "sdSim": 5.123,
+    "p10": -7.057,
+    "p50": -0.199,
+    "p90": 7.473,
+    "sd": 5.782,
+    "sdSim": 5.282,
     "sdModel": 2.351,
-    "mcSe": 0.003799,
+    "mcSe": 0.003847,
     "basis": {
      "n": 10000,
      "weeks": [
@@ -6726,20 +6726,20 @@
     "a": "the plan's 1 move",
     "b": "holding the saved fifteen",
     "favours": "a",
-    "p": 0.614496,
-    "pRaw": 0.676,
+    "p": 0.625324,
+    "pRaw": 0.69,
     "word": "leaning",
     "beyondRecord": false,
-    "mean": 1.353,
-    "meanSim": 1.798,
-    "meanEp": 1.68,
-    "p10": -5.137,
-    "p50": 1.419,
-    "p90": 7.723,
-    "sd": 5.165,
-    "sdSim": 4.583,
+    "mean": 1.493,
+    "meanSim": 1.938,
+    "meanEp": 1.679,
+    "p10": -4.455,
+    "p50": 1.456,
+    "p90": 7.489,
+    "sd": 4.781,
+    "sdSim": 4.145,
     "sdModel": 2.381,
-    "mcSe": 0.00358,
+    "mcSe": 0.003426,
     "basis": {
      "n": 10000,
      "weeks": [
@@ -7419,6 +7419,64 @@
       "beta": 0.661,
       "se": 0.243,
       "h": 1,
+      "beta0": 0.735,
+      "betaSlope": -0.074,
+      "betaFloor": 0.289
+     }
+    }
+   },
+   "c-bb-now": {
+    "ok": true,
+    "game": "classic",
+    "kind": "chip-timing",
+    "a": "Bench Boost now",
+    "b": "the plan of record",
+    "favours": "b",
+    "p": 0.473184,
+    "pRaw": 0.4599,
+    "word": "coin flip",
+    "beyondRecord": false,
+    "mean": -1.038,
+    "meanSim": -1.304,
+    "meanEp": -0.869,
+    "p10": -18.928,
+    "p50": -0.931,
+    "p90": 16.68,
+    "sd": 13.912,
+    "sdSim": 11.876,
+    "sdModel": 7.245,
+    "mcSe": 0.003588,
+    "basis": {
+     "n": 10000,
+     "weeks": [
+      14,
+      15,
+      16,
+      17,
+      18,
+      19
+     ],
+     "seed": 20261201,
+     "differing": 9,
+     "approx": [
+      "bench-weight-0"
+     ],
+     "limits": [
+      "Calibrated on one season so far: seven deadlines, GW6 to GW12. Decisions share players, so the effective sample is about seven weeks.",
+      "The model-error constants were fitted on the same weeks they were tested on; only the one-week test was out of sample.",
+      "Model errors are taken as normal, and each player's persistent error as constant over the horizon, which may overstate long ranges.",
+      "The bench and the vice enter through the simulated substitutions only, not the model-error term.",
+      "The plan is assumed followed. Injuries, rotation, doubles and blanks beyond today's flags are not seen.",
+      "Both paths are scored as fixed line-ups with no re-optimisation as news arrives. The bench this path would boost carries no flag today. A bench held for a later week can lose a player to injury or a ban before then; that risk is not priced, so this leans towards waiting.",
+      "Compared to GW19 only. What each path hands into GW20 (the fifteen, the bank, the free transfers) is not priced, and this choice has no figure for the rest of the season.",
+      "One option was chosen by a search or on expected points: each point of rated edge is credited at 0.735 (SE 0.24), the searched class's fit; the given class's is 0.856, and the record cannot tell the two apart.",
+      "Horizons of four to six weeks rest on three, two and one origins of the record."
+     ],
+     "shrink": {
+      "class": "searched",
+      "beta": 0.735,
+      "se": 0.24,
+      "h": 0,
       "beta0": 0.735,
       "betaSlope": -0.074,
       "betaFloor": 0.289

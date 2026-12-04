@@ -576,6 +576,73 @@ function nowFhVerdict(pf, data, eng) {
   } else ok("E-220: the plan file carries no 'nowFh' (Wildcard 1 now was not built for this data); nothing to check", true, "absent");
 }
 
+/* E-233 (4 Dec 2026): Bench Boost now (timing.bbNow, folded by plan.cjs from free_hit.py's bbFirst), shown beside the plan of
+   record as the best of the gameweek. Its rules: it is absent when the plan of record already plays the bench boost in its
+   first week; it plays the bench boost once, in the first planned week, the free hit once inside the month and the wildcard
+   once in the plan of record's wildcard week; it replays legal under the full rule replay; its total is the sum of its weeks
+   and is the best proven pair of the grid that plays the bench boost in that week; and the horizons table carries it as the
+   candidate "bbnow" with its own first week and totals. One function, so the checks and their mutations run the same code. */
+function bbNowVerdict(pf) {
+  const T = pf.timing, F = T && T.bbNow, PL = pf.plan, H = pf.horizons;
+  if (!F) return null;
+  const out = [], ws = Array.isArray(F.weeks) ? F.weeks : [], first = ws.length ? ws[0].gw : null;
+  const gwOf = (chip, list) => list.filter((w) => w.chip === chip).map((w) => w.gw);
+  const bb = gwOf("bboost", ws), fh = gwOf("freehit", ws), wc = gwOf("wildcard", ws), planWc = gwOf("wildcard", PL.weeks || []), planBb = gwOf("bboost", PL.weeks || []);
+  const mo = (T.freehit && T.freehit.month) || {};
+  out.push({ name: "E-233: 'bbNow' plays the bench boost once, in the first planned week (GW" + first + "), and the plan of record does not",
+    ok: bb.length === 1 && bb[0] === first && F.bbGw === first && planBb.indexOf(first) < 0 && ws.length === (PL.weeks || []).length && ws.every((w, i) => w.gw === PL.weeks[i].gw),
+    detail: "bench boost " + bb.join(",") + " · the plan's " + planBb.join(",") });
+  out.push({ name: "E-233: 'bbNow' plays the free hit once inside " + (mo.name || "the month") + " and the wildcard once, in the plan of record's week",
+    ok: fh.length === 1 && fh[0] === F.fhGw && fh[0] >= mo.start && fh[0] <= mo.stop && wc.length === 1 && planWc.length === 1 && wc[0] === planWc[0] && F.wcGw === wc[0],
+    detail: "free hit " + fh.join(",") + " · wildcard " + wc.join(",") + " against the plan's " + planWc.join(",") });
+  if (ws.length) {
+    const R = checkPlan({ plan: F, freeHit: [], replay: null }, DATA, M), bad = [];
+    R.weeks.forEach((w) => w.checks.filter((c) => !c.ok).forEach((c) => bad.push("GW" + w.gw + " " + c.name + ": " + c.detail)));
+    R.plan.filter((c) => !c.ok && !/^free-hit weeks|replay block/.test(c.name)).forEach((c) => bad.push(c.name + ": " + c.detail));
+    out.push({ name: "E-233: every week of 'bbNow' is legal under the full rule replay (" + ws.length + " weeks)", ok: bad.length === 0, detail: bad.slice(0, 3).join(" | ") });
+    const tot = Math.round(ws.reduce((a, w) => a + (w.epNet || 0), 0) * 100) / 100;
+    out.push({ name: "E-233: the total of 'bbNow' is the sum of its weeks", ok: Math.abs(tot - F.total) < 0.011, detail: "weeks sum " + tot + " · total " + F.total });
+  } else out.push({ name: "E-233: 'bbNow' has weeks to replay", ok: false, detail: "none" });
+  const proven = (x) => typeof x.gap === "number" && x.gap < 0.01 && (x.baseGap == null || (typeof x.baseGap === "number" && x.baseGap < 0.01));
+  const pairs = T.freehit && Array.isArray(T.freehit.pairs) ? T.freehit.pairs.filter((x) => x.ok && x.bbGw === first && proven(x)) : [];
+  const top = pairs.reduce((a, x) => (x.total > a ? x.total : a), -Infinity);
+  out.push({ name: "E-233: 'bbNow' is the best proven pair of the grid with the bench boost in GW" + first + " (" + pairs.length + " such pairs), and its own two proofs are under 1%",
+    ok: pairs.length > 0 && Math.abs(F.total - top) < 1e-6 && typeof F.gap === "number" && F.gap < 0.01 && !!F.proof && F.proof.gap < 0.01 && (!F.baseProof || F.baseProof.gap < 0.01),
+    detail: "best " + top + " · bbNow " + F.total + " · gap " + F.gap });
+  const c = H && Array.isArray(H.candidates) ? H.candidates.find((x) => x.key === "bbnow") : null;
+  const topGw = H && Array.isArray(H.candidates) ? H.candidates.reduce((a, x) => (x.score && x.score.gameweek > a ? x.score.gameweek : a), -Infinity) : null;
+  const bestGw = H && H.best && Array.isArray(H.candidates) ? H.candidates.find((x) => x.key === H.best.gameweek) : null;
+  out.push({ name: "E-233: the horizons table carries it as the candidate 'bbnow' (its own first week and totals), and the best of the gameweek is the highest gameweek score of any candidate",
+    ok: !H || (!!c && c.first && c.first.chip === "bboost" && c.first.gw === first && Math.abs(c.score.season - F.total) < 0.011 && Math.abs(c.score.gameweek - ws[0].epNet) < 0.011 &&
+      JSON.stringify(c.first.in) === JSON.stringify(ws[0].in) && JSON.stringify(c.first.out) === JSON.stringify(ws[0].out) && !!bestGw && Math.abs(bestGw.score.gameweek - topGw) < 1e-6),
+    detail: c ? "candidate " + c.score.gameweek + " / " + c.score.season + " · best of the gameweek " + (bestGw ? bestGw.key + " " + bestGw.score.gameweek : "none") + " · highest " + topGw : "no such candidate" });
+  return out;
+}
+{
+  const bv = bbNowVerdict(PF);
+  if (bv) {
+    bv.forEach((c) => ok(c.name, c.ok, c.detail));
+    const red = (pf) => (bbNowVerdict(pf) || [{ ok: false, name: "absent" }]).filter((c) => !c.ok).map((c) => c.name.slice(0, 60));
+    const m1 = JSON.parse(JSON.stringify(PF)); m1.timing.bbNow.weeks[0].chip = null; const k1 = m1.timing.bbNow.weeks.findIndex((w) => !w.chip && w.gw !== m1.timing.bbNow.weeks[0].gw); m1.timing.bbNow.weeks[k1].chip = "bboost";
+    ok("E-233 mutation: the bench boost moved out of the first week goes red", k1 > 0 && red(m1).length > 0, red(m1).join("; "));
+    const m2 = JSON.parse(JSON.stringify(PF)); m2.timing.bbNow.total += 2;
+    ok("E-233 mutation: a total that is not the sum of the weeks goes red", red(m2).length > 0, red(m2).join("; "));
+    const m3 = JSON.parse(JSON.stringify(PF)); m3.timing.freehit.pairs.push(Object.assign({}, m3.timing.freehit.pairs.find((x) => x.ok && x.bbGw === PF.timing.bbNow.bbGw), { total: PF.timing.bbNow.total + 1 }));
+    ok("E-233 mutation: a better pair with the bench boost in that week goes red", red(m3).length > 0, red(m3).join("; "));
+    const m4 = JSON.parse(JSON.stringify(PF)); m4.timing.bbNow.weeks[0].squad[0] = (PF.timing.bbNow.weeks[0].out || [])[0] || m4.timing.bbNow.weeks[0].squad[0] + 100000;
+    ok("E-233 mutation: a first week that fields the player it sold goes red", red(m4).length > 0, red(m4).join("; "));
+    const m5 = JSON.parse(JSON.stringify(PF)); if (m5.horizons) { const c5 = m5.horizons.candidates.find((x) => x.key === "bbnow"); if (c5) c5.score.gameweek -= 5; }
+    ok("E-233 mutation: a 'bbnow' candidate scored off its own first week goes red", !PF.horizons || red(m5).length > 0, red(m5).join("; "));
+    const m6 = JSON.parse(JSON.stringify(PF)); m6.plan.weeks[0].chip = "bboost";
+    ok("E-233 mutation: 'bbNow' kept beside a plan that already plays the bench boost that week goes red", red(m6).length > 0, red(m6).join("; "));
+    const m7 = JSON.parse(JSON.stringify(PF)); m7.timing.bbNow.proof.gap = 0.02; m7.timing.bbNow.gap = 0.02;
+    ok("E-233 mutation: a 'bbNow' whose own re-solve is not proven goes red", red(m7).length > 0, red(m7).join("; "));
+  } else {
+    const first = PF.plan.weeks[0], bbFirstPairs = PF.timing && PF.timing.freehit && Array.isArray(PF.timing.freehit.pairs) ? PF.timing.freehit.pairs.filter((x) => x.ok && x.bbGw === first.gw) : [];
+    ok("E-233: the plan file carries no 'bbNow' (the plan plays the bench boost in its first week, or no pair with it there was built); nothing to check", true, first.chip === "bboost" ? "the plan's own" : bbFirstPairs.length + " such pairs in the grid");
+  }
+}
+
 /* the Draft roster (C5), a separate game: nothing here touches a Classic number */
 if (PF.draft && PF.draft.ok) {
   const dr = PF.draft, r0 = new Set(M.draftRoster().map((p) => p.id)), pool = new Set(M.waiverPool().map((p) => p.id)), c = { 1: 0, 2: 0, 3: 0, 4: 0 };

@@ -683,6 +683,125 @@ async function main() {
       if (rctx) { await rctx.close(); rctx = null; }
     }
 
+    // 4 Dec 2026 · no table cell is cut off at 390 or 360: the horizons table's first column ("December (GW13–18)", "Season,
+    // to GW38") was clipped with an ellipsis at 390. Every cell of plan-horizons, plan-wcnow-table and df-horizons is measured:
+    // its content fits its box (scrollWidth ≤ clientWidth) and no cell is set to end in an ellipsis while its text overflows.
+    // Self-test: a deliberately clipped cell planted in the same table must be caught, or the detector is not trusted.
+    {
+      const clipProbe = function (tids) {
+        const out = { tables: {}, bad: [] };
+        tids.forEach(function (tid) {
+          const root = document.querySelector('[data-testid="' + tid + '"]');
+          if (!root) { out.tables[tid] = -1; return; }
+          const cells = root.querySelectorAll(".row > *");
+          out.tables[tid] = cells.length;
+          Array.prototype.forEach.call(cells, function (c) {
+            const cs = getComputedStyle(c), txt = (c.innerText || "").replace(/\s+/g, " ").trim();
+            const over = c.scrollWidth > c.clientWidth + 0.5;
+            const ell = cs.textOverflow === "ellipsis" && cs.overflowX !== "visible" && c.scrollWidth > c.clientWidth;
+            if (over || ell) out.bad.push(window.innerWidth + "px " + tid + " «" + txt.slice(0, 40) + "» " + c.scrollWidth + ">" + c.clientWidth + (ell ? " (ellipsis)" : ""));
+          });
+        });
+        return out;
+      };
+      const plant = function (tid) {
+        const root = document.querySelector('[data-testid="' + tid + '"]'), row = root ? root.querySelector(".row") : null;
+        if (!row) return false;
+        const sp = document.createElement("span"); sp.className = "nm"; sp.setAttribute("data-planted", "1");
+        sp.style.cssText = "display:block;width:40px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap";
+        sp.textContent = "A label far too long for its column";
+        row.appendChild(sp); return true;
+      };
+      const unplant = function () { Array.prototype.forEach.call(document.querySelectorAll("[data-planted]"), function (e) { e.remove(); }); };
+      let cctx = null;
+      const clipPage = async function (tab, open, reveals) {
+        if (cctx) { await cctx.close(); cctx = null; }
+        cctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+        const cp = await cctx.newPage(); watch(cp);
+        await H.open(cp, { html: html, mode: "full", now: NOW, ui: { mode: "full", tab: tab, open: open, reveals: reveals } });
+        await cp.waitForTimeout(200);
+        return cp;
+      };
+      const found = [], counts = [];
+      let selfTest = null, selfNote = "";
+      const cases = [["plan", { "plan-solved": true }, { "pl-horizons": true }, ["plan-horizons", "plan-wcnow-table"]],
+        ["draft", { "df-assault": true }, { "df-assault-horizons": true }, ["df-horizons"]]];
+      for (const c of cases) {
+        const cp = await clipPage(c[0], c[1], c[2]);
+        for (const w of [390, 360]) {
+          await cp.setViewportSize({ width: w, height: 844 });
+          await cp.waitForTimeout(120);
+          const m = await cp.evaluate(clipProbe, c[3]);
+          Object.keys(m.tables).forEach(function (t) { counts.push(w + "px " + t + " " + m.tables[t] + " cells"); });
+          m.bad.forEach(function (b) { found.push(b); });
+          if (selfTest === null && c[0] === "plan" && w === 390) {
+            const planted = await cp.evaluate(plant, "plan-horizons");
+            const mp = await cp.evaluate(clipProbe, ["plan-horizons"]);
+            await cp.evaluate(unplant);
+            selfTest = planted && mp.bad.some(function (b) { return /A label far too long/i.test(b); });
+            if (!selfTest) selfNote = "planted " + planted + ", found " + JSON.stringify(mp.bad).slice(0, 200);
+          }
+        }
+      }
+      if (cctx) { await cctx.close(); cctx = null; }
+      // plan-horizons must have been measured (it is the table the defect was found in)
+      const measured = counts.some(function (s) { return /^390px plan-horizons [1-9]/.test(s); }) && counts.some(function (s) { return /^360px plan-horizons [1-9]/.test(s); });
+      H.assert("no-cell-of-the-horizons-and-wildcard-tables-is-clipped-at-390-or-360", measured && found.length === 0,
+        (found.length ? found.slice(0, 6).join("; ") : counts.join(", ")) + (measured ? "" : " · plan-horizons was not measured"));
+      H.assert("clip-detector-self-test-a-planted-ellipsis-cell-is-caught", selfTest === true, "planted cell caught: " + selfTest + (selfNote ? " · " + selfNote : ""));
+    }
+
+    // 4 Dec 2026 · Export inside the claude.ai viewer. A stand-in for the viewer (window.claude.use("downloads")) records every
+    // save; anchor clicks and the clipboard are counted, so the saved data is compared with what Copy writes. Outside a viewer the
+    // old path runs (one anchor click, no save); in it the anchor is never clicked and save is called once per tap.
+    {
+      const viewerStub = function (cfg) {
+        window.__SAVES__ = []; window.__ANCHORS__ = 0; window.__CLIP__ = null;
+        const ac = HTMLAnchorElement.prototype.click;
+        HTMLAnchorElement.prototype.click = function () { window.__ANCHORS__++; if (!cfg.keepAnchor) return; return ac.call(this); };
+        try { Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: function (t) { window.__CLIP__ = t; return Promise.resolve(); } } }); } catch (e) { /* none */ }
+        if (cfg.viewer) window.claude = { use: async function (n) {
+          if (n !== "downloads" || cfg.none) return null;
+          return { save: async function (o) { window.__SAVES__.push(o); if (cfg.reject) { const e = { code: cfg.reject, message: "stub" }; throw e; } return { status: "saved" }; } };
+        } };
+      };
+      let ectx = null;
+      const exportCase = async function (cfg) {
+        if (ectx) { await ectx.close(); ectx = null; }
+        ectx = await browser.newContext({ viewport: { width: 390, height: 844 }, acceptDownloads: false });
+        const ep = await ectx.newPage(); watch(ep);
+        await ep.addInitScript(viewerStub, cfg);
+        await H.open(ep, { html: html, mode: "full", now: NOW, ui: { mode: "full", tab: "lab", open: { "lab-export": true }, reveals: {} } });
+        await ep.waitForTimeout(300);
+        const btn = await ep.$('[data-testid="export-download"]');
+        let clip = null;
+        if (btn) {
+          await ep.click('[data-testid="export-download"]'); await ep.waitForTimeout(400);
+          if (await ep.$('[data-testid="export-copy"]')) { await ep.click('[data-testid="export-copy"]'); await ep.waitForTimeout(200); clip = await ep.evaluate(function () { return window.__CLIP__; }); }
+        }
+        const r = await ep.evaluate(function () { const t = function (id) { const n = document.querySelector('[data-testid="' + id + '"]'); return n ? n.innerText.trim() : ""; };
+          return { saves: window.__SAVES__, anchors: window.__ANCHORS__, status: t("export-status"), none: t("export-unavailable") }; });
+        r.button = !!btn; r.clip = clip;
+        return r;
+      };
+      const FILE = "mc_state_gw" + LIVE.next_event + ".json";
+      const sv = await exportCase({ viewer: true }), dc = await exportCase({ viewer: true, reject: "declined" }), un = await exportCase({ viewer: true, reject: "unavailable" });
+      const nn = await exportCase({ viewer: true, none: true }), pl = await exportCase({ viewer: false });
+      if (ectx) { await ectx.close(); ectx = null; }
+      const oneSave = function (r) { return r.button && r.saves.length === 1 && r.saves[0].filename === FILE && typeof r.saves[0].data === "string" && r.saves[0].data === r.clip && (function () { try { return !!JSON.parse(r.saves[0].data); } catch (e) { return false; } })() && r.anchors === 0; };
+      H.assert("export-in-the-viewer-calls-save-once-with-the-file-name-and-the-exact-json-and-never-clicks-an-anchor",
+        oneSave(sv) && oneSave(dc) && oneSave(un),
+        "saved " + JSON.stringify({ n: sv.saves.length, f: sv.saves[0] && sv.saves[0].filename, same: !!sv.saves[0] && sv.saves[0].data === sv.clip, anchors: sv.anchors }) + " · declined " + dc.saves.length + "/" + dc.anchors + " · unavailable " + un.saves.length + "/" + un.anchors);
+      H.assert("export-in-the-viewer-says-saved-says-not-saved-quietly-on-decline-and-names-Copy-on-any-other-refusal",
+        sv.status === "Saved as " + FILE + "." && dc.status === "Not saved." && /could not be saved in this view\. Use Copy instead\.$/.test(un.status),
+        "«" + sv.status + "» «" + dc.status + "» «" + un.status + "»");
+      H.assert("export-in-a-viewer-without-the-capability-offers-no-button-and-one-line-names-Copy",
+        !nn.button && nn.none === "Saving a file is not available in this view. Use Copy instead." && nn.saves.length === 0 && nn.anchors === 0, JSON.stringify(nn).slice(0, 200));
+      // the old path, and the mutation it is: without window.claude the anchor download runs (one click, no save), so the zero above is the viewer's
+      H.assert("export-outside-the-viewer-keeps-the-anchor-download-in-the-tap's-own-tick",
+        pl.button && pl.anchors === 1 && pl.saves.length === 0 && pl.status === "" && pl.none === "", JSON.stringify({ anchors: pl.anchors, saves: pl.saves.length, status: pl.status }));
+    }
+
     // v110 D0 · the strip rule of CLAUDE.md Part G (27 Sep 2026), at 360, 390 and 430, by element walk.
     {
       const readings = [], breaches = [];

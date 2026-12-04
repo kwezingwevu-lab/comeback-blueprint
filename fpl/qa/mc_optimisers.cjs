@@ -649,4 +649,72 @@ ok("a settled block whose sign-now part has lines is rebuilt from this one (" + 
     !fx || (P[fx.out].p === P[fx.inn].p && fx.saves + 1e-9 >= st.need && w0.squad.indexOf(fx.inn) < 0 && clubOver(sq.map((p) => (p.id === fx.out ? P[fx.inn] : p))).length === 0), "");
 }
 
+/* ---------------------------------------------------------------- the Draft sheet as text for a reply (E-232, E-233)
+   A reply once read the sheet's `gain` (to the re-draft) as the coming gameweek and `gainWeek` as the horizon. The rule:
+   pipeline/sheet_text.cjs prints every figure under a label naming the gameweeks it covers, and each labelled number is
+   the engine's own for those gameweeks, on the roster the sheet measures that line on: after the run each line on the
+   roster the lines above leave; before it a first choice on the roster the first choices above leave and a backup on
+   the roster as it is. Checked on the block's own sheet, on a planted sign-now line, and on a planted claims sheet (two
+   first choices, the second measured after the first, and a backup), by recomputing the figures from the roster. A copy of
+   the tool with the two columns crossed is caught in both phases, a second first choice measured on today's roster is
+   caught where the two interact, and no land figure is printed. */
+{
+  const STP = path.join(ROOT, "pipeline", "sheet_text.cjs"), ST = require(STP), roster0 = M.draftRoster();
+  const wkOf = (sq, g) => (M.bestXI(sq, g) || { tot: 0 }).tot, swap = (sq, add, drop) => sq.map((q) => (q.id === drop ? P[add] : q));
+  // a line's figures from the engine: the week it first counts, from that week to the re-draft, and to the month's end, on the roster before it
+  const truth = (sq, l, g) => { const t = swap(sq, l.add, l.drop), mEnd = ST.monthEnd(MC, g, dEnd), val = (x, to) => M.squadValue(x, g, to, false);
+    return { week: wkOf(t, g) - wkOf(sq, g), end: val(t, dEnd) - val(sq, dEnd), month: mEnd === null ? null : val(t, mEnd) - val(sq, mEnd), mEnd }; };
+  const num = (text, label) => { const k = text.indexOf(" \u00b7 " + label + " "); if (k < 0) return null; const m = /^([+\u2212])(\d+\.\d\d)/.exec(text.slice(k + label.length + 4)); return m ? (m[1] === "+" ? 1 : -1) * Number(m[2]) : null; };
+  const near = (x, y) => x !== null && Math.abs(x - y) < 0.0051;
+  const verdict = (tool, pre, sq0) => {   // every row of the printed sheet against the engine, each on the roster the sheet measures it on
+    const T = tool.sheetText(pre, MC, ENG); if (!T.ok) return { ok: false, why: T.why, n: 0, bad: [] };
+    let sq = sq0.slice(); const bad = [];
+    T.rows.forEach((r) => {
+      const g = r.gw, base = r.part === "claim" && r.kind === "backup" ? sq0 : sq, tr = truth(base, r, g);
+      const w = num(r.text, "gain in GW" + g), e = num(r.text, g === dEnd ? "gain to the re-draft, GW" + dEnd + " alone" : "gain GW" + g + " to GW" + dEnd);
+      const hasM = r.figures.some((f) => f.field === "gainMonth"), mo = hasM ? num(r.text, "gain in the FPL month, GW" + g + (tr.mEnd > g ? " to GW" + tr.mEnd : " alone")) : null;
+      if (!(near(w, tr.week) && near(e, tr.end) && (!hasM || (tr.mEnd !== null && tr.mEnd !== dEnd && near(mo, tr.month)))))
+        bad.push(r.text + " | engine: week " + f2(tr.week) + " · to GW" + dEnd + " " + f2(tr.end) + (hasM ? " · month " + (tr.month === null ? "?" : f2(tr.month)) : ""));
+      if (!(r.part === "claim" && r.kind === "backup")) sq = swap(sq, r.add, r.drop);
+    });
+    return { ok: bad.length === 0, n: T.rows.length, bad, lines: T.lines, rows: T.rows };
+  };
+  const line = (sq, add, drop, g, extra) => { const tr = truth(sq, { add, drop }, g); return Object.assign({ add, drop, gainWeek: tr.week, gain: tr.end }, tr.month !== null ? { gainMonth: tr.month } : {}, extra || {}); };
+  const pool = M.waiverPool().filter((q) => q.st === "a" && !roster0.some((r) => r.id === q.id));
+  // the best like-for-like swap whose week and horizon figures differ, so a crossed copy cannot pass by luck
+  const bestOn = (sq, skipAdd, skipDrop, pos) => { let b = null; sq.forEach((d) => pool.forEach((x) => { if (x.p !== d.p || (pos && d.p !== pos) || skipAdd.indexOf(x.id) >= 0 || skipDrop.indexOf(d.id) >= 0 || !roster0.some((r) => r.id === d.id)) return;
+      const tr = truth(sq, { add: x.id, drop: d.id }, next); if (Math.abs(tr.week - tr.end) > 0.05 && (!b || tr.end > b.tr.end)) b = { add: x.id, drop: d.id, tr }; })); return b; };
+  const one = bestOn(roster0, [], [], null);
+  const planted = one ? { claims: { phase: "free", checked: { agents: pool.length, pairs: 0 }, now: [line(roster0, one.add, one.drop, next)], next: null } } : null;
+  // the planted claims sheet: a first choice, a second first choice in the same position measured after it, and a backup for the first
+  const rf = one ? swap(roster0, one.add, one.drop) : null, two = one ? bestOn(rf, [one.add], [one.drop], P[one.add].p) : null;
+  const bk = one ? pool.filter((x) => x.p === P[one.add].p && x.id !== one.add && (!two || x.id !== two.add))[0] : null;
+  const claimsPre = (secondBase) => (one && two && bk ? { claims: { phase: "claims", land: { [one.add]: 1, [two.add]: 0.004 }, sheet: [
+    line(roster0, one.add, one.drop, next, { kind: "first" }), line(secondBase, two.add, two.drop, next, { kind: "first" }), line(roster0, bk.id, one.drop, next, { kind: "backup", of: one.add })] } } : null);
+  const cp = claimsPre(rf), onToday = one && two ? truth(roster0, two, next) : null;
+  const interacts = !!onToday && (Math.abs(onToday.week - two.tr.week) > 0.0051 || Math.abs(onToday.end - two.tr.end) > 0.0051);
+  const live = verdict(ST, PRE, roster0), pl = planted ? verdict(ST, planted, roster0) : { ok: false, n: 0, bad: ["no like-for-like swap whose two figures differ"] };
+  const cl = cp ? verdict(ST, cp, roster0) : { ok: false, n: 0, bad: ["no second first choice or backup could be planted"] };
+  const clText = cp ? ST.sheetText(cp, MC, ENG).lines.join("\n") : "";
+  const junk = [null, 1, "x", [], {}, { claims: 3 }, { claims: { phase: "free", now: [null, 7, { add: "a" }] } }, { claims: { phase: "claims", sheet: "no" } }].map((j) => { try { const t = ST.sheetText(j, MC, ENG); return t && Array.isArray(t.rows) && Array.isArray(t.lines); } catch (e) { return false; } });
+  ok("E-233 the Draft sheet as text labels every figure with its gameweeks, and each labelled number is the engine's own on the roster the sheet measures it on (the block's sheet: " + live.n + " lines; a planted sign-now line, " +
+    (one ? who(P[one.add]) + " for " + who(P[one.drop]) + ", GW" + next + " " + f2(one.tr.week) + " against " + f2(one.tr.end) + " to GW" + dEnd : "none") + "; a planted claims sheet of " + cl.n + " lines); junk in never throws",
+    live.ok && pl.ok && pl.n === 1 && cl.ok && cl.n === 3 && junk.every(Boolean) && /never a Classic figure/.test((live.lines || [""])[0]), (live.bad || []).concat(pl.bad || [], cl.bad || []).slice(0, 2).join(" || ") + (live.why ? " " + live.why : ""));
+  ok("E-233 before the run the text says how each line is measured, prints no chance of landing (the planted odds are 100% and 0%) and points to the app's Lands column; the next run's time is in South African time",
+    /first choice is measured on the roster the first choices above it leave; a backup on the roster as it is/.test(clText) && !/\d\s?%/.test(clText) && /Lands column/.test(clText) && !/lands \d|chance it lands/.test(clText) &&
+      ST.sast("2026-12-11T13:30:00Z") === "Fri 11 Dec 15:30 SAST" && ST.sast("junk") === null && (!(PRE.claims.next && PRE.claims.next.wv) || live.lines.join(" ").indexOf(ST.sast(PRE.claims.next.wv)) >= 0), clText.slice(0, 200));
+  // a second first choice measured on today's roster, not on the roster the first one leaves, is caught wherever the two interact
+  const wrongBase = cp && interacts ? verdict(ST, claimsPre(roster0), roster0).ok : null;
+  ok("E-233 a second first choice measured on today's roster is caught where the two interact (" + (two ? who(P[two.add]) + " for " + who(P[two.drop]) + ": GW" + next + " " + f2(two.tr.week) + " after the first, " + (onToday ? f2(onToday.week) : "?") + " on today's roster; to GW" + dEnd + " " + f2(two.tr.end) + " against " + (onToday ? f2(onToday.end) : "?") : "no second line") + ")",
+    wrongBase === false || (wrongBase === null && !!cp && !interacts), interacts ? String(wrongBase) : "the planted pair does not interact on this block, so the rule rests on the first check");
+  const crossedOn = (pre) => { let v = null;
+    try { const src = fs.readFileSync(STP, "utf8"), from1 = 'field: "gainWeek", value: l.gainWeek });', from2 = 'field: "gain", value: l.gain });';
+      if (src.split(from1).length !== 2 || src.split(from2).length !== 2) throw new Error("anchor");
+      const f = path.join(require("os").tmpdir(), "sheet_text_crossed_" + process.pid + ".cjs");
+      fs.writeFileSync(f, src.split(from1).join('field: "gainWeek", value: l.gain });').split(from2).join('field: "gain", value: l.gainWeek });').split('path.join(__dirname, "..")').join(JSON.stringify(ROOT)));
+      delete require.cache[f]; v = pre ? verdict(require(f), pre, roster0).ok : null; fs.unlinkSync(f); } catch (e) { v = null; }
+    return v; };
+  ok("E-233 mutation: a copy of the tool with the gameweek and horizon columns crossed is caught after the run and before it", crossedOn(planted) === false && crossedOn(cp) === false, crossedOn(planted) + " " + crossedOn(cp));
+}
+
 finish();

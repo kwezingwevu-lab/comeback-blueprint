@@ -304,6 +304,11 @@ rank = lambda r: (r["total"], r["month"], -r["gw"], r["base"] == BASE)   # ties:
 best = max(ok, key=rank)
 mbest = max(ok, key=lambda r: (r["month"], r["total"], -r["gw"], r["base"] == BASE))
 per_week = [max([r for r in ok if r["gw"] == g], key=rank) for g in cands_gw]
+# E-233 (4 Dec 2026): the best pair that plays the bench boost in the plan's first week keeps its weeks. The grid already
+# solves it; only its total was written, so the app could price "Bench Boost now" but not show its moves, its week-by-week
+# elevens or how sure it is against the plan of record. Nothing is solved again for it and the choice above is untouched.
+_bf = [r for r in ok if r["bbGw"] == W[0]]
+bb_first = max(_bf, key=rank) if _bf else None
 # E-223 (30 Nov 2026, found by the dry run): the base total is the base plan's own total, which plan.cjs checks it
 # against within 0.005. A solve.classic total rounds the unrounded sum; the sum of the rounded weeks can differ by 0.01
 # (468.32 against 468.33), and the Wildcard-1-now fold was then left out. latest_wildcard.py's total is that sum already.
@@ -328,7 +333,10 @@ out = {"ok": True, "constructed": True, "baseKey": BASE, "wcGw": wc_gw, "month":
                  else {"gw": r["gw"], "base": r["base"], "pin": r.get("pin"), "ok": False, "why": r["why"][:300]} for r in results]
                 + [{"gw": None, "base": b["key"], "pin": b["pin"], "ok": False, "why": b["why"][:300]} for b in bad_bases],
        "pairsComplete": not failed, "pinned": bool(pins), "pinSkip": pin_skip, "pairsDistinct": distinct,
-       "monthBest": mbest["gw"], "monthBestBb": mbest["bbGw"], "bbInMonth": bb_in_month, "note": note}
+       "monthBest": mbest["gw"], "monthBestBb": mbest["bbGw"], "bbInMonth": bb_in_month, "note": note,
+       "bbFirst": None if bb_first is None else {"ok": True, "constructed": True, "from": bb_first["base"], "fhGw": bb_first["gw"], "wcGw": wc_gw, "total": bb_first["total"],
+                   "month": bb_first["month"], "bbGw": bb_first["bbGw"], "pin": bb_first["pin"], "proof": bb_first["proof"], "baseProof": bb_first["baseProof"],
+                   "baseWeeks": bb_first["baseWeeks"], "weeks": bb_first["weeks"]}}
 # read-modify-write, hash-checked again just before writing (another solve may have written the file in the meantime)
 T = json.load(open(path))
 if T.get("hash") != solve.IN.get("hash"):

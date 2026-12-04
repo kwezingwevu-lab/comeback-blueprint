@@ -96,7 +96,7 @@ function certaintyRows(pre, ctx, base, skipped) {
       try { const M = ctx.E.create(ctx.DATA), b = M.bestXI(M.classicSquad().squad, g); hold = b ? { xi: b.xi.map((p) => p.id), bench: b.bench.map((p) => p.id), gk: b.benchGk ? b.benchGk.id : null, c: b.cap.id, v: b.vice.id, tc: false, hits: 0 } : null; } catch (err) { hold = null; }
       const a = sideOf(w); if (!a || !hold) { skipped.push(id + " (the sides could not be rebuilt)"); return; }
       row({ type: "sides", weeks: { [g]: { a, b: hold } } }, "Classic GW" + g + ": the plan's moves outscore holding the saved fifteen (after hits; equal counts half)", g); return; }
-    if ((m = /^c-wc-(now|nowfh|latest|never)$/.exec(id))) { const path_ = { now: "now", nowfh: "nowFh", latest: "latest", never: "never" }[m[1]], T = PLAN && PLAN.timing && PLAN.timing[path_];
+    if ((m = /^c-wc-(now|nowfh|latest|never)$/.exec(id) || /^c-(bb-now)$/.exec(id))) { const path_ = { now: "now", nowfh: "nowFh", latest: "latest", never: "never", "bb-now": "bbNow" }[m[1]], T = PLAN && PLAN.timing && PLAN.timing[path_];
       const aw = (T && T.weeks) || [], bw = (PLAN && PLAN.plan && PLAN.plan.weeks) || [], spec = {};
       weeks.forEach((g) => { const a = sideOf(aw.find((x) => x.gw === g)), b = sideOf(bw.find((x) => x.gw === g)); if (a && b) spec[g] = { a, b }; });
       if (!weeks.length || Object.keys(spec).length !== weeks.length) { skipped.push(id + " (a week of either path is missing)"); return; }

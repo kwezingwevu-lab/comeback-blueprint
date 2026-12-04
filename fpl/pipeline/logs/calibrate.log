@@ -1,4 +1,4 @@
-backtest GW3,4,5,6,7,8,9,10,11,12,13 in 0.7s · points given a start: ρ 0.167 v naive 0.065 (n 2420) · minutes Brier 0.146 v naive 0.174 (n 4750) · team goals log-lik -323.4 v naive -326.6 (n 110)
+backtest GW3,4,5,6,7,8,9,10,11,12,13 in 0.5s · points given a start: ρ 0.167 v naive 0.065 (n 2420) · minutes Brier 0.146 v naive 0.174 (n 4750) · team goals log-lik -323.4 v naive -326.6 (n 110)
   pos 1: n 220 pred 3.31 act 3.58 ratio 1.081 [0.991, 1.178] ρ 0.134 v 0.067 MAE 2.20 v 2.45 → factor 1
   pos 2: n 919 pred 3.38 act 3.56 ratio 1.054 [1.003, 1.102] ρ 0.192 v 0.087 MAE 2.45 v 2.78 → factor 1.027
   pos 3: n 1059 pred 3.22 act 3.59 ratio 1.116 [1.070, 1.162] ρ 0.151 v -0.009 MAE 2.04 v 2.79 → factor 1.058

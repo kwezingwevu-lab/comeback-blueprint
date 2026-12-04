@@ -1,1 +1,1 @@
-gameweek: Optimization terminated successfully. (HiGHS Status 7: Optimal) · 17.1 s · gap 0.004992660773176126 · GW14 73.02 · December (GW13-18) 324.50 · to GW19 391.58 · written to /home/user/comeback-blueprint/fpl/data/solver_horizons.json
+gameweek: Optimization terminated successfully. (HiGHS Status 7: Optimal) · 16.1 s · gap 0.004992660773176126 · GW14 73.02 · December (GW13-18) 324.50 · to GW19 391.58 · written to /tmp/claude-0/-home-user-comeback-blueprint/8f4af8d8-1eb6-54a0-8ea3-bc1fd9937384/scratchpad/v44/fpl/data/solver_horizons.json
