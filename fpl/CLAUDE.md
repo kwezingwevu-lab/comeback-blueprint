@@ -571,6 +571,14 @@ point: a rule in a prompt that no function names is a rule nobody applies.
   league it is event 21, so the horizon is GW20 — read, not assumed (§7.12).
 - **Rivals' elevens** publish at the deadline.
 
+## N2c. The drawn views (4 Dec 2026, E-235)
+
+The pitch (`pitch-classic`, `pitch-draft`), the season runway (`plan-runway`) and the certainty bars (`sure-bar`) draw only what
+the app already prints, with the same rounding and the same armband rule, so a picture never disagrees with the words beside it.
+Names are read whole (wrapped, never cut off), a bar beside others says its scale, dimming dims marks and never labels, motion is
+optional and absent under reduced motion, and Classic and Draft are never drawn on one picture (N3). A new drawn view follows the
+same rules and carries a components rule and a smoke check, each with a mutation.
+
 ## N2b. The as-is eleven, every week (the manager's standing rule of 31 Oct 2026)
 
 Every gameweek reply, and the app, carry an **as-is, no-transfer** starting eleven and bench for **both** games, beside the

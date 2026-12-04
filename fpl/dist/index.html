@@ -32692,14 +32692,14 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
 .sec-h{background-image:linear-gradient(180deg,var(--bg3),var(--bg2))}
 .pv{margin:2px 0}
 .pv-cap{font-size:11px;line-height:1.4;color:var(--dim);margin-bottom:4px;overflow-wrap:anywhere}
-.pv-3d{position:relative;height:268px;margin-top:-26px;perspective:720px}
-.pv-plane{position:absolute;left:0;top:0;width:100%;height:268px;transform-origin:50% 100%;transform:rotateX(20deg)}
-.pv-over{position:absolute;left:0;top:0;width:100%;height:268px}
+.pv-3d{position:relative;height:288px;margin-top:-26px;perspective:720px}
+.pv-plane{position:absolute;left:0;top:0;width:100%;height:288px;transform-origin:50% 100%;transform:rotateX(20deg)}
+.pv-over{position:absolute;left:0;top:0;width:100%;height:288px;container-type:inline-size}
 .pv-field{position:absolute;left:0;top:0;width:100%;height:100%;display:block}
 .pv-g{fill:var(--grn2);fill-opacity:.5}
 .pv-s{fill:var(--grn2);fill-opacity:.3}
 .pv-l{fill:none;stroke:var(--text);stroke-opacity:.4;stroke-width:1;vector-effect:non-scaling-stroke}
-.pv-p{position:absolute;width:56px;display:flex;flex-direction:column;align-items:center;gap:2px;transform:translate(-50%,-100%)}
+.pv-p{position:absolute;width:60px;display:flex;flex-direction:column;align-items:center;gap:1px;transform:translate(-50%,-100%)}
 .pv-pb{position:static;transform:none}
 .pv-sh{position:relative;flex:none;width:24px;height:24px;border-radius:50%;background:var(--bg3);border:2px solid var(--blu);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;line-height:1;color:var(--text)}
 .pv-p[data-flag="amb"] .pv-sh{border-color:var(--amb)}
@@ -32710,15 +32710,15 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
 .pv-f{left:-10px}
 .pv-f-amb{color:var(--amb);border-color:var(--amb)}
 .pv-f-pnk{color:var(--pnk);border-color:var(--pnk)}
-.pv-n{display:block;width:56px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center;font-size:11px;line-height:1.35;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:5px;padding:0 3px}
+.pv-n{display:block;width:auto;max-width:100%;white-space:normal;overflow-wrap:break-word;hyphens:manual;text-align:center;font-size:11px;line-height:1.1;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:5px;padding:1px 3px}
 .pv-bn{display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px 10px;margin-top:10px;padding-top:8px;border-top:1px solid var(--line)}
 .pv-bl{align-self:center;font-size:11px;color:var(--mute);text-transform:uppercase;letter-spacing:.05em}
 .rw{margin:0 0 8px}
 .rw-top{display:flex;align-items:center;gap:12px;margin-bottom:6px}
 .rw-now{flex:1 1 auto;min-width:0;min-height:18px;font-size:12px;line-height:1.4;color:var(--text);overflow-wrap:anywhere}
-.rw-svg{display:block;max-width:100%;height:auto}
+.rw-svg{display:block;max-width:100%;height:auto;margin:0 auto}
 .rw-base{stroke:var(--line);stroke-width:1}
-.rw-f{fill-opacity:.62}.rw-t{fill-opacity:.95}.rw-s{fill-opacity:.38}
+.rw-f{fill-opacity:.7}.rw-t{fill-opacity:.95}.rw-s{fill-opacity:.38}
 .rw-c-no .rw-f,.rw-c-no .rw-t,.rw-c-no .rw-s{fill:var(--blu)}
 .rw-c-WC .rw-f,.rw-c-WC .rw-t,.rw-c-WC .rw-s{fill:var(--pur)}
 .rw-c-FH .rw-f,.rw-c-FH .rw-t,.rw-c-FH .rw-s{fill:var(--amb)}
@@ -32726,14 +32726,16 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
 .rw-c-TC .rw-f,.rw-c-TC .rw-t,.rw-c-TC .rw-s{fill:var(--grn)}
 .rw-first .rw-f{stroke:var(--grn);stroke-width:1.5}
 .rw-on .rw-f{stroke:var(--text);stroke-width:2}
-.rw-off{opacity:.45}
+.rw-off .rw-f,.rw-off .rw-t,.rw-off .rw-s{opacity:.45}
 .rw-gw{font-size:11px;fill:var(--dim);text-anchor:middle}
 .rw-ch{font-size:11px;font-weight:700;fill:var(--text);text-anchor:middle}
-@media (prefers-reduced-motion: reduce){ .rw-play,.rw-now{display:none} .rw-off{opacity:1} }
+@media (prefers-reduced-motion: reduce){ .rw-play,.rw-now{display:none} .rw-off .rw-f,.rw-off .rw-t,.rw-off .rw-s{opacity:1} }
 .sb{display:block;margin:-3px 0 6px 10px;max-width:100%;height:auto}
-.sb-f{fill:var(--grn);fill-opacity:.3}.sb-o{fill:var(--pnk);fill-opacity:.22}
-.sb-n{fill:var(--line);fill-opacity:.7}.sb-band{fill:var(--mute);fill-opacity:.3}
-.sb-r{fill:var(--text);fill-opacity:.55}.sb-z{stroke:var(--text);stroke-width:1}
+.sb-f{fill:var(--grn);fill-opacity:.16}.sb-o{fill:var(--pnk);fill-opacity:.13}
+.sb-n{fill:var(--line);fill-opacity:.9}.sb-band{fill:var(--mute);fill-opacity:.35}
+.sb-r{fill:var(--text);fill-opacity:.3}.sb-z{stroke:var(--text);stroke-width:1.5}
+.sb-rr{fill:var(--grn);fill-opacity:.9}.sb-rl{fill:var(--pnk);fill-opacity:.8}.sb-coin .sb-r{fill-opacity:.6}
+.sb-l{font-size:11px;fill:var(--dim)}
 .sb-m{fill:var(--wht);stroke:var(--bg);stroke-width:1}
 /* 4D \u2014 END */
 /* v110 interface \u2014 END */
@@ -34185,7 +34187,12 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
       /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SureBar, { entry: props.entry, scale: props.scale }, "bar")
     ];
   }
-  var PV_ROWS = [{ k: 1, y: 0.95 }, { k: 2, y: 0.73 }, { k: 3, y: 0.51 }, { k: 4, y: 0.29 }], PV_H = 268, PV_D = 720, PV_TILT = 20, PV_LINE_WORD = { 1: "Goalkeeper", 2: "Defenders", 3: "Midfielders", 4: "Forwards" }, PV_STATUS_WORD = { d: "doubtful", i: "injured", s: "suspended", u: "unavailable", n: "not in the squad" }, PV_JUNK = /undefined|NaN|\[object|Infinity/, RW_CHIPS = ["", "WC", "FH", "BB", "TC"], RW_CHIP_NAME = { WC: "Wildcard", FH: "Free Hit", BB: "Bench Boost", TC: "Triple Captain" }, RW_W = 288, RW_H = 124, RW_BASE = 98, RW_TOP = 74, RW_PAD = 8, SB_W = 160, SB_H = 14, SB_PAD = 4;
+  var PV_ROWS = [{ k: 1, y: 0.95 }, { k: 2, y: 0.73 }, { k: 3, y: 0.51 }, { k: 4, y: 0.29 }], PV_H = 288, PV_D = 720, PV_TILT = 20, PV_LINE_WORD = { 1: "Goalkeeper", 2: "Defenders", 3: "Midfielders", 4: "Forwards" }, PV_STATUS_WORD = { d: "doubtful", i: "injured", s: "suspended", u: "unavailable", n: "not in the squad" }, PV_JUNK = /undefined|NaN|\[object|Infinity/, RW_CHIPS = ["", "WC", "FH", "BB", "TC"], RW_CHIP_NAME = { WC: "Wildcard", FH: "Free Hit", BB: "Bench Boost", TC: "Triple Captain" }, RW_W = 288, RW_H = 124, RW_BASE = 98, RW_TOP = 74, RW_PAD = 8, SB_W = 160, SB_H = 28, SB_BAR = 14, SB_PAD = 8, SB_STEPS = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1e3];
+  function sbScale(big) {
+    let b = typeof big == "number" && isFinite(big) ? Math.max(1, Math.abs(big)) : 1;
+    for (let i = 0; i < SB_STEPS.length; i++) if (b <= SB_STEPS[i]) return SB_STEPS[i];
+    return Math.min(1e9, Math.ceil(b / 1e3) * 1e3);
+  }
   function rnd2(v) {
     let n = Number(v);
     return isFinite(n) && Math.abs(n) < 1e9 ? Math.round(n * 100) / 100 : 0;
@@ -34210,6 +34217,20 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
     if (!isFinite(a) || !isFinite(b)) return { left: 50, top: 0 };
     let x = Math.max(0, Math.min(1, a)), y = Math.max(0, Math.min(1, b)), th = PV_TILT * Math.PI / 180, d = PV_H * (1 - y), f = PV_D / (PV_D + d * Math.sin(th)), cy = PV_H / 2;
     return { left: rnd2(50 + (x * 100 - 50) * f), top: rnd2(cy + (PV_H - d * Math.cos(th) - cy) * f) };
+  }
+  var PV_VOW = /[aeiouyàáâäãåæèéêëìíîïòóôöõøùúûüýÿ]/i, PV_LET = /[a-zà-ÿćčđšž]/i;
+  function pvBreak(name) {
+    if (typeof name != "string") return "";
+    let s = name;
+    if (s.length < 9 || s.length > 40 || /[\s\-\u00AD]/.test(s)) return s;
+    let cons = function(c) {
+      return !!c && PV_LET.test(c) && !PV_VOW.test(c);
+    }, mid = s.length / 2, best = -1;
+    for (let i = 3; i <= s.length - 3; i++) {
+      let c = s[i], n1 = s[i + 1], n2 = s[i + 2];
+      !cons(c) || /[rlh]/i.test(c) && cons(s[i - 1]) || (PV_VOW.test(n1 || "") || /[rlh]/i.test(n1 || "") && PV_VOW.test(n2 || "")) && (best < 0 || Math.abs(i - mid) < Math.abs(best - mid)) && (best = i);
+    }
+    return best < 0 ? s : s.slice(0, best) + "\xAD" + s.slice(best);
   }
   function pitchPersonOk(p) {
     return !!p && typeof p == "object" && !Array.isArray(p) && typeof p.id == "number" && isFinite(p.id) && typeof p.name == "string" && p.name.length >= 1 && p.name.length <= 40 && !PV_JUNK.test(p.name) && typeof p.full == "string" && p.full.length >= 1 && p.full.length <= 60 && !PV_JUNK.test(p.full) && typeof p.team == "string" && p.team.length <= 5 && !PV_JUNK.test(p.team) && [1, 2, 3, 4].indexOf(p.pos) >= 0 && (p.tag === "" || p.tag === "C" || p.tag === "V") && (p.flag === null || !!p.flag && typeof p.flag == "object" && (p.flag.sev === "amb" || p.flag.sev === "pnk") && typeof p.flag.text == "string" && p.flag.text.length <= 40 && !PV_JUNK.test(p.flag.text));
@@ -34284,7 +34305,7 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
           /* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", { className: "pv-l", x: "38", y: "91", width: "24", height: "6" })
         ] }) }),
         /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "pv-over", children: PV_ROWS.map(function(row) {
-          let line = by(row.k);
+          let line = by(row.k), span = line.length > 1 ? rnd2((pitchSpot(1, row.y).left - pitchSpot(0, row.y).left) / line.length) : null, wide = span === null ? "88px" : "min(88px, calc(" + span + "cqw - 2px))";
           return line.map(function(p, i) {
             let at = pitchSpot((i + 0.5) / line.length, row.y);
             return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(
@@ -34293,13 +34314,14 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
                 className: "pv-p",
                 "data-pid": p.id,
                 "data-line": row.k,
+                "data-rn": line.length,
                 "data-tag": p.tag || void 0,
                 "data-flag": p.flag ? p.flag.sev : void 0,
                 title: title(p),
-                style: { left: at.left + "%", top: at.top + "px" },
+                style: { left: at.left + "%", top: at.top + "px", width: wide },
                 children: [
                   /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "pv-sh", "aria-hidden": "true", children: badge(p) }),
-                  /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "pv-n", children: p.name })
+                  /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "pv-n", children: pvBreak(p.name) })
                 ]
               },
               p.id
@@ -34315,7 +34337,7 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
               shirt[i],
               p.flag ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("i", { className: "pv-f pv-f-" + p.flag.sev, children: "!" }) : null
             ] }),
-            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "pv-n", children: p.name })
+            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "pv-n", children: pvBreak(p.name) })
           ] }, p.id);
         })
       ] }) : null
@@ -34435,11 +34457,11 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
     try {
       let t = certaintyText(entry, scale);
       if (!t.ok) return none;
-      let flip = entry.favours === "b", sg = flip ? -1 : 1, lo = flip ? -entry.p90 : entry.p10, hi = flip ? -entry.p10 : entry.p90, mean = typeof entry.mean == "number" && isFinite(entry.mean) ? sg * entry.mean : null, big = Math.max(Math.abs(lo), Math.abs(hi)), span = big > 0 ? big : 1, half = SB_W / 2 - SB_PAD, zero3 = SB_W / 2, at = function(v) {
+      let flip = entry.favours === "b", sg = flip ? -1 : 1, lo = t.lo, hi = t.hi, mean = typeof entry.mean == "number" && isFinite(entry.mean) ? Math.round(sg * entry.mean) || 0 : null, span = sbScale(Math.max(Math.abs(lo), Math.abs(hi), 1)), half = SB_W / 2 - SB_PAD, zero3 = SB_W / 2, at = function(v) {
         return rnd2(zero3 + Math.max(-span, Math.min(span, v)) / span * half);
       }, sgn = function(v) {
         return v > 0 ? "+" + v : v < 0 ? "\u2212" + Math.abs(v) : "0";
-      }, label = "Margin of " + t.option + " over " + t.other + ": 80% range " + sgn(t.lo) + " to " + sgn(t.hi) + " points" + (mean === null ? "" : ", mean " + sgn(Math.round(mean) === 0 ? 0 : Math.round(mean))) + (t.word === "a coin flip" ? ", a coin flip, zero inside the band" : ", right of zero favours " + t.option) + ".";
+      }, label = "Margin of " + t.option + " over " + t.other + ": 80% range " + sgn(t.lo) + " to " + sgn(t.hi) + " points" + (mean === null ? "" : ", mean " + sgn(Math.round(mean) === 0 ? 0 : Math.round(mean))) + (t.word === "a coin flip" ? ", a coin flip, zero inside the band" : ", right of zero favours " + t.option) + "; the scale runs from \u2212" + span + " to +" + span + ".";
       return { ok: !0, w: SB_W, h: SB_H, flip, coin: t.word === "a coin flip", span: rnd2(span), zero: zero3, pxLo: at(lo), pxHi: at(hi), pxMean: mean === null ? null : at(mean), label };
     } catch {
       return none;
@@ -34467,12 +34489,17 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
         "data-hi": g.pxHi,
         "data-mean": g.pxMean === null ? void 0 : g.pxMean,
         children: [
-          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", { className: g.coin ? "sb-n" : "sb-o", x: "0", y: "0", width: g.zero, height: g.h }),
-          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", { className: g.coin ? "sb-n" : "sb-f", x: g.zero, y: "0", width: g.w - g.zero, height: g.h }),
-          g.coin ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", { className: "sb-band", x: g.zero - 12, y: "0", width: "24", height: g.h }) : null,
-          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", { className: "sb-r", x: g.pxLo, y: "3", width: rnd2(g.pxHi - g.pxLo), height: "8" }),
-          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("line", { className: "sb-z", x1: g.zero, x2: g.zero, y1: "0", y2: g.h }),
-          g.pxMean === null ? null : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", { className: "sb-m", cx: g.pxMean, cy: "7", r: "3" })
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", { className: g.coin ? "sb-n" : "sb-o", x: "0", y: "0", width: g.zero, height: SB_BAR }),
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", { className: g.coin ? "sb-n" : "sb-f", x: g.zero, y: "0", width: g.w - g.zero, height: SB_BAR }),
+          g.coin ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", { className: "sb-band", x: g.zero - 12, y: "0", width: "24", height: SB_BAR }) : null,
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", { className: "sb-r", x: g.pxHi - g.pxLo < 2 ? rnd2((g.pxLo + g.pxHi) / 2 - 1) : g.pxLo, y: "3", width: g.pxHi - g.pxLo < 2 ? 2 : rnd2(g.pxHi - g.pxLo), height: "8" }),
+          !g.coin && g.pxLo < g.zero ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", { className: "sb-rl", x: g.pxLo, y: "3", width: rnd2(Math.min(g.pxHi, g.zero) - g.pxLo), height: "8" }) : null,
+          !g.coin && g.pxHi > g.zero ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", { className: "sb-rr", x: rnd2(Math.max(g.pxLo, g.zero)), y: "3", width: rnd2(g.pxHi - Math.max(g.pxLo, g.zero)), height: "8" }) : null,
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("line", { className: "sb-z", x1: g.zero, x2: g.zero, y1: "0", y2: SB_BAR }),
+          g.pxMean === null ? null : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", { className: "sb-m", cx: g.pxMean, cy: "7", r: "3" }),
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("text", { className: "sb-l", x: SB_PAD, y: g.h - 2, textAnchor: "start", children: "\u2212" + g.span }),
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("text", { className: "sb-l", x: g.zero, y: g.h - 2, textAnchor: "middle", children: "0" }),
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("text", { className: "sb-l", x: g.w - SB_PAD, y: g.h - 2, textAnchor: "end", children: "+" + g.span })
         ]
       }
     ) : null;
@@ -36425,7 +36452,7 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
           sv.price.text
         ] }) : null,
         /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Reveal, { id: "pl-week", label: "Week by week, Classic", open: !!(rev && rev["pl-week"]), onToggle: on.rev, children: [
-          sv.runway && sv.runway.length ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SeasonRunway, { weeks: sv.runway }) : null,
+          sv.runway && sv.runway.length && runwayGeom(sv.runway).ok ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SeasonRunway, { weeks: sv.runway }) : null,
           /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "tbl", "data-testid": "plan-week-table", children: [
             /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Row, { head: !0, cols: "26px minmax(0,1fr) 34px minmax(0,64px) 34px", children: [
               /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "GW" }),

@@ -6551,14 +6551,14 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
 .sec-h{background-image:linear-gradient(180deg,var(--bg3),var(--bg2))}
 .pv{margin:2px 0}
 .pv-cap{font-size:11px;line-height:1.4;color:var(--dim);margin-bottom:4px;overflow-wrap:anywhere}
-.pv-3d{position:relative;height:268px;margin-top:-26px;perspective:720px}
-.pv-plane{position:absolute;left:0;top:0;width:100%;height:268px;transform-origin:50% 100%;transform:rotateX(20deg)}
-.pv-over{position:absolute;left:0;top:0;width:100%;height:268px}
+.pv-3d{position:relative;height:288px;margin-top:-26px;perspective:720px}
+.pv-plane{position:absolute;left:0;top:0;width:100%;height:288px;transform-origin:50% 100%;transform:rotateX(20deg)}
+.pv-over{position:absolute;left:0;top:0;width:100%;height:288px;container-type:inline-size}
 .pv-field{position:absolute;left:0;top:0;width:100%;height:100%;display:block}
 .pv-g{fill:var(--grn2);fill-opacity:.5}
 .pv-s{fill:var(--grn2);fill-opacity:.3}
 .pv-l{fill:none;stroke:var(--text);stroke-opacity:.4;stroke-width:1;vector-effect:non-scaling-stroke}
-.pv-p{position:absolute;width:56px;display:flex;flex-direction:column;align-items:center;gap:2px;transform:translate(-50%,-100%)}
+.pv-p{position:absolute;width:60px;display:flex;flex-direction:column;align-items:center;gap:1px;transform:translate(-50%,-100%)}
 .pv-pb{position:static;transform:none}
 .pv-sh{position:relative;flex:none;width:24px;height:24px;border-radius:50%;background:var(--bg3);border:2px solid var(--blu);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;line-height:1;color:var(--text)}
 .pv-p[data-flag="amb"] .pv-sh{border-color:var(--amb)}
@@ -6569,15 +6569,15 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
 .pv-f{left:-10px}
 .pv-f-amb{color:var(--amb);border-color:var(--amb)}
 .pv-f-pnk{color:var(--pnk);border-color:var(--pnk)}
-.pv-n{display:block;width:56px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center;font-size:11px;line-height:1.35;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:5px;padding:0 3px}
+.pv-n{display:block;width:auto;max-width:100%;white-space:normal;overflow-wrap:break-word;hyphens:manual;text-align:center;font-size:11px;line-height:1.1;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:5px;padding:1px 3px}
 .pv-bn{display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px 10px;margin-top:10px;padding-top:8px;border-top:1px solid var(--line)}
 .pv-bl{align-self:center;font-size:11px;color:var(--mute);text-transform:uppercase;letter-spacing:.05em}
 .rw{margin:0 0 8px}
 .rw-top{display:flex;align-items:center;gap:12px;margin-bottom:6px}
 .rw-now{flex:1 1 auto;min-width:0;min-height:18px;font-size:12px;line-height:1.4;color:var(--text);overflow-wrap:anywhere}
-.rw-svg{display:block;max-width:100%;height:auto}
+.rw-svg{display:block;max-width:100%;height:auto;margin:0 auto}
 .rw-base{stroke:var(--line);stroke-width:1}
-.rw-f{fill-opacity:.62}.rw-t{fill-opacity:.95}.rw-s{fill-opacity:.38}
+.rw-f{fill-opacity:.7}.rw-t{fill-opacity:.95}.rw-s{fill-opacity:.38}
 .rw-c-no .rw-f,.rw-c-no .rw-t,.rw-c-no .rw-s{fill:var(--blu)}
 .rw-c-WC .rw-f,.rw-c-WC .rw-t,.rw-c-WC .rw-s{fill:var(--pur)}
 .rw-c-FH .rw-f,.rw-c-FH .rw-t,.rw-c-FH .rw-s{fill:var(--amb)}
@@ -6585,14 +6585,16 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
 .rw-c-TC .rw-f,.rw-c-TC .rw-t,.rw-c-TC .rw-s{fill:var(--grn)}
 .rw-first .rw-f{stroke:var(--grn);stroke-width:1.5}
 .rw-on .rw-f{stroke:var(--text);stroke-width:2}
-.rw-off{opacity:.45}
+.rw-off .rw-f,.rw-off .rw-t,.rw-off .rw-s{opacity:.45}
 .rw-gw{font-size:11px;fill:var(--dim);text-anchor:middle}
 .rw-ch{font-size:11px;font-weight:700;fill:var(--text);text-anchor:middle}
-@media (prefers-reduced-motion: reduce){ .rw-play,.rw-now{display:none} .rw-off{opacity:1} }
+@media (prefers-reduced-motion: reduce){ .rw-play,.rw-now{display:none} .rw-off .rw-f,.rw-off .rw-t,.rw-off .rw-s{opacity:1} }
 .sb{display:block;margin:-3px 0 6px 10px;max-width:100%;height:auto}
-.sb-f{fill:var(--grn);fill-opacity:.3}.sb-o{fill:var(--pnk);fill-opacity:.22}
-.sb-n{fill:var(--line);fill-opacity:.7}.sb-band{fill:var(--mute);fill-opacity:.3}
-.sb-r{fill:var(--text);fill-opacity:.55}.sb-z{stroke:var(--text);stroke-width:1}
+.sb-f{fill:var(--grn);fill-opacity:.16}.sb-o{fill:var(--pnk);fill-opacity:.13}
+.sb-n{fill:var(--line);fill-opacity:.9}.sb-band{fill:var(--mute);fill-opacity:.35}
+.sb-r{fill:var(--text);fill-opacity:.3}.sb-z{stroke:var(--text);stroke-width:1.5}
+.sb-rr{fill:var(--grn);fill-opacity:.9}.sb-rl{fill:var(--pnk);fill-opacity:.8}.sb-coin .sb-r{fill-opacity:.6}
+.sb-l{font-size:11px;fill:var(--dim)}
 .sb-m{fill:var(--wht);stroke:var(--bg);stroke-width:1}
 /* 4D — END */
 /* v110 interface — END */
@@ -8017,14 +8019,21 @@ function CertaintyLine(props) {
    one has a text equivalent in aria-label. Helpers are total (junk in, nothing out); the components refuse a junk props
    object with a TypeError, as every component here does, except SureBar, which draws nothing for an entry that is not one. */
 const PV_ROWS = [{ k: 1, y: 0.95 }, { k: 2, y: 0.73 }, { k: 3, y: 0.51 }, { k: 4, y: 0.29 }];
-const PV_H = 268, PV_D = 720, PV_TILT = 20;   // the plane's height in px, the CSS perspective in px, and its rotateX in degrees (the same three numbers as .pv-3d and .pv-plane)
+const PV_H = 288, PV_D = 720, PV_TILT = 20;   // the plane's height in px, the CSS perspective in px, and its rotateX in degrees (the same three numbers as .pv-3d and .pv-plane)
 const PV_LINE_WORD = { 1: "Goalkeeper", 2: "Defenders", 3: "Midfielders", 4: "Forwards" };
 const PV_STATUS_WORD = { d: "doubtful", i: "injured", s: "suspended", u: "unavailable", n: "not in the squad" };
 const PV_JUNK = /undefined|NaN|\[object|Infinity/;
 const RW_CHIPS = ["", "WC", "FH", "BB", "TC"];
 const RW_CHIP_NAME = { WC: "Wildcard", FH: "Free Hit", BB: "Bench Boost", TC: "Triple Captain" };
 const RW_W = 288, RW_H = 124, RW_BASE = 98, RW_TOP = 74, RW_PAD = 8;
-const SB_W = 160, SB_H = 14, SB_PAD = 4;
+const SB_W = 160, SB_H = 28, SB_BAR = 14, SB_PAD = 8, SB_STEPS = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000];
+/* the bar's scale: the smallest step at or above the larger end of the printed range, so a narrow call and a wide one look
+   different and the three labels under the bar (−S, 0, +S) say what the width means (the v46 review) */
+function sbScale(big) {
+  const b = typeof big === "number" && isFinite(big) ? Math.max(1, Math.abs(big)) : 1;   // total: junk reads as the smallest scale
+  for (let i = 0; i < SB_STEPS.length; i++) if (b <= SB_STEPS[i]) return SB_STEPS[i];
+  return Math.min(1e9, Math.ceil(b / 1000) * 1000);
+}
 function rnd2(v) { const n = Number(v); return isFinite(n) && Math.abs(n) < 1e9 ? Math.round(n * 100) / 100 : 0; }
 /* One player as the pitch draws him: the app's own name for him, his line (1 to 4), C or V, and his flag by the same rule as
    everywhere (status not "a", or a chance of playing under 100). flagEl is an element-shaped object { status, chance }. */
@@ -8053,6 +8062,25 @@ function pitchSpot(fx, fy) {
   const x = Math.max(0, Math.min(1, a)), y = Math.max(0, Math.min(1, b)), th = (PV_TILT * Math.PI) / 180;
   const d = PV_H * (1 - y), f = PV_D / (PV_D + d * Math.sin(th)), cy = PV_H / 2;
   return { left: rnd2(50 + (x * 100 - 50) * f), top: rnd2(cy + (PV_H - d * Math.cos(th) - cy) * f) };
+}
+/* v46 re-check: a long single-word surname wraps at a syllable, not at the last letter that fits ("Verbrugg/en"). A soft hyphen goes
+   before the consonant nearest the middle that starts a syllable (a consonant before a vowel, or before r, l or h and a vowel), never
+   inside an onset such as "br", with at least three letters each side; names under nine letters, or with a space or a hyphen, are
+   left alone. The browser shows the hyphen only when it breaks there. */
+const PV_VOW = /[aeiouyàáâäãåæèéêëìíîïòóôöõøùúûüýÿ]/i, PV_LET = /[a-zà-ÿćčđšž]/i;
+function pvBreak(name) {
+  if (typeof name !== "string") return "";   // total: only a name is broken; anything else draws nothing
+  const s = name;
+  if (s.length < 9 || s.length > 40 || /[\s\-\u00AD]/.test(s)) return s;
+  const cons = function (c) { return !!c && PV_LET.test(c) && !PV_VOW.test(c); }, mid = s.length / 2;
+  let best = -1;
+  for (let i = 3; i <= s.length - 3; i++) {
+    const c = s[i], n1 = s[i + 1], n2 = s[i + 2];
+    if (!cons(c) || (/[rlh]/i.test(c) && cons(s[i - 1]))) continue;
+    if (!(PV_VOW.test(n1 || "") || (/[rlh]/i.test(n1 || "") && PV_VOW.test(n2 || "")))) continue;
+    if (best < 0 || Math.abs(i - mid) < Math.abs(best - mid)) best = i;
+  }
+  return best < 0 ? s : s.slice(0, best) + "\u00AD" + s.slice(best);
 }
 function pitchPersonOk(p) {
   return !!p && typeof p === "object" && !Array.isArray(p) && typeof p.id === "number" && isFinite(p.id) &&
@@ -8121,13 +8149,15 @@ function PitchView(props) {
         <div className="pv-over">
           {PV_ROWS.map(function (row) {
             const line = by(row.k);
+            const span = line.length > 1 ? rnd2((pitchSpot(1, row.y).left - pitchSpot(0, row.y).left) / line.length) : null;
+            const wide = span === null ? "88px" : "min(88px, calc(" + span + "cqw - 2px))";
             return line.map(function (p, i) {
               const at = pitchSpot((i + 0.5) / line.length, row.y);
               return (
-                <div key={p.id} className="pv-p" data-pid={p.id} data-line={row.k} data-tag={p.tag || undefined} data-flag={p.flag ? p.flag.sev : undefined}
-                  title={title(p)} style={{ left: at.left + "%", top: at.top + "px" }}>
+                <div key={p.id} className="pv-p" data-pid={p.id} data-line={row.k} data-rn={line.length} data-tag={p.tag || undefined} data-flag={p.flag ? p.flag.sev : undefined}
+                  title={title(p)} style={{ left: at.left + "%", top: at.top + "px", width: wide }}>
                   <span className="pv-sh" aria-hidden="true">{badge(p)}</span>
-                  <span className="pv-n">{p.name}</span>
+                  <span className="pv-n">{pvBreak(p.name)}</span>
                 </div>
               );
             });
@@ -8141,7 +8171,7 @@ function PitchView(props) {
             return (
               <div key={p.id} className="pv-p pv-pb" data-pid={p.id} data-line={p.pos} data-bn={i + 1} data-flag={p.flag ? p.flag.sev : undefined} title={title(p)}>
                 <span className="pv-sh" aria-hidden="true">{shirt[i]}{p.flag ? <i className={"pv-f pv-f-" + p.flag.sev}>!</i> : null}</span>
-                <span className="pv-n">{p.name}</span>
+                <span className="pv-n">{pvBreak(p.name)}</span>
               </div>
             );
           })}
@@ -8258,13 +8288,14 @@ function sureBarGeom(entry, scale) {
     const t = certaintyText(entry, scale);
     if (!t.ok) return none;
     const flip = entry.favours === "b", sg = flip ? -1 : 1;
-    const lo = flip ? -entry.p90 : entry.p10, hi = flip ? -entry.p10 : entry.p90;
-    const mean = typeof entry.mean === "number" && isFinite(entry.mean) ? sg * entry.mean : null;
-    const big = Math.max(Math.abs(lo), Math.abs(hi)), span = big > 0 ? big : 1, half = SB_W / 2 - SB_PAD, zero = SB_W / 2;
+    // the printed figures, as the line rounds them (certaintyText), so the bar and the words beside it are the same numbers
+    const lo = t.lo, hi = t.hi;
+    const mean = typeof entry.mean === "number" && isFinite(entry.mean) ? (Math.round(sg * entry.mean) || 0) : null;
+    const span = sbScale(Math.max(Math.abs(lo), Math.abs(hi), 1)), half = SB_W / 2 - SB_PAD, zero = SB_W / 2;
     const at = function (v) { return rnd2(zero + (Math.max(-span, Math.min(span, v)) / span) * half); };
     const sgn = function (v) { return v > 0 ? "+" + v : v < 0 ? "−" + Math.abs(v) : "0"; };
     const label = "Margin of " + t.option + " over " + t.other + ": 80% range " + sgn(t.lo) + " to " + sgn(t.hi) + " points" +
-      (mean === null ? "" : ", mean " + sgn(Math.round(mean) === 0 ? 0 : Math.round(mean))) + (t.word === "a coin flip" ? ", a coin flip, zero inside the band" : ", right of zero favours " + t.option) + ".";
+      (mean === null ? "" : ", mean " + sgn(Math.round(mean) === 0 ? 0 : Math.round(mean))) + (t.word === "a coin flip" ? ", a coin flip, zero inside the band" : ", right of zero favours " + t.option) + "; the scale runs from −" + span + " to +" + span + ".";
     return { ok: true, w: SB_W, h: SB_H, flip: flip, coin: t.word === "a coin flip", span: rnd2(span), zero: zero, pxLo: at(lo), pxHi: at(hi), pxMean: mean === null ? null : at(mean), label: label };
   } catch (e) { return none; }
 }
@@ -8275,12 +8306,17 @@ function SureBar(props) {
   return (
     <svg className={"sb" + (g.coin ? " sb-coin" : "")} data-testid="sure-bar" width={g.w} height={g.h} viewBox={"0 0 " + g.w + " " + g.h} role="img" aria-label={g.label} focusable="false"
       data-favours={props.entry.favours} data-kind={g.coin ? "coin" : "call"} data-span={g.span} data-zero={g.zero} data-lo={g.pxLo} data-hi={g.pxHi} data-mean={g.pxMean === null ? undefined : g.pxMean}>
-      <rect className={g.coin ? "sb-n" : "sb-o"} x="0" y="0" width={g.zero} height={g.h} />
-      <rect className={g.coin ? "sb-n" : "sb-f"} x={g.zero} y="0" width={g.w - g.zero} height={g.h} />
-      {g.coin ? <rect className="sb-band" x={g.zero - 12} y="0" width="24" height={g.h} /> : null}
-      <rect className="sb-r" x={g.pxLo} y="3" width={rnd2(g.pxHi - g.pxLo)} height="8" />
-      <line className="sb-z" x1={g.zero} x2={g.zero} y1="0" y2={g.h} />
+      <rect className={g.coin ? "sb-n" : "sb-o"} x="0" y="0" width={g.zero} height={SB_BAR} />
+      <rect className={g.coin ? "sb-n" : "sb-f"} x={g.zero} y="0" width={g.w - g.zero} height={SB_BAR} />
+      {g.coin ? <rect className="sb-band" x={g.zero - 12} y="0" width="24" height={SB_BAR} /> : null}
+      <rect className="sb-r" x={g.pxHi - g.pxLo < 2 ? rnd2((g.pxLo + g.pxHi) / 2 - 1) : g.pxLo} y="3" width={g.pxHi - g.pxLo < 2 ? 2 : rnd2(g.pxHi - g.pxLo)} height="8" />
+      {!g.coin && g.pxLo < g.zero ? <rect className="sb-rl" x={g.pxLo} y="3" width={rnd2(Math.min(g.pxHi, g.zero) - g.pxLo)} height="8" /> : null}
+      {!g.coin && g.pxHi > g.zero ? <rect className="sb-rr" x={rnd2(Math.max(g.pxLo, g.zero))} y="3" width={rnd2(g.pxHi - Math.max(g.pxLo, g.zero))} height="8" /> : null}
+      <line className="sb-z" x1={g.zero} x2={g.zero} y1="0" y2={SB_BAR} />
       {g.pxMean === null ? null : <circle className="sb-m" cx={g.pxMean} cy="7" r="3" />}
+      <text className="sb-l" x={SB_PAD} y={g.h - 2} textAnchor="start">{"−" + g.span}</text>
+      <text className="sb-l" x={g.zero} y={g.h - 2} textAnchor="middle">0</text>
+      <text className="sb-l" x={g.w - SB_PAD} y={g.h - 2} textAnchor="end">{"+" + g.span}</text>
     </svg>
   );
 }
@@ -10002,7 +10038,7 @@ function TabPlan(props) {
               <div className={"note" + (sv.price.warn ? " note-w" : "")} data-testid="plan-price"><b>Classic price watch.</b> {sv.price.text}</div>
             ) : null}
             <Reveal id="pl-week" label="Week by week, Classic" open={!!(rev && rev["pl-week"])} onToggle={on.rev}>
-              {sv.runway && sv.runway.length ? <SeasonRunway weeks={sv.runway} /> : null}
+              {sv.runway && sv.runway.length && runwayGeom(sv.runway).ok ? <SeasonRunway weeks={sv.runway} /> : null}
               <div className="tbl" data-testid="plan-week-table">
                 <Row head cols="26px minmax(0,1fr) 34px minmax(0,64px) 34px">
                   <span>GW</span><span>Moves</span><span>Chip</span><span>Captain</span><span className="rt">xP</span>

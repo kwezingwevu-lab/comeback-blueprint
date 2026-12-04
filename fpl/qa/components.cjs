@@ -3993,7 +3993,7 @@ console.log("--- 4 Dec 2026 · Bench Boost now, viewer export, survivor in play,
 console.log("");
 console.log("--- 4D · the pitch view, the season runway and the certainty range bars ---");
 (function () {
-  const dec = function (t) { return String(t).replace(/&#x27;|&#39;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&"); };
+  const dec = function (t) { return String(t).replace(/&#x27;|&#39;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&").replace(/\u00AD|&shy;|&#173;/g, ""); };
   const attr = function (tg, k) { const m = new RegExp("(?:^|[\\s<])" + k + '="([^"]*)"').exec(tg || ""); return m ? dec(m[1]) : null; };
   const tag = function (html, tid) { const k = html.indexOf('data-testid="' + tid + '"'); return k < 0 ? "" : html.slice(html.lastIndexOf("<", k), html.indexOf(">", k) + 1); };
   const copy = function (o) { return JSON.parse(JSON.stringify(o)); };
@@ -4200,6 +4200,18 @@ console.log("--- 4D · the pitch view, the season runway and the certainty range
     attr(rwSvg, "role") === "img" && PW.every(function (x) { return (attr(rwSvg, "aria-label") || "").indexOf("GW" + x.gw + " " + f1(x.epNet)) >= 0; }) && /^Season runway, Classic:/.test(attr(rwSvg, "aria-label") || "") && /data-game="classic"/.test(rwSeg),
     (attr(rwSvg, "aria-label") || "").slice(0, 200));
 
+  // ---- RW3 · a list the geometry refuses (a week's figure past 1000) drops the runway, never the Plan tab (v46 review)
+  {
+    const PB = copy(MCP.PLAN); PB.plan.weeks[Math.min(1, PB.plan.weeks.length - 1)].epNet = 5000; PB.plan.weeks[Math.min(1, PB.plan.weeks.length - 1)].ep = 5000;
+    const mcB = Object.assign({}, MCP, { PLAN: PB });
+    const svB = F("solvedPlanView")(mcB, Number(CTX.now), { locked: false, overrides: 0 }), gB = svB && svB.runway ? F("runwayGeom")(svB.runway) : { ok: true };
+    const alone = svB && svB.runway ? tryRender("SeasonRunway", { weeks: svB.runway }) : { ok: true };
+    const tabB = tryRender("TabPlan", tabProps("TabPlan", UI("plan", { "plan-solved": true }, { "pl-week": true }), { mc: mcB }));
+    assert("RW3-a-runway-list-the-geometry-refuses-drops-the-runway-and-the-Plan-tab-still-renders-its-week-table",
+      gB.ok === false && alone.ok === false && tabB.ok && tabB.html.indexOf('data-testid="plan-runway"') < 0 && tabB.html.indexOf('data-testid="plan-week-table"') >= 0,
+      "geometry " + gB.ok + ", the runway alone " + (alone.ok ? "rendered" : "refused") + ", the tab " + (tabB.ok ? "rendered" : String(tabB.err && tabB.err.message)));
+  }
+
   // ---- RW2 · Play
   const SR = F("SeasonRunway") ? { weeks: F("solvedPlanView")(MCP, Number(CTX.now), { locked: false, overrides: 0 }).runway } : null;
   const rPlay = tryRender("SeasonRunway", SR), playTag = rPlay.ok ? tag(rPlay.html, "plan-runway-play") : "";
@@ -4240,21 +4252,36 @@ console.log("--- 4D · the pitch view, the season runway and the certainty range
   const sbRule = function (html, e) {
     const bad = [], svg = tag(html, "sure-bar");
     if (!svg) return ["no bar"];
-    const W = Number(attr(svg, "width")), zero = W / 2, flip = e.favours === "b";
-    const lo = flip ? -e.p90 : e.p10, hi = flip ? -e.p10 : e.p90, mean = flip ? -e.mean : e.mean;
-    const span = Math.max(Math.abs(lo), Math.abs(hi)) || 1, px = function (v) { return zero + Math.max(-span, Math.min(span, v)) / span * (W / 2 - 4); };
+    /* v46 review: the bar is drawn from the figures the line prints (rounded to whole points, in the named option's direction)
+       on a stepped scale (the smallest of 1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000 at or above the larger end), labelled
+       under the bar as −S, 0 and +S; restated here from the rule, not read from the source. */
+    const W = Number(attr(svg, "width")), zero = W / 2, flip = e.favours === "b", r0 = function (v) { return Math.round(v) || 0; };
+    const lo = r0(flip ? -e.p90 : e.p10), hi = r0(flip ? -e.p10 : e.p90), mean = r0(flip ? -e.mean : e.mean);
+    const STEPS = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000], big = Math.max(Math.abs(lo), Math.abs(hi), 1);
+    const span = STEPS.filter(function (s) { return big <= s; })[0] || Math.ceil(big / 1000) * 1000, px = function (v) { return zero + Math.max(-span, Math.min(span, v)) / span * (W / 2 - 8); };
+    const labs = []; { const seg = html.slice(html.indexOf(svg), html.indexOf("</svg>", html.indexOf(svg))); let m; const re = /<text class="sb-l"[^>]*>([^<]*)<\/text>/g; while ((m = re.exec(seg))) labs.push(dec(m[1])); }
+    if (labs.join("|") !== "−" + span + "|0|+" + span) bad.push("scale labels " + labs.join(",") + " vs −" + span + ",0,+" + span);
     const rr = /<rect class="sb-r" x="([^"]*)" y="[^"]*" width="([^"]*)"/.exec(html), mc = /<circle class="sb-m" cx="([^"]*)"/.exec(html), zl = /<line class="sb-z" x1="([^"]*)"/.exec(html);
-    if (!rr || Math.abs(Number(rr[1]) - px(lo)) > 0.5) bad.push("p10 end " + (rr ? rr[1] : "none") + " vs " + px(lo).toFixed(2));
-    if (!rr || Math.abs(Number(rr[1]) + Number(rr[2]) - px(hi)) > 0.5) bad.push("p90 end " + (rr ? (Number(rr[1]) + Number(rr[2])).toFixed(2) : "none") + " vs " + px(hi).toFixed(2));
+    // a range narrower than 2px is drawn 2px wide around its middle, so a printed "0 to 0" is still seen
+    const thin = px(hi) - px(lo) < 2, eLo = thin ? (px(lo) + px(hi)) / 2 - 1 : px(lo), eHi = thin ? (px(lo) + px(hi)) / 2 + 1 : px(hi);
+    if (!rr || Math.abs(Number(rr[1]) - eLo) > 0.5) bad.push("p10 end " + (rr ? rr[1] : "none") + " vs " + eLo.toFixed(2));
+    if (!rr || Math.abs(Number(rr[1]) + Number(rr[2]) - eHi) > 0.5) bad.push("p90 end " + (rr ? (Number(rr[1]) + Number(rr[2])).toFixed(2) : "none") + " vs " + eHi.toFixed(2));
+    if ((attr(svg, "aria-label") || "").indexOf("the scale runs from −" + span + " to +" + span + ".") < 0) bad.push("the text equivalent's scale is not the bar's (" + span + ")");
     if (!mc || Math.abs(Number(mc[1]) - px(mean)) > 0.5) bad.push("mean " + (mc ? mc[1] : "none") + " vs " + px(mean).toFixed(2));
     if (!zl || Math.abs(Number(zl[1]) - zero) > 0.5) bad.push("zero line");
     const coin = /\(a coin flip\)/.test(plainOf(html)), fav = /<rect class="sb-f" x="([^"]*)"/.exec(html), oth = /<rect class="sb-o" x="([^"]*)"/.exec(html), band = /<rect class="sb-band" x="([^"]*)" y="0" width="([^"]*)"/.exec(html);
     if (coin) {
       if (fav || oth) bad.push("a coin flip is tinted green or pink");
+      if (/class="sb-rr"|class="sb-rl"/.test(html)) bad.push("a coin flip carries a green or pink range part");
       if (!band || !(Number(band[1]) < zero && Number(band[1]) + Number(band[2]) > zero)) bad.push("the zero line is not inside the neutral band");
     } else {
       if (!fav || !oth || band) bad.push("a call is not tinted on both sides, or carries the band");
       else { if (Number(fav[1]) < zero - 0.5) bad.push("the favoured tint is left of zero"); if (Number(oth[1]) > 0.5) bad.push("the other tint is not the left half"); }
+      // the range itself is green right of zero (where the named option is ahead) and pink left of it
+      const rr = /<rect class="sb-rr" x="([^"]*)" y="[^"]*" width="([^"]*)"/.exec(html), rl = /<rect class="sb-rl" x="([^"]*)" y="[^"]*" width="([^"]*)"/.exec(html);
+      // present or absent by the printed figures (points), positions within half a pixel
+      if (hi > 0) { if (!rr || Math.abs(Number(rr[1]) - Math.max(px(lo), zero)) > 0.5 || Math.abs(Number(rr[1]) + Number(rr[2]) - px(hi)) > 0.5) bad.push("the green part of the range"); } else if (rr) bad.push("a green part with no range right of zero");
+      if (lo < 0) { if (!rl || Math.abs(Number(rl[1]) - px(lo)) > 0.5 || Math.abs(Number(rl[1]) + Number(rl[2]) - Math.min(px(hi), zero)) > 0.5) bad.push("the pink part of the range"); } else if (rl) bad.push("a pink part with no range left of zero");
     }
     const opt = flip ? e.b : e.a;
     if ((attr(svg, "aria-label") || "").indexOf("Margin of " + opt + " over ") !== 0) bad.push("the bar's text equivalent does not open on the named option «" + opt + "»");
@@ -4280,9 +4307,32 @@ console.log("--- 4D · the pitch view, the season runway and the certainty range
     return !(r.ok && r.html === "" && !l.ok && l.err instanceof TypeError && F("certaintyValid")(x[1], null) === false);
   }).map(function (x) { return x[0]; });
   assert("SB1-a-malformed-entry-renders-no-bar-by-the-same-guard-the-line-uses", MAL.length >= 8 && malBad.length === 0 && entries.every(function (x) { return F("certaintyValid")(x.e, null) === true && lineHtml(x.e).indexOf('data-testid="sure-bar"') >= 0; }), "drew or threw wrongly: " + malBad.join(", "));
-  assert("SB1-the-bar-adds-no-words-to-the-line-and-its-text-equivalent-carries-the-printed-range",
-    entries.every(function (x) { const h = lineHtml(x.e), t = F("certaintyText")(x.e, undefined), svg = tag(h, "sure-bar"), lab = attr(svg, "aria-label") || "", txt = plainOf(h);
-      return txt === t.line && lab.indexOf("80% range " + (t.lo > 0 ? "+" + t.lo : t.lo < 0 ? "−" + Math.abs(t.lo) : "0") + " to ") >= 0 && attr(svg, "role") === "img" && !/<text/.test(svg); }), "");
+  // restated in v46: the bar's only words are its three scale labels; the line's own words are unchanged and the text equivalent
+  // carries the printed range and the scale
+  assert("SB1-the-bar-adds-only-its-three-scale-labels-the-line-is-unchanged-and-its-text-equivalent-carries-the-printed-range-and-the-scale",
+    entries.every(function (x) { const h = lineHtml(x.e), t = F("certaintyText")(x.e, undefined), svg = tag(h, "sure-bar"), lab = attr(svg, "aria-label") || "";
+      const s0 = h.indexOf("<svg"), s1 = h.indexOf("</svg>"), outside = s0 >= 0 && s1 > s0 ? plainOf(h.slice(0, s0) + h.slice(s1 + 6)) : plainOf(h);
+      const texts = (h.slice(s0, s1).match(/<text[^>]*>[^<]*<\/text>/g) || []).length;
+      return outside === t.line && texts === 3 && lab.indexOf("80% range " + (t.lo > 0 ? "+" + t.lo : t.lo < 0 ? "−" + Math.abs(t.lo) : "0") + " to ") >= 0 && /the scale runs from −\d+ to \+\d+\./.test(lab) && attr(svg, "role") === "img"; }), "");
+  // the scale labels and the text equivalent forged to the unstepped range (the larger end itself) are each caught; the big end
+  // is the test's own rounding of the entry, not the source's
+  const bigOf = function (e) { const fl = e.favours === "b", r0 = function (v) { return Math.round(v) || 0; }; return Math.max(Math.abs(r0(fl ? -e.p90 : e.p10)), Math.abs(r0(fl ? -e.p10 : e.p90)), 1); };
+  const oddSet = entries.filter(function (x) { return [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000].indexOf(bigOf(x.e)) < 0; });
+  assert("SB1-mutation-scale-labels-forged-to-the-unstepped-range-and-a-text-equivalent-naming-another-scale-are-each-caught",
+    oddSet.length > 0 && oddSet.every(function (x) { const h = lineHtml(x.e), big = bigOf(x.e);
+      const forged = h.replace(/<text class="sb-l"([^>]*)>−\d+<\/text>/, '<text class="sb-l"$1>−' + big + "</text>").replace(/<text class="sb-l"([^>]*)>\+\d+<\/text>/, '<text class="sb-l"$1>+' + big + "</text>");
+      const lab = h.replace(/the scale runs from −(\d+) to \+(\d+)\./, function (m, a) { return "the scale runs from −" + (Number(a) + 7) + " to +" + (Number(a) + 7) + "."; });
+      return sbRule(forged, x.e).length > 0 && lab !== h && sbRule(lab, x.e).length > 0; }), oddSet.length + " entries off a step");
+  // a coin flip given a green range part is caught
+  const coinX = entries.filter(function (x) { return /\(a coin flip\)/.test(plainOf(lineHtml(x.e))); });
+  assert("SB1-mutation-a-coin-flip-drawn-with-a-green-range-part-is-caught",
+    coinX.length > 0 && coinX.every(function (x) { const h = lineHtml(x.e), inj = h.replace('<line class="sb-z"', '<rect class="sb-rr" x="80" y="3" width="10" height="8"></rect><line class="sb-z"'); return inj !== h && sbRule(inj, x.e).length > 0; }), coinX.length + " coin flips");
+  // a printed range of 0 to 0 is still drawn, 2px wide
+  if (base) {
+    const z = Object.assign({}, base, { p10: 0.1, p90: 0.3, mean: 0.2 }), zOk = F("certaintyValid")(z, null) === true, zh = zOk ? lineHtml(z) : "";
+    if (zOk) assert("SB1-a-range-that-rounds-to-0-to-0-is-drawn-2px-wide-around-its-point", zh.indexOf('data-testid="sure-bar"') >= 0 && sbRule(zh, z).length === 0 && /<rect class="sb-r" x="[^"]*" y="3" width="2"/.test(zh), sbRule(zh, z).join(", "));
+    else console.log("SKIP SB1 zero-width range: the fixture with p10 0.1 and p90 0.3 is not a valid entry for the line, so no bar to draw");
+  }
 
   // ---- the 3D tilt is the CSS the projection assumes
   {

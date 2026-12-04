@@ -1462,6 +1462,44 @@ async function main() {
         keys.every(function (k) { const r = res[k]; return r.texts >= 8 && r.minPx >= 11 && r.minEff >= 10.99; }),
         keys.map(function (k) { const r = res[k]; return k + " " + r.texts + " texts, min " + r.minPx + "px computed, " + r.minEff.toFixed(2) + "px rendered"; }).join(" · "));
 
+      // v46 review and re-check: every pitch name is read whole (at most two lines, never cut off by itself or by the pitch), and no two
+      // players' shirts or names touch, at 360, 390 and 430, in both games. Each clause has a self-test: a forced clip with
+      // text-overflow:clip (so only the measured overflow can see it), and forced one-line names wide enough to collide.
+      const pitchProbe = function (force) {
+        if (force) { const st = document.createElement("style"); st.textContent = force; document.head.appendChild(st); }
+        const out = { n: 0, clipped: [], tall: [], hits: [] };
+        document.querySelectorAll('[data-testid="pitch-classic"], [data-testid="pitch-draft"]').forEach(function (root) {
+          const box = root.getBoundingClientRect(), toks = [];
+          root.querySelectorAll(".pv-n").forEach(function (e) {
+            out.n++; const cs = getComputedStyle(e), lh = parseFloat(cs.lineHeight) || 12.1, pad = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom) + parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth), r = e.getBoundingClientRect();
+            if (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1 || cs.textOverflow === "ellipsis" || r.left < box.left - 0.5 || r.right > box.right + 0.5) out.clipped.push(e.textContent);
+            if (r.height > 2 * lh + pad + 1.5) out.tall.push(e.textContent);
+          });
+          root.querySelectorAll(".pv-over .pv-p").forEach(function (t) { const sh = t.querySelector(".pv-sh"), nm = t.querySelector(".pv-n"); toks.push({ who: nm ? nm.textContent : "?", r: [sh.getBoundingClientRect(), nm.getBoundingClientRect()] }); });
+          const meet = function (x, y) { return Math.min(x.right, y.right) - Math.max(x.left, y.left) > 0.5 && Math.min(x.bottom, y.bottom) - Math.max(x.top, y.top) > 0.5; };
+          for (let i = 0; i < toks.length; i++) for (let j = i + 1; j < toks.length; j++)
+            if (toks[i].r.some(function (x) { return toks[j].r.some(function (y) { return meet(x, y); }); })) out.hits.push(toks[i].who + "/" + toks[j].who);
+        });
+        return out;
+      };
+      const clip = {};
+      for (const w of [360, 390, 430]) {
+        await page.setViewportSize({ width: w, height: 844 });
+        for (const k of ["squad", "draft"]) { await fresh({ html: html, mode: "full", now: NOW, ui: UIS[k] }); await page.setViewportSize({ width: w, height: 844 }); await page.waitForTimeout(150); clip[w + " " + k] = await page.evaluate(pitchProbe, ""); }
+      }
+      await page.setViewportSize({ width: 360, height: 844 });
+      await fresh({ html: html, mode: "full", now: NOW, ui: UIS.squad }); await page.setViewportSize({ width: 360, height: 844 }); await page.waitForTimeout(150);
+      const forcedClip = await page.evaluate(pitchProbe, ".pv-n{width:40px!important;max-width:40px!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:clip!important}");
+      await fresh({ html: html, mode: "full", now: NOW, ui: UIS.squad }); await page.setViewportSize({ width: 360, height: 844 }); await page.waitForTimeout(150);
+      const forcedHit = await page.evaluate(pitchProbe, ".pv-over .pv-p{width:120px!important}.pv-n{max-width:none!important;white-space:nowrap!important}");
+      await page.setViewportSize({ width: 390, height: 844 });
+      H.assert("V4D-PV-every-pitch-name-is-whole-on-at-most-two-lines-at-360-390-and-430-in-both-games-and-a-forced-clip-is-caught",
+        Object.keys(clip).every(function (k) { return clip[k].n >= 11 && clip[k].clipped.length === 0 && clip[k].tall.length === 0; }) && forcedClip.clipped.length > 0,
+        Object.keys(clip).map(function (k) { return k + " " + clip[k].n + " names, clipped " + (clip[k].clipped.join("/") || "none") + ", over two lines " + (clip[k].tall.join("/") || "none"); }).join(" · ") + " · self-test: " + forcedClip.clipped.length + " clipped under a forced text-overflow:clip");
+      H.assert("V4D-PV-no-two-players'-shirts-or-names-touch-at-360-390-and-430-in-both-games-and-forced-wide-names-are-caught",
+        Object.keys(clip).every(function (k) { return clip[k].hits.length === 0; }) && forcedHit.hits.length > 0,
+        Object.keys(clip).map(function (k) { return k + " " + (clip[k].hits.join(", ") || "clear"); }).join(" · ") + " · self-test: " + forcedHit.hits.length + " collisions under forced one-line names");
+
       // Play: the button, its size, its state, its line, its timers
       await fresh({ html: html, mode: "full", now: NOW, ui: UIS.plan });
       await page.waitForSelector('[data-testid="plan-runway-play"]', { timeout: 10000 });
@@ -1495,6 +1533,18 @@ async function main() {
       H.assert("V4D-RW2-Play-sets-aria-pressed-highlights-the-first-week-and-says-its-figure-captain-and-chip-in-one-short-line-with-one-timer-running",
         s1.pressed === "true" && s1.on === 1 && s1.off === s1.bars - 1 && /^GW\d+ · \d+\.\d xP · captain \S/.test(s1.now) && s1.now.length < 70 && l1 === 1,
         "pressed " + s1.pressed + ", on " + s1.on + ", off " + s1.off + ", line «" + s1.now + "», timers " + l1);
+      const dimProbe = function (force) {
+        let st = null; if (force) { st = document.createElement("style"); st.textContent = force; document.head.appendChild(st); }
+        const eff = function (el) { let o = 1; for (let e = el; e && e.tagName && e.tagName.toLowerCase() !== "body"; e = e.parentElement) o *= parseFloat(getComputedStyle(e).opacity); return o; };
+        const texts = Array.prototype.map.call(document.querySelectorAll('[data-testid="plan-runway"] .rw-gw, [data-testid="plan-runway"] .rw-ch'), eff);
+        const faces = Array.prototype.map.call(document.querySelectorAll('[data-testid="plan-runway"] .rw-off .rw-f'), eff);
+        if (st) st.remove();
+        return { texts: texts.length, dimText: texts.filter(function (o) { return o < 0.999; }).length, faces: faces.length, dimFaces: faces.filter(function (o) { return o < 0.999; }).length };
+      };
+      const dimNow = await page.evaluate(dimProbe, ""), dimOld = await page.evaluate(dimProbe, ".rw-off{opacity:.45!important}");
+      H.assert("V4D-RW2-while-Play-runs-the-weeks-off-the-highlight-dim-their-bars-but-every-label-stays-at-full-strength-and-the-old-group-dimming-is-caught",
+        dimNow.texts >= 2 && dimNow.dimText === 0 && dimNow.faces >= 1 && dimNow.dimFaces === dimNow.faces && dimOld.dimText > 0,
+        dimNow.texts + " labels, " + dimNow.dimText + " dimmed; " + dimNow.faces + " bar faces off the highlight, " + dimNow.dimFaces + " dimmed · self-test: " + dimOld.dimText + " labels dimmed under the old rule");
       await page.waitForTimeout(700);
       const s2 = await playState();
       H.assert("V4D-RW2-the-highlight-steps-on-about-every-600-ms-to-the-next-week", s2.on === 1 && s2.now !== s1.now && s2.pressed === "true", "line «" + s1.now + "» then «" + s2.now + "»");
@@ -1556,13 +1606,13 @@ async function main() {
       await fresh({ html: html, mode: "full", now: NOW, ui: UIS.plan });
       const sure = await page.evaluate(function () {
         const bars = Array.prototype.slice.call(document.querySelectorAll('[data-testid="sure-bar"]'));
-        return { n: bars.length, lines: document.querySelectorAll(".cert").length, ok: bars.every(function (b) { const c = b.previousElementSibling; const r = b.getBoundingClientRect(); return !!c && c.classList.contains("cert") && r.width > 100 && r.width <= 160.5 && r.height >= 14 && !b.querySelector("text"); }) };
+        return { n: bars.length, lines: document.querySelectorAll(".cert").length, ok: bars.every(function (b) { const c = b.previousElementSibling; const r = b.getBoundingClientRect(); return !!c && c.classList.contains("cert") && r.width > 100 && r.width <= 160.5 && r.height >= 14 && b.querySelectorAll("text").length === 3 && Array.prototype.every.call(b.querySelectorAll("text"), function (t) { const vb = b.viewBox && b.viewBox.baseVal ? b.viewBox.baseVal.width : 0; return parseFloat(getComputedStyle(t).fontSize) >= 11 && vb > 0 && parseFloat(getComputedStyle(t).fontSize) * r.width / vb >= 10.99; }); }) };
       });
       // the Wildcard-now lines are drawn only when the build's certainty block belongs to its plan; then every drawn line has its bar
       const certLive = !!(PRE.certainty && PLAN.hash && PRE.certainty.hash === PLAN.hash);
-      H.assert("V4D-SB1-a-certainty-bar-sits-directly-under-each-How-sure-line-that-is-drawn-and-carries-no-text",
+      H.assert("V4D-SB1-a-certainty-bar-sits-directly-under-each-How-sure-line-that-is-drawn-and-carries-only-its-three-scale-labels-at-11px-or-more",
         certLive ? sure.n >= 1 && sure.n === sure.lines && sure.ok : sure.n === 0 && sure.lines === 0,
-        sure.n + " bars for " + sure.lines + " lines on the Plan tab (the build's certainty block " + (certLive ? "belongs to the plan" : "is absent or another plan's") + "), each beneath its line and wordless: " + sure.ok);
+        sure.n + " bars for " + sure.lines + " lines on the Plan tab (the build's certainty block " + (certLive ? "belongs to the plan" : "is absent or another plan's") + "), each beneath its line with its three scale labels: " + sure.ok);
     }
 
     // ---------------------------------------------------------- close
