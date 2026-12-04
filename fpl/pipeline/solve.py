@@ -256,7 +256,11 @@ SCENARIO_KEYS = ("ok", "status", "secs", "gap", "total", "obj", "weeks", "params
 def no_wildcard_allow():
     return {"wildcard": False, "bboost": IN["classic"]["chips"]["bboost"], "3xc": IN["classic"]["chips"]["3xc"]}
 
-def chip_timing(TL=420, gap=0.004, path=None):
+# E-230 / E-233 (4 Dec 2026): every solve the plan of record rests on asks for a 0.1% proof. It is passed at the call, never set as
+# classic()'s own default: classic() is the reference region qa/plan_legality.cjs holds byte for byte to reference/v109.
+PROOF_GAP = 0.001
+
+def chip_timing(TL=420, gap=PROOF_GAP, path=None):
     """Wildcard now, wildcard later (any week from gameweek 7), or not at all before gameweek 19: solved to the same tolerance.
     Written to `path` (default --timing / $SOLVER_TIMING / data/solver_timing.json) after every scenario."""
     path = path or ARGS.timing
@@ -268,7 +272,7 @@ def chip_timing(TL=420, gap=0.004, path=None):
     out["done"] = True; save()
     return out
 
-def later(TL=540, gap=0.01, path=None):
+def later(TL=540, gap=PROOF_GAP, path=None):
     """Re-solve "wildcard later" with a longer limit and fold it into the timing file if it proves a better plan.
     The timing file must exist and carry this input's hash: folding a fresh scenario into a stale file would mix two inputs."""
     path = path or ARGS.timing
@@ -298,9 +302,14 @@ def scenario_kwargs(key):
     return {"now": {}, "later": {"wc_from": max(1, i + 1)}, "never": {"allow": no_wildcard_allow(), "no_chip": (SET1_LAST,)}}[key]
 
 def replaces(new, old):
-    """A stored case is replaced when the new solve ran on other params (a rule changed) or proves a better plan."""
+    """A stored case is replaced when the new solve ran on other params (a rule changed), proves a better plan, or proves the
+    same objective more tightly (E-234: a 0.1% re-solve of the same incumbent used to be thrown away, the loose gap kept)."""
     old = old or {}
-    return bool(new.get("ok")) and (old.get("params") != new.get("params") or (new.get("obj") or 0) > (old.get("obj") or 0))
+    if not new.get("ok"):
+        return False
+    no, oo = (new.get("obj") or 0), (old.get("obj") or 0)
+    tighter = abs(no - oo) <= 1e-6 * max(1.0, abs(oo)) and isinstance(new.get("gap"), (int, float)) and (not isinstance(old.get("gap"), (int, float)) or new.get("gap") < old.get("gap"))
+    return old.get("params") != new.get("params") or no > oo or tighter
 
 def main():
     if ARGS.later:
@@ -308,8 +317,8 @@ def main():
     t0 = time.time(); out = {"at": stamp(), "hash": IN.get("hash")}
     save = lambda: dump(out, ARGS.out)     # written after every stage, so a partial run is still usable (§7.2)
     TL = ARGS.tl or 240
-    plan = classic(time_limit=TL); out["plan"] = plan; save(); print("plan", plan.get("status"), plan.get("secs"), "s · gap", plan.get("gap"), "· total", plan.get("total"), flush=True)
-    nowc = classic(time_limit=int(TL * 0.7), **scenario_kwargs("never"))
+    plan = classic(time_limit=TL, gap=PROOF_GAP); out["plan"] = plan; save(); print("plan", plan.get("status"), plan.get("secs"), "s · gap", plan.get("gap"), "· total", plan.get("total"), flush=True)
+    nowc = classic(time_limit=int(TL * 0.7), gap=PROOF_GAP, **scenario_kwargs("never"))
     out["noWildcard"] = {k: nowc[k] for k in SCENARIO_KEYS if k in nowc}; save(); print("no-wildcard", nowc.get("secs"), "s · gap", nowc.get("gap"), "· total", nowc.get("total"), flush=True)
     fh = []
     if plan.get("ok") and IN["classic"]["chips"].get("freehit"):
@@ -317,7 +326,7 @@ def main():
         for t, w in enumerate(plan["weeks"]):
             if not (SET1_FROM <= w["gw"] <= SET1_LAST): continue     # E-181: no free hit before GW13
             sell_value = sum((IN["classic"]["sell"].get(str(i), P[i]["pr"]) if i in own0 else P[i]["pr"]) for i in w["squad"]) + w["bank"]
-            best = one_week_best(t, round(sell_value, 1)); base = sum(P[i]["ep"][t] for i in w["xi"]) + P[w["cap"]]["ep"][t]
+            best = one_week_best(t, round(sell_value, 1), gap=PROOF_GAP); base = sum(P[i]["ep"][t] for i in w["xi"]) + P[w["cap"]]["ep"][t]
             if best: fh.append({"gw": w["gw"], "gain": round(best["ep"] - base, 2), "budget": round(sell_value, 1), "free": w["chip"] is None, **best})
     out["freeHit"] = fh; save(); print("free hit", [(f["gw"], f["gain"]) for f in fh], flush=True)
     dA = draft(); out["draft"] = dA; save(); print("draft", dA.get("secs"), "s · value", dA.get("value"), "base", dA.get("base"), [(P[q["add"]]["n"], P[q["drop"]]["n"]) for q in dA.get("pairs", [])], flush=True)

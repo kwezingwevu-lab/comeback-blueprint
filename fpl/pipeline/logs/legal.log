@@ -22,7 +22,7 @@ PASS the plan's total is the sum of its weeks' points less four per hit
 PASS free-hit weeks carry no other chip, and each priced free-hit squad is legal, affordable and re-derived (6 weeks)
 PASS the plan's replay block agrees with this suite's own replay of the rules, week for week
 PASS the plan is proven close to the best possible (gap under 0.03, §7.9)
-PASS the plan's gap is no tighter than the tightest bound the raw solves prove (E-128): floor 0.00129
+PASS the plan's gap is no tighter than the tightest bound the raw solves prove (E-128): floor 0.00095
 PASS the plan is at least as good as keeping the wildcard
 PASS timing: 'now' is the kept plan (or, by the manager's choice, the GW19 wildcard plan is), 'later' plays the wildcard after the first week, 'never' plays none
 PASS E-206: under the manager's rules the plan of record is his GW19 wildcard plan, never the solver's own pick (E-179)
@@ -37,7 +37,7 @@ PASS E-211 mutation: a grid missing one pinned pair goes red
 PASS E-211 mutation: no pair grid where the joint search was due goes red
 PASS E-209 mutation: the GW19 wildcard plan still holding the free hit, kept as the plan of record, goes red
 PASS E-209 mutation: GW16 keeping the free-hit fifteen (no revert) goes red on 'transfer lists'
-PASS timing: 'later' and 'never' are each proven within the 0.03 ceiling (E-129) — later 0.00013425725989553512, never 0.0012853101639922397
+PASS timing: 'later' and 'never' are each proven within the 0.03 ceiling (E-129) — later 0, never 0.000952499486341862
 PASS timing: 'latest' is marked constructed, plays exactly one wildcard, in GW19 (the last deadline before set one expires), and carries no gap of its own
 PASS timing: every week of 'latest' before the last is the proven 'never' plan's own (squad, chip, bank, points)
 PASS timing: every week of 'latest' is legal under the full rule replay (6 weeks: chips once, bank, free transfers, hits, points re-derived, no rebuy)
@@ -65,6 +65,16 @@ PASS E-233 mutation: a first week that fields the player it sold goes red
 PASS E-233 mutation: a 'bbnow' candidate scored off its own first week goes red
 PASS E-233 mutation: 'bbNow' kept beside a plan that already plays the bench boost that week goes red
 PASS E-233 mutation: a 'bbNow' whose own re-solve is not proven goes red
+PASS E-233/E-234: every plan-of-record solve asks for a 0.1% proof at its call (14 call sites; season.py's GW20–38 windows stay at their own 0.5%, printed with their proofs)
+PASS E-233/E-234: every solve that reports Optimal is proven within 0.1% (109 records; 0 stopped on their clock, held to 0.03; 0 with no status)
+PASS E-234: every solve record the chain writes carries its status beside its gap (109 records)
+PASS E-234 mutation: an Optimal plan of record proven only to 0.4% goes red, naming it
+PASS E-234 mutation: timing.never Optimal at 0.45% goes red, naming it
+PASS E-234 mutation: timing.now Optimal at 0.9% goes red, naming it
+PASS E-234 mutation: one Optimal pair of the free-hit grid at 0.25% goes red, naming it
+PASS E-234 mutation: one pair's pinned base Optimal at 0.4% goes red, naming it
+PASS E-234 mutation: a solve stopped on its clock at 4% goes red, naming it
+PASS E-234 mutation: timing.later with its status dropped goes red, naming it
 PASS Draft: the solved roster is fifteen, 2/5/5/3
 PASS Draft: every add is claimable, every drop is mine, position for position (2 pairs)
 PASS Draft: the solved roster is worth at least the current one
@@ -87,4 +97,4 @@ PASS mutation: a 'latest' wildcard moved to the first week goes red
 PASS mutation: an earlier 'latest' week that is no longer the never plan's goes red
 PASS mutation: a last week whose bank the rules do not give goes red
 PASS mutation: a 'latest' total that is not the sum of its weeks goes red
-SUITE plan_legality 88/88
+SUITE plan_legality 98/98

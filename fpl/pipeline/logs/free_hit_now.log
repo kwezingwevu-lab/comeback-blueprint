@@ -1,8 +1,9 @@
-base: bench boost pinned to GW15, total 398.55, gap 0.0015246677476483032
-base: bench boost pinned to GW16, total 401.26, gap 0.002063874780224624
-base: bench boost pinned to GW17, total 400.26, gap 0.0019824961716890326
-base: bench boost pinned to GW18, total 399.90, gap 0.0016212451535952766
-free hit GW15 on now: total 405.54 · December 339.63 · bench boost GW16 · re-solve Optimization terminated successfully. (HiGHS Status 7: Optimal) gap 4.843516787720604e-06
+FH_BASE=now: built on the kept plan, the main plan (solver_out) (total 401.26, objective 365.93), not this file's now (total 401.26, objective 365.93)
+base: bench boost pinned to GW15, total 398.55, gap 0.0009897163041832733
+base: bench boost pinned to GW16, total 401.26, gap 0.0008771747516607559
+base: bench boost pinned to GW17, total 400.26, gap 0.000999918143559702
+base: bench boost pinned to GW18, total 399.90, gap 0.0009485652035557256
+free hit GW15 on now: total 405.54 · December 339.63 · bench boost GW16 · re-solve Optimization terminated successfully. (HiGHS Status 7: Optimal) gap 0.0
 free hit GW16 on now: total 401.70 · December 335.79 · bench boost GW17 · re-solve Optimization terminated successfully. (HiGHS Status 7: Optimal) gap 0.0
 free hit GW17 on now: total 402.88 · December 336.97 · bench boost GW16 · re-solve Optimization terminated successfully. (HiGHS Status 7: Optimal) gap 0.0
 free hit GW18 on now: total 403.15 · December 337.24 · bench boost GW16 · re-solve Optimization terminated successfully. (HiGHS Status 7: Optimal) gap 0.0
@@ -18,4 +19,4 @@ free hit GW18 on bb GW17: total 402.15 · December 336.24 · bench boost GW17 ·
 free hit GW15 on bb GW18: total 404.18 · December 338.27 · bench boost GW18 · re-solve Optimization terminated successfully. (HiGHS Status 7: Optimal) gap 0.0
 free hit GW16 on bb GW18: total 401.34 · December 335.43 · bench boost GW18 · re-solve Optimization terminated successfully. (HiGHS Status 7: Optimal) gap 0.0
 free hit GW17 on bb GW18: total 401.52 · December 335.61 · bench boost GW18 · re-solve Optimization terminated successfully. (HiGHS Status 7: Optimal) gap 0.0
-free hit on Wildcard 1 now: Wildcard 1 GW14 (now), then free hit GW15 (the best week of December: 405.54 to GW19, +4.28 on holding it, which is worth nothing once set one ends at GW19); bench boost GW16; the two weeks searched together over 12 pairs of weeks (16 plans built) · written to /tmp/claude-0/-home-user-comeback-blueprint/8f4af8d8-1eb6-54a0-8ea3-bc1fd9937384/scratchpad/v44/fpl/data/solver_timing.json (freehitNow)
+free hit on Wildcard 1 now: Wildcard 1 GW14 (now), then free hit GW15 (the best week of December: 405.54 to GW19, +4.28 on holding it, which is worth nothing once set one ends at GW19); bench boost GW16; the two weeks searched together over 12 pairs of weeks (16 plans built) · written to /home/user/comeback-blueprint/fpl/data/solver_timing.json (freehitNow)

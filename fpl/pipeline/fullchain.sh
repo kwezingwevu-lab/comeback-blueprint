@@ -6,7 +6,7 @@
 D="$1"; PREV="$2"; set -o pipefail
 cd "$D" || exit 9
 mkdir -p pipeline/logs
-st() { echo "$1 $2 $(date -u +%T)"; }
+st() { echo "$1 $2 $(date -u +%T)"; [ -n "$3" ] && [ "$2" != "0" ] && tail -2 "$3" | sed "s/^/  $1: /"; return 0; }   # E-234: a stage given its log says why it failed
 bash pipeline/pull.sh > pipeline/logs/pull.log 2>&1; rc=$?; st PULL $rc; [ $rc -ne 0 ] && { tail -3 pipeline/logs/pull.log; exit $rc; }
 node data/fetch_live.cjs --draft-league 46148 > pipeline/logs/fetch.log 2>&1; st FETCH $?
 node pipeline/bake.js --prev "$PREV" > pipeline/logs/bake.log 2>&1; rc=$?; st BAKE $rc; [ $rc -ne 0 ] && { tail -5 pipeline/logs/bake.log; exit $rc; }
@@ -34,6 +34,11 @@ node qa/plan_legality.cjs --plan=data/plan.json > pipeline/logs/legal.log 2>&1; 
 node pipeline/season_ep.cjs > pipeline/logs/season_ep.log 2>&1; st SEASON_EP $?
 python3 pipeline/season.py 600 > pipeline/logs/season.log 2>&1; st SEASON $?
 node pipeline/weekly.cjs --version 110 > pipeline/logs/weekly.log 2>&1; st WEEKLY $?
+# E-234: both records refit from every finished deadline in git. Each writes only when its record changes; a refit that fails keeps the
+# last record, and its stage line says why (the reply repeats it). On a shallow clone the later origins come back from the file.
+node pipeline/certainty_cal.cjs --write > pipeline/logs/certainty_cal.log 2>&1; st CERTAINTY_CAL $? pipeline/logs/certainty_cal.log
+node pipeline/forecast_cal.cjs --write > pipeline/logs/forecast_cal.log 2>&1; st FORECAST_CAL $? pipeline/logs/forecast_cal.log
+node pipeline/forecast.cjs > pipeline/logs/forecast.log 2>&1; st FORECAST $? pipeline/logs/forecast.log
 # E-228: the block's forecasts are logged and scored, the calibration scorecard is measured on this block, then the build folds both
 node pipeline/precompute.cjs > pipeline/logs/precompute.log 2>&1; st PRECOMPUTE $?
 (node pipeline/score_ledger.cjs --score --write && node pipeline/score_ledger.cjs --append --write) > pipeline/logs/ledger.log 2>&1; st LEDGER $?

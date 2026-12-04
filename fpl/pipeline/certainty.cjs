@@ -63,18 +63,28 @@ function c1Arm(xi, gw, E) {
 }
 
 /* The limits every entry carries (certainty design section 10), and the ones particular decisions add. */
-const LIMITS = [
-  "Calibrated on one season so far: seven deadlines, GW6 to GW12. Decisions share players, so the effective sample is about seven weeks.",
+/* The first limit is written from the constants file, never typed: the count of origins (issued and rebuilt) and the window
+   are the file's own (originsIssued, originsRebuilt, targetWeeks), and the effective sample is its distinct target weeks, since
+   every origin that forecasts a week is scored against the same outcomes. */
+function sampleLimit(F) {
+  const w = isO(F) && isO(F.targetWeeks) ? F.targetWeeks : null, n = isO(F) ? F.origins : null, nI = isO(F) ? F.originsIssued : null, nR = isO(F) ? F.originsRebuilt : null;
+  if (!w || !fin(w.from) || !fin(w.to) || !fin(w.n) || !fin(n) || !fin(nI) || !fin(nR)) return "Calibrated on one season so far (the size of the record is not in " + CAL_FILE + ").";
+  return "Calibrated on one season so far: " + n + " deadlines, GW" + w.from + " to GW" + w.to + " (" + (nR > 0 ? nI + " issued, " + nR + " rebuilt from the first issued block" : "all issued") + "). Decisions share players, so the effective sample is about " + w.n + " weeks, however many origins forecast each.";
+}
+const LIMITS_REST = [
   "The model-error constants were fitted on the same weeks they were tested on; only the one-week test was out of sample.",
   "Model errors are taken as normal, and each player's persistent error as constant over the horizon, which may overstate long ranges.",
   "The bench and the vice enter through the simulated substitutions only, not the model-error term.",
   "The plan is assumed followed. Injuries, rotation, doubles and blanks beyond today's flags are not seen."
 ];
+const limitsFor = (F) => [sampleLimit(F)].concat(LIMITS_REST);
+const LIMITS = limitsFor(load(path.join(__dirname, ".."), CAL_FILE));
 
 function calView(F) {
   const K = isO(F) && isO(F.constants) ? F.constants : {};
   return {
     window: isO(F) && typeof F.window === "string" ? F.window : null, origins: isO(F) && fin(F.origins) ? F.origins : null, playerWeeks: isO(F) && fin(F.playerWeeks) ? F.playerWeeks : null,
+    originsRebuilt: isO(F) && fin(F.originsRebuilt) ? F.originsRebuilt : 0,   // E-234: the note says how many deadlines are rebuilt, not issued
     beta0: K.beta0, betaSlope: K.betaSlope, betaFloor: K.betaFloor, seBeta0: K.seBeta0, seBetaSlope: K.seBetaSlope,
     TP: K.TP, TW: K.TW, PP: K.PP, W0: K.W0, W1: K.W1, poolMin: K.poolMin,
     k: K.k, kSe: K.kSe, rmse: K.rmse, benchRmse: K.benchRmse, calSd: K.calSd, maxTested: K.maxTested,
@@ -97,10 +107,10 @@ function build(opts) {
   const get = (k, rel) => (k in IN ? IN[k] : load(root, rel));
   const MC = get("MC", "data/mc_data.json"), PLAN = get("PLAN", "data/plan.json"), PRE = get("PRE", "data/pre.json"), STATE = get("STATE", "state/kwezi.json"), CALF = get("CAL", CAL_FILE);
   const nBase = fin(opts.n) && opts.n >= 2 ? Math.floor(opts.n) : N_DRAWS, base = fin(opts.seed) ? opts.seed >>> 0 : C.BASE_SEED;
-  const cal = calView(CALF), K = isO(CALF) && isO(CALF.constants) ? CALF.constants : null;
+  const cal = calView(CALF), K = isO(CALF) && isO(CALF.constants) ? CALF.constants : null, LIM = limitsFor(CALF);
   const out = { at: new Date().toISOString(), hash: isO(PLAN) && typeof PLAN.hash === "string" ? PLAN.hash : null, n: nBase, seed: base, ms: 0, cal, scale: C.SCALE.slice(), entries: {} };
   const E_ = out.entries;
-  const basis0 = (weeks, n) => ({ n: n || 0, weeks: weeks || [], seed: base, differing: 0, approx: [], limits: LIMITS.slice() });
+  const basis0 = (weeks, n) => ({ n: n || 0, weeks: weeks || [], seed: base, differing: 0, approx: [], limits: LIM.slice() });
   const fail = (id, game, kind, a, b, why, weeks) => {
     E_[id] = { ok: false, game, kind, a: a || null, b: b || null, favours: null, p: null, pRaw: null, word: null, beyondRecord: null,
       mean: null, meanSim: null, meanEp: null, p10: null, p50: null, p90: null, sd: null, sdSim: null, sdModel: null, mcSe: null, basis: basis0(weeks, 0), why: String(why) };
@@ -181,7 +191,7 @@ function build(opts) {
       }
       const r = run.r, n = run.n, diff = run.diff;
       const approx = r.approx.slice(); (meta.approx || []).concat(bw0 ? ["bench-weight-0"] : []).forEach((x) => { if (approx.indexOf(x) < 0) approx.push(x); });
-      const limits = LIMITS.concat(meta.limits || []);
+      const limits = LIM.concat(meta.limits || []);
       const hs = gws.map((g) => g - next);
       // the edge shrink this decision takes, named with its class and its figure one week ahead of its first week; its SE is
       // the one modelError uses (the class's seLine at that horizon where the constants carry it, else the straight line)

@@ -22,7 +22,7 @@ KEYS = ("now", "later", "never")
 scenario = next((a for a in sys.argv[1:] if a in KEYS), None)
 if scenario is None:
     sys.exit("usage: solve_scenario.py <now|later|never> [TL] [--gap G]")
-gap = float(sys.argv[sys.argv.index("--gap") + 1]) if "--gap" in sys.argv else 0.004
+gap = float(sys.argv[sys.argv.index("--gap") + 1]) if "--gap" in sys.argv else solve.PROOF_GAP   # E-234: the plan's proof (was 0.004)
 tl = next((int(a) for a in sys.argv[1:] if a.isdigit()), 900)   # solve.ARGS.tl only reads a leading positional, and the scenario name comes first
 path = solve.ARGS.timing
 if not os.path.exists(path):

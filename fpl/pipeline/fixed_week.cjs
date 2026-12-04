@@ -124,7 +124,7 @@ const env = Object.assign({}, process.env, { SOLVER_IN: SHIN, SOLVER_TIMING: SHT
 // E-195: the GW19 wildcard is built on a HELD GW19 (pipeline/latest_wildcard.py), so the detailed window must stop before it.
 // From GW11 the default eight weeks (GW11–18) already do; from GW13 they would run through GW19, so the window is cut to end at GW18.
 const py = "import json, solve\nW = [g for g in solve.GWS if g <= solve.IN['cEnd']]\nTD = min(8, W.index(solve.SET1_LAST)) if solve.SET1_LAST in W else 8\n" +
-  "r = solve.classic(time_limit=" + TL + ", gap=0.004, detail=TD, **solve.scenario_kwargs('never'))\n" +
+  "r = solve.classic(time_limit=" + TL + ", gap=solve.PROOF_GAP, detail=TD, **solve.scenario_kwargs('never'))\n" +
   "t = json.load(open(solve.ARGS.timing)); t['never'] = {k: r[k] for k in solve.TIMING_KEYS if k in r}; solve.dump(t, solve.ARGS.timing)\n" +
   "print('never (from GW%d)' % solve.IN['next'], r.get('status'), r.get('secs'), 's · gap', r.get('gap'), '· total', r.get('total'), flush=True)\n";
 process.stdout.write(execFileSync("python3", ["-c", py], { cwd: path.join(ROOT, "pipeline"), env, encoding: "utf8", maxBuffer: 1 << 26 }));

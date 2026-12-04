@@ -17,7 +17,7 @@ How one week t is built.
   3. The squad and the bank go back to what they were before t (that is the free hit), the free-transfer count is kept,
      nothing spent and nothing added (Part N1), and every week after t is solved again from there: a shifted input that
      starts at t+1 (the bench boost only if it is not yet played, the free hit gone, anybody sold before t priced out, the
-     model's own no-rebuy rule), solved as the "never" case by pipeline/solve_scenario.py (900 s, gap 0.004, GW19 kept
+     model's own no-rebuy rule), solved as the "never" case by pipeline/solve_scenario.py (900 s, the plan's proof solve.PROOF_GAP, GW19 kept
      free) and given its GW19 wildcard by pipeline/latest_wildcard.py: the same two programs, unchanged, on other files.
   4. The weeks are joined (before t, the free hit, after t) and scored on the unscaled expected points.
 The week chosen is the one whose plan scores most to the end of the window (GW19); the month's own points are reported
@@ -53,7 +53,7 @@ import solve
 HERE = os.path.dirname(os.path.abspath(__file__)); REPO = os.path.dirname(HERE)
 data_path = sys.argv[sys.argv.index("--data") + 1] if "--data" in sys.argv else os.path.join(REPO, "data", "mc_data.json")
 TL = solve.ARGS.tl or 900
-GAP = 0.004
+GAP = solve.PROOF_GAP   # E-230 / E-233: 0.1%, the proof every plan-of-record solve asks for (was 0.004)
 GAP_MAX = 0.01            # the proof qa/plan_legality.cjs asks of every timing scenario (GAP_MAX there)
 WORKERS = max(1, min(3, (os.cpu_count() or 2) - 1))   # one solve per core, one core left for the rest (E-129)
 
@@ -171,7 +171,7 @@ def fh_week(g, basew):
     sq0 = list(prefix[-1]["squad"]) if prefix else list(C["squad"]); bank0 = prefix[-1]["bank"] if prefix else C["bank"]
     ft = basew[pi]["ftBefore"]
     budget = round(sum(sellv(i) for i in sq0) + bank0, 1)
-    best = solve.one_week_best(ti, budget)
+    best = solve.one_week_best(ti, budget, gap=solve.PROOF_GAP)   # E-234: the free-hit week to the plan's proof (the protected default is 0.002)
     if best is None:
         return {"ok": False, "why": "no feasible fifteen under a budget of %.1f" % budget}
     ins = [i for i in best["squad"] if i not in sq0]; outs = [i for i in sq0 if i not in best["squad"]]
@@ -329,7 +329,7 @@ out = {"ok": True, "constructed": True, "baseKey": BASE, "wcGw": wc_gw, "month":
        "best": {"ok": True, "constructed": True, "from": best["base"], "fhGw": best["gw"], "wcGw": wc_gw, "total": best["total"], "month": best["month"],
                 "bbGw": bb_gw, "pin": best["pin"], "proof": best["proof"], "baseProof": best["baseProof"], "baseWeeks": best["baseWeeks"], "weeks": best["weeks"]},
        "cands": [{k: r[k] for k in ("gw", "total", "month", "bbGw", "fhEp", "heldEp", "budget", "changes", "base")} | {"status": r["proof"]["status"], "gap": r["proof"]["gap"], "secs": r["proof"]["secs"]} for r in per_week],
-       "pairs": [({k: r[k] for k in ("gw", "base", "pin", "total", "month", "bbGw")} | {"ok": True, "gap": r["proof"]["gap"], "status": r["proof"]["status"], "baseGap": (r["baseProof"] or {}).get("gap")}) if r["ok"]
+       "pairs": [({k: r[k] for k in ("gw", "base", "pin", "total", "month", "bbGw")} | {"ok": True, "gap": r["proof"]["gap"], "status": r["proof"]["status"], "baseGap": (r["baseProof"] or {}).get("gap"), "baseStatus": (r["baseProof"] or {}).get("status")}) if r["ok"]
                  else {"gw": r["gw"], "base": r["base"], "pin": r.get("pin"), "ok": False, "why": r["why"][:300]} for r in results]
                 + [{"gw": None, "base": b["key"], "pin": b["pin"], "ok": False, "why": b["why"][:300]} for b in bad_bases],
        "pairsComplete": not failed, "pinned": bool(pins), "pinSkip": pin_skip, "pairsDistinct": distinct,

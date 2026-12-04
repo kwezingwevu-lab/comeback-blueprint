@@ -1,1 +1,1 @@
-month: Optimization terminated successfully. (HiGHS Status 7: Optimal) · 25.9 s · gap 0.004965698436599206 · GW14 65.19 · December (GW13-18) 335.11 · to GW19 401.70 · written to /tmp/claude-0/-home-user-comeback-blueprint/8f4af8d8-1eb6-54a0-8ea3-bc1fd9937384/scratchpad/v44/fpl/data/solver_horizons.json
+month: Optimization terminated successfully. (HiGHS Status 7: Optimal) · 28.6 s · gap 0.0009989752490700363 · GW14 65.19 · December (GW13-18) 335.11 · to GW19 401.70 · written to /home/user/comeback-blueprint/fpl/data/solver_horizons.json

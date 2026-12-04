@@ -17,6 +17,16 @@ const KEYS = ["fetched_at","source","next_event","current_event","total_players"
 for (const k of KEYS) ok(`key ${k}`, k in L);
 // E-186: the survivor league block, when a refresh has written it, holds entry ids and scores only.
 if (L.survivor) ok("survivor block is ids and scores only", Array.isArray(L.survivor.members) && L.survivor.members.every((m) => Object.keys(m).sort().join(",") === "entry,gws" && Number.isInteger(m.entry) && m.gws.every((r) => Array.isArray(r) && r.length === 3 && r.every(Number.isFinite))), String(L.survivor.members && L.survivor.members.length));
+// The finishing forecast's feed (4 Dec 2026, pipeline/forecast.cjs), when a refresh has written it: entry ids, team names and
+// scores only. A feed that failed carries only its time and why; either way no personal name key appears anywhere in it.
+if (L.forecastFeed) {
+  const F = L.forecastFeed, H2H_ROW = "entry,entry_name,matches_drawn,matches_lost,matches_played,matches_won,points_for,rank,total", MINE_ROW = "bye,event,ko,opp";
+  const text = JSON.stringify(F), named = /"(player_first_name|player_last_name|player_name|short_name)"\s*:/.test(text);
+  const shapeOk = !!F.why || (Array.isArray(F.events) && Array.isArray(F.h2h) &&
+    F.h2h.every((h) => Number.isInteger(h.id) && Array.isArray(h.standings) && h.standings.every((r) => Object.keys(r).sort().join(",") === H2H_ROW) && Array.isArray(h.mine) && h.mine.every((m) => Object.keys(m).sort().join(",") === MINE_ROW)) &&
+    (!F.overall || !!F.overall.why || (Array.isArray(F.overall.pages) && F.overall.pages.every((p) => Number.isInteger(p.page) && p.rows.every((r) => Array.isArray(r) && r.length === 3 && r.every(Number.isFinite))))));
+  ok("forecast feed holds entry ids, team names and scores only", !named && shapeOk, F.why ? "failed: " + F.why : (F.h2h || []).length + " head-to-head leagues, " + (F.overall && F.overall.pages ? F.overall.pages.length + " overall pages" : "no overall pages") + ", " + F.requests + " requests");
+}
 ok("fetched_at ISO UTC", /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(L.fetched_at), L.fetched_at);
 // frozen-ok: the Premier League is twenty clubs. That is the competition's shape, not an
 // observation of one pull, and if it ever changes the whole model changes with it.

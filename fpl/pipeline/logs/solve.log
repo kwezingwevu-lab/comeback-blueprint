@@ -1,6 +1,6 @@
-plan Optimization terminated successfully. (HiGHS Status 7: Optimal) 24.2 s · gap 0.004778545628771134 · total 401.7
-no-wildcard 15.1 s · gap 0.004137386121682012 · total 388.68
-free hit [(14, 1.95), (15, 4.87), (16, 2.61), (17, 1.63), (18, 1.94), (19, 2.15)]
+plan Optimization terminated successfully. (HiGHS Status 7: Optimal) 35.2 s · gap 0.0009924810857164085 · total 401.26
+no-wildcard 19.2 s · gap 0.0009206041485660448 · total 389.47
+free hit [(14, 1.95), (15, 4.28), (16, 4.66), (17, 1.62), (18, 1.89), (19, 2.83)]
 draft 0.0 s · value 316.76 base 314.2 [('Schade', 'Cunha'), ('Anderson', 'Tielemans')]
 draft if taken 316.14 [('Anderson', 'Cunha'), ('Janelt', 'Tielemans')]
-done in 39.5 s · /tmp/claude-0/-home-user-comeback-blueprint/8f4af8d8-1eb6-54a0-8ea3-bc1fd9937384/scratchpad/v44/fpl/data/solver_out.json
+done in 54.6 s · /home/user/comeback-blueprint/fpl/data/solver_out.json

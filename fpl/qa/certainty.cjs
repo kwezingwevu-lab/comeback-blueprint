@@ -32,7 +32,10 @@
  *      stated judgment) that reduces to the drawn figure with no widening at face value and falls with a lower level; its
  *      range is the chance at the judgment's own 10th and 90th percentiles of level, and its note carries no literal record
  * Plus the contract: PRE.certainty's shape, the entries the block must carry (when their data exists), the flags,
- * the c1Arm copy byte-equal to src/ui.jsx's, and the constants file's drift from its first fit.
+ * the c1Arm copy byte-equal to src/ui.jsx's, the constants file's drift from its first fit, and the record rules (every issued
+ * origin's commit holds its own gameweek's block and is the last before its deadline; the issued origins cover every deadline from
+ * the first engine block to the last finished gameweek; the rebuilt origins are labelled so and precede the first issued; the
+ * adopted fit is the one the rule picks; LIMITS[0] states the counts and window the file holds), each with a mutation.
  */
 "use strict";
 const fs = require("fs"), path = require("path"), Module = require("module");
@@ -403,13 +406,159 @@ const APPROX = ["bench-weight-0", "bestXI-sides", "normal-rest", "beta-extrapola
 }
 {
   const F = CALF, bad = [];
-  ["asOf", "window", "constants", "se", "origins", "playerWeeks", "commits", "provenance", "limits", "reliability", "coverage80"].forEach((k) => { if (!(k in F)) bad.push(k); });
+  ["asOf", "window", "constants", "se", "origins", "originsIssued", "originsRebuilt", "originList", "targetWeeks", "playerWeeks", "commits", "rebuilt", "fits", "adoption", "provenance", "limits", "reliability", "coverage80"].forEach((k) => { if (!(k in F)) bad.push(k); });
   if (!C.calOk(F.constants)) bad.push("constants");
-  if (Object.keys(F.commits || {}).length !== F.origins) bad.push("commits");
-  ok("data/certainty_cal.json carries its constants with provenance (window, origins, player-weeks, standard errors, commits, date)", bad.length === 0, bad.join(", "));
+  ok("data/certainty_cal.json carries its constants with provenance (window, origins issued and rebuilt, player-weeks, standard errors, commits, both fits and the adoption, date); what the origins must be is held by the record rules below", bad.length === 0, bad.join(", "));
   // the shipped constants are the script's refit; each stays within 1.5 of its own SE of the first fit it is kept beside
   const se = isObj(F.se) ? F.se : {}, ff = isObj(F.firstFit) ? F.firstFit : {}, keys = Object.keys(se), drift = keys.filter((k) => !(Math.abs(F.constants[k] - ff[k]) <= 1.5 * se[k]));
   ok("data/certainty_cal.json: every refit constant with an SE is within 1.5 SE of the first fit (" + keys.length + ": " + keys.join(", ") + ")", keys.length >= 8 && drift.length === 0, drift.map((k) => k + " " + F.constants[k] + " v " + ff[k] + " (SE " + se[k] + ")").join("; "));
+}
+
+/* ───────── the record behind the constants (the manager's ask of 4 Dec 2026: "use all deadlines for record") ───────── */
+// The rules (E-193: each is stated as the rule it stands for, every figure derived from git, data/live.json and the file):
+//   issued   every issued origin's commit holds a block whose gw.next is that origin's gameweek, and is the last commit to
+//            touch data/mc_data.json before that gameweek's deadline (the block the app published for it)
+//   cover    the issued origins cover every deadline from the first engine block in git to the last finished gameweek
+//   rebuilt  every rebuilt origin is labelled rebuilt, precedes the first issued one, has no block in git before its own
+//            deadline, and is cut back from the first issued origin's block; the gameweeks below the calibration floor
+//            (two earlier weeks to rate players from) are not rebuilt
+//   adopted  the file's constants are the fit the rule picks (all-deadline when its beta0 is within two standard errors of the
+//            issued-only fit's), and both fits are stored
+//   limit    pipeline/certainty.cjs's first limit states the counts and the window the file holds
+const cp = require("child_process");
+const CALM = require(path.join(ROOT, "pipeline", "certainty_cal.cjs"));
+const LIVEF = read("data/live.json"), DEADLINE = {}; LIVEF.events.forEach((e) => { DEADLINE[e.id] = e.deadline_time; });
+const LAST_FINISHED = Math.max.apply(null, LIVEF.events.filter((e) => e.finished).map((e) => e.id));
+const CAL_FLOOR = Number((/g >= (\d+)/.exec(fs.readFileSync(path.join(ROOT, "pipeline", "calibrate.js"), "utf8")) || [])[1]);   // pipeline/calibrate.js starts at the first week with two earlier ones
+const FIT_KEYS_Q = ["beta0", "betaSlope", "betaFloor", "seBeta0", "seBetaSlope", "TP", "TW", "PP", "W0", "W1", "k", "rmse"];
+// git, when the clone has its history (a shallow clone has none: those checks then say so and are not counted)
+const H = (() => {
+  try {
+    const out = (args) => cp.execFileSync("git", ["-C", ROOT].concat(args), { maxBuffer: 1 << 29, stdio: ["ignore", "pipe", "pipe"] }).toString();
+    if (out(["rev-parse", "--is-shallow-repository"]).trim() === "true") return null;
+    const pre = out(["rev-parse", "--show-prefix"]).trim(), memo = {};
+    const nextOf = (sha) => (memo["n" + sha] = memo["n" + sha] !== undefined ? memo["n" + sha] : JSON.parse(out(["show", sha + ":" + pre + "data/mc_data.json"])).gw.next);
+    const hasEngine = (sha) => { try { out(["cat-file", "-e", sha + ":" + pre + "src/mc_engine.js"]); return true; } catch (e) { return false; } };
+    const first = out(["rev-list", "--reverse", "HEAD", "--", "data/mc_data.json"]).split("\n").filter(Boolean).find(hasEngine);
+    if (!first) return null;
+    return { nextOf, firstNext: nextOf(first), first,
+      lastBefore: (g) => out(["log", "-1", "--format=%H", "--before=" + DEADLINE[g], "--", "data/mc_data.json"]).trim(),
+      anyBefore: (g) => out(["log", "-1", "--format=%H", "--before=" + DEADLINE[g], "--", "data/mc_data.json", "src/mc_engine.js"]).trim() !== "" };
+  } catch (e) { return null; }
+})();
+function recordProblems(M, F, git) {
+  const P = { shape: [], issued: [], cover: [], rebuilt: [], adopted: [] };
+  const issued = Object.keys(M.ORIGINS).map(Number).sort((a, b) => a - b), reb = M.REBUILT.slice().sort((a, b) => a - b), all = reb.concat(issued);
+  // the file is this script's output
+  if (JSON.stringify(F.commits) !== JSON.stringify(M.ORIGINS)) P.shape.push("commits in the file are not the script's issued origins");
+  if (F.originsIssued !== issued.length || F.originsRebuilt !== reb.length || F.origins !== all.length) P.shape.push("counts " + F.origins + "/" + F.originsIssued + "/" + F.originsRebuilt + " v " + all.length + "/" + issued.length + "/" + reb.length);
+  const lst = Array.isArray(F.originList) ? F.originList : [];
+  if (JSON.stringify(lst.map((o) => o.gw + o.kind)) !== JSON.stringify(all.slice().sort((a, b) => a - b).map((g) => g + (reb.indexOf(g) >= 0 ? "rebuilt" : "issued")))) P.shape.push("originList is not the origins labelled issued or rebuilt");
+  const tw = F.targetWeeks || {};
+  if (!(tw.from === Math.min.apply(null, all) && tw.to === LAST_FINISHED && tw.n === tw.to - tw.from + 1 && F.window === "GW" + tw.from + "–" + tw.to)) P.shape.push("window " + F.window + " / targetWeeks " + JSON.stringify(tw) + " are not the first origin to GW" + LAST_FINISHED);
+  // issued: the block each commit holds, and that it is the last one before the deadline
+  issued.forEach((g) => {
+    const e = lst.find((o) => o.gw === g), d = DEADLINE[g - 1], t = e && e.asOf && Date.parse(e.asOf);
+    if (!(t && t < Date.parse(DEADLINE[g]) && t > Date.parse(d))) P.issued.push("GW" + g + " data time " + (e && e.asOf) + " is not between the deadlines of GW" + (g - 1) + " and GW" + g);
+    if (git) {
+      if (git.nextOf(M.ORIGINS[g]) !== g) P.issued.push("GW" + g + " " + M.ORIGINS[g] + " holds a block for GW" + git.nextOf(M.ORIGINS[g]));
+      const lb = git.lastBefore(g); if (!(lb && (lb.startsWith(M.ORIGINS[g]) || M.ORIGINS[g].startsWith(lb)))) P.issued.push("GW" + g + " " + M.ORIGINS[g] + " is not the last block committed before its deadline (" + lb.slice(0, 7) + ")");
+    }
+  });
+  // cover: the first engine block to the last finished gameweek, every deadline
+  const lo = git ? git.firstNext : issued[0], want = []; for (let g = lo; g <= LAST_FINISHED; g++) want.push(g);
+  if (JSON.stringify(issued) !== JSON.stringify(want)) P.cover.push("issued GW" + issued.join(",") + " against every deadline GW" + lo + " to GW" + LAST_FINISHED + (git ? " (the first engine block is for GW" + git.firstNext + ")" : " (from the first origin; no git history)"));
+  // rebuilt
+  const rb = (F.rebuilt && F.rebuilt.origins) || [];
+  if (!reb.length || reb.some((g) => !(g < issued[0]))) P.rebuilt.push("a rebuilt origin does not precede the first issued one (GW" + issued[0] + "): " + reb.join(","));
+  if (JSON.stringify(reb) !== JSON.stringify(rb) || lst.filter((o) => o.kind === "rebuilt").some((o) => o.commit !== M.ORIGINS[issued[0]] || o.cutBackTo !== o.gw) || !F.rebuilt || F.rebuilt.from !== M.ORIGINS[issued[0]]) P.rebuilt.push("the file does not label them rebuilt from the first issued origin's block");
+  if (!(reb[0] === CAL_FLOOR && reb[reb.length - 1] === issued[0] - 1)) P.rebuilt.push("rebuilt GW" + reb.join(",") + " are not every week from the calibration floor GW" + CAL_FLOOR + " to GW" + (issued[0] - 1));
+  if (!(F.provenance && /rebuilt/.test(F.provenance.rebuilt || "") && /GW1 and GW2 cannot be rebuilt/.test(F.provenance.rebuilt || "")) || !(F.limits || []).some((s) => /rebuilt/.test(s))) P.rebuilt.push("provenance and limits do not say they are rebuilt, and why GW1 and GW2 are not");
+  if (git) reb.forEach((g) => { if (git.anyBefore(g)) P.rebuilt.push("GW" + g + " has an issued block in git before its deadline, so it is not rebuilt"); });
+  // adopted
+  const fi = F.fits && F.fits.issued, fa = F.fits && F.fits.all;
+  if (!fi || !fa || !F.adoption) P.adopted.push("both fits and the adoption are not stored");
+  else {
+    const a = M.adopt(fi.constants.beta0, fi.constants.seBeta0, fa.constants.beta0), cs = F.adoption.adopted === "all" ? fa : fi;
+    if (F.adoption.adopted !== a.adopted) P.adopted.push("adopted " + F.adoption.adopted + " but the rule picks " + a.adopted);
+    if (FIT_KEYS_Q.some((k) => F.constants[k] !== cs.constants[k]) || F.origins !== cs.origins || F.window !== cs.window || F.playerWeeks !== cs.playerWeeks) P.adopted.push("the file's constants are not the " + F.adoption.adopted + " fit");
+    if (!(typeof F.adoption.why === "string" && F.adoption.why.length > 40 && F.adoption.within === (a.adopted === "all"))) P.adopted.push("the reason is missing or contradicts the choice");
+    if (fi.originsRebuilt !== 0 || fa.originsRebuilt !== reb.length || fi.originsIssued !== issued.length) P.adopted.push("the two fits do not hold issued only, and all");
+    // the rule itself, on cases built here (an inside, an outside and the edge)
+    const c = [M.adopt(0.7, 0.2, 0.75).adopted, M.adopt(0.7, 0.2, 1.2).adopted, M.adopt(0.7, 0.2, 0.3).adopted, M.adopt(0.7, 0.2, 1.1).adopted];
+    if (JSON.stringify(c) !== JSON.stringify(["all", "issued", "all", "all"])) P.adopted.push("the rule on built cases gave " + c.join(","));
+  }
+  return P;
+}
+const flat = (P) => [].concat.apply([], Object.keys(P).map((k) => P[k]));
+{
+  const P = recordProblems(CALM, CALF, H);
+  const stamp = () => (H ? "" : " (git history not in this clone: the commit and first-block parts of this rule were not run)");
+  if (!H) console.log("SKIP record rules that read git (shallow clone or no git): the commit, last-block-before-deadline, first-engine-block and no-block-before-GW3-to-5 parts; the file-only parts run below");
+  ok("record, shape: the file's counts, origin list, window and target weeks are the script's origins from the first to the last finished gameweek (" + CALF.origins + " origins: " + CALF.originsIssued + " issued, " + CALF.originsRebuilt + " rebuilt, " + CALF.window + ")", P.shape.length === 0, P.shape.join("; "));
+  ok("record, issued: every issued origin's commit holds a block for its own gameweek and is the last committed before its deadline; its data time falls between the previous deadline and its own" + stamp(), P.issued.length === 0, P.issued.join("; "));
+  ok("record, cover: the issued origins cover every deadline from the first engine block to the last finished gameweek (GW" + (H ? H.firstNext : "?") + " to GW" + LAST_FINISHED + ", derived from git and data/live.json)" + stamp(), P.cover.length === 0, P.cover.join("; "));
+  ok("record, rebuilt: every rebuilt origin is labelled rebuilt, precedes the first issued one, has no issued block before its deadline, and is cut back from that origin's block; GW1 and GW2 (below the calibration floor GW" + CAL_FLOOR + ") are not rebuilt" + stamp(), P.rebuilt.length === 0, P.rebuilt.join("; "));
+  ok("record, adopted: the constants are the fit the rule picks (all-deadline when its beta0 is within 2 SE of the issued-only fit's), both fits are stored, and the rule gives the inside, the outside and the edge as built here (" + CALF.adoption.adopted + ": " + CALF.adoption.difference + " against " + CALF.adoption.limit + ")", P.adopted.length === 0, P.adopted.join("; "));
+  bites("an origin dropped from the script (GW9)", () => flat(recordProblems(mutant("pipeline/certainty_cal.cjs", '9: "4cef5b7", ', ""), CALF, H)).length === 0);
+  bites("an issued origin pointing at the commit of another gameweek (GW8 given GW9's)", () => flat(recordProblems(mutant("pipeline/certainty_cal.cjs", '8: "d790a04"', '8: "4cef5b7"'), CALF, H)).length === 0);
+  bites("the rule's choice inverted", () => flat(recordProblems(mutant("pipeline/certainty_cal.cjs", 'adopted: diff <= lim ? "all" : "issued"', 'adopted: diff <= lim ? "issued" : "all"'), CALF, H)).length === 0);
+  bites("a rebuilt origin that does not precede the first issued one (GW6 listed as rebuilt)", () => flat(recordProblems(mutant("pipeline/certainty_cal.cjs", "const REBUILT = [3, 4, 5]", "const REBUILT = [3, 4, 5, 6]"), CALF, H)).length === 0);
+  bites("a rebuilt origin dropped (GW4)", () => flat(recordProblems(mutant("pipeline/certainty_cal.cjs", "const REBUILT = [3, 4, 5]", "const REBUILT = [3, 5]"), CALF, H)).length === 0);
+}
+/* E-234 (4 Dec 2026): the record grows by itself (pipeline/certainty_cal.cjs laterOrigins). Four rules, each with mutations:
+   the reviewed typed list never shrinks; the git rule reproduces every reviewed origin from the real history; on a small
+   repository built here with decoys (a re-commit of last week's block before a deadline, a block committed after its
+   deadline) the rule keeps only the true origin; and on a shallow clone it takes the later origins back from the file. */
+{
+  const os = require("os");
+  const T = CALM.TYPED_ORIGINS || {}, tg = Object.keys(T).map(Number).sort((a, b) => a - b);
+  const typedOk = (M) => { const k = Object.keys(M.TYPED_ORIGINS || {}).map(Number).sort((a, b) => a - b); return k.length > 0 && k[k.length - 1] >= 13 && k.every((g, i) => g === k[0] + i); };
+  ok("E-234 record: the reviewed typed list runs without a gap from GW" + tg[0] + " to GW" + tg[tg.length - 1] + " and never ends before GW13, the last deadline reviewed by hand (4 Dec 2026)", typedOk(CALM), tg.join(","));
+  bites("the typed list's last origin (GW13) dropped, to be re-derived from git", () => typedOk(mutant("pipeline/certainty_cal.cjs", ', 13: "d73d131" }', " }")));
+  if (H) {
+    const re = CALM.laterOrigins(ROOT, { last: tg[0] - 1, quiet: true }), bad = tg.filter((g) => re[g] !== T[g]);
+    ok("E-234 record: the git rule, run from before the first typed gameweek, reproduces every reviewed origin exactly (" + tg.map((g) => "GW" + g + " " + re[g]).join(", ") + ")", bad.length === 0, bad.map((g) => "GW" + g + " " + re[g] + " against " + T[g]).join("; "));
+  } else console.log("SKIP E-234 record: the git rule against the reviewed origins (no git history in this clone)");
+  /* a small repository with decoys */
+  let dir = null, shallow = null;
+  try {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), "e234-")); const g = (args, env) => cp.execFileSync("git", ["-C", dir, "-c", "user.name=qa", "-c", "user.email=qa@example.invalid"].concat(args), { env: Object.assign({}, process.env, env || {}), stdio: ["ignore", "pipe", "ignore"] }).toString().trim();
+    cp.execFileSync("git", ["init", "-q", dir]); fs.mkdirSync(path.join(dir, "data"));
+    const D = ["2026-01-10T12:00:00Z", "2026-01-17T12:00:00Z", "2026-01-24T12:00:00Z"];
+    fs.writeFileSync(path.join(dir, "data", "live.json"), JSON.stringify({ events: D.map((d, i) => ({ id: i + 1, finished: true, deadline_time: d })) }));
+    const commit = (next, at, extra) => { fs.writeFileSync(path.join(dir, "data", "mc_data.json"), JSON.stringify({ gw: { next }, k: at })); if (extra) fs.writeFileSync(path.join(dir, "data", "certainty_cal.json"), JSON.stringify(extra)); g(["add", "-A"]); g(["commit", "-q", "-m", "block " + next + " at " + at], { GIT_AUTHOR_DATE: at, GIT_COMMITTER_DATE: at }); return g(["log", "-1", "--format=%h"]); };
+    const c1 = commit(1, "2026-01-10T10:00:00Z");                    // GW1's block before its deadline: the origin
+    commit(1, "2026-01-17T09:00:00Z");                               // decoy: last week's block re-committed before GW2's deadline
+    const c3 = commit(3, "2026-01-24T14:00:00Z", { commits: { 1: c1, 2: "abcdef1" } });   // decoy: GW3's block after its deadline
+    const want = JSON.stringify({ 1: c1 });
+    const run = (M, o) => JSON.stringify(M.laterOrigins(dir, Object.assign({ quiet: true }, o)));
+    ok("E-234 record, built repository: the rule keeps only the block committed for its own gameweek before its deadline (GW1 " + c1 + "), and leaves out a re-commit of last week's block (GW2) and a block committed after its deadline (GW3)", run(CALM, { last: 0 }) === want && run(CALM, { last: 1 }) === "{}", run(CALM, { last: 0 }) + " / " + run(CALM, { last: 1 }));
+    bites("the gameweek guard removed (a block for another gameweek accepted)", () => run(mutant("pipeline/certainty_cal.cjs", "if (M.gw.next !== e.id) {", "if (false) {"), { last: 0 }) === want);
+    bites("the after-the-typed-list filter widened (e.id >= last)", () => run(mutant("pipeline/certainty_cal.cjs", "e.finished === true && e.id > last &&", "e.finished === true && e.id >= last &&"), { last: 1 }) === "{}");
+    bites("the last block before the deadline read as the first after it", () => run(mutant("pipeline/certainty_cal.cjs", '"--before=" + e.deadline_time', '"--after=" + e.deadline_time'), { last: 0 }) === want);
+    /* a shallow clone of it: no history, so the later origins come back from the file it carries */
+    shallow = fs.mkdtempSync(path.join(os.tmpdir(), "e234s-")); fs.rmdirSync(shallow);
+    cp.execFileSync("git", ["clone", "-q", "--depth", "1", "file://" + dir, shallow], { stdio: ["ignore", "pipe", "ignore"] });
+    const fromFile = JSON.stringify(CALM.laterOrigins(shallow, { last: 0, quiet: true }));
+    ok("E-234 record, shallow clone: with no history the later origins are the committed record's own (" + fromFile + "), so the file and the script agree on CI's kind of checkout", fromFile === JSON.stringify({ 1: c1, 2: "abcdef1" }), fromFile);
+    bites("the shallow-clone fallback removed", () => JSON.stringify(mutant("pipeline/certainty_cal.cjs", 'if (git(["rev-parse", "--is-shallow-repository"]) === "true") return fromFile("a shallow clone");', "").laterOrigins(shallow, { last: 0, quiet: true })) === fromFile);
+  } catch (e) { ok("E-234 record: the built repository and its shallow clone could be made", false, String(e && e.message || e).slice(0, 160)); }
+  finally { [dir, shallow].forEach((d) => { try { if (d) fs.rmSync(d, { recursive: true, force: true }); } catch (e) { /* left in the temp folder */ } }); }
+}
+{
+  // limit: certainty.cjs's first limit is written from the file, here and for a file with other counts
+  const lim = (CM, F) => {
+    const bad = [], s = CM.LIMITS[0], w = F.targetWeeks;
+    [F.origins + " deadlines", "GW" + w.from + " to GW" + w.to, F.originsIssued + " issued", F.originsRebuilt + " rebuilt", "about " + w.n + " weeks"].forEach((x) => { if (s.indexOf(x) < 0) bad.push("LIMITS[0] lacks \"" + x + "\""); });
+    const F2 = JSON.parse(JSON.stringify(F)); F2.origins = F.origins + 1; F2.originsIssued = F.originsIssued + 1; F2.targetWeeks = { from: w.from, to: w.to + 1, n: w.n + 1 };
+    const R = CM.build({ root: ROOT, n: 200, inputs: { CAL: F2 } }), ids = Object.keys(R.entries), t = ids.length ? R.entries[ids[0]].basis.limits[0] : "";
+    [F2.origins + " deadlines", "GW" + w.from + " to GW" + (w.to + 1), F2.originsIssued + " issued", "about " + F2.targetWeeks.n + " weeks"].forEach((x) => { if (t.indexOf(x) < 0) bad.push("an entry's first limit lacks \"" + x + "\" for a file that says so"); });
+    return bad;
+  };
+  const b = lim(CERT, CALF);
+  ok("record, limit: LIMITS[0] states the counts and the window the file holds (" + CERT.LIMITS[0].slice(0, 150) + "...), and follows a file with other counts into every entry's first limit", b.length === 0, b.join("; "));
+  bites("LIMITS[0] typed with the old count", () => lim(mutant("pipeline/certainty.cjs", "const limitsFor = (F) => [sampleLimit(F)].concat(LIMITS_REST);", 'const limitsFor = (F) => ["Calibrated on one season so far: seven deadlines, GW6 to GW12. Decisions share players, so the effective sample is about seven weeks."].concat(LIMITS_REST);'), CALF).length === 0);
 }
 
 /* ───────── 17 the edge shrink by class (conformance of 30 Nov 2026, finding 2) ───────── */

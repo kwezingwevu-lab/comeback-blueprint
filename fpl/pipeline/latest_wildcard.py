@@ -81,7 +81,7 @@ for w in weeks[:tl]:
 saved = {i: P[i]["ep"][tl] for i in sold if i in P}
 for i in saved: P[i]["ep"][tl] = -99.0
 try:
-    best = solve.one_week_best(tl, budget)
+    best = solve.one_week_best(tl, budget, gap=solve.PROOF_GAP)   # E-234: the plan's proof (the protected default is 0.002)
 finally:
     for i, v in saved.items(): P[i]["ep"][tl] = v
 if best is None:
@@ -109,7 +109,7 @@ for t2 in range(tl + 1, T):
     saved2 = {i: P[i]["ep"][t2] for i in P if i not in sq}
     for i in saved2: P[i]["ep"][t2] = -99.0
     try:
-        hold = solve.one_week_best(t2, 1000.0)
+        hold = solve.one_week_best(t2, 1000.0, gap=solve.PROOF_GAP)   # E-234
     finally:
         for i, v in saved2.items(): P[i]["ep"][t2] = v
     if hold is None or set(hold["squad"]) != set(sq):

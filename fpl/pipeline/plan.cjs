@@ -73,9 +73,18 @@ function parseArgs(argv) {
   return o;
 }
 
+/* E-234: a record built from several solves is Optimal only when every one of them is (a part with nothing to solve, gap 0,
+   counts as proven); otherwise it carries the first part's own status, so a blended gap is never read as an Optimal one. */
+function partsStatus(parts) {
+  const cs = parts.filter((c) => c && typeof c === "object"), proven = (c) => /Optimal/.test(String(c.status || "")) || c.gap === 0;
+  const bad = cs.find((c) => !proven(c));
+  return bad ? String(bad.status || "unknown") : ((cs.find((c) => /Optimal/.test(String(c.status || ""))) || {}).status || "Optimal");
+}
+
 /* what the interface needs of a solve, and nothing else (kit build.js line 40) */
 function slim(pl) {
-  return pl && pl.ok ? { ok: true, total: pl.total, obj: pl.obj, secs: pl.secs, gap: pl.gap, detail: pl.detail, params: pl.params,
+  // E-234: the solver's status is kept beside its gap, so qa/plan_legality can tell a proven solve from one stopped on its clock
+  return pl && pl.ok ? { ok: true, total: pl.total, obj: pl.obj, secs: pl.secs, gap: pl.gap, status: pl.status, detail: pl.detail, params: pl.params,
     weeks: pl.weeks.map((w) => ({ gw: w.gw, chip: w.chip, xi: w.xi, bench: w.bench, gk2: w.gk2, cap: w.cap, vice: w.vice, in: w.in, out: w.out, ftBefore: w.ftBefore, used: w.used, hits: w.hits, bank: w.bank, ep: w.ep, epNet: w.epNet, held: !!w.held, squad: w.squad })) } : null;
 }
 
@@ -169,7 +178,7 @@ function main() {
           timing.freehit = { month: f.month, base: f.base, cands: f.cands, pairs: Array.isArray(f.pairs) ? f.pairs : [], pairsComplete: f.pairsComplete === true,
             pinned: f.pinned === true, pinSkip: typeof f.pinSkip === "string" ? f.pinSkip : null, pairsDistinct: Number.isInteger(f.pairsDistinct) ? f.pairsDistinct : 0,
             monthBest: f.monthBest, monthBestBb: f.monthBestBb == null ? null : f.monthBestBb, bbInMonth: f.bbInMonth, note: f.note,
-            best: Object.assign(slim(Object.assign({}, b, { obj: null, secs: b.proof.secs, gap: b.proof.gap, params: b.proof.params })), { constructed: true, fhGw: fhW.gw, wcGw: b.wcGw, month: b.month, bbGw: b.bbGw, proof: b.proof,
+            best: Object.assign(slim(Object.assign({}, b, { obj: null, secs: b.proof.secs, gap: b.proof.gap, status: partsStatus([b.proof]), params: b.proof.params })), { constructed: true, fhGw: fhW.gw, wcGw: b.wcGw, month: b.month, bbGw: b.bbGw, proof: b.proof,
               from: b.from || "latest", pin: b.pin == null ? null : b.pin, baseProof: b.baseProof || null }) };
           timingNote += "; free hit folded (GW" + fhW.gw + ", built from " + (b.from || "latest") + ", " + (f.pinned === true ? f.pairsDistinct + " pairs of weeks" : "bench boost not searched with it: " + (f.pinSkip || "no reason given")) + ")";
         } else timingNote += "; free hit left out (" + why + ")";
@@ -198,7 +207,7 @@ function main() {
           : !(Math.abs(r2(ws.reduce((a, w) => a + w.epNet, 0)) - b.total) < 0.011) ? "its total is not the sum of its weeks"
           : null;
         if (!why) {
-          timing.bbNow = Object.assign(slim(Object.assign({}, b, { obj: null, secs: b.proof.secs, gap: Math.max(b.proof.gap, pinned && b.baseProof ? b.baseProof.gap : 0), params: b.proof.params })), {
+          timing.bbNow = Object.assign(slim(Object.assign({}, b, { obj: null, secs: b.proof.secs, gap: Math.max(b.proof.gap, pinned && b.baseProof ? b.baseProof.gap : 0), status: partsStatus([b.proof, pinned && b.baseProof]), params: b.proof.params })), {
             constructed: true, fhGw: fhW.gw, wcGw: lwc, bbGw: b.bbGw, monthPts: b.month, proof: b.proof, from: b.from || "latest", pin: b.pin == null ? null : b.pin, baseProof: b.baseProof || null });
           timingNote += "; Bench Boost now folded as timing.bbNow (BB GW" + b.bbGw + ", FH GW" + fhW.gw + ", " + b.total + ")";
         } else if (why !== own) timingNote += "; Bench Boost now left out (" + why + ")";
@@ -230,7 +239,7 @@ function main() {
           : !(typeof N.gap === "number" && N.gap < 0.01) ? "timing.now itself is not proven"
           : null;
         if (!why) {
-          timing.nowFh = Object.assign(slim(Object.assign({}, b, { obj: null, secs: b.proof.secs, gap: Math.max(b.proof.gap, pinned && b.baseProof ? b.baseProof.gap : 0, N.gap), params: b.proof.params })), {
+          timing.nowFh = Object.assign(slim(Object.assign({}, b, { obj: null, secs: b.proof.secs, gap: Math.max(b.proof.gap, pinned && b.baseProof ? b.baseProof.gap : 0, N.gap), status: partsStatus([b.proof, pinned && b.baseProof, N]), params: b.proof.params })), {
             constructed: true, wcGw: g1, fhGw: fhW.gw, bbGw: b.bbGw == null ? null : b.bbGw, month: f.month, monthPts: b.month, proof: b.proof, from: b.from || "now", pin: b.pin == null ? null : b.pin,
             baseProof: b.baseProof || null, base: f.base, cands: f.cands, pairs: Array.isArray(f.pairs) ? f.pairs : [], pairsComplete: f.pairsComplete === true,
             pinned: f.pinned === true, pairsDistinct: Number.isInteger(f.pairsDistinct) ? f.pairsDistinct : 0, note: f.note });
@@ -286,7 +295,7 @@ function main() {
     // the 30 Nov review: a pinned winner's weeks before the free hit come from its own pinned solve, so its time and status are
     // that solve's; obj and params stay the never solve's (the problem the proof checks in plan_legality are stated against)
     plan = Object.assign({}, fb, { obj: nv.obj, gap: Math.max(nv.gap || 0, fb.proof.gap || 0, (fb.baseProof && fb.baseProof.gap) || 0),
-      secs: r1(((pin ? fb.baseProof.secs : nv.secs) || 0) + (fb.proof.secs || 0)), status: pin ? fb.baseProof.status : nv.status, detail: plan.detail, params: nv.params,
+      secs: r1(((pin ? fb.baseProof.secs : nv.secs) || 0) + (fb.proof.secs || 0)), status: partsStatus([nv, fb.proof, fb.baseProof]), detail: plan.detail, params: nv.params,
       managerChoice: plan.managerChoice, fixedWeek: plan.fixedWeek || null, freeHitGw: fb.fhGw,
       chipChoice: "free hit GW" + fb.fhGw + (fb.bbGw ? ", bench boost GW" + fb.bbGw : "") + ": the best " + timing.freehit.month.name + " weeks (the manager's rule of 30 Nov 2026)" + (np > 0 ? ", the two searched together over " + np + " pairs of weeks" : "") });
     solvedBy += "; free hit GW" + fb.fhGw + " added (pipeline/free_hit.py)";
@@ -328,7 +337,7 @@ function main() {
         const l = sh.lenses && sh.lenses[k];
         if (!l || l.ok !== true || !Array.isArray(l.weeks) || l.weeks.length !== plan.weeks.length || l.weeks[0].gw !== first) return null;
         const w0 = l.weeks[0];
-        return { gap: l.gap, secs: l.secs, params: l.params, score: score(l.weeks),
+        return { gap: l.gap, status: l.status, secs: l.secs, params: l.params, score: score(l.weeks),
           first: { gw: w0.gw, chip: w0.chip || null, cap: w0.cap, vice: w0.vice, in: w0.in, out: w0.out, hits: w0.hits, xi: w0.xi, bench: w0.bench, gk2: w0.gk2 },
           chips: l.weeks.filter((w) => w.chip).map((w) => ({ gw: w.gw, chip: w.chip })) };
       };

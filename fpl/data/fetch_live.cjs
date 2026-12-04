@@ -380,6 +380,72 @@ async function main() {
     } catch (e) { warnings.push(`survivor league ${id}: ${e.message}`); }
   }
 
+  // The finishing forecast's feed (4 Dec 2026, pipeline/forecast.cjs). Every part is optional: a part that cannot be read
+  // carries its own `why` and the forecast says what it could not do; nothing here can stop the refresh. No name of any
+  // kind is kept: team names (entry_name) and entry ids only, the overall table as [rank, total, event_total] triples.
+  //  - events: the game's own chip counts and ranked entries per finished event (bootstrap, already fetched: no request)
+  //  - cup: the FPL cup's schedule fields (bootstrap game_settings) and the entry's cup status (entry, already fetched)
+  //  - h2h: each Classic head-to-head league the entry is in (entry.leagues.h2h, already fetched): its table, every page
+  //    (leagues-h2h/{id}/standings/), and the entry's own fixtures (leagues-h2h-matches/league/{id}/?entry=…)
+  //  - overall: a handful of pages of the overall table (leagues-classic/314/standings/) at fixed shares of the ranked
+  //    entries (OVERALL_SHARES) plus page 1, to place a total among the field
+  // About 6 requests for the two head-to-head leagues held today and 17 for the overall table; all through pool()/getJSON().
+  const OVERALL_SHARES = [0.0005, 0.002, 0.01, 0.03, 0.06, 0.1, 0.15, 0.22, 0.3, 0.38, 0.46, 0.55, 0.65, 0.75, 0.85, 0.93];
+  let forecastFeed = null;
+  try {
+    let requests = 0;
+    const getF = async (url) => { requests++; return getJSON(url); };
+    const fin = bootstrap.events.filter((e) => e.finished);
+    const ff = {
+      at: fetched_at,
+      events: fin.map((e) => ({ id: e.id, ranked: Number(e.ranked_count) || 0,
+        chips: Object.fromEntries((Array.isArray(e.chip_plays) ? e.chip_plays : []).filter((c) => c && typeof c.chip_name === "string").map((c) => [c.chip_name, Number(c.num_played) || 0])) })),
+      cup: (() => { const gs = bootstrap.game_settings || {}, cu = entry.leagues && entry.leagues.cup ? entry.leagues.cup : null;
+        return { start: gs.cup_start_event_id ?? null, stop: gs.cup_stop_event_id ?? null, qualifying: gs.cup_qualifying_method ?? null, type: gs.cup_type ?? null,
+          status: cu && cu.status ? { qualification_event: cu.status.qualification_event ?? null, qualification_state: cu.status.qualification_state ?? null } : null,
+          matches: cu && Array.isArray(cu.matches) ? cu.matches.length : 0 }; })(),
+      h2h: [], overall: null, warnings: [],
+    };
+    const h2hList = entry.leagues && Array.isArray(entry.leagues.h2h) ? entry.leagues.h2h.filter((l) => Number.isInteger(l.id)) : [];
+    ff.h2h = await pool(h2hList, async (lg) => {
+      const out = { id: lg.id, name: lg.name || String(lg.id), start: Number(lg.start_event) || 1, ko: null, standings: [], mine: [] };
+      try {
+        let page = 1;
+        for (;;) {
+          const S = await getF(`${CLASSIC}/leagues-h2h/${lg.id}/standings/?page_standings=${page}`);
+          if (page === 1 && S.league) { out.ko = Number(S.league.ko_rounds) || null; out.start = Number(S.league.start_event) || out.start; }
+          out.standings = out.standings.concat((S.standings && S.standings.results || []).map((r) => ({ entry: r.entry === null || r.entry === undefined ? null : Number(r.entry),
+            entry_name: r.entry_name, rank: r.rank, total: r.total, points_for: r.points_for, matches_played: r.matches_played, matches_won: r.matches_won, matches_drawn: r.matches_drawn, matches_lost: r.matches_lost })));
+          if (!S.standings || !S.standings.has_next) break;
+          if (++page > 10) { out.why = "stopped at ten pages of its table"; break; }
+        }
+        let mp = 1;
+        for (;;) {
+          const M = await getF(`${CLASSIC}/leagues-h2h-matches/league/${lg.id}/?page=${mp}&entry=${ENTRY}`);
+          out.mine = out.mine.concat((M.results || []).filter((m) => Number.isInteger(m.event)).map((m) => {
+            const mineIs1 = Number(m.entry_1_entry) === ENTRY, opp = mineIs1 ? m.entry_2_entry : m.entry_1_entry;
+            return { event: m.event, opp: opp === null || opp === undefined ? null : Number(opp), bye: !!m.is_bye, ko: !!m.is_knockout }; }));
+          if (!M.has_next || ++mp > 3) break;
+        }
+      } catch (e) { out.why = e.message; warnings.push(`forecast feed: head-to-head league ${lg.id}: ${e.message}`); }
+      return out;
+    });
+    try {
+      const curRanked = fin.length ? Number(fin[fin.length - 1].ranked_count) || Number(bootstrap.total_players) : Number(bootstrap.total_players);
+      const pages = [...new Set([1].concat(OVERALL_SHARES.map((s) => Math.floor((Math.max(1, Math.round(s * curRanked)) - 1) / 50) + 1)))].sort((a, b) => a - b);
+      const got = await pool(pages, async (p) => {
+        try { const O = await getF(`${CLASSIC}/leagues-classic/314/standings/?page_standings=${p}`);
+          return { page: p, rows: (O.standings && O.standings.results || []).map((r) => [Number(r.rank), Number(r.total), Number(r.event_total)]).filter((x) => x.every(Number.isFinite)) }; }
+        catch (e) { ff.warnings.push(`overall page ${p}: ${e.message}`); return null; }
+      });
+      ff.overall = { ranked: curRanked, shares: OVERALL_SHARES, pages: got.filter((x) => x && x.rows.length) };
+      if (!ff.overall.pages.length) ff.overall.why = "no page of the overall table could be read";
+    } catch (e) { ff.overall = { why: e.message }; }
+    ff.requests = requests;
+    ff.warnings.forEach((w) => warnings.push(`forecast feed: ${w}`));
+    forecastFeed = ff;
+  } catch (e) { forecastFeed = { at: fetched_at, why: e.message }; warnings.push(`forecast feed: ${e.message}`); }
+
   // Draft: ids differ from classic for some players — carry code, and map team via team code
   const teamIdByCode = new Map(bootstrap.teams.map((t) => [t.code, t.id]));
   const draftTeamCode = new Map((draftBoot.teams || []).map((t) => [t.id, t.code]));
@@ -479,7 +545,7 @@ async function main() {
     },
     picks,
     ft_available: deriveFt(history),
-    leagues, rivals, draft, survivor,
+    leagues, rivals, draft, survivor, forecastFeed,
   };
 
   // Belt and braces over the field-by-field mapping above: the whole payload goes through the
@@ -499,6 +565,7 @@ async function main() {
     `live.json: ${teams.length} teams, ${elements.length} elements, ${fixtures.length} fixtures, gw ${Object.keys(gw).join("/")}, ` +
     `picks GW1-${pickGws.length}, ${leagues.length} leagues, ${Object.keys(rivals).length} rivals (${Object.values(rivals).filter((r) => Array.isArray(r.gws)).length} with their season), ${draft.elements.length} draft elements, ` +
     `draft league ${draft.league_id === null ? "none" : draft.league_id + " (" + draft.counts.entries + " teams, " + draft.counts.freeAgents + " free agents)"}, ` +
+    `forecast feed ${forecastFeed && forecastFeed.requests != null ? forecastFeed.requests + " requests" : "not read"}, ` +
     `ft ${out.ft_available} | fetched_at ${fetched_at} | next_event ${next_event} | deadline ${nextEv ? nextEv.deadline_time : "n/a"} | ` +
     `${Buffer.byteLength(text)} bytes -> ${path.relative(process.cwd(), OUT)}${OFFLINE_DIR ? " (offline)" : ""}`
   );

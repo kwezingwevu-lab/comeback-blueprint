@@ -36,7 +36,7 @@ def arg(flag, default):
 lens = next((a for a in sys.argv[1:] if a in LENSES), None)
 if lens is None:
     sys.exit("usage: horizons.py <season|month|gameweek> [TL] [--gap G] [--data data/mc_data.json] [--horizons data/solver_horizons.json]")
-gap = float(arg("--gap", "0.005"))
+gap = float(arg("--gap", str(solve.PROOF_GAP)))   # E-233: 0.1% (was 0.005)
 tl = next((int(a) for a in sys.argv[1:] if a.isdigit()), 600)
 data_path = arg("--data", os.path.join(solve.REPO, "data", "mc_data.json"))
 out_path = arg("--horizons", os.path.join(solve.REPO, "data", "solver_horizons.json"))

@@ -1,0 +1,602 @@
+{
+ "v": 1,
+ "fittedOn": "2026-12-04T19:47:25Z",
+ "window": {
+  "from": 6,
+  "to": 13,
+  "weeks": 8
+ },
+ "lastFinished": 13,
+ "provenance": {
+  "origins": [
+   {
+    "gw": 6,
+    "commit": "61bc0fd",
+    "blob": "56366de82aa49d7e8814644a931c994564675119",
+    "blockAsOf": "2026-10-09T16:18:55.006Z",
+    "blockNext": 6
+   },
+   {
+    "gw": 7,
+    "commit": "aa7be27",
+    "blob": "32011255c8ee0f3cf4eaa7a3d2eca13c28caa9df",
+    "blockAsOf": "2026-10-16T10:11:01.931Z",
+    "blockNext": 7
+   },
+   {
+    "gw": 8,
+    "commit": "d790a04",
+    "blob": "00714e4caadb6da6f60d3077c12d8d6d7a172f21",
+    "blockAsOf": "2026-10-23T05:38:54.074Z",
+    "blockNext": 8
+   },
+   {
+    "gw": 9,
+    "commit": "4cef5b7",
+    "blob": "17d67a2b3aa71c2cdd8c9df6e899a982e60ba710",
+    "blockAsOf": "2026-10-31T10:08:06.322Z",
+    "blockNext": 9
+   },
+   {
+    "gw": 10,
+    "commit": "0cf58b5",
+    "blob": "d8a9591465e0e3f391ca0ae170de2f9f9a6db488",
+    "blockAsOf": "2026-11-06T15:02:46.508Z",
+    "blockNext": 10
+   },
+   {
+    "gw": 11,
+    "commit": "20351fc",
+    "blob": "448b26dcbaf339a7c6d690d897d2cd04784a8b8b",
+    "blockAsOf": "2026-11-21T06:41:57.602Z",
+    "blockNext": 11
+   },
+   {
+    "gw": 12,
+    "commit": "5a9ea6c",
+    "blob": "aabd85492f0821489123ee41cd6da16be3f501a3",
+    "blockAsOf": "2026-11-27T07:15:00.505Z",
+    "blockNext": 12
+   },
+   {
+    "gw": 13,
+    "commit": "d73d131",
+    "blob": "268b7a63bed431a0983da2db771beb7cdaf49b0c",
+    "blockAsOf": "2026-12-01T15:01:49.464Z",
+    "blockNext": 13
+   }
+  ],
+  "missing": [
+   {
+    "gw": 1,
+    "commit": null,
+    "why": "no engine block (data/mc_data.json) was committed before the GW1 deadline"
+   },
+   {
+    "gw": 2,
+    "commit": null,
+    "why": "no engine block (data/mc_data.json) was committed before the GW2 deadline"
+   },
+   {
+    "gw": 3,
+    "commit": null,
+    "why": "no engine block (data/mc_data.json) was committed before the GW3 deadline"
+   },
+   {
+    "gw": 4,
+    "commit": null,
+    "why": "no engine block (data/mc_data.json) was committed before the GW4 deadline"
+   },
+   {
+    "gw": 5,
+    "commit": null,
+    "why": "no engine block (data/mc_data.json) was committed before the GW5 deadline"
+   }
+  ],
+  "actuals": "data/live.json gw[g].elements (actual points), events[].average_entry_score, data/mc_data.json draft.matches (finished Draft scores), fetched 2026-12-04T19:47:25Z",
+  "method": "pipeline/forecast_cal.cjs: the last commit touching data/mc_data.json before each deadline, its engine and block read from git, scored on what happened"
+ },
+ "constants": {
+  "kappaIncl": {
+   "value": 0.9523,
+   "se": 0.0576,
+   "weeks": 8,
+   "note": "published average (chips inside) over the engine's ownership-weighted squad EP"
+  },
+  "commonShockIncl": {
+   "value": 8.57,
+   "weeks": 8,
+   "note": "SD of the published average around kappaIncl × field EP: a shock every manager shares"
+  },
+  "engineField": {
+   "value": 0.9792,
+   "se": 0.0529,
+   "weeks": 8,
+   "ep": 407.43,
+   "actual": 398.95
+  },
+  "plan": {
+   "ratio": 0.8279,
+   "engineFieldSameWeeks": 0.9792,
+   "weeks": 8,
+   "ep": 436.03,
+   "actual": 361,
+   "field": 388,
+   "sHat": -0.1545,
+   "sSe": 0.0696,
+   "sPost": -0.104,
+   "sPostSd": 0.0571,
+   "factor": 0.8773,
+   "factorLow": 0.8279,
+   "factorHigh": 0.9277,
+   "relativeSd": 0.0559,
+   "prior": {
+    "sd": 0.1,
+    "sdHigh": 0.05,
+    "source": "30 Nov 2026 rank analysis (model/README.md): an optimised eleven is expected to fall short of its expected points by 0–20%; prior SD 0.10 on the shortfall for the central case, 0.05 for the high case, none (the raw record) for the low case"
+   }
+  },
+  "draft": {
+   "teamWeeks": 64,
+   "weeks": 8,
+   "level": 1.078,
+   "levelSe": 0.0234,
+   "slope": 0.8191,
+   "slopeSe": 0.4349,
+   "sdAtLevel": 10.73,
+   "sdAtSlope": 10.8,
+   "sdCommon": 2.59,
+   "note": "each Draft team's best eleven on its roster as the block stood before the deadline, against its actual match score; the within-week residuals are the noise of one side against another, the weekly common shock moves only points scored"
+  }
+ },
+ "rows": [
+  {
+   "gw": 6,
+   "field": {
+    "ep": 50.06,
+    "actual": 58.78,
+    "avg": 58
+   },
+   "plan": {
+    "chip": "wildcard",
+    "ep": 60.11,
+    "actual": 44,
+    "epNet": 60.11
+   },
+   "draft": [
+    {
+     "team": "Muggles & Wizards",
+     "ep": 37.96,
+     "actual": 37
+    },
+    {
+     "team": "Sizobona Phambili FC",
+     "ep": 41.62,
+     "actual": 33
+    },
+    {
+     "team": "Isak at this game",
+     "ep": 38.19,
+     "actual": 50
+    },
+    {
+     "team": "Saka Potatoes",
+     "ep": 38.15,
+     "actual": 32
+    },
+    {
+     "team": "Yoh-Nited",
+     "ep": 40.87,
+     "actual": 43
+    },
+    {
+     "team": "Penderentials FC",
+     "ep": 36.56,
+     "actual": 41
+    },
+    {
+     "team": "Thabz Appeal",
+     "ep": 38.39,
+     "actual": 41
+    },
+    {
+     "team": "Unique Stars",
+     "ep": 40.62,
+     "actual": 51
+    }
+   ]
+  },
+  {
+   "gw": 7,
+   "field": {
+    "ep": 53.05,
+    "actual": 54.66,
+    "avg": 59
+   },
+   "plan": {
+    "chip": "wildcard",
+    "ep": 64.57,
+    "actual": 76,
+    "epNet": 64.57
+   },
+   "draft": [
+    {
+     "team": "Muggles & Wizards",
+     "ep": 42.04,
+     "actual": 46
+    },
+    {
+     "team": "Sizobona Phambili FC",
+     "ep": 42.63,
+     "actual": 46
+    },
+    {
+     "team": "Isak at this game",
+     "ep": 37.75,
+     "actual": 28
+    },
+    {
+     "team": "Saka Potatoes",
+     "ep": 39.68,
+     "actual": 39
+    },
+    {
+     "team": "Yoh-Nited",
+     "ep": 44.65,
+     "actual": 30
+    },
+    {
+     "team": "Penderentials FC",
+     "ep": 41.82,
+     "actual": 48
+    },
+    {
+     "team": "Thabz Appeal",
+     "ep": 40.55,
+     "actual": 70
+    },
+    {
+     "team": "Unique Stars",
+     "ep": 39.03,
+     "actual": 35
+    }
+   ]
+  },
+  {
+   "gw": 8,
+   "field": {
+    "ep": 50.05,
+    "actual": 43.94,
+    "avg": 45
+   },
+   "plan": {
+    "chip": null,
+    "ep": 50.82,
+    "actual": 34,
+    "epNet": 42.82
+   },
+   "draft": [
+    {
+     "team": "Muggles & Wizards",
+     "ep": 40.75,
+     "actual": 49
+    },
+    {
+     "team": "Sizobona Phambili FC",
+     "ep": 39.44,
+     "actual": 66
+    },
+    {
+     "team": "Isak at this game",
+     "ep": 34.19,
+     "actual": 32
+    },
+    {
+     "team": "Saka Potatoes",
+     "ep": 39.06,
+     "actual": 50
+    },
+    {
+     "team": "Yoh-Nited",
+     "ep": 39.55,
+     "actual": 41
+    },
+    {
+     "team": "Penderentials FC",
+     "ep": 37.34,
+     "actual": 54
+    },
+    {
+     "team": "Thabz Appeal",
+     "ep": 43.66,
+     "actual": 52
+    },
+    {
+     "team": "Unique Stars",
+     "ep": 38.82,
+     "actual": 23
+    }
+   ]
+  },
+  {
+   "gw": 9,
+   "field": {
+    "ep": 47.73,
+    "actual": 52.77,
+    "avg": 47
+   },
+   "plan": {
+    "chip": null,
+    "ep": 56.39,
+    "actual": 48,
+    "epNet": 48.38
+   },
+   "draft": [
+    {
+     "team": "Muggles & Wizards",
+     "ep": 39.7,
+     "actual": 40
+    },
+    {
+     "team": "Sizobona Phambili FC",
+     "ep": 41.36,
+     "actual": 29
+    },
+    {
+     "team": "Isak at this game",
+     "ep": 30.59,
+     "actual": 50
+    },
+    {
+     "team": "Saka Potatoes",
+     "ep": 39.68,
+     "actual": 49
+    },
+    {
+     "team": "Yoh-Nited",
+     "ep": 41.96,
+     "actual": 52
+    },
+    {
+     "team": "Penderentials FC",
+     "ep": 37.94,
+     "actual": 43
+    },
+    {
+     "team": "Thabz Appeal",
+     "ep": 39.17,
+     "actual": 37
+    },
+    {
+     "team": "Unique Stars",
+     "ep": 38.29,
+     "actual": 46
+    }
+   ]
+  },
+  {
+   "gw": 10,
+   "field": {
+    "ep": 52.6,
+    "actual": 58.65,
+    "avg": 55
+   },
+   "plan": {
+    "chip": null,
+    "ep": 50.14,
+    "actual": 39,
+    "epNet": 50.14
+   },
+   "draft": [
+    {
+     "team": "Muggles & Wizards",
+     "ep": 43.74,
+     "actual": 57
+    },
+    {
+     "team": "Sizobona Phambili FC",
+     "ep": 45.31,
+     "actual": 53
+    },
+    {
+     "team": "Isak at this game",
+     "ep": 34.54,
+     "actual": 37
+    },
+    {
+     "team": "Saka Potatoes",
+     "ep": 39.97,
+     "actual": 46
+    },
+    {
+     "team": "Yoh-Nited",
+     "ep": 42.54,
+     "actual": 41
+    },
+    {
+     "team": "Penderentials FC",
+     "ep": 43.03,
+     "actual": 55
+    },
+    {
+     "team": "Thabz Appeal",
+     "ep": 42.57,
+     "actual": 39
+    },
+    {
+     "team": "Unique Stars",
+     "ep": 39.05,
+     "actual": 34
+    }
+   ]
+  },
+  {
+   "gw": 11,
+   "field": {
+    "ep": 54.02,
+    "actual": 40.34,
+    "avg": 35
+   },
+   "plan": {
+    "chip": null,
+    "ep": 51.27,
+    "actual": 34,
+    "epNet": 51.27
+   },
+   "draft": [
+    {
+     "team": "Muggles & Wizards",
+     "ep": 45.64,
+     "actual": 56
+    },
+    {
+     "team": "Sizobona Phambili FC",
+     "ep": 40.43,
+     "actual": 41
+    },
+    {
+     "team": "Isak at this game",
+     "ep": 33.15,
+     "actual": 42
+    },
+    {
+     "team": "Saka Potatoes",
+     "ep": 39.63,
+     "actual": 35
+    },
+    {
+     "team": "Yoh-Nited",
+     "ep": 39.29,
+     "actual": 73
+    },
+    {
+     "team": "Penderentials FC",
+     "ep": 42.63,
+     "actual": 34
+    },
+    {
+     "team": "Thabz Appeal",
+     "ep": 43.07,
+     "actual": 40
+    },
+    {
+     "team": "Unique Stars",
+     "ep": 38.18,
+     "actual": 34
+    }
+   ]
+  },
+  {
+   "gw": 12,
+   "field": {
+    "ep": 48.88,
+    "actual": 46.46,
+    "avg": 46
+   },
+   "plan": {
+    "chip": null,
+    "ep": 45.44,
+    "actual": 34,
+    "epNet": 45.44
+   },
+   "draft": [
+    {
+     "team": "Muggles & Wizards",
+     "ep": 37.41,
+     "actual": 35
+    },
+    {
+     "team": "Sizobona Phambili FC",
+     "ep": 39.4,
+     "actual": 57
+    },
+    {
+     "team": "Isak at this game",
+     "ep": 34.81,
+     "actual": 36
+    },
+    {
+     "team": "Saka Potatoes",
+     "ep": 41.67,
+     "actual": 57
+    },
+    {
+     "team": "Yoh-Nited",
+     "ep": 46.4,
+     "actual": 35
+    },
+    {
+     "team": "Penderentials FC",
+     "ep": 40.54,
+     "actual": 42
+    },
+    {
+     "team": "Thabz Appeal",
+     "ep": 41.04,
+     "actual": 48
+    },
+    {
+     "team": "Unique Stars",
+     "ep": 35.7,
+     "actual": 36
+    }
+   ]
+  },
+  {
+   "gw": 13,
+   "field": {
+    "ep": 51.04,
+    "actual": 43.35,
+    "avg": 43
+   },
+   "plan": {
+    "chip": null,
+    "ep": 57.29,
+    "actual": 52,
+    "epNet": 57.29
+   },
+   "draft": [
+    {
+     "team": "Muggles & Wizards",
+     "ep": 39.42,
+     "actual": 58
+    },
+    {
+     "team": "Sizobona Phambili FC",
+     "ep": 41.28,
+     "actual": 37
+    },
+    {
+     "team": "Isak at this game",
+     "ep": 30.46,
+     "actual": 27
+    },
+    {
+     "team": "Saka Potatoes",
+     "ep": 43.08,
+     "actual": 35
+    },
+    {
+     "team": "Yoh-Nited",
+     "ep": 44.72,
+     "actual": 48
+    },
+    {
+     "team": "Penderentials FC",
+     "ep": 39.78,
+     "actual": 40
+    },
+    {
+     "team": "Thabz Appeal",
+     "ep": 37.2,
+     "actual": 18
+    },
+    {
+     "team": "Unique Stars",
+     "ep": 35.02,
+     "actual": 32
+    }
+   ]
+  }
+ ]
+}

@@ -111,8 +111,9 @@ function compute() {
   try { draftAssault = require(path.join(ROOT, "pipeline", "draft_assault.cjs")).draftAssault(M, MC, PLAN, { claims, trades }, AN); }
   catch (e) { draftAssault = { ok: false, why: String(e && e.message || e) }; }
   /* The finishing forecast (the manager's asks of 30 Nov 2026: "predict the rank in mini leagues and overall", "at the end of
-     GW19 and at the end of GW38", "also H2H and Cup"): a checked snapshot written by the rank analysis (data/forecast.json),
-     folded as it stands with its own time, never recomputed here. Optional: absent is said. */
+     GW19 and at the end of GW38", "also H2H and Cup"): data/forecast.json, rebuilt from the block on every refresh by
+     pipeline/forecast.cjs (the chain's FORECAST stage, E-234; until 4 Dec 2026 a snapshot written outside the chain), folded
+     here as it stands with its own time, never recomputed here. Optional: absent is said. */
   let forecast = null;
   if (fs.existsSync(path.join(ROOT, "data", "forecast.json"))) {
     try { const F = readJson("data/forecast.json"); forecast = F && typeof F === "object" && typeof F.at === "string" ? F : { ok: false, why: "no time on the forecast" }; }
@@ -126,13 +127,20 @@ function compute() {
     try { const CB = readJson("data/calibration.json"); calibration = CB && typeof CB === "object" && CB.hash === hash && Array.isArray(CB.rows) ? CB : null; }
     catch (e) { calibration = null; }
   }
-  const payload = { hash, claims, trades, transfers, classicSim, h2h, review, draftMoves, changes: CHANGES, december, season, draftAssault, forecast, calibration, certainty: null };
+  const payload = { hash, claims, trades, transfers, classicSim, h2h, review, draftMoves, changes: CHANGES, december, season, draftAssault, forecast, calibration, certainty: null, bbSubs: null };
   /* How sure each call is (pipeline/certainty.cjs): built last, from the block above and the plan, on fixed seeds. Its clock is
      held still and its time is the data's own, so the payload is the same bytes on every run (precompute writes only on change). */
   try {
     const CT = require(path.join(ROOT, "pipeline", "certainty.cjs")).build({ root: ROOT, now: function () { return 0; }, inputs: { MC: MC, PLAN: PLAN, PRE: payload } });
     if (CT && typeof CT === "object" && CT.entries && typeof CT.entries === "object") { CT.at = typeof MC.asOf === "string" ? MC.asOf : null; CT.ms = 0; payload.certainty = CT; }
   } catch (e) { payload.certainty = null; }
+
+  /* E-233 (4 Dec 2026, the manager: "show the substitution-adjusted Bench Boost gain in the table"): the Bench Boost's gain in its
+     week on expected points (the figure the table prints) and counted with the game's automatic substitutions (the bench covers
+     a starter who does not play, with or without the chip). One shared-draw family per week on the certainty block's own
+     engine call and seeds, 20,000 draws. Player ids only. Never throws: any failure is null and the interface prints what it
+     printed before. */
+  try { payload.bbSubs = bbSubsBlock(MC, PLAN); } catch (e) { payload.bbSubs = null; }
 
   /* The WEEKLY block lodges the same sheet: same call, same plan. Compared by Draft code, as the block writes it. */
   let weeklyNote = "";
@@ -160,6 +168,66 @@ function compute() {
   return { payload, weeklyNote };
 }
 
+/* The Bench Boost week's gain with and without the game's substitutions (E-233). Sides are built as pipeline/certainty.cjs
+   pathSide builds them: the chip fields all fifteen with the armband on the best unflagged attacker of its best eleven (C1);
+   the base is the same fifteen without the chip (the plan's own bench boost week) or the plan's own side that week (Bench
+   Boost now). The engine is a fresh one, so no other analysis can have moved its state. */
+const BBS_N = 20000;
+function bbSubsBlock(MC, PLAN) {
+  const CT = require(path.join(ROOT, "src", "mc_certainty.js")), { c1Arm } = require(path.join(ROOT, "pipeline", "certainty.cjs"));
+  const E = require(path.join(ROOT, "src", "mc_engine.js")).create(MC), P = E.P;
+  const isO = (v) => !!v && typeof v === "object" && !Array.isArray(v), fin = (v) => typeof v === "number" && isFinite(v);
+  if (!isO(PLAN) || !isO(PLAN.plan) || !Array.isArray(PLAN.plan.weeks)) return null;
+  const FX = isO(PLAN.plan.fixedWeek) && fin(PLAN.plan.fixedWeek.gw) ? PLAN.plan.fixedWeek : null;
+  const fixedWk = (g) => !!FX && g >= FX.gw && g <= (fin(FX.lastGw) ? FX.lastGw : FX.gw);
+  const known = (id) => fin(id) && isO(P[id]);
+  const fifteen = (w) => w.xi.concat(Array.isArray(w.bench) ? w.bench : [], known(w.gk2) ? [w.gk2] : []);
+  const legal = (w) => isO(w) && fin(w.gw) && Array.isArray(w.xi) && w.xi.length === 11 && w.xi.every(known) && (Array.isArray(w.bench) ? w.bench : []).every(known);
+  const epOf = (side, gw) => { const e = (p) => Number(E.ep(p, gw)) || 0; let t = side.xi.reduce((s, p) => s + e(p), 0); t += e(side.captain) * (side.tc ? 2 : 1); return t; };
+  // the chip side: all fifteen score, the armband through C1 on the best eleven of them (unless the manager fixed the week)
+  const chipSide = (w) => {
+    let cap = w.cap, vice = w.vice;
+    if (!fixedWk(w.gw)) { const b = E.bestXI(fifteen(w).map((i) => P[i]), w.gw), eleven = b && b.xi.length === 11 ? b.xi.map((p) => p.id) : w.xi; const a = c1Arm(eleven, w.gw, E); cap = a.cap; vice = a.vice; }
+    if (!known(cap)) return null;
+    return { xi: fifteen(w).map((i) => P[i]), bench: [], benchGk: null, captain: P[cap], vice: known(vice) ? P[vice] : null, tc: false };
+  };
+  // a week as the app prints it: its eleven, bench and second keeper, the armband through C1 unless fixed
+  const lineSide = (w) => {
+    let cap = w.cap, vice = w.vice;
+    if (!fixedWk(w.gw)) { const a = c1Arm(w.xi, w.gw, E); cap = a.cap; vice = a.vice; }
+    if (!known(cap)) return null;
+    const bench = Array.isArray(w.bench) ? w.bench : [];
+    return { xi: w.xi.map((i) => P[i]), bench: bench.map((i) => P[i]), benchGk: known(w.gk2) ? P[w.gk2] : null, captain: P[cap], vice: known(vice) ? P[vice] : null, tc: false };
+  };
+  // the same fifteen without the chip: the best legal eleven on that week's points, its bench in the order bestXI gives
+  const noChipSide = (w) => {
+    const b = E.bestXI(fifteen(w).map((i) => P[i]), w.gw); if (!b || b.xi.length !== 11) return null;
+    const xi = b.xi.map((p) => p.id), a = c1Arm(xi, w.gw, E); if (!known(a.cap)) return null;
+    return { xi: b.xi, bench: b.bench || [], benchGk: b.benchGk || null, captain: P[a.cap], vice: known(a.vice) ? P[a.vice] : null, tc: false };
+  };
+  const ids = (side) => ({ xi: side.xi.map((p) => p.id), bench: side.bench.map((p) => p.id), benchGk: side.benchGk ? side.benchGk.id : null, captain: side.captain.id, vice: side.vice ? side.vice.id : null });
+  const one = (path_, w, mk) => {
+    if (!legal(w)) return null;
+    const chip = chipSide(w), base = mk(w); if (!chip || !base) return null;
+    const r = CT.simFamily(E, w.gw, [chip, base], BBS_N, CT.seedFor(w.gw, CT.BASE_SEED)); if (!r.ok) return null;
+    const a = r.scores[0], b = r.scores[1], n = a.length; let m = 0, q = 0;
+    for (let i = 0; i < n; i++) m += a[i] - b[i]; m /= n;
+    for (let i = 0; i < n; i++) { const d = a[i] - b[i] - m; q += d * d; }
+    const r3 = (x) => Math.round(x * 1e3) / 1e3;
+    return { path: path_, gw: w.gw, epGain: r3(epOf(chip, w.gw) - epOf(base, w.gw)), simGain: r3(m), simSe: r3(Math.sqrt(q / (n - 1) / n)), chipSide: ids(chip), baseSide: ids(base) };
+  };
+  const weeks = [], PW = PLAN.plan.weeks;
+  const bw = PW.filter((w) => isO(w) && w.chip === "bboost")[0];
+  if (bw) { const x = one("plan", bw, noChipSide); if (x) weeks.push(x); }
+  const BN = isO(PLAN.timing) ? PLAN.timing.bbNow : null;
+  if (isO(BN) && Array.isArray(BN.weeks) && isO(BN.weeks[0]) && BN.weeks[0].chip === "bboost") {
+    const pw = PW.filter((w) => isO(w) && w.gw === BN.weeks[0].gw)[0];
+    if (pw && legal(pw)) { const x = one("bbNow", BN.weeks[0], () => lineSide(pw)); if (x) weeks.push(x); }
+  }
+  if (!weeks.length) return null;
+  return { n: BBS_N, seed: CT.BASE_SEED, weeks: weeks };
+}
+
 /* Writes only when the payload changed, so `at` moves with the content and never with the clock. */
 function precompute(opts) {
   opts = opts || {};
@@ -184,7 +252,7 @@ function summary(res) {
     " · Draft moves " + p.draftMoves.top.length + " · changes " + p.changes.length + " · " + res.weeklyNote;
 }
 
-module.exports = { precompute, summary, Refusal, TOP_MOVES, DISTINCT_MIN, AHEAD_TAKES, REVIEW_WEEKS };
+module.exports = { precompute, summary, bbSubsBlock, Refusal, TOP_MOVES, DISTINCT_MIN, AHEAD_TAKES, REVIEW_WEEKS };
 
 if (require.main === module) {
   const argv = process.argv.slice(2);

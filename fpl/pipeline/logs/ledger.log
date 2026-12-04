@@ -1,32 +1,20 @@
-ledger: 413 forecasts logged since 2026-11-30 in 54 series; 31 settled, 6 scored (one per event in each series and horizon), 25 not scored as a repeat or a roster not fielded; 382 waiting, the first at GW14. No series rests on 8 resolved gameweeks yet, so every one is too few to say. Classic and Draft are never pooled.
-ledger: 0 new row(s) from data/pre.json (hash 92468fb1a2fc8f41), 413 in all, nothing to write
+ledger: 491 forecasts logged since 2026-11-30 in 54 series; 31 settled, 6 scored (one per event in each series and horizon), 25 not scored as a repeat or a roster not fielded; 460 waiting, the first at GW14. No series rests on 8 resolved gameweeks yet, so every one is too few to say. Classic and Draft are never pooled.
+ledger: 6 new row(s) from data/pre.json (hash c8074137f12532be), 497 in all, written
   not logged: c-wc-latest-season (settles at GW38 on a path never played)
   not logged: c-wc-never-season (settles at GW38 on a path never played)
   not logged: c-wc-now-season (settles at GW38 on a path never played)
   not logged: c-wc-nowfh-season (settles at GW38 on a path never played)
   not logged: claims land odds (the run they describe has already processed)
-  not logged: forecast Mini-leagues: your place / Nineteen45 League GW19 (no league in the block has its place now (8 of 11))
-  not logged: forecast Mini-leagues: your place / Nineteen45 League GW38 (no league in the block has its place now (8 of 11))
-  not logged: forecast Mini-leagues: your place / Marvelous Matchups GW19 (no league in the block has its place now (15 of 15))
-  not logged: forecast Mini-leagues: your place / Marvelous Matchups GW38 (no league in the block has its place now (15 of 15))
-  not logged: forecast Mini-leagues: your place / Forecast to Glory GW19 (no league in the block has its place now (8 of 10))
-  not logged: forecast Mini-leagues: your place / Forecast to Glory GW38 (no league in the block has its place now (8 of 10))
-  not logged: forecast Mini-leagues: your place / Gentlemen's Sport Bar GW19 (no league in the block has its place now (13 of 25))
-  not logged: forecast Mini-leagues: your place / Gentlemen's Sport Bar GW38 (no league in the block has its place now (13 of 25))
-  not logged: forecast Mini-leagues: your place / Champions League Mini League GW19 (no league in the block has its place now (23 of 23))
-  not logged: forecast Mini-leagues: your place / Champions League Mini League GW38 (no league in the block has its place now (23 of 23))
-  not logged: forecast Mini-leagues: your place / Champions League!! 2026/27 GW19 (no league in the block has its place now (28 of 28))
-  not logged: forecast Mini-leagues: your place / Champions League!! 2026/27 GW38 (no league in the block has its place now (28 of 28))
   not logged: forecast Overall rank / Floor: your record (a scenario, not the forecast)
   not logged: forecast Overall rank / Floor: your record (a scenario, not the forecast)
   not logged: forecast Overall rank / Engine at face value (a scenario, not the forecast)
+  not logged: forecast Head-to-head leagues / FPL South Africa. 🇿🇦 GW19 (no league in the block has its place now (82 of 114))
+  not logged: forecast Head-to-head leagues / FPL South Africa. 🇿🇦 Final (no league in the block has its place now (82 of 114))
   not logged: forecast Head-to-head leagues / Champions League H2H GW19 (the block does not carry that league)
   not logged: forecast Head-to-head leagues / Champions League H2H Final (the block does not carry that league)
-  not logged: forecast Head-to-head leagues / FPL South Africa GW19 (no league in the block has its place now (72 of 114))
-  not logged: forecast Head-to-head leagues / FPL South Africa Final (no league in the block has its place now (72 of 114))
   not logged: forecast Draft First GW19 (not a number the block can settle)
   not logged: forecast Draft First GW38 (not a number the block can settle)
   not logged: forecast Draft Flatter version GW19 (not a number the block can settle)
   not logged: forecast Draft Flatter version GW38 (not a number the block can settle)
   not logged: forecast After the re-draft: what drafting well is worth (scenarios after the re-draft)
-ledger: 413 forecasts logged since 2026-11-30 in 54 series; 31 settled, 6 scored (one per event in each series and horizon), 25 not scored as a repeat or a roster not fielded; 382 waiting, the first at GW14. No series rests on 8 resolved gameweeks yet, so every one is too few to say. Classic and Draft are never pooled.
+ledger: 497 forecasts logged since 2026-11-30 in 54 series; 31 settled, 6 scored (one per event in each series and horizon), 25 not scored as a repeat or a roster not fielded; 466 waiting, the first at GW14. No series rests on 8 resolved gameweeks yet, so every one is too few to say. Classic and Draft are never pooled.

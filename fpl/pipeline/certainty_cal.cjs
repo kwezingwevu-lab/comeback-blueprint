@@ -29,6 +29,11 @@
    favourite's stated chance, 80% range coverage (raw and calibrated), the Brier score against a coin, and calSd, the
    spread across origins of how often the calibrated 60%-and-over calls came in.
 
+   THE RECORD. Origins are ISSUED (the last block committed before each deadline, GW6 on) or REBUILT (GW3 to GW5: the earliest
+   issued block cut back with pipeline/backtest.js truncate, since nothing was issued before GW6). Both fits are made, issued
+   origins only and all of them, and the one the rule in adopt() picks is the file's constants (see "THE TWO FITS" below);
+   the other is stored beside it, as `fits`, with `adoption` saying which and why.
+
      node pipeline/certainty_cal.cjs --print           fit and print, write nothing
      node pipeline/certainty_cal.cjs --out <file>      write the JSON to a file you name
      node pipeline/certainty_cal.cjs --write           write data/certainty_cal.json (the frozen constants)
@@ -36,7 +41,60 @@
 "use strict";
 const fs = require("fs"), path = require("path"), cp = require("child_process"), Module = require("module");
 
-const ORIGINS = { 6: "61bc0fd", 7: "aa7be27", 8: "1df02de", 9: "4cef5b7", 10: "0cf58b5", 11: "20351fc", 12: "5a9ea6c" };
+/* ISSUED origins: for each deadline, the last commit that touched data/mc_data.json before it, the block the app published
+   for that deadline (qa/certainty.cjs derives the same commit from git and the deadline times, nothing here is trusted).
+   GW8 is d790a04 (23 Oct 06:29Z, data of 05:38:54Z, the block the plan and the app were built on). The file once named
+   1df02de there, a later commit of the same day (15:13Z; its own message says "not pushed", E-187). Both hold the same
+   mc_data.json (blob 00714e4) and the same src/mc_engine.js (blob c46e628), because nothing was pulled again after 05:38Z
+   (E-187, E-188): the later commits re-solved the plan on the same block. Every row is therefore identical under either
+   name; d790a04 is kept because it is the last commit to touch the block before the deadline, which is the rule. */
+const TYPED_ORIGINS = { 6: "61bc0fd", 7: "aa7be27", 8: "d790a04", 9: "4cef5b7", 10: "0cf58b5", 11: "20351fc", 12: "5a9ea6c", 13: "d73d131" };
+/* E-234 (4 Dec 2026, "the calibration record only grows with each deadline"): every finished deadline after the last typed
+   one joins the record by itself, found the way the typed ones were (the last commit touching data/mc_data.json before the
+   deadline, kept only when that block is for the gameweek), so the chain's refit stage (pipeline/fullchain.sh CERTAINTY_CAL)
+   grows the record each week with no hand edit. The typed list stays the reviewed record and is never overridden.
+   A finished deadline that has no such block (no block committed before it, or the last one is for another gameweek) is
+   not an origin: it is said on stderr with its reason, never invented, and qa/certainty.cjs's cover check then goes red.
+   With no usable git history (a shallow clone, or no git), the later origins the committed record already holds
+   (data/certainty_cal.json, its issued commits after the typed list) are taken back from the file and that is said, so
+   the record and the script agree on a checkout without history; the record's own git checks run where history is.
+   opts (for tests): last (the last typed gameweek), quiet. Total: any failure gives {} or the file's origins. */
+function laterOrigins(root, opts) {
+  const o = opts || {}, say = (m) => { if (!o.quiet) process.stderr.write("certainty_cal: " + m + "\n"); };
+  const last = Number.isFinite(o.last) ? o.last : Math.max.apply(null, Object.keys(TYPED_ORIGINS).map(Number));
+  const fromFile = (why) => {
+    try {
+      const F = JSON.parse(fs.readFileSync(path.join(root, "data", "certainty_cal.json"), "utf8")), out = {};
+      Object.keys(F.commits || {}).map(Number).filter((g) => g > last).forEach((g) => { out[g] = F.commits[g]; });
+      say(why + ": the later origins are taken from the committed record (" + (Object.keys(out).map((g) => "GW" + g).join(", ") || "none") + ")");
+      return out;
+    } catch (err) { say(why + ", and the committed record could not be read: no later origin"); return {}; }
+  };
+  const opt = { maxBuffer: 1 << 28, stdio: ["ignore", "pipe", "ignore"] }, git = (args) => cp.execFileSync("git", ["-C", root].concat(args), opt).toString().trim();
+  let LIVE, pre;
+  try { if (git(["rev-parse", "--is-shallow-repository"]) === "true") return fromFile("a shallow clone"); pre = git(["rev-parse", "--show-prefix"]); }
+  catch (err) { return fromFile("no git history"); }
+  try { LIVE = JSON.parse(fs.readFileSync(path.join(root, "data", "live.json"), "utf8")); } catch (err) { say("data/live.json could not be read: no later origin"); return {}; }
+  const out = {};
+  (Array.isArray(LIVE.events) ? LIVE.events : []).filter((e) => e && e.finished === true && e.id > last && typeof e.deadline_time === "string").sort((x, y) => x.id - y.id).forEach((e) => {
+    let c = "";
+    try { c = git(["log", "-1", "--before=" + e.deadline_time, "--format=%h", "--", "data/mc_data.json"]); } catch (err) { c = ""; }
+    if (!c) { say("GW" + e.id + ": no engine block was committed before its deadline, so it is not an origin"); return; }
+    let M = null; try { M = JSON.parse(git(["show", c + ":" + pre + "data/mc_data.json"])); } catch (err) { M = null; }
+    if (!(M && M.gw)) { say("GW" + e.id + ": the block at " + c + " could not be read, so it is not an origin"); return; }
+    if (M.gw.next !== e.id) { say("GW" + e.id + ": the last block before its deadline (" + c + ") is for GW" + M.gw.next + ", so it is not an origin"); return; }
+    out[e.id] = c;
+  });
+  return out;
+}
+const ORIGINS = Object.assign({}, TYPED_ORIGINS, laterOrigins(path.join(__dirname, "..")));
+/* REBUILT origins: no engine block is in git before the GW6 deadline (the first commit holding both data/mc_data.json and
+   src/mc_engine.js is ade4ca4, 27 Sep, for GW6), so GW3, GW4 and GW5 are made as the engine would have made them: the
+   earliest issued block (GW6's commit) cut back with pipeline/backtest.js truncate(DATA, k), no later matches, no injury
+   flags, no odds, on that commit's engine, with the live price exponents and no position corrections (the way
+   pipeline/calibration.cjs rebuilds every week). Labelled "rebuilt" wherever they appear. GW1 and GW2 cannot be rebuilt: GW3 is
+   the first week with two earlier weeks to rate players from (pipeline/calibrate.js starts at GW3 for the same reason). */
+const REBUILT = [3, 4, 5], REBUILT_SOURCE = ORIGINS[6];
 /* The figures of the first fit of this backtest (30 Nov 2026, before this script existed), kept beside every refit so a
    drift is seen; the refit's own figures are the ones used. */
 const FIRST_FIT = { beta0: 0.767, betaSlope: -0.073, betaFloor: 0.33, seBeta0: 0.26, seBetaSlope: 0.022, TP: 0.36, TW: 0.53, PP: 1.35, W0: 0.49, W1: 0.76, k: 1.174, kSe: 0.026, rmse: 3.2, calSd: 0.09, maxTested: 0.77,
@@ -60,15 +118,28 @@ function backtest(root, opts) {
   const LIVE = JSON.parse(fs.readFileSync(path.join(root, "data", "live.json"), "utf8"));
   const finished = new Set((LIVE.events || []).filter((e) => e.finished).map((e) => e.id));
   const act = (id, g) => { const r = LIVE.gw && LIVE.gw[g] && LIVE.gw[g].elements && LIVE.gw[g].elements[id]; return r ? { y: r[2], min: r[0] } : { y: 0, min: 0 }; };
-  const origins = Object.keys(ORIGINS).map(Number).sort((a, b) => a - b);
-  const lastG = Math.max.apply(null, origins.filter((g) => finished.has(g)));
+  const issued = Object.keys(ORIGINS).map(Number).sort((a, b) => a - b);
+  const origins = REBUILT.concat(issued), kind = {}; REBUILT.forEach((g) => { kind[g] = "rebuilt"; }); issued.forEach((g) => { kind[g] = "issued"; });
+  const lastG = Math.max.apply(null, issued.filter((g) => finished.has(g)));
+  const BT = require(path.join(root, "pipeline", "backtest.js"));
   const recs = [], tw = [], cells = [], draws = {}, asOf = {};
   origins.forEach((o) => {
-    const M = JSON.parse(gitShow(root, ORIGINS[o], "data/mc_data.json"));
-    if (!M.gw || M.gw.next !== o) throw new Error("origin GW" + o + " (" + ORIGINS[o] + ") holds data for GW" + (M.gw && M.gw.next));
-    asOf[o] = M.asOf || null;
-    const E = loadEngine(gitShow(root, ORIGINS[o], "src/mc_engine.js"), ORIGINS[o]).create(M);
-    for (let g = o; g <= lastG; g++) {
+    let M, E;
+    if (kind[o] === "issued") {
+      M = JSON.parse(gitShow(root, ORIGINS[o], "data/mc_data.json"));
+      if (!M.gw || M.gw.next !== o) throw new Error("origin GW" + o + " (" + ORIGINS[o] + ") holds data for GW" + (M.gw && M.gw.next));
+      asOf[o] = M.asOf || null;
+      E = loadEngine(gitShow(root, ORIGINS[o], "src/mc_engine.js"), ORIGINS[o]).create(M);
+    } else {
+      // rebuilt: the earliest issued block, cut back to what was known before GW o's deadline, on that commit's own engine
+      const full = JSON.parse(gitShow(root, REBUILT_SOURCE, "data/mc_data.json")), Eng = loadEngine(gitShow(root, REBUILT_SOURCE, "src/mc_engine.js"), REBUILT_SOURCE + "_r" + o);
+      if (!full.gw || o >= full.gw.next) throw new Error("rebuilt origin GW" + o + " is not before the first issued block (GW" + (full.gw && full.gw.next) + ")");
+      const live = Eng.create(full, { noCalib: true }), fixedK = { ka: live.calib.ka, kd: live.calib.kd };
+      M = BT.truncate(full, o); asOf[o] = null;
+      E = Eng.create(M, { fixedK, noCalib: true });
+    }
+    // horizons past MAX_H are never fitted, so they are not simulated
+    for (let g = o; g <= Math.min(lastG, o + MAX_H); g++) {
       if (!finished.has(g)) continue;
       const pool = M.players.map((p) => E.P[p.id]).filter((p) => p && E.fx(p.t, g).length && E.ep(p, g) >= POOL_MIN).sort((a, b) => a.id - b.id);
       if (pool.length < 2) continue;
@@ -100,7 +171,19 @@ function backtest(root, opts) {
       c.extra = c.extra.length;
     });
   });
-  return { recs, tw, cells, draws, asOf, lastG, C };
+  return { recs, tw, cells, draws, asOf, lastG, C, kind, origins };
+}
+
+/* The same record restricted to the origins keep(o) is true for: records, cells, pair lists and draws re-indexed so fit(),
+   the checks and the given-class pairs run on it exactly as on the whole. Records are copied (their cell index moves). */
+function subsetB(B, keep) {
+  const cells = [], draws = {}, recs = [], map = new Map();
+  B.cells.forEach((c, ci) => { if (!keep(c.o)) return; const nc = cells.length;
+    const idx = c.idx.map((i) => { map.set(i, recs.length); recs.push(Object.assign({}, B.recs[i], { cell: nc })); return recs.length - 1; });
+    if (B.draws[ci]) draws[nc] = B.draws[ci]; cells.push(Object.assign({}, c, { idx })); });
+  const tw = B.tw.filter((q) => map.has(q.i)).map((q) => Object.assign({}, q, { i: map.get(q.i), j: map.get(q.j) }));
+  const asOf = {}; Object.keys(B.asOf).forEach((o) => { if (keep(Number(o))) asOf[o] = B.asOf[o]; });
+  return Object.assign({}, B, { recs, cells, draws, tw, asOf, origins: B.origins.filter(keep), _given: undefined });
 }
 
 /* The fit on every record whose target week is not `excl`. */
@@ -261,10 +344,8 @@ function summarise(list, horizon) {
     cover80: r4(list.reduce((t, q) => t + q.cov, 0) / list.length), cover80Raw: r4(list.reduce((t, q) => t + q.covRaw, 0) / list.length), favQ99: fav.length ? fav[Math.floor(0.99 * (fav.length - 1))] : null };
 }
 
-function build(opts) {
-  opts = opts || {};
-  const root = opts.root || path.join(__dirname, "..");
-  const B = backtest(root, opts), C = B.C;
+/* The fit and its week-jackknife on one record (the whole of B, or the issued origins of it). */
+function core(B) {
   const weeks = Array.from(new Set(B.recs.map((r) => r.g))).sort((a, b) => a - b);
   const F = fit(B, null), J = weeks.map((g) => fit(B, g));
   // per horizon, for the record; the SE used is that of the fitted line itself at each h (jackknife of beta0 + slope h),
@@ -277,6 +358,12 @@ function build(opts) {
   const withSe = (f) => Object.assign(f, { seBeta0: se0, seBetaSlope: seSlope, seLine: seLine.slice() });
   withSe(F); J.forEach(withSe);
   const Fby = {}; weeks.forEach((g, i) => { Fby[g] = J[i]; });
+  return { weeks, F, J, seBetaH, seLine, seSlope, se0, Fby };
+}
+
+/* Everything the file reports, on one record (the origins it holds, issued and rebuilt, are B.origins). */
+function report(B, root) {
+  const C = B.C, { weeks, F, J, seBetaH, seLine, seSlope, se0, Fby } = core(B);
   const PS = pseudo(B, F, Fby, C), S1 = summarise(PS.w1, 1), S3 = summarise(PS.w3, 3);
   // the given-sides class: eleven-level pairs nobody searched, the same weeks and the same jackknife
   const G = fitGiven(B, null, "top"), JG = weeks.map((g) => fitGiven(B, g, "top")), GS = lineSe(JG);
@@ -292,8 +379,12 @@ function build(opts) {
   const maxTested = S1.rel.concat(S3.rel).filter((x) => x.n >= 50).reduce((m, x) => Math.max(m, x.hi), 0.5);
   const sd = (xs) => { const m = xs.reduce((t, x) => t + x, 0) / xs.length; return Math.sqrt(xs.reduce((t, x) => t + (x - m) * (x - m), 0) / (xs.length - 1)); };
   const LIVE = JSON.parse(fs.readFileSync(path.join(root, "data", "live.json"), "utf8"));
+  const nIssued = B.origins.filter((o) => B.kind[o] === "issued").length, nRebuilt = B.origins.length - nIssued;
+  const issuedCommits = {}; B.origins.filter((o) => B.kind[o] === "issued").sort((a, b) => a - b).forEach((o) => { issuedCommits[o] = ORIGINS[o]; });
+  const oAt = (h) => new Set(B.recs.filter((r) => r.h === h).map((r) => r.o)).size;
   return {
-    asOf: String(LIVE.fetched_at || "").slice(0, 10) || null,
+    // E-234: the date of the last deadline in the record, not the day of the run, so a refit with no new deadline writes the same bytes
+    asOf: (((Array.isArray(LIVE.events) ? LIVE.events : []).find((e) => e && e.id === weeks[weeks.length - 1]) || {}).deadline_time || "").slice(0, 10) || null,
     window: "GW" + weeks[0] + "–" + weeks[weeks.length - 1],
     constants: {
       beta0: r3(F.beta0), betaSlope: r3(F.betaSlope), betaFloor: r3(F.betaFloor), seBeta0: r3(F.seBeta0), seBetaSlope: r3(F.seBetaSlope),
@@ -325,7 +416,11 @@ function build(opts) {
         floor: "held at the searched fit's floor or above, whichever is higher, beyond the horizons measured", outside: GIVEN_OUTSIDE }
     },
     se: { beta0: se("beta0"), betaSlope: se("betaSlope"), TP: se("TP"), TW: se("TW"), PP: se("PP"), W0: se("W0"), W1: se("W1"), k: se("k") },
-    origins: Object.keys(ORIGINS).length,
+    origins: B.origins.length,
+    originsIssued: nIssued,
+    originsRebuilt: nRebuilt,
+    originList: B.origins.slice().sort((a, b) => a - b).map((o) => B.kind[o] === "issued" ? { gw: o, kind: "issued", commit: ORIGINS[o], asOf: B.asOf[o] || null } : { gw: o, kind: "rebuilt", commit: REBUILT_SOURCE, cutBackTo: o }),
+    targetWeeks: { from: weeks[0], to: weeks[weeks.length - 1], n: weeks.length },
     playerWeeks: B.recs.filter((r) => r.h <= MAX_H).length,
     playerWeeksH0: F.n0,
     pairs: { samePlayerTwoWeeks: F.nPD, teamMatesTwoWeeks: F.nTD, teamMatesSameWeek: F.nTS, otherTeamsSameWeek: F.nX },
@@ -338,10 +433,12 @@ function build(opts) {
     pseudoDecisions: { w1: S1.n, w3: S3.n, w1OutOfSample: true, w3OutOfSample: false },
     byOrigin60: rates,
     firstFit: FIRST_FIT,
-    commits: ORIGINS,
+    commits: issuedCommits,
+    rebuilt: nRebuilt ? { from: REBUILT_SOURCE, origins: B.origins.filter((o) => B.kind[o] === "rebuilt").sort((a, b) => a - b) } : null,
     dataAsOf: B.asOf,
     provenance: {
-      method: "For each origin the engine (src/mc_engine.js) and data/mc_data.json were read from the commit listed (git show), every player rated at least " + POOL_MIN + " expected points simulated as a one-man side, one E.simulate call per target week (" + DRAWS + " draws, seed " + SEED + " + 100 origin + week); actual points from data/live.json.",
+      method: "For each issued origin the engine (src/mc_engine.js) and data/mc_data.json were read from the commit listed (git show), every player rated at least " + POOL_MIN + " expected points simulated as a one-man side, one E.simulate call per target week up to " + MAX_H + " weeks on (" + DRAWS + " draws, seed " + SEED + " + 100 origin + week); actual points from data/live.json.",
+      rebuilt: nRebuilt ? "Rebuilt origins (GW" + B.origins.filter((o) => B.kind[o] === "rebuilt").sort((a, b) => a - b).join(", GW") + "): no engine block was issued before the GW" + Math.min.apply(null, B.origins.filter((o) => B.kind[o] === "issued")) + " deadline, so each is the block of commit " + REBUILT_SOURCE + " cut back with pipeline/backtest.js truncate(DATA, k) (no later matches, no injury flags, no odds) and run on that commit's engine with its live price exponents and no position corrections, as pipeline/calibration.cjs rebuilds every week. They are rebuilt, not issued: they judge the engine's ratings, not a plan the app published. GW1 and GW2 cannot be rebuilt: there are no earlier weeks to rate players from." : "No rebuilt origins in this fit.",
       model: "The mean shift (beta) is fitted first and taken out of the error, so the variance components are what is left after it: nothing is counted twice. k is stored for display only.",
       se: "Standard errors are jackknife over the target weeks (one dropped at a time).",
       check: "One-week pseudo-decisions use constants refitted without the week tested (out of sample); three-week sums use the full fit (in sample). The model error in the check is the searched class's, with its jackknife standard errors by horizon, as the decisions use it.",
@@ -350,8 +447,9 @@ function build(opts) {
       games: "Fitted on Classic player points; Draft scoring is the same apart from a goalkeeper goal. Classic and Draft decisions are never added or compared."
     },
     limits: [
-      "One season so far: " + Object.keys(ORIGINS).length + " origins, target weeks GW" + weeks[0] + " to GW" + weeks[weeks.length - 1] + ". The same players recur, so player-weeks are not independent.",
-      "Horizons of four to six weeks rest on three, two and one origins.",
+      "One season so far: " + B.origins.length + " origins (" + nIssued + " issued" + (nRebuilt ? ", " + nRebuilt + " rebuilt" : "") + "), target weeks GW" + weeks[0] + " to GW" + weeks[weeks.length - 1] + ". The same players recur, so player-weeks are not independent, and a target week is forecast from several origins.",
+      "Horizons of four to six weeks rest on " + oAt(4) + ", " + oAt(5) + " and " + oAt(6) + " origins.",
+      nRebuilt ? "The rebuilt origins are the first issued block cut back, not blocks the app published: no flags and no odds, so they test the ratings rather than the plan as published." : "Every origin is a block the app issued.",
       "The variance components were fitted on the weeks they were tested on; only the one-week check is out of sample.",
       "The pseudo-decisions are single-player swaps, not whole elevens with an armband.",
       "The edge shrink comes in two classes: searched (single players rated " + POOL_MIN + "+, " + r3(F.beta0) + ") and given (the same within-position slope on the top 14/44/44/22 by rating, " + r3(G.beta0) + "; " + byPool.rated25.beta0 + " on every player rated " + POOL_MIN + "+, " + byPool.rated30.beta0 + " on 3.0+). Both are single-player slopes; neither is measured on whole elevens. An outside walk-forward on whole elevens measured " + GIVEN_OUTSIDE.b + " (" + GIVEN_OUTSIDE.ci95[0] + "–" + GIVEN_OUTSIDE.ci95[1] + ") on the simulated gap's scale, where this record's given pool gives " + r3(G.simScaleH0) + ".",
@@ -360,16 +458,54 @@ function build(opts) {
   };
 }
 
-module.exports = { build, backtest, fit, ORIGINS };
+/* THE TWO FITS AND WHICH ONE IS USED. The whole record (every issued and rebuilt origin) and the issued origins alone are
+   each fitted. The all-deadline fit is adopted when its beta0 lies within ADOPT_SE standard errors of the issued-only fit's
+   beta0 (the issued-only fit's own seBeta0): the record then cannot tell the two apart, and the longer record is the better
+   estimate. Otherwise the issued-only fit is adopted and the all-deadline fit is stored beside it with the reason. Both are
+   always stored. The comparison is made on the stored figures (3 decimals), in thousandths, so the file alone decides it again. */
+const ADOPT_SE = 2;
+const FIT_KEYS = ["beta0", "betaSlope", "betaFloor", "seBeta0", "seBetaSlope", "TP", "TW", "PP", "W0", "W1", "k", "rmse"];
+function adopt(issuedBeta0, issuedSe, allBeta0) {
+  const diff = Math.round(Math.abs(allBeta0 - issuedBeta0) * 1000), lim = Math.round(ADOPT_SE * issuedSe * 1000);
+  return { adopted: diff <= lim ? "all" : "issued", difference: diff / 1000, limit: lim / 1000, within: diff <= lim };
+}
+function fitSummary(X, c) {
+  const se = (k) => r4(jackSe(c.J.map((f) => f[k]))), cons = {}; FIT_KEYS.forEach((k) => { cons[k] = r3(c.F[k]); });
+  const nI = X.origins.filter((o) => X.kind[o] === "issued").length;
+  return { window: "GW" + c.weeks[0] + "–" + c.weeks[c.weeks.length - 1], origins: X.origins.length, originsIssued: nI, originsRebuilt: X.origins.length - nI,
+    playerWeeks: X.recs.filter((r) => r.h <= MAX_H).length, playerWeeksH0: c.F.n0, constants: cons, se: { beta0: se("beta0"), betaSlope: se("betaSlope"), TP: se("TP"), TW: se("TW"), PP: se("PP"), W0: se("W0"), W1: se("W1"), k: se("k") } };
+}
+function build(opts) {
+  opts = opts || {};
+  const root = opts.root || path.join(__dirname, "..");
+  const B = backtest(root, opts), Bi = subsetB(B, (o) => B.kind[o] === "issued");
+  const ci = core(Bi), ca = core(B), fi = fitSummary(Bi, ci), fa = fitSummary(B, ca);
+  const a = adopt(fi.constants.beta0, fi.constants.seBeta0, fa.constants.beta0);
+  const R = report(a.adopted === "all" ? B : Bi, root);
+  R.fits = { issued: fi, all: fa };
+  R.adoption = { adopted: a.adopted, rule: "The all-deadline fit is adopted when its beta0 lies within " + ADOPT_SE + " standard errors (the issued-only fit's seBeta0) of the issued-only fit's beta0; otherwise the issued-only fit is adopted and the all-deadline fit is kept beside it.",
+    beta0Issued: fi.constants.beta0, beta0All: fa.constants.beta0, seBeta0Issued: fi.constants.seBeta0, difference: a.difference, limit: a.limit, within: a.within,
+    why: a.within ? "beta0 is " + fa.constants.beta0 + " on all " + fa.origins + " origins (" + fa.window + ") and " + fi.constants.beta0 + " on the " + fi.origins + " issued ones (" + fi.window + "): they differ by " + a.difference + ", inside " + a.limit + " (" + ADOPT_SE + " standard errors of " + fi.constants.seBeta0 + "), so the record cannot tell them apart and the longer record is used (a weak test: beta0 alone, against the standard error of " + fi.origins + " issued origins; the slope and the variance components are not compared)."
+      : "beta0 is " + fa.constants.beta0 + " on all " + fa.origins + " origins (" + fa.window + ") and " + fi.constants.beta0 + " on the " + fi.origins + " issued ones (" + fi.window + "): they differ by " + a.difference + ", beyond " + a.limit + " (" + ADOPT_SE + " standard errors of " + fi.constants.seBeta0 + "), so the issued blocks alone are used and the all-deadline fit is kept beside them." };
+  return R;
+}
+
+module.exports = { build, backtest, fit, ORIGINS, TYPED_ORIGINS, REBUILT, adopt, laterOrigins };
 
 if (require.main === module) {
   const args = process.argv.slice(2), at = (k) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : null; };
   const t0 = Date.now(), R = build();
   const txt = JSON.stringify(R, null, 1) + "\n";
   if (at("--out")) fs.writeFileSync(at("--out"), txt);
-  if (args.includes("--write")) fs.writeFileSync(path.join(__dirname, "..", "data", "certainty_cal.json"), txt);
+  if (args.includes("--write")) {   // E-234: written only when the bytes differ, and said either way
+    const out = path.join(__dirname, "..", "data", "certainty_cal.json"); let old = null; try { old = fs.readFileSync(out, "utf8"); } catch (e) { old = null; }
+    if (old === txt) console.log("certainty_cal: unchanged (" + txt.length + " bytes)"); else { fs.writeFileSync(out, txt); console.log("certainty_cal: written (" + txt.length + " bytes)"); }
+  }
   if (args.includes("--print") || (!at("--out") && !args.includes("--write"))) {
-    console.log("certainty_cal · " + R.window + " · " + R.playerWeeks + " player-weeks (" + R.playerWeeksH0 + " at h=0) · " + (Date.now() - t0) + " ms");
+    console.log("certainty_cal · " + R.window + " · " + R.origins + " origins (" + R.originsIssued + " issued, " + R.originsRebuilt + " rebuilt) · " + R.playerWeeks + " player-weeks (" + R.playerWeeksH0 + " at h=0) · " + (Date.now() - t0) + " ms");
+    console.log("  adopted " + R.adoption.adopted + " · " + R.adoption.why);
+    console.log("  fit issued " + JSON.stringify(R.fits.issued.constants));
+    console.log("  fit all    " + JSON.stringify(R.fits.all.constants));
     console.log("  constants " + JSON.stringify(R.constants));
     console.log("  se " + JSON.stringify(R.se));
     console.log("  measured " + JSON.stringify(R.measured));

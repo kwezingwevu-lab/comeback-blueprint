@@ -1675,7 +1675,7 @@ function CertaintyNote(props) {
     ev.push("On the record the 80% ranges covered " + pc(cov.raw1) + " of outcomes one week ahead before calibration and " + pc(cov.w1) + " after; three weeks ahead, " + pc(cov.raw3) + " before and " + pc(cov.w3) + " after.");
   }
   if (fin(K.rmse) && fin(K.benchRmse)) ev.push("Player error: " + K.rmse.toFixed(2) + " points a player a week, against about " + K.benchRmse.toFixed(2) + " for an outside benchmark whose player pool is not known (indicative only).");
-  if (fin(K.origins) && fin(K.playerWeeks)) ev.push("Fitted on " + grp(K.origins) + " deadlines" + (win ? " (" + win + ")" : "") + " and " + grp(K.playerWeeks) + " player-weeks.");
+  if (fin(K.origins) && fin(K.playerWeeks)) ev.push("Fitted on " + grp(K.origins) + " deadlines" + (win ? " (" + win + ")" : "") + (fin(K.originsRebuilt) && K.originsRebuilt > 0 && K.originsRebuilt < K.origins ? ", " + K.originsRebuilt + " of them rebuilt as the engine would have made them before any forecast was issued," : "") + " and " + grp(K.playerWeeks) + " player-weeks.");
   if (fin(K.calSd) && fin(K.maxTested)) ev.push("A printed chance is itself uncertain by about " + Math.round(K.calSd * 100) + " points either way, and nothing above " + pc(K.maxTested) + " has been tested yet: a call beyond it says so.");
   // the entries printed: the ids given (each refused unless it is a sound entry of its own game), else every entry of the game
   const pick = (props.ids || Object.keys(cert.entries)).filter(function (id, i, a) {
@@ -1853,6 +1853,22 @@ function chipTimelineView(mc, ctx) {
   return rows;
 }
 
+/* 4 Dec 2026 (E-233): the Bench Boost's gain counted with the game's substitutions, read from the precompute block
+   (PRE.bbSubs, never recomputed here). Returns { sim, ep } to one decimal for the week of that path and gameweek, or null
+   when the block, the path, the gameweek or either figure is missing: the interface then prints what it printed before. */
+function bbSubsFig(mc, path, gw, tableGain) {
+  try {
+    // same hash only, as Part M and every other precomputed block: a re-solved plan with an old pre.json prints nothing extra
+    if (!mc || !mc.PRE || !mc.PLAN || typeof mc.PRE.hash !== "string" || mc.PRE.hash !== mc.PLAN.hash) return null;
+    const B = mc.PRE.bbSubs;
+    if (!B || !Array.isArray(B.weeks)) return null;
+    const w = B.weeks.filter(function (x) { return x && x.path === path && x.gw === gw; })[0];
+    if (!w || typeof w.simGain !== "number" || !isFinite(w.simGain) || typeof w.epGain !== "number" || !isFinite(w.epGain)) return null;
+    const f1 = function (x) { return (Math.round(x * 10) / 10).toFixed(1); };
+    // E is the table's own gain when the caller has it (the engine's figure can differ from it by a rounding edge)
+    return { sim: f1(w.simGain), ep: typeof tableGain === "number" && isFinite(tableGain) ? f1(tableGain) : f1(w.epGain) };
+  } catch (e) { return null; }
+}
 /* 4 Dec 2026: Bench Boost now against the plan of record, in one sentence for the landing's Why (closed reveal). From
    PLAN.timing.bbNow (the best plan of the pair search that plays the Bench Boost in the first planned week) and the plan's
    own first week and total; the tolerance is the horizons block's. Absent path or plan: ok false, nothing is said. */
@@ -1873,7 +1889,8 @@ function bbNowWhy(mc) {
     const costTxt = cost > 0.05 ? "gives up " + f1(cost) : "gives up nothing";
     const tail = tol === null ? ", and it is your call." : cost <= tol ? ", inside the solver's tolerance of about " + f1(tol) + ", so the two are level and it is your call."
       : ", more than the solver's tolerance of about " + f1(tol) + ", so the plan's own week is ahead; it is still your call.";
-    return { ok: true, gw: gw, text: "Bench Boost now " + (gain >= 0 ? "adds " + f1(gain) : "loses " + f1(-gain)) + " expected points in GW" + gw + " and " + costTxt + " to GW" + lastGw + tail };
+    const sf = gain >= 0 ? bbSubsFig(mc, "bbNow", gw, gain) : null;
+    return { ok: true, gw: gw, text: "Bench Boost now " + (sf ? "adds about " + sf.sim + " in GW" + gw + " with substitutions counted (" + sf.ep + " on expected points)" : (gain >= 0 ? "adds " + f1(gain) : "loses " + f1(-gain)) + " expected points in GW" + gw) + " and " + costTxt + " to GW" + lastGw + tail };
   } catch (e) { return none; }
 }
 function landingPlanView(mc, ctx, setting) {
@@ -2815,7 +2832,7 @@ function solvedPlanView(mc, now, setting) {
         lines.filter(function (l) { return l.length; }).map(function (l) { return l.map(name).join(", "); }).join("; ") + ". " +
         arm + name(cap) + (fin(vice) ? ", vice " + name(vice) : "") + ". Bench in order: " +
         bn.map(function (id, i) { return (i + 1) + " " + name(id); }).join(", ") + (k2.length ? "; keeper " + name(k2[0]) : "") +
-        (x.chip === "bboost" ? " (Bench Boost: all fifteen score; this eleven is the one to set in case the chip is not played)" : x.chip === "freehit" ? " (the Free Hit fifteen, this week only)" : "") + "." +
+        (x.chip === "bboost" ? " (Bench Boost: all fifteen score; this eleven is the one to set in case the chip is not played)" + (function () { const sf = bbSubsFig(mc, "plan", g); return sf ? ", worth about " + sf.sim + " with substitutions counted (" + sf.ep + " on expected points)" : ""; })() : x.chip === "freehit" ? " (the Free Hit fifteen, this week only)" : "") + "." +
         (!fixed && isO(x.c1) && fin(x.c1.from) && x.c1.from !== cap ? " The armband stays off " + name(x.c1.from) + " (house rule: attackers only, never a flagged player), " + Math.max(0, x.c1.give).toFixed(2) + " less on paper." : "");
     };
 
@@ -2864,7 +2881,9 @@ function solvedPlanView(mc, now, setting) {
         // 4 Dec 2026: the Bench Boost now candidate (timing.bbNow) is named by its chip, not as "chasing" a horizon
         const bb = l.key === "bbnow", costTxt = c2 > 0.05 ? f1(c2) : "nothing";
         if (pl.managerChoice && lwc && myWc && lwc.gw !== myWc.gw) dear.push((bb ? "Bench Boost now" : "chasing " + what) + " would add " + f1(gain) + (bb ? " in " + what : " there") + ", but it plays the wildcard in GW" + lwc.gw + ", against your GW" + myWc.gw + " choice");
+        else if (bb && c2 <= tol && what === "GW" + gw && bbSubsFig(mc, "bbNow", gw, gain)) acts.push("Bench Boost now adds about " + bbSubsFig(mc, "bbNow", gw, gain).sim + " in " + what + " with substitutions counted (" + bbSubsFig(mc, "bbNow", gw, gain).ep + " on expected points) and costs " + costTxt + " to GW" + lastGw + ", inside the solver's tolerance of about " + f1(tol) + ": your call")
         else if (bb && c2 <= tol) acts.push("Bench Boost now adds " + f1(gain) + " in " + what + " and costs " + costTxt + " to GW" + lastGw + ", inside the solver's tolerance of about " + f1(tol) + " points: your call, with the moves below");
+        else if (bb && what === "GW" + gw && bbSubsFig(mc, "bbNow", gw, gain)) dear.push("Bench Boost now would add about " + bbSubsFig(mc, "bbNow", gw, gain).sim + " in " + what + " with substitutions counted (" + bbSubsFig(mc, "bbNow", gw, gain).ep + " on expected points) and take " + f1(c2) + " off the total to GW" + lastGw)
         else if (bb) dear.push("Bench Boost now would add " + f1(gain) + " in " + what + " and take " + f1(c2) + " off the total to GW" + lastGw);
         else if (c2 <= tol) acts.push("chasing " + what + " (+" + f1(gain) + ") costs " + (c2 > 0.05 ? f1(c2) : "nothing") + " to GW" + lastGw + ", inside the proof's tolerance of about " + f1(tol) + " points, so it is a free choice: the moves are below");
         else dear.push("chasing " + what + " would add " + f1(gain) + " there and take " + f1(c2) + " off the total to GW" + lastGw);

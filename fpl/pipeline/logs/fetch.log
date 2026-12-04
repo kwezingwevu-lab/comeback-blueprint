@@ -1,2 +1,2 @@
-draft league 46148 "Champions League Draft Pool B" via league id: 8 teams, 120 owned, 550 free agents, your team is league entry 281896 (entry id)
-live.json: 20 teams, 677 elements, 380 fixtures, gw 1/2/3/4/5/6/7/8/9/10/11/12/13, picks GW1-13, 6 leagues, 81 rivals (81 with their season), 677 draft elements, draft league 46148 (8 teams, 550 free agents), ft 1 | fetched_at 2026-12-04T17:09:36Z | next_event 14 | deadline 2026-12-05T11:00:00Z | 940011 bytes -> data/live.json
+draft league 46148 "Champions League Draft Pool B" via league id: 8 teams, 120 owned, 549 free agents, your team is league entry 281896 (entry id)
+live.json: 20 teams, 677 elements, 380 fixtures, gw 1/2/3/4/5/6/7/8/9/10/11/12/13, picks GW1-13, 6 leagues, 81 rivals (81 with their season), 677 draft elements, draft league 46148 (8 teams, 549 free agents), forecast feed 23 requests, ft 1 | fetched_at 2026-12-04T19:47:25Z | next_event 14 | deadline 2026-12-05T11:00:00Z | 981815 bytes -> data/live.json

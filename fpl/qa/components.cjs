@@ -3733,30 +3733,53 @@ console.log("--- 4 Dec 2026 · Bench Boost now, viewer export, survivor in play,
   const CERT_BB = JSON.parse(JSON.stringify(CERT_FIX)); CERT_BB.entries["c-bb-now"] = BB_ENTRY;
   const mcOf = function (S, cert) { return Object.assign({}, MCP, { PLAN: S, PRE: Object.assign({}, MCP.PRE, { certainty: cert, calibration: CALIB_FIX }) }); };
   const MBB = mcOf(SP0, CERT_BB);
+  /* E-233 (4 Dec 2026): the substitution-adjusted gain, read from PRE.bbSubs. The fixture block is built here so every figure is known:
+     the bbNow week is the shown first week (its epGain the table's own gain), the plan's Bench Boost week is the one the plan holds. */
+  const bbwk = pl.weeks.filter(function (w) { return w.chip === "bboost"; })[0] || null, tblGain = cand.score.gameweek - H0.plan.gameweek;
+  const BS_FIX = { n: 20000, seed: 20261201, weeks: [
+    { path: "bbNow", gw: w0.gw, epGain: Math.round(tblGain * 1e3) / 1e3, simGain: Math.round((tblGain - 1.6) * 1e3) / 1e3, simSe: 0.035, chipSide: {}, baseSide: {} } ].concat(bbwk ?
+    [{ path: "plan", gw: bbwk.gw, epGain: 15.186, simGain: 13.682, simSe: 0.039, chipSide: {}, baseSide: {} }] : []) };
+  const withBS = function (mc, bs) { return Object.assign({}, mc, { PRE: Object.assign({}, mc.PRE, { bbSubs: bs }) }); };
+  const figOf = function (mc, path, gw) { const B = mc.PRE && mc.PRE.bbSubs; const w = B && (B.weeks || []).filter(function (x) { return x.path === path && x.gw === gw; })[0];
+    return w ? { sim: f1(w.simGain), ep: f1(w.epGain) } : null; };
+  const MS = withBS(MBB, BS_FIX), M0 = withBS(MBB, null);
   const planR = function (mc, reveals) { const r = tryRender("TabPlan", { ctx: CTX, ui: { mode: "full", tab: "plan", open: {}, reveals: reveals || {} }, on: ON, plan: PLAN, onConfirm: noop, mc: mc }); return r.ok ? r.html : "threw " + (r.err && r.err.message); };
   const partOf = function (html, tid) { const k = html.indexOf('data-testid="' + tid + '"'); if (k < 0) return ""; const a = html.lastIndexOf("<", k); const e = html.indexOf("</div>", k); return vt(html.slice(a, e < 0 ? html.length : e)); };
   // BB1 · the verdict names the chip, prints the candidate's own gain and cost (the table's figure) and the tolerance, and is his call
-  const want = function (S) { const H = S.horizons, c = H.candidates.filter(function (x) { return x.key === "bbnow"; })[0], cost = H.plan.season - c.score.season;
-    return { gain: f1(c.score.gameweek - H.plan.gameweek), cost: cost > 0.05 ? f1(cost) : "nothing", tol: f1(H.tol), tblCost: cost > 0.05 ? "−" + f1(cost) + " to GW" + lastGw : "none" }; };
-  const bbSentence = function (v) { const m = /Bench Boost now adds .*?with the moves below/.exec(v); return m ? m[0] : ""; };
-  const bbRule = function (html, S) { const x = want(S), v = partOf(html, "plan-horizons-verdict"), s = bbSentence(v), tbl = vt(html.slice(html.indexOf('data-testid="plan-horizons"'), html.indexOf('data-testid="plan-horizons-verdict"')));
-    return s === "Bench Boost now adds " + x.gain + " in GW" + w0.gw + " and costs " + x.cost + " to GW" + lastGw + ", inside the solver's tolerance of about " + x.tol + " points: your call, with the moves below" &&
-      s.split(/\s+/).length <= 30 && v.indexOf("chasing GW" + w0.gw) < 0 && tbl.indexOf("GW" + w0.gw + " ") >= 0 && tbl.indexOf(x.tblCost) >= 0; };
-  const h0 = planR(MBB);
-  assert("BB1-the-horizons-verdict-names-Bench-Boost-now-with-its-own-gain-and-cost-the-tolerance-and-his-call-in-30-words-or-fewer", bbRule(h0, SP0),
-    "«" + partOf(h0, "plan-horizons-verdict") + "» want gain " + want(SP0).gain + ", cost " + want(SP0).cost + ", tolerance " + want(SP0).tol);
+  const want = function (S, mc) { const H = S.horizons, c = H.candidates.filter(function (x) { return x.key === "bbnow"; })[0], cost = H.plan.season - c.score.season;
+    return { gain: f1(c.score.gameweek - H.plan.gameweek), cost: cost > 0.05 ? f1(cost) : "nothing", tol: f1(H.tol), tblCost: cost > 0.05 ? "−" + f1(cost) + " to GW" + lastGw : "none", fig: mc ? figOf(mc, "bbNow", w0.gw) : null }; };
+  const bbSentence = function (v) { const m = /Bench Boost now adds .*?(your call, with the moves below|your call)/.exec(v); return m ? m[0] : ""; };
+  // the sentence the rule stands for: with the block's figure for this gameweek, the substitution pair; without it, the sentence as it was
+  const bbRule = function (html, S, mc) { const x = want(S, mc), v = partOf(html, "plan-horizons-verdict"), s = bbSentence(v), tbl = vt(html.slice(html.indexOf('data-testid="plan-horizons"'), html.indexOf('data-testid="plan-horizons-verdict"')));
+    const exp = x.fig ? "Bench Boost now adds about " + x.fig.sim + " in GW" + w0.gw + " with substitutions counted (" + x.fig.ep + " on expected points) and costs " + x.cost + " to GW" + lastGw + ", inside the solver's tolerance of about " + x.tol + ": your call"
+      : "Bench Boost now adds " + x.gain + " in GW" + w0.gw + " and costs " + x.cost + " to GW" + lastGw + ", inside the solver's tolerance of about " + x.tol + " points: your call, with the moves below";
+    return s === exp && s.split(/\s+/).length <= 30 && v.indexOf("chasing GW" + w0.gw) < 0 && tbl.indexOf("GW" + w0.gw + " ") >= 0 && tbl.indexOf(x.tblCost) >= 0; };
+  const h0 = planR(MS);
+  assert("BB1-the-horizons-verdict-names-Bench-Boost-now-with-its-substitution-adjusted-gain-the-table's-own-gain-its-cost-the-tolerance-and-his-call-in-30-words-or-fewer", bbRule(h0, SP0, MS) && want(SP0, MS).fig.ep === want(SP0).gain,
+    "«" + partOf(h0, "plan-horizons-verdict") + "» want S " + (want(SP0, MS).fig || {}).sim + ", E " + want(SP0).gain + ", cost " + want(SP0).cost + ", tolerance " + want(SP0).tol);
+  // without the block, with the block of another gameweek, or with the two figures swapped: the old sentence byte for byte, the old sentence, and a caught mutation
+  const BS_OTHER = JSON.parse(JSON.stringify(BS_FIX)); BS_OTHER.weeks.forEach(function (w) { w.gw += 1; });
+  const BS_SWAP = JSON.parse(JSON.stringify(BS_FIX)); BS_SWAP.weeks.forEach(function (w) { const t = w.simGain; w.simGain = w.epGain; w.epGain = t; });
+  const hN = planR(M0), hO = planR(withBS(MBB, BS_OTHER)), hW = planR(withBS(MBB, BS_SWAP));
+  const oldS = "Bench Boost now adds " + want(SP0).gain + " in GW" + w0.gw + " and costs " + want(SP0).cost + " to GW" + lastGw + ", inside the solver's tolerance of about " + want(SP0).tol + " points: your call, with the moves below";
+  assert("BB1-without-bbSubs-or-with-another-gameweek's-the-old-sentence-is-printed-byte-for-byte",
+    bbSentence(partOf(hN, "plan-horizons-verdict")) === oldS && bbSentence(partOf(hO, "plan-horizons-verdict")) === oldS && bbRule(hN, SP0, M0) && bbRule(hO, SP0, withBS(MBB, BS_OTHER)),
+    "none «" + bbSentence(partOf(hN, "plan-horizons-verdict")) + "» · another gameweek «" + bbSentence(partOf(hO, "plan-horizons-verdict")) + "»");
+  assert("BB1-mutation-simGain-swapped-with-epGain-is-caught-and-the-sentence-then-reads-the-wrong-pair",
+    bbRule(h0, SP0, MS) && !bbRule(hW, SP0, MS) && bbSentence(partOf(hW, "plan-horizons-verdict")).indexOf("adds about " + want(SP0).gain + " ") > 0,
+    "swapped «" + bbSentence(partOf(hW, "plan-horizons-verdict")) + "»");
   // mutations: the plan's own candidate as the best gameweek; the tolerance dropped under the cost (the free-choice sentence goes, the reveal names the chip)
   const SPp = JSON.parse(JSON.stringify(SP0)); SPp.horizons.best.gameweek = "plan";
   const SPd = JSON.parse(JSON.stringify(SP0)); SPd.horizons.candidates.filter(function (c) { return c.key === "bbnow"; })[0].score.season = SPd.horizons.plan.season - 3; SPd.horizons.tol = 1.5;
-  const hp = planR(mcOf(SPp, CERT_BB)), hd = planR(mcOf(SPd, CERT_BB), { "pl-horizons": true });
+  const hp = planR(withBS(mcOf(SPp, CERT_BB), BS_FIX)), hd = planR(withBS(mcOf(SPd, CERT_BB), BS_FIX), { "pl-horizons": true });
   const chaseD = partOf(hd, "plan-horizons-chase");
   assert("BB1-mutation-the-plan's-own-candidate-as-best-and-a-cost-above-the-tolerance-both-lose-the-free-choice-sentence",
-    !bbRule(hp, SPp) && partOf(hp, "plan-horizons-verdict").indexOf("Bench Boost now") < 0 && !bbRule(hd, SPd) && partOf(hd, "plan-horizons-verdict").indexOf("Bench Boost now") < 0 &&
-      chaseD.indexOf("Bench Boost now would add " + want(SPd).gain + " in GW" + w0.gw + " and take 3.0 off the total to GW" + lastGw) >= 0,
+    !bbRule(hp, SPp, MS) && partOf(hp, "plan-horizons-verdict").indexOf("Bench Boost now") < 0 && !bbRule(hd, SPd, MS) && partOf(hd, "plan-horizons-verdict").indexOf("Bench Boost now") < 0 &&
+      chaseD.indexOf("Bench Boost now would add about " + want(SPd, MS).fig.sim + " in GW" + w0.gw + " with substitutions counted (" + want(SPd).gain + " on expected points) and take 3.0 off the total to GW" + lastGw) >= 0,
     "plan as best «" + partOf(hp, "plan-horizons-verdict").slice(0, 160) + "» · dear, behind the reveal «" + chaseD.slice(0, 200) + "»");
   // other candidates keep today's wording byte for byte: the same candidate under another key reads "chasing GW<n> (+x) costs ..."
   const SPo = JSON.parse(JSON.stringify(SP0)); SPo.horizons.candidates.forEach(function (c) { if (c.key === "bbnow") { c.key = "lens:other"; c.label = "Another lens"; } }); SPo.horizons.best.gameweek = "lens:other";
-  const vo = partOf(planR(mcOf(SPo, CERT_BB)), "plan-horizons-verdict"), xo = want(SP0);
+  const vo = partOf(planR(withBS(mcOf(SPo, CERT_BB), BS_FIX)), "plan-horizons-verdict"), xo = want(SP0);
   assert("BB1-any-other-candidate-keeps-the-chasing-wording-byte-for-byte",
     vo.indexOf("chasing GW" + w0.gw + " (+" + xo.gain + ") costs " + xo.cost + " to GW" + lastGw + ", inside the proof's tolerance of about " + xo.tol + " points, so it is a free choice: the moves are below") >= 0 && vo.indexOf("Bench Boost now") < 0,
     "«" + vo + "»");
@@ -3797,25 +3820,25 @@ console.log("--- 4 Dec 2026 · Bench Boost now, viewer export, survivor in play,
   assert("BB3-mutation-the-line-checked-against-another-call's-entry-is-caught", !lineOk(hA, CERT_FIX.entries["c-wc-nowfh"]) && lineOk(hA, BB_ENTRY), "");
   // BB4 · the landing's Why: one sentence and its line after the armband line, the note covering exactly the printed ids, first paint unchanged
   const land = function (mc, reveals) { const r = tryRender("GwActionCard", { plan: PLAN, ctx: CTX, mode: "full", reveals: reveals, onReveal: noop, onConfirm: noop, mc: mc }); return r.ok ? r.html : "threw " + (r.err && r.err.message); };
-  const MBL = Object.assign({}, MBB);
+  const MBL = MS;
   const openL = { "ld-why": true, "ld-sure": true };
-  const hL = land(MBL, openL), hL0 = land(mcOf(SP0, CERT_FIX), openL), hLn = land(mcOf(SPn, CERT_BB), openL), hLc = land(MBL, {}), hLc0 = land(withCert(MCP, null, null), {});
-  const sent = function (S) { const B = S.timing.bbNow, gain = B.weeks[0].epNet - S.plan.weeks[0].epNet, cost = S.plan.total - B.total, tol = S.horizons.tol;
-    return "Bench Boost now " + (gain >= 0 ? "adds " + f1(gain) : "loses " + f1(-gain)) + " expected points in GW" + w0.gw + " and " + (cost > 0.05 ? "gives up " + f1(cost) : "gives up nothing") + " to GW" + lastGw +
+  const hL = land(MBL, openL), hL0 = land(withBS(mcOf(SP0, CERT_FIX), BS_FIX), openL), hLn = land(withBS(mcOf(SPn, CERT_BB), BS_FIX), openL), hLc = land(MBL, {}), hLc0 = land(withCert(MCP, null, null), {});
+  const sent = function (S, mc) { const B = S.timing.bbNow, gain = B.weeks[0].epNet - S.plan.weeks[0].epNet, cost = S.plan.total - B.total, tol = S.horizons.tol, fg = mc ? figOf(mc, "bbNow", w0.gw) : null;
+    return "Bench Boost now " + (fg && gain >= 0 ? "adds about " + fg.sim + " in GW" + w0.gw + " with substitutions counted (" + f1(gain) + " on expected points)" : (gain >= 0 ? "adds " + f1(gain) : "loses " + f1(-gain)) + " expected points in GW" + w0.gw) + " and " + (cost > 0.05 ? "gives up " + f1(cost) : "gives up nothing") + " to GW" + lastGw +
       (cost <= tol ? ", inside the solver's tolerance of about " + f1(tol) + ", so the two are level and it is your call." : ", more than the solver's tolerance of about " + f1(tol) + ", so the plan's own week is ahead; it is still your call."); };
-  const ldRule = function (html, S) {
+  const ldRule = function (html, S, mc) {
     const s = partOf(html, "ld-why-bbnow"), ls = (function () { const out = []; let m; const RE = /<div class="cert" data-testid="ld-why-sure-bbnow"[^>]*>([^<]*)<\/div>/g; while ((m = RE.exec(html))) out.push(m[1]); return out; })();
     const arm = html.indexOf('data-testid="ld-why-sure-armband"'), at = html.indexOf('data-testid="ld-why-bbnow"');
     const n = html.slice(html.indexOf('data-testid="ld-sure"'));
-    return s === sent(S) && ls.length === 1 && ls[0] === "Bench Boost now: " + exp(BB_ENTRY) && (arm < 0 || at > arm) && BB_ENTRY.basis.limits.every(function (x) { return n.indexOf(x) >= 0; }); };
+    return s === sent(S, mc) && ls.length === 1 && ls[0] === "Bench Boost now: " + exp(BB_ENTRY) && (arm < 0 || at > arm) && BB_ENTRY.basis.limits.every(function (x) { return n.indexOf(x) >= 0; }); };
   const SPdear = JSON.parse(JSON.stringify(SP0)); SPdear.horizons.tol = Math.max(0, (SP0.plan.total - SP0.timing.bbNow.total) / 2); if (!(SP0.plan.total - SP0.timing.bbNow.total > 0.05)) SPdear.timing.bbNow.total = SP0.plan.total - 2;
-  const hLd = land(mcOf(SPdear, CERT_BB), openL);
-  assert("BB4-the-landing's-Why-says-Bench-Boost-now-in-one-sentence-with-its-line-after-the-armband-and-its-note",
-    ldRule(hL, SP0) && partOf(hLd, "ld-why-bbnow") === sent(SPdear) && /more than the solver's tolerance/.test(partOf(hLd, "ld-why-bbnow")) && !/level/.test(partOf(hLd, "ld-why-bbnow")),
+  const hLd = land(withBS(mcOf(SPdear, CERT_BB), BS_FIX), openL);
+  assert("BB4-the-landing's-Why-says-Bench-Boost-now-in-one-sentence-with-the-substitution-pair-its-line-after-the-armband-and-its-note",
+    ldRule(hL, SP0, MS) && partOf(hL, "ld-why-bbnow").indexOf("adds about " + figOf(MS, "bbNow", w0.gw).sim + " in GW" + w0.gw + " with substitutions counted (" + want(SP0).gain + " on expected points)") > 0 && partOf(hLd, "ld-why-bbnow") === sent(SPdear, MS) && /more than the solver's tolerance/.test(partOf(hLd, "ld-why-bbnow")) && !/level/.test(partOf(hLd, "ld-why-bbnow")) && /with substitutions counted/.test(partOf(hLd, "ld-why-bbnow")),
     "«" + partOf(hL, "ld-why-bbnow") + "» · tolerance under the cost «" + partOf(hLd, "ld-why-bbnow") + "»");
   const goneL = function (h) { return h.indexOf("ld-why-bbnow") < 0 && h.indexOf("ld-why-sure-bbnow") < 0 && h.indexOf("Limit-CBB") < 0 && h.indexOf('data-testid="ld-why"') >= 0; };
   assert("BB4-the-landing-sentence-and-line-vanish-without-the-entry-or-the-path-and-first-paint-does-not-grow",
-    goneL(hL0) && goneL(hLn) && vt(hLc) === vt(hLc0) && wordsOf(hLc) < 110 && !ldRule(hL0, SP0),
+    goneL(hL0) && goneL(hLn) && vt(hLc) === vt(hLc0) && wordsOf(hLc) < 110 && !ldRule(hL0, SP0, MS),
     "no entry " + goneL(hL0) + ", no path " + goneL(hLn) + ", first paint " + wordsOf(hLc) + " words with, " + wordsOf(hLc0) + " without");
   assert("BB4-bbNowWhy-is-total-on-junk-and-says-nothing-without-a-bench-boost-in-the-first-week",
     [null, 3, "x", {}, { PLAN: null }, { PLAN: { plan: { ok: true, total: 1, weeks: [] }, timing: { bbNow: { ok: true } } } }].every(function (j) { const r = F("bbNowWhy")(j); return r && r.ok === false && r.text === ""; }) &&
@@ -3824,6 +3847,63 @@ console.log("--- 4 Dec 2026 · Bench Boost now, viewer export, survivor in play,
   { const S = JSON.parse(JSON.stringify(SP0)), w = S.timing.bbNow.weeks[0], def = (w.xi || []).filter(function (id) { return MCP.E.P[id] && MCP.E.P[id].p === 2; })[0];
     if (def) { w.cap = def; const out = F("c1PlanArmbands")(S, MCP.E); const cap2 = out && out.timing && out.timing.bbNow ? out.timing.bbNow.weeks[0].cap : def;
       assert("BB5-c1PlanArmbands-puts-the-bench-boost-now-path-through-C1-rule-2", cap2 !== def && MCP.E.P[cap2] && MCP.E.P[cap2].p >= 3, "armband " + nm(def) + " moved to " + nm(cap2)); } }
+
+  // BB6 (E-233) · the landing's Why and the plan's week reveal line carry the same pair, and without the block (or with another gameweek's) they read as they did
+  const hLN = land(M0, openL), hLO = land(withBS(MBB, BS_OTHER), openL), hLW = land(withBS(MBB, BS_SWAP), openL);
+  assert("BB6-the-landing-sentence-is-the-old-one-without-bbSubs-or-with-another-gameweek's-and-a-swapped-pair-is-caught",
+    partOf(hLN, "ld-why-bbnow") === sent(SP0, M0) && partOf(hLO, "ld-why-bbnow") === sent(SP0, M0) && partOf(hLN, "ld-why-bbnow").indexOf("substitutions") < 0 &&
+      ldRule(hL, SP0, MS) && !ldRule(hLW, SP0, MS),
+    "none «" + partOf(hLN, "ld-why-bbnow").slice(0, 90) + "» · swapped «" + partOf(hLW, "ld-why-bbnow").slice(0, 110) + "»");
+  const weekLine = function (mc, gw) { const html = planR(mc, { "pl-week": true }); let k = -1, out = "";
+    while ((k = html.indexOf('data-testid="plan-week-xi"', k + 1)) >= 0) { const t = vt(html.slice(html.lastIndexOf("<", k), html.indexOf("</div>", k))); if (t.indexOf("GW" + gw + " eleven ") === 0) out = t; } return out; };
+  if (!bbwk) assert("BB6-the-plan-week-reveal-line-for-a-bench-boost-week", false, "the plan block holds no Bench Boost week to test");
+  else {
+    const fg = figOf(MS, "plan", bbwk.gw), tail = ", worth about " + fg.sim + " with substitutions counted (" + fg.ep + " on expected points).", base = "(Bench Boost: all fifteen score; this eleven is the one to set in case the chip is not played)";
+    const lW = weekLine(MS, bbwk.gw), lN = weekLine(M0, bbwk.gw), lO = weekLine(withBS(MBB, BS_OTHER), bbwk.gw), lS = weekLine(withBS(MBB, BS_SWAP), bbwk.gw);
+    const ruleW = function (line) { return line.indexOf(base + tail) > 0 && line.indexOf(base + tail) + (base + tail).length <= line.length; };
+    assert("BB6-the-plan's-Bench-Boost-week-reveal-line-gains-the-pair-and-without-bbSubs-it-is-unchanged-byte-for-byte",
+      ruleW(lW) && lW.replace(tail, ".") === lN && lN.indexOf(base + ".") > 0 && lN.indexOf("substitutions") < 0 && lO === lN,
+      "with «" + lW.slice(-170) + "» · without «" + lN.slice(-80) + "»");
+    assert("BB6-mutation-simGain-swapped-with-epGain-prints-the-wrong-pair-and-is-caught-and-no-other-week's-line-changes",
+      !ruleW(lS) && lS.indexOf("worth about " + figOf(MS, "plan", bbwk.gw).ep + " with substitutions counted") > 0 &&
+        pl.weeks.filter(function (w) { return w.gw !== bbwk.gw; }).every(function (w) { return weekLine(MS, w.gw) === weekLine(M0, w.gw); }), "swapped «" + lS.slice(-120) + "»");
+  }
+  // BB8 (E-233 review) · the pair prints only against this build's own results (same hash), and E is the table's own gain, never the engine's figure
+  (function () {
+    const MH = Object.assign({}, MS, { PRE: Object.assign({}, MS.PRE, { hash: String(MS.PRE.hash) + "-other" }) });
+    const vH = bbSentence(partOf(planR(MH), "plan-horizons-verdict"));
+    const lineH = bbwk ? weekLine(MH, bbwk.gw) : "", lineN = bbwk ? weekLine(M0, bbwk.gw) : "";
+    const wyH = F("bbNowWhy")(MH).text, wyS = F("bbNowWhy")(MS).text;
+    assert("BB8-with-a-pre.json-from-another-plan-hash-the-verdict-the-landing-and-the-week-line-print-the-old-words-byte-for-byte",
+      vH === oldS && lineH === lineN && (!bbwk || lineH.indexOf("substitutions") < 0) && wyH.indexOf("substitutions") < 0 && wyS.indexOf("substitutions") > 0 && bbRule(h0, SP0, MS),
+      "verdict «" + vH.slice(0, 80) + "» · landing «" + wyH.slice(0, 80) + "»");
+    // the engine's figure split from the table's by 0.3: the sentence still prints the table's own gain
+    const BS_EDGE = JSON.parse(JSON.stringify(BS_FIX)); BS_EDGE.weeks[0].epGain = Math.round((tblGain - 0.3) * 1e3) / 1e3;
+    const vE = bbSentence(partOf(planR(withBS(MBB, BS_EDGE)), "plan-horizons-verdict")), wyE = F("bbNowWhy")(withBS(MBB, BS_EDGE)).text;
+    assert("BB8-the-E-in-the-sentence-is-the-table's-own-gain-even-when-bbSubs-epGain-differs-from-it",
+      f1(tblGain - 0.3) !== f1(tblGain) && vE.indexOf("(" + want(SP0).gain + " on expected points)") > 0 && vE.indexOf("(" + f1(tblGain - 0.3) + " on expected points)") < 0 && wyE.indexOf("(" + want(SP0).gain + " on expected points)") > 0,
+      "«" + vE + "»");
+  })();
+  // BB7 · the precompute block: data/pre.json's bbSubs is a fresh recompute on the same seeds, and the substitutions can only cover absentees without the chip
+  (function () {
+    const fsx = require("fs"), pathx = require("path"), rd = function (f) { return JSON.parse(fsx.readFileSync(pathx.join(__dirname, "..", f), "utf8")); };
+    let fresh = null, why = "";
+    try { fresh = require("../pipeline/precompute.cjs").bbSubsBlock(rd("data/mc_data.json"), rd("data/plan.json")); } catch (e) { why = String(e && e.message || e); }
+    const shipped = rd("data/pre.json").bbSubs;
+    const dataRule = function (blk) { return !!blk && !!fresh && JSON.stringify(blk) === JSON.stringify(fresh) && blk.n === 20000 && Array.isArray(blk.weeks) && blk.weeks.length >= 1 &&
+      blk.weeks.every(function (w) { return Number.isFinite(w.simGain) && Number.isFinite(w.epGain) && Number.isFinite(w.simSe) && w.simSe > 0 && w.simGain <= w.epGain + 4 * w.simSe && Array.isArray(w.chipSide.xi) && w.chipSide.xi.length === 15; }); };
+    const planted = shipped ? JSON.parse(JSON.stringify(shipped)) : null; if (planted) planted.weeks[0].simGain = planted.weeks[0].epGain + 5;
+    const ineq = function (blk) { return !!blk && blk.weeks.every(function (w) { return w.simGain <= w.epGain + 4 * w.simSe; }); };
+    assert("BB7-data/pre.json's-bbSubs-equals-a-fresh-recompute-on-the-same-seeds-and-simGain-never-exceeds-epGain-by-more-than-four-standard-errors",
+      dataRule(shipped), why || (shipped ? shipped.weeks.map(function (w) { return w.path + " GW" + w.gw + " ep " + w.epGain + " sim " + w.simGain + " se " + w.simSe; }).join(" · ") : "no bbSubs in data/pre.json"));
+    assert("BB7-mutation-simGain-planted-at-epGain-plus-five-is-caught-by-both-halves-of-the-rule", !!planted && !dataRule(planted) && !ineq(planted) && ineq(shipped), "");
+    // the engine's epGain and the table's own gain (candidate score minus the plan's, GW) must agree to the printed decimal, so E never moves with the source
+    const PJ = rd("data/plan.json"), cj = PJ.horizons && (PJ.horizons.candidates || []).filter(function (c) { return c.key === "bbnow"; })[0];
+    const tg = cj && PJ.horizons.plan ? cj.score.gameweek - PJ.horizons.plan.gameweek : NaN, bw = shipped && shipped.weeks.filter(function (w) { return w.path === "bbNow"; })[0];
+    const agree = function (w) { return !!w && Number.isFinite(tg) && Math.abs(w.epGain - tg) < 0.05; };
+    const bent = bw ? Object.assign({}, bw, { epGain: bw.epGain + 0.2 }) : null;
+    assert("BB7-the-bbNow-week's-epGain-agrees-with-the-table's-own-gain-within-0.05-and-a-planted-0.2-split-is-caught", agree(bw) && !agree(bent), "table " + f1(tg) + " · bbSubs " + (bw ? bw.epGain : "none"));
+  })();
 
   // EX · the export button in the claude.ai viewer: the four modes the Lab tab draws, and the outcome lines
   const lab = function (dl) { return tryRender("TabLab", Object.assign({}, FIX.TabLab.props, { dl: dl })); };

@@ -1,6 +1,6 @@
-plan window 399.50 + rest 1224.28 = season 1623.78 (GW20-27 521.83 gap 0.0038, GW28-35 509.40 gap 0.0035, GW36-38 193.05 gap 0.0001)
+plan window 399.50 + rest 1222.02 = season 1621.52 (GW20-27 518.77 gap 0.0050, GW28-35 509.80 gap 0.0045, GW36-38 193.45 gap 0.0003)
 latest window 393.40 + rest 1226.46 = season 1619.86 (GW20-27 522.66 gap 0.0050, GW28-35 510.09 gap 0.0024, GW36-38 193.71 gap 0.0003)
-solver window 401.26 + rest 1228.78 = season 1630.04 (GW20-27 520.49 gap 0.0048, GW28-35 514.49 gap 0.0026, GW36-38 193.80 gap 0.0000)
-never window 389.47 + rest 1222.75 = season 1612.22 (GW20-27 518.45 gap 0.0050, GW28-35 511.21 gap 0.0050, GW36-38 193.09 gap 0.0000)
-nowfh window 405.54 + rest 1227.23 = season 1632.77 (GW20-27 521.19 gap 0.0050, GW28-35 512.59 gap 0.0018, GW36-38 193.45 gap 0.0003)
-season to GW38: plan -6.26 against the solver's own best, +11.56 against no first wildcard · like for like (free hit held): Wildcard 1 GW19 -10.18 against the solver's, +7.64 against none; the free hit +3.92 · like for like (the free hit and bench boost in both): Wildcard 1 GW19 -8.99 against Wildcard 1 now (-6.04 to GW19, -2.95 after); the free hit on the now plan +2.73 · written to /tmp/claude-0/-home-user-comeback-blueprint/8f4af8d8-1eb6-54a0-8ea3-bc1fd9937384/scratchpad/v44/fpl/data/solver_season.json
+solver window 401.26 + rest 1225.00 = season 1626.26 (GW20-27 518.48 gap 0.0050, GW28-35 513.02 gap 0.0025, GW36-38 193.50 gap 0.0002)
+never window 389.47 + rest 1227.26 = season 1616.73 (GW20-27 520.67 gap 0.0049, GW28-35 513.50 gap 0.0033, GW36-38 193.09 gap 0.0001)
+nowfh window 405.54 + rest 1226.51 = season 1632.05 (GW20-27 519.73 gap 0.0049, GW28-35 513.28 gap 0.0020, GW36-38 193.50 gap 0.0002)
+season to GW38: plan -4.74 against the solver's own best, +4.79 against no first wildcard · like for like (free hit held): Wildcard 1 GW19 -6.40 against the solver's, +3.13 against none; the free hit +1.66 · like for like (the free hit and bench boost in both): Wildcard 1 GW19 -10.53 against Wildcard 1 now (-6.04 to GW19, -4.49 after); the free hit on the now plan +5.79 · written to /home/user/comeback-blueprint/fpl/data/solver_season.json

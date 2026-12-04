@@ -120,7 +120,7 @@ const ok = (name, cond, detail) => {
 };
 const skip = (name, why) => { skipped++; console.log("SKIP " + name + " — " + why); };
 const finish = () => {
-  console.log("SUITE plan_legality " + pass + "/" + (pass + fail) + (skipped ? " · " + skipped + " skipped by --skip-gap" : ""));
+  console.log("SUITE plan_legality " + pass + "/" + (pass + fail) + (skipped ? " · " + skipped + " skipped, each named above" : ""));
   process.exit(fail ? 1 : 0);
 };
 const readJson = (p) => { try { return JSON.parse(fs.readFileSync(p, "utf8")); } catch (e) { return null; } };
@@ -486,7 +486,7 @@ if (PF.timing && PF.timing.now && PF.timing.later && PF.timing.never) {
      are held here to the same ceiling. */
   if (!OPT.skipGap) {
     ok("timing: 'later' and 'never' are each proven within the " + GAP_MAX + " ceiling (E-129) — later " + T.later.gap + ", never " + T.never.gap,
-      timingProved(T), "later " + T.later.gap + " · never " + T.never.gap + " — re-solve the loose one: python3 pipeline/solve_scenario.py <later|never> 900 --gap 0.004");
+      timingProved(T), "later " + T.later.gap + " · never " + T.never.gap + " — re-solve the loose one: python3 pipeline/solve_scenario.py <later|never> 900 --gap 0.001");
   }
 }
 
@@ -640,6 +640,90 @@ function bbNowVerdict(pf) {
   } else {
     const first = PF.plan.weeks[0], bbFirstPairs = PF.timing && PF.timing.freehit && Array.isArray(PF.timing.freehit.pairs) ? PF.timing.freehit.pairs.filter((x) => x.ok && x.bbGw === first.gw) : [];
     ok("E-233: the plan file carries no 'bbNow' (the plan plays the bench boost in its first week, or no pair with it there was built); nothing to check", true, first.chip === "bboost" ? "the plan's own" : bbFirstPairs.length + " such pairs in the grid");
+  }
+}
+
+/* E-230 / E-233 / E-234 (4 Dec 2026): every solve the plan of record and its shown alternatives rest on asks for a 0.1% proof
+   (pipeline/solve.py PROOF_GAP, passed at each call: classic() and one_week_best() are the reference region checked above,
+   their own defaults untouched), and a solve that reports Optimal has met it. One that stopped on its clock is held only to
+   GAP_MAX, as before, and is named. E-234: plan.cjs keeps each solve's status beside its gap (it used to drop it, so most
+   records read as "stopped on time" and were held only to 3%), a record built from several solves is Optimal only when
+   every part is, and every record that carries a gap is walked: the plan and its parts, the timing cases, the no-wildcard
+   plan, the horizon lenses, Bench Boost now and Wildcard 1 now with their parts and grids, and the free-hit grid with each
+   pair's pinned base. A record with a gap and no status is named as unchecked; on a plan the current chain wrote that is
+   itself a failure. The source check reads the call sites, so a tolerance put back is caught on a block solved before. */
+function proofVerdict(pf) {
+  const T = pf.timing || {}, recs = [];
+  const add = (name, o, gapKey, statusKey) => {
+    const g = o && typeof o === "object" ? o[gapKey || "gap"] : undefined, st = o && typeof o === "object" ? o[statusKey || "status"] : undefined;
+    if (typeof g !== "number") return;
+    const cls = st === undefined || st === null ? "unchecked" : (/Optimal/.test(String(st)) || g === 0 ? "optimal" : "timed");
+    recs.push({ name, gap: g, cls });
+  };
+  const grid = (label, G) => {
+    if (!G || typeof G !== "object") return;
+    (G.cands || []).forEach((x) => add(label + " candidate FH GW" + x.gw + " / " + x.base, x));
+    (G.pairs || []).filter((x) => x && x.ok).forEach((x) => { add(label + " pair FH GW" + x.gw + " / " + x.base, x); if (typeof x.baseGap === "number") add(label + " pair FH GW" + x.gw + " / " + x.base + ", its pinned base", x, "baseGap", "baseStatus"); });
+  };
+  add("the plan of record", pf.plan); add("the plan of record's re-solve", pf.plan && pf.plan.proof); add("the pinned plan it was built on", pf.plan && pf.plan.baseProof);
+  add("the no-wildcard plan", pf.noWildcard);
+  ["now", "later", "never"].forEach((k) => add("timing." + k, T[k]));
+  ["bbNow", "nowFh"].forEach((k) => { if (T[k]) { add("timing." + k, T[k]); add("timing." + k + " re-solve", T[k].proof); add("timing." + k + " base", T[k].baseProof); if (k === "nowFh") grid("timing.nowFh", T[k]); } });
+  if (T.freehit) { add("the free-hit grid's best", T.freehit.best && T.freehit.best.proof); add("the free-hit grid's best, its pinned base", T.freehit.best && T.freehit.best.baseProof); grid("the free-hit grid", T.freehit); }
+  const L = pf.horizons && pf.horizons.lenses ? pf.horizons.lenses : {};
+  Object.keys(L).forEach((k) => add("the " + k + " lens", L[k]));
+  const loose = recs.filter((r) => r.cls === "optimal" && r.gap > 0.001 + 1e-9), timed = recs.filter((r) => r.cls === "timed"), tooLoose = timed.filter((r) => !(r.gap < GAP_MAX));
+  const unchecked = recs.filter((r) => r.cls === "unchecked"), bad = loose.concat(tooLoose);
+  const verdict = { name: "E-233/E-234: every solve that reports Optimal is proven within 0.1% (" + recs.length + " records; " + timed.length + " stopped on their clock, held to " + GAP_MAX + "; " + unchecked.length + " with no status)",
+    ok: recs.length > 0 && bad.length === 0, bad: bad.map((r) => r.name),
+    detail: bad.slice(0, 4).map((r) => r.name + " " + r.gap).join("; ") || ((timed.length ? "on their clock: " + timed.map((r) => r.name).join(", ") + ". " : "") + "all within 0.1%") };
+  const status = { name: "E-234: every solve record the chain writes carries its status beside its gap (" + recs.length + " records)", ok: recs.length > 0 && unchecked.length === 0,
+    bad: unchecked.map((r) => r.name), detail: unchecked.slice(0, 4).map((r) => r.name).join("; ") + (unchecked.length > 4 ? " and " + (unchecked.length - 4) + " more" : "") };
+  return { verdict, status, recs };
+}
+{
+  const fs_ = require("fs"), path_ = require("path"), PIPE = path_.join(__dirname, "..", "pipeline");
+  const src = (f) => { try { return fs_.readFileSync(path_.join(PIPE, f), "utf8"); } catch (e) { return ""; } };
+  const sp = src("solve.py"), fh = src("free_hit.py"), hz = src("horizons.py"), fc = src("fullchain.sh"), lw = src("latest_wildcard.py"), ss = src("solve_scenario.py");
+  const calls = [["solve.py PROOF_GAP is 0.001", /^PROOF_GAP = 0\.001\s*$/m.test(sp)],
+    ["the plan of record's solve passes it", /plan = classic\(time_limit=TL, gap=PROOF_GAP\)/.test(sp)], ["the no-wildcard solve passes it", /nowc = classic\(time_limit=int\(TL \* 0\.7\), gap=PROOF_GAP,/.test(sp)],
+    ["chip_timing defaults to it", /def chip_timing\(TL=\d+, gap=PROOF_GAP/.test(sp)], ["later() defaults to it", /def later\(TL=\d+, gap=PROOF_GAP/.test(sp)],
+    ["solve.py's free-hit lens passes it to one_week_best", /one_week_best\(t, round\(sell_value, 1\), gap=PROOF_GAP\)/.test(sp)],
+    ["free_hit.py takes it", /^GAP = solve\.PROOF_GAP/m.test(fh)], ["free_hit.py's free-hit week passes it to one_week_best", /one_week_best\(ti, budget, gap=solve\.PROOF_GAP\)/.test(fh)],
+    ["free_hit.py's pinned and re-solve calls carry its GAP", /% \(TL, GAP\)/.test(fh) && /"--gap", str\(GAP\)/.test(fh)],
+    ["latest_wildcard.py's GW19 fifteen passes it", /one_week_best\(tl, budget, gap=solve\.PROOF_GAP\)/.test(lw)], ["latest_wildcard.py's held weeks pass it", /one_week_best\(t2, 1000\.0, gap=solve\.PROOF_GAP\)/.test(lw)],
+    ["solve_scenario.py defaults to it", /else solve\.PROOF_GAP/.test(ss)],
+    ["horizons.py defaults to it", /arg\("--gap", str\(solve\.PROOF_GAP\)\)/.test(hz)], ["the chain's three scenario solves ask exactly 0.001", (fc.match(/solve_scenario\.py (now|later|never) \d+ --gap 0\.001(?=\s|$)/gm) || []).length === 3]];
+  ok("E-233/E-234: every plan-of-record solve asks for a 0.1% proof at its call (" + calls.length + " call sites; season.py's GW20–38 windows stay at their own 0.5%, printed with their proofs)", calls.every((c) => c[1]), calls.filter((c) => !c[1]).map((c) => c[0]).join("; "));
+  if (OPT.skipGap) {
+    skip("E-233/E-234: every solve that reports Optimal is proven within 0.1%", "--skip-gap: a short, time-limited solve is asked to be legal, not to prove its gap (plan gap " + PF.plan.gap + ")");
+  } else {
+    const V0 = proofVerdict(PF);
+    ok(V0.verdict.name, V0.verdict.ok, V0.verdict.detail);
+    /* The v109 reference replay predates statuses in the plan file: there the status rule is named and not applied. */
+    if (OPT.golden) skip(V0.status.name, "the v109 reference plan was written before plan.cjs kept statuses (" + V0.status.bad.length + " records with none); each is held by the 3% checks above");
+    else ok(V0.status.name, V0.status.ok, V0.status.detail);
+    /* Mutations (E-193): each starts from a clean verdict on this file and must turn it red naming the record it touched. */
+    const clone = () => JSON.parse(JSON.stringify(PF)), OPTM = "Optimization terminated successfully. (HiGHS Status 7: Optimal)";
+    const bites = (label, mutate, needle, which) => {
+      const m = clone(); m.timing = m.timing || {}; const note = mutate(m);
+      if (note === null) { skip("E-234 mutation: " + label, "this plan file has no such record"); return; }
+      const V = proofVerdict(m)[which || "verdict"];
+      ok("E-234 mutation: " + label + " goes red, naming it" + (note ? " (" + note + ")" : ""), V0[which || "verdict"].ok && !V.ok && V.bad.some((n) => n.indexOf(needle) >= 0), V.bad.slice(0, 3).join("; "));
+    };
+    bites("an Optimal plan of record proven only to 0.4%", (m) => { m.plan.gap = 0.004; m.plan.status = OPTM; return ""; }, "the plan of record");
+    bites("timing.never Optimal at 0.45%", (m) => { if (!m.timing.never) return null; m.timing.never.gap = 0.0045; m.timing.never.status = OPTM; return ""; }, "timing.never");
+    bites("timing.now Optimal at 0.9%", (m) => { if (!m.timing.now) return null; m.timing.now.gap = 0.009; m.timing.now.status = OPTM; return ""; }, "timing.now");
+    bites("one Optimal pair of the free-hit grid at 0.25%", (m) => {
+      const G = m.timing.freehit || (m.timing.freehit = {}); G.pairs = G.pairs || []; let pr = G.pairs.find((x) => x.ok), planted = "";
+      if (!pr) { pr = { ok: true, gw: PF.plan.weeks[0].gw, base: "latest", gap: 0.0005, status: OPTM }; G.pairs.push(pr); planted = "no grid in this file: one planted"; }
+      pr.gap = 0.0025; pr.status = OPTM; return planted; }, "pair FH GW");
+    bites("one pair's pinned base Optimal at 0.4%", (m) => {
+      const G = m.timing.freehit || (m.timing.freehit = {}); G.pairs = G.pairs || []; let pr = G.pairs.find((x) => x.ok && typeof x.baseGap === "number"), planted = "";
+      if (!pr) { pr = { ok: true, gw: PF.plan.weeks[0].gw, base: "bb GW" + PF.plan.weeks[0].gw, gap: 0.0005, status: OPTM }; G.pairs.push(pr); planted = "no pinned pair in this file: one planted"; }
+      pr.baseGap = 0.004; pr.baseStatus = OPTM; return planted; }, "its pinned base");
+    bites("a solve stopped on its clock at 4%", (m) => { if (!m.timing.later) return null; m.timing.later.gap = 0.04; m.timing.later.status = "Time limit reached"; return ""; }, "timing.later");
+    if (!OPT.golden) bites("timing.later with its status dropped", (m) => { if (!m.timing.later) return null; delete m.timing.later.status; return ""; }, "timing.later", "status");
   }
 }
 

@@ -63,6 +63,8 @@ jobs:
       GATE_LOG: ${{ github.workspace }}/gate.log
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # E-234: the calibration records are re-read from git history; a shallow clone cannot check them
 
       - uses: actions/setup-node@v4
         with:
@@ -137,6 +139,9 @@ jobs:
 
       - name: certainty (the chance one option beats another — shared draws, ties half, the model's error once, every property with a mutation that bites; E-228)
         run: node qa/certainty.cjs 2>&1 | tee -a "$GATE_LOG"
+
+      - name: forecast (the finishing-forecast stage — its own output on this block, deterministic, the app's schema, Now exact, ordering and monotonicity laws, rivals' chips, N3, privacy, a failed feed said, the record from every deadline; each rule with a mutation)
+        run: node qa/forecast.cjs 2>&1 | tee -a "$GATE_LOG"
 
       # E3. The suite itself fails loudly when the plan file is absent (a FAIL line and exit 1): a gate that runs
       # without a plan proves nothing. data/plan_reference.json is the reference solve through pipeline/plan.cjs.

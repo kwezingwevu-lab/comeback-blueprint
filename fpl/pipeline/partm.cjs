@@ -101,8 +101,11 @@ if (H && H.plan && Array.isArray(H.candidates) && H.best) {
   const costC = (c) => H.plan.season - c.score.season;
   // E-181: under the manager's choice a candidate that plays the wildcard in another week breaks his rule; never "free"
   const breaks = (c) => !!choice && !!wcWeek && (c.chips || []).some((x) => x.chip === "wildcard" && x.gw !== wcWeek.gw);
+  // E-233 (4 Dec 2026): Bench Boost now's gain in its week counted with the game's substitutions, from data/pre.json bbSubs (same hash only)
+  const bbw = PRE && PRE.hash === PLAN.hash && PRE.bbSubs && Array.isArray(PRE.bbSubs.weeks) ? PRE.bbSubs.weeks.find((w) => w && w.path === "bbNow" && w.gw === gw && Number.isFinite(w.simGain) && Number.isFinite(w.epGain)) : null;
+  const subsTxt = (c, label, tg) => bbw && c.key === "bbnow" && label === "GW" + gw ? ", which adds about " + f1(bbw.simGain) + " with substitutions counted, " + f1(Number.isFinite(tg) ? tg : bbw.epGain) + " on expected points" : "";
   const bitC = (c, label, mine, best) => !c ? "" : label + " " + f1(mine) + (c.key === "plan" || best - mine <= 0.05 ? " (the best found)" :
-    " (best found " + f1(best) + " with \u201c" + c.label + "\u201d, costing " + f1(costC(c)) + " to GW" + last + (breaks(c) ? ", but it plays the wildcard in GW" + c.chips.find((x) => x.chip === "wildcard").gw + ", against your GW" + wcWeek.gw + " choice" : costC(c) <= tol + 1e-9 ? ", inside the tolerance: a free choice" : "") + ")");
+    " (best found " + f1(best) + " with \u201c" + c.label + "\u201d" + subsTxt(c, label, best - mine) + ", costing " + f1(costC(c)) + " to GW" + last + (breaks(c) ? ", but it plays the wildcard in GW" + c.chips.find((x) => x.chip === "wildcard").gw + ", against your GW" + wcWeek.gw + " choice" : costC(c) <= tol + 1e-9 ? ", inside the tolerance: a free choice" : "") + ")");
   const bg = byKey(H.best.gameweek), bm = byKey(H.best.month), bs = byKey(H.best.season);
   horizons = "**Gameweek, month and season** (the manager's ask of 15 Oct 2026; Classic expected points, hits off). " +
     [bitC(bg, "GW" + gw, H.plan.gameweek, bg && bg.score.gameweek),
