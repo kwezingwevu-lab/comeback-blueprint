@@ -30,6 +30,22 @@ run says which mode it was. `MC_ITERS=<n>` still overrides both.
   why React's own "Objects are not valid as a React child" Error counts as a clean rejection
   alongside a TypeError. Per-component pass counts are printed. 132 checks, ~32 s, 2060 junk
   renders a run (1395 produced markup, 665 threw: 620 TypeError, 45 React's own child guard, 0 anything else).
+- The three drawn views (4 Dec 2026: `PitchView`, `SeasonRunway`, `SureBar`, in `src/ui.jsx`) are held in two places. **components** states
+  each rule over the markup and runs a mutation through the same function: PV1 (pitch-classic names the eleven the plan prints for
+  its first week by line, C and V on the printed players, the bench in the printed order with the keeper last; a swapped bench
+  place, a moved captain and a keeper moved to the front are caught), PV2 (pitch-draft names the df-asis eleven and bench, no C or
+  V), PV3 (flags marked amber or pink by the app's own rule and nobody else; no Classic player on the Draft pitch and no Draft
+  player on the Classic one, N3), RW1 (one bar per planned week in the plan's order, heights proportional to the figure the week
+  table prints within 1px, chips labelled and coloured on the right weeks; swapped heights, a missing label and a wrong chip are
+  caught), RW2 (Play is a 44 by 44 `.btn-ic`, not drawn under reduced motion, one `setTimeout` cleared in the effect's cleanup),
+  SB1 (p10, p90, mean and zero within 0.5px of the entry on the bar's own scale, the favoured side tinted, a coin flip neutral with
+  the zero line inside a band, no bar for an entry the line refuses; p10 and p90 swapped, favours inverted and the mean mirrored are
+  each caught on every entry) and the gates (no hex or rgb in the new rules, every colour one of the 21 tokens, every font-size at
+  least 11px, first paint of Squad, Plan and Draft under 500 words with none of the views drawn). **smoke** measures what only a
+  layout engine can (`V4D-*`): no horizontal scroll at 360, 390 and 430 with the views open, the type floor as computed and as
+  rendered (SVG text scaled by its viewBox), the Play button at 44 by 44 with `aria-pressed`, the highlight stepping every
+  600 ms, Pause, one timer at a time, none left after the tab unmounts, the end of the run, reduced motion from the start and
+  when the setting changes, Increase Contrast and forced colours.
 - `buttons.cjs` — every enabled button, every section (370 · 0 · 0 · 0).
 - `webkit.js` — **Safari-engine acceptance** (`node qa/webkit.js`), the only suite that is not Chromium: the manager reads
   this app on an iPhone, so the engine-dependent gates are measured where he actually reads them. Launches

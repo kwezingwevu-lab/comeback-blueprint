@@ -1410,6 +1410,161 @@ async function main() {
           (pwa.theme || "absent"));
     }
 
+    // ---------------------------------------------------------- 4D · pitch view, season runway, certainty bars (4 Dec 2026)
+    //
+    // The browser half of the rules qa/components.cjs states over the markup: what only a layout engine can measure (widths at
+    // 360, 390 and 430, the type floor as rendered, the 44 by 44 Play button, the timers), and the reduced-motion and
+    // contrast media. The word counts of first paint are the suite's own (every-tab-under-500, landing-under-110).
+    {
+      const UIS = {
+        squad: { mode: "full", tab: "squad", open: { "sq-pitch": true }, reveals: {} },
+        draft: { mode: "full", tab: "draft", open: { "df-asis": true }, reveals: {} },
+        plan: { mode: "full", tab: "plan", open: { "plan-solved": true }, reveals: { "pl-week": true, "pl-horizons": true, "plan-wcnow-weeks": true } }
+      };
+      const probe = function () {
+        const vw = window.innerWidth, out = { sw: document.documentElement.scrollWidth, vw: vw, boxes: [], wide: 0, minPx: 99, minEff: 99, texts: 0 };
+        ["pitch-classic", "pitch-draft", "plan-runway"].forEach(function (id) {
+          const e = document.querySelector('[data-testid="' + id + '"]');
+          if (e) { const r = e.getBoundingClientRect(); out.boxes.push({ id: id, l: r.left, r: r.right, w: r.width }); }
+        });
+        Array.prototype.forEach.call(document.querySelectorAll(".pv *, .rw *, .sb"), function (e) {
+          const r = e.getBoundingClientRect();
+          if (r.width > 0 && (r.right > vw + 0.5 || r.left < -0.5)) out.wide++;
+        });
+        Array.prototype.forEach.call(document.querySelectorAll(".pv, .pv *, .rw .rw-now, .rw text"), function (e) {
+          const own = Array.prototype.some.call(e.childNodes, function (n) { return n.nodeType === 3 && n.textContent.trim(); });
+          if (!own) return;
+          out.texts++;
+          const px = parseFloat(getComputedStyle(e).fontSize);
+          let eff = px;
+          const svg = e.closest("svg");
+          if (svg && svg.viewBox && svg.viewBox.baseVal && svg.viewBox.baseVal.width) eff = px * svg.getBoundingClientRect().width / svg.viewBox.baseVal.width;
+          if (px < out.minPx) out.minPx = px;
+          if (eff < out.minEff) out.minEff = eff;
+        });
+        return out;
+      };
+      const widths = [360, 390, 430], res = {};
+      for (const tab of Object.keys(UIS)) {
+        await fresh({ html: html, mode: "full", now: NOW, ui: UIS[tab] });
+        await page.waitForSelector('[data-testid="' + (tab === "plan" ? "plan-runway" : "pitch-" + (tab === "squad" ? "classic" : "draft")) + '"]', { timeout: 10000 });
+        for (const w of widths) {
+          await page.setViewportSize({ width: w, height: 844 });
+          await page.waitForTimeout(150);
+          res[tab + "@" + w] = await page.evaluate(probe);
+        }
+      }
+      const keys = Object.keys(res);
+      H.assert("V4D-no-horizontal-scroll-at-360-390-and-430-with-the-pitches-and-the-runway-open-and-no-part-of-them-leaves-the-viewport",
+        keys.every(function (k) { const r = res[k]; return r.sw <= r.vw && r.wide === 0 && r.boxes.length >= 1 && r.boxes.every(function (b) { return b.l >= -0.5 && b.r <= r.vw + 0.5; }); }),
+        keys.map(function (k) { const r = res[k]; return k + " scroll " + r.sw + "/" + r.vw + " out " + r.wide + " box " + r.boxes.map(function (b) { return b.id + " " + b.w.toFixed(0); }).join(","); }).join(" · "));
+      H.assert("V4D-the-type-floor-holds-in-the-new-views-as-computed-and-as-rendered-SVG-text-included",
+        keys.every(function (k) { const r = res[k]; return r.texts >= 8 && r.minPx >= 11 && r.minEff >= 10.99; }),
+        keys.map(function (k) { const r = res[k]; return k + " " + r.texts + " texts, min " + r.minPx + "px computed, " + r.minEff.toFixed(2) + "px rendered"; }).join(" · "));
+
+      // Play: the button, its size, its state, its line, its timers
+      await fresh({ html: html, mode: "full", now: NOW, ui: UIS.plan });
+      await page.waitForSelector('[data-testid="plan-runway-play"]', { timeout: 10000 });
+      await page.evaluate(function () {
+        window.__T = { live: {}, set: 0, cleared: 0 };
+        const st = window.setTimeout.bind(window), ct = window.clearTimeout.bind(window);
+        window.setTimeout = function (f, ms) {
+          if (ms !== 600 || typeof f !== "function") return st.apply(null, arguments);
+          const rest = Array.prototype.slice.call(arguments, 2); let id;
+          id = st(function () { delete window.__T.live[id]; f.apply(null, rest); }, ms);
+          window.__T.live[id] = 1; window.__T.set++; return id;
+        };
+        window.clearTimeout = function (id) { if (window.__T.live[id]) { delete window.__T.live[id]; window.__T.cleared++; } return ct(id); };
+      });
+      const live = function () { return page.evaluate(function () { return Object.keys(window.__T.live).length; }); };
+      const playState = function () {
+        return page.evaluate(function () {
+          const b = document.querySelector('[data-testid="plan-runway-play"]'), r = b ? b.getBoundingClientRect() : null;
+          return { has: !!b, w: r ? r.width : 0, h: r ? r.height : 0, pressed: b ? b.getAttribute("aria-pressed") : null,
+            now: (document.querySelector('[data-testid="plan-runway-now"]') || {}).textContent || "",
+            on: document.querySelectorAll(".rw-bar.rw-on").length, off: document.querySelectorAll(".rw-bar.rw-off").length, bars: document.querySelectorAll(".rw-bar").length };
+        });
+      };
+      const s0 = await playState();
+      H.assert("V4D-RW2-the-Play-button-is-44-by-44-starts-unpressed-and-no-bar-is-highlighted-or-timed-before-it-is-pressed",
+        s0.has && Math.abs(s0.w - 44) <= 0.5 && Math.abs(s0.h - 44) <= 0.5 && s0.pressed === "false" && s0.on === 0 && s0.off === 0 && s0.now === "" && (await live()) === 0 && s0.bars >= 2,
+        "button " + s0.w.toFixed(1) + "x" + s0.h.toFixed(1) + ", pressed " + s0.pressed + ", highlighted " + s0.on + ", timers " + (await live()) + ", bars " + s0.bars);
+      await page.click('[data-testid="plan-runway-play"]');
+      await page.waitForTimeout(150);
+      const s1 = await playState(), l1 = await live();
+      H.assert("V4D-RW2-Play-sets-aria-pressed-highlights-the-first-week-and-says-its-figure-captain-and-chip-in-one-short-line-with-one-timer-running",
+        s1.pressed === "true" && s1.on === 1 && s1.off === s1.bars - 1 && /^GW\d+ · \d+\.\d xP · captain \S/.test(s1.now) && s1.now.length < 70 && l1 === 1,
+        "pressed " + s1.pressed + ", on " + s1.on + ", off " + s1.off + ", line «" + s1.now + "», timers " + l1);
+      await page.waitForTimeout(700);
+      const s2 = await playState();
+      H.assert("V4D-RW2-the-highlight-steps-on-about-every-600-ms-to-the-next-week", s2.on === 1 && s2.now !== s1.now && s2.pressed === "true", "line «" + s1.now + "» then «" + s2.now + "»");
+      await page.click('[data-testid="plan-runway-play"]');
+      await page.waitForTimeout(100);
+      const s3 = await playState(), l3 = await live();
+      await page.waitForTimeout(900);
+      const s4 = await playState();
+      H.assert("V4D-RW2-Pause-stops-it-clears-the-timer-and-keeps-the-week-it-stopped-on",
+        s3.pressed === "false" && l3 === 0 && s4.now === s3.now && s4.on === 1, "pressed " + s3.pressed + ", timers " + l3 + ", line «" + s3.now + "» then «" + s4.now + "»");
+      // Play again, then leave the tab: the unmount must leave no timer
+      await page.click('[data-testid="plan-runway-play"]');
+      await page.waitForTimeout(100);
+      const l5 = await live();
+      await page.click('[data-testid="tab-squad"]');
+      await page.waitForFunction(function () { const r = document.querySelector(".mc-root"); return r && r.getAttribute("data-view") === "squad"; }, null, { timeout: 5000 });
+      await page.waitForTimeout(900);
+      const l6 = await live(), gone = await page.evaluate(function () { return document.querySelectorAll('[data-testid="plan-runway"]').length; });
+      H.assert("V4D-RW2-no-timer-is-left-running-after-the-runway-unmounts-and-none-fires-into-the-new-tab", l5 === 1 && l6 === 0 && gone === 0 && (await page.evaluate(function () { return window.__T.cleared; })) >= 2,
+        "timers while playing " + l5 + ", after leaving " + l6 + ", runway nodes " + gone);
+      // once through: the highlight ends by itself
+      await page.click('[data-testid="tab-plan"]');
+      await page.waitForSelector('[data-testid="plan-runway-play"]', { timeout: 10000 });
+      const n = (await playState()).bars;
+      await page.click('[data-testid="plan-runway-play"]');
+      await page.waitForFunction(function () { const b = document.querySelector('[data-testid="plan-runway-play"]'); return b && b.getAttribute("aria-pressed") === "false"; }, null, { timeout: 600 * (n + 3) + 3000 });
+      const s7 = await playState();
+      H.assert("V4D-RW2-it-plays-through-the-weeks-once-and-stops-by-itself-with-nothing-highlighted-and-no-timer", s7.pressed === "false" && s7.on === 0 && s7.off === 0 && s7.now === "" && (await live()) === 0, "pressed " + s7.pressed + ", on " + s7.on + ", timers " + (await live()));
+
+      // reduced motion: the button is not drawn, the bars are, and nothing is highlighted; both from the start and when the setting flips
+      const rctx = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: "reduce" });
+      const rpage = await rctx.newPage();
+      watch(rpage);
+      await H.open(rpage, { html: html, mode: "full", now: NOW, ui: UIS.plan });
+      await rpage.waitForSelector('[data-testid="plan-runway"]', { timeout: 10000 });
+      const red = await rpage.evaluate(function () { return { play: document.querySelectorAll('[data-testid="plan-runway-play"]').length, now: document.querySelectorAll('[data-testid="plan-runway-now"]').length, bars: document.querySelectorAll(".rw-bar").length, hl: document.querySelectorAll(".rw-on,.rw-off").length }; });
+      await rctx.close();
+      await fresh({ html: html, mode: "full", now: NOW, ui: UIS.plan });
+      await page.waitForSelector('[data-testid="plan-runway-play"]', { timeout: 10000 });
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await page.waitForFunction(function () { return document.querySelectorAll('[data-testid="plan-runway-play"]').length === 0; }, null, { timeout: 3000 }).catch(function () {});
+      const flip = await page.evaluate(function () { return { play: document.querySelectorAll('[data-testid="plan-runway-play"]').length, bars: document.querySelectorAll(".rw-bar").length }; });
+      await page.emulateMedia({ reducedMotion: "no-preference" });
+      H.assert("V4D-RW2-under-prefers-reduced-motion-the-Play-button-is-not-drawn-from-the-start-or-when-the-setting-changes-and-every-bar-is-still-there-static",
+        red.play === 0 && red.now === 0 && red.bars >= 2 && red.hl === 0 && flip.play === 0 && flip.bars === red.bars,
+        "from the start: play " + red.play + ", bars " + red.bars + ", highlighted " + red.hl + " · after the change: play " + flip.play + ", bars " + flip.bars);
+
+      // the pitch and the bars under Increase Contrast and in forced colours: still drawn, names still readable
+      for (const mode of [{ contrast: "more" }, { forcedColors: "active" }]) {
+        await fresh({ html: html, mode: "full", now: NOW, ui: UIS.squad });
+        let supported = true;
+        try { await page.emulateMedia(mode); } catch (e) { supported = false; }
+        await page.waitForTimeout(150);
+        const m = await page.evaluate(function () { return { names: document.querySelectorAll('[data-testid="pitch-classic"] .pv-n').length, wide: document.documentElement.scrollWidth <= window.innerWidth, hidden: Array.prototype.filter.call(document.querySelectorAll('[data-testid="pitch-classic"] .pv-n'), function (e) { const r = e.getBoundingClientRect(); return r.width < 8; }).length }; });
+        H.assert("V4D-the-pitch-is-still-drawn-with-every-name-under-" + Object.keys(mode)[0] + "-" + mode[Object.keys(mode)[0]], supported && m.names === 15 && m.wide && m.hidden === 0, "supported " + supported + ", names " + m.names + ", no horizontal scroll " + m.wide + ", collapsed names " + m.hidden);
+      }
+
+      // the sure bar beside a How-sure line, drawn on the Plan tab where the Wildcard now call carries one: a bar, no new words
+      await fresh({ html: html, mode: "full", now: NOW, ui: UIS.plan });
+      const sure = await page.evaluate(function () {
+        const bars = Array.prototype.slice.call(document.querySelectorAll('[data-testid="sure-bar"]'));
+        return { n: bars.length, lines: document.querySelectorAll(".cert").length, ok: bars.every(function (b) { const c = b.previousElementSibling; const r = b.getBoundingClientRect(); return !!c && c.classList.contains("cert") && r.width > 100 && r.width <= 160.5 && r.height >= 14 && !b.querySelector("text"); }) };
+      });
+      // the Wildcard-now lines are drawn only when the build's certainty block belongs to its plan; then every drawn line has its bar
+      const certLive = !!(PRE.certainty && PLAN.hash && PRE.certainty.hash === PLAN.hash);
+      H.assert("V4D-SB1-a-certainty-bar-sits-directly-under-each-How-sure-line-that-is-drawn-and-carries-no-text",
+        certLive ? sure.n >= 1 && sure.n === sure.lines && sure.ok : sure.n === 0 && sure.lines === 0,
+        sure.n + " bars for " + sure.lines + " lines on the Plan tab (the build's certainty block " + (certLive ? "belongs to the plan" : "is absent or another plan's") + "), each beneath its line and wordless: " + sure.ok);
+    }
+
     // ---------------------------------------------------------- close
 
     console.log("(measured: landing " + simpleWords + " words / " + (simple ? simple.panels : "?") + " panels · tab words " +

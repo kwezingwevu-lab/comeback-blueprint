@@ -731,6 +731,14 @@ const CTX_AFTER_DL = (function () {
     return e && typeof e.dl === "string" ? F("buildCtx")(LIVE, baseState, new Date(Date.parse(e.dl) + 3600000).toISOString()) : null;
   } catch (err) { return null; }
 })();
+/* 4D: the three drawn views take their props from the same blocks the app does: the plan's first week through
+   classicPitchView, the Draft as-is panel's eleven through asIsDraft and draftPitchPeople, the week table's figures through
+   solvedPlanView, and the certainty fixtures' entries. */
+const E235_CLS = MCP ? F("classicPitchView")(MCP, Number(CTX.now), { locked: false, overrides: 0 }) : null;
+const E235_DRV = (function () { try { const v = F("asIsDraft")(F("draftRoster")(baseState, CTX).codes, CTX, MCP); return F("draftPitchPeople")(v, CTX) ? { people: F("draftPitchPeople")(v, CTX), formation: v.formation } : null; } catch (e) { return null; } })();
+const E235_WEEKS = MCP ? F("solvedPlanView")(MCP, Number(CTX.now), { locked: false, overrides: 0 }).runway : [];
+assert("V4D-the-view-fixtures-build-from-the-plan-the-roster-and-the-certainty-block",
+  !!(E235_CLS && E235_CLS.ok && E235_DRV && E235_WEEKS.length >= 2 && CERT_FIX), (E235_CLS ? "classic " + E235_CLS.ok : "no classic") + " · draft " + !!E235_DRV + " · " + E235_WEEKS.length + " runway weeks · certainty " + !!CERT_FIX);
 const FIX = {
   Section: { props: { id: "cmd-stand", title: "Where the season stands", open: true, onToggle: noop, children: KID }, text: ["id", "title", "children"], passthrough: true },
   Reveal: { props: { id: "ld-why", label: "Why this call", open: true, onToggle: noop, children: KID }, text: ["id", "label", "children"], passthrough: true },
@@ -859,6 +867,12 @@ const FIX = {
   CertaintyLine: { props: { entry: CERT_FIX ? CERT_FIX.entries["c-wc-nowfh"] : null, testid: "plan-wcnow-sure", lead: "To GW19:" }, text: ["testid", "lead"],
     variants: CERT_FIX ? [{ entry: CERT_FIX.entries["c-wc-nowfh-season"], testid: "plan-wcnow-sure-season" }] : [] },
   CertaintyNote: { props: { cert: CERT_FIX, testid: "pl-sure", game: "classic" }, text: ["testid", "game"], variants: [{ cert: CERT_FIX, testid: "df-sure", game: "draft" }] },
+  /* 4D: the pitch view (Classic, then Draft), the season runway (and under reduced motion) and the certainty bar (a call, a coin flip, the second option favoured) */
+  PitchView: { props: { game: "Classic", caption: E235_CLS ? E235_CLS.caption : "", xi: E235_CLS ? E235_CLS.pitch.xi : [], subs: E235_CLS ? E235_CLS.pitch.subs : [] }, text: ["caption"],
+    variants: E235_DRV ? [{ game: "Draft", caption: "Draft as is, no signings, " + E235_DRV.formation, xi: E235_DRV.people.xi, subs: E235_DRV.people.subs }] : [] },
+  SeasonRunway: { props: { weeks: E235_WEEKS }, text: [], variants: [{ weeks: E235_WEEKS, reduced: true }, { weeks: E235_WEEKS.slice(0, 2) }] },
+  SureBar: { props: { entry: CERT_FIX ? CERT_FIX.entries["c-wc-nowfh"] : null }, text: [],
+    variants: CERT_FIX ? [{ entry: CERT_FIX.entries["c-wc-nowfh-season"] }, { entry: CERT_FIX.entries["c-armband-" + CERT_GW] }, { entry: CERT_FIX.entries["c-moves-" + CERT_GW], scale: [0.6, 0.75, 0.9, 0.97] }] : [] },
   CalibrationCard: { props: { view: F("calibrationView")(MCP_CERT), testid: "rw-calib" }, text: ["testid"] },
   CalibrationSection: { props: { ui: { mode: "full", tab: "review", open: allOpen(), reveals: {} }, on: ON, mc: MCP_CERT }, text: [],
     variants: [{ ui: uiFor("review", false), on: ON, mc: MCP_CERT }] },
@@ -3957,6 +3971,356 @@ console.log("--- 4 Dec 2026 · Bench Boost now, viewer export, survivor in play,
     const says = function (h) { return vt(h).indexOf(line) >= 0 && h.indexOf('data-testid="rv-forecast-undated"') >= 0; };
     assert("FC6-a-forecast-whose-data-date-cannot-be-read-says-so-plainly", says(hB) && says(hBD) && fvw(bad, "classic").undated === true, "«" + vt(hB).slice(0, 200) + "»");
     assert("FC6-mutation-a-readable-date-prints-no-such-line", !says(hG) && fvw(MCP_FORECAST, "classic").undated === false, ""); }
+})();
+
+/* ---------------------------------------------------------------- 7f. 4D (4 Dec 2026): the pitch view, the season runway, the certainty range bars
+
+   Three drawn views, each a module-level component with a text equivalent. Every rule below is a function over what the render
+   drew and what the app prints beside it (the plan's week line, the df-asis panel, the week table, the "How sure" line); each
+   mutation runs the SAME function on a deliberately wrong copy of what was drawn, so a rule that cannot fail is red here.
+     PV1  pitch-classic names the eleven the plan prints for its first week, by line, C and V on the printed players, the bench
+          in the printed order with the keeper last
+     PV2  pitch-draft names the df-asis eleven and bench, no C or V
+     PV3  a flagged player (status not "a", or a chance under 100) is marked with --amb or --pnk, nobody else; no Classic player
+          on the Draft pitch and no Draft player on the Classic one (N3)
+     RW1  plan-runway: one bar per planned week in the plan's order, heights proportional to the figure the week table prints,
+          chips labelled on the right weeks
+     RW2  the Play button: there, 44 wide by the .btn-ic rule, aria-pressed; not drawn under reduced motion; one timer at a time,
+          cleared on pause, end and unmount (the browser half is qa/smoke.cjs V4D-*)
+     SB1  sure-bar: p10, p90, mean and zero where the entry puts them on the bar's own scale, the favoured side tinted, a coin
+          flip neutral with the zero line inside a band, no bar for an entry the line itself refuses
+     Gates: no hex or rgb in the new rules, every colour a token, every text 11px or more, first paint unchanged in words. */
+console.log("");
+console.log("--- 4D · the pitch view, the season runway and the certainty range bars ---");
+(function () {
+  const dec = function (t) { return String(t).replace(/&#x27;|&#39;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&"); };
+  const attr = function (tg, k) { const m = new RegExp("(?:^|[\\s<])" + k + '="([^"]*)"').exec(tg || ""); return m ? dec(m[1]) : null; };
+  const tag = function (html, tid) { const k = html.indexOf('data-testid="' + tid + '"'); return k < 0 ? "" : html.slice(html.lastIndexOf("<", k), html.indexOf(">", k) + 1); };
+  const copy = function (o) { return JSON.parse(JSON.stringify(o)); };
+  const f1 = function (v) { return (Math.round(Number(v) * 10) / 10).toFixed(1); };
+  const UI = function (tab, open, reveals) { return { mode: "full", tab: tab, open: open || {}, reveals: reveals || {} }; };
+  const tabProps = function (name, ui, over) { const p = {}; Object.keys(FIX[name].props).forEach(function (k) { p[k] = FIX[name].props[k]; }); p.ui = ui; return Object.assign(p, over || {}); };
+  const plainOf = function (h) { return dec(stripStyle(h).replace(/<[^>]*>/g, "")).replace(/\s+/g, " ").trim(); };
+  const same = function (a, b) { return a.length === b.length && a.slice().sort().join("|") === b.slice().sort().join("|"); };
+  const SHORT = { wildcard: "WC", freehit: "FH", bboost: "BB", "3xc": "TC" };
+  const EN = MCP && MCP.E, PW = MCP && MCP.PLAN && MCP.PLAN.plan && Array.isArray(MCP.PLAN.plan.weeks) ? MCP.PLAN.plan.weeks : [];
+  if (!assert("V4D-0-the-plan-of-record-carries-planned-weeks-and-the-first-week's-fifteen-to-draw", !!(EN && PW.length >= 2 && Array.isArray(PW[0].squad) && PW[0].squad.length === 15),
+    PW.length + " planned weeks")) return;
+
+  // ---- reading what a render drew
+  const PITCH_RE = /<div class="pv-p( pv-pb)?"([^>]*)>([\s\S]*?)<span class="pv-n">([^<]*)<\/span><\/div>/g;
+  const pitchOf = function (html, tid) {
+    const at = html.indexOf('data-testid="' + tid + '"'); if (at < 0) return null;
+    const end = html.indexOf('data-section="', at), seg = html.slice(at, end < 0 ? html.length : end), root = tag(html, tid), toks = [];
+    let m; PITCH_RE.lastIndex = 0;
+    while ((m = PITCH_RE.exec(seg))) toks.push({ bench: !!m[1], pid: Number(attr(m[2], "data-pid")), line: Number(attr(m[2], "data-line")), tag: attr(m[2], "data-tag") || "",
+      flag: attr(m[2], "data-flag") || "", name: dec(m[4]), title: attr(m[2], "title") || "", shirt: dec(m[3].replace(/<[^>]*>/g, "")).trim() });
+    return { root: root, aria: attr(root, "aria-label") || "", role: attr(root, "role"), game: attr(root, "data-game"), seg: seg, xi: toks.filter(function (t) { return !t.bench; }), bench: toks.filter(function (t) { return t.bench; }) };
+  };
+  const sqR = tryRender("TabSquad", tabProps("TabSquad", UI("squad", { "sq-pitch": true })));
+  const plR = tryRender("TabPlan", tabProps("TabPlan", UI("plan", { "plan-solved": true }, { "pl-week": true })));
+  const drR = tryRender("TabDraft", tabProps("TabDraft", UI("draft", { "df-asis": true })));
+  assert("V4D-0-the-Squad-Plan-and-Draft-tabs-render-with-the-new-views-open", sqR.ok && plR.ok && drR.ok, [sqR, plR, drR].map(function (r) { return r.ok ? "ok" : String(r.err && r.err.message); }).join(" · "));
+  if (!(sqR.ok && plR.ok && drR.ok)) return;
+  const pcls = pitchOf(sqR.html, "pitch-classic"), pdr = pitchOf(drR.html, "pitch-draft");
+  assert("V4D-0-each-pitch-is-drawn-in-its-own-tab-and-names-its-game-in-its-text-equivalent",
+    !!pcls && !!pdr && pcls.role === "img" && pdr.role === "img" && pcls.game === "classic" && pdr.game === "draft" && /^Classic GW\d+ under the plan/.test(pcls.aria) && /^Draft as is, no signings/.test(pdr.aria) &&
+      sqR.html.indexOf('data-testid="pitch-draft"') < 0 && drR.html.indexOf('data-testid="pitch-classic"') < 0,
+    pcls ? "classic «" + pcls.aria.slice(0, 80) + "» draft «" + (pdr ? pdr.aria.slice(0, 60) : "none") + "»" : "no pitch-classic in the Squad tab");
+  if (!pcls || !pdr) return;
+
+  // ---- PV1 · the Classic pitch against the plan's own first-week line
+  const wkLine = dec((/data-testid="plan-week-xi">([^<]*)</.exec(plR.html) || [])[1] || "");
+  const printedOf = function (t) {
+    const m = /^GW(\d+)\b.*? eleven (\d)-(\d)-(\d): (.*?)\. (?:Triple )?Captain (.+?), vice (.+?)\. Bench in order: (.*)$/.exec(t);
+    return m ? { gw: Number(m[1]), groups: m[5].split("; ").map(function (g) { return g.split(", "); }), cap: m[6], vice: m[7], bench: m[8] } : null;
+  };
+  const pr0 = printedOf(wkLine);
+  const pvRule = function (P, pr) {
+    const bad = [];
+    if (!P || !pr) return ["no pitch or no printed line"];
+    const byLine = [1, 2, 3, 4].map(function (k) { return P.xi.filter(function (t) { return t.line === k; }).map(function (t) { return t.name; }); });
+    if (P.xi.length !== 11) bad.push("eleven expected, " + P.xi.length + " drawn");
+    if (pr.groups.length !== 4) bad.push("the printed line has " + pr.groups.length + " lines");
+    pr.groups.forEach(function (g, i) { if (!same(g, byLine[i] || [])) bad.push("line " + (i + 1) + " printed «" + g.join(", ") + "» drawn «" + (byLine[i] || []).join(", ") + "»"); });
+    const caps = P.xi.filter(function (t) { return t.tag === "C"; }).map(function (t) { return t.name; }), vices = P.xi.filter(function (t) { return t.tag === "V"; }).map(function (t) { return t.name; });
+    if (caps.join("|") !== pr.cap) bad.push("captain drawn «" + caps.join("|") + "» printed «" + pr.cap + "»");
+    if (vices.join("|") !== pr.vice) bad.push("vice drawn «" + vices.join("|") + "» printed «" + pr.vice + "»");
+    if (P.bench.some(function (t) { return t.tag; })) bad.push("a bench player carries C or V");
+    const outf = P.bench.filter(function (t) { return t.line !== 1; }).map(function (t) { return t.name; }), gks = P.bench.filter(function (t) { return t.line === 1; }).map(function (t) { return t.name; });
+    const want = outf.map(function (n, i) { return (i + 1) + " " + n; }).join(", ") + (gks.length ? "; keeper " + gks[0] : "");
+    if (pr.bench.indexOf(want) !== 0) bad.push("bench drawn «" + want + "» printed «" + pr.bench.slice(0, 120) + "»");
+    if (gks.length !== 1 || P.bench[P.bench.length - 1].line !== 1) bad.push("the keeper is not the last bench place");
+    return bad;
+  };
+  const b1 = pvRule(pcls, pr0);
+  assert("PV1-pitch-classic-names-the-eleven-the-plan-prints-for-its-first-week-by-line-with-C-and-V-and-the-bench-in-the-printed-order-keeper-last",
+    !!pr0 && pr0.gw === PW[0].gw && b1.length === 0 && pcls.xi.length === 11 && pcls.bench.length >= 3,
+    (b1.join("; ") || "ok") + " · line «" + wkLine.slice(0, 150) + "»");
+  const mSwap = copy(pcls); { const t = mSwap.bench[0]; mSwap.bench[0] = mSwap.bench[1]; mSwap.bench[1] = t; }
+  const mCap = copy(pcls); { const c = mCap.xi.filter(function (t) { return t.tag === "C"; })[0], o = mCap.xi.filter(function (t) { return !t.tag && t.line !== 1; })[0]; c.tag = ""; o.tag = "C"; }
+  assert("PV1-mutation-two-bench-places-swapped-and-a-captain-moved-are-both-caught", pvRule(mSwap, pr0).length > 0 && pvRule(mCap, pr0).length > 0,
+    "swap " + pvRule(mSwap, pr0).length + " violations, captain " + pvRule(mCap, pr0).length);
+  const mKeeper = copy(pcls); { const k = mKeeper.bench.pop(); mKeeper.bench.unshift(k); }
+  assert("PV1-mutation-the-keeper-moved-to-the-front-of-the-bench-is-caught", pvRule(mKeeper, pr0).length > 0, "");
+  assert("PV1-one-captain-one-vice-and-the-text-equivalent-names-them-and-every-eleven-name",
+    pcls.xi.filter(function (t) { return t.tag === "C"; }).length === 1 && pcls.xi.filter(function (t) { return t.tag === "V"; }).length === 1 &&
+      pcls.xi.every(function (t) { return pcls.aria.indexOf(t.name) >= 0; }) && pcls.aria.indexOf("Captain " + pr0.cap) >= 0 && pcls.aria.indexOf("vice " + pr0.vice) >= 0 && /Bench in order:/.test(pcls.aria),
+    pcls.aria.slice(0, 200));
+
+  // ---- PV2 · the Draft pitch against the df-asis panel
+  const dsec = (function () { const a = drR.html.indexOf('data-section="df-asis"'), b = drR.html.indexOf('data-section="', a + 10); return drR.html.slice(a, b < 0 ? drR.html.length : b); })();
+  const kvOf = function (html, key) { const m = new RegExp('<span class="k">' + key + '[^<]*</span><span class="v[^"]*">([^<]*)</span>').exec(html); return m ? dec(m[1]) : null; };
+  const printedD = { xi: (kvOf(dsec, "Starting eleven \\([0-9-]+\\)") || "").split(", "), bench: (kvOf(dsec, "Bench, in order") || "").split(", ") };
+  const pdRule = function (P, pr) {
+    const bad = [];
+    if (!P || !pr || pr.xi.length !== 11) return ["no pitch or no printed eleven (" + (pr ? pr.xi.length : "none") + ")"];
+    if (P.xi.length !== 11 || !same(P.xi.map(function (t) { return t.name; }), pr.xi)) bad.push("eleven drawn «" + P.xi.map(function (t) { return t.name; }).join(", ") + "» printed «" + pr.xi.join(", ") + "»");
+    if (P.bench.map(function (t) { return t.name; }).join(", ") !== pr.bench.join(", ")) bad.push("bench drawn «" + P.bench.map(function (t) { return t.name; }).join(", ") + "» printed «" + pr.bench.join(", ") + "»");
+    if (P.xi.concat(P.bench).some(function (t) { return t.tag; }) || /pv-t"/.test(P.seg)) bad.push("a C or V on the Draft pitch");
+    return bad;
+  };
+  const b2 = pdRule(pdr, printedD);
+  assert("PV2-pitch-draft-names-exactly-the-df-asis-eleven-and-bench-and-has-no-captain-or-vice", b2.length === 0 && pdr.xi.length === 11 && pdr.bench.length >= 1,
+    (b2.join("; ") || "ok") + " · eleven «" + printedD.xi.join(", ") + "» bench «" + printedD.bench.join(", ") + "»");
+  const dSwap = copy(pdr); { const t = dSwap.bench[0]; dSwap.bench[0] = dSwap.bench[dSwap.bench.length - 1]; dSwap.bench[dSwap.bench.length - 1] = t; }
+  const dCap = copy(pdr); dCap.xi[3].tag = "C";
+  const dOut = copy(pdr); dOut.xi[0].name = "Somebody Else";
+  assert("PV2-mutation-a-swapped-bench-a-captain-on-the-Draft-pitch-and-a-wrong-name-are-each-caught", pdRule(dSwap, printedD).length > 0 && pdRule(dCap, printedD).length > 0 && pdRule(dOut, printedD).length > 0,
+    pdRule(dSwap, printedD).length + "/" + pdRule(dCap, printedD).length + "/" + pdRule(dOut, printedD).length);
+
+  // ---- PV3 · flags, and the two games kept apart
+  const flagWant = function (st, cop) {
+    const c = cop === undefined ? null : cop;
+    if (!(st !== "a" || (c !== null && c < 100))) return "";
+    return c === 0 || ["i", "s", "u", "n"].indexOf(st) >= 0 ? "pnk" : "amb";
+  };
+  const flagRule = function (P, wantOf) {
+    const bad = [];
+    P.xi.concat(P.bench).forEach(function (t) {
+      const w = wantOf(t.pid);
+      if (t.flag !== w) bad.push(t.name + " drawn «" + t.flag + "» wanted «" + w + "»");
+      if (!!t.flag !== (t.title.indexOf(" · doubtful") >= 0 || t.title.indexOf(" · injured") >= 0 || t.title.indexOf(" · suspended") >= 0 || t.title.indexOf(" · unavailable") >= 0 || t.title.indexOf(" · not in the squad") >= 0 || t.title.indexOf(" · out") >= 0)) bad.push(t.name + " flag and title disagree");
+    });
+    return bad;
+  };
+  // Classic: a world with a doubt (d, 75) on one starter and an injury (i, 0) on the first bench place of the first week
+  (function () {
+    const w0 = PW[0], idA = w0.xi.filter(function (id) { return id !== w0.cap && id !== w0.vice && EN.P[id] && EN.P[id].p !== 1; })[4], idB = w0.bench[0];
+    const MCx = copy(MCP.MC);
+    MCx.players.forEach(function (p) { if (p.id === idA) { p.st = "d"; p.cop = 75; } if (p.id === idB) { p.st = "i"; p.cop = 0; } });
+    const Ex = MCB.MCEngine.create(MCx), mcx = { MC: MCx, PLAN: F("c1PlanArmbands")(MCB.PLAN, Ex), PRE: MCP.PRE, E: Ex };
+    const r = tryRender("TabSquad", tabProps("TabSquad", UI("squad", { "sq-pitch": true }), { mc: mcx }));
+    const P = r.ok ? pitchOf(r.html, "pitch-classic") : null;
+    const wantOf = function (id) { const q = Ex.P[id]; return q ? flagWant(q.st, q.cop) : "?"; };
+    const bad = P ? flagRule(P, wantOf) : ["no pitch"];
+    const tA = P ? P.xi.concat(P.bench).filter(function (t) { return t.pid === idA; })[0] : null, tB = P ? P.xi.concat(P.bench).filter(function (t) { return t.pid === idB; })[0] : null;
+    assert("PV3-Classic-flagged-players-are-marked-amber-for-a-doubt-pink-for-an-absence-and-nobody-else-is",
+      !!P && bad.length === 0 && !!tA && !!tB && tA.flag === "amb" && tB.flag === "pnk" && P.xi.concat(P.bench).filter(function (t) { return t.flag; }).length >= 2 && /Flagged: /.test(P.aria),
+      (bad.join("; ") || "ok") + " · doubt " + (tA ? tA.flag : "not drawn") + ", injury " + (tB ? tB.flag : "not drawn"));
+    if (P) {
+      const mOn = copy(P); mOn.xi.concat(mOn.bench).filter(function (t) { return !t.flag; })[0].flag = "amb";
+      const mOff = copy(P); mOff.xi.concat(mOff.bench).filter(function (t) { return t.flag; })[0].flag = "";
+      assert("PV3-mutation-an-unflagged-player-marked-and-a-flagged-one-left-unmarked-are-each-caught", flagRule(mOn, wantOf).length > 0 && flagRule(mOff, wantOf).length > 0, "");
+    }
+  })();
+  // Draft: an injury and a doubt on the roster's own players, read from the same elements the panel prints
+  (function () {
+    const ids = pdr.xi.concat(pdr.bench).map(function (t) { return t.pid; });
+    const L = copy(LIVE);
+    L.elements.forEach(function (e) { if (e.id === ids[2]) { e.status = "i"; e.chance = 0; e.news = "Out"; } if (e.id === ids[ids.length - 2]) { e.status = "d"; e.chance = 50; e.news = "Doubt"; } });
+    const c2 = ctxOf(L, baseState), r = tryRender("TabDraft", tabProps("TabDraft", UI("draft", { "df-asis": true }), { ctx: c2 }));
+    const P = r.ok ? pitchOf(r.html, "pitch-draft") : null;
+    const wantOf = function (id) { const el = c2.els[id]; return el ? flagWant(el.status, el.chance === undefined ? el.chance_of_playing_next_round : el.chance) : "?"; };
+    const bad = P ? flagRule(P, wantOf) : ["no pitch"];
+    const mine = P ? P.xi.concat(P.bench).filter(function (t) { return t.flag; }) : [];
+    assert("PV3-Draft-flagged-players-are-marked-by-the-same-rule-and-nobody-else-is", !!P && bad.length === 0 && mine.length >= 2 && mine.some(function (t) { return t.flag === "pnk"; }) && mine.some(function (t) { return t.flag === "amb"; }),
+      (bad.join("; ") || "ok") + " · " + mine.map(function (t) { return t.name + ":" + t.flag; }).join(","));
+  })();
+  // N3: the two pitches draw two different squads and never each other's players
+  {
+    const CL = PW[0].squad.slice(), v = F("asIsDraft")(F("draftRoster")(baseState, CTX).codes, CTX, MCP), DR = v && v.ok ? v.xi.concat(v.bench) : [];
+    const onC = pcls.xi.concat(pcls.bench).map(function (t) { return t.pid; }), onD = pdr.xi.concat(pdr.bench).map(function (t) { return t.pid; });
+    const sepRule = function (c, d) {
+      const bad = [];
+      c.forEach(function (id) { if (CL.indexOf(id) < 0) bad.push("Classic pitch holds " + id + ", not in the first week's fifteen"); if (DR.indexOf(id) >= 0 && CL.indexOf(id) < 0) bad.push(id + " is a Draft player on the Classic pitch"); });
+      d.forEach(function (id) { if (DR.indexOf(id) < 0) bad.push("Draft pitch holds " + id + ", not on the roster"); if (CL.indexOf(id) >= 0 && DR.indexOf(id) < 0) bad.push(id + " is a Classic player on the Draft pitch"); });
+      return bad;
+    };
+    const onlyC = CL.filter(function (id) { return DR.indexOf(id) < 0; }), onlyD = DR.filter(function (id) { return CL.indexOf(id) < 0; });
+    assert("PV3-N3-no-Classic-player-is-on-the-Draft-pitch-and-no-Draft-player-on-the-Classic-one", sepRule(onC, onD).length === 0 && onC.length === 15 && onD.length === DR.length && onD.length >= 11,
+      (sepRule(onC, onD).join("; ") || "ok") + " · " + onC.length + " on the Classic pitch, " + onD.length + " on the Draft one; owned in one game only: " + onlyC.length + " Classic, " + onlyD.length + " Draft");
+    const injD = onlyC.length ? onD.concat([onlyC[0]]) : onD.concat([-1]), injC = onlyD.length ? onC.concat([onlyD[0]]) : onC.concat([-1]);
+    assert("PV3-N3-mutation-a-Classic-only-player-on-the-Draft-pitch-and-a-Draft-only-player-on-the-Classic-one-are-each-caught", sepRule(onC, injD).length > 0 && sepRule(injC, onD).length > 0, "");
+  }
+
+  // ---- RW1 · the runway against the plan and the week table
+  const rwSeg = (function () { const a = plR.html.indexOf('data-testid="plan-runway"'), b = plR.html.indexOf('data-testid="plan-week-table"', a); return a < 0 ? "" : plR.html.slice(a, b < 0 ? plR.html.length : b); })();
+  const tblSeg = (function () { const a = plR.html.indexOf('data-testid="plan-week-table"'); return a < 0 ? "" : plR.html.slice(a, a + 40000); })();
+  const BAR_RE = /<g class="rw-bar ([^"]*)" data-gw="(\d+)" data-ep="([^"]*)" data-h="([^"]*)"( data-chip="([A-Z]+)")?>([\s\S]*?)<\/g>/g;
+  const barsOf = function (seg) {
+    const out = []; let m; BAR_RE.lastIndex = 0;
+    while ((m = BAR_RE.exec(seg))) {
+      const fr = /<rect class="rw-f" x="([^"]*)" y="([^"]*)" width="([^"]*)" height="([^"]*)"/.exec(m[7]), ch = /<text class="rw-ch"[^>]*>([A-Z]+)<\/text>/.exec(m[7]);
+      out.push({ cls: m[1], gw: Number(m[2]), ep: m[3], h: Number(m[4]), rectH: fr ? Number(fr[4]) : NaN, chip: m[6] || "", label: ch ? ch[1] : "" });
+    }
+    return out;
+  };
+  const bars = barsOf(rwSeg);
+  const tableXp = (function () { const a = tblSeg.indexOf("</span></div>"); return (tblSeg.match(/<span class="rt">(-?[0-9.]+)<\/span>/g) || []).map(function (s) { return /([-0-9.]+)/.exec(s)[1]; }); })();
+  const rwRule = function (B) {
+    const bad = [];
+    if (B.length !== PW.length) bad.push(B.length + " bars for " + PW.length + " planned weeks");
+    const top = Math.max.apply(null, B.map(function (b) { return b.rectH; })), maxEp = Math.max.apply(null, PW.map(function (x) { return Number(f1(x.epNet)); }));
+    PW.forEach(function (x, i) {
+      const b = B[i]; if (!b) return;
+      const ep = f1(x.epNet);
+      if (b.gw !== x.gw) bad.push("bar " + i + " is GW" + b.gw + ", the plan's is GW" + x.gw);
+      if (b.ep !== ep) bad.push("GW" + x.gw + " figure " + b.ep + " vs " + ep);
+      if (!(Math.abs(b.rectH - Number(ep) * top / maxEp) <= 1)) bad.push("GW" + x.gw + " height " + b.rectH + " vs " + (Number(ep) * top / maxEp).toFixed(2));
+      if (Math.abs(b.h - b.rectH) > 0.01) bad.push("GW" + x.gw + " data-h and the drawn height differ");
+      const chip = SHORT[x.chip] || "";
+      if (b.chip !== chip || b.label !== chip) bad.push("GW" + x.gw + " chip drawn «" + b.chip + "/" + b.label + "» wanted «" + chip + "»");
+      if (chip && b.cls.indexOf("rw-c-" + chip) < 0) bad.push("GW" + x.gw + " not coloured as " + chip);
+      if (tableXp[i] !== undefined && tableXp[i] !== ep) bad.push("GW" + x.gw + " the week table prints " + tableXp[i]);
+    });
+    return bad;
+  };
+  const rb = rwRule(bars);
+  assert("RW1-plan-runway-has-one-bar-per-planned-week-heights-proportional-to-the-printed-figure-within-1px-and-chips-labelled-and-coloured-on-the-right-weeks",
+    rb.length === 0 && bars.length === PW.length && bars[0].gw === PW[0].gw && PW.some(function (x) { return !!SHORT[x.chip]; }) && tableXp.length >= PW.length,
+    (rb.join("; ") || "ok") + " · " + bars.map(function (b) { return "GW" + b.gw + " " + b.ep + " h" + b.rectH + (b.chip ? " " + b.chip : ""); }).join(", "));
+  const hSwap = copy(bars); { const t = hSwap[0].rectH; hSwap[0].rectH = hSwap[2].rectH; hSwap[2].rectH = t; }
+  const chipOff = copy(bars); chipOff.filter(function (b) { return b.chip; })[0].label = "";
+  const chipOther = copy(bars); { const c = chipOther.filter(function (b) { return b.chip; })[0]; c.chip = c.chip === "BB" ? "FH" : "BB"; c.label = c.chip; }
+  assert("RW1-mutation-two-weeks'-heights-swapped-a-missing-chip-label-and-a-chip-on-the-wrong-colour-are-each-caught",
+    rwRule(hSwap).length > 0 && rwRule(chipOff).length > 0 && rwRule(chipOther).length > 0, rwRule(hSwap).length + "/" + rwRule(chipOff).length + "/" + rwRule(chipOther).length);
+  const rwSvg = (/<svg class="rw-svg"[^>]*>/.exec(rwSeg) || [""])[0];
+  assert("RW1-the-runway's-text-equivalent-gives-every-week's-figure-captain-and-chip-and-is-Classic-only",
+    attr(rwSvg, "role") === "img" && PW.every(function (x) { return (attr(rwSvg, "aria-label") || "").indexOf("GW" + x.gw + " " + f1(x.epNet)) >= 0; }) && /^Season runway, Classic:/.test(attr(rwSvg, "aria-label") || "") && /data-game="classic"/.test(rwSeg),
+    (attr(rwSvg, "aria-label") || "").slice(0, 200));
+
+  // ---- RW2 · Play
+  const SR = F("SeasonRunway") ? { weeks: F("solvedPlanView")(MCP, Number(CTX.now), { locked: false, overrides: 0 }).runway } : null;
+  const rPlay = tryRender("SeasonRunway", SR), playTag = rPlay.ok ? tag(rPlay.html, "plan-runway-play") : "";
+  const cssPlay = /\.btn-ic\{width:44px;min-height:44px/.test(SRC) && /\.btn-sm\{min-height:32px/.test(SRC);
+  assert("RW2-the-Play-button-exists-is-a-btn-ic-which-the-stylesheet-makes-44-by-44-and-starts-unpressed",
+    rPlay.ok && /class="btn-sm btn-ic rw-play"/.test(playTag) && attr(playTag, "aria-pressed") === "false" && !!attr(playTag, "aria-label") && cssPlay && rPlay.html.indexOf('data-testid="plan-runway-now"') >= 0,
+    playTag + " · rule " + cssPlay);
+  let redOk = false, redDetail = "", propOk = false;
+  {
+    const saveW = global.window;
+    try {
+      global.window = Object.assign({}, saveW, { matchMedia: function (q) { return { matches: /prefers-reduced-motion: reduce/.test(q), addEventListener: noop, removeEventListener: noop }; } });
+      const r = tryRender("SeasonRunway", SR);
+      redOk = r.ok && r.html.indexOf('data-testid="plan-runway-play"') < 0 && r.html.indexOf('data-testid="plan-runway-now"') < 0 && barsOf(r.html).length === PW.length && !/rw-on|rw-off/.test(r.html);
+      redDetail = r.ok ? "play " + (r.html.indexOf("plan-runway-play") >= 0) + ", bars " + barsOf(r.html).length : String(r.err && r.err.message);
+      global.window = Object.assign({}, saveW, { matchMedia: function (q) { return { matches: false, addEventListener: noop, removeEventListener: noop }; } });
+      const r2 = tryRender("SeasonRunway", SR);
+      redOk = redOk && r2.ok && r2.html.indexOf('data-testid="plan-runway-play"') >= 0;
+    } finally { global.window = saveW; }
+    const rp = tryRender("SeasonRunway", Object.assign({}, SR, { reduced: true }));
+    propOk = rp.ok && rp.html.indexOf('data-testid="plan-runway-play"') < 0 && barsOf(rp.html).length === PW.length;
+  }
+  assert("RW2-under-a-reduced-motion-render-the-Play-button-and-the-moving-line-are-absent-and-every-week-is-drawn-static-and-unhighlighted", redOk && propOk, redDetail + " · prop " + propOk);
+  const srBody = (function () { const a = SRC.indexOf("function SeasonRunway(props) {"), b = SRC.indexOf("\n}\n", a); return a < 0 ? "" : SRC.slice(a, b); })();
+  const effBody = srBody.slice(srBody.indexOf("React.useEffect"), srBody.indexOf("const toggle"));
+  assert("RW2-the-runway-keeps-one-timeout-at-a-time-clears-it-in-the-effect's-cleanup-and-never-starts-an-interval",
+    /setTimeout\(/.test(effBody) && /return function \(\) \{ clearTimeout\(t\); \}/.test(effBody) && !/setInterval/.test(srBody) && (srBody.match(/setTimeout\(/g) || []).length === 1 && /600\)/.test(effBody),
+    "setTimeout " + (srBody.match(/setTimeout\(/g) || []).length + ", cleanup " + /clearTimeout\(t\)/.test(effBody));
+  assert("RW2-the-stylesheet-carries-the-static-twin-for-reduced-motion-and-the-new-rules-add-no-animation-or-transition",
+    /@media \(prefers-reduced-motion: reduce\)\{ \.rw-play,\.rw-now\{display:none\}/.test(SRC) && (function () {
+      const a = SRC.indexOf("/* 4D · the three drawn views"), b = SRC.indexOf("/* 4D — END */", a), css = SRC.slice(a, b); return css.length > 500 && !/transition|animation|@keyframes/.test(css.replace(/no transition or animation/g, ""));
+    })(), "");
+
+  // ---- SB1 · the range bars
+  const entries = []; Object.keys(CERT_FIX ? CERT_FIX.entries : {}).forEach(function (k) { entries.push({ id: k, e: CERT_FIX.entries[k] }); });
+  try { const sh = MCP.PRE && MCP.PRE.certainty && MCP.PRE.certainty.entries; if (sh) Object.keys(sh).forEach(function (k) { if (F("certaintyValid")(sh[k], k)) entries.push({ id: "shipped " + k, e: sh[k] }); }); } catch (e) { /* the fixtures stand */ }
+  const lineHtml = function (e) { const r = tryRender("CertaintyLine", { entry: e, testid: "ce-x" }); return r.ok ? r.html : ""; };
+  const sbRule = function (html, e) {
+    const bad = [], svg = tag(html, "sure-bar");
+    if (!svg) return ["no bar"];
+    const W = Number(attr(svg, "width")), zero = W / 2, flip = e.favours === "b";
+    const lo = flip ? -e.p90 : e.p10, hi = flip ? -e.p10 : e.p90, mean = flip ? -e.mean : e.mean;
+    const span = Math.max(Math.abs(lo), Math.abs(hi)) || 1, px = function (v) { return zero + Math.max(-span, Math.min(span, v)) / span * (W / 2 - 4); };
+    const rr = /<rect class="sb-r" x="([^"]*)" y="[^"]*" width="([^"]*)"/.exec(html), mc = /<circle class="sb-m" cx="([^"]*)"/.exec(html), zl = /<line class="sb-z" x1="([^"]*)"/.exec(html);
+    if (!rr || Math.abs(Number(rr[1]) - px(lo)) > 0.5) bad.push("p10 end " + (rr ? rr[1] : "none") + " vs " + px(lo).toFixed(2));
+    if (!rr || Math.abs(Number(rr[1]) + Number(rr[2]) - px(hi)) > 0.5) bad.push("p90 end " + (rr ? (Number(rr[1]) + Number(rr[2])).toFixed(2) : "none") + " vs " + px(hi).toFixed(2));
+    if (!mc || Math.abs(Number(mc[1]) - px(mean)) > 0.5) bad.push("mean " + (mc ? mc[1] : "none") + " vs " + px(mean).toFixed(2));
+    if (!zl || Math.abs(Number(zl[1]) - zero) > 0.5) bad.push("zero line");
+    const coin = /\(a coin flip\)/.test(plainOf(html)), fav = /<rect class="sb-f" x="([^"]*)"/.exec(html), oth = /<rect class="sb-o" x="([^"]*)"/.exec(html), band = /<rect class="sb-band" x="([^"]*)" y="0" width="([^"]*)"/.exec(html);
+    if (coin) {
+      if (fav || oth) bad.push("a coin flip is tinted green or pink");
+      if (!band || !(Number(band[1]) < zero && Number(band[1]) + Number(band[2]) > zero)) bad.push("the zero line is not inside the neutral band");
+    } else {
+      if (!fav || !oth || band) bad.push("a call is not tinted on both sides, or carries the band");
+      else { if (Number(fav[1]) < zero - 0.5) bad.push("the favoured tint is left of zero"); if (Number(oth[1]) > 0.5) bad.push("the other tint is not the left half"); }
+    }
+    const opt = flip ? e.b : e.a;
+    if ((attr(svg, "aria-label") || "").indexOf("Margin of " + opt + " over ") !== 0) bad.push("the bar's text equivalent does not open on the named option «" + opt + "»");
+    if (attr(svg, "data-favours") !== e.favours) bad.push("data-favours");
+    if (plainOf(html).indexOf(opt) < 0) bad.push("the line does not name «" + opt + "»");
+    return bad;
+  };
+  const sbBad = []; let sbCoin = 0, sbCall = 0, sbB = 0;
+  entries.forEach(function (x) { const h = lineHtml(x.e), b = sbRule(h, x.e); if (/\(a coin flip\)/.test(plainOf(h))) sbCoin++; else sbCall++; if (x.e.favours === "b") sbB++; if (b.length) sbBad.push(x.id + ": " + b.join(", ")); });
+  assert("SB1-every-rendered-certainty-line-carries-a-bar-whose-p10-p90-mean-and-zero-match-its-entry-within-half-a-pixel-on-its-own-scale-and-whose-favoured-side-matches-favours",
+    entries.length >= 9 && sbBad.length === 0 && sbCoin > 0 && sbCall > 0 && sbB > 0, sbBad.slice(0, 3).join(" | ") + " · " + entries.length + " entries (" + sbCoin + " coin flips, " + sbCall + " calls, " + sbB + " favouring the second option)");
+  const swapped = entries.every(function (x) { return sbRule(lineHtml(x.e), Object.assign({}, x.e, { p10: x.e.p90, p90: x.e.p10 })).length > 0; });
+  const inverted = entries.every(function (x) { return sbRule(lineHtml(x.e), Object.assign({}, x.e, { favours: x.e.favours === "a" ? "b" : "a" })).length > 0; });
+  const meanOff = entries.filter(function (x) { return Math.abs(x.e.mean) > 0.5; }).every(function (x) { return sbRule(lineHtml(x.e), Object.assign({}, x.e, { mean: -x.e.mean })).length > 0; });
+  assert("SB1-mutation-p10-and-p90-swapped-favours-inverted-and-the-mean-mirrored-are-each-caught-on-every-entry", swapped && inverted && meanOff, "swapped " + swapped + ", inverted " + inverted + ", mean mirrored " + meanOff);
+  const base = CERT_FIX ? CERT_FIX.entries["c-wc-nowfh"] : null;
+  const MAL = base ? [
+    ["p10 above p90", Object.assign({}, base, { p10: 5, p90: -5 })], ["favours contradicts p", Object.assign({}, base, { p: 0.9, favours: "b" })], ["a word outside the five", Object.assign({}, base, { word: "certain" })],
+    ["not ok", Object.assign({}, base, { ok: false })], ["no p10", Object.assign({}, base, { p10: undefined })], ["no basis", Object.assign({}, base, { basis: undefined })], ["null", null], ["empty object", {}], ["a string", "entry"]
+  ] : [];
+  const malBad = MAL.filter(function (x) {
+    const r = tryRender("SureBar", { entry: x[1] }), l = tryRender("CertaintyLine", { entry: x[1], testid: "ce-x" });
+    return !(r.ok && r.html === "" && !l.ok && l.err instanceof TypeError && F("certaintyValid")(x[1], null) === false);
+  }).map(function (x) { return x[0]; });
+  assert("SB1-a-malformed-entry-renders-no-bar-by-the-same-guard-the-line-uses", MAL.length >= 8 && malBad.length === 0 && entries.every(function (x) { return F("certaintyValid")(x.e, null) === true && lineHtml(x.e).indexOf('data-testid="sure-bar"') >= 0; }), "drew or threw wrongly: " + malBad.join(", "));
+  assert("SB1-the-bar-adds-no-words-to-the-line-and-its-text-equivalent-carries-the-printed-range",
+    entries.every(function (x) { const h = lineHtml(x.e), t = F("certaintyText")(x.e, undefined), svg = tag(h, "sure-bar"), lab = attr(svg, "aria-label") || "", txt = plainOf(h);
+      return txt === t.line && lab.indexOf("80% range " + (t.lo > 0 ? "+" + t.lo : t.lo < 0 ? "−" + Math.abs(t.lo) : "0") + " to ") >= 0 && attr(svg, "role") === "img" && !/<text/.test(svg); }), "");
+
+  // ---- the 3D tilt is the CSS the projection assumes
+  {
+    const k = /const PV_H = (\d+), PV_D = (\d+), PV_TILT = (\d+);/.exec(SRC), css3d = /\.pv-3d\{[^}]*height:(\d+)px[^}]*perspective:(\d+)px\}/.exec(SRC), plane = /\.pv-plane\{[^}]*height:(\d+)px;transform-origin:50% 100%;transform:rotateX\((\d+)deg\)\}/.exec(SRC);
+    const spot = F("pitchSpot"), bottom = spot(0.5, 1), top = spot(0.5, 0), leftBottom = spot(0, 1), leftTop = spot(0, 0);
+    assert("V4D-the-field's-tilt-is-static-CSS-perspective-and-rotateX-and-the-players'-projection-uses-the-same-three-numbers",
+      !!k && !!css3d && !!plane && k[1] === css3d[1] && k[1] === plane[1] && k[2] === css3d[2] && k[3] === plane[2] && bottom.left === 50 && bottom.top === Number(k[1]) && top.top < bottom.top && leftTop.left > leftBottom.left && leftBottom.left === 0,
+      "constants " + (k ? k.slice(1).join("/") : "none") + ", css " + (css3d ? css3d.slice(1).join("/") : "none") + " " + (plane ? plane.slice(1).join("/") : "none") + ", spots " + JSON.stringify([bottom, top, leftBottom, leftTop]));
+    // the rule "the far edge is narrower than the near edge", run on the real projection and on a flat one (no tilt): the flat one must fail it
+    const narrows = function (fn) { return fn(0, 0).left > fn(0, 1).left; };
+    const flat = function (fx, fy) { const th = 0, d = 268 * (1 - fy), f = 720 / (720 + d * Math.sin(th)); return { left: 50 + (fx * 100 - 50) * f, top: fy * 268 }; };
+    assert("V4D-mutation-a-flat-field-does-not-narrow-with-distance-and-is-caught", narrows(spot) && !narrows(flat), "tilted far edge " + spot(0, 0).left + ", flat " + flat(0, 0).left);
+  }
+
+  // ---- gates
+  {
+    const a = SRC.indexOf("/* 4D · the three drawn views"), b = SRC.indexOf("/* 4D — END */", a), css = SRC.slice(a, b);
+    const TOK = (/const TOKENS = \[([^\]]*)\]/.exec(SRC) || [, ""])[1].match(/--[a-z0-9]+/g) || [];
+    const vars = (css.match(/var\((--[a-z0-9-]+)\)/g) || []).map(function (s) { return /--[a-z0-9-]+/.exec(s)[0]; });
+    const sizes = (css.match(/font-size:\s*([0-9.]+)px/g) || []).map(function (s) { return Number(/([0-9.]+)/.exec(s)[1]); });
+    assert("V4D-gate-the-new-rules-carry-no-hex-or-rgb-literal-and-every-colour-is-one-of-the-21-tokens",
+      css.length > 500 && !/#[0-9a-fA-F]{3,8}\b/.test(css) && !/\b(rgb|rgba|hsl|hsla)\(/.test(css) && TOK.length === 21 && vars.length > 30 && vars.every(function (v) { return TOK.indexOf(v) >= 0; }),
+      css.length + " chars, " + vars.length + " var() uses, tokens " + TOK.length + ", not tokens: " + vars.filter(function (v) { return TOK.indexOf(v) < 0; }).join(","));
+    assert("V4D-gate-no-new-rule-sets-a-font-size-under-11px", sizes.length >= 8 && sizes.every(function (s) { return s >= 11; }), sizes.join(","));
+    const textClasses = (rPlay.html.match(/<text class="([^"]+)"/g) || []).map(function (s) { return /class="([^"]+)"/.exec(s)[1]; }).filter(function (v, i, arr) { return arr.indexOf(v) === i; });
+    const textPx = textClasses.map(function (c) { const m = new RegExp("\\." + c + "\\{[^}]*font-size:([0-9.]+)px").exec(css); return m ? Number(m[1]) : 0; });
+    assert("V4D-gate-every-new-svg-text-is-set-at-11px-or-more", textClasses.length >= 2 && textPx.every(function (p) { return p >= 11; }), textClasses.map(function (c, i) { return c + " " + textPx[i] + "px"; }).join(", "));
+    const hexIn = function (html) { return (stripStyle(html).match(/#[0-9a-fA-F]{3,8}\b/g) || []).length; };
+    assert("V4D-gate-no-hex-colour-in-the-new-views'-markup", hexIn(sqR.html) + hexIn(plR.html) + hexIn(drR.html) + hexIn(rPlay.html) === 0, "");
+    // first paint: the views sit behind a closed section, a closed reveal and a closed section, so the word counts do not move
+    const fp = function (name, tab) { const r = tryRender(name, tabProps(name, UI(tab))); return r.ok ? { w: wordsOf(r.html), has: /data-testid="(pitch-classic|pitch-draft|plan-runway|sure-bar)"/.test(r.html) } : { w: -1, has: true }; };
+    const f1s = fp("TabSquad", "squad"), f1p = fp("TabPlan", "plan"), f1d = fp("TabDraft", "draft");
+    console.log("       first paint words (components, static render): Squad " + f1s.w + " · Plan " + f1p.w + " · Draft " + f1d.w);
+    assert("V4D-gate-first-paint-of-Squad-Plan-and-Draft-is-under-500-words-and-draws-none-of-the-new-views", [f1s, f1p, f1d].every(function (x) { return x.w > 0 && x.w < 500 && !x.has; }), [f1s, f1p, f1d].map(function (x) { return x.w + (x.has ? " (a view drawn)" : ""); }).join(" / "));
+    assert("V4D-the-Squad-section-is-closed-on-first-paint-labelled-with-its-game-and-the-new-components-own-their-testids-once",
+      /data-testid="sec-sq-pitch" aria-expanded="false"/.test(tryRender("TabSquad", tabProps("TabSquad", UI("squad"))).html) && (OWNED.SeasonRunway || []).indexOf("plan-runway") >= 0 && (OWNED.SureBar || []).indexOf("sure-bar") >= 0 && multi.length === 0,
+      "SeasonRunway owns " + (OWNED.SeasonRunway || []).join(",") + "; SureBar owns " + (OWNED.SureBar || []).join(","));
+  }
 })();
 
 // ---------------------------------------------------------------- 8. pass C — junk props

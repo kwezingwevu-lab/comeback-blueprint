@@ -1,6 +1,6 @@
 import React from "react";
 import { BarChart, Bar, XAxis, YAxis, ResponsiveContainer } from "recharts";
-import { Crosshair, ClipboardList, Shield, Users, Layers, Zap, FlaskConical, RefreshCw, Ellipsis, ChevronRight, TriangleAlert, Check, Download, Upload, BookOpen, ListChecks, Percent, History } from "lucide-react";
+import { Play, Pause, Crosshair, ClipboardList, Shield, Users, Layers, Zap, FlaskConical, RefreshCw, Ellipsis, ChevronRight, TriangleAlert, Check, Download, Upload, BookOpen, ListChecks, Percent, History } from "lucide-react";
 
 /* ------------------------------------------------------------------ constants
    APP_VERSION is stamped by build.cjs above this line; never defined here.
@@ -235,6 +235,57 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
 .cert-n ul{margin:0;padding-left:18px}.cert-n li{font-size:11px;line-height:1.45;color:var(--dim)}
 .cal-v{min-width:0;font-size:12px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.cal-m{padding-left:0}
 /* E-228 · certainty and calibration — END */
+/* 4D · the three drawn views (pitch view, season runway, certainty bars) and the card lift — START
+   Colour only through the 21 custom properties on .mc-root, the 11px floor in every rule (SVG text included), no transition or animation: the one
+   moving thing, the runway's Play, is a timer in the component and is not drawn at all under prefers-reduced-motion. */
+.section{box-shadow:inset 0 1px 0 var(--bg3),0 3px 8px -5px var(--shadow)}
+.sec-h{background-image:linear-gradient(180deg,var(--bg3),var(--bg2))}
+.pv{margin:2px 0}
+.pv-cap{font-size:11px;line-height:1.4;color:var(--dim);margin-bottom:4px;overflow-wrap:anywhere}
+.pv-3d{position:relative;height:268px;margin-top:-26px;perspective:720px}
+.pv-plane{position:absolute;left:0;top:0;width:100%;height:268px;transform-origin:50% 100%;transform:rotateX(20deg)}
+.pv-over{position:absolute;left:0;top:0;width:100%;height:268px}
+.pv-field{position:absolute;left:0;top:0;width:100%;height:100%;display:block}
+.pv-g{fill:var(--grn2);fill-opacity:.5}
+.pv-s{fill:var(--grn2);fill-opacity:.3}
+.pv-l{fill:none;stroke:var(--text);stroke-opacity:.4;stroke-width:1;vector-effect:non-scaling-stroke}
+.pv-p{position:absolute;width:56px;display:flex;flex-direction:column;align-items:center;gap:2px;transform:translate(-50%,-100%)}
+.pv-pb{position:static;transform:none}
+.pv-sh{position:relative;flex:none;width:24px;height:24px;border-radius:50%;background:var(--bg3);border:2px solid var(--blu);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;line-height:1;color:var(--text)}
+.pv-p[data-flag="amb"] .pv-sh{border-color:var(--amb)}
+.pv-p[data-flag="pnk"] .pv-sh{border-color:var(--pnk)}
+.pv-t,.pv-f{position:absolute;top:-8px;min-width:16px;height:16px;padding:0 3px;border-radius:8px;font-size:11px;font-weight:700;font-style:normal;line-height:13px;text-align:center;background:var(--bg);border:1px solid var(--line)}
+.pv-t{right:-10px;background:var(--grn2);border-color:var(--grn);color:var(--wht)}
+.pv-p[data-tag="V"] .pv-t{background:var(--bg);color:var(--grn)}
+.pv-f{left:-10px}
+.pv-f-amb{color:var(--amb);border-color:var(--amb)}
+.pv-f-pnk{color:var(--pnk);border-color:var(--pnk)}
+.pv-n{display:block;width:56px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center;font-size:11px;line-height:1.35;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:5px;padding:0 3px}
+.pv-bn{display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px 10px;margin-top:10px;padding-top:8px;border-top:1px solid var(--line)}
+.pv-bl{align-self:center;font-size:11px;color:var(--mute);text-transform:uppercase;letter-spacing:.05em}
+.rw{margin:0 0 8px}
+.rw-top{display:flex;align-items:center;gap:12px;margin-bottom:6px}
+.rw-now{flex:1 1 auto;min-width:0;min-height:18px;font-size:12px;line-height:1.4;color:var(--text);overflow-wrap:anywhere}
+.rw-svg{display:block;max-width:100%;height:auto}
+.rw-base{stroke:var(--line);stroke-width:1}
+.rw-f{fill-opacity:.62}.rw-t{fill-opacity:.95}.rw-s{fill-opacity:.38}
+.rw-c-no .rw-f,.rw-c-no .rw-t,.rw-c-no .rw-s{fill:var(--blu)}
+.rw-c-WC .rw-f,.rw-c-WC .rw-t,.rw-c-WC .rw-s{fill:var(--pur)}
+.rw-c-FH .rw-f,.rw-c-FH .rw-t,.rw-c-FH .rw-s{fill:var(--amb)}
+.rw-c-BB .rw-f,.rw-c-BB .rw-t,.rw-c-BB .rw-s{fill:var(--cyn)}
+.rw-c-TC .rw-f,.rw-c-TC .rw-t,.rw-c-TC .rw-s{fill:var(--grn)}
+.rw-first .rw-f{stroke:var(--grn);stroke-width:1.5}
+.rw-on .rw-f{stroke:var(--text);stroke-width:2}
+.rw-off{opacity:.45}
+.rw-gw{font-size:11px;fill:var(--dim);text-anchor:middle}
+.rw-ch{font-size:11px;font-weight:700;fill:var(--text);text-anchor:middle}
+@media (prefers-reduced-motion: reduce){ .rw-play,.rw-now{display:none} .rw-off{opacity:1} }
+.sb{display:block;margin:-3px 0 6px 10px;max-width:100%;height:auto}
+.sb-f{fill:var(--grn);fill-opacity:.3}.sb-o{fill:var(--pnk);fill-opacity:.22}
+.sb-n{fill:var(--line);fill-opacity:.7}.sb-band{fill:var(--mute);fill-opacity:.3}
+.sb-r{fill:var(--text);fill-opacity:.55}.sb-z{stroke:var(--text);stroke-width:1}
+.sb-m{fill:var(--wht);stroke:var(--bg);stroke-width:1}
+/* 4D — END */
 /* v110 interface — END */
 `;
 
@@ -1645,8 +1696,286 @@ function CertaintyLine(props) {
   if (props.scale !== undefined && !Array.isArray(props.scale)) throw new TypeError("CertaintyLine: scale");
   const t = certaintyText(props.entry, props.scale);
   if (!t.ok) throw new TypeError("CertaintyLine: entry is not a certainty entry");
-  return <div className="cert" data-testid={props.testid} data-pct={String(t.pct)}>{(props.lead ? props.lead + " " : "") + t.line}</div>;
+  /* the line is text and nothing else (the suites read it as the text of its div); the bar is its sibling, directly beneath */
+  return [
+    <div key="line" className="cert" data-testid={props.testid} data-pct={String(t.pct)}>{(props.lead ? props.lead + " " : "") + t.line}</div>,
+    <SureBar key="bar" entry={props.entry} scale={props.scale} />
+  ];
 }
+/* 4D (4 Dec 2026, the manager's asks for a pitch view, a season runway and certainty range bars): three drawn views.
+   Each draws numbers the app already holds and prints beside it; none computes a figure of its own. Classic and Draft are
+   never drawn on one chart or summed (N3): a pitch belongs to one game and says which; the runway is Classic only. Every
+   one has a text equivalent in aria-label. Helpers are total (junk in, nothing out); the components refuse a junk props
+   object with a TypeError, as every component here does, except SureBar, which draws nothing for an entry that is not one. */
+const PV_ROWS = [{ k: 1, y: 0.95 }, { k: 2, y: 0.73 }, { k: 3, y: 0.51 }, { k: 4, y: 0.29 }];
+const PV_H = 268, PV_D = 720, PV_TILT = 20;   // the plane's height in px, the CSS perspective in px, and its rotateX in degrees (the same three numbers as .pv-3d and .pv-plane)
+const PV_LINE_WORD = { 1: "Goalkeeper", 2: "Defenders", 3: "Midfielders", 4: "Forwards" };
+const PV_STATUS_WORD = { d: "doubtful", i: "injured", s: "suspended", u: "unavailable", n: "not in the squad" };
+const PV_JUNK = /undefined|NaN|\[object|Infinity/;
+const RW_CHIPS = ["", "WC", "FH", "BB", "TC"];
+const RW_CHIP_NAME = { WC: "Wildcard", FH: "Free Hit", BB: "Bench Boost", TC: "Triple Captain" };
+const RW_W = 288, RW_H = 124, RW_BASE = 98, RW_TOP = 74, RW_PAD = 8;
+const SB_W = 160, SB_H = 14, SB_PAD = 4;
+function rnd2(v) { const n = Number(v); return isFinite(n) && Math.abs(n) < 1e9 ? Math.round(n * 100) / 100 : 0; }
+/* One player as the pitch draws him: the app's own name for him, his line (1 to 4), C or V, and his flag by the same rule as
+   everywhere (status not "a", or a chance of playing under 100). flagEl is an element-shaped object { status, chance }. */
+function pitchPerson(id, name, full, team, pos, tag, flagEl) {
+  try {
+    const n = Number(id), p = Number(pos);
+    const nm = typeof name === "string" ? name.trim().slice(0, 40) : "";
+    if (!isFinite(n) || [1, 2, 3, 4].indexOf(p) < 0 || !nm || PV_JUNK.test(nm)) return null;
+    const fl = flagInfo(flagEl);
+    let flag = null;
+    if (fl.flagged) {
+      const gone = fl.chance === 0 || ["i", "s", "u", "n"].indexOf(fl.status) >= 0;
+      flag = { sev: gone ? "pnk" : "amb", text: (PV_STATUS_WORD[fl.status] || (gone ? "out" : "doubtful")) + (fl.chance !== null ? " " + Math.round(fl.chance) + "%" : "") };
+    }
+    const fn = typeof full === "string" && full.trim() && !PV_JUNK.test(full) ? full.trim().slice(0, 60) : nm;
+    const tm = typeof team === "string" && team && !PV_JUNK.test(team) ? team.slice(0, 5) : "";
+    return { id: n, name: nm, full: fn, team: tm, pos: p, tag: tag === "C" || tag === "V" ? tag : "", flag: flag };
+  } catch (e) { return null; }
+}
+/* Where a point of the pitch lands on the screen under the plane's own transform (rotateX about the bottom edge, seen through
+   perspective from the middle of the box): fx across and fy down, each 0 to 1, as a left in percent and a top in px. The
+   players stand in a flat layer on these spots, so the CSS 3D context holds the field alone. Total. */
+function pitchSpot(fx, fy) {
+  const a = Number(fx), b = Number(fy);
+  if (!isFinite(a) || !isFinite(b)) return { left: 50, top: 0 };
+  const x = Math.max(0, Math.min(1, a)), y = Math.max(0, Math.min(1, b)), th = (PV_TILT * Math.PI) / 180;
+  const d = PV_H * (1 - y), f = PV_D / (PV_D + d * Math.sin(th)), cy = PV_H / 2;
+  return { left: rnd2(50 + (x * 100 - 50) * f), top: rnd2(cy + (PV_H - d * Math.cos(th) - cy) * f) };
+}
+function pitchPersonOk(p) {
+  return !!p && typeof p === "object" && !Array.isArray(p) && typeof p.id === "number" && isFinite(p.id) &&
+    typeof p.name === "string" && p.name.length >= 1 && p.name.length <= 40 && !PV_JUNK.test(p.name) &&
+    typeof p.full === "string" && p.full.length >= 1 && p.full.length <= 60 && !PV_JUNK.test(p.full) &&
+    typeof p.team === "string" && p.team.length <= 5 && !PV_JUNK.test(p.team) &&
+    [1, 2, 3, 4].indexOf(p.pos) >= 0 && (p.tag === "" || p.tag === "C" || p.tag === "V") &&
+    (p.flag === null || (!!p.flag && typeof p.flag === "object" && (p.flag.sev === "amb" || p.flag.sev === "pnk") && typeof p.flag.text === "string" && p.flag.text.length <= 40 && !PV_JUNK.test(p.flag.text)));
+}
+/* The Draft pitch's people: the as-is eleven and bench exactly as the df-asis panel prints them (asIsDraft), named from the same
+   elements. A player the snapshot does not hold leaves the pitch undrawn (the panel's own lines still print). */
+function draftPitchPeople(v, ctx) {
+  try {
+    if (!v || v.ok !== true || !Array.isArray(v.xi) || v.xi.length !== 11 || !Array.isArray(v.bench) || !ctx || !ctx.els) return null;
+    const one = function (id) { const el = ctx.els[id]; return el ? pitchPerson(id, el.web_name, el.web_name, teamOf(ctx, id), el.element_type, "", el) : null; };
+    const xi = v.xi.map(one), subs = v.bench.map(one);
+    return xi.every(Boolean) && subs.every(Boolean) ? { xi: xi, subs: subs } : null;
+  } catch (e) { return null; }
+}
+/* The pitch. xi is the eleven (one keeper, 3-5 defenders, 2-5 midfielders, 1-3 forwards), subs the bench strip in the order the
+   app prints it (outfield in order, the keeper last). tag is "C" or "V" in Classic only: Draft has no captain. The 3D tilt is
+   CSS perspective and rotateX on the field, static; the players stand in a flat layer on the spots pitchSpot projects. */
+function PitchView(props) {
+  if (!props || typeof props !== "object" || Array.isArray(props)) throw new TypeError("PitchView: props must be an object");
+  if (props.game !== "Classic" && props.game !== "Draft") throw new TypeError("PitchView: game");
+  if (typeof props.caption !== "string" || props.caption.length < 1 || props.caption.length > 220 || PV_JUNK.test(props.caption)) throw new TypeError("PitchView: caption");
+  if (!Array.isArray(props.xi) || props.xi.length !== 11 || !props.xi.every(pitchPersonOk)) throw new TypeError("PitchView: xi must be eleven players");
+  if (!Array.isArray(props.subs) || props.subs.length > 7 || !props.subs.every(pitchPersonOk)) throw new TypeError("PitchView: subs");
+  const xi = props.xi, subs = props.subs, all = xi.concat(subs);
+  const by = function (k) { return xi.filter(function (p) { return p.pos === k; }); };
+  const caps = all.filter(function (p) { return p.tag === "C"; }), vices = all.filter(function (p) { return p.tag === "V"; });
+  const ids = all.map(function (p) { return p.id; });
+  if (by(1).length !== 1 || by(2).length < 3 || by(2).length > 5 || by(3).length < 2 || by(3).length > 5 || by(4).length < 1 || by(4).length > 3) throw new TypeError("PitchView: xi is not a legal eleven");
+  if (ids.some(function (id, i) { return ids.indexOf(id) !== i; })) throw new TypeError("PitchView: a player twice");
+  if (props.game === "Draft" ? caps.length + vices.length > 0 : caps.length > 1 || vices.length > 1 || subs.some(function (p) { return p.tag !== ""; })) throw new TypeError("PitchView: armband");
+  let outN = 0;
+  const shirt = subs.map(function (p) { return p.pos === 1 ? "GK" : String(++outN); });   // outfield places 1, 2, 3 in the printed order; the keeper is marked GK wherever he stands
+  const title = function (p) { return p.full + " · " + (POS_NAME[p.pos] || "") + (p.team ? " " + p.team : "") + (p.flag ? " · " + p.flag.text : ""); };
+  const flagged = all.filter(function (p) { return p.flag; });
+  const label = props.caption + ". " + [1, 2, 3, 4].map(function (k) { return PV_LINE_WORD[k] + " " + by(k).map(function (p) { return p.name; }).join(", "); }).join(". ") + "." +
+    (caps.length ? " Captain " + caps[0].name + (vices.length ? ", vice " + vices[0].name : "") + "." : "") +
+    (flagged.length ? " Flagged: " + flagged.map(function (p) { return p.name + " (" + p.flag.text + ")"; }).join(", ") + "." : "") +
+    (subs.length ? " Bench in order: " + subs.map(function (p, i) { return p.pos === 1 ? "goalkeeper " + p.name : shirt[i] + " " + p.name; }).join(", ") + "." : "");
+  const badge = function (p) {
+    return [p.tag ? <b key="t" className="pv-t">{p.tag}</b> : null, p.flag ? <i key="f" className={"pv-f pv-f-" + p.flag.sev}>!</i> : null];
+  };
+  return (
+    <div className="pv" data-testid={props.game === "Draft" ? "pitch-draft" : "pitch-classic"} data-game={props.game.toLowerCase()} role="img" aria-label={label}>
+      <div className="pv-cap">{props.caption}</div>
+      <div className="pv-3d">
+        <div className="pv-plane">
+          <svg className="pv-field" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+            <rect className="pv-g" x="0" y="0" width="100" height="100" rx="3" />
+            <rect className="pv-s" x="0" y="14.3" width="100" height="14.3" />
+            <rect className="pv-s" x="0" y="42.9" width="100" height="14.3" />
+            <rect className="pv-s" x="0" y="71.5" width="100" height="14.3" />
+            <rect className="pv-l" x="3" y="3" width="94" height="94" />
+            <line className="pv-l" x1="3" y1="50" x2="97" y2="50" />
+            <circle className="pv-l" cx="50" cy="50" r="9" />
+            <rect className="pv-l" x="26" y="3" width="48" height="15" />
+            <rect className="pv-l" x="26" y="82" width="48" height="15" />
+            <rect className="pv-l" x="38" y="3" width="24" height="6" />
+            <rect className="pv-l" x="38" y="91" width="24" height="6" />
+          </svg>
+        </div>
+        <div className="pv-over">
+          {PV_ROWS.map(function (row) {
+            const line = by(row.k);
+            return line.map(function (p, i) {
+              const at = pitchSpot((i + 0.5) / line.length, row.y);
+              return (
+                <div key={p.id} className="pv-p" data-pid={p.id} data-line={row.k} data-tag={p.tag || undefined} data-flag={p.flag ? p.flag.sev : undefined}
+                  title={title(p)} style={{ left: at.left + "%", top: at.top + "px" }}>
+                  <span className="pv-sh" aria-hidden="true">{badge(p)}</span>
+                  <span className="pv-n">{p.name}</span>
+                </div>
+              );
+            });
+          })}
+        </div>
+      </div>
+      {subs.length ? (
+        <div className="pv-bn" data-bench="true">
+          <span className="pv-bl">Bench</span>
+          {subs.map(function (p, i) {
+            return (
+              <div key={p.id} className="pv-p pv-pb" data-pid={p.id} data-line={p.pos} data-bn={i + 1} data-flag={p.flag ? p.flag.sev : undefined} title={title(p)}>
+                <span className="pv-sh" aria-hidden="true">{shirt[i]}{p.flag ? <i className={"pv-f pv-f-" + p.flag.sev}>!</i> : null}</span>
+                <span className="pv-n">{p.name}</span>
+              </div>
+            );
+          })}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+/* The runway's bars: one per planned week, in the plan's own order (the current week first), the height proportional to the
+   week's expected points (the figure the week table prints), from the baseline at zero. Each bar is an extruded box drawn in
+   three faces. weeks: [{ gw, ep, chip ("" | WC | FH | BB | TC), cap }]. Not a legal list: ok false. */
+function runwayGeom(weeks) {
+  const none = { ok: false, w: RW_W, h: RW_H, base: RW_BASE, stride: 1, bars: [] };
+  try {
+    if (!Array.isArray(weeks) || weeks.length < 1 || weeks.length > 40) return none;
+    const bad = weeks.some(function (x) {
+      return !x || typeof x !== "object" || Array.isArray(x) || !Number.isInteger(x.gw) || x.gw < 1 || x.gw > 60 || typeof x.ep !== "number" || !isFinite(x.ep) || Math.abs(x.ep) > 1000 ||
+        RW_CHIPS.indexOf(x.chip) < 0 || typeof x.cap !== "string" || x.cap.length > 40 || PV_JUNK.test(x.cap);
+    });
+    if (bad) return none;
+    const n = weeks.length, top = Math.max.apply(null, weeks.map(function (x) { return x.ep; })), slot = (RW_W - 2 * RW_PAD) / n;
+    const bw = Math.max(6, Math.min(26, slot * 0.58)), dx = Math.min(7, bw * 0.3), dy = dx * 0.6;
+    const bars = weeks.map(function (x, i) {
+      const hh = top > 0 && x.ep > 0 ? (x.ep / top) * RW_TOP : 0, bx = RW_PAD + slot * i + (slot - bw - dx) / 2;
+      return { gw: x.gw, ep: x.ep, chip: x.chip, cap: x.cap, hh: rnd2(hh), bx: rnd2(bx), bw: rnd2(bw), dx: rnd2(dx), dy: rnd2(dy), cx: rnd2(bx + (bw + dx) / 2) };
+    });
+    return { ok: true, w: RW_W, h: RW_H, base: RW_BASE, stride: slot >= 18 ? 1 : Math.ceil(18 / slot), bars: bars };
+  } catch (e) { return none; }
+}
+/* Whether the person has asked for less motion. force (true or false) overrides the query, for a render that has no window. */
+function usePrefersReducedMotion(force) {
+  const q = function () {
+    try { return typeof window !== "undefined" && !!window && typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches === true; } catch (e) { return false; }
+  };
+  const [r, setR] = React.useState(q);
+  React.useEffect(function () {
+    try {
+      const m = typeof window !== "undefined" && window && typeof window.matchMedia === "function" ? window.matchMedia("(prefers-reduced-motion: reduce)") : null;
+      if (!m) return undefined;
+      const f = function () { setR(m.matches === true); };
+      if (typeof m.addEventListener === "function") { m.addEventListener("change", f); return function () { m.removeEventListener("change", f); }; }
+      if (typeof m.addListener === "function") { m.addListener(f); return function () { m.removeListener(f); }; }
+    } catch (e) { /* the query is a courtesy */ }
+    return undefined;
+  }, []);
+  return typeof force === "boolean" ? force : r;
+}
+/* The season runway: the plan of record's weeks as extruded bars, chip weeks labelled and coloured. Play steps a highlight
+   through the weeks once, about 600 ms a week, and says that week's figure, captain and chip in one short line; Pause stops
+   it. Time is the fourth dimension, never the only way to read a figure: under reduced motion Play is not drawn and the
+   bars are static and unhighlighted. The timer is one timeout at a time, cleared on pause, on the end and on unmount. */
+function SeasonRunway(props) {
+  if (!props || typeof props !== "object" || Array.isArray(props)) throw new TypeError("SeasonRunway: props must be an object");
+  if (props.reduced !== undefined && typeof props.reduced !== "boolean") throw new TypeError("SeasonRunway: reduced");
+  const g = runwayGeom(props.weeks);
+  if (!g.ok) throw new TypeError("SeasonRunway: weeks");
+  const asked = usePrefersReducedMotion(props.reduced);
+  const [at, setAt] = React.useState(-1);
+  const [playing, setPlaying] = React.useState(false);
+  const n = g.bars.length;
+  React.useEffect(function () {
+    if (!playing) return undefined;
+    if (asked) { setPlaying(false); setAt(-1); return undefined; }
+    const t = setTimeout(function () { if (at < n - 1) setAt(at + 1); else { setPlaying(false); setAt(-1); } }, 600);
+    return function () { clearTimeout(t); };
+  }, [playing, at, n, asked]);
+  const toggle = function () {
+    if (playing) { setPlaying(false); return; }
+    if (at < 0 || at >= n - 1) setAt(0);
+    setPlaying(true);
+  };
+  const one1 = function (v) { return (Math.round(v * 10) / 10).toFixed(1); };
+  const label = "Season runway, Classic: expected points for each planned gameweek, the current week first. " +
+    g.bars.map(function (b) { return "GW" + b.gw + " " + one1(b.ep) + (b.chip ? " " + RW_CHIP_NAME[b.chip] : "") + ", captain " + b.cap; }).join("; ") + ".";
+  const cur = at >= 0 && at < n ? g.bars[at] : null;
+  const pts = function (a) { return a.map(function (q) { return rnd2(q[0]) + "," + rnd2(q[1]); }).join(" "); };
+  return (
+    <div className="rw" data-testid="plan-runway" data-game="classic">
+      {asked ? null : (
+        <div className="rw-top">
+          <button className="btn-sm btn-ic rw-play" data-testid="plan-runway-play" aria-label="Play the runway week by week" aria-pressed={playing ? "true" : "false"} onClick={toggle}>
+            {playing ? <Pause aria-hidden="true" /> : <Play aria-hidden="true" />}
+          </button>
+          <div className="rw-now" data-testid="plan-runway-now">{cur ? "GW" + cur.gw + " · " + one1(cur.ep) + " xP · captain " + cur.cap + (cur.chip ? " · " + cur.chip : "") : ""}</div>
+        </div>
+      )}
+      <svg className="rw-svg" width={g.w} height={g.h} viewBox={"0 0 " + g.w + " " + g.h} role="img" aria-label={label} focusable="false">
+        <line className="rw-base" x1={RW_PAD} x2={g.w - RW_PAD} y1={g.base} y2={g.base} />
+        {g.bars.map(function (b, i) {
+          const yt = rnd2(g.base - b.hh), xr = rnd2(b.bx + b.bw);
+          return (
+            <g key={b.gw + "-" + i} className={"rw-bar rw-c-" + (b.chip || "no") + (i === 0 ? " rw-first" : "") + (cur ? (i === at ? " rw-on" : " rw-off") : "")}
+              data-gw={b.gw} data-ep={b.ep} data-h={b.hh} data-chip={b.chip || undefined}>
+              <polygon className="rw-s" points={pts([[xr, yt], [xr + b.dx, yt - b.dy], [xr + b.dx, g.base - b.dy], [xr, g.base]])} />
+              <rect className="rw-f" x={b.bx} y={yt} width={b.bw} height={b.hh} />
+              <polygon className="rw-t" points={pts([[b.bx, yt], [xr, yt], [xr + b.dx, yt - b.dy], [b.bx + b.dx, yt - b.dy]])} />
+              {b.chip ? <text className="rw-ch" x={b.cx} y={rnd2(yt - b.dy - 3)}>{b.chip}</text> : null}
+              {i % g.stride === 0 ? <text className="rw-gw" x={b.cx} y={g.base + 14}>{b.gw}</text> : null}
+            </g>
+          );
+        })}
+      </svg>
+    </div>
+  );
+}
+/* The certainty bar beside a "How sure" line: the 80% range of the named option's margin (p10 to p90, the numbers the line
+   prints, turned round when the entry favours its second option), a zero line, and the mean as a dot. The scale is the bar's
+   own, symmetric about zero: the larger of |p10| and |p90| reaches SB_PAD short of the edge. Right of zero is where the named
+   option is the better call, tinted green, the other side pink at low opacity; a coin flip (the line's own word) is drawn
+   neutral with the zero line inside a band. An entry that is not an entry draws nothing. */
+function sureBarGeom(entry, scale) {
+  const none = { ok: false };
+  try {
+    const t = certaintyText(entry, scale);
+    if (!t.ok) return none;
+    const flip = entry.favours === "b", sg = flip ? -1 : 1;
+    const lo = flip ? -entry.p90 : entry.p10, hi = flip ? -entry.p10 : entry.p90;
+    const mean = typeof entry.mean === "number" && isFinite(entry.mean) ? sg * entry.mean : null;
+    const big = Math.max(Math.abs(lo), Math.abs(hi)), span = big > 0 ? big : 1, half = SB_W / 2 - SB_PAD, zero = SB_W / 2;
+    const at = function (v) { return rnd2(zero + (Math.max(-span, Math.min(span, v)) / span) * half); };
+    const sgn = function (v) { return v > 0 ? "+" + v : v < 0 ? "−" + Math.abs(v) : "0"; };
+    const label = "Margin of " + t.option + " over " + t.other + ": 80% range " + sgn(t.lo) + " to " + sgn(t.hi) + " points" +
+      (mean === null ? "" : ", mean " + sgn(Math.round(mean) === 0 ? 0 : Math.round(mean))) + (t.word === "a coin flip" ? ", a coin flip, zero inside the band" : ", right of zero favours " + t.option) + ".";
+    return { ok: true, w: SB_W, h: SB_H, flip: flip, coin: t.word === "a coin flip", span: rnd2(span), zero: zero, pxLo: at(lo), pxHi: at(hi), pxMean: mean === null ? null : at(mean), label: label };
+  } catch (e) { return none; }
+}
+function SureBar(props) {
+  if (!props || typeof props !== "object" || Array.isArray(props)) throw new TypeError("SureBar: props must be an object");
+  const g = sureBarGeom(props.entry, props.scale);
+  if (!g.ok) return null;
+  return (
+    <svg className={"sb" + (g.coin ? " sb-coin" : "")} data-testid="sure-bar" width={g.w} height={g.h} viewBox={"0 0 " + g.w + " " + g.h} role="img" aria-label={g.label} focusable="false"
+      data-favours={props.entry.favours} data-kind={g.coin ? "coin" : "call"} data-span={g.span} data-zero={g.zero} data-lo={g.pxLo} data-hi={g.pxHi} data-mean={g.pxMean === null ? undefined : g.pxMean}>
+      <rect className={g.coin ? "sb-n" : "sb-o"} x="0" y="0" width={g.zero} height={g.h} />
+      <rect className={g.coin ? "sb-n" : "sb-f"} x={g.zero} y="0" width={g.w - g.zero} height={g.h} />
+      {g.coin ? <rect className="sb-band" x={g.zero - 12} y="0" width="24" height={g.h} /> : null}
+      <rect className="sb-r" x={g.pxLo} y="3" width={rnd2(g.pxHi - g.pxLo)} height="8" />
+      <line className="sb-z" x1={g.zero} x2={g.zero} y1="0" y2={g.h} />
+      {g.pxMean === null ? null : <circle className="sb-m" cx={g.pxMean} cy="7" r="3" />}
+    </svg>
+  );
+}
+/* 4D — END */
 /* How the chances are made, the evidence for them, and their limits. ids names the entries the panel prints: only their limits
    are listed, every one of them (no cap), a limit two or more of them share once, and each entry's own under its label (labels
    maps an id to the panel's own name for it, else "a or b"). game ("classic" or "draft") keeps the entries to that game (N3);
@@ -2743,7 +3072,7 @@ function solvedPlanView(mc, now, setting) {
   const QUICK = " The quick searches below still work.";
   const view = { state: "unsolved", note: "The points plan is not solved for this data, so this panel stays empty until the next rebuild." + QUICK,
     gw: 0, lastGw: 0, strip: [], timing: null, eleven: [], benchLine: [], reserve: null, shape: "", weekEp: "", wildcard: false,
-    pairs: [], bankText: "", budgetLine: false, keptText: "", price: null, weekRows: [], foot: "", horizons: null, choice: null };
+    pairs: [], bankText: "", budgetLine: false, keptText: "", price: null, weekRows: [], foot: "", horizons: null, choice: null, pitch: null, runway: [] };
   try {
     const isO = function (v) { return !!v && typeof v === "object" && !Array.isArray(v); };
     const fin = function (x) { return typeof x === "number" && isFinite(x); };
@@ -3018,6 +3347,20 @@ function solvedPlanView(mc, now, setting) {
     view.benchLine = ids(w.bench).map(person);
     view.reserve = fin(w.gk2) ? person(w.gk2) : null;
 
+    // (3b) 4D: the same first week the pitch view (Squad, pitch-classic) draws. It is weekLineup's output, the lineup the week
+    // line prints (the Bench Boost eleven, the C1 armband, a fixed week as the manager set it): eleven, then the bench in
+    // order with the keeper last.
+    {
+      const L = weekLineup(w, E, FX);
+      const pers = function (id, tag) { const q = isO(P[id]) ? P[id] : {}; return pitchPerson(id, q.n, q.fn, q.t, q.p, tag, { status: q.st, chance: fin(q.cop) ? q.cop : null }); };
+      const xs = ids(L.xi).map(function (id) { return pers(id, id === L.cap ? "C" : id === L.vice ? "V" : ""); });
+      const sb = ids(L.bench).concat(ids(L.gk2)).map(function (id) { return pers(id, ""); });
+      if (xs.length === 11 && xs.every(Boolean) && sb.every(Boolean)) {
+        view.pitch = { gw: gw, shape: xs.filter(function (p) { return p.pos === 2; }).length + "-" + xs.filter(function (p) { return p.pos === 3; }).length + "-" + xs.filter(function (p) { return p.pos === 4; }).length,
+          xi: xs, subs: sb, fixed: L.fixed === true, chip: typeof w.chip === "string" ? w.chip : "" };
+      }
+    }
+
     // (4) the change list, with the bank after and the free transfers from the replay
     view.pairs = planPairUp(P, outs, ins);
     const bank = r0 && fin(r0.bank) ? r0.bank : null;
@@ -3067,8 +3410,10 @@ function solvedPlanView(mc, now, setting) {
           : planPairUp(P, xout, xin).map(function (pr) { return pr.out + " to " + pr.inn; }).join(", ");
       const hit = r && fin(r.hits) && r.hits > 0 ? " (−" + r.hits + ")" : "";
       return { gw: Number(x.gw), what: what + hit, sub: r && fin(r.ftBefore) ? r.ftBefore + " free, bank " + cash(r.bank) : "not replayed",
-        chip: x.chip && SHORT[x.chip] ? SHORT[x.chip] : "", cap: name(weekLineup(x, E, FX).cap), ep: f1(x.epNet), xiLine: weekXiLine(x) };
+        chip: x.chip && SHORT[x.chip] ? SHORT[x.chip] : "", cap: name(weekLineup(x, E, FX).cap), ep: f1(x.epNet), epNum: fin(x.epNet) ? Number(f1(x.epNet)) : NaN, xiLine: weekXiLine(x) };
     });
+    // 4D: the runway draws the figure the table prints (xP, to one decimal), week by week
+    view.runway = view.weekRows.filter(function (r) { return fin(r.epNum); }).map(function (r) { return { gw: r.gw, ep: r.epNum, chip: r.chip, cap: r.cap }; });
     const und = ok(PLAN.undecayed) && (!fin(PLAN.undecayed.gap) || PLAN.undecayed.gap < 0.05) && Array.isArray(PLAN.undecayed.weeks) && isO(PLAN.undecayed.weeks[0]) ? PLAN.undecayed : null;
     const same = und ? und.weeks[0].chip === w.chip && und.weeks[0].cap === w.cap : false;
     const agrees = isO(PLAN.replay) && PLAN.replay.agrees === true;
@@ -3084,6 +3429,31 @@ function solvedPlanView(mc, now, setting) {
     view.note = "The solved plan could not be read from this build's data, so this panel stays empty until the next rebuild." + QUICK;
   }
   return view;
+}
+
+/* The two settings the solved plan was not solved on (the premium lock, a match price typed on the Odds tab): the Plan tab and the
+   Squad tab's pitch read them the same way, so both hide or show the plan together. Total. */
+function planSetting(ctx, ui) {
+  try {
+    const mkt = ctx && ctx.state && ctx.state.market && typeof ctx.state.market === "object" ? ctx.state.market : {};
+    const n = Object.keys(mkt).reduce(function (s, g) { return s + (mkt[g] && typeof mkt[g] === "object" ? Object.keys(mkt[g]).length : 0); }, 0);
+    return { locked: !!(ui && ui.reveals && ui.reveals["wc-lock"]), overrides: n };
+  } catch (e) { return { locked: false, overrides: 0 }; }
+}
+/* 4D: what the Squad tab's pitch draws, the plan's first week through solvedPlanView (so it is the eleven, bench, keeper,
+   captain and vice the Plan tab prints for that week, hidden under the same settings), or one honest line saying why not. */
+function classicPitchView(mc, now, setting) {
+  const none = function (note) { return { ok: false, note: note, pitch: null, caption: "" }; };
+  try {
+    const v = solvedPlanView(mc, now, setting);
+    if (!v || v.state === "unsolved") return none("No solved plan in this build's data, so there is no planned eleven to draw.");
+    if (v.state === "hidden") return none("The plan is set aside by a setting it was not solved on (the premium lock or a match price), so its eleven is not drawn.");
+    if (v.state === "stale") return none("The plan's first deadline has passed, so its eleven waits for the next rebuild.");
+    if (v.state !== "plan" || !v.pitch) return none("The plan's eleven could not be drawn from this build's data.");
+    const p = v.pitch;
+    return { ok: true, note: "", pitch: p, caption: "Classic GW" + p.gw + " under the plan, " + p.shape + (p.fixed ? " (your own team, fixed by your rule)" : "") +
+      (p.chip === "bboost" ? " (Bench Boost week: the eleven to set if the chip is not played)" : p.chip === "freehit" ? " (the Free Hit fifteen, this week only)" : "") };
+  } catch (e) { return none("The plan's eleven could not be drawn from this build's data."); }
 }
 
 function TabPlan(props) {
@@ -3112,11 +3482,11 @@ function TabPlan(props) {
   const capIds = wcXi || bestXI(ctx.squadIds, ctx).ids;
   const cap = sec("plan-cap") ? captainPick(capIds, ctx) : null;
   const tim = sec("plan-time") ? (plan.timing || wildcardTiming(ctx)) : null;
-  const premLocked = !!(ui.reveals && ui.reveals["wc-lock"]);
+  const setting0 = planSetting(ctx, ui);
+  const premLocked = setting0.locked;
   /* v110 D2: the solved plan hides behind one note while a setting it was not solved on is active — the wildcard lock
      above, or any match price the manager typed on the Odds tab (state.market, carried into ctx.state by buildCtx). */
-  const mkt = ctx && ctx.state && ctx.state.market && typeof ctx.state.market === "object" ? ctx.state.market : {};
-  const mktCount = Object.keys(mkt).reduce(function (s, g) { return s + (mkt[g] && typeof mkt[g] === "object" ? Object.keys(mkt[g]).length : 0); }, 0);
+  const mktCount = setting0.overrides;
   const solvedOpen = sec("plan-solved");
   const clock = ctx ? Number(ctx.now) : NaN;
   const sv = React.useMemo(function () {
@@ -3323,6 +3693,7 @@ function TabPlan(props) {
               <div className={"note" + (sv.price.warn ? " note-w" : "")} data-testid="plan-price"><b>Classic price watch.</b> {sv.price.text}</div>
             ) : null}
             <Reveal id="pl-week" label="Week by week, Classic" open={!!(rev && rev["pl-week"])} onToggle={on.rev}>
+              {sv.runway && sv.runway.length ? <SeasonRunway weeks={sv.runway} /> : null}
               <div className="tbl" data-testid="plan-week-table">
                 <Row head cols="26px minmax(0,1fr) 34px minmax(0,64px) 34px">
                   <span>GW</span><span>Moves</span><span>Chip</span><span>Captain</span><span className="rt">xP</span>
@@ -3598,6 +3969,11 @@ function asIsDraft(codes, ctx, mc) {
 function TabSquad(props) {
   const ctx = props.ctx, ui = props.ui, on = props.on;
   const sec = function (id) { return openOf(ui, "squad", id); };
+  // 4D: the pitch is worked out only while its section is open, and once per snapshot and setting
+  const pitchOpen = sec("sq-pitch"), pitchSet = planSetting(ctx, ui), pitchClock = ctx ? Number(ctx.now) : NaN;
+  const pitch = React.useMemo(function () {
+    return pitchOpen ? classicPitchView(props.mc, pitchClock, pitchSet) : null;
+  }, [pitchOpen, props.mc, pitchClock, pitchSet.locked, pitchSet.overrides]);
   const ids = ctx.squadIds.slice().sort(function (a, b) {
     const ta = ctx.els[a].element_type, tb = ctx.els[b].element_type;
     return ta - tb || (ctx.xp[b] ? ctx.xp[b].xp5 : 0) - (ctx.xp[a] ? ctx.xp[a].xp5 : 0);
@@ -3664,6 +4040,9 @@ function TabSquad(props) {
             <div className="dim">Nothing to confirm. The check runs again on every snapshot. <Tier k="T0" /></div>
           </div>
         )}
+      </Section>
+      <Section id="sq-pitch" game="Classic" title="Pitch view" open={sec("sq-pitch")} onToggle={on.sec}>
+        {pitch ? (pitch.ok ? <PitchView game="Classic" caption={pitch.caption} xi={pitch.pitch.xi} subs={pitch.pitch.subs} /> : <div className="dim">{pitch.note}</div>) : null}
       </Section>
       <Section id="sq-asis" game="Classic" title="As is, no transfers" open={sec("sq-asis")} onToggle={on.sec}>
         {(function () {
@@ -5282,6 +5661,10 @@ function TabDraft(props) {
             <div>
               <KV k={"Starting eleven (" + v.formation + ")"} v={v.xi.map(nm).join(", ")} />
               <KV k="Bench, in order" v={v.bench.map(nm).join(", ")} />
+              {(function () {
+                const pp = draftPitchPeople(v, ctx);
+                return pp ? <PitchView game="Draft" caption={"Draft as is, no signings, " + v.formation} xi={pp.xi} subs={pp.subs} /> : null;
+              })()}
               <div className="dim">The roster you own today with no signing: the best legal eleven on this gameweek's expected points (no captain in Draft). <Tier k="model" /></div>
             </div>
           );
