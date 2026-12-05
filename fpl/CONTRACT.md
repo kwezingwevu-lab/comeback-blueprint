@@ -328,25 +328,34 @@ The solve stage (27 Sep 2026) fixes two more facts of this file. First, `data/so
 - **Stage.** `pipeline/solio.cjs` (chain stage SOLIO, after STATE; `--write`, `--offline <file>`, `--now <iso>`, `--root <dir>`, `--block <file>`,
   `--seed <file> --fetched-at <iso>`, `--print`). Exit 0 on success and on a failed or invalid feed (the last good copy kept and marked stale),
   1 on an internal error, 2 on an unknown argument. Its last line is always one summary line.
-- **Constants.** `FIRST_GW 15`, `LEVEL_CAP 0.4`, `MIN_GAP 0.2`, `DISAGREE 1.0`, `STALE_H 12`, `SCORE_MIN_N 15`, `TB_FEW 8`, `TIMEOUT_MS 20000`, `RETRIES 2`,
+- **Constants.** `FIRST_GW 15`, `LEVEL_CAP 0.4`, `MIN_GAP 0.2`, `DISAGREE 1.0`, `STALE_H 12`, `CONFIRM_STEP_H 6`, `SCORE_MIN_N 15`, `TB_FEW 8`, `TIMEOUT_MS 20000`, `RETRIES 2`,
   the nine player lists `LISTS` (P C D G A B K I O) and the two team lists (shape-checked, unused).
 - **Exported names.** `feedUrl fetchFeed parseFeed mapRows usability levelFor fifteenOf baseClassicWeek baseFromFifteen draftFieldRoster lineupsToDecide
   solioKey solioPick legalXi decideLineup tieBreaks findLineup lineupFor printedArmband weeklyAgrees shortItem spearman pointStats actualPoints scoreWeek
-  verdict logPublished updateRecord loadSnapshot loadRecord emptyRecord fold run parseArgs freshME deadlineOf`. Every one is total (qa/solio.cjs SO1).
+  verdict logPublished updateRecord loadSnapshot loadRecord emptyRecord fold run parseArgs freshME deadlineOf publishedOf solForTieBreaks copySig sameCopy confirmedOf`.
+  Every one is total (qa/solio.cjs SO1).
 - **`solioKey(game, src, gw, chip, ids)`** = `game:src:gw:chip:sorted ids` (src `plan|asis|field`, chip or `-`); src/ui.jsx carries a byte-equal copy.
-- **`data/solio.json`** `{schema 1, source "Solio Analytics", ok, fetchedAt, generatedAt, gameweek, deadlineIso, blockHash, blockAsOf, counts{rows, distinct,
+- **`data/solio.json`** `{schema 1, source "Solio Analytics", ok, fetchedAt, generatedAt, confirmedAt null|iso, gameweek, deadlineIso, blockHash, blockAsOf, counts{rows, distinct,
   rejected, conflicts, missingLists, matched, unmatched, ambiguous}, cutoff, topN, boundOk, rows[{name, team, pos, s, price, lists}], players[{id, name, team,
   pos, s, lists, price, priceDiffers}], unmatched[{name, team, pos, why, candidates}], unknownKeys["TEAM|p"], stale null|{why, at}}`. No address field.
   Figures at 3 dp; rows by s descending then name, players by id. A failed read without an earlier copy writes `{schema, source, ok: false, stale}`.
+  A later read with the same content (`sameCopy`: the gameweek, deadline, every row, cutoff, bound and parse counts, never the generation time) keeps
+  `generatedAt` and `fetchedAt`; only `confirmedAt` moves, and only once it is `CONFIRM_STEP_H` old; the stale test reads `confirmedAt` when set. `confirmedAt`
+  is in this file alone (not PRE, not the record). Any rejected row sets `boundOk` false. A file that exists but cannot be read is never overwritten by a
+  failed read, and an unreadable record is never written (the summary line says so; exit 0).
 - **`data/solio_record.json`** `{schema 1, source, rule, weeks[{gw, deadline, solio{generatedAt, fetchedAt, hoursBefore, cutoff, topN, boundOk, counts, s{id},
-  lists{id}, replaced, jitter null|{n, medianAbs}, postDeadlineSkipped}, ours null|{asOf, hash, ep{id}, oursPartial}, oursWhy, published{classic[], draft[],
-  at, frozen, note}, result null|{actual{id}, missing, solio{n, rho, mae, bias}, ours{…}, lead, tb{classic{taken, solio, ours, level, open, moot}, draft{…}}}}],
-  verdict{scored, countable, leads, winsBeforeHoldout, holdout, promotable, reasons}, tbTotals{classic, draft}}`. Weeks are never deleted; a copy made at
-  or after a deadline never overwrites that week.
-- **`PRE.solio`** (`fold`, folded by precompute.cjs before the certainty build) `{ok, why, source, gw, generatedAt, fetchedAt, deadlineIso, blockAsOf, stale,
-  usable, unusable, ageH, counts, cutoff, topN, boundOk, unknownKeys, players{id: {s, lists}}, level, tol, levelFrom, levelDraft, minGap, disagree, firstGw,
+  lists{id}, replaced, jitter null|{replacements, medians[], median, max, lastN}, postDeadlineSkipped, lastSkippedSig?}, ours null|{asOf, hash, ep{id},
+  oursPartial}, oursWhy, published{classic[{sources[], kind, outcome, ours, other, chosen, stake, place, cap, xi?}], draft[…], at, frozen, note}, result null|{actual{id}, missing, solio{n, rho, mae, bias}, ours{…}, lead, tb{classic{taken, solio, ours, level, open, moot}, draft{…}}}}],
+  verdict{scored, countable, leads, winsBeforeHoldout, lossesBeforeHoldout, holdout, promotable, reasons}, tbTotals{classic, draft}}`. Weeks are never
+  deleted; a copy made at or after a deadline never overwrites that week and is counted once per distinct copy; a later copy with the same figures never
+  replaces. `replaced` counts later pre-deadline copies whose figures changed as we read them. `published` is what the last build before the deadline
+  printed on every lineup (`publishedOf`: the plan and as-is elevens in Classic, the as-is and field elevens in Draft; one decision printed on two lineups is
+  one entry with both sources): an unusable last build, or one with no second view, empties it with a note.
+- **`PRE.solio`** (`fold`, folded by precompute.cjs before the certainty build) `{ok, why, source, buildAsOf, gw, generatedAt, fetchedAt, deadlineIso, blockAsOf, stale,
+  usable, unusable, ageH, staleH (stale only, else null), counts, cutoff, topN, boundOk, unknownKeys, players{id: {s, lists}}, level, tol, levelFrom, levelDraft, minGap, disagree, firstGw,
   tbFew, tieBreaks, record{weeks[{gw, generatedAt, hoursBefore, n, solio, ours, lead, scored, oursWhy}], verdict, tbTotals}}`.
-- **`tieBreaks`** `{gw, planHash, usable, why, level, tol, levelFrom, levelDraft, minGap, classic{lineups[]}, draft{lineups[]}, taken{classic, draft}}`.
+- **`tieBreaks`** `{gw, planHash, usable, why, level, tol, levelFrom, levelDraft, minGap, classic{lineups[]}, draft{lineups[]}, taken{classic, draft}, takenBy{game: {source: n}}}`;
+  `taken` counts every printed lineup's taken decisions, an identical decision on two lineups once (`publishedOf`).
   Lineup `{key, game, source, gw, fifteen, fixed, chip, hypothetical, base{xi, bench, gk2[], cap, vice}, final{…}, decisions[]}`; Decision `{kind
   place|bench|armband|vice, outcome taken|agrees|small-gap|undecidable|not-level|flagged|none|chip|fixed, ours, other, chosen, oursEp[a, b], stake,
   solio{a, b, gap, bound}, why, place [i, i+1]|null}`. Usability codes, first failure wins: no-feed, other-block, other-gw, before-first, deadline-mismatch,

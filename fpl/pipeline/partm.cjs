@@ -82,7 +82,7 @@ const SOL = require(path.join(ROOT, "pipeline", "solio.cjs"));
 const SOLP = PRE && PRE.hash === PLAN.hash && PRE.solio ? PRE.solio : null;
 const ARM = SOL.printedArmband(SOLP ? SOLP.tieBreaks : null, PLAN, MC);
 const SHORTW = { "no-feed": "no copy from Solio Analytics", "other-gw": "its copy is for another gameweek", "before-first": "they start with GW" + SOL.FIRST_GW, "after-deadline": "its copy came after the deadline",
-  "deadline-mismatch": "the deadlines differ", stale: "its copy is over 12 hours older than our data", "other-block": "matched to other data", "no-level": "no tolerance to call level" };
+  "deadline-mismatch": "the deadlines differ", stale: "its copy was last read over 12 hours before our data", "other-block": "matched to other data", "no-level": "no tolerance to call level" };
 const secondView = (game, src) => {
   if (!SOLP || !SOLP.ok) return " Second view (Solio Analytics): not used for GW" + gw + " (" + (SOLP ? SHORTW[SOLP.unusable] || SOLP.why : "no copy from Solio Analytics") + ").";
   if (!SOLP.usable) return " Second view (Solio Analytics): not used for GW" + gw + " (" + (SHORTW[SOLP.unusable] || SOLP.unusable) + ").";

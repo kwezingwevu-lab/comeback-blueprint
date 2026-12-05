@@ -124,6 +124,16 @@ const MCTXT = fs.readFileSync(path.join(ROOT, "data", "mc_data.json"), "utf8"), 
     ["an invented figure (the cutoff) for an unlisted player", () => mutantSO("const ha = has(a), hb = has(b);", "if (!has(a)) view.s[a] = view.cutoff; if (!has(b)) view.s[b] = view.cutoff; const ha = true, hb = true;")]]);
 }
 
+{
+  // review, 5 Dec: a row the parser rejects may sit above the cutoff, so the bound is not trusted while any row is rejected
+  const bad = clone(FIX); const k = bad.topProjected.findIndex((r) => r.name === "De Cuyper"); bad.topProjected[k].price = 999;
+  const [a0] = att(LP), konsa = idOf("Konsa", LP.base.xi);
+  bites("SO4b a copy with a rejected row has no bound, so a listed player is never placed above an unlisted one on it; a clean copy keeps its bound", (S) => {
+    const q = S.parseFeed(bad), c = S.parseFeed(FIX);
+    return q.ok && q.counts.rejected === 1 && q.boundOk === false && c.boundOk === true && S.solioPick(view({ [a0]: 6.0 }, { boundOk: q.boundOk }), a0, konsa).why === "no-bound"; },
+    [["the rejected-row guard removed", () => mutantSO("const boundOk = counts.rejected === 0 && sorted &&", "const boundOk = sorted &&")]]);
+}
+
 /* ═════════ SO5 the level ═════════ */
 {
   const vi = (L, level, S) => S.decideLineup(ME, view({}), L, level).decisions.find((d) => d.kind === "vice");
@@ -205,7 +215,7 @@ const MCTXT = fs.readFileSync(path.join(ROOT, "data", "mc_data.json"), "utf8"), 
   const rule = (code) => (S) => { const [s, m] = cases[code]; const u = S.usability(s, m, "H"), fresh = S.usability(at({ generatedAt: age(11.99) }), MC15, "H"); return u.usable === false && u.why === code && fresh.usable === true; };
   const guards = { "no-feed": 'if (!isO(sol) || sol.ok === false) return out("no-feed");', "other-block": 'if (sol.blockHash !== hash) return out("other-block");', "other-gw": 'if (sol.gameweek !== next) return out("other-gw", ex);',
     "before-first": 'if (!(next >= FIRST_GW)) return out("before-first", ex);', "deadline-mismatch": 'if (!dl || tparse(sol.deadlineIso) !== tparse(dl)) return out("deadline-mismatch", ex);',
-    "after-deadline": 'if (!(tparse(sol.generatedAt) < tparse(dl))) return out("after-deadline", ex);', stale: 'if (!(ageH !== null && ageH <= STALE_H)) return out("stale", ex);' };
+    "after-deadline": 'if (!(tparse(sol.generatedAt) < tparse(dl))) return out("after-deadline", ex);', stale: 'if (!(staleH !== null && staleH <= STALE_H)) return out("stale", Object.assign({}, ex, { staleH }));' };
   Object.keys(cases).forEach((code) => bites("SO8 usability names " + code + " (stale at 12.01 h, usable at 11.99 h)", rule(code), [[code + " guard removed", () => mutantSO(guards[code], "")]]));
   // not usable: every final is its base; the before-first mutant on the committed block (GW14) takes the decision the GW14 copy would have made
   const S14 = SOL.parseFeed(FIX), m14 = SOL.mapRows(S14.rows, MC), sol14 = { ok: true, blockHash: HASH, gameweek: 14, deadlineIso: S14.deadlineIso, generatedAt: S14.generatedAt, players: m14.players, cutoff: Math.round(S14.cutoff * 1000) / 1000, boundOk: true, unknownKeys: [] };
@@ -220,18 +230,33 @@ const MCTXT = fs.readFileSync(path.join(ROOT, "data", "mc_data.json"), "utf8"), 
   const mk = (gen, extra) => Object.assign({ ok: true, fetchedAt: gen.slice(0, 19) + "Z", generatedAt: gen, gameweek: 14, deadlineIso: S14.deadlineIso, cutoff: 4.358, topN: 30, boundOk: true,
     counts: { distinct: 60, matched: 60, unmatched: 0, ambiguous: 0 }, players: m14.players }, extra || {});
   const later = mk("2026-12-05T10:58:00.000Z", { players: m14.players.map((p) => Object.assign({}, p, { s: Math.round((p.s + 0.05) * 1000) / 1000 })) });
-  bites("SO9 the record: twice gives the same bytes; a later pre-deadline copy replaces (counted, jitter kept); a post-deadline copy never overwrites; ours only from the last block before the deadline; weeks are never deleted", (S) => {
+  bites("SO9 the record: twice gives the same bytes; a later pre-deadline copy with new figures replaces (counted, every replacement's jitter kept) and one with the same figures does not; a post-deadline copy never overwrites and is counted once per copy, not per run; ours only from the last block before the deadline; weeks are never deleted", (S) => {
     const R0 = { schema: 1, weeks: [{ gw: 3, deadline: "2026-08-30T10:00:00Z", solio: { generatedAt: "2026-08-30T09:00:00Z", s: {} }, ours: null, published: null, result: null }] };
     const a = S.updateRecord(R0, mk(S14.generatedAt), MC, null, { hash: HASH }), b = S.updateRecord(a.record, mk(S14.generatedAt), MC, null, { hash: HASH });
     const c = S.updateRecord(a.record, later, MC, null, { hash: HASH }), w = c.record.weeks.find((x) => x.gw === 14);
     const MCpost = Object.assign(clone(MC), { asOf: "2026-12-05T12:00:00.000Z" });
     const d = S.updateRecord(c.record, mk("2026-12-05T11:30:00.000Z"), MCpost, null, { hash: HASH }), wd = d.record.weeks.find((x) => x.gw === 14);
     const e = S.updateRecord({ weeks: [] }, mk(S14.generatedAt), MCpost, null, {}), we = e.record.weeks.find((x) => x.gw === 14);
-    return JSON.stringify(a.record) === JSON.stringify(b.record) && !b.changed && w.solio.replaced === 1 && w.solio.jitter && w.solio.jitter.medianAbs === 0.05 && w.solio.generatedAt === later.generatedAt &&
-      wd.solio.generatedAt === later.generatedAt && wd.solio.postDeadlineSkipped === 1 && we.ours === null && a.record.weeks.some((x) => x.gw === 3) && d.record.weeks.some((x) => x.gw === 3) && a.record.weeks.find((x) => x.gw === 14).ours.hash === HASH; }, [
+    // the same post-deadline copy again: nothing changes (counted once per copy, never once per run); another post-deadline copy counts once more
+    const d2 = S.updateRecord(d.record, mk("2026-12-05T11:30:00.000Z"), MCpost, null, { hash: HASH }), d3 = S.updateRecord(d2.record, mk("2026-12-05T11:45:00.000Z"), MCpost, null, { hash: HASH });
+    const same = S.updateRecord(c.record, mk("2026-12-05T10:59:00.000Z", { players: later.players }), MC, null, { hash: HASH });
+    return JSON.stringify(a.record) === JSON.stringify(b.record) && !b.changed && w.solio.replaced === 1 && w.solio.jitter && w.solio.jitter.median === 0.05 && w.solio.jitter.max === 0.05 && w.solio.jitter.replacements === 1 &&
+      JSON.stringify(w.solio.jitter.medians) === "[0.05]" && w.solio.generatedAt === later.generatedAt &&
+      wd.solio.generatedAt === later.generatedAt && wd.solio.postDeadlineSkipped === 1 && !d2.changed && JSON.stringify(d2.record) === JSON.stringify(d.record) && d3.record.weeks.find((x) => x.gw === 14).solio.postDeadlineSkipped === 2 &&
+      !same.changed && we.ours === null && a.record.weeks.some((x) => x.gw === 3) && d.record.weeks.some((x) => x.gw === 3) && a.record.weeks.find((x) => x.gw === 14).ours.hash === HASH; }, [
+    ["the post-deadline count added on every run", () => mutantSO("if (w.solio.lastSkippedSig !== k) {", "if (true) {")],
+    ["a later copy with the same figures replaces", () => mutantSO("(gen > tparse(w.solio.generatedAt) && !same)", "(gen > tparse(w.solio.generatedAt))")],
     ["overwrite after the deadline", () => mutantSO("if (!(gen < dlMs)) {", "if (false) {")],
     ["ours from a post-deadline block", () => mutantSO("MC.gw.next === w.gw && tparse(MC.asOf) < tparse(w.deadline);", "MC.gw.next === w.gw;")],
     ["a week dropped", () => mutantSO("R.weeks.forEach((w) => { logPublished(w, PRE, MC); });", "R.weeks = R.weeks.filter((w) => !sol || w.gw === sol.gameweek); R.weeks.forEach((w) => { logPublished(w, PRE, MC); });")]]);
+  {
+    const third = mk("2026-12-05T10:59:00.000Z", { players: m14.players.map((p) => Object.assign({}, p, { s: Math.round((p.s + 0.25) * 1000) / 1000 })) });
+    bites("SO9c jitter is kept over every replacement (count, all medians, their median and the largest), not only the last pair", (S) => {
+      const a = S.updateRecord({ weeks: [] }, mk(S14.generatedAt), MC, null, { hash: HASH }), b = S.updateRecord(a.record, later, MC, null, { hash: HASH }), c = S.updateRecord(b.record, third, MC, null, { hash: HASH });
+      const J = c.record.weeks.find((x) => x.gw === 14).solio.jitter;
+      return J.replacements === 2 && JSON.stringify(J.medians) === "[0.05,0.2]" && J.max === 0.2 && J.median === 0.125; },
+      [["jitter keeps only the last pair", () => mutantSO("const meds = d.length ? J0.concat([r3(med(d))])", "const meds = d.length ? [r3(med(d))]")]]);
+  }
   const R = rd("data/solio_record.json"), w14 = R.weeks.find((x) => x.gw === 14);
   ok("SO9b the committed record's GW14 entry is the fixture's copy with our figures from the 00:13Z block before the deadline (the seed, not a live reading)",
     !!w14 && w14.solio.generatedAt === "2026-12-05T10:57:15.494Z" && w14.ours && w14.ours.hash === "74400ffa6672125b" && w14.ours.asOf === "2026-12-05T00:13:16.528Z" && w14.published.frozen === true,
@@ -262,11 +287,13 @@ const MCTXT = fs.readFileSync(path.join(ROOT, "data", "mc_data.json"), "utf8"), 
   const PG = require(path.join(ROOT, "src", "engine.js")).promotionGate;
   const W = (s) => s.split("").map((c, i) => ({ gw: 14 + i, result: { lead: c === "W" ? "solio" : c === "L" ? "ours" : c === "F" ? "few" : "level" } }));
   const src = fs.readFileSync(SOLF, "utf8");
-  bites("SO11 the verdict: none, WWW, WWWWL are not promotable; WWWWW and WWWLWW are; 'few' weeks are not counted; the house tournament's convention passes WWW and ours does not (A13)", (S) => {
+  bites("SO11 the verdict: none, WWW, WWWWL are not promotable; WWWWW and WWWLWW are; 'few' weeks are not counted; three scattered leads in a losing record (WLWLWLLLLLWW, ten losses then WLWLWWW, WWWLLLWW) are not promotable, WWWLLWW is; the house tournament's convention passes WWW and ours does not (A13)", (S) => {
     const v = (s) => S.verdict(W(s), PG).promotable;
     return !v("") && !v("WWW") && v("WWWWW") && v("WWWLWW") && !v("WWWWL") && !v("WWWFF") && S.verdict(W("WWFWW"), PG).countable === 4 && !v("WWWEE") &&
+      !v("WLWLWLLLLLWW") && !v("LLLLLLLLLLWLWLWWW") && !v("WWWLLLWW") && v("WWWLLWW") && S.verdict(W("WLWLWLLLLLWW"), PG).reasons.some((r) => /outnumber/.test(r)) &&
       PG({ transitions: 3, wins: 3, holdout: 3 }).promotable === true && /promotionGate\(\{ transitions: C\.length/.test(src); },
-    [["the hold-out counted inside the wins", () => mutantSO("out.winsBeforeHoldout = C.slice(0, Math.max(0, C.length - 2))", "out.winsBeforeHoldout = C.slice(0)")]]);
+    [["the hold-out counted inside the wins", () => mutantSO("out.winsBeforeHoldout = C.slice(0, Math.max(0, C.length - 2))", "out.winsBeforeHoldout = C.slice(0)")],
+     ["the leads-outnumber-losses rule removed", () => mutantSO("const majority = out.winsBeforeHoldout > out.lossesBeforeHoldout;", "const majority = true;")]]);
   const eq = { gw: 14, solio: { s: { 1: 3, 2: 4, 3: 5 } }, ours: { ep: { 1: 3, 2: 4, 3: 5 } } };
   const MCs = clone(MC); MCs.gw.events.find((e) => e.id === 14).fin = true; [1, 2, 3].forEach((id, i) => { const p = MCs.players.find((x) => x.id === id); p.h = Object.assign({}, p.h, { 14: [90, i, 0, 0, 0, 1] }); });
   ok("SO11b an equal rank correlation is not a lead", ["few", "level"].indexOf(SOL.scoreWeek(eq, MCs).lead) >= 0 && SOL.scoreWeek(eq, MCs).lead !== "solio");
@@ -280,14 +307,26 @@ const MCTXT = fs.readFileSync(path.join(ROOT, "data", "mc_data.json"), "utf8"), 
   const PREp = (asOf) => ({ solio: { gw: 15, blockAsOf: asOf, tieBreaks: TBp } });
   const MCb = Object.assign(clone(MC), { asOf: "2026-12-11T12:00:00Z" }); MCb.gw = Object.assign({}, MC.gw, { next: 15 });
   const MCa = Object.assign(clone(MC), { asOf: "2026-12-13T12:00:00Z" }); MCa.gw = Object.assign({}, MC.gw, { next: 16 });
-  bites("SO12 published tie-breaks are logged only from a build made before the deadline for that gameweek, and frozen once the block passes it", (S) => {
+  bites("SO12 published tie-breaks are logged only from a build made before the deadline for that gameweek, the last such build always replaces the log (an unusable one empties it, with its reason; one with no second view too), and the log is frozen once the block passes the deadline", (S) => {
     const w1 = { gw: 15, deadline: dl, published: null }; S.logPublished(w1, PREp("2026-12-11T11:00:00Z"), MCb);
     const w2 = { gw: 15, deadline: dl, published: null }; S.logPublished(w2, PREp("2026-12-12T14:00:00Z"), MCb);
     const w3 = clone(w1); S.logPublished(w3, PREp("2026-12-11T11:00:00Z"), MCa); const frozen = JSON.stringify(w3.published);
     const TBq = clone(TBp); TBq.classic.lineups.forEach((L) => { L.decisions = []; }); S.logPublished(w3, { solio: { gw: 15, blockAsOf: "2026-12-11T11:00:00Z", tieBreaks: TBq } }, MCb);
-    return w1.published.classic.length === 1 && w1.published.frozen === false && w2.published.classic.length === 0 && w3.published.frozen === true && JSON.stringify(w3.published) === frozen; }, [
-    ["logging from a post-deadline pre.json", () => mutantSO("tparse(S.blockAsOf) < dl)", "true)")],
-    ["the freeze removed", () => mutantSO("if (isO(week.published) && week.published.frozen === true) return false;", "")]]);
+    // review, 5 Dec: a usable build on 10 Dec, then an unusable one (stale) on 11 Dec 14:00Z, still before the 12 Dec deadline, then the freeze
+    const TBu = clone(TBp); TBu.usable = false; TBu.why = "stale";
+    const w4 = { gw: 15, deadline: dl, published: null }; S.logPublished(w4, PREp("2026-12-10T10:00:00Z"), MCb); const had = w4.published.classic.length;
+    S.logPublished(w4, { solio: { gw: 15, buildAsOf: "2026-12-11T14:00:00Z", blockAsOf: "2026-12-11T14:00:00Z", tieBreaks: TBu } }, MCb);
+    S.logPublished(w4, { solio: { gw: 15, buildAsOf: "2026-12-11T14:00:00Z", blockAsOf: "2026-12-11T14:00:00Z", tieBreaks: TBu } }, MCa);
+    // an older build never replaces a newer log, and a build in the tree with no second view empties it
+    const w5 = clone(w1); S.logPublished(w5, PREp("2026-12-10T09:00:00Z"), MCb); const older = w5.published.at === w1.published.at;
+    const w6 = clone(w1); S.logPublished(w6, { hash: "x" }, MCb);
+    const nPub = S.publishedOf(TBp, "classic").length;   // the plan and the as-is lineups are both logged (SO22)
+    return nPub >= 1 && w1.published.classic.length === nPub && w1.published.frozen === false && w2.published.classic.length === 0 && w3.published.frozen === true && JSON.stringify(w3.published) === frozen &&
+      had === nPub && w4.published.frozen === true && w4.published.classic.length === 0 && /\(stale\)/.test(w4.published.note) && older && w6.published.classic.length === 0 && /no second view/.test(w6.published.note); }, [
+    ["logging from a post-deadline pre.json", () => mutantSO("bAt < dl && !(fin(tparse(pub.at))", "true && !(fin(tparse(pub.at))")],
+    ["the freeze removed", () => mutantSO("if (isO(week.published) && week.published.frozen === true) return false;", "")],
+    ["only a usable build replaces the log", () => mutantSO("else if (TB.gw === week.gw && fin(bAt)", "else if (TB.usable === true && TB.gw === week.gw && fin(bAt)")],
+    ["a build in the tree without a second view keeps the old log", () => mutantSO('if (!TB) pub = { classic: [], draft: [], at: null, frozen: false, note: "The build in the repository carried no second view, so it printed no tie-break." };', "if (!TB) {}")]]);
 }
 
 /* ═════════ SO13 determinism and write-on-change; SO14 the stale path; SO15 the cache-bust ═════════ */
@@ -299,8 +338,38 @@ const MCTXT = fs.readFileSync(path.join(ROOT, "data", "mc_data.json"), "utf8"), 
       const one = await go(S, "2026-12-05T10:58:00Z"), two = await go(S, "2026-12-05T10:59:30Z"), three = await go(S, "2026-12-05T10:59:40Z");
       return one.a === two.a && one.b === two.b && /data\/solio\.json unchanged, data\/solio_record\.json unchanged/.test(three.x.line) && three.x.code === 0; };
     const real = await rule(SOL); let mres;
-    try { mres = await rule(mutantSO('prev.generatedAt === parsed.generatedAt && typeof prev.fetchedAt === "string" ? prev.fetchedAt : isoZ(nowMs)', "false ? prev.fetchedAt : isoZ(nowMs)")); } catch (e) { mres = "threw"; }
+    try { mres = await rule(mutantSO("same ? prev.fetchedAt : isoZ(nowMs)", "false ? prev.fetchedAt : isoZ(nowMs)")); } catch (e) { mres = "threw"; }
     ok("SO13 two offline runs on the same generation give the same bytes for both files, and a third writes nothing; mutation: fetchedAt set to now on every run is caught", real === true && mres !== true, "mutant " + mres);
+  }
+  {
+    // review, 5 Dec: the cache-busted address regenerates on every read with the same figures
+    const r = tmpRoot("regen", { "data/mc_data.json": MCTXT, "data/pre.json": PRETXT });
+    const gen = (iso, bump) => { const x = clone(FIX); x.generatedAt = iso; if (bump) x.topProjected[0].prPoints += 0.5; const f = path.join(r, "feed-" + iso.replace(/\W/g, "") + (bump ? "b" : "") + ".json"); fs.writeFileSync(f, JSON.stringify(x)); return f; };
+    const files = () => [fs.readFileSync(path.join(r, "data", "solio.json"), "utf8"), fs.readFileSync(path.join(r, "data", "solio_record.json"), "utf8")];
+    const rule = async (S) => {
+      ["solio.json", "solio_record.json"].forEach((f) => fs.rmSync(path.join(r, "data", f), { force: true }));
+      await S.run({ root: r, offline: gen("2026-12-05T10:50:00.000Z"), now: "2026-12-05T10:50:05Z", write: true }); const one = files();
+      const x2 = await S.run({ root: r, offline: gen("2026-12-05T10:55:00.000Z"), now: "2026-12-05T10:55:05Z", write: true }); const two = files();
+      const x3 = await S.run({ root: r, offline: gen("2026-12-05T10:58:00.000Z", true), now: "2026-12-05T10:58:05Z", write: true }); const three = files(), sj = JSON.parse(three[0]);
+      return one[0] === two[0] && one[1] === two[1] && /data\/solio\.json unchanged, data\/solio_record\.json unchanged/.test(x2.line) &&
+        three[0] !== two[0] && sj.generatedAt === "2026-12-05T10:58:00.000Z" && /data\/solio\.json written/.test(x3.line) && !("confirmedAt" in (JSON.parse(PRETXT).solio || {})); };
+    const real = await rule(SOL); const mres = [];
+    for (const [label, m] of [["the copy compared on generatedAt", ["function sameCopy(a, b) { const x = copySig(a); return x !== null && x === copySig(b); }", "function sameCopy(a, b) { return isO(a) && isO(b) && a.generatedAt === b.generatedAt; }"]],
+      ["every copy taken for the same", ["function sameCopy(a, b) { const x = copySig(a); return x !== null && x === copySig(b); }", "function sameCopy(a, b) { return true; }"]]]) {
+      let v; try { v = await rule(mutantSO(m[0], m[1])); } catch (e) { v = "threw " + e.message; } if (v === true) mres.push(label + ": NOT CAUGHT");
+    }
+    ok("SO13b a new generation with the same figures writes nothing (same generatedAt and fetchedAt kept); one with a changed figure is written; mutations: sameness on generatedAt, everything the same", real === true && !mres.length, mres.join(" · ") || "2 mutations caught");
+    // confirmedAt: an unchanged copy read again 7 h later is fresh for the stale test, and moves only every 6 h
+    const prev = { ok: true, generatedAt: "2026-12-11T02:00:00.000Z", confirmedAt: null };
+    const MCst = Object.assign(clone(MC), { asOf: "2026-12-11T15:00:00.000Z" }); MCst.gw = Object.assign({}, MC.gw, { next: 15 });
+    const sol = (conf) => ({ ok: true, blockHash: "h", gameweek: 15, deadlineIso: MC.gw.events.find((e) => e.id === 15).dl, generatedAt: prev.generatedAt, confirmedAt: conf });
+    const st = (S, conf) => { const MCx = clone(MCst); return S.usability(sol(conf), MCx, "h"); };
+    bites("SO13c confirmedAt: moved to a re-read only 6 h or more after the last, and the stale test reads it (an unchanged copy confirmed 6 h before our data is not stale; unconfirmed, 13 h old, it is)", (S) => {
+      const c1 = S.confirmedOf(prev, { generatedAt: "2026-12-11T07:00:00.000Z" }), c2 = S.confirmedOf(prev, { generatedAt: "2026-12-11T09:00:00.000Z" }), c3 = S.confirmedOf({ generatedAt: prev.generatedAt, confirmedAt: c2 }, { generatedAt: "2026-12-11T12:00:00.000Z" });
+      const a = st(S, "2026-12-11T09:00:00.000Z"), b = st(S, null);
+      return c1 === null && c2 === "2026-12-11T09:00:00.000Z" && c3 === c2 && a.usable === true && b.why === "stale" && b.staleH === 13; },
+      [["the stale test ignoring confirmedAt", () => mutantSO("const ref = fin(tparse(sol.confirmedAt)) && tparse(sol.confirmedAt) >= tparse(sol.generatedAt) ? sol.confirmedAt : sol.generatedAt;", "const ref = sol.generatedAt;")],
+       ["confirmedAt moved on every read", () => mutantSO(">= CONFIRM_STEP_H * 3.6e6 ? parsed.generatedAt : had", ">= 0 ? parsed.generatedAt : had")]]);
   }
   {
     const good = tmpRoot("stale", { "data/mc_data.json": MCTXT, "data/pre.json": PRETXT });
@@ -327,6 +396,29 @@ const MCTXT = fs.readFileSync(path.join(ROOT, "data", "mc_data.json"), "utf8"), 
     ok("SO14 a fetch that throws, answers 503 or answers non-JSON keeps the last good copy, marks it stale with the reason, exits 0 and says why; with no earlier copy the file and PRE.solio say ok false", real === true && !mres.length, mres.join(" · ") || "2 mutations caught");
   }
   {
+    // review, 5 Dec: a record or copy that exists but cannot be read (a merge marker) is kept byte for byte, and the stage still exits 0
+    const r = tmpRoot("corrupt", { "data/mc_data.json": MCTXT, "data/pre.json": PRETXT });
+    await SOL.run({ root: r, offline: FIXF, now: "2026-12-05T10:58:00Z", write: true });
+    const junk = "<<<<<<< HEAD\n{\n";
+    const rule = async (S) => {
+      fs.writeFileSync(path.join(r, "data", "solio_record.json"), junk);
+      const x = await S.run({ root: r, fetch: async () => { throw new Error("boom"); }, sleep: async () => {}, now: "2026-12-05T11:30:00Z", write: true });
+      const recKept = fs.readFileSync(path.join(r, "data", "solio_record.json"), "utf8") === junk && x.code === 0 && /solio_record\.json unreadable, kept as is, not written/.test(x.line);
+      const y = await S.run({ root: r, offline: FIXF, now: "2026-12-05T10:58:30Z", write: true });
+      const recKept2 = fs.readFileSync(path.join(r, "data", "solio_record.json"), "utf8") === junk && y.code === 0;
+      fs.writeFileSync(path.join(r, "data", "solio.json"), "garbage");
+      const z = await S.run({ root: r, fetch: async () => { throw new Error("boom"); }, sleep: async () => {}, now: "2026-12-05T11:31:00Z", write: true });
+      const solKept = fs.readFileSync(path.join(r, "data", "solio.json"), "utf8") === "garbage" && z.code === 0 && /data\/solio\.json unreadable, kept as is, not written/.test(z.line);
+      const v = await S.run({ root: r, offline: FIXF, now: "2026-12-05T10:58:40Z", write: true }), fresh = JSON.parse(fs.readFileSync(path.join(r, "data", "solio.json"), "utf8"));
+      return recKept && recKept2 && solKept && v.code === 0 && fresh.ok === true && fresh.gameweek === 14; };
+    const real = await rule(SOL); const mres = [];
+    for (const [label, m] of [["an unreadable record replaced by an empty one", ["recUnreadable = prevRecText !== null && !(isO(prevRec) && Array.isArray(prevRec.weeks));", "recUnreadable = false;"]],
+      ["an unreadable copy overwritten on a failed read", ["const keepSol = !parsed.ok && solUnreadable;", "const keepSol = false;"]]]) {
+      let v; try { v = await rule(mutantSO(m[0], m[1])); } catch (e) { v = "threw " + e.message; } if (v === true) mres.push(label + ": NOT CAUGHT");
+    }
+    ok("SO14b an unreadable data/solio_record.json or data/solio.json is kept byte for byte, said in the summary line, exit 0; a fresh parsed copy still replaces an unreadable copy; mutations: the empty-record fallback, the unreadable copy overwritten", real === true && !mres.length, mres.join(" · ") || "2 mutations caught");
+  }
+  {
     let seen = null; const f = async (u) => { seen = u; return { status: 200, text: async () => JSON.stringify(FIX) }; };
     const now = Date.parse("2026-12-05T10:57:15Z");
     const rule = async (S) => { seen = null; const x = await S.fetchFeed(now, { fetch: f }); return x.ok && typeof seen === "string" && seen.endsWith("?t=" + Math.floor(now / 1000)) && seen.indexOf(S.FEED_URL) === 0; };
@@ -349,8 +441,18 @@ function rest() {
     const okReal = W.hash !== PLAN.hash || S.weeklyAgrees(W, TBr, PLAN, MC, codeOf).ok;
     const c1 = clone(W); c1.classic.captain = c1.classic.vice; const c2 = clone(W); c2.classic.vice = c2.classic.captain;
     const c3 = clone(W); c3.draft.xi.def = c3.draft.xi.def.slice(1).concat([12345]);
-    return okReal && !S.weeklyAgrees(c1, TBr, PLAN, MC, codeOf).ok && !S.weeklyAgrees(c2, TBr, PLAN, MC, codeOf).ok && !S.weeklyAgrees(c3, TBr, PLAN, MC, codeOf).ok; },
-    [["the armband comparison removed", () => mutantSO("if (W.classic.captain !== A.cap || W.classic.vice !== A.vice) return", "if (false) return")]]);
+    const c4 = clone(W); c4.classic.second_view.why = "no-feed"; const c5 = clone(W); c5.draft.second_view.why = "no-feed";
+    return okReal && !S.weeklyAgrees(c1, TBr, PLAN, MC, codeOf).ok && !S.weeklyAgrees(c2, TBr, PLAN, MC, codeOf).ok && !S.weeklyAgrees(c3, TBr, PLAN, MC, codeOf).ok &&
+      !S.weeklyAgrees(c4, TBr, PLAN, MC, codeOf).ok && !S.weeklyAgrees(c5, TBr, PLAN, MC, codeOf).ok; },
+    [["the armband comparison removed", () => mutantSO("if (W.classic.captain !== A.cap || W.classic.vice !== A.vice) return", "if (false) return")],
+     ["the reason comparison removed", () => mutantSO("if (!isO(sv) || sv.why !== tw || sv.usable !== (isO(TB) && TB.usable === true)) return", "if (false) return")]]);
+  {
+    const sj = rd("data/solio.json"), snapO = { sol: Object.assign(clone(sj), { blockHash: "0000000000000000" }), why: "other-block" };
+    bites("SO16e weekly.cjs and fold give the tie-break call the copy through one helper, so a copy matched to other data reads other-block in data/weekly.js as in the app (never no-feed)", (S) => {
+      const tb = S.tieBreaks(MC, PLAN, S.solForTieBreaks(snapO), []);
+      return tb.why === "other-block" && /SOL\.tieBreaks\(MC, PLAN, SOL\.solForTieBreaks\(SNAP\)/.test(wk) && /tieBreaks\(MC, PLAN, solForTieBreaks\(snap\)/.test(fs.readFileSync(SOLF, "utf8")); },
+      [["the helper passing nothing for a copy matched to other data (the old weekly.cjs)", () => mutantSO('return snap.why === "other-block" && isO(snap.sol) ? Object.assign({}, snap.sol, { blockHash: "other:" + snap.sol.blockHash }) : snap.sol;', 'return snap.why === "other-block" ? null : snap.sol;')]]);
+  }
   // the app's own functions, extracted from src/ui.jsx as qa/certainty.cjs extracts c1Arm
   const UI = fs.readFileSync(path.join(ROOT, "src", "ui.jsx"), "utf8");
   const fnSrc = (name) => { const i = UI.indexOf("\nfunction " + name + "("); if (i < 0) return null; const j = UI.indexOf("\n}\n", i); return UI.slice(i + 1, j + 2); };
@@ -369,6 +471,26 @@ function rest() {
     [["baseClassicWeek without the Bench Boost bestXI", () => mutantSO('if (w.chip === "bboost") {\n      try {\n        const b = ME.bestXI', 'if (false) {\n      try {\n        const b = ME.bestXI')]]);
   const pmOk = (s) => /"Captain \*\*" \+ nm\(ARM\.cap\) \+ "\*\*, vice \*\*" \+ nm\(ARM\.vice\)/.test(s) && /SOL\.printedArmband\(/.test(s) && !/"Captain \*\*" \+ nm\(w\.cap\)/.test(s);
   ok("SO16d partm.cjs prints printedArmband's captain and vice; mutation: a copy with nm(w.cap) is caught", pmOk(pm) && !pmOk(pm.replace('"Captain **" + nm(ARM.cap) + "**, vice **" + nm(ARM.vice)', '"Captain **" + nm(w.cap) + "**, vice **" + nm(w.vice)')));
+
+  /* ═════════ SO22 every printed lineup is logged and counted (review, 5 Dec: the as-is tie-breaks were printed, never counted) ═════════ */
+  {
+    const S14 = SOL.parseFeed(FIX), m14 = SOL.mapRows(S14.rows, MC);
+    const TB = SOL.tieBreaks(MC, PLAN, null, LUS);
+    const plant = (g, src, ds) => { const L = TB[g].lineups.find((x) => x.source === src); if (L) L.decisions = ds; return L; };
+    const vd = (L, x) => ({ kind: "vice", outcome: "taken", ours: L.base.vice, other: x, chosen: x, stake: 0.1, place: null });
+    const LPt = TB.classic.lineups.find((x) => x.source === "plan"), LAt = TB.classic.lineups.find((x) => x.source === "asis");
+    const x1 = LPt.base.xi.find((id) => id !== LPt.base.cap && id !== LPt.base.vice);
+    LPt.final = Object.assign({}, LPt.final, { cap: 1 }); LAt.final = Object.assign({}, LAt.final, { cap: 1 });
+    plant("classic", "plan", [vd(LPt, x1)]); plant("classic", "asis", [vd(LPt, x1), Object.assign(vd(LPt, x1), { kind: "armband", ours: 5, other: 6, chosen: 6 })]);
+    TB.usable = true;
+    bites("SO22 publishedOf logs every printed lineup's decisions labelled with their sources (the as-is eleven too), the same decision on two lineups once; tieBreaks counts them so", (S) => {
+      const pub = S.publishedOf(TB, "classic"), v = pub.find((d) => d.kind === "vice"), a = pub.find((d) => d.kind === "armband");
+      const live = S.tieBreaks(MC, PLAN, null, LUS);
+      return pub.length === 2 && v && v.sources.join() === "plan,asis" && a && a.sources.join() === "asis" && S.publishedOf(TB, "draft").length === 0 &&
+        typeof live.takenBy === "object" && live.taken.classic === S.publishedOf(live, "classic").filter((d) => d.outcome === "taken").length; },
+      [["only the plan and field lineups logged", () => mutantSO("    Ls.forEach((L) => {\n      if (!isO(L) || !Array.isArray(L.decisions) || !isO(L.final)) return;", "    Ls.filter((L) => L.source === \"plan\" || L.source === \"field\").forEach((L) => {\n      if (!isO(L) || !Array.isArray(L.decisions) || !isO(L.final)) return;")],
+       ["the same decision listed once per lineup", () => mutantSO("if (seen.has(k)) {", "if (false) {")]]);
+  }
 
   /* ═════════ SO17 N3 ═════════ */
   {

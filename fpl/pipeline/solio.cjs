@@ -48,7 +48,8 @@ const FIRST_GW = 15;     // the manager's words: "starting with GW15"
 const LEVEL_CAP = 0.4;   // a single-week decision is never "level" wider than the plan's proof (~0.4 points)
 const MIN_GAP = 0.2;     // Solio's own separation needed to decide
 const DISAGREE = 1.0;    // informational "the two differ" threshold
-const STALE_H = 12;      // a copy made more than 12 h before our data is not used for tie-breaks (three missed 4-hour refreshes)
+const STALE_H = 12;      // a copy last read more than 12 h before our data is not used for tie-breaks (three missed 4-hour refreshes)
+const CONFIRM_STEP_H = 6;  // an unchanged copy's confirmedAt moves only when it is 6 h old or more: half the stale window, so the file changes at most every 6 h when nothing does
 const SCORE_MIN_N = 15;  // a gameweek counts for the Part J gate only on 15+ overlap players
 const TB_FEW = 8;        // fewer tie-breaks than this: "too few to say"
 const TIMEOUT_MS = 20000, RETRIES = 2;
@@ -148,7 +149,8 @@ function parseFeed(raw) {
     counts.distinct = rows.length;
     const cutoff = Math.min.apply(null, tp), topN = tp.length;
     let sorted = true; for (let i = 1; i < tp.length; i++) if (tp[i] > tp[i - 1] + EPS) sorted = false;
-    const boundOk = sorted && rows.every((r) => r.lists.indexOf("P") >= 0 || !(r.s > cutoff + EPS));
+    // a rejected row may have been listed above the cutoff and is unmatched in effect, so any rejection breaks the bound (review, 5 Dec)
+    const boundOk = counts.rejected === 0 && sorted && rows.every((r) => r.lists.indexOf("P") >= 0 || !(r.s > cutoff + EPS));
     return { ok: true, why: "", generatedAt: F.generatedAt, gameweek: F.gameweek, deadlineIso: F.deadlineIso, rows, counts, cutoff, topN, boundOk };
   } catch (e) { return bad("unreadable"); }
 }
@@ -199,7 +201,9 @@ function usability(sol, MC, hash) {
     if (!(next >= FIRST_GW)) return out("before-first", ex);
     if (!dl || tparse(sol.deadlineIso) !== tparse(dl)) return out("deadline-mismatch", ex);
     if (!(tparse(sol.generatedAt) < tparse(dl))) return out("after-deadline", ex);
-    if (!(ageH !== null && ageH <= STALE_H)) return out("stale", ex);
+    const ref = fin(tparse(sol.confirmedAt)) && tparse(sol.confirmedAt) >= tparse(sol.generatedAt) ? sol.confirmedAt : sol.generatedAt;
+    const staleH = fin(tparse(MC.asOf)) && fin(tparse(ref)) ? r2((tparse(MC.asOf) - tparse(ref)) / 3.6e6) : null;
+    if (!(staleH !== null && staleH <= STALE_H)) return out("stale", Object.assign({}, ex, { staleH }));
     return out("", ex);
   } catch (e) { return out("no-feed"); }
 }
@@ -439,10 +443,32 @@ function tieBreaks(MC, PLAN, sol, lineups, opts) {
         final: { xi: r.final.xi, bench: r.final.bench, gk2: r.final.gk2, cap: r.final.cap, vice: r.final.vice }, decisions: r.decisions };
       out[lu.game].lineups.push(L);
     });
-    const cnt = (g, src) => { const L = out[g].lineups.find((x) => x.source === src); return L ? L.decisions.filter((d) => d.outcome === "taken").length : 0; };
-    out.taken = { classic: cnt("classic", "plan"), draft: cnt("draft", "field") };
+    /* every lineup a game prints counts (the plan and the as-is eleven in Classic, the as-is and the field eleven in Draft); the same
+       decision on two lineups counts once (review, 5 Dec: the as-is tie-breaks were printed but never counted or logged) */
+    out.taken = { classic: publishedOf(out, "classic").filter((d) => d.outcome === "taken").length, draft: publishedOf(out, "draft").filter((d) => d.outcome === "taken").length };
+    out.takenBy = {};
+    ["classic", "draft"].forEach((g) => { out.takenBy[g] = {}; out[g].lineups.forEach((L) => { out.takenBy[g][L.source] = L.decisions.filter((d) => d.outcome === "taken").length; }); });
     return out;
   } catch (e) { return out; }
+}
+/* The decisions a build publishes for one game: every taken or agreeing decision on every lineup it prints, labelled with the lineups
+   (sources) it was printed on; the same decision in the same context (captain, and the eleven for a bench call) is listed once. */
+function publishedOf(TB, g) {
+  const out = [], seen = new Map();
+  try {
+    const Ls = isO(TB) && isO(TB[g]) && Array.isArray(TB[g].lineups) ? TB[g].lineups : [];
+    Ls.forEach((L) => {
+      if (!isO(L) || !Array.isArray(L.decisions) || !isO(L.final)) return;
+      L.decisions.filter((d) => isO(d) && (d.outcome === "taken" || d.outcome === "agrees")).forEach((d) => {
+        const e = Object.assign({ kind: d.kind, outcome: d.outcome, ours: d.ours, other: d.other, chosen: d.chosen, stake: d.stake, place: d.place, cap: L.final.cap },
+          d.kind === "bench" ? { xi: L.final.xi } : {});
+        const k = JSON.stringify(e);
+        if (seen.has(k)) { const y = seen.get(k); if (y.sources.indexOf(L.source) < 0) y.sources.push(L.source); return; }
+        const x = Object.assign({ sources: [String(L.source)] }, e); seen.set(k, x); out.push(x);
+      });
+    });
+  } catch (e) { /* the neutral list */ }
+  return out;
 }
 function findLineup(TB, game, src, gw, chip, ids) {
   try {
@@ -485,6 +511,8 @@ function weeklyAgrees(W, TB, PLAN, MC, codeOf) {
     const A = printedArmband(TB, PLAN, MC), nm = (id) => { try { return MC.players.find((p) => p.id === id).n; } catch (e) { return "#" + id; } };
     if (!isO(W) || !isO(W.classic)) return { ok: false, why: "no Classic block" };
     if (W.classic.captain !== A.cap || W.classic.vice !== A.vice) return { ok: false, why: "captain " + nm(W.classic.captain) + ", vice " + nm(W.classic.vice) + " (the tie-break result is " + nm(A.cap) + ", " + nm(A.vice) + ")" };
+    const tw = isO(TB) ? TB.why : "no-feed";
+    for (const g of ["classic", "draft"]) { const sv = isO(W[g]) ? W[g].second_view : null; if (!isO(sv) || sv.why !== tw || sv.usable !== (isO(TB) && TB.usable === true)) return { ok: false, why: "a " + g + " second view whose reason is " + (isO(sv) ? JSON.stringify(sv.why) : "missing") + " (the tie-break call says " + JSON.stringify(tw) + ")" }; }
     const F = draftFinal(TB, isO(MC) && isO(MC.gw) ? MC.gw.next : null);
     if (F && isO(W.draft) && isO(W.draft.xi)) {
       const ME = freshME(MC); if (!ME) return { ok: true, why: "" };
@@ -496,6 +524,11 @@ function weeklyAgrees(W, TB, PLAN, MC, codeOf) {
     }
     return { ok: true, why: "" };
   } catch (e) { return { ok: false, why: "a block that could not be compared" }; }
+}
+/* The copy the one tie-break call is given (weekly.cjs and fold alike, review 5 Dec): a copy matched to other data is passed with a
+   hash that cannot match, so usability names it other-block in both places. */
+function solForTieBreaks(snap) {
+  try { if (!isO(snap)) return null; return snap.why === "other-block" && isO(snap.sol) ? Object.assign({}, snap.sol, { blockHash: "other:" + snap.sol.blockHash }) : snap.sol; } catch (e) { return null; }
 }
 /* A short item for the Part M and weekly lines ("Rogers starts for Konsa", "vice Hill for Silva") */
 function shortItem(d, nm) {
@@ -579,7 +612,7 @@ function scoreWeek(week, MC) {
 /* Part J through the one door (src/engine.js promotionGate, E-086). Stricter than the tournament's own use on purpose: the wins
    are counted before the trailing two weeks, so three leads and then a two-week hold-out means five scored weeks at least. */
 function verdict(weeks, promotionGate) {
-  const out = { scored: 0, countable: 0, leads: 0, winsBeforeHoldout: 0, holdout: 0, promotable: false, reasons: [] };
+  const out = { scored: 0, countable: 0, leads: 0, winsBeforeHoldout: 0, lossesBeforeHoldout: 0, holdout: 0, promotable: false, reasons: [] };
   try {
     const W = (Array.isArray(weeks) ? weeks : []).filter((w) => isO(w) && isO(w.result)).sort((a, b) => a.gw - b.gw);
     out.scored = W.length;
@@ -587,13 +620,42 @@ function verdict(weeks, promotionGate) {
     out.countable = C.length; out.leads = C.filter((l) => l === "solio").length;
     let h = 0; for (let i = C.length - 1; i >= 0 && C[i] === "solio"; i--) h++;
     out.holdout = h; out.winsBeforeHoldout = C.slice(0, Math.max(0, C.length - 2)).filter((l) => l === "solio").length;
+    out.lossesBeforeHoldout = C.slice(0, Math.max(0, C.length - 2)).filter((l) => l === "ours").length;
     const gate = typeof promotionGate === "function" ? promotionGate({ transitions: C.length, wins: out.winsBeforeHoldout, holdout: h, challenger: SOURCE, incumbent: "our engine (E1)" }) : null;
-    out.promotable = !!(gate && gate.promotable); out.reasons = gate && Array.isArray(gate.reasons) ? gate.reasons.slice() : [];
+    out.reasons = gate && Array.isArray(gate.reasons) ? gate.reasons.slice() : [];
+    /* "beats our model for 3 gameweeks": the three leads must also outnumber its losses before the hold-out (review, 5 Dec: five leads
+       in twelve weeks passed the gate alone), so a challenger that lost most of the record never clears it */
+    const majority = out.winsBeforeHoldout > out.lossesBeforeHoldout;
+    if (gate && gate.promotable && !majority) out.reasons.push(SOURCE + " led " + out.winsBeforeHoldout + " and trailed " + out.lossesBeforeHoldout + " of the weeks before the hold-out; its leads must outnumber its losses there.");
+    out.promotable = !!(gate && gate.promotable) && majority;
     return out;
   } catch (e) { return out; }
 }
 
 /* ───────────────────────── the record ───────────────────────── */
+function med(d) { const a = d.slice().sort((x, y) => x - y), n = a.length; return n % 2 ? a[(n - 1) / 2] : (a[n / 2 - 1] + a[n / 2]) / 2; }
+/* What makes two copies the same copy: Solio Analytics' own content (the gameweek, the deadline, every row, the cutoff, the bound and
+   the parse counts), never its generation time. The cache-busted address regenerates on every read with the same figures (5 Dec). */
+function copySig(x) {
+  try {
+    if (!isO(x) || !Array.isArray(x.rows)) return null;
+    const rows = x.rows.filter(isO).map((r) => [String(r.name), String(r.team), String(r.pos), fin(r.s) ? r3(r.s) : null, Number.isInteger(r.price) ? r.price : null, String(r.lists)])
+      .sort((a, b) => (a.join("|") < b.join("|") ? -1 : a.join("|") > b.join("|") ? 1 : 0));
+    const c = isO(x.counts) ? x.counts : {};
+    return JSON.stringify({ gw: x.gameweek, dl: tparse(x.deadlineIso), cutoff: fin(x.cutoff) ? r3(x.cutoff) : null, topN: x.topN, boundOk: x.boundOk === true,
+      counts: [c.rows, c.distinct, c.rejected, c.conflicts, Array.isArray(c.missingLists) ? c.missingLists.join(",") : ""], rows });
+  } catch (e) { return null; }
+}
+function sigOf(x) { const k = copySig(x); return k === null ? null : require("crypto").createHash("sha1").update(k).digest("hex").slice(0, 12); }
+function sameCopy(a, b) { const x = copySig(a); return x !== null && x === copySig(b); }
+/* An unchanged copy keeps its generatedAt and fetchedAt; only confirmedAt (data/solio.json alone, never PRE or the record) moves, and only
+   once it is CONFIRM_STEP_H old, so the stale test still sees a fresh read and the file changes at most every 6 hours. */
+function confirmedOf(prev, parsed) {
+  try {
+    const had = isO(prev) && fin(tparse(prev.confirmedAt)) ? prev.confirmedAt : null, base = had || (isO(prev) ? prev.generatedAt : null);
+    return isO(parsed) && fin(tparse(parsed.generatedAt)) && fin(tparse(base)) && tparse(parsed.generatedAt) - tparse(base) >= CONFIRM_STEP_H * 3.6e6 ? parsed.generatedAt : had;
+  } catch (e) { return null; }
+}
 function emptyRecord() {
   return { schema: 1, source: SOURCE, rule: RULE, weeks: [], verdict: verdict([], null), tbTotals: { classic: tbZero(), draft: tbZero() } };
 }
@@ -614,13 +676,16 @@ function logPublished(week, PRE, MC) {
     if (isO(week.published) && week.published.frozen === true) return false;
     const dl = tparse(week.deadline);
     const frozenNow = isO(MC) && (tparse(MC.asOf) >= dl || (isO(MC.gw) && MC.gw.next > week.gw));
-    const S = isO(PRE) && isO(PRE.solio) ? PRE.solio : null;
+    const S = isO(PRE) && isO(PRE.solio) ? PRE.solio : null, TB = S && isO(S.tieBreaks) ? S.tieBreaks : null;
     let pub = isO(week.published) ? week.published : { classic: [], draft: [], at: null, frozen: false, note: "" };
-    if (S && S.gw === week.gw && isO(S.tieBreaks) && S.tieBreaks.usable === true && fin(tparse(S.blockAsOf)) && tparse(S.blockAsOf) < dl) {
-      const pick = (g, src) => { const L = (S.tieBreaks[g] && Array.isArray(S.tieBreaks[g].lineups) ? S.tieBreaks[g].lineups : []).find((x) => isO(x) && x.source === src); if (!L) return [];
-        return L.decisions.filter((d) => d.outcome === "taken" || d.outcome === "agrees").map((d) => Object.assign({ kind: d.kind, outcome: d.outcome, ours: d.ours, other: d.other, chosen: d.chosen, stake: d.stake, place: d.place, cap: L.final.cap },
-          d.kind === "bench" ? { xi: L.final.xi } : {})); };
-      pub = { classic: pick("classic", "plan"), draft: pick("draft", "field"), at: S.blockAsOf, frozen: false, note: "" };
+    /* review, 5 Dec: the log is what the LAST build before the deadline printed. A build for this gameweek made before the deadline (and
+       not older than the one logged) always replaces it: its taken and agreeing decisions when it was usable, an empty log with its reason
+       when not. A build in the tree with no second view at all printed no tie-break, so the log is emptied and says so. */
+    const atOf = S ? (typeof S.buildAsOf === "string" ? S.buildAsOf : S.blockAsOf) : null, bAt = tparse(atOf);
+    if (!TB) pub = { classic: [], draft: [], at: null, frozen: false, note: "The build in the repository carried no second view, so it printed no tie-break." };
+    else if (TB.gw === week.gw && fin(bAt) && bAt < dl && !(fin(tparse(pub.at)) && bAt < tparse(pub.at))) {
+      pub = TB.usable === true ? { classic: publishedOf(TB, "classic"), draft: publishedOf(TB, "draft"), at: atOf, frozen: false, note: "" }
+        : { classic: [], draft: [], at: atOf, frozen: false, note: "The last build before the deadline took no tie-break (" + (typeof TB.why === "string" && TB.why ? TB.why : "not usable") + ")." };
     }
     if (frozenNow) pub = Object.assign({}, pub, { frozen: true });
     if (JSON.stringify(pub) === JSON.stringify(week.published)) return false;
@@ -633,26 +698,44 @@ function updateRecord(record, sol, MC, PRE, opts) {
     const R = isO(record) && Array.isArray(record.weeks) ? JSON.parse(JSON.stringify(record)) : emptyRecord();
     R.schema = 1; R.source = SOURCE; R.rule = RULE;
     const before = JSON.stringify(R);
+    // the first record kept jitter as the last pair only ({n, medianAbs}); it is carried into the running summary once
+    R.weeks.forEach((w) => { const j = isO(w) && isO(w.solio) ? w.solio.jitter : null;
+      if (isO(j) && !Array.isArray(j.medians)) w.solio.jitter = fin(j.medianAbs) ? { replacements: fin(w.solio.replaced) ? w.solio.replaced : 1, medians: [j.medianAbs], median: j.medianAbs, max: j.medianAbs, lastN: fin(j.n) ? j.n : 0 } : null; });
     const ME = freshME(MC);
     if (isO(sol) && sol.ok !== false && fin(sol.gameweek)) {
       const g = sol.gameweek, dl = deadlineOf(MC, g) || sol.deadlineIso, dlMs = tparse(dl);
       let w = R.weeks.find((x) => x.gw === g);
       const gen = tparse(sol.generatedAt);
-      if (!(gen < dlMs)) { if (w && isO(w.solio)) { w.solio.postDeadlineSkipped = (w.solio.postDeadlineSkipped || 0) + 1; notes.push("a GW" + g + " copy made after its deadline was not recorded"); } }
+      if (!(gen < dlMs)) {
+        if (w && isO(w.solio)) {
+          // counted once per distinct copy, never once per run (review, 5 Dec: the same input twice gave different bytes)
+          const k = sigOf(sol) || "gen:" + String(sol.generatedAt);
+          if (w.solio.lastSkippedSig !== k) { w.solio.postDeadlineSkipped = (w.solio.postDeadlineSkipped || 0) + 1; w.solio.lastSkippedSig = k; }
+          notes.push("a GW" + g + " copy made after its deadline was not recorded");
+        }
+      }
       else {
         if (!w) { w = { gw: g, deadline: dl, solio: null, ours: null, oursWhy: "", published: null, result: null }; R.weeks.push(w); R.weeks.sort((a, b) => a.gw - b.gw); }
-        if (!isO(w.solio) || gen > tparse(w.solio.generatedAt)) {
-          const s = {}, lists = {};
-          (sol.players || []).slice().sort((a, b) => a.id - b.id).forEach((p) => { s[p.id] = p.s; lists[p.id] = p.lists; });
-          let jitter = null, replaced = 0, skipped = 0;
+        const s = {}, lists = {};
+        (sol.players || []).slice().sort((a, b) => a.id - b.id).forEach((p) => { s[p.id] = p.s; lists[p.id] = p.lists; });
+        // a later copy with the same figures is the same copy: it never replaces (review, 5 Dec: every read regenerates)
+        const same = isO(w.solio) && JSON.stringify(w.solio.s) === JSON.stringify(s) && JSON.stringify(w.solio.lists) === JSON.stringify(lists) &&
+          w.solio.cutoff === sol.cutoff && w.solio.topN === sol.topN && w.solio.boundOk === sol.boundOk;
+        if (!isO(w.solio) || (gen > tparse(w.solio.generatedAt) && !same)) {
+          let jitter = null, replaced = 0, skipped = 0, lastSig;
           if (isO(w.solio)) {
-            replaced = (w.solio.replaced || 0) + 1; skipped = w.solio.postDeadlineSkipped || 0;
+            replaced = (w.solio.replaced || 0) + 1; skipped = w.solio.postDeadlineSkipped || 0; lastSig = w.solio.lastSkippedSig;
             const common = Object.keys(s).filter((k) => fin(w.solio.s[k])), d = common.map((k) => Math.abs(s[k] - w.solio.s[k])).sort((a, b) => a - b);
-            jitter = d.length ? { n: d.length, medianAbs: r3(d.length % 2 ? d[(d.length - 1) / 2] : (d[d.length / 2 - 1] + d[d.length / 2]) / 2) } : { n: 0, medianAbs: null };
+            /* every replacement's median move is kept (count, median and largest), so the record can test MIN_GAP; a replacement is a later
+               copy whose figures changed as we read them, not every refresh Solio Analytics makes */
+            const J0 = isO(w.solio.jitter) && Array.isArray(w.solio.jitter.medians) ? w.solio.jitter.medians.filter(fin) : [];
+            const meds = d.length ? J0.concat([r3(med(d))]).sort((a, b) => a - b) : J0.slice();
+            jitter = { replacements: replaced, medians: meds, median: meds.length ? r3(med(meds)) : null, max: meds.length ? meds[meds.length - 1] : null, lastN: d.length };
           }
           w.solio = { generatedAt: sol.generatedAt, fetchedAt: sol.fetchedAt, hoursBefore: r2((dlMs - gen) / 3.6e6), cutoff: sol.cutoff, topN: sol.topN, boundOk: sol.boundOk,
             counts: { distinct: sol.counts.distinct, matched: sol.counts.matched, unmatched: sol.counts.unmatched, ambiguous: sol.counts.ambiguous },
             s, lists, replaced, jitter, postDeadlineSkipped: skipped };
+          if (lastSig !== undefined) w.solio.lastSkippedSig = lastSig;
           w.deadline = dl;
         }
       }
@@ -693,7 +776,7 @@ function loadRecord(root) { const R = readJsonSafe(path.join(rootOf(root), "data
 function snapshotOf(parsed, mapped, fetchedAt, hash, asOf) {
   const rows = parsed.rows.map((r) => ({ name: r.name, team: r.team, pos: r.pos, s: r3(r.s), price: r.price, lists: r.lists }))
     .sort((a, b) => b.s - a.s || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0) || (a.team < b.team ? -1 : a.team > b.team ? 1 : 0));
-  return { schema: 1, source: SOURCE, ok: true, fetchedAt, generatedAt: parsed.generatedAt, gameweek: parsed.gameweek, deadlineIso: parsed.deadlineIso,
+  return { schema: 1, source: SOURCE, ok: true, fetchedAt, generatedAt: parsed.generatedAt, confirmedAt: null, gameweek: parsed.gameweek, deadlineIso: parsed.deadlineIso,
     blockHash: hash, blockAsOf: asOf,
     counts: Object.assign({}, parsed.counts, mapped.counts),
     cutoff: r3(parsed.cutoff), topN: parsed.topN, boundOk: parsed.boundOk, rows, players: mapped.players, unmatched: mapped.unmatched, unknownKeys: mapped.unknownKeys, stale: null };
@@ -709,20 +792,20 @@ function fold(o) {
     const MC = o.MC, PLAN = o.PLAN, hash = o.hash, root = o.root;
     const snap = loadSnapshot(root, hash), sol = snap.sol;
     const lineups = lineupsToDecide(MC, PLAN, o.STATE, o.sheet);
-    const TB = tieBreaks(MC, PLAN, snap.why === "other-block" ? Object.assign({}, sol, { blockHash: "other:" + (sol && sol.blockHash) }) : sol, lineups, o.opts);
+    const TB = tieBreaks(MC, PLAN, solForTieBreaks(snap), lineups, o.opts);
     const R = loadRecord(root);
     const record = { weeks: R.weeks.map((w) => ({ gw: w.gw, generatedAt: isO(w.solio) ? w.solio.generatedAt : null, hoursBefore: isO(w.solio) ? w.solio.hoursBefore : null,
       n: isO(w.result) && isO(w.result.solio) ? w.result.solio.n : 0, solio: isO(w.result) ? w.result.solio : null, ours: isO(w.result) ? w.result.ours : null,
       lead: isO(w.result) ? w.result.lead : null, scored: isO(w.result), oursWhy: w.oursWhy || "" })), verdict: R.verdict, tbTotals: R.tbTotals };
     const U = usability(snap.why === "other-block" ? null : sol, MC, hash);
     const LC = levelFor(PLAN, "classic", o.opts);
-    const out = Object.assign({}, base, { tieBreaks: TB, record, level: LC.level, tol: LC.tol, levelFrom: LC.from, levelDraft: LEVEL_CAP, minGap: MIN_GAP, disagree: DISAGREE, firstGw: FIRST_GW, tbFew: TB_FEW });
+    const out = Object.assign({}, base, { buildAsOf: isO(MC) && typeof MC.asOf === "string" ? MC.asOf : null, tieBreaks: TB, record, level: LC.level, tol: LC.tol, levelFrom: LC.from, levelDraft: LEVEL_CAP, minGap: MIN_GAP, disagree: DISAGREE, firstGw: FIRST_GW, tbFew: TB_FEW });
     if (!isO(sol)) return Object.assign(out, { ok: false, why: "no copy", usable: false, unusable: "no-feed" });
     if (snap.why === "other-block") return Object.assign(out, { ok: false, why: "mapped on other data (" + sol.blockHash + ")", usable: false, unusable: "other-block" });
     if (sol.ok === false) return Object.assign(out, { ok: false, why: "no copy" + (isO(sol.stale) ? " (" + sol.stale.why + ")" : ""), usable: false, unusable: "no-feed", stale: sol.stale || null });
     const players = {}; (sol.players || []).forEach((p) => { players[p.id] = { s: p.s, lists: p.lists }; });
     return Object.assign(out, { ok: true, why: "", gw: sol.gameweek, generatedAt: sol.generatedAt, fetchedAt: sol.fetchedAt, deadlineIso: sol.deadlineIso, blockAsOf: sol.blockAsOf, stale: sol.stale || null,
-      usable: TB.usable, unusable: TB.usable ? "" : TB.why, ageH: U.ageH, counts: sol.counts, cutoff: sol.cutoff, topN: sol.topN, boundOk: sol.boundOk, unknownKeys: sol.unknownKeys || [], players });
+      usable: TB.usable, unusable: TB.usable ? "" : TB.why, ageH: U.ageH, staleH: TB.why === "stale" && fin(U.staleH) ? U.staleH : null, counts: sol.counts, cutoff: sol.cutoff, topN: sol.topN, boundOk: sol.boundOk, unknownKeys: sol.unknownKeys || [], players });
   } catch (e) { return Object.assign(base, { why: "failed: " + String(e && e.message || e) }); }
 }
 
@@ -753,7 +836,9 @@ async function run(opts) {
     const hash = require("./export.js").buildInput(MC, ME).hash;
     const solFile = path.join(root, "data", "solio.json"), recFile = path.join(root, "data", "solio_record.json");
     const prev = readJsonSafe(solFile), prevText = fs.existsSync(solFile) ? fs.readFileSync(solFile, "utf8") : null;
-    const prevRecText = fs.existsSync(recFile) ? fs.readFileSync(recFile, "utf8") : null;
+    const prevRecText = fs.existsSync(recFile) ? fs.readFileSync(recFile, "utf8") : null, prevRec = readJsonSafe(recFile);
+    /* review, 5 Dec: a file that exists but cannot be read is kept byte for byte (a merge marker, a cut write), never taken for "none" */
+    const solUnreadable = prevText !== null && !isO(prev), recUnreadable = prevRecText !== null && !(isO(prevRec) && Array.isArray(prevRec.weeks));
     const PRE = readJsonSafe(path.join(root, "data", "pre.json"));
     let raw;
     if (opts.seed) raw = { ok: true, raw: fs.readFileSync(opts.seed, "utf8") };
@@ -762,8 +847,10 @@ async function run(opts) {
     let sol, line;
     if (parsed.ok) {
       const mapped = mapRows(parsed.rows, MC);
-      const fetchedAt = opts.seed && opts.fetchedAt ? opts.fetchedAt : (isO(prev) && prev.ok !== false && prev.generatedAt === parsed.generatedAt && typeof prev.fetchedAt === "string" ? prev.fetchedAt : isoZ(nowMs));
+      const same = isO(prev) && prev.ok !== false && typeof prev.fetchedAt === "string" && typeof prev.generatedAt === "string" && sameCopy(prev, parsed);
+      const fetchedAt = opts.seed && opts.fetchedAt ? opts.fetchedAt : same ? prev.fetchedAt : isoZ(nowMs);
       sol = snapshotOf(parsed, mapped, fetchedAt, hash, MC.asOf);
+      if (same) { sol.generatedAt = prev.generatedAt; sol.confirmedAt = confirmedOf(prev, parsed); }
     } else if (isO(prev) && prev.ok !== false && Array.isArray(prev.rows)) {
       sol = JSON.parse(JSON.stringify(prev));
       if (sol.blockHash !== hash) { const mp = mapRows(sol.rows, MC); sol.players = mp.players; sol.unmatched = mp.unmatched; sol.unknownKeys = mp.unknownKeys; Object.assign(sol.counts, mp.counts); sol.blockHash = hash; sol.blockAsOf = MC.asOf; }
@@ -771,18 +858,21 @@ async function run(opts) {
     } else {
       sol = { schema: 1, source: SOURCE, ok: false, stale: { why: parsed.why, at: isO(prev) && isO(prev.stale) && typeof prev.stale.at === "string" ? prev.stale.at : isoZ(nowMs) } };
     }
-    const RU = updateRecord(readJsonSafe(recFile) || emptyRecord(), sol.ok === false ? null : sol, MC, PRE, { hash });
-    const solText = jtext(sol), recText = jtext(RU.record);
-    const solChanged = solText !== prevText, recChanged = recText !== prevRecText;
+    const keepSol = !parsed.ok && solUnreadable;   // nothing fresh to replace an unreadable last copy with: it stays as it is
+    const RU = recUnreadable ? { record: null, notes: ["data/solio_record.json could not be read; kept as it is, not written"] } : updateRecord(isO(prevRec) ? prevRec : emptyRecord(), sol.ok === false ? null : sol, MC, PRE, { hash });
+    const solText = jtext(sol), recText = RU.record ? jtext(RU.record) : prevRecText;
+    const solChanged = !keepSol && solText !== prevText, recChanged = !recUnreadable && recText !== prevRecText;
     if (opts.write) { if (solChanged) writeAtomic(solFile, solText); if (recChanged) writeAtomic(recFile, recText); }
-    const U = usability(sol, MC, hash), scored = RU.record.weeks.filter((w) => isO(w.result)).length;
+    const U = usability(sol, MC, hash), scored = RU.record ? RU.record.weeks.filter((w) => isO(w.result)).length : 0;
     const wr = (ch, f) => f + (opts.write ? (ch ? " written" : " unchanged") : (ch ? " would change (dry run)" : " unchanged"));
-    const tail = " · record " + RU.record.weeks.length + " week" + (RU.record.weeks.length === 1 ? "" : "s") + ", " + scored + " scored · " + wr(solChanged, "data/solio.json") + ", " + wr(recChanged, "data/solio_record.json");
+    const tail = (RU.record ? " · record " + RU.record.weeks.length + " week" + (RU.record.weeks.length === 1 ? "" : "s") + ", " + scored + " scored" : "") + " · " +
+      (keepSol ? "data/solio.json unreadable, kept as is, not written" : wr(solChanged, "data/solio.json")) + ", " +
+      (recUnreadable ? "data/solio_record.json unreadable, kept as is, not written" : wr(recChanged, "data/solio_record.json"));
     if (parsed.ok) {
       const why = U.usable ? "usable" : "not usable (" + U.why + (U.why === "other-gw" ? ": the copy is for GW" + sol.gameweek + ", the block's next gameweek is GW" + MC.gw.next + "; no tie-break" : U.why === "before-first" ? ": tie-breaks start with GW" + FIRST_GW : "") + ")";
       line = "solio: GW" + sol.gameweek + " copy made " + sol.generatedAt.replace(/\.\d+Z$/, "Z") + " · " + sol.counts.matched + " matched, " + sol.counts.unmatched + " not found, " + sol.counts.ambiguous + " ambiguous · cutoff " + sol.cutoff.toFixed(2) + " · " + why + tail;
     } else if (sol.ok !== false) line = "solio: feed not read (" + parsed.why + ") · kept the last good copy (GW" + sol.gameweek + ", made " + String(sol.generatedAt).replace(/\.\d+Z$/, "Z") + "), marked stale" + tail + " · exit 0";
-    else line = "solio: feed not read (" + parsed.why + ") · no earlier copy, nothing to use" + tail + " · exit 0";
+    else line = "solio: feed not read (" + parsed.why + ") · " + (keepSol ? "the last copy could not be read either, nothing to use" : "no earlier copy, nothing to use") + tail + " · exit 0";
     return { code: 0, line, sol, record: RU.record, notes: RU.notes, usable: U };
   } catch (e) { return { code: 1, line: "solio: internal error: " + String(e && e.stack || e).split("\n").slice(0, 2).join(" | ") }; }
 }
@@ -790,7 +880,8 @@ async function run(opts) {
 module.exports = { FEED_URL, SOURCE, UA, LISTS, TEAM_LISTS, POS, FIRST_GW, LEVEL_CAP, MIN_GAP, DISAGREE, STALE_H, SCORE_MIN_N, TB_FEW, TIMEOUT_MS, RETRIES, RULE,
   feedUrl, fetchFeed, parseFeed, mapRows, usability, levelFor, fifteenOf, baseClassicWeek, baseFromFifteen, draftFieldRoster, lineupsToDecide, solioKey, solioPick,
   legalXi, decideLineup, tieBreaks, findLineup, lineupFor, printedArmband, weeklyAgrees, shortItem, spearman, pointStats, actualPoints, scoreWeek, verdict,
-  logPublished, updateRecord, loadSnapshot, loadRecord, emptyRecord, fold, run, parseArgs, freshME, deadlineOf };
+  logPublished, updateRecord, loadSnapshot, loadRecord, emptyRecord, fold, run, parseArgs, freshME, deadlineOf, CONFIRM_STEP_H, publishedOf, solForTieBreaks,
+  copySig, sameCopy, confirmedOf };
 
 if (require.main === module) {
   const o = parseArgs(process.argv.slice(2));

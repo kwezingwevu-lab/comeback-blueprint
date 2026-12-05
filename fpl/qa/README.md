@@ -98,4 +98,6 @@ Output (CONTRACT §8): `PASS name` / `FAIL name — detail`, then `SUITE <name> 
 `node qa/solio.cjs` — the second view (pipeline/solio.cjs): the parser total on junk, matching by exact name, club and position,
 the cutoff rule, the level and every decision kind, the usability guards (GW15 first), the record never overwritten after a
 deadline, the scoring on hand numbers, the Part J verdict, determinism, the stale path, the cache-bust, one function for every
-consumer, N3, copy safety and certainty. Each rule carries a mutation that must go red. About 30 s; no network.
+consumer, N3, copy safety and certainty; since the review of 5 Dec also the same copy at a new generation time (nothing rewritten),
+confirmedAt and the stale test, unreadable files kept byte for byte, a rejected row breaking the bound, every printed lineup
+logged once, and the verdict's leads-outnumber-losses rule. Each rule carries a mutation that must go red. About 60 s; no network.

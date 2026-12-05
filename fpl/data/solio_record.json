@@ -370,8 +370,13 @@
     },
     "replaced": 1,
     "jitter": {
-     "n": 57,
-     "medianAbs": 0.014
+     "replacements": 1,
+     "medians": [
+      0.014
+     ],
+     "median": 0.014,
+     "max": 0.014,
+     "lastN": 57
     },
     "postDeadlineSkipped": 0
    },
@@ -392,6 +397,7 @@
   "countable": 0,
   "leads": 0,
   "winsBeforeHoldout": 0,
+  "lossesBeforeHoldout": 0,
   "holdout": 0,
   "promotable": false,
   "reasons": [

@@ -5652,7 +5652,12 @@ console.log("--- E-229 · calibrated chances lead; drawn figures are named ---")
     // SOL2
     const ps = plan(MCP_SOLIO, { "plan-solio": true }), items = ps.ok ? allTxt(ps.html, "plan-solio-tb-item") : [];
     const takenD = LP.decisions.filter(function (d) { return d.outcome === "taken"; });
-    const sol2 = function (lines) {
+    // the as-is eleven's lines follow the plan's, each led "As is: " (review, 5 Dec: the as-is tie-breaks are printed in Classic too)
+    const asisC = SOLIO_FIX.TB.classic.lineups.filter(function (x) { return x.source === "asis" && x.fifteen.join() !== LP.fifteen.join(); })[0];
+    const asisTaken = asisC ? asisC.decisions.filter(function (d) { return d.outcome === "taken"; }).length : 0;
+    const sol2 = function (all) {
+      const lines = all.filter(function (t) { return t.indexOf("As is: ") !== 0; }), asl = all.filter(function (t) { return t.indexOf("As is: ") === 0; });
+      if (asl.filter(function (t) { return /Gives up at most/.test(t); }).length !== asisTaken) return "as-is taken lines " + asl.length + " of " + asisTaken;
       const tl = lines.filter(function (t) { return /Gives up at most/.test(t); });
       if (tl.length !== takenD.length || !takenD.length) return "taken lines " + tl.length + " of " + takenD.length;
       const bad = takenD.filter(function (d, i) { const t = tl[i], A = nm(d.ours), B = nm(d.other);
@@ -5728,6 +5733,45 @@ console.log("--- E-229 · calibrated chances lead; drawn figures are named ---")
     const fp = function (t) { return t === "Second view (Solio Analytics) Classic" || t === "Second view (Solio Analytics) Draft"; };
     assert("SOL8-closed-the-two-sections-add-only-their-header-words-to-first-paint", fp(secText(pc, "plan-solio")) && fp(secText(dc, "df-solio")), "«" + secText(pc, "plan-solio") + "» «" + secText(dc, "df-solio") + "»");
     assert("SOL8-mutation-panel-text-leaking-into-first-paint-is-caught", !fp(secText(pc, "plan-solio") + " The rule"), "");
+    /* The review of 5 Dec. A copy of the app with one anchor replaced, evaluated beside the real one, for the code mutations below. */
+    const mutApp = function (pairs) { let src = SRC; pairs.forEach(function (p) { if (src.split(p[0]).length !== 2) throw new Error("mutation anchor not found once: " + p[0].slice(0, 60)); src = src.replace(p[0], function () { return p[1]; }); });
+      const code = esbuild.transformSync(src + EPILOGUE, { loader: "jsx", jsx: "transform", format: "cjs", target: "node22" }).code, M = { exports: {} };
+      new Function("require", "module", "exports", code)(appRequire, M, M.exports); return M.exports.__FNS__; };
+    const mutV = function (pairs) { try { return mutApp(pairs).solioView; } catch (e) { return function () { return { threw: e.message }; }; } };
+    // SOL9: a copy for another gameweek is never set beside ours (the table, the captain line, the differences, the free agents)
+    const g0 = MCP_SOLIO.MC.gw.next, TBo = Object.assign({}, SOLIO_FIX.TB, { usable: false, why: "other-gw" });
+    const Sother = Object.assign({}, S, { gw: g0 + 1, usable: false, unusable: "other-gw", tieBreaks: TBo });
+    const mcO = Object.assign({}, MCP_SOLIO, { PRE: Object.assign({}, MCP_SOLIO.PRE, { solio: Sother }), PLAN: F("c1PlanArmbands")(MCB.PLAN, MCP.E) });
+    const sol9 = function (Vf) { const c = Vf(mcO, "classic"), d = Vf(mcO, "draft");
+      return !!c && !!d && !c.threw && c.ok === true && c.xi.length === 0 && c.cap === "" && c.diffHead === "" && c.diffs.length === 0 && d.xi.length === 0 && d.fa.length === 0 && d.faText === "" &&
+        new RegExp("copy is for GW" + (g0 + 1) + ", and the coming gameweek is GW" + g0 + ".*not set beside").test(c.why) && c.record.length > 0 && /^Verdict:/.test(c.verdict) && c.limits.length > 3; };
+    const po9 = plan(mcO, { "plan-solio": true }), do9 = draft(mcO, { "df-solio": true });
+    const absent = function (r, ids) { return r.ok && ids.every(function (id) { return r.html.indexOf('data-testid="' + id + '"') < 0; }) && r.html.indexOf('data-testid="' + (ids[0].indexOf("df-") === 0 ? "df-solio-why" : "plan-solio-why") + '"') >= 0; };
+    const cmpOn = SOLIO_FIX.TB && V(MCP_SOLIO, "classic").xi.length > 0;
+    assert("SOL9-a-copy-for-another-gameweek-sets-no-table-captain-line-differences-or-free-agents-beside-ours-and-keeps-the-reason-record-verdict-and-limits",
+      cmpOn && sol9(V) && absent(po9, ["plan-solio-xi", "plan-solio-cap", "plan-solio-diff"]) && absent(do9, ["df-solio-xi", "df-solio-diff", "df-solio-fa"]), JSON.stringify({ xi: V(mcO, "classic").xi.length, why: V(mcO, "classic").why.slice(0, 90) }));
+    assert("SOL9-mutation-the-gameweek-guard-removed-is-caught", !sol9(mutV([["const cmp = S.gw === n;", "const cmp = true;"]])), "");
+    // SOL10: each game's limits are its own; this week's tie-breaks are counted apart; plain durations, named options and spelled-out flags
+    const vc = V(MCP_SOLIO, "classic"), vd = V(MCP_SOLIO, "draft");
+    const sol10 = function (c, d) { const dl = d.limits.join(" "), cl = c.limits.join(" ");
+      return !/month and season|solver|plan's own figures|chips or the bank|vice call/.test(dl) && /armband/.test(dl.replace(/Draft has no armband/, "") ) === false && /month and season views/.test(cl) && /chips or the bank/.test(cl) && /claims, trades/.test(dl); };
+    assert("SOL10-the-Draft-limits-carry-no-Classic-line-(armband-month-and-season-solver-plan-vice)-and-the-Classic-limits-keep-theirs", sol10(vc, vd), vd.limits.join(" | ").slice(0, 240));
+    assert("SOL10-mutation-the-Classic-limits-in-the-Draft-panel-are-caught", !sol10(vc, Object.assign({}, vd, { limits: vc.limits })) && !sol10(vc, (mutV([['draft ? "Our own figures stay as they are;', 'false ? "Our own figures stay as they are;']]))(MCP_SOLIO, "draft")), "");
+    const wkN = SOLIO_FIX.TB.taken.classic;
+    const sol11 = function (c) { return wkN > 0 && new RegExp("This week: " + wkN + " taken, logged at the deadline").test(c.tbCount) && /Tie-breaks logged at past deadlines: none yet\./.test(c.tbCount) && !/taken so far: none/.test(c.tbCount); };
+    assert("SOL11-a-build-that-takes-tie-breaks-says-this-week's-apart-from-the-record's-none-yet", sol11(vc), vc.tbCount);
+    assert("SOL11-mutation-this-week's-count-dropped-is-caught", !sol11((mutV([["const wk = TB.usable && isO(TB.taken)", "const wk = false && isO(TB.taken)"]]))(MCP_SOLIO, "classic")), "");
+    const recV = V(recMc([{ gw: 14, scored: false, hoursBefore: 0.05 }, { gw: 15, scored: false, hoursBefore: 169.32 }, { gw: 16, scored: false, hoursBefore: 7.4 }]), "classic");
+    const notLevel = SOLIO_FIX.LP.decisions.concat(SOLIO_FIX.LF.decisions).filter(function (d) { return d.outcome === "not-level"; })[0];
+    const nlText = notLevel ? F("solioDecText")(notLevel, { nm: nm, level: 1, minGap: 0.2, cutoff: 4.36, gw: g0 }) : "Not level with " ;
+    const flagged = Object.assign({}, MCP.E.P), fakeId = Object.keys(S.players).map(Number).filter(function (id) { return MCP.E.P[id] && (MCP.E.P[id].ds === "a" || MCP.E.P[id].ds === "l"); })[0];
+    const Pfl = {}; Object.keys(MCP.E.P).forEach(function (k) { Pfl[k] = MCP.E.P[k]; }); if (fakeId) Pfl[fakeId] = Object.assign({}, MCP.E.P[fakeId], { st: "d", cop: 75 });
+    const vfl = V(Object.assign({}, MCP_SOLIO, { E: Object.assign({}, MCP.E, { P: Pfl }) }), "draft");
+    const sol12 = function (rv, nl, fl) { const r = rv.record.join(" ");
+      return /made about 3 minutes before the deadline/.test(r) && /made about 7 days before the deadline/.test(r) && /made about 7 hours before the deadline/.test(r) && !/\d hours before the deadline\./.test(r.replace(/about 7 hours/, "")) &&
+        (!notLevel || nl.indexOf("Not level with " + nm(notLevel.other) + ":") >= 0) && /doubtful, 75% to play\)/.test(fl.faText) && !/\) \(|flagged: /.test(fl.faText); };
+    assert("SOL12-plain-copy-durations-in-minutes-hours-or-days-the-not-level-line-names-the-other-option-and-a-flag-is-spelled-out-in-one-bracket", sol12(recV, nlText, vfl), [recV.record.slice(1).join(" | "), nlText, vfl.faText].join(" || ").slice(0, 240));
+    assert("SOL12-mutation-raw-hours-and-a-raw-status-code-are-caught", !sol12(Object.assign({}, recV, { record: recV.record.map(function (t) { return t.replace("about 3 minutes", "0.05 hours"); }) }), nlText, vfl) && !sol12(recV, nlText, Object.assign({}, vfl, { faText: vfl.faText.replace("; doubtful, 75% to play)", ") (flagged: d 75%)") })), "");
   }
 }
 

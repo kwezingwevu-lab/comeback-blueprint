@@ -625,8 +625,13 @@ words "verify before trusting" for that reason.
 - **The scoring and the gate.** Each finished gameweek gives rank correlation, average miss and bias for both models on Solio's
   listed players, with the count. The selection effect is said: on its own top lists its figures run high and its rank
   correlation is cut down more than ours, so the test is harder on it. Part J's gate goes through `promotionGate`: three leads,
-  then a two-gameweek hold-out, the wins counted before the hold-out (stricter than the tournament's use, on purpose). Until
+  then a two-gameweek hold-out, the wins counted before the hold-out (stricter than the tournament's use, on purpose), and its
+  leads must outnumber its losses before the hold-out (three scattered leads in a losing record never clear it). Until
   then Solio "drives nothing beyond tie-breaks", and after it nothing changes without the manager's approval.
+- **Write on change.** A later read with Solio's same figures is the same copy: nothing is rewritten (only `confirmedAt` in
+  `data/solio.json`, at most every 6 hours, so the 12-hour stale test still sees a fresh read). An unreadable copy or record is
+  kept byte for byte, never replaced by "none". The published log is what the last build before the deadline printed, on every
+  eleven it printed (the as-is ones too); an unusable last build empties it.
 - **Tie-breaks (coming gameweek only, from GW15, each game on its own).**
   - "Level" means our stake ≤ `min(0.4, PLAN.horizons.tol)` in Classic and ≤ 0.4 in Draft. Solio decides only on figures it
     published (both listed, or one listed at least 0.2 above its 30th-best figure against an unlisted player no unmatched row

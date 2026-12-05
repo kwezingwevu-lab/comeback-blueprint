@@ -1,5 +1,5 @@
 {
- "at": "2026-12-05T12:11:17.095Z",
+ "at": "2026-12-05T12:59:05.608Z",
  "hash": "74400ffa6672125b",
  "claims": {
   "game": "draft",
@@ -5909,6 +5909,7 @@
   "ok": true,
   "why": "",
   "source": "Solio Analytics",
+  "buildAsOf": "2026-12-05T00:13:16.528Z",
   "tieBreaks": {
    "gw": 14,
    "planHash": "74400ffa6672125b",
@@ -6238,6 +6239,16 @@
    "taken": {
     "classic": 0,
     "draft": 0
+   },
+   "takenBy": {
+    "classic": {
+     "plan": 0,
+     "asis": 0
+    },
+    "draft": {
+     "asis": 0,
+     "field": 0
+    }
    }
   },
   "record": {
@@ -6270,6 +6281,7 @@
     "countable": 0,
     "leads": 0,
     "winsBeforeHoldout": 0,
+    "lossesBeforeHoldout": 0,
     "holdout": 0,
     "promotable": false,
     "reasons": [
@@ -6314,6 +6326,7 @@
   "usable": false,
   "unusable": "other-gw",
   "ageH": -11.96,
+  "staleH": null,
   "counts": {
    "rows": 135,
    "distinct": 62,

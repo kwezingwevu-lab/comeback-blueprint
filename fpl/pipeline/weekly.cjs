@@ -98,7 +98,7 @@ if (!L15.ok) conflicts.push("the planned fifteen is not legal15 under the app's 
 /* E-236: the second view (Solio Analytics). The same pure call pipeline/precompute.cjs makes (lineupsToDecide, then tieBreaks, each
    on a fresh engine), so the armband and the Draft eleven written here are the ones the app prints; precompute refuses a disagreement. */
 const SNAP = SOL.loadSnapshot(ROOT, HASH);
-const TB = SOL.tieBreaks(MC, PLAN, SNAP.why === "other-block" ? null : SNAP.sol, SOL.lineupsToDecide(MC, PLAN, STATE, sheet));
+const TB = SOL.tieBreaks(MC, PLAN, SOL.solForTieBreaks(SNAP), SOL.lineupsToDecide(MC, PLAN, STATE, sheet));   // the copy exactly as fold passes it, so the reason agrees too
 const ARM = SOL.printedArmband(TB, PLAN, MC);   // C1 rule 2, then any tie-break: the armband every surface prints
 const isFlag = (id) => (CTX.flags[id] || {}).flagged, flagTxt = (id) => nm(id) + " " + CTX.els[id].status + " " + (CTX.flags[id] || {}).chance + "%";
 const mustBeFit = kind === "wildcard" || w0.chip === "freehit" ? fifteen : [...new Set((w0.in || []).concat([ARM.cap, ARM.vice]))];   // E-209: a free-hit fifteen plays whole, like a wildcard's
