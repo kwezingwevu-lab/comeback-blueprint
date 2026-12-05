@@ -14,7 +14,7 @@ const GUARD_SRC = require('./a11yguard').toString(); // accessible-name / focusa
 
 const APP = path.resolve(process.argv[2] || path.join(__dirname, 'ComebackBlueprint.html'));
 const VW = +(process.argv[3] || 390);
-const MOCK = (iso) => { const R = Date; const fixed = new R(iso + 'T09:00:00+02:00').getTime(); class M extends R { constructor(...a) { if (a.length === 0) super(fixed); else super(...a); } static now() { return fixed; } } window.Date = M; };
+const MOCK = (iso) => { const R = Date; const fixed = new R(iso + 'T09:00:00+02:00').getTime(); class M extends R { constructor(...a) { if (a.length === 0) super(fixed); else super(...a); } static now() { return fixed; } } window.Date = M; window.OPENALL=v=>document.querySelectorAll('#view-'+v+' .fold').forEach(f=>f.classList.add('open')); };
 
 const demo = fs.readFileSync(path.join(__dirname, 'fixtures', 'demo.setup.js'), 'utf8').trim().split('\n').pop();
 const longTmpl = fs.readFileSync(path.join(__dirname, 'fixtures', 'longseed.tmpl.js'), 'utf8');

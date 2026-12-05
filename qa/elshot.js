@@ -7,7 +7,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
 (async()=>{const b=await puppeteer.launch({headless:'new',args:['--no-sandbox']});const p=await b.newPage();
 await p.setRequestInterception(true);p.on('request',r=>{const u=r.url();if(u.startsWith('file:')||u.startsWith('data:')||u.startsWith('blob:'))r.continue();else r.respond(fontReply(u)||{status:200,contentType:'text/css',body:''});});
 const errs=[];p.on('pageerror',e=>errs.push(e.message));
-await p.evaluateOnNewDocument(MOCK,iso);await p.evaluateOnNewDocument(fontsOff());await p.evaluateOnNewDocument('try{localStorage.clear();}catch(e){}'+(setup||''));
+await p.evaluateOnNewDocument(MOCK,iso);if(process.env.FIGMOTION!=='1')await p.evaluateOnNewDocument('window.__CB_MOTION_OFF=1');await p.evaluateOnNewDocument(fontsOff());await p.evaluateOnNewDocument('try{localStorage.clear();}catch(e){}'+(setup||''));
 await p.setViewport({width:390,height:844,deviceScaleFactor:+(process.env.DSF||2)});
 await p.goto('file://'+(process.env.APP||path.resolve(__dirname,'ComebackBlueprint.html')),{waitUntil:'networkidle0'});await wait(900);
 if(action){await p.evaluate(action);await wait(600);}

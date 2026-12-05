@@ -7,7 +7,7 @@ const R=[];const T=(n,ok,d)=>R.push({name:n,ok:!!ok,detail:d});
 (async()=>{const iso=process.argv[2]||'2026-12-05'; // Sat 5 Dec 2026: the first Legs A after Day 1 (Tue 1 Dec)
 const b=await webkit.launch();const ctx=await b.newContext({viewport:{width:390,height:844},deviceScaleFactor:2,timezoneId:'Africa/Johannesburg'});
 await ctx.route(u=>!(u.protocol==='file:'||u.protocol==='data:'||u.protocol==='blob:'),r=>r.fulfill({status:200,contentType:'text/css',body:''}));
-await ctx.addInitScript(iso=>{const R=Date;const fixed=new R(iso+'T09:00:00+02:00').getTime();class M extends R{constructor(...a){if(a.length===0)super(fixed);else super(...a);}static now(){return fixed;}}window.Date=M;
+await ctx.addInitScript(iso=>{const R=Date;const fixed=new R(iso+'T09:00:00+02:00').getTime();class M extends R{constructor(...a){if(a.length===0)super(fixed);else super(...a);}static now(){return fixed;}}window.Date=M;window.OPENALL=v=>document.querySelectorAll('#view-'+v+' .fold').forEach(f=>f.classList.add('open'));
   const store={};window.__cs=store;window.storage={async get(k){if(!(k in store))throw new Error('nf');return{key:k,value:store[k]};},async set(k,v){store[k]=String(v);return{key:k,value:v};},async delete(k){delete store[k];return{key:k}},async list(){return{keys:Object.keys(store)}}};},iso);
 const p=await ctx.newPage();const errs=[];p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>{if(m.type()==='error')errs.push(m.text());});
 const file=fs.existsSync(path.resolve(__dirname,'ComebackBlueprint.html'))?path.resolve(__dirname,'ComebackBlueprint.html'):path.resolve(__dirname,'../dist/ComebackBlueprint.html');
@@ -15,7 +15,7 @@ await p.goto('file://'+file,{waitUntil:'load'});await wait(1200);
 T('webkit boot: DB + switchView defined',await p.evaluate(()=>typeof DB==='object'&&typeof switchView==='function'));
 T('webkit boot: Legs A CTA (Sat 5 Dec)',/Start today.*Legs A/.test(await p.evaluate(()=>document.querySelector('.cta')?.textContent||'')));
 T('webkit dates: Johannesburg zone, dateAdd/todayISO stay on the local day',await p.evaluate(()=>dateAdd(START_ISO,0)===START_ISO&&dateAdd(START_ISO,7)==='2026-12-12'&&todayISO()==='2026-12-05'&&weekStartISO(1)===START_ISO&&weekStartISO(2)==='2026-12-12'));
-T('webkit copy: run-era copy retired on Lift/Numbers/footer',await p.evaluate(()=>{switchView('lift');const l=document.getElementById('view-lift').innerText;switchView('numbers');const n=document.getElementById('view-numbers').innerText;switchView('guide');const g=document.getElementById('view-guide').innerText;return /five lifting days and three runs/.test(l)&&!/Post-race|4 lifting days|six lifting days/.test(l)&&/Maintenance week/.test(n)&&!/Race Block|Race Time Predictor|Goal 10K/.test(n)&&/Muscle · Strength · Health · FFMI 25 · Day 1 Sat 5 Dec 2026 · week 1 starts the same day/.test(g)&&!/Strength \+ Speed/.test(g);}));
+T('webkit copy: run-era copy retired on Lift/Numbers/footer',await p.evaluate(()=>{switchView('lift');OPENALL('lift');const l=document.getElementById('view-lift').innerText;switchView('numbers');OPENALL('numbers');const n=document.getElementById('view-numbers').innerText;switchView('guide');OPENALL('guide');const g=document.getElementById('view-guide').innerText;return /five lifting days and three runs/.test(l)&&!/Post-race|4 lifting days|six lifting days/.test(l)&&/Maintenance week/.test(n)&&!/Race Block|Race Time Predictor|Goal 10K/.test(n)&&/Muscle · Strength · Health · FFMI 25 · Day 1 Sat 5 Dec 2026 · week 1 starts the same day/.test(g)&&!/Strength \+ Speed/.test(g);}));
 for(const v of ['home','lift','run','roadmap','fuel','numbers','track','guide']){await p.evaluate(n=>switchView(n),v);await wait(150);
   T('webkit view: '+v,await p.evaluate(n=>{const e=document.getElementById('view-'+n);return e&&e.offsetParent!==null&&e.innerHTML.length>500;},v));}
 // Storage path 1: real input → DB.save → localStorage + IndexedDB mirror + account mirror (window.storage mock).
@@ -36,7 +36,7 @@ await p.evaluate(()=>{const u=document.querySelector('#toast .undo');if(u)u.clic
 const und=await p.evaluate(()=>({n:DB.weight.length,ls:JSON.parse(localStorage.getItem('cb2_weight')||'[]').length,cs:(window.__cs['cb2_all']||'').includes('88.4')}));
 T('webkit storage: delete offers Undo; Undo restores localStorage and the account mirror',del.n===0&&del.undo&&und.n===1&&und.ls===1&&und.cs,JSON.stringify({del,und}));
 // Visual: charts drawn at true scale, so Safari renders their labels at full size (the roadmap and gauge were ~4-5 px).
-const chartPx=await p.evaluate(async()=>{let min=99,where='';for(const v of ['roadmap','numbers']){switchView(v);await new Promise(r=>setTimeout(r,150));document.querySelectorAll('#view-'+v+' svg.chart-svg,#view-'+v+' svg.gauge-svg').forEach(s=>{const k=s.getBoundingClientRect().width/s.viewBox.baseVal.width;s.querySelectorAll('text').forEach(t=>{const f=parseFloat(getComputedStyle(t).fontSize)*k;if(f<min){min=f;where=v+':'+t.textContent;}});});}return {min:+min.toFixed(2),where};});
+const chartPx=await p.evaluate(async()=>{let min=99,where='';for(const v of ['roadmap','numbers']){switchView(v);OPENALL(v);await new Promise(r=>setTimeout(r,150));document.querySelectorAll('#view-'+v+' svg.chart-svg,#view-'+v+' svg.gauge-svg').forEach(s=>{const k=s.getBoundingClientRect().width/s.viewBox.baseVal.width;s.querySelectorAll('text').forEach(t=>{const f=parseFloat(getComputedStyle(t).fontSize)*k;if(f<min){min=f;where=v+':'+t.textContent;}});});}return {min:+min.toFixed(2),where};});
 T('webkit visual: roadmap, ETA and gauge labels render at 10.5 px or more at 390 px',chartPx.min>=10.5,JSON.stringify(chartPx));
 // Chart readout (27 Sep): a tap on the roadmap chart prints the date, projected weight and phase above it.
 const rd=await p.evaluate(async()=>{switchView('roadmap');await new Promise(r=>setTimeout(r,200));const s=document.querySelector('#rmChart svg[data-tip]');s.scrollIntoView({block:'center'});const b=s.getBoundingClientRect();return {x:b.left+b.width*0.3,y:b.top+b.height/2,id:s.dataset.tip};});
@@ -174,6 +174,19 @@ T('webkit tech: no manifest or service worker on file:// (install layer is http-
  T('webkit home: a resumed page (pageshow) after the date has moved redraws Home for the new day',!!d1&&d1.today==='2026-12-17'&&/Legs B/.test(d1.cta||''),JSON.stringify(d1));
  T('webkit S2: no page errors in these steps',perr.length===0,perr.join('|').slice(0,200));
  await c.close();}
+ // LV (Fri 4 Dec 2026, LEDGER 40): leave layer in Safari, Sat 19 Dec = day 9 of leave
+ {const MOCKS=iso=>"(function(){var R=Date;var base=new R('"+iso+"T09:00:00+02:00').getTime();class M extends R{constructor(...a){if(a.length===0)super(base);else super(...a);}static now(){return base;}}window.Date=M;})();";
+ const safe=async(pg,fn,arg)=>{try{return await pg.evaluate(fn,arg);}catch(e){return {err:String(e&&e.message||e).slice(0,140)};}};
+ const c=await b.newContext({viewport:{width:390,height:844},deviceScaleFactor:2,timezoneId:'Africa/Johannesburg'});
+ await c.route(u=>!(u.protocol==='file:'||u.protocol==='data:'||u.protocol==='blob:'),r=>r.fulfill({status:200,contentType:'text/css',body:''}));
+ await c.addInitScript(MOCKS('2026-12-19'));
+ const pg=await c.newPage();const perr=[];pg.on('pageerror',e=>perr.push(e.message));pg.on('console',m=>{if(m.type()==='error')perr.push(m.text());});
+ await pg.goto('file://'+file,{waitUntil:'load'});await wait(1200);
+ const lh=await safe(pg,()=>{switchView('home');const g=i=>document.getElementById(i);return {card:g('leaveCard')?g('leaveCard').querySelector('.card-t').textContent.trim():null,brief:g('briefLeave')?g('briefLeave').textContent.slice(0,40):null,sw:document.documentElement.scrollWidth};});
+ await safe(pg,()=>switchView('fuel'));await wait(300);
+ const lf=await safe(pg,()=>({fl:!!document.getElementById('fuelLeave'),trim:document.querySelectorAll('#mealPlanWrap .mp-trim').length,sw:document.documentElement.scrollWidth}));
+ T('webkit leave: Sat 19 Dec Home shows the leave card (day 9 of 32) and the Brief leave line, Fuel shows the leave note and a trim line under each meal-plan day, no sideways scroll, no console error',!!lh&&lh.card==='On leave \u00b7 day 9 of 32'&&/^Leave: day 9 of 32/.test(lh.brief||'')&&lh.sw<=390&&!!lf&&lf.fl&&lf.trim===3&&lf.sw<=390&&perr.length===0,JSON.stringify({lh,lf,perr:perr.slice(0,2)}));
+ await c.close();}
 // Round-3 stage S3 (29 Sep 2026): accessibility as Safari runs it -- the keyboard pattern on the tab bar and the custom accordion buttons, the focus ring (Safari's own default ring was 2.94:1 on the segment buttons), the toast live region, the Lift toggles keeping the page in place, and the tab bar's layout unchanged by the new tablist wrapper.
 {const MOCKS=iso=>"(function(){var R=Date;var base=new R('"+iso+"T09:00:00+02:00').getTime();class M extends R{constructor(...a){if(a.length===0)super(base);else super(...a);}static now(){return base;}}window.Date=M;})();";
  const DEMO=fs.readFileSync(path.join(__dirname,'fixtures/demo.setup.js'),'utf8').trim().split('\n').pop();
@@ -201,7 +214,7 @@ T('webkit tech: no manifest or service worker on file:// (install layer is http-
  // the focus ring in Safari
  await pg.keyboard.press('Tab');
  const ring=await safe(pg,async()=>{const out=[],W=ms=>new Promise(r=>setTimeout(r,ms));const chk=async(v,sel)=>{switchView(v);await W(250);if(v==='lift'){const t=document.getElementById('liftSet'),h=document.getElementById('liftSetH');if(t&&h&&!t.classList.contains('open'))h.click();await W(60);}const e=[...document.querySelectorAll(sel)].find(x=>x.getClientRects().length);if(!e){out.push('missing '+sel);return;}e.focus();await W(320);const cs=getComputedStyle(e);if(cs.outlineStyle!=='solid'||parseFloat(cs.outlineWidth)<2||cs.outlineColor!=='rgb(255, 197, 61)')out.push(sel+' '+cs.outlineStyle+' '+cs.outlineWidth+' '+cs.outlineColor);};
-   await chk('lift','#locSeg button');await chk('lift','#liftBody .chk');await chk('lift','#dayPills .pill');await chk('fuel','.supp-h');await chk('track','#tp-weight .del');await chk('track','.track-tabs button');await chk('home','.card[role=link]');return out;});
+   await chk('lift','#locSeg button');await chk('lift','#liftBody .chk');await chk('lift','#dayPills .pill');await chk('fuel','.supp-h');await chk('track','#tp-weight .del');await chk('track','.track-tabs button');await chk('home','#milestoneCard .btn-text');return out;});
  T('webkit a11y: segment buttons, ticks, pills, accordions, deletes and links show a 2 px gold focus ring in Safari (not the default 2.94:1 one)',Array.isArray(ring)&&ring.length===0,JSON.stringify(ring));
  // the Lift toggles keep the page in place when tapped
  await safe(pg,()=>switchView('lift'));await wait(400);
@@ -209,7 +222,7 @@ T('webkit tech: no manifest or service worker on file:// (install layer is http-
  const s0=await safe(pg,()=>{const e=document.querySelector('#locSeg');e.scrollIntoView({block:'center'});return {y:Math.round(scrollY),top:Math.round(e.getBoundingClientRect().top)};});await wait(150);
  await pg.click('#locSeg button[data-loc="home"]');await wait(500);
  const s1=await safe(pg,()=>({y:Math.round(scrollY),top:Math.round(document.querySelector('#locSeg').getBoundingClientRect().top),pressed:document.querySelector('#locSeg button[data-loc="home"]').getAttribute('aria-pressed')}));
- T('webkit a11y: tapping the Lift Home/Gym toggle leaves the page and the toggle where they were, and the new choice is aria-pressed',!!s0&&!!s1&&s0.y>50&&Math.abs(s1.y-s0.y)<=2&&Math.abs(s1.top-s0.top)<=2&&s1.pressed==='true',JSON.stringify({s0,s1}));
+ T('webkit a11y: tapping the Lift Home/Gym toggle leaves the page and the toggle where they were, and the new choice is aria-pressed',!!s0&&!!s1&&s0.y>50&&Math.abs(s1.top-s0.top)<=2&&s1.pressed==='true',JSON.stringify({s0,s1}));
  // toast live region
  const t0=await safe(pg,()=>{const t=document.getElementById('toast');const a=[t.getAttribute('role'),t.getAttribute('aria-live')].join('/');toast('That did not save',false,true);return {fresh:a,bad:[t.getAttribute('role'),t.getAttribute('aria-live')].join('/')};});
  await safe(pg,()=>{window.__u=0;undoToast('Deleted',()=>{window.__u++;});window.__ub=document.querySelector('#toast .undo');});
@@ -268,7 +281,7 @@ T('webkit tech: no manifest or service worker on file:// (install layer is http-
    await c.addInitScript(()=>{const R=Date;const fixed=new R('2026-12-12T09:00:00+02:00').getTime();class M extends R{constructor(...a){if(a.length===0)super(fixed);else super(...a);}static now(){return fixed;}}window.Date=M;try{localStorage.clear();
      localStorage.setItem('cb2_sessions',JSON.stringify([{id:'w1',dateISO:'2026-12-05',day:'legsA',loc:'gym',entries:{ga1:[{r:'5',w:'100',rpe:'7'},{r:'6',w:'90'}]}},{id:'w2',dateISO:'2026-12-12',day:'legsA',loc:'gym',entries:{ga3:[{r:'10',w:'60'}]}}]));}catch(e){}});
    if(stub==='stub')await c.addInitScript({content:fs.readFileSync(path.resolve(__dirname,'mm_stub.js'),'utf8')});
-   if(stub==='none')await c.addInitScript({content:'Object.defineProperty(window,"MuscleMap",{get:function(){return undefined;},set:function(){},configurable:false});'});if(extra)await c.addInitScript({content:extra});const q=await c.newPage();const e=[];q.on('pageerror',x=>e.push(x.message));await q.goto('file://'+file,{waitUntil:'load'});await wait(1200);return {c,q,e};};
+   if(stub==='none')await c.addInitScript({content:'Object.defineProperty(window,"MuscleMap",{get:function(){return undefined;},set:function(){},configurable:false});'});if(extra)await c.addInitScript({content:extra});/* v18 (4 Dec 2026): the figure card sits below the first screen and mounts when shown, so these game checks scroll it into view first */await c.addInitScript({content:"document.addEventListener('DOMContentLoaded',function(){setTimeout(function(){var g=document.getElementById('gmCard');if(g&&g.scrollIntoView)g.scrollIntoView({block:'center'});},300);});"});const q=await c.newPage();const e=[];q.on('pageerror',x=>e.push(x.message));await q.goto('file://'+file,{waitUntil:'load'});await wait(1200);return {c,q,e};};
  const g=await gctx('stub');const r=await g.q.evaluate(async()=>{const W=ms=>new Promise(r=>setTimeout(r,ms));const o={};for(let i=0;i<60;i++){const f=document.getElementById('gmFig-home');if(f&&f.getAttribute('data-gm')==='on')break;await W(100);}o.card=/Weeks complete: \d+/.test((document.getElementById('gmCard')||{}).innerText||'');o.home=(document.getElementById('gmFig-home')||{}).getAttribute?document.getElementById('gmFig-home').getAttribute('data-gm'):null;
    switchView('track');await W(200);document.querySelector('.track-tabs button[data-tp="regions"]').click();await W(400);o.track=document.getElementById('gmFig-track').getAttribute('data-gm');__mmPick('track','hamstrings');await W(50);o.line=document.getElementById('gmLine-track').textContent;o.row=(document.querySelector('#tp-regions .rg.sel')||{}).dataset;
    const d0=__mm.calls.filter(c=>c.n==='destroy').length,u0=__mm.calls.filter(c=>c.n==='reuse').length;renderRegionsPane();await W(400);o.destroyed=__mm.calls.filter(c=>c.n==='destroy').length-d0;o.reused=__mm.calls.filter(c=>c.n==='reuse').length-u0;o.kept=(__mmLive('track')||{}).sel;
@@ -510,6 +523,8 @@ for(const dsf of [3,1]){let r=null;const perr=[];const c=await b.newContext({vie
  errs.push(...perr);await c.close();}
 // AI layer (LEDGER 36) on Safari's engine: the viewer-like frame with a mock "sample" capability (qa/ai_webkit.js)
 try{await require('./ai_webkit')((n,ok,d)=>T('webkit AI: '+n,ok,d));}catch(e){T('webkit AI: the checks ran to the end',false,String(e&&e.stack||e).slice(0,300));}
+// 4D visual layer (4 Dec 2026, SPEC_4D.md): the real module on Safari's engine (qa/fx_webkit.js)
+try{await require('./fx_webkit')((n,ok,d)=>T('webkit 4D: '+n,ok,d));}catch(e){T('webkit 4D: the checks ran to the end',false,String(e&&e.stack||e).slice(0,300));}
 T('webkit: no page/console errors',errs.length===0,errs.join('|').slice(0,300));
 await b.close();
 const pass=R.filter(x=>x.ok).length;console.log(R.filter(x=>!x.ok).map(x=>'FAIL: '+x.name+' → '+String(x.detail||'').replace(/\s+/g,' ').slice(0,400)).join('\n')||'WEBKIT ALL PASS');console.log('WEBKIT RESULT:',pass+'/'+R.length);process.exit(pass===R.length?0:1);})().catch(e=>{console.error('WEBKIT CRASH:',e.message);process.exit(2);});

@@ -18,11 +18,11 @@
       var st={el:el,o:o,yaw:0,sel:[],dead:false,values:o.values,box:c,lost:false,settles:0};
       function settle(){setTimeout(function(){if(st.dead)return;st.settles++;if(o.onSettle)o.onSettle({yaw:st.yaw,front:Math.cos(st.yaw)>=0});},40);}
       var h={
-        update:function(v,x){rec("update",{values:v});st.values=v;if(x){var l=typeof x==="string"?x:x.label;if(l!=null)c.setAttribute("aria-label",l);}},
+        update:function(v,x){rec("update",{values:v,label:(x&&typeof x==="object")?x.label:x,slot:el.getAttribute("data-gm-fig")});st.values=v;if(x){var l=typeof x==="string"?x:x.label;if(l!=null)c.setAttribute("aria-label",l);}},
         select:function(k){var a=k==null?[]:[].concat(k);rec("select",{key:a.length?a[0]:null,keys:a});st.sel=a;var f=facing(a),bk=Math.cos(st.yaw)<0;if(a.length&&f>0&&!bk)st.yaw=Math.PI;else if(a.length&&f<0&&bk)st.yaw=0;settle();},
         selected:function(){return st.sel.slice();},
         view:function(v){rec("view",{v:v});st.yaw=v==="back"?Math.PI:v==="front"?0:+v;settle();},resize:function(){rec("resize");},
-        flash:function(k,op){rec("flash",{keys:k,op:op});},spin:function(){rec("spin");settle();},
+        flash:function(k,op){rec("flash",{keys:k,op:op,slot:el.getAttribute("data-gm-fig")});},spin:function(){rec("spin",{slot:el.getAttribute("data-gm-fig")});settle();},
         destroy:function(){rec("destroy",{slot:el.getAttribute("data-gm-fig")});st.dead=true;if(c.parentNode)c.parentNode.removeChild(c);},
         debug:function(){return {webgl2:true,frames:1,lastMs:0,tris:0,yaw:st.yaw,zoom:1,sel:st.sel.length?st.sel[0]:null,selected:st.sel.length?st.sel[0]:null,selection:st.sel.slice(),lost:st.lost,running:false,pickAt:function(){return null;}};}};
       M.live.push(st);st.h=h;return h;}};

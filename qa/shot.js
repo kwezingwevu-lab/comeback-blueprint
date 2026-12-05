@@ -9,7 +9,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
 (async()=>{const b=await puppeteer.launch({headless:'new',args:['--no-sandbox','--disable-setuid-sandbox']});const p=await b.newPage();
 await p.setRequestInterception(true);p.on('request',r=>{const u=r.url();if(u.startsWith('file:')||u.startsWith('data:')||u.startsWith('blob:'))r.continue();else r.respond(fontReply(u)||{status:200,contentType:'text/css',body:''});});
 const errs=[];p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>{if(m.type()==='error')errs.push(m.text());});
-await p.evaluateOnNewDocument(MOCK,iso);await p.evaluateOnNewDocument(fontsOff());await p.evaluateOnNewDocument(STORAGE);await p.evaluateOnNewDocument(()=>{try{localStorage.clear();}catch(e){}});
+await p.evaluateOnNewDocument(MOCK,iso);if(process.env.FIGMOTION!=='1')await p.evaluateOnNewDocument('window.__CB_MOTION_OFF=1');await p.evaluateOnNewDocument(fontsOff());await p.evaluateOnNewDocument(STORAGE);await p.evaluateOnNewDocument(()=>{try{localStorage.clear();}catch(e){}});
 if(setup)await p.evaluateOnNewDocument(new Function(setup));
 const file=process.env.APP||(fs.existsSync(path.resolve(__dirname,'ComebackBlueprint.html'))?path.resolve(__dirname,'ComebackBlueprint.html'):path.resolve(__dirname,'../dist/ComebackBlueprint.html'));
 await p.goto('file://'+file,{waitUntil:'networkidle0'});await p.setViewport({width:390,height:844,deviceScaleFactor:+(process.env.DSF||2)});await wait(900);

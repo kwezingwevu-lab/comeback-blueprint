@@ -245,6 +245,15 @@ Each is pinned by a section AU check that fails under its own mutation.
 - **K47 (4 Dec 2026)** Hand check before the next session keeps it: Wellness Warehouse Charava Magnesium Glycinate 60s (404 on 4 Dec); the Electrolytes "also" line stays as dated 17 Nov until then, and is removed if the product is delisted.
 - **K48 (4 Dec 2026)** Hand check: USN BlueLab 100% Whey, Unflavoured 908 g (product handle returned nothing; the store list shows plato-bluelab-100-whey 704 g and 15-sachet variants at R699.95 and R689.95). Re-add a USN "also" price only when a product page confirms the variant.
 - **K49 (4 Dec 2026)** Edenvale coordinates: the OSM school point may not be the page's corner address gate; check on a map before travelling.
+- **K50 (5 Dec 2026, Kwezi's decision, RESEARCH_LEAVE Task C1)** A third food or supplement window at midday while at home. Small upside (3,150 kcal easier to eat); breaks the two-window rule (LEDGER 6).
+- **K51 (Task C2)** Split Legs A, Pull A, Legs B and Upper B into Part 1 and Part 2 on leave days. Upside is set quality late in 99-109 min sessions; cost is two warm-ups and logging that reads one session per day key.
+- **K52 (Task C3)** Turn the optional Wednesday run into a walk during the bulk (weeks 1-9 `t:"opt"` to `t:"walk"`). Less interference and fresher legs for Legs B, but 4-5 km a week less running toward the 10 km. He can already choose this today without code.
+- **K53 (Task C4, see K44)** More medial and rear delt volume after Sat 26 Dec (about +2 sets lateral raise on Push A, +2 rear-delt fly or face pulls on Pull A; delts 12 to about 16). Upper B is already about 105 min in the block.
+- **K54 (Task C5)** Move the deload and strength test so the last leave weekend stays full. Shifts the run deload and the week-12 test (Sat 20 Feb, K42); little muscle upside.
+- **K55 (Task C6)** A faster or slower gain rate, or a tighter trim trigger (1.6 x to about 1.25 x). Faster adds scale weight, not muscle; slower leaves less fat to cut later.
+- **K56 (Task C7, extends K45)** Leave extras: a fourth meal, a Friday pump session after Sat 26 Dec, a 9 h sleep target (needs the fourth meal because of the 20:00 and 04:30 windows).
+- **K57 (5 Dec 2026, first-sight build, built only in minimal form)** `drugfree` and `e1rm` terms defined but not placed; no #d1Lift note; #runFuel and #p22Score not folded; Numbers keeps the old gain-card title; Roadmap #rmNow has no "How" link; Events has no jump bar; the GUIDE2 byte-equal fixture was not built; no WebKit-only first-sight checks.
+- **K58 (5 Dec 2026, 4D build, parked with reasons in SPEC_4D.md section 8)** One live WebGL context (module v1.3), the two-ring 10K and block progress, lens default "Next 13 weeks" while `planWeek()<=13`, `numU()` units treatment, emoji to line icons, settling digits, staggered entrance, View Transitions. Rejected outright: a future body, physique morph, count-up tickers, gyro parallax, haptics, a second WebGL scene. The Track figure sits below the first screen (y about 737).
 
 ## L. Not possible from a web app (and the honest alternative)
 

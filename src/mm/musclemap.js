@@ -1,5 +1,5 @@
 /* MuscleMap: a 3D muscle map you turn with a finger. Hand-written WebGL2, no library, one global.
-   Built to CONTRACT.md v1.2: MM_DATA in, MuscleMap.supported() / MuscleMap.mount() out. It never draws text. */
+   Built to CONTRACT.md v1.2 (v1.2.1: neutral rim, no API change): MM_DATA in, MuscleMap.supported() / MuscleMap.mount() out. It never draws text. */
 var MuscleMap = (function () {
   "use strict";
   var PI = Math.PI, TAU = PI * 2,
@@ -195,7 +195,7 @@ var MuscleMap = (function () {
     "vec3 n=normalize(vN),v=normalize(uE-vP),a=vC.rgb*(1.-uD*.52*(1.-s));" +
     "float nv=max(dot(n,v),0.),fr=pow(1.-nv,4.),ao=vO,nk=dot(n,K),kd=mix(max(nk,0.),pow(max(nk*.7+.3,0.),2.),.45),fd=pow(dot(n,F)*.5+.5,2.);" +
     "vec3 c=a*(mix(vec3(.03,.034,.048),vec3(.13,.155,.21),n.y*.5+.5)*ao*ao+vec3(1.,.93,.84)*kd*(.3+.7*ao)+vec3(.4,.54,.86)*fd*.15*ao);" +
-    "c+=vec3(1.,.95,.88)*pow(max(dot(n,normalize(K+v)),0.),26.)*.2*ao+vec3(.5,.68,1.)*fr*(.25+.5*max(dot(n,B),0.))*ao;" +
+    "c+=vec3(1.,.95,.88)*pow(max(dot(n,normalize(K+v)),0.),26.)*.2*ao+vec3(.66,.74,.92)*fr*(.3+.55*max(dot(n,B),0.))*ao;" +
     "c+=a*g*(.16+.65*fr)+(uS*(.07+.6*fr)+a*.22)*s;" +                        // trained today / flash: emissive; selected: lifted
     "c=pow(c/(1.+.1*c),vec3(.4545));" +
     "c+=(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5)/255.;o=vec4(c,1.);}",
@@ -203,7 +203,7 @@ var MuscleMap = (function () {
     AVS = "#version 300 es\nlayout(location=0)in vec2 aQ;uniform mat4 uVP;uniform vec4 uF;uniform int uM;out vec2 vU;" +
     "void main(){vU=aQ;gl_Position=uM==0?uVP*vec4(aQ.x*uF.x,uF.y,aQ.y*uF.x,1.):vec4(aQ,0.,1.);}",
     AFS = "#version 300 es\nprecision highp float;precision highp int;in vec2 vU;uniform int uM;uniform sampler2D uT;uniform vec2 uP;uniform vec4 uK;out vec4 o;" +
-    "void main(){if(uM==0){float r=length(vU),sh=.62*exp(-r*r*16.),l=.11*smoothstep(1.,.15,r)*(1.-sh);o=vec4(vec3(.5,.66,1.)*l,l+sh);return;}" +
+    "void main(){if(uM==0){float r=length(vU),sh=.62*exp(-r*r*16.),l=.11*smoothstep(1.,.15,r)*(1.-sh);o=vec4(vec3(.6,.68,.86)*l,l+sh);return;}" +
     "vec2 t=vU*.5+.5;vec4 c=texture(uT,t);float m=c.a;" +
     "for(int i=0;i<8;i++){float a=float(i)*.7853982;m=max(m,texture(uT,t+vec2(cos(a),sin(a))*uP).a);}" +
     "float e=clamp((m-c.a)*1.6,0.,1.)*uK.a;" +
