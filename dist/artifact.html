@@ -814,7 +814,8 @@ html.rest-on.rest-big{scroll-padding-bottom:calc(300px + env(safe-area-inset-bot
 .tab svg{width:20px;height:20px}
 .brand-txt h1{font-size:17px;line-height:1.12}
 .cta{width:100%;padding:15px 16px;font-size:16px;font-weight:700;border-radius:14px;margin:-4px 0 14px;letter-spacing:.01em}
-.card,.today,.hero{animation:fadeUp var(--dur-2) var(--ease-out) both}
+/* 5 Dec 2026, v18.1: fill "backwards" (the end state is the default: opacity 1, transform none), so a finished entrance leaves no animation in document.getAnimations() */
+.card,.today,.hero{animation:fadeUp var(--dur-2) var(--ease-out) backwards}
 .no-anim .card,.no-anim .today,.no-anim .hero{animation:none}
 @keyframes fadeUp{from{opacity:.75;transform:translateY(4px)}to{opacity:1;transform:none}}
 /* 4D: cardsh folded into the 4D layer block */
@@ -2129,31 +2130,34 @@ function leaveSoon(iso){iso=iso||todayISO();return iso>=dateAdd(LEAVE_FROM,-LEAV
 function leaveSpanTxt(){return dSY(LEAVE_FROM)+" – "+dSY(LEAVE_TO);}
 function leaveDayN(iso){return dayDiff(LEAVE_FROM,iso||todayISO())+1;}
 function leaveLen(){return dayDiff(LEAVE_FROM,LEAVE_TO)+1;}
-function leaveProMeal(){return Math.round((parseFloat(DB.profile.weight)||83)*0.4);} /* 0.4 g/kg a meal (Schoenfeld & Aragon 2018) = 33 g at 83 kg */
+function proMeals(){try{return MP_DAYS[0].meals.length||5;}catch(e){return 5;}} /* 5 Dec 2026, v18.1 review: the meal count is the plan's own (every MP_DAYS day has 5 meals today); MP_DAYS is a later const, so it is read lazily and only at render time */
+function proPerMeal(m){return Math.round(m.pro/proMeals());} /* 5 Dec 2026, v18.1: the leave copy uses the Fuel tile's formula (round(m.pro/5)), worded as a target; it replaces 0.4 g/kg a meal (33 g), which the plan's own pre- and post-gym meals (18-25 g) did not match */
 function rirHoldEnd(){return dateAdd(weekStartISO(4),-1);} /* rampIn() = plan weeks 1-3 */
 function leaveRunISO(t){for(let w=1;w<=PLAN_WEEKS;w++){const r=(RUN_PLAN[w-1]||{runs:[]}).runs.find(x=>x.t===t);if(r){const d=dateForWeekDay(w,r.d);if(onLeave(d))return d;}}return null;}
 function leaveDeloadISO(){for(let d=LEAVE_FROM;d<=LEAVE_TO;d=dateAdd(d,1))if(isDeloadISO(d))return d;return null;}
 function planWeekOf(iso){return Math.floor(dayDiff(START_ISO,iso)/7)+1;}
 function leaveCardHTML(){const t=todayISO();if(!onLeave(t)||!planStarted())return "";
-  const m=macros("hyper"),pm=leaveProMeal(),n=leaveDayN(t),L=leaveLen(),hold=rirHoldEnd(),be=p22End(),tt=leaveRunISO("tt"),th=leaveRunISO("quality"),dl=leaveDeloadISO(),nm=MP_DAYS[0].meals.length;
+  const m=macros("hyper"),pm=proPerMeal(m),n=leaveDayN(t),L=leaveLen(),hold=rirHoldEnd(),be=p22End(),tt=leaveRunISO("tt"),th=leaveRunISO("quality"),dl=leaveDeloadISO();
   const runs=[tt&&t<=tt?"the first 5 km trial is "+dS(tt):"",th&&t<=th?"the threshold session "+dS(th):""].filter(Boolean).join(", ");
-  return `<div class="card" id="leaveCard" style="border-color:rgba(255,197,61,.4)"><div role="heading" aria-level="3" class="card-t" style="color:var(--gold)"><span class="ic">${ICON.check}</span>On leave · day ${n} of ${L}</div>
-  <div class="card-st">${leaveSpanTxt()}. Same plan, more time. Put the time into eating, sleeping and training well, not into training more.</div>
-  <div class="prose" style="margin-top:8px">
-  <p><b>Eat.</b> ${fmtInt(m.cal)} kcal and ${m.pro} g protein every day, weekends and public holidays too: a session keeps building muscle for at least a day after it, so the target does not drop on a rest day. ${nm} meals from the plan, three to four hours apart, each with about ${pm} g of protein, then the slow protein in the 20:00 window. On a run day eat the whole plan day; the runs are already in your daily number. At festive meals, protein first, then the rest. If you drink, keep it off training nights and still have the 20:00 protein.</p>
+  const body=`<div class="prose" style="margin-top:8px">
+  <p><b>Eat.</b> ${fmtInt(m.cal)} kcal and ${m.pro} g protein every day, weekends and public holidays too: a session keeps building muscle for at least a day after it, so the target does not drop on a run day or in the deload week. Spread it over the day: about ${pm} g at each of ${nW(proMeals())} meals, three to four hours apart; the pre-gym meal can be the lighter one. Then the slow protein at 20:00. On a run day eat the whole plan day; the runs are already in your daily number. At festive meals, protein first, then the rest. Every day on leave has a session, so any drink comes after training, and a heavy night slows muscle repair even with protein in: no heavy nights, and still have the 20:00 protein.</p>
   <p><b>Train.</b> The same sessions and the same sets. ${t<=hold?"Top sets stay 3 reps short of failure to "+dS(hold)+". That hold protects your tendons after the layoff, so do not add sets or push them closer.":"Top sets are back at the plan’s 1–2 in reserve."}${p22Live()?" The Legs &amp; back block runs to "+dS(be)+"; its long days fit now, so take your time with them.":""} Train when you are fresh and fed. The 04:30 caffeine works best if you start within about three hours; a later session builds the same muscle without it. Do the whole warm-up and rest the full time the Lift tab shows.${runs?" Mark the dates: "+runs+".":""}${dl&&t<=dl?" Week "+planWeekOf(dl)+" from "+dS(dl)+" is the deload, as planned.":""}</p>
   <p><b>Rest.</b> 7–9 hours a night, and leave is the time to get the top of it. Lights out straight after the 20:00 stack gives you eight and a half hours before 04:30; on mornings without a 04:30 stack, sleep until you wake. After a short night, a 30–60 minute nap after lunch helps you feel and train better; no study has shown it builds muscle by itself. Keep walking to 10,000 steps a day for your health; if the scale stalls, the Weekly Review adds food, not fewer steps.</p></div>
-  <div class="calc-note" style="margin-top:8px"><b>What does not change on leave:</b> sets, reps, rests, the runs, the supplement windows and doses, the deload week, the Aggressive pace and the waist brake. More food would mostly add fat, which is what the trials of bigger surpluses found, and more sets during the hold would add the fatigue the plan keeps out on purpose.</div></div>`;}
+  <div class="calc-note" style="margin-top:8px"><b>What does not change on leave:</b> sets, reps, rests, the runs, the supplement windows and doses, the deload week, the Aggressive pace and the waist brake. More food would mostly add fat, which is what the trials of bigger surpluses found, and more sets during the hold would add the fatigue the plan keeps out on purpose.</div>`;
+  /* 5 Dec 2026, v18.1: the heading and the span line stay; Eat, Train, Rest and "What does not change" sit in a fold, open on leave day 1 and closed from day 2 (open state in memory only, _foldOpen; no stored key). */
+  return `<div class="card" id="leaveCard" style="border-color:rgba(255,197,61,.4)"><div role="heading" aria-level="3" class="card-t" style="color:var(--gold)"><span class="ic">${ICON.check}</span>On leave · day ${n} of ${L}</div>
+  <div class="card-st">${leaveSpanTxt()}. Same plan, more time. Put the time into eating, sleeping and training well, not into training more.</div>
+  ${foldHTML("leaveFold","Eat, train, rest","and what does not change",body,n===1)}</div>`;}
 function leaveSoonHTML(){const t=todayISO();if(!leaveSoon(t))return "";const d=dayDiff(t,LEAVE_FROM),m=macros("hyper");
   return `<div class="note cyan" id="leaveSoon" style="margin-top:8px"><b>Leave ${d===1?"starts tomorrow":"starts "+dS(LEAVE_FROM)}:</b> same plan, more time. Stock the kitchen for ${fmtInt(m.cal)} kcal and ${m.pro} g protein a day through the festive weeks, and plan lights-out for straight after the 20:00 stack.</div>`;}
 function fuelLeaveHTML(m){const t=todayISO();if(!onLeave(t)&&!leaveSoon(t))return "";
-  return `<div class="note cyan" id="fuelLeave"><b>On leave, ${leaveSpanTxt()}:</b> the numbers stay at ${fmtInt(m.cal)} kcal and ${m.pro} g protein. With time at home, cook the plan’s ${MP_DAYS[0].meals.length} meals and eat them three to four hours apart, each with about ${leaveProMeal()} g of protein, then the slow protein at 20:00. Long-run Sundays and public holidays get the whole plan day. Nothing new to buy.</div>`;}
+  return `<div class="note cyan" id="fuelLeave"><b>On leave, ${leaveSpanTxt()}:</b> the numbers stay at ${fmtInt(m.cal)} kcal and ${m.pro} g protein. With time at home, cook the plan’s meals. Spread it over the day: about ${proPerMeal(m)} g at each of ${nW(proMeals())} meals, three to four hours apart; the pre-gym meal can be the lighter one. Then the slow protein at 20:00. Long-run Sundays and public holidays get the whole plan day. Nothing new to buy.</div>`;}
 function leaveReviewHTML(r){const hold=rirHoldEnd(),M={
   "":"On leave and on track: change nothing. The extra time goes into sleep, full rests and every meal, not more sets.",
   rate:/add 250/.test(r.verdict)?"On leave, the easiest 250 kcal is a banana and a glass of milk, as the meal plan card has it; keep the protein where it is.":"On leave: take the trim from festive extras and drinks first, never from the protein.",
   waist:"On leave: take the trim from festive extras and drinks first, never from the protein.",
   sleep:"On leave there is no work alarm: lights out straight after the 20:00 stack, and a 30–60 minute nap after lunch when a night falls short.",
-  alcohol:"Festive weeks: keep drinks off training nights, and still have the 20:00 protein.",
+  alcohol:"Festive weeks: every night follows a session, so no heavy nights, and still have the 20:00 protein.",
   attend:"Leave gives you the time: pick a training slot each day and keep it.",
   stress:"Use the leave to recover from a heavy week: sleep long and keep the sessions as written.",
   stall:todayISO()<=hold?"Top sets are held 3 reps short of failure to "+dS(hold)+", so a flat week is expected. Give it until the hold ends before adding anything.":"On leave: check full rests and the whole warm-up first; then follow the verdict."};
@@ -2814,7 +2818,7 @@ function renderRoadmap(){
     ${etaCardHTML()}
     <div class="card"><div role="heading" aria-level="3" class="card-t"><span class="ic">${ICON.lift}</span>The Two-Year Arc</div>
       <div class="card-st">Your projected bodyweight path through every phase. A guide, not a guarantee — recalibrate from your real weight trend in Track.</div>
-      <div class="seg rm-lens" id="rmLens" role="group" aria-label="Arc span"><button type="button" data-rml="13" aria-pressed="${_rmLens==="13"?"true":"false"}"${_rmLens==="13"?' class="on"':""}>Next 13 weeks</button><button type="button" data-rml="2y" aria-pressed="${_rmLens==="13"?"false":"true"}"${_rmLens==="13"?"":' class="on"'}>Two years</button></div>
+      <div class="seg rm-lens" id="rmLens" role="group" aria-label="Arc span"><button type="button" data-rml="13" aria-pressed="${_rmLens==="13"?"true":"false"}"${_rmLens==="13"?' class="on"':""}>First 13 weeks</button><button type="button" data-rml="2y" aria-pressed="${_rmLens==="13"?"false":"true"}"${_rmLens==="13"?"":' class="on"'}>Two years</button></div>
       <div id="rmChart"></div>
       <div class="landmark-grid" style="margin-top:14px">
         <div class="lm"><div class="lmv">${day1W()}<span style="font-size:11px">kg</span></div><div class="lml">Start</div><div class="lmd">${fmtDM(DAY1_ISO)} ’${DAY1_ISO.slice(2,4)}</div></div>
@@ -3173,8 +3177,8 @@ var TERMS={
  check1k:{w:"1 km check",t:()=>"About 4 km in all: 1.5 km easy, 1 km hard but controlled, 1.5 km easy. Its time seeds every run pace; until then, run by the talk test."},
  // source: RUN_PLAN "you can speak in full sentences"; threshold "a few words at a time"
  talktest:{w:"talk test",t:()=>"Easy means you can speak in full sentences. Threshold is comfortably hard, a few words at a time."},
- // source: How the week works ("Two days sit between the quality run and each leg day"); RUN_PLAN threshold and 10 km pace sessions
- quality:{w:"quality run",t:()=>"The week’s hard run: threshold or 10 km-pace work by the plan. Two days sit between it and each leg day."},
+ // source: How the week works ("Each leg day is at least two days from the Tuesday run"); RUN_PLAN threshold and 10 km pace sessions
+ quality:{w:"quality run",t:()=>"The week’s hard run: threshold or 10 km-pace work by the plan. Each leg day is at least two days from it."},
  // source: Day-1 list "These numbers are Day 1 for the scoreboard and the body-fat estimate"
  baseline:{w:"baseline",t:()=>"Your Day 1 weigh-in and first tapes. They are Day 1 for the scoreboard and the body-fat estimate."}
 };
@@ -3347,7 +3351,11 @@ function stripHintHTML(){return (!planStarted()||freshDevice()||planWeek()===1)?
 function weekLineHTML(){if(!planStarted())return "";const r=weeklyReview(),v=String(r.verdict||"").replace(/<[^>]+>/g,""),one=((v.match(/^.*?[.!?](\s|$)/)||[v])[0]).trim();
   if(!r.total)return `<button type="button" class="verdict info wk-line" id="weekLine" onclick="goToReview()">${esc(one)} ›</button>`;
   return `<button type="button" class="verdict ${r.cls} wk-line" id="weekLine" onclick="goToReview()">${esc(one)} Weight ${r.rate==null?"—":sgn(r.rate,2)} kg a week, aim ${sgn(r.target,2)}. ›</button>`;}
-function weekCountsTxt(){const ws=weekStartISO(planStarted()?planWeek():1);let l=0,r=0;for(let i=0;i<7;i++){const p=dayPlan(dateAdd(ws,i));if(p.kind==="lift")l++;if(p.kind==="run"||p.kind==="race"||(p.run&&!/^(opt|walk)$/.test(p.run.t)))r++;}return l+" lift"+(l===1?"":"s")+" · "+r+" run"+(r===1?"":"s");}
+function weekCounts(){const ws=weekStartISO(planStarted()?planWeek():1);let l=0,r=0,o=0,w=0;for(let i=0;i<7;i++){const iso=dateAdd(ws,i),p=dayPlan(iso);if(p.kind==="lift")l++;const wk=planWeekOf(iso),pr=(runWeek(wk).runs||[]).find(x=>dateForWeekDay(wk,x.d)===iso),pt=p.run?(pr?pr.t:p.run.t):"";if(pt==="opt")o++;else if(pt==="walk")w++;else if(p.kind==="run"||p.kind==="race"||p.run)r++;}return {l,r,o,w};} /* 5 Dec 2026, v18.1 review: optional and walk come from the plan's own type (runWeek), not from runForDate(), which turns the next run into "Easy run or a walk" (t easy) when the review rule is sleep or stress */
+/* 5 Dec 2026, v18.1: the fold summary counts the optional run or walk apart ("5 lifts · 2 runs + 1 optional"), so it agrees with the body's "three runs a week": two set runs and one optional. Counted from the week's plan, never typed. */
+/* 5 Dec 2026, v18.1: race week reads its own counts (the standing sentence names Legs B on Thursday and Upper B on Friday, which is not race week). Counts come from the plan. */
+function raceHowTxt(){if(!raceWeekISO(todayISO()))return "";const c=weekCounts(),rw=runWeek(raceWk()).runs||[],wr=rw.find(x=>x.t==="walk"),FD={Sun:"Sunday",Mon:"Monday",Tue:"Tuesday",Wed:"Wednesday",Thu:"Thursday",Fri:"Friday",Sat:"Saturday"},q=rw.find(x=>x.t==="quality");/* 5 Dec 2026, v18.1 review: race week's Wednesday is the plan's walk (t walk), not an optional run: its title and its "if you feel good" come from RUN_PLAN, every count and date from the plan */return "race week has "+nW(c.l)+" lifts and "+nW(c.r)+" runs, the last one the race on "+dS(RACE_ISO)+". "+(wr?FD[wr.d]+" is "+wr.title.charAt(0).toLowerCase()+wr.title.slice(1)+(/if you feel good/.test(wr.det||"")?", and Pull A only if you feel good":"")+". ":"")+"Legs B is off and Upper B moves to Thursday (skip its calf raises); after "+(q?FD[q.d]+"'s quality run":"the quality run")+" nothing is hard for the legs until the race.";}
+function weekCountsTxt(){const c=weekCounts();return c.l+" lift"+(c.l===1?"":"s")+" · "+c.r+" run"+(c.r===1?"":"s")+(c.o?" + "+c.o+" optional":"")+(c.w?" + "+c.w+" walk"+(c.w===1?"":"s"):"");}
 function eatTodayHTML(){const p=DB.profile,ph=(curPhase==="hyper"||curPhase==="race")?curPhase:"build",m=macros(ph),dp=dayPlan(todayISO());
   return `<div class="gc-eat" id="goalEat"><div class="gc-l">${planStarted()?"Eat today":"From Day 1, eat"} · at ${esc(p.weight)} kg</div><div class="gc-n" id="goalEatN"><b>${fmtInt(m.cal)} kcal</b> · <b>${m.pro} g protein</b></div>${dp.run&&planStarted()?'<div class="gc-m">Run day: move more of the carbohydrate toward the run.</div>':""}</div>`;}
 function goalCardHTML(){const c=compute(),p=DB.profile,over=bfCheck().over,ph=(curPhase==="hyper"||curPhase==="race")?curPhase:"build",g=gainModel(ph);
@@ -3416,15 +3424,15 @@ function renderHome(){_rollISO=todayISO();
   ${startBan}
   <div class="eyebrow" id="todayEye">${showT?"Today — "+todayDow+(todayISO()===DAY1_ISO?" · Day 1":""):"Day 1 — "+dS(FIRST_ISO)}</div>
   <section class="today" id="todayCard" aria-labelledby="todayEye todayTitle"><div class="today-band ${showT?tClass:fsClass}"><div class="tb-ic">${showT?tIc:fsIc}</div><div class="tb-txt"><div class="tb-day">${showT?fmtLong(todayISO()):fmtLong(FIRST_ISO)}</div><h3 class="tb-title" id="todayTitle">${showT?tTitle:fsTitle}</h3></div></div><div class="today-body">${showT?chipH+(_d1First?_d1:"")+ctaH+eatH+tBody:ctaH+eatH+fsBody}</div></section>
-  ${leaveSoonHTML()}${leaveCardHTML()}
+  ${onLeave(todayISO())?baseCard:""}${leaveSoonHTML()}${leaveCardHTML()}
   ${goalCardHTML()}
-  ${baseCard}
+  ${onLeave(todayISO())?"":baseCard}
   ${bfStaleHTML(true)}${planDoneHTML()}
   ${freshDevice()?firstOpenHTML():""}
   <div class="eyebrow cyan" id="weekEye">This Week — ${started?"Week "+wk+" · "+currentBlock().name:"Week 1 preview"} <span style="color:var(--text-3);font-weight:600;white-space:nowrap">(${weekRangeLabel(started?wk:1)})</span></div>
   <div class="weekstrip">${stripDays.map((t,ix)=>{const isT=showT&&t.day===todayDow,dd=dateForWeekDay(started?wk:1,t.day),p=dayPlan(dd),kind=p.kind==="lift"?"lift":(p.kind==="run"||p.kind==="race")?"run":"rest";let ic=kind==="lift"?ICON.lift:kind==="run"?ICON.run:ICON.rest;const pre=preDay1(dd),dn=!pre&&dayDone(dd),lbl=pre?"Not yet":p.kind==="lift"?((GYM[p.key]&&GYM[p.key].name)||"Lift").split(" ")[0]:p.kind==="race"?"Race":p.kind==="run"?(p.run.t==="long"?"Long":p.run.t==="tt"?"Trial":p.run.t==="check"?"Check":p.run.t==="quality"?"Quality":"Easy"):"Rest";const go=stripCan(dd),tg=go?"button":"div";return `<${tg}${go?` type="button" onclick="stripOpen('${dd}')"`:""} data-iso="${dd}" class="wd${isT?" today":""}${pre?" pre":""}${dn?" done":""}"${isT?' aria-current="date"':""}><div class="wdn">${t.day}${isT?'<span class="sr-only"> today</span>':""}</div><div class="wdd">${+dd.slice(8)}${dn?'<span class="sr-only"> done</span>':""}</div><div class="wdi ${kind}">${ic}</div><div class="wdl">${lbl}</div></${tg}>`;}).join("")}</div>
   ${stripHintHTML()}${weekLineHTML()}
-  ${foldHTML("weekHow","How the week works",weekCountsTxt(),`<div class="calc-note" id="howWeek" style="margin-top:8px"><b>How the week works:</b> ${wk1HowTxt()||"five lifts and three runs, lift first. Legs A Saturday, a long easy run Sunday, Push A Monday, the "+term("quality","quality run")+" Tuesday, Pull A Wednesday (an optional easy run or walk fits, 6 hours away), Legs B Thursday, Upper B Friday. Two days sit between the quality run and each leg day. There is no weekly rest day: the Sunday run is easy, and the "+term("deload","deload")+" weeks halve the running and are the recovery."}</div>`)}
+  ${foldHTML("weekHow","How the week works",weekCountsTxt(),`<div class="calc-note" id="howWeek" style="margin-top:8px"><b>How the week works:</b> ${wk1HowTxt()||raceHowTxt()||"five lifts and three runs, lift first. Legs A Saturday, a long easy run Sunday, Push A Monday, the Tuesday run, Pull A Wednesday (an optional easy run or walk fits, 6 hours away), Legs B Thursday, Upper B Friday. Each leg day is at least two days from the Tuesday run. There is no weekly rest day: the Sunday run is easy, and the "+term("deload","deload")+" weeks halve the running and are the recovery."}</div>`)}
   ${started?`<div class="compbar"><div class="compcard lift"><div class="cc-top"><span class="cc-l">Lifts this week</span><span class="cc-v">${comp.lifts}/${comp.planned}</span></div><div class="dots">${liftDots}</div></div><div class="compcard run"><div class="cc-top"><span class="cc-l">Weigh-ins this week</span><span class="cc-v">${wiCount}/3</span></div><div class="dots">${runDots}</div></div></div>`:""}
   ${started?gmCardHTML():""}
   ${quickLogHTML()}
@@ -4244,13 +4252,13 @@ function renderGainCard(){
     ${actHtml}${leanHtml}`;
 }
 function renderMacros(){
-  const m=macros(curPhase),perMeal=Math.round(m.pro/5);
+  const m=macros(curPhase),perMeal=proPerMeal(m);
   document.getElementById("rCal").textContent=m.cal;document.getElementById("rCalN").textContent=m.surplus!==0?(sgn(m.surplus,0)+" / "+m.tdee):"maintenance";const _pn=document.getElementById("rProN");if(_pn)_pn.textContent=(m.pro/(parseFloat(DB.profile.weight)||83)).toFixed(1)+" g/kg";document.getElementById("rPro").textContent=m.pro+"g";document.getElementById("rCarb").textContent=m.carb+"g";document.getElementById("rCarbN").textContent="~"+(m.carb/DB.profile.weight).toFixed(1)+" g/kg";document.getElementById("rFat").textContent=m.fat+"g";
   let n="";
   if(bulkMode==="cut"||autoCutNow())n=`<b>Cut:</b> a controlled deficit, protein <b>${m.pro}g</b> (2.4 g/kg, ~${perMeal}g \u00d7 5), lifting unchanged \u2014 fat comes off, muscle stays. ${cutSpanCopy()}`;
-  else if(effMode()==="maintain"&&curPhase!=="race")n=`<b>Maintenance:</b> the roadmap holds your set point, so calories sit at maintenance. Protein <b>${m.pro}g</b> (~${perMeal}g × 5), lifting unchanged.`;
-  else if(curPhase==="build")n=`<b>Maximum lean gain:</b> the surplus is set to the fastest rate you can build muscle (see the Maximum Lean Gain engine below). The three runs a week burn some of it; if the scale lags the target, the Weekly Review adds food. Carbs stay high to power ${liftDaysW()} lifting days and three runs. Protein at <b>${perMeal}g</b> × 5 meals. The scale should climb — check the engine to confirm it's muscle, not fat.`;
-  else if(curPhase==="hyper")n=`<b>Growth phase, lifting first:</b> the surplus feeds the bar, and the three runs a week take a little of it; if the scale lags the target, the Weekly Review adds food. Protein <b>${m.pro}g</b> (~${perMeal}g × 5). No cut starts by itself: a cut runs only when you switch Numbers to Cut, and the Weekly Review says it is an option once the lean target is banked and the waist has moved \u2014 not a body-fat guess.`;
+  else if(effMode()==="maintain"&&curPhase!=="race")n=`<b>Maintenance:</b> the roadmap holds your set point, so calories sit at maintenance. Protein <b>${m.pro}g</b> (~${perMeal}g × ${proMeals()}), lifting unchanged.`;
+  else if(curPhase==="build")n=`<b>Maximum lean gain:</b> the surplus is set to the fastest rate you can build muscle (see the Maximum Lean Gain engine below). The three runs a week burn some of it; if the scale lags the target, the Weekly Review adds food. Carbs stay high to power ${liftDaysW()} lifting days and three runs. Protein at <b>${perMeal}g</b> × ${proMeals()} meals. The scale should climb — check the engine to confirm it's muscle, not fat.`;
+  else if(curPhase==="hyper")n=`<b>Growth phase, lifting first:</b> the surplus feeds the bar, and the three runs a week take a little of it; if the scale lags the target, the Weekly Review adds food. Protein <b>${m.pro}g</b> (~${perMeal}g × ${proMeals()}). No cut starts by itself: a cut runs only when you switch Numbers to Cut, and the Weekly Review says it is an option once the lean target is banked and the waist has moved \u2014 not a body-fat guess.`;
   else n=`<b>Maintenance week:</b> near maintenance with carbs kept high — for a deload week, illness or travel. Not a diet: the surplus comes back the day training does.`;
   n+=` <span style="color:var(--text-3)">Calibrate to your real weight trend in Track.</span>`;
   document.getElementById("calNote").innerHTML=n;
@@ -4553,7 +4561,7 @@ function renderMealPlan(){
       <div class="card-st">${mealStCopy(g)} The plan below is ~${planKc} kcal · ~${planP}g protein per day.</div>
       <div class="dose-grid" style="margin-top:12px">
         <div class="dose"><div class="dn">Your target</div><div class="dv">${m.cal}<small>kcal/day · ${modeName(g.eff)}</small></div></div>
-        <div class="dose"><div class="dn">Protein</div><div class="dv">${m.pro} g<small>~${Math.round(m.pro/5)}g × 5 meals</small></div></div>
+        <div class="dose"><div class="dn">Protein</div><div class="dv">${m.pro} g<small>~${proPerMeal(m)}g × ${proMeals()} meals</small></div></div>
         <div class="dose"><div class="dn">${g.rateKgWk<0?"Loss rate":"Gain rate"}</div><div class="dv">${sgn(g.rateKgWk,2)}<small>kg/week</small></div></div>
       </div>
       <div class="note go" style="margin-top:10px"><b>Scaling:</b> ${scaleMsg} Change the mode (Lean, Balanced, Maximum, Aggressive or Cut) in Numbers and this target updates.</div>
@@ -4582,7 +4590,7 @@ function renderMealPlan(){
     </div>
 
     <div class="card"><div role="heading" aria-level="3" class="card-t" style="color:var(--go)"><span class="ic">${ICON.check}</span>5 Diet Rules for Maximum Lean Gain</div><div class="prose" style="margin-top:6px">
-      <p>• <b>Hit protein every day, no exceptions.</b> ~${m.pro}g, spread over 4-5 meals of ~${Math.round(m.pro/5)}g. This is the non-negotiable that turns training into muscle.</p>
+      <p>• <b>Hit protein every day, no exceptions.</b> ~${m.pro}g, spread over ${nW(proMeals())} meals of ~${proPerMeal(m)}g. This is the non-negotiable that turns training into muscle.</p>
       ${g.rateKgWk<0?`<p>• <b>Eat in a controlled deficit, not a crash.</b> Aim for ${sgn(g.rateKgWk,2)} kg/week. Faster costs muscle — let the Maximum Lean Gain engine police it.</p>`:`<p>• <b>Eat in a controlled surplus, not a dirty bulk.</b> Aim for ${sgn(g.rateKgWk,2)} kg/week. Faster means fat — let the Maximum Lean Gain engine police it.</p>`}
       ${g.rateKgWk<0?"<p>• <b>Carbs fuel the lifting.</b> Rice, pap, oats and potatoes are cheap and keep the bar moving while the fat comes off — trim fat before you trim carbs.</p>":"<p>• <b>Carbs are your friend on a bulk.</b> Rice, pap, oats and potatoes are cheap, fuel hard lifting, and drive growth. Don't fear them.</p>"}
       <p>• <b>Eat most carbs around training.</b> Breakfast and your pre/post-gym meals are the best time for the biggest carb servings.</p>
@@ -4653,8 +4661,11 @@ function chartObs(id){const el=document.getElementById(id),pr=el&&el.querySelect
 function chartWatch(){const p=_chartPend;_chartPend=[];if(typeof ResizeObserver!=="function"){p.forEach(id=>{delete _chartFn[id];});return;}if(!_chartRO)_chartRO=new ResizeObserver(chartOnResize);
   const miss=p.filter(id=>!chartObs(id));if(miss.length)requestAnimationFrame(()=>miss.forEach(id=>{if(!chartObs(id))delete _chartFn[id];}));
   const k=Object.keys(_chartFn);if(k.length>120)k.forEach(id=>{const el=document.getElementById(id);if(!el||!el.isConnected)delete _chartFn[id];});}
+/* 5 Dec 2026, v18.1: the observer callback only reads and decides; the redraw (a DOM write) runs in one requestAnimationFrame per host, so no write happens inside the callback ("ResizeObserver loop completed with undelivered notifications"). */
+var _chartRaf={};
 function chartOnResize(es){es.forEach(e=>{const pr=e.target,el=pr.parentElement,c=el&&_chartFn[el.id];if(!c||!el.isConnected){_chartRO.unobserve(pr);if(el&&c)delete _chartFn[el.id];return;}
-  const cw=pr.clientWidth;if(!cw)return;const sv=el.querySelector("svg[data-tip]"),lost=!!sv&&!_tips[sv.dataset.tip];if(cw===c.cw&&!lost)return;c.cw=cw;const W=chartClamp(cw);_chartLastW[c.key]=W;if(W!==c.w||lost)chartDraw(el,c,W);});}
+  const cw=pr.clientWidth;if(!cw)return;const sv=el.querySelector("svg[data-tip]"),lost=!!sv&&!_tips[sv.dataset.tip];if(cw===c.cw&&!lost)return;c.cw=cw;const W=chartClamp(cw);_chartLastW[c.key]=W;if(W!==c.w||lost)chartLater(el.id);});}
+function chartLater(id){if(_chartRaf[id])return;_chartRaf[id]=requestAnimationFrame(()=>{delete _chartRaf[id];const el=document.getElementById(id),c=el&&_chartFn[id];if(!c||!el.isConnected)return;const sv=el.querySelector("svg[data-tip]"),lost=!!sv&&!_tips[sv.dataset.tip],W=chartClamp(c.cw);if(W!==c.w||lost)chartDraw(el,c,W);});}
 function chartDraw(el,c,W){const old=el.querySelector("svg[data-tip]"),ti=old?old._ti:null,foc=!!old&&document.activeElement===old,box=el.querySelector(".chart-in");if(!box)return;
   const oid=old?old.dataset.tip:null,ov=oid?_tips[oid]:null;if(oid)delete _tips[oid];
   const html=c.draw(W);if(!html){if(ov)_tips[oid]=ov;return;}c.w=W;el.dataset.cw=W;box.outerHTML=chartInHTML(W,html);_chartRedraws++;
@@ -4932,7 +4943,7 @@ function fastLegalHTML(){
   <div class="calc-note" style="margin-top:12px"><b>The ceiling is biological, not motivational.</b> Muscle is built by protein synthesis and recovery, and neither can be legally accelerated past roughly half a kilo of lean tissue a month for an intermediate in his late thirties. The fastest legal route is not a secret \u2014 it is simply reaching that ceiling every single week instead of most weeks.</div>
   <div class="calc-note" style="margin-top:10px"><b>What reaches it:</b> five lift days and three runs a week, with the last set of every exercise at RIR 0\u20131 (at least RIR 1 on the six main lifts) and the numbers logged \u00b7 ${Math.round(DB.profile.weight*proFactor())} g protein daily \u00b7 a 300\u2013500 kcal surplus (Aggressive runs at ~${aggrPrice().surplus} kcal to ${dSY(aggrEndISO())}) \u00b7 7\u20139 hours of sleep \u00b7 creatine 5 g every day, the only supplement with a real size effect \u00b7 caffeine for output on the days that matter \u00b7 protein spread across 4\u20135 feedings of at least 35 g each, not two big ones \u00b7 30\u201340 g slow protein in the 20:00 window \u2014 overnight synthesis is growth you get for free.</div>
   <div class="calc-note" style="margin-top:10px"><b>What only pretends to:</b> a bigger surplus (buys fat, not speed \u2014 and the cut to remove it costs more building weeks than it saved) \u00b7 sets beyond ~20 per muscle per week \u00b7 supplement stacks beyond creatine, caffeine, protein and D3 \u00b7 changing the programme.</div>
-  <div class="calc-note" style="margin-top:10px"><b>The silent brakes \u2014 things that cost speed without feeling like mistakes:</b> alcohol (a heavy night, about 12 drinks in the study, 1.5 g per kg, cut muscle building by about a quarter even with a protein shake) \u00b7 chronic sleep under 6 hours (less lean gain and more fat gain on the identical diet) \u00b7 under-eating on rest days (muscle is built on the days you don\u2019t train) \u00b7 a protein-free breakfast (the first feeding sets the day\u2019s synthesis floor).</div>
+  <div class="calc-note" style="margin-top:10px"><b>The silent brakes \u2014 things that cost speed without feeling like mistakes:</b> alcohol (a heavy night, about 12 drinks in the study, 1.5 g per kg, cut muscle building by about a quarter even with a protein shake) \u00b7 chronic sleep under 6 hours (less lean gain and more fat gain on the identical diet) \u00b7 under-eating on run days (a session keeps building muscle for at least a day after it) \u00b7 a protein-free breakfast (the first feeding sets the day\u2019s synthesis floor).</div>
   <div class="calc-note" style="margin-top:10px"><b>The one legal medical lever:</b> a blood panel \u2014 total and free testosterone, TSH, vitamin D, ferritin, HbA1c, lipids (Lancet/Ampath, roughly R1,500\u20133,000). If a doctor finds a clinical deficiency, treating it is legal and can restore a normal gain rate. That is the entire legal pharmacology. Anabolic steroids stay prescription-only under South African law and outside this plan by your own rule.</div>
   <div class="calc-note" style="margin-top:10px"><b>Aggressive mode — the top of the legal dial:</b> ${aggrGuideCopy()}</div>
   <div class="verdict ok" style="margin-top:12px"><b>So the plan is already the fastest legal plan.</b> What decides the speed now is not a setting \u2014 it is attendance, logged progression and sleep. Day 1 is ${fmtLong(DAY1_ISO)}.</div></div>`;
@@ -5043,7 +5054,7 @@ function weeklyReview0(){
   else if((()=>{const sl=DB.sleep.filter(x=>x.date>=dateAdd(todayISO(),-7));return sl.length>=3&&sl.reduce((a,x)=>a+x.h,0)/sl.length<7;})()){const sl=DB.sleep.filter(x=>x.date>=dateAdd(todayISO(),-7));const avg=sl.reduce((a,x)=>a+x.h,0)/sl.length;verdict="Sleep averaged "+avg.toFixed(1)+" h this week \u2192 recovery is the limiter, not the programme. Your next run becomes an easy run or a walk; fix lights-out before adding anything"+(aggrLive()?"; if it stays under 7 h, step Aggressive down to Maximum.":".");cls="warn";rule="sleep";}
   else if(stress!=null&&(stress>=4||(stress===3&&_slA!=null&&_slA<7))){verdict=(stress>=5?"You rated this week 5 of 5 outside the gym. Keep every session, but on the top sets use the 2 in reserve, not the 1, and get to bed on time.":"A heavy week outside the gym. Train as planned, protect sleep, no extra sets.")+" Your next run becomes an easy run or a walk.";cls="warn";rule="stress";}
   else if(att.before<att.due&&lifts<att.dueNow&&lateWeek){verdict=att.before+" of "+att.due+" sessions due before today are logged \u2192 attendance is the limiter, not the programme. "+(att.planned===5?"Protect the five.":"Protect the rest of the week.");cls="warn";rule="attend";}
-  else if(drinks!=null&&drinks>=1&&stalls>0&&prs===0&&wk>=3&&!dl&&(lateWeek||lifts>=3)){verdict="Drinks this week: "+drinks+", and lifts stalled. Alcohol is the easiest recovery lever to pull: fewer drinks, especially on training nights.";cls="warn";rule="alcohol";}
+  else if(drinks!=null&&drinks>=1&&stalls>0&&prs===0&&wk>=3&&!dl&&(lateWeek||lifts>=3)){verdict="Drinks this week: "+drinks+", and lifts stalled. Alcohol is the easiest recovery lever to pull: fewer drinks, and no heavy night after a session.";cls="warn";rule="alcohol";}
   else if(stalls>0&&prs===0&&wk>=3&&!dl&&(lateWeek||lifts>=3)){verdict="No e1RM improved on last week \u2192 add 2\u20133 sets to the stalled muscles, or deload them one week and come back.";cls="warn";rule="stall";}
   else if(phaseNew&&rate==null){verdict=_ph.phase+" started "+fmtDM(phStart)+": the scale is judged from its own weigh-ins, so the first rate reading needs two of them a week apart. Until then hold the plan and beat last week’s reps.";rule="wait";}
   else if(stalls>0&&prs===0&&wk>=3&&!dl){verdict="Too early to judge strength: one or two sessions are not a week. The stall check starts with the third session, or on Thursday. Keep the plan and beat last week’s reps.";rule="wait";}
@@ -6399,9 +6410,11 @@ function gmRowAria(k,s){const g=s.groups.find(x=>x.key===k);return g?g.name+": "
    credit is gmBuild's own rule (each week stops at its cap). A past week is always labelled "past"; a leave week is labelled with its reason, never a shortfall. ===== */
 var GM_PLAY_MS=700;
 function gmReplayOn(s){return !!(_gm.sw&&s&&_gm.sw<s.wk);}
-function gmLeaveWk(w){const lv=fdLeave();if(!lv)return false;const ws=weekStartISO(w);return lv.from<=dateAdd(ws,6)&&lv.to>=ws;}
+/* 5 Dec 2026, v18.1: a week counts as leave only when at least GM_LEAVE_MIN of its 7 days are leave days (week 1, Sat 5 - Fri 11 Dec, has one: a working week). */
+var GM_LEAVE_MIN=4;
+function gmLeaveWk(w){const lv=fdLeave();if(!lv)return false;const ws=weekStartISO(w),we=dateAdd(ws,6),a=lv.from>ws?lv.from:ws,z=lv.to<we?lv.to:we;return a<=z&&dayDiff(a,z)+1>=GM_LEAVE_MIN;}
 function gmHistPlan(s,w){if(_gm.hps!==s){_gm.hps=s;_gm.hp={};}return _gm.hp[w]||(_gm.hp[w]=gmDose(weekStartISO(w),gmFallback()));}
-function gmHistValues(s,w){const o={},lv=gmLeaveWk(w),pl=gmHistPlan(s,w),hw=s.hist[w-1];s.groups.forEach((g,i)=>{const p=pl[i],d=hw[i],t=p>0?d/p:null,v=(lv&&d===0)?{t:null,band:null,glow:0}:{t,band:gmBand(t==null?0:Math.min(100,Math.round(t*100))),glow:0};g.mesh.forEach(k=>{o[k]={t:v.t,band:v.band,glow:0};});});return o;}
+function gmHistValues(s,w){const o={},pl=gmHistPlan(s,w),hw=s.hist[w-1];/* 5 Dec 2026, v18.1 review: a leave week is drawn like any other (a 0-set muscle is under 60%); only the label says "on leave", because the leave card says "Same plan, more time" */s.groups.forEach((g,i)=>{const p=pl[i],d=hw[i],t=p>0?d/p:null,v={t,band:gmBand(t==null?0:Math.min(100,Math.round(t*100))),glow:0};g.mesh.forEach(k=>{o[k]={t:v.t,band:v.band,glow:0};});});return o;}
 function gmHistLevel(s,w,gi){let c=0;for(let u=0;u<w;u++)c+=Math.min(s.hist[u][gi],gmCap(weekStartISO(u+1))[gi]);return gmLevel(c);}
 function gmHistAria(s,w){const pl=gmHistPlan(s,w);return "Muscle map, week "+w+" (past)"+(gmLeaveWk(w)?", on leave":"")+". "+s.groups.map((g,i)=>g.short+" "+s.hist[w-1][i]+" of "+pl[i]+" sets, Level "+gmHistLevel(s,w,i)).join("; ")+".";}
 function gmHistDetailTxt(k,s,w){const gi=s.groups.findIndex(x=>x.key===k);if(gi<0)return "";const g=s.groups[gi];return g.name+" · week "+w+" · "+s.hist[w-1][gi]+" / "+gmHistPlan(s,w)[gi]+" hard sets · Level "+gmHistLevel(s,w,gi)+" at the end of that week"+(gmLeaveWk(w)?" · on leave":"");}

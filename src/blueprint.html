@@ -726,7 +726,8 @@ html.rest-on.rest-big{scroll-padding-bottom:calc(300px + env(safe-area-inset-bot
 .tab svg{width:20px;height:20px}
 .brand-txt h1{font-size:17px;line-height:1.12}
 .cta{width:100%;padding:15px 16px;font-size:16px;font-weight:700;border-radius:14px;margin:-4px 0 14px;letter-spacing:.01em}
-.card,.today,.hero{animation:fadeUp var(--dur-2) var(--ease-out) both}
+/* 5 Dec 2026, v18.1: fill "backwards" (the end state is the default: opacity 1, transform none), so a finished entrance leaves no animation in document.getAnimations() */
+.card,.today,.hero{animation:fadeUp var(--dur-2) var(--ease-out) backwards}
 .no-anim .card,.no-anim .today,.no-anim .hero{animation:none}
 @keyframes fadeUp{from{opacity:.75;transform:translateY(4px)}to{opacity:1;transform:none}}
 /* 4D: cardsh folded into the 4D layer block */

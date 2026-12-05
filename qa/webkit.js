@@ -186,7 +186,27 @@ T('webkit tech: no manifest or service worker on file:// (install layer is http-
  await safe(pg,()=>switchView('fuel'));await wait(300);
  const lf=await safe(pg,()=>({fl:!!document.getElementById('fuelLeave'),trim:document.querySelectorAll('#mealPlanWrap .mp-trim').length,sw:document.documentElement.scrollWidth}));
  T('webkit leave: Sat 19 Dec Home shows the leave card (day 9 of 32) and the Brief leave line, Fuel shows the leave note and a trim line under each meal-plan day, no sideways scroll, no console error',!!lh&&lh.card==='On leave \u00b7 day 9 of 32'&&/^Leave: day 9 of 32/.test(lh.brief||'')&&lh.sw<=390&&!!lf&&lf.fl&&lf.trim===3&&lf.sw<=390&&perr.length===0,JSON.stringify({lh,lf,perr:perr.slice(0,2)}));
- await c.close();}
+ await c.close();
+ // v18.1 (5 Dec 2026): the leave card's fold on Safari's engine. Sat 12 Dec = leave day 2 and the last day of the Day-1 baseline card: the fold is closed, the heading and the span line show, the baseline card sits above the leave card; a tap opens it and a second tap closes it; the header does not move on screen when it opens (CLAUDE.md gotcha 47: compare position, not scrollY); day 1 (Fri 11 Dec) opens it.
+ const c2=await b.newContext({viewport:{width:390,height:844},deviceScaleFactor:2,timezoneId:'Africa/Johannesburg'});
+ await c2.route(u=>!(u.protocol==='file:'||u.protocol==='data:'||u.protocol==='blob:'),r=>r.fulfill({status:200,contentType:'text/css',body:''}));
+ await c2.addInitScript(MOCKS('2026-12-12'));
+ const pg2=await c2.newPage();const perr2=[];pg2.on('pageerror',e=>perr2.push(e.message));pg2.on('console',m=>{if(m.type()==='error')perr2.push(m.text());});
+ await pg2.goto('file://'+file,{waitUntil:'load'});await wait(1200);
+ const lfst=()=>safe(pg2,()=>{const g=i=>document.getElementById(i),f=g('leaveFold'),p=f&&f.querySelector('.prose'),h=f&&f.querySelector('.tool-h'),lc=g('leaveCard'),bc=g('baselineCard'),vis=e=>!!e&&e.getClientRects().length>0;return {open:!!f&&f.classList.contains('open'),prose:vis(p),exp:h&&h.getAttribute('aria-expanded'),top:h?Math.round(h.getBoundingClientRect().top):null,head:lc&&lc.querySelector('.card-t')?lc.querySelector('.card-t').textContent.trim():null,headVis:vis(lc&&lc.querySelector('.card-t')),spanVis:vis(lc&&lc.querySelector('.card-st')),h:lc?Math.round(lc.getBoundingClientRect().height):null,baseAbove:!!(bc&&lc&&(bc.compareDocumentPosition(lc)&4)),sw:document.documentElement.scrollWidth};});
+ await safe(pg2,()=>switchView('home'));await wait(300);
+ await safe(pg2,()=>{const h=document.querySelector('#leaveFold .tool-h');if(h)h.scrollIntoView({block:'center'});});await wait(250);
+ const f0=await lfst();await pg2.click('#leaveFold .tool-h');await wait(300);const f1=await lfst();await pg2.click('#leaveFold .tool-h');await wait(300);const f2=await lfst();
+ await c2.close();
+ const c3=await b.newContext({viewport:{width:390,height:844},deviceScaleFactor:2,timezoneId:'Africa/Johannesburg'});
+ await c3.route(u=>!(u.protocol==='file:'||u.protocol==='data:'||u.protocol==='blob:'),r=>r.fulfill({status:200,contentType:'text/css',body:''}));
+ await c3.addInitScript(MOCKS('2026-12-11'));
+ const pg3=await c3.newPage();await pg3.goto('file://'+file,{waitUntil:'load'});await wait(1200);
+ const d1=await safe(pg3,()=>{const f=document.getElementById('leaveFold'),p=f&&f.querySelector('.prose'),lc=document.getElementById('leaveCard');return {open:!!f&&f.classList.contains('open'),prose:!!p&&p.getClientRects().length>0,head:lc&&lc.querySelector('.card-t')?lc.querySelector('.card-t').textContent.trim():null,txt:p?p.textContent.replace(/\s+/g,' '):''};});
+ await c3.close();
+ // 5 Dec 2026, v18.1 review: Fri 11 Dec's prose now carries the corrected drink line (any drink comes after training, no heavy nights), never "skip the night before" a leg day.
+ T('webkit leave fold: Sat 12 Dec (leave day 2) the fold is closed with the heading and span line showing and the card under 300 px, the baseline card is above it, a tap opens it (aria-expanded true, prose showing) with its header where it was on screen, a second tap closes it, no sideways scroll or console error; Fri 11 Dec (day 1) it is open',
+  !!f0&&!f0.err&&f0.open===false&&f0.prose===false&&f0.exp==='false'&&f0.head==='On leave · day 2 of 32'&&f0.headVis&&f0.spanVis&&f0.h<300&&f0.baseAbove&&!!f1&&f1.open&&f1.prose&&f1.exp==='true'&&Math.abs(f1.top-f0.top)<=2&&!!f2&&f2.open===false&&f2.prose===false&&f2.sw<=390&&perr2.length===0&&!!d1&&d1.open===true&&d1.prose===true&&d1.head==='On leave · day 1 of 32'&&d1.txt.includes('Every day on leave has a session, so any drink comes after training, and a heavy night slows muscle repair even with protein in: no heavy nights, and still have the 20:00 protein.')&&!/skip the night before/.test(d1.txt),JSON.stringify({f0,f1,f2,d1,perr2:perr2.slice(0,2)}));}
 // Round-3 stage S3 (29 Sep 2026): accessibility as Safari runs it -- the keyboard pattern on the tab bar and the custom accordion buttons, the focus ring (Safari's own default ring was 2.94:1 on the segment buttons), the toast live region, the Lift toggles keeping the page in place, and the tab bar's layout unchanged by the new tablist wrapper.
 {const MOCKS=iso=>"(function(){var R=Date;var base=new R('"+iso+"T09:00:00+02:00').getTime();class M extends R{constructor(...a){if(a.length===0)super(base);else super(...a);}static now(){return base;}}window.Date=M;})();";
  const DEMO=fs.readFileSync(path.join(__dirname,'fixtures/demo.setup.js'),'utf8').trim().split('\n').pop();
@@ -212,6 +232,7 @@ T('webkit tech: no manifest or service worker on file:// (install layer is http-
  const a2=await safe(pg,()=>{const h=document.querySelector('.supp-h');return {exp:h.getAttribute('aria-expanded'),kept:document.activeElement===h};});
  T('webkit a11y: Enter opens and Space closes a supplement accordion (role=button div), aria-expanded in step, focus kept',!!a1&&a1.exp==='true'&&a1.open&&a1.kept&&!!a2&&a2.exp==='false'&&a2.kept,JSON.stringify({a1,a2}));
  // the focus ring in Safari
+ // 5 Dec 2026, v18: the role=link card on Home was removed in the first-sight pass; the Home control that takes the ring is the Next Milestone card's text button, so the list ends '#milestoneCard .btn-text' (was '.card[role=link]').
  await pg.keyboard.press('Tab');
  const ring=await safe(pg,async()=>{const out=[],W=ms=>new Promise(r=>setTimeout(r,ms));const chk=async(v,sel)=>{switchView(v);await W(250);if(v==='lift'){const t=document.getElementById('liftSet'),h=document.getElementById('liftSetH');if(t&&h&&!t.classList.contains('open'))h.click();await W(60);}const e=[...document.querySelectorAll(sel)].find(x=>x.getClientRects().length);if(!e){out.push('missing '+sel);return;}e.focus();await W(320);const cs=getComputedStyle(e);if(cs.outlineStyle!=='solid'||parseFloat(cs.outlineWidth)<2||cs.outlineColor!=='rgb(255, 197, 61)')out.push(sel+' '+cs.outlineStyle+' '+cs.outlineWidth+' '+cs.outlineColor);};
    await chk('lift','#locSeg button');await chk('lift','#liftBody .chk');await chk('lift','#dayPills .pill');await chk('fuel','.supp-h');await chk('track','#tp-weight .del');await chk('track','.track-tabs button');await chk('home','#milestoneCard .btn-text');return out;});
@@ -222,6 +243,7 @@ T('webkit tech: no manifest or service worker on file:// (install layer is http-
  const s0=await safe(pg,()=>{const e=document.querySelector('#locSeg');e.scrollIntoView({block:'center'});return {y:Math.round(scrollY),top:Math.round(e.getBoundingClientRect().top)};});await wait(150);
  await pg.click('#locSeg button[data-loc="home"]');await wait(500);
  const s1=await safe(pg,()=>({y:Math.round(scrollY),top:Math.round(document.querySelector('#locSeg').getBoundingClientRect().top),pressed:document.querySelector('#locSeg button[data-loc="home"]').getAttribute('aria-pressed')}));
+ // 5 Dec 2026, v18: the scrollY comparison (Math.abs(s1.y-s0.y)<=2) was dropped on purpose (CLAUDE.md gotcha 47): text above the toggle can re-wrap on other fonts, so scrollY moves while the control stays put. The check compares the toggle's position on screen (top), which is what the reader sees.
  T('webkit a11y: tapping the Lift Home/Gym toggle leaves the page and the toggle where they were, and the new choice is aria-pressed',!!s0&&!!s1&&s0.y>50&&Math.abs(s1.top-s0.top)<=2&&s1.pressed==='true',JSON.stringify({s0,s1}));
  // toast live region
  const t0=await safe(pg,()=>{const t=document.getElementById('toast');const a=[t.getAttribute('role'),t.getAttribute('aria-live')].join('/');toast('That did not save',false,true);return {fresh:a,bad:[t.getAttribute('role'),t.getAttribute('aria-live')].join('/')};});

@@ -253,7 +253,7 @@ Each is pinned by a section AU check that fails under its own mutation.
 - **K55 (Task C6)** A faster or slower gain rate, or a tighter trim trigger (1.6 x to about 1.25 x). Faster adds scale weight, not muscle; slower leaves less fat to cut later.
 - **K56 (Task C7, extends K45)** Leave extras: a fourth meal, a Friday pump session after Sat 26 Dec, a 9 h sleep target (needs the fourth meal because of the 20:00 and 04:30 windows).
 - **K57 (5 Dec 2026, first-sight build, built only in minimal form)** `drugfree` and `e1rm` terms defined but not placed; no #d1Lift note; #runFuel and #p22Score not folded; Numbers keeps the old gain-card title; Roadmap #rmNow has no "How" link; Events has no jump bar; the GUIDE2 byte-equal fixture was not built; no WebKit-only first-sight checks.
-- **K58 (5 Dec 2026, 4D build, parked with reasons in SPEC_4D.md section 8)** One live WebGL context (module v1.3), the two-ring 10K and block progress, lens default "Next 13 weeks" while `planWeek()<=13`, `numU()` units treatment, emoji to line icons, settling digits, staggered entrance, View Transitions. Rejected outright: a future body, physique morph, count-up tickers, gyro parallax, haptics, a second WebGL scene. The Track figure sits below the first screen (y about 737).
+- **K58 (5 Dec 2026, 4D build, parked with reasons in SPEC_4D.md section 8)** One live WebGL context (module v1.3), the two-ring 10K and block progress, lens default "First 13 weeks" while `planWeek()<=13`, `numU()` units treatment, emoji to line icons, settling digits, staggered entrance, View Transitions. Rejected outright: a future body, physique morph, count-up tickers, gyro parallax, haptics, a second WebGL scene. The Track figure sits below the first screen (y about 737).
 
 ## L. Not possible from a web app (and the honest alternative)
 
@@ -269,3 +269,16 @@ Each is pinned by a section AU check that fails under its own mutation.
 - Closed 15 Nov 2026: LEDGER 24-25 now read "the best pick for every item regardless of price, sourced anywhere", and that is built. Question (1) below is moot (every pick says whether its mark was found on the certifier's database); question (2) still stands: each monthly cost is at the "how" dose on its card. Was: Takealot-only supplements and Woolworths-only food are approved but not built (LEDGER 24-25). Needs two answers from Kwezi: (1) premium picks where no certified product exists (say so, or buy marketplace-claimed ones); (2) cost omega-3 and D3 at the app's "highest dose" (3 g, 4,000 IU) or its "how" dose (1-2 g, 1,000-2,000 IU) - the two lines in the app disagree.
 - sci-07 magnesium ceiling (350-400 mg vs the 350 mg upper level it quotes) and a possible collagen dose of 30 g are dose changes, Kwezi's call.
 - Round-3 stages 4-6 not yet rebuilt after the container reset: update bar, wake-lock race, chart-registry cap, wording items sci-01/02/05/06/10/11/15, and the four small additions (neck in the baseline, Brief D3 caveat, sleep in Quick log, which-copy line).
+
+## v18.1 review fixes (5 Dec 2026) - Shipped, each with its check
+- Week fold summary "5 lifts · 2 runs + 1 optional" (also deload week 6 and race week 10) · V181-1
+- One per-meal protein framing on the leave card and Fuel · V181-2
+- Leave wording fits the plan (no rest day, no training nights) · V181-3
+- Leave card fold (open day 1, closed from day 2, memory only) and the baseline card above it · V181-4a, V181-4b, V181-4c, WebKit "leave fold"
+- Roadmap lens "First 13 weeks" · V181-5 and 4D3
+- Leave week = 4+ leave days · V181-6, 4D5, 4D-SEL
+- Resize redraw after the frame · V181-7
+- fadeUp fill "backwards", getAnimations() empty · 4D-BAT (Chromium and WebKit)
+- Test premise comments (items 9-13) · no new check; dated comments in qa_full.js and webkit.js
+- Review round: drink line follows the evidence (V181-3), race-week fold and walk (V181-1), optional read from the plan type (V181-1, sleep case), protein copy (V181-2, LV4), silent-brakes and how-week wording (D1D7), leave weeks drawn like any other (4D-LV, V181-6), V181-4c and GMM7 made able to fail
+- **K59 (5 Dec 2026, review round, not changed here)** `runForDate0`'s sleep/stress branch rewrites the next run to t easy ("Easy run or a walk") and so drops the plan's optional mark; callers that need the plan type (`weekCounts()`) read `runWeek()` instead. A later round could carry the original type through (for example `o.was`) so no caller has to re-derive it.
