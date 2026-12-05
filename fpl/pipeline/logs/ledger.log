@@ -1,5 +1,5 @@
-ledger: 491 forecasts logged since 2026-11-30 in 54 series; 31 settled, 6 scored (one per event in each series and horizon), 25 not scored as a repeat or a roster not fielded; 460 waiting, the first at GW14. No series rests on 8 resolved gameweeks yet, so every one is too few to say. Classic and Draft are never pooled.
-ledger: 6 new row(s) from data/pre.json (hash c8074137f12532be), 497 in all, written
+ledger: 497 forecasts logged since 2026-11-30 in 54 series; 31 settled, 6 scored (one per event in each series and horizon), 25 not scored as a repeat or a roster not fielded; 466 waiting, the first at GW14. No series rests on 8 resolved gameweeks yet, so every one is too few to say. Classic and Draft are never pooled.
+ledger: 78 new row(s) from data/pre.json (hash 74400ffa6672125b), 575 in all, written
   not logged: c-wc-latest-season (settles at GW38 on a path never played)
   not logged: c-wc-never-season (settles at GW38 on a path never played)
   not logged: c-wc-now-season (settles at GW38 on a path never played)
@@ -17,4 +17,4 @@ ledger: 6 new row(s) from data/pre.json (hash c8074137f12532be), 497 in all, wri
   not logged: forecast Draft Flatter version GW19 (not a number the block can settle)
   not logged: forecast Draft Flatter version GW38 (not a number the block can settle)
   not logged: forecast After the re-draft: what drafting well is worth (scenarios after the re-draft)
-ledger: 497 forecasts logged since 2026-11-30 in 54 series; 31 settled, 6 scored (one per event in each series and horizon), 25 not scored as a repeat or a roster not fielded; 466 waiting, the first at GW14. No series rests on 8 resolved gameweeks yet, so every one is too few to say. Classic and Draft are never pooled.
+ledger: 575 forecasts logged since 2026-11-30 in 54 series; 31 settled, 6 scored (one per event in each series and horizon), 25 not scored as a repeat or a roster not fielded; 544 waiting, the first at GW14. No series rests on 8 resolved gameweeks yet, so every one is too few to say. Classic and Draft are never pooled.

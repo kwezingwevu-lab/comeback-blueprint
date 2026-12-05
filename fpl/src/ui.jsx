@@ -235,12 +235,11 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
 .cert-n ul{margin:0;padding-left:18px}.cert-n li{font-size:11px;line-height:1.45;color:var(--dim)}
 .cal-v{min-width:0;font-size:12px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.cal-m{padding-left:0}
 /* E-228 · certainty and calibration — END */
-/* 4D · the three drawn views (pitch view, season runway, certainty bars) and the card lift — START
+/* 4D · the three drawn views (pitch view, season runway, certainty bars) — START
    Colour only through the 21 custom properties on .mc-root, the 11px floor in every rule (SVG text included), no transition or animation: the one
    moving thing, the runway's Play, is a timer in the component and is not drawn at all under prefers-reduced-motion. */
-/* the card lift is a crisp highlight line with no blur and no gradient: WebKit at 3x rasterises a blurred shadow or a gradient
-   differently from one render to the next, which broke qa/ios.cjs's byte-identical screenshots on CI (E-235) */
-.section{box-shadow:inset 0 1px 0 var(--bg3),0 1px 0 var(--bg)}
+/* No card lift (E-235): a blurred shadow and a gradient broke qa/ios.cjs's byte-identical screenshots under WebKit at 3x, and a
+   crisp highlight line in their place broke its pressed-button measurement twice; sections keep the styling version 45 shipped. */
 .pv{margin:2px 0}
 .pv-cap{font-size:11px;line-height:1.4;color:var(--dim);margin-bottom:4px;overflow-wrap:anywhere}
 .pv-3d{position:relative;height:288px;margin-top:-26px;perspective:720px}

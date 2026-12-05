@@ -1,6 +1,6 @@
 {
  "v": 1,
- "fittedOn": "2026-12-04T19:47:25Z",
+ "fittedOn": "2026-12-05T00:13:13Z",
  "window": {
   "from": 6,
   "to": 13,
@@ -93,7 +93,7 @@
     "why": "no engine block (data/mc_data.json) was committed before the GW5 deadline"
    }
   ],
-  "actuals": "data/live.json gw[g].elements (actual points), events[].average_entry_score, data/mc_data.json draft.matches (finished Draft scores), fetched 2026-12-04T19:47:25Z",
+  "actuals": "data/live.json gw[g].elements (actual points), events[].average_entry_score, data/mc_data.json draft.matches (finished Draft scores), fetched 2026-12-05T00:13:13Z",
   "method": "pipeline/forecast_cal.cjs: the last commit touching data/mc_data.json before each deadline, its engine and block read from git, scored on what happened"
  },
  "constants": {

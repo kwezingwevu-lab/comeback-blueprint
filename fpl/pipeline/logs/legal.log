@@ -22,7 +22,7 @@ PASS the plan's total is the sum of its weeks' points less four per hit
 PASS free-hit weeks carry no other chip, and each priced free-hit squad is legal, affordable and re-derived (6 weeks)
 PASS the plan's replay block agrees with this suite's own replay of the rules, week for week
 PASS the plan is proven close to the best possible (gap under 0.03, §7.9)
-PASS the plan's gap is no tighter than the tightest bound the raw solves prove (E-128): floor 0.00095
+PASS the plan's gap is no tighter than the tightest bound the raw solves prove (E-128): floor 0.00093
 PASS the plan is at least as good as keeping the wildcard
 PASS timing: 'now' is the kept plan (or, by the manager's choice, the GW19 wildcard plan is), 'later' plays the wildcard after the first week, 'never' plays none
 PASS E-206: under the manager's rules the plan of record is his GW19 wildcard plan, never the solver's own pick (E-179)
@@ -37,7 +37,7 @@ PASS E-211 mutation: a grid missing one pinned pair goes red
 PASS E-211 mutation: no pair grid where the joint search was due goes red
 PASS E-209 mutation: the GW19 wildcard plan still holding the free hit, kept as the plan of record, goes red
 PASS E-209 mutation: GW16 keeping the free-hit fifteen (no revert) goes red on 'transfer lists'
-PASS timing: 'later' and 'never' are each proven within the 0.03 ceiling (E-129) — later 0, never 0.000952499486341862
+PASS timing: 'later' and 'never' are each proven within the 0.03 ceiling (E-129) — later 0.0009808412331032779, never 0.0009288896086836223
 PASS timing: 'latest' is marked constructed, plays exactly one wildcard, in GW19 (the last deadline before set one expires), and carries no gap of its own
 PASS timing: every week of 'latest' before the last is the proven 'never' plan's own (squad, chip, bank, points)
 PASS timing: every week of 'latest' is legal under the full rule replay (6 weeks: chips once, bank, free transfers, hits, points re-derived, no rebuy)
