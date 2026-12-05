@@ -64,6 +64,14 @@ calibrating twice equals calibrating once. Writes: the `model` key of the block,
 Proved by `qa/calibration.cjs` against `qa/fixtures/v111_model.json`, the v111 kit's own model block on the
 same feeds.
 
+## 4b. Second view — `node pipeline/solio.cjs --write` (stage SOLIO, after STATE; E-236)
+
+Reads Solio Analytics' free public feed (cache-busted), matches its listed players to element ids by exact name, club and
+position, and writes `data/solio.json` (the latest copy) and `data/solio_record.json` (one entry per gameweek) on change only. A
+failed read keeps the last good copy, marks it stale and exits 0. The tie-breaks themselves are made by `tieBreaks` inside
+weekly.cjs and precompute.cjs (the same call), never here. `--offline <file>` and `--now <iso>` for tests; `--seed <file> --block
+<mc_data.json> --fetched-at <iso>` seeded the GW14 entry from `qa/fixtures/solio/gw14_snapshot.json`.
+
 ## 4. Export — `node pipeline/export.js` (`npm run export`)
 
 Writes the solver input, `data/solver_in.json`: every player's expected points per gameweek from the

@@ -77,19 +77,33 @@ if (choice && T.never) {
     (T.latest ? " Wildcard as late as the rules allow, GW" + ((T.latest.weeks || []).slice(-1)[0] || {}).gw + ": " + f2(T.latest.total) + " (" + sgn(T.latest.total - pl.total) + "), built from the never plan, a floor." : "") +
     " The proof's tolerance is about " + f1(tol) + " points.";
 }
+/* E-236: the armband every surface prints (C1 rule 2, then any Solio Analytics tie-break), and the second view's sentence per game (N3) */
+const SOL = require(path.join(ROOT, "pipeline", "solio.cjs"));
+const SOLP = PRE && PRE.hash === PLAN.hash && PRE.solio ? PRE.solio : null;
+const ARM = SOL.printedArmband(SOLP ? SOLP.tieBreaks : null, PLAN, MC);
+const SHORTW = { "no-feed": "no copy from Solio Analytics", "other-gw": "its copy is for another gameweek", "before-first": "they start with GW" + SOL.FIRST_GW, "after-deadline": "its copy came after the deadline",
+  "deadline-mismatch": "the deadlines differ", stale: "its copy is over 12 hours older than our data", "other-block": "matched to other data", "no-level": "no tolerance to call level" };
+const secondView = (game, src) => {
+  if (!SOLP || !SOLP.ok) return " Second view (Solio Analytics): not used for GW" + gw + " (" + (SOLP ? SHORTW[SOLP.unusable] || SOLP.why : "no copy from Solio Analytics") + ").";
+  if (!SOLP.usable) return " Second view (Solio Analytics): not used for GW" + gw + " (" + (SHORTW[SOLP.unusable] || SOLP.unusable) + ").";
+  const L = ((SOLP.tieBreaks[game] || {}).lineups || []).find((x) => x.source === src), items = L ? L.decisions.filter((d) => d.outcome === "taken").map((d) => SOL.shortItem(d, nm)) : [];
+  const n = (SOLP.record && SOLP.record.verdict) ? SOLP.record.verdict.countable : 0;
+  return " Second view (Solio Analytics, its GW" + SOLP.gw + " copy of " + sast(SOLP.generatedAt) + "): " + (items.length ? "it broke " + items.length + " tie" + (items.length === 1 ? "" : "s") + ": " + items.join("; ") : "no level call needed it") +
+    "; it drives nothing beyond tie-breaks (" + n + " gameweek" + (n === 1 ? "" : "s") + " scored).";
+};
 const locks = (WEEKLY.classic.locks || []).filter((i) => w.squad.includes(i)).map(nm);
 let classic = "**Classic GW" + gw + ": " + lead + "** (deadline " + sast(ev.dl) + "). " +
   (wc ? w.in.length + " of fifteen change. " : "") +
   (w.in.length ? "Sell " + sells.join(", ") + "; buy " + buys.join(", ") + (hits ? " (" + hits + (hits === 1 ? " hit, −4" : " hits, −" + 4 * hits) + ")" : "") + ". " : "") +
   (wc && keeps.length ? keeps.join(", ") + (keeps.length === 1 ? " stays. " : " stay. ") : "") +
-  "Captain **" + nm(w.cap) + "**, vice **" + nm(w.vice) + "**. " + cash(rp.bank) + " in the bank, " +
+  "Captain **" + nm(ARM.cap) + "**, vice **" + nm(ARM.vice) + "**. " + cash(rp.bank) + " in the bank, " +
   (wc ? ftAfter + " free transfers kept (a wildcard week keeps the count)." : ftAfter + (ftAfter === 1 ? " free transfer" : " free transfers") + " into GW" + (gw + 1) + ".") +
   (later.length ? " Then " + later.join(", ") + "." : "") +
   (fh ? " The free hit is held (best week GW" + fh.gw + ", " + sgn(fh.gain) + ")." : "") + fhLine +
   " The plan is worth " + f2(pl.total) + " Classic expected points to GW" + last + (choice && FHT ? (pl.freeHitGw > gw ? ", " + (FHT.best.from && FHT.best.from !== "latest" ? "the plan solved with the bench boost pinned to GW" + FHT.best.pin : "the proven no-wildcard plan") + " to GW" + (pl.freeHitGw - 1) + ", the free hit in GW" + pl.freeHitGw : ", the free hit this week") + ", every week after it solved again from the squad it hands back, and the fifteen rebuilt in GW" + ((wcWeek || {}).gw || last) + ": built from proofs (the largest gap " + ((pl.gap || 0) * 100).toFixed(2) + "%), not itself a solve, so a floor."
     : choice ? ", the proven no-wildcard plan (within " + ((pl.gap || 0) * 100).toFixed(2) + "% of the best plan without a wildcard) to GW" + (((wcWeek || {}).gw || last) - 1) + " with the fifteen rebuilt in GW" + ((wcWeek || {}).gw || last) + ", a plan built from a proof, not itself a solve."
     : ", proved within " + ((pl.gap || 0) * 100).toFixed(2) + "% of the best possible.") + timing +
-  (locks.length ? " " + andList(locks) + (locks.length === 1 ? " is the declared lock" : " are the declared locks") + " (at or over the C1.6 rival-ownership gate, kept on purpose)." : "");
+  (locks.length ? " " + andList(locks) + (locks.length === 1 ? " is the declared lock" : " are the declared locks") + " (at or over the C1.6 rival-ownership gate, kept on purpose)." : "") + secondView("classic", "plan");
 
 /* the gameweek, the month and the season (15 Oct 2026) */
 let horizons = "";
@@ -138,7 +152,7 @@ let draft = "**Draft GW" + gw + ": " + (cl.length ? cl.length + (MC.draft.waiver
               : "The next waiver run falls after the re-draft. ");
       })()
     : (cl.length ? "Lodge in this order: " + cl.join("; ") + ". " : "") +
-  (cs && isFinite(cs.valueStress) ? "Worth " + f1(cs.valueStress) + " Draft expected points to GW" + M.CFG.draftEnd + " under the stress test, a mean of " + f1(cs.meanValue) + " over " + cs.runs + " simulated waiver runs, against " + f1(cs.valueNow) + " today." : ""));
+  (cs && isFinite(cs.valueStress) ? "Worth " + f1(cs.valueStress) + " Draft expected points to GW" + M.CFG.draftEnd + " under the stress test, a mean of " + f1(cs.meanValue) + " over " + cs.runs + " simulated waiver runs, against " + f1(cs.valueNow) + " today." : "")) + secondView("draft", "field");
 
 /* the leagues to GW19 (the manager's ask of 15 Oct 2026: "a clear plan to win draft and all my mini leagues by the end of
    gw19"). Classic from the engine's leagueRoute on data/live.json with the plan's own weekly rate; Draft from the ported

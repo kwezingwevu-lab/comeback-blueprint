@@ -33,6 +33,13 @@ const WEEKLY = new Function(fs.readFileSync(path.join(ROOT, "data", "weekly.js")
 const PLAN = JSON.parse(fs.readFileSync(path.join(ROOT, "data", "plan.json"), "utf8"));
 const PRE = JSON.parse(fs.readFileSync(path.join(ROOT, "data", "pre.json"), "utf8"));
 const W1 = PLAN.plan && PLAN.plan.ok === true && Array.isArray(PLAN.plan.weeks) && PLAN.plan.weeks.length ? PLAN.plan.weeks[0] : null;
+/* E-236 (a restated comparison, not a loosening): the armband every surface prints is C1 rule 2 then any Solio Analytics tie-break
+   (pipeline/solio.cjs printedArmband), not the raw solver's W1.cap; the eleven it is checked against is the printed one. */
+const SOLM = require(path.join(ROOT, "pipeline", "solio.cjs"));
+const MCD = JSON.parse(fs.readFileSync(path.join(ROOT, "data", "mc_data.json"), "utf8"));
+const TBS = PRE && PRE.hash === PLAN.hash && PRE.solio ? PRE.solio.tieBreaks : null;
+const ARM = W1 ? SOLM.printedArmband(TBS, PLAN, MCD) : { cap: null, vice: null };
+const ARMXI = W1 ? ((SOLM.lineupFor(TBS, "classic", "plan", W1.gw, W1.chip || "-", SOLM.fifteenOf(W1)) || {}).xi || W1.xi) : [];
 /* A saved state with one match price typed on the Odds tab (state.market): the setting that sets the solved plan aside on
    the landing and leaves the app's own engine untouched. Gameweek and team are read from the snapshot, never typed. */
 function withPrice(state) {
@@ -111,7 +118,7 @@ const captains = [
   { label: "fallback path", id: fbXI.capId, xi: fbXI.ids },
   { label: "written fallback captain", id: Number(WRITTEN.captain) || null, xi: fbXI.ids },
   { label: "transfer plan", id: tp.captain, xi: tp.xi || postXI.ids },
-  { label: "solved plan", id: W1 ? W1.cap : null, xi: W1 ? W1.xi : [] }
+  { label: "solved plan (the printed armband)", id: W1 ? ARM.cap : null, xi: W1 ? ARMXI : [] }
 ].filter((c) => c.id);
 
 // ---------------------------------------------------------------- fresh pull (reconciliations only)
@@ -499,10 +506,15 @@ async function main() {
     let solvedOk = true, solvedWhy = "";
     if (expectSolved) {
       const bx = E.bestXI(W1.squad, ctx);
-      const named = ui.landing.indexOf("Captain " + nm(W1.cap)) >= 0;
-      const inPlanXi = W1.xi.indexOf(W1.cap) >= 0, inEngXi = !!bx && Array.isArray(bx.ids) && bx.ids.indexOf(W1.cap) >= 0;
-      solvedOk = ui.landingPlan === "solved" && named && inPlanXi && inEngXi;
-      solvedWhy = "solved card (" + ui.landingPlan + "): captain " + nm(W1.cap) + (named ? " named" : " NOT named") + (inPlanXi ? ", in the plan's eleven" : ", NOT in the plan's eleven") +
+      // E-236: the printed armband, held equal to data/weekly.js's (WRITTEN.captain/vice) and to printedArmband; a landing fed a
+      // different captain (the raw solver's, or any other) is caught by the same named-test
+      const capNamed = (text, id) => text.indexOf("Captain " + nm(id)) >= 0;
+      const named = capNamed(ui.landing, ARM.cap) && Number(WRITTEN.captain) === ARM.cap && Number(WRITTEN.vice) === ARM.vice;
+      const other = ARMXI.filter((id) => id !== ARM.cap && ctx.els[id] && ctx.els[id].element_type >= 3)[0];
+      const mutCaught = other === undefined || !capNamed(ui.landing, other);
+      const inPlanXi = ARMXI.indexOf(ARM.cap) >= 0, inEngXi = !!bx && Array.isArray(bx.ids) && bx.ids.indexOf(ARM.cap) >= 0;
+      solvedOk = ui.landingPlan === "solved" && named && inPlanXi && inEngXi && mutCaught;
+      solvedWhy = "solved card (" + ui.landingPlan + "): printed captain " + nm(ARM.cap) + " (solver's " + nm(W1.cap) + ")" + (named ? " named and written" : " NOT named or not written") + (mutCaught ? "" : ", a landing naming another attacker would pass") + (inPlanXi ? ", in the printed eleven" : ", NOT in the printed eleven") +
         (inEngXi ? ", in this engine's best eleven of that fifteen (" + bx.formation + ")" : ", NOT in this engine's best eleven of that fifteen") + " · ";
     }
     // E-180: when the written plan opens with a transfer week there is no wildcard path on the app's own card; its card is the

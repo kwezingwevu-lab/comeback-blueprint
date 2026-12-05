@@ -230,7 +230,14 @@ function build(opts) {
   /* A planned week as the side it fields: the bench boost scores all fifteen (armband on the best eleven of them, as the
      Plan tab prints it), the triple captain sets tc, every other week its eleven, bench and second keeper; the armband
      through C1 unless the manager fixed the week himself. */
-  const pathSide = (w) => {
+  /* E-236: the plan's first week as printed after a Solio Analytics tie-break (PRE.solio.tieBreaks, by solioKey: the plan path only,
+     never a timing path). With no tie-break taken every side is the one it was before. */
+  const fifteenOf = (w) => w.xi.concat(Array.isArray(w.bench) ? w.bench : [], known(w.gk2) ? [w.gk2] : []);
+  const TBS = preOk && isO(PRE.solio) && isO(PRE.solio.tieBreaks) ? PRE.solio.tieBreaks : null;
+  let SOLm = null; try { SOLm = require(path.join(__dirname, "solio.cjs")); } catch (e) { SOLm = null; }
+  const tbLine = (w) => (SOLm && TBS ? SOLm.lineupFor(TBS, "classic", "plan", w.gw, w.chip || "-", fifteenOf(w)) : null);
+  const tbLineup = (w) => (SOLm && TBS ? SOLm.findLineup(TBS, "classic", "plan", w.gw, w.chip || "-", fifteenOf(w)) : null);
+  const pathSide = (w, plan0) => {
     if (!isO(w) || !fin(w.gw) || !Array.isArray(w.xi) || w.xi.length !== 11 || !w.xi.every(known)) return null;
     const bench = Array.isArray(w.bench) ? w.bench : []; if (!bench.every(known)) return null;
     const gk2 = known(w.gk2) ? w.gk2 : null, hits = fin(w.hits) ? w.hits : 0;
@@ -238,10 +245,15 @@ function build(opts) {
     if (w.chip === "bboost") {
       const all = w.xi.concat(bench, gk2 !== null ? [gk2] : []);
       if (!fixedWk(w.gw)) { const b = E.bestXI(all.map((i) => P[i]), w.gw), eleven = b && b.xi.length === 11 ? b.xi.map((p) => p.id) : w.xi; const a = c1Arm(eleven, w.gw, E); cap = a.cap; vice = a.vice; }
+      { const TL = plan0 ? tbLine(w) : null; if (TL && known(TL.cap)) { cap = TL.cap; vice = TL.vice; } }
       if (!known(cap)) return null;
       return { side: { xi: all.map((i) => P[i]), bench: [], benchGk: null, captain: P[cap], vice: known(vice) ? P[vice] : null, tc: false }, sure: -4 * hits };
     }
     if (!fixedWk(w.gw)) { const a = c1Arm(w.xi, w.gw, E); cap = a.cap; vice = a.vice; }
+    const TL = plan0 ? tbLine(w) : null;
+    if (TL && TL.xi.every(known) && known(TL.cap)) {
+      return { side: { xi: TL.xi.map((i) => P[i]), bench: TL.bench.map((i) => P[i]), benchGk: TL.gk2.length && known(TL.gk2[0]) ? P[TL.gk2[0]] : null, captain: P[TL.cap], vice: known(TL.vice) ? P[TL.vice] : null, tc: w.chip === "3xc" }, sure: -4 * hits };
+    }
     if (!known(cap)) return null;
     return { side: { xi: w.xi.map((i) => P[i]), bench: bench.map((i) => P[i]), benchGk: gk2 !== null ? P[gk2] : null, captain: P[cap], vice: known(vice) ? P[vice] : null, tc: w.chip === "3xc" }, sure: -4 * hits };
   };
@@ -263,7 +275,7 @@ function build(opts) {
   const gwsPlan = weeks0.map((w) => w.gw);
   const planSides = {}; let planWhy = null;
   if (!weeks0.length) planWhy = "no plan of record (data/plan.json)";
-  else weeks0.forEach((w) => { const s = pathSide(w); if (!s) planWhy = planWhy || "the plan's GW" + w.gw + " side is not a legal side"; else planSides[w.gw] = s; });
+  else weeks0.forEach((w, i) => { const s = pathSide(w, i === 0); if (!s) planWhy = planWhy || "the plan's GW" + w.gw + " side is not a legal side"; else planSides[w.gw] = s; });
 
   // the wildcard family: every path and the plan, one engine call per week
   const famSides = {}, pathOk = {};
@@ -312,13 +324,17 @@ function build(opts) {
   const s0 = !planWhy && w0 ? planSides[w0.gw] : null;
   if (!s0) { fail("c-armband-" + g0, "classic", "armband", null, null, planWhy || "no first planned week", [g0]); }
   else {
-    const A = s0.side, cap = A.captain, vice = A.vice;
+    const A = s0.side;
+    // E-236: when a Solio Analytics tie-break moved the armband, the entry compares the two level options (chosen against ours)
+    const L0 = w0 ? tbLineup(w0) : null, T0 = L0 && tbLine(w0) ? (L0.decisions || []).find((d) => d.kind === "armband" && d.outcome === "taken" && known(d.ours)) : null;
+    const cap = A.captain, vice = T0 ? P[T0.ours] : A.vice;
     if (!cap || !vice || cap.id === vice.id) fail("c-armband-" + g0, "classic", "armband", cap ? cap.n + " captain" : null, null, "no vice to set against the captain", [g0]);
     else {
       const Bs = Object.assign({}, A, { captain: vice, vice: cap });
       const famA = runFamily({ [g0]: { a: A, b: Bs } });
       entry("c-armband-" + g0, { game: "classic", kind: "armband", a: cap.n + " captain", b: vice.n + " captain", ka: "a", kb: "b", shrink: "searched",
-        limits: ["The record tested single-player swaps, not a whole eleven with an armband; only the armband differs here, so everything else cancels."] },
+        limits: ["The record tested single-player swaps, not a whole eleven with an armband; only the armband differs here, so everything else cancels."].concat(T0 ?
+          ["The armband is the one printed after a Solio Analytics tie-break; on our figures the two were level (" + Number(T0.stake).toFixed(2) + " apart)."] : []) },
         famA, [g0], (g, s) => (s === "a" ? A : Bs), () => 0);
     }
   }
@@ -335,7 +351,9 @@ function build(opts) {
       const a = w0.chip === "wildcard" || w0.chip === "freehit" ? "the plan's GW" + g0 + " fifteen" : "the plan's " + nIn + " move" + (nIn === 1 ? "" : "s") + (hitsN ? " (" + hitsN + " hit" + (hitsN === 1 ? "" : "s") + ")" : "");
       const famM = runFamily({ [g0]: { a: s0.side, b: H } });
       entry("c-moves-" + g0, { game: "classic", kind: "moves", a, b: "holding the saved fifteen", ka: "a", kb: "b", approx: ["bestXI-sides"], shrink: "searched",
-        limits: ["One gameweek only: the worth of banking the transfers instead is not priced.", "The held fifteen fields its best eleven on expected points, armband by C1."] },
+        limits: ["One gameweek only: the worth of banking the transfers instead is not priced.", "The held fifteen fields its best eleven on expected points, armband by C1."].concat(
+          TBS && TBS.usable && (((TBS.classic || {}).lineups || []).find((L) => L && L.source === "asis") || { decisions: [] }).decisions.some((d) => d.outcome === "taken") ?
+            ["The held fifteen is drawn before the Solio Analytics tie-break the as-is eleven prints."] : []) },
         famM, [g0], (g, s) => (s === "a" ? s0.side : H), (g, s) => (s === "a" ? s0.sure : 0));
     }
   }

@@ -37,7 +37,9 @@ const WEEKLY = {
     locks: [31, 40, 68, 109, 115, 411],
     // The fifteen's cost at today's prices, recorded so the Plan tab reads it out of the block (E-088).
     wildcard15_cost_written: 989,
-    captain: 411, vice: 566,                            // Haaland, Silva — the plan's own armband for GW14
+    captain: 411, vice: 566,                            // Haaland, Silva — the armband the app prints for GW14 (C1 rule 2, then no tie-break); the solver's own: Haaland, Silva
+    plan_captain: 411, plan_vice: 566,
+    second_view: {"gw":14,"usable":false,"why":"other-gw","taken":[]},
     // Without the chip: the plan of record's own GW14 week (no chip is played in it).
     fallback: {
       moves: [{out: 259, in: 334}],
@@ -89,6 +91,7 @@ const WEEKLY = {
       mid: [446008, 199598, 430871, 166989],
       fwd: [517052]
     },
+    second_view: {"gw":14,"usable":false,"why":"other-gw","taken":[]},
     watchlist: []
   },
 

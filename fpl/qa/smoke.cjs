@@ -1615,6 +1615,53 @@ async function main() {
         sure.n + " bars for " + sure.lines + " lines on the Plan tab (the build's certainty block " + (certLive ? "belongs to the plan" : "is absent or another plan's") + "), each beneath its line with its three scale labels: " + sure.ok);
     }
 
+    // ---------------------------------------------------------- E-236 · the second view (Solio Analytics), 5 Dec 2026
+    //
+    // SOLIO-1 both sections closed on first paint, their bodies hidden and empty; SOLIO-2 the visible words inside each section are
+    // exactly its header's (the tab word gates are the suite's own above); SOLIO-3 opened at 390 and 360: no horizontal scroll, the
+    // type floor as rendered, the limits reveal at the touch floor, with a self-check that a forced 9px child is caught.
+    {
+      const secProbe = function (id) {
+        const s = document.querySelector('[data-section="' + id + '"]'); if (!s) return null;
+        const h = s.querySelector(".sec-h"), b = s.querySelector(".sec-b");
+        const vis = function (el) { return (el.innerText || "").replace(/\s+/g, " ").trim(); };
+        return { exp: h ? h.getAttribute("aria-expanded") : null, hidden: b ? b.hidden : null, kids: b ? b.children.length : -1, words: vis(s), head: h ? vis(h) : "" };
+      };
+      await fresh({ html: html, mode: "full", now: NOW, ui: { mode: "full", tab: "plan", open: {}, reveals: {} } });
+      const p0 = await page.evaluate(secProbe, "plan-solio");
+      await fresh({ html: html, mode: "full", now: NOW, ui: { mode: "full", tab: "draft", open: {}, reveals: {} } });
+      const d0 = await page.evaluate(secProbe, "df-solio");
+      H.assert("SOLIO-1-both-second-view-sections-are-closed-on-first-paint-with-their-bodies-hidden-and-empty",
+        !!p0 && !!d0 && p0.exp === "false" && d0.exp === "false" && p0.hidden === true && d0.hidden === true && p0.kids === 0 && d0.kids === 0, JSON.stringify([p0, d0]));
+      H.assert("SOLIO-2-the-visible-words-inside-each-closed-section-are-exactly-its-header's",
+        !!p0 && !!d0 && p0.words === p0.head && d0.words === d0.head && /^Second view \(Solio Analytics\)/.test(p0.head) && /^Second view \(Solio Analytics\)/.test(d0.head), "«" + (p0 && p0.words) + "» «" + (d0 && d0.words) + "»");
+      const probe3 = function (id) {
+        const s = document.querySelector('[data-section="' + id + '"]'), out = { sw: document.documentElement.scrollWidth, vw: window.innerWidth, min: 99, rev: null, texts: 0 };
+        if (!s) return out;
+        Array.prototype.forEach.call(s.querySelectorAll(".sec-b *"), function (e) {
+          const own = Array.prototype.some.call(e.childNodes, function (n) { return n.nodeType === 3 && n.textContent.trim(); });
+          if (!own || !e.getBoundingClientRect().width) return; out.texts++;
+          const px = parseFloat(getComputedStyle(e).fontSize); if (px < out.min) out.min = px;
+        });
+        const r = s.querySelector(".reveal"); if (r) { const b = r.getBoundingClientRect(); out.rev = { w: b.width, h: b.height }; }
+        return out;
+      };
+      const r3 = {};
+      for (const pair of [["plan", "plan-solio"], ["draft", "df-solio"]]) {
+        const ui = { mode: "full", tab: pair[0], open: {}, reveals: {} }; ui.open[pair[1]] = true;
+        await fresh({ html: html, mode: "full", now: NOW, ui: ui });
+        for (const w of [390, 360]) { await page.setViewportSize({ width: w, height: 844 }); await page.waitForTimeout(120); r3[pair[1] + "@" + w] = await page.evaluate(probe3, pair[1]); }
+      }
+      // self-check: a forced 9px child is caught by the same probe
+      await page.evaluate(function () { const s = document.querySelector('[data-section="df-solio"] .sec-b'); if (s) { const d = document.createElement("div"); d.textContent = "probe"; d.style.fontSize = "9px"; s.appendChild(d); } });
+      const forced = await page.evaluate(probe3, "df-solio");
+      await page.setViewportSize({ width: 390, height: 844 });
+      const k3 = Object.keys(r3);
+      H.assert("SOLIO-3-opened-at-390-and-360-no-horizontal-scroll-type-at-11px-or-more-and-the-limits-reveal-at-the-touch-floor-and-a-forced-9px-child-is-caught",
+        k3.every(function (k) { const r = r3[k]; return r.sw <= r.vw && r.texts > 0 && r.min >= 11 && (r.rev === null || r.rev.h >= 44); }) && forced.min < 11,
+        k3.map(function (k) { const r = r3[k]; return k + " scroll " + r.sw + "/" + r.vw + " min " + r.min + "px over " + r.texts + (r.rev ? " reveal " + r.rev.h.toFixed(0) : ""); }).join(" · ") + " · forced " + forced.min + "px");
+    }
+
     // ---------------------------------------------------------- close
 
     console.log("(measured: landing " + simpleWords + " words / " + (simple ? simple.panels : "?") + " panels · tab words " +

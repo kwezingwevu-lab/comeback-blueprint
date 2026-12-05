@@ -1422,6 +1422,8 @@ function weekLineup(x, E, FX) {
   const out = { xi: Array.isArray(x.xi) ? x.xi.slice() : [], bench: Array.isArray(x.bench) ? x.bench.slice() : [], gk2: fin(x.gk2) ? [x.gk2] : [], cap: x.cap, vice: x.vice, fixed: false };
   const g = Number(x.gw);
   if (isO(FX) && fin(FX.gw) && g >= FX.gw && g <= (fin(FX.lastGw) ? FX.lastGw : FX.gw)) { out.fixed = true; return out; }
+  // E-236: the plan's first week after a Solio Analytics tie-break (solioPlanArmbands) prints the tie-broken lineup
+  if (isO(x.tb) && Array.isArray(x.tb.xi) && x.tb.xi.length === 11) return { xi: x.tb.xi.slice(), bench: (x.tb.bench || []).slice(), gk2: (x.tb.gk2 || []).slice(), cap: x.tb.cap, vice: x.tb.vice, fixed: false, tb: true };
   if (out.xi.length !== 11 || !isO(E) || !isO(E.P) || typeof E.ep !== "function") return out;
   if (x.chip === "bboost" && typeof E.bestXI === "function") {
     try {
@@ -1444,10 +1446,264 @@ function asIsMc(ids, mc, classic) {
     if (objs.length !== 15 || objs.some(function (p) { return !p; })) return null;
     const g = mc.MC.gw.next, b = mc.E.bestXI(objs, g);
     if (!b || !Array.isArray(b.xi) || b.xi.length !== 11) return null;
-    const xi = b.xi.map(function (p) { return p.id; }), bench = (b.bench || []).map(function (p) { return p.id; }), gk2 = b.benchGk ? [b.benchGk.id] : [];
-    const a = classic ? c1Arm(xi, g, mc.E) : { cap: null, vice: null };
-    return { ok: true, formation: String(b.form || ""), xi: xi, bench: classic ? bench : bench.concat(gk2), gk2: gk2, cap: a.cap, vice: a.vice, gw: g, model: "plan" };
+    const xi0 = b.xi.map(function (p) { return p.id; }), bench0 = (b.bench || []).map(function (p) { return p.id; }), gk20 = b.benchGk ? [b.benchGk.id] : [];
+    const a = classic ? c1Arm(xi0, g, mc.E) : { cap: null, vice: null };
+    // E-236: the as-is lineup after any Solio Analytics tie-break on this fifteen (looked up by solioKey; otherwise unchanged)
+    const T = solioFieldLine(mc, classic ? "classic" : "draft", "asis", g, "-", ids, { xi: xi0, bench: bench0, gk2: gk20, cap: a.cap, vice: a.vice });
+    const xi = T.xi, bench = T.bench, gk2 = T.gk2;
+    const form = T.xi === xi0 ? String(b.form || "") : [2, 3, 4].map(function (k) { return xi.filter(function (id) { return mc.E.P[id] && mc.E.P[id].p === k; }).length; }).join("-");
+    return { ok: true, formation: form, xi: xi, bench: classic ? bench : bench.concat(gk2), gk2: gk2, cap: T.cap, vice: T.vice, gw: g, model: "plan" };
   } catch (e) { return null; }
+}
+
+/* E-236 (5 Dec 2026, the manager's ask: "Incorporate to improve starting with GW15", Solio Analytics as a second view and a
+   tie-break, public feed only). PRE.solio carries the copy, its record and the one result of pipeline/solio.cjs tieBreaks (made
+   identically by weekly.cjs and precompute.cjs). Every printed coming-gameweek eleven and armband looks its lineup up by
+   solioKey (a byte-equal copy of the pipeline's) and prints the tie-broken final only when it is the same fifteen; otherwise
+   what it printed before. The plan's figures stay as solved and data/plan.json is never edited. */
+function solioKey(game, src, gw, chip, ids) { var t = function (v) { return typeof v === "string" || (typeof v === "number" && isFinite(v)) ? String(v) : "?"; }; return t(game) + ":" + t(src) + ":" + t(gw) + ":" + (chip ? t(chip) : "-") + ":" + (Array.isArray(ids) ? ids : []).map(function (x) { return typeof x === "number" ? x : typeof x === "string" ? Number(x) : NaN; }).filter(Number.isFinite).sort(function (a, b) { return a - b; }).join(","); }
+function solioOk(mc) {
+  const isO = function (v) { return !!v && typeof v === "object" && !Array.isArray(v); };
+  try { return isO(mc) && isO(mc.PRE) && isO(mc.PLAN) && isO(mc.PRE.solio) && mc.PRE.solio.ok === true && typeof mc.PRE.hash === "string" && mc.PRE.hash === mc.PLAN.hash && isO(mc.PRE.solio.tieBreaks); } catch (e) { return false; }
+}
+function solioSamePerm(final, ids) {
+  const isO = function (v) { return !!v && typeof v === "object" && !Array.isArray(v); };
+  if (!isO(final) || !Array.isArray(final.xi) || final.xi.length !== 11 || !Array.isArray(ids)) return false;
+  const s = function (a) { return a.map(Number).filter(Number.isFinite).sort(function (x, y) { return x - y; }); };
+  const a = s([].concat(final.xi, Array.isArray(final.bench) ? final.bench : [], Array.isArray(final.gk2) ? final.gk2 : [])), b = s(ids);
+  return a.length === b.length && a.every(function (x, i) { return x === b[i]; });
+}
+function solioFieldLine(mc, game, src, gw, chip, ids15, base) {
+  try {
+    if (!solioOk(mc)) return base;
+    const TB = mc.PRE.solio.tieBreaks;
+    if (TB.usable !== true || TB.gw !== gw || !TB[game] || !Array.isArray(TB[game].lineups)) return base;
+    const k = solioKey(game, src, gw, chip, ids15), L = TB[game].lineups.filter(function (x) { return x && x.key === k; })[0];
+    if (!L || !solioSamePerm(L.final, ids15)) return base;
+    const F = L.final;
+    return { xi: F.xi.slice(), bench: (F.bench || []).slice(), gk2: (F.gk2 || []).slice(), cap: F.cap === undefined ? null : F.cap, vice: F.vice === undefined ? null : F.vice };
+  } catch (e) { return base; }
+}
+/* the plan's first week only (E-236 A3): never a timing, free-hit or horizon path */
+function solioPlanArmbands(PLAN, PRE) {
+  const isO = function (v) { return !!v && typeof v === "object" && !Array.isArray(v); };
+  const fin = function (x) { return typeof x === "number" && isFinite(x); };
+  try {
+    if (!isO(PLAN) || !isO(PRE) || !isO(PRE.solio) || PRE.solio.ok !== true || PRE.hash !== PLAN.hash) return PLAN;
+    const TB = PRE.solio.tieBreaks;
+    if (!isO(TB) || TB.usable !== true || !isO(TB.classic) || !Array.isArray(TB.classic.lineups)) return PLAN;
+    const w0 = isO(PLAN.plan) && Array.isArray(PLAN.plan.weeks) ? PLAN.plan.weeks[0] : null;
+    if (!isO(w0) || w0.gw !== TB.gw || !Array.isArray(w0.xi) || w0.xi.length !== 11) return PLAN;
+    const FX = isO(PLAN.plan.fixedWeek) && fin(PLAN.plan.fixedWeek.gw) ? PLAN.plan.fixedWeek : null;
+    if (FX && w0.gw >= FX.gw && w0.gw <= (fin(FX.lastGw) ? FX.lastGw : FX.gw)) return PLAN;
+    const ids = w0.xi.concat(Array.isArray(w0.bench) ? w0.bench : [], fin(w0.gk2) ? [w0.gk2] : []);
+    const k = solioKey("classic", "plan", w0.gw, w0.chip || "-", ids), L = TB.classic.lineups.filter(function (x) { return x && x.key === k; })[0];
+    if (!L || !solioSamePerm(L.final, ids)) return PLAN;
+    const out = JSON.parse(JSON.stringify(PLAN)), w = out.plan.weeks[0], F = L.final;
+    w.tb = { xi: F.xi.slice(), bench: (F.bench || []).slice(), gk2: (F.gk2 || []).slice(), cap: F.cap, vice: F.vice,
+      taken: (L.decisions || []).filter(function (d) { return d && d.outcome === "taken"; }) };
+    if (w0.chip !== "bboost") { w.xi = F.xi.slice(); w.bench = (F.bench || []).slice(); if ((F.gk2 || []).length && fin(F.gk2[0])) w.gk2 = F.gk2[0]; }
+    w.cap = F.cap; w.vice = F.vice;
+    return out;
+  } catch (e) { return PLAN; }
+}
+const SOLIO_WHY = {
+  "no-feed": "No second view this week: Solio Analytics' feed could not be read{why} and there is no earlier copy.",
+  "other-block": "No second view in this build: Solio Analytics' copy was matched to other data of ours. The next refresh matches it again.",
+  "other-gw": "No tie-breaks this week: Solio Analytics' copy is for GW{g}, and the coming gameweek is GW{n}. It is kept for the record.",
+  "before-first": "Tie-breaks start with GW15; this build is for GW{n}.",
+  "deadline-mismatch": "No tie-breaks this week: Solio Analytics gives the GW{n} deadline as {a}; the game gives {b}. It is not used until the two agree.",
+  "after-deadline": "No tie-breaks this week: Solio Analytics' copy was made after the GW{n} deadline.",
+  "stale": "No tie-breaks this week: Solio Analytics' copy was made {t}, {h} hours before our data, more than the 12 hours allowed.",
+  "no-level": "No tie-breaks this week: the solver's tolerance could not be read, so nothing is called level."
+};
+const SOLIO_SHORT = { "no-feed": "no copy from Solio Analytics", "other-gw": "its copy is for another gameweek", "before-first": "they start with GW15", "after-deadline": "its copy came after the deadline",
+  "deadline-mismatch": "the deadlines differ", "stale": "its copy is over 12 hours older than our data", "other-block": "matched to other data", "no-level": "no tolerance to call level" };
+function solioShortItem(d, nm) {
+  if (!d || typeof d !== "object" || typeof nm !== "function") return "";
+  if (d.kind === "place") return nm(d.chosen) + " starts for " + nm(d.ours);
+  if (d.kind === "bench") return "bench " + nm(d.chosen) + " before " + nm(d.ours);
+  if (d.kind === "armband") return "captain " + nm(d.chosen) + " for " + nm(d.ours);
+  if (d.kind === "vice") return "vice " + nm(d.chosen) + " for " + nm(d.ours);
+  return "";
+}
+/* One decision as printed (E-236 §4.5): both options' figures, ours and Solio Analytics', the stake, the level and the minimum. */
+function solioDecText(d, V) {
+  const isO = function (v) { return !!v && typeof v === "object" && !Array.isArray(v); };
+  const fin = function (x) { return typeof x === "number" && isFinite(x); };
+  if (!isO(d) || !isO(V) || typeof V.nm !== "function") return "";
+  const f2 = function (x) { return fin(x) ? (Math.round(x * 100) / 100).toFixed(2) : "—"; };
+  const nm = V.nm, lev = f2(V.level), mg = f2(V.minGap), cut = f2(V.cutoff);
+  const lab = d.kind === "place" ? "Starting place" : d.kind === "bench" ? "Bench order, places " + (Array.isArray(d.place) ? d.place[0] + " and " + d.place[1] : "") : d.kind === "armband" ? "Armband" : "Vice";
+  const ep = Array.isArray(d.oursEp) ? d.oursEp : [null, null], S = isO(d.solio) ? d.solio : { a: null, b: null, gap: null, bound: false };
+  const A = nm(d.ours), B = nm(d.other), ours = "(" + A + " " + f2(ep[0]) + ", " + B + " " + f2(ep[1]) + ")";
+  const st = f2(fin(d.stake) ? Math.abs(d.stake) : null);
+  const sv = function (who, v) { return nm(who) + " " + (fin(v) ? f2(v) : "not listed (at most " + cut + ")"); };
+  switch (d.outcome) {
+    case "taken": {
+      const sc = d.chosen === d.ours ? S.a : S.b, so = d.chosen === d.ours ? S.b : S.a, notChosen = d.chosen === d.ours ? d.other : d.ours;
+      const head = d.kind === "place" ? "Starting place: " + nm(d.chosen) + " starts instead of " + nm(notChosen) + "." : lab + ": " + nm(d.chosen) + " instead of " + nm(notChosen) + ".";
+      const sol = S.bound ? " Solio Analytics: " + nm(d.chosen) + " " + f2(sc) + "; " + nm(notChosen) + " is not in its lists, so at most " + cut + " (at least " + f2(S.gap) + " apart)."
+        : " Solio Analytics: " + nm(d.chosen) + " " + f2(sc) + ", " + nm(notChosen) + " " + f2(so) + " (" + f2(S.gap) + " apart, over its " + mg + " minimum).";
+      return head + " Ours: " + A + " " + f2(ep[0]) + ", " + B + " " + f2(ep[1]) + ", level (" + st + " apart, inside " + lev + ")." + sol + " Gives up at most " + st + " on our figures.";
+    }
+    case "agrees": return lab + ": " + A + ", as ours. Level on ours " + ours + "; Solio Analytics agrees (" + sv(d.ours, S.a) + ", " + sv(d.other, S.b) + ").";
+    case "small-gap": return lab + ": " + A + ", as ours. Level on ours " + ours + "; Solio Analytics has them " + f2(S.gap) + " apart, under its " + mg + " minimum.";
+    case "undecidable": {
+      const listed = fin(S.a) ? d.ours : d.other, unl = fin(S.a) ? d.other : d.ours, lv = fin(S.a) ? S.a : S.b;
+      const r = d.why === "near-cutoff" ? nm(listed) + " is listed at " + f2(lv) + ", too close to its cutoff of " + cut + " to separate from " + nm(unl) + ", who is not listed"
+        : d.why === "unknown-row" ? "a player Solio Analytics lists could not be matched and might be " + nm(unl)
+        : d.why === "no-bound" ? "this copy's lists break the cutoff rule, so an unlisted player cannot be placed" : "neither is in Solio Analytics' lists";
+      return lab + ": " + A + ", as ours. Level on ours " + ours + ", but " + r + ".";
+    }
+    case "not-level": return lab + ": " + A + ", as ours. Not level: " + st + " apart on ours, more than " + lev + ".";
+    case "flagged": return lab + ": " + A + ", as ours. " + (d.why === "C1 rule 3" ? B + " is unlikely to start (C1 rule 3: under 0.5 against 0.75 or more), and a tie-break never promotes him." : B + " is flagged, and a tie-break never promotes a flagged player.");
+    case "none": return d.kind === "armband" ? "Armband: " + A + ", as ours. Fewer than two unflagged attackers in the eleven, so there is nothing to break."
+      : d.kind === "vice" ? "Vice: " + A + ", as ours. Fewer than two unflagged players beside the captain, so there is nothing to break." : "Starting place: no legal swap with the bench.";
+    case "chip": return "Bench Boost week: all fifteen score, so only the armband and the vice can be tie-broken.";
+    case "fixed": return "GW" + V.gw + " is your own week, fixed by your rule, so no tie-break touches it.";
+    default: return "";
+  }
+}
+function solioView(mc, game) {
+  const out = { ok: false, why: "", snap: "", tb: [], rule: "", xi: [], xiHead: "", cap: "", diffs: [], diffHead: "", fa: [], faText: "", record: [], sel: "", tbCount: "", verdict: "", limits: [], whyLine: "", weekLine: "" };
+  try {
+    const isO = function (v) { return !!v && typeof v === "object" && !Array.isArray(v); };
+    const fin = function (x) { return typeof x === "number" && isFinite(x); };
+    const f2 = function (x) { return fin(x) ? (Math.round(x * 100) / 100).toFixed(2) : "—"; };
+    const draft = game === "draft", gname = draft ? "draft" : "classic";
+    if (!isO(mc) || !isO(mc.MC) || !isO(mc.MC.gw) || !isO(mc.E) || !isO(mc.E.P) || typeof mc.E.ep !== "function") return out;
+    const S = isO(mc.PRE) && isO(mc.PRE.solio) ? mc.PRE.solio : null, n = Number(mc.MC.gw.next);
+    const fill = function (t, o) { return String(t).replace(/\{(\w+)\}/g, function (m, k) { return o[k] === undefined || o[k] === null ? "" : String(o[k]); }); };
+    if (!solioOk(mc)) {
+      const code = !S ? "no-feed" : (isO(mc.PRE) && isO(mc.PLAN) && mc.PRE.hash !== mc.PLAN.hash) || S.unusable === "other-block" ? "other-block" : "no-feed";
+      out.why = fill(SOLIO_WHY[code], { why: S && typeof S.why === "string" && S.why && S.why !== "no copy" ? " (" + S.why.replace(/^no copy \(|\)$/g, "") + ")" : "" });
+      out.whyLine = "Second view: not used this week (" + SOLIO_SHORT[code] + ").";
+      return out;
+    }
+    const TB = S.tieBreaks, P = mc.E.P, nm = function (id) { return isO(P[id]) && typeof P[id].n === "string" ? P[id].n : "#" + id; };
+    const ep = function (id) { try { const v = Number(mc.E.ep(P[id], n)); return isFinite(v) ? v : 0; } catch (e) { return 0; } };
+    const sOf = function (id) { return isO(S.players) && isO(S.players[id]) && fin(S.players[id].s) ? S.players[id].s : null; };
+    const unk = function (id) { return isO(P[id]) && Array.isArray(S.unknownKeys) && S.unknownKeys.indexOf(P[id].t + "|" + P[id].p) >= 0; };
+    const level = draft ? TB.levelDraft : TB.level, V = { nm: nm, level: level, minGap: TB.minGap, cutoff: S.cutoff, gw: n };
+    out.ok = true;
+    out.snap = "Solio Analytics' GW" + S.gw + " figures, made " + sastText(S.generatedAt) + "; read " + sastText(S.fetchedAt) + ". Ours are from our data of " + sastText(S.blockAsOf) + "." +
+      (isO(S.stale) ? " Its feed could not be read on the last refresh (" + String(S.stale.why) + "), so this is the last good copy." : "");
+    if (!TB.usable) {
+      const dl = (mc.MC.gw.events || []).filter(function (e) { return isO(e) && e.id === n; })[0];
+      out.why = fill(SOLIO_WHY[TB.why] || SOLIO_WHY["no-feed"], { g: S.gw, n: n, a: sastText(S.deadlineIso), b: dl ? sastText(dl.dl) : "", t: sastText(S.generatedAt), h: fin(S.ageH) ? f2(S.ageH) : "", why: "" });
+      out.whyLine = "Second view: not used this week (" + (SOLIO_SHORT[TB.why] || SOLIO_SHORT["no-feed"]) + ").";
+    }
+    const Ls = isO(TB[gname]) && Array.isArray(TB[gname].lineups) ? TB[gname].lineups.filter(isO) : [];
+    const main = Ls.filter(function (x) { return x.source === (draft ? "field" : "plan"); })[0] || null;
+    const extra = draft ? Ls.filter(function (x) { return x.source === "asis" && main && x.fifteen.join() !== main.fifteen.join(); })[0] || null : null;
+    const lines = function (L, pre) { return (L ? L.decisions : []).map(function (d) { return { kind: String(d.kind), outcome: String(d.outcome), text: (pre || "") + solioDecText(d, V) }; }).filter(function (x) { return x.text; }); };
+    if (TB.usable) {
+      out.tb = lines(main, draft && main && main.hypothetical ? "On the roster the claims would leave (hypothetical until the waiver run): " : "").concat(lines(extra, "As is: "));
+      const taken = (main ? main.decisions : []).filter(function (d) { return d.outcome === "taken"; });
+      const items = taken.map(function (d) { return solioShortItem(d, nm); });
+      if (!draft) {
+        out.whyLine = taken.length ? "Second view: Solio Analytics broke " + taken.length + " " + (taken.length === 1 ? "tie" : "ties") + " on our level calls this week (" + items.join("; ") + "). Both figures are on the Plan tab under Second view."
+          : "Second view: Solio Analytics broke no tie this week; ours stand.";
+        const tot = taken.reduce(function (s, d) { return s + (fin(d.stake) ? Math.abs(d.stake) : 0); }, 0);
+        out.weekLine = taken.length ? "Second view (Solio Analytics): " + items.join(", ") + ". Level on ours; both figures are in the Second view section. The week's xP is the solver's, within " + f2(tot) + "."
+          : "Second view (Solio Analytics): no tie needed breaking.";
+      }
+    }
+    out.rule = draft ? "The rule: Solio Analytics decides only between two options that are level on our figures, no more than " + f2(level) + " apart (the manager's own margin; Draft has no solver proof), and only when its own figures separate them by " + f2(TB.minGap) + " or more. Draft has no armband, so it can only decide a starting place and the bench order."
+      : "The rule: Solio Analytics decides only between two options that are level on our figures, no more than " + f2(level) + " apart (the solver's tolerance this week, never more than 0.4), and only when its own figures separate them by " + f2(TB.minGap) + " or more. The armband stays on an unflagged attacker of the eleven, and the solver's plan is not changed.";
+    // the eleven beside Solio Analytics (the printed final when a tie-break was taken, else the lineup as printed)
+    const F = main ? (TB.usable ? main.final : main.base) : null;
+    const w0 = isO(mc.PLAN.plan) && Array.isArray(mc.PLAN.plan.weeks) ? mc.PLAN.plan.weeks[0] : null, buys = !draft && isO(w0) && Array.isArray(w0.in) ? w0.in : [];
+    const ids = F ? [].concat(F.xi, F.bench || [], F.gk2 || []).filter(function (id) { return isO(P[id]); }) : [];
+    out.xiHead = draft ? "GW" + n + ": your eleven and bench beside Solio Analytics" : "GW" + n + ": the plan's eleven, bench and buys beside Solio Analytics";
+    out.xi = ids.map(function (id) { const s = sOf(id); return { id: id, name: nm(id) + (buys.indexOf(id) >= 0 ? " (buy)" : ""), ours: f2(ep(id)), solio: s !== null ? f2(s) : unk(id) ? "not readable" : "not listed (at most " + f2(S.cutoff) + ")", start: F.xi.indexOf(id) >= 0 }; });
+    if (!draft && F) {
+      const att = F.xi.filter(function (id) { return isO(P[id]) && P[id].st === "a" && (P[id].p === 3 || P[id].p === 4); }).sort(function (a, b) { return ep(b) - ep(a); });
+      const lst = att.filter(function (id) { return sOf(id) !== null; }).sort(function (a, b) { return sOf(b) - sOf(a); });
+      out.cap = !att.length || !lst.length ? "None of the eleven's unflagged attackers is in Solio Analytics' lists."
+        : "Best captain among the eleven's unflagged attackers: ours " + nm(att[0]) + " " + f2(ep(att[0])) + "; Solio Analytics' " + nm(lst[0]) + " " + f2(sOf(lst[0])) + "." + (att[0] === lst[0] ? " They agree." : " This decides nothing unless the two are level on ours (see above).");
+    }
+    out.diffHead = "Where the two differ by " + f2(S.disagree) + " or more (information only):";
+    out.diffs = ids.filter(function (id) { const s = sOf(id); return s !== null && Math.abs(s - ep(id)) >= S.disagree; }).map(function (id) { return nm(id) + " ours " + f2(ep(id)) + ", Solio Analytics " + f2(sOf(id)); });
+    if (!out.diffs.length) out.diffHead = "No player here is " + f2(S.disagree) + " or more apart between the two.";
+    if (draft) {
+      const fa = Object.keys(isO(S.players) ? S.players : {}).map(Number).filter(function (id) { return isO(P[id]) && (P[id].ds === "a" || P[id].ds === "l"); })
+        .sort(function (a, b) { return sOf(b) - sOf(a) || a - b; }).slice(0, 5);
+      out.fa = fa.map(function (id) { return { id: id, ds: P[id].ds, text: nm(id) + " " + f2(sOf(id)) + (P[id].ds === "a" ? " (free agent)" : " (locked until the next waiver run)") + (P[id].st !== "a" ? " (flagged: " + P[id].st + " " + (fin(P[id].cop) ? P[id].cop : 0) + "%)" : "") }; });
+      out.faText = fa.length ? "Solio Analytics' highest figures among players nobody in the league owns: " + out.fa.map(function (x) { return x.text; }).join(", ") + ". Information only: the claims sheet does not change."
+        : "None of the players Solio Analytics lists is unowned in the league.";
+    }
+    // the record
+    const R = isO(S.record) ? S.record : { weeks: [], verdict: {}, tbTotals: {} }, RW = Array.isArray(R.weeks) ? R.weeks.filter(isO) : [];
+    const sc = RW.filter(function (w) { return w.scored === true && isO(w.solio) && isO(w.ours); });
+    const g1 = RW.length ? RW[0].gw : 14;
+    out.record.push(sc.length ? "The record: " + RW.length + " gameweek" + (RW.length === 1 ? "" : "s") + " logged, " + sc.length + " scored."
+      : "The record: no gameweek scored yet. GW" + g1 + " is the first; it is scored once GW" + g1 + " has finished and the next refresh has its points.");
+    RW.forEach(function (w) {
+      const hb = fin(w.hoursBefore) ? " Its copy was made " + f2(w.hoursBefore) + " hours before the deadline." : "";
+      if (!(w.scored === true && isO(w.solio) && isO(w.ours))) { out.record.push("GW" + w.gw + ": logged, not scored yet." + hb + (w.oursWhy ? " " + w.oursWhy : "")); return; }
+      const hl = function (b) { return f2(Math.abs(b)) + " " + (b >= 0 ? "high" : "low"); };
+      const end = w.lead === "solio" ? "Solio Analytics led." : w.lead === "ours" ? "Ours led." : w.lead === "few" ? "Too few players to count (" + w.n + "; at least 15 needed)." : w.lead === "no-ours" ? "Ours were not in hand before the deadline, so this week does not count." : "Level.";
+      out.record.push("GW" + w.gw + ": on the " + w.n + " players Solio Analytics listed, rank correlation with what they scored: Solio Analytics " + f2(w.solio.rho) + ", ours " + f2(w.ours.rho) + ". Average miss " + f2(w.solio.mae) + " and " + f2(w.ours.mae) +
+        " points. Solio Analytics ran " + hl(w.solio.bias) + ", ours " + hl(w.ours.bias) + ". " + end + hb);
+    });
+    if (sc.length) out.sel = "These are Solio Analytics' own top picks: on them its figures should run high, and its rank correlation is cut down more than ours, because the list was cut on its figures. The test is harder on it than on ours; read it with that in mind.";
+    const T = isO(R.tbTotals) && isO(R.tbTotals[gname]) ? R.tbTotals[gname] : {}, num = function (k) { return fin(T[k]) ? T[k] : 0; };
+    const nT = num("taken"), a = num("solio"), b = num("ours"), c = num("level"), dec = a + b + c;
+    out.tbCount = (draft ? "Draft: " : "Classic: ") + (!nT ? "Tie-breaks taken so far: none." : nT + " taken; when each week finished, " + a + " went Solio Analytics' way, " + b + " ours and " + c + " were level" +
+      (num("moot") ? ", " + num("moot") + " did not come into play" : "") + (num("open") ? ", " + num("open") + " still to finish" : "") + "." +
+      (nT < S.tbFew ? " Too few to say anything yet (fewer than " + S.tbFew + ")." : dec ? " That is " + Math.min(99, Math.max(1, Math.floor(100 * a / dec))) + "% its way, on " + dec + " calls." : ""));
+    const VD = isO(R.verdict) ? R.verdict : {};
+    out.verdict = VD.promotable === true ? "Verdict: eligible for promotion. It led on rank correlation in " + (fin(VD.winsBeforeHoldout) ? VD.winsBeforeHoldout : 0) + " scored gameweeks and then held the lead for " + (fin(VD.holdout) ? VD.holdout : 0) + " more. Nothing changes until you approve the change that lets it into the solver."
+      : "Verdict: drives nothing beyond tie-breaks. It enters the solver only after leading on rank correlation in 3 scored gameweeks and then 2 more in a row (Part J). So far: " + (fin(VD.countable) ? VD.countable : 0) + " scored, " + (fin(VD.leads) ? VD.leads : 0) + " led by Solio Analytics.";
+    const C = isO(S.counts) ? S.counts : {};
+    out.limits = [
+      "Source: Solio Analytics' free public feed, the one it publishes for automated readers. It is read on every refresh; its figures are its own and are not changed here.",
+      "One gameweek only, and only the players in its top lists (" + (fin(C.distinct) ? C.distinct : 0) + " in this copy). A player outside them is known only to be below its 30th-best figure, " + f2(S.cutoff) + ".",
+      "Matched on name, club and position: " + (fin(C.matched) ? C.matched : 0) + " matched, " + (fin(C.unmatched) ? C.unmatched : 0) + " not found and " + (fin(C.ambiguous) ? C.ambiguous : 0) + " ambiguous. Those are left out, never guessed.",
+      "Both models start from the betting market, as ours does, so they share inputs: when they agree, that is less independent than it looks.",
+      "Ours and Solio Analytics' were made at different times (ours " + sastText(S.blockAsOf) + ", its " + sastText(S.generatedAt) + "); late team news favours whichever came later.",
+      "Its figures are expected points for one gameweek, not a plan: it never sees our transfers, chips or the bank.",
+      "The plan's own figures stay as solved; a tie-break gives up at most the gap it names, on our figures. The month and season views still simulate the armband before any tie-break.",
+      "The record logs the tie-breaks the build in the repository published before each deadline; a build whose checks failed was never published, and the record cannot tell.",
+      "A bench or vice call only counts when it came into play (a substitution reached that place, or the captain did not play); otherwise it is counted as not in play. A scored week can move until the game's points are checked."
+    ];
+    if (draft) out.limits.push("Solio Analytics projects Classic scoring. This league scores a goalkeeper's goal at " + (isO(mc.MC.draft) && isO(mc.MC.draft.scoring) && fin(mc.MC.draft.scoring.goals_scored_GKP) ? mc.MC.draft.scoring.goals_scored_GKP : "its own figure") + ", read from its own settings, so a keeper's figure can be a few hundredths out. Draft has no armband.");
+    out.limits.push("Nothing here is certified: a lead on the record is measured, with its count, never promised.");
+    return out;
+  } catch (e) { return Object.assign(out, { ok: false, why: "No second view in this build: it could not be read." }); }
+}
+function SolioPanel(props) {
+  if (!props || typeof props !== "object" || !props.view || typeof props.view !== "object") return null;
+  const v = props.view, p = props.game === "draft" ? "df-solio" : "plan-solio", rev = props.rev && typeof props.rev === "object" ? props.rev : {};
+  const str = function (x) { return typeof x === "string" ? x : ""; };
+  const arr = function (x) { return Array.isArray(x) ? x : []; };
+  return (
+    <div data-testid={p}>
+      {v.ok && str(v.snap) ? <div className="dim" data-testid={p + "-snap"}>{v.snap}</div> : null}
+      {str(v.why) ? <div data-testid={p + "-why"}>{v.why}</div> : null}
+      {arr(v.tb).length ? <div data-testid={p + "-tb"}>{arr(v.tb).map(function (x, i) { return <div key={p + "-tb" + i} className="dfln" data-testid={p + "-tb-item"} data-kind={str(x && x.kind)} data-outcome={str(x && x.outcome)}>{str(x && x.text)}</div>; })}</div> : null}
+      {v.ok && str(v.rule) ? <div className="dim" data-testid={p + "-rule"}>{v.rule}</div> : null}
+      {arr(v.xi).length ? (
+        <div className="tbl" data-testid={p + "-xi"}>
+          <div className="dim">{str(v.xiHead)}</div>
+          <Row head cols="minmax(0,1fr) 46px minmax(0,96px)"><span>Player</span><span className="rt">Ours</span><span className="rt">Solio Analytics</span></Row>
+          {arr(v.xi).map(function (r, i) { return <Row key={p + "-xr" + i} cols="minmax(0,1fr) 46px minmax(0,96px)"><span className={r && r.start ? undefined : "dim"}>{str(r && r.name)}</span><span className="rt">{str(r && r.ours)}</span><span className="rt">{str(r && r.solio)}</span></Row>; })}
+        </div>) : null}
+      {str(v.cap) ? <div data-testid={p + "-cap"}>{v.cap}</div> : null}
+      {v.ok ? <div data-testid={p + "-diff"}><div className="dim">{str(v.diffHead)}</div>{arr(v.diffs).map(function (t, i) { return <div key={p + "-d" + i}>{str(t)}</div>; })}</div> : null}
+      {props.game === "draft" && str(v.faText) ? <div data-testid={p + "-fa"}>{v.faText}</div> : null}
+      {v.ok ? <div data-testid={p + "-record"}>{arr(v.record).map(function (t, i) { return <div key={p + "-r" + i}>{str(t)}</div>; })}</div> : null}
+      {str(v.sel) ? <div className="dim" data-testid={p + "-sel"}>{v.sel}</div> : null}
+      {v.ok && str(v.tbCount) ? <div data-testid={p + "-tbcount"}>{v.tbCount}</div> : null}
+      {v.ok && str(v.verdict) ? <div data-testid={p + "-verdict"}>{v.verdict}</div> : null}
+      {v.ok && arr(v.limits).length ? (
+        <Reveal id={p + "-limits"} label="Source and limits" open={!!rev[p + "-limits"]} onToggle={typeof props.onRev === "function" ? props.onRev : function () {}}>
+          <div data-testid={p + "-limits"}>{arr(v.limits).map(function (t, i) { return <div key={p + "-l" + i} className="dim">{str(t)}</div>; })}</div>
+        </Reveal>) : null}
+    </div>
+  );
 }
 
 /* The finishing forecast (PRE.forecast, data/forecast.json): a checked, dated snapshot. forecastView(mc, game) returns the
@@ -2498,6 +2754,7 @@ function GwActionCard(props) {
             </Reveal>
           ) : null}
           {lv.draftWhy ? <div data-testid="ld-why-draft">{lv.draftWhy}</div> : null}
+          {rev["ld-why"] && props.mc ? <div data-testid="ld-why-solio">{solioView(props.mc, "classic").whyLine}</div> : null}
         </Reveal>
         <Reveal id="ld-cost" label="Bank and free transfers" open={!!rev["ld-cost"]} onToggle={onRev}>
           <div data-testid="ld-cost">{lv.costText}</div>
@@ -3743,7 +4000,10 @@ function TabPlan(props) {
                       <span className="nm">{x.cap}</span>
                       <span className="rt">{x.ep}</span>
                     </Row>,
-                    x.xiLine ? <div key={"wx" + x.gw} className="pwx" data-testid="plan-week-xi">{x.xiLine}</div> : null
+                    x.xiLine ? <div key={"wx" + x.gw} className="pwx" data-testid="plan-week-xi">{x.xiLine}</div> : null,
+                    // E-236: the first week's tie-breaks, when the plan's first week carries them (solioPlanArmbands)
+                    x.gw === sv.gw && mc.PLAN && mc.PLAN.plan && Array.isArray(mc.PLAN.plan.weeks) && mc.PLAN.plan.weeks[0] && mc.PLAN.plan.weeks[0].gw === x.gw && mc.PLAN.plan.weeks[0].tb
+                      ? <div key={"wtb" + x.gw} className="dim" data-testid="plan-week-tb">{solioView(mc, "classic").weekLine}</div> : null
                   ];
                 })}
               </div>
@@ -3753,6 +4013,10 @@ function TabPlan(props) {
           </div>
         )}
         </Guard>
+      </Section>
+
+      <Section id="plan-solio" game="Classic" title="Second view (Solio Analytics)" open={sec("plan-solio")} onToggle={on.sec}>
+        {sec("plan-solio") ? <SolioPanel view={solioView(mc, "classic")} game="classic" rev={rev} onRev={on.rev} /> : null}
       </Section>
 
       <Section id="plan-tx" title="Transfers" open={sec("plan-tx")} onToggle={on.sec}>
@@ -4798,7 +5062,15 @@ function draftTabView(mc, now, overrides) {
         // gameweek on the roster the signings leave (M.bestXI: the outfield bench by expected points, best first, then the keeper)
         view.claims.signXi = "";
         try {
-          const sq = rosterAfter.map(function (id) { return E.P[id]; }).filter(Boolean), bx = sq.length === 15 && typeof E.bestXI === "function" ? E.bestXI(sq, next) : null;
+          const sq = rosterAfter.map(function (id) { return E.P[id]; }).filter(Boolean), bx0 = sq.length === 15 && typeof E.bestXI === "function" ? E.bestXI(sq, next) : null;
+          // E-236: the field roster's eleven after any Solio Analytics tie-break (Draft, by solioKey; otherwise bestXI's)
+          const bx = (function () {
+            if (!bx0) return null;
+            const T = solioFieldLine(mc, "draft", "field", next, "-", rosterAfter, null);
+            if (!T) return bx0;
+            const P_ = function (id) { return E.P[id]; };
+            return { xi: T.xi.map(P_), bench: T.bench.map(P_), benchGk: T.gk2.length ? P_(T.gk2[0]) : null, form: [2, 3, 4].map(function (k) { return T.xi.filter(function (id) { return E.P[id] && E.P[id].p === k; }).length; }).join("-") };
+          })();
           if (bx) {
             const bo = bx.bench.concat(bx.benchGk ? [bx.benchGk] : []);
             view.claims.signXiIds = { xi: bx.xi.map(function (p) { return p.id; }), bench: bo.map(function (p) { return p.id; }) };
@@ -5152,7 +5424,7 @@ function TabDraft(props) {
               </div>
             ) : null}
             {dav.horizons && dav.horizons.length ? (
-              <Reveal id="df-assault-horizons" label="Each horizon alone: best and its cost" open={!!dRev["df-assault-horizons"]} onToggle={on.rev}>
+              <Reveal id="df-assault-horizons" label="Each horizon alone" open={!!dRev["df-assault-horizons"]} onToggle={on.rev}>
                 <div className="tbl" data-testid="df-horizons">
                   <Row head cols="minmax(0,1fr) 42px 46px 46px 66px"><span>Draft points</span><span className="rt">As is</span><span className="rt">Your plan</span><span className="rt">Best</span><span className="rt">Its cost</span></Row>
                   {dav.horizons.map(function (h) {
@@ -5705,6 +5977,9 @@ function TabDraft(props) {
             </div>
           );
         })()}
+      </Section>
+      <Section id="df-solio" game="Draft" title="Second view (Solio Analytics)" open={sec("df-solio")} onToggle={on.sec}>
+        {sec("df-solio") ? <SolioPanel view={solioView(props.mc, "draft")} game="draft" rev={ui.reveals} onRev={on.rev} /> : null}
       </Section>
     </div>
   );
@@ -6642,7 +6917,7 @@ export default function App() {
      baked block, the solved plan, the build-time searches and the engine instance. src/engine.js keeps driving what it
      drives; where both engines answer one question the panel shows the proven answer and keeps the other in a Reveal. */
   const mce = React.useMemo(function () { return MCEngine.create(MC); }, []);
-  const mc = React.useMemo(function () { return { MC: MC, PLAN: c1PlanArmbands(PLAN, mce), PRE: PRE, E: mce }; }, [mce]);
+  const mc = React.useMemo(function () { return { MC: MC, PLAN: solioPlanArmbands(c1PlanArmbands(PLAN, mce), PRE), PRE: PRE, E: mce }; }, [mce]);
   /* The Odds tab's overrides (state.market) are validated against the engine's own team list, and applied to the
      engine before any child renders, so every panel reading E sees the same prices. PRE stays as built. */
   const known = React.useMemo(function () { return { teams: mce.teamNames }; }, [mce]);

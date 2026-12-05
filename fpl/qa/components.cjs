@@ -210,8 +210,8 @@ try {
   if (BUILT_SETTLED) {
     const MCr = rewindRun(MCB.MC), B = draftBlocks(MCr, MCB.PRE, MCB.PLAN);
     MC_PRERUN_NOTE = "the run's " + (MCB.MC.draft.tx || []).filter(function (t) { return t && t.gw === Number(MCB.MC.gw.next) && t.kind === "w" && t.ok === true; }).length + " processed claims taken back out; pre-run sheet " + B.PRE.claims.sheet.length + " lines";
-    MCP = { MC: MCr, PLAN: F("c1PlanArmbands")(MCB.PLAN, B.E), PRE: B.PRE, E: B.E };
-  } else { const E0 = MCB.MCEngine.create(MCB.MC); MCP = { MC: MCB.MC, PLAN: F("c1PlanArmbands")(MCB.PLAN, E0), PRE: MCB.PRE, E: E0 }; }
+    MCP = { MC: MCr, PLAN: F("solioPlanArmbands")(F("c1PlanArmbands")(MCB.PLAN, B.E), B.PRE), PRE: B.PRE, E: B.E };
+  } else { const E0 = MCB.MCEngine.create(MCB.MC); MCP = { MC: MCB.MC, PLAN: F("solioPlanArmbands")(F("c1PlanArmbands")(MCB.PLAN, E0), MCB.PRE), PRE: MCB.PRE, E: E0 }; }
 } catch (e) { MCP = null; MC_PRERUN_NOTE = "threw " + (e && e.message); }
 if (BUILT_SETTLED) console.log("# pre-settle phase: " + MC_PRERUN_NOTE);
 /* E-203 (21 Nov 2026): after the week's waiver run the build writes a two-part Draft sheet (PRE.claims.phase "free": now
@@ -660,6 +660,46 @@ const withCert = function (base, cert, calib) {
 const MCP_CERT = withCert(MCP_SEASON || MCP, CERT_FIX, CALIB_FIX);
 const MCP_CERT_DRAFT = withCert(MCP_SIGN || MCP_SETTLED_RICH || MCP_SETTLED || MCP, CERT_FIX, CALIB_FIX);
 const MCP_CERT_LAND = withCert(MCP, CERT_FIX, CALIB_FIX);
+/* E-236 (5 Dec 2026): a block carrying a usable PRE.solio with planted Solio Analytics figures, so every tie-break kind renders whatever
+   the day's copy holds. The committed block's next gameweek is before GW15, where the real fold refuses tie-breaks (before-first),
+   so the planted tie-breaks are made by the pipeline's own decideLineup on the pipeline's own lineups (pipeline/solio.cjs), with a
+   test level (Classic 1.0, Draft 1.5): the armband (the second attacker over the first), the vice, a starting place and a bench pair
+   are taken; the Draft field lineup takes a place and a bench pair. PLAN goes through solioPlanArmbands as App does. */
+let MCP_SOLIO = null, SOLIO_FIX = null;
+try {
+  const SOLm = require(path.join(ROOT, "pipeline", "solio.cjs"));
+  const MCs = MCP.MC, PLr = MCB.PLAN, STr = JSON.parse(fs.readFileSync(path.join(ROOT, "state", "kwezi.json"), "utf8"));
+  const ME = SOLm.freshME(MCs), g = MCs.gw.next, lus = SOLm.lineupsToDecide(MCs, PLr, STr, MCP.PRE.claims);
+  const LPx = lus.filter(function (l) { return l.game === "classic" && l.source === "plan"; })[0], LFx = lus.filter(function (l) { return l.game === "draft" && l.source === "field"; })[0];
+  const epx = function (id) { return Number(ME.ep(ME.P[id], g)) || 0; }, okx = function (id) { return ME.P[id] && ME.P[id].st === "a"; };
+  const s = {};
+  const att = LPx.base.xi.filter(function (id) { return okx(id) && (ME.P[id].p === 3 || ME.P[id].p === 4); }).sort(function (a, b) { return epx(b) - epx(a); });
+  s[att[1]] = 9; s[att[0]] = 2;
+  const rest = LPx.base.xi.filter(function (id) { return id !== att[1] && okx(id); }).sort(function (a, b) { return epx(b) - epx(a); });
+  if (rest[1] !== undefined && s[rest[1]] === undefined) s[rest[1]] = 8;
+  const b0 = LPx.base.bench[0], b1 = LPx.base.bench[1];
+  const out0 = LPx.base.xi.filter(function (id) { return id !== LPx.base.cap && id !== LPx.base.vice && ME.P[id].p !== 1 && s[id] === undefined; })
+    .sort(function (a, b) { return Math.abs(epx(a) - epx(b0)) - Math.abs(epx(b) - epx(b0)); })[0];
+  s[b0] = 6; s[out0] = 2.5; s[b1] = 5.5;
+  const fb = LFx ? LFx.base : null;
+  if (fb) { s[fb.gk2[0]] = 6; s[fb.xi.filter(function (id) { return ME.P[id].p === 1; })[0]] = 3; s[fb.bench[1]] = 7; s[fb.bench[0]] = 2; }
+  const fa = MCs.players.filter(function (p) { return (p.ds === "a" || p.ds === "l") && p.p !== 1; }).sort(function (a, b) { return epx(b.id) - epx(a.id); }).slice(0, 3);
+  fa.forEach(function (p, i) { s[p.id] = 5 - i * 0.3; });
+  const view = { s: s, cutoff: 4.358, boundOk: true, unknownKeys: [], P: ME.P };
+  const TB = SOLm.tieBreaks(MCs, PLr, null, lus); TB.usable = true; TB.why = ""; TB.level = 1.0; TB.levelDraft = 1.5; TB.levelFrom = "test";
+  ["classic", "draft"].forEach(function (gm) { TB[gm].lineups.forEach(function (L) { const lu = lus.filter(function (x) { return x.key === L.key; })[0]; const r = SOLm.decideLineup(ME, view, lu, gm === "classic" ? 1.0 : 1.5); L.final = r.final; L.decisions = r.decisions; }); });
+  const cnt = function (gm, src) { const L = TB[gm].lineups.filter(function (x) { return x.source === src; })[0]; return L ? L.decisions.filter(function (d) { return d.outcome === "taken"; }).length : 0; };
+  TB.taken = { classic: cnt("classic", "plan"), draft: cnt("draft", "field") };
+  const players = {}; Object.keys(s).forEach(function (k) { players[k] = { s: s[k], lists: "P" }; });
+  const real = MCP.PRE.solio || {};
+  const S = { ok: true, why: "", source: "Solio Analytics", gw: g, generatedAt: MCs.asOf, fetchedAt: MCs.asOf, deadlineIso: (MCs.gw.events.filter(function (e) { return e.id === g; })[0] || {}).dl, blockAsOf: MCs.asOf, stale: null,
+    usable: true, unusable: "", ageH: 0, counts: { rows: 30, distinct: Object.keys(s).length, rejected: 0, conflicts: 0, missingLists: [], matched: Object.keys(s).length, unmatched: 0, ambiguous: 0 },
+    cutoff: 4.358, topN: 30, boundOk: true, unknownKeys: [], players: players, level: 1.0, tol: 0.39, levelFrom: "test", levelDraft: 1.5, minGap: 0.2, disagree: 1, firstGw: 15, tbFew: 8,
+    tieBreaks: TB, record: real.record || { weeks: [], verdict: { scored: 0, countable: 0, leads: 0, winsBeforeHoldout: 0, holdout: 0, promotable: false, reasons: [] }, tbTotals: {} } };
+  const PREs = Object.assign({}, MCP.PRE, { solio: S });
+  MCP_SOLIO = { MC: MCs, PLAN: F("solioPlanArmbands")(F("c1PlanArmbands")(MCB.PLAN, MCP.E), PREs), PRE: PREs, E: MCP.E };
+  SOLIO_FIX = { TB: TB, S: S, LP: TB.classic.lineups.filter(function (x) { return x.source === "plan"; })[0], LF: TB.draft.lineups.filter(function (x) { return x.source === "field"; })[0], nm: function (id) { return ME.P[id] ? ME.P[id].n : "#" + id; } };
+} catch (e) { MCP_SOLIO = null; SOLIO_FIX = { err: String(e && e.stack || e) }; }
 /* The audit of 30 Nov: between the run's time and the next rebuild the build in the manager's hands is a pre-run one. MCP_PRERUN
    is that block (the shipped one when it is pre-run, else a flipped copy carrying the pre-run sheet); WV_PASSED is a minute after
    its run. */
@@ -770,6 +810,8 @@ const FIX = {
       { plan: PLAN, ctx: CTX, mode: "full", reveals: allOpenExcept(["wc-lock"]), onReveal: noop, onConfirm: noop, mc: MCP_MOVES }] : [])
       // E-228: the block carrying PRE.certainty, so the Why reveal's two lines and its closed ld-sure note render
       .concat(MCP_CERT_LAND ? [{ plan: PLAN, ctx: CTX, mode: "full", reveals: allOpenExcept(["wc-lock"]), onReveal: noop, onConfirm: noop, mc: MCP_CERT_LAND }] : [])
+      // E-236: a usable second view with tie-breaks taken, so ld-why-solio renders whatever the day's copy holds
+      .concat(MCP_SOLIO ? [{ plan: PLAN, ctx: CTX, mode: "full", reveals: allOpenExcept(["wc-lock"]), onReveal: noop, onConfirm: noop, mc: MCP_SOLIO }] : [])
   },
   /* 2 Oct 2026: the data's age on the landing card once it is a day old. Renders nothing while the data is fresh. */
   StaleNote: { props: { ctx: Object.assign({}, CTX, { now: Date.parse(CTX.live.fetched_at) + 30 * 3600000 }) }, text: [] },
@@ -814,7 +856,9 @@ const FIX = {
       .concat(MCP_DEAR ? [{ ctx: CTX, ui: UI_PLAN_SOLVED, on: ON, plan: PLAN, onConfirm: noop, mc: MCP_DEAR }] : [])
       .concat(MCP_MOVES ? [{ ctx: CTX, ui: UI_PLAN_SOLVED, on: ON, plan: PLAN, onConfirm: noop, mc: MCP_MOVES }] : [])
       // E-228: a block carrying PRE.certainty for its plan, so the Wildcard 1 now lines and the pl-sure note render
-      .concat(MCP_CERT ? [{ ctx: CTX, ui: UI_PLAN_SOLVED, on: ON, plan: PLAN, onConfirm: noop, mc: MCP_CERT }] : []),
+      .concat(MCP_CERT ? [{ ctx: CTX, ui: UI_PLAN_SOLVED, on: ON, plan: PLAN, onConfirm: noop, mc: MCP_CERT }] : [])
+      // E-236: the plan's first week after Solio Analytics tie-breaks, so plan-week-tb and the panel's taken lines render
+      .concat(MCP_SOLIO ? [{ ctx: CTX, ui: UI_PLAN_SOLVED, on: ON, plan: PLAN, onConfirm: noop, mc: MCP_SOLIO }] : []),
     fuzz: { ctx: CTX, ui: uiFor("plan", false), on: ON, plan: PLAN, onConfirm: noop, mc: MCP }
   },
   TabSquad: { props: { ctx: CTX, ui: uiFor("squad", true), on: ON, onConfirm: noop, mc: MCP }, text: [] },
@@ -848,6 +892,8 @@ const FIX = {
       // E-207: the constructed settled copy, before and after the deadline, so df-held and df-signnow-closed render every week
       .concat(MCP_SETTLED_RICH ? [{ ctx: CTX, ui: uiFor("draft", true), on: ON, state: baseState, onLeague: noop, mc: MCP_SETTLED_RICH }] : [])
       .concat(MCP_SETTLED_RICH && CTX_AFTER_DL ? [{ ctx: CTX_AFTER_DL, ui: uiFor("draft", true), on: ON, state: baseState, onLeague: noop, mc: MCP_SETTLED_RICH }] : [])
+      // E-236: the Draft second view with tie-breaks taken
+      .concat(MCP_SOLIO ? [{ ctx: CTX, ui: uiFor("draft", true), on: ON, state: baseState, onLeague: noop, mc: MCP_SOLIO }] : [])
       // and the copy built from a sheet with no next run (the GW20 week), after the deadline
       .concat(MCP_SETTLED_RICH_NONEXT && CTX_AFTER_DL ? [{ ctx: CTX_AFTER_DL, ui: uiFor("draft", true), on: ON, state: baseState, onLeague: noop, mc: MCP_SETTLED_RICH_NONEXT }] : [])
       // the fix of 30 Nov 2026: a settled sheet with sign-now lines (df-sign-week, df-sign-hz) whatever the week holds
@@ -868,6 +914,10 @@ const FIX = {
     variants: CERT_FIX ? [{ entry: CERT_FIX.entries["c-wc-nowfh-season"], testid: "plan-wcnow-sure-season" }] : [] },
   CertaintyNote: { props: { cert: CERT_FIX, testid: "pl-sure", game: "classic" }, text: ["testid", "game"], variants: [{ cert: CERT_FIX, testid: "df-sure", game: "draft" }] },
   /* 4D: the pitch view (Classic, then Draft), the season runway (and under reduced motion) and the certainty bar (a call, a coin flip, the second option favoured) */
+  /* E-236: the second view's panel, Classic and Draft, from the planted usable block and from the real one */
+  SolioPanel: { props: { view: MCP_SOLIO ? F("solioView")(MCP_SOLIO, "classic") : { ok: false, why: "none" }, game: "classic", rev: allOpen(), onRev: noop }, text: ["game"],
+    variants: [{ view: MCP_SOLIO ? F("solioView")(MCP_SOLIO, "draft") : { ok: false, why: "none" }, game: "draft", rev: allOpen(), onRev: noop },
+      { view: F("solioView")(MCP, "classic"), game: "classic", rev: {}, onRev: noop }] },
   PitchView: { props: { game: "Classic", caption: E235_CLS ? E235_CLS.caption : "", xi: E235_CLS ? E235_CLS.pitch.xi : [], subs: E235_CLS ? E235_CLS.pitch.subs : [] }, text: ["caption"],
     variants: E235_DRV ? [{ game: "Draft", caption: "Draft as is, no signings, " + E235_DRV.formation, xi: E235_DRV.people.xi, subs: E235_DRV.people.subs }] : [] },
   SeasonRunway: { props: { weeks: E235_WEEKS }, text: [], variants: [{ weeks: E235_WEEKS, reduced: true }, { weeks: E235_WEEKS.slice(0, 2) }] },
@@ -5560,5 +5610,126 @@ console.log("--- E-229 · calibrated chances lead; drawn figures are named ---")
     }
   }
 })();
+
+// ---------------------------------------------------------------- 7g. Second view (Solio Analytics), E-236
+/* SOL1  plan-solio and df-solio are closed by default; open on the real PRE they say PRE.solio's own reason or snapshot, name Solio
+         Analytics, and carry no link or address (mutation: a planted ok:false with another reason).
+   SOL2  each taken line prints both options' figures, ours and Solio Analytics', equal to PRE at 2 dp, the stake, the level, the minimum
+         and "Gives up at most"; every other outcome prints its reason; the rule line is present (mutations: the two options' figures
+         swapped in a copy of what was drawn, a taken decision dropped).
+   SOL3  the Classic consumers agree on the tie-broken lineup: the landing's armband, the first week's plan-week-xi, the week table's
+         captain, pitch-classic, plan-week-tb, ld-why-solio and the panel (mutation: one consumer read from a render without PRE.solio).
+   SOL4  the Draft consumers agree: df-asis and df-signnow-xi against the field lineup's final where they hold the same fifteen.
+   SOL5  df-solio-fa lists only players nobody owns (free agent or locked), each labelled; df-claims is byte-identical with and without PRE.solio.
+   SOL6  record and verdict copy: none scored gives the GW14 sentence; five planted leads give "eligible for promotion ... until you
+         approve"; the selection sentence whenever a scored week is printed; "too few" under 8; never 0% or 100%.
+   SOL7  N3: plan-solio carries no Draft figure; df-solio has no armband or captain line; the game tags are right.
+   SOL8  gates: no hex or rgb in the new code, no type under 11px; the closed sections add only their header words to first paint. */
+{
+  const rawSol = function (html, id) { const k = html.indexOf('data-testid="' + id + '"'); if (k < 0) return ""; const at = html.lastIndexOf("<", k); const tag = /^<(\w+)/.exec(html.slice(at))[1]; let depth = 0, i = at;
+    const re = new RegExp("<(/?)" + tag + "\\b[^>]*>", "g"); re.lastIndex = at; let m; while ((m = re.exec(html))) { depth += m[1] ? -1 : 1; if (depth === 0) return html.slice(at, m.index + m[0].length); } return html.slice(at); };
+  const txt = function (html, id) { return visibleText(rawSol(html, id)); };
+  const allTxt = function (html, id) { const out = []; let k = -1; while ((k = html.indexOf('data-testid="' + id + '"', k + 1)) >= 0) { const at = html.lastIndexOf("<", k); out.push(visibleText(rawSol(html.slice(at), id))); } return out; };
+  const f2s = function (x) { return (Math.round(x * 100) / 100).toFixed(2); };
+  const plan = function (mc, open, reveals) { return tryRender("TabPlan", Object.assign({}, FIX.TabPlan.props, { mc: mc, ui: { mode: "full", tab: "plan", open: open || {}, reveals: reveals || {} } })); };
+  const draft = function (mc, open, reveals) { return tryRender("TabDraft", Object.assign({}, FIX.TabDraft.props, { mc: mc, ui: { mode: "full", tab: "draft", open: open || {}, reveals: reveals || {} } })); };
+  if (!assert("SOL0-the-planted-second-view-fixture-builds", !!MCP_SOLIO && SOLIO_FIX && SOLIO_FIX.LP, SOLIO_FIX && SOLIO_FIX.err)) { /* the rest needs it */ }
+  else {
+    const nm = SOLIO_FIX.nm, LP = SOLIO_FIX.LP, LF = SOLIO_FIX.LF, S = SOLIO_FIX.S;
+    // SOL1
+    const pc = plan(MCP, {}), dc = draft(MCP, {});
+    const closed = function (r, id) { return r.ok && r.html.indexOf('data-testid="sec-' + id + '" aria-expanded="false"') >= 0 && r.html.indexOf('data-testid="' + id + '"') < 0; };
+    const po = plan(MCP, { "plan-solio": true }), dO = draft(MCP, { "df-solio": true });
+    const RS = MCP.PRE.solio || {};
+    const expect = function (r, id, SS) { const t = txt(r.html, id + "-why") + " " + txt(r.html, id + "-snap");
+      const want = !SS || !SS.ok ? /feed could not be read|matched to other data/ : !SS.usable ? (SS.unusable === "other-gw" ? new RegExp("copy is for GW" + SS.gw + ", and the coming gameweek is GW") : SS.unusable === "before-first" ? /Tie-breaks start with GW15/ : /No tie-breaks this week|No second view/) : /Solio Analytics' GW/;
+      return want.test(t) && /Solio Analytics/.test(t) && rawSol(r.html, id).indexOf("<a ") < 0 && !/https?:|www\./.test(rawSol(r.html, id)); };
+    const PRx = Object.assign({}, MCP.PRE, { solio: { ok: false, why: "mapped on other data (0000)", source: "Solio Analytics", unusable: "other-block", tieBreaks: RS.tieBreaks } });
+    const px = plan(Object.assign({}, MCP, { PRE: PRx }), { "plan-solio": true });
+    assert("SOL1-both-second-view-sections-are-closed-by-default-and-open-say-PRE.solio's-own-reason-naming-Solio-Analytics-with-no-link",
+      closed(pc, "plan-solio") && closed(dc, "df-solio") && po.ok && dO.ok && expect(po, "plan-solio", RS) && expect(dO, "df-solio", RS), txt(po.html || "", "plan-solio").slice(0, 200));
+    assert("SOL1-mutation-a-planted-ok-false-with-another-reason-is-caught", px.ok && !expect(px, "plan-solio", RS), txt(px.html || "", "plan-solio-why"));
+    // SOL2
+    const ps = plan(MCP_SOLIO, { "plan-solio": true }), items = ps.ok ? allTxt(ps.html, "plan-solio-tb-item") : [];
+    const takenD = LP.decisions.filter(function (d) { return d.outcome === "taken"; });
+    const sol2 = function (lines) {
+      const tl = lines.filter(function (t) { return /Gives up at most/.test(t); });
+      if (tl.length !== takenD.length || !takenD.length) return "taken lines " + tl.length + " of " + takenD.length;
+      const bad = takenD.filter(function (d, i) { const t = tl[i], A = nm(d.ours), B = nm(d.other);
+        return t.indexOf("Ours: " + A + " " + f2s(d.oursEp[0]) + ", " + B + " " + f2s(d.oursEp[1])) < 0 || t.indexOf(f2s(Math.abs(d.stake)) + " apart, inside 1.00") < 0 || (!d.solio.bound && t.indexOf("over its 0.20 minimum") < 0) || t.indexOf("Solio Analytics: " + nm(d.chosen) + " " + f2s(d.chosen === d.ours ? d.solio.a : d.solio.b)) < 0; });
+      const other = lines.filter(function (t) { return !/Gives up at most/.test(t); }).filter(function (t) { return !/as ours\.|Bench Boost week|fixed by your rule|no legal swap/.test(t); });
+      return bad.length ? "bad " + bad.map(function (d) { return d.kind; }).join(",") : other.length ? "other line without its reason: " + other[0] : null; };
+    const swapped = items.map(function (t) { return t.replace(/Ours: (\S+) ([\d.]+), (\S+) ([\d.]+)/, "Ours: $1 $4, $3 $2"); });
+    const dropped = items.filter(function (t, i) { return i !== items.findIndex(function (x) { return /Gives up at most/.test(x); }); });
+    assert("SOL2-each-taken-line-prints-both-options-ours-and-Solio-Analytics-the-stake-the-level-the-minimum-and-gives-up-at-most-and-the-rule-line-is-there",
+      ps.ok && sol2(items) === null && /^The rule: Solio Analytics decides only between two options that are level on our figures, no more than 1\.00 apart/.test(txt(ps.html, "plan-solio-rule")), sol2(items) || items.join(" | ").slice(0, 240));
+    assert("SOL2-mutations-the-two-options-figures-swapped-and-a-taken-decision-dropped-are-caught", sol2(swapped) !== null && sol2(dropped) !== null, "");
+    // SOL3: the Classic consumers
+    const F0 = LP.final, wantArm = function (cap, vice) { return [nm(cap), nm(vice)]; };
+    const readers = function (mc) {
+      const land = tryRender("GwActionCard", Object.assign({}, FIX.GwActionCard.props, { mc: mc, mode: "full", reveals: { "ld-why": true } }));
+      const lm = land.ok ? /Captain <b>([^<]*)<\/b>, vice <b>([^<]*)<\/b>/.exec(land.html) : null;
+      const pw = plan(mc, UI_PLAN_SOLVED.open, { "pl-week": true });
+      const g0 = mc.PLAN.plan.weeks[0].gw, xl = pw.ok ? allTxt(pw.html, "plan-week-xi").filter(function (t) { return t.indexOf("GW" + g0 + " ") === 0; })[0] || "" : "";
+      const xm = /Captain ([^,]+), vice ([^.]+)\./.exec(xl);
+      const sq = tryRender("TabSquad", Object.assign({}, FIX.TabSquad.props, { mc: mc, ui: { mode: "full", tab: "squad", open: { "sq-pitch": true }, reveals: {} } }));
+      const pv = sq.ok ? rawSol(sq.html, "pitch-classic") : "";
+      return { land: lm ? [lm[1], lm[2]] : null, xi: xm ? [xm[1], xm[2]] : null, xiLine: xl, pitch: pv, tb: pw.ok ? txt(pw.html, "plan-week-tb") : "", why: land.ok ? txt(land.html, "ld-why-solio") : "" };
+    };
+    const R1 = readers(MCP_SOLIO), want = wantArm(F0.cap, F0.vice);
+    const sol3 = function (R) { const pv = R.pitch;
+      return R.land && R.land.join() === want.join() && R.xi && R.xi.join() === want.join() && F0.xi.every(function (id) { return R.xiLine.indexOf(nm(id)) >= 0; }) &&
+        pv.indexOf(nm(F0.cap)) >= 0 && /Second view \(Solio Analytics\): /.test(R.tb) && /broke \d+ ti/.test(R.why) ? null : JSON.stringify({ land: R.land, xi: R.xi, want: want, tb: R.tb.slice(0, 60), why: R.why.slice(0, 60) }); };
+    const R0 = readers(Object.assign({}, MCP_SOLIO, { PRE: Object.assign({}, MCP_SOLIO.PRE, { solio: undefined }), PLAN: F("c1PlanArmbands")(MCB.PLAN, MCP.E) }));
+    assert("SOL3-the-landing-the-first-week-line-the-pitch-plan-week-tb-and-ld-why-solio-all-print-the-tie-broken-armband-and-eleven", F0.cap !== LP.base.cap && sol3(R1) === null, sol3(R1));
+    assert("SOL3-mutation-one-consumer-read-from-a-render-without-PRE.solio-is-caught", sol3(Object.assign({}, R1, { land: R0.land })) !== null && sol3(Object.assign({}, R1, { xi: R0.xi })) !== null, JSON.stringify(R0.land));
+    // SOL4: the Draft consumers
+    const dsol = draft(MCP_SOLIO, { "df-solio": true, "df-asis": true, "df-claims": true });
+    const asisL = SOLIO_FIX.TB.draft.lineups.filter(function (x) { return x.source === "asis"; })[0];
+    const secT = function (r, id) { const k = r.html.indexOf('data-section="' + id + '"'); if (k < 0) return ""; const at = r.html.lastIndexOf("<", k); let d = 0, m; const re = /<(\/?)div\b[^>]*>/g; re.lastIndex = at; while ((m = re.exec(r.html))) { d += m[1] ? -1 : 1; if (d === 0) return visibleText(r.html.slice(at, m.index + m[0].length)); } return ""; };
+    const kv = dsol.ok ? secT(dsol, "df-asis") : "";
+    // the as-is Draft eleven is asIsMc on the roster df-asis passes; on the lineup's own fifteen it must be the tie-broken final
+    const sol4 = function (mc) { const v = F("asIsMc")(asisL.fifteen.slice(), mc, false); return !!v && v.xi.join() === asisL.final.xi.join() && v.bench.join() === asisL.final.bench.concat(asisL.final.gk2).join(); };
+    const asisChanged = asisL && asisL.final.xi.join() !== asisL.base.xi.join();
+    assert("SOL4-the-Draft-as-is-eleven-(asIsMc-behind-df-asis)-is-the-tie-broken-final-on-the-same-fifteen", dsol.ok && asisChanged && sol4(MCP_SOLIO) && kv.length > 0, asisL ? asisL.final.xi.map(nm).join(",") : "no lineup");
+    assert("SOL4-mutation-the-as-is-eleven-read-without-PRE.solio-is-caught", !sol4(Object.assign({}, MCP_SOLIO, { PRE: Object.assign({}, MCP_SOLIO.PRE, { solio: undefined }) })), "");
+    // SOL5
+    const faT = dsol.ok ? txt(dsol.html, "df-solio-fa") : "";
+    const faIds = Object.keys(S.players).map(Number).filter(function (id) { return MCP.E.P[id] && (MCP.E.P[id].ds === "a" || MCP.E.P[id].ds === "l"); });
+    const claimsOf = function (mc) { const r = draft(mc, { "df-claims": true }); return r.ok ? rawSol(r.html, "df-claims") : "x"; };
+    const cA = claimsOf(MCP_SOLIO), cB = claimsOf(Object.assign({}, MCP_SOLIO, { PRE: Object.assign({}, MCP_SOLIO.PRE, { solio: undefined }) }));
+    assert("SOL5-df-solio-fa-lists-only-unowned-players-each-labelled-and-df-claims-is-byte-identical-with-and-without-PRE.solio",
+      faIds.length > 0 && faIds.slice(0, 5).every(function (id) { return faT.indexOf(nm(id)) >= 0; }) && /\((free agent|locked until the next waiver run)\)/.test(faT) && /Information only: the claims sheet does not change\./.test(faT) && cA === cB && cA.length > 20,
+      faT.slice(0, 200));
+    assert("SOL5-mutation-a-claims-line-changed-in-a-copy-is-caught", cA !== cB.replace(/<div/, "<div data-x=\"1\""), "");
+    // SOL6: the record and verdict copy
+    const recMc = function (weeks, totals, verdict) { const S2 = Object.assign({}, S, { record: { weeks: weeks, tbTotals: totals || {}, verdict: verdict || S.record.verdict } }); return Object.assign({}, MCP_SOLIO, { PRE: Object.assign({}, MCP_SOLIO.PRE, { solio: S2 }) }); };
+    const V = F("solioView");
+    const none = V(recMc([{ gw: 14, scored: false, hoursBefore: 0.05 }]), "classic");
+    const sw = function (g, lead) { return { gw: g, scored: true, n: 40, solio: { n: 40, rho: 0.5, mae: 2, bias: 0.4 }, ours: { n: 40, rho: 0.4, mae: 2.1, bias: -0.1 }, lead: lead, hoursBefore: 20 }; };
+    const five = V(recMc([14, 15, 16, 17, 18].map(function (g) { return sw(g, "solio"); }), { classic: { taken: 9, solio: 9, ours: 0, level: 0, open: 0, moot: 0 } }, { scored: 5, countable: 5, leads: 5, winsBeforeHoldout: 3, holdout: 5, promotable: true, reasons: [] }), "classic");
+    const three = V(recMc([14, 15, 16].map(function (g) { return sw(g, "solio"); }), { classic: { taken: 3, solio: 3, ours: 0, level: 0, open: 0, moot: 0 } }, { scored: 3, countable: 3, leads: 3, winsBeforeHoldout: 1, holdout: 3, promotable: false, reasons: [] }), "classic");
+    const sol6 = function (n0, v5, v3) { return /no gameweek scored yet\. GW14 is the first/.test(n0.record[0]) && n0.sel === "" && /eligible for promotion.*until you approve/.test(v5.verdict) && /cut on its figures/.test(v5.sel) && /cut on its figures/.test(v3.sel) &&
+      /Too few to say anything yet \(fewer than 8\)/.test(v3.tbCount) && /That is 99% its way/.test(v5.tbCount) && !/\b100%|\b0%/.test(v5.tbCount + v3.tbCount) && /drives nothing beyond tie-breaks/.test(v3.verdict); };
+    assert("SOL6-record-and-verdict-copy-none-scored-gives-the-GW14-sentence-five-leads-are-eligible-pending-approval-the-selection-sentence-too-few-under-8-and-never-0%-or-100%", sol6(none, five, three),
+      [none.record[0], five.verdict, three.tbCount, five.tbCount].join(" | ").slice(0, 240));
+    assert("SOL6-mutations-the-selection-sentence-removed-and-the-eligible-text-on-three-leads-are-caught", !sol6(none, Object.assign({}, five, { sel: "" }), three) && !sol6(none, five, Object.assign({}, three, { verdict: five.verdict })), "");
+    // SOL7: N3
+    const pT = ps.ok ? txt(ps.html, "plan-solio") : "", dT = dsol.ok ? txt(dsol.html, "df-solio") : "";
+    const n3 = function (p, d) { return !/\bDraft\b|df-|waiver/i.test(p) && !/[Aa]rmband|[Cc]aptain|\bvice\b/.test(d.replace(/no armband/g, "")) && ps.html.indexOf('data-section="plan-solio" data-game="classic"') >= 0 && dsol.html.indexOf('data-section="df-solio" data-game="draft"') >= 0; };
+    assert("SOL7-plan-solio-carries-no-Draft-figure-and-df-solio-no-armband-or-captain-line-and-the-game-tags-are-right", n3(pT, dT), (pT.match(/\bDraft\b/) || [""])[0] + " " + (dT.match(/[Aa]rmband|[Cc]aptain/) || [""])[0]);
+    assert("SOL7-mutation-a-Classic-captain-line-planted-in-df-solio-is-caught", !n3(pT, dT + " Best captain among the eleven's unflagged attackers"), "");
+    // SOL8: the gates
+    const blk = (function () { const a = SRC.indexOf("/* E-236 (5 Dec 2026"), b = SRC.indexOf("\n}\n", SRC.indexOf("function SolioPanel(")); return a >= 0 && b > a ? SRC.slice(a, b) : ""; })();
+    const gates = function (code, html) { return code.length > 1000 && !/#[0-9a-fA-F]{3,8}\b|rgba?\(/.test(code) && !/font-?[sS]ize\s*:\s*["']?(\d|10)(\.\d+)?px/.test(code) && !/style=\{\{/.test(code) && !/font-size:\s*(\d|10)px/.test(html); };
+    assert("SOL8-the-new-code-carries-no-hex-or-rgb-no-inline-style-and-no-type-under-11px", gates(blk, rawSol(ps.html, "plan-solio")), blk.length + " chars");
+    assert("SOL8-mutation-a-forced-9px-style-is-caught", !gates(blk + ' style={{ fontSize: "9px" }}', ""), "");
+    const secText = function (r, id) { const k = r.html.indexOf('data-section="' + id + '"'); if (k < 0) return ""; const at = r.html.lastIndexOf("<", k); let d = 0, re = /<(\/?)div\b[^>]*>/g, m; re.lastIndex = at; while ((m = re.exec(r.html))) { d += m[1] ? -1 : 1; if (d === 0) return visibleText(r.html.slice(at, m.index + m[0].length)); } return ""; };
+    const fp = function (t) { return t === "Second view (Solio Analytics) Classic" || t === "Second view (Solio Analytics) Draft"; };
+    assert("SOL8-closed-the-two-sections-add-only-their-header-words-to-first-paint", fp(secText(pc, "plan-solio")) && fp(secText(dc, "df-solio")), "«" + secText(pc, "plan-solio") + "» «" + secText(dc, "df-solio") + "»");
+    assert("SOL8-mutation-panel-text-leaking-into-first-paint-is-caught", !fp(secText(pc, "plan-solio") + " The rule"), "");
+  }
+}
+
 
 done();

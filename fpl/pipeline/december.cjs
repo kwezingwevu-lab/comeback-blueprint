@@ -88,10 +88,14 @@ function decemberRace(M, MC, PLAN, LIVE, opts) {
   const pl = (id) => P[id] || null;
   // his side, week by week, from the plan of record
   const mine = {};
+  // E-236 A7: the first week's armband is the one every surface prints (C1 rule 2, then any Solio Analytics tie-break), passed in by
+  // precompute.cjs as opts.arm0; the later weeks keep the solver's own (a limit the month's view states)
+  const A0 = opts.arm0 && P[opts.arm0.cap] ? opts.arm0 : null;
+  const capOf = (w) => (A0 && w === weeks[0] ? A0.cap : w.cap), viceOf = (w) => (A0 && w === weeks[0] && P[A0.vice] ? A0.vice : w.vice);
   weeks.filter((w) => gws.includes(w.gw)).forEach((w) => {
     const xi = w.xi.map(pl).filter(Boolean), bench = w.bench.map(pl).filter(Boolean), gk2 = w.gk2 != null ? pl(w.gk2) : null;
-    mine[w.gw] = w.chip === "bboost" ? { xi: xi.concat(bench, gk2 ? [gk2] : []), bench: [], benchGk: null, captain: pl(w.cap), vice: pl(w.vice), tc: false, chip: w.chip }
-      : { xi, bench, benchGk: gk2, captain: pl(w.cap), vice: pl(w.vice), tc: w.chip === "3xc", chip: w.chip || null };
+    mine[w.gw] = w.chip === "bboost" ? { xi: xi.concat(bench, gk2 ? [gk2] : []), bench: [], benchGk: null, captain: pl(capOf(w)), vice: pl(viceOf(w)), tc: false, chip: w.chip }
+      : { xi, bench, benchGk: gk2, captain: pl(capOf(w)), vice: pl(viceOf(w)), tc: w.chip === "3xc", chip: w.chip || null };
   });
   const cEnd = M.CFG.classicEnd;
   // each rival: his last published fifteen, held; what set-one chips he still holds
@@ -174,7 +178,7 @@ function decemberRace(M, MC, PLAN, LIVE, opts) {
       return { first: Math.round(first / n * 1000) / 1000, firstCal: firstCal(inRace, kind), rankMedian: q(0.5), rankP10: q(0.1), rankP90: q(0.9), toBeat: rivalsMean[0] || null, top: rivalsMean.slice(0, 3) };
     };
     // the levers: who his captain is shared with, and which of his players the league does not own
-    const w0 = weeks[0], capId = w0.cap;
+    const w0 = weeks[0], capId = capOf(w0);
     const capShared = inRace.filter((e) => info[e].savedCaptain === capId).length;
     const ownShare = (id) => inRace.length ? inRace.filter((e) => info[e].owns.has(id)).length / inRace.length : 0;
     const diffs = w0.xi.filter((id) => ownShare(id) <= 0.25).map((id) => ({ id, name: P[id] ? P[id].n : String(id), own: Math.round(ownShare(id) * 100) }));

@@ -11,7 +11,10 @@
  *   from the PRECOMPUTED block (CONTRACT §2) as `PRE`. Every search can still be re-run in the page on `props.mc.E`.
  *
  * WHAT IT WRITES — { at, hash, claims, trades, transfers, classicSim, h2h, review, draftMoves, changes, december, season, draftAssault,
- *                    forecast, calibration, certainty }
+ *                    forecast, calibration, solio, certainty, bbSubs }
+ *   solio       pipeline/solio.cjs fold (E-236): Solio Analytics' copy (data/solio.json), its record, and the one tie-break result
+ *               (tieBreaks) every surface prints; pipeline/weekly.cjs makes the identical call, and this script refuses (exit 4)
+ *               when data/weekly.js prints another armband or Draft eleven on the same hash.
  *   hash        the export hash of data/mc_data.json (pipeline/export.js buildInput): the data this was computed on.
  *   claims      buildDraftSheet(M, MC, PLAN.draft.pairs, { mc: true, fitOnly: true }) — the Draft claims sheet in
  *               lodging order with the Monte Carlo orderings; no flagged player lodged, the held pairs in .held.
@@ -74,6 +77,13 @@ function compute() {
 
   const H = AN.mcHorizon(M, MC);
   const claims = AN.buildDraftSheet(M, MC, PLAN.draft.pairs, { mc: true, fitOnly: true });
+  /* E-236 (5 Dec 2026, the manager's ask: Solio Analytics as a second view and a tie-break from GW15). The copy and its record come from
+     the chain's SOLIO stage (data/solio.json, data/solio_record.json); the tie-breaks are made here by the one function
+     (pipeline/solio.cjs tieBreaks, on a fresh engine), the same call pipeline/weekly.cjs makes. Never throws: a missing or
+     mismatched copy is folded as ok false with its reason, and every lineup is then printed as before. */
+  const SOL = require(path.join(ROOT, "pipeline", "solio.cjs"));
+  let STATE = null; try { STATE = readJson("state/kwezi.json"); } catch (e) { STATE = null; }
+  const solio = SOL.fold({ MC, PLAN, STATE, sheet: claims, root: ROOT, hash });
   const trades = AN.tradeGroups(AN.findTrades(M, MC));
   const transfers = AN.greedyTransfers(M, MC);
   const classicSim = AN.classicGameweekSim(M, MC);
@@ -93,7 +103,7 @@ function compute() {
   /* The month's mini-league race (pipeline/december.cjs, the manager's ask of 30 Nov 2026) and the full-season view of
      the first wildcard (pipeline/season.py, folded only when it was solved on this data). Both optional: absent is said. */
   let december = null, season = null;
-  try { december = require(path.join(ROOT, "pipeline", "december.cjs")).decemberRace(M, MC, PLAN, readJson("data/live.json")); }
+  try { december = require(path.join(ROOT, "pipeline", "december.cjs")).decemberRace(M, MC, PLAN, readJson("data/live.json"), { arm0: SOL.printedArmband(solio.tieBreaks, PLAN, MC) }); }
   catch (e) { december = { ok: false, why: String(e && e.message || e) }; }
   if (fs.existsSync(path.join(ROOT, "data", "solver_season.json"))) {
     const SS = readJson("data/solver_season.json");
@@ -127,7 +137,7 @@ function compute() {
     try { const CB = readJson("data/calibration.json"); calibration = CB && typeof CB === "object" && CB.hash === hash && Array.isArray(CB.rows) ? CB : null; }
     catch (e) { calibration = null; }
   }
-  const payload = { hash, claims, trades, transfers, classicSim, h2h, review, draftMoves, changes: CHANGES, december, season, draftAssault, forecast, calibration, certainty: null, bbSubs: null };
+  const payload = { hash, claims, trades, transfers, classicSim, h2h, review, draftMoves, changes: CHANGES, december, season, draftAssault, forecast, calibration, solio, certainty: null, bbSubs: null };
   /* How sure each call is (pipeline/certainty.cjs): built last, from the block above and the plan, on fixed seeds. Its clock is
      held still and its time is the data's own, so the payload is the same bytes on every run (precompute writes only on change). */
   try {
@@ -140,7 +150,7 @@ function compute() {
      a starter who does not play, with or without the chip). One shared-draw family per week on the certainty block's own
      engine call and seeds, 20,000 draws. Player ids only. Never throws: any failure is null and the interface prints what it
      printed before. */
-  try { payload.bbSubs = bbSubsBlock(MC, PLAN); } catch (e) { payload.bbSubs = null; }
+  try { payload.bbSubs = bbSubsBlock(MC, PLAN, payload.solio && payload.solio.tieBreaks); } catch (e) { payload.bbSubs = null; }
 
   /* The WEEKLY block lodges the same sheet: same call, same plan. Compared by Draft code, as the block writes it. */
   let weeklyNote = "";
@@ -157,6 +167,9 @@ function compute() {
         const nr = W.draft ? W.draft.next_run : undefined;
         if (nr === undefined || seq(LN.next) !== written(nr && nr.claims) || (claims.next === null) !== (nr === null)) throw new Refusal("the next waiver run's claims are not the ones data/weekly.js writes on the same hash " + hash + " — re-run pipeline/weekly.cjs", 4);
       }
+      /* E-236: data/weekly.js prints the same armband and Draft eleven as PRE.solio's tie-breaks (the claims-sheet pattern) */
+      const wa = SOL.weeklyAgrees(W, payload.solio.tieBreaks, PLAN, MC, codeOf);
+      if (!wa.ok) throw new Refusal("data/weekly.js prints " + wa.why + " on the same hash " + hash + ", not PRE.solio's tie-breaks — re-run pipeline/weekly.cjs", 4);
       weeklyNote = (LN.phase === "free" ? "sign-now lines and next-run claims equal data/weekly.js line for line (" + LN.now.length + " + " + LN.next.length + ")" : "claims equal data/weekly.js line for line (" + LN.now.length + ")");
     } else {
       weeklyNote = "data/weekly.js carries hash " + W.hash + ", not " + hash + " — re-run pipeline/weekly.cjs (qa/verify.sh I23 is red until then)";
@@ -173,7 +186,9 @@ function compute() {
    the base is the same fifteen without the chip (the plan's own bench boost week) or the plan's own side that week (Bench
    Boost now). The engine is a fresh one, so no other analysis can have moved its state. */
 const BBS_N = 20000;
-function bbSubsBlock(MC, PLAN) {
+/* E-236: TB (PRE.solio.tieBreaks, default null) gives the armband of the plan's first week where a tie-break moved it; it matters only
+   when the plan's Bench Boost week is weeks[0]. */
+function bbSubsBlock(MC, PLAN, TB) {
   const CT = require(path.join(ROOT, "src", "mc_certainty.js")), { c1Arm } = require(path.join(ROOT, "pipeline", "certainty.cjs"));
   const E = require(path.join(ROOT, "src", "mc_engine.js")).create(MC), P = E.P;
   const isO = (v) => !!v && typeof v === "object" && !Array.isArray(v), fin = (v) => typeof v === "number" && isFinite(v);
@@ -185,16 +200,22 @@ function bbSubsBlock(MC, PLAN) {
   const legal = (w) => isO(w) && fin(w.gw) && Array.isArray(w.xi) && w.xi.length === 11 && w.xi.every(known) && (Array.isArray(w.bench) ? w.bench : []).every(known);
   const epOf = (side, gw) => { const e = (p) => Number(E.ep(p, gw)) || 0; let t = side.xi.reduce((s, p) => s + e(p), 0); t += e(side.captain) * (side.tc ? 2 : 1); return t; };
   // the chip side: all fifteen score, the armband through C1 on the best eleven of them (unless the manager fixed the week)
+  const SOL = require(path.join(ROOT, "pipeline", "solio.cjs"));
+  const tbArm = (w) => { const f = SOL.lineupFor(TB || null, "classic", "plan", w.gw, w.chip || "-", SOL.fifteenOf(w)); return f && known(f.cap) ? f : null; };
   const chipSide = (w) => {
     let cap = w.cap, vice = w.vice;
-    if (!fixedWk(w.gw)) { const b = E.bestXI(fifteen(w).map((i) => P[i]), w.gw), eleven = b && b.xi.length === 11 ? b.xi.map((p) => p.id) : w.xi; const a = c1Arm(eleven, w.gw, E); cap = a.cap; vice = a.vice; }
+    const T0 = tbArm(w);
+    if (T0) { cap = T0.cap; vice = T0.vice; }
+    else if (!fixedWk(w.gw)) { const b = E.bestXI(fifteen(w).map((i) => P[i]), w.gw), eleven = b && b.xi.length === 11 ? b.xi.map((p) => p.id) : w.xi; const a = c1Arm(eleven, w.gw, E); cap = a.cap; vice = a.vice; }
     if (!known(cap)) return null;
     return { xi: fifteen(w).map((i) => P[i]), bench: [], benchGk: null, captain: P[cap], vice: known(vice) ? P[vice] : null, tc: false };
   };
   // a week as the app prints it: its eleven, bench and second keeper, the armband through C1 unless fixed
   const lineSide = (w) => {
     let cap = w.cap, vice = w.vice;
-    if (!fixedWk(w.gw)) { const a = c1Arm(w.xi, w.gw, E); cap = a.cap; vice = a.vice; }
+    const T0 = tbArm(w);
+    if (T0) { cap = T0.cap; vice = T0.vice; }
+    else if (!fixedWk(w.gw)) { const a = c1Arm(w.xi, w.gw, E); cap = a.cap; vice = a.vice; }
     if (!known(cap)) return null;
     const bench = Array.isArray(w.bench) ? w.bench : [];
     return { xi: w.xi.map((i) => P[i]), bench: bench.map((i) => P[i]), benchGk: known(w.gk2) ? P[w.gk2] : null, captain: P[cap], vice: known(vice) ? P[vice] : null, tc: false };
@@ -243,13 +264,20 @@ function precompute(opts) {
   return { out, ms, wrote, same, weeklyNote: r.weeklyNote };
 }
 
+/* E-236 A5: each game's count on its own (N3), or why the second view was not used */
+function solioSummary(S) {
+  if (!S || typeof S !== "object") return "Solio: none";
+  if (!S.ok) return "Solio not used (" + S.why + ")";
+  const T = S.tieBreaks || {};
+  return "Solio GW" + S.gw + ": " + (S.usable ? "Classic " + (T.taken ? T.taken.classic : 0) + ", Draft " + (T.taken ? T.taken.draft : 0) + " tie-break(s)" : "not used (" + S.unusable + ")");
+}
 function summary(res) {
   const p = res.out, c = p.claims;
   return "data/pre.json · hash " + p.hash + " · " + (res.wrote ? "written" : res.same ? "unchanged, at " + p.at + " kept" : "dry run, not written") +
     " · " + res.ms + " ms · Draft " + (c.phase === "free" ? "sign now " + c.now.length + ", next run " + (c.next ? c.next.claims.length : "none") + ", held " + c.heldBack.length : "claims " + c.sheet.length + " (" + c.strategy + ", held " + c.held.length + ")") + " · Draft trades " +
     p.trades.both.length + " both-gain / " + p.trades.ask.length + " ask · Classic transfers " + (p.transfers ? p.transfers.moves.length : 0) +
     " · Classic sim GW" + (p.classicSim ? p.classicSim.gw : "-") + " · Draft h2h GW" + (p.h2h ? p.h2h.gw : "-") +
-    " · Draft moves " + p.draftMoves.top.length + " · changes " + p.changes.length + " · " + res.weeklyNote;
+    " · Draft moves " + p.draftMoves.top.length + " · changes " + p.changes.length + " · " + solioSummary(p.solio) + " · " + res.weeklyNote;
 }
 
 module.exports = { precompute, summary, bbSubsBlock, Refusal, TOP_MOVES, DISTINCT_MIN, AHEAD_TAKES, REVIEW_WEEKS };

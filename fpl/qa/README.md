@@ -92,3 +92,10 @@ fetcher runs. **No suite calls the draft league API** — `smoke_wk` pulls it on
 it is unreachable.
 
 Output (CONTRACT §8): `PASS name` / `FAIL name — detail`, then `SUITE <name> <pass>/<total>`; exit 1 on any FAIL. `harness.cjs` uses `/opt/pw-browsers/chromium`, else Playwright's default browser; `webkit.js` carries its own `playwright.webkit` launcher and its own page shell (the harness's in-memory `window.storage` cannot be wiped, and the export/import check has to wipe it for real).
+
+## solio.cjs (E-236, 5 Dec 2026)
+
+`node qa/solio.cjs` — the second view (pipeline/solio.cjs): the parser total on junk, matching by exact name, club and position,
+the cutoff rule, the level and every decision kind, the usability guards (GW15 first), the record never overwritten after a
+deadline, the scoring on hand numbers, the Part J verdict, determinism, the stale path, the cache-bust, one function for every
+consumer, N3, copy safety and certainty. Each rule carries a mutation that must go red. About 30 s; no network.

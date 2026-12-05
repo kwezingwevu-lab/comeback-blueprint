@@ -79,6 +79,11 @@ const money = (tenths) => "£" + (tenths / 10).toFixed(1) + "m";
 const sastDate = (iso) => new Date(Date.parse(iso) + 2 * 3600000).toISOString().slice(0, 10);
 const CHIP = { wildcard: "WC", bboost: "BB", "3xc": "TC", freehit: "FH" };
 const conflicts = [];
+const SOL = require("./solio.cjs");
+
+/* The Draft sheet first (E-236 A9): the Draft field roster the tie-breaks decide needs it. */
+const sheet = AN.buildDraftSheet(M, MC, PLAN.draft.pairs, { mc: true, fitOnly: true });   // no flagged player lodged (CLAUDE.md D2)
+const LN = AN.sheetLines(sheet);   // E-203: after the waiver run, the sign-now lines and the next run's claims; before it, the claims sheet
 
 /* ─────────────── Classic ─────────────── */
 const W = PLAN.plan.weeks, w0 = W[0], R0 = PLAN.replay && PLAN.replay.weeks ? PLAN.replay.weeks[0] : null;
@@ -90,13 +95,18 @@ if (!L15.ok) conflicts.push("the planned fifteen is not legal15 under the app's 
 // E-180: the wildcard rules (every one of the fifteen fit) bind only a wildcard week. In a transfer week the players
 // kept are the manager's own and may sit flagged on the bench; what must be fit is what the week asks him to do: the
 // buys, the captain and the vice. A flagged player kept is named in the notes, not refused.
+/* E-236: the second view (Solio Analytics). The same pure call pipeline/precompute.cjs makes (lineupsToDecide, then tieBreaks, each
+   on a fresh engine), so the armband and the Draft eleven written here are the ones the app prints; precompute refuses a disagreement. */
+const SNAP = SOL.loadSnapshot(ROOT, HASH);
+const TB = SOL.tieBreaks(MC, PLAN, SNAP.why === "other-block" ? null : SNAP.sol, SOL.lineupsToDecide(MC, PLAN, STATE, sheet));
+const ARM = SOL.printedArmband(TB, PLAN, MC);   // C1 rule 2, then any tie-break: the armband every surface prints
 const isFlag = (id) => (CTX.flags[id] || {}).flagged, flagTxt = (id) => nm(id) + " " + CTX.els[id].status + " " + (CTX.flags[id] || {}).chance + "%";
-const mustBeFit = kind === "wildcard" || w0.chip === "freehit" ? fifteen : [...new Set((w0.in || []).concat([w0.cap, w0.vice]))];   // E-209: a free-hit fifteen plays whole, like a wildcard's
+const mustBeFit = kind === "wildcard" || w0.chip === "freehit" ? fifteen : [...new Set((w0.in || []).concat([ARM.cap, ARM.vice]))];   // E-209: a free-hit fifteen plays whole, like a wildcard's
 const flagged = mustBeFit.filter(isFlag);
 if (flagged.length) conflicts.push((kind === "wildcard" ? "the planned fifteen carries flagged players: " : "the week's buys or armband carry flagged players: ") + flagged.map(flagTxt).join(", "));
 const keptFlagged = kind === "wildcard" ? [] : fifteen.filter((id) => isFlag(id) && mustBeFit.indexOf(id) < 0);
 const appXI = E.bestXI(fifteen, CTX);
-[["captain", w0.cap], ["vice", w0.vice]].forEach(([k, id]) => { if (appXI.ids.indexOf(id) < 0) conflicts.push("the plan's " + k + " " + nm(id) + " is not in the app engine's eleven of the fifteen (" + appXI.formation + ")"); });
+[["captain", ARM.cap], ["vice", ARM.vice]].forEach(([k, id]) => { if (appXI.ids.indexOf(id) < 0) conflicts.push("the printed " + k + " " + nm(id) + " is not in the app engine's eleven of the fifteen (" + appXI.formation + ")"); });
 const locksWc = fifteen.filter((id) => E.convergenceRisk(id, CTX).risk);
 
 // The fallback. The optimiser's no-wildcard week is preferred when it passes every hard rule the app enforces on a
@@ -159,8 +169,6 @@ const choice = PLAN.plan.managerChoice || null;
 const RULE_NOTE = "No chip before GW13 (the manager's rule of 22 Oct 2026: chips are kept for his last-man-standing league too) and Wildcard 1 in GW19 (his choice of 20 Oct 2026).";
 
 /* ─────────────── Draft ─────────────── */
-const sheet = AN.buildDraftSheet(M, MC, PLAN.draft.pairs, { mc: true, fitOnly: true });   // no flagged player lodged (CLAUDE.md D2)
-const LN = AN.sheetLines(sheet);   // E-203: after the waiver run, the sign-now lines and the next run's claims; before it, the claims sheet
 const CP = { held: sheet.held };
 const tag = (c) => sheet.landed.indexOf(c.add) >= 0 ? "lands" : sheet.lost.indexOf(c.add) >= 0 ? "taken first" : "not reached";
 // Once this gameweek's waivers have settled the sheet is no longer a claims run (CLAUDE.md N2): an unclaimed player is
@@ -198,17 +206,14 @@ const nextClaims = NR ? NR.claims.map((c) => ({
   out: code(c.drop), in: code(c.add),
   why: nm(c.add) + " for " + nm(c.drop) + " (" + POS[P[c.add].p] + "), " + sg1(typeof c.gainWeek === "number" ? c.gainWeek : 0) + " Draft expected points in GW" + NR.gw + ", " + sg1(c.gain) + " from GW" + NR.gw + " to GW" + dEnd + ", locked until the next waiver run, " + sastDay(NR.wv) + " SAST, so lodge it as a claim before then"
 })) : [];
-const rosterNow = M.draftRoster().map((p) => p.id);
-const after = rosterNow.slice();
-if (settled) {
-  // Waivers have run (CLAUDE.md N2): only a free agent can be signed before this deadline. A locked player waits for the next
-  // run, so he can never be in this gameweek's eleven (5 Nov 2026: the eleven listed Mbeumo, McAtee and Tonali, all locked).
-  // E-200: the eleven holds the owned players and the sign-now lines, nothing else (a backup is not a signing).
-  LN.now.forEach((c) => { const k = after.indexOf(c.drop); if (k < 0 || after.indexOf(c.add) >= 0) refuse("sign-now line " + nm(c.add) + " for " + nm(c.drop) + " does not apply to the roster"); after[k] = c.add; });
-} else {
-  sheet.sim.filter((x) => x.ok).forEach((x) => { const k = after.indexOf(x.drop); if (k >= 0) after[k] = x.add; });
-}
-const dxi = M.bestXI(after.map((id) => P[id]).filter(Boolean), next);
+// E-236: the field roster (the sign-now lines after the run, the stress test's landed claims before it) is solio.cjs draftFieldRoster,
+// the one function precompute's tie-breaks use too; its eleven is the tie-break result where one was taken.
+const FR = SOL.draftFieldRoster(SOL.freshME(MC), MC, sheet);
+if (!FR.ok) refuse(FR.why);
+const after = FR.ids;
+const DFIN = SOL.lineupFor(TB, "draft", "field", next, "-", after) || SOL.baseFromFifteen(after, SOL.freshME(MC), next, false);
+if (!DFIN) refuse("the Draft field roster has no legal eleven");
+const dxi = { xi: DFIN.xi.map((id) => P[id]), form: [2, 3, 4].map((k) => DFIN.xi.filter((id) => P[id].p === k).length).join("-") };
 const byP = (k) => dxi.xi.filter((p) => p.p === k).map((p) => code(p.id));
 // Every written claim is forced (out not status a, or no start in three) or a gain to the Draft horizon under the
 // engine that ranks the sheet (qa/smoke_wk.cjs check 28, E-126), and its incoming player is status a. The app's older
@@ -254,6 +259,11 @@ const TN = E.tournament(LIVE), WT = E.wildcardTiming(CTX);
 
 /* ─────────────── write ─────────────── */
 const J = (x) => JSON.stringify(x);
+// E-236: what the second view decided for the lineup this block writes (ids in Classic, player codes in Draft)
+function secondView(game, src) {
+  const L = (TB[game].lineups || []).find((x) => x.source === src), conv = game === "draft" ? code : (id) => id;
+  return { gw: next, usable: TB.usable, why: TB.why, taken: L ? L.decisions.filter((d) => d.outcome === "taken").map((d) => ({ kind: d.kind, chosen: conv(d.chosen), instead: conv(d.ours) })) : [] };
+}
 const ids = (arr) => "[" + arr.join(", ") + "]";
 const lines = [];
 const L = (s) => lines.push(s);
@@ -279,7 +289,9 @@ L("    // gate. The plan keeps them because they maximise expected points (v110 
 L("    locks: " + ids(locks) + ",");
 L("    // The fifteen's cost at today's prices, recorded so the Plan tab reads it out of the block (E-088).");
 L("    wildcard15_cost_written: " + cost + ",");
-L("    captain: " + w0.cap + ", vice: " + w0.vice + ",                            // " + nm(w0.cap) + ", " + nm(w0.vice) + " — the plan's own armband for GW" + next);
+L("    captain: " + ARM.cap + ", vice: " + ARM.vice + ",                            // " + nm(ARM.cap) + ", " + nm(ARM.vice) + " — the armband the app prints for GW" + next + " (C1 rule 2, then " + (ARM.source === "tie-break" ? "a Solio Analytics tie-break" : "no tie-break") + "); the solver's own: " + nm(w0.cap) + ", " + nm(w0.vice));
+L("    plan_captain: " + w0.cap + ", plan_vice: " + w0.vice + ",");
+L("    second_view: " + J(secondView("classic", "plan")) + ",");
 L("    // Without the chip: " + fbSource + ".");
 L("    fallback: {");
 L("      moves: " + J(fbMoves).replace(/"(\w+)":/g, "$1: ").replace(/,(?=[a-z{])/g, ", ") + ",");
@@ -361,6 +373,7 @@ L("      def: " + ids(byP(2)) + ",");
 L("      mid: " + ids(byP(3)) + ",");
 L("      fwd: " + ids(byP(4)));
 L("    },");
+L("    second_view: " + J(secondView("draft", "field")) + ",");
 L("    watchlist: " + J(PREV && PREV.draft && Array.isArray(PREV.draft.watchlist) ? PREV.draft.watchlist : []));
 L("  },");
 L("");
@@ -385,7 +398,7 @@ const back = (new Function(text + "\n;return WEEKLY;"))();
 if (back.hash !== PLAN.hash || back.classic.wildcard15.length !== 15 || back.draft.claims.length !== claims.length) refuse("the written block does not read back", 5);
 if (settled && (NR ? !(back.draft.next_run && back.draft.next_run.claims.length === nextClaims.length) : back.draft.next_run !== null)) refuse("the written next_run does not read back", 5);
 
-console.log("weekly.cjs · v" + OPT.version + " GW" + next + " · plan " + PLAN.hash + " · " + kind + (choice ? " (" + choice + ")" : "") + (R0 ? " · " + buys.length + " transfer(s), " + R0.hitCount + " hit(s), FT " + R0.ftBefore + "→" + R0.ftAfter + ", bank " + R0.bank : "") + " · captain " + nm(w0.cap) + ", vice " + nm(w0.vice) +
+console.log("weekly.cjs · v" + OPT.version + " GW" + next + " · plan " + PLAN.hash + " · " + kind + (choice ? " (" + choice + ")" : "") + (R0 ? " · " + buys.length + " transfer(s), " + R0.hitCount + " hit(s), FT " + R0.ftBefore + "→" + R0.ftAfter + ", bank " + R0.bank : "") + " · captain " + nm(ARM.cap) + ", vice " + nm(ARM.vice) + (ARM.cap !== w0.cap || ARM.vice !== w0.vice ? " (the solver's " + nm(w0.cap) + ", " + nm(w0.vice) + ")" : "") + " · second view " + (TB.usable ? TB.taken.classic + " Classic, " + TB.taken.draft + " Draft tie-break(s)" : "not used (" + TB.why + ")") +
   " · chips " + chipWeeks.map((c) => c.chip + " GW" + c.gw).join(", ") + " · locks " + (locks.map(nm).join(", ") || "none") + " · cost " + money(cost) + " of " + money(CTX.budget) +
   " · fallback " + fbMoves.map((m) => nm(m.out) + "→" + nm(m.in)).join(", ") + " (captain " + nm(fbCap) + ", from " + (fbSource.indexOf("transferProtocol") >= 0 ? "the app's protocol" : "the optimiser") + ")" +
   " · Draft " + claims.length + " claims (" + sheet.strategy + ")" + (WK ? ", GW" + next + " expected " + f2(sheet.weekExpected) + " (as is " + f2(sheet.weekNow) + ", every first choice " + f2(sheet.weekIfAll) + ")" : "") + ", mean " + (sheet.meanValue !== undefined ? f1(sheet.meanValue) : "-") + " p10 " + (sheet.p10 !== undefined ? f1(sheet.p10) : "-") + " p90 " + (sheet.p90 !== undefined ? f1(sheet.p90) : "-") + ", stress " + f1(sheet.valueStress) + ", all first " + f1(sheet.valueAll) + ", now " + f1(sheet.valueNow));

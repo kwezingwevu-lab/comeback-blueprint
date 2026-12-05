@@ -2,6 +2,7 @@
 # Full refresh chain (the routine's steps 2-3): bash pipeline/fullchain.sh <fpl dir> <prev mc_data.json>.
 # Logs to <dir>/pipeline/logs; prints one line per stage with its exit code and UTC time; ends CHAINDONE.
 # Since 30 Nov (E-220) it also runs FH_BASE=now free_hit.py so plan.cjs can fold timing.nowFh (Wildcard 1 now, like for like).
+# Since 5 Dec (E-236) it reads Solio Analytics' feed after STATE (SOLIO): the second view and its tie-breaks.
 # About 12 minutes plus 3.5 for season.py with five paths, on 4 cores.
 D="$1"; PREV="$2"; set -o pipefail
 cd "$D" || exit 9
@@ -13,6 +14,9 @@ node pipeline/bake.js --prev "$PREV" > pipeline/logs/bake.log 2>&1; rc=$?; st BA
 node pipeline/calibrate.js > pipeline/logs/calibrate.log 2>&1; st CALIBRATE $?
 node pipeline/export.js > pipeline/logs/export.log 2>&1; st EXPORT $?
 node pipeline/state.cjs > pipeline/logs/state.log 2>&1; st STATE $?
+# E-236: the second view (Solio Analytics' public feed). Optional: a failed read keeps the last good copy, marks it stale and exits 0;
+# the stage always prints its one summary line so the reason is said even on exit 0.
+node pipeline/solio.cjs --write > pipeline/logs/solio.log 2>&1; st SOLIO $? pipeline/logs/solio.log; tail -1 pipeline/logs/solio.log | sed "s/^/  SOLIO: /"
 rm -f data/solver_timing.json data/solver_horizons.json
 # E-230: each chip scenario is solved again to a 0.1% proof and kept only when its objective is better (solve_scenario.py),
 # so the plan of record is built on the best plan found, not on whichever one a 0.4% tolerance stopped at first.

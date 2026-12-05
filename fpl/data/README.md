@@ -24,6 +24,13 @@ node data/fetch_live.cjs --offline <dir>    # bootstrap.json fixtures_all.json l
                                             # entry_{id}_public.json entry_{id}_event_{gw}.json
 ```
 
+## The second view (E-236)
+
+- `solio.json` — the latest copy of Solio Analytics' public feed as matched to this block (`pipeline/solio.cjs`): its rows, the
+  matched players with their element ids, the unmatched ones, the cutoff, and `stale` when the last read failed. CONTRACT §14.
+- `solio_record.json` — one entry per gameweek: the last copy before its deadline, our figures from before it, the tie-breaks the
+  app published (frozen at the deadline) and, once finished, both models scored. Weeks are never deleted. CONTRACT §14.
+
 ## The draft league
 ```
 node data/fetch_live.cjs --draft-league 1                                      # a league id

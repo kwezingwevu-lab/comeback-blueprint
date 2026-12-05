@@ -2950,3 +2950,32 @@ OPEN:
 - The syllable break is a rule of thumb for surnames, not a dictionary: an unusual name can break at an odd place (always with a hyphen, never cut off).
 - The runway draws the plan of record only; the alternative paths are not drawn on it.
 - Why a crisp 1px section shadow stopped WebKit's style-sheet press measurement (IOS27-12) is not understood; it reproduced twice on CI and could not be run here.
+
+### E-236 · v110 · open · the manager asked to bring Solio Analytics' plans in from GW15: the app had no second view and no rule for a level call (version 47)
+WHAT: a second model's figures, one gameweek ahead, shown beside every call. Tie-breaks only between options level on ours; scored every week; Part J for any larger role.
+WHY:
+- The manager asked on 5 Dec 2026 ("Incorporate to improve starting with GW15") and chose "second view + tie-break" from the public feed only (no personal planner: it needs his sign-in, never attempted).
+- Today a coin-flip call (GW14's vice: Silva 5.84 against Hill 5.81) is settled by the 0.03 our own model happens to give.
+- Found while specifying: `weekly.cjs` and `partm.cjs` printed the solver's raw armband, not C1's (E-235 OPEN), and `december.cjs` simulated it too.
+FIX:
+- **The SOLIO stage** (`pipeline/solio.cjs`, after STATE): the feed read with a cache-busting query (the plain address served a three-hour-old generation on 5 Dec), parsed defensively, each listed player matched to an element id by exact name, club and position (an ambiguous or missing match counted and dropped, never guessed), written to `data/solio.json` and `data/solio_record.json` on change only, through a temporary file and a rename. A failed read keeps the last good copy, marks it stale with the reason and exits 0.
+- **The record seeded with GW14**: the copy made at 10:57:15Z, three minutes before the deadline (60 of 60 matched, cutoff 4.36), and our figures from the 00:13Z block. Nothing was published for GW14; the second view starts with GW15.
+- **One tie-break function** (`tieBreaks`, on a fresh engine), made identically by `weekly.cjs` and `precompute.cjs` and refused on disagreement (`weeklyAgrees`, exit 4: the claims-sheet pattern). `weekly.cjs` writes the printed armband (`captain`, `vice`) beside the solver's own (`plan_captain`, `plan_vice`) and a `second_view` block per game; `partm.cjs`, `december.cjs` (first week, A7), `precompute.cjs bbSubsBlock` and the certainty entries read the same result.
+- **The app**: two closed sections ("Second view (Solio Analytics)", Plan and Draft), a line under the first week's eleven (`plan-week-tb`) and one in the landing's closed Why (`ld-why-solio`); `solioPlanArmbands` puts the plan's first week through the tie-break as the app loads, `weekLineup` prints it, and `asIsMc` and the Draft sign-now eleven print their own lineup's result.
+- **Corrections taken from the hostile review** (all of A, B and C; D's notes): a first-gameweek guard (`FIRST_GW` 15, placed after the other-gameweek check so a copy for another gameweek is named as that); the place stake priced with the armband, the armband and vice never benched by a swap and read again after one, C1 rule 3 guarded; the key carries the source and the chip; Draft never borrows the Classic tolerance (its level is the 0.4 cap); per-game counts everywhere; smoke_wk's check 13 restated to the printed armband; fresh engines; the freeze on the block's clock; a week scored only once its points are baked; bench and vice outcomes scored only when they came into play; the verdict stricter than the tournament's on purpose; the selection-effect sentence rewritten (the test is harder on Solio than on ours); no address in any file the app reads.
+RULE:
+1. A second model decides only what our own model calls level: never wider than the solver's tolerance or 0.4 (Draft: 0.4, the manager's margin; Draft has no solver proof).
+2. It decides only on figures it actually published, never on an invented one: a player outside its lists is known only to be below its 30th-best figure, and only an unlisted player no unmatched row could be is placed below it.
+3. It drives nothing beyond tie-breaks until Part J's gate opens (three leads on rank correlation before a two-gameweek hold-out, counted stricter than the tournament's own use: the wins exclude the trailing two weeks), and then only with the manager's approval.
+4. One function makes every decision, and every surface prints its result (the plan, the landing, weekly.js, Part M, certainty, the month's first week).
+5. A failed optional feed is said and kept, never fatal.
+6. smoke_wk's check 13 now reads the printed armband (WRITTEN.captain/vice held equal to printedArmband) and keeps named / in the printed eleven / in engine.js's eleven on that id, with a planted other captain caught: a restated comparison, not a loosening.
+TEST: `qa/solio.cjs` SO1–SO21 (45 checks, every rule with at least one mutation that bites); components SOL0–SOL8 (with mutations); smoke SOLIO-1 to SOLIO-3 (with a forced 9px self-check); smoke_wk check 13 restated; mc_full green on the new app functions; plan_legality untouched.
+OPEN:
+- The record starts at GW14 and grows one gameweek at a time; no backtest exists (archive.org holds one copy from May 2026).
+- MIN_GAP 0.2 is a judgment until the stored jitter (how much Solio's figures move between two pre-deadline copies) can test it. A cache-busted read returned a fresh generation each time on 5 Dec, so data/solio.json changes on every refresh that reads the feed, and the record counts each replacement.
+- The month and season views simulate the armband before any tie-break beyond the first week.
+- Whether topProjected is unfiltered is assumed and checked per copy (`boundOk`).
+- The Draft assault's own elevens (xiNow, xiWeeks) are keyed on PLAN.draft's fifteen, which is in no lineup source, so they print as before; the certainty c-moves entry draws the held fifteen before any as-is tie-break and its limit says so when one is taken.
+- The published log reads the data/pre.json in the tree; a commit whose gate was red was never published (E-227) and the record cannot tell.
+- The planted tie-breaks in components SOL1–SOL8 and qa/solio.cjs SO21 are made by `decideLineup` directly (the committed block's GW14 is before the first gameweek, so the real fold refuses them); GW15's first real tie-breaks will be the first end-to-end ones.

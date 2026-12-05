@@ -132,7 +132,9 @@ const WEEKLY = {
     locks: [411],                                       // v89: the convergent players (rivalOwn ≥ 0.60)
                                                         // the written fifteen keeps on purpose. The ONLY
                                                         // exemption rule C1.6 takes; smoke_wk reads it.
-    captain: 124, vice: 94,                             // of the WILDCARD fifteen's eleven
+    captain: 124, vice: 94,                             // the armband the app prints (C1 rule 2, then any Solio Analytics tie-break, E-236)
+    plan_captain: 124, plan_vice: 94,                   // the solver's own, for the record
+    second_view: { gw, usable, why, taken: [{ kind, chosen, instead }] },   // E-236; ids here, player codes in draft
     fallback: { moves: [{out:175,in:115},{out:212,in:127},{out:552,in:316}], captain: 411, vice: 12 },
                                                         // fallback.captain is the captain of the FALLBACK
                                                         // eleven and may differ from classic.captain (E-083)
@@ -161,7 +163,8 @@ const WEEKLY = {
                                                         // run by that table, bottom first, so today's waiver_pick
                                                         // is last run's order; exact once that gameweek is played)
                                                         // and the locked players worth a claim. Absent before the run.
-    xi: { formation: "3-5-2", gk: <code>, def: [...], mid: [...], fwd: [...] },
+    xi: { formation: "3-5-2", gk: <code>, def: [...], mid: [...], fwd: [...] },   // the field roster's eleven after any tie-break (E-236)
+    second_view: { gw, usable, why, taken: [{ kind, chosen, instead }] },
     watchlist: [ …codes with three starts… ]
   },
   chips: { set1_expires_gw: 19, planned: [{set,chip,gw}], rule: "…", chips_from_gw: 13, wc1_gw: 19, note: "…" },
@@ -319,3 +322,35 @@ Chromium is preinstalled at `/opt/pw-browsers/chromium`; **WebKit 26.6 launches 
 `timing` holds `{now, later, never, at}` and, when the build made it (2 Oct 2026), `latest`: the first wildcard played as late as the rules allow, the last week before set one expires (the chip stop, GW19). `latest` is **constructed, not solved**: `pipeline/latest_wildcard.py` takes the proven `never` plan unchanged to the week before the last and in the last week plays the wildcard, rebuilding that week's fifteen with `solve.one_week_best` (the free-hit routine) under the budget the held squad has, never re-buying anybody sold earlier in the window. It is flagged `constructed: true`, names its source (`from: "never"`), carries `reshuffle` (budget, points before and after, number of changes) and **no `gap`, `obj` or `secs`**, because nothing was optimised. Its points are exact and it is a plan one could play, so it is a floor for the case and not a proved best. Why not a solve: the optimiser holds the squad after the first eight weeks and a chip cannot be played in a held week, so `solve.classic`, which is the reference's byte for byte, cannot place a wildcard in the last week; opening every week to it was tried on 2 Oct 2026 and stopped at gaps of 3.1% and 4.9% after 1800 s each (ERRORS.md E-149). `plan.cjs` folds it only when its weeks up to the last are the never plan's own; `qa/plan_legality.cjs` replays every week against the rules and mutation-proves four ways of breaking it; the Plan tab states the most waiting can cost as the plan above minus this plan plus the proof tolerance, with the horizon caveat (points count only to GW19).
 
 The solve stage (27 Sep 2026) fixes two more facts of this file. First, `data/solver_out.json`, `data/solver_timing.json` and `data/solver_long.json` are the solve stage's inputs to `plan.cjs` and carry the export hash they were solved on; when that hash equals the kit's, the kit's files are copied byte for byte and its stage logs sit in `pipeline/logs/`, otherwise the detached chain (`solve.py`, `chip_timing`, `solve_long.py`, `solve_later.py`) writes them and its logs. Second, the golden acceptance (`--golden=reference/v109/app/golden.json`) runs on `data/plan_reference.json` — the reference input re-solved by `pipeline/solve.py` through `plan.cjs`, with the reference's own timing file folded by hash — and never on `data/plan.json`, because golden's numbers were recorded on the reference data; the gate carries both invocations. The acceptance is the spec's, with its tolerance (E-106): total within 2% of golden's, the wildcard and triple-captain weeks and captains, one bench boost, no hits, the gap under 3%, the timing scenarios within 2%, the Draft pairs exactly, and an objective at least the recorded incumbent's (`reference/v109/app/solver_out.json`). The raw output behind `data/plan_reference.json` is committed as `data/solver_out_reference.json`, so its `source` names repository paths only.
+
+## 14. The second view (Solio Analytics), added 5 Dec 2026, E-236
+
+- **Stage.** `pipeline/solio.cjs` (chain stage SOLIO, after STATE; `--write`, `--offline <file>`, `--now <iso>`, `--root <dir>`, `--block <file>`,
+  `--seed <file> --fetched-at <iso>`, `--print`). Exit 0 on success and on a failed or invalid feed (the last good copy kept and marked stale),
+  1 on an internal error, 2 on an unknown argument. Its last line is always one summary line.
+- **Constants.** `FIRST_GW 15`, `LEVEL_CAP 0.4`, `MIN_GAP 0.2`, `DISAGREE 1.0`, `STALE_H 12`, `SCORE_MIN_N 15`, `TB_FEW 8`, `TIMEOUT_MS 20000`, `RETRIES 2`,
+  the nine player lists `LISTS` (P C D G A B K I O) and the two team lists (shape-checked, unused).
+- **Exported names.** `feedUrl fetchFeed parseFeed mapRows usability levelFor fifteenOf baseClassicWeek baseFromFifteen draftFieldRoster lineupsToDecide
+  solioKey solioPick legalXi decideLineup tieBreaks findLineup lineupFor printedArmband weeklyAgrees shortItem spearman pointStats actualPoints scoreWeek
+  verdict logPublished updateRecord loadSnapshot loadRecord emptyRecord fold run parseArgs freshME deadlineOf`. Every one is total (qa/solio.cjs SO1).
+- **`solioKey(game, src, gw, chip, ids)`** = `game:src:gw:chip:sorted ids` (src `plan|asis|field`, chip or `-`); src/ui.jsx carries a byte-equal copy.
+- **`data/solio.json`** `{schema 1, source "Solio Analytics", ok, fetchedAt, generatedAt, gameweek, deadlineIso, blockHash, blockAsOf, counts{rows, distinct,
+  rejected, conflicts, missingLists, matched, unmatched, ambiguous}, cutoff, topN, boundOk, rows[{name, team, pos, s, price, lists}], players[{id, name, team,
+  pos, s, lists, price, priceDiffers}], unmatched[{name, team, pos, why, candidates}], unknownKeys["TEAM|p"], stale null|{why, at}}`. No address field.
+  Figures at 3 dp; rows by s descending then name, players by id. A failed read without an earlier copy writes `{schema, source, ok: false, stale}`.
+- **`data/solio_record.json`** `{schema 1, source, rule, weeks[{gw, deadline, solio{generatedAt, fetchedAt, hoursBefore, cutoff, topN, boundOk, counts, s{id},
+  lists{id}, replaced, jitter null|{n, medianAbs}, postDeadlineSkipped}, ours null|{asOf, hash, ep{id}, oursPartial}, oursWhy, published{classic[], draft[],
+  at, frozen, note}, result null|{actual{id}, missing, solio{n, rho, mae, bias}, ours{…}, lead, tb{classic{taken, solio, ours, level, open, moot}, draft{…}}}}],
+  verdict{scored, countable, leads, winsBeforeHoldout, holdout, promotable, reasons}, tbTotals{classic, draft}}`. Weeks are never deleted; a copy made at
+  or after a deadline never overwrites that week.
+- **`PRE.solio`** (`fold`, folded by precompute.cjs before the certainty build) `{ok, why, source, gw, generatedAt, fetchedAt, deadlineIso, blockAsOf, stale,
+  usable, unusable, ageH, counts, cutoff, topN, boundOk, unknownKeys, players{id: {s, lists}}, level, tol, levelFrom, levelDraft, minGap, disagree, firstGw,
+  tbFew, tieBreaks, record{weeks[{gw, generatedAt, hoursBefore, n, solio, ours, lead, scored, oursWhy}], verdict, tbTotals}}`.
+- **`tieBreaks`** `{gw, planHash, usable, why, level, tol, levelFrom, levelDraft, minGap, classic{lineups[]}, draft{lineups[]}, taken{classic, draft}}`.
+  Lineup `{key, game, source, gw, fifteen, fixed, chip, hypothetical, base{xi, bench, gk2[], cap, vice}, final{…}, decisions[]}`; Decision `{kind
+  place|bench|armband|vice, outcome taken|agrees|small-gap|undecidable|not-level|flagged|none|chip|fixed, ours, other, chosen, oursEp[a, b], stake,
+  solio{a, b, gap, bound}, why, place [i, i+1]|null}`. Usability codes, first failure wins: no-feed, other-block, other-gw, before-first, deadline-mismatch,
+  after-deadline, stale; no-level when the Classic tolerance cannot be read.
+- **The rule.** Every printed coming-gameweek eleven or armband goes through `lineupFor` (pipeline) or `solioFieldLine` (app) by `solioKey`, and prints the
+  tie-broken final only when it is the same fifteen. `data/plan.json` is never edited; the plan's own figures stay as solved.
+- **§2:** no new markers (PRE carries everything).

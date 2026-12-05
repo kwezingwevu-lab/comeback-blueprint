@@ -259,6 +259,7 @@ jobs:
           node pipeline/bake.js --feeds "$RF_FEEDS" 2>&1 | tee "$RF_LOGS/bake.log"
           node pipeline/calibrate.js 2>&1 | tee "$RF_LOGS/calibrate.log"
           node pipeline/export.js 2>&1 | tee "$RF_LOGS/export.log"
+          node pipeline/solio.cjs --write 2>&1 | tee "$RF_LOGS/solio.log" || true   # E-236: optional; a failed read keeps the last good copy
 
       # ------------------------------------------------------------------ 4. did anything a decision rests on change?
       - name: Compare with the committed snapshot (content, never clocks)
@@ -456,7 +457,7 @@ jobs:
           git switch -c "$BR"
           # Named paths only. The raw feeds are outside the checkout; anything else the run touched is reported below.
           git add -- data/live.json data/mc_data.json data/solver_in.json data/solver_out.json data/plan.json \
-                     data/weekly.js data/pre.json app/FPL_Mission_Control.jsx dist
+                     data/weekly.js data/pre.json data/solio.json data/solio_record.json app/FPL_Mission_Control.jsx dist
           other="$(git status --porcelain --untracked-files=all | grep -v '^[AM]  ' || true)"
           if [ -n "$other" ]; then
             echo "::warning title=The run touched files outside the refresh set::left out of the commit: $(printf '%s' "$other" | tr '\n' ' ')"

@@ -143,6 +143,9 @@ jobs:
       - name: forecast (the finishing-forecast stage — its own output on this block, deterministic, the app's schema, Now exact, ordering and monotonicity laws, rivals' chips, N3, privacy, a failed feed said, the record from every deadline; each rule with a mutation)
         run: node qa/forecast.cjs 2>&1 | tee -a "$GATE_LOG"
 
+      - name: solio (the second view from Solio Analytics — the parser total on junk, matching by id, the cutoff, the level rule and every decision kind, the gameweek and deadline guards, the record never overwritten after a deadline, the scoring on hand numbers, the Part J verdict, determinism, the stale path; each rule with a mutation; E-236)
+        run: node qa/solio.cjs 2>&1 | tee -a "$GATE_LOG"
+
       # E3. The suite itself fails loudly when the plan file is absent (a FAIL line and exit 1): a gate that runs
       # without a plan proves nothing. data/plan_reference.json is the reference solve through pipeline/plan.cjs.
       - name: plan_legality (every week of the shipped plan obeys the rules; the ledger replayed, never the solver's fields — E3, C1-C3, C5)
