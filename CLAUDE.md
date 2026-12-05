@@ -160,7 +160,7 @@ Never edit `dist/` directly. Never use `re.sub` with replacements containing `\u
 62. A copy-only layer needs an engine-identity check (LV6: byte equality of review, macros, gain model, muscle sets, block plan, session lengths and every day's plans with the leave dates moved to 2099).
 63. A wording ban written for one seed does not hold for another (the seeded Home carries the baseline check-up nudge): scope it to the copy you wrote.
 64. A CSS transition never replays on a fresh node (the set tick); `document.getAnimations()` lists finished fill animations; the reduced-motion rule must cover `::before`/`::after`; a pane holding a canvas is patched, never re-rendered.
-65. A sessionStorage "seed once" flag is not reload-safe in headless Chromium: a reloaded file:// page came back with empty sessionStorage in about 1-10% of reloads, with no app code involved (GMM7 on CI run 47429820807). Guard reload-surviving seeds with window.name.
+65. A sessionStorage "seed once" flag is not reload-safe in headless Chromium: a reloaded file:// page came back with empty sessionStorage in about 5-11% of reloads (7 to 16 of 100-150; GMM7 failed 4 of 69 throttled runs), with no app code involved (GMM7 on CI run 47429820807). Guard reload-surviving seeds with window.name.
 
 ## 7. Honesty rules for content
 
