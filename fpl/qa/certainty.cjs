@@ -345,9 +345,13 @@ const everyPath = (PL) => [PL.plan].concat(Object.keys(PL.timing || {}).map((k) 
    of the 11 Dec plan holds one), the case is planted here on the block's own plan: the Bench Boost on its first later week
    with no chip, and a Bench Boost now path beside it, which is one of the plan's own timing paths that plays no chip in
    the first week (the saved fifteen held, as a real Bench Boost now would hold it) with the chip put there, or failing
-   that the plan itself with the chip on its first week instead of whatever it plays. The planted path's total is set so
-   that the two paths' gap is their own as solved, plus the bench the path boosts and less the bench the plan boosts; the
-   plan's total is left as solved, so its season twin still matches. */
+   that the plan itself with the chip on its first week instead of whatever it plays. One player of the planted path's
+   first-week bench then gives way to a fit player no path of the wildcard family fields that week (the best-rated of his
+   position with a fixture, no flag, his club not already three strong in the fifteen): a real Bench Boost now path may
+   field players the family does not, and without one a mutation that draws the path inside the family has no draw to
+   move (11 Dec 2026: the path was a copy of a family path, so that mutation could never be asserted on it). The planted
+   path's total is set so that the two paths' gap is their own as solved, plus the bench the path boosts (as planted) and
+   less the bench the plan boosts; the plan's total is left as solved, so its season twin still matches. */
 const BB = (() => {
   const T = PLAN.timing || {}, own = bbWeeksOf([PLAN.plan]);
   if (T.bbNow && Array.isArray(T.bbNow.weeks) && own.length) return { PL: PLAN, planted: false, why: "the block's own plan plays the Bench Boost in GW" + own.join(", GW") + " and carries timing.bbNow" };
@@ -360,8 +364,18 @@ const BB = (() => {
   if (k < 0) return { PL: null, planted: false, why: "the plan has no later week without a chip to plant the Bench Boost on" };
   const src = key ? clone(T[key]) : { weeks: clone(PL.plan.weeks), total: PL.plan.total - offPlan }, offSrc = key ? strip(src.weeks) : 0;
   src.weeks[0].chip = "bboost"; PL.plan.weeks[k].chip = "bboost";
+  const w0 = src.weeks[0], fifteen = (w) => w.xi.concat(w.bench || [], w.gk2 ? [w.gk2] : []), fam = new Set(); let brought = null;
+  [PL.plan].concat(["nowFh", "now", "latest", "never"].map((q) => PL.timing[q])).filter((q) => q && Array.isArray(q.weeks)).forEach((q) => { const x = q.weeks.find((y) => y.gw === w0.gw); if (x) fifteen(x).forEach((i) => fam.add(i)); });
+  for (let j = (w0.bench || []).length - 1; j >= 0 && !brought; j--) {
+    const out = P[w0.bench[j]]; if (!out) continue;
+    const mine = fifteen(w0), clubs = {}; mine.forEach((i) => { if (i !== out.id && P[i]) clubs[P[i].t] = (clubs[P[i].t] || 0) + 1; });
+    const inn = MC.players.map((q) => P[q.id]).filter((x) => x && x.p === out.p && x.st === "a" && !(typeof x.cop === "number" && x.cop < 100) && E.fx(x.t, w0.gw).length && !fam.has(x.id) && mine.indexOf(x.id) < 0 && (clubs[x.t] || 0) < 3)
+      .sort((a, b) => E.ep(b, w0.gw) - E.ep(a, w0.gw) || a.id - b.id)[0];
+    if (inn) { w0.bench[j] = inn.id; brought = { inn: inn.n, out: out.n }; }
+  }
   PL.timing.bbNow = { weeks: src.weeks, total: PL.plan.total + (src.total - offSrc + benchEp(src.weeks[0])) - (PL.plan.total - offPlan + benchEp(PL.plan.weeks[k])) };
-  return { PL, planted: true, why: "the Bench Boost planted on the plan's GW" + PL.plan.weeks[k].gw + " and a Bench Boost now path planted beside it (" + (key ? "timing." + key : "the plan itself") + " with the chip on GW" + src.weeks[0].gw + ")" };
+  return { PL, planted: true, brought, why: "the Bench Boost planted on the plan's GW" + PL.plan.weeks[k].gw + " and a Bench Boost now path planted beside it (" + (key ? "timing." + key : "the plan itself") + " with the chip on GW" + src.weeks[0].gw +
+    (brought ? ", " + brought.inn + " on its bench for " + brought.out + ": a fit player no path of the wildcard family fields that week" : ", its bench as it was: no fit player outside the family's fifteens could be seated") + ")" };
 })();
 /* Restated 11 Dec 2026 (E-193). The rule, for every state of the chip:
      a  every engine call scores at least two options on the same draws, and the wildcard family is drawn first, once per
