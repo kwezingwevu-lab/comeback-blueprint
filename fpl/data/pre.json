@@ -1,5 +1,5 @@
 {
- "at": "2026-12-11T16:21:38.488Z",
+ "at": "2026-12-11T20:26:36.767Z",
  "hash": "2d2e8e5142528b58",
  "claims": {
   "game": "draft",
@@ -5016,17 +5016,17 @@
    }
   },
   "ledger": {
-   "rows": 795,
+   "rows": 809,
    "resolved": 76,
    "brier": null,
    "coverage80": null,
-   "note": "795 forecasts logged since 2026-11-30 in 73 series; 76 settled, 14 scored (one per event in each series and horizon), 2 void (a claim not lodged as published), 62 not scored as a repeat or a roster not fielded; 717 waiting, the first at GW15. No series rests on 8 resolved gameweeks yet, so every one is too few to say. Classic and Draft are never pooled.",
+   "note": "809 forecasts logged since 2026-11-30 in 73 series; 76 settled, 14 scored (one per event in each series and horizon), 2 void (a claim not lodged as published), 62 not scored as a repeat or a roster not fielded; 731 waiting, the first at GW15. No series rests on 8 resolved gameweeks yet, so every one is too few to say. Classic and Draft are never pooled.",
    "series": [
     {
      "series": "certainty:armband",
      "game": "classic",
      "horizon": 0,
-     "logged": 12,
+     "logged": 13,
      "voided": 0,
      "scored": 2,
      "weeks": 2,
@@ -5060,7 +5060,7 @@
      "series": "certainty:moves",
      "game": "classic",
      "horizon": 0,
-     "logged": 12,
+     "logged": 13,
      "voided": 0,
      "scored": 2,
      "weeks": 2,
@@ -5077,7 +5077,7 @@
      "series": "certainty:wildcard-timing",
      "game": "classic",
      "horizon": 4,
-     "logged": 12,
+     "logged": 16,
      "voided": 0,
      "scored": 0,
      "weeks": 0,
@@ -5604,7 +5604,7 @@
      "series": "certainty:claim",
      "game": "draft",
      "horizon": 5,
-     "logged": 4,
+     "logged": 6,
      "voided": 0,
      "scored": 0,
      "weeks": 0,
@@ -5655,7 +5655,7 @@
      "series": "certainty:h2h",
      "game": "draft",
      "horizon": 0,
-     "logged": 13,
+     "logged": 14,
      "voided": 0,
      "scored": 2,
      "weeks": 2,
@@ -5672,7 +5672,7 @@
      "series": "certainty:h2h",
      "game": "draft",
      "horizon": 1,
-     "logged": 13,
+     "logged": 14,
      "voided": 0,
      "scored": 1,
      "weeks": 1,
@@ -5689,7 +5689,7 @@
      "series": "certainty:h2h",
      "game": "draft",
      "horizon": 2,
-     "logged": 13,
+     "logged": 14,
      "voided": 0,
      "scored": 0,
      "weeks": 0,
@@ -5706,7 +5706,7 @@
      "series": "certainty:h2h",
      "game": "draft",
      "horizon": 3,
-     "logged": 12,
+     "logged": 13,
      "voided": 0,
      "scored": 0,
      "weeks": 0,
@@ -5723,7 +5723,7 @@
      "series": "certainty:h2h",
      "game": "draft",
      "horizon": 4,
-     "logged": 12,
+     "logged": 13,
      "voided": 0,
      "scored": 0,
      "weeks": 0,
@@ -5740,7 +5740,7 @@
      "series": "certainty:h2h",
      "game": "draft",
      "horizon": 5,
-     "logged": 13,
+     "logged": 14,
      "voided": 0,
      "scored": 0,
      "weeks": 0,
@@ -7569,20 +7569,20 @@
     "a": "Wildcard 1 now",
     "b": "the plan of record",
     "favours": "a",
-    "p": 0.510105,
+    "p": 0.50673,
     "pRaw": 0.5139,
     "word": "coin flip",
     "beyondRecord": false,
-    "mean": 0.621,
+    "mean": 0.398,
     "meanSim": 0.73,
     "meanEp": 0.108,
-    "p10": -33.466,
-    "p50": 0.668,
-    "p90": 34.612,
+    "p10": -33.69,
+    "p50": 0.445,
+    "p90": 34.389,
     "sd": 26.672,
     "sdSim": 22.992,
     "sdModel": 13.519,
-    "mcSe": 0.003631,
+    "mcSe": 0.003632,
     "basis": {
      "n": 10000,
      "weeks": [
@@ -7601,7 +7601,7 @@
       "Calibrated on one season so far: 12 deadlines, GW3 to GW14 (9 issued, 3 rebuilt from the first issued block). Decisions share players, so the effective sample is about 12 weeks, however many origins forecast each.",
       "The model-error constants were fitted on the same weeks they were tested on; only the one-week test was out of sample.",
       "Model errors are taken as normal, and each player's persistent error as constant over the horizon, which may overstate long ranges.",
-      "The bench and the vice enter through the simulated substitutions only, not the model-error term.",
+      "The bench and the vice enter through the simulated substitutions. Their part of the margin (+0.591 points, the draws with each bench in place against the same draws with none) is shrunk like the rated edge; that step is the model's own and untested on the record, which holds no benches. They add nothing to the model-error spread.",
       "The plan is assumed followed. Injuries, rotation, doubles and blanks beyond today's flags are not seen.",
       "Both paths are scored as fixed line-ups with no re-optimisation as news arrives; the worth of holding the wildcard to react to injuries is not priced.",
       "One option was chosen by a search or on expected points: each point of rated edge is credited at 0.711 (SE 0.124), the searched class's fit; the given class's is 0.775, and the record cannot tell the two apart.",
@@ -7615,7 +7615,8 @@
       "beta0": 0.711,
       "betaSlope": -0.056,
       "betaFloor": 0.374
-     }
+     },
+     "benchEffect": 0.591
     }
    },
    "c-wc-nowfh-season": {
@@ -7624,17 +7625,17 @@
     "kind": "wildcard-timing",
     "a": "Wildcard 1 now",
     "b": "the plan of record",
-    "favours": "a",
-    "p": 0.500467,
+    "favours": "b",
+    "p": 0.498945,
     "pRaw": 0.493985,
     "word": "coin flip",
     "beyondRecord": false,
-    "mean": 0.06,
+    "mean": -0.163,
     "meanSim": -0.77,
     "meanEp": -1.392,
-    "p10": -74.95,
-    "p50": 0.069,
-    "p90": 75.061,
+    "p10": -75.173,
+    "p50": -0.155,
+    "p90": 74.837,
     "sd": 58.537,
     "sdSim": 22.992,
     "sdModel": 53.832,
@@ -7678,7 +7679,7 @@
       "Calibrated on one season so far: 12 deadlines, GW3 to GW14 (9 issued, 3 rebuilt from the first issued block). Decisions share players, so the effective sample is about 12 weeks, however many origins forecast each.",
       "The model-error constants were fitted on the same weeks they were tested on; only the one-week test was out of sample.",
       "Model errors are taken as normal, and each player's persistent error as constant over the horizon, which may overstate long ranges.",
-      "The bench and the vice enter through the simulated substitutions only, not the model-error term.",
+      "The bench and the vice enter through the simulated substitutions. Their part of the margin (+0.591 points, the draws with each bench in place against the same draws with none) is shrunk like the rated edge; that step is the model's own and untested on the record, which holds no benches. They add nothing to the model-error spread.",
       "The plan is assumed followed. Injuries, rotation, doubles and blanks beyond today's flags are not seen.",
       "Both paths are scored as fixed line-ups with no re-optimisation as news arrives; the worth of holding the wildcard to react to injuries is not priced.",
       "GW20 to GW38 exist only as solved totals: a normal approximation with the weekly spread of the window, weeks independent, the two paths taken to stay as different as they are to GW19 (cautious: it pulls towards 50%).",
@@ -7695,7 +7696,8 @@
       "beta0": 0.711,
       "betaSlope": -0.056,
       "betaFloor": 0.374
-     }
+     },
+     "benchEffect": 0.591
     }
    },
    "c-wc-now": {
@@ -7705,20 +7707,20 @@
     "a": "Wildcard 1 now, free hit held",
     "b": "the plan of record",
     "favours": "b",
-    "p": 0.493436,
+    "p": 0.49119,
     "pRaw": 0.48025,
     "word": "coin flip",
     "beyondRecord": false,
-    "mean": -0.548,
+    "mean": -0.703,
     "meanSim": -1.187,
     "meanEp": -1.755,
-    "p10": -36.19,
-    "p50": -0.451,
-    "p90": 34.896,
-    "sd": 27.851,
+    "p10": -36.344,
+    "p50": -0.605,
+    "p90": 34.741,
+    "sd": 27.85,
     "sdSim": 23.682,
-    "sdModel": 14.658,
-    "mcSe": 0.003555,
+    "sdModel": 14.656,
+    "mcSe": 0.003554,
     "basis": {
      "n": 10000,
      "weeks": [
@@ -7737,7 +7739,7 @@
       "Calibrated on one season so far: 12 deadlines, GW3 to GW14 (9 issued, 3 rebuilt from the first issued block). Decisions share players, so the effective sample is about 12 weeks, however many origins forecast each.",
       "The model-error constants were fitted on the same weeks they were tested on; only the one-week test was out of sample.",
       "Model errors are taken as normal, and each player's persistent error as constant over the horizon, which may overstate long ranges.",
-      "The bench and the vice enter through the simulated substitutions only, not the model-error term.",
+      "The bench and the vice enter through the simulated substitutions. Their part of the margin (+0.419 points, the draws with each bench in place against the same draws with none) is shrunk like the rated edge; that step is the model's own and untested on the record, which holds no benches. They add nothing to the model-error spread.",
       "The plan is assumed followed. Injuries, rotation, doubles and blanks beyond today's flags are not seen.",
       "Both paths are scored as fixed line-ups with no re-optimisation as news arrives; the worth of holding the wildcard to react to injuries is not priced.",
       "One option was chosen by a search or on expected points: each point of rated edge is credited at 0.711 (SE 0.124), the searched class's fit; the given class's is 0.775, and the record cannot tell the two apart.",
@@ -7751,7 +7753,8 @@
       "beta0": 0.711,
       "betaSlope": -0.056,
       "betaFloor": 0.374
-     }
+     },
+     "benchEffect": 0.419
     }
    },
    "c-wc-now-season": {
@@ -7761,19 +7764,19 @@
     "a": "Wildcard 1 now, free hit held",
     "b": "the plan of record",
     "favours": "b",
-    "p": 0.498387,
+    "p": 0.49738,
     "pRaw": 0.496942,
     "word": "coin flip",
     "beyondRecord": false,
-    "mean": -0.261,
+    "mean": -0.415,
     "meanSim": -0.417,
     "meanEp": -0.985,
-    "p10": -78.572,
-    "p50": -0.247,
-    "p90": 78.033,
-    "sd": 61.112,
+    "p10": -78.724,
+    "p50": -0.401,
+    "p90": 77.876,
+    "sd": 61.11,
     "sdSim": 23.682,
-    "sdModel": 56.337,
+    "sdModel": 56.335,
     "mcSe": 0.001544,
     "basis": {
      "n": 10000,
@@ -7814,7 +7817,7 @@
       "Calibrated on one season so far: 12 deadlines, GW3 to GW14 (9 issued, 3 rebuilt from the first issued block). Decisions share players, so the effective sample is about 12 weeks, however many origins forecast each.",
       "The model-error constants were fitted on the same weeks they were tested on; only the one-week test was out of sample.",
       "Model errors are taken as normal, and each player's persistent error as constant over the horizon, which may overstate long ranges.",
-      "The bench and the vice enter through the simulated substitutions only, not the model-error term.",
+      "The bench and the vice enter through the simulated substitutions. Their part of the margin (+0.419 points, the draws with each bench in place against the same draws with none) is shrunk like the rated edge; that step is the model's own and untested on the record, which holds no benches. They add nothing to the model-error spread.",
       "The plan is assumed followed. Injuries, rotation, doubles and blanks beyond today's flags are not seen.",
       "Both paths are scored as fixed line-ups with no re-optimisation as news arrives; the worth of holding the wildcard to react to injuries is not priced.",
       "GW20 to GW38 exist only as solved totals: a normal approximation with the weekly spread of the window, weeks independent, the two paths taken to stay as different as they are to GW19 (cautious: it pulls towards 50%).",
@@ -7831,7 +7834,8 @@
       "beta0": 0.711,
       "betaSlope": -0.056,
       "betaFloor": 0.374
-     }
+     },
+     "benchEffect": 0.419
     }
    },
    "c-wc-latest": {
@@ -7841,20 +7845,20 @@
     "a": "Wildcard 1 GW19, free hit held",
     "b": "the plan of record",
     "favours": "b",
-    "p": 0.438957,
+    "p": 0.428605,
     "pRaw": 0.38685,
     "word": "coin flip",
     "beyondRecord": false,
-    "mean": -3.037,
+    "mean": -3.571,
     "meanSim": -4.885,
     "meanEp": -6.392,
-    "p10": -29.059,
-    "p50": -3.117,
-    "p90": 23.129,
-    "sd": 20.426,
+    "p10": -29.584,
+    "p50": -3.65,
+    "p90": 22.586,
+    "sd": 20.419,
     "sdSim": 17.75,
-    "sdModel": 10.108,
-    "mcSe": 0.003652,
+    "sdModel": 10.094,
+    "mcSe": 0.003643,
     "basis": {
      "n": 10000,
      "weeks": [
@@ -7873,7 +7877,7 @@
       "Calibrated on one season so far: 12 deadlines, GW3 to GW14 (9 issued, 3 rebuilt from the first issued block). Decisions share players, so the effective sample is about 12 weeks, however many origins forecast each.",
       "The model-error constants were fitted on the same weeks they were tested on; only the one-week test was out of sample.",
       "Model errors are taken as normal, and each player's persistent error as constant over the horizon, which may overstate long ranges.",
-      "The bench and the vice enter through the simulated substitutions only, not the model-error term.",
+      "The bench and the vice enter through the simulated substitutions. Their part of the margin (+1.529 points, the draws with each bench in place against the same draws with none) is shrunk like the rated edge; that step is the model's own and untested on the record, which holds no benches. They add nothing to the model-error spread.",
       "The plan is assumed followed. Injuries, rotation, doubles and blanks beyond today's flags are not seen.",
       "Both paths are scored as fixed line-ups with no re-optimisation as news arrives; the worth of holding the wildcard to react to injuries is not priced.",
       "One option was chosen by a search or on expected points: each point of rated edge is credited at 0.711 (SE 0.124), the searched class's fit; the given class's is 0.775, and the record cannot tell the two apart.",
@@ -7887,7 +7891,8 @@
       "beta0": 0.711,
       "betaSlope": -0.056,
       "betaFloor": 0.374
-     }
+     },
+     "benchEffect": 1.529
     }
    },
    "c-wc-latest-season": {
@@ -7897,20 +7902,20 @@
     "a": "Wildcard 1 GW19, free hit held",
     "b": "the plan of record",
     "favours": "b",
-    "p": 0.475724,
+    "p": 0.470981,
     "pRaw": 0.458376,
     "word": "coin flip",
     "beyondRecord": false,
-    "mean": -2.727,
+    "mean": -3.26,
     "meanSim": -4.055,
     "meanEp": -5.562,
-    "p10": -60.239,
-    "p50": -2.732,
-    "p90": 54.795,
-    "sd": 44.888,
+    "p10": -60.753,
+    "p50": -3.266,
+    "p90": 54.241,
+    "sd": 44.872,
     "sdSim": 17.75,
-    "sdModel": 41.229,
-    "mcSe": 0.001575,
+    "sdModel": 41.212,
+    "mcSe": 0.001574,
     "basis": {
      "n": 10000,
      "weeks": [
@@ -7950,7 +7955,7 @@
       "Calibrated on one season so far: 12 deadlines, GW3 to GW14 (9 issued, 3 rebuilt from the first issued block). Decisions share players, so the effective sample is about 12 weeks, however many origins forecast each.",
       "The model-error constants were fitted on the same weeks they were tested on; only the one-week test was out of sample.",
       "Model errors are taken as normal, and each player's persistent error as constant over the horizon, which may overstate long ranges.",
-      "The bench and the vice enter through the simulated substitutions only, not the model-error term.",
+      "The bench and the vice enter through the simulated substitutions. Their part of the margin (+1.529 points, the draws with each bench in place against the same draws with none) is shrunk like the rated edge; that step is the model's own and untested on the record, which holds no benches. They add nothing to the model-error spread.",
       "The plan is assumed followed. Injuries, rotation, doubles and blanks beyond today's flags are not seen.",
       "Both paths are scored as fixed line-ups with no re-optimisation as news arrives; the worth of holding the wildcard to react to injuries is not priced.",
       "GW20 to GW38 exist only as solved totals: a normal approximation with the weekly spread of the window, weeks independent, the two paths taken to stay as different as they are to GW19 (cautious: it pulls towards 50%).",
@@ -7967,7 +7972,8 @@
       "beta0": 0.711,
       "betaSlope": -0.056,
       "betaFloor": 0.374
-     }
+     },
+     "benchEffect": 1.529
     }
    },
    "c-wc-never": {
@@ -7977,20 +7983,20 @@
     "a": "no Wildcard 1 before GW20",
     "b": "the plan of record",
     "favours": "b",
-    "p": 0.433008,
+    "p": 0.417895,
     "pRaw": 0.3545,
     "word": "coin flip",
     "beyondRecord": false,
-    "mean": -4.037,
+    "mean": -4.959,
     "meanSim": -7.909,
     "meanEp": -10.337,
-    "p10": -34.636,
-    "p50": -4.047,
-    "p90": 26.609,
-    "sd": 23.993,
+    "p10": -35.534,
+    "p50": -4.969,
+    "p90": 25.665,
+    "sd": 23.975,
     "sdSim": 20.717,
-    "sdModel": 12.103,
-    "mcSe": 0.003623,
+    "sdModel": 12.067,
+    "mcSe": 0.003608,
     "basis": {
      "n": 10000,
      "weeks": [
@@ -8009,7 +8015,7 @@
       "Calibrated on one season so far: 12 deadlines, GW3 to GW14 (9 issued, 3 rebuilt from the first issued block). Decisions share players, so the effective sample is about 12 weeks, however many origins forecast each.",
       "The model-error constants were fitted on the same weeks they were tested on; only the one-week test was out of sample.",
       "Model errors are taken as normal, and each player's persistent error as constant over the horizon, which may overstate long ranges.",
-      "The bench and the vice enter through the simulated substitutions only, not the model-error term.",
+      "The bench and the vice enter through the simulated substitutions. Their part of the margin (+2.285 points, the draws with each bench in place against the same draws with none) is shrunk like the rated edge; that step is the model's own and untested on the record, which holds no benches. They add nothing to the model-error spread.",
       "The plan is assumed followed. Injuries, rotation, doubles and blanks beyond today's flags are not seen.",
       "Both paths are scored as fixed line-ups with no re-optimisation as news arrives; the worth of holding the wildcard to react to injuries is not priced.",
       "One option was chosen by a search or on expected points: each point of rated edge is credited at 0.711 (SE 0.124), the searched class's fit; the given class's is 0.775, and the record cannot tell the two apart.",
@@ -8023,7 +8029,8 @@
       "beta0": 0.711,
       "betaSlope": -0.056,
       "betaFloor": 0.374
-     }
+     },
+     "benchEffect": 2.285
     }
    },
    "c-wc-never-season": {
@@ -8033,20 +8040,20 @@
     "a": "no Wildcard 1 before GW20",
     "b": "the plan of record",
     "favours": "b",
-    "p": 0.468253,
+    "p": 0.461273,
     "pRaw": 0.427104,
     "word": "coin flip",
     "beyondRecord": false,
-    "mean": -4.198,
+    "mean": -5.12,
     "meanSim": -8.339,
     "meanEp": -10.767,
-    "p10": -71.718,
-    "p50": -4.196,
-    "p90": 63.317,
-    "sd": 52.692,
+    "p10": -72.589,
+    "p50": -5.118,
+    "p90": 62.345,
+    "sd": 52.652,
     "sdSim": 20.717,
-    "sdModel": 48.448,
-    "mcSe": 0.001564,
+    "sdModel": 48.406,
+    "mcSe": 0.001563,
     "basis": {
      "n": 10000,
      "weeks": [
@@ -8086,7 +8093,7 @@
       "Calibrated on one season so far: 12 deadlines, GW3 to GW14 (9 issued, 3 rebuilt from the first issued block). Decisions share players, so the effective sample is about 12 weeks, however many origins forecast each.",
       "The model-error constants were fitted on the same weeks they were tested on; only the one-week test was out of sample.",
       "Model errors are taken as normal, and each player's persistent error as constant over the horizon, which may overstate long ranges.",
-      "The bench and the vice enter through the simulated substitutions only, not the model-error term.",
+      "The bench and the vice enter through the simulated substitutions. Their part of the margin (+2.285 points, the draws with each bench in place against the same draws with none) is shrunk like the rated edge; that step is the model's own and untested on the record, which holds no benches. They add nothing to the model-error spread.",
       "The plan is assumed followed. Injuries, rotation, doubles and blanks beyond today's flags are not seen.",
       "Both paths are scored as fixed line-ups with no re-optimisation as news arrives; the worth of holding the wildcard to react to injuries is not priced.",
       "GW20 to GW38 exist only as solved totals: a normal approximation with the weekly spread of the window, weeks independent, the two paths taken to stay as different as they are to GW19 (cautious: it pulls towards 50%).",
@@ -8103,7 +8110,8 @@
       "beta0": 0.711,
       "betaSlope": -0.056,
       "betaFloor": 0.374
-     }
+     },
+     "benchEffect": 2.285
     }
    },
    "c-armband-15": {
@@ -8113,20 +8121,20 @@
     "a": "Haaland captain",
     "b": "B.Fernandes captain",
     "favours": "a",
-    "p": 0.531974,
+    "p": 0.537255,
     "pRaw": 0.5677,
     "word": "coin flip",
     "beyondRecord": false,
-    "mean": 0.568,
+    "mean": 0.642,
     "meanSim": 1.008,
     "meanEp": 1.523,
-    "p10": -7.436,
-    "p50": 0.45,
-    "p90": 8.807,
-    "sd": 6.474,
+    "p10": -7.361,
+    "p50": 0.524,
+    "p90": 8.88,
+    "sd": 6.473,
     "sdSim": 6.044,
-    "sdModel": 2.319,
-    "mcSe": 0.003902,
+    "sdModel": 2.317,
+    "mcSe": 0.003897,
     "basis": {
      "n": 10000,
      "weeks": [
@@ -8139,7 +8147,7 @@
       "Calibrated on one season so far: 12 deadlines, GW3 to GW14 (9 issued, 3 rebuilt from the first issued block). Decisions share players, so the effective sample is about 12 weeks, however many origins forecast each.",
       "The model-error constants were fitted on the same weeks they were tested on; only the one-week test was out of sample.",
       "Model errors are taken as normal, and each player's persistent error as constant over the horizon, which may overstate long ranges.",
-      "The bench and the vice enter through the simulated substitutions only, not the model-error term.",
+      "The bench and the vice enter through the simulated substitutions. Their part of the margin (-0.256 points, the draws with each bench in place against the same draws with none) is shrunk like the rated edge; that step is the model's own and untested on the record, which holds no benches. They add nothing to the model-error spread.",
       "The plan is assumed followed. Injuries, rotation, doubles and blanks beyond today's flags are not seen.",
       "The record tested single-player swaps, not a whole eleven with an armband; only the armband differs here, so everything else cancels.",
       "One option was chosen by a search or on expected points: each point of rated edge is credited at 0.711 (SE 0.124), the searched class's fit; the given class's is 0.775, and the record cannot tell the two apart."
@@ -8152,7 +8160,8 @@
       "beta0": 0.711,
       "betaSlope": -0.056,
       "betaFloor": 0.374
-     }
+     },
+     "benchEffect": -0.256
     }
    },
    "c-moves-15": {
@@ -8162,22 +8171,22 @@
     "a": "the plan's GW15 fifteen",
     "b": "holding the saved fifteen",
     "favours": "a",
-    "p": 0.602589,
-    "pRaw": 0.678125,
+    "p": 0.608947,
+    "pRaw": 0.6773,
     "word": "leaning",
     "beyondRecord": false,
-    "mean": 3.812,
-    "meanSim": 5.922,
+    "mean": 4.062,
+    "meanSim": 5.96,
     "meanEp": 7.301,
-    "p10": -14.501,
-    "p50": 3.699,
-    "p90": 22.261,
-    "sd": 14.413,
-    "sdSim": 12.707,
-    "sdModel": 6.803,
-    "mcSe": 0.001825,
+    "p10": -14.381,
+    "p50": 3.986,
+    "p90": 22.606,
+    "sd": 14.488,
+    "sdSim": 12.798,
+    "sdModel": 6.791,
+    "mcSe": 0.003661,
     "basis": {
-     "n": 40000,
+     "n": 10000,
      "weeks": [
       15
      ],
@@ -8191,14 +8200,12 @@
       "Calibrated on one season so far: 12 deadlines, GW3 to GW14 (9 issued, 3 rebuilt from the first issued block). Decisions share players, so the effective sample is about 12 weeks, however many origins forecast each.",
       "The model-error constants were fitted on the same weeks they were tested on; only the one-week test was out of sample.",
       "Model errors are taken as normal, and each player's persistent error as constant over the horizon, which may overstate long ranges.",
-      "The bench and the vice enter through the simulated substitutions only, not the model-error term.",
+      "The bench and the vice enter through the simulated substitutions. Their part of the margin (-0.733 points, the draws with each bench in place against the same draws with none) is shrunk like the rated edge; that step is the model's own and untested on the record, which holds no benches. They add nothing to the model-error spread.",
       "The plan is assumed followed. Injuries, rotation, doubles and blanks beyond today's flags are not seen.",
       "One gameweek only: the worth of banking the transfers instead is not priced.",
       "The held fifteen fields its best eleven on expected points, armband by C1.",
       "The held fifteen is drawn before the Solio Analytics tie-break the as-is eleven prints.",
-      "One option was chosen by a search or on expected points: each point of rated edge is credited at 0.711 (SE 0.124), the searched class's fit; the given class's is 0.775, and the record cannot tell the two apart.",
-      "Drawn 40000 times, not 10000: at 10000 the chance sat within sampling error of a line its wording turns on.",
-      "This chance is within sampling error of the line between two words."
+      "One option was chosen by a search or on expected points: each point of rated edge is credited at 0.711 (SE 0.124), the searched class's fit; the given class's is 0.775, and the record cannot tell the two apart."
      ],
      "shrink": {
       "class": "searched",
@@ -8208,7 +8215,8 @@
       "beta0": 0.711,
       "betaSlope": -0.056,
       "betaFloor": 0.374
-     }
+     },
+     "benchEffect": -0.733
     }
    },
    "d-h2h-15": {
@@ -8218,20 +8226,20 @@
     "a": "Yoh-Nited",
     "b": "Thabz Appeal",
     "favours": "a",
-    "p": 0.618788,
+    "p": 0.625285,
     "pRaw": 0.68435,
     "word": "leaning",
     "beyondRecord": false,
-    "mean": 4.667,
+    "mean": 4.924,
     "meanSim": 6.332,
     "meanEp": 7.401,
-    "p10": -14.939,
-    "p50": 4.622,
-    "p90": 24.327,
-    "sd": 15.372,
+    "p10": -14.667,
+    "p50": 4.878,
+    "p90": 24.568,
+    "sd": 15.359,
     "sdSim": 13.372,
-    "sdModel": 7.581,
-    "mcSe": 0.00356,
+    "sdModel": 7.556,
+    "mcSe": 0.00355,
     "basis": {
      "n": 10000,
      "weeks": [
@@ -8247,14 +8255,14 @@
       "Calibrated on one season so far: 12 deadlines, GW3 to GW14 (9 issued, 3 rebuilt from the first issued block). Decisions share players, so the effective sample is about 12 weeks, however many origins forecast each.",
       "The model-error constants were fitted on the same weeks they were tested on; only the one-week test was out of sample.",
       "Model errors are taken as normal, and each player's persistent error as constant over the horizon, which may overstate long ranges.",
-      "The bench and the vice enter through the simulated substitutions only, not the model-error term.",
+      "The bench and the vice enter through the simulated substitutions. Their part of the margin (-1.141 points, the draws with each bench in place against the same draws with none) is shrunk like the rated edge; that step is the model's own and untested on the record, which holds no benches. They add nothing to the model-error spread.",
       "The plan is assumed followed. Injuries, rotation, doubles and blanks beyond today's flags are not seen.",
       "Both elevens are the best eleven of each roster as it stands today; the real picks publish at the deadline, and rosters change before later weeks.",
       "A drawn match counts as half a win (drawn on 2.6% of draws).",
       "2 of the 22 starters are outside the top 14/44/44/22 by rating (keepers, defenders, midfielders, forwards) each week, the pool the given class was fitted on; on every player rated 2.5+ the same fit credits the edge at 0.777.",
       "The 67% win chance shown elsewhere for this match is the bare simulation (a draw not a win), before the model error and the edge shrink; this is the calibrated figure.",
       "Two given sides (nobody searched one against the other): each point of rated edge is credited at 0.775 (SE 0.156), the given class's fit; the searched class's is 0.711, and the record cannot tell the two apart.",
-      "An outside walk-forward on whole elevens credits each point of edge at 0.89 (0.58–1.18) one week ahead; with it this chance is about 64% (58–69%). This record's 12 weeks cannot separate that from the figure used here."
+      "An outside walk-forward on whole elevens credits each point of edge at 0.89 (0.58–1.18) one week ahead; with it this chance is about 64% (59–69%). This record's 12 weeks cannot separate that from the figure used here."
      ],
      "shrink": {
       "class": "given",
@@ -8265,6 +8273,7 @@
       "betaSlope": -0.062,
       "betaFloor": 0.403
      },
+     "benchEffect": -1.141,
      "raw": {
       "source": "PRE.h2h.win",
       "p": 0.6702,
@@ -8277,9 +8286,9 @@
        0.58,
        1.18
       ],
-      "p": 0.639872,
-      "lo": 0.582285,
-      "hi": 0.691114,
+      "p": 0.643059,
+      "lo": 0.594572,
+      "hi": 0.686485,
       "source": "decision-level calibration analysis of 30 Nov 2026 (calib_result5, section 2); an outside measurement, not rebuilt by this script",
       "note": "the same draws and model error with the given class's one-week slope set to the outside measurement on whole elevens (and to each end of its 95% interval); kept beside, not used"
      }
@@ -8292,19 +8301,19 @@
     "a": "Yoh-Nited",
     "b": "Penderentials FC",
     "favours": "a",
-    "p": 0.55707,
+    "p": 0.557856,
     "pRaw": 0.58565,
     "word": "coin flip",
     "beyondRecord": false,
-    "mean": 2.137,
+    "mean": 2.169,
     "meanSim": 2.924,
     "meanEp": 2.742,
-    "p10": -18.553,
-    "p50": 2.32,
-    "p90": 22.676,
+    "p10": -18.521,
+    "p50": 2.352,
+    "p90": 22.707,
     "sd": 16.12,
     "sdSim": 14.278,
-    "sdModel": 7.484,
+    "sdModel": 7.483,
     "mcSe": 0.003766,
     "basis": {
      "n": 10000,
@@ -8321,13 +8330,13 @@
       "Calibrated on one season so far: 12 deadlines, GW3 to GW14 (9 issued, 3 rebuilt from the first issued block). Decisions share players, so the effective sample is about 12 weeks, however many origins forecast each.",
       "The model-error constants were fitted on the same weeks they were tested on; only the one-week test was out of sample.",
       "Model errors are taken as normal, and each player's persistent error as constant over the horizon, which may overstate long ranges.",
-      "The bench and the vice enter through the simulated substitutions only, not the model-error term.",
+      "The bench and the vice enter through the simulated substitutions. Their part of the margin (-0.112 points, the draws with each bench in place against the same draws with none) is shrunk like the rated edge; that step is the model's own and untested on the record, which holds no benches. They add nothing to the model-error spread.",
       "The plan is assumed followed. Injuries, rotation, doubles and blanks beyond today's flags are not seen.",
       "Both elevens are the best eleven of each roster as it stands today; the real picks publish at the deadline, and rosters change before later weeks.",
       "A drawn match counts as half a win (drawn on 2.7% of draws).",
       "3 of the 22 starters are outside the top 14/44/44/22 by rating (keepers, defenders, midfielders, forwards) each week, the pool the given class was fitted on; on every player rated 2.5+ the same fit credits the edge at 0.777.",
       "Two given sides (nobody searched one against the other): each point of rated edge is credited at 0.713 (SE 0.146) 1 week out, the given class's fit; the searched class's is 0.655, and the record cannot tell the two apart.",
-      "An outside walk-forward on whole elevens credits each point of edge at 0.89 (0.58–1.18) one week ahead; with it this chance is about 56% (54–58%). This record's 12 weeks cannot separate that from the figure used here."
+      "An outside walk-forward on whole elevens credits each point of edge at 0.89 (0.58–1.18) one week ahead; with it this chance is about 57% (55–58%). This record's 12 weeks cannot separate that from the figure used here."
      ],
      "shrink": {
       "class": "given",
@@ -8338,15 +8347,16 @@
       "betaSlope": -0.062,
       "betaFloor": 0.403
      },
+     "benchEffect": -0.112,
      "alt": {
       "beta0": 0.89,
       "ci95": [
        0.58,
        1.18
       ],
-      "p": 0.564757,
-      "lo": 0.543986,
-      "hi": 0.584024,
+      "p": 0.565228,
+      "lo": 0.545311,
+      "hi": 0.583708,
       "source": "decision-level calibration analysis of 30 Nov 2026 (calib_result5, section 2); an outside measurement, not rebuilt by this script",
       "note": "the same draws and model error with the given class's one-week slope set to the outside measurement on whole elevens (and to each end of its 95% interval); kept beside, not used"
      }
@@ -8359,20 +8369,20 @@
     "a": "Yoh-Nited",
     "b": "Sizobona Phambili FC",
     "favours": "a",
-    "p": 0.528263,
+    "p": 0.525696,
     "pRaw": 0.54705,
     "word": "coin flip",
     "beyondRecord": false,
-    "mean": 0.948,
+    "mean": 0.849,
     "meanSim": 1.315,
     "meanEp": 1.052,
-    "p10": -18.751,
-    "p50": 1.084,
-    "p90": 20.47,
+    "p10": -18.851,
+    "p50": 0.985,
+    "p90": 20.372,
     "sd": 15.329,
     "sdSim": 13.432,
-    "sdModel": 7.386,
-    "mcSe": 0.003724,
+    "sdModel": 7.387,
+    "mcSe": 0.003725,
     "basis": {
      "n": 10000,
      "weeks": [
@@ -8388,7 +8398,7 @@
       "Calibrated on one season so far: 12 deadlines, GW3 to GW14 (9 issued, 3 rebuilt from the first issued block). Decisions share players, so the effective sample is about 12 weeks, however many origins forecast each.",
       "The model-error constants were fitted on the same weeks they were tested on; only the one-week test was out of sample.",
       "Model errors are taken as normal, and each player's persistent error as constant over the horizon, which may overstate long ranges.",
-      "The bench and the vice enter through the simulated substitutions only, not the model-error term.",
+      "The bench and the vice enter through the simulated substitutions. Their part of the margin (+0.283 points, the draws with each bench in place against the same draws with none) is shrunk like the rated edge; that step is the model's own and untested on the record, which holds no benches. They add nothing to the model-error spread.",
       "The plan is assumed followed. Injuries, rotation, doubles and blanks beyond today's flags are not seen.",
       "Both elevens are the best eleven of each roster as it stands today; the real picks publish at the deadline, and rosters change before later weeks.",
       "A drawn match counts as half a win (drawn on 2.9% of draws).",
@@ -8404,15 +8414,16 @@
       "betaSlope": -0.062,
       "betaFloor": 0.403
      },
+     "benchEffect": 0.283,
      "alt": {
       "beta0": 0.89,
       "ci95": [
        0.58,
        1.18
       ],
-      "p": 0.531409,
-      "lo": 0.522923,
-      "hi": 0.53933,
+      "p": 0.529689,
+      "lo": 0.518917,
+      "hi": 0.539739,
       "source": "decision-level calibration analysis of 30 Nov 2026 (calib_result5, section 2); an outside measurement, not rebuilt by this script",
       "note": "the same draws and model error with the given class's one-week slope set to the outside measurement on whole elevens (and to each end of its 95% interval); kept beside, not used"
      }
@@ -8425,22 +8436,22 @@
     "a": "Yoh-Nited",
     "b": "Unique Stars",
     "favours": "a",
-    "p": 0.596408,
-    "pRaw": 0.705938,
-    "word": "coin flip",
+    "p": 0.608653,
+    "pRaw": 0.70805,
+    "word": "leaning",
     "beyondRecord": false,
-    "mean": 3.483,
-    "meanSim": 6.633,
+    "mean": 3.925,
+    "meanSim": 6.692,
     "meanEp": 7.662,
-    "p10": -15.105,
-    "p50": 3.507,
-    "p90": 22.021,
-    "sd": 14.544,
-    "sdSim": 12.578,
-    "sdModel": 7.301,
-    "mcSe": 0.001785,
+    "p10": -14.754,
+    "p50": 3.972,
+    "p90": 22.515,
+    "sd": 14.612,
+    "sdSim": 12.67,
+    "sdModel": 7.279,
+    "mcSe": 0.003558,
     "basis": {
-     "n": 40000,
+     "n": 10000,
      "weeks": [
       18
      ],
@@ -8454,14 +8465,13 @@
       "Calibrated on one season so far: 12 deadlines, GW3 to GW14 (9 issued, 3 rebuilt from the first issued block). Decisions share players, so the effective sample is about 12 weeks, however many origins forecast each.",
       "The model-error constants were fitted on the same weeks they were tested on; only the one-week test was out of sample.",
       "Model errors are taken as normal, and each player's persistent error as constant over the horizon, which may overstate long ranges.",
-      "The bench and the vice enter through the simulated substitutions only, not the model-error term.",
+      "The bench and the vice enter through the simulated substitutions. Their part of the margin (-0.931 points, the draws with each bench in place against the same draws with none) is shrunk like the rated edge; that step is the model's own and untested on the record, which holds no benches. They add nothing to the model-error spread.",
       "The plan is assumed followed. Injuries, rotation, doubles and blanks beyond today's flags are not seen.",
       "Both elevens are the best eleven of each roster as it stands today; the real picks publish at the deadline, and rosters change before later weeks.",
       "A drawn match counts as half a win (drawn on 2.7% of draws).",
       "1 of the 22 starters are outside the top 14/44/44/22 by rating (keepers, defenders, midfielders, forwards) each week, the pool the given class was fitted on; on every player rated 2.5+ the same fit credits the edge at 0.777.",
       "Two given sides (nobody searched one against the other): each point of rated edge is credited at 0.589 (SE 0.154) 3 weeks out, the given class's fit; the searched class's is 0.543, and the record cannot tell the two apart.",
-      "Drawn 40000 times, not 10000: at 10000 the chance sat within sampling error of a line its wording turns on.",
-      "An outside walk-forward on whole elevens credits each point of edge at 0.89 (0.58–1.18) one week ahead; with it this chance is about 62% (56–68%). This record's 12 weeks cannot separate that from the figure used here."
+      "An outside walk-forward on whole elevens credits each point of edge at 0.89 (0.58–1.18) one week ahead; with it this chance is about 63% (57–68%). This record's 12 weeks cannot separate that from the figure used here."
      ],
      "shrink": {
       "class": "given",
@@ -8472,15 +8482,16 @@
       "betaSlope": -0.062,
       "betaFloor": 0.403
      },
+     "benchEffect": -0.931,
      "alt": {
       "beta0": 0.89,
       "ci95": [
        0.58,
        1.18
       ],
-      "p": 0.619919,
-      "lo": 0.557622,
-      "hi": 0.676995,
+      "p": 0.629071,
+      "lo": 0.574957,
+      "hi": 0.678747,
       "source": "decision-level calibration analysis of 30 Nov 2026 (calib_result5, section 2); an outside measurement, not rebuilt by this script",
       "note": "the same draws and model error with the given class's one-week slope set to the outside measurement on whole elevens (and to each end of its 95% interval); kept beside, not used"
      }
@@ -8493,16 +8504,16 @@
     "a": "Yoh-Nited",
     "b": "Saka Potatoes",
     "favours": "a",
-    "p": 0.513027,
+    "p": 0.516387,
     "pRaw": 0.51585,
     "word": "coin flip",
     "beyondRecord": false,
-    "mean": 0.227,
+    "mean": 0.368,
     "meanSim": 0.161,
     "meanEp": -0.139,
-    "p10": -21.366,
-    "p50": 0.547,
-    "p90": 21.457,
+    "p10": -21.225,
+    "p50": 0.688,
+    "p90": 21.599,
     "sd": 16.762,
     "sdSim": 14.65,
     "sdModel": 8.144,
@@ -8522,13 +8533,13 @@
       "Calibrated on one season so far: 12 deadlines, GW3 to GW14 (9 issued, 3 rebuilt from the first issued block). Decisions share players, so the effective sample is about 12 weeks, however many origins forecast each.",
       "The model-error constants were fitted on the same weeks they were tested on; only the one-week test was out of sample.",
       "Model errors are taken as normal, and each player's persistent error as constant over the horizon, which may overstate long ranges.",
-      "The bench and the vice enter through the simulated substitutions only, not the model-error term.",
+      "The bench and the vice enter through the simulated substitutions. Their part of the margin (-0.299 points, the draws with each bench in place against the same draws with none) is shrunk like the rated edge; that step is the model's own and untested on the record, which holds no benches. They add nothing to the model-error spread.",
       "The plan is assumed followed. Injuries, rotation, doubles and blanks beyond today's flags are not seen.",
       "Both elevens are the best eleven of each roster as it stands today; the real picks publish at the deadline, and rosters change before later weeks.",
       "A drawn match counts as half a win (drawn on 2.9% of draws).",
       "Two given sides (nobody searched one against the other): each point of rated edge is credited at 0.527 (SE 0.17) 4 weeks out, the given class's fit; the searched class's is 0.487, and the record cannot tell the two apart.",
       "Horizons of four to six weeks rest on three, two and one origins of the record.",
-      "An outside walk-forward on whole elevens credits each point of edge at 0.89 (0.58–1.18) one week ahead; with it this chance is about 51% (51–51%). This record's 12 weeks cannot separate that from the figure used here."
+      "An outside walk-forward on whole elevens credits each point of edge at 0.89 (0.58–1.18) one week ahead; with it this chance is about 52% (51–52%). This record's 12 weeks cannot separate that from the figure used here."
      ],
      "shrink": {
       "class": "given",
@@ -8539,15 +8550,16 @@
       "betaSlope": -0.062,
       "betaFloor": 0.403
      },
+     "benchEffect": -0.299,
      "alt": {
       "beta0": 0.89,
       "ci95": [
        0.58,
        1.18
       ],
-      "p": 0.512647,
-      "lo": 0.511688,
-      "hi": 0.513437,
+      "p": 0.51519,
+      "lo": 0.512171,
+      "hi": 0.517677,
       "source": "decision-level calibration analysis of 30 Nov 2026 (calib_result5, section 2); an outside measurement, not rebuilt by this script",
       "note": "the same draws and model error with the given class's one-week slope set to the outside measurement on whole elevens (and to each end of its 95% interval); kept beside, not used"
      }
@@ -8560,20 +8572,20 @@
     "a": "Yoh-Nited",
     "b": "Isak at this game",
     "favours": "a",
-    "p": 0.577468,
+    "p": 0.591222,
     "pRaw": 0.72135,
     "word": "coin flip",
     "beyondRecord": false,
-    "mean": 3.107,
+    "mean": 3.677,
     "meanSim": 8.113,
     "meanEp": 9.357,
-    "p10": -18.045,
-    "p50": 3.182,
-    "p90": 24.106,
-    "sd": 16.599,
+    "p10": -17.448,
+    "p50": 3.752,
+    "p90": 24.648,
+    "sd": 16.578,
     "sdSim": 14.532,
-    "sdModel": 8.022,
-    "mcSe": 0.003647,
+    "sdModel": 7.978,
+    "mcSe": 0.003635,
     "basis": {
      "n": 10000,
      "weeks": [
@@ -8589,14 +8601,14 @@
       "Calibrated on one season so far: 12 deadlines, GW3 to GW14 (9 issued, 3 rebuilt from the first issued block). Decisions share players, so the effective sample is about 12 weeks, however many origins forecast each.",
       "The model-error constants were fitted on the same weeks they were tested on; only the one-week test was out of sample.",
       "Model errors are taken as normal, and each player's persistent error as constant over the horizon, which may overstate long ranges.",
-      "The bench and the vice enter through the simulated substitutions only, not the model-error term.",
+      "The bench and the vice enter through the simulated substitutions. Their part of the margin (-1.065 points, the draws with each bench in place against the same draws with none) is shrunk like the rated edge; that step is the model's own and untested on the record, which holds no benches. They add nothing to the model-error spread.",
       "The plan is assumed followed. Injuries, rotation, doubles and blanks beyond today's flags are not seen.",
       "Both elevens are the best eleven of each roster as it stands today; the real picks publish at the deadline, and rosters change before later weeks.",
       "A drawn match counts as half a win (drawn on 2.4% of draws).",
       "3 of the 22 starters are outside the top 14/44/44/22 by rating (keepers, defenders, midfielders, forwards) each week, the pool the given class was fitted on; on every player rated 2.5+ the same fit credits the edge at 0.777.",
       "Two given sides (nobody searched one against the other): each point of rated edge is credited at 0.465 (SE 0.193) 5 weeks out, the given class's fit; the searched class's is 0.431, and the record cannot tell the two apart.",
       "Horizons of four to six weeks rest on three, two and one origins of the record.",
-      "An outside walk-forward on whole elevens credits each point of edge at 0.89 (0.58–1.18) one week ahead; with it this chance is about 60% (56–67%). This record's 12 weeks cannot separate that from the figure used here."
+      "An outside walk-forward on whole elevens credits each point of edge at 0.89 (0.58–1.18) one week ahead; with it this chance is about 61% (58–67%). This record's 12 weeks cannot separate that from the figure used here."
      ],
      "shrink": {
       "class": "given",
@@ -8607,15 +8619,16 @@
       "betaSlope": -0.062,
       "betaFloor": 0.403
      },
+     "benchEffect": -1.065,
      "alt": {
       "beta0": 0.89,
       "ci95": [
        0.58,
        1.18
       ],
-      "p": 0.6031,
-      "lo": 0.563492,
-      "hi": 0.665411,
+      "p": 0.61378,
+      "lo": 0.578918,
+      "hi": 0.668701,
       "source": "decision-level calibration analysis of 30 Nov 2026 (calib_result5, section 2); an outside measurement, not rebuilt by this script",
       "note": "the same draws and model error with the given class's one-week slope set to the outside measurement on whole elevens (and to each end of its 95% interval); kept beside, not used"
      }
@@ -8628,19 +8641,19 @@
     "a": "Elvedi for Branthwaite",
     "b": "the roster as it is",
     "favours": "b",
-    "p": 0.488698,
+    "p": 0.487451,
     "pRaw": 0.4584,
     "word": "coin flip",
     "beyondRecord": false,
-    "mean": -0.393,
+    "mean": -0.432,
     "meanSim": -1.025,
     "meanEp": -1.126,
-    "p10": -16.257,
-    "p50": -0.348,
-    "p90": 15.419,
+    "p10": -16.296,
+    "p50": -0.387,
+    "p90": 15.381,
     "sd": 12.377,
     "sdSim": 9.198,
-    "sdModel": 8.282,
+    "sdModel": 8.281,
     "mcSe": 0.003029,
     "basis": {
      "n": 10000,
@@ -8661,7 +8674,7 @@
       "Calibrated on one season so far: 12 deadlines, GW3 to GW14 (9 issued, 3 rebuilt from the first issued block). Decisions share players, so the effective sample is about 12 weeks, however many origins forecast each.",
       "The model-error constants were fitted on the same weeks they were tested on; only the one-week test was out of sample.",
       "Model errors are taken as normal, and each player's persistent error as constant over the horizon, which may overstate long ranges.",
-      "The bench and the vice enter through the simulated substitutions only, not the model-error term.",
+      "The bench and the vice enter through the simulated substitutions. Their part of the margin (+0.125 points, the draws with each bench in place against the same draws with none) is shrunk like the rated edge; that step is the model's own and untested on the record, which holds no benches. They add nothing to the model-error spread.",
       "The plan is assumed followed. Injuries, rotation, doubles and blanks beyond today's flags are not seen.",
       "Not conditioned on the claim landing: it compares the roster with the claim against the roster as it is, from GW16.",
       "Each line is judged alone on today's roster, to the re-draft (GW20); rosters are held as they are today.",
@@ -8676,7 +8689,8 @@
       "beta0": 0.711,
       "betaSlope": -0.056,
       "betaFloor": 0.374
-     }
+     },
+     "benchEffect": 0.125
     }
    },
    "d-claim-155-428": {
@@ -8685,18 +8699,18 @@
     "kind": "claim",
     "a": "Enzo for Cunha",
     "b": "the roster as it is",
-    "favours": "a",
-    "p": 0.500004,
+    "favours": "b",
+    "p": 0.498956,
     "pRaw": 0.48855,
     "word": "coin flip",
     "beyondRecord": false,
-    "mean": -0.121,
+    "mean": -0.145,
     "meanSim": -0.442,
     "meanEp": -0.525,
-    "p10": -11.879,
-    "p50": 0,
-    "p90": 11.464,
-    "sd": 9.208,
+    "p10": -11.902,
+    "p50": -0.023,
+    "p90": 11.44,
+    "sd": 9.207,
     "sdSim": 7.506,
     "sdModel": 5.333,
     "mcSe": 0.00334,
@@ -8719,7 +8733,7 @@
       "Calibrated on one season so far: 12 deadlines, GW3 to GW14 (9 issued, 3 rebuilt from the first issued block). Decisions share players, so the effective sample is about 12 weeks, however many origins forecast each.",
       "The model-error constants were fitted on the same weeks they were tested on; only the one-week test was out of sample.",
       "Model errors are taken as normal, and each player's persistent error as constant over the horizon, which may overstate long ranges.",
-      "The bench and the vice enter through the simulated substitutions only, not the model-error term.",
+      "The bench and the vice enter through the simulated substitutions. Their part of the margin (+0.091 points, the draws with each bench in place against the same draws with none) is shrunk like the rated edge; that step is the model's own and untested on the record, which holds no benches. They add nothing to the model-error spread.",
       "The plan is assumed followed. Injuries, rotation, doubles and blanks beyond today's flags are not seen.",
       "Not conditioned on the claim landing: it compares the roster with the claim against the roster as it is, from GW16.",
       "Each line is judged alone on today's roster, to the re-draft (GW20); rosters are held as they are today.",
@@ -8734,7 +8748,8 @@
       "beta0": 0.711,
       "betaSlope": -0.056,
       "betaFloor": 0.374
-     }
+     },
+     "benchEffect": 0.091
     }
    }
   }
