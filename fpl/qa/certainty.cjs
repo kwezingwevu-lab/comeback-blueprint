@@ -9,9 +9,12 @@
  * reading), and each with a mutation of the source that must turn it red (E-070: a check that cannot fail is not one):
  *   1  identical options give exactly p 0.5, pRaw 0.5 and a zero mean, spread and range
  *   2  swapping a and b gives exactly 1 - p and the mirrored range (the canonical side order)
- *   3  a dominated option is favoured: sure points on top; the better-rated of two team-mates, player against player with
- *      no bench to stand in; and with the bench in place, where a substitute stands in for a man who does not play, the
- *      draws still favour the better-rated one and the calibrated call is never beyond a coin flip the other way
+ *   3  a dominated option is favoured: sure points on top; the league's widest-rated pair of team-mates in one slot of the
+ *      saved eleven, bench in place (the original fixture, at its original strength); the better-rated of two team-mates
+ *      player against player with no bench (3b); invariance: with no bench to stand in, the bench's effect is exactly 0
+ *      and every census pair is the rated fit byte for byte (3i); and the census with the bench in place: the calibrated
+ *      mean keeps the simulated mean's sign, the shift is (beta - 1) x (rated gap + bench effect), and no pair is called
+ *      beyond a coin flip for the worse-rated player (3n)
  *   4  one more sure point strictly raises p
  *   5  the same seed gives byte-equal entries; another seed stays within 4 Monte Carlo SEs
  *   6  junk in (twenty kinds, every export and the stage) gives ok false or a neutral value: no throw, no NaN
@@ -23,7 +26,7 @@
  *      gives the frozen clock's block, byte for byte); past the hard limit it fails whole, every decision saying "time",
  *      those drawn before the limit too
  *   12 the shift and the model error, as design section 3 writes them, on a case built here: the mean moves by
- *      (beta - 1) x c and the model variance is added once
+ *      (beta - 1) x c and the model variance is added once; with the bench's effect measured, (beta - 1) x (c + benchEffect)
  *   13 one engine call per week scores every option of a family on shared draws; a side fields all fifteen exactly in a
  *      bench boost week of a path its family draws (none, once the chip is played), and Bench Boost now is a family of
  *      its own, drawn last
@@ -101,7 +104,7 @@ const Scap = Object.assign({}, S, { captain: S.vice, vice: S.captain });        
 // each kind is kept: any two (the swap and weight cases below), both rated inside the calibration pool (K.poolMin and over,
 // the players the record was fitted on), and the better one inside it with the other outside (every such pair is kept too)
 let Sdom = null, Slo = null, swapOut = null, swapIn = null;
-const PAIRS = { any: null, pool: null, out: null, outAll: [] };
+const PAIRS = { any: null, pool: null, out: null, outAll: [], poolAll: [], anyAll: [] };
 const slotFor = (pos) => S.xi.find((x) => x.p === pos && x.id !== S.captain.id && x.id !== (S.vice && S.vice.id));
 const seat = (Sx, pair, who) => { const slot = slotFor(pair.hi.p); return Object.assign({}, Sx, { xi: Sx.xi.map((x) => (x.id === slot.id ? who : x)) }); };
 {
@@ -110,28 +113,36 @@ const seat = (Sx, pair, who) => { const slot = slotFor(pair.hi.p); return Object
   const ep = (p) => E.ep(p, next), pair = (hi, lo) => ({ hi, lo, gap: ep(hi) - ep(lo) }), wider = (a, b) => (!a || b.gap > a.gap ? b : a);
   Object.keys(groups).sort().forEach((k) => {
     const g = groups[k].slice().sort((a, b) => ep(b) - ep(a) || a.id - b.id); if (g.length < 2 || !slotFor(g[0].p)) return;
-    const a = pair(g[0], g[g.length - 1]); if (a.gap > 1) PAIRS.any = wider(PAIRS.any, a);
+    const a = pair(g[0], g[g.length - 1]); if (a.gap > 1) { PAIRS.any = wider(PAIRS.any, a); PAIRS.anyAll.push(a); }
     if (!(ep(g[0]) >= K.poolMin)) return;
     const inside = g.filter((p) => ep(p) >= K.poolMin), outside = g.filter((p) => ep(p) < K.poolMin);
-    if (inside.length >= 2) { const b = pair(g[0], inside[inside.length - 1]); if (b.gap > 1) PAIRS.pool = wider(PAIRS.pool, b); }
+    if (inside.length >= 2) { const b = pair(g[0], inside[inside.length - 1]); if (b.gap > 1) { PAIRS.pool = wider(PAIRS.pool, b); PAIRS.poolAll.push(b); } }
     if (outside.length) { const c = pair(g[0], outside[outside.length - 1]); if (c.gap > 1) { PAIRS.out = wider(PAIRS.out, c); PAIRS.outAll.push(c); } }
   });
   if (PAIRS.any) { swapIn = PAIRS.any.hi; swapOut = PAIRS.any.lo; Sdom = seat(S, PAIRS.any, swapIn); Slo = seat(S, PAIRS.any, swapOut); }
 }
 
-/* One decision, as the stage makes it: one engine call per week, draws summed, model error added once. */
-function decide(Cm, A, B, gws, sure, n, seed) {
-  const D = new Float64Array(n), weeks = []; let epDiff = 0;
+/* One decision: one engine call per week, draws summed, model error added once. decide() hands the model error the rated
+   edge alone (no benchEffect: the unit checks below keep the meaning they had); decideB() is the decision as the stage
+   makes it since E-244: the same engine call scores both sides benchless too (simFamily's bench0), and each week carries
+   the bench's own effect (benchEffectOf). decideB returns { r, be, c, weeks } (be and c summed over the weeks); each week
+   also carries simMean, the week's simulated mean of a - b, which the model error never reads (the rejected design's copy
+   below does). */
+const mbarAt = (g) => { let s = 0, c = 0; Object.keys(P).forEach((id) => { const e = E.ep(P[id], g); if (e >= K.poolMin) { s += e; c++; } }); return s / c; };
+function decideB(Cm, A, B, gws, sure, n, seed, bench) {
+  const D = new Float64Array(n), weeks = []; let epDiff = 0, beT = 0, cT = 0;
   for (const g of gws) {
-    const r = Cm.simFamily(E, g, [A, B], n, Cm.seedFor(g, seed)); if (!r.ok) return r;
-    for (let i = 0; i < n; i++) D[i] += r.scores[0][i] - r.scores[1][i];
-    const w = Cm.weights(A, B), ep = {}, nf = {}, team = {};
-    Object.keys(w).forEach((id) => { ep[id] = E.ep(P[id], g); nf[id] = E.fx(P[id].t, g).length; team[id] = P[id].t; epDiff += w[id] * ep[id]; });
-    let s = 0, c = 0; Object.keys(P).forEach((id) => { const e = E.ep(P[id], g); if (e >= K.poolMin) { s += e; c++; } });
-    weeks.push({ h: g - next, w, ep, nf, team, mbar: s / c });
+    const r = bench ? Cm.simFamily(E, g, [A, B], n, Cm.seedFor(g, seed), { bench0: true }) : Cm.simFamily(E, g, [A, B], n, Cm.seedFor(g, seed)); if (!r.ok) return { r };
+    let sm = 0; for (let i = 0; i < n; i++) { const d = r.scores[0][i] - r.scores[1][i]; D[i] += d; sm += d; }
+    const w = Cm.weights(A, B), ep = {}, nf = {}, team = {}, mbar = mbarAt(g);
+    Object.keys(w).forEach((id) => { ep[id] = E.ep(P[id], g); nf[id] = E.fx(P[id].t, g).length; team[id] = P[id].t; epDiff += w[id] * ep[id]; if (nf[id] > 0) cT += w[id] * (ep[id] - mbar * nf[id]); });
+    const wk = { h: g - next, w, ep, nf, team, mbar };
+    if (bench) { if (!Array.isArray(r.scores0)) return { r: { ok: false, why: "no benchless draws" } }; const be = Cm.benchEffectOf(r.scores[0], r.scores[1], r.scores0[0], r.scores0[1]); if (be !== 0) { wk.benchEffect = be; beT += be; } wk.simMean = sm / n; }
+    weeks.push(wk);
   }
-  return Cm.compare({ D, sure: sure || 0, weeks, cal: K, epDiff });
+  return { r: Cm.compare({ D, sure: sure || 0, weeks, cal: K, epDiff }), be: beT, c: cT, weeks };
 }
+function decide(Cm, A, B, gws, sure, n, seed) { return decideB(Cm, A, B, gws, sure, n, seed, false).r; }
 const N = 4000, GW1 = [next], GW2 = [next, next + 1];
 
 /* ───────── 1 identical options ───────── */
@@ -148,35 +159,56 @@ ok("2 the same holds over two weeks for a starter swap", prop2b(C));
 bites("the sides go to the engine in the order given, not sorted by key", () => prop2b(mutant("src/mc_certainty.js", "const uniq = Array.from(new Set(keys)).sort();", "const uniq = Array.from(new Set(keys));")));
 
 /* ───────── 3 dominated options ───────── */
-const prop3 = (Cm) => { const r = decide(Cm, S, Srev, GW1, 2, N, 31); return r.ok && r.p > 0.5 && r.mean > 0; };
-ok("3 an option with sure points on top of an identical one is favoured (p " + safe(() => decide(C, S, Srev, GW1, 2, N, 31).p) + ")", prop3(C));
-bites("sure points counted against the option that holds them", () => prop3(mutant("src/mc_certainty.js", "let Dw = D, off = ME.shift + sure,", "let Dw = D, off = ME.shift - sure,")));
-/* The team-mate half, restated 11 Dec 2026 (E-193: a check states its rule, never the day's reading). It used to seat the
-   league's widest-rated pair of team-mates in one slot of the saved eleven, bench and all, and ask that the better man be
-   favoured. The widest pair is always a starter against a team-mate the engine rates as not playing (0.00), and with the
-   bench in place the draws bring a substitute on for him: the simulated margin is a fraction of the rated gap (2.25 points
-   of 6.08 on 11 Dec 2026), while the edge shrink is still charged on the whole rated gap. So the property was stated beyond
-   what it rests on, and it held by a hair (p 0.528 on the 5 Dec block, 0.499 on the 11 Dec one, the same pair both days).
-   Two rules now, each with mutations:
-     3b  player against player, as the record measured it (pipeline/certainty_cal.cjs backtests one-man sides, so there is
-         no bench to stand in): the better-rated team-mate is favoured, p above 0.5 and a positive mean, on the widest pair
-         rated inside the calibration pool and on the widest pair with the other man outside it.
-     3c  the widest such pair again with the bench in place, where a substitute stands in for the man who does not play:
-         the draws still favour the better-rated player (raw chance, simulated mean, and the rated gap is the pair's own),
-         the substitution is in the draws (the simulated margin is below the benchless one), and the calibrated call is
-         never beyond a coin flip for the worse-rated player, within Monte Carlo error. That pins the behaviour, so it
-         cannot get worse unseen. The calibrated call falling short of the draws there is an OPEN defect, counted in the
-         check's detail on every run and not asserted (the pair above is the pinned one). */
+/* The team-mate half (E-244, 11 Dec 2026). The league's widest-rated pair of team-mates, seated in one slot of the saved
+   eleven, bench and all, the better man is favoured: p above 0.5 and a positive mean. That is the check as it stood before
+   the morning of 11 Dec (cecce58), at its original strength and on its original fixture. It failed by a hair (p 0.499) on
+   a real defect: the worse man is rated as not playing, the bench brings a substitute on for him, and the edge shrink was
+   charged on the whole rated gap. The edge is now the rated gap plus the bench's own effect, measured in the draws
+   (mc_certainty.modelError, E-244), and decideB below is the decision as the stage makes it.
+     3b  player against player with no bench to stand in, as the record measured it (one-man sides): the better-rated
+         team-mate is favoured, on the widest pair rated inside the calibration pool and on the widest with the other man
+         outside it. Kept as it was.
+     3i  invariance: on every census pair (the widest of each club and position, of every kind) seated with no bench, the
+         bench's effect is exactly 0 and the decision is byte for byte the rated fit (the same weeks with no benchEffect):
+         where nothing stands in, the shrink is the record's fit as made.
+     3n  the census with the bench in place (every pair of a club and position whose better man is rated inside the pool and
+         the other outside it): the calibrated mean has the sign of the simulated mean, it is no further from zero
+         wherever the edge the slope is charged on (rated gap plus bench effect) has the simulated mean's sign, the shift is
+         exactly (beta - 1) x that edge, and no pair is called beyond a coin flip for the worse-rated player. */
 const S0 = Object.assign({}, S, { bench: [], benchGk: null });                       // the same eleven with no bench to stand in
-const duel = (Cm, Sx, pr) => decide(Cm, seat(Sx, pr, pr.hi), seat(Sx, pr, pr.lo), GW1, 0, N, 32);
+const duelB = (Cm, Sx, pr, bench) => decideB(Cm, seat(Sx, pr, pr.hi), seat(Sx, pr, pr.lo), GW1, 0, N, 32, bench);
+const duel = (Cm, Sx, pr) => duelB(Cm, Sx, pr, true).r;
 const favoured = (r) => !!r && r.ok === true && r.p > 0.5 && r.mean > 0;
 const sayPair = (pr) => pr.hi.n + " " + E.ep(pr.hi, next).toFixed(2) + " against " + pr.lo.n + " " + E.ep(pr.lo, next).toFixed(2);
 const sayDuel = (r) => (r && r.ok ? "p " + r.p.toFixed(3) + ", raw " + r.pRaw.toFixed(3) + ", mean " + r.mean.toFixed(2) + ", simulated " + r.meanSim.toFixed(2) : "not computed");
 const swapDraws = () => mutant("src/mc_certainty.js", "scores: keys.map((k) => S[uniq.indexOf(k)])", "scores: keys.map((k) => S[uniq.length - 1 - uniq.indexOf(k)])");
 const overShrink = () => mutant("src/mc_certainty.js", "shift += (beta - 1) * c;", "shift += (beta - 2) * c;");
-const prop3b = (Cm, pr) => favoured(duel(Cm, S0, pr));
-const prop3c = (Cm) => { const pr = PAIRS.out, r = duel(Cm, S, pr), r0 = duel(Cm, S0, pr);
-  return r.ok === true && r0.ok === true && r.pRaw > 0.5 && r.meanSim > 0 && Math.abs(r.meanEp - pr.gap) < 1e-9 && r.meanSim < r0.meanSim && r.p + 2 * r.mcSe > 1 - Cm.SCALE[0]; };
+// the copies the bench rules must catch: today's code (the bench's effect ignored), the benchless copies drawn on another
+// seed, the same seed in a second engine call (the engine deals numbers to the players it is handed, so a call without the
+// bench players is other draws), and the rejected design (the slope charged on the simulated mean, not the rated edge)
+const ANCHOR_BE = "if (be !== 0) { c += be; bench += be; }";
+const ANCHOR_SIM = "const S = E.simulate(gw, bySide, N, fin(seed) ? seed : seedFor(gw));";
+const ignoresBench = () => mutant("src/mc_certainty.js", ANCHOR_BE, "if (false) { c += be; bench += be; }");
+const otherSeed = () => mutant("src/mc_certainty.js", ANCHOR_SIM, "const S0_ = fin(seed) ? seed : seedFor(gw), S = b0 ? E.simulate(gw, sided, N, S0_).concat(E.simulate(gw, sided.map(benchless), N, (S0_ + 1) >>> 0)) : E.simulate(gw, bySide, N, S0_);");
+const secondCall = () => mutant("src/mc_certainty.js", ANCHOR_SIM, "const S0_ = fin(seed) ? seed : seedFor(gw), S = b0 ? E.simulate(gw, sided, N, S0_).concat(E.simulate(gw, sided.map(benchless), N, S0_)) : E.simulate(gw, bySide, N, S0_);");
+const copiesFirst = () => mutant("src/mc_certainty.js", "const bySide = b0 ? sided.concat(sided.map(benchless)) : sided;", "const bySide = b0 ? sided.map(benchless).concat(sided) : sided;");
+const onSimMean = () => Object.assign({}, C, { compare: (spec) => C.compare(Object.assign({}, spec, { weeks: (spec.weeks || []).map((wk) => {
+  let c = 0, wnf = 0; Object.keys(wk.w).forEach((id) => { const nf = wk.nf[id]; if (nf > 0) { c += wk.w[id] * (wk.ep[id] - wk.mbar * nf); wnf += wk.w[id] * nf; } });
+  return Object.assign({}, wk, { benchEffect: (wk.simMean - wk.mbar * wnf) - c }); }) })) });
+const prop3 = (Cm) => { const r = decide(Cm, S, Srev, GW1, 2, N, 31); return r.ok && r.p > 0.5 && r.mean > 0; };
+ok("3 an option with sure points on top of an identical one is favoured (p " + safe(() => decide(C, S, Srev, GW1, 2, N, 31).p) + ")", prop3(C));
+bites("sure points counted against the option that holds them", () => prop3(mutant("src/mc_certainty.js", "let Dw = D, off = ME.shift + sure,", "let Dw = D, off = ME.shift - sure,")));
+// 3, the original fixture and strength (cecce58): the widest pair of all, seated in the saved eleven with its bench
+const prop3t = (Cm) => { const x = decideB(Cm, Sdom, Slo, GW1, 0, N, 32, true); return favoured(x.r); };
+if (Sdom) {
+  const x = decideB(C, Sdom, Slo, GW1, 0, N, 32, true), r = x.r;
+  ok("3 a better-rated team-mate in the same fixture is favoured (" + swapIn.n + " against " + swapOut.n + " in one slot, the bench in place: p " + (r.ok ? r.p.toFixed(3) : "?") + ", mean " + (r.ok ? r.mean.toFixed(2) : "?") + ")", prop3t(C),
+    r.ok ? "rated gap c " + x.c.toFixed(2) + ", the bench's effect " + x.be.toFixed(2) + ", the edge charged " + (x.c + x.be).toFixed(2) + ", simulated " + r.meanSim.toFixed(2) : "");
+  bites("3 the bench's effect ignored (the code before E-244)", () => prop3t(ignoresBench()));
+  bites("3 each option handed the other's draws", () => prop3t(swapDraws()));
+  bites("3 the whole rated edge taken off on top of the shrink", () => prop3t(overShrink()));
+} else ok("3 some club in the league has two players in one position, outside the saved fifteen, rated more than a point apart", false);
+const prop3b = (Cm, pr) => favoured(duelB(Cm, S0, pr, true).r);
 if (!PAIRS.pool && !PAIRS.out) ok("3b some club in the league has two players in one position, outside the saved fifteen, rated more than a point apart, the better one inside the calibration pool", false);
 [["pool", "both rated inside the calibration pool, " + K.poolMin + " and over"], ["out", "the other man rated outside the pool"]].forEach(([k, what]) => {
   const pr = PAIRS[k];
@@ -185,21 +217,54 @@ if (!PAIRS.pool && !PAIRS.out) ok("3b some club in the league has two players in
   bites("3b (" + what + ") each option handed the other's draws", () => prop3b(swapDraws(), pr));
   bites("3b (" + what + ") the whole rated edge taken off on top of the shrink", () => prop3b(overShrink(), pr));
 });
-// 3c applies where a substitute does stand in: with the bench in place the simulated margin is below the benchless one
-const STANDS_IN = !!PAIRS.out && (() => { const r = duel(C, S, PAIRS.out), r0 = duel(C, S0, PAIRS.out); return r.ok === true && r0.ok === true && r.meanSim < r0.meanSim; })();
-if (PAIRS.out && STANDS_IN) {
-  const pr = PAIRS.out, r = duel(C, S, pr), r0 = duel(C, S0, pr);
-  // the open defect, counted over every pair of this kind (the widest of each club and position): where the draws favour the
-  // better-rated player, how often the calibrated call points to the other one, and the furthest it goes
-  const all = PAIRS.outAll.map((q) => ({ q, r: duel(C, S, q) })).filter((x) => x.r.ok && x.r.pRaw > 0.5 && x.r.meanSim > 0), turned = all.filter((x) => x.r.p < 0.5), far = turned.slice().sort((a, b) => a.r.p - b.r.p)[0];
-  ok("3c the same pair with the bench in place (a substitute stands in for the man who does not play): the draws favour the better-rated player, the substitution is in the draws, and the calibrated call is never beyond a coin flip for the worse-rated one (" + sayPair(pr) + ": " + sayDuel(r) +
-    ", against " + (r0.ok ? r0.meanSim.toFixed(2) : "?") + " simulated with no bench; " + (r.ok ? C.verbal(r.p) + " for " + (r.p >= 0.5 ? pr.hi.n : pr.lo.n) : "?") + ")", prop3c(C),
-    "OPEN defect, counted and not asserted: of " + all.length + " such pairs where the draws favour the better-rated player, the calibrated call points to the other one on " + turned.length +
-    (far ? ", furthest " + sayPair(far.q) + " at " + Math.floor((1 - far.r.p) * 100) + "% for the worse-rated (" + C.verbal(far.r.p) + "; raw " + far.r.pRaw.toFixed(3) + ", simulated mean " + far.r.meanSim.toFixed(2) + ", calibrated " + far.r.mean.toFixed(2) + ")" : ""));
-  bites("3c each option handed the other's draws", () => prop3c(swapDraws()));
-  bites("3c the whole rated edge taken off on top of the shrink", () => prop3c(overShrink()));
-} else if (PAIRS.out) console.log("SKIP 3c: on this block no substitute stands in for " + PAIRS.out.lo.n + " (the saved fifteen's bench puts no one on in his place: the simulated margin with the bench is the benchless one), so the rule has nothing to pin; rule 3b ran on the same pair above");
-else if (PAIRS.pool) console.log("SKIP 3c: no club has a starter rated inside the pool with a team-mate rated outside it (outside the saved fifteen, with a fixture in GW" + next + "), so no substitute stands in for anyone; rule 3b runs on the pair inside the pool");
+// 3s: the benchless pass is the same draws. A family of one side with a bench and one with nothing behind its eleven (no
+// bench, no vice): the second side's benchless copy is itself, so its benchless scores are its own scores draw for draw; and
+// the sides' own scores are byte for byte the call without the copies. On every census pair, both orders.
+const S00 = Object.assign({}, S, { bench: [], benchGk: null, vice: null });
+const sameDraws = (Cm) => PAIRS.outAll.concat(PAIRS.poolAll).every((pr) => [[seat(S, pr, pr.hi), seat(S00, pr, pr.lo)], [seat(S00, pr, pr.hi), seat(S, pr, pr.lo)]].every((two) => {
+  const f = Cm.simFamily(E, next, two, 1000, Cm.seedFor(next, 33), { bench0: true }), g = Cm.simFamily(E, next, two, 1000, Cm.seedFor(next, 33)), j = two[0].bench.length ? 1 : 0;
+  if (!f.ok || !g.ok || !Array.isArray(f.scores0)) return false;
+  const eq = (x, y) => x.length === y.length && x.every((v, i) => v === y[i]);
+  return eq(f.scores0[j], f.scores[j]) && eq(f.scores[0], g.scores[0]) && eq(f.scores[1], g.scores[1]); }));
+ok("3s the benchless pass is drawn on the same draws: a side with nothing behind its eleven scores the same in both passes, draw for draw, and the copies change nothing the sides score (" + (PAIRS.outAll.length + PAIRS.poolAll.length) + " census pairs, both orders)", sameDraws(C));
+bites("3s the benchless copies drawn on another seed", () => sameDraws(otherSeed()));
+bites("3s the benchless copies drawn in a second engine call on the same seed (the engine deals numbers to the players it is handed)", () => sameDraws(secondCall()));
+bites("3s the benchless copies dealt before the sides", () => sameDraws(copiesFirst()));
+// 3i: every census pair of every kind, seated benchless; the rated fit is the same decision with the bench's effect left out
+const CENSUS_ALL = (() => { const seen = new Set(), out = []; [PAIRS.any, PAIRS.pool].concat(PAIRS.poolAll, PAIRS.outAll, PAIRS.anyAll).forEach((q) => { if (!q) return; const k = q.hi.id + "-" + q.lo.id; if (!seen.has(k)) { seen.add(k); out.push(q); } }); return out; })();
+const prop3i = (Cm) => CENSUS_ALL.length > 0 && CENSUS_ALL.every((pr) => { const x = duelB(Cm, S0, pr, true), y = duelB(C, S0, pr, false);
+  return x.r.ok === true && x.be === 0 && x.weeks.every((wk) => !("benchEffect" in wk)) && JSON.stringify(x.r) === JSON.stringify(y.r); });
+ok("3i invariance: on every census pair seated with no bench (" + CENSUS_ALL.length + " pairs), the bench's effect is exactly 0 and the decision is byte for byte the rated fit", prop3i(C));
+bites("3i the benchless copies drawn on another seed", () => prop3i(otherSeed()));
+// (a second engine call on the same seed is the same draws when the sides have no bench, so 3i cannot see it; 3s does)
+bites("3i the slope charged on the simulated mean (the rejected design)", () => prop3i(onSimMean()));
+// 3n: the census with the bench in place
+const censusRows = (Cm) => PAIRS.outAll.map((q) => { const x = duelB(Cm, S, q, true); return { q, x, r: x.r }; });
+const beta0h = Math.max(K.betaFloor, K.beta0 + K.betaSlope * 0);
+const census3n = (Cm) => { const rows = censusRows(Cm), bad = [];
+  rows.forEach(({ q, x, r }) => {
+    const edge = x.c + x.be, why = [];
+    if (r.ok !== true) why.push("not computed");
+    else {
+      if (Math.sign(r.mean) !== Math.sign(r.meanSim)) why.push("sign " + r.mean.toFixed(3) + " against simulated " + r.meanSim.toFixed(3));
+      if (Math.sign(edge) === Math.sign(r.meanSim) && Math.abs(r.mean) > Math.abs(r.meanSim)) why.push("further from zero (" + r.mean.toFixed(3) + " against " + r.meanSim.toFixed(3) + ")");
+      if (!(Math.abs((r.mean - r.meanSim) - (beta0h - 1) * edge) < 1e-9)) why.push("shift " + (r.mean - r.meanSim).toFixed(4) + " not (beta - 1) x " + edge.toFixed(4));
+      if (!(r.p > 1 - Cm.SCALE[0])) why.push("p " + r.p.toFixed(3) + ", beyond a coin flip for " + q.lo.n);
+    }
+    if (why.length) bad.push(sayPair(q) + ": " + why.join(", "));
+  });
+  return { rows, bad, ok: rows.length > 0 && bad.length === 0 }; };
+if (PAIRS.outAll.length) {
+  const z = census3n(C), fav = z.rows.filter((y) => y.r.ok && y.r.pRaw > 0.5 && y.r.meanSim > 0), turned = fav.filter((y) => y.r.p < 0.5);
+  const away = z.rows.filter((y) => y.r.ok && Math.abs(y.r.mean) > Math.abs(y.r.meanSim));
+  const lowest = z.rows.filter((y) => y.r.ok).sort((a, b) => a.r.p - b.r.p)[0];
+  ok("3n the census with the bench in place (" + z.rows.length + " pairs): the calibrated mean has the simulated mean's sign, no further from zero wherever the edge charged has that sign, the shift exactly (beta - 1) x the edge, and no pair beyond a coin flip for the worse-rated player", z.ok,
+    (z.bad.slice(0, 4).join("; ") || "where the draws favour the better-rated player (" + fav.length + "), the calibrated call points to the other on " + turned.length +
+      "; lowest p " + (lowest ? lowest.r.p.toFixed(3) + " (" + sayPair(lowest.q) + ")" : "?") + "; " + away.length + " pair" + (away.length === 1 ? "" : "s") + " moved away from zero, each where the edge charged has the other sign from a simulated mean near 0" +
+      (away.length ? " (" + away.map((y) => y.q.hi.n + " " + y.r.meanSim.toFixed(3) + " to " + y.r.mean.toFixed(3) + ", edge " + (y.x.c + y.x.be).toFixed(3)).join("; ") + ")" : "")));
+  bites("3n the bench's effect ignored (the code before E-244)", () => census3n(ignoresBench()).ok);
+  bites("3n each option handed the other's draws", () => census3n(swapDraws()).ok);
+} else console.log("SKIP 3n: no club has a starter rated inside the pool with a team-mate rated outside it (outside the saved fifteen, with a fixture in GW" + next + "); rule 3i runs on the pairs there are");
 
 /* ───────── 4 one more sure point ───────── */
 const prop4 = (Cm) => { const a = decide(Cm, Scap, S, GW1, 0, N, 41), b = decide(Cm, Scap, S, GW1, 1, N, 41); return a.ok && b.ok && b.p > a.p && b.mean > a.mean; };
@@ -357,13 +422,30 @@ const prop12v = (Cm) => { const r = decide(Cm, Scap, S, GW1, 0, N, 121), x = arm
   ok("12 the model variance is added once, as design section 3 writes it (" + x.V.toFixed(3) + ")", prop12v(C)); }
 bites("the edge inflated instead of shrunk", () => prop12s(mutant("src/mc_certainty.js", "shift += (beta - 1) * c;", "shift += (1 - beta) * c;")));
 bites("the model error counted twice", () => prop12v(mutant("src/mc_certainty.js", "const sig = Math.sqrt(Math.max(0, V));", "const sig = Math.sqrt(Math.max(0, 2 * V));")));
+// 12b (E-244): the same case as the stage draws it, the bench's own effect measured. When the captain does not play the vice
+// takes the armband, so the effect is not 0 here; the slope and its SE are charged on c + benchEffect, and nothing else moves
+const prop12b = (Cm) => { const x = decideB(Cm, Scap, S, GW1, 0, N, 121, true), r = x.r, a = armExpect(), h = 0, beta = Math.max(K.betaFloor, K.beta0 + K.betaSlope * h), se = K.seBeta0 + K.seBetaSlope * h;
+  const cc = a.shift / (beta - 1), edge = cc + x.be, V = a.V - (se * cc) * (se * cc) + (se * edge) * (se * edge);
+  return r.ok === true && x.be !== 0 && Math.abs((r.mean - r.meanSim) - (beta - 1) * edge) < 1e-9 && Math.abs(r.sdModel * r.sdModel - V) < 1e-9 * Math.max(1, V); };
+{ const x = decideB(C, Scap, S, GW1, 0, N, 121, true);
+  ok("12b with the bench's effect measured (" + (x.be || 0).toFixed(3) + ": the vice takes the armband when the captain does not play), the mean moves by (beta - 1) x (c + benchEffect) and the SE term is charged on the same edge", prop12b(C)); }
+bites("12b the bench's effect ignored (the code before E-244)", () => prop12b(ignoresBench()));
+bites("12b the bench's effect in the shift but not in the SE term", () => prop12b(mutant("src/mc_certainty.js", "shift += (beta - 1) * c; sbe += se * c;", "shift += (beta - 1) * c; sbe += se * (c - be);")));
 
 /* ───────── 13 shared draws and the bench boost, seen at the engine ───────── */
 const clone = (x) => JSON.parse(JSON.stringify(x));
+/* E-244: every call scores its family's sides and then each side's benchless copy (the same eleven in the same order, the same
+   captain and triple captain, no bench, no second keeper, no vice) on the same draws. The spy counts the sides as the options
+   and says whether the copies are there, exactly. */
+const idsOf = (l) => JSON.stringify((Array.isArray(l) ? l : []).map((x) => (isObj(x) ? x.id : x)));
+const isCopies = (s) => { if (!Array.isArray(s) || s.length < 2 || s.length % 2) return false; const h = s.length / 2;
+  return s.slice(h).every((x, j) => { const o = s[j]; return isObj(x) && isObj(o) && idsOf(x.xi) === idsOf(o.xi) && Array.isArray(x.bench) && x.bench.length === 0 && x.benchGk === null && x.vice === null &&
+    (x.captain ? x.captain.id : null) === (o.captain ? o.captain.id : null) && (x.tc === true) === (o.tc === true); }); };
 const spyBuild = (Cx, Cm, inputs) => {
   const calls = [];
   const R = Cx.build({ root: ROOT, n: 1000, C: Cm, inputs, MCE: { create: (d) => { const E0 = MCE.create(d);
-    return Object.assign({}, E0, { simulate: (g, s, n, seed) => { calls.push({ g, k: s.length, n, xi: s.map((x) => x.xi.length), bench: s.map((x) => (x.bench || []).length) }); return E0.simulate(g, s, n, seed); } }); } } });
+    return Object.assign({}, E0, { simulate: (g, s, n, seed) => { const h = isCopies(s), o = h ? s.slice(0, s.length / 2) : s;
+      calls.push({ g, k: o.length, n, xi: o.map((x) => x.xi.length), bench: o.map((x) => (x.bench || []).length), copies: h }); return E0.simulate(g, s, n, seed); } }); } } });
   return { R, calls };
 };
 const bbWeeksOf = (paths) => { const b = new Set(); paths.filter((q) => q && Array.isArray(q.weeks)).forEach((q) => q.weeks.forEach((w) => { if (w.chip === "bboost") b.add(w.gw); })); return [...b]; };
@@ -424,6 +506,7 @@ const rule13 = (Cx, Cm, PL) => {
   const calls = spyBuild(Cx, Cm, { PLAN: PL }).calls, fam = calls.slice(0, gws.length);
   if (!calls.length) bad.push("no engine call was made");
   if (!calls.every((c) => c.k >= 2)) bad.push("an option was scored alone, on draws of its own");
+  if (!calls.every((c) => c.copies)) bad.push("a call scores its options without each one's benchless copy after them on the same draws (E-244)");
   if (fam.map((c) => c.g).join() !== gws.join()) bad.push("the first calls are not the wildcard family, one per planned week (GW" + fam.map((c) => c.g).join() + ")");
   const anyBb = bbWeeksOf(everyPath(PL));
   calls.forEach((c, i) => c.xi.forEach((x, j) => { if (x > 11 && !(x === 15 && c.bench[j] === 0 && anyBb.indexOf(c.g) >= 0))

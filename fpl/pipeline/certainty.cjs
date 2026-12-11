@@ -23,6 +23,13 @@
    analytically, from data/certainty_cal.json; players common to both options cancel. GW20-38 exist only as solved totals
    (PRE.season), so the -season entries add them as a stated normal approximation ("normal-rest").
 
+   THE BENCH (E-244, 11 Dec 2026). The same engine call also scores every side benchless (no bench, no second keeper, no
+   vice: a starter who does not play scores 0), on the same draws; each week's difference with the bench less the
+   difference without it is the bench's own effect, added to the rated edge the slope is charged on (mc_certainty
+   modelError). Where nothing stands in it is exactly 0 and the entry is word for word what it was. Where it is not 0
+   the entry says so in its limits and carries basis.benchEffect (summed over its simulated weeks); that step is the
+   model's own and untested on the record, which holds no benches.
+
    NEAR A LINE. A chance within two Monte Carlo SEs of a word's threshold or of the edge of the record (maxTested) is
    drawn again for its two options at four times the draws, and says so; if it is still that close, it says that too.
    FLAGS. "bench-weight-0" marks an entry whose two sides differ on the bench (weight 0 in the model-error term).
@@ -74,10 +81,15 @@ function sampleLimit(F) {
   if (!w || !fin(w.from) || !fin(w.to) || !fin(w.n) || !fin(n) || !fin(nI) || !fin(nR)) return "Calibrated on one season so far (the size of the record is not in " + CAL_FILE + ").";
   return "Calibrated on one season so far: " + n + " deadlines, GW" + w.from + " to GW" + w.to + " (" + (nR > 0 ? nI + " issued, " + nR + " rebuilt from the first issued block" : "all issued") + "). Decisions share players, so the effective sample is about " + w.n + " weeks, however many origins forecast each.";
 }
+const BENCH_LIMIT = "The bench and the vice enter through the simulated substitutions only, not the model-error term.";
+/* E-244: an entry where a substitute (or the vice taking the armband) changes the difference carries this in BENCH_LIMIT's
+   place. The edge shrink is charged on the rated edge plus that part, measured in the draws; the record has no benches. */
+const benchLimit = (be) => "The bench and the vice enter through the simulated substitutions. Their part of the margin (" + (be > 0 ? "+" : "") + r3(be) +
+  " points, the draws with each bench in place against the same draws with none) is shrunk like the rated edge; that step is the model's own and untested on the record, which holds no benches. They add nothing to the model-error spread.";
 const LIMITS_REST = [
   "The model-error constants were fitted on the same weeks they were tested on; only the one-week test was out of sample.",
   "Model errors are taken as normal, and each player's persistent error as constant over the horizon, which may overstate long ranges.",
-  "The bench and the vice enter through the simulated substitutions only, not the model-error term.",
+  BENCH_LIMIT,
   "The plan is assumed followed. Injuries, rotation, doubles and blanks beyond today's flags are not seen."
 ];
 const limitsFor = (F) => [sampleLimit(F)].concat(LIMITS_REST);
@@ -151,13 +163,15 @@ function build(opts) {
      why. nForce draws that many instead (the re-run of a chance that sits on a line). */
   const runFamily = (sidesByWeek, nForce) => {
     const B = budget(); if (B.stop) return { why: "time" };
-    const n = fin(nForce) ? nForce : B.n, S = {};
+    const n = fin(nForce) ? nForce : B.n, S = {}, S0 = {};
     for (const g of Object.keys(sidesByWeek).map(Number).sort((a, b) => a - b)) {
-      const names = Object.keys(sidesByWeek[g]), r = C.simFamily(E, g, names.map((k) => sidesByWeek[g][k]), n, C.seedFor(g, base));
+      // E-244: the same call scores every side benchless too (same scorelines, same minutes), for the bench's own effect
+      const names = Object.keys(sidesByWeek[g]), r = C.simFamily(E, g, names.map((k) => sidesByWeek[g][k]), n, C.seedFor(g, base), { bench0: true });
       if (!r.ok) return { why: r.why };
-      S[g] = {}; names.forEach((k, i) => { S[g][k] = r.scores[i]; });
+      if (!Array.isArray(r.scores0)) return { why: "the engine returned no benchless draws" };
+      S[g] = {}; S0[g] = {}; names.forEach((k, i) => { S[g][k] = r.scores[i]; S0[g][k] = r.scores0[i]; });
     }
-    return { n, S, sides: sidesByWeek };
+    return { n, S, S0, sides: sidesByWeek };
   };
   /* The bench and the second keeper carry weight 0 in the model-error term. When the two sides' benches differ, or a
      player starts for one side and sits on the other's bench, that weight-0 part is not the same on both sides. */
@@ -175,17 +189,19 @@ function build(opts) {
       if (fam.why) return fail(id, meta.game, meta.kind, meta.a, meta.b, fam.why, gws);
       let bw0 = false;
       const once = (F) => {
-        const n = F.n, D = new Float64Array(n), weeks = []; let sure = 0, epDiff = 0; const diff = new Set();
+        const n = F.n, D = new Float64Array(n), weeks = []; let sure = 0, epDiff = 0, bench = 0; const diff = new Set();
         for (const g of gws) {
           const A = sideOf(g, "a"), B = sideOf(g, "b"), SA = F.S[g][meta.ka], SB = F.S[g][meta.kb];
           for (let i = 0; i < n; i++) D[i] += SA[i] - SB[i];
           const ds = descr(g, A, B); weeks.push(ds.d); epDiff += ds.epd; Object.keys(ds.w).forEach((k) => { if (ds.d.nf[k] > 0) diff.add(k); });
+          // E-244: the bench's own effect on this week's difference (exactly 0 where nothing stands in on either side)
+          const be = C.benchEffectOf(SA, SB, F.S0[g][meta.ka], F.S0[g][meta.kb]); if (be !== 0) { ds.d.benchEffect = be; bench += be; }
           sure += sureOf(g, "a") - sureOf(g, "b");
           if (benchDiffers(A, B)) bw0 = true;
         }
         const spec = Object.assign({ D, sure, weeks, cal: K, epDiff, nWeeks: gws.length, shrink: meta.shrink }, extra && extra.spec ? extra.spec(D, sure, weeks, epDiff) : {});
         const fn = extra && extra.compareTotals ? C.compareTotals : C.compare;
-        return { n, diff, spec, fn, r: fn(spec) };
+        return { n, diff, spec, fn, r: fn(spec), bench };
       };
       let run = once(fam);
       if (!run.r.ok) return fail(id, meta.game, meta.kind, meta.a, meta.b, run.r.why, gws);
@@ -198,7 +214,9 @@ function build(opts) {
       }
       const r = run.r, n = run.n, diff = run.diff;
       const approx = r.approx.slice(); (meta.approx || []).concat(bw0 ? ["bench-weight-0"] : []).forEach((x) => { if (approx.indexOf(x) < 0) approx.push(x); });
-      const limits = LIM.concat(meta.limits || []);
+      // E-244: where the bench (or the vice) has a part in the difference, the general sentence on the bench gives way to one
+      // that says what is done with that part; where it has none, the entry is word for word what it was before
+      const limits = (run.bench !== 0 ? LIM.map((x) => (x === BENCH_LIMIT ? benchLimit(run.bench) : x)) : LIM).concat(meta.limits || []);
       const hs = gws.map((g) => g - next);
       // the edge shrink this decision takes, named with its class and its figure one week ahead of its first week; its SE is
       // the one modelError uses (the class's seLine at that horizon where the constants carry it, else the straight line)
@@ -223,7 +241,7 @@ function build(opts) {
       E_[id] = { ok: true, game: meta.game, kind: meta.kind, a: meta.a, b: meta.b, favours: r.favours, p: r6(r.p), pRaw: r6(r.pRaw), word: r.word, beyondRecord: r.beyondRecord,
         mean: r3(r.mean), meanSim: r3(r.meanSim), meanEp: r.meanEp === null ? null : r3(r.meanEp), p10: r3(r.p10), p50: r3(r.p50), p90: r3(r.p90),
         sd: r3(r.sd), sdSim: r3(r.sdSim), sdModel: r3(r.sdModel), mcSe: r6(r.mcSe),
-        basis: Object.assign({ n, weeks: allW, seed: base, differing: diff.size, approx, limits, shrink }, meta.basis || {}, alt ? { alt: alt.alt } : {}) };
+        basis: Object.assign({ n, weeks: allW, seed: base, differing: diff.size, approx, limits, shrink }, run.bench !== 0 ? { benchEffect: r3(run.bench) } : {}, meta.basis || {}, alt ? { alt: alt.alt } : {}) };
       return E_[id];
     } catch (e) { return fail(id, meta.game, meta.kind, meta.a, meta.b, "failed: " + String(e && e.message || e), gws); }
   };
