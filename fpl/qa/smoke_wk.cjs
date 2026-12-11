@@ -730,7 +730,7 @@ async function main() {
   }
 
   // ---- 25b · the written Draft lines speak to the waiver phase the live API is in (CLAUDE.md N2; 16 Oct 2026). Before
-  // the run every line is a claim with its waiver-run odds and stress-test label; once `game.waivers_processed` is true
+  // the run every line is a claim with its stress-test label (and, since FIX-11DEC, without the model's land odds); once `game.waivers_processed` is true
   // the run has happened, so each line says "sign now" for a player the league feed has as status a and "locked until the
   // next waiver run" for one it has as status l, and none still quotes a run that is over.
   // 21 Nov 2026 (E-203): after the run `claims` holds only free agents to sign now (status a, never a backup, a first
@@ -749,6 +749,9 @@ async function main() {
           if (/simulated waiver runs|stress test:/.test(w)) bad.push(c.in + " still quotes the settled run");
           if (!/sign now/.test(w) || /backup|first choice|locked/.test(w) || s !== "a") bad.push(c.in + " (status " + s + ") reads: " + w.slice(0, 90));
         } else if (!/stress test:/.test(w) || /sign now/.test(w)) bad.push(c.in + " is not written as a claim: " + w.slice(0, 90));
+        // FIX-11DEC (11 Dec 2026): the app prints this line, so the model's own land odds are not written into it (N5, E-233; one
+        // read "lands in 100% of 2000 simulated waiver runs"). The chance to quote is the Lands column, the record of lodged claims.
+        else if (/simulated waiver runs|lands in \d+\s?%/.test(w)) bad.push(c.in + " quotes the model's own land odds: " + w.slice(0, 140));
       });
       if (settled) {
         if (nr === undefined) bad.push("no next_run after the waiver run");
@@ -764,6 +767,11 @@ async function main() {
     assert("draft-lines-match-the-waiver-phase",
       (settled || claims.length >= 1) && !bad.length,
       claims.length + " lines" + (settled ? " to sign now and " + (nextRun && nextRun.claims ? nextRun.claims.length : 0) + " for the next run" : "") + ", waivers " + (settled ? "settled" : "not yet run") + ": " + claims.map((c) => c.in + " " + (st[c.in] || "?")).join(", ") + (bad.length ? " — " + bad.join("; ") : ""));
+    if (claims.length) {
+      // mutation (FIX-11DEC), in either phase: the first line with the model's land odds written back into it must fail the rules
+      const clO = claims.map((c, i) => i ? c : Object.assign({}, c, { why: String(c.why).replace(/, (stress test:|sign now)/, ", lands in 100% of 2000 simulated waiver runs, $1") }));
+      assert("FIX-11DEC-mutation-a-line-quoting-the-model's-own-land-odds-goes-red", clO[0].why !== claims[0].why && rules(clO, nextRun, st).length > 0, rules(clO, nextRun, st).slice(0, 1).join("") || "the odds could not be planted in: " + String(claims[0].why).slice(0, 90));
+    }
     if (settled && claims.length) {
       // mutations: a sign-now player the league has locked, and a sign-now line written as a backup, must each fail the rules
       const stM = Object.assign({}, st); stM[claims[0].in] = "l";

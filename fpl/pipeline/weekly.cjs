@@ -200,7 +200,10 @@ const claims = settled ? LN.now.map((c) => ({
   why: nm(c.add) + " for " + nm(c.drop) + " (" + POS[P[c.add].p] + "), " + (c.kind === "backup" ? (c.of ? "backup for " + nm(c.of) : "backup (another drop)") : "first choice") +
     (WK ? ": " + sg1(c.gainWeek) + " Draft expected points in GW" + next + ", " + sg1(c.gain) + " to GW" + dEnd + (c.gain < 0 ? " (costs later: kept for GW" + next + " points first)" : "")
       : ": +" + f1(c.gain) + " Draft expected points to GW" + dEnd) +
-    (sheet.land && sheet.land[c.add] !== undefined ? ", lands in " + Math.round(100 * sheet.land[c.add]) + "% of " + sheet.runs + " simulated waiver runs" : "") + ", stress test: " + tag(c)
+    // FIX-11DEC (11 Dec 2026): the model's own land odds are not written here. The app prints this line, and one read "lands in
+    // 100% of 2000 simulated waiver runs"; E-233 and N5 keep the model's odds, and any 0% or 100%, out of what the manager reads.
+    // The chance to quote is the app's Lands column, the record of lodged claims.
+    ", stress test: " + tag(c)
 }));
 const nextClaims = NR ? NR.claims.map((c) => ({
   out: code(c.drop), in: code(c.add),
@@ -333,8 +336,9 @@ if (settled) {
   if (WK) {
     L("    // buildDraftSheet (src/mc_analysis.js) before the waiver run, the same call data/pre.json makes. Week-first (E-225, the manager's");
     L("    // rule of 30 Nov 2026, \"GW" + next + " points above all\"): the first choices are the swaps that raise GW" + next + "'s best eleven most, the");
-    L("    // points to GW" + dEnd + " only breaking ties; backups are added while they raise the expected GW" + next + " points over " + sheet.runs + " simulated");
-    L("    // waiver runs (each rival as active as the league's log shows). Lodge in exactly this order.");
+    L("    // points to GW" + dEnd + " only breaking ties; a backup is tried at every place behind its first choice and kept where it raises the");
+    L("    // expected GW" + next + " points over " + sheet.runs + " simulated waiver runs (each rival as active as the league's log shows); between lists");
+    L("    // level on GW" + next + " the points to GW" + dEnd + " decide, and no list that lowers GW" + next + " is taken. Lodge in exactly this order.");
     L("    // GW" + next + " expected " + f2(sheet.weekExpected) + " with these claims (" + f2(sheet.weekNow) + " as is, " + f2(sheet.weekIfAll) + " if every first choice lands).");
     if (sheet.orderings) L("    // Mean GW" + next + " points by list: " + sheet.orderings.map((o) => o.name + " " + f2(o.mean)).join("; ") + ".");
   } else {

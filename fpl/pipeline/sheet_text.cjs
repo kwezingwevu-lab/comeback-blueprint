@@ -14,7 +14,9 @@
  * first choices above it leave, a backup on the roster as it is (src/mc_analysis.js weekFirstClaims), and the text says so.
  * After the run: the sign-now lines and the claims for the next run, each on the roster the lines above leave, with its
  * gain in the gameweek it first counts, its gain from that gameweek to the re-draft and, where the block carries it and the
- * FPL month ends before the re-draft, its gain to the month's last gameweek.
+ * FPL month ends before the re-draft, its gain to the month's last gameweek. A line that loses Draft points to the re-draft
+ * (its horizon figure is negative) ends with the words "costs later", the mark the app's sheet and data/weekly.js carry
+ * (FIX-11DEC, 11 Dec 2026: the text printed the negative figure and never the words).
  *
  * WHAT IT DOES NOT PRINT. How likely a claim is to land. The model's own land odds have shown no skill and may read 0% or
  * 100%; the figure to quote is the app's Lands column, the record of lodged claims (N5, E-229), and the text points there.
@@ -55,9 +57,9 @@ function sheetText(PRE, MC, ENG) {
     };
     const push = (part, list, gw) => list.forEach((l, i) => {
       if (!isO(l) || !fin(l.add) || !fin(l.drop)) return;
-      const f = figs(l, gw), backup = l.kind === "backup";
-      const text = (i + 1) + ". " + nm(l.add) + " for " + nm(l.drop) + (backup ? " (backup" + (fin(l.of) ? " for " + nm(l.of) : "") + ")" : "") + f.map((x) => " · " + x.label + " " + sg(x.value)).join("");
-      rows.push({ part, n: i + 1, add: l.add, drop: l.drop, kind: typeof l.kind === "string" ? l.kind : null, gw, figures: f, text }); lines.push("  " + text);
+      const f = figs(l, gw), backup = l.kind === "backup", later = fin(l.gain) && l.gain < 0;   // the app's own rule for the mark: the horizon figure is negative
+      const text = (i + 1) + ". " + nm(l.add) + " for " + nm(l.drop) + (backup ? " (backup" + (fin(l.of) ? " for " + nm(l.of) : "") + ")" : "") + f.map((x) => " · " + x.label + " " + sg(x.value)).join("") + (later ? " · costs later" : "");
+      rows.push({ part, n: i + 1, add: l.add, drop: l.drop, kind: typeof l.kind === "string" ? l.kind : null, gw, figures: f, costsLater: later, text }); lines.push("  " + text);
     });
     lines.push("Draft sheet for GW" + g + ". Draft expected points; never a Classic figure and never added to one.");
     if (C.phase === "free") {
