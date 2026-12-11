@@ -6382,7 +6382,12 @@ console.log("--- E-229 · calibrated chances lead; drawn figures are named ---")
     const recV = V(recMc([{ gw: 14, scored: false, hoursBefore: 0.05 }, { gw: 15, scored: false, hoursBefore: 169.32 }, { gw: 16, scored: false, hoursBefore: 7.4 }]), "classic");
     const notLevel = SOLIO_FIX.LP.decisions.concat(SOLIO_FIX.LF.decisions).filter(function (d) { return d.outcome === "not-level"; })[0] || SOLIO_FIX.notLevel;
     const nlText = notLevel ? F("solioDecText")(notLevel, { nm: nm, level: 1, minGap: 0.2, cutoff: 4.36, gw: g0 }) : "Not level with " ;
-    const flagged = Object.assign({}, MCP.E.P), fakeId = Object.keys(S.players).map(Number).filter(function (id) { return MCP.E.P[id] && (MCP.E.P[id].ds === "a" || MCP.E.P[id].ds === "l"); })[0];
+    /* 11 Dec 2026 (E-242's rule): the planted flag goes on a player the free-agent line actually lists, read from the unflagged
+       view, not on the first unowned id in the feed: on the post-waiver block that one is outside the line's top five, so the
+       rule had nothing to see. */
+    const faNames = (V(MCP_SOLIO, "draft").faText || "").replace(/^[^:]*:\s*/, "").split(/,\s*/).map(function (x) { return x.replace(/\s+\d.*$/, "").trim(); });
+    const unownedIds = Object.keys(S.players).map(Number).filter(function (id) { return MCP.E.P[id] && (MCP.E.P[id].ds === "a" || MCP.E.P[id].ds === "l"); });
+    const flagged = Object.assign({}, MCP.E.P), fakeId = unownedIds.filter(function (id) { return faNames.indexOf(MCP.E.P[id].n) >= 0; })[0] || unownedIds[0];
     const Pfl = {}; Object.keys(MCP.E.P).forEach(function (k) { Pfl[k] = MCP.E.P[k]; }); if (fakeId) Pfl[fakeId] = Object.assign({}, MCP.E.P[fakeId], { st: "d", cop: 75 });
     const vfl = V(Object.assign({}, MCP_SOLIO, { E: Object.assign({}, MCP.E, { P: Pfl }) }), "draft");
     const sol12 = function (rv, nl, fl) { const r = rv.record.join(" ");

@@ -11789,7 +11789,7 @@ function draftTabView(mc, now, overrides) {
       const held = Array.isArray(C.held) ? C.held.filter(function (h) { return isO(h) && pl(h.add) && pl(h.drop); }) : [];
       view.claims.held = held.length ? "Held back because flagged: " + held.map(function (h) {
         return name(h.add) + " for " + name(h.drop) + (txt(h.status) ? ", status " + h.status : "") + (fin(h.chance) ? " at " + Math.round(h.chance) + "%" : "");
-      }).join("; ") + ". Re-check once the team news is in before lodging." : "";
+      }).join("; ") + ". Re-check the team news before lodging." : "";
       view.claims.orderings = (Array.isArray(C.orderings) ? C.orderings : []).filter(function (o) { return isO(o) && txt(o.name) && fin(o.mean); })
         .slice().sort(function (a, b) { return b.mean - a.mean; })
         .map(function (o, i) { return { key: "or" + i, name: o.name, mean: f1(o.mean), range: fin(o.p10) && fin(o.p90) ? (WF ? f1(o.p10) + " to " + f1(o.p90) : f0(o.p10) + " to " + f0(o.p90)) : "—", kept: o.name === kept || (WF && /lodged/.test(o.name)) }; });

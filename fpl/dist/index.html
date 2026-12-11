@@ -38381,7 +38381,7 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
         }) : [];
         view.claims.held = held.length ? "Held back because flagged: " + held.map(function(h) {
           return name(h.add) + " for " + name(h.drop) + (txt(h.status) ? ", status " + h.status : "") + (fin(h.chance) ? " at " + Math.round(h.chance) + "%" : "");
-        }).join("; ") + ". Re-check once the team news is in before lodging." : "", view.claims.orderings = (Array.isArray(C.orderings) ? C.orderings : []).filter(function(o) {
+        }).join("; ") + ". Re-check the team news before lodging." : "", view.claims.orderings = (Array.isArray(C.orderings) ? C.orderings : []).filter(function(o) {
           return isO(o) && txt(o.name) && fin(o.mean);
         }).slice().sort(function(a, b) {
           return b.mean - a.mean;
