@@ -530,7 +530,22 @@ assert("review-every-section-open-renders-clean", VA.ok && residues(vaHtml).leng
 (function () {
   const want = F("mcLedgerOf")(E, MC);
   const log = (MC.classic && MC.classic.transfersLog) || [];
-  const rows = testidEls(vHtml, "rw-ledger");
+  /* 11 Dec 2026 (E-238) restated, not loosened. The ledger grows by a row with every transfer, and with it the tab's first
+     paint went over its 500-word gate (509). The app now shows the latest five rows at first paint and keeps the earlier ones
+     behind one reveal, so "every transfer has its row" is read with that reveal open (H2: open before asserting on contents),
+     and a second rule holds first paint to the latest five, the reveal naming how many it holds. */
+  const rows = testidEls(vaHtml, "rw-ledger"), firstRows = testidEls(vHtml, "rw-ledger");
+  const FIRST = 5, key = function (x) { return x.attrs["data-in"] + ">" + x.attrs["data-out"]; };
+  const older = Math.max(0, want.length - FIRST), revTag = (/<button class="reveal" data-testid="rev-rw-ledger-old"[^>]*>[\s\S]*?<\/button>/.exec(vHtml) || [""])[0];
+  const firstRule = function (fr, tag) {
+    return fr.length === Math.min(FIRST, want.length) && fr.every(function (x, i) { const w = want[older + i]; return !!w && key(x) === w.inId + ">" + w.outId; }) &&
+      (older === 0 ? tag === "" : /aria-expanded="false"/.test(tag) && textOf(tag).indexOf(older + (older === 1 ? " earlier transfer" : " earlier transfers")) >= 0); };
+  assert("review-first-paint-shows-the-latest-five-ledger-rows-and-one-closed-reveal-names-how-many-came-before", firstRule(firstRows, revTag),
+    firstRows.length + " rows at first paint of " + want.length + "; reveal «" + textOf(revTag) + "»");
+  // mutations: the whole ledger at first paint (the state before the fix), the five oldest in place of the five latest, a reveal with another count
+  assert("review-mutation-the-whole-ledger-at-first-paint-the-oldest-five-and-a-miscounted-reveal-are-each-caught",
+    want.length <= FIRST ? firstRule(firstRows, revTag) : !firstRule(rows, revTag) && !firstRule(rows.slice(0, FIRST), revTag) && !firstRule(firstRows, revTag.replace(String(older) + " earlier", String(older + 1) + " earlier")),
+    want.length <= FIRST ? "skipped: the ledger holds " + want.length + " rows, no more than first paint shows, so there is nothing to keep back" : "each caught");
   const P = E.P;
   const bad = log.filter(function (t) {
     let pi = 0, po = 0;

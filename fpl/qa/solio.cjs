@@ -6,9 +6,36 @@
    fed to the same rule. No network: the committed GW14 fixture and an injected fetch. It writes only under a temporary root it
    creates and removes.
 
-     node qa/solio.cjs */
+   TWO KINDS OF CHECK, AND WHICH DATA EACH READS (11 Dec 2026: the first Free Hit plan had no Konsa and no Rogers, so every rule
+   case that named them on the live plan threw or stopped biting; E-064's class, a fixture taken from a live source).
+
+   A. RULE CASES run on the FROZEN GW14 state, qa/fixtures/solio/gw14/ (the tree at cecce58: GW14 block, Bench Boost in hand, a
+      copy that is not usable; MANIFEST.json gives each file's commit and sha1, SO0 holds them to it). MC, PLAN, STATE and PRE
+      below are these files. A case may name a player or assume a lineup shape only here. Nothing reads git history.
+        SO0 the fixture itself · SO1b · SO3a SO3b · SO4 SO4b · SO5 · SO6a–SO6i · SO7 · SO8 SO8b · SO9 SO9c · SO10 SO10b · SO11b ·
+        SO12 · SO13 SO13b SO13c · SO14 SO14b · SO16c (frozen half) · SO17 (decisions) · SO21 · SO22 ·
+        SO23f SO24f SO25f SO26f SO27f (the live-state rules below, held on the frozen state and on planted cases so that each
+        mutation bites whatever this week's data are; SO28 holds that none was skipped on every view)
+      On inputs built in the test, on the fixture snapshot gw14_snapshot.json, or on source text alone: SO1a SO1c · SO2 · SO11 ·
+        SO15 · SO16a SO16d · SO20.
+
+   B. LIVE AGREEMENT CHECKS run on the COMMITTED tree (data/, state/; the names start with L: LMC, LPLAN, LSTATE, LPRE). Their
+      point is that today's committed files agree with one another, so each is stated as what must hold in every state, with the
+      state named in its detail, and a mutation is asserted only where its rule applies (a named SKIP says why not).
+        SO9b the record keeps its GW14 seed · SO16b data/weekly.js against PRE.solio · SO16c (live half) the app's lineup
+        functions against the pipeline's on today's plan · SO16e, SO19 the copy against the block's hash (the fold guard) ·
+        SO17 (the record's shape and PRE.solio's games) · SO18 copy safety ·
+        SO23 PRE.solio's tie-breaks obey the rules, recomputed here from the block, the plan and the copy (usable: every decision
+             against the level and the minimum gap, every final from its decisions; not usable: the reason, and nothing decided) ·
+        SO24 the counts (takenBy, taken) match the lineups · SO25 every record week is scored exactly when its gameweek is finished
+             and baked, and a scored week recomputes from its own rows (Spearman with average ranks, MAE, bias) · SO26 the record's
+             entry for the copy's gameweek holds the copy in data/solio.json, and ours from the block · SO27 PRE.solio is fold() of
+             the committed files.
+
+     node qa/solio.cjs
+     SHOW_RED=1 node qa/solio.cjs      also prints one "RED <check> · <mutation> — <what the rule gave>" line per mutation (never a line that starts with FAIL) */
 "use strict";
-const fs = require("fs"), path = require("path"), os = require("os"), cp = require("child_process");
+const fs = require("fs"), path = require("path"), os = require("os");
 const Module = require("module");
 const ROOT = path.join(__dirname, "..");
 const SOL = require(path.join(ROOT, "pipeline", "solio.cjs"));
@@ -28,16 +55,26 @@ function loadMutant(file, pairs) {
 }
 const SOLF = path.join(ROOT, "pipeline", "solio.cjs");
 const mutantSO = (a, r) => loadMutant(SOLF, r === undefined ? a : [a, r]);
+const SHOW_RED = process.env.SHOW_RED === "1";
+const red = (name, label, gave, view) => { if (!SHOW_RED) return; const w = String(name).split(" "); console.log("RED " + w[0] + (w[1] === "[live]" ? " [live]" : "") + (view ? " (" + view + ")" : "") + " · " + label + " — " + gave); };
 /* a rule passes on the real module and fails on every mutant */
 function bites(name, rule, mutants, detail) {
   let real; try { real = rule(SOL); } catch (e) { real = "threw " + e.message; }
-  const res = mutants.map(([label, mk]) => { let M, v; try { M = mk(); } catch (e) { return label + ": ANCHOR " + e.message; } try { v = rule(M); } catch (e) { v = "threw " + e.message; } return v === true ? label + ": NOT CAUGHT" : null; }).filter(Boolean);
+  const res = mutants.map(([label, mk]) => { let M, v; try { M = mk(); } catch (e) { return label + ": ANCHOR " + e.message; } try { v = rule(M); } catch (e) { v = "threw " + e.message; } if (v !== true) red(name, label, "the rule gave " + v); return v === true ? label + ": NOT CAUGHT" : null; }).filter(Boolean);
   ok(name, real === true && res.length === 0, (real === true ? "" : "real: " + real + " · ") + (res.length ? res.join(" · ") : mutants.length + " mutation(s) caught") + (detail ? " · " + detail : ""));
 }
 
-const MC = rd("data/mc_data.json"), PLAN = rd("data/plan.json"), STATE = rd("state/kwezi.json"), PRE = rd("data/pre.json");
+/* A. the frozen GW14 state (the rule cases). MC, PLAN, STATE and PRE are the fixture's, never the live tree's. */
+const G14 = path.join(ROOT, "qa", "fixtures", "solio", "gw14");
+const g14Text = (f) => fs.readFileSync(path.join(G14, f), "utf8"), g14 = (f) => JSON.parse(g14Text(f));
+const MC = g14("mc_data.json"), PLAN = g14("plan.json"), STATE = g14("kwezi.json"), PRE = g14("pre.json");
+const G14SOL = g14("solio.json"), G14REC = g14("solio_record.json"), G14CAL = g14("certainty_cal.json");
+/* B. the committed tree (the live agreement checks) */
+const LMC = rd("data/mc_data.json"), LPLAN = rd("data/plan.json"), LSTATE = rd("state/kwezi.json"), LPRE = rd("data/pre.json");
 const FIXF = path.join(ROOT, "qa", "fixtures", "solio", "gw14_snapshot.json"), FIX = JSON.parse(fs.readFileSync(FIXF, "utf8"));
-const ME = SOL.freshME(MC), P = ME.P, HASH = require(path.join(ROOT, "pipeline", "export.js")).buildInput(MC, ME).hash;
+const hashOf = (mc, me) => require(path.join(ROOT, "pipeline", "export.js")).buildInput(mc, me).hash;
+const ME = SOL.freshME(MC), P = ME.P, HASH = hashOf(MC, ME);
+const LME = SOL.freshME(LMC), LHASH = hashOf(LMC, LME);
 const nm = (id) => (P[id] ? P[id].n : "#" + id);
 const LUS = SOL.lineupsToDecide(MC, PLAN, STATE, PRE.claims);
 const LP = LUS.find((l) => l.game === "classic" && l.source === "plan"), LA = LUS.find((l) => l.game === "classic" && l.source === "asis"), LF = LUS.find((l) => l.game === "draft" && l.source === "field");
@@ -45,6 +82,7 @@ const ep = (id, g) => Number(ME.ep(P[id], g || MC.gw.next));
 const view = (s, extra) => Object.assign({ s, cutoff: 4.358, boundOk: true, unknownKeys: [], P }, extra || {});
 const idOf = (n, pool) => (pool || []).find((id) => P[id] && P[id].n === n);
 const att = (L) => L.base.xi.filter((id) => P[id].st === "a" && (P[id].p === 3 || P[id].p === 4)).sort((a, b) => ep(b) - ep(a));
+let REMATCH = null;   // the planted re-match run (made in the async part, read by SO26f)
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), "solio-qa-"));
 process.on("exit", () => { try { fs.rmSync(TMP, { recursive: true, force: true }); } catch (e) { /* gone */ } });
 function tmpRoot(name, files) {
@@ -52,7 +90,29 @@ function tmpRoot(name, files) {
   Object.keys(files).forEach((k) => fs.writeFileSync(path.join(r, k), typeof files[k] === "string" ? files[k] : JSON.stringify(files[k])));
   return r;
 }
-const MCTXT = fs.readFileSync(path.join(ROOT, "data", "mc_data.json"), "utf8"), PRETXT = fs.readFileSync(path.join(ROOT, "data", "pre.json"), "utf8");
+const MCTXT = g14Text("mc_data.json"), PRETXT = g14Text("pre.json");
+const sha1 = (s) => require("crypto").createHash("sha1").update(s).digest("hex");
+const stateOf = (mc, pre) => "GW" + (mc && mc.gw ? mc.gw.next : "?") + " block of " + String(mc && mc.asOf).slice(0, 16) + "Z, second view " +
+  (pre && pre.solio && pre.solio.tieBreaks && pre.solio.tieBreaks.usable === true ? "usable" : "not usable (" + (pre && pre.solio && pre.solio.tieBreaks ? pre.solio.tieBreaks.why : "none") + ")");
+
+/* ═════════ SO0 the frozen fixture is the manifest's, and holds what the rule cases name ═════════ */
+{
+  const MAN = g14("MANIFEST.json"), names = Object.keys(MAN.files).sort();
+  const onDisk = fs.readdirSync(G14).filter((f) => f !== "MANIFEST.json").sort();
+  const drift = (read) => names.filter((f) => { const t = read(f); return sha1(t) !== MAN.files[f].sha1 || Buffer.byteLength(t) !== MAN.files[f].bytes; });
+  ok("SO0a every file of the frozen GW14 state is byte for byte the manifest's (sha1 and size, with the commit it came from), and the directory holds nothing else; mutation: one changed byte is caught",
+    /^[0-9a-f]{40}$/.test(MAN.commit) && names.join() === onDisk.join() && drift(g14Text).length === 0 && drift((f) => (f === "plan.json" ? g14Text(f).replace("{", "{ ") : g14Text(f))).join() === "plan.json",
+    names.length + " files of " + MAN.commit.slice(0, 7) + (drift(g14Text).length ? " · differs: " + drift(g14Text).join(", ") : ""));
+  /* what the rule cases below take for granted, said once and checked, so a case never throws on a missing name (frozen-ok: facts of the fixture) */
+  const w0 = PLAN.plan.weeks[0], has = (n, pool) => (pool || []).some((id) => P[id] && P[id].n === n);
+  const facts = { "the block's next gameweek is 14": MC.gw.next === 14, "the plan is solved on the block": PLAN.hash === HASH && PRE.hash === HASH, "the plan's first week is GW14": w0.gw === 14,
+    "the three lineups the cases use are built (the plan's, the as-is Classic, the Draft field)": !!(LP && LA && LF),
+    "Konsa and Hill start in the plan's printed eleven": !!LP && has("Konsa", LP.base.xi) && has("Hill", LP.base.xi), "Rogers and Gomez are on its bench": !!LP && has("Rogers", LP.base.bench) && has("Gomez", LP.base.bench),
+    "Haaland, Muharemović and B.Fernandes are in the block": ["Haaland", "Muharemović", "B.Fernandes"].every((n) => MC.players.some((p) => p.n === n)),
+    "the committed second view is not usable": PRE.solio.tieBreaks.usable === false && PRE.solio.tieBreaks.why === "other-gw", "GW14 is not finished": MC.gw.events.find((e) => e.id === 14).fin !== true };
+  const missing = Object.keys(facts).filter((k) => !facts[k]);
+  ok("SO0b the frozen state holds what the rule cases name (GW14 next, the plan's first week with Konsa and Hill starting and Rogers and Gomez on the bench, a second view that is not usable, GW14 unfinished)", missing.length === 0, missing.join("; "));
+}
 
 /* ═════════ SO1 the parser is total on junk; every exported function is total ═════════ */
 {
@@ -91,13 +151,12 @@ const MCTXT = fs.readFileSync(path.join(ROOT, "data", "mc_data.json"), "utf8"), 
 /* ═════════ SO3 matching by exact name, club and position, never guessed ═════════ */
 {
   const q = SOL.parseFeed(FIX);
-  let blk = null; try { blk = JSON.parse(cp.execSync("git show 5bf4419:fpl/data/mc_data.json", { cwd: ROOT, maxBuffer: 1 << 26, stdio: ["ignore", "pipe", "ignore"] }).toString()); } catch (e) { blk = null; }
   const sound = (S, mcx, rows) => { const m = S.mapRows(rows, mcx), byId = {}; mcx.players.forEach((p) => { byId[p.id] = p; });
     const ids = m.players.map((x) => x.id); const uniq = new Set(ids).size === ids.length;
     const same = m.players.every((x) => byId[x.id] && byId[x.id].n.normalize("NFC") === x.name.normalize("NFC") && byId[x.id].t === x.team && byId[x.id].p === SOL.POS[x.pos]);
     return { m, ok: uniq && same && m.counts.matched + m.counts.unmatched + m.counts.ambiguous === rows.length }; };
-  if (blk) { const r = sound(SOL, blk, q.rows); ok("SO3a on the block at 5bf4419 every matched id has the same name, club and position, ids are unique and the counts add up", r.ok && r.m.counts.matched === 60, JSON.stringify(r.m.counts)); }
-  else skip("SO3a (the block at 5bf4419)", "NOT RUN: this checkout has no history holding 5bf4419");
+  /* the frozen block is byte-equal to the one at 5bf4419 this check used to read from history (a shallow clone skipped it) */
+  { const r = sound(SOL, MC, q.rows); ok("SO3a on the frozen GW14 block every matched id has the same name, club and position, ids are unique and the counts add up (60 of 60)", r.ok && r.m.counts.matched === 60, JSON.stringify(r.m.counts)); }
   const hal = MC.players.find((p) => p.n === "Haaland"), mu = MC.players.find((p) => p.n === "Muharemović");
   const planted = clone(MC); planted.players.push(Object.assign(clone(hal), { id: 99991 }));
   const rows = [{ name: "Haaland", team: "MCI", pos: "FWD", s: 6, lists: "P", price: 150 }, { name: "Nobody", team: "MCI", pos: "FWD", s: 5, lists: "P", price: 50 },
@@ -258,7 +317,7 @@ const MCTXT = fs.readFileSync(path.join(ROOT, "data", "mc_data.json"), "utf8"), 
       [["jitter keeps only the last pair", () => mutantSO("const meds = d.length ? J0.concat([r3(med(d))])", "const meds = d.length ? [r3(med(d))]")]]);
   }
   const R = rd("data/solio_record.json"), w14 = R.weeks.find((x) => x.gw === 14);
-  ok("SO9b the committed record's GW14 entry is the fixture's copy with our figures from the 00:13Z block before the deadline (the seed, not a live reading)",
+  ok("SO9b [live] the committed record still holds its GW14 seed: the fixture's copy with our figures from the 00:13Z block before the deadline (weeks are never deleted or rewritten)",
     !!w14 && w14.solio.generatedAt === "2026-12-05T10:57:15.494Z" && w14.ours && w14.ours.hash === "74400ffa6672125b" && w14.ours.asOf === "2026-12-05T00:13:16.528Z" && w14.published.frozen === true,
     w14 ? w14.solio.generatedAt + " · ours " + (w14.ours && w14.ours.hash) : "no GW14 entry");
 }
@@ -425,6 +484,18 @@ const MCTXT = fs.readFileSync(path.join(ROOT, "data", "mc_data.json"), "utf8"), 
     const real = await rule(SOL); let m; try { m = await rule(mutantSO('return FEED_URL + "?t=" + ', 'return FEED_URL + "" + 0 * ')); } catch (e) { m = "threw"; }
     ok("SO15 the request carries the cache-busting query ?t=<floor(now/1000)>; mutation: the plain address is caught", real === true && m !== true);
   }
+  {
+    /* for SO26f in rest(): the frozen tree's GW15 copy read again, same figures, on a block where one listed player has changed club */
+    const r = tmpRoot("rematch", { "data/pre.json": PRETXT, "data/solio.json": g14Text("solio.json"), "data/solio_record.json": g14Text("solio_record.json") });
+    const gone = G14SOL.players[0], MCm = clone(MC); MCm.players.find((p) => p.id === gone.id).t = MCm.players.find((p) => p.t !== gone.team).t;
+    fs.writeFileSync(path.join(r, "data", "mc_data.json"), JSON.stringify(MCm));
+    const feed = path.join(r, "feed.json"), Lk = Object.keys(SOL.LISTS), F = { generatedAt: "2026-12-05T12:30:00.000Z", gameweek: G14SOL.gameweek, deadlineIso: G14SOL.deadlineIso };
+    Lk.forEach((L) => { F[L] = G14SOL.rows.filter((x) => x.lists.indexOf(SOL.LISTS[L]) >= 0).map((x) => ({ name: x.name, team: x.team, position: x.pos, price: x.price, prPoints: x.s })); });
+    SOL.TEAM_LISTS.forEach((L) => { F[L] = []; });
+    fs.writeFileSync(feed, JSON.stringify(F));
+    const x = await SOL.run({ root: r, offline: feed, now: "2026-12-05T12:30:05Z", write: true });
+    REMATCH = { root: r, MC: MCm, code: x.code, line: x.line };
+  }
   rest();
 })().catch((e) => { fail++; console.log("FAIL async part threw: " + (e && e.stack || e)); rest(); });
 
@@ -436,20 +507,23 @@ function rest() {
     scanW(wk, pc) && !scanW(wk.replace('L("    captain: " + ARM.cap', 'L("    captain: " + w0.cap'), pc));
   const W = (new Function(fs.readFileSync(path.join(ROOT, "data", "weekly.js"), "utf8") + "\n;return WEEKLY;"))();
   const LIVE = rd("data/live.json"), codeOf = {}; (LIVE.elements || []).forEach((e) => { codeOf[e.id] = Number(e.code); });
-  const TBr = PRE.solio.tieBreaks;
-  bites("SO16b weeklyAgrees accepts the committed data/weekly.js and refuses a planted captain, vice or Draft eleven", (S) => {
-    const okReal = W.hash !== PLAN.hash || S.weeklyAgrees(W, TBr, PLAN, MC, codeOf).ok;
+  const TBr = LPRE.solio.tieBreaks;
+  /* a reason that is not this build's, whatever this build's is (a planted "no-feed" would be the real one after a failed first read) */
+  const otherWhy = TBr.why === "no-feed" ? "stale" : "no-feed";
+  bites("SO16b [live] weeklyAgrees accepts the committed data/weekly.js against the committed PRE.solio and refuses a planted captain, vice, Draft eleven or second-view reason", (S) => {
+    const okReal = W.hash !== LPLAN.hash || S.weeklyAgrees(W, TBr, LPLAN, LMC, codeOf).ok;
     const c1 = clone(W); c1.classic.captain = c1.classic.vice; const c2 = clone(W); c2.classic.vice = c2.classic.captain;
     const c3 = clone(W); c3.draft.xi.def = c3.draft.xi.def.slice(1).concat([12345]);
-    const c4 = clone(W); c4.classic.second_view.why = "no-feed"; const c5 = clone(W); c5.draft.second_view.why = "no-feed";
-    return okReal && !S.weeklyAgrees(c1, TBr, PLAN, MC, codeOf).ok && !S.weeklyAgrees(c2, TBr, PLAN, MC, codeOf).ok && !S.weeklyAgrees(c3, TBr, PLAN, MC, codeOf).ok &&
-      !S.weeklyAgrees(c4, TBr, PLAN, MC, codeOf).ok && !S.weeklyAgrees(c5, TBr, PLAN, MC, codeOf).ok; },
+    const c4 = clone(W); c4.classic.second_view.why = otherWhy; const c5 = clone(W); c5.draft.second_view.why = otherWhy;
+    return okReal && !S.weeklyAgrees(c1, TBr, LPLAN, LMC, codeOf).ok && !S.weeklyAgrees(c2, TBr, LPLAN, LMC, codeOf).ok && !S.weeklyAgrees(c3, TBr, LPLAN, LMC, codeOf).ok &&
+      !S.weeklyAgrees(c4, TBr, LPLAN, LMC, codeOf).ok && !S.weeklyAgrees(c5, TBr, LPLAN, LMC, codeOf).ok; },
     [["the armband comparison removed", () => mutantSO("if (W.classic.captain !== A.cap || W.classic.vice !== A.vice) return", "if (false) return")],
-     ["the reason comparison removed", () => mutantSO("if (!isO(sv) || sv.why !== tw || sv.usable !== (isO(TB) && TB.usable === true)) return", "if (false) return")]]);
+     ["the reason comparison removed", () => mutantSO("if (!isO(sv) || sv.why !== tw || sv.usable !== (isO(TB) && TB.usable === true)) return", "if (false) return")]],
+    stateOf(LMC, LPRE) + (W.hash === LPLAN.hash ? "" : " · data/weekly.js is on another hash, so only the planted cases ran"));
   {
     const sj = rd("data/solio.json"), snapO = { sol: Object.assign(clone(sj), { blockHash: "0000000000000000" }), why: "other-block" };
-    bites("SO16e weekly.cjs and fold give the tie-break call the copy through one helper, so a copy matched to other data reads other-block in data/weekly.js as in the app (never no-feed)", (S) => {
-      const tb = S.tieBreaks(MC, PLAN, S.solForTieBreaks(snapO), []);
+    bites("SO16e [live] weekly.cjs and fold give the tie-break call the copy through one helper, so a copy matched to other data reads other-block in data/weekly.js as in the app (never no-feed)", (S) => {
+      const tb = S.tieBreaks(LMC, LPLAN, S.solForTieBreaks(snapO), []);
       return tb.why === "other-block" && /SOL\.tieBreaks\(MC, PLAN, SOL\.solForTieBreaks\(SNAP\)/.test(wk) && /tieBreaks\(MC, PLAN, solForTieBreaks\(snap\)/.test(fs.readFileSync(SOLF, "utf8")); },
       [["the helper passing nothing for a copy matched to other data (the old weekly.cjs)", () => mutantSO('return snap.why === "other-block" && isO(snap.sol) ? Object.assign({}, snap.sol, { blockHash: "other:" + snap.sol.blockHash }) : snap.sol;', 'return snap.why === "other-block" ? null : snap.sol;')]]);
   }
@@ -459,16 +533,26 @@ function rest() {
   const keyLine = (src) => (src.split("\n").find((l) => l.indexOf("function solioKey(") === 0) || "");
   const uiKey = keyLine(UI), soKey = keyLine(fs.readFileSync(SOLF, "utf8"));
   const app = new Function(["c1Arm", "weekLineup", "asIsMc", "solioKey", "solioOk", "solioSamePerm", "solioFieldLine"].map(fnSrc).join("\n") + "\nreturn { weekLineup: weekLineup, asIsMc: asIsMc };")();
-  const FX = PLAN.plan.fixedWeek || null;
-  bites("SO16c solioKey is byte-equal in src/ui.jsx; baseClassicWeek equals the app's weekLineup on every planned week and a planted Bench Boost week 0, and baseFromFifteen equals asIsMc on both as-is fifteens", (S) => {
-    const eqW = (w) => { const a = S.baseClassicWeek(w, ME, FX), b = app.weekLineup(w, ME, FX); return JSON.stringify([a.xi, a.bench, a.gk2, a.cap, a.vice, a.fixed]) === JSON.stringify([b.xi, b.bench, b.gk2, b.cap, b.vice, b.fixed]); };
-    const bb = Object.assign(clone(PLAN.plan.weeks[0]), { chip: "bboost" });
-    const mc = { MC: MC, E: ME };
-    const asC = app.asIsMc(LA.fifteen.slice(), mc, true), bC = S.baseFromFifteen(LA.fifteen, ME, MC.gw.next, true);
-    const dr = ME.draftRoster().map((p) => p.id), asD = app.asIsMc(dr, mc, false), bD = S.baseFromFifteen(dr, ME, MC.gw.next, false);
-    return uiKey === soKey && uiKey.length > 40 && PLAN.plan.weeks.every(eqW) && eqW(bb) && JSON.stringify([asC.xi, asC.bench, asC.gk2, asC.cap, asC.vice]) === JSON.stringify([bC.xi, bC.bench, bC.gk2, bC.cap, bC.vice]) &&
-      JSON.stringify([asD.xi, asD.bench]) === JSON.stringify([bD.xi, bD.bench.concat(bD.gk2)]); },
-    [["baseClassicWeek without the Bench Boost bestXI", () => mutantSO('if (w.chip === "bboost") {\n      try {\n        const b = ME.bestXI', 'if (false) {\n      try {\n        const b = ME.bestXI')]]);
+  /* One parity rule on two states. The planted Bench Boost week is week 0 with its eleven stored in another order than the engine's
+     best eleven of the fifteen (rotated by one), so a copy that keeps the stored split is caught whatever the plan's own week 0 is. */
+  const parity = (mcx, mex, planx, statex) => (S) => {
+    const FX = planx.plan.fixedWeek || null;
+    const eqW = (w, fx) => { const X = fx === undefined ? FX : fx, a = S.baseClassicWeek(w, mex, X), b = app.weekLineup(w, mex, X); return JSON.stringify([a.xi, a.bench, a.gk2, a.cap, a.vice, a.fixed]) === JSON.stringify([b.xi, b.bench, b.gk2, b.cap, b.vice, b.fixed]); };
+    const w0 = planx.plan.weeks[0], bb = Object.assign(clone(w0), { chip: "bboost" });
+    const best = mex.bestXI(SOL.fifteenOf(w0).map((id) => mex.P[id]), Number(w0.gw)).xi.map((p) => p.id);
+    const bb2 = Object.assign(clone(bb), { xi: best.slice(1).concat([best[0]]), bench: SOL.fifteenOf(w0).filter((id) => best.indexOf(id) < 0 && mex.P[id].p !== 1), gk2: SOL.fifteenOf(w0).find((id) => best.indexOf(id) < 0 && mex.P[id].p === 1) });
+    const mc = { MC: mcx, E: mex }, sq = SOL.lineupsToDecide(mcx, planx, statex, null).find((l) => l.game === "classic" && l.source === "asis").fifteen;
+    const asC = app.asIsMc(sq.slice(), mc, true), bC = S.baseFromFifteen(sq, mex, mcx.gw.next, true);
+    const dr = mex.draftRoster().map((p) => p.id), asD = app.asIsMc(dr, mc, false), bD = S.baseFromFifteen(dr, mex, mcx.gw.next, false);
+    /* a planted week is not the manager's fixed week, so it is compared with no fixed week in force */
+    return uiKey === soKey && uiKey.length > 40 && planx.plan.weeks.every((w) => eqW(w)) && eqW(bb, null) && eqW(bb2, null) && JSON.stringify([asC.xi, asC.bench, asC.gk2, asC.cap, asC.vice]) === JSON.stringify([bC.xi, bC.bench, bC.gk2, bC.cap, bC.vice]) &&
+      JSON.stringify([asD.xi, asD.bench]) === JSON.stringify([bD.xi, bD.bench.concat(bD.gk2)]); };
+  const noBest = [["baseClassicWeek without the Bench Boost bestXI", () => mutantSO('if (w.chip === "bboost") {\n      try {\n        const b = ME.bestXI', 'if (false) {\n      try {\n        const b = ME.bestXI')]];
+  const chips = (planx) => planx.plan.weeks.map((w) => "GW" + w.gw + (w.chip ? " " + w.chip : "")).join(", ");
+  bites("SO16c solioKey is byte-equal in src/ui.jsx; on the frozen GW14 plan baseClassicWeek equals the app's weekLineup on every planned week and on a planted Bench Boost week 0, and baseFromFifteen equals asIsMc on both as-is fifteens",
+    parity(MC, ME, PLAN, STATE), noBest, chips(PLAN));
+  bites("SO16c [live] the same parity on today's committed plan, every planned week (whatever chip each carries), a planted Bench Boost week 0 and both as-is fifteens",
+    parity(LMC, LME, LPLAN, LSTATE), noBest, chips(LPLAN));
   const pmOk = (s) => /"Captain \*\*" \+ nm\(ARM\.cap\) \+ "\*\*, vice \*\*" \+ nm\(ARM\.vice\)/.test(s) && /SOL\.printedArmband\(/.test(s) && !/"Captain \*\*" \+ nm\(w\.cap\)/.test(s);
   ok("SO16d partm.cjs prints printedArmband's captain and vice; mutation: a copy with nm(w.cap) is caught", pmOk(pm) && !pmOk(pm.replace('"Captain **" + nm(ARM.cap) + "**, vice **" + nm(ARM.vice)', '"Captain **" + nm(w.cap) + "**, vice **" + nm(w.vice)')));
 
@@ -495,11 +579,11 @@ function rest() {
   /* ═════════ SO17 N3 ═════════ */
   {
     const S14 = SOL.parseFeed(FIX), m14 = SOL.mapRows(S14.rows, MC), v = view(Object.fromEntries(m14.players.map((p) => [p.id, p.s])));
-    bites("SO17 Classic and Draft decisions are kept apart: no Draft lineup carries an armband or vice decision, and the record's tie-break totals are per game", (S) => {
+    bites("SO17 Classic and Draft decisions are kept apart: no Draft lineup carries an armband or vice decision (frozen state, every level), and in the frozen and the committed [live] files each game's lineups are its own and the record's tie-break totals are per game", (S) => {
       const r = LUS.filter((L) => L.game === "draft").map((L) => S.decideLineup(ME, v, L, 9));
-      const R = rd("data/solio_record.json");
-      return r.length >= 1 && r.every((x) => !x.decisions.some((d) => d.kind === "armband" || d.kind === "vice")) && PRE.solio.tieBreaks.classic.lineups.every((L) => L.game === "classic") && PRE.solio.tieBreaks.draft.lineups.every((L) => L.game === "draft") &&
-        Object.keys(R.tbTotals).sort().join() === "classic,draft"; },
+      const R = rd("data/solio_record.json"), games = (pre) => pre.solio.tieBreaks.classic.lineups.every((L) => L.game === "classic") && pre.solio.tieBreaks.draft.lineups.every((L) => L.game === "draft");
+      return r.length >= 1 && r.every((x) => !x.decisions.some((d) => d.kind === "armband" || d.kind === "vice")) && games(PRE) && games(LPRE) &&
+        Object.keys(R.tbTotals).sort().join() === "classic,draft" && Object.keys(G14REC.tbTotals).sort().join() === "classic,draft"; },
       [["a Draft lineup given an armband step", () => mutantSO("    if (classic) {\n      /* 3. the armband", "    if (true) {\n      /* 3. the armband")]]);
   }
 
@@ -508,8 +592,8 @@ function rest() {
     const uiBlock = (() => { const a = UI.indexOf("/* E-236 (5 Dec 2026"), b = UI.indexOf("\n}\n", UI.indexOf("function SolioPanel(")); return UI.slice(a, b); })();
     const solTxt = fs.readFileSync(path.join(ROOT, "data", "solio.json"), "utf8"), recTxt = fs.readFileSync(path.join(ROOT, "data", "solio_record.json"), "utf8");
     const url = /https?:|www\.|\.com\b/i;
-    const safe = (ui) => !url.test(JSON.stringify(PRE.solio)) && !url.test(ui.replace(/\/\*[\s\S]*?\*\//g, "")) && !url.test(solTxt) && !url.test(recTxt) && /Source: Solio Analytics' free public feed/.test(ui) && /Solio Analytics' GW/.test(ui);
-    ok("SO18 no address in PRE.solio, the panel copy, data/solio.json or the record, and the source and snapshot lines name Solio Analytics; mutation: a planted address in a limit is caught",
+    const safe = (ui) => !url.test(JSON.stringify(LPRE.solio)) && !url.test(ui.replace(/\/\*[\s\S]*?\*\//g, "")) && !url.test(solTxt) && !url.test(recTxt) && /Source: Solio Analytics' free public feed/.test(ui) && /Solio Analytics' GW/.test(ui);
+    ok("SO18 [live] no address in PRE.solio, the panel copy, data/solio.json or the record, and the source and snapshot lines name Solio Analytics; mutation: a planted address in a limit is caught",
       safe(uiBlock) && !safe(uiBlock.replace("Source: Solio Analytics' free public feed", "Source: Solio Analytics' free public feed at www.example.org")) && !("url" in JSON.parse(solTxt)));
   }
 
@@ -517,9 +601,9 @@ function rest() {
   {
     const sj = rd("data/solio.json");
     const other = tmpRoot("other", { "data/solio.json": Object.assign(clone(sj), { blockHash: "0000000000000000" }) });
-    bites("SO19 data/solio.json is mapped on the committed block's export hash, or the committed PRE.solio says it is not; a copy mapped on other data folds as ok false", (S) => {
-      const f = S.fold({ MC, PLAN, STATE, sheet: PRE.claims, root: other, hash: HASH });
-      return (sj.blockHash === HASH || (PRE.solio.ok === false && /mapped on other data/.test(PRE.solio.why))) && f.ok === false && /^mapped on other data/.test(f.why); },
+    bites("SO19 [live] data/solio.json is mapped on the committed block's export hash, or the committed PRE.solio says it is not; a copy mapped on other data folds as ok false", (S) => {
+      const f = S.fold({ MC: LMC, PLAN: LPLAN, STATE: LSTATE, sheet: LPRE.claims, root: other, hash: LHASH });
+      return (sj.blockHash === LHASH || (LPRE.solio.ok === false && /mapped on other data/.test(LPRE.solio.why))) && f.ok === false && /^mapped on other data/.test(f.why); },
       [["the guard in fold removed", () => mutantSO('if (snap.why === "other-block") return Object.assign(out, { ok: false, why: "mapped on other data ("', 'if (false) return Object.assign(out, { ok: false, why: "mapped on other data ("')]]);
   }
 
@@ -537,7 +621,7 @@ function rest() {
     const S14 = SOL.parseFeed(FIX), [a0, a1] = att(LP);
     const planted = clone(PRE.solio); planted.ok = true; const TB = planted.tieBreaks; TB.usable = true; TB.why = "";
     TB.classic.lineups.forEach((L) => { const r = SOL.decideLineup(ME, view({ [a1]: 9, [a0]: 2 }), L, 1.0); L.final = r.final; L.decisions = r.decisions; });
-    const build = (C, pre) => C.build({ root: ROOT, now: () => 0, n: 300, inputs: { MC, PLAN, PRE: pre } }).entries;
+    const build = (C, pre) => C.build({ root: ROOT, now: () => 0, n: 300, inputs: { MC, PLAN, PRE: pre, STATE, CAL: G14CAL } }).entries;
     const ent = (C, pre) => JSON.stringify(build(C, pre));
     const g0 = PLAN.plan.weeks[0].gw, noSol = Object.assign(clone(PRE), { solio: undefined, certainty: null }), withNone = Object.assign(clone(PRE), { certainty: null });
     const rule = (C) => { const a = ent(C, noSol), b = ent(C, withNone), c = build(C, Object.assign(clone(PRE), { solio: planted, certainty: null }))["c-armband-" + g0];
@@ -545,6 +629,408 @@ function rest() {
     const real = rule(CERT); let m;
     try { m = rule(loadMutant(CERTF, ["const TL = plan0 ? tbLine(w) : null;\n    if (TL &&", "const TL = null;\n    if (TL &&"])); } catch (e) { m = "threw " + e.message; }
     ok("SO21 with a planted armband tie-break c-armband names the tie-broken captain against ours with its limit; without PRE.solio and with a tie-break that took nothing every certainty entry is byte-identical; mutation: pathSide ignoring the tie-break is caught", real === true && m !== true, "mutant " + m);
+  }
+
+  /* ═════════ SO23–SO28 the committed second view agrees with the committed block, plan, copy and record (11 Dec 2026) ═════════
+     GW15 is the first week with a usable copy and a scored week, so it is the first week the build's own tie-breaks and scores can be
+     checked against the files they were made from. Every rule is recomputed HERE, from the block's engine, the plan's tolerance and the
+     copy's figures, with N6's numbers written as the rule states them and never read from the module under test. Each rule is stated
+     for both states (a usable copy and one that is not; a scored week and one that is not), is held on the committed tree [live], on
+     the frozen GW14 tree and on a planted usable or scored case, and a mutation is asserted only where its rule applies. */
+  /* frozen-ok: the rule's own numbers, not readings. CLAUDE.md N6: level at most 0.4, Solio Analytics' gap at least 0.2, from GW15, a copy read
+     within 12 hours of our data; and the scoring floor of 15 listed players (pipeline/solio.cjs states it beside SCORE_MIN_N). Written here on
+     purpose: a constant changed in the module turns these checks red until the rule is changed with it. */
+  const N6 = { cap: 0.4, minGap: 0.2, firstGw: 15, staleH: 12, fewN: 15 };
+  const R2 = (x) => Math.round(x * 100) / 100, R3 = (x) => Math.round(x * 1000) / 1000, R4 = (x) => Math.round(x * 10000) / 10000;
+  const Tm = (s) => (typeof s === "string" ? Date.parse(s) : NaN), num = (v) => typeof v === "number" && isFinite(v);
+  const C1 = require(path.join(ROOT, "pipeline", "certainty.cjs")).c1Arm;   // the house's C1 rule 2, not solio.cjs's own code
+  const codesOf = (probs) => Array.from(new Set(probs.map((p) => p.split(":")[0])));
+  /* is the copy usable for this build's coming gameweek, and if not, why (N6, first failure wins) */
+  function whyOf(c) {
+    const sol = c.sol, mc = c.MC;
+    if (!sol || sol.ok === false) return "no-feed";
+    if (sol.blockHash !== c.hash || c.PLAN.hash !== c.hash) return "other-block";
+    const next = mc.gw.next, ev = mc.gw.events.find((e) => e.id === next), dl = ev ? ev.dl : null;
+    if (sol.gameweek !== next) return "other-gw";
+    if (!(next >= c.firstGw)) return "before-first";
+    if (!dl || Tm(sol.deadlineIso) !== Tm(dl)) return "deadline-mismatch";
+    if (!(Tm(sol.generatedAt) < Tm(dl))) return "after-deadline";
+    const ref = num(Tm(sol.confirmedAt)) && Tm(sol.confirmedAt) >= Tm(sol.generatedAt) ? sol.confirmedAt : sol.generatedAt;
+    if (!(R2((Tm(mc.asOf) - Tm(ref)) / 3.6e6) <= N6.staleH)) return "stale";
+    return "";
+  }
+  /* Every problem is "code: what". c = { MC, ME (a fresh engine on MC), PLAN, sol (the copy), hash (the block's export hash), firstGw }. */
+  function checkTB(TB, c) {
+    const out = [], bad = (code, msg) => { out.push(code + ": " + msg); };
+    const Pc = c.ME.P, nmc = (id) => (Pc[id] ? Pc[id].n : "#" + id);
+    const tol = c.PLAN && c.PLAN.horizons ? c.PLAN.horizons.tol : null, lvC = num(tol) && tol >= 0 ? Math.min(N6.cap, tol) : null;
+    const why = whyOf(c) || (lvC === null ? "no-level" : "");
+    if (TB.gw !== c.MC.gw.next || TB.planHash !== c.PLAN.hash) bad("build", "the tie-breaks are for GW" + TB.gw + " on plan " + TB.planHash);
+    if (TB.usable !== (why === "") || TB.why !== why) bad("usability", "the build says " + (TB.usable ? "usable" : JSON.stringify(TB.why)) + ", the files say " + (why === "" ? "usable" : JSON.stringify(why)));
+    if (TB.level !== lvC || TB.levelDraft !== N6.cap || TB.minGap !== N6.minGap) bad("levels", "level " + TB.level + " (the plan's tolerance gives " + lvC + "), Draft " + TB.levelDraft + ", minimum gap " + TB.minGap);
+    const s = {}; ((c.sol && c.sol.players) || []).forEach((p) => { if (num(p.id) && num(p.s)) s[p.id] = p.s; });
+    const has = (id) => num(s[id]), fit = (id) => !!Pc[id] && Pc[id].st === "a";
+    const unk = (c.sol && c.sol.unknownKeys) || [], cutoff = c.sol ? c.sol.cutoff : null, boundOk = !!c.sol && c.sol.boundOk === true;
+    /* Solio Analytics decides only on figures it published, with its gap at least the minimum */
+    const pick = (a, b) => {
+      if (has(a) && has(b)) { const gap = Math.abs(s[a] - s[b]); return gap + 1e-9 >= N6.minGap ? { oc: s[b] > s[a] ? "taken" : "agrees", gap: R3(gap), bound: false } : { oc: "small-gap", gap: R3(gap), bound: false }; }
+      if (has(a) || has(b)) { const x = has(a) ? a : b, y = has(a) ? b : a;
+        if (!Pc[y] || unk.indexOf(Pc[y].t + "|" + Pc[y].p) >= 0 || !boundOk || !num(cutoff)) return { oc: "undecidable", gap: null, bound: false };
+        const gap = s[x] - cutoff; return gap + 1e-9 >= N6.minGap ? { oc: x === b ? "taken" : "agrees", gap: R3(gap), bound: true } : { oc: "undecidable", gap: R3(gap), bound: false }; }
+      return { oc: "undecidable", gap: null, bound: false };
+    };
+    const legal = (xi) => { const n = { 1: 0, 2: 0, 3: 0, 4: 0 }; xi.forEach((id) => { if (Pc[id]) n[Pc[id].p]++; }); return xi.length === 11 && xi.every((id) => Pc[id]) && n[1] === 1 && n[2] >= 3 && n[2] <= 5 && n[3] >= 2 && n[3] <= 5 && n[4] >= 1 && n[4] <= 3; };
+    const all = []; ["classic", "draft"].forEach((g) => { ((TB[g] && TB[g].lineups) || []).forEach((L) => { all.push([g, L]); }); });
+    const taken = (L) => L.decisions.filter((d) => d.outcome === "taken");
+    all.forEach(([g, L]) => {
+      const tag = g + "/" + L.source, classic = g === "classic";
+      if (L.game !== g) bad("game", tag + " carries a lineup of the other game (N3)");
+      if (!TB.usable) { if (JSON.stringify(L.final) !== JSON.stringify(L.base) || L.decisions.length) bad("unusable", tag + ": a build that is not usable decided something or moved a lineup off its base"); return; }
+      const gw = L.gw, m = L.chip === "3xc" ? 2 : 1, lv = classic ? lvC : N6.cap;
+      const ep = (id) => { const v = Number(c.ME.ep(Pc[id], gw)); return isFinite(v) ? v : 0; }, by = (x, y) => ep(y) - ep(x);
+      const srt = (a) => a.slice().sort((x, y) => x - y).join(","), fif = (f) => srt([].concat(f.xi, f.bench, f.gk2));
+      if (fif(L.base) !== srt(L.fifteen) || fif(L.final) !== srt(L.fifteen)) bad("fifteen", tag + ": the base or the final is not the lineup's own fifteen");
+      if (!legal(L.final.xi) || L.final.gk2.some((id) => !Pc[id] || Pc[id].p !== 1) || L.final.bench.some((id) => !Pc[id] || Pc[id].p === 1)) bad("eleven", tag + ": the final eleven is not legal, or the keeper is not last on the bench");
+      const D = L.decisions;
+      if (L.fixed) { if (D.length !== 1 || D[0].outcome !== "fixed" || JSON.stringify(L.final) !== JSON.stringify(L.base)) bad("fixed", tag + ": a fixed week was touched"); return; }
+      /* one decision of a pair: our figures, Solio's figures, the level and the gap, each recomputed */
+      const pairOk = (d, a, b, stake, lvl, what, flagged) => {
+        if (d.ours !== a || d.other !== b) { bad("pair", tag + " " + what + ": decided between " + nmc(d.ours) + " and " + nmc(d.other) + ", the rule's pair is " + nmc(a) + " and " + nmc(b)); return; }
+        if (!d.oursEp || d.oursEp[0] !== R3(ep(a)) || d.oursEp[1] !== R3(ep(b)) || d.stake !== R3(stake)) bad("ours", tag + " " + what + ": our figures or the stake do not recompute from the block (" + JSON.stringify(d.oursEp) + ", stake " + d.stake + " against " + R3(stake) + ")");
+        if (!d.solio || d.solio.a !== (has(a) ? s[a] : null) || d.solio.b !== (has(b) ? s[b] : null)) bad("copy", tag + " " + what + ": Solio Analytics' figures are not the copy's");
+        const level = Math.abs(stake) <= lvl + 1e-9;
+        if (level !== (d.outcome !== "not-level")) bad("level", tag + " " + what + " " + nmc(a) + " v " + nmc(b) + ": our stake " + R3(stake) + " against the level " + lvl + " says " + (level ? "level" : "not level") + ", the build says " + d.outcome);
+        if (!level) { if (d.chosen !== a) bad("chosen", tag + " " + what + ": a call that is not level was moved"); return; }
+        if (flagged) { if (d.outcome !== "flagged" || d.chosen !== a) bad("flag", tag + " " + what + ": " + nmc(b) + " is flagged (or C1 rule 3 holds) and the build says " + d.outcome); return; }
+        const pk = pick(a, b);
+        if (d.outcome !== pk.oc) { bad(d.outcome === "flagged" ? "flag" : "gap", tag + " " + what + " " + nmc(a) + " v " + nmc(b) + ": the copy's figures say " + pk.oc + (pk.gap !== null ? " (gap " + pk.gap + ")" : "") + ", the build says " + d.outcome); return; }
+        if ((pk.oc === "taken" || pk.oc === "agrees") && (d.solio.gap !== pk.gap || d.solio.bound !== pk.bound)) bad("gap", tag + " " + what + ": the printed gap " + d.solio.gap + " is not the copy's " + pk.gap);
+        if (d.chosen !== (pk.oc === "taken" ? b : a)) bad("chosen", tag + " " + what + ": chose " + nmc(d.chosen));
+      };
+      const cur = { xi: L.base.xi.slice(), bench: L.base.bench.slice(), gk2: L.base.gk2.slice(), cap: L.base.cap, vice: L.base.vice };
+      const kinds = D.map((d) => d.kind).join(","), nb = L.chip === "bboost" ? 0 : Math.max(0, Math.min(2, cur.bench.length - 1));
+      const wantKinds = ["place"].concat(Array(nb).fill("bench"), classic ? ["armband", "vice"] : []).join(",");
+      if (kinds !== wantKinds) { bad("kinds", tag + ": decisions " + kinds + ", the rule makes " + wantKinds); return; }
+      let k = 0; const d0 = D[k++];
+      if (L.chip === "bboost") { if (d0.outcome !== "chip") bad("chip", tag + ": a starting place was judged in a Bench Boost week"); }
+      else {
+        /* 1. the starting place: every legal swap that keeps the armband on the pitch, priced with the armband; one at most */
+        const value = (xi) => xi.reduce((t, id) => t + ep(id), 0) + (classic ? m * ep(C1(xi, gw, c.ME).cap) : 0);
+        const v0 = value(cur.xi), cands = [];
+        cur.xi.forEach((a, i) => { if (classic && (a === cur.cap || a === cur.vice)) return; cur.bench.concat(cur.gk2).forEach((b) => { const x2 = cur.xi.slice(); x2[i] = b; if (legal(x2)) cands.push({ a, b, i, stake: v0 - value(x2) }); }); });
+        const rule3 = (q) => { const rb = c.ME.rateOf(Pc[q.b]), ra = c.ME.rateOf(Pc[q.a]); return !!rb && !!ra && rb.pStart < 0.5 && ra.pStart >= 0.75; };
+        const lvd = cands.filter((q) => Math.abs(q.stake) <= lv + 1e-9).map((q) => Object.assign({ flagged: !fit(q.b) || rule3(q) }, q)).map((q) => Object.assign({ pk: q.flagged ? null : pick(q.a, q.b) }, q));
+        const takes = lvd.filter((q) => q.pk && q.pk.oc === "taken").sort((x, y) => (y.pk.gap - x.pk.gap) || (Math.abs(x.stake) - Math.abs(y.stake)) || (x.b - y.b));
+        const near = (arr) => arr.slice().sort((x, y) => Math.abs(x.stake) - Math.abs(y.stake) || x.b - y.b)[0];
+        const want = takes.length ? takes[0] : lvd.length ? near(lvd) : cands.length ? near(cands) : null;
+        if (!want) { if (d0.outcome !== "none") bad("place", tag + ": no legal swap exists and the build says " + d0.outcome); }
+        else {
+          /* the build's own swap is judged first (is it legal, level, decided on published figures, unflagged), then whether it is the one the rule picks */
+          const own = cands.find((q) => q.a === d0.ours && q.b === d0.other);
+          if (!own) bad("place", tag + ": " + nmc(d0.other) + " for " + nmc(d0.ours) + " is not a legal swap that keeps the captain and the vice on the pitch");
+          else {
+            pairOk(d0, own.a, own.b, own.stake, lv, "place", Math.abs(own.stake) <= lv + 1e-9 && (!fit(own.b) || rule3(own)));
+            if (own.a !== want.a || own.b !== want.b) bad("place", tag + ": the build judged " + nmc(d0.other) + " for " + nmc(d0.ours) + ", the rule's swap is " + nmc(want.b) + " for " + nmc(want.a) + (takes.length ? " (the level swap Solio Analytics separates most)" : ""));
+            if (d0.outcome === "taken") {
+              cur.xi[own.i] = own.b;
+              if (Pc[own.b].p === 1) cur.gk2 = [own.a]; else cur.bench = cur.bench.filter((x) => x !== own.b).concat([own.a]).sort(by);
+              if (classic) { const a2 = C1(cur.xi, gw, c.ME); cur.cap = a2.cap; cur.vice = a2.vice; }
+            }
+          }
+        }
+        /* 2. the outfield bench, places (1,2) then (2,3), one pass */
+        for (let i = 0; i < nb; i++) {
+          const d = D[k++], a = cur.bench[i], b = cur.bench[i + 1];
+          if (JSON.stringify(d.place) !== JSON.stringify([i + 1, i + 2])) bad("pair", tag + " bench: places " + JSON.stringify(d.place));
+          pairOk(d, a, b, ep(a) - ep(b), lv, "bench", !fit(b) && fit(a));
+          if (d.outcome === "taken" && d.ours === a && d.other === b) { cur.bench[i] = b; cur.bench[i + 1] = a; }
+        }
+      }
+      if (classic) {
+        /* 3. the armband, only between the eleven's two best unflagged attackers (C1 rule 2); 4. the vice, the best two unflagged others */
+        const att = cur.xi.filter((id) => fit(id) && (Pc[id].p === 3 || Pc[id].p === 4)).sort(by), da = D[k++];
+        if (att.length < 2) { if (da.outcome !== "none") bad("pair", tag + " armband: fewer than two unflagged attackers and the build says " + da.outcome); }
+        else { pairOk(da, att[0], att[1], (ep(att[0]) - ep(att[1])) * m, lv, "armband", false); cur.cap = da.outcome === "taken" ? att[1] : att[0]; }
+        const rest = cur.xi.filter((id) => id !== cur.cap && fit(id)).sort(by), dv = D[k++];
+        if (rest.length < 2) { if (dv.outcome !== "none") bad("pair", tag + " vice: fewer than two unflagged others and the build says " + dv.outcome); if (rest.length) cur.vice = rest[0]; }
+        else { pairOk(dv, rest[0], rest[1], (ep(rest[0]) - ep(rest[1])) * m, lv, "vice", false); cur.vice = dv.outcome === "taken" ? rest[1] : rest[0]; }
+      }
+      const fin = { xi: cur.xi, bench: cur.bench, gk2: cur.gk2, cap: classic ? cur.cap : null, vice: classic ? cur.vice : null };
+      if (JSON.stringify(fin) !== JSON.stringify({ xi: L.final.xi, bench: L.final.bench, gk2: L.final.gk2, cap: L.final.cap, vice: L.final.vice })) bad("final", tag + ": the printed lineup is not its base with its own decisions applied (captain " + nmc(L.final.cap) + ", the decisions give " + nmc(fin.cap) + ")");
+      if (classic && (fin.xi.indexOf(L.final.cap) < 0 || fin.xi.indexOf(L.final.vice) < 0 || L.final.cap === L.final.vice || !fit(L.final.cap))) bad("final", tag + ": the captain or the vice is off the pitch, the same player, or flagged");
+      /* a flagged player is never promoted over a fit one (two flagged bench players changing places is left to pipeline/solio.cjs's own reading of N6) */
+      taken(L).forEach((d) => { if (!fit(d.chosen) && (d.kind !== "bench" || fit(d.ours))) bad("flag", tag + " " + d.kind + ": a flagged player (" + nmc(d.chosen) + ") was promoted"); });
+    });
+    /* the counts: per lineup as printed, and per game with the same decision on two lineups counted once */
+    ["classic", "draft"].forEach((g) => {
+      const Ls = all.filter((x) => x[0] === g).map((x) => x[1]), by = (TB.takenBy && TB.takenBy[g]) || {};
+      const want = {}; Ls.forEach((L) => { want[L.source] = taken(L).length; });
+      if (JSON.stringify(Object.keys(by).sort().map((q) => [q, by[q]])) !== JSON.stringify(Object.keys(want).sort().map((q) => [q, want[q]]))) bad("takenBy", g + ": " + JSON.stringify(by) + ", the lineups carry " + JSON.stringify(want));
+      const seen = new Set(); Ls.forEach((L) => taken(L).forEach((d) => seen.add(JSON.stringify([d.kind, d.ours, d.other, d.chosen, d.stake, d.place, L.final.cap, d.kind === "bench" ? L.final.xi : null]))));
+      if (!TB.taken || TB.taken[g] !== seen.size) bad("taken", g + ": " + (TB.taken ? TB.taken[g] : "none") + " counted, " + seen.size + " distinct in the lineups");
+    });
+    return out;
+  }
+  const COUNT_CODES = ["takenBy", "taken"];
+  const split = (probs) => ({ rules: probs.filter((p) => COUNT_CODES.indexOf(p.split(":")[0]) < 0), counts: probs.filter((p) => COUNT_CODES.indexOf(p.split(":")[0]) >= 0) });
+  /* The mutations: each returns a tampered [TB, context] and the problem it must raise, or a string saying why it does not apply here.
+     A tampered build stays self-consistent everywhere else, so the problem raised is the one the rule is about. */
+  const lineupsOf = (TB) => [].concat(TB.classic.lineups.map((L) => ["classic", L]), TB.draft.lineups.map((L) => ["draft", L]));
+  const TB_MUT = {
+    "a call that is not level is decided (the level tightened to just under a decided stake)": (TB, c) => {
+      if (!TB.usable) return "the build is not usable, so nothing was judged level";
+      const hit = TB.classic.lineups.filter((L) => !L.fixed).map((L) => L.decisions.find((d) => num(d.stake) && Math.abs(d.stake) > 0.002 && ["taken", "agrees", "small-gap", "undecidable", "flagged"].indexOf(d.outcome) >= 0)).find(Boolean);
+      if (!hit) return "no Classic call with a stake above zero was judged level this week";
+      const t2 = clone(TB), c2 = Object.assign({}, c, { PLAN: clone(c.PLAN) }), tol = R3(Math.abs(hit.stake) - 0.001);
+      c2.PLAN.horizons.tol = tol; t2.level = tol; t2.tol = tol; return [t2, c2, "level"]; },
+    "a tie-break is taken on a gap under the minimum (the copy's figure for the preferred player lowered to 0.19 above the other, or the cutoff)": (TB, c) => {
+      const hit = TB.usable ? lineupsOf(TB).map((x) => x[1].decisions.find((d) => d.outcome === "taken")).find(Boolean) : null;
+      if (!hit) return "no tie-break was taken this week";
+      const t2 = clone(TB), sol2 = clone(c.sol), base = hit.solio.bound ? sol2.cutoff : hit.solio.a, v = R3(base + 0.19);
+      sol2.players.find((p) => p.id === hit.other).s = v;
+      lineupsOf(t2).forEach((x) => x[1].decisions.forEach((d) => { if (!d.solio) return; if (d.ours === hit.other) d.solio.a = v; if (d.other === hit.other) d.solio.b = v; }));
+      return [t2, Object.assign({}, c, { sol: sol2 }), "gap"]; },
+    "a flagged player is promoted (the player a taken tie-break promoted is flagged on the block)": (TB, c) => {
+      const hit = TB.usable ? lineupsOf(TB).map((x) => x[1].decisions.find((d) => d.outcome === "taken")).find(Boolean) : null;
+      if (!hit) return "no tie-break was taken this week";
+      const mc2 = clone(c.MC); mc2.players.find((p) => p.id === hit.chosen).st = "d";
+      return [clone(TB), Object.assign({}, c, { MC: mc2, ME: SOL.freshME(mc2) }), "flag"]; },
+    "the armband is moved off the decisions' result (captain and vice exchanged in the printed lineup)": (TB) => {
+      const t2 = clone(TB), L = TB.usable ? t2.classic.lineups.find((x) => !x.fixed && num(x.final.cap) && num(x.final.vice)) : null;
+      if (!L) return "no Classic lineup was decided this week";
+      const cap = L.final.cap; L.final.cap = L.final.vice; L.final.vice = cap; return [t2, null, "final"]; },
+    "a build that is not usable decides (a taken vice planted on its first lineup)": (TB) => {
+      if (TB.usable) return "this build is usable";
+      const t2 = clone(TB), L = t2.classic.lineups[0] || t2.draft.lineups[0]; if (!L) return "the build carries no lineup";
+      L.decisions = [{ kind: "vice", outcome: "taken", ours: L.base.xi[0], other: L.base.xi[1], chosen: L.base.xi[1], stake: 0.1, place: null }]; return [t2, null, "unusable"]; },
+    "the usable flag is forged": (TB) => { const t2 = clone(TB); t2.usable = !TB.usable; t2.why = t2.usable ? "" : "stale"; return [t2, null, "usability"]; }
+  };
+  const COUNT_MUT = {
+    "a lineup's count is one too many": (TB) => { const t2 = clone(TB), g = t2.classic.lineups.length ? "classic" : "draft", src = Object.keys(t2.takenBy[g])[0]; if (src === undefined) return "the build carries no lineup"; t2.takenBy[g][src]++; return [t2, null, "takenBy"]; },
+    "a game's total counts the same decision once per lineup, or one too many": (TB) => { const t2 = clone(TB); t2.taken.classic++; return [t2, null, "taken"]; },
+    "a taken tie-break is dropped from its lineup and still counted": (TB) => {
+      const t2 = clone(TB), x = TB.usable ? lineupsOf(t2).find((y) => y[1].decisions.some((d) => d.kind === "vice" && d.outcome === "taken")) : null;
+      if (!x) return "no vice tie-break was taken this week (a dropped place or bench call would also move the lineup)";
+      const d = x[1].decisions.find((q) => q.kind === "vice" && q.outcome === "taken"); d.outcome = "agrees"; return [t2, null, "takenBy"]; }
+  };
+  /* one view of one state: the rule holds, and each mutation that applies raises its own problem */
+  const BIT = {};   // every mutation that bit on at least one view of this run (SO28)
+  const bit = (m) => { BIT[m] = (BIT[m] || 0) + 1; };
+  function holds(name, TB, c, MUT, part, label) {
+    const real = split(checkTB(TB, c))[part], caught = [], missed = [], na = [];
+    Object.keys(MUT).forEach((m) => {
+      let r; try { r = MUT[m](TB, c); } catch (e) { r = "threw " + e.message; }
+      if (typeof r === "string") { na.push(m + " — " + r); return; }
+      let codes; try { codes = codesOf(checkTB(r[0], r[1] || c)); } catch (e) { codes = ["threw " + e.message]; }
+      if (codes.indexOf(r[2]) >= 0) { bit(m); red(name, m, "raised " + codes.join(",") + ": " + (checkTB(r[0], r[1] || c).find((p) => p.split(":")[0] === r[2]) || "").slice(0, 200), label.split(" · ")[0]); }
+      (codes.indexOf(r[2]) >= 0 ? caught : missed).push(m + (codes.indexOf(r[2]) >= 0 ? "" : " (raised " + (codes.join(",") || "nothing") + ", wanted " + r[2] + ")"));
+    });
+    ok(name, real.length === 0 && missed.length === 0 && caught.length >= 1, label + (real.length ? " · " + real.slice(0, 3).join(" | ") : "") + (missed.length ? " · NOT CAUGHT: " + missed.join("; ") : " · " + caught.length + " mutation(s) caught"));
+    na.forEach((x) => skip(name.split(" ")[0] + " mutation: " + x.split(" — ")[0], x.split(" — ").slice(1).join(" — ") + " · on this view (" + name.split(":")[0].slice(0, 110) + "); it is asserted on the views where its rule applies, and SO28 holds that each bites on one at least"));
+  }
+  /* the three views: the committed tree; the frozen GW14 tree as committed (not usable); the frozen tree with the GW14 snapshot as a
+     usable copy (planted: made by tieBreaks with only the first-gameweek guard removed, so every other guard and rule is the real one) */
+  const liveCtx = { MC: LMC, ME: LME, PLAN: LPLAN, sol: (() => { try { return rd("data/solio.json"); } catch (e) { return null; } })(), hash: LHASH, firstGw: N6.firstGw };
+  const frozenCtx = { MC, ME, PLAN, sol: G14SOL, hash: HASH, firstGw: N6.firstGw };
+  const S14p = SOL.parseFeed(FIX), m14p = SOL.mapRows(S14p.rows, MC);
+  const sol14p = { ok: true, blockHash: HASH, gameweek: 14, deadlineIso: S14p.deadlineIso, generatedAt: S14p.generatedAt, players: m14p.players, cutoff: R3(S14p.cutoff), boundOk: true, unknownKeys: [] };
+  /* the same copy with the plan's two best unflagged non-captains given figures `gap` apart, the lower-rated of ours ahead: 0.5 is a vice
+     tie-break taken, 0.1 a gap too small to decide */
+  function solVice(gap) { const top = LP.base.xi.filter((id) => id !== LP.base.cap && P[id].st === "a").sort((a, b) => ep(b) - ep(a)), v = clone(sol14p);
+    v.players = v.players.filter((p) => p.id !== top[0] && p.id !== top[1]).concat([{ id: top[0], s: 5.0 }, { id: top[1], s: R3(5.0 + (gap === undefined ? 0.5 : gap)) }]); return v; }
+  const TBplant = mutantSO('if (!(next >= FIRST_GW)) return out("before-first", ex);', "").tieBreaks(MC, PLAN, sol14p, LUS);
+  const plantCtx = { MC, ME, PLAN, sol: sol14p, hash: HASH, firstGw: 14 };
+  const LTB = LPRE.solio.tieBreaks, nTaken = (TB) => lineupsOf(TB).reduce((t, x) => t + x[1].decisions.filter((d) => d.outcome === "taken").length, 0);
+  const said = (TB, c) => lineupsOf(TB).map((x) => x[1].decisions.filter((d) => d.outcome === "taken").map((d) => x[0] + "/" + x[1].source + " " + SOL.shortItem(d, (id) => (c.ME.P[id] ? c.ME.P[id].n : "#" + id)) + " (stake " + d.stake + ", gap " + d.solio.gap + ")")).reduce((a, b) => a.concat(b), []).join("; ") || "nothing taken";
+  const r23 = holds("SO23 [live] the committed PRE.solio's tie-breaks obey N6, recomputed from the committed block, plan and copy: usable or not and why; when usable every decision is between the rule's own pair, level on our figures (Classic min(0.4, the plan's tolerance), Draft 0.4), decided only on figures the copy published with a gap of 0.2 or more, never promoting a flagged player, and every printed lineup is its base with its own decisions applied; when not usable nothing is decided",
+    LTB, liveCtx, TB_MUT, "rules", stateOf(LMC, LPRE) + " · " + said(LTB, liveCtx));
+  holds("SO23f the same rules on the frozen GW14 tree as committed: the copy is for another gameweek, so the build is not usable and decides nothing", PRE.solio.tieBreaks, frozenCtx, TB_MUT, "rules", stateOf(MC, PRE));
+  holds("SO23f the same rules on the frozen tree with the GW14 snapshot planted as a usable copy: a taken tie-break exists, so the level, gap, flag and armband mutations bite whatever the live week holds", TBplant, plantCtx, TB_MUT, "rules", "planted · " + said(TBplant, plantCtx));
+  {
+    /* a build made by a pipeline that broke a rule: the same planted copy through tieBreaks with one rule changed (and the first-gameweek guard
+       removed as above). The recomputation here names the broken rule without any help from the module that broke it. */
+    const NOFIRST = ['if (!(next >= FIRST_GW)) return out("before-first", ex);', ""];
+    const broke = [["the minimum gap set to 0 (a vice taken on figures 0.1 apart)", ["const MIN_GAP = 0.2;", "const MIN_GAP = 0;"], ["gap"], solVice(0.1)],
+      ["every call treated as level", ["const lev = (stake) => Math.abs(stake) <= level + EPS;", "const lev = (stake) => true;"], ["level"]],
+      ["the armband open to the whole eleven", ["const att = cur.xi.filter((id) => ok(id) && (P[id].p === 3 || P[id].p === 4)).sort(by);", "const att = cur.xi.filter((id) => ok(id)).sort(by);"], ["pair"]],
+      /* on the copy planted to take a vice, which both Classic lineups print */
+      ["a taken tie-break counted once per lineup in the game's total", ["if (seen.has(k)) {", "if (false) {"], ["taken"], solVice()]];
+    const res = broke.map(([label, m, want, copy]) => { let codes; const sol = copy || sol14p;
+      try { codes = codesOf(checkTB(mutantSO([NOFIRST, m]).tieBreaks(MC, PLAN, sol, LUS), Object.assign({}, plantCtx, { sol }))); } catch (e) { codes = ["threw " + e.message]; }
+      if (want.some((w) => codes.indexOf(w) >= 0)) red("SO23f", label, "raised " + codes.join(","), "a build from a broken pipeline, planted");
+      return want.some((w) => codes.indexOf(w) >= 0) ? null : label + ": NOT CAUGHT (raised " + (codes.join(",") || "nothing") + ", wanted " + want.join(" or ") + ")"; }).filter(Boolean);
+    /* and the unbroken pipeline's build on each planted copy is clean, so each red above is the broken rule's */
+    const clean = [sol14p, solVice(), solVice(0.1)].map((sol) => checkTB(mutantSO(NOFIRST).tieBreaks(MC, PLAN, sol, LUS), Object.assign({}, plantCtx, { sol }))).reduce((a, b) => a.concat(b), []);
+    ok("SO23f a build from a pipeline with one rule broken (the minimum gap at 0, every call level, the armband open to the whole eleven, a tie-break on two lineups counted twice) is caught by the recomputation on the planted view, and the unbroken pipeline's build on each planted copy is clean",
+      res.length === 0 && clean.length === 0, (res.concat(clean.slice(0, 2)).join(" · ")) || broke.length + " mutation(s) caught");
+  }
+  ok("SO23f the planted copy takes at least one tie-break and the frozen committed view none, so between them every SO23 mutation applies", nTaken(TBplant) >= 1 && TBplant.usable === true && PRE.solio.tieBreaks.usable === false, nTaken(TBplant) + " taken on the planted view");
+  holds("SO24 [live] the committed PRE.solio's counts are its lineups': takenBy is each printed lineup's own taken tie-breaks and taken is each game's distinct ones (one printed on two lineups counts once), all zero when the build is not usable",
+    LTB, liveCtx, COUNT_MUT, "counts", stateOf(LMC, LPRE) + " · takenBy " + JSON.stringify(LTB.takenBy) + ", taken " + JSON.stringify(LTB.taken));
+  holds("SO24f the same counts on the frozen GW14 tree as committed (all zero)", PRE.solio.tieBreaks, frozenCtx, COUNT_MUT, "counts", "takenBy " + JSON.stringify(PRE.solio.tieBreaks.takenBy));
+  {
+    /* the planted view again with a vice tie-break on both Classic lineups' shared pair is not assumed: a vice taken is planted through the copy */
+    const solV = solVice();
+    const TBv = mutantSO('if (!(next >= FIRST_GW)) return out("before-first", ex);', "").tieBreaks(MC, PLAN, solV, LUS);
+    holds("SO24f the same counts on the frozen tree with a usable copy planted to take a vice: a tie-break dropped from its lineup and still counted is caught", TBv, Object.assign({}, plantCtx, { sol: solV }), COUNT_MUT, "counts", "takenBy " + JSON.stringify(TBv.takenBy) + ", taken " + JSON.stringify(TBv.taken));
+  }
+
+  /* ── SO25 the record's scores ── */
+  const rankAvg = (x) => { const idx = x.map((v, i) => [v, i]).sort((a, b) => a[0] - b[0]), r = []; for (let i = 0; i < idx.length;) { let j = i; while (j + 1 < idx.length && idx[j + 1][0] === idx[i][0]) j++; for (let q = i; q <= j; q++) r[idx[q][1]] = (i + j) / 2 + 1; i = j + 1; } return r; };
+  const rankOrd = (x) => { const idx = x.map((v, i) => [v, i]).sort((a, b) => a[0] - b[0] || a[1] - b[1]), r = []; idx.forEach((q, i) => { r[q[1]] = i + 1; }); return r; };
+  const pearson = (a, b) => { const n = a.length, ma = a.reduce((t, v) => t + v, 0) / n, mb = b.reduce((t, v) => t + v, 0) / n; let ab = 0, aa = 0, bb = 0; for (let i = 0; i < n; i++) { ab += (a[i] - ma) * (b[i] - mb); aa += (a[i] - ma) ** 2; bb += (b[i] - mb) ** 2; } return aa === 0 || bb === 0 ? null : ab / Math.sqrt(aa * bb); };
+  const statsOf = (proj, act, rank) => { const n = proj.length; if (!n) return { n: 0, rho: null, mae: null, bias: null }; const rho = n < 3 ? null : pearson(rank(proj), rank(act));
+    return { n, rho: rho === null ? null : R4(rho), mae: R4(proj.reduce((t, p, i) => t + Math.abs(p - act[i]), 0) / n), bias: R4(proj.reduce((t, p, i) => t + (p - act[i]), 0) / n) }; };
+  const close = (a, b) => (a === null || b === null ? a === b : Math.abs(a - b) <= 1e-4 + 1e-9);   // one unit of the printed fourth decimal
+  const finishedBaked = (mc, gw) => { const ev = mc.gw.events.find((e) => e.id === gw); return !!ev && ev.fin === true && mc.players.some((p) => p.h && Array.isArray(p.h[gw])); };
+  function checkScores(R, mc) {
+    const out = [], bad = (code, msg) => { out.push(code + ": " + msg); };
+    R.weeks.forEach((w) => {
+      const done = finishedBaked(mc, w.gw), tag = "GW" + w.gw;
+      if (!done) { if (w.result !== null && w.result !== undefined) bad("unscored", tag + " is not finished and baked on the block, and the record scores it"); return; }
+      if (!w.solio) return;
+      if (!w.result) { bad("scored", tag + " is finished and baked on the block, and the record does not score it"); return; }
+      const res = w.result, S = w.solio.s, O = w.ours ? w.ours.ep : null, ids = Object.keys(S).map(Number).sort((a, b) => a - b), act = {}, sp = [], op = [], ap = []; let missing = 0;
+      ids.forEach((id) => { const p = mc.players.find((x) => x.id === id); if (!p) { missing++; return; } const h = p.h ? p.h[w.gw] : null; act[id] = Array.isArray(h) && num(h[1]) ? h[1] : 0;
+        if (O && num(O[id]) && num(S[id])) { sp.push(S[id]); op.push(O[id]); ap.push(act[id]); } });
+      if (JSON.stringify(res.actual) !== JSON.stringify(act) || res.missing !== missing) bad("actual", tag + ": the points in the record are not the block's for the listed players");
+      const so = statsOf(sp, ap, rankAvg), ou = statsOf(op, ap, rankAvg);
+      [["Solio Analytics'", res.solio, so], ["our", res.ours, ou]].forEach(([who, got, want]) => {
+        if (!got || got.n !== want.n) { bad("n", tag + ": " + who + " count " + (got ? got.n : "none") + ", the rows give " + want.n); return; }
+        if (!close(got.rho, want.rho)) bad("rho", tag + ": " + who + " rank correlation " + got.rho + ", the rows give " + want.rho + " (Spearman, tied values on their average rank)");
+        if (!close(got.mae, want.mae)) bad("mae", tag + ": " + who + " average miss " + got.mae + ", the rows give " + want.mae);
+        if (!close(got.bias, want.bias)) bad("bias", tag + ": " + who + " bias " + got.bias + ", the rows give " + want.bias + " (projected minus scored)");
+      });
+      const lead = !O ? "no-ours" : so.n < N6.fewN ? "few" : num(res.solio && res.solio.rho) && num(res.ours && res.ours.rho) && res.solio.rho !== res.ours.rho ? (res.solio.rho > res.ours.rho ? "solio" : "ours") : "level";
+      if (res.lead !== lead) bad("lead", tag + ": the lead is " + res.lead + ", the scores say " + lead);
+      ["classic", "draft"].forEach((g) => { const t = res.tb && res.tb[g], pub = w.published && w.published.frozen === true && Array.isArray(w.published[g]) ? w.published[g].filter((d) => d.outcome === "taken").length : 0;
+        if (!t || t.taken !== pub || t.solio + t.ours + t.level + t.open + t.moot !== t.taken) bad("tb", tag + " " + g + ": the tie-break tally is not the frozen published log's"); });
+    });
+    const scored = R.weeks.filter((w) => w.result), cnt = scored.filter((w) => ["solio", "ours", "level"].indexOf(w.result.lead) >= 0);
+    if (!R.verdict || R.verdict.scored !== scored.length || R.verdict.countable !== cnt.length || R.verdict.leads !== cnt.filter((w) => w.result.lead === "solio").length || R.verdict.promotable !== false && cnt.length < 5) bad("verdict", "the verdict's counts are not the weeks' (" + JSON.stringify(R.verdict && [R.verdict.scored, R.verdict.countable, R.verdict.leads, R.verdict.promotable]) + ")");
+    ["classic", "draft"].forEach((g) => ["taken", "solio", "ours", "level", "open", "moot"].forEach((q) => { if (!R.tbTotals || !R.tbTotals[g] || R.tbTotals[g][q] !== scored.reduce((t, w) => t + ((w.result.tb && w.result.tb[g] && w.result.tb[g][q]) || 0), 0)) bad("totals", g + " " + q + " is not the sum over the scored weeks"); }));
+    return out;
+  }
+  const rowsOf = (w, mc) => { const S = w.solio.s, O = w.ours.ep, sp = [], op = [], ap = []; Object.keys(S).map(Number).sort((a, b) => a - b).forEach((id) => { if (num(w.result.actual[id]) && num(O[id])) { sp.push(S[id]); op.push(O[id]); ap.push(w.result.actual[id]); } }); return { sp, op, ap }; };
+  const SCORE_MUT = {
+    "the rank correlation without tie averaging (tied values ranked in order)": (R) => { const r2 = clone(R), w = r2.weeks.find((x) => x.result && x.ours); if (!w) return "no week is scored yet";
+      const q = rowsOf(w), v = statsOf(q.sp, q.ap, rankOrd).rho; if (close(v, w.result.solio.rho)) return "no tie moves Solio Analytics' rank correlation this week"; w.result.solio.rho = v; return [r2, "rho"]; },
+    "the bias with its sign flipped (scored minus projected)": (R) => { const r2 = clone(R), w = r2.weeks.find((x) => x.result && x.ours && Math.abs(x.result.solio.bias) > 1e-4); if (!w) return "no scored week has a bias away from zero"; w.result.solio.bias = -w.result.solio.bias; return [r2, "bias"]; },
+    "the average miss taken as the size of the bias (signed errors averaged)": (R) => { const r2 = clone(R), w = r2.weeks.find((x) => x.result && x.ours && !close(Math.abs(x.result.ours.bias), x.result.ours.mae)); if (!w) return "no scored week separates the two"; w.result.ours.mae = Math.abs(w.result.ours.bias); return [r2, "mae"]; },
+    "one listed player's points moved by one": (R) => { const r2 = clone(R), w = r2.weeks.find((x) => x.result && Object.keys(x.result.actual).length); if (!w) return "no week is scored yet"; w.result.actual[Object.keys(w.result.actual)[0]] += 1; return [r2, "actual"]; },
+    "the lead given to the model with the lower rank correlation": (R) => { const r2 = clone(R), w = r2.weeks.find((x) => x.result && ["solio", "ours"].indexOf(x.result.lead) >= 0); if (!w) return "no scored week has a lead"; w.result.lead = w.result.lead === "solio" ? "ours" : "solio"; return [r2, "lead"]; },
+    "a gameweek that is not finished is scored": (R, mc) => { const r2 = clone(R), w = r2.weeks.find((x) => !finishedBaked(mc, x.gw)); if (!w) return "every week in the record is finished"; w.result = { actual: {}, missing: 0, solio: { n: 0, rho: null, mae: null, bias: null }, ours: { n: 0, rho: null, mae: null, bias: null }, lead: "few", tb: {} }; return [r2, "unscored"]; },
+    "a finished, baked gameweek is left unscored": (R) => { const r2 = clone(R), w = r2.weeks.find((x) => x.result); if (!w) return "no week is scored yet"; w.result = null; return [r2, "scored"]; }
+  };
+  function holdsOn(name, check, MUT, label) {
+    const real = check(null), caught = [], missed = [], na = [];
+    Object.keys(MUT).forEach((m) => {
+      let r; try { r = MUT[m](); } catch (e) { r = "threw " + e.message; }
+      if (typeof r === "string") { na.push(m + " — " + r); return; }
+      let codes; try { codes = codesOf(check(r[0])); } catch (e) { codes = ["threw " + e.message]; }
+      if (codes.indexOf(r[1]) >= 0) { bit(m); red(name, m, "raised " + codes.join(",") + ": " + (check(r[0]).find((p) => p.split(":")[0] === r[1]) || "").slice(0, 200), label.split(/;| · /)[0].slice(0, 70)); }
+      (codes.indexOf(r[1]) >= 0 ? caught : missed).push(m + (codes.indexOf(r[1]) >= 0 ? "" : " (raised " + (codes.join(",") || "nothing") + ", wanted " + r[1] + ")"));
+    });
+    ok(name, real.length === 0 && missed.length === 0 && caught.length >= 1, label + (real.length ? " · " + real.slice(0, 3).join(" | ") : "") + (missed.length ? " · NOT CAUGHT: " + missed.join("; ") : " · " + caught.length + " mutation(s) caught"));
+    na.forEach((x) => skip(name.split(" ")[0] + " mutation: " + x.split(" — ")[0], x.split(" — ").slice(1).join(" — ") + " · on this view (" + name.split(":")[0].slice(0, 110) + "); it is asserted on the views where its rule applies, and SO28 holds that each bites on one at least"));
+  }
+  const bind = (MUT, R, mc) => { const o = {}; Object.keys(MUT).forEach((m) => { o[m] = () => MUT[m](R, mc); }); return o; };
+  const LREC = rd("data/solio_record.json");
+  const scoredSay = (R) => R.weeks.map((w) => "GW" + w.gw + (w.result ? " scored (n " + w.result.solio.n + ", Solio Analytics " + w.result.solio.rho + ", ours " + w.result.ours.rho + ", lead " + w.result.lead + ")" : " not scored")).join("; ");
+  holdsOn("SO25 [live] every week of the committed record is scored exactly when its gameweek is finished and baked on the committed block, and a scored week recomputes from its own rows: the listed players' points are the block's, the count, Spearman's rank correlation (tied values on their average rank), the average miss and the bias (projected minus scored) for both models, the lead, the tally and the totals",
+    (R) => checkScores(R || LREC, LMC), bind(SCORE_MUT, LREC, LMC), scoredSay(LREC));
+  holdsOn("SO25f the same on the frozen GW14 tree as committed: GW14 and GW15 are not finished there, so neither is scored", (R) => checkScores(R || G14REC, MC), bind(SCORE_MUT, G14REC, MC), scoredSay(G14REC));
+  {
+    /* planted: the frozen record's GW14 week (60 real rows of both models) on the frozen block with GW14 finished and points planted with ties, a blank and a player gone */
+    const MCs = clone(MC), R = clone(G14REC), w = R.weeks.find((x) => x.gw === 14), ids = Object.keys(w.solio.s).map(Number).sort((a, b) => a - b);
+    MCs.gw.events.find((e) => e.id === 14).fin = true;
+    ids.forEach((id, i) => { const p = MCs.players.find((x) => x.id === id); p.h = Object.assign({}, p.h); if (i % 9 === 4) delete p.h[14]; else p.h[14] = [90, (i * 7) % 11, 0, 0, 0, 1]; });
+    MCs.players = MCs.players.filter((p) => p.id !== ids[7]);
+    const Rs = SOL.updateRecord(R, null, MCs, null, { hash: HASH }).record;
+    holdsOn("SO25f the same on the frozen record with GW14 planted as finished (points with ties, a blank and a player gone from the block): the week is scored by updateRecord and every figure recomputes", (X) => checkScores(X || Rs, MCs), bind(SCORE_MUT, Rs, MCs), scoredSay(Rs));
+  }
+
+  /* ── SO26 the record holds the copy ── */
+  function checkCopy(R, c) {
+    const out = [], bad = (code, msg) => { out.push(code + ": " + msg); }, sol = c.sol, mc = c.MC;
+    R.weeks.forEach((w) => { if (w.ours && !(Tm(w.ours.asOf) < Tm(w.deadline))) bad("ours-late", "GW" + w.gw + ": our figures are dated at or after its deadline"); if (w.solio && !(Tm(w.solio.generatedAt) < Tm(w.deadline))) bad("copy-late", "GW" + w.gw + ": the copy is dated at or after its deadline"); });
+    R.weeks.forEach((w) => {
+      /* ours: from the block, when the block is the data before this week's deadline */
+      if (!w.solio || !(mc.gw.next === w.gw && Tm(mc.asOf) < Tm(w.deadline))) return;
+      if (!w.ours || w.ours.asOf !== mc.asOf || w.ours.hash !== c.hash) { bad("ours", "GW" + w.gw + ": our figures are not from the committed block (" + (w.ours ? w.ours.asOf + ", " + w.ours.hash : "none") + ")"); return; }
+      const ids = Object.keys(w.solio.s).map(Number), want = {}; let part = 0;
+      ids.sort((a, b) => a - b).forEach((id) => { if (c.ME.P[id]) want[id] = R3(Number(c.ME.ep(c.ME.P[id], w.gw))); else part++; });
+      if (JSON.stringify(w.ours.ep) !== JSON.stringify(want) || (w.ours.oursPartial || 0) !== part) bad("ours-ep", "GW" + w.gw + ": our figures for the listed players do not recompute from the block");
+    });
+    if (!sol || sol.ok === false) return out;
+    const ev = mc.gw.events.find((e) => e.id === sol.gameweek), dl = ev && typeof ev.dl === "string" ? ev.dl : sol.deadlineIso, w = R.weeks.find((x) => x.gw === sol.gameweek);
+    if (!(Tm(sol.generatedAt) < Tm(dl))) { if (w && w.solio && w.solio.generatedAt === sol.generatedAt) bad("copy-late", "GW" + sol.gameweek + ": a copy made after the deadline is in the record"); return out; }
+    if (!w || !w.solio) { bad("held", "the record has no GW" + sol.gameweek + " entry for the copy in data/solio.json"); return out; }
+    if (w.solio.generatedAt !== sol.generatedAt || w.solio.fetchedAt !== sol.fetchedAt) bad("generatedAt", "GW" + sol.gameweek + ": the record's copy is dated " + w.solio.generatedAt + ", data/solio.json " + sol.generatedAt);
+    const s = {}, lists = {}; sol.players.slice().sort((a, b) => a.id - b.id).forEach((p) => { s[p.id] = p.s; lists[p.id] = p.lists; });
+    const rk = Object.keys(w.solio.s), both = rk.filter((q) => q in s), wc = w.solio.counts, sameMatch = ["matched", "unmatched", "ambiguous"].every((q) => wc[q] === sol.counts[q]);
+    /* The entry's own count is its own list, and Solio Analytics' distinct rows are the copy's: true whatever block either was matched on.
+       The same players are listed when both were matched alike. A copy whose figures have not changed is matched again on each newer
+       block (and so is one kept through a failed read) while the entry keeps the players it was first matched to, so the lists may
+       then differ (the counts say so); every player in both still carries the copy's figure and lists (SO26f plants that state). */
+    if (rk.length !== wc.matched || Object.keys(w.solio.lists).join() !== rk.join() || wc.distinct !== sol.counts.distinct || wc.matched + wc.unmatched + wc.ambiguous !== wc.distinct) bad("ids", "GW" + sol.gameweek + ": the record lists " + rk.length + " players and counts " + wc.matched + " matched of " + wc.distinct + " (the copy has " + sol.counts.distinct + " distinct rows)");
+    else if (sameMatch && rk.join() !== Object.keys(s).join()) bad("ids", "GW" + sol.gameweek + ": matched alike, yet the record and the copy do not list the same players");
+    if (both.some((q) => w.solio.s[q] !== s[q] || w.solio.lists[q] !== lists[q])) bad("figure", "GW" + sol.gameweek + ": a figure or a list in the record is not the copy's");
+    if (!both.length) bad("figure", "GW" + sol.gameweek + ": the record and the copy have no player in common");
+    if (w.solio.cutoff !== sol.cutoff || w.solio.topN !== sol.topN || w.solio.boundOk !== sol.boundOk) bad("bound", "GW" + sol.gameweek + ": the cutoff, the list length or the bound is not the copy's");
+    if (Tm(w.deadline) !== Tm(dl) || w.solio.hoursBefore !== R2((Tm(dl) - Tm(sol.generatedAt)) / 3.6e6)) bad("deadline", "GW" + sol.gameweek + ": the deadline or the hours before it are not the block's");
+    return out;
+  }
+  const COPY_MUT = {
+    "one figure in the record moved by 0.05": (R, c) => { const w = c.sol && c.sol.ok !== false ? R.weeks.find((x) => x.gw === c.sol.gameweek && x.solio) : null; if (!w || !(Tm(c.sol.generatedAt) < Tm(w.deadline))) return "no copy from before its deadline is in hand";
+      const r2 = clone(R), k = Object.keys(w.solio.s).find((q) => c.sol.players.some((p) => String(p.id) === q)); if (k === undefined) return "the record and the copy have no player in common";
+      r2.weeks.find((x) => x.gw === w.gw).solio.s[k] = R3(w.solio.s[k] + 0.05); return [r2, "figure"]; },
+    "one listed player dropped from the record": (R, c) => { const w = c.sol && c.sol.ok !== false ? R.weeks.find((x) => x.gw === c.sol.gameweek && x.solio) : null; if (!w || !(Tm(c.sol.generatedAt) < Tm(w.deadline))) return "no copy from before its deadline is in hand";
+      const r2 = clone(R), w2 = r2.weeks.find((x) => x.gw === w.gw), k = Object.keys(w.solio.s)[0]; delete w2.solio.s[k]; delete w2.solio.lists[k]; return [r2, "ids"]; },
+    "the record keeps an older copy (its generation time a minute earlier)": (R, c) => { const w = c.sol && c.sol.ok !== false ? R.weeks.find((x) => x.gw === c.sol.gameweek && x.solio) : null; if (!w || !(Tm(c.sol.generatedAt) < Tm(w.deadline))) return "no copy from before its deadline is in hand";
+      const r2 = clone(R); r2.weeks.find((x) => x.gw === w.gw).solio.generatedAt = new Date(Tm(w.solio.generatedAt) - 60000).toISOString(); return [r2, "generatedAt"]; },
+    "one of our figures moved by 0.05": (R, c) => { const w = R.weeks.find((x) => x.solio && x.ours && c.MC.gw.next === x.gw && Tm(c.MC.asOf) < Tm(x.deadline)); if (!w) return "the block is not the data before any recorded week's deadline";
+      const r2 = clone(R), k = Object.keys(w.ours.ep)[0]; r2.weeks.find((x) => x.gw === w.gw).ours.ep[k] = R3(w.ours.ep[k] + 0.05); return [r2, "ours-ep"]; },
+    "our figures taken from data after the deadline": (R) => { const w = R.weeks.find((x) => x.ours); if (!w) return "no week carries our figures"; const r2 = clone(R); r2.weeks.find((x) => x.gw === w.gw).ours.asOf = new Date(Tm(w.deadline) + 3600000).toISOString(); return [r2, "ours-late"]; }
+  };
+  const bindC = (R, c) => { const o = {}; Object.keys(COPY_MUT).forEach((m) => { o[m] = () => COPY_MUT[m](R, c); }); return o; };
+  const matchSay = (R, c) => { const w = R.weeks.find((x) => x.gw === c.sol.gameweek && x.solio); return !w ? "" : ["matched", "unmatched", "ambiguous"].every((q) => w.solio.counts[q] === c.sol.counts[q]) ? " (matched alike: the same players)" : " (the entry was matched on other data: " + w.solio.counts.matched + " players against the copy's " + c.sol.counts.matched + ", those in both compared)"; };
+  const copySay = (R, c) => (c.sol && c.sol.ok !== false ? "GW" + c.sol.gameweek + " copy of " + String(c.sol.generatedAt).slice(0, 16) + "Z, " + c.sol.players.length + " players" + matchSay(R, c) : "no copy") + " · ours from this block for " + (R.weeks.filter((w) => w.ours && w.ours.hash === c.hash).map((w) => "GW" + w.gw).join(", ") || "no week");
+  holdsOn("SO26 [live] the committed record's entry for the copy's gameweek holds the copy in data/solio.json when the copy was made before that deadline and never when after: its times, the hours before the deadline, the cutoff, the bound, as many players as it counts, the same players when both were matched alike, and the copy's figure and lists for every player in both; our figures for the coming gameweek are the committed block's, recomputed, and no week's figures are dated at or after its deadline",
+    (R) => checkCopy(R || LREC, liveCtx), bindC(LREC, liveCtx), copySay(LREC, liveCtx));
+  holdsOn("SO26f the same on the frozen GW14 tree as committed: the record's GW15 entry holds the GW15 copy read on 5 Dec, and its GW14 entry carries our figures from the GW14 block", (R) => checkCopy(R || G14REC, frozenCtx), bindC(G14REC, frozenCtx), copySay(G14REC, frozenCtx));
+
+  {
+    /* planted: the state the "matched alike" clause leaves out. The frozen tree's GW15 copy is read again with the same figures on a block
+       where one listed player has changed club, so data/solio.json is matched again (one player fewer) and the record's entry is not. */
+    if (!REMATCH || REMATCH.code !== 0) ok("SO26f the cut-out state, planted", false, "the planted run did not complete: " + (REMATCH ? REMATCH.line : "not run"));
+    else {
+      const r = REMATCH.root, MCm = REMATCH.MC, MEm = SOL.freshME(MCm);
+      const sol2 = JSON.parse(fs.readFileSync(path.join(r, "data", "solio.json"), "utf8")), R2x = JSON.parse(fs.readFileSync(path.join(r, "data", "solio_record.json"), "utf8"));
+      const c2 = { MC: MCm, ME: MEm, PLAN, sol: sol2, hash: hashOf(MCm, MEm), firstGw: N6.firstGw }, w = R2x.weeks.find((x) => x.gw === sol2.gameweek);
+      const differ = !!w && Object.keys(w.solio.s).length === sol2.players.length + 1 && sol2.generatedAt === G14SOL.generatedAt;
+      holdsOn("SO26f the cut-out state, planted (the copy matched again on a block where a listed player changed club, the record's entry as first matched): the lists differ and the counts say so, the entry still counts its own players, and every player in both carries the copy's figure",
+        (X) => (differ ? [] : ["planted: the copy was not matched again one player short of the entry, so this is not the state"]).concat(checkCopy(X || R2x, c2)), bindC(R2x, c2), copySay(R2x, c2));
+    }
+  }
+
+  /* ── SO27 PRE.solio is fold() of the committed files ── */
+  {
+    const foldOf = (S, root, mc, plan, state, pre, hash) => JSON.stringify(S.fold({ MC: mc, PLAN: plan, STATE: state, sheet: pre.claims, root, hash }));
+    const g14root = tmpRoot("g14fold", { "data/solio.json": g14Text("solio.json"), "data/solio_record.json": g14Text("solio_record.json") });
+    const muts = [["the minimum gap printed as another number", () => mutantSO("const MIN_GAP = 0.2;", "const MIN_GAP = 0.3;")], ["the level cap printed as another number", () => mutantSO("const LEVEL_CAP = 0.4;", "const LEVEL_CAP = 0.5;")],
+      ["the record's verdict left out of the fold", () => mutantSO("lead: isO(w.result) ? w.result.lead : null, scored: isO(w.result), oursWhy: w.oursWhy || \"\" })), verdict: R.verdict, tbTotals: R.tbTotals };", "lead: isO(w.result) ? w.result.lead : null, scored: isO(w.result), oursWhy: w.oursWhy || \"\" })), verdict: null, tbTotals: R.tbTotals };")]];
+    bites("SO27 [live] the committed PRE.solio is byte for byte what fold() gives on the committed block, plan, state, claims sheet, copy and record (a build that printed one second view and committed another is caught)",
+      (S) => foldOf(S, ROOT, LMC, LPLAN, LSTATE, LPRE, LHASH) === JSON.stringify(LPRE.solio), muts, stateOf(LMC, LPRE));
+    bites("SO27f the same on the frozen GW14 tree", (S) => foldOf(S, g14root, MC, PLAN, STATE, PRE, HASH) === JSON.stringify(PRE.solio), muts, stateOf(MC, PRE));
+  }
+
+  /* ═════════ SO28 no SO23–SO26 mutation was skipped on every view ═════════ */
+  {
+    const fams = { SO23: TB_MUT, SO24: COUNT_MUT, SO25: SCORE_MUT, SO26: COPY_MUT }, never = [];
+    Object.keys(fams).forEach((k) => Object.keys(fams[k]).forEach((m) => { if (!BIT[m]) never.push(k + " " + m); }));
+    ok("SO28 every SO23–SO26 mutation bit on at least one view in this run (the committed tree, the frozen tree or a planted case), so a mutation skipped where its rule does not apply is never skipped everywhere",
+      never.length === 0, never.join("; ") || Object.keys(BIT).length + " mutations, each caught on 1 to " + Math.max.apply(null, Object.keys(BIT).map((m) => BIT[m])) + " views");
   }
 
   console.log("SUITE solio " + pass + "/" + (pass + fail) + (skipped ? " · " + skipped + " skipped" : "") + " · " + ((Date.now() - t0) / 1000).toFixed(1) + " s");

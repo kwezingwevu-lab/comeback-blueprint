@@ -1,0 +1,282 @@
+[
+ {
+  "severity": "major",
+  "where": "src/ui.jsx:4281-4288 (asIsDraft), call site src/ui.jsx:5985; test qa/components.cjs:4765",
+  "what": "The Draft tab's 'As is, no signings' panel prints a different eleven from the one the tie-break function, the claims sheet and the Second view's own 'As is:' lines use. The panel shows 3-5-2 with Roefs in goal and McBurnie starting, Tzolakis and Branthwaite on the bench. The plan engine's best eleven for the same fifteen is 4-5-1 with Tzolakis and Branthwaite in, McBurnie and Roefs out (43.22, the figure the claims sheet calls 'as is'). Following the panel costs 0.98 Draft expected points on our own figures (Tzolakis 4.10 v Roefs 3.62; Branthwaite 3.61 v McBurnie 3.11). It also means a Draft as-is tie-break could never reach the printed eleven. Probably older than this refresh (the as-is path dates from 30 Nov), not checked in git.",
+  "evidence": "The Draft tab passes rosterInfo.codes (player codes, e.g. 95658, from data/live.json) to asIsMc, which looks them up in mc.E.P by element id (43, 295, ...), gets nothing and returns null, so asIsDraft falls back to engine.js draftXIBase. The test passes element ids (EN.draftRoster ids), not what the app passes, so it stays green. Screenshot: <session scratchpad, not in the repository>/gw15/solio/shots/df-asis.png. On the same tab the Second view says 'As is: Starting place: Ampadu, as ours. Level on ours (Ampadu 3.12, McBurnie 3.11)', i.e. McBurnie benched.",
+  "fix": "In asIsDraft map the roster codes to element ids (draftEl(c, ctx).classic.id) before calling asIsMc, keep engine.js as the fallback only. Make the components test call it as the app does (draftRoster(...).codes) and assert model === 'plan', with a mutation that passes raw codes. Rebuild and re-shoot df-asis and pitch-draft."
+ },
+ {
+  "severity": "major",
+  "where": "src/ui.jsx:1631 (out.xiHead) and 1627-1632 (main = the 'field' lineup in Draft)",
+  "what": "The Draft Second view's table is headed 'GW15: your eleven and bench beside Solio Analytics' but lists the hypothetical roster the stress test leaves: Ajayi and Tonali are in it (he owns neither; the waiver run is at 13:30Z and Ajayi is only the backup claim, landing in 24% of simulated runs), and his own Elvedi and Tielemans are missing. The tie-break lines above carry the 'hypothetical until the waiver run' label; the table does not.",
+  "evidence": "Rendered table rows: Tzolakis, Murillo, Hill, Silva, Branthwaite, Ajayi, Mbeumo, Cunha, Gomez, Tonali, N.Jackson; bench Ampadu, McBurnie, Isidor, Roefs. PRE.solio.tieBreaks.draft field lineup has hypothetical true. Screenshot: <session scratchpad, not in the repository>/gw15/solio/shots/df-vp-1.png",
+  "fix": "When main.hypothetical is true, head the table 'GW15: the eleven and bench the claims would leave (hypothetical until the waiver run) beside Solio Analytics', or show the as-is roster until the run is processed. Add a components check on the heading for a hypothetical field lineup."
+ },
+ {
+  "severity": "minor",
+  "where": "src/ui.jsx:4379 (sq-asis caption)",
+  "what": "The Squad tab's as-is eleven starts Rogers (3.63 on ours) over Silva (3.82) but its caption still says 'picked by the same rules as the plan (C1 rules 2 and 3)'. The Solio Analytics tie-break that made the swap is not named where the eleven is printed (it is on the Plan tab and in the landing's closed Why).",
+  "evidence": "sq-asis text: 'Starting eleven (4-3-3) Verbruggen, De Cuyper, Konsa, Muharemović, Hill, Rogers, Mbeumo, Gomez, Haaland, Isak, Calvert-Lewin ... Bench, in order Silva, Tavernier, Janelt ... picked by the same rules as the plan (C1 rules 2 and 3)'.",
+  "fix": "When the as-is lineup differs from its base, add one line: 'Solio Analytics tie-break: Rogers starts for Silva (level on ours, 0.19 apart); both figures are on the Plan tab under Second view.'"
+ },
+ {
+  "severity": "minor",
+  "where": "src/ui.jsx:1641-1645 (diffs use the main lineup's ids only)",
+  "what": "The largest disagreement on a player he owns is shown nowhere. Konsa starts in the as-is Classic eleven on our 4.17; Solio Analytics has him at 1.04 (in its transfers-out list), 3.13 apart. The Classic panel's 'No player here is 1.00 or more apart' covers only the Free Hit fifteen (largest there: Haaland 0.95). The official feed has Konsa available at 100% and he played 90 minutes in GW14, so this is Solio's view, not a flag. It does not change GW15 if the Free Hit is played; benching him for Rogers is 0.54 on ours, not level, so no tie-break applies.",
+  "evidence": "data/solio.json: Konsa id 31 s 1.043 lists 'O'; engine GW15 ep 4.173, P(start) 0.80; live feed at 08:53Z still 1.043.",
+  "fix": "Run the 'differ by 1.00 or more' line over the as-is fifteen too in Classic (prefixed 'As is:'), so it reads 'As is: Konsa ours 4.17, Solio Analytics 1.04'. Worth one sentence in the reply as well."
+ },
+ {
+  "severity": "minor",
+  "where": "CLAUDE.md:397 and 403 (written by pipeline/partm.cjs:86-93); data/weekly.js:42",
+  "what": "Part M's second-view sentences are loosely worded. Classic: 'no level call needed it' is true of the plan's eleven only, while the app counts one Classic tie-break taken this week (as is). Draft: 'no level call needed it' is not accurate; two calls were level on ours (Tonali v Ampadu 0.33, Ampadu v McBurnie 0.01) and Solio Analytics simply lists none of those players. weekly.js's classic.second_view.taken [] has the same unlabelled scope.",
+  "evidence": "PRE.solio.tieBreaks.taken = {classic: 1, draft: 0}; takenBy.classic = {plan: 0, asis: 1}; Draft field decisions are 'undecidable' with why 'neither-listed', not 'not-level'.",
+  "fix": "partm.cjs: say 'on the plan's eleven nothing was level' or 'level calls it could not separate (players outside its lists)' from the decisions' outcomes, and add ', as is: Rogers starts for Silva' when the as-is lineup took one. Name the lineup in weekly.js's second_view (source: 'plan' / 'field')."
+ },
+ {
+  "severity": "minor",
+  "where": "src/ui.jsx:1597 (out.snap) and the limits line at 1689",
+  "what": "The snapshot line gives times with no date and no time zone: 'made Fri 10:34; read Fri 10:34. Ours are from our data of Fri 10:34.' Part M writes the same moment as 'Fri 11 Dec 10:34 SAST'. A copy kept after a failed read would be a week-old 'Fri' with nothing to tell it apart.",
+  "evidence": "plan-solio and df-solio first line, both screenshots.",
+  "fix": "Print the date and SAST as Part M does."
+ },
+ {
+  "severity": "minor",
+  "where": "src/ui.jsx:1663-1666 (record line); pipeline/solio.cjs scoreWeek",
+  "what": "'Ours led' is printed on a rank-correlation difference of 0.04 over 60 players (0.13 v 0.09), both within noise of zero (standard error about 0.13), with no word on size. One of the 60 rows is Tarkowski, listed by Solio at 0 in its transfers-out list, 0 on ours, 0 scored: a row both models get right for free.",
+  "evidence": "Recomputed rho 0.0877 and 0.1297, n 60; record row id 229: Solio 0, ours 0, actual 0.",
+  "fix": "Add to the record line or the limits: 'a lead of this size on 60 players is within chance; the gate counts leads, not their size.' Consider leaving a row both models put at 0 out of the count, or say it is included."
+ },
+ {
+  "severity": "minor",
+  "where": "src/ui.jsx:1681-1682 (out.verdict)",
+  "what": "The verdict line leaves out the manager's approval and speaks of 'the solver' on the Draft tab. 'It enters the solver only after leading on rank correlation in 3 scored gameweeks ... and then 2 more in a row (Part J)' omits 'and then only with your approval' (N6, E-236 rule 3); in the Draft panel there is no solver (the panel's own rule line says so).",
+  "evidence": "df-solio verdict text is identical to plan-solio's.",
+  "fix": "Append 'and then only with your approval' to the not-promotable verdict; in Draft say 'drives nothing beyond tie-breaks in Draft either'."
+ },
+ {
+  "severity": "minor",
+  "where": "data/solio_record.json weeks[1].solio.jitter; PRE.solio.tieBreaks classic/asis",
+  "what": "The one tie-break taken is thin and may flip on a later read. Solio's Rogers-Silva gap was 0.269 against a 0.20 minimum; 19 minutes later it was 0.258; this gameweek's two copy replacements moved figures by medians of 0.014 and 0.112. It only matters if he does not play the Free Hit.",
+  "evidence": "Live feed 08:53:37Z: Rogers 3.820, Silva 3.562.",
+  "fix": "No code change needed now. Say in the reply that the as-is swap is a coin flip on both models (0.19 on ours) and re-read it on the post-waiver refresh. Log the jitter against MIN_GAP as E-236's open item asks."
+ },
+ {
+  "severity": "minor",
+  "where": "pipeline/solio.cjs:578-588 (scoreDecision); src/ui.jsx limits list",
+  "what": "The as-is tie-break will be scored in the Classic tally after the deadline (Rogers' points against Silva's) even if the Free Hit is played and neither is in his team. The limits explain when a bench or vice call does not count but say nothing about a place call on an eleven he did not field.",
+  "evidence": "scoreDecision returns solio/ours/level for kind 'place' on points alone; publishedOf logs the as-is lineup's taken decisions with sources ['asis'].",
+  "fix": "Add a limit: 'A starting-place call is scored on the two players' points whichever eleven you fielded', or mark a call printed only on an eleven that was not played as not in play."
+ },
+ {
+  "severity": "major",
+  "where": "src/ui.jsx lines 2474, 3876, 3891 and 1802 (all rendered in dist/index.html, Plan tab); pipeline/partm.cjs line 240 (CLAUDE.md Part M line 401)",
+  "what": "The built app and Part M still describe a Bench Boost as part of the plan, though it was played in GW14 and no path plays one in GW15-19.",
+  "evidence": "Rendered Plan tab with his saved state: 'Both with the Free Hit and Bench Boost. Your call before Sat 12 Dec 15:30 SAST.' (visible without opening anything); 'Both columns play the Free Hit and the Bench Boost in their best December pair, searched as a pair'; 'Your plan adds the Free Hit (the Bench Boost moves with it): +6.8 more'; row label 'Your plan: Free Hit and Bench Boost in December, Wildcard 1 in GW19'. Part M: 'Your plan adds the free hit and moves the bench boost: 1542.6'. All five strings are hard-coded. plan.json says the opposite: bbGw null on every path and pinSkip 'the bench boost is already played'. The landing itself is clean.",
+  "fix": "Make the five strings depend on whether the Bench Boost is in chipsUsed. When it is played, say 'Both with the Free Hit' and 'Your plan adds the Free Hit', drop the pair-search sentence, and label the row 'Your plan: Free Hit GW15, Wildcard 1 in GW19'. Then rebuild and rewrite Part M."
+ },
+ {
+  "severity": "major",
+  "where": "data/plan.json horizons.candidates and horizons.best (built by pipeline/plan.cjs); src/ui.jsx line 3513; pipeline/partm.cjs line 121; CLAUDE.md Part M 'Gameweek, month and season'",
+  "what": "Part M and the Plan tab call the plan 'the best found' for December, but the Wildcard-now path priced on the same tab scores 1.80 more in December.",
+  "evidence": "timing.nowFh (Wildcard GW15, Free Hit GW17) is 60.02 + 70.54 + 62.72 + 62.05 = 255.33 for GW15-18 against the plan's 253.53, a gap of 1.80 against a tolerance of 0.32; to GW19 it is 321.45 against 321.32 (level). horizons.candidates holds plan, now, later, never and three lenses but not nowFh, so best.month is 'plan'. The Plan tab prints 'December 255.3 | 253.5' in the wildcard table, then 'December 375 | best 375 | none' and 'the best found for December' below it. The season row already uses the nowFh path as best (1544).",
+  "fix": "Add the nowFh path to the horizons candidates so December shows best 376 with its cost, or word it as 'the best found with Wildcard 1 in GW19 (your rule); Wildcard now scores 1.8 more in December'. The to-GW19 line should say level, not best."
+ },
+ {
+  "severity": "minor",
+  "where": "pipeline/solve.py one_week_best, line 207 (budget row uses P[i]['pr'] for all fifteen)",
+  "what": "The free-hit solver charges kept players today's price instead of their selling value, so it cannot spend £0.5m the game would allow; the Free Hit leaves £0.6m in the bank, which is worth nothing on a one-week chip.",
+  "evidence": "De Cuyper (price 5.7, sells 5.4) and Haaland (15.8, sells 15.6) are kept. My exact model with kept players at selling value finds 64.19 against 63.885: Mbeumo kept (4.66) in place of N.Jackson (4.36), Walle Egeli (0.26) in place of Crooks (1.23), 5-4-1, bank £0.0m. The gain is 0.30, or about 0.20 once the weaker bench is weighted at the plan's 0.1; Mbeumo has played 45, 45 and 75 minutes in the last three. It is level within 0.32, so no change to this week's fifteen. src/engine.js costedSquad already fixed this over-charge for the quick model on 2 Oct.",
+  "fix": "In one_week_best, cost a player already in the held fifteen at his selling value, as fh_bank on free_hit.py line 178 already does. Not needed for GW15; do it before the second Free Hit and log it in ERRORS.md."
+ },
+ {
+  "severity": "minor",
+  "where": "dist/index.html Plan tab: plan-strip, plan-wcnow-verdict, plan-choice",
+  "what": "The Plan tab gives three different readings of what the GW19 wildcard rule costs, and the header strip's reading is not like for like.",
+  "evidence": "Strip: 'Solver's best 320, wildcard GW15; yours +1.8' compares his plan with the Free Hit (321.32) against the solver's plan without it (319.57), with no caveat on the strip (the landing does add 'it holds the free hit'). Table: 'Wildcard 1 now gives +0.1 to GW19' (321.45 against 321.32, both with the Free Hit). Choice line: 'Waiting for GW19 costs about 5.5 points to GW19 (both plans holding the free hit)' (319.57 against 314.07), a case his own rule excludes because a held Free Hit is lost.",
+  "fix": "Put 'it holds the Free Hit' on the strip, and lead the choice line with the like-for-like figure (about 0.1 to GW19 with the Free Hit played in both), keeping 5.5 as the free-hit-held case."
+ },
+ {
+  "severity": "minor",
+  "where": "pipeline/weekly.cjs line 314; data/weekly.js classic.why[0]",
+  "what": "data/weekly.js why line states the plan against the solver's best with the wrong sense.",
+  "evidence": "'The cost of the manager's rules: the solver's own best plan ... 319.57 ...; the plan of record (wildcard GW19) is 321.32, -1.75 less.' The plan is 1.75 more, not less, and the comparison is not like for like. The string is embedded in dist/index.html but I found no place in src/ui.jsx that renders classic.why, so it reaches the next session, not the manager.",
+  "fix": "Write '1.75 more (the plan plays the Free Hit, the solver's best holds it)' when the difference is negative, or use the like-for-like nowFh figure."
+ },
+ {
+  "severity": "minor",
+  "where": "dist/index.html Chips tab: 'Regret, chip by chip' and 'This week, the app's own model'",
+  "what": "The Chips tab's quick-model table prices Triple Captain and Bench Boost 'now' although both set-one chips are spent, and says no chip this week beside the plan's Free Hit.",
+  "evidence": "Rendered: 'TC 7.8 | 0.0 | no window', 'BB 12.6 | 0.0 | no window', 'FH 0.0 | 0.0 | no window', with 'Now is what the chip is worth this week'; and 'This week, the app's own model: no chip ... Bench Boost, Triple Captain and Free Hit wait for a confirmed window'. The same tab lists 'Used so far 3xc GW7, bboost GW14'. The panel carries the note that the solved plan stands where they disagree.",
+  "fix": "Drop or grey the rows for chips in chipsUsed until GW20, and have the quick model's 'this week' line defer to the plan's chip when one is planned."
+ },
+ {
+  "severity": "minor",
+  "where": "src/ui.jsx seedState (line 843); dist/index.html Plan tab, 'Wildcard fifteen' and 'Three fifteens, priced'",
+  "what": "On a device with no saved state, the quick-model panels price his squad from season-start prices and show the Free Hit fifteen as £0.5m over budget.",
+  "evidence": "Rendered with empty storage: 'Cost £95.6m of £97.4m' and 'written plan 57.31 | £97.9m | £-0.5m'. Rendered with state/kwezi.json seeded: '£95.6m of £98.8m' and 'written plan | £98.2m | £0.6m', which is correct. seedState sets purchase to now_cost less cost_change_start for every player, which is wrong for the eight bought since GW5. The landing and the solved-plan panels are unaffected (bank £0.6m in both renders).",
+  "fix": "Seed purchase prices from the block's classic.sell paid values, which the block already carries, instead of season-start prices."
+ },
+ {
+  "severity": "minor",
+  "where": "CLAUDE.md Part M, Classic paragraph; dist/index.html landing 'Why this plan' and Plan tab 'Second view'",
+  "what": "Part M says the second view broke no tie; the app says it broke one.",
+  "evidence": "Part M: 'Second view (Solio Analytics ...): no level call needed it'. App: 'it broke 1 tie on our level calls this week (as is: Rogers starts for Silva)'. My recompute of the as-is eleven confirms Silva 3.82 and Rogers 3.63, 0.19 apart. Part M's sentence is true of the plan's Free Hit week only (weekly.js second_view.taken is empty) but does not say so.",
+  "fix": "Have partm.cjs say 'no level call in the plan's week needed it; one taken on the as-is eleven (Rogers for Silva)'."
+ },
+ {
+  "severity": "minor",
+  "where": "data/plan.json plan.weeks[2] (GW17, De Cuyper to Gabriel)",
+  "what": "The GW17 move leaves the bank at exactly £0.0m, so a £0.1m price move breaks it, and the price watch covers only this week's buys.",
+  "evidence": "Replay: 2.8 + De Cuyper's sale 5.4 less Gabriel 8.2 = 0.0. A Gabriel rise to 8.3, or a De Cuyper drop to 5.6 (sale 5.3), leaves it £0.1m short. Gabriel has net transfers in of about 67,600 since the deadline, below the engine's rise threshold today. The Plan tab's price watch names only B.Fernandes, Barnes and Vuskovic.",
+  "fix": "No change for GW15; the week is re-solved after the Free Hit. Extend the price watch to later planned buys that leave under £0.1m of cover."
+ },
+ {
+  "severity": "major",
+  "where": "/home/user/comeback-blueprint/fpl/src/mc_analysis.js weekFirstClaims (append loop and adjacent-swap loop, MC_LIST_STEP 0.005); surfaces in data/pre.json claims.sheet, data/weekly.js draft.claims, CLAUDE.md Part M, dist/index.html df-claims",
+  "what": "A better backup is missing from the claims sheet. N.Williams (NFO, DEF, fit, unowned) for Elvedi beats Ajayi for Elvedi on both measures, and lodged directly behind Mukiele it makes the list level on GW15 and better to GW20. The list builder cannot find it: it only appends at the end and has no horizon tie-break between lists.",
+  "evidence": "Single swaps on today's roster (engine): N.Williams for Elvedi +0.493 in GW15, -0.267 GW15-20; Ajayi for Elvedi +0.473, -3.088. Same claimsMC as the sheet (2,000 runs, seed 909): sheet list Mukiele, Tonali, Ajayi = GW15 44.1723, to GW20 mean 268.925, p10 265.44. Mukiele, N.Williams, Tonali, Ajayi = GW15 44.1767 (+0.004, level within 0.005), to GW20 269.507 (+0.58), p10 268.08 (+2.64); N.Williams lands in 22.1% of runs (91% of the runs where Mukiele is lost), Ajayi drops to 2.1%. Appended after Tonali instead, N.Williams lands only 4.1% (rivals behind take him in round 1), which is why the greedy append picked Ajayi (+0.114) over him (+0.020) and then stopped. Five other seeds give the same ordering. Outcome if Mukiele is lost and N.Williams lands with Tonali: GW15 43.748, to GW20 268.08 (flat on today) against 43.728 and 265.44 with Ajayi. Tonali is on no rival's modelled list, so moving him down one place costs nothing in the model. Solio Analytics' own top unowned figure is N.Williams 4.63 (information only). Scripts: <session scratchpad, not in the repository>/gw15/draft/backups.cjs and more.cjs.",
+  "fix": "Before 13:30Z: rebuild the sheet so the lodged order is 1. Mukiele for Elvedi, 2. N.Williams for Elvedi (backup), 3. Tonali for Tielemans, 4. Ajayi for Elvedi (second backup, costs later). In weekFirstClaims: try each backup at every position, not only the end, and among lists whose GW mean is within MC_LIST_STEP keep the one with the higher horizon mean (the manager's 'horizon only breaks ties', applied to the list). Add a rule with a mutation in qa/mc_optimisers.cjs (no unlisted candidate for a listed drop beats a listed backup on both figures and lands more often when inserted behind its first choice), a ledger entry, then re-run precompute, weekly, Part M and the build. If the code cannot ship in time, the reply states the four-line order with these engine figures and says the app's sheet is one backup short."
+ },
+ {
+  "severity": "major",
+  "where": "/home/user/comeback-blueprint/fpl/src/ui.jsx asIsDraft (line 4281) called at line 5985 with roster = draftRoster(state, ctx).codes; shipped in dist/index.html (line 37155); test gap in qa/components.cjs E-222 Draft check (line 4763-4766)",
+  "what": "The Draft tab's 'As is, no signings' panel and its pitch do not print the best legal eleven on the plan's engine (N2b). They print the old engine.js eleven, with the reserve keeper first on the bench.",
+  "evidence": "Rendered dist/index.html at 390x844: 'Starting eleven (3-5-2): Roefs, Murillo, Hill, Silva, Gomez, Cunha, Mbeumo, Tielemans, Ampadu, N.Jackson, McBurnie. Bench, in order: Tzolakis, Branthwaite, Elvedi, Isidor' under the caption 'the best legal eleven on this gameweek's expected points'. On the plan's engine that eleven is 42.233; the best is 43.217 (Tzolakis 4.10 over Roefs 3.62, Branthwaite 3.61 over McBurnie 3.11), a 0.98 gap. The same tab's assault section starts Tzolakis, and data/pre.json has the right eleven. Cause: the tab passes player codes (e.g. 473284), asIsMc looks them up in mc.E.P, which is keyed by element id, gets nothing, returns null, and the engine.js fallback draws the panel. Proof: a scratch copy of dist with the codes mapped through ctx.byCode prints '4-5-1: Tzolakis, Murillo, Hill, Silva, Branthwaite, Mbeumo, Cunha, Gomez, Tielemans, Ampadu, N.Jackson; bench McBurnie, Elvedi, Isidor, Roefs'. The E-222 Draft test passes engine ids to asIsDraft, a path the tab never takes, and the PV2 pitch test compares the pitch with the panel, so both are wrong together. Present since E-222 (30 Nov), not new today. Screenshots: <session scratchpad, not in the repository>/gw15/draft/shots/df-asis-shipped-390.png and df-asis-patched-390.png; probe asis_probe.cjs in the folder above shots.",
+  "fix": "In asIsDraft, map each code to its element id (ctx.byCode[code].id) before asIsMc. Make the E-222 Draft assertion and E235_DRV call asIsDraft with draftRoster(state, ctx).codes on a context where codes differ from ids, assert model === 'plan' on that path, and add the mutation (the engine.js fallback eleven is caught). Ledger entry. Until it ships, the reply takes the as-is Draft eleven from the engine: Tzolakis; Murillo, Hill, Silva, Branthwaite; Mbeumo, Cunha, Gomez, Tielemans, Ampadu; N.Jackson; bench McBurnie, Elvedi (level, 3.109 v 3.108), Isidor; keeper Roefs."
+ },
+ {
+  "severity": "minor",
+  "where": "/home/user/comeback-blueprint/fpl/CLAUDE.md Part M, the paragraph beginning 'Draft GW15: 3 claims'",
+  "what": "Part M's Draft line lists the three claims flat. It does not mark Ajayi as a backup that costs later, carries no GW15 figure (the figures the list is ranked on), and quotes a stress value below today's without saying why.",
+  "evidence": "'Lodge in this order: Mukiele for Elvedi (DEF); Tonali for Tielemans (MID); Ajayi for Elvedi (DEF). Worth 265.4 Draft expected points to GW20 under the stress test, a mean of 268.9 over 2000 simulated waiver runs, against 268.1 today.' The 265.4 is 2.6 below doing nothing because the stress outcome is Ajayi landing (-3.09 to GW20); a session writing the reply from Part M alone could present three equal claims (the E-232 class of error).",
+  "fix": "Have pipeline/partm.cjs write each line as sheet_text.cjs does (first choice or backup for whom, gain in GW15, gain GW15 to GW20, 'costs later'), plus the week line 'GW15 expected 44.17 with these claims (43.22 as is, 44.31 if every first choice lands)'."
+ },
+ {
+  "severity": "minor",
+  "where": "/home/user/comeback-blueprint/fpl/pipeline/sheet_text.cjs",
+  "what": "The reply tool prints a backup's negative horizon figure but never the words 'costs later', which the app and data/weekly.js both carry.",
+  "evidence": "Output today: '3. Ajayi for Elvedi (backup for Mukiele) · gain in GW15 +0.47 · gain GW15 to GW20 −3.09'. The sheet line has costsLater true.",
+  "fix": "Append ' · costs later' when the line's gain is below zero, and have the sheetText rows carry the flag so qa/mc_optimisers.cjs can check it."
+ },
+ {
+  "severity": "minor",
+  "where": "/home/user/comeback-blueprint/fpl/data/weekly.js draft.claims[].why (written by pipeline/weekly.cjs)",
+  "what": "data/weekly.js claim 'why' strings carry the model's land odds, one of them 100%, which the E-233 rule keeps out of anything quoted to the manager.",
+  "evidence": "'Tonali for Tielemans (MID), first choice: ... lands in 100% of 2000 simulated waiver runs'; Mukiele 76%, Ajayi 24%. The rendered app does not print these strings (no 'lands in N%' and no '100%' on the Draft tab), so the risk is a reply copied from the file.",
+  "fix": "Drop the model land odds from the why strings, or cap and label them as model draws; the reply quotes the app's Lands column (the record) only."
+ },
+ {
+  "severity": "minor",
+  "where": "dist/index.html Draft tab: df-assault-fifteen against df-solio-xi; data/weekly.js draft.xi (5-4-1 with Ajayi)",
+  "what": "One tab shows two different rosters 'after the claims': the assault's fifteen assumes both first choices land (Mukiele and Tonali), while the Solio Analytics table headed 'GW15: your eleven and bench' and the weekly block's eleven use the stress outcome (Tonali and Ajayi, no Mukiele). The table heading is not marked hypothetical.",
+  "evidence": "df-solio table rows: Tzolakis, Murillo, Hill, Silva, Branthwaite, Ajayi, Mbeumo, Cunha, Gomez, Tonali, N.Jackson, then Ampadu, McBurnie, Isidor, Roefs; the assault lists Mukiele (claim) and Tonali (claim). Ajayi is a player he does not own and, on the model's own draws, lands in 24% of runs.",
+  "fix": "Head the Solio table 'on the roster the stress test leaves (hypothetical until the run)' or build it on the first-choice fifteen the assault names; use one definition across the tab."
+ },
+ {
+  "severity": "major",
+  "where": "Plan tab first paint and its reveals; Rivals tab reveal. src/ui.jsx lines 2474, 3876, 3891, 1802",
+  "what": "Stale Bench Boost copy, one line of it on the Plan tab's first paint. The Wildcard-now verdict ends 'Both with the Free Hit and Bench Boost.' The reveal under it says 'Both columns play the Free Hit and the Bench Boost in their best December pair, searched as a pair'; the season reveal says 'Your plan adds the Free Hit (the Bench Boost moves with it)' and labels the row 'Your plan: Free Hit and Bench Boost in December, Wildcard 1 in GW19'; Rivals > 'What moves these odds' says the levers are 'playing the Free Hit and Bench Boost in the weeks the plan names'. The Bench Boost was played in GW14 and neither column plays one.",
+  "evidence": "<session scratchpad, not in the repository>/gw15/eye/shots/03-plan-first-t00.png ; .../shots/11-plan-solved-allrev-t02.png and -t03.png ; text in .../shots/90-all-plan.txt lines 48, 93, 95, 116 and 90-all-rivals.txt line 66. plan.json's own note: 'the bench boost was not searched with it: the bench boost is already played'; the week grid shows only WC and FH marks.",
+  "fix": "Make the four strings read the chips each path actually plays (from the path's weeks), so with the Bench Boost spent they say 'Both with the Free Hit' and 'Your plan: Free Hit in GW15, Wildcard 1 in GW19'; same for the Rivals lever line. Add a components rule that no path copy names a chip listed in history.chips for set 1."
+ },
+ {
+  "severity": "major",
+  "where": "Plan tab, section plan-fb. src/ui.jsx 3826-3827 and 4229-4248: fbWeek is true whenever WEEKLY.classic.plan is not 'wildcard', and hits/ft/bank are read from the Free Hit week's ledger",
+  "what": "Plan tab > 'This week's transfers, no chip' is wrong in a Free Hit week. It opens 'The written plan plays no chip this week: these are its transfers', lists Hill to Gabriel and Isak to Evanilson, then prints 'Hits none', 'Free transfers 1 now, 1 into GW16' and 'Bank after 0.6m'. The written plan plays the Free Hit; two moves on one free transfer is a -4 (the Transfers section on the same tab prices the same two moves at -4 with the saved state); 0.6m is the Free Hit's bank, not these moves' (15.1 sold, 15.0 bought).",
+  "evidence": "<session scratchpad, not in the repository>/gw15/eye/shots/27-plan-fb-t00.png ; with the saved state .../shots/41-K-plan-wc.txt lines 23-46 (Transfers: 'Hits -4') against lines 110-124 (same moves: 'Hits none', 'Bank after 0.6m'). data/weekly.js: chip 'freehit', fallback comment '2 moves, 1 hit'.",
+  "fix": "When WEEKLY.classic.chip is set, title the section 'Without the Free Hit' with a lead saying so, and take hits and bank from the fallback's own moves (or drop those rows); never the chip week's ledger."
+ },
+ {
+  "severity": "major",
+  "where": "Plan tab first paint, 'Classic, expected' table and its verdict line",
+  "what": "Plan first paint contradicts itself on December. The horizons table says December 'This plan 375 (121 banked), Best 375, cost none' and 'The plan is ... the best found for December'. The Wildcard-now table directly above prints December 255.3 for Wildcard now against 253.5 for the plan, which is 376 against 375 with the banked 121 and 1.8 ahead, outside the 0.32 tolerance. The horizons candidates do not include the Wildcard-now-plus-Free-Hit path the app prints.",
+  "evidence": "<session scratchpad, not in the repository>/gw15/eye/shots/03-plan-first-t00.png. plan.json horizons.candidates: plan 253.53, now 253.46, later 250.23, never 246.28, three lenses; timing.nowFh monthPts 255.33, total 321.45.",
+  "fix": "Add the nowFh path as a horizons candidate (it then becomes December's best, with its cost in GW15 points, 60.0 against 63.9), or word the verdict 'the best found under your Wildcard GW19 rule'."
+ },
+ {
+  "severity": "major",
+  "where": "Plan tab first paint. src/ui.jsx 2443: the row sums only the plan's weeks but labels from the month's start",
+  "what": "One label, two figures, on the same first paint: 'December, GW13-18' is 253.5 in the Wildcard-now table and 'December (GW13-18)' is 375 in the horizons table. The first is GW15-18 only (63.88+67.26+60.39+62.00) and does not say it leaves out the 121 banked.",
+  "evidence": "<session scratchpad, not in the repository>/gw15/eye/shots/03-plan-first-t00.png",
+  "fix": "Label the Wildcard-now row from the first planned week ('December, GW15-18') or add the banked points to both columns and say so."
+ },
+ {
+  "severity": "major",
+  "where": "Rivals tab first paint, lead sentence of 'December: who wins each league (GW15-18)'. src/ui.jsx 4503",
+  "what": "Rivals first paint says the opposite of what it counts: 'Points in GW15-18 only ... Your plan: about 370 points ... GW13-14, already played, is not counted for anyone.' The 370 is 121 banked from GW13-14 plus about 249 simulated, and every rival's total carries his banked points too (the plan's GW15-18 forecast is 253.5).",
+  "evidence": "<session scratchpad, not in the repository>/gw15/eye/shots/06-rivals-first-t00.png. data/pre.json december.me = {mean 370.2, banked 121, planEp 253.53}; pipeline/december.cjs lines 23 and 133 add banked points to every side.",
+  "fix": "Say 'December points, GW13-18: GW13-14 are banked for every side (yours 121), GW15-18 simulated', and title the span accordingly."
+ },
+ {
+  "severity": "major",
+  "where": "Review tab first paint",
+  "what": "Review first paint is over the 500-word gate: 508 visible words by the harness counter, 509 by innerText. GW14's transfer (Muharemovic in for Diop) took the open transfer ledger to 13 rows.",
+  "evidence": "<session scratchpad, not in the repository>/gw15/eye/shots/07-review-first-t00.png and 07-review-first.txt; the running gate agrees: 'FAIL every-tab-under-500-visible-words-on-first-paint ... review 509' in <session scratchpad, not in the repository>/gw15/gate.log.",
+  "fix": "Put the transfer ledger (or its rows before the five-week window) behind a closed reveal; it grows every week, so trimming copy will not hold."
+ },
+ {
+  "severity": "major",
+  "where": "Draft tab, sections df-asis and df-xi against df-solio. src/ui.jsx 4281-4287 and 5332: asIsDraft hands player codes to asIsMc, whose engine table is keyed by element id, so it returns null and the quick engine draws the panel",
+  "what": "Draft 'As is, no signings' panel, its pitch and 'Draft XI' show a different eleven from the plan-points one the same tab narrates. Panel: 3-5-2, Roefs in goal, McBurnie starting, bench 'Tzolakis, Branthwaite, Elvedi, Isidor' (keeper first). Second view on the same tab and the assault's GW15 line: Tzolakis in goal, Branthwaite starting, McBurnie first on the bench, Roefs reserve keeper. Same result with the fresh and the saved state.",
+  "evidence": "<session scratchpad, not in the repository>/gw15/eye/shots/31-df-asis-t00.png ; .../shots/32-df-solio-t00.png ; pre.json solio.tieBreaks.draft as-is lineup: xi starts Tzolakis (572) with Branthwaite (230), bench McBurnie (295), Elvedi (598), Isidor (553), reserve Roefs (529).",
+  "fix": "Map the roster codes to element ids before asIsMc (as the pipeline's key does), print the keeper last, and add a components rule that df-asis equals the PRE.solio as-is lineup when the hashes match."
+ },
+ {
+  "severity": "major",
+  "where": "Review tab first paint, Classic GW10 to GW14",
+  "what": "Review counts avoidable points in the Bench Boost week. GW14 row: 'Bench scored 0, Avoidable 4'; the headline says '27 were avoidable' and repeats it under Stop. With the Bench Boost all fifteen scored, so nothing was left on the bench; the 4 is the first eleven's 49 against a best eleven of 53.",
+  "evidence": "<session scratchpad, not in the repository>/gw15/eye/shots/07-review-first-t00.png. pre.json review.classic.rows[GW14]: chip 'bboost', bench 0, xiPts 49, bestXiPts 53, leftOnBench 4.",
+  "fix": "Set avoidable to 0 for a Bench Boost week (the armband gap is already counted apart) and say 'Bench Boost: all fifteen counted' in the row; the headline becomes 23."
+ },
+ {
+  "severity": "minor",
+  "where": "Landing, simple and full mode",
+  "what": "The landing does not carry the eleven or the bench order of the Free Hit fifteen, and in simple mode (the default on a fresh device) there is no tab strip: the eleven, the bench order and the other two Draft claims ('then 2 more, in the Draft tab's order') need Menu > Full first. The fifteen is listed without position labels, and no buy price is printed anywhere.",
+  "evidence": "<session scratchpad, not in the repository>/gw15/eye/shots/01-landing-simple-first.png ; .../shots/60-simple-menu-first.png ; landing card 101 words of 110.",
+  "fix": "Add one closed reveal on the landing, 'The eleven and bench', reusing the Plan tab's block (closed reveals cost no first-paint words), and list the three claims in the Why reveal."
+ },
+ {
+  "severity": "minor",
+  "where": "Chips tab (ch-now, ch-regret); src/ui.jsx 6033; src/engine.js 1803",
+  "what": "Chips copy still treats spent chips as live or prints raw codes. 'Used so far: 3xc GW7, bboost GW14' (API codes); the landing's chips line says only 'Wildcard GW19.'; 'Regret, chip by chip' lists TC 7.8 and BB 12.6 as worth playing now and FH 0.0 'no window' in the week the plan plays it for +7.3, with no solved-plan note in that section; the quick model's note says 'Bench Boost, Triple Captain and Free Hit wait for a confirmed window'.",
+  "evidence": "<session scratchpad, not in the repository>/gw15/eye/shots/08-chips-first-first.png ; .../shots/52-chips-all-t01.png",
+  "fix": "Print 'Triple Captain GW7, Bench Boost GW14' and 'Left: Free Hit, Wildcard 1'; drop used set-1 chips from the regret table and the note, and carry the solved-plan note into ch-regret."
+ },
+ {
+  "severity": "minor",
+  "where": "Plan tab first paint",
+  "what": "Two Wildcard-GW15 figures on the Plan first paint without the difference said on the tile: 'Solver's best 320, wildcard GW15; yours +1.8' (319.57, holding the Free Hit) beside the table's 'To GW19 321.4' for WC GW15 (with the Free Hit in GW17). The rules note 'Waiting for GW19 costs about 5.5 points ... more than the tolerance' sits 400px under 'Level over the season within the solves' proofs'.",
+  "evidence": "<session scratchpad, not in the repository>/gw15/eye/shots/03-plan-first-t00.png and 03-plan-first-t01.png",
+  "fix": "Tile sub-line: 'wildcard GW15, free hit held; yours +1.8' (the landing's Why already says it); move the 5.5 sentence inside the 'Free Hit held in both' reveal."
+ },
+ {
+  "severity": "minor",
+  "where": "Plan tab, reveal plan-wcnow-weeks",
+  "what": "The 'Each gameweek, and this week's moves under each' reveal prints ten elevens as one unbroken paragraph of about 250 words, split by '|', players in id order rather than by line (keeper mid-list).",
+  "evidence": "<session scratchpad, not in the repository>/gw15/eye/shots/11-plan-solved-allrev-t02.png",
+  "fix": "One block per gameweek, two lines (now / yours), keeper first then DEF, MID, FWD, as the week-by-week rows already do."
+ },
+ {
+  "severity": "minor",
+  "where": "Squad sq-asis; Plan plan-xi, plan-tx, plan-cap, plan-fb, plan-solio limits",
+  "what": "The same owned fifteen reads differently across panels. Squad 'As is': vice De Cuyper, bench Silva, Tavernier, Janelt, and 'picked by the same rules as the plan (C1 rules 2 and 3)' with no word of the tie-break that starts Rogers for Silva. Plan 'Best XI and bench': bench Tavernier, Silva, Janelt. Plan 'Transfers', 'This week's transfers, no chip' and the landing's quick search: vice Gomez. 'Transfers' and 'Captain' carry no solved-plan note. Second view limits line: 'made at different times (ours Fri 10:34, its Fri 10:34)'.",
+  "evidence": "<session scratchpad, not in the repository>/gw15/eye/shots/16-squad-pitch-asis-t00.png ; .../shots/25-plan-xi.txt ; .../shots/21-plan-tx.txt ; .../shots/20-plan-solio.txt",
+  "fix": "Add 'then one Solio Analytics tie-break: Rogers for Silva' to the as-is line; put the solved-plan note on plan-tx and plan-cap; print the times line only when the two times differ."
+ },
+ {
+  "severity": "minor",
+  "where": "Plan tab, 'Wildcard fifteen' and 'Three fifteens, priced'",
+  "what": "On a fresh device the quick-model panels use a selling value of 97.4m, not 98.8m: 'Cost 95.6m of 97.4m' and 'written plan 97.9m, bank -0.5m', against the plan's 0.6m. With state/kwezi.json seeded they read 98.8m and 0.6m. The seed takes purchase prices from season-start prices; the Squad tab's sell column already reads the baked true values.",
+  "evidence": "<session scratchpad, not in the repository>/gw15/eye/shots/23-plan-opts-t00.png (fresh) against .../shots/41-K-plan-wc.txt lines 53-56 and 89-92 (saved state)",
+  "fix": "Seed ctx.budget from the baked selling values (MC.classic.sell) when they exist, as the Squad tab does."
+ },
+ {
+  "severity": "minor",
+  "where": "Draft, Review, Command, Plan week table, Lab",
+  "what": "Small copy. Draft first paint heads a 15:30 deadline 'Tonight'. Claims sheet: '1 are taken first'; a 'lodged' tag before anything is lodged. Draft solved roster: 'take Mukiele, N.Williams, Garner, Mukiele, Garner and Janelt first' (names twice) and it names Janelt for Tielemans where the sheet lodges Tonali. Review: 'by 1 points'; 'Better captain Verbruggen' (a keeper, where C1 gives the armband to attackers only); GW14 rank 4 308 683 against the landing's 4 308 646 (history row v entry summary, both FPL's). Command: 'Odds and Review are new tabs'. The GW19 week line says '9 changes' without naming them. Lab: four tournament labels cut off at 76px.",
+  "evidence": "<session scratchpad, not in the repository>/gw15/eye/shots/05-draft-first-t00.png ; .../shots/30-df-claims-t00.png ; .../shots/35-df-solved.txt ; .../shots/07-review-first-t00.png ; .../shots/11-plan-solved-allrev-t06.png ; .../shots/90-all-lab.json",
+  "fix": "Word fixes as listed; label the Review column 'Best scorer' or limit it to attackers; name the nine GW19 changes under the row."
+ }
+]

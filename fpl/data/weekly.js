@@ -70,22 +70,24 @@ const WEEKLY = {
   draft: {
     // buildDraftSheet (src/mc_analysis.js) before the waiver run, the same call data/pre.json makes. Week-first (E-225, the manager's
     // rule of 30 Nov 2026, "GW15 points above all"): the first choices are the swaps that raise GW15's best eleven most, the
-    // points to GW20 only breaking ties; backups are added while they raise the expected GW15 points over 2000 simulated
-    // waiver runs (each rival as active as the league's log shows). Lodge in exactly this order.
-    // GW15 expected 44.17 with these claims (43.22 as is, 44.31 if every first choice lands).
-    // Mean GW15 points by list: the week-first list, lodged 44.17; the first choices alone 44.06.
+    // points to GW20 only breaking ties; a backup is tried at every place behind its first choice and kept where it raises the
+    // expected GW15 points over 2000 simulated waiver runs (each rival as active as the league's log shows); between lists
+    // level on GW15 the points to GW20 decide, and no list that lowers GW15 is taken. Lodge in exactly this order.
+    // GW15 expected 44.18 with these claims (43.22 as is, 44.31 if every first choice lands).
+    // Mean GW15 points by list: the week-first list, lodged 44.18; the first choices alone 44.06.
     pool: "api",
-    pool_note: "League 46148: the ins are free agents in the league's own feed, and the waiver model reproduces the league's claim log (qa/waiver_log.cjs). 3 claims, 1 of them backups.",
+    pool_note: "League 46148: the ins are free agents in the league's own feed, and the waiver model reproduces the league's claim log (qa/waiver_log.cjs). 4 claims, 2 of them backups.",
     claims: [
-      { out: 173774, in: 200834, why: "Mukiele for Elvedi (DEF), first choice: +1.1 Draft expected points in GW15, +1.8 to GW20, lands in 76% of 2000 simulated waiver runs, stress test: taken first" },
-      { out: 166989, in: 432422, why: "Tonali for Tielemans (MID), first choice: +0.0 Draft expected points in GW15, +0.1 to GW20, lands in 100% of 2000 simulated waiver runs, stress test: lands" },
-      { out: 173774, in: 146426, why: "Ajayi for Elvedi (DEF), backup for Mukiele: +0.5 Draft expected points in GW15, -3.1 to GW20 (costs later: kept for GW15 points first), lands in 24% of 2000 simulated waiver runs, stress test: lands" }
+      { out: 173774, in: 200834, why: "Mukiele for Elvedi (DEF), first choice: +1.1 Draft expected points in GW15, +1.8 to GW20, stress test: taken first" },
+      { out: 173774, in: 215136, why: "N.Williams for Elvedi (DEF), backup for Mukiele: +0.5 Draft expected points in GW15, -0.3 to GW20 (costs later: kept for GW15 points first), stress test: lands" },
+      { out: 166989, in: 432422, why: "Tonali for Tielemans (MID), first choice: +0.0 Draft expected points in GW15, +0.1 to GW20, stress test: lands" },
+      { out: 173774, in: 146426, why: "Ajayi for Elvedi (DEF), backup for Mukiele: +0.5 Draft expected points in GW15, -3.1 to GW20 (costs later: kept for GW15 points first), stress test: not reached" }
     ],
-    // The best eleven of the roster the stress test leaves (src/mc_engine.js bestXI for GW15): 5-4-1, Tzolakis, Murillo, Hill, Silva, Branthwaite, Ajayi, Mbeumo, Cunha, Gomez, Tonali, N.Jackson.
+    // The best eleven of the roster the stress test leaves (src/mc_engine.js bestXI for GW15): 5-4-1, Tzolakis, Murillo, Hill, Silva, Branthwaite, N.Williams, Mbeumo, Cunha, Gomez, Tonali, N.Jackson.
     xi: {
       formation: "5-4-1",
       gk: 473284,
-      def: [575476, 463981, 483067, 480455, 146426],
+      def: [575476, 463981, 483067, 480455, 215136],
       mid: [446008, 430871, 514254, 432422],
       fwd: [517052]
     },

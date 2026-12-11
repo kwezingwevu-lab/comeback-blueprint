@@ -40,6 +40,9 @@ const MC_ODDS_COLS = "64px minmax(0,1fr) auto";
 const MC_RW_C_COLS = "40px minmax(0,1fr) 56px 72px";
 const MC_RW_D_COLS = "40px minmax(0,1fr) 72px";
 const MC_RW_L_COLS = "40px minmax(0,1fr) auto";
+/* 11 Dec 2026 (E-238): the ledger grows by a row with every transfer of the season, and the tab's first paint with it
+   (509 visible words on 11 Dec, over the 500 gate). First paint shows the latest five; the earlier ones are one tap away. */
+const MC_RW_LEDGER_FIRST = 5;
 
 /* Why a component's props cannot be used, or "" when they can. Total — it never throws and always returns a string
    — so qa/mc_full.cjs can fuzz it like any other top-level function; the components throw the TypeError.
@@ -583,6 +586,22 @@ function TabReview(props) {
   };
   const perWeek = {};
   (d.perWeek || []).forEach(function (w) { if (w) perWeek[w.gw] = w.benchScored; });
+  // the ledger in the order it was made: the latest MC_RW_LEDGER_FIRST rows at first paint, the earlier ones behind one reveal above them
+  const ledgerOld = ledger.slice(0, Math.max(0, ledger.length - MC_RW_LEDGER_FIRST)), ledgerNew = ledger.slice(ledgerOld.length);
+  const ledgerRow = function (t) {
+    const diff = t.ptsIn - t.ptsOut;
+    return (
+      <Row key={t.gw + "-" + t.inId + "-" + t.outId} cols={MC_RW_L_COLS}>
+        <span>{"GW" + t.gw}</span>
+        <span className="nm" data-testid="rw-ledger" data-in={String(t.inId)} data-out={String(t.outId)}>{t.inName + " in for " + t.outName}</span>
+        <span className={"rt " + (diff >= 0 ? "go" : "out")}>{(diff > 0 ? "+" : diff < 0 ? "−" : "") + Math.abs(diff)}</span>
+        <span className="mini">
+          <span>{"Bought £" + t.boughtM.toFixed(1) + "m, sold £" + t.soldM.toFixed(1) + "m"}</span>
+          <span>{"Since then " + t.ptsIn + " points against " + t.ptsOut}</span>
+        </span>
+      </Row>
+    );
+  };
   const res = { W: "Won", L: "Lost", D: "Drew" };
   return (
     <div>
@@ -616,20 +635,12 @@ function TabReview(props) {
               <div>Avoidable is the gap between the best legal eleven from the fifteen, picked on the points each player actually scored, and the eleven that played. The captain gap is the best captain in the squad against the one chosen, on the same points.</div>
             </Reveal>
             <div className="panel-k" style={{ marginTop: "12px" }}>Transfer ledger</div>
-            {ledger.length ? ledger.map(function (t) {
-              const diff = t.ptsIn - t.ptsOut;
-              return (
-                <Row key={t.gw + "-" + t.inId + "-" + t.outId} cols={MC_RW_L_COLS}>
-                  <span>{"GW" + t.gw}</span>
-                  <span className="nm" data-testid="rw-ledger" data-in={String(t.inId)} data-out={String(t.outId)}>{t.inName + " in for " + t.outName}</span>
-                  <span className={"rt " + (diff >= 0 ? "go" : "out")}>{(diff > 0 ? "+" : diff < 0 ? "−" : "") + Math.abs(diff)}</span>
-                  <span className="mini">
-                    <span>{"Bought £" + t.boughtM.toFixed(1) + "m, sold £" + t.soldM.toFixed(1) + "m"}</span>
-                    <span>{"Since then " + t.ptsIn + " points against " + t.ptsOut}</span>
-                  </span>
-                </Row>
-              );
-            }) : <div className="dim">No Classic transfer on record.</div>}
+            {ledgerOld.length ? (
+              <Reveal id="rw-ledger-old" label={ledgerOld.length + (ledgerOld.length === 1 ? " earlier transfer" : " earlier transfers")} open={!!rev["rw-ledger-old"]} onToggle={on.rev}>
+                {ledgerOld.map(ledgerRow)}
+              </Reveal>
+            ) : null}
+            {ledger.length ? ledgerNew.map(ledgerRow) : <div className="dim">No Classic transfer on record.</div>}
           </div>
         ) : <p className="dim">Classic: no finished gameweek to review yet.</p>}
       </Section>

@@ -2151,6 +2151,9 @@ function PitchView(props) {
 /* The runway's bars: one per planned week, in the plan's own order (the current week first), the height proportional to the
    week's expected points (the figure the week table prints), from the baseline at zero. Each bar is an extruded box drawn in
    three faces. weeks: [{ gw, ep, chip ("" | WC | FH | BB | TC), cap }]. Not a legal list: ok false. */
+/* The week table's figure and the runway's are one formatter's (N2c, E-238): expected points to one decimal, "62.0" and
+   never "62". Total: anything that is not a finite number reads as a dash. */
+function xpFig(x) { return typeof x === "number" && isFinite(x) ? (Math.round(x * 10) / 10).toFixed(1) : "—"; }
 function runwayGeom(weeks) {
   const none = { ok: false, w: RW_W, h: RW_H, base: RW_BASE, stride: 1, bars: [] };
   try {
@@ -2211,7 +2214,7 @@ function SeasonRunway(props) {
     if (at < 0 || at >= n - 1) setAt(0);
     setPlaying(true);
   };
-  const one1 = function (v) { return (Math.round(v * 10) / 10).toFixed(1); };
+  const one1 = xpFig;
   const label = "Season runway, Classic: expected points for each planned gameweek, the current week first. " +
     g.bars.map(function (b) { return "GW" + b.gw + " " + one1(b.ep) + (b.chip ? " " + RW_CHIP_NAME[b.chip] : "") + ", captain " + b.cap; }).join("; ") + ".";
   const cur = at >= 0 && at < n ? g.bars[at] : null;
@@ -2232,7 +2235,7 @@ function SeasonRunway(props) {
           const yt = rnd2(g.base - b.hh), xr = rnd2(b.bx + b.bw);
           return (
             <g key={b.gw + "-" + i} className={"rw-bar rw-c-" + (b.chip || "no") + (i === 0 ? " rw-first" : "") + (cur ? (i === at ? " rw-on" : " rw-off") : "")}
-              data-gw={b.gw} data-ep={b.ep} data-h={b.hh} data-chip={b.chip || undefined}>
+              data-gw={b.gw} data-ep={xpFig(b.ep)} data-h={b.hh} data-chip={b.chip || undefined}>
               <polygon className="rw-s" points={pts([[xr, yt], [xr + b.dx, yt - b.dy], [xr + b.dx, g.base - b.dy], [xr, g.base]])} />
               <rect className="rw-f" x={b.bx} y={yt} width={b.bw} height={b.hh} />
               <polygon className="rw-t" points={pts([[b.bx, yt], [xr, yt], [xr + b.dx, yt - b.dy], [b.bx + b.dx, yt - b.dy]])} />
@@ -2730,10 +2733,14 @@ function GwActionCard(props) {
         ) : null}
         {lv.fifteen.length ? (
           <div className="panel">
-            <div className="panel-k">{(lv.draftFirst ? "2. " : "1. ") + "Classic, the fifteen, by " + lv.dlDate}</div>
+            <div className="panel-k">{(lv.draftFirst ? "2. " : "1. ") + "Classic, by " + lv.dlDate}</div>
             <div className="names">
               {lv.fifteen[0].join(", ")} <i>·</i> {lv.fifteen[1].join(", ")} <i>·</i> {lv.fifteen[2].join(", ")} <i>·</i> {lv.fifteen[3].join(", ")}
             </div>
+            {/* 11 Dec 2026 (E-238): one Classic step, said once. The fifteen's own panel carries the armband, and its key is the
+                game and the deadline (the lead names the chip, the names are the fifteen), so a Draft-first, whole-squad week
+                stays inside the card's word limit without dropping a step, a name or a deadline. */}
+            <div className="panel-v">Captain <b>{lv.cap}</b>, vice <b>{lv.vice}</b>.{lv.flagged.length ? " " + lv.flagged.length + " flagged in the new fifteen: see below." : ""}</div>
           </div>
         ) : null}
         {lv.pairs.length ? (
@@ -2744,15 +2751,15 @@ function GwActionCard(props) {
             <div className="panel-v">Captain <b>{lv.cap}</b>, vice <b>{lv.vice}</b>.{lv.flagged.length ? " " + lv.flagged.length + " flagged in the new fifteen: see below." : ""}</div>
           </div>
         ) : null}
-        {!lv.pairs.length ? (
+        {!lv.pairs.length && !lv.fifteen.length ? (
           <div className="panel">
-            <div className="panel-k">{((lv.draftFirst ? 1 : 0) + (lv.fifteen.length ? 1 : 0) + 1) + ". " + (lv.fifteen.length ? "Classic, then" : "Classic, by " + lv.dlDate)}</div>
-            <div className="panel-v">{lv.fifteen.length ? null : lv.lead + ". "}Captain <b>{lv.cap}</b>, vice <b>{lv.vice}</b>.{lv.flagged.length ? " " + lv.flagged.length + " flagged in the new fifteen: see below." : ""}</div>
+            <div className="panel-k">{(lv.draftFirst ? "2. " : "1. ") + "Classic, by " + lv.dlDate}</div>
+            <div className="panel-v">{lv.lead + ". "}Captain <b>{lv.cap}</b>, vice <b>{lv.vice}</b>.{lv.flagged.length ? " " + lv.flagged.length + " flagged in the new fifteen: see below." : ""}</div>
           </div>
         ) : null}
         {!lv.draftFirst && (lv.draftAct || lv.draftLine) ? (
           <div className="panel" data-testid="ld-draft">
-            <div className="panel-k">{(lv.fifteen.length ? "3. " : "2. ") + "Draft, by " + (lv.draftWhen || lv.dlDate)}</div>
+            <div className="panel-k">{"2. Draft, by " + (lv.draftWhen || lv.dlDate)}</div>
             <div className="panel-v">{lv.draftAct || lv.draftLine}</div>
           </div>
         ) : null}
@@ -3724,7 +3731,7 @@ function solvedPlanView(mc, now, setting) {
           : planPairUp(P, xout, xin).map(function (pr) { return pr.out + " to " + pr.inn; }).join(", ");
       const hit = r && fin(r.hits) && r.hits > 0 ? " (−" + r.hits + ")" : "";
       return { gw: Number(x.gw), what: what + hit, sub: r && fin(r.ftBefore) ? r.ftBefore + " free, bank " + cash(r.bank) : "not replayed",
-        chip: x.chip && SHORT[x.chip] ? SHORT[x.chip] : "", cap: name(weekLineup(x, E, FX).cap), ep: f1(x.epNet), epNum: fin(x.epNet) ? Number(f1(x.epNet)) : NaN, xiLine: weekXiLine(x) };
+        chip: x.chip && SHORT[x.chip] ? SHORT[x.chip] : "", cap: name(weekLineup(x, E, FX).cap), ep: xpFig(x.epNet), epNum: fin(x.epNet) ? Number(xpFig(x.epNet)) : NaN, xiLine: weekXiLine(x) };
     });
     // 4D: the runway draws the figure the table prints (xP, to one decimal), week by week
     view.runway = view.weekRows.filter(function (r) { return fin(r.epNum); }).map(function (r) { return { gw: r.gw, ep: r.epNum, chip: r.chip, cap: r.cap }; });

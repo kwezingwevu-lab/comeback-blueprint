@@ -1,5 +1,5 @@
 {
- "at": "2026-12-11T08:42:49.053Z",
+ "at": "2026-12-11T09:27:12.019Z",
  "hash": "4cef94a1742d309b",
  "claims": {
   "game": "draft",
@@ -14,6 +14,16 @@
     "kind": "first",
     "land": 0.7585,
     "costsLater": false
+   },
+   {
+    "add": 469,
+    "drop": 598,
+    "gain": -0.2672492313281509,
+    "gainWeek": 0.4928724380417151,
+    "kind": "backup",
+    "of": 533,
+    "land": 0.2205,
+    "costsLater": true
    },
    {
     "add": 455,
@@ -31,7 +41,7 @@
     "gainWeek": 0.47301586383630934,
     "kind": "backup",
     "of": 533,
-    "land": 0.2415,
+    "land": 0.021,
     "costsLater": true
    }
   ],
@@ -47,28 +57,35 @@
    },
    {
     "round": 1,
+    "add": 469,
+    "drop": 598,
+    "ok": true,
+    "why": null
+   },
+   {
+    "round": 2,
     "add": 455,
     "drop": 43,
     "ok": true,
     "why": null
    },
    {
-    "round": 2,
+    "round": 3,
     "add": 279,
     "drop": 598,
-    "ok": true,
-    "why": null
+    "ok": false,
+    "why": "drop already gone"
    }
   ],
   "landed": [
-   455,
-   279
+   469,
+   455
   ],
   "lost": [
    533
   ],
   "valueNow": 268.06699403365775,
-  "valueStress": 265.4417888782799,
+  "valueStress": 268.0768362980997,
   "valueAll": 270.0346629336091,
   "allFirst": 270.0346629336091,
   "held": [],
@@ -110,15 +127,15 @@
   },
   "weekNow": 43.217354380492296,
   "weekIfAll": 44.31378985518851,
-  "weekExpected": 44.17228253689458,
-  "weekP10": 43.72783822663952,
+  "weekExpected": 44.176660911506694,
+  "weekP10": 43.747694800844926,
   "weekP90": 44.31378985518851,
-  "weekStress": 43.72783822663952,
+  "weekStress": 43.747694800844926,
   "orderings": [
    {
     "name": "the week-first list, lodged",
-    "mean": 44.17228253689458,
-    "p10": 43.72783822663952,
+    "mean": 44.176660911506694,
+    "p10": 43.747694800844926,
     "p90": 44.31378985518851
    },
    {
@@ -129,12 +146,13 @@
    }
   ],
   "land": {
-   "279": 0.2415,
+   "279": 0.021,
    "455": 1,
+   "469": 0.2205,
    "533": 0.7585
   },
-  "meanValue": 268.92548384924794,
-  "p10": 265.4417888782799,
+  "meanValue": 269.5065118053188,
+  "p10": 268.0768362980997,
   "p90": 270.0346629336091,
   "runs": 2000,
   "seed": 909,
@@ -143,7 +161,67 @@
    "pairs": 1644
   },
   "candidates": 23,
-  "tried": 54
+  "tried": 171,
+  "triedHorizon": 72,
+  "path": [
+   {
+    "by": "start",
+    "list": [
+     {
+      "add": 533,
+      "drop": 598
+     },
+     {
+      "add": 455,
+      "drop": 43
+     }
+    ],
+    "week": 44.05804920577804,
+    "horizon": 269.5939646898906
+   },
+   {
+    "by": "gameweek",
+    "list": [
+     {
+      "add": 533,
+      "drop": 598
+     },
+     {
+      "add": 455,
+      "drop": 43
+     },
+     {
+      "add": 279,
+      "drop": 598
+     }
+    ],
+    "week": 44.17228253689458,
+    "horizon": 268.92548384924794
+   },
+   {
+    "by": "horizon",
+    "list": [
+     {
+      "add": 533,
+      "drop": 598
+     },
+     {
+      "add": 469,
+      "drop": 598
+     },
+     {
+      "add": 455,
+      "drop": 43
+     },
+     {
+      "add": 279,
+      "drop": 598
+     }
+    ],
+    "week": 44.176660911506694,
+    "horizon": 269.5065118053188
+   }
+  ]
  },
  "trades": {
   "game": "draft",
@@ -2575,45 +2653,45 @@
     "gw": 20,
     "moves": [
      {
-      "add": 304,
+      "add": 469,
       "drop": 533,
-      "gain": 0.417,
+      "gain": 0.669,
       "how": "waiver"
      }
     ],
-    "xi": 44.8
+    "xi": 45
    }
   ],
   "lookahead": 3,
   "lookaheads": [
    {
     "L": 1,
-    "total": 270.9,
-    "moves": 4
-   },
-   {
-    "L": 2,
     "total": 271.2,
     "moves": 4
    },
    {
+    "L": 2,
+    "total": 271.4,
+    "moves": 4
+   },
+   {
     "L": 3,
-    "total": 271.6,
+    "total": 271.9,
     "moves": 3
    },
    {
     "L": 4,
-    "total": 271,
+    "total": 271.2,
     "moves": 3
    },
    {
     "L": 5,
-    "total": 271.3,
+    "total": 271.5,
     "moves": 2
    },
    {
     "L": 6,
-    "total": 271.3,
+    "total": 271.5,
     "moves": 2
    }
   ],
@@ -2718,16 +2796,15 @@
     127,
     166,
     472,
-    304
+    469
    ]
   },
   "rivalTaken": [
    533,
    239,
-   469,
    85,
-   98,
    650,
+   98,
    558
   ],
   "end": [
@@ -2745,7 +2822,7 @@
    127,
    166,
    472,
-   304
+   469
   ],
   "trades": [
    {
@@ -2988,7 +3065,7 @@
      ],
      "cost": {
       "month": -0.8,
-      "redraft": -1.6
+      "redraft": -1.9
      }
     },
     {
@@ -3012,8 +3089,8 @@
      "a": 15,
      "b": 20,
      "asIs": 268.1,
-     "plan": 271.6,
-     "best": 271.6,
+     "plan": 271.9,
+     "best": 271.9,
      "bestFrom": "plan",
      "lines": [],
      "cost": {
@@ -3034,7 +3111,7 @@
    "toRedraft": {
     "asIs": 268.1,
     "best": 270,
-    "weekly": 271.6
+    "weekly": 271.9
    }
   },
   "note": "A model: it assumes tonight's claims land, and that each weekly signing is still a free agent when its week comes; players the waiver model expects rivals to claim tonight are left out. Rivals sign too. Trade asks need the rival's agreement and are never counted."
@@ -6746,7 +6823,7 @@
       ]
      },
      {
-      "key": "draft:field:15:-:60,127,166,230,279,295,338,427,428,455,472,529,553,566,572",
+      "key": "draft:field:15:-:60,127,166,230,295,338,427,428,455,469,472,529,553,566,572",
       "game": "draft",
       "source": "field",
       "gw": 15,
@@ -6755,12 +6832,12 @@
        127,
        166,
        230,
-       279,
        295,
        338,
        427,
        428,
        455,
+       469,
        472,
        529,
        553,
@@ -6777,7 +6854,7 @@
         60,
         566,
         230,
-        279,
+        469,
         427,
         428,
         127,
@@ -6802,7 +6879,7 @@
         60,
         566,
         230,
-        279,
+        469,
         427,
         428,
         127,
