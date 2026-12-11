@@ -2946,47 +2946,182 @@ if (!LIVE) {
   });
 
   // E-090: the search used to stop at three swaps and SAY SO, under a header reading "FT 4".
-  check("LIVE-the-transfer-plan-reaches-the-week's-limit-not-the-search's", function () {
-    const rows = [0, 1, 2, 3, 4, 5].map(function (ft) {
-      const tp = E.transferProtocol(Object.assign({}, LSTATE, { ft: ft }), LCTX);
-      return { ft: ft, k: tp.k, week: tp.weekLimit, search: tp.searchLimit, hits: tp.hits, value: tp.value };
+  /* The week's-limit rule, restated on 11 Dec 2026 (the E-193/E-194 class, a second time after E-204).
+     E-204 replaced "four or more swaps at FT4 on the live data" with "four or more at FT4, or four or more with £10m more in the
+     bank". That still pinned a fact of the day: that some fourth swap clears C1 rule 1 once money is no object. On the GW15
+     state none does. With the bank lifted the search makes three swaps and every further one in its reach is refused by a
+     gate of the game or of the manager's own protocol (the sell rule's gain above 4, three per club), none by the bank and
+     none by a count, so the engine stops exactly where it should and the check read that as the E-090 cap.
+     What must hold in every state:
+       (1) structure, per row: the week allows FT + 1 with one hit, capped at five (N1); the exhaustive search is limited to
+           min(week, MAX_SWAPS); the plan never exceeds the week; a hit is 4 per paid swap; and the engine's own cap is five.
+       (2) nothing left on the table: wherever the week's limit is above the search's and the best plan stops short of it,
+           this suite's own count of the single further swaps in the search's stated reach (the eight remaining players it
+           would sell first, the eight best eligible candidates at each one's position) finds none that passes every gate
+           (three per club, two in from one club, C1 rule 1 pair by pair, the bank) and raises the plan's value. A plan
+           that stops with such a swap in reach stopped on a count, which is E-090.
+     The witness the old check wanted from the live data (a plan past three swaps) is now planted: the same live context
+     with his fifteen rated far below every player and a bank that never binds, where a fourth and a fifth swap certainly
+     pay. The real engine must reach past three there, and each mutant below must be caught there. On the live state a
+     mutation is asserted only where the live state can carry it (a plan past three exists); otherwise the skip is named. */
+  const WEEK_CAP = 5;                  // a rule of the game (N1): free transfers bank to five, so the week's limit is capped at five
+  const SELL_GAIN = 4, HIT = 4, IN_PER_CLUB = 2, REACH = 8;   // C1 rule 1, a hit, C2's two-in-from-one-club gate, the greedy step's reach
+  const LIFT = 100;                    // £10m in tenths: E-204's probe, never an expectation and never advice
+  const PLANT_XP5 = -100, PLANT_BANK = 1000000;   // planted, not observed: below any player by far more than the sell rule's 4; a bank no plan can exhaust
+  const bestPlan = function (tp) {     // the best plan the search found: the shipped one, or on a hold the one kept at the head of alternatives (E-231)
+    if (tp.moves.length) return { k: tp.k, moves: tp.moves, held: false };
+    return tp.alternatives[0] ? { k: tp.alternatives[0].k, moves: tp.alternatives[0].moves, held: true } : { k: 0, moves: [], held: true };
+  };
+  /* This suite's own count, written from the rules and not from the search: every single further swap on top of `moves`,
+     judged by the gates. Only the gates' inputs come from the engine (who is a forced or protected sell, who is an eligible
+     candidate); which swaps exist, which pass and which pay is counted here. */
+  const furtherSwaps = function (ctx, st, moves) {
+    const squad = st.squad.map(function (s) { return Number(s.id); }), inSquad = {}, pur = {}, forced = {}, prot = {};
+    squad.forEach(function (id) { inSquad[id] = true; });
+    st.squad.forEach(function (s) { pur[Number(s.id)] = s.purchase; });
+    E.sellCandidates(squad, ctx).forEach(function (s) { if (s.forced) forced[s.id] = true; else if (s.konsa) prot[s.id] = true; });
+    const typ = function (id) { return Number(ctx.els[id].element_type); }, xp = function (id) { return ctx.xp[id].xp5; };
+    const FT = Number(st.ft), bank = Number(st.bank), cand = { 1: [], 2: [], 3: [], 4: [] };
+    ctx.elList.forEach(function (el) {
+      if (inSquad[el.id] || !cand[typ(el.id)]) return;
+      const fl = ctx.flags[el.id], gs = ctx.gwStats[el.id];
+      if (fl.status !== "a" || fl.flagged || !gs || gs.starts_last3 === 0 || ctx.xp[el.id].pstart < 0.5 || E.convergenceRisk(el.id, ctx).risk) return;
+      cand[typ(el.id)].push(el.id);
     });
-    /* 21 Nov 2026 (ERRORS.md E-204, the E-193/E-194 class): this check used to require four or more swaps at FT4 on the
-       live data, which pins a fact of the day: that an affordable fourth swap passing C1 rule 1 exists. After the overnight
-       price drops of 21 Nov the bank after three swaps is £0.6m and none does. Re-stated as its rule: at four free
-       transfers the search goes past three swaps, or the same search with the budget lifted (£10m more in the bank, a
-       probe, not an expectation) goes past three, which proves the week stopped on money and not on the search limit.
-       If the E-090 cap ever came back, both sides would stop at three and this goes red. */
-    const rich = E.transferProtocol(Object.assign({}, LSTATE, { ft: 4, bank: Number(LSTATE.bank) + 100 }), LCTX);
-    const past3 = rows[4].k > E.MAX_SWAPS || rich.k > E.MAX_SWAPS;
-    const ok = rows.every(function (r) {
-      return r.week === Math.min(r.ft + 1, E.MAX_GREEDY_SWAPS) &&
-        r.search === Math.min(r.week, E.MAX_SWAPS) &&
-        r.k <= r.week &&
-        r.hits === Math.max(0, r.k - r.ft) * 4;
-    }) && past3;                                  // at four free transfers it gets past three, or money is what stopped it
-    return { ok: ok, detail: rows.map(function (r) { return "FT" + r.ft + "→" + r.k + "/" + r.week + " (hit " + r.hits + ")"; }).join(" · ") +
-      " · search limit " + E.MAX_SWAPS + ", week limit at FT4 " + rows[4].week +
-      (rows[4].k > E.MAX_SWAPS ? "" : " · at FT4 the bank binds: with £10m more the same search makes " + rich.k + " swaps") };
+    [1, 2, 3, 4].forEach(function (p) { cand[p].sort(function (a, b) { return xp(b) - xp(a); }); });
+    const judge = function (outs, ins) {
+      const after = squad.filter(function (id) { return outs.indexOf(id) < 0; }).concat(ins);
+      if (!E.legal15(after, ctx.els, 1e9).ok) return { why: "club" };
+      const from = {}; ins.forEach(function (id) { const c = ctx.els[id].team; from[c] = (from[c] || 0) + 1; });
+      if (Object.keys(from).some(function (c) { return from[c] > IN_PER_CLUB; })) return { why: "club" };
+      let gain = 0;
+      for (let p = 1; p <= 4; p++) {
+        const byXp = function (a, b) { return xp(a) - xp(b); };
+        const o = outs.filter(function (id) { return typ(id) === p; }).sort(byXp), i = ins.filter(function (id) { return typ(id) === p; }).sort(byXp);
+        if (o.length !== i.length) return { why: "shape" };
+        for (let j = 0; j < o.length; j++) { const g = xp(i[j]) - xp(o[j]); if (!forced[o[j]] && g <= SELL_GAIN) return { why: "sell" }; gain += g; }
+      }
+      let left = bank;
+      outs.forEach(function (id) { left += E.sellPrice(Number(ctx.els[id].now_cost), pur[id]); });
+      ins.forEach(function (id) { left -= Number(ctx.els[id].now_cost); });
+      if (left < 0) return { why: "bank" };
+      return { value: gain - Math.max(0, outs.length - FT) * HIT };
+    };
+    const outs0 = moves.map(function (m) { return m.out; }), ins0 = moves.map(function (m) { return m.in; });
+    const now = moves.length ? judge(outs0, ins0) : { value: 0 };
+    const rest = squad.filter(function (id) { return outs0.indexOf(id) < 0 && !prot[id]; })
+      .sort(function (a, b) { return ((forced[a] ? 0 : 1) - (forced[b] ? 0 : 1)) || (xp(a) - xp(b)); });
+    const tally = { sell: 0, club: 0, bank: 0, shape: 0, nopay: 0, pays: 0 }, pays = [];
+    let beyond = 0, reach = 0;
+    rest.forEach(function (o, oi) {
+      cand[typ(o)].forEach(function (c, ci) {
+        if (ins0.indexOf(c) >= 0) return;
+        const r = judge(outs0.concat([o]), ins0.concat([c]));
+        const why = r.why || (now.why || !(r.value > now.value + 1e-9) ? "nopay" : "pays");
+        if (oi < REACH && ci < REACH) { reach++; tally[why]++; if (why === "pays") pays.push(ctx.els[o].web_name + " for " + ctx.els[c].web_name); }
+        else if (why === "pays") beyond++;
+      });
+    });
+    return { reach: reach, tally: tally, pays: pays, beyond: beyond };
+  };
+  const tallySay = function (f) {
+    return "of the " + f.reach + " further swaps in the search's reach, " + f.tally.sell + " fail the sell rule's gain of " + SELL_GAIN + ", " + f.tally.club + " the club limits, " +
+      f.tally.bank + " the bank" + (f.tally.nopay ? ", " + f.tally.nopay + " do not pay" : "") + " and " + f.tally.pays + " pass and pay" + (f.beyond ? " (" + f.beyond + " more pass beyond its reach: reported, not asserted)" : "");
+  };
+  /* The rule on one engine, one context and one state. `Eng` is the engine under test (a mutant in the mutation checks);
+     the limits it is held to are the game's and the real engine's, never its own. */
+  const weekRule = function (Eng, ctx, st) {
+    const ft = Number(st.ft), tp = Eng.transferProtocol(st, ctx), week = Math.min(ft + 1, WEEK_CAP), best = bestPlan(tp), faults = [];
+    if (tp.weekLimit !== week) faults.push({ code: "week", say: "FT" + ft + " reports a week's limit of " + tp.weekLimit + " where the game allows " + week });
+    if (tp.searchLimit !== Math.min(week, E.MAX_SWAPS)) faults.push({ code: "search", say: "FT" + ft + " search limit " + tp.searchLimit });
+    if (tp.k > week || best.k > week) faults.push({ code: "over", say: "FT" + ft + " plans " + Math.max(tp.k, best.k) + " swaps in a week of " + week });
+    if (tp.hits !== Math.max(0, tp.k - ft) * HIT) faults.push({ code: "hits", say: "FT" + ft + " " + tp.k + " swaps priced at a hit of " + tp.hits });
+    let further = null;
+    if (week > E.MAX_SWAPS && best.k >= 1 && best.k < week) {
+      further = furtherSwaps(ctx, st, best.moves);
+      if (further.pays.length) faults.push({ code: "short", say: "FT" + ft + " stops at " + best.k + " of " + week + " with " + further.pays.length + " further swaps in reach that pass every gate and pay (" + further.pays.slice(0, 2).join("; ") + ")" });
+    }
+    return { ft: ft, tp: tp, week: week, best: best, faults: faults, further: further };
+  };
+  const has = function (r, code) { return r.faults.some(function (f) { return f.code === code; }); };
+  const faultsSay = function (list) { return list.reduce(function (a, r) { return a.concat(r.faults.map(function (f) { return f.say; })); }, []).join("; "); };
+  const plantCtx = function (Eng) {
+    const c = Eng.buildCtx(LIVE, LSTATE, LIVE.fetched_at);
+    (LSTATE.squad || []).forEach(function (s) { c.xp[s.id] = Object.assign({}, c.xp[s.id], { xp5: PLANT_XP5 }); });
+    return c;
+  };
+  const plantState = function (ft) { return Object.assign({}, LSTATE, { ft: ft, bank: PLANT_BANK }); };
+  const mutantEngine = function (anchor, to) {
+    const src = fs.readFileSync(path.join(ROOT, "src", "engine.js"), "utf8");
+    if (src.split(anchor).length !== 2) return { err: "the anchor \"" + anchor + "\" is not in engine.js exactly once" };
+    const m = { exports: {} };
+    (new Function("module", "exports", src.replace(anchor, to)))(m, m.exports);
+    return { E: m.exports };
+  };
+  const liveAt4 = function (Eng, ctx) { return [weekRule(Eng, ctx, Object.assign({}, LSTATE, { ft: 4 })), weekRule(Eng, ctx, Object.assign({}, LSTATE, { ft: 4, bank: Number(LSTATE.bank) + LIFT }))]; };
+  const PCTX = plantCtx(E);
+  // each of these is one fact about the real engine, used by several checks below: worked out once
+  const once = function (fn) { let v, done = false; return function () { if (!done) { v = fn(); done = true; } return v; }; };
+  const realLive4 = once(function () { return liveAt4(E, LCTX); });                                                  // FT4 at his bank, and with £10m more (E-204's probe)
+  const realPlanted = once(function () { return [3, 4, 5].map(function (ft) { return weekRule(E, PCTX, plantState(ft)); }); });
+  check("LIVE-the-transfer-plan-reaches-the-week's-limit-not-the-search's", function () {
+    const rows = [0, 1, 2, 3, 4, 5].map(function (ft) { return ft === 4 ? realLive4()[0] : weekRule(E, LCTX, Object.assign({}, LSTATE, { ft: ft })); });
+    const rich = realLive4()[1];                                                                              // E-204's probe
+    const all = rows.concat([rich]), ok = E.MAX_GREEDY_SWAPS === WEEK_CAP && all.every(function (r) { return r.faults.length === 0; });
+    const at4 = rows[4].best.k > E.MAX_SWAPS ? "at FT4 the plan goes past the search's three"
+      : rich.best.k > E.MAX_SWAPS ? "at FT4 the bank binds: with £10m more the same search makes " + rich.best.k + " swaps"
+      : "at FT4 nothing further pays: at his bank " + (rows[4].further ? tallySay(rows[4].further) : "the plan is at the limit") + "; with £10m more it makes " + rich.best.k + " and " + (rich.further ? tallySay(rich.further) : "is at the limit");
+    console.log("  week's-limit rule (E-090, E-204): " + at4);
+    return { ok: ok, detail: rows.map(function (r) { return "FT" + r.ft + "→" + r.tp.k + "/" + r.week + " (hit " + r.tp.hits + ")"; }).join(" · ") +
+      " · search limit " + E.MAX_SWAPS + ", week limit at FT4 " + rows[4].tp.weekLimit + ", engine cap " + E.MAX_GREEDY_SWAPS + " · " + at4 + (ok ? "" : " · FAULTS: " + faultsSay(all)) };
+  });
+  // The old state, planted: a paying fourth and fifth swap certainly exist, so the real engine must go past the search's three.
+  check("LIVE-planted-a-fifteen-rated-far-below-every-player-with-a-bank-that-never-binds-goes-past-three-swaps", function () {
+    const rows = realPlanted();
+    const ok = rows.every(function (r) { return r.faults.length === 0; }) && rows[1].best.k > E.MAX_SWAPS;
+    return { ok: ok, detail: rows.map(function (r) { return "FT" + r.ft + "→" + r.best.k + "/" + r.week + (r.best.held ? " (held)" : ""); }).join(" · ") +
+      (rows[1].best.k > E.MAX_SWAPS ? "" : rows[1].further && rows[1].further.pays.length ? " · the search stops at " + rows[1].best.k + " where a further swap pays: " + tallySay(rows[1].further)
+        : " · the planted state has no fourth swap that pays, so this fixture has no target: " + (rows[1].further ? tallySay(rows[1].further) : "no plan at all")) +
+      (faultsSay(rows) ? " · FAULTS: " + faultsSay(rows) : "") };
   });
   // E-204's mutation: the same rule run on a copy of the engine with the E-090 cap put back (the greedy limit set to
-  // the search limit) must go red, on the live state and on the budget-lifted probe alike. Without this, the re-stated
-  // rule could pass because the probe always reaches past three whatever the engine does.
+  // the search limit) must go red: on the planted state always, on its reported limit and on the swaps it leaves in
+  // reach alike; and on the live state too wherever the live state holds a plan past three (E-204's own assertion).
   check("LIVE-E204-mutation-the-E090-cap-put-back-fails-the-week's-limit-rule", function () {
-    const src = fs.readFileSync(path.join(ROOT, "src", "engine.js"), "utf8");
-    const anchorTxt = "var MAX_GREEDY_SWAPS = 5;";
-    if (src.split(anchorTxt).length !== 2) return { ok: false, detail: "the anchor \"" + anchorTxt + "\" is not in engine.js exactly once" };
-    const m = { exports: {} };
-    (new Function("module", "exports", src.replace(anchorTxt, "var MAX_GREEDY_SWAPS = MAX_SWAPS;")))(m, m.exports);
-    const EM = m.exports;
-    const ctxM = EM.buildCtx(LIVE, LSTATE, LIVE.fetched_at);
-    const k4 = EM.transferProtocol(Object.assign({}, LSTATE, { ft: 4 }), ctxM).k;
-    const kRich = EM.transferProtocol(Object.assign({}, LSTATE, { ft: 4, bank: Number(LSTATE.bank) + 100 }), ctxM).k;
-    const realRich = E.transferProtocol(Object.assign({}, LSTATE, { ft: 4, bank: Number(LSTATE.bank) + 100 }), LCTX).k;
-    const mutantPasses = k4 > EM.MAX_SWAPS || kRich > EM.MAX_SWAPS;
-    return { ok: !mutantPasses && realRich > E.MAX_SWAPS,
-      detail: "with the cap put back: FT4 " + k4 + " swaps, budget-lifted " + kRich + " (rule " + (mutantPasses ? "still passes: the mutation is not caught" : "goes red, as it must") +
-        "); the real engine budget-lifted makes " + realRich };
+    const M = mutantEngine("var MAX_GREEDY_SWAPS = 5;", "var MAX_GREEDY_SWAPS = MAX_SWAPS;");
+    if (M.err) return { ok: false, detail: M.err };
+    const real = realPlanted()[1], mut = weekRule(M.E, plantCtx(M.E), plantState(4));
+    const planted = real.faults.length === 0 && real.best.k > E.MAX_SWAPS && has(mut, "week") && has(mut, "short") && mut.best.k <= E.MAX_SWAPS;
+    const liveReal = realLive4(), target = liveReal.map(function (r) { return r.best.k > E.MAX_SWAPS; });
+    let live = true, liveSay = "";
+    if (target[0] || target[1]) {
+      const liveMut = liveAt4(M.E, M.E.buildCtx(LIVE, LSTATE, LIVE.fetched_at));
+      live = liveMut.every(function (r, i) { return !target[i] || (has(r, "short") && r.best.k <= E.MAX_SWAPS); });
+      liveSay = "; on the live state the real engine makes " + liveReal[0].best.k + " (" + liveReal[1].best.k + " with £10m more) and the mutant " + liveMut[0].best.k + " (" + liveMut[1].best.k + "): " + (live ? "caught" : "NOT caught");
+    } else {
+      liveSay = "; live state skipped by name";
+      console.log("SKIP LIVE-E204-mutation on the live state — at FT4 no plan goes past three swaps, at his bank (" + liveReal[0].best.k + ") or with £10m more (" + liveReal[1].best.k +
+        "), because nothing further pays there, so the cap has nothing to stop; the mutation is asserted on the planted state");
+    }
+    return { ok: planted && live, detail: "planted, FT4: the real engine makes " + real.best.k + " swaps with " + (real.faults.length ? "faults [" + real.faults.map(function (f) { return f.code; }).join(",") + "]" : "no fault") + "; with the cap put back " + mut.best.k + ", faults [" + mut.faults.map(function (f) { return f.code; }).join(",") + "] (" +
+      (has(mut, "week") && has(mut, "short") ? "red on the limit it reports and on the swaps it leaves, as it must" : "the mutation is NOT caught on both counts") + ")" + liveSay };
+  });
+  // Two mutants the reported limit cannot see: the week's limit still reads five, and the search stops on a count anyway.
+  [["LIVE-planted-mutation-the-greedy-step-switched-off-is-caught-though-the-limit-still-reads-five", "if (weekK > MAX_SWAPS && plans.length) {", "if (false && plans.length) {"],
+    ["LIVE-planted-mutation-the-greedy-step-stopping-one-swap-short-is-caught-though-the-limit-still-reads-five", "for (var step = 0; step < weekK && grown.moves.length < weekK; step++) {", "for (var step = 0; step < weekK && grown.moves.length < weekK - 1; step++) {"]].forEach(function (row) {
+    check(row[0], function () {
+      const M = mutantEngine(row[1], row[2]);
+      if (M.err) return { ok: false, detail: M.err };
+      const real = realPlanted()[1], mut = weekRule(M.E, plantCtx(M.E), plantState(4));
+      const liveMut = liveAt4(M.E, M.E.buildCtx(LIVE, LSTATE, LIVE.fetched_at)), liveReal = realLive4();
+      const sameOnLive = liveMut.every(function (r, i) { return r.best.k === liveReal[i].best.k && r.faults.length === 0; });
+      if (sameOnLive) console.log("SKIP " + row[0] + " on the live state — the mutant makes the engine's own plan there (" + liveReal[0].best.k + " swaps, " + liveReal[1].best.k + " with £10m more): nothing further pays, so there is nothing for it to drop; asserted on the planted state");
+      const ok = real.faults.length === 0 && real.best.k === real.week && !has(mut, "week") && has(mut, "short") && mut.best.k < real.best.k &&
+        (sameOnLive || liveMut.some(function (r) { return has(r, "short"); }));
+      return { ok: ok, detail: "planted, FT4: the real engine makes " + real.best.k + " of " + real.week + (real.best.k === real.week ? "" : " (short of the week's limit, so this mutant has no target on the planted state)") +
+        "; the mutant " + mut.best.k + ", reported limit " + mut.tp.weekLimit + ", faults [" + mut.faults.map(function (f) { return f.code; }).join(",") + "]" +
+        (sameOnLive ? "; live state skipped by name" : "; on the live state the mutant differs and is " + (liveMut.some(function (r) { return has(r, "short"); }) ? "caught" : "NOT caught")) };
+    });
   });
   // Greedy has to pay for itself: a plan grown past three swaps never scores worse than the plan
   // it grew from, or the extension is costing points to look busy.

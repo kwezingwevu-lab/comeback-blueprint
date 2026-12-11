@@ -296,12 +296,15 @@ if (F && block && kit) {
  *       coverage of the random elevens (a tie at the edge split by the simulated mass), from the block's own points
  *   (j) the ledger: append is idempotent, accepts a PRE without certainty and one with it, logs a corrected republish,
  *       logs a league only when the forecast's own place now matches the block's league, settles a claim on the two
- *       rosters' elevens; scoring a finished week fills outcomes from the block (and an unfinished week fills none),
- *       scores one row per match in each series, never pools Classic with Draft (a pooling copy is caught)
+ *       rosters' elevens; scoring a finished week settles every row due from the block, with an outcome or, for a claim's
+ *       land odds, a void with its reason, each stamped (both states planted in every run: the sheet lodged as published and
+ *       a claim never lodged; an unstamped void, a void on any other row and a row left open are caught), an unfinished
+ *       week fills none, scores one row per match in each series, never pools Classic with Draft (a pooling copy is caught)
  *   (k) the conformance fixes (30 Nov 2026): a claim not lodged as written is void, not a miss; the armband settles on the two
  *       sides; December's first-place chances are logged raw and calibrated; pRaw beside p; the summary per series and
  *       horizon with its reference, a week-jackknife SE and "too few to say" under eight weeks; the top-rated elevens' ranges
- *       recounted; the two range rows scoped; the land-odds row and the helper the screens print. Each with a mutation.
+ *       recounted (its mutation on the smallest window, from four weeks up, where the widened figure is not the plain one);
+ *       the two range rows scoped; the land-odds row and the helper the screens print. Each with a mutation.
  * No frozen live values: every expectation is derived from the block or from the object under test. Nothing here prints
  * or stores a manager's personal name; (f) checks the two files for the one the block carries.
  * ================================================================================================================ */
@@ -563,11 +566,69 @@ if (F && block && kit) {
         if (pr < 2 && (!pick[k] || pr < pick[k].pr || (pr === pick[k].pr && String(r.at) > String(pick[k].r.at)))) pick[k] = { pr, r }; });
       const brierOf = (g) => { const L = Object.values(pick).filter((x) => x.r.game === g).map((x) => x.r); return L.length ? L.reduce((s, r) => s + (r.p - r.outcome) * (r.p - r.outcome), 0) / L.length : null; };
       const mineD = brierOf("draft"), mineC = brierOf("classic"), P2 = filled.rows.filter((r) => r.outcome != null && Number.isFinite(r.p)), pooled = P2.reduce((s, r) => s + (r.p - r.outcome) * (r.p - r.outcome), 0) / P2.length;
-      ok("(j) scoring a finished week fills its outcomes from the block — the head-to-heads " + (at("h2h-" + g) || {}).outcome + ", the certainty pair " + (at("cert:d-h2h-" + g, "test-cert") || {}).outcome + ", the armband " + (at("cert:c-armband-" + g, "test-cert") || {}).outcome +
-        " — stamped with the block's time, and leaves every later week empty (" + due.length + " due, " + notDue.length + " later); the summary's Brier score recounted here matches",
+      /* The settlement rule, restated on 11 Dec 2026 (E-193's class). The check asked for an outcome on every row due in the
+         finished week and for resolved === due. That is the rule of a week with no claim's land odds due in it, which is every
+         state the fixture had met: the first claims sheet published before its waiver run (GW15) put land rows in the
+         fixture's finished week, the fixture's block holds no run for that week, and fill() settles them as it should, void
+         "claim_not_lodged", stamped, counted apart (score_ledger.cjs header). The check read that as rows left unscored.
+         What must hold in every state:
+           · every row due is settled exactly one way: an outcome, or a void; never neither and never both;
+           · a void is a claim's land odds only, with one of the two reasons the ledger gives; no other row is ever void;
+           · whichever it is, it is stamped with the block's time;
+           · every later row is untouched: no outcome, no void, no stamp;
+           · the summary's resolved and voided counts are the two counts made here, and together they are the rows due.
+         Both states are then planted in every run, so the rule bites whichever one the day's ledger is in: the sheet lodged
+         as published (nothing void: the check as it stood, verbatim) and a claim never lodged (void). */
+      const VOID_WHY = ["claim_not_lodged", "claim_order_changed"], hasOut = (r) => r.outcome != null && Number.isFinite(r.outcome), isVoid = (r) => r.void != null;
+      const settleFaults = (rows, D, Sm) => { const f = [], dueR = rows.filter((r) => r.resolveGw <= g);
+        dueR.forEach((r) => { if (hasOut(r) === isVoid(r)) f.push({ code: hasOut(r) ? "both" : "open", id: r.id });
+          else if (isVoid(r) && !(isLand(r) && VOID_WHY.includes(r.void))) f.push({ code: "void", id: r.id });
+          if ((hasOut(r) || isVoid(r)) && r.scoredAt !== D.asOf) f.push({ code: "stamp", id: r.id }); });
+        rows.filter((r) => r.resolveGw > g).forEach((r) => { if (r.outcome !== null || isVoid(r) || r.scoredAt != null) f.push({ code: "early", id: r.id }); });
+        const nOut = dueR.filter(hasOut).length, nVoid = dueR.filter(isVoid).length;
+        if (Sm.resolved !== nOut || Sm.voided !== nVoid || Sm.resolved + Sm.voided !== dueR.length) f.push({ code: "count", id: "summary " + Sm.resolved + " resolved + " + Sm.voided + " void against " + nOut + " + " + nVoid + " of " + dueR.length + " due" });
+        return f; };
+      const codesOf = (f) => f.map((x) => x.code).filter((c, i, a) => a.indexOf(c) === i).sort().join(","), sayF = (f) => f.slice(0, 6).map((x) => x.code + " " + x.id).join(" · ");
+      const jf = settleFaults(filled.rows, done, S), nOutJ = due.filter(hasOut).length, voidJ = due.filter(isVoid);
+      ok("(j) scoring a finished week settles every row that is due, from the block — the head-to-heads " + (at("h2h-" + g) || {}).outcome + ", the certainty pair " + (at("cert:d-h2h-" + g, "test-cert") || {}).outcome + ", the armband " + (at("cert:c-armband-" + g, "test-cert") || {}).outcome +
+        " — each with an outcome, or for a claim's land odds a void with its reason (" + due.length + " due: " + nOutJ + " with an outcome, " + voidJ.length + " void" + (voidJ.length ? ", " + voidJ.map((r) => r.void).filter((c, i, a) => a.indexOf(c) === i).join(" and ") + ": the fixture's week holds no waiver run" : "") +
+        "), each stamped with the block's time; every later week is untouched (" + notDue.length + " later); the summary's resolved and voided counts are these and add up to the rows due",
         early.resolved === 0 && at("h2h-" + g).outcome === 1 && at("assault-h2h-" + g + "-now").outcome === 1 && at("cert:d-h2h-" + g, "test-cert").outcome === 1 && at("cert:c-armband-" + g, "test-cert").outcome === 1 &&
-        due.every((r) => r.outcome != null && r.scoredAt === done.asOf) && notDue.every((r) => r.outcome === null) && S.resolved === due.length,
-        JSON.stringify(S));
+        jf.length === 0 && due.length > 0 && notDue.length > 0,
+        sayF(jf) + " " + JSON.stringify(S).slice(0, 300));
+      { // the two states, planted. A is the claims of the fixture's week lodged exactly as the sheet wrote them (or, when the day's
+        // ledger holds no claim due, one planted claim lodged as written): nothing is void, so the check as it stood holds verbatim.
+        // B is a waiver run in which he lodged another claim: every land row due is void, with its reason and its stamp.
+        const A1 = 9101, B1 = 9102, X1 = 9103, Y1 = 9104, ledNow = LED.load(root2), dueLand = ledNow.rows.filter((r) => r.resolveGw <= g && isLand(r));
+        const plantedRow = { id: "land-" + g + "-planted", at: preJ.at, hash: "test-plant", game: "draft", kind: "waiver-land", event: "land-" + g + "-planted", cond: null, resolveGw: g, p: 0.8, ref: 0.75, outcome: null, scoredAt: null, resolve: { type: "land", gw: g, add: A1, drop: B1, order: 1, me } };
+        const withSheet = dueLand.find((r) => Array.isArray(r.resolve.sheet));
+        const lines = withSheet ? withSheet.resolve.sheet : dueLand.length ? dueLand.slice().sort((x, y) => x.resolve.order - y.resolve.order).map((r) => [r.resolve.add, r.resolve.drop]).filter((l, i, a) => a.findIndex((m) => m[0] === l[0] && m[1] === l[1]) === i) : [[A1, B1]];
+        const run = (list) => { const d = clone(done); d.draft.tx = list.map(([i, o2, ok2]) => ({ at: "x", gw: g, who: me, in: i, out: o2, kind: "w", ok: ok2 })); d.draft.waiverRuns = [g - 1, g]; return d; };
+        const rowsA = () => clone(ledNow.rows).concat(dueLand.length ? [] : [clone(plantedRow)]), rowsB = () => clone(ledNow.rows).concat([clone(plantedRow)]);
+        const doneA = run(lines.map((l, i) => [l[0], l[1], i === 0])), doneB = run([[X1, Y1, true]]);
+        const FA = LED.fill({ v: 1, rows: rowsA() }, doneA), SA = LED.summarise(FA, doneA), dueA = FA.rows.filter((r) => r.resolveGw <= g), landA = dueA.filter(isLand);
+        ok("(j) planted, the sheet lodged as published (" + landA.length + " land row" + (landA.length === 1 ? "" : "s") + " on " + lines.length + " lodged line" + (lines.length === 1 ? "" : "s") + (dueLand.length ? "" : ", one of them planted: the day's ledger holds no claim due in the fixture's week") +
+          "): every row due has an outcome, none is void, and the summary's resolved count is the rows due (" + SA.resolved + " of " + dueA.length + "), the check as it stood before a claim's odds were ever due",
+          dueA.length > 0 && landA.length > 0 && dueA.every((r) => r.outcome != null && r.scoredAt === doneA.asOf) && FA.rows.filter((r) => r.resolveGw > g).every((r) => r.outcome === null) && SA.resolved === dueA.length && SA.voided === 0 &&
+          landA.every((r) => r.outcome === (r.resolve.add === lines[0][0] && r.resolve.drop === lines[0][1] ? 1 : 0)) && settleFaults(FA.rows, doneA, SA).length === 0, sayF(settleFaults(FA.rows, doneA, SA)) + " " + landA.map((r) => r.id + " " + (r.void || r.outcome)).join(", "));
+        const fillB = (M) => { const F = M.fill({ v: 1, rows: rowsB() }, doneB); return { F, S: M.summarise(F, doneB), faults: settleFaults(F.rows, doneB, M.summarise(F, doneB)) }; };
+        const VB = fillB(LED), dueB = VB.F.rows.filter((r) => r.resolveGw <= g), landB = dueB.filter(isLand), pl = VB.F.rows.find((r) => r.id === plantedRow.id);
+        ok("(j) planted, a run in which another claim was lodged: every land row due is void as not lodged, with the block's stamp and no outcome (" + landB.length + " of " + dueB.length + " due), every other row due keeps its outcome, and the rule holds with the summary counting " + VB.S.resolved + " resolved and " + VB.S.voided + " void",
+          VB.faults.length === 0 && landB.length > 0 && landB.every((r) => r.void === "claim_not_lodged" && r.outcome === null && r.scoredAt === doneB.asOf) && !!pl && pl.void === "claim_not_lodged" && VB.S.voided === landB.length && VB.S.resolved === dueB.length - landB.length && VB.S.resolved > 0, sayF(VB.faults));
+        // mutations, each on the planted run and each required to fail on its own fault
+        let unst = null, uerr = ""; try { const src = fs.readFileSync(LEDP, "utf8"), an = "r.void = o.void; r.scoredAt = at; return;"; if (src.split(an).length !== 2) throw new Error("anchor not found once");
+          const f = path.join(tmp2, "score_ledger_unstamped.cjs"); fs.writeFileSync(f, src.split(an).join("r.void = o.void; return;")); unst = fillB(require(f)); } catch (e) { uerr = e.message; }
+        ok("(j) mutation: a copy that leaves a void unstamped is caught (faults: " + (unst ? codesOf(unst.faults) : "no copy") + ")", !!unst && codesOf(unst.faults) === "stamp", uerr);
+        const mutRows = (fn) => { const rows = clone(VB.F.rows); fn(rows); const L = { v: 1, rows }; return settleFaults(rows, doneB, LED.summarise(L, doneB)); };
+        const scoredDue = (rows) => rows.find((r) => r.resolveGw <= g && !isLand(r) && hasOut(r));
+        const mVoid = mutRows((rows) => { const r = scoredDue(rows); r.outcome = null; r.void = "claim_not_lodged"; });
+        const mOpen = mutRows((rows) => { const r = scoredDue(rows); r.outcome = null; r.scoredAt = null; });
+        const mWhy = mutRows((rows) => { rows.find((r) => r.id === plantedRow.id).void = "because"; });
+        const mBoth = mutRows((rows) => { rows.find((r) => r.id === plantedRow.id).outcome = 0; });
+        const mEarly = mutRows((rows) => { const r = rows.find((x) => x.resolveGw > g); r.void = "claim_not_lodged"; r.scoredAt = doneB.asOf; });
+        ok("(j) mutations: a head-to-head row voided instead of scored (" + codesOf(mVoid) + "), a row due left open (" + codesOf(mOpen) + "), a void with no reason the ledger gives (" + codesOf(mWhy) + "), a void that also carries an outcome (" + codesOf(mBoth) + ") and a later row voided before its week (" + codesOf(mEarly) + ") are each caught on their own fault",
+          codesOf(mVoid) === "void" && codesOf(mOpen) === "count,open" && codesOf(mWhy) === "void" && codesOf(mBoth) === "both,count" && codesOf(mEarly) === "count,early", [mVoid, mOpen, mWhy, mBoth, mEarly].map(sayF).join(" | "));
+      }
       const nD = Object.values(pick).filter((x) => x.r.game === "draft").length;
       ok("(j) one row per match in each series and horizon is scored, whatever hash it was published under: " + P2.filter((r) => r.game === "draft").length + " settled Draft chances on " + nD + " match-series give " + S.byGame.draft.chances + " scored; Draft Brier " + (S.byGame.draft.brier) + " and Classic " + S.byGame.classic.brier +
         " recounted here; with both games settled the top-level Brier is null and the note keeps them apart (pooled, every row once, it would read " + pooled.toFixed(4) + ")",
@@ -854,11 +915,28 @@ if (F && block && kit) {
       const recount = (Wk) => { let n = 0, s2 = 0; Wk.forEach((wk) => ((wk.sim && wk.sim.top) || []).forEach((t) => { n++; s2 += sp(t); })); return n ? s2 / n : NaN; };
       ok("(k) range-top: the top-EP eleven and best elevens of half the pool each week, raw 80% coverage recounted here " + recount(W).toFixed(4) + " against " + (top && top.raw.v) + ", no map and no corrected figure, the widened coverages and the scope reported",
         !!top && Math.abs(recount(W) - top.raw.v) < 6e-5 && top.method === "identity" && top.cal === null && /spread factor/.test(top.note) && /conformal/.test(top.note) && /do not widen/.test(R.maps["range-top"].params.scope) && R.maps["range-top"].params.topEp === W.length);
-      let tm = null; try { const src = fs.readFileSync(CALP, "utf8"), an = "raw = bootstrap(per, (s) => s[2] / s[0]), level"; if (src.split(an).length !== 2) throw new Error("anchor");
-        const f = path.join(tmp2, "calibration_topwide.cjs"); fs.writeFileSync(f, src.split(an).join("raw = bootstrap(per, (s) => s[5] / s[0]), level")); tm = require(f); } catch (e) { tm = null; }
-      const small2 = { root: ROOT, weeks: W.slice(-4).map((w) => w.k), nsim: 300, nrand: 20, nbest: 10, nhalf: 10, keep: true };
-      const tr = tm && tm.build(small2), ttop = tr && tr.rows.find((r) => r.id === "range-top");
-      ok("(k) mutation: a copy that reports the widened ranges as the plain ones for top-rated elevens is caught by the recount", !!ttop && Math.abs(recount(tr._debug.weeks) - ttop.raw.v) > 1e-3);
+      const smallOf = (n) => ({ root: ROOT, weeks: W.slice(-n).map((w) => w.k), nsim: 300, nrand: 20, nbest: 10, nhalf: 10, keep: true }), small2 = smallOf(4);
+      /* The window, by rule (11 Dec 2026; E-237's class, a mutation with nothing to bite on). The mutant reports a widened 80%
+         coverage where the plain one belongs, so it can be told from the honest build only on a window where the two differ.
+         The window was the last four weeks outright, a fixture picked from the day's data: on the GW15 block the plain and the
+         spread-widened 80% figures of those four weeks are the same number (0.7955 each), so the mutant's row was the honest
+         row and the check had nothing to tell apart. Now: the smallest window, from four weeks up, on which the honest build's own stored
+         widened figure (maps["range-top"].params.coverage) differs from its plain one by more than 0.002, the spread factor
+         first and the conformal quantiles second. The recount check itself is unchanged, and the honest build must pass that
+         same recount on that same window. If no window has a target for either widening, this fails and says so. */
+      const MIN_TARGET = 0.002, WIDENINGS = [["spread", "s[5]", "the spread factor"], ["conformal", "s[8]", "the conformal quantiles"]], honest = {};
+      const honestOn = (n) => honest[n] || (honest[n] = CAL.build(smallOf(n)));
+      let pickT = null; const seen = [];
+      WIDENINGS.forEach(([key, slot, say]) => { for (let n = 4; n <= W.length && !pickT; n++) { const cv = (honestOn(n).maps["range-top"] || { params: {} }).params.coverage, a = cv && cv.identity ? cv.identity["80"] : null, b = cv && cv[key] ? cv[key]["80"] : null;
+        seen.push(key + " " + n + " wk " + a + " v " + b); if (Number.isFinite(a) && Number.isFinite(b) && Math.abs(a - b) > MIN_TARGET) pickT = { key, slot, say, n, plain: a, wide: b }; } });
+      let tm = null, terr = ""; try { if (!pickT) throw new Error("no window has a target"); const src = fs.readFileSync(CALP, "utf8"), an = "raw = bootstrap(per, (s) => s[2] / s[0]), level"; if (src.split(an).length !== 2) throw new Error("anchor");
+        const f = path.join(tmp2, "calibration_topwide.cjs"); fs.writeFileSync(f, src.split(an).join("raw = bootstrap(per, (s) => " + pickT.slot + " / s[0]), level")); tm = require(f); } catch (e) { tm = null; terr = e.message; }
+      const hb = pickT ? honestOn(pickT.n) : null, htop = hb && hb.rows.find((r) => r.id === "range-top");
+      const tr = tm && tm.build(smallOf(pickT.n)), ttop = tr && tr.rows.find((r) => r.id === "range-top");
+      ok("(k) mutation: a copy that reports the widened ranges as the plain ones for top-rated elevens is caught by the recount" +
+        (pickT ? " (widened by " + pickT.say + ", on the last " + pickT.n + " weeks: the smallest window from four up where the honest build's widened 80% figure, " + pickT.wide + ", is not its plain one, " + pickT.plain + "; the honest build passes the same recount there)"
+          : " — NO TARGET: on every window from 4 to " + W.length + " weeks both widenings leave the 80% figure where it was, so the mutant cannot be told from the honest build"),
+        !!ttop && Math.abs(recount(tr._debug.weeks) - ttop.raw.v) > 1e-3 && !!htop && Math.abs(recount(hb._debug.weeks) - htop.raw.v) < 6e-5, terr + " " + seen.join("; "));
       // the note says what its own figures say: the plain ranges hold exactly when 80% is inside the row's interval; the centre
       // over all the elevens with its interval ("on target" exactly when 1 is inside it, and then no "open error" named); the
       // ratio on the top-EP elevens alone, recounted here, with their count and "too few to say", stored in the map

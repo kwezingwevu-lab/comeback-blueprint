@@ -113,12 +113,59 @@ for (let g = 2; g <= L.current_event; g++) {
 ok("every change of fifteen is a transfer the history records", churn.length === 0, churn.join("; ") || "GW1–GW" + L.current_event + " reconcile");
 const lastPicks = L.picks[String(L.current_event)].picks;
 const posOf = new Map(L.elements.map((e) => [e.id, e.element_type]));
-const shape = [0, 0, 0, 0, 0];
-lastPicks.forEach((p) => { shape[posOf.get(p.element)]++; });
-ok("the latest fifteen is 2-5-5-3 with one captain and one vice",
-  shape.slice(1).join("-") === "2-5-5-3" && lastPicks.filter((p) => p.is_captain).length === 1 &&
-  lastPicks.filter((p) => p.is_vice_captain).length === 1 && lastPicks.filter((p) => p.multiplier >= 1).length === 11,
-  "shape " + shape.slice(1).join("-") + ", " + lastPicks.filter((p) => p.multiplier >= 1).length + " starters");
+// The scoring rule of a published week (CLAUDE.md N1; restated 11 Dec 2026). This check used to ask for eleven picks
+// with a multiplier of 1 or more outright, which is the rule of every week but one: the Bench Boost makes the whole
+// fifteen score, so a correct GW14 pull (bboost played, all fifteen on 1 or more) read as broken. Restated for both states:
+//   · a week's chip is exactly the one history.chips records for that event, or none (one chip per gameweek);
+//   · eleven picks score (multiplier 1 or more), or all fifteen when that week's chip is the Bench Boost, never otherwise;
+//   · one captain and one vice; the latest fifteen is also 2-5-5-3.
+// It is never "eleven or fifteen": each count is tied to its chip, and the planted weeks below hold both states in
+// every run, whichever one the pull happens to be in.
+const BENCH_BOOST = "bboost", ELEVEN = 11, FIFTEEN = 15;   // rules of the game, not observations of a pull
+const chipsAt = (g) => L.history.chips.filter((c) => c.event === Number(g)).map((c) => c.name);
+function weekFaults(week, recorded, withShape) {
+  const faults = [], picks = week.picks, chip = week.active_chip == null ? null : week.active_chip;
+  if (withShape) {
+    const shape = [0, 0, 0, 0, 0];
+    picks.forEach((p) => { shape[posOf.get(p.element)]++; });
+    if (shape.slice(1).join("-") !== "2-5-5-3") faults.push({ code: "shape", say: "shape " + shape.slice(1).join("-") });
+  }
+  const caps = picks.filter((p) => p.is_captain).length, vices = picks.filter((p) => p.is_vice_captain).length;
+  if (caps !== 1 || vices !== 1) faults.push({ code: "armband", say: caps + " captains and " + vices + " vices" });
+  const want = recorded.length === 1 ? recorded[0] : null;
+  if (recorded.length > 1 || chip !== want) faults.push({ code: "chip", say: "active_chip " + chip + " against history.chips [" + recorded.join(",") + "]" });
+  const scoring = picks.filter((p) => p.multiplier >= 1).length, due = chip === BENCH_BOOST ? FIFTEEN : ELEVEN;
+  if (scoring !== due) faults.push({ code: "scoring", say: scoring + " picks score where " + due + " must (chip " + chip + ")" });
+  return faults;
+}
+const sayFaults = (f) => f.map((x) => x.say).join("; ");
+const codes = (f) => f.map((x) => x.code).join(",");
+const lastWeek = L.picks[String(L.current_event)], lastFaults = weekFaults(lastWeek, chipsAt(L.current_event), true);
+ok("the latest fifteen is 2-5-5-3 with one captain and one vice; eleven score, or all fifteen in a Bench Boost week the history records",
+  lastFaults.length === 0,
+  lastFaults.length ? sayFaults(lastFaults) : "chip " + (lastWeek.active_chip || "none") + ", " + lastPicks.filter((p) => p.multiplier >= 1).length + " picks score");
+const weekly = Object.keys(L.picks).map((g) => ({ g: g, faults: weekFaults(L.picks[g], chipsAt(g), false) })).filter((r) => r.faults.length);
+ok("every published week: its chip is the one the history records, eleven score (fifteen under the Bench Boost), one captain and one vice",
+  weekly.length === 0,
+  weekly.map((r) => "GW" + r.g + ": " + sayFaults(r.faults)).join(" | ") || Object.keys(L.picks).length + " weeks, chips " + (L.history.chips.map((c) => c.name + " GW" + c.event).join(", ") || "none"));
+// Both states, planted on this pull's own latest fifteen, so the rule bites whichever state the pull is in: a plain
+// week (bench on 0, no chip) and a Bench Boost week (all fifteen score, the history records it). Then each way the
+// rule can be broken, each required to fail on its own fault and no other.
+const plainWeek = { active_chip: null, picks: lastPicks.map((p) => Object.assign({}, p, { multiplier: p.position <= ELEVEN ? Math.max(1, p.multiplier) : 0 })) };
+const boostWeek = { active_chip: BENCH_BOOST, picks: lastPicks.map((p) => Object.assign({}, p, { multiplier: Math.max(1, p.multiplier) })) };
+const planted = (name, week, recorded, wantCodes) => {
+  const f = weekFaults(week, recorded, true);
+  ok(name, codes(f) === wantCodes, wantCodes ? "wanted the fault [" + wantCodes + "], got [" + codes(f) + "] " + sayFaults(f) : sayFaults(f));
+};
+planted("planted: a plain week of this fifteen (bench on 0, no chip) passes the rule", plainWeek, [], "");
+planted("planted: a Bench Boost week of this fifteen (all fifteen score, the history records it) passes the rule", boostWeek, [BENCH_BOOST], "");
+planted("mutation: fifteen scoring in a week with no chip is caught", { active_chip: null, picks: boostWeek.picks }, [], "scoring");
+planted("mutation: fifteen scoring under another chip (the Triple Captain) is caught", { active_chip: "3xc", picks: boostWeek.picks }, ["3xc"], "scoring");
+planted("mutation: a Bench Boost week with only eleven scoring is caught", { active_chip: BENCH_BOOST, picks: plainWeek.picks }, [BENCH_BOOST], "scoring");
+planted("mutation: a Bench Boost in the picks that the history does not record is caught", boostWeek, [], "chip");
+planted("mutation: a Bench Boost in the history that the picks do not carry is caught", plainWeek, [BENCH_BOOST], "chip");
+planted("mutation: two chips recorded for one gameweek are caught", boostWeek, [BENCH_BOOST, "3xc"], "chip");
+planted("mutation: a week with no vice is caught", { active_chip: null, picks: plainWeek.picks.map((p) => Object.assign({}, p, { is_vice_captain: false })) }, [], "armband");
 ok("picks have 15 with position/multiplier/captain flags", Object.values(L.picks).every((p) => p.picks.length === 15 && p.picks.every((x) => "position" in x && "multiplier" in x && typeof x.is_captain === "boolean" && typeof x.is_vice_captain === "boolean") && "active_chip" in p));
 
 // leagues / rivals
