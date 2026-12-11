@@ -1845,7 +1845,7 @@ function nowFhHorizons(PLAN) {
 function hzBestCell(best, nf, tol) {
   const fin = function (x) { return typeof x === "number" && isFinite(x); };
   const t = fin(tol) && tol >= 0 ? tol : 0;
-  if (!fin(best)) return { who: "cand", fig: NaN, d: null };
+  if (!fin(best)) return { who: "cand", fig: null, d: null };   // never NaN (mc_full P05)
   if (!fin(nf)) return { who: "cand", fig: best, d: null };
   const d = nf - best;
   return d > t ? { who: "nowfh", fig: nf, d: d } : d > 0 ? { who: "level", fig: nf, d: d } : { who: "cand", fig: best, d: d };
