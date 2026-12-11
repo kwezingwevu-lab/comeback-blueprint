@@ -19,7 +19,9 @@
  *   8  the model-error SD is 0 if and only if no player's weight differs (common players cancel)
  *   9  Classic and Draft entries stay apart (N3): every entry is one game's, by its id
  *   10 the words change exactly at 0.60, 0.75, 0.90 and 0.97, and a printed figure never crosses its word
- *   11 the stage runs inside its 60 s budget, and stops at its hard limit rather than run on
+ *   11 the stage runs inside its 60 s budget; the clock never changes what it prints (a slow clock short of the hard limit
+ *      gives the frozen clock's block, byte for byte); past the hard limit it fails whole, every decision saying "time",
+ *      those drawn before the limit too
  *   12 the shift and the model error, as design section 3 writes them, on a case built here: the mean moves by
  *      (beta - 1) x c and the model variance is added once
  *   13 one engine call per week scores every option of a family on shared draws; a side fields all fifteen exactly in a
@@ -210,7 +212,9 @@ const R2 = CERT.build({ root: ROOT }), R3 = CERT.build({ root: ROOT, seed: 777 }
 const strip = (R) => JSON.stringify(Object.assign({}, R, { at: null, ms: null }));
 
 /* ───────── 5 determinism ───────── */
-ok("5 the same seed gives byte-equal output apart from at and ms (" + Object.keys(R1.entries).length + " entries)", strip(R1) === strip(R2));
+{ const timed = (R) => Object.values(R.entries).some((e) => e.ok === false && e.why === "time");
+  ok("5 the same seed gives byte-equal output apart from at and ms (" + Object.keys(R1.entries).length + " entries)", strip(R1) === strip(R2),
+    strip(R1) === strip(R2) ? "" : timed(R1) || timed(R2) ? "a build ran past the stage's 45 s hard limit and failed whole (" + R1.ms + " ms and " + R2.ms + " ms): the machine was busy; run the suite again alone before believing this" : "neither build ran out of time: the output itself differs"); }
 {
   const far = Object.keys(R1.entries).filter((id) => { const a = R1.entries[id], b = R3.entries[id]; if (!a.ok) return false;
     return !b || !b.ok || Math.abs(a.p - b.p) > 4 * Math.sqrt(a.mcSe * a.mcSe + b.mcSe * b.mcSe) + 1e-9; });
@@ -305,7 +309,32 @@ ok("11 the stage runs inside its 60 s budget (" + wall + " ms wall, " + R1.ms + 
 const clock = () => { let t = 0; return () => (t += 50000); };
 const prop11 = (Cx) => { const R = Cx.build({ root: ROOT, now: clock() }); const v = Object.values(R.entries); return v.length > 0 && v.every((e) => e.ok === false && e.why === "time"); };
 ok("11 past its hard limit (45 s) the stage stops: every decision says why \"time\", none runs on", prop11(CERT));
-bites("the hard limit taken out", () => prop11(mutant("pipeline/certainty.cjs", "return el > STOP_AT ? { stop: true }", "return false ? { stop: true }")));
+bites("the hard limit taken out", () => prop11(mutant("pipeline/certainty.cjs", "if (!timedOut && now() - t0 > STOP_AT) timedOut = true;", "if (false) timedOut = true;")));
+/* The clock never changes what the stage prints (11 Dec 2026). Check 5 failed once on a busy machine and passed alone: until
+   then the decisions left after 30 s drew half the draws and said so, and those after 45 s stopped one by one, so two builds
+   of the same data could differ. The rule, on clocks built here (each reads 0 for its first k calls, then a set time):
+     b  a clock that reads 31 s or 44 s from any point on, short of the hard limit, gives the frozen clock's block byte for byte
+     c  a clock that passes the hard limit part-way gives no part of a block: the same decisions, every one ok false with
+        why "time" and no figure, those drawn before the limit too */
+const clockAfter = (k, t) => { let c = 0; return () => (++c <= k ? 0 : t); };
+const prop11b = (Cx) => { const base = strip(Cx.build({ root: ROOT, n: 1000, now: () => 0 }));
+  return [31000, 44000].every((t) => [1, 2, 3, 6].every((k) => strip(Cx.build({ root: ROOT, n: 1000, now: clockAfter(k, t) })) === base)); };
+const prop11c = (Cx) => { const ids = Object.keys(Cx.build({ root: ROOT, n: 1000, now: () => 0 }).entries).sort().join();
+  return [2, 3, 6].every((k) => { const R = Cx.build({ root: ROOT, n: 1000, now: clockAfter(k, 50000) }), v = Object.keys(R.entries).map((id) => R.entries[id]);
+    return Object.keys(R.entries).sort().join() === ids && v.every((e) => e.ok === false && e.why === "time" && e.p === null && e.mean === null && e.basis.n === 0); }); };
+ok("11 the clock never changes what the stage prints: a clock reading 31 s or 44 s from its 2nd, 3rd, 4th or 7th call on gives the frozen clock's block, byte for byte", prop11b(CERT));
+bites("fewer draws once the clock passes 30 s (the old soft limit put back)", () => prop11b(mutant("pipeline/certainty.cjs", "return { stop: timedOut, n: nBase }; };", "return { stop: timedOut, n: now() - t0 > 30000 ? Math.floor(nBase / 2) : nBase }; };")));
+ok("11 a clock that passes the hard limit part-way leaves no part of a block: the same decisions, every one ok false with why \"time\" and no figure, those drawn before the limit too", prop11c(CERT));
+bites("the decisions drawn before the hard limit still printed beside the ones that ran out of time", () => prop11c(mutant("pipeline/certainty.cjs", "if (timedOut) Object.keys(E_).forEach(", "if (false) Object.keys(E_).forEach(")));
+/*   d  the same at the stage's own draw count (10,000, as precompute builds it): a slow clock gives either the frozen
+        clock's block byte for byte or a block that failed whole, nothing between. At 1,000 draws (b above) the old soft
+        limit, Math.min(5,000, n) past 30 s, drew exactly as many as before, so the old code itself could not be told
+        apart there; at the stage's own count it halves the later decisions, and that, as it was written, is the mutation. */
+const prop11d = (Cx) => { const base = strip(Cx.build({ root: ROOT, now: () => 0 }));
+  return [[3, 31000], [3, 50000]].every(([k, t]) => { const R = Cx.build({ root: ROOT, now: clockAfter(k, t) }), v = Object.keys(R.entries).map((id) => R.entries[id]);
+    return strip(R) === base || (v.length > 0 && v.every((e) => e.ok === false && e.why === "time" && e.p === null)); }); };
+ok("11 at the stage's own draw count a slow clock gives the frozen clock's block byte for byte or a block that failed whole, never part of one (31 s and 50 s from the 4th call on)", prop11d(CERT));
+bites("the old soft limit as it was written put back (Math.min(5000, n) draws once the clock passes 30 s)", () => prop11d(mutant("pipeline/certainty.cjs", "return { stop: timedOut, n: nBase }; };", "return { stop: timedOut, n: now() - t0 > 30000 ? Math.min(5000, nBase) : nBase }; };")));
 
 /* ───────── 12 the shift and the model error, on the suite's own armband case ───────── */
 // design section 3: the mean moves by (beta_h - 1) x c, c = sum of w x (ep - mbar x fixtures); the model variance is

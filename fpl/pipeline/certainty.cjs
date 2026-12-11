@@ -27,10 +27,13 @@
    drawn again for its two options at four times the draws, and says so; if it is still that close, it says that too.
    FLAGS. "bench-weight-0" marks an entry whose two sides differ on the bench (weight 0 in the model-error term).
 
-   BUDGET. The whole stage is meant to finish well inside 60 s. Past 30 s the remaining decisions draw 5,000 times and say so;
-   past 45 s they stop with ok false and why "time".
+   BUDGET. The whole stage is meant to finish well inside 60 s. The clock never changes what is drawn: every decision gets
+   the same draws however slow the machine is. Past 45 s the stage fails as a whole: nothing more is drawn and every decision,
+   those already drawn too, says ok false with why "time", so a block is the full one or none of it, never part of one (the
+   command line then writes no file and exits 3). Until 11 Dec 2026 the decisions left after 30 s drew 5,000 times and those
+   after 45 s stopped one by one, so two builds of the same data could differ on a busy machine.
 
-   DETERMINISTIC. Fixed seeds; two runs give the same output apart from at and ms.
+   DETERMINISTIC. Fixed seeds; two runs give the same output apart from at and ms, whatever the clock reads.
 
      node pipeline/certainty.cjs --print          a short summary
      node pipeline/certainty.cjs --out <file>     the JSON (never a tracked file unless you name one)
@@ -39,7 +42,7 @@
 "use strict";
 const fs = require("fs"), path = require("path");
 
-const N_DRAWS = 10000, N_SLOW = 5000, SLOW_AT = 30000, STOP_AT = 45000;
+const N_DRAWS = 10000, STOP_AT = 45000;
 const CAL_FILE = "data/certainty_cal.json";
 const r6 = (x) => Math.round(x * 1e6) / 1e6, r3 = (x) => Math.round(x * 1e3) / 1e3;
 const isO = (v) => !!v && typeof v === "object" && !Array.isArray(v);
@@ -115,7 +118,11 @@ function build(opts) {
     E_[id] = { ok: false, game, kind, a: a || null, b: b || null, favours: null, p: null, pRaw: null, word: null, beyondRecord: null,
       mean: null, meanSim: null, meanEp: null, p10: null, p50: null, p90: null, sd: null, sdSim: null, sdModel: null, mcSe: null, basis: basis0(weeks, 0), why: String(why) };
   };
-  const finish = () => { out.ms = Math.max(0, now() - t0); return out; };
+  // past the hard limit the stage fails whole: every decision says "time", the ones drawn before the limit too
+  let timedOut = false;
+  const finish = () => {
+    if (timedOut) Object.keys(E_).forEach((id) => { const e = E_[id]; fail(id, e.game, e.kind, e.a, e.b, "time", e.basis && Array.isArray(e.basis.weeks) ? e.basis.weeks : []); });
+    out.ms = Math.max(0, now() - t0); return out; };
   const fixedIds = ["c-wc-nowfh", "c-wc-nowfh-season", "c-wc-now", "c-wc-now-season", "c-wc-latest", "c-wc-latest-season", "c-wc-never", "c-wc-never-season"];
 
   // the engine and the constants, or every entry says why not
@@ -128,8 +135,8 @@ function build(opts) {
   const preOk = isO(PRE) && out.hash !== null && PRE.hash === out.hash;
   const preWhy = !isO(PRE) ? "no data/pre.json" : "data/pre.json was computed on other data (" + PRE.hash + ", the plan " + out.hash + ")";
 
-  // the clock: past SLOW_AT draw less, past STOP_AT stop
-  const budget = () => { const el = now() - t0; return el > STOP_AT ? { stop: true } : { stop: false, n: el > SLOW_AT ? Math.min(N_SLOW, nBase) : nBase }; };
+  // the clock: it never changes the number of draws; past STOP_AT nothing more is drawn and finish() fails the stage whole
+  const budget = () => { if (!timedOut && now() - t0 > STOP_AT) timedOut = true; return { stop: timedOut, n: nBase }; };
 
   const mbarCache = {};
   const mbar = (g) => { if (!(g in mbarCache)) { let s = 0, c = 0; Object.keys(P).forEach((id) => { const e = E.ep(P[id], g); if (e >= K.poolMin) { s += e; c++; } }); mbarCache[g] = c ? s / c : 0; } return mbarCache[g]; };
@@ -204,7 +211,6 @@ function build(opts) {
           return "; the " + (meta.shrink === "given" ? "searched" : "given") + " class's is " + r3(bo) + (Math.abs(bAt - bo) < 2 * Math.max(seAt, so) ? ", and the record cannot tell the two apart" : ", a difference beyond two SEs"); })() : "") + ".");
       if (hs.some((h) => h >= 4)) limits.push("Horizons of four to six weeks rest on three, two and one origins of the record.");
       { const hz = horizonLimit(C, K, SK, next, hs); if (hz) limits.push(hz); }
-      if (n < nBase) limits.push("Drawn " + n + " times, not " + nBase + ": the stage ran past its time.");
       if (redrawn) limits.push("Drawn " + n + " times, not " + nBase + ": at " + nBase + " the chance sat within sampling error of a line its wording turns on.");
       const still = nearLines(r);
       if (still.some((t) => C.SCALE.indexOf(t) >= 0)) limits.push("This chance is within sampling error of the line between two words.");
@@ -476,6 +482,8 @@ if (require.main === module) {
   const args = process.argv.slice(2), at = (k) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : null; };
   if (args.includes("--write")) { console.error("certainty.cjs writes no tracked file: pipeline/precompute.cjs folds build() into data/pre.json. Use --out <file>."); process.exit(2); }
   const R = build();
+  if (Object.keys(R.entries).some((id) => R.entries[id].ok === false && R.entries[id].why === "time")) {
+    console.error("certainty.cjs ran past its hard limit of " + STOP_AT / 1000 + " s (" + R.ms + " ms): nothing it drew is printed or written. Run it again on a quieter machine."); process.exit(3); }
   const o = at("--out"); if (o) fs.writeFileSync(o, JSON.stringify(R, null, 1) + "\n");
   if (args.includes("--print") || !o) {
     const C = require(path.join(__dirname, "..", "src", "mc_certainty.js"));
