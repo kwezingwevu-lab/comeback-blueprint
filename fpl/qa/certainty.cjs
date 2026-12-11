@@ -204,7 +204,11 @@ if (Sdom) {
   const x = decideB(C, Sdom, Slo, GW1, 0, N, 32, true), r = x.r;
   ok("3 a better-rated team-mate in the same fixture is favoured (" + swapIn.n + " against " + swapOut.n + " in one slot, the bench in place: p " + (r.ok ? r.p.toFixed(3) : "?") + ", mean " + (r.ok ? r.mean.toFixed(2) : "?") + ")", prop3t(C),
     r.ok ? "rated gap c " + x.c.toFixed(2) + ", the bench's effect " + x.be.toFixed(2) + ", the edge charged " + (x.c + x.be).toFixed(2) + ", simulated " + r.meanSim.toFixed(2) : "");
-  bites("3 the bench's effect ignored (the code before E-244)", () => prop3t(ignoresBench()));
+  // the code before E-244 failed this check on the 11 Dec block (p 0.499) and passed it on the 5 Dec one (p 0.528): whether it
+  // can tell the two apart depends on the block (E-242's rule: say which). Where it cannot, the census (3n) carries the bite.
+  { const old = safe(() => decideB(ignoresBench(), Sdom, Slo, GW1, 0, N, 32, true).r);
+    if (old && old.ok === true && favoured(old)) console.log("SKIP mutation 3 the bench's effect ignored: on this block the code before E-244 also favours " + swapIn.n + " here (p " + old.p.toFixed(3) + ", mean " + old.mean.toFixed(2) + "), so this fixture cannot tell the two apart; the census rule 3n asserts the same mutation below");
+    else bites("3 the bench's effect ignored (the code before E-244)", () => prop3t(ignoresBench())); }
   bites("3 each option handed the other's draws", () => prop3t(swapDraws()));
   bites("3 the whole rated edge taken off on top of the shrink", () => prop3t(overShrink()));
 } else ok("3 some club in the league has two players in one position, outside the saved fifteen, rated more than a point apart", false);
