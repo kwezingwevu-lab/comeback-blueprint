@@ -1,7 +1,7 @@
 const puppeteer=require('puppeteer');const path=require('path');const fs=require('fs');
 const MOCK=(iso)=>{const R=Date;const fixed=new R(iso+'T09:00:00+02:00').getTime();class M extends R{constructor(...a){if(a.length===0)super(fixed);else super(...a);}static now(){return fixed;}}window.Date=M;window.OPENALL=v=>document.querySelectorAll('#view-'+v+' .fold').forEach(f=>f.classList.add('open'));};
 const STORAGE=()=>{const store={};window.__cs=store;window.storage={async get(k){if(!(k in store))throw new Error('nf');return{key:k,value:store[k]};},async set(k,v){store[k]=String(v);return{key:k,value:v};},async delete(k){delete store[k];return{key:k}},async list(){return{keys:Object.keys(store)}}};};
-const R=[];const T0=Date.now();const T=(name,ok,detail)=>{R.push({name,ok:!!ok,detail});if(process.env.QA_TRACE)console.error(Math.round((Date.now()-T0)/1000)+'s '+(ok?'ok   ':'FAIL ')+String(name).slice(0,90));};
+const NOTES=[];const R=[];const T0=Date.now();const T=(name,ok,detail)=>{R.push({name,ok:!!ok,detail});if(process.env.QA_TRACE)console.error(Math.round((Date.now()-T0)/1000)+'s '+(ok?'ok   ':'FAIL ')+String(name).slice(0,90));};
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const OFFLINE=async p=>{await p.setRequestInterception(true);p.on('request',r=>{const u=r.url();if(u.startsWith('file:')||u.startsWith('data:')||u.startsWith('blob:'))r.continue();else r.respond({status:200,contentType:'text/css',body:''});});};
 async function page(b,iso,extra){const p=await b.newPage();await OFFLINE(p);p.__errs=[];p.on('pageerror',e=>p.__errs.push(e.message));p.on('console',m=>{if(m.type()==='error')p.__errs.push(m.text());});
@@ -937,7 +937,13 @@ const DEMO_W=[{date:'2026-12-13',v:88.4},{date:'2026-12-14',v:88.9}];
 const VIEWS8=['home','lift','run','roadmap','fuel','numbers','track','guide'];
 const allViews=q=>tryEval(q,async(V)=>{const out=[];for(const v of V){try{switchView(v);await new Promise(r=>setTimeout(r,90));const e=document.getElementById('view-'+v);out.push(e&&e.innerHTML.length>500&&!/NaN|undefined|Infinity/.test(e.innerText)?1:0);}catch(err){out.push('E:'+String(err&&err.message||err).slice(0,60));}}return out;},VIEWS8);
 // A cloud mirror that survives reloads (kept in localStorage under non-cb2_ keys, so it also survives a tab that comes back with fresh session storage) and a clock that ticks, so "newer" means something. mode: ok | fail | hang.
-const CLOUDP=(seed,cloud,mode)=>"(function(){var K='__cloudmock';if(!localStorage.getItem('__seeded')&&window.name!=='__cbseeded'){window.name='__cbseeded';localStorage.clear();localStorage.setItem('__seeded','1');"
+/* 11 Dec 2026: a reloaded file:// page in headless Chromium sometimes starts with an EMPTY localStorage although the tab's data is intact (measured with a page that holds no app code:
+   about 1 reload in 100 under load, private or default context, script or DevTools reload; the next reload sees the data again, and what the empty document wrote may be lost. LEARNINGS, 11 Dec 2026).
+   The mock account store lives in that same storage, so such a run tests "this device lost its storage", not the scenario written here. The probe below runs at document start, before any app code:
+   a tab that was seeded (window.name) and now finds no __seeded key marks itself blind, and stays marked for the rest of the tab's life. The app never empties localStorage wholesale and never touches
+   window.name (both asserted below), so only the browser can set the mark. A blind run is thrown away on the probe's word alone, never on its result, and the scenario runs again in a fresh context (cloudRun). */
+const CLOUDP=(seed,cloud,mode)=>"(function(){var K='__cloudmock',NM=String(window.name||''),TAB=NM.indexOf('__cbseeded')===0;if(TAB&&NM==='__cbseeded'&&!localStorage.getItem('__seeded')){NM='__cbseeded|blind';window.name=NM;}window.__lsBlind=TAB&&NM!=='__cbseeded';"
+ +"if(!TAB&&!localStorage.getItem('__seeded')){window.name='__cbseeded';localStorage.clear();localStorage.setItem('__seeded','1');"
  +Object.entries(Object.assign({cb2_pure:true},seed||{})).map(([k,v])=>"localStorage.setItem("+JSON.stringify(k)+","+JSON.stringify(JSON.stringify(v))+");").join('')
  +(cloud?"localStorage.setItem(K,"+JSON.stringify(JSON.stringify({cb2_all:JSON.stringify(cloud)}))+");":"")+"}"
  +"var store={};try{store=JSON.parse(localStorage.getItem(K)||'{}');}catch(e){}window.__cs=store;window.__setCalls=0;var sv=function(){try{localStorage.setItem(K,JSON.stringify(store));}catch(e){}};"
@@ -948,6 +954,12 @@ const CLOUDP=(seed,cloud,mode)=>"(function(){var K='__cloudmock';if(!localStorag
 const ready=async q=>{for(let i=0;i<45;i++){const ok=await tryEval(q,()=>typeof _cloudReady!=='undefined'&&_cloudReady===true&&!!window.__cs.cb2_all);if(ok===true)return true;await wait(150);}return false;};
 const acct=q=>tryEval(q,()=>{try{return JSON.parse(window.__cs.cb2_all);}catch(e){return null;}});
 const cpage=async(seed,cloud,mode)=>{const c=await b.createBrowserContext();const q=await page(c,'2026-12-21',CLOUDP(seed,cloud,mode));q.__ctx=c;return q;};
+const BLIND_MAX=8;   // 0.2^8 is under 3 in a million at the worst rate measured (the full scenario under five busy loops)
+const blindQ=async q=>(await tryEval(q,()=>window.__lsBlind===true))===true;
+// runs a reload scenario until the probe says the browser kept the tab's storage; a scenario that was blind every time fails, with the count
+const cloudRun=async(label,fn)=>{let r=null,n=0;for(let a=0;a<BLIND_MAX;a++){r=await fn();if(!r||!r.blind)break;n++;}r=r||{};r.blindRuns=n;if(n)NOTES.push(label+': '+n+' run'+(n>1?'s':'')+' thrown away because the test browser handed the reloaded page an empty store'+(r.blind?' (every attempt: the check fails)':'; the scenario was run again'));return r;};
+{const src=fs.readFileSync('ComebackBlueprint.html','utf8');
+ T('AD-S1 harness premise: the shipped app never empties localStorage wholesale and never touches window.name, so a seeded tab that reloads into an empty store was the browser, not the app',!/localStorage\s*\.\s*clear\s*\(/.test(src)&&!/window\s*\.\s*name\b/.test(src)&&!/sessionStorage\s*\.\s*clear\s*\(/.test(src),'localStorage.clear( '+(src.match(/localStorage\s*\.\s*clear\s*\(/g)||[]).length+', window.name '+(src.match(/window\s*\.\s*name\b/g)||[]).length);}
 
 // ---- (a) Restore refuses a wrong-shaped or hostile file before anything is written
 {const q=await ctxPage('2026-12-21',{cb2_weight:DEMO_W,cb2_sleep:[{date:'2026-12-13',h:7}],cb2_lastbackup:1234});
@@ -1054,7 +1066,7 @@ const cpage=async(seed,cloud,mode)=>{const c=await b.createBrowserContext();cons
  await done(q);}
 
 // ---- (d) Mirrors: the vault and the account copy follow a Restore, a setting counts as a change, the account copy is applied only when it is newer, and the Data card ticks only real writes
-{const q=await cpage({cb2_weight:[{date:'2026-12-13',v:88.4}]});let r={};
+{const r=await cloudRun('AD-S1 mirrors, restore',async()=>{const q=await cpage({cb2_weight:[{date:'2026-12-13',v:88.4}]});let r={};
  if(await ready(q)){
    r.backup=await tryEval(q,()=>{DB.save();return backupJSON();});
    await tryEval(q,()=>{DB.weight.push({date:'2026-12-14',v:89.1});DB.save();});
@@ -1064,9 +1076,9 @@ const cpage=async(seed,cloud,mode)=>{const c=await b.createBrowserContext();cons
    await ready(q);
    // poll until the mirrors show the restored generation (a slow machine finishes the account and vault writes later, never earlier)
    for(let i=0;i<50;i++){r.after=await tryEval(q,async()=>{let ac=null;try{ac=JSON.parse(window.__cs.cb2_all);}catch(e){}const raw=await idbLoad();let vw=-1;try{vw=JSON.parse(raw).data.cb2_weight.length;}catch(e){}const cw=ac&&ac.data&&ac.data.cb2_weight;return {w:DB.weight.length,ls:JSON.parse(localStorage.getItem('cb2_weight')||'[]').length,acct:cw?cw.length:-1,vault:vw,toast:document.getElementById('toast').innerText};});if(r.after&&r.after.w===1&&r.after.ls===1&&r.after.acct===1&&r.after.vault===1)break;await wait(150);}}
- T('AD-S1 mirrors: inside Claude, restoring an older backup is not undone at the next launch by the account copy, and the device vault holds the restored generation too',!!r.after&&r.after.w===1&&r.after.ls===1&&r.after.acct===1&&r.after.vault===1&&!/Cloud data loaded/.test(r.after.toast||''),JSON.stringify(r.after||r).slice(0,300));
- await done(q);}
-{const q=await cpage({cb2_weight:[{date:'2026-12-13',v:88.4}],cb2_bulk:'aggr'});let r={};
+ r.blind=await blindQ(q);await done(q);return r;});
+ T('AD-S1 mirrors: inside Claude, restoring an older backup is not undone at the next launch by the account copy, and the device vault holds the restored generation too',!r.blind&&!!r.after&&r.after.w===1&&r.after.ls===1&&r.after.acct===1&&r.after.vault===1&&!/Cloud data loaded/.test(r.after.toast||''),JSON.stringify(r.after||r).slice(0,300)+' blind '+!!r.blind+', thrown away '+r.blindRuns);}
+{const r=await cloudRun('AD-S1 mirrors, nutrition mode',async()=>{const q=await cpage({cb2_weight:[{date:'2026-12-13',v:88.4}],cb2_bulk:'aggr'});let r={};
  if(await ready(q)){
    await tryEval(q,async()=>{switchView('numbers');await new Promise(r=>setTimeout(r,250));const bt=document.querySelector('#bulkSeg button[data-bm="max"]');if(bt)bt.click();DB.weight.push({date:'2026-12-14',v:89.1});DB.save();});
    for(let i=0;i<30;i++){const a=await acct(q);if(a&&a.data&&a.data.cb2_bulk==='max')break;await wait(120);}
@@ -1077,8 +1089,8 @@ const cpage=async(seed,cloud,mode)=>{const c=await b.createBrowserContext();cons
    await ready(q);
    const rd=()=>tryEval(q,()=>({mode:bulkMode,ls:localStorage.getItem('cb2_bulk'),toast:document.getElementById('toast').innerText}));
    r.after=await rd();await wait(600);const again=await rd();if(again&&again.mode!=='cut')r.after=again;}
- T('AD-S1 mirrors: a nutrition mode changed after the last log reaches the account copy and is not reverted at the next launch (a setting counts as a change)',r.acct==='cut'&&!!r.after&&r.after.mode==='cut'&&r.after.ls==='"cut"'&&!/Cloud data loaded/.test(r.after.toast||''),JSON.stringify(r).slice(0,300));
- await done(q);}
+ r.blind=await blindQ(q);await done(q);return r;});
+ T('AD-S1 mirrors: a nutrition mode changed after the last log reaches the account copy and is not reverted at the next launch (a setting counts as a change)',!r.blind&&r.acct==='cut'&&!!r.after&&r.after.mode==='cut'&&r.after.ls==='"cut"'&&!/Cloud data loaded/.test(r.after.toast||''),JSON.stringify(r).slice(0,300));}
 {const q=await cpage({cb2_measure:[{date:'2026-12-20',waist:90,neck:38}],cb2_ts:5000000000000},{ts:1000,data:{cb2_measure:[{date:'2026-11-24',waist:95}],cb2_weight:[{date:'2026-11-24',v:90}]}});let r={};
  if(await ready(q))r=await tryEval(q,()=>({m:DB.measure.length,md:DB.measure[0]&&DB.measure[0].date,w:DB.weight.length,toast:document.getElementById('toast').innerText}));
  T('AD-S1 mirrors: an older account copy does not overwrite newer local tapes (emptiness counts tapes, lifts and sleep, and the time stamp still decides)',!!r&&r.m===1&&r.md==='2026-12-20'&&r.w===0&&!/Cloud data loaded/.test(r.toast||''),JSON.stringify(r));
@@ -5171,4 +5183,4 @@ const FXRO="window.addEventListener('error',function(e){if(/ResizeObserver loop/
     &&A.every(a=>dist.indexOf(a)>=0&&art.indexOf(a)>=0)&&dist.indexOf('/*__APP__*/')<0&&/"version": "2026\.12\.11"/.test(pk),J5({led:/\n43\. /.test(led),imp:['K50','K52','K53'].map(k=>new RegExp('\\*\\*'+k+' [^\\n]*Shipped in v18\\.5').test(imp)),k7:['K72','K73','K74','K75','K76'].map(k=>imp.indexOf('**'+k+' ')>=0),cl:[/wedRow\(\)/.test(cl),/k53Add\(/.test(cl),/midWin\(/.test(cl),/isWalkRow\(/.test(cl)],ch:/^## 11 Dec 2026 - v18\.5/m.test(ch),lr:/^## 11 Dec 2026 - v18\.5/m.test(lr),miss:A.filter(a=>dist.indexOf(a)<0||art.indexOf(a)<0)}));}
 }
 await b.close();
-const pass=R.filter(x=>x.ok).length;console.log(R.filter(x=>!x.ok).map(x=>'FAIL: '+x.name+' → '+String(x.detail||'').replace(/\s+/g,' ').slice(0,400)).join('\n')||'ALL PASS');console.log('RESULT:',pass+'/'+R.length);fs.writeFileSync('qa_report.json',JSON.stringify(R,null,1));process.exit(pass===R.length?0:1);})().catch(e=>{const m=String(e&&e.message||e);if(/detached|Target closed|Session closed|Connection closed|Protocol error/i.test(m))console.error('QA CRASH: the browser went away mid-run ('+m.slice(0,80)+'). The suite takes about ten minutes: a foreground command with a ten-minute limit kills Chromium during section AE. Run qa/run.sh as a background job and poll its output file.');console.error('QA CRASH:',e&&e.stack||e);process.exit(2);});
+const pass=R.filter(x=>x.ok).length;console.log(R.filter(x=>!x.ok).map(x=>'FAIL: '+x.name+' → '+String(x.detail||'').replace(/\s+/g,' ').slice(0,400)).join('\n')||'ALL PASS');NOTES.forEach(n=>console.log('NOTE: '+n));console.log('RESULT:',pass+'/'+R.length);fs.writeFileSync('qa_report.json',JSON.stringify(R,null,1));process.exit(pass===R.length?0:1);})().catch(e=>{const m=String(e&&e.message||e);if(/detached|Target closed|Session closed|Connection closed|Protocol error/i.test(m))console.error('QA CRASH: the browser went away mid-run ('+m.slice(0,80)+'). The suite takes about ten minutes: a foreground command with a ten-minute limit kills Chromium during section AE. Run qa/run.sh as a background job and poll its output file.');console.error('QA CRASH:',e&&e.stack||e);process.exit(2);});
