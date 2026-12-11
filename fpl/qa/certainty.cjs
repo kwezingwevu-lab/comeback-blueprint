@@ -1108,11 +1108,14 @@ const prop17e = (R) => { let past = 0; const es = Object.keys(R.entries).filter(
 { const OUT = CALF.shrink && CALF.shrink.given && CALF.shrink.given.outside, id = "d-h2h-" + next;
   const recompute = (e, b) => { const m = (MC.draft.matches || []).find((x) => x.gw === next && (x.a === MC.draft.me || x.b === MC.draft.me)); if (!m || !e || !e.ok) return NaN;
     const opp = m.a === MC.draft.me ? m.b : m.a, A = E.sideFromRoster(E.draftRoster(), next), B = E.sideFromRoster(E.draftRoster(opp), next), n = e.basis.n;
-    const f = C.simFamily(E, next, [A, B], n, C.seedFor(next, e.basis.seed)); if (!f.ok) return NaN; const D = new Float64Array(n); for (let i = 0; i < n; i++) D[i] = f.scores[0][i] - f.scores[1][i];
+    // as the stage draws it since E-244: the same call scores both sides benchless too, and the week carries the bench's own effect
+    const f = C.simFamily(E, next, [A, B], n, C.seedFor(next, e.basis.seed), { bench0: true }); if (!f.ok || !Array.isArray(f.scores0)) return NaN; const D = new Float64Array(n); for (let i = 0; i < n; i++) D[i] = f.scores[0][i] - f.scores[1][i];
+    const be = C.benchEffectOf(f.scores[0], f.scores[1], f.scores0[0], f.scores0[1]);
     const w = C.weights(A, B), ep = {}, nf = {}, team = {}; let epDiff = 0; Object.keys(w).forEach((k) => { ep[k] = E.ep(P[k], next); nf[k] = E.fx(P[k].t, next).length; team[k] = P[k].t; epDiff += w[k] * ep[k]; });
     let s0 = 0, c0 = 0; Object.keys(P).forEach((k) => { const v = E.ep(P[k], next); if (v >= K.poolMin) { s0 += v; c0++; } });
     const K2 = JSON.parse(JSON.stringify(K)); if (b !== null) K2.shrink.given.beta0 = b;
-    const r = C.compare({ D, sure: 0, weeks: [{ h: 0, w, ep, nf, team, mbar: s0 / c0 }], cal: K2, epDiff, nWeeks: 1, shrink: "given" }); return r.ok ? r.p : NaN; };
+    const wk = { h: 0, w, ep, nf, team, mbar: s0 / c0 }; if (be !== 0) wk.benchEffect = be;
+    const r = C.compare({ D, sure: 0, weeks: [wk], cal: K2, epDiff, nWeeks: 1, shrink: "given" }); return r.ok ? r.p : NaN; };
   const altOk = (R) => { const e = R.entries[id], a = e && e.basis && e.basis.alt; if (!a || !OUT) return false;
     const p0 = recompute(e, null), p = recompute(e, OUT.b), lo = recompute(e, OUT.ci95[0]), hi = recompute(e, OUT.ci95[1]);
     return Math.abs(p0 - e.p) < 2e-6 && a.beta0 === OUT.b && Math.abs(a.p - p) < 2e-6 && Math.abs(a.lo - Math.min(lo, hi)) < 2e-6 && Math.abs(a.hi - Math.max(lo, hi)) < 2e-6 && a.lo <= a.p && a.p <= a.hi &&
