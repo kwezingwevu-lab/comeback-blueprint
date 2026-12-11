@@ -468,12 +468,27 @@ function mcReviewOf(E, MC) {
   } catch (e) { return null; }
 }
 
-/* PRE.review when it has the shape the tab reads, else the same computed here. */
+/* E-239 (F, 11 Dec 2026): in a Bench Boost week all fifteen score, so no point was left on the bench and nothing is avoidable. The
+   engine's row (classicReview, held equal to the reference engine by qa/parity.cjs, so not changed there) still counts the first
+   eleven against the best eleven of the fifteen: GW14 printed "Avoidable 4" and the headline "27 were avoidable". The tab reads
+   each Classic row through this: a Bench Boost week's avoidable is 0 and the row says all fifteen counted (bbAll; the engine's
+   gap is kept as xiGap, never summed); the total and the bench flag are summed again from the rows. The armband gap (capGap)
+   is counted apart, as before. Total: anything it cannot read is passed through unchanged. */
+function mcReviewBB(r) {
+  try {
+    if (!r || typeof r !== "object" || !r.classic || !Array.isArray(r.classic.rows)) return r;
+    const rows = r.classic.rows.map(function (g) { return g && typeof g === "object" && g.chip === "bboost" ? Object.assign({}, g, { leftOnBench: 0, bbAll: true, xiGap: g.leftOnBench }) : g; });
+    const avoidable = rows.reduce(function (s0, g) { const v = g && typeof g === "object" ? Number(g.leftOnBench) : NaN; return s0 + (isFinite(v) ? v : 0); }, 0);
+    const flags = Object.assign({}, r.classic.flags || {}, { bench: avoidable > MC_UI_CFG.flags.classicBench });
+    return Object.assign({}, r, { classic: Object.assign({}, r.classic, { rows: rows, avoidable: avoidable, flags: flags }) });
+  } catch (e) { return r; }
+}
+/* PRE.review when it has the shape the tab reads, else the same computed here; either way through mcReviewBB (E-239 F). */
 function mcReviewFrom(mc) {
   try {
     const r = mc && mc.PRE && mc.PRE.review;
     const ok = r && typeof r === "object" && r.classic && Array.isArray(r.classic.rows) && r.draft && Array.isArray(r.draft.rows) && Array.isArray(r.draft.perWeek);
-    return ok ? r : mcReviewOf(mc && mc.E, mc && mc.MC);
+    return mcReviewBB(ok ? r : mcReviewOf(mc && mc.E, mc && mc.MC));
   } catch (e) { return null; }
 }
 
@@ -623,7 +638,7 @@ function TabReview(props) {
                     <span>{"Rank " + grp(g.rank)}</span>
                     <span>{g.cap ? "Captain " + g.cap.n + " " + g.cap.pts : "No captain"}</span>
                     <span>{g.capGap > 0 && g.bestCap ? "Better captain " + g.bestCap.n + " " + g.bestCap.pts : "Captain was the best pick"}</span>
-                    {g.chip ? <span>{"Chip " + (chipName[g.chip] || g.chip)}</span> : null}
+                    {g.bbAll ? <span className="go">Bench Boost: all fifteen counted, nothing left on the bench</span> : g.chip ? <span>{"Chip " + (chipName[g.chip] || g.chip)}</span> : null}
                     {g.tx ? <span>{"Transfers " + g.tx + (g.hit ? ", hit \u2212" + g.hit : "")}</span> : null}
                     <span>{"Top " + top(g.top)}</span>
                   </span>

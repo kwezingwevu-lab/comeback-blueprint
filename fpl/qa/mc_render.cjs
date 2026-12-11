@@ -496,7 +496,11 @@ assert("review-every-section-open-renders-clean", VA.ok && residues(vaHtml).leng
 
 (function () {
   const c = testidEls(vaHtml, "rw-c-gw"), d = testidEls(vaHtml, "rw-d-gw");
-  const cRows = (RV || MINE).classic.rows, dRows = (RV || MINE).draft.rows, per = (RV || MINE).draft.perWeek;
+  /* 11 Dec 2026 (E-239 F) restated, not loosened: the tab draws PRE.review read through mcReviewBB (a Bench Boost week counts no
+     avoidable point), so the table and the summary are held to that reading; every other row and figure is PRE.review's own,
+     to the letter, and the E-239-F rule below holds what the reading changes, with the raw block as its mutation. */
+  const RT = (typeof F("mcReviewBB") === "function" ? F("mcReviewBB") : function (r) { return r; })(RV || MINE);
+  const cRows = RT.classic.rows, dRows = RT.draft.rows, per = RT.draft.perWeek;
   const badC = cRows.filter(function (g) {
     const e = c.filter(function (x) { return Number(x.attrs["data-gw"]) === g.gw; })[0];
     return !e || Number(e.attrs["data-bench"]) !== g.bench || Number(e.attrs["data-avoid"]) !== g.leftOnBench || !withinBound(Number(e.attrs["data-avoid"]), boundOf("classic", g.gw, Number(e.attrs["data-bench"])));
@@ -513,7 +517,7 @@ assert("review-every-section-open-renders-clean", VA.ok && residues(vaHtml).leng
   const firstC = testidEls(vHtml, "rw-c-gw").length, firstD = testidEls(vHtml, "rw-d-gw").length;
   assert("review-first-paint-shows-the-Classic-table-and-keeps-the-Draft-one-behind-its-section", firstC === cRows.length && firstD === 0, firstC + " Classic rows, " + firstD + " Draft rows");
   const tC = (testidEls(vaHtml, "rw-c-sum")[0] || { text: "" }).text, tD = (testidEls(vaHtml, "rw-d-sum")[0] || { text: "" }).text;
-  const R = RV || MINE;
+  const R = RT;
   assert("review-each-summary-is-labelled-with-its-game-and-quotes-its-own-bench-and-avoidable",
     /Classic/.test(tC) && !/Draft/.test(tC) && tC.indexOf(String(R.classic.benchScored)) >= 0 && tC.indexOf(String(R.classic.avoidable)) >= 0 &&
     /Draft/.test(tD) && !/Classic/.test(tD) && tD.indexOf(String(R.draft.benchScored)) >= 0 && tD.indexOf(String(R.draft.avoidable)) >= 0,
@@ -525,6 +529,44 @@ assert("review-every-section-open-renders-clean", VA.ok && residues(vaHtml).leng
   const lossy = sentences.filter(function (x) { return /\bbench\b/i.test(x) && /\b(lost|lose|wasted|thrown away|left behind|cost)\b/i.test(x); });
   assert("review-bench-points-scored-are-never-presented-as-a-loss-and-avoidable-is-named", sentences.length > 5 && lossy.length === 0 && /avoidable/i.test(prose),
     lossy.length ? lossy.join(" | ").slice(0, 240) : sentences.length + " prose sentences read, none presents bench points scored as a loss");
+})();
+
+/* E-239 (F, 11 Dec 2026): a Bench Boost week counts 0 avoidable points (all fifteen scored), its row says so, the armband gap stays
+   counted apart, and the headline and the bench flag sum the rows as drawn. Held on the shipped block (GW14 was a Bench Boost week)
+   and on a planted one (a Bench Boost row with 5 raw avoidable points added to a copy), with the raw rows as the mutation. */
+(function () {
+  // the app before E-239 had no mcReviewBB: its rows were read as they are, which the rule must catch
+  const BB = typeof F("mcReviewBB") === "function" ? F("mcReviewBB") : function (r) { return r; }, base = RV || MINE;
+  const fRule = function (raw, html, reader) { const bad = [], v = (reader || BB)(raw);
+    if (!v || !v.classic) return ["no review"];
+    v.classic.rows.forEach(function (g, i) { const r0 = raw.classic.rows[i];
+      if (g.chip === "bboost" && (g.leftOnBench !== 0 || g.bbAll !== true)) bad.push("GW" + g.gw + " (Bench Boost) avoidable " + g.leftOnBench);
+      if (g.chip !== "bboost" && g.leftOnBench !== r0.leftOnBench) bad.push("GW" + g.gw + " changed though no Bench Boost");
+      if (g.capGap !== r0.capGap) bad.push("GW" + g.gw + " armband gap moved"); });
+    const want = raw.classic.rows.reduce(function (a, g) { return a + (g.chip === "bboost" ? 0 : g.leftOnBench); }, 0);
+    if (v.classic.avoidable !== want) bad.push("headline " + v.classic.avoidable + " for rows summing " + want);
+    if (v.classic.flags.bench !== (want > 8)) bad.push("bench flag " + v.classic.flags.bench);
+    if (html !== null) {
+      const rows = testidEls(html, "rw-c-gw"), sum = (testidEls(html, "rw-c-sum")[0] || { text: "" }).text;
+      v.classic.rows.forEach(function (g) { const e = rows.filter(function (x) { return Number(x.attrs["data-gw"]) === g.gw; })[0];
+        if (!e || Number(e.attrs["data-avoid"]) !== g.leftOnBench) bad.push("GW" + g.gw + " drawn avoidable " + (e ? e.attrs["data-avoid"] : "none")); });
+      if (v.classic.rows.some(function (g) { return g.chip === "bboost"; }) && textOf(html).indexOf("Bench Boost: all fifteen counted") < 0) bad.push("the Bench Boost row does not say all fifteen counted");
+      if (sum.indexOf("and " + want + (want === 1 ? " was" : " were") + " avoidable") < 0) bad.push("the headline reads «" + sum.slice(0, 120) + "»");
+    }
+    return bad; };
+  const bbRows = base ? base.classic.rows.filter(function (g) { return g.chip === "bboost"; }) : [];
+  const b0 = base ? fRule(base, vaHtml) : ["no review block"];
+  assert("E-239-F-a-Bench-Boost-week-counts-no-avoidable-point-its-row-says-all-fifteen-counted-and-the-headline-sums-the-rows-as-drawn", b0.length === 0,
+    b0.join(" · ") || (bbRows.length ? "Bench Boost in GW" + bbRows.map(function (g) { return g.gw + " (raw " + g.leftOnBench + ")"; }).join(", ") + "; headline " + BB(base).classic.avoidable : "no Bench Boost week in these five: the rule holds the rows unchanged"));
+  // planted: a copy whose first non-Bench-Boost row is made a Bench Boost week with 5 raw avoidable points
+  const P0 = JSON.parse(JSON.stringify(base)), k = P0.classic.rows.findIndex(function (g) { return g.chip !== "bboost"; });
+  if (k >= 0) { P0.classic.rows[k].chip = "bboost"; P0.classic.rows[k].leftOnBench = 5; P0.classic.avoidable = P0.classic.rows.reduce(function (a, g) { return a + g.leftOnBench; }, 0); }
+  assert("E-239-F-planted-a-Bench-Boost-row-with-raw-avoidable-points-is-read-as-none", k >= 0 && fRule(P0, null).length === 0, fRule(P0, null).join(" · "));
+  // mutation: the raw rows (the tab before E-239, PRE.review read as it is) judged by the same rule: caught on the planted copy always,
+  // and on the shipped block wherever it holds a Bench Boost week
+  const asIs = function (r) { return r; };
+  assert("E-239-F-mutation-the-raw-rows-read-without-mcReviewBB-are-caught", fRule(P0, null, asIs).length > 0 && (bbRows.length ? fRule(base, null, asIs).length > 0 : true),
+    bbRows.length ? "on the planted copy and the shipped block" : "on the planted copy; the shipped block's five weeks hold no Bench Boost");
 })();
 
 (function () {
@@ -543,9 +585,10 @@ assert("review-every-section-open-renders-clean", VA.ok && residues(vaHtml).leng
   assert("review-first-paint-shows-the-latest-five-ledger-rows-and-one-closed-reveal-names-how-many-came-before", firstRule(firstRows, revTag),
     firstRows.length + " rows at first paint of " + want.length + "; reveal «" + textOf(revTag) + "»");
   // mutations: the whole ledger at first paint (the state before the fix), the five oldest in place of the five latest, a reveal with another count
-  assert("review-mutation-the-whole-ledger-at-first-paint-the-oldest-five-and-a-miscounted-reveal-are-each-caught",
-    want.length <= FIRST ? firstRule(firstRows, revTag) : !firstRule(rows, revTag) && !firstRule(rows.slice(0, FIRST), revTag) && !firstRule(firstRows, revTag.replace(String(older) + " earlier", String(older + 1) + " earlier")),
-    want.length <= FIRST ? "skipped: the ledger holds " + want.length + " rows, no more than first paint shows, so there is nothing to keep back" : "each caught");
+  // E-238 review (11 Dec): with no more rows than first paint shows there is nothing to mutate, so it is a named skip, never a pass
+  if (want.length <= FIRST) console.log("SKIP review-mutation-the-whole-ledger-at-first-paint-the-oldest-five-and-a-miscounted-reveal-are-each-caught — the ledger holds " + want.length + " rows, no more than first paint shows, so there is nothing to keep back");
+  else assert("review-mutation-the-whole-ledger-at-first-paint-the-oldest-five-and-a-miscounted-reveal-are-each-caught",
+    !firstRule(rows, revTag) && !firstRule(rows.slice(0, FIRST), revTag) && !firstRule(firstRows, revTag.replace(String(older) + " earlier", String(older + 1) + " earlier")), "each caught");
   const P = E.P;
   const bad = log.filter(function (t) {
     let pi = 0, po = 0;

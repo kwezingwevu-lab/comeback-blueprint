@@ -33716,7 +33716,7 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
     }
   }
   function decemberView(mc) {
-    let out = { ok: !1, month: "", span: "", played: "", draws: 0, mine: null, planEp: null, rows: [], draft: [], wins: null, chipsNote: "", levers: [], cal: !1, calBasis: "" };
+    let out = { ok: !1, month: "", span: "", whole: "", lead: "", played: "", draws: 0, mine: null, planEp: null, rows: [], draft: [], wins: null, chipsNote: "", levers: [], cal: !1, calBasis: "", lever: "" };
     try {
       let isO = function(v) {
         return !!v && typeof v == "object" && !Array.isArray(v);
@@ -33729,7 +33729,15 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
       let pc2 = function(x) {
         return fin(x) ? Math.round(x * 100) : null;
       }, gws = Array.isArray(D.gws) && D.gws.length ? D.gws : [D.month.start, D.month.stop];
-      out.month = String(D.month.name || "The month"), out.span = "GW" + gws[0] + "\u2013" + gws[gws.length - 1], out.draws = fin(D.draws) ? D.draws : 0, out.played = gws[0] > D.month.start ? "GW" + D.month.start + (gws[0] - 1 > D.month.start ? "\u2013" + (gws[0] - 1) : "") : "", out.mine = isO(D.me) && fin(D.me.mean) ? Math.round(D.me.mean) : null, out.planEp = isO(D.me) && fin(D.me.planEp) ? Math.round(D.me.planEp) : null;
+      out.month = String(D.month.name || "The month"), out.span = "GW" + gws[0] + "\u2013" + gws[gws.length - 1], out.draws = fin(D.draws) ? D.draws : 0, out.played = gws[0] > D.month.start ? "GW" + D.month.start + (gws[0] - 1 > D.month.start ? "\u2013" + (gws[0] - 1) : "") : "", out.mine = isO(D.me) && fin(D.me.mean) ? Math.round(D.me.mean) : null;
+      let myChips = isO(D.me) && Array.isArray(D.me.chips) ? pathChipsOf(D.me.chips) : pathChipsOf((isO(mc.PLAN.plan) && Array.isArray(mc.PLAN.plan.weeks) ? mc.PLAN.plan.weeks : []).filter(function(w) {
+        return w && gws.indexOf(w.gw) >= 0;
+      }));
+      out.lever = "The levers that are yours: the captain each week (a shared captain protects, a different one swings)" + (myChips.length ? ", owning the players few rivals own, and playing the " + andList(myChips.map(function(c) {
+        return c.name;
+      })) + " in the " + (myChips.length === 1 ? "week" : "weeks") + " the plan names." : " and owning the players few rivals own."), out.planEp = isO(D.me) && fin(D.me.planEp) ? Math.round(D.me.planEp) : null;
+      let bankedW = Array.isArray(D.banked) ? D.banked.filter(fin) : [], myBank = isO(D.me) && fin(D.me.banked) ? Math.round(D.me.banked) : null;
+      out.whole = bankedW.length ? "GW" + Math.min.apply(null, bankedW) + "\u2013" + gws[gws.length - 1] : out.span, out.lead = bankedW.length && myBank !== null ? out.month + " points, " + out.whole + ": " + (bankedW.length === 1 ? "GW" + bankedW[0] + " is" : "GW" + Math.min.apply(null, bankedW) + "\u2013" + Math.max.apply(null, bankedW) + " are") + " banked for every side (yours " + myBank + "), " + out.span + " simulated, " + grp(out.draws) + " runs. Your plan: about " + out.mine + " points if it scores its full forecast." : "Points in " + out.span + " only, " + grp(out.draws) + " simulated runs of the month. Your plan: about " + out.mine + " points if it scores its full forecast.";
       let calOf = function(S) {
         let c = isO(S) ? S.firstCal : null, cl = function(x) {
           return Math.min(99, Math.max(1, Math.round(x * 100)));
@@ -34114,7 +34122,7 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
       let cmp = S.gw === n, F = cmp && main ? TB.usable ? main.final : main.base : null, w0 = isO(mc.PLAN.plan) && Array.isArray(mc.PLAN.plan.weeks) ? mc.PLAN.plan.weeks[0] : null, buys = !draft && isO(w0) && Array.isArray(w0.in) ? w0.in : [], ids = F ? [].concat(F.xi, F.bench || [], F.gk2 || []).filter(function(id) {
         return isO(P[id]);
       }) : [];
-      if (out.xiHead = draft ? "GW" + n + ": your eleven and bench beside Solio Analytics" : "GW" + n + ": the plan's eleven, bench and buys beside Solio Analytics", out.xi = ids.map(function(id) {
+      if (out.xiHead = draft ? main && main.hypothetical ? "GW" + n + ": the eleven and bench the claims would leave (hypothetical until the waiver run) beside Solio Analytics" : "GW" + n + ": your eleven and bench beside Solio Analytics" : "GW" + n + ": the plan's eleven, bench and buys beside Solio Analytics", out.xi = ids.map(function(id) {
         let s = sOf(id);
         return { id, name: nm(id) + (buys.indexOf(id) >= 0 ? " (buy)" : ""), ours: f2(ep(id)), solio: s !== null ? f2(s) : unk(id) ? "not readable" : "not listed (at most " + f2(S.cutoff) + ")", start: F.xi.indexOf(id) >= 0 };
       }), !draft && F) {
@@ -34313,8 +34321,70 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
       ] }) : null
     ] });
   }
+  function nowFhHorizons(PLAN2) {
+    let isO = function(v) {
+      return !!v && typeof v == "object" && !Array.isArray(v);
+    }, fin = function(x) {
+      return typeof x == "number" && isFinite(x);
+    };
+    try {
+      let A = isO(PLAN2) && isO(PLAN2.plan) ? PLAN2.plan : null, B = isO(PLAN2) && isO(PLAN2.timing) ? PLAN2.timing.nowFh : null, M = isO(PLAN2) && isO(PLAN2.horizons) ? PLAN2.horizons.month : null;
+      if (!A || !isO(B) || !Array.isArray(A.weeks) || !Array.isArray(B.weeks) || A.weeks.length !== B.weeks.length || !A.weeks.length || !isO(M) || !fin(M.start) || !fin(M.stop) || !A.weeks.every(function(w, i) {
+        return isO(w) && isO(B.weeks[i]) && B.weeks[i].gw === w.gw && fin(B.weeks[i].epNet);
+      })) return null;
+      let wcA = A.weeks.filter(function(w) {
+        return w.chip === "wildcard";
+      })[0], wcB = B.weeks.filter(function(w) {
+        return w.chip === "wildcard";
+      })[0];
+      if (!wcA || !wcB || wcA.gw === wcB.gw) return null;
+      let month = B.weeks.filter(function(w) {
+        return w.gw >= M.start && w.gw <= M.stop;
+      }).reduce(function(a, w) {
+        return a + w.epNet;
+      }, 0);
+      return { gameweek: B.weeks[0].epNet, month, season: B.weeks.reduce(function(a, w) {
+        return a + w.epNet;
+      }, 0), planWc: wcA.gw, nowWc: wcB.gw };
+    } catch {
+      return null;
+    }
+  }
+  function pathChipsOf(weeks, skip) {
+    let NAME = { wildcard: "Wildcard", freehit: "Free Hit", bboost: "Bench Boost", "3xc": "Triple Captain" }, out = [];
+    try {
+      (Array.isArray(weeks) ? weeks : []).forEach(function(w) {
+        w && typeof w.chip == "string" && NAME[w.chip] && (Array.isArray(skip) ? skip : []).indexOf(w.chip) < 0 && isFinite(Number(w.gw)) && out.push({ chip: w.chip, gw: Number(w.gw), name: NAME[w.chip] });
+      });
+    } catch {
+      return [];
+    }
+    return out;
+  }
+  function pathChipPhrase(list, month) {
+    let L = Array.isArray(list) ? list : [];
+    return L.length ? L.length === 1 ? L[0].name + " in GW" + L[0].gw : month && isFinite(Number(month.start)) && isFinite(Number(month.stop)) && L.every(function(c) {
+      return c.gw >= Number(month.start) && c.gw <= Number(month.stop);
+    }) ? andList(L.map(function(c) {
+      return c.name;
+    })) + " in " + String(month.name || "the month") : andList(L.map(function(c) {
+      return c.name + " in GW" + c.gw;
+    })) : "";
+  }
+  function planChipCopy(PLAN2) {
+    let isO = function(v) {
+      return !!v && typeof v == "object" && !Array.isArray(v);
+    }, weeks = isO(PLAN2) && isO(PLAN2.plan) && Array.isArray(PLAN2.plan.weeks) ? PLAN2.plan.weeks : [], month = isO(PLAN2) && isO(PLAN2.horizons) && isO(PLAN2.horizons.month) ? PLAN2.horizons.month : null, other = pathChipsOf(weeks, ["wildcard"]), wc = pathChipsOf(weeks).filter(function(c) {
+      return c.chip === "wildcard";
+    })[0] || null, has2 = function(k) {
+      return other.some(function(c) {
+        return c.chip === k;
+      });
+    }, label = "Your plan: " + [pathChipPhrase(other, month), wc ? "Wildcard 1 in GW" + wc.gw : ""].filter(Boolean).join(", "), fhLead = has2("freehit") ? "Your plan adds the Free Hit" + (has2("bboost") ? " (the Bench Boost moves with it)" : "") : has2("bboost") ? "Your plan moves the Bench Boost" : "Your plan";
+    return { label: label === "Your plan: " ? "Your plan" : label, fhLead, chips: other };
+  }
   function seasonView(mc) {
-    let out = { ok: !1, to: 38, rows: [], solverGw: null, vsSolver: null, vsNever: null, wc: null, wcNone: null, fh: null, wcFh: null, fhNow: null, after: "", proven: !1 };
+    let out = { ok: !1, to: 38, rows: [], solverGw: null, vsSolver: null, vsNever: null, wc: null, wcNone: null, fh: null, wcFh: null, fhNow: null, after: "", proven: !1, fhLead: "Your plan" };
     try {
       let isO = function(v) {
         return !!v && typeof v == "object" && !Array.isArray(v);
@@ -34330,7 +34400,7 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
         latest: "Wildcard 1 in GW19, Free Hit held",
         solver: "Wildcard 1 in GW" + (out.solverGw || "?") + " (the solver's week), Free Hit held",
         never: "No first wildcard, Free Hit held",
-        plan: "Your plan: Free Hit and Bench Boost in December, Wildcard 1 in GW19",
+        plan: planChipCopy(mc.PLAN).label,
         nowfh: "Wildcard 1 now: " + (isO(S.paths.nowfh) && typeof S.paths.nowfh.label == "string" ? S.paths.nowfh.label : "")
       };
       ["latest", "solver", "never", "plan", "nowfh"].forEach(function(k) {
@@ -34358,7 +34428,7 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
         }, 0);
         out.after = Math.abs(out.wc.rest) <= tl ? "level after GW19 within the solves' proofs" : (out.wc.rest >= 0 ? "+" : "\u2212") + Math.abs(out.wc.rest).toFixed(1) + " after GW19";
       }
-      out.wcFh = dl("wc_timing_fh"), out.fhNow = dl("freehit_now"), out.proven = S.proven === !0, out.ok = !!out.wc && !!out.wcNone && !!out.fh && out.rows.length >= 4;
+      out.wcFh = dl("wc_timing_fh"), out.fhNow = dl("freehit_now"), out.proven = S.proven === !0, out.fhLead = planChipCopy(mc.PLAN).fhLead, out.ok = !!out.wc && !!out.wcNone && !!out.fh && out.rows.length >= 4;
     } catch {
       out.ok = !1;
     }
@@ -35009,7 +35079,7 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
     return cv.ok ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Section, { id: "rw-calib", title: "How well calibrated is this app?", open: openOf(ui, "review", "rw-calib"), onToggle: on.sec, children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(CalibrationCard, { view: cv, testid: "rw-calib" }) }) : null;
   }
   function wcNowView(mc, ctx) {
-    let out = { ok: !1, note: "", wcGw: null, fhGw: null, bbGw: null, rows: [], month: null, toGw: null, cols: [], verdict: "", tol: 0, d: null, actions: [], due: "" };
+    let out = { ok: !1, note: "", wcGw: null, fhGw: null, bbGw: null, rows: [], month: null, toGw: null, cols: [], verdict: "", tol: 0, d: null, actions: [], due: "", chipsTail: "", pairNote: "" };
     try {
       let isO = function(v) {
         return !!v && typeof v == "object" && !Array.isArray(v);
@@ -35037,8 +35107,20 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
         }).reduce(function(s0, w) {
           return s0 + (fin(w.epNet) ? w.epNet : 0);
         }, 0);
-      };
-      mo && (out.month = { name: String(mo.name || "the month"), a: sum2(A.weeks, mo.start, mo.stop), b: sum2(B.weeks, mo.start, mo.stop), from: mo.start, to: Math.min(mo.stop, A.weeks[A.weeks.length - 1].gw) }), out.toGw = A.weeks[A.weeks.length - 1].gw;
+      }, inMo = mo ? A.weeks.filter(function(w) {
+        return w.gw >= mo.start && w.gw <= mo.stop;
+      }) : [];
+      mo && inMo.length && (out.month = { name: String(mo.name || "the month"), a: sum2(A.weeks, mo.start, mo.stop), b: sum2(B.weeks, mo.start, mo.stop), from: inMo[0].gw, to: inMo[inMo.length - 1].gw }), out.toGw = A.weeks[A.weeks.length - 1].gw;
+      let ca = pathChipsOf(A.weeks, ["wildcard"]).map(function(c) {
+        return c.name;
+      }), cb = pathChipsOf(B.weeks, ["wildcard"]).map(function(c) {
+        return c.name;
+      }), same = ca.slice().sort().join() === cb.slice().sort().join(), the = function(a) {
+        return andList(a.map(function(n) {
+          return "the " + n;
+        }));
+      }, mName = out.month ? out.month.name : "the month's";
+      out.chipsTail = !ca.length && !cb.length ? "" : same ? " Both with the " + andList(ca) + "." : " Your plan with " + (ca.length ? the(ca) : "no other chip") + ", Wildcard 1 now with " + (cb.length ? the(cb) : "no other chip") + ".", out.pairNote = !ca.length && !cb.length ? "Neither column plays another chip before GW" + out.toGw + "; " : same ? "Both columns play " + the(ca) + (ca.length === 1 ? " in its best " + mName + " week; " : ca.length === 2 ? " in their best " + mName + " pair, searched as a pair; " : " in their best " + mName + " weeks, searched together; ") : "Your plan plays " + (ca.length ? the(ca) : "no other chip") + " and Wildcard 1 now " + (cb.length ? the(cb) : "no other chip") + ", each in its best " + mName + " weeks; ";
       let seasonOk = isO(sa) && isO(sb) && fin(sa.rest) && fin(sb.rest) && fin(sa.season) && fin(sb.season);
       out.cols = [
         { k: "nowfh", title: "Wildcard 1 GW" + B.wcGw + " (now)", window: B.total, rest: seasonOk ? sb.rest : null, season: seasonOk ? sb.season : null },
@@ -35067,7 +35149,7 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
       if (out.due = dl && typeof dl.dl == "string" ? sastDate(dl.dl) + " SAST" : "the GW" + next + " deadline", seasonOk) {
         out.d = sb.season - sa.season;
         let w19 = B.total - A.total, after = sb.rest - sa.rest;
-        out.verdict = Math.abs(out.d) <= out.tol ? "Level over the season within the solves' proofs (" + sg(out.d) + ", proofs about \xB1" + Math.ceil(out.tol * 10 - 1e-9) / 10 + "): Wildcard 1 now gives " + sg(w19) + " to GW" + out.toGw + " and " + sg(after) + " after." : "Over the season Wildcard 1 now scores " + sg(out.d) + " against your plan.", out.verdict += " Both with the Free Hit and Bench Boost. Your call before " + out.due + ".";
+        out.verdict = Math.abs(out.d) <= out.tol ? "Level over the season within the solves' proofs (" + sg(out.d) + ", proofs about \xB1" + Math.ceil(out.tol * 10 - 1e-9) / 10 + "): Wildcard 1 now gives " + sg(w19) + " to GW" + out.toGw + " and " + sg(after) + " after." : "Over the season Wildcard 1 now scores " + sg(out.d) + " against your plan.", out.verdict += out.chipsTail + " Your call before " + out.due + ".";
       } else out.verdict = "Wildcard 1 now gives " + sg(B.total - A.total) + " to GW" + out.toGw + "; the rest of the season is not solved in this build. Your call before " + out.due + ".";
       out.ok = !0;
     } catch {
@@ -36355,10 +36437,12 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
           bbNow: !!(T && ok(T.bbNow))
           // the Bench Boost now path exists, so its certainty line may print under its lens row
         };
-        let bits = [], acts = [], dear = [], short = function(c, what, mine, best) {
-          c && bits.push(c.key === "plan" || best - mine <= 0.05 ? "the best found for " + what : f1(best - mine) + " short of the best " + what);
+        let bits = [], acts = [], dear = [], NFv = nowFhHorizons(PLAN2), short = function(c, what, mine, best, hk) {
+          if (!c) return;
+          let top = c.key === "plan" || best - mine <= 0.05, d = NFv && fin(NFv[hk]) ? NFv[hk] - (hk === "month" ? pM - banked : mine) : null;
+          top && d !== null && d > tol ? bits.push("the best found for " + what + " with Wildcard 1 in GW" + NFv.planWc + " (your rule); Wildcard 1 now is " + f1(d) + " ahead there") : top && d !== null && Math.abs(d) <= tol ? bits.push("level with Wildcard 1 now for " + what + " (" + (d >= 0 ? "+" : "\u2212") + f1(Math.abs(d)) + ")") : bits.push(top ? "the best found for " + what : f1(best - mine) + " short of the best " + what);
         };
-        short(bg, "GW" + gw, pG, bg ? bg.score.gameweek : 0), short(bm, mName, pM, bm ? banked + bm.score.month : 0), short(bs, "total to GW" + lastGw, pS, bs ? bs.score.season : 0), [[bm, mName, bm ? banked + bm.score.month - pM : 0], [bg, "GW" + gw, bg ? bg.score.gameweek - pG : 0]].forEach(function(c) {
+        short(bg, "GW" + gw, pG, bg ? bg.score.gameweek : 0, "gameweek"), short(bm, mName, pM, bm ? banked + bm.score.month : 0, "month"), short(bs, "total to GW" + lastGw, pS, bs ? bs.score.season : 0, "season"), [[bm, mName, bm ? banked + bm.score.month - pM : 0], [bg, "GW" + gw, bg ? bg.score.gameweek - pG : 0]].forEach(function(c) {
           let l = c[0], what = c[1], gain = c[2];
           if (!l || l.key === "plan" || gain <= 0.05) return;
           let c2 = sCost(l), lwc = (Array.isArray(l.chips) ? l.chips : []).filter(function(x) {
@@ -36591,7 +36675,7 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
       return r2.v && r2.v.ok;
     }) : [], headKey = premLocked ? "locked" : "pure", headRow = optRows.filter(function(r2) {
       return r2.key === headKey;
-    })[0] || optRows[0] || null, priced = wcOpts && wcOpts.ok && wcOpts.pure && wcOpts.pure.ok && wcOpts.locked && wcOpts.locked.ok && wcOpts.written && wcOpts.written.ok, fb = WEEKLY.classic.fallback || { moves: [] }, fbWeek = WEEKLY.classic.plan !== "wildcard" && Number.isFinite(WEEKLY.classic.bank_after), fbHits = Number(WEEKLY.classic.hits) || 0, fbCost = (WEEKLY.classic.wildcard15 || []).reduce(function(s, id) {
+    })[0] || optRows[0] || null, priced = wcOpts && wcOpts.ok && wcOpts.pure && wcOpts.pure.ok && wcOpts.locked && wcOpts.locked.ok && wcOpts.written && wcOpts.written.ok, fb = WEEKLY.classic.fallback || { moves: [] }, fbV = fbSectionView(WEEKLY, ctx), fbWeek = fbV.week, fbCost = (WEEKLY.classic.wildcard15 || []).reduce(function(s, id) {
       return s + (ctx.els[id] ? Number(ctx.els[id].now_cost) : 0);
     }, 0);
     return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
@@ -36671,7 +36755,7 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
                 wcNowV.actions[1]
               ] })
             ] }),
-            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "dim", children: "Expected points from the model, each week's best eleven with its captain, hits taken off. Both columns play the Free Hit and the Bench Boost in their best December pair, searched as a pair; GW20 to GW38 is solved from where each leaves the squad after GW19, with the second set of chips and prices held at today's." })
+            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "dim", "data-testid": "plan-wcnow-pair", children: "Expected points from the model, each week's best eleven with its captain, hits taken off. " + wcNowV.pairNote + "GW20 to GW38 is solved from where each leaves the squad after GW19, with the second set of chips and prices held at today's." })
           ] })
         ] }) : null,
         seasonV.ok ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { "data-testid": "plan-season", children: (function(body) {
@@ -36681,7 +36765,7 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
             let sg = function(x) {
               return (x >= 0 ? "+" : "\u2212") + Math.abs(x).toFixed(1);
             };
-            return "Full season, to GW" + seasonV.to + " (model). Wildcard 1 in GW19 instead of GW" + (seasonV.solverGw || "?") + ", both holding the Free Hit: " + sg(seasonV.wc.season) + " over the season (" + sg(seasonV.wc.window) + " to GW19, " + seasonV.after + "). Against no first wildcard: " + sg(seasonV.wcNone.season) + ". Your plan adds the Free Hit (the Bench Boost moves with it): " + sg(seasonV.fh.season) + " more, " + Math.round(seasonV.rows.filter(function(r2) {
+            return "Full season, to GW" + seasonV.to + " (model). Wildcard 1 in GW19 instead of GW" + (seasonV.solverGw || "?") + ", both holding the Free Hit: " + sg(seasonV.wc.season) + " over the season (" + sg(seasonV.wc.window) + " to GW19, " + seasonV.after + "). Against no first wildcard: " + sg(seasonV.wcNone.season) + ". " + seasonV.fhLead + ": " + sg(seasonV.fh.season) + " more, " + Math.round(seasonV.rows.filter(function(r2) {
               return r2.k === "plan";
             })[0].season) + " for the season.";
           })() }),
@@ -37110,11 +37194,11 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
           ] })
         ] }) : null })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Section, { id: "plan-fb", title: fbWeek ? "This week's transfers, no chip" : "Fallback, without the chip", open: sec("plan-fb"), onToggle: on.sec, children: [
-        /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "dim", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Section, { id: "plan-fb", title: fbV.title, open: sec("plan-fb"), onToggle: on.sec, children: [
+        /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "dim", "data-testid": "plan-fb-lead", children: [
           /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "tag tag-s", children: "Classic" }),
           " ",
-          fbWeek ? "The written plan plays no chip this week: these are its transfers, held to the same rules." : "The transfers to make without playing the chip."
+          fbV.lead
         ] }),
         /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Guard, { ctx, onConfirm: props.onConfirm, where: "plan-fb", children: hidden ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "note note-w", children: "Matches are running. Transfer panels come back when the last whistle goes." }) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
           fb.moves.map(function(m) {
@@ -37126,9 +37210,10 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
           }),
           /* @__PURE__ */ (0, import_jsx_runtime.jsx)(KV, { k: "Captain, vice", v: nameOf(ctx, fb.captain) + ", " + nameOf(ctx, fb.vice) }),
           fbWeek ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { "data-testid": "plan-fb-week", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime.jsx)(KV, { k: "Hits", v: fbHits ? "\u2212" + 4 * fbHits + " (" + fbHits + (fbHits === 1 ? " transfer" : " transfers") + " over the free ones)" : "none", tone: fbHits ? "out" : "go" }),
-            /* @__PURE__ */ (0, import_jsx_runtime.jsx)(KV, { k: "Free transfers", v: WEEKLY.classic.ft_before + " now, " + WEEKLY.classic.ft_after + " into GW" + (Number(WEEKLY.gw) + 1) }),
-            /* @__PURE__ */ (0, import_jsx_runtime.jsx)(KV, { k: "Bank after", v: money(WEEKLY.classic.bank_after), tone: WEEKLY.classic.bank_after >= 0 ? "go" : "out" })
+            fbV.rows.map(function(r2) {
+              return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(KV, { k: r2.k, v: r2.v, tone: r2.tone }, "fb-" + r2.k);
+            }),
+            fbV.note ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "dim", children: fbV.note }) : null
           ] }) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
             /* @__PURE__ */ (0, import_jsx_runtime.jsx)(KV, { k: "Written fifteen costs", v: money(fbCost) + " of " + money(ctx.budget), tone: fbCost <= ctx.budget ? "go" : "out" }),
             /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "note", children: [
@@ -37149,6 +37234,32 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
       ] })
     ] });
   }
+  function fbSectionView(W, ctx) {
+    let out = { week: !1, chip: null, title: "Fallback, without the chip", lead: "The transfers to make without playing the chip.", rows: [], note: "" };
+    try {
+      let C = W && W.classic ? W.classic : {}, fb = C.fallback && Array.isArray(C.fallback.moves) ? C.fallback : { moves: [] };
+      if (out.week = C.plan !== "wildcard" && Number.isFinite(C.bank_after), !out.week) return out;
+      let NAME = { freehit: "Free Hit", bboost: "Bench Boost", "3xc": "Triple Captain" }, chip = typeof C.chip == "string" && NAME[C.chip] ? C.chip : null, next = Number(W.gw) + 1, hitRow = function(h) {
+        return { k: "Hits", v: h ? "\u2212" + 4 * h + " (" + h + (h === 1 ? " transfer" : " transfers") + " over the free ones)" : "none", tone: h ? "out" : "go" };
+      };
+      if (!chip)
+        return out.title = "This week's transfers, no chip", out.lead = "The written plan plays no chip this week: these are its transfers, held to the same rules.", out.rows = [hitRow(Number(C.hits) || 0), { k: "Free transfers", v: C.ft_before + " now, " + C.ft_after + " into GW" + next }, { k: "Bank after", v: money(C.bank_after), tone: C.bank_after >= 0 ? "go" : "out" }], out;
+      out.chip = chip, out.title = "Without the " + NAME[chip], out.lead = "The written plan plays the " + NAME[chip] + " this week. Without it, these are the transfers the plan would make, held to the same rules; the hits, free transfers and bank below are these moves' own.";
+      let n = fb.moves.length, ftNow = Number(C.ft_before), cap = typeof FT_CAP == "number" ? FT_CAP : 5;
+      Number.isFinite(ftNow) && ftNow >= 0 && (out.rows.push(hitRow(Math.max(0, n - ftNow))), out.rows.push({ k: "Free transfers", v: ftNow + " now, " + Math.min(cap, Math.max(0, ftNow - n) + 1) + " into GW" + next }));
+      let outs = fb.moves.map(function(m) {
+        return m.out;
+      }), sq = ctx && Array.isArray(ctx.squadIds) ? ctx.squadIds : [], bank = n > 0 && ctx && ctx.state && Array.isArray(ctx.state.squad) && outs.every(function(id) {
+        return sq.indexOf(id) >= 0 && ctx.els[id];
+      }) && fb.moves.every(function(m) {
+        return ctx.els[m.in];
+      }) ? bankAfter(ctx.state, fb.moves, ctx.elList) : NaN;
+      Number.isFinite(bank) ? out.rows.push({ k: "Bank after", v: money(bank), tone: bank >= 0 ? "go" : "out" }) : out.note = n ? "Bank after: not worked out, because a player sold here is not in the saved squad." : "";
+    } catch {
+      out.rows = [], out.note = "";
+    }
+    return out;
+  }
   function asIsClassic(ctx, mc) {
     let viaPlan = asIsMc(ctx && Array.isArray(ctx.squadIds) ? ctx.squadIds : [], mc, !0);
     if (viaPlan) return viaPlan;
@@ -37167,12 +37278,45 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
       return { ok: !1, formation: "", xi: [], bench: [], gk2: [], cap: null, vice: null };
     }
   }
+  function asIsDraftIds(codes, ctx) {
+    try {
+      let ids = (Array.isArray(codes) ? codes : []).map(function(c) {
+        let r2 = draftEl(c, ctx);
+        return r2 && typeof r2.id == "number" && isFinite(r2.id) ? r2.id : null;
+      });
+      return ids.length && ids.every(function(x) {
+        return x !== null;
+      }) && ids.every(function(x, i) {
+        return ids.indexOf(x) === i;
+      }) ? ids : null;
+    } catch {
+      return null;
+    }
+  }
+  function draftXiView(asIs, quick) {
+    try {
+      if (asIs && asIs.ok === !0 && asIs.model === "plan" && Array.isArray(asIs.xi) && asIs.xi.length === 11)
+        return { source: "plan", formation: String(asIs.formation || ""), ids: asIs.xi.slice(), bench: Array.isArray(asIs.bench) ? asIs.bench.slice() : [] };
+      if (quick && Array.isArray(quick.ids) && quick.ids.length)
+        return { source: "engine", formation: String(quick.formation || ""), ids: quick.ids.slice(), bench: Array.isArray(quick.benchIds) ? quick.benchIds.slice() : [] };
+    } catch {
+    }
+    return { source: "none", formation: "", ids: [], bench: [] };
+  }
   function asIsDraft(codes, ctx, mc) {
-    let viaPlan = asIsMc(Array.isArray(codes) ? codes : [], mc, !1);
+    let ids = asIsDraftIds(codes, ctx), viaPlan = ids ? asIsMc(ids, mc, !1) : null;
     if (viaPlan) return viaPlan;
     try {
-      let r2 = draftXIBase(codes, ctx);
-      return { ok: r2.ids.length === 11, formation: String(r2.formation || ""), xi: r2.ids.slice(), bench: r2.benchIds.slice() };
+      let r2 = draftXIBase(codes, ctx), xp = function(id) {
+        return ctx.xp && ctx.xp[id] && isFinite(ctx.xp[id].xp1) ? ctx.xp[id].xp1 : 0;
+      }, isGk = function(id) {
+        return ctx.els[id] && ctx.els[id].element_type === 1;
+      }, out = r2.benchIds.filter(function(id) {
+        return !isGk(id);
+      }).sort(function(a, b) {
+        return xp(b) - xp(a);
+      });
+      return { ok: r2.ids.length === 11, formation: String(r2.formation || ""), xi: r2.ids.slice(), bench: out.concat(r2.benchIds.filter(isGk)), model: "engine" };
     } catch {
       return { ok: !1, formation: "", xi: [], bench: [] };
     }
@@ -37418,8 +37562,8 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
       return a + Number(w.epNet);
     }, 0) / PLW.length : null }) : null;
     return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
-      /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Section, { id: "rv-december", game: "Classic", title: (dv.ok ? dv.month : "The month") + ": who wins each league" + (dv.ok ? " (" + dv.span + ")" : ""), open: sec("rv-december"), onToggle: on.sec, children: dv.ok ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { "data-testid": "rv-december", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "dim", "data-testid": "rv-december-lead", children: "Points in " + dv.span + " only, " + grp(dv.draws) + " simulated runs of the month. Your plan: about " + dv.mine + " points if it scores its full forecast." + (dv.played ? " " + dv.played + ", already played, is not counted for anyone." : "") + (dv.cal ? " The chances mark your plan down for its record and widen every side's spread; ranges under How sure." : " Chances are as drawn, not calibrated: read them as optimistic.") }),
+      /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Section, { id: "rv-december", game: "Classic", title: (dv.ok ? dv.month : "The month") + ": who wins each league" + (dv.ok ? " (" + dv.whole + ")" : ""), open: sec("rv-december"), onToggle: on.sec, children: dv.ok ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { "data-testid": "rv-december", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "dim", "data-testid": "rv-december-lead", children: dv.lead + (dv.cal ? " The chances mark your plan down for its record and widen every side's spread; ranges under How sure." : " Chances are as drawn, not calibrated: read them as optimistic.") }),
         /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "tbl", children: [
           /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Row, { head: !0, cols: "minmax(0,1fr) 52px 52px", children: [
             /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "League and main rival" }),
@@ -37454,7 +37598,7 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
           dv.rows.map(function(r2) {
             return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { children: r2.name + ": captain " + r2.cap + (r2.diffs.length ? "; your players few of them own: " + r2.diffs.join(", ") : "") + "." }, "lev-" + r2.id);
           }),
-          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { children: "The levers that are yours: the captain each week (a shared captain protects, a different one swings), owning the players few rivals own, and playing the Free Hit and Bench Boost in the weeks the plan names." })
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { "data-testid": "rv-december-lever", children: dv.lever })
         ] }) })
       ] }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "note", "data-testid": "rv-december-none", children: "The month's race is made with each build; this build does not carry one for the plan on the landing card." }) }),
       (function() {
@@ -38289,7 +38433,7 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
         let e = certaintyEntry(mc, "d-h2h-" + m.gw), cal = e ? Math.min(99, Math.max(1, Math.floor(e.p * 100 + 1e-9))) : null;
         return cal === null ? all = !1 : sum2 += e.p, e && typeof e.pRaw == "number" && isFinite(e.pRaw) && e.pRaw >= 0 && e.pRaw <= 1 ? sumRaw += e.pRaw : rawOk = !1, { gw: m.gw, opp: m.opp, raw: m.win, cal, me: m.me, them: m.them };
       }), out.cal = all, out.wins = all ? Math.round(sum2 * 10) / 10 : null, out.winsRaw = all && rawOk ? Math.round(sumRaw * 10) / 10 : null, out;
-    })(), pool = ctx.draft.hasPool, rosterInfo = draftRoster(state, ctx), roster = rosterInfo.codes, complete = rosterInfo.complete || state.draft.roster_complete === !0, checked = checkClaims(WEEKLY.draft.claims, ctx, roster), engine = sec("df-waivers") ? draftWaivers(state, ctx) : [], free = sec("df-pool") ? draftPool(ctx) : [], order = pool ? waiverOrder(ctx) : null, xi = sec("df-xi") ? draftXI(roster, ctx) : null, h2h = sec("df-h2h") ? h2hProjection(ctx, { codes: roster }) : null, race = sec("df-route") ? draftRouteView(mc, 19) : null, audit = sec("df-watch") ? watchlistAudit(state.draft.watchlist, ctx) : null, wHours = ctx.draft.waiversTime ? (msOf(ctx.draft.waiversTime) - ctx.now) / 36e5 : null, wvPassed = isMcObj(mc) && isMcObj(mc.MC) && isMcObj(mc.MC.draft) && mc.MC.draft.waiversProcessed === !0 || wHours !== null && wHours <= 0, saved = state.draft.league_input || (state.draft.league_id === null ? state.draft.entry_id === null ? "" : String(state.draft.entry_id) : String(state.draft.league_id)), mktOf = function(s) {
+    })(), pool = ctx.draft.hasPool, rosterInfo = draftRoster(state, ctx), roster = rosterInfo.codes, complete = rosterInfo.complete || state.draft.roster_complete === !0, checked = checkClaims(WEEKLY.draft.claims, ctx, roster), engine = sec("df-waivers") ? draftWaivers(state, ctx) : [], free = sec("df-pool") ? draftPool(ctx) : [], order = pool ? waiverOrder(ctx) : null, xi = sec("df-xi") ? draftXI(roster, ctx) : null, xiShown = sec("df-xi") ? draftXiView(asIsDraft(roster, ctx, props.mc), xi) : null, h2h = sec("df-h2h") ? h2hProjection(ctx, { codes: roster }) : null, race = sec("df-route") ? draftRouteView(mc, 19) : null, audit = sec("df-watch") ? watchlistAudit(state.draft.watchlist, ctx) : null, wHours = ctx.draft.waiversTime ? (msOf(ctx.draft.waiversTime) - ctx.now) / 36e5 : null, wvPassed = isMcObj(mc) && isMcObj(mc.MC) && isMcObj(mc.MC.draft) && mc.MC.draft.waiversProcessed === !0 || wHours !== null && wHours <= 0, saved = state.draft.league_input || (state.draft.league_id === null ? state.draft.entry_id === null ? "" : String(state.draft.entry_id) : String(state.draft.league_id)), mktOf = function(s) {
       return s && typeof s == "object" && s.market && typeof s.market == "object" && !Array.isArray(s.market) ? s.market : null;
     }, mkt = mktOf(ctx && ctx.state) || mktOf(state) || {}, mktCount = Object.keys(mkt).reduce(function(n, g) {
       return n + (mkt[g] && typeof mkt[g] == "object" ? Object.keys(mkt[g]).length : 0);
@@ -38997,10 +39141,10 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
           ] })
         ] }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "dim", children: race ? race.note : "" })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Section, { id: "df-xi", title: "Draft XI", open: sec("df-xi"), onToggle: on.sec, children: xi && xi.ids.length ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)(KV, { k: "Formation", v: xi.formation }),
+      /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Section, { id: "df-xi", title: "Draft XI", open: sec("df-xi"), onToggle: on.sec, children: xiShown && xiShown.source !== "none" ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { "data-testid": "df-xi-" + xiShown.source, children: [
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)(KV, { k: "Formation", v: xiShown.formation }),
         [1, 2, 3, 4].map(function(t) {
-          let ids = byPos(ctx, xi.ids)[t];
+          let ids = byPos(ctx, xiShown.ids)[t];
           return ids.length ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Row, { cols: "42px minmax(0,1fr)", children: [
             /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "dim", children: POS_NAME[t] }),
             /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "nm", style: { whiteSpace: "normal" }, children: ids.map(function(id) {
@@ -39008,8 +39152,11 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
             }).join(", ") })
           ] }, t) : null;
         }),
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "dim", children: "The eleven from the roster as it stands. The claims above change it." }),
-        xi.lean === "none" ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "note", children: "Head to head is won by beating one opponent, not the field: when you are behind, pick the higher ceiling; when you are ahead, pick the steadier floor. No captain in this league." }) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "note", children: [
+        xiShown.source === "plan" ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(KV, { k: "Bench, in order", v: xiShown.bench.map(function(id) {
+          return nameOf(ctx, id);
+        }).join(", ") }) : null,
+        xiShown.source === "plan" ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "dim", children: `The best legal eleven on this gameweek's expected points from the roster as it stands: the same eleven as "As is, no signings" on this tab.` }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "dim", children: "The eleven from the roster as it stands. The claims above change it." }),
+        xiShown.source === "plan" || !xi || xi.lean === "none" ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "note", children: "Head to head is won by beating one opponent, not the field: when you are behind, pick the higher ceiling; when you are ahead, pick the steadier floor. No captain in this league." }) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "note", children: [
           xi.note,
           ". No captain in this league."
         ] }),
@@ -40778,10 +40925,24 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
       return null;
     }
   }
+  function mcReviewBB(r2) {
+    try {
+      if (!r2 || typeof r2 != "object" || !r2.classic || !Array.isArray(r2.classic.rows)) return r2;
+      let rows = r2.classic.rows.map(function(g) {
+        return g && typeof g == "object" && g.chip === "bboost" ? Object.assign({}, g, { leftOnBench: 0, bbAll: !0, xiGap: g.leftOnBench }) : g;
+      }), avoidable = rows.reduce(function(s0, g) {
+        let v = g && typeof g == "object" ? Number(g.leftOnBench) : NaN;
+        return s0 + (isFinite(v) ? v : 0);
+      }, 0), flags = Object.assign({}, r2.classic.flags || {}, { bench: avoidable > MC_UI_CFG.flags.classicBench });
+      return Object.assign({}, r2, { classic: Object.assign({}, r2.classic, { rows, avoidable, flags }) });
+    } catch {
+      return r2;
+    }
+  }
   function mcReviewFrom(mc) {
     try {
-      let r2 = mc && mc.PRE && mc.PRE.review;
-      return r2 && typeof r2 == "object" && r2.classic && Array.isArray(r2.classic.rows) && r2.draft && Array.isArray(r2.draft.rows) && Array.isArray(r2.draft.perWeek) ? r2 : mcReviewOf(mc && mc.E, mc && mc.MC);
+      let r2 = mc && mc.PRE && mc.PRE.review, ok = r2 && typeof r2 == "object" && r2.classic && Array.isArray(r2.classic.rows) && r2.draft && Array.isArray(r2.draft.rows) && Array.isArray(r2.draft.perWeek);
+      return mcReviewBB(ok ? r2 : mcReviewOf(mc && mc.E, mc && mc.MC));
     } catch {
       return null;
     }
@@ -40920,7 +41081,7 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
               /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Rank " + grp(g.rank) }),
               /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: g.cap ? "Captain " + g.cap.n + " " + g.cap.pts : "No captain" }),
               /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: g.capGap > 0 && g.bestCap ? "Better captain " + g.bestCap.n + " " + g.bestCap.pts : "Captain was the best pick" }),
-              g.chip ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Chip " + (chipName[g.chip] || g.chip) }) : null,
+              g.bbAll ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "go", children: "Bench Boost: all fifteen counted, nothing left on the bench" }) : g.chip ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Chip " + (chipName[g.chip] || g.chip) }) : null,
               g.tx ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Transfers " + g.tx + (g.hit ? ", hit \u2212" + g.hit : "") }) : null,
               /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Top " + top(g.top) })
             ] })

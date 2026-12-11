@@ -1309,7 +1309,7 @@ function standingText(ctx) {
    and with rival chips counted; the Draft's six head-to-heads apart (never added to Classic). Shown only when PRE was
    made on this plan (one hash). */
 function decemberView(mc) {
-  const out = { ok: false, month: "", span: "", played: "", draws: 0, mine: null, planEp: null, rows: [], draft: [], wins: null, chipsNote: "", levers: [], cal: false, calBasis: "" };
+  const out = { ok: false, month: "", span: "", whole: "", lead: "", played: "", draws: 0, mine: null, planEp: null, rows: [], draft: [], wins: null, chipsNote: "", levers: [], cal: false, calBasis: "", lever: "" };
   try {
     const isO = function (v) { return !!v && typeof v === "object" && !Array.isArray(v); };
     const fin = function (x) { return typeof x === "number" && isFinite(x); };
@@ -1321,7 +1321,21 @@ function decemberView(mc) {
     out.month = String(D.month.name || "The month"); out.span = "GW" + gws[0] + "–" + gws[gws.length - 1]; out.draws = fin(D.draws) ? D.draws : 0;
     out.played = gws[0] > D.month.start ? "GW" + D.month.start + (gws[0] - 1 > D.month.start ? "–" + (gws[0] - 1) : "") : "";
     out.mine = isO(D.me) && fin(D.me.mean) ? Math.round(D.me.mean) : null;
+    // E-239 (B): the chips the plan plays in the race's weeks (the block's own list, else the plan's weeks inside them), never a fixed pair
+    const myChips = isO(D.me) && Array.isArray(D.me.chips) ? pathChipsOf(D.me.chips) : pathChipsOf((isO(mc.PLAN.plan) && Array.isArray(mc.PLAN.plan.weeks) ? mc.PLAN.plan.weeks : []).filter(function (w) { return w && gws.indexOf(w.gw) >= 0; }));
+    out.lever = "The levers that are yours: the captain each week (a shared captain protects, a different one swings)" + (myChips.length
+      ? ", owning the players few rivals own, and playing the " + andList(myChips.map(function (c) { return c.name; })) + " in the " + (myChips.length === 1 ? "week" : "weeks") + " the plan names."
+      : " and owning the players few rivals own.");
     out.planEp = isO(D.me) && fin(D.me.planEp) ? Math.round(D.me.planEp) : null;
+    /* E-239 (D, finding 29): pipeline/december.cjs adds the month's played weeks (D.banked) to every side, and D.me.mean carries
+       them: the lead says so ("banked for every side, yours N"), names the simulated weeks apart, and the title spans the whole
+       month counted. It said "Points in GW15-18 only ... GW13-14, already played, is not counted for anyone", the opposite. */
+    const bankedW = Array.isArray(D.banked) ? D.banked.filter(fin) : [];
+    const myBank = isO(D.me) && fin(D.me.banked) ? Math.round(D.me.banked) : null;
+    out.whole = bankedW.length ? "GW" + Math.min.apply(null, bankedW) + "–" + gws[gws.length - 1] : out.span;
+    out.lead = bankedW.length && myBank !== null
+      ? out.month + " points, " + out.whole + ": " + (bankedW.length === 1 ? "GW" + bankedW[0] + " is" : "GW" + Math.min.apply(null, bankedW) + "–" + Math.max.apply(null, bankedW) + " are") + " banked for every side (yours " + myBank + "), " + out.span + " simulated, " + grp(out.draws) + " runs. Your plan: about " + out.mine + " points if it scores its full forecast."
+      : "Points in " + out.span + " only, " + grp(out.draws) + " simulated runs of the month. Your plan: about " + out.mine + " points if it scores its full forecast.";
     /* E-229: a first-place chance as drawn assumes the plan scores its full forecast and that every side's simulated
        spread is right. On the record neither holds, so the pipeline writes a calibrated chance beside each (firstCal: the
        spread widened by the measured factor, the plan's level averaged over a stated judgment, with the range that judgment
@@ -1628,7 +1642,10 @@ function solioView(mc, game) {
     const F = cmp && main ? (TB.usable ? main.final : main.base) : null;
     const w0 = isO(mc.PLAN.plan) && Array.isArray(mc.PLAN.plan.weeks) ? mc.PLAN.plan.weeks[0] : null, buys = !draft && isO(w0) && Array.isArray(w0.in) ? w0.in : [];
     const ids = F ? [].concat(F.xi, F.bench || [], F.gk2 || []).filter(function (id) { return isO(P[id]); }) : [];
-    out.xiHead = draft ? "GW" + n + ": your eleven and bench beside Solio Analytics" : "GW" + n + ": the plan's eleven, bench and buys beside Solio Analytics";
+    // E-239 (G, finding 1): before the waiver run the Draft field lineup is the roster the claims would leave, hypothetical until the
+    // run (the tie-break lines above already say so); the table's heading says it too, never "your eleven"
+    out.xiHead = draft ? (main && main.hypothetical ? "GW" + n + ": the eleven and bench the claims would leave (hypothetical until the waiver run) beside Solio Analytics" : "GW" + n + ": your eleven and bench beside Solio Analytics")
+      : "GW" + n + ": the plan's eleven, bench and buys beside Solio Analytics";
     out.xi = ids.map(function (id) { const s = sOf(id); return { id: id, name: nm(id) + (buys.indexOf(id) >= 0 ? " (buy)" : ""), ours: f2(ep(id)), solio: s !== null ? f2(s) : unk(id) ? "not readable" : "not listed (at most " + f2(S.cutoff) + ")", start: F.xi.indexOf(id) >= 0 }; });
     if (!draft && F) {
       const att = F.xi.filter(function (id) { return isO(P[id]) && P[id].st === "a" && (P[id].p === 3 || P[id].p === 4); }).sort(function (a, b) { return ep(b) - ep(a); });
@@ -1786,8 +1803,55 @@ function ForecastBlock(props) {
   );
 }
 
+/* E-239 (C): Wildcard 1 now with the Free Hit (PLAN.timing.nowFh) scored on the horizons' own terms: the first planned week, the
+   planned weeks inside the month (banked weeks apart, as PLAN.horizons.plan.month is) and the total to the chip stop. Only when
+   it is the path the Wildcard-now table prints: its weeks line up with the plan's and it plays the wildcard in another week. */
+function nowFhHorizons(PLAN) {
+  const isO = function (v) { return !!v && typeof v === "object" && !Array.isArray(v); };
+  const fin = function (x) { return typeof x === "number" && isFinite(x); };
+  try {
+    const A = isO(PLAN) && isO(PLAN.plan) ? PLAN.plan : null, B = isO(PLAN) && isO(PLAN.timing) ? PLAN.timing.nowFh : null, M = isO(PLAN) && isO(PLAN.horizons) ? PLAN.horizons.month : null;
+    if (!A || !isO(B) || !Array.isArray(A.weeks) || !Array.isArray(B.weeks) || A.weeks.length !== B.weeks.length || !A.weeks.length || !isO(M) || !fin(M.start) || !fin(M.stop)) return null;
+    if (!A.weeks.every(function (w, i) { return isO(w) && isO(B.weeks[i]) && B.weeks[i].gw === w.gw && fin(B.weeks[i].epNet); })) return null;
+    const wcA = A.weeks.filter(function (w) { return w.chip === "wildcard"; })[0], wcB = B.weeks.filter(function (w) { return w.chip === "wildcard"; })[0];
+    if (!wcA || !wcB || wcA.gw === wcB.gw) return null;
+    const month = B.weeks.filter(function (w) { return w.gw >= M.start && w.gw <= M.stop; }).reduce(function (a, w) { return a + w.epNet; }, 0);
+    return { gameweek: B.weeks[0].epNet, month: month, season: B.weeks.reduce(function (a, w) { return a + w.epNet; }, 0), planWc: wcA.gw, nowWc: wcB.gw };
+  } catch (e) { return null; }
+}
+/* E-239 (B, 11 Dec 2026): the chips a path actually plays, read from its own weeks, so no sentence about a path names a chip it
+   does not play. The copy said "the Free Hit and Bench Boost" in five places after the Bench Boost was played in GW14 (no path
+   plays one in GW15-19). skip lists chips left out (the wildcard, which each sentence names apart). */
+function pathChipsOf(weeks, skip) {
+  const NAME = { wildcard: "Wildcard", freehit: "Free Hit", bboost: "Bench Boost", "3xc": "Triple Captain" }, out = [];
+  try {
+    (Array.isArray(weeks) ? weeks : []).forEach(function (w) {
+      if (w && typeof w.chip === "string" && NAME[w.chip] && (Array.isArray(skip) ? skip : []).indexOf(w.chip) < 0 && isFinite(Number(w.gw))) out.push({ chip: w.chip, gw: Number(w.gw), name: NAME[w.chip] });
+    });
+  } catch (e) { return []; }
+  return out;
+}
+/* "Free Hit in GW15", "Free Hit and Bench Boost in December" (several, all inside the month), or each with its week */
+function pathChipPhrase(list, month) {
+  const L = Array.isArray(list) ? list : [];
+  if (!L.length) return "";
+  if (L.length === 1) return L[0].name + " in GW" + L[0].gw;
+  const inMonth = month && isFinite(Number(month.start)) && isFinite(Number(month.stop)) && L.every(function (c) { return c.gw >= Number(month.start) && c.gw <= Number(month.stop); });
+  return inMonth ? andList(L.map(function (c) { return c.name; })) + " in " + String(month.name || "the month") : andList(L.map(function (c) { return c.name + " in GW" + c.gw; }));
+}
+/* the plan row's label and the season line's lead, from the plan of record's weeks */
+function planChipCopy(PLAN) {
+  const isO = function (v) { return !!v && typeof v === "object" && !Array.isArray(v); };
+  const weeks = isO(PLAN) && isO(PLAN.plan) && Array.isArray(PLAN.plan.weeks) ? PLAN.plan.weeks : [];
+  const month = isO(PLAN) && isO(PLAN.horizons) && isO(PLAN.horizons.month) ? PLAN.horizons.month : null;
+  const other = pathChipsOf(weeks, ["wildcard"]), wc = pathChipsOf(weeks).filter(function (c) { return c.chip === "wildcard"; })[0] || null;
+  const has = function (k) { return other.some(function (c) { return c.chip === k; }); };
+  const label = "Your plan: " + [pathChipPhrase(other, month), wc ? "Wildcard 1 in GW" + wc.gw : ""].filter(Boolean).join(", ");
+  const fhLead = has("freehit") ? "Your plan adds the Free Hit" + (has("bboost") ? " (the Bench Boost moves with it)" : "") : has("bboost") ? "Your plan moves the Bench Boost" : "Your plan";
+  return { label: label === "Your plan: " ? "Your plan" : label, fhLead: fhLead, chips: other };
+}
 function seasonView(mc) {
-  const out = { ok: false, to: 38, rows: [], solverGw: null, vsSolver: null, vsNever: null, wc: null, wcNone: null, fh: null, wcFh: null, fhNow: null, after: "", proven: false };
+  const out = { ok: false, to: 38, rows: [], solverGw: null, vsSolver: null, vsNever: null, wc: null, wcNone: null, fh: null, wcFh: null, fhNow: null, after: "", proven: false, fhLead: "Your plan" };
   try {
     const isO = function (v) { return !!v && typeof v === "object" && !Array.isArray(v); };
     const fin = function (x) { return typeof x === "number" && isFinite(x); };
@@ -1799,7 +1863,7 @@ function seasonView(mc) {
     // the review of 30 Nov 2026: the wildcard question is answered between paths that all hold the free hit; the plan's own
     // free hit and bench boost are said apart
     const lab = { latest: "Wildcard 1 in GW19, Free Hit held", solver: "Wildcard 1 in GW" + (out.solverGw || "?") + " (the solver's week), Free Hit held",
-      never: "No first wildcard, Free Hit held", plan: "Your plan: Free Hit and Bench Boost in December, Wildcard 1 in GW19",
+      never: "No first wildcard, Free Hit held", plan: planChipCopy(mc.PLAN).label,
       nowfh: "Wildcard 1 now: " + (isO(S.paths.nowfh) && typeof S.paths.nowfh.label === "string" ? S.paths.nowfh.label : "") };
     ["latest", "solver", "never", "plan", "nowfh"].forEach(function (k) {
       const p = S.paths[k];
@@ -1816,6 +1880,7 @@ function seasonView(mc) {
     }
     out.wcFh = dl("wc_timing_fh"); out.fhNow = dl("freehit_now");
     out.proven = S.proven === true;
+    out.fhLead = planChipCopy(mc.PLAN).fhLead;
     out.ok = !!out.wc && !!out.wcNone && !!out.fh && out.rows.length >= 4;
   } catch (e) { out.ok = false; }
   return out;
@@ -2428,7 +2493,7 @@ function CalibrationSection(props) {
    week's action under each; one verdict against the two solves' proofs. The choice is the manager's (E-179). It reads "now"
    only when the wildcard week is the app's next deadline. */
 function wcNowView(mc, ctx) {
-  const out = { ok: false, note: "", wcGw: null, fhGw: null, bbGw: null, rows: [], month: null, toGw: null, cols: [], verdict: "", tol: 0, d: null, actions: [], due: "" };
+  const out = { ok: false, note: "", wcGw: null, fhGw: null, bbGw: null, rows: [], month: null, toGw: null, cols: [], verdict: "", tol: 0, d: null, actions: [], due: "", chipsTail: "", pairNote: "" };
   try {
     const isO = function (v) { return !!v && typeof v === "object" && !Array.isArray(v); };
     const fin = function (x) { return typeof x === "number" && isFinite(x); };
@@ -2443,8 +2508,19 @@ function wcNowView(mc, ctx) {
     out.rows = A.weeks.map(function (w, i) { const v = B.weeks[i]; return { gw: w.gw, a: w.epNet, b: v.epNet, ca: ch(w), cb: ch(v) }; });
     const mo = isO(B.month) && fin(B.month.start) && fin(B.month.stop) ? B.month : null;
     const sum = function (ws, lo, hi) { return ws.filter(function (w) { return w.gw >= lo && w.gw <= hi; }).reduce(function (s0, w) { return s0 + (fin(w.epNet) ? w.epNet : 0); }, 0); };
-    if (mo) out.month = { name: String(mo.name || "the month"), a: sum(A.weeks, mo.start, mo.stop), b: sum(B.weeks, mo.start, mo.stop), from: mo.start, to: Math.min(mo.stop, A.weeks[A.weeks.length - 1].gw) };
+    // E-239 (C, finding 28): the row sums only the planned weeks, so its label starts at the first week it sums (GW15-18), never
+    // at the month's start (GW13), whose banked weeks the horizons table adds and this row does not
+    const inMo = mo ? A.weeks.filter(function (w) { return w.gw >= mo.start && w.gw <= mo.stop; }) : [];
+    if (mo && inMo.length) out.month = { name: String(mo.name || "the month"), a: sum(A.weeks, mo.start, mo.stop), b: sum(B.weeks, mo.start, mo.stop), from: inMo[0].gw, to: inMo[inMo.length - 1].gw };
     out.toGw = A.weeks[A.weeks.length - 1].gw;
+    // E-239 (B): the chips each column actually plays besides the wildcard, from its own weeks
+    const ca = pathChipsOf(A.weeks, ["wildcard"]).map(function (c) { return c.name; }), cb = pathChipsOf(B.weeks, ["wildcard"]).map(function (c) { return c.name; });
+    const same = ca.slice().sort().join() === cb.slice().sort().join(), the = function (a) { return andList(a.map(function (n) { return "the " + n; })); };
+    const mName = out.month ? out.month.name : "the month's";
+    out.chipsTail = !ca.length && !cb.length ? "" : same ? " Both with the " + andList(ca) + "." : " Your plan with " + (ca.length ? the(ca) : "no other chip") + ", Wildcard 1 now with " + (cb.length ? the(cb) : "no other chip") + ".";
+    out.pairNote = !ca.length && !cb.length ? "Neither column plays another chip before GW" + out.toGw + "; "
+      : same ? "Both columns play " + the(ca) + (ca.length === 1 ? " in its best " + mName + " week; " : ca.length === 2 ? " in their best " + mName + " pair, searched as a pair; " : " in their best " + mName + " weeks, searched together; ")
+      : "Your plan plays " + (ca.length ? the(ca) : "no other chip") + " and Wildcard 1 now " + (cb.length ? the(cb) : "no other chip") + ", each in its best " + mName + " weeks; ";
     const seasonOk = isO(sa) && isO(sb) && fin(sa.rest) && fin(sb.rest) && fin(sa.season) && fin(sb.season);
     out.cols = [
       { k: "nowfh", title: "Wildcard 1 GW" + B.wcGw + " (now)", window: B.total, rest: seasonOk ? sb.rest : null, season: seasonOk ? sb.season : null },
@@ -2474,7 +2550,7 @@ function wcNowView(mc, ctx) {
       out.verdict = Math.abs(out.d) <= out.tol
         ? "Level over the season within the solves' proofs (" + sg(out.d) + ", proofs about ±" + (Math.ceil(out.tol * 10 - 1e-9) / 10) + "): Wildcard 1 now gives " + sg(w19) + " to GW" + out.toGw + " and " + sg(after) + " after."
         : "Over the season Wildcard 1 now scores " + sg(out.d) + " against your plan.";   // the split by period is the table's own rows, just above (E-231: the Plan tab's first paint)
-      out.verdict += " Both with the Free Hit and Bench Boost. Your call before " + out.due + ".";
+      out.verdict += out.chipsTail + " Your call before " + out.due + ".";
     } else out.verdict = "Wildcard 1 now gives " + sg(B.total - A.total) + " to GW" + out.toGw + "; the rest of the season is not solved in this build. Your call before " + out.due + ".";
     out.ok = true;
   } catch (e) { out.ok = false; }
@@ -3517,10 +3593,20 @@ function solvedPlanView(mc, now, setting) {
       // A free choice (inside the proof's tolerance) is said on first paint; a costly chase is already priced in the table's
       // last column, so its sentence waits behind the reveal and the tab stays under the 500-word gate.
       const bits = [], acts = [], dear = [];
-      const short = function (c, what, mine, best) { if (c) bits.push(c.key === "plan" || best - mine <= 0.05 ? "the best found for " + what : f1(best - mine) + " short of the best " + what); };
-      short(bg, "GW" + gw, pG, bg ? bg.score.gameweek : 0);
-      short(bm, mName, pM, bm ? banked + bm.score.month : 0);
-      short(bs, "total to GW" + lastGw, pS, bs ? bs.score.season : 0);
+      /* E-239 (C, findings 11 and 27): the candidates leave out Wildcard 1 now with the Free Hit (PLAN.timing.nowFh), the path the
+         Wildcard-now table prints on this same tab. Where it beats the plan on a horizon by more than the tolerance, the plan is
+         the best found only under his rule, and the sentence says so with the margin; within the tolerance it says level. */
+      const NFv = nowFhHorizons(PLAN);
+      const short = function (c, what, mine, best, hk) {
+        if (!c) return;
+        const top = c.key === "plan" || best - mine <= 0.05, d = NFv && fin(NFv[hk]) ? NFv[hk] - (hk === "month" ? pM - banked : mine) : null;
+        if (top && d !== null && d > tol) bits.push("the best found for " + what + " with Wildcard 1 in GW" + NFv.planWc + " (your rule); Wildcard 1 now is " + f1(d) + " ahead there");
+        else if (top && d !== null && Math.abs(d) <= tol) bits.push("level with Wildcard 1 now for " + what + " (" + (d >= 0 ? "+" : "−") + f1(Math.abs(d)) + ")");
+        else bits.push(top ? "the best found for " + what : f1(best - mine) + " short of the best " + what);
+      };
+      short(bg, "GW" + gw, pG, bg ? bg.score.gameweek : 0, "gameweek");
+      short(bm, mName, pM, bm ? banked + bm.score.month : 0, "month");
+      short(bs, "total to GW" + lastGw, pS, bs ? bs.score.season : 0, "season");
       [[bm, mName, bm ? banked + bm.score.month - pM : 0], [bg, "GW" + gw, bg ? bg.score.gameweek - pG : 0]].forEach(function (c) {
         const l = c[0], what = c[1], gain = c[2];
         if (!l || l.key === "plan" || gain <= 0.05) return;
@@ -3829,9 +3915,11 @@ function TabPlan(props) {
   const headRow = optRows.filter(function (r) { return r.key === headKey; })[0] || optRows[0] || null;
   const priced = wcOpts && wcOpts.ok && wcOpts.pure && wcOpts.pure.ok && wcOpts.locked && wcOpts.locked.ok && wcOpts.written && wcOpts.written.ok;
   const fb = WEEKLY.classic.fallback || { moves: [] };
-  /* E-180: when the written plan opens with a transfer week there is no chip to fall back from; the section shows that week */
-  const fbWeek = WEEKLY.classic.plan !== "wildcard" && Number.isFinite(WEEKLY.classic.bank_after);
-  const fbHits = Number(WEEKLY.classic.hits) || 0;
+  /* E-180: when the written plan opens with a transfer week there is no chip to fall back from; the section shows that week.
+     E-239 (E): a transfer week that plays a chip (the Free Hit) is not that: the section is the no-chip alternative, and its
+     hits, free transfers and bank are its own moves', never the chip week's ledger (fbSectionView). */
+  const fbV = fbSectionView(WEEKLY, ctx);
+  const fbWeek = fbV.week;
   const fbCost = (WEEKLY.classic.wildcard15 || []).reduce(function (s, id) { return s + (ctx.els[id] ? Number(ctx.els[id].now_cost) : 0); }, 0);
   return (
     <div>
@@ -3880,7 +3968,7 @@ function TabPlan(props) {
                   </div>
                   <div className="dim" data-testid="plan-wcnow-bench">{(wcNowV.xiWeeks || []).map(function (r) { return "GW" + r.gw + ": now " + r.b + " · yours " + r.a; }).join(" | ")}</div>
                   <div data-testid="plan-wcnow-action"><div><b>{"Now (WC GW" + wcNowV.wcGw + "): "}</b>{wcNowV.actions[0]}</div><div><b>{"Yours (WC GW19): "}</b>{wcNowV.actions[1]}</div></div>
-                  <div className="dim">Expected points from the model, each week's best eleven with its captain, hits taken off. Both columns play the Free Hit and the Bench Boost in their best December pair, searched as a pair; GW20 to GW38 is solved from where each leaves the squad after GW19, with the second set of chips and prices held at today's.</div>
+                  <div className="dim" data-testid="plan-wcnow-pair">{"Expected points from the model, each week's best eleven with its captain, hits taken off. " + wcNowV.pairNote + "GW20 to GW38 is solved from where each leaves the squad after GW19, with the second set of chips and prices held at today's."}</div>
                 </Reveal>
               </div>
             ) : null}
@@ -3895,7 +3983,7 @@ function TabPlan(props) {
                 <div className="note">{(function () { const sg = function (x) { return (x >= 0 ? "+" : "−") + Math.abs(x).toFixed(1); };
                   return "Full season, to GW" + seasonV.to + " (model). Wildcard 1 in GW19 instead of GW" + (seasonV.solverGw || "?") + ", both holding the Free Hit: " + sg(seasonV.wc.season) +
                     " over the season (" + sg(seasonV.wc.window) + " to GW19, " + seasonV.after + "). Against no first wildcard: " + sg(seasonV.wcNone.season) +
-                    ". Your plan adds the Free Hit (the Bench Boost moves with it): " + sg(seasonV.fh.season) + " more, " + Math.round(seasonV.rows.filter(function (r) { return r.k === "plan"; })[0].season) + " for the season."; })()}</div>
+                    ". " + seasonV.fhLead + ": " + sg(seasonV.fh.season) + " more, " + Math.round(seasonV.rows.filter(function (r) { return r.k === "plan"; })[0].season) + " for the season."; })()}</div>
                 <Reveal id="plan-season-how" label="The season, window by window" open={!!rev["plan-season-how"]} onToggle={on.rev}>
                   <div className="tbl">
                     <Row head cols="minmax(0,1fr) 52px 52px 52px">
@@ -4233,8 +4321,8 @@ function TabPlan(props) {
         </Guard>
       </Section>
 
-      <Section id="plan-fb" title={fbWeek ? "This week's transfers, no chip" : "Fallback, without the chip"} open={sec("plan-fb")} onToggle={on.sec}>
-        <div className="dim"><span className="tag tag-s">Classic</span> {fbWeek ? "The written plan plays no chip this week: these are its transfers, held to the same rules." : "The transfers to make without playing the chip."}</div>
+      <Section id="plan-fb" title={fbV.title} open={sec("plan-fb")} onToggle={on.sec}>
+        <div className="dim" data-testid="plan-fb-lead"><span className="tag tag-s">Classic</span> {fbV.lead}</div>
         <Guard ctx={ctx} onConfirm={props.onConfirm} where="plan-fb">
         {hidden ? <div className="note note-w">Matches are running. Transfer panels come back when the last whistle goes.</div> : (
         <div>
@@ -4250,9 +4338,8 @@ function TabPlan(props) {
           <KV k="Captain, vice" v={nameOf(ctx, fb.captain) + ", " + nameOf(ctx, fb.vice)} />
           {fbWeek ? (
             <div data-testid="plan-fb-week">
-              <KV k="Hits" v={fbHits ? "−" + 4 * fbHits + " (" + fbHits + (fbHits === 1 ? " transfer" : " transfers") + " over the free ones)" : "none"} tone={fbHits ? "out" : "go"} />
-              <KV k="Free transfers" v={WEEKLY.classic.ft_before + " now, " + WEEKLY.classic.ft_after + " into GW" + (Number(WEEKLY.gw) + 1)} />
-              <KV k="Bank after" v={money(WEEKLY.classic.bank_after)} tone={WEEKLY.classic.bank_after >= 0 ? "go" : "out"} />
+              {fbV.rows.map(function (r) { return <KV key={"fb-" + r.k} k={r.k} v={r.v} tone={r.tone} />; })}
+              {fbV.note ? <div className="dim">{fbV.note}</div> : null}
             </div>
           ) : (
             <div>
@@ -4267,6 +4354,45 @@ function TabPlan(props) {
       </Section>
     </div>
   );
+}
+
+/* E-180 / E-239 (E): what the plan-fb section says, from the weekly block. Three states:
+   - a wildcard week: the fallback without the chip (the JSX prints the written fifteen's cost);
+   - a transfer week with no chip: the written week's own transfers and its ledger (hits, free transfers, bank), as before;
+   - a transfer week that plays a chip (the Free Hit): the no-chip alternative ("Without the Free Hit"), whose hits, free
+     transfers and bank are worked out from its own moves (N1: a hit for each move past the free ones; the count after a normal
+     week; the bank from the selling prices in the saved state), never the chip week's ledger, which kept the count and printed
+     the Free Hit's bank. A bank that cannot be worked out is left out with a line saying why. */
+function fbSectionView(W, ctx) {
+  const out = { week: false, chip: null, title: "Fallback, without the chip", lead: "The transfers to make without playing the chip.", rows: [], note: "" };
+  try {
+    const C = W && W.classic ? W.classic : {}, fb = C.fallback && Array.isArray(C.fallback.moves) ? C.fallback : { moves: [] };
+    out.week = C.plan !== "wildcard" && Number.isFinite(C.bank_after);
+    if (!out.week) return out;
+    const NAME = { freehit: "Free Hit", bboost: "Bench Boost", "3xc": "Triple Captain" };
+    const chip = typeof C.chip === "string" && NAME[C.chip] ? C.chip : null, next = Number(W.gw) + 1;
+    const hitRow = function (h) { return { k: "Hits", v: h ? "−" + 4 * h + " (" + h + (h === 1 ? " transfer" : " transfers") + " over the free ones)" : "none", tone: h ? "out" : "go" }; };
+    if (!chip) {
+      out.title = "This week's transfers, no chip";
+      out.lead = "The written plan plays no chip this week: these are its transfers, held to the same rules.";
+      out.rows = [hitRow(Number(C.hits) || 0), { k: "Free transfers", v: C.ft_before + " now, " + C.ft_after + " into GW" + next }, { k: "Bank after", v: money(C.bank_after), tone: C.bank_after >= 0 ? "go" : "out" }];
+      return out;
+    }
+    out.chip = chip;
+    out.title = "Without the " + NAME[chip];
+    out.lead = "The written plan plays the " + NAME[chip] + " this week. Without it, these are the transfers the plan would make, held to the same rules; the hits, free transfers and bank below are these moves' own.";
+    const n = fb.moves.length, ftNow = Number(C.ft_before), cap = typeof FT_CAP === "number" ? FT_CAP : 5;
+    if (Number.isFinite(ftNow) && ftNow >= 0) {
+      out.rows.push(hitRow(Math.max(0, n - ftNow)));
+      out.rows.push({ k: "Free transfers", v: ftNow + " now, " + Math.min(cap, Math.max(0, ftNow - n) + 1) + " into GW" + next });
+    }
+    const outs = fb.moves.map(function (m) { return m.out; }), sq = ctx && Array.isArray(ctx.squadIds) ? ctx.squadIds : [];
+    const ok = n > 0 && ctx && ctx.state && Array.isArray(ctx.state.squad) && outs.every(function (id) { return sq.indexOf(id) >= 0 && ctx.els[id]; }) && fb.moves.every(function (m) { return ctx.els[m.in]; });
+    const bank = ok ? bankAfter(ctx.state, fb.moves, ctx.elList) : NaN;
+    if (Number.isFinite(bank)) out.rows.push({ k: "Bank after", v: money(bank), tone: bank >= 0 ? "go" : "out" });
+    else out.note = n ? "Bank after: not worked out, because a player sold here is not in the saved squad." : "";
+  } catch (e) { out.rows = []; out.note = ""; }
+  return out;
 }
 
 /* ------------------------------------------------------------------ tab: squad */
@@ -4285,12 +4411,40 @@ function asIsClassic(ctx, mc) {
     return { ok: bx.ids.length === 11, formation: String(bx.formation || ""), xi: bx.ids.slice(), bench: bench, gk2: gk2, cap: cp.capId, vice: cp.viceId };
   } catch (e) { return { ok: false, formation: "", xi: [], bench: [], gk2: [], cap: null, vice: null }; }
 }
+/* E-239 (A): the Draft tab hands this the roster as player CODES (draftRoster(state, ctx).codes, as the league API and the saved
+   state hold them), while the plan's engine table (mc.E.P) is keyed by element id. Each code is mapped to its element id first
+   (draftEl), so the plan engine draws the eleven; before this the lookup found nothing and engine.js drew a worse one (since
+   E-222). engine.js stays the fallback only, and there too the bench is outfield by expected points with the keeper last. */
+function asIsDraftIds(codes, ctx) {
+  try {
+    const list = Array.isArray(codes) ? codes : [];
+    const ids = list.map(function (c) { const r = draftEl(c, ctx); return r && typeof r.id === "number" && isFinite(r.id) ? r.id : null; });
+    return ids.length && ids.every(function (x) { return x !== null; }) && ids.every(function (x, i) { return ids.indexOf(x) === i; }) ? ids : null;
+  } catch (e) { return null; }
+}
+/* E-239 (A2, finding 31): which eleven the Draft tab's "Draft XI" section prints. It printed engine.js's head-to-head eleven
+   while the "As is" panel, the claims sheet and the second view on the same tab stood on the plan engine's (about a point apart
+   on 11 Dec 2026). Where the plan engine drew the as-is eleven (asIsDraft, model "plan") the section prints that one, with its
+   bench in order, so one tab never names two best elevens; engine.js's eleven is the fallback only, as before. */
+function draftXiView(asIs, quick) {
+  try {
+    if (asIs && asIs.ok === true && asIs.model === "plan" && Array.isArray(asIs.xi) && asIs.xi.length === 11)
+      return { source: "plan", formation: String(asIs.formation || ""), ids: asIs.xi.slice(), bench: Array.isArray(asIs.bench) ? asIs.bench.slice() : [] };
+    if (quick && Array.isArray(quick.ids) && quick.ids.length)
+      return { source: "engine", formation: String(quick.formation || ""), ids: quick.ids.slice(), bench: Array.isArray(quick.benchIds) ? quick.benchIds.slice() : [] };
+  } catch (e) { /* total */ }
+  return { source: "none", formation: "", ids: [], bench: [] };
+}
 function asIsDraft(codes, ctx, mc) {
-  const viaPlan = asIsMc(Array.isArray(codes) ? codes : [], mc, false);
+  const ids = asIsDraftIds(codes, ctx);
+  const viaPlan = ids ? asIsMc(ids, mc, false) : null;
   if (viaPlan) return viaPlan;
   try {
     const r = draftXIBase(codes, ctx);
-    return { ok: r.ids.length === 11, formation: String(r.formation || ""), xi: r.ids.slice(), bench: r.benchIds.slice() };
+    const xp = function (id) { return ctx.xp && ctx.xp[id] && isFinite(ctx.xp[id].xp1) ? ctx.xp[id].xp1 : 0; };
+    const isGk = function (id) { return ctx.els[id] && ctx.els[id].element_type === 1; };
+    const out = r.benchIds.filter(function (id) { return !isGk(id); }).sort(function (a, b) { return xp(b) - xp(a); });
+    return { ok: r.ids.length === 11, formation: String(r.formation || ""), xi: r.ids.slice(), bench: out.concat(r.benchIds.filter(isGk)), model: "engine" };
   } catch (e) { return { ok: false, formation: "", xi: [], bench: [] }; }
 }
 
@@ -4504,10 +4658,10 @@ function TabRivals(props) {
   const route = sec("rv-route") ? rivalsRouteView(ctx, { end: PLW.length ? PLW[PLW.length - 1].gw : 19, planPerWeek: PLW.length ? PLW.reduce(function (a, w) { return a + Number(w.epNet); }, 0) / PLW.length : null }) : null;
   return (
     <div>
-      <Section id="rv-december" game="Classic" title={(dv.ok ? dv.month : "The month") + ": who wins each league" + (dv.ok ? " (" + dv.span + ")" : "")} open={sec("rv-december")} onToggle={on.sec}>
+      <Section id="rv-december" game="Classic" title={(dv.ok ? dv.month : "The month") + ": who wins each league" + (dv.ok ? " (" + dv.whole + ")" : "")} open={sec("rv-december")} onToggle={on.sec}>
         {!dv.ok ? <div className="note" data-testid="rv-december-none">The month's race is made with each build; this build does not carry one for the plan on the landing card.</div> : (
           <div data-testid="rv-december">
-            <div className="dim" data-testid="rv-december-lead">{"Points in " + dv.span + " only, " + grp(dv.draws) + " simulated runs of the month. Your plan: about " + dv.mine + " points if it scores its full forecast." + (dv.played ? " " + dv.played + ", already played, is not counted for anyone." : "") +
+            <div className="dim" data-testid="rv-december-lead">{dv.lead +
               (dv.cal ? " The chances mark your plan down for its record and widen every side's spread; ranges under How sure." : " Chances are as drawn, not calibrated: read them as optimistic.")}</div>
             <div className="tbl">
               <Row head cols="minmax(0,1fr) 52px 52px">
@@ -4545,7 +4699,7 @@ function TabRivals(props) {
                 {dv.rows.map(function (r) {
                   return <div key={"lev-" + r.id}>{r.name + ": captain " + r.cap + (r.diffs.length ? "; your players few of them own: " + r.diffs.join(", ") : "") + "."}</div>;
                 })}
-                <div>The levers that are yours: the captain each week (a shared captain protects, a different one swings), owning the players few rivals own, and playing the Free Hit and Bench Boost in the weeks the plan names.</div>
+                <div data-testid="rv-december-lever">{dv.lever}</div>
               </div>
             </Reveal>
           </div>
@@ -5343,6 +5497,7 @@ function TabDraft(props) {
   const free = sec("df-pool") ? draftPool(ctx) : [];
   const order = pool ? waiverOrder(ctx) : null;
   const xi = sec("df-xi") ? draftXI(roster, ctx) : null;
+  const xiShown = sec("df-xi") ? draftXiView(asIsDraft(roster, ctx, props.mc), xi) : null;   // E-239 (A2): the plan engine's eleven where the block carries it
   const h2h = sec("df-h2h") ? h2hProjection(ctx, { codes: roster }) : null;
   const race = sec("df-route") ? draftRouteView(mc, 19) : null;
   const audit = sec("df-watch") ? watchlistAudit(state.draft.watchlist, ctx) : null;
@@ -5919,11 +6074,11 @@ function TabDraft(props) {
       </Section>
 
       <Section id="df-xi" title="Draft XI" open={sec("df-xi")} onToggle={on.sec}>
-        {xi && xi.ids.length ? (
-          <div>
-            <KV k="Formation" v={xi.formation} />
+        {xiShown && xiShown.source !== "none" ? (
+          <div data-testid={"df-xi-" + xiShown.source}>
+            <KV k="Formation" v={xiShown.formation} />
             {[1, 2, 3, 4].map(function (t) {
-              const ids = byPos(ctx, xi.ids)[t];
+              const ids = byPos(ctx, xiShown.ids)[t];
               if (!ids.length) return null;
               return (
                 <Row key={t} cols="42px minmax(0,1fr)">
@@ -5932,8 +6087,11 @@ function TabDraft(props) {
                 </Row>
               );
             })}
-            <div className="dim">The eleven from the roster as it stands. The claims above change it.</div>
-            {xi.lean === "none" ? (
+            {xiShown.source === "plan" ? <KV k="Bench, in order" v={xiShown.bench.map(function (id) { return nameOf(ctx, id); }).join(", ")} /> : null}
+            {xiShown.source === "plan"
+              ? <div className="dim">The best legal eleven on this gameweek's expected points from the roster as it stands: the same eleven as "As is, no signings" on this tab.</div>
+              : <div className="dim">The eleven from the roster as it stands. The claims above change it.</div>}
+            {xiShown.source === "plan" || !xi || xi.lean === "none" ? (
               <div className="note">Head to head is won by beating one opponent, not the field: when you are behind, pick the higher ceiling; when you are ahead, pick the steadier floor. No captain in this league.</div>
             ) : (
               <div className="note">{xi.note}. No captain in this league.</div>
