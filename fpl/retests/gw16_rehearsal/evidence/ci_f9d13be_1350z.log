@@ -1,0 +1,55 @@
+# GitHub check fpl-gate on f9d13be, run 48795742717, job log read 11 Dec 2026 about 13:53Z. Step results, then the FAIL and SUITE lines of step 19.
+1	success	Set up job
+2	success	Run actions/checkout@v4
+3	success	Run actions/setup-node@v4
+4	success	Run actions/setup-python@v5
+5	success	Install (npm ci)
+6	success	TDZ check (self-test + sources)
+7	success	esbuild syntax gate (real bundle)
+8	success	build (build.cjs -> app/ + dist/)
+9	success	TDZ check (freshly built app)
+10	success	privacy (rival managers' names are never committed)
+11	success	no_frozen (no live-sourced field asserted against a literal)
+12	success	visual (contrast and layout assertions)
+13	success	validate_live (snapshot shape)
+14	success	waiver_log (the waiver model reproduces the league's own log)
+15	success	prices (selling prices against the reference's recorded numbers)
+16	success	parity (the v111 engine module against the reference's golden numbers,
+17	success	bake (the bake reproduces the reference block; recon, free transfers, 
+18	success	export_hash (the solver input reproduces the reference's with the same
+19	failure	calibration (the calibration stage reproduces the kit's model block; t
+20	skipped	certainty (the chance one option beats another — shared draws, ties ha
+21	skipped	forecast (the finishing-forecast stage — its own output on this block,
+22	skipped	solio (the second view from Solio Analytics — the parser total on junk
+23	skipped	plan_legality (every week of the shipped plan obeys the rules; the led
+24	skipped	plan_legality reference (the reference input re-solved by the ported o
+25	skipped	verify.sh (live reconciliation + invariants)
+26	skipped	pull_guard (the pull keeps the last good feed)
+27	skipped	pip install -r pipeline/requirements.txt (the optimiser's dependencies
+28	skipped	solver_smoke (a 30-second solve must return a legal plan; the full opt
+29	skipped	unit_engine
+30	skipped	components (render output)
+31	skipped	mc_render (the Odds and Review tabs)
+32	skipped	mc_data (E1 data)
+33	skipped	mc_maths (E1 maths and market)
+34	skipped	mc_projections (E1 projections)
+35	skipped	mc_rules (E1 rules, CLAUDE.md Part N)
+36	skipped	mc_separation (E1 separation, the two games never mix)
+37	skipped	mc_property (E1 property, at least 3,900 generated cases)
+38	skipped	mc_simulation (E1 simulation)
+39	skipped	mc_optimisers (E1 optimisers)
+40	skipped	Install Playwright browsers (the runner has no /opt/pw-browsers)
+41	skipped	smoke
+42	skipped	smoke_wk
+43	skipped	realistic
+44	skipped	buttons
+45	skipped	webkit (Safari-engine acceptance)
+46	skipped	ios (iOS 27 acceptance on iPhone 17 profiles, WebKit)
+47	skipped	browser.py (E5 phone render, 390x844 light and dark)
+48	skipped	mc_full 3000
+49	skipped	mc_all
+50	failure	No line starting FAIL in the combined log
+
+FAIL (j) a Draft claim row settles on the roster with the swap against the roster as it is, each week's best eleven with the game's substitutions, as the certainty entry forecasts (not on the two players alone) — no sheet line
+FAIL (k) a land row written before a run carries the sheet's drop and line number to settle by, and a flat three in four as its reference — no sheet line
+SUITE calibration 116/118

@@ -7,6 +7,10 @@ is a release. The rehearsal published nothing, merged nothing and opened no pull
 
 Every figure below was read from a log or a feed named beside it. Where something was not run, it says so.
 
+**Updated 13:58Z, after the first save (f9d13be):** the GitHub check on f9d13be was read to its end and is red at
+`calibration`, 116/118, on two checks that fail on any tree built after a waiver run. It is the likeliest thing to stop
+Friday's publish. See section 3, first bullet, and section 5, item 1.
+
 ## 1. What is on this branch
 
 - Branch `claude/project-thread-qr3644`, cut from `claude/fpl-mission-control-master-aw29xl` at 6c7b86d (the tip at 13:12Z).
@@ -52,8 +56,11 @@ What follows from that:
    player's owner through the code join; his Draft fifteen of every gameweek; the legality of the Classic week on today's
    prices and flags (shape, club cap, budget, hits, captain); the Draft sheet (every claim unowned, like for like, fit, his
    own drop, never lowering the coming gameweek); and that the page carries this block's time and this plan's hash.
-4. **`qa/calibration.cjs` check (j) is green after a fresh full chain** (118/118). It is the step the GitHub check stops at on
-   6c7b86d, so that red belongs to the half-regenerated committed tree, not to the code.
+4. **The `qa/calibration.cjs` check that is red on 6c7b86d is green after a fresh full chain.** On 6c7b86d the suite is
+   117/118 and the red line is "(j) the committed ledger is append-only over publishes" (read from that run's log,
+   run 48762402995): the committed ledger did not match the committed `data/pre.json`. After a fresh chain that line
+   passes, on the shake-out tree (118/118) and on this branch's commit. That red belonged to the half-regenerated
+   committed tree, not to the code. The suite is still red on this branch's commit for a different reason: section 3.
 5. **Every suite that needs no browser passed on the shake-out tree**: privacy 27/27, no_frozen 6/6, visual 57/57,
    validate_live 145/145, waiver_log 13/13 (152/152 claims), prices 12/12, parity 51/51, bake 52/52, export_hash 36/36,
    calibration 118/118, certainty 145/145, forecast 23/23, solio 72/72 (14 named skips), plan_legality 86/86 and 79/79,
@@ -71,6 +78,17 @@ What follows from that:
 
 ## 3. What is red
 
+- **`qa/calibration.cjs` is red on every tree built after a waiver run: 116/118 on this branch's commit.** Read from the
+  GitHub check on f9d13be (run 48795742717, step 19, 13:50Z) and reproduced here with `node qa/calibration.cjs`
+  (`evidence/postwaiver_calibration_1354z.log`). The two red lines are "(j) a Draft claim row settles on the roster with
+  the swap…" and "(k) a land row written before a run carries the sheet's drop and line number…", both ending "no sheet
+  line". Each takes its claim from `(pre.claims.sheet || [])[0]` of the committed `data/pre.json` (`qa/calibration.cjs`
+  lines 698 to 702 and 754 to 756). After a waiver run the precompute writes `claims.phase "free"` with an empty
+  `claims.sheet` (and here an empty `claims.now`); the next run's claims are in `claims.next.claims` (two lines today).
+  Before the run the sheet held four lines and both checks passed (the shake-out tree, 118/118). So the suite passes or
+  fails on the day of the week the tree was built, not on the code. `gate.yml` stops there and skips steps 20 to 49, so
+  this push again shows no browser result. Friday's refresh is built an hour after the GW16 waiver run: the same state.
+  Whether `claims.sheet` is also empty when a free agent is worth signing was not checked.
 - **The GitHub check has failed on the last three pushes of the working branch**: cecce58 (5 Dec), b14226e and 6c7b86d
   (11 Dec). The last green one is 5bf4419 (5 Dec 00:41Z). On 6c7b86d it stops at `calibration`. `gate.yml` is fail-fast, so
   one red step skips everything after it, the seven browser suites included: a red early step hides the browser results.
@@ -89,9 +107,10 @@ What follows from that:
   switches the test browser's download off (`PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1`, the download host pointed at a dead
   address). That is a setting, not a fault, and it was not worked around.
 - **The gate on the post-waiver tree.** Only the five quick checks in the table ran on it.
-- **The GitHub check on this branch's commit.** The push starts it; it had not been read when this file was written. Read it
-  with `bash retests/gw16_rehearsal/ci_read.sh kwezingwevu-lab/comeback-blueprint <sha>`: it is the first run since
-  5 Dec that can get past `calibration`, so it should be the first to show today's browser-suite results.
+- **Anything after step 19 of the GitHub check on this branch's commit.** The check on f9d13be was read to its end
+  (`bash retests/gw16_rehearsal/ci_read.sh kwezingwevu-lab/comeback-blueprint <sha>`): steps 1 to 18 green, `calibration`
+  red (section 3), steps 20 to 49 skipped. The first save of this file expected this run to get past `calibration` and
+  show browser results. It did not, and that expectation was wrong.
 - **Publishing.** Nothing was sent to the artifact. Note that the published page changed at about 13:24Z today (artifact
   version 1796983956-3d34 at 13:17Z, 1796995464-7167 at 13:37Z) from another session, not from this rehearsal: read the
   live version before any publish and never publish over a version you have not read.
@@ -102,13 +121,21 @@ What follows from that:
 
 In order of how likely each is to stop a publish:
 
-1. **A green tree before Friday.** Nothing publishes until the check is green on the commit being published (E-227), and it
+1. **Make `qa/calibration.cjs` checks (j) and (k) independent of the live claim sheet.** As they stand, Friday's tree is
+   built after the waiver run with an empty `claims.sheet`, the check stops at step 19 and nothing can publish. Both
+   checks test the ledger's handling of a claim line, so each can build its line itself when the live sheet is empty
+   (for example from `pre.claims.next.claims[0]`, or from one unowned fit player and one of his own from the block),
+   keep its mutation, and say in its name which source it used. Not by skipping the check or passing it empty (E-193);
+   reviewed by someone other than its author. Then prove it on a tree in each state: this branch's commit (after a run,
+   empty sheet) and a pre-run tree (the shake-out outputs were not committed; 6c7b86d's `data/pre.json` is pre-run).
+   This was found on the saved commit, not fixed here: the rehearsal was stopped and changes no suite.
+2. **A green tree before Friday.** Nothing publishes until the check is green on the commit being published (E-227), and it
    has been red since 5 Dec. Close the reds in section 3 and the majors in the findings file, have each restated check
    reviewed by someone other than its author (E-193), and get one green run of `gate.yml` on the working branch.
-2. **A dry run on GW16's state before Friday.** Once GW15 is final (the last match and the bonus points, by Tue 15 Dec),
+3. **A dry run on GW16's state before Friday.** Once GW15 is final (the last match and the bonus points, by Tue 15 Dec),
    run the full chain and the full gate on a scratch copy without publishing. A check outgrown by the new state then shows
    with days in hand, not an hour after the waiver run with a day to the deadline.
-3. **Friday's run, as ROUTINE_04DEC.md section B, with four additions proved here:**
+4. **Friday's run, as ROUTINE_04DEC.md section B, with four additions proved here:**
    - wait for `waivers_processed true` before the pull (today six to eight minutes after the run's time), and stop with
      nothing baked if it has not settled within the hour;
    - if the pull misses a feed (exit 1, 2 or 3), put the tree back to HEAD and pull again, up to three times; never bake a
@@ -116,7 +143,7 @@ In order of how likely each is to stop a publish:
    - after CHAINDONE and Part M, run `node retests/gw16_rehearsal/xcheck.cjs "$PWD"` and stop on any FAIL: it is a second,
      independent reading of the feeds and takes two seconds;
    - read the GitHub check on the pushed commit to its end, every step, before the page is republished.
-4. **Publish all of `dist/`**: the artifact holds fifteen files (index.html, sw.js, manifest.webmanifest, icon.svg and
+5. **Publish all of `dist/`**: the artifact holds fifteen files (index.html, sw.js, manifest.webmanifest, icon.svg and
    eleven PNGs). Read the page back and compare the hash and the data time.
 5. **The manager's standing rules for the reply and the sheet**: Classic and Draft are never added or compared; for Draft
    the aim is the most points in each single gameweek, for every claim, signing and eleven; any Draft figure quoted comes
@@ -145,3 +172,5 @@ only against the shake-out gate's log. Treat it as a draft to check, not as a pr
 - `retests/gw16_rehearsal/duet_refresh.sh`, `gate_read.cjs`, `ci_read.sh` — the runner, the gate-log reader, the check reader.
 - `retests/gw16_rehearsal/evidence/` — both chain logs, both reconciliation results, the shake-out gate's step, suite and
   failure lines and its summary.
+  Added at the second save: `ci_f9d13be_1350z.log` (the GitHub check's steps on f9d13be and its two red lines) and
+  `postwaiver_calibration_1354z.log` (the same two red lines reproduced here).
