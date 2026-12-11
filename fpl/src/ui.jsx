@@ -1833,7 +1833,8 @@ function pathChipsOf(weeks, skip) {
 }
 /* "Free Hit in GW15", "Free Hit and Bench Boost in December" (several, all inside the month), or each with its week */
 function pathChipPhrase(list, month) {
-  const L = Array.isArray(list) ? list : [];
+  // total: anything that is not a chip with a name and a gameweek is left out, so junk says nothing rather than throwing
+  const L = (Array.isArray(list) ? list : []).filter(function (c) { return !!c && typeof c === "object" && typeof c.name === "string" && c.name.length > 0 && isFinite(Number(c.gw)); });
   if (!L.length) return "";
   if (L.length === 1) return L[0].name + " in GW" + L[0].gw;
   const inMonth = month && isFinite(Number(month.start)) && isFinite(Number(month.stop)) && L.every(function (c) { return c.gw >= Number(month.start) && c.gw <= Number(month.stop); });

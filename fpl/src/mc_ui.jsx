@@ -476,12 +476,13 @@ function mcReviewOf(E, MC) {
    is counted apart, as before. Total: anything it cannot read is passed through unchanged. */
 function mcReviewBB(r) {
   try {
-    if (!r || typeof r !== "object" || !r.classic || !Array.isArray(r.classic.rows)) return r;
+    if (!r || typeof r !== "object") return null;                                   // junk in (a number, a string) is no review at all
+    if (!r.classic || !Array.isArray(r.classic.rows)) return r;
     const rows = r.classic.rows.map(function (g) { return g && typeof g === "object" && g.chip === "bboost" ? Object.assign({}, g, { leftOnBench: 0, bbAll: true, xiGap: g.leftOnBench }) : g; });
     const avoidable = rows.reduce(function (s0, g) { const v = g && typeof g === "object" ? Number(g.leftOnBench) : NaN; return s0 + (isFinite(v) ? v : 0); }, 0);
     const flags = Object.assign({}, r.classic.flags || {}, { bench: avoidable > MC_UI_CFG.flags.classicBench });
     return Object.assign({}, r, { classic: Object.assign({}, r.classic, { rows: rows, avoidable: avoidable, flags: flags }) });
-  } catch (e) { return r; }
+  } catch (e) { return r && typeof r === "object" ? r : null; }
 }
 /* PRE.review when it has the shape the tab reads, else the same computed here; either way through mcReviewBB (E-239 F). */
 function mcReviewFrom(mc) {

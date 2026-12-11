@@ -3050,5 +3050,84 @@ TEST (components unless named; every rule with a planted other state and a mutat
 - First paint after the change (smoke's counter, in the browser): landing 96 words, Command 204, Plan 434, Squad 267, Rivals 238, Draft 189, Chips 132, Odds 270, Review 390, Lab 99.
 OPEN:
 - The horizons table's Best column is still the best of the candidates under his rule; only its verdict and Part M name Wildcard 1 now's lead. Adding nowFh as a candidate belongs to pipeline/plan.cjs.
-- The Draft tab's "Draft XI" section (df-xi) is the C5 head-to-head eleven from engine.js, not the as-is panel, and was not changed.
+- Closed the same day (A2): the Draft tab's "Draft XI" section (df-xi) printed engine.js's head-to-head eleven, about a point short of the plan engine's on this roster. `draftXiView` now gives the section the as-is eleven and its bench order wherever the plan engine drew it, with engine.js as the fallback only; components E-239-A2 holds it on the view and on the rendered tab, with the old section as the mutation (it bites: the two elevens differ on this block). The quick model's head-to-head tilt (C5) is no longer printed there while the plan engine is present; porting the tilt to the plan engine is open.
 - qa/webkit.js and qa/ios.cjs (CI only) did not run on these changes; smoke_wk was not run.
+
+### E-240 · v110 · closed · the Draft claims sheet left a better backup off the list: the builder only appended at the end and had no horizon tie-break between lists (version 47)
+WHAT: on the 11 Dec pre-waiver block the sheet read Mukiele for Elvedi, Tonali for Tielemans, Ajayi for Elvedi. N.Williams for Elvedi, lodged directly behind Mukiele, makes the list level on GW15 (44.1767 against 44.1723 Draft expected points) and better to GW20 (269.507 against 268.925, over 2000 simulated waiver runs at seed 909). The verification's Draft lens found it and the session reproduced it with `E.claimsMC` before the manager lodged anything.
+CAUSE:
+- `weekFirstClaims` (src/mc_analysis.js, E-225) tried a backup only at the end of the list, and swapped adjacent lines only when the gameweek mean rose by more than the step (0.005). A backup that belongs directly behind its first choice, and helps the horizon without moving the gameweek, could never be placed.
+- Between two lists level on the gameweek nothing chose: the first one built stayed.
+- The reply tool printed a backup's negative horizon figure without the words "costs later", and the weekly block's "why" strings carried the model's own land odds, which E-233 keeps out of anything quoted.
+FIX:
+- Each pass now tries three moves from the list in hand: every unused backup at every place behind the first choice for its drop (the end included), every adjacent swap, and dropping one backup (never a first choice). The gameweek decides first: a list is taken when it raises the gameweek mean by more than 0.005. Among lists level on the gameweek the horizon breaks the tie, when it is more than `MC_LIST_HZ_STEP` (0.05) better. "Level" is guarded three ways: within 0.005 of the list in hand, never more than 0.005 under the best gameweek mean any list in hand has had, and never under the first choices alone.
+- Work is bounded (`MC_LIST_PASSES` 40; a list seen before is not scored again) and deterministic (common random numbers; the end-first enumeration keeps the old result on exact ties). `buildClaimSheet` without `weekFirst`, the candidates, `fitOnly` and like-for-like are untouched.
+- The sheet carries `triedHorizon` and `path` (each list taken, what decided it, its two means). `pipeline/sheet_text.cjs` prints "costs later" on a line whose horizon gain is negative; `pipeline/weekly.cjs` no longer writes the model's land odds into the claims' "why".
+- The code and its tests are tagged FIX-11DEC, the name the builder used before this number existed.
+RULE: a list builder that searches by local moves tries every place a line can legally stand, not only the end, and says what breaks a tie between lists level on its first measure. The gameweek still comes first (the manager's rule, E-219, E-225).
+TEST: qa/mc_optimisers.cjs on a frozen GW15 fixture (qa/fixtures/draft/claims_gw15): the built list is Mukiele, N.Williams, Tonali, Ajayi; no list one move away is better by the rule; mutations (append-only, no tie-break, a tie-break that lowers the gameweek) are caught. qa/smoke_wk.cjs holds the sheet text.
+OUTCOME: the league's transactions show the four claims lodged at 09:51Z on 11 Dec in the order Mukiele, N.Williams, Ajayi, Tonali (Ajayi ahead of Tonali, not the sheet's order; the two orders are level on GW15 within the step). Mukiele for Elvedi and Tonali for Tielemans landed; both backups failed "drop already gone", as backups do when their first choice lands.
+OPEN: Part M's Draft line lists claims flat, without "backup" or "costs later".
+
+### E-241 · v110 · closed · four browser-suite checks went red on GW15's state while the app was right: a namesake flagged in a player's place, a lock rule read from a label, a text count the runway outgrew, and a margin that assumed a second plan always exists
+WHAT: at 08:43Z on 11 Dec the gate had smoke red on three checks and smoke_wk on one (smoke_wk's had been red before that day too). Reproduced on 6c7b86d: smoke 95/98, smoke_wk 44/45.
+CAUSE:
+- **smoke C1-flagged-player-is-absent-from-the-recommendation.** E-189's fallback chose "the card's own buy" by name. The app's own card was a hold card ("Captain Haaland, vice Gomez.") with no buy, so the search took the first unowned fit element whose name the card prints. That was a second Gomez (id 359, another club). It flagged him and found the owned Gomez (id 127, the vice) still on the card. This is E-012's class (a name standing in for an id) inside a test.
+- **smoke locking-the-premiums (E-180).** (i) The vice was read with [^.]+, so "vice B.Fernandes." became "B". (ii) The branch keyed on WEEKLY.classic.plan !== "wildcard", and weekly.js labels a Free Hit week "transfers". The check expected the solved card to survive the lock, while the app (solvedPlanView), by its E-180 rule, sets aside any whole-squad first week: that fifteen was not solved on the lock.
+- **smoke V4D type floor.** Nothing renders under 11px. The guard "at least 8 texts measured" was outgrown: the runway now draws five planned weeks (GW15–19) and two chip weeks, which is seven labels.
+- **smoke_wk margin-against-a-genuinely-different-plan.** Exactly one plan passes every gate. Evanilson would be a fourth Bournemouth player unless Hill goes, and Hill to Gabriel needs Isak's money with £0.0m in the bank. The next genuinely different plan is therefore the hold (value 0), and the engine's margin = best.value is E-008's rule. The check demanded an alternatives row.
+CAUGHT: the gate at 08:43Z (retests/gw15_handover/gate_failures_0843z.json); reproduced and diagnosed on 11 Dec, about 14:00Z.
+FIX (qa/smoke.cjs, qa/smoke_wk.cjs only; no app change):
+- **C1.** The subject is resolved to one element id. A buy counts only if its name belongs to one element alone, and flagged candidates sharing a name are passed over. A card with no buy runs the pair on its own vice, read up to the full stop that ends the line and resolved to the one owned element of that name. The vice is held to E-194/E-231: never captain, vice or a buy, named only as a sale.
+- **Lock.** It branches on data/plan.json weeks[0].chip, the field the app reads, and holds both kinds of week:
+  - a transfer week keeps the solved card and its armband;
+  - a whole-squad week is set aside and says why;
+  - the lock moves the app's own fifteen only where the card carries one; a hold or transfer card reads the same locked and unlocked;
+  - every name read off a card must be an element's.
+- **V4D.** The guard is now the count the data says each view draws: 15 pitch names, and runway bars, chip labels and GW labels from the plan and runwayGeom's own stride. The 11px floor is unchanged.
+- **Margin.** One rule (marginShippedOk) for a shipped week:
+  - with a runner-up, the margin is the plan less the first genuinely different one, above 0;
+  - with none, the margin is the plan's own value, above 0 unless a forced sell carries it;
+  - the confidence is the engine thresholds' word for that margin.
+RULE: a check names its subject by id, never by a name another element can share. It reads the state from the field the app reads, never from a label written for people. Its vacuity guard is the count the data implies, never a number from the week it was written. "The next genuinely different plan" includes the hold.
+TEST (each mutation asserted where its rule applies, otherwise a named SKIP):
+- C1-E241-mutations, on planted inputs:
+  - on a hold card naming an owned Gomez, the old name-only pick takes the namesake; the new pick returns none and the vice resolves to the owned id;
+  - a flag the app ignores is caught for a buy and for a vice;
+  - "vice B.Fernandes." is read whole;
+  - a flagged vice that is sold passes; one still bought or captained is caught.
+- locking-the-premiums-E241-mutations:
+  - the transfer-week, free-hit-week and wildcard-week answers each pass;
+  - caught: a transfer week set aside, a free-hit week left solved, a wildcard fifteen the lock did not move, a vice read as "B", a hold card the lock changed.
+- V4D-E241-mutations, on the live plan view at 390: a 9px runway label and a removed chip label are each caught. The removal half is a SKIP when the plan has no chip week.
+- smoke_wk 31b:
+  - the live alone-plan passes; a margin of value+1, a margin of 0 against itself and the wrong confidence word are each caught;
+  - the with-alternatives shape runs on a live plan when one exists, and otherwise is planted on the live plan (a runner-up 1.00 below); the same pair swapped and a margin off by 0.5 are each caught.
+Results:
+- smoke 101/101, smoke_wk 47/47, realistic 8/8, buttons 10/10 (305 · 0 · 0 · 0), browser.py 185/185 with its baseline unchanged, components 726/726 (run only).
+- On the post-waiver block of 11 Dec 13:50Z, after the merge: smoke 101/101, smoke_wk 49/49.
+- Landing: 96 words in smoke and browser.py, 98 in components' static render (gate under 110; components' own gate is under 100).
+- Tabs, at most 421 words (Plan); Review 383.
+OPEN: weekly.js still labels a Free Hit first week classic.plan "transfers". The app does not read that label for the lock, but any reader of weekly.js could be misled as this check was. An independent review of these four restatements was started the same afternoon; its findings, if any, are in the entry that follows this group.
+
+### E-242 · v110 · closed · four checks went red on the post-waiver refresh because the Draft sheet was rightly empty: both first choices had landed and nothing was left to sign (version 47)
+WHAT: after the GW15 waiver run (Mukiele for Elvedi and Tonali for Tielemans landed) the two-part sheet read "Sign now: none", with two claims for the next run. On that block qa/calibration.cjs (j) "a Draft claim row settles on the roster with the swap" and (k) "a land row carries the sheet's drop and line number" failed with "no sheet line"; qa/mc_rules.cjs's like-for-like mutation had no line to mutate; qa/mc_optimisers.cjs's "every claim on the sheet adds a claimable player" failed on "0 lines". The chain itself had ended CHAINDONE and the sheet was correct.
+CAUSE:
+- Each check took the block's first sheet line (or the sign-now part's) as its fixture, or demanded at least one line. Every refresh since the two-part sheet shipped (E-203) happened to leave something to sign, so the state "after the run, nothing to sign, the solve names no pair" had never been run.
+- The same class as E-237 and E-234's reference mutation: a check about code whose example is supplied by the day's data.
+FIX (restated, nothing loosened, E-193):
+- qa/calibration.cjs: `claimLineOf` gives the line the two ledger checks stand on: the sheet's first where the block has one (as before), else the next run's first claim, else one planted from the block (a player no side owns for a rostered player in his position). Each check names the line it stood on. Two mutations added: a ledger copy that writes the land row without the sheet's drop and line number, and one that never makes the swap (both sides the roster as it is).
+- qa/mc_rules.cjs: the like-for-like mutation takes the shipped sheet's first line where there is one, else the first line any of the ten sets carries, else one planted from the waiver pool.
+- qa/mc_optimisers.cjs: the rule has two halves, one asserted in every state. A sheet with lines is like for like, claimable players for the manager's own. A sheet with none stands only after the run and only when every pair the Draft solve names is held back by name (none, when it names none). Two mutation checks show the line test and the empty-sheet test bite on planted cases whatever the sheet holds.
+RULE: a check about code never depends on the day's block supplying its example: it takes the block's where there is one, plants one otherwise, and says which. A check that demands "at least one" must state when none is the right answer, and assert that instead.
+TEST: calibration 120/120 (was 116/118 on this block), mc_rules 46/46, mc_optimisers 134/134. The helper was run in three states (a sheet line, the next run's claim, no claim at all): each gives a line the ledger settles as two sides.
+
+### E-243 · v110 · open · an independent review found two certainty checks weakened on 11 Dec rather than restated, over a real defect in the shrink; version 47 ships with both named, the fix follows
+WHAT: the morning's restatement of qa/certainty.cjs (commit 026cb73, pushed unreviewed when the session was told to stop) was read by an independent reviewer in the afternoon. Three of its five groups are sound. Two are not:
+- **Check 3 ("a better-rated team-mate in the same fixture is favoured").** On its fixture (B.Fernandes 6.08 against Ugarte 0.00, the bench in place) the calibrated chance came out at 0.499. The restatement kept a benchless version at full strength (3b) but lowered the bar on the original fixture to about 0.40 (3c) and counted the defect without asserting it. That is a loosened test (E-193).
+- **The drift alarm ("every refit constant within 1.5 SE of the first fit").** It rang on PP (1.055 against 1.35, z −1.54 on the refit's own SE). The restatement replaced it with a pooled familywise bound (2.73) under which it no longer rings. The refit contains the first fit's weeks, so on the nested error the drift is about −3.4: the constant really moved and the alarm was right. An alarm was widened on the day it rang.
+CAUSE (the defect under check 3): `modelError` in src/mc_certainty.js charges the calibration slope on the RATED gap of the differing players. Where one side starts a player rated as not playing and a bench stands behind him, the draws bring the substitute on, so the model's own forecast edge is far smaller than the rated gap and the shrink overshoots. Of 48 such pairs in the suite's census the calibrated call points to the worse-rated player on 37, one at 60% "leaning".
+EXPOSURE in version 47: none of the printed entries seats a player rated 0.00. Three Draft head-to-head lines (GW17, GW18 and GW20, each behind a closed reveal) differ on an opposing starter rated 1.64 to 2.47, so their "after calibration" figures may sit lower than they should. By how much is not yet measured: the usual shrink and the longer horizon lower them too (GW18 prints 59% against 71% as drawn, GW20 57% against 72%; GW15, with no such starter, prints 61% against 68%), and the fix reports every printed figure before and after. No Classic call for GW15 is touched: the fifteen, the armband and the Free Hit week rest on expected points and the solver, not on these lines.
+WHY SHIPPED OPEN: the manager asked for the page to be updated at once ("Update the app now", 13:49Z); the live page was a hand-published work-in-progress build with twelve wrong panels that this version corrects. Holding all of that for a change to statistical code would have kept the wrong panels up for another hour or more. The two weakened checks pass in this version's gate and that pass proves nothing: it is said here, in the reply and in the retest record.
+FIX (being built, to ship as the next version the same evening): the slope is charged on the edge the model actually forecasts (the week's mean over the draws, less the fixture-count term), check 3 goes back to full strength on its original fixture and the census becomes assertions; the alarm's measure is restored as it was and the ring is answered by a dated decision (the refit accepted and the anchor moved, the old anchor kept on record).
+RULE: a restated check is read by someone other than its author before the version that carries it is called clean. An alarm that rings is answered by a dated decision in this ledger, re-anchor or reject, never by widening it.

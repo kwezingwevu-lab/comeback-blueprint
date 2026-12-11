@@ -34362,7 +34362,9 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
     return out;
   }
   function pathChipPhrase(list, month) {
-    let L = Array.isArray(list) ? list : [];
+    let L = (Array.isArray(list) ? list : []).filter(function(c) {
+      return !!c && typeof c == "object" && typeof c.name == "string" && c.name.length > 0 && isFinite(Number(c.gw));
+    });
     return L.length ? L.length === 1 ? L[0].name + " in GW" + L[0].gw : month && isFinite(Number(month.start)) && isFinite(Number(month.stop)) && L.every(function(c) {
       return c.gw >= Number(month.start) && c.gw <= Number(month.stop);
     }) ? andList(L.map(function(c) {
@@ -40927,7 +40929,8 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
   }
   function mcReviewBB(r2) {
     try {
-      if (!r2 || typeof r2 != "object" || !r2.classic || !Array.isArray(r2.classic.rows)) return r2;
+      if (!r2 || typeof r2 != "object") return null;
+      if (!r2.classic || !Array.isArray(r2.classic.rows)) return r2;
       let rows = r2.classic.rows.map(function(g) {
         return g && typeof g == "object" && g.chip === "bboost" ? Object.assign({}, g, { leftOnBench: 0, bbAll: !0, xiGap: g.leftOnBench }) : g;
       }), avoidable = rows.reduce(function(s0, g) {
@@ -40936,7 +40939,7 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
       }, 0), flags = Object.assign({}, r2.classic.flags || {}, { bench: avoidable > MC_UI_CFG.flags.classicBench });
       return Object.assign({}, r2, { classic: Object.assign({}, r2.classic, { rows, avoidable, flags }) });
     } catch {
-      return r2;
+      return r2 && typeof r2 == "object" ? r2 : null;
     }
   }
   function mcReviewFrom(mc) {

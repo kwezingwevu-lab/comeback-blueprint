@@ -8144,7 +8144,8 @@ function pathChipsOf(weeks, skip) {
 }
 /* "Free Hit in GW15", "Free Hit and Bench Boost in December" (several, all inside the month), or each with its week */
 function pathChipPhrase(list, month) {
-  const L = Array.isArray(list) ? list : [];
+  // total: anything that is not a chip with a name and a gameweek is left out, so junk says nothing rather than throwing
+  const L = (Array.isArray(list) ? list : []).filter(function (c) { return !!c && typeof c === "object" && typeof c.name === "string" && c.name.length > 0 && isFinite(Number(c.gw)); });
   if (!L.length) return "";
   if (L.length === 1) return L[0].name + " in GW" + L[0].gw;
   const inMonth = month && isFinite(Number(month.start)) && isFinite(Number(month.stop)) && L.every(function (c) { return c.gw >= Number(month.start) && c.gw <= Number(month.stop); });
@@ -14157,12 +14158,13 @@ function mcReviewOf(E, MC) {
    is counted apart, as before. Total: anything it cannot read is passed through unchanged. */
 function mcReviewBB(r) {
   try {
-    if (!r || typeof r !== "object" || !r.classic || !Array.isArray(r.classic.rows)) return r;
+    if (!r || typeof r !== "object") return null;                                   // junk in (a number, a string) is no review at all
+    if (!r.classic || !Array.isArray(r.classic.rows)) return r;
     const rows = r.classic.rows.map(function (g) { return g && typeof g === "object" && g.chip === "bboost" ? Object.assign({}, g, { leftOnBench: 0, bbAll: true, xiGap: g.leftOnBench }) : g; });
     const avoidable = rows.reduce(function (s0, g) { const v = g && typeof g === "object" ? Number(g.leftOnBench) : NaN; return s0 + (isFinite(v) ? v : 0); }, 0);
     const flags = Object.assign({}, r.classic.flags || {}, { bench: avoidable > MC_UI_CFG.flags.classicBench });
     return Object.assign({}, r, { classic: Object.assign({}, r.classic, { rows: rows, avoidable: avoidable, flags: flags }) });
-  } catch (e) { return r; }
+  } catch (e) { return r && typeof r === "object" ? r : null; }
 }
 /* PRE.review when it has the shape the tab reads, else the same computed here; either way through mcReviewBB (E-239 F). */
 function mcReviewFrom(mc) {
