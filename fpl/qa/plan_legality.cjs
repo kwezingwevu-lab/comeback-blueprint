@@ -440,23 +440,32 @@ if (PF.timing && PF.timing.now && PF.timing.later && PF.timing.never) {
     const F = pf.timing && pf.timing.freehit;
     if (!F) return { ok: true, why: "no free-hit block in the file" };
     const open = Array.isArray(F.cands) ? F.cands.map((c) => c.gw) : [];
-    const due = usedSet1.indexOf("bboost") < 0 && usedSet1.indexOf("3xc") >= 0 && !(Array.isArray(F.fixed) && F.fixed.length) && open.length >= 2;
-    if (!due) return { ok: true, why: "not due here" + (F.pinSkip ? " (" + F.pinSkip + ")" : "") };
-    if (F.pinned !== true || !Array.isArray(F.pairs) || !F.pairs.length) return { ok: false, why: "the joint search was due (bench boost in hand, " + open.length + " open weeks) but the block carries no pair grid" };
+    const noFixed = !(Array.isArray(F.fixed) && F.fixed.length), bbUsed = usedSet1.indexOf("bboost") >= 0;
+    const due = !bbUsed && usedSet1.indexOf("3xc") >= 0 && noFixed && open.length >= 2;
+    /* E-237 (11 Dec 2026): with the bench boost played there is nothing to pair, but the free hit's own grid is still the plan's
+       evidence. Every open week is built on the plan of record and proven, no row is pinned to a chip that is gone, and the
+       plan is the best of them. Until then this state answered "not due" and the mutations below had nothing to bite on. */
+    const fhOnly = !due && bbUsed && noFixed && open.length >= 1;
+    if (!due && !fhOnly) return { ok: true, applies: false, why: "not due here" + (F.pinSkip ? " (" + F.pinSkip + ")" : "") };
+    if (!Array.isArray(F.pairs) || !F.pairs.length || (due && F.pinned !== true)) return { ok: false, applies: true, why: due ? "the joint search was due (bench boost in hand, " + open.length + " open weeks) but the block carries no pair grid" : "the bench boost is played and " + open.length + " week(s) are open for the free hit, but the block carries no free-hit grid" };
+    if (fhOnly && (F.pinned === true || F.pairs.some((x) => x.pin != null))) return { ok: false, applies: true, why: "the bench boost is already played, but the grid pins it to a week (" + F.pairs.filter((x) => x.pin != null).slice(0, 3).map((x) => "GW" + x.pin).join(", ") + ")" };
     const missing = [];
-    open.forEach((b) => open.forEach((t) => { if (t !== b && !F.pairs.some((x) => x.ok && x.pin === b && x.gw === t)) missing.push("free hit GW" + t + " with the bench boost pinned to GW" + b); }));
+    if (due) open.forEach((b) => open.forEach((t) => { if (t !== b && !F.pairs.some((x) => x.ok && x.pin === b && x.gw === t)) missing.push("free hit GW" + t + " with the bench boost pinned to GW" + b); }));
     open.forEach((t) => { if (!F.pairs.some((x) => x.ok && x.base === "latest" && x.gw === t)) missing.push("free hit GW" + t + " on the plan of record"); });
-    if (missing.length) return { ok: false, why: missing.length + " pair(s) missing: " + missing.slice(0, 3).join("; ") };
+    if (missing.length) return { ok: false, applies: true, why: missing.length + " pair(s) missing: " + missing.slice(0, 3).join("; ") };
     const bad = F.pairs.filter((x) => !x.ok || !(typeof x.gap === "number" && x.gap < 0.01) || (x.baseGap != null && !(x.baseGap < 0.01)));
     const top = F.pairs.filter((x) => x.ok).reduce((a, x) => (x.total > a ? x.total : a), -Infinity);
     const why = F.pairsComplete === false || bad.length ? bad.length + " pair(s) not built or not proven: " + bad.slice(0, 3).map((x) => "free hit GW" + x.gw + " on " + x.base + (x.why ? " (" + String(x.why).slice(0, 80) + ")" : " gap " + x.gap + "/" + x.baseGap)).join("; ")
       : !near(pf.plan.total, top, 1e-6) ? "the plan's " + pf.plan.total + " is not the best pair's " + top : null;
-    return { ok: !why, why: why || F.pairs.length + " pairs built and proven, best " + top };
+    return { ok: !why, applies: true, why: why || F.pairs.length + (due ? " pairs" : " free-hit weeks (the bench boost is played)") + " built and proven, best " + top };
   };
   if (T.freehit) {
     const pk = pairsOk(PF);
     ok("E-211: the free hit and bench boost weeks were searched together, every pair built and proven, and the plan is the best pair", pk.ok, pk.why);
-    if (Array.isArray(T.freehit.pairs) && T.freehit.pairs.length) {
+    // E-237: a mutation is asserted where the rule applies (the joint search, or the free hit's own grid once the bench boost
+    // is played); where it does not (a fixed week, the triple captain in hand) it is named as skipped, never reported red or green
+    if (Array.isArray(T.freehit.pairs) && T.freehit.pairs.length && !pk.applies) skip("E-211 mutations (a pair proven only to 5%; a pair better than the plan)", "the rule does not apply to this file: " + pk.why);
+    if (Array.isArray(T.freehit.pairs) && T.freehit.pairs.length && pk.applies) {
       const m1 = JSON.parse(JSON.stringify(PF)); m1.timing.freehit.pairs[0].gap = 0.05;
       ok("E-211 mutation: a pair proven only to 5% goes red", !pairsOk(m1).ok, pairsOk(m1).why);
       const m2 = JSON.parse(JSON.stringify(PF)); m2.timing.freehit.pairs.push(Object.assign({}, m2.timing.freehit.pairs[0], { total: PF.plan.total + 1 }));
@@ -466,6 +475,13 @@ if (PF.timing && PF.timing.now && PF.timing.later && PF.timing.never) {
         ok("E-211 mutation: a grid missing one pinned pair goes red", !pairsOk(m3).ok, pairsOk(m3).why);
         const m4 = JSON.parse(JSON.stringify(PF)); m4.timing.freehit.pairs = []; m4.timing.freehit.pinned = false; m4.timing.freehit.pinSkip = null;
         ok("E-211 mutation: no pair grid where the joint search was due goes red", !pairsOk(m4).ok, pairsOk(m4).why);
+      } else if (usedSet1.indexOf("bboost") >= 0) {   // E-237: the free hit's own grid, the bench boost gone
+        const m5 = JSON.parse(JSON.stringify(PF)); const i5 = m5.timing.freehit.pairs.findIndex((x) => x.ok && x.base === "latest"); m5.timing.freehit.pairs.splice(i5, 1);
+        ok("E-237 mutation: a free-hit grid missing one open week goes red", !pairsOk(m5).ok, pairsOk(m5).why);
+        const m6 = JSON.parse(JSON.stringify(PF)); m6.timing.freehit.pairs[0].pin = m6.timing.freehit.pairs[0].gw + 1;
+        ok("E-237 mutation: a row pinning the bench boost after it is played goes red", !pairsOk(m6).ok, pairsOk(m6).why);
+        const m7 = JSON.parse(JSON.stringify(PF)); m7.timing.freehit.pairs = [];
+        ok("E-237 mutation: no free-hit grid with the bench boost played and a week open goes red", !pairsOk(m7).ok, pairsOk(m7).why);
       }
     }
   }

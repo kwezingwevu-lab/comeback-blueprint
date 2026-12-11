@@ -1,15 +1,14 @@
-ledger: 497 forecasts logged since 2026-11-30 in 54 series; 31 settled, 6 scored (one per event in each series and horizon), 25 not scored as a repeat or a roster not fielded; 466 waiting, the first at GW14. No series rests on 8 resolved gameweeks yet, so every one is too few to say. Classic and Draft are never pooled.
-ledger: 78 new row(s) from data/pre.json (hash 74400ffa6672125b), 575 in all, written
+ledger: 575 forecasts logged since 2026-11-30 in 54 series; 75 settled, 13 scored (one per event in each series and horizon), 62 not scored as a repeat or a roster not fielded; 500 waiting, the first at GW15. No series rests on 8 resolved gameweeks yet, so every one is too few to say. Classic and Draft are never pooled.
+ledger: 74 new row(s) from data/pre.json (hash 4cef94a1742d309b), 649 in all, written
   not logged: c-wc-latest-season (settles at GW38 on a path never played)
   not logged: c-wc-never-season (settles at GW38 on a path never played)
   not logged: c-wc-now-season (settles at GW38 on a path never played)
   not logged: c-wc-nowfh-season (settles at GW38 on a path never played)
-  not logged: claims land odds (the run they describe has already processed)
   not logged: forecast Overall rank / Floor: your record (a scenario, not the forecast)
   not logged: forecast Overall rank / Floor: your record (a scenario, not the forecast)
   not logged: forecast Overall rank / Engine at face value (a scenario, not the forecast)
-  not logged: forecast Head-to-head leagues / FPL South Africa. 🇿🇦 GW19 (no league in the block has its place now (82 of 114))
-  not logged: forecast Head-to-head leagues / FPL South Africa. 🇿🇦 Final (no league in the block has its place now (82 of 114))
+  not logged: forecast Head-to-head leagues / FPL South Africa. 🇿🇦 GW19 (no league in the block has its place now (73 of 114))
+  not logged: forecast Head-to-head leagues / FPL South Africa. 🇿🇦 Final (no league in the block has its place now (73 of 114))
   not logged: forecast Head-to-head leagues / Champions League H2H GW19 (the block does not carry that league)
   not logged: forecast Head-to-head leagues / Champions League H2H Final (the block does not carry that league)
   not logged: forecast Draft First GW19 (not a number the block can settle)
@@ -17,4 +16,4 @@ ledger: 78 new row(s) from data/pre.json (hash 74400ffa6672125b), 575 in all, wr
   not logged: forecast Draft Flatter version GW19 (not a number the block can settle)
   not logged: forecast Draft Flatter version GW38 (not a number the block can settle)
   not logged: forecast After the re-draft: what drafting well is worth (scenarios after the re-draft)
-ledger: 575 forecasts logged since 2026-11-30 in 54 series; 31 settled, 6 scored (one per event in each series and horizon), 25 not scored as a repeat or a roster not fielded; 544 waiting, the first at GW14. No series rests on 8 resolved gameweeks yet, so every one is too few to say. Classic and Draft are never pooled.
+ledger: 649 forecasts logged since 2026-11-30 in 72 series; 75 settled, 13 scored (one per event in each series and horizon), 62 not scored as a repeat or a roster not fielded; 574 waiting, the first at GW15. No series rests on 8 resolved gameweeks yet, so every one is too few to say. Classic and Draft are never pooled.

@@ -161,8 +161,8 @@
    "target": "Yoh-Nited beat Muggles & Wizards in Draft GW14, with the roster as it stands (a draw is not a win)",
    "resolveGw": 14,
    "p": 0.648,
-   "outcome": null,
-   "scoredAt": null,
+   "outcome": 1,
+   "scoredAt": "2026-12-11T08:34:02.894Z",
    "resolve": {
     "type": "h2h",
     "gw": 14,
@@ -186,7 +186,8 @@
      566,
      572
     ]
-   }
+   },
+   "condMet": false
   },
   {
    "at": "2026-11-30T19:54:59.060Z",
@@ -199,8 +200,8 @@
    "target": "Yoh-Nited beat Muggles & Wizards in Draft GW14, with the weekly plan's signings (a draw is not a win)",
    "resolveGw": 14,
    "p": 0.671,
-   "outcome": null,
-   "scoredAt": null,
+   "outcome": 1,
+   "scoredAt": "2026-12-11T08:34:02.894Z",
    "resolve": {
     "type": "h2h",
     "gw": 14,
@@ -224,7 +225,8 @@
      566,
      572
     ]
-   }
+   },
+   "condMet": false
   },
   {
    "at": "2026-11-30T19:54:59.060Z",
@@ -3489,8 +3491,8 @@
    "target": "Yoh-Nited outscore Muggles & Wizards in Draft GW14 (a draw counts half)",
    "resolveGw": 14,
    "p": 0.591112,
-   "outcome": null,
-   "scoredAt": null,
+   "outcome": 1,
+   "scoredAt": "2026-12-11T08:34:02.894Z",
    "resolve": {
     "type": "h2h",
     "gw": 14,
@@ -6117,8 +6119,8 @@
    "resolveGw": 14,
    "p": 0.585046,
    "pRaw": 0.65865,
-   "outcome": null,
-   "scoredAt": null,
+   "outcome": 1,
+   "scoredAt": "2026-12-11T08:34:02.894Z",
    "resolve": {
     "type": "h2h",
     "gw": 14,
@@ -6829,8 +6831,8 @@
    "resolveGw": 14,
    "p": 0.601809,
    "pRaw": 0.655913,
-   "outcome": null,
-   "scoredAt": null,
+   "outcome": 1,
+   "scoredAt": "2026-12-11T08:34:02.894Z",
    "resolve": {
     "type": "h2h",
     "gw": 14,
@@ -9084,8 +9086,8 @@
    "resolveGw": 14,
    "p": 0.601819,
    "pRaw": 0.655913,
-   "outcome": null,
-   "scoredAt": null,
+   "outcome": 1,
+   "scoredAt": "2026-12-11T08:34:02.894Z",
    "resolve": {
     "type": "h2h",
     "gw": 14,
@@ -11678,8 +11680,8 @@
    "resolveGw": 14,
    "p": 0.598912,
    "pRaw": 0.650838,
-   "outcome": null,
-   "scoredAt": null,
+   "outcome": 1,
+   "scoredAt": "2026-12-11T08:34:02.894Z",
    "resolve": {
     "type": "h2h",
     "gw": 14,
@@ -11992,8 +11994,8 @@
    "target": "Yoh-Nited beat Muggles & Wizards in Draft GW14, with the roster as it stands (a draw is not a win)",
    "resolveGw": 14,
    "p": 0.647,
-   "outcome": null,
-   "scoredAt": null,
+   "outcome": 1,
+   "scoredAt": "2026-12-11T08:34:02.894Z",
    "resolve": {
     "type": "h2h",
     "gw": 14,
@@ -12017,7 +12019,8 @@
      566,
      572
     ]
-   }
+   },
+   "condMet": false
   },
   {
    "at": "2026-12-01T11:43:54.726Z",
@@ -12031,8 +12034,8 @@
    "target": "Yoh-Nited beat Muggles & Wizards in Draft GW14, with the weekly plan's signings (a draw is not a win)",
    "resolveGw": 14,
    "p": 0.674,
-   "outcome": null,
-   "scoredAt": null,
+   "outcome": 1,
+   "scoredAt": "2026-12-11T08:34:02.894Z",
    "resolve": {
     "type": "h2h",
     "gw": 14,
@@ -12056,7 +12059,8 @@
      566,
      572
     ]
-   }
+   },
+   "condMet": false
   },
   {
    "at": "2026-12-01T11:43:54.726Z",
@@ -17656,8 +17660,8 @@
    "resolveGw": 14,
    "p": 0.598912,
    "pRaw": 0.650838,
-   "outcome": null,
-   "scoredAt": null,
+   "outcome": 1,
+   "scoredAt": "2026-12-11T08:34:02.894Z",
    "resolve": {
     "type": "h2h",
     "gw": 14,
@@ -17970,8 +17974,8 @@
    "target": "Yoh-Nited beat Muggles & Wizards in Draft GW14, with the roster as it stands (a draw is not a win)",
    "resolveGw": 14,
    "p": 0.647,
-   "outcome": null,
-   "scoredAt": null,
+   "outcome": 1,
+   "scoredAt": "2026-12-11T08:34:02.894Z",
    "resolve": {
     "type": "h2h",
     "gw": 14,
@@ -17995,7 +17999,8 @@
      566,
      572
     ]
-   }
+   },
+   "condMet": false
   },
   {
    "at": "2026-12-01T15:15:50.224Z",
@@ -18009,8 +18014,8 @@
    "target": "Yoh-Nited beat Muggles & Wizards in Draft GW14, with the weekly plan's signings (a draw is not a win)",
    "resolveGw": 14,
    "p": 0.674,
-   "outcome": null,
-   "scoredAt": null,
+   "outcome": 1,
+   "scoredAt": "2026-12-11T08:34:02.894Z",
    "resolve": {
     "type": "h2h",
     "gw": 14,
@@ -18034,7 +18039,8 @@
      566,
      572
     ]
-   }
+   },
+   "condMet": false
   },
   {
    "at": "2026-12-01T15:15:50.224Z",
@@ -19351,8 +19357,8 @@
    "resolveGw": 14,
    "p": 0.478458,
    "pRaw": 0.47645,
-   "outcome": null,
-   "scoredAt": null,
+   "outcome": 1,
+   "scoredAt": "2026-12-11T08:34:02.894Z",
    "resolve": {
     "type": "sides",
     "weeks": {
@@ -19424,8 +19430,8 @@
    "resolveGw": 14,
    "p": 0.614496,
    "pRaw": 0.676,
-   "outcome": null,
-   "scoredAt": null,
+   "outcome": 0,
+   "scoredAt": "2026-12-11T08:34:02.894Z",
    "resolve": {
     "type": "sides",
     "weeks": {
@@ -21828,8 +21834,8 @@
    "resolveGw": 14,
    "p": 0.640075,
    "pRaw": 0.68555,
-   "outcome": null,
-   "scoredAt": null,
+   "outcome": 1,
+   "scoredAt": "2026-12-11T08:34:02.894Z",
    "resolve": {
     "type": "h2h",
     "gw": 14,
@@ -21988,8 +21994,8 @@
    "target": "Yoh-Nited beat Muggles & Wizards in Draft GW14 (a draw is not a win)",
    "resolveGw": 14,
    "p": 0.6763666666666667,
-   "outcome": null,
-   "scoredAt": null,
+   "outcome": 1,
+   "scoredAt": "2026-12-11T08:34:02.894Z",
    "resolve": {
     "type": "h2h",
     "gw": 14,
@@ -22014,8 +22020,8 @@
     "p50": 49,
     "p90": 65
    },
-   "outcome": null,
-   "scoredAt": null,
+   "outcome": 59,
+   "scoredAt": "2026-12-11T08:34:02.894Z",
    "resolve": {
     "type": "h2h-score",
     "gw": 14,
@@ -22040,8 +22046,8 @@
     "p50": 43,
     "p90": 57
    },
-   "outcome": null,
-   "scoredAt": null,
+   "outcome": 34,
+   "scoredAt": "2026-12-11T08:34:02.894Z",
    "resolve": {
     "type": "h2h-score",
     "gw": 14,
@@ -22062,8 +22068,8 @@
    "target": "Yoh-Nited beat Muggles & Wizards in Draft GW14, with the roster as it stands (a draw is not a win)",
    "resolveGw": 14,
    "p": 0.662,
-   "outcome": null,
-   "scoredAt": null,
+   "outcome": 1,
+   "scoredAt": "2026-12-11T08:34:02.894Z",
    "resolve": {
     "type": "h2h",
     "gw": 14,
@@ -22087,7 +22093,8 @@
      572,
      598
     ]
-   }
+   },
+   "condMet": true
   },
   {
    "at": "2026-12-04T15:00:43.215Z",
@@ -22101,8 +22108,8 @@
    "target": "Yoh-Nited beat Muggles & Wizards in Draft GW14, with the weekly plan's signings (a draw is not a win)",
    "resolveGw": 14,
    "p": 0.662,
-   "outcome": null,
-   "scoredAt": null,
+   "outcome": 1,
+   "scoredAt": "2026-12-11T08:34:02.894Z",
    "resolve": {
     "type": "h2h",
     "gw": 14,
@@ -22126,7 +22133,8 @@
      572,
      598
     ]
-   }
+   },
+   "condMet": true
   },
   {
    "at": "2026-12-04T15:00:43.215Z",
@@ -23243,8 +23251,8 @@
    "resolveGw": 14,
    "p": 0.485104,
    "pRaw": 0.4834,
-   "outcome": null,
-   "scoredAt": null,
+   "outcome": 1,
+   "scoredAt": "2026-12-11T08:34:02.894Z",
    "resolve": {
     "type": "sides",
     "weeks": {
@@ -23649,8 +23657,8 @@
    "resolveGw": 14,
    "p": 0.625324,
    "pRaw": 0.69,
-   "outcome": null,
-   "scoredAt": null,
+   "outcome": 1,
+   "scoredAt": "2026-12-11T08:34:02.894Z",
    "resolve": {
     "type": "sides",
     "weeks": {
@@ -26053,8 +26061,8 @@
    "resolveGw": 14,
    "p": 0.640075,
    "pRaw": 0.68555,
-   "outcome": null,
-   "scoredAt": null,
+   "outcome": 1,
+   "scoredAt": "2026-12-11T08:34:02.894Z",
    "resolve": {
     "type": "h2h",
     "gw": 14,
@@ -26213,8 +26221,8 @@
    "target": "Yoh-Nited beat Muggles & Wizards in Draft GW14 (a draw is not a win)",
    "resolveGw": 14,
    "p": 0.6763666666666667,
-   "outcome": null,
-   "scoredAt": null,
+   "outcome": 1,
+   "scoredAt": "2026-12-11T08:34:02.894Z",
    "resolve": {
     "type": "h2h",
     "gw": 14,
@@ -26239,8 +26247,8 @@
     "p50": 49,
     "p90": 65
    },
-   "outcome": null,
-   "scoredAt": null,
+   "outcome": 59,
+   "scoredAt": "2026-12-11T08:34:02.894Z",
    "resolve": {
     "type": "h2h-score",
     "gw": 14,
@@ -26265,8 +26273,8 @@
     "p50": 43,
     "p90": 57
    },
-   "outcome": null,
-   "scoredAt": null,
+   "outcome": 34,
+   "scoredAt": "2026-12-11T08:34:02.894Z",
    "resolve": {
     "type": "h2h-score",
     "gw": 14,
@@ -26287,8 +26295,8 @@
    "target": "Yoh-Nited beat Muggles & Wizards in Draft GW14, with the roster as it stands (a draw is not a win)",
    "resolveGw": 14,
    "p": 0.662,
-   "outcome": null,
-   "scoredAt": null,
+   "outcome": 1,
+   "scoredAt": "2026-12-11T08:34:02.894Z",
    "resolve": {
     "type": "h2h",
     "gw": 14,
@@ -26312,7 +26320,8 @@
      572,
      598
     ]
-   }
+   },
+   "condMet": true
   },
   {
    "at": "2026-12-04T17:18:46.941Z",
@@ -26326,8 +26335,8 @@
    "target": "Yoh-Nited beat Muggles & Wizards in Draft GW14, with the weekly plan's signings (a draw is not a win)",
    "resolveGw": 14,
    "p": 0.662,
-   "outcome": null,
-   "scoredAt": null,
+   "outcome": 1,
+   "scoredAt": "2026-12-11T08:34:02.894Z",
    "resolve": {
     "type": "h2h",
     "gw": 14,
@@ -26351,7 +26360,8 @@
      572,
      598
     ]
-   }
+   },
+   "condMet": true
   },
   {
    "at": "2026-12-04T17:18:46.941Z",
@@ -27468,8 +27478,8 @@
    "resolveGw": 14,
    "p": 0.483538,
    "pRaw": 0.4834,
-   "outcome": null,
-   "scoredAt": null,
+   "outcome": 1,
+   "scoredAt": "2026-12-11T08:34:02.894Z",
    "resolve": {
     "type": "sides",
     "weeks": {
@@ -27874,8 +27884,8 @@
    "resolveGw": 14,
    "p": 0.620962,
    "pRaw": 0.69,
-   "outcome": null,
-   "scoredAt": null,
+   "outcome": 1,
+   "scoredAt": "2026-12-11T08:34:02.894Z",
    "resolve": {
     "type": "sides",
     "weeks": {
@@ -30278,8 +30288,8 @@
    "resolveGw": 14,
    "p": 0.627795,
    "pRaw": 0.68555,
-   "outcome": null,
-   "scoredAt": null,
+   "outcome": 1,
+   "scoredAt": "2026-12-11T08:34:02.894Z",
    "resolve": {
     "type": "h2h",
     "gw": 14,
@@ -30438,8 +30448,8 @@
    "target": "Yoh-Nited beat Muggles & Wizards in Draft GW14 (a draw is not a win)",
    "resolveGw": 14,
    "p": 0.6763666666666667,
-   "outcome": null,
-   "scoredAt": null,
+   "outcome": 1,
+   "scoredAt": "2026-12-11T08:34:02.894Z",
    "resolve": {
     "type": "h2h",
     "gw": 14,
@@ -30464,8 +30474,8 @@
     "p50": 49,
     "p90": 65
    },
-   "outcome": null,
-   "scoredAt": null,
+   "outcome": 59,
+   "scoredAt": "2026-12-11T08:34:02.894Z",
    "resolve": {
     "type": "h2h-score",
     "gw": 14,
@@ -30490,8 +30500,8 @@
     "p50": 43,
     "p90": 57
    },
-   "outcome": null,
-   "scoredAt": null,
+   "outcome": 34,
+   "scoredAt": "2026-12-11T08:34:02.894Z",
    "resolve": {
     "type": "h2h-score",
     "gw": 14,
@@ -30512,8 +30522,8 @@
    "target": "Yoh-Nited beat Muggles & Wizards in Draft GW14, with the roster as it stands (a draw is not a win)",
    "resolveGw": 14,
    "p": 0.662,
-   "outcome": null,
-   "scoredAt": null,
+   "outcome": 1,
+   "scoredAt": "2026-12-11T08:34:02.894Z",
    "resolve": {
     "type": "h2h",
     "gw": 14,
@@ -30537,7 +30547,8 @@
      572,
      598
     ]
-   }
+   },
+   "condMet": true
   },
   {
    "at": "2026-12-04T19:30:57.048Z",
@@ -30551,8 +30562,8 @@
    "target": "Yoh-Nited beat Muggles & Wizards in Draft GW14, with the weekly plan's signings (a draw is not a win)",
    "resolveGw": 14,
    "p": 0.662,
-   "outcome": null,
-   "scoredAt": null,
+   "outcome": 1,
+   "scoredAt": "2026-12-11T08:34:02.894Z",
    "resolve": {
     "type": "h2h",
     "gw": 14,
@@ -30576,7 +30587,8 @@
      572,
      598
     ]
-   }
+   },
+   "condMet": true
   },
   {
    "at": "2026-12-04T19:30:57.048Z",
@@ -33371,8 +33383,8 @@
    "resolveGw": 14,
    "p": 0.483698,
    "pRaw": 0.4839,
-   "outcome": null,
-   "scoredAt": null,
+   "outcome": 1,
+   "scoredAt": "2026-12-11T08:34:02.894Z",
    "resolve": {
     "type": "sides",
     "weeks": {
@@ -33777,8 +33789,8 @@
    "resolveGw": 14,
    "p": 0.620333,
    "pRaw": 0.6921,
-   "outcome": null,
-   "scoredAt": null,
+   "outcome": 1,
+   "scoredAt": "2026-12-11T08:34:02.894Z",
    "resolve": {
     "type": "sides",
     "weeks": {
@@ -36181,8 +36193,8 @@
    "resolveGw": 14,
    "p": 0.625288,
    "pRaw": 0.6835,
-   "outcome": null,
-   "scoredAt": null,
+   "outcome": 1,
+   "scoredAt": "2026-12-11T08:34:02.894Z",
    "resolve": {
     "type": "h2h",
     "gw": 14,
@@ -36341,8 +36353,8 @@
    "target": "Yoh-Nited beat Muggles & Wizards in Draft GW14 (a draw is not a win)",
    "resolveGw": 14,
    "p": 0.6741666666666667,
-   "outcome": null,
-   "scoredAt": null,
+   "outcome": 1,
+   "scoredAt": "2026-12-11T08:34:02.894Z",
    "resolve": {
     "type": "h2h",
     "gw": 14,
@@ -36367,8 +36379,8 @@
     "p50": 49,
     "p90": 65
    },
-   "outcome": null,
-   "scoredAt": null,
+   "outcome": 59,
+   "scoredAt": "2026-12-11T08:34:02.894Z",
    "resolve": {
     "type": "h2h-score",
     "gw": 14,
@@ -36393,8 +36405,8 @@
     "p50": 43,
     "p90": 56
    },
-   "outcome": null,
-   "scoredAt": null,
+   "outcome": 34,
+   "scoredAt": "2026-12-11T08:34:02.894Z",
    "resolve": {
     "type": "h2h-score",
     "gw": 14,
@@ -36415,8 +36427,8 @@
    "target": "Yoh-Nited beat Muggles & Wizards in Draft GW14, with the roster as it stands (a draw is not a win)",
    "resolveGw": 14,
    "p": 0.663,
-   "outcome": null,
-   "scoredAt": null,
+   "outcome": 1,
+   "scoredAt": "2026-12-11T08:34:02.894Z",
    "resolve": {
     "type": "h2h",
     "gw": 14,
@@ -36440,7 +36452,8 @@
      572,
      598
     ]
-   }
+   },
+   "condMet": true
   },
   {
    "at": "2026-12-05T00:22:42.556Z",
@@ -36454,8 +36467,8 @@
    "target": "Yoh-Nited beat Muggles & Wizards in Draft GW14, with the weekly plan's signings (a draw is not a win)",
    "resolveGw": 14,
    "p": 0.663,
-   "outcome": null,
-   "scoredAt": null,
+   "outcome": 1,
+   "scoredAt": "2026-12-11T08:34:02.894Z",
    "resolve": {
     "type": "h2h",
     "gw": 14,
@@ -36479,7 +36492,8 @@
      572,
      598
     ]
-   }
+   },
+   "condMet": true
   },
   {
    "at": "2026-12-05T00:22:42.556Z",
@@ -37877,6 +37891,3004 @@
     "p10": 43,
     "p50": 52,
     "p90": 61
+   },
+   "resolve": {
+    "type": "draft-points",
+    "gw": 38
+   }
+  },
+  {
+   "at": "2026-12-11T08:42:13.568Z",
+   "hash": "4cef94a1742d309b",
+   "made": 15,
+   "id": "cert:c-armband-15",
+   "game": "classic",
+   "kind": "certainty:armband",
+   "event": "cert:c-armband-15",
+   "cond": null,
+   "target": "Classic GW15: the plan's side with Haaland as captain outscores it with B.Fernandes (equal counts half)",
+   "resolveGw": 15,
+   "p": 0.531974,
+   "pRaw": 0.5677,
+   "outcome": null,
+   "scoredAt": null,
+   "resolve": {
+    "type": "sides",
+    "weeks": {
+     "15": {
+      "a": {
+       "xi": [
+        4,
+        112,
+        115,
+        124,
+        166,
+        411,
+        426,
+        453,
+        472,
+        504,
+        572
+       ],
+       "bench": [
+        489,
+        289,
+        272
+       ],
+       "gk": 497,
+       "c": 411,
+       "v": 426,
+       "tc": false,
+       "hits": 0
+      },
+      "b": {
+       "xi": [
+        4,
+        112,
+        115,
+        124,
+        166,
+        411,
+        426,
+        453,
+        472,
+        504,
+        572
+       ],
+       "bench": [
+        489,
+        289,
+        272
+       ],
+       "gk": 497,
+       "c": 426,
+       "v": 411,
+       "tc": false,
+       "hits": 0
+      }
+     }
+    }
+   }
+  },
+  {
+   "at": "2026-12-11T08:42:13.568Z",
+   "hash": "4cef94a1742d309b",
+   "made": 15,
+   "id": "cert:c-moves-15",
+   "game": "classic",
+   "kind": "certainty:moves",
+   "event": "cert:c-moves-15",
+   "cond": null,
+   "target": "Classic GW15: the plan's moves outscore holding the saved fifteen (after hits; equal counts half)",
+   "resolveGw": 15,
+   "p": 0.602589,
+   "pRaw": 0.678125,
+   "outcome": null,
+   "scoredAt": null,
+   "resolve": {
+    "type": "sides",
+    "weeks": {
+     "15": {
+      "a": {
+       "xi": [
+        4,
+        112,
+        115,
+        124,
+        166,
+        411,
+        426,
+        453,
+        472,
+        504,
+        572
+       ],
+       "bench": [
+        489,
+        289,
+        272
+       ],
+       "gk": 497,
+       "c": 411,
+       "v": 426,
+       "tc": false,
+       "hits": 0
+      },
+      "b": {
+       "xi": [
+        109,
+        115,
+        31,
+        334,
+        60,
+        566,
+        427,
+        127,
+        411,
+        379,
+        346
+       ],
+       "bench": [
+        40,
+        68,
+        98
+       ],
+       "gk": 496,
+       "c": 411,
+       "v": 115,
+       "tc": false,
+       "hits": 0
+      }
+     }
+    }
+   }
+  },
+  {
+   "at": "2026-12-11T08:42:13.568Z",
+   "hash": "4cef94a1742d309b",
+   "made": 15,
+   "id": "cert:c-wc-latest",
+   "game": "classic",
+   "kind": "certainty:wildcard-timing",
+   "event": "cert:c-wc-latest",
+   "cond": null,
+   "target": "Classic GW15–19: Wildcard 1 GW19, free hit held outscores the plan of record (after hits; equal counts half)",
+   "resolveGw": 19,
+   "p": 0.401387,
+   "pRaw": 0.333688,
+   "outcome": null,
+   "scoredAt": null,
+   "resolve": {
+    "type": "sides",
+    "weeks": {
+     "15": {
+      "a": {
+       "xi": [
+        31,
+        60,
+        109,
+        115,
+        127,
+        334,
+        346,
+        379,
+        411,
+        427,
+        566
+       ],
+       "bench": [
+        40,
+        68,
+        98
+       ],
+       "gk": 496,
+       "c": 411,
+       "v": 115,
+       "tc": false,
+       "hits": 0
+      },
+      "b": {
+       "xi": [
+        4,
+        112,
+        115,
+        124,
+        166,
+        411,
+        426,
+        453,
+        472,
+        504,
+        572
+       ],
+       "bench": [
+        489,
+        289,
+        272
+       ],
+       "gk": 497,
+       "c": 411,
+       "v": 426,
+       "tc": false,
+       "hits": 0
+      }
+     },
+     "16": {
+      "a": {
+       "xi": [
+        4,
+        40,
+        60,
+        68,
+        109,
+        127,
+        334,
+        346,
+        379,
+        411,
+        566
+       ],
+       "bench": [
+        31,
+        98,
+        558
+       ],
+       "gk": 496,
+       "c": 411,
+       "v": 566,
+       "tc": false,
+       "hits": 0
+      },
+      "b": {
+       "xi": [
+        40,
+        60,
+        68,
+        109,
+        115,
+        127,
+        334,
+        346,
+        379,
+        411,
+        566
+       ],
+       "bench": [
+        31,
+        98,
+        558
+       ],
+       "gk": 496,
+       "c": 411,
+       "v": 566,
+       "tc": false,
+       "hits": 0
+      }
+     },
+     "17": {
+      "a": {
+       "xi": [
+        4,
+        31,
+        40,
+        60,
+        68,
+        109,
+        334,
+        346,
+        379,
+        411,
+        566
+       ],
+       "bench": [
+        127,
+        98,
+        558
+       ],
+       "gk": 496,
+       "c": 411,
+       "v": 4,
+       "tc": false,
+       "hits": 0
+      },
+      "b": {
+       "xi": [
+        4,
+        31,
+        40,
+        60,
+        68,
+        109,
+        334,
+        346,
+        379,
+        411,
+        566
+       ],
+       "bench": [
+        127,
+        98,
+        558
+       ],
+       "gk": 496,
+       "c": 411,
+       "v": 4,
+       "tc": false,
+       "hits": 0
+      }
+     },
+     "18": {
+      "a": {
+       "xi": [
+        4,
+        31,
+        40,
+        60,
+        68,
+        109,
+        334,
+        346,
+        379,
+        411,
+        566
+       ],
+       "bench": [
+        98,
+        127,
+        558
+       ],
+       "gk": 496,
+       "c": 411,
+       "v": 4,
+       "tc": false,
+       "hits": 0
+      },
+      "b": {
+       "xi": [
+        4,
+        31,
+        40,
+        60,
+        68,
+        109,
+        334,
+        346,
+        379,
+        411,
+        566
+       ],
+       "bench": [
+        98,
+        127,
+        558
+       ],
+       "gk": 496,
+       "c": 411,
+       "v": 4,
+       "tc": false,
+       "hits": 0
+      }
+     },
+     "19": {
+      "a": {
+       "xi": [
+        4,
+        68,
+        124,
+        334,
+        362,
+        379,
+        385,
+        411,
+        472,
+        480,
+        566
+       ],
+       "bench": [
+        489,
+        289,
+        272
+       ],
+       "gk": 572,
+       "c": 4,
+       "v": 411,
+       "tc": false,
+       "hits": 0
+      },
+      "b": {
+       "xi": [
+        4,
+        68,
+        124,
+        334,
+        362,
+        379,
+        385,
+        411,
+        472,
+        480,
+        566
+       ],
+       "bench": [
+        489,
+        289,
+        272
+       ],
+       "gk": 572,
+       "c": 4,
+       "v": 411,
+       "tc": false,
+       "hits": 0
+      }
+     }
+    }
+   }
+  },
+  {
+   "at": "2026-12-11T08:42:13.568Z",
+   "hash": "4cef94a1742d309b",
+   "made": 15,
+   "id": "cert:c-wc-never",
+   "game": "classic",
+   "kind": "certainty:wildcard-timing",
+   "event": "cert:c-wc-never",
+   "cond": null,
+   "target": "Classic GW15–19: no Wildcard 1 before GW20 outscores the plan of record (after hits; equal counts half)",
+   "resolveGw": 19,
+   "p": 0.414593,
+   "pRaw": 0.3245,
+   "outcome": null,
+   "scoredAt": null,
+   "resolve": {
+    "type": "sides",
+    "weeks": {
+     "15": {
+      "a": {
+       "xi": [
+        31,
+        60,
+        109,
+        115,
+        127,
+        334,
+        346,
+        379,
+        411,
+        427,
+        566
+       ],
+       "bench": [
+        40,
+        68,
+        98
+       ],
+       "gk": 496,
+       "c": 411,
+       "v": 115,
+       "tc": false,
+       "hits": 0
+      },
+      "b": {
+       "xi": [
+        4,
+        112,
+        115,
+        124,
+        166,
+        411,
+        426,
+        453,
+        472,
+        504,
+        572
+       ],
+       "bench": [
+        489,
+        289,
+        272
+       ],
+       "gk": 497,
+       "c": 411,
+       "v": 426,
+       "tc": false,
+       "hits": 0
+      }
+     },
+     "16": {
+      "a": {
+       "xi": [
+        4,
+        40,
+        60,
+        68,
+        109,
+        127,
+        334,
+        346,
+        379,
+        411,
+        566
+       ],
+       "bench": [
+        31,
+        98,
+        558
+       ],
+       "gk": 496,
+       "c": 411,
+       "v": 566,
+       "tc": false,
+       "hits": 0
+      },
+      "b": {
+       "xi": [
+        40,
+        60,
+        68,
+        109,
+        115,
+        127,
+        334,
+        346,
+        379,
+        411,
+        566
+       ],
+       "bench": [
+        31,
+        98,
+        558
+       ],
+       "gk": 496,
+       "c": 411,
+       "v": 566,
+       "tc": false,
+       "hits": 0
+      }
+     },
+     "17": {
+      "a": {
+       "xi": [
+        4,
+        31,
+        40,
+        60,
+        68,
+        109,
+        334,
+        346,
+        379,
+        411,
+        566
+       ],
+       "bench": [
+        127,
+        98,
+        558
+       ],
+       "gk": 496,
+       "c": 411,
+       "v": 4,
+       "tc": false,
+       "hits": 0
+      },
+      "b": {
+       "xi": [
+        4,
+        31,
+        40,
+        60,
+        68,
+        109,
+        334,
+        346,
+        379,
+        411,
+        566
+       ],
+       "bench": [
+        127,
+        98,
+        558
+       ],
+       "gk": 496,
+       "c": 411,
+       "v": 4,
+       "tc": false,
+       "hits": 0
+      }
+     },
+     "18": {
+      "a": {
+       "xi": [
+        4,
+        31,
+        40,
+        60,
+        68,
+        109,
+        334,
+        346,
+        379,
+        411,
+        566
+       ],
+       "bench": [
+        98,
+        127,
+        558
+       ],
+       "gk": 496,
+       "c": 411,
+       "v": 4,
+       "tc": false,
+       "hits": 0
+      },
+      "b": {
+       "xi": [
+        4,
+        31,
+        40,
+        60,
+        68,
+        109,
+        334,
+        346,
+        379,
+        411,
+        566
+       ],
+       "bench": [
+        98,
+        127,
+        558
+       ],
+       "gk": 496,
+       "c": 411,
+       "v": 4,
+       "tc": false,
+       "hits": 0
+      }
+     },
+     "19": {
+      "a": {
+       "xi": [
+        4,
+        31,
+        40,
+        60,
+        68,
+        109,
+        334,
+        346,
+        379,
+        411,
+        566
+       ],
+       "bench": [
+        127,
+        98,
+        558
+       ],
+       "gk": 496,
+       "c": 4,
+       "v": 411,
+       "tc": false,
+       "hits": 0
+      },
+      "b": {
+       "xi": [
+        4,
+        68,
+        124,
+        334,
+        362,
+        379,
+        385,
+        411,
+        472,
+        480,
+        566
+       ],
+       "bench": [
+        489,
+        289,
+        272
+       ],
+       "gk": 572,
+       "c": 4,
+       "v": 411,
+       "tc": false,
+       "hits": 0
+      }
+     }
+    }
+   }
+  },
+  {
+   "at": "2026-12-11T08:42:13.568Z",
+   "hash": "4cef94a1742d309b",
+   "made": 15,
+   "id": "cert:c-wc-now",
+   "game": "classic",
+   "kind": "certainty:wildcard-timing",
+   "event": "cert:c-wc-now",
+   "cond": null,
+   "target": "Classic GW15–19: Wildcard 1 now, free hit held outscores the plan of record (after hits; equal counts half)",
+   "resolveGw": 19,
+   "p": 0.491839,
+   "pRaw": 0.4759,
+   "outcome": null,
+   "scoredAt": null,
+   "resolve": {
+    "type": "sides",
+    "weeks": {
+     "15": {
+      "a": {
+       "xi": [
+        4,
+        109,
+        115,
+        124,
+        183,
+        249,
+        334,
+        411,
+        472,
+        480,
+        566
+       ],
+       "bench": [
+        68,
+        79,
+        98
+       ],
+       "gk": 385,
+       "c": 411,
+       "v": 4,
+       "tc": false,
+       "hits": 0
+      },
+      "b": {
+       "xi": [
+        4,
+        112,
+        115,
+        124,
+        166,
+        411,
+        426,
+        453,
+        472,
+        504,
+        572
+       ],
+       "bench": [
+        489,
+        289,
+        272
+       ],
+       "gk": 497,
+       "c": 411,
+       "v": 426,
+       "tc": false,
+       "hits": 0
+      }
+     },
+     "16": {
+      "a": {
+       "xi": [
+        4,
+        68,
+        79,
+        115,
+        124,
+        334,
+        385,
+        411,
+        472,
+        480,
+        566
+       ],
+       "bench": [
+        249,
+        98,
+        183
+       ],
+       "gk": 109,
+       "c": 411,
+       "v": 566,
+       "tc": false,
+       "hits": 0
+      },
+      "b": {
+       "xi": [
+        40,
+        60,
+        68,
+        109,
+        115,
+        127,
+        334,
+        346,
+        379,
+        411,
+        566
+       ],
+       "bench": [
+        31,
+        98,
+        558
+       ],
+       "gk": 496,
+       "c": 411,
+       "v": 566,
+       "tc": false,
+       "hits": 0
+      }
+     },
+     "17": {
+      "a": {
+       "xi": [
+        4,
+        68,
+        109,
+        115,
+        124,
+        249,
+        334,
+        411,
+        472,
+        480,
+        566
+       ],
+       "bench": [
+        183,
+        79,
+        98
+       ],
+       "gk": 385,
+       "c": 411,
+       "v": 4,
+       "tc": false,
+       "hits": 0
+      },
+      "b": {
+       "xi": [
+        4,
+        31,
+        40,
+        60,
+        68,
+        109,
+        334,
+        346,
+        379,
+        411,
+        566
+       ],
+       "bench": [
+        127,
+        98,
+        558
+       ],
+       "gk": 496,
+       "c": 411,
+       "v": 4,
+       "tc": false,
+       "hits": 0
+      }
+     },
+     "18": {
+      "a": {
+       "xi": [
+        4,
+        68,
+        79,
+        124,
+        249,
+        334,
+        385,
+        411,
+        472,
+        480,
+        566
+       ],
+       "bench": [
+        115,
+        183,
+        98
+       ],
+       "gk": 109,
+       "c": 411,
+       "v": 4,
+       "tc": false,
+       "hits": 0
+      },
+      "b": {
+       "xi": [
+        4,
+        31,
+        40,
+        60,
+        68,
+        109,
+        334,
+        346,
+        379,
+        411,
+        566
+       ],
+       "bench": [
+        98,
+        127,
+        558
+       ],
+       "gk": 496,
+       "c": 411,
+       "v": 4,
+       "tc": false,
+       "hits": 0
+      }
+     },
+     "19": {
+      "a": {
+       "xi": [
+        4,
+        68,
+        79,
+        115,
+        124,
+        334,
+        385,
+        411,
+        472,
+        480,
+        566
+       ],
+       "bench": [
+        249,
+        98,
+        183
+       ],
+       "gk": 109,
+       "c": 4,
+       "v": 411,
+       "tc": false,
+       "hits": 0
+      },
+      "b": {
+       "xi": [
+        4,
+        68,
+        124,
+        334,
+        362,
+        379,
+        385,
+        411,
+        472,
+        480,
+        566
+       ],
+       "bench": [
+        489,
+        289,
+        272
+       ],
+       "gk": 572,
+       "c": 4,
+       "v": 411,
+       "tc": false,
+       "hits": 0
+      }
+     }
+    }
+   }
+  },
+  {
+   "at": "2026-12-11T08:42:13.568Z",
+   "hash": "4cef94a1742d309b",
+   "made": 15,
+   "id": "cert:c-wc-nowfh",
+   "game": "classic",
+   "kind": "certainty:wildcard-timing",
+   "event": "cert:c-wc-nowfh",
+   "cond": null,
+   "target": "Classic GW15–19: Wildcard 1 now outscores the plan of record (after hits; equal counts half)",
+   "resolveGw": 19,
+   "p": 0.513356,
+   "pRaw": 0.51825,
+   "outcome": null,
+   "scoredAt": null,
+   "resolve": {
+    "type": "sides",
+    "weeks": {
+     "15": {
+      "a": {
+       "xi": [
+        4,
+        109,
+        115,
+        124,
+        183,
+        249,
+        334,
+        411,
+        472,
+        480,
+        566
+       ],
+       "bench": [
+        68,
+        79,
+        98
+       ],
+       "gk": 385,
+       "c": 411,
+       "v": 4,
+       "tc": false,
+       "hits": 0
+      },
+      "b": {
+       "xi": [
+        4,
+        112,
+        115,
+        124,
+        166,
+        411,
+        426,
+        453,
+        472,
+        504,
+        572
+       ],
+       "bench": [
+        489,
+        289,
+        272
+       ],
+       "gk": 497,
+       "c": 411,
+       "v": 426,
+       "tc": false,
+       "hits": 0
+      }
+     },
+     "16": {
+      "a": {
+       "xi": [
+        4,
+        68,
+        79,
+        115,
+        124,
+        334,
+        385,
+        411,
+        472,
+        480,
+        566
+       ],
+       "bench": [
+        249,
+        98,
+        183
+       ],
+       "gk": 109,
+       "c": 411,
+       "v": 566,
+       "tc": false,
+       "hits": 0
+      },
+      "b": {
+       "xi": [
+        40,
+        60,
+        68,
+        109,
+        115,
+        127,
+        334,
+        346,
+        379,
+        411,
+        566
+       ],
+       "bench": [
+        31,
+        98,
+        558
+       ],
+       "gk": 496,
+       "c": 411,
+       "v": 566,
+       "tc": false,
+       "hits": 0
+      }
+     },
+     "17": {
+      "a": {
+       "xi": [
+        4,
+        15,
+        60,
+        109,
+        230,
+        249,
+        334,
+        379,
+        411,
+        480,
+        566
+       ],
+       "bench": [
+        183,
+        489,
+        289
+       ],
+       "gk": 572,
+       "c": 411,
+       "v": 4,
+       "tc": false,
+       "hits": 0
+      },
+      "b": {
+       "xi": [
+        4,
+        31,
+        40,
+        60,
+        68,
+        109,
+        334,
+        346,
+        379,
+        411,
+        566
+       ],
+       "bench": [
+        127,
+        98,
+        558
+       ],
+       "gk": 496,
+       "c": 411,
+       "v": 4,
+       "tc": false,
+       "hits": 0
+      }
+     },
+     "18": {
+      "a": {
+       "xi": [
+        4,
+        68,
+        79,
+        124,
+        249,
+        334,
+        385,
+        411,
+        472,
+        480,
+        566
+       ],
+       "bench": [
+        115,
+        183,
+        98
+       ],
+       "gk": 109,
+       "c": 411,
+       "v": 4,
+       "tc": false,
+       "hits": 0
+      },
+      "b": {
+       "xi": [
+        4,
+        31,
+        40,
+        60,
+        68,
+        109,
+        334,
+        346,
+        379,
+        411,
+        566
+       ],
+       "bench": [
+        98,
+        127,
+        558
+       ],
+       "gk": 496,
+       "c": 411,
+       "v": 4,
+       "tc": false,
+       "hits": 0
+      }
+     },
+     "19": {
+      "a": {
+       "xi": [
+        4,
+        68,
+        79,
+        115,
+        124,
+        334,
+        385,
+        411,
+        472,
+        480,
+        566
+       ],
+       "bench": [
+        249,
+        98,
+        183
+       ],
+       "gk": 109,
+       "c": 4,
+       "v": 411,
+       "tc": false,
+       "hits": 0
+      },
+      "b": {
+       "xi": [
+        4,
+        68,
+        124,
+        334,
+        362,
+        379,
+        385,
+        411,
+        472,
+        480,
+        566
+       ],
+       "bench": [
+        489,
+        289,
+        272
+       ],
+       "gk": 572,
+       "c": 4,
+       "v": 411,
+       "tc": false,
+       "hits": 0
+      }
+     }
+    }
+   }
+  },
+  {
+   "at": "2026-12-11T08:42:13.568Z",
+   "hash": "4cef94a1742d309b",
+   "made": 15,
+   "id": "cert:d-h2h-15",
+   "game": "draft",
+   "kind": "certainty:h2h",
+   "event": "draft-h2h-15",
+   "cond": null,
+   "target": "Yoh-Nited outscore Thabz Appeal in Draft GW15 (a draw counts half)",
+   "resolveGw": 15,
+   "p": 0.58761,
+   "pRaw": 0.6413,
+   "outcome": null,
+   "scoredAt": null,
+   "resolve": {
+    "type": "h2h",
+    "gw": 15,
+    "me": "Yoh-Nited",
+    "opp": "Thabz Appeal",
+    "ties": "half"
+   }
+  },
+  {
+   "at": "2026-12-11T08:42:13.568Z",
+   "hash": "4cef94a1742d309b",
+   "made": 15,
+   "id": "cert:d-h2h-16",
+   "game": "draft",
+   "kind": "certainty:h2h",
+   "event": "draft-h2h-16",
+   "cond": null,
+   "target": "Yoh-Nited outscore Penderentials FC in Draft GW16 (a draw counts half)",
+   "resolveGw": 16,
+   "p": 0.503009,
+   "pRaw": 0.5119,
+   "outcome": null,
+   "scoredAt": null,
+   "resolve": {
+    "type": "h2h",
+    "gw": 16,
+    "me": "Yoh-Nited",
+    "opp": "Penderentials FC",
+    "ties": "half"
+   }
+  },
+  {
+   "at": "2026-12-11T08:42:13.568Z",
+   "hash": "4cef94a1742d309b",
+   "made": 15,
+   "id": "cert:d-h2h-17",
+   "game": "draft",
+   "kind": "certainty:h2h",
+   "event": "draft-h2h-17",
+   "cond": null,
+   "target": "Yoh-Nited outscore Sizobona Phambili FC in Draft GW17 (a draw counts half)",
+   "resolveGw": 17,
+   "p": 0.521767,
+   "pRaw": 0.5347,
+   "outcome": null,
+   "scoredAt": null,
+   "resolve": {
+    "type": "h2h",
+    "gw": 17,
+    "me": "Yoh-Nited",
+    "opp": "Sizobona Phambili FC",
+    "ties": "half"
+   }
+  },
+  {
+   "at": "2026-12-11T08:42:13.568Z",
+   "hash": "4cef94a1742d309b",
+   "made": 15,
+   "id": "cert:d-h2h-18",
+   "game": "draft",
+   "kind": "certainty:h2h",
+   "event": "draft-h2h-18",
+   "cond": null,
+   "target": "Yoh-Nited outscore Unique Stars in Draft GW18 (a draw counts half)",
+   "resolveGw": 18,
+   "p": 0.601098,
+   "pRaw": 0.7133,
+   "outcome": null,
+   "scoredAt": null,
+   "resolve": {
+    "type": "h2h",
+    "gw": 18,
+    "me": "Yoh-Nited",
+    "opp": "Unique Stars",
+    "ties": "half"
+   }
+  },
+  {
+   "at": "2026-12-11T08:42:13.568Z",
+   "hash": "4cef94a1742d309b",
+   "made": 15,
+   "id": "cert:d-h2h-19",
+   "game": "draft",
+   "kind": "certainty:h2h",
+   "event": "draft-h2h-19",
+   "cond": null,
+   "target": "Yoh-Nited outscore Saka Potatoes in Draft GW19 (a draw counts half)",
+   "resolveGw": 19,
+   "p": 0.49612,
+   "pRaw": 0.48315,
+   "outcome": null,
+   "scoredAt": null,
+   "resolve": {
+    "type": "h2h",
+    "gw": 19,
+    "me": "Yoh-Nited",
+    "opp": "Saka Potatoes",
+    "ties": "half"
+   }
+  },
+  {
+   "at": "2026-12-11T08:42:13.568Z",
+   "hash": "4cef94a1742d309b",
+   "made": 15,
+   "id": "cert:d-h2h-20",
+   "game": "draft",
+   "kind": "certainty:h2h",
+   "event": "draft-h2h-20",
+   "cond": null,
+   "target": "Yoh-Nited outscore Isak at this game in Draft GW20 (a draw counts half)",
+   "resolveGw": 20,
+   "p": 0.574647,
+   "pRaw": 0.71,
+   "outcome": null,
+   "scoredAt": null,
+   "resolve": {
+    "type": "h2h",
+    "gw": 20,
+    "me": "Yoh-Nited",
+    "opp": "Isak at this game",
+    "ties": "half"
+   }
+  },
+  {
+   "at": "2026-12-11T08:42:13.568Z",
+   "hash": "4cef94a1742d309b",
+   "made": 15,
+   "id": "h2h-15",
+   "game": "draft",
+   "kind": "h2h-win",
+   "event": "draft-h2h-15",
+   "cond": null,
+   "target": "Yoh-Nited beat Thabz Appeal in Draft GW15 (a draw is not a win)",
+   "resolveGw": 15,
+   "p": 0.6273,
+   "outcome": null,
+   "scoredAt": null,
+   "resolve": {
+    "type": "h2h",
+    "gw": 15,
+    "me": "Yoh-Nited",
+    "opp": "Thabz Appeal",
+    "ties": "lose"
+   }
+  },
+  {
+   "at": "2026-12-11T08:42:13.568Z",
+   "hash": "4cef94a1742d309b",
+   "made": 15,
+   "id": "h2h-score-me-15",
+   "game": "draft",
+   "kind": "h2h-score",
+   "event": "draft-h2h-score-me-15",
+   "cond": null,
+   "target": "Yoh-Nited's points in the Draft GW15 match against Thabz Appeal",
+   "resolveGw": 15,
+   "range": {
+    "p10": 32,
+    "p50": 43,
+    "p90": 57
+   },
+   "outcome": null,
+   "scoredAt": null,
+   "resolve": {
+    "type": "h2h-score",
+    "gw": 15,
+    "me": "Yoh-Nited",
+    "opp": "Thabz Appeal",
+    "side": "me"
+   }
+  },
+  {
+   "at": "2026-12-11T08:42:13.568Z",
+   "hash": "4cef94a1742d309b",
+   "made": 15,
+   "id": "h2h-score-opp-15",
+   "game": "draft",
+   "kind": "h2h-score",
+   "event": "draft-h2h-score-opp-15",
+   "cond": null,
+   "target": "Thabz Appeal's points in the Draft GW15 match against Yoh-Nited",
+   "resolveGw": 15,
+   "range": {
+    "p10": 28,
+    "p50": 38,
+    "p90": 51
+   },
+   "outcome": null,
+   "scoredAt": null,
+   "resolve": {
+    "type": "h2h-score",
+    "gw": 15,
+    "me": "Yoh-Nited",
+    "opp": "Thabz Appeal",
+    "side": "opp"
+   }
+  },
+  {
+   "at": "2026-12-11T08:42:13.568Z",
+   "hash": "4cef94a1742d309b",
+   "made": 15,
+   "id": "assault-h2h-15-now",
+   "game": "draft",
+   "kind": "h2h-win",
+   "event": "draft-h2h-15",
+   "cond": "as-is",
+   "target": "Yoh-Nited beat Thabz Appeal in Draft GW15, with the roster as it stands (a draw is not a win)",
+   "resolveGw": 15,
+   "p": 0.605,
+   "outcome": null,
+   "scoredAt": null,
+   "resolve": {
+    "type": "h2h",
+    "gw": 15,
+    "me": "Yoh-Nited",
+    "opp": "Thabz Appeal",
+    "ties": "lose",
+    "roster": [
+     43,
+     60,
+     127,
+     166,
+     230,
+     295,
+     338,
+     427,
+     428,
+     472,
+     529,
+     553,
+     566,
+     572,
+     598
+    ]
+   }
+  },
+  {
+   "at": "2026-12-11T08:42:13.568Z",
+   "hash": "4cef94a1742d309b",
+   "made": 15,
+   "id": "assault-h2h-15-plan",
+   "game": "draft",
+   "kind": "h2h-win",
+   "event": "draft-h2h-15",
+   "cond": "plan",
+   "target": "Yoh-Nited beat Thabz Appeal in Draft GW15, with the weekly plan's signings (a draw is not a win)",
+   "resolveGw": 15,
+   "p": 0.65,
+   "outcome": null,
+   "scoredAt": null,
+   "resolve": {
+    "type": "h2h",
+    "gw": 15,
+    "me": "Yoh-Nited",
+    "opp": "Thabz Appeal",
+    "ties": "lose",
+    "roster": [
+     60,
+     127,
+     166,
+     230,
+     295,
+     338,
+     427,
+     428,
+     455,
+     472,
+     529,
+     533,
+     553,
+     566,
+     572
+    ]
+   }
+  },
+  {
+   "at": "2026-12-11T08:42:13.568Z",
+   "hash": "4cef94a1742d309b",
+   "made": 15,
+   "id": "assault-h2h-16-now",
+   "game": "draft",
+   "kind": "h2h-win",
+   "event": "draft-h2h-16",
+   "cond": "as-is",
+   "target": "Yoh-Nited beat Penderentials FC in Draft GW16, with the roster as it stands (a draw is not a win)",
+   "resolveGw": 16,
+   "p": 0.497,
+   "outcome": null,
+   "scoredAt": null,
+   "resolve": {
+    "type": "h2h",
+    "gw": 16,
+    "me": "Yoh-Nited",
+    "opp": "Penderentials FC",
+    "ties": "lose",
+    "roster": [
+     43,
+     60,
+     127,
+     166,
+     230,
+     295,
+     338,
+     427,
+     428,
+     472,
+     529,
+     553,
+     566,
+     572,
+     598
+    ]
+   }
+  },
+  {
+   "at": "2026-12-11T08:42:13.568Z",
+   "hash": "4cef94a1742d309b",
+   "made": 15,
+   "id": "assault-h2h-16-plan",
+   "game": "draft",
+   "kind": "h2h-win",
+   "event": "draft-h2h-16",
+   "cond": "plan",
+   "target": "Yoh-Nited beat Penderentials FC in Draft GW16, with the weekly plan's signings (a draw is not a win)",
+   "resolveGw": 16,
+   "p": 0.534,
+   "outcome": null,
+   "scoredAt": null,
+   "resolve": {
+    "type": "h2h",
+    "gw": 16,
+    "me": "Yoh-Nited",
+    "opp": "Penderentials FC",
+    "ties": "lose",
+    "roster": [
+     60,
+     127,
+     129,
+     166,
+     230,
+     295,
+     338,
+     427,
+     428,
+     472,
+     529,
+     533,
+     553,
+     566,
+     572
+    ]
+   }
+  },
+  {
+   "at": "2026-12-11T08:42:13.568Z",
+   "hash": "4cef94a1742d309b",
+   "made": 15,
+   "id": "assault-h2h-17-now",
+   "game": "draft",
+   "kind": "h2h-win",
+   "event": "draft-h2h-17",
+   "cond": "as-is",
+   "target": "Yoh-Nited beat Sizobona Phambili FC in Draft GW17, with the roster as it stands (a draw is not a win)",
+   "resolveGw": 17,
+   "p": 0.545,
+   "outcome": null,
+   "scoredAt": null,
+   "resolve": {
+    "type": "h2h",
+    "gw": 17,
+    "me": "Yoh-Nited",
+    "opp": "Sizobona Phambili FC",
+    "ties": "lose",
+    "roster": [
+     43,
+     60,
+     127,
+     166,
+     230,
+     295,
+     338,
+     427,
+     428,
+     472,
+     529,
+     553,
+     566,
+     572,
+     598
+    ]
+   }
+  },
+  {
+   "at": "2026-12-11T08:42:13.568Z",
+   "hash": "4cef94a1742d309b",
+   "made": 15,
+   "id": "assault-h2h-17-plan",
+   "game": "draft",
+   "kind": "h2h-win",
+   "event": "draft-h2h-17",
+   "cond": "plan",
+   "target": "Yoh-Nited beat Sizobona Phambili FC in Draft GW17, with the weekly plan's signings (a draw is not a win)",
+   "resolveGw": 17,
+   "p": 0.527,
+   "outcome": null,
+   "scoredAt": null,
+   "resolve": {
+    "type": "h2h",
+    "gw": 17,
+    "me": "Yoh-Nited",
+    "opp": "Sizobona Phambili FC",
+    "ties": "lose",
+    "roster": [
+     60,
+     94,
+     127,
+     166,
+     230,
+     295,
+     338,
+     427,
+     428,
+     472,
+     529,
+     533,
+     553,
+     566,
+     572
+    ]
+   }
+  },
+  {
+   "at": "2026-12-11T08:42:13.568Z",
+   "hash": "4cef94a1742d309b",
+   "made": 15,
+   "id": "assault-h2h-18-now",
+   "game": "draft",
+   "kind": "h2h-win",
+   "event": "draft-h2h-18",
+   "cond": "as-is",
+   "target": "Yoh-Nited beat Unique Stars in Draft GW18, with the roster as it stands (a draw is not a win)",
+   "resolveGw": 18,
+   "p": 0.707,
+   "outcome": null,
+   "scoredAt": null,
+   "resolve": {
+    "type": "h2h",
+    "gw": 18,
+    "me": "Yoh-Nited",
+    "opp": "Unique Stars",
+    "ties": "lose",
+    "roster": [
+     43,
+     60,
+     127,
+     166,
+     230,
+     295,
+     338,
+     427,
+     428,
+     472,
+     529,
+     553,
+     566,
+     572,
+     598
+    ]
+   }
+  },
+  {
+   "at": "2026-12-11T08:42:13.568Z",
+   "hash": "4cef94a1742d309b",
+   "made": 15,
+   "id": "assault-h2h-18-plan",
+   "game": "draft",
+   "kind": "h2h-win",
+   "event": "draft-h2h-18",
+   "cond": "plan",
+   "target": "Yoh-Nited beat Unique Stars in Draft GW18, with the weekly plan's signings (a draw is not a win)",
+   "resolveGw": 18,
+   "p": 0.693,
+   "outcome": null,
+   "scoredAt": null,
+   "resolve": {
+    "type": "h2h",
+    "gw": 18,
+    "me": "Yoh-Nited",
+    "opp": "Unique Stars",
+    "ties": "lose",
+    "roster": [
+     60,
+     94,
+     127,
+     166,
+     230,
+     295,
+     338,
+     427,
+     428,
+     472,
+     529,
+     533,
+     553,
+     566,
+     572
+    ]
+   }
+  },
+  {
+   "at": "2026-12-11T08:42:13.568Z",
+   "hash": "4cef94a1742d309b",
+   "made": 15,
+   "id": "dec-first-6-1314671-held-raw",
+   "game": "classic",
+   "kind": "december-first:held:raw",
+   "event": "dec-first-6-1314671",
+   "cond": null,
+   "target": "Classic: first in Forecast to Glory League's December table (GW13–18), rivals holding their fifteens, as drawn (the plan at face value)",
+   "resolveGw": 18,
+   "p": 0.754,
+   "ref": 0.1,
+   "outcome": null,
+   "scoredAt": null,
+   "resolve": {
+    "type": "classic-league-month",
+    "id": 1314671,
+    "from": 13,
+    "to": 18
+   }
+  },
+  {
+   "at": "2026-12-11T08:42:13.568Z",
+   "hash": "4cef94a1742d309b",
+   "made": 15,
+   "id": "dec-first-6-1314671-held-cal",
+   "game": "classic",
+   "kind": "december-first:held:cal",
+   "event": "dec-first-6-1314671",
+   "cond": null,
+   "target": "Classic: first in Forecast to Glory League's December table (GW13–18), rivals holding their fifteens, calibrated (spread widened, the plan's level averaged over its judgment)",
+   "resolveGw": 18,
+   "p": 0.418,
+   "ref": 0.1,
+   "outcome": null,
+   "scoredAt": null,
+   "resolve": {
+    "type": "classic-league-month",
+    "id": 1314671,
+    "from": 13,
+    "to": 18
+   }
+  },
+  {
+   "at": "2026-12-11T08:42:13.568Z",
+   "hash": "4cef94a1742d309b",
+   "made": 15,
+   "id": "dec-first-6-1314671-chips-raw",
+   "game": "classic",
+   "kind": "december-first:chips:raw",
+   "event": "dec-first-6-1314671",
+   "cond": null,
+   "target": "Classic: first in Forecast to Glory League's December table (GW13–18), rivals playing their chips and transfers, as drawn (the plan at face value)",
+   "resolveGw": 18,
+   "p": 0.473,
+   "ref": 0.1,
+   "outcome": null,
+   "scoredAt": null,
+   "resolve": {
+    "type": "classic-league-month",
+    "id": 1314671,
+    "from": 13,
+    "to": 18
+   }
+  },
+  {
+   "at": "2026-12-11T08:42:13.568Z",
+   "hash": "4cef94a1742d309b",
+   "made": 15,
+   "id": "dec-first-6-1314671-chips-cal",
+   "game": "classic",
+   "kind": "december-first:chips:cal",
+   "event": "dec-first-6-1314671",
+   "cond": null,
+   "target": "Classic: first in Forecast to Glory League's December table (GW13–18), rivals playing their chips and transfers, calibrated (spread widened, the plan's level averaged over its judgment)",
+   "resolveGw": 18,
+   "p": 0.233,
+   "ref": 0.1,
+   "outcome": null,
+   "scoredAt": null,
+   "resolve": {
+    "type": "classic-league-month",
+    "id": 1314671,
+    "from": 13,
+    "to": 18
+   }
+  },
+  {
+   "at": "2026-12-11T08:42:13.568Z",
+   "hash": "4cef94a1742d309b",
+   "made": 15,
+   "id": "dec-first-6-1683215-held-raw",
+   "game": "classic",
+   "kind": "december-first:held:raw",
+   "event": "dec-first-6-1683215",
+   "cond": null,
+   "target": "Classic: first in Nineteen45 League's December table (GW13–18), rivals holding their fifteens, as drawn (the plan at face value)",
+   "resolveGw": 18,
+   "p": 0.821,
+   "ref": 0.090909,
+   "outcome": null,
+   "scoredAt": null,
+   "resolve": {
+    "type": "classic-league-month",
+    "id": 1683215,
+    "from": 13,
+    "to": 18
+   }
+  },
+  {
+   "at": "2026-12-11T08:42:13.568Z",
+   "hash": "4cef94a1742d309b",
+   "made": 15,
+   "id": "dec-first-6-1683215-held-cal",
+   "game": "classic",
+   "kind": "december-first:held:cal",
+   "event": "dec-first-6-1683215",
+   "cond": null,
+   "target": "Classic: first in Nineteen45 League's December table (GW13–18), rivals holding their fifteens, calibrated (spread widened, the plan's level averaged over its judgment)",
+   "resolveGw": 18,
+   "p": 0.459,
+   "ref": 0.090909,
+   "outcome": null,
+   "scoredAt": null,
+   "resolve": {
+    "type": "classic-league-month",
+    "id": 1683215,
+    "from": 13,
+    "to": 18
+   }
+  },
+  {
+   "at": "2026-12-11T08:42:13.568Z",
+   "hash": "4cef94a1742d309b",
+   "made": 15,
+   "id": "dec-first-6-1683215-chips-raw",
+   "game": "classic",
+   "kind": "december-first:chips:raw",
+   "event": "dec-first-6-1683215",
+   "cond": null,
+   "target": "Classic: first in Nineteen45 League's December table (GW13–18), rivals playing their chips and transfers, as drawn (the plan at face value)",
+   "resolveGw": 18,
+   "p": 0.412,
+   "ref": 0.090909,
+   "outcome": null,
+   "scoredAt": null,
+   "resolve": {
+    "type": "classic-league-month",
+    "id": 1683215,
+    "from": 13,
+    "to": 18
+   }
+  },
+  {
+   "at": "2026-12-11T08:42:13.568Z",
+   "hash": "4cef94a1742d309b",
+   "made": 15,
+   "id": "dec-first-6-1683215-chips-cal",
+   "game": "classic",
+   "kind": "december-first:chips:cal",
+   "event": "dec-first-6-1683215",
+   "cond": null,
+   "target": "Classic: first in Nineteen45 League's December table (GW13–18), rivals playing their chips and transfers, calibrated (spread widened, the plan's level averaged over its judgment)",
+   "resolveGw": 18,
+   "p": 0.194,
+   "ref": 0.090909,
+   "outcome": null,
+   "scoredAt": null,
+   "resolve": {
+    "type": "classic-league-month",
+    "id": 1683215,
+    "from": 13,
+    "to": 18
+   }
+  },
+  {
+   "at": "2026-12-11T08:42:13.568Z",
+   "hash": "4cef94a1742d309b",
+   "made": 15,
+   "id": "dec-first-6-26474-held-raw",
+   "game": "classic",
+   "kind": "december-first:held:raw",
+   "event": "dec-first-6-26474",
+   "cond": null,
+   "target": "Classic: first in Marvelous Matchups's December table (GW13–18), rivals holding their fifteens, as drawn (the plan at face value)",
+   "resolveGw": 18,
+   "p": 0.431,
+   "ref": 0.071429,
+   "outcome": null,
+   "scoredAt": null,
+   "resolve": {
+    "type": "classic-league-month",
+    "id": 26474,
+    "from": 13,
+    "to": 18
+   }
+  },
+  {
+   "at": "2026-12-11T08:42:13.568Z",
+   "hash": "4cef94a1742d309b",
+   "made": 15,
+   "id": "dec-first-6-26474-held-cal",
+   "game": "classic",
+   "kind": "december-first:held:cal",
+   "event": "dec-first-6-26474",
+   "cond": null,
+   "target": "Classic: first in Marvelous Matchups's December table (GW13–18), rivals holding their fifteens, calibrated (spread widened, the plan's level averaged over its judgment)",
+   "resolveGw": 18,
+   "p": 0.214,
+   "ref": 0.071429,
+   "outcome": null,
+   "scoredAt": null,
+   "resolve": {
+    "type": "classic-league-month",
+    "id": 26474,
+    "from": 13,
+    "to": 18
+   }
+  },
+  {
+   "at": "2026-12-11T08:42:13.568Z",
+   "hash": "4cef94a1742d309b",
+   "made": 15,
+   "id": "dec-first-6-26474-chips-raw",
+   "game": "classic",
+   "kind": "december-first:chips:raw",
+   "event": "dec-first-6-26474",
+   "cond": null,
+   "target": "Classic: first in Marvelous Matchups's December table (GW13–18), rivals playing their chips and transfers, as drawn (the plan at face value)",
+   "resolveGw": 18,
+   "p": 0.214,
+   "ref": 0.071429,
+   "outcome": null,
+   "scoredAt": null,
+   "resolve": {
+    "type": "classic-league-month",
+    "id": 26474,
+    "from": 13,
+    "to": 18
+   }
+  },
+  {
+   "at": "2026-12-11T08:42:13.568Z",
+   "hash": "4cef94a1742d309b",
+   "made": 15,
+   "id": "dec-first-6-26474-chips-cal",
+   "game": "classic",
+   "kind": "december-first:chips:cal",
+   "event": "dec-first-6-26474",
+   "cond": null,
+   "target": "Classic: first in Marvelous Matchups's December table (GW13–18), rivals playing their chips and transfers, calibrated (spread widened, the plan's level averaged over its judgment)",
+   "resolveGw": 18,
+   "p": 0.106,
+   "ref": 0.071429,
+   "outcome": null,
+   "scoredAt": null,
+   "resolve": {
+    "type": "classic-league-month",
+    "id": 26474,
+    "from": 13,
+    "to": 18
+   }
+  },
+  {
+   "at": "2026-12-11T08:42:13.568Z",
+   "hash": "4cef94a1742d309b",
+   "made": 15,
+   "id": "dec-first-6-512557-held-raw",
+   "game": "classic",
+   "kind": "december-first:held:raw",
+   "event": "dec-first-6-512557",
+   "cond": null,
+   "target": "Classic: first in Champions League Mini League's December table (GW13–18), rivals holding their fifteens, as drawn (the plan at face value)",
+   "resolveGw": 18,
+   "p": 0.598,
+   "ref": 0.043478,
+   "outcome": null,
+   "scoredAt": null,
+   "resolve": {
+    "type": "classic-league-month",
+    "id": 512557,
+    "from": 13,
+    "to": 18
+   }
+  },
+  {
+   "at": "2026-12-11T08:42:13.568Z",
+   "hash": "4cef94a1742d309b",
+   "made": 15,
+   "id": "dec-first-6-512557-held-cal",
+   "game": "classic",
+   "kind": "december-first:held:cal",
+   "event": "dec-first-6-512557",
+   "cond": null,
+   "target": "Classic: first in Champions League Mini League's December table (GW13–18), rivals holding their fifteens, calibrated (spread widened, the plan's level averaged over its judgment)",
+   "resolveGw": 18,
+   "p": 0.267,
+   "ref": 0.043478,
+   "outcome": null,
+   "scoredAt": null,
+   "resolve": {
+    "type": "classic-league-month",
+    "id": 512557,
+    "from": 13,
+    "to": 18
+   }
+  },
+  {
+   "at": "2026-12-11T08:42:13.568Z",
+   "hash": "4cef94a1742d309b",
+   "made": 15,
+   "id": "dec-first-6-512557-chips-raw",
+   "game": "classic",
+   "kind": "december-first:chips:raw",
+   "event": "dec-first-6-512557",
+   "cond": null,
+   "target": "Classic: first in Champions League Mini League's December table (GW13–18), rivals playing their chips and transfers, as drawn (the plan at face value)",
+   "resolveGw": 18,
+   "p": 0.185,
+   "ref": 0.043478,
+   "outcome": null,
+   "scoredAt": null,
+   "resolve": {
+    "type": "classic-league-month",
+    "id": 512557,
+    "from": 13,
+    "to": 18
+   }
+  },
+  {
+   "at": "2026-12-11T08:42:13.568Z",
+   "hash": "4cef94a1742d309b",
+   "made": 15,
+   "id": "dec-first-6-512557-chips-cal",
+   "game": "classic",
+   "kind": "december-first:chips:cal",
+   "event": "dec-first-6-512557",
+   "cond": null,
+   "target": "Classic: first in Champions League Mini League's December table (GW13–18), rivals playing their chips and transfers, calibrated (spread widened, the plan's level averaged over its judgment)",
+   "resolveGw": 18,
+   "p": 0.089,
+   "ref": 0.043478,
+   "outcome": null,
+   "scoredAt": null,
+   "resolve": {
+    "type": "classic-league-month",
+    "id": 512557,
+    "from": 13,
+    "to": 18
+   }
+  },
+  {
+   "at": "2026-12-11T08:42:13.568Z",
+   "hash": "4cef94a1742d309b",
+   "made": 15,
+   "id": "dec-first-6-989793-held-raw",
+   "game": "classic",
+   "kind": "december-first:held:raw",
+   "event": "dec-first-6-989793",
+   "cond": null,
+   "target": "Classic: first in Gentlemen's Sport Bar's December table (GW13–18), rivals holding their fifteens, as drawn (the plan at face value)",
+   "resolveGw": 18,
+   "p": 0.724,
+   "ref": 0.04,
+   "outcome": null,
+   "scoredAt": null,
+   "resolve": {
+    "type": "classic-league-month",
+    "id": 989793,
+    "from": 13,
+    "to": 18
+   }
+  },
+  {
+   "at": "2026-12-11T08:42:13.568Z",
+   "hash": "4cef94a1742d309b",
+   "made": 15,
+   "id": "dec-first-6-989793-held-cal",
+   "game": "classic",
+   "kind": "december-first:held:cal",
+   "event": "dec-first-6-989793",
+   "cond": null,
+   "target": "Classic: first in Gentlemen's Sport Bar's December table (GW13–18), rivals holding their fifteens, calibrated (spread widened, the plan's level averaged over its judgment)",
+   "resolveGw": 18,
+   "p": 0.39,
+   "ref": 0.04,
+   "outcome": null,
+   "scoredAt": null,
+   "resolve": {
+    "type": "classic-league-month",
+    "id": 989793,
+    "from": 13,
+    "to": 18
+   }
+  },
+  {
+   "at": "2026-12-11T08:42:13.568Z",
+   "hash": "4cef94a1742d309b",
+   "made": 15,
+   "id": "dec-first-6-989793-chips-raw",
+   "game": "classic",
+   "kind": "december-first:chips:raw",
+   "event": "dec-first-6-989793",
+   "cond": null,
+   "target": "Classic: first in Gentlemen's Sport Bar's December table (GW13–18), rivals playing their chips and transfers, as drawn (the plan at face value)",
+   "resolveGw": 18,
+   "p": 0.23,
+   "ref": 0.04,
+   "outcome": null,
+   "scoredAt": null,
+   "resolve": {
+    "type": "classic-league-month",
+    "id": 989793,
+    "from": 13,
+    "to": 18
+   }
+  },
+  {
+   "at": "2026-12-11T08:42:13.568Z",
+   "hash": "4cef94a1742d309b",
+   "made": 15,
+   "id": "dec-first-6-989793-chips-cal",
+   "game": "classic",
+   "kind": "december-first:chips:cal",
+   "event": "dec-first-6-989793",
+   "cond": null,
+   "target": "Classic: first in Gentlemen's Sport Bar's December table (GW13–18), rivals playing their chips and transfers, calibrated (spread widened, the plan's level averaged over its judgment)",
+   "resolveGw": 18,
+   "p": 0.117,
+   "ref": 0.04,
+   "outcome": null,
+   "scoredAt": null,
+   "resolve": {
+    "type": "classic-league-month",
+    "id": 989793,
+    "from": 13,
+    "to": 18
+   }
+  },
+  {
+   "at": "2026-12-11T08:42:13.568Z",
+   "hash": "4cef94a1742d309b",
+   "made": 15,
+   "id": "dec-first-6-512550-held-raw",
+   "game": "classic",
+   "kind": "december-first:held:raw",
+   "event": "dec-first-6-512550",
+   "cond": null,
+   "target": "Classic: first in Champions League!! 2026/27's December table (GW13–18), rivals holding their fifteens, as drawn (the plan at face value)",
+   "resolveGw": 18,
+   "p": 0.528,
+   "ref": 0.035714,
+   "outcome": null,
+   "scoredAt": null,
+   "resolve": {
+    "type": "classic-league-month",
+    "id": 512550,
+    "from": 13,
+    "to": 18
+   }
+  },
+  {
+   "at": "2026-12-11T08:42:13.568Z",
+   "hash": "4cef94a1742d309b",
+   "made": 15,
+   "id": "dec-first-6-512550-held-cal",
+   "game": "classic",
+   "kind": "december-first:held:cal",
+   "event": "dec-first-6-512550",
+   "cond": null,
+   "target": "Classic: first in Champions League!! 2026/27's December table (GW13–18), rivals holding their fifteens, calibrated (spread widened, the plan's level averaged over its judgment)",
+   "resolveGw": 18,
+   "p": 0.227,
+   "ref": 0.035714,
+   "outcome": null,
+   "scoredAt": null,
+   "resolve": {
+    "type": "classic-league-month",
+    "id": 512550,
+    "from": 13,
+    "to": 18
+   }
+  },
+  {
+   "at": "2026-12-11T08:42:13.568Z",
+   "hash": "4cef94a1742d309b",
+   "made": 15,
+   "id": "dec-first-6-512550-chips-raw",
+   "game": "classic",
+   "kind": "december-first:chips:raw",
+   "event": "dec-first-6-512550",
+   "cond": null,
+   "target": "Classic: first in Champions League!! 2026/27's December table (GW13–18), rivals playing their chips and transfers, as drawn (the plan at face value)",
+   "resolveGw": 18,
+   "p": 0.16,
+   "ref": 0.035714,
+   "outcome": null,
+   "scoredAt": null,
+   "resolve": {
+    "type": "classic-league-month",
+    "id": 512550,
+    "from": 13,
+    "to": 18
+   }
+  },
+  {
+   "at": "2026-12-11T08:42:13.568Z",
+   "hash": "4cef94a1742d309b",
+   "made": 15,
+   "id": "dec-first-6-512550-chips-cal",
+   "game": "classic",
+   "kind": "december-first:chips:cal",
+   "event": "dec-first-6-512550",
+   "cond": null,
+   "target": "Classic: first in Champions League!! 2026/27's December table (GW13–18), rivals playing their chips and transfers, calibrated (spread widened, the plan's level averaged over its judgment)",
+   "resolveGw": 18,
+   "p": 0.079,
+   "ref": 0.035714,
+   "outcome": null,
+   "scoredAt": null,
+   "resolve": {
+    "type": "classic-league-month",
+    "id": 512550,
+    "from": 13,
+    "to": 18
+   }
+  },
+  {
+   "at": "2026-12-11T08:42:13.568Z",
+   "hash": "4cef94a1742d309b",
+   "made": 15,
+   "id": "land-15-279",
+   "game": "draft",
+   "kind": "waiver-land",
+   "event": "land-15-279",
+   "cond": null,
+   "target": "Draft: the claim for player 279 (dropping 598, line 3 of the sheet) lands at the GW15 waiver run",
+   "resolveGw": 15,
+   "p": 0.2415,
+   "ref": 0.75,
+   "outcome": null,
+   "scoredAt": null,
+   "resolve": {
+    "type": "land",
+    "gw": 15,
+    "add": 279,
+    "drop": 598,
+    "order": 3,
+    "sheet": [
+     [
+      533,
+      598
+     ],
+     [
+      455,
+      43
+     ],
+     [
+      279,
+      598
+     ]
+    ],
+    "me": "Yoh-Nited"
+   }
+  },
+  {
+   "at": "2026-12-11T08:42:13.568Z",
+   "hash": "4cef94a1742d309b",
+   "made": 15,
+   "id": "land-15-455",
+   "game": "draft",
+   "kind": "waiver-land",
+   "event": "land-15-455",
+   "cond": null,
+   "target": "Draft: the claim for player 455 (dropping 43, line 2 of the sheet) lands at the GW15 waiver run",
+   "resolveGw": 15,
+   "p": 1,
+   "ref": 0.75,
+   "outcome": null,
+   "scoredAt": null,
+   "resolve": {
+    "type": "land",
+    "gw": 15,
+    "add": 455,
+    "drop": 43,
+    "order": 2,
+    "sheet": [
+     [
+      533,
+      598
+     ],
+     [
+      455,
+      43
+     ],
+     [
+      279,
+      598
+     ]
+    ],
+    "me": "Yoh-Nited"
+   }
+  },
+  {
+   "at": "2026-12-11T08:42:13.568Z",
+   "hash": "4cef94a1742d309b",
+   "made": 15,
+   "id": "land-15-533",
+   "game": "draft",
+   "kind": "waiver-land",
+   "event": "land-15-533",
+   "cond": null,
+   "target": "Draft: the claim for player 533 (dropping 598, line 1 of the sheet) lands at the GW15 waiver run",
+   "resolveGw": 15,
+   "p": 0.7585,
+   "ref": 0.75,
+   "outcome": null,
+   "scoredAt": null,
+   "resolve": {
+    "type": "land",
+    "gw": 15,
+    "add": 533,
+    "drop": 598,
+    "order": 1,
+    "sheet": [
+     [
+      533,
+      598
+     ],
+     [
+      455,
+      43
+     ],
+     [
+      279,
+      598
+     ]
+    ],
+    "me": "Yoh-Nited"
+   }
+  },
+  {
+   "at": "2026-12-11T08:42:13.568Z",
+   "hash": "4cef94a1742d309b",
+   "made": 15,
+   "event": "fc-c-league-forecast-to-glory-league-19",
+   "cond": null,
+   "outcome": null,
+   "scoredAt": null,
+   "id": "fc-c-league-forecast-to-glory-league-19",
+   "game": "classic",
+   "kind": "forecast:league-place",
+   "target": "Classic: place in Forecast to Glory League after GW19",
+   "resolveGw": 19,
+   "range": {
+    "p10": 4,
+    "p50": 6,
+    "p90": 8
+   },
+   "resolve": {
+    "type": "classic-league",
+    "id": 1314671,
+    "name": "Forecast to Glory League",
+    "gw": 19
+   }
+  },
+  {
+   "at": "2026-12-11T08:42:13.568Z",
+   "hash": "4cef94a1742d309b",
+   "made": 15,
+   "event": "fc-c-league-forecast-to-glory-league-38",
+   "cond": null,
+   "outcome": null,
+   "scoredAt": null,
+   "id": "fc-c-league-forecast-to-glory-league-38",
+   "game": "classic",
+   "kind": "forecast:league-place",
+   "target": "Classic: place in Forecast to Glory League after GW38",
+   "resolveGw": 38,
+   "range": {
+    "p10": 2,
+    "p50": 4,
+    "p90": 8
+   },
+   "resolve": {
+    "type": "classic-league",
+    "id": 1314671,
+    "name": "Forecast to Glory League",
+    "gw": 38
+   }
+  },
+  {
+   "at": "2026-12-11T08:42:13.568Z",
+   "hash": "4cef94a1742d309b",
+   "made": 15,
+   "event": "fc-c-league-nineteen45-league-19",
+   "cond": null,
+   "outcome": null,
+   "scoredAt": null,
+   "id": "fc-c-league-nineteen45-league-19",
+   "game": "classic",
+   "kind": "forecast:league-place",
+   "target": "Classic: place in Nineteen45 League after GW19",
+   "resolveGw": 19,
+   "range": {
+    "p10": 3,
+    "p50": 5,
+    "p90": 7
+   },
+   "resolve": {
+    "type": "classic-league",
+    "id": 1683215,
+    "name": "Nineteen45 League",
+    "gw": 19
+   }
+  },
+  {
+   "at": "2026-12-11T08:42:13.568Z",
+   "hash": "4cef94a1742d309b",
+   "made": 15,
+   "event": "fc-c-league-nineteen45-league-38",
+   "cond": null,
+   "outcome": null,
+   "scoredAt": null,
+   "id": "fc-c-league-nineteen45-league-38",
+   "game": "classic",
+   "kind": "forecast:league-place",
+   "target": "Classic: place in Nineteen45 League after GW38",
+   "resolveGw": 38,
+   "range": {
+    "p10": 1,
+    "p50": 3,
+    "p90": 6
+   },
+   "resolve": {
+    "type": "classic-league",
+    "id": 1683215,
+    "name": "Nineteen45 League",
+    "gw": 38
+   }
+  },
+  {
+   "at": "2026-12-11T08:42:13.568Z",
+   "hash": "4cef94a1742d309b",
+   "made": 15,
+   "event": "fc-c-league-marvelous-matchups-19",
+   "cond": null,
+   "outcome": null,
+   "scoredAt": null,
+   "id": "fc-c-league-marvelous-matchups-19",
+   "game": "classic",
+   "kind": "forecast:league-place",
+   "target": "Classic: place in Marvelous Matchups after GW19",
+   "resolveGw": 19,
+   "range": {
+    "p10": 1,
+    "p50": 3,
+    "p90": 9
+   },
+   "resolve": {
+    "type": "classic-league",
+    "id": 26474,
+    "name": "Marvelous Matchups",
+    "gw": 19
+   }
+  },
+  {
+   "at": "2026-12-11T08:42:13.568Z",
+   "hash": "4cef94a1742d309b",
+   "made": 15,
+   "event": "fc-c-league-marvelous-matchups-38",
+   "cond": null,
+   "outcome": null,
+   "scoredAt": null,
+   "id": "fc-c-league-marvelous-matchups-38",
+   "game": "classic",
+   "kind": "forecast:league-place",
+   "target": "Classic: place in Marvelous Matchups after GW38",
+   "resolveGw": 38,
+   "range": {
+    "p10": 1,
+    "p50": 3,
+    "p90": 10
+   },
+   "resolve": {
+    "type": "classic-league",
+    "id": 26474,
+    "name": "Marvelous Matchups",
+    "gw": 38
+   }
+  },
+  {
+   "at": "2026-12-11T08:42:13.568Z",
+   "hash": "4cef94a1742d309b",
+   "made": 15,
+   "event": "fc-c-league-champions-league-mini-league-19",
+   "cond": null,
+   "outcome": null,
+   "scoredAt": null,
+   "id": "fc-c-league-champions-league-mini-league-19",
+   "game": "classic",
+   "kind": "forecast:league-place",
+   "target": "Classic: place in Champions League Mini League after GW19",
+   "resolveGw": 19,
+   "range": {
+    "p10": 1,
+    "p50": 5,
+    "p90": 14
+   },
+   "resolve": {
+    "type": "classic-league",
+    "id": 512557,
+    "name": "Champions League Mini League",
+    "gw": 19
+   }
+  },
+  {
+   "at": "2026-12-11T08:42:13.568Z",
+   "hash": "4cef94a1742d309b",
+   "made": 15,
+   "event": "fc-c-league-champions-league-mini-league-38",
+   "cond": null,
+   "outcome": null,
+   "scoredAt": null,
+   "id": "fc-c-league-champions-league-mini-league-38",
+   "game": "classic",
+   "kind": "forecast:league-place",
+   "target": "Classic: place in Champions League Mini League after GW38",
+   "resolveGw": 38,
+   "range": {
+    "p10": 1,
+    "p50": 6,
+    "p90": 17
+   },
+   "resolve": {
+    "type": "classic-league",
+    "id": 512557,
+    "name": "Champions League Mini League",
+    "gw": 38
+   }
+  },
+  {
+   "at": "2026-12-11T08:42:13.568Z",
+   "hash": "4cef94a1742d309b",
+   "made": 15,
+   "event": "fc-c-league-gentlemen-s-sport-bar-19",
+   "cond": null,
+   "outcome": null,
+   "scoredAt": null,
+   "id": "fc-c-league-gentlemen-s-sport-bar-19",
+   "game": "classic",
+   "kind": "forecast:league-place",
+   "target": "Classic: place in Gentlemen's Sport Bar after GW19",
+   "resolveGw": 19,
+   "range": {
+    "p10": 5,
+    "p50": 9,
+    "p90": 13
+   },
+   "resolve": {
+    "type": "classic-league",
+    "id": 989793,
+    "name": "Gentlemen's Sport Bar",
+    "gw": 19
+   }
+  },
+  {
+   "at": "2026-12-11T08:42:13.568Z",
+   "hash": "4cef94a1742d309b",
+   "made": 15,
+   "event": "fc-c-league-gentlemen-s-sport-bar-38",
+   "cond": null,
+   "outcome": null,
+   "scoredAt": null,
+   "id": "fc-c-league-gentlemen-s-sport-bar-38",
+   "game": "classic",
+   "kind": "forecast:league-place",
+   "target": "Classic: place in Gentlemen's Sport Bar after GW38",
+   "resolveGw": 38,
+   "range": {
+    "p10": 2,
+    "p50": 5,
+    "p90": 12
+   },
+   "resolve": {
+    "type": "classic-league",
+    "id": 989793,
+    "name": "Gentlemen's Sport Bar",
+    "gw": 38
+   }
+  },
+  {
+   "at": "2026-12-11T08:42:13.568Z",
+   "hash": "4cef94a1742d309b",
+   "made": 15,
+   "event": "fc-c-league-champions-league-2026-27-19",
+   "cond": null,
+   "outcome": null,
+   "scoredAt": null,
+   "id": "fc-c-league-champions-league-2026-27-19",
+   "game": "classic",
+   "kind": "forecast:league-place",
+   "target": "Classic: place in Champions League!! 2026/27 after GW19",
+   "resolveGw": 19,
+   "range": {
+    "p10": 17,
+    "p50": 22,
+    "p90": 26
+   },
+   "resolve": {
+    "type": "classic-league",
+    "id": 512550,
+    "name": "Champions League!! 2026/27",
+    "gw": 19
+   }
+  },
+  {
+   "at": "2026-12-11T08:42:13.568Z",
+   "hash": "4cef94a1742d309b",
+   "made": 15,
+   "event": "fc-c-league-champions-league-2026-27-38",
+   "cond": null,
+   "outcome": null,
+   "scoredAt": null,
+   "id": "fc-c-league-champions-league-2026-27-38",
+   "game": "classic",
+   "kind": "forecast:league-place",
+   "target": "Classic: place in Champions League!! 2026/27 after GW38",
+   "resolveGw": 38,
+   "range": {
+    "p10": 5,
+    "p50": 15,
+    "p90": 24
+   },
+   "resolve": {
+    "type": "classic-league",
+    "id": 512550,
+    "name": "Champions League!! 2026/27",
+    "gw": 38
+   }
+  },
+  {
+   "at": "2026-12-11T08:42:13.568Z",
+   "hash": "4cef94a1742d309b",
+   "made": 15,
+   "event": "fc-c-rank-19",
+   "cond": null,
+   "outcome": null,
+   "scoredAt": null,
+   "id": "fc-c-rank-19",
+   "game": "classic",
+   "kind": "forecast:overall-rank",
+   "target": "Classic: overall rank after GW19",
+   "resolveGw": 19,
+   "range": {
+    "p10": 2220000,
+    "p50": 3600000,
+    "p90": 5120000
+   },
+   "resolve": {
+    "type": "classic-rank",
+    "gw": 19
+   }
+  },
+  {
+   "at": "2026-12-11T08:42:13.568Z",
+   "hash": "4cef94a1742d309b",
+   "made": 15,
+   "event": "fc-c-rank-38",
+   "cond": null,
+   "outcome": null,
+   "scoredAt": null,
+   "id": "fc-c-rank-38",
+   "game": "classic",
+   "kind": "forecast:overall-rank",
+   "target": "Classic: overall rank after GW38",
+   "resolveGw": 38,
+   "range": {
+    "p10": 364000,
+    "p50": 1840000,
+    "p90": 4520000
+   },
+   "resolve": {
+    "type": "classic-rank",
+    "gw": 38
+   }
+  },
+  {
+   "at": "2026-12-11T08:42:13.568Z",
+   "hash": "4cef94a1742d309b",
+   "made": 15,
+   "event": "fc-c-points-19",
+   "cond": null,
+   "outcome": null,
+   "scoredAt": null,
+   "id": "fc-c-points-19",
+   "game": "classic",
+   "kind": "forecast:points",
+   "target": "Classic: total points after GW19",
+   "resolveGw": 19,
+   "range": {
+    "p10": 981,
+    "p50": 1029,
+    "p90": 1077
+   },
+   "resolve": {
+    "type": "classic-points",
+    "gw": 19
+   }
+  },
+  {
+   "at": "2026-12-11T08:42:13.568Z",
+   "hash": "4cef94a1742d309b",
+   "made": 15,
+   "event": "fc-c-points-38",
+   "cond": null,
+   "outcome": null,
+   "scoredAt": null,
+   "id": "fc-c-points-38",
+   "game": "classic",
+   "kind": "forecast:points",
+   "target": "Classic: total points after GW38",
+   "resolveGw": 38,
+   "range": {
+    "p10": 1940,
+    "p50": 2104,
+    "p90": 2265
+   },
+   "resolve": {
+    "type": "classic-points",
+    "gw": 38
+   }
+  },
+  {
+   "at": "2026-12-11T08:42:13.568Z",
+   "hash": "4cef94a1742d309b",
+   "made": 15,
+   "event": "fc-d-place-19",
+   "cond": null,
+   "outcome": null,
+   "scoredAt": null,
+   "id": "fc-d-place-19",
+   "game": "draft",
+   "kind": "forecast:league-place",
+   "target": "Draft: league place after GW19",
+   "resolveGw": 19,
+   "range": {
+    "p10": 4,
+    "p50": 5,
+    "p90": 7
+   },
+   "resolve": {
+    "type": "draft-place",
+    "gw": 19
+   }
+  },
+  {
+   "at": "2026-12-11T08:42:13.568Z",
+   "hash": "4cef94a1742d309b",
+   "made": 15,
+   "event": "fc-d-place-38",
+   "cond": null,
+   "outcome": null,
+   "scoredAt": null,
+   "id": "fc-d-place-38",
+   "game": "draft",
+   "kind": "forecast:league-place",
+   "target": "Draft: league place after GW38",
+   "resolveGw": 38,
+   "range": {
+    "p10": 3,
+    "p50": 5,
+    "p90": 7
+   },
+   "resolve": {
+    "type": "draft-place",
+    "gw": 38
+   }
+  },
+  {
+   "at": "2026-12-11T08:42:13.568Z",
+   "hash": "4cef94a1742d309b",
+   "made": 15,
+   "event": "fc-d-top3-19",
+   "cond": null,
+   "outcome": null,
+   "scoredAt": null,
+   "id": "fc-d-top3-19",
+   "game": "draft",
+   "kind": "forecast:top3",
+   "target": "Draft: in the top three after GW19",
+   "resolveGw": 19,
+   "p": 0.04,
+   "resolve": {
+    "type": "draft-place-at-most",
+    "gw": 19,
+    "n": 3
+   }
+  },
+  {
+   "at": "2026-12-11T08:42:13.568Z",
+   "hash": "4cef94a1742d309b",
+   "made": 15,
+   "event": "fc-d-top3-38",
+   "cond": null,
+   "outcome": null,
+   "scoredAt": null,
+   "id": "fc-d-top3-38",
+   "game": "draft",
+   "kind": "forecast:top3",
+   "target": "Draft: in the top three after GW38",
+   "resolveGw": 38,
+   "p": 0.2,
+   "resolve": {
+    "type": "draft-place-at-most",
+    "gw": 38,
+    "n": 3
+   }
+  },
+  {
+   "at": "2026-12-11T08:42:13.568Z",
+   "hash": "4cef94a1742d309b",
+   "made": 15,
+   "event": "fc-d-last-19",
+   "cond": null,
+   "outcome": null,
+   "scoredAt": null,
+   "id": "fc-d-last-19",
+   "game": "draft",
+   "kind": "forecast:last",
+   "target": "Draft: last after GW19",
+   "resolveGw": 19,
+   "p": 0.021,
+   "resolve": {
+    "type": "draft-place-last",
+    "gw": 19
+   }
+  },
+  {
+   "at": "2026-12-11T08:42:13.568Z",
+   "hash": "4cef94a1742d309b",
+   "made": 15,
+   "event": "fc-d-last-38",
+   "cond": null,
+   "outcome": null,
+   "scoredAt": null,
+   "id": "fc-d-last-38",
+   "game": "draft",
+   "kind": "forecast:last",
+   "target": "Draft: last after GW38",
+   "resolveGw": 38,
+   "p": 0.085,
+   "resolve": {
+    "type": "draft-place-last",
+    "gw": 38
+   }
+  },
+  {
+   "at": "2026-12-11T08:42:13.568Z",
+   "hash": "4cef94a1742d309b",
+   "made": 15,
+   "event": "fc-d-points-19",
+   "cond": null,
+   "outcome": null,
+   "scoredAt": null,
+   "id": "fc-d-points-19",
+   "game": "draft",
+   "kind": "forecast:league-points",
+   "target": "Draft: head-to-head league points after GW19",
+   "resolveGw": 19,
+   "range": {
+    "p10": 20,
+    "p50": 25,
+    "p90": 28
+   },
+   "resolve": {
+    "type": "draft-points",
+    "gw": 19
+   }
+  },
+  {
+   "at": "2026-12-11T08:42:13.568Z",
+   "hash": "4cef94a1742d309b",
+   "made": 15,
+   "event": "fc-d-points-38",
+   "cond": null,
+   "outcome": null,
+   "scoredAt": null,
+   "id": "fc-d-points-38",
+   "game": "draft",
+   "kind": "forecast:league-points",
+   "target": "Draft: head-to-head league points after GW38",
+   "resolveGw": 38,
+   "range": {
+    "p10": 44,
+    "p50": 53,
+    "p90": 64
    },
    "resolve": {
     "type": "draft-points",

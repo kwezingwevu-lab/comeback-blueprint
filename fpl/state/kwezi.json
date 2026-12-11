@@ -1,39 +1,43 @@
 {
   "version": 110,
-  "exported_at": "2026-12-04T14:53:12Z",
+  "exported_at": "2026-12-11T08:33:55Z",
   "entry": 3546875,
   "squad": [
     {
-      "id": 496,
+      "id": 109,
       "purchase": 45
     },
     {
-      "id": 115,
-      "purchase": 51
+      "id": 334,
+      "purchase": 53
     },
     {
-      "id": 566,
-      "purchase": 51
+      "id": 31,
+      "purchase": 49
     },
     {
       "id": 60,
       "purchase": 57
     },
     {
-      "id": 127,
-      "purchase": 50
+      "id": 566,
+      "purchase": 51
+    },
+    {
+      "id": 115,
+      "purchase": 51
     },
     {
       "id": 427,
       "purchase": 79
     },
     {
-      "id": 40,
-      "purchase": 75
-    },
-    {
       "id": 68,
       "purchase": 69
+    },
+    {
+      "id": 346,
+      "purchase": 60
     },
     {
       "id": 411,
@@ -44,30 +48,26 @@
       "purchase": 95
     },
     {
-      "id": 346,
-      "purchase": 60
-    },
-    {
-      "id": 109,
+      "id": 496,
       "purchase": 45
     },
     {
-      "id": 31,
-      "purchase": 49
+      "id": 40,
+      "purchase": 75
+    },
+    {
+      "id": 127,
+      "purchase": 50
     },
     {
       "id": 98,
       "purchase": 50
-    },
-    {
-      "id": 259,
-      "purchase": 40
     }
   ],
-  "bank": 15,
+  "bank": 0,
   "ft": 1,
-  "value": 1001,
-  "confirmed_gw": 13,
+  "value": 1003,
+  "confirmed_gw": 14,
   "leagues": [
     1314671,
     1683215,

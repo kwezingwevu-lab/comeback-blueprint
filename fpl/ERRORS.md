@@ -2993,3 +2993,17 @@ REVIEW (two checkers on the built commit, 5 Dec; every finding taken but one min
 - The Draft panel carried Classic limits (armband, month and season views, the solver's plan); each game has its own now (SOL10). The count said "none" in the build that took tie-breaks; this week's are said apart (SOL11). Plain durations ("about 3 minutes"), the not-level line names the other option, a flag is spelled out in one bracket ("doubtful, 75% to play"), "expected points" for "xP", and the landing line reads "Solio Analytics tie-breaks:" so it cannot be taken for the "Second opinion" reveal (SOL12).
 - The committed bundle was built through a symlinked node_modules, so its module paths differed from a normal checkout's; rebuilt from a real install (paths back to node_modules/…).
 - Accepted, not changed: Plan's first paint rose from 426 to 430 words (the closed section's header) and Draft's stays at 231 only because the reveal label "Each horizon alone: best and its cost" became "Each horizon alone". The table under it heads its columns "Best" and "Its cost", which carry the meaning; both tabs are under 500.
+
+### E-237 · v110 · closed · the GW15 refresh stopped at the legality stage: two E-211 mutations had nothing to bite on once the Bench Boost was played (version 47)
+WHAT: `qa/plan_legality.cjs` went red (81/83) on the first plan solved after the manager played the Bench Boost in GW14, so the chain exited at LEGAL with a sound plan in hand.
+CAUSE:
+- E-211's rule answered "not due here" whenever the Bench Boost was not in hand, yet its two mutations (a pair proven only to 5%; a pair better than the plan) still ran whenever the free-hit block carried rows. With the chip played the block still carries the free hit's own rows (one per open week, on the plan of record), so both mutations were asserted against a rule that could not fail: red for the wrong reason.
+- The state had never been run: every plan since 30 Nov held the Bench Boost. The same class as E-234's reference-replay mutation with no target.
+FIX:
+- The rule is restated, not skipped. With the Bench Boost played and no week fixed, the free hit's own grid is the evidence: every open week has a row built on the plan of record, each row and its base proven under 1%, no row pins the Bench Boost to a week, and the plan of record's total is the best of them. The joint-search half (every pinned pair present) stays as it was while the chip is in hand.
+- A mutation is asserted only where the rule applies; where it does not (a fixed week, the Triple Captain in hand) it is named as skipped, never printed red or green.
+- Three new mutations for the new state: a grid missing one open week, a row pinning the Bench Boost after it is played, and no grid at all with a week open. The two older ones bite again.
+- The chain was resumed from LEGAL with the same commands in the same order (nothing before it is touched by a test file), and ended CHAINDONE.
+RULE: a rule that depends on a chip in hand is restated for the state after the chip is played, on the day the state can first occur, with mutations that bite there. A mutation is never asserted against a predicate that cannot fail.
+TEST: plan_legality on this plan 86/86 (E-211 and its two mutations, three E-237 mutations); on the 5 Dec plan with the Bench Boost in hand 98/98, unchanged; on the reference replay 79/79 with one named skip.
+OPEN: the state with a fixed week and the Bench Boost played is still "not due" (never yet solved, so its invariant is not known); the first such plan must restate it the same way.
