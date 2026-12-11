@@ -242,15 +242,18 @@ function build(opts) {
     const bench = Array.isArray(w.bench) ? w.bench : []; if (!bench.every(known)) return null;
     const gk2 = known(w.gk2) ? w.gk2 : null, hits = fin(w.hits) ? w.hits : 0;
     let cap = w.cap, vice = w.vice;
+    // N6: a fixed week is never touched. The tie-break lineup is looked up only for a week the manager did not fix, whatever
+    // block the stage is handed (the chain folds it for the same plan in the same run; a block made for another plan with
+    // the same data hash would otherwise re-judge his week, 11 Dec 2026)
+    const TL = plan0 && !fixedWk(w.gw) ? tbLine(w) : null;
     if (w.chip === "bboost") {
       const all = w.xi.concat(bench, gk2 !== null ? [gk2] : []);
       if (!fixedWk(w.gw)) { const b = E.bestXI(all.map((i) => P[i]), w.gw), eleven = b && b.xi.length === 11 ? b.xi.map((p) => p.id) : w.xi; const a = c1Arm(eleven, w.gw, E); cap = a.cap; vice = a.vice; }
-      { const TL = plan0 ? tbLine(w) : null; if (TL && known(TL.cap)) { cap = TL.cap; vice = TL.vice; } }
+      if (TL && known(TL.cap)) { cap = TL.cap; vice = TL.vice; }
       if (!known(cap)) return null;
       return { side: { xi: all.map((i) => P[i]), bench: [], benchGk: null, captain: P[cap], vice: known(vice) ? P[vice] : null, tc: false }, sure: -4 * hits };
     }
     if (!fixedWk(w.gw)) { const a = c1Arm(w.xi, w.gw, E); cap = a.cap; vice = a.vice; }
-    const TL = plan0 ? tbLine(w) : null;
     if (TL && TL.xi.every(known) && known(TL.cap)) {
       return { side: { xi: TL.xi.map((i) => P[i]), bench: TL.bench.map((i) => P[i]), benchGk: TL.gk2.length && known(TL.gk2[0]) ? P[TL.gk2[0]] : null, captain: P[TL.cap], vice: known(TL.vice) ? P[TL.vice] : null, tc: w.chip === "3xc" }, sure: -4 * hits };
     }
@@ -326,7 +329,7 @@ function build(opts) {
   else {
     const A = s0.side;
     // E-236: when a Solio Analytics tie-break moved the armband, the entry compares the two level options (chosen against ours)
-    const L0 = w0 ? tbLineup(w0) : null, T0 = L0 && tbLine(w0) ? (L0.decisions || []).find((d) => d.kind === "armband" && d.outcome === "taken" && known(d.ours)) : null;
+    const L0 = w0 && !fixedWk(w0.gw) ? tbLineup(w0) : null, T0 = L0 && tbLine(w0) ? (L0.decisions || []).find((d) => d.kind === "armband" && d.outcome === "taken" && known(d.ours)) : null;
     const cap = A.captain, vice = T0 ? P[T0.ours] : A.vice;
     if (!cap || !vice || cap.id === vice.id) fail("c-armband-" + g0, "classic", "armband", cap ? cap.n + " captain" : null, null, "no vice to set against the captain", [g0]);
     else {

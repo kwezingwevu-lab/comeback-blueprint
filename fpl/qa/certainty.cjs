@@ -26,7 +26,8 @@
  *      bench boost week of a path its family draws (none, once the chip is played), and Bench Boost now is a family of
  *      its own, drawn last
  *   14 the draws point the way the expected points do (a against b, not b against a)
- *   15 the armband follows C1 unless the manager fixed the week himself, with a second view folded for the plan and with none
+ *   15 the armband follows C1 unless the manager fixed the week himself, with a second view folded for the plan, with none,
+ *      with data/pre.json as it stands and with a second view planted for the plan before the week was fixed
  *   16 a chance within sampling error of a line is drawn again at four times the draws, and says so if still close
  *   17 the edge shrink follows the decision's class (given: a head-to-head; searched: everything chosen by a search), a class
  *      the constants lack is refused, and the head-to-head names the raw figure published for the same match; each class's
@@ -442,7 +443,16 @@ bites("a and b reversed in the draws", () => prop14(mutant("pipeline/certainty.c
      a  C1 sets the armband of every week the manager did not fix: a defender stored as captain, in the first planned week
         and in a later one, changes no entry
      b  a week the manager fixed keeps his own captain, whatever C1 or a tie-break would choose (N6: a fixed week is never
-        touched) */
+        touched)
+   Two more blocks since 11 Dec 2026 (the review of that day: N6 then rested on the chain's call order alone, and the one
+   fixture that showed it was gone). The stage has a fixed-week guard of its own in front of the tie-break lineup, so both
+   rules hold on a block that was NOT folded for the planted plan:
+     data/pre.json as it stands   the old fixture: its tie-breaks were made for the plan before the plant, and fixing a
+                                  week does not move the data hash, so the stage would look that lineup up
+     a second view planted here   one that prints the plan's first week with another captain and calls the armband a
+                                  tie-break taken; with the week not fixed the stage prints that captain (so the planted
+                                  view is live), with it fixed it prints the manager's own captain against his own vice.
+                                  This holds the guard on every block, whatever the day's second view prints. */
 let SOL = null; try { SOL = require(path.join(ROOT, "pipeline", "solio.cjs")); } catch (e) { SOL = null; }
 const STATE = read("state/kwezi.json");
 const preFor = (PL, SOLm) => { const S2 = SOLm || SOL; return S2 && typeof S2.fold === "function" ? Object.assign({}, PRE, { solio: S2.fold({ MC, PLAN: PL, STATE, sheet: PRE.claims, root: ROOT, hash: PL.hash }) }) : PRE; };
@@ -451,7 +461,7 @@ const defIn = (w) => w.xi.find((id) => P[id] && P[id].p === 2 && id !== w.cap &&
 // whether this block's second view prints the plan's first week (then a lookup happens, and the tie-break stage has a say)
 const secondView = (() => { const w0 = PLAN.plan.weeks[0], TB = PRE.solio && PRE.solio.tieBreaks;
   return !!(SOL && TB && PRE.hash === PLAN.hash && SOL.lineupFor(TB, "classic", "plan", w0.gw, w0.chip || "-", SOL.fifteenOf(w0))); })();
-const rule15 = (Cx, SOLm) => {
+const rule15 = (Cx, SOLm, only) => {   // only: one block by name ("folded", "none", "stands", "planted"); none named runs all four
   // the later week is one that is not a bench boost week (there the armband is read off the best eleven of the fifteen); a
   // plan of one week has none, and the first week then carries the rule alone
   const bad = [], ws = PLAN.plan.weeks, w0 = ws[0], d0 = defIn(w0), k = ws.findIndex((w, i) => i > 0 && w.chip !== "bboost" && defIn(w) !== undefined);
@@ -460,13 +470,39 @@ const rule15 = (Cx, SOLm) => {
   const P0 = clone(PLAN); delete P0.plan.fixedWeek;
   const P2 = clone(P0); P2.plan.weeks[0].cap = d0; if (k > 0) P2.plan.weeks[k].cap = defIn(ws[k]);
   const P3 = clone(P0); P3.plan.weeks[0].cap = d0; P3.plan.fixedWeek = { gw: w0.gw };
-  [["the second view folded for the plan", (PL) => preFor(PL, SOLm)], ["no second view", preBare]].forEach(([what, pre]) => {
+  [["folded", "the second view folded for the plan", (PL) => preFor(PL, SOLm)], ["none", "no second view", preBare], ["stands", "data/pre.json as it stands", () => PRE]].filter((x) => !only || x[0] === only).forEach(([, what, pre]) => {
     if (JSON.stringify(run(P0, pre(P0)).entries) !== JSON.stringify(run(P2, pre(P2)).entries)) bad.push("a defender stored as captain (GW" + w0.gw + (k > 0 ? " and GW" + ws[k].gw : "") + ") moved an entry, with " + what);
     const e = run(P3, pre(P3)).entries["c-armband-" + w0.gw];
     if (!(e && e.a === P[d0].n + " captain")) bad.push("the fixed week's armband entry names " + (e ? e.a : "nothing") + ", not his own " + P[d0].n + " captain, with " + what);
   });
+  // the planted second view: made for the plan before the week was fixed, it prints the first week under another captain
+  // (capX) and says the armband was a tie-break taken against a third player (oursX)
+  if (only && only !== "planted") return bad;
+  const PV = plantedView(w0, d0);
+  if (!PV) bad.push("no second view could be planted for the plan's first week (no two attackers in its eleven apart from the stored armband, or pipeline/solio.cjs is not in this tree)");
+  else {
+    const free = run(P0, PV.pre()).entries["c-armband-" + w0.gw], e = run(P3, PV.pre()).entries["c-armband-" + w0.gw];
+    if (!(free && free.a === P[PV.capX].n + " captain")) bad.push("with the week not fixed the planted second view is not printed (" + (free ? free.a : "nothing") + ", not " + P[PV.capX].n + " captain), so the planted block tests nothing");
+    if (!(e && e.a === P[d0].n + " captain")) bad.push("the fixed week's armband entry names " + (e ? e.a : "nothing") + ", not his own " + P[d0].n + " captain, with a second view planted for the plan before the week was fixed");
+    if (!(e && e.b === P[w0.vice].n + " captain")) bad.push("the fixed week's armband is set against " + (e ? e.b : "nothing") + ", not his own vice " + P[w0.vice].n + ", with a second view planted for the plan before the week was fixed");
+  }
   return bad;
 };
+/* A second view built here for the plan's first week (pipeline/solio.cjs's own key and shape): usable, for that gameweek,
+   one Classic plan lineup holding the week's fifteen with the armband on capX, vice the stored captain, and one armband
+   decision marked taken whose own choice was oursX. capX and oursX are the eleven's attackers that are not the stored
+   captain, the stored vice or the planted defender. Null when the eleven has no two such players. */
+function plantedView(w0, d0) {
+  if (!SOL || typeof SOL.solioKey !== "function") return null;
+  const att = w0.xi.filter((id) => P[id] && (P[id].p === 3 || P[id].p === 4) && id !== w0.cap && id !== w0.vice && id !== d0);
+  if (att.length < 2) return null;
+  const capX = att[0], oursX = att[1], chip = w0.chip || "-", f = SOL.fifteenOf(w0);
+  const fin_ = { xi: w0.xi.slice(), bench: (w0.bench || []).slice(), gk2: w0.gk2 ? [w0.gk2] : [], cap: capX, vice: w0.cap };
+  const L = { key: SOL.solioKey("classic", "plan", w0.gw, chip, f), game: "classic", source: "plan", gw: w0.gw, fifteen: f, fixed: false, chip, hypothetical: false,
+    base: Object.assign({}, fin_, { cap: w0.cap, vice: w0.vice }), final: fin_, decisions: [{ kind: "armband", outcome: "taken", ours: oursX, other: capX, chosen: capX, stake: 0.1 }] };
+  const TB = { gw: w0.gw, planHash: PLAN.hash, usable: true, why: "", classic: { lineups: [L] }, draft: { lineups: [] }, taken: { classic: 1, draft: 0 } };
+  return { capX, oursX, pre: () => Object.assign({}, PRE, { hash: PLAN.hash, solio: Object.assign({}, PRE.solio || {}, { tieBreaks: TB }) }) };
+}
 {
   const TB = PRE.solio && PRE.solio.tieBreaks;
   if (SOL && TB && PRE.hash === PLAN.hash) ok("15 the block the suite hands the stage for a plan is the chain's: the second view folded here for the plan of record is data/pre.json's own, tie-break for tie-break (" + (TB.usable ? "usable" : "not usable: " + TB.why) + ")",
@@ -474,12 +510,33 @@ const rule15 = (Cx, SOLm) => {
   else console.log("SKIP 15 the folded second view against data/pre.json's: " + (!SOL ? "pipeline/solio.cjs is not in this tree" : !TB ? "data/pre.json carries no second view" : "data/pre.json was computed on other data") + "; the rule below runs on what the fold gives");
   const b = safe(() => rule15(CERT));
   ok("15 the armband follows C1 in every week the manager did not fix (a defender stored as captain in the first week and in a later one changes nothing), and a week he fixed keeps his own; with the second view folded for each plan (" +
-    (secondView ? "it prints this plan's first week" : "it prints nothing for this plan's first week") + ") and with none", Array.isArray(b) && b.length === 0, Array.isArray(b) ? b.join("; ") : b.threw);
+    (secondView ? "it prints this plan's first week" : "it prints nothing for this plan's first week") + "), with none, with data/pre.json as it stands (tie-breaks made for the plan before the plant), and with a second view planted for the plan before the week was fixed, where the fixed week also keeps his own vice", Array.isArray(b) && b.length === 0, Array.isArray(b) ? b.join("; ") : b.threw);
   bites("the stored captain kept, C1 skipped", () => rule15(mutant("pipeline/certainty.cjs", "if (!fixedWk(w.gw)) { const a = c1Arm(w.xi, w.gw, E); cap = a.cap; vice = a.vice; }", "if (false) { const a = c1Arm(w.xi, w.gw, E); cap = a.cap; vice = a.vice; }")).length === 0);
   bites("a week the manager fixed re-judged by C1", () => rule15(mutant("pipeline/certainty.cjs", "if (!fixedWk(w.gw)) { const a = c1Arm(w.xi, w.gw, E); cap = a.cap; vice = a.vice; }", "if (true) { const a = c1Arm(w.xi, w.gw, E); cap = a.cap; vice = a.vice; }")).length === 0);
-  if (secondView) bites("the tie-break stage re-judging a fixed week (its fixed-week guard taken out), printed through the stage", () => rule15(CERT, mutant("pipeline/solio.cjs", "if (fixedWk(FX, g)) { out.fixed = true; return out; }", "if (false) { out.fixed = true; return out; }")).length === 0);
-  else console.log("SKIP mutation: the tie-break stage re-judging a fixed week — this block's second view prints nothing for the plan's first week (" + (TB ? (TB.usable ? "no plan lineup" : "not usable: " + TB.why) : "no second view") +
-    "), so the stage looks nothing up and the tie-break stage cannot move a fixed week's armband here; the stage's own fixed-week guard is held by the mutation above");
+  bites("the stage's own fixed-week guard taken off the tie-break lineup (a block made for the plan before the week was fixed re-judges it: caught on the planted second view" + (secondView ? " and on data/pre.json as it stands" : "") + ")",
+    () => rule15(mutant("pipeline/certainty.cjs", "const TL = plan0 && !fixedWk(w.gw) ? tbLine(w) : null;", "const TL = plan0 ? tbLine(w) : null;")).length === 0);
+  bites("the stage's own fixed-week guard taken off the armband's tie-break (the fixed week's armband set against the tie-break's player, not his own vice)",
+    () => rule15(mutant("pipeline/certainty.cjs", "const L0 = w0 && !fixedWk(w0.gw) ? tbLineup(w0) : null,", "const L0 = w0 ? tbLineup(w0) : null,")).length === 0);
+  { // the old fixture on its own, where it applies: data/pre.json as it stands prints this plan's first week, so the lineup guard alone decides it
+    const asStands = (Cx) => { const ws = PLAN.plan.weeks, w0 = ws[0], d0 = defIn(w0), P3 = clone(PLAN); P3.plan.weeks[0].cap = d0; P3.plan.fixedWeek = { gw: w0.gw };
+      const e = Cx.build({ root: ROOT, n: 300, inputs: { PLAN: P3, PRE } }).entries["c-armband-" + w0.gw]; return !!e && e.a === P[d0].n + " captain"; };
+    if (secondView) { ok("15 the old fixture: a planted fixed week with the stage handed data/pre.json as it stands keeps the manager's own captain", asStands(CERT));
+      bites("the old fixture: the fixed-week guard taken off the tie-break lineup, on data/pre.json as it stands", () => asStands(mutant("pipeline/certainty.cjs", "const TL = plan0 && !fixedWk(w.gw) ? tbLine(w) : null;", "const TL = plan0 ? tbLine(w) : null;"))); }
+    else console.log("SKIP 15 the old fixture's own mutation (data/pre.json as it stands): this block's second view prints nothing for the plan's first week (" + (TB ? (TB.usable ? "no plan lineup" : "not usable: " + TB.why) : "no second view") +
+      "), so there is no lineup for the stage to look up there; the rule ran on it inside 15 above, and the guard is held on the planted second view by the two mutations above"); }
+  /* Two guards stand in front of a fixed week on the block the chain folds: the tie-break stage marks the week fixed and
+     decides nothing (pipeline/solio.cjs, held by qa/solio.cjs), and the stage looks no lineup up for it (above). Until
+     11 Dec 2026 only the first stood, and taking it out turned this rule red through the stage. Now either one alone
+     keeps the week his, and the rule goes red only with both out; stated as that, on the folded block, where it applies. */
+  if (secondView) {
+    const solOpen = () => mutant("pipeline/solio.cjs", "if (fixedWk(FX, g)) { out.fixed = true; return out; }", "if (false) { out.fixed = true; return out; }");
+    const certOpen = () => mutant("pipeline/certainty.cjs", "const TL = plan0 && !fixedWk(w.gw) ? tbLine(w) : null;", "const TL = plan0 ? tbLine(w) : null;");
+    const one = safe(() => [rule15(CERT, solOpen(), "folded"), rule15(certOpen(), SOL, "folded")]);
+    ok("15 two guards, either one enough, on the second view folded for the plan: with the tie-break stage's fixed-week guard taken out the stage's own keeps the fixed week the manager's, and with the stage's own taken out the tie-break stage's does",
+      Array.isArray(one) && one[0].length === 0 && one[1].length === 0, Array.isArray(one) ? one[0].concat(one[1]).join("; ") : one.threw);
+    bites("both fixed-week guards taken out, the tie-break stage's and the stage's own: the folded block re-judges the fixed week, printed through the stage", () => rule15(certOpen(), solOpen(), "folded").length === 0);
+  } else console.log("SKIP 15 two guards on the folded block, and the mutation with both taken out: this block's second view prints nothing for the plan's first week (" + (TB ? (TB.usable ? "no plan lineup" : "not usable: " + TB.why) : "no second view") +
+    "), so the fold hands the stage no lineup to look up, with or without the tie-break stage's guard; the stage's own guard is held on the planted second view by the mutations above");
 }
 
 /* ───────── 16 near a line ───────── */
