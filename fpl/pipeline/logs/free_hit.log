@@ -1,5 +1,5 @@
 free hit GW15 on latest: total 321.32 · December 253.53 · bench boost GWNone · re-solve Optimization terminated successfully. (HiGHS Status 7: Optimal) gap 0.000995813864682865
-free hit GW16 on latest: total 317.45 · December 249.66 · bench boost GWNone · re-solve Optimization terminated successfully. (HiGHS Status 7: Optimal) gap 0.0
-free hit GW17 on latest: total 316.40 · December 248.61 · bench boost GWNone · re-solve Optimization terminated successfully. (HiGHS Status 7: Optimal) gap 0.0
-free hit GW18 on latest: total 315.33 · December 247.54 · bench boost GWNone · re-solve Optimization terminated successfully. (HiGHS Status 7: Optimal) gap 0.0
-free hit: free hit GW15 (the best week of December: 321.32 to GW19, +7.25 on holding it, which is worth nothing once set one ends at GW19); the bench boost was not searched with it: the bench boost is already played · written to /home/user/comeback-blueprint/fpl/data/solver_timing.json (freehit)
+free hit GW16 on latest: total 317.92 · December 250.13 · bench boost GWNone · re-solve Optimization terminated successfully. (HiGHS Status 7: Optimal) gap 0.0
+free hit GW17 on latest: total 316.70 · December 248.91 · bench boost GWNone · re-solve Optimization terminated successfully. (HiGHS Status 7: Optimal) gap 0.0
+free hit GW18 on latest: total 316.73 · December 248.94 · bench boost GWNone · re-solve Optimization terminated successfully. (HiGHS Status 7: Optimal) gap 0.0
+free hit: free hit GW15 (the best week of December: 321.32 to GW19, +6.38 on holding it, which is worth nothing once set one ends at GW19); the bench boost was not searched with it: the bench boost is already played · written to /home/user/comeback-blueprint/fpl/data/solver_timing.json (freehit)

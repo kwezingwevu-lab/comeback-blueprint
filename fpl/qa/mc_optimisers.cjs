@@ -320,8 +320,21 @@ const claimsRules = (BLK, sfx) => {
   const roster = Mx.draftRoster(), mine = new Set(roster.map((p) => p.id)), poolIds = new Set(Mx.waiverPool().map((p) => p.id));
   const M = Mx, P = Px, ok = (n, c, d, sh) => okBase(n + sfx, c, d, sh);
   const S = C.sheet, firsts = S.filter((e) => e.kind === "first"), backs = S.filter((e) => e.kind === "backup");
-  ok("every claim on the sheet adds a claimable player and drops one of mine, like for like (" + S.length + " lines: " + firsts.length + " first choices, " + backs.length + " backups)",
-    S.length > 0 && S.every((e) => poolIds.has(e.add) && mine.has(e.drop) && P[e.add].p === P[e.drop].p), "");
+  /* Restated 11 Dec 2026 (E-242, E-193). The check demanded at least one line. After a waiver run whose first choices landed, the
+     Draft solve names no pair and the settled sheet is rightly empty ("nothing to sign"), so it went red on a correct sheet. The
+     rule has two halves and one of them is asserted in every state: a sheet with lines is like for like, claimable players for
+     mine; a sheet with none stands only after the run, and only when every pair the solve names is held back by name (none, when
+     the solve names none). The line test and the empty-sheet test are each shown to bite on planted cases, whatever the sheet holds. */
+  const lineOk = (e) => poolIds.has(e.add) && mine.has(e.drop) && !!P[e.add] && !!P[e.drop] && P[e.add].p === P[e.drop].p;
+  const emptyOkOf = (phase, pairs, held) => phase === "free" && (pairs || []).every((q) => (held || []).some((h) => h.add === q.add));
+  ok("every claim on the sheet adds a claimable player and drops one of mine, like for like (" + S.length + " lines: " + firsts.length + " first choices, " + backs.length + " backups)" +
+    (S.length ? "" : "; an empty sheet stands only after the run, with every solved pair held back by name (" + (PLAN.draft.pairs || []).length + " solved)"),
+    S.length > 0 ? S.every(lineOk) : emptyOkOf(C.phase, PLAN.draft.pairs, C.held), "");
+  { const pool = Mx.waiverPool(), m0 = roster[0], same = pool.find((p) => p.p === m0.p), cross = pool.find((p) => p.p !== m0.p), same2 = pool.find((p) => p.p === m0.p && same && p.id !== same.id) || same;
+    ok("mutation: the line test passes a claimable player for one of mine in his position, and catches a cross-position line, a drop that is not mine and an add that is not claimable",
+      !!same && !!cross && lineOk({ add: same.id, drop: m0.id }) && !lineOk({ add: cross.id, drop: m0.id }) && !lineOk({ add: same.id, drop: same2.id }) && !lineOk({ add: m0.id, drop: m0.id }), "");
+    ok("mutation: an empty sheet is refused before the run, and after it while a solved pair is not held back; it stands with no solved pair or with each one held back",
+      !emptyOkOf("claims", [], []) && !emptyOkOf("free", [{ add: 1, drop: 2 }], []) && !emptyOkOf("free", [{ add: 1, drop: 2 }], [{ add: 3 }]) && emptyOkOf("free", [], []) && emptyOkOf("free", [{ add: 1, drop: 2 }], [{ add: 1 }]), ""); }
   ok("nobody is asked for twice on the sheet", new Set(S.map((e) => e.add)).size === S.length, "");
   const wanted = new Set([].concat.apply([], Object.values(C.rivals)));
   const WF = C.phase !== "free";

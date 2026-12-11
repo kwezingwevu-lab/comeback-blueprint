@@ -1,7 +1,6 @@
-weekly.cjs · v110 GW15 · plan 4cef94a1742d309b · transfers (wildcard GW19) · 13 transfer(s), 0 hit(s), FT 1→1, bank 0.6 · captain Haaland, vice B.Fernandes · second view 1 Classic, 0 Draft tie-break(s) · chips FH GW15, WC GW19 · locks De Cuyper, Groß, N.Jackson, Haaland, Barnes · cost £98.2m of £98.8m · fallback Hill→Gabriel, Isak→Evanilson (captain Haaland, from the app's protocol) · Draft 3 claims (week-first), GW15 expected 44.17 (as is 43.22, every first choice 44.31), mean 268.9 p10 265.4 p90 270.0, stress 265.4, all first 270.0, now 268.1
-  1. Mukiele for Elvedi (DEF), first choice: +1.1 Draft expected points in GW15, +1.8 to GW20, lands in 76% of 2000 simulated waiver runs, stress test: taken first
-  2. Tonali for Tielemans (MID), first choice: +0.0 Draft expected points in GW15, +0.1 to GW20, lands in 100% of 2000 simulated waiver runs, stress test: lands
-  3. Ajayi for Elvedi (DEF), backup for Mukiele: +0.5 Draft expected points in GW15, -3.1 to GW20 (costs later: kept for GW15 points first), lands in 24% of 2000 simulated waiver runs, stress test: lands
-note: src/engine.js draftEV (five gameweeks) scores 1 of the claims as no gain: Tonali for Tielemans -2.19
+weekly.cjs · v110 GW15 · plan e666ce74224b5daf · transfers (wildcard GW19) · 13 transfer(s), 0 hit(s), FT 1→1, bank 0.6 · captain Haaland, vice B.Fernandes · second view 1 Classic, 0 Draft tie-break(s) · chips FH GW15, WC GW19 · locks De Cuyper, Groß, N.Jackson, Haaland, Barnes · cost £98.2m of £98.8m · fallback Hill→Gabriel, Isak→Evanilson (captain Haaland, from the app's protocol) · Draft 0 claims (firsts), mean 270.0 p10 270.0 p90 270.0, stress 270.0, all first 270.0, now 270.0
+next waiver run GW16 Fri 18 Dec 13:00 SAST, place between 2nd and 4th of 8 (the order is the table after GW15, bottom first, and GW15 is still to be played), 2 claim(s), roster 270.0 → 270.0 to GW20
+  next 1. Elvedi for Branthwaite (DEF), +0.4 Draft expected points in GW16, -1.1 from GW16 to GW20, locked until the next waiver run, Fri 18 Dec 13:00 SAST, so lodge it as a claim before then
+  next 2. Enzo for Cunha (MID), +0.3 Draft expected points in GW16, -0.6 from GW16 to GW20, locked until the next waiver run, Fri 18 Dec 13:00 SAST, so lodge it as a claim before then
 note: the wildcard lets go of Konsa, Mbeumo, Tavernier, whom the Konsa rule protects from a weekly sale (started the last match after a spell out)
-wrote data/weekly.js (10120 chars)
+wrote data/weekly.js (10110 chars)

@@ -63,6 +63,19 @@ const FIXTURE = path.join(ROOT, "qa", "fixtures", "v111_model.json");
 const CALIBRATE = path.join(ROOT, "pipeline", "calibrate.js");
 const BACKTEST = path.join(ROOT, "pipeline", "backtest.js");
 const ENGINE = path.join(ROOT, "src", "mc_engine.js");
+/* E-242 (11 Dec 2026, E-193): the Draft line the ledger's claim checks stand on. They took the block's first sheet line; after a
+   waiver run with nothing to sign the sheet is empty (the next run's claims are in claims.next.claims), and both checks went red
+   with nothing to assert. The rules are the ledger's and hold in every state, so the line is the sheet's first where the block
+   has one (as before), else the next run's first claim, else one planted from the block itself (a player no side owns for a
+   rostered player in his position). Each check now names the line it stood on and carries a mutation. */
+function claimLineOf(pre, block) {
+  const c = (pre && pre.claims) || {}, s = (c.sheet || [])[0], n = ((c.next && c.next.claims) || [])[0];
+  if (s && Number.isFinite(+s.add) && Number.isFinite(+s.drop)) return { add: +s.add, drop: +s.drop, from: "the sheet's first line" };
+  if (n && Number.isFinite(+n.add) && Number.isFinite(+n.drop)) return { add: +n.add, drop: +n.drop, from: "the next run's first claim; the sheet is empty after the run" };
+  const M = require(ENGINE).create(block), R0 = M.draftRoster(), owned = new Set([].concat(...Object.values((block.draft && block.draft.rosters) || {})));
+  for (const d of R0) { const a = Object.values(M.P).find((q) => q.p === d.p && !owned.has(q.id)); if (a) return { add: a.id, drop: d.id, from: "a line planted from the block; it names no claim" }; }
+  return null;
+}
 const TOL = 1e-9;
 const ISO_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/;
 
@@ -695,11 +708,11 @@ if (F && block && kit) {
         LED.leagueFor(anyL.name, sfx(anyL.rank) + " of " + anyL.n, block).id === anyL.id && LED.leagueFor(anyL.name, sfx(anyL.rank + 1) + " of " + anyL.n, block).id == null &&
         noPlace.every((l) => LED.leagueFor(l.name, sfx(l.last || 1) + " of " + l.n, block).id == null), "");
       // a claim settles on the two rosters' best elevens, the event the certainty entry forecasts
-      const line = (pre.claims && pre.claims.sheet || [])[0], cl = line && Object.assign(clone(preJ), { hash: "test-claim", certainty: { entries: { ["d-claim-" + line.add + "-" + line.drop]: { ok: true, game: "draft", kind: "claim", a: "x", b: "y", p: 0.6, basis: { weeks: [g + 1, g + 2] } } } } });
+      const line = claimLineOf(pre, block), cl = line && Object.assign(clone(preJ), { hash: "test-claim", certainty: { entries: { ["d-claim-" + line.add + "-" + line.drop]: { ok: true, game: "draft", kind: "claim", a: "x", b: "y", p: 0.6, basis: { weeks: [g + 1, g + 2] } } } } });
       const a4 = cl ? LED.append(root2, cl, o) : null, crow = cl ? LED.load(root2).rows.find((r) => r.id === "cert:d-claim-" + line.add + "-" + line.drop) : null;
       const sides = crow && crow.resolve.type === "sides" && [g + 1, g + 2].every((w) => { const sp = crow.resolve.weeks[w]; return sp && sp.a.xi.length === 11 && sp.b.xi.length === 11 && sp.a.c === null; });
       const withAdd = crow && [g + 1, g + 2].some((w) => crow.resolve.weeks[w].a.xi.concat(crow.resolve.weeks[w].a.bench).includes(line.add)) && [g + 1, g + 2].every((w) => !crow.resolve.weeks[w].b.xi.concat(crow.resolve.weeks[w].b.bench).includes(line.add));
-      ok("(j) a Draft claim row settles on the roster with the swap against the roster as it is, each week's best eleven with the game's substitutions, as the certainty entry forecasts (not on the two players alone)", !!sides && !!withAdd, a4 ? a4.skipped.join(" · ") : "no sheet line");
+      ok("(j) a Draft claim row settles on the roster with the swap against the roster as it is, each week's best eleven with the game's substitutions, as the certainty entry forecasts (not on the two players alone); the line: " + (line ? line.from : "none"), !!sides && !!withAdd, a4 ? a4.skipped.join(" · ") : "no line could be built");
       // a corrected republish under the same input hash is recorded
       const fixed = clone(preJ); fixed.h2h.win = Math.round((pre.h2h.win - 0.05) * 1e4) / 1e4; const before = LED.load(root2).rows.length, a5 = LED.append(root2, fixed, o), a6 = LED.append(root2, fixed, o);
       ok("(j) a republish with the same input hash but a changed figure is logged once (" + a5.added + " row), and repeating it adds none", a5.added === 1 && a6.added === 0 && LED.load(root2).rows.length === before + 1, a5.added + " then " + a6.added);
@@ -751,9 +764,22 @@ if (F && block && kit) {
         ["the odds held back until the gameweek is played", '(!!r.resolve && r.resolve.type === "land" && landRunProcessed(r.resolve, D))', "false", "early"]].forEach(([name, from, to, tag]) => {
         let mm = null; try { mm = winCases(mutLed(from, to, "win_" + tag)); } catch (e) { mm = null; }
         ok("(k) mutation: " + name + " is caught", !!mm && !winOk(mm)); });
-      { const p2 = clone(pre), d2 = clone(block), line = (p2.claims.sheet || [])[0]; d2.draft.waiversProcessed = false;
-        const got = line ? (p2.claims.land = { [line.add]: 0.8 }, LED.rowsFrom(p2, Object.assign({}, ctx, { DATA: d2 })).rows.find((r) => r.kind === "waiver-land")) : null;
-        ok("(k) a land row written before a run carries the sheet's drop and line number to settle by, and a flat three in four as its reference", !!got && got.resolve.drop === line.drop && got.resolve.order === 1 && got.ref === 0.75, got ? JSON.stringify(got.resolve) : "no sheet line"); }
+      { const p2 = clone(pre), d2 = clone(block), line = claimLineOf(p2, block); d2.draft.waiversProcessed = false;
+        if (line && !(p2.claims.sheet || []).length) p2.claims.sheet = [{ add: line.add, drop: line.drop }];   // E-242: the block's sheet is empty, so the line stands at place 1 of a planted sheet
+        const landOf = (M) => line ? (p2.claims.land = { [line.add]: 0.8 }, M.rowsFrom(p2, Object.assign({}, ctx, { DATA: d2 })).rows.find((r) => r.kind === "waiver-land")) : null;
+        const landOk = (r) => !!r && r.resolve.drop === line.drop && r.resolve.order === 1 && r.ref === 0.75;
+        const got = landOf(LED);
+        ok("(k) a land row written before a run carries the sheet's drop and line number to settle by, and a flat three in four as its reference; the line: " + (line ? line.from : "none"), landOk(got), got ? JSON.stringify(got.resolve) : "no line could be built");
+        let lm = null; try { lm = landOf(mutLed("drop: line ? +line.drop : null, order: line ? at + 1 : null", "drop: null, order: null", "land_line")); } catch (e) { lm = null; }
+        ok("(k) mutation: a copy that writes the land row without the sheet's drop and line number is caught", !!lm && !landOk(lm));
+        // the claim row of (j) again, from the rows alone, so it can be mutated here (E-242)
+        const wk = [g + 1, g + 2], cid = line ? "d-claim-" + line.add + "-" + line.drop : "";
+        const clm = line && Object.assign(clone(pre), { hash: "test-claim-mut", certainty: { entries: { [cid]: { ok: true, game: "draft", kind: "claim", a: "x", b: "y", p: 0.6, basis: { weeks: wk } } } } });
+        const claimOf = (M) => clm ? M.rowsFrom(clm, ctx).rows.find((r) => r.id === "cert:" + cid) : null;
+        const claimOk = (r) => !!r && r.resolve.type === "sides" && wk.every((w) => { const sp = r.resolve.weeks[w]; return sp && sp.a.xi.length === 11 && sp.b.xi.length === 11; }) &&
+          wk.some((w) => r.resolve.weeks[w].a.xi.concat(r.resolve.weeks[w].a.bench).includes(line.add)) && wk.every((w) => !r.resolve.weeks[w].b.xi.concat(r.resolve.weeks[w].b.bench).includes(line.add));
+        let cm = null; try { cm = claimOf(mutLed("const a = draftSide(M.bestXI(R1, g)), b = draftSide(M.bestXI(R0, g));", "const a = draftSide(M.bestXI(R0, g)), b = draftSide(M.bestXI(R0, g));", "claim_sides")); } catch (e) { cm = null; }
+        ok("(k) the claim row of (j) built from the rows alone has the swap on one side only, and mutation: a copy that never makes the swap (both sides the roster as it is) is caught", claimOk(claimOf(LED)) && !!cm && !claimOk(cm)); }
 
       // (k2) the armband row compares the two sides: the plan's week with the armband one way and the other
       const w0 = plan.plan.weeks[0], arm = (rows) => rows.find((r) => r.id === "cert:c-armband-" + w0.gw);
