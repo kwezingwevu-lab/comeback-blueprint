@@ -1,8 +1,8 @@
 {
   "date": "2026-12-04",
-  "note": "Every price the app quotes (17 Nov 2026 rule, Kwezi: \"Exclude importing use generally trusted and South African retailers online and physical\": one best pick per item, price aside, bought from a trusted South African shop in a store or online; nothing shipped from abroad). One record per product; 'fetched' is the day its price was read; a line keeps its old date (2026-11-15 or 2026-11-17) unless its price moved on 2026-12-04, and a line re-read on 2026-12-04 at an unchanged price keeps its old date. Grocery lines carry qty (packs, or kg where unit is kg) and lineTotal. Monthly cost = the arithmetic at the app's how-to dose, rounded half up; 30-day month; 26 training days; 13 heavy sessions. Shelf prices are used, never a special or member price. Woolworths prices are the default online price list (plist3620008); two other regional lists can differ by a few rand. Takealot as the seller of the whey is inferred from its listing data (no seller_detail block; buybox seller id R10164).",
+  "note": "Every price the app quotes (17 Nov 2026 rule, Kwezi: \"Exclude importing use generally trusted and South African retailers online and physical\": one best pick per item, price aside, bought from a trusted South African shop in a store or online; nothing shipped from abroad). One record per product; 'fetched' is the day its price was read; a line keeps its old date (2026-11-15 or 2026-11-17) unless its price moved on 2026-12-04, and a line re-read on 2026-12-04 at an unchanged price keeps its old date. Grocery lines carry qty (packs, or kg where unit is kg) and lineTotal. Monthly cost = the arithmetic at the app's how-to dose, rounded half up; 30-day month; caffeine and citrulline on 22 lift days (five lift days a week x 52 / 12 = 21.7; 26 training days until 11 Dec 2026, K67); 13 heavy sessions. Shelf prices are used, never a special or member price. Woolworths prices are the default online price list (plist3620008); two other regional lists can differ by a few rand. Takealot as the seller of the whey is inferred from its listing data (no seller_detail block; buybox seller id R10164).",
   "weeklyGroceryTotal": 2858.4,
-  "stackMonthly": 3104,
+  "stackMonthly": 3034,
   "meals": [
     {
       "day": "Day A",
@@ -236,14 +236,15 @@
       "has_stores": true,
       "stock": "InStock (schema.org availability), Click & Collect offered",
       "promo_note": "R166.49 is a site-wide Special Price shown to every visitor (schema price 166.49); Better Rewards members get a further discount at checkout. Shelf price R184.99 used.",
-      "monthly": 160,
-      "arithmetic": "two 100 mg capsules (the label maximum) on 26 training days = 52 of 60 capsules a month: R184.99 x 52 / 60 = R160.32, rounded half up to R160",
+      "monthly": 136,
+      "arithmetic": "two 100 mg capsules (the label maximum) on 22 lift days (five lift days a week x 52 / 12 = 21.7) = 44 of 60 capsules a month: R184.99 x 44 / 60 = R135.66, rounded half up to R136",
       "cert": {
         "verified": false,
         "checked_url": "https://sport.wetestyoutrust.com/supplement-search?search=caffeine&region%5B103%5D=103",
         "evidence": "17 Nov 2026: the Informed Sport caffeine search with the Africa filter returned 11 results, all gels, shots, an electrolyte tablet or pre-workouts (SiS, NAMEDSPORT, Veloforte, MelliGel, SaltStick, HMN24, Amacx, KAGED Pre-Workout Stim-Free and others). There is no plain caffeine capsule and no Biogen product. NSF Certified for Sport lists only caffeinated drinks, shots and pre-workouts, with no Biogen entry."
       },
-      "special": 166.49
+      "special": 166.49,
+      "basis_note": "11 Dec 2026 (K67, approved by Kwezi on 5 Dec 2026): counted on lift days, the only days with a 04:30 stack; it was 26 training days. The shelf price and its fetched date are unchanged."
     },
     {
       "shop": "Takealot",
@@ -285,14 +286,15 @@
       "has_stores": true,
       "stock": "InStock (schema.org), Click & Collect offered",
       "promo_note": "R310.49 Special Price shown to every visitor (schema price 310.49); Better Rewards members see a further discount at checkout. Shelf price R344.99 used.",
-      "monthly": 299,
-      "arithmetic": "8 g on 26 training days = 208 g of the 240 g tub: R344.99 x 208 / 240 = R298.99, rounded half up to R299",
+      "monthly": 253,
+      "arithmetic": "8 g on 22 lift days (five lift days a week x 52 / 12 = 21.7; the most it can be, since it is taken only when the lift starts before about 07:00) = 176 g of the 240 g tub: R344.99 x 176 / 240 = R252.99, rounded half up to R253",
       "cert": {
         "verified": false,
         "checked_url": "https://sport.wetestyoutrust.com/supplement-search?search=citrulline&region%5B103%5D=103",
         "evidence": "17 Nov 2026: the Informed Sport citrulline search with the Africa filter returned 3 results: KAGED Citrulline, NOW Sports Arginine & Citrulline and INC Intra Workout Plus. There is no 2:1 citrulline malate and no NPL product. NSF Certified for Sport lists no citrulline product."
       },
-      "special": 310.49
+      "special": 310.49,
+      "basis_note": "11 Dec 2026 (K67, approved by Kwezi on 5 Dec 2026): counted on lift days, the only days with a 04:30 stack; it was 26 training days. The shelf price and its fetched date are unchanged."
     },
     {
       "shop": "NPL",
