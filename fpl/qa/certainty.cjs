@@ -36,7 +36,8 @@
  *      stated judgment) that reduces to the drawn figure with no widening at face value and falls with a lower level; its
  *      range is the chance at the judgment's own 10th and 90th percentiles of level, and its note carries no literal record
  * Plus the contract: PRE.certainty's shape, the entries the block must carry (when their data exists), the flags,
- * the c1Arm copy byte-equal to src/ui.jsx's, the constants file's drift from its first fit (a familywise bound on the drift's own error), and the record rules (every issued
+ * the c1Arm copy byte-equal to src/ui.jsx's, the drift alarm (every refit constant within 1.5 of its own standard errors of the
+ * anchor in force, the latest of a dated list whose history is kept and read back from git), and the record rules (every issued
  * origin's commit holds its own gameweek's block and is the last before its deadline; the issued origins cover every deadline from
  * the first engine block to the last finished gameweek; the rebuilt origins are labelled so and precede the first issued; the
  * adopted fit is the one the rule picks; LIMITS[0] states the counts and window the file holds), each with a mutation.
@@ -557,43 +558,97 @@ const APPROX = ["bench-weight-0", "bestXI-sides", "normal-rest", "beta-extrapola
   const a = ext(fs.readFileSync(path.join(ROOT, "src", "ui.jsx"), "utf8")), b = ext(fs.readFileSync(path.join(ROOT, "pipeline", "certainty.cjs"), "utf8"));
   ok("contract: the c1Arm copy in pipeline/certainty.cjs is byte-equal to src/ui.jsx's (C1 rule 2, one rule in two places)", !!a && a === b);
 }
-/* The drift of the refit from the first fit (the contract check below states the rule). FIRST_SE: the first fit's own
-   jackknife standard errors, from the record as first committed. zFor inverts the module's own normal distribution. */
-const FIRST_SE = { beta0: 0.2403, betaSlope: 0.0541, TP: 0.3787, TW: 0.1986, PP: 0.2104, W0: 0.4752, W1: 0.644, k: 0.0254 };
-const zFor = (q) => { let lo = 0, hi = 10; for (let i = 0; i < 80; i++) { const mid = (lo + hi) / 2; if (C.phi(mid) < q) lo = mid; else hi = mid; } return (lo + hi) / 2; };
-const driftOf = (F, firstSe) => {
-  const se = isObj(F.se) ? F.se : {}, ff = isObj(F.firstFit) ? F.firstFit : {}, cs = isObj(F.constants) ? F.constants : {}, keys = Object.keys(se), m = keys.length, bound = m ? zFor(1 - 0.05 / (2 * m)) : NaN;
-  const rows = keys.map((k) => { const d = cs[k] - ff[k], own = se[k], pooled = Math.sqrt(own * own + firstSe[k] * firstSe[k]); return { k, d, z: d / pooled, zOwn: d / own }; });
-  const out = rows.filter((r) => !(Math.abs(r.z) <= bound));               // a z that is not a number is outside
-  return { m, bound, rows, out, ok: m >= 8 && out.length === 0 };
+/* The drift alarm and its anchors. The alarm's measure is the one it had before 11 Dec 2026, to the letter: every constant
+   that carries a standard error sits within 1.5 of the refit's own standard errors of the figure it is measured from, and
+   there are at least eight of them. What it is measured from is the anchor in force: the latest dated entry of the list
+   pipeline/certainty_cal.cjs types (ANCHORS) and writes into the file (anchors, anchor).
+   WHY ANCHORS. On 11 Dec 2026 the alarm rang on PP (1.055 against the first fit's 1.35, 1.54 of the refit's own SE). It was
+   answered that morning by swapping the measure for a pooled, familywise bound (2.73) under which it no longer rang: an
+   alarm widened on the day it rang. The review showed the refit holds the first fit's weeks, so on the error of the
+   difference between nested fits the move is about 3.4: the constant had really moved and the alarm was right. The answer
+   is a dated decision, not a wider measure: the refit was accepted and became the anchor (ERRORS.md has the decision; the
+   stage's ANCHORS comment has its figures). The rules, each with mutations:
+     alarm    every constant with an SE is within 1.5 SE of the anchor in force; eight or more are judged
+     anchors  the file's list is the stage's; every entry is a dated fit with its eight figures, their standard errors,
+              the deadlines it rests on and its reason; dates rise; the anchor in force is the latest dated one and is the
+              file's `anchor`; the first entry is the first fit (the file's firstFit figures, with the standard errors of
+              the record as first committed); every later entry is a refit the record produced (some committed
+              data/certainty_cal.json, or today's file, holds exactly its figures and standard errors on its window and
+              deadlines); and the committed file's list is the start of today's (an anchor never leaves and is never
+              rewritten). An anchor whose record runs past this tree's own (its recordAsOf later than the file's asOf: an
+              older block checked out under a newer stage) cannot be in this history; it is named and not looked for
+   The detail prints, and does not assert, each constant's move on three measures: the refit's own SE (the alarm's), the
+   two SEs pooled as if the fits were independent, and the error of the difference between nested fits, sqrt(anchor SE² −
+   refit SE²), where the anchor's SE is the larger; then the same for every earlier anchor against the one that replaced it. */
+const ALARM_SE = 1.5, ANCHOR_KEYS = ["beta0", "betaSlope", "TP", "TW", "PP", "W0", "W1", "k"];
+const anchorOf = (F) => { const L = Array.isArray(F.anchors) ? F.anchors.filter((a) => isObj(a) && typeof a.date === "string") : []; return L.reduce((m, a) => (m === null || a.date > m.date ? a : m), null); };
+const alarmOf = (F) => {
+  const A = anchorOf(F), ff = A && isObj(A.fit) ? A.fit : {};
+  const se = isObj(F.se) ? F.se : {}, keys = Object.keys(se), drift = keys.filter((k) => !(Math.abs(F.constants[k] - ff[k]) <= 1.5 * se[k]));   // the measure, as it was
+  return { A, keys, drift, ok: keys.length >= 8 && drift.length === 0 };
 };
+const movesOf = (fit, se, A) => ANCHOR_KEYS.map((k) => { const d = fit[k] - A.fit[k], own = se[k], a = A.se[k], n2 = a * a - own * own;
+  return { k, d, own: d / own, pooled: d / Math.sqrt(own * own + a * a), nested: n2 > 0 ? d / Math.sqrt(n2) : null }; });
+const sayMoves = (rows, from, to) => { const f = (x) => (x === null || !isFinite(x) ? "n/a" : (x < 0 ? "−" : "+") + Math.abs(x).toFixed(2));
+  return rows.map((r) => r.k + " " + to[r.k] + " v " + from[r.k] + " " + f(r.own) + " / " + f(r.pooled) + " / " + f(r.nested)).join(" · "); };
+function anchorProblems(M, F, git, today) {
+  const bad = [], L = F.anchors, fin2 = (x) => typeof x === "number" && isFinite(x);
+  if (!Array.isArray(L) || !L.length) return ["the file carries no anchors (the stage writes them: node pipeline/certainty_cal.cjs --write)"];
+  if (JSON.stringify(L) !== JSON.stringify(M.ANCHORS)) bad.push("the file's anchors are not the stage's list");
+  L.forEach((a, i) => {
+    if (!(isObj(a) && /^\d{4}-\d{2}-\d{2}$/.test(a.date) && isObj(a.fit) && isObj(a.se) && JSON.stringify(Object.keys(a.fit)) === JSON.stringify(ANCHOR_KEYS) && JSON.stringify(Object.keys(a.se)) === JSON.stringify(ANCHOR_KEYS) &&
+      ANCHOR_KEYS.every((k) => fin2(a.fit[k]) && fin2(a.se[k]) && a.se[k] > 0) && Number.isInteger(a.origins) && a.origins > 0 && a.origins === a.originsIssued + a.originsRebuilt && /^GW\d+–\d+$/.test(a.window) &&
+      /^\d{4}-\d{2}-\d{2}$/.test(a.recordAsOf) && a.recordAsOf <= a.date && typeof a.why === "string" && a.why.length > 40))
+      { bad.push("anchor " + (i + 1) + " is not a dated fit with its eight figures, their standard errors, the deadlines it rests on and its reason"); return; }
+    if (i > 0 && !(L[i - 1].date < a.date)) bad.push("anchor " + (i + 1) + " (" + a.date + ") is not dated after the one before it (" + L[i - 1].date + ")");
+  });
+  if (bad.length) return bad;
+  const A = anchorOf(F), last = L[L.length - 1];
+  if (A !== last || JSON.stringify(F.anchor) !== JSON.stringify(last)) bad.push("the anchor in force is not the latest dated one (the file's anchor is dated " + (isObj(F.anchor) ? F.anchor.date : "nothing") + ", the list ends " + last.date + ")");
+  // the first anchor is the first fit
+  if (!(isObj(F.firstFit) && ANCHOR_KEYS.every((k) => L[0].fit[k] === F.firstFit[k]) && L[0].origins === 7 && L[0].window === "GW6–12")) bad.push("the first anchor is not the first fit (the file's firstFit figures, seven deadlines, GW6–12)");
+  if (git) {
+    const rec = safe(() => git.firstCal());
+    if (!isObj(rec) || !isObj(rec.se)) bad.push("the first committed data/certainty_cal.json could not be read");
+    else {
+      if (!(rec.origins === 7 && rec.window === "GW6–12")) bad.push("the first committed record is " + rec.origins + " origins over " + rec.window + ", not the first fit's seven over GW6–12");
+      ANCHOR_KEYS.forEach((k) => { if (L[0].se[k] !== rec.se[k]) bad.push("the first anchor's standard error for " + k + " is " + L[0].se[k] + ", the record as first committed has " + rec.se[k]); });
+    }
+    // every later anchor is a refit the record produced
+    const recs = safe(() => git.everyCal()), pool = (Array.isArray(recs) ? recs : []).concat(today ? [today] : []);
+    bad.ahead = L.slice(1).filter((a) => !(typeof F.asOf === "string" && a.recordAsOf <= F.asOf));
+    L.slice(1).filter((a) => bad.ahead.indexOf(a) < 0).forEach((a) => { if (!pool.some((R) => isObj(R) && isObj(R.constants) && isObj(R.se) && R.origins === a.origins && R.originsIssued === a.originsIssued && R.window === a.window && ANCHOR_KEYS.every((k) => R.constants[k] === a.fit[k] && R.se[k] === a.se[k])))
+      bad.push("the anchor of " + a.date + " is not a refit the record produced: no committed data/certainty_cal.json, nor today's, holds its figures and standard errors on " + a.origins + " deadlines, " + a.window); });
+    // the committed list is the start of today's
+    const head = safe(() => git.headCal()), HL = isObj(head) && Array.isArray(head.anchors) ? head.anchors : null;
+    if (HL && !(HL.length <= L.length && HL.every((a, i) => JSON.stringify(a) === JSON.stringify(L[i])))) bad.push("the committed file's anchors (" + HL.map((a) => a && a.date).join(", ") + ") are not the start of today's list (" + L.map((a) => a.date).join(", ") + "): an anchor left or was rewritten");
+  }
+  return bad;
+}
 {
   const F = CALF, bad = [];
-  ["asOf", "window", "constants", "se", "origins", "originsIssued", "originsRebuilt", "originList", "targetWeeks", "playerWeeks", "commits", "rebuilt", "fits", "adoption", "provenance", "limits", "reliability", "coverage80"].forEach((k) => { if (!(k in F)) bad.push(k); });
+  ["asOf", "window", "constants", "se", "origins", "originsIssued", "originsRebuilt", "originList", "targetWeeks", "playerWeeks", "commits", "rebuilt", "fits", "adoption", "provenance", "limits", "reliability", "coverage80", "firstFit", "anchors", "anchor"].forEach((k) => { if (!(k in F)) bad.push(k); });
   if (!C.calOk(F.constants)) bad.push("constants");
-  ok("data/certainty_cal.json carries its constants with provenance (window, origins issued and rebuilt, player-weeks, standard errors, commits, both fits and the adoption, date); what the origins must be is held by the record rules below", bad.length === 0, bad.join(", "));
-  /* The drift alarm, restated 11 Dec 2026 (E-193). The shipped constants are the script's refit, kept beside the first fit so
-     a drift is seen. The check used to ask that each of the eight constants sit within 1.5 of the refit's own standard
-     errors of the first fit. That is not a law a growing record can obey: eight two-sided tests at 1.5 SE ring by chance
-     about two days in three with nothing wrong (1 − 0.866⁸ = 0.68 if they were independent), and the first fit is itself an
-     estimate with an error of its own (seven deadlines, GW6 to GW12), which the old measure left out, so the refit's
-     shrinking error alone would have rung sooner or later. On 11 Dec 2026 PP rang at 1.54 (1.055 against 1.35), after 1.17
-     the week before, with the 80% ranges holding as before (coverage80) and the adopted fit the rule's own.
-     The rule now: the drift of every constant, measured in standard errors of the drift itself (the refit's jackknife SE
-     pooled with the first fit's own), stays inside the familywise 5% bound for m two-sided tests, z(1 − 0.05 / 2m), 2.73
-     at m = 8. Pooling treats the two fits as independent, which overstates the error of a refit that contains the first
-     fit's weeks, so the bound errs on the quiet side; the detail therefore prints every z on both measures, each run, so
-     a drift stays in sight whether or not it rings. FIRST_SE is the first fit's own jackknife errors: the script's fit
-     on the first fit's record, as first committed (data/certainty_cal.json of 30 Nov 2026); the record rules below read
-     them back from git. */
-  const dr = driftOf(F, FIRST_SE), sgn = (x) => (x < 0 ? "−" : "+") + Math.abs(x).toFixed(2);
-  ok("data/certainty_cal.json: the refit's drift from the first fit is inside the familywise 5% bound, every constant within z(1 − 0.05/" + (2 * dr.m) + ") = " + (isFinite(dr.bound) ? dr.bound.toFixed(2) : "?") + " standard errors of the drift, the refit's jackknife SE pooled with the first fit's own (" + dr.m + ": " + dr.rows.map((r) => r.k).join(", ") + ")",
-    dr.ok, (dr.out.length ? "outside: " + dr.out.map((r) => r.k).join(", ") + " · " : "") + "z on the drift's SE, and on the refit's SE alone as it was measured before: " +
-      dr.rows.map((r) => r.k + " " + F.constants[r.k] + " v " + (isObj(F.firstFit) ? F.firstFit[r.k] : "?") + " " + sgn(r.z) + " (" + sgn(r.zOwn) + ")").join(" · "));
-  const moved = (k, n) => { const F2 = JSON.parse(JSON.stringify(F)); F2.constants[k] = F2.firstFit[k] + n * Math.sqrt(F2.se[k] * F2.se[k] + FIRST_SE[k] * FIRST_SE[k]); return F2; };
-  bites("a constant planted 4 standard errors of the drift from the first fit (each of the " + dr.m + " in turn, above and below)", () => !dr.rows.every((r) => !driftOf(moved(r.k, 4), FIRST_SE).ok && !driftOf(moved(r.k, -4), FIRST_SE).ok));
-  bites("a standard error dropped from the file, so one constant is not judged", () => { const F2 = JSON.parse(JSON.stringify(F)); delete F2.se.PP; return driftOf(F2, FIRST_SE).ok; });
-  bites("the first fit's figure for a constant missing from the file", () => { const F2 = JSON.parse(JSON.stringify(F)); delete F2.firstFit.k; return driftOf(F2, FIRST_SE).ok; });
+  ok("data/certainty_cal.json carries its constants with provenance (window, origins issued and rebuilt, player-weeks, standard errors, commits, both fits and the adoption, date, the first fit and the drift alarm's anchors); what the origins and the anchors must be is held by the record rules below", bad.length === 0, bad.join(", "));
+  // the alarm, measured from the anchor in force
+  const al = alarmOf(F), A = al.A;
+  if (!A) ok("data/certainty_cal.json: every refit constant with an SE is within 1.5 SE of the anchor in force", false, "the file carries no anchor to measure from (the stage writes them: node pipeline/certainty_cal.cjs --write)");
+  else {
+    const rows = movesOf(F.constants, F.se, A), hist = (F.anchors || []).slice(0, -1).map((a, i) => { const b = F.anchors[i + 1]; return a.date + " to " + b.date + ": " + sayMoves(movesOf(b.fit, b.se, a), a.fit, b.fit); });
+    ok("data/certainty_cal.json: every refit constant with an SE is within 1.5 SE of the anchor in force, the fit of " + A.date + " on " + A.origins + " deadlines (" + A.window + (A.originsRebuilt ? ": " + A.originsIssued + " issued, " + A.originsRebuilt + " rebuilt" : "") + "; the record to " + A.recordAsOf + ") (" + al.keys.length + ": " + al.keys.join(", ") + ")",
+      al.ok, (al.drift.length ? "ALARM, answer it in the ledger (reject the refit, or accept it and add a dated anchor), never by widening the measure: " + al.drift.map((k) => k + " " + F.constants[k] + " v " + A.fit[k] + " (SE " + F.se[k] + ")").join("; ") + " · " : "") +
+        "each constant's move from the anchor on the refit's own SE / pooled with the anchor's / on the error of the difference between nested fits (not asserted): " + sayMoves(rows, A.fit, F.constants) +
+        (hist.length ? " · the anchors before it, each against the one that replaced it: " + hist.join(" · ") : ""));
+    const planted = (k, n) => { const F2 = JSON.parse(JSON.stringify(F)); F2.constants[k] = A.fit[k] + n * F2.se[k]; return F2; };
+    ok("the alarm on fits built here: a constant 1.4 of its SE from the anchor is inside it (each of the " + al.keys.length + " in turn, above and below, the others on the anchor)",
+      al.keys.every((k) => { const base = JSON.parse(JSON.stringify(F)); al.keys.forEach((q) => { base.constants[q] = A.fit[q]; }); return [1.4, -1.4].every((n) => { const F2 = JSON.parse(JSON.stringify(base)); F2.constants[k] = A.fit[k] + n * F2.se[k]; return alarmOf(F2).ok; }); }));
+    bites("a constant planted 2 of its standard errors from the anchor (each of the " + al.keys.length + " in turn, above and below)", () => !al.keys.every((k) => !alarmOf(planted(k, 2)).ok && !alarmOf(planted(k, -2)).ok));
+    bites("a standard error dropped from the file, so one constant is not judged", () => { const F2 = JSON.parse(JSON.stringify(F)); delete F2.se.PP; return alarmOf(F2).ok; });
+    bites("the anchor's figure for a constant missing from the file", () => { const F2 = JSON.parse(JSON.stringify(F)); delete anchorOf(F2).fit.k; return alarmOf(F2).ok; });
+    bites("the alarm measured from the first anchor while a later one is in force (the latest anchor's figures planted on the first, the latest moved 2 SE off)", () => { const F2 = JSON.parse(JSON.stringify(F)), L = F2.anchors;
+      if (L.length < 2) { const add = JSON.parse(JSON.stringify(L[0])); add.date = "9999-12-31"; L.push(add); }
+      const lastA = anchorOf(F2); ANCHOR_KEYS.forEach((k) => { L[0].fit[k] = F2.constants[k]; lastA.fit[k] = F2.constants[k] + 2 * F2.se[k]; }); return alarmOf(F2).ok; });
+  }
 }
 
 /* ───────── the record behind the constants (the manager's ask of 4 Dec 2026: "use all deadlines for record") ───────── */
@@ -626,7 +681,10 @@ const H = (() => {
     return { nextOf, firstNext: nextOf(first), first,
       lastBefore: (g) => out(["log", "-1", "--format=%H", "--before=" + DEADLINE[g], "--", "data/mc_data.json"]).trim(),
       anyBefore: (g) => out(["log", "-1", "--format=%H", "--before=" + DEADLINE[g], "--", "data/mc_data.json", "src/mc_engine.js"]).trim() !== "",
-      firstCal: () => { const shas = out(["log", "--diff-filter=A", "--format=%H", "--", "data/certainty_cal.json"]).split("\n").filter(Boolean); return shas.length ? JSON.parse(out(["show", shas[shas.length - 1] + ":" + pre + "data/certainty_cal.json"])) : null; } };
+      firstCal: () => { const shas = out(["log", "--diff-filter=A", "--format=%H", "--", "data/certainty_cal.json"]).split("\n").filter(Boolean); return shas.length ? JSON.parse(out(["show", shas[shas.length - 1] + ":" + pre + "data/certainty_cal.json"])) : null; },
+      // every committed version of the constants file (one per commit that touched it), and the one at HEAD
+      everyCal: () => out(["log", "--format=%H", "--", "data/certainty_cal.json"]).split("\n").filter(Boolean).map((sha) => { try { return JSON.parse(out(["show", sha + ":" + pre + "data/certainty_cal.json"])); } catch (e) { return null; } }).filter(Boolean),
+      headCal: () => { try { return JSON.parse(out(["show", "HEAD:" + pre + "data/certainty_cal.json"])); } catch (e) { return null; } } };
   } catch (e) { return null; }
 })();
 function recordProblems(M, F, git) {
@@ -688,18 +746,31 @@ const flat = (P) => [].concat.apply([], Object.keys(P).map((k) => P[k]));
   bites("the rule's choice inverted", () => flat(recordProblems(mutant("pipeline/certainty_cal.cjs", 'adopted: diff <= lim ? "all" : "issued"', 'adopted: diff <= lim ? "issued" : "all"'), CALF, H)).length === 0);
   bites("a rebuilt origin that does not precede the first issued one (GW6 listed as rebuilt)", () => flat(recordProblems(mutant("pipeline/certainty_cal.cjs", "const REBUILT = [3, 4, 5]", "const REBUILT = [3, 4, 5, 6]"), CALF, H)).length === 0);
   bites("a rebuilt origin dropped (GW4)", () => flat(recordProblems(mutant("pipeline/certainty_cal.cjs", "const REBUILT = [3, 4, 5]", "const REBUILT = [3, 5]"), CALF, H)).length === 0);
-  // the first fit's own standard errors (FIRST_SE, used by the drift rule above) are the first committed record's, read from git
-  const firstSeProblems = (typed, rec) => { const bad = [];
-    if (!isObj(rec) || !isObj(rec.se)) return ["the first committed data/certainty_cal.json could not be read"];
-    if (!(rec.origins === 7 && rec.window === "GW6–12")) bad.push("the first committed record is " + rec.origins + " origins over " + rec.window + ", not the first fit's seven over GW6–12");
-    if (JSON.stringify(Object.keys(typed).sort()) !== JSON.stringify(Object.keys(rec.se).sort())) bad.push("the constants with a standard error differ: " + Object.keys(rec.se).join(","));
-    Object.keys(typed).forEach((k) => { if (typed[k] !== rec.se[k]) bad.push(k + " " + typed[k] + " typed, " + rec.se[k] + " committed"); });
-    return bad; };
-  if (H) {
-    const rec = safe(() => H.firstCal()), b = firstSeProblems(FIRST_SE, rec);
-    ok("record, first fit: the standard errors the drift rule gives the first fit are those of the record as first committed (7 origins, GW6–12; " + Object.keys(FIRST_SE).map((k) => k + " " + FIRST_SE[k]).join(", ") + ")", b.length === 0, b.join("; "));
-    bites("a first-fit standard error typed smaller than the record's (PP 0.19)", () => firstSeProblems(Object.assign({}, FIRST_SE, { PP: 0.19 }), rec).length === 0);
-  } else console.log("SKIP record, first fit: the first fit's standard errors against the first committed data/certainty_cal.json (no git history in this clone); the drift rule runs on the typed figures");
+  // the anchors the alarm is measured from: the stage's list, in the file, with its history
+  const ap = safe(() => anchorProblems(CALM, CALF, H, CALF)), L = Array.isArray(CALF.anchors) ? CALF.anchors : [];
+  ok("record, anchors: the file's anchors are the stage's dated list (" + (L.map((a) => a.date + " on " + a.origins + " deadlines").join(", ") || "none") + "), each a dated fit with its figures, standard errors, deadlines and reason, dates rising, the one in force the latest; the first is the first fit" +
+    (H ? " with the standard errors of the record as first committed, every later one a refit some committed record (or today's) holds, and the committed list is the start of today's" : " (git history not in this clone: the parts that read the committed records were not run)"),
+    Array.isArray(ap) && ap.length === 0, Array.isArray(ap) ? ap.join("; ") : ap.threw);
+  if (!H) console.log("SKIP record, anchors, the parts that read git (no git history in this clone): the first anchor's standard errors against the record as first committed, every later anchor against the committed records, and the committed list as the start of today's; the file-only parts ran above");
+  else if (Array.isArray(ap) && Array.isArray(ap.ahead) && ap.ahead.length) console.log("SKIP record, anchors, one part: the anchor" + (ap.ahead.length > 1 ? "s" : "") + " of " + ap.ahead.map((a) => a.date).join(", ") + " rest" + (ap.ahead.length > 1 ? "" : "s") + " on a record to " + ap.ahead.map((a) => a.recordAsOf).join(", ") +
+    ", later than this tree's own (to " + CALF.asOf + "): a refit on that record cannot be in this tree's history, so it is not looked for here; every other part ran above");
+  if (L.length) {
+    const both = (f) => { const F2 = JSON.parse(JSON.stringify(CALF)), M2 = { ANCHORS: null }; f(F2); M2.ANCHORS = JSON.parse(JSON.stringify(F2.anchors)); return anchorProblems(M2, F2, H, CALF).length === 0; };   // the stage and the file changed together: a silent edit
+    bites("an anchor silently replaced, history dropped (only the latest kept, in the stage and the file)", () => both((F2) => { F2.anchors = F2.anchors.slice(-1); if (F2.anchors.length === 1 && L.length === 1) F2.anchors[0].fit.PP += 0.1; F2.anchor = F2.anchors[0]; }));
+    bites("the first anchor rewritten with today's figures, its date kept", () => both((F2) => { ANCHOR_KEYS.forEach((k) => { F2.anchors[0].fit[k] = F2.constants[k] + (L.length === 1 ? 0.001 : 0); }); F2.anchor = F2.anchors[F2.anchors.length - 1]; }));
+    bites("the file's anchor in force left on an earlier one (or on none) while the list ends later", () => both((F2) => { F2.anchor = F2.anchors.length > 1 ? F2.anchors[0] : null; }));
+    bites("a new anchor dated before the one in force", () => both((F2) => { const add = JSON.parse(JSON.stringify(F2.anchors[F2.anchors.length - 1])); add.date = "2026-01-01"; F2.anchors.push(add); F2.anchor = add; }));
+    bites("an anchor without a standard error for one constant", () => both((F2) => { delete F2.anchors[F2.anchors.length - 1].se.PP; F2.anchor = F2.anchors[F2.anchors.length - 1]; }));
+    bites("the file's anchors edited away from the stage's list (the stage untouched)", () => { const F2 = JSON.parse(JSON.stringify(CALF)); F2.anchors[F2.anchors.length - 1].fit.PP += 0.01; F2.anchor = F2.anchors[F2.anchors.length - 1]; return anchorProblems(CALM, F2, H, CALF).length === 0; });
+    if (H) {
+      bites("a first-anchor standard error typed smaller than the record's as first committed (PP 0.19)", () => both((F2) => { F2.anchors[0].se.PP = 0.19; if (F2.anchors.length === 1) F2.anchor = F2.anchors[0]; }));
+      bites("an anchor the committed file holds is gone from today's list (the committed record read as holding one more than today's)", () => { const more = JSON.parse(JSON.stringify(L)), add = JSON.parse(JSON.stringify(L[L.length - 1])); add.date = "9999-12-31"; more.push(add);
+        return anchorProblems(CALM, CALF, Object.assign({}, H, { headCal: () => ({ anchors: more }) }), CALF).length === 0; });
+      bites("an anchor the committed file holds was rewritten (the committed record read with another figure on its first anchor)", () => { const other = JSON.parse(JSON.stringify(L)); other[0].fit.PP += 0.01;
+        return anchorProblems(CALM, CALF, Object.assign({}, H, { headCal: () => ({ anchors: other }) }), CALF).length === 0; });
+      bites("a new anchor typed with figures no record ever produced", () => both((F2) => { const add = JSON.parse(JSON.stringify(F2.anchors[F2.anchors.length - 1])); add.date = "9999-12-31"; add.recordAsOf = F2.asOf; add.fit.PP += 0.05; F2.anchors.push(add); F2.anchor = add; }));
+    } else console.log("SKIP mutations on the anchors that need git (no git history in this clone): a first-anchor standard error typed smaller than the record's, and a new anchor typed with figures no record produced");
+  }
 }
 /* E-234 (4 Dec 2026): the record grows by itself (pipeline/certainty_cal.cjs laterOrigins). Four rules, each with mutations:
    the reviewed typed list never shrinks; the git rule reproduces every reviewed origin from the real history; on a small
