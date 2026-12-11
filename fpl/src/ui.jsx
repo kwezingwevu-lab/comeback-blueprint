@@ -1819,6 +1819,19 @@ function nowFhHorizons(PLAN) {
     return { gameweek: B.weeks[0].epNet, month: month, season: B.weeks.reduce(function (a, w) { return a + w.epNet; }, 0), planWc: wcA.gw, nowWc: wcB.gw };
   } catch (e) { return null; }
 }
+/* 11 Dec 2026 (page review, finding 0): the horizons table's Best cell agrees with its own verdict and with the Wildcard-now table
+   on the same tab. best is the candidates' best on a horizon (the plan's own where there is none), nf Wildcard 1 now with the Free
+   Hit on the same weeks (nowFhHorizons, banked points added by the caller), tol PLAN.horizons.tol. "nowfh": that path beats the
+   best by more than the tolerance, so the cell is that path; "level": it is ahead inside the tolerance, so the cell carries its
+   figure and says level; "cand": the candidates' best, as before. Total on junk: anything not a number reads "cand". */
+function hzBestCell(best, nf, tol) {
+  const fin = function (x) { return typeof x === "number" && isFinite(x); };
+  const t = fin(tol) && tol >= 0 ? tol : 0;
+  if (!fin(best)) return { who: "cand", fig: NaN, d: null };
+  if (!fin(nf)) return { who: "cand", fig: best, d: null };
+  const d = nf - best;
+  return d > t ? { who: "nowfh", fig: nf, d: d } : d > 0 ? { who: "level", fig: nf, d: d } : { who: "cand", fig: best, d: d };
+}
 /* E-239 (B, 11 Dec 2026): the chips a path actually plays, read from its own weeks, so no sentence about a path names a chip it
    does not play. The copy said "the Free Hit and Bench Boost" in five places after the Bench Boost was played in GW14 (no path
    plays one in GW15-19). skip lists chips left out (the wildcard, which each sentence names apart). */
@@ -3581,12 +3594,29 @@ function solvedPlanView(mc, now, setting) {
       const sCost = function (c) { return c ? pS - c.score.season : NaN; };   // what a candidate takes off the total to the chip stop
       const cost = function (c) { return !c || c.key === "plan" || !(sCost(c) > 0.05) ? "none" : "−" + f1(sCost(c)) + " to GW" + lastGw; };
       const mGive = bs && bs.key !== "plan" ? pM - (banked + bs.score.month) : 0;
+      /* page review (11 Dec, finding 0): where Wildcard 1 now with the Free Hit (the path the Wildcard-now table prints for the same
+         weeks) beats a row's best by more than H.tol, the Best cell is that path and its cost is what it gives up on the other
+         horizons against the plan (and it breaks his wildcard week, which the verdict says); ahead inside H.tol, its figure, "level" */
+      const NFc = nowFhHorizons(PLAN);
+      const nfCost = function (hk) {
+        const g = [];
+        if (hk !== "gameweek" && pG - NFc.gameweek > 0.05) g.push("−" + f1(pG - NFc.gameweek) + " in GW" + gw);
+        if (hk !== "season" && pS - NFc.season > 0.05) g.push("−" + f1(pS - NFc.season) + " to GW" + lastGw);
+        if (hk !== "month" && pM - (banked + NFc.month) > 0.05) g.push("−" + f1(pM - (banked + NFc.month)) + " in " + mName);
+        return g.length ? g.join(", ") : "none";
+      };
+      const cell = function (c, candFig, hk, add, fmt, candCost) {
+        if (!c) return { best: "—", cost: candCost };
+        const x = hzBestCell(candFig, NFc && fin(NFc[hk]) ? add + NFc[hk] : null, tol);
+        return x.who === "nowfh" ? { best: fmt(x.fig), cost: nfCost(hk) } : x.who === "level" ? { best: fmt(x.fig), cost: "level" } : { best: fmt(candFig), cost: candCost };
+      };
+      const cG = cell(bg, bg ? bg.score.gameweek : NaN, "gameweek", 0, f1, cost(bg)), cM = cell(bm, bm ? banked + bm.score.month : NaN, "month", banked, f0, cost(bm)),
+        cS = cell(bs, bs ? bs.score.season : NaN, "season", 0, f0, mGive > 0.05 ? "−" + f1(mGive) + " in " + mName : "none");
       view.horizons = {
         rows: [
-          { k: "GW" + gw, mine: f1(pG), best: bg ? f1(bg.score.gameweek) : "—", cost: cost(bg) },
-          { k: mName + " (" + mSpan + ")", mine: f0(pM) + (banked ? " (" + f0(banked) + " banked)" : ""), best: bm ? f0(banked + bm.score.month) : "—", cost: cost(bm) },
-          { k: "To GW" + lastGw, mine: f0(pS) + (fin(H.seasonBanked) ? " (+" + f0(H.seasonBanked) + " banked)" : ""), best: bs ? f0(bs.score.season) : "—",
-            cost: mGive > 0.05 ? "−" + f1(mGive) + " in " + mName : "none" }
+          { k: "GW" + gw, mine: f1(pG), best: cG.best, cost: cG.cost },
+          { k: mName + " (" + mSpan + ")", mine: f0(pM) + (banked ? " (" + f0(banked) + " banked)" : ""), best: cM.best, cost: cM.cost },
+          { k: "To GW" + lastGw, mine: f0(pS) + (fin(H.seasonBanked) ? " (+" + f0(H.seasonBanked) + " banked)" : ""), best: cS.best, cost: cS.cost }
         ],
         verdict: "", chase: "", lenses: [],
         bbNow: !!(T && ok(T.bbNow))   // the Bench Boost now path exists, so its certainty line may print under its lens row

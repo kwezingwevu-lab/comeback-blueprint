@@ -1854,10 +1854,27 @@ console.log("--- v110 D2 · the Classic plan panel ---");
       const bg = byKey(H.best.gameweek), bm = byKey(H.best.month), bs = byKey(H.best.season);
       const cost = function (c) { return c.key === "plan" || !(pS - c.score.season > 0.05) ? "none" : "−" + f1(pS - c.score.season) + " to GW" + lastGw; };
       const mGive = bs.key !== "plan" ? pM - (banked + bs.score.month) : 0;
+      /* restated 11 Dec 2026 (page review finding 0, PRV0), not loosened: a row's Best is the candidates' best unless Wildcard 1 now
+         with the Free Hit (the path the Wildcard-now table prints, worked out here from timing.nowFh's own weeks) is ahead of it;
+         beyond H.tol the cell is that path with what it gives up on the other horizons, inside H.tol its figure and "level" */
+      const nfT = (function () { const A = SP.plan, B = SP.timing && SP.timing.nowFh, M = H.month;
+        if (!B || !Array.isArray(B.weeks) || B.weeks.length !== A.weeks.length || !A.weeks.every(function (x, i) { return B.weeks[i] && B.weeks[i].gw === x.gw && isFinite(B.weeks[i].epNet); })) return null;
+        const wa = A.weeks.filter(function (x) { return x.chip === "wildcard"; })[0], wb = B.weeks.filter(function (x) { return x.chip === "wildcard"; })[0];
+        if (!wa || !wb || wa.gw === wb.gw) return null;
+        const sm = function (f) { return B.weeks.filter(f).reduce(function (a, x) { return a + x.epNet; }, 0); };
+        return { gameweek: B.weeks[0].epNet, month: sm(function (x) { return x.gw >= M.start && x.gw <= M.stop; }), season: sm(function () { return true; }) }; })();
+      const hzT = isFinite(H.tol) ? H.tol : 0;
+      const nfGive = function (hk) { const g = [];
+        if (hk !== "gameweek" && pG - nfT.gameweek > 0.05) g.push("−" + f1(pG - nfT.gameweek) + " in GW" + w.gw);
+        if (hk !== "season" && pS - nfT.season > 0.05) g.push("−" + f1(pS - nfT.season) + " to GW" + lastGw);
+        if (hk !== "month" && pM - (banked + nfT.month) > 0.05) g.push("−" + f1(pM - (banked + nfT.month)) + " in " + mName);
+        return g.length ? g.join(", ") : "none"; };
+      const cellW = function (candFig, hk, add, fmt, candCost) { if (!nfT) return fmt(candFig) + " " + candCost; const d = add + nfT[hk] - candFig;
+        return d > hzT ? fmt(add + nfT[hk]) + " " + nfGive(hk) : d > 0 ? fmt(add + nfT[hk]) + " level" : fmt(candFig) + " " + candCost; };
       const rowsWant = [
-        "GW" + w.gw + " " + f1(pG) + " " + f1(bg.score.gameweek) + " " + cost(bg),
-        mName + " (" + mSpan + ") " + f0(pM) + (banked ? " (" + f0(banked) + " banked)" : "") + " " + f0(banked + bm.score.month) + " " + cost(bm),
-        "To GW" + lastGw + " " + f0(pS) + (H.seasonBanked !== null && isFinite(H.seasonBanked) ? " (+" + f0(H.seasonBanked) + " banked)" : "") + " " + f0(bs.score.season) + " " + (mGive > 0.05 ? "−" + f1(mGive) + " in " + mName : "none")
+        "GW" + w.gw + " " + f1(pG) + " " + cellW(bg.score.gameweek, "gameweek", 0, f1, cost(bg)),
+        mName + " (" + mSpan + ") " + f0(pM) + (banked ? " (" + f0(banked) + " banked)" : "") + " " + cellW(banked + bm.score.month, "month", banked, f0, cost(bm)),
+        "To GW" + lastGw + " " + f0(pS) + (H.seasonBanked !== null && isFinite(H.seasonBanked) ? " (+" + f0(H.seasonBanked) + " banked)" : "") + " " + cellW(bs.score.season, "season", 0, f0, mGive > 0.05 ? "−" + f1(mGive) + " in " + mName : "none")
       ];
       const tbl = part(h1, "plan-horizons");
       const miss = rowsWant.filter(function (x) { return tbl.indexOf(x) < 0; });
@@ -1906,6 +1923,47 @@ console.log("--- v110 D2 · the Classic plan panel ---");
         assert("E-239-C-planted-Wildcard-1-now-behind-in-the-month-reads-the-best-found-and-level-reads-level",
           vb.indexOf(shortOld(bm, mName, pM, banked + bm.score.month) + (bm.key === "plan" || banked + bm.score.month - pM <= 0.05 ? "," : "")) >= 0 && vb.indexOf("the best found for " + mName + " with") < 0 &&
             vl.indexOf("level with Wildcard 1 now for " + mName) >= 0 && cRule(Sl, vl).length === 0 && cRule(Sb, vb).length === 0, "behind «" + vb + "» · level «" + vl + "»");
+      }
+      /* PRV0 (11 Dec 2026, page review finding 0): no horizons row prints a Best below a path the Wildcard-now table prints for
+         the same weeks (its GW<first> week, its month row plus the month's banked points, its total to the chip stop). The rule
+         reads the rendered table's cells and wcNowView, as the tab draws them; the mutation is the old cell (the candidates'
+         best alone), asserted only where Wildcard 1 now is ahead of the candidates in the printed precision. */
+      {
+        const wv = F("wcNowView")(MCP, CTX);
+        const cellsOf = function (html) { const r = raw(html, "plan-horizons"), out = [], re = /<span[^>]*>([^<]*)<\/span>/g; let mm; while ((mm = re.exec(r))) out.push(mm[1].replace(/&amp;/g, "&")); return out; };
+        const hzRows = function (html) { const c = cellsOf(html), rows = []; for (let i = 4; i + 3 < c.length; i += 4) rows.push({ k: c[i], mine: c[i + 1], best: c[i + 2], cost: c[i + 3] }); return rows; };
+        const prv0 = function (rows, W) { if (!W || !W.ok || !W.month || rows.length < 3) return ["no table or no Wildcard-now table"];
+          const bad = [], want = [[0, W.rows[0].b, f1], [1, banked + W.month.b, f0], [2, W.cols[0].window, f0]];
+          want.forEach(function (x) { const r = rows[x[0]], v = Number(String(r.best).replace("−", "-")), p = Number(x[2](x[1]));
+            if (!(v >= p - 1e-9)) bad.push(r.k + ": Best " + r.best + " below Wildcard 1 now's " + x[2](x[1])); });
+          return bad; };
+        if (wv.ok && wv.month && wv.rows.length && wv.rows[0].gw === w.gw && wv.month.from === pl.weeks.filter(function (x) { return x.gw >= H.month.start; })[0].gw) {
+          const R0 = hzRows(h1), b0 = prv0(R0, wv);
+          assert("PRV0-no-horizons-row-prints-a-Best-below-the-path-the-Wildcard-now-table-prints-for-the-same-weeks", R0.length >= 3 && b0.length === 0, b0.join(" · ") + " · rows " + JSON.stringify(R0));
+          const oldRows = [{ k: R0[0].k, best: f1(bg.score.gameweek) }, { k: R0[1].k, best: f0(banked + bm.score.month) }, { k: R0[2].k, best: f0(bs.score.season) }];
+          const nfAhead = [f1(wv.rows[0].b) > f1(bg.score.gameweek), Number(f0(banked + wv.month.b)) > Number(f0(banked + bm.score.month)), Number(f0(wv.cols[0].window)) > Number(f0(bs.score.season))];
+          if (Number(f1(wv.rows[0].b)) > Number(f1(bg.score.gameweek)) || nfAhead[1] || nfAhead[2]) assert("PRV0-mutation-the-old-cell-the-candidates'-best-alone-is-caught", prv0(oldRows, wv).length > 0, JSON.stringify(oldRows));
+          else console.log("SKIP PRV0-mutation-the-old-cell-the-candidates'-best-alone-is-caught — on this block Wildcard 1 now is not ahead of the candidates' best on any horizon in the printed precision, so the old cell is the right one");
+          // the cost cell: a path ahead beyond the tolerance never reads "none" while it gives something up against the plan; inside it reads "level"
+          const costOk = function (rows) { return !nfT ? true : [["gameweek", 0, 0], ["month", 1, banked], ["season", 2, 0]].every(function (x) {
+            const cand = x[0] === "gameweek" ? bg.score.gameweek : x[0] === "month" ? banked + bm.score.month : bs.score.season, d = x[2] + nfT[x[0]] - cand, r = rows[x[1]];
+            return d > hzT ? r.cost === nfGive(x[0]) : d > 0 ? r.cost === "level" : r.cost !== "level"; }); };
+          assert("PRV0-the-cost-cell-of-a-Wildcard-now-best-is-what-it-gives-up-and-level-inside-the-tolerance", costOk(R0), JSON.stringify(R0));
+          if (nfT && (banked + nfT.month - (banked + bm.score.month) > hzT)) assert("PRV0-mutation-a-Wildcard-now-best-costed-none-is-caught", nfGive("month") === "none" || !costOk(R0.map(function (r, i) { return i === 1 ? Object.assign({}, r, { cost: "none" }) : r; })), nfGive("month"));
+          else console.log("SKIP PRV0-mutation-a-Wildcard-now-best-costed-none-is-caught — Wildcard 1 now is not ahead beyond the tolerance in the month on this block");
+          // planted: Wildcard 1 now moved behind the candidates in the month (the old cell returns) and level there ("level")
+          if (nf0) {
+            const moveM = function (delta) { const S = JSON.parse(JSON.stringify(SP)), M = S.horizons.month, ws = S.timing.nowFh.weeks.filter(function (x) { return x.gw >= M.start && x.gw <= M.stop; });
+              const cur = ws.reduce(function (a, x) { return a + x.epNet; }, 0), want = bm.score.month + delta; ws[ws.length - 1].epNet += want - cur; return S; };
+            const rowsOf = function (S) { const r = tryRender("TabPlan", props({ mc: mcWith(S) })); return r.ok ? hzRows(r.html) : []; };
+            const Rb = rowsOf(moveM(-(hzT + 1))), Rl = rowsOf(moveM(hzT / 2)), Ra = rowsOf(moveM(hzT + 1.5));
+            assert("PRV0-planted-Wildcard-1-now-behind-ahead-and-level-in-the-month-read-the-candidates'-best-its-own-figure-and-level",
+              Rb.length >= 3 && Rb[1].best === f0(banked + bm.score.month) && Rb[1].cost === cost(bm) &&
+                Rl.length >= 3 && Rl[1].best === f0(banked + bm.score.month + hzT / 2) && Rl[1].cost === "level" &&
+                Ra.length >= 3 && Ra[1].best === f0(banked + bm.score.month + hzT + 1.5) && Ra[1].cost !== "level",
+              "behind " + JSON.stringify(Rb[1]) + " · level " + JSON.stringify(Rl[1]) + " · ahead " + JSON.stringify(Ra[1]));
+          }
+        } else console.log("SKIP PRV0-no-horizons-row-prints-a-Best-below-the-path-the-Wildcard-now-table-prints-for-the-same-weeks — the Wildcard-now table is not drawn for the horizons' weeks on this block (" + (wv.note || "no month") + ")");
       }
       // E-239 (C, finding 28): the Wildcard-now table's month row is labelled from the first week it actually sums
       {
