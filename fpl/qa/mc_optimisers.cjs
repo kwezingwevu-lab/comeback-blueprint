@@ -36,14 +36,18 @@
  *     first count to the Draft horizon (on the shipped sheet, or a copy with its signings locked when it has none); and the
  *     settled sheet's rules that need no sign-now line run again on the shipped settled block when it is not the block with
  *     lines (round three), while a mutation the week cannot feed is fed by a planted qualifier (qa/lib_prerun.cjs)
- *   The claim list before the run (FIX-11DEC, 11 Dec 2026), on the live pre-run block and on a FROZEN copy of the block of
+ *   The claim list before the run (E-240, 11 Dec 2026), on the live pre-run block and on a FROZEN copy of the block of
  *     11 Dec 2026 (qa/fixtures/draft/claims_gw15, with its manifest): (a) no unlisted backup, at any place behind the first
  *     choice for its drop, gives a list that raises the gameweek, or is level on it and better to the Draft horizon;
  *     (b) every list the search took was taken by the rule, recomputed here step by step: a gameweek step raises the
  *     gameweek mean, a horizon step is level on it and never lowers it by more than MC_LIST_STEP; (c) two builds give the
  *     same bytes; the labels, the lists-tried counts and the bound on the work are the builder's own. Mutations, on copies
  *     of src/mc_analysis.js built on the frozen block: the append-only builder, the builder with no horizon tie-break, the
- *     tie-break without its gameweek guard; a copy that does not load is a failure, never a bite
+ *     tie-break without its gameweek guard; a copy that does not load is a failure, never a bite. Three clauses no real
+ *     block's figures decide are held by planted scores (the builder run on the frozen block's real first choices and
+ *     backups, with M.claimsMC answering from a planted table): the horizon tie-break inside a gameweek step, the level
+ *     guard's peak and first-choices floor, and the drop move; each with its mutant (tie-break removed; the guard cut to the
+ *     list in hand alone, or without its peak, or without its floor; the drop move removed)
  *   Trades: data/pre.json's trades are this search's, split both-gain first, and every trade meets the thresholds
  *   Price watch (on the plan's first week, with the bank from PLAN.replay, never the solver's field — §6): the
  *     shortfall is never negative, and a suggested fix is like for like, frees enough and keeps the club cap
@@ -178,7 +182,7 @@ const roster = M.draftRoster(), mine = new Set(roster.map((p) => p.id)), poolIds
    The rivals' draws as M.claimsMC draws them (seeded mulberry; each rival as active as the league's log shows, lodging about as
    many claims as they usually do, picked from their eight best moves to the horizon), rebuilt in this suite and never taken
    from the builder, and a list's two measures over them: the next gameweek's best eleven and the Draft value to the horizon,
-   with how often each line lands. The E-225 and FIX-11DEC rules read lists through this. */
+   with how often each line lands. The E-225 and E-240 rules read lists through this. */
 const listMeasures = (Mx, MCx, g, hzE, runs, seed) => {
   const Px = Mx.P, ids0 = Mx.draftRoster().map((p) => p.id), order = Mx.waiverOrder();
   const cW = new Map(), cH = new Map(), key = (ids) => ids.slice().sort((a, b) => a - b).join(",");
@@ -201,7 +205,7 @@ const listMeasures = (Mx, MCx, g, hzE, runs, seed) => {
     const out = { mean: sw / runs, hz: sh / runs, land: land }; seen.set(sig, out); return out; };
   return { evalL: evalL, wkI: wkI, hzI: hzI, ids0: ids0 };
 };
-/* FIX-11DEC (11 Dec 2026). The claim list the builder lodged on 11 Dec was Mukiele, Tonali, Ajayi; N.Williams directly behind
+/* E-240 (11 Dec 2026). The claim list the builder lodged on 11 Dec was Mukiele, Tonali, Ajayi; N.Williams directly behind
    Mukiele gave a list level on GW15 and better to GW20 on the sheet's own runs, and the builder could not find it: it only
    appended a backup at the end, and between two lists level on the gameweek it had no horizon tie-break. The rules below are
    the builder's rule (src/mc_analysis.js weekFirstClaims), recomputed here from listMeasures, on any pre-run sheet S:
@@ -300,7 +304,13 @@ const FIX_MUT = {
   appendOnly: ["for (let k = cur.length; k > fi; k--) {", "for (let k = cur.length; k >= cur.length; k--) {"],
   noTieBreak: ['if (hzR(hb.list).mean - h0 > MC_LIST_HZ_STEP) { pick = hb; by = "horizon"; }', 'if (false) { pick = hb; by = "horizon"; }'],
   noGuard: ["return n.w.mean >= lo && !(n.added != null", "return !(n.added != null"],
-  overCount: ["tried += needW.length;", "tried += lists.length;"]
+  overCount: ["tried += needW.length;", "tried += lists.length;"],
+  // three clauses no figure of a real block decided (the review of 11 Dec 2026); each is held by a planted case below
+  noStepTieBreak: ["if (hzR(hb.list).mean - hzR(top.list).mean > MC_LIST_HZ_STEP) pick = hb;", "if (false) pick = hb;"],
+  guardInHand: ["const lo = Math.max(curW - MC_LIST_STEP, peakW - MC_LIST_STEP, floorW);", "const lo = curW - MC_LIST_STEP;"],
+  noPeak: ["const lo = Math.max(curW - MC_LIST_STEP, peakW - MC_LIST_STEP, floorW);", "const lo = Math.max(curW - MC_LIST_STEP, floorW);"],
+  noFloor: ["const lo = Math.max(curW - MC_LIST_STEP, peakW - MC_LIST_STEP, floorW);", "const lo = Math.max(curW - MC_LIST_STEP, peakW - MC_LIST_STEP);"],
+  noDrop: ['cur.forEach(function (c, i) { if (c.kind === "backup") nb.push({ list: cur.slice(0, i).concat(cur.slice(i + 1)), added: null }); });', "/* the drop move removed */"]
 };
 
 /* ---------------------------------------------------------------- the claims sheet
@@ -536,15 +546,15 @@ ok("a settled block whose sign-now part has lines is rebuilt from this one (" + 
     ok("E-225 GW" + g + " as is " + Sp.weekNow.toFixed(2) + " and with every first choice " + Sp.weekIfAll.toFixed(2) + " are the roster's, and the expected " + Sp.weekExpected.toFixed(2) + " sits between them" + (allUp ? "" : " (not every first choice raises the week: the bound is not asserted)"),
       Math.abs(Sp.weekNow - wkI(ids0)) < 1e-9 && Math.abs(Sp.weekIfAll - wkI(rA)) < 1e-9 && (!allUp || between(Sp.weekExpected)), "");
     if (allUp) ok("mutation: an expected figure above every first choice landing is caught", !between(Sp.weekIfAll + tol + 0.5), "");
-    /* ---- FIX-11DEC on this block's pre-run sheet: the rules, whatever the week holds (their mutations bite on the frozen block
+    /* ---- E-240 on this block's pre-run sheet: the rules, whatever the week holds (their mutations bite on the frozen block
        below, where there is always something to bite on, E-237) */
     {
       const nmL = (LL) => LL.map((c) => who(Pp[c.add])).join(", ") || "no line";
       const A = fixBeaten(Mp, Sp, g, LMp);
-      ok("FIX-11DEC (a) no unlisted backup, at any place behind the first choice for its drop (" + A.n + " lists, " + A.direct + " of them directly behind the first choice they back), raises the list's expected GW" + g + " points by more than " + AN.MC_LIST_STEP +
+      ok("E-240 (a) no unlisted backup, at any place behind the first choice for its drop (" + A.n + " lists, " + A.direct + " of them directly behind the first choice they back), raises the list's expected GW" + g + " points by more than " + AN.MC_LIST_STEP +
         ", or leaves them level and adds more than " + AN.MC_LIST_HZ_STEP + " to GW" + hzE, A.bad.length === 0, A.bad.slice(0, 2).map((b) => b.text).join("; "));
       const PB = fixPath(Mp, Sp, g, LMp);
-      ok("FIX-11DEC (b) every list the search took (" + (Sp.path || []).map((st) => st.by + ": " + nmL(st.list)).join(" → ") + ") is one legal move from the last and was taken by the rule: a gameweek step raises GW" + g + " by more than " + AN.MC_LIST_STEP +
+      ok("E-240 (b) every list the search took (" + (Sp.path || []).map((st) => st.by + ": " + nmL(st.list)).join(" → ") + ") is one legal move from the last and was taken by the rule: a gameweek step raises GW" + g + " by more than " + AN.MC_LIST_STEP +
         "; a horizon step is level on GW" + g + ", never lowers it by more than " + AN.MC_LIST_STEP + " and adds more than " + AN.MC_LIST_HZ_STEP + " to GW" + hzE, PB.length === 0, PB.slice(0, 2).join("; "));
       // planted: a horizon step to the list one line short, where that lowers the gameweek by more than the step
       { const shorts = L.map((x, i) => L.slice(0, i).concat(L.slice(i + 1))).filter((t) => E0.mean - evalL(t).mean > AN.MC_LIST_STEP);
@@ -552,15 +562,15 @@ ok("a settled block whose sign-now part has lines is rebuilt from this one (" + 
           ok("mutation: a horizon step planted on the path that lowers GW" + g + " by " + (E0.mean - m.mean).toFixed(3) + " is caught", fixPath(Mp, mut, g, LMp).some((b) => /lowers GW/.test(b)), ""); }
         else console.log("SKIP mutation: a planted horizon step that lowers the week — no line of this week's list can be taken out at a cost of more than " + AN.MC_LIST_STEP + " (it bites on the frozen block below)"); }
       const LB = fixLabels(Mp, Sp, g, hzE, LMp);
-      ok("FIX-11DEC every line keeps its labels (first choice, backup for whom, costs later), its figures and its land rate, fit and like for like, the first choices weekFirstSwaps' own", LB.length === 0, LB.slice(0, 2).join("; "));
+      ok("E-240 every line keeps its labels (first choice, backup for whom, costs later), its figures and its land rate, fit and like for like, the first choices weekFirstSwaps' own", LB.length === 0, LB.slice(0, 2).join("; "));
       const C1 = fixCount(AN, MCp, PLAN.draft.pairs);
-      ok("FIX-11DEC (c) a second build, on a fresh engine, gives the same bytes as the first (" + JSON.stringify(Sp).length + " characters)", JSON.stringify(C1.S) === JSON.stringify(Sp), "");
-      ok("FIX-11DEC the lists-tried counts are honest: " + C1.S.tried + " lists scored on GW" + g + " and " + C1.S.triedHorizon + " of them to GW" + hzE + ", each once, counted here at M.claimsMC; no more than " + AN.MC_LIST_PASSES + " passes of at most candidates × (lines + 1) + 2 × lines lists",
+      ok("E-240 (c) a second build, on a fresh engine, gives the same bytes as the first (" + JSON.stringify(Sp).length + " characters)", JSON.stringify(C1.S) === JSON.stringify(Sp), "");
+      ok("E-240 the lists-tried counts are honest: " + C1.S.tried + " lists scored on GW" + g + " and " + C1.S.triedHorizon + " of them to GW" + hzE + ", each once, counted here at M.claimsMC; no more than " + AN.MC_LIST_PASSES + " passes of at most candidates × (lines + 1) + 2 × lines lists",
         C1.S.tried === C1.week && C1.S.triedHorizon === C1.horizon && C1.twice === 0 && C1.S.triedHorizon <= C1.S.tried && (C1.S.path || []).length - 1 <= AN.MC_LIST_PASSES &&
           C1.S.tried <= 1 + (C1.S.path || []).length * (C1.S.candidates * (AN.MC_LIST_MAX + 1) + 2 * AN.MC_LIST_MAX), C1.week + " / " + C1.horizon + " counted, " + C1.twice + " scored twice");
     }
   }
-  /* ---- FIX-11DEC on the frozen block of 11 Dec 2026 (qa/fixtures/draft/claims_gw15: the engine block cut to what the claims
+  /* ---- E-240 on the frozen block of 11 Dec 2026 (qa/fixtures/draft/claims_gw15: the engine block cut to what the claims
      sheet reads, the day's solved pairs, a manifest). The live block changes every week; the block the defect was found on does
      not, so the mutations always have something to bite on (E-237). Every figure printed is computed here from the fixture. */
   {
@@ -569,15 +579,15 @@ ok("a settled block whose sign-now part has lines is rebuilt from this one (" + 
     const manT = rdF("MANIFEST.json"), blkT = rdF("mc_block.json"), prsT = rdF("pairs.json"), MAN = manT ? pj(manT) : null, FX = blkT ? pj(blkT) : null, pairsF = prsT ? pj(prsT) : null;
     const fxOk = !!MAN && !!FX && Array.isArray(pairsF) && !!MAN.files && !!MAN.files["mc_block.json"] && MAN.files["mc_block.json"].sha1 === sha1(blkT) && !!MAN.files["pairs.json"] && MAN.files["pairs.json"].sha1 === sha1(prsT) &&
       MAN.captured_at === FX.asOf && MAN.next_gameweek === FX.gw.next && FX.draft.waiversProcessed === false && typeof MAN.source === "object" && /^[0-9a-f]{7,40}$/.test(String(MAN.source.commit)) && /^[0-9a-f]{40}$/.test(String(MAN.source.sha1));
-    ok("FIX-11DEC the frozen block is the one its manifest names (captured " + (MAN ? MAN.captured_at : "?") + ", from commit " + (MAN && MAN.source ? MAN.source.commit : "?") + "; both files match their sha1), a pre-run block", fxOk, "");
+    ok("E-240 the frozen block is the one its manifest names (captured " + (MAN ? MAN.captured_at : "?") + ", from commit " + (MAN && MAN.source ? MAN.source.commit : "?") + "; both files match their sha1), a pre-run block", fxOk, "");
     if (fxOk) {
       const Mf = ENG.create(FX), Hf = AN.mcHorizon(Mf, FX), gF = Hf.next, hzF = Hf.dEnd, Pf = Mf.P, OPT = { mc: true, fitOnly: true };
       const nmF = (LL) => LL.map((c) => who(Pf[c.add])).join(", ") || "no line";
       const C1 = fixCount(AN, FX, pairsF), Sf = C1.S, LMf = listMeasures(Mf, FX, gF, hzF, Sf.runs, Sf.seed);
       const A = fixBeaten(Mf, Sf, gF, LMf), PB = fixPath(Mf, Sf, gF, LMf), LB = fixLabels(Mf, Sf, gF, hzF, LMf);
-      ok("FIX-11DEC on the frozen block the builder lodges " + nmF(Sf.sheet) + " (GW" + gF + " " + A.base.mean.toFixed(4) + ", to GW" + hzF + " " + A.base.hz.toFixed(3) + "), and (a) no unlisted backup at any place behind its first choice (" + A.n + " lists, " + A.direct + " directly behind) beats it",
+      ok("E-240 on the frozen block the builder lodges " + nmF(Sf.sheet) + " (GW" + gF + " " + A.base.mean.toFixed(4) + ", to GW" + hzF + " " + A.base.hz.toFixed(3) + "), and (a) no unlisted backup at any place behind its first choice (" + A.n + " lists, " + A.direct + " directly behind) beats it",
         Sf.rule === "week-first" && Sf.sheet.length > 0 && A.bad.length === 0 && A.direct > 0, A.bad.slice(0, 2).map((b) => b.text).join("; "));
-      ok("FIX-11DEC on the frozen block (b) the path (" + (Sf.path || []).map((st) => st.by + ": " + nmF(st.list)).join(" → ") + ") is taken by the rule, step by step, with a horizon step on it; every line keeps its labels",
+      ok("E-240 on the frozen block (b) the path (" + (Sf.path || []).map((st) => st.by + ": " + nmF(st.list)).join(" → ") + ") is taken by the rule, step by step, with a horizon step on it; every line keeps its labels",
         PB.length === 0 && LB.length === 0 && (Sf.path || []).some((st) => st.by === "horizon"), PB.concat(LB).slice(0, 2).join("; "));
       // mutation (a): the append-only builder, the defect itself, and the builder with no horizon tie-break
       const mutSheet = (key) => { const An = mutantAN(key, FIX_MUT[key][0], FIX_MUT[key][1]); if (!An) return null; try { return An.buildDraftSheet(ENG.create(FX), FX, pairsF, OPT); } catch (e) { return null; } };
@@ -589,7 +599,7 @@ ok("a settled block whose sign-now part has lines is rebuilt from this one (" + 
         !!St && JSON.stringify(AN.sheetLines(St)) !== JSON.stringify(AN.sheetLines(Sf)) && At.bad.some((b) => b.direct), St ? At.bad.length + " lists beat it" : "the copy did not load");
       // the two lists side by side, on both measures
       if (Sa) { const o = LMf.evalL(Sa.sheet), n = A.base;
-        ok("FIX-11DEC on the frozen block the builder's list is level or better on GW" + gF + " and better to GW" + hzF + " than the append-only builder's: GW" + gF + " " + n.mean.toFixed(4) + " against " + o.mean.toFixed(4) + ", to GW" + hzF + " " + n.hz.toFixed(3) + " against " + o.hz.toFixed(3),
+        ok("E-240 on the frozen block the builder's list is level or better on GW" + gF + " and better to GW" + hzF + " than the append-only builder's: GW" + gF + " " + n.mean.toFixed(4) + " against " + o.mean.toFixed(4) + ", to GW" + hzF + " " + n.hz.toFixed(3) + " against " + o.hz.toFixed(3),
           n.mean >= o.mean - AN.MC_LIST_STEP && n.hz - o.hz > AN.MC_LIST_HZ_STEP, ""); }
       // mutation (b): the tie-break with its gameweek guard taken out
       const Sg = mutSheet("noGuard"), Pg = Sg ? fixPath(Mf, Sg, gF, LMf) : null, low = Pg ? Pg.filter((b) => /is a horizon step that lowers GW/.test(b)) : [];
@@ -597,16 +607,69 @@ ok("a settled block whose sign-now part has lines is rebuilt from this one (" + 
         !!Sg && low.length > 0, Sg ? Pg.slice(0, 1).join("") || "its path is clean" : "the copy did not load");
       // (c) determinism, and the counts
       const S2 = AN.buildDraftSheet(ENG.create(FX), FX, pairsF, OPT);
-      ok("FIX-11DEC (c) on the frozen block two builds on fresh engines give the same bytes (" + JSON.stringify(Sf).length + " characters), and the append-only copy's bytes are not these", JSON.stringify(Sf) === JSON.stringify(S2) && !!Sa && JSON.stringify(Sa) !== JSON.stringify(Sf), "");
-      ok("FIX-11DEC on the frozen block the lists-tried counts are honest: " + Sf.tried + " lists scored on GW" + gF + ", " + Sf.triedHorizon + " of them to GW" + hzF + ", each once (" + Sf.candidates + " candidate backups, " + ((Sf.path || []).length - 1) + " steps)",
+      ok("E-240 (c) on the frozen block two builds on fresh engines give the same bytes (" + JSON.stringify(Sf).length + " characters), and the append-only copy's bytes are not these", JSON.stringify(Sf) === JSON.stringify(S2) && !!Sa && JSON.stringify(Sa) !== JSON.stringify(Sf), "");
+      ok("E-240 on the frozen block the lists-tried counts are honest: " + Sf.tried + " lists scored on GW" + gF + ", " + Sf.triedHorizon + " of them to GW" + hzF + ", each once (" + Sf.candidates + " candidate backups, " + ((Sf.path || []).length - 1) + " steps)",
         Sf.tried === C1.week && Sf.triedHorizon === C1.horizon && C1.twice === 0 && Sf.tried <= 1 + (Sf.path || []).length * (Sf.candidates * (AN.MC_LIST_MAX + 1) + 2 * AN.MC_LIST_MAX), C1.week + " / " + C1.horizon + " counted, " + C1.twice + " scored twice");
       { const An = mutantAN("overCount", FIX_MUT.overCount[0], FIX_MUT.overCount[1]), Cm = An ? fixCount(An, FX, pairsF) : null;
         ok("mutation: a copy that counts a list again each time the search meets it reports " + (Cm ? Cm.S.tried : "nothing: the copy did not load") + " lists tried against " + (Cm ? Cm.week : "?") + " scored, and is caught",
           !!Cm && Cm.S.tried !== Cm.week && JSON.stringify(AN.sheetLines(Cm.S)) === JSON.stringify(AN.sheetLines(Sf)), ""); }
       // the horizon sheet (B7, no weekFirst) is not touched by the fix: the mutants write the same one
       { const B7 = JSON.stringify(AN.buildClaimSheet(ENG.create(FX), FX, pairsF, { mc: true, fitOnly: true })), An = mutantAN("appendOnly", FIX_MUT.appendOnly[0], FIX_MUT.appendOnly[1]);
-        ok("FIX-11DEC the parity-proven horizon sheet (buildClaimSheet without weekFirst) does not pass through the changed search: the append-only copy writes the same sheet, byte for byte",
+        ok("E-240 the parity-proven horizon sheet (buildClaimSheet without weekFirst) does not pass through the changed search: the append-only copy writes the same sheet, byte for byte",
           !!An && B7 === JSON.stringify(An.buildClaimSheet(ENG.create(FX), FX, pairsF, { mc: true, fitOnly: true })) && JSON.parse(B7).rule === undefined && JSON.parse(B7).path === undefined, ""); }
+      /* ---- E-240, planted (the review of 11 Dec 2026). Three clauses of the rule that the frozen block's own figures never
+         decide: (i) inside a gameweek step, among the lists that raise the week and sit within MC_LIST_STEP of the best, the
+         horizon picks when it is more than MC_LIST_HZ_STEP better; (ii) a horizon step is never taken more than MC_LIST_STEP under
+         the highest gameweek mean any list in hand has had (the peak), nor under the first choices alone (the floor); (iii) a
+         backup a better one has made redundant is dropped. Each case runs the real builder (or a mutant copy) on the frozen
+         block, its real first choices and its real candidate backups, with M.claimsMC answering from a planted table keyed on
+         the list (week mean, horizon mean; every unplanted list far below both): the scores are planted, the search and its rule
+         are the builder's own. Every planted figure is a judgment chosen to sit either side of the two steps, never a fact. */
+      {
+        const sgP = (l) => l.map((c) => c.add + ":" + c.drop).join("|"), byP = (S) => (S && Array.isArray(S.path) ? S.path.map((st) => st.by).join(",") : "no path");
+        const F0 = (Sf.path && Sf.path[0] ? Sf.path[0].list : []).map((c) => ({ add: c.add, drop: c.drop, kind: "first" }));
+        const CB = fixCands(Mf, Sf, gF, LMf).filter((c) => !F0.some((f) => f.add === c.add));
+        const W0 = 40, H0 = 260, LOW = [W0 - 10, H0 - 100];   // planted: the first choices' two means, and every unplanted list's
+        const plantRun = (An, table) => { const Mx = ENG.create(FX);
+          Mx.claimsMC = function (o, q) { const wk = !!q && typeof q.value === "function";
+            return { runs: 1, base: 0, res: o.map((x) => { const t = table[sgP(x.list)] || LOW, v = wk ? t[0] : t[1], land = {}; x.list.forEach((c) => { land[c.add] = 0.5; }); return { name: x.name, list: x.list, mean: v, p10: v, p90: v, land: land }; }) }; };
+          try { return An.weekFirstClaims(Mx, FX, pairsF, OPT); } catch (e) { return { err: e.message }; } };
+        const at = (L, c, k) => { const t = L.slice(); t.splice(k == null ? t.length : k, 0, c); return t; };
+        const tbl = (rows) => { const t = {}; rows.forEach((r) => { t[sgP(r[0])] = [r[1], r[2]]; }); return t; };
+        const X = CB[0], Y = CB.find((c) => X && c.add !== X.add), Z = CB.find((c) => X && Y && c.add !== X.add && c.add !== Y.add);
+        const Yd = F0.length ? CB.find((c) => c.drop === F0[0].drop) : null, Xd = Yd ? CB.find((c) => c.add !== Yd.add) : null;
+        const built = F0.length > 0 && !!X && !!Y && !!Z && !!Yd && !!Xd;
+        ok("E-240 planted: the cases are built on the frozen block's own first choices (" + nmF(F0) + ") and real candidate backups (" + CB.length + "; " + (Yd ? who(Pf[Yd.add]) + " for the first choice's drop" : "none for the first choice's drop") + ")", built, "");
+        if (built) {
+          const caseRun = (title, table, want, wantBy, muts) => {
+            const S0 = plantRun(AN, table);
+            ok("E-240 planted (" + title + "): the builder lodges " + nmF(want) + " by the path " + wantBy + (S0 && S0.sheet ? " (it lodged " + nmF(S0.sheet) + " by " + byP(S0) + ")" : ""),
+              !!S0 && !S0.err && Array.isArray(S0.sheet) && sgP(S0.sheet) === sgP(want) && byP(S0) === wantBy, S0 && S0.err ? "threw: " + S0.err : "");
+            muts.forEach((mu) => { const An = mutantAN(mu[0], FIX_MUT[mu[0]][0], FIX_MUT[mu[0]][1]), Sm = An ? plantRun(An, table) : null;
+              ok("mutation (" + title + "): " + mu[2] + " lodges " + (Sm && Sm.sheet ? nmF(Sm.sheet) + " by " + byP(Sm) : "nothing: the copy did not load") + " and is caught: it is not the rule's " + nmF(want),
+                !!Sm && !Sm.err && Array.isArray(Sm.sheet) && sgP(Sm.sheet) !== sgP(want) && sgP(Sm.sheet) === sgP(mu[1]), Sm && Sm.err ? "threw: " + Sm.err : ""); });
+          };
+          // (i) two inserts raise the week within MC_LIST_STEP of each other, their horizons more than MC_LIST_HZ_STEP apart
+          { const A = at(F0, X), B = at(F0, Y);
+            caseRun("i, the horizon tie-break inside a gameweek step", tbl([[F0, W0, H0], [A, W0 + 0.100, H0], [B, W0 + 0.098, H0 + 0.2]]), B, "start,gameweek",
+              [["noStepTieBreak", A, "the builder with the horizon tie-break inside a gameweek step removed"]]); }
+          // (ii) the peak: after a gameweek step and a horizon step, a second horizon step would sit more than MC_LIST_STEP under the peak
+          { const A = at(F0, X), B = at(A, Y), C = at(B, Z);
+            caseRun("ii, the level guard's peak", tbl([[F0, W0, H0], [A, W0 + 0.100, H0], [B, W0 + 0.096, H0 + 0.1], [C, W0 + 0.092, H0 + 0.2]]), B, "start,gameweek,horizon",
+              [["guardInHand", C, "the level guard cut to the list in hand alone"], ["noPeak", C, "the level guard without its peak"]]); }
+          // (ii) the floor: a horizon step from the first choices that would sit under the first choices alone
+          { const A = at(F0, X);
+            caseRun("ii, the level guard's first-choices floor", tbl([[F0, W0, H0], [A, W0 - 0.003, H0 + 0.2]]), F0, "start",
+              [["guardInHand", A, "the level guard cut to the list in hand alone"], ["noFloor", A, "the level guard without its first-choices floor"]]); }
+          // (iii) a backup made redundant by a better one: X is taken first (level on the week with Y directly behind the first
+          // choice, better later), Y then goes in behind the first choice and raises the week, and with Y there X adds nothing to
+          // the week and costs later, so dropping X is a horizon step. Q (Y alone) is one insert from the first choices and two
+          // moves from X's list, so only the drop move reaches it from the list in hand.
+          { const P1 = at(F0, Xd), P2 = at(P1, Yd, 1), Q = P2.filter((c) => c.add !== Xd.add);
+            caseRun("iii, the drop move", tbl([[F0, W0, H0], [P1, W0 + 0.100, H0 + 0.3], [Q, W0 + 0.104, H0], [P2, W0 + 0.108, H0 - 0.1]]), Q, "start,gameweek,gameweek,horizon",
+              [["noDrop", P2, "the builder with the drop move removed"]]); }
+        }
+      }
     }
   }
   const lines = (X) => JSON.stringify(AN.sheetLines(X));
@@ -926,7 +989,7 @@ ok("a settled block whose sign-now part has lines is rebuilt from this one (" + 
       delete require.cache[f]; v = pre ? verdict(require(f), pre, roster0).ok : null; fs.unlinkSync(f); } catch (e) { v = null; }
     return v; };
   ok("E-233 mutation: a copy of the tool with the gameweek and horizon columns crossed is caught after the run and before it", crossedOn(planted) === false && crossedOn(cp) === false, crossedOn(planted) + " " + crossedOn(cp));
-  /* FIX-11DEC (11 Dec 2026): the text printed a backup's negative figure to the re-draft and never the words "costs later" that
+  /* E-240 (11 Dec 2026): the text printed a backup's negative figure to the re-draft and never the words "costs later" that
      the app's sheet and data/weekly.js carry. A row ends with those words exactly when its figure to the re-draft, recomputed
      from the engine on the roster the sheet measures it on, is negative; once, at the end, and the row's own flag says the same.
      Checked on the block's sheet and on two planted lines, one that loses points to the re-draft and one that gains them. */
@@ -940,7 +1003,7 @@ ok("a settled block whose sign-now part has lines is rebuilt from this one (" + 
   let worst = null; roster0.forEach((d) => { if (d.p === 1) return; pool.forEach((x) => { if (x.p !== d.p) return; const q = M.epRange(x, next, dEnd) - M.epRange(d, next, dEnd); if (!worst || q < worst.q) worst = { add: x.id, drop: d.id, q: q }; }); });
   const wTr = worst ? truth(roster0, worst, next) : null, gains = one && one.tr.end > 0 ? one : null;
   const lostText = worst ? ST.sheetText(freeSheet(worst), MC, ENG).lines.join("\n") : "", liveRows = ST.sheetText(PRE, MC, ENG).rows || [];
-  ok("FIX-11DEC the Draft sheet as text ends a line with the words costs later exactly when its figure to the re-draft is negative (the block's sheet: " + liveRows.filter((r) => r.costsLater).length + " of " + liveRows.length + " lines marked; a planted line that loses " +
+  ok("E-240 the Draft sheet as text ends a line with the words costs later exactly when its figure to the re-draft is negative (the block's sheet: " + liveRows.filter((r) => r.costsLater).length + " of " + liveRows.length + " lines marked; a planted line that loses " +
     (wTr ? f2(-wTr.end) : "?") + " to GW" + dEnd + ", " + (worst ? who(P[worst.add]) + " for " + who(P[worst.drop]) : "none") + ": marked" + (gains ? "; a planted line that gains " + f2(gains.tr.end) + ": not marked" : "") + ")",
     laterBad(ST, PRE, roster0).length === 0 && !!worst && wTr.end < 0 && laterBad(ST, freeSheet(worst), roster0).length === 0 && / \u00b7 costs later$/m.test(lostText) && (!gains || (laterBad(ST, freeSheet(gains), roster0).length === 0 && !/costs later/.test(ST.sheetText(freeSheet(gains), MC, ENG).lines.join("\n")))),
     laterBad(ST, PRE, roster0).concat(worst ? laterBad(ST, freeSheet(worst), roster0) : ["no losing line could be planted"]).slice(0, 2).join(" || "));

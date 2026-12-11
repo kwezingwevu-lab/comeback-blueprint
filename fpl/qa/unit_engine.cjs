@@ -2963,7 +2963,8 @@ if (!LIVE) {
      The witness the old check wanted from the live data (a plan past three swaps) is now planted: the same live context
      with his fifteen rated far below every player and a bank that never binds, where a fourth and a fifth swap certainly
      pay. The real engine must reach past three there, and each mutant below must be caught there. On the live state a
-     mutation is asserted only where the live state can carry it (a plan past three exists); otherwise the skip is named. */
+     mutation is asserted only where the live state can carry it: a mutant that misreports the week's limit is caught there
+     in every state; one that only leaves a paying swap behind needs a plan past three, and otherwise the skip is named. */
   const WEEK_CAP = 5;                  // a rule of the game (N1): free transfers bank to five, so the week's limit is capped at five
   const SELL_GAIN = 4, HIT = 4, IN_PER_CLUB = 2, REACH = 8;   // C1 rule 1, a hit, C2's two-in-from-one-club gate, the greedy step's reach
   const LIFT = 100;                    // £10m in tenths: E-204's probe, never an expectation and never advice
@@ -3086,24 +3087,30 @@ if (!LIVE) {
   });
   // E-204's mutation: the same rule run on a copy of the engine with the E-090 cap put back (the greedy limit set to
   // the search limit) must go red: on the planted state always, on its reported limit and on the swaps it leaves in
-  // reach alike; and on the live state too wherever the live state holds a plan past three (E-204's own assertion).
+  // reach alike. On the live state it has two halves (restated 11 Dec 2026, the review of the GW15 restatement): the
+  // reported limit ("week") applies in every state, because the week's limit is FT + 1 capped at five whatever the squad
+  // holds, so it is run and asserted on both live rows always; the swaps left in reach ("short") apply only where the live
+  // state holds a plan past three (E-204's own assertion), and are a named skip otherwise.
   check("LIVE-E204-mutation-the-E090-cap-put-back-fails-the-week's-limit-rule", function () {
     const M = mutantEngine("var MAX_GREEDY_SWAPS = 5;", "var MAX_GREEDY_SWAPS = MAX_SWAPS;");
     if (M.err) return { ok: false, detail: M.err };
     const real = realPlanted()[1], mut = weekRule(M.E, plantCtx(M.E), plantState(4));
     const planted = real.faults.length === 0 && real.best.k > E.MAX_SWAPS && has(mut, "week") && has(mut, "short") && mut.best.k <= E.MAX_SWAPS;
     const liveReal = realLive4(), target = liveReal.map(function (r) { return r.best.k > E.MAX_SWAPS; });
-    let live = true, liveSay = "";
+    const liveMut = liveAt4(M.E, M.E.buildCtx(LIVE, LSTATE, LIVE.fetched_at));
+    // the "week" half, every state: both live rows (FT4 at his bank, and with £10m more) report the mutant's limit of three
+    // where the game allows five, and the real engine reports none
+    const liveWeek = liveMut.every(function (r) { return has(r, "week"); }) && liveReal.every(function (r) { return !has(r, "week"); });
+    let liveShort = true, liveSay = "; on the live state the mutant reports a week's limit of " + liveMut.map(function (r) { return r.tp.weekLimit; }).join(" and ") + " at FT4 (the game allows " + liveMut[0].week + "): " + (liveWeek ? "caught on both rows" : "NOT caught on both rows");
     if (target[0] || target[1]) {
-      const liveMut = liveAt4(M.E, M.E.buildCtx(LIVE, LSTATE, LIVE.fetched_at));
-      live = liveMut.every(function (r, i) { return !target[i] || (has(r, "short") && r.best.k <= E.MAX_SWAPS); });
-      liveSay = "; on the live state the real engine makes " + liveReal[0].best.k + " (" + liveReal[1].best.k + " with £10m more) and the mutant " + liveMut[0].best.k + " (" + liveMut[1].best.k + "): " + (live ? "caught" : "NOT caught");
+      liveShort = liveMut.every(function (r, i) { return !target[i] || (has(r, "short") && r.best.k <= E.MAX_SWAPS); });
+      liveSay += "; the real engine makes " + liveReal[0].best.k + " (" + liveReal[1].best.k + " with £10m more) and the mutant " + liveMut[0].best.k + " (" + liveMut[1].best.k + "), the swaps it leaves " + (liveShort ? "caught" : "NOT caught");
     } else {
-      liveSay = "; live state skipped by name";
-      console.log("SKIP LIVE-E204-mutation on the live state — at FT4 no plan goes past three swaps, at his bank (" + liveReal[0].best.k + ") or with £10m more (" + liveReal[1].best.k +
-        "), because nothing further pays there, so the cap has nothing to stop; the mutation is asserted on the planted state");
+      liveSay += "; its \"short\" half skipped by name on the live state";
+      console.log("SKIP LIVE-E204-mutation, the \"short\" half on the live state — at FT4 no plan goes past three swaps, at his bank (" + liveReal[0].best.k + ") or with £10m more (" + liveReal[1].best.k +
+        "), because nothing further pays there, so the cap leaves no paying swap behind; the \"week\" half is asserted on both live rows, and both halves on the planted state");
     }
-    return { ok: planted && live, detail: "planted, FT4: the real engine makes " + real.best.k + " swaps with " + (real.faults.length ? "faults [" + real.faults.map(function (f) { return f.code; }).join(",") + "]" : "no fault") + "; with the cap put back " + mut.best.k + ", faults [" + mut.faults.map(function (f) { return f.code; }).join(",") + "] (" +
+    return { ok: planted && liveWeek && liveShort, detail: "planted, FT4: the real engine makes " + real.best.k + " swaps with " + (real.faults.length ? "faults [" + real.faults.map(function (f) { return f.code; }).join(",") + "]" : "no fault") + "; with the cap put back " + mut.best.k + ", faults [" + mut.faults.map(function (f) { return f.code; }).join(",") + "] (" +
       (has(mut, "week") && has(mut, "short") ? "red on the limit it reports and on the swaps it leaves, as it must" : "the mutation is NOT caught on both counts") + ")" + liveSay };
   });
   // Two mutants the reported limit cannot see: the week's limit still reads five, and the search stops on a count anyway.

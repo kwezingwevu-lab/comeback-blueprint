@@ -200,7 +200,7 @@ const claims = settled ? LN.now.map((c) => ({
   why: nm(c.add) + " for " + nm(c.drop) + " (" + POS[P[c.add].p] + "), " + (c.kind === "backup" ? (c.of ? "backup for " + nm(c.of) : "backup (another drop)") : "first choice") +
     (WK ? ": " + sg1(c.gainWeek) + " Draft expected points in GW" + next + ", " + sg1(c.gain) + " to GW" + dEnd + (c.gain < 0 ? " (costs later: kept for GW" + next + " points first)" : "")
       : ": +" + f1(c.gain) + " Draft expected points to GW" + dEnd) +
-    // FIX-11DEC (11 Dec 2026): the model's own land odds are not written here. The app prints this line, and one read "lands in
+    // E-240 (11 Dec 2026): the model's own land odds are not written here. The app prints this line, and one read "lands in
     // 100% of 2000 simulated waiver runs"; E-233 and N5 keep the model's odds, and any 0% or 100%, out of what the manager reads.
     // The chance to quote is the app's Lands column, the record of lodged claims.
     ", stress test: " + tag(c)
