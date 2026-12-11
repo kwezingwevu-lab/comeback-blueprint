@@ -2,10 +2,10 @@
 // change the inputs and re-run it after pipeline/plan.cjs. Classic entries are FPL element ids; Draft entries are
 // player codes (join on code, never on id). The figures in the comments and the why lines are the plan's own at
 // the moment of writing; the app's engines recompute every figure it shows.
-// Plan e666ce74224b5daf (the manager's choice: wildcard GW19 (built from the never plan); free hit GW15 added (pipeline/free_hit.py)), block baked 2026-12-11T13:50:54.606Z, live snapshot 2026-12-11T13:50:51Z.
+// Plan 2d2e8e5142528b58 (the manager's choice: wildcard GW19 (built from the never plan); free hit GW15 added (pipeline/free_hit.py)), block baked 2026-12-11T16:12:29.101Z, live snapshot 2026-12-11T16:12:25Z.
 const WEEKLY = {
-  version: 110, gw: 15, written: "2026-12-11", hash: "e666ce74224b5daf",
-  source: "pipeline/plan.cjs on data/mc_data.json baked 2026-12-11T13:50:54.606Z (export hash e666ce74224b5daf); data/live.json fetched 2026-12-11T13:50:51Z",
+  version: 110, gw: 15, written: "2026-12-11", hash: "2d2e8e5142528b58",
+  source: "pipeline/plan.cjs on data/mc_data.json baked 2026-12-11T16:12:29.101Z (export hash 2d2e8e5142528b58); data/live.json fetched 2026-12-11T16:12:25Z",
 
   // The plan this block replaces, recorded rather than deleted (v89 rule). `previous` carries the one before it.
   superseded: {
@@ -72,7 +72,7 @@ const WEEKLY = {
     // holds only free agents to sign before the deadline, each with the drop that costs least, in this order; next_run holds the
     // locked players worth a claim at the next waiver run, each drop taken from the roster those signings leave.
     pool: "api",
-    pool_note: "League 46148: the ins are players in the league's own feed, and the waiver model reproduces the league's claim log (qa/waiver_log.cjs). Waivers for GW15 have settled, so a free agent is signed instantly until the deadline and a player dropped in that run is locked until the next. 0 players to sign now; 2 claims for the next waiver run, Fri 18 Dec 13:00 SAST, where you claim between 2nd and 4th of 8 (the order is the table after GW15, bottom first, and GW15 is still to be played).",
+    pool_note: "League 46148: the ins are players in the league's own feed, and the waiver model reproduces the league's claim log (qa/waiver_log.cjs). Waivers for GW15 have settled, so a free agent is signed instantly until the deadline and a player dropped in that run is locked until the next. 0 players to sign now; 2 claims for the next waiver run, Fri 18 Dec 13:00 SAST, where you claim between 2nd and 4th of 8 (the order is the table after GW15, bottom first, and GW15 is still to be played). Held back because the player is flagged (re-check after the pressers): Virgil for Elvedi (status d, 50%).",
     claims: [
     ],
     next_run: {

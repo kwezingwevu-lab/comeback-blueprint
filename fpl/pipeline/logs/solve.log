@@ -1,6 +1,6 @@
-plan Optimization terminated successfully. (HiGHS Status 7: Optimal) 4.7 s · gap 9.181766670635162e-05 · total 319.57
-no-wildcard 7.6 s · gap 0.0009721690659682181 · total 310.72
+plan Optimization terminated successfully. (HiGHS Status 7: Optimal) 4.8 s · gap 9.181766670635162e-05 · total 319.57
+no-wildcard 9.0 s · gap 0.0009821248037469037 · total 310.72
 free hit [(15, 3.86), (16, 0.15), (17, 1.87), (18, 1.21), (19, 1.67)]
-draft 0.0 s · value 270.04 base 270.04 []
+draft 0.0 s · value 271.36 base 270.04 [('Virgil', 'Branthwaite')]
 draft if taken 270.04 []
-done in 12.5 s · /home/user/comeback-blueprint/fpl/data/solver_out.json
+done in 14.1 s · /home/user/comeback-blueprint/fpl/data/solver_out.json

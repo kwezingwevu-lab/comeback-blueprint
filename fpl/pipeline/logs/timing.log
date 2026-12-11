@@ -1,3 +1,3 @@
 now Optimization terminated successfully. (HiGHS Status 7: Optimal) 4.8 s · gap 9.181766670635162e-05 · total 319.57 · wc week 15
-later Optimization terminated successfully. (HiGHS Status 7: Optimal) 3.2 s · gap 0.000909919073932436 · total 316.32 · wc week 16
-never Optimization terminated successfully. (HiGHS Status 7: Optimal) 7.6 s · gap 0.0009721690659680219 · total 310.72 · wc week None
+later Optimization terminated successfully. (HiGHS Status 7: Optimal) 3.4 s · gap 0.000909919073932436 · total 316.32 · wc week 16
+never Optimization terminated successfully. (HiGHS Status 7: Optimal) 9.5 s · gap 0.0008447801056823169 · total 310.72 · wc week None
