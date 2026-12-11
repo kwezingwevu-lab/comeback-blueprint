@@ -3212,7 +3212,7 @@ function commandView(mc, ctx, lv) {
         const diff = prev.rank - g.rank;
         // grouped with no-break spaces, so a seven-digit rank never wraps inside the number on a 360px screen
         const nb = function (n) { return grp(n).replace(/ /g, "\u00a0"); };
-        view.last.classic.push({ label: "Classic overall rank", value: nb(prev.rank) + " to " + nb(g.rank) + (diff === 0 ? ", unchanged" : ", " + (diff > 0 ? "up " : "down ") + nb(Math.abs(diff))), tone: diff > 0 ? "go" : diff < 0 ? "out" : "" });
+        view.last.classic.push({ label: "Classic overall rank, GW" + prev.gw + " to the GW" + g.gw + " close", value: nb(prev.rank) + " to " + nb(g.rank) + (diff === 0 ? ", unchanged" : ", " + (diff > 0 ? "up " : "down ") + nb(Math.abs(diff))), tone: diff > 0 ? "go" : diff < 0 ? "out" : "" });
       }
       const cap = Array.isArray(g.picks) ? g.picks.filter(function (k) { return isO(k) && k.c === true; })[0] : null;
       if (cap) {

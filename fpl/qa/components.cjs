@@ -3283,7 +3283,8 @@ console.log("--- v110 D1 · Today: the landing card and the Command tab ---");
     const g = gws[gws.length - 1], prev = gws.length > 1 ? gws[gws.length - 2] : null;
     const since = function (id, from) { let s = 0; for (let k = from; k <= lastDone; k++) { const h = EN.P[id] && EN.P[id].h ? EN.P[id].h[k] : null; s += h ? h[1] : 0; } return s; };
     const want = ["Classic GW" + g.gw + " " + g.pts + " against an average of " + g.avg];
-    if (prev) want.push("Classic overall rank " + grpS(prev.rank) + " to " + grpS(g.rank) + (g.rank === prev.rank ? ", unchanged" : ", " + (g.rank < prev.rank ? "up " : "down ") + grpS(Math.abs(prev.rank - g.rank))));
+    // PRV15 (11 Dec 2026): the row names the gameweek close it reads, so it is not taken for today's rank on the landing
+    if (prev) want.push("Classic overall rank, GW" + prev.gw + " to the GW" + g.gw + " close " + grpS(prev.rank) + " to " + grpS(g.rank) + (g.rank === prev.rank ? ", unchanged" : ", " + (g.rank < prev.rank ? "up " : "down ") + grpS(Math.abs(prev.rank - g.rank))));
     const cap = g.picks.filter(function (k) { return k.c; })[0];
     if (cap) want.push("Classic captain " + nmE(cap.id) + ", " + ((cap.pts || 0) * cap.mult) + " points");
     (MB.classic.transfersLog || []).filter(function (t) { return t.gw === g.gw; }).forEach(function (t) {
