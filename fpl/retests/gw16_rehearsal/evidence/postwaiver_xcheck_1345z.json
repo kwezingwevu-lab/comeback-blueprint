@@ -1,0 +1,100 @@
+{
+ "at": "2026-12-11T13:45:59.300Z",
+ "root": "/home/user/fplwork/fpl",
+ "groups": [
+  {
+   "name": "calendar: gameweek in play, next gameweek and every deadline",
+   "comparisons": 146,
+   "fails": [],
+   "notes": []
+  },
+  {
+   "name": "fixtures: all rows, gameweek, sides, kick-off, result",
+   "comparisons": 2561,
+   "fails": [],
+   "notes": []
+  },
+  {
+   "name": "players: price, status, chance of playing, points, minutes, club, position, name",
+   "comparisons": 5800,
+   "fails": [],
+   "notes": [
+    "580 of the feed's 679 players are in the block; 263 have a blank chance in the feed"
+   ]
+  },
+  {
+   "name": "Classic: every played gameweek's points, total, rank, bank, value, transfers, hits, bench",
+   "comparisons": 160,
+   "fails": [],
+   "notes": []
+  },
+  {
+   "name": "Classic: the picks of every gameweek (player, place, multiplier, captain, vice, points, minutes)",
+   "comparisons": 1526,
+   "fails": [],
+   "notes": []
+  },
+  {
+   "name": "Classic: purchase and selling price of each of the fifteen, by the game's rule",
+   "comparisons": 128,
+   "fails": [],
+   "notes": []
+  },
+  {
+   "name": "Classic: rank and last rank in every league the entry is in",
+   "comparisons": 71,
+   "fails": [],
+   "notes": []
+  },
+  {
+   "name": "saved state: the fifteen, purchase prices, bank and free transfers match the feed",
+   "comparisons": 21,
+   "fails": [],
+   "notes": []
+  },
+  {
+   "name": "Draft: league table, waiver order, deadlines, waiver and trade times, game phase",
+   "comparisons": 865,
+   "fails": [],
+   "notes": []
+  },
+  {
+   "name": "Draft: all eight rosters and every player's ownership, joined across the two games by player code",
+   "comparisons": 1765,
+   "fails": [],
+   "notes": [
+    "120 owned and 460 unowned players compared"
+   ]
+  },
+  {
+   "name": "Draft: my saved fifteen of every gameweek and each player's points",
+   "comparisons": 630,
+   "fails": [],
+   "notes": []
+  },
+  {
+   "name": "decisions: the Classic week is legal on today's prices and flags, and is for the right gameweek",
+   "comparisons": 20,
+   "fails": [],
+   "notes": []
+  },
+  {
+   "name": "decisions: the Draft sheet names only players the league's feed lets him sign, and drops only his own",
+   "comparisons": 18,
+   "fails": [],
+   "notes": [
+    "2 next-run claim(s) listed"
+   ]
+  },
+  {
+   "name": "the built page carries this data and this plan, and Classic and Draft files agree on the clock",
+   "comparisons": 5,
+   "fails": [],
+   "notes": [
+    "block baked 2026-12-11T13:37:57.656Z; live snapshot 2026-12-11T13:37:54Z"
+   ]
+  }
+ ],
+ "comparisons": 13716,
+ "pass": true
+}

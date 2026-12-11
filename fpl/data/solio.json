@@ -7,8 +7,8 @@
  "confirmedAt": null,
  "gameweek": 15,
  "deadlineIso": "2026-12-12T13:30:00.000Z",
- "blockHash": "4cef94a1742d309b",
- "blockAsOf": "2026-12-11T08:34:02.894Z",
+ "blockHash": "e666ce74224b5daf",
+ "blockAsOf": "2026-12-11T13:37:57.656Z",
  "counts": {
   "rows": 135,
   "distinct": 63,
@@ -1162,5 +1162,8 @@
  ],
  "unmatched": [],
  "unknownKeys": [],
- "stale": null
+ "stale": {
+  "why": "no answer",
+  "at": "2026-12-11T13:37:58Z"
+ }
 }

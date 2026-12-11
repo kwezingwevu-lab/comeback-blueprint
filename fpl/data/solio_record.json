@@ -479,8 +479,8 @@
     "postDeadlineSkipped": 0
    },
    "ours": {
-    "asOf": "2026-12-11T08:34:02.894Z",
-    "hash": "4cef94a1742d309b",
+    "asOf": "2026-12-11T13:37:57.656Z",
+    "hash": "e666ce74224b5daf",
     "ep": {
      "4": 5.355,
      "8": 3.271,
@@ -521,7 +521,7 @@
      "271": 2.355,
      "334": 3.913,
      "346": 3.716,
-     "356": 3.412,
+     "356": 2.318,
      "362": 4.437,
      "366": 4.023,
      "368": 3.282,
@@ -550,9 +550,36 @@
    },
    "oursWhy": "",
    "published": {
-    "classic": [],
+    "classic": [
+     {
+      "sources": [
+       "asis"
+      ],
+      "kind": "place",
+      "outcome": "taken",
+      "ours": 566,
+      "other": 40,
+      "chosen": 40,
+      "stake": 0.189,
+      "place": null,
+      "cap": 411
+     },
+     {
+      "sources": [
+       "asis"
+      ],
+      "kind": "vice",
+      "outcome": "agrees",
+      "ours": 115,
+      "other": 427,
+      "chosen": 115,
+      "stake": 0.137,
+      "place": null,
+      "cap": 411
+     }
+    ],
     "draft": [],
-    "at": null,
+    "at": "2026-12-11T08:34:02.894Z",
     "frozen": false,
     "note": ""
    },

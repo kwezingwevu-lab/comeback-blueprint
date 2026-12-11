@@ -2,10 +2,10 @@
 // change the inputs and re-run it after pipeline/plan.cjs. Classic entries are FPL element ids; Draft entries are
 // player codes (join on code, never on id). The figures in the comments and the why lines are the plan's own at
 // the moment of writing; the app's engines recompute every figure it shows.
-// Plan 4cef94a1742d309b (the manager's choice: wildcard GW19 (built from the never plan); free hit GW15 added (pipeline/free_hit.py)), block baked 2026-12-11T08:34:02.894Z, live snapshot 2026-12-11T08:33:55Z.
+// Plan e666ce74224b5daf (the manager's choice: wildcard GW19 (built from the never plan); free hit GW15 added (pipeline/free_hit.py)), block baked 2026-12-11T13:37:57.656Z, live snapshot 2026-12-11T13:37:54Z.
 const WEEKLY = {
-  version: 110, gw: 15, written: "2026-12-11", hash: "4cef94a1742d309b",
-  source: "pipeline/plan.cjs on data/mc_data.json baked 2026-12-11T08:34:02.894Z (export hash 4cef94a1742d309b); data/live.json fetched 2026-12-11T08:33:55Z",
+  version: 110, gw: 15, written: "2026-12-11", hash: "e666ce74224b5daf",
+  source: "pipeline/plan.cjs on data/mc_data.json baked 2026-12-11T13:37:57.656Z (export hash e666ce74224b5daf); data/live.json fetched 2026-12-11T13:37:54Z",
 
   // The plan this block replaces, recorded rather than deleted (v89 rule). `previous` carries the one before it.
   superseded: {
@@ -60,34 +60,33 @@ const WEEKLY = {
     ],
     why: [
       "The cost of the manager's rules: the solver's own best plan under the GW13 rule plays the wildcard in GW15 for 319.57 Classic expected points to GW19; the plan of record (wildcard GW19) is 321.32, -1.75 less.",
-      "Timing (data/plan.json timing): wildcard at the solver's week (GW15) 319.57, later (GW16) 316.93, never 311.12 Classic expected points to GW19.",
-      "The wildcard as late as the rules allow, GW19 (the last deadline before set one expires): the no-wildcard plan to the week before, then the fifteen rebuilt for that week (9 changes, 2.95 that week), worth 314.07 Classic expected points, which is 7.25 below the plan, so waiting to the end costs at most that plus the proof tolerance. It is a plan built from a proven one and replayed against the rules, and a floor, not a proved best. Points are counted only to GW19, so a wildcard played in the last week is credited with that week alone and none after it: the cost is what waiting gives up, not the whole comparison.",
-      "Without the wildcard the best plan found is 311.12, so the chip is worth 10.20 over the window.",
+      "Timing (data/plan.json timing): wildcard at the solver's week (GW15) 319.57, later (GW16) 316.93, never 310.72 Classic expected points to GW19.",
+      "The wildcard as late as the rules allow, GW19 (the last deadline before set one expires): the no-wildcard plan to the week before, then the fifteen rebuilt for that week (9 changes, 4.21 that week), worth 314.94 Classic expected points, which is 6.38 below the plan, so waiting to the end costs at most that plus the proof tolerance. It is a plan built from a proven one and replayed against the rules, and a floor, not a proved best. Points are counted only to GW19, so a wildcard played in the last week is credited with that week alone and none after it: the cost is what waiting gives up, not the whole comparison.",
+      "Without the wildcard the best plan found is 310.72, so the chip is worth 10.60 over the window.",
       "The app's own timing model (src/engine.js wildcardTiming) puts the five-gameweek deficit of the current fifteen at 2.1 and the break-even for waiting at 2.4 by GW19."
     ]
   },
 
   draft: {
-    // buildDraftSheet (src/mc_analysis.js) before the waiver run, the same call data/pre.json makes. Week-first (E-225, the manager's
-    // rule of 30 Nov 2026, "GW15 points above all"): the first choices are the swaps that raise GW15's best eleven most, the
-    // points to GW20 only breaking ties; a backup is tried at every place behind its first choice and kept where it raises the
-    // expected GW15 points over 2000 simulated waiver runs (each rival as active as the league's log shows); between lists
-    // level on GW15 the points to GW20 decide, and no list that lowers GW15 is taken. Lodge in exactly this order.
-    // GW15 expected 44.18 with these claims (43.22 as is, 44.31 if every first choice lands).
-    // Mean GW15 points by list: the week-first list, lodged 44.18; the first choices alone 44.06.
+    // buildDraftSheet (src/mc_analysis.js), the same call data/pre.json makes. This gameweek's waivers have settled (E-203): claims
+    // holds only free agents to sign before the deadline, each with the drop that costs least, in this order; next_run holds the
+    // locked players worth a claim at the next waiver run, each drop taken from the roster those signings leave.
     pool: "api",
-    pool_note: "League 46148: the ins are free agents in the league's own feed, and the waiver model reproduces the league's claim log (qa/waiver_log.cjs). 4 claims, 2 of them backups.",
+    pool_note: "League 46148: the ins are players in the league's own feed, and the waiver model reproduces the league's claim log (qa/waiver_log.cjs). Waivers for GW15 have settled, so a free agent is signed instantly until the deadline and a player dropped in that run is locked until the next. 0 players to sign now; 2 claims for the next waiver run, Fri 18 Dec 13:00 SAST, where you claim between 2nd and 4th of 8 (the order is the table after GW15, bottom first, and GW15 is still to be played).",
     claims: [
-      { out: 173774, in: 200834, why: "Mukiele for Elvedi (DEF), first choice: +1.1 Draft expected points in GW15, +1.8 to GW20, stress test: taken first" },
-      { out: 173774, in: 215136, why: "N.Williams for Elvedi (DEF), backup for Mukiele: +0.5 Draft expected points in GW15, -0.3 to GW20 (costs later: kept for GW15 points first), stress test: lands" },
-      { out: 166989, in: 432422, why: "Tonali for Tielemans (MID), first choice: +0.0 Draft expected points in GW15, +0.1 to GW20, stress test: lands" },
-      { out: 173774, in: 146426, why: "Ajayi for Elvedi (DEF), backup for Mukiele: +0.5 Draft expected points in GW15, -3.1 to GW20 (costs later: kept for GW15 points first), stress test: not reached" }
     ],
-    // The best eleven of the roster the stress test leaves (src/mc_engine.js bestXI for GW15): 5-4-1, Tzolakis, Murillo, Hill, Silva, Branthwaite, N.Williams, Mbeumo, Cunha, Gomez, Tonali, N.Jackson.
+    next_run: {
+      gw: 16, waivers: "2026-12-18T11:00:00Z", place_min: 2, place_max: 4, order_after: 15, place_known: true, of: 8,
+      claims: [
+        { out: 480455, in: 173774, why: "Elvedi for Branthwaite (DEF), +0.4 Draft expected points in GW16, -1.1 from GW16 to GW20, locked until the next waiver run, Fri 18 Dec 13:00 SAST, so lodge it as a claim before then" },
+        { out: 430871, in: 448047, why: "Enzo for Cunha (MID), +0.3 Draft expected points in GW16, -0.6 from GW16 to GW20, locked until the next waiver run, Fri 18 Dec 13:00 SAST, so lodge it as a claim before then" }
+      ]
+    },
+    // The best eleven of the roster the sign-now lines leave (src/mc_engine.js bestXI for GW15): 5-4-1, Tzolakis, Murillo, Mukiele, Hill, Silva, Branthwaite, Mbeumo, Cunha, Gomez, Tonali, N.Jackson.
     xi: {
       formation: "5-4-1",
       gk: 473284,
-      def: [575476, 463981, 483067, 480455, 215136],
+      def: [575476, 200834, 463981, 483067, 480455],
       mid: [446008, 430871, 514254, 432422],
       fwd: [517052]
     },
@@ -107,5 +106,5 @@ const WEEKLY = {
 
   // wildcardTiming(ctx) — the app engine's note; `solved` is the optimiser's (data/plan.json timing).
   timing: { now_vs_later: { by_gw19: 2, by_gw38: 4, breakeven_double_gw17: null, breakeven_later_value: 2 },
-    solved: { now: 319.57, later: 316.93, later_gw: 16, never: 311.12, latest: 314.07, latest_gw: 19 } }
+    solved: { now: 319.57, later: 316.93, later_gw: 16, never: 310.72, latest: 314.94, latest_gw: 19 } }
 };

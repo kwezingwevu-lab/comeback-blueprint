@@ -21,7 +21,7 @@ PASS the plan's total is the sum of its weeks' points less four per hit
 PASS free-hit weeks carry no other chip, and each priced free-hit squad is legal, affordable and re-derived (5 weeks)
 PASS the plan's replay block agrees with this suite's own replay of the rules, week for week
 PASS the plan is proven close to the best possible (gap under 0.03, §7.9)
-PASS the plan's gap is no tighter than the tightest bound the raw solves prove (E-128): floor 0.00091
+PASS the plan's gap is no tighter than the tightest bound the raw solves prove (E-128): floor 0.00084
 PASS the plan is at least as good as keeping the wildcard
 PASS timing: 'now' is the kept plan (or, by the manager's choice, the GW19 wildcard plan is), 'later' plays the wildcard after the first week, 'never' plays none
 PASS E-206: under the manager's rules the plan of record is his GW19 wildcard plan, never the solver's own pick (E-179)
@@ -37,7 +37,7 @@ PASS E-237 mutation: a row pinning the bench boost after it is played goes red
 PASS E-237 mutation: no free-hit grid with the bench boost played and a week open goes red
 PASS E-209 mutation: the GW19 wildcard plan still holding the free hit, kept as the plan of record, goes red
 PASS E-209 mutation: GW16 keeping the free-hit fifteen (no revert) goes red on 'transfer lists'
-PASS timing: 'later' and 'never' are each proven within the 0.03 ceiling (E-129) — later 0.0006086640050524988, never 0.0009108869766354096
+PASS timing: 'later' and 'never' are each proven within the 0.03 ceiling (E-129) — later 0.0006086640050517343, never 0.0008447801057160598
 PASS timing: 'latest' is marked constructed, plays exactly one wildcard, in GW19 (the last deadline before set one expires), and carries no gap of its own
 PASS timing: every week of 'latest' before the last is the proven 'never' plan's own (squad, chip, bank, points)
 PASS timing: every week of 'latest' is legal under the full rule replay (5 weeks: chips once, bank, free transfers, hits, points re-derived, no rebuy)
@@ -64,7 +64,7 @@ PASS E-234 mutation: one pair's pinned base Optimal at 0.4% goes red, naming it
 PASS E-234 mutation: a solve stopped on its clock at 4% goes red, naming it
 PASS E-234 mutation: timing.later with its status dropped goes red, naming it
 PASS Draft: the solved roster is fifteen, 2/5/5/3
-PASS Draft: every add is claimable, every drop is mine, position for position (2 pairs)
+PASS Draft: every add is claimable, every drop is mine, position for position (0 pairs)
 PASS Draft: the solved roster is worth at least the current one
 PASS Draft: the contested version never adds a player the manager ahead is modelled to take
      acceptance against golden.json not run: this plan was not built from reference/v109/app/solver_out.json (source.out data/solver_out.json); the golden numbers were recorded on the reference data
