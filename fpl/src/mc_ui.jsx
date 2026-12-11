@@ -521,8 +521,8 @@ function mcReviewNotes(review, MC, PLAN, E, ledger) {
     const plural = function (k, one, many) { return k === 1 ? one : many; };
     if (c && c.weeks > 0) {
       const n = c.weeks, C = out.classic;
-      if (c.vsAverage > 0) C.repeat.push("You beat the gameweek average by " + c.vsAverage + " points across " + n + " gameweeks. The core of the squad is sound.");
-      else C.stop.push("You trail the gameweek average by " + (-c.vsAverage) + " points across " + n + " gameweeks.");
+      if (c.vsAverage > 0) C.repeat.push("You beat the gameweek average by " + c.vsAverage + (Math.abs(c.vsAverage) === 1 ? " point" : " points") + " across " + n + (n === 1 ? " gameweek." : " gameweeks.") + " The core of the squad is sound.");
+      else C.stop.push("You trail the gameweek average by " + (-c.vsAverage) + (Math.abs(c.vsAverage) === 1 ? " point" : " points") + " across " + n + (n === 1 ? " gameweek." : " gameweeks."));
       if (c.captainBest >= Math.ceil(n / 2)) C.repeat.push("The captain was the best pick in the squad in " + c.captainBest + " of " + n + " gameweeks. Keep following the expected-points order.");
       if (c.flags && c.flags.captain) C.stop.push("Captain choices cost " + c.captainGap + " points against the best captain in the squad. Captain from the expected-points order, not instinct.");
       if (c.flags && c.flags.bench) C.stop.push(c.avoidable + " avoidable " + plural(c.avoidable, "point", "points") + " in " + n + " " + plural(n, "gameweek", "gameweeks") + " (what a better legal eleven would have added, a starter's minus points included): set the eleven from the best-eleven view every week, and check it again after Friday's press conferences.");

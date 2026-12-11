@@ -147,7 +147,12 @@ let draft = "**Draft GW" + gw + ": " + (cl.length ? cl.length + (MC.draft.waiver
     ? (function () {
         // after the run (E-203): weekly.cjs writes the free agents to sign now in claims, and the locked players worth a
         // claim at the next run in next_run, each drop taken from the roster the signings leave
-        const nr = WEEKLY.draft.next_run, nx = nr && Array.isArray(nr.claims) ? nr.claims.map((c) => c.why ? c.why.split(",")[0] : "") : [];
+        // page review finding 1 (11 Dec 2026): a next-run claim the Draft assault collapsed (the weekly plan replaces him on
+        // arrival with a free agent who scores more that week) is not lodged; it is named apart, as the app's sheet does
+        const DA = PRE && PRE.hash === PLAN.hash && PRE.draftAssault && PRE.draftAssault.ok && Number(PRE.draftAssault.gw) === gw && PRE.draftAssault.best && Array.isArray(PRE.draftAssault.best.collapsed) ? PRE.draftAssault.best.collapsed.filter((c) => c && P[c.add] && P[c.drop] && P[c.by]) : [];
+        const colKey = DA.map((c) => nm(c.add) + " for " + nm(c.drop));
+        const nr = WEEKLY.draft.next_run, nx = nr && Array.isArray(nr.claims) ? nr.claims.map((c) => c.why ? c.why.split(",")[0] : "").filter((t) => colKey.every((k) => t.indexOf(k + " (") !== 0 && t !== k)) : [];
+        const colTxt = DA.length ? DA.map((c) => nm(c.add) + " for " + nm(c.drop) + " is not claimed: the week-by-week plan would replace " + nm(c.add) + " with " + nm(c.by) + " in GW" + c.gw + " before he plays, because " + nm(c.by) + " scores more that week" + (c.instead && P[c.instead.add] && P[c.instead.drop] ? "; it signs " + nm(c.instead.add) + " for " + nm(c.instead.drop) + " in GW" + c.gw + " instead" : "")).join(". ") + ". " : "";
         // the place is a range until the gameweek before the run is played: this league orders each run by the table
         // after the previous gameweek, bottom first (waiverPlaceRange in src/mc_analysis.js)
         const ordN = (n) => n + (n % 100 >= 11 && n % 100 <= 13 ? "th" : ({ 1: "st", 2: "nd", 3: "rd" })[n % 10] || "th");
@@ -157,7 +162,7 @@ let draft = "**Draft GW" + gw + ": " + (cl.length ? cl.length + (MC.draft.waiver
         const worth = cs && isFinite(cs.valueAfter) && isFinite(cs.valueNow) ? " Roster " + f1(cs.valueNow) + " today, " + f1(cs.valueAfter) + " after the signings (Draft expected points to GW" + M.CFG.draftEnd + ")." : "";
         return (cl.length ? "Sign now, as free agents, in this order: " + cl.join("; ") + "." + worth + " " : "Nothing to sign now: no fit free agent raises GW" + gw + "'s best eleven, or is worth a move by GW" + M.CFG.draftEnd + " at no cost to it. ") +
           (nr ? (nx.length ? "Cannot be signed this week, so claim at the next waiver run (" + sast(nr.waivers) + ", " + where + "; each drop assumes the signings above): " + nx.join("; ") + ". "
-                           : "Nobody locked is worth a claim at the next waiver run (" + sast(nr.waivers) + (where ? ", where " + where.replace(/^you claim/, "you pick") : "") + "). ")
+                           : "Nobody locked is worth a claim at the next waiver run (" + sast(nr.waivers) + (where ? ", where " + where.replace(/^you claim/, "you pick") : "") + "). ") + colTxt
               : "The next waiver run falls after the re-draft. ");
       })()
     : (cl.length ? "Lodge in this order: " + cl.join("; ") + ". " : "") +

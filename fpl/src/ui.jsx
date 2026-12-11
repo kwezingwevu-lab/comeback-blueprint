@@ -807,7 +807,8 @@ function livePointsNow(ctx) {
 /* ------------------------------------------------------------------ format helpers */
 
 function canCopy() { try { return !!(navigator.clipboard && navigator.clipboard.writeText); } catch (e) { return false; } }
-function money(tenths) { const v = Number(tenths); return isFinite(v) ? "£" + (v / 10).toFixed(1) + "m" : "—"; }
+// page review finding 13 (11 Dec 2026): a negative sum carries its sign in front, "−£0.2m", never "£-0.2m"
+function money(tenths) { const v = Number(tenths); return isFinite(v) ? (v < 0 && (Math.abs(v) / 10).toFixed(1) !== "0.0" ? "−" : "") + "£" + (Math.abs(v) / 10).toFixed(1) + "m" : "—"; }
 function one(x) { const v = Number(x); return isFinite(v) ? v.toFixed(1) : "—"; }
 function two(x) { const v = Number(x); return isFinite(v) ? v.toFixed(2) : "—"; }
 function pc(x) { const v = Number(x); return isFinite(v) ? Math.round(v * 100) + "%" : "—"; }
@@ -1047,6 +1048,21 @@ function solvedChipsText(mc) {
     const xs = ws.filter(function (w) { return w && CHIP[w.chip]; }).map(function (w) { return CHIP[w.chip] + " GW" + w.gw; });
     return xs.length ? xs.join(", ") : "no chip before the chip stop";
   } catch (e) { return ""; }
+}
+/* 11 Dec 2026 (page review finding 3): the Plan tab's quick-model sections (Transfers, Captain) in a chip week. When the plan of
+   record's first week plays a chip for the app's next gameweek, they say so and that what follows is without it (the wildcard
+   week's note, generalised); a transfer week has no note. Read from PLAN.plan.weeks[0].chip, the field the app reads (E-241).
+   Total on junk: null. */
+function chipWeekNote(mc, gw) {
+  try {
+    const isO = function (v) { return !!v && typeof v === "object" && !Array.isArray(v); };
+    if (!isO(mc) || !isO(mc.PLAN) || !isO(mc.PRE) || mc.PRE.hash !== mc.PLAN.hash || !isO(mc.PLAN.plan) || !Array.isArray(mc.PLAN.plan.weeks) || !isO(mc.PLAN.plan.weeks[0])) return null;
+    const w = mc.PLAN.plan.weeks[0], NAME = { freehit: "the Free Hit", wildcard: "Wildcard " + (Number(w.gw) <= 19 ? "1" : "2"), bboost: "the Bench Boost", "3xc": "the Triple Captain" };
+    if (typeof w.chip !== "string" || !NAME[w.chip] || !(Number(w.gw) === Number(gw))) return null;
+    const whole = w.chip === "freehit" || w.chip === "wildcard";
+    return { chip: w.chip, gw: Number(w.gw), whole: whole, tx: "The plan plays " + NAME[w.chip] + " this week. These are the moves without it.",
+      cap: "The plan plays " + NAME[w.chip] + " this week" + (whole ? ", so its captain is picked from that fifteen (the solved panel above)" : "") + ". This table is the eleven you own today, without it." };
+  } catch (e) { return null; }
 }
 function SolvedNote(props) {
   const lv = landingPlanView(props.mc, props.ctx, { locked: !!(props.reveals || {})["wc-lock"], overrides: overrideCount(props.ctx) });
@@ -1698,6 +1714,8 @@ function solioView(mc, game) {
       "One gameweek only, and only the players in its top lists (" + (fin(C.distinct) ? C.distinct : 0) + " in this copy). A player outside them is known only to be below its 30th-best figure, " + f2(S.cutoff) + ".",
       "Matched on name, club and position: " + (fin(C.matched) ? C.matched : 0) + " matched, " + (fin(C.unmatched) ? C.unmatched : 0) + " not found and " + (fin(C.ambiguous) ? C.ambiguous : 0) + " ambiguous. Those are left out, never guessed.",
       "Both models start from the betting market, as ours does, so they share inputs: when they agree, that is less independent than it looks.",
+      // page review finding 14: two stamps that print the same minute are said to be within a minute, not "different times"
+      sastText(S.blockAsOf) && sastText(S.blockAsOf) === sastText(S.generatedAt) ? "Ours and Solio Analytics' were made within a minute of each other (" + sastText(S.blockAsOf) + ")." :
       "Ours and Solio Analytics' were made at different times (ours " + sastText(S.blockAsOf) + ", its " + sastText(S.generatedAt) + "); late team news favours whichever came later.",
       draft ? "Its figures are expected points for one gameweek, not a plan: it never sees our claims, trades or the waiver order."
         : "Its figures are expected points for one gameweek, not a plan: it never sees our transfers, chips or the bank.",
@@ -1878,7 +1896,10 @@ function seasonView(mc) {
     // free hit and bench boost are said apart
     const lab = { latest: "Wildcard 1 in GW19, Free Hit held", solver: "Wildcard 1 in GW" + (out.solverGw || "?") + " (the solver's week), Free Hit held",
       never: "No first wildcard, Free Hit held", plan: planChipCopy(mc.PLAN).label,
-      nowfh: "Wildcard 1 now: " + (isO(S.paths.nowfh) && typeof S.paths.nowfh.label === "string" ? S.paths.nowfh.label : "") };
+      // page review finding 11: one label, from the path's own weeks ("Wildcard 1 now, Free Hit in GW17"), never the feed's label doubled
+      nowfh: (function () { const NF = isO(mc.PLAN.timing) && isO(mc.PLAN.timing.nowFh) && Array.isArray(mc.PLAN.timing.nowFh.weeks) ? mc.PLAN.timing.nowFh.weeks : null;
+        if (!NF) return "Wildcard 1 now: " + (isO(S.paths.nowfh) && typeof S.paths.nowfh.label === "string" ? S.paths.nowfh.label : "");
+        const o = pathChipsOf(NF, ["wildcard"]); return "Wildcard 1 now" + (o.length ? ", " + o.map(function (c) { return c.name + " in GW" + c.gw; }).join(", ") : ""); })() };
     ["latest", "solver", "never", "plan", "nowfh"].forEach(function (k) {
       const p = S.paths[k];
       if (!isO(p) || !fin(p.window) || !fin(p.rest) || !fin(p.season)) return;
@@ -2714,7 +2735,11 @@ function landingPlanView(mc, ctx, setting) {
     const r0 = rw.filter(function (r) { return Number(r.gw) === gw; })[0] || null;
     if (r0 && fin(r0.bank)) {
       const hits = fin(r0.hits) && r0.hits > 0 ? r0.hits : 0;
-      const bankLine = "the bank after " + (whole ? "the " + CHIP[w.chip] : kind === "transfers" ? "the transfers" : "the week") + " is " + cash(r0.bank) +
+      // page review finding 12 (11 Dec 2026): a Free Hit fifteen's bank is what it leaves unspent; the squad and the bank go back
+      // after it, so the bank in the next week is the one he holds now (ctx.bank), read from the data, not typed
+      const fhBack = w.chip === "freehit" && fin(Number(ctx.bank)) ? Number(ctx.bank) / 10 : null;
+      const bankLine = (fhBack !== null ? "the Free Hit fifteen leaves " + cash(r0.bank) + " unspent; the bank is back to " + cash(fhBack) + " in GW" + (gw + 1)
+        : "the bank after " + (whole ? "the " + CHIP[w.chip] : kind === "transfers" ? "the transfers" : "the week") + " is " + cash(r0.bank)) +
         (r0.bank < 0.35 ? ", under the £0.35m budget line, so a price rise on a planned buy before the deadline can break the fifteen" : "");
       const ft = fin(r0.ftBefore) ? r0.ftBefore : null, fa = fin(r0.ftAfter) ? r0.ftAfter : null;
       view.costText = "Classic: " + (whole
@@ -2730,6 +2755,14 @@ function landingPlanView(mc, ctx, setting) {
     const dcv = draftClaimsView(mc, t, fin(s.overrides) ? s.overrides : 0);
     view.draftLine = dcv.line; view.draftAct = dcv.act || ""; view.draftWhat = dcv.what || ""; view.draftWhy = dcv.why || "";
     view.draftDue = dcv.due || ""; view.draftDueText = sastDate(dcv.due);
+    /* page review finding 6 (11 Dec 2026): after the run with nothing to sign, the week's Draft job is the eleven, due at this
+       gameweek's Draft deadline; the next run's claim follows it, with that run's time said once */
+    const dEv = isO(MC.draft) && isO(MC.draft.events) && isO(MC.draft.events[String(gw)]) ? MC.draft.events[String(gw)] : {};
+    const dDl = typeof dEv.dl === "string" ? Date.parse(dEv.dl) : NaN;
+    if ((dcv.state === "signnow" || dcv.state === "nextonly") && !(dcv.state === "signnow" && dcv.count > 0) && isFinite(dDl) && dDl > t) {
+      view.draftAct = "Set the Draft eleven; nothing to sign." + (dcv.nextCount ? " Then claim " + dcv.nextFirst + (dcv.nextCount > 1 ? " and " + (dcv.nextCount - 1) + " more" : "") + " before the " + dcv.nextAt + " run." : "");
+      view.draftDue = dEv.dl; view.draftDueText = sastDate(dEv.dl); view.draftWhat = "Draft eleven";
+    }
     // the Draft goes first when its claims close before the Classic deadline (the waiver run, a day earlier)
     view.draftFirst = !!view.draftAct && !!view.draftDue && isFinite(Date.parse(view.draftDue)) && isFinite(dl) && Date.parse(view.draftDue) < dl && Date.parse(view.draftDue) > t;
     view.draftWhen = view.draftDue && isFinite(Date.parse(view.draftDue)) && Date.parse(view.draftDue) > t ? view.draftDueText : view.dlDate;
@@ -3395,7 +3428,7 @@ function TabCommand(props) {
           /* first sight (30 Nov 2026): the week in play is never reported as scored; the live entry's points, said as provisional */
           <KV k={"GW" + ctx.currentEvent + " so far"} v={(ctx.live.entry && Number(ctx.live.entry.current_event) === ctx.currentEvent && isFinite(Number(ctx.live.entry.summary_event_points)) ? Number(ctx.live.entry.summary_event_points) : "—") + ", not final"} />
         ) : (
-          <KV k={"GW" + ctx.currentEvent + " points"} v={(last ? last.points : "—") + " of " + (ev ? ev.average_entry_score : "—") + " field"} tone={last && ev && last.points >= ev.average_entry_score ? "go" : "out"} />
+          <KV k={"GW" + ctx.currentEvent + " points"} v={(last ? last.points : "—") + " against an average of " + (ev ? ev.average_entry_score : "—")} tone={last && ev && last.points >= ev.average_entry_score ? "go" : "out"} />
         )}
         <KV k="Points left on the bench" v={bench} tone={bench > 15 ? "out" : ""} />
         <KV k="Squad value" v={money(ctx.value)} />
@@ -3545,7 +3578,8 @@ function solvedPlanView(mc, now, setting) {
     view.strip = [
       { k: "Expected points", v: f0(pl.total), sub: "to GW" + lastGw },
       choice
-        ? { k: "Solver's best", v: f0(choice.total), sub: "wildcard GW" + (wcOf(choice) || "—") + "; yours " + sgn(pl.total - choice.total) }
+        // page review finding 8: the solver's path that holds the Free Hit while the plan plays it says so on the tile
+        ? { k: "Solver's best", v: f0(choice.total), sub: "wildcard GW" + (wcOf(choice) || "—") + (pathChipsOf(pl.weeks).some(function (c) { return c.chip === "freehit"; }) && !pathChipsOf(choice.weeks).some(function (c) { return c.chip === "freehit"; }) ? ", Free Hit held" : "") + "; yours " + sgn(pl.total - choice.total) }
         : wc && T && ok(T.later)
         ? { k: "Wildcard later", v: f0(T.later.total), sub: sgn(pl.total - T.later.total) + " for playing it now" }
         : { k: "Without the wildcard", v: nw ? f0(nw.total) : "—", sub: nw ? "the plan is " + sgn(pl.total - nw.total) : "not solved" },
@@ -3905,6 +3939,7 @@ function TabPlan(props) {
   const rev = ui.reveals;
   const seasonV = sec("plan-solved") ? seasonView(mc) : { ok: false };
   const wcNowV = sec("plan-solved") ? wcNowView(mc, ctx) : { ok: false };
+  const cwNote = sec("plan-tx") || sec("plan-cap") ? chipWeekNote(mc, ctx && ctx.nextEvent) : null;   // page review finding 3
   // E-228: how sure the Wildcard 1 now call is, to the chip stop and to GW38; drawn only behind the closed reveal that holds it
   const certWc = wcNowV.ok && rev["plan-wcnow-weeks"] ? certaintyEntry(mc, "c-wc-nowfh") : null;
   const certWcS = wcNowV.ok && rev["plan-wcnow-weeks"] ? certaintyEntry(mc, "c-wc-nowfh-season") : null;
@@ -4171,10 +4206,11 @@ function TabPlan(props) {
         <Guard ctx={ctx} onConfirm={props.onConfirm} where="plan-tx">
         {hidden ? <div className="note note-w">Matches are running. Transfer panels come back when the last whistle goes.</div> : (
           <div>
-            {plan.kind === "wildcard" ? <div className="note">The chip is this week's plan. These are the transfers if you keep it.</div> : null}
+            {cwNote ? <div className="note" data-testid="plan-tx-chipweek">{cwNote.tx}</div> : plan.kind === "wildcard" ? <div className="note">The chip is this week's plan. These are the transfers if you keep it.</div> : null}
             <KV k="Confidence" v={tp.confidence} tone={tp.confidence === "HIGH" ? "go" : tp.confidence === "hold" ? "out" : ""} />
             <KV k="Five-week value" v={one(tp.value) + " pts"} />
-            <KV k="Margin over the next plan" v={two(tp.margin)} />
+            {/* page review finding 3: with no runner-up the margin is the plan's own value (E-008, E-241), so it is not called a margin over a next plan */}
+            <KV k={Array.isArray(tp.moves) && tp.moves.length && !(Array.isArray(tp.alternatives) && tp.alternatives.length) ? "Margin, no second plan passes" : "Margin over the next plan"} v={two(tp.margin)} />
             <KV k="Hits" v={tp.hits ? "−" + tp.hits : "none"} tone={tp.hits ? "out" : "go"} />
             <MoveList ctx={ctx} tp={tp} />
             {tp.forced.length ? <div className="note note-a">Forced: {tp.forced.map(function (f) { return f.web_name + " (" + f.reason + ")"; }).join("; ")}</div> : null}
@@ -4270,6 +4306,7 @@ function TabPlan(props) {
         <Guard ctx={ctx} onConfirm={props.onConfirm} where="plan-cap">
         {cap ? (
           <div>
+            {cwNote ? <div className="note" data-testid="plan-cap-chipweek">{cwNote.cap}</div> : null}
             <div className="tbl">
               <Row head cols="minmax(0,1fr) 42px 42px 46px">
                 <span>Player</span><span className="rt">EV</span><span className="rt">Start</span><span className="rt">Rivals</span>
@@ -4420,7 +4457,7 @@ function fbSectionView(W, ctx) {
     const outs = fb.moves.map(function (m) { return m.out; }), sq = ctx && Array.isArray(ctx.squadIds) ? ctx.squadIds : [];
     const ok = n > 0 && ctx && ctx.state && Array.isArray(ctx.state.squad) && outs.every(function (id) { return sq.indexOf(id) >= 0 && ctx.els[id]; }) && fb.moves.every(function (m) { return ctx.els[m.in]; });
     const bank = ok ? bankAfter(ctx.state, fb.moves, ctx.elList) : NaN;
-    if (Number.isFinite(bank)) out.rows.push({ k: "Bank after", v: money(bank), tone: bank >= 0 ? "go" : "out" });
+    if (Number.isFinite(bank)) out.rows.push({ k: "Bank after", v: money(bank) + (bank < 0 ? ", short by " + money(-bank) + ": confirm your squad's selling prices" : ""), tone: bank >= 0 ? "go" : "out" });
     else out.note = n ? "Bank after: not worked out, because a player sold here is not in the saved squad." : "";
   } catch (e) { out.rows = []; out.note = ""; }
   return out;
@@ -4659,7 +4696,7 @@ function draftRouteView(mc, endGw) {
         : "about " + needW + routeWord(needW, " win", " wins") + " needed against " + one(expW) + " expected. ") +
       "Your eleven is expected to score " + one(mine.strength) + " a week" + (strongest ? ", " + (mine.strength >= strongest.strength ? "the most in the league (next " + one(strongest.strength) + ")" : "against " + one(strongest.strength) + " for the strongest") : "") +
       ", so the deficit is the table, not the team.";
-    v.six = sixes.length ? sixes.length + " of the " + games.length + " are against the two teams expected to lead (" + sixes.map(function (m) { return "GW" + m.gw + " " + (m.a === me ? m.b : m.a); }).join(", ") +
+    v.six = sixes.length ? sixes.length + " of the " + games.length + (sixes.length === 1 ? " is" : " are") + " against the two teams expected to lead (" + sixes.map(function (m) { return "GW" + m.gw + " " + (m.a === me ? m.b : m.a); }).join(", ") +
       "): each is a six-point swing, so those weeks get the strongest eleven and every claim that helps it." : "";
     v.method = "Every Draft fixture to GW" + end + " played " + DRAFT_ROUTE_DRAWS.toLocaleString("en-GB") + " times by the engine, each side's best eleven from today's rosters: a claim or trade changes it. Points, wins and average places, never a chance of winning, until eight gameweeks of data (E4).";
     v.ok = true;
@@ -4976,6 +5013,48 @@ function checkClaims(claims, ctx, roster) {
    "best possible draft squad for a full on assault to score the maximum points", free agents with trade asks apart). Shown
    only on this plan's PRE (one hash) and while no match price is typed on the Odds tab (it was worked on the built-in
    prices). Draft only: never added to a Classic figure (N3). */
+/* 11 Dec 2026 (page review finding 1): the next-run claims the Draft assault collapsed (pipeline/draft_assault.cjs, best.collapsed):
+   a claim the weekly plan would drop in the very week it lands, before he plays, for a free agent who scores more that week (the
+   manager's rule, each gameweek's points first). The claims sheet, the landing's count, the checklist and Part M leave each one
+   out and say why. Only a block built for the app's next gameweek, on this plan, counts. Total on junk: [] when anything is off. */
+function draftCollapsedOf(mc) {
+  const out = [];
+  try {
+    const isO = function (v) { return !!v && typeof v === "object" && !Array.isArray(v); };
+    const fin = function (x) { return typeof x === "number" && isFinite(x); };
+    if (!isO(mc) || !isO(mc.PRE) || !isO(mc.PLAN) || !isO(mc.MC) || !isO(mc.MC.gw) || typeof mc.PRE.hash !== "string" || mc.PRE.hash !== mc.PLAN.hash) return out;
+    const A = mc.PRE.draftAssault;
+    if (!isO(A) || A.ok !== true || !isO(A.best) || !Array.isArray(A.best.collapsed) || Number(A.gw) !== Number(mc.MC.gw.next)) return out;
+    A.best.collapsed.forEach(function (c) {
+      if (!isO(c) || !fin(c.add) || !fin(c.drop) || !fin(c.gw) || !fin(c.by) || c.add === c.by) return;
+      const ins = isO(c.instead) && fin(c.instead.add) && fin(c.instead.drop) ? { add: c.instead.add, drop: c.instead.drop, how: typeof c.instead.how === "string" ? c.instead.how : "" } : null;
+      out.push({ add: c.add, drop: c.drop, gw: c.gw, by: c.by, byHow: typeof c.byHow === "string" ? c.byHow : "", instead: ins });
+    });
+  } catch (e) { return []; }
+  return out;
+}
+/* 11 Dec 2026 (page review finding 2): the Draft "Quick check" panel is the app's older five-week engine. It carries the note the
+   Classic quick panels carry (the instruction is elsewhere; this is a second opinion; where it disagrees, the instruction stands),
+   and it never words its rows as signings while the claims sheet says nothing is to be signed. dv is draftTabView's output,
+   wvPassed whether the week's waivers have run. Total on junk: the plain note. */
+function draftQuickHead(dv, wvPassed) {
+  const out = { head: "", scope: "" };
+  try {
+    const isO = function (v) { return !!v && typeof v === "object" && !Array.isArray(v); };
+    const C = isO(dv) && isO(dv.claims) ? dv.claims : {};
+    const st = typeof C.state === "string" ? C.state : "";
+    const signN = Array.isArray(C.signLines) ? C.signLines.length : 0, nextN = Array.isArray(C.nextLines) ? C.nextLines.length : 0;
+    const settledSheet = st === "signnow" || st === "nextonly", nothing = settledSheet && (!signN || !!C.signClosed), shown = settledSheet || st === "sheet" || st === "none";
+    out.head = shown ? "The claims sheet above is the instruction" + (nothing ? ": it has nothing to sign now" + (nextN ? " and " + nextN + (nextN === 1 ? " claim" : " claims") + " for the next waiver run" : "") : "") +
+      ". What follows is the app's older five-week engine, a second opinion; where it disagrees, the sheet stands." : "";
+    out.scope = wvPassed === true
+      ? (nothing ? "Waivers have settled. These rows are the older engine's swaps, not signings: the sheet above has nothing to sign now, so none of them is to be made."
+        : settledSheet ? "Waivers have settled. Sign only what the sheet above lists; these rows are the older engine's view of the same free agents, and the next rebuild re-checks them."
+        : "Waivers have settled, so these rows are signings now, if the player is still free; the next rebuild re-checks them.")
+      : "A quick search on the app's own five-week engine. Where it differs from the claims sheet above, lodge the sheet: it is measured to the re-draft and checked against the rivals' claims.";
+  } catch (e) { return { head: "", scope: "A quick search on the app's own five-week engine." }; }
+  return out;
+}
 function draftAssaultView(mc, now, overrides) {
   const out = { ok: false, stale: false, note: "", processed: false, tonight: "", tonightDue: "", place: "", weekLine: "", xiWeeks: [], horizons: [], fifteen: [], moves: [], interim: [], held: [], xiNow: "", weekly: [], rivalOut: [], values: null, h2h: [], wins: null, race: null, trades: [], month: "", gw: 0, end: 0, dEnd: 0, model: "" };
   try {
@@ -5015,10 +5094,19 @@ function draftAssaultView(mc, now, overrides) {
     // tonight's step: the claims sheet's own instruction and due time (the landing reads the same)
     const dcv = draftClaimsView(mc, now, fin(overrides) ? overrides : 0);
     out.signState = dcv.state === "signnow"; out.tonight = dcv.act || dcv.line || ""; out.tonightDue = dcv.due ? sastDate(dcv.due) : "";
+    /* page review finding 5 (11 Dec 2026): after the run with nothing to sign, the step is the next run's, and the panel says nothing
+       is signed this gameweek rather than writing "with the signings" over a roster that has none */
+    out.noSign = out.processed && (dcv.state === "signnow" || dcv.state === "nextonly") && !(dcv.state === "signnow" && dcv.count > 0);
+    out.stepHead = out.processed ? (out.noSign && dcv.nextCount ? "1. Next waiver run" : "1. Now") : "1. Tonight";
+    out.noSignLine = out.noSign ? "Nothing to sign for GW" + A.gw + "." : "";
+    if (out.noSign && out.tonightDue) out.tonight = out.tonight.replace(/, before the waiver run [^.]*\.$/, ".");   // the heading carries the run's time
     // the best fifteen, by position, each name labelled keep / claim / sign
     // each change tagged by how and when it is made: a claim at tonight's run, a signing now, or a claim at the next run
     const tagOf = function (m) { return m.when === "sign" ? "sign" : m.when === "next" ? "GW" + m.from + " run" : "claim"; };
     const mv = {}; (A.best.moves || []).forEach(function (m) { if (isO(m)) mv[m.add] = m; });
+    // page review finding 5: when every change waits for the next run, the list is the fifteen after that run, so it is titled so
+    const mvOk = (A.best.moves || []).filter(function (m) { return isO(m) && P[m.add] && P[m.drop]; });
+    out.afterRun = mvOk.length && mvOk.every(function (m) { return m.when === "next"; }) && fin(mvOk[0].from) && mvOk.every(function (m) { return m.from === mvOk[0].from; }) ? mvOk[0].from : 0;
     out.moves = (A.best.moves || []).filter(function (m) { return isO(m) && P[m.add] && P[m.drop]; }).map(function (m) {
       return { add: nm(m.add), drop: nm(m.drop), tag: tagOf(m), land: fin(m.land) ? pc(m.land) : "" };
     });
@@ -5064,7 +5152,7 @@ function draftAssaultView(mc, now, overrides) {
     // win chance against this week's opponent)
     const W = isO(A.weekNow) ? A.weekNow : null;
     out.weekLine = W && fin(W.ptsHeld) && fin(W.ptsNow) && Number(W.gw) === Number(A.gw)
-      ? "GW" + W.gw + " with the signings: " + f1(W.ptsHeld) + " Draft points (" + f1(W.ptsNow) + " as is)" +
+      ? (out.noSign && Math.abs(W.ptsHeld - W.ptsNow) < 0.05 ? "GW" + W.gw + ", nothing signed: " + f1(W.ptsNow) + " Draft points as is" : "GW" + W.gw + " with the signings: " + f1(W.ptsHeld) + " Draft points (" + f1(W.ptsNow) + " as is)") +
         (fin(W.winNow) && fin(W.winHeld) && typeof W.opp === "string" ? ", win chance as drawn " + pc(W.winNow) + " \u2192 " + pc(W.winHeld) + " against " + W.opp : "") + "." : "";
     // every gameweek to the re-draft (the manager's ask of 30 Nov 2026): the best eleven and the bench order of that week's
     // roster in the plan (A.rosterAt, so the sign-now lines and every later planned move count), by M.bestXI; Draft has no captain
@@ -5107,7 +5195,7 @@ function draftTabView(mc, now, overrides) {
     game: "draft", league: "", horizon: "", toHz: "the horizon", phase: "",
     claims: { state: "absent", note: "The Draft claims sheet is not in this build's data, so there is nothing to lodge from here until the next rebuild." + QUICK,
       head: "", lines: [], strip: [], stress: "", held: "", orderings: [], rivals: [], activity: "", runs: "",
-      signHead: "", signLines: [], weekGw: "", nextGw: "", signEmpty: "", signClosed: "", nextHead: "", nextLines: [], nextEmpty: "", nextAt: "", nextIso: "", nextCount: 0, gainAll: null },
+      signHead: "", signLines: [], weekGw: "", nextGw: "", signEmpty: "", signClosed: "", nextHead: "", nextLines: [], nextEmpty: "", nextAt: "", nextIso: "", nextCount: 0, gainAll: null, collapsed: [] },
     solved: { state: "absent", note: "The best Draft roster is not solved for this data, so this panel stays empty until the next rebuild.", head: "", pairs: [], ifTaken: "", before: "" },
     trades: { state: "absent", note: "The Draft trade search is not in this build's data, so this panel stays empty until the next rebuild.", both: [], ask: [], more: "", when: "" }
   };
@@ -5243,7 +5331,10 @@ function draftTabView(mc, now, overrides) {
       const pastDl = isFinite(dlMs) && isFinite(t) && t >= dlMs;
       // after the deadline the sign-now part is closed, but the next run's claims still apply until that run (the review:
       // hiding them left nothing to lodge between Saturday and the Thursday run, with no rebuild in between)
-      const claimsLive = !!nx0 && nxL.length > 0 && isFinite(nwvMs) && isFinite(t) && t < nwvMs;
+      // page review finding 1: a claim the assault collapsed (the weekly plan drops him on arrival) is not lodged; it is named apart
+      const COL = nx0 ? draftCollapsedOf(mc).filter(function (c) { return c.gw === nx0.gw; }) : [];
+      const nxS = nxL.filter(function (q) { return !COL.some(function (c) { return c.add === q.add && c.drop === q.drop; }); });
+      const claimsLive = !!nx0 && nxS.length > 0 && isFinite(nwvMs) && isFinite(t) && t < nwvMs;
       if (!okNow || !okNext) {
         view.claims.state = "stale";
         view.claims.note = "The Draft sheet in this build no longer matches the league's ownership, so it is hidden until the next rebuild." + QUICK;
@@ -5287,7 +5378,7 @@ function draftTabView(mc, now, overrides) {
           if (bx) {
             const bo = bx.bench.concat(bx.benchGk ? [bx.benchGk] : []);
             view.claims.signXiIds = { xi: bx.xi.map(function (p) { return p.id; }), bench: bo.map(function (p) { return p.id; }) };
-            view.claims.signXi = "GW" + next + " eleven after the signings (" + bx.form + "): " + bx.xi.map(function (p) { return p.n; }).join(", ") +
+            view.claims.signXi = "GW" + next + (nowL.length ? " eleven after the signings (" : " eleven, nothing signed (") + bx.form + "): " + bx.xi.map(function (p) { return p.n; }).join(", ") +
               "; bench in order " + bo.map(function (p) { return p.n + (p.p === 1 ? " (GK)" : ""); }).join(", ") + ".";
           }
         } catch (e) { view.claims.signXi = ""; }
@@ -5301,7 +5392,7 @@ function draftTabView(mc, now, overrides) {
           view.claims.nextAt = sastDay(nx0.wv); view.claims.nextIso = typeof nx0.wv === "string" ? nx0.wv : "";
           const placeS = nx0.placeMin === nx0.placeMax ? ord(nx0.placeMin) : ord(nx0.placeMin) + (nx0.placeMax === nx0.placeMin + 1 ? " or " : " to ") + ord(nx0.placeMax);
           const whereS = function (verb) { return !nx0.placeKnown ? "where your place is not known yet" : "where you " + verb + " " + placeS + " of " + nx0.of; };
-          view.claims.nextHead = nxL.length ? "Locked until the next waiver run, " + view.claims.nextAt + " SAST, " + whereS("claim") +
+          view.claims.nextHead = nxS.length ? "Locked until the next waiver run, " + view.claims.nextAt + " SAST, " + whereS("claim") +
             (nx0.placeKnown && nx0.placeMin !== nx0.placeMax ? " (the order is the table after GW" + nx0.orderAfter + ", bottom first, so it moves with that gameweek's results)" : "") +
             ". Lodge these as claims before then, in this order." + (nowL.length ? " Each drop assumes the signings above are done." : "") + " " +
             ck(isO(C.nextChecked) ? C.nextChecked : nx0.checked, "locked player") + rankS(nx0.gw) + " Points to " + toHz + " count from GW" + nx0.gw + ", on today's flags." : "";
@@ -5311,8 +5402,13 @@ function draftTabView(mc, now, overrides) {
         } else {
           view.claims.nextEmpty = "The next waiver run falls after the re-draft, so there is nothing to claim for this roster.";
         }
-        view.claims.nextLines = nxL.map(function (q, i) { return line(q, i, "nr"); });
-        view.claims.nextCount = nxL.length;
+        view.claims.nextLines = nxS.map(function (q, i) { return line(q, i, "nr"); });
+        view.claims.nextCount = nxS.length;
+        view.claims.collapsed = COL.filter(function (c) { return nxL.some(function (q) { return q.add === c.add && q.drop === c.drop; }); }).map(function (c) {
+          const how = function (h) { return h === "free" ? ", a free agent," : h === "waiver" ? ", a claim," : ""; };
+          return name(c.add) + " for " + name(c.drop) + " is not claimed: the week-by-week plan would replace " + name(c.add) + " with " + name(c.by) + how(c.byHow) + " in GW" + c.gw +
+            " before he plays, because " + name(c.by) + " scores more that week. " + (c.instead ? "It signs " + name(c.instead.add) + " for " + name(c.instead.drop) + " in GW" + c.gw + " instead" : "It keeps " + name(c.drop) + " instead") + " (the manager's rule: each gameweek's points first).";
+        });
         const hb = Array.isArray(C.heldBack) ? C.heldBack.filter(function (h) { return isO(h) && pl(h.add) && pl(h.drop); }) : [];
         view.claims.held = hb.length ? "Held back because flagged: " + hb.map(function (h) {
           return name(h.add) + " for " + name(h.drop) + (txt(h.status) ? ", status " + h.status : "") + (fin(h.chance) ? " at " + Math.round(h.chance) + "%" : "") +
@@ -5561,6 +5657,8 @@ function TabDraft(props) {
   const dv = React.useMemo(function () {
     return dOpen ? draftTabView(mc, clock, mktCount) : null;
   }, [dOpen, mc, clock, mktCount]);
+  // page review finding 2: the quick check reads the sheet's own state, so it never words a row as a signing the sheet does not make
+  const qHead = sec("df-waivers") ? draftQuickHead(dv || draftTabView(mc, clock, mktCount), wvPassed) : { head: "", scope: "" };
   /* E-228: the Draft certainty entries this tab prints (Draft only, N3), each drawn only behind something closed at first paint:
      one per head-to-head the assault lists (its note lists those and no other), one per two-part sheet line that is drawn (its
      own note in df-claims). The pre-run sheet has no entries: the pipeline writes them for the two-part sheet only. */
@@ -5622,9 +5720,9 @@ function TabDraft(props) {
       <Section id="df-assault" game="Draft" title="Full assault: the best fifteen" open={sec("df-assault")} onToggle={on.sec}>
         {!dav.ok ? (dav.stale ? <div className="note" data-testid="df-assault-stale">{dav.note}</div> : <div className="note" data-testid="df-assault-none">{dav.note}</div>) : (
           <div data-testid="df-assault">
-            {dav.tonight ? <div className="panel" data-testid="df-assault-tonight"><div className="panel-k">{(dav.processed ? "1. Now" : "1. Tonight") + (dav.tonightDue ? ", by " + dav.tonightDue + " SAST" : "")}</div><div className="panel-v">{dav.tonight}{dav.place ? <span className="dim">{" " + dav.place}</span> : null}</div>{dav.processed && dav.weekLine && dav.signState ? <div className="dim" data-testid="df-assault-week">{dav.weekLine}</div> : null}</div> : null}
+            {dav.tonight ? <div className="panel" data-testid="df-assault-tonight">{dav.noSignLine ? <div className="dfln" data-testid="df-assault-nosign">{dav.noSignLine}</div> : null}<div className="panel-k">{(dav.stepHead || (dav.processed ? "1. Now" : "1. Tonight")) + (dav.tonightDue ? ", by " + dav.tonightDue + " SAST" : "")}</div><div className="panel-v">{dav.tonight}{dav.place ? <span className="dim">{" " + dav.place}</span> : null}</div>{dav.processed && dav.weekLine && dav.signState ? <div className="dim" data-testid="df-assault-week">{dav.weekLine}</div> : null}</div> : null}
             <div className="panel" data-testid="df-assault-fifteen">
-              <div className="panel-k">{"2. The fifteen to field" + (dav.moves.length ? " (" + dav.moves.length + (dav.moves.length === 1 ? " change)" : " changes)") : " (no change)")}</div>
+              <div className="panel-k">{(dav.afterRun ? "2. The fifteen after the GW" + dav.afterRun + " run" : "2. The fifteen to field") + (dav.moves.length ? " (" + dav.moves.length + (dav.moves.length === 1 ? " change)" : " changes)") : " (no change)")}</div>
               {dav.fifteen.map(function (r) {
                 return <div key={"f-" + r.pos} className="dfln"><b>{r.pos}</b>{" "}{r.names.map(function (x, i) { return <span key={i}>{i ? ", " : ""}{x.n}{x.tag ? <span className="go">{" (" + x.tag + ")"}</span> : null}</span>; })}</div>;
               })}
@@ -5735,6 +5833,7 @@ function TabDraft(props) {
                       })}
                     </div>
                   ) : <div className="dim">{dv.claims.nextEmpty}</div>}
+                  {(dv.claims.collapsed || []).map(function (t, i) { return <div key={"col" + i} className="dim" data-testid="df-nextrun-collapsed">{t}</div>; })}
                 </div>
                 {sheetSure.ids.length ? (
                   <Reveal id="df-claims-sure" label="How sure are these lines?" open={!!dRev["df-claims-sure"]} onToggle={on.rev}>
@@ -5904,7 +6003,8 @@ function TabDraft(props) {
       <Section id="df-waivers" title="Quick check: the app's own claim search" open={sec("df-waivers")} onToggle={on.sec}>
         <KV k={"GW" + ctx.nextEvent + " waivers process"} v={ctx.draft.waiversTime ? sastText(ctx.draft.waiversTime) + ", " + leftLine(wHours) : "unknown"} tone={wHours !== null && wHours < 6 ? "out" : ""} />
         {pool ? <KV k={wvPassed ? "Your place at the run just gone" : "Your claim order"} v={order && order.mine ? order.mine.position + " of " + order.mine.of : "not known"} /> : null}
-        {pool ? <div className="dim" data-testid="df-waivers-scope">{wvPassed ? "Waivers have settled, so these rows are signings now, if the player is still free; the next rebuild re-checks them." : "A quick search on the app's own five-week engine. Where it differs from the claims sheet above, lodge the sheet: it is measured to the re-draft and checked against the rivals' claims."}</div> : null}
+        {qHead.head ? <div className="note" data-testid="df-waivers-head">{qHead.head}</div> : null}
+        {pool ? <div className="dim" data-testid="df-waivers-scope">{qHead.scope}</div> : null}
         {pool ? (
           <div>
             {engine.length ? engine.slice(0, 8).map(function (c) {
@@ -6204,6 +6304,40 @@ function TabDraft(props) {
 
 /* ------------------------------------------------------------------ tab: chips */
 
+/* 11 Dec 2026 (page review finding 4): the Chips tab read the feed's chip codes raw and priced spent chips as playable. This view
+   names each chip, marks a chip of the current set already in history.chips as played with its week (never priced "now", never
+   said to wait for a window), and names the Free Hit as played this week by the plan when the plan's first week plays it. The
+   quick model's own figures (chipRegret, chipWindows, chipSolver) are unchanged; only what the tab prints from them is.
+   live is ctx.live, nextEvent ctx.nextEvent. Total on junk: nothing spent, the engine's notes as written. */
+function chipsTabView(live, nextEvent, mc) {
+  const NAME = { TC: "Triple Captain", BB: "Bench Boost", FH: "Free Hit", WC: "Wildcard" };
+  const ALIAS = { wildcard: "WC", bboost: "BB", "3xc": "TC", freehit: "FH", wc: "WC", bb: "BB", tc: "TC", fh: "FH" };
+  const out = { usedText: "none", spent: {}, fhNow: false, planChip: null, waitNote: "", solverNote: "", regretNote: "" };
+  try {
+    const isO = function (v) { return !!v && typeof v === "object" && !Array.isArray(v); };
+    const nx = Number(nextEvent), set = isFinite(nx) && nx >= 20 ? 2 : 1;
+    const hist = isO(live) && isO(live.history) && Array.isArray(live.history.chips) ? live.history.chips.filter(isO) : [];
+    const used = hist.map(function (c) { const k = ALIAS[String(c.name || "").toLowerCase()], ev = Number(c.event); return k && isFinite(ev) ? { k: k, ev: ev, set: ev >= 20 ? 2 : 1 } : null; }).filter(Boolean);
+    out.usedText = used.length ? used.map(function (u) { return NAME[u.k] + " GW" + u.ev; }).join(", ") : "none";
+    used.filter(function (u) { return u.set === set; }).forEach(function (u) { out.spent[u.k] = u.ev; });
+    const w0 = isO(mc) && isO(mc.PLAN) && isO(mc.PRE) && mc.PRE.hash === mc.PLAN.hash && isO(mc.PLAN.plan) && Array.isArray(mc.PLAN.plan.weeks) && isO(mc.PLAN.plan.weeks[0]) ? mc.PLAN.plan.weeks[0] : null;
+    const pc = w0 && Number(w0.gw) === nx ? ALIAS[String(w0.chip || "").toLowerCase()] || null : null;
+    out.planChip = pc && !out.spent[pc] ? pc : null;
+    out.fhNow = out.planChip === "FH";
+    const SET = set === 1 ? "one" : "two";
+    const spentL = Object.keys(out.spent).sort(function (a, b) { return out.spent[a] - out.spent[b]; }).map(function (k) { return "the " + NAME[k] + " (GW" + out.spent[k] + ")"; });
+    const waiting = ["BB", "TC", "FH"].filter(function (k) { return !out.spent[k] && out.planChip !== k; });
+    const andL = function (a) { return a.length <= 1 ? a.join("") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1]; };
+    const playedS = (spentL.length ? andL(spentL) + (spentL.length === 1 ? " is" : " are") + " played" : "") +
+      (out.planChip ? (spentL.length ? ", and " : "") + "the plan plays the " + NAME[out.planChip] + " this week" : "");
+    const cap = function (t) { return t.charAt(0).toUpperCase() + t.slice(1); };
+    out.waitNote = "No double or blank gameweek is scheduled in the fixture list yet. " + (waiting.length ? cap(andL(waiting.map(function (k) { return "the " + NAME[k]; }))) + " " + (waiting.length === 1 ? "waits" : "wait") + " for a confirmed window" + (playedS ? "; " + playedS : "") + "."
+      : "No set " + SET + " chip waits for one" + (playedS ? ": " + playedS : "") + ".");
+    out.solverNote = playedS ? "Set " + SET + ": " + playedS + (set === 1 ? "; the line above is about set two (GW20 to GW38)" + (waiting.length ? " and the set one " + (waiting.length === 1 ? "chip" : "chips") + " still in hand" : "") + "." : "; the solver counts only the chips still in hand.") : "";
+    out.regretNote = spentL.length || out.planChip ? " A chip already played in this set is marked with its week and not priced; one the plan plays this week is named, not priced." : "";
+  } catch (e) { return { usedText: "none", spent: {}, fhNow: false, planChip: null, waitNote: "", solverNote: "", regretNote: "" }; }
+  return out;
+}
 function TabChips(props) {
   const ctx = props.ctx, ui = props.ui, on = props.on, plan = props.plan;
   const sec = function (id) { return openOf(ui, "chips", id); };
@@ -6212,6 +6346,7 @@ function TabChips(props) {
   const expiry = WEEKLY.chips ? WEEKLY.chips.set1_expires_gw : 19;
   const regrets = sec("ch-regret") ? ["TC", "BB", "FH", "WC"].map(function (c) { return chipRegret(c, ctx, {}); }) : [];
   const solve = sec("ch-solver") ? chipSolver(ctx, {}) : null;
+  const cv = chipsTabView(ctx.live, ctx.nextEvent, props.mc);   // page review finding 4
   const chipT = sec("ch-now") && landingPlanView(props.mc, ctx, { locked: !!(ui.reveals || {})["wc-lock"], overrides: overrideCount(ctx) }).state === "solved" ? chipTimelineView(props.mc, ctx) : [];
   return (
     <div>
@@ -6226,13 +6361,13 @@ function TabChips(props) {
         <SolvedNote mc={props.mc} ctx={ctx} reveals={ui.reveals} where="chips" text="The windows, the table and the regret figures below are the app's own quick model, which does not know the solver's weeks; where they disagree, the solved plan stands." />
         <KV k="Set one expires" v={"GW" + expiry + " deadline"} />
         <div data-testid="ch-rule"><KV k="Your rule" v={"No chip before GW" + MANAGER_CHIPS.chipsFrom + "; Wildcard 1 in GW" + MANAGER_CHIPS.wc1Gw} tone="go" /></div>
-        <KV k="Used so far" v={used.length ? used.map(function (c) { return c.name + " GW" + c.event; }).join(", ") : "none"} />
+        <div data-testid="ch-used"><KV k="Used so far" v={used.length ? cv.usedText : "none"} /></div>
         {(function () {
           const quick = [
             <KV key="q-d" k="Doubles confirmed" v={w.doubles.length ? w.doubles.map(function (d) { return "GW" + d.event; }).join(", ") : "none"} />,
             <KV key="q-b" k="Blanks confirmed" v={w.blanks.length ? w.blanks.map(function (b) { return "GW" + b.event; }).join(", ") : "none"} />,
             <KV key="q-w" k={"This week, the app's own model"} v={plan.kind === "wildcard" ? "Wildcard 1" : "no chip"} tone={plan.kind === "wildcard" ? "go" : ""} />,
-            <div key="q-n" className="note">{w.recommendation.note}</div>,
+            <div key="q-n" className="note" data-testid="ch-wait">{!w.doubles.length && !w.blanks.length && cv.waitNote ? cv.waitNote : w.recommendation.note}</div>,
             <div key="q-t" className="dim">Windows are counted from the published fixture list, never assumed. <Tier k="T0" /> fixtures</div>
           ];
           /* first sight (30 Nov 2026): with the solved plan's dated chips on top, the quick model's fixture-window view
@@ -6267,6 +6402,7 @@ function TabChips(props) {
               </div>
             ) : <div className="panel-v">Nothing is assigned.</div>}
             <div className="note note-w">{solve.windowNote}</div>
+            {cv.solverNote ? <div className="note" data-testid="ch-solver-spent">{cv.solverNote}</div> : null}
             <Reveal id="ch-solver-how" label="How each one is priced" open={!!ui.reveals["ch-solver-how"]} onToggle={on.rev}>
               {solve.candidates.map(function (c) {
                 return <div key={"cw-" + c.set + c.chip + c.event}>{c.chip} in GW{c.event}, set {c.set}: {one(c.value)} points — {c.basis}. {c.detail}.</div>;
@@ -6287,17 +6423,18 @@ function TabChips(props) {
             <span>Chip</span><span className="rt">Now</span><span className="rt">Later</span><span className="rt">Verdict</span>
           </Row>
           {regrets.map(function (r) {
+            const sp = cv.spent[r.chip], pn = cv.planChip === r.chip;
             return (
               <Row key={r.chip} cols="44px 52px 52px minmax(0,1fr)">
                 <span>{r.chip}</span>
-                <span className="rt">{one(r.useNow)}</span>
-                <span className="rt">{one(r.bestLater)}</span>
-                <span className={"rt " + (r.verdict === "use" ? "go" : "dim")}>{r.verdict}</span>
+                <span className="rt">{sp || pn ? "—" : one(r.useNow)}</span>
+                <span className="rt">{sp || pn ? "—" : one(r.bestLater)}</span>
+                <span className={"rt " + (r.verdict === "use" && !sp && !pn ? "go" : "dim")} data-testid={sp || pn ? "ch-regret-played" : undefined}>{sp ? "played GW" + sp : pn ? "the plan plays it this week" : r.verdict}</span>
               </Row>
             );
           })}
         </div>
-        <div className="dim">Now is what the chip is worth this week; later is the best confirmed window. With no double or blank scheduled, later is zero and holding costs whatever this week was worth. <Tier k="model" /></div>
+        <div className="dim">{"Now is what the chip is worth this week; later is the best confirmed window. With no double or blank scheduled, later is zero and holding costs whatever this week was worth." + cv.regretNote} <Tier k="model" /></div>
         </Guard>
       </Section>
     </div>
@@ -6645,7 +6782,7 @@ function TabLab(props) {
           <div data-testid="lab-routine">
             <div className="dim">{rf.routine.line || "Scheduled refresh: reading its last run."}</div>
             {rf.routine.err ? <div className="dim">{rf.routine.err}</div> : null}
-            <div className="dim">The button below asks the Claude Code session that builds this app to pull every feed, re-solve if anything moved and republish this page. It also runs by itself once a gameweek, 48 hours before the deadline; use this button only for a manual refresh outside that window. <Tier k="T0" /> once the new page loads</div>
+            <div className="dim">The button below asks the build session that makes this app to pull every feed, re-solve if anything moved and republish this page. It also runs by itself once a gameweek, 48 hours before the deadline; use this button only for a manual refresh outside that window. <Tier k="T0" /> once the new page loads</div>
           </div>
         ) : null}
         {rf.dist || rf.routine ? null : <div className="dim">Model and search pairing</div>}
@@ -6664,7 +6801,7 @@ function TabLab(props) {
         {rf.err ? <div className="err" data-testid="refresh-err">{rf.err}</div> : null}
         {rf.okMsg ? <div className="note">{rf.okMsg}</div> : null}
         {rf.routine ? null : rf.dist ? (
-          <div className="dim">Asks the server for a newer build of this page. The player snapshot travels inside the page, so a newer build brings newer flags and prices. Nothing is sent to Anthropic from here. <Tier k="T0" /> once the new build loads</div>
+          <div className="dim">Asks the server for a newer build of this page. The player snapshot travels inside the page, so a newer build brings newer flags and prices. Nothing leaves this page from here. <Tier k="T0" /> once the new build loads</div>
         ) : (
           <div className="dim">One search, one JSON reply, four thousand tokens so the search results cannot eat the answer. A failure leaves the snapshot exactly as it was. <Tier k="T0" /> after it lands</div>
         )}
@@ -7318,7 +7455,7 @@ export default function App() {
       const nextLive = applyRefresh(live, parsed);
       setLive(nextLive);
       const r = nextLive.refreshed || { applied: 0, skipped: [] };
-      setOkMsg("Applied " + r.applied + " update" + (r.applied === 1 ? "" : "s") + " from a Claude web search, unverified" + (r.skipped.length ? "; skipped " + r.skipped.length + " (" + r.skipped.slice(0, 2).join("; ") + ")" : "") + (truncated ? ". The reply hit the token ceiling and was cut short." : "") + ". The official deadline is never changed by a refresh.");
+      setOkMsg("Applied " + r.applied + " update" + (r.applied === 1 ? "" : "s") + " from a web search, unverified" + (r.skipped.length ? "; skipped " + r.skipped.length + " (" + r.skipped.slice(0, 2).join("; ") + ")" : "") + (truncated ? ". The reply hit the token ceiling and was cut short." : "") + ". The official deadline is never changed by a refresh.");
       setState(function (s) { const n = JSON.parse(JSON.stringify(s)); n.refresh.last = nowISO(); return sanitiseState(n, known); });
     } catch (e) {
       setRefErr(shortErr(e));
