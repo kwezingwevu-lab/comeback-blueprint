@@ -5183,5 +5183,197 @@ const FXRO="window.addEventListener('error',function(e){if(/ResizeObserver loop/
     &&/wedRow\(\)/.test(cl)&&/k53Add\(/.test(cl)&&/midWin\(/.test(cl)&&/isWalkRow\(/.test(cl)&&/^## 11 Dec 2026 - v18\.5/m.test(ch)&&/^## 11 Dec 2026 - v18\.5/m.test(lr)
     &&A.every(a=>dist.indexOf(a)>=0&&art.indexOf(a)>=0)&&dist.indexOf('/*__APP__*/')<0&&/"version": "2026\.12\.11"/.test(pk),J5({led:/\n43\. /.test(led),imp:['K50','K52','K53'].map(k=>new RegExp('\\*\\*'+k+' [^\\n]*Shipped in v18\\.5').test(imp)),k7:['K72','K73','K74','K75','K76'].map(k=>imp.indexOf('**'+k+' ')>=0),cl:[/wedRow\(\)/.test(cl),/k53Add\(/.test(cl),/midWin\(/.test(cl),/isWalkRow\(/.test(cl)],ch:/^## 11 Dec 2026 - v18\.5/m.test(ch),lr:/^## 11 Dec 2026 - v18\.5/m.test(lr),miss:A.filter(a=>dist.indexOf(a)<0||art.indexOf(a)<0)}));}
 }
+// ===== V19. Movement demonstrations in the Lift tab (11 Dec 2026, LEDGER 44): an animated 3D figure on every exercise card. Every step drives the real UI and is null-safe. =====
+{const ONLY=process.env.V19_ONLY||'',want=k=>!ONLY||ONLY.split(',').includes(k);
+ const V19D='2026-12-07'; // Mon 7 Dec 2026: Push A, week 1
+ const J19=o=>{try{return JSON.stringify(o);}catch(e){return String(e);}};
+ const BK_BASE=["cb2_profile","cb2_sessions","cb2_runs","cb2_weight","cb2_measure","cb2_lifts","cb2_bulk","cb2_ceilbf","cb2_pure","cb2_ts","cb2_march","cb2_focuslb","cb2_radius","cb2_sleep","cb2_rhr","cb2_steps","cb2_loc","cb2_fuelq","cb2_wakelock","cb2_health","cb2_meals","cb2_rewards"]; // BACKUP_KEYS exactly as the base commit (v18.5) has it
+ const pixOf=()=>{const cv=document.querySelector('#liftBody .demo-host canvas');if(!cv)return null;const c=cv.getContext('2d'),d=c.getImageData(0,0,cv.width,cv.height).data,set=new Set();let n=0;for(let i=0;i<d.length;i+=16){if(d[i+3]>0){n++;set.add((d[i]<<16)|(d[i+1]<<8)|d[i+2]);}}return {n,u:set.size,w:cv.width,h:cv.height};};
+ const openDemo=async(q,id)=>q.evaluate(i=>{const b=document.querySelector('#liftBody .demo-tog[data-demo="'+i+'"]');if(!b)return false;b.scrollIntoView({block:'center'});b.click();return true;},id);
+ const lift19=async(q)=>{await q.evaluate(()=>switchView('lift'));await wait(350);};
+ // ---- a. coverage: every card at the gym and at home, and every exercise id in the map ----
+ if(want('a')){try{const q=await ctxPage(V19D);await lift19(q);
+  const r=await q.evaluate(()=>{const out={cards:0,noTog:[],noSpec:[],bad:[],cnt:[],days:[]},keep={ph:liftPhase,loc:LOC,day:curDay,fo:focusOn},lib=!!(window.ExDemo&&window.EXDEMO&&EXDEMO.map);
+    const seen=new Set();try{
+    for(const ph of ['hyper','build']){liftPhase=ph;for(const k of liftDayOrder()){if(!GYM[k])continue;for(const loc of ['gym','home']){const tag=ph+'/'+k+'/'+loc;if(seen.has(tag))continue;seen.add(tag);LOC=loc;curDay=k;focusOn=false;try{renderLiftDay();}catch(x){out.cnt.push('THROW '+tag+': '+x.message);continue;}
+      const cards=[...document.querySelectorAll('#liftBody .ex')],ex=GYM[k].ex;out.days.push(tag);if(cards.length!==ex.length)out.cnt.push(tag+':'+cards.length+'/'+ex.length);
+      ex.forEach((e,i)=>{out.cards++;const key=(loc==='home'&&HOME_SUB[e.id])?'home:'+e.id:e.id,c=cards[i],tg=c&&c.querySelector('.demo-tog[data-demo="'+e.id+'"]'),sp=demoSpec(e,loc);
+        if(!tg)out.noTog.push(loc+'/'+k+'/'+key);
+        if(!sp)out.noSpec.push(loc+'/'+k+'/'+key);else{const ck=lib?ExDemo.check(sp):{ok:false,issues:['no lib']};if(!ck.ok)out.bad.push(key+': '+ck.issues.join('; '));}});}}}
+    }finally{liftPhase=keep.ph;LOC=keep.loc;curDay=keep.day;focusOn=keep.fo;}
+    const ids=new Set();Object.values(GYM).forEach(d=>d.ex.forEach(e=>ids.add(e.id)));const homeIds=Object.keys(HOME_SUB),map=lib?Object.keys(EXDEMO.map):[],want=[...ids].concat(homeIds.map(i=>'home:'+i));
+    out.missing=want.filter(k=>map.indexOf(k)<0);out.orphans=map.filter(k=>want.indexOf(k)<0);out.nMap=map.length;out.nWant=want.length;out.lib=lib;
+    return out;});
+  try{require('fs').writeFileSync(path.resolve('..','_logs','int','coverage_missing.txt'),'missing '+r.missing.length+' of '+r.nWant+' keys\n'+r.missing.join('\n')+'\n\norphans\n'+r.orphans.join('\n')+'\n');}catch(e){}
+  const mech=r.lib&&r.cnt.length===0&&r.bad.length===0&&r.orphans.length===0&&r.cards>0&&r.noTog.every(x=>r.noSpec.indexOf(x)>=0)&&r.noSpec.every(x=>r.noTog.indexOf(x)>=0);
+  T('V19a2 mechanics of the coverage: on every day the Lift tab shows (both programmes) at the gym and at home each card carries the control exactly when its movement exists, every movement that exists passes ExDemo.check, the card count matches the day, and the map has no orphan key',mech,J19({lib:r.lib,cards:r.cards,days:r.days.length,cnt:r.cnt,bad:r.bad.slice(0,6),orphans:r.orphans,toggleVsSpec:r.noTog.length+'/'+r.noSpec.length}));
+  T('V19a coverage: every rendered exercise card on every lift day (Legs A, Push A, Pull A, Legs B, Upper B, Extras, and the fallback Upper) at the gym and at home has a .demo-tog, demoSpec resolves and ExDemo.check is ok; every GYM id and every home:id has a key in EXDEMO.map; no key is an orphan',
+    mech&&r.noTog.length===0&&r.noSpec.length===0&&r.missing.length===0&&r.orphans.length===0,'MISSING '+r.missing.length+'/'+r.nWant+' keys (full list in _logs/int/coverage_missing.txt): '+r.missing.slice(0,60).join(' ')+(r.missing.length>60?' …':'')+' | cards without a control '+r.noTog.length+' | orphans '+r.orphans.join(','));
+  await done(q);}catch(e){T('V19a the check ran to the end',false,String(e&&e.message||e).slice(0,200));}}
+ // ---- b. pa1 on Push A: a real picture, the cue and its seconds from the tempo "3/1/X/0", motion, the working muscles ----
+ if(want('b')){try{const q=await ctxPage(V19D);await lift19(q);
+  const pre=await q.evaluate(()=>({day:curDay,tog:!!document.querySelector('#liftBody .demo-tog[data-demo="pa1"]'),tempo:(GYM.pushA.ex.find(e=>e.id==='pa1')||{}).tempo,cvs:document.querySelectorAll('#liftBody canvas').length}));
+  await openDemo(q,'pa1');await wait(450);
+  const o=await q.evaluate(pixOf);
+  const o1=await q.evaluate(()=>{const cue=(document.querySelector('#liftBody .demo-cue')||{}).textContent||'',f=_demo.h?_demo.h.frames():-1,u=document.querySelector('#liftBody .demo-host canvas').toDataURL();_demo.h&&_demo.h.seek(0);const c0=(document.querySelector('#liftBody .demo-cue')||{}).textContent||'';_demo.h&&_demo.h.seek(3.3);const c1=(document.querySelector('#liftBody .demo-cue')||{}).textContent||'';_demo.h&&_demo.h.seek(4.5);const c2=(document.querySelector('#liftBody .demo-cue')||{}).textContent||'';_demo.h&&_demo.h.seek(0);
+    const sp=_demo.sp,cu=sp.cues||{},m=(sp.m||[]).join(', '),m2=(sp.m2||[]).join(', ');return {x0:(cu.down||'Lower')+' ·\u00a03\u00a0s',x1:(cu.bottom||'Pause')+' ·\u00a01\u00a0s',x2:(cu.up||'Lift')+' ·\u00a0fast',wx:'Working: '+m+(m2?' · also '+m2:''),m,tempo:sp.tempo,cue,c0,c1,c2,f,u,pl:_demo.h?_demo.h.playing():null,work:(document.querySelector('#liftBody .demo-work')||{}).textContent||'',aria:(document.querySelector('#liftBody .demo-host canvas')||{}).getAttribute&&document.querySelector('#liftBody .demo-host canvas').getAttribute('aria-label'),hid:document.querySelector('#liftBody .demo-cue').getAttribute('aria-hidden')};});
+  const m1=await q.evaluate(()=>({f:_demo.h.frames(),u:document.querySelector('#liftBody .demo-host canvas').toDataURL()}));await wait(600);
+  const m2=await q.evaluate(()=>({f:_demo.h.frames(),u:document.querySelector('#liftBody .demo-host canvas').toDataURL()}));
+  T('V19b pa1 on Push A (Mon 7 Dec 2026): the canvas holds a real picture (not uniform), the cue line is the movement’s own down cue with "3 s", then "Pause · 1 s", then its up cue with "fast" for the tempo 3/1/X/0 and is hidden from screen readers, the working line names chest, the canvas names the movement and its tempo in words',
+    pre.day==='pushA'&&pre.tog&&pre.tempo==='3/1/X/0'&&o&&o.n>200&&o.u>=4&&o1.tempo==='3/1/X/0'&&o1.c0===o1.x0&&o1.c1===o1.x1&&o1.c2===o1.x2&&o1.hid==='true'&&o1.work===o1.wx&&/chest/.test(o1.m)&&/Barbell Bench Press/.test(o1.aria||'')&&/3 seconds lowering/.test(o1.aria||'')&&/fast/.test(o1.aria||''),J19({pre,o,c:[o1.c0,o1.c1,o1.c2],x:[o1.x0,o1.x1,o1.x2],work:o1.work,wx:o1.wx,aria:o1.aria,hid:o1.hid}));
+  T('V19b2 with motion allowed the demo plays: the engine’s frame count rises over 600 ms and two pictures 600 ms apart differ',o1.pl===true&&m2.f>m1.f+5&&m1.u!==m2.u,J19({pl:o1.pl,f:[m1.f,m2.f],same:m1.u===m2.u}));
+  const sec=await q.evaluate(()=>{const t=(document.querySelector('#liftBody .demo-work')||{}).textContent||'';return t;});
+  T('V19b3 the working line has the form "Working: <primary> · also <secondary>" and names chest for the bench press',/^Working: [a-z ,]+( · also [a-z ,]+)?$/.test(sec)&&/chest/.test(sec.split(' · also')[0]),sec);
+  T('V19b4 no page error while opening and playing',q.__errs.length===0,q.__errs.join('|').slice(0,200));await done(q);}catch(e){T('V19b the check ran to the end',false,String(e&&e.message||e).slice(0,200));}}
+ // ---- c. one at a time; closing leaves nothing ----
+ if(want('c')){try{const q=await ctxPage(V19D);await lift19(q);
+  await openDemo(q,'pa1');await wait(300);
+  const h1=await q.evaluate(()=>{window.__h1=_demo.h;return {id:_demo.id,n:document.querySelectorAll('#liftBody canvas').length};});
+  const sec=await openDemo(q,'pa6');await wait(300);
+  const c2=await q.evaluate(()=>({id:_demo.id,n:document.querySelectorAll('#liftBody canvas').length,first:window.__h1.playing(),e1:document.querySelector('#liftBody .demo-tog[data-demo="pa1"]').getAttribute('aria-expanded'),e2:document.querySelector('#liftBody .demo-tog[data-demo="pa6"]').getAttribute('aria-expanded'),hid1:document.getElementById('demo-pa1').hidden,hid2:document.getElementById('demo-pa6').hidden,play:_demo.h.playing()}));
+  await q.evaluate(()=>{const f=window.__h1.frames();window.__f1=f;});await wait(300);
+  const c2b=await q.evaluate(()=>({same:window.__h1.frames()===window.__f1}));
+  await openDemo(q,'pa6');await wait(200); // the same toggle again closes it
+  const c3=await q.evaluate(()=>({n:document.querySelectorAll('#liftBody canvas').length,h:_demo.h,id:_demo.id,e:document.querySelector('#liftBody .demo-tog[data-demo="pa6"]').getAttribute('aria-expanded'),hid:document.getElementById('demo-pa6').hidden,playing:window.__h1.playing()}));
+  T('V19c opening a second card’s demo closes the first: exactly one canvas in #liftBody, the first handle stopped (frames no longer rise), the first toggle collapsed and its box hidden, the second playing',
+    h1.n===1&&h1.id==='pa1'&&sec&&c2.n===1&&c2.id==='pa6'&&c2.first===false&&c2b.same&&c2.e1==='false'&&c2.e2==='true'&&c2.hid1===true&&c2.hid2===false&&c2.play===true,J19({h1,c2,c2b}));
+  T('V19c2 closing leaves no canvas and no handle: zero canvases, _demo.h null, no id, aria-expanded false, box hidden',c3.n===0&&c3.h===null&&c3.id===null&&c3.e==='false'&&c3.hid===true,J19(c3));
+  T('V19c3 no page error opening, switching and closing',q.__errs.length===0,q.__errs.join('|').slice(0,200));await done(q);}catch(e){T('V19c the check ran to the end',false,String(e&&e.message||e).slice(0,200));}}
+ // ---- d. at home the demo is the home movement ----
+ if(want('d')){try{const q=await ctxPage(V19D,{cb2_loc:'home'});await lift19(q);
+  const base=await q.evaluate(()=>({loc:LOC,hasHome:!!(window.EXDEMO&&EXDEMO.map['home:pa1']),hn:HOME_SUB.pa1.n,gn:GYM.pushA.ex.find(e=>e.id==='pa1').name,day:curDay,tog:!!document.querySelector('#liftBody .demo-tog[data-demo="pa1"]')}));
+  await openDemo(q,'pa1');await wait(300);
+  const o=await q.evaluate(()=>({key:_demo.key,name:_demo.sp&&_demo.sp.name,tempo:_demo.sp&&_demo.sp.tempo,aria:(document.querySelector('#liftBody .demo-host canvas')||{getAttribute:()=>''}).getAttribute('aria-label')}));
+  const want1=base.hasHome?{key:'home:pa1',name:base.hn}:{key:'pa1',name:base.gn};
+  T('V19d at home the pa1 demo is the home movement: its name is HOME_SUB.pa1.n and its key is "home:pa1" once that key exists; while it does not, the gym movement with the gym name is shown ('+(base.hasHome?'home key present':'home key missing')+')',
+    base.loc==='home'&&base.tog&&o.key===want1.key&&o.name===want1.name&&(o.aria||'').indexOf(want1.name)>=0&&/^\d(\.\d)?\/0\/1\/0$|^\d\/\d\/[X\d]\/\d$/.test(o.tempo||''),J19({base,o}));
+  await done(q);
+  // the home path itself, proved now whatever the data holds: a stand-in home key for pa1 is used at home, named by HOME_SUB, and never at the gym
+  const q2=await ctxPage(V19D,{cb2_loc:'home'});await lift19(q2);
+  const sim=await q2.evaluate(()=>{const had=EXDEMO.map['home:pa1'];EXDEMO.map['home:pa1']=Object.assign({},EXDEMO.map.pa1,{name:'stand-in',m:['triceps'],m2:[]});const e=GYM.pushA.ex.find(x=>x.id==='pa1'),a=demoSpec(e,'home'),g=demoSpec(e,'gym'),k=[demoKey(e,'home'),demoKey(e,'gym')];renderLiftDay();const tog=!!document.querySelector('#liftBody .demo-tog[data-demo="pa1"]');
+    const b=document.querySelector('#liftBody .demo-tog[data-demo="pa1"]');if(b)b.click();const st={key:_demo.key,name:_demo.sp&&_demo.sp.name,work:(document.querySelector('#liftBody .demo-work')||{}).textContent};
+    if(had)EXDEMO.map['home:pa1']=had;else delete EXDEMO.map['home:pa1'];return {k,an:a&&a.name,gn:g&&g.name,tog,st,hn:HOME_SUB.pa1.n,ge:e.name};});
+  T('V19d2 the home path with a stand-in home key: demoKey gives "home:pa1" at home and "pa1" at the gym, the home spec is named by HOME_SUB.pa1.n, the gym spec by the exercise, and opening it at home mounts the home movement and its muscles',
+    sim.k[0]==='home:pa1'&&sim.k[1]==='pa1'&&sim.an===sim.hn&&sim.gn===sim.ge&&sim.tog&&sim.st.key==='home:pa1'&&sim.st.name===sim.hn&&/^Working: triceps/.test(sim.st.work||''),J19(sim));
+  await done(q2);}catch(e){T('V19d the check ran to the end',false,String(e&&e.message||e).slice(0,200));}}
+ // ---- e. reduced motion: mounted paused, Step instead of Play ----
+ if(want('e')){try{const q=await ctxPage(V19D,{},'window.__CB_MOTION_OFF=1;');await lift19(q);
+  await openDemo(q,'pa1');await wait(400);
+  const a=await q.evaluate(()=>({red:_demo.reduced,pl:_demo.h?_demo.h.playing():null,f:_demo.h?_demo.h.frames():-1,step:!!document.querySelector('#liftBody .demo-btn[data-dc="step"]'),play:!!document.querySelector('#liftBody .demo-btn[data-dc="play"]'),slow:!!document.querySelector('#liftBody .demo-btn[data-dc="slow"]'),u:document.querySelector('#liftBody .demo-host canvas').toDataURL()}));
+  await wait(600);const f2=await q.evaluate(()=>_demo.h.frames());
+  await q.evaluate(()=>document.querySelector('#liftBody .demo-btn[data-dc="step"]').click());await wait(150);
+  const b=await q.evaluate(()=>({u:document.querySelector('#liftBody .demo-host canvas').toDataURL(),pl:_demo.h.playing(),cue:document.querySelector('#liftBody .demo-cue').textContent}));
+  await q.evaluate(()=>document.querySelector('#liftBody .demo-btn[data-dc="step"]').click());await wait(150);
+  const c=await q.evaluate(()=>({u:document.querySelector('#liftBody .demo-host canvas').toDataURL(),pl:_demo.h.playing()}));
+  T('V19e reduced motion (the harness flag): the demo mounts paused with a Step button and no Play or Slow, the frame count does not rise over 600 ms, Step changes the picture to the far end and a second Step returns to the start',
+    a.red===true&&a.pl===false&&a.step&&!a.play&&!a.slow&&f2===a.f&&b.u!==a.u&&b.pl===false&&c.u===a.u&&c.pl===false,J19({a:{red:a.red,pl:a.pl,step:a.step,play:a.play,slow:a.slow},f:[a.f,f2],stepChanged:b.u!==a.u,back:c.u===a.u,cue:b.cue}));
+  T('V19e2 no page error under reduced motion',q.__errs.length===0,q.__errs.join('|').slice(0,200));await done(q);
+  // the system setting (prefers-reduced-motion) gives the same result without the harness flag
+  const q2=await ctxPage(V19D);await q2.emulateMediaFeatures([{name:'prefers-reduced-motion',value:'reduce'}]).catch(()=>{});await lift19(q2);
+  await openDemo(q2,'pa1');await wait(400);const r2=await q2.evaluate(()=>({red:_demo.reduced,pl:_demo.h?_demo.h.playing():null,step:!!document.querySelector('#liftBody .demo-btn[data-dc="step"]')}));
+  T('V19e3 the system reduced-motion setting also mounts the demo paused with Step',r2.red===true&&r2.pl===false&&r2.step,J19(r2));await done(q2);}catch(e){T('V19e the check ran to the end',false,String(e&&e.message||e).slice(0,200));}}
+ // ---- f. nothing keeps running behind the screen ----
+ if(want('f')){try{const q=await ctxPage(V19D);await lift19(q);
+  await openDemo(q,'pa1');await wait(400);
+  await q.evaluate(()=>{window.__h1=_demo.h;});
+  await q.evaluate(()=>switchView('home'));await wait(300);
+  const f1=await q.evaluate(()=>({n:document.querySelectorAll('canvas.__x,#liftBody canvas').length,h:_demo.h,id:_demo.id,pl:window.__h1.playing(),f:window.__h1.frames()}));await wait(300);
+  const f1b=await q.evaluate(()=>window.__h1.frames());
+  await q.evaluate(()=>switchView('lift'));await wait(350);
+  const f1c=await q.evaluate(()=>({n:document.querySelectorAll('#liftBody canvas').length,ex:document.querySelector('#liftBody .demo-tog[data-demo="pa1"]').getAttribute('aria-expanded')}));
+  T('V19f1 leaving Lift (switchView home) destroys the demo: no canvas, no handle, the old handle stops, and coming back shows the card closed',f1.n===0&&f1.h===null&&f1.id===null&&f1.pl===false&&f1b===f1.f&&f1c.n===0&&f1c.ex==='false',J19({f1,f1b,f1c}));
+  // the place toggle and a re-render of the card (Add set) keep at most one canvas and raise no error; the same card's demo comes back
+  await openDemo(q,'pa1');await wait(300);
+  const before=await q.evaluate(()=>{window.__t0=_demo.h.time();return {t:window.__t0};});
+  await q.evaluate(()=>{document.querySelector('#liftBody [data-add="pa1"]').click();});await wait(400);
+  const r1=await q.evaluate(()=>({n:document.querySelectorAll('#liftBody canvas').length,id:_demo.id,pl:_demo.h?_demo.h.playing():null,ex:document.querySelector('#liftBody .demo-tog[data-demo="pa1"]').getAttribute('aria-expanded'),t:_demo.h?_demo.h.time():-1}));
+  await q.evaluate(()=>{const r=document.querySelector('#liftBody .set-row input[data-ex="pa1"][data-f="r"]');if(r){r.value='8';r.dispatchEvent(new Event('input',{bubbles:true}));}});await wait(150);
+  await q.evaluate(()=>{[...document.querySelectorAll('#locSeg button')].find(x=>x.dataset.loc==='home').click();});await wait(500);
+  const r2=await q.evaluate(()=>({n:document.querySelectorAll('#liftBody canvas').length,loc:LOC,id:_demo.id,key:_demo.key}));
+  await q.evaluate(()=>{[...document.querySelectorAll('#locSeg button')].find(x=>x.dataset.loc==='gym').click();});await wait(500);
+  const r3=await q.evaluate(()=>({n:document.querySelectorAll('#liftBody canvas').length,loc:LOC,key:_demo.key}));
+  await q.evaluate(()=>{[...document.querySelectorAll('#dayPills .pill')].find(x=>x.textContent==='Pull A').click();});await wait(400);
+  const r4=await q.evaluate(()=>({n:document.querySelectorAll('#liftBody canvas').length,id:_demo.id,h:_demo.h}));
+  T('V19f2 a re-render (Add set), a typed set, the Home/Gym toggle and a day change raise no page error and leave at most one canvas; the same card’s demo comes back after the re-render (still playing, same moment) and is gone on another day',
+    q.__errs.length===0&&before.t>0&&r1.n===1&&r1.id==='pa1'&&r1.pl===true&&r1.ex==='true'&&r1.t>=before.t-0.01&&r2.n<=1&&r2.loc==='home'&&r3.n<=1&&r3.loc==='gym'&&r4.n===0&&r4.id===null&&r4.h===null,J19({err:q.__errs.slice(0,3),before,r1,r2,r3,r4}));
+  await done(q);
+  const q2=await ctxPage(V19D);await lift19(q2);
+  await openDemo(q2,'pa1');await wait(350);
+  const hid=async v=>{await q2.evaluate(v=>{Object.defineProperty(document,'hidden',{configurable:true,get:()=>v});Object.defineProperty(document,'visibilityState',{configurable:true,get:()=>v?'hidden':'visible'});document.dispatchEvent(new Event('visibilitychange'));},v);await wait(250);return q2.evaluate(()=>({pl:_demo.h.playing(),f:_demo.h.frames()}));};
+  const h0=await q2.evaluate(()=>({pl:_demo.h.playing()})),h1=await hid(true);await wait(300);const h1b=await q2.evaluate(()=>_demo.h.frames()),h2=await hid(false);
+  T('V19f3 a hidden page pauses the demo (frames stop rising) and a visible page resumes it',h0.pl===true&&h1.pl===false&&h1b===h1.f&&h2.pl===true,J19({h0,h1,h1b,h2}));
+  // a demo the lifter paused stays paused when the page comes back; a box scrolled out of view pauses and resumes
+  await q2.evaluate(()=>document.querySelector('#liftBody .demo-btn[data-dc="play"]').click());await wait(150);
+  const p0=await q2.evaluate(()=>({pl:_demo.h.playing(),ap:document.querySelector('#liftBody .demo-btn[data-dc="play"]').textContent}));await hid(true);const p1=await hid(false);
+  await q2.evaluate(()=>document.querySelector('#liftBody .demo-btn[data-dc="play"]').click());await wait(150);
+  await q2.evaluate(()=>window.scrollTo(0,document.documentElement.scrollHeight));await wait(500);
+  const s1=await q2.evaluate(()=>({pl:_demo.h.playing(),vis:_demo.vis}));
+  await q2.evaluate(()=>{document.getElementById('demo-pa1').scrollIntoView({block:'center'});});await wait(500);
+  const s2=await q2.evaluate(()=>({pl:_demo.h.playing(),vis:_demo.vis}));
+  T('V19f4 a demo the lifter paused stays paused after the page returns; scrolled out of view (under 20% showing) it pauses and scrolled back it plays again',p0.pl===false&&p0.ap==='Play'&&p1.pl===false&&s1.pl===false&&s1.vis===false&&s2.pl===true&&s2.vis===true,J19({p0,p1,s1,s2}));
+  T('V19f5 no page error through hide, show, pause and scroll',q2.__errs.length===0,q2.__errs.join('|').slice(0,200));await done(q2);}catch(e){T('V19f the check ran to the end',false,String(e&&e.message||e).slice(0,200));}}
+ // ---- g. nothing stored ----
+ if(want('g')){try{const q=await ctxPage(V19D);await lift19(q);await wait(1200);
+  const snap=()=>q.evaluate(()=>{const o={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);o[k]=localStorage.getItem(k);}return JSON.stringify(Object.keys(o).sort().map(k=>[k,o[k]]));});
+  const s0=await snap();
+  await openDemo(q,'pa1');await wait(500);
+  await q.evaluate(()=>document.querySelector('#liftBody .demo-btn[data-dc="slow"]').click());await wait(300);
+  await q.evaluate(()=>document.querySelector('#liftBody .demo-btn[data-dc="play"]').click());await wait(200);
+  await q.evaluate(()=>document.querySelector('#liftBody .demo-btn[data-dc="play"]').click());await wait(300);
+  await q.evaluate(()=>{_demo.h.setView&&_demo.h.setView(90);});
+  await openDemo(q,'pa1');await wait(300); // the same toggle closes it
+  const s1=await snap(),idb=await q.evaluate(()=>indexedDB.databases?indexedDB.databases().then(l=>l.map(x=>x.name).sort().join(',')):'n/a');
+  const bk=await q.evaluate(()=>BACKUP_KEYS.slice());
+  T('V19g nothing is stored: every localStorage key and value is identical before and after opening, playing, slowing, pausing, turning and closing a demo',s0===s1,'before '+s0.length+' chars, after '+s1.length+' chars'+(s0===s1?'':' DIFFER'));
+  T('V19g2 BACKUP_KEYS is unchanged from the base commit (same keys, same order) and no stored key mentions a demo',J19(bk)===J19(BK_BASE)&&!bk.some(k=>/demo/i.test(k))&&!/demo/i.test(s1),J19({n:bk.length,base:BK_BASE.length,demo:bk.filter(k=>/demo/i.test(k))}));
+  T('V19g3 no page error while storage is watched',q.__errs.length===0,q.__errs.join('|').slice(0,200));await done(q);}catch(e){T('V19g the check ran to the end',false,String(e&&e.message||e).slice(0,200));}}
+ // ---- h. the controls ----
+ if(want('h')){try{const q=await ctxPage(V19D);await lift19(q);
+  await openDemo(q,'pa1');await wait(400);
+  const pr=()=>q.evaluate(()=>{const b=document.querySelector('#liftBody .demo-btn[data-dc="play"]');return b.textContent+(b.hasAttribute('aria-pressed')?'+pressed':'');});
+  const fr=()=>q.evaluate(()=>_demo.h.frames());
+  const p0=await pr();await q.evaluate(()=>document.querySelector('#liftBody .demo-btn[data-dc="play"]').click());await wait(200);
+  const p1=await pr(),fa=await fr();await wait(500);const fb=await fr();
+  await q.evaluate(()=>document.querySelector('#liftBody .demo-btn[data-dc="play"]').click());await wait(200);
+  const p2=await pr(),fc=await fr();await wait(500);const fd=await fr();
+  T('V19h the play button names the action on offer ("Pause" while it plays, "Play" once paused, no pressed state on it) and the engine’s frame count stops and then rises again',p0==='Pause'&&p1==='Play'&&fb===fa&&p2==='Pause'&&fd>fc+5,J19({p:[p0,p1,p2],f:[fa,fb,fc,fd]}));
+  const tm=()=>q.evaluate(()=>_demo.h.time());
+  const t0=await tm();await wait(1000);const t1=await tm();
+  await q.evaluate(()=>document.querySelector('#liftBody .demo-btn[data-dc="slow"]').click());await wait(100);
+  const sp=await q.evaluate(()=>document.querySelector('#liftBody .demo-btn[data-dc="slow"]').getAttribute('aria-pressed')),t2=await tm();await wait(1000);const t3=await tm();
+  const d1=t1-t0,d2=t3-t2,ratio=d2/d1; // the engine clock does not wrap
+  T('V19h2 Slow halves the speed: aria-pressed turns "true" and the engine time advanced in one second is about half (ratio 0.40 to 0.60)',sp==='true'&&ratio>0.4&&ratio<0.6,J19({sp,d1:+d1.toFixed(3),d2:+d2.toFixed(3),ratio:+ratio.toFixed(3)}));
+  await q.evaluate(()=>document.querySelector('#liftBody .demo-btn[data-dc="slow"]').click());await wait(100);
+  const sp2=await q.evaluate(()=>document.querySelector('#liftBody .demo-btn[data-dc="slow"]').getAttribute('aria-pressed'));
+  const t4=await tm();await wait(1000);const t5=await tm();const d3=t5-t4;
+  T('V19h3 pressing Slow again restores full speed (aria-pressed "false", about one second per second)',sp2==='false'&&d3>0.8&&d3<1.2,J19({sp2,d3:+d3.toFixed(3)}));
+  for(const w of [390,375]){await q.setViewport({width:w,height:844,deviceScaleFactor:1});await wait(500);
+   const g=await q.evaluate(()=>{const bs=[...document.querySelectorAll('#liftBody .demo-b .demo-btn,#liftBody .demo-tog')].filter(b=>b.offsetParent!==null),tg=document.querySelector('#liftBody .demo-tog[data-demo="pa1"]'),box=document.getElementById('demo-pa1'),ex=box.closest('.ex'),br=box.getBoundingClientRect(),er=ex.getBoundingClientRect(),cv=box.querySelector('canvas').getBoundingClientRect(),w=document.documentElement;
+     return {n:bs.length,small:bs.filter(b=>b.getBoundingClientRect().height<43.5||b.tagName!=='BUTTON').map(b=>b.className+':'+Math.round(b.getBoundingClientRect().height)),exp:tg.getAttribute('aria-expanded'),ctl:tg.getAttribute('aria-controls'),ctlOK:!!document.getElementById(tg.getAttribute('aria-controls')),boxIn:br.left>=er.left-0.5&&br.right<=er.right+0.5,cvIn:cv.left>=er.left&&cv.right<=er.right+0.5&&cv.width>200,over:w.scrollWidth>w.clientWidth,tgIn:tg.getBoundingClientRect().right<=er.right+0.5};});
+   T('V19h4 at '+w+' px every demo control is a real button at least 44 px tall, the toggle carries aria-expanded="true" and an aria-controls that points at the box, and nothing is wider than the card or the page',g.n>=3&&g.small.length===0&&g.exp==='true'&&g.ctl==='demo-pa1'&&g.ctlOK&&g.boxIn&&g.cvIn&&g.tgIn&&!g.over,J19(g));}
+  T('V19h5 no page error through the controls',q.__errs.length===0,q.__errs.join('|').slice(0,200));await done(q);}catch(e){T('V19h the check ran to the end',false,String(e&&e.message||e).slice(0,200));}}
+ // ---- i. the built file, and a build without the demo folder ----
+ if(want('i')){try{const fs=require('fs'),os=require('os'),cp=require('child_process'),rd=f=>{try{return fs.readFileSync(path.resolve('..',f),'utf8');}catch(e){return '';}};
+  const dist=rd('dist/ComebackBlueprint.html'),art=rd('dist/artifact.html'),cnt=(s,x)=>s.split(x).length-1;
+  const ENG='window.ExDemo={version:',DAT='window.EXDEMO=window.EXDEMO||{map:{}}';
+  T('V19i1 the built app and the artifact each carry exactly one ExDemo engine and the EXDEMO data (at least the seed movements), the data after the engine, both before the app script, and no placeholder',
+    cnt(dist,ENG)===1&&cnt(art,ENG)===1&&cnt(dist,DAT)>=1&&cnt(art,DAT)>=1&&dist.indexOf(ENG)<dist.indexOf(DAT)&&dist.indexOf(DAT)<dist.indexOf('function demoSpec(')&&art.indexOf(ENG)<art.indexOf('function demoSpec(')&&dist.indexOf('/*__APP__*/')<0&&dist.indexOf('APP LOGIC LOADED SEPARATELY')<0,J19({eng:[cnt(dist,ENG),cnt(art,ENG)],dat:[cnt(dist,DAT),cnt(art,DAT)]}));
+  const src=path.resolve('..','src'),tmp=fs.mkdtempSync(path.join(os.tmpdir(),'v19nodemo-'));let built='',err='';
+  try{fs.cpSync(src,path.join(tmp,'src'),{recursive:true,filter:s=>!/[\\/]src[\\/]demo([\\/]|$)/.test(s)});fs.copyFileSync(path.resolve('..','build.py'),path.join(tmp,'build.py'));
+   cp.execFileSync('python3',['build.py'],{cwd:tmp,stdio:'pipe'});built=fs.readFileSync(path.join(tmp,'dist','ComebackBlueprint.html'),'utf8');}catch(e){err=String(e.stderr||e.message).slice(0,200);}
+  const nd=await b.createBrowserContext(),q=await nd.newPage();q.__errs=[];q.on('pageerror',e=>q.__errs.push(e.message));q.on('console',m=>{if(m.type()==='error')q.__errs.push(m.text());});
+  await q.setRequestInterception(true);q.on('request',r=>{const u=r.url();if(u.startsWith('file:')||u.startsWith('data:')||u.startsWith('blob:'))r.continue();else r.respond({status:200,contentType:'text/css',body:''});});
+  await q.evaluateOnNewDocument(MOCK,V19D);await q.evaluateOnNewDocument(STORAGE);await q.evaluateOnNewDocument(SEED({}));
+  let r={};try{await q.goto('file://'+path.join(tmp,'dist','ComebackBlueprint.html'),{waitUntil:'networkidle0'});await q.setViewport({width:390,height:844,deviceScaleFactor:1});await wait(900);
+   r=await q.evaluate(()=>{const out={lib:typeof ExDemo!=='undefined'||typeof EXDEMO!=='undefined',tog:0,cards:0,days:0,spec:0,errs:[]};const keep={ph:liftPhase,loc:LOC,day:curDay};try{switchView('lift');
+     for(const ph of ['hyper','build']){liftPhase=ph;for(const k of liftDayOrder()){if(!GYM[k])continue;for(const loc of ['gym','home']){LOC=loc;curDay=k;renderLiftDay();out.days++;out.cards+=document.querySelectorAll('#liftBody .ex').length;out.tog+=document.querySelectorAll('#liftBody .demo-tog,#liftBody .demo-b').length;GYM[k].ex.forEach(e=>{if(demoSpec(e,loc))out.spec++;});}}}
+     }catch(e){out.errs.push(String(e&&e.message));}finally{liftPhase=keep.ph;LOC=keep.loc;curDay=keep.day;}return out;});}catch(e){err+=' '+String(e.message).slice(0,100);}
+  T('V19i2 a build with src/demo moved away has no ExDemo, no demo control on any card (both programmes, gym and home), and the Lift tab raises no error',!err&&built.length>1e6&&cnt(built,ENG)===0&&r.lib===false&&r.days>=10&&r.cards>50&&r.tog===0&&r.spec===0&&(r.errs||[]).length===0&&q.__errs.length===0,J19({err,len:built.length,eng:cnt(built,ENG),r,pe:q.__errs.slice(0,3)}));
+  let sw2='';try{sw2=fs.readFileSync(path.join(tmp,'dist','sw.js'),'utf8');}catch(e){}
+  await nd.close();try{fs.rmSync(tmp,{recursive:true,force:true});}catch(e){}
+  const sw1=rd('dist/sw.js'),st1=(sw1.match(/[0-9a-f]{12}/)||[''])[0],st2=(sw2.match(/[0-9a-f]{12}/)||[''])[0];
+  T('V19i3 the service-worker stamp follows the content: dist/sw.js carries a 12-character stamp and no placeholder, and the build without the demo folder carries a different one',!/__BUILD__/.test(sw1)&&st1.length===12&&st2.length===12&&st1!==st2,J19({st1,st2}));}catch(e){T('V19i the check ran to the end',false,String(e&&e.message||e).slice(0,200));}}
+}
+
 await b.close();
 const pass=R.filter(x=>x.ok).length;console.log(R.filter(x=>!x.ok).map(x=>'FAIL: '+x.name+' → '+String(x.detail||'').replace(/\s+/g,' ').slice(0,400)).join('\n')||'ALL PASS');NOTES.forEach(n=>console.log('NOTE: '+n));console.log('RESULT:',pass+'/'+R.length);fs.writeFileSync('qa_report.json',JSON.stringify(R,null,1));process.exit(pass===R.length?0:1);})().catch(e=>{const m=String(e&&e.message||e);console.error('QA CRASH after '+R.length+' checks ('+Math.round((Date.now()-T0)/1000)+' s). Last checks recorded: '+R.slice(-3).map(x=>String(x.name).slice(0,100)).join(' | '));if(/detached|Target closed|Session closed|Connection closed|Protocol error/i.test(m))console.error('QA CRASH: the browser went away mid-run ('+m.slice(0,80)+'). The suite takes about ten minutes: a foreground command with a ten-minute limit kills Chromium during section AE. Run qa/run.sh as a background job and poll its output file.');console.error('QA CRASH:',e&&e.stack||e);process.exit(2);});

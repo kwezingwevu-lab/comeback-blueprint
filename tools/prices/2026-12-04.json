@@ -195,29 +195,6 @@
       }
     },
     {
-      "shop": "USN",
-      "item": "Whey Protein Powder",
-      "role": "also",
-      "title": "BlueLab 100% Whey Protein, Unflavoured / 908 g",
-      "brand": "USN",
-      "url": "https://usn.co.za/products.json?limit=250 (product handle bluelab-100-whey-protein-908-g-2-kg)",
-      "currency": "ZAR",
-      "price_shown": "R849.95 on the store product list (Shopify variant \"Unflavoured / 908 g\"); NOT a verified quote",
-      "size": "908 g",
-      "fetched": "2026-12-04",
-      "fetchedUTC": "2026-12-04T20:14:30Z",
-      "how_fetched": "curl",
-      "source": "verified:sa-supp-1",
-      "seller": "USN",
-      "has_stores": false,
-      "stock": "available: true (Shopify variant data)",
-      "promo_note": "4 Dec 2026: the Unflavoured 908 g variant could not be confirmed (the product handle bluelab-100-whey-protein-908-g-2-kg returned nothing; the store list shows only plato-bluelab-100-whey 704 g and 15-sachet variants at R699.95 and R689.95). Was 689.00 on 17 Nov 2026. The app quotes no USN price; the pick is Takealot at R649.",
-      "check": "hand",
-      "why": "variant not confirmed at a product page on 4 Dec 2026; no USN price is quoted in the app",
-      "price_unconfirmed": 849.95,
-      "verified": false
-    },
-    {
       "shop": "Dis-Chem",
       "item": "Caffeine",
       "role": "best",
@@ -1152,6 +1129,26 @@
       "productId": "6009900341316",
       "qty": 1,
       "lineTotal": 244.99
+    },
+    {
+      "shop": "NutriTech",
+      "item": "Whey Protein Powder",
+      "role": "also",
+      "title": "NUTRITECH PROSPORT PREMIUM WHEY INFORMED SPORT TESTED 908g – 28 Servings (Milk Chocolate)",
+      "brand": "NutriTech",
+      "url": "https://www.nutritechfit.com/shop/supplements/proteins/whey-protein/nutritech-prosport-premium-whey-informed-sport-tested/",
+      "price": 669.0,
+      "currency": "ZAR",
+      "price_shown": "R 669.00",
+      "size": "908 g, 28 servings; 2 scoops (±32 g) = 23 g protein, whey concentrate and isolate, zero sugar (product page text)",
+      "fetched": "2026-12-11",
+      "fetchedUTC": null,
+      "how_fetched": "parallel",
+      "source": "Kwezi's link to NutriTech Clear Whey (11 Dec 2026); ProSport read on the same site",
+      "seller": "NutriTech",
+      "has_stores": false,
+      "stock": "Add to cart offered; Milk Chocolate the only flavour listed",
+      "promo_note": "Informed Sport per NutriTech's page, not checked on the Informed Sport register. Replaces the 4 Dec 2026 'also' record (USN BlueLab at USN's store, unconfirmed, not quoted). NutriTech Clear Whey Isolate 500 g read the same day: R549, 21 g protein blend of hydrolysed whey isolate and collagen peptides, no certification claimed; not recommended."
     }
   ]
 }

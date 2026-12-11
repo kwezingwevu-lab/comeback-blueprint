@@ -549,6 +549,18 @@ for(const dsf of [3,1]){let r=null;const perr=[];const c=await b.newContext({vie
 try{await require('./ai_webkit')((n,ok,d)=>T('webkit AI: '+n,ok,d));}catch(e){T('webkit AI: the checks ran to the end',false,String(e&&e.stack||e).slice(0,300));}
 // 4D visual layer (4 Dec 2026, SPEC_4D.md): the real module on Safari's engine (qa/fx_webkit.js)
 try{await require('./fx_webkit')((n,ok,d)=>T('webkit 4D: '+n,ok,d));}catch(e){T('webkit 4D: the checks ran to the end',false,String(e&&e.stack||e).slice(0,300));}
+// 11 Dec 2026, v19 (LEDGER 44): the animated movement demonstration on Safari's engine: open the squat's demo on Legs A, the canvas holds a picture, the frame count rises with motion on, closing leaves no canvas, no page error
+{const e0=errs.length;let o={};
+ try{await p.evaluate(()=>{LOC="gym";curDay="legsA";switchView("lift");});await wait(500);
+  const px=()=>p.evaluate(()=>{const cv=document.querySelector("#liftBody .demo-host canvas");if(!cv)return null;const d=cv.getContext("2d").getImageData(0,0,cv.width,cv.height).data,set=new Set();let n=0;for(let i=0;i<d.length;i+=16){if(d[i+3]>0){n++;set.add((d[i]<<16)|(d[i+1]<<8)|d[i+2]);}}return {n,u:set.size,url:cv.toDataURL(),f:_demo.h?_demo.h.frames():-1,pl:_demo.h?_demo.h.playing():null};});
+  o.found=await p.evaluate(()=>{const b=document.querySelector('#liftBody .demo-tog[data-demo="ga1"]');if(!b)return false;b.scrollIntoView({block:"center"});b.click();return true;});await wait(700);
+  o.a=await px();await wait(600);o.b=await px();
+  o.exp=await p.evaluate(()=>document.querySelector('#liftBody .demo-tog[data-demo="ga1"]').getAttribute("aria-expanded"));
+  await p.evaluate(()=>document.querySelector('#liftBody .demo-tog[data-demo="ga1"]').click());await wait(300);
+  o.after=await p.evaluate(()=>({n:document.querySelectorAll("#liftBody canvas").length,h:_demo.h}));
+ }catch(e){o.err=String(e&&e.message||e).slice(0,160);}
+ T('webkit v19: the squat demo on Legs A opens a canvas that is not blank, plays (the frame count rises over 600 ms, two pictures differ), and closing leaves no canvas and no handle, with no page error',
+   !o.err&&o.found&&o.a&&o.a.n>200&&o.a.u>=4&&o.a.pl===true&&o.b.f>o.a.f+5&&o.a.url!==o.b.url&&o.exp==="true"&&o.after.n===0&&o.after.h===null&&errs.length===e0,JSON.stringify({err:o.err,found:o.found,a:o.a&&{n:o.a.n,u:o.a.u,f:o.a.f,pl:o.a.pl},bf:o.b&&o.b.f,diff:o.a&&o.b&&o.a.url!==o.b.url,after:o.after,errs:errs.slice(e0)}));}
 T('webkit: no page/console errors',errs.length===0,errs.join('|').slice(0,300));
 await b.close();
 const pass=R.filter(x=>x.ok).length;console.log(R.filter(x=>!x.ok).map(x=>'FAIL: '+x.name+' → '+String(x.detail||'').replace(/\s+/g,' ').slice(0,400)).join('\n')||'WEBKIT ALL PASS');console.log('WEBKIT RESULT:',pass+'/'+R.length);process.exit(pass===R.length?0:1);})().catch(e=>{console.error('WEBKIT CRASH:',e.message);process.exit(2);});

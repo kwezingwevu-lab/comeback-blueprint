@@ -1,5 +1,18 @@
 # CHANGELOG.md — what has shipped (newest first)
 
+## 11 Dec 2026 - v19: an animated 3D demonstration for every exercise
+Kwezi asked for "visual 3d graphical motion videos demonstrating every exercise" (LEDGER 44). The app is one offline file, so the demonstrations are drawn by the app: a jointed 3D figure that does each movement at the exercise's own tempo, with the working muscles lit.
+
+- Every exercise card in the Lift tab has a "Watch the movement" button above "How to do it & why it works", at the gym and at home (the home version shows only his own kit).
+- Opening it shows the figure, a live cue line with its seconds from the tempo ("Lower to mid-chest · 3 s", "fast" for an X), "Working: chest · also front delts, triceps", a Pause button (it reads Play once paused) and a Slow button, and a note to drag to turn the figure. It is a guide: the written cue is the rule.
+- One demo at a time. It stops when you change day, place or tab, when the page is hidden or when the card scrolls out of view, and it comes back after a re-render of the same card. With motion switched off it shows the first picture with a Step button instead of playing.
+- Nothing is stored: no new key, nothing in the backup.
+- Build: `src/demo/exdemo.js` (the engine) and `src/demo/data_*.js` (the movements) are inlined by `build.py` ahead of the app. Without that folder the build is as before and no card shows a control.
+- Form: each movement was looked at on contact sheets by its author and by the session, then by an independent reviewer against the app's own how-text. One must-fix (the home power-bag deadlift started as a squat, not a hinge) and eight smaller points were corrected: the Romanian deadlifts keep the legs almost straight with the bar on the legs, the bent-over rows hang clear of the thighs, the lateral raise has its slight forward lean, the hanging knee raise brings the knees to the chest, the back-extension frame stands on the floor, the floor incline curl reclines further, and four exercises whose name offers two movements say which one is shown. What the figure cannot show is listed under K80.
+- Test harness: a browser crash in the Chromium suite now names how many checks had run and the last three, with the suite's own line in the stack (two GitHub runs had ended in "Promise was collected" with nothing to say where).
+- Fuel: the whey card's "Also good" is now NutriTech ProSport Premium Whey (R669 for 908 g at NutriTech's own store, verified 11 Dec 2026; 23 g protein in two scoops; Informed Sport per NutriTech, not checked on the register), with a line saying why NutriTech Clear Whey is not recommended (part of its protein is collagen). Kwezi sent the Clear Whey link and said "Go" to this. NutriTech joins the brands' own stores; the evidence record is in tools/prices/2026-12-04.json. The pick itself is unchanged.
+- Verified (11 Dec 2026, this sandbox, build 13a1b025df93): qa/run.sh ALL PASS 1,089/1,089, AI 118/118, PWA 14/14, both self-tests PASS; WEBKIT ALL PASS 102/102; sweeps 744 renders at 390 px and 744 at 375 px, all pass. The whey "Also good" change came after that gate and was checked by section AG alone (23/23). GitHub runs: see the commit's checks.
+
 ## 11 Dec 2026 - test harness: two storage checks no longer depend on a browser fault (no app change)
 GitHub's second run on v18.4 failed 1 of 1,039 checks, the one that restores an older backup beside the mock Claude account. The app was not at fault. `src/` and `dist/` are untouched by this entry.
 

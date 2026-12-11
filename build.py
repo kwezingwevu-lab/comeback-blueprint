@@ -65,6 +65,15 @@ if mm.is_dir():
         if p.exists():
             code=p.read_text(encoding='utf-8');assert '</script' not in code.lower(),name+' contains a closing script tag'
             extra.append('<script>'+code+'</script>')
+# The movement demonstrations (optional, 11 Dec 2026, v19): src/demo/exdemo.js (the engine, window.ExDemo) then src/demo/data_seed.js, then every other
+# src/demo/data_*.js in sorted order (window.EXDEMO.map), inlined as classic scripts ahead of the app script. No exdemo.js = the build as before (the app
+# shows no demo control). Every file is checked for a closing script tag, which would end its block early.
+dm=root/'src/demo'
+if (dm/'exdemo.js').exists():
+    names=['exdemo.js']+(['data_seed.js'] if (dm/'data_seed.js').exists() else [])+sorted(f.name for f in dm.glob('data_*.js') if f.name!='data_seed.js')
+    for name in names:
+        code=(dm/name).read_text(encoding='utf-8');assert '</script' not in code.lower(),name+' contains a closing script tag'
+        extra.append('<script>'+code+'</script>')
 if extra:
     APP='<script>'+MARK;assert shell.count(APP)==1,'app script tag'
     shell=shell.replace(APP,'\n'.join(extra)+'\n'+APP)
