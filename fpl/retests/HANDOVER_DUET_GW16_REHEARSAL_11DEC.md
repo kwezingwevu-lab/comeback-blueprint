@@ -7,7 +7,7 @@ is a release. The rehearsal published nothing, merged nothing and opened no pull
 
 Every figure below was read from a log or a feed named beside it. Where something was not run, it says so.
 
-**Updated 13:58Z, after the first save (f9d13be):** the GitHub check on f9d13be was read to its end and is red at
+**Updated 13:55Z (second save, d808434), after the first save (f9d13be):** the GitHub check on f9d13be was read to its end and is red at
 `calibration`, 116/118, on two checks that fail on any tree built after a waiver run. It is the likeliest thing to stop
 Friday's publish. See section 3, first bullet, and section 5, item 1.
 
