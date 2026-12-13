@@ -1,0 +1,28 @@
+name: Comeback Blueprint CI
+on:
+  push:
+    branches: [main, "build/**"]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  fitness-chromium:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Syntax check
+        run: node --check src/app_full.js
+      - name: Build standalone fitness app
+        run: python3 build.py
+      - name: Run Chromium functional acceptance
+        run: bash qa/run.sh
