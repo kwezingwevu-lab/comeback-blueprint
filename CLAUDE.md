@@ -26,6 +26,8 @@ You are continuing a long-running build of **The Comeback Blueprint**, a single-
 
 See `IPHONE.md`. Cloud sessions run from the GitHub repo; the phone only steers. In the Claude Code cloud sandbox (Ubuntu, root) WebKit installs with `npx playwright install webkit && npx playwright install-deps webkit` (verified 11 Sep 2026); then `node qa/webkit.js`. If either install is refused, run the Chromium suite and state plainly that WebKit acceptance was not run — never report a check that did not execute. The sandbox has no outbound web access from the browser: both harnesses answer the Google Fonts request locally, so fallback fonts are in play in sandbox screenshots (header wrapping seen there is not proof of a defect).
 
+The GitHub Pages workflow deploys `dist/site/` as an installable PWA after QA passes. Enable **Settings → Pages → Build and deployment → GitHub Actions** once. The single-file `dist/ComebackBlueprint.html` remains the portable deliverable and does not require the PWA assets.
+
 ## 3. Repo layout and build
 
 ```
@@ -33,9 +35,12 @@ src/app_full.js        # the ONLY source of app logic (single source of truth)
 src/blueprint.html     # shell: CSS + HTML + a <script> containing the placeholder
 build.py               # injects app_full.js into the shell -> dist/ComebackBlueprint.html
 dist/ComebackBlueprint.html   # the shipped single-file app (never edit by hand)
+pwa/                   # hosted manifest, service worker, registration bootstrap and icon
+dist/site/             # generated GitHub Pages PWA (never edit by hand; ignored by Git)
 qa/qa_full.js          # 150+ functional checks (Puppeteer, headless Chromium)
-qa/run.sh              # node --check -> build -> QA
+qa/run.sh              # node --check -> build -> app QA + offline PWA acceptance
 qa/webkit.js           # WebKit (Safari engine) acceptance: boot, 8 views, storage paths, 390×844 screenshots -> qa/shots/
+.github/workflows/pages.yml # QA-gated GitHub Pages build and deployment
 package.json           # puppeteer + playwright dev deps
 CLAUDE.md LEDGER.md CHANGELOG.md LEARNINGS.md   # project memory (keep current)
 IPHONE.md              # how to run sessions from the Claude iOS app (cloud sessions via GitHub)
@@ -48,11 +53,11 @@ Setup once per machine: `npm install` then `npx playwright install webkit` (WebK
 1. **Recon before editing.** Print the exact bytes of every anchor you intend to replace (`python3 -c` with `repr()`); the file mixes literal Unicode and `\u` escapes, and several anchors have a stray space or a different dash.
 2. **Atomic batch.** Write the edit as a Python script that reads `src/app_full.js`, applies `rep(old,new,tag)` calls guarded by `assert s.count(old)==1`, and writes the file only at the end. One failed assert = nothing written.
 3. **Compile the batch from a file first** (`python3 -c "compile(open('batch.py').read(),'b','exec')"`) — quoting errors inside long template strings are the most repeated mistake in this project's history.
-4. `node --check src/app_full.js`, then `python3 build.py`.
-5. **QA:** `bash qa/run.sh` must print `ALL PASS`. Extend `qa/qa_full.js` with checks for every new feature — drive the real UI (clicks, inputs, `input` events), not just functions.
+4. `node --check src/app_full.js`, then `python3 build.py` (builds both the standalone file and hosted `dist/site/`).
+5. **QA:** `bash qa/run.sh` must print `ALL PASS` and `PWA ALL PASS`. Extend `qa/qa_full.js` with checks for every new feature — drive the real UI (clicks, inputs, `input` events), not just functions. Extend `qa/pwa.js` for hosted/offline behaviour.
 6. **WebKit acceptance:** `node qa/webkit.js` must print `WEBKIT ALL PASS` (boot, all eight views, weigh-in → localStorage/IndexedDB/account mirror, backup → wipe → restore across the reload). Extend it for any touched view or storage path; it already carries the `window.storage` mock `cloudBoot` needs.
 7. **Screenshot the touched UI at 390×844** and look at it. Several defects (button widths, wrapping headers, giant icons, stale copy) were only caught visually.
-8. Ship: `dist/ComebackBlueprint.html` is the deliverable. Grep-verify the new anchors exist in it and that the placeholder comment is gone.
+8. Ship: `dist/ComebackBlueprint.html` is the portable deliverable; Pages deploys the generated `dist/site/`. Grep-verify app anchors and PWA assets and that the placeholder comment is gone.
 9. Update `CHANGELOG.md` (what shipped), `LEARNINGS.md` (any gotcha), `LEDGER.md` (any new standing rule from the user).
 
 Never edit `dist/` directly. Never use `re.sub` with replacements containing `\u` escapes (write literal characters). Never call `memory`-style helpers that don't exist — grep first.
@@ -109,7 +114,6 @@ Never edit `dist/` directly. Never use `re.sub` with replacements containing `\u
 ## 9. Backlog (candidates, in rough value order)
 
 - Retire the run-era copy still shipping in the Lift view: the intro says "4 lifting days a week" and the Pure Muscle note says "Post-race growth (after 24 Sep)"; the footer says "Strength + Speed · Built for 24 September 2026". All three contradict the pure-muscle mission and Day 1 = 12 Sep (seen in the WebKit screenshots, 11 Sep 2026).
-- Hosted PWA (Netlify/GitHub Pages) with a service worker so the app installs to the home screen and works offline; keep the file-based version working.
 - e1RM progression charts per exercise on Track; PR badges in the Weekly Review.
 - Auto-progression: when a set hits the top of its rep range at RIR 0, suggest next session's load.
 - DEXA import (paste the lean/fat numbers; overrides the tape estimate).

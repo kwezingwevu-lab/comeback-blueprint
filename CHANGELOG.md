@@ -1,5 +1,8 @@
 # CHANGELOG.md — what has shipped (newest first)
 
+## 2026-12-13
+- Added a GitHub Pages PWA build with a relative-path manifest, service-worker app-shell caching, install icon, and QA-gated Actions deployment; the standalone single-file build remains available without a service worker. Chromium: 159/159 + PWA offline: 7/7; WebKit: 18/18. Updated iPhone setup guidance.
+
 ## 2026-12-11
 - 2026-12-11: Retired run-era copy from the Lift and macro views. Added rendered-UI copy checks; pure-muscle copy now names six lifting days and no race or running deadline in the footer. Baseline and final QA remain at 159/159.
 

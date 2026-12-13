@@ -18,5 +18,5 @@
 16. Address: Bellcanto Estate, North Riding (coordinates only in code; no house number in the app).
 17. "Never ever hallucinate." "Never make the same error more than once."
 18. "Have minimal rest days — only enough to promote maximum and optimal muscle growth": Friday is active recovery by default (Extras pump, RIR 2, 30–40 min); full rest only in deload weeks or when the Weekly Review flags stalls/sleep; never a seventh lifting day; rest between compound sets stays 2–3 min.
-19. The project must be buildable from the iPhone: repo on GitHub, Claude app → Code → cloud session, kickoff prompt, dist file opened in Safari. Never report a QA step that did not run.
+19. The project must be buildable from the iPhone: repo on GitHub, Claude app → Code → cloud session, kickoff prompt, dist file opened in Safari. The hosted GitHub Pages PWA is an additional installable/offline route; keep the standalone file working. Never report a QA step that did not run.
 20. Style: SA English, warm-direct, own errors, no hyperlinks in drafts, AI Invisibility Standard.
