@@ -2,6 +2,8 @@
 
 See CLAUDE.md §6 for the numbered list. Additions:
 
+- 2026-12-11: Run-era copy can survive in rendered strings outside the Lift list; verify the Lift view and macro notes together, not just the footer or an exercise object.
+
 - 2026-09-11: `mkdir -p a/{b,c}` does not expand under /bin/sh (dash); create directories explicitly.
 - 2026-09-11: A Python `rep()` batch that asserts before writing is atomic — but a SyntaxError in the batch means *nothing* ran; do not assume partial application. Compile from a file first.
 - 2026-09-11: QA sections that seed data must isolate localStorage per page; IndexedDB persists across pages in the same browser profile and the vault restore is correct behaviour, not a bug.

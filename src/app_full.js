@@ -1,7 +1,7 @@
 window.onerror=function(msg,src,line,col,err){try{var d=document.createElement("div");d.style.cssText="position:fixed;left:10px;right:10px;top:70px;z-index:99999;background:#3a0d12;color:#ffb3b8;border:1px solid #a33;border-radius:12px;padding:12px;font:12px/1.5 ui-monospace,Menlo,monospace;white-space:pre-wrap;max-height:45vh;overflow:auto";d.textContent="\u26a0\ufe0f App error \u2014 screenshot this:\n"+msg+"\n@ "+line+":"+col+(err&&err.stack?"\n"+String(err.stack).slice(0,500):"");(document.body||document.documentElement).appendChild(d);}catch(_){}};
 
 "use strict";
-/* THE COMEBACK BLUEPRINT — Strength + Speed (unified) */
+/* THE COMEBACK BLUEPRINT — Pure Muscle (unified) */
 const RACE_ISO="2026-09-24";const START_ISO="2026-09-12";const MILESTONE_ISO="2027-03-06";const MILESTONE_WK=Math.floor(dayDiff(START_ISO,MILESTONE_ISO)/7)+1;const PLAN_WEEKS=9;const ROADMAP_WEEKS=104;
 let STORAGE_OK=true;try{const k="__cb2";localStorage.setItem(k,"1");localStorage.removeItem(k);}catch(e){STORAGE_OK=false;}
 const mem={};
@@ -653,15 +653,15 @@ function renderLift(){
   const el=document.getElementById("view-lift"),order=liftDayOrder();
   if(!order.includes(curDay))curDay=order[0];
   el.innerHTML=`<div class="eyebrow">Strength Program · Muscle Priority</div><h2 class="view-title">Lift</h2>
-    <p class="view-sub">Maximum lean muscle gain is the priority, trained aggressively. Compound-led, plain-English, only the highest-impact builders — 4 lifting days a week, chest/back/shoulders hit twice. Open <b>Aggressive growth techniques</b> below to train each set harder. Pick your phase, choose the day, log every set.</p>
+    <p class="view-sub">Maximum lean muscle gain is the priority, trained aggressively. Compound-led, plain-English, only the highest-impact builders — six lifting days a week keep every major muscle fresh and growing. Open <b>Aggressive growth techniques</b> below to train each set harder. Pick your phase, choose the day, log every set.</p>
     <div class="seg" id="liftPhaseSeg"><button data-ph="build"${liftPhase==="build"?" class=on":""}>Foundation (4-day)</button><button data-ph="hyper"${liftPhase==="hyper"?" class=on":""}>Pure Muscle (6-day)</button></div>
     <div class="note ${liftPhase==="build"?"cyan":"gold"}" id="liftPhaseNote"></div>
     <div class="seg" id="locSeg" style="margin-top:10px"><button data-loc="gym"${LOC==="gym"?" class=on":""}>Commercial Gym</button><button data-loc="home"${LOC==="home"?" class=on":""}>\ud83c\udfe0 Home Gym</button></div>
     <div class="seg" id="focusSeg" style="margin-top:8px"><button data-fx="on"${focusLB?" class=on":""}>Legs & Back focus ON</button><button data-fx="off"${!focusLB?" class=on":""}>Even split</button></div>
     <div class="pills" id="dayPills"></div><div id="liftBody"></div>`;
   document.getElementById("liftPhaseNote").innerHTML=liftPhase==="build"
-    ?"<b>Muscle priority (now):</b> 4 hard, compound-led sessions a week — Push, Pull, Legs, then a second Upper day. Chest, back and shoulders get hit twice weekly, which is what actually drives growth. Running is trimmed to 2 easy/long runs so it doesn't steal your recovery. Legs are heavy once here, with running topping them up."
-    :"<b>Post-race growth (after 24 Sep):</b> the full 6-day Push/Pull/Legs run twice through, every muscle trained 2× a week — your maximal muscle-building block \u2014 running is gone, so every unit of recovery goes to the bar.";
+    ?"<b>Muscle priority (now):</b> 4 hard, compound-led sessions a week — Push, Pull, Legs, then a second Upper day. Chest, back and shoulders get hit twice weekly, with every extra recovery unit going to muscle. Use this Foundation block to build the movement quality and work capacity for the six-day block."
+    :"<b>Pure muscle block:</b> the full six-day Legs/Push/Pull rotation twice through, every major muscle trained 2× a week — your maximal muscle-building block \u2014 every unit of recovery goes to the bar.";
   document.querySelectorAll("#liftPhaseSeg button").forEach(b=>b.addEventListener("click",()=>{liftPhase=b.dataset.ph;DB.profile.phase=liftPhase;DB.save();curDay=liftDayOrder()[0];renderLift();}));
   renderDayPills();renderLiftDay();
 }
@@ -1053,7 +1053,7 @@ function renderMacros(){
   document.getElementById("rCal").textContent=m.cal;document.getElementById("rCalN").textContent=m.surplus>0?("+"+m.surplus+" / "+m.tdee):"maintenance";document.getElementById("rPro").textContent=m.pro+"g";document.getElementById("rCarb").textContent=m.carb+"g";document.getElementById("rCarbN").textContent="~"+(m.carb/DB.profile.weight).toFixed(1)+" g/kg";document.getElementById("rFat").textContent=m.fat+"g";
   let n="";
   if(curPhase==="build")n=`<b>Maximum lean gain:</b> the surplus is set to the fastest rate you can build muscle (see the Maximum Lean Gain engine below). You're only running twice a week, so the calories go into growth, not fuelling runs. Carbs stay high to power four hard lifting days. Protein at <b>${perMeal}g</b> × 5 meals. The scale should climb — check the engine to confirm it's muscle, not fat.`;
-  else if(curPhase==="hyper")n=`<b>Post-race growth:</b> running drops away, so push a bigger surplus for maximum muscle. Protein <b>${m.pro}g</b> (~${perMeal}g × 5). Mini-cut if body fat drifts past ~20% \u2014 that keeps you inside your 18\u201324% band with definition intact.`;
+  else if(curPhase==="hyper")n=`<b>Pure muscle block:</b> push the planned surplus for maximum muscle. Protein <b>${m.pro}g</b> (~${perMeal}g × 5). Mini-cut if body fat drifts past ~20% \u2014 that keeps you inside your 18\u201324% band with definition intact.`;
   else n=`<b>Race week:</b> near maintenance with carbs high to top up fuel stores. Don't try to lose or gain now — arrive fresh, fuelled and hydrated.`;
   n+=` <span style="color:var(--text-3)">Calibrate to your real weight trend in Track.</span>`;
   document.getElementById("calNote").innerHTML=n;
@@ -1732,7 +1732,7 @@ function renderGuide(){
     <div class="r"><b>Morton et al. (2018)</b> — Protein &amp; FFM; plateau ~1.6 g/kg/day. <em>Br J Sports Med.</em></div>
     <div class="r"><b>Riegel (1981)</b> — Endurance time-prediction model (used in the predictor).</div>
   </div><div class="disclaimer"><b>Note:</b> Educational information, not medical advice. Build running volume gradually, especially at 85-95 kg, to protect your joints. See a doctor before an aggressive surplus or any new training load if you have health concerns.</div></div>
-  <p class="foot-note">The Comeback Blueprint · Strength + Speed · Built for 24 September 2026</p>`;
+  <p class="foot-note">The Comeback Blueprint · Pure Muscle · Built for Kwezi</p>`;
 }
 /* ===== INIT ===== */
 function safeStep(n,f){try{f();}catch(e){try{window.onerror(n+": "+(e&&e.message||e),"",0,0,e);}catch(_){}}}

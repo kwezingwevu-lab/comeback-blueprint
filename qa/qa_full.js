@@ -25,6 +25,7 @@ await p.evaluate(()=>document.querySelector('.cta').click());await wait(400);
 T('home: CTA deep-links to Legs A on Day 1',await p.evaluate(()=>document.getElementById('view-lift').offsetParent!==null&&curDay==='legsA'));
 // ===== C. Lift: pills, toggle, guided, furniture =====
 const pills=await p.evaluate(()=>[...document.querySelectorAll('#dayPills .pill')].map(x=>x.textContent));T('lift: 7 pills',pills.length===7,pills.join(','));
+const liftCopy=await p.evaluate(()=>document.body.innerText);T('lift: no run-era copy',!/Post-race growth|4 lifting days a week|24 September 2026|Strength \+ Speed/.test(liftCopy));T('lift: pure-muscle copy present',liftCopy.includes('Maximum lean muscle gain is the priority')&&liftCopy.includes('six lifting days a week'));
 await p.evaluate(()=>{[...document.querySelectorAll('#dayPills .pill')].find(x=>x.textContent==='Legs A').click();});await wait(300);
 await p.evaluate(()=>{[...document.querySelectorAll('#locSeg button')].find(x=>x.dataset.loc==='home').click();});await wait(400);
 const lh=await p.evaluate(()=>{const t=document.body.innerText;return {first:document.querySelector('#liftBody .ex-nm')?.textContent,subs:document.querySelectorAll('#liftBody .ex').length,session:t.includes('Home session — Legs A'),rules:t.includes('Today’s rules —'),furniture:(t.toLowerCase().replace('no bar, bench, pull-up bar or cables','').match(/couch|chair|sofa|step\b|stairs|towel|tile|wall|table|bench/g)||[]).length};});
