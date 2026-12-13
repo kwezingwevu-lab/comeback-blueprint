@@ -2,6 +2,8 @@
 
 See CLAUDE.md §6 for the numbered list. Additions:
 
+- 2026-12-13: GitHub Pages project sites live under a repository subpath; manifest, service-worker and cache URLs must be relative to the deployment scope. Do not register a service worker for the standalone `file:` app.
+
 - 2026-12-11: Run-era copy can survive in rendered strings outside the Lift list; verify the Lift view and macro notes together, not just the footer or an exercise object.
 
 - 2026-09-11: `mkdir -p a/{b,c}` does not expand under /bin/sh (dash); create directories explicitly.

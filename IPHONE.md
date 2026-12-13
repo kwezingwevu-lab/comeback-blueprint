@@ -52,12 +52,12 @@ The GitHub app is for browsing; uploading a file is done on the website.
 
 GitHub shows HTML files as text, so opening the file in the GitHub app does not run it. You need it served as a web page. Two honest options:
 
-**Option A — GitHub Pages (free, but the repository must be public).** In Safari: repository → **Settings** → **Pages** → Source: *Deploy from a branch* → Branch `main`, folder `/ (root)` → Save. After a few minutes the app is at
-`https://kwezingwevu-lab.github.io/comeback-blueprint/dist/ComebackBlueprint.html` (your GitHub username is kwezingwevu-lab)
-Open it in Safari → Share → **Add to Home Screen**. It launches like an app.
+**Option A — GitHub Pages (free for a public repository).** In Safari: repository → **Settings** → **Pages** → Build and deployment → Source: **GitHub Actions**. Merge or push to `main`; the Fitness app — GitHub Pages workflow builds and deploys the hosted PWA after QA passes. The app is at
+`https://kwezingwevu-lab.github.io/comeback-blueprint/` (your GitHub username is kwezingwevu-lab).
+Open it in Safari → Share → **Add to Home Screen**. It launches like an app. The hosted version caches its app shell on first load for offline use; the standalone `dist/ComebackBlueprint.html` remains available and does not depend on the service worker.
 *Know what public means:* the file contains suburb-level coordinates for the calendar distances (two decimals, roughly a kilometre) and your profile defaults (age, height, starting weight). No house number, no logged data — your logs live only in the phone's browser storage and your backup files. If that is more than you want public, use Option B.
 
-**Option B — keep it private (GitHub Pro).** GitHub Pages on a private repository needs the Pro plan (paid). Same Settings → Pages steps; the site is still reachable by anyone with the link, but the source repository stays private.
+**Option B — keep the source private.** GitHub Pages for a private repository requires an eligible paid plan. Select **GitHub Actions** as the Pages source as above; the published site is still reachable by anyone with its link, but the source repository stays private.
 
 Either way, once the app is on your Home Screen, your data lives in Safari's storage for that site plus the app's IndexedDB vault. Back up weekly with the app's own **Save backup to iCloud Drive / Google Drive** button; restore anywhere with the Data card's Restore picker.
 
