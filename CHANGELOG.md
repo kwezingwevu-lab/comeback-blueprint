@@ -1,5 +1,8 @@
 # CHANGELOG.md — what has shipped (newest first)
 
+## 2026-12-11
+- 2026-12-11: Retired run-era copy from the Lift and macro views. Added rendered-UI copy checks; pure-muscle copy now names six lifting days and no race or running deadline in the footer. Baseline and final QA remain at 159/159.
+
 ## 2026-09-11 (pre-Day-1)
 - 2026-09-11: Added sibling project fpl/ (FPL Mission Control v87); fitness app unchanged.
 - Bundle unpacked to the repository root (first cloud session from the phone route); zip removed. `dist/` rebuilt and confirmed byte-identical to the shipped file. Chromium suite 157/157. New `qa/webkit.js` Safari-engine acceptance (15/15: boot, eight views, storage mirrors, restore across reload) with 390×844 screenshots; both harnesses made offline-deterministic (fonts answered locally, reload awaited). App unchanged.
