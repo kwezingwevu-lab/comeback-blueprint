@@ -845,7 +845,10 @@ function seedState(live) {
   const st = { version: 88, exported_at: null, entry: null, squad: [], bank: 0, ft: 1, value: 0, confirmed_gw: 0, leagues: [], draft: { league_id: null, roster: [], watchlist: [] }, ui: { mode: "simple", tab: "command", open: {}, reveals: {} }, ledger: [], refresh: { pair: "sonnet46", last: null }, market: {} };
   try {
     const cur = Number(live.current_event) || 0;
-    const pk = live.picks ? live.picks[cur] || live.picks[String(cur)] : null;
+    /* E-245: the fifteen he owns for the next deadline. A Free Hit week's picks are that week's only, so the week after
+       one the seed is the fifteen he went back to, with that week's bank (ownedPicks, the engine's one rule for it). */
+    const own = ownedPicks(live, cur);
+    const pk = own.ok ? { picks: own.picks } : (live.picks ? live.picks[cur] || live.picks[String(cur)] : null);
     const byId = {}; (live.elements || []).forEach(function (e) { byId[e.id] = e; });
     if (pk && Array.isArray(pk.picks)) {
       pk.picks.forEach(function (p) {
@@ -854,8 +857,8 @@ function seedState(live) {
       });
     }
     st.entry = live.entry ? Number(live.entry.id) : null;
-    st.bank = live.entry ? Number(live.entry.last_deadline_bank) || 0 : 0;
-    st.value = live.entry ? Number(live.entry.last_deadline_value) || 0 : 0;
+    st.bank = own.ok && own.from !== null && own.bank !== null ? own.bank : (live.entry ? Number(live.entry.last_deadline_bank) || 0 : 0);
+    st.value = own.ok && own.from !== null && own.value !== null ? own.value : (live.entry ? Number(live.entry.last_deadline_value) || 0 : 0);
     st.ft = Number(live.ft_available) || 1;
     st.confirmed_gw = cur;
     st.leagues = (live.leagues || []).map(function (l) { return Number(l.id); });
@@ -1519,7 +1522,10 @@ function solioPlanArmbands(PLAN, PRE) {
   const isO = function (v) { return !!v && typeof v === "object" && !Array.isArray(v); };
   const fin = function (x) { return typeof x === "number" && isFinite(x); };
   try {
-    if (!isO(PLAN) || !isO(PRE) || !isO(PRE.solio) || PRE.solio.ok !== true || PRE.hash !== PLAN.hash) return PLAN;
+    /* E-249 (16 Dec 2026): no plan in, no plan out, as c1PlanArmbands answers. It used to hand back whatever it was given,
+       so a bare NaN came back as NaN (the fuzz suite's P05). Its one caller passes c1PlanArmbands' result: a plan or null. */
+    if (!isO(PLAN)) return null;
+    if (!isO(PRE) || !isO(PRE.solio) || PRE.solio.ok !== true || PRE.hash !== PLAN.hash) return PLAN;
     const TB = PRE.solio.tieBreaks;
     if (!isO(TB) || TB.usable !== true || !isO(TB.classic) || !Array.isArray(TB.classic.lineups)) return PLAN;
     const w0 = isO(PLAN.plan) && Array.isArray(PLAN.plan.weeks) ? PLAN.plan.weeks[0] : null;
@@ -1883,7 +1889,7 @@ function planChipCopy(PLAN) {
   return { label: label === "Your plan: " ? "Your plan" : label, fhLead: fhLead, chips: other };
 }
 function seasonView(mc) {
-  const out = { ok: false, to: 38, rows: [], solverGw: null, vsSolver: null, vsNever: null, wc: null, wcNone: null, fh: null, wcFh: null, fhNow: null, after: "", proven: false, fhLead: "Your plan" };
+  const out = { ok: false, to: 38, rows: [], solverGw: null, vsSolver: null, vsNever: null, wc: null, wcNone: null, fh: null, wcFh: null, fhNow: null, after: "", proven: false, fhLead: "Your plan", fhHeld: true, planIsLatest: false, line: "" };
   try {
     const isO = function (v) { return !!v && typeof v === "object" && !Array.isArray(v); };
     const fin = function (x) { return typeof x === "number" && isFinite(x); };
@@ -1894,14 +1900,21 @@ function seasonView(mc) {
     out.solverGw = sm ? Number(sm[1]) : null;
     // the review of 30 Nov 2026: the wildcard question is answered between paths that all hold the free hit; the plan's own
     // free hit and bench boost are said apart
-    const lab = { latest: "Wildcard 1 in GW19, Free Hit held", solver: "Wildcard 1 in GW" + (out.solverGw || "?") + " (the solver's week), Free Hit held",
-      never: "No first wildcard, Free Hit held", plan: planChipCopy(mc.PLAN).label,
+    /* E-251 (16 Dec 2026): "Free Hit held" is said only while the chip is in hand (PRE.season.fhHeld; a block from before the
+       field says nothing and reads as held). Once it is played the plan of record IS Wildcard 1 in GW19: the season stage
+       solves the two once (PRE.season.same.latest === "plan"), the table carries that plan once, and the line below no
+       longer says what the plan adds "on Wildcard 1 GW19 alone". */
+    const held = S.fhHeld !== false, heldS = held ? ", Free Hit held" : "";
+    out.fhHeld = held; out.planIsLatest = isO(S.same) && S.same.latest === "plan";
+    const lab = { latest: "Wildcard 1 in GW19" + heldS, solver: "Wildcard 1 in GW" + (out.solverGw || "?") + " (the solver's week)" + heldS,
+      never: "No first wildcard" + heldS, plan: planChipCopy(mc.PLAN).label,
       // page review finding 11: one label, from the path's own weeks ("Wildcard 1 now, Free Hit in GW17"), never the feed's label doubled
       nowfh: (function () { const NF = isO(mc.PLAN.timing) && isO(mc.PLAN.timing.nowFh) && Array.isArray(mc.PLAN.timing.nowFh.weeks) ? mc.PLAN.timing.nowFh.weeks : null;
         if (!NF) return "Wildcard 1 now: " + (isO(S.paths.nowfh) && typeof S.paths.nowfh.label === "string" ? S.paths.nowfh.label : "");
         const o = pathChipsOf(NF, ["wildcard"]); return "Wildcard 1 now" + (o.length ? ", " + o.map(function (c) { return c.name + " in GW" + c.gw; }).join(", ") : ""); })() };
     ["latest", "solver", "never", "plan", "nowfh"].forEach(function (k) {
       const p = S.paths[k];
+      if (k === "latest" && out.planIsLatest) return;   // the plan of record's own row carries it
       if (!isO(p) || !fin(p.window) || !fin(p.rest) || !fin(p.season)) return;
       out.rows.push({ k: k, label: lab[k], window: p.window, rest: p.rest, season: p.season, tol: fin(p.tol) ? p.tol : 0,
         windows: Array.isArray(p.windows) ? p.windows.map(function (w) { return { from: w.from, to: w.to, total: w.total, chips: Array.isArray(w.chips) ? w.chips : [] }; }) : [] });
@@ -1910,13 +1923,20 @@ function seasonView(mc) {
     const dl = function (k) { return isO(S.delta[k]) && fin(S.delta[k].season) ? S.delta[k] : null; };
     out.vsSolver = dl("plan_vs_solver"); out.vsNever = dl("plan_vs_never"); out.wc = dl("wc_timing"); out.wcNone = dl("wc_vs_none"); out.fh = dl("freehit");
     if (out.wc) {
-      const tl = out.rows.filter(function (r) { return r.k === "latest" || r.k === "solver"; }).reduce(function (a, r) { return a + r.tol; }, 0);
+      const tolOf = function (k) { return isO(S.paths[k]) && fin(S.paths[k].tol) ? S.paths[k].tol : 0; };
+      const tl = tolOf("latest") + tolOf("solver");   // from the paths themselves: the latest row is not drawn where it is the plan's
       out.after = Math.abs(out.wc.rest) <= tl ? "level after GW19 within the solves' proofs" : (out.wc.rest >= 0 ? "+" : "−") + Math.abs(out.wc.rest).toFixed(1) + " after GW19";
     }
     out.wcFh = dl("wc_timing_fh"); out.fhNow = dl("freehit_now");
     out.proven = S.proven === true;
     out.fhLead = planChipCopy(mc.PLAN).fhLead;
-    out.ok = !!out.wc && !!out.wcNone && !!out.fh && out.rows.length >= 4;
+    out.ok = !!out.wc && !!out.wcNone && !!out.fh && out.rows.length >= (out.planIsLatest ? 3 : 4);
+    if (out.ok) {
+      const sg1 = function (x) { return (x >= 0 ? "+" : "−") + Math.abs(x).toFixed(1); }, pr = out.rows.filter(function (r) { return r.k === "plan"; })[0];
+      out.line = "Full season, to GW" + out.to + " (model). Wildcard 1 in GW19 instead of GW" + (out.solverGw || "?") + (held ? ", both holding the Free Hit" : "") + ": " + sg1(out.wc.season) +
+        " over the season (" + sg1(out.wc.window) + " to GW19, " + out.after + "). Against no first wildcard: " + sg1(out.wcNone.season) + ". " +
+        (out.planIsLatest ? "Your plan is Wildcard 1 in GW19: " : out.fhLead + ": " + sg1(out.fh.season) + " more, ") + (pr ? Math.round(pr.season) : "—") + " for the season.";
+    }
   } catch (e) { out.ok = false; }
   return out;
 }
@@ -3226,9 +3246,14 @@ function commandView(mc, ctx, lv) {
         return s;
       };
       const tl = Array.isArray(MC.classic.transfersLog) ? MC.classic.transfersLog.filter(function (t) { return isO(t) && t.gw === g.gw && fin(t.in) && fin(t.out); }) : [];
+      /* E-245 (review of 16 Dec 2026): a Free Hit week's moves are for that week only, so they are named as swaps and
+         scored in that week alone; a transfer he keeps is scored from its week to the last finished one, as before. */
+      const fhWeek = g.chip === "freehit";
       tl.forEach(function (t) {
         const a = since(t.in, t.gw), b = since(t.out, t.gw);
-        view.last.classic.push({ label: "Classic transfer, GW" + t.gw, value: pName(t.in) + " in for " + pName(t.out) + ": " + a + " against " + b + " since GW" + t.gw, tone: a >= b ? "go" : "out" });
+        view.last.classic.push(fhWeek
+          ? { label: "Classic Free Hit swap, GW" + t.gw + " only", value: pName(t.in) + " for " + pName(t.out) + ": " + a + " against " + b + " in GW" + t.gw, tone: a >= b ? "go" : "out" }
+          : { label: "Classic transfer, GW" + t.gw, value: pName(t.in) + " in for " + pName(t.out) + ": " + a + " against " + b + " since GW" + t.gw, tone: a >= b ? "go" : "out" });
       });
       if (!tl.length) view.last.classic.push({ label: "Classic transfers, GW" + g.gw, value: "none", tone: "" });
       if (fin(g.hit) && g.hit > 0) view.last.classic.push({ label: "Classic hit", value: "−" + g.hit, tone: "out" });
@@ -4046,10 +4071,7 @@ function TabPlan(props) {
                   // under the 500-word gate
                   return wcNowV.ok ? <Reveal id="pl-season-held" label="The season, Free Hit held in both" open={!!rev["pl-season-held"]} onToggle={on.rev}>{body}</Reveal> : body;
                 })(<div>
-                <div className="note">{(function () { const sg = function (x) { return (x >= 0 ? "+" : "−") + Math.abs(x).toFixed(1); };
-                  return "Full season, to GW" + seasonV.to + " (model). Wildcard 1 in GW19 instead of GW" + (seasonV.solverGw || "?") + ", both holding the Free Hit: " + sg(seasonV.wc.season) +
-                    " over the season (" + sg(seasonV.wc.window) + " to GW19, " + seasonV.after + "). Against no first wildcard: " + sg(seasonV.wcNone.season) +
-                    ". " + seasonV.fhLead + ": " + sg(seasonV.fh.season) + " more, " + Math.round(seasonV.rows.filter(function (r) { return r.k === "plan"; })[0].season) + " for the season."; })()}</div>
+                <div className="note">{seasonV.line}</div>
                 <Reveal id="plan-season-how" label="The season, window by window" open={!!rev["plan-season-how"]} onToggle={on.rev}>
                   <div className="tbl">
                     <Row head cols="minmax(0,1fr) 52px 52px 52px">
@@ -4587,6 +4609,8 @@ function TabSquad(props) {
           <div>
             <KV k="Saved fifteen" v="matches the entry" tone="go" />
             <KV k="Confirmed through" v={"GW" + ctx.state.confirmed_gw} />
+            {/* E-245: the week after a Free Hit the squad he owns is the one he went back to, not that week's picks */}
+            {ctx.revert ? <KV k={"After the GW" + ctx.revert.from + " Free Hit"} v={"back to the GW" + ctx.revert.to + " fifteen and its bank"} /> : null}
             <div className="dim">Nothing to confirm. The check runs again on every snapshot. <Tier k="T0" /></div>
           </div>
         )}
@@ -5194,7 +5218,7 @@ function draftTabView(mc, now, overrides) {
   const view = {
     game: "draft", league: "", horizon: "", toHz: "the horizon", phase: "",
     claims: { state: "absent", note: "The Draft claims sheet is not in this build's data, so there is nothing to lodge from here until the next rebuild." + QUICK,
-      head: "", lines: [], strip: [], stress: "", held: "", orderings: [], rivals: [], activity: "", runs: "",
+      head: "", why: "", lines: [], strip: [], stress: "", held: "", orderings: [], rivals: [], activity: "", runs: "",
       signHead: "", signLines: [], weekGw: "", nextGw: "", signEmpty: "", signClosed: "", nextHead: "", nextLines: [], nextEmpty: "", nextAt: "", nextIso: "", nextCount: 0, gainAll: null, collapsed: [] },
     solved: { state: "absent", note: "The best Draft roster is not solved for this data, so this panel stays empty until the next rebuild.", head: "", pairs: [], ifTaken: "", before: "" },
     trades: { state: "absent", note: "The Draft trade search is not in this build's data, so this panel stays empty until the next rebuild.", both: [], ask: [], more: "", when: "" }
@@ -5443,10 +5467,13 @@ function draftTabView(mc, now, overrides) {
       const WF = C.rule === "week-first";
       view.claims.wf = WF;
       view.claims.weekGw = next;
-      view.claims.head = WF
-        ? "Lodge them in exactly this order. First choices raise GW" + next + "'s best eleven most; points to " + toHz + " only break ties. A backup is added only if it raises the expected GW" + next + " points" +
+      // E-250 (16 Dec 2026): a nine-claim sheet took the open claims panel past the 500-word gate. The instruction stays in
+      // view; how the list is built, and the stress paragraph the rows and the strip already summarise, sit one tap away.
+      view.claims.head = "Lodge them in exactly this order.";
+      view.claims.why = WF
+        ? "First choices raise GW" + next + "'s best eleven most; points to " + toHz + " only break ties. A backup is added only if it raises the expected GW" + next + " points" +
           (runs ? " over " + grp(runs) + " simulated waiver runs" : "") + "; \u2018costs later\u2019 marks a line that loses Draft points to " + toHz + "."
-        : "Lodge them in exactly this order. Gain: the player's Draft points to " + toHz + " less the drop's; the totals count each week's best eleven, so they can differ by a little." +
+        : "Gain: the player's Draft points to " + toHz + " less the drop's; the totals count each week's best eleven, so they can differ by a little." +
         (LO.ok ? " Chance: the record of lodged claims, not the model's own odds." : runs ? " Chance: how often it lands in " + grp(runs) + " simulated waiver runs." : "") + " Label: what happens under the stress test, every rival lodging the moves the model rates best for them.";
       view.claims.weekLine = WF && fin(C.weekExpected) && fin(C.weekNow) && fin(C.weekIfAll)
         ? "GW" + next + " expected " + f1(C.weekExpected) + " with these claims (" + f1(C.weekNow) + " as is, " + f1(C.weekIfAll) + " if every first choice lands)." : "";
@@ -5911,7 +5938,12 @@ function TabDraft(props) {
                     );
                   })}
                 </div>
-                <div className="dim" data-testid="df-stress">{dv.claims.stress}</div>
+                <Reveal id="df-how" label="How this list is built, and the stress test" open={!!dRev["df-how"]} onToggle={on.rev}>
+                  <div data-testid="df-how-body">
+                    {dv.claims.why ? <div className="dim" data-testid="df-claims-why">{dv.claims.why}</div> : null}
+                    <div className="dim" data-testid="df-stress">{dv.claims.stress}</div>
+                  </div>
+                </Reveal>
                 <Reveal id="df-orderings" label={dv.claims.wf ? dv.claims.orderings.length + " claim lists compared on GW" + dv.claims.weekGw + " points" + (dv.claims.runs ? ", " + dv.claims.runs + " simulated waiver runs each" : "") : dv.claims.orderings.length + " orderings of the same Draft claims" + (dv.claims.runs ? ", " + dv.claims.runs + " simulated waiver runs each" : "")}
                   open={!!dRev["df-orderings"]} onToggle={on.rev}>
                   <div className="tbl" data-testid="df-orderings-list">
@@ -7341,13 +7373,17 @@ export default function App() {
       const next = JSON.parse(JSON.stringify(s));
       const byId = {}; (live.elements || []).forEach(function (e) { byId[e.id] = e; });
       const cur = Number(live.current_event) || 0;
-      const pk = live.picks ? live.picks[cur] || live.picks[String(cur)] : null;
+      const own = ownedPicks(live, cur);                    // E-245: confirm the fifteen he owns, never a Free Hit week's
+      const pk = own.ok ? { picks: own.picks } : (live.picks ? live.picks[cur] || live.picks[String(cur)] : null);
       if (pk && Array.isArray(pk.picks)) {
         next.squad = pk.picks.map(function (p) {
           const was = s.squad.filter(function (q) { return q.id === p.element; })[0];
           const el = byId[p.element];
           return { id: p.element, purchase: was ? was.purchase : (el ? Number(el.now_cost) : null) };
         });
+        /* E-245 (review of 16 Dec 2026): the week after a Free Hit the bank and the value go back with the fifteen, so
+           confirming the squad he owns brings that week's bank and value with it. */
+        if (own.ok && own.from !== null) { if (own.bank !== null) next.bank = own.bank; if (own.value !== null) next.value = own.value; }
       }
       next.confirmed_gw = cur;
       return sanitiseState(next, known);

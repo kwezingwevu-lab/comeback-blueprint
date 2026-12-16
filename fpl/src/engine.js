@@ -134,6 +134,8 @@
  * Squad / state
  *   sanitiseState(raw)              → state (§6 shape; cap 15, dedupe on id; never throws)
  *   detectSquadChange(stateSquadIds, picks) → {changed, added[], removed[], block}
+ *   ownedPicks(live, gw)            → {ok, gw, from, picks[], bank, value}: the fifteen held for the next deadline. A Free
+ *                                      Hit week's picks are that week's only, so it walks back past them (E-245).
  *   ftAvailable(history, currentEvent, chips?) → integer 1..5. Accepts the history object or its
  *                                      rows array and gives the SAME answer either way: chips come
  *                                      from the object, from the third argument, or are inferred
@@ -864,6 +866,13 @@ function elementGwStats(live) {
 
 // ---------------------------------------------------------------- rivals (E3)
 
+/* E-245: a rival's Free Hit fifteen is his for that week only. Looking forward (league ownership, captain share, the
+   league simulation) he holds the fifteen he went back to, which the snapshot carries as prevPicks for every rival on a
+   Free Hit (data/fetch_live.cjs; pipeline/december.cjs reads it the same way). No prevPicks, no change: his picks stand. */
+function rivalHeldPicks(r) {
+  if (!isObj(r)) return [];
+  return r.active_chip === "freehit" && Array.isArray(r.prevPicks) && r.prevPicks.length >= 11 ? r.prevPicks : arr(r.picks);
+}
 function rivalPickShares(live, predicate) {
   var out = {};
   try {
@@ -876,7 +885,7 @@ function rivalPickShares(live, predicate) {
         .filter(function (e) { return isFinite(e) && e !== me && isObj(rivals[e]) && Array.isArray(rivals[e].picks); });
       ids = uniq(ids);
       var counts = {};
-      ids.forEach(function (e) { arr(rivals[e].picks).forEach(function (p) { if (isObj(p) && p.element !== undefined && predicate(p)) counts[p.element] = (counts[p.element] || 0) + 1; }); });
+      ids.forEach(function (e) { rivalHeldPicks(rivals[e]).forEach(function (p) { if (isObj(p) && p.element !== undefined && predicate(p)) counts[p.element] = (counts[p.element] || 0) + 1; }); });
       var share = {}; Object.keys(counts).forEach(function (k) { share[k] = ids.length ? counts[k] / ids.length : 0; });
       out[L.id] = share;
     });
@@ -925,7 +934,7 @@ function gamePhase(live, now) {
   } catch (e) { return "pre"; }
 }
 function buildCtx(live, state, now) {
-  var ctx = { ok: false, live: null, state: null, now: 0, nowISO: "", els: {}, elList: [], byCode: {}, teams: {}, teamList: [], events: [], nextEvent: 0, currentEvent: 0, deadline: null, hoursToDeadline: null, phase: "pre", fixtures: [], fixturesByEvent: {}, finishedGws: [], TS: {}, TS_GOALS: {}, Lbar: LBAR_PRIOR, gwStats: {}, rivalOwn: {}, capShare: {}, flags: {}, mults: { TS: {}, TS_GOALS: {} }, xp: {}, squadIds: [], squad: [], purchase: {}, picks: [], ft: 1, bank: 0, value: 0, budget: BUDGET_TENTHS, block: { changed: false, added: [], removed: [], block: false }, baseRates: { yc: 0.13, rc: 0.005, og: 0.004 }, draft: { els: {}, byCode: {}, scoring: null, waiversTime: null, deadline: null, leagueId: null, captainsDisabled: true, league: null, entries: [], entryById: {}, ownership: {}, rosters: {}, freeAgents: [], matches: [], standings: [], picks: {}, me: null, hasPool: false, note: "" }, leagues: [], error: null };
+  var ctx = { ok: false, live: null, state: null, now: 0, nowISO: "", els: {}, elList: [], byCode: {}, teams: {}, teamList: [], events: [], nextEvent: 0, currentEvent: 0, deadline: null, hoursToDeadline: null, phase: "pre", fixtures: [], fixturesByEvent: {}, finishedGws: [], TS: {}, TS_GOALS: {}, Lbar: LBAR_PRIOR, gwStats: {}, rivalOwn: {}, capShare: {}, flags: {}, mults: { TS: {}, TS_GOALS: {} }, xp: {}, squadIds: [], squad: [], purchase: {}, picks: [], ownPicks: [], revert: null, ft: 1, bank: 0, value: 0, budget: BUDGET_TENTHS, block: { changed: false, added: [], removed: [], block: false }, baseRates: { yc: 0.13, rc: 0.005, og: 0.004 }, draft: { els: {}, byCode: {}, scoring: null, waiversTime: null, deadline: null, leagueId: null, captainsDisabled: true, league: null, entries: [], entryById: {}, ownership: {}, rosters: {}, freeAgents: [], matches: [], standings: [], picks: {}, me: null, hasPool: false, note: "" }, leagues: [], error: null };
   try {
     if (!isObj(live) || !Array.isArray(live.elements)) { ctx.error = "live snapshot missing or malformed"; return ctx; }
     ctx.live = live;
@@ -972,14 +981,24 @@ function buildCtx(live, state, now) {
     ctx.ft = live.ft_available !== undefined ? clamp(intOf(live.ft_available, 1), 0, FT_CAP) : (isObj(live.history) ? ftAvailable(live.history, curEv) : clamp(sstate.ft, 0, FT_CAP));
     if (state && isObj(state) && state.ft !== undefined && live.ft_available === undefined) ctx.ft = clamp(sstate.ft, 0, FT_CAP);
     ctx.bank = sstate.bank;
-    if (isObj(live.entry) && live.entry.last_deadline_bank !== undefined && (!isObj(state) || state.bank === undefined)) ctx.bank = intOf(live.entry.last_deadline_bank, 0);
-    ctx.value = sstate.value || (isObj(live.entry) ? intOf(live.entry.last_deadline_value, 0) : 0);
+    var own = ownedPicks(live, curEv);                    // E-245: the fifteen he holds for the next deadline (a Free Hit week's goes back)
+    if (isObj(live.entry) && live.entry.last_deadline_bank !== undefined && (!isObj(state) || state.bank === undefined)) ctx.bank = own.ok && own.from !== null && own.bank !== null ? own.bank : intOf(live.entry.last_deadline_bank, 0);
+    ctx.value = sstate.value || (own.ok && own.from !== null && own.value !== null ? own.value : (isObj(live.entry) ? intOf(live.entry.last_deadline_value, 0) : 0));
     var sellSum = 0; ctx.squad.forEach(function (s) { sellSum += sellPrice(num(ctx.els[s.id].now_cost, 0), s.purchase); });
     ctx.budget = ctx.squad.length === 15 ? ctx.bank + sellSum : BUDGET_TENTHS;
     var pk = isObj(live.picks) ? live.picks[curEv] || live.picks[String(curEv)] : null;
     ctx.picks = pk && Array.isArray(pk.picks) ? pk.picks : [];
-    ctx.block = ctx.picks.length ? detectSquadChange(ctx.squadIds, ctx.picks) : { changed: false, added: [], removed: [], block: false };
-    if (ctx.block.block && sstate.confirmed_gw >= curEv && ctx.squadIds.length === 15) ctx.block = { changed: ctx.block.changed, added: ctx.block.added, removed: ctx.block.removed, block: false, confirmed: true };
+    /* E-245: ctx.picks stays the published week's own fifteen (the reviews of that week read it). The D3 guard asks a
+       different question, "is the saved fifteen the one he owns", so it reads ctx.ownPicks: the same list in every week
+       but the one after a Free Hit, where it is the fifteen he went back to. ctx.revert names that week, else null. */
+    ctx.ownPicks = own.ok ? own.picks : ctx.picks;
+    ctx.revert = own.ok && own.from !== null ? { from: own.from, to: own.gw } : null;
+    ctx.block = ctx.ownPicks.length ? detectSquadChange(ctx.squadIds, ctx.ownPicks) : { changed: false, added: [], removed: [], block: false };
+    /* A saved fifteen he has confirmed through this gameweek may differ from the published one (moves made since the
+       deadline are not in the API). One saved fifteen is never his, whatever was confirmed: the Free Hit week's own, in
+       the week after it (E-245, review of 16 Dec 2026). There the block stands and Confirm brings back the one he owns. */
+    ctx.savedIsFreeHit = !!ctx.revert && ctx.picks.length > 0 && ctx.squadIds.length === 15 && detectSquadChange(ctx.squadIds, ctx.picks).changed === false && ctx.block.block === true;
+    if (ctx.block.block && sstate.confirmed_gw >= curEv && ctx.squadIds.length === 15 && !ctx.savedIsFreeHit) ctx.block = { changed: ctx.block.changed, added: ctx.block.added, removed: ctx.block.removed, block: false, confirmed: true };
     var d = isObj(live.draft) ? live.draft : {};
     arr(d.elements).forEach(function (de) { if (isObj(de) && de.id !== undefined) { ctx.draft.els[de.id] = de; if (de.code !== undefined) ctx.draft.byCode[de.code] = de; } });
     ctx.draft.scoring = draftScoring(live);
@@ -1195,8 +1214,10 @@ function transferProtocol(state, ctx) {
     var FT = clamp(intOf(st.ft, ctx.ft), 0, FT_CAP); if (state === undefined || state === null) FT = ctx.ft;
     var bank = state === undefined || state === null ? ctx.bank : intOf(st.bank, 0);
     res.ft = FT; res.bank = bank; res.bankAfter = bank;
-    var blk = detectSquadChange(squad, ctx.picks);
-    if (ctx.picks.length && blk.block && !(st.confirmed_gw >= ctx.currentEvent)) { res.blocked = true; res.reasons.push("live picks differ from the saved squad (added " + blk.added.join(",") + "; removed " + blk.removed.join(",") + ") — confirm the squad before any move"); return res; }
+    var ownPk = Array.isArray(ctx.ownPicks) ? ctx.ownPicks : ctx.picks;   // E-245: the fifteen he owns, not a Free Hit week's
+    var blk = detectSquadChange(squad, ownPk);
+    var stIsFh = !!ctx.revert && ctx.picks.length > 0 && detectSquadChange(squad, ctx.picks).changed === false;   // the Free Hit week's own fifteen is never his the week after
+    if (ownPk.length && blk.block && (stIsFh || !(st.confirmed_gw >= ctx.currentEvent))) { res.blocked = true; res.reasons.push("live picks differ from the saved squad (added " + blk.added.join(",") + "; removed " + blk.removed.join(",") + ") — confirm the squad before any move"); return res; }
     var sells = sellCandidates(squad, ctx);
     var forced = sells.filter(function (s) { return s.forced; }).map(function (s) { return s.id; });
     var protectedIds = {}; sells.forEach(function (s) { if (s.konsa && !s.forced) protectedIds[s.id] = true; });
@@ -2585,6 +2606,37 @@ function sanitiseState(raw, opts) {
   } catch (e) { /* total: defaults stand */ }
   return out;
 }
+/* E-245 (16 Dec 2026). A Free Hit week's fifteen is for that week only: after it the squad and the bank go back to what
+   they were at the deadline before it (v110 §4 Classic; pipeline/plan.cjs E-209 holds the same rule for a planned week).
+   The published picks of the Free Hit week are therefore not the squad the manager owns for the next deadline.
+   ownedPicks(live, gw) walks back from `gw` past every Free Hit week and returns the fifteen he holds:
+     { ok, gw (the week whose picks he holds), from (the latest Free Hit week walked past, or null), picks, bank (tenths,
+       that week's own bank from the history, or null when the history does not carry it), value (the same, or null) }.
+   A week is a Free Hit week when its picks carry active_chip "freehit" or history.chips records one for that event.
+   Total: anything unreadable answers ok:false and an empty list, and the callers fall back to what they did before. */
+function ownedPicks(live, gw) {
+  var res = { ok: false, gw: 0, from: null, picks: [], bank: null, value: null };
+  try {
+    if (!isObj(live) || !isObj(live.picks)) return res;
+    var fh = {}; arr(isObj(live.history) ? live.history.chips : null).forEach(function (c) { if (isObj(c) && c.name === "freehit") fh[intOf(c.event, 0)] = true; });
+    var at = function (g) { var p = live.picks[g] || live.picks[String(g)]; return isObj(p) && Array.isArray(p.picks) ? p : null; };
+    var g = intOf(gw, 0), p = at(g);
+    if (!p) return res;
+    while (g > 1 && (p.active_chip === "freehit" || fh[g])) {
+      var q = at(g - 1);
+      if (!q) { res.from = null; return res; }              // the week he goes back to was not pulled: say so, never guess
+      if (res.from === null) res.from = g;
+      g -= 1; p = q;
+    }
+    if (p.active_chip === "freehit" || fh[g]) { res.from = null; return res; }   // a Free Hit in the first published week has nothing behind it
+    res.gw = g; res.picks = p.picks.filter(isObj);
+    var row = arr(isObj(live.history) ? live.history.current : null).filter(function (r) { return isObj(r) && intOf(r.event, 0) === g; })[0];
+    if (row && isFinite(num(row.bank, NaN))) res.bank = Math.max(0, intOf(row.bank, 0));
+    if (row && isFinite(num(row.value, NaN))) res.value = Math.max(0, intOf(row.value, 0));
+    res.ok = res.picks.length > 0;
+  } catch (e) { res.ok = false; res.picks = []; }
+  return res;
+}
 function detectSquadChange(stateSquadIds, picks) {
   var res = { changed: false, added: [], removed: [], block: false };
   try {
@@ -3028,7 +3080,8 @@ function mcLeague(ctx, leagueId, opts) {
     res.leagueId = num(L.id); res.name = String(L.name || ""); res.gwsOfData = ctx.finishedGws.length;
     var me = ctx.live.entry ? num(ctx.live.entry.id, NaN) : NaN;
     var rivals = isObj(ctx.live.rivals) ? ctx.live.rivals : {};
-    var mine = squadOrder(o.ids && o.ids.length ? o.ids : (ctx.picks.length ? ctx.picks.slice().sort(function (a, b) { return num(a.position, 0) - num(b.position, 0); }).map(function (p) { return p.element; }) : ctx.squadIds), o.capId, ctx);
+    var minePk = Array.isArray(ctx.ownPicks) && ctx.ownPicks.length ? ctx.ownPicks : ctx.picks;   // E-245: the fifteen he owns, not a Free Hit week's
+    var mine = squadOrder(o.ids && o.ids.length ? o.ids : (minePk.length ? minePk.slice().sort(function (a, b) { return num(a.position, 0) - num(b.position, 0); }).map(function (p) { return p.element; }) : ctx.squadIds), o.capId, ctx);
     if (!mine) { res.note = "no legal squad to simulate"; return res; }
     var vice = num(o.viceId, NaN); if (!isFinite(vice)) vice = null;
     var entries = [];
@@ -3038,7 +3091,7 @@ function mcLeague(ctx, leagueId, opts) {
       var row = { entry: e, total: num(r.total, 0), rank: num(r.rank, 0), me: e === me, xi: null, bench: [], cap: null };
       if (row.me) { row.xi = mine.xi; row.bench = mine.bench; row.cap = mine.cap; }
       else if (rivals[e] && Array.isArray(rivals[e].picks)) {
-        var pk = rivals[e].picks.filter(isObj).slice().sort(function (a, b) { return num(a.position, 0) - num(b.position, 0); });
+        var pk = rivalHeldPicks(rivals[e]).filter(isObj).slice().sort(function (a, b) { return num(a.position, 0) - num(b.position, 0); });   // E-245
         var ids = pk.map(function (p) { return num(p.element, NaN); }).filter(function (id) { return isFinite(id) && ctx.els[id]; });
         if (ids.length >= 11 && legalXI(ids.slice(0, 11), ctx.els).ok) { row.xi = ids.slice(0, 11); row.bench = ids.slice(11); var capP = pk.filter(function (p) { return p.is_captain === true || num(p.multiplier, 1) >= 2; })[0]; row.cap = capP ? num(capP.element) : null; }
       }
@@ -4762,10 +4815,11 @@ function candidateSquads(ctx, candidates) {
         key = String(c.key || ("c" + (i + 1))); label = String(c.label || key);
         capId = c.capId === undefined ? null : c.capId; viceId = c.viceId === undefined ? null : c.viceId;
       } else {
-        ids = arr(ctx.picks).length ? arr(ctx.picks).slice().sort(function (a, b) { return num(a.position, 0) - num(b.position, 0); }).map(function (p) { return num(p.element, NaN); }) : ctx.squadIds;
+        var curPk = arr(ctx.ownPicks).length ? arr(ctx.ownPicks) : arr(ctx.picks);   // E-245: the fifteen he owns, not a Free Hit week's
+        ids = curPk.length ? curPk.slice().sort(function (a, b) { return num(a.position, 0) - num(b.position, 0); }).map(function (p) { return num(p.element, NaN); }) : ctx.squadIds;
         key = "current"; label = "the fifteen he submitted";
-        var cp = arr(ctx.picks).filter(function (p) { return isObj(p) && (p.is_captain === true || num(p.multiplier, 1) >= 2); })[0];
-        var vp = arr(ctx.picks).filter(function (p) { return isObj(p) && p.is_vice_captain === true; })[0];
+        var cp = curPk.filter(function (p) { return isObj(p) && (p.is_captain === true || num(p.multiplier, 1) >= 2); })[0];
+        var vp = curPk.filter(function (p) { return isObj(p) && p.is_vice_captain === true; })[0];
         if (cp) capId = num(cp.element, NaN); if (vp) viceId = num(vp.element, NaN);
       }
       var so = squadOrder(ids, capId, ctx);
@@ -5730,7 +5784,7 @@ if (typeof module !== "undefined" && module.exports) {
     draftLeagueInput: draftLeagueInput, draftOwnership: draftOwnership, draftPool: draftPool, draftRosterOf: draftRosterOf, draftRivalRosters: draftRivalRosters,
     waiverOrder: waiverOrder, waiverSim: waiverSim, waiverOutcomeFor: waiverOutcomeFor, h2hOpponent: h2hOpponent, draftRoster: draftRoster, playerSpread: playerSpread,
     distStats: distStats, mcDraftXI: mcDraftXI, mcH2H: mcH2H, h2hProjection: h2hProjection, routePace: routePace, routeChips: routeChips, routeOvertake: routeOvertake, leagueRoute: leagueRoute, DRAFT_ROUTE_DRAWS: DRAFT_ROUTE_DRAWS, DRAFT_ROUTE_SEED: DRAFT_ROUTE_SEED,
-    sanitiseState: sanitiseState, detectSquadChange: detectSquadChange, ftAvailable: ftAvailable, sellPrice: sellPrice, bankAfter: bankAfter,
+    sanitiseState: sanitiseState, detectSquadChange: detectSquadChange, ownedPicks: ownedPicks, rivalHeldPicks: rivalHeldPicks, ftAvailable: ftAvailable, sellPrice: sellPrice, bankAfter: bankAfter,
     purchasePrices: purchasePrices, sellPrices: sellPrices,
     openClosers: openClosers, salvageJson: salvageJson, stripFences: stripFences, parseJson: parseJson, blocksOf: blocksOf, pickText: pickText, blockTypes: blockTypes, refreshRequest: refreshRequest, applyRefresh: applyRefresh,
     mulberry32: mulberry32, rngOf: rngOf, poisson: poisson, binomial: binomial, posRates: posRates, playerRates: playerRates, likelyXI: likelyXI, simFixture: simFixture, simPlayerDetail: simPlayerDetail, simPlayer: simPlayer, fixtureDraws: fixtureDraws, entryPoints: entryPoints, squadOrder: squadOrder, mcSquad: mcSquad, mcLeague: mcLeague,

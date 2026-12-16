@@ -194,9 +194,15 @@ const entryNames = MC.draft.entries.map((e) => e.name);
     s1 === C.total && s2 === C.total && C.season.length === C.gws.length, "season " + s1 + " gws " + s2 + " total " + C.total);
   const logBy = {}; (C.transfersLog || []).forEach((t) => { (logBy[t.gw] = logBy[t.gw] || []).push(t); });
   const badBank = [];
+  /* (16 Dec 2026, E-245) Restated for the week after a Free Hit. A Free Hit week is still left out (its swaps are not
+     transfers in the history's count, and its bank is that week's only). The week after it used to be left out as well;
+     it is now reconciled against the week he went back to, because that is the bank his transfers start from. */
   for (let i = 1; i < C.gws.length; i++) {
-    const w = C.gws[i], prev = C.gws[i - 1], L = logBy[w.gw] || [];
-    if (w.chip === "freehit" || prev.chip === "freehit") continue;
+    const w = C.gws[i], L = logBy[w.gw] || [];
+    if (w.chip === "freehit") continue;
+    let j = i - 1; while (j > 0 && C.gws[j].chip === "freehit") j--;
+    const prev = C.gws[j];
+    if (prev.chip === "freehit") continue;                  // a Free Hit with no week behind it: nothing to count from
     const freed = L.reduce((a, t) => a + t.outCost - t.inCost, 0);
     if (Math.abs(w.bank - (prev.bank + freed)) > 0.05 + 1e-9 || (w.tx || 0) !== L.length) badBank.push("GW" + w.gw + " bank " + w.bank + " vs " + (prev.bank + freed).toFixed(1) + ", transfers " + (w.tx || 0) + " vs log " + L.length);
   }

@@ -590,13 +590,33 @@ assert("review-every-section-open-renders-clean", VA.ok && residues(vaHtml).leng
   else assert("review-mutation-the-whole-ledger-at-first-paint-the-oldest-five-and-a-miscounted-reveal-are-each-caught",
     !firstRule(rows, revTag) && !firstRule(rows.slice(0, FIRST), revTag) && !firstRule(firstRows, revTag.replace(String(older) + " earlier", String(older + 1) + " earlier")), "each caught");
   const P = E.P;
+  /* (16 Dec 2026, E-245) Restated for a Free Hit week. "Points since" was summed from the transfer's week to the last
+     finished one for every row, which is right for a player he keeps and wrong for a Free Hit week's swap: he owns
+     neither side after that week, so its row is that week alone, is marked fh and says so on the page. */
+  const fhW = {}; ((MC.classic && MC.classic.gws) || []).forEach(function (w) { if (w.chip === "freehit") fhW[w.gw] = true; });
   const bad = log.filter(function (t) {
     let pi = 0, po = 0;
-    for (let g = t.gw; g <= MC.gw.lastDone; g++) { pi += P[t.in] && P[t.in].h && P[t.in].h[g] ? P[t.in].h[g][1] : 0; po += P[t.out] && P[t.out].h && P[t.out].h[g] ? P[t.out].h[g][1] : 0; }
+    for (let g = t.gw; g <= (fhW[t.gw] ? Math.min(t.gw, MC.gw.lastDone) : MC.gw.lastDone); g++) { pi += P[t.in] && P[t.in].h && P[t.in].h[g] ? P[t.in].h[g][1] : 0; po += P[t.out] && P[t.out].h && P[t.out].h[g] ? P[t.out].h[g][1] : 0; }
     const w = want.filter(function (x) { return x.gw === t.gw && x.inId === t.in && x.outId === t.out; })[0];
     const e = rows.filter(function (x) { return Number(x.attrs["data-in"]) === t.in && Number(x.attrs["data-out"]) === t.out; })[0];
-    return !w || w.ptsIn !== pi || w.ptsOut !== po || !e || e.text.indexOf(P[t.in].n) < 0 || e.text.indexOf(P[t.out].n) < 0;
+    return !w || w.ptsIn !== pi || w.ptsOut !== po || w.fh !== !!fhW[t.gw] || !e || e.text.indexOf(P[t.in].n) < 0 || e.text.indexOf(P[t.out].n) < 0 || (e.text.indexOf("Free Hit") >= 0) !== !!fhW[t.gw];
   });
+  {
+    // planted, so both kinds of row are held whatever the shipped block carries: one earlier transfer week of the same log, read
+    // once as a Free Hit week and once as an ordinary one
+    const cand = log.map(function (t) { return t.gw; }).filter(function (g) { return g < MC.gw.lastDone && !fhW[g]; }), plantGw = cand.length ? cand[0] : null;
+    if (plantGw == null) console.log("SKIP review-planted-a-Free-Hit-week's-swap-is-scored-in-that-week-only — the ledger holds no transfer made before the last finished week that is not already a Free Hit week's");
+    else {
+      const with_ = function (chip) { const D = JSON.parse(JSON.stringify(MC)); D.classic.gws.forEach(function (w) { if (w.gw === plantGw) w.chip = chip; }); return F("mcLedgerOf")(E, D).filter(function (r) { return r.gw === plantGw; }); };
+      const sum = function (id, a2, b2) { let s2 = 0; for (let g = a2; g <= b2; g++) s2 += P[id] && P[id].h && P[id].h[g] ? P[id].h[g][1] : 0; return s2; };
+      const asFh = with_("freehit"), asKept = with_(null);
+      const okFh = asFh.length > 0 && asFh.every(function (r) { return r.fh === true && r.ptsIn === sum(r.inId, plantGw, plantGw) && r.ptsOut === sum(r.outId, plantGw, plantGw); });
+      const okKept = asKept.length === asFh.length && asKept.every(function (r) { return r.fh === false && r.ptsIn === sum(r.inId, plantGw, MC.gw.lastDone) && r.ptsOut === sum(r.outId, plantGw, MC.gw.lastDone); });
+      const differ = asFh.some(function (r, i) { return r.ptsIn !== asKept[i].ptsIn || r.ptsOut !== asKept[i].ptsOut; });   // the two readings must not coincide, or this proves nothing
+      assert("review-planted-a-Free-Hit-week's-swap-is-scored-in-that-week-only-and-the-same-row-as-a-kept-transfer-to-the-last-finished-week", okFh && okKept && differ,
+        asFh.length + " GW" + plantGw + " rows: read as a Free Hit week, scored in GW" + plantGw + " alone " + okFh + "; read as an ordinary week, scored to GW" + MC.gw.lastDone + " " + okKept + "; the two readings differ " + differ);
+    }
+  }
   assert("review-the-Classic-transfer-ledger-has-every-transfer-in-against-out-with-points-since", rows.length === log.length && bad.length === 0,
     rows.length + " ledger rows for " + log.length + " transfers" + (bad.length ? "; wrong: " + JSON.stringify(bad) : "") + (log.length ? " · " + rows.map(function (r) { return r.text; }).join(" / ") : ""));
 })();

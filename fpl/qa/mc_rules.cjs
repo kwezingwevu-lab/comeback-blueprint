@@ -258,8 +258,51 @@ const N_FWD = "no forward ever projects a clean-sheet point, GW" + next + " to G
 /* ---------------------------------------------------------------- N1 · picks timing and team strength */
 {
   const gws = MC.classic.gws, lastPub = gws[gws.length - 1].gw, dl = (g) => Date.parse((G.events.find((e) => e.id === g) || {}).dl);
-  ok("the engine plans from the last published Classic squad (GW" + cs.gw + "), and no published week is one whose deadline has not passed",
-    cs.gw === lastPub && gws.every((w) => w.gw <= G.live && dl(w.gw) <= Date.parse(MC.asOf)), "live " + G.live + " asOf " + MC.asOf);
+  /* (16 Dec 2026, ERRORS.md E-245) Restated for the week after a Free Hit. The rule read "the engine plans from the last
+     published Classic squad", which is the rule of every week but one: a Free Hit week's fifteen is for that week only, so
+     after it the engine must plan from the fifteen and the bank he went back to. Both states are held in every run: the
+     shipped block in whichever state it is in, and a planted week of each kind on a copy of it. */
+  const lastW = gws[gws.length - 1], heldW = M.heldWeek(), idsOf = (w) => w.picks.map((k) => k.id).sort((a, b) => a - b).join(","), csIds = cs.squad.map((p) => p.id).sort((a, b) => a - b).join(",");
+  const afterFh = lastW.chip === "freehit";
+  // the held week, worked out here and not by the engine: the latest published week that is not a Free Hit week, with every week between it and the latest one a Free Hit week and none missing
+  const wantHeld = gws.slice().reverse().find((w) => w.chip !== "freehit") || null;
+  const between = wantHeld ? gws.filter((w) => w.gw > wantHeld.gw) : [];
+  const contiguous = !!wantHeld && between.length === lastW.gw - wantHeld.gw && between.every((w) => w.chip === "freehit");
+  ok("the engine plans from the fifteen he owns: " + (afterFh ? "GW" + cs.heldGw + "'s with its bank, the week he went back to after the GW" + lastW.gw + " Free Hit, never that week's own" : "the last published week's (GW" + cs.gw + ")") + "; and no published week is one whose deadline has not passed",
+    cs.gw === lastPub && contiguous && heldW === wantHeld && cs.heldGw === wantHeld.gw && csIds === idsOf(wantHeld) && cs.bank === wantHeld.bank && cs.value === wantHeld.value &&
+      (afterFh ? cs.revertedFrom === lastW.gw && wantHeld.gw < lastW.gw : cs.revertedFrom === null && wantHeld === lastW) &&
+      gws.every((w) => w.gw <= G.live && dl(w.gw) <= Date.parse(MC.asOf)), "live " + G.live + " asOf " + MC.asOf + " · held GW" + cs.heldGw + " · latest published GW" + lastW.gw + " chip " + (lastW.chip || "none"));
+  {
+    /* The rule on planted weeks, as one function of the engine module, so the mutation below runs it on an altered copy of
+       src/mc_engine.js (E-237: a mutation the rule cannot tell from the real code proves nothing). */
+    const ownSet = new Set(cs.squad.map((p) => p.id)), others = MC.players.filter((p) => !ownSet.has(p.id)).slice(0, SQUAD), more = MC.players.filter((p) => !ownSet.has(p.id)).slice(SQUAD, 2 * SQUAD);
+    const week = (gw, chip, players, bank) => Object.assign({}, lastW, { gw: gw, chip: chip, bank: bank, value: 1, picks: players.map((p, i) => ({ id: p.id, pos: i + 1, mult: i < XI ? 1 : 0, c: i === 0, v: i === 1 })) });
+    const sq = (Eng, weeks, drop) => { const D = JSON.parse(JSON.stringify(MC)); if (drop) D.classic.gws = D.classic.gws.filter((w) => w.gw !== drop); weeks.forEach((w) => D.classic.gws.push(w)); return Eng.create(D).classicSquad(); };
+    const ids = (c) => c.squad.map((p) => p.id).sort((a, b) => a - b).join(","), otherIds = others.map((p) => p.id).sort((a, b) => a - b).join(","), moreIds = more.map((p) => p.id).sort((a, b) => a - b).join(",");
+    const n1 = lastW.gw + 1, n2 = lastW.gw + 2;
+    const heldRule = (Eng) => {
+      const fh = sq(Eng, [week(n1, "freehit", others, 77.7)]), wc = sq(Eng, [week(n1, "wildcard", others, 77.7)]), none = sq(Eng, [week(n1, null, others, 77.7)]), bb = sq(Eng, [week(n1, "bboost", others, 77.7)]);
+      const twice = sq(Eng, [week(n1, "freehit", others, 77.7), week(n2, "freehit", more, 66.6)]);
+      const weekAfter = sq(Eng, [week(n1, "freehit", others, 77.7), week(n2, null, more, 66.6)]);          // the week after the week after
+      const holed = sq(Eng, [week(n2, "freehit", others, 77.7)]);                                           // the week behind the Free Hit week is not published: nothing to go back to
+      const parts = {
+        freeHit: !!fh && ids(fh) === csIds && fh.bank === cs.bank && fh.heldGw === cs.heldGw && fh.revertedFrom === n1 && fh.gw === n1 && fh.chip === "freehit",
+        twoInARow: !!twice && ids(twice) === csIds && twice.bank === cs.bank && twice.heldGw === cs.heldGw && twice.revertedFrom === n2,
+        weekAfter: !!weekAfter && ids(weekAfter) === moreIds && weekAfter.bank === 66.6 && weekAfter.heldGw === n2 && weekAfter.revertedFrom === null,
+        others: [wc, none, bb].every((c) => !!c && ids(c) === otherIds && c.bank === 77.7 && c.heldGw === n1 && c.revertedFrom === null),
+        failsClosed: holed === null };
+      return { ok: Object.values(parts).every(Boolean), parts };
+    };
+    const real = heldRule(ENG);
+    ok("planted: after a Free Hit week (or two in a row) the engine's squad and bank are the fifteen he went back to; after a wildcard, a Bench Boost or an ordinary week, and in the week after a Free Hit week, they are that week's own; a Free Hit week with no published week behind it answers nothing",
+      real.ok, JSON.stringify(real.parts));
+    const esrc = fs.readFileSync(ENGINE_PATH, "utf8"), anchor = 'while (w && w.chip === "freehit") {';
+    let mut = null, why = "";
+    if (esrc.split(anchor).length !== 2) why = "the anchor is not in src/mc_engine.js exactly once";
+    else { try { const mod = new Module(ENGINE_PATH + ".mutant-held", null); mod.filename = ENGINE_PATH + ".mutant-held"; mod.paths = module.paths; mod._compile(esrc.replace(anchor, "while (false) {"), mod.filename); mut = heldRule(mod.exports); } catch (e) { why = "the mutant did not load: " + e.message; } }
+    ok("mutation: an engine that plans from the latest published week whatever its chip fails the planted rule the real engine passes",
+      !!mut && real.ok && mut.ok === false && mut.parts.freeHit === false && mut.parts.others === true, mut ? "mutant " + JSON.stringify(mut.parts) : why);
+  }
   ok("the free-transfer count is sure only once the gameweek in play has published its picks (GW" + G.live + (lastPub === G.live ? " published" : " not published") + ", sure " + MC.classic.ftSure + ")",
     MC.classic.ftSure === (lastPub === G.live), "");
   const keys = []; MC.teams.forEach((t) => Object.keys(t).forEach((k) => { if (/^strength/.test(k)) keys.push(t.s + "." + k); }));

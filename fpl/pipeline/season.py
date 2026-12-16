@@ -93,10 +93,34 @@ def run_path(key, tmp):
     return {"ok": True, "label": st["label"], "window": round(st["total"], 2), "rest": rest, "season": round(st["total"] + rest, 2), "tol": tol,
             "proven": not bad, "windows": wins, "chipsPlayed": st["chipsPlayed"], "gw19": {"bank": st["bank"], "ft": st["ft"]}}
 
+def state_key(key):
+    """What the rest of the season is solved from: the squad, the bank, the free transfers and the never-sold players a path
+    leaves after the window. The second set of chips is the same for every path, so two paths with one key are ONE problem."""
+    st = S["paths"][key]
+    orig = sorted(set(st.get("orig", [])) & set(st["squad"]) & own0)
+    return json.dumps([sorted(st["squad"]), st["bank"], st["ft"], orig])
+
+# E-251 (16 Dec 2026): one problem, one solve. Once the free hit is played the plan of record and "latest" are the same
+# plan; solved twice, each within its own tolerance, they came back 1.77 apart, and the app printed that as what the plan
+# adds "on Wildcard 1 GW19 alone". A path that leaves the same state as an earlier one takes that path's solve, with its own
+# label and window, and says so (sameAs).
+REP = {}
+for k in PATHS:
+    REP.setdefault(state_key(k), k)
+SOLVED = [k for k in PATHS if REP[state_key(k)] == k]
 with tempfile.TemporaryDirectory(prefix="season-") as tmp:
-    with cf.ThreadPoolExecutor(max_workers=min(len(PATHS), max(1, (os.cpu_count() or 2)))) as ex:
-        futs = {k: ex.submit(run_path, k, tmp) for k in PATHS}
-        res = {k: f.result() for k, f in futs.items()}
+    with cf.ThreadPoolExecutor(max_workers=min(len(SOLVED), max(1, (os.cpu_count() or 2)))) as ex:
+        futs = {k: ex.submit(run_path, k, tmp) for k in SOLVED}
+        solved = {k: f.result() for k, f in futs.items()}
+res = {}
+for k in PATHS:
+    rep_k = REP[state_key(k)]; r = solved[rep_k]
+    if rep_k == k or not r.get("ok"):
+        res[k] = r
+    else:
+        st = S["paths"][k]
+        res[k] = dict(r, label=st["label"], window=round(st["total"], 2), season=round(st["total"] + r["rest"], 2),
+                      chipsPlayed=st["chipsPlayed"], gw19={"bank": st["bank"], "ft": st["ft"]}, sameAs=rep_k)
 for k, r in res.items():
     print(k, ("window %.2f + rest %.2f = season %.2f (%s)" % (r["window"], r["rest"], r["season"], ", ".join("GW%d-%d %.2f gap %.4f" % (w["from"], w["to"], w["total"], w["gap"] or 0) for w in r["windows"]))) if r["ok"] else "refused: " + r["why"], flush=True)
 if not all(r["ok"] for r in res.values()):
@@ -109,11 +133,12 @@ if "latest" in res:
 # the plan of record (Wildcard 1 GW19) against Wildcard 1 now; and the free hit's worth on the Wildcard 1 now plan
 if "nowfh" in res:
     delta.update({"wc_timing_fh": d("plan", "nowfh"), "freehit_now": d("nowfh", "solver")})
+FH_HELD = S.get("fhHeld", True) is not False   # an older season input says nothing and reads as before
 out = {"hash": S["hash"], "planKey": S.get("planKey"), "from": S["from"], "to": S["to"], "windows": [[w[0], w[-1]] for w in WINDOWS], "paths": res,
-       "delta": delta,
+       "delta": delta, "fhHeld": FH_HELD, "same": {k: r["sameAs"] for k, r in res.items() if r.get("sameAs")},
        "proven": all(r["proven"] for r in res.values()), "tl": TL, "gap": GAP}
 json.dump(out, open(OUT, "w"))
 print("season to GW%d: plan %+.2f against the solver's own best, %+.2f against no first wildcard" % (S["to"], delta["plan_vs_solver"]["season"], delta["plan_vs_never"]["season"]) +
-      ((" · like for like (free hit held): Wildcard 1 GW19 %+.2f against the solver's, %+.2f against none; the free hit %+.2f" % (delta["wc_timing"]["season"], delta["wc_vs_none"]["season"], delta["freehit"]["season"])) if "wc_timing" in delta else "") +
+      ((" · like for like (" + ("free hit held" if FH_HELD else "no other first-set chip left") + "): Wildcard 1 GW19 %+.2f against the solver's, %+.2f against none; the free hit %+.2f" % (delta["wc_timing"]["season"], delta["wc_vs_none"]["season"], delta["freehit"]["season"])) if "wc_timing" in delta else "") +
       ((" · like for like (the free hit and bench boost in both): Wildcard 1 GW19 %+.2f against Wildcard 1 now (%+.2f to GW%d, %+.2f after); the free hit on the now plan %+.2f" % (delta["wc_timing_fh"]["season"], delta["wc_timing_fh"]["window"], S["from"] - 1, delta["wc_timing_fh"]["rest"], delta["freehit_now"]["season"])) if "wc_timing_fh" in delta else "") +
       " · written to %s" % OUT, flush=True)

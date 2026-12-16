@@ -45,6 +45,36 @@ ok("every rival in the six leagues has a picks row and nobody else does",
   Object.keys(L.rivals).length + " rival rows against a standings union of " + rivalUnion.size);
 ok('no "ep_" substring', !text.includes("ep_"));
 ok("ft_available is an integer within the cap of 5", Number.isInteger(L.ft_available) && L.ft_available >= 0 && L.ft_available <= 5, String(L.ft_available));
+/* E-246 (16 Dec 2026). The free-transfer rule lives in three places: data/fetch_live.cjs writes ft_available, src/engine.js
+   ftAvailable replays it for the app and pipeline/bake.js ftLedger for the plan. Two of them were corrected for a chip
+   week in E-099 and the third was not, so after the GW15 Free Hit the snapshot said 2 where the other two said 1, and
+   no check in the gate compared them (qa/verify.sh does, against the live API, when it is online). This ties the
+   snapshot's count to all three replays on its own history, and holds the rule itself on planted histories in every
+   run, whatever chips the pull happens to carry: the writer's own deriveFt is among the three, so a change to it is run
+   here and not only read. */
+{
+  const ENG = require(path.join(__dirname, "..", "src", "engine.js")), BAKE = require(path.join(__dirname, "..", "pipeline", "bake.js")), FETCH = require(path.join(__dirname, "fetch_live.cjs"));
+  const rowsOf = (h) => h.current.map((r) => ({ gw: r.event, tx: r.event_transfers, chip: (h.chips.find((c) => c.event === r.event) || {}).name || null }));
+  const both = (h, next) => [ENG.ftAvailable(h, next - 1), BAKE.ftLedger(rowsOf(h), next, 5).ft, FETCH.deriveFt({ current: h.current.filter((r) => r.event < next), chips: h.chips })];
+  const mine = both(L.history, L.next_event);
+  ok("ft_available is what the writer's own replay, the engine's and the bake's ledger all give on the snapshot's own history (E-246)",
+    typeof FETCH.deriveFt === "function" && mine.every((x) => x === L.ft_available),
+    "snapshot " + L.ft_available + " · engine " + mine[0] + " · bake " + mine[1] + " · writer " + mine[2] + " · chips " + (L.history.chips.map((c) => c.name + " GW" + c.event).join(", ") || "none"));
+  const H = (weeks, chips) => ({ current: weeks.map((t, i) => ({ event: i + 1, event_transfers: t, event_transfers_cost: 0 })), chips: chips });
+  // GW1 none, GW2 none (2 in hand for GW3), GW3 spends 1 (2 for GW4), GW4 a chip week with 9 moves, then what GW5 has
+  const plain = H([0, 0, 1, 0], []), fhW = H([0, 0, 1, 9], [{ name: "freehit", event: 4 }]), wcW = H([0, 0, 1, 9], [{ name: "wildcard", event: 4 }]), bbW = H([0, 0, 1, 0], [{ name: "bboost", event: 4 }]);
+  const got = { plain: both(plain, 5), freehit: both(fhW, 5), wildcard: both(wcW, 5), bboost: both(bbW, 5) };
+  ok("planted: an ordinary week adds one free transfer, a Free Hit or wildcard week keeps the count as it was, a Bench Boost week adds one (E-099, E-246)",
+    got.plain.join() === "3,3,3" && got.freehit.join() === "2,2,2" && got.wildcard.join() === "2,2,2" && got.bboost.join() === "3,3,3", JSON.stringify(got));
+  // the week after the week after: a chip week, then an ordinary week with one transfer, then one with none
+  const after = H([0, 0, 1, 9, 1, 0], [{ name: "freehit", event: 4 }]), hitWk = H([0, 3], []); hitWk.current[1].event_transfers_cost = 8;
+  ok("planted: the week after a Free Hit week spends and earns as any other (2 kept, 1 spent and 1 earned is 2, then 3); three moves on one free transfer leave 1",
+    both(after, 6).join() === "2,2,2" && both(after, 7).join() === "3,3,3" && both(hitWk, 3).join() === "1,1,1", JSON.stringify([both(after, 6), both(after, 7), both(hitWk, 3)]));
+  // the defect itself, as a mutant: a replay that lets the chip week's arrival land answers one too many
+  const addsOne = (h) => { let held = 1; h.current.forEach((r) => { if (r.event < 2) return; const chip = (h.chips.find((c) => c.event === r.event) || {}).name; const free = chip === "wildcard" || chip === "freehit" ? 0 : Math.min(r.event_transfers, held); held = Math.min(5, held - free + 1); }); return held; };
+  ok("mutation: the replay this file's writer ran until 16 Dec 2026 (a chip week still adds one) disagrees on the planted Free Hit and wildcard weeks",
+    addsOne(fhW) === 3 && addsOne(wcW) === 3 && addsOne(fhW) !== got.freehit[0] && addsOne(plain) === got.plain[0], "old replay " + addsOne(fhW) + " and " + addsOne(wcW) + " against " + got.freehit[0] + " and " + got.wildcard[0]);
+}
 const nextEv = L.events.find((e) => e.is_next);
 const curEv = L.events.find((e) => e.is_current);
 ok("next_event is events[is_next] and one past current_event",
@@ -102,15 +132,41 @@ ok("picks cover GW1 to current_event", pickKeys.join(",") === Array.from({ lengt
 const pickSet = (g) => new Set(L.picks[String(g)].picks.map((p) => p.element));
 // A fifteen changes only where the history says a transfer was made, or a wildcard or free hit
 // was played. This ties picks to history instead of freezing one week's ids.
-const chipWeeks = new Set(L.history.chips.filter((c) => c.name === "wildcard" || c.name === "freehit").map((c) => c.event));
-const churn = [];
-for (let g = 2; g <= L.current_event; g++) {
-  const a = pickSet(g - 1), b = pickSet(g);
-  const moved = [...b].filter((x) => !a.has(x)).length;
-  const row = L.history.current.find((h) => h.event === g) || { event_transfers: 0 };
-  if (!chipWeeks.has(g) && moved !== row.event_transfers) churn.push("GW" + g + ": " + moved + " players in against event_transfers " + row.event_transfers);
+/* E-245 (16 Dec 2026), restated for the week after a Free Hit. A Free Hit week's fifteen is for that week only, so the
+   fifteen a week's transfers are counted from is the one he held going into it: the latest earlier week that is not a
+   Free Hit week. Counted from the week before outright (the rule until this entry), the first week after a Free Hit
+   reads as a dozen unrecorded moves on a correct pull. churnFaults takes the weeks and the history, so the planted
+   seasons below hold both states in every run, whichever one the pull happens to be in. */
+function churnFaults(sets, history, upTo) {
+  const free = new Set(history.chips.filter((c) => c.name === "wildcard" || c.name === "freehit").map((c) => c.event));
+  const fh = new Set(history.chips.filter((c) => c.name === "freehit").map((c) => c.event));
+  const heldBefore = (g) => { let h = g - 1; while (h > 1 && fh.has(h)) h--; return h; };
+  const out = [];
+  for (let g = 2; g <= upTo; g++) {
+    const from = heldBefore(g), a = sets(from), b = sets(g);
+    const moved = [...b].filter((x) => !a.has(x)).length;
+    const row = history.current.find((h) => h.event === g) || { event_transfers: 0 };
+    if (!free.has(g) && moved !== row.event_transfers) out.push("GW" + g + ": " + moved + " players in against event_transfers " + row.event_transfers + (from !== g - 1 ? " (counted from GW" + from + ", the fifteen he went back to)" : ""));
+  }
+  return out;
 }
-ok("every change of fifteen is a transfer the history records", churn.length === 0, churn.join("; ") || "GW1–GW" + L.current_event + " reconcile");
+const churn = churnFaults(pickSet, L.history, L.current_event);
+ok("every change of fifteen is a transfer the history records, counted from the fifteen he held going into the week", churn.length === 0, churn.join("; ") || "GW1–GW" + L.current_event + " reconcile");
+{
+  // planted seasons of four weeks: GW3 is a Free Hit (a whole new fifteen), GW4 is one transfer from the GW2 fifteen
+  const A = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15], FH = [101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 14, 15], B = A.slice(0, 14).concat([16]);
+  const season = (g4, t4) => ({ sets: (g) => new Set({ 1: A, 2: A, 3: FH, 4: g4 }[g]), history: { current: [0, 0, 0, t4].map((t, i) => ({ event: i + 1, event_transfers: t })), chips: [{ name: "freehit", event: 3 }] } });
+  const good = season(B, 1), kept = season(A, 0), stayed = season(FH, 0), hidden = season(B, 0);
+  const f = (s) => churnFaults(s.sets, s.history, 4);
+  ok("planted: the week after a Free Hit reconciles when it is one recorded transfer from the fifteen he went back to, and when he changed nothing",
+    f(good).length === 0 && f(kept).length === 0, JSON.stringify([f(good), f(kept)]));
+  ok("mutation: a week after a Free Hit that still holds the Free Hit fifteen, or hides a move, goes red",
+    f(stayed).length === 1 && /GW4: 13 players in/.test(f(stayed)[0]) && f(hidden).length === 1 && /GW4: 1 players in against event_transfers 0/.test(f(hidden)[0]), JSON.stringify([f(stayed), f(hidden)]));
+  // the old rule, as a mutant: counting from the week before outright calls the correct season broken
+  const old = (s) => { const out = []; for (let g = 2; g <= 4; g++) { const a = s.sets(g - 1), b = s.sets(g), moved = [...b].filter((x) => !a.has(x)).length, row = s.history.current[g - 1]; if (g !== 3 && moved !== row.event_transfers) out.push(g); } return out; };
+  ok("mutation: the rule this check ran until 16 Dec 2026 (count from the week before, whatever its chip) calls the correct planted season broken",
+    old(good).length === 1 && old(good)[0] === 4 && f(good).length === 0, "old rule faults GW" + old(good).join(",") + " · restated rule faults " + f(good).length);
+}
 const lastPicks = L.picks[String(L.current_event)].picks;
 const posOf = new Map(L.elements.map((e) => [e.id, e.element_type]));
 // The scoring rule of a published week (CLAUDE.md N1; restated 11 Dec 2026). This check used to ask for eleven picks

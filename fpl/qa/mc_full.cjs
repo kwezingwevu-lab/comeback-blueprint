@@ -580,6 +580,8 @@ const VALID = {
   draftEl: [500016, CTX], draftEV: [CTX.draft && CTX.draft.byCode ? CTX.draft.byCode[500016] : null, CTX],
   draftWaivers: [STATE, CTX], watchlistAudit: [CODES, CTX], draftXI: [CODES, CTX],
   sanitiseState: [STATE], detectSquadChange: [SQUAD, SNAP.picks["3"].picks], ftAvailable: [SNAP.history, 3], sellPrice: [47, 45], bankAfter: [STATE, [{ out: 34, in: 11 }], CTX.els],
+  // E-245: the fifteen he owns for the next deadline, and a rival's the week after a Free Hit
+  ownedPicks: [SNAP, 3], rivalHeldPicks: [{ active_chip: "freehit", picks: SNAP.picks["3"].picks, prevPicks: SNAP.picks["3"].picks }],
   openClosers: ['{"a":[1,2'], salvageJson: ['{"a":[1,2'], stripFences: ["```json\n{\"a\":1}\n```"], parseJson: ['{"a":1}'], blocksOf: [{ content: CONTENT }], pickText: [CONTENT], blockTypes: [CONTENT],
   refreshRequest: [{ pair: "sonnet46", nextEvent: 4 }], applyRefresh: [{ live: SNAP }, { elements: [{ id: 1, status: "d", chance: 75 }] }],
   mulberry32: [7], rngOf: [7], poisson: [1.4, mulberry32(3)], binomial: [10, 0.3, mulberry32(4)],

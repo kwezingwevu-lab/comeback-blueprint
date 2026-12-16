@@ -61,9 +61,12 @@ if (require.main === module) {
   }
   const T = PLAN.timing || {};
   const wcOf = (pl) => ((pl && pl.weeks) || []).find((x) => x.chip === "wildcard");
+  // E-251: "the free hit held" is said only while it is in hand. Once it is played every path simply has none, the plan of
+  // record and "latest" are the same plan, and pipeline/season.py solves the rest of the season once for both.
+  const fhHeld = require(path.join(ROOT, "pipeline", "chip_copy.cjs")).chipInHand(DATA, cEnd, "freehit");
   const paths = {
     plan: endState(PLAN.plan, "your plan: " + (PLAN.plan.chipChoice ? PLAN.plan.chipChoice.split(":")[0] + ", " : "") + "Wildcard 1 GW" + ((wcOf(PLAN.plan) || {}).gw || "?")),
-    latest: endState(T.latest, "Wildcard 1 GW" + ((wcOf(T.latest) || {}).gw || "?") + ", the free hit held"),
+    latest: endState(T.latest, "Wildcard 1 GW" + ((wcOf(T.latest) || {}).gw || "?") + (fhHeld ? ", the free hit held" : "")),
     solver: endState(T.now, "the solver's own best (Wildcard 1 GW" + ((wcOf(T.now) || {}).gw || "?") + ")"),
     never: endState(T.never, "no first wildcard before GW" + (cEnd + 1)),
   };
@@ -75,7 +78,7 @@ if (require.main === module) {
   }
   const sell = Object.assign({}, input.classic.sell);
   const out = { hash: input.hash, planKey: planKey(PLAN), at: PLAN.at, from: cEnd + 1, to: last, gws, ep, sell, maxFt, clubLimit: DATA.rules.clubLimit,
-    usedBefore: (DATA.classic.chipsUsed || []).filter((c) => c.gw <= cEnd).map((c) => c.name), paths };
+    usedBefore: (DATA.classic.chipsUsed || []).filter((c) => c.gw <= cEnd).map((c) => c.name), fhHeld, paths };
   fs.writeFileSync(OUT_P, JSON.stringify(out));
   console.log("season_ep.cjs wrote " + path.relative(ROOT, OUT_P) + " · hash " + out.hash + " · plan " + out.planKey + " · GW" + gws[0] + "–" + last + " for " + Object.keys(ep).length + " players · paths " +
     Object.keys(paths).map((k) => k + " " + paths[k].total + " (bank " + paths[k].bank + ", " + paths[k].ft + " FT, chips " + (paths[k].chipsPlayed.join("/") || "none") + ", " + paths[k].orig.length + " never sold)").join(" · "));

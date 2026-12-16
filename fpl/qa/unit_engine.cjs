@@ -2779,16 +2779,114 @@ if (!LIVE) {
     const bt = E.survivorBacktest([{ entry: 1, gws: [[1, 50, 0], [2, 60, 0], [3, 40, 0], [4, 45, 0]] }, { entry: 2, gws: [[1, 70, 0], [2, 65, 0], [3, 72, 0], [4, 68, 0]] }, { entry: 3, gws: [[1, 55, 0], [2, 58, 0], [3, 60, 0], [4, 61, 0]] }], 4);
     return { ok: okRisk && bt.weeks === 2 && bt.brier >= 0 && bt.brier < bt.naive, detail: lo.toFixed(3) + " " + hi.toFixed(3) + " " + JSON.stringify(bt) };
   });
-  check("LIVE-STATE-the-saved-fifteen-is-the-entry's-own-latest-picks", function () {
+  /* (16 Dec 2026, ERRORS.md E-245) Restated for the week after a Free Hit. The rule was "the saved fifteen is
+     picks[current_event]", which is the rule of every week but one: a Free Hit week's fifteen is for that week only, so
+     after it the fifteen he owns is the one he went back to (E.ownedPicks), with that week's bank. On the GW15 Free Hit
+     the old rule held the file to thirteen players he no longer owned. Both states are held in every run: the live
+     snapshot in whichever state it is in, and the planted weeks below in the other. */
+  const OWN = E.ownedPicks(LIVE, LIVE.current_event);
+  const FH_WEEKS = new Set(LIVE.history.chips.filter(function (c) { return c.name === "freehit"; }).map(function (c) { return Number(c.event); }));
+  check("LIVE-STATE-the-saved-fifteen-is-the-fifteen-he-owns-for-the-next-deadline", function () {
     const mine = (LSTATE.squad || []).map(function (s) { return Number(s.id); }).sort(function (a, b) { return a - b; });
-    const api = LIVE.picks[String(LIVE.current_event)].picks.map(function (p) { return Number(p.element); }).sort(function (a, b) { return a - b; });
-    const blk = E.detectSquadChange(mine, LIVE.picks[String(LIVE.current_event)]);
-    return { ok: mine.length === 15 && mine.join(",") === api.join(",") && blk.block === false &&
+    const api = OWN.picks.map(function (p) { return Number(p.element); }).sort(function (a, b) { return a - b; });
+    const blk = E.detectSquadChange(mine, OWN.picks);
+    const pub = LIVE.picks[String(LIVE.current_event)], afterFh = pub.active_chip === "freehit";
+    const stateOk = afterFh ? (OWN.from === Number(LIVE.current_event) && OWN.gw < Number(LIVE.current_event) && Number(LSTATE.bank) === OWN.bank && Number(LSTATE.value) === OWN.value)
+      : (OWN.from === null && OWN.gw === Number(LIVE.current_event) && Number(LSTATE.bank) === Number(LIVE.entry.last_deadline_bank));
+    return { ok: OWN.ok && mine.length === 15 && mine.join(",") === api.join(",") && blk.block === false && stateOk &&
         Number(LSTATE.confirmed_gw) === Number(LIVE.current_event) && Number(LSTATE.ft) === Number(LIVE.ft_available) &&
         Number(LSTATE.version) >= 89,
-      detail: "saved fifteen " + mine.length + " ids, identical to picks[GW" + LIVE.current_event + "] = " + (mine.join(",") === api.join(",")) +
-        "; D3 block " + blk.block + "; confirmed_gw " + LSTATE.confirmed_gw + " against current_event " + LIVE.current_event +
+      detail: "saved fifteen " + mine.length + " ids, identical to the fifteen he owns (GW" + OWN.gw + "'s" + (afterFh ? ", the week he went back to after the GW" + OWN.from + " Free Hit, whose own fifteen the file must not hold" : "") + ") = " + (mine.join(",") === api.join(",")) +
+        "; D3 block " + blk.block + "; bank " + LSTATE.bank + " against " + (afterFh ? "GW" + OWN.gw + "'s " + OWN.bank : "the last deadline's " + LIVE.entry.last_deadline_bank) + "; confirmed_gw " + LSTATE.confirmed_gw + " against current_event " + LIVE.current_event +
         "; ft " + LSTATE.ft + " against snapshot " + LIVE.ft_available + "; version " + LSTATE.version };
+  });
+  /* The engine under test, or a copy of it with one line changed (the mutation checks below run the same rule on both:
+     a mutation that the rule cannot tell from the real engine proves nothing, E-237). */
+  const engineWith = function (anchor, to) {
+    const src = fs.readFileSync(path.join(ROOT, "src", "engine.js"), "utf8");
+    if (src.split(anchor).length !== 2) return { err: "the anchor \"" + anchor + "\" is not in engine.js exactly once" };
+    const m = { exports: {} };
+    (new Function("module", "exports", src.replace(anchor, to)))(m, m.exports);
+    return { E: m.exports };
+  };
+  const ownedRule = function (Eng) {
+    const wk = function (ids, chip) { return { active_chip: chip || null, picks: ids.map(function (id, i) { return { element: id, position: i + 1 }; }) }; };
+    const A = [1, 2, 3], B = [1, 2, 4], C = [1, 5, 4], F = [7, 8, 9], F2 = [10, 11, 12];
+    const hist = function (chips) { return { current: [1, 2, 3, 4].map(function (g) { return { event: g, bank: g * 10, value: 1000 + g }; }), chips: chips }; };
+    const ids = function (r) { return r.picks.map(function (p) { return p.element; }).join(","); };
+    const plain = Eng.ownedPicks({ picks: { 1: wk(A), 2: wk(B) }, history: hist([]) }, 2);
+    const afterFh = Eng.ownedPicks({ picks: { 1: wk(A), 2: wk(B), 3: wk(F, "freehit") }, history: hist([{ name: "freehit", event: 3 }]) }, 3);
+    const byHistoryOnly = Eng.ownedPicks({ picks: { 1: wk(A), 2: wk(B), 3: wk(F) }, history: hist([{ name: "freehit", event: 3 }]) }, 3);
+    const twice = Eng.ownedPicks({ picks: { 1: wk(A), 2: wk(B), 3: wk(F, "freehit"), 4: wk(F2, "freehit") }, history: hist([]) }, 4);
+    const weekAfter = Eng.ownedPicks({ picks: { 1: wk(A), 2: wk(B), 3: wk(F, "freehit"), 4: wk(C) }, history: hist([{ name: "freehit", event: 3 }]) }, 4);   // the week after the week after
+    const wild = Eng.ownedPicks({ picks: { 1: wk(A), 2: wk(B), 3: wk(F, "wildcard") }, history: hist([{ name: "wildcard", event: 3 }]) }, 3);
+    const boost = Eng.ownedPicks({ picks: { 1: wk(A), 2: wk(B, "bboost") }, history: hist([{ name: "bboost", event: 2 }]) }, 2);
+    const first = Eng.ownedPicks({ picks: { 1: wk(F, "freehit") }, history: hist([]) }, 1);
+    const gap = Eng.ownedPicks({ picks: { 1: wk(A), 3: wk(F, "freehit") }, history: hist([]) }, 3);
+    const junk = [Eng.ownedPicks(null, 3), Eng.ownedPicks({}, 3), Eng.ownedPicks({ picks: {} }, 3), Eng.ownedPicks({ picks: { 3: "x" } }, 3)];
+    const good = plain.ok && plain.gw === 2 && plain.from === null && ids(plain) === "1,2,4" && plain.bank === 20 &&
+      afterFh.ok && afterFh.gw === 2 && afterFh.from === 3 && ids(afterFh) === "1,2,4" && afterFh.bank === 20 && afterFh.value === 1002 &&
+      byHistoryOnly.ok && byHistoryOnly.gw === 2 && byHistoryOnly.from === 3 &&
+      twice.ok && twice.gw === 2 && twice.from === 4 && ids(twice) === "1,2,4" &&
+      weekAfter.ok && weekAfter.gw === 4 && weekAfter.from === null && ids(weekAfter) === "1,5,4" && weekAfter.bank === 40 &&
+      wild.ok && wild.gw === 3 && wild.from === null && ids(wild) === "7,8,9" &&       // a wildcard's fifteen is kept
+      boost.ok && boost.gw === 2 && boost.from === null &&
+      first.ok === false && first.picks.length === 0 && first.from === null && gap.ok === false && gap.picks.length === 0 && gap.from === null &&
+      junk.every(function (r) { return r.ok === false && r.picks.length === 0; });
+    return { good: good, detail: "plain GW" + plain.gw + "; after a Free Hit GW" + afterFh.gw + " (from GW" + afterFh.from + ", bank " + afterFh.bank + "); recorded in the history only GW" + byHistoryOnly.gw + "; two in a row GW" + twice.gw + "; the week after that GW" + weekAfter.gw + "; a wildcard week keeps its own GW" + wild.gw + "; first week a Free Hit ok " + first.ok + "; the week behind it not pulled ok " + gap.ok };
+  };
+  check("E245-ownedPicks-walks-back-past-a-Free-Hit-week-and-only-past-one", function () {
+    const r = ownedRule(E);
+    return { ok: r.good, detail: r.detail };
+  });
+  check("E245-mutation-an-engine-whose-ownedPicks-does-not-walk-back-fails-the-same-rule", function () {
+    const m = engineWith("while (g > 1 && (p.active_chip === \"freehit\" || fh[g])) {", "while (false) {");
+    if (m.err) return { ok: false, detail: m.err };
+    const r = ownedRule(m.E);
+    return { ok: ownedRule(E).good === true && r.good === false, detail: "the rule on the real engine " + ownedRule(E).good + " · on the mutant " + r.good + " (" + r.detail + ")" };
+  });
+  const guardRule = function (Eng) {
+    // plant a Free Hit in the week after the snapshot's own, whatever state the snapshot is in: fifteen players he does not own
+    const L2 = JSON.parse(JSON.stringify(LIVE)), cur = Number(LIVE.current_event), nxt = cur + 1;
+    const ownIds = OWN.picks.map(function (p) { return Number(p.element); }), ownSet = new Set(ownIds);
+    const others = LIVE.elements.map(function (e) { return Number(e.id); }).filter(function (id) { return !ownSet.has(id); }).slice(0, 16);
+    const fhIds = others.slice(0, 15), spare = others[15];
+    L2.current_event = nxt; L2.next_event = nxt + 1;
+    L2.picks[String(nxt)] = { active_chip: "freehit", picks: fhIds.map(function (id, i) { return { element: id, position: i + 1, multiplier: i < 11 ? 1 : 0, is_captain: i === 0, is_vice_captain: i === 1 }; }) };
+    L2.history.chips = L2.history.chips.concat([{ name: "freehit", event: nxt }]);
+    L2.history.current = L2.history.current.concat([{ event: nxt, bank: 999, value: 1000, event_transfers: 0, event_transfers_cost: 0 }]);
+    L2.entry = Object.assign({}, L2.entry, { current_event: nxt, last_deadline_bank: 999, last_deadline_value: 1 });
+    L2.events = L2.events.map(function (e) { return Object.assign({}, e, { is_current: e.id === nxt, is_next: e.id === nxt + 1, finished: e.id <= nxt }); });
+    const sq = function (list) { return list.map(function (id) { return { id: id, purchase: null }; }); };
+    const now = Date.parse(LIVE.fetched_at);
+    const heldRow = LIVE.history.current.filter(function (r) { return Number(r.event) === OWN.gw; })[0] || {};
+    const a = Eng.buildCtx(L2, { version: 110, squad: sq(ownIds), confirmed_gw: cur, ft: 1 }, now);          // the fifteen he owns, not yet confirmed for the planted week, no bank or value saved
+    const b = Eng.buildCtx(L2, { version: 110, squad: sq(fhIds), confirmed_gw: cur, ft: 1 }, now);           // the Free Hit fifteen saved as his squad
+    const c = Eng.buildCtx(L2, { version: 110, squad: sq(fhIds), confirmed_gw: nxt, ft: 1 }, now);           // the same, "confirmed" through the Free Hit week (review of 16 Dec)
+    const moved = ownIds.slice(0, 14).concat([spare]);
+    const d = Eng.buildCtx(L2, { version: 110, squad: sq(moved), confirmed_gw: nxt, ft: 1 }, now);           // a move made since the deadline, confirmed: the override still stands
+    const good = a.ok && a.block.block === false && a.block.changed === false && !!a.revert && a.revert.from === nxt && a.revert.to === OWN.gw &&
+      a.bank === Number(heldRow.bank) && a.bank !== 999 && a.value === Number(heldRow.value) &&
+      a.picks.length === 15 && a.picks.every(function (p) { return !ownSet.has(Number(p.element)); }) &&          // the week's own picks are kept for its review
+      a.ownPicks.length === 15 && a.ownPicks.every(function (p) { return ownSet.has(Number(p.element)); });
+    const refused = b.ok && b.block.block === true && b.block.added.length === 15;
+    const refusedConfirmed = c.ok && c.block.block === true && c.savedIsFreeHit === true && !c.block.confirmed;
+    const overrideKept = d.ok && d.block.block === false && d.block.confirmed === true && d.savedIsFreeHit === false;
+    const tp = Eng.transferProtocol(null, c), tpBlocked = !!tp && tp.blocked === true;
+    return { good: good && refused && refusedConfirmed && overrideKept && tpBlocked, parts: { owned: good, fhSaved: refused, fhConfirmed: refusedConfirmed, moveConfirmed: overrideKept, protocolBlocked: tpBlocked },
+      detail: "planted Free Hit in GW" + nxt + ": the fifteen he owns (GW" + OWN.gw + "'s) passes the guard " + good + ", revert " + JSON.stringify(a.revert) + ", bank " + a.bank + " and value " + a.value + " (GW" + OWN.gw + "'s, never the Free Hit week's 999 and 1); the Free Hit fifteen saved as his squad is blocked " + refused + ", and still blocked when confirmed through that week " + refusedConfirmed + " (the transfer protocol refuses it too: " + tpBlocked + "); a confirmed move since the deadline keeps the override " + overrideKept };
+  };
+  check("E245-the-D3-guard-the-bank-and-the-value-read-the-fifteen-he-owns-in-the-week-after-a-planted-Free-Hit", function () {
+    const r = guardRule(E);
+    return { ok: r.good, detail: r.detail };
+  });
+  check("E245-mutations-an-engine-that-does-not-walk-back-and-one-that-honours-a-confirmed-Free-Hit-fifteen-each-fail-the-guard-rule", function () {
+    const m1 = engineWith("while (g > 1 && (p.active_chip === \"freehit\" || fh[g])) {", "while (false) {");
+    const m2 = engineWith("ctx.squadIds.length === 15 && !ctx.savedIsFreeHit) ctx.block = {", "ctx.squadIds.length === 15) ctx.block = {");
+    if (m1.err || m2.err) return { ok: false, detail: m1.err || m2.err };
+    const r1 = guardRule(m1.E), r2 = guardRule(m2.E), real = guardRule(E);
+    return { ok: real.good === true && r1.good === false && r1.parts.owned === false && r2.good === false && r2.parts.fhConfirmed === false && r2.parts.owned === true,
+      detail: "real " + real.good + " · no walk back: " + JSON.stringify(r1.parts) + " · confirmed Free Hit fifteen honoured: " + JSON.stringify(r2.parts) };
   });
 
   // The purchase prices: exact for the fourteen held since GW1, derived for the one bought in a
@@ -2804,11 +2902,13 @@ if (!LIVE) {
        for 4.9: his purchase price is what was paid then (N1, selling price), not his 4.5 at the start. So:
        held in every gameweek's picks from GW1 to now -> the season-start price; anyone else -> what the entry's own transfers
        feed says was paid the last time he came in (the block's classic.transfersLog), to the tenth. */
-    const gwKeys = Object.keys(LIVE.picks).map(Number).filter(function (g) { return g >= 1 && g <= Number(LIVE.current_event); }).sort(function (a, b) { return a - b; });
+    /* (16 Dec 2026, E-245) A Free Hit week is not a break: he owned the same fifteen before and after it, so its picks are
+       left out of "held in every gameweek", and a transfer made in one buys nothing he keeps, so it never prices anyone. */
+    const gwKeys = Object.keys(LIVE.picks).map(Number).filter(function (g) { return g >= 1 && g <= Number(LIVE.current_event) && !FH_WEEKS.has(g) && LIVE.picks[String(g)].active_chip !== "freehit"; }).sort(function (a, b) { return a - b; });
     const inGw = {}; gwKeys.forEach(function (g) { inGw[g] = new Set(LIVE.picks[String(g)].picks.map(function (p) { return Number(p.element); })); });
     const unbroken = function (id) { return gwKeys.length > 0 && gwKeys[0] === 1 && gwKeys.every(function (g) { return inGw[g].has(id); }); };
     let TLOG = null; try { TLOG = JSON.parse(fs.readFileSync(path.join(ROOT, "data", "mc_data.json"), "utf8")).classic.transfersLog; } catch (e) { TLOG = null; }
-    const paid = function (id) { const t = (TLOG || []).filter(function (x) { return Number(x.in) === id; }).sort(function (a, b) { return String(a.at) < String(b.at) ? -1 : 1; }).pop(); return t ? Math.round(Number(t.inCost) * 10) : null; };
+    const paid = function (id) { const t = (TLOG || []).filter(function (x) { return Number(x.in) === id && !FH_WEEKS.has(Number(x.gw)); }).sort(function (a, b) { return String(a.at) < String(b.at) ? -1 : 1; }).pop(); return t ? Math.round(Number(t.inCost) * 10) : null; };
     const priceBad = function (PUR) {
       const out = []; let h = 0, b = 0;
       Object.keys(PUR).forEach(function (k) {
@@ -2846,7 +2946,7 @@ if (!LIVE) {
     // never asserted to the tenth: history value is selling value + bank at THAT deadline, and the
     // snapshot carries one price per player rather than a price history.
     const purSum = Object.keys(pur).reduce(function (a, k) { return a + pur[k]; }, 0);
-    const last = hist[hist.length - 1];
+    const last = hist.filter(function (h) { return Number(h.event) === OWN.gw; })[0] || hist[hist.length - 1];   // E-245: the week whose fifteen he owns
     const gap = purSum + Number(last.bank) - Number(last.value);
     const move = Object.keys(pur).reduce(function (a, k) { return a + Math.abs(Number(byId[k].now_cost) - pur[k]); }, 0);
     if (Math.abs(gap) > move) bad.push("the reconciliation gap " + gap + " exceeds the total price movement " + move + " — a price is wrong, not merely stale");

@@ -31,4 +31,11 @@ function nowFhHorizons(PLAN) {
   return { gameweek: B.weeks[0].epNet, month: B.weeks.filter((w) => w.gw >= M.start && w.gw <= M.stop).reduce((a, w) => a + w.epNet, 0),
     season: B.weeks.reduce((a, w) => a + w.epNet, 0), planWc: wcA.gw, nowWc: wcB.gw };
 }
-module.exports = { pathChips, planSeasonLead, nowFhHorizons };
+/* E-251 (16 Dec 2026): is a first-set chip still in hand for the planning window? The same reading pipeline/export.js gives
+   the solver (classic.chipsUsed up to the chip stop), so every stage that words a path says "held" of a chip only while it
+   is. After the GW15 Free Hit the season view, the certainty labels and Part M went on saying "the free hit held". */
+function chipInHand(DATA, cEnd, name) {
+  const used = DATA && DATA.classic && Array.isArray(DATA.classic.chipsUsed) ? DATA.classic.chipsUsed : [];
+  return !used.some((c) => c && c.name === name && Number(c.gw) <= Number(cEnd));
+}
+module.exports = { pathChips, planSeasonLead, nowFhHorizons, chipInHand };

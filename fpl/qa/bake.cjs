@@ -342,6 +342,65 @@ if (B && typeof B.ftLedger === "function") {
   for (let i = 0; i < 9; i++) ok("A5 ledger check " + (i + 1) + " (needs pipeline/bake.js to export ftLedger)", false, "no ftLedger");
 }
 
+/* ================================================================ A5b — the fifteen he owns after a Free Hit week (E-245) */
+/* A Free Hit week's fifteen is for that week only: after it the squad and the bank go back to what they were at the
+   deadline before it, and a transfer made in that week buys nothing he keeps. Until 16 Dec 2026 the bake priced the
+   latest published week's fifteen whatever its chip, so after the GW15 Free Hit classic.sell listed thirteen players he
+   no longer owned and none of the thirteen he did. The rule is held on synthetic weeks in every run (frozen-ok: built
+   here, not read from a feed), and on the repo block in whichever state it is in. */
+if (B && typeof B.heldWeek === "function" && typeof B.paidPrices === "function") {
+  const P = (ids) => ids.map((id, i) => ({ id, pos: i + 1 }));
+  const G = (gw, ids, chip) => ({ gw, chip: chip || null, picks: P(ids) });
+  const T = (event, time, inn, cost) => ({ event, time, element_in: inn, element_in_cost: cost });
+  const own = [1, 2, 3], fhIds = [7, 8, 9], next = [1, 2, 4];
+  const plainW = [G(1, own), G(2, own)], afterFh = [G(1, own), G(2, own), G(3, fhIds, "freehit")], afterWc = [G(1, own), G(2, own), G(3, fhIds, "wildcard")];
+  const twice = afterFh.concat([G(4, [10, 11, 12], "freehit")]), afterBb = [G(1, own), G(2, own, "bboost")];
+  const weekAfter = afterFh.concat([G(4, next)]);                       // the week after the week after: an ordinary week published behind the Free Hit week
+  const holed = [G(1, own), G(3, fhIds, "freehit")];                    // the week behind the Free Hit week is missing from the feeds
+  // player 2 was bought in GW2 for 50; in the GW3 Free Hit he was "bought" again for 99 and player 7 for 60; player 4 was bought in GW4 for 70
+  const log = [T(2, "2026-09-01T10:00:00Z", 2, 50), T(3, "2026-09-08T10:00:00Z", 7, 60), T(3, "2026-09-08T10:00:01Z", 2, 99), T(4, "2026-09-15T10:00:00Z", 4, 70)];
+  /* the rule, as one function of the bake module, so the mutation checks below run it on altered copies of pipeline/bake.js */
+  const heldRule = (M) => { const hw = (w) => { const h = M.heldWeek(w); return h ? h.gw : null; };
+    const got = { plain: hw(plainW), afterFreeHit: hw(afterFh), twoInARow: hw(twice), weekAfter: hw(weekAfter), afterWildcard: hw(afterWc), afterBenchBoost: hw(afterBb), onlyAFreeHit: hw([G(1, fhIds, "freehit")]), weekBehindMissing: hw(holed), none: hw([]) };
+    return { ok: got.plain === 2 && got.afterFreeHit === 2 && got.twoInARow === 2 && got.weekAfter === 4 && got.afterWildcard === 3 && got.afterBenchBoost === 2 && got.onlyAFreeHit === null && got.weekBehindMissing === null && got.none === null, got }; };
+  const paidRule = (M) => { const fh = M.paidPrices(log, weekAfter), wc = M.paidPrices(log, afterWc.concat([G(4, next)]));
+    return { ok: fh[2] === 50 && fh[7] === undefined && fh[4] === 70 && wc[2] === 99 && wc[7] === 60 && wc[4] === 70, got: { afterFreeHit: fh, afterWildcard: wc } }; };
+  const hr = heldRule(B), pr = paidRule(B);
+  ok("A5b rule: the held week is the latest published week that is not a Free Hit week, reached week by week (an ordinary, wildcard or Bench Boost week is its own; a week missing behind a Free Hit week is never skipped over)",
+    hr.ok, JSON.stringify(hr.got));
+  ok("A5b rule: a transfer made in a Free Hit week sets no purchase price; one made in a wildcard week, or in the week after a Free Hit, does",
+    pr.ok, JSON.stringify(pr.got));
+  /* Mutations on the code itself (E-237: a mutation that the rule cannot tell from the real code proves nothing). Each is
+     pipeline/bake.js with one line changed, loaded as its own module, and must fail the rule the real module passes. */
+  const bakeWith = (anchor, to) => { const file = path.join(ROOT, "pipeline", "bake.js"), src = fs.readFileSync(file, "utf8");
+    if (src.split(anchor).length !== 2) return { err: "the anchor is not in pipeline/bake.js exactly once: " + anchor };
+    const Mod = require("module"), m = new Mod(file + ".mutant", null); m.filename = file; m.paths = Mod._nodeModulePaths(path.dirname(file));
+    try { m._compile(src.replace(anchor, to), file); } catch (e) { return { err: "the mutant did not load: " + e.message }; }
+    return { M: m.exports }; };
+  const mHeld = bakeWith('while (w && w.chip === "freehit") {', "while (false) {"), mPaid = bakeWith("if (!fh.has(t.event)) paid[t.element_in]", "if (true) paid[t.element_in]");
+  ok("A5b mutation: a bake whose held week is the latest week whatever its chip fails the held-week rule the real bake passes",
+    !mHeld.err && hr.ok && heldRule(mHeld.M).ok === false, mHeld.err || "mutant " + JSON.stringify(heldRule(mHeld.M).got));
+  ok("A5b mutation: a bake that lets a Free Hit week's transfers set purchase prices fails the price rule the real bake passes",
+    !mPaid.err && pr.ok && paidRule(mPaid.M).ok === false, mPaid.err || "mutant " + JSON.stringify(paidRule(mPaid.M).got));
+  if (repo) {
+    const gws = repo.classic.gws, last = gws[gws.length - 1], held = B.heldWeek(gws), keys = Object.keys(repo.classic.sell).map(Number).sort((a, b) => a - b);
+    const heldIds = held ? held.picks.map((k) => k.id).sort((a, b) => a - b) : [];
+    const afterFreeHit = last.chip === "freehit";
+    ok("A5b repo block: classic.sell prices exactly the fifteen he owns" + (afterFreeHit ? " (GW" + (held ? held.gw : "?") + "'s, the week he went back to after the GW" + last.gw + " Free Hit)" : " (the latest published week's)"),
+      !!held && held.chip !== "freehit" && keys.join(",") === heldIds.join(",") && (afterFreeHit ? held.gw < last.gw : held.gw === last.gw),
+      "sell lists " + keys.length + " players · held week GW" + (held ? held.gw : "none") + " · latest published GW" + last.gw + " chip " + (last.chip || "none"));
+    const fhW = new Set(gws.filter((g) => g.chip === "freehit").map((g) => g.gw));
+    const lastBuy = (id) => { const t = repo.classic.transfersLog.filter((x) => x.in === id && !fhW.has(x.gw)).sort((a, c) => String(a.at).localeCompare(String(c.at))).pop(); return t ? t.inCost : null; };
+    const wrong = keys.filter((id) => { const want = lastBuy(id); return want != null && Math.abs(repo.classic.sell[id].paid - want) > 1e-9; });
+    const fhBuys = repo.classic.transfersLog.filter((x) => fhW.has(x.gw)).length;
+    ok("A5b repo block: every bought player's price paid is his latest purchase outside a Free Hit week" + (fhBuys ? " (" + fhBuys + " Free Hit transfers in the log price nobody)" : ""),
+      wrong.length === 0 && keys.every((id) => { const c = repo.classic.sell[id]; return c.sell <= c.now + 1e-9 && (c.now <= c.paid + 1e-9 ? Math.abs(c.sell - c.now) < 1e-9 : c.sell >= c.paid - 1e-9); }),
+      wrong.length ? "wrong: " + wrong.join(",") : keys.length + " prices checked");
+  } else ok("A5b repo block (needs data/mc_data.json)", false, "no repo block");
+} else {
+  for (let i = 0; i < 6; i++) ok("A5b held-week check " + (i + 1) + " (needs pipeline/bake.js to export heldWeek and paidPrices)", false, "no heldWeek");
+}
+
 /* ================================================================ A6 — transfer ledger */
 ok("A6 the reference bake's classic.transfersLog equals the reference data's, and it is not empty",
   !!got && !!refData && refData.classic.transfersLog.length > 0 && compare(refData.classic.transfersLog, got.classic.transfersLog).diffs.length === 0,

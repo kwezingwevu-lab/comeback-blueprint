@@ -260,6 +260,9 @@ const classicChanged = (X) => {
   const c = clone(X), last = c.classic.gws[c.classic.gws.length - 1];
   c.classic.gws.forEach((g) => { g.bank = g.bank + 5; }); Object.keys(c.classic.sell).forEach((k) => { c.classic.sell[k].sell += 1; });
   c.classic.ftNext = 1; c.classic.ftSure = !c.classic.ftSure; last.picks = last.picks.slice().reverse().map((k, i) => Object.assign({}, k, { pos: i + 1 }));
+  // E-245: the week after a Free Hit the squad the engine plans from is the week he went back to, so that one is reversed too
+  const held = c.classic.gws.slice().reverse().find((g) => g.chip !== "freehit");
+  if (held && held !== last) held.picks = held.picks.slice().reverse().map((k, i) => Object.assign({}, k, { pos: i + 1 }));
   return c;
 };
 /* The fix of 30 Nov 2026, round two (after qa/components.cjs, 456477b). On the 19:17Z block, baked after the week's waiver

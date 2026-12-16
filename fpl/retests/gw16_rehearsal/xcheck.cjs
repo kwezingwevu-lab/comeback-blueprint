@@ -163,10 +163,27 @@ group("Classic: the picks of every gameweek (player, place, multiplier, captain,
 
 // ---------------------------------------------------------------- 6. Classic: selling prices and the transfer log
 const curPicks = (() => { const g = Math.max.apply(null, hist.current.map((h) => h.event)); return has("picks" + g + ".json") ? { gw: g, pk: feed("picks" + g + ".json") } : null; })();
+/* The fifteen he owns for the next deadline (restated 16 Dec 2026, ERRORS.md E-245). This tool was written before any
+   Free Hit and took the latest published picks as his squad, the same mistake the pipeline made: a Free Hit week's
+   fifteen is for that week only, and after it the squad and the bank go back to what they were at the deadline before.
+   So, read from the raw feeds and by this file's own rule (it shares no code with the pipeline): walk back from the
+   latest published week past every week whose picks carry active_chip "freehit" or that history.chips records as one;
+   a transfer made in such a week buys nothing he keeps, so it never sets a purchase price. */
+const fhWeeks = new Set((hist.chips || []).filter((c) => c.name === "freehit").map((c) => c.event));
+const ownPicks = (() => {
+  if (!curPicks) return null;
+  let g = curPicks.gw, pk = curPicks.pk;
+  while (g > 1 && (pk.active_chip === "freehit" || fhWeeks.has(g))) { fhWeeks.add(g); g -= 1; if (!has("picks" + g + ".json")) return null; pk = feed("picks" + g + ".json"); }
+  return pk.active_chip === "freehit" || fhWeeks.has(g) ? null : { gw: g, pk, revertedFrom: g === curPicks.gw ? null : curPicks.gw };
+})();
+const keptTx = () => transfers.filter((t) => !fhWeeks.has(t.event)).sort((a, b) => Date.parse(a.time) - Date.parse(b.time));
 group("Classic: purchase and selling price of each of the fifteen, by the game's rule", ({ eq, truth, note }) => {
   if (!curPicks) { truth("current picks present", false); return; }
-  const fifteen = curPicks.pk.picks.map((p) => p.element);
-  const sortedTx = transfers.slice().sort((a, b) => Date.parse(a.time) - Date.parse(b.time));
+  if (!truth("the fifteen he owns is in the feeds (the week behind a Free Hit week was pulled)", !!ownPicks)) return;
+  if (ownPicks.revertedFrom) note("GW" + ownPicks.revertedFrom + " was a Free Hit week: the fifteen he owns is GW" + ownPicks.gw + "'s, and the " + transfers.filter((t) => fhWeeks.has(t.event)).length + " transfers of the Free Hit week price nobody");
+  const fifteen = ownPicks.pk.picks.map((p) => p.element);
+  eq("selling rows are exactly the fifteen he owns", Object.keys(D.classic.sell).map(Number).sort((a, b) => a - b), fifteen.slice().sort((a, b) => a - b));
+  const sortedTx = keptTx();
   for (const id of fifteen) {
     const e = elById.get(id), b = D.classic.sell[String(id)];
     if (!truth("selling row for " + (e ? e.web_name : id), !!b)) continue;
@@ -197,7 +214,8 @@ group("Classic: purchase and selling price of each of the fifteen, by the game's
   }
   if (proved) eq("free transfers into the next gameweek", D.classic.ftNext, ft);
   else note("the plain free-transfer replay does not reproduce every hit the game charged, so it proves nothing here; the block says " + D.classic.ftNext);
-  eq("bank now", D.classic.gws[D.classic.gws.length - 1].bank, hist.current[hist.current.length - 1].bank / 10, 1e-9);
+  eq("bank of the latest published week", D.classic.gws[D.classic.gws.length - 1].bank, hist.current[hist.current.length - 1].bank / 10, 1e-9);
+  if (ownPicks) { const hw = D.classic.gws.find((g) => g.gw === ownPicks.gw); eq("bank of the week whose fifteen he owns (GW" + ownPicks.gw + ")", hw ? hw.bank : null, ownPicks.pk.entry_history.bank / 10, 1e-9); }
 });
 
 // ---------------------------------------------------------------- 7. Classic: the mini-leagues
@@ -219,18 +237,20 @@ group("Classic: rank and last rank in every league the entry is in", ({ eq, trut
 group("saved state: the fifteen, purchase prices, bank and free transfers match the feed", ({ eq, truth }) => {
   const S = rd(path.join(ROOT, "state/kwezi.json"));
   if (!curPicks) { truth("current picks present", false); return; }
+  if (!truth("the fifteen he owns is in the feeds", !!ownPicks)) return;
   eq("entry", S.entry, E);
   eq("confirmed gameweek", S.confirmed_gw, curPicks.gw);
-  const want = curPicks.pk.picks.map((p) => p.element);
-  eq("fifteen (in place order)", S.squad.map((s) => s.id), want);
-  const sortedTx = transfers.slice().sort((a, b) => Date.parse(a.time) - Date.parse(b.time));
+  const want = ownPicks.pk.picks.slice().sort((a, b) => a.position - b.position).map((p) => p.element);
+  eq("fifteen (in place order)" + (ownPicks.revertedFrom ? ", GW" + ownPicks.gw + "'s after the GW" + ownPicks.revertedFrom + " Free Hit" : ""), S.squad.map((s) => s.id), want);
+  const sortedTx = keptTx();
   for (const s of S.squad) {
     const e = elById.get(s.id); const lastIn = sortedTx.filter((t) => t.element_in === s.id).pop();
     eq((e ? e.web_name : s.id) + " purchase", s.purchase, lastIn ? lastIn.element_in_cost : e.now_cost - e.cost_change_start);
   }
-  eq("bank", S.bank, curPicks.pk.entry_history.bank);
-  eq("value", S.value, curPicks.pk.entry_history.value);
+  eq("bank", S.bank, ownPicks.pk.entry_history.bank);
+  eq("value", S.value, ownPicks.pk.entry_history.value);
   eq("free transfers", S.ft, D.classic.ftNext);
+  eq("the live snapshot's free transfers", rd(path.join(ROOT, "data/live.json")).ft_available, D.classic.ftNext);
 });
 
 // ---------------------------------------------------------------- 9. Draft: league, table, order, calendar
@@ -350,12 +370,12 @@ group("decisions: the Classic week is legal on today's prices and flags, and is 
     if (flagged.length) note("flagged in the planned fifteen: " + flagged.map((e) => e.web_name + " (" + e.status + " " + e.chance_of_playing_next_round + "%)").join(", "));
     const cap = elById.get(c.captain); truth("captain is not flagged", cap && cap.status === "a" && (cap.chance_of_playing_next_round == null || cap.chance_of_playing_next_round === 100), cap ? cap.web_name + " " + cap.status + " " + cap.chance_of_playing_next_round : "");
     // the budget: what is sold, at selling prices, plus the bank must cover what is bought at today's prices
-    if (curPicks) {
-      const own = curPicks.pk.picks.map((p) => p.element); const sortedTx = transfers.slice().sort((a, b) => Date.parse(a.time) - Date.parse(b.time));
+    if (curPicks && truth("the fifteen he owns is in the feeds", !!ownPicks)) {
+      const own = ownPicks.pk.picks.map((p) => p.element); const sortedTx = keptTx();
       const sellOf = (id) => { const e = elById.get(id); const lastIn = sortedTx.filter((t) => t.element_in === id).pop(); const paid = lastIn ? lastIn.element_in_cost : e.now_cost - e.cost_change_start; return e.now_cost > paid ? paid + Math.floor((e.now_cost - paid) / 2) : e.now_cost; };
       const outs = own.filter((id) => !fifteen.includes(id)), ins = fifteen.filter((id) => !own.includes(id));
       eq("as many in as out", ins.length, outs.length);
-      const bankAfter = curPicks.pk.entry_history.bank + outs.reduce((a, id) => a + sellOf(id), 0) - ins.reduce((a, id) => a + elById.get(id).now_cost, 0);
+      const bankAfter = ownPicks.pk.entry_history.bank + outs.reduce((a, id) => a + sellOf(id), 0) - ins.reduce((a, id) => a + elById.get(id).now_cost, 0);
       truth("the bank is not negative after the moves", bankAfter >= 0, "bank after " + bankAfter / 10);
       if (typeof c.bank_after === "number") eq("bank after, as the block prints it", c.bank_after, bankAfter);
       const moves = (c.transfers || []);

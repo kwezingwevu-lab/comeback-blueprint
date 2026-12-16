@@ -171,6 +171,25 @@ const nameOf = (id) => (P[id] ? P[id].n : "#" + id);
 
 /* ---------------------------------------------------------------- the content hash (§7.7) */
 const NOW_HASH = EXPORT.buildInput(DATA, M).hash;
+/* E-128's rule as one function, so the check and its mutation run the same code (E-247, 16 Dec 2026).
+   rawPeers(pf): the raw solves the plan names that are of the SAME problem (same hash, same recorded parameters).
+   boundFloor(pf, peers): the tightest gap those solves prove for the plan's objective, or null when none proves a bound.
+   gapSupported(pf, floor): the plan's gap is no tighter than that floor allows and no looser than its own solve's. */
+const rawPeers = (pf) => {
+  const src = pf.source || {}, raws = [];
+  const grab = (rel, pick) => { const f = rel ? readJson(here(rel)) : null; if (f && f.hash === pf.hash) pick(f); return !!f; };
+  const readable = [
+    grab(src.out, (f) => f.plan && raws.push({ label: "main plan", p: f.plan })),
+    src.long ? grab(src.long, (f) => f.plan && raws.push({ label: "long solve", p: f.plan })) : true,
+    src.timing ? grab(src.timing, (f) => f.now && raws.push({ label: "wildcard now", p: f.now })) : true,
+    // E-179: the manager's GW19 wildcard plan is the never plan to GW18, so it carries the never solve's proof
+    pf.plan && pf.plan.managerChoice && src.timing ? grab(src.timing, (f) => f.never && raws.push({ label: "wildcard never (the manager's choice)", p: f.never })) : true,
+  ];
+  const key = JSON.stringify((pf.plan || {}).params || null);
+  return { readable: readable.every(Boolean), peers: raws.filter((x) => x.p && x.p.ok && typeof x.p.obj === "number" && typeof x.p.gap === "number" && JSON.stringify(x.p.params || null) === key) };
+};
+const boundFloor = (pf, peers) => { const bestB = peers.reduce((a, x) => Math.min(a, x.p.obj * (1 + x.p.gap)), Infinity); return isFinite(bestB) && pf.plan.obj > 0 ? bestB / pf.plan.obj - 1 : null; };
+const gapSupported = (pf, floor) => floor !== null && pf.plan.gap >= floor - 1e-6 && pf.plan.gap <= (typeof pf.plan.gapOwn === "number" ? pf.plan.gapOwn : pf.plan.gap) + 1e-9;
 const hashCheck = (pf) => ({ name: "the plan carries the export hash of this data (§7.7: the guard is content, not a clock)", ok: pf.hash === NOW_HASH, detail: "plan " + pf.hash + " · data " + NOW_HASH });
 { const h = hashCheck(PF); ok(h.name, h.ok, h.detail); }
 
@@ -347,22 +366,10 @@ if (OPT.skipGap) {
      hash, same recorded parameters) proved a bound that supports it. So recompute the tightest bound from the raw solver
      files the plan names, and refuse a gap tighter than that bound allows, or a bound the raw files do not contain. */
   {
-    const src = PF.source || {}, raws = [];
-    const grab = (rel, pick) => { const f = rel ? readJson(here(rel)) : null; if (f && f.hash === PF.hash) pick(f); return !!f; };
-    const readable = [
-      grab(src.out, (f) => f.plan && raws.push({ label: "main plan", p: f.plan })),
-      src.long ? grab(src.long, (f) => f.plan && raws.push({ label: "long solve", p: f.plan })) : true,
-      src.timing ? grab(src.timing, (f) => f.now && raws.push({ label: "wildcard now", p: f.now })) : true,
-      // E-179: the manager's GW19 wildcard plan is the never plan to GW18, so it carries the never solve's proof
-      PF.plan && PF.plan.managerChoice && src.timing ? grab(src.timing, (f) => f.never && raws.push({ label: "wildcard never (the manager's choice)", p: f.never })) : true,
-    ];
-    const key = JSON.stringify((PF.plan || {}).params || null);
-    const peers = raws.filter((x) => x.p && x.p.ok && typeof x.p.obj === "number" && typeof x.p.gap === "number" && JSON.stringify(x.p.params || null) === key);
-    const bestB = peers.reduce((a, x) => Math.min(a, x.p.obj * (1 + x.p.gap)), Infinity);
-    const floorGap = isFinite(bestB) && PF.plan.obj > 0 ? bestB / PF.plan.obj - 1 : null;
+    const R = rawPeers(PF), peers = R.peers, floorGap = boundFloor(PF, peers);
     ok("the plan's gap is no tighter than the tightest bound the raw solves prove (E-128): " + (floorGap === null ? "no bound" : "floor " + floorGap.toFixed(5)),
-      readable.every(Boolean) && floorGap !== null && PF.plan.gap >= floorGap - 1e-6 && PF.plan.gap <= (typeof PF.plan.gapOwn === "number" ? PF.plan.gapOwn : PF.plan.gap) + 1e-9,
-      "plan gap " + PF.plan.gap + " · floor from " + peers.map((x) => x.label).join(", ") + " " + (floorGap === null ? "none" : floorGap.toFixed(5)) + (readable.every(Boolean) ? "" : " · a raw solver file named by the plan is missing or was solved on other data"));
+      R.readable && gapSupported(PF, floorGap),
+      "plan gap " + PF.plan.gap + " · floor from " + peers.map((x) => x.label).join(", ") + " " + (floorGap === null ? "none" : floorGap.toFixed(5)) + (R.readable ? "" : " · a raw solver file named by the plan is missing or was solved on other data"));
   }
   /* E-194: when the manager fixes the first week himself (pipeline/fixed_week.cjs, E-186), the like-for-like "keeping the
      wildcard" plan is the one solved from that same week (timing.never, stitched behind it). The unconstrained no-wildcard
@@ -920,14 +927,34 @@ const earlyAnywhere = (pf) => chipsAnywhere(pf).filter((c) => c.gw < RULES.from 
     ok("mutation: a foreign hash goes red on the content-hash check", !h.ok, h.detail);
   }
   /* 8b. E-128: a gap tighter than any raw bound proves */
+  /* E-247 (16 Dec 2026), restated. The mutant claims a gap of 0.00001 and must go red wherever no raw solve supports that
+     claim. It was asserted on the day's own raw solves outright, which holds only while one of them stopped short of its
+     optimum. On a block the solver proves outright (the four-week GW16–GW19 block of 16 Dec: every raw solve at gap 0.0,
+     floor 0.00000) a claim of 0.00001 IS supported, the mutant cannot bite, and the assertion failed on a correct plan and
+     stopped every refresh at this stage. E-237's rule: a mutation is never asserted against a predicate that cannot fail;
+     E-242's: a check about code takes the day's example where there is one, plants one otherwise, and says which. So:
+     the day's raw solves where their floor is above the claim; otherwise the same solves with their proof loosened to
+     PLANT_GAP, the bound a solve stopped on its clock leaves. Either way the mutant and the true plan go through
+     gapSupported, the function the E-128 check itself runs, and both arms of it are held: too tight and too loose. */
   if (!OPT.skipGap) {
-    const c = clone(PF); c.plan.gap = 0.00001; c.plan.gapOwn = c.plan.gapOwn || 0.05;
-    const src = PF.source || {}, raw = [];
-    [[src.out, (f) => f.plan], [src.long, (f) => f.plan], [src.timing, (f) => f.now]].concat(PF.plan && PF.plan.managerChoice ? [[src.timing, (f) => f.never]] : []).forEach(([rel, pick]) => { const f = rel ? readJson(here(rel)) : null; if (f && f.hash === PF.hash && pick(f)) raw.push(pick(f)); });
-    const key = JSON.stringify((PF.plan || {}).params || null);
-    const bestB = raw.filter((p) => p.ok && typeof p.obj === "number" && typeof p.gap === "number" && JSON.stringify(p.params || null) === key).reduce((a, p) => Math.min(a, p.obj * (1 + p.gap)), Infinity);
-    const floorGap = isFinite(bestB) ? bestB / PF.plan.obj - 1 : null;
-    ok("mutation: a gap of 0.00001 no raw solve supports goes red on the E-128 check", floorGap !== null && c.plan.gap < floorGap - 1e-6, "floor " + (floorGap === null ? "none" : floorGap.toFixed(5)) + " vs claimed " + c.plan.gap);
+    const CLAIM = 0.00001, PLANT_GAP = 0.02;
+    const R = rawPeers(PF), dayFloor = boundFloor(PF, R.peers);
+    const tooTight = clone(PF); tooTight.plan.gap = CLAIM; tooTight.plan.gapOwn = tooTight.plan.gapOwn || 0.05;
+    const bites = dayFloor !== null && CLAIM < dayFloor - 1e-6;
+    // the planted peer does not lean on the day's solves at all: one raw solve of the plan's own objective, stopped PLANT_GAP short of its bound
+    const planted = [{ label: "planted solve", p: { ok: true, obj: PF.plan.obj, gap: PLANT_GAP, params: (PF.plan || {}).params || null } }];
+    const floor = bites ? dayFloor : boundFloor(PF, planted);
+    const honest = clone(PF); honest.plan.gap = floor; honest.plan.gapOwn = Math.max(floor === null ? 0 : floor, typeof PF.plan.gapOwn === "number" ? PF.plan.gapOwn : 0);   // a plan claiming exactly what that floor proves
+    ok("mutation: a gap of 0.00001 no raw solve supports goes red on the E-128 check (" + (bites ? "on the day's own raw solves" : "planted: the day's raw solves prove a floor of " + (dayFloor === null ? "none" : dayFloor.toFixed(5)) + ", which supports that claim, so one solve stopped " + PLANT_GAP + " short of its bound is planted for this check") + ")",
+      floor !== null && CLAIM < floor - 1e-6 && gapSupported(tooTight, floor) === false && gapSupported(honest, floor) === true,
+      "floor " + (floor === null ? "none" : floor.toFixed(5)) + " vs claimed " + CLAIM + " · the mutant passes " + gapSupported(tooTight, floor) + " · a plan claiming the floor itself passes " + gapSupported(honest, floor));
+    /* the other arm: a gap looser than the plan's own solve reached. It is asserted against the true plan's own pass, so where
+       the true plan does not pass the E-128 check today (already red above) it is a named skip, never a second red (E-237). */
+    const tooLoose = clone(PF); tooLoose.plan.gapOwn = typeof PF.plan.gapOwn === "number" ? PF.plan.gapOwn : PF.plan.gap; tooLoose.plan.gap = tooLoose.plan.gapOwn + 0.001;
+    if (dayFloor !== null && gapSupported(PF, dayFloor) === true)
+      ok("mutation: a gap looser than the plan's own solve reached goes red on the E-128 check (the day's own raw solves)",
+        gapSupported(tooLoose, dayFloor) === false, "own gap " + tooLoose.plan.gapOwn + " vs claimed " + tooLoose.plan.gap + " · the true plan passes true");
+    else skip("mutation: a gap looser than the plan's own solve reached goes red on the E-128 check", "the true plan does not pass the E-128 check on the day's raw solves (red above), so there is no passing plan to loosen");
   }
   /* 8c. E-129: a timing scenario stopped on its clock */
   if (!OPT.skipGap && PF.timing && PF.timing.never) {

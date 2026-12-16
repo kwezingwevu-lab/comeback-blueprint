@@ -13,6 +13,13 @@
    - bank: entry.last_deadline_bank · value: entry.last_deadline_value · ft: ft_available · confirmed_gw: current_event.
    Every other field (leagues, draft, ui, ledger, refresh, notes) is kept as it is.
 
+   The week after a Free Hit (E-245, 16 Dec 2026). A Free Hit week's fifteen is for that week only, so picks[current_event]
+   is not the squad he owns: the squad and the bank go back to what they were at the deadline before it. In that state the
+   squad is the fifteen of the week he went back to (the engine's ownedPicks, the same call the app's D3 guard makes), the
+   bank and the value are that week's own from the history, and a transfer made in a Free Hit week never sets a purchase
+   price. confirmed_gw is still current_event: the file is as current as the feed. Until this entry the step wrote the
+   Free Hit fifteen, which after GW15 saved thirteen players he no longer owned.
+
    It never writes silently: the players in and out against the saved fifteen are printed, so the refresh reply can list
    them for the manager. --check writes nothing and exits 1 when the file is behind the feed. */
 "use strict";
@@ -31,9 +38,18 @@ const live = JSON.parse(fs.readFileSync(LIVE, "utf8"));
 const st = JSON.parse(fs.readFileSync(STATE, "utf8"));
 const tx = fs.existsSync(TX) ? JSON.parse(fs.readFileSync(TX, "utf8")) : [];
 
+const E = require(path.join(ROOT, "src", "engine.js"));
 const cur = Number(live.current_event);
-const pk = live.picks && live.picks[String(cur)];
-if (!Number.isInteger(cur) || !pk || !Array.isArray(pk.picks) || pk.picks.length !== 15) fail("no fifteen picks for the current gameweek (GW" + live.current_event + ") in " + LIVE);
+const pub = live.picks && live.picks[String(cur)];
+if (!Number.isInteger(cur) || !pub || !Array.isArray(pub.picks) || pub.picks.length !== 15) fail("no fifteen picks for the current gameweek (GW" + live.current_event + ") in " + LIVE);
+// E-245: the fifteen he owns for the next deadline. In every week but the one after a Free Hit it is picks[current_event].
+const own = E.ownedPicks(live, cur);
+if (!own.ok || own.picks.length !== 15) fail(pub.active_chip === "freehit" ? "GW" + cur + " is a Free Hit week and the fifteen he goes back to is not in " + LIVE + " (picks for the week before it are missing)" : "the fifteen he owns for the next deadline could not be read from " + LIVE + " (GW" + cur + ")");
+const reverted = own.from !== null;
+if (reverted && (own.bank === null || own.value === null)) fail("GW" + cur + " is a Free Hit week and the history carries no bank or value for GW" + own.gw + ", the week he goes back to");
+const pk = { picks: own.picks };
+const fhWeeks = new Set(((live.history || {}).chips || []).filter((c) => c && c.name === "freehit").map((c) => Number(c.event)));
+Object.keys(live.picks || {}).forEach((g) => { if (live.picks[g] && live.picks[g].active_chip === "freehit") fhWeeks.add(Number(g)); });
 const els = new Map((live.elements || []).map((e) => [Number(e.id), e]));
 const ids = pk.picks.slice().sort((a, b) => a.position - b.position).map((p) => Number(p.element));
 const missing = ids.filter((i) => !els.has(i));
@@ -44,7 +60,7 @@ if (!Number.isFinite(Number(ent.last_deadline_bank)) || !Number.isFinite(Number(
 
 // the latest transfer that brought each player in, up to the gameweek in play
 const lastIn = new Map();
-tx.filter((t) => Number(t.event) <= cur).sort((a, b) => String(a.time).localeCompare(String(b.time))).forEach((t) => lastIn.set(Number(t.element_in), Number(t.element_in_cost)));
+tx.filter((t) => Number(t.event) <= cur && !fhWeeks.has(Number(t.event))).sort((a, b) => String(a.time).localeCompare(String(b.time))).forEach((t) => lastIn.set(Number(t.element_in), Number(t.element_in_cost)));
 const purchase = (i) => (lastIn.has(i) ? lastIn.get(i) : Number(els.get(i).now_cost) - Number(els.get(i).cost_change_start));
 
 const squad = ids.map((i) => ({ id: i, purchase: purchase(i) }));
@@ -57,14 +73,14 @@ const next = Object.assign({}, st, {
   exported_at: live.fetched_at || new Date().toISOString().replace(/\.\d+Z$/, "Z"),
   entry: Number(ent.id) || st.entry,
   squad,
-  bank: Number(ent.last_deadline_bank),
+  bank: reverted ? own.bank : Number(ent.last_deadline_bank),
   ft: Number(live.ft_available),
-  value: Number(ent.last_deadline_value) || st.value,
+  value: reverted ? own.value : Number(ent.last_deadline_value) || st.value,
   confirmed_gw: cur
 });
 const behind = JSON.stringify([st.squad, st.bank, st.ft, st.confirmed_gw]) !== JSON.stringify([next.squad, next.bank, next.ft, next.confirmed_gw]);
 
-console.log("state.cjs · GW" + cur + " picks · " + (ins.length ? ins.length + " in (" + ins.map(name).join(", ") + "), " + outs.length + " out (" + outs.map(name).join(", ") + ")" : "the fifteen is unchanged") +
+console.log("state.cjs · " + (reverted ? "GW" + cur + " was a Free Hit week: the fifteen and the bank are GW" + own.gw + "'s, the squad he went back to" : "GW" + cur + " picks") + " · " + (ins.length ? ins.length + " in (" + ins.map(name).join(", ") + "), " + outs.length + " out (" + outs.map(name).join(", ") + ")" : "the fifteen is unchanged") +
   (repriced.length ? " · purchase price corrected for " + repriced.map((s) => name(s.id)).join(", ") : "") +
   " · bank " + (next.bank / 10).toFixed(1) + " · free transfers " + next.ft + " · confirmed through GW" + cur + (st.confirmed_gw !== cur ? " (was GW" + st.confirmed_gw + ")" : ""));
 if (CHECK) process.exit(behind ? 1 : 0);

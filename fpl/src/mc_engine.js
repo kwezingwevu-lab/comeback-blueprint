@@ -208,12 +208,25 @@ function create(DATA, opts) {
   function xiTotal(xi, gw) { return xi.reduce((s, p) => s + ep(p, gw), 0); }
 
   /* ─────────────── squads from the feeds ─────────────── */
+  /* E-245 (16 Dec 2026): a Free Hit week's fifteen is for that week only, so the squad he owns for the next deadline is
+     the latest published week's that is not a Free Hit week, with that week's bank (v110 §4 Classic; plan.cjs E-209 holds
+     the same rule for a planned week). heldWeek() is that week; classicSquad() answers with its fifteen and bank, keeps
+     gw and chip as the latest published week's, and names the week it went back to in heldGw (revertedFrom is the Free
+     Hit week, null in every other state). */
+  function heldWeek() {
+    const gws = DATA.classic.gws; if (!gws.length) return null;
+    let w = gws[gws.length - 1];
+    while (w && w.chip === "freehit") { const g = w.gw - 1; w = gws.find((x) => x.gw === g) || null; }   // the week before, by number: a missing week is never skipped over
+    return w;                                           // null when a Free Hit week has no published week behind it
+  }
   function classicSquad() {
-    const gws = DATA.classic.gws; if (!gws.length) return null; const last = gws[gws.length - 1];
+    const gws = DATA.classic.gws; if (!gws.length) return null; const last = gws[gws.length - 1], held = heldWeek();
+    if (!held) return null;                             // fails closed: never the Free Hit fifteen as the squad he owns
     const scr = (DATA.screen && DATA.screen.sell) || {}, calc = DATA.classic.sell || {};
-    const squad = last.picks.map((k) => { const p = P[k.id]; if (!p) return null; const key = p.n + "|" + p.t, c = calc[k.id];
+    const squad = held.picks.map((k) => { const p = P[k.id]; if (!p) return null; const key = p.n + "|" + p.t, c = calc[k.id];
       return Object.assign({}, p, { sell: c ? c.sell : scr[key] != null ? scr[key] : p.pr, paid: c ? c.paid : null, slot: k.pos, isC: k.c, isV: k.v, mult: k.mult }); }).filter(Boolean);
-    return { gw: last.gw, squad, bank: last.bank, chip: last.chip, ft: DATA.classic.ftNext, ftSure: DATA.classic.ftSure, value: last.value };
+    return { gw: last.gw, squad, bank: held.bank, chip: last.chip, ft: DATA.classic.ftNext, ftSure: DATA.classic.ftSure, value: held.value,
+      heldGw: held.gw, revertedFrom: held === last ? null : last.gw };
   }
   function draftRoster(name) { return (DATA.draft.rosters[name || DATA.draft.me] || []).map((id) => P[id]).filter(Boolean); }
   function freeAgents() { return DATA.players.filter((p) => p.did && !p.do && p.ds === "a" && p.st !== "u"); }
@@ -403,7 +416,7 @@ function create(DATA, opts) {
   /* fixture run: average goals-for and clean-sheet chance across a window, per team */
   function ticker(g0, g1) { return teamNames.map((t) => { const row = []; let sf = 0, sc = 0, n = 0; for (let g = g0; g <= g1; g++) { const F = fx(t, g); row.push(F.map((f) => { const L = lambdas(t, f, g); sf += L.lf; sc += Math.exp(-L.la); n++; return { o: f.o, ha: f.ha, lf: L.lf, cs: Math.exp(-L.la), src: L.src }; })); } return { t, row, att: n ? sf / n : 0, cs: n ? sc / n : 0 }; }); }
 
-  return { CFG, POS, P, byKey, RAT, calib, fx, deadline, lambdas, matchOdds, rateOf, avail, parts, ep, epRange, bestXI, squadValue, xiTotal, classicSquad, draftRoster, freeAgents, lockedFreeAgents, waiverPool, howToGet, waiverOrder, contested, waiverSim, rivalClaimLists, claimsMC, priceRisk, priceStress, legalSwap, candidatePool, devig, fitRates, ODDS,
+  return { CFG, POS, P, byKey, RAT, calib, fx, deadline, lambdas, matchOdds, rateOf, avail, parts, ep, epRange, bestXI, squadValue, xiTotal, heldWeek, classicSquad, draftRoster, freeAgents, lockedFreeAgents, waiverPool, howToGet, waiverOrder, contested, waiverSim, rivalClaimLists, claimsMC, priceRisk, priceStress, legalSwap, candidatePool, devig, fitRates, ODDS,
     classicTransfers, wildcard, draftMoves, bestDistinctMoves, simulate, summarise, h2h, sideFromRoster, titleRace, classicReview, draftReview, ticker, setMarket, clearCache: () => cache.clear(), teamNames,
     setDraftEnd: (g) => { CFG.draftEnd = g; }, CAL, maths: { poisPmf, poisTail, expFloorDiv, quantile, mulberry, clamp } };
 }

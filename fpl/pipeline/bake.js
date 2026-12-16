@@ -71,6 +71,26 @@ function ftLedger(classicGws, nextGw, maxFt) {
   return { ft, ftKnownThrough, ftSure: ftKnownThrough >= nextGw - 1 };
 }
 
+/* The fifteen he owns for the next deadline, and what he paid for each (E-245, 16 Dec 2026).
+   A Free Hit week's fifteen is for that week only: after it the squad and the bank go back to what they were at the
+   deadline before it. So the held week is the latest published week that is not a Free Hit week, and a transfer made
+   in a Free Hit week buys nothing he keeps: it never sets a purchase price. Until 16 Dec 2026 both were read from the
+   latest published week whatever its chip, which after the GW15 Free Hit priced, planned and sold the wrong fifteen.
+   `classicGws` are the published weeks {gw, chip, picks}; `txLog` the entry's transfers {event, time, element_in,
+   element_in_cost}. Exported so qa/bake.cjs proves the rule on the code the bake runs. */
+function heldWeek(classicGws) {
+  if (!classicGws.length) return null;
+  let w = classicGws[classicGws.length - 1];
+  while (w && w.chip === "freehit") { const g = w.gw - 1; w = classicGws.find((x) => x.gw === g) || null; }   // the week before, by number: a week missing from the feeds is never skipped over
+  return w;                                             // null when a Free Hit week has no published week behind it
+}
+function paidPrices(txLog, classicGws) {
+  const fh = new Set(classicGws.filter((g) => g.chip === "freehit").map((g) => g.gw));
+  const paid = {};
+  txLog.slice().sort((a, c) => String(a.time).localeCompare(String(c.time))).forEach((t) => { if (!fh.has(t.event)) paid[t.element_in] = t.element_in_cost; });
+  return paid;
+}
+
 /* splitPhases — the game's phases, less "Overall", split into the months and the rest.
    The months are the one chain of phases that starts at gameweek 1, ends at the last gameweek and leaves no gap and no
    overlap: each starts the gameweek after the one before stops. Where two phases could continue the chain, the shorter
@@ -215,8 +235,10 @@ function bake(opts) {
   /* Selling price = what you paid, plus half of any rise, rounded down to the nearest 0.1; a fall is taken in full.
      What you paid is the start price for anyone in the original fifteen, and the logged cost for anyone bought since. */
   const txLog = (J("transfers.json") || []).slice().sort((a, c) => a.time.localeCompare(c.time));
-  const paid = {}; txLog.forEach((t) => { paid[t.element_in] = t.element_in_cost; });
-  const sell = {}; const lastPk = classicGws.length ? classicGws[classicGws.length - 1].picks : [];
+  const paid = paidPrices(txLog, classicGws);                       // E-245: a Free Hit week's transfers buy nothing he keeps
+  const held = heldWeek(classicGws);                                // E-245: the fifteen he owns, not a Free Hit week's
+  if (classicGws.length && !held) throw new Error("the latest published week is a Free Hit week and the week before it is not in the feeds: the fifteen he owns cannot be read (E-245)");
+  const sell = {}; const lastPk = held ? held.picks : [];
   lastPk.forEach((k) => { const e = elById[k.id]; if (!e) return; const now = e.now_cost, pur = paid[k.id] != null ? paid[k.id] : now - e.cost_change_start;
     sell[k.id] = { now: now / 10, paid: pur / 10, sell: (now > pur ? pur + Math.floor((now - pur) / 2) : now) / 10 }; });
   const transfersLog = txLog.map((t) => ({ gw: t.event, at: t.time, in: t.element_in, out: t.element_out, inCost: t.element_in_cost / 10, outCost: t.element_out_cost / 10 }));
@@ -285,5 +307,5 @@ function main() {
   console.log(r.line);
 }
 
-module.exports = { DEFAULTS, parseArgs, loadIntel, ftLedger, splitPhases, bake };
+module.exports = { DEFAULTS, parseArgs, loadIntel, ftLedger, heldWeek, paidPrices, splitPhases, bake };
 if (require.main === module) main();

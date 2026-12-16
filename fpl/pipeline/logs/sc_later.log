@@ -1,1 +1,1 @@
-later Optimization terminated successfully. (HiGHS Status 7: Optimal) 3.5 s · gap 0.0003049854854916663 · total 316.93 · obj 297.58 · stored objective was 297.42 · folded into /home/user/comeback-blueprint/fpl/data/solver_timing.json
+later Optimization terminated successfully. (HiGHS Status 7: Optimal) 3.9 s · gap 0.0008923007054707872 · total 260.4 · obj 251.04 · stored objective was 251.04 · not better on the same params, the file is unchanged

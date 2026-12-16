@@ -202,7 +202,8 @@ function fixtureXg(liveElements, fixtureById, teamOf, sideByFixture) {
 //   Each later GW adds 1, capped at MAX_FT (5). Transfers made in a GW consume FTs
 //   first (min(event_transfers, held)); anything beyond that was a paid hit and does
 //   not reduce the bank further. On a wildcard / free-hit GW the transfers are free
-//   and the held count carries through untouched. The value returned is what is
+//   and the held count carries through untouched: nothing spent, nothing added
+//   (E-099, E-246). The value returned is what is
 //   available for the event AFTER the last one in history.current (the next deadline).
 //   Kwezi 11 Sep 2026: GW2 1 (0 used) → GW3 2 (0 used) → GW4 3.
 function deriveFt(history) {
@@ -212,7 +213,11 @@ function deriveFt(history) {
   for (const row of rows) {
     if (row.event < 2) continue;
     const chip = chipAt.get(row.event);
-    const free = chip === "wildcard" || chip === "freehit" ? 0 : Math.min(Number(row.event_transfers) || 0, held);
+    // E-246 (16 Dec 2026): a wildcard or free hit week keeps the count exactly as it was. Nothing is spent and no extra
+    // one arrives (E-099's rule; pipeline/bake.js ftLedger and src/engine.js ftAvailable already held it). This copy still
+    // added the week's arrival, so after the GW15 Free Hit the snapshot said 2 where the game gives 1.
+    if (chip === "wildcard" || chip === "freehit") continue;
+    const free = Math.min(Number(row.event_transfers) || 0, held);
     held = Math.min(MAX_FT, held - free + 1);     // roll into the next event
   }
   return held;
@@ -571,4 +576,7 @@ async function main() {
   );
 }
 
-main().catch((e) => { console.error(`fetch_live failed: ${e.message}`); process.exit(1); });
+// E-246 (review of 16 Dec 2026): deriveFt is exported so data/validate_live.cjs runs the code this file runs, and the
+// fetch itself starts only when the file is called directly.
+module.exports = { deriveFt };
+if (require.main === module) main().catch((e) => { console.error(`fetch_live failed: ${e.message}`); process.exit(1); });

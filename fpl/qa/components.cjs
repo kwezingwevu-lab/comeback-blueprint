@@ -271,6 +271,26 @@ const richFrom = function (claimsIn) {
 };
 const MCP_SETTLED_RICH = MCP_SETTLED ? richFrom(MCP_SETTLED.PRE.claims) : null;
 const MCP_SETTLED_RICH_NONEXT = MCP_SETTLED ? richFrom(Object.assign({}, MCP_SETTLED.PRE.claims || {}, { next: null })) : null;
+/* 16 Dec 2026 (E-250, E-242's rule): two settled panels were reached only when the day's assault happened to carry them: the
+   "Nothing to sign for GW…" line (df-assault-nosign: after the run, with no signing left) and a next-run claim the weekly plan
+   drops on arrival (df-nextrun-collapsed). Before a waiver run the block has neither, and the testid coverage check went red on
+   the 16 Dec block on data, not on the app. MCP_SETTLED_NOSIGN is the constructed settled copy with nothing to sign now, the
+   assault marked as run, and its last next-run claim collapsed for another fit free agent of the same position. Built from
+   the block, nothing typed. */
+const MCP_SETTLED_NOSIGN = (function () {
+  try {
+    if (!MCP_SETTLED_RICH) return null;
+    const PRE = JSON.parse(JSON.stringify(MCP_SETTLED_RICH.PRE)), C = PRE.claims, MCr = MCP_SETTLED_RICH.MC, A = PRE.draftAssault;
+    if (!C || !C.next || !Array.isArray(C.next.claims) || !C.next.claims.length || !A || A.ok !== true || !A.best) return null;
+    const q = C.next.claims[C.next.claims.length - 1], posOf = function (id) { const x = MCr.players.filter(function (y) { return y.id === id; })[0]; return x ? x.p : null; };
+    const by = MCr.players.filter(function (x) { return x.ds === "a" && x.st === "a" && x.did && !x.do && x.id !== q.add && x.p === posOf(q.add); })[0];
+    if (!by) return null;
+    C.now = [];
+    A.waiversProcessed = true; A.gw = Number(MCr.gw.next);
+    A.best.collapsed = [{ add: q.add, drop: q.drop, gw: C.next.gw, by: by.id, byHow: "free", instead: null }];
+    return { MC: MCr, PLAN: MCP_SETTLED_RICH.PLAN, PRE: PRE, E: MCP_SETTLED_RICH.E, planted: { add: q.add, drop: q.drop, by: by.id, gw: C.next.gw } };
+  } catch (e) { return null; }
+})();
 /* The fix of 30 Nov 2026: the sign-now rules (E-219) need a settled sheet with lines, and the 30 Nov 19:17Z week has none (364 fit
    free agents, every like-for-like swap checked, none raises GW13). MCP_SETTLED_LINES is the shipped settled block when its sheet
    has lines; otherwise the pre-run block above (the run taken back out of the league's log) marked processed, as if the run had
@@ -959,6 +979,8 @@ const FIX = {
       .concat(MCP_SOLIO ? [{ ctx: CTX, ui: uiFor("draft", true), on: ON, state: baseState, onLeague: noop, mc: MCP_SOLIO }] : [])
       // and the copy built from a sheet with no next run (the GW20 week), after the deadline
       .concat(MCP_SETTLED_RICH_NONEXT && CTX_AFTER_DL ? [{ ctx: CTX_AFTER_DL, ui: uiFor("draft", true), on: ON, state: baseState, onLeague: noop, mc: MCP_SETTLED_RICH_NONEXT }] : [])
+      // E-250: after the run with nothing to sign, and a next-run claim the weekly plan drops on arrival (df-assault-nosign, df-nextrun-collapsed)
+      .concat(MCP_SETTLED_NOSIGN ? [{ ctx: CTX, ui: uiFor("draft", true), on: ON, state: baseState, onLeague: noop, mc: MCP_SETTLED_NOSIGN }] : [])
       // the fix of 30 Nov 2026: a settled sheet with sign-now lines (df-sign-week, df-sign-hz) whatever the week holds
       .concat(MCP_SETTLED_LINES && MCP_SETTLED_LINES !== MCP_SETTLED ? [{ ctx: CTX, ui: uiFor("draft", true), on: ON, state: baseState, onLeague: noop, mc: MCP_SETTLED_LINES }] : [])
       // E-219: a sign-now line that costs points later, so df-costs-later renders in a week that has none
@@ -2111,7 +2133,7 @@ console.log("--- v110 D3 · the Draft tab ---");
       .replace(/\s+/g, " ").trim();
   };
   const MARKS = ["sec-df-assault", "df-assault", "df-assault-none", "df-assault-stale", "df-assault-tonight", "df-assault-fifteen", "df-assault-values", "rev-df-assault-weekly", "df-assault-weekly",
-    "rev-df-assault-h2h", "df-assault-h2h", "rev-df-assault-trades", "df-assault-trades", "sec-df-claims", "df-claims", "df-horizon", "df-phase", "df-claims-note", "df-sheet", "df-strip", "df-stress", "rev-df-orderings", "df-orderings-list", "df-signnow", "df-nextrun", "df-held", "df-signnow-closed",
+    "rev-df-assault-h2h", "df-assault-h2h", "rev-df-assault-trades", "df-assault-trades", "sec-df-claims", "df-claims", "df-horizon", "df-phase", "df-claims-note", "df-sheet", "df-strip", "rev-df-how", "df-how-body", "df-claims-why", "df-stress", "rev-df-orderings", "df-orderings-list", "df-signnow", "df-nextrun", "df-held", "df-signnow-closed",
     "rev-df-rivals", "df-rivals-list", "sec-df-solved", "df-solved", "df-solved-note", "sec-df-waivers", "sec-df-pool", "df-pool-horizon", "rev-df-pool-app", "df-pool-app",
     "sec-df-trades", "df-trades", "df-trades-note", "sec-df-h2h"];
   const raw = function (html, id) {
@@ -2152,7 +2174,7 @@ console.log("--- v110 D3 · the Draft tab ---");
        df-assault and is the only one open; when the build carries the assault it names tonight's step (the claims sheet's own
        first instruction); df-claims comes straight after it, closed; opened, df-claims still draws the whole sheet; and the
        app's own search stays closed, after it, titled as a quick check. */
-    const need = ["df-claims", "df-horizon", "df-phase", "df-sheet", "df-strip", "df-stress", "rev-df-orderings", "rev-df-rivals"];
+    const need = ["df-claims", "df-horizon", "df-phase", "df-sheet", "df-strip", "rev-df-how", "rev-df-orderings", "rev-df-rivals"];
     const rC = tryRender("TabDraft", props({ ui: uiOpen({ "df-claims": true }) })), hC = rC.ok ? rC.html : "";
     const aAt = h0.indexOf('data-testid="sec-df-assault"'), cAt = h0.indexOf('data-testid="sec-df-claims"'), wAt = h0.indexOf('data-testid="sec-df-waivers"');
     const title = wAt >= 0 ? plain(h0.slice(h0.lastIndexOf("<", wAt), h0.indexOf("</button>", wAt))) : "";
@@ -2163,7 +2185,8 @@ console.log("--- v110 D3 · the Draft tab ---");
         /data-testid="sec-df-claims" aria-expanded="false"/.test(h0) && secsBetween === 0 && tonightOk &&
         /data-testid="sec-df-waivers" aria-expanded="false"/.test(h0) && /data-testid="sec-df-solved" aria-expanded="false"/.test(h0) && /data-testid="sec-df-trades" aria-expanded="false"/.test(h0) &&
         wAt > cAt && title === "Quick check: the app's own claim search" && rC.ok && need.every(function (id) { return has(hC, id); }) &&
-        /data-testid="rev-df-orderings" aria-expanded="false"/.test(hC) && /data-testid="rev-df-rivals" aria-expanded="false"/.test(hC) && !has(hC, "df-orderings-list"),
+        /data-testid="rev-df-orderings" aria-expanded="false"/.test(hC) && /data-testid="rev-df-rivals" aria-expanded="false"/.test(hC) && !has(hC, "df-orderings-list") &&
+        /data-testid="rev-df-how" aria-expanded="false"/.test(hC) && !has(hC, "df-how-body") && !has(hC, "df-stress"),
       "PRIMARY.draft " + APP_PRIMARY.draft + "; sections between assault and claims " + secsBetween + "; tonight " + tonightOk + "; df-waivers title «" + title + "»; " + need.map(function (id) { return id + (has(hC, id) ? " yes" : " no"); }).join(", "));
   }
 
@@ -2280,7 +2303,8 @@ console.log("--- v110 D3 · the Draft tab ---");
     const miss = wantOf(C).filter(function (s) { return st.indexOf(s) < 0; });
     assert("D3-the-strip-reads-roster-today-expected-after-claims-worst-case-and-the-ceiling-from-the-sheet", miss.length === 0, (miss.length ? "missing «" + miss.join("» «") + "» · " : "") + "«" + st + "»");
     if (WFs) assert("E-225-mutation-a-strip-read-off-another-expected-value-is-caught", wantOf(Object.assign({}, C, { meanValue: C.meanValue + 3 })).some(function (s) { return st.indexOf(s) < 0; }), "");
-    const ss = part(h1, "df-stress");
+    const rHow = tryRender("TabDraft", props({ ui: uiOpen({}, { "df-how": true }) })), hHow = rHow.ok ? rHow.html : "";
+    const ss = part(hHow, "df-stress");
     const nL = C.sheet.filter(function (q) { return worstOf(q.add) === "lands"; }).length, nT = C.sheet.filter(function (q) { return worstOf(q.add) === "taken first"; }).length;
     const nR = C.sheet.length - nL - nT;
     const NAMES = { firsts: "all first choices, then backups", paired: "each backup under its first choice" };
@@ -2294,6 +2318,42 @@ console.log("--- v110 D3 · the Draft tab ---");
     } else
     if (ss.indexOf(kept) < 0 || ss.indexOf(f1(C.valueStress)) < 0 || ss.indexOf(other) < 0 || ss.indexOf(f1(C.altValue)) < 0) bad.push("the kept ordering " + kept + " " + f1(C.valueStress) + " against " + f1(C.altValue));
     assert("D3-the-stress-note-counts-lands-taken-first-and-not-reached-and-names-the-ordering-it-keeps", bad.length === 0, (bad.length ? bad.join("; ") + " · " : "") + "«" + ss + "»");
+    /* E-250 (16 Dec 2026): the nine-claim sheet took the opened claims panel to 553 words. The instruction and the table stay
+       in view; how the list is built and the stress paragraph sit behind one reveal. Rules, each from the view and the render:
+       closed, the panel says "Lodge them in exactly this order." before the table and prints neither the reasoning nor the
+       stress note; opened, it prints both, the reasoning naming the week it ranks by (a week-first list) or how a gain is
+       counted (any other); and every word the closed panel lost is in the opened one. */
+    const howRules = function (closed, opened, wf, gw) {
+      const bAt = opened.indexOf('data-testid="df-how-body"'), bEnd = opened.indexOf('data-testid="rev-df-orderings"');
+      const out = [], cT = plain(closed), oT = bAt >= 0 && bEnd > bAt ? plain(opened.slice(bAt - 5, bEnd)) : "", sAt = closed.indexOf('data-testid="df-sheet"');
+      const lodge = "Lodge them in exactly this order.";
+      if (cT.indexOf(lodge) < 0 || sAt < 0 || plain(closed.slice(0, sAt)).indexOf(lodge) < 0) out.push("the instruction is not in view above the table");
+      if (has(closed, "df-how-body") || has(closed, "df-stress") || has(closed, "df-claims-why")) out.push("the closed panel draws the reveal's body");
+      if (/Stress test, the league's own processing/.test(cT) || /only break ties|less the drop's/.test(cT)) out.push("the closed panel prints the reasoning or the stress paragraph");
+      if (!has(opened, "df-how-body") || !has(opened, "df-stress") || !has(opened, "df-claims-why")) out.push("the opened reveal lacks a part");
+      if (oT.indexOf("Stress test, the league's own processing") < 0) out.push("the opened reveal does not print the stress paragraph");
+      if (wf ? oT.indexOf("First choices raise GW" + gw + "'s best eleven most") < 0 || oT.indexOf("A backup is added only if it raises the expected GW" + gw + " points") < 0
+        : oT.indexOf("Gain: the player's Draft points to") < 0) out.push("the opened reveal does not say how the list is built");
+      return out;
+    };
+    const secOf = function (html) { const a = html.indexOf('data-testid="sec-df-claims"'), b = html.indexOf('data-testid="sec-', a + 10); return a >= 0 ? html.slice(a - 8, b > a ? b : html.length) : ""; };
+    const closedHtml = secOf(h1), wfNow = C.rule === "week-first";
+    const hr = howRules(closedHtml, hHow, wfNow, C.gw);
+    assert("E-250-the-claims-panel-keeps-the-instruction-in-view-and-the-reasoning-and-stress-note-one-tap-away", rHow.ok && hr.length === 0,
+      (hr.length ? hr.join("; ") + " · " : "") + wordsOf(closedHtml) + " words closed, " + wordsOf(secOf(hHow)) + " opened");
+    // the other rule's wording, planted: a sheet that is not week-first says how a gain is counted
+    {
+      const PRo = JSON.parse(JSON.stringify(PR)); PRo.claims.rule = wfNow ? "horizon" : "week-first";
+      if (!wfNow) { PRo.claims.weekExpected = PRo.claims.weekNow = PRo.claims.weekIfAll = 40; PRo.claims.sheet.forEach(function (q) { q.gainWeek = 0.1; }); }
+      const mo = { MC: MB, PLAN: SP, PRE: PRo, E: EN };
+      const rc = tryRender("TabDraft", props({ mc: mo })), ro = tryRender("TabDraft", props({ mc: mo, ui: uiOpen({}, { "df-how": true }) }));
+      const pr = rc.ok && ro.ok ? howRules(secOf(rc.html), ro.html, !wfNow, C.gw) : ["threw"];
+      assert("E-250-planted-the-other-ranking-rule-keeps-the-same-split", pr.length === 0, pr.join("; ") + " (planted rule " + PRo.claims.rule + ")");
+    }
+    // mutations: the opened render read as the closed one; the closed one read as opened; the other rule's wording expected
+    assert("E-250-mutation-the-opened-panel-read-as-closed-is-caught", howRules(secOf(hHow), hHow, wfNow, C.gw).length > 0, howRules(secOf(hHow), hHow, wfNow, C.gw).slice(0, 2).join("; "));
+    assert("E-250-mutation-the-closed-panel-read-as-opened-is-caught", howRules(closedHtml, h1, wfNow, C.gw).length > 0, howRules(closedHtml, h1, wfNow, C.gw).slice(0, 2).join("; "));
+    assert("E-250-mutation-the-other-rule's-wording-is-caught", howRules(closedHtml, hHow, !wfNow, C.gw).length > 0, howRules(closedHtml, hHow, !wfNow, C.gw).slice(0, 1).join("; "));
   }
 
   // behind reveals: the four orderings, and each rival's modelled wants with the league's activity, team names only
@@ -2474,7 +2534,7 @@ console.log("--- v110 D3 · the Draft tab ---");
       if ((C.heldBack || []).length && nrT.indexOf("Held back") >= 0) bad.push("the held-back note sits under «Cannot be signed this week»");
       if (/backup|first choice/i.test(snT + " " + nrT)) bad.push("a line says backup or first choice");
       if (/Classic/.test(snT + " " + nrT)) bad.push("a Classic word in the Draft sheet");
-      if (has(html, "df-sheet") || has(html, "df-stress") || has(html, "rev-df-orderings")) bad.push("the claims sheet's own panels are drawn as well");
+      if (has(html, "df-sheet") || has(html, "df-stress") || has(html, "rev-df-how") || has(html, "rev-df-orderings")) bad.push("the claims sheet's own panels are drawn as well");
       return bad;
     };
     const bad = rS.ok ? twoPartRules(sn, nr, rS.html, CS) : ["threw " + (rS.err && rS.err.message)];
@@ -3287,9 +3347,19 @@ console.log("--- v110 D1 · Today: the landing card and the Command tab ---");
     if (prev) want.push("Classic overall rank, GW" + prev.gw + " to the GW" + g.gw + " close " + grpS(prev.rank) + " to " + grpS(g.rank) + (g.rank === prev.rank ? ", unchanged" : ", " + (g.rank < prev.rank ? "up " : "down ") + grpS(Math.abs(prev.rank - g.rank))));
     const cap = g.picks.filter(function (k) { return k.c; })[0];
     if (cap) want.push("Classic captain " + nmE(cap.id) + ", " + ((cap.pts || 0) * cap.mult) + " points");
-    (MB.classic.transfersLog || []).filter(function (t) { return t.gw === g.gw; }).forEach(function (t) {
-      want.push("Classic transfer, GW" + t.gw + " " + nmE(t.in) + " in for " + nmE(t.out) + ": " + since(t.in, t.gw) + " against " + since(t.out, t.gw) + " since GW" + t.gw);
-    });
+    /* E-245 (16 Dec 2026), restated. A Free Hit week's moves are that week's only: each is named a Classic Free Hit swap and
+       scored in that week alone. A transfer he keeps is scored from its week to the last finished one. The check used to
+       expect the second wording in every week, which the week after the GW15 Free Hit is wrong. Both wordings are held
+       below on this block and on a planted copy of it in the other state, so neither depends on the season's week. */
+    const wk = function (id, gw) { const h = EN.P[id] && EN.P[id].h ? EN.P[id].h[gw] : null; return h ? h[1] : 0; };
+    const rowsFor = function (gw, chip, log) {
+      return log.filter(function (t) { return t.gw === gw; }).map(function (t) {
+        return chip === "freehit"
+          ? "Classic Free Hit swap, GW" + t.gw + " only " + nmE(t.in) + " for " + nmE(t.out) + ": " + wk(t.in, t.gw) + " against " + wk(t.out, t.gw) + " in GW" + t.gw
+          : "Classic transfer, GW" + t.gw + " " + nmE(t.in) + " in for " + nmE(t.out) + ": " + since(t.in, t.gw) + " against " + since(t.out, t.gw) + " since GW" + t.gw;
+      });
+    };
+    rowsFor(g.gw, g.chip, MB.classic.transfersLog || []).forEach(function (x) { want.push(x); });
     const me = MB.draft.me;
     const m = MB.draft.matches.filter(function (x) { return x.fin && x.gw <= lastDone && (x.a === me || x.b === me); }).sort(function (a, b) { return b.gw - a.gw; })[0];
     const wantD = [];
@@ -3307,6 +3377,31 @@ console.log("--- v110 D1 · Today: the landing card and the Command tab ---");
     assert("D1-cmd-last-reads-each-game's-last-gameweek-from-the-baked-block-and-moves-with-it",
       r.ok && miss.length === 0 && !/Draft/.test(lc) && !/Classic/.test(ld) && lc2.indexOf("Classic GW" + g.gw + " " + (g.pts + 5) + " against an average of " + (g.avg + 1)) >= 0,
       (miss.length ? "missing «" + miss.join("» «") + "» · " : "") + "«" + lc.slice(0, 160) + "» «" + ld.slice(0, 160) + "»");
+    /* planted: the same last gameweek read as a Free Hit week and as an ordinary one, with at least one move in its log
+       (the block's own where it has one, else one planted from the week's picks). Each state prints its own wording and
+       none of the other's. */
+    {
+      const flip = function (chip) {
+        const M3 = JSON.parse(JSON.stringify(MB)), g3 = M3.classic.gws.filter(function (x) { return x.gw === g.gw; })[0];
+        g3.chip = chip;
+        if (!Array.isArray(M3.classic.transfersLog)) M3.classic.transfersLog = [];
+        let planted = false;
+        if (!M3.classic.transfersLog.some(function (t) { return t.gw === g.gw; })) {
+          const held = g3.picks.map(function (k) { return k.id; });
+          const out = Object.keys(EN.P).map(Number).filter(function (id) { return held.indexOf(id) < 0 && EN.P[id].p === EN.P[held[0]].p; })[0];
+          M3.classic.transfersLog.push({ gw: g.gw, in: held[0], out: out }); planted = true;
+        }
+        const r3 = tryRender("TabCommand", cmd({ ui: openCmd(["cmd-last"]), mc: mcWith({ MC: M3 }) }));
+        return { html: r3.ok ? part(r3.html, "cmd-last-classic") : "", rows: rowsFor(g.gw, chip, M3.classic.transfersLog), log: M3.classic.transfersLog, planted: planted };
+      };
+      const fh = flip("freehit"), plain = flip(null);
+      const has = function (h, rows) { return rows.length > 0 && rows.every(function (x) { return h.indexOf(x) >= 0; }); };
+      assert("D1-cmd-last-names-a-Free-Hit-week's-moves-Classic-Free-Hit-swaps-scored-in-that-week-alone-and-an-ordinary-week's-Classic-transfers-scored-since-(E-245,-planted-in-both-states)",
+        has(fh.html, fh.rows) && fh.html.indexOf("Classic transfer, GW") < 0 && has(plain.html, plain.rows) && plain.html.indexOf("Free Hit swap") < 0,
+        "Free Hit week: " + fh.rows.length + " rows" + (fh.planted ? " (one planted)" : "") + " · ordinary week: " + plain.rows.length + " rows · «" + fh.html.slice(0, 120) + "»");
+      // mutation: the old reading, every week's moves named transfers, is caught on the Free Hit state
+      assert("D1-mutation-a-Free-Hit-week's-moves-expected-as-kept-transfers-is-caught", rowsFor(g.gw, null, fh.log).length > 0 && !has(fh.html, rowsFor(g.gw, null, fh.log)), rowsFor(g.gw, null, fh.log).length + " rows in the old wording, none printed");
+    }
   }
 
   // (8) cmd-next: the dated checklist in SAST, in due order, each item labelled with its game, ticks read from state.done
@@ -4831,7 +4926,14 @@ console.log("--- 4D · the pitch view, the season runway and the certainty range
   entries.forEach(function (x) { const h = lineHtml(x.e), b = sbRule(h, x.e); if (/\(a coin flip\)/.test(plainOf(h))) sbCoin++; else sbCall++; if (x.e.favours === "b") sbB++; if (b.length) sbBad.push(x.id + ": " + b.join(", ")); });
   assert("SB1-every-rendered-certainty-line-carries-a-bar-whose-p10-p90-mean-and-zero-match-its-entry-within-half-a-pixel-on-its-own-scale-and-whose-favoured-side-matches-favours",
     entries.length >= 9 && sbBad.length === 0 && sbCoin > 0 && sbCall > 0 && sbB > 0, sbBad.slice(0, 3).join(" | ") + " · " + entries.length + " entries (" + sbCoin + " coin flips, " + sbCall + " calls, " + sbB + " favouring the second option)");
-  const swapped = entries.every(function (x) { return sbRule(lineHtml(x.e), Object.assign({}, x.e, { p10: x.e.p90, p90: x.e.p10 })).length > 0; });
+  /* Restated 16 Dec 2026 (E-250, E-237's rule: a mutation is never asserted where it cannot bite). Swapping p10 and p90 changes
+     nothing on an entry whose range has no width, and the 16 Dec block carried one (Wildcard 1 GW19 against the plan of record,
+     which that week was the same plan: E-251 now keeps such a path out of the entries). The swap is held on every entry with a
+     range, there must be some, and a planted entry with no width shows the swap is silent there and nowhere else. */
+  const ranged = entries.filter(function (x) { return x.e.p10 !== x.e.p90; });
+  const swapped = ranged.length >= 9 && ranged.every(function (x) { return sbRule(lineHtml(x.e), Object.assign({}, x.e, { p10: x.e.p90, p90: x.e.p10 })).length > 0; });
+  { const flat = Object.assign({}, entries[0].e, { p10: 0, p50: 0, p90: 0, mean: 0, p: 0.5, word: "a coin flip" });
+    console.log("# SB1: " + ranged.length + " of " + entries.length + " entries have a range; on a planted entry with none the swap changes " + (JSON.stringify(Object.assign({}, flat, { p10: flat.p90, p90: flat.p10 })) === JSON.stringify(flat) ? "nothing, as it must" : "something")); }
   const inverted = entries.every(function (x) { return sbRule(lineHtml(x.e), Object.assign({}, x.e, { favours: x.e.favours === "a" ? "b" : "a" })).length > 0; });
   const meanOff = entries.filter(function (x) { return Math.abs(x.e.mean) > 0.5; }).every(function (x) { return sbRule(lineHtml(x.e), Object.assign({}, x.e, { mean: -x.e.mean })).length > 0; });
   assert("SB1-mutation-p10-and-p90-swapped-favours-inverted-and-the-mean-mirrored-are-each-caught-on-every-entry", swapped && inverted && meanOff, "swapped " + swapped + ", inverted " + inverted + ", mean mirrored " + meanOff);
@@ -5110,9 +5212,35 @@ console.log("junk renders " + junkCalls + " · produced markup " + junkRendered 
     // when opened; without it, the line shows on first paint as before
     const wcOn = F("wcNowView")(MCP, CTX).ok === true;
     const rpO = wcOn ? tryRender("TabPlan", Object.assign({}, FIX.TabPlan.props, { mc: MCP, ui: { mode: "full", tab: "plan", open: {}, reveals: { "pl-season-held": true } } })) : rp;
+    /* Restated 16 Dec 2026 (E-251, E-193): the line said "both holding the Free Hit" on every block, and this check required
+       those words, so it could only pass while the chip was unplayed. The rule now: the season block prints the view's own
+       line; while the Free Hit is in hand (PRE.season.fhHeld is not false) that line says both paths hold it; once it is
+       played the block names no held Free Hit at all. Both states are run, the one the block is not in on a planted copy. */
+    const decS = function (h) { return String(h).replace(/&#x27;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&"); };
+    const seasonShown = function (mc, held) {
+      const svx = F("seasonView")(mc), wc = F("wcNowView")(mc, CTX).ok === true;
+      const r1 = tryRender("TabPlan", Object.assign({}, FIX.TabPlan.props, { mc: mc, ui: { mode: "full", tab: "plan", open: {}, reveals: {} } }));
+      const rO2 = wc ? tryRender("TabPlan", Object.assign({}, FIX.TabPlan.props, { mc: mc, ui: { mode: "full", tab: "plan", open: {}, reveals: { "pl-season-held": true } } })) : r1;
+      if (!svx.ok || !r1.ok || !rO2.ok) return ["the view or a render failed"];
+      const a = rO2.html.indexOf('data-testid="plan-season"'), b = rO2.html.indexOf('data-testid="plan-horizons"', a);
+      const blk = a >= 0 ? visibleText(decS(rO2.html.slice(a - 5, b > a ? b : rO2.html.length))) : "", out = [];
+      if (a < 0) out.push("no season block");
+      if (!/Full season, to GW38/.test(blk) || blk.indexOf(svx.line) < 0) out.push("the block does not print the view's line");
+      if (held ? !/both holding the Free Hit/.test(blk) : /holding the Free Hit|Free Hit held/i.test(blk)) out.push(held ? "the line does not say both paths hold the Free Hit" : "the block names a held Free Hit");
+      if (wc && (r1.html.indexOf('data-testid="rev-pl-season-held"') < 0 || visibleText(decS(r1.html)).indexOf(svx.line) >= 0)) out.push("under the Wildcard 1 now panel the line is not behind its reveal");
+      return out;
+    };
+    const heldNow = S.fhHeld !== false, ssNow = seasonShown(MCP, heldNow);
     assert("first-sight-season-shows-on-the-Plan-tab-on-first-paint-or-behind-its-reveal-under-the-Wildcard-1-now-panel",
-      sv.ok && rp.ok && rpO.ok && rpO.html.indexOf('data-testid="plan-season"') >= 0 && /Full season, to GW38/.test(visibleText(rpO.html)) && /both holding the Free Hit/.test(visibleText(rpO.html)) &&
-        (!wcOn || (rp.html.indexOf('data-testid="rev-pl-season-held"') >= 0 && !/both holding the Free Hit/.test(visibleText(rp.html)))), rp.ok ? "" : String(rp.err));
+      sv.ok && rp.ok && rpO.ok && ssNow.length === 0, ssNow.join("; ") + " (Free Hit in hand on this block: " + heldNow + ")");
+    {
+      // the other state, planted on a copy of the block: held where it is played (the paths told apart again), played where it is held
+      const PRx = clone(MCP.PRE); PRx.season.fhHeld = !heldNow; PRx.season.same = heldNow ? { latest: "plan" } : {};
+      const mx = { MC: MCP.MC, PLAN: MCP.PLAN, PRE: PRx, E: MCP.E }, ssX = seasonShown(mx, !heldNow);
+      assert("E-251-planted-the-season-line-in-the-other-Free-Hit-state", ssX.length === 0, ssX.join("; ") + " (planted: in hand " + !heldNow + ")");
+      assert("E-251-mutation-each-state's-line-read-as-the-other-is-caught", seasonShown(MCP, !heldNow).length > 0 && seasonShown(mx, heldNow).length > 0,
+        "today's as the other: " + seasonShown(MCP, !heldNow).slice(0, 1).join("") + " · planted as today's: " + seasonShown(mx, heldNow).slice(0, 1).join(""));
+    }
     // the mutation the review asked for: a season block whose like-for-like delta is the free-hit-inclusive one must fail
     const Sm2 = clone(S); Sm2.delta.wc_timing = clone(Sm2.delta.plan_vs_solver);
     assert("first-sight-season-mutation-the-free-hit-inside-the-wildcard-delta-is-caught", Math.abs(S.delta.plan_vs_solver.season - S.delta.wc_timing.season) < 0.02 || !seasonRule(Sm2, MCP.PLAN), "");
@@ -6248,6 +6376,17 @@ console.log("--- E-229 · calibrated chances lead; drawn figures are named ---")
   const f2s = function (x) { return (Math.round(x * 100) / 100).toFixed(2); };
   const plan = function (mc, open, reveals) { return tryRender("TabPlan", Object.assign({}, FIX.TabPlan.props, { mc: mc, ui: { mode: "full", tab: "plan", open: open || {}, reveals: reveals || {} } })); };
   const draft = function (mc, open, reveals) { return tryRender("TabDraft", Object.assign({}, FIX.TabDraft.props, { mc: mc, ui: { mode: "full", tab: "draft", open: open || {}, reveals: reveals || {} } })); };
+  /* E-249 (16 Dec 2026): no plan in, no plan out. The function used to hand back whatever it was given, so a bare NaN came
+     back as NaN and the fuzz suite's P05 went red the day two new functions re-dealt its junk. Held here in every state,
+     with the rule as one function run on the shipped code and on the old body. */
+  {
+    const spa = F("solioPlanArmbands"), notPlans = [null, undefined, NaN, 7, "plan", [], [NaN], true];
+    const rule = function (fn) { return notPlans.every(function (v) { return fn(v, MCP.PRE) === null; }) && fn(MCB.PLAN, null) === MCB.PLAN && fn(MCB.PLAN, { solio: { ok: false } }) === MCB.PLAN; };
+    const old = function (PLAN) { return PLAN; };   // the old first guard: anything that is not a plan came straight back
+    assert("SOL0b-solioPlanArmbands-answers-null-for-anything-that-is-not-a-plan-and-hands-a-real-plan-back-untouched-when-the-second-view-is-not-usable-(E-249)",
+      rule(spa), notPlans.map(function (v) { return String(v) + "→" + String(spa(v, MCP.PRE)); }).join(" · "));
+    assert("SOL0b-mutation-the-old-body-that-hands-back-what-it-was-given-is-caught", rule(old) === false, "old body passes: " + rule(old));
+  }
   if (!assert("SOL0-the-planted-second-view-fixture-builds", !!MCP_SOLIO && SOLIO_FIX && SOLIO_FIX.LP, SOLIO_FIX && SOLIO_FIX.err)) { /* the rest needs it */ }
   else {
     const nm = SOLIO_FIX.nm, LP = SOLIO_FIX.LP, LF = SOLIO_FIX.LF, S = SOLIO_FIX.S;
@@ -6376,9 +6515,23 @@ console.log("--- E-229 · calibrated chances lead; drawn figures are named ---")
     assert("SOL10-the-Draft-limits-carry-no-Classic-line-(armband-month-and-season-solver-plan-vice)-and-the-Classic-limits-keep-theirs", sol10(vc, vd), vd.limits.join(" | ").slice(0, 240));
     assert("SOL10-mutation-the-Classic-limits-in-the-Draft-panel-are-caught", !sol10(vc, Object.assign({}, vd, { limits: vc.limits })) && !sol10(vc, (mutV([['draft ? "Our own figures stay as they are;', 'false ? "Our own figures stay as they are;']]))(MCP_SOLIO, "draft")), "");
     const wkN = SOLIO_FIX.TB.taken.classic;
-    const sol11 = function (c) { return wkN > 0 && new RegExp("This week: " + wkN + " taken, logged at the deadline").test(c.tbCount) && /Tie-breaks logged at past deadlines: none yet\./.test(c.tbCount) && !/taken so far: none/.test(c.tbCount); };
-    assert("SOL11-a-build-that-takes-tie-breaks-says-this-week's-apart-from-the-record's-none-yet", sol11(vc), vc.tbCount);
-    assert("SOL11-mutation-this-week's-count-dropped-is-caught", !sol11((mutV([["const wk = TB.usable && isO(TB.taken)", "const wk = false && isO(TB.taken)"]]))(MCP_SOLIO, "classic")), "");
+    /* Restated 16 Dec 2026 (E-242's rule). The rule is that this week's tie-breaks are counted apart from the record's. The
+       check also demanded the record's part read "none yet", which was true only until the first logged week was scored
+       (GW15, on the 16 Dec refresh: "1 taken; when each week finished, 1 went Solio Analytics' way..."). The record's part
+       is now held for what the record holds, on the block's own record and on two planted ones (empty, and three taken). */
+    const recOf = function (mc) { const R = mc.PRE.solio.record, T = R && R.tbTotals && R.tbTotals.classic; return T && isFinite(T.taken) ? T : { taken: 0, solio: 0, ours: 0, level: 0 }; };
+    const sol11 = function (c, T) {
+      const week = wkN > 0 && new RegExp("This week: " + wkN + " taken, logged at the deadline").test(c.tbCount) && !/taken so far: none/.test(c.tbCount);
+      const rec = T.taken > 0
+        ? c.tbCount.indexOf("Classic: " + T.taken + " taken; when each week finished, " + (T.solio || 0) + " went Solio Analytics' way, " + (T.ours || 0) + " ours and " + (T.level || 0) + " were level") === 0 && !/none yet/.test(c.tbCount)
+        : c.tbCount.indexOf("Classic: Tie-breaks logged at past deadlines: none yet.") === 0 && !/when each week finished/.test(c.tbCount);
+      return week && rec; };
+    const mcEmpty = recMc([], {}), mcThree = recMc(S.record.weeks || [], { classic: { taken: 3, solio: 1, ours: 1, level: 1 } });
+    const vE = V(mcEmpty, "classic"), v3 = V(mcThree, "classic");
+    assert("SOL11-a-build-that-takes-tie-breaks-says-this-week's-apart-from-the-record's-whatever-the-record-holds-(the-block's,-an-empty-one-and-three-taken)",
+      sol11(vc, recOf(MCP_SOLIO)) && sol11(vE, recOf(mcEmpty)) && sol11(v3, recOf(mcThree)), "block: " + vc.tbCount + " · empty: " + vE.tbCount.slice(0, 80) + " · three: " + v3.tbCount.slice(0, 80));
+    assert("SOL11-mutation-this-week's-count-dropped-is-caught", !sol11((mutV([["const wk = TB.usable && isO(TB.taken)", "const wk = false && isO(TB.taken)"]]))(MCP_SOLIO, "classic"), recOf(MCP_SOLIO)), "");
+    assert("SOL11-mutation-an-empty-record-read-as-three-taken-and-three-taken-read-as-none-yet-are-each-caught", !sol11(vE, recOf(mcThree)) && !sol11(v3, recOf(mcEmpty)), "");
     const recV = V(recMc([{ gw: 14, scored: false, hoursBefore: 0.05 }, { gw: 15, scored: false, hoursBefore: 169.32 }, { gw: 16, scored: false, hoursBefore: 7.4 }]), "classic");
     const notLevel = SOLIO_FIX.LP.decisions.concat(SOLIO_FIX.LF.decisions).filter(function (d) { return d.outcome === "not-level"; })[0] || SOLIO_FIX.notLevel;
     const nlText = notLevel ? F("solioDecText")(notLevel, { nm: nm, level: 1, minGap: 0.2, cutoff: 4.36, gw: g0 }) : "Not level with " ;
@@ -6448,15 +6601,29 @@ console.log("--- E-229 · calibrated chances lead; drawn figures are named ---")
     // a missing field (the app before E-239) reads as the old fixed string it printed, so the rule judges what was on screen
     const or = function (v, old) { return typeof v === "string" ? v : old; };
     return { wv: wv, sv: sv, dv: dv, texts: [wv.ok ? or(wv.chipsTail, " Both with the Free Hit and Bench Boost.") : "", wv.ok ? or(wv.pairNote, "Both columns play the Free Hit and the Bench Boost in their best December pair, searched as a pair; ") : "", pr ? pr.label : "",
-      sv.ok ? or(sv.fhLead, "Your plan adds the Free Hit (the Bench Boost moves with it)") : "", dv.ok ? or(dv.lever, "The levers that are yours: the captain each week (a shared captain protects, a different one swings), owning the players few rivals own, and playing the Free Hit and Bench Boost in the weeks the plan names.") : "", CC.planSeasonLead(mc.PLAN.plan.weeks)] };
+      sv.ok ? or(sv.fhLead, "Your plan adds the Free Hit (the Bench Boost moves with it)") : "", dv.ok ? or(dv.lever, "The levers that are yours: the captain each week (a shared captain protects, a different one swings), owning the players few rivals own, and playing the Free Hit and Bench Boost in the weeks the plan names.") : "", CC.planSeasonLead(mc.PLAN.plan.weeks),
+      // E-251 (16 Dec 2026): the season line and every row label of the season table are path copy too. A missing line (the app
+      // before E-251) reads as the sentence it printed, a row label as it stands
+      sv.ok ? or(sv.line, "Full season (model). Wildcard 1 in GW19 instead of the solver's week, both holding the Free Hit") : "", sv.ok ? sv.rows.map(function (r) { return r.label; }).join(" | ") : ""] };
   };
   const used = usedOf(hist), live = copyOf(MCP);
-  assert("E-239-B-the-path-copy-is-built-on-this-block-(Wildcard-now,-season,-December)", live.wv.ok && live.sv.ok && live.dv.ok, "wcNow " + live.wv.ok + " · season " + live.sv.ok + " · december " + live.dv.ok);
+  /* Restated 16 Dec 2026 (E-250, E-242's rule). The like-for-like Wildcard-now path (PLAN.timing.nowFh) is built by
+     pipeline/free_hit.py, which has nothing to place once the Free Hit is played: from the week after it the plan carries
+     no nowFh, wcNowView is rightly not built and the Plan tab falls back to the wildcard timing table (held below, where
+     the tabs are rendered). The check demanded the Wildcard-now copy on every block and went red on the first one without
+     it. The season and December copy are demanded in every state; the Wildcard-now copy exactly where the plan carries
+     the path; and the planted plan further down builds that path itself, so its copy is held whatever the week. */
+  const hasNf = !!(MCP.PLAN.timing && MCP.PLAN.timing.nowFh);
+  assert("E-239-B-the-path-copy-is-built-on-this-block-(season-and-December-always,-Wildcard-now-exactly-where-the-plan-carries-that-path)", (hasNf ? live.wv.ok : !live.wv.ok) && live.sv.ok && live.dv.ok,
+    "nowFh in the plan " + hasNf + " · wcNow " + live.wv.ok + " · season " + live.sv.ok + " · december " + live.dv.ok);
   const bad = named(live.texts, used);
   // and Part M as partm.cjs prints it on this tree, its full-season paragraph
   const pm = require("child_process").spawnSync(process.execPath, [path.join(ROOT, "pipeline", "partm.cjs"), "--print"], { cwd: ROOT, encoding: "utf8" });
   const seasonPara = ((pm.stdout || "").split("\n").filter(function (l) { return l.indexOf("**Full season") === 0; })[0] || "");
-  const pmBad = named([seasonPara.slice(seasonPara.indexOf("Your plan"))], used);
+  // E-251: the timing sentence before "Your plan" is path copy too ("every path holding the free hit" stood there after the
+  // Free Hit was played). It is read for every used chip but the wildcard, which that sentence is about.
+  const tmAt = Math.max(seasonPara.indexOf("Like for like"), seasonPara.indexOf("Every path")), ypAt = seasonPara.indexOf("Your plan");
+  const pmBad = named([seasonPara.slice(ypAt)], used).concat(tmAt >= 0 && ypAt > tmAt ? named([seasonPara.slice(tmAt, ypAt)], used.filter(function (k) { return k !== "wildcard"; })) : []);
   assert("E-239-B-no-path-copy-names-a-set-1-chip-history.chips-lists-as-used-(app-and-Part-M)", bad.length === 0 && pmBad.length === 0 && seasonPara.length > 0,
     bad.concat(pmBad).join(" · ") || "used in set 1: " + (used.join(", ") || "none") + " · " + live.texts.filter(Boolean).join(" | ").slice(0, 220));
   // the tabs print exactly that copy
@@ -6467,27 +6634,66 @@ console.log("--- E-229 · calibrated chances lead; drawn figures are named ---")
   const rp = {}; Object.keys(FIX.TabRivals.props).forEach(function (k) { rp[k] = FIX.TabRivals.props[k]; });
   rp.ui = { mode: "full", tab: "rivals", open: { "rv-december": true }, reveals: { "rv-december-how": true } };
   const rR = tryRender("TabRivals", rp), tR = rR.ok ? visibleText(dec(rR.html)) : "";
-  const shown = [live.wv.ok ? tP.indexOf(live.wv.verdict) >= 0 && tP.indexOf(String(live.wv.pairNote || "-").trim()) >= 0 : true, live.sv.ok ? tP.indexOf(live.sv.fhLead + ":") >= 0 : true, live.dv.ok ? tR.indexOf(live.dv.lever) >= 0 : true];
+  // without the Wildcard-now path the Plan tab draws none of that panel and keeps the wildcard comparison its state has: the
+  // manager's-choice note where his rule fixes the week, the timing note otherwise (E-250); the season line is printed whole (E-251)
+  const noNowPanel = function (html) { return ["plan-wcnow", "plan-wcnow-table", "plan-wcnow-pair"].every(function (id) { return html.indexOf('data-testid="' + id + '"') < 0; }) &&
+    (html.indexOf('data-testid="plan-choice"') >= 0 || html.indexOf('data-testid="plan-timing"') >= 0); };
+  const shown = [live.wv.ok ? tP.indexOf(live.wv.verdict) >= 0 && tP.indexOf(String(live.wv.pairNote || "-").trim()) >= 0 : rP.ok && noNowPanel(rP.html),
+    live.sv.ok ? tP.indexOf(live.sv.fhLead + ":") >= 0 || tP.indexOf(live.sv.line) >= 0 : true, live.sv.ok && typeof live.sv.line === "string" && live.sv.line ? tP.indexOf(live.sv.line) >= 0 : true, live.dv.ok ? tR.indexOf(live.dv.lever) >= 0 : true];
   assert("E-239-B-the-Plan-and-Rivals-tabs-print-that-copy", rP.ok && rR.ok && shown.every(Boolean), shown.join(",") + " · " + (rP.ok ? "" : String(rP.err && rP.err.message)));
   // mutation: the old fixed strings, through the same predicate (they name the Bench Boost, so they bite only once it is used)
   const OLD = [" Both with the Free Hit and Bench Boost.", "Both columns play the Free Hit and the Bench Boost in their best December pair, searched as a pair; ", "Your plan: Free Hit and Bench Boost in December, Wildcard 1 in GW19",
     "Your plan adds the Free Hit (the Bench Boost moves with it)", "The levers that are yours: the captain each week (a shared captain protects, a different one swings), owning the players few rivals own, and playing the Free Hit and Bench Boost in the weeks the plan names.",
     "Your plan adds the free hit and moves the bench boost"];
-  if (used.indexOf("bboost") >= 0) assert("E-239-B-mutation-each-old-fixed-string-is-caught-once-the-Bench-Boost-is-played", OLD.every(function (t) { return named([t], used).length === 1; }), OLD.filter(function (t) { return !named([t], used).length; }).join(" | "));
+  // restated 16 Dec 2026: "caught" is at least one used chip named. It read "exactly one", which held only while the Bench Boost
+  // was the one used chip these strings name; with the Free Hit played too, the strings that name both are caught twice.
+  if (used.indexOf("bboost") >= 0) assert("E-239-B-mutation-each-old-fixed-string-is-caught-once-the-Bench-Boost-is-played", OLD.every(function (t) { return named([t], used).length >= 1; }), OLD.filter(function (t) { return !named([t], used).length; }).join(" | "));
   else console.log("SKIP E-239-B-mutation-each-old-fixed-string-is-caught-once-the-Bench-Boost-is-played — history.chips does not list the Bench Boost as used in set 1 on this snapshot, so the old strings were true; the planted plan below holds that state");
-  // the state with the Bench Boost in hand, on a planted plan: a December week with no chip plays it in both columns and in the race
+  /* The state with the chips in hand, on a planted plan. Restated 16 Dec 2026 (E-250): it used to plant the Bench Boost alone
+     into a plan that already played the Free Hit in both columns, so the first block after the Free Hit (no Free Hit in the
+     plan, no Wildcard-now path at all) could not build it and the check failed on data. It now plants whatever the state
+     with both in hand lacks: the Wildcard-now path from timing.now where the plan carries none, and the Free Hit and the
+     Bench Boost in the month's first chip-free weeks of both columns, each only where its column does not already play it.
+     The copy must read exactly as it did with both in hand. */
   const P2 = JSON.parse(JSON.stringify(MCP.PLAN)), PRE2 = JSON.parse(JSON.stringify(MCP.PRE)), mo = P2.horizons && P2.horizons.month;
+  const plantedNf = !(P2.timing && P2.timing.nowFh);
+  if (plantedNf && P2.timing && P2.timing.now && Array.isArray(P2.timing.now.weeks) && P2.timing.now.weeks.length === P2.plan.weeks.length && P2.timing.now.weeks[0].chip === "wildcard" && mo)
+    P2.timing.nowFh = Object.assign(JSON.parse(JSON.stringify(P2.timing.now)), { wcGw: P2.timing.now.weeks[0].gw, fhGw: null, bbGw: null, month: { start: mo.start, stop: mo.stop, name: mo.name }, constructed: true });
   const nf = P2.timing && P2.timing.nowFh;
-  const free = mo ? P2.plan.weeks.filter(function (w) { return !w.chip && w.gw >= mo.start && w.gw <= mo.stop && nf && Array.isArray(nf.weeks) && nf.weeks.some(function (v) { return v.gw === w.gw && !v.chip; }); })[0] : null;
-  const fhIn = function (ws) { return ws.some(function (w) { return w.chip === "freehit"; }); };
-  if (free && nf && fhIn(P2.plan.weeks) && fhIn(nf.weeks) && PRE2.december && PRE2.december.me) {
-    free.chip = "bboost"; nf.weeks.filter(function (v) { return v.gw === free.gw; })[0].chip = "bboost";
-    PRE2.december.me.chips = (PRE2.december.me.chips || []).concat([{ gw: free.gw, chip: "bboost" }]).sort(function (a, b) { return a.gw - b.gw; });
-    const mc2 = { MC: MCP.MC, PLAN: P2, PRE: PRE2, E: MCP.E }, c2 = copyOf(mc2), hist2 = hist.filter(function (c) { return c.name !== "bboost"; });
+  const plays = function (ws, k) { return ws.some(function (w) { return w.chip === k; }); };
+  const freeWeeks = mo && nf && Array.isArray(nf.weeks) ? P2.plan.weeks.filter(function (w) { return !w.chip && w.gw >= mo.start && w.gw <= mo.stop && nf.weeks.some(function (v) { return v.gw === w.gw && !v.chip; }); }) : [];
+  const need = ["freehit", "bboost"].filter(function (k) { return !(plays(P2.plan.weeks, k) && nf && plays(nf.weeks, k)); });
+  const cleanCols = need.every(function (k) { return !plays(P2.plan.weeks, k) && !(nf && plays(nf.weeks, k)); });   // a chip one column plays and the other does not is not a state this plants over
+  if (nf && cleanCols && freeWeeks.length >= need.length && PRE2.december && PRE2.december.me && PRE2.season) {
+    need.forEach(function (k, i) {
+      const w = freeWeeks[i]; w.chip = k; nf.weeks.filter(function (v) { return v.gw === w.gw; })[0].chip = k;
+      if (k === "freehit") nf.fhGw = w.gw; else nf.bbGw = w.gw;
+      PRE2.december.me.chips = (PRE2.december.me.chips || []).concat([{ gw: w.gw, chip: k }]).sort(function (a, b) { return a.gw - b.gw; });
+    });
+    // the season view of that state: the Free Hit in hand, the plan and "latest" two plans (E-251)
+    PRE2.season.fhHeld = true; PRE2.season.same = {};
+    const mc2 = { MC: MCP.MC, PLAN: P2, PRE: PRE2, E: MCP.E }, c2 = copyOf(mc2), hist2 = hist.filter(function (c) { return c.name !== "bboost" && c.name !== "freehit"; });
     const want = OLD.slice(0, 2).concat([OLD[2].replace("GW19", "GW" + ((P2.plan.weeks.filter(function (w) { return w.chip === "wildcard"; })[0] || {}).gw))]).concat(OLD.slice(3));
-    const got = c2.texts, ok = [got[0] === want[0], got[1] === want[1], got[2] === want[2], got[3] === want[3], got[4] === want[4], got[5] === want[5]];
-    assert("E-239-B-with-the-Bench-Boost-in-hand-(planted-plan)-the-copy-names-it-and-reads-as-before", ok.every(Boolean) && named(got, usedOf(hist2)).length === 0, ok.join(",") + " · «" + got.join("» «").slice(0, 300) + "»");
-  } else assert("E-239-B-the-planted-Bench-Boost-plan-can-be-built", false, "no December week free of a chip in both columns, or a column without the Free Hit");
+    const got = c2.texts, ok = [got[0] === want[0], got[1] === want[1], got[2] === want[2], got[3] === want[3], got[4] === want[4], got[5] === want[5],
+      got[6].indexOf(", both holding the Free Hit: ") >= 0 && got[6].indexOf(want[3] + ": ") >= 0, got[7].indexOf("Wildcard 1 in GW19, Free Hit held") >= 0 && got[7].indexOf("No first wildcard, Free Hit held") >= 0];
+    assert("E-239-B-with-the-Free-Hit-and-the-Bench-Boost-in-hand-(planted-plan)-the-copy-names-them-and-reads-as-before", ok.every(Boolean) && named(got, usedOf(hist2)).length === 0,
+      ok.join(",") + " · planted " + (need.join(" and ") || "nothing") + (plantedNf ? " and the Wildcard-now path" : "") + " · «" + got.join("» «").slice(0, 400) + "»");
+    /* E-251, the other state, planted the same way: the Free Hit played and the plan of record the same plan as "latest". No
+       copy names the Free Hit, the plan is not set against itself, and its row is drawn once. Planted on the block's own plan
+       wherever that plan does not itself play the Free Hit. */
+    if (!plays(MCP.PLAN.plan.weeks, "freehit")) {
+      const PRE3 = JSON.parse(JSON.stringify(MCP.PRE)); PRE3.season.fhHeld = false; PRE3.season.same = { latest: "plan" };
+      const sv3 = F("seasonView")({ MC: MCP.MC, PLAN: MCP.PLAN, PRE: PRE3, E: MCP.E });
+      const txt3 = [sv3.line, sv3.rows.map(function (r) { return r.label; }).join(" | ")];
+      assert("E-251-with-the-Free-Hit-played-(planted)-no-season-copy-names-it-the-plan-is-Wildcard-1-in-GW19-once-and-is-not-set-against-itself",
+        sv3.ok && named(txt3, ["freehit"]).length === 0 && sv3.rows.filter(function (r) { return r.k === "latest"; }).length === 0 && sv3.rows.filter(function (r) { return r.k === "plan"; }).length === 1 &&
+        sv3.line.indexOf("Your plan is Wildcard 1 in GW19: ") >= 0 && !/ more, /.test(sv3.line), sv3.line + " · " + txt3[1]);
+      const PRE4 = JSON.parse(JSON.stringify(PRE3)); PRE4.season.fhHeld = true; PRE4.season.same = {};
+      const sv4 = F("seasonView")({ MC: MCP.MC, PLAN: MCP.PLAN, PRE: PRE4, E: MCP.E });
+      assert("E-251-mutation-the-held-wording-and-the-plan-set-against-itself-are-each-caught-by-the-same-rule",
+        named([sv4.line, sv4.rows.map(function (r) { return r.label; }).join(" | ")], ["freehit"]).length >= 2 && sv4.rows.filter(function (r) { return r.k === "latest"; }).length === 1 && / more, /.test(sv4.line), sv4.line.slice(0, 160));
+    } else console.log("SKIP E-251-with-the-Free-Hit-played-(planted) — this block's plan of record plays the Free Hit itself, so the played state cannot be planted on it; the state above holds the in-hand copy");
+  } else assert("E-239-B-the-planted-plan-with-both-chips-in-hand-can-be-built", false, "nowFh " + !!nf + " · free December weeks in both columns " + freeWeeks.length + " for " + need.length + " chips · columns clean " + cleanCols);
 })();
 
 /* E-239 (D, 11 Dec 2026): the Rivals December lead says what is counted. pipeline/december.cjs adds the month's played weeks to every
@@ -6597,12 +6803,26 @@ console.log("--- E-229 · calibrated chances lead; drawn figures are named ---")
   const gRule = function (head, hyp) { return hyp ? head.indexOf("hypothetical until the waiver run") >= 0 && head.indexOf("your eleven") < 0 : head.indexOf("your eleven and bench") >= 0 && head.indexOf("hypothetical") < 0; };
   const withHyp = function (h) { const P2 = JSON.parse(JSON.stringify(MCP.PRE)); P2.solio.tieBreaks.draft.lineups.forEach(function (x) { if (x.source === "field") x.hypothetical = h; }); return Object.assign({}, MCP, { PRE: P2 }); };
   const v0 = F("solioView")(MCP, "draft"), vO = F("solioView")(withHyp(!L.hypothetical), "draft");
-  if (!v0.xiHead) { console.log("SKIP E-239-G-the-Draft-second-view-heading-says-when-the-lineup-is-hypothetical — the view draws no table on this block (" + (v0.why || "not usable") + ")"); return; }
-  const dp = {}; Object.keys(FIX.TabDraft.props).forEach(function (k) { dp[k] = FIX.TabDraft.props[k]; });
-  dp.ui = { mode: "full", tab: "draft", open: { "df-solio": true }, reveals: {} };
-  const rD = tryRender("TabDraft", dp), tD = rD.ok ? visibleText(rD.html.replace(/&#x27;/g, "'")) : "";
+  if (!v0.xiHead) { console.log("SKIP E-239-G-the-Draft-second-view-heading-says-when-the-lineup-is-hypothetical — the view is not usable on this block (" + (v0.why || "not usable") + ")"); return; }
+  /* Restated 16 Dec 2026 (E-242's rule). The view writes the heading whenever it is usable, but the tab draws the table only
+     when Solio Analytics' copy is for the coming gameweek (v.xi has rows). On 16 Dec the feed could not be read, the last good
+     copy was GW15's and the coming gameweek was GW16: no table, rightly, and the check went red looking for its heading. So:
+     the heading rule is held on the view in both states, as before; the tab prints the heading where it draws the table, and
+     where it rightly draws none it prints no heading and says why; and a copy planted for the coming gameweek draws the
+     table with its heading in every state, so the rendered leg never depends on the day's feed. */
+  const drawn = function (v) { return Array.isArray(v.xi) && v.xi.length > 0; };
+  const forGw = function (mc) { const P2 = JSON.parse(JSON.stringify(mc.PRE)); P2.solio.gw = Number(mc.MC.gw.next); return Object.assign({}, mc, { PRE: P2 }); };
+  const tabText = function (mc) { const dp = {}; Object.keys(FIX.TabDraft.props).forEach(function (k) { dp[k] = FIX.TabDraft.props[k]; });
+    dp.mc = mc; dp.ui = { mode: "full", tab: "draft", open: { "df-solio": true }, reveals: {} };
+    const r = tryRender("TabDraft", dp); return { ok: r.ok, t: r.ok ? visibleText(r.html.replace(/&#x27;/g, "'")) : "" }; };
+  const rD = tabText(MCP), tD = rD.t, mcP = forGw(MCP), vP = F("solioView")(mcP, "draft"), rP = tabText(mcP);
+  const onBlock = drawn(v0) ? tD.indexOf(v0.xiHead) >= 0 : tD.indexOf(v0.xiHead) < 0 && !!v0.why && tD.indexOf(v0.why) >= 0;
   assert("E-239-G-the-Draft-second-view-heading-says-hypothetical-for-the-roster-the-claims-would-leave-and-your-eleven-only-for-a-real-one",
-    gRule(v0.xiHead, !!L.hypothetical) && gRule(vO.xiHead, !L.hypothetical) && rD.ok && tD.indexOf(v0.xiHead) >= 0, (L.hypothetical ? "hypothetical" : "real") + " on this block: «" + v0.xiHead + "» · other: «" + vO.xiHead + "»");
+    gRule(v0.xiHead, !!L.hypothetical) && gRule(vO.xiHead, !L.hypothetical) && rD.ok && onBlock, (L.hypothetical ? "hypothetical" : "real") + " on this block (" + (drawn(v0) ? "table drawn" : "no table: the copy is for another gameweek") + "): «" + v0.xiHead + "» · other: «" + vO.xiHead + "»");
+  assert("E-239-G-a-copy-for-the-coming-gameweek-(planted)-draws-the-table-and-the-tab-prints-its-heading",
+    drawn(vP) && gRule(vP.xiHead, !!L.hypothetical) && rP.ok && rP.t.indexOf(vP.xiHead) >= 0, vP.xi.length + " rows · «" + vP.xiHead + "»");
+  assert("E-239-G-mutation-a-tab-that-prints-the-heading-with-no-table-or-a-table-with-no-heading-is-caught",
+    !(drawn(v0) ? (tD.replace(v0.xiHead, "")).indexOf(v0.xiHead) >= 0 : (tD + " " + v0.xiHead).indexOf(v0.xiHead) < 0) && rP.t.replace(vP.xiHead, "").indexOf(vP.xiHead) < 0, "");
   const n = (/^GW(\d+)/.exec(v0.xiHead) || [])[1];
   assert("E-239-G-mutation-the-old-heading-on-a-hypothetical-lineup-is-caught", !gRule("GW" + n + ": your eleven and bench beside Solio Analytics", true), "");
 })();

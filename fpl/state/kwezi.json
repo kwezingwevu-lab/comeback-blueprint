@@ -1,6 +1,6 @@
 {
   "version": 110,
-  "exported_at": "2026-12-11T08:33:55Z",
+  "exported_at": "2026-12-16T18:01:50Z",
   "entry": 3546875,
   "squad": [
     {
@@ -67,7 +67,7 @@
   "bank": 0,
   "ft": 1,
   "value": 1003,
-  "confirmed_gw": 14,
+  "confirmed_gw": 15,
   "leagues": [
     1314671,
     1683215,

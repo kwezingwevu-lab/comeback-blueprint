@@ -109,10 +109,11 @@ function compute() {
     const SS = readJson("data/solver_season.json");
     const pk = require(path.join(ROOT, "pipeline", "season_ep.cjs")).planKey(PLAN);
     if (SS.hash === hash && SS.planKey === pk) {
-      const slimPath = (r) => ({ label: r.label, window: r.window, rest: r.rest, season: r.season, tol: r.tol, proven: r.proven, chipsPlayed: r.chipsPlayed,
-        windows: r.windows.map((w) => ({ from: w.from, to: w.to, total: w.total, gap: w.gap, chips: w.chips })) });
+      const slimPath = (r) => Object.assign({ label: r.label, window: r.window, rest: r.rest, season: r.season, tol: r.tol, proven: r.proven, chipsPlayed: r.chipsPlayed,
+        windows: r.windows.map((w) => ({ from: w.from, to: w.to, total: w.total, gap: w.gap, chips: w.chips })) }, typeof r.sameAs === "string" ? { sameAs: r.sameAs } : {});
       const paths = {}; ["plan", "latest", "solver", "never", "nowfh"].forEach((k) => { if (SS.paths[k]) paths[k] = slimPath(SS.paths[k]); });
-      season = { from: SS.from, to: SS.to, proven: SS.proven, delta: SS.delta, paths };
+      // E-251: whether the free hit is still in hand (older season files say nothing and read as held), and which paths are one plan
+      season = { from: SS.from, to: SS.to, proven: SS.proven, delta: SS.delta, paths, fhHeld: SS.fhHeld !== false, same: SS.same && typeof SS.same === "object" ? SS.same : {} };
     } else season = { ok: false, why: SS.hash !== hash ? "solved on other data (" + SS.hash + ")" : "solved for another plan on this data (" + SS.planKey + ", this plan " + pk + ")" };
   }
   /* The Draft full assault (pipeline/draft_assault.cjs, the manager's ask of 30 Nov 2026): the best fifteen, the month's weekly

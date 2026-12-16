@@ -502,11 +502,16 @@ function mcLedgerOf(E, MC) {
     const last = Number(MC && MC.gw && MC.gw.lastDone);
     const log = MC && MC.classic && Array.isArray(MC.classic.transfersLog) ? MC.classic.transfersLog : [];
     if (!isFinite(last)) return out;
+    /* E-245 (review of 16 Dec 2026): a Free Hit week's moves are for that week only. He owns neither side of them after
+       it, so such a row is scored in that week alone and carries fh: true, and the row says so; before this it went on
+       collecting "since then" points for thirteen players he no longer had. */
+    const fh = {}; (MC && MC.classic && Array.isArray(MC.classic.gws) ? MC.classic.gws : []).forEach(function (w) { if (w && w.chip === "freehit") fh[Number(w.gw)] = true; });
     log.slice(0, 200).forEach(function (t) {
       if (!t || typeof t !== "object" || !P[t.in] || !P[t.out] || !isFinite(Number(t.gw))) return;
-      const since = function (p) { let s = 0; const h = p.h || {}; for (let g = Number(t.gw); g <= last; g++) s += h[g] ? Number(h[g][1]) || 0 : 0; return s; };
+      const oneWeek = fh[Number(t.gw)] === true, to = oneWeek ? Math.min(last, Number(t.gw)) : last;
+      const since = function (p) { let s = 0; const h = p.h || {}; for (let g = Number(t.gw); g <= to; g++) s += h[g] ? Number(h[g][1]) || 0 : 0; return s; };
       out.push({ gw: Number(t.gw), inId: t.in, outId: t.out, inName: String(P[t.in].n), outName: String(P[t.out].n),
-        boughtM: Number(t.inCost) || 0, soldM: Number(t.outCost) || 0, ptsIn: since(P[t.in]), ptsOut: since(P[t.out]) });
+        boughtM: Number(t.inCost) || 0, soldM: Number(t.outCost) || 0, ptsIn: since(P[t.in]), ptsOut: since(P[t.out]), fh: oneWeek });
     });
   } catch (e) { /* the transfers read before the fault stand */ }
   return out;
@@ -609,11 +614,11 @@ function TabReview(props) {
     return (
       <Row key={t.gw + "-" + t.inId + "-" + t.outId} cols={MC_RW_L_COLS}>
         <span>{"GW" + t.gw}</span>
-        <span className="nm" data-testid="rw-ledger" data-in={String(t.inId)} data-out={String(t.outId)}>{t.inName + " in for " + t.outName}</span>
+        <span className="nm" data-testid="rw-ledger" data-in={String(t.inId)} data-out={String(t.outId)}>{t.fh ? t.inName + " for " + t.outName + ", Free Hit" : t.inName + " in for " + t.outName}</span>
         <span className={"rt " + (diff >= 0 ? "go" : "out")}>{(diff > 0 ? "+" : diff < 0 ? "−" : "") + Math.abs(diff)}</span>
         <span className="mini">
           <span>{"Bought £" + t.boughtM.toFixed(1) + "m, sold £" + t.soldM.toFixed(1) + "m"}</span>
-          <span>{"Since then " + t.ptsIn + " points against " + t.ptsOut}</span>
+          <span>{(t.fh ? "In GW" + t.gw + " only, " : "Since then ") + t.ptsIn + " points against " + t.ptsOut}</span>
         </span>
       </Row>
     );

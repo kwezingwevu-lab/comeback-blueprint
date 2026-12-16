@@ -96,7 +96,12 @@ if BASE == "now":
         LT = _kept
 C = solve.IN["classic"]; P = solve.P; GWS = solve.GWS
 if not C["chips"].get("freehit"):
-    sys.exit("the free hit is already played; nothing to place")
+    # E-248 (16 Dec 2026): once the chip is played there is nothing to place, and that is this stage's correct end, not a
+    # failure. It used to leave through sys.exit(message), which is exit 1: the chain carried on, but every runner that
+    # reads the stage codes (the Claude Duet refresh among them) called a correct refresh failed from the first week after
+    # the GW15 Free Hit. It writes nothing; the timing file of this run carries no "freehit" key, so nothing stale is read.
+    print("the free hit is already played; nothing to place")
+    sys.exit(0)
 W = [g for g in GWS if g <= solve.IN["cEnd"]]
 weeks = [dict(w) for w in LT["weeks"]]
 if [w["gw"] for w in weeks] != W:
