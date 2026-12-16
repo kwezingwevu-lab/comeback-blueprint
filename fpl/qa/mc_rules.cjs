@@ -317,10 +317,17 @@ const roster = M.draftRoster(), mine = new Set(roster.map((p) => p.id));
   ];
   sets.forEach((s) => { const bad = cross(s[1], s[2], s[3]); ok("every claim swaps like for like: " + s[0] + " (" + s[1].length + ")", s[1].length >= 0 && bad.length === 0, bad.slice(0, 3).map((q) => JSON.stringify(q)).join("; ")); });
   {
-    // mutation: a sign-now line whose drop is swapped for one of my players in another position is found
-    const src = (PRE.claims.now && PRE.claims.now.length ? PRE.claims.now : PRE.claims.sheet)[0];
+    // mutation: a line whose drop is swapped for one of my players in another position is found.
+    // Restated 11 Dec 2026 (E-242, E-193): the line came from the sign-now part or the sheet, and after a waiver run with nothing
+    // to sign both are empty, so the mutation had no target and went red on correct code. The line is the shipped sheet's first
+    // where there is one (as before), else the first line any set above carries, else one planted from the waiver pool: the
+    // like-for-like test is shown to bite in every state, and the check names the line it stood on.
+    const shipped0 = (PRE.claims.now && PRE.claims.now.length ? PRE.claims.now : PRE.claims.sheet || [])[0];
+    const any0 = sets.map((s) => ((s[1] || [])[0] ? { add: s[2](s[1][0]), from: s[0] } : null)).filter((x) => x && P[x.add])[0];
+    const pool0 = M.waiverPool()[0];
+    const src = shipped0 ? { add: shipped0.add, from: "the shipped sheet's first line" } : any0 || (pool0 ? { add: pool0.id, from: "a line planted from the waiver pool" } : null);
     const other = src ? roster.find((p) => P[src.add] && p.p !== P[src.add].p) : null;
-    ok("mutation: a line whose drop is in another position is found by the like-for-like test", !!other && cross([{ add: src.add, drop: other.id }], (q) => q.add, (q) => q.drop).length === 1, "");
+    ok("mutation: a line whose drop is in another position is found by the like-for-like test (on " + (src ? src.from : "no line") + ")", !!other && cross([{ add: src.add, drop: other.id }], (q) => q.add, (q) => q.drop).length === 1, "");
   }
   const live = AN.findTrades(M, MC), shipped = (PRE.trades.both || []).concat(PRE.trades.ask || []);
   [["the trades found now", live], ["the precomputed trades", shipped]].forEach((s) => {

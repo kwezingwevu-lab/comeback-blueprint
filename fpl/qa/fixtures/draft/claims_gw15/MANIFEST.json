@@ -1,5 +1,5 @@
 {
- "what": "A frozen copy of the engine block of 11 Dec 2026 (data/mc_data.json, next gameweek 15, Draft waivers not yet processed), cut to what the Draft claims sheet reads, with the solved Draft pairs of the same day. qa/mc_optimisers.cjs builds the claims sheet on it with src/mc_analysis.js and holds the FIX-11DEC rules and their mutations to it, because the live block changes every week and a mutation must always have something to bite on (E-237).",
+ "what": "A frozen copy of the engine block of 11 Dec 2026 (data/mc_data.json, next gameweek 15, Draft waivers not yet processed), cut to what the Draft claims sheet reads, with the solved Draft pairs of the same day. qa/mc_optimisers.cjs builds the claims sheet on it with src/mc_analysis.js and holds the E-240 rules and their mutations to it, because the live block changes every week and a mutation must always have something to bite on (E-237).",
  "captured_at": "2026-12-11T08:34:02.894Z",
  "source": {
   "commit": "03d5b91",

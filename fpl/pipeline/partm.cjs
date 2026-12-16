@@ -20,6 +20,7 @@ const args = process.argv.slice(2), opt = (k) => { const i = args.indexOf(k); re
 const PLAN = read("data/plan.json"), MC = read("data/mc_data.json"), PRE = fs.existsSync(path.join(ROOT, "data/pre.json")) ? read("data/pre.json") : null;
 const WEEKLY = new Function(fs.readFileSync(path.join(ROOT, "data/weekly.js"), "utf8") + "; return WEEKLY;")();
 const M = require(path.join(ROOT, "src", "mc_engine.js")).create(MC);
+const CC = require(path.join(ROOT, "pipeline", "chip_copy.cjs"));   // E-239 (B): the chips a path plays, from its weeks
 
 const P = {}; MC.players.forEach((p) => { P[p.id] = p; });
 const nm = (id) => (P[id] ? P[id].n : "#" + id);
@@ -118,13 +119,21 @@ if (H && H.plan && Array.isArray(H.candidates) && H.best) {
   // E-233 (4 Dec 2026): Bench Boost now's gain in its week counted with the game's substitutions, from data/pre.json bbSubs (same hash only)
   const bbw = PRE && PRE.hash === PLAN.hash && PRE.bbSubs && Array.isArray(PRE.bbSubs.weeks) ? PRE.bbSubs.weeks.find((w) => w && w.path === "bbNow" && w.gw === gw && Number.isFinite(w.simGain) && Number.isFinite(w.epGain)) : null;
   const subsTxt = (c, label, tg) => bbw && c.key === "bbnow" && label === "GW" + gw ? ", which adds about " + f1(bbw.simGain) + " with substitutions counted, " + f1(Number.isFinite(tg) ? tg : bbw.epGain) + " on expected points" : "";
-  const bitC = (c, label, mine, best) => !c ? "" : label + " " + f1(mine) + (c.key === "plan" || best - mine <= 0.05 ? " (the best found)" :
+  /* E-239 (C, findings 11 and 27): Wildcard 1 now with the Free Hit (timing.nowFh, the path the Plan tab's Wildcard-now table
+     prints) is not among the candidates. Where it beats the plan on a horizon by more than the tolerance the plan is the best
+     found only with Wildcard 1 in his week, and the line says by how much; within the tolerance it says level. */
+  const NF = CC.nowFhHorizons(PLAN), nfD = (hk, mine) => (NF && Number.isFinite(NF[hk]) ? NF[hk] - mine : null);
+  const bestTxt = (hk, mine) => { const d = nfD(hk, mine);
+    const tl = Number.isFinite(H.tol) ? H.tol : tol;   // the same tolerance the Plan tab's table reads
+    return d !== null && d > tl ? " (the best found with Wildcard 1 in GW" + NF.planWc + " (your rule); Wildcard 1 now scores " + f1(d) + " more)"
+      : d !== null && Math.abs(d) <= tl ? " (level with Wildcard 1 now, " + sgn(d) + ", inside the tolerance)" : " (the best found)"; };
+  const bitC = (c, label, mine, best, hk, mineRaw) => !c ? "" : label + " " + f1(mine) + (c.key === "plan" || best - mine <= 0.05 ? bestTxt(hk, mineRaw) :
     " (best found " + f1(best) + " with \u201c" + c.label + "\u201d" + subsTxt(c, label, best - mine) + ", costing " + f1(costC(c)) + " to GW" + last + (breaks(c) ? ", but it plays the wildcard in GW" + c.chips.find((x) => x.chip === "wildcard").gw + ", against your GW" + wcWeek.gw + " choice" : costC(c) <= tol + 1e-9 ? ", inside the tolerance: a free choice" : "") + ")");
   const bg = byKey(H.best.gameweek), bm = byKey(H.best.month), bs = byKey(H.best.season);
   horizons = "**Gameweek, month and season** (the manager's ask of 15 Oct 2026; Classic expected points, hits off). " +
-    [bitC(bg, "GW" + gw, H.plan.gameweek, bg && bg.score.gameweek),
-     bitC(bm, mN + " (" + span + ", " + f0(b) + " banked)", b + H.plan.month, bm && b + bm.score.month),
-     bitC(bs, "to GW" + last + (H.seasonBanked !== null && H.seasonBanked !== undefined ? " (+" + f0(H.seasonBanked) + " banked)" : ""), H.plan.season, bs && bs.score.season)]
+    [bitC(bg, "GW" + gw, H.plan.gameweek, bg && bg.score.gameweek, "gameweek", H.plan.gameweek),
+     bitC(bm, mN + " (" + span + ", " + f0(b) + " banked)", b + H.plan.month, bm && b + bm.score.month, "month", H.plan.month),
+     bitC(bs, "to GW" + last + (H.seasonBanked !== null && H.seasonBanked !== undefined ? " (+" + f0(H.seasonBanked) + " banked)" : ""), H.plan.season, bs && bs.score.season, "season", H.plan.season)]
       .filter(Boolean).join(" · ") + ". The plan of record is never replaced by a lens or a timing case; the Plan tab shows what each would change.";
 }
 
@@ -138,7 +147,12 @@ let draft = "**Draft GW" + gw + ": " + (cl.length ? cl.length + (MC.draft.waiver
     ? (function () {
         // after the run (E-203): weekly.cjs writes the free agents to sign now in claims, and the locked players worth a
         // claim at the next run in next_run, each drop taken from the roster the signings leave
-        const nr = WEEKLY.draft.next_run, nx = nr && Array.isArray(nr.claims) ? nr.claims.map((c) => c.why ? c.why.split(",")[0] : "") : [];
+        // page review finding 1 (11 Dec 2026): a next-run claim the Draft assault collapsed (the weekly plan replaces him on
+        // arrival with a free agent who scores more that week) is not lodged; it is named apart, as the app's sheet does
+        const DA = PRE && PRE.hash === PLAN.hash && PRE.draftAssault && PRE.draftAssault.ok && Number(PRE.draftAssault.gw) === gw && PRE.draftAssault.best && Array.isArray(PRE.draftAssault.best.collapsed) ? PRE.draftAssault.best.collapsed.filter((c) => c && P[c.add] && P[c.drop] && P[c.by]) : [];
+        const colKey = DA.map((c) => nm(c.add) + " for " + nm(c.drop));
+        const nr = WEEKLY.draft.next_run, nx = nr && Array.isArray(nr.claims) ? nr.claims.map((c) => c.why ? c.why.split(",")[0] : "").filter((t) => colKey.every((k) => t.indexOf(k + " (") !== 0 && t !== k)) : [];
+        const colTxt = DA.length ? DA.map((c) => nm(c.add) + " for " + nm(c.drop) + " is not claimed: the week-by-week plan would replace " + nm(c.add) + " with " + nm(c.by) + " in GW" + c.gw + " before he plays, because " + nm(c.by) + " scores more that week" + (c.instead && P[c.instead.add] && P[c.instead.drop] ? "; it signs " + nm(c.instead.add) + " for " + nm(c.instead.drop) + " in GW" + c.gw + " instead" : "")).join(". ") + ". " : "";
         // the place is a range until the gameweek before the run is played: this league orders each run by the table
         // after the previous gameweek, bottom first (waiverPlaceRange in src/mc_analysis.js)
         const ordN = (n) => n + (n % 100 >= 11 && n % 100 <= 13 ? "th" : ({ 1: "st", 2: "nd", 3: "rd" })[n % 10] || "th");
@@ -148,7 +162,7 @@ let draft = "**Draft GW" + gw + ": " + (cl.length ? cl.length + (MC.draft.waiver
         const worth = cs && isFinite(cs.valueAfter) && isFinite(cs.valueNow) ? " Roster " + f1(cs.valueNow) + " today, " + f1(cs.valueAfter) + " after the signings (Draft expected points to GW" + M.CFG.draftEnd + ")." : "";
         return (cl.length ? "Sign now, as free agents, in this order: " + cl.join("; ") + "." + worth + " " : "Nothing to sign now: no fit free agent raises GW" + gw + "'s best eleven, or is worth a move by GW" + M.CFG.draftEnd + " at no cost to it. ") +
           (nr ? (nx.length ? "Cannot be signed this week, so claim at the next waiver run (" + sast(nr.waivers) + ", " + where + "; each drop assumes the signings above): " + nx.join("; ") + ". "
-                           : "Nobody locked is worth a claim at the next waiver run (" + sast(nr.waivers) + (where ? ", where " + where.replace(/^you claim/, "you pick") : "") + "). ")
+                           : "Nobody locked is worth a claim at the next waiver run (" + sast(nr.waivers) + (where ? ", where " + where.replace(/^you claim/, "you pick") : "") + "). ") + colTxt
               : "The next waiver run falls after the re-draft. ");
       })()
     : (cl.length ? "Lodge in this order: " + cl.join("; ") + ". " : "") +
@@ -237,7 +251,7 @@ if (PRE && PRE.hash === PLAN.hash && PRE.season && PRE.season.delta && PRE.seaso
   seasonL = "**Full season, the first wildcard** (a model to GW" + Z.to + "; GW" + Z.from + "–" + Z.to + " solved in windows from where each path leaves the squad after GW" + g + "). " +
     (d.wc_timing ? "Like for like, every path holding the free hit: Wildcard 1 in GW19 scores " + f1(P4.latest.season) + "; in GW" + ((/GW(\d+)/.exec(P4.solver.label) || [])[1] || "?") + ", as the solver would, " + f1(P4.solver.season) +
       " (" + sgn(d.wc_timing.season) + " for GW19: " + sgn(d.wc_timing.window) + " to GW" + g + ", " + after("wc_timing", "latest", "solver") + "); never, " + f1(P4.never.season) + " (" + sgn(d.wc_vs_none.season) + " for GW19). " +
-      "Your plan adds the free hit and moves the bench boost: " + f1(P4.plan.season) + " (" + sgn(d.freehit.season) + " on Wildcard 1 GW19 alone, " + sgn(d.plan_vs_solver.season) + " on the solver's best)."
+      CC.planSeasonLead(pl.weeks) + ": " + f1(P4.plan.season) + " (" + sgn(d.freehit.season) + " on Wildcard 1 GW19 alone, " + sgn(d.plan_vs_solver.season) + " on the solver's best)."
       : "Your plan " + f1(P4.plan.season) + "; the solver's own best " + f1(P4.solver.season) + " (" + sgn(d.plan_vs_solver.season) + " for yours); no first wildcard " + f1(P4.never.season) + " (" + sgn(d.plan_vs_never.season) + " for yours).") +
     (Z.proven ? "" : " Not every window is proven to 1%.");
 }

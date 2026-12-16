@@ -138,6 +138,35 @@ function withFlag(id, on) {
   return live;
 }
 
+/* (11 Dec 2026, ERRORS.md E-241) The flag pair's helpers, at module level so the subject can be chosen before section 3's
+   own helpers are declared. escN escapes a name for a pattern; outSaidText cuts the places where the card says a player is
+   out (the convergence sentence, E-161, and a sell step for him, E-231); goneFrom is the rule: he is never captain, vice or
+   a buy, and named nowhere else. pickBuy and cardVice resolve the subject to one element id, never to a name alone. */
+function escN(name) { return String(name).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }
+function outSaidText(text, name) {
+  const t = String(text).replace(/The convergence rule drops [^.]*\./g, "");
+  return name ? t.replace(new RegExp("\\bSell\\s+" + escN(name) + "(?![\\w'’-])", "g"), "Sell") : t;
+}
+function goneFrom(name, text) {
+  return !new RegExp("(Captain|vice|Buy)\\s+" + escN(name), "i").test(text) && !new RegExp(escN(name)).test(outSaidText(text, name));
+}
+/* The card's own buy: an element not in the saved fifteen, fit, named on the card, and the only element in the snapshot
+   with that name (a namesake makes the name unreadable as an id, so no subject is better than the wrong one). */
+function pickBuy(text, owned, elements, fit) {
+  const named = function (n) { return elements.filter(function (e) { return e.web_name === n; }).length; };
+  return elements.filter(function (e) {
+    return !owned.has(Number(e.id)) && fit(e) && new RegExp(escN(e.web_name)).test(text) && named(e.web_name) === 1;
+  })[0] || null;
+}
+/* The card's own vice, read whole up to the full stop that ends the line ("vice B.Fernandes." is B.Fernandes, not "B"),
+   and resolved to the one owned element of that name; null when none or more than one. */
+function cardVice(text, owned, elements) {
+  const m = String(text).replace(/\s+/g, " ").match(/vice\s+(.+?)\.(?=\s|$)/);
+  if (!m) return null;
+  const hits = elements.filter(function (e) { return e.web_name === m[1].trim() && owned.has(Number(e.id)); });
+  return hits.length === 1 ? hits[0] : null;
+}
+
 /* The candidates for the subject of the flag pair, chosen from the snapshot rather than named: flagged players who
    started their club's last three, by five-week xP. Hard-coding Gakpo meant the pair stopped testing anything the week
    his form dropped out of the solve (E-084). Until 23 Oct 2026 the subject was the first who walked into the engine's
@@ -346,29 +375,76 @@ async function main() {
     if (STATE_PRICE) {
       for (const c of SUBJECTS) {
         const ctrl = await appCard(H.buildPage({ inlineData: withFlag(c.id, false) }));
-        if (rx(c.name).test(ctrl.text)) { SUBJECT = c; appCtrl = ctrl; how = "a flagged player in the snapshot, his flag lifted for the control"; break; }
+        // E-241: a name shared by two elements cannot say which of them the card means, so such a candidate is passed over
+        if (rx(c.name).test(ctrl.text) && LIVE.elements.filter(function (e) { return e.web_name === c.name; }).length === 1) { SUBJECT = c; appCtrl = ctrl; how = "a flagged player in the snapshot, his flag lifted for the control"; break; }
       }
     }
     // E-189: a week can have no such player (23 Oct 2026, a transfer-week card: none of the flagged starters reaches it
     // with the flag lifted). The pair is then run on the card's own buy, the same way round as half two: the shipped card
     // is the control, and the same snapshot with only his flag added must drop him. One flag apart either way.
+    /* (11 Dec 2026, ERRORS.md E-241) The subject is resolved to ONE element id before a flag is planted, never by name alone
+       (D3, E-012's class). On the GW15 data the app's own card was a hold card ("Captain Haaland, vice Gomez") that names no
+       buy; the old search took the first unowned fit element whose name the card prints, which was a second Gomez (id 359,
+       another club), flagged him, and found the owned Gomez (id 127, the vice) still on the card: red, on an app that was
+       right. Now a name counts only where it is one element's alone in the snapshot (pickBuy), and a card that names no buy
+       runs the pair on its own vice (cardVice), resolved to the one owned element of that name. An owned player flagged may
+       be named only where the card puts him out (a sell step, E-194, E-231); never as captain, vice or a buy (gone(), below). */
+    const OWNED = new Set(((SEEDED && SEEDED.squad) || []).map(function (q) { return Number(q.id); }));
+    const fitEl = function (e) { return e.status === "a" && (e.chance === null || e.chance === undefined || Number(e.chance) >= 100); };
     if (!SUBJECT && STATE_PRICE) {
-      const own = new Set(((SEEDED && SEEDED.squad) || []).map(function (q) { return Number(q.id); }));
-      const fit = function (e) { return e.status === "a" && (e.chance === null || e.chance === undefined || Number(e.chance) >= 100); };
-      const buy = LIVE.elements.filter(function (e) { return !own.has(Number(e.id)) && fit(e) && rx(e.web_name).test(appReal.text); })[0];
+      const buy = pickBuy(appReal.text, OWNED, LIVE.elements, fitEl);
       if (buy) {
-        SUBJECT = { id: buy.id, name: buy.web_name, status: "a, flag added by the test:", chance: 75 };
+        SUBJECT = { id: buy.id, name: buy.web_name, status: "a, flag added by the test:", chance: 75, kind: "buy" };
         appCtrl = appReal;
         appFlag = await appCard(H.buildPage({ inlineData: withFlag(buy.id, true) }));
         how = "the card's own buy, unflagged in the snapshot, with a 75% flag added";
       }
     }
+    if (!SUBJECT && STATE_PRICE) {
+      const vice = cardVice(appReal.text, OWNED, LIVE.elements);
+      if (vice && fitEl(vice)) {
+        SUBJECT = { id: vice.id, name: vice.web_name, status: "a, flag added by the test:", chance: 75, kind: "vice" };
+        appCtrl = appReal;
+        appFlag = await appCard(H.buildPage({ inlineData: withFlag(vice.id, true) }));
+        how = "the card names no buy, so its own vice (owned, id-resolved), unflagged in the snapshot, with a 75% flag added";
+      }
+    }
     const ctrlText = appCtrl.text;
+    const subjectOut = function (subj, ctrl, flagged) {
+      if (!subj) return false;
+      if (subj.kind === "vice") return new RegExp("vice\\s+" + subj.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\.(?=\\s|$)").test(ctrl.replace(/\n/g, " ")) && goneFrom(subj.name, flagged.replace(/\n/g, " "));
+      return rx(subj.name).test(ctrl) && !rx(subj.name).test(flagged);
+    };
     H.assert("C1-flagged-player-is-absent-from-the-recommendation",
-      !!SUBJECT && appFlag.plan === "app" && appCtrl.plan === "app" && rx(SUBJECT.name).test(ctrlText) && !rx(SUBJECT.name).test(appFlag.text),
+      !!SUBJECT && appFlag.plan === "app" && appCtrl.plan === "app" && subjectOut(SUBJECT, ctrlText, appFlag.text),
       SUBJECT ? "on the app's own card (landing " + appFlag.plan + " / " + appCtrl.plan + " with a typed price): subject " + SUBJECT.name + " (id " + SUBJECT.id + ", " + how + "; status " + SUBJECT.status + " " + SUBJECT.chance +
-        "%); unflagged the card names him = " + rx(SUBJECT.name).test(ctrlText) + "; flagged the card names him = " + rx(SUBJECT.name).test(appFlag.text)
-        : "none of " + SUBJECTS.length + " flagged candidates (" + SUBJECTS.map(function (c) { return c.name; }).join(", ") + ") is named on the app's card once unflagged, and the card names no fit buy — the control is unsound");
+        "%); unflagged the card names him = " + rx(SUBJECT.name).test(ctrlText) + "; flagged the card names him = " + rx(SUBJECT.name).test(appFlag.text) +
+        (SUBJECT.kind === "vice" ? " (an owned vice may stay only as a sale), flagged card «" + appFlag.text.replace(/\s+/g, " ").slice(0, 110) + "»" : "")
+        : "none of " + SUBJECTS.length + " flagged candidates (" + SUBJECTS.map(function (c) { return c.name; }).join(", ") + ") is named on the app's card once unflagged, the card names no fit buy whose name is one element's alone, and no owned vice resolves to one id — the control is unsound");
+    /* E-241 mutations, on planted inputs so they bite in every week: (1) the GW15 namesake case — a hold card naming an owned
+       Gomez as vice, with an unowned fit Gomez in the snapshot — picks no buy and resolves the vice to the owned id; the old
+       name-only search would have taken the namesake; (2) an app that ignores the flag (the flagged card is the control) is
+       caught on both kinds of subject; (3) "vice B.Fernandes." is read whole, not stopped at "B."; (4) an owned vice the
+       flagged card sells passes, one it still names as vice or buys is caught. */
+    {
+      const els = [{ id: 1, web_name: "Gomez", status: "a", chance: null }, { id: 2, web_name: "Gomez", status: "a", chance: null },
+        { id: 3, web_name: "Haaland", status: "a", chance: null }, { id: 4, web_name: "B.Fernandes", status: "a", chance: null }, { id: 5, web_name: "Barry", status: "a", chance: null }];
+      const owned = new Set([1, 3, 4]);
+      const hold = "Hold — no transfer clears the bar. THEN Captain Haaland, vice Gomez. GW15 DEADLINE";
+      const oldPick = els.filter(function (e) { return !owned.has(e.id) && fitEl(e) && rx(e.web_name).test(hold); })[0];
+      const v = cardVice(hold, owned, els), vB = cardVice("THEN Captain Haaland, vice B.Fernandes. GW15", owned, els);
+      const bSubj = { id: 5, name: "Barry", kind: "buy" }, vSubj = { id: 1, name: "Gomez", kind: "vice" };
+      const buyCard = "IN ORDER Sell Gomez · Buy Barry THEN Captain Haaland, vice B.Fernandes.";
+      H.assert("C1-E241-mutations-a-namesake-is-never-the-subject-an-app-that-ignores-the-flag-is-caught-and-a-full-stop-inside-a-name-is-read-whole",
+        !!oldPick && oldPick.id === 2 && pickBuy(hold, owned, els, fitEl) === null && !!v && v.id === 1 && !!vB && vB.id === 4 &&
+          !subjectOut(bSubj, buyCard, buyCard) && subjectOut(bSubj, buyCard, "Hold. Captain Haaland, vice B.Fernandes.") &&
+          !subjectOut(vSubj, hold, hold) && subjectOut(vSubj, hold, "IN ORDER Sell Gomez · Buy Barry THEN Captain Haaland, vice B.Fernandes.") &&
+          !subjectOut(vSubj, hold, "IN ORDER Sell Janelt · Buy Gomez THEN Captain Haaland, vice B.Fernandes.") && !subjectOut(vSubj, hold, "Captain Gomez, vice Haaland."),
+        "old name-only pick id " + (oldPick ? oldPick.id : "none") + " (the namesake), new pick " + JSON.stringify(pickBuy(hold, owned, els, fitEl)) + ", vice resolves to id " + (v ? v.id : "none") +
+          ", «vice B.Fernandes.» resolves to id " + (vB ? vB.id : "none") + "; flag ignored caught on a buy " + !subjectOut(bSubj, buyCard, buyCard) + " and on a vice " + !subjectOut(vSubj, hold, hold) +
+          "; a flagged vice sold passes " + subjectOut(vSubj, hold, "IN ORDER Sell Gomez · Buy Barry THEN Captain Haaland, vice B.Fernandes.") + ", bought or captained caught " +
+          (!subjectOut(vSubj, hold, "IN ORDER Sell Janelt · Buy Gomez THEN Captain Haaland, vice B.Fernandes.") && !subjectOut(vSubj, hold, "Captain Gomez, vice Haaland.")));
+    }
     // Half two: the other direction, which cannot age at all. Take whoever the shipped plan
     // actually captains, flag him, and he must leave the armband, the vice slot and the fifteen.
     const shippedCap = (oneLine.match(/Captain\s+([^,.·]+)/) || [])[1];
@@ -395,15 +471,9 @@ async function main() {
        saying he goes, as the convergence sentence does on a wildcard card. That is the rule being kept, and this check read
        his name in the sell step as the rule being broken. He may be named only where the card says he is out, in the
        convergence sentence or as a step that sells him; never as the captain, the vice, a buy or a pick. */
-    const escN = function (name) { return name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); };
-    const outSaid = function (text, name) {
-      const t = text.replace(/The convergence rule drops [^.]*\./g, "");
-      return name ? t.replace(new RegExp("\\bSell\\s+" + escN(name) + "(?![\\w'’-])", "g"), "Sell") : t;
-    };
-    const gone = function (name, text) {
-      const e = escN(name);
-      return !new RegExp("(Captain|vice|Buy)\\s+" + e, "i").test(text) && !rx(name).test(outSaid(text, name));
-    };
+    // E-241: the three helpers moved to module level unchanged (escN, outSaidText, goneFrom), so section 3's first check can use them.
+    const outSaid = outSaidText;
+    const gone = goneFrom;
     H.assert("C1-the-flag-rule-reads-a-sell-step-as-out-and-anything-else-as-still-in",
       gone("Haaland", "Make 2 transfers. IN ORDER Sell Haaland · Sell Diop · Buy Barry THEN Captain Isak, vice Barry") &&
       !gone("Haaland", "IN ORDER Sell Diop · Buy Haaland THEN Captain Isak") && !gone("Haaland", "Hold. Captain Haaland, vice Isak") &&
@@ -1230,13 +1300,15 @@ async function main() {
           const l = document.querySelector(".landing");
           const names = l ? l.querySelector(".names") : null;
           const t = l ? l.innerText : "";
-          const m = t.match(/Captain\s+([^,]+),\s*vice\s+([^.]+)\./);
+          // E-241: the vice is read to the full stop that ends the line, so "vice B.Fernandes." is not cut at "B."
+          const m = t.replace(/\s+/g, " ").match(/Captain\s+([^,]+),\s*vice\s+(.+?)\.(?=\s|$)/);
           return {
             fifteen: names ? names.innerText.replace(/\s+/g, " ").trim() : "",
             captain: m ? m[1].trim() : "",
             vice: m ? m[2].trim() : "",
             words: t.trim().split(/\s+/).length,
-            plan: l ? l.getAttribute("data-plan") || "" : ""
+            plan: l ? l.getAttribute("data-plan") || "" : "",
+            text: t.replace(/\s+/g, " ")
           };
         });
         await lc.close();
@@ -1252,27 +1324,62 @@ async function main() {
           const l = document.querySelector(".landing");
           const names = l ? l.querySelector(".names") : null;
           const t = l ? l.innerText : "";
-          const m = t.match(/Captain\s+([^,]+),\s*vice\s+([^.]+)\./);
+          const m = t.replace(/\s+/g, " ").match(/Captain\s+([^,]+),\s*vice\s+(.+?)\.(?=\s|$)/);
           return { fifteen: names ? names.innerText.replace(/\s+/g, " ").trim() : "", captain: m ? m[1].trim() : "", vice: m ? m[2].trim() : "",
-            words: t.trim().split(/\s+/).length, plan: l ? l.getAttribute("data-plan") || "" : "" };
+            words: t.trim().split(/\s+/).length, plan: l ? l.getAttribute("data-plan") || "" : "", text: t.replace(/\s+/g, " ") };
         });
         await lc.close();
       }
       const a = lockShots.pure, b = lockShots.locked, c = lockShots.app;
       // E-180: the lock is a wildcard setting. When the written plan opens with a transfer week the app's own card has no
       // fifteen to move and the solved card stays (it was not solved on the lock); the twin holds that instead.
-      let WK = null;
-      try { WK = (new Function(require("fs").readFileSync(require("path").join(__dirname, "..", "data", "weekly.js"), "utf8") + "\n;return WEEKLY;"))(); } catch (e) { WK = null; }
-      if (WK && WK.classic && WK.classic.plan !== "wildcard") H.assert("locking-the-premiums-leaves-a-transfer-week-plan-on-the-landing-with-its-armband-(E-180)",
-        a.plan === "solved" && b.plan === "solved" && a.captain === b.captain && a.vice === b.vice && a.captain !== "" && b.vice !== "" && a.words < 110 && b.words < 110 && c.plan === "app" && c.captain !== "" && c.words < 110,
-        "unlocked (" + a.plan + "): captain " + a.captain + ", vice " + a.vice + ", " + a.words + " words · locked (" + b.plan + "): captain " + b.captain + ", vice " + b.vice + " · the app's own card (" + c.plan + "): captain " + c.captain);
+      /* (11 Dec 2026, ERRORS.md E-241) Restated on the first week's own chip, read from data/plan.json, the field the app's
+         solvedPlanView reads. The branch used to key on WEEKLY.classic.plan !== "wildcard", and weekly.js labels a Free Hit
+         week "transfers" (GW15): the check expected the solved card to stay under the lock, while the app, by its E-180 rule,
+         sets aside any whole-squad week (wildcard or free hit), because that fifteen was not solved on the lock. The rule in
+         each state: a transfer week keeps the solved card and its armband under the lock; a whole-squad week is set aside and
+         says why, and the lock moves the app's own fifteen only where its card carries one (a wildcard card). A card with no
+         fifteen (a hold or a transfer card) reads the same locked and unlocked. Every name read off a card must be one
+         element's name in the snapshot (the vice used to be read as "B"). lockRule holds it; the mutations follow. */
+      const w0 = PLAN.plan && Array.isArray(PLAN.plan.weeks) ? PLAN.plan.weeks[0] : null;
+      const w0chip = w0 ? w0.chip || "" : "";
+      const isName = function (n) { return LIVE.elements.some(function (e) { return e.web_name === n; }); };
+      const lockRule = function (a, b, c, chip) {
+        const whole = chip === "wildcard" || chip === "freehit";
+        const named = function (x) { return x.captain !== "" && x.captain !== "\u2014" && x.vice !== "" && x.vice !== "\u2014" && isName(x.captain) && isName(x.vice); };
+        const short = a.words < 110 && b.words < 110 && c.words < 110;
+        if (!whole) return a.plan === "solved" && b.plan === "solved" && a.captain === b.captain && a.vice === b.vice && named(a) && named(b) && short && c.plan === "app" && c.captain !== "";
+        const base = a.plan === "solved" && b.plan === "app" && /Solved plan set aside: the premiums are locked/.test(b.text) && c.plan === "app" &&
+          named(a) && named(b) && named(c) && short && a.fifteen !== b.fifteen;
+        return base && (c.fifteen !== ""
+          ? b.fifteen !== "" && b.fifteen !== c.fifteen                                  // a wildcard card: the lock moves its fifteen
+          : b.fifteen === "" && b.captain === c.captain && b.vice === c.vice);           // no fifteen on the card: nothing for the lock to move
+      };
+      const lockDetail = "first week GW" + (w0 ? w0.gw : "?") + " chip " + (w0chip || "none") + " · unlocked (" + a.plan + "): captain " + a.captain + ", vice " + a.vice + ", " + a.words + " words · locked (" + b.plan + "): captain " + b.captain + ", vice " + b.vice + ", " + b.words + " words" +
+        (b.plan === "app" ? " «" + (b.text.match(/Solved plan set aside:[^.]*\./) || [""])[0] + "»" : "") + " · the app's own card (" + c.plan + "): captain " + c.captain + ", vice " + c.vice + ", " + c.words + " words, " +
+        (c.fifteen ? "a fifteen, which the lock " + (c.fifteen === b.fifteen ? "does not move" : "moves") : "no fifteen on it (a hold or transfer card), locked it reads captain " + b.captain + ", vice " + b.vice);
+      if (!(w0chip === "wildcard" || w0chip === "freehit")) H.assert("locking-the-premiums-leaves-a-transfer-week-plan-on-the-landing-with-its-armband-(E-180)",
+        !!STATE_PRICE && lockRule(a, b, c, w0chip), lockDetail);
       else H.assert("locking-the-premiums-changes-the-landing-fifteen-and-keeps-a-captain",
-        !!STATE_PRICE && c.plan === "app" && b.plan === "app" && c.fifteen !== "" && b.fifteen !== "" && c.fifteen !== b.fifteen && a.fifteen !== b.fifteen &&
-          a.captain !== "" && a.captain !== "\u2014" && b.captain !== "" && b.captain !== "\u2014" && c.captain !== "" && c.captain !== "\u2014" &&
-          b.vice !== "" && b.vice !== "\u2014" && a.words < 110 && b.words < 110 && c.words < 110,
-        "unlocked (" + a.plan + " card): captain " + a.captain + ", vice " + a.vice + ", " + a.words + " words · the app's own unlocked card: captain " + c.captain +
-          ", " + c.words + " words · locked (" + b.plan + " card): captain " + b.captain + ", vice " + b.vice + ", " + b.words + " words · the app's own two fifteens " +
-          (c.fifteen === b.fifteen ? "are identical (the lock did nothing)" : "differ") + ", the landing's " + (a.fifteen === b.fifteen ? "does not move" : "moves"));
+        !!STATE_PRICE && lockRule(a, b, c, w0chip), lockDetail);
+      // E-241 mutations on planted readings, so both kinds of first week are held whichever this week is.
+      {
+        const sv = { plan: "solved", captain: "Haaland", vice: "B.Fernandes", words: 96, fifteen: "Tzolakis · Gabriel", text: "" };
+        const hold = { plan: "app", captain: "Haaland", vice: "Gomez", words: 40, fifteen: "", text: "Hold. Solved plan set aside: 1 match price is overridden on the Odds tab." };
+        const holdL = Object.assign({}, hold, { text: "Hold. Solved plan set aside: the premiums are locked in on the Plan tab." });
+        const wcC = Object.assign({}, hold, { fifteen: "Raya · Saliba" }), wcL = Object.assign({}, holdL, { fifteen: "Raya · Gabriel" });
+        const cut = Object.assign({}, sv, { vice: "B" });   // the old reading of "vice B.Fernandes."
+        const okT = lockRule(sv, sv, hold, null), okFH = lockRule(sv, holdL, hold, "freehit"), okWC = lockRule(sv, wcL, wcC, "wildcard");
+        const m1 = lockRule(sv, holdL, hold, null);                                   // a transfer week set aside by the lock
+        const m2 = lockRule(sv, sv, hold, "freehit");                                 // a free-hit week the lock left solved
+        const m3 = lockRule(sv, Object.assign({}, wcL, { fifteen: wcC.fifteen }), wcC, "wildcard");   // a wildcard card the lock did not move
+        const m4 = lockRule(cut, cut, hold, null);                                    // a vice cut at the full stop
+        const m5 = lockRule(sv, Object.assign({}, holdL, { vice: "Gabriel" }), hold, "freehit");      // a card with no fifteen that the lock changed
+        H.assert("locking-the-premiums-E241-mutations-each-kind-of-first-week-passes-its-own-rule-and-the-other-week's-answer-a-still-wildcard-card-a-cut-vice-and-a-moved-hold-card-are-caught",
+          okT && okFH && okWC && !m1 && !m2 && !m3 && !m4 && !m5,
+          "transfer week " + okT + ", free-hit week " + okFH + ", wildcard week " + okWC + " · caught: transfer week set aside " + !m1 + ", free-hit week kept solved " + !m2 +
+            ", wildcard fifteen not moved " + !m3 + ", vice read as «B» " + !m4 + ", hold card changed by the lock " + !m5);
+      }
     }
 
     // ---------------------------------------------------------- F4 / F5 / F8 caveat panels
@@ -1442,6 +1549,11 @@ async function main() {
           if (px < out.minPx) out.minPx = px;
           if (eff < out.minEff) out.minEff = eff;
         });
+        // E-241: what the views drew, counted apart from the type probe, so the count of texts measured is checked against the data
+        out.pvNames = document.querySelectorAll(".pv-n").length;
+        out.bars = document.querySelectorAll(".rw .rw-f").length;
+        out.chipLabels = Array.prototype.filter.call(document.querySelectorAll(".rw text.rw-ch"), function (e) { return e.textContent.trim(); }).length;
+        out.gwLabels = Array.prototype.filter.call(document.querySelectorAll(".rw text.rw-gw"), function (e) { return e.textContent.trim(); }).length;
         return out;
       };
       const widths = [360, 390, 430], res = {};
@@ -1458,9 +1570,42 @@ async function main() {
       H.assert("V4D-no-horizontal-scroll-at-360-390-and-430-with-the-pitches-and-the-runway-open-and-no-part-of-them-leaves-the-viewport",
         keys.every(function (k) { const r = res[k]; return r.sw <= r.vw && r.wide === 0 && r.boxes.length >= 1 && r.boxes.every(function (b) { return b.l >= -0.5 && b.r <= r.vw + 0.5; }); }),
         keys.map(function (k) { const r = res[k]; return k + " scroll " + r.sw + "/" + r.vw + " out " + r.wide + " box " + r.boxes.map(function (b) { return b.id + " " + b.w.toFixed(0); }).join(","); }).join(" · "));
+      /* (11 Dec 2026, ERRORS.md E-241) The floor was "at least 8 texts measured", a guard against a probe that measures nothing.
+         GW15's runway has five planned weeks (GW15-19) and two chip weeks, so it draws seven labels, every one at 11px, and the
+         guard went red on a view with no small text. The guard now asks for exactly what the data says each view draws: a
+         pitch names fifteen players (the squad shape, B2), and the runway draws one bar per planned week of data/plan.json, one
+         chip label per chip week and a GW label every stride-th week (runwayGeom's own rule on src/ui.jsx's RW_W and RW_PAD),
+         and the probe must have measured at least that many texts. A view with fewer drawn labels than its data, or any text
+         under 11px as computed or as rendered, is red. */
+      const PW = PLAN.plan && Array.isArray(PLAN.plan.weeks) ? PLAN.plan.weeks : [];
+      const RWC = (function () { try { const m = require("fs").readFileSync(path.join(ROOT, "src", "ui.jsx"), "utf8").match(/const RW_W = (\d+),[^;]*RW_PAD = (\d+);/); return m ? { w: Number(m[1]), pad: Number(m[2]) } : null; } catch (e) { return null; } })();
+      const want = (function () {
+        const n = PW.length, slot = RWC && n ? (RWC.w - 2 * RWC.pad) / n : 0, stride = slot >= 18 ? 1 : Math.ceil(18 / (slot || 1));
+        return { bars: n, chips: PW.filter(function (w) { return !!w.chip; }).length, gws: n ? Math.ceil(n / stride) : 0 };
+      })();
+      const v4dOk = function (k, r) {
+        const drawn = k.indexOf("plan") === 0
+          ? !!RWC && want.bars > 0 && r.bars === want.bars && r.chipLabels === want.chips && r.gwLabels === want.gws && r.texts >= want.chips + want.gws
+          : r.pvNames === 15 && r.texts >= 15;
+        return drawn && r.minPx >= 11 && r.minEff >= 10.99;
+      };
       H.assert("V4D-the-type-floor-holds-in-the-new-views-as-computed-and-as-rendered-SVG-text-included",
-        keys.every(function (k) { const r = res[k]; return r.texts >= 8 && r.minPx >= 11 && r.minEff >= 10.99; }),
-        keys.map(function (k) { const r = res[k]; return k + " " + r.texts + " texts, min " + r.minPx + "px computed, " + r.minEff.toFixed(2) + "px rendered"; }).join(" · "));
+        keys.every(function (k) { return v4dOk(k, res[k]); }),
+        keys.map(function (k) { const r = res[k]; return k + " " + r.texts + " texts" + (k.indexOf("plan") === 0 ? " (bars " + r.bars + "/" + want.bars + ", chip labels " + r.chipLabels + "/" + want.chips + ", GW labels " + r.gwLabels + "/" + want.gws + ")" : " (" + r.pvNames + " names)") + ", min " + r.minPx + "px computed, " + r.minEff.toFixed(2) + "px rendered"; }).join(" · "));
+      // E-241 mutations on the live plan view at 390: a runway label forced to 9px, and one chip label taken out, are each caught.
+      {
+        await fresh({ html: html, mode: "full", now: NOW, ui: UIS.plan });
+        await page.waitForSelector('[data-testid="plan-runway"]', { timeout: 10000 });
+        const base = await page.evaluate(probe);
+        await page.evaluate(function () { const st = document.createElement("style"); st.id = "e241-9px"; st.textContent = ".rw text.rw-gw{font-size:9px !important}"; document.head.appendChild(st); });
+        const small = await page.evaluate(probe);
+        await page.evaluate(function () { const st = document.getElementById("e241-9px"); if (st) st.remove(); const ch = document.querySelector(".rw text.rw-ch"); if (ch) ch.remove(); });
+        const lost = await page.evaluate(probe);
+        H.assert("V4D-E241-mutations-a-9px-runway-label-and-a-missing-chip-label-are-each-caught",
+          v4dOk("plan@390", base) && !v4dOk("plan@390", small) && (want.chips === 0 || !v4dOk("plan@390", lost)),
+          "as drawn " + v4dOk("plan@390", base) + " (" + base.texts + " texts, min " + base.minEff.toFixed(2) + "px) · 9px label caught " + !v4dOk("plan@390", small) + " (min " + small.minEff.toFixed(2) + "px) · chip label removed caught " + !v4dOk("plan@390", lost) + " (" + lost.chipLabels + " of " + want.chips + ")" +
+            (want.chips > 0 ? "" : " · SKIP the removal half: the plan has no chip week, so there is no chip label to remove"));
+      }
 
       // v46 review and re-check: every pitch name is read whole (at most two lines, never cut off by itself or by the pitch), and no two
       // players' shirts or names touch, at 360, 390 and 430, in both games. Each clause has a self-test: a forced clip with

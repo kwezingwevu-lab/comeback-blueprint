@@ -16,7 +16,7 @@
  * gain in the gameweek it first counts, its gain from that gameweek to the re-draft and, where the block carries it and the
  * FPL month ends before the re-draft, its gain to the month's last gameweek. A line that loses Draft points to the re-draft
  * (its horizon figure is negative) ends with the words "costs later", the mark the app's sheet and data/weekly.js carry
- * (FIX-11DEC, 11 Dec 2026: the text printed the negative figure and never the words).
+ * (E-240, 11 Dec 2026: the text printed the negative figure and never the words).
  *
  * WHAT IT DOES NOT PRINT. How likely a claim is to land. The model's own land odds have shown no skill and may read 0% or
  * 100%; the figure to quote is the app's Lands column, the record of lodged claims (N5, E-229), and the text points there.

@@ -1050,6 +1050,20 @@ async function main() {
       audit.drop.length + " of " + dead.length + " no-start players DROP (" + audit.detail.map((d) => d.name + " " + d.starts_last3 + "/3").join(", ") + ")");
   }
 
+  /* E-241: the rule for a week that ships moves, shared by check 31 and its mutations (31b). With a runner-up the margin is
+     the plan less the first genuinely different one (E-008) and above 0; with none, the runner-up is the hold (value 0), so
+     the margin is the plan's own value, which must clear holding unless a forced sell carries the plan (C2 step 1). The
+     confidence is the word the engine's own thresholds give that margin, LOW only for a forced sell under MED. */
+  const marginKey = (p) => p ? p.moves.map((m) => m.out).sort((a, b) => a - b).join(",") + ">" + p.moves.map((m) => m.in).sort((a, b) => a - b).join(",") : "";
+  const marginShippedOk = (T) => {
+    const a0 = T.alternatives[0] || null, forced = T.moves.some((m) => m.forced);
+    const word = T.margin >= E.MARGIN_HIGH ? "HIGH" : T.margin >= E.MARGIN_MED ? "MED" : null;
+    const confOk = word ? T.confidence === word : (T.confidence === "LOW" && forced);
+    if (!(T.moves.length > 0 && confOk)) return false;
+    if (!a0) return Math.abs(T.margin - T.value) < 1e-9 && (T.value > 0 || forced);
+    return T.alternatives.every((p) => marginKey(p) !== marginKey(T)) && Math.abs(T.margin - (T.value - a0.value)) < 1e-9 && T.margin > 0;
+  };
+
   // ---- 31 · E-008: the margin is measured against a genuinely different plan
   {
     const bestIns = tp.moves.map((m) => m.in).sort((a, b) => a - b).join(",");
@@ -1073,11 +1087,20 @@ async function main() {
       return T.confidence === "hold" && T.moves.length === 0 && T.value === 0 && T.k === 0 && T.hits === 0 && !!a0 && a0.moves.length > 0
         && (!a1 || setKey(a1) !== setKey(a0)) && Math.abs(T.margin - (a1 ? a0.value - a1.value : a0.value)) < 1e-9 && T.margin >= 0 && T.margin < MED;
     };
+    /* (11 Dec 2026, ERRORS.md E-241) Restated for a week where one plan alone passes every gate. Holding is always a
+       genuinely different plan (no player out, none in, value 0), so when the search finds no second plan the runner-up is
+       the hold and the margin is the plan's own value; the engine says so (res.margin = best.value, alternatives empty).
+       On GW15's data exactly one plan passes: Evanilson makes a fourth Bournemouth player unless Hill goes, and Hill to
+       Gabriel needs Isak's money with £0.0m in the bank, so the pair is the only legal plan with each swap clearing C1
+       rule 1. The check demanded a second plan and went red on a correct answer. shippedOk holds both shapes: with
+       alternatives, the margin is best less the first genuinely different one; without, the margin is the plan's value,
+       which must clear holding (above 0), and the confidence is the thresholds' word for it. */
+    const shippedOk = marginShippedOk;
     const shipped = tp.moves.length > 0;
     assert("margin-against-a-genuinely-different-plan",
-      shipped ? (different && reconciles && tp.margin > 0) : holdOk(tp),
+      shipped ? shippedOk(tp) : holdOk(tp),
       shipped
-        ? "best plan " + tp.value.toFixed(2) + " (" + tp.moves.map((m) => m.outName + "→" + m.inName).join(", ") + "), next genuinely different " + (alt ? alt.value.toFixed(2) + " (" + alt.moves.map((m) => m.outName + "→" + m.inName).join(", ") + ")" : "none") + ", margin " + tp.margin.toFixed(2) + " → " + tp.confidence
+        ? "best plan " + tp.value.toFixed(2) + " (" + tp.moves.map((m) => m.outName + "→" + m.inName).join(", ") + "), next genuinely different " + (alt ? alt.value.toFixed(2) + " (" + alt.moves.map((m) => m.outName + "→" + m.inName).join(", ") + ")" : "the hold (no other plan passes every gate), 0.00") + ", margin " + tp.margin.toFixed(2) + " → " + tp.confidence
         : "the protocol holds: best considered " + (tp.alternatives[0] ? tp.alternatives[0].value.toFixed(2) + " (" + tp.alternatives[0].moves.map((m) => m.outName + "→" + m.inName).join(", ") + ")" : "none") + ", next genuinely different " + (tp.alternatives[1] ? tp.alternatives[1].value.toFixed(2) + " (" + tp.alternatives[1].moves.map((m) => m.outName + "→" + m.inName).join(", ") + ")" : "none") + ", margin " + tp.margin.toFixed(2) + " under " + MED + " → " + tp.confidence);
     /* The hold path is held every week, not only in a week the protocol happens to hold: when this week ships moves, the
        protocol is asked again at each free-transfer count and the first answer that holds for a thin margin is the one the
@@ -1095,6 +1118,37 @@ async function main() {
       assert("margin-mutations-on-a-hold-week-the-same-pair-swapped-as-runner-up-a-margin-half-a-point-off-and-a-hold-that-still-reports-the-plan's-value-are-each-caught",
         !holdOk(swapped) && !holdOk(offBy) && !holdOk(withMoves), "same pair swapped " + !holdOk(swapped) + " · margin off " + !holdOk(offBy) + " · value kept " + !holdOk(withMoves));
     }
+  }
+
+  /* ---- 31b · E-241: both shipped shapes held every week, with mutations. The other shape is found by asking the protocol
+     again at each free-transfer count (as the hold path above is): a count that ships with alternatives, and one that ships
+     with none. Where no count gives a shape, it is a named skip that says so. */
+  {
+    const shippedOk = marginShippedOk;
+    const runs = [0, 1, 2, 3, 4, 5].map((n) => { try { return E.transferProtocol(Object.assign({}, STATE, { ft: n }), ctx); } catch (e) { return null; } }).filter((T) => T && T.moves.length > 0);
+    const withAlt = runs.filter((T) => T.alternatives.length > 0)[0] || null;
+    const alone = runs.filter((T) => T.alternatives.length === 0)[0] || null;
+    const say = (T) => "ft " + T.ft + ": " + T.value.toFixed(2) + " (" + T.moves.map((m) => m.outName + "→" + m.inName).join(", ") + "), margin " + T.margin.toFixed(2) + " " + T.confidence;
+    // When no count ships a runner-up, the shape is planted on a real shipped plan: one genuinely different runner-up a
+    // point below it (margin 1.00, MED), so the rule and its mutations still run, and the detail says it was planted.
+    const altBase = withAlt || (alone ? Object.assign({}, alone, { margin: 1, confidence: "MED",
+      alternatives: [{ value: alone.value - 1, k: 1, hits: 0, moves: [{ out: -1, in: -2, outName: "planted", inName: "planted", gain: 0 }] }] }) : null);
+    if (altBase) {
+      const same = Object.assign({}, altBase, { alternatives: [Object.assign({}, altBase.alternatives[0], { moves: altBase.moves.slice().reverse() })].concat(altBase.alternatives.slice(1)), margin: 0 });
+      const off = Object.assign({}, altBase, { margin: altBase.margin + 0.5 });
+      assert("margin-E241-a-plan-with-alternatives-is-measured-against-the-first-genuinely-different-one-and-the-same-pair-swapped-or-a-margin-off-by-half-a-point-is-caught",
+        shippedOk(altBase) && !shippedOk(same) && !shippedOk(off),
+        (withAlt ? say(withAlt) : "planted on " + say(alone) + " (no free-transfer count from 0 to 5 ships a runner-up on this snapshot): a runner-up 1.00 below, MED") +
+          " · same pair swapped caught " + !shippedOk(same) + " · margin off caught " + !shippedOk(off));
+    } else console.log("SKIP margin-E241-a-plan-with-alternatives — no free-transfer count from 0 to 5 ships a plan on this snapshot, so there is no plan to measure or plant on");
+    if (alone) {
+      const vsAir = Object.assign({}, alone, { margin: alone.value + 1 });                   // a margin against a runner-up that does not exist
+      const vsSelf = Object.assign({}, alone, { margin: 0, confidence: "hold" });             // the plan measured against itself
+      const badWord = Object.assign({}, alone, { confidence: alone.confidence === "HIGH" ? "MED" : "HIGH" });
+      assert("margin-E241-a-plan-that-alone-passes-every-gate-is-measured-against-the-hold-and-a-margin-against-nothing-against-itself-or-with-the-wrong-word-is-caught",
+        shippedOk(alone) && !shippedOk(vsAir) && !shippedOk(vsSelf) && !shippedOk(badWord),
+        say(alone) + " against the hold (0) · a margin of value+1 caught " + !shippedOk(vsAir) + " · margin 0 against itself caught " + !shippedOk(vsSelf) + " · the wrong word caught " + !shippedOk(badWord));
+    } else console.log("SKIP margin-E241-a-plan-that-alone-passes-every-gate — at every free-transfer count from 0 to 5 that ships a plan, the search also finds a genuinely different one, so the hold is never the runner-up on this snapshot");
   }
 
   // ---- 32 · E-004: the free-transfer budget is respected, and a hit is charged when it is not

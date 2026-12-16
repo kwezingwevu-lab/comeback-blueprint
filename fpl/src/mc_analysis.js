@@ -23,7 +23,7 @@
  *   headToHead(M, DATA, opts)              the Draft head-to-head for the gameweek in focus (B8)
  *   greedyTransfers(M, DATA, opts)         the greedy transfer search, moves named out -> in (B4)
  *   claimability(M, DATA)                  the waiver pool with the phase-aware "how to get him" (B5)
- *   weekFirstClaims(M, DATA, pairs, opts)  the claims sheet before the run (E-225, "GW13 points above all"; FIX-11DEC, 11 Dec 2026: a backup
+ *   weekFirstClaims(M, DATA, pairs, opts)  the claims sheet before the run (E-225, "GW13 points above all"; E-240, 11 Dec 2026: a backup
  *                                           is tried at every place behind its first choice, and the horizon breaks a tie
  *                                           between two lists level on the gameweek): first choices
  *                                           from weekFirstSwaps over the fit waiver pool, then the claim list (backups,
@@ -399,7 +399,7 @@ function monthEndOf(DATA, g, g1) {
   const ph = (DATA && DATA.gw && Array.isArray(DATA.gw.phases) ? DATA.gw.phases : []).find(function (x) { return x && x.id !== 1 && x.start <= g && g <= x.stop; });
   return ph ? Math.min(ph.stop, g1) : null;
 }
-/* ─────────────── the week-first claims sheet before the run (E-225, the manager's rule of 30 Nov 2026; FIX-11DEC) ───────────────
+/* ─────────────── the week-first claims sheet before the run (E-225, the manager's rule of 30 Nov 2026; E-240) ───────────────
    "GW13 points above all": before the waiver run the sheet the app writes ranks its first choices as weekFirstSwaps does
    after it (every fit player in the waiver pool against every same-position roster player; the coming gameweek's best
    eleven first, the Draft horizon only breaking ties within 0.005; never a line that lowers the week), and then lodges the
@@ -408,7 +408,7 @@ function monthEndOf(DATA, g, g1) {
    scored on the same runs on two measures: the gameweek (claimsMC with opt.value, the next gameweek's best eleven) and the
    horizon (the same call without it, the Draft value g0..g1).
      start   the week-first lines, in order;
-     lists   from the list in hand, each pass tries (FIX-11DEC, 11 Dec 2026):
+     lists   from the list in hand, each pass tries (E-240, 11 Dec 2026):
                insert  every backup not on it (a fit pool player off the roster, for a drop already on the list or any outfield
                        roster player, that raises the week as a single swap on today's roster) at EVERY place behind the first
                        choice for the same drop, the end included, or at every place when no first choice uses its drop.
@@ -426,7 +426,9 @@ function monthEndOf(DATA, g, g1) {
              alone, the one with the highest horizon mean is taken when it is more than MC_LIST_HZ_STEP above the one in hand;
              a list whose gameweek mean is lower by more than MC_LIST_STEP is never taken, whatever it gains later;
      stop    when no list qualifies, or after MC_LIST_PASSES passes. Every gameweek-first step sets a new highest gameweek
-             mean and every tie-break raises the horizon mean, so no list is taken twice. One pass scores at most
+             mean and every tie-break raises the horizon mean, so between two gameweek steps no list is taken twice; a horizon
+             step after a later gameweek step can return to a list held before, but each such return needs a new gameweek
+             step, so the search still ends without the cap (the cap is the bound on the work). One pass scores at most
              candidates x (lines + 1) + 2 x lines lists, each once (a list seen before is not scored again); `tried` is the
              number of lists scored on the gameweek and `triedHorizon` how many of them were also scored to the horizon.
              `path` is the lists taken, in order: { by: "start" | "gameweek" | "horizon", list, week, horizon }, the last one
@@ -503,7 +505,7 @@ function weekFirstClaims(M, DATA, pairs, opts) {
   const path = [step("start", cur)];
   for (let it = 0; it < MC_LIST_PASSES; it++) {
     const curW = wkR(cur).mean, used = new Set(cur.map(function (c) { return c.add; })), nb = [];
-    // insert: every unused backup at every place behind the first choice for its drop, the end first (FIX-11DEC)
+    // insert: every unused backup at every place behind the first choice for its drop, the end first (E-240)
     if (cur.length < MC_LIST_MAX) cands.forEach(function (c) {
       if (used.has(c.add)) return;
       const fi = cur.findIndex(function (x) { return x.kind === "first" && x.drop === c.drop; });

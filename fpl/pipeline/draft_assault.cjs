@@ -76,10 +76,7 @@ function draftAssault(M, MC, PLAN, parts, AN) {
   // is followed to the player who replaced him (the same position)
   const apply = (cur, q, repl) => { let t = q.drop; while (!cur.some((p) => p.id === t) && repl[t] != null) t = repl[t]; const k = cur.findIndex((p) => p.id === t); if (k < 0) return false; repl[t] = q.add; cur[k] = P[q.add]; return true; };
   const bestAt = (g) => { const cur = roster0.slice(), repl = {}; pairs.filter((q) => q.from <= g).forEach((q) => apply(cur, q, repl)); return cur; };
-  const best = bestAt(dEnd);
-  if (best.length !== 15 || new Set(best.map((p) => p.id)).size !== 15) return { ok: false, why: "the fifteen could not be built from the sheet's lines" };
-  const moves = pairs.map((q) => ({ add: q.add, drop: q.drop, pos: P[q.add].p, how: M.howToGet(P[q.add]), when: q.when, from: q.from,
-    land: q.when === "claim" && typeof land[q.add] === "number" ? land[q.add] : null, fit: fit(P[q.add]) }));
+  if (bestAt(dEnd).length !== 15 || new Set(bestAt(dEnd).map((p) => p.id)).size !== 15) return { ok: false, why: "the fifteen could not be built from the sheet's lines" };
   const valOf = (rosterFor, a, b) => { let v = 0; for (let g = a; g <= b; g++) v += M.squadValue(rosterFor(g), g, g, false); return r1(v); };
 
   // 2. the weekly streaming plan, from the fifteen, with the look-ahead searched. The pool is fit free agents, less the
@@ -116,9 +113,35 @@ function draftAssault(M, MC, PLAN, parts, AN) {
     }
     return { L, total, moves: n, weekly, rosterAt, end: cur };
   };
-  const span = dEnd - g0 + 1, tried = [1, 2, 3, 4, 5, 6, span].filter((L, i, a) => L >= 1 && L <= span && a.indexOf(L) === i).map(stream);
-  const pick = tried.slice().sort((a, b) => b.total - a.total || a.moves - b.moves)[0];
+  const span = dEnd - g0 + 1, Ls = [1, 2, 3, 4, 5, 6, span].filter((L, i, a) => L >= 1 && L <= span && a.indexOf(L) === i);
+  /* 11 Dec 2026 (page review finding 1): a next-run claim the weekly plan drops in the very week it lands, before he plays a
+     week, is a claim spent for nothing: on 11 Dec the sheet claimed Enzo for Cunha at the GW16 run and the weekly plan signed
+     Ayari, a free agent, for Enzo in GW16, so Enzo never played and the claim's GW16 gain was never collected. The manager's
+     rule (each gameweek's points first, E-219, E-225) decides between the two: the weekly line scores more in that very week
+     (greedySwaps only signs a line that raises it), so the weekly plan is right and the claim is the one to go. The pair
+     collapses: the claim leaves the fifteen (and, through best.collapsed, the sheet the app prints, the landing's count and
+     Part M), and the weekly plan is searched again without it, so the free agent goes straight in for the original drop when
+     that is still the best line. Repeated until no claim is dropped on arrival (at most once per claim). */
+  const collapsed = [];
+  let tried = Ls.map(stream), pick = tried.slice().sort((a, b) => b.total - a.total || a.moves - b.moves)[0];
+  for (let it = 0; it < 15; it++) {
+    const hit = pairs.find((q) => q.when === "next" && q.from > g0 && ((pick.weekly.find((w) => w.gw === q.from) || {}).moves || []).some((l) => l.drop === q.add));
+    if (!hit) break;
+    const by = pick.weekly.find((w) => w.gw === hit.from).moves.find((l) => l.drop === hit.add);
+    const before = { week: r1(pick.weekly.find((w) => w.gw === hit.from).xi), total: r1(pick.total) };
+    pairs = pairs.filter((q) => q !== hit);
+    tried = Ls.map(stream); pick = tried.slice().sort((a, b) => b.total - a.total || a.moves - b.moves)[0];
+    const wk = pick.weekly.find((w) => w.gw === hit.from) || { moves: [], xi: 0 }, line = wk.moves.find((l) => l.drop === hit.drop) || null;
+    collapsed.push({ add: hit.add, drop: hit.drop, gw: hit.from, by: by.add, byHow: by.how, byGain: by.gain,
+      // what the plan does instead for the original drop that week (null when the new search keeps him), and the plan's own
+      // figures that week and to the re-draft with the claim and without it: the collapse never lowers either
+      instead: line ? { add: line.add, drop: line.drop, how: line.how, gain: line.gain } : null,
+      week: { with: before.week, without: r1(wk.xi) }, total: { with: before.total, without: r1(pick.total) } });
+  }
   const weekly = pick.weekly, rosterAt = pick.rosterAt, end = pick.end;
+  const best = bestAt(dEnd);
+  const moves = pairs.map((q) => ({ add: q.add, drop: q.drop, pos: P[q.add].p, how: M.howToGet(P[q.add]), when: q.when, from: q.from,
+    land: q.when === "claim" && typeof land[q.add] === "number" ? land[q.add] : null, fit: fit(P[q.add]) }));
 
   // 3. trade asks, apart
   // flags before trades too (the audit of 30 Nov: the top asks were a player at 25%): an ask for a flagged player is left out
@@ -194,7 +217,7 @@ function draftAssault(M, MC, PLAN, parts, AN) {
 
   return { ok: true, game: "draft", gw: g0, monthEnd: mEnd, month: mo ? mo.name : null, dEnd, me,
     waiversProcessed: processed, waiverOrder: order, place,
-    best: { roster: best.map((p) => p.id), moves, held, solved: D.roster.slice() }, weekly, lookahead: pick.L, lookaheads: tried.map((t) => ({ L: t.L, total: r1(t.total), moves: t.moves })),
+    best: { roster: best.map((p) => p.id), moves, held, solved: D.roster.slice(), collapsed }, weekly, lookahead: pick.L, lookaheads: tried.map((t) => ({ L: t.L, total: r1(t.total), moves: t.moves })),
     rosterAt: Object.fromEntries(Object.keys(rosterAt).map((g) => [g, rosterAt[g].map((p) => p.id)])), rivalTaken,
     end: end.map((p) => p.id), trades: asks, tradesFlagged: asksFlagged, droppedHere, h2h,
     // the eleven to set this week with the fifteen (the audit of 30 Nov: df-xi and df-asis both show today's roster's)
@@ -217,6 +240,7 @@ if (require.main === module) {
   if (!R.ok) { console.log("draft_assault.cjs: " + R.why); process.exit(3); }
   const n = (id) => (M.P[id] ? M.P[id].n : String(id));
   console.log("Draft assault GW" + R.gw + "–" + R.monthEnd + " (" + R.month + "), GW" + R.place.run + " run place " + (R.place.known ? R.place.min : R.place.min + "–" + R.place.max) + " of " + R.place.of + (R.waiversProcessed ? " (waivers settled)" : " (waivers to come)"));
+  (R.best.collapsed || []).forEach((c) => console.log("  collapsed: the GW" + c.gw + " claim " + n(c.add) + " for " + n(c.drop) + " leaves the sheet (the weekly plan signed " + n(c.by) + " for him that week); instead " + (c.instead ? n(c.instead.add) + " for " + n(c.instead.drop) + " (" + c.instead.how + ")" : "keep " + n(c.drop)) + ", GW" + c.gw + " best XI " + c.week.with + " → " + c.week.without + ", to the re-draft " + c.total.with + " → " + c.total.without));
   if (R.best.held.length) console.log("  held back (flagged): " + R.best.held.map((h) => n(h.add) + " " + h.status).join(", "));
   if (R.rivalTaken.length) console.log("  left out of the weekly plan (the model gives them to rivals at this run): " + R.rivalTaken.map(n).join(", "));
   console.log("  best fifteen: " + (R.best.moves.map((m) => m.when + (m.from > R.gw ? " GW" + m.from : "") + " " + n(m.add) + " for " + n(m.drop) + (m.land != null ? " (" + Math.round(m.land * 100) + "%)" : "")).join(", ") || "no change"));

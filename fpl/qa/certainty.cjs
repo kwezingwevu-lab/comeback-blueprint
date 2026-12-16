@@ -9,9 +9,12 @@
  * reading), and each with a mutation of the source that must turn it red (E-070: a check that cannot fail is not one):
  *   1  identical options give exactly p 0.5, pRaw 0.5 and a zero mean, spread and range
  *   2  swapping a and b gives exactly 1 - p and the mirrored range (the canonical side order)
- *   3  a dominated option is favoured: sure points on top; the better-rated of two team-mates, player against player with
- *      no bench to stand in; and with the bench in place, where a substitute stands in for a man who does not play, the
- *      draws still favour the better-rated one and the calibrated call is never beyond a coin flip the other way
+ *   3  a dominated option is favoured: sure points on top; the league's widest-rated pair of team-mates in one slot of the
+ *      saved eleven, bench in place (the original fixture, at its original strength); the better-rated of two team-mates
+ *      player against player with no bench (3b); invariance: with no bench to stand in, the bench's effect is exactly 0
+ *      and every census pair is the rated fit byte for byte (3i); and the census with the bench in place: the calibrated
+ *      mean keeps the simulated mean's sign, the shift is (beta - 1) x (rated gap + bench effect), and no pair is called
+ *      beyond a coin flip for the worse-rated player (3n)
  *   4  one more sure point strictly raises p
  *   5  the same seed gives byte-equal entries; another seed stays within 4 Monte Carlo SEs
  *   6  junk in (twenty kinds, every export and the stage) gives ok false or a neutral value: no throw, no NaN
@@ -19,14 +22,17 @@
  *   8  the model-error SD is 0 if and only if no player's weight differs (common players cancel)
  *   9  Classic and Draft entries stay apart (N3): every entry is one game's, by its id
  *   10 the words change exactly at 0.60, 0.75, 0.90 and 0.97, and a printed figure never crosses its word
- *   11 the stage runs inside its 60 s budget, and stops at its hard limit rather than run on
+ *   11 the stage runs inside its 60 s budget; the clock never changes what it prints (a slow clock short of the hard limit
+ *      gives the frozen clock's block, byte for byte); past the hard limit it fails whole, every decision saying "time",
+ *      those drawn before the limit too
  *   12 the shift and the model error, as design section 3 writes them, on a case built here: the mean moves by
- *      (beta - 1) x c and the model variance is added once
+ *      (beta - 1) x c and the model variance is added once; with the bench's effect measured, (beta - 1) x (c + benchEffect)
  *   13 one engine call per week scores every option of a family on shared draws; a side fields all fifteen exactly in a
  *      bench boost week of a path its family draws (none, once the chip is played), and Bench Boost now is a family of
  *      its own, drawn last
  *   14 the draws point the way the expected points do (a against b, not b against a)
- *   15 the armband follows C1 unless the manager fixed the week himself, with a second view folded for the plan and with none
+ *   15 the armband follows C1 unless the manager fixed the week himself, with a second view folded for the plan, with none,
+ *      with data/pre.json as it stands and with a second view planted for the plan before the week was fixed
  *   16 a chance within sampling error of a line is drawn again at four times the draws, and says so if still close
  *   17 the edge shrink follows the decision's class (given: a head-to-head; searched: everything chosen by a search), a class
  *      the constants lack is refused, and the head-to-head names the raw figure published for the same match; each class's
@@ -36,7 +42,8 @@
  *      stated judgment) that reduces to the drawn figure with no widening at face value and falls with a lower level; its
  *      range is the chance at the judgment's own 10th and 90th percentiles of level, and its note carries no literal record
  * Plus the contract: PRE.certainty's shape, the entries the block must carry (when their data exists), the flags,
- * the c1Arm copy byte-equal to src/ui.jsx's, the constants file's drift from its first fit (a familywise bound on the drift's own error), and the record rules (every issued
+ * the c1Arm copy byte-equal to src/ui.jsx's, the drift alarm (every refit constant within 1.5 of its own standard errors of the
+ * anchor in force, the latest of a dated list whose history is kept and read back from git), and the record rules (every issued
  * origin's commit holds its own gameweek's block and is the last before its deadline; the issued origins cover every deadline from
  * the first engine block to the last finished gameweek; the rebuilt origins are labelled so and precede the first issued; the
  * adopted fit is the one the rule picks; LIMITS[0] states the counts and window the file holds), each with a mutation.
@@ -97,7 +104,7 @@ const Scap = Object.assign({}, S, { captain: S.vice, vice: S.captain });        
 // each kind is kept: any two (the swap and weight cases below), both rated inside the calibration pool (K.poolMin and over,
 // the players the record was fitted on), and the better one inside it with the other outside (every such pair is kept too)
 let Sdom = null, Slo = null, swapOut = null, swapIn = null;
-const PAIRS = { any: null, pool: null, out: null, outAll: [] };
+const PAIRS = { any: null, pool: null, out: null, outAll: [], poolAll: [], anyAll: [] };
 const slotFor = (pos) => S.xi.find((x) => x.p === pos && x.id !== S.captain.id && x.id !== (S.vice && S.vice.id));
 const seat = (Sx, pair, who) => { const slot = slotFor(pair.hi.p); return Object.assign({}, Sx, { xi: Sx.xi.map((x) => (x.id === slot.id ? who : x)) }); };
 {
@@ -106,28 +113,36 @@ const seat = (Sx, pair, who) => { const slot = slotFor(pair.hi.p); return Object
   const ep = (p) => E.ep(p, next), pair = (hi, lo) => ({ hi, lo, gap: ep(hi) - ep(lo) }), wider = (a, b) => (!a || b.gap > a.gap ? b : a);
   Object.keys(groups).sort().forEach((k) => {
     const g = groups[k].slice().sort((a, b) => ep(b) - ep(a) || a.id - b.id); if (g.length < 2 || !slotFor(g[0].p)) return;
-    const a = pair(g[0], g[g.length - 1]); if (a.gap > 1) PAIRS.any = wider(PAIRS.any, a);
+    const a = pair(g[0], g[g.length - 1]); if (a.gap > 1) { PAIRS.any = wider(PAIRS.any, a); PAIRS.anyAll.push(a); }
     if (!(ep(g[0]) >= K.poolMin)) return;
     const inside = g.filter((p) => ep(p) >= K.poolMin), outside = g.filter((p) => ep(p) < K.poolMin);
-    if (inside.length >= 2) { const b = pair(g[0], inside[inside.length - 1]); if (b.gap > 1) PAIRS.pool = wider(PAIRS.pool, b); }
+    if (inside.length >= 2) { const b = pair(g[0], inside[inside.length - 1]); if (b.gap > 1) { PAIRS.pool = wider(PAIRS.pool, b); PAIRS.poolAll.push(b); } }
     if (outside.length) { const c = pair(g[0], outside[outside.length - 1]); if (c.gap > 1) { PAIRS.out = wider(PAIRS.out, c); PAIRS.outAll.push(c); } }
   });
   if (PAIRS.any) { swapIn = PAIRS.any.hi; swapOut = PAIRS.any.lo; Sdom = seat(S, PAIRS.any, swapIn); Slo = seat(S, PAIRS.any, swapOut); }
 }
 
-/* One decision, as the stage makes it: one engine call per week, draws summed, model error added once. */
-function decide(Cm, A, B, gws, sure, n, seed) {
-  const D = new Float64Array(n), weeks = []; let epDiff = 0;
+/* One decision: one engine call per week, draws summed, model error added once. decide() hands the model error the rated
+   edge alone (no benchEffect: the unit checks below keep the meaning they had); decideB() is the decision as the stage
+   makes it since E-244: the same engine call scores both sides benchless too (simFamily's bench0), and each week carries
+   the bench's own effect (benchEffectOf). decideB returns { r, be, c, weeks } (be and c summed over the weeks); each week
+   also carries simMean, the week's simulated mean of a - b, which the model error never reads (the rejected design's copy
+   below does). */
+const mbarAt = (g) => { let s = 0, c = 0; Object.keys(P).forEach((id) => { const e = E.ep(P[id], g); if (e >= K.poolMin) { s += e; c++; } }); return s / c; };
+function decideB(Cm, A, B, gws, sure, n, seed, bench) {
+  const D = new Float64Array(n), weeks = []; let epDiff = 0, beT = 0, cT = 0;
   for (const g of gws) {
-    const r = Cm.simFamily(E, g, [A, B], n, Cm.seedFor(g, seed)); if (!r.ok) return r;
-    for (let i = 0; i < n; i++) D[i] += r.scores[0][i] - r.scores[1][i];
-    const w = Cm.weights(A, B), ep = {}, nf = {}, team = {};
-    Object.keys(w).forEach((id) => { ep[id] = E.ep(P[id], g); nf[id] = E.fx(P[id].t, g).length; team[id] = P[id].t; epDiff += w[id] * ep[id]; });
-    let s = 0, c = 0; Object.keys(P).forEach((id) => { const e = E.ep(P[id], g); if (e >= K.poolMin) { s += e; c++; } });
-    weeks.push({ h: g - next, w, ep, nf, team, mbar: s / c });
+    const r = bench ? Cm.simFamily(E, g, [A, B], n, Cm.seedFor(g, seed), { bench0: true }) : Cm.simFamily(E, g, [A, B], n, Cm.seedFor(g, seed)); if (!r.ok) return { r };
+    let sm = 0; for (let i = 0; i < n; i++) { const d = r.scores[0][i] - r.scores[1][i]; D[i] += d; sm += d; }
+    const w = Cm.weights(A, B), ep = {}, nf = {}, team = {}, mbar = mbarAt(g);
+    Object.keys(w).forEach((id) => { ep[id] = E.ep(P[id], g); nf[id] = E.fx(P[id].t, g).length; team[id] = P[id].t; epDiff += w[id] * ep[id]; if (nf[id] > 0) cT += w[id] * (ep[id] - mbar * nf[id]); });
+    const wk = { h: g - next, w, ep, nf, team, mbar };
+    if (bench) { if (!Array.isArray(r.scores0)) return { r: { ok: false, why: "no benchless draws" } }; const be = Cm.benchEffectOf(r.scores[0], r.scores[1], r.scores0[0], r.scores0[1]); if (be !== 0) { wk.benchEffect = be; beT += be; } wk.simMean = sm / n; }
+    weeks.push(wk);
   }
-  return Cm.compare({ D, sure: sure || 0, weeks, cal: K, epDiff });
+  return { r: Cm.compare({ D, sure: sure || 0, weeks, cal: K, epDiff }), be: beT, c: cT, weeks };
 }
+function decide(Cm, A, B, gws, sure, n, seed) { return decideB(Cm, A, B, gws, sure, n, seed, false).r; }
 const N = 4000, GW1 = [next], GW2 = [next, next + 1];
 
 /* ───────── 1 identical options ───────── */
@@ -144,35 +159,60 @@ ok("2 the same holds over two weeks for a starter swap", prop2b(C));
 bites("the sides go to the engine in the order given, not sorted by key", () => prop2b(mutant("src/mc_certainty.js", "const uniq = Array.from(new Set(keys)).sort();", "const uniq = Array.from(new Set(keys));")));
 
 /* ───────── 3 dominated options ───────── */
-const prop3 = (Cm) => { const r = decide(Cm, S, Srev, GW1, 2, N, 31); return r.ok && r.p > 0.5 && r.mean > 0; };
-ok("3 an option with sure points on top of an identical one is favoured (p " + safe(() => decide(C, S, Srev, GW1, 2, N, 31).p) + ")", prop3(C));
-bites("sure points counted against the option that holds them", () => prop3(mutant("src/mc_certainty.js", "let Dw = D, off = ME.shift + sure,", "let Dw = D, off = ME.shift - sure,")));
-/* The team-mate half, restated 11 Dec 2026 (E-193: a check states its rule, never the day's reading). It used to seat the
-   league's widest-rated pair of team-mates in one slot of the saved eleven, bench and all, and ask that the better man be
-   favoured. The widest pair is always a starter against a team-mate the engine rates as not playing (0.00), and with the
-   bench in place the draws bring a substitute on for him: the simulated margin is a fraction of the rated gap (2.25 points
-   of 6.08 on 11 Dec 2026), while the edge shrink is still charged on the whole rated gap. So the property was stated beyond
-   what it rests on, and it held by a hair (p 0.528 on the 5 Dec block, 0.499 on the 11 Dec one, the same pair both days).
-   Two rules now, each with mutations:
-     3b  player against player, as the record measured it (pipeline/certainty_cal.cjs backtests one-man sides, so there is
-         no bench to stand in): the better-rated team-mate is favoured, p above 0.5 and a positive mean, on the widest pair
-         rated inside the calibration pool and on the widest pair with the other man outside it.
-     3c  the widest such pair again with the bench in place, where a substitute stands in for the man who does not play:
-         the draws still favour the better-rated player (raw chance, simulated mean, and the rated gap is the pair's own),
-         the substitution is in the draws (the simulated margin is below the benchless one), and the calibrated call is
-         never beyond a coin flip for the worse-rated player, within Monte Carlo error. That pins the behaviour, so it
-         cannot get worse unseen. The calibrated call falling short of the draws there is an OPEN defect, counted in the
-         check's detail on every run and not asserted (the pair above is the pinned one). */
+/* The team-mate half (E-244, 11 Dec 2026). The league's widest-rated pair of team-mates, seated in one slot of the saved
+   eleven, bench and all, the better man is favoured: p above 0.5 and a positive mean. That is the check as it stood before
+   the morning of 11 Dec (cecce58), at its original strength and on its original fixture. It failed by a hair (p 0.499) on
+   a real defect: the worse man is rated as not playing, the bench brings a substitute on for him, and the edge shrink was
+   charged on the whole rated gap. The edge is now the rated gap plus the bench's own effect, measured in the draws
+   (mc_certainty.modelError, E-244), and decideB below is the decision as the stage makes it.
+     3b  player against player with no bench to stand in, as the record measured it (one-man sides): the better-rated
+         team-mate is favoured, on the widest pair rated inside the calibration pool and on the widest with the other man
+         outside it. Kept as it was.
+     3i  invariance: on every census pair (the widest of each club and position, of every kind) seated with no bench, the
+         bench's effect is exactly 0 and the decision is byte for byte the rated fit (the same weeks with no benchEffect):
+         where nothing stands in, the shrink is the record's fit as made.
+     3n  the census with the bench in place (every pair of a club and position whose better man is rated inside the pool and
+         the other outside it): the calibrated mean has the sign of the simulated mean, it is no further from zero
+         wherever the edge the slope is charged on (rated gap plus bench effect) has the simulated mean's sign, the shift is
+         exactly (beta - 1) x that edge, and no pair is called beyond a coin flip for the worse-rated player. */
 const S0 = Object.assign({}, S, { bench: [], benchGk: null });                       // the same eleven with no bench to stand in
-const duel = (Cm, Sx, pr) => decide(Cm, seat(Sx, pr, pr.hi), seat(Sx, pr, pr.lo), GW1, 0, N, 32);
+const duelB = (Cm, Sx, pr, bench) => decideB(Cm, seat(Sx, pr, pr.hi), seat(Sx, pr, pr.lo), GW1, 0, N, 32, bench);
+const duel = (Cm, Sx, pr) => duelB(Cm, Sx, pr, true).r;
 const favoured = (r) => !!r && r.ok === true && r.p > 0.5 && r.mean > 0;
 const sayPair = (pr) => pr.hi.n + " " + E.ep(pr.hi, next).toFixed(2) + " against " + pr.lo.n + " " + E.ep(pr.lo, next).toFixed(2);
 const sayDuel = (r) => (r && r.ok ? "p " + r.p.toFixed(3) + ", raw " + r.pRaw.toFixed(3) + ", mean " + r.mean.toFixed(2) + ", simulated " + r.meanSim.toFixed(2) : "not computed");
 const swapDraws = () => mutant("src/mc_certainty.js", "scores: keys.map((k) => S[uniq.indexOf(k)])", "scores: keys.map((k) => S[uniq.length - 1 - uniq.indexOf(k)])");
 const overShrink = () => mutant("src/mc_certainty.js", "shift += (beta - 1) * c;", "shift += (beta - 2) * c;");
-const prop3b = (Cm, pr) => favoured(duel(Cm, S0, pr));
-const prop3c = (Cm) => { const pr = PAIRS.out, r = duel(Cm, S, pr), r0 = duel(Cm, S0, pr);
-  return r.ok === true && r0.ok === true && r.pRaw > 0.5 && r.meanSim > 0 && Math.abs(r.meanEp - pr.gap) < 1e-9 && r.meanSim < r0.meanSim && r.p + 2 * r.mcSe > 1 - Cm.SCALE[0]; };
+// the copies the bench rules must catch: today's code (the bench's effect ignored), the benchless copies drawn on another
+// seed, the same seed in a second engine call (the engine deals numbers to the players it is handed, so a call without the
+// bench players is other draws), and the rejected design (the slope charged on the simulated mean, not the rated edge)
+const ANCHOR_BE = "if (be !== 0) { c += be; bench += be; }";
+const ANCHOR_SIM = "const S = E.simulate(gw, bySide, N, fin(seed) ? seed : seedFor(gw));";
+const ignoresBench = () => mutant("src/mc_certainty.js", ANCHOR_BE, "if (false) { c += be; bench += be; }");
+const otherSeed = () => mutant("src/mc_certainty.js", ANCHOR_SIM, "const S0_ = fin(seed) ? seed : seedFor(gw), S = b0 ? E.simulate(gw, sided, N, S0_).concat(E.simulate(gw, sided.map(benchless), N, (S0_ + 1) >>> 0)) : E.simulate(gw, bySide, N, S0_);");
+const secondCall = () => mutant("src/mc_certainty.js", ANCHOR_SIM, "const S0_ = fin(seed) ? seed : seedFor(gw), S = b0 ? E.simulate(gw, sided, N, S0_).concat(E.simulate(gw, sided.map(benchless), N, S0_)) : E.simulate(gw, bySide, N, S0_);");
+const copiesFirst = () => mutant("src/mc_certainty.js", "const bySide = b0 ? sided.concat(sided.map(benchless)) : sided;", "const bySide = b0 ? sided.map(benchless).concat(sided) : sided;");
+const onSimMean = () => Object.assign({}, C, { compare: (spec) => C.compare(Object.assign({}, spec, { weeks: (spec.weeks || []).map((wk) => {
+  let c = 0, wnf = 0; Object.keys(wk.w).forEach((id) => { const nf = wk.nf[id]; if (nf > 0) { c += wk.w[id] * (wk.ep[id] - wk.mbar * nf); wnf += wk.w[id] * nf; } });
+  return Object.assign({}, wk, { benchEffect: (wk.simMean - wk.mbar * wnf) - c }); }) })) });
+const prop3 = (Cm) => { const r = decide(Cm, S, Srev, GW1, 2, N, 31); return r.ok && r.p > 0.5 && r.mean > 0; };
+ok("3 an option with sure points on top of an identical one is favoured (p " + safe(() => decide(C, S, Srev, GW1, 2, N, 31).p) + ")", prop3(C));
+bites("sure points counted against the option that holds them", () => prop3(mutant("src/mc_certainty.js", "let Dw = D, off = ME.shift + sure,", "let Dw = D, off = ME.shift - sure,")));
+// 3, the original fixture and strength (cecce58): the widest pair of all, seated in the saved eleven with its bench
+const prop3t = (Cm) => { const x = decideB(Cm, Sdom, Slo, GW1, 0, N, 32, true); return favoured(x.r); };
+if (Sdom) {
+  const x = decideB(C, Sdom, Slo, GW1, 0, N, 32, true), r = x.r;
+  ok("3 a better-rated team-mate in the same fixture is favoured (" + swapIn.n + " against " + swapOut.n + " in one slot, the bench in place: p " + (r.ok ? r.p.toFixed(3) : "?") + ", mean " + (r.ok ? r.mean.toFixed(2) : "?") + ")", prop3t(C),
+    r.ok ? "rated gap c " + x.c.toFixed(2) + ", the bench's effect " + x.be.toFixed(2) + ", the edge charged " + (x.c + x.be).toFixed(2) + ", simulated " + r.meanSim.toFixed(2) : "");
+  // the code before E-244 failed this check on the 11 Dec block (p 0.499) and passed it on the 5 Dec one (p 0.528): whether it
+  // can tell the two apart depends on the block (E-242's rule: say which). Where it cannot, the census (3n) carries the bite.
+  { const old = safe(() => decideB(ignoresBench(), Sdom, Slo, GW1, 0, N, 32, true).r);
+    if (old && old.ok === true && favoured(old)) console.log("SKIP mutation 3 the bench's effect ignored: on this block the code before E-244 also favours " + swapIn.n + " here (p " + old.p.toFixed(3) + ", mean " + old.mean.toFixed(2) + "), so this fixture cannot tell the two apart; the census rule 3n asserts the same mutation below");
+    else bites("3 the bench's effect ignored (the code before E-244)", () => prop3t(ignoresBench())); }
+  bites("3 each option handed the other's draws", () => prop3t(swapDraws()));
+  bites("3 the whole rated edge taken off on top of the shrink", () => prop3t(overShrink()));
+} else ok("3 some club in the league has two players in one position, outside the saved fifteen, rated more than a point apart", false);
+const prop3b = (Cm, pr) => favoured(duelB(Cm, S0, pr, true).r);
 if (!PAIRS.pool && !PAIRS.out) ok("3b some club in the league has two players in one position, outside the saved fifteen, rated more than a point apart, the better one inside the calibration pool", false);
 [["pool", "both rated inside the calibration pool, " + K.poolMin + " and over"], ["out", "the other man rated outside the pool"]].forEach(([k, what]) => {
   const pr = PAIRS[k];
@@ -181,21 +221,54 @@ if (!PAIRS.pool && !PAIRS.out) ok("3b some club in the league has two players in
   bites("3b (" + what + ") each option handed the other's draws", () => prop3b(swapDraws(), pr));
   bites("3b (" + what + ") the whole rated edge taken off on top of the shrink", () => prop3b(overShrink(), pr));
 });
-// 3c applies where a substitute does stand in: with the bench in place the simulated margin is below the benchless one
-const STANDS_IN = !!PAIRS.out && (() => { const r = duel(C, S, PAIRS.out), r0 = duel(C, S0, PAIRS.out); return r.ok === true && r0.ok === true && r.meanSim < r0.meanSim; })();
-if (PAIRS.out && STANDS_IN) {
-  const pr = PAIRS.out, r = duel(C, S, pr), r0 = duel(C, S0, pr);
-  // the open defect, counted over every pair of this kind (the widest of each club and position): where the draws favour the
-  // better-rated player, how often the calibrated call points to the other one, and the furthest it goes
-  const all = PAIRS.outAll.map((q) => ({ q, r: duel(C, S, q) })).filter((x) => x.r.ok && x.r.pRaw > 0.5 && x.r.meanSim > 0), turned = all.filter((x) => x.r.p < 0.5), far = turned.slice().sort((a, b) => a.r.p - b.r.p)[0];
-  ok("3c the same pair with the bench in place (a substitute stands in for the man who does not play): the draws favour the better-rated player, the substitution is in the draws, and the calibrated call is never beyond a coin flip for the worse-rated one (" + sayPair(pr) + ": " + sayDuel(r) +
-    ", against " + (r0.ok ? r0.meanSim.toFixed(2) : "?") + " simulated with no bench; " + (r.ok ? C.verbal(r.p) + " for " + (r.p >= 0.5 ? pr.hi.n : pr.lo.n) : "?") + ")", prop3c(C),
-    "OPEN defect, counted and not asserted: of " + all.length + " such pairs where the draws favour the better-rated player, the calibrated call points to the other one on " + turned.length +
-    (far ? ", furthest " + sayPair(far.q) + " at " + Math.floor((1 - far.r.p) * 100) + "% for the worse-rated (" + C.verbal(far.r.p) + "; raw " + far.r.pRaw.toFixed(3) + ", simulated mean " + far.r.meanSim.toFixed(2) + ", calibrated " + far.r.mean.toFixed(2) + ")" : ""));
-  bites("3c each option handed the other's draws", () => prop3c(swapDraws()));
-  bites("3c the whole rated edge taken off on top of the shrink", () => prop3c(overShrink()));
-} else if (PAIRS.out) console.log("SKIP 3c: on this block no substitute stands in for " + PAIRS.out.lo.n + " (the saved fifteen's bench puts no one on in his place: the simulated margin with the bench is the benchless one), so the rule has nothing to pin; rule 3b ran on the same pair above");
-else if (PAIRS.pool) console.log("SKIP 3c: no club has a starter rated inside the pool with a team-mate rated outside it (outside the saved fifteen, with a fixture in GW" + next + "), so no substitute stands in for anyone; rule 3b runs on the pair inside the pool");
+// 3s: the benchless pass is the same draws. A family of one side with a bench and one with nothing behind its eleven (no
+// bench, no vice): the second side's benchless copy is itself, so its benchless scores are its own scores draw for draw; and
+// the sides' own scores are byte for byte the call without the copies. On every census pair, both orders.
+const S00 = Object.assign({}, S, { bench: [], benchGk: null, vice: null });
+const sameDraws = (Cm) => PAIRS.outAll.concat(PAIRS.poolAll).every((pr) => [[seat(S, pr, pr.hi), seat(S00, pr, pr.lo)], [seat(S00, pr, pr.hi), seat(S, pr, pr.lo)]].every((two) => {
+  const f = Cm.simFamily(E, next, two, 1000, Cm.seedFor(next, 33), { bench0: true }), g = Cm.simFamily(E, next, two, 1000, Cm.seedFor(next, 33)), j = two[0].bench.length ? 1 : 0;
+  if (!f.ok || !g.ok || !Array.isArray(f.scores0)) return false;
+  const eq = (x, y) => x.length === y.length && x.every((v, i) => v === y[i]);
+  return eq(f.scores0[j], f.scores[j]) && eq(f.scores[0], g.scores[0]) && eq(f.scores[1], g.scores[1]); }));
+ok("3s the benchless pass is drawn on the same draws: a side with nothing behind its eleven scores the same in both passes, draw for draw, and the copies change nothing the sides score (" + (PAIRS.outAll.length + PAIRS.poolAll.length) + " census pairs, both orders)", sameDraws(C));
+bites("3s the benchless copies drawn on another seed", () => sameDraws(otherSeed()));
+bites("3s the benchless copies drawn in a second engine call on the same seed (the engine deals numbers to the players it is handed)", () => sameDraws(secondCall()));
+bites("3s the benchless copies dealt before the sides", () => sameDraws(copiesFirst()));
+// 3i: every census pair of every kind, seated benchless; the rated fit is the same decision with the bench's effect left out
+const CENSUS_ALL = (() => { const seen = new Set(), out = []; [PAIRS.any, PAIRS.pool].concat(PAIRS.poolAll, PAIRS.outAll, PAIRS.anyAll).forEach((q) => { if (!q) return; const k = q.hi.id + "-" + q.lo.id; if (!seen.has(k)) { seen.add(k); out.push(q); } }); return out; })();
+const prop3i = (Cm) => CENSUS_ALL.length > 0 && CENSUS_ALL.every((pr) => { const x = duelB(Cm, S0, pr, true), y = duelB(C, S0, pr, false);
+  return x.r.ok === true && x.be === 0 && x.weeks.every((wk) => !("benchEffect" in wk)) && JSON.stringify(x.r) === JSON.stringify(y.r); });
+ok("3i invariance: on every census pair seated with no bench (" + CENSUS_ALL.length + " pairs), the bench's effect is exactly 0 and the decision is byte for byte the rated fit", prop3i(C));
+bites("3i the benchless copies drawn on another seed", () => prop3i(otherSeed()));
+// (a second engine call on the same seed is the same draws when the sides have no bench, so 3i cannot see it; 3s does)
+bites("3i the slope charged on the simulated mean (the rejected design)", () => prop3i(onSimMean()));
+// 3n: the census with the bench in place
+const censusRows = (Cm) => PAIRS.outAll.map((q) => { const x = duelB(Cm, S, q, true); return { q, x, r: x.r }; });
+const beta0h = Math.max(K.betaFloor, K.beta0 + K.betaSlope * 0);
+const census3n = (Cm) => { const rows = censusRows(Cm), bad = [];
+  rows.forEach(({ q, x, r }) => {
+    const edge = x.c + x.be, why = [];
+    if (r.ok !== true) why.push("not computed");
+    else {
+      if (Math.sign(r.mean) !== Math.sign(r.meanSim)) why.push("sign " + r.mean.toFixed(3) + " against simulated " + r.meanSim.toFixed(3));
+      if (Math.sign(edge) === Math.sign(r.meanSim) && Math.abs(r.mean) > Math.abs(r.meanSim)) why.push("further from zero (" + r.mean.toFixed(3) + " against " + r.meanSim.toFixed(3) + ")");
+      if (!(Math.abs((r.mean - r.meanSim) - (beta0h - 1) * edge) < 1e-9)) why.push("shift " + (r.mean - r.meanSim).toFixed(4) + " not (beta - 1) x " + edge.toFixed(4));
+      if (!(r.p > 1 - Cm.SCALE[0])) why.push("p " + r.p.toFixed(3) + ", beyond a coin flip for " + q.lo.n);
+    }
+    if (why.length) bad.push(sayPair(q) + ": " + why.join(", "));
+  });
+  return { rows, bad, ok: rows.length > 0 && bad.length === 0 }; };
+if (PAIRS.outAll.length) {
+  const z = census3n(C), fav = z.rows.filter((y) => y.r.ok && y.r.pRaw > 0.5 && y.r.meanSim > 0), turned = fav.filter((y) => y.r.p < 0.5);
+  const away = z.rows.filter((y) => y.r.ok && Math.abs(y.r.mean) > Math.abs(y.r.meanSim));
+  const lowest = z.rows.filter((y) => y.r.ok).sort((a, b) => a.r.p - b.r.p)[0];
+  ok("3n the census with the bench in place (" + z.rows.length + " pairs): the calibrated mean has the simulated mean's sign, no further from zero wherever the edge charged has that sign, the shift exactly (beta - 1) x the edge, and no pair beyond a coin flip for the worse-rated player", z.ok,
+    (z.bad.slice(0, 4).join("; ") || "where the draws favour the better-rated player (" + fav.length + "), the calibrated call points to the other on " + turned.length +
+      "; lowest p " + (lowest ? lowest.r.p.toFixed(3) + " (" + sayPair(lowest.q) + ")" : "?") + "; " + away.length + " pair" + (away.length === 1 ? "" : "s") + " moved away from zero, each where the edge charged has the other sign from a simulated mean near 0" +
+      (away.length ? " (" + away.map((y) => y.q.hi.n + " " + y.r.meanSim.toFixed(3) + " to " + y.r.mean.toFixed(3) + ", edge " + (y.x.c + y.x.be).toFixed(3)).join("; ") + ")" : "")));
+  bites("3n the bench's effect ignored (the code before E-244)", () => census3n(ignoresBench()).ok);
+  bites("3n each option handed the other's draws", () => census3n(swapDraws()).ok);
+} else console.log("SKIP 3n: no club has a starter rated inside the pool with a team-mate rated outside it (outside the saved fifteen, with a fixture in GW" + next + "); rule 3i runs on the pairs there are");
 
 /* ───────── 4 one more sure point ───────── */
 const prop4 = (Cm) => { const a = decide(Cm, Scap, S, GW1, 0, N, 41), b = decide(Cm, Scap, S, GW1, 1, N, 41); return a.ok && b.ok && b.p > a.p && b.mean > a.mean; };
@@ -208,7 +281,9 @@ const R2 = CERT.build({ root: ROOT }), R3 = CERT.build({ root: ROOT, seed: 777 }
 const strip = (R) => JSON.stringify(Object.assign({}, R, { at: null, ms: null }));
 
 /* ───────── 5 determinism ───────── */
-ok("5 the same seed gives byte-equal output apart from at and ms (" + Object.keys(R1.entries).length + " entries)", strip(R1) === strip(R2));
+{ const timed = (R) => Object.values(R.entries).some((e) => e.ok === false && e.why === "time");
+  ok("5 the same seed gives byte-equal output apart from at and ms (" + Object.keys(R1.entries).length + " entries)", strip(R1) === strip(R2),
+    strip(R1) === strip(R2) ? "" : timed(R1) || timed(R2) ? "a build ran past the stage's 45 s hard limit and failed whole (" + R1.ms + " ms and " + R2.ms + " ms): the machine was busy; run the suite again alone before believing this" : "neither build ran out of time: the output itself differs"); }
 {
   const far = Object.keys(R1.entries).filter((id) => { const a = R1.entries[id], b = R3.entries[id]; if (!a.ok) return false;
     return !b || !b.ok || Math.abs(a.p - b.p) > 4 * Math.sqrt(a.mcSe * a.mcSe + b.mcSe * b.mcSe) + 1e-9; });
@@ -303,7 +378,32 @@ ok("11 the stage runs inside its 60 s budget (" + wall + " ms wall, " + R1.ms + 
 const clock = () => { let t = 0; return () => (t += 50000); };
 const prop11 = (Cx) => { const R = Cx.build({ root: ROOT, now: clock() }); const v = Object.values(R.entries); return v.length > 0 && v.every((e) => e.ok === false && e.why === "time"); };
 ok("11 past its hard limit (45 s) the stage stops: every decision says why \"time\", none runs on", prop11(CERT));
-bites("the hard limit taken out", () => prop11(mutant("pipeline/certainty.cjs", "return el > STOP_AT ? { stop: true }", "return false ? { stop: true }")));
+bites("the hard limit taken out", () => prop11(mutant("pipeline/certainty.cjs", "if (!timedOut && now() - t0 > STOP_AT) timedOut = true;", "if (false) timedOut = true;")));
+/* The clock never changes what the stage prints (11 Dec 2026). Check 5 failed once on a busy machine and passed alone: until
+   then the decisions left after 30 s drew half the draws and said so, and those after 45 s stopped one by one, so two builds
+   of the same data could differ. The rule, on clocks built here (each reads 0 for its first k calls, then a set time):
+     b  a clock that reads 31 s or 44 s from any point on, short of the hard limit, gives the frozen clock's block byte for byte
+     c  a clock that passes the hard limit part-way gives no part of a block: the same decisions, every one ok false with
+        why "time" and no figure, those drawn before the limit too */
+const clockAfter = (k, t) => { let c = 0; return () => (++c <= k ? 0 : t); };
+const prop11b = (Cx) => { const base = strip(Cx.build({ root: ROOT, n: 1000, now: () => 0 }));
+  return [31000, 44000].every((t) => [1, 2, 3, 6].every((k) => strip(Cx.build({ root: ROOT, n: 1000, now: clockAfter(k, t) })) === base)); };
+const prop11c = (Cx) => { const ids = Object.keys(Cx.build({ root: ROOT, n: 1000, now: () => 0 }).entries).sort().join();
+  return [2, 3, 6].every((k) => { const R = Cx.build({ root: ROOT, n: 1000, now: clockAfter(k, 50000) }), v = Object.keys(R.entries).map((id) => R.entries[id]);
+    return Object.keys(R.entries).sort().join() === ids && v.every((e) => e.ok === false && e.why === "time" && e.p === null && e.mean === null && e.basis.n === 0); }); };
+ok("11 the clock never changes what the stage prints: a clock reading 31 s or 44 s from its 2nd, 3rd, 4th or 7th call on gives the frozen clock's block, byte for byte", prop11b(CERT));
+bites("fewer draws once the clock passes 30 s (the old soft limit put back)", () => prop11b(mutant("pipeline/certainty.cjs", "return { stop: timedOut, n: nBase }; };", "return { stop: timedOut, n: now() - t0 > 30000 ? Math.floor(nBase / 2) : nBase }; };")));
+ok("11 a clock that passes the hard limit part-way leaves no part of a block: the same decisions, every one ok false with why \"time\" and no figure, those drawn before the limit too", prop11c(CERT));
+bites("the decisions drawn before the hard limit still printed beside the ones that ran out of time", () => prop11c(mutant("pipeline/certainty.cjs", "if (timedOut) Object.keys(E_).forEach(", "if (false) Object.keys(E_).forEach(")));
+/*   d  the same at the stage's own draw count (10,000, as precompute builds it): a slow clock gives either the frozen
+        clock's block byte for byte or a block that failed whole, nothing between. At 1,000 draws (b above) the old soft
+        limit, Math.min(5,000, n) past 30 s, drew exactly as many as before, so the old code itself could not be told
+        apart there; at the stage's own count it halves the later decisions, and that, as it was written, is the mutation. */
+const prop11d = (Cx) => { const base = strip(Cx.build({ root: ROOT, now: () => 0 }));
+  return [[3, 31000], [3, 50000]].every(([k, t]) => { const R = Cx.build({ root: ROOT, now: clockAfter(k, t) }), v = Object.keys(R.entries).map((id) => R.entries[id]);
+    return strip(R) === base || (v.length > 0 && v.every((e) => e.ok === false && e.why === "time" && e.p === null)); }); };
+ok("11 at the stage's own draw count a slow clock gives the frozen clock's block byte for byte or a block that failed whole, never part of one (31 s and 50 s from the 4th call on)", prop11d(CERT));
+bites("the old soft limit as it was written put back (Math.min(5000, n) draws once the clock passes 30 s)", () => prop11d(mutant("pipeline/certainty.cjs", "return { stop: timedOut, n: nBase }; };", "return { stop: timedOut, n: now() - t0 > 30000 ? Math.min(5000, nBase) : nBase }; };")));
 
 /* ───────── 12 the shift and the model error, on the suite's own armband case ───────── */
 // design section 3: the mean moves by (beta_h - 1) x c, c = sum of w x (ep - mbar x fixtures); the model variance is
@@ -326,13 +426,30 @@ const prop12v = (Cm) => { const r = decide(Cm, Scap, S, GW1, 0, N, 121), x = arm
   ok("12 the model variance is added once, as design section 3 writes it (" + x.V.toFixed(3) + ")", prop12v(C)); }
 bites("the edge inflated instead of shrunk", () => prop12s(mutant("src/mc_certainty.js", "shift += (beta - 1) * c;", "shift += (1 - beta) * c;")));
 bites("the model error counted twice", () => prop12v(mutant("src/mc_certainty.js", "const sig = Math.sqrt(Math.max(0, V));", "const sig = Math.sqrt(Math.max(0, 2 * V));")));
+// 12b (E-244): the same case as the stage draws it, the bench's own effect measured. When the captain does not play the vice
+// takes the armband, so the effect is not 0 here; the slope and its SE are charged on c + benchEffect, and nothing else moves
+const prop12b = (Cm) => { const x = decideB(Cm, Scap, S, GW1, 0, N, 121, true), r = x.r, a = armExpect(), h = 0, beta = Math.max(K.betaFloor, K.beta0 + K.betaSlope * h), se = K.seBeta0 + K.seBetaSlope * h;
+  const cc = a.shift / (beta - 1), edge = cc + x.be, V = a.V - (se * cc) * (se * cc) + (se * edge) * (se * edge);
+  return r.ok === true && x.be !== 0 && Math.abs((r.mean - r.meanSim) - (beta - 1) * edge) < 1e-9 && Math.abs(r.sdModel * r.sdModel - V) < 1e-9 * Math.max(1, V); };
+{ const x = decideB(C, Scap, S, GW1, 0, N, 121, true);
+  ok("12b with the bench's effect measured (" + (x.be || 0).toFixed(3) + ": the vice takes the armband when the captain does not play), the mean moves by (beta - 1) x (c + benchEffect) and the SE term is charged on the same edge", prop12b(C)); }
+bites("12b the bench's effect ignored (the code before E-244)", () => prop12b(ignoresBench()));
+bites("12b the bench's effect in the shift but not in the SE term", () => prop12b(mutant("src/mc_certainty.js", "shift += (beta - 1) * c; sbe += se * c;", "shift += (beta - 1) * c; sbe += se * (c - be);")));
 
 /* ───────── 13 shared draws and the bench boost, seen at the engine ───────── */
 const clone = (x) => JSON.parse(JSON.stringify(x));
+/* E-244: every call scores its family's sides and then each side's benchless copy (the same eleven in the same order, the same
+   captain and triple captain, no bench, no second keeper, no vice) on the same draws. The spy counts the sides as the options
+   and says whether the copies are there, exactly. */
+const idsOf = (l) => JSON.stringify((Array.isArray(l) ? l : []).map((x) => (isObj(x) ? x.id : x)));
+const isCopies = (s) => { if (!Array.isArray(s) || s.length < 2 || s.length % 2) return false; const h = s.length / 2;
+  return s.slice(h).every((x, j) => { const o = s[j]; return isObj(x) && isObj(o) && idsOf(x.xi) === idsOf(o.xi) && Array.isArray(x.bench) && x.bench.length === 0 && x.benchGk === null && x.vice === null &&
+    (x.captain ? x.captain.id : null) === (o.captain ? o.captain.id : null) && (x.tc === true) === (o.tc === true); }); };
 const spyBuild = (Cx, Cm, inputs) => {
   const calls = [];
   const R = Cx.build({ root: ROOT, n: 1000, C: Cm, inputs, MCE: { create: (d) => { const E0 = MCE.create(d);
-    return Object.assign({}, E0, { simulate: (g, s, n, seed) => { calls.push({ g, k: s.length, n, xi: s.map((x) => x.xi.length), bench: s.map((x) => (x.bench || []).length) }); return E0.simulate(g, s, n, seed); } }); } } });
+    return Object.assign({}, E0, { simulate: (g, s, n, seed) => { const h = isCopies(s), o = h ? s.slice(0, s.length / 2) : s;
+      calls.push({ g, k: o.length, n, xi: o.map((x) => x.xi.length), bench: o.map((x) => (x.bench || []).length), copies: h }); return E0.simulate(g, s, n, seed); } }); } } });
   return { R, calls };
 };
 const bbWeeksOf = (paths) => { const b = new Set(); paths.filter((q) => q && Array.isArray(q.weeks)).forEach((q) => q.weeks.forEach((w) => { if (w.chip === "bboost") b.add(w.gw); })); return [...b]; };
@@ -343,9 +460,13 @@ const everyPath = (PL) => [PL.plan].concat(Object.keys(PL.timing || {}).map((k) 
    of the 11 Dec plan holds one), the case is planted here on the block's own plan: the Bench Boost on its first later week
    with no chip, and a Bench Boost now path beside it, which is one of the plan's own timing paths that plays no chip in
    the first week (the saved fifteen held, as a real Bench Boost now would hold it) with the chip put there, or failing
-   that the plan itself with the chip on its first week instead of whatever it plays. The planted path's total is set so
-   that the two paths' gap is their own as solved, plus the bench the path boosts and less the bench the plan boosts; the
-   plan's total is left as solved, so its season twin still matches. */
+   that the plan itself with the chip on its first week instead of whatever it plays. One player of the planted path's
+   first-week bench then gives way to a fit player no path of the wildcard family fields that week (the best-rated of his
+   position with a fixture, no flag, his club not already three strong in the fifteen): a real Bench Boost now path may
+   field players the family does not, and without one a mutation that draws the path inside the family has no draw to
+   move (11 Dec 2026: the path was a copy of a family path, so that mutation could never be asserted on it). The planted
+   path's total is set so that the two paths' gap is their own as solved, plus the bench the path boosts (as planted) and
+   less the bench the plan boosts; the plan's total is left as solved, so its season twin still matches. */
 const BB = (() => {
   const T = PLAN.timing || {}, own = bbWeeksOf([PLAN.plan]);
   if (T.bbNow && Array.isArray(T.bbNow.weeks) && own.length) return { PL: PLAN, planted: false, why: "the block's own plan plays the Bench Boost in GW" + own.join(", GW") + " and carries timing.bbNow" };
@@ -358,8 +479,18 @@ const BB = (() => {
   if (k < 0) return { PL: null, planted: false, why: "the plan has no later week without a chip to plant the Bench Boost on" };
   const src = key ? clone(T[key]) : { weeks: clone(PL.plan.weeks), total: PL.plan.total - offPlan }, offSrc = key ? strip(src.weeks) : 0;
   src.weeks[0].chip = "bboost"; PL.plan.weeks[k].chip = "bboost";
+  const w0 = src.weeks[0], fifteen = (w) => w.xi.concat(w.bench || [], w.gk2 ? [w.gk2] : []), fam = new Set(); let brought = null;
+  [PL.plan].concat(["nowFh", "now", "latest", "never"].map((q) => PL.timing[q])).filter((q) => q && Array.isArray(q.weeks)).forEach((q) => { const x = q.weeks.find((y) => y.gw === w0.gw); if (x) fifteen(x).forEach((i) => fam.add(i)); });
+  for (let j = (w0.bench || []).length - 1; j >= 0 && !brought; j--) {
+    const out = P[w0.bench[j]]; if (!out) continue;
+    const mine = fifteen(w0), clubs = {}; mine.forEach((i) => { if (i !== out.id && P[i]) clubs[P[i].t] = (clubs[P[i].t] || 0) + 1; });
+    const inn = MC.players.map((q) => P[q.id]).filter((x) => x && x.p === out.p && x.st === "a" && !(typeof x.cop === "number" && x.cop < 100) && E.fx(x.t, w0.gw).length && !fam.has(x.id) && mine.indexOf(x.id) < 0 && (clubs[x.t] || 0) < 3)
+      .sort((a, b) => E.ep(b, w0.gw) - E.ep(a, w0.gw) || a.id - b.id)[0];
+    if (inn) { w0.bench[j] = inn.id; brought = { inn: inn.n, out: out.n }; }
+  }
   PL.timing.bbNow = { weeks: src.weeks, total: PL.plan.total + (src.total - offSrc + benchEp(src.weeks[0])) - (PL.plan.total - offPlan + benchEp(PL.plan.weeks[k])) };
-  return { PL, planted: true, why: "the Bench Boost planted on the plan's GW" + PL.plan.weeks[k].gw + " and a Bench Boost now path planted beside it (" + (key ? "timing." + key : "the plan itself") + " with the chip on GW" + src.weeks[0].gw + ")" };
+  return { PL, planted: true, brought, why: "the Bench Boost planted on the plan's GW" + PL.plan.weeks[k].gw + " and a Bench Boost now path planted beside it (" + (key ? "timing." + key : "the plan itself") + " with the chip on GW" + src.weeks[0].gw +
+    (brought ? ", " + brought.inn + " on its bench for " + brought.out + ": a fit player no path of the wildcard family fields that week" : ", its bench as it was: no fit player outside the family's fifteens could be seated") + ")" };
 })();
 /* Restated 11 Dec 2026 (E-193). The rule, for every state of the chip:
      a  every engine call scores at least two options on the same draws, and the wildcard family is drawn first, once per
@@ -379,6 +510,7 @@ const rule13 = (Cx, Cm, PL) => {
   const calls = spyBuild(Cx, Cm, { PLAN: PL }).calls, fam = calls.slice(0, gws.length);
   if (!calls.length) bad.push("no engine call was made");
   if (!calls.every((c) => c.k >= 2)) bad.push("an option was scored alone, on draws of its own");
+  if (!calls.every((c) => c.copies)) bad.push("a call scores its options without each one's benchless copy after them on the same draws (E-244)");
   if (fam.map((c) => c.g).join() !== gws.join()) bad.push("the first calls are not the wildcard family, one per planned week (GW" + fam.map((c) => c.g).join() + ")");
   const anyBb = bbWeeksOf(everyPath(PL));
   calls.forEach((c, i) => c.xi.forEach((x, j) => { if (x > 11 && !(x === 15 && c.bench[j] === 0 && anyBb.indexOf(c.g) >= 0))
@@ -441,7 +573,16 @@ bites("a and b reversed in the draws", () => prop14(mutant("pipeline/certainty.c
      a  C1 sets the armband of every week the manager did not fix: a defender stored as captain, in the first planned week
         and in a later one, changes no entry
      b  a week the manager fixed keeps his own captain, whatever C1 or a tie-break would choose (N6: a fixed week is never
-        touched) */
+        touched)
+   Two more blocks since 11 Dec 2026 (the review of that day: N6 then rested on the chain's call order alone, and the one
+   fixture that showed it was gone). The stage has a fixed-week guard of its own in front of the tie-break lineup, so both
+   rules hold on a block that was NOT folded for the planted plan:
+     data/pre.json as it stands   the old fixture: its tie-breaks were made for the plan before the plant, and fixing a
+                                  week does not move the data hash, so the stage would look that lineup up
+     a second view planted here   one that prints the plan's first week with another captain and calls the armband a
+                                  tie-break taken; with the week not fixed the stage prints that captain (so the planted
+                                  view is live), with it fixed it prints the manager's own captain against his own vice.
+                                  This holds the guard on every block, whatever the day's second view prints. */
 let SOL = null; try { SOL = require(path.join(ROOT, "pipeline", "solio.cjs")); } catch (e) { SOL = null; }
 const STATE = read("state/kwezi.json");
 const preFor = (PL, SOLm) => { const S2 = SOLm || SOL; return S2 && typeof S2.fold === "function" ? Object.assign({}, PRE, { solio: S2.fold({ MC, PLAN: PL, STATE, sheet: PRE.claims, root: ROOT, hash: PL.hash }) }) : PRE; };
@@ -450,7 +591,7 @@ const defIn = (w) => w.xi.find((id) => P[id] && P[id].p === 2 && id !== w.cap &&
 // whether this block's second view prints the plan's first week (then a lookup happens, and the tie-break stage has a say)
 const secondView = (() => { const w0 = PLAN.plan.weeks[0], TB = PRE.solio && PRE.solio.tieBreaks;
   return !!(SOL && TB && PRE.hash === PLAN.hash && SOL.lineupFor(TB, "classic", "plan", w0.gw, w0.chip || "-", SOL.fifteenOf(w0))); })();
-const rule15 = (Cx, SOLm) => {
+const rule15 = (Cx, SOLm, only) => {   // only: one block by name ("folded", "none", "stands", "planted"); none named runs all four
   // the later week is one that is not a bench boost week (there the armband is read off the best eleven of the fifteen); a
   // plan of one week has none, and the first week then carries the rule alone
   const bad = [], ws = PLAN.plan.weeks, w0 = ws[0], d0 = defIn(w0), k = ws.findIndex((w, i) => i > 0 && w.chip !== "bboost" && defIn(w) !== undefined);
@@ -459,13 +600,39 @@ const rule15 = (Cx, SOLm) => {
   const P0 = clone(PLAN); delete P0.plan.fixedWeek;
   const P2 = clone(P0); P2.plan.weeks[0].cap = d0; if (k > 0) P2.plan.weeks[k].cap = defIn(ws[k]);
   const P3 = clone(P0); P3.plan.weeks[0].cap = d0; P3.plan.fixedWeek = { gw: w0.gw };
-  [["the second view folded for the plan", (PL) => preFor(PL, SOLm)], ["no second view", preBare]].forEach(([what, pre]) => {
+  [["folded", "the second view folded for the plan", (PL) => preFor(PL, SOLm)], ["none", "no second view", preBare], ["stands", "data/pre.json as it stands", () => PRE]].filter((x) => !only || x[0] === only).forEach(([, what, pre]) => {
     if (JSON.stringify(run(P0, pre(P0)).entries) !== JSON.stringify(run(P2, pre(P2)).entries)) bad.push("a defender stored as captain (GW" + w0.gw + (k > 0 ? " and GW" + ws[k].gw : "") + ") moved an entry, with " + what);
     const e = run(P3, pre(P3)).entries["c-armband-" + w0.gw];
     if (!(e && e.a === P[d0].n + " captain")) bad.push("the fixed week's armband entry names " + (e ? e.a : "nothing") + ", not his own " + P[d0].n + " captain, with " + what);
   });
+  // the planted second view: made for the plan before the week was fixed, it prints the first week under another captain
+  // (capX) and says the armband was a tie-break taken against a third player (oursX)
+  if (only && only !== "planted") return bad;
+  const PV = plantedView(w0, d0);
+  if (!PV) bad.push("no second view could be planted for the plan's first week (no two attackers in its eleven apart from the stored armband, or pipeline/solio.cjs is not in this tree)");
+  else {
+    const free = run(P0, PV.pre()).entries["c-armband-" + w0.gw], e = run(P3, PV.pre()).entries["c-armband-" + w0.gw];
+    if (!(free && free.a === P[PV.capX].n + " captain")) bad.push("with the week not fixed the planted second view is not printed (" + (free ? free.a : "nothing") + ", not " + P[PV.capX].n + " captain), so the planted block tests nothing");
+    if (!(e && e.a === P[d0].n + " captain")) bad.push("the fixed week's armband entry names " + (e ? e.a : "nothing") + ", not his own " + P[d0].n + " captain, with a second view planted for the plan before the week was fixed");
+    if (!(e && e.b === P[w0.vice].n + " captain")) bad.push("the fixed week's armband is set against " + (e ? e.b : "nothing") + ", not his own vice " + P[w0.vice].n + ", with a second view planted for the plan before the week was fixed");
+  }
   return bad;
 };
+/* A second view built here for the plan's first week (pipeline/solio.cjs's own key and shape): usable, for that gameweek,
+   one Classic plan lineup holding the week's fifteen with the armband on capX, vice the stored captain, and one armband
+   decision marked taken whose own choice was oursX. capX and oursX are the eleven's attackers that are not the stored
+   captain, the stored vice or the planted defender. Null when the eleven has no two such players. */
+function plantedView(w0, d0) {
+  if (!SOL || typeof SOL.solioKey !== "function") return null;
+  const att = w0.xi.filter((id) => P[id] && (P[id].p === 3 || P[id].p === 4) && id !== w0.cap && id !== w0.vice && id !== d0);
+  if (att.length < 2) return null;
+  const capX = att[0], oursX = att[1], chip = w0.chip || "-", f = SOL.fifteenOf(w0);
+  const fin_ = { xi: w0.xi.slice(), bench: (w0.bench || []).slice(), gk2: w0.gk2 ? [w0.gk2] : [], cap: capX, vice: w0.cap };
+  const L = { key: SOL.solioKey("classic", "plan", w0.gw, chip, f), game: "classic", source: "plan", gw: w0.gw, fifteen: f, fixed: false, chip, hypothetical: false,
+    base: Object.assign({}, fin_, { cap: w0.cap, vice: w0.vice }), final: fin_, decisions: [{ kind: "armband", outcome: "taken", ours: oursX, other: capX, chosen: capX, stake: 0.1 }] };
+  const TB = { gw: w0.gw, planHash: PLAN.hash, usable: true, why: "", classic: { lineups: [L] }, draft: { lineups: [] }, taken: { classic: 1, draft: 0 } };
+  return { capX, oursX, pre: () => Object.assign({}, PRE, { hash: PLAN.hash, solio: Object.assign({}, PRE.solio || {}, { tieBreaks: TB }) }) };
+}
 {
   const TB = PRE.solio && PRE.solio.tieBreaks;
   if (SOL && TB && PRE.hash === PLAN.hash) ok("15 the block the suite hands the stage for a plan is the chain's: the second view folded here for the plan of record is data/pre.json's own, tie-break for tie-break (" + (TB.usable ? "usable" : "not usable: " + TB.why) + ")",
@@ -473,12 +640,33 @@ const rule15 = (Cx, SOLm) => {
   else console.log("SKIP 15 the folded second view against data/pre.json's: " + (!SOL ? "pipeline/solio.cjs is not in this tree" : !TB ? "data/pre.json carries no second view" : "data/pre.json was computed on other data") + "; the rule below runs on what the fold gives");
   const b = safe(() => rule15(CERT));
   ok("15 the armband follows C1 in every week the manager did not fix (a defender stored as captain in the first week and in a later one changes nothing), and a week he fixed keeps his own; with the second view folded for each plan (" +
-    (secondView ? "it prints this plan's first week" : "it prints nothing for this plan's first week") + ") and with none", Array.isArray(b) && b.length === 0, Array.isArray(b) ? b.join("; ") : b.threw);
+    (secondView ? "it prints this plan's first week" : "it prints nothing for this plan's first week") + "), with none, with data/pre.json as it stands (tie-breaks made for the plan before the plant), and with a second view planted for the plan before the week was fixed, where the fixed week also keeps his own vice", Array.isArray(b) && b.length === 0, Array.isArray(b) ? b.join("; ") : b.threw);
   bites("the stored captain kept, C1 skipped", () => rule15(mutant("pipeline/certainty.cjs", "if (!fixedWk(w.gw)) { const a = c1Arm(w.xi, w.gw, E); cap = a.cap; vice = a.vice; }", "if (false) { const a = c1Arm(w.xi, w.gw, E); cap = a.cap; vice = a.vice; }")).length === 0);
   bites("a week the manager fixed re-judged by C1", () => rule15(mutant("pipeline/certainty.cjs", "if (!fixedWk(w.gw)) { const a = c1Arm(w.xi, w.gw, E); cap = a.cap; vice = a.vice; }", "if (true) { const a = c1Arm(w.xi, w.gw, E); cap = a.cap; vice = a.vice; }")).length === 0);
-  if (secondView) bites("the tie-break stage re-judging a fixed week (its fixed-week guard taken out), printed through the stage", () => rule15(CERT, mutant("pipeline/solio.cjs", "if (fixedWk(FX, g)) { out.fixed = true; return out; }", "if (false) { out.fixed = true; return out; }")).length === 0);
-  else console.log("SKIP mutation: the tie-break stage re-judging a fixed week — this block's second view prints nothing for the plan's first week (" + (TB ? (TB.usable ? "no plan lineup" : "not usable: " + TB.why) : "no second view") +
-    "), so the stage looks nothing up and the tie-break stage cannot move a fixed week's armband here; the stage's own fixed-week guard is held by the mutation above");
+  bites("the stage's own fixed-week guard taken off the tie-break lineup (a block made for the plan before the week was fixed re-judges it: caught on the planted second view" + (secondView ? " and on data/pre.json as it stands" : "") + ")",
+    () => rule15(mutant("pipeline/certainty.cjs", "const TL = plan0 && !fixedWk(w.gw) ? tbLine(w) : null;", "const TL = plan0 ? tbLine(w) : null;")).length === 0);
+  bites("the stage's own fixed-week guard taken off the armband's tie-break (the fixed week's armband set against the tie-break's player, not his own vice)",
+    () => rule15(mutant("pipeline/certainty.cjs", "const L0 = w0 && !fixedWk(w0.gw) ? tbLineup(w0) : null,", "const L0 = w0 ? tbLineup(w0) : null,")).length === 0);
+  { // the old fixture on its own, where it applies: data/pre.json as it stands prints this plan's first week, so the lineup guard alone decides it
+    const asStands = (Cx) => { const ws = PLAN.plan.weeks, w0 = ws[0], d0 = defIn(w0), P3 = clone(PLAN); P3.plan.weeks[0].cap = d0; P3.plan.fixedWeek = { gw: w0.gw };
+      const e = Cx.build({ root: ROOT, n: 300, inputs: { PLAN: P3, PRE } }).entries["c-armband-" + w0.gw]; return !!e && e.a === P[d0].n + " captain"; };
+    if (secondView) { ok("15 the old fixture: a planted fixed week with the stage handed data/pre.json as it stands keeps the manager's own captain", asStands(CERT));
+      bites("the old fixture: the fixed-week guard taken off the tie-break lineup, on data/pre.json as it stands", () => asStands(mutant("pipeline/certainty.cjs", "const TL = plan0 && !fixedWk(w.gw) ? tbLine(w) : null;", "const TL = plan0 ? tbLine(w) : null;"))); }
+    else console.log("SKIP 15 the old fixture's own mutation (data/pre.json as it stands): this block's second view prints nothing for the plan's first week (" + (TB ? (TB.usable ? "no plan lineup" : "not usable: " + TB.why) : "no second view") +
+      "), so there is no lineup for the stage to look up there; the rule ran on it inside 15 above, and the guard is held on the planted second view by the two mutations above"); }
+  /* Two guards stand in front of a fixed week on the block the chain folds: the tie-break stage marks the week fixed and
+     decides nothing (pipeline/solio.cjs, held by qa/solio.cjs), and the stage looks no lineup up for it (above). Until
+     11 Dec 2026 only the first stood, and taking it out turned this rule red through the stage. Now either one alone
+     keeps the week his, and the rule goes red only with both out; stated as that, on the folded block, where it applies. */
+  if (secondView) {
+    const solOpen = () => mutant("pipeline/solio.cjs", "if (fixedWk(FX, g)) { out.fixed = true; return out; }", "if (false) { out.fixed = true; return out; }");
+    const certOpen = () => mutant("pipeline/certainty.cjs", "const TL = plan0 && !fixedWk(w.gw) ? tbLine(w) : null;", "const TL = plan0 ? tbLine(w) : null;");
+    const one = safe(() => [rule15(CERT, solOpen(), "folded"), rule15(certOpen(), SOL, "folded")]);
+    ok("15 two guards, either one enough, on the second view folded for the plan: with the tie-break stage's fixed-week guard taken out the stage's own keeps the fixed week the manager's, and with the stage's own taken out the tie-break stage's does",
+      Array.isArray(one) && one[0].length === 0 && one[1].length === 0, Array.isArray(one) ? one[0].concat(one[1]).join("; ") : one.threw);
+    bites("both fixed-week guards taken out, the tie-break stage's and the stage's own: the folded block re-judges the fixed week, printed through the stage", () => rule15(certOpen(), solOpen(), "folded").length === 0);
+  } else console.log("SKIP 15 two guards on the folded block, and the mutation with both taken out: this block's second view prints nothing for the plan's first week (" + (TB ? (TB.usable ? "no plan lineup" : "not usable: " + TB.why) : "no second view") +
+    "), so the fold hands the stage no lineup to look up, with or without the tie-break stage's guard; the stage's own guard is held on the planted second view by the mutations above");
 }
 
 /* ───────── 16 near a line ───────── */
@@ -557,43 +745,97 @@ const APPROX = ["bench-weight-0", "bestXI-sides", "normal-rest", "beta-extrapola
   const a = ext(fs.readFileSync(path.join(ROOT, "src", "ui.jsx"), "utf8")), b = ext(fs.readFileSync(path.join(ROOT, "pipeline", "certainty.cjs"), "utf8"));
   ok("contract: the c1Arm copy in pipeline/certainty.cjs is byte-equal to src/ui.jsx's (C1 rule 2, one rule in two places)", !!a && a === b);
 }
-/* The drift of the refit from the first fit (the contract check below states the rule). FIRST_SE: the first fit's own
-   jackknife standard errors, from the record as first committed. zFor inverts the module's own normal distribution. */
-const FIRST_SE = { beta0: 0.2403, betaSlope: 0.0541, TP: 0.3787, TW: 0.1986, PP: 0.2104, W0: 0.4752, W1: 0.644, k: 0.0254 };
-const zFor = (q) => { let lo = 0, hi = 10; for (let i = 0; i < 80; i++) { const mid = (lo + hi) / 2; if (C.phi(mid) < q) lo = mid; else hi = mid; } return (lo + hi) / 2; };
-const driftOf = (F, firstSe) => {
-  const se = isObj(F.se) ? F.se : {}, ff = isObj(F.firstFit) ? F.firstFit : {}, cs = isObj(F.constants) ? F.constants : {}, keys = Object.keys(se), m = keys.length, bound = m ? zFor(1 - 0.05 / (2 * m)) : NaN;
-  const rows = keys.map((k) => { const d = cs[k] - ff[k], own = se[k], pooled = Math.sqrt(own * own + firstSe[k] * firstSe[k]); return { k, d, z: d / pooled, zOwn: d / own }; });
-  const out = rows.filter((r) => !(Math.abs(r.z) <= bound));               // a z that is not a number is outside
-  return { m, bound, rows, out, ok: m >= 8 && out.length === 0 };
+/* The drift alarm and its anchors. The alarm's measure is the one it had before 11 Dec 2026, to the letter: every constant
+   that carries a standard error sits within 1.5 of the refit's own standard errors of the figure it is measured from, and
+   there are at least eight of them. What it is measured from is the anchor in force: the latest dated entry of the list
+   pipeline/certainty_cal.cjs types (ANCHORS) and writes into the file (anchors, anchor).
+   WHY ANCHORS. On 11 Dec 2026 the alarm rang on PP (1.055 against the first fit's 1.35, 1.54 of the refit's own SE). It was
+   answered that morning by swapping the measure for a pooled, familywise bound (2.73) under which it no longer rang: an
+   alarm widened on the day it rang. The review showed the refit holds the first fit's weeks, so on the error of the
+   difference between nested fits the move is about 3.4: the constant had really moved and the alarm was right. The answer
+   is a dated decision, not a wider measure: the refit was accepted and became the anchor (ERRORS.md has the decision; the
+   stage's ANCHORS comment has its figures). The rules, each with mutations:
+     alarm    every constant with an SE is within 1.5 SE of the anchor in force; eight or more are judged
+     anchors  the file's list is the stage's; every entry is a dated fit with its eight figures, their standard errors,
+              the deadlines it rests on and its reason; dates rise; the anchor in force is the latest dated one and is the
+              file's `anchor`; the first entry is the first fit (the file's firstFit figures, with the standard errors of
+              the record as first committed); every later entry is a refit the record produced (some committed
+              data/certainty_cal.json, or today's file, holds exactly its figures and standard errors on its window and
+              deadlines); and the committed file's list is the start of today's (an anchor never leaves and is never
+              rewritten). An anchor whose record runs past this tree's own (its recordAsOf later than the file's asOf: an
+              older block checked out under a newer stage) cannot be in this history; it is named and not looked for
+   The detail prints, and does not assert, each constant's move on three measures: the refit's own SE (the alarm's), the
+   two SEs pooled as if the fits were independent, and the error of the difference between nested fits, sqrt(anchor SE² −
+   refit SE²), where the anchor's SE is the larger; then the same for every earlier anchor against the one that replaced it. */
+const ALARM_SE = 1.5, ANCHOR_KEYS = ["beta0", "betaSlope", "TP", "TW", "PP", "W0", "W1", "k"];
+const anchorOf = (F) => { const L = Array.isArray(F.anchors) ? F.anchors.filter((a) => isObj(a) && typeof a.date === "string") : []; return L.reduce((m, a) => (m === null || a.date > m.date ? a : m), null); };
+const alarmOf = (F) => {
+  const A = anchorOf(F), ff = A && isObj(A.fit) ? A.fit : {};
+  const se = isObj(F.se) ? F.se : {}, keys = Object.keys(se), drift = keys.filter((k) => !(Math.abs(F.constants[k] - ff[k]) <= 1.5 * se[k]));   // the measure, as it was
+  return { A, keys, drift, ok: keys.length >= 8 && drift.length === 0 };
 };
+const movesOf = (fit, se, A) => ANCHOR_KEYS.map((k) => { const d = fit[k] - A.fit[k], own = se[k], a = A.se[k], n2 = a * a - own * own;
+  return { k, d, own: d / own, pooled: d / Math.sqrt(own * own + a * a), nested: n2 > 0 ? d / Math.sqrt(n2) : null }; });
+const sayMoves = (rows, from, to) => { const f = (x) => (x === null || !isFinite(x) ? "n/a" : (x < 0 ? "−" : "+") + Math.abs(x).toFixed(2));
+  return rows.map((r) => r.k + " " + to[r.k] + " v " + from[r.k] + " " + f(r.own) + " / " + f(r.pooled) + " / " + f(r.nested)).join(" · "); };
+function anchorProblems(M, F, git, today) {
+  const bad = [], L = F.anchors, fin2 = (x) => typeof x === "number" && isFinite(x);
+  if (!Array.isArray(L) || !L.length) return ["the file carries no anchors (the stage writes them: node pipeline/certainty_cal.cjs --write)"];
+  if (JSON.stringify(L) !== JSON.stringify(M.ANCHORS)) bad.push("the file's anchors are not the stage's list");
+  L.forEach((a, i) => {
+    if (!(isObj(a) && /^\d{4}-\d{2}-\d{2}$/.test(a.date) && isObj(a.fit) && isObj(a.se) && JSON.stringify(Object.keys(a.fit)) === JSON.stringify(ANCHOR_KEYS) && JSON.stringify(Object.keys(a.se)) === JSON.stringify(ANCHOR_KEYS) &&
+      ANCHOR_KEYS.every((k) => fin2(a.fit[k]) && fin2(a.se[k]) && a.se[k] > 0) && Number.isInteger(a.origins) && a.origins > 0 && a.origins === a.originsIssued + a.originsRebuilt && /^GW\d+–\d+$/.test(a.window) &&
+      /^\d{4}-\d{2}-\d{2}$/.test(a.recordAsOf) && a.recordAsOf <= a.date && typeof a.why === "string" && a.why.length > 40))
+      { bad.push("anchor " + (i + 1) + " is not a dated fit with its eight figures, their standard errors, the deadlines it rests on and its reason"); return; }
+    if (i > 0 && !(L[i - 1].date < a.date)) bad.push("anchor " + (i + 1) + " (" + a.date + ") is not dated after the one before it (" + L[i - 1].date + ")");
+  });
+  if (bad.length) return bad;
+  const A = anchorOf(F), last = L[L.length - 1];
+  if (A !== last || JSON.stringify(F.anchor) !== JSON.stringify(last)) bad.push("the anchor in force is not the latest dated one (the file's anchor is dated " + (isObj(F.anchor) ? F.anchor.date : "nothing") + ", the list ends " + last.date + ")");
+  // the first anchor is the first fit
+  if (!(isObj(F.firstFit) && ANCHOR_KEYS.every((k) => L[0].fit[k] === F.firstFit[k]) && L[0].origins === 7 && L[0].window === "GW6–12")) bad.push("the first anchor is not the first fit (the file's firstFit figures, seven deadlines, GW6–12)");
+  if (git) {
+    const rec = safe(() => git.firstCal());
+    if (!isObj(rec) || !isObj(rec.se)) bad.push("the first committed data/certainty_cal.json could not be read");
+    else {
+      if (!(rec.origins === 7 && rec.window === "GW6–12")) bad.push("the first committed record is " + rec.origins + " origins over " + rec.window + ", not the first fit's seven over GW6–12");
+      ANCHOR_KEYS.forEach((k) => { if (L[0].se[k] !== rec.se[k]) bad.push("the first anchor's standard error for " + k + " is " + L[0].se[k] + ", the record as first committed has " + rec.se[k]); });
+    }
+    // every later anchor is a refit the record produced
+    const recs = safe(() => git.everyCal()), pool = (Array.isArray(recs) ? recs : []).concat(today ? [today] : []);
+    bad.ahead = L.slice(1).filter((a) => !(typeof F.asOf === "string" && a.recordAsOf <= F.asOf));
+    L.slice(1).filter((a) => bad.ahead.indexOf(a) < 0).forEach((a) => { if (!pool.some((R) => isObj(R) && isObj(R.constants) && isObj(R.se) && R.origins === a.origins && R.originsIssued === a.originsIssued && R.window === a.window && ANCHOR_KEYS.every((k) => R.constants[k] === a.fit[k] && R.se[k] === a.se[k])))
+      bad.push("the anchor of " + a.date + " is not a refit the record produced: no committed data/certainty_cal.json, nor today's, holds its figures and standard errors on " + a.origins + " deadlines, " + a.window); });
+    // the committed list is the start of today's
+    const head = safe(() => git.headCal()), HL = isObj(head) && Array.isArray(head.anchors) ? head.anchors : null;
+    if (HL && !(HL.length <= L.length && HL.every((a, i) => JSON.stringify(a) === JSON.stringify(L[i])))) bad.push("the committed file's anchors (" + HL.map((a) => a && a.date).join(", ") + ") are not the start of today's list (" + L.map((a) => a.date).join(", ") + "): an anchor left or was rewritten");
+  }
+  return bad;
+}
 {
   const F = CALF, bad = [];
-  ["asOf", "window", "constants", "se", "origins", "originsIssued", "originsRebuilt", "originList", "targetWeeks", "playerWeeks", "commits", "rebuilt", "fits", "adoption", "provenance", "limits", "reliability", "coverage80"].forEach((k) => { if (!(k in F)) bad.push(k); });
+  ["asOf", "window", "constants", "se", "origins", "originsIssued", "originsRebuilt", "originList", "targetWeeks", "playerWeeks", "commits", "rebuilt", "fits", "adoption", "provenance", "limits", "reliability", "coverage80", "firstFit", "anchors", "anchor"].forEach((k) => { if (!(k in F)) bad.push(k); });
   if (!C.calOk(F.constants)) bad.push("constants");
-  ok("data/certainty_cal.json carries its constants with provenance (window, origins issued and rebuilt, player-weeks, standard errors, commits, both fits and the adoption, date); what the origins must be is held by the record rules below", bad.length === 0, bad.join(", "));
-  /* The drift alarm, restated 11 Dec 2026 (E-193). The shipped constants are the script's refit, kept beside the first fit so
-     a drift is seen. The check used to ask that each of the eight constants sit within 1.5 of the refit's own standard
-     errors of the first fit. That is not a law a growing record can obey: eight two-sided tests at 1.5 SE ring by chance
-     about two days in three with nothing wrong (1 − 0.866⁸ = 0.68 if they were independent), and the first fit is itself an
-     estimate with an error of its own (seven deadlines, GW6 to GW12), which the old measure left out, so the refit's
-     shrinking error alone would have rung sooner or later. On 11 Dec 2026 PP rang at 1.54 (1.055 against 1.35), after 1.17
-     the week before, with the 80% ranges holding as before (coverage80) and the adopted fit the rule's own.
-     The rule now: the drift of every constant, measured in standard errors of the drift itself (the refit's jackknife SE
-     pooled with the first fit's own), stays inside the familywise 5% bound for m two-sided tests, z(1 − 0.05 / 2m), 2.73
-     at m = 8. Pooling treats the two fits as independent, which overstates the error of a refit that contains the first
-     fit's weeks, so the bound errs on the quiet side; the detail therefore prints every z on both measures, each run, so
-     a drift stays in sight whether or not it rings. FIRST_SE is the first fit's own jackknife errors: the script's fit
-     on the first fit's record, as first committed (data/certainty_cal.json of 30 Nov 2026); the record rules below read
-     them back from git. */
-  const dr = driftOf(F, FIRST_SE), sgn = (x) => (x < 0 ? "−" : "+") + Math.abs(x).toFixed(2);
-  ok("data/certainty_cal.json: the refit's drift from the first fit is inside the familywise 5% bound, every constant within z(1 − 0.05/" + (2 * dr.m) + ") = " + (isFinite(dr.bound) ? dr.bound.toFixed(2) : "?") + " standard errors of the drift, the refit's jackknife SE pooled with the first fit's own (" + dr.m + ": " + dr.rows.map((r) => r.k).join(", ") + ")",
-    dr.ok, (dr.out.length ? "outside: " + dr.out.map((r) => r.k).join(", ") + " · " : "") + "z on the drift's SE, and on the refit's SE alone as it was measured before: " +
-      dr.rows.map((r) => r.k + " " + F.constants[r.k] + " v " + (isObj(F.firstFit) ? F.firstFit[r.k] : "?") + " " + sgn(r.z) + " (" + sgn(r.zOwn) + ")").join(" · "));
-  const moved = (k, n) => { const F2 = JSON.parse(JSON.stringify(F)); F2.constants[k] = F2.firstFit[k] + n * Math.sqrt(F2.se[k] * F2.se[k] + FIRST_SE[k] * FIRST_SE[k]); return F2; };
-  bites("a constant planted 4 standard errors of the drift from the first fit (each of the " + dr.m + " in turn, above and below)", () => !dr.rows.every((r) => !driftOf(moved(r.k, 4), FIRST_SE).ok && !driftOf(moved(r.k, -4), FIRST_SE).ok));
-  bites("a standard error dropped from the file, so one constant is not judged", () => { const F2 = JSON.parse(JSON.stringify(F)); delete F2.se.PP; return driftOf(F2, FIRST_SE).ok; });
-  bites("the first fit's figure for a constant missing from the file", () => { const F2 = JSON.parse(JSON.stringify(F)); delete F2.firstFit.k; return driftOf(F2, FIRST_SE).ok; });
+  ok("data/certainty_cal.json carries its constants with provenance (window, origins issued and rebuilt, player-weeks, standard errors, commits, both fits and the adoption, date, the first fit and the drift alarm's anchors); what the origins and the anchors must be is held by the record rules below", bad.length === 0, bad.join(", "));
+  // the alarm, measured from the anchor in force
+  const al = alarmOf(F), A = al.A;
+  if (!A) ok("data/certainty_cal.json: every refit constant with an SE is within 1.5 SE of the anchor in force", false, "the file carries no anchor to measure from (the stage writes them: node pipeline/certainty_cal.cjs --write)");
+  else {
+    const rows = movesOf(F.constants, F.se, A), hist = (F.anchors || []).slice(0, -1).map((a, i) => { const b = F.anchors[i + 1]; return a.date + " to " + b.date + ": " + sayMoves(movesOf(b.fit, b.se, a), a.fit, b.fit); });
+    ok("data/certainty_cal.json: every refit constant with an SE is within 1.5 SE of the anchor in force, the fit of " + A.date + " on " + A.origins + " deadlines (" + A.window + (A.originsRebuilt ? ": " + A.originsIssued + " issued, " + A.originsRebuilt + " rebuilt" : "") + "; the record to " + A.recordAsOf + ") (" + al.keys.length + ": " + al.keys.join(", ") + ")",
+      al.ok, (al.drift.length ? "ALARM, answer it in the ledger (reject the refit, or accept it and add a dated anchor), never by widening the measure: " + al.drift.map((k) => k + " " + F.constants[k] + " v " + A.fit[k] + " (SE " + F.se[k] + ")").join("; ") + " · " : "") +
+        "each constant's move from the anchor on the refit's own SE / pooled with the anchor's / on the error of the difference between nested fits (not asserted): " + sayMoves(rows, A.fit, F.constants) +
+        (hist.length ? " · the anchors before it, each against the one that replaced it: " + hist.join(" · ") : ""));
+    const planted = (k, n) => { const F2 = JSON.parse(JSON.stringify(F)); F2.constants[k] = A.fit[k] + n * F2.se[k]; return F2; };
+    ok("the alarm on fits built here: a constant 1.4 of its SE from the anchor is inside it (each of the " + al.keys.length + " in turn, above and below, the others on the anchor)",
+      al.keys.every((k) => { const base = JSON.parse(JSON.stringify(F)); al.keys.forEach((q) => { base.constants[q] = A.fit[q]; }); return [1.4, -1.4].every((n) => { const F2 = JSON.parse(JSON.stringify(base)); F2.constants[k] = A.fit[k] + n * F2.se[k]; return alarmOf(F2).ok; }); }));
+    bites("a constant planted 2 of its standard errors from the anchor (each of the " + al.keys.length + " in turn, above and below)", () => !al.keys.every((k) => !alarmOf(planted(k, 2)).ok && !alarmOf(planted(k, -2)).ok));
+    bites("a standard error dropped from the file, so one constant is not judged", () => { const F2 = JSON.parse(JSON.stringify(F)); delete F2.se.PP; return alarmOf(F2).ok; });
+    bites("the anchor's figure for a constant missing from the file", () => { const F2 = JSON.parse(JSON.stringify(F)); delete anchorOf(F2).fit.k; return alarmOf(F2).ok; });
+    bites("the alarm measured from the first anchor while a later one is in force (the latest anchor's figures planted on the first, the latest moved 2 SE off)", () => { const F2 = JSON.parse(JSON.stringify(F)), L = F2.anchors;
+      if (L.length < 2) { const add = JSON.parse(JSON.stringify(L[0])); add.date = "9999-12-31"; L.push(add); }
+      const lastA = anchorOf(F2); ANCHOR_KEYS.forEach((k) => { L[0].fit[k] = F2.constants[k]; lastA.fit[k] = F2.constants[k] + 2 * F2.se[k]; }); return alarmOf(F2).ok; });
+  }
 }
 
 /* ───────── the record behind the constants (the manager's ask of 4 Dec 2026: "use all deadlines for record") ───────── */
@@ -626,7 +868,10 @@ const H = (() => {
     return { nextOf, firstNext: nextOf(first), first,
       lastBefore: (g) => out(["log", "-1", "--format=%H", "--before=" + DEADLINE[g], "--", "data/mc_data.json"]).trim(),
       anyBefore: (g) => out(["log", "-1", "--format=%H", "--before=" + DEADLINE[g], "--", "data/mc_data.json", "src/mc_engine.js"]).trim() !== "",
-      firstCal: () => { const shas = out(["log", "--diff-filter=A", "--format=%H", "--", "data/certainty_cal.json"]).split("\n").filter(Boolean); return shas.length ? JSON.parse(out(["show", shas[shas.length - 1] + ":" + pre + "data/certainty_cal.json"])) : null; } };
+      firstCal: () => { const shas = out(["log", "--diff-filter=A", "--format=%H", "--", "data/certainty_cal.json"]).split("\n").filter(Boolean); return shas.length ? JSON.parse(out(["show", shas[shas.length - 1] + ":" + pre + "data/certainty_cal.json"])) : null; },
+      // every committed version of the constants file (one per commit that touched it), and the one at HEAD
+      everyCal: () => out(["log", "--format=%H", "--", "data/certainty_cal.json"]).split("\n").filter(Boolean).map((sha) => { try { return JSON.parse(out(["show", sha + ":" + pre + "data/certainty_cal.json"])); } catch (e) { return null; } }).filter(Boolean),
+      headCal: () => { try { return JSON.parse(out(["show", "HEAD:" + pre + "data/certainty_cal.json"])); } catch (e) { return null; } } };
   } catch (e) { return null; }
 })();
 function recordProblems(M, F, git) {
@@ -688,18 +933,31 @@ const flat = (P) => [].concat.apply([], Object.keys(P).map((k) => P[k]));
   bites("the rule's choice inverted", () => flat(recordProblems(mutant("pipeline/certainty_cal.cjs", 'adopted: diff <= lim ? "all" : "issued"', 'adopted: diff <= lim ? "issued" : "all"'), CALF, H)).length === 0);
   bites("a rebuilt origin that does not precede the first issued one (GW6 listed as rebuilt)", () => flat(recordProblems(mutant("pipeline/certainty_cal.cjs", "const REBUILT = [3, 4, 5]", "const REBUILT = [3, 4, 5, 6]"), CALF, H)).length === 0);
   bites("a rebuilt origin dropped (GW4)", () => flat(recordProblems(mutant("pipeline/certainty_cal.cjs", "const REBUILT = [3, 4, 5]", "const REBUILT = [3, 5]"), CALF, H)).length === 0);
-  // the first fit's own standard errors (FIRST_SE, used by the drift rule above) are the first committed record's, read from git
-  const firstSeProblems = (typed, rec) => { const bad = [];
-    if (!isObj(rec) || !isObj(rec.se)) return ["the first committed data/certainty_cal.json could not be read"];
-    if (!(rec.origins === 7 && rec.window === "GW6–12")) bad.push("the first committed record is " + rec.origins + " origins over " + rec.window + ", not the first fit's seven over GW6–12");
-    if (JSON.stringify(Object.keys(typed).sort()) !== JSON.stringify(Object.keys(rec.se).sort())) bad.push("the constants with a standard error differ: " + Object.keys(rec.se).join(","));
-    Object.keys(typed).forEach((k) => { if (typed[k] !== rec.se[k]) bad.push(k + " " + typed[k] + " typed, " + rec.se[k] + " committed"); });
-    return bad; };
-  if (H) {
-    const rec = safe(() => H.firstCal()), b = firstSeProblems(FIRST_SE, rec);
-    ok("record, first fit: the standard errors the drift rule gives the first fit are those of the record as first committed (7 origins, GW6–12; " + Object.keys(FIRST_SE).map((k) => k + " " + FIRST_SE[k]).join(", ") + ")", b.length === 0, b.join("; "));
-    bites("a first-fit standard error typed smaller than the record's (PP 0.19)", () => firstSeProblems(Object.assign({}, FIRST_SE, { PP: 0.19 }), rec).length === 0);
-  } else console.log("SKIP record, first fit: the first fit's standard errors against the first committed data/certainty_cal.json (no git history in this clone); the drift rule runs on the typed figures");
+  // the anchors the alarm is measured from: the stage's list, in the file, with its history
+  const ap = safe(() => anchorProblems(CALM, CALF, H, CALF)), L = Array.isArray(CALF.anchors) ? CALF.anchors : [];
+  ok("record, anchors: the file's anchors are the stage's dated list (" + (L.map((a) => a.date + " on " + a.origins + " deadlines").join(", ") || "none") + "), each a dated fit with its figures, standard errors, deadlines and reason, dates rising, the one in force the latest; the first is the first fit" +
+    (H ? " with the standard errors of the record as first committed, every later one a refit some committed record (or today's) holds, and the committed list is the start of today's" : " (git history not in this clone: the parts that read the committed records were not run)"),
+    Array.isArray(ap) && ap.length === 0, Array.isArray(ap) ? ap.join("; ") : ap.threw);
+  if (!H) console.log("SKIP record, anchors, the parts that read git (no git history in this clone): the first anchor's standard errors against the record as first committed, every later anchor against the committed records, and the committed list as the start of today's; the file-only parts ran above");
+  else if (Array.isArray(ap) && Array.isArray(ap.ahead) && ap.ahead.length) console.log("SKIP record, anchors, one part: the anchor" + (ap.ahead.length > 1 ? "s" : "") + " of " + ap.ahead.map((a) => a.date).join(", ") + " rest" + (ap.ahead.length > 1 ? "" : "s") + " on a record to " + ap.ahead.map((a) => a.recordAsOf).join(", ") +
+    ", later than this tree's own (to " + CALF.asOf + "): a refit on that record cannot be in this tree's history, so it is not looked for here; every other part ran above");
+  if (L.length) {
+    const both = (f) => { const F2 = JSON.parse(JSON.stringify(CALF)), M2 = { ANCHORS: null }; f(F2); M2.ANCHORS = JSON.parse(JSON.stringify(F2.anchors)); return anchorProblems(M2, F2, H, CALF).length === 0; };   // the stage and the file changed together: a silent edit
+    bites("an anchor silently replaced, history dropped (only the latest kept, in the stage and the file)", () => both((F2) => { F2.anchors = F2.anchors.slice(-1); if (F2.anchors.length === 1 && L.length === 1) F2.anchors[0].fit.PP += 0.1; F2.anchor = F2.anchors[0]; }));
+    bites("the first anchor rewritten with today's figures, its date kept", () => both((F2) => { ANCHOR_KEYS.forEach((k) => { F2.anchors[0].fit[k] = F2.constants[k] + (L.length === 1 ? 0.001 : 0); }); F2.anchor = F2.anchors[F2.anchors.length - 1]; }));
+    bites("the file's anchor in force left on an earlier one (or on none) while the list ends later", () => both((F2) => { F2.anchor = F2.anchors.length > 1 ? F2.anchors[0] : null; }));
+    bites("a new anchor dated before the one in force", () => both((F2) => { const add = JSON.parse(JSON.stringify(F2.anchors[F2.anchors.length - 1])); add.date = "2026-01-01"; F2.anchors.push(add); F2.anchor = add; }));
+    bites("an anchor without a standard error for one constant", () => both((F2) => { delete F2.anchors[F2.anchors.length - 1].se.PP; F2.anchor = F2.anchors[F2.anchors.length - 1]; }));
+    bites("the file's anchors edited away from the stage's list (the stage untouched)", () => { const F2 = JSON.parse(JSON.stringify(CALF)); F2.anchors[F2.anchors.length - 1].fit.PP += 0.01; F2.anchor = F2.anchors[F2.anchors.length - 1]; return anchorProblems(CALM, F2, H, CALF).length === 0; });
+    if (H) {
+      bites("a first-anchor standard error typed smaller than the record's as first committed (PP 0.19)", () => both((F2) => { F2.anchors[0].se.PP = 0.19; if (F2.anchors.length === 1) F2.anchor = F2.anchors[0]; }));
+      bites("an anchor the committed file holds is gone from today's list (the committed record read as holding one more than today's)", () => { const more = JSON.parse(JSON.stringify(L)), add = JSON.parse(JSON.stringify(L[L.length - 1])); add.date = "9999-12-31"; more.push(add);
+        return anchorProblems(CALM, CALF, Object.assign({}, H, { headCal: () => ({ anchors: more }) }), CALF).length === 0; });
+      bites("an anchor the committed file holds was rewritten (the committed record read with another figure on its first anchor)", () => { const other = JSON.parse(JSON.stringify(L)); other[0].fit.PP += 0.01;
+        return anchorProblems(CALM, CALF, Object.assign({}, H, { headCal: () => ({ anchors: other }) }), CALF).length === 0; });
+      bites("a new anchor typed with figures no record ever produced", () => both((F2) => { const add = JSON.parse(JSON.stringify(F2.anchors[F2.anchors.length - 1])); add.date = "9999-12-31"; add.recordAsOf = F2.asOf; add.fit.PP += 0.05; F2.anchors.push(add); F2.anchor = add; }));
+    } else console.log("SKIP mutations on the anchors that need git (no git history in this clone): a first-anchor standard error typed smaller than the record's, and a new anchor typed with figures no record produced");
+  }
 }
 /* E-234 (4 Dec 2026): the record grows by itself (pipeline/certainty_cal.cjs laterOrigins). Four rules, each with mutations:
    the reviewed typed list never shrinks; the git rule reproduces every reviewed origin from the real history; on a small
@@ -854,11 +1112,14 @@ const prop17e = (R) => { let past = 0; const es = Object.keys(R.entries).filter(
 { const OUT = CALF.shrink && CALF.shrink.given && CALF.shrink.given.outside, id = "d-h2h-" + next;
   const recompute = (e, b) => { const m = (MC.draft.matches || []).find((x) => x.gw === next && (x.a === MC.draft.me || x.b === MC.draft.me)); if (!m || !e || !e.ok) return NaN;
     const opp = m.a === MC.draft.me ? m.b : m.a, A = E.sideFromRoster(E.draftRoster(), next), B = E.sideFromRoster(E.draftRoster(opp), next), n = e.basis.n;
-    const f = C.simFamily(E, next, [A, B], n, C.seedFor(next, e.basis.seed)); if (!f.ok) return NaN; const D = new Float64Array(n); for (let i = 0; i < n; i++) D[i] = f.scores[0][i] - f.scores[1][i];
+    // as the stage draws it since E-244: the same call scores both sides benchless too, and the week carries the bench's own effect
+    const f = C.simFamily(E, next, [A, B], n, C.seedFor(next, e.basis.seed), { bench0: true }); if (!f.ok || !Array.isArray(f.scores0)) return NaN; const D = new Float64Array(n); for (let i = 0; i < n; i++) D[i] = f.scores[0][i] - f.scores[1][i];
+    const be = C.benchEffectOf(f.scores[0], f.scores[1], f.scores0[0], f.scores0[1]);
     const w = C.weights(A, B), ep = {}, nf = {}, team = {}; let epDiff = 0; Object.keys(w).forEach((k) => { ep[k] = E.ep(P[k], next); nf[k] = E.fx(P[k].t, next).length; team[k] = P[k].t; epDiff += w[k] * ep[k]; });
     let s0 = 0, c0 = 0; Object.keys(P).forEach((k) => { const v = E.ep(P[k], next); if (v >= K.poolMin) { s0 += v; c0++; } });
     const K2 = JSON.parse(JSON.stringify(K)); if (b !== null) K2.shrink.given.beta0 = b;
-    const r = C.compare({ D, sure: 0, weeks: [{ h: 0, w, ep, nf, team, mbar: s0 / c0 }], cal: K2, epDiff, nWeeks: 1, shrink: "given" }); return r.ok ? r.p : NaN; };
+    const wk = { h: 0, w, ep, nf, team, mbar: s0 / c0 }; if (be !== 0) wk.benchEffect = be;
+    const r = C.compare({ D, sure: 0, weeks: [wk], cal: K2, epDiff, nWeeks: 1, shrink: "given" }); return r.ok ? r.p : NaN; };
   const altOk = (R) => { const e = R.entries[id], a = e && e.basis && e.basis.alt; if (!a || !OUT) return false;
     const p0 = recompute(e, null), p = recompute(e, OUT.b), lo = recompute(e, OUT.ci95[0]), hi = recompute(e, OUT.ci95[1]);
     return Math.abs(p0 - e.p) < 2e-6 && a.beta0 === OUT.b && Math.abs(a.p - p) < 2e-6 && Math.abs(a.lo - Math.min(lo, hi)) < 2e-6 && Math.abs(a.hi - Math.max(lo, hi)) < 2e-6 && a.lo <= a.p && a.p <= a.hi &&

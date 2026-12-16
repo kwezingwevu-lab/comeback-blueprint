@@ -611,6 +611,95 @@
    "coin": 0.2386
   }
  },
+ "anchors": [
+  {
+   "date": "2026-11-30",
+   "window": "GW6–12",
+   "origins": 7,
+   "originsIssued": 7,
+   "originsRebuilt": 0,
+   "recordAsOf": "2026-11-30",
+   "why": "The first fit of this backtest: the figures every later refit was first kept beside.",
+   "fit": {
+    "beta0": 0.767,
+    "betaSlope": -0.073,
+    "TP": 0.36,
+    "TW": 0.53,
+    "PP": 1.35,
+    "W0": 0.49,
+    "W1": 0.76,
+    "k": 1.174
+   },
+   "se": {
+    "beta0": 0.2403,
+    "betaSlope": 0.0541,
+    "TP": 0.3787,
+    "TW": 0.1986,
+    "PP": 0.2104,
+    "W0": 0.4752,
+    "W1": 0.644,
+    "k": 0.0254
+   }
+  },
+  {
+   "date": "2026-12-11",
+   "window": "GW3–14",
+   "origins": 12,
+   "originsIssued": 9,
+   "originsRebuilt": 3,
+   "recordAsOf": "2026-12-05",
+   "why": "The alarm rang on PP (1.055 against 1.35: 1.54 of the refit's own standard errors, about 3.4 on the error of the difference between nested fits). The refit was accepted and the alarm re-anchored on it: the adoption rule's own fit on the longer record, the total one-week model variance steady (2.73 to 2.671, the persistent player part down and the week-only part up), the 80% ranges holding as before.",
+   "fit": {
+    "beta0": 0.711,
+    "betaSlope": -0.056,
+    "TP": 0.22,
+    "TW": 0.435,
+    "PP": 1.055,
+    "W0": 0.961,
+    "W1": 0.888,
+    "k": 1.165
+   },
+   "se": {
+    "beta0": 0.1236,
+    "betaSlope": 0.0297,
+    "TP": 0.2091,
+    "TW": 0.2074,
+    "PP": 0.1917,
+    "W0": 0.4799,
+    "W1": 0.4389,
+    "k": 0.0281
+   }
+  }
+ ],
+ "anchor": {
+  "date": "2026-12-11",
+  "window": "GW3–14",
+  "origins": 12,
+  "originsIssued": 9,
+  "originsRebuilt": 3,
+  "recordAsOf": "2026-12-05",
+  "why": "The alarm rang on PP (1.055 against 1.35: 1.54 of the refit's own standard errors, about 3.4 on the error of the difference between nested fits). The refit was accepted and the alarm re-anchored on it: the adoption rule's own fit on the longer record, the total one-week model variance steady (2.73 to 2.671, the persistent player part down and the week-only part up), the 80% ranges holding as before.",
+  "fit": {
+   "beta0": 0.711,
+   "betaSlope": -0.056,
+   "TP": 0.22,
+   "TW": 0.435,
+   "PP": 1.055,
+   "W0": 0.961,
+   "W1": 0.888,
+   "k": 1.165
+  },
+  "se": {
+   "beta0": 0.1236,
+   "betaSlope": 0.0297,
+   "TP": 0.2091,
+   "TW": 0.2074,
+   "PP": 0.1917,
+   "W0": 0.4799,
+   "W1": 0.4389,
+   "k": 0.0281
+  }
+ },
  "commits": {
   "6": "61bc0fd",
   "7": "aa7be27",

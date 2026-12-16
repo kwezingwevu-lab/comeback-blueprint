@@ -7,7 +7,13 @@
  *     - the discrimination slope beta: across GW6-12 a one-point edge in expected points delivered beta0 of a point
  *       next week (the constants file holds the figure and its SE), less further out, so the mean of D is shrunk
  *       towards what the record says it delivers; the slope is read by the decision's class ("searched" when one
- *       option was chosen by a search, "given" for two sides nobody searched against each other);
+ *       option was chosen by a search, "given" for two sides nobody searched against each other). The edge it is
+ *       charged on is the rated gap of the differing players plus the bench's own effect (E-244, modelError): the
+ *       record was fitted on one-man sides with no bench, and where a substitute comes on for a starter who does not
+ *       play (or the vice takes the armband) the draws hold points the rated gap does not see. That part is measured
+ *       as the difference between two scorings of the same sides on the same draws, with the bench and with none
+ *       (simFamily's bench0, benchEffectOf); with nothing to stand in it is exactly 0 and the edge is the rated gap,
+ *       the fit as made. How far the bench's part should be shrunk is the model's own: the record holds no benches;
  *     - model error: the spread the simulation lacks (the constants file's coverage80 shows how far short the bare 80%
  *       ranges fell over one week and over three), split into a team part and a player part, each with a week-only
  *       and a persistent piece.
@@ -88,23 +94,48 @@ function weights(a, b) {
 /* The seed of gameweek gw's draws: fixed, so the same data gives the same figures. */
 function seedFor(gw, base) { const b = fin(base) ? base : BASE_SEED, g = fin(gw) ? gw : 0; return (b + SEED_STEP * g) >>> 0; }
 
+/* A side as it stands with nothing behind its eleven: no bench, no second keeper, no vice. A starter who does not play
+   scores 0 and the armband does not pass. This is the side as the record measured players (one-man sides, no bench). */
+function benchless(side) { return isO(side) ? Object.assign({}, side, { bench: [], benchGk: null, vice: null }) : side; }
+
 /* One engine call scores every distinct side of a family on the same draws. The sides go in sorted by key, because the
    engine deals random numbers in side order: scoring [a, b] and [b, a] would otherwise be different draws. Sides with
    the same key share one array; a family with one distinct side needs no call (every difference is exactly 0).
-   Returns { ok, scores: [Float64Array per input side], calls } . */
-function simFamily(E, gw, sides, n, seed) {
+   opts.bench0 (E-244): the same call also scores each distinct side benchless (see benchless), appended after the sides
+   themselves. The copies bring no player the sides do not, so the engine deals exactly the random numbers it deals
+   without them: the sides' own scores are byte for byte what they are without the copies, and each copy is scored on
+   the same scorelines and the same minutes as its side. (A second call on the same seed would not do: the engine deals
+   numbers to the players it is handed, so dropping the bench players changes every draw after the first.)
+   Returns { ok, scores: [Float64Array per input side], scores0 (with opts.bench0): [Float64Array per input side], calls } . */
+function simFamily(E, gw, sides, n, seed, opts) {
   try {
     if (!isO(E) || typeof E.simulate !== "function") return { ok: false, why: "no engine" };
     if (!fin(gw) || !Array.isArray(sides) || !sides.length) return { ok: false, why: "no sides" };
     const N = fin(n) && n >= 1 ? Math.floor(n) : 0; if (!N) return { ok: false, why: "no draws" };
     const keys = sides.map(sideKey); if (keys.some((k) => !k)) return { ok: false, why: "a side is not a legal side" };
     const uniq = Array.from(new Set(keys)).sort();
-    if (uniq.length < 2) { const z = new Float64Array(N); return { ok: true, scores: sides.map(() => z), calls: 0 }; }
-    const bySide = uniq.map((k) => sides[keys.indexOf(k)]);
+    const b0 = isO(opts) && opts.bench0 === true;
+    if (uniq.length < 2) { const z = new Float64Array(N), out = { ok: true, scores: sides.map(() => z), calls: 0 }; if (b0) out.scores0 = sides.map(() => z); return out; }
+    const sided = uniq.map((k) => sides[keys.indexOf(k)]), U = uniq.length;
+    const bySide = b0 ? sided.concat(sided.map(benchless)) : sided;
     const S = E.simulate(gw, bySide, N, fin(seed) ? seed : seedFor(gw));
-    if (!Array.isArray(S) || S.length !== uniq.length) return { ok: false, why: "the engine returned no draws" };
-    return { ok: true, scores: keys.map((k) => S[uniq.indexOf(k)]), calls: 1 };
+    if (!Array.isArray(S) || S.length !== bySide.length) return { ok: false, why: "the engine returned no draws" };
+    const out = { ok: true, scores: keys.map((k) => S[uniq.indexOf(k)]), calls: 1 };
+    if (b0) out.scores0 = keys.map((k) => S[U + uniq.indexOf(k)]);
+    return out;
   } catch (e) { return { ok: false, why: "simulation failed: " + String(e && e.message || e) }; }
+}
+
+/* The bench's own effect on one week's difference a - b (E-244): the mean over the draws of the difference with the bench
+   in place less the difference with none (benchless), both on the same draws. Where no substitution and no vice is in
+   play on either side, the two differences are equal draw by draw and this is exactly 0. 0 for anything unusable. */
+function benchEffectOf(SA, SB, SA0, SB0) {
+  try {
+    if (![SA, SB, SA0, SB0].every(isArr)) return 0;
+    const n = SA.length; if (!n || SB.length !== n || SA0.length !== n || SB0.length !== n) return 0;
+    let s = 0; for (let i = 0; i < n; i++) s += (SA[i] - SB[i]) - (SA0[i] - SB0[i]);
+    const m = s / n; return fin(m) && m !== 0 ? m : 0;
+  } catch (e) { return 0; }
 }
 
 /* The calibration constants, checked. Anything missing or not a number refuses: a half-read table would print a wrong
@@ -141,15 +172,23 @@ function seAt(SK, h, maxH) {
 }
 
 /* The model error the draws lack, for weeks = [{ h, w: {id: weight}, ep: {id: expected points}, nf: {id: fixtures},
-   team: {id: team}, mbar }]. A player with no fixture that week counts for nothing. cls is the decision's shrink class
-   (see shrinkOf). Returns { ok, shift, V, differing, extrapolated, shrink } where shift moves the mean of D and V is its
-   added variance. */
+   team: {id: team}, mbar, benchEffect }]. A player with no fixture that week counts for nothing. cls is the decision's
+   shrink class (see shrinkOf). Returns { ok, shift, V, differing, extrapolated, shrink, benchEffect } where shift moves
+   the mean of D and V is its added variance.
+   THE EDGE THE SLOPE IS CHARGED ON (E-244). The record fitted actual = simulated + (beta - 1)(rating - mbar) on one-man
+   sides with no bench, so each week's rated edge is c = sum of w (ep - mbar nf) over the differing players. A side with a
+   bench gets more than its eleven's ratings: when a starter does not play the draws bring a substitute on (and the vice
+   takes the armband), and c does not see it. benchEffect is that part, measured in the draws as a difference of two
+   draws of the same sides on the same scorelines (benchEffectOf), and the slope and its SE are charged on c + benchEffect.
+   Where nothing stands in, benchEffect is exactly 0 and the edge is c, the fit as made. Absent or not a number means 0,
+   so a caller that does not measure it gets the rated edge alone, as before. The bench's part is the model's own: the
+   record holds no benches, so how far it should be shrunk is untested; it is shrunk like the rated edge. */
 function modelError(weeks, cal, cls) {
   try {
     if (!calOk(cal)) return { ok: false, why: "no calibration constants" };
     if (!Array.isArray(weeks)) return { ok: false, why: "no weeks" };
     const SK = shrinkOf(cal, cls); if (!SK) return { ok: false, why: "no edge shrink for the class " + String(cls) + " in the calibration constants" };
-    let shift = 0, sbe = 0, V = 0, extrapolated = false; const per = {}, perTeam = {}, diff = new Set();
+    let shift = 0, sbe = 0, V = 0, bench = 0, extrapolated = false; const per = {}, perTeam = {}, diff = new Set();
     for (const wk of weeks) {
       if (!isO(wk) || !isO(wk.w) || !fin(wk.h) || wk.h < 0) return { ok: false, why: "a week is not described" };
       const h = wk.h, beta = Math.max(SK.betaFloor, SK.beta0 + SK.betaSlope * h), se = seAt(SK, h, cal.maxH), W = h === 0 ? cal.W0 : cal.W1;
@@ -167,13 +206,15 @@ function modelError(weeks, cal, cls) {
         per[id] = (per[id] || 0) + w * nf; perTeam[tk] = (perTeam[tk] || 0) + w * nf;
       }
       Object.keys(teamW).forEach((tk) => { V += cal.TW * teamNf[tk] * teamW[tk] * teamW[tk]; });
+      const be = fin(wk.benchEffect) ? wk.benchEffect : 0;
+      if (be !== 0) { c += be; bench += be; }
       shift += (beta - 1) * c; sbe += se * c;
     }
     Object.keys(per).forEach((id) => { V += cal.PP * per[id] * per[id]; });
     Object.keys(perTeam).forEach((tk) => { V += cal.TP * perTeam[tk] * perTeam[tk]; });
     V += sbe * sbe;
     if (!fin(V) || !fin(shift) || V < 0) return { ok: false, why: "model error did not compute" };
-    return { ok: true, shift, V, differing: diff.size, extrapolated, shrink: SK };
+    return { ok: true, shift, V, differing: diff.size, extrapolated, shrink: SK, benchEffect: bench };
   } catch (e) { return { ok: false, why: "model error failed: " + String(e && e.message || e) }; }
 }
 
@@ -293,5 +334,5 @@ function fmtLine(entry) {
   } catch (e) { return ""; }
 }
 
-return { SCALE, WORDS, BASE_SEED, SEED_STEP, CAL_KEYS, phi, sideKey, weights, seedFor, simFamily, calOk, shrinkOf, seAt, modelError, compare, compareTotals, verbal, pct, pctDown, fmtLine };
+return { SCALE, WORDS, BASE_SEED, SEED_STEP, CAL_KEYS, phi, sideKey, weights, seedFor, benchless, simFamily, benchEffectOf, calOk, shrinkOf, seAt, modelError, compare, compareTotals, verbal, pct, pctDown, fmtLine };
 });

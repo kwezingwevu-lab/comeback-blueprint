@@ -23,14 +23,24 @@
    analytically, from data/certainty_cal.json; players common to both options cancel. GW20-38 exist only as solved totals
    (PRE.season), so the -season entries add them as a stated normal approximation ("normal-rest").
 
+   THE BENCH (E-244, 11 Dec 2026). The same engine call also scores every side benchless (no bench, no second keeper, no
+   vice: a starter who does not play scores 0), on the same draws; each week's difference with the bench less the
+   difference without it is the bench's own effect, added to the rated edge the slope is charged on (mc_certainty
+   modelError). Where nothing stands in it is exactly 0 and the entry is word for word what it was. Where it is not 0
+   the entry says so in its limits and carries basis.benchEffect (summed over its simulated weeks); that step is the
+   model's own and untested on the record, which holds no benches.
+
    NEAR A LINE. A chance within two Monte Carlo SEs of a word's threshold or of the edge of the record (maxTested) is
    drawn again for its two options at four times the draws, and says so; if it is still that close, it says that too.
    FLAGS. "bench-weight-0" marks an entry whose two sides differ on the bench (weight 0 in the model-error term).
 
-   BUDGET. The whole stage is meant to finish well inside 60 s. Past 30 s the remaining decisions draw 5,000 times and say so;
-   past 45 s they stop with ok false and why "time".
+   BUDGET. The whole stage is meant to finish well inside 60 s. The clock never changes what is drawn: every decision gets
+   the same draws however slow the machine is. Past 45 s the stage fails as a whole: nothing more is drawn and every decision,
+   those already drawn too, says ok false with why "time", so a block is the full one or none of it, never part of one (the
+   command line then writes no file and exits 3). Until 11 Dec 2026 the decisions left after 30 s drew 5,000 times and those
+   after 45 s stopped one by one, so two builds of the same data could differ on a busy machine.
 
-   DETERMINISTIC. Fixed seeds; two runs give the same output apart from at and ms.
+   DETERMINISTIC. Fixed seeds; two runs give the same output apart from at and ms, whatever the clock reads.
 
      node pipeline/certainty.cjs --print          a short summary
      node pipeline/certainty.cjs --out <file>     the JSON (never a tracked file unless you name one)
@@ -39,7 +49,7 @@
 "use strict";
 const fs = require("fs"), path = require("path");
 
-const N_DRAWS = 10000, N_SLOW = 5000, SLOW_AT = 30000, STOP_AT = 45000;
+const N_DRAWS = 10000, STOP_AT = 45000;
 const CAL_FILE = "data/certainty_cal.json";
 const r6 = (x) => Math.round(x * 1e6) / 1e6, r3 = (x) => Math.round(x * 1e3) / 1e3;
 const isO = (v) => !!v && typeof v === "object" && !Array.isArray(v);
@@ -71,10 +81,15 @@ function sampleLimit(F) {
   if (!w || !fin(w.from) || !fin(w.to) || !fin(w.n) || !fin(n) || !fin(nI) || !fin(nR)) return "Calibrated on one season so far (the size of the record is not in " + CAL_FILE + ").";
   return "Calibrated on one season so far: " + n + " deadlines, GW" + w.from + " to GW" + w.to + " (" + (nR > 0 ? nI + " issued, " + nR + " rebuilt from the first issued block" : "all issued") + "). Decisions share players, so the effective sample is about " + w.n + " weeks, however many origins forecast each.";
 }
+const BENCH_LIMIT = "The bench and the vice enter through the simulated substitutions only, not the model-error term.";
+/* E-244: an entry where a substitute (or the vice taking the armband) changes the difference carries this in BENCH_LIMIT's
+   place. The edge shrink is charged on the rated edge plus that part, measured in the draws; the record has no benches. */
+const benchLimit = (be) => "The bench and the vice enter through the simulated substitutions. Their part of the margin (" + (be > 0 ? "+" : "") + r3(be) +
+  " points, the draws with each bench in place against the same draws with none) is shrunk like the rated edge; that step is the model's own and untested on the record, which holds no benches. They add nothing to the model-error spread.";
 const LIMITS_REST = [
   "The model-error constants were fitted on the same weeks they were tested on; only the one-week test was out of sample.",
   "Model errors are taken as normal, and each player's persistent error as constant over the horizon, which may overstate long ranges.",
-  "The bench and the vice enter through the simulated substitutions only, not the model-error term.",
+  BENCH_LIMIT,
   "The plan is assumed followed. Injuries, rotation, doubles and blanks beyond today's flags are not seen."
 ];
 const limitsFor = (F) => [sampleLimit(F)].concat(LIMITS_REST);
@@ -115,7 +130,11 @@ function build(opts) {
     E_[id] = { ok: false, game, kind, a: a || null, b: b || null, favours: null, p: null, pRaw: null, word: null, beyondRecord: null,
       mean: null, meanSim: null, meanEp: null, p10: null, p50: null, p90: null, sd: null, sdSim: null, sdModel: null, mcSe: null, basis: basis0(weeks, 0), why: String(why) };
   };
-  const finish = () => { out.ms = Math.max(0, now() - t0); return out; };
+  // past the hard limit the stage fails whole: every decision says "time", the ones drawn before the limit too
+  let timedOut = false;
+  const finish = () => {
+    if (timedOut) Object.keys(E_).forEach((id) => { const e = E_[id]; fail(id, e.game, e.kind, e.a, e.b, "time", e.basis && Array.isArray(e.basis.weeks) ? e.basis.weeks : []); });
+    out.ms = Math.max(0, now() - t0); return out; };
   const fixedIds = ["c-wc-nowfh", "c-wc-nowfh-season", "c-wc-now", "c-wc-now-season", "c-wc-latest", "c-wc-latest-season", "c-wc-never", "c-wc-never-season"];
 
   // the engine and the constants, or every entry says why not
@@ -128,8 +147,8 @@ function build(opts) {
   const preOk = isO(PRE) && out.hash !== null && PRE.hash === out.hash;
   const preWhy = !isO(PRE) ? "no data/pre.json" : "data/pre.json was computed on other data (" + PRE.hash + ", the plan " + out.hash + ")";
 
-  // the clock: past SLOW_AT draw less, past STOP_AT stop
-  const budget = () => { const el = now() - t0; return el > STOP_AT ? { stop: true } : { stop: false, n: el > SLOW_AT ? Math.min(N_SLOW, nBase) : nBase }; };
+  // the clock: it never changes the number of draws; past STOP_AT nothing more is drawn and finish() fails the stage whole
+  const budget = () => { if (!timedOut && now() - t0 > STOP_AT) timedOut = true; return { stop: timedOut, n: nBase }; };
 
   const mbarCache = {};
   const mbar = (g) => { if (!(g in mbarCache)) { let s = 0, c = 0; Object.keys(P).forEach((id) => { const e = E.ep(P[id], g); if (e >= K.poolMin) { s += e; c++; } }); mbarCache[g] = c ? s / c : 0; } return mbarCache[g]; };
@@ -144,13 +163,15 @@ function build(opts) {
      why. nForce draws that many instead (the re-run of a chance that sits on a line). */
   const runFamily = (sidesByWeek, nForce) => {
     const B = budget(); if (B.stop) return { why: "time" };
-    const n = fin(nForce) ? nForce : B.n, S = {};
+    const n = fin(nForce) ? nForce : B.n, S = {}, S0 = {};
     for (const g of Object.keys(sidesByWeek).map(Number).sort((a, b) => a - b)) {
-      const names = Object.keys(sidesByWeek[g]), r = C.simFamily(E, g, names.map((k) => sidesByWeek[g][k]), n, C.seedFor(g, base));
+      // E-244: the same call scores every side benchless too (same scorelines, same minutes), for the bench's own effect
+      const names = Object.keys(sidesByWeek[g]), r = C.simFamily(E, g, names.map((k) => sidesByWeek[g][k]), n, C.seedFor(g, base), { bench0: true });
       if (!r.ok) return { why: r.why };
-      S[g] = {}; names.forEach((k, i) => { S[g][k] = r.scores[i]; });
+      if (!Array.isArray(r.scores0)) return { why: "the engine returned no benchless draws" };
+      S[g] = {}; S0[g] = {}; names.forEach((k, i) => { S[g][k] = r.scores[i]; S0[g][k] = r.scores0[i]; });
     }
-    return { n, S, sides: sidesByWeek };
+    return { n, S, S0, sides: sidesByWeek };
   };
   /* The bench and the second keeper carry weight 0 in the model-error term. When the two sides' benches differ, or a
      player starts for one side and sits on the other's bench, that weight-0 part is not the same on both sides. */
@@ -168,17 +189,19 @@ function build(opts) {
       if (fam.why) return fail(id, meta.game, meta.kind, meta.a, meta.b, fam.why, gws);
       let bw0 = false;
       const once = (F) => {
-        const n = F.n, D = new Float64Array(n), weeks = []; let sure = 0, epDiff = 0; const diff = new Set();
+        const n = F.n, D = new Float64Array(n), weeks = []; let sure = 0, epDiff = 0, bench = 0; const diff = new Set();
         for (const g of gws) {
           const A = sideOf(g, "a"), B = sideOf(g, "b"), SA = F.S[g][meta.ka], SB = F.S[g][meta.kb];
           for (let i = 0; i < n; i++) D[i] += SA[i] - SB[i];
           const ds = descr(g, A, B); weeks.push(ds.d); epDiff += ds.epd; Object.keys(ds.w).forEach((k) => { if (ds.d.nf[k] > 0) diff.add(k); });
+          // E-244: the bench's own effect on this week's difference (exactly 0 where nothing stands in on either side)
+          const be = C.benchEffectOf(SA, SB, F.S0[g][meta.ka], F.S0[g][meta.kb]); if (be !== 0) { ds.d.benchEffect = be; bench += be; }
           sure += sureOf(g, "a") - sureOf(g, "b");
           if (benchDiffers(A, B)) bw0 = true;
         }
         const spec = Object.assign({ D, sure, weeks, cal: K, epDiff, nWeeks: gws.length, shrink: meta.shrink }, extra && extra.spec ? extra.spec(D, sure, weeks, epDiff) : {});
         const fn = extra && extra.compareTotals ? C.compareTotals : C.compare;
-        return { n, diff, spec, fn, r: fn(spec) };
+        return { n, diff, spec, fn, r: fn(spec), bench };
       };
       let run = once(fam);
       if (!run.r.ok) return fail(id, meta.game, meta.kind, meta.a, meta.b, run.r.why, gws);
@@ -191,7 +214,9 @@ function build(opts) {
       }
       const r = run.r, n = run.n, diff = run.diff;
       const approx = r.approx.slice(); (meta.approx || []).concat(bw0 ? ["bench-weight-0"] : []).forEach((x) => { if (approx.indexOf(x) < 0) approx.push(x); });
-      const limits = LIM.concat(meta.limits || []);
+      // E-244: where the bench (or the vice) has a part in the difference, the general sentence on the bench gives way to one
+      // that says what is done with that part; where it has none, the entry is word for word what it was before
+      const limits = (run.bench !== 0 ? LIM.map((x) => (x === BENCH_LIMIT ? benchLimit(run.bench) : x)) : LIM).concat(meta.limits || []);
       const hs = gws.map((g) => g - next);
       // the edge shrink this decision takes, named with its class and its figure one week ahead of its first week; its SE is
       // the one modelError uses (the class's seLine at that horizon where the constants carry it, else the straight line)
@@ -204,7 +229,6 @@ function build(opts) {
           return "; the " + (meta.shrink === "given" ? "searched" : "given") + " class's is " + r3(bo) + (Math.abs(bAt - bo) < 2 * Math.max(seAt, so) ? ", and the record cannot tell the two apart" : ", a difference beyond two SEs"); })() : "") + ".");
       if (hs.some((h) => h >= 4)) limits.push("Horizons of four to six weeks rest on three, two and one origins of the record.");
       { const hz = horizonLimit(C, K, SK, next, hs); if (hz) limits.push(hz); }
-      if (n < nBase) limits.push("Drawn " + n + " times, not " + nBase + ": the stage ran past its time.");
       if (redrawn) limits.push("Drawn " + n + " times, not " + nBase + ": at " + nBase + " the chance sat within sampling error of a line its wording turns on.");
       const still = nearLines(r);
       if (still.some((t) => C.SCALE.indexOf(t) >= 0)) limits.push("This chance is within sampling error of the line between two words.");
@@ -217,7 +241,7 @@ function build(opts) {
       E_[id] = { ok: true, game: meta.game, kind: meta.kind, a: meta.a, b: meta.b, favours: r.favours, p: r6(r.p), pRaw: r6(r.pRaw), word: r.word, beyondRecord: r.beyondRecord,
         mean: r3(r.mean), meanSim: r3(r.meanSim), meanEp: r.meanEp === null ? null : r3(r.meanEp), p10: r3(r.p10), p50: r3(r.p50), p90: r3(r.p90),
         sd: r3(r.sd), sdSim: r3(r.sdSim), sdModel: r3(r.sdModel), mcSe: r6(r.mcSe),
-        basis: Object.assign({ n, weeks: allW, seed: base, differing: diff.size, approx, limits, shrink }, meta.basis || {}, alt ? { alt: alt.alt } : {}) };
+        basis: Object.assign({ n, weeks: allW, seed: base, differing: diff.size, approx, limits, shrink }, run.bench !== 0 ? { benchEffect: r3(run.bench) } : {}, meta.basis || {}, alt ? { alt: alt.alt } : {}) };
       return E_[id];
     } catch (e) { return fail(id, meta.game, meta.kind, meta.a, meta.b, "failed: " + String(e && e.message || e), gws); }
   };
@@ -242,15 +266,18 @@ function build(opts) {
     const bench = Array.isArray(w.bench) ? w.bench : []; if (!bench.every(known)) return null;
     const gk2 = known(w.gk2) ? w.gk2 : null, hits = fin(w.hits) ? w.hits : 0;
     let cap = w.cap, vice = w.vice;
+    // N6: a fixed week is never touched. The tie-break lineup is looked up only for a week the manager did not fix, whatever
+    // block the stage is handed (the chain folds it for the same plan in the same run; a block made for another plan with
+    // the same data hash would otherwise re-judge his week, 11 Dec 2026)
+    const TL = plan0 && !fixedWk(w.gw) ? tbLine(w) : null;
     if (w.chip === "bboost") {
       const all = w.xi.concat(bench, gk2 !== null ? [gk2] : []);
       if (!fixedWk(w.gw)) { const b = E.bestXI(all.map((i) => P[i]), w.gw), eleven = b && b.xi.length === 11 ? b.xi.map((p) => p.id) : w.xi; const a = c1Arm(eleven, w.gw, E); cap = a.cap; vice = a.vice; }
-      { const TL = plan0 ? tbLine(w) : null; if (TL && known(TL.cap)) { cap = TL.cap; vice = TL.vice; } }
+      if (TL && known(TL.cap)) { cap = TL.cap; vice = TL.vice; }
       if (!known(cap)) return null;
       return { side: { xi: all.map((i) => P[i]), bench: [], benchGk: null, captain: P[cap], vice: known(vice) ? P[vice] : null, tc: false }, sure: -4 * hits };
     }
     if (!fixedWk(w.gw)) { const a = c1Arm(w.xi, w.gw, E); cap = a.cap; vice = a.vice; }
-    const TL = plan0 ? tbLine(w) : null;
     if (TL && TL.xi.every(known) && known(TL.cap)) {
       return { side: { xi: TL.xi.map((i) => P[i]), bench: TL.bench.map((i) => P[i]), benchGk: TL.gk2.length && known(TL.gk2[0]) ? P[TL.gk2[0]] : null, captain: P[TL.cap], vice: known(TL.vice) ? P[TL.vice] : null, tc: w.chip === "3xc" }, sure: -4 * hits };
     }
@@ -326,7 +353,7 @@ function build(opts) {
   else {
     const A = s0.side;
     // E-236: when a Solio Analytics tie-break moved the armband, the entry compares the two level options (chosen against ours)
-    const L0 = w0 ? tbLineup(w0) : null, T0 = L0 && tbLine(w0) ? (L0.decisions || []).find((d) => d.kind === "armband" && d.outcome === "taken" && known(d.ours)) : null;
+    const L0 = w0 && !fixedWk(w0.gw) ? tbLineup(w0) : null, T0 = L0 && tbLine(w0) ? (L0.decisions || []).find((d) => d.kind === "armband" && d.outcome === "taken" && known(d.ours)) : null;
     const cap = A.captain, vice = T0 ? P[T0.ours] : A.vice;
     if (!cap || !vice || cap.id === vice.id) fail("c-armband-" + g0, "classic", "armband", cap ? cap.n + " captain" : null, null, "no vice to set against the captain", [g0]);
     else {
@@ -473,6 +500,8 @@ if (require.main === module) {
   const args = process.argv.slice(2), at = (k) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : null; };
   if (args.includes("--write")) { console.error("certainty.cjs writes no tracked file: pipeline/precompute.cjs folds build() into data/pre.json. Use --out <file>."); process.exit(2); }
   const R = build();
+  if (Object.keys(R.entries).some((id) => R.entries[id].ok === false && R.entries[id].why === "time")) {
+    console.error("certainty.cjs ran past its hard limit of " + STOP_AT / 1000 + " s (" + R.ms + " ms): nothing it drew is printed or written. Run it again on a quieter machine."); process.exit(3); }
   const o = at("--out"); if (o) fs.writeFileSync(o, JSON.stringify(R, null, 1) + "\n");
   if (args.includes("--print") || !o) {
     const C = require(path.join(__dirname, "..", "src", "mc_certainty.js"));

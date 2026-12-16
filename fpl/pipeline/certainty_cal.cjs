@@ -99,6 +99,43 @@ const REBUILT = [3, 4, 5], REBUILT_SOURCE = ORIGINS[6];
    drift is seen; the refit's own figures are the ones used. */
 const FIRST_FIT = { beta0: 0.767, betaSlope: -0.073, betaFloor: 0.33, seBeta0: 0.26, seBetaSlope: 0.022, TP: 0.36, TW: 0.53, PP: 1.35, W0: 0.49, W1: 0.76, k: 1.174, kSe: 0.026, rmse: 3.2, calSd: 0.09, maxTested: 0.77,
   coverage80: { w1: 0.79, w3: 0.82, raw1: 0.76, raw3: 0.68 }, brierW3: { cal: 0.233, raw: 0.2397, coin: 0.2386 } };
+/* THE ANCHORS OF THE DRIFT ALARM. qa/certainty.cjs holds every refit to within 1.5 of its own standard errors of the anchor
+   in force, on each of the eight constants that carry one (ANCHOR_KEYS). The anchor in force is the latest dated entry of
+   this list. An alarm that rings is answered by a dated decision in the ledger (ERRORS.md): the refit is rejected, or it
+   is accepted and typed here as the next anchor. The measure is never widened to quieten it, an anchor is never edited,
+   and an earlier anchor never leaves the list: it is the history the alarm is read against. Every entry is a fit this
+   record produced, with the jackknife standard errors the file of that day held (qa/certainty.cjs reads both back from
+   git); `origins` is how many deadlines it rests on.
+     2026-11-30  the first fit, seven issued deadlines, GW6 to GW12: FIRST_FIT's figures (typed before this script
+                 existed), with the script's own standard errors on that record as first committed.
+     2026-12-11  the refit on twelve deadlines, GW3 to GW14 (nine issued, three rebuilt; the record to the GW14 deadline
+                 of 5 Dec 2026), accepted on the day the alarm rang on PP: 1.055 against 1.35, 1.54 of the refit's own
+                 standard errors. The refit holds the first fit's seven deadlines, so the two are not independent: on the
+                 error of the difference between nested fits the move is about 3.4, a real one. The persistent player part
+                 fell and the week-only part rose by about as much (W0 0.49 to 0.961); the total one-week model variance,
+                 TP + TW + PP + W0, is 2.73 against 2.671, and the 80% ranges held 79.2% one week ahead and 79.9% over
+                 three. The alarm now reads zero and rings on the next move of 1.5 standard errors from here. */
+const ANCHOR_KEYS = ["beta0", "betaSlope", "TP", "TW", "PP", "W0", "W1", "k"];
+const ANCHORS = [
+  { date: "2026-11-30", window: "GW6–12", origins: 7, originsIssued: 7, originsRebuilt: 0, recordAsOf: "2026-11-30",
+    why: "The first fit of this backtest: the figures every later refit was first kept beside.",
+    fit: ANCHOR_KEYS.reduce((o, k) => { o[k] = FIRST_FIT[k]; return o; }, {}),
+    se: { beta0: 0.2403, betaSlope: 0.0541, TP: 0.3787, TW: 0.1986, PP: 0.2104, W0: 0.4752, W1: 0.644, k: 0.0254 } },
+  { date: "2026-12-11", window: "GW3–14", origins: 12, originsIssued: 9, originsRebuilt: 3, recordAsOf: "2026-12-05",
+    why: "The alarm rang on PP (1.055 against 1.35: 1.54 of the refit's own standard errors, about 3.4 on the error of the difference between nested fits). The refit was accepted and the alarm re-anchored on it: the adoption rule's own fit on the longer record, the total one-week model variance steady (2.73 to 2.671, the persistent player part down and the week-only part up), the 80% ranges holding as before.",
+    fit: { beta0: 0.711, betaSlope: -0.056, TP: 0.22, TW: 0.435, PP: 1.055, W0: 0.961, W1: 0.888, k: 1.165 },
+    se: { beta0: 0.1236, betaSlope: 0.0297, TP: 0.2091, TW: 0.2074, PP: 0.1917, W0: 0.4799, W1: 0.4389, k: 0.0281 } }
+];
+/* The anchor in force: the latest dated one (a date is YYYY-MM-DD, so the text order is the date order). */
+function anchorInForce(list) { const L = Array.isArray(list) ? list.filter((a) => a && typeof a.date === "string") : []; return L.reduce((m, a) => (m === null || a.date > m.date ? a : m), null); }
+/* How far a fit's constants sit from an anchor, per constant: the move, and its size on the fit's own standard error (the
+   alarm's measure), on the two pooled as if independent, and on the error of the difference between nested fits (defined
+   only where the anchor's standard error is the larger). For the stage's own line and for anyone reading the file. */
+function driftFrom(anchor, constants, se) {
+  return ANCHOR_KEYS.map((k) => { const d = constants[k] - anchor.fit[k], own = se[k], a = anchor.se[k], n2 = a * a - own * own;
+    return { k, d, own: d / own, pooled: d / Math.sqrt(own * own + a * a), nested: n2 > 0 ? d / Math.sqrt(n2) : null }; });
+}
+const ALARM_SE = 1.5;
 const DRAWS = 4000, KEEP = 2000, SEED = 20261130, POOL_MIN = 2.5, MAX_H = 6;
 /* The given class is fitted on the top 14 keepers, 44 defenders, 44 midfielders and 22 forwards by rating each week (124,
    about the 120 players eight Draft rosters of fifteen hold), the pool the sides of a Draft head-to-head come from; the
@@ -433,6 +470,8 @@ function report(B, root) {
     pseudoDecisions: { w1: S1.n, w3: S3.n, w1OutOfSample: true, w3OutOfSample: false },
     byOrigin60: rates,
     firstFit: FIRST_FIT,
+    /* the drift alarm's anchors, oldest first, and the one in force (the latest dated): see ANCHORS above */
+    anchors: ANCHORS, anchor: anchorInForce(ANCHORS),
     commits: issuedCommits,
     rebuilt: nRebuilt ? { from: REBUILT_SOURCE, origins: B.origins.filter((o) => B.kind[o] === "rebuilt").sort((a, b) => a - b) } : null,
     dataAsOf: B.asOf,
@@ -490,7 +529,7 @@ function build(opts) {
   return R;
 }
 
-module.exports = { build, backtest, fit, ORIGINS, TYPED_ORIGINS, REBUILT, adopt, laterOrigins };
+module.exports = { build, backtest, fit, ORIGINS, TYPED_ORIGINS, REBUILT, adopt, laterOrigins, FIRST_FIT, ANCHORS, ANCHOR_KEYS, ALARM_SE, anchorInForce, driftFrom };
 
 if (require.main === module) {
   const args = process.argv.slice(2), at = (k) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : null; };
@@ -501,6 +540,10 @@ if (require.main === module) {
     const out = path.join(__dirname, "..", "data", "certainty_cal.json"); let old = null; try { old = fs.readFileSync(out, "utf8"); } catch (e) { old = null; }
     if (old === txt) console.log("certainty_cal: unchanged (" + txt.length + " bytes)"); else { fs.writeFileSync(out, txt); console.log("certainty_cal: written (" + txt.length + " bytes)"); }
   }
+  { // the drift from the anchor in force, said on every run; a ring is for the ledger to answer, never for this line to hide
+    const A = R.anchor, rows = driftFrom(A, R.constants, R.se), rung = rows.filter((r) => !(Math.abs(r.d) <= ALARM_SE * R.se[r.k])), f = (x) => (x === null ? "n/a" : (x < 0 ? "−" : "+") + Math.abs(x).toFixed(2));
+    console.log("certainty_cal: drift from the anchor of " + A.date + " (" + A.origins + " deadlines, " + A.window + "), in the refit's own standard errors: " + rows.map((r) => r.k + " " + f(r.own)).join(" · ") +
+      (rung.length ? " · ALARM, beyond " + ALARM_SE + " on " + rung.map((r) => r.k).join(", ") + ": answer it in the ledger (reject the refit, or accept it and add a dated anchor), never by widening the measure" : " · inside " + ALARM_SE + " on all " + rows.length)); }
   if (args.includes("--print") || (!at("--out") && !args.includes("--write"))) {
     console.log("certainty_cal · " + R.window + " · " + R.origins + " origins (" + R.originsIssued + " issued, " + R.originsRebuilt + " rebuilt) · " + R.playerWeeks + " player-weeks (" + R.playerWeeksH0 + " at h=0) · " + (Date.now() - t0) + " ms");
     console.log("  adopted " + R.adoption.adopted + " · " + R.adoption.why);

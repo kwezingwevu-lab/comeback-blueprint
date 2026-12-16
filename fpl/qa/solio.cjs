@@ -808,10 +808,12 @@ function rest() {
   const COUNT_MUT = {
     "a lineup's count is one too many": (TB) => { const t2 = clone(TB), g = t2.classic.lineups.length ? "classic" : "draft", src = Object.keys(t2.takenBy[g])[0]; if (src === undefined) return "the build carries no lineup"; t2.takenBy[g][src]++; return [t2, null, "takenBy"]; },
     "a game's total counts the same decision once per lineup, or one too many": (TB) => { const t2 = clone(TB); t2.taken.classic++; return [t2, null, "taken"]; },
+    // any taken decision, of any kind (restated 11 Dec 2026: it was written for a vice alone, so the live build's taken
+    // starting place went unasserted; the decision is marked as not taken while the lineup and its count stay as printed)
     "a taken tie-break is dropped from its lineup and still counted": (TB) => {
-      const t2 = clone(TB), x = TB.usable ? lineupsOf(t2).find((y) => y[1].decisions.some((d) => d.kind === "vice" && d.outcome === "taken")) : null;
-      if (!x) return "no vice tie-break was taken this week (a dropped place or bench call would also move the lineup)";
-      const d = x[1].decisions.find((q) => q.kind === "vice" && q.outcome === "taken"); d.outcome = "agrees"; return [t2, null, "takenBy"]; }
+      const t2 = clone(TB), x = TB.usable ? lineupsOf(t2).find((y) => y[1].decisions.some((d) => d.outcome === "taken")) : null;
+      if (!x) return "no tie-break was taken this week" + (TB.usable ? "" : " (the build is not usable)");
+      const d = x[1].decisions.find((q) => q.outcome === "taken"); d.outcome = "agrees"; return [t2, null, "takenBy"]; }
   };
   /* one view of one state: the rule holds, and each mutation that applies raises its own problem */
   const BIT = {};   // every mutation that bit on at least one view of this run (SO28)
