@@ -139,6 +139,6 @@ out = {"hash": S["hash"], "planKey": S.get("planKey"), "from": S["from"], "to": 
        "proven": all(r["proven"] for r in res.values()), "tl": TL, "gap": GAP}
 json.dump(out, open(OUT, "w"))
 print("season to GW%d: plan %+.2f against the solver's own best, %+.2f against no first wildcard" % (S["to"], delta["plan_vs_solver"]["season"], delta["plan_vs_never"]["season"]) +
-      ((" · like for like (" + ("free hit held" if FH_HELD else "no other first-set chip left") + "): Wildcard 1 GW19 %+.2f against the solver's, %+.2f against none; the free hit %+.2f" % (delta["wc_timing"]["season"], delta["wc_vs_none"]["season"], delta["freehit"]["season"])) if "wc_timing" in delta else "") +
+      ((" · like for like (" + ("free hit held" if FH_HELD else ("no other first-set chip left" if {"bboost", "3xc"} <= set(S.get("usedBefore") or []) else "the free hit played")) + "): Wildcard 1 GW19 %+.2f against the solver's, %+.2f against none; the free hit %+.2f" % (delta["wc_timing"]["season"], delta["wc_vs_none"]["season"], delta["freehit"]["season"])) if "wc_timing" in delta else "") +
       ((" · like for like (the free hit and bench boost in both): Wildcard 1 GW19 %+.2f against Wildcard 1 now (%+.2f to GW%d, %+.2f after); the free hit on the now plan %+.2f" % (delta["wc_timing_fh"]["season"], delta["wc_timing_fh"]["window"], S["from"] - 1, delta["wc_timing_fh"]["rest"], delta["freehit_now"]["season"])) if "wc_timing_fh" in delta else "") +
       " · written to %s" % OUT, flush=True)

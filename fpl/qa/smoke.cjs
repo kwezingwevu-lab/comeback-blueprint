@@ -1610,6 +1610,10 @@ async function main() {
       // v46 review and re-check: every pitch name is read whole (at most two lines, never cut off by itself or by the pitch), and no two
       // players' shirts or names touch, at 360, 390 and 430, in both games. Each clause has a self-test: a forced clip with
       // text-overflow:clip (so only the measured overflow can see it), and forced one-line names wide enough to collide.
+      // Restated 16 Dec 2026 (E-253, E-237): the collision self-test forced the names onto one line and let their own length
+      // do the colliding, so it bit only when the day's eleven put long names side by side; GW16's 4-3-3, with two short
+      // surnames in its back four, gave none. Each name box is now forced to 140px: every legal formation has
+      // a line of four or more, a pitch 430px wide cannot hold four 140px boxes apart, so the test never reads the names.
       const pitchProbe = function (force) {
         if (force) { const st = document.createElement("style"); st.textContent = force; document.head.appendChild(st); }
         const out = { n: 0, clipped: [], tall: [], hits: [] };
@@ -1636,14 +1640,14 @@ async function main() {
       await fresh({ html: html, mode: "full", now: NOW, ui: UIS.squad }); await page.setViewportSize({ width: 360, height: 844 }); await page.waitForTimeout(150);
       const forcedClip = await page.evaluate(pitchProbe, ".pv-n{width:40px!important;max-width:40px!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:clip!important}");
       await fresh({ html: html, mode: "full", now: NOW, ui: UIS.squad }); await page.setViewportSize({ width: 360, height: 844 }); await page.waitForTimeout(150);
-      const forcedHit = await page.evaluate(pitchProbe, ".pv-over .pv-p{width:120px!important}.pv-n{max-width:none!important;white-space:nowrap!important}");
+      const forcedHit = await page.evaluate(pitchProbe, ".pv-over .pv-p{width:140px!important}.pv-n{min-width:140px!important;max-width:none!important;white-space:nowrap!important}");
       await page.setViewportSize({ width: 390, height: 844 });
       H.assert("V4D-PV-every-pitch-name-is-whole-on-at-most-two-lines-at-360-390-and-430-in-both-games-and-a-forced-clip-is-caught",
         Object.keys(clip).every(function (k) { return clip[k].n >= 11 && clip[k].clipped.length === 0 && clip[k].tall.length === 0; }) && forcedClip.clipped.length > 0,
         Object.keys(clip).map(function (k) { return k + " " + clip[k].n + " names, clipped " + (clip[k].clipped.join("/") || "none") + ", over two lines " + (clip[k].tall.join("/") || "none"); }).join(" · ") + " · self-test: " + forcedClip.clipped.length + " clipped under a forced text-overflow:clip");
       H.assert("V4D-PV-no-two-players'-shirts-or-names-touch-at-360-390-and-430-in-both-games-and-forced-wide-names-are-caught",
         Object.keys(clip).every(function (k) { return clip[k].hits.length === 0; }) && forcedHit.hits.length > 0,
-        Object.keys(clip).map(function (k) { return k + " " + (clip[k].hits.join(", ") || "clear"); }).join(" · ") + " · self-test: " + forcedHit.hits.length + " collisions under forced one-line names");
+        Object.keys(clip).map(function (k) { return k + " " + (clip[k].hits.join(", ") || "clear"); }).join(" · ") + " · self-test: " + forcedHit.hits.length + " collisions under names forced to 140px on one line");
 
       // Play: the button, its size, its state, its line, its timers
       await fresh({ html: html, mode: "full", now: NOW, ui: UIS.plan });
@@ -1747,17 +1751,57 @@ async function main() {
         H.assert("V4D-the-pitch-is-still-drawn-with-every-name-under-" + Object.keys(mode)[0] + "-" + mode[Object.keys(mode)[0]], supported && m.names === 15 && m.wide && m.hidden === 0, "supported " + supported + ", names " + m.names + ", no horizontal scroll " + m.wide + ", collapsed names " + m.hidden);
       }
 
-      // the sure bar beside a How-sure line, drawn on the Plan tab where the Wildcard now call carries one: a bar, no new words
-      await fresh({ html: html, mode: "full", now: NOW, ui: UIS.plan });
-      const sure = await page.evaluate(function () {
+      /* the sure bar beside a How-sure line: a bar, no new words.
+         Restated 16 Dec 2026 (E-253, E-193, E-237). The check opened the Plan tab alone and required a line there whenever the
+         build's certainty block belonged to its plan. That held while a Wildcard-now panel or a Bench Boost lens carried one.
+         After the GW15 Free Hit neither exists and the tab drew none (the app now prints the wildcard call's lines inside
+         pl-horizons), and once Wildcard 1 is played the Plan tab will have no call to print at all. The rule for a line is
+         unchanged (its bar directly beneath, 100 to 160px wide, three labels at 11px or more) and is read on both tabs that
+         print lines behind a reveal this suite opens: the Plan tab and the Draft tab's head-to-heads. "There must be some"
+         is asked of a tab only where the page draws the place for a line and the block carries a valid entry for it. */
+      const sureProbe = function () {
+        const q = function (id) { return !!document.querySelector('[data-testid="' + id + '"]'); };
         const bars = Array.prototype.slice.call(document.querySelectorAll('[data-testid="sure-bar"]'));
-        return { n: bars.length, lines: document.querySelectorAll(".cert").length, ok: bars.every(function (b) { const c = b.previousElementSibling; const r = b.getBoundingClientRect(); return !!c && c.classList.contains("cert") && r.width > 100 && r.width <= 160.5 && r.height >= 14 && b.querySelectorAll("text").length === 3 && Array.prototype.every.call(b.querySelectorAll("text"), function (t) { const vb = b.viewBox && b.viewBox.baseVal ? b.viewBox.baseVal.width : 0; return parseFloat(getComputedStyle(t).fontSize) >= 11 && vb > 0 && parseFloat(getComputedStyle(t).fontSize) * r.width / vb >= 10.99; }); }) };
-      });
-      // the Wildcard-now lines are drawn only when the build's certainty block belongs to its plan; then every drawn line has its bar
+        const h2 = document.querySelector('[data-testid="df-assault-h2h"]');
+        return { n: bars.length, lines: document.querySelectorAll(".cert").length, wcnow: q("plan-wcnow"), hz: q("rev-pl-horizons"), h2h: !!h2,
+          h2hLines: h2 ? h2.querySelectorAll('.cert[data-testid="df-h2h-sure"]').length : 0,
+          wcSure: document.querySelectorAll('[data-testid="plan-wc-sure"] .cert').length,
+          ok: bars.every(function (b) { const c = b.previousElementSibling; const r = b.getBoundingClientRect(); return !!c && c.classList.contains("cert") && r.width > 100 && r.width <= 160.5 && r.height >= 14 && b.querySelectorAll("text").length === 3 && Array.prototype.every.call(b.querySelectorAll("text"), function (t) { const vb = b.viewBox && b.viewBox.baseVal ? b.viewBox.baseVal.width : 0; return parseFloat(getComputedStyle(t).fontSize) >= 11 && vb > 0 && parseFloat(getComputedStyle(t).fontSize) * r.width / vb >= 10.99; }); }) };
+      };
+      /* The third review: the Plan tab was read with no wait, and a read that found neither a line nor a place for one passed.
+         Each tab is now read once its own content is on the page, and where the fold that carries the wildcard call is due
+         (the plan file scores the plan by gameweek, month and season: the condition the page draws pl-horizons on, restated
+         here) a block with a valid call and no fold drawn is red, and so is a Plan tab whose runway never draws. Inside the
+         fold the wildcard call's own lines are counted, one for each valid entry, so another line's bar cannot stand in for
+         one. A plan file with no horizons has no place for the line and the detail says so. On the Draft tab the lines inside
+         the opened head-to-heads are counted against the rows that are due one by the build's own data (each head-to-head the
+         assault lists that has a valid entry, once a gameweek), wherever the assault section is drawn: a page that loses the
+         reveal is red (the fourth review). */
+      await fresh({ html: html, mode: "full", now: NOW, ui: UIS.plan });
+      let planDrawn = true; try { await page.waitForSelector('[data-testid="plan-runway"]', { timeout: 10000 }); } catch (e) { planDrawn = false; }
+      const sure = await page.evaluate(sureProbe);
+      await fresh({ html: html, mode: "full", now: NOW, ui: { mode: "full", tab: "draft", open: { "df-assault": true }, reveals: { "df-assault-h2h": true } } });
+      let draftDrawn = true; try { await page.waitForSelector('[data-testid="df-assault"]', { timeout: 10000 }); } catch (e) { draftDrawn = false; }
+      await page.waitForTimeout(150);
+      const sureD = await page.evaluate(sureProbe);
+      // the lines are drawn only when the build's certainty block belongs to its plan; then every drawn line has its bar
       const certLive = !!(PRE.certainty && PLAN.hash && PRE.certainty.hash === PLAN.hash);
+      const isObj = function (v) { return !!v && typeof v === "object" && !Array.isArray(v); }, finN = function (x) { return typeof x === "number" && isFinite(x); };
+      const EN = certLive && isObj(PRE.certainty.entries) ? PRE.certainty.entries : {};
+      const validIds = function (re) { return Object.keys(EN).filter(function (k) { return re.test(k) && EN[k] && EN[k].ok === true; }); };
+      const HZ = isObj(PLAN.horizons) ? PLAN.horizons : null, hs3 = function (o) { return isObj(o) && finN(o.gameweek) && finN(o.month) && finN(o.season); };
+      const hzDue = planDrawn && !!HZ && hs3(HZ.plan) && isObj(HZ.month) && finN(HZ.month.start) && finN(HZ.month.stop) && Array.isArray(HZ.candidates) && isObj(HZ.best);
+      const wcIds = validIds(/^c-wc-now(-season)?$/);
+      const wantPlan = !certLive ? 0 : sure.wcnow ? validIds(/^c-wc-nowfh(-season)?$/).length : sure.hz ? wcIds.length : 0;
+      const hzMissing = certLive && hzDue && wcIds.length > 0 && !sure.hz;
+      const seenGw = {}, h2hRows = isObj(PRE.draftAssault) && Array.isArray(PRE.draftAssault.h2h) ? PRE.draftAssault.h2h.filter(function (h) { return isObj(h) && h.ok; }) : [];
+      const wantH2h = !draftDrawn ? 0 : h2hRows.filter(function (h) { const k = "d-h2h-" + h.gw; if (seenGw[k] || !(EN[k] && EN[k].ok === true)) return false; seenGw[k] = true; return true; }).length;
       H.assert("V4D-SB1-a-certainty-bar-sits-directly-under-each-How-sure-line-that-is-drawn-and-carries-only-its-three-scale-labels-at-11px-or-more",
-        certLive ? sure.n >= 1 && sure.n === sure.lines && sure.ok : sure.n === 0 && sure.lines === 0,
-        sure.n + " bars for " + sure.lines + " lines on the Plan tab (the build's certainty block " + (certLive ? "belongs to the plan" : "is absent or another plan's") + "), each beneath its line with its three scale labels: " + sure.ok);
+        planDrawn && sure.n === sure.lines && sure.ok && sureD.n === sureD.lines && sureD.ok && !hzMissing &&
+          (certLive ? sure.n >= wantPlan && sure.wcSure === (sure.hz && !sure.wcnow ? wcIds.length : 0) && sureD.h2hLines === wantH2h : sure.n === 0 && sureD.n === 0),
+        sure.n + " bars for " + sure.lines + " lines on the Plan tab (" + (!planDrawn ? "the plan's runway was not drawn" : sure.wcnow ? "the Wildcard-now panel" : sure.hz ? "inside the horizons fold" : hzDue ? "the horizons fold is due and not drawn" : "this plan file has no horizons fold, so there is no place for one") + ", at least " + wantPlan + " due) · " +
+          sureD.h2hLines + " head-to-head lines for " + wantH2h + " due on the Draft tab (" + (sureD.h2h ? "the reveal opened" : draftDrawn ? "the head-to-heads reveal is not drawn" : "the assault section was not drawn") + "; " + sureD.n + " bars for " + sureD.lines + " lines in all) · the build's certainty block " +
+          (certLive ? "belongs to the plan" : "is absent or another plan's") + " · each beneath its line with its three scale labels: " + (sure.ok && sureD.ok));
     }
 
     // ---------------------------------------------------------- E-236 · the second view (Solio Analytics), 5 Dec 2026

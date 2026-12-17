@@ -1902,10 +1902,23 @@ function seasonView(mc) {
     // free hit and bench boost are said apart
     /* E-251 (16 Dec 2026): "Free Hit held" is said only while the chip is in hand (PRE.season.fhHeld; a block from before the
        field says nothing and reads as held). Once it is played the plan of record IS Wildcard 1 in GW19: the season stage
-       solves the two once (PRE.season.same.latest === "plan"), the table carries that plan once, and the line below no
-       longer says what the plan adds "on Wildcard 1 GW19 alone". */
+       solves the two once, the table carries that plan once (decided from the two paths themselves, E-252 below, not from
+       PRE.season.same), and the line below no longer says what the plan adds "on Wildcard 1 GW19 alone". */
     const held = S.fhHeld !== false, heldS = held ? ", Free Hit held" : "";
-    out.fhHeld = held; out.planIsLatest = isO(S.same) && S.same.latest === "plan";
+    /* E-252 (16 Dec 2026, the second and third reviews). "The plan of record is the Wildcard 1 GW19 path" is read from the two
+       paths themselves: the same chips in the same weeks with the same fifteens. Not from PRE.season.same, which says only
+       that two paths END on one squad, bank and free transfers (a plan that plays the Free Hit on the way does too, and would
+       be printed as "Your plan is Wildcard 1 in GW19"; with the field absent a plan was set against itself). And not from a
+       week's eleven, bench or armbands: the app rewrites those in its own copy of the plan for a taken tie-break
+       (solioPlanArmbands) and for the armband rule (c1PlanArmbands), and never in the timing paths, so a rule that read them
+       called one plan two the day a tie-break was taken. */
+    const samePath = function (a, b) {
+      const srt = function (x) { return Array.isArray(x) ? x.slice().sort().join(",") : "?"; }, nn = function (x) { return x == null ? null : x; };
+      return Array.isArray(a) && Array.isArray(b) && a.length > 0 && a.length === b.length && a.every(function (w, i) { const x = b[i];
+        return isO(w) && isO(x) && w.gw === x.gw && nn(w.chip) === nn(x.chip) && Array.isArray(w.squad) && Array.isArray(x.squad) && srt(w.squad) === srt(x.squad); });
+    };
+    const TL = isO(mc.PLAN.timing) && isO(mc.PLAN.timing.latest) ? mc.PLAN.timing.latest.weeks : null;
+    out.fhHeld = held; out.planIsLatest = isO(mc.PLAN.plan) && samePath(mc.PLAN.plan.weeks, TL);
     const lab = { latest: "Wildcard 1 in GW19" + heldS, solver: "Wildcard 1 in GW" + (out.solverGw || "?") + " (the solver's week)" + heldS,
       never: "No first wildcard" + heldS, plan: planChipCopy(mc.PLAN).label,
       // page review finding 11: one label, from the path's own weeks ("Wildcard 1 now, Free Hit in GW17"), never the feed's label doubled
@@ -3992,7 +4005,25 @@ function TabPlan(props) {
   }, [solvedOpen, mc, clock, premLocked, mktCount]);
   // 4 Dec 2026: how sure Bench Boost now is, under its lens row inside the closed pl-horizons reveal; only when the path and the entry both exist
   const certBb = sv && sv.horizons && sv.horizons.bbNow && rev["pl-horizons"] && sv.horizons.lenses.some(function (l) { return l.key === "bbnow"; }) ? certaintyEntry(mc, "c-bb-now") : null;
-  const certHz = certBb ? certaintyBlock(mc) : null;
+  /* E-253 (16 Dec 2026, GitHub's browser run on the first GW16 push). Once the Free Hit is played the plan file carries no
+     Wildcard 1 now path with it (timing.nowFh), the Wildcard-now panel is not drawn, and the Plan tab printed no How-sure
+     line at all, although the build carries the call that is live until the first set expires: the solver's own wildcard
+     week against the plan of record, to the chip stop and to the season's end (c-wc-now, c-wc-now-season; the pipeline
+     names the option "Wildcard 1 now" only when that week is the next gameweek). They print inside the closed pl-horizons
+     reveal, under the lenses that price the same cases: only where the panel above does not carry the call, and only the
+     entries that are valid for this plan. The heading and the note's labels are built from the entries' own option names,
+     never typed (the third review). First paint is unchanged, with or without the block. */
+  /* each line is led by its own horizon, a whole gameweek: the plan's last week, the season block's last gameweek. A horizon
+     that is not one (a malformed block) prints no line; it never reaches CertaintyLine's lead rule to throw the tab. */
+  const wcSureGw = function (x) { return typeof x === "number" && isFinite(x) && Math.floor(x) === x && x >= 1 && x <= 38; };
+  const wcSureEnd = { "c-wc-now": sv ? sv.lastGw : null, "c-wc-now-season": seasonV.to };
+  const wcSureIds = sv && sv.horizons && rev && rev["pl-horizons"] && !wcNowV.ok ? ["c-wc-now", "c-wc-now-season"].filter(function (id) { return wcSureGw(wcSureEnd[id]) && !!certaintyEntry(mc, id); }) : [];
+  const certHz = certBb || wcSureIds.length ? certaintyBlock(mc) : null;
+  const wcSureCap = function (s) { return String(s).charAt(0).toUpperCase() + String(s).slice(1); };
+  const wcSureHead = wcSureIds.length ? wcSureCap(certaintyEntry(mc, wcSureIds[0]).a) + " against " + certaintyEntry(mc, wcSureIds[0]).b + ":" : "";
+  const wcSureLabels = {};
+  wcSureIds.forEach(function (id) { wcSureLabels[id] = wcSureCap(certaintyEntry(mc, id).a) + ", to GW" + wcSureEnd[id]; });
+  if (certBb) wcSureLabels["c-bb-now"] = "Bench Boost now, to GW" + sv.lastGw;
   /* Three priced fifteens cost two solver runs, so they are computed once per snapshot and
      only while the panel is open: without the memo every click on the tab paid for them again. */
   const optsOpen = sec("plan-opts") && !hidden;
@@ -4069,7 +4100,7 @@ function TabPlan(props) {
                   // E-222: with the Wildcard 1 now panel leading (the like-for-like answer, both with the free hit and bench
                   // boost), the held-free-hit line is the wildcard week alone; it waits behind a reveal so the tab stays
                   // under the 500-word gate
-                  return wcNowV.ok ? <Reveal id="pl-season-held" label="The season, Free Hit held in both" open={!!rev["pl-season-held"]} onToggle={on.rev}>{body}</Reveal> : body;
+                  return wcNowV.ok ? <Reveal id="pl-season-held" label={"The season" + (seasonV.fhHeld ? ", Free Hit held in both" : ", the wildcard week alone")} open={!!rev["pl-season-held"]} onToggle={on.rev}>{body}</Reveal> : body;
                 })(<div>
                 <div className="note">{seasonV.line}</div>
                 <Reveal id="plan-season-how" label="The season, window by window" open={!!rev["plan-season-how"]} onToggle={on.rev}>
@@ -4115,9 +4146,17 @@ function TabPlan(props) {
                       const lens = <div key={l.k} className="dim" data-testid="plan-horizons-lens"><b>{l.k}.</b> {l.text}</div>;
                       return l.key === "bbnow" && certBb ? [lens, <CertaintyLine key={l.k + "-s"} entry={certBb} testid="plan-bbnow-sure" lead={"To GW" + sv.lastGw + ":"} scale={certHz.scale} />] : lens;
                     })}
-                    {certBb ? (
-                      <Reveal id="pl-hz-sure" label="How sure is this call?" open={!!rev["pl-hz-sure"]} onToggle={on.rev}>
-                        <CertaintyNote cert={certHz} testid="pl-hz-sure" game="classic" ids={["c-bb-now"]} labels={{ "c-bb-now": "Bench Boost now, to GW" + sv.lastGw }} />
+                    {wcSureIds.length ? (
+                      <div data-testid="plan-wc-sure">
+                        <div className="dim" data-testid="plan-wc-sure-head">{wcSureHead}</div>
+                        {wcSureIds.map(function (id) {
+                          return <CertaintyLine key={id} entry={certaintyEntry(mc, id)} testid={id === "c-wc-now" ? "plan-wc-sure-window" : "plan-wc-sure-season"} lead={"To GW" + wcSureEnd[id] + ":"} scale={Array.isArray(certHz.scale) ? certHz.scale : undefined} />;
+                        })}
+                      </div>
+                    ) : null}
+                    {certBb || wcSureIds.length ? (
+                      <Reveal id="pl-hz-sure" label={(certBb ? 1 : 0) + wcSureIds.length > 1 ? "How sure are these calls?" : "How sure is this call?"} open={!!rev["pl-hz-sure"]} onToggle={on.rev}>
+                        <CertaintyNote cert={certHz} testid="pl-hz-sure" game="classic" ids={(certBb ? ["c-bb-now"] : []).concat(wcSureIds)} labels={wcSureLabels} />
                       </Reveal>
                     ) : null}
                     <div className="dim">Each line is a plan solved on the same data: the wildcard-timing cases, and the optimiser run again with one horizon weighted four times over (every week equal, no discount, for the total). All are scored on the plain expected points, hits taken off, and the best of them for each horizon is shown.</div>

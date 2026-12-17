@@ -643,6 +643,10 @@ const CERT_FIX = (function () {
   en["c-armband-" + CERT_GW] = certE("classic", "armband", "CAR", 0.999, "a", 3.7, 18.2);
   // entries no panel prints (the pipeline writes them; the app has no line for them): their limits must never reach a note
   en["c-wc-never-season"] = certE("classic", "wc-timing-season", "CNV", 0.482, "b", -40.2, 30.1);
+  // E-253: the wildcard call once the Free Hit is played. Printed inside pl-horizons where the plan file carries no timing.nowFh
+  // (no Wildcard-now panel), and by no panel where it does: there their limits must never reach a note
+  en["c-wc-now"] = certE("classic", "wc-timing", "CWP", 0.561, "a", -27.1, 34.9);
+  en["c-wc-now-season"] = certE("classic", "wc-timing-season", "CWQ", 0.52, "a", -71.9, 77.5);
   en["d-h2h-99"] = certE("draft", "h2h", "DNP", 0.523, "a", -20.4, 22.9);
   // the Draft entries: one per head-to-head the assault lists, one per sign-now line and one per next-run claim of the settled sheets
   const seen = {};
@@ -1190,6 +1194,12 @@ assert("A-no-component-ships-an-empty-class-attribute-E070", knownEmptyClassSeen
   const withPlan = function (fn) { const P = JSON.parse(JSON.stringify(MCP.PLAN)); fn(P); return Object.assign({}, MCP, { PLAN: P }); };
   const withLog = function (log) { return Object.assign({}, MCP, { MC: Object.assign({}, MCP.MC, { classic: Object.assign({}, MCP.MC.classic, { transfersLog: log }) }) }); };
   const noBb = function () { return withPlan(function (P) { if (P.timing) delete P.timing.bbNow; }); };
+  const wcDue = function (mc) { try { const v = F("solvedPlanView")(mc, Number(CTX.now), { locked: false, overrides: 0 });
+    return F("wcNowView")(mc, CTX).ok !== true && !!v && !!v.horizons && (v.horizons.lenses.length > 0 || !!v.horizons.chase) &&
+      ["c-wc-now", "c-wc-now-season"].some(function (k) { return F("certaintyEntry")(mc, k) !== null; }); } catch (e) { return false; } };
+  const noCalls = function () { const m = noBb(), PR = JSON.parse(JSON.stringify(m.PRE));
+    if (PR.certainty && PR.certainty.entries) ["c-wc-now", "c-wc-now-season"].forEach(function (k) { if (PR.certainty.entries[k]) PR.certainty.entries[k].ok = false; });
+    return Object.assign({}, m, { PRE: PR }); };
   const chipsOther = function (live) { return withPlan(function (P) { if (live) P.plan.weeks.forEach(function (w) { w.chip = null; }); else P.plan.weeks[P.plan.weeks.length - 1].chip = "wildcard"; }); };
   const PROPS = {
     GwActionCard: function (mc) { return { plan: PLAN, ctx: CTX, mode: "full", reveals: allOpenExcept(["wc-lock"]), onReveal: noop, onConfirm: noop, mc: mc }; },
@@ -1203,8 +1213,10 @@ assert("A-no-component-ships-an-empty-class-attribute-E070", knownEmptyClassSeen
       other: function (live) { return live ? withPlan(function (P) { P.plan.weeks[0].in = []; P.plan.weeks[0].out = []; }) : MCP_MOVES; } },
     { c: "GwActionCard", id: "ld-why-bbnow", why: "the solved plan stands, it carries a Bench Boost now path and the certainty block an ok c-bb-now entry for it",
       due: function (mc) { return stands(mc) && bbDue(mc); }, other: function (live) { return live ? noBb() : (BBW ? BBW.MBB : null); } },
-    { c: "TabPlan", id: "rev-pl-hz-sure", why: "as ld-why-bbnow, and Bench Boost now is the best of a horizon, so its lens row is drawn",
-      due: function (mc) { return stands(mc) && bbDue(mc) && bbBest(mc); }, other: function (live) { return live ? noBb() : (BBW ? BBW.MBB : null); } },
+    // restated 16 Dec 2026 (E-253): the note is drawn wherever a How-sure line is printed inside the horizons reveal. That was
+    // Bench Boost now alone; it is now also the wildcard call's own lines, where no Wildcard-now panel carries the call
+    { c: "TabPlan", id: "rev-pl-hz-sure", why: "a How-sure line is printed inside the horizons reveal: Bench Boost now as the best of a horizon with its ok entry, or the wildcard call's ok entries where no Wildcard-now panel carries it",
+      due: function (mc) { return stands(mc) && ((bbDue(mc) && bbBest(mc)) || wcDue(mc)); }, other: function (live) { return live ? noCalls() : (BBW ? BBW.MBB : null); } },
     { c: "TabChips", id: "ch-timeline", why: "the solved plan stands and plays a chip in one of its weeks",
       due: function (mc) { return stands(mc) && chipWeeks(mc) > 0; }, other: chipsOther },
     { c: "TabChips", id: "rev-ch-quick", why: "the dated chip steps are drawn, so the quick model moves behind a reveal",
@@ -2323,7 +2335,7 @@ console.log("--- v110 D3 · the Draft tab ---");
        closed, the panel says "Lodge them in exactly this order." before the table and prints neither the reasoning nor the
        stress note; opened, it prints both, the reasoning naming the week it ranks by (a week-first list) or how a gain is
        counted (any other); and every word the closed panel lost is in the opened one. */
-    const howRules = function (closed, opened, wf, gw) {
+    const howRules = function (closed, opened, wf, gw, dv) {
       const bAt = opened.indexOf('data-testid="df-how-body"'), bEnd = opened.indexOf('data-testid="rev-df-orderings"');
       const out = [], cT = plain(closed), oT = bAt >= 0 && bEnd > bAt ? plain(opened.slice(bAt - 5, bEnd)) : "", sAt = closed.indexOf('data-testid="df-sheet"');
       const lodge = "Lodge them in exactly this order.";
@@ -2334,11 +2346,18 @@ console.log("--- v110 D3 · the Draft tab ---");
       if (oT.indexOf("Stress test, the league's own processing") < 0) out.push("the opened reveal does not print the stress paragraph");
       if (wf ? oT.indexOf("First choices raise GW" + gw + "'s best eleven most") < 0 || oT.indexOf("A backup is added only if it raises the expected GW" + gw + " points") < 0
         : oT.indexOf("Gain: the player's Draft points to") < 0) out.push("the opened reveal does not say how the list is built");
+      // E-252: with the view in hand, its own reasoning and stress note are in the opened reveal word for word, and neither is in the closed panel
+      if (dv) { const sp = function (s) { return String(s || "").replace(/\s+/g, " ").trim(); }, W = sp(dv.claims && dv.claims.why), St = sp(dv.claims && dv.claims.stress);
+        if (!W || !St) out.push("the view carries no reasoning or no stress note");
+        else { if (oT.indexOf(W) < 0) out.push("the opened reveal does not print the view's reasoning word for word");
+          if (oT.indexOf(St) < 0) out.push("the opened reveal does not print the view's stress note word for word");
+          if (cT.indexOf(W) >= 0 || cT.indexOf(St) >= 0) out.push("the closed panel prints the view's reasoning or stress note"); } }
       return out;
     };
     const secOf = function (html) { const a = html.indexOf('data-testid="sec-df-claims"'), b = html.indexOf('data-testid="sec-', a + 10); return a >= 0 ? html.slice(a - 8, b > a ? b : html.length) : ""; };
     const closedHtml = secOf(h1), wfNow = C.rule === "week-first";
-    const hr = howRules(closedHtml, hHow, wfNow, C.gw);
+    const dvNow = F("draftTabView")(MCP, CTX.now, 0);
+    const hr = howRules(closedHtml, hHow, wfNow, C.gw, dvNow);
     assert("E-250-the-claims-panel-keeps-the-instruction-in-view-and-the-reasoning-and-stress-note-one-tap-away", rHow.ok && hr.length === 0,
       (hr.length ? hr.join("; ") + " · " : "") + wordsOf(closedHtml) + " words closed, " + wordsOf(secOf(hHow)) + " opened");
     // the other rule's wording, planted: a sheet that is not week-first says how a gain is counted
@@ -2347,13 +2366,18 @@ console.log("--- v110 D3 · the Draft tab ---");
       if (!wfNow) { PRo.claims.weekExpected = PRo.claims.weekNow = PRo.claims.weekIfAll = 40; PRo.claims.sheet.forEach(function (q) { q.gainWeek = 0.1; }); }
       const mo = { MC: MB, PLAN: SP, PRE: PRo, E: EN };
       const rc = tryRender("TabDraft", props({ mc: mo })), ro = tryRender("TabDraft", props({ mc: mo, ui: uiOpen({}, { "df-how": true }) }));
-      const pr = rc.ok && ro.ok ? howRules(secOf(rc.html), ro.html, !wfNow, C.gw) : ["threw"];
+      const pr = rc.ok && ro.ok ? howRules(secOf(rc.html), ro.html, !wfNow, C.gw, F("draftTabView")(mo, CTX.now, 0)) : ["threw"];
       assert("E-250-planted-the-other-ranking-rule-keeps-the-same-split", pr.length === 0, pr.join("; ") + " (planted rule " + PRo.claims.rule + ")");
     }
     // mutations: the opened render read as the closed one; the closed one read as opened; the other rule's wording expected
     assert("E-250-mutation-the-opened-panel-read-as-closed-is-caught", howRules(secOf(hHow), hHow, wfNow, C.gw).length > 0, howRules(secOf(hHow), hHow, wfNow, C.gw).slice(0, 2).join("; "));
     assert("E-250-mutation-the-closed-panel-read-as-opened-is-caught", howRules(closedHtml, h1, wfNow, C.gw).length > 0, howRules(closedHtml, h1, wfNow, C.gw).slice(0, 2).join("; "));
     assert("E-250-mutation-the-other-rule's-wording-is-caught", howRules(closedHtml, hHow, !wfNow, C.gw).length > 0, howRules(closedHtml, hHow, !wfNow, C.gw).slice(0, 1).join("; "));
+    { // E-252: a view whose reasoning or stress note is a word away from the page's is caught, each alone
+      const dW = Object.assign({}, dvNow, { claims: Object.assign({}, dvNow.claims, { why: dvNow.claims.why + " And one more." }) });
+      const dS = Object.assign({}, dvNow, { claims: Object.assign({}, dvNow.claims, { stress: String(dvNow.claims.stress).replace(/\d/, "#") }) });
+      const mW = howRules(closedHtml, hHow, wfNow, C.gw, dW), mS = howRules(closedHtml, hHow, wfNow, C.gw, dS);
+      assert("E-252-mutation-a-reveal-that-is-a-word-away-from-the-view's-reasoning-or-stress-note-is-caught", mW.length === 1 && mS.length === 1 && mW[0] !== mS[0], mW.join("; ") + " · " + mS.join("; ")); }
   }
 
   // behind reveals: the four orderings, and each rival's modelled wants with the league's activity, team names only
@@ -4170,7 +4194,7 @@ console.log("--- E-228 · certainty and calibration ---");
     (miss.length ? "unreached " + miss.join(",") + " · " : "") + (wrong.length ? "wrong entry in " + wrong.join(",") + " · " : "") + (leaks.length ? "drawn on " + leaks.join(",") : "") ||
       Object.keys(reach).length + " testids reached, " + inPlace.length + " lines each its own entry's, the head-to-head lead bites; " + nVar + " bad blocks x 4 placements draw nothing");
   // N3: the Classic placements print no Draft marker and the Draft placements no Classic marker; an entry that claims the other game is refused
-  const dMarks = /A-D[HSCN]|B-D[HSCN]|Limit-D[HSCN]|Limit-SH-draft/, cMarks = /A-C(WN|WS|MV|AR|NV)|B-C(WN|WS|MV|AR|NV)|Limit-C(WN|WS|MV|AR|NV)|Limit-SH-classic/;
+  const dMarks = /A-D[HSCN]|B-D[HSCN]|Limit-D[HSCN]|Limit-SH-draft/, cMarks = /A-C(WN|WS|MV|AR|NV|WP|WQ)|B-C(WN|WS|MV|AR|NV|WP|WQ)|Limit-C(WN|WS|MV|AR|NV|WP|WQ)|Limit-SH-classic/;
   const cross = JSON.parse(JSON.stringify(CERT_FIX));
   cross.entries["c-wc-nowfh"].game = "draft"; cross.entries["c-moves-" + CERT_GW].game = "draft";
   CERT_DRAFT_IDS.h2h.concat(CERT_DRAFT_IDS.sign).forEach(function (id) { cross.entries[id].game = "classic"; });
@@ -4247,6 +4271,110 @@ console.log("--- E-228 · certainty and calibration ---");
     nMiss.length === 0 && cutMiss.length === 1 && limBad.length === 0 && grouped && capBites && /Limit-CWN/.test(nC) && !/Limit-D/.test(nC) && /Limit-DH0/.test(nD) && !/Limit-C/.test(nD) && /Limit-CWN/.test(nAll) && /Limit-D/.test(nAll),
     (nMiss.length ? "missing «" + nMiss.join("» «") + "»" : figs.length + " figures printed") + "; a changed figure is caught (" + cutMiss.length + "); " +
       (limBad.length ? limBad.join("; ") : "limits " + limN.join(", ")) + "; grouped " + grouped + "; a cap of twelve is caught " + capBites);
+  /* E-253 (16 Dec 2026, GitHub's browser run on the first GW16 push). Once the Free Hit is played the plan file carries no
+     timing.nowFh, the Wildcard-now panel is not drawn, and the Plan tab printed no How-sure line although the block carries
+     the live call (c-wc-now, c-wc-now-season: Wildcard 1 now against the plan of record). The rule: where the panel is not
+     drawn, the opened pl-horizons reveal prints each valid entry once, under its own horizon, with its bar, and the note
+     beneath prints those entries' limits and no other's; where the panel is drawn it carries the call and pl-horizons
+     prints neither; closed, nothing prints; a failed entry prints no line. Both states are constructed (the plan file with
+     and without timing.nowFh), so neither depends on the day's block; the tab is opened as the browser suite opens it. */
+  {
+    const noNow = function (mc) { const PL = JSON.parse(JSON.stringify(mc.PLAN)); if (PL.timing) delete PL.timing.nowFh; return Object.assign({}, mc, { PLAN: PL }); };
+    const baseA = MCP_SEASON || MCP, WCI = ["c-wc-now", "c-wc-now-season"], played = withCert(noNow(baseA), CERT_FIX, CALIB_FIX);
+    /* The third review: the heading and the note's labels were typed ("Wildcard 1 now against your plan") although c-wc-now is the
+       solver's own wildcard week, which the pipeline names "Wildcard 1 now" only when that week is the next gameweek; and the season
+       lead was a typed 38. Both are now held to the entry and to the horizon: the heading is the first printed entry's two options,
+       each lead is "To GW" and its own last week (the plan's last week; the season block's), and both are planted away from today's. */
+    const capS = function (s) { return String(s).charAt(0).toUpperCase() + String(s).slice(1); };
+    const lastGwOf = function (mc) { const w = mc.PLAN.plan.weeks; return Number(w[w.length - 1].gw); };
+    const seasonOf = function (mc) { const S = mc.PRE && mc.PRE.season; return S && typeof S === "object" && S.paths && S.delta ? S : null; };
+    const toOf = function (mc) { const S = seasonOf(mc); return S && typeof S.to === "number" && isFinite(S.to) ? S.to : 38; };
+    const IDS = function (mc) { return [["plan-wc-sure-window", "c-wc-now", "To GW" + lastGwOf(mc) + ": How sure: "], ["plan-wc-sure-season", "c-wc-now-season", "To GW" + toOf(mc) + ": How sure: "]]; };
+    const blk = function (html) { const a = html.indexOf(T("plan-wc-sure")); if (a < 0) return ""; const b = html.indexOf(T("rev-pl-hz-sure"), a); return html.slice(a, b < 0 ? html.length : b); };
+    const hzOpen = function (mc) { const r = tryRender("TabPlan", { ctx: CTX, ui: { mode: "full", tab: "plan", open: { "plan-solved": true }, reveals: { "pl-week": true, "pl-horizons": true, "plan-wcnow-weeks": true } }, on: ON, plan: PLAN, onConfirm: noop, mc: mc }); return r.ok ? r.html : "threw " + (r.err && r.err.message); };
+    const firstP = function (mc) { const r = tryRender("TabPlan", { ctx: CTX, ui: uiFor("plan", false), on: ON, plan: PLAN, onConfirm: noop, mc: mc }); return r.ok ? r.html : "threw " + (r.err && r.err.message); };
+    // what the opened tab must show; want lists the entry ids expected under pl-horizons (none where the Wildcard-now panel carries the call)
+    const wcRule = function (html, cert, want, mc) {
+      if (html.indexOf(T("rev-pl-horizons")) < 0) return ["the horizons reveal is not drawn"];
+      const out = [];
+      IDS(mc || played).forEach(function (t) { const ls = linesIn(html, t[0]), on = want.indexOf(t[1]) >= 0;
+        if (ls.length !== (on ? 1 : 0)) out.push(t[0] + " drawn " + ls.length + " times");
+        else if (on && (ls[0].indexOf(t[2]) !== 0 || problems(ls[0], cert.entries[t[1]]).length > 0)) out.push(t[0] + " is not its entry's line under its own horizon"); });
+      if ((html.indexOf(T("plan-wc-sure")) >= 0) !== (want.length > 0)) out.push("the block is " + (want.length ? "missing" : "drawn"));
+      const hm = /data-testid="plan-wc-sure-head"[^>]*>([^<]*)</.exec(html), head = hm ? hm[1].replace(/&#x27;|&#39;/g, "'").replace(/&amp;/g, "&") : null;
+      if (want.length) { const e0 = cert.entries[want[0]] || {}; if (head !== capS(e0.a) + " against " + e0.b + ":") out.push("the heading «" + head + "» is not its entry's two options"); }
+      else if (head !== null) out.push("a heading with no line under it");
+      const bars = (html.match(/data-testid="sure-bar"/g) || []).length, certs = (html.match(/class="cert"/g) || []).length;
+      if (bars !== certs) out.push(certs + " lines and " + bars + " bars");
+      return out;
+    };
+    const hPl = hzOpen(played), hNow = hzOpen(withCert(baseA, CERT_FIX, CALIB_FIX));
+    const rA = wcRule(hPl, CERT_FIX, WCI), rB = wcRule(hNow, CERT_FIX, []);
+    assert("E-253-with-no-Wildcard-now-panel-the-opened-horizons-reveal-prints-the-wildcard-call's-How-sure-lines-each-its-own-entry's-with-its-bar",
+      rA.length === 0 && hPl.indexOf(T("plan-wcnow")) < 0 && hPl.indexOf(T("rev-pl-hz-sure")) >= 0 && hPl.indexOf(">A-CWP option against B-CWP option:<") >= 0,
+      rA.join("; ") || IDS(played).map(function (t) { return "«" + linesIn(hPl, t[0])[0] + "»"; }).join(" · "));
+    assert("E-253-where-the-Wildcard-now-panel-is-drawn-it-carries-the-call-and-the-horizons-reveal-prints-neither-line",
+      rB.length === 0 && hNow.indexOf(T("plan-wcnow-sure")) >= 0, rB.join("; ") || "the panel's own lines: " + linesIn(hNow, "plan-wcnow-sure").length + " and " + linesIn(hNow, "plan-wcnow-sure-season").length);
+    const fa = firstP(withCert(noNow(baseA), null, null)), fb = firstP(played);
+    assert("E-253-first-paint-is-word-for-word-the-same-with-and-without-the-block-and-prints-no-line",
+      fa.indexOf("threw") !== 0 && vt(fa) === vt(fb) && fb.indexOf('class="cert"') < 0 && fb.indexOf(T("plan-wc-sure")) < 0, wordsOf(fb) + " words on first paint");
+    // one entry failed, both failed, and a block for another plan
+    const one = JSON.parse(JSON.stringify(CERT_FIX)); one.entries["c-wc-now-season"] = { ok: false, game: "classic", kind: "wc-timing-season", why: "planted" };
+    const none = JSON.parse(JSON.stringify(CERT_FIX)); WCI.forEach(function (k) { none.entries[k].ok = false; });
+    const rOne = wcRule(hzOpen(withCert(noNow(baseA), one, CALIB_FIX)), one, ["c-wc-now"]), rNone = wcRule(hzOpen(withCert(noNow(baseA), none, CALIB_FIX)), none, []);
+    const rStale = wcRule(hzOpen(withCert(noNow(baseA), Object.assign({}, CERT_FIX, { hash: "another-plan" }), CALIB_FIX)), CERT_FIX, []);
+    assert("E-253-a-failed-entry-prints-no-line-and-a-block-for-another-plan-prints-none", rOne.length === 0 && rNone.length === 0 && rStale.length === 0,
+      "one failed: " + (rOne.join(", ") || "one line") + " · both failed: " + (rNone.join(", ") || "none") + " · another plan's: " + (rStale.join(", ") || "none"));
+    // the note beneath: the limits of exactly the two entries printed, each under its label, the shared one once
+    const hAll = plan(played), nHz = noteHtml(hAll, "pl-hz-sure"), lc = limCheck(lisOf(nHz), WCI, ids);
+    assert("E-253-the-note-under-the-lines-prints-the-limits-of-exactly-those-two-entries-each-under-its-label",
+      lc.out.length === 0 && lc.n > 0 && nHz.indexOf('<div class="dim">A-CWP option, to GW' + lastGwOf(played) + ":</div><ul><li>Limit-CWP-1") >= 0 && nHz.indexOf('<div class="dim">A-CWQ option, to GW' + toOf(played) + ":</div><ul><li>Limit-CWQ-1") >= 0 &&
+        (nHz.match(/Limit-SH-classic/g) || []).length === 1 && hAll.indexOf(">How sure are these calls?<") >= 0, lc.out.slice(0, 3).join(", ") || lc.n + " limits");
+    // the shipped block, in whichever state it is: its own valid entries, by the same rule (where it draws a horizons reveal to print them in)
+    const shipC = MCP.PRE && MCP.PRE.certainty, shipNow = F("wcNowView")(MCP, CTX).ok === true, hShip = hzOpen(MCP), shipHz = hShip.indexOf(T("rev-pl-horizons")) >= 0;
+    const shipWant = shipNow ? [] : WCI.filter(function (id) { return F("certaintyEntry")(MCP, id) !== null; });
+    const rShip = shipHz ? wcRule(hShip, shipC || { entries: {} }, shipWant, MCP) : [];
+    assert("E-253-the-shipped-block-prints-its-own-valid-wildcard-call-entries-by-the-same-rule", hShip.indexOf("threw") !== 0 && rShip.length === 0,
+      rShip.join("; ") || (shipHz ? shipWant.length + " lines on this block (" + (shipNow ? "the Wildcard-now panel carries the call" : "no Wildcard-now panel") + ")" : "this block draws no horizons reveal, so there is nowhere to print one"));
+    // the entries' own names, planted as the pipeline writes them when the solver's wildcard week is not the next gameweek
+    const named2 = JSON.parse(JSON.stringify(CERT_FIX));
+    named2.entries["c-wc-now"].a = "Wildcard 1 GW18"; named2.entries["c-wc-now"].b = "the plan of record";
+    named2.entries["c-wc-now-season"].a = "no Wildcard 1 before GW20"; named2.entries["c-wc-now-season"].b = "the plan of record";
+    const mcN = withCert(noNow(baseA), named2, CALIB_FIX), hN = plan(mcN), bN = blk(hN), nN = noteHtml(hN, "pl-hz-sure"), rN = wcRule(hN, named2, WCI, mcN);
+    assert("E-253-the-heading-and-the-note's-labels-are-the-entries'-own-option-names-never-a-typed-wildcard-week-(planted)",
+      rN.length === 0 && bN.indexOf(">Wildcard 1 GW18 against the plan of record:<") >= 0 && bN.indexOf("Wildcard 1 now") < 0 && nN.indexOf("Wildcard 1 now") < 0 &&
+        nN.indexOf('<div class="dim">Wildcard 1 GW18, to GW' + lastGwOf(mcN) + ":</div>") >= 0 && nN.indexOf('<div class="dim">No Wildcard 1 before GW20, to GW' + toOf(mcN) + ":</div>") >= 0,
+      rN.join("; ") || "«" + ((/data-testid="plan-wc-sure-head"[^>]*>([^<]*)</.exec(hN) || [])[1] || "no heading") + "»");
+    // each lead is its own horizon: the season block's last gameweek planted at 37
+    if (seasonOf(played)) {
+      const mc37 = (function () { const P2 = JSON.parse(JSON.stringify(played.PRE)); P2.season.to = 37; return Object.assign({}, played, { PRE: P2 }); })();
+      const h37 = plan(mc37), n37 = noteHtml(h37, "pl-hz-sure"), r37 = wcRule(h37, CERT_FIX, WCI, mc37);
+      assert("E-253-each-line's-lead-is-its-own-horizon-the-plan's-last-week-and-the-season-block's-last-gameweek-(planted-at-37)",
+        toOf(mc37) === 37 && r37.length === 0 && (linesIn(h37, "plan-wc-sure-season")[0] || "").indexOf("To GW37: How sure: ") === 0 && (linesIn(h37, "plan-wc-sure-window")[0] || "").indexOf("To GW" + lastGwOf(mc37) + ": How sure: ") === 0 &&
+          n37.indexOf(", to GW37:</div>") >= 0 && wcRule(hPl, CERT_FIX, WCI, mc37).length > 0,
+        r37.join("; ") || "«" + (linesIn(h37, "plan-wc-sure-window")[0] || "").slice(0, 28) + "» · «" + (linesIn(h37, "plan-wc-sure-season")[0] || "").slice(0, 28) + "»");
+      // a last gameweek that is not a whole gameweek (a malformed block): no season line, the window line as before, and no throw
+      const badTo = [37.5, -1, 1e21, 0, 39].map(function (t) { const P3 = JSON.parse(JSON.stringify(played.PRE)); P3.season.to = t; const m = Object.assign({}, played, { PRE: P3 }), h = plan(m);
+        return { t: t, r: h.indexOf("threw") === 0 ? [h] : wcRule(h, CERT_FIX, ["c-wc-now"], m) }; });
+      assert("E-253-a-season-block-whose-last-gameweek-is-not-a-whole-gameweek-prints-no-season-line-and-does-not-throw-(planted)",
+        badTo.every(function (b) { return b.r.length === 0; }), badTo.map(function (b) { return b.t + ": " + (b.r[0] || "one line, the window's").slice(0, 70); }).join(" · "));
+    } else console.log("SKIP E-253-each-line's-lead-is-its-own-horizon — this block carries no season block to plant its last gameweek on");
+    // the window line's horizon planted away from today's: the plan cut a week short
+    if (played.PLAN.plan.weeks.length >= 2) {
+      const mc3 = (function () { const PL = JSON.parse(JSON.stringify(played.PLAN)); PL.plan.weeks = PL.plan.weeks.slice(0, -1); return Object.assign({}, played, { PLAN: PL }); })();
+      const h3 = plan(mc3), r3 = h3.indexOf("threw") === 0 ? [h3] : wcRule(h3, CERT_FIX, WCI, mc3), l3 = linesIn(h3, "plan-wc-sure-window")[0] || "";
+      assert("E-253-the-window-line's-lead-is-the-plan's-own-last-week-(planted-a-week-short)",
+        lastGwOf(mc3) === lastGwOf(played) - 1 && r3.length === 0 && l3.indexOf("To GW" + lastGwOf(mc3) + ": How sure: ") === 0 && noteHtml(h3, "pl-hz-sure").indexOf(", to GW" + lastGwOf(mc3) + ":</div>") >= 0 && wcRule(hPl, CERT_FIX, WCI, mc3).length > 0,
+        r3.join("; ") || "«" + l3.slice(0, 28) + "» on a plan that ends in GW" + lastGwOf(mc3));
+    } else console.log("SKIP E-253-the-window-line's-lead-is-the-plan's-own-last-week — this block's plan is a single week");
+    // mutations: each state read as the other, a closed reveal read as opened, the two entries exchanged, a line too many, the heading as it was typed, and a line under another week's lead
+    const swapped = JSON.parse(JSON.stringify(CERT_FIX)); swapped.entries["c-wc-now"] = CERT_FIX.entries["c-wc-now-season"]; swapped.entries["c-wc-now-season"] = CERT_FIX.entries["c-wc-now"];
+    const typedHead = hPl.replace(">A-CWP option against B-CWP option:<", ">Wildcard 1 now against your plan:<"), otherWeek = hPl.replace(/>To GW(\d+): How sure: /, function (m0, g) { return ">To GW" + (Number(g) + 1) + ": How sure: "; });
+    const mu = [wcRule(hPl, CERT_FIX, []), wcRule(hNow, CERT_FIX, WCI), wcRule(fb, CERT_FIX, WCI), wcRule(hPl, swapped, WCI), wcRule(hPl, CERT_FIX, ["c-wc-now"]),
+      typedHead === hPl ? [] : wcRule(typedHead, CERT_FIX, WCI), otherWeek === hPl ? [] : wcRule(otherWeek, CERT_FIX, WCI)];
+    assert("E-253-mutation-each-state-read-as-the-other-a-closed-reveal-exchanged-entries-a-line-too-many-the-typed-heading-and-another-week's-lead-are-each-caught", mu.every(function (m) { return m.length > 0; }),
+      mu.map(function (m) { return m[0] || "MISSED"; }).join(" · "));
+  }
   // the scorecard
   const view = cV(MCP_CERT), card = tryRender("CalibrationCard", { view: view, testid: "rw-calib" }), cTxt = card.ok ? vt(card.html) : "";
   const num = function (x) { const a = Math.abs(x), s = a >= 100 ? x.toFixed(0) : a >= 10 ? x.toFixed(1) : x.toFixed(2); return Number(s) === 0 ? s.replace("-", "") : s.charAt(0) === "-" ? "−" + s.slice(1) : s; };
@@ -4378,19 +4506,34 @@ console.log("--- 4 Dec 2026 · Bench Boost now, viewer export, survivor in play,
   const hA = planR(MBB, { "pl-horizons": true, "pl-hz-sure": true });
   const after = (function () { const k = hA.indexOf('data-testid="plan-bbnow-sure"'), l = hA.lastIndexOf('data-testid="plan-horizons-lens"', k); return k > 0 && l > 0 && vt(hA.slice(hA.lastIndexOf("<", l), k)).indexOf(cand.label) === 0; })();
   const note = (function () { const a = hA.indexOf('data-testid="pl-hz-sure"'); return a < 0 ? "" : hA.slice(a, hA.indexOf('data-testid="pl-hz-sure-limits"', a) + 4000); })();
-  const noteOk = note !== "" && BB_ENTRY.basis.limits.every(function (s) { return note.indexOf(s) >= 0; }) && !/Limit-C(WN|WS|MV|AR|NV)|Limit-D/.test(note);
+  // restated 16 Dec 2026 (E-253): the note lists the limits of every entry printed inside the reveal. Beside Bench Boost now that is
+  // the wildcard call's two, exactly where their lines are drawn (this world has no Wildcard-now panel), and never another call's
+  const wcIn = function (h, tid) { return linesIn(h, tid).length === 1; };
+  const noteOk = note !== "" && BB_ENTRY.basis.limits.every(function (s) { return note.indexOf(s) >= 0; }) && !/Limit-C(WN|WS|MV|AR|NV)|Limit-D/.test(note) &&
+    (note.indexOf("Limit-CWP-1") >= 0) === wcIn(hA, "plan-wc-sure-window") && (note.indexOf("Limit-CWQ-1") >= 0) === wcIn(hA, "plan-wc-sure-season");
   const noBb = planR(mcOf(SP0, CERT_FIX), { "pl-horizons": true, "pl-hz-sure": true });
   const SPn = JSON.parse(JSON.stringify(SP0)); delete SPn.timing.bbNow;
   const noPath = planR(mcOf(SPn, CERT_BB), { "pl-horizons": true, "pl-hz-sure": true });
   const CBad = JSON.parse(JSON.stringify(CERT_BB)); CBad.entries["c-bb-now"].favours = "a";
   const bad = planR(mcOf(SP0, CBad), { "pl-horizons": true, "pl-hz-sure": true });
   const closedR = planR(MBB, {});
-  const gone = function (h) { return h.indexOf('data-testid="plan-bbnow-sure"') < 0 && h.indexOf('data-testid="rev-pl-hz-sure"') < 0 && h.indexOf("Limit-CBB") < 0 && h.indexOf('data-testid="plan-horizons-lens"') >= 0; };
+  /* Restated 16 Dec 2026 (E-253, E-193). The note under the lens rows now also serves the wildcard call's lines, so "the note
+     vanishes" is two rules. Without the Bench Boost entry, its path, or with a malformed entry, the Bench Boost line and its
+     limits are gone and the note stays exactly where the wildcard call's lines are drawn; with those entries failed too, the
+     note is gone altogether, as before. Both are run on each of the three faults, and the full render is not "gone". */
+  const noWc = function (cert) { const c = JSON.parse(JSON.stringify(cert)); ["c-wc-now", "c-wc-now-season"].forEach(function (k) { if (c.entries[k]) c.entries[k].ok = false; }); return c; };
+  const wcDrawn = function (h) { return h.indexOf('data-testid="plan-wc-sure"') >= 0; }, noteDrawn = function (h) { return h.indexOf('data-testid="rev-pl-hz-sure"') >= 0; };
+  const gone = function (h) { return h.indexOf('data-testid="plan-bbnow-sure"') < 0 && h.indexOf("Limit-CBB") < 0 && h.indexOf('data-testid="plan-horizons-lens"') >= 0 && noteDrawn(h) === wcDrawn(h); };
+  const goneAll = function (h) { return gone(h) && !wcDrawn(h) && !noteDrawn(h); };
+  const RV = { "pl-horizons": true, "pl-hz-sure": true };
+  const noBbX = planR(mcOf(SP0, noWc(CERT_FIX)), RV), noPathX = planR(mcOf(SPn, noWc(CERT_BB)), RV), badX = planR(mcOf(SP0, noWc(CBad)), RV);
   assert("BB3-the-bench-boost-now-certainty-line-prints-under-its-lens-row-with-its-own-entry-and-a-note-of-exactly-its-limits",
     lineOk(hA, BB_ENTRY) && after && noteOk && hA.indexOf('data-testid="rev-pl-hz-sure" aria-expanded="true"') >= 0 && closedR.indexOf("plan-bbnow-sure") < 0,
     "line «" + (linesIn(hA, "plan-bbnow-sure")[0] || "none") + "» under the lens row " + after + ", note " + noteOk);
   assert("BB3-the-line-and-its-note-vanish-without-the-entry-without-the-path-and-with-a-malformed-entry",
-    gone(noBb) && gone(noPath) && gone(bad), "no entry " + gone(noBb) + ", no path " + gone(noPath) + ", favours against p " + gone(bad));
+    gone(noBb) && gone(noPath) && gone(bad) && goneAll(noBbX) && goneAll(noPathX) && goneAll(badX) && !gone(hA),
+    "no entry " + gone(noBb) + ", no path " + gone(noPath) + ", favours against p " + gone(bad) + " · with the wildcard call's entries failed too the note is gone altogether: " + [goneAll(noBbX), goneAll(noPathX), goneAll(badX)].join(", ") +
+      " · the full render read as gone is caught " + !gone(hA));
   // mutation: the line read against another call's entry is caught
   assert("BB3-mutation-the-line-checked-against-another-call's-entry-is-caught", !lineOk(hA, CERT_FIX.entries["c-wc-nowfh"]) && lineOk(hA, BB_ENTRY), "");
   // BB4 · the landing's Why: one sentence and its line after the armband line, the note covering exactly the printed ids, first paint unchanged
@@ -4932,8 +5075,15 @@ console.log("--- 4D · the pitch view, the season runway and the certainty range
      range, there must be some, and a planted entry with no width shows the swap is silent there and nowhere else. */
   const ranged = entries.filter(function (x) { return x.e.p10 !== x.e.p90; });
   const swapped = ranged.length >= 9 && ranged.every(function (x) { return sbRule(lineHtml(x.e), Object.assign({}, x.e, { p10: x.e.p90, p90: x.e.p10 })).length > 0; });
-  { const flat = Object.assign({}, entries[0].e, { p10: 0, p50: 0, p90: 0, mean: 0, p: 0.5, word: "a coin flip" });
-    console.log("# SB1: " + ranged.length + " of " + entries.length + " entries have a range; on a planted entry with none the swap changes " + (JSON.stringify(Object.assign({}, flat, { p10: flat.p90, p90: flat.p10 })) === JSON.stringify(flat) ? "nothing, as it must" : "something")); }
+  { /* E-252, restated after the third review: this held a planted flat entry against the definition of "flat", which cannot fail, and gave it
+       a word that is not one of the five stored. The planted entry is now drawn: its bar passes the rule, the swap leaves that bar as it is
+       (so the swap is silent there and only there), and on every entry with a range the swap is caught. */
+    const swapOf = function (e) { return Object.assign({}, e, { p10: e.p90, p90: e.p10 }); };
+    const flat = Object.assign({}, entries[0].e, { p10: 0, p50: 0, p90: 0, mean: 0, meanSim: 0, meanEp: 0, p: 0.5, pRaw: 0.5, word: CERT_VERBAL(0.5) }), fh = lineHtml(flat);
+    const fBad = fh === "" ? ["the planted entry did not draw"] : sbRule(fh, flat), fSwap = fh === "" ? ["not drawn"] : sbRule(fh, swapOf(flat));
+    assert("SB1-a-planted-entry-with-no-width-draws-its-bar-the-swap-is-silent-on-it-and-is-caught-on-every-entry-with-a-range",
+      fBad.length === 0 && fSwap.length === 0 && ranged.length > 0 && ranged.every(function (x) { return sbRule(lineHtml(x.e), swapOf(x.e)).length > 0; }),
+      (fBad.concat(fSwap).join(", ") || "the flat entry's word is «" + flat.word + "»") + " · " + ranged.length + " of " + entries.length + " entries have a range"); }
   const inverted = entries.every(function (x) { return sbRule(lineHtml(x.e), Object.assign({}, x.e, { favours: x.e.favours === "a" ? "b" : "a" })).length > 0; });
   const meanOff = entries.filter(function (x) { return Math.abs(x.e.mean) > 0.5; }).every(function (x) { return sbRule(lineHtml(x.e), Object.assign({}, x.e, { mean: -x.e.mean })).length > 0; });
   assert("SB1-mutation-p10-and-p90-swapped-favours-inverted-and-the-mean-mirrored-are-each-caught-on-every-entry", swapped && inverted && meanOff, "swapped " + swapped + ", inverted " + inverted + ", mean mirrored " + meanOff);
@@ -5299,7 +5449,15 @@ console.log("junk renders " + junkCalls + " · produced markup " + junkRendered 
       assert("E-221-the-horizons-table-carries-the-full-season-to-GW38-with-the-plan's-total-and-the-best-path's", seasonRule(MS, tH), tH.slice(tH.indexOf("Classic, expected"), tH.indexOf("Classic, expected") + 400));
       const Mx = Object.assign({}, MS, { PRE: JSON.parse(JSON.stringify(MS.PRE)) }), Sx = Mx.PRE.season.paths;
       const top = Object.keys(Sx).filter(function (k) { return k !== "plan" && Sx[k] && isFinite(Sx[k].season); }).sort(function (a, b) { return Sx[b].season - Sx[a].season; })[0];
-      if (top && Math.abs(Sx[top].season - Sx.plan.season) > 1) { Sx.plan.season -= 7; assert("E-221-mutation-a-stale-season-row-is-caught", !seasonRule(MS, drawH(Mx)), ""); }
+      /* Restated 17 Dec 2026 (E-252, found by the suite's count: 794 lines on the fresh run for 795 the night before, with no
+         red and no SKIP). This mutation ran only where the day's best other path stood more than a point from the plan's
+         (2.13 on 16 Dec, 0.85 on 17 Dec) and said nothing where it did not. It needs no gap: a plan total moved by seven
+         changes the row whatever the best path is. It runs on the day's block, and on one with the best other path planted
+         ten points clear of the plan. */
+      const stale = function (Mb) { const Mm = Object.assign({}, Mb, { PRE: JSON.parse(JSON.stringify(Mb.PRE)) }); Mm.PRE.season.paths.plan.season -= 7; return seasonRule(Mb, drawH(Mb)) && !seasonRule(Mb, drawH(Mm)); };
+      const Mg = top ? (function () { const m = Object.assign({}, MS, { PRE: JSON.parse(JSON.stringify(MS.PRE)) }); m.PRE.season.paths[top].season = m.PRE.season.paths.plan.season + 10; return m; })() : null;
+      const staleDay = stale(MS), staleGap = Mg ? stale(Mg) : null;
+      assert("E-221-mutation-a-stale-season-row-is-caught", staleDay && staleGap !== false, "on the day's block " + staleDay + " · with the best other path planted ten points clear " + (staleGap === null ? "not planted: the block carries no other path" : staleGap));
       const Mo = Object.assign({}, MS, { PRE: Object.assign({}, MS.PRE, { hash: "another-plan" }) });
       assert("E-221-mutation-another-plan's-season-block-shows-no-season-row", drawH(Mo).indexOf("Season, to GW") < 0 && drawH(MS).indexOf("Season, to GW") >= 0, "");
     }
@@ -6655,16 +6813,48 @@ console.log("--- E-229 · calibrated chances lead; drawn figures are named ---")
      with both in hand lacks: the Wildcard-now path from timing.now where the plan carries none, and the Free Hit and the
      Bench Boost in the month's first chip-free weeks of both columns, each only where its column does not already play it.
      The copy must read exactly as it did with both in hand. */
-  const P2 = JSON.parse(JSON.stringify(MCP.PLAN)), PRE2 = JSON.parse(JSON.stringify(MCP.PRE)), mo = P2.horizons && P2.horizons.month;
-  const plantedNf = !(P2.timing && P2.timing.nowFh);
-  if (plantedNf && P2.timing && P2.timing.now && Array.isArray(P2.timing.now.weeks) && P2.timing.now.weeks.length === P2.plan.weeks.length && P2.timing.now.weeks[0].chip === "wildcard" && mo)
-    P2.timing.nowFh = Object.assign(JSON.parse(JSON.stringify(P2.timing.now)), { wcGw: P2.timing.now.weeks[0].gw, fhGw: null, bbGw: null, month: { start: mo.start, stop: mo.stop, name: mo.name }, constructed: true });
-  const nf = P2.timing && P2.timing.nowFh;
-  const plays = function (ws, k) { return ws.some(function (w) { return w.chip === k; }); };
-  const freeWeeks = mo && nf && Array.isArray(nf.weeks) ? P2.plan.weeks.filter(function (w) { return !w.chip && w.gw >= mo.start && w.gw <= mo.stop && nf.weeks.some(function (v) { return v.gw === w.gw && !v.chip; }); }) : [];
-  const need = ["freehit", "bboost"].filter(function (k) { return !(plays(P2.plan.weeks, k) && nf && plays(nf.weeks, k)); });
-  const cleanCols = need.every(function (k) { return !plays(P2.plan.weeks, k) && !(nf && plays(nf.weeks, k)); });   // a chip one column plays and the other does not is not a state this plants over
-  if (nf && cleanCols && freeWeeks.length >= need.length && PRE2.december && PRE2.december.me && PRE2.season) {
+  /* Restated again 17 Dec 2026 (E-252, the fourth review): the planted state still took two things from the day. A
+     Wildcard-now path was planted only when the solver's own wildcard week was the next gameweek, and the chips went into
+     what was left of the day's month, which on the GW16 block was exactly the two weeks it needs and a week later is one:
+     "can be built" was the day's data. The state now brings its own: a month that is the plan's own weeks, named December
+     (the copy held below says "December" through that name alone), and, where the plan carries no Wildcard-now path, one
+     with the wildcard in the first week (the solver's own where it is that already, else built on the plan's weeks). */
+  /* And a third time the same night (E-252), from a probe of the restatement above before it was pushed: with the plan
+     moved a week on the state still could not be built (one week free in both columns for two chips), because the weeks
+     were still the day's. This state needs four weeks: the wildcard now in the first, the plan's own in a later one, and
+     two between them free in both columns. Where the plan is shorter the planted plan brings the missing weeks itself:
+     copies of its first week, with no chip, in front of every path, and the next gameweek that goes with them. One
+     function builds the state. It is run on the day's plan, and on that plan with each week before its wildcard week cut
+     away, which on the GW16 block are the shapes of the GW17, GW18 and GW19 blocks. */
+  const plantBoth = function (PLAN0, PRE0, MC0, ownWeeks) {
+    const P2 = JSON.parse(JSON.stringify(PLAN0)), PRE2 = JSON.parse(JSON.stringify(PRE0)), W2 = P2.plan.weeks, moDay = P2.horizons && P2.horizons.month;
+    P2.timing = P2.timing && typeof P2.timing === "object" ? P2.timing : {};
+    const short = ownWeeks && W2.length ? Math.max(0, 4 - W2.length) : 0;
+    [P2.plan, P2.timing.now, P2.timing.latest, P2.timing.nowFh].forEach(function (p) {
+      if (!p || !Array.isArray(p.weeks) || !p.weeks.length) return;
+      const g0 = p.weeks[0].gw;
+      for (let i = 1; i <= short; i++) { const c = JSON.parse(JSON.stringify(p.weeks[0])); c.gw = g0 - i; c.chip = null; p.weeks.unshift(c); }
+    });
+    // the day's own next gameweek wherever the plan's weeks are the day's; the planted weeks' own where they are not
+    const MC2 = short > 0 ? Object.assign({}, MC0, { gw: Object.assign({}, MC0.gw, { next: W2[0].gw }) }) : MC0;
+    const mo = moDay && W2.length ? Object.assign({}, moDay, { name: "December", start: W2[0].gw, stop: W2[W2.length - 1].gw }) : null;
+    if (mo) P2.horizons.month = mo;
+    const plantedNf = short > 0 || !P2.timing.nowFh;
+    if (plantedNf && mo) {
+      const nowP = P2.timing.now, nowOk = !!(nowP && Array.isArray(nowP.weeks) && nowP.weeks.length === W2.length && nowP.weeks.every(function (w, i) { return w && w.gw === W2[i].gw; }) && nowP.weeks[0].chip === "wildcard");
+      const src = JSON.parse(JSON.stringify(nowOk ? nowP : P2.plan));
+      src.weeks.forEach(function (w, i) { w.chip = i === 0 ? "wildcard" : null; });
+      P2.timing.nowFh = Object.assign(src, { wcGw: W2[0].gw, fhGw: null, bbGw: null, constructed: true });
+    }
+    const nf = P2.timing.nowFh;
+    if (nf && mo) nf.month = { start: mo.start, stop: mo.stop, name: mo.name };
+    const plays = function (ws, k) { return ws.some(function (w) { return w.chip === k; }); };
+    const freeWeeks = mo && nf && Array.isArray(nf.weeks) ? P2.plan.weeks.filter(function (w) { return !w.chip && w.gw >= mo.start && w.gw <= mo.stop && nf.weeks.some(function (v) { return v.gw === w.gw && !v.chip; }); }) : [];
+    const need = ["freehit", "bboost"].filter(function (k) { return !(plays(P2.plan.weeks, k) && nf && plays(nf.weeks, k)); });
+    const cleanCols = need.every(function (k) { return !plays(P2.plan.weeks, k) && !(nf && plays(nf.weeks, k)); });   // a chip one column plays and the other does not is not a state this plants over
+    const own0 = W2.length - short, shape = "a plan of " + own0 + (own0 === 1 ? " week" : " weeks") + (short ? " and " + short + " of its own before " + (own0 === 1 ? "it" : "them") : "");
+    if (!(nf && cleanCols && freeWeeks.length >= need.length && PRE2.december && PRE2.december.me && PRE2.season))
+      return { built: false, pass: false, short: short, detail: "nowFh " + !!nf + " · free December weeks in both columns " + freeWeeks.length + " for " + need.length + " chips · columns clean " + cleanCols + " · " + shape };
     need.forEach(function (k, i) {
       const w = freeWeeks[i]; w.chip = k; nf.weeks.filter(function (v) { return v.gw === w.gw; })[0].chip = k;
       if (k === "freehit") nf.fhGw = w.gw; else nf.bbGw = w.gw;
@@ -6672,28 +6862,140 @@ console.log("--- E-229 · calibrated chances lead; drawn figures are named ---")
     });
     // the season view of that state: the Free Hit in hand, the plan and "latest" two plans (E-251)
     PRE2.season.fhHeld = true; PRE2.season.same = {};
-    const mc2 = { MC: MCP.MC, PLAN: P2, PRE: PRE2, E: MCP.E }, c2 = copyOf(mc2), hist2 = hist.filter(function (c) { return c.name !== "bboost" && c.name !== "freehit"; });
+    const mc2 = { MC: MC2, PLAN: P2, PRE: PRE2, E: MCP.E }, c2 = copyOf(mc2), hist2 = hist.filter(function (c) { return c.name !== "bboost" && c.name !== "freehit"; });
     const want = OLD.slice(0, 2).concat([OLD[2].replace("GW19", "GW" + ((P2.plan.weeks.filter(function (w) { return w.chip === "wildcard"; })[0] || {}).gw))]).concat(OLD.slice(3));
     const got = c2.texts, ok = [got[0] === want[0], got[1] === want[1], got[2] === want[2], got[3] === want[3], got[4] === want[4], got[5] === want[5],
       got[6].indexOf(", both holding the Free Hit: ") >= 0 && got[6].indexOf(want[3] + ": ") >= 0, got[7].indexOf("Wildcard 1 in GW19, Free Hit held") >= 0 && got[7].indexOf("No first wildcard, Free Hit held") >= 0];
-    assert("E-239-B-with-the-Free-Hit-and-the-Bench-Boost-in-hand-(planted-plan)-the-copy-names-them-and-reads-as-before", ok.every(Boolean) && named(got, usedOf(hist2)).length === 0,
-      ok.join(",") + " · planted " + (need.join(" and ") || "nothing") + (plantedNf ? " and the Wildcard-now path" : "") + " · «" + got.join("» «").slice(0, 400) + "»");
-    /* E-251, the other state, planted the same way: the Free Hit played and the plan of record the same plan as "latest". No
-       copy names the Free Hit, the plan is not set against itself, and its row is drawn once. Planted on the block's own plan
-       wherever that plan does not itself play the Free Hit. */
-    if (!plays(MCP.PLAN.plan.weeks, "freehit")) {
-      const PRE3 = JSON.parse(JSON.stringify(MCP.PRE)); PRE3.season.fhHeld = false; PRE3.season.same = { latest: "plan" };
-      const sv3 = F("seasonView")({ MC: MCP.MC, PLAN: MCP.PLAN, PRE: PRE3, E: MCP.E });
-      const txt3 = [sv3.line, sv3.rows.map(function (r) { return r.label; }).join(" | ")];
-      assert("E-251-with-the-Free-Hit-played-(planted)-no-season-copy-names-it-the-plan-is-Wildcard-1-in-GW19-once-and-is-not-set-against-itself",
-        sv3.ok && named(txt3, ["freehit"]).length === 0 && sv3.rows.filter(function (r) { return r.k === "latest"; }).length === 0 && sv3.rows.filter(function (r) { return r.k === "plan"; }).length === 1 &&
-        sv3.line.indexOf("Your plan is Wildcard 1 in GW19: ") >= 0 && !/ more, /.test(sv3.line), sv3.line + " · " + txt3[1]);
-      const PRE4 = JSON.parse(JSON.stringify(PRE3)); PRE4.season.fhHeld = true; PRE4.season.same = {};
-      const sv4 = F("seasonView")({ MC: MCP.MC, PLAN: MCP.PLAN, PRE: PRE4, E: MCP.E });
-      assert("E-251-mutation-the-held-wording-and-the-plan-set-against-itself-are-each-caught-by-the-same-rule",
-        named([sv4.line, sv4.rows.map(function (r) { return r.label; }).join(" | ")], ["freehit"]).length >= 2 && sv4.rows.filter(function (r) { return r.k === "latest"; }).length === 1 && / more, /.test(sv4.line), sv4.line.slice(0, 160));
-    } else console.log("SKIP E-251-with-the-Free-Hit-played-(planted) — this block's plan of record plays the Free Hit itself, so the played state cannot be planted on it; the state above holds the in-hand copy");
-  } else assert("E-239-B-the-planted-plan-with-both-chips-in-hand-can-be-built", false, "nowFh " + !!nf + " · free December weeks in both columns " + freeWeeks.length + " for " + need.length + " chips · columns clean " + cleanCols);
+    return { built: true, pass: ok.every(Boolean) && named(got, usedOf(hist2)).length === 0, short: short,
+      detail: ok.join(",") + " · planted " + (need.join(" and ") || "nothing") + (plantedNf ? " and the Wildcard-now path" : "") + " · " + shape + " · «" + got.join("» «").slice(0, 400) + "»" };
+  };
+  const dayBoth = plantBoth(MCP.PLAN, MCP.PRE, MCP.MC, true);
+  if (dayBoth.built) assert("E-239-B-with-the-Free-Hit-and-the-Bench-Boost-in-hand-(planted-plan)-the-copy-names-them-and-reads-as-before", dayBoth.pass, dayBoth.detail);
+  else assert("E-239-B-the-planted-plan-with-both-chips-in-hand-can-be-built", false, dayBoth.detail);
+  // the same state on every shorter plan this plan still has in front of its wildcard week (planted)
+  const wcAt = MCP.PLAN.plan.weeks.map(function (w) { return w.chip; }).indexOf("wildcard");
+  const cutBase = function (k) {
+    const PL = JSON.parse(JSON.stringify(MCP.PLAN));
+    [PL.plan].concat(PL.timing && typeof PL.timing === "object" ? [PL.timing.now, PL.timing.latest, PL.timing.nowFh] : []).forEach(function (p) { if (p && Array.isArray(p.weeks)) p.weeks.splice(0, k); });
+    return { PLAN: PL, MC: Object.assign({}, MCP.MC, { gw: Object.assign({}, MCP.MC.gw, { next: PL.plan.weeks[0].gw }) }) };
+  };
+  if (wcAt >= 1) {
+    const LB = [];
+    for (let k = 1; k <= wcAt; k++) { const b = cutBase(k); LB.push({ n: b.PLAN.plan.weeks.length, from: b.PLAN.plan.weeks[0].gw, own: plantBoth(b.PLAN, MCP.PRE, b.MC, true), asWas: plantBoth(b.PLAN, MCP.PRE, b.MC, false) }); }
+    const said = function (x, r) { return "from GW" + x.from + " (" + x.n + (x.n === 1 ? " week" : " weeks") + "): " + (r.built ? (r.pass ? "built, reads as before" : "built, READS OTHERWISE · " + r.detail.slice(0, 200)) : "not built · " + r.detail); };
+    const lbBad = LB.filter(function (x) { return !(x.own.built && x.own.pass && x.own.short === Math.max(0, 4 - x.n)); });
+    assert("E-239-B-the-planted-state-builds-and-its-copy-reads-as-before-on-the-plan-with-each-week-before-its-wildcard-week-cut-away-(planted)", lbBad.length === 0,
+      (lbBad.length ? lbBad.length + " of " + LB.length + " · " : "") + (lbBad.length ? lbBad : LB).map(function (x) { return said(x, x.own); }).join(" | "));
+    const shortB = LB.filter(function (x) { return x.n < 4; });
+    assert("E-239-B-mutation-built-from-the-day's-weeks-alone-the-state-cannot-be-built-on-a-plan-of-fewer-than-four-weeks", shortB.length > 0 && shortB.every(function (x) { return !x.asWas.built; }),
+      shortB.length ? shortB.map(function (x) { return said(x, x.asWas); }).join(" | ") : "no plan of fewer than four weeks could be cut from this one (" + MCP.PLAN.plan.weeks.length + " weeks, its wildcard in week " + (wcAt + 1) + ")");
+  } else console.log("SKIP E-239-B-the-planted-state-on-the-plan-with-each-week-before-its-wildcard-week-cut-away — the plan's wildcard week is its first, or the plan plays no wildcard (index " + wcAt + "): there is no week before it to cut; the day's own plan is then the shortest shape and is held above");
+  /* (17 Dec 2026, the fourth review) This group stood inside the planted-plan branch above and ran only where that plan
+     could be built. It needs a plan and a season block and nothing else, and stands by itself. */
+    /* E-251, restated 16 Dec 2026 (E-252, E-193, E-242, and the third review). This check planted PRE.season.same on the
+       block's own plan, so it held only while that plan happened to be the Wildcard 1 GW19 path, and it took the season
+       stage's merge for "the same plan". The rule is read from the two paths: the plan of record is the latest path when
+       the chips fall in the same weeks on the same fifteens, whatever the Free Hit's state, whatever `same` says, and
+       whatever the app rewrote in a week's eleven, bench or armbands (a taken tie-break, the armband rule: the page's plan
+       is that rewritten copy, Part M reads the file). Every state is planted: the plan file given the latest path's own
+       weeks; that file with a player changed in the first fifteen, or with the Free Hit played in the first week where
+       both paths are said to hold it; and, for each, the app's copy as the file stands and with its first week's lineup
+       rewritten. The view reads the app's copy and the pipeline's reading (chip_copy.samePath, which Part M uses) reads
+       the file: the two are held to one answer in every state. */
+    {
+      const S0 = MCP.PRE && MCP.PRE.season, base0 = MCB.PLAN && MCB.PLAN.plan && Array.isArray(MCB.PLAN.plan.weeks) && MCB.PLAN.plan.weeks.length ? MCB.PLAN : null;
+      const hasL = !!(base0 && base0.timing && base0.timing.latest && Array.isArray(base0.timing.latest.weeks) && base0.timing.latest.weeks.length);
+      if (base0 && S0 && typeof S0 === "object" && S0.paths && S0.delta && base0.plan.weeks.length >= 3) {
+        const cl = function (x) { return JSON.parse(JSON.stringify(x)); };
+        // the latest path's weeks (the plan's own where this block's file carries no latest path), any Free Hit taken out of them: both are planted
+        const TLw = cl(hasL ? base0.timing.latest.weeks : base0.plan.weeks).map(function (w) { if (w.chip === "freehit") w.chip = null; return w; });
+        const lastI = TLw.length - 1, laterI = TLw.findIndex(function (w, i) { return i >= 1 && i < lastI && !w.chip; });
+        const outsideOf = function (i) { const all = {}; TLw.forEach(function (w) { (w.squad || []).forEach(function (id) { all[id] = 1; }); });
+          const other = Object.keys(all).map(Number).filter(function (id) { return TLw[i].squad.indexOf(id) < 0; }); return other.length ? other[0] : Math.max.apply(null, TLw[i].squad) + 1; };
+        const swapIn = function (w, i) { const gone = w.squad[w.squad.length - 1], inn = outsideOf(i), sw = function (l) { return Array.isArray(l) ? l.map(function (id) { return id === gone ? inn : id; }) : l; }; w.squad = sw(w.squad); w.xi = sw(w.xi); w.bench = sw(w.bench); };
+        // what a taken tie-break and the armband rule do to a week in the app's copy: the same fifteen, another eleven, another bench order, the armbands exchanged
+        const rewrite = function (w) {
+          const c = w.cap, v = w.vice; w.cap = v; w.vice = c;
+          if (Array.isArray(w.xi) && Array.isArray(w.bench) && w.bench.length > 1) { const o = w.xi.filter(function (id) { return id !== c && id !== v; })[0], i = w.bench[w.bench.length - 1];
+            w.xi = w.xi.map(function (id) { return id === o ? i : id; }); w.bench = w.bench.slice(0, -1).reverse().concat([o]); }
+        };
+        // the rule this one replaces (the third review): the lineup read as part of the path
+        const oldLineup = function (a, b) { const srt = function (x) { return Array.isArray(x) ? x.slice().sort().join(",") : "?"; }, seq = function (x) { return Array.isArray(x) ? x.join(",") : "?"; };
+          return a.length === b.length && a.every(function (w, i) { const x = b[i]; return w.gw === x.gw && (w.chip || null) === (x.chip || null) && w.cap === x.cap && w.vice === x.vice && srt(w.squad) === srt(x.squad) && srt(w.xi) === srt(x.xi) && seq(w.bench) === seq(x.bench); }); };
+        const mk = function (a) {
+          const FILE = cl(base0), PX = cl(MCP.PRE);
+          FILE.timing = FILE.timing && typeof FILE.timing === "object" ? FILE.timing : {}; FILE.timing.latest = Object.assign({}, FILE.timing.latest, { weeks: cl(TLw) });
+          FILE.plan.weeks = cl(TLw);
+          if (a.diff === "squad") swapIn(FILE.plan.weeks[0], 0);
+          if (a.diff === "squad-last") swapIn(FILE.plan.weeks[lastI], lastI);
+          if (a.diff === "chip") FILE.plan.weeks[0].chip = "freehit";
+          if (a.diff === "chip-later") FILE.plan.weeks[laterI].chip = a.held ? "freehit" : "bboost";
+          if (a.diff === "short") FILE.plan.weeks.pop();
+          if (a.diff === "gw") FILE.plan.weeks.forEach(function (w) { w.gw += 1; });
+          const APP = cl(FILE); if (a.rewritten) rewrite(APP.plan.weeks[0]);
+          PX.season.fhHeld = a.held; PX.season.same = a.merged;
+          const v = F("seasonView")({ MC: MCP.MC, PLAN: APP, PRE: PX, E: MCP.E });
+          return { v: v, txt: [v.line, v.rows.map(function (r) { return r.label; }).join(" | ")], latest: v.rows.filter(function (r) { return r.k === "latest"; }).length,
+            plan: v.rows.filter(function (r) { return r.k === "plan"; }).length, pipe: CC.samePath(FILE.plan.weeks, FILE.timing.latest.weeks),
+            lineup: oldLineup(APP.plan.weeks, APP.timing.latest.weeks), merged: a.merged.latest === "plan", fw: FILE.plan.weeks, lw: FILE.timing.latest.weeks };
+        };
+        const rule = function (s, same, held) {
+          if (!s.v.ok) return ["the view is not usable"];
+          const out = [], isL = s.v.line.indexOf("Your plan is Wildcard 1 in GW19: ") >= 0, more = / more, /.test(s.v.line);
+          if (s.v.planIsLatest !== same) out.push("the page reads the plan as " + (s.v.planIsLatest ? "the latest path" : "another path"));
+          if (s.pipe !== same) out.push("Part M's reading is " + s.pipe);
+          if (s.plan !== 1) out.push(s.plan + " plan rows");
+          if (s.latest !== (same ? 0 : 1)) out.push(s.latest + " latest rows");
+          if (same ? !isL || more : isL || !more) out.push("the line's last sentence is the other state's");
+          if (held ? s.v.line.indexOf(", both holding the Free Hit: ") < 0 : named(s.txt, ["freehit"]).length > 0) out.push(held ? "the line does not say both paths hold the Free Hit" : "the copy names a played Free Hit");
+          return out;
+        };
+        /* one path or two; the Free Hit in hand or played; what the season stage merged; the app's first week rewritten or not. Two paths differ
+           by a fifteen in the first week or in the last, by a chip in the first week (the Free Hit, where it is in hand) or in a later one, by
+           the plan being a week short, or by its gameweeks (the fourth review: every difference was in the first week, so a rule that read
+           only that week, or dropped the last, the gameweek or the length, passed) */
+        const KINDS = function (held) { return (held ? ["squad", "chip"] : ["squad"]).concat(["squad-last", "chip-later", "short", "gw"]); };
+        const ST = [];
+        [true, false].forEach(function (same) { [true, false].forEach(function (held) { [{ latest: "plan" }, {}].forEach(function (merged) { [false, true].forEach(function (rewritten) {
+          (same ? [null] : KINDS(held)).forEach(function (diff) { ST.push({ same: same, held: held, merged: merged, rewritten: rewritten, diff: diff }); }); }); }); }); });
+        const tagOf = function (a) { return (a.same ? "one path" : "two paths (" + a.diff + ")") + ", Free Hit " + (a.held ? "in hand" : "played") + ", merged " + JSON.stringify(a.merged) + (a.rewritten ? ", lineup rewritten" : ""); };
+        const made = ST.map(function (a) { return { a: a, s: mk(a) }; }), badS = [];
+        made.forEach(function (m) { const b = rule(m.s, m.a.same, m.a.held); if (b.length) badS.push(tagOf(m.a) + ": " + b.join(", ")); });
+        const playedSame = made.filter(function (m) { return m.a.same && !m.a.held; });
+        assert("E-251-with-the-Free-Hit-played-(planted)-no-season-copy-names-it-the-plan-is-Wildcard-1-in-GW19-once-and-is-not-set-against-itself",
+          playedSame.length === 4 && playedSame.every(function (m) { return rule(m.s, true, false).length === 0; }), playedSame[0].s.v.line + " · " + playedSame[0].s.txt[1]);
+        assert("E-252-the-plan-is-the-latest-path-when-its-chips-and-fifteens-are-that-path's-in-every-Free-Hit-state-whatever-the-season-stage-merged-and-whatever-the-app-rewrote-in-a-lineup-(planted)",
+          badS.length === 0 && made.length === 52 && laterI >= 1, (badS.length ? badS.slice(0, 3).join(" | ") + " · " : "") + made.length + " planted states" + (hasL ? "" : " (the latest path planted from the plan's own weeks)"));
+        const split = made.filter(function (m) { return m.s.v.planIsLatest !== m.s.pipe; });
+        assert("E-252-the-page-on-its-rewritten-copy-and-Part-M-on-the-file-give-one-answer-on-the-plan-of-record-in-every-planted-state", split.length === 0,
+          split.length ? tagOf(split[0].a) + ": the page " + split[0].s.v.planIsLatest + ", Part M " + split[0].s.pipe : made.filter(function (m) { return m.a.rewritten; }).length + " of " + made.length + " states carry a rewritten lineup");
+        const twoHeld = made.filter(function (m) { return !m.a.same && m.a.held && m.a.diff === "squad" && !m.a.rewritten && m.a.merged.latest !== "plan"; })[0];
+        assert("E-251-mutation-the-held-wording-and-the-plan-set-against-itself-are-each-caught-by-the-same-rule",
+          !!twoHeld && rule(twoHeld.s, true, false).length >= 3 && named(twoHeld.s.txt, ["freehit"]).length >= 2 && twoHeld.s.latest === 1 && / more, /.test(twoHeld.s.v.line), twoHeld ? twoHeld.s.v.line.slice(0, 160) : "no such state");
+        // the two rules this one replaces are each wrong on planted states, and every state read as its opposite is caught
+        const oldMerge = made.filter(function (m) { return m.s.merged !== m.s.v.planIsLatest; }).length;                       // the season stage's merge taken for "the same plan"
+        const oldWeeks = made.filter(function (m) { return m.a.same && m.a.rewritten && m.s.lineup === false; }).length;      // the lineup read as part of the path: one plan called two
+        assert("E-252-mutation-the-merge-taken-for-the-same-plan-and-the-lineup-read-as-part-of-the-path-are-each-wrong-on-planted-states-and-every-state-read-as-its-opposite-is-caught",
+          oldMerge === 26 && oldWeeks === 4 && made.every(function (m) { return rule(m.s, !m.a.same, m.a.held).length > 0 && rule(m.s, m.a.same, !m.a.held).length > 0; }),
+          oldMerge + " of " + made.length + " states where the merge and the paths disagree · " + oldWeeks + " one-path states the lineup rule called two");
+        // four narrower readings of "one path", each on the pipeline's own function: every one is wrong on planted states, the full reading on none
+        const NARROW = [["the first week only", function (x, y) { return CC.samePath(x.slice(0, 1), y.slice(0, 1)); }],
+          ["the last week left out", function (x, y) { return CC.samePath(x.slice(0, lastI), y.slice(0, lastI)); }],
+          ["the gameweek not read", function (x, y) { const ix = function (l) { return l.map(function (w, i) { return Object.assign({}, w, { gw: i }); }); }; return CC.samePath(ix(x), ix(y)); }],
+          ["the number of weeks not read", function (x, y) { const n = Math.min(x.length, y.length); return CC.samePath(x.slice(0, n), y.slice(0, n)); }]];
+        const narrow = NARROW.map(function (N) { return { k: N[0], wrong: made.filter(function (m) { return N[1](m.s.fw, m.s.lw) !== m.a.same; }).length }; });
+        const fullWrong = made.filter(function (m) { return CC.samePath(m.s.fw, m.s.lw) !== m.a.same; }).length;
+        assert("E-252-mutation-a-reading-of-one-path-that-takes-the-first-week-only-or-drops-the-last-week-the-gameweek-or-the-number-of-weeks-is-wrong-on-planted-states",
+          fullWrong === 0 && narrow.every(function (n) { return n.wrong > 0; }), narrow.map(function (n) { return n.k + ": wrong on " + n.wrong; }).join(" · ") + " · the full reading: wrong on " + fullWrong);
+        // the suite's own second-view fixture takes tie-breaks on the plan's first week: the page on that copy against Part M on the file (the third review's case)
+        if (MCP_SOLIO && MCP_SOLIO.PLAN && MCP_SOLIO.PLAN.plan && Array.isArray(MCP_SOLIO.PLAN.plan.weeks) && hasL) {
+          const vS = F("seasonView")(MCP_SOLIO), fileSame = CC.samePath(MCB.PLAN.plan.weeks, MCB.PLAN.timing.latest.weeks), movedS = !oldLineup([MCP_SOLIO.PLAN.plan.weeks[0]], [MCB.PLAN.plan.weeks[0]]);
+          assert("E-252-on-the-second-view-fixture-with-its-tie-breaks-taken-the-page-reads-the-plan-of-record-as-Part-M-reads-the-file",
+            vS.planIsLatest === fileSame && (!vS.ok || vS.rows.filter(function (r) { return r.k === "latest"; }).length === (fileSame ? 0 : 1)),
+            "the page " + vS.planIsLatest + ", Part M " + fileSame + " · the fixture's first week is " + (movedS ? "rewritten" : "as the file has it") + " · " + (vS.ok ? vS.rows.length + " rows" : "no season table on this fixture"));
+        } else console.log("SKIP E-252-on-the-second-view-fixture-with-its-tie-breaks-taken — " + (hasL ? "the second-view fixture could not be built on this block" : "this block's plan file carries no latest-wildcard path"));
+      } else console.log("SKIP E-251-with-the-Free-Hit-played-(planted) — this block carries no season block, or a plan of fewer than three weeks, to plant the states on");
+    }
 })();
 
 /* E-239 (D, 11 Dec 2026): the Rivals December lead says what is counted. pipeline/december.cjs adds the month's played weeks to every
@@ -6816,13 +7118,22 @@ console.log("--- E-229 · calibrated chances lead; drawn figures are named ---")
     dp.mc = mc; dp.ui = { mode: "full", tab: "draft", open: { "df-solio": true }, reveals: {} };
     const r = tryRender("TabDraft", dp); return { ok: r.ok, t: r.ok ? visibleText(r.html.replace(/&#x27;/g, "'")) : "" }; };
   const rD = tabText(MCP), tD = rD.t, mcP = forGw(MCP), vP = F("solioView")(mcP, "draft"), rP = tabText(mcP);
-  const onBlock = drawn(v0) ? tD.indexOf(v0.xiHead) >= 0 : tD.indexOf(v0.xiHead) < 0 && !!v0.why && tD.indexOf(v0.why) >= 0;
+  // a drawn table carries its heading exactly once (the third review: "at least once" passed a heading printed twice)
+  const tabRule = function (v, t) { return drawn(v) ? t.split(v.xiHead).length === 2 : t.indexOf(v.xiHead) < 0 && !!v.why && t.indexOf(v.why) >= 0; };
+  const onBlock = tabRule(v0, tD);
   assert("E-239-G-the-Draft-second-view-heading-says-hypothetical-for-the-roster-the-claims-would-leave-and-your-eleven-only-for-a-real-one",
     gRule(v0.xiHead, !!L.hypothetical) && gRule(vO.xiHead, !L.hypothetical) && rD.ok && onBlock, (L.hypothetical ? "hypothetical" : "real") + " on this block (" + (drawn(v0) ? "table drawn" : "no table: the copy is for another gameweek") + "): «" + v0.xiHead + "» · other: «" + vO.xiHead + "»");
   assert("E-239-G-a-copy-for-the-coming-gameweek-(planted)-draws-the-table-and-the-tab-prints-its-heading",
     drawn(vP) && gRule(vP.xiHead, !!L.hypothetical) && rP.ok && rP.t.indexOf(vP.xiHead) >= 0, vP.xi.length + " rows · «" + vP.xiHead + "»");
-  assert("E-239-G-mutation-a-tab-that-prints-the-heading-with-no-table-or-a-table-with-no-heading-is-caught",
-    !(drawn(v0) ? (tD.replace(v0.xiHead, "")).indexOf(v0.xiHead) >= 0 : (tD + " " + v0.xiHead).indexOf(v0.xiHead) < 0) && rP.t.replace(vP.xiHead, "").indexOf(vP.xiHead) < 0, "");
+  /* Restated 16 Dec 2026 (E-252, E-237): the mutation appended the heading and then looked for it, which is always found, so
+     it could not fail. Each mutated tab now goes through the rule the check itself holds: on the block, the heading taken
+     out of a drawn table, or put on a tab that rightly draws none, or the reason taken out; on the planted copy, the
+     heading taken out; and the planted tab read against a view with no rows. */
+  { const without = function (t, s) { return t.split(s).join(" "); };
+    const mBlock = drawn(v0) ? !tabRule(v0, without(tD, v0.xiHead)) && !tabRule(v0, tD + " " + v0.xiHead) : !tabRule(v0, tD + " " + v0.xiHead) && !tabRule(v0, without(tD, v0.why));
+    const mPlant = tabRule(vP, rP.t) && !tabRule(vP, without(rP.t, vP.xiHead)) && !tabRule(vP, rP.t + " " + vP.xiHead) && !tabRule(Object.assign({}, vP, { xi: [], why: "the copy is for another gameweek" }), rP.t);
+    assert("E-239-G-mutation-a-tab-that-prints-the-heading-with-no-table-or-a-table-with-no-heading-is-caught", mBlock && mPlant,
+      "on the block (" + (drawn(v0) ? "table drawn" : "no table") + ") " + mBlock + " · on the planted copy " + mPlant); }
   const n = (/^GW(\d+)/.exec(v0.xiHead) || [])[1];
   assert("E-239-G-mutation-the-old-heading-on-a-hypothetical-lineup-is-caught", !gRule("GW" + n + ": your eleven and bench beside Solio Analytics", true), "");
 })();

@@ -247,12 +247,15 @@ if (PRE && PRE.hash === PLAN.hash && PRE.season && PRE.season.delta && PRE.seaso
   // never); the plan against latest is the free hit's own worth; "level after GW19" is read against each path's proof
   const Z = PRE.season, d = Z.delta, P4 = Z.paths, g = Z.from - 1;
   const tolOf = (a, b) => (Number(P4[a] && P4[a].tol) || 0) + (Number(P4[b] && P4[b].tol) || 0);
+  // E-252: what the other first-set chips are doing is read from the chip record, and "the plan is the latest path" as the app reads it
+  const otherHeld = ["bboost", "3xc"].filter((n) => CC.chipInHand(MC, g, n));   // says nothing about a chip still in hand: only its absence is claimed
+  const planIsLatest = CC.samePath(PLAN.plan && PLAN.plan.weeks, PLAN.timing && PLAN.timing.latest && PLAN.timing.latest.weeks);
   const after = (k, a, b) => Math.abs(d[k].rest) <= tolOf(a, b) ? "level after GW" + g + " within the solves' proofs (" + sgn(d[k].rest) + ")" : sgn(d[k].rest) + " after GW" + g + ", outside the solves' proofs";
   seasonL = "**Full season, the first wildcard** (a model to GW" + Z.to + "; GW" + Z.from + "–" + Z.to + " solved in windows from where each path leaves the squad after GW" + g + "). " +
-    (d.wc_timing ? (Z.fhHeld !== false ? "Like for like, every path holding the free hit: " : "Every path from the same squad, with no other first-set chip left: ") + "Wildcard 1 in GW19 scores " + f1(P4.latest.season) + "; in GW" + ((/GW(\d+)/.exec(P4.solver.label) || [])[1] || "?") + ", as the solver would, " + f1(P4.solver.season) +
+    (d.wc_timing ? (Z.fhHeld !== false ? "Like for like, every path holding the free hit: " : "Every path from the same squad" + (otherHeld.length ? "" : ", with no other first-set chip left") + ": ") + "Wildcard 1 in GW19 scores " + f1(P4.latest.season) + "; in GW" + ((/GW(\d+)/.exec(P4.solver.label) || [])[1] || "?") + ", as the solver would, " + f1(P4.solver.season) +
       " (" + sgn(d.wc_timing.season) + " for GW19: " + sgn(d.wc_timing.window) + " to GW" + g + ", " + after("wc_timing", "latest", "solver") + "); never, " + f1(P4.never.season) + " (" + sgn(d.wc_vs_none.season) + " for GW19). " +
       // E-251: where the plan of record IS Wildcard 1 in GW19 (one solve for both), it is not set against itself
-      (Z.same && Z.same.latest === "plan" ? "Your plan is Wildcard 1 in GW19: " + f1(P4.plan.season) + " (" + sgn(d.plan_vs_solver.season) + " on the solver's best)."
+      (planIsLatest ? "Your plan is Wildcard 1 in GW19: " + f1(P4.plan.season) + " (" + sgn(d.plan_vs_solver.season) + " on the solver's best)."
         : CC.planSeasonLead(pl.weeks) + ": " + f1(P4.plan.season) + " (" + sgn(d.freehit.season) + " on Wildcard 1 GW19 alone, " + sgn(d.plan_vs_solver.season) + " on the solver's best).")
       : "Your plan " + f1(P4.plan.season) + "; the solver's own best " + f1(P4.solver.season) + " (" + sgn(d.plan_vs_solver.season) + " for yours); no first wildcard " + f1(P4.never.season) + " (" + sgn(d.plan_vs_never.season) + " for yours).") +
     (Z.proven ? "" : " Not every window is proven to 1%.");

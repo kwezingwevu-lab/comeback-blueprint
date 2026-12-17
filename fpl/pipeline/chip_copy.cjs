@@ -38,4 +38,15 @@ function chipInHand(DATA, cEnd, name) {
   const used = DATA && DATA.classic && Array.isArray(DATA.classic.chipsUsed) ? DATA.classic.chipsUsed : [];
   return !used.some((c) => c && c.name === name && Number(c.gw) <= Number(cEnd));
 }
-module.exports = { pathChips, planSeasonLead, nowFhHorizons, chipInHand };
+/* E-252 (16 Dec 2026): are two lists of planned weeks one path: the same chips in the same weeks with the same fifteens?
+   Part M says "Your plan is Wildcard 1 in GW19" only when the plan of record and the latest-wildcard path are. A week's
+   eleven, bench and armbands are left out on purpose: the app rewrites them in its own copy of the plan (a taken tie-break,
+   the armband rule), and the page and Part M must give one answer. The same reading as src/ui.jsx seasonView;
+   qa/components.cjs holds this one, on the plan file, equal to the view's, on the app's rewritten copy. */
+function samePath(a, b) {
+  const isO = (v) => !!v && typeof v === "object" && !Array.isArray(v), nn = (x) => (x == null ? null : x);
+  const srt = (x) => (Array.isArray(x) ? x.slice().sort().join(",") : "?");
+  return Array.isArray(a) && Array.isArray(b) && a.length > 0 && a.length === b.length && a.every((w, i) => { const x = b[i];
+    return isO(w) && isO(x) && w.gw === x.gw && nn(w.chip) === nn(x.chip) && Array.isArray(w.squad) && Array.isArray(x.squad) && srt(w.squad) === srt(x.squad); });
+}
+module.exports = { pathChips, planSeasonLead, nowFhHorizons, chipInHand, samePath };

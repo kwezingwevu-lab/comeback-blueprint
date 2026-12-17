@@ -1,4 +1,4 @@
-weekly.cjs · v110 GW16 · plan 1710504aa0df2e37 · transfers (wildcard GW19) · 1 transfer(s), 0 hit(s), FT 1→1, bank 1 · captain Haaland, vice Tavernier · second view not used (other-gw) · chips WC GW19 · locks Rogers, Tavernier, Verbruggen, De Cuyper, Haaland · cost £97.7m of £98.7m · fallback Mbeumo→Ødegaard (captain Haaland, from the optimiser) · Draft 9 claims (week-first), GW16 expected 48.15 (as is 44.70, every first choice 48.45), mean 225.6 p10 224.7 p90 226.2, stress 224.7, all first 225.9, now 223.4
+weekly.cjs · v110 GW16 · plan 4cd8100e52beee57 · transfers (wildcard GW19) · 1 transfer(s), 0 hit(s), FT 1→1, bank 0.9 · captain Haaland, vice Tavernier · second view not used (other-gw) · chips WC GW19 · locks Rogers, Tavernier, Verbruggen, De Cuyper, Haaland · cost £97.8m of £98.7m · fallback Mbeumo→Ødegaard (captain Haaland, from the optimiser) · Draft 9 claims (week-first), GW16 expected 48.16 (as is 44.71, every first choice 48.47), mean 225.6 p10 224.8 p90 226.2, stress 224.8, all first 225.9, now 223.5
   1. Elvedi for Murillo (DEF), first choice: +2.0 Draft expected points in GW16, +0.3 to GW20, stress test: taken first
   2. Anderson for Tonali (MID), first choice: +1.4 Draft expected points in GW16, +2.0 to GW20, stress test: lands
   3. Konsa for Murillo (DEF), backup for Elvedi: +1.5 Draft expected points in GW16, +1.0 to GW20, stress test: taken first
@@ -8,4 +8,4 @@ weekly.cjs · v110 GW16 · plan 1710504aa0df2e37 · transfers (wildcard GW19) ·
   7. Ayari for Cunha (MID), first choice: +0.3 Draft expected points in GW16, +0.1 to GW20, stress test: lands
   8. Rúben for Murillo (DEF), backup for Elvedi: +1.4 Draft expected points in GW16, -2.7 to GW20 (costs later: kept for GW16 points first), stress test: not reached
   9. Enzo for Tonali (MID), backup for Anderson: +1.0 Draft expected points in GW16, +1.1 to GW20, stress test: not reached
-wrote data/weekly.js (10173 chars)
+wrote data/weekly.js (10174 chars)

@@ -1,5 +1,5 @@
 ledger: 809 forecasts logged since 2026-11-30 in 73 series; 127 settled, 22 scored (one per event in each series and horizon), 2 void (a claim not lodged as published), 105 not scored as a repeat or a roster not fielded; 680 waiting, the first at GW16. No series rests on 8 resolved gameweeks yet, so every one is too few to say. Classic and Draft are never pooled.
-ledger: 75 new row(s) from data/pre.json (hash 1710504aa0df2e37), 884 in all, written
+ledger: 75 new row(s) from data/pre.json (hash 4cd8100e52beee57), 884 in all, written
   not logged: c-wc-never-season (settles at GW38 on a path never played)
   not logged: c-wc-now-season (settles at GW38 on a path never played)
   not logged: forecast Overall rank / Floor: your record (a scenario, not the forecast)

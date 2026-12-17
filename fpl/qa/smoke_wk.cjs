@@ -623,15 +623,66 @@ async function main() {
 
   // ---- 19 · C4: the timing series is internally consistent
   {
+    /* Restated 16 Dec 2026 (E-252, E-193; E-237's class). The check read the horizons in their listed order ("5 GWs", "to GW19",
+       "to GW38") and required the weeks and the sums to rise down the list. That holds only while GW19 is five or more weeks
+       away: from GW16 the GW19 window is the shortest, and from GW35 the season's end is nearer than five weeks. The rules as
+       they hold in every gameweek: each horizon's weeks are what its label says, both ends counted (E-042); a longer horizon
+       never sums to less than a shorter one; no horizon sums to more than its weeks at the weekly gap (the old five-week cap,
+       for every row); and the GW19 row is the break-even the grid is built on. Run on the block and, on the engine with the
+       next gameweek moved, in the states the season has not reached. */
+    /* The third review: a sum that was not a number (NaN, text, missing) compared false both ways and passed every clause, a label
+       listed twice in place of another passed, and the "short past long" mutation was caught by the cap, not by the clause it was
+       written for. Every row's weeks and sum must now be numbers, each of the three labels is listed exactly once, the engine is
+       moved to every gameweek of the season, and each mutation is made on a series built to be clean with room on every side, so
+       that it is caught by its own clause. */
+    const timingRule = function (t, nextGw) {
+      const h = Array.isArray(t.horizons) ? t.horizons : [], out = [];
+      const want = { "5 GWs": 5, "to GW19 (set 1 expiry)": Math.max(0, 19 - nextGw + 1), "to GW38": Math.max(0, 38 - nextGw + 1) };
+      if (h.length !== 3) out.push(h.length + " horizons, not three");
+      Object.keys(want).forEach((k) => { const n = h.filter((x) => x && x.label === k).length; if (n !== 1) out.push("«" + k + "» is listed " + n + " times, not once"); });
+      if (!Number.isFinite(t.weeklyGap) || t.weeklyGap < 0) out.push("the weekly gap is not a number at or above zero");
+      const good = h.filter((x) => x && Number.isInteger(x.weeks) && Number.isFinite(x.sumDeficit));
+      h.forEach((x) => { if (good.indexOf(x) < 0) out.push((x && x.label) + " carries weeks or a sum that is not a number"); });
+      good.forEach((x) => {
+        if (!(x.label in want)) out.push("an unknown horizon «" + x.label + "»");
+        else if (x.weeks !== want[x.label]) out.push(x.label + " counts " + x.weeks + " weeks, not " + want[x.label]);
+        if (x.sumDeficit > x.weeks * t.weeklyGap + 1e-9) out.push(x.label + " sums to more than " + x.weeks + " weeks at the weekly gap");
+        if (x.sumDeficit < -1e-9) out.push(x.label + " sums below zero");
+      });
+      good.forEach((a) => good.forEach((b) => { if (a !== b && a.weeks <= b.weeks && a.sumDeficit > b.sumDeficit + 1e-9) out.push(a.label + " (" + a.weeks + " weeks) sums to more than " + b.label + " (" + b.weeks + ")"); }));
+      const g19 = good.filter((x) => /GW19/.test(x.label))[0];
+      if (!g19 || !t.breakeven || !Number.isFinite(t.breakeven.byGw19) || Math.abs(g19.sumDeficit - t.breakeven.byGw19) > 1e-9) out.push("the GW19 row is not the break-even");
+      return out;
+    };
+    const bad = timingRule(timing, ctx.nextEvent);
     const h = timing.horizons;
-    const weeksUp = h.every((x, i) => i === 0 || x.weeks >= h[i - 1].weeks);
-    const sumUp = h.every((x, i) => i === 0 || x.sumDeficit >= h[i - 1].sumDeficit - 1e-9);
-    const cap5 = h[0].sumDeficit <= 5 * timing.weeklyGap + 1e-9;
-    const gw19 = h.filter((x) => /GW19/.test(x.label))[0];
-    const breakevenOk = gw19 && Math.abs(gw19.sumDeficit - timing.breakeven.byGw19) < 1e-9;
-    assert("timing-horizons-reconcile",
-      timing.weeklyGap >= 0 && weeksUp && sumUp && cap5 && breakevenOk,
-      "weekly gap " + fx1(timing.weeklyGap) + " over " + timing.swapsNeeded + " swaps; " + h.map((x) => x.label + " " + fx1(x.sumDeficit)).join(" · ") + "; breakeven by GW19 " + fx1(timing.breakeven.byGw19));
+    assert("timing-horizons-reconcile", bad.length === 0,
+      (bad.length ? bad.join("; ") + " · " : "") + "next GW" + ctx.nextEvent + "; weekly gap " + fx1(timing.weeklyGap) + " over " + timing.swapsNeeded + " swaps; " + h.map((x) => x.label + " (" + x.weeks + ") " + fx1(x.sumDeficit)).join(" · ") + "; breakeven by GW19 " + fx1(timing.breakeven.byGw19));
+    // the same engine with the next gameweek moved to every gameweek of the season: before GW15 (five or more weeks from GW19), the weeks up to it, past it, and the run-in
+    const moved = Array.from({ length: 38 }, (_, i) => i + 1).map((g) => { let t2 = null, err = ""; try { t2 = E.wildcardTiming(Object.assign({}, ctx, { nextEvent: g })); } catch (e) { err = String(e && e.message || e); }
+      return { g: g, bad: t2 ? timingRule(t2, g) : ["threw: " + err], n: t2 ? (t2.horizons || []).length : 0 }; });
+    const movedBad = moved.filter((m) => m.n !== 3 || m.bad.length > 0);
+    assert("timing-horizons-reconcile-in-every-gameweek-(planted)", movedBad.length === 0,
+      movedBad.length ? movedBad.length + " of 38: " + movedBad.slice(0, 4).map((m) => "GW" + m.g + " " + m.bad[0]).join(" · ") : "the next gameweek planted at each of GW1 to GW38: " + moved.length + " clean");
+    // mutations, each on a copy built to be clean: a weekly gap of 2 and every row summing to its own weeks
+    const clean = () => { const c = JSON.parse(JSON.stringify(timing)); c.weeklyGap = 2; c.horizons.forEach((x) => { x.sumDeficit = x.weeks; if (/GW19/.test(x.label)) c.breakeven.byGw19 = x.sumDeficit; }); return c; };
+    const byW = (c) => c.horizons.slice().sort((a, b) => a.weeks - b.weeks);
+    const MUT = [
+      ["GW19 left out of its window (E-042)", (c) => { c.horizons.forEach((x) => { if (/GW19/.test(x.label)) x.weeks -= 1; }); }, / counts -?\d+ weeks, not /],
+      ["the longest horizon summing below a shorter one", (c) => { const s = byW(c); s[s.length - 1].sumDeficit = s[s.length - 2].sumDeficit - 0.5; }, / weeks\) sums to more than /],
+      ["a row past its cap", (c) => { const s = byW(c); s[s.length - 1].sumDeficit = s[s.length - 1].weeks * c.weeklyGap + 1; }, / weeks at the weekly gap$/],
+      ["a sum that is not a number", (c) => { byW(c)[2].sumDeficit = NaN; }, /not a number/],
+      ["a sum that is text", (c) => { const x = byW(c)[2]; x.sumDeficit = String(x.sumDeficit); }, /not a number/],
+      ["a missing sum", (c) => { delete byW(c)[2].sumDeficit; }, /not a number/],
+      ["one horizon listed twice in place of another", (c) => { c.horizons[0] = JSON.parse(JSON.stringify(c.horizons[2])); }, /is listed \d+ times, not once/]
+    ];
+    const cleanBad = timingRule(clean(), ctx.nextEvent);
+    const mres = MUT.map((m) => { const c = clean(); m[1](c); const r = timingRule(c, ctx.nextEvent); const hit = r.filter((s) => m[2].test(s)); return { k: m[0], r: r, own: hit.length > 0, hit: hit[0] || "", only: r.length > 0 && hit.length === r.length }; });
+    const old = (t) => t.horizons.every((x, i) => i === 0 || x.weeks >= t.horizons[i - 1].weeks);   // the rule as it stood
+    assert("timing-horizons-mutations-are-caught-each-by-its-own-clause-and-the-old-listed-order-rule-is-shown-to-be-a-rule-about-the-calendar",
+      cleanBad.length === 0 && mres.every((m) => m.own) && mres[1].only &&
+        old(E.wildcardTiming(Object.assign({}, ctx, { nextEvent: 12 }))) && !old(E.wildcardTiming(Object.assign({}, ctx, { nextEvent: 17 }))),
+      (cleanBad.length ? "the clean series is not clean: " + cleanBad[0] + " · " : "") + mres.map((m) => m.k + ": " + (m.own ? m.hit : "MISSED" + (m.r.length ? " (" + m.r[0] + ")" : ""))).join(" · "));
   }
 
   // ---- 20 · and the sensitivity grid is the same series, shifted by the later window
