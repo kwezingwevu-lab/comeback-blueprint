@@ -1,8 +1,8 @@
-data/pre.json · hash 4cd8100e52beee57 · written · 36341 ms · Draft claims 9 (week-first, held 0) · Draft trades 0 both-gain / 19 ask · Classic transfers 1 · Classic sim GW16 · Draft h2h GW16 · Draft moves 3 · changes 9 · Solio GW15: not used (other-gw) · claims equal data/weekly.js line for line (9)
-app/FPL_Mission_Control.jsx  2697 kB
-dist/index.html              4079 kB
+data/pre.json · hash b9023159931a492a · written · 8930 ms · Draft sign now 1, next run 0, held 0 · Draft trades 0 both-gain / 28 ask · Classic transfers 1 · Classic sim GW16 · Draft h2h GW16 · Draft moves 1 · changes 9 · Solio GW15: not used (other-gw) · sign-now lines and next-run claims equal data/weekly.js line for line (1 + 0)
+app/FPL_Mission_Control.jsx  2692 kB
+dist/index.html              4074 kB
 dist/manifest.webmanifest    2 kB  theme #0b0e13 (= --bg)
-dist/sw.js                    4 kB  cache fpl-mc-v110-a0854f77b3bd
+dist/sw.js                    4 kB  cache fpl-mc-v110-463bbe496c22
 dist/icon.svg                0.6 kB  vector, viewBox 512
 dist/icon-32.png                 301 B  IHDR 32x32  depth 8  colour 6 (RGBA)  IHDR+IDAT+IEND  CRCs ok
 dist/icon-48.png                 408 B  IHDR 48x48  depth 8  colour 6 (RGBA)  IHDR+IDAT+IEND  CRCs ok

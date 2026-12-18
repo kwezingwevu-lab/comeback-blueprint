@@ -68,8 +68,12 @@ function sheetText(PRE, MC, ENG) {
       lines.push(now.length ? "Sign now (each line on the roster the lines above leave):" : "Sign now: none.");
       push("now", now, g);
       if (NX && fin(NX.gw)) {
-        const when = sast(NX.wv);
-        lines.push(nxt.length ? "Claim at the next waiver run (first counts in GW" + NX.gw + "; " + (when || "its time is not in the block") + (fin(NX.placeMin) && fin(NX.of) ? "; place " + NX.placeMin + (NX.placeMax !== NX.placeMin ? " to " + NX.placeMax : "") + " of " + NX.of : "") + "; each line on the roster the lines above leave):" : "Claim at the next waiver run: none.");
+        // E-255 (18 Dec 2026): the run's gameweek, time and place are said whether or not it holds a claim; with no claim the line used to drop all three.
+        // The place is a figure only once the block knows it (placeKnown, as pipeline/weekly.cjs and the app say it); an upper end the block lacks is not printed.
+        const when = sast(NX.wv), place = NX.placeKnown === false ? "; place not yet known" + (fin(NX.of) ? " (of " + NX.of + ")" : "")
+          : fin(NX.placeMin) && fin(NX.of) ? "; place " + NX.placeMin + (fin(NX.placeMax) && NX.placeMax !== NX.placeMin ? " to " + NX.placeMax : "") + " of " + NX.of : "";
+        const run = "first counts in GW" + NX.gw + "; " + (when || "its time is not in the block") + place;
+        lines.push(nxt.length ? "Claim at the next waiver run (" + run + "; each line on the roster the lines above leave):" : "Claim at the next waiver run (" + run + "): none.");
         push("next", nxt, NX.gw);
       }
     } else {

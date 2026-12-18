@@ -946,42 +946,94 @@ async function main() {
        roster the sheet's rule names: a first choice on the roster the earlier first choices leave, a backup on today's.
        Measured with src/mc_engine.js bestXI and squadValue, not with the builder. */
     const SB28 = AN.buildDraftSheet(MM, MCD, PLANF.draft.pairs, { fitOnly: true }), WF28 = !settled28 && SB28.rule === "week-first";
+    /* E-255 restated (18 Dec 2026; E-193, E-219): after the run the sheet's sign-now part is week-first too (weekFirstSwaps, the
+       manager's rule of 30 Nov 2026), so a signing can raise GW next's best eleven and cost points to the horizon. This check
+       still held a settled line to the horizon alone, and went red on the first settled block that carried such a line (GW16:
+       one that raised the week by 0.09 and lost 0.71 to the re-draft). After the run a written line is valid when it is forced,
+       a gain to the horizon, or, on a week-first sheet, a gain in GW next above 0.01 on the roster the lines above leave; and on
+       a week-first sheet, before the run or after it, a line says "costs later" in its own words exactly when it loses points
+       to the horizon. Both are measured here with src/mc_engine.js bestXI and squadValue, not with the builder, and each is
+       shown to bite through the audit itself on a planted line, in either phase. */
+    const WFS28 = settled28 && SB28.rule === "week-first";
     const vxi = (sq) => (MM.bestXI(sq, dNext) || { tot: 0 }).tot;
     const wfGains = (list) => { let rf = MM.draftRoster(); const r0 = MM.draftRoster(); return list.map((c) => {
       const po = pOf(c.out), pi = pOf(c.in), backup = /\bbackup\b/.test(String(c.why || "")), base = backup ? r0 : rf;
       if (!po || !pi || base.indexOf(po) < 0) return { gain: NaN, week: NaN };
       const t = base.map((x) => x === po ? pi : x), g = { gain: MM.squadValue(t, dNext, dHorizon, false) - MM.squadValue(base, dNext, dHorizon, false), week: vxi(t) - vxi(base) };
       if (!backup) rf = t; return g; }); };
-    const lineOk = (forced, g) => forced || g.gain > 0 || (WF28 && g.week > 0.01);
-    const G28 = WF28 ? wfGains(claims) : null;
-    let rosterNow = MM.draftRoster();
-    claims.forEach((c, ci) => {
-      const out = E.draftEl(c.out, ctx), inn = E.draftEl(c.in, ctx);
-      const outLive = draftFresh && draftFresh.get(Number(c.out)) ? draftFresh.get(Number(c.out)) : out.draft;
-      const inLive = draftFresh && draftFresh.get(Number(c.in)) ? draftFresh.get(Number(c.in)) : inn.draft;
-      const outEv = E.draftEV(out, ctx), inEv = E.draftEV(inn, ctx);
-      const forced = String(outLive.status) !== "a" || outEv.starts_last3 === 0;
-      const po = pOf(c.out), pi = pOf(c.in);
-      let gain = NaN;
-      if (po && pi && settled28) {
-        const trial = rosterNow.map((x) => x === po ? pi : x);
-        gain = rosterNow.indexOf(po) >= 0 ? MM.squadValue(trial, dNext, dHorizon, false) - MM.squadValue(rosterNow, dNext, dHorizon, false) : NaN;
-        rosterNow = trial;
-      } else if (po && pi && WF28) gain = G28[ci].gain;
-      else if (po && pi) gain = MM.epRange(pi, dNext, dHorizon) - MM.epRange(po, dNext, dHorizon);
-      if (!po || !pi) bad.push("code " + (po ? c.in : c.out) + " is not in the baked block");
-      else if (!lineOk(forced, { gain: gain, week: WF28 ? G28[ci].week : NaN })) bad.push(out.web_name + "→" + inn.web_name + " is neither forced nor a gain to GW" + dHorizon + " (" + gain.toFixed(2) + ")" + (WF28 ? " nor a gain in GW" + dNext + " (" + G28[ci].week.toFixed(2) + ")" : ""));
-      if (!forced && inEv.ev - outEv.ev <= 0) disagree.push(out.web_name + "→" + inn.web_name + " " + (inEv.ev - outEv.ev).toFixed(2));
-      if (String(inLive.status) !== "a") bad.push(inn.web_name + " is status " + inLive.status + " in the draft API");
-      if (inEv.starts_last3 < 3) notes.push(inn.web_name + " has " + inEv.starts_last3 + " of 3 starts");
-    });
-    if (WF28 && claims.length) {
-      // mutation: the last written line re-pointed at the worst fit pool player for its drop (lower in GW next and to the horizon) is caught
-      const last = claims[claims.length - 1], po = pOf(last.out);
-      const worst = po ? MM.waiverPool().filter((x) => x.st === "a" && x.p === po.p).sort((a, b) => MM.ep(a, dNext) - MM.ep(b, dNext))[0] : null;
-      const wcode = worst ? Number((ctx.els[worst.id] || {}).code) : NaN;
-      if (worst && isFinite(wcode)) { const mut = claims.slice(0, -1).concat([Object.assign({}, last, { in: wcode })]), gm = wfGains(mut)[mut.length - 1];
-        if (gm.week <= 0.01 && !(gm.gain > 0)) assert("E225-mutation-a-written-claim-that-lowers-the-week-and-the-horizon-is-caught", !lineOk(false, gm), worst.n + " " + gm.week.toFixed(2) + " / " + gm.gain.toFixed(2)); }
+    const lineOkOn = (weekFirst) => (forced, g) => forced || g.gain > 0 || (weekFirst && g.week > 0.01);
+    const saysLater = (why) => /\(costs later: kept for GW\d+ points first\)/.test(String(why || "")), laterOk = (gain, why) => !isFinite(gain) || Math.abs(gain) < 1e-6 || saysLater(why) === (gain < 0);
+    /* The audit of a written list, one function (the independent read of 18 Dec 2026, E-243): the lines' faults, the notes
+       and the five-week disagreements. The mutations below run this same function on changed lists, so each passes through
+       the very lines that name a fault. `weekFirst` is the sheet's rule; `over` replaces the measured figures of one line
+       by planted ones (the week and the horizon), so the two rules can be shown to bite whatever swaps the day's pool holds. */
+    const audit28 = (list, weekFirst, over) => {
+      const bad = [], notes = [], disagree = [], G = WF28 || WFS28 ? wfGains(list) : null, lineOk = lineOkOn(weekFirst);
+      let rosterNow = MM.draftRoster();
+      list.forEach((c, ci) => {
+        const out = E.draftEl(c.out, ctx), inn = E.draftEl(c.in, ctx);
+        const outLive = draftFresh && draftFresh.get(Number(c.out)) ? draftFresh.get(Number(c.out)) : out.draft;
+        const inLive = draftFresh && draftFresh.get(Number(c.in)) ? draftFresh.get(Number(c.in)) : inn.draft;
+        const outEv = E.draftEV(out, ctx), inEv = E.draftEV(inn, ctx);
+        const forced = String(outLive.status) !== "a" || outEv.starts_last3 === 0;
+        const po = pOf(c.out), pi = pOf(c.in);
+        let gain = NaN, week = G ? G[ci].week : NaN;
+        if (po && pi && settled28) {
+          const trial = rosterNow.map((x) => x === po ? pi : x);
+          gain = rosterNow.indexOf(po) >= 0 ? MM.squadValue(trial, dNext, dHorizon, false) - MM.squadValue(rosterNow, dNext, dHorizon, false) : NaN;
+          rosterNow = trial;
+        } else if (po && pi && WF28) gain = G[ci].gain;
+        else if (po && pi) gain = MM.epRange(pi, dNext, dHorizon) - MM.epRange(po, dNext, dHorizon);
+        if (over && over.at === ci) { gain = over.gain; week = over.week; }
+        if (!po || !pi) bad.push("code " + (po ? c.in : c.out) + " is not in the baked block");
+        else if (!lineOk(forced, { gain: gain, week: week })) bad.push(out.web_name + "→" + inn.web_name + " is neither forced nor a gain to GW" + dHorizon + " (" + gain.toFixed(2) + ")" + (weekFirst ? " nor a gain in GW" + dNext + " (" + week.toFixed(2) + ")" : ""));
+        // on a week-first sheet a line's own words say "costs later" exactly when it loses points to the horizon, on the roster the sheet's rule names
+        if (po && pi && G && !laterOk(gain, c.why)) bad.push(out.web_name + "→" + inn.web_name + (gain < 0 ? " loses " + (-gain).toFixed(2) + " to GW" + dHorizon + " and its line does not say costs later" : " gains " + gain.toFixed(2) + " to GW" + dHorizon + " and its line says costs later"));
+        if (!forced && inEv.ev - outEv.ev <= 0) disagree.push(out.web_name + "→" + inn.web_name + " " + (inEv.ev - outEv.ev).toFixed(2));
+        if (String(inLive.status) !== "a") bad.push(inn.web_name + " is status " + inLive.status + " in the draft API");
+        if (inEv.starts_last3 < 3) notes.push(inn.web_name + " has " + inEv.starts_last3 + " of 3 starts");
+      });
+      return { bad: bad, notes: notes, disagree: disagree };
+    };
+    const wfNow28 = WF28 || WFS28;
+    { const A = audit28(claims, wfNow28); A.bad.forEach((x) => bad.push(x)); A.notes.forEach((x) => notes.push(x)); A.disagree.forEach((x) => disagree.push(x)); }
+    {
+      /* E-255 mutations (E-242's rule, E-254's rule). One line is planted after the written ones, whatever they are: a fit free
+         agent for a rostered outfield player who is not forced out and whom no written line touches. Its figures are planted
+         too, so each rule is run on the case that tests it: the line that raises the week and costs later (GW16's own
+         figures, +0.09 and −0.71), the line at the 0.01 mark, the line that lowers both, and the line that gains to the
+         horizon. Each verdict is the audit's own list of faults, read for the planted line by name. */
+      const codeOf28 = (q) => Number((ctx.els[q.id] || {}).code), outs28 = claims.map((c) => Number(c.out)), ins28 = claims.map((c) => Number(c.in));
+      const liveOf = (code) => { const el = E.draftEl(code, ctx); return draftFresh && draftFresh.get(code) ? draftFresh.get(code) : (el ? el.draft : null); };
+      const free28 = (q) => { const code = codeOf28(q), el = isFinite(code) ? E.draftEl(code, ctx) : null, lv = el ? liveOf(code) : null; return !!el && !!lv && String(lv.status) === "a"; };
+      const dP = MM.draftRoster().filter((q) => q.p !== 1 && outs28.indexOf(codeOf28(q)) < 0 && ins28.indexOf(codeOf28(q)) < 0 && free28(q) && E.draftEV(E.draftEl(codeOf28(q), ctx), ctx).starts_last3 > 0)[0];
+      const aP = dP ? MM.waiverPool().filter((q) => q.st === "a" && q.p === dP.p && ins28.indexOf(codeOf28(q)) < 0 && outs28.indexOf(codeOf28(q)) < 0 && free28(q))[0] : null;
+      const WORDS = " (costs later: kept for GW" + dNext + " points first)";
+      const planted = (words) => ({ out: codeOf28(dP), in: codeOf28(aP), why: aP.n + " for " + dP.n + ", planted" + (words ? WORDS : "") + ", sign now" });
+      const tag = dP && aP ? E.draftEl(codeOf28(dP), ctx).web_name + "→" + E.draftEl(codeOf28(aP), ctx).web_name : null;
+      // the audit's faults for the planted line, by kind
+      const said = (weekFirst, figs, words) => { const A = audit28(claims.concat([planted(words)]), weekFirst, { at: claims.length, gain: figs.gain, week: figs.week }), mine = A.bad.filter((x) => x.indexOf(tag + " ") === 0);
+        return { rule: mine.some((x) => / is neither forced nor a gain to GW/.test(x)), unsaid: mine.some((x) => / and its line does not say costs later$/.test(x)), oversaid: mine.some((x) => / and its line says costs later$/.test(x)) }; };
+      const up = { gain: -0.71, week: 0.09 }, flat = { gain: -0.71, week: 0.01 }, down = { gain: -0.71, week: -0.2 }, gains = { gain: 0.3, week: -0.2 };
+      const can = !!tag;
+      assert("E255-a-planted-line-that-raises-the-week-and-costs-later-stands-on-a-week-first-sheet-and-is-caught-when-read-by-the-horizon-alone",
+        can && !said(true, up, true).rule && said(false, up, true).rule && !said(true, gains, false).rule && !said(false, gains, false).rule,
+        can ? "planted after the " + claims.length + " written: " + tag + ", +0.09 in GW" + dNext + " and −0.71 to GW" + dHorizon + " stands week-first and is caught on the horizon alone; +0.30 to the horizon stands on both" : "no rostered player and free agent could be planted");
+      assert("E225-mutation-a-written-claim-that-lowers-the-week-and-the-horizon-is-caught",
+        can && said(true, down, true).rule && said(false, down, true).rule && said(true, flat, true).rule,
+        can ? tag + " planted at −0.20 in GW" + dNext + " and −0.71 to GW" + dHorizon + ": caught on a week-first sheet and on a horizon sheet; at +0.01 in the week (not above it): caught" : "no line could be planted");
+      // the words rule is the week-first sheet's (the horizon sheet before the run writes no such words)
+      const w1 = can && wfNow28 ? { a: said(true, up, true), b: said(true, up, false), c: said(true, gains, true), d: said(true, gains, false) } : null;
+      assert("E255-mutation-a-line-that-loses-to-the-horizon-without-the-words-costs-later-or-gains-with-them-is-caught",
+        can && (!wfNow28 || (!w1.a.unsaid && !w1.a.oversaid && w1.b.unsaid && w1.c.oversaid && !w1.d.unsaid && !w1.d.oversaid)),
+        !can ? "no line could be planted" : wfNow28 ? tag + ": a loss with the words and a gain without them stand; a loss without them and a gain with them are each named" : "the sheet is not week-first, so no line carries the words and the rule is not applied");
+      // the day's own line, where the block has one that is kept on the week alone: the same audit, read by the horizon, names it
+      const G0 = wfNow28 ? wfGains(claims) : [], wk0 = claims.map((c, i) => i).filter((i) => isFinite(G0[i].gain) && G0[i].gain < 0 && G0[i].week > 0.01)[0];
+      if (wk0 !== undefined) { const nm0 = E.draftEl(claims[wk0].out, ctx).web_name + "→" + E.draftEl(claims[wk0].in, ctx).web_name, hz = audit28(claims, false).bad.filter((x) => x.indexOf(nm0 + " ") === 0 && / is neither forced nor a gain to GW/.test(x)).length;
+        const stripped = audit28(claims.map((c, i) => i === wk0 ? Object.assign({}, c, { why: String(c.why).replace(/ \(costs later: kept for GW\d+ points first\)/, "") }) : c), wfNow28).bad.filter((x) => x.indexOf(nm0 + " ") === 0 && / does not say costs later$/.test(x)).length;
+        const forced0 = (() => { const lv = liveOf(Number(claims[wk0].out)); return !lv || String(lv.status) !== "a" || E.draftEV(E.draftEl(claims[wk0].out, ctx), ctx).starts_last3 === 0; })();
+        assert("E255-mutation-the-block's-own-week-only-line-is-caught-when-read-by-the-horizon-alone-and-when-its-words-are-struck",
+          (forced0 || hz === 1) && stripped === 1 && saysLater(claims[wk0].why), nm0 + ": +" + G0[wk0].week.toFixed(2) + " in GW" + dNext + ", " + G0[wk0].gain.toFixed(2) + " to GW" + dHorizon + (forced0 ? "; its drop is forced, so the line rule passes it either way" : "")); }
     }
     let exportHash = null;
     try { exportHash = require(path.join(ROOT, "pipeline", "export.js")).buildInput(MCD, MM).hash; } catch (e) { exportHash = null; }

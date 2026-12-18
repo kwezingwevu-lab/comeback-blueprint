@@ -325,6 +325,30 @@ const FIX_MUT = {
      - the settled sheet's claims part runs the B7 horizon rules (E-126 player for player, the ordering the league's own
        processing values higher), each with a mutation, and is buildClaimSheet's horizon sheet field for field;
      - data/pre.json's claims are buildDraftSheet's answer on the shipped data, whatever the phase. */
+/* E-255 (18 Dec 2026; E-242's rule, E-193). The swap mutation at the foot of the claims rules took its two lines from the day's
+   sheet. After the GW16 waiver run the settled sheet held one sign-now line and nothing else, so the mutation stood on "no
+   part with two lines" and went red on a correct sheet. Restated, nothing loosened: the lines swapped are the sheet's own
+   where a part has two or more (as before); where none has, a second line is planted in the same part of the builder's
+   answer AND of the sheet (the part's own line with add and drop exchanged; two planted lines where the part is empty), the
+   two must still be equal with the plant in, the two lines must differ, and only then is the sheet's copy swapped. `eq` is
+   sameJson, the one comparison the field-for-field check above it is made with (the independent read of 18 Dec: a mutation
+   run on another comparison than the check's own would leave a blind check unseen); the planted shapes after the calls
+   show the premise on every part and that a comparison blind to line order, or a sheet that already differs from the
+   builder's, is caught on each. */
+const sameJson = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const sheetParts = (X) => [["sign now", X.phase === "free" ? X.now : null], ["the next run's claims", X.phase === "free" && X.next ? X.next.claims : null], ["the claims sheet", X.sheet]];
+const swapProof = (R, Cx, ids, eq) => {
+  const r = JSON.parse(JSON.stringify(R)), c = JSON.parse(JSON.stringify(Cx)), pr = sheetParts(r), pc = sheetParts(c), isL = (q) => Array.isArray(q[1]);
+  let k = pc.findIndex((q) => isL(q) && q[1].length >= 2), how = "the sheet's own";
+  if (k < 0) {
+    k = pc.findIndex((q) => isL(q) && q[1].length === 1); if (k < 0) k = pc.findIndex(isL);
+    if (k < 0 || !isL(pr[k]) || pr[k][1].length !== pc[k][1].length) return { part: "no part", how: "none", lines: 0, before: false, distinct: false, after: false };
+    const plantIn = (L) => { if (L.length) L.push(Object.assign({}, L[0], { add: L[0].drop, drop: L[0].add })); else L.push({ add: ids[0], drop: ids[1] }, { add: ids[1], drop: ids[0] }); };
+    plantIn(pr[k][1]); plantIn(pc[k][1]); how = "planted";
+  }
+  const before = eq(r, c), L = pc[k][1], t = L[0]; L[0] = L[1]; L[1] = t;
+  return { part: pc[k][0], how: how, lines: L.length, before: before, distinct: !sameJson(L[0], L[1]), after: !eq(r, c) };
+};
 const claimsRules = (BLK, sfx) => {
   const MCx = BLK.MC, Mx = BLK.M, C = BLK.C, Px = Mx.P, Hx = AN.mcHorizon(Mx, MCx), next = Hx.next, dEnd = Hx.dEnd;
   const roster = Mx.draftRoster(), mine = new Set(roster.map((p) => p.id)), poolIds = new Set(Mx.waiverPool().map((p) => p.id));
@@ -455,11 +479,12 @@ const claimsRules = (BLK, sfx) => {
   // 21 Nov 2026 (E-203): both writers call buildDraftSheet, which is buildClaimSheet's object before the waiver run and that
   // object plus the two parts after it; the sheet is compared with it, field for field.
   const rebuilt = AN.buildDraftSheet(M, MCx, PLAN.draft.pairs, { mc: true, fitOnly: true });
-  ok((BLK.shipped ? "data/pre.json's claims are" : "the sheet is") + " buildDraftSheet's answer on " + (BLK.shipped ? "the shipped data" : "this block") + " and the solved pairs, field for field", JSON.stringify(rebuilt) === JSON.stringify(C), "");
-  // mutation: two lines swapped (on the part with two or more lines: sign now, the next run's claims, or the claims sheet)
-  const sw = JSON.parse(JSON.stringify(C)); const L0 = [sw.phase === "free" ? sw.now : null, sw.phase === "free" && sw.next ? sw.next.claims : null, sw.sheet].find((L) => Array.isArray(L) && L.length >= 2) || [];
-  if (L0.length >= 2) { const t = L0[0]; L0[0] = L0[1]; L0[1] = t; }
-  ok("mutation: the same claims with two lines swapped are not the builder's", L0.length >= 2 && JSON.stringify(rebuilt) !== JSON.stringify(sw), L0.length < 2 ? "no part with two lines" : "");
+  ok((BLK.shipped ? "data/pre.json's claims are" : "the sheet is") + " buildDraftSheet's answer on " + (BLK.shipped ? "the shipped data" : "this block") + " and the solved pairs, field for field", sameJson(rebuilt, C), "");
+  // mutation: two lines swapped, on the part with two or more lines (sign now, the next run's claims, or the claims sheet);
+  // where the day's sheet has no such part the second line is planted in the builder's answer and the sheet alike (E-255)
+  const SW = swapProof(rebuilt, C, roster.map((p) => p.id), sameJson);
+  ok("mutation: the same claims with two lines swapped are not the builder's", SW.before && SW.distinct && SW.after,
+    SW.how + " lines, " + SW.lines + " in " + SW.part + (SW.before ? "" : "; the sheet and the builder's answer already differ before the swap") + (SW.distinct ? "" : "; the two lines are the same line") + (SW.after ? "" : "; the swap went unseen"), true);
 };
 const okBase = ok;
 const PRE_BLK = LP.preRun(MC), SHIP_PRE = !PRE_BLK.rewound;
@@ -473,6 +498,38 @@ const PRE_BLK = LP.preRun(MC), SHIP_PRE = !PRE_BLK.rewound;
   // the settled rules on a settled sheet: the shipped one, or the pre-run block marked processed (its claims part is the B7 sheet)
   if (SHIP_PRE) { const X = LP.markProcessed(MC), Mx = ENG.create(X); claimsRules({ MC: X, M: Mx, C: AN.buildDraftSheet(Mx, X, PLAN.draft.pairs, { mc: true, fitOnly: true }), shipped: false }, " — on the block marked processed"); }
   else claimsRules({ MC: MC, M: M, C: PRE.claims, shipped: true }, " — on the settled block as shipped");
+}
+{
+  /* E-255: the swap mutation's premise on every sheet shape, whatever the day's block holds (E-254's rule: a mutation's premise
+     is run on more than one shape before its line stands). Each shape is a sheet and the builder's answer to it (the same
+     object); the lines are the sheet's own where a part has two, planted where it has one or none. */
+  const ln = (a, d, x) => ({ add: a, drop: d, kind: "first", gain: x }), ids = [9001, 9002];
+  const SHAPES = [
+    ["two sign-now lines", { phase: "free", now: [ln(11, 12, 0.4), ln(13, 14, 0.2)], next: { claims: [] }, sheet: [] }, "the sheet's own", "sign now", 2],
+    ["two claims for the next run", { phase: "free", now: [], next: { claims: [ln(11, 12, 0.4), ln(13, 14, 0.2)] }, sheet: [] }, "the sheet's own", "the next run's claims", 2],
+    ["one sign-now line over two claims for the next run", { phase: "free", now: [ln(15, 16, 0.1)], next: { claims: [ln(11, 12, 0.4), ln(13, 14, 0.2)] }, sheet: [] }, "the sheet's own", "the next run's claims", 2],
+    ["a pre-run sheet of three lines", { sheet: [ln(11, 12, 0.4), ln(13, 14, 0.2), ln(15, 16, 0.1)] }, "the sheet's own", "the claims sheet", 3],
+    ["one sign-now line and nothing else (the GW16 sheet after the run)", { phase: "free", now: [ln(11, 12, 0.4)], next: { claims: [] }, sheet: [] }, "planted", "sign now", 2],
+    ["one claim for the next run and nothing else", { phase: "free", now: [], next: { claims: [ln(11, 12, 0.4)] }, sheet: [] }, "planted", "the next run's claims", 2],
+    ["a pre-run sheet of one line", { sheet: [ln(11, 12, 0.4)] }, "planted", "the claims sheet", 2],
+    ["a settled sheet with no line in any part", { phase: "free", now: [], next: { claims: [] }, sheet: [] }, "planted", "sign now", 2],
+    ["a settled sheet with no line and no next run", { phase: "free", now: [], next: null, sheet: [] }, "planted", "sign now", 2],
+    ["a pre-run sheet with no line", { sheet: [] }, "planted", "the claims sheet", 2]
+  ];
+  // a comparison blind to line order: every list part sorted before the two are compared
+  const sortParts = (X) => { const y = JSON.parse(JSON.stringify(X)); sheetParts(y).forEach((q) => { if (Array.isArray(q[1])) q[1].sort((a, b) => (JSON.stringify(a) < JSON.stringify(b) ? -1 : 1)); }); return y; };
+  const blind = (a, b) => sameJson(sortParts(a), sortParts(b));
+  const got = SHAPES.map((h) => ({ nm: h[0], g: swapProof(h[1], h[1], ids, sameJson), b: swapProof(h[1], h[1], ids, blind), d: swapProof(Object.assign({}, h[1], { valueAfter: 1 }), h[1], ids, sameJson), how: h[2], part: h[3], n: h[4] }));
+  const good = got.filter((x) => x.g.before && x.g.distinct && x.g.after && x.g.how === x.how && x.g.part === x.part && x.g.lines === x.n);
+  ok("E-255 the swap mutation stands on every sheet shape, on the sheet's own lines where a part has two and on planted lines where none has (" + good.length + " of " + SHAPES.length + " shapes: " + got.map((x) => x.nm + " → " + x.g.how + " in " + x.g.part).join("; ") + ")",
+    good.length === SHAPES.length, got.filter((x) => good.indexOf(x) < 0).map((x) => x.nm + ": " + JSON.stringify(x.g)).join("; "));
+  const blindSeen = got.filter((x) => x.b.before && !x.b.after), diffSeen = got.filter((x) => !x.d.before);
+  ok("mutation: a comparison blind to line order leaves the swap unseen, and a sheet that already differs from the builder's is not taken for equal, on each of the " + SHAPES.length + " shapes (" + blindSeen.length + " and " + diffSeen.length + ")",
+    blindSeen.length === SHAPES.length && diffSeen.length === SHAPES.length, "");
+  // a part that is a list on the sheet and not in the builder's answer, or of another length, is no ground for a plant
+  const odd = [swapProof({ phase: "free", now: null, next: { claims: [] }, sheet: [] }, { phase: "free", now: [], next: { claims: [] }, sheet: [] }, ids, sameJson), swapProof({ sheet: [ln(11, 12, 0.4), ln(13, 14, 0.2)] }, { sheet: [ln(11, 12, 0.4)] }, ids, sameJson), swapProof({ sheet: null }, { sheet: null }, ids, sameJson)];
+  ok("mutation: a sheet whose part the builder's answer lacks, a builder's answer a line longer than the sheet, and a sheet with no list part at all each fail the swap check (" + odd.map((x) => x.how).join(", ") + ")",
+    odd.every((x) => !(x.before && x.distinct && x.after)), "");
 }
 
 /* ---------------------------------------------------------------- the two-part Draft sheet (E-203, E-200; 21 Nov 2026)
@@ -977,6 +1034,49 @@ ok("a settled block whose sign-now part has lines is rebuilt from this one (" + 
   ok("E-233 before the run the text says how each line is measured, prints no chance of landing (the planted odds are 100% and 0%) and points to the app's Lands column; the next run's time is in South African time",
     /first choice is measured on the roster the first choices above it leave; a backup on the roster as it is/.test(clText) && !/\d\s?%/.test(clText) && /Lands column/.test(clText) && !/lands \d|chance it lands/.test(clText) &&
       ST.sast("2026-12-11T13:30:00Z") === "Fri 11 Dec 15:30 SAST" && ST.sast("junk") === null && (!(PRE.claims.next && PRE.claims.next.wv) || live.lines.join(" ").indexOf(ST.sast(PRE.claims.next.wv)) >= 0), clText.slice(0, 200));
+  /* E-255 (18 Dec 2026; E-242's rule): the check above read the next run's time off the day's sheet, and the tool dropped the
+     run's gameweek, time and place whenever that run held no claim, a state no refresh had been in until the GW16 run left one
+     line to sign and nobody locked worth a claim. The tool now says all three either way, and the rule stands on planted
+     sheets whatever the day's holds (E-254's rule, and the independent read of 18 Dec): a next run with a claim and with none;
+     a run whose time the block lacks; a place the block does not know yet (said as not yet known, never as "1 to 8 of 8"),
+     with a claim and with none; a place that is one figure; a place whose upper end the block lacks; and no next run. Two
+     copies of the tool as it was, each a real file, are each caught on the shapes its fault touches and on no other. */
+  const WV = "2026-12-25T11:00:00Z", nxGw = Math.min(next + 1, dEnd), d0 = roster0.find((r) => pool.some((x) => x.p === r.p)), a0 = d0 ? pool.find((x) => x.p === d0.p) : null;
+  const nxOf = (claims, wv, extra) => ({ claims: { phase: "free", now: [], next: claims === null ? null : Object.assign({ gw: nxGw, placeMin: 3, placeMax: 4, of: 8, placeKnown: true, claims: claims }, wv ? { wv: wv } : {}, extra || {}) } });
+  const nxLine = a0 ? [line(roster0, a0.id, d0.id, nxGw)] : [], AT = "Fri 25 Dec 13:00 SAST", UNK = { placeMin: 1, placeMax: 8, placeKnown: false };
+  // each case: its name, the sheet, the words the run's line must carry between its brackets (null: no line about a next run at all), and whether it holds a claim
+  const NX_CASES = [
+    ["a claim", nxOf(nxLine, WV), "first counts in GW" + nxGw + "; " + AT + "; place 3 to 4 of 8", true],
+    ["no claim", nxOf([], WV), "first counts in GW" + nxGw + "; " + AT + "; place 3 to 4 of 8", false],
+    ["no time in the block, no claim", nxOf([], null), "first counts in GW" + nxGw + "; its time is not in the block; place 3 to 4 of 8", false],
+    ["a place not yet known, a claim", nxOf(nxLine, WV, UNK), "first counts in GW" + nxGw + "; " + AT + "; place not yet known (of 8)", true],
+    ["a place not yet known, no claim", nxOf([], WV, UNK), "first counts in GW" + nxGw + "; " + AT + "; place not yet known (of 8)", false],
+    ["a place of one figure, no claim", nxOf([], WV, { placeMin: 3, placeMax: 3 }), "first counts in GW" + nxGw + "; " + AT + "; place 3 of 8", false],
+    ["a place with no upper end, a claim", nxOf(nxLine, WV, { placeMax: undefined }), "first counts in GW" + nxGw + "; " + AT + "; place 3 of 8", true],
+    ["no place in the block, no claim", nxOf([], WV, { placeMin: undefined, placeMax: undefined, of: undefined, placeKnown: undefined }), "first counts in GW" + nxGw + "; " + AT, false],
+    ["no next run", nxOf(null, null), null, false]
+  ];
+  const nxRule = (tool) => { const bad = []; if (tool.sast(WV) !== AT) bad.push("the time reads " + tool.sast(WV));
+    NX_CASES.forEach((k) => { const t = tool.sheetText(k[1], MC, ENG), runLines = (t.lines || []).filter((l) => /next waiver run/.test(l)), all = (t.lines || []).join(" ");
+      const want = k[2] === null ? null : "Claim at the next waiver run (" + k[2] + (k[3] ? "; each line on the roster the lines above leave):" : "): none.");
+      const good = t.ok && !/undefined|NaN/.test(all) && (want === null ? runLines.length === 0 : runLines.length === 1 && runLines[0] === want && (t.rows || []).length === (k[3] ? 1 : 0) && (!k[3] || (t.rows[0].part === "next" && t.rows[0].gw === nxGw)));
+      if (!good || (k[3] && !nxLine.length)) bad.push(k[0]); });
+    return bad; };
+  const nxBad = nxRule(ST), nxNames = (f) => NX_CASES.filter(f).map((k) => k[0]);
+  ok("E-255 after the run the text gives the next waiver run's gameweek, its South African time and the place in it whether that run holds a claim or none, on " + NX_CASES.length + " planted sheets (a run at " + ST.sast(WV) + ", with " + (a0 ? who(P[a0.id]) + " for " + who(P[d0.id]) : "no line") + " and with no claim; no time in the block; a place not yet known; a place of one figure; no upper end; no place; no next run)",
+    nxBad.length === 0, "wrong on: " + nxBad.join("; "));
+  const mutantTool = (tag, from, to) => { let v = null;
+    try { const src = fs.readFileSync(STP, "utf8"); if (src.split(from).length !== 2) throw new Error("anchor");
+      const f = path.join(require("os").tmpdir(), "sheet_text_" + tag + "_" + process.pid + ".cjs");
+      fs.writeFileSync(f, src.split(from).join(to).split('path.join(__dirname, "..")').join(JSON.stringify(ROOT)));
+      delete require.cache[f]; v = nxRule(require(f)); fs.unlinkSync(f); } catch (e) { v = null; }
+    return v; };
+  const untimed = mutantTool("untimed", '"Claim at the next waiver run (" + run + "): none."', '"Claim at the next waiver run: none."'), wantUntimed = nxNames((k) => k[2] !== null && !k[3]);
+  ok("mutation: a copy of the tool that names a next run with no claim and leaves out its gameweek, time and place (the tool as it was) is caught on each of the " + wantUntimed.length + " planted runs with no claim, and on no sheet with a claim or with no next run",
+    Array.isArray(untimed) && JSON.stringify(untimed) === JSON.stringify(wantUntimed), untimed === null ? "the copy could not be made" : "caught on: " + untimed.join("; "));
+  const ranged = mutantTool("ranged", 'NX.placeKnown === false ? "; place not yet known"', 'false ? "; place not yet known"'), wantRanged = nxNames((k) => k[1].claims.next && k[1].claims.next.placeKnown === false);
+  ok("mutation: a copy of the tool that prints a place the block does not know as a range (1 to 8 of 8) is caught on the " + wantRanged.length + " planted sheets with a place not yet known, and on no other",
+    Array.isArray(ranged) && wantRanged.length === 2 && JSON.stringify(ranged) === JSON.stringify(wantRanged), ranged === null ? "the copy could not be made" : "caught on: " + ranged.join("; "));
   // a second first choice measured on today's roster, not on the roster the first one leaves, is caught wherever the two interact
   const wrongBase = cp && interacts ? verdict(ST, claimsPre(roster0), roster0).ok : null;
   ok("E-233 a second first choice measured on today's roster is caught where the two interact (" + (two ? who(P[two.add]) + " for " + who(P[two.drop]) + ": GW" + next + " " + f2(two.tr.week) + " after the first, " + (onToday ? f2(onToday.week) : "?") + " on today's roster; to GW" + dEnd + " " + f2(two.tr.end) + " against " + (onToday ? f2(onToday.end) : "?") : "no second line") + ")",
