@@ -190,11 +190,13 @@ const draftBlocks = function (MCr, PRE0, PLAN0) {
   catch (e) { draftAssault = { ok: false, why: String(e && e.message || e) }; }
   return { E: Er, PRE: Object.assign({}, PRE0, { claims: claims, trades: trades, h2h: ANr.headToHead(Er, MCr), draftAssault: draftAssault }) };
 };
-let MC_PRERUN_NOTE = "";
+let MC_PRERUN_NOTE = "", MC_REWIND_THREW = "";
 /* E-222: the app's plan passes C1 rule 2's armband gate once as it loads (c1PlanArmbands); the suite reads the same plan. */
 try {
   if (BUILT_SETTLED) {
-    const MCr = rewindRun(MCB.MC), B = draftBlocks(MCr, MCB.PRE, MCB.PLAN);
+    let MCr;
+    try { MCr = rewindRun(MCB.MC); } catch (e) { MC_REWIND_THREW = String((e && e.message) || e); throw e; }
+    const B = draftBlocks(MCr, MCB.PRE, MCB.PLAN);
     MC_PRERUN_NOTE = LPC.takenText({ taken: LPC.processedClaims(MCB.MC).length, free: LPC.freeMoves(MCB.MC).length }) + "; pre-run sheet " + B.PRE.claims.sheet.length + " lines";
     MCP = { MC: MCr, PLAN: F("solioPlanArmbands")(F("c1PlanArmbands")(MCB.PLAN, B.E), B.PRE), PRE: B.PRE, E: B.E };
   } else { const E0 = MCB.MCEngine.create(MCB.MC); MCP = { MC: MCB.MC, PLAN: F("solioPlanArmbands")(F("c1PlanArmbands")(MCB.PLAN, E0), MCB.PRE), PRE: MCB.PRE, E: E0 }; }
@@ -307,7 +309,7 @@ assert("components-the-mc-engine-data-plan-and-precomputed-blocks-are-in-scope",
   !!(MCP && MCP.MC && Array.isArray(MCP.MC.players) && MCP.PLAN && MCP.PRE && MCP.E && typeof MCP.E.ep === "function" &&
     typeof MCP.PLAN.hash === "string" && MCP.PLAN.hash === MCP.PRE.hash),
   MCP ? "MC " + (MCP.MC && MCP.MC.players ? MCP.MC.players.length + " players" : "missing") + ", PLAN " + (MCP.PLAN && MCP.PLAN.hash) +
-    ", PRE " + (MCP.PRE && MCP.PRE.hash) + ", E.ep " + typeof (MCP.E && MCP.E.ep) : "MCEngine.create(MC) could not run");
+    ", PRE " + (MCP.PRE && MCP.PRE.hash) + ", E.ep " + typeof (MCP.E && MCP.E.ep) : (MC_REWIND_THREW ? "the pre-settle rewind threw " + MC_REWIND_THREW + " (E-258)" : BUILT_SETTLED ? "the pre-settle build " + MC_PRERUN_NOTE : "MCEngine.create(MC) could not run" + (MC_PRERUN_NOTE ? ": " + MC_PRERUN_NOTE : "")));
 assert("components-the-app-tab-table-and-its-primary-sections-are-in-scope",
   APP_TABS.length > 0 && APP_TABS.every(function (t) { return t && typeof t.id === "string" && typeof APP_PRIMARY[t.id] === "string"; }),
   APP_TABS.map(function (t) { return (t && t.id) + "→" + (t && APP_PRIMARY[t.id]); }).join(", ") || "no TABS in the assembled file");

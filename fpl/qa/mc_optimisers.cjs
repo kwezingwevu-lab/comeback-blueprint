@@ -520,7 +520,7 @@ const PRE_BLK = LP.preRun(MC), SHIP_PRE = !PRE_BLK.rewound;
   const plant = (chain, timesSwapped, faKind) => {
     const B = JSON.parse(JSON.stringify(MC)), D = B.draft, byId = {}; B.players.forEach((p) => { byId[p.id] = p; });
     const last = chain ? W : Z, r = D.rosters[A], mine = tx0.filter((t) => t && t.gw === g0 && t.kind === "w" && t.who === A);
-    r[r.indexOf(Y)] = last; delete byId[Y].do; byId[Y].ds = "a"; byId[X].ds = "l"; byId[last].do = A; byId[last].ds = "o";
+    r[r.indexOf(Y)] = last; delete byId[Y].do; byId[Y].ds = "l"; byId[X].ds = "l"; byId[last].do = A; byId[last].ds = "o";
     const fa = [{ at: at(2), gw: g0, who: A, in: Z, out: X, kind: faKind, ok: true }].concat(chain ? [{ at: at(3), gw: g0, who: A, in: W, out: Z, kind: faKind, ok: true }] : []);
     if (timesSwapped && fa.length === 2) { const t = fa[0].at; fa[0].at = fa[1].at; fa[1].at = t; }
     D.tx = tx0.concat([{ at: at(1), gw: g0, who: A, in: X, out: Y, kind: "w", ok: true }], fa);
@@ -564,7 +564,7 @@ const PRE_BLK = LP.preRun(MC), SHIP_PRE = !PRE_BLK.rewound;
         if (a && m.kind === "f" && typeof a.free === "number") a.free += 1;
       });
       Object.keys(claimed).forEach((k) => { if (!tx0.some((t) => t && t.gw === g0 && t.kind === "w" && t.who === k)) D.activity[k].active += 1; });
-      D.tx = tx0.concat(moves.map((m) => ({ at: at(m.t), gw: g0, who: m.who, in: m.in, out: m.out, kind: m.kind, ok: m.ok !== false })));
+      D.tx = tx0.concat(moves.map((m) => ({ at: m.at || at(m.t), gw: g0, who: m.who, in: m.in, out: m.out, kind: m.kind, ok: m.ok !== false })));
       D.waiversProcessed = true; if (D.league && D.league.mode === "waivers") D.league.mode = "free-agency";
       if (Array.isArray(D.waiverRuns) && D.waiverRuns[D.waiverRuns.length - 1] !== g0) D.waiverRuns = D.waiverRuns.concat([g0]);
       return B;
@@ -572,7 +572,11 @@ const PRE_BLK = LP.preRun(MC), SHIP_PRE = !PRE_BLK.rewound;
     const same = (o) => !!base.R && !!o.R && canon(o.R) === canon(base.R);
     const p1 = tryRewind(plantMoves([{ who: A, in: X, out: Y, kind: "f", t: 2 }])), p1x = tryRewind(plantMoves([{ who: A, in: X, out: Y, kind: "x", t: 2 }]));
     ok("E-257 a free-agent move that touches no player the run moved (" + who(P[X]) + " for " + who(P[Y]) + ") is taken back: the planted block rewound is this block rewound", same(p1), p1.e, true);
-    ok("mutation: the same move left in place (the rewind as it was before E-257) is caught: the rewound block still holds it, with no error", !!p1x.R && !same(p1x), p1x.e, true);
+    /* E-258 (the third read of E-257): the leftover row of an unknown kind stays in tx whatever the rewind does, so this line
+       reads the rosters themselves, as its label says, not only that the rewound block differs */
+    const holds = (o) => !!o.R && o.R.draft.rosters[A].indexOf(X) >= 0 && o.R.draft.rosters[A].indexOf(Y) < 0;
+    ok("mutation: the same move left in place (the rewind as it was before E-257) is caught: the rewound block still holds it on the rosters (" + who(P[X]) + " on the manager's roster, " + who(P[Y]) + " off it), with no error",
+      !!p1x.R && !same(p1x) && holds(p1x), p1x.e || (p1x.R && !holds(p1x) ? "the rosters do not hold the move" : ""), true);
     const failed = tryRewind(plantMoves([{ who: A, in: X, out: Y, kind: "f", ok: false, t: 2 }]));
     ok("E-257 a failed free-agent row leaves no trace: the planted block rewound is this block rewound (the row out of tx, the manager's free count back)", same(failed), failed.e, true);
     const tie = tryRewind(plantMoves([{ who: A, in: X, out: Y, kind: "w", t: 1 }, { who: A, in: Z, out: X, kind: "f", t: 2 }, { who: A, in: W, out: Z, kind: "f", t: 2 }]));
@@ -583,6 +587,16 @@ const PRE_BLK = LP.preRun(MC), SHIP_PRE = !PRE_BLK.rewound;
     cutB.draft.tx = Array.from({ length: LP.TX_WINDOW }, (_, j) => Object.assign({}, gRows.length ? gRows[j % gRows.length] : { at: at(1), gw: g0, who: A, in: X, out: Y, kind: "w", ok: false }));
     const cut = tryRewind(cutB);
     ok("E-257 a full log with nothing older than this gameweek may have lost the run's earliest claims: the rewind refuses it rather than take back part of the run", !cut.R && /may be cut/.test(cut.e), cut.e || "no throw", true);
+    /* E-258 (the third read of E-257): times are compared as times, and a log the rewind cannot read is refused */
+    const sec = at(2).replace(/\.\d+Z$/, "Z"), sec5 = sec.replace(/Z$/, ".500000Z");
+    const mixed = tryRewind(plantMoves([{ who: A, in: X, out: Y, kind: "w", t: 1 }, { who: A, in: Z, out: X, kind: "f", at: sec }, { who: A, in: W, out: Z, kind: "f", at: sec5 }]));
+    ok("E-258 two free-agent moves in one second, the first time written without a fraction (" + sec.slice(11) + ") and the later with one (" + sec5.slice(11) + "), are taken back by time, not as text: the planted block rewound is this block rewound", same(mixed), mixed.e, true);
+    const badGw = (v) => { const B = JSON.parse(JSON.stringify(MC)); B.draft.tx = (B.draft.tx || []).concat([{ at: at(4), gw: v, who: A, in: X, out: Y, kind: "f", ok: false }]);
+      const th = (f) => { try { f(B); return "no throw"; } catch (e) { return String((e && e.message) || e); } };
+      return Object.assign(tryRewind(B), { pc: th(LP.processedClaims), pf: th(LP.freeMoves) }); };
+    const txt = badGw(String(g0)), nul = badGw(null);
+    ok("E-258 a log row whose gameweek is text (\"" + g0 + "\") or missing (null) is refused, by the rewind and by the two counts the callers read: the gameweek's rows cannot be told from the rest, so each throws rather than pass the row by",
+      !txt.R && !nul.R && [txt.e, nul.e, txt.pc, nul.pc, txt.pf, nul.pf].every((m) => /not a whole number/.test(m)), [txt.e || "no throw", nul.e || "no throw", txt.pc, nul.pc, txt.pf, nul.pf].join(" · "), true);
     if (Bm == null || V == null) ok("E-257 a second manager's moves are planted on this block", false, "no second manager with a player untouched by the gameweek's moves");
     else {
       const p2 = tryRewind(plantMoves([{ who: A, in: X, out: Y, kind: "w", t: 1 }, { who: Bm, in: Y, out: V, kind: "f", t: 2 }]));
@@ -603,6 +617,11 @@ const PRE_BLK = LP.preRun(MC), SHIP_PRE = !PRE_BLK.rewound;
   const Cr = SHIP_PRE ? PRE.claims : AN.buildDraftSheet(Mr, PRE_BLK.MC, PLAN.draft.pairs, { mc: true, fitOnly: true });
   ok("the pre-run claims rules read a pre-run sheet: " + (SHIP_PRE ? "the shipped one" : "buildDraftSheet's on the pre-run block, " + LP.takenText(PRE_BLK) + " of the league's log") + " (" + (Cr.sheet || []).length + " lines)",
     Cr.phase === undefined && PRE_BLK.MC.draft.waiversProcessed !== true && LP.processedClaims(PRE_BLK.MC).length === 0 && LP.freeMoves(PRE_BLK.MC).length === 0, "", true);
+  /* E-258 (the third read of E-257): on a rebuilt block that test holds by construction (rewindRun clears the gameweek's rows),
+     so it is paired with the two states it must refuse: one of the gameweek's free-agent moves, or one processed claim, left in the log */
+  const preTest = (B) => B.draft.waiversProcessed !== true && LP.processedClaims(B).length === 0 && LP.freeMoves(B).length === 0;
+  const leftIn = (kind) => { const Q = JSON.parse(JSON.stringify(PRE_BLK.MC)); Q.draft.tx = (Q.draft.tx || []).concat([{ at: MC.asOf, gw: Number(MC.gw.next), who: "planted", in: 1, out: 2, kind, ok: true }]); return Q; };
+  ok("mutation: a pre-run block that still holds one of the gameweek's free-agent moves, or one processed claim, fails that test", preTest(PRE_BLK.MC) && !preTest(leftIn("f")) && !preTest(leftIn("w")), "", true);
   claimsRules({ MC: PRE_BLK.MC, M: Mr, C: Cr, shipped: SHIP_PRE }, SHIP_PRE ? "" : " — on the pre-run block");
   // the settled rules on a settled sheet: the shipped one, or the pre-run block marked processed (its claims part is the B7 sheet)
   if (SHIP_PRE) { const X = LP.markProcessed(MC), Mx = ENG.create(X); claimsRules({ MC: X, M: Mx, C: AN.buildDraftSheet(Mx, X, PLAN.draft.pairs, { mc: true, fitOnly: true }), shipped: false }, " — on the block marked processed"); }

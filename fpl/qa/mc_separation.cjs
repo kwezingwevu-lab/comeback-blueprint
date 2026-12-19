@@ -282,6 +282,13 @@ ok("the two kinds of block are rebuilt from this one: pre-run " + (PRE_BLK.rewou
   "; settled with sign-now lines: " + (SET_BLK ? SET_BLK.source + ", " + SET_BLK.sheet.now.length + " lines" : "none could be built"),
   MCr.draft.waiversProcessed !== true && LP.processedClaims(MCr).length === 0 && LP.freeMoves(MCr).length === 0 && !!SET_BLK && SET_BLK.sheet.now.length > 0, "", true);
 {
+  /* E-258 (the third read of E-257): on a rebuilt block the pre-run part of that test holds by construction (rewindRun clears the
+     gameweek's rows), so it is paired with the two states it must refuse: one free-agent move, or one processed claim, left in the log */
+  const preTest = (B) => B.draft.waiversProcessed !== true && LP.processedClaims(B).length === 0 && LP.freeMoves(B).length === 0;
+  const leftIn = (kind) => { const Q = JSON.parse(JSON.stringify(MCr)); Q.draft.tx = (Q.draft.tx || []).concat([{ at: MC.asOf, gw: Number(MC.gw.next), who: "planted", in: 1, out: 2, kind, ok: true }]); return Q; };
+  ok("mutation: a pre-run block that still holds one of the gameweek's free-agent moves, or one processed claim, fails the pre-run test above", preTest(MCr) && !preTest(leftIn("f")) && !preTest(leftIn("w")), "", true);
+}
+{
   const c = classicChanged(MC), Mc = ENG.create(c), dEnd = M.CFG.draftEnd;
   const same = pack(M.draftMoves(M.draftRoster(), next, dEnd, { perPos: 4 })) === pack(Mc.draftMoves(Mc.draftRoster(), next, dEnd, { perPos: 4 }))
     && JSON.stringify(M.rivalClaimLists(next, dEnd, 4)) === JSON.stringify(Mc.rivalClaimLists(next, dEnd, 4))

@@ -48,24 +48,32 @@ const clone = (o) => JSON.parse(JSON.stringify(o));
 /* pipeline/bake.js keeps the league's last 40 transactions (dtx.slice(-40)); pipeline/score_ledger.cjs's TX_WINDOW is the same */
 const TX_WINDOW = 40;
 
+/* E-258 (the third read of E-257): every filter here compares the gameweek with ===, so a row whose gameweek is text or missing
+   would be passed by without a sound. The log is read through this one check, which refuses such a block. */
+function gwRows(MC0) {
+  const tx = MC0.draft && Array.isArray(MC0.draft.tx) ? MC0.draft.tx : [], odd = tx.filter((t) => t && !Number.isInteger(t.gw));
+  if (odd.length) throw new Error("the league's log in the block has " + odd.length + " row" + (odd.length === 1 ? "" : "s") + " whose gameweek is not a whole number (" + JSON.stringify(odd[0].gw) + "), so GW" + Number(MC0.gw.next) + "'s rows cannot be told from the rest");
+  return tx;
+}
+
 function processedClaims(MC0) {
-  const g = Number(MC0.gw.next), tx = MC0.draft && Array.isArray(MC0.draft.tx) ? MC0.draft.tx : [];
-  return tx.filter((t) => t && t.gw === g && t.kind === "w" && t.ok === true);
+  const g = Number(MC0.gw.next);
+  return gwRows(MC0).filter((t) => t && t.gw === g && t.kind === "w" && t.ok === true);
 }
 
 function freeMoves(MC0) {
-  const g = Number(MC0.gw.next), tx = MC0.draft && Array.isArray(MC0.draft.tx) ? MC0.draft.tx : [];
-  return tx.filter((t) => t && t.gw === g && t.kind === "f" && t.ok === true);
+  const g = Number(MC0.gw.next);
+  return gwRows(MC0).filter((t) => t && t.gw === g && t.kind === "f" && t.ok === true);
 }
 
 function rewindRun(MC0) {
   const R = clone(MC0), D = R.draft, g = Number(R.gw.next), byId = {};
   D.waiversProcessed = false;
   R.players.forEach((p) => { byId[p.id] = p; });
-  const tx = Array.isArray(D.tx) ? D.tx : [], run = tx.filter((t) => t && t.gw === g && t.kind === "w");
+  const tx = gwRows(R), run = tx.filter((t) => t && t.gw === g && t.kind === "w");
   /* a full window with nothing older than this gameweek may have lost its earliest rows, the run's first claims among them:
      refuse rather than take back part of the run (E-257, the reads of the fix; score_ledger waits on the same window) */
-  if (tx.length >= TX_WINDOW && !tx.some((t) => t && Number(t.gw) < g)) throw new Error("the league's log in the block may be cut: its " + tx.length + " rows hold nothing older than GW" + g + ", so the run's earliest claims may be missing (bake keeps the last " + TX_WINDOW + ")");
+  if (tx.length >= TX_WINDOW && !tx.some((t) => t && t.gw < g)) throw new Error("the league's log in the block may be cut: its " + tx.length + " rows hold nothing older than GW" + g + ", so the run's earliest claims may be missing (bake keeps the last " + TX_WINDOW + ")");
   /* free agency opens only once the run has passed, so this gameweek's free-agent moves came after it: take them back out
      first, newest first, or a claim whose player was later dropped (19 Dec 07:53Z: a rival signed Matheus N. for Struijk,
      whom they had claimed in the run) is not on the rosters to rewind. Newest first by time, the log's own order breaking a
@@ -73,8 +81,10 @@ function rewindRun(MC0) {
      nobody, or the order is wrong and the rewind refuses rather than write an ownership the rosters contradict. A failed
      row moved no one: it only leaves tx and the free count, as the run's failed claims leave tx and the claims count. */
   const fRows = tx.filter((t) => t && t.gw === g && t.kind === "f"), free = fRows.filter((t) => t.ok === true);
-  const atOf = (t) => (typeof t.at === "string" ? t.at : "");
-  free.map((t, k) => [t, k]).sort((a, b) => (atOf(a[0]) < atOf(b[0]) ? 1 : atOf(a[0]) > atOf(b[0]) ? -1 : b[1] - a[1])).forEach((e) => {
+  /* times are read as times, not compared as text: within one second "…:02Z" sorts after "…:02.500000Z" as text (E-258).
+     Date.parse keeps whole milliseconds, so moves inside one millisecond fall to the log's own order, which is the feed's */
+  const atOf = (t) => { const v = typeof t.at === "string" ? Date.parse(t.at) : NaN; return Number.isFinite(v) ? v : -Infinity; };
+  free.map((t, k) => [t, k]).sort((a, b) => (atOf(b[0]) - atOf(a[0])) || (b[1] - a[1])).forEach((e) => {
     const t = e[0], r = D.rosters[t.who], i = Array.isArray(r) ? r.indexOf(t.in) : -1, what = "the free-agent move " + t.in + " for " + t.out + " by " + t.who;
     if (!byId[t.in] || !byId[t.out]) throw new Error(what + " names a player the block does not carry");
     if (i < 0) throw new Error(what + " is not on the settled rosters");
