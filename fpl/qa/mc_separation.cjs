@@ -28,8 +28,8 @@
  *     · every precomputed result (data/pre.json) carries the one game it belongs to, and the review keeps the two
  *       apart.
  *   On both kinds of block (the fix of 30 Nov 2026, round two; qa/lib_prerun.cjs). The pre-run claims sheet is checked on
- *   a pre-run block (the shipped one, or a settled one with this gameweek's processed claims taken back out of the league's
- *   log), the two-part sheet on a settled block whose sign-now part has lines whatever the week holds, and a settled sheet
+ *   a pre-run block (the shipped one, or a settled one with this gameweek's free-agent moves and processed claims taken back
+ *   out of the league's log, E-257), the two-part sheet on a settled block whose sign-now part has lines whatever the week holds, and a settled sheet
  *   as shipped with no sign-now line on its own (its next run's claims included); each with a mutation that bites.
  *
  * HOW THE APP IS LOADED
@@ -270,17 +270,17 @@ const classicChanged = (X) => {
    "one signing's Draft status changed" had no signing to change and went red on an honest week; and the pre-run claims sheet
    was built on the settled block itself, a sheet for a week that never existed. Restated, never loosened (E-193): each rule
    runs on the kind of block it is about, rebuilt from the block by the builder's own calls (qa/lib_prerun.cjs):
-     - the pre-run claims sheet on the pre-run block (the shipped one, or the settled one with this gameweek's processed
-       claims taken back out of the league's log), with a mutation that bites;
+     - the pre-run claims sheet on the pre-run block (the shipped one, or the settled one with this gameweek's free-agent
+       moves and processed claims taken back out of the league's log, E-257), with a mutation that bites;
      - the two-part sheet on a settled block whose sign-now part has lines whatever the week holds (the shipped one when it
        has lines, else the pre-run block marked processed), with the signing mutation;
      - and the two-part sheet as shipped gets its own rule when it is not that block: identical, next run's claims included,
        with a mutation on a next-run claim. */
 const PRE_BLK = LP.preRun(MC), MCr = PRE_BLK.MC;
 const SET_BLK = LP.settledLines(MC, ENG, AN, PLAN.draft.pairs);
-ok("the two kinds of block are rebuilt from this one: pre-run " + (PRE_BLK.rewound ? "with the run's " + PRE_BLK.taken + " processed claims taken back out" : "as shipped") +
+ok("the two kinds of block are rebuilt from this one: pre-run " + (PRE_BLK.rewound ? "with " + LP.takenText(PRE_BLK) : "as shipped") +
   "; settled with sign-now lines: " + (SET_BLK ? SET_BLK.source + ", " + SET_BLK.sheet.now.length + " lines" : "none could be built"),
-  MCr.draft.waiversProcessed !== true && LP.processedClaims(MCr).length === 0 && !!SET_BLK && SET_BLK.sheet.now.length > 0, "", true);
+  MCr.draft.waiversProcessed !== true && LP.processedClaims(MCr).length === 0 && LP.freeMoves(MCr).length === 0 && !!SET_BLK && SET_BLK.sheet.now.length > 0, "", true);
 {
   const c = classicChanged(MC), Mc = ENG.create(c), dEnd = M.CFG.draftEnd;
   const same = pack(M.draftMoves(M.draftRoster(), next, dEnd, { perPos: 4 })) === pack(Mc.draftMoves(Mc.draftRoster(), next, dEnd, { perPos: 4 }))

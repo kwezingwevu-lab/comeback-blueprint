@@ -408,14 +408,21 @@ const claimsRules = (BLK, sfx) => {
   const off = WF ? wfOff(S) : ppOff(S);
   ok("every gain on the sheet is measured to the Draft horizon, GW" + next + " to GW" + dEnd + " (E-126)" + (WF ? ", as the swap on the roster, with the GW" + next + " figure beside it (E-225)" : ", player for player (B7)"), off.length === 0, off.join(","));
   if (WF && S.length) {
-    const pp = M.epRange(P[S[0].add], next, dEnd) - M.epRange(P[S[0].drop], next, dEnd);
-    ok("mutation: the first line's gain as the player-for-player difference (the horizon sheet's measure) is caught", Math.abs(pp - S[0].gain) > 1e-6 && wfOff([Object.assign({}, S[0], { gain: pp })].concat(S.slice(1))).length > 0, f2(pp) + " against " + f2(S[0].gain));
+    /* mutation: a line's gain as the player-for-player difference (the horizon sheet's measure), planted on the first line whose
+       two measures differ; only when they agree on every line is the first line put off by a point (E-257: on the pre-run block
+       rebuilt from 19 Dec's feeds the first line was 2.99 both ways and the next four differed). The line says which it used. */
+    const ppOf = (e) => M.epRange(P[e.add], next, dEnd) - M.epRange(P[e.drop], next, dEnd);
+    const k = S.findIndex((e) => Math.abs(ppOf(e) - e.gain) > 1e-6), j0 = k < 0 ? 0 : k, pp = k < 0 ? S[0].gain + 1 : ppOf(S[k]);
+    ok("mutation: a line's gain as the player-for-player difference (the horizon sheet's measure), on the first line where the two differ, or off by a point when they agree on every line, is caught",
+      wfOff(S.map((e, j) => (j === j0 ? Object.assign({}, e, { gain: pp }) : e))).length > 0,
+      (k < 0 ? "the two measures agree on all " + S.length + " lines, so the first is off by a point: " : "line " + (k + 1) + " of " + S.length + ", the horizon measure ") + f2(pp) + " against " + f2(S[j0].gain), true);
   }
   if (!WF && S.length) {
     // mutation: the first line's gain as the swap on the roster (the week-first sheet's measure), or off by a point when the two agree
     const sq = (ids) => ids.map((i) => P[i]), ids0 = roster.map((p) => p.id), sw = M.squadValue(sq(ids0.map((i) => i === S[0].drop ? S[0].add : i)), next, dEnd, false) - M.squadValue(roster, next, dEnd, false);
     const g2 = Math.abs(sw - S[0].gain) > 1e-6 ? sw : S[0].gain + 1;
-    ok("mutation: the first line's gain measured another way (" + f2(g2) + " for " + f2(S[0].gain) + ") is caught", ppOff([Object.assign({}, S[0], { gain: g2 })].concat(S.slice(1))).length > 0, "");
+    ok("mutation: the first line's gain measured another way (" + f2(g2) + " for " + f2(S[0].gain) + ") is caught", ppOff([Object.assign({}, S[0], { gain: g2 })].concat(S.slice(1))).length > 0,
+      g2 === sw ? "the swap on the roster" : "the two measures agree on the first line, so off by a point", true);
   }
   /* E-231 restated (E-193; the manager's rule of 30 Nov 2026, "GW13 points above all", and of 4 Dec, "the maximum possible
      points in GW14"). A week-first list is chosen for the coming gameweek and may give points up later (its "costs later"
@@ -488,12 +495,114 @@ const claimsRules = (BLK, sfx) => {
 };
 const okBase = ok;
 const PRE_BLK = LP.preRun(MC), SHIP_PRE = !PRE_BLK.rewound;
+/* E-257 (19 Dec 2026): the rewind takes this gameweek's free-agent moves back out first, newest first, then the run's claims.
+   Free agency opens once the run has passed, so a block baked after a free-agent move that drops a player won in the run
+   (19 Dec 07:53Z) is not the run's end state, and the rewind as it was threw before any rule here was read. Each state is
+   planted on a copy of this block from players it holds (a manager, one of their players and three free agents that no move of
+   the gameweek touches); the planted block, rewound, must be this block rewound, its draft and players fields field for field.
+   Nothing is typed from a week. Round two (the two reads of the fix) plants the moves that never threw as well, each beside
+   the mutation that is the rewind as it was (the move's kind changed, so it is not taken back): a move that touches no player
+   the run moved (four on 18 Dec), and a player a claim dropped whom another manager then signs (the game locks such a
+   player until the next run today; planted so the rewind does not lean on the lock). And four the rewind must refuse or
+   clear: a move the rosters do not show, two managers' moves over one player with their times swapped, a failed row, and a
+   full log with nothing older than the gameweek (bake's 40-row window may have cut it). Each refusal must be its own step's;
+   two moves with one time are taken back in the log's reverse order. */
+{
+  const g0 = Number(MC.gw.next), D0 = MC.draft, tx0 = Array.isArray(D0.tx) ? D0.tx : [];
+  const touched = new Set(); tx0.filter((t) => t && t.gw === g0).forEach((t) => { touched.add(t.in); touched.add(t.out); });
+  const A = Object.keys(D0.rosters).find((k) => D0.rosters[k].some((id) => !touched.has(id)));
+  const Y = A == null ? null : D0.rosters[A].find((id) => !touched.has(id));
+  const fr = MC.players.filter((p) => !p.do && p.ds === "a" && !touched.has(p.id)).map((p) => p.id), X = fr[0], Z = fr[1], W = fr[2];
+  const sk = (v) => (Array.isArray(v) ? v.map(sk) : v && typeof v === "object" ? Object.keys(v).sort().reduce((o, k) => { o[k] = sk(v[k]); return o; }, {}) : v);
+  const canon = (B) => JSON.stringify(sk({ draft: B.draft, players: B.players }));
+  const at = (k) => new Date(Date.parse(MC.asOf) - (10 - k) * 60000).toISOString();
+  // after the run and then free agency: A claimed X for Y in the run, then signed Z for X (and, in the chain, W for Z)
+  const plant = (chain, timesSwapped, faKind) => {
+    const B = JSON.parse(JSON.stringify(MC)), D = B.draft, byId = {}; B.players.forEach((p) => { byId[p.id] = p; });
+    const last = chain ? W : Z, r = D.rosters[A], mine = tx0.filter((t) => t && t.gw === g0 && t.kind === "w" && t.who === A);
+    r[r.indexOf(Y)] = last; delete byId[Y].do; byId[Y].ds = "a"; byId[X].ds = "l"; byId[last].do = A; byId[last].ds = "o";
+    const fa = [{ at: at(2), gw: g0, who: A, in: Z, out: X, kind: faKind, ok: true }].concat(chain ? [{ at: at(3), gw: g0, who: A, in: W, out: Z, kind: faKind, ok: true }] : []);
+    if (timesSwapped && fa.length === 2) { const t = fa[0].at; fa[0].at = fa[1].at; fa[1].at = t; }
+    D.tx = tx0.concat([{ at: at(1), gw: g0, who: A, in: X, out: Y, kind: "w", ok: true }], fa);
+    D.waiversProcessed = true; if (D.league && D.league.mode === "waivers") D.league.mode = "free-agency";
+    if (Array.isArray(D.waiverRuns) && D.waiverRuns[D.waiverRuns.length - 1] !== g0) D.waiverRuns = D.waiverRuns.concat([g0]);
+    const a = D.activity && D.activity[A];
+    if (a) { a.claims += 1; a.won += 1; if (!mine.length) a.active += 1; if (typeof a.free === "number" && faKind === "f") a.free += fa.length; }
+    return B;
+  };
+  const owns = (B) => { const D = B.draft, bad = [], seen = {}, byId = {}; B.players.forEach((p) => { byId[p.id] = p; });
+    Object.keys(D.rosters).forEach((k) => D.rosters[k].forEach((id) => { if (seen[id]) bad.push(id + " on two rosters"); seen[id] = k;
+      const p = byId[id]; if (!p) bad.push(id + " is no player"); else if (p.do !== k || p.ds !== "o") bad.push(who(P[id]) + " on a roster but owned " + p.do + "/" + p.ds); }));
+    B.players.forEach((p) => { if (p.do && seen[p.id] !== p.do) bad.push(who(P[p.id]) + " owned but not on that roster"); if (!p.do && p.ds === "o") bad.push(who(P[p.id]) + " o with no owner"); });
+    return bad; };
+  if (A == null || Y == null || W == null) ok("E-257 the rewind's free-agent step is planted on this block", false, "no manager's player and three free agents untouched by the gameweek's moves");
+  else {
+    const tryRewind = (B) => { try { return { R: LP.rewindRun(B), e: "" }; } catch (e) { return { R: null, e: String((e && e.message) || e) }; } };
+    const base = tryRewind(MC), one = tryRewind(plant(false, false, "f")), chain = tryRewind(plant(true, false, "f"));
+    const runOnly = tryRewind(plant(false, false, "x")), oldestFirst = tryRewind(plant(true, true, "f"));
+    ok("E-257 a player won in the run and dropped in free agency after it: the free-agent move is taken back first, and the planted block rewound is this block rewound, field for field (" + who(P[Y]) + " back on the roster, " + who(P[X]) + " and " + who(P[Z]) + " free)",
+      !!base.R && !!one.R && canon(one.R) === canon(base.R), base.e || one.e, true);
+    ok("E-257 two free-agent moves in a chain (" + who(P[Z]) + " for " + who(P[X]) + ", then " + who(P[W]) + " for " + who(P[Z]) + ") are taken back newest first, then the claim: the planted block rewound is this block rewound",
+      !!base.R && !!chain.R && canon(chain.R) === canon(base.R), chain.e, true);
+    ok("mutation: the same block with the free-agent move left in place (only the run taken back, the rewind as it was before E-257) throws",
+      !runOnly.R && /^the run's claim .* is not on the settled rosters$/.test(runOnly.e), runOnly.e || "no throw", true);
+    ok("mutation: the same chain with its two times swapped, so taken back oldest first, throws", !oldestFirst.R && /^the free-agent move .* is not on the settled rosters$/.test(oldestFirst.e), oldestFirst.e || "no throw", true);
+    const bad = owns(PRE_BLK.MC);
+    ok("E-257 on the " + (SHIP_PRE ? "shipped pre-run" : "rewound") + " block every rostered player is his manager's (o), none is on two rosters, and every owned player is on his owner's roster", bad.length === 0, bad.slice(0, 3).join("; "));
+    const mv = JSON.parse(JSON.stringify(PRE_BLK.MC)), ks = Object.keys(mv.draft.rosters), idm = mv.draft.rosters[ks[0]][0];
+    mv.draft.rosters[ks[0]] = mv.draft.rosters[ks[0]].slice(1); mv.draft.rosters[ks[1]] = mv.draft.rosters[ks[1]].concat([idm]);
+    ok("mutation: one player moved to another manager's roster, his owner left as it was, is caught", owns(mv).length > 0, "");
+    // round two: a planted log, each move applied in order to a copy of this block as the game would apply it, then written to tx
+    const Bm = Object.keys(D0.rosters).find((k) => k !== A && D0.rosters[k].some((id) => !touched.has(id)));
+    const V = Bm == null ? null : D0.rosters[Bm].find((id) => !touched.has(id));
+    const plantMoves = (moves) => {
+      const B = JSON.parse(JSON.stringify(MC)), D = B.draft, byId = {}, claimed = {}; B.players.forEach((p) => { byId[p.id] = p; });
+      moves.forEach((m) => {
+        if (m.apply !== false && m.ok !== false) { const r = D.rosters[m.who]; r[r.indexOf(m.out)] = m.in; byId[m.in].do = m.who; byId[m.in].ds = "o"; delete byId[m.out].do; byId[m.out].ds = "l"; }
+        const a = D.activity && D.activity[m.who];
+        if (a && m.kind === "w") { a.claims += 1; if (m.ok !== false) a.won += 1; claimed[m.who] = true; }
+        if (a && m.kind === "f" && typeof a.free === "number") a.free += 1;
+      });
+      Object.keys(claimed).forEach((k) => { if (!tx0.some((t) => t && t.gw === g0 && t.kind === "w" && t.who === k)) D.activity[k].active += 1; });
+      D.tx = tx0.concat(moves.map((m) => ({ at: at(m.t), gw: g0, who: m.who, in: m.in, out: m.out, kind: m.kind, ok: m.ok !== false })));
+      D.waiversProcessed = true; if (D.league && D.league.mode === "waivers") D.league.mode = "free-agency";
+      if (Array.isArray(D.waiverRuns) && D.waiverRuns[D.waiverRuns.length - 1] !== g0) D.waiverRuns = D.waiverRuns.concat([g0]);
+      return B;
+    };
+    const same = (o) => !!base.R && !!o.R && canon(o.R) === canon(base.R);
+    const p1 = tryRewind(plantMoves([{ who: A, in: X, out: Y, kind: "f", t: 2 }])), p1x = tryRewind(plantMoves([{ who: A, in: X, out: Y, kind: "x", t: 2 }]));
+    ok("E-257 a free-agent move that touches no player the run moved (" + who(P[X]) + " for " + who(P[Y]) + ") is taken back: the planted block rewound is this block rewound", same(p1), p1.e, true);
+    ok("mutation: the same move left in place (the rewind as it was before E-257) is caught: the rewound block still holds it, with no error", !!p1x.R && !same(p1x), p1x.e, true);
+    const failed = tryRewind(plantMoves([{ who: A, in: X, out: Y, kind: "f", ok: false, t: 2 }]));
+    ok("E-257 a failed free-agent row leaves no trace: the planted block rewound is this block rewound (the row out of tx, the manager's free count back)", same(failed), failed.e, true);
+    const tie = tryRewind(plantMoves([{ who: A, in: X, out: Y, kind: "w", t: 1 }, { who: A, in: Z, out: X, kind: "f", t: 2 }, { who: A, in: W, out: Z, kind: "f", t: 2 }]));
+    ok("E-257 two free-agent moves with one time (" + who(P[Z]) + " for " + who(P[X]) + ", then " + who(P[W]) + " for " + who(P[Z]) + ") are taken back in the log's reverse order, the later row first: the planted block rewound is this block rewound", same(tie), tie.e, true);
+    const ghost = tryRewind(plantMoves([{ who: A, in: X, out: Y, kind: "f", t: 2, apply: false }]));
+    ok("E-257 a free-agent move the rosters do not show is refused, not skipped: the rewind throws", !ghost.R && /^the free-agent move .* is not on the settled rosters$/.test(ghost.e), ghost.e || "no throw", true);
+    const cutB = JSON.parse(JSON.stringify(MC)), gRows = tx0.filter((t) => t && t.gw === g0);
+    cutB.draft.tx = Array.from({ length: LP.TX_WINDOW }, (_, j) => Object.assign({}, gRows.length ? gRows[j % gRows.length] : { at: at(1), gw: g0, who: A, in: X, out: Y, kind: "w", ok: false }));
+    const cut = tryRewind(cutB);
+    ok("E-257 a full log with nothing older than this gameweek may have lost the run's earliest claims: the rewind refuses it rather than take back part of the run", !cut.R && /may be cut/.test(cut.e), cut.e || "no throw", true);
+    if (Bm == null || V == null) ok("E-257 a second manager's moves are planted on this block", false, "no second manager with a player untouched by the gameweek's moves");
+    else {
+      const p2 = tryRewind(plantMoves([{ who: A, in: X, out: Y, kind: "w", t: 1 }, { who: Bm, in: Y, out: V, kind: "f", t: 2 }]));
+      const p2x = tryRewind(plantMoves([{ who: A, in: X, out: Y, kind: "w", t: 1 }, { who: Bm, in: Y, out: V, kind: "x", t: 2 }]));
+      ok("E-257 a player a claim dropped, then signed in free agency by another manager (" + who(P[Y]) + ", for " + who(P[V]) + "), is taken back first, then the claim: the planted block rewound is this block rewound", same(p2), p2.e, true);
+      const two = p2x.R ? owns(p2x.R).filter((x) => / on two rosters$/.test(x)) : [];
+      ok("mutation: the same signing left in place (the rewind as it was before E-257) leaves that player on two rosters with no error, and the ownership check catches it", !!p2x.R && two.length > 0, p2x.e || two.join("; "), true);
+      const inOrder = tryRewind(plantMoves([{ who: A, in: X, out: Y, kind: "f", t: 2 }, { who: Bm, in: Y, out: V, kind: "f", t: 3 }]));
+      const swapped = tryRewind(plantMoves([{ who: A, in: X, out: Y, kind: "f", t: 3 }, { who: Bm, in: Y, out: V, kind: "f", t: 2 }]));
+      ok("E-257 two managers' free-agent moves over one player (" + who(P[Y]) + " dropped by one, then signed by the other) are taken back newest first: the planted block rewound is this block rewound", same(inOrder), inOrder.e, true);
+      ok("mutation: the same two moves with their times swapped are refused: the rewind throws rather than leave an ownership the rosters contradict", !swapped.R && /does not match the ownership/.test(swapped.e), swapped.e || "no throw", true);
+    }
+  }
+}
 {
   // the pre-run rules on a pre-run sheet: the shipped one, or the one the builder writes on the block rebuilt from the run's log
   const Mr = SHIP_PRE ? M : ENG.create(PRE_BLK.MC);
   const Cr = SHIP_PRE ? PRE.claims : AN.buildDraftSheet(Mr, PRE_BLK.MC, PLAN.draft.pairs, { mc: true, fitOnly: true });
-  ok("the pre-run claims rules read a pre-run sheet: " + (SHIP_PRE ? "the shipped one" : "buildDraftSheet's on the pre-run block, the run's " + PRE_BLK.taken + " processed claims taken back out of the league's log") + " (" + (Cr.sheet || []).length + " lines)",
-    Cr.phase === undefined && PRE_BLK.MC.draft.waiversProcessed !== true && LP.processedClaims(PRE_BLK.MC).length === 0, "", true);
+  ok("the pre-run claims rules read a pre-run sheet: " + (SHIP_PRE ? "the shipped one" : "buildDraftSheet's on the pre-run block, " + LP.takenText(PRE_BLK) + " of the league's log") + " (" + (Cr.sheet || []).length + " lines)",
+    Cr.phase === undefined && PRE_BLK.MC.draft.waiversProcessed !== true && LP.processedClaims(PRE_BLK.MC).length === 0 && LP.freeMoves(PRE_BLK.MC).length === 0, "", true);
   claimsRules({ MC: PRE_BLK.MC, M: Mr, C: Cr, shipped: SHIP_PRE }, SHIP_PRE ? "" : " — on the pre-run block");
   // the settled rules on a settled sheet: the shipped one, or the pre-run block marked processed (its claims part is the B7 sheet)
   if (SHIP_PRE) { const X = LP.markProcessed(MC), Mx = ENG.create(X); claimsRules({ MC: X, M: Mx, C: AN.buildDraftSheet(Mx, X, PLAN.draft.pairs, { mc: true, fitOnly: true }), shipped: false }, " — on the block marked processed"); }
@@ -539,7 +648,7 @@ const PRE_BLK = LP.preRun(MC), SHIP_PRE = !PRE_BLK.rewound;
 /* The fix of 30 Nov 2026, round two: these checks ran on the shipped block with the flag flipped each way. On a block baked
    after the run the flipped "pre-run" copy already holds the run's claims (a week that never existed), and the sign-now
    part can be empty, so every sign-now mutation was skipped. Restated (E-193): MCp is the pre-run block (the shipped one, or
-   the settled one with the run taken back out of the league's log); MCs is a settled block whose sign-now part has lines
+   the settled one with the run, and the free-agent moves after it, taken back out of the league's log); MCs is a settled block whose sign-now part has lines
    whatever the week holds (the shipped one when it has lines, else the pre-run block marked processed); and a settled
    shipped sheet with no sign-now line gets its own rules below (the part is empty because nothing qualifies, and the next
    run's claims are measured from the week they first count to the Draft horizon). */
