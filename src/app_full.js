@@ -615,6 +615,8 @@ function macros(phase){
 /* 11 Dec 2026, v18.5 (K74, LEDGER 43): a logged walk (type "Walk") is not a run. It stays in the log, in the run list, in the steps and in the rewards
    programmes' own rules, and stays out of the weekly running volume, the longest run, the latest-run pace and the week's run count. */
 function isWalkRow(r){return !!(r&&r.type==="Walk");}
+/* K77 (21 Dec 2026): the rows he logged himself, runs and walks counted apart ("2 logged by hand", "2 logged by hand and 1 walk"). */
+function handRunsTxt(){const h=(DB.runs||[]).filter(r=>r&&r.src!=="strava"),w=h.filter(isWalkRow).length;return (h.length-w)+" logged by hand"+(w?" and "+w+" walk"+(w===1?"":"s"):"");}
 function runRows(){return (DB.runs||[]).filter(r=>r&&!isWalkRow(r));}
 function bestRun(){const rs=DB.runs.filter(r=>!isWalkRow(r)&&parseFloat(r.dist)>0&&parseTime(r.time)>0).sort((a,b)=>String(b.date).localeCompare(String(a.date)));return rs[0]||null;}
 function pred10kFromLog(){const r=bestRun();if(!r)return null;const T=parseTime(r.time),D=parseFloat(r.dist);return {t10:T*Math.pow(10/D,1.06),r};}
@@ -1424,7 +1426,18 @@ function purposeTxt(v){const p=PURPOSE[v];return typeof p==="function"?p():(p||"
 var HOW_STEPS=[()=>"<b>Train.</b> The button in today’s card opens the session on the "+tabLab("lift")+" tab. Type reps and kg, then tap ✓ when each set is done.",()=>"<b>Eat.</b> Hit the calories and protein in today’s card every day; "+tabLab("fuel")+" has a meal plan that gets there.",()=>"<b>Measure.</b> Weigh in three mornings a week and tape your waist once a week in Quick log. The Weekly Review turns them into one verdict."];
 function howUseHTML(){return '<ol class="how-steps">'+HOW_STEPS.map(f=>"<li>"+f()+"</li>").join("")+'</ol><div class="how-tabs">'+["home","lift","run","roadmap","fuel","numbers","track","guide"].map(v=>'<div class="ht-row"><b>'+esc(tabLab(v))+'</b> '+(v==="home"?"Today, your goal and this week, in that order.":purposeTxt(v))+'</div>').join("")+'</div>';}
 function firstOpenHTML(){return '<div class="card" id="firstOpen"><div role="heading" aria-level="3" class="card-t">How this app works</div>'+howUseHTML()+'<p class="calc-note" id="glossHint">Dotted words explain themselves: tap one.</p></div>';}
-function dayDone(iso){return (DB.sessions||[]).some(x=>x&&x.dateISO===iso&&Object.values(x.entries||{}).some(a=>(a||[]).some(okSet)))||(DB.runs||[]).some(r=>r&&r.date===iso);}
+/* The strip's tick (K77, 21 Dec 2026): a day is ticked when what the plan put on it is in the log. A lift day: its own lift, wherever in that plan week it
+   was done, which is the rule the lift counter keeps in sessionsThisWeek() (a moved session fills its planned day; Extras, an extra session and a lift done
+   twice fill none). A run day or race day: a run logged that day, and a walk row is not a run (K74). A day with neither: anything logged that day.
+   The Fallback week (profile.phase "build") has four sessions on whatever days he trains and no planned day for any of them, so there a tile is ticked
+   by training on its own date: a lift session or a run, never a walk alone. */
+function weekLiftDone(ws){const e=dateAdd(ws,7),main=uniqDay((DB.sessions||[]).filter(x=>x&&x.dateISO>=ws&&x.dateISO<e&&x.day!=="extras"&&Object.values(x.entries||{}).some(a=>(a||[]).some(okSet)))),left=[],out={};
+  for(let i=0;i<7;i++){const d=dateAdd(ws,i),p=dayPlan(d);if(p.kind==="lift"&&p.key)left.push({d,k:p.key});}
+  main.forEach(x=>{const j=left.findIndex(p=>p.k===x.day);if(j>=0){out[left[j].d]=true;left.splice(j,1);}});return out;}
+function dayDone(iso){const p=dayPlan(iso),rows=(DB.runs||[]).filter(r=>r&&r.date===iso),ran=rows.some(r=>!isWalkRow(r)),lifted=()=>(DB.sessions||[]).some(x=>x&&x.dateISO===iso&&Object.values(x.entries||{}).some(a=>(a||[]).some(okSet)));
+  if(gmFallback())return ran||lifted();
+  if(p.kind==="lift")return !!weekLiftDone(weekStartISO(planWeekOf(iso)))[iso];if(p.kind==="run"||p.kind==="race")return ran;
+  return rows.length>0||lifted();}
 function stripHintHTML(){return (!planStarted()||freshDevice()||planWeek()===1)?'<p class="calc-note" id="stripHint" style="margin:-2px 0 8px">Tap a day to open its session.</p>':"";}
 function weekLineHTML(){if(!planStarted())return "";const r=weeklyReview(),v=String(r.verdict||"").replace(/<[^>]+>/g,""),one=((v.match(/^.*?[.!?](\s|$)/)||[v])[0]).trim();
   if(!r.total)return `<button type="button" class="verdict info wk-line" id="weekLine" onclick="goToReview()">${esc(one)} ›</button>`;
@@ -1970,7 +1983,7 @@ function liveDataHTML(){return `<div id="liveData" style="margin-top:12px;paddin
   <div style="font-size:12px;color:var(--text-3);margin-top:4px;line-height:1.45">Every time the app opens it fetches your Strava activities and the race calendar from scratch. Your own logs are never wiped: runs from Strava are added next to them, matched by their Strava number. ${GARMIN_COPY}</div></div>`;}
 function liveRunHTML(){const strava=(DB.runs||[]).filter(r=>r&&r.src==="strava");return `<div class="card" id="liveRun"><div role="heading" aria-level="3" class="card-t cyan"><span class="ic">${ICON.run}</span>Strava activities</div>
   <div class="live-strava" style="font-size:13px;margin-top:6px;line-height:1.45">${stravaLineHTML()}</div>
-  <div style="font-size:12px;color:var(--text-2);margin-top:4px">${strava.length?strava.length+" Strava run"+(strava.length===1?"":"s")+" in your run log, next to "+((DB.runs||[]).length-strava.length)+" logged by hand.":"No Strava runs in your log yet."}</div>
+  <div style="font-size:12px;color:var(--text-2);margin-top:4px">${strava.length?strava.length+" Strava run"+(strava.length===1?"":"s")+" in your run log, next to "+handRunsTxt()+".":"No Strava runs in your log yet."}</div>
   <div style="font-size:12px;color:var(--text-3);margin-top:4px;line-height:1.45">${GARMIN_COPY}</div></div>`;}
 // Still unproven: the open score gaps, each with the one tap that closes it. No points and no score number here.
 function unprovenGaps(){const g=[],hc=(DB.health&&DB.health.hc)||{},miss=[];
@@ -2918,7 +2931,7 @@ function renderMileage(){
     const lr={};RR.forEach(r=>{const k=isoWeek(r.date);if(!lr[k]||r.dist>lr[k].dist)lr[k]={dist:r.dist,date:r.date};});const lk=Object.keys(lr).sort();lrEl.innerHTML=lk.length>1?lineChart([{points:lk.map(k=>({x:lr[k].date,value:lr[k].dist})),color:"var(--cyan)"}],{dec:1}):emptyMsg("Log runs across 2+ weeks to chart your longest run.");
   }
   {const wn=document.getElementById("walkNote"),nw=(DB.runs||[]).filter(isWalkRow).length;if(wn){wn.hidden=!nw;wn.textContent=nw?nw+" logged walk"+(nw===1?" is":"s are")+" in the list below. A walk counts toward your steps, not toward the weekly running volume or the longest run.":"";}}
-  document.getElementById("runList").innerHTML=[...DB.runs].sort((a,b)=>b.date.localeCompare(a.date)).slice(0,30).map((r,i)=>`<div class="log-row"><span class="ld">${fmtShort(r.date)}</span><span class="lv cyan">${esc(r.dist)}<span style="font-size:11px;color:var(--text-3)">km</span></span><span class="lx">${fmtPace(r.time/r.dist)}/km · ${esc(r.type)} · ${fmtClock(r.time)}</span><button class="del" data-delr="${esc(r.date)}|${esc(r.dist)}|${esc(r.time)}" aria-label="Delete run, ${fmtShort(r.date)}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4h8v2m-9 0l1 14h8l1-14" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>`).join("");
+  document.getElementById("runList").innerHTML=[...DB.runs].sort((a,b)=>b.date.localeCompare(a.date)).slice(0,30).map((r,i)=>`<div class="log-row"><span class="ld">${fmtShort(r.date)}</span><span class="lv cyan">${esc(r.dist)}<span style="font-size:11px;color:var(--text-3)">km</span></span><span class="lx">${fmtPace(r.time/r.dist)}/km · ${esc(r.type)} · ${fmtClock(r.time)}</span><button class="del" data-delr="${esc(r.date)}|${esc(r.dist)}|${esc(r.time)}" aria-label="Delete ${isWalkRow(r)?"walk":"run"}, ${fmtShort(r.date)}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4h8v2m-9 0l1 14h8l1-14" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>`).join("");
   document.querySelectorAll("[data-delr]").forEach(b=>b.addEventListener("click",()=>{const[d,ds,t]=b.dataset.delr.split("|"),prev=DB.runs.slice(),wasWalk=prev.some(x=>x.date===d&&x.dist==ds&&x.time==t&&isWalkRow(x));DB.runs=DB.runs.filter(x=>!(x.date===d&&x.dist==ds&&x.time==t));DB.save();renderMileage();renderPace();undoToast((wasWalk?"Walk":"Run")+" deleted",()=>{DB.runs=prev;DB.save();renderMileage();renderPace();});}));
 }
 function renderPace(){
@@ -3637,7 +3650,7 @@ function aiRunTxt(x){const d=+x.dist,s=+x.time>0?+x.time:parseTime(x.time);retur
 function aiCtxRuns(){const o={};
   if(planStarted()){const wk=planWeek(),ws=weekStartISO(wk),w=runWeek(wk);o.plan_week=wk;o.phase=w.phase;o.this_week=[];
     for(let i=0;i<7;i++){const iso=dateAdd(ws,i),r=runForDate(iso);if(r)o.this_week.push(dS(iso)+": "+r.title);}
-    const lg=(DB.runs||[]).filter(x=>x&&x.date>=ws&&x.date<dateAdd(ws,7)).sort((a,b)=>String(a.date).localeCompare(String(b.date)));if(lg.length)o.logged_this_week=lg.slice(0,6).map(aiRunTxt);}
+    const lg=(DB.runs||[]).filter(x=>x&&x.date>=ws&&x.date<dateAdd(ws,7)).sort((a,b)=>String(a.date).localeCompare(String(b.date))),lr=lg.filter(x=>!isWalkRow(x)),lw=lg.filter(isWalkRow);if(lr.length)o.logged_this_week=lr.slice(0,6).map(aiRunTxt);if(lw.length)o.walks_this_week=lw.slice(0,3).map(aiRunTxt);} /* K77: a logged walk is listed as a walk, never among the runs */
   const p=runPaces();
   o.paces=p?{from:(p.src.type==="Check"?"1 km check":"5 km time trial")+" on "+fmtShort(p.src.date),note:"estimates from his own run",five_km:fmtPace(p.p5)+"/km",ten_km:fmtPace(p.p10)+"/km",easy:fmtPace(p.easy)+"/km",long:fmtPace(p.long)+"/km",threshold:fmtPace(p.thr)+"/km"}:"none yet: no 1 km check or 5 km trial is logged, so runs go by the talk test";
   return o;}
@@ -3701,10 +3714,11 @@ function aiTools(){if(!aiCan("tools"))return [];
       if(dp.key&&GYM[dp.key]){o.lift=GYM[dp.key].name;o.exercises=GYM[dp.key].ex.map(e=>e.name+" "+fxSets(e)+"×"+e.reps);o.note="sets shown are this week's doses";}
       if(dp.run)o.run={title:dp.run.title,km:dp.run.km||null,type:dp.run.t,how:dp.run.det};
       return aiToolFit(o);}},
-   {name:"get_runs",description:"Read-only. Returns the runs he logged in the last N days (date, distance, time, pace, type) and his current pace estimates. Use it for questions about running progress.",
+   {name:"get_runs",description:"Read-only. Returns the runs he logged in the last N days (date, distance, time, pace, type) and his current pace estimates. Walks he logged come in a separate list, walks, and are not runs. Use it for questions about running progress.",
     inputSchema:{type:"object",properties:{days:{type:"integer",description:"1 to 120, default 28"}}},
     execute:function(inp){const n=num(inp&&inp.days,1,120,28),from=dateAdd(todayISO(),-n);
-      return aiToolFit({days:n,runs:(DB.runs||[]).filter(x=>x&&x.date>=from&&x.date<=todayISO()).sort((a,b)=>String(b.date).localeCompare(String(a.date))).slice(0,25).map(aiRunTxt),paces:aiCtxRuns().paces});}},
+      const all=(DB.runs||[]).filter(x=>x&&x.date>=from&&x.date<=todayISO()).sort((a,b)=>String(b.date).localeCompare(String(a.date))),wk=all.filter(isWalkRow),o={days:n};if(wk.length)o.walks=wk.slice(0,5).map(aiRunTxt);o.runs=all.filter(x=>!isWalkRow(x)).slice(0,25).map(aiRunTxt);o.paces=aiCtxRuns().paces;
+      return aiToolFit(o);}},
    {name:"get_events",description:"Read-only. Returns the races on the app's calendar in the next N days inside his search radius: name, date, distances, km from home, status. The list is the app's own; never add a race to it.",
     inputSchema:{type:"object",properties:{days:{type:"integer",description:"1 to 365, default 84"}}},
     execute:function(inp){const n=num(inp&&inp.days,1,365,84);return aiToolFit({days:n,radius_km:radiusKm,events:aiCtxRaces(n).map(r=>{delete r.i;return r;})});}},
@@ -3744,8 +3758,9 @@ function aiRevInput(){const r=weeklyReview(),ws=weekStartISO(r.wk),we=dateAdd(ws
     sleep_avg_h:aiR(r.sleepAvg,1),stress_1_to_5:r.stress,drinks:r.drinks,steps_avg:r.steps&&r.steps.days?r.steps.avg:null,steps_days:r.steps?r.steps.days:0,steps_target:STEP_TARGET,lean_change_estimate_kg:aiR(r.estLean,1),mode:modeName(effMode())};
   const sess=DB.sessions.filter(x=>x&&x.dateISO>=ws&&x.dateISO<we).map(x=>({d:x.dateISO,day:x.day,n:Object.values(x.entries||{}).reduce((a,arr)=>a+(arr||[]).filter(okSet).length,0)})).filter(x=>x.n>0).sort((a,b)=>a.d.localeCompare(b.d)).map(x=>fmtShort(x.d)+" "+((GYM[x.day]&&GYM[x.day].name)||x.day)+": "+x.n+" sets");
   const _pS=isDeloadISO(dateAdd(ws,-7))?dateAdd(ws,-14):dateAdd(ws,-7),now=bestE1RMByEx(ws,we),prev=bestE1RMByEx(_pS,dateAdd(_pS,7)),e1=Object.keys(now).filter(k=>prev[k]).map(k=>exLabel(k)+" "+Math.round(prev[k])+" → "+Math.round(now[k])).slice(0,10);
-  const wi=(DB.weight||[]).filter(x=>x&&x.date>=ws&&x.date<we&&+x.v>0).sort((a,b)=>String(a.date).localeCompare(String(b.date))).map(x=>fmtShort(x.date)+" "+(+x.v)),sl=aiCtxSleep(),rn=(DB.runs||[]).filter(x=>x&&x.date>=ws&&x.date<we).sort((a,b)=>String(a.date).localeCompare(String(b.date))).slice(0,6).map(aiRunTxt);
-  return {review,week:{from:ws,to:dateAdd(ws,6),today:t,sessions:sess,e1rm_last_week_to_this_week:e1,weighins_kg:wi,sleep:sl.nights?sl.log:"none logged",runs_logged:rn}};}
+  const wi=(DB.weight||[]).filter(x=>x&&x.date>=ws&&x.date<we&&+x.v>0).sort((a,b)=>String(a.date).localeCompare(String(b.date))).map(x=>fmtShort(x.date)+" "+(+x.v)),sl=aiCtxSleep(),rw=(DB.runs||[]).filter(x=>x&&x.date>=ws&&x.date<we).sort((a,b)=>String(a.date).localeCompare(String(b.date))),rn=rw.filter(x=>!isWalkRow(x)).slice(0,6).map(aiRunTxt),wn=rw.filter(isWalkRow).slice(0,3).map(aiRunTxt);
+  const wkO={from:ws,to:dateAdd(ws,6),today:t,sessions:sess,e1rm_last_week_to_this_week:e1,weighins_kg:wi,sleep:sl.nights?sl.log:"none logged",runs_logged:rn};if(wn.length)wkO.walks_logged=wn;
+  return {review,week:wkO};}
 function aiRevKey(inp){return "w"+inp.review.week+"|"+aiHash(JSON.stringify(inp));}
 function aiDebHas(){const d=GYM[curDay],s=d&&findLiftSession(curDay);return !!(s&&Object.values(s.entries||{}).some(a=>(a||[]).some(okSet)));}
 // The engine's reading of the next session for each exercise logged today: progressTarget with today's sets counted (asOf = tomorrow).
@@ -3861,8 +3876,8 @@ function aiNum(v,grp){if(typeof v==="number")return isFinite(v)?v:NaN;if(grp&&ty
 function aiIn(v,R){return typeof v==="number"&&isFinite(v)&&v>=R[0]&&v<=R[1];}
 // Text that came from Claude or from a note and is kept (a meal's name): the same plain-text rule the backup check applies (plainTxt), by construction.
 function aiClean(s,max){return String(s==null?"":s).replace(/[<>"'&\x60\\\x00-\x1f]/g," ").replace(/\s+/g," ").trim().slice(0,max||60);}
-function aiHasRuns(){return (DB.runs||[]).some(x=>x&&x.date&&+x.dist>0);}
-function aiCtxLastRuns(){return [...(DB.runs||[])].filter(x=>x&&x.date&&+x.dist>0).sort((a,b)=>String(b.date).localeCompare(String(a.date))).slice(0,3).map(x=>{const pl=planStarted()?runForDate(x.date):null,o={run:aiRunTxt(x),planned_that_day:pl?pl.title:"no run planned"};if(x.hr!=null&&isFinite(+x.hr))o.avg_hr=+x.hr;if(x.src==="strava")o.from="Strava";return o;});}
+function aiHasRuns(){return runRows().some(x=>x.date&&+x.dist>0);} /* K77: a walk alone is no run to ask about */
+function aiCtxLastRuns(){return runRows().filter(x=>x.date&&+x.dist>0).sort((a,b)=>String(b.date).localeCompare(String(a.date))).slice(0,3).map(x=>{const pl=planStarted()?runForDate(x.date):null,o={run:aiRunTxt(x),planned_that_day:pl?pl.title:"no run planned"};if(x.hr!=null&&isFinite(+x.hr))o.avg_hr=+x.hr;if(x.src==="strava")o.from="Strava";return o;});}
 
 /* ----- F4 / F4b: tell me what you did (a sentence, or a screenshot where the view can send pictures) ----- */
 // The lifts a note may log: only days the Lift tab shows this week (today's first), so a saved set can always be opened, changed and removed. id -> that day; a repeated name keeps its first id.
@@ -3903,7 +3918,7 @@ function aiLogItems(d){const out=[],t=todayISO();if(!d||typeof d!=="object"||Arr
     if(!aiIn(reps,AI_R.reps)||!Number.isInteger(reps))return add("set",nm,txt,false,"reps must be a whole number from 1 to 100");
     if(hasR&&!aiIn(rpe,AI_R.rpe))return add("set",nm,txt,false,"RPE must be between 0 and 10");
     add("set",nm,txt,true,"",{ex:id,kg,reps,rpe:hasR?rpe:null});});
-  if(d.run&&typeof d.run==="object"&&!Array.isArray(d.run)){const km=aiNum(d.run.km),r=isFinite(km)?Math.round(km*100)/100:NaN,sec=runTimeIn(d.run.time),ty=RUN_TYPES.includes(d.run.type)?d.run.type:"Easy",
+  if(d.run&&typeof d.run==="object"&&!Array.isArray(d.run)){const km=aiNum(d.run.km),r=isFinite(km)?Math.round(km*100)/100:NaN,sec=runTimeIn(d.run.time),ty=RUN_TYPES.find(x=>x.toLowerCase()===String(d.run.type==null?"":d.run.type).trim().toLowerCase())||"Easy",
       txt=(isFinite(r)?r+" km":"?")+(sec>0?" in "+fmtClock(sec):"")+" · "+ty;
     if(!aiIn(r,AI_R.km))add("run","Run",txt,false,"distance must be between 0.2 and 60 km");
     else if(!(sec>0))add("run","Run",txt,false,"the time needs minutes and seconds");

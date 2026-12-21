@@ -68,6 +68,8 @@ module.exports=async function(T){const H=await start();
     await p.ev(()=>{const b=document.getElementById('aiLogSave');if(b)b.click();});await W(200);
     const okDay=await p.ev(()=>({w:JSON.stringify(DB.weight)}));
     T('S5 the date field is checked on Save: 15 days back is refused and nothing is saved; a day inside the window saves under that day',tooOld.w===w0&&/more than 14 days back — nothing saved/.test(tooOld.toast||'')&&tooOld.prev&&okDay.w==='[{"date":"2026-11-30","v":88.4}]',J({tooOld,okDay}));
+    const lw=await pick({run:{km:3,time:'40:00',type:'walk'}}),jog=await pick({run:{km:3,time:'40:00',type:'Jog'}});
+    T('S4b a run type that differs only in case is read as that type (K77 review): "walk" previews as "· Walk", so a walk cannot be saved as an easy run; a type that is not on the list ("Jog") is still "· Easy"',lw.rows.some(r=>/^Run 3 km in 40:00 · Walk/.test(r))&&!lw.rows.some(r=>/· Easy/.test(r))&&jog.rows.some(r=>/^Run 3 km in 40:00 · Easy/.test(r)),J({lw:lw.rows,jog:jog.rows}));
     T('S: no page errors',p.errs.length===0,p.errs.join(' | ').slice(0,300));await p.close();}
 
   if(B('M')){ // ---- M. meal check and cb2_meals
@@ -127,11 +129,14 @@ module.exports=async function(T){const H=await start();
     const hid=await p.ev(()=>!document.getElementById('aiFit'));
     await p.ev(()=>{switchView('lift');});await W(300);
     const none=await p.ev(()=>({chip:!!document.querySelector('#runSec [data-ai-chip^="run:"]'),sec:!!document.getElementById('runSec')}));
+    const walk=await p.ev(async()=>{const W=ms=>new Promise(r=>setTimeout(r,ms)),g=id=>document.getElementById(id),ty=g('rlType'),d=g('rlDist'),t=g('rlTime'),s=g('rlSave');if(!ty||!d||!t||!s)return {err:'no form'};window.__rlT0=ty.value;
+      const set=(e,v)=>{e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));};set(ty,'Walk');set(d,'3');set(t,'40:00');s.click();await W(350);
+      const o={saved:DB.runs.filter(x=>x.type==='Walk').length,chip:!!document.querySelector('#runSec [data-ai-chip^="run:"]')};const t2=g('rlType');if(t2&&window.__rlT0){t2.value=window.__rlT0;t2.dispatchEvent(new Event('input',{bubbles:true}));t2.dispatchEvent(new Event('change',{bubbles:true}));}return o;});
     await p.ev(()=>{const g=id=>document.getElementById(id);const d=g('rlDist'),t=g('rlTime'),s=g('rlSave');if(!d||!t||!s)return;d.value='5';d.dispatchEvent(new Event('input',{bubbles:true}));t.value='35:00';t.dispatchEvent(new Event('input',{bubbles:true}));s.click();});await W(350);
     await setAI(p,{chunks:['Steady and easy, which is what the plan asked for.'],delay:30});
     const has=await p.ev(()=>{const c=document.querySelector('#runSec [data-ai-chip^="run:"]');const o={chip:!!c,q:c?c.textContent:''};if(c)c.click();return o;});await idle(p);await W(200);
     const cr=await calls(p),kr=cr[cr.length-1]||{};
-    T('F2 Hide removes the picks; “How was my last run?” is absent with no run logged, appears once one is, and sends his last runs with no invented pace (no pace check: “none yet”)',hid&&none.sec&&!none.chip&&has.chip&&has.q==='How was my last run?'&&kr.kind==='text'&&/"last_runs":\[\{"run":"30 Nov 5 km in 35:00 \(7:00\/km\)/.test(kr.text)&&/"paces":"none yet/.test(kr.text)&&/"scope":"run"/.test(kr.text),J({hid,none,has,kind:kr.kind,t:(kr.text||'').slice(-300)}));
+    T('F2 Hide removes the picks; “How was my last run?” is absent with no run logged and still absent after a walk is logged (K77), appears once a run is, and sends his last runs without the walk and with no invented pace (no pace check: “none yet”)',hid&&none.sec&&!none.chip&&!!walk&&!walk.err&&walk.saved===1&&walk.chip===false&&!/"last_runs":\[[^\]]*Walk/.test(kr.text||'')&&has.chip&&has.q==='How was my last run?'&&kr.kind==='text'&&/"last_runs":\[\{"run":"30 Nov 5 km in 35:00 \(7:00\/km\)/.test(kr.text)&&/"paces":"none yet/.test(kr.text)&&/"scope":"run"/.test(kr.text),J({hid,none,walk,has,kind:kr.kind,t:(kr.text||'').slice(-300)}));
     T('F: no page errors',p.errs.length===0,p.errs.join(' | ').slice(0,300));await p.close();}
   if(B('W')){ // ---- W. the new surfaces at 375 px: no overflow, 16 px inputs, controls 36 px or taller, hover rules inside a hover query
     const p=await H.open({iso:'2026-11-30',ai:{limits:IMG},w:375});

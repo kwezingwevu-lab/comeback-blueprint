@@ -295,6 +295,38 @@ const d5=await tt('2027-03-30');T('time: Tue 30 Mar 2027 (week 17) = Posterior s
 const SEED=o=>'localStorage.clear();'+Object.entries(Object.assign({cb2_pure:true},o)).map(([k,v])=>'localStorage.setItem('+JSON.stringify(k)+','+JSON.stringify(JSON.stringify(v))+');').join('');
 const ctxPage=async(iso,seed,more)=>{const c=await b.createBrowserContext();const q=await page(c,iso,SEED(seed||{})+(more||''));q.__ctx=c;return q;};
 const done=async q=>{await q.__ctx.close();};
+/* A real tap on the 3D figure (21 Dec 2026). The figure turns once when Track > Regions first shows it (FX-12, about 1.6 s) and eases after every
+   view change, so a point aimed now can be another muscle, or nothing, by the time the tap lands: GitHub run 48803515742 failed GMR2 that way, and
+   a tap 400 ms after aiming reproduces it here every time. gmTap waits for the figure to be at rest, aims, taps, and has the page record, at the
+   tap's own pointerup and before the module's handler runs in the same dispatch, what the module is about to find under it (the same canvas
+   point through debug().pickAt). A check takes its verdict only from a tap whose aim was true at that moment. A tap that landed elsewhere is aimed
+   again, at most GM_AIM_MAX times, on the probe's word alone and never on the app's result; each one is a NOTE, and a tap that never lands fails.
+   Before it is aimed again the pane's selection is put back as it stood before the first tap (the app's own gmSelect): a tap that landed on another
+   part of the same group would otherwise leave the group selected, and the next tap, on target, would switch it off. */
+const GM_AIM_MAX=6;
+const gmTap=async(q,slot,key,label,hook)=>{let re=0,aim=null,pt=null,front0=null,sel0=null,slow=0;   // hook(a): only the suite's own fault-injection runs pass one
+  const rest=async()=>{let still=0;const t0=Date.now();while(still<3&&Date.now()-t0<8000){const s=await q.evaluate(slot=>{const h=_gm.h&&_gm.h[slot];return !!h&&!h.debug().running;},slot);still=s?still+1:0;await wait(120);}if(still<3)slow++;};
+  const face=()=>q.evaluate(slot=>{const h=_gm.h&&_gm.h[slot];return h?Math.cos(h.debug().yaw)>=0:null;},slot);
+  for(let a=0;a<GM_AIM_MAX;a++){
+    await rest();
+    if(a===0){front0=await face();sel0=await q.evaluate(()=>(_gm.ui&&_gm.ui.sel)||null);}
+    else{const f=await face();if(f!==null&&front0!==null&&f!==front0){   // a tap that landed on a muscle of the other side turned the figure to it: go back to the view the first aim saw (the pane's own button)
+      await q.evaluate(v=>{const b=document.querySelector('#gmView button[data-gmv="'+v+'"]');if(b)b.click();},front0?'front':'back');await wait(200);await rest();}}
+    pt=await q.evaluate((slot,key)=>{const h=_gm.h&&_gm.h[slot],cv=document.querySelector('#gmFig-'+slot+' canvas');if(!h||!cv)return null;
+      if(!window.__gmAimOn){window.__gmAimOn=1;window.addEventListener('pointerup',e=>{const s=window.__gmAimSlot,c=document.querySelector('#gmFig-'+s+' canvas'),hh=_gm.h&&_gm.h[s];if(!c||!hh){window.__gmAim={hit:false,key:null};return;}const r=c.getBoundingClientRect();window.__gmAim={hit:e.target===c,key:e.target===c?hh.debug().pickAt(e.clientX-r.left,e.clientY-r.top):null};},true);}
+      window.__gmAimSlot=slot;window.__gmAim=null;const b=cv.getBoundingClientRect(),f=h.debug().find(key);return f?[b.left+f[0],b.top+f[1]]:null;},slot,key);
+    if(!pt)break;
+    if(hook)await hook(a);
+    await q.mouse.click(pt[0],pt[1]);
+    aim=await q.evaluate(()=>window.__gmAim);
+    if(aim&&aim.hit&&aim.key===key)break;
+    re++;await wait(450);   // clear of the module's 320 ms double-tap window before the next tap
+    await q.evaluate((k,slot)=>{try{gmSelect(k,slot);}catch(e){}},sel0,slot);   // the pane as it stood before the first tap
+  }
+  const ok=!!(aim&&aim.hit&&aim.key===key);
+  if(re)NOTES.push(label+': '+re+' tap'+(re>1?'s':'')+' on the 3D figure aimed again because the figure had moved between aiming and the tap'+(ok?'':' (it never landed: the check fails)'));
+  if(slow)NOTES.push(label+': the 3D figure was still moving after 8 s on '+slow+' wait'+(slow>1?'s':'')+'; the tap went ahead');
+  return {pt,aimed:ok,aim,reaimed:re};};
 const S=(date,day,entries,loc)=>({id:'s'+date+day,dateISO:date,day,loc:loc||'gym',entries});
 const sets=(arr)=>arr.map(([r,w,rpe])=>rpe?{r:String(r),w:String(w),rpe:String(rpe)}:{r:String(r),w:String(w)});
 // X1 Brief + Today card follow the lifting template only (the retired run plan leaked in on Sun/Tue/Thu)
@@ -3177,11 +3209,11 @@ const GOODSLEEP=[{date:'2027-02-15',h:7.6},{date:'2027-02-16',h:7.4},{date:'2027
   await q.evaluate(async()=>{await __toRegions();document.getElementById('gmTop').scrollIntoView();});
   const ready=async(cond,ms)=>{const t0=Date.now();while(Date.now()-t0<(ms||6000)){if(await q.evaluate(cond))return true;await wait(150);}return false;};
   await ready(()=>!!(_gm.h&&_gm.h.track));
-  const r1=await q.evaluate(()=>{const h=_gm.h.track,d=h.debug(),cv=document.querySelector('#gmFig-track canvas'),b=cv.getBoundingClientRect(),f=d.find('quads');return {on:document.getElementById('gmFig-track').getAttribute('data-gm'),credit:document.getElementById('gmCredit').textContent,data:__P.call(JSON,document.getElementById('mm-data').textContent).credit,pt:f?[b.left+f[0],b.top+f[1]]:null,parse:window.__bigParse};});
-  if(r1.pt)await q.mouse.click(r1.pt[0],r1.pt[1]);await wait(300);
+  const r1=await q.evaluate(()=>{const h=_gm.h.track,d=h.debug(),cv=document.querySelector('#gmFig-track canvas');return {on:document.getElementById('gmFig-track').getAttribute('data-gm'),canvas:!!cv,credit:document.getElementById('gmCredit').textContent,data:__P.call(JSON,document.getElementById('mm-data').textContent).credit,parse:window.__bigParse};});
+  const t2=await gmTap(q,'track','quads','GMR2');if(t2.aimed)await ready(()=>/^Quadriceps · /.test(document.getElementById('gmLine-track').textContent),3000);
   const r2=await q.evaluate(()=>({line:document.getElementById('gmLine-track').textContent,row:(document.querySelector('#tp-regions .rg.sel')||{dataset:{}}).dataset.rg||''}));
   await q.evaluate(()=>{document.querySelector('#gmView button[data-gmv="back"]').click();});const back=await ready(()=>{const y=_gm.h.track.debug().yaw;return Math.abs(Math.abs(y)-Math.PI)<0.05;});
-  const p3=await q.evaluate(()=>{const d=_gm.h.track.debug(),cv=document.querySelector('#gmFig-track canvas'),b=cv.getBoundingClientRect(),f=d.find('hamstrings');return f?[b.left+f[0],b.top+f[1]]:null;});if(p3)await q.mouse.click(p3[0],p3[1]);await wait(300);
+  const t3=await gmTap(q,'track','hamstrings','GMR2');if(t3.aimed)await ready(()=>/^Hamstrings · /.test(document.getElementById('gmLine-track').textContent),3000);
   const r3=await q.evaluate(()=>({line:document.getElementById('gmLine-track').textContent,row:(document.querySelector('#tp-regions .rg.sel')||{dataset:{}}).dataset.rg||''}));
   await q.evaluate(()=>{document.querySelector('#gmView button[data-gmv="front"]').click();});await ready(()=>Math.abs(_gm.h.track.debug().yaw)<0.05);
   await q.evaluate(()=>{document.querySelector('#tp-regions [data-rg="glutes"]').click();});const turned=await ready(()=>{const d=_gm.h.track.debug();return d.selected==='glutes'&&Math.abs(d.yaw)>Math.PI/2;});await wait(1000);
@@ -3189,7 +3221,7 @@ const GOODSLEEP=[{date:'2027-02-15',h:7.6},{date:'2027-02-16',h:7.4},{date:'2027
   await q.evaluate(()=>{renderRegionsPane();renderRegionsPane();});await ready(()=>!!(_gm.h&&_gm.h.track));await wait(300);const r5=await q.evaluate(()=>({parse:window.__bigParse,canv:document.querySelectorAll('#tp-regions canvas').length}));const e1=q.__errs.length;await done(q);
   T('GMR1 the real module: the mesh rides as an inert application/json block ahead of the app script (no MM_DATA global) and is parsed once, when the first figure mounts (the Home card’s, after first paint, when it is on screen), and not again for the Track figure or on re-render; MuscleMap mounts in Track (WebGL2 here) and the pane shows the credit text read from the data',
    r0.boot===(r0.home==='on'?1:0)&&r0.order&&r0.mmGlobal==='undefined'&&r0.sup===true&&r0.type==='application/json'&&r1.on==='on'&&r1.parse===1&&r1.credit.startsWith(r1.data)&&/without warranty/.test(r1.credit)&&/BodyParts3D/.test(r1.credit)&&!/https?:|www\./.test(r1.credit)&&r5.parse===1&&r5.canv===1&&e1===0,J({r0,r1,r5,e1}));
-  T('GMR2 real taps: a tap on the front of the thigh writes the Quadriceps line and selects its bar row; after Back turns the figure to π, a tap on the back of the thigh selects Hamstrings',r1.pt&&/^Quadriceps · /.test(r2.line)&&r2.row==='quads'&&back&&p3&&/^Hamstrings · /.test(r3.line)&&r3.row==='hamstrings'&&e1===0,J({r2,back,p3,r3}));
+  T('GMR2 real taps: a tap on the front of the thigh writes the Quadriceps line and selects its bar row; after Back turns the figure to π, a tap on the back of the thigh selects Hamstrings',t2.aimed&&/^Quadriceps · /.test(r2.line)&&r2.row==='quads'&&back&&t3.aimed&&/^Hamstrings · /.test(r3.line)&&r3.row==='hamstrings'&&e1===0,J({t2,r2,back,t3,r3}));
   T('GMR3 a bar row drives the real figure: tapping the Glutes row from the front selects glutes on the figure and turns it to the back, and Back becomes the pressed button',turned&&r4.sel==='glutes'&&r4.btn==='back'&&e1===0,J({turned,r4}));}
  {const NOGL="(function(){var g=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(t){return /webgl/.test(String(t))?null:g.apply(this,arguments);};})();";
   const r=await gq('2026-12-19',{cb2_sessions:wk3},async()=>{const W=ms=>new Promise(r=>setTimeout(r,ms));document.getElementById('gmCard').scrollIntoView();await __homeFig();await W(100);const o={sup:MuscleMap.supported(),home:document.getElementById('gmWrap-home').getAttribute('data-gm'),num:/Weeks complete: 0/.test(document.getElementById('gmCard').innerText)};await __toRegions();o.track=document.getElementById('gmWrap-track').getAttribute('data-gm');o.rows=document.querySelectorAll('#tp-regions .rg[data-rg]').length;o.canv=document.querySelectorAll('canvas').length;o.credit=document.getElementById('gmCredit').textContent;o.ptr=(p=>!!p&&!p.hidden&&getComputedStyle(p).visibility!=='hidden')(document.getElementById('gmCrHome'));return o;},null,NOGL);
@@ -4280,9 +4312,12 @@ const GOODSLEEP=[{date:'2027-02-15',h:7.6},{date:'2027-02-16',h:7.4},{date:'2027
  {const q=await home('2026-12-19');const r=await E(q,()=>{const t=[...document.querySelectorAll('.weekstrip [data-iso]')];const ws=weekStartISO(planWeek());
    return {isos:t.map(x=>x.dataset.iso),want:Array.from({length:7},(_,i)=>dateAdd(ws,i)),first:(t[0].querySelector('.wdn')||{}).textContent,dd:t.map(x=>(x.querySelector('.wdd')||{}).textContent),done:t.filter(x=>x.classList.contains('done')).map(x=>x.dataset.iso),clickable:document.querySelectorAll('.weekstrip button[data-iso]').length,
     hint:!!document.getElementById('stripHint'),line:(document.getElementById('weekLine')||{}).className,lineTxt:(document.getElementById('weekLine')||{}).textContent,how:!!document.querySelector('#weekHow.fold'),howOpen:document.getElementById('weekHow').classList.contains('open'),howSum:(document.querySelector('#weekHow .ls-sum')||{}).textContent,howTxt:document.getElementById('howWeek').textContent.length,
-    expDone:(()=>{const ok=x=>x&&x.r!==''&&x.r!=null&&(+x.r>0);return t.map(x=>x.dataset.iso).filter(iso=>DB.sessions.some(s=>s&&s.dateISO===iso&&Object.values(s.entries||{}).some(a=>(a||[]).some(okSet)))||DB.runs.some(r=>r&&r.date===iso));})(),ov:document.documentElement.scrollWidth>innerWidth};});
+    expDone:(()=>{const ws=weekStartISO(planWeek()),we=dateAdd(ws,7),has=s=>Object.values(s.entries||{}).some(a=>(a||[]).some(okSet)),seen={},used={},isos=t.map(x=>x.dataset.iso);
+      const main=DB.sessions.filter(s=>s&&s.dateISO>=ws&&s.dateISO<we&&s.day!=='extras'&&has(s)).filter(s=>{const k=s.dateISO+'|'+s.day;if(seen[k])return false;seen[k]=1;return true;});
+      main.forEach(s=>{const iso=isos.find(d=>!used[d]&&dayPlan(d).kind==='lift'&&dayPlan(d).key===s.day);if(iso)used[iso]=1;});
+      return isos.filter(iso=>{const p=dayPlan(iso);return p.kind==='lift'?!!used[iso]:(p.kind==='run'||p.kind==='race')?DB.runs.some(r=>r&&r.date===iso&&r.type!=='Walk'):(DB.runs.some(r=>r&&r.date===iso)||DB.sessions.some(s=>s&&s.dateISO===iso&&has(s)));});})(),ov:document.documentElement.scrollWidth>innerWidth};});
   const wl=await E(q,async()=>{const W=ms=>new Promise(r=>setTimeout(r,ms));document.getElementById('weekLine').click();await W(700);const t=document.getElementById('reviewCard').getBoundingClientRect().top;return Math.round(t);});await done(q);
-  T('STRIP: the strip runs Saturday to Friday with the date numeral on every tile, each tile has data-iso, a day with a logged set shows the done tick, and there is no hint after week 1 and no sideways scroll',!!r&&!r.err&&J(r.isos)===J(r.want)&&/^Sat/.test(r.first)&&r.dd.every(x=>/^\d{1,2}/.test(x))&&r.done.length>=1&&J(r.done)===J(r.expDone)&&r.done.length<7&&!r.hint&&!r.ov&&r.clickable>=3,J(r));
+  T('STRIP: the strip runs Saturday to Friday with the date numeral on every tile, each tile has data-iso, a day whose own session is in the log shows the done tick (K77), and there is no hint after week 1 and no sideways scroll',!!r&&!r.err&&J(r.isos)===J(r.want)&&/^Sat/.test(r.first)&&r.dd.every(x=>/^\d{1,2}/.test(x))&&r.done.length>=1&&J(r.done)===J(r.expDone)&&r.done.length<7&&!r.hint&&!r.ov&&r.clickable>=3,J(r));
   T('WKLINE: the week line is one button under the strip that opens the Weekly Review, and the how-the-week-works note is a closed fold with its counts in the summary',!!r&&/verdict/.test(r.line||'')&&/aim/.test(r.lineTxt||'')&&typeof wl==='number'&&wl<844&&r.how&&!r.howOpen&&/\d lifts? · \d runs?/.test(r.howSum||'')&&r.howTxt>200,J([r&&r.line,r&&r.lineTxt,wl,r&&r.howSum]));}
  {const q=await home('2026-12-07');const r=await E(q,()=>({pre:[...document.querySelectorAll('.weekstrip .wd.pre')].map(x=>x.tagName),line:(document.getElementById('weekLine')||{}).className,iso:[...document.querySelectorAll('.weekstrip div[data-iso]')].length}));await done(q);
   T('WKLINE: on Mon 7 Dec (empty) the week line is grey (info) and no day before Day 1 is a button',!!r&&/info/.test(r.line||''),J(r));}
@@ -5177,11 +5212,11 @@ const FXRO="window.addEventListener('error',function(e){if(/ResizeObserver loop/
  {const rd=f=>{try{return fs.readFileSync(path.resolve('..',f),'utf8');}catch(e){return '';}};
   const imp=rd('IMPROVEMENTS.md'),cl=rd('CLAUDE.md'),lr=rd('LEARNINGS.md'),ch=rd('CHANGELOG.md'),led=rd('LEDGER.md'),dist=rd('dist/ComebackBlueprint.html'),art=rd('dist/artifact.html'),pk=rd('package.json');
   const A=['K53_ADD','MID_WIN','howWeekStdTxt','Easy walk — 30-45 min','k53Guide','midWin(','isWalkRow(','tiMidLunch','walkNote'];
-  T('V185-5 memory files and the shipped file: LEDGER item 43 records the three approvals and the four follow-up choices; IMPROVEMENTS.md marks K50, K52 and K53 shipped in v18.5 and carries K72 to K76; CLAUDE.md names the v18.5 helpers (wedRow(), k53Add(), midWin(), isWalkRow()); the CHANGELOG has the v18.5 entry; LEARNINGS.md has a v18.5 section; both built files carry '+A.length+' anchors of the change and no placeholder; package.json is dated 2026.12.11',
+  T('V185-5 memory files and the shipped file: LEDGER item 43 records the three approvals and the four follow-up choices; IMPROVEMENTS.md marks K50, K52 and K53 shipped in v18.5 and carries K72 to K76; CLAUDE.md names the v18.5 helpers (wedRow(), k53Add(), midWin(), isWalkRow()); the CHANGELOG has the v18.5 entry; LEARNINGS.md has a v18.5 section; both built files carry '+A.length+' anchors of the change and no placeholder; package.json is dated 2026.12.11 or later (21 Dec 2026 premise note: this check pinned the date itself, and v19.1 moved it)',
     /\n43\. /.test(led)&&/Yes to all/.test(led.slice(led.search(/\n43\. /)))&&/K72/.test(led)&&/K76/.test(led)
     &&/\*\*K50 [^\n]*Shipped in v18\.5/.test(imp)&&/\*\*K52 [^\n]*Shipped in v18\.5/.test(imp)&&/\*\*K53 [^\n]*Shipped in v18\.5/.test(imp)&&['K72','K73','K74','K75','K76'].every(k=>imp.indexOf('**'+k+' ')>=0)
     &&/wedRow\(\)/.test(cl)&&/k53Add\(/.test(cl)&&/midWin\(/.test(cl)&&/isWalkRow\(/.test(cl)&&/^## 11 Dec 2026 - v18\.5/m.test(ch)&&/^## 11 Dec 2026 - v18\.5/m.test(lr)
-    &&A.every(a=>dist.indexOf(a)>=0&&art.indexOf(a)>=0)&&dist.indexOf('/*__APP__*/')<0&&/"version": "2026\.12\.11"/.test(pk),J5({led:/\n43\. /.test(led),imp:['K50','K52','K53'].map(k=>new RegExp('\\*\\*'+k+' [^\\n]*Shipped in v18\\.5').test(imp)),k7:['K72','K73','K74','K75','K76'].map(k=>imp.indexOf('**'+k+' ')>=0),cl:[/wedRow\(\)/.test(cl),/k53Add\(/.test(cl),/midWin\(/.test(cl),/isWalkRow\(/.test(cl)],ch:/^## 11 Dec 2026 - v18\.5/m.test(ch),lr:/^## 11 Dec 2026 - v18\.5/m.test(lr),miss:A.filter(a=>dist.indexOf(a)<0||art.indexOf(a)<0)}));}
+    &&A.every(a=>dist.indexOf(a)>=0&&art.indexOf(a)>=0)&&dist.indexOf('/*__APP__*/')<0&&((pk.match(/"version": "(\d{4}\.\d\d\.\d\d)"/)||[])[1]||'')>='2026.12.11',J5({led:/\n43\. /.test(led),imp:['K50','K52','K53'].map(k=>new RegExp('\\*\\*'+k+' [^\\n]*Shipped in v18\\.5').test(imp)),k7:['K72','K73','K74','K75','K76'].map(k=>imp.indexOf('**'+k+' ')>=0),cl:[/wedRow\(\)/.test(cl),/k53Add\(/.test(cl),/midWin\(/.test(cl),/isWalkRow\(/.test(cl)],ch:/^## 11 Dec 2026 - v18\.5/m.test(ch),lr:/^## 11 Dec 2026 - v18\.5/m.test(lr),miss:A.filter(a=>dist.indexOf(a)<0||art.indexOf(a)<0)}));}
 }
 // ===== V19. Movement demonstrations in the Lift tab (11 Dec 2026, LEDGER 44): an animated 3D figure on every exercise card. Every step drives the real UI and is null-safe. =====
 {const ONLY=process.env.V19_ONLY||'',want=k=>!ONLY||ONLY.split(',').includes(k);
@@ -5373,6 +5408,108 @@ const FXRO="window.addEventListener('error',function(e){if(/ResizeObserver loop/
   await nd.close();try{fs.rmSync(tmp,{recursive:true,force:true});}catch(e){}
   const sw1=rd('dist/sw.js'),st1=(sw1.match(/[0-9a-f]{12}/)||[''])[0],st2=(sw2.match(/[0-9a-f]{12}/)||[''])[0];
   T('V19i3 the service-worker stamp follows the content: dist/sw.js carries a 12-character stamp and no placeholder, and the build without the demo folder carries a different one',!/__BUILD__/.test(sw1)&&st1.length===12&&st2.length===12&&st1!==st2,J19({st1,st2}));}catch(e){T('V19i the check ran to the end',false,String(e&&e.message||e).slice(0,200));}}
+}
+
+// ===== K77. The week strip's tick follows the plan, and a logged walk is not a run in the lists Claude is given (21 Dec 2026) =====
+// A lift day is ticked by its own lift, wherever in the plan week it was done (the lift counter's rule in sessionsThisWeek()); a run day or race day by a run
+// logged that day, never by a walk row (K74); the run lists Claude is given name a walk as a walk. Plan week 3 is Sat 19 - Fri 25 Dec 2026.
+{const EK=async(q,fn,arg)=>{try{return await q.evaluate(fn,arg);}catch(e){return {err:String(e&&e.message||e).slice(0,200)};}};
+ const JK=o=>JSON.stringify(o===undefined?null:o).slice(0,1500);
+ const fk=async(iso,fn,arg,seed)=>{const q=await ctxPage(iso,seed||{});await wait(250);const r=await EK(q,fn,arg);await done(q);return r||{err:'no result'};};
+ const sameK=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+ const SK=(day,iso,ex)=>({id:'k77-'+day+'-'+iso,dateISO:iso,day,loc:'gym',entries:{[ex]:[{r:'8',w:'40'}]}});
+
+ // ---- 1. A run day: a walk logged through the real run-log form leaves the tile unticked; a run logged the same way ticks it ----
+ {const r=await fk('2026-12-20',async()=>{const W=ms=>new Promise(r=>setTimeout(r,ms)),g=id=>document.getElementById(id),o={};
+    const tile=()=>{const t=document.querySelector('.weekstrip [data-iso="2026-12-20"]');return t?{done:t.classList.contains('done'),sr:/done/.test((t.querySelector('.wdd')||{}).textContent||''),lbl:(t.querySelector('.wdl')||{}).textContent}:null;};
+    const set=(i,v)=>{const e=g(i);if(!e)return false;e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));return true;};
+    const log=async(type,dist,time)=>{switchView('lift');await W(300);if(!g('rlSave'))return 'no form';const d=(g('rlDate')||{}).value;set('rlType',type);set('rlDist',dist);set('rlTime',time);g('rlSave').click();await W(250);switchView('home');await W(300);return d;};
+    o.kind=dayPlan('2026-12-20').kind;o.t0=tile();
+    o.d1=await log('Walk','5','50:00');o.t1=tile();o.rows1=DB.runs.map(x=>x.date+' '+x.type).sort();
+    o.d2=await log('Long','7','45:30');o.t2=tile();o.rows2=DB.runs.map(x=>x.date+' '+x.type).sort();
+    o.all=[...document.querySelectorAll('.weekstrip [data-iso]')].filter(x=>x.classList.contains('done')).map(x=>x.dataset.iso);return o;});
+  T('K77-1 Sunday 20 Dec 2026 is a run day (Long): a 5 km walk saved from the run-log form (type Walk) leaves its week-strip tile without the done tick and without the screen-reader "done"; a 7 km run saved the same way ticks it, and no other tile is ticked',
+    !r.err&&r.kind==='run'&&!!r.t0&&r.t0.done===false&&r.d1==='2026-12-20'&&!!r.t1&&r.t1.done===false&&r.t1.sr===false&&sameK(r.rows1,['2026-12-20 Walk'])
+    &&r.d2==='2026-12-20'&&!!r.t2&&r.t2.done===true&&r.t2.sr===true&&sameK(r.rows2,['2026-12-20 Long','2026-12-20 Walk'])&&sameK(r.all,['2026-12-20']),JK(r));}
+
+ // ---- 2. A moved lift: Monday's Push A done on Tuesday (opened from the strip, one set typed and ticked) ticks Monday's tile, not Tuesday's ----
+ {const r=await fk('2026-12-22',async()=>{const W=ms=>new Promise(r=>setTimeout(r,ms)),o={};
+    const tk=()=>[...document.querySelectorAll('.weekstrip [data-iso]')].filter(x=>x.classList.contains('done')).map(x=>x.dataset.iso);
+    o.plan=['2026-12-21','2026-12-22'].map(d=>{const p=dayPlan(d);return p.kind+(p.key?':'+p.key:'');});o.t0=tk();
+    const mon=document.querySelector('.weekstrip button[data-iso="2026-12-21"]');if(!mon)return Object.assign(o,{err:'no Monday tile button'});mon.click();await W(450);
+    o.cur=curDay;const c=f=>document.querySelector('#liftBody input.cell[data-ex="pa1"][data-i="0"][data-f="'+f+'"]');if(!c('r')||!c('w'))return Object.assign(o,{err:'no pa1 cells'});
+    const put=(e,v)=>{e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));};put(c('r'),'5');put(c('w'),'60');await W(150);
+    const k=document.querySelector('#liftBody .chk[data-chk="pa1"][data-i="0"]');if(k&&!k.classList.contains('on'))k.click();await W(300);
+    o.sess=DB.sessions.map(x=>x.dateISO+' '+x.day+' '+Object.values(x.entries||{}).reduce((a,b)=>a+(b||[]).filter(okSet).length,0));
+    switchView('home');await W(300);o.t1=tk();o.cnt=((document.querySelector('.compcard.lift .cc-v')||{}).textContent||'').trim();return o;});
+  T('K77-2 on Tuesday 22 Dec 2026 (a run day) a tap on Monday’s Push tile opens Push A; one set typed and ticked is stored under Tuesday’s date, and Home then ticks Monday’s Push tile and not Tuesday’s run tile, with the lift counter at 1/5 (a moved session fills its planned day, as in the counter)',
+    !r.err&&sameK(r.plan,['lift:pushA','run'])&&sameK(r.t0,[])&&r.cur==='pushA'&&sameK(r.sess,['2026-12-22 pushA 1'])&&sameK(r.t1,['2026-12-21'])&&r.cnt==='1/5',JK(r));}
+
+ // ---- 3. What fills nothing: Extras, a lift done twice, a walk on a lift day, a lift or a walk on a run day ----
+ {const seed={cb2_sessions:[SK('pushA','2026-12-19','pa1'),SK('pushA','2026-12-20','pa1'),SK('extras','2026-12-22','x1')],cb2_runs:[{date:'2026-12-20',type:'Walk',dist:3,time:2400},{date:'2026-12-23',type:'Walk',dist:3,time:2400}]};
+  const r=await fk('2026-12-23',()=>{const o={};o.t=[...document.querySelectorAll('.weekstrip [data-iso]')].filter(x=>x.classList.contains('done')).map(x=>x.dataset.iso);
+    o.cnt=((document.querySelector('.compcard.lift .cc-v')||{}).textContent||'').trim();o.n=DB.sessions.length+'/'+DB.runs.length;
+    o.plan=['2026-12-19','2026-12-20','2026-12-21','2026-12-22','2026-12-23'].map(d=>{const p=dayPlan(d);return p.kind+(p.key?':'+p.key:'')+(p.run?'+'+p.run.t:'');});return o;},null,seed);
+  T('K77-3 with Push A logged on Sat 19 Dec and again on Sun 20 Dec, an Extras session on Tue 22 Dec, and walks on Sun 20 and Wed 23 Dec, the strip ticks Monday’s Push tile only: Saturday’s Legs A is not ticked by another lift, Sunday’s run by a lift or a walk, Tuesday’s run by Extras, or Wednesday’s Pull A by its walk; the counter reads 2/6 (the second Push A is an extra)',
+    !r.err&&r.n==='3/2'&&sameK(r.plan,['lift:legsA','run+long','lift:pushA','run+easy','lift:pullA+walk'])&&sameK(r.t,['2026-12-21'])&&r.cnt==='2/6',JK(r));}
+
+ // ---- 4. Race day (Fri 12 Feb 2027) and the lift day before it ----
+ {const rd=(seed)=>fk('2027-02-12',()=>({t:[...document.querySelectorAll('.weekstrip [data-iso]')].filter(x=>x.classList.contains('done')).map(x=>x.dataset.iso),plan:['2027-02-11','2027-02-12'].map(d=>{const p=dayPlan(d);return p.kind+(p.key?':'+p.key:'');}),n:DB.runs.length}),null,seed);
+  const a=await rd({cb2_runs:[{date:'2027-02-12',type:'Walk',dist:2,time:1500}]});
+  const b2=await rd({cb2_runs:[{date:'2027-02-12',type:'Race',dist:10,time:3300},{date:'2027-02-11',type:'Easy',dist:3,time:1200}]});
+  T('K77-4 on race day, Fri 12 Feb 2027, a walk alone leaves the Race tile unticked; the race logged ticks it, and an easy run logged on Thursday 11 Feb (Upper B that week) does not tick Thursday’s lift tile',
+    !a.err&&!b2.err&&a.n===1&&b2.n===2&&sameK(a.plan,['lift:upperB','race'])&&sameK(a.t,[])&&sameK(b2.t,['2027-02-12']),JK({a,b:b2}));}
+
+ // ---- 5. The run lists Claude is given: a walk is listed as a walk, never among the runs ----
+ {const read=()=>{const o={};const tr=f=>{try{return f();}catch(e){return 'ERR '+String(e&&e.message||e).slice(0,80);}};
+    const a=tr(aiCtxRuns)||{},rv=tr(aiRevInput)||{},wk=rv.week||{};
+    o.lw=a.logged_this_week||null;o.ww=a.walks_this_week||null;o.last=tr(()=>aiCtxLastRuns().map(x=>x.run));o.has=tr(aiHasRuns);o.rl=wk.runs_logged===undefined?'missing':wk.runs_logged;o.wl=wk.walks_logged||null;return o;};
+  const a=await fk('2026-12-23',read,null,{cb2_runs:[{date:'2026-12-20',type:'Long',dist:7,time:2730},{date:'2026-12-21',type:'Walk',dist:3,time:2400},{date:'2026-12-12',type:'Walk',dist:4,time:3000}]});
+  const w=await fk('2026-12-23',read,null,{cb2_runs:[{date:'2026-12-21',type:'Walk',dist:3,time:2400}]});
+  const one=(x,re)=>Array.isArray(x)&&x.length===1&&re.test(x[0]),noWalk=x=>Array.isArray(x)&&x.every(s=>!/Walk/.test(s));
+  T('K77-5a with a 7 km long run on Sun 20 Dec and a 3 km walk on Mon 21 Dec 2026 in the log (and an older walk), the week Claude is given lists one run and, under walks_this_week, one walk; "last runs" holds the run only; the review’s week lists the run under runs_logged and the walk under walks_logged',
+    !a.err&&one(a.lw,/^20 Dec 7 km/)&&noWalk(a.lw)&&one(a.ww,/^21 Dec 3 km.*Walk$/)&&one(a.last,/^20 Dec 7 km/)&&noWalk(a.last)&&a.has===true&&one(a.rl,/^20 Dec 7 km/)&&noWalk(a.rl)&&one(a.wl,/^21 Dec 3 km.*Walk$/),JK(a));
+  T('K77-5b with only that walk in the log there is no run to ask about (the run chips stay away), no run is listed for the week or as a last run, and the walk is still named as a walk',
+    !w.err&&w.has===false&&w.lw===null&&one(w.ww,/Walk$/)&&sameK(w.last,[])&&sameK(w.rl,[])&&one(w.wl,/Walk$/),JK(w));}
+
+ // ---- 6. The Fallback week (four sessions on whatever days he trains) keeps the by-date tick; back on the Hybrid week the lifts fill their planned days ----
+ {const seed={cb2_sessions:[SK('pushA','2026-12-21','pa1'),SK('pullA','2026-12-22','la1'),SK('legsA','2026-12-24','ga1'),SK('upperA','2026-12-25','ua1')],cb2_runs:[{date:'2026-12-23',type:'Walk',dist:3,time:2400}]};
+  const r=await fk('2026-12-25',async()=>{const W=ms=>new Promise(r=>setTimeout(r,ms)),o={};
+    const tk=()=>[...document.querySelectorAll('.weekstrip [data-iso]')].filter(x=>x.classList.contains('done')).map(x=>x.dataset.iso),cnt=()=>((document.querySelector('.compcard.lift .cc-v')||{}).textContent||'').trim();
+    const sw=async ph=>{switchView('lift');await W(300);let b=document.querySelector('#liftPhaseSeg button[data-ph="'+ph+'"]');if(!b){const h=document.getElementById('liftSetH');if(h)h.click();await W(150);b=document.querySelector('#liftPhaseSeg button[data-ph="'+ph+'"]');}if(!b)return false;b.click();await W(250);switchView('home');await W(300);return true;};
+    o.ph0=DB.profile.phase;o.hy0=tk();o.c0=cnt();
+    o.sw1=await sw('build');o.ph1=DB.profile.phase;o.fb=tk();o.c1=cnt();
+    o.sw2=await sw('hyper');o.ph2=DB.profile.phase;o.hy1=tk();o.c2=cnt();return o;},null,seed);
+  T('K77-6 with Push A on Mon 21, Pull A on Tue 22, Legs A on Thu 24 and Upper A on Fri 25 Dec 2026 and a walk on Wed 23: on the Hybrid week the strip ticks Sat 19 (Legs A), Mon 21 (Push A) and Wed 23 (Pull A) with the counter at 4/6; switched to the Fallback week from the Lift tab it ticks the four dates he trained (21, 22, 24, 25), not the walk day, with the counter at 4/4; switched back it reads as before',
+    !r.err&&r.ph0==='hyper'&&sameK(r.hy0,['2026-12-19','2026-12-21','2026-12-23'])&&r.c0==='4/6'&&r.sw1===true&&r.ph1==='build'&&sameK(r.fb,['2026-12-21','2026-12-22','2026-12-24','2026-12-25'])&&r.c1==='4/4'
+    &&r.sw2===true&&r.ph2==='hyper'&&sameK(r.hy1,r.hy0)&&r.c2==='4/6',JK(r));}
+
+ // ---- 7. A day with nothing planned: the plan has none today, so the plan is stubbed for this one check ----
+ {const r=await fk('2026-12-23',()=>{const o={},dp=dayPlan,rs=DB.runs,ss=DB.sessions;try{dayPlan=()=>({kind:'rest'});DB.runs=[];DB.sessions=[];o.none=dayDone('2026-12-23');
+      DB.runs=[{date:'2026-12-23',type:'Walk',dist:3,time:2400}];o.walk=dayDone('2026-12-23');DB.runs=[];
+      DB.sessions=[{id:'x',dateISO:'2026-12-23',day:'extras',loc:'gym',entries:{x1:[{r:'12',w:'10'}]}}];o.extras=dayDone('2026-12-23');}finally{dayPlan=dp;DB.runs=rs;DB.sessions=ss;}
+    o.back=dayPlan('2026-12-23').kind;return o;});
+  T('K77-7 a day with no session planned (the plan has no such day today, so dayPlan is stubbed to "rest" for this check): with nothing logged it is not ticked; a walk, or an Extras session, logged that day ticks it',
+    !r.err&&r.none===false&&r.walk===true&&r.extras===true&&r.back==='lift',JK(r));}
+
+ // ---- 8. Copy that counts or names rows: the Strava card's hand-logged count and the delete button of a walk row ----
+ {const seed={cb2_runs:[{date:'2026-12-20',type:'Strava run',dist:7,time:2730,sid:'901',src:'strava'},{date:'2026-12-21',type:'Walk',dist:3,time:2400},{date:'2026-12-22',type:'Easy',dist:5,time:1950}]};
+  const r=await fk('2026-12-23',async()=>{const W=ms=>new Promise(r=>setTimeout(r,ms)),o={};let h='';try{h=liveRunHTML();}catch(e){h='ERR '+String(e&&e.message||e);}
+    const d=document.createElement('div');d.innerHTML=h;o.live=(d.textContent.replace(/\s+/g,' ').match(/\d+ Strava runs? in your run log[^.]*\./)||[h.slice(0,80)])[0];
+    switchView('track');await W(300);const tab=document.querySelector('.track-tabs button[data-tp="mileage"]');if(tab)tab.click();await W(450);
+    o.dels=[...document.querySelectorAll('#runList [data-delr]')].map(b=>b.getAttribute('aria-label')).sort();return o;},null,seed);
+  T('K77-8 with one Strava run, one hand-logged run and one hand-logged walk in the log, the Strava card reads "1 Strava run in your run log, next to 1 logged by hand and 1 walk." and, in Track → Runs, the walk row’s delete button is named "Delete walk, 21 Dec" while the runs keep "Delete run"',
+    !r.err&&r.live==='1 Strava run in your run log, next to 1 logged by hand and 1 walk.'&&Array.isArray(r.dels)&&r.dels.includes('Delete walk, 21 Dec')&&r.dels.includes('Delete run, 22 Dec')&&!r.dels.includes('Delete run, 21 Dec')&&r.dels.filter(x=>/^Delete walk/.test(x||'')).length===1,JK(r));}
+ // K77-9 the project's records and the shipped file (every session leaves the memory files more accurate than it found them)
+ {const rd=f=>{try{return fs.readFileSync(path.resolve('..',f),'utf8');}catch(e){return '';}};
+  const imp=rd('IMPROVEMENTS.md'),cl=rd('CLAUDE.md'),lr=rd('LEARNINGS.md'),ch=rd('CHANGELOG.md'),led=rd('LEDGER.md'),dist=rd('dist/ComebackBlueprint.html'),art=rd('dist/artifact.html'),pk=rd('package.json');
+  const A=['function weekLiftDone(','function handRunsTxt(','walks_this_week','walks_logged','if(gmFallback())return ran||lifted();'];
+  const pv=(pk.match(/"version": "(\d{4}\.\d\d\.\d\d)"/)||[])[1]||'';
+  const o={led:/\n45\. /.test(led)&&/Adopt it/.test(led.slice(Math.max(0,led.search(/\n45\. /)))),imp:/\*\*K77 [^\n]*Shipped in v19\.1/.test(imp)&&['K83','K84','K85'].every(k=>imp.indexOf('**'+k+' ')>=0),
+   cl:/weekLiftDone\(/.test(cl)&&/handRunsTxt\(/.test(cl)&&/gmTap\(/.test(cl)&&/\n85\. /.test(cl),ch:/^## 21 Dec 2026 - v19\.1/m.test(ch),lr:/^## 21 Dec 2026 - v19\.1/m.test(lr),
+   miss:A.filter(a=>dist.indexOf(a)<0||art.indexOf(a)<0),ph:dist.indexOf('/*__APP__*/')<0&&dist.length>1e6,pv};
+  T('K77-9 memory files and the shipped file: LEDGER item 45 records "Adopt it" and what waits for him; IMPROVEMENTS.md marks K77 shipped in v19.1 and carries K83 to K85; CLAUDE.md names weekLiftDone(), handRunsTxt(), gmTap() and gotcha 85; the CHANGELOG and LEARNINGS.md have the v19.1 section; both built files carry '+A.length+' anchors of the change and no placeholder; package.json is dated 2026.12.21 or later',
+   o.led&&o.imp&&o.cl&&o.ch&&o.lr&&o.miss.length===0&&o.ph&&o.pv>='2026.12.21',JK(o));}
 }
 
 await b.close();

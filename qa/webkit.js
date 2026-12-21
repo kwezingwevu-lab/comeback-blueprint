@@ -301,6 +301,31 @@ T('webkit tech: no manifest or service worker on file:// (install layer is http-
  errs.push(...perr);await c.close();}
 // The body is the game (17 Nov 2026) on Safari's engine: the Home card and Track > Regions with the qa stub of MuscleMap, a pick, a re-render,
 // a moment from the set tick, and the numbers-only card when no module is there. Own context (storage isolated).
+ /* A real tap on the 3D figure (21 Dec 2026), as gmTap in qa_full.js: wait for the figure to be at rest, aim, tap, and have the page record at the
+    tap's own pointerup, before the module's handler, what the module is about to find under it. The verdict is taken only from a tap whose aim was
+    true at that moment; a tap that landed elsewhere (the figure turns once when Regions first shows, FX-12) is aimed again, at most 6 times. */
+ const NOTES=[];
+ const gmTapW=async(q,key,label)=>{let re=0,aim=null,pt=null,front0=null,sel0=null,slow=0;
+   const rest=async()=>{let st=0;const t0=Date.now();while(st<3&&Date.now()-t0<8000){const s=await q.evaluate(()=>{const h=_gm.h&&_gm.h.track;return !!h&&!h.debug().running;});st=s?st+1:0;await wait(120);}if(st<3)slow++;};
+   const face=()=>q.evaluate(()=>{const h=_gm.h&&_gm.h.track;return h?Math.cos(h.debug().yaw)>=0:null;});
+   for(let a=0;a<6;a++){
+     await rest();
+     if(a===0){front0=await face();sel0=await q.evaluate(()=>(_gm.ui&&_gm.ui.sel)||null);}
+     else{const f=await face();if(f!==null&&front0!==null&&f!==front0){await q.evaluate(v=>{const b=document.querySelector('#gmView button[data-gmv="'+v+'"]');if(b)b.click();},front0?'front':'back');await wait(200);await rest();}}
+     pt=await q.evaluate(key=>{const h=_gm.h&&_gm.h.track,cv=document.querySelector('#gmFig-track canvas');if(!h||!cv)return null;
+       if(!window.__gmAimOn){window.__gmAimOn=1;window.addEventListener('pointerup',e=>{const c=document.querySelector('#gmFig-track canvas'),hh=_gm.h&&_gm.h.track;if(!c||!hh){window.__gmAim={hit:false,key:null};return;}const r=c.getBoundingClientRect();window.__gmAim={hit:e.target===c,key:e.target===c?hh.debug().pickAt(e.clientX-r.left,e.clientY-r.top):null};},true);}
+       window.__gmAim=null;const b=cv.getBoundingClientRect(),f=h.debug().find(key);return f?[b.left+f[0],b.top+f[1]]:null;},key);
+     if(!pt)break;
+     await q.mouse.click(pt[0],pt[1]);
+     aim=await q.evaluate(()=>window.__gmAim);
+     if(aim&&aim.hit&&aim.key===key)break;
+     re++;await wait(450);
+     await q.evaluate(k=>{try{gmSelect(k,'track');}catch(e){}},sel0);   // the pane as it stood before the first tap, so the next tap cannot switch a group off
+   }
+   const ok=!!(aim&&aim.hit&&aim.key===key);
+   if(re)NOTES.push(label+': '+re+' tap'+(re>1?'s':'')+' on the 3D figure aimed again because the figure had moved between aiming and the tap'+(ok?'':' (it never landed: the check fails)'));
+   if(slow)NOTES.push(label+': the 3D figure was still moving after 8 s on '+slow+' wait'+(slow>1?'s':'')+'; the tap went ahead');
+   return {pt,aimed:ok,aim,reaimed:re};};
 {const gctx=async(stub,extra)=>{const c=await b.newContext({viewport:{width:390,height:844},deviceScaleFactor:1,timezoneId:'Africa/Johannesburg'});await c.route(u=>!(u.protocol==='file:'||u.protocol==='data:'||u.protocol==='blob:'),r=>r.fulfill({status:200,contentType:'text/css',body:''}));
    await c.addInitScript(()=>{const R=Date;const fixed=new R('2026-12-12T09:00:00+02:00').getTime();class M extends R{constructor(...a){if(a.length===0)super(fixed);else super(...a);}static now(){return fixed;}}window.Date=M;try{localStorage.clear();
      localStorage.setItem('cb2_sessions',JSON.stringify([{id:'w1',dateISO:'2026-12-05',day:'legsA',loc:'gym',entries:{ga1:[{r:'5',w:'100',rpe:'7'},{r:'6',w:'90'}]}},{id:'w2',dateISO:'2026-12-12',day:'legsA',loc:'gym',entries:{ga3:[{r:'10',w:'60'}]}}]));}catch(e){}});
@@ -330,7 +355,7 @@ T('webkit tech: no manifest or service worker on file:// (install layer is http-
  o.turn=[];for(const k of ['arms','chest','hamstrings','arms','chest']){const cur=await q.evaluate(()=>(_gm.ui&&_gm.ui.sel)||'');if(cur===k)await row(k);await row(k);await still();await wait(150);const v=await btn();v.k=k;o.turn.push(v);}
  /* taps: clear, turn to the back, tap the triceps, then the lats (review B-M2 from a tap) */
  const cur=await q.evaluate(()=>(_gm.ui&&_gm.ui.sel)||'');if(cur)await row(cur);await q.evaluate(()=>document.querySelector('#gmView button[data-gmv="back"]').click());await still();
- const tap=async k=>{const pt=await q.evaluate(k=>{const f=_gm.h.track.debug().find(k),b=document.querySelector('#gmFig-track canvas').getBoundingClientRect();return f?[b.left+f[0],b.top+f[1]]:null;},k);if(pt)await q.mouse.click(pt[0],pt[1]);await wait(400);await still();return !!pt;};
+ const tap=async k=>{const t=await gmTapW(q,k,'webkit game (figure taps)');await wait(400);await still();return t.aimed;};
  o.triPt=await tap('triceps');o.tapTri=await sel();o.rowTri=await q.evaluate(()=>(document.querySelector('#tp-regions .rg.sel')||{dataset:{}}).dataset.rg||'');o.latPt=await tap('lats');o.tapLat=await sel();
  /* colours (review B-S1): the module's colour for a band at full value is the bar's colour exactly */
  o.col=await q.evaluate(()=>{const c=gmColors(),bad=[];document.querySelectorAll('#tp-regions .rg[data-rg]').forEach(r=>{const f=r.querySelector('div[style*="height:8px"] > div'),m=(r.innerText.match(/(\d+) \/ (\d+)/)||[]),band=gmBand(gmPct(+m[1],+m[2])),want=getComputedStyle(f).backgroundColor.replace(/\s/g,''),got=MuscleMap.color(1,c,band);if(want!==got)bad.push(r.dataset.rg+':'+want+'/'+got);});return bad;});
@@ -363,9 +388,9 @@ T('webkit tech: no manifest or service worker on file:// (install layer is http-
  await g.c.close();}
  const rl=await gctx('real');const q=rl.q;await q.evaluate(async()=>{switchView('track');await new Promise(r=>setTimeout(r,200));document.querySelector('.track-tabs button[data-tp="regions"]').click();document.getElementById('gmTop').scrollIntoView();});
  let up=false;for(let i=0;i<40&&!up;i++){up=await q.evaluate(()=>!!(_gm.h&&_gm.h.track));if(!up)await wait(150);}
- const pt=up?await q.evaluate(()=>{const f=_gm.h.track.debug().find('quads'),b=document.querySelector('#gmFig-track canvas').getBoundingClientRect();return f?[b.left+f[0],b.top+f[1]]:null;}):null;if(pt)await q.mouse.click(pt[0],pt[1]);await wait(400);
+ const tq=up?await gmTapW(q,'quads','webkit game (real map)'):{aimed:false};const pt=tq.aimed;if(pt){const t0=Date.now();while(Date.now()-t0<3000&&!(await q.evaluate(()=>/^Quadriceps · /.test(document.getElementById('gmLine-track').textContent))))await wait(100);}
  const r3=await q.evaluate(()=>({sup:MuscleMap.supported(),line:document.getElementById('gmLine-track').textContent,credit:document.getElementById('gmCredit').textContent}));
- T('webkit game: the real muscle map mounts on Safari\'s engine, a tap on the front of the thigh writes the Quadriceps line, and the credit read from the data shows',up&&pt&&/^Quadriceps · /.test(r3.line)&&/BodyParts3D/.test(r3.credit)&&rl.e.length===0,JSON.stringify({up,pt,r3,e:rl.e}));await rl.c.close();}
+ T('webkit game: the real muscle map mounts on Safari\'s engine, a tap on the front of the thigh writes the Quadriceps line, and the credit read from the data shows',up&&pt&&/^Quadriceps · /.test(r3.line)&&/BodyParts3D/.test(r3.credit)&&rl.e.length===0,JSON.stringify({up,tq,r3,e:rl.e}));await rl.c.close();}
 // (the seed runs once, behind a marker key that is not an app key, so the wipe below removes every app key and the seed does not run again after Restore's reload)
 // Rewards (17 Nov 2026) on Safari's engine: settings saved from the card -> cb2_rewards in localStorage -> backup -> wipe -> restore across the reload; the card on Track › Regions with its chips. Own context.
 {const c=await b.newContext({viewport:{width:390,height:844},deviceScaleFactor:1,timezoneId:'Africa/Johannesburg'});await c.route(u=>!(u.protocol==='file:'||u.protocol==='data:'||u.protocol==='blob:'),r=>r.fulfill({status:200,contentType:'text/css',body:''}));
@@ -563,4 +588,4 @@ try{await require('./fx_webkit')((n,ok,d)=>T('webkit 4D: '+n,ok,d));}catch(e){T(
    !o.err&&o.found&&o.a&&o.a.n>200&&o.a.u>=4&&o.a.pl===true&&o.b.f>o.a.f+5&&o.a.url!==o.b.url&&o.exp==="true"&&o.after.n===0&&o.after.h===null&&errs.length===e0,JSON.stringify({err:o.err,found:o.found,a:o.a&&{n:o.a.n,u:o.a.u,f:o.a.f,pl:o.a.pl},bf:o.b&&o.b.f,diff:o.a&&o.b&&o.a.url!==o.b.url,after:o.after,errs:errs.slice(e0)}));}
 T('webkit: no page/console errors',errs.length===0,errs.join('|').slice(0,300));
 await b.close();
-const pass=R.filter(x=>x.ok).length;console.log(R.filter(x=>!x.ok).map(x=>'FAIL: '+x.name+' → '+String(x.detail||'').replace(/\s+/g,' ').slice(0,400)).join('\n')||'WEBKIT ALL PASS');console.log('WEBKIT RESULT:',pass+'/'+R.length);process.exit(pass===R.length?0:1);})().catch(e=>{console.error('WEBKIT CRASH:',e.message);process.exit(2);});
+const pass=R.filter(x=>x.ok).length;console.log(R.filter(x=>!x.ok).map(x=>'FAIL: '+x.name+' → '+String(x.detail||'').replace(/\s+/g,' ').slice(0,400)).join('\n')||'WEBKIT ALL PASS');NOTES.forEach(n=>console.log('NOTE: '+n));console.log('WEBKIT RESULT:',pass+'/'+R.length);process.exit(pass===R.length?0:1);})().catch(e=>{console.error('WEBKIT CRASH:',e.message);process.exit(2);});

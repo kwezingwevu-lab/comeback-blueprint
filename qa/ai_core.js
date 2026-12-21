@@ -107,6 +107,22 @@ module.exports=async function(T){const H=await start();
     const c2=await p.top(()=>{const c=window.__aicalls[window.__aicalls.length-1];return {tools:c.tools,cache:c.cache};});
     T('D3 tools_unavailable hides only the tools: the coach stays, the retry goes without tools and with cache:false',!tu.can&&tu.ok&&/cannot look things up/.test(tu.note)&&tu.retry&&c2.tools.length===0&&c2.cache===false,JSON.stringify({tu,c2}));
     T('D: no page errors',p.errs.length===0,p.errs.join(' | ').slice(0,400));await p.close();}
+  { // ---- D4. get_runs: a logged walk comes under walks, never among the runs (K77, 21 Dec 2026)
+    const p=await H.open({iso:'2026-12-23',seed:DEMO()+';localStorage.setItem("cb2_runs",'+JSON.stringify(JSON.stringify([{date:'2026-12-20',type:'Long',dist:7,time:2730},{date:'2026-12-21',type:'Walk',dist:3,time:2400}]))+');',ai:{delay:30,limits:{maxPromptBytes:262144,tools:{maxCount:8}},callTools:[{name:'get_runs',input:{days:28}}]}});
+    const op=await p.ev(()=>{const b=document.querySelector('#view-home [data-ai-open="home"]');if(!b)return false;b.click();return true;});await W(150);if(op){await ask(p,'How is my running going?');await idle(p);await W(100);}
+    const c=await p.top(()=>{const c=(window.__aicalls||[])[0]||{},r=(c.toolRuns||[])[0]||{};return {ok:r.ok,out:r.out||null,err:r.err};});const o=c.out||{};
+    T('D4 get_runs with a 7 km run on 20 Dec and a 3 km walk on 21 Dec 2026 in the log returns the run under runs and the walk under walks, and no walk among the runs',op===true&&c.ok===true&&Array.isArray(o.runs)&&o.runs.length===1&&/^20 Dec 7 km/.test(o.runs[0])&&!/Walk/.test(o.runs.join())&&Array.isArray(o.walks)&&o.walks.length===1&&/^21 Dec 3 km.*Walk$/.test(o.walks[0]),JSON.stringify({op,c}).slice(0,600));
+    T('D4: no page errors',p.errs.length===0,p.errs.join(' | ').slice(0,400));await p.close();}
+  { // ---- D5. get_runs on a long log: the runs are never the ones shortened to make room for walks (K77 review, 21 Dec 2026)
+    const rows=[],d0=new Date('2026-12-22T12:00:00Z').getTime(),iso=t=>new Date(t).toISOString().slice(0,10);
+    for(let i=0;i<30;i++)rows.push({date:iso(d0-i*2*86400000),type:'Strava run',dist:21.1+i/100,time:7530+i,sid:'s'+i,src:'strava'});
+    for(let i=0;i<12;i++)rows.push({date:iso(d0-(i*3+1)*86400000),type:'Walk',dist:10.5,time:7200+i});
+    rows.push({date:'2026-12-01',type:'Time trial',dist:5,time:1500});
+    const p=await H.open({iso:'2026-12-23',seed:DEMO()+';localStorage.setItem("cb2_runs",'+JSON.stringify(JSON.stringify(rows))+');',ai:{delay:30,limits:{maxPromptBytes:262144,tools:{maxCount:8}},callTools:[{name:'get_runs',input:{days:120}}]}});
+    const op=await p.ev(()=>{const b=document.querySelector('#view-home [data-ai-open="home"]');if(!b)return false;b.click();return true;});await W(150);if(op){await ask(p,'How is my running going?');await idle(p);await W(100);}
+    const c=await p.top(()=>{const c=(window.__aicalls||[])[0]||{},r=(c.toolRuns||[])[0]||{},o=r.out||{};return {ok:r.ok,b:r.bytes,runs:(o.runs||[]).length,walks:(o.walks||[]).length,sh:!!o.shortened,keys:Object.keys(o).join(),err:r.err};});
+    T('D5 get_runs on a log of 30 Strava half-marathons, 12 walks and a 5 km trial inside 120 days answers in under 2 KB with all 25 runs it lists, at most 5 walks ahead of them, and nothing shortened',op===true&&c.ok===true&&c.b<=2000&&c.runs===25&&c.walks>=1&&c.walks<=5&&c.sh===false&&/^days,walks,runs,paces/.test(c.keys),JSON.stringify({op,c}));
+    T('D5: no page errors',p.errs.length===0,p.errs.join(' | ').slice(0,400));await p.close();}
   { // ---- E. no sample; and limits() failing
     const p=await H.open({iso:'2026-12-12',seed:DEMO(),ai:{none:true}});
     const r=await p.ev(()=>{const n=['home','lift','run','fuel','track','roadmap','numbers','guide'].map(v=>{switchView(v);return document.querySelectorAll('[data-ai],[data-ai-chip],[data-ai-open],[data-ai-act],#coachWrap,.ai-chip,.ai-btn,.ai-box').length;});switchView('home');const slots=[...document.querySelectorAll('[data-ai-slot]')];return {ok:aiOK(),n,slots:slots.length,vis:slots.filter(s=>s.getClientRects().length).length,note:document.getElementById('coachSendNote').textContent,copy:!!document.getElementById('coachBtn')};});
