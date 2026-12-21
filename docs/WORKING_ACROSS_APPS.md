@@ -80,31 +80,37 @@ A yes passed on by another session is not a yes. Ask in the conversation you are
 
 - South African English, business-professional tone, no hyperlinks in drafts.
 - "Push as fast as possible without compromising quality."
+- "Quality is the priority. Efficiency is secondary." (21 December 2026.) Where the two pull apart, quality wins.
 - "Make sure emphasis is out on getting the granular detail 100% right and that it will work 100% and 100% of the time." In practice: prove each claim by running it, check each figure against its source, name what could not be proven, and never promise 100%.
 - No employer or client internal data goes into any of these tools.
 - Rules that belong to one build stay in that build's own files (`CLAUDE.md`, `LEDGER.md`, `fpl/CLAUDE.md`).
 
 ## 8. Model and effort
 
+The rule, in the person's words, 21 December 2026: "Quality is the priority. Efficiency is secondary." Efficiency only decides between ways of working that give the same result.
+
 What can be said with evidence, 21 December 2026:
 
 - The most capable model draws on usage much faster than the next one down and has its own weekly limit. At a limit the app can move work off it.
 - Session records show the two largest Claude Code sessions ran the second model at the highest effort setting with fast mode on, and their workers ran the smallest of the three. All of them stopped on the weekly limit on 19 and 20 December.
 - The largest cost visible in those records is not the model. It is session length: one session, open since September, had a context 94% full and a record that counts 232 worker starts.
+- No side-by-side quality test has been run here. "Most capable" below is the maker's own ranking of its models, not a result measured on these builds.
 
-A guide, to be read as a rule of thumb. No side-by-side quality test has been run.
+The guide:
 
 | Kind of work | Model | Effort |
 |---|---|---|
-| Architecture, plans, root-cause debugging, the independent review before a merge | The most capable available | High or above |
-| Building to a written plan that has a gate | The second model | High |
-| Narrow parallel lanes, each with a brief and its own checks | The smallest of the three | Default to high |
-| Re-runs, merges of reviewed lanes, record keeping, data pulls, news checks | The second or the smallest | Default |
+| Architecture, plans, root-cause debugging, the independent review before a merge | The most capable available | The highest available |
+| Anything whose result reaches the person or a published page: figures, recommendations, copy, a release | The most capable available | The highest available |
+| Building to a written plan, including parallel lanes | The most capable available | High or above |
+| Mechanical steps that a pass or fail check decides: re-runs, data pulls, record keeping, merging lanes that were already reviewed | A smaller model is acceptable, because the check decides the result and not the model | Default |
 
-Three rules that protect quality whatever is chosen:
+Five rules that go with it:
 
-1. No model or effort level replaces a passing check on the pushed commit and an independent review by a session that wrote none of the work.
-2. Start a fresh session for each piece of work from `HANDOVER.md`. Do not keep one session for months.
-3. Raise effort only for the steps where a wrong answer is expensive.
+1. When it is unclear which row a step belongs in, use the higher row.
+2. Step down a model only when the better one is at its limit and the work cannot wait. Write the step-down in `HANDOVER.md` under "Not proven", so the next owner knows which work was done on the lesser model and can have it reviewed on the better one.
+3. No model or effort level replaces a passing check on the pushed commit and an independent review by a session that wrote none of the work.
+4. Start a fresh session for each piece of work from `HANDOVER.md`. Do not keep one session for months. A session near the end of its context has its earlier work condensed, and detail is lost.
+5. Look for efficiency only where it costs no quality: short sessions, one owner per run so that nothing runs twice, and work pushed at every passing step so that nothing is redone.
 
-Where it is set: in Claude Duet, in Settings, in the Model row, with Effort inside it. The pick covers the main channel and new tasks, and may not reach tasks that are already running, briefs, check-ins or scheduled runs. In Claude Code it is set per session, inside that session. No session can change its own or another session's model or effort.
+Where it is set: in Claude Duet, in Settings, in the Model row, with Effort inside it. The pick covers the main channel and new tasks, and may not reach tasks that are already running, briefs, check-ins or scheduled runs. In Claude Code it is set per session, inside that session. No session can change its own or another session's model or effort, so the first two rows hold only where the person has picked that model and effort.
