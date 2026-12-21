@@ -1,0 +1,4 @@
+- The first read's fixes were proved on the snapshot's own week: the Now tab took the first listed week as this gameweek, the chip stop's effect on that tab was never rendered, and the plant's later rows were clamped into the window instead of placed in weeks of their own.
+- The outside-slope formatter predated E-259 and was handed to every Classic match without the printed-figure rule its new callers carry (1..99); no lopsided match was planted.
+- The record read the forecast feed's table without its why; the page took any why it was handed as plain words.
+- A check written to pass on today's block can be vacuous on another (the tamper, the clock, an unread league's rows), and a mutation compared with an oracle that shares the code under test cannot fail.

@@ -1,0 +1,3 @@
+- A check added in a round was run only at the committed gameweek: the round's sweep covered the other suite, and the one week in which the Draft half holds a single match (GW38) was never rendered.
+- A sentence about the Plan and Draft tables was written for every tab, and the check was named from that sentence, not from its own clauses.
+- The rule was planted in one state only, one match failed per game, so no game's lines ever emptied and none of the gates (the reveals', the heads', the notes') was reached; the stub's new fields were planted equal to the fields they could be taken for, and the comparison counted rows without reading their values.

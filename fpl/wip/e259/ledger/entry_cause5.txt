@@ -1,0 +1,3 @@
+- A sentence about what the page prints was rewritten from its common state, every entry drawn, and no check held it on the states that differ (an entry failed, a match with no entry, past the chip stop).
+- The stub was written from the fetcher's output, not the API's reply: only the fields kept, in the one arrangement where a wrong mapping and a right one write the same rows (him entry 1, no bye, no knockout, no average), with the league's fields at the fetcher's own fallbacks and no page count on a boundary.
+- The older certainty checks assume a drawn Draft head-to-head, and none had been run past the GW20 deadline with the re-draft still to come.

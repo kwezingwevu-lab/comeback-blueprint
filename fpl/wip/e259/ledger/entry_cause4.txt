@@ -1,0 +1,2 @@
+- A mutation's property can go red for a reason other than the mutation: the Draft share bite called a helper that also asks for Classic sites it was never passed, and no control showed the property green on the same build without the mutation.
+- New code was put where no suite reaches it (a loop inside the refresh's own main()), and a field the page relies on was planted by hand in the page check and never read from the pipeline that writes it.

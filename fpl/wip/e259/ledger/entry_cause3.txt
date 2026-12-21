@@ -1,0 +1,3 @@
+- The second round's fixes were proved where they were made: the part-read label was taken from the league's why, which covers more than the table; the Draft tab's lines were left to the panels beside it, whose weeks are not the table's; the Now tab's case past the horizon was written for Classic only; and a check that the Now tab shows the next week alone assumed a later week exists.
+- The re-draft wording was written while a re-draft was to come and never rendered for the season after it, when the bake writes league.redraft null.
+- The record and table checks read the live snapshot's own first league, and the plant gave each result once, so a refresh could turn a check red, or blind, by what it wrote.

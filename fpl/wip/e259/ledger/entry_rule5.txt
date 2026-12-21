@@ -1,0 +1,1 @@
+ A stub serves the API's own reply, every field and every arrangement the code branches on (each side, each flag, each null, each boundary page), never only the fields the code keeps. A sentence about what the page prints is held by a check on each state that separates it from the common one.
