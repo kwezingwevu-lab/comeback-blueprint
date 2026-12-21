@@ -2,7 +2,7 @@
 
 The undated hand-over file for this build, in the nine headings of `docs/WORKING_ACROSS_APPS.md` (proposed in pull request 7, adopted by the repository owner on 21 December 2026, 22:24 SAST, in his words: "Adopt it"). Dated copies under `fpl/retests/` are history.
 
-Last written: 21 December 2026, 22:32 SAST (20:32 UTC). (The first copy of this file and its commit message gave 20:50 UTC; that time was wrong.) Every line is what was seen at the time given. Read it again at its source before relying on it. Nothing here is a permission.
+Last written: 21 December 2026, 23:05 SAST (21:05 UTC).
 
 ## 1. Owner
 
@@ -10,11 +10,12 @@ Claude Duet, task "Set up your GW17 FPL moves", since 21 December 2026, 22:04 SA
 
 ## 2. Where the work is
 
-- This branch: `claude/project-thread-bu56wk`. It is `claude/project-thread-qr3644` at 33d83d9 (the GW16 block published on 18 December) merged with `main` at 02e4f9b. The two commits from `main` touch the fitness app only, nothing under `fpl/`.
+- This branch: `claude/project-thread-bu56wk`. It is `claude/project-thread-qr3644` at 33d83d9 (the GW16 block published on 18 December) merged with `main` at 02e4f9b (two commits, the fitness app only) and with 51f49eb (E-257 and E-258, `qa/` only), plus E-260 (`qa/plan_legality.cjs`). The data block in it is still 18 December's.
 - `claude/project-thread-qr3644` at 33d83d9: GitHub's `gate` check success (read 21 December 20:20 UTC).
-- `claude/fpl-mission-control-master-aw29xl` at 51f49eb: two commits past 33d83d9 (E-257 and E-258, both in `qa/`), pushed by the Claude Code session on 19 December. GitHub's `gate` check on that head: failure (run of 19 December 10:38 UTC; the cause was not read here). Not merged into this branch.
+- `claude/fpl-mission-control-master-aw29xl` at 51f49eb: two commits past 33d83d9 (E-257 and E-258, both in `qa/`), pushed by the Claude Code session on 19 December and merged into this branch on 21 December. GitHub's `gate` check on that head failed at step 25, `verify.sh`'s live reconciliation, and the steps after it did not run (read 21 December).
+- `claude/fpl-mission-control-master-aw29xl-wip-21dec` at 0294da9: the Claude Code session's unfinished matches feature (its E-259), saved there on 21 December according to the Claude Duet main channel. Not read and not merged here.
 - Live page: artifact "FPL Mission Control v110", last published 18 December 13:48 UTC from 66203db (that run's own record; not read back on 21 December).
-- Pull requests: draft pull request 8 is this branch into `main` (opened 21 December; documents and the merge only; merging is the owner's). Pull request 7 holds the convention and the index.
+- Pull requests: pull request 8 is this branch into `main` (opened as a draft on 21 December at 20:29 UTC; GitHub shows it marked ready for review by the owner's account at 20:33 UTC, which this task did not do; merging is the owner's). Pull request 7 holds the convention and the index.
 
 ## 3. Proven (21 December, from the game's public feeds, no sign-in)
 
@@ -26,11 +27,16 @@ Claude Duet, task "Set up your GW17 FPL moves", since 21 December 2026, 22:04 SA
 - Draft GW16 (`d_tx`, `d_picks16`, `dlive16`): after the waiver run (Elvedi for Murillo, Anderson for Tonali) three free-agent moves were made: Garner for Cunha (18 Dec 12:02 UTC), Ayari for Garner (18 Dec 14:17 UTC), Hinshelwood for Ayari (19 Dec 09:02 UTC). Match score at 20:28 UTC: 57 to 43, the opponent with no player left to play. League place fifth, 19 points before this match.
 - Draft roster flags for GW17 (draft bootstrap): Ampadu suspended until 29 December; Isidor 75%; McBurnie injured, no return date.
 
+- The owner's yes to the install, in his words "Install them" (21 December 22:33 SAST): `npm ci` in `fpl/` and scipy 1.17.1 with numpy 2.4.6 in `/home/user/fplvenv` are in place on this task's cloud computer.
+- A trial run of `pipeline/fullchain.sh` on the live pull of 21 December 20:42 UTC (never committed): every stage 0 except FORECAST, which exits 1 by design while the game has not closed GW16 ("the block's last finished gameweek is GW15, not the one before GW17"). CHAINDONE.
+- `node qa/plan_legality.cjs --plan=data/plan.json`: 66/66 on that trial block and 67/67 on the committed block, after E-260 (two mutation lines restated for a three-week plan; one independent read, its must-fix done).
+
 ## 4. Not proven
 
 - GW16 is not final: Chelsea v Aston Villa was in play when this was written, and the game had not yet marked the gameweek's data as checked.
-- No GW17 solve has been run. The cloud computer was rebuilt: `fpl/node_modules` and the Python environment with scipy and numpy are gone.
-- The reason for the red `gate` check on 51f49eb.
+- No GW17 solve on a closed GW16 has been run yet.
+- GitHub's `gate` check on this branch is red at `verify.sh`'s live lines (prices, deadline, next gameweek) because the committed block is 18 December's; it clears only with a fresh GW17 block. The steps after `verify.sh` have not run on this branch.
+- The trial block's figures are provisional and were not given to the owner as moves.
 - The Claude Code session's record before 19 December 03:52 UTC was not read (the transcript is very large).
 - The game's signed-in squad and free-transfer screen. The second forecast view (its host is refused from Claude Duet; last copy 11 December).
 
@@ -41,12 +47,12 @@ Claude Duet, task "Set up your GW17 FPL moves", since 21 December 2026, 22:04 SA
 
 ## 6. Waiting on the owner of the repository
 
-- Asked 21 December: should this task install the project's packages on its own cloud computer (`npm ci` in `fpl/`, and scipy 1.17.1 with numpy 2.4.6 from `pipeline/requirements.txt`) so that the GW17 solve, build and gate can run? Not yet answered.
+- Asked 21 December: should this task install the project's packages on its own cloud computer? Answered yes the same evening ("Install them"). A rebuilt cloud computer needs his yes again.
 - Open since 16 December: Wildcard 1, GW17 against GW19. To be put to him with the GW17 solve.
 
 ## 7. Next step
 
-On his yes to the install: once the game marks GW16 as checked, restore `data/forecast_ledger.json` from 66203db, run `pipeline/fullchain.sh` against 66203db's `data/mc_data.json`, and give him the GW17 Draft claims in order before Thu 24 Dec 13:00 SAST.
+Once the game marks GW16 as finished (bootstrap `events[16].finished`), restore `data/forecast_ledger.json` from 66203db, run `pipeline/fullchain.sh` against 66203db's `data/mc_data.json`, and give him the GW17 Draft claims in order before Thu 24 Dec 13:00 SAST.
 
 ## 8. Needs
 
