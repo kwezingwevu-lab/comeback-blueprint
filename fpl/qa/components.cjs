@@ -175,27 +175,13 @@ if (BUILT_SETTLED) console.log("# the shipped block is baked after this week's w
    (MC.draft.tx), with the run's activity, the run in waiverRuns and the league's mode, and every Draft block the pipeline derives
    from the rosters is rebuilt on it by the pipeline's own calls (precompute.cjs: buildDraftSheet with { mc, fitOnly }, tradeGroups
    of findTrades, headToHead, draftAssault). On the 30 Nov 19:17Z block this gives back the 17:28 SAST pre-run block's rosters and
-   ownership exactly. A block with no processed claim in its log is the flipped copy itself. */
-const rewindRun = function (MC0) {
-  const R = JSON.parse(JSON.stringify(MC0)), D = R.draft, g = Number(R.gw.next), byId = {};
-  D.waiversProcessed = false;
-  R.players.forEach(function (p) { byId[p.id] = p; });
-  const tx = Array.isArray(D.tx) ? D.tx : [], run = tx.filter(function (t) { return t && t.gw === g && t.kind === "w"; });
-  run.filter(function (t) { return t.ok === true; }).reverse().forEach(function (t) {
-    const r = D.rosters[t.who], i = Array.isArray(r) ? r.indexOf(t.in) : -1;
-    if (i < 0 || !byId[t.in] || !byId[t.out]) throw new Error("the run's claim " + t.in + " for " + t.out + " by " + t.who + " is not on the settled rosters");
-    r[i] = t.out; delete byId[t.in].do; byId[t.in].ds = "a"; byId[t.out].do = t.who; byId[t.out].ds = "o";
-  });
-  D.tx = tx.filter(function (t) { return run.indexOf(t) < 0; });
-  if (Array.isArray(D.waiverRuns) && D.waiverRuns[D.waiverRuns.length - 1] === g) D.waiverRuns = D.waiverRuns.slice(0, -1);
-  if (D.activity && Array.isArray(D.waiverRuns)) Object.keys(D.activity).forEach(function (k) {
-    const a = D.activity[k], mine = run.filter(function (t) { return t.who === k; });
-    if (!a) return;
-    a.runs = D.waiverRuns.length; a.claims -= mine.length; a.won -= mine.filter(function (t) { return t.ok === true; }).length; if (mine.length) a.active -= 1;
-  });
-  if (D.league && D.league.mode === "free-agency") D.league.mode = "waivers";
-  return R;
-};
+   ownership exactly. A block with no processed claim and no free-agent move of the gameweek in its log is the flipped copy
+   itself. E-257 (19 Dec 2026): this gameweek's accepted free-agent moves come after the run and are taken back out first,
+   newest first (qa/lib_prerun.cjs). */
+/* E-257, the read of the fix: one rewind, qa/lib_prerun.cjs's. This file kept its own copy of the same steps until then, and
+   both broke together on 19 Dec; a fix to the rewind is now made once. */
+const LPC = require(path.join(__dirname, "lib_prerun.cjs"));
+const rewindRun = LPC.rewindRun;
 const draftBlocks = function (MCr, PRE0, PLAN0) {
   const ANr = require(path.join(ROOT, "src", "mc_analysis.js")), Er = MCB.MCEngine.create(MCr);
   const claims = ANr.buildDraftSheet(Er, MCr, PLAN0.draft.pairs, { mc: true, fitOnly: true }), trades = ANr.tradeGroups(ANr.findTrades(Er, MCr));
@@ -204,12 +190,14 @@ const draftBlocks = function (MCr, PRE0, PLAN0) {
   catch (e) { draftAssault = { ok: false, why: String(e && e.message || e) }; }
   return { E: Er, PRE: Object.assign({}, PRE0, { claims: claims, trades: trades, h2h: ANr.headToHead(Er, MCr), draftAssault: draftAssault }) };
 };
-let MC_PRERUN_NOTE = "";
+let MC_PRERUN_NOTE = "", MC_REWIND_THREW = "";
 /* E-222: the app's plan passes C1 rule 2's armband gate once as it loads (c1PlanArmbands); the suite reads the same plan. */
 try {
   if (BUILT_SETTLED) {
-    const MCr = rewindRun(MCB.MC), B = draftBlocks(MCr, MCB.PRE, MCB.PLAN);
-    MC_PRERUN_NOTE = "the run's " + (MCB.MC.draft.tx || []).filter(function (t) { return t && t.gw === Number(MCB.MC.gw.next) && t.kind === "w" && t.ok === true; }).length + " processed claims taken back out; pre-run sheet " + B.PRE.claims.sheet.length + " lines";
+    let MCr;
+    try { MCr = rewindRun(MCB.MC); } catch (e) { MC_REWIND_THREW = String((e && e.message) || e); throw e; }
+    const B = draftBlocks(MCr, MCB.PRE, MCB.PLAN);
+    MC_PRERUN_NOTE = LPC.takenText({ taken: LPC.processedClaims(MCB.MC).length, free: LPC.freeMoves(MCB.MC).length }) + "; pre-run sheet " + B.PRE.claims.sheet.length + " lines";
     MCP = { MC: MCr, PLAN: F("solioPlanArmbands")(F("c1PlanArmbands")(MCB.PLAN, B.E), B.PRE), PRE: B.PRE, E: B.E };
   } else { const E0 = MCB.MCEngine.create(MCB.MC); MCP = { MC: MCB.MC, PLAN: F("solioPlanArmbands")(F("c1PlanArmbands")(MCB.PLAN, E0), MCB.PRE), PRE: MCB.PRE, E: E0 }; }
 } catch (e) { MCP = null; MC_PRERUN_NOTE = "threw " + (e && e.message); }
@@ -321,7 +309,7 @@ assert("components-the-mc-engine-data-plan-and-precomputed-blocks-are-in-scope",
   !!(MCP && MCP.MC && Array.isArray(MCP.MC.players) && MCP.PLAN && MCP.PRE && MCP.E && typeof MCP.E.ep === "function" &&
     typeof MCP.PLAN.hash === "string" && MCP.PLAN.hash === MCP.PRE.hash),
   MCP ? "MC " + (MCP.MC && MCP.MC.players ? MCP.MC.players.length + " players" : "missing") + ", PLAN " + (MCP.PLAN && MCP.PLAN.hash) +
-    ", PRE " + (MCP.PRE && MCP.PRE.hash) + ", E.ep " + typeof (MCP.E && MCP.E.ep) : "MCEngine.create(MC) could not run");
+    ", PRE " + (MCP.PRE && MCP.PRE.hash) + ", E.ep " + typeof (MCP.E && MCP.E.ep) : (MC_REWIND_THREW ? "the pre-settle rewind threw " + MC_REWIND_THREW + " (E-258)" : BUILT_SETTLED ? "the pre-settle build " + MC_PRERUN_NOTE : "MCEngine.create(MC) could not run" + (MC_PRERUN_NOTE ? ": " + MC_PRERUN_NOTE : "")));
 assert("components-the-app-tab-table-and-its-primary-sections-are-in-scope",
   APP_TABS.length > 0 && APP_TABS.every(function (t) { return t && typeof t.id === "string" && typeof APP_PRIMARY[t.id] === "string"; }),
   APP_TABS.map(function (t) { return (t && t.id) + "→" + (t && APP_PRIMARY[t.id]); }).join(", ") || "no TABS in the assembled file");
