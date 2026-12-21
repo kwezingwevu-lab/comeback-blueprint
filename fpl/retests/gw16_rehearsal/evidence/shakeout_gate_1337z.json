@@ -1,0 +1,269 @@
+{
+ "expected": 42,
+ "ran": 42,
+ "complete": false,
+ "green": [
+  {
+   "step": 1,
+   "label": "tdz_check (self-test + sources)",
+   "ms": 1000,
+   "suite": null
+  },
+  {
+   "step": 2,
+   "label": "esbuild syntax gate",
+   "ms": 815,
+   "suite": null
+  },
+  {
+   "step": 3,
+   "label": "build (build.cjs → app/ + dist/)",
+   "ms": 12295,
+   "suite": null
+  },
+  {
+   "step": 4,
+   "label": "tdz_check (freshly built app)",
+   "ms": 2243,
+   "suite": null
+  },
+  {
+   "step": 5,
+   "label": "privacy.cjs",
+   "ms": 6673,
+   "suite": "privacy 27/27 · 195 files · 27650931 bytes"
+  },
+  {
+   "step": 6,
+   "label": "no_frozen.cjs",
+   "ms": 59,
+   "suite": "no_frozen 6/6 · 38 files · 0 offender(s) · 5 exemption(s)"
+  },
+  {
+   "step": 7,
+   "label": "visual.cjs",
+   "ms": 1013,
+   "suite": "visual 57/57"
+  },
+  {
+   "step": 8,
+   "label": "data/validate_live.cjs",
+   "ms": 50,
+   "suite": "validate_live 145/145 · 1006182 bytes · data/live.json"
+  },
+  {
+   "step": 9,
+   "label": "waiver_log.cjs",
+   "ms": 46,
+   "suite": "waiver_log 13/13 · 152/152 claims across 13 gameweeks"
+  },
+  {
+   "step": 10,
+   "label": "prices.cjs",
+   "ms": 63,
+   "suite": "prices 12/12"
+  },
+  {
+   "step": 11,
+   "label": "parity.cjs",
+   "ms": 2726,
+   "suite": "parity 51/51"
+  },
+  {
+   "step": 12,
+   "label": "bake.cjs",
+   "ms": 506,
+   "suite": "bake 52/52 · baked 2026-09-22T17:32:13.530Z · live GW5 · next GW6 (deadline 2026-10-10T10:00:00Z) · 569 players · 380 fixtures · clas"
+  },
+  {
+   "step": 13,
+   "label": "export_hash.cjs",
+   "ms": 3246,
+   "suite": "export_hash 36/36"
+  },
+  {
+   "step": 14,
+   "label": "calibration.cjs",
+   "ms": 59619,
+   "suite": "calibration 118/118"
+  },
+  {
+   "step": 15,
+   "label": "certainty.cjs",
+   "ms": 130821,
+   "suite": "certainty 145/145"
+  },
+  {
+   "step": 16,
+   "label": "forecast.cjs",
+   "ms": 32113,
+   "suite": "forecast 23/23 · 32.1 s"
+  },
+  {
+   "step": 17,
+   "label": "solio.cjs",
+   "ms": 50412,
+   "suite": "solio 72/72 · 14 skipped · 50.4 s"
+  },
+  {
+   "step": 18,
+   "label": "plan_legality.cjs --plan=data/plan.json",
+   "ms": 339,
+   "suite": "plan_legality 86/86"
+  },
+  {
+   "step": 19,
+   "label": "plan_legality.cjs --plan=data/plan_reference.json --data=reference/v109/app/data.json --golden=reference/v109/app/golden.json",
+   "ms": 422,
+   "suite": "plan_legality 79/79 · 1 skipped, each named above"
+  },
+  {
+   "step": 21,
+   "label": "pull_guard.cjs",
+   "ms": 16692,
+   "suite": "pull_guard 29/29"
+  },
+  {
+   "step": 22,
+   "label": "solver_smoke.sh",
+   "ms": 12664,
+   "suite": "solver_smoke 7/7 · wall 12.7 s"
+  },
+  {
+   "step": 23,
+   "label": "unit_engine.cjs",
+   "ms": 15104,
+   "suite": "unit_engine 282/282"
+  },
+  {
+   "step": 24,
+   "label": "components.cjs",
+   "ms": 114627,
+   "suite": "components 726/726"
+  },
+  {
+   "step": 25,
+   "label": "mc_render.cjs",
+   "ms": 1575,
+   "suite": "mc_render 69/69"
+  },
+  {
+   "step": 26,
+   "label": "mc_data.cjs",
+   "ms": 314,
+   "suite": "mc_data 27/27"
+  },
+  {
+   "step": 27,
+   "label": "mc_maths.cjs",
+   "ms": 297,
+   "suite": "mc_maths 19/19"
+  },
+  {
+   "step": 28,
+   "label": "mc_projections.cjs",
+   "ms": 648,
+   "suite": "mc_projections 15/15"
+  },
+  {
+   "step": 29,
+   "label": "mc_rules.cjs",
+   "ms": 1059,
+   "suite": "mc_rules 46/46"
+  },
+  {
+   "step": 30,
+   "label": "mc_separation.cjs",
+   "ms": 19414,
+   "suite": "mc_separation 48/48"
+  },
+  {
+   "step": 31,
+   "label": "mc_property.cjs",
+   "ms": 1469,
+   "suite": "mc_property 12/12"
+  },
+  {
+   "step": 32,
+   "label": "mc_simulation.cjs",
+   "ms": 1259,
+   "suite": "mc_simulation 15/15"
+  },
+  {
+   "step": 33,
+   "label": "mc_optimisers.cjs",
+   "ms": 40462,
+   "suite": "mc_optimisers 123/123"
+  },
+  {
+   "step": 41,
+   "label": "mc_full.cjs 3000",
+   "ms": 3682,
+   "suite": "mc_full 3000 iters · 114013 assertions · 392/392 · 0"
+  },
+  {
+   "step": 42,
+   "label": "mc_all.cjs",
+   "ms": 304086,
+   "suite": "mc_all 1000000 iters · 136 invariants · 0"
+  }
+ ],
+ "noBrowser": [
+  {
+   "step": 34,
+   "label": "smoke.cjs",
+   "blocked": 1
+  },
+  {
+   "step": 35,
+   "label": "smoke_wk.cjs",
+   "blocked": 5
+  },
+  {
+   "step": 36,
+   "label": "realistic.cjs",
+   "blocked": 1
+  },
+  {
+   "step": 37,
+   "label": "buttons.cjs",
+   "blocked": 1
+  },
+  {
+   "step": 38,
+   "label": "webkit.js",
+   "blocked": 1
+  },
+  {
+   "step": 39,
+   "label": "ios.cjs",
+   "blocked": 1
+  },
+  {
+   "step": 40,
+   "label": "browser.py",
+   "blocked": 1
+  }
+ ],
+ "suspect": [
+  {
+   "step": 35,
+   "label": "smoke_wk.cjs",
+   "fails": [
+    "FAIL captain-in-the-xi-on-the-transfer-path-(E-180) — solved card (): printed captain Haaland (solver's Haaland) NOT named or not written, in the printed eleven, in this engine's best eleven of that fifteen (5-3-2) · transfer week: the app's own card names captain Haaland — NOT shown or not in the eleven: ",
+    "FAIL margin-against-a-genuinely-different-plan — best plan 5.16 (Hill→Gabriel, Isak→Evanilson), next genuinely different none, margin 5.16 → HIGH"
+   ]
+  }
+ ],
+ "realRed": [
+  {
+   "step": 20,
+   "label": "verify.sh",
+   "why": "script exited non-zero",
+   "fails": [
+    "FAIL dist-bundle-built-in-the-main-tree — 380 module paths in dist/index.html start with ../ and 0 with node_modules/ (a bundle built through a symlinked node_modules, or from outside fpl/: run node build.cjs from fpl/ in the main checkout)"
+   ]
+  }
+ ],
+ "summary": "42 of 42 steps ran · 34 green · 7 browser suites cannot run here (smoke.cjs, smoke_wk.cjs, realistic.cjs, buttons.cjs, webkit.js, ios.cjs, browser.py) · real red: verify.sh (1)"
+}

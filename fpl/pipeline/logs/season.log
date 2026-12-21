@@ -1,0 +1,5 @@
+plan window 258.45 + rest 1232.31 = season 1490.76 (GW20-27 520.46 gap 0.0050, GW28-35 516.79 gap 0.0028, GW36-38 195.06 gap 0.0000)
+latest window 258.45 + rest 1232.31 = season 1490.76 (GW20-27 520.46 gap 0.0050, GW28-35 516.79 gap 0.0028, GW36-38 195.06 gap 0.0000)
+solver window 263.86 + rest 1229.89 = season 1493.75 (GW20-27 520.95 gap 0.0050, GW28-35 516.19 gap 0.0043, GW36-38 192.75 gap 0.0018)
+never window 253.15 + rest 1235.77 = season 1488.92 (GW20-27 524.20 gap 0.0050, GW28-35 518.19 gap 0.0020, GW36-38 193.38 gap 0.0011)
+season to GW38: plan -2.99 against the solver's own best, +1.84 against no first wildcard · like for like (no other first-set chip left): Wildcard 1 GW19 -2.99 against the solver's, +1.84 against none; the free hit +0.00 · written to /home/user/fplwork/fpl/data/solver_season.json

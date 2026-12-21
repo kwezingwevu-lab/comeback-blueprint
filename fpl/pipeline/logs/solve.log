@@ -1,0 +1,6 @@
+plan Optimization terminated successfully. (HiGHS Status 7: Optimal) 3.4 s · gap 0.0 · total 263.86
+no-wildcard 1.6 s · gap 0.00014822078098916146 · total 253.15
+free hit []
+draft 0.0 s · value 226.65 base 226.65 []
+draft if taken 226.65 []
+done in 5.1 s · /home/user/fplwork/fpl/data/solver_out.json

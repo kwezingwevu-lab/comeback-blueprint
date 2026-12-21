@@ -1,0 +1,58 @@
+{
+ "data/validate_live.cjs": [
+  "FAIL the latest fifteen is 2-5-5-3 with one captain and one vice — shape 2-5-5-3, 15 starters"
+ ],
+ "calibration.cjs": [
+  "FAIL (j) scoring a finished week fills its outcomes from the block — the head-to-heads 1, the certainty pair 1, the armband 1 — stamped with the block's time, and leaves every later week empty (21 due, 117 later); the summary's Brier score recounted here matches — {\"rows\":138,\"resolved\":15,\"voided\":6,\"scored\":6,\"brier\":null,\"logLoss\":null,\"coverage80\":null,\"byGame\":{\"classic\":{\"chances\":2,\"ranges\":0,\"brier\":0.188492,\"logLoss\":0.56884,\"coverage80\":null,\"weeks\":1},\"draft\":{\"chances\":2,\"ranges\":2,\"brier\":0.154485,\"logLoss\":0.499011,\"coverage80\":1,\"weeks\":1}},\"series\":[{\"series\":\"certainty:armband\",\"game\":\"classic\",\"horizon\":0,\"logged\":2,\"voided\":0,\"scored\":1,\"weeks\":1,\"brier\":null,\"se\":null,\"re",
+  "FAIL (k) mutation: a copy that reports the widened ranges as the plain ones for top-rated elevens is caught by the recount"
+ ],
+ "certainty.cjs": [
+  "FAIL 3 a better-rated team-mate in the same fixture is favoured (B.Fernandes against Ugarte in one slot: p 0.499, mean 0.49)",
+  "FAIL 13 every engine call scores at least two options on shared draws, the wildcard family once per week, Bench Boost now in a family of its own, and a bench boost week fields all fifteen in the family that draws it",
+  "FAIL 15 the armband follows C1 (a defender stored as captain changes nothing), and a week the manager fixed keeps his own",
+  "FAIL data/certainty_cal.json: every refit constant with an SE is within 1.5 SE of the first fit (8: beta0, betaSlope, TP, TW, PP, W0, W1, k) — PP 1.055 v 1.35 (SE 0.1917)"
+ ],
+ "solio.cjs": [
+  "FAIL SO4 both listed; listed 0.2 above the cutoff against unlisted (an at-least gap); near the cutoff; neither listed; an unreadable club and position; a broken bound — real: threw Cannot read properties of undefined (reading 't') · 3 mutation(s) caught",
+  "FAIL SO4b a copy with a rejected row has no bound, so a listed player is never placed above an unlisted one on it; a clean copy keeps its bound — real: false · 1 mutation(s) caught",
+  "FAIL SO6a the armband moves between the eleven's two best unflagged attackers only (C1 rule 2), never to a defender — candidates widened to the whole eleven: NOT CAUGHT",
+  "FAIL SO6c a starting place moves only through a legal swap (one keeper, the formation bounds, a keeper only for the keeper), at most once — the legality check removed: NOT CAUGHT",
+  "FAIL SO6d a place swap never benches the captain or the vice (A2) — the captain benched by a swap: NOT CAUGHT",
+  "FAIL SO6f after a place swap the armband and vice are read again from the new eleven (A2) — the armband read from the eleven before the swap: NOT CAUGHT"
+ ],
+ "unit_engine.cjs": [
+  "FAIL LIVE-the-transfer-plan-reaches-the-week's-limit-not-the-search's — FT0→0/1 (hit 0) · FT1→2/2 (hit 4) · FT2→2/3 (hit 0) · FT3→2/4 (hit 0) · FT4→2/5 (hit 0) · FT5→2/5 (hit 0) · search limit 3, week limit at FT4 5 · at FT4 the bank binds: with £10m more the same search makes 3 swaps",
+  "FAIL LIVE-E204-mutation-the-E090-cap-put-back-fails-the-week's-limit-rule — with the cap put back: FT4 2 swaps, budget-lifted 3 (rule goes red, as it must); the real engine budget-lifted makes 3"
+ ],
+ "components.cjs": [
+  "FAIL A-GwActionCard-renders-every-testid-it-owns — missing ld-moves,ld-why-bbnow of 16",
+  "FAIL A-TabPlan-renders-every-testid-it-owns — missing rev-pl-hz-sure of 48",
+  "FAIL A-TabChips-renders-every-testid-it-owns — missing ch-timeline,rev-ch-quick of 7",
+  "FAIL D1-the-landing-shows-the-solved-plan's-instruction-captain-vice-and-SAST-deadline-with-each-game-labelled-in-at-most-4-panels-under-100-words — 4 panels, 103 words: «3 Draft claims by Fri 11 Dec 15:30, then play the Free Hit by Sat 12 Dec 15:30 SAST. 1. Draft, by Fri 11 Dec 15:30 Claim Mukiele, drop Elvedi; then 2 more, in the Draft tab's order. 2. Classic, the fifteen, by Sat 12 D",
+  "FAIL D1-the-solved-card-steps-aside-for-another-hash-another-gameweek-a-passed-deadline-the-lock-a-typed-price-or-a-new-flag-and-says-why — lock: the app's own locked card is not the one shown",
+  "FAIL BB6-the-plan-week-reveal-line-for-a-bench-boost-week — the plan block holds no Bench Boost week to test",
+  "FAIL BB7-data/pre.json's-bbSubs-equals-a-fresh-recompute-on-the-same-seeds-and-simGain-never-exceeds-epGain-by-more-than-four-standard-errors — no bbSubs in data/pre.json",
+  "FAIL BB7-mutation-simGain-planted-at-epGain-plus-five-is-caught-by-both-halves-of-the-rule — ",
+  "FAIL BB7-the-bbNow-week's-epGain-agrees-with-the-table's-own-gain-within-0.05-and-a-planted-0.2-split-is-caught — table NaN · bbSubs none",
+  "FAIL RW1-plan-runway-has-one-bar-per-planned-week-heights-proportional-to-the-printed-figure-within-1px-and-chips-labelled-and-coloured-on-the-right-weeks — GW18 figure 62 vs 62.0 · GW15 63.9 h69.74 FH, GW16 67.3 h73.45, GW17 60.4 h65.92, GW18 62 h67.67, GW19 67.8 h74 WC",
+  "FAIL E-221-each-horizon-lens-names-the-eleven-its-first-week-would-field — Best full season, to GW38. Wildcard 1 now: Wildcard 1 GW15 (now), free hit GW17: 1544 against your 1543 (+1.6), 321 to GW19 and 1223 after. Inside the solves' proofs, so a free choice on points.",
+  "FAIL E-222-the-Classic-as-is-eleven-is-the-best-legal-eleven-on-the-plan's-points-with-the-bench-in-order-and-C1's-armband — eleven 48.79 below the best 48.98",
+  "FAIL SOL1-both-second-view-sections-are-closed-by-default-and-open-say-PRE.solio's-own-reason-naming-Solio-Analytics-with-no-link — Solio Analytics' GW15 figures, made Fri 10:34; read Fri 10:34. Ours are from our data of Fri 10:34. Starting place: N.Jackson, as ours. Not level with Yates: 2.34 apart on ours, more than 0.32. B",
+  "FAIL SOL2-each-taken-line-prints-both-options-ours-and-Solio-Analytics-the-stake-the-level-the-minimum-and-gives-up-at-most-and-the-rule-line-is-there — taken lines 0 of 0",
+  "FAIL SOL3-the-landing-the-first-week-line-the-pitch-plan-week-tb-and-ld-why-solio-all-print-the-tie-broken-armband-and-eleven — {\"land\":[\"Haaland\",\"B.Fernandes\"],\"xi\":[\"Haaland\",\"B\"],\"want\":[\"Haaland\",\"B.Fernandes\"],\"tb\":\"Second view (Solio Analytics): no tie needed breaking.\",\"why\":\"Solio Analytics tie-breaks: none needed this week; ours stan\"}",
+  "FAIL SOL11-a-build-that-takes-tie-breaks-says-this-week's-apart-from-the-record's-none-yet — Classic: Tie-breaks logged at past deadlines: none yet."
+ ],
+ "smoke.cjs": [
+  "FAIL every-tab-under-500-visible-words-on-first-paint — command 209, plan 421, squad 267, rivals 241, draft 189, chips 132, odds 270, review 509, lab 99 (gate < 500)",
+  "FAIL C1-flagged-player-is-absent-from-the-recommendation — on the app's own card (landing app / app with a typed price): subject Gomez (id 359, the card's own buy, unflagged in the snapshot, with a 75% flag added; status a, flag added by the test: 75%); unflagged the card names him = true; flagged the card names him = true",
+  "FAIL locking-the-premiums-leaves-a-transfer-week-plan-on-the-landing-with-its-armband-(E-180) — unlocked (solved): captain Haaland, vice B, 101 words · locked (app): captain Haaland, vice Gomez · the app's own card (app): captain Haaland",
+  "FAIL V4D-the-type-floor-holds-in-the-new-views-as-computed-and-as-rendered-SVG-text-included — squad@360 23 texts, min 11px computed, 11.00px rendered · squad@390 23 texts, min 11px computed, 11.00px rendered · squad@430 23 texts, min 11px computed, 11.00px rendered · draft@360 21 texts, min 11px computed, 11.00px rendered · draft@390 21 texts, min 11px computed, 11.00px rendered · draft@430 21 texts, min 11px computed, 11.00px rendered · plan@360 7 texts, min 11px computed, 11.00px rendered · plan@390 7 texts, min 11px computed, 11.00px rendered · plan@430 7 texts, min 11px computed, 11.00px rendered"
+ ],
+ "smoke_wk.cjs": [
+  "FAIL margin-against-a-genuinely-different-plan — best plan 5.16 (Hill→Gabriel, Isak→Evanilson), next genuinely different none, margin 5.16 → HIGH"
+ ],
+ "browser.py": [
+  "FAIL browser-review-dark-first-paint-under-500-words-with-only-its-primary-open — 509 visible words (gate: under 500); open at first paint [rw-classic] of 3 sections, PRIMARY rw-classic",
+  "FAIL browser-review-light-first-paint-under-500-words-with-only-its-primary-open — 509 visible words (gate: under 500); open at first paint [rw-classic] of 3 sections, PRIMARY rw-classic"
+ ]
+}
