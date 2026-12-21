@@ -887,12 +887,38 @@ const earlyAnywhere = (pf) => chipsAnywhere(pf).filter((c) => c.gw < RULES.from 
   /* 3. a player sold in a week and bought back in the next (§7.10). E-195: the first selling week, which is no longer
      always the first week now that the manager can hold for several weeks. */
   {
-    const c = clone(PF), k = Math.max(0, c.plan.weeks.findIndex((w, i) => (w.out || []).length > 0 && w.chip !== "freehit" && !!c.plan.weeks[i + 1] && !c.plan.weeks[i + 1].chip));   // E-209: a free hit's outs come back, so they are not sales
-    const a = c.plan.weeks[k], b = c.plan.weeks[k + 1];
-    const back = (a.out || [])[0], victim = back != null && b ? b.squad.find((i) => posOf(i) === posOf(back) && i !== b.cap && i !== b.vice) : null;
-    if (victim != null) { swapIn(b, victim, back); if (!b.in.includes(back)) b.in.push(back); b.out = (b.out || []).concat([victim]); }
-    const r = victim != null ? findWeekCheck(checkPlan(c, DATA, M), b.gw, "no rebuy") : null;
-    ok("mutation: buying back a player sold inside the window goes red on 'no rebuy'", !!r && !r.ok, r ? r.detail : "could not build the mutation");
+    const c = clone(PF), nat = c.plan.weeks.findIndex((w, i) => (w.out || []).length > 0 && w.chip !== "freehit" && !!c.plan.weeks[i + 1] && !c.plan.weeks[i + 1].chip);   // E-209: a free hit's outs come back, so they are not sales
+    if (nat >= 0) {
+      const a = c.plan.weeks[nat], b = c.plan.weeks[nat + 1];
+      const back = (a.out || [])[0], victim = back != null && b ? b.squad.find((i) => posOf(i) === posOf(back) && i !== b.cap && i !== b.vice) : null;
+      if (victim != null) { swapIn(b, victim, back); if (!b.in.includes(back)) b.in.push(back); b.out = (b.out || []).concat([victim]); }
+      const r = victim != null ? findWeekCheck(checkPlan(c, DATA, M), b.gw, "no rebuy") : null;
+      ok("mutation: buying back a player sold inside the window goes red on 'no rebuy'", !!r && !r.ok, r ? r.detail : "could not build the mutation");
+    } else {
+      /* E-260: a plan in which no sale is followed by a chip-free week (it holds up to the wildcard week, as the GW17 block of
+         21 Dec 2026 does) gives the mutation no sale to buy back, and the line read "could not build the mutation". The
+         sale is planted, and the label says so (E-242's rule): in the first week that has a week after it and is not a free
+         hit (nor is the week after), a player held before that week and kept by the next, on whom the armband does not sit, is sold for a player of his position whom no
+         week of the plan holds; the week after still holds the sold player, so its squad buys him back. Both squads stay
+         fifteen; only the rule under test is read. */
+      const nm = (id) => (P[id] ? P[id].n : "#" + id);
+      const k = c.plan.weeks.findIndex((w, i) => w.chip !== "freehit" && !!c.plan.weeks[i + 1] && c.plan.weeks[i + 1].chip !== "freehit");
+      const a = k >= 0 ? c.plan.weeks[k] : null, b = k >= 0 ? c.plan.weeks[k + 1] : null;
+      /* the squad held going into week a, as checkPlan's replay carries it: the current fifteen, then each earlier week's squad, a free hit's left out.
+         The player sold must come from it: one whom week a itself buys would not be sold by leaving a's squad, and the week after would buy him for
+         the first time (the independent read's must-fix; a list of week a's buys is not enough where the plan's first week is not the block's) */
+      const held = new Set(M.classicSquad().squad.map((p) => p.id)); if (k > 0) c.plan.weeks.slice(0, k).forEach((w) => { if (w.chip !== "freehit") { held.clear(); w.squad.forEach((i) => held.add(i)); } });
+      const kept = a ? a.squad.find((i) => held.has(i) && b.squad.includes(i) && i !== a.cap && i !== a.vice && i !== b.cap && i !== b.vice) : null;
+      const stranger = kept != null ? Object.keys(P).map(Number).find((i) => posOf(i) === posOf(kept) && c.plan.weeks.every((w) => !w.squad.includes(i))) : null;
+      if (a && kept != null && stranger != null) {
+        const sane = findWeekCheck(checkPlan(clone(PF), DATA, M), b.gw, "no rebuy");
+        swapIn(a, kept, stranger); a.in = (a.in || []).concat([stranger]); a.out = (a.out || []).concat([kept]);
+        b.in = (b.in || []).concat([kept]); b.out = (b.out || []).concat([stranger]);
+        const r = findWeekCheck(checkPlan(c, DATA, M), b.gw, "no rebuy");
+        ok("mutation: buying back a player sold inside the window goes red on 'no rebuy' (planted: no sale in the plan is followed by a chip-free week, so GW" + a.gw + " sells " + nm(kept) + " for " + nm(stranger) + " and GW" + b.gw + " buys him back)",
+          !!sane && sane.ok && !!r && !r.ok && r.detail.indexOf(nm(kept)) >= 0, "the true plan's GW" + b.gw + " passes " + (sane ? sane.ok : "no check") + " · planted: " + (r ? r.detail : "no check"));
+      } else skip("mutation: buying back a player sold inside the window goes red on 'no rebuy'", "the plan has no two weeks in a row outside a free hit, or no kept player and stranger to plant with (weeks " + c.plan.weeks.length + ")");
+    }
   }
   /* 4. an overspent bank */
   {
@@ -966,8 +992,15 @@ const earlyAnywhere = (pf) => chipsAnywhere(pf).filter((c) => c.gw < RULES.from 
     const real = latestVerdict(PF, DATA, M), allOk = (v) => !!v && v.every((c) => c.ok);
     const moved = clone(PF); { const wk = moved.timing.latest.weeks; wk[wk.length - 1].chip = null; wk[0].chip = "wildcard"; }
     ok("mutation: a 'latest' wildcard moved to the first week goes red", allOk(real) && !latestVerdict(moved, DATA, M)[0].ok, "real " + allOk(real) + " · moved: " + latestVerdict(moved, DATA, M)[0].detail);
-    const edited = clone(PF); edited.timing.latest.weeks[2].bank = Math.round((edited.timing.latest.weeks[2].bank + 0.3) * 10) / 10;
-    ok("mutation: an earlier 'latest' week that is no longer the never plan's goes red", !latestVerdict(edited, DATA, M)[1].ok, "bank of week 3 moved by 0.3");
+    /* E-260: the edited week was index 2 whatever the window, and on a three-week window (GW17 to GW19) index 2 is the last
+       week, which the rule does not hold to the never plan: the mutation could not bite and the line went red on a sound block.
+       The week edited is now the last week BEFORE the wildcard week (the third where the window has four or more), and a
+       window of one week, which has no earlier week, is a named skip. */
+    const ei = Math.min(2, PF.timing.latest.weeks.length - 2);
+    if (ei >= 0) {
+      const edited = clone(PF); edited.timing.latest.weeks[ei].bank = Math.round((edited.timing.latest.weeks[ei].bank + 0.3) * 10) / 10;
+      ok("mutation: an earlier 'latest' week that is no longer the never plan's goes red", real[1].ok && !latestVerdict(edited, DATA, M)[1].ok, "real " + real[1].ok + " · bank of week " + (ei + 1) + " of " + PF.timing.latest.weeks.length + " (GW" + PF.timing.latest.weeks[ei].gw + ") moved by 0.3");
+    } else skip("mutation: an earlier 'latest' week that is no longer the never plan's goes red", "the window has one week, so 'latest' has no week before its wildcard week");
     const broken = clone(PF); { const wk = broken.timing.latest.weeks, w = wk[wk.length - 1]; w.bank = Math.round((w.bank + 3) * 10) / 10; }
     ok("mutation: a last week whose bank the rules do not give goes red", !latestVerdict(broken, DATA, M)[2].ok, "last week's bank moved by 3");
     const lied = clone(PF); lied.timing.latest.total = lied.timing.latest.total + 5;
