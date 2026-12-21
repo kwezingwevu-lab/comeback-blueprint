@@ -1,0 +1,55 @@
+name: Comeback Blueprint full browser QA
+
+on:
+  push:
+    branches: [main, "build/**"]
+    paths-ignore:
+      - "fpl/**"
+  pull_request:
+    paths-ignore:
+      - "fpl/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fitness-browser-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  acceptance:
+    name: Chromium + WebKit acceptance
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Check source and build the standalone app
+        run: |
+          npm run check
+          npm run build
+      - name: Chromium functional acceptance
+        run: npm run qa
+      - name: Install Safari/WebKit browser and system dependencies
+        run: npx playwright install --with-deps webkit
+      - name: WebKit acceptance (Safari engine, 390 × 844)
+        run: npm run qa:webkit
+      - name: Confirm the committed standalone artifact is current
+        run: git diff --exit-code -- dist/ComebackBlueprint.html
+      - name: Keep mobile browser screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: comeback-blueprint-browser-${{ github.run_id }}
+          path: qa/shots/*.png
+          retention-days: 3
+          if-no-files-found: warn
