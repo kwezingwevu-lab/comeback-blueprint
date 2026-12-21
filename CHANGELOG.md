@@ -1,5 +1,9 @@
 # CHANGELOG.md — what has shipped (newest first)
 
+## 2026-12-21
+- Completed the six remaining app upgrades: Track e1RM charts include Lift-session logs; Weekly Review names e1RM PRs; RPE-10 rep-ceiling load suggestions require an explicit accept; DEXA imports take precedence without rewriting profile body fat; calendar refresh creates a review-only JSON report; Home offers a copyable milestone Shortcut recipe; Weekly Review offers a data-only coach export.
+- Added four deterministic calendar-helper tests and real-UI checks for the new app features. Chromium acceptance: 172/172; Safari/WebKit acceptance: 19/19, including 390×844 screenshots.
+
 ## 2026-12-11
 - 2026-12-11: Retired run-era copy from the Lift and macro views. Added rendered-UI copy checks; pure-muscle copy now names six lifting days and no race or running deadline in the footer. Baseline and final QA remain at 159/159.
 

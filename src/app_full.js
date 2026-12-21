@@ -10,9 +10,9 @@ function persist(k,v){try{if(!STORAGE_OK){mem[k]=v;return;}localStorage.setItem(
 const DB={
   profile:load("cb2_profile",{weight:88,height:177,age:38,bf:18,goal:102.3,goalBf:24,act:1.55,goal10k:"55:00",phase:"hyper"}),
   sessions:load("cb2_sessions",[]),runs:load("cb2_runs",[]),weight:load("cb2_weight",[]),measure:load("cb2_measure",[]),lifts:load("cb2_lifts",[]),
-  save(){persist("cb2_profile",this.profile);persist("cb2_sessions",this.sessions);persist("cb2_runs",this.runs);persist("cb2_weight",this.weight);persist("cb2_measure",this.measure);persist("cb2_lifts",this.lifts);persist("cb2_sleep",this.sleep||[]);persist("cb2_rhr",this.rhr||[]);persist("cb2_steps",this.steps||[]);persist("cb2_ts",Date.now());cloudQueue();}
+  save(){persist("cb2_profile",this.profile);persist("cb2_sessions",this.sessions);persist("cb2_runs",this.runs);persist("cb2_weight",this.weight);persist("cb2_measure",this.measure);persist("cb2_lifts",this.lifts);persist("cb2_sleep",this.sleep||[]);persist("cb2_rhr",this.rhr||[]);persist("cb2_steps",this.steps||[]);persist("cb2_dexa",this.dexa||[]);persist("cb2_progression",this.progression||{});persist("cb2_ts",Date.now());cloudQueue();}
 };
-DB.sleep=load("cb2_sleep",[]);DB.rhr=load("cb2_rhr",[]);DB.steps=load("cb2_steps",[]);
+DB.sleep=load("cb2_sleep",[]);DB.rhr=load("cb2_rhr",[]);DB.steps=load("cb2_steps",[]);DB.dexa=load("cb2_dexa",[]);DB.progression=load("cb2_progression",{});
 if(!load("cb2_pure",false)){DB.profile.phase="hyper";DB.save();persist("cb2_pure",true);}
 function todayISO(){return new Date().toISOString().slice(0,10);}
 function fmtShort(iso){const d=new Date(iso+"T00:00:00");return d.toLocaleDateString(undefined,{day:'2-digit',month:'2-digit'});}
@@ -220,7 +220,7 @@ function nextUpcomingRace(){
 function compute(){
   const p=DB.profile,hM=p.height/100;
   const bmr=10*p.weight+6.25*p.height-5*p.age+5,tdee=bmr*parseFloat(p.act);
-  const leanNow=p.weight*(1-p.bf/100),ffmi=leanNow/(hM*hM),ffmiNorm=ffmi+6.1*(1.8-hM);
+  const bfPct=currentBodyFatPct(),leanNow=p.weight*(1-bfPct/100),ffmi=leanNow/(hM*hM),ffmiNorm=ffmi+6.1*(1.8-hM);
   const ceilLean=(25-6.1*(1.8-hM))*hM*hM,ceilBW=ceilLean/0.82;
   const goalLean=p.goal*(1-(p.goalBf||24)/100),goalFFMInorm=(goalLean/(hM*hM))+6.1*(1.8-hM);
   return {bmr,tdee,leanNow,ffmi,ffmiNorm,ceilLean,ceilBW,goalFFMInorm,hM};
@@ -228,7 +228,7 @@ function compute(){
 let bulkMode=load("cb2_bulk","aggr");
 function aggrLive(){return bulkMode==="aggr"&&todayISO()<MILESTONE_ISO;}
 let marchKey=load("cb2_march","band");
-function marchTarget(k){k=k||marchKey;const p=DB.profile,w=parseFloat(p.weight)||88,bf=parseFloat(p.bf)||18;const leanNow=w*(1-bf/100),fatNow=w-leanNow;
+function marchTarget(k){k=k||marchKey;const p=DB.profile,w=parseFloat(p.weight)||88,bf=currentBodyFatPct();const leanNow=w*(1-bf/100),fatNow=w-leanNow;
   const weeks=Math.max(1,dayDiff(todayISO(),MILESTONE_ISO)/7);const em=etaModel("aggr"),mo=Math.max(0,Math.round(dayDiff(todayISO(),MILESTONE_ISO)/30.4));const leanM=em.pts[Math.min(mo,em.pts.length-1)].lean;
   const bandKg=Math.round(leanM/0.76*10)/10;const opts={band:{label:"Band-max",kg:bandKg,limit:5,note:"the biggest you can be without leaving your 18\u201324% band"},edge:{label:"Band edge + peak",kg:Math.round((leanM/0.74)*10)/10,limit:7,note:"nudges the band\u2019s edge (~26%) and lets peak-week fullness carry the scale on the day"},mass:{label:"110 kg \u2014 mass-max",kg:110,limit:99,note:"the literal number: outside the band, mostly fat, a long cut afterwards"}};
   const o=opts[k]||opts.band;const rate=Math.max(0,(o.kg-w)/weeks);const fatM=Math.max(0,o.kg-leanM);const bfM=fatM/o.kg*100;const fatGain=fatM-fatNow;const waistEst=fatGain/1.4;const cutWeeks=Math.max(0,Math.round((o.kg-leanM/0.76)/0.5));
@@ -513,7 +513,7 @@ function renderRest(){const lab=document.getElementById("restTime");if(lab)lab.t
 function startRest(sec){const bar=document.getElementById("restTimer");if(!bar)return;_restLeft=sec;bar.classList.add("show");renderRest();clearInterval(_restInt);_restInt=setInterval(()=>{_restLeft--;if(_restLeft<=0){clearInterval(_restInt);renderRest();if(navigator.vibrate)try{navigator.vibrate([120,60,120]);}catch(e){}setTimeout(()=>{const b=document.getElementById("restTimer");if(b&&_restLeft<=0)b.classList.remove("show");},2200);}else renderRest();},1000);}
 function wireRest(){if(_restWired)return;_restWired=true;const end=document.getElementById("restEnd"),plus=document.getElementById("restPlus");if(end)end.addEventListener("click",()=>{clearInterval(_restInt);_restLeft=0;document.getElementById("restTimer").classList.remove("show");});if(plus)plus.addEventListener("click",()=>{_restLeft+=15;renderRest();});}
 /* ===== HOME ===== */
-function backupJSON(){const keys=["cb2_profile","cb2_sessions","cb2_runs","cb2_weight","cb2_measure","cb2_lifts","cb2_bulk","cb2_ceilbf","cb2_pure","cb2_ts","cb2_march","cb2_focuslb","cb2_radius","cb2_sleep","cb2_rhr","cb2_steps"];const o={};keys.forEach(k=>{const v=load(k,null);if(v!=null)o[k]=v;});return JSON.stringify(o);}
+function backupJSON(){const keys=["cb2_profile","cb2_sessions","cb2_runs","cb2_weight","cb2_measure","cb2_lifts","cb2_bulk","cb2_ceilbf","cb2_pure","cb2_ts","cb2_march","cb2_focuslb","cb2_radius","cb2_sleep","cb2_rhr","cb2_steps","cb2_dexa","cb2_progression"];const o={};keys.forEach(k=>{const v=load(k,null);if(v!=null)o[k]=v;});return JSON.stringify(o);}
 function showDataBox(val,forRestore){const box=document.getElementById("dataBox"),ta=document.getElementById("dataTa"),ap=document.getElementById("dataApply");box.style.display="block";ta.value=val||"";ta.placeholder=forRestore?"Paste your backup here, then tap Apply":"";ap.style.display=forRestore?"block":"none";ta.focus();if(!forRestore)ta.select();}
 function doBackup(){persist("cb2_lastbackup",Date.now());const j=backupJSON();if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(j).then(()=>toast("Backup copied \u2014 paste into Notes, and into any new version via Restore",true)).catch(()=>showDataBox(j,false));}else showDataBox(j,false);}
 function doRestore(){showDataBox("",true);}
@@ -543,7 +543,7 @@ async function cloudBoot(){if(!cloudOK())return;
     if(n){reloadDB();rerenderAll();toast("Cloud data loaded \u2713",true);}
   }
   _cloudReady=true;cloudSaveNow();}
-function reloadDB(){DB.profile=load("cb2_profile",DB.profile);DB.sessions=load("cb2_sessions",[]);DB.runs=load("cb2_runs",[]);DB.weight=load("cb2_weight",[]);DB.measure=load("cb2_measure",[]);DB.lifts=load("cb2_lifts",{});DB.sleep=load("cb2_sleep",[]);DB.rhr=load("cb2_rhr",[]);DB.steps=load("cb2_steps",[]);ceilBf=load("cb2_ceilbf",18);LOC=load("cb2_loc","gym");}
+function reloadDB(){DB.profile=load("cb2_profile",DB.profile);DB.sessions=load("cb2_sessions",[]);DB.runs=load("cb2_runs",[]);DB.weight=load("cb2_weight",[]);DB.measure=load("cb2_measure",[]);DB.lifts=load("cb2_lifts",[]);DB.sleep=load("cb2_sleep",[]);DB.rhr=load("cb2_rhr",[]);DB.steps=load("cb2_steps",[]);DB.dexa=load("cb2_dexa",[]);DB.progression=load("cb2_progression",{});ceilBf=load("cb2_ceilbf",18);LOC=load("cb2_loc","gym");}
 function rerenderAll(){try{const act=[...document.querySelectorAll('[id^="view-"]')].find(el=>el.offsetParent!==null);renderHome();updateHeader();if(act&&act.id!=="view-home")switchView(act.id.replace("view-",""));}catch(e){}}
 function dataCardHTML(){const empty=DB.sessions.length===0&&DB.runs.length===0&&DB.weight.length===0;
   return `<div class="card" style="border-color:rgba(255,197,61,.3)"><div class="card-t" style="color:var(--gold)"><span class="ic">${ICON.check}</span>Your Data \u2014 Keep It Safe</div>
@@ -558,6 +558,41 @@ function dataCardHTML(){const empty=DB.sessions.length===0&&DB.runs.length===0&&
   <div style="font-size:12px;color:var(--text-3);margin-top:4px;line-height:1.45">No file-based app can pair with a watch directly. The route that works every time: Garmin \u2192 Apple Health (one toggle in Garmin Connect), then an Apple Shortcut exports weight, sleep, resting HR and steps as text \u2014 paste it here. Or pick a Garmin Connect CSV export. Full recipe in the Guide.</div>
   <textarea id="healthTa" style="width:100%;min-height:72px;margin-top:8px;background:var(--ink-2);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:10px;font-family:var(--f-mono);font-size:11px" placeholder="2026-09-12,weight,88.4&#10;2026-09-12,sleep,7.4&#10;2026-09-12,rhr,52&#10;2026-09-12,steps,8200"></textarea>
   <div style="display:flex;gap:8px;margin-top:8px"><button class="btn btn-gold" style="flex:1" onclick="doHealthImport()">Import pasted data</button><label class="btn" style="flex:1;text-align:center;background:var(--panel-3);color:var(--text);border:1px solid var(--line);cursor:pointer">Garmin CSV<input type="file" accept=".csv,.txt,.json" style="display:none" onchange="healthFromFile(this)"></label></div></div></div>`;}
+function shortcutCountdownDays(){return Math.max(0,dayDiff(todayISO(),MILESTONE_ISO));}
+function peakShortcutRecipeText(){
+  return `Blueprint milestone reminders — ${MILESTONE_ISO}\nIn Apple Shortcuts, create a Personal Automation: Time of Day → Daily → 07:00 → Run Shortcut. Create a shortcut named “Blueprint milestone countdown” with these actions: Current Date; Get Time Between Dates (Current Date to ${MILESTONE_ISO}) in Days; If result is 7, 3, 1 or 0, Show Notification “Blueprint check in [result] days” (use “today” when result is 0); otherwise do nothing. Turn off Ask Before Running. The app cannot create or schedule iOS notifications itself.`;
+}
+async function copyTextToClipboard(text,label){
+  try{if(navigator.clipboard&&navigator.clipboard.writeText){await navigator.clipboard.writeText(text);toast(label+" copied",true);return;}}
+  catch(e){}
+  const ta=document.createElement("textarea");ta.value=text;ta.style.position="fixed";ta.style.opacity="0";document.body.appendChild(ta);ta.select();
+  const ok=document.execCommand("copy");ta.remove();if(ok)toast(label+" copied",true);else throw new Error("Clipboard access was denied by this browser.");
+}
+function copyPeakShortcutRecipe(){return copyTextToClipboard(peakShortcutRecipeText(),"Shortcut recipe");}
+function shortcutCountdownHTML(){
+  const d=shortcutCountdownDays();
+  return `<div class="card"><div class="card-t"><span class="ic">${ICON.check}</span>Milestone countdown reminders</div><div class="card-st">${d} days to the 5–7 March 2027 check. Set up a daily iPhone Shortcut automation for notifications; this browser app cannot schedule them in the background.</div><div class="calc-note" style="margin-top:8px"><b>Shortcut setup:</b> a daily 07:00 personal automation checks the days remaining and only notifies at 7, 3, 1 and 0 days. It is user-created in Shortcuts and runs independently of this app.</div><button class="btn btn-gold" style="width:100%;margin-top:8px" onclick="copyPeakShortcutRecipe()">Copy the exact Shortcut recipe</button></div>`;
+}
+function coachSummaryText(){
+  const r=weeklyReview(),ws=weekStartISO(r.wk),we=dateAdd(ws,7);
+  const sessions=DB.sessions.filter(x=>x.dateISO>=ws&&x.dateISO<we&&Object.values(x.entries||{}).some(a=>a&&a.some(st=>st&&st.r&&st.w)));
+  const sets=sessions.reduce((n,x)=>n+Object.values(x.entries||{}).reduce((a,b)=>a+(b||[]).filter(st=>st&&st.r&&st.w).length,0),0);
+  const weights=DB.weight.filter(x=>x.date>=ws&&x.date<we),waists=DB.measure.filter(x=>x.date>=ws&&x.date<we&&x.waist!=null);
+  const sleep=DB.sleep.filter(x=>x.date>=ws&&x.date<we),avgSleep=sleep.length?sleep.reduce((a,x)=>a+x.h,0)/sleep.length:null;
+  const latestWaist=waists.sort((a,b)=>a.date.localeCompare(b.date)).at(-1);
+  const lines=[
+    `The Comeback Blueprint — Week ${r.wk} (${ws} to ${dateAdd(we,-1)})`,
+    `Training: ${r.lifts}/6 sessions logged · ${sets} working sets recorded`,
+    `Bodyweight: ${r.avgNow==null?"not logged this week":`${weights.length} weigh-ins, average ${r.avgNow.toFixed(1)} kg`}`,
+    `Waist: ${latestWaist?`${latestWaist.waist} cm on ${latestWaist.date}`:"not logged this week"}`,
+    `Sleep: ${avgSleep==null?"not logged this week":`${avgSleep.toFixed(1)} h average (${sleep.length} nights)`}`,
+    `e1RM PRs this week: ${r.prList.length?r.prList.map(x=>`${x.name} ~${Math.round(x.value)} kg`).join("; "):"none recorded"}`,
+    `Weekly review: ${r.verdict}`,
+    "Shared from the user's training log; not a medical assessment."
+  ];
+  return lines.join("\n");
+}
+async function copyCoachSummary(){return copyTextToClipboard(coachSummaryText(),"Coach summary");}
 function coachBriefHTML(){
   const ph=(curPhase==="hyper"||curPhase==="race")?curPhase:"build";
   const m=macros(ph),g=gainModel(ph);
@@ -627,6 +662,7 @@ function renderHome(){
   
   ${quickLogHTML()}
   ${milestoneCardHTML()}
+  ${shortcutCountdownHTML()}
   <div class="eyebrow">${started?"Today — "+todayDow:"First Session — "+fsDow+" "+fmtDM(START_ISO)}</div>
   <div class="today"><div class="today-band ${started?tClass:fsClass}"><div class="tb-ic">${started?tIc:fsIc}</div><div class="tb-txt"><div class="tb-day">${started?fmtLong(todayISO()):fmtLong(START_ISO)}</div><div class="tb-title">${started?tTitle:fsTitle}</div></div></div><div class="today-body">${started?tBody:fsBody}</div></div>
   <div class="eyebrow cyan">This Week — ${started?"Week "+wk+" · Pure muscle block":"Week 1 preview"} <span style="color:var(--text-3);font-weight:600">(${weekRangeLabel(started?wk:1)})</span></div>
@@ -847,6 +883,28 @@ function sessionTimeEstimate(dayKey){
   const save=Math.round(isoRest*0.45/60);
   return {full,core:d.ex.some(e=>e.cmp)?core:full,save,isoNames};
 }
+function parseRepCeiling(range){const m=String(range||"").match(/(?:\d+\s*[-–]\s*)?(\d+)/);return m?parseInt(m[1],10):null;}
+function progressionCardHTML(exId){
+  const p=DB.progression&&DB.progression[exId];if(!p)return "";
+  const load=p.nextLoad==null?null:p.nextLoad;
+  return `<div class="calc-note" style="margin-top:8px;border-left:3px solid var(--go);padding-left:10px"><b>Next-session suggestion:</b> ${load==null?"You reached the home-kit load cap. Keep this load and add a controlled rep or slower lowering.":`${load} kg (${p.load} kg → +${(load-p.load).toFixed(1)} kg)`}. Based on ${p.reps} reps at RPE 10 (RIR 0) on ${p.date}; review it before using.${load!=null?` <button class="btn btn-gold" style="width:100%;margin-top:7px" onclick="applyProgressionSuggestion('${exId}')">Fill blank set weights with ${load} kg</button>`:""}</div>`;
+}
+function refreshProgression(exId){
+  const day=GYM[curDay],exercise=day&&day.ex.find(x=>x.id===exId),session=findLiftSession(curDay);if(!exercise||!session)return;
+  const top=parseRepCeiling(exercise.reps),sets=session.entries[exId]||[],trigger=sets.find(st=>st&&+st.r>=top&&+st.rpe>=10);
+  if(trigger){
+    const load=parseFloat(trigger.w),step=LOC==="home"?5:2.5,next=LOC==="home"?(load<20?Math.min(20,load+step):null):Math.ceil((load+0.01)/step)*step;
+    DB.progression=DB.progression||{};DB.progression[exId]={load,nextLoad:next,reps:+trigger.r,date:todayISO(),home:LOC==="home"};persist("cb2_progression",DB.progression);cloudQueue();
+  }else if(DB.progression&&DB.progression[exId]&&DB.progression[exId].date===todayISO()){
+    delete DB.progression[exId];persist("cb2_progression",DB.progression);cloudQueue();
+  }
+  const box=document.getElementById("progression-"+exId);if(box)box.innerHTML=progressionCardHTML(exId);
+}
+function applyProgressionSuggestion(exId){
+  const p=DB.progression&&DB.progression[exId];if(!p||p.nextLoad==null)return;
+  document.querySelectorAll(`#liftBody input[data-ex="${exId}"][data-f="w"]`).forEach(input=>{if(!input.value){input.value=p.nextLoad;input.dispatchEvent(new Event("input",{bubbles:true}));}});
+  toast("Suggested load filled in blank sets — adjust if needed",true);
+}
 function renderLiftDay(){
   const day=GYM[curDay],session=findLiftSession(curDay),dt=dayType(curDay);
   const wIco='<svg class="tic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v6m0 8v6M5 12H2m20 0h-3M6.3 6.3L4 4m16 16l-2.3-2.3M6.3 17.7L4 20M20 4l-2.3 2.3" stroke-linecap="round"/></svg>';
@@ -904,11 +962,11 @@ function renderLiftDay(){
     for(let i=0;i<rows;i++){const st=logged[i]||{},filled=st.r&&st.w,v=e1rm(st.w,st.r);
       html+=`<tr class="set-row${filled?" done":""}"><td class="set-no">${i+1}</td><td><input class="cell${st.r?" filled":""}" type="number" inputmode="numeric" placeholder="${lt&&lt[i]&&lt[i].r?lt[i].r:"—"}" value="${st.r||""}" data-ex="${e.id}" data-i="${i}" data-f="r"></td><td><input class="cell${st.w?" filled":""}" type="number" inputmode="decimal" placeholder="${lt&&lt[i]&&lt[i].w?lt[i].w:"—"}" value="${st.w||""}" data-ex="${e.id}" data-i="${i}" data-f="w"></td><td><input class="cell${st.rpe?" filled":""}" type="number" inputmode="decimal" step="0.5" placeholder="—" value="${st.rpe||""}" data-ex="${e.id}" data-i="${i}" data-f="rpe"></td><td class="e1">${v?Math.round(v)+"kg":"—"}</td><td><button class="chk${filled?" on":""}" data-chk="${e.id}" data-i="${i}">${ICON.check}</button></td></tr>`;
     }
-    html+=`</tbody></table><div class="set-act"><button class="mini" data-add="${e.id}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14" stroke-linecap="round"/></svg>Add set</button><button class="mini" data-del="${e.id}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14" stroke-linecap="round"/></svg>Remove</button></div></div></div>`;
+    html+=`</tbody></table><div class="set-act"><button class="mini" data-add="${e.id}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14" stroke-linecap="round"/></svg>Add set</button><button class="mini" data-del="${e.id}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14" stroke-linecap="round"/></svg>Remove</button></div></div><div id="progression-${e.id}">${progressionCardHTML(e.id)}</div></div>`;
   });
   document.getElementById("liftBody").innerHTML=html;
   document.querySelectorAll("#liftBody .cell").forEach(inp=>{
-    inp.addEventListener("input",()=>{const s=ensureLiftSession(curDay),ex=inp.dataset.ex,i=+inp.dataset.i,f=inp.dataset.f;s.entries[ex]=s.entries[ex]||[];s.entries[ex][i]=s.entries[ex][i]||{};s.entries[ex][i][f]=inp.value;DB.save();const row=inp.closest("tr"),st=s.entries[ex][i],v=e1rm(st.w,st.r);inp.classList.toggle("filled",!!inp.value);row.querySelector(".e1").textContent=v?Math.round(v)+"kg":"—";const chk=row.querySelector(".chk");if(st.r&&st.w){chk.classList.add("on");row.classList.add("done");}else{chk.classList.remove("on");row.classList.remove("done");}});
+    inp.addEventListener("input",()=>{const s=ensureLiftSession(curDay),ex=inp.dataset.ex,i=+inp.dataset.i,f=inp.dataset.f;s.entries[ex]=s.entries[ex]||[];s.entries[ex][i]=s.entries[ex][i]||{};s.entries[ex][i][f]=inp.value;DB.save();const row=inp.closest("tr"),st=s.entries[ex][i],v=e1rm(st.w,st.r);inp.classList.toggle("filled",!!inp.value);row.querySelector(".e1").textContent=v?Math.round(v)+"kg":"—";refreshProgression(ex);const chk=row.querySelector(".chk");if(st.r&&st.w){chk.classList.add("on");row.classList.add("done");}else{chk.classList.remove("on");row.classList.remove("done");}});
     inp.addEventListener("change",()=>{const ex=inp.dataset.ex,i=+inp.dataset.i,s=findLiftSession(curDay),st=s&&s.entries[ex]&&s.entries[ex][i];if(st&&st.r&&st.w){const v=e1rm(st.w,st.r);let prev=0;DB.sessions.forEach(ss=>{(ss.entries[ex]||[]).forEach((x,xi)=>{if(ss.id===s.id&&xi===i)return;const vv=e1rm(x&&x.w,x&&x.r);if(vv>prev)prev=vv;});});if(v>prev&&prev>0)toast("New PR on "+EXMAP[ex].name+"! ~"+Math.round(v)+"kg");}});
   });
   document.querySelectorAll("#liftBody .chk").forEach(b=>b.addEventListener("click",()=>{const ex=b.dataset.chk,i=+b.dataset.i,s=findLiftSession(curDay),st=s&&s.entries[ex]&&s.entries[ex][i];if(st&&st.r&&st.w){const exObj=GYM[curDay].ex.find(x=>x.id===ex);const sec=parseRest(exObj&&exObj.rest);startRest(sec);toast("Set done · resting "+fmtPace(sec),true);}else toast("Enter reps and weight first");}));
@@ -1438,7 +1496,8 @@ function renderPace(){
   el.innerHTML=easy.length>1?lineChart([{points:easy,color:"var(--cyan)"}],{fmt:v=>fmtPace(v)}):emptyMsg("Log 2+ easy runs to see your pace improve at the same effort.");
 }
 function renderStrength(){
-  const lifts=[...new Set(DB.lifts.map(l=>l.lift))],sel=document.getElementById("liftSel"),cur=sel.value||lifts[0]||"Bench Press";
+  const fromSessions=[...new Set(DB.sessions.flatMap(sess=>Object.entries(sess.entries||{}).filter(([,sets])=>(sets||[]).some(st=>st&&st.r&&st.w)).map(([id])=>exerciseLabel(id))))];
+  const lifts=[...new Set([...DB.lifts.map(l=>l.lift),...fromSessions])],sel=document.getElementById("liftSel"),cur=sel.value||lifts[0]||"Bench Press";
   sel.innerHTML=lifts.length?lifts.map(l=>`<option${l===cur?" selected":""}>${l}</option>`).join(""):`<option>Bench Press</option>`;
   sel.onchange=()=>drawLift(sel.value);drawLift(sel.value||cur);
   document.getElementById("liftList").innerHTML=[...DB.lifts].reverse().slice(0,30).map((l,i)=>`<div class="log-row"><span class="ld">${fmtShort(l.date)}</span><span class="lv">${l.w}<span style="font-size:10px;color:var(--text-3)">kg</span>×${l.r}</span><span class="lx">1RM ~${Math.round(e1rm(l.w,l.r))}kg · ${l.lift}</span><button class="del" data-dell="${DB.lifts.length-1-i}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4h8v2m-9 0l1 14h8l1-14" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>`).join("");
@@ -1447,7 +1506,7 @@ function renderStrength(){
 function drawLift(lift){
   const el=document.getElementById("liftChart"),rows=DB.lifts.filter(l=>l.lift===lift).sort((a,b)=>a.date.localeCompare(b.date)),byDate={};
   rows.forEach(l=>{const v=e1rm(l.w,l.r);if(!byDate[l.date]||v>byDate[l.date])byDate[l.date]=v;});
-  const pts=Object.keys(byDate).sort().map(d=>({x:d,value:Math.round(byDate[d])}));
+  const pts=strengthRecordsFor(lift).map(p=>({x:p.date,value:Math.round(p.value)}));
   el.innerHTML=pts.length>1?lineChart([{points:pts,color:"var(--gold)"}],{dec:0}):emptyMsg("Log this lift on 2+ days to chart your strength curve. In the regain phase it should climb fast.");
 }
 function renderMeasure(){
@@ -1559,7 +1618,19 @@ function fastLegalHTML(){
   <div class="verdict ok" style="margin-top:12px"><b>So the plan is already the fastest legal plan.</b> What decides the speed now is not a setting \u2014 it is attendance, logged progression and sleep. Day 1 is ${fmtLong(START_ISO)}.</div></div>`;
 }
 function weekAvgWeight(ws,we){const a=DB.weight.filter(x=>x.date>=ws&&x.date<we).map(x=>parseFloat(x.v)).filter(v=>v>0);return a.length?a.reduce((p,q)=>p+q,0)/a.length:null;}
-function bestE1RMByEx(ws,we){const out={};DB.sessions.filter(x=>x.dateISO>=ws&&x.dateISO<we).forEach(sess=>{Object.entries(sess.entries||{}).forEach(([ex,sets])=>{(sets||[]).forEach(st=>{if(st&&st.r&&st.w){const v=e1rm(st.w,st.r);if(v&&(!out[ex]||v>out[ex]))out[ex]=v;}});});});return out;}
+function bestE1RMByEx(ws,we){
+  const out={},inside=d=>(!ws||d>=ws)&&(!we||d<we);
+  DB.sessions.filter(sess=>inside(sess.dateISO)).forEach(sess=>Object.entries(sess.entries||{}).forEach(([ex,sets])=>(sets||[]).forEach(st=>{if(st&&st.r&&st.w){const v=e1rm(st.w,st.r);if(v&&(!out[ex]||v>out[ex]))out[ex]=v;}})));
+  DB.lifts.filter(l=>inside(l.date)).forEach(l=>{const v=e1rm(l.w,l.r);if(v&&(!out[l.lift]||v>out[l.lift]))out[l.lift]=v;});
+  return out;
+}
+function exerciseLabel(id){for(const day of Object.values(GYM)){const ex=(day.ex||[]).find(x=>x.id===id);if(ex)return ex.name;}return id;}
+function strengthRecordsFor(lift){
+  const best={};
+  DB.lifts.filter(x=>x.lift===lift).forEach(x=>{const v=e1rm(x.w,x.r);if(v&&(!best[x.date]||v>best[x.date]))best[x.date]=v;});
+  DB.sessions.forEach(sess=>Object.entries(sess.entries||{}).forEach(([id,rows])=>{if(exerciseLabel(id)!==lift)return;(rows||[]).forEach(st=>{const v=st&&st.r&&st.w?e1rm(st.w,st.r):0;if(v&&(!best[sess.dateISO]||v>best[sess.dateISO]))best[sess.dateISO]=v;});}));
+  return Object.keys(best).sort().map(date=>({date,value:best[date]}));
+}
 function weeklyReview(){
   const wk=planWeek(),ws=weekStartISO(wk),we=dateAdd(ws,7),pws=dateAdd(ws,-7);
   const lifts=sessionsThisWeek().lifts;
@@ -1570,8 +1641,8 @@ function weeklyReview(){
   const waistAll=DB.measure.filter(x=>x.waist!=null).sort((a,b)=>String(a.date).localeCompare(String(b.date)));
   const waistD=waistAll.length>1?parseFloat(waistAll[waistAll.length-1].waist)-parseFloat(waistAll[0].waist):null;
   const wAll=DB.weight.map(x=>parseFloat(x.v)).filter(v=>v>0);const estLean=(wAll.length>=2&&waistAll.length>=2)?(wAll[wAll.length-1]-wAll[0])-1.4*(parseFloat(waistAll[waistAll.length-1].waist)-parseFloat(waistAll[0].waist)):null;
-  const nowE=bestE1RMByEx(ws,we),prevE=bestE1RMByEx(pws,ws);
-  let prs=0,stalls=0;Object.keys(nowE).forEach(ex=>{if(prevE[ex]){if(nowE[ex]>prevE[ex]+0.5)prs++;else stalls++;}});
+  const nowE=bestE1RMByEx(ws,we),prevE=bestE1RMByEx(pws,ws),allPrevE=bestE1RMByEx(null,ws);
+  let prs=0,stalls=0;Object.keys(nowE).forEach(ex=>{if(prevE[ex]){if(nowE[ex]>prevE[ex]+0.5)prs++;else stalls++;}});const prList=Object.keys(nowE).filter(ex=>!allPrevE[ex]||nowE[ex]>allPrevE[ex]+0.5).map(ex=>({id:ex,name:exerciseLabel(ex),value:nowE[ex]}));
   const total=DB.sessions.length+DB.weight.length+DB.measure.length;
   const lateWeek=todayISO()>=dateAdd(ws,5);
   let verdict,cls="ok";
@@ -1584,7 +1655,7 @@ function weeklyReview(){
   else if(lifts<6&&lateWeek){verdict=lifts+"/6 sessions this week \u2192 attendance is the limiter, not the program. Protect the six.";cls="warn";}
   else if(stalls>0&&prs===0&&wk>=3){verdict="No e1RM improved on last week \u2192 add 2\u20133 sets to the stalled muscles, or deload them one week and come back.";cls="warn";}
   else verdict="On track. Keep everything; beat last week\u2019s reps.";
-  return {wk,lifts,wi,avgNow,avgPrev,rate,target,waistD,prs,stalls,verdict,cls,total,estLean};
+  return {wk,lifts,wi,avgNow,avgPrev,rate,target,waistD,prs,stalls,prList,verdict,cls,total,estLean};
 }
 function weeklyReviewHTML(){
   if(!planStarted())return "";
@@ -1596,7 +1667,8 @@ function weeklyReviewHTML(){
     <div class="dose"><div class="dn">Gain rate</div><div class="dv">${r.rate==null?"\u2014":(r.rate>=0?"+":"")+f(r.rate,2)}<small>kg/wk \u00b7 target +${f(r.target,2)}</small></div></div>
     <div class="dose"><div class="dn">PRs / stalls</div><div class="dv">${r.prs}/${r.stalls}<small>e1RM vs last week</small></div></div>
   </div>
-  <div class="verdict ${r.cls}" style="margin-top:10px"><b>Verdict:</b> ${r.verdict}</div></div>`;
+  ${r.prList.length?`<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px" aria-label="Personal records this week">${r.prList.map(x=>`<span style="padding:5px 8px;border-radius:8px;background:rgba(66,215,125,.12);color:var(--go);font-size:11px;font-weight:700">PR · ${x.name} ~${Math.round(x.value)} kg</span>`).join("")}</div>`:""}
+  <div class="verdict ${r.cls}" style="margin-top:10px"><b>Verdict:</b> ${r.verdict}</div><button class="btn btn-ghost" style="width:100%;margin-top:8px" onclick="copyCoachSummary()">Copy weekly coach summary</button></div>`;
 }
 function currentBlock(){const w=roadmapWeekNow();
   if(w<=16)return {name:"Base block",span:"weeks 1\u201316",i:w,n:16,focus:"Every muscle twice a week. The muscle-memory window \u2014 the fastest gains of the whole arc happen here."};
@@ -1630,11 +1702,26 @@ function blockCardHTML(){const b=currentBlock();
   <div class="calc-note" style="margin-top:10px"><b>The sequence:</b> Base block, weeks 1\u201316 \u2014 the full 6-day week exactly as written, every muscle twice. Then 6-week <b>specialization blocks</b> rotating Posterior chain \u2192 Legs \u2192 Delts & arms \u2192 Chest & back width, and around again. In a specialization block the emphasized region takes 16\u201320 hard sets a week; everything else drops to a 6\u20138-set maintenance dose that holds size at near-zero recovery cost. Total weekly work stays about the same; the recovery budget stops being spread thin.</div>
   <div class="calc-note" style="margin-top:10px"><b>Why it is faster:</b> muscle grows in proportion to hard sets it can actually recover from. Six days of everything-at-once caps every region at the same modest dose. Focusing the dose on one region for six weeks \u2014 then moving on while it holds \u2014 pushes each region past the plateau it would otherwise sit at. Deload weeks stay exactly where the roadmap puts them (every 6th week); they fall inside blocks and that is fine.</div>
   <div class="calc-note" style="margin-top:10px"><b>Honest caveat:</b> specialization only pays off on a base that is already logged and consistent. Sixteen base weeks first, no exceptions \u2014 and the block order can be re-sequenced by whatever the log shows is lagging.</div></div>`;}
+function dexaEstimate(){
+  const rows=(DB.dexa||[]).filter(x=>x&&Number.isFinite(+x.leanKg)&&Number.isFinite(+x.fatKg)&&+x.leanKg>0&&+x.fatKg>0).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+  if(!rows.length)return null;const x=rows[0],total=+x.leanKg + +x.fatKg;
+  return {leanKg:+x.leanKg,fatKg:+x.fatKg,totalKg:total,bf:Math.round((+x.fatKg/total*100)*10)/10,date:x.date};
+}
+function currentBodyFatPct(){const d=dexaEstimate();return d?d.bf:(parseFloat(DB.profile.bf)||18);}
+function importDexa(){
+  const lean=parseFloat(document.getElementById("dexaLean")?.value),fat=parseFloat(document.getElementById("dexaFat")?.value),date=document.getElementById("dexaDate")?.value||todayISO();
+  if(!(lean>0&&lean<180&&fat>0&&fat<180)){toast("Enter valid positive DEXA lean- and fat-mass values");return;}
+  DB.dexa=DB.dexa||[];DB.dexa=DB.dexa.filter(x=>x.date!==date);DB.dexa.push({date,leanKg:Math.round(lean*10)/10,fatKg:Math.round(fat*10)/10});DB.save();
+  toast("DEXA result saved — body-fat calculations now use it",true);renderNumbers();updateHeader();
+}
 function estimateBF(){const h=parseFloat(DB.profile.height)||177;const rows=[...DB.measure].filter(x=>x.waist!=null&&x.neck!=null&&x.waist>x.neck).sort((a,b)=>String(b.date).localeCompare(String(a.date)));if(!rows.length)return null;const m=rows[0];const bf=495/(1.0324-0.19077*Math.log10(m.waist-m.neck)+0.15456*Math.log10(h))-450;if(!(bf>3&&bf<60))return null;return {bf:Math.round(bf*10)/10,date:m.date,waist:m.waist,neck:m.neck};}
-function applyTapeBF(){const e=estimateBF();if(!e){toast("Log waist and neck in Track first");return;}DB.profile.bf=e.bf;DB.save();const el=document.getElementById("pBf");if(el)el.value=e.bf;toast("Body fat set to "+e.bf+"% from tape \u2713",true);if(typeof renderNumbers==="function")renderNumbers();updateHeader();}
-function tapeBFHTML(){const e=estimateBF();const cur=parseFloat(DB.profile.bf)||18;
-  if(!e)return `<div class="calc-note" style="margin-top:8px"><b>Body fat is still a typed number (${cur}%).</b> Log waist and neck in Track and the app estimates it from tape (US Navy method, \u00b13\u20134%) \u2014 every lean-mass and FFMI figure then runs on a measurement instead of a guess. DEXA remains the gold standard; this is the free version.</div>`;
-  const diff=e.bf-cur;return `<div class="calc-note" style="margin-top:8px;border-left:3px solid var(--go);padding-left:10px"><b>Tape estimate: ${e.bf}% body fat</b> (waist ${e.waist} cm, neck ${e.neck} cm, ${fmtDM(e.date)} \u00b7 US Navy method, \u00b13\u20134%). Profile currently ${cur}%${Math.abs(diff)>=0.5?" \u2014 "+(diff>0?"+":"")+diff.toFixed(1)+" points apart":""}.${Math.abs(diff)>=0.5?` <button class="btn btn-gold" style="width:100%;margin-top:8px" onclick="applyTapeBF()">Use the tape estimate</button>`:" \u2713 In sync."}</div>`;}
+function applyTapeBF(){if(dexaEstimate()){toast("DEXA is active and takes precedence over tape");return;}const e=estimateBF();if(!e){toast("Log waist and neck in Track first");return;}DB.profile.bf=e.bf;DB.save();const el=document.getElementById("pBf");if(el)el.value=e.bf;toast("Body fat set to "+e.bf+"% from tape \u2713",true);if(typeof renderNumbers==="function")renderNumbers();updateHeader();}
+function tapeBFHTML(){
+  const d=dexaEstimate(),e=estimateBF(),cur=currentBodyFatPct();
+  const dexaForm=`<div style="margin-top:10px"><b>DEXA import</b><div style="font-size:12px;color:var(--text-3);margin:3px 0 7px">Enter lean and fat mass (kg) from the same scan report. The resulting body-fat estimate takes precedence over tape and profile values; original profile values remain unchanged.</div><div class="input-grid"><div class="field"><label>Lean mass (kg)</label><input id="dexaLean" type="number" step="0.1" inputmode="decimal" placeholder="e.g. 65.2"></div><div class="field"><label>Fat mass (kg)</label><input id="dexaFat" type="number" step="0.1" inputmode="decimal" placeholder="e.g. 22.8"></div><div class="field"><label>Scan date</label><input id="dexaDate" type="date" value="${todayISO()}"></div></div><button class="btn btn-ghost" style="width:100%;margin-top:6px" onclick="importDexa()">Save DEXA result</button></div>`;
+  if(d)return `<div class="calc-note" style="margin-top:8px;border-left:3px solid var(--go);padding-left:10px"><b>DEXA active: ${d.bf}% body fat</b> · ${d.leanKg.toFixed(1)} kg lean + ${d.fatKg.toFixed(1)} kg fat · ${fmtDM(d.date)}. This scan drives lean-mass and FFMI calculations; tape/profile values are retained as history.${dexaForm}</div>`;
+  if(!e)return `<div class="calc-note" style="margin-top:8px"><b>Body fat is still a typed number (${cur}%).</b> Log waist and neck in Track for a US Navy estimate, or import a DEXA scan for the more direct body-composition value.${dexaForm}</div>`;
+  const diff=e.bf-cur;return `<div class="calc-note" style="margin-top:8px;border-left:3px solid var(--go);padding-left:10px"><b>Tape estimate: ${e.bf}% body fat</b> (waist ${e.waist} cm, neck ${e.neck} cm, ${fmtDM(e.date)} \u00b7 US Navy method, \u00b13\u20134%). Profile currently ${cur}%${Math.abs(diff)>=0.5?" \u2014 "+(diff>0?"+":"")+diff.toFixed(1)+" points apart":""}.${Math.abs(diff)>=0.5?` <button class="btn btn-gold" style="width:100%;margin-top:8px" onclick="applyTapeBF()">Use the tape estimate</button>`:" \u2713 In sync."}</div>${dexaForm}</div>`;}
 function setGoalFromFFMI(){const c=compute();const el=document.getElementById("pGoalBf");const gbf=parseFloat(el&&el.value)||DB.profile.goalBf||24;const g=Math.round(c.ceilLean/(1-gbf/100)*10)/10;DB.profile.goal=g;DB.profile.goalBf=gbf;DB.save();const pg=document.getElementById("pGoal");if(pg)pg.value=g;toast("Goal set: "+g+" kg @ "+gbf+"% = FFMI 25.0",true);if(typeof renderNumbers==="function")renderNumbers();updateHeader();}
 function winTeaserHTML(){
   const w=winStats(),wkDone=(w.lifts>=6?1:0)+(w.wi>=3?1:0)+(w.wa>=1?1:0);

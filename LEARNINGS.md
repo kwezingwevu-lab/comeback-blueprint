@@ -3,6 +3,8 @@
 See CLAUDE.md §6 for the numbered list. Additions:
 
 - 2026-12-11: Run-era copy can survive in rendered strings outside the Lift list; verify the Lift view and macro notes together, not just the footer or an exercise object.
+- 2026-12-21: A DEXA import control must remain available when a tape estimate is already present; test the no-measurement, tape-active, and DEXA-active render branches.
+- 2026-12-21: Short one-line anchors can recur in initialization and reload code; include surrounding function context in guarded batch replacements, and compile the batch before applying it.
 
 - 2026-09-11: `mkdir -p a/{b,c}` does not expand under /bin/sh (dash); create directories explicitly.
 - 2026-09-11: A Python `rep()` batch that asserts before writing is atomic — but a SyntaxError in the batch means *nothing* ran; do not assume partial application. Compile from a file first.

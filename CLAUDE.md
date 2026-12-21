@@ -49,7 +49,7 @@ Setup once per machine: `npm install` then `npx playwright install webkit` (WebK
 2. **Atomic batch.** Write the edit as a Python script that reads `src/app_full.js`, applies `rep(old,new,tag)` calls guarded by `assert s.count(old)==1`, and writes the file only at the end. One failed assert = nothing written.
 3. **Compile the batch from a file first** (`python3 -c "compile(open('batch.py').read(),'b','exec')"`) — quoting errors inside long template strings are the most repeated mistake in this project's history.
 4. `node --check src/app_full.js`, then `python3 build.py`.
-5. **QA:** `bash qa/run.sh` must print `ALL PASS`. Extend `qa/qa_full.js` with checks for every new feature — drive the real UI (clicks, inputs, `input` events), not just functions.
+5. **QA:** `bash qa/run.sh` runs the deterministic calendar-helper tests and Chromium checks; the browser suite must print `ALL PASS`. Set `CHROME_BIN` only when using a non-default system browser. Extend `qa/qa_full.js` with checks for every new feature — drive the real UI (clicks, inputs, `input` events), not just functions.
 6. **WebKit acceptance:** `node qa/webkit.js` must print `WEBKIT ALL PASS` (boot, all eight views, weigh-in → localStorage/IndexedDB/account mirror, backup → wipe → restore across the reload). Extend it for any touched view or storage path; it already carries the `window.storage` mock `cloudBoot` needs.
 7. **Screenshot the touched UI at 390×844** and look at it. Several defects (button widths, wrapping headers, giant icons, stale copy) were only caught visually.
 8. Ship: `dist/ComebackBlueprint.html` is the deliverable. Grep-verify the new anchors exist in it and that the placeholder comment is gone.
@@ -65,7 +65,10 @@ Never edit `dist/` directly. Never use `re.sub` with replacements containing `\u
 - Training: `GYM` (days), `GYM_ORDER = ["legsA","pushA","pullA","legsB","pushB","pullB"]`, `goToLift()` day map, `weekTemplate()`, `HOME_SUB` (kit-pure subs), `homeRx()`, `focusLB` + `REGION` + `fxSets()`/`fxDelta()` (Legs & Back focus: targets +1 set, push/arm isolations −1), `regionSets()`, `posteriorStats()`, `currentBlock()` (16-week base, then 6-week specializations).
 - Fuel: `SUPP_TIERS` items carry `hi` (highest recommended dose), `prem` (premium pick with SA price), `how`, `why`; `fuelQ` (standard/premium, `cb2_fuelq`); `MP_DAYS` (costed 3-day plan with `pf` premium swaps); `MEALS`.
 - Events: `RACES_12M` entries `{ym,d,name,co:[lat,lon],dist,km,st,type,note}`; `HOME_LL`; `radiusKm` (`cb2_radius`, selector 15/30/45/60); `evKm()`, `evVenue()`; weekly club block is static text.
-- Storage: `DB` (profile, sessions, weight, measure, lifts, sleep, rhr, steps), `DB.save()` → `persist()` per key + `cloudQueue()` → IndexedDB mirror (`idbSave`) + Claude account mirror when `cloudOK()`; `idbBoot()`/`cloudBoot()` restore on empty; `backupJSON()`/`applyRestoreText()`; `shareBackup()` (Web Share → iCloud Drive/Google Drive), `downloadBackup()`; keys listed in the `BACKUP_KEYS` array inside `backupJSON` — add every new key there.
+- Storage: `DB` (profile, sessions, weight, measure, lifts, sleep, rhr, steps, dated DEXA scans, progression suggestions), `DB.save()` → `persist()` per key + `cloudQueue()` → IndexedDB mirror (`idbSave`) + Claude account mirror when `cloudOK()`; `idbBoot()`/`cloudBoot()` restore on empty; `backupJSON()`/`applyRestoreText()`; `shareBackup()` (Web Share → iCloud Drive/Google Drive), `downloadBackup()`; keys listed in the `BACKUP_KEYS` array inside `backupJSON` — add every new key there.
+- DEXA precedence: `dexaEstimate()` uses the latest dated lean/fat scan without overwriting `DB.profile.bf`; `currentBodyFatPct()` feeds both `compute()` and `marchTarget()`. Keep the DEXA import visible whether no estimate, tape, or a DEXA scan is active.
+- Progression suggestions are opt-in: only an RPE 10 set at/above the exercise rep ceiling can suggest a load; persist the suggestion, but only fill blank set weights after an explicit tap.
+- Calendar refresh helper: `python3 tools/calendar_refresh.py --source RaceSpace=https://... --source PeakTiming=https://...`; it writes a review JSON only and never edits `RACES_12M`. Require an explicit HTTPS listing URL, date evidence, source URL, and human approval.
 - Watch import: `importHealthText()` accepts Shortcut lines (`date,weight|sleep|rhr|steps,value`), Garmin CSV (auto-detected header), or JSON.
 
 ## 6. Known gotchas — the "never twice" list (also in LEARNINGS.md)
@@ -108,14 +111,14 @@ Never edit `dist/` directly. Never use `re.sub` with replacements containing `\u
 
 ## 9. Backlog (candidates, in rough value order)
 
-- Retire the run-era copy still shipping in the Lift view: the intro says "4 lifting days a week" and the Pure Muscle note says "Post-race growth (after 24 Sep)"; the footer says "Strength + Speed · Built for 24 September 2026". All three contradict the pure-muscle mission and Day 1 = 12 Sep (seen in the WebKit screenshots, 11 Sep 2026).
-- Hosted PWA (Netlify/GitHub Pages) with a service worker so the app installs to the home screen and works offline; keep the file-based version working.
-- e1RM progression charts per exercise on Track; PR badges in the Weekly Review.
-- Auto-progression: when a set hits the top of its rep range at RIR 0, suggest next session's load.
-- DEXA import (paste the lean/fat numbers; overrides the tape estimate).
-- Calendar auto-refresh helper: a script that re-scrapes RaceSpace/Peak Timing and diffs `RACES_12M` for the human to approve.
-- Peak-week countdown notifications via the Shortcut route.
-- A "coach export": weekly summary as text for a real coach or physio.
+- Delivered 2026-12-21: Lift e1RM charts now include both Track logs and Lift sessions; Weekly Review names new e1RM PRs.
+- Delivered 2026-12-21: RPE-10 rep-ceiling progression suggestions are persisted and require an explicit action to fill blank loads.
+- Delivered 2026-12-21: dated DEXA imports take precedence over tape/profile body fat without overwriting profile values.
+- Delivered 2026-12-21: calendar refresh writes source-linked candidate snippets for human review and never edits production event data.
+- Delivered 2026-12-21: Home milestone countdown includes a copyable, user-created iOS Shortcut recipe; the app does not claim to schedule notifications.
+- Delivered 2026-12-21: Weekly Review offers a coach-ready text export made only from logged data.
+- Hosted PWA (GitHub Pages) remains separate from this branch and must retain its own review/build path.
+- Possible next improvements: DEXA scan history/trend view; richer set-level coach exports; structured RaceSpace/Peak Timing event extraction with explicit human review.
 
 ## 10. Sibling project: FPL Mission Control (fpl/)
 

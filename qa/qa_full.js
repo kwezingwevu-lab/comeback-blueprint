@@ -7,7 +7,7 @@ const OFFLINE=async p=>{await p.setRequestInterception(true);p.on('request',r=>{
 async function page(b,iso,extra){const p=await b.newPage();await OFFLINE(p);p.__errs=[];p.on('pageerror',e=>p.__errs.push(e.message));p.on('console',m=>{if(m.type()==='error')p.__errs.push(m.text());});
   await p.evaluateOnNewDocument(MOCK,iso);await p.evaluateOnNewDocument(STORAGE);if(extra)await p.evaluateOnNewDocument(extra);
   await p.goto('file://'+path.resolve('ComebackBlueprint.html'),{waitUntil:'networkidle0'});await p.setViewport({width:390,height:844,deviceScaleFactor:1});await wait(900);return p;}
-(async()=>{const b=await puppeteer.launch({headless:'new',args:['--no-sandbox','--disable-setuid-sandbox']});
+(async()=>{const launchOptions={headless:'new',args:['--no-sandbox','--disable-setuid-sandbox']};if(process.env.CHROME_BIN)launchOptions.executablePath=process.env.CHROME_BIN;const b=await puppeteer.launch(launchOptions);
 // ===== A. Boot + all views (Fri 11 Sep) =====
 let p=await page(b,'2026-09-12');
 for(const v of ['home','lift','run','roadmap','fuel','numbers','track','guide']){await p.evaluate(n=>switchView(n),v);await wait(120);const vis=await p.evaluate(n=>document.getElementById('view-'+n).offsetParent!==null&&document.getElementById('view-'+n).innerHTML.length>500,v);T('view renders: '+v,vis);}
@@ -258,5 +258,42 @@ const d5=await tt('2027-01-05');T('time: Jan = Posterior specialization block',/
 {const q=await page(b,'2026-10-23',()=>{localStorage.clear();localStorage.setItem('cb2_pure',JSON.stringify(true));});
  const d=await q.evaluate(()=>({deload:isDeloadWeek(),dow:DOW[new Date().getDay()],title:document.body.innerText.includes('Rest Day — Deload Week'),cta:document.querySelector('.cta')?.textContent||''}));
  T('rest: deload-week Friday = full rest',d.deload&&d.dow==='Fri'&&d.title&&/Deload week rest day/.test(d.cta),JSON.stringify(d));await q.close();}
+// ===== Backlog completion: set progression, DEXA, PR badges, coach export, and Shortcut route =====
+{const q=await page(b,"2026-09-12",()=>{localStorage.clear();localStorage.setItem("cb2_pure",JSON.stringify(true));});
+ await q.evaluate(()=>switchView("lift"));await wait(250);await q.evaluate(()=>[...document.querySelectorAll("#dayPills .pill")].find(x=>x.textContent.trim()==="Legs A").click());await wait(250);
+ await q.evaluate(()=>{for(const [field,value] of [["r","8"],["w","50"],["rpe","10"]]){const e=document.querySelector(`input[data-ex="ga1"][data-i="0"][data-f="${field}"]`);e.value=value;e.dispatchEvent(new Event("input",{bubbles:true}));}});
+ const suggestion=await q.evaluate(()=>({html:document.getElementById("progression-ga1").innerText,p:DB.progression.ga1,backup:backupJSON()}));
+ T("progression: RIR-0 top-rep set suggests next load",suggestion.html.includes("52.5 kg")&&suggestion.p.reps===8&&suggestion.p.nextLoad===52.5,suggestion.html);
+ T("progression: suggestion is backed up",suggestion.backup.includes("cb2_progression"));
+ await q.evaluate(()=>document.querySelector('#progression-ga1 button').click());await wait(200);
+ T("progression: suggestion only fills blank set loads",await q.evaluate(()=>document.querySelector('input[data-ex="ga1"][data-i="0"][data-f="w"]').value==="50"&&document.querySelector('input[data-ex="ga1"][data-i="1"][data-f="w"]').value==="52.5"));
+ T("progression: suggestion persists",await q.evaluate(()=>DB.progression.ga1.nextLoad===52.5));
+ await q.close();}
+{const q=await page(b,"2026-09-12",()=>{localStorage.clear();localStorage.setItem("cb2_pure",JSON.stringify(true));localStorage.setItem("cb2_measure",JSON.stringify([{date:"2026-09-12",waist:86,neck:40}]));});
+ await q.evaluate(()=>switchView("numbers"));await wait(250);
+ await q.evaluate(()=>{document.getElementById("dexaLean").value="60";document.getElementById("dexaFat").value="20";document.getElementById("dexaDate").value="2026-09-12";document.querySelector('button[onclick="importDexa()"]').click();});await wait(250);
+ const d=await q.evaluate(()=>({src:dexaEstimate(),bf:currentBodyFatPct(),lean:compute().leanNow,profileBf:DB.profile.bf,weight:DB.profile.weight,backup:backupJSON(),ui:document.body.innerText}));
+ T("DEXA: import computes BF and overrides tape/profile",d.src&&d.src.leanKg===60&&d.bf===25&&Math.abs(d.lean-d.weight*0.75)<0.01&&d.profileBf===18&&d.ui.includes("DEXA active: 25%"),JSON.stringify(d.src));
+ T("DEXA: result included in backup",d.backup.includes("cb2_dexa"));
+ await q.evaluate(()=>{document.getElementById("dexaLean").value="0";document.getElementById("dexaFat").value="20";importDexa();});
+ T("DEXA: invalid values rejected",await q.evaluate(()=>DB.dexa.length===1));
+ await q.close();}
+{const q=await page(b,"2026-09-12",()=>{localStorage.clear();localStorage.setItem("cb2_pure",JSON.stringify(true));localStorage.setItem("cb2_sessions",JSON.stringify([
+  {id:"old",dateISO:"2026-09-05",day:"legsA",entries:{ga1:[{r:6,w:40}]}},
+  {id:"new",dateISO:"2026-09-12",day:"legsA",entries:{ga1:[{r:8,w:50}]}}
+ ]));});
+ await q.evaluate(()=>{localStorage.removeItem("cb2_lifts");reloadDB();});
+ T("Track: missing historical Lift log restores as an empty list",await q.evaluate(()=>Array.isArray(DB.lifts)));
+ await q.evaluate(()=>switchView("track"));await wait(300);await q.evaluate(()=>{document.querySelector('[data-tp="strength"]').click();});await wait(200);
+ const st=await q.evaluate(()=>({opts:[...document.querySelectorAll("#liftSel option")].map(x=>x.textContent),chart:document.getElementById("liftChart").innerHTML,review:weeklyReview(),html:weeklyReviewHTML()}));
+ T("Track: e1RM chart includes real Lift-session exercise",st.opts.some(x=>x.startsWith("Barbell Back Squat"))&&st.chart.includes("<svg"),JSON.stringify(st.opts));
+ T("Weekly Review: names new e1RM PR movement",st.review.prList.some(x=>x.name.startsWith("Barbell Back Squat"))&&st.html.includes("PR · Barbell Back Squat"),JSON.stringify(st.review.prList));
+ T("Coach export: includes logged week and no assumed sleep",await q.evaluate(()=>coachSummaryText().includes("Training: 1/6 sessions")&&coachSummaryText().includes("Sleep: not logged this week")&&coachSummaryText().includes("Barbell Back Squat")));
+ await q.close();}
+{const q=await page(b,"2026-12-21",()=>{localStorage.clear();localStorage.setItem("cb2_pure",JSON.stringify(true));});
+ const shortcut=await q.evaluate(()=>({days:shortcutCountdownDays(),recipe:peakShortcutRecipeText(),home:document.body.innerText}));
+ T("Shortcut countdown: live days to milestone",shortcut.days===75&&shortcut.home.includes("75 days to the 5–7 March 2027 check"),String(shortcut.days));
+ T("Shortcut countdown: actionable iOS recipe, no false scheduling claim",shortcut.recipe.includes("Personal Automation")&&shortcut.recipe.includes("Turn off Ask Before Running")&&shortcut.recipe.includes("cannot create or schedule iOS notifications"));
+ await q.close();}
 await b.close();
 const pass=R.filter(x=>x.ok).length;console.log(R.filter(x=>!x.ok).map(x=>'FAIL: '+x.name+' → '+(x.detail||'')).join('\n')||'ALL PASS');console.log('RESULT:',pass+'/'+R.length);fs.writeFileSync('qa_report.json',JSON.stringify(R,null,1));})();
