@@ -2,7 +2,7 @@
 
 The undated hand-over file for this build, in the nine headings of `docs/WORKING_ACROSS_APPS.md` (proposed in pull request 7, adopted by the repository owner on 21 December 2026, 22:24 SAST, in his words: "Adopt it"). Dated copies under `fpl/retests/` are history.
 
-Last written: 21 December 2026, 22:50 SAST (20:50 UTC). Every line is what was seen at the time given. Read it again at its source before relying on it. Nothing here is a permission.
+Last written: 21 December 2026, 22:32 SAST (20:32 UTC). (The first copy of this file and its commit message gave 20:50 UTC; that time was wrong.) Every line is what was seen at the time given. Read it again at its source before relying on it. Nothing here is a permission.
 
 ## 1. Owner
 
@@ -14,7 +14,7 @@ Claude Duet, task "Set up your GW17 FPL moves", since 21 December 2026, 22:04 SA
 - `claude/project-thread-qr3644` at 33d83d9: GitHub's `gate` check success (read 21 December 20:20 UTC).
 - `claude/fpl-mission-control-master-aw29xl` at 51f49eb: two commits past 33d83d9 (E-257 and E-258, both in `qa/`), pushed by the Claude Code session on 19 December. GitHub's `gate` check on that head: failure (run of 19 December 10:38 UTC; the cause was not read here). Not merged into this branch.
 - Live page: artifact "FPL Mission Control v110", last published 18 December 13:48 UTC from 66203db (that run's own record; not read back on 21 December).
-- Pull requests: see the list on GitHub; this branch's draft pull request is opened with this file.
+- Pull requests: draft pull request 8 is this branch into `main` (opened 21 December; documents and the merge only; merging is the owner's). Pull request 7 holds the convention and the index.
 
 ## 3. Proven (21 December, from the game's public feeds, no sign-in)
 
