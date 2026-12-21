@@ -25,6 +25,36 @@ const ENG = require(path.join(ROOT, "src", "engine.js"));
 // show and what the solved card recommends; every figure compared below is read from them or from the snapshot.
 const PLAN = require(path.join(ROOT, "data", "plan.json"));
 const PRE = require(path.join(ROOT, "data", "pre.json"));
+/* E-259 (19 Dec 2026, the review's T3): the committed snapshot carries no cup or head-to-head feed, so no page built from it lays out a
+   drawn Classic match row. This builds a copy of the app whose PRE carries the matches qa/lib_matchups.cjs plants on the snapshot (the
+   pipeline's own matchups() call) and their chances (the pipeline's own certainty build, 1000 draws), with what that feed implies
+   (expected()): MATCH-3 holds the copy's Plan table and Now block to it. Nothing here is written to the tree. With pastStop the
+   engine's chip stop is set to the week before the next (19 Dec 2026's second read: from GW20 no Classic match is chanced, and
+   MATCH-3 had no layout for it): every match then sits in the fixtures after, and MATCH-4 holds the page to it in any week. */
+function plantedMatches(opts) {
+  try {
+    const pastStop = !!(opts && opts.pastStop);
+    const fs = require("fs"), LMU = require(path.join(__dirname, "lib_matchups.cjs")), MCE = require(path.join(ROOT, "src", "mc_engine.js"));
+    const MC = JSON.parse(fs.readFileSync(path.join(ROOT, "data", "mc_data.json"), "utf8"));
+    const live = LMU.plantLive(JSON.parse(fs.readFileSync(path.join(ROOT, "data", "live.json"), "utf8")));
+    const EX = LMU.expected(live.matchupFeed, MCE.create(MC).CFG.classicEnd);
+    const P2 = JSON.parse(JSON.stringify(PRE));
+    const E2 = MCE.create(MC); if (pastStop) E2.CFG.classicEnd = MC.gw.next - 1;
+    P2.matchups = require(path.join(ROOT, "pipeline", "matchups.cjs")).matchups(E2, MC, live);
+    if (!P2.matchups || !P2.matchups.classic || P2.matchups.classic.ok !== true) return { why: "the planted matches did not build" + (P2.matchups && P2.matchups.classic ? ": " + P2.matchups.classic.why : "") };
+    // past the stop no Classic match is chanced, so the block's own chances stand (its Draft head-to-heads)
+    if (!pastStop) P2.certainty = require(path.join(ROOT, "pipeline", "certainty.cjs")).build({ root: ROOT, n: 1000, inputs: { MC: MC, PLAN: PLAN, PRE: P2 } });
+    const src = fs.readFileSync(H.appPath, "utf8"), parts = src.split("\nconst PRE = ");
+    if (parts.length !== 2) return { why: "the app holds its PRE block " + (parts.length - 1) + " times, not once" };
+    const end = parts[1].indexOf(";\n");
+    if (end < 0) return { why: "the app's PRE block has no end" };
+    const rows = [].concat.apply([], P2.matchups.classic.weeks.map(function (w) { return w.matches.map(function (m) { return { gw: w.gw, why: m.why, entry: m.entry }; }); }));
+    const lat = (P2.matchups.classic.later || []).filter(function (w) { return w.gw === MC.gw.next; })[0];
+    return { html: H.buildPage({ appSource: parts[0] + "\nconst PRE = " + JSON.stringify(P2) + parts[1].slice(end) }), EX: EX, next: MC.gw.next, rows: rows,
+      horizon: E2.CFG.classicEnd, laterNext: lat ? lat.matches.length : 0, weeksN: P2.matchups.classic.weeks.length,
+      unread: "Not read in this build: Planted H2H Not Read: " + LMU.PLANT.NOREAD_WHY + "." };
+  } catch (e) { return { why: String((e && e.message) || e).split("\n")[0] }; }
+}
 
 // E-084: these were "2026-09-11T08:00:00Z" and "2026-09-12T15:00:00Z" — the Friday and the
 // Saturday of GW4. The snapshot moved on to GW6 and every clock-relative check in this suite
@@ -222,6 +252,7 @@ async function main() {
   const html = H.buildPage({});
   const SUBJECTS = flagCandidates();
   const htmlLive = H.buildPage({ inlineData: nextGwRunning() });
+  const MU = plantedMatches();
   const browser = await H.launch();
 
   // E-027: Playwright 1.63 looks for Chromium build 1243 while the sandbox carries 1194, so
@@ -1849,6 +1880,179 @@ async function main() {
       H.assert("SOLIO-3-opened-at-390-and-360-no-horizontal-scroll-type-at-11px-or-more-and-the-limits-reveal-at-the-touch-floor-and-a-forced-9px-child-is-caught",
         k3.every(function (k) { const r = r3[k]; return r.sw <= r.vw && r.texts > 0 && r.min >= 11 && (r.rev === null || r.rev.h >= 44); }) && forced.min < 11,
         k3.map(function (k) { const r = r3[k]; return k + " scroll " + r.sw + "/" + r.vw + " min " + r.min + "px over " + r.texts + (r.rev ? " reveal " + r.rev.h.toFixed(0) : ""); }).join(" · ") + " · forced " + forced.min + "px");
+    }
+
+    // ---------------------------------------------------------- E-259 · the cup and head-to-head matches, 19 Dec 2026
+    //
+    // MATCH-1 the three sections (Now, Plan, Draft) are closed on first paint with their bodies hidden and empty, and read exactly
+    // their headers; MATCH-2 opened with every part at 390 and 360: no horizontal scroll, type at 11px or more, each reveal at the
+    // touch floor, each Now block tagged with its own game only, every Win cell a whole percent from 1 to 99 or a dash, one with a
+    // figure for each match the build carries a sound chance for, and a game not drawn saying why in plain words; with a
+    // self-check that a forced 9px child and the other game's tag planted in the Draft block are each caught.
+    {
+      const secProbe = function (id) {
+        const s = document.querySelector('[data-section="' + id + '"]'); if (!s) return null;
+        const h = s.querySelector(".sec-h"), b = s.querySelector(".sec-b");
+        const vis = function (el) { return (el.innerText || "").replace(/\s+/g, " ").trim(); };
+        return { exp: h ? h.getAttribute("aria-expanded") : null, hidden: b ? b.hidden : null, kids: b ? b.children.length : -1, words: vis(s), head: h ? vis(h) : "" };
+      };
+      const firsts = {};
+      for (const pair of [["command", "cmd-matches"], ["plan", "plan-matches"], ["draft", "df-matches"]]) {
+        await fresh({ html: html, mode: "full", now: NOW, ui: { mode: "full", tab: pair[0], open: {}, reveals: {} } });
+        firsts[pair[1]] = await page.evaluate(secProbe, pair[1]);
+      }
+      H.assert("MATCH-1-the-three-match-sections-are-closed-on-first-paint-with-their-bodies-hidden-and-empty-and-read-exactly-their-headers",
+        Object.keys(firsts).every(function (k) { const p = firsts[k]; return !!p && p.exp === "false" && p.hidden === true && p.kids === 0 && p.words === p.head; }) &&
+          /This gameweek's matches, each game/.test(firsts["cmd-matches"].head) && /Matches to win, GW by GW/.test(firsts["plan-matches"].head) && /Matches to win, GW by GW/.test(firsts["df-matches"].head),
+        JSON.stringify(firsts));
+      const probeM = function (id) {
+        const s = document.querySelector('[data-section="' + id + '"]'), out = { sw: document.documentElement.scrollWidth, vw: window.innerWidth, min: 99, texts: 0, revs: [], tags: null, wins: [], why: [] };
+        if (!s) return out;
+        Array.prototype.forEach.call(s.querySelectorAll(".sec-b *"), function (e) {
+          const own = Array.prototype.some.call(e.childNodes, function (n) { return n.nodeType === 3 && n.textContent.trim(); });
+          if (!own || !e.getBoundingClientRect().width) return; out.texts++;
+          const px = parseFloat(getComputedStyle(e).fontSize); if (px < out.min) out.min = px;
+        });
+        Array.prototype.forEach.call(s.querySelectorAll(".reveal"), function (r) { out.revs.push(Math.round(r.getBoundingClientRect().height)); });
+        const tagsIn = function (tid) { const b = s.querySelector('[data-testid="' + tid + '"]'); return b ? Array.prototype.map.call(b.querySelectorAll(".tag"), function (t) { return t.textContent.trim(); }) : null; };
+        out.tags = { classic: tagsIn("cmd-matches-classic"), draft: tagsIn("cmd-matches-draft") };
+        Array.prototype.forEach.call(s.querySelectorAll('[data-testid$="-matches-win"]'), function (w) { out.wins.push(w.textContent.trim()); });
+        Array.prototype.forEach.call(s.querySelectorAll('[data-testid$="-why"]'), function (w) { out.why.push(w.textContent.trim()); });
+        return out;
+      };
+      const r2 = {};
+      for (const pair of [["plan", "plan-matches", ["plan-matches-later", "plan-matches-sure"]], ["draft", "df-matches", ["df-matches-later", "df-matches-sure"]], ["command", "cmd-matches", ["cmd-matches-swing", "cmd-matches-sure"]]]) {
+        const ui = { mode: "full", tab: pair[0], open: {}, reveals: {} }; ui.open[pair[1]] = true; pair[2].forEach(function (k) { ui.reveals[k] = true; });
+        await fresh({ html: html, mode: "full", now: NOW, ui: ui });
+        for (const w of [390, 360]) { await page.setViewportSize({ width: w, height: 844 }); await page.waitForTimeout(120); r2[pair[1] + "@" + w] = await page.evaluate(probeM, pair[1]); }
+      }
+      const okR = function (r) { return r.sw <= r.vw && r.texts > 0 && r.min >= 11 && r.revs.every(function (h) { return h >= 44; }); };
+      const okTags = function (r) { const t = r.tags; return !!t && !!t.classic && !!t.draft && t.classic.length > 0 && t.draft.length > 0 && t.classic.every(function (x) { return x === "Classic"; }) && t.draft.every(function (x) { return x === "Draft"; }); };
+      const okWins = function (r) { return r.wins.every(function (x) { const m = /^(\d{1,2})%$/.exec(x); return x === "—" || (!!m && +m[1] >= 1 && +m[1] <= 99); }); };
+      const okWhy = function (r) { return r.why.every(function (x) { return /^(Not drawn in this build: .+\.|No .+\.)$/.test(x) && !/data\/|\.json|\.cjs/.test(x); }); };
+      // a figure for each match the build carries a sound chance for (a dash and its reason where one is missing, never the drawn figure)
+      const certOk = !!(PRE.certainty && PLAN.hash && PRE.certainty.hash === PLAN.hash && PRE.hash === PLAN.hash), EN2 = certOk && PRE.certainty.entries ? PRE.certainty.entries : {};
+      const half = function (g) { return PRE.matchups && PRE.matchups[g] && PRE.matchups[g].ok === true ? PRE.matchups[g] : null; };
+      const soundIn = function (ids) { return ids.filter(function (id) { return typeof id === "string" && EN2[id] && EN2[id].ok === true; }).length; };
+      const wantD = half("draft") ? soundIn(half("draft").weeks.map(function (w) { return w.entry; })) : 0;
+      const wantC = half("classic") ? soundIn([].concat.apply([], half("classic").weeks.map(function (w) { return w.matches.map(function (m) { return m.entry; }); }))) : 0;
+      const figs = function (r) { return r.wins.filter(function (x) { return /\d/.test(x); }).length; };
+      const k2 = Object.keys(r2), cm = r2["cmd-matches@390"];
+      // self-checks on the Now tab's page: a forced 9px child, and the Classic tag planted in the Draft block
+      await page.evaluate(function () { const b = document.querySelector('[data-testid="cmd-matches-draft"]'); if (b) { const t = document.createElement("span"); t.className = "tag tag-s"; t.textContent = "Classic"; b.appendChild(t);
+        const d = document.createElement("div"); d.textContent = "probe"; d.style.fontSize = "9px"; b.appendChild(d); } });
+      const forced = await page.evaluate(probeM, "cmd-matches");
+      await page.setViewportSize({ width: 390, height: 844 });
+      H.assert("MATCH-2-opened-at-390-and-360-the-match-panels-fit-read-at-11px-or-more-tag-each-block-with-its-own-game-and-print-each-chance-as-a-whole-percent-or-say-why",
+        k2.length === 6 && k2.every(function (k) { return okR(r2[k]) && okWins(r2[k]) && okWhy(r2[k]); }) && okTags(cm) && okTags(r2["cmd-matches@360"]) &&
+          figs(r2["df-matches@390"]) === wantD && figs(r2["plan-matches@390"]) === wantC && (half("classic") ? true : r2["plan-matches@390"].why.length === 1) &&
+          forced.min < 11 && !okTags(forced),
+        k2.map(function (k) { const r = r2[k]; return k + " scroll " + r.sw + "/" + r.vw + " min " + r.min + "px over " + r.texts + " reveals " + r.revs.join("/") + " wins " + r.wins.join(",") + (r.why.length ? " why «" + r.why.join(" | ").slice(0, 90) + "»" : ""); }).join(" · ") +
+          " · tags " + JSON.stringify(cm.tags) + " · figures Draft " + figs(r2["df-matches@390"]) + "/" + wantD + ", Classic " + figs(r2["plan-matches@390"]) + "/" + wantC + " · the planted 9px child read " + forced.min + "px and the planted tag caught " + !okTags(forced));
+
+      // MATCH-3 (T3 of 19 Dec 2026's review): drawn Classic rows laid out, on the copy whose PRE carries the planted feed's matches.
+      // At 390 and 360 the Plan table and the Now block fit (no page scroll, no scroll inside the table, no cell cut off), read at
+      // 11px or more with each reveal at the touch floor; the Plan table prints a whole percent from 1 to 99 for each match the feed
+      // implies a chance for and a dash for every other, the reasons for those, and the league not read; the Now block prints this
+      // gameweek's chanced Classic matches each with a whole percent and the others with their reason. Self-check: an unbreakable
+      // name planted in a match cell is caught.
+      const M3 = "MATCH-3-drawn-Classic-rows-on-a-planted-feed-fit-at-390-and-360-print-a-whole-percent-for-each-chanced-match-and-a-dash-and-why-for-every-other";
+      /* A planted page with no Classic chance (the next gameweek past the chip stop): at 390 and 360 the Plan section fits with no table
+         of chances, says no chance is drawn after the chip stop and why, lists the next gameweek first in the fixtures after and names
+         the league not read; the Now block fits, keeps each game's tag, prints no Classic line and its heading names the next
+         gameweek's matches with the same reason (N7; 19 Dec 2026's second read). */
+      const noChanceLayout = async function (P) {
+        const bad = [], seen = [];
+        const textOf2 = function (tid) { const e = document.querySelector('[data-testid="' + tid + '"]'); return e ? (e.innerText || "").replace(/\s+/g, " ").trim() : null; };
+        const laterFirst = function () { const e = document.querySelector('[data-testid="plan-matches-later"] .dfln'); return e ? (e.innerText || "").replace(/\s+/g, " ").trim() : null; };
+        const kvCount = function () { return document.querySelectorAll('[data-testid="cmd-matches-classic"] .kv').length; };
+        const hasTable = function () { return !!document.querySelector('[data-testid="plan-matches-table"]'); };
+        const whyWant = "No chance is drawn after the chip stop (GW" + P.horizon + "), where the plan stops: the fixtures after list each opponent.";
+        if (P.weeksN !== 0 || P.laterNext < 1) return { ok: false, detail: "the planted block is not past the chip stop: " + P.weeksN + " chanced weeks, " + P.laterNext + " matches after it in GW" + P.next };
+        await fresh({ html: P.html, mode: "full", now: NOW, ui: { mode: "full", tab: "plan", open: { "plan-matches": true }, reveals: { "plan-matches-later": true } } });
+        for (const w of [390, 360]) {
+          await page.setViewportSize({ width: w, height: 844 }); await page.waitForTimeout(120);
+          const r = await page.evaluate(probeM, "plan-matches"), why = await page.evaluate(textOf2, "plan-matches-why"), lf = await page.evaluate(laterFirst);
+          const tb = await page.evaluate(hasTable), unr = await page.evaluate(textOf2, "plan-matches-unread");
+          seen.push("plan@" + w + " scroll " + r.sw + "/" + r.vw + " min " + r.min + "px reveals " + r.revs.join("/"));
+          if (!okR(r)) bad.push("plan@" + w + " does not fit or reads under 11px");
+          if (tb || r.wins.length) bad.push("plan@" + w + " draws a table of chances");
+          if (why !== whyWant) bad.push("plan@" + w + " why «" + why + "»");
+          if (!lf || lf.indexOf("GW" + P.next + " ") !== 0) bad.push("plan@" + w + " fixtures after «" + String(lf).slice(0, 80) + "»");
+          if (unr !== P.unread) bad.push("plan@" + w + " not-read line «" + unr + "»");
+        }
+        const headWant = "GW" + P.next + ", " + P.laterNext + (P.laterNext === 1 ? " match" : " matches") + ". Objective: win every one. No chance is drawn after the chip stop (GW" + P.horizon + "), where the plan stops: ";
+        await fresh({ html: P.html, mode: "full", now: NOW, ui: { mode: "full", tab: "command", open: { "cmd-matches": true }, reveals: {} } });
+        for (const w of [390, 360]) {
+          await page.setViewportSize({ width: w, height: 844 }); await page.waitForTimeout(120);
+          const r = await page.evaluate(probeM, "cmd-matches"), head = await page.evaluate(textOf2, "cmd-matches-classic-head"), kv = await page.evaluate(kvCount);
+          seen.push("now@" + w + " scroll " + r.sw + "/" + r.vw + " min " + r.min + "px");
+          if (!okR(r) || !okTags(r)) bad.push("now@" + w + " does not fit, reads under 11px or mixes the games' tags");
+          if (!head || head.indexOf(headWant) < 0) bad.push("now@" + w + " heading «" + String(head).slice(0, 160) + "»");
+          if (kv) bad.push("now@" + w + " " + kv + " Classic lines printed");
+        }
+        await page.setViewportSize({ width: 390, height: 844 });
+        return { ok: bad.length === 0, detail: bad.length ? bad.slice(0, 4).join(" · ") : seen.join(" · ") + " · GW" + P.next + ": " + P.laterNext + " matches, no chance past the stop at GW" + P.horizon };
+      };
+      if (!MU.html) H.assert(M3, false, MU.why || "no planted page");
+      else if (!MU.EX.classic.length) { const nc = await noChanceLayout(MU); H.assert(M3, nc.ok, "no Classic match is chanced on this block (the next gameweek is past the chip stop): " + nc.detail); }
+      else {
+        const clipM = function (tid) {
+          const root = document.querySelector('[data-testid="' + tid + '"]'), out = { cells: 0, bad: [], inner: null };
+          if (!root) return out;
+          out.inner = root.scrollWidth > root.clientWidth + 0.5 ? root.scrollWidth + ">" + root.clientWidth : "";
+          Array.prototype.forEach.call(root.querySelectorAll(".row > *"), function (c) { out.cells++;
+            if (c.scrollWidth > c.clientWidth + 0.5) out.bad.push("«" + (c.innerText || "").replace(/\s+/g, " ").trim().slice(0, 30) + "» " + c.scrollWidth + ">" + c.clientWidth); });
+          return out;
+        };
+        const textOf = function (tid) { const e = document.querySelector('[data-testid="' + tid + '"]'); return e ? (e.innerText || "").replace(/\s+/g, " ").trim() : null; };
+        const nowLines = function () { return Array.prototype.map.call(document.querySelectorAll('[data-testid="cmd-matches-classic"] .kv .v'), function (e) { return e.textContent.replace(/\s+/g, " ").trim(); }); };
+        const pc = /^(\d{1,2})%$/, wantFig = MU.EX.classic.length, wantDash = MU.rows.length - wantFig;
+        const whys = MU.rows.filter(function (r) { return !r.entry; }).map(function (r) { return r.why; });
+        const atNext = MU.EX.classic.filter(function (id) { return new RegExp("-" + MU.next + "$").test(id); }).length, nextRows = MU.rows.filter(function (r) { return r.gw === MU.next; });
+        const r3 = {}, bad3 = [];
+        await fresh({ html: MU.html, mode: "full", now: NOW, ui: { mode: "full", tab: "plan", open: { "plan-matches": true }, reveals: { "plan-matches-later": true, "plan-matches-sure": true } } });
+        let selfCaught = null;
+        for (const w of [390, 360]) {
+          await page.setViewportSize({ width: w, height: 844 }); await page.waitForTimeout(120);
+          const r = await page.evaluate(probeM, "plan-matches"), c = await page.evaluate(clipM, "plan-matches-table");
+          const unch = await page.evaluate(textOf, "plan-matches-unchanced"), unr = await page.evaluate(textOf, "plan-matches-unread");
+          const figs3 = r.wins.filter(function (x) { const m = pc.exec(x); return !!m && +m[1] >= 1 && +m[1] <= 99; }).length, dashes = r.wins.filter(function (x) { return x === "—"; }).length;
+          r3["plan@" + w] = "scroll " + r.sw + "/" + r.vw + " min " + r.min + "px reveals " + r.revs.join("/") + " cells " + c.cells + " figures " + figs3 + "/" + wantFig + " dashes " + dashes + "/" + wantDash;
+          if (!okR(r)) bad3.push("plan@" + w + " does not fit or reads under 11px");
+          if (r.wins.length !== MU.rows.length || figs3 !== wantFig || dashes !== wantDash) bad3.push("plan@" + w + " Win cells " + r.wins.join(","));
+          if (c.cells === 0 || c.inner || c.bad.length) bad3.push("plan@" + w + " cut off: " + (c.inner ? "the table scrolls " + c.inner + " " : "") + c.bad.slice(0, 3).join("; "));
+          if (!unch || !whys.length || !whys.every(function (y) { return unch.indexOf(y + ".") >= 0; })) bad3.push("plan@" + w + " reasons «" + String(unch).slice(0, 120) + "»");
+          if (unr !== MU.unread) bad3.push("plan@" + w + " not-read line «" + unr + "»");
+          if (w === 360 && selfCaught === null) {
+            await page.evaluate(function () { const n = document.querySelector('[data-testid="plan-matches-table"] .row:not(.head) .nmw') || document.querySelectorAll('[data-testid="plan-matches-table"] .nmw')[1];
+              if (n) { const sp = document.createElement("span"); sp.setAttribute("data-planted", "1"); sp.style.whiteSpace = "nowrap"; sp.textContent = " Planted-Unbreakable-League-Name-That-Cannot-Wrap"; n.appendChild(sp); } });
+            const cp = await page.evaluate(clipM, "plan-matches-table");
+            selfCaught = !!cp.inner || cp.bad.some(function (b) { return /Planted-Unbreakable/.test(b); });
+            await page.evaluate(function () { Array.prototype.forEach.call(document.querySelectorAll("[data-planted]"), function (e) { e.remove(); }); });
+          }
+        }
+        await fresh({ html: MU.html, mode: "full", now: NOW, ui: { mode: "full", tab: "command", open: { "cmd-matches": true }, reveals: { "cmd-matches-swing": true, "cmd-matches-sure": true } } });
+        for (const w of [390, 360]) {
+          await page.setViewportSize({ width: w, height: 844 }); await page.waitForTimeout(120);
+          const r = await page.evaluate(probeM, "cmd-matches"), lines = await page.evaluate(nowLines);
+          const withPc = lines.filter(function (t) { const m = / · (\d{1,2})%$/.exec(t); return !!m && +m[1] >= 1 && +m[1] <= 99; }).length;
+          const withWhy = nextRows.filter(function (x) { return !x.entry; }).every(function (x) { return lines.some(function (t) { return t.slice(-(x.why.length + 3)) === " · " + x.why; }); });
+          r3["now@" + w] = "scroll " + r.sw + "/" + r.vw + " min " + r.min + "px reveals " + r.revs.join("/") + " lines " + lines.length + " with a percent " + withPc + "/" + atNext;
+          if (!okR(r) || !okTags(r)) bad3.push("now@" + w + " does not fit, reads under 11px or mixes the games' tags");
+          if (lines.length !== nextRows.length || withPc !== atNext || !withWhy) bad3.push("now@" + w + " lines " + lines.slice(0, 6).join(" | ").slice(0, 200));
+        }
+        await page.setViewportSize({ width: 390, height: 844 });
+        H.assert(M3, bad3.length === 0 && wantFig > 0 && selfCaught === true,
+          (bad3.length ? bad3.slice(0, 4).join(" · ") : Object.keys(r3).map(function (k) { return k + " " + r3[k]; }).join(" · ")) + " · the planted unbreakable name caught " + selfCaught +
+            (wantFig > 0 ? "" : " · the planted feed implies no chanced match on this block"));
+      }
+      // MATCH-4 (19 Dec 2026's second read): past the chip stop in any week, on the same plant with the engine's stop set to the week
+      // before the next, so the layout that MATCH-3 meets from GW20 is laid out every run
+      const M4 = "MATCH-4-past-the-chip-stop-the-Plan-and-Now-tabs-name-this-gameweek's-matches-and-why-no-chance-is-drawn-and-fit-at-390-and-360";
+      const MU4 = plantedMatches({ pastStop: true });
+      if (!MU4.html) H.assert(M4, false, MU4.why || "no planted page");
+      else { const nc4 = await noChanceLayout(MU4); H.assert(M4, nc4.ok, nc4.detail); }
     }
 
     // ---------------------------------------------------------- close

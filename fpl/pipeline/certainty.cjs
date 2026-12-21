@@ -11,6 +11,8 @@
               c-moves-<gw>                                    the plan's first-week moves against holding the saved fifteen
               c-bb-now                                        Bench Boost now (timing.bbNow) against the plan of record, to the
                                                               chip stop; only when the plan carries that path (E-233)
+              c-h2h-<league>-<gw>, c-cup-<league>-<gw>        each Classic head-to-head and cup match PRE.matchups lists (E-259):
+                                                              his plan of record's side against the opponent's held fifteen
      Draft    d-h2h-<gw>                                      each remaining head-to-head to the re-draft
               d-signnow-<add>-<drop>, d-claim-<add>-<drop>    each line of the Draft sheet against the roster as it is
    Each entry belongs to one game and is never added to or compared with the other game's (N3). An entry whose data is
@@ -52,6 +54,10 @@ const fs = require("fs"), path = require("path");
 const N_DRAWS = 10000, STOP_AT = 45000;
 const CAL_FILE = "data/certainty_cal.json";
 const r6 = (x) => Math.round(x * 1e6) / 1e6, r3 = (x) => Math.round(x * 1e3) / 1e3;
+// the share of the simulations a match ends level in, to one decimal, never printed as 0% or 100% (N5; E-229's rule for a simulated
+// share; 19 Dec 2026's second read: a match against a very weak fifteen read "on 0% of draws", and its rules reader: "draws" there meant
+// simulations beside "a knockout round has no draw", so the limits now say "the simulations")
+const shareOf = (x) => { const v = Math.round(x * 1000) / 10; return v <= 0 ? "fewer than 0.1% of" : v >= 100 ? "more than 99.9% of" : v + "% of"; };
 const isO = (v) => !!v && typeof v === "object" && !Array.isArray(v);
 const fin = (v) => typeof v === "number" && isFinite(v);
 
@@ -158,6 +164,19 @@ function build(opts) {
     return { d: { h: g - next, w, ep, nf, team, mbar: mbar(g) }, epd, w };
   };
   const nm = (id) => (P[id] ? P[id].n : String(id));
+  /* E-259: a match's basis beside its chance. sides: each side's expected points as fielded (the eleven, the armband counted
+     again, twice for a triple captain; the sure hits on the side that takes them). swing: the players the match turns on, by
+     the size of their weight in a's total less b's (w) times their expected points, each with its weight in a and in b (a
+     player both sides field with the same armband cancels and is never listed; one fielded by both under different armbands
+     is, and the page names both armbands). */
+  const SWING_N = 5;
+  const matchBasis = (g, A, B, sureA, sureB) => {
+    const epOf = (s, sure) => { const e = (p) => Number(E.ep(p, g)) || 0; let t = s.xi.reduce((x, p) => x + e(p), 0); if (s.captain) t += e(s.captain) * (s.tc ? 2 : 1); return Math.round((t + (sure || 0)) * 10) / 10; };
+    const w = C.weights(A, B), ma = C.weights(A, null), mb = C.weights(null, B);
+    const swing = Object.keys(w).map((id) => ({ id: Number(id), w: w[id], a: ma[id] || 0, b: -(mb[id] || 0), ep: r3(Number(E.ep(P[id], g)) || 0) }))
+      .filter((x) => x.w !== 0 && isO(P[x.id])).sort((x, y) => Math.abs(y.w * y.ep) - Math.abs(x.w * x.ep) || x.id - y.id).slice(0, SWING_N);
+    return { sides: { a: { ep: epOf(A, sureA) }, b: { ep: epOf(B, sureB) } }, swing };
+  };
 
   /* One family: sides[g][name] per week; one engine call per week. Returns { n, S: {g: {name: Float64Array}}, sides } or
      why. nForce draws that many instead (the re-run of a chance that sits on a line). */
@@ -405,7 +424,8 @@ function build(opts) {
     if (!OUT) return null;
     const at = (b) => { const K2 = JSON.parse(JSON.stringify(K)); K2.shrink.given.beta0 = b; const r = fn(Object.assign({}, spec, { cal: K2 })); return r && r.ok ? r.p : null; };
     const p = at(OUT.b), a = at(OUT.ci95[0]), z = at(OUT.ci95[1]); if (![p, a, z].every(fin)) return null;
-    const lo = Math.min(a, z), hi = Math.max(a, z), pc = (x) => Math.round(x * 100);
+    // E-259, the second read: the limit prints a chance and its range, so each figure is held to 1..99 like every chance (N5, N7)
+    const lo = Math.min(a, z), hi = Math.max(a, z), pc = (x) => Math.min(99, Math.max(1, Math.round(x * 100)));
     return { alt: { beta0: OUT.b, ci95: OUT.ci95.slice(), p: r6(p), lo: r6(lo), hi: r6(hi), source: OUT.source, note: "the same draws and model error with the given class's one-week slope set to the outside measurement on whole elevens (and to each end of its 95% interval); kept beside, not used" },
       limit: "An outside walk-forward on whole elevens credits each point of edge at " + OUT.b + " (" + OUT.ci95[0] + "–" + OUT.ci95[1] + ") one week ahead; with it this chance is about " + pc(p) + "% (" + pc(lo) + "–" + pc(hi) + "%). This record's " + (cal.origins || "few") + " weeks cannot separate that from the figure used here." };
   };
@@ -425,14 +445,14 @@ function build(opts) {
       const HH = preOk && isO(PRE.h2h) && PRE.h2h.game === "draft" && PRE.h2h.gw === m.gw && PRE.h2h.opp === opp && fin(PRE.h2h.win) ? PRE.h2h : null;
       const outPool = starters.filter((x) => !topAt(m.gw).has(x)).length, starters0 = starters.length;
       entry(id, { game: "draft", kind: "h2h", a: me, b: opp, ka: "a", kb: "b", approx: ["bestXI-sides"], shrink: "given", alt: givenAlt,
-        basis: HH ? { raw: { source: "PRE.h2h.win", p: HH.win, draw: fin(HH.draw) ? HH.draw : null, note: "the bare simulated win chance, a draw not a win; this entry adds the model error and the edge shrink, a draw counting half" } } : undefined,
+        basis: Object.assign(HH ? { raw: { source: "PRE.h2h.win", p: HH.win, draw: fin(HH.draw) ? HH.draw : null, note: "the bare simulated win chance, a draw not a win; this entry adds the model error and the edge shrink, a draw counting half" } } : {}, matchBasis(m.gw, mine, theirs, 0, 0), { draws: drawShare === null ? null : r6(drawShare) }),
         limits: ["Both elevens are the best eleven of each roster as it stands today; the real picks publish at the deadline, and rosters change before later weeks.",
-          "A drawn match counts as half a win" + (drawShare === null ? "." : " (drawn on " + Math.round(drawShare * 1000) / 10 + "% of draws).")]
+          "A drawn match counts as half a win" + (drawShare === null ? "." : " (it happens in " + shareOf(drawShare) + " the simulations).")]
           .concat(outPool && GP && GP.byPool && GP.byPool.rated25 ? [outPool + " of the " + starters0 + " starters are outside " + GP.pool + ", the pool the given class was fitted on; on every player rated " + K.poolMin + "+ the same fit credits the edge at " + GP.byPool.rated25.beta0 + "."] : [])
           .concat(HH ? ["The " + Math.round(HH.win * 1000) / 10 + "% win chance shown elsewhere for this match is the bare simulation (a draw not a win), before the model error and the edge shrink; this is the calibrated figure."] : []) },
         famH, [m.gw], (g, s) => (s === "a" ? mine : theirs), () => 0);
     });
-    if (!games.length) fail("d-h2h-" + next, "draft", "h2h", me, null, "no head-to-head left before the re-draft (GW" + dEnd + ")", [next]);
+    if (!games.length) fail("d-h2h-" + next, "draft", "h2h", me, null, isO(DR.league) && isO(DR.league.redraft) ? "no head-to-head left before the re-draft (GW" + dEnd + ")" : "no head-to-head left this season", [next]);
     // the Draft sheet's lines, each against the roster as it is
     const CL = preOk && isO(PRE.claims) && PRE.claims.game === "draft" ? PRE.claims : null;
     const lines = [];
@@ -490,6 +510,50 @@ function build(opts) {
         runFamily(two), gwsPlan, (g, s) => (s === "a" ? ss[g].side : planSides[g].side), (g, s) => (s === "a" ? ss[g].sure : planSides[g].sure));
     }
   }
+
+  /* ───────── Classic: every cup and head-to-head match (E-259, 19 Dec 2026) ─────────
+     The manager: "Make sure that winning every weekly fpl cup and H2H game as well to maximise points scoring". Each match
+     PRE.matchups.classic lists with an entry id: his side is the plan of record's side that week (pathSide: the C1 armband,
+     the first week's Solio Analytics tie-break, the week's chip, every hit a sure -4, as the cup and the leagues score a week
+     net of hits); the opponent's is the best eleven of the fifteen they are held on, by expected points, with the armband on
+     its highest expected points (E.bestXI), no chip and no hit. Drawn last, one family per match, so every entry above
+     draws exactly as before. The given class: neither side was chosen against the other. */
+  const MU = preOk && isO(PRE.matchups) && isO(PRE.matchups.classic) ? PRE.matchups.classic : null;
+  if (MU && MU.ok === true && Array.isArray(MU.weeks)) {
+    const myName = typeof MU.team === "string" && MU.team ? MU.team : "your team";
+    MU.weeks.forEach((wk) => (isO(wk) && Array.isArray(wk.matches) ? wk.matches : []).forEach((m) => {
+      if (!isO(m) || typeof m.entry !== "string" || !/^c-(h2h|cup)-\d+-\d+$/.test(m.entry) || !fin(wk.gw)) return;
+      const g = wk.gw, kind = m.kind === "cup" ? "cup" : "h2h", b = isO(m.opp) && typeof m.opp.team === "string" && m.opp.team ? m.opp.team : "the opponent";
+      if (planWhy) return fail(m.entry, "classic", kind, myName, b, planWhy, [g]);
+      const mineS = planSides[g];
+      if (!mineS) return fail(m.entry, "classic", kind, myName, b, "the plan of record has no GW" + g + " side", [g]);
+      const ids = isO(m.held) && Array.isArray(m.held.fifteen) ? m.held.fifteen : [], squad = ids.filter(known).map((i) => P[i]);
+      const bx = squad.length >= 11 ? E.bestXI(squad, g) : null;
+      if (!bx || bx.xi.length !== 11) return fail(m.entry, "classic", kind, myName, b, "no legal eleven in the fifteen they are held on", [g]);
+      const theirs = { xi: bx.xi, bench: bx.bench, benchGk: bx.benchGk, captain: bx.cap, vice: bx.vice, tc: false };
+      const famC = runFamily({ [g]: { a: mineS.side, b: theirs } });
+      let drawShare = null;
+      if (!famC.why) { const A = famC.S[g].a, B = famC.S[g].b; let t = 0; for (let i = 0; i < A.length; i++) if (A[i] + mineS.sure === B[i]) t++; drawShare = t / A.length; }
+      const ev = isO(m.held) && fin(m.held.event) ? m.held.event : null, unknown = isO(m.held) && fin(m.held.unknown) ? m.held.unknown : 0;
+      const chips = Array.isArray(m.chipsLeft) ? m.chipsLeft : null, CHIP_WORD = { wildcard: "a wildcard", freehit: "a free hit", bboost: "a bench boost", "3xc": "a triple captain" };
+      const listOf = (a) => (a.length <= 1 ? a.join("") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1]);
+      // a head-to-head league's knockout round (its round named) has no draw and no league points, as a cup tie has none
+      const ko = kind === "cup" || (typeof m.round === "string" && m.round.length > 0);
+      const lim = ["Your side is the plan of record's GW" + g + " side" + (mineS.sure ? ", its " + (-mineS.sure / 4) + " hit" + (mineS.sure === -4 ? "" : "s") + " taken off as the " + (kind === "cup" ? "cup" : "league") + " scores the week" : "") + ".",
+        "Their side is the best eleven on expected points of the fifteen they " + (m.held && m.held.reverted ? "go back to after their free hit (GW" + ev + "'s)" : "last published" + (ev ? " (GW" + ev + ")" : "")) +
+          ", with the armband on its highest expected points; they will pick their own eleven, and any transfers they make before the deadline are not seen.",
+        chips === null ? "Their chips were not read; none is played for them here." : chips.length ? "They still hold " + listOf(chips.map((c) => CHIP_WORD[c] || c)) + " in this set; none is played for them here, and a bench boost or a triple captain would lift their total." : "They hold no chip in this set.",
+        "Their transfer hits are not counted."]
+        .concat(unknown ? [unknown + " of their fifteen " + (unknown === 1 ? "is" : "are") + " not in the engine block and score nothing."] : [])
+        .concat([kind === "cup" ? "A level score counts as half a win (it happens in " + (drawShare === null ? "a share of" : shareOf(drawShare)) + " the simulations): the cup settles it on goals scored that week, then fewest conceded, then a coin toss."
+          : ko ? "A level score counts as half a win (it happens in " + (drawShare === null ? "a share of" : shareOf(drawShare)) + " the simulations): a knockout round has no draw, and the league settles a level score by its own tie-break."
+          : "A drawn match counts as half a win (it happens in " + (drawShare === null ? "a share of" : shareOf(drawShare)) + " the simulations); the league gives three points for a win and one for a draw."]);
+      entry(m.entry, { game: "classic", kind, a: myName, b, ka: "a", kb: "b", approx: ["bestXI-sides"], shrink: "given", alt: givenAlt,
+        basis: Object.assign({ match: { league: isO(m.league) && fin(m.league.id) ? m.league.id : null, opp: isO(m.opp) && fin(m.opp.entry) ? m.opp.entry : null, held: ev, reverted: !!(m.held && m.held.reverted), knockout: ko } },
+          matchBasis(g, mineS.side, theirs, mineS.sure, 0), { draws: drawShare === null ? null : r6(drawShare) }), limits: lim },
+        famC, [g], (gg, s) => (s === "a" ? mineS.side : theirs), (gg, s) => (s === "a" ? mineS.sure : 0));
+    }));
+  }
   return finish();
 }
 
@@ -501,7 +565,7 @@ function horizonLimit(C, K, SK, next, hs) {
   if (!C || !K || !SK || !Array.isArray(hs) || !hs.some((h) => h > K.maxH)) return null;
   return "GW" + (next + K.maxH + 1) + " onward is further ahead than anything measured; the slope is held at its floor (" + SK.betaFloor + ") and its standard error at the last horizon measured (" + C.seAt(SK, K.maxH, K.maxH) + ").";
 }
-module.exports = { build, c1Arm, LIMITS, N_DRAWS, horizonLimit };
+module.exports = { build, c1Arm, LIMITS, N_DRAWS, STOP_AT, horizonLimit, shareOf };
 
 if (require.main === module) {
   const args = process.argv.slice(2), at = (k) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : null; };

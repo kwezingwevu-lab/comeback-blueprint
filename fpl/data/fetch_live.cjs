@@ -95,6 +95,16 @@ function offlineFile(url) {
       if (page !== 1) throw new Error(`offline snapshot has only page 1 of league ${m[1]}`);
       return path.join("leagues", `${m[1]}.json`);
     }
+    // E-259: a head-to-head league's table and the entry's fixtures, page 1 of each (optional: without them the matchup
+    // feed carries no head-to-head rows and says so)
+    if ((m = p.match(/^\/api\/leagues-h2h\/(\d+)\/standings$/))) {
+      if (Number(u.searchParams.get("page_standings") || 1) !== 1) throw new Error(`offline snapshot has only page 1 of head-to-head league ${m[1]}`);
+      return path.join("h2h", `${m[1]}_standings.json`);
+    }
+    if ((m = p.match(/^\/api\/leagues-h2h-matches\/league\/(\d+)$/))) {
+      if (Number(u.searchParams.get("page") || 1) !== 1) throw new Error(`offline snapshot has only page 1 of head-to-head fixtures ${m[1]}`);
+      return path.join("h2h", `${m[1]}_matches.json`);
+    }
   }
   throw new Error(`no offline mapping for ${url}`);
 }
@@ -224,6 +234,167 @@ function deriveFt(history) {
 }
 
 // ---------------------------------------------------------------- main
+// ---------------------------------------------------------------- matchup feed (E-259)
+// The manager's asks of 19 Dec 2026: "winning every weekly fpl cup and H2H game as well to maximise points scoring", then
+// "include this as a permanent part of the app and GW by GW objectives". What it carries:
+//  - h2h: each head-to-head league of the entry (entry.leagues.h2h) with the entry's own fixture rows, mapped from the rows
+//    the forecast feed already read (no new request);
+//  - cups: entry.leagues.cup_matches (already fetched), grouped by cup league and tied to the classic league whose cup it
+//    is (Overall's cup_league is the FPL Cup);
+//  - opponents: the last published fifteen, the fifteen before a free hit, and the season (points, hit cost, chips) of
+//    each opponent from next_event to three weeks on (never past 38) whom LIVE.rivals does not already carry, in the
+//    rivals' own record, so the engine holds both the same way.
+// Kept: entry ids, team names, points and results. entry_N_player_name (a manager's own name) is never read, and the
+// payload passes the scrubber with everything else. Pure apart from X.get, so qa/matchups.cjs runs it on fixtures.
+// A name is kept whole up to 80 characters, never cut inside a character, and without the feed's own U+FFFD marks (two
+// team names in one league carry one where an emoji did not survive the feed).
+const matchText = (v) => { if (typeof v !== "string") return null; const t = Array.from(v.replace(/\uFFFD/g, "")).slice(0, 80).join("").trim(); return t || null; };
+const matchInt = (v) => (v === null || v === undefined || v === "" || !Number.isFinite(Number(v)) ? null : Math.trunc(Number(v)));
+/* Every page of one league's fixtures for the entry, at most maxPages (E-259): { rows, whole }. whole is true only when the
+   last page read says there is no next one, so a league of more pages than the cap reaches the matchup feed as not read
+   whole, never as a league whose later fixtures do not exist. onPage sees each page's results as they arrive (the forecast
+   feed's own list of his fixtures); a page that cannot be read rejects, as the loop it replaces threw. */
+async function readFixturePages(getPage, maxPages, onPage) {
+  const rows = [];
+  for (let mp = 1; ; mp++) {
+    const M = await getPage(mp);
+    if (Array.isArray(M.results)) rows.push(...M.results);
+    if (onPage) onPage(M.results || []);
+    if (!M.has_next) return { rows, whole: true };
+    if (mp >= maxPages) return { rows, whole: false };
+  }
+}
+
+/* One head-to-head league for the forecast feed (E-259; lifted out of the refresh on 19 Dec 2026's fourth read, so a suite runs the
+   code the refresh runs): its table, at most ten pages of it, and his own fixtures, at most three pages. getF reads one address, entry
+   is his entry id and base the API's root. Returns { out, raw, warning }: out is the league's entry in the forecast feed; raw its fixture
+   rows when every fixture page was read (for the matchup feed only: they hold the managers' names beside the team names and are never
+   written as they are), otherwise null; warning the line for the refresh's warnings, or null. out.table says how much of the table was
+   read: "whole" (read to its last page, a table with no row included), "part" (rows read, then the stop at ten pages or a later page
+   that failed) or "none" (stopped before any row was read: a page failed before any held a row, or ten pages held none). It is set
+   when the table's own reading ends, so a fixture page that fails afterwards leaves it (19 Dec 2026's third read), and that page's
+   error is added to the table's own why, never put in its place (the fourth read: after the ten-page stop it replaced it). */
+async function readH2hLeague(lg, getF, entry, base) {
+  const out = { id: lg.id, name: lg.name || String(lg.id), start: Number(lg.start_event) || 1, ko: null, standings: [], mine: [] };
+  let tableDone = false, raw = null, warning = null;
+  try {
+    let page = 1;
+    for (;;) {
+      const S = await getF(`${base}/leagues-h2h/${lg.id}/standings/?page_standings=${page}`);
+      if (page === 1 && S.league) { out.ko = Number(S.league.ko_rounds) || null; out.start = Number(S.league.start_event) || out.start; }
+      out.standings = out.standings.concat((S.standings && S.standings.results || []).map((r) => ({ entry: r.entry === null || r.entry === undefined ? null : Number(r.entry),
+        entry_name: r.entry_name, rank: r.rank, total: r.total, points_for: r.points_for, matches_played: r.matches_played, matches_won: r.matches_won, matches_drawn: r.matches_drawn, matches_lost: r.matches_lost })));
+      if (!S.standings || !S.standings.has_next) break;
+      if (++page > 10) { out.why = "stopped at ten pages of its table"; break; }
+    }
+    out.table = !out.why ? "whole" : out.standings.length ? "part" : "none"; tableDone = true;
+    const FX = await readFixturePages((mp) => getF(`${base}/leagues-h2h-matches/league/${lg.id}/?page=${mp}&entry=${entry}`), 3, (results) => {
+      out.mine = out.mine.concat(results.filter((m) => Number.isInteger(m.event)).map((m) => {
+        const mineIs1 = Number(m.entry_1_entry) === entry, opp = mineIs1 ? m.entry_2_entry : m.entry_1_entry;
+        return { event: m.event, opp: opp === null || opp === undefined ? null : Number(opp), bye: !!m.is_bye, ko: !!m.is_knockout }; })); });
+    // the matchup feed takes a league's fixtures only when every page was read; a league read in part, or not at all, reaches it
+    // with none and is named there as unread (buildMatchupFeed), never as a league with no matches
+    if (FX.whole) raw = FX.rows;
+  } catch (e) {
+    out.why = out.why ? out.why + "; " + e.message : e.message;
+    if (!tableDone) out.table = out.standings.length ? "part" : "none";
+    warning = `forecast feed: head-to-head league ${lg.id}: ${e.message}`;
+  }
+  return { out, raw, warning };
+}
+
+async function buildMatchupFeed(X) {
+  const ENTRY_ID = Number(X.entryId), warnings = [];
+  const B = X.bootstrap || {}, E = X.entry || {}, L = E.leagues || {};
+  const cur = Number.isInteger(X.current_event) ? X.current_event : null;
+  const nxt = Number.isInteger(X.next_event) ? X.next_event : null;
+  const finished = new Set((Array.isArray(B.events) ? B.events : []).filter((e) => e && e.finished && Number.isInteger(e.id)).map((e) => e.id));
+  let requests = 0;
+  const get = async (url) => { requests++; return X.get(url); };
+  const sideOf = (r) => (matchInt(r.entry_1_entry) === ENTRY_ID ? 1 : matchInt(r.entry_2_entry) === ENTRY_ID ? 2 : 0);
+  const mapRow = (r, kind) => {
+    const s = sideOf(r), o = s === 1 ? 2 : 1, ev = matchInt(r.event), done = finished.has(ev);
+    const opp = matchInt(r[`entry_${o}_entry`]);
+    let result = null;
+    if (done) {
+      const w = matchInt(r.winner);
+      if (w !== null && (w === ENTRY_ID || (w === s && opp !== s))) result = "W";
+      else if (w !== null && (w === opp || w === o)) result = "L";
+      else if (Number(r[`entry_${s}_win`]) === 1) result = "W";
+      else if (Number(r[`entry_${s}_draw`]) === 1) result = "D";
+      else if (Number(r[`entry_${s}_loss`]) === 1) result = "L";
+      if (kind === "cup" && result === "D") result = null;   // a cup tie is settled by its tie-breaks, never drawn
+    }
+    const base = { event: ev, opp, team: opp === null ? null : matchText(r[`entry_${o}_name`]), bye: !!r.is_bye };
+    const tail = { done, mine: done ? matchInt(r[`entry_${s}_points`]) : null, theirs: done ? matchInt(r[`entry_${o}_points`]) : null, result };
+    return kind === "cup" ? Object.assign(base, { round: matchText(r.knockout_name) }, tail)
+      : Object.assign(base, { ko: !!r.is_knockout, koName: r.is_knockout ? matchText(r.knockout_name) : null }, tail);
+  };
+  const ownRows = (rows, kind) => {
+    const seen = new Set(), out = [];
+    for (const r of Array.isArray(rows) ? rows : []) {
+      if (!r || typeof r !== "object" || !sideOf(r) || !Number.isInteger(matchInt(r.event))) continue;
+      const key = r.id !== undefined && r.id !== null ? String(r.id) : `${r.league}:${r.event}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push(mapRow(r, kind));
+    }
+    return out.sort((a, b) => a.event - b.event);
+  };
+
+  const h2hLeagues = (Array.isArray(L.h2h) ? L.h2h : []).filter((l) => l && Number.isInteger(l.id));
+  // a league whose fixtures were not read whole carries a why and no rows, so the app names it as unread and never counts a
+  // record or a week's matches from rows it does not have (19 Dec 2026's first read: a failed read printed "0 won, 0 drawn, 0 lost")
+  const h2h = h2hLeagues.map((l) => {
+    const name = matchText(l.name) || String(l.id), raw = X.h2hRaw && typeof X.h2hRaw === "object" ? X.h2hRaw[l.id] : undefined;
+    if (!Array.isArray(raw)) { warnings.push(`head-to-head league ${l.id}: its fixtures were not read whole`); return { id: l.id, name, rows: [], why: "its fixtures could not be read in this refresh" }; }
+    return { id: l.id, name, rows: ownRows(raw, "h2h") };
+  });
+  const cupRaw = [].concat(Array.isArray(L.cup_matches) ? L.cup_matches : [], L.cup && Array.isArray(L.cup.matches) ? L.cup.matches : []);
+  const cupIds = [...new Set(cupRaw.map((r) => r && matchInt(r.league)).filter((x) => x !== null))].sort((a, b) => a - b);
+  const classicOf = (cid) => (Array.isArray(L.classic) ? L.classic : []).find((c) => c && matchInt(c.cup_league) === cid) || null;
+  const cups = cupIds.map((cid) => {
+    const c = classicOf(cid);
+    return { league: cid, classic: c ? matchInt(c.id) : null, name: c ? matchText(c.name) : null, rows: ownRows(cupRaw.filter((r) => r && matchInt(r.league) === cid), "cup") };
+  });
+  const gs = B.game_settings || {}, cs = L.cup && L.cup.status ? L.cup.status : {};
+  const cupStatus = { start: matchInt(gs.cup_start_event_id), stop: matchInt(gs.cup_stop_event_id), qualifying: matchText(gs.cup_qualifying_method),
+    type: matchText(gs.cup_type), qualification_event: matchInt(cs.qualification_event), qualification_state: matchText(cs.qualification_state),
+    qualification_rank: matchInt(cs.qualification_rank), qualification_numbers: matchInt(cs.qualification_numbers) };
+
+  // The opponents to read: every fixture of the window, head-to-head and cup, whose opponent the six leagues do not carry.
+  const from = nxt !== null ? nxt : cur, to = from === null ? null : Math.min(38, from + 3);
+  const rivals = X.rivals || {};
+  const inWindow = (r) => from !== null && r.event >= from && r.event <= to && r.opp !== null && r.opp !== ENTRY_ID && !rivals[String(r.opp)];
+  const oppIds = [...new Set(h2h.flatMap((l) => l.rows).concat(cups.flatMap((c) => c.rows)).filter(inWindow).map((r) => r.opp))].sort((a, b) => a - b);
+  const opponents = {};
+  if (cur !== null && oppIds.length) {
+    const shape = (P) => P.picks.map((p) => ({ element: p.element, is_captain: !!p.is_captain, multiplier: p.multiplier, position: p.position }));
+    const got = await pool(oppIds, async (oid) => {
+      let P;
+      try { P = await get(`${CLASSIC}/entry/${oid}/event/${cur}/picks/`); }
+      catch (e) { warnings.push(`opponent ${oid} GW${cur} picks: ${e.message}`); return null; }
+      if (!P || !Array.isArray(P.picks)) { warnings.push(`opponent ${oid} GW${cur} picks: no picks in the reply`); return null; }
+      const rec = { event: cur, active_chip: typeof P.active_chip === "string" ? P.active_chip : null, picks: shape(P) };
+      if (rec.active_chip === "freehit" && cur > 1) {
+        try { const Q = await get(`${CLASSIC}/entry/${oid}/event/${cur - 1}/picks/`); if (Q && Array.isArray(Q.picks)) { rec.prevEvent = cur - 1; rec.prevPicks = shape(Q); } }
+        catch (e) { warnings.push(`opponent ${oid} GW${cur - 1} picks (free hit): ${e.message}`); }
+      }
+      try {
+        const H = await get(`${CLASSIC}/entry/${oid}/history/`);
+        if (H && Array.isArray(H.current)) {
+          rec.gws = H.current.filter((c) => Number.isInteger(c.event)).map((c) => [c.event, Number(c.points) || 0, Number(c.event_transfers_cost) || 0]);
+          rec.chips = (Array.isArray(H.chips) ? H.chips : []).filter((c) => c && typeof c.name === "string" && Number.isInteger(c.event)).map((c) => ({ name: c.name, event: c.event }));
+        }
+      } catch (e) { warnings.push(`opponent ${oid} history: ${e.message}`); }
+      return [oid, rec];
+    });
+    for (const x of got) if (x) opponents[String(x[0])] = x[1];
+  }
+  return { at: X.at || null, event: cur, me: { entry: ENTRY_ID, team: matchText(E.name) }, h2h, cups, cupStatus, opponents,
+    window: { from, to }, requests, warnings };
+}
+
 async function main() {
   const fetched_at = new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
   const warnings = [];
@@ -390,12 +561,15 @@ async function main() {
   // kind is kept: team names (entry_name) and entry ids only, the overall table as [rank, total, event_total] triples.
   //  - events: the game's own chip counts and ranked entries per finished event (bootstrap, already fetched: no request)
   //  - cup: the FPL cup's schedule fields (bootstrap game_settings) and the entry's cup status (entry, already fetched)
-  //  - h2h: each Classic head-to-head league the entry is in (entry.leagues.h2h, already fetched): its table, every page
-  //    (leagues-h2h/{id}/standings/), and the entry's own fixtures (leagues-h2h-matches/league/{id}/?entry=…)
+  //  - h2h: each Classic head-to-head league the entry is in (entry.leagues.h2h, already fetched): its table, at most ten pages
+  //    (leagues-h2h/{id}/standings/), and the entry's own fixtures, at most three pages (leagues-h2h-matches/league/{id}/?entry=…)
   //  - overall: a handful of pages of the overall table (leagues-classic/314/standings/) at fixed shares of the ranked
   //    entries (OVERALL_SHARES) plus page 1, to place a total among the field
   // About 6 requests for the two head-to-head leagues held today and 17 for the overall table; all through pool()/getJSON().
   const OVERALL_SHARES = [0.0005, 0.002, 0.01, 0.03, 0.06, 0.1, 0.15, 0.22, 0.3, 0.38, 0.46, 0.55, 0.65, 0.75, 0.85, 0.93];
+  // E-259: each league's fixture rows as the feed gave them, kept in memory only for the matchup feed below (read once,
+  // mapped twice); they hold the managers' names beside the team names and are never written as they are
+  const h2hRaw = {};
   let forecastFeed = null;
   try {
     let requests = 0;
@@ -413,27 +587,11 @@ async function main() {
     };
     const h2hList = entry.leagues && Array.isArray(entry.leagues.h2h) ? entry.leagues.h2h.filter((l) => Number.isInteger(l.id)) : [];
     ff.h2h = await pool(h2hList, async (lg) => {
-      const out = { id: lg.id, name: lg.name || String(lg.id), start: Number(lg.start_event) || 1, ko: null, standings: [], mine: [] };
-      try {
-        let page = 1;
-        for (;;) {
-          const S = await getF(`${CLASSIC}/leagues-h2h/${lg.id}/standings/?page_standings=${page}`);
-          if (page === 1 && S.league) { out.ko = Number(S.league.ko_rounds) || null; out.start = Number(S.league.start_event) || out.start; }
-          out.standings = out.standings.concat((S.standings && S.standings.results || []).map((r) => ({ entry: r.entry === null || r.entry === undefined ? null : Number(r.entry),
-            entry_name: r.entry_name, rank: r.rank, total: r.total, points_for: r.points_for, matches_played: r.matches_played, matches_won: r.matches_won, matches_drawn: r.matches_drawn, matches_lost: r.matches_lost })));
-          if (!S.standings || !S.standings.has_next) break;
-          if (++page > 10) { out.why = "stopped at ten pages of its table"; break; }
-        }
-        let mp = 1;
-        for (;;) {
-          const M = await getF(`${CLASSIC}/leagues-h2h-matches/league/${lg.id}/?page=${mp}&entry=${ENTRY}`);
-          out.mine = out.mine.concat((M.results || []).filter((m) => Number.isInteger(m.event)).map((m) => {
-            const mineIs1 = Number(m.entry_1_entry) === ENTRY, opp = mineIs1 ? m.entry_2_entry : m.entry_1_entry;
-            return { event: m.event, opp: opp === null || opp === undefined ? null : Number(opp), bye: !!m.is_bye, ko: !!m.is_knockout }; }));
-          if (!M.has_next || ++mp > 3) break;
-        }
-      } catch (e) { out.why = e.message; warnings.push(`forecast feed: head-to-head league ${lg.id}: ${e.message}`); }
-      return out;
+      // E-259: each league through readH2hLeague (above), the code a suite runs; pool() reads up to six leagues at once (CONCURRENCY)
+      const r = await readH2hLeague(lg, getF, ENTRY, CLASSIC);
+      if (r.raw) h2hRaw[lg.id] = r.raw;
+      if (r.warning) warnings.push(r.warning);
+      return r.out;
     });
     try {
       const curRanked = fin.length ? Number(fin[fin.length - 1].ranked_count) || Number(bootstrap.total_players) : Number(bootstrap.total_players);
@@ -450,6 +608,14 @@ async function main() {
     ff.warnings.forEach((w) => warnings.push(`forecast feed: ${w}`));
     forecastFeed = ff;
   } catch (e) { forecastFeed = { at: fetched_at, why: e.message }; warnings.push(`forecast feed: ${e.message}`); }
+
+  // E-259: every cup and head-to-head match, and the fifteen of each coming opponent the six leagues do not already
+  // carry. Never fatal: a feed that cannot be built carries its own why and the app says it could not read the matches.
+  let matchupFeed = null;
+  try {
+    matchupFeed = await buildMatchupFeed({ entryId: ENTRY, entry, bootstrap, current_event, next_event, h2hRaw, rivals, get: getJSON, at: fetched_at });
+    matchupFeed.warnings.forEach((w) => warnings.push(`matchup feed: ${w}`));
+  } catch (e) { matchupFeed = { at: fetched_at, why: e.message }; warnings.push(`matchup feed: ${e.message}`); }
 
   // Draft: ids differ from classic for some players — carry code, and map team via team code
   const teamIdByCode = new Map(bootstrap.teams.map((t) => [t.code, t.id]));
@@ -550,7 +716,7 @@ async function main() {
     },
     picks,
     ft_available: deriveFt(history),
-    leagues, rivals, draft, survivor, forecastFeed,
+    leagues, rivals, draft, survivor, forecastFeed, matchupFeed,
   };
 
   // Belt and braces over the field-by-field mapping above: the whole payload goes through the
@@ -571,6 +737,7 @@ async function main() {
     `picks GW1-${pickGws.length}, ${leagues.length} leagues, ${Object.keys(rivals).length} rivals (${Object.values(rivals).filter((r) => Array.isArray(r.gws)).length} with their season), ${draft.elements.length} draft elements, ` +
     `draft league ${draft.league_id === null ? "none" : draft.league_id + " (" + draft.counts.entries + " teams, " + draft.counts.freeAgents + " free agents)"}, ` +
     `forecast feed ${forecastFeed && forecastFeed.requests != null ? forecastFeed.requests + " requests" : "not read"}, ` +
+    `matchup feed ${matchupFeed && !matchupFeed.why ? `${matchupFeed.h2h.reduce((s, l) => s + l.rows.length, 0)} head-to-head and ${matchupFeed.cups.reduce((s, c) => s + c.rows.length, 0)} cup rows, ${Object.keys(matchupFeed.opponents).length} opponents read (${matchupFeed.requests} requests)` : "not read" + (matchupFeed && matchupFeed.why ? ` (${matchupFeed.why})` : "")}, ` +
     `ft ${out.ft_available} | fetched_at ${fetched_at} | next_event ${next_event} | deadline ${nextEv ? nextEv.deadline_time : "n/a"} | ` +
     `${Buffer.byteLength(text)} bytes -> ${path.relative(process.cwd(), OUT)}${OFFLINE_DIR ? " (offline)" : ""}`
   );
@@ -578,5 +745,5 @@ async function main() {
 
 // E-246 (review of 16 Dec 2026): deriveFt is exported so data/validate_live.cjs runs the code this file runs, and the
 // fetch itself starts only when the file is called directly.
-module.exports = { deriveFt };
+module.exports = { deriveFt, buildMatchupFeed, readFixturePages, readH2hLeague };
 if (require.main === module) main().catch((e) => { console.error(`fetch_live failed: ${e.message}`); process.exit(1); });

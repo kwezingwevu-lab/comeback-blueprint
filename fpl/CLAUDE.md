@@ -26,6 +26,11 @@
 
 The manager finds it hard to know what to do each week. **The first screen tells him, in under 100 words, sourced.** Everything else serves that screen.
 
+> **19 Dec 2026 (ERRORS.md E-259), the manager's asks.** "Make sure that winning every weekly fpl cup and H2H game as well to maximise
+> points scoring", then "Include this as a permanent part of the app and GW by GW objectives". Every cup and head-to-head match in both
+> games is an objective of its week, beside the objective above; the objective line above is the manager's text and stays as written.
+> How the app holds it is N7.
+
 ## A2. The five laws (violating any one is a ledger entry)
 1. **Never hallucinate.** Every number carries a tier: T0 official FPL/PL/club · T1 Opta · T2 FFScout / FFHub / LiveFPL · T3 Understat / FBref · T4 named expert · T5 community. Unsourced → shown as "unverified" or not shown.
 2. **Never the same error twice.** `ERRORS.md` is read at session start and appended at every fix (Part H).
@@ -685,4 +690,37 @@ words "verify before trusting" for that reason.
 - **One proof (E-234).** Every solve the plan of record and its shown alternatives rest on asks for `solve.PROOF_GAP` (0.1%),
   passed at the call; classic()'s protected default is never edited for it. A chip's gain is printed with the game's
   substitutions counted where the engine can draw it (PRE.bbSubs), the expected-points gain beside it and labelled.
+
+## N7. Every match, every week (19 Dec 2026, the manager's asks, E-259)
+
+- **What the app shows.** Each coming gameweek's cup and head-to-head matches, in both games: the Command tab's first section (this
+  gameweek, each game under its own label), the Plan tab (Classic, week by week to the chip stop, as far as the opponents' fifteens were
+  read) and the Draft tab (Draft, week by week to the re-draft). Each match: the opponent, both sides' expected points and the chance of
+  coming out ahead. The Command tab states the week's objective for each game (win every one), the Plan and Draft tables are the matches
+  to win week by week, and below them come the fixtures after (opponents only) and each league's table and last results.
+  `pipeline/matchups.cjs` builds it (PRE.matchups), `pipeline/certainty.cjs` draws the chances, `pipeline/score_ledger.cjs` settles them.
+- **Whose side.** His is the plan's own eleven and armband for that week, hits taken off (Classic), or his roster's best eleven (Draft).
+  An opponent is held on the fifteen they last published (the week before, after a free hit) with no chip; the chips they still hold in
+  that week's set are named, because one lifts them. A rival's personal name is never read or kept: team names and entry ids only.
+- **The chances.** One certainty entry per match (`c-h2h-<league>-<gw>`, `c-cup-<league>-<gw>`, Draft `d-h2h-<gw>`), class "given" (the
+  opponent is given, not chosen). Each match prints its own calibrated chance; a match whose chance is missing or failed prints none and
+  says why in plain words (a dash in the Plan and Draft tables), and a drawn figure never stands in for a calibrated one (restated 19 Dec
+  2026, E-259: the first rule, all calibrated or all drawn, swapped a whole column to drawn figures when one match lacked an entry; the
+  drawn figure comes from the same entry, so it fills no gap). This is how N5's all-or-none reads for the matches: a dash is not a figure,
+  so the column never mixes drawn and calibrated figures. How sure sits behind a closed reveal: a line for each match the tab prints a
+  chance for, then the note of each game that has a line. A chance is never 0% or 100%. A cup tie or a knockout round has no draw: its level
+  score goes to the tie-break, and its limit and its ledger row say so.
+- **The plan's objective does not change.** It stays expected points (E-220, E-221): a match chance is shown, never a reason to re-solve
+  the plan. A choice that would raise a match chance at a cost in expected points (an armband or a bench order for one match) is not
+  offered yet; when it is, it is priced against the plan of record in points and in the match chance, and the plan is never replaced by it.
+- **Two games (N3).** Classic and Draft matches are never added, averaged, counted together or compared; each half says its game.
+- **When it cannot draw.** A build whose live data has no cup and head-to-head feed (any refresh before E-259), a feed that failed, or live
+  data for another gameweek than the plan says so in plain words and draws no chance; each half is worked out on its own, so one that fails
+  leaves the other standing, and the Draft half needs only the engine block. A league whose fixtures were not read whole is named with its
+  why, and none of its matches is listed or counted; a league table read in part, or not read, never gives the league's size. From the week
+  after the chip stop (GW20 while the chip stop is GW19) no Classic match is chanced: every one is listed under the fixtures after,
+  opponents only, and the Now and Plan tabs say no chance is drawn after the chip stop, where the plan stops (an open limit: the Classic
+  chances stop where the plan stops). The Draft half is the same past its horizon: from the last deadline before the re-draft until a
+  refresh after it, the next gameweek's match is named from the fixtures after with no chance, because the re-draft sets new rosters; once
+  no re-draft is left the horizon is GW38 and the page never says "before the re-draft". The Now tab shows the next gameweek and no other.
 

@@ -11,7 +11,10 @@
  *   from the PRECOMPUTED block (CONTRACT §2) as `PRE`. Every search can still be re-run in the page on `props.mc.E`.
  *
  * WHAT IT WRITES — { at, hash, claims, trades, transfers, classicSim, h2h, review, draftMoves, changes, december, season, draftAssault,
- *                    forecast, calibration, solio, certainty, bbSubs }
+ *                    forecast, calibration, solio, matchups, certainty, bbSubs }
+ *   matchups    pipeline/matchups.cjs (E-259): every cup and head-to-head match, week by week, each game on its own half, with
+ *               the id of the certainty entry that chances each Classic match; folded before the certainty build, which draws
+ *               them. Pure and on a fresh engine. The Classic half says why when data/live.json carries no matchup feed.
  *   solio       pipeline/solio.cjs fold (E-236): Solio Analytics' copy (data/solio.json), its record, and the one tie-break result
  *               (tieBreaks) every surface prints; pipeline/weekly.cjs makes the identical call, and this script refuses (exit 4)
  *               when data/weekly.js prints another armband or Draft eleven on the same hash.
@@ -138,7 +141,22 @@ function compute() {
     try { const CB = readJson("data/calibration.json"); calibration = CB && typeof CB === "object" && CB.hash === hash && Array.isArray(CB.rows) ? CB : null; }
     catch (e) { calibration = null; }
   }
-  const payload = { hash, claims, trades, transfers, classicSim, h2h, review, draftMoves, changes: CHANGES, december, season, draftAssault, forecast, calibration, solio, certainty: null, bbSubs: null };
+  /* E-259 (19 Dec 2026, the manager: "winning every weekly fpl cup and H2H game", "a permanent part of the app and GW by GW
+     objectives"): every match, week by week, folded before the certainty build so it can draw the Classic ones. Pure, on a
+     fresh engine; never throws: each half is worked out on its own, and a failure of the stage itself (the module did not load)
+     folds both halves ok false with a plain reason. The raw message goes to this log, never to the page (19 Dec 2026's second
+     read: it can name a file). */
+  let matchups = null;
+  const muLog = function (m) { console.warn("precompute: " + m); };
+  try {
+    let LIVE = null; try { LIVE = readJson("data/live.json"); } catch (e) { LIVE = null; }
+    matchups = require(path.join(ROOT, "pipeline", "matchups.cjs")).matchups(MCE.create(MC), MC, LIVE, muLog);
+  } catch (e) {
+    muLog("the matches could not be worked out: " + String(e && e.message || e).split("\n")[0].slice(0, 200));
+    const why = "the matches could not be worked out in this build";
+    matchups = { classic: { game: "classic", ok: false, why, record: [], weeks: [], later: [] }, draft: { game: "draft", ok: false, why, record: null, weeks: [], later: [] } };
+  }
+  const payload = { hash, claims, trades, transfers, classicSim, h2h, review, draftMoves, changes: CHANGES, december, season, draftAssault, forecast, calibration, solio, matchups, certainty: null, bbSubs: null };
   /* How sure each call is (pipeline/certainty.cjs): built last, from the block above and the plan, on fixed seeds. Its clock is
      held still and its time is the data's own, so the payload is the same bytes on every run (precompute writes only on change). */
   try {

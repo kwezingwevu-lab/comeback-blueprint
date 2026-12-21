@@ -25,6 +25,9 @@ fpl/
                            components.cjs buttons.cjs webkit.js mc_full.cjs mc_all.cjs
   qa/fixtures/draft/       verbatim public draft-league responses + MANIFEST.json (url, capture time)
   qa/fixtures/draft_fixture.cjs   replays them through data/draft_league.cjs; no suite calls the network
+  pipeline/matchups.cjs    PRE.matchups: every cup and head-to-head match, week by week, in both games (E-259, §16)
+  qa/matchups.cjs          its suite: the feed builder, the snapshot check, the matches, their chances, the ledger
+  qa/lib_matchups.cjs      plants a matchup feed for qa/matchups.cjs, components, certainty, mc_separation and smoke
   qa/shots/                390x844 screenshots; `webkit-<tab>.png` from qa/webkit.js, `full-<tab>.png` from the Chromium runs
   retests/RETEST_v87.md
 ```
@@ -75,8 +78,18 @@ All numeric strings from the API are converted to numbers. Prices stay in tenths
   "picks": { "<gw>": { "active_chip", "picks": [ {element,position,multiplier,is_captain,is_vice_captain} ] } },   // GW1..current
   "ft_available": 3,                                   // derived: 1 + banked unused (cap 5); GW1 excluded; hits subtract
   "leagues": [ { "id","name","size","rank","last_rank",
-                 "standings": [ {entry,player_name,entry_name,total,rank} ] } ],        // the six winnable leagues, ids in §4
+                 "standings": [ {entry,entry_name,total,rank} ] } ],        // the six winnable leagues, ids in §4; no manager's name (data/scrub.cjs)
   "survivor": { "id": 817455, "members": [ { "entry": 123, "gws": [[event, points, hitCost], ...] } ] },   // E-186, ids and scores only; absent until a refresh writes it
+  "matchupFeed": { "at", "event", "me": {entry, team}, "window": {from, to}, "requests", "warnings": [],   // E-259 (§16); absent before the
+                   "h2h":  [ {id, name, rows: [Row]} | {id, name, rows: [], why} ],                     // first refresh that reads it,
+                   "cups": [ {league, classic, name, rows: [Row]} ],                                    // { "at", "why" } when it failed
+                   "cupStatus": {start, stop, qualifying, type, qualification_event, qualification_state, qualification_rank, qualification_numbers},
+                   "opponents": { "<entryId>": {event, active_chip, picks, prevEvent?, prevPicks?, gws?, chips?} } },   // rivals' record shape,
+                   // only for opponents from next_event to three weeks on that "rivals" does not already carry. An h2h league whose
+                   // fixture pages were not read whole carries no rows and a non-empty why (§16), never part of its rows.
+                   // Row (head-to-head): {event, opp, team, bye, ko, koName, done, mine, theirs, result}; (cup): round in place of ko and koName.
+                   // opp is an entry id, or null for the league's average; result "W" | "D" | "L" | null, never "D" in a cup;
+                   // mine and theirs only when done. Team names kept whole to 80 characters, without U+FFFD; never a manager's name.
   "rivals": { "<entryId>": { "event": 3, "active_chip": null, "picks": [ {element,is_captain,multiplier,position} ],
                              "gws": [ [event, points, event_transfers_cost] ], "chips": [ {name, event} ] } },   // every rival in those leagues;
                              // gws and chips (15 Oct 2026) come from entry/{id}/history/ and are absent when that call failed
@@ -89,7 +102,7 @@ All numeric strings from the API are converted to numbers. Prices stay in tenths
              // The league half. Every field below is ALWAYS present; all of them are empty
              // while league_id is null, so the app takes one code path either way.
              "league":   { id, name, scoring, size, draft_status, trades, transaction_mode } | null,
-             "entries":  [ {leagueEntryId, entryId, name, manager, shortName, waiverPick} ],
+             "entries":  [ {leagueEntryId, entryId, name, waiverPick} ],   // no manager's name or initials (data/draft_league.cjs)
              "ownership":[ {code, owner, status, owned} ],        // KEYED BY CODE; owner is a
                                                                   // leagueEntryId or null; status
                                                                   // is the league element-status
@@ -100,7 +113,7 @@ All numeric strings from the API are converted to numbers. Prices stay in tenths
              "standings":[ {leagueEntry, rank, lastRank, played, won, drawn, lost,
                             pointsFor, pointsAgainst, total} ],
              "picks":    { "<leagueEntryId>": {event, codes[], xi[], bench[]} },   // one event
-             "me":       { leagueEntryId, entryId, via } | null,  // via: "entry id" | "manager name"
+             "me":       { leagueEntryId, entryId, via } | null,  // via: "entry id", the only match made (no name is stored)
              "unjoined": 0,          // element-status rows whose draft element id is not in the
                                      // draft bootstrap (the game can add a player between pulls)
              "unmappedOwners": 0,    // owners the league does not list
@@ -377,3 +390,112 @@ The solve stage (27 Sep 2026) fixes two more facts of this file. First, `data/so
 - In that state the wildcard call's How-sure lines print inside the `pl-horizons` reveal (E-253): a block `plan-wc-sure` whose heading `plan-wc-sure-head` is the first printed entry's own two options, "<a> against <b>:" with `a` capitalised (the pipeline names `a` "Wildcard 1 now" only when the solver's wildcard week is the next gameweek; otherwise "Wildcard 1 GW<n>" or "no Wildcard 1 before GW<n>"), with `plan-wc-sure-window` (entry `c-wc-now`, lead "To GW<the plan's last week>:") and `plan-wc-sure-season` (entry `c-wc-now-season`, lead "To GW<seasonView.to>:"), each only when its entry is valid for this plan and its horizon is a whole gameweek from 1 to 38. No wildcard week is typed in the app. The `pl-hz-sure` note beneath lists the limits of whichever of `c-bb-now`, `c-wc-now`, `c-wc-now-season` are printed, the wildcard entries each under "<a>, to GW<its last week>"; its reveal is labelled "How sure is this call?" for one and "How sure are these calls?" for more. Where `plan-wcnow` is drawn it carries the call (`c-wc-nowfh`) and `plan-wc-sure` is not drawn. First paint is the same with and without the certainty block.
 - `qa/smoke_wk.cjs` holds `E.wildcardTiming(ctx).horizons` by each row's own weeks (its label's count for `ctx.nextEvent`), never by the order the rows are listed in (E-252): from GW16 the GW19 window is the shortest of the three. Each of the three labels is listed once, every `weeks` is a whole number and every `sumDeficit` a finite number, and the rule is run with the next gameweek moved to each of GW1 to GW38.
 - A plan file with no `horizons` (or one the page cannot score by gameweek, month and season) draws no `pl-horizons` fold, and with no `timing.nowFh` either the Plan tab then has no place for the wildcard call's How-sure lines. `qa/smoke.cjs` is red where the Plan tab's runway is not drawn, or the fold is due, the block carries a valid `c-wc-now` entry and the fold is not drawn; inside the fold it counts one line for each valid entry (it does not apply the whole-gameweek test the page applies, and its Draft half does not require the assault section: E-254 OPEN). The fold is also not drawn where the plan is the best found on all three horizons with nothing to chase and no usable season block; a valid wildcard call then has no place for its lines (E-254 OPEN).
+
+## 16. The cup and head-to-head matches (added 19 Dec 2026, E-259)
+
+- **Feed.** `data/fetch_live.cjs` `buildMatchupFeed(X)` (exported; pure apart from `X.get`) writes `LIVE.matchupFeed` (§3) from requests
+  the forecast feed already makes plus, for each opponent in the window that `LIVE.rivals` lacks, their picks for the current gameweek (and the
+  gameweek before, after a free hit) and their history. Never fatal: a failure writes `{at, why}`. `data/validate_live.cjs` checks the shape
+  and that no row carries a manager's name; `data/scrub.cjs` drops `player_name`, `player_first_name` and `player_last_name`, and every key
+  that ends in one of them after a character other than a letter or a digit (an underscore, as in a fixture row's `entry_1_player_name`, a
+  hyphen or a dot).
+  Each head-to-head league's fixture pages are read by `readFixturePages(getPage, maxPages, onPage) -> {rows, whole}` (exported): `whole` is
+  false when a page still says there is a next one after `maxPages`. A league not read whole is kept as `{id, name, rows: [], why}` with the
+  warning `head-to-head league <id>: its fixtures were not read whole`: named, never dropped, and never counted from part of its rows.
+  The forecast feed's head-to-head entries (`LIVE.forecastFeed.h2h[]`, each league's table, at most ten pages of it, and his own fixtures, at most
+  three pages) are read one league per call by `readH2hLeague(lg, getF, entry, base) -> {out, raw, warning}` (exported; the refresh calls it for
+  each league through its pool, up to six at once; `raw` is the league's fixture rows for the matchup feed when every fixture page was read,
+  otherwise null). Each carries `table`, how much of the table was read: `"whole"` when it was read to its last page (a table with no row
+  included), `"part"` when rows were read and the reading then stopped (at ten pages, or at a later page that failed; the entry's `why` says
+  which), and `"none"` when it stopped before any row was read (a page failed before any held a row, or ten pages held none). It is set when the
+  table's own reading ends, so a fixture page that fails afterwards leaves it, and that page's error is added to the table's own why (after a
+  semicolon), never put in its place. Each row keeps the nine fields the validator lists, `entry` null for the league average's row; each of his
+  fixtures keeps `{event, opp, bye, ko}`, `opp` null against the league average or for a bye. `data/validate_live.cjs` holds the tag to those
+  three values, with no rows under `"none"`, and rows and a why under `"part"`; it holds every `entry` and `opp` to a positive id or null and
+  never his own entry as his opponent, every `event` to GW1 to GW38, and `bye` and `ko` to true or false. A feed written before the tag carries
+  none.
+- **Block.** `pipeline/matchups.cjs` exports `matchups(M, MC, LIVE, log?) -> {classic, draft}`, `chipsLeft(R, g, upTo)`, `RECENT` (5) and `CHIPS`.
+  Pure: no draws, no clock, no file read. Each half is worked out on its own: a half that throws is folded `ok` false with a plain why ("the
+  cup and head-to-head matches could not be worked out in this build", or "the head-to-head matches ..." for Draft) and the other half
+  stands; the message goes to `log` when one is passed, never to the block. `pipeline/precompute.cjs` folds it as `PRE.matchups` before the
+  certainty stage, passing its own log; a failure of the stage itself folds both halves with a plain why.
+  - `classic`: `{game: "classic", ok, why, next, horizon, liveAt, picksEvent, team, window: {from, to}, record: [Rec], weeks: [{gw, matches:
+    [Match]}], later: [{gw, matches: [{kind, league, opp}]}], unread: [{kind, league, why}]}`. Weeks run from `next` to `min(horizon, window.to)`;
+    later weeks carry opponents only; `unread` names each league whose fixtures were not read whole, with the feed's why, and none of that
+    league's rows is used even where a feed carried some. `horizon` is the chip stop (`E.CFG.classicEnd`), so from the week after it no Classic
+    match is chanced and every match is a later one (an open limit, E-259). `Match` = `{kind "h2h"|"cup", league: {id, name, classic?}, opp:
+    {entry, team} | {bye: true} | {average: true}, round?, entry, held, chipsLeft, why}`, `held` = `{event, reverted, fifteen: [15 ids], unknown}`
+    (the last published fifteen, or the week before after a free hit), `chipsLeft` the chips still held in that week's set, and `entry` the
+    certainty id `c-h2h-<league>-<gw>` or `c-cup-<league>-<gw>`, or null with a `why`. `Rec` = `{kind: "h2h", league, rank, of, table, pts, w, d,
+    l, pf, fromTable, unread, results}` or `{kind: "cup", league, status "in"|"through"|"won"|"out"|null, results}`, `results` the last `RECENT`
+    finished `{gw, opp, mine, theirs, result}`. `table` is the forecast feed's own tag (the Feed above): `"whole"`, `"part"` or `"none"`; a feed
+    written before the tag reads `"none"` from no rows, `"part"` from rows with any why (there a fixture page's error could stand in for the
+    table's own, so a table read whole whose fixtures then failed reads `"part"` and only loses its size) and `"whole"` otherwise, and a league
+    the forecast feed lacks reads `"none"`. No row of a table that reads `"none"` is used. `of`, the league's size, is counted only from a table
+    read whole, and `rank` only from his own row. W-D-L come from the table's own row; without one they are counted from the fixtures only when
+    the league was read whole, and are null when it was not (`unread` true). A cup's last tie won is `won` when it was the final (the round the
+    feed names "Final", or the FPL Cup's own last week, `cupStatus.stop`), `through` otherwise.
+  - `draft`: `{game: "draft", ok, why, next, horizon, redraft, team, record: {rank, of, table, pts, w, d, l, pf, results}, weeks: [{gw, opp, entry: "d-h2h-<gw>"}],
+    later: [{gw, opp}]}`, from `MC.draft`; weeks to the re-draft (`horizon`). `redraft` is the re-draft's first gameweek
+    (`MC.draft.league.redraft.fromGw`), or null once none is left (the bake writes `league.redraft` null after the last draft, and `horizon` is
+    then GW38): the page says "before the re-draft" only while it is a number.
+  - `ok` false carries `why`, printed as "Not drawn in this build: <why>." and never a file name: no live data, no feed, a feed that failed, no
+    next gameweek in the live data, live data for another gameweek than the block, a feed in the wrong shape; for Draft, no Draft league;
+    either half, a half that could not be worked out.
+- **Chances.** `pipeline/certainty.cjs` draws one entry per Classic match with `entry` set (`game: "classic"`, kind `h2h` or `cup`, `a` the
+  manager's team, `b` the opponent's, `shrink: "given"` (an opponent is given, not searched), `basis: {match, sides, swing, draws}`, and `basis.alt`,
+  the chance on the outside slope for whole elevens, as the Draft head-to-head carries it; its limit prints that chance and its range rounded and
+  held to 1..99, never 0% or 100%) beside the Draft `d-h2h-<gw>` entries, which gain
+  `basis.sides` and `basis.swing` (`matchBasis`: each side's expected points as fielded, and up to five players the margin turns on most, by
+  their weight in one side's total less the other's times their expected points). A swing item is `{id, w, a, b, ep}`: `a` and `b` each side's
+  own weight (0 out of the eleven, 1 in it, 2 captain, 3 triple captain) and `w = a − b`, so a player both sides field is named as both.
+  `basis.match` = `{league, opp, held, reverted, knockout}`: `knockout` is true for a cup tie and for a knockout round of a head-to-head league
+  (a level score goes to the league's tie-break: the limit says so; a league match says a draw counts half). Every `p` is unchanged by this.
+  Every match entry drawn, Classic and Draft, also carries `basis.draws`: the share of its draws that ended level, to six decimals, which its
+  limit prints through `shareOf` ("fewer than 0.1% of" and "more than 99.9% of" at the ends), so the share a limit prints is the entry's own; a
+  failed entry carries none.
+  With no Draft head-to-head left, `d-h2h-<next>` fails with the why "no head-to-head left before the re-draft (GW<horizon>)" while one is to come
+  and "no head-to-head left this season" once none is; that entry has no match beside it, so it draws nothing on the page.
+  Each match prints its own entry's calibrated chance; a match whose entry is missing or failed prints none and says why in plain words (on the
+  Now tab in the chance's place, in the Plan and Draft tables as a dash with the why beneath the table), and a drawn figure is never printed in
+  place of a calibrated one (N5 and E-229 as restated on 19 Dec 2026): the column is calibrated chances and dashes, whatever one match lacks. The
+  note's wins expected sum only the matches printed with a chance. Each tab's How-sure reveal prints a line only for a match it prints a chance
+  for (a match whose entry is missing or failed has its why, and no line), a game's head and note only when that game has a line, and no reveal at
+  all when the tab has no line: the Now tab's, one line per such match of the week, then each game's head and note; the Plan tab's, one line per
+  such Classic match in the table's order, then the Classic note; the Draft tab's, one line per such Draft head-to-head in the table's order, then
+  the Draft note (N5).
+- **Ledger.** `pipeline/score_ledger.cjs` logs one row per match entry: Classic `{type: "classic-match", kind, league, gw, opp, ties}` with
+  `ties` null for a cup or knockout round ("after hits; a level score goes to the tie-break, never a draw") and `"half"` for a league match
+  ("after hits; a level score counts half"); Draft `{type: "h2h", ..., ties: "half"}`. A "D" settles 0.5 only where `ties` is `"half"`. Series
+  are keyed on the game first (N3): Classic and Draft rows of one kind are never pooled.
+- **App.** `matchupsView(mc)` (src/ui.jsx) returns `{classic, draft}` with each half's rows or its `why`, its `next` and `horizon`, and `unread`,
+  one line per league not read whole ("<league>: <why>."), printed after "Not read in this build: " in `plan-matches-unread` and
+  `cmd-matches-classic-unread`. A block without `PRE.matchups`, or whose `PRE.hash` is not `PLAN.hash`, draws no chance and says why. Each match
+  carries `want`, the entry id it needs; one without a chance gets its reason: "no chance was drawn for this plan in this build" (no certainty
+  block for this plan), "its chance could not be drawn: <the entry's own why>", or "its chance could not be drawn in this build" when that why
+  names a file or a path. A half's why, and an unread league's, is printed without any bracketed part that names a file, a path or an address, and
+  gives way to the plain default ("no Classic matches were worked out for it", "no Draft matches were worked out for it", "its fixtures could not
+  be read") when it still names one. The legend says the opponent's side is the fifteen they last published (the one before it, after a free hit).
+  A swing player reads "yours" or "theirs" with the armband, or "your captain, in their eleven too", "their captain, in your eleven too", "your
+  triple captain, their captain" and so on when both field him; without `a` and `b`, "counts for you" or "counts for them". A place reads "<n>th
+  of <size>" from a table read whole, "<n>th" from his row in a table read in part, and otherwise "not in the table read", "not in the part of its
+  table read" or "its table was not read". The Now tab's block is each half's `next` gameweek and no other; past the chip stop its Classic heading
+  names that gameweek's matches and says "No chance is drawn after the chip stop (GW<stop>), where the plan stops", and the Plan tab says the
+  same; past the Draft horizon its Draft line names the next gameweek's match from the fixtures after (`lateD`) and says "No chance is drawn until
+  the re-draft sets the new rosters" while a re-draft is to come (`redraft` a number), or, with no re-draft to come, "No chance is drawn past the
+  Draft horizon (GW<horizon>)" (a state the engine does not write today: with no re-draft to come the horizon is GW38, so no match lies past it;
+  MU-C15 renders it all the same); with no Draft match in the next gameweek it reads "No Draft match in the next gameweek before the re-draft."
+  or, with no re-draft to come, "No Draft match in the next gameweek.". The Draft tab's lede adds ", the last before the re-draft" only when its
+  last week is the gameweek before `redraft`, and with no week left the tab reads "No head-to-head left before the re-draft." or "No head-to-head
+  left this season."; every printed chance, and the outside-slope figures in a limit, is held to 1..99, and a limit's share of level scores reads
+  "fewer than 0.1%" or "more than 99.9%" at the ends, never 0% or 100%. The swing reveal reads "What each match turns on" when a match has a
+  player line and "How each opponent is held" when none does. A cup record reads "won the cup", "through ...; the next round is not drawn yet.",
+  "out ..." or "in, with a tie to play.". Sections: `cmd-matches` (Command, first, closed), `plan-matches` (Classic only, Plan), `df-matches`
+  (Draft only, Draft). Each half is drawn on its own tab or under its own game label; Classic and Draft are never added, averaged or compared
+  (N3). Held by qa/matchups.cjs (MU1 to MU5, on a feed planted at the snapshot's own next gameweek by qa/lib_matchups.cjs, with `expected()`
+  giving the entries it implies, and `readH2hLeague` run on stubbed pages, in the API's own shapes, in twelve states), qa/components.cjs (MU-C0 to
+  MU-C17; MU-C15 lays out the Draft half before, at and past its horizon and after the last re-draft, MU-C16 the Draft tab's How-sure lines in the
+  table's order before its note, MU-C17 a failed match on each tab (its why, a dash in the Plan and Draft tables, no line), a game with no
+  line in the week with no head or note on the Now tab, and a tab with no line with no reveal, in three states that hold in any week),
+  qa/certainty.cjs, qa/mc_separation.cjs and qa/smoke.cjs (MATCH-1 to MATCH-4; MATCH-4 lays out the page past the chip stop in any week).
+

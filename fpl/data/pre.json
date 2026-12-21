@@ -1,5 +1,5 @@
 {
- "at": "2026-12-18T12:13:20.770Z",
+ "at": "2026-12-19T17:25:21.332Z",
  "hash": "b9023159931a492a",
  "claims": {
   "game": "draft",
@@ -4864,7 +4864,7 @@
    "resolved": 133,
    "brier": null,
    "coverage80": null,
-   "note": "951 forecasts logged since 2026-11-30 in 91 series; 133 settled, 28 scored (one per event in each series and horizon), 5 void (a claim not lodged as published), 105 not scored as a repeat or a roster not fielded; 813 waiting, the first at GW16. No series rests on 8 resolved gameweeks yet, so every one is too few to say. Classic and Draft are never pooled.",
+   "note": "951 forecasts logged since 2026-11-30 in 99 series; 133 settled, 28 scored (one per event in each series and horizon), 5 void (a claim not lodged as published), 105 not scored as a repeat or a roster not fielded; 813 waiting, the first at GW16. No series rests on 8 resolved gameweeks yet, so every one is too few to say. Classic and Draft are never pooled.",
    "series": [
     {
      "series": "certainty:armband",
@@ -5261,7 +5261,7 @@
      "series": "forecast:league-place",
      "game": "classic",
      "horizon": 3,
-     "logged": 14,
+     "logged": 12,
      "voided": 0,
      "scored": 0,
      "weeks": 0,
@@ -5278,7 +5278,24 @@
      "series": "forecast:league-place",
      "game": "classic",
      "horizon": 4,
-     "logged": 21,
+     "logged": 18,
+     "voided": 0,
+     "scored": 0,
+     "weeks": 0,
+     "brier": null,
+     "se": null,
+     "reference": null,
+     "refBrier": null,
+     "brierRaw": null,
+     "nRaw": 0,
+     "coverage80": null,
+     "say": "nothing settled yet"
+    },
+    {
+     "series": "forecast:league-place",
+     "game": "classic",
+     "horizon": 5,
+     "logged": 12,
      "voided": 0,
      "scored": 0,
      "weeks": 0,
@@ -5295,23 +5312,6 @@
      "series": "forecast:league-place",
      "game": "classic",
      "horizon": 6,
-     "logged": 17,
-     "voided": 0,
-     "scored": 0,
-     "weeks": 0,
-     "brier": null,
-     "se": null,
-     "reference": null,
-     "refBrier": null,
-     "brierRaw": null,
-     "nRaw": 0,
-     "coverage80": null,
-     "say": "nothing settled yet"
-    },
-    {
-     "series": "forecast:league-place",
-     "game": "classic",
-     "horizon": 22,
      "logged": 14,
      "voided": 0,
      "scored": 0,
@@ -5328,8 +5328,42 @@
     {
      "series": "forecast:league-place",
      "game": "classic",
+     "horizon": 22,
+     "logged": 12,
+     "voided": 0,
+     "scored": 0,
+     "weeks": 0,
+     "brier": null,
+     "se": null,
+     "reference": null,
+     "refBrier": null,
+     "brierRaw": null,
+     "nRaw": 0,
+     "coverage80": null,
+     "say": "nothing settled yet"
+    },
+    {
+     "series": "forecast:league-place",
+     "game": "classic",
      "horizon": 23,
-     "logged": 21,
+     "logged": 18,
+     "voided": 0,
+     "scored": 0,
+     "weeks": 0,
+     "brier": null,
+     "se": null,
+     "reference": null,
+     "refBrier": null,
+     "brierRaw": null,
+     "nRaw": 0,
+     "coverage80": null,
+     "say": "nothing settled yet"
+    },
+    {
+     "series": "forecast:league-place",
+     "game": "classic",
+     "horizon": 24,
+     "logged": 12,
      "voided": 0,
      "scored": 0,
      "weeks": 0,
@@ -5346,7 +5380,7 @@
      "series": "forecast:league-place",
      "game": "classic",
      "horizon": 25,
-     "logged": 17,
+     "logged": 14,
      "voided": 0,
      "scored": 0,
      "weeks": 0,
@@ -5974,8 +6008,93 @@
     {
      "series": "forecast:league-place",
      "game": "draft",
+     "horizon": 3,
+     "logged": 2,
+     "voided": 0,
+     "scored": 0,
+     "weeks": 0,
+     "brier": null,
+     "se": null,
+     "reference": null,
+     "refBrier": null,
+     "brierRaw": null,
+     "nRaw": 0,
+     "coverage80": null,
+     "say": "nothing settled yet"
+    },
+    {
+     "series": "forecast:league-place",
+     "game": "draft",
+     "horizon": 4,
+     "logged": 3,
+     "voided": 0,
+     "scored": 0,
+     "weeks": 0,
+     "brier": null,
+     "se": null,
+     "reference": null,
+     "refBrier": null,
+     "brierRaw": null,
+     "nRaw": 0,
+     "coverage80": null,
+     "say": "nothing settled yet"
+    },
+    {
+     "series": "forecast:league-place",
+     "game": "draft",
      "horizon": 5,
-     "logged": 16,
+     "logged": 4,
+     "voided": 0,
+     "scored": 0,
+     "weeks": 0,
+     "brier": null,
+     "se": null,
+     "reference": null,
+     "refBrier": null,
+     "brierRaw": null,
+     "nRaw": 0,
+     "coverage80": null,
+     "say": "nothing settled yet"
+    },
+    {
+     "series": "forecast:league-place",
+     "game": "draft",
+     "horizon": 6,
+     "logged": 3,
+     "voided": 0,
+     "scored": 0,
+     "weeks": 0,
+     "brier": null,
+     "se": null,
+     "reference": null,
+     "refBrier": null,
+     "brierRaw": null,
+     "nRaw": 0,
+     "coverage80": null,
+     "say": "nothing settled yet"
+    },
+    {
+     "series": "forecast:league-place",
+     "game": "draft",
+     "horizon": 22,
+     "logged": 2,
+     "voided": 0,
+     "scored": 0,
+     "weeks": 0,
+     "brier": null,
+     "se": null,
+     "reference": null,
+     "refBrier": null,
+     "brierRaw": null,
+     "nRaw": 0,
+     "coverage80": null,
+     "say": "nothing settled yet"
+    },
+    {
+     "series": "forecast:league-place",
+     "game": "draft",
+     "horizon": 23,
+     "logged": 3,
      "voided": 0,
      "scored": 0,
      "weeks": 0,
@@ -5992,7 +6111,24 @@
      "series": "forecast:league-place",
      "game": "draft",
      "horizon": 24,
-     "logged": 16,
+     "logged": 4,
+     "voided": 0,
+     "scored": 0,
+     "weeks": 0,
+     "brier": null,
+     "se": null,
+     "reference": null,
+     "refBrier": null,
+     "brierRaw": null,
+     "nRaw": 0,
+     "coverage80": null,
+     "say": "nothing settled yet"
+    },
+    {
+     "series": "forecast:league-place",
+     "game": "draft",
+     "horizon": 25,
+     "logged": 3,
      "voided": 0,
      "scored": 0,
      "weeks": 0,
@@ -7147,6 +7283,180 @@
    }
   }
  },
+ "matchups": {
+  "classic": {
+   "game": "classic",
+   "ok": false,
+   "why": "this build's live data has no cup or head-to-head feed; the next refresh reads one",
+   "next": 16,
+   "horizon": 19,
+   "liveAt": "2026-12-18T12:08:02Z",
+   "picksEvent": null,
+   "team": null,
+   "window": null,
+   "record": [],
+   "weeks": [],
+   "later": [],
+   "unread": []
+  },
+  "draft": {
+   "game": "draft",
+   "ok": true,
+   "why": null,
+   "next": 16,
+   "horizon": 20,
+   "redraft": 21,
+   "team": "Yoh-Nited",
+   "record": {
+    "rank": 5,
+    "of": 8,
+    "table": "whole",
+    "pts": 19,
+    "w": 6,
+    "d": 1,
+    "l": 8,
+    "pf": 685,
+    "results": [
+     {
+      "gw": 11,
+      "opp": "Unique Stars",
+      "mine": 73,
+      "theirs": 34,
+      "result": "W"
+     },
+     {
+      "gw": 12,
+      "opp": "Saka Potatoes",
+      "mine": 35,
+      "theirs": 57,
+      "result": "L"
+     },
+     {
+      "gw": 13,
+      "opp": "Isak at this game",
+      "mine": 48,
+      "theirs": 27,
+      "result": "W"
+     },
+     {
+      "gw": 14,
+      "opp": "Muggles & Wizards",
+      "mine": 59,
+      "theirs": 34,
+      "result": "W"
+     },
+     {
+      "gw": 15,
+      "opp": "Thabz Appeal",
+      "mine": 65,
+      "theirs": 33,
+      "result": "W"
+     }
+    ]
+   },
+   "weeks": [
+    {
+     "gw": 16,
+     "opp": "Penderentials FC",
+     "entry": "d-h2h-16"
+    },
+    {
+     "gw": 17,
+     "opp": "Sizobona Phambili FC",
+     "entry": "d-h2h-17"
+    },
+    {
+     "gw": 18,
+     "opp": "Unique Stars",
+     "entry": "d-h2h-18"
+    },
+    {
+     "gw": 19,
+     "opp": "Saka Potatoes",
+     "entry": "d-h2h-19"
+    },
+    {
+     "gw": 20,
+     "opp": "Isak at this game",
+     "entry": "d-h2h-20"
+    }
+   ],
+   "later": [
+    {
+     "gw": 21,
+     "opp": "Muggles & Wizards"
+    },
+    {
+     "gw": 22,
+     "opp": "Thabz Appeal"
+    },
+    {
+     "gw": 23,
+     "opp": "Penderentials FC"
+    },
+    {
+     "gw": 24,
+     "opp": "Sizobona Phambili FC"
+    },
+    {
+     "gw": 25,
+     "opp": "Unique Stars"
+    },
+    {
+     "gw": 26,
+     "opp": "Saka Potatoes"
+    },
+    {
+     "gw": 27,
+     "opp": "Isak at this game"
+    },
+    {
+     "gw": 28,
+     "opp": "Muggles & Wizards"
+    },
+    {
+     "gw": 29,
+     "opp": "Thabz Appeal"
+    },
+    {
+     "gw": 30,
+     "opp": "Penderentials FC"
+    },
+    {
+     "gw": 31,
+     "opp": "Sizobona Phambili FC"
+    },
+    {
+     "gw": 32,
+     "opp": "Unique Stars"
+    },
+    {
+     "gw": 33,
+     "opp": "Saka Potatoes"
+    },
+    {
+     "gw": 34,
+     "opp": "Isak at this game"
+    },
+    {
+     "gw": 35,
+     "opp": "Muggles & Wizards"
+    },
+    {
+     "gw": 36,
+     "opp": "Thabz Appeal"
+    },
+    {
+     "gw": 37,
+     "opp": "Penderentials FC"
+    },
+    {
+     "gw": 38,
+     "opp": "Sizobona Phambili FC"
+    }
+   ]
+  }
+ },
  "certainty": {
   "at": "2026-12-18T12:08:05.469Z",
   "hash": "b9023159931a492a",
@@ -7965,7 +8275,7 @@
       "The bench and the vice enter through the simulated substitutions. Their part of the margin (-1.183 points, the draws with each bench in place against the same draws with none) is shrunk like the rated edge; that step is the model's own and untested on the record, which holds no benches. They add nothing to the model-error spread.",
       "The plan is assumed followed. Injuries, rotation, doubles and blanks beyond today's flags are not seen.",
       "Both elevens are the best eleven of each roster as it stands today; the real picks publish at the deadline, and rosters change before later weeks.",
-      "A drawn match counts as half a win (drawn on 2.8% of draws).",
+      "A drawn match counts as half a win (it happens in 2.8% of the simulations).",
       "3 of the 22 starters are outside the top 14/44/44/22 by rating (keepers, defenders, midfielders, forwards) each week, the pool the given class was fitted on; on every player rated 2.5+ the same fit credits the edge at 0.801.",
       "The 54.5% win chance shown elsewhere for this match is the bare simulation (a draw not a win), before the model error and the edge shrink; this is the calibrated figure.",
       "Two given sides (nobody searched one against the other): each point of rated edge is credited at 0.775 (SE 0.146), the given class's fit; the searched class's is 0.741, and the record cannot tell the two apart.",
@@ -7987,6 +8297,52 @@
       "draw": 0.0284,
       "note": "the bare simulated win chance, a draw not a win; this entry adds the model error and the edge shrink, a draw counting half"
      },
+     "sides": {
+      "a": {
+       "ep": 48.4
+      },
+      "b": {
+       "ep": 45.3
+      }
+     },
+     "swing": [
+      {
+       "id": 124,
+       "w": -1,
+       "a": 0,
+       "b": 1,
+       "ep": 6.284
+      },
+      {
+       "id": 60,
+       "w": 1,
+       "a": 1,
+       "b": 0,
+       "ep": 6.052
+      },
+      {
+       "id": 566,
+       "w": 1,
+       "a": 1,
+       "b": 0,
+       "ep": 6.023
+      },
+      {
+       "id": 334,
+       "w": -1,
+       "a": 0,
+       "b": 1,
+       "ep": 5.545
+      },
+      {
+       "id": 79,
+       "w": -1,
+       "a": 0,
+       "b": 1,
+       "ep": 5.458
+      }
+     ],
+     "draws": 0.028,
      "alt": {
       "beta0": 0.89,
       "ci95": [
@@ -8040,7 +8396,7 @@
       "The bench and the vice enter through the simulated substitutions. Their part of the margin (-0.837 points, the draws with each bench in place against the same draws with none) is shrunk like the rated edge; that step is the model's own and untested on the record, which holds no benches. They add nothing to the model-error spread.",
       "The plan is assumed followed. Injuries, rotation, doubles and blanks beyond today's flags are not seen.",
       "Both elevens are the best eleven of each roster as it stands today; the real picks publish at the deadline, and rosters change before later weeks.",
-      "A drawn match counts as half a win (drawn on 2.7% of draws).",
+      "A drawn match counts as half a win (it happens in 2.7% of the simulations).",
       "Two given sides (nobody searched one against the other): each point of rated edge is credited at 0.719 (SE 0.135) 1 week out, the given class's fit; the searched class's is 0.686, and the record cannot tell the two apart.",
       "An outside walk-forward on whole elevens credits each point of edge at 0.89 (0.58–1.18) one week ahead; with it this chance is about 55% (53–57%). This record's 13 weeks cannot separate that from the figure used here."
      ],
@@ -8054,6 +8410,52 @@
       "betaFloor": 0.442
      },
      "benchEffect": -0.837,
+     "sides": {
+      "a": {
+       "ep": 44.7
+      },
+      "b": {
+       "ep": 41.7
+      }
+     },
+     "swing": [
+      {
+       "id": 4,
+       "w": -1,
+       "a": 0,
+       "b": 1,
+       "ep": 5.649
+      },
+      {
+       "id": 60,
+       "w": 1,
+       "a": 1,
+       "b": 0,
+       "ep": 4.81
+      },
+      {
+       "id": 230,
+       "w": 1,
+       "a": 1,
+       "b": 0,
+       "ep": 4.776
+      },
+      {
+       "id": 566,
+       "w": 1,
+       "a": 1,
+       "b": 0,
+       "ep": 4.71
+      },
+      {
+       "id": 236,
+       "w": -1,
+       "a": 0,
+       "b": 1,
+       "ep": 4.477
+      }
+     ],
+     "draws": 0.0268,
      "alt": {
       "beta0": 0.89,
       "ci95": [
@@ -8107,7 +8509,7 @@
       "The bench and the vice enter through the simulated substitutions. Their part of the margin (-1.014 points, the draws with each bench in place against the same draws with none) is shrunk like the rated edge; that step is the model's own and untested on the record, which holds no benches. They add nothing to the model-error spread.",
       "The plan is assumed followed. Injuries, rotation, doubles and blanks beyond today's flags are not seen.",
       "Both elevens are the best eleven of each roster as it stands today; the real picks publish at the deadline, and rosters change before later weeks.",
-      "A drawn match counts as half a win (drawn on 2.6% of draws).",
+      "A drawn match counts as half a win (it happens in 2.6% of the simulations).",
       "3 of the 22 starters are outside the top 14/44/44/22 by rating (keepers, defenders, midfielders, forwards) each week, the pool the given class was fitted on; on every player rated 2.5+ the same fit credits the edge at 0.801.",
       "Two given sides (nobody searched one against the other): each point of rated edge is credited at 0.663 (SE 0.132) 2 weeks out, the given class's fit; the searched class's is 0.631, and the record cannot tell the two apart.",
       "Drawn 40000 times, not 10000: at 10000 the chance sat within sampling error of a line its wording turns on.",
@@ -8123,6 +8525,52 @@
       "betaFloor": 0.442
      },
      "benchEffect": -1.014,
+     "sides": {
+      "a": {
+       "ep": 44.5
+      },
+      "b": {
+       "ep": 37.3
+      }
+     },
+     "swing": [
+      {
+       "id": 426,
+       "w": -1,
+       "a": 0,
+       "b": 1,
+       "ep": 5.752
+      },
+      {
+       "id": 60,
+       "w": 1,
+       "a": 1,
+       "b": 0,
+       "ep": 5.064
+      },
+      {
+       "id": 566,
+       "w": 1,
+       "a": 1,
+       "b": 0,
+       "ep": 5.046
+      },
+      {
+       "id": 427,
+       "w": 1,
+       "a": 1,
+       "b": 0,
+       "ep": 4.671
+      },
+      {
+       "id": 572,
+       "w": 1,
+       "a": 1,
+       "b": 0,
+       "ep": 4.191
+      }
+     ],
+     "draws": 0.0257,
      "alt": {
       "beta0": 0.89,
       "ci95": [
@@ -8176,7 +8624,7 @@
       "The bench and the vice enter through the simulated substitutions. Their part of the margin (-1.233 points, the draws with each bench in place against the same draws with none) is shrunk like the rated edge; that step is the model's own and untested on the record, which holds no benches. They add nothing to the model-error spread.",
       "The plan is assumed followed. Injuries, rotation, doubles and blanks beyond today's flags are not seen.",
       "Both elevens are the best eleven of each roster as it stands today; the real picks publish at the deadline, and rosters change before later weeks.",
-      "A drawn match counts as half a win (drawn on 2.9% of draws).",
+      "A drawn match counts as half a win (it happens in 2.9% of the simulations).",
       "Two given sides (nobody searched one against the other): each point of rated edge is credited at 0.607 (SE 0.139) 3 weeks out, the given class's fit; the searched class's is 0.576, and the record cannot tell the two apart.",
       "An outside walk-forward on whole elevens credits each point of edge at 0.89 (0.58–1.18) one week ahead; with it this chance is about 53% (53–54%). This record's 13 weeks cannot separate that from the figure used here."
      ],
@@ -8190,6 +8638,52 @@
       "betaFloor": 0.442
      },
      "benchEffect": -1.233,
+     "sides": {
+      "a": {
+       "ep": 46
+      },
+      "b": {
+       "ep": 44.4
+      }
+     },
+     "swing": [
+      {
+       "id": 15,
+       "w": -1,
+       "a": 0,
+       "b": 1,
+       "ep": 5.792
+      },
+      {
+       "id": 480,
+       "w": -1,
+       "a": 0,
+       "b": 1,
+       "ep": 5.433
+      },
+      {
+       "id": 60,
+       "w": 1,
+       "a": 1,
+       "b": 0,
+       "ep": 5.122
+      },
+      {
+       "id": 566,
+       "w": 1,
+       "a": 1,
+       "b": 0,
+       "ep": 5.089
+      },
+      {
+       "id": 40,
+       "w": -1,
+       "a": 0,
+       "b": 1,
+       "ep": 4.669
+      }
+     ],
+     "draws": 0.0288,
      "alt": {
       "beta0": 0.89,
       "ci95": [
@@ -8243,7 +8737,7 @@
       "The bench and the vice enter through the simulated substitutions. Their part of the margin (-1.732 points, the draws with each bench in place against the same draws with none) is shrunk like the rated edge; that step is the model's own and untested on the record, which holds no benches. They add nothing to the model-error spread.",
       "The plan is assumed followed. Injuries, rotation, doubles and blanks beyond today's flags are not seen.",
       "Both elevens are the best eleven of each roster as it stands today; the real picks publish at the deadline, and rosters change before later weeks.",
-      "A drawn match counts as half a win (drawn on 2.6% of draws).",
+      "A drawn match counts as half a win (it happens in 2.6% of the simulations).",
       "3 of the 22 starters are outside the top 14/44/44/22 by rating (keepers, defenders, midfielders, forwards) each week, the pool the given class was fitted on; on every player rated 2.5+ the same fit credits the edge at 0.801.",
       "Two given sides (nobody searched one against the other): each point of rated edge is credited at 0.551 (SE 0.153) 4 weeks out, the given class's fit; the searched class's is 0.521, and the record cannot tell the two apart.",
       "Horizons of four to six weeks rest on three, two and one origins of the record.",
@@ -8259,6 +8753,52 @@
       "betaFloor": 0.442
      },
      "benchEffect": -1.732,
+     "sides": {
+      "a": {
+       "ep": 43
+      },
+      "b": {
+       "ep": 35.5
+      }
+     },
+     "swing": [
+      {
+       "id": 427,
+       "w": 1,
+       "a": 1,
+       "b": 0,
+       "ep": 4.709
+      },
+      {
+       "id": 362,
+       "w": -1,
+       "a": 0,
+       "b": 1,
+       "ep": 4.478
+      },
+      {
+       "id": 230,
+       "w": 1,
+       "a": 1,
+       "b": 0,
+       "ep": 4.439
+      },
+      {
+       "id": 166,
+       "w": 1,
+       "a": 1,
+       "b": 0,
+       "ep": 4.255
+      },
+      {
+       "id": 60,
+       "w": 1,
+       "a": 1,
+       "b": 0,
+       "ep": 4.229
+      }
+     ],
+     "draws": 0.0258,
      "alt": {
       "beta0": 0.89,
       "ci95": [

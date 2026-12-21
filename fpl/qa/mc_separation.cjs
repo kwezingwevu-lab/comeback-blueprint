@@ -116,6 +116,25 @@ const CTX = FNS.buildCtx(LIVE, STATE, NOW);
 const PLAN_C = FNS.buildPlan(CTX, false);
 const MCP = { MC: B.MC, PLAN: B.PLAN, PRE: B.PRE, E: B.MCEngine.create(B.MC) };
 const allOpenExcept = (skip) => new Proxy({}, { get: (t, k) => (k === "toJSON" ? undefined : skip.indexOf(k) < 0), has: () => true, ownKeys: () => [] });
+/* E-259 (19 Dec 2026): the cup and head-to-head matches as the pipeline draws them once a refresh reads the feed. The committed
+   snapshot carries no feed, so qa/lib_matchups.cjs plants one on it, pipeline/matchups.cjs builds the matches and
+   pipeline/certainty.cjs their chances (1000 draws), and the three tabs that print them are held to every rule below. The
+   Classic matches drawn are exactly the ones the planted feed implies to the chip stop (qa/lib_matchups.cjs expected()),
+   never a floor the calendar moves (19 Dec 2026's review). */
+let MU_WANT = [];
+const MU_BLK = (() => {
+  try {
+    const MUP = require(path.join(ROOT, "pipeline", "matchups.cjs")), LMU = require("./lib_matchups.cjs"), live = LMU.plantLive(readJson("data/live.json"));
+    MU_WANT = LMU.expected(live.matchupFeed, ENG.create(MC).CFG.classicEnd).classic.slice().sort();
+    const P2 = clone(PRE); P2.matchups = MUP.matchups(ENG.create(MC), MC, live);
+    if (!P2.matchups || !P2.matchups.classic || P2.matchups.classic.ok !== true || !P2.matchups.draft || P2.matchups.draft.ok !== true) return null;
+    const cert = require(path.join(ROOT, "pipeline", "certainty.cjs")).build({ root: ROOT, n: 1000, inputs: { MC, PLAN, PRE: P2 } });
+    return { MC: B.MC, PLAN: B.PLAN, PRE: Object.assign({}, B.PRE, { matchups: P2.matchups, certainty: cert }), E: MCP.E };
+  } catch (e) { return null; }
+})();
+const MU_CHANCED = MU_BLK ? Object.keys(MU_BLK.PRE.certainty.entries).filter((id) => /^c-(h2h|cup)-/.test(id) && MU_BLK.PRE.certainty.entries[id].ok) : [];
+ok("the planted cup and head-to-head matches build with their chances: " + MU_CHANCED.length + " Classic matches drawn, the " + MU_WANT.length + " the planted feed implies to the chip stop",
+  !!MU_BLK && MU_CHANCED.slice().sort().join() === MU_WANT.join(), MU_BLK ? (MU_CHANCED.slice().sort().join() === MU_WANT.join() ? "" : "drawn «" + MU_CHANCED.slice().sort().join() + "» for «" + MU_WANT.join() + "»") : "the planted matches did not build");
 const ui = (tab, open) => (open ? { mode: "full", tab: tab, open: allOpenExcept(["wc-lock"]), reveals: allOpenExcept(["wc-lock"]) } : { mode: "simple", tab: tab, open: {}, reveals: {} });
 const SURFACES = [
   { name: "landing card", tab: null, el: "GwActionCard", props: (o) => ({ plan: PLAN_C, ctx: CTX, mode: o ? "full" : "simple", reveals: o ? allOpenExcept([]) : {}, onReveal: noop, onConfirm: noop, mc: MCP }) },
@@ -126,7 +145,11 @@ const SURFACES = [
   { name: "Squad tab", tab: "squad", el: "TabSquad", props: (o) => ({ ctx: CTX, ui: ui("squad", o), on: ON, onConfirm: noop, mc: MCP }) },
   { name: "Rivals tab", tab: "rivals", el: "TabRivals", props: (o) => ({ ctx: CTX, ui: ui("rivals", o), on: ON, plan: PLAN_C, simLeague: 0, onSimLeague: noop, onConfirm: noop, mc: MCP }) },
   { name: "Chips tab", tab: "chips", el: "TabChips", props: (o) => ({ ctx: CTX, ui: ui("chips", o), on: ON, plan: PLAN_C, onConfirm: noop, mc: MCP }) }
-];
+].concat(MU_BLK ? [
+  // E-259: the three tabs that print the matches, with the Classic half drawn
+  { name: "Command tab with the planted matches", tab: "command", el: "TabCommand", props: (o) => ({ ctx: CTX, ui: ui("command", o), on: ON, mc: MU_BLK }) },
+  { name: "Plan tab with the planted matches", tab: "plan", el: "TabPlan", props: (o) => ({ ctx: CTX, ui: ui("plan", o), on: ON, plan: PLAN_C, onConfirm: noop, mc: MU_BLK }) },
+  { name: "Draft tab with the planted matches", tab: "draft", el: "TabDraft", props: (o) => ({ ctx: CTX, ui: ui("draft", o), on: ON, state: STATE, onLeague: noop, mc: MU_BLK }) }] : []);
 const RENDERS = [];
 SURFACES.forEach((s) => [false, true].forEach((o) => {
   let html = null, err = "";
@@ -134,7 +157,7 @@ SURFACES.forEach((s) => [false, true].forEach((o) => {
   RENDERS.push({ s: s, open: o, label: s.name + (o ? ", everything open" : ", first paint"), html: html, err: err });
 }));
 const broken = RENDERS.filter((r) => !r.html);
-ok("the seven surfaces render at first paint and with everything open (" + RENDERS.length + " renders, " + RENDERS.reduce((a, r) => a + (r.html ? r.html.length : 0), 0) + " characters)",
+ok("the " + SURFACES.length + " surfaces render at first paint and with everything open (" + RENDERS.length + " renders, " + RENDERS.reduce((a, r) => a + (r.html ? r.html.length : 0), 0) + " characters)",
   broken.length === 0, broken.map((r) => r.label + ": " + r.err).join("; "));
 
 /* ---- a small HTML reader for react-dom/server's well-formed output ---- */
@@ -353,9 +376,11 @@ ok("the two kinds of block are rebuilt from this one: pre-run " + (PRE_BLK.rewou
 {
   const want = { claims: "draft", trades: "draft", transfers: "classic", classicSim: "classic", h2h: "draft", draftMoves: "draft" };
   const bad = Object.keys(want).filter((k) => !PRE[k] || PRE[k].game !== want[k]).map((k) => k + " " + (PRE[k] && PRE[k].game));
-  ok("every precomputed result carries the one game it belongs to, and the review keeps the two apart (" + Object.keys(want).map((k) => k + " " + want[k]).join(", ") + ")",
-    bad.length === 0 && PRE.review && PRE.review.classic.game === "classic" && PRE.review.draft.game === "draft" && Object.keys(PRE.review).sort().join(",") === "classic,draft",
-    bad.join("; "));
+  // E-259: the matches keep the two games apart as the review does, one half each
+  const muOk = !!PRE.matchups && !!PRE.matchups.classic && PRE.matchups.classic.game === "classic" && !!PRE.matchups.draft && PRE.matchups.draft.game === "draft" && Object.keys(PRE.matchups).sort().join(",") === "classic,draft";
+  ok("every precomputed result carries the one game it belongs to, and the review and the matches keep the two apart (" + Object.keys(want).map((k) => k + " " + want[k]).join(", ") + ")",
+    bad.length === 0 && PRE.review && PRE.review.classic.game === "classic" && PRE.review.draft.game === "draft" && Object.keys(PRE.review).sort().join(",") === "classic,draft" && muOk,
+    bad.join("; ") + (muOk ? "" : " · the matches' halves: " + (PRE.matchups ? Object.keys(PRE.matchups).join(",") : "none")));
 }
 
 finish();

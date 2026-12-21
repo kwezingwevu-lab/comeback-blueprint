@@ -32,7 +32,9 @@ const KEYS = ["player_first_name", "player_last_name", "player_name"];
 /* Quoted, single-quoted and BARE key positions. The bare form is not hypothetical: the built
    dist/index.html inlines its data block as a JavaScript object literal, so a regex that
    insisted on double quotes read that file as clean while it carried 115 names. */
-const KEY_SRC = '(?:^|[^A-Za-z0-9_$])["\']?(' + KEYS.join("|") + ')["\']?\\s*:';
+/* E-259: and any key that ends in one of them after an underscore, such as a fixture row's entry_1_player_name: the
+   whole-key form let a prefixed key through. "no_player_name_here" still does not match (it does not END in one). */
+const KEY_SRC = '(?:^|[^A-Za-z0-9_$])["\']?((?:[A-Za-z0-9$]+_)*(?:' + KEYS.join("|") + '))["\']?\\s*:';
 const keyRe = () => new RegExp(KEY_SRC, "g");
 
 let pass = 0, fail = 0;
@@ -197,7 +199,12 @@ if (scrub && typeof scrub.scrubNames === "function") {
       { id: 2, entry_id: 111111, entry_name: "Rival FC", short_name: "AB", waiver_pick: 1, player_first_name: "Other", player_last_name: "Person" }
     ],
     standings: [{ entry: 3546875, entry_name: "Kwezi's Team", player_name: "Given Surname", total: 311, rank: 4 }],
-    nested: { deep: [[{ player_name: "Buried Deep" }]] }
+    nested: { deep: [[{ player_name: "Buried Deep" }]] },
+    /* E-259: a fixture row names both managers under prefixed keys */
+    rows: [{ entry_1_entry: 3546875, entry_1_name: "Kwezi's Team", entry_1_player_name: "Row Person", entry_2_entry: 2, entry_2_name: "Rival FC", entry_2_player_name: "Other Row" }],
+    /* 19 Dec 2026's second read: a name key after a hyphen, a dot or a leading underscore goes too; a letter running into the name,
+       or a key the name does not end, stays */
+    edge: [{ "a-player_name": "Hyphen Person", "_player_name": "Lead Person", "x.player_last_name": "Dot Person", xplayer_name: "kept", no_player_name_here: 1 }]
   };
   const out = scrub.scrubNames(payload);
   const text = JSON.stringify(out);
@@ -205,6 +212,10 @@ if (scrub && typeof scrub.scrubNames === "function") {
     !keyRe().test(text), text.slice(0, 200));
   ok("scrubNames keeps entry ids", text.indexOf("279275") !== -1 && text.indexOf("3546875") !== -1);
   ok("scrubNames keeps team names", text.indexOf("Yoh-Nited") !== -1 && text.indexOf("Kwezi's Team") !== -1);
+  ok("scrubNames drops a fixture row's prefixed name keys and keeps its entry ids and team names (E-259)",
+    !/Row Person|Other Row/.test(text) && text.indexOf('"entry_2_name":"Rival FC"') !== -1 && text.indexOf('"entry_2_entry":2') !== -1, text.slice(-260));
+  ok("scrubNames drops a name key after a hyphen, a dot or a leading underscore, and keeps one a letter runs into or the name does not end",
+    !/Hyphen Person|Lead Person|Dot Person/.test(text) && text.indexOf('"xplayer_name":"kept"') !== -1 && text.indexOf('"no_player_name_here":1') !== -1, text.slice(-200));
   ok("scrubNames keeps the field the waiver order is read from",
     text.indexOf('"waiver_pick":2') !== -1, text.slice(0, 200));
   ok("scrubNames drops a league entry's short_name, because those are the manager's initials",
@@ -223,6 +234,7 @@ if (scrub && typeof scrub.scrubNames === "function") {
   const probes = [
     ["quoted JSON", "__privacy_probe__.json", JSON.stringify({ standings: [{ entry: 1, player_name: "Planted Name" }] })],
     ["bare key, as dist/ inlines it", "__privacy_probe_bare__.json", "{ standings: [{ entry: 1, player_name: \"Planted Name\" }] }"],
+    ["a fixture row's prefixed key (E-259)", "__privacy_probe_row__.json", JSON.stringify({ rows: [{ entry_1_entry: 1, entry_1_name: "Planted FC", entry_1_player_name: "Planted Name" }] })],
     ["single-quoted key", "__privacy_probe_sq__.json", "{ 'player_last_name': 'Planted' }"]
   ];
   for (const [label, name, body] of probes) {
@@ -281,6 +293,12 @@ if (scrub && typeof scrub.scrubNames === "function") {
     if (typeof o.player_name === "string") got.push(full(o.player_name));
     got.filter(Boolean).forEach((n) => (own ? ownNames : names).add(n));
     if (typeof o.entry_name === "string") teamNames.push(o.entry_name.toLowerCase());
+    /* E-259: a head-to-head or cup fixture row names both sides, each beside its own entry id and team name */
+    for (const s of [1, 2]) {
+      const n = typeof o["entry_" + s + "_player_name"] === "string" ? full(o["entry_" + s + "_player_name"]) : null;
+      if (n) (OWN.has(Number(o["entry_" + s + "_entry"])) ? ownNames : names).add(n);
+      if (typeof o["entry_" + s + "_name"] === "string") teamNames.push(o["entry_" + s + "_name"].toLowerCase());
+    }
     for (const k in o) if (o[k] && typeof o[k] === "object") harvest(o[k]);
   }
   let feedFiles = [];

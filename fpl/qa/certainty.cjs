@@ -1061,13 +1061,32 @@ bites("seLine stored as the straight line's values (planted in the constants thi
 bites("a malformed seLine read instead of refused", () => prop17b(mutant("src/mc_certainty.js", "!S.seLine.every((x) => fin(x) && x >= 0)) return null;", "!S.seLine.every((x) => fin(x) && x >= 0)) return out;")));
 bites("a missing class filled in from the top-level fit", () => prop17b(mutant("src/mc_certainty.js", "if (!S || !SHRINK_KEYS.every((k) => fin(S[k]))) return null;", "if (!S || !SHRINK_KEYS.every((k) => fin(S[k]))) return shrinkOf(cal, null);")));
 const prop17c = (R) => { const es = Object.keys(R.entries).filter((id) => R.entries[id].ok);
-  return es.length > 0 && es.every((id) => { const e = R.entries[id], b = e.basis.shrink, want = /^d-h2h-/.test(id) ? "given" : "searched", S2 = SH[want];
+  // E-259: a Classic cup or head-to-head match is given too: neither side was chosen against the other
+  return es.length > 0 && es.every((id) => { const e = R.entries[id], b = e.basis.shrink, want = /^(d-h2h-|c-h2h-|c-cup-)/.test(id) ? "given" : "searched", S2 = SH[want];
     const se = S2.seLine[Math.min(b.h, K.maxH)];
     return b && b.class === want && Math.abs(b.beta - Math.max(S2.betaFloor, S2.beta0 + S2.betaSlope * b.h)) < 6e-4 && b.se === Math.round(se * 1000) / 1000 &&
       e.basis.limits.some((x) => x.indexOf("the " + want + " class's fit") >= 0 && x.indexOf("(SE " + Math.round(se * 1000) / 1000 + ")") >= 0); }); };
 ok("17 the stage: every head-to-head takes the given class, every move, wildcard path, armband and claim the searched class, and each entry's basis names its class and its shrink", prop17c(R1),
   Object.keys(R1.entries).filter((id) => R1.entries[id].ok).map((id) => id + ":" + (R1.entries[id].basis.shrink || {}).class).slice(0, 6).join(" "));
-bites("a head-to-head passed as a searched choice", () => prop17c(mutant("pipeline/certainty.cjs", 'approx: ["bestXI-sides"], shrink: "given",', 'approx: ["bestXI-sides"], shrink: "searched",').build({ root: ROOT, n: 1000 })));
+bites("a Draft head-to-head passed as a searched choice", () => prop17c(mutant("pipeline/certainty.cjs", 'game: "draft", kind: "h2h", a: me, b: opp, ka: "a", kb: "b", approx: ["bestXI-sides"], shrink: "given",',
+  'game: "draft", kind: "h2h", a: me, b: opp, ka: "a", kb: "b", approx: ["bestXI-sides"], shrink: "searched",').build({ root: ROOT, n: 1000 })));
+/* E-259 (19 Dec 2026): every Classic cup and head-to-head match takes the given class too. The committed snapshot carries no
+   cup or head-to-head feed until a refresh reads one, so the stage is run on the feed qa/lib_matchups.cjs plants on it, the
+   matches built by the pipeline's own call; passed as a searched choice, a Classic match is caught. The entries held are
+   exactly the ones the planted feed implies to the chip stop (expected()), never a floor the calendar moves (19 Dec 2026's
+   review: ">= 6" went red one refresh on, and from GW20, while the chip stop is GW19, no Classic match is chanced at all). */
+const LMU = require("./lib_matchups.cjs"), MUP = require(path.join(ROOT, "pipeline", "matchups.cjs"));
+const MU_LIVE = (() => { try { return LMU.plantLive(read("data/live.json")); } catch (e) { return null; } })();
+const MU_WANT = MU_LIVE ? LMU.expected(MU_LIVE.matchupFeed, MCE.create(MC).CFG.classicEnd).classic.slice().sort() : [];
+const PRE_MU = (() => { try { const P2 = JSON.parse(JSON.stringify(PRE)); P2.matchups = MUP.matchups(MCE.create(MC), MC, MU_LIVE); return P2.matchups.classic.ok === true ? P2 : null; } catch (e) { return null; } })();
+const RMU = PRE_MU ? CERT.build({ root: ROOT, n: 1000, inputs: { PRE: PRE_MU } }) : null;
+const muIds = (R) => (R ? Object.keys(R.entries).filter((id) => /^c-(h2h|cup)-/.test(id) && R.entries[id].ok) : []);
+const muAll = (R) => muIds(R).slice().sort().join() === MU_WANT.join();
+ok("17 on the planted cup and head-to-head feed every Classic match takes the given class (" + muIds(RMU).length + " matches drawn, " + MU_WANT.length + " implied by the feed to the chip stop)", !!RMU && muAll(RMU) && prop17c(RMU),
+  RMU ? (muAll(RMU) ? "" : "drawn «" + muIds(RMU).sort().join() + "» for «" + MU_WANT.join() + "»; ") + muIds(RMU).map((id) => id + ":" + (RMU.entries[id].basis.shrink || {}).class).slice(0, 4).join(" ") : "the planted feed did not build");
+if (MU_WANT.length) bites("a Classic cup or head-to-head match passed as a searched choice", () => { const R = mutant("pipeline/certainty.cjs", 'entry(m.entry, { game: "classic", kind, a: myName, b, ka: "a", kb: "b", approx: ["bestXI-sides"], shrink: "given",',
+  'entry(m.entry, { game: "classic", kind, a: myName, b, ka: "a", kb: "b", approx: ["bestXI-sides"], shrink: "searched",').build({ root: ROOT, n: 1000, inputs: { PRE: PRE_MU } }); return muAll(R) && prop17c(R); });
+else ok("17 no Classic match is chanced on this block (the next deadline is past the chip stop, GW" + MCE.create(MC).CFG.classicEnd + "), so there is no Classic match to pass as a searched choice", !!RMU && muIds(RMU).length === 0);
 bites("the straight line's SE printed in basis.shrink.se and the limit sentence", () => prop17c(mutant("pipeline/certainty.cjs", "seAt = C.seAt(SK, h0, K.maxH);", "seAt = SK.seBeta0 + SK.seBetaSlope * h0;").build({ root: ROOT, n: 1000 })));
 // the horizon sentence, held (1 Dec 2026: a head-to-head, the given class, printed the searched class's floor, and no check
 // read the sentence). On constants of its own, where the two classes' floors and last standard errors all differ, so the
@@ -1104,12 +1123,15 @@ const prop17e = (R) => { let past = 0; const es = Object.keys(R.entries).filter(
   const raw = (R) => { const e = R.entries["d-h2h-" + next]; return !!e && e.ok && !!e.basis.raw && e.basis.raw.p === H.win && e.basis.limits.some((x) => /bare simulation/.test(x)); };
   if (H && H.game === "draft" && H.gw === next && PRE.hash === PLAN.hash) {
     ok("17 the head-to-head entry names the bare win chance published for the same match (PRE.h2h.win " + H.win + ") as raw, beside its own " + (h && h.p), raw(R1));
-    bites("the raw figure left unnamed", () => raw(mutant("pipeline/certainty.cjs", 'basis: HH ? { raw: { source: "PRE.h2h.win"', 'basis: false ? { raw: { source: "PRE.h2h.win"').build({ root: ROOT, n: 1000 })));
+    // E-259: the basis also carries the match's sides and swing, so the raw twin is assigned into it
+    bites("the raw figure left unnamed", () => raw(mutant("pipeline/certainty.cjs", 'basis: Object.assign(HH ? { raw: { source: "PRE.h2h.win"', 'basis: Object.assign(false ? { raw: { source: "PRE.h2h.win"').build({ root: ROOT, n: 1000 })));
   } else ok("17 PRE.h2h is not this week's match on this plan's data, so there is no raw twin to name", true);
 }
 // the head-to-head's alternative: the outside measurement on whole elevens (and each end of its interval) in place of the given
 // class's one-week slope, recomputed here on the entry's own draws; first the same recompute with nothing swapped gives p
 { const OUT = CALF.shrink && CALF.shrink.given && CALF.shrink.given.outside, id = "d-h2h-" + next;
+  // the limit prints each figure rounded and held to 1..99 (N5, N7; E-259's second read)
+  const pcAlt = (x) => Math.min(99, Math.max(1, Math.round(x * 100)));
   const recompute = (e, b) => { const m = (MC.draft.matches || []).find((x) => x.gw === next && (x.a === MC.draft.me || x.b === MC.draft.me)); if (!m || !e || !e.ok) return NaN;
     const opp = m.a === MC.draft.me ? m.b : m.a, A = E.sideFromRoster(E.draftRoster(), next), B = E.sideFromRoster(E.draftRoster(opp), next), n = e.basis.n;
     // as the stage draws it since E-244: the same call scores both sides benchless too, and the week carries the bench's own effect
@@ -1123,11 +1145,113 @@ const prop17e = (R) => { let past = 0; const es = Object.keys(R.entries).filter(
   const altOk = (R) => { const e = R.entries[id], a = e && e.basis && e.basis.alt; if (!a || !OUT) return false;
     const p0 = recompute(e, null), p = recompute(e, OUT.b), lo = recompute(e, OUT.ci95[0]), hi = recompute(e, OUT.ci95[1]);
     return Math.abs(p0 - e.p) < 2e-6 && a.beta0 === OUT.b && Math.abs(a.p - p) < 2e-6 && Math.abs(a.lo - Math.min(lo, hi)) < 2e-6 && Math.abs(a.hi - Math.max(lo, hi)) < 2e-6 && a.lo <= a.p && a.p <= a.hi &&
-      /outside measurement/.test(a.source) && e.basis.limits.some((x) => /outside walk-forward on whole elevens/.test(x) && x.indexOf(Math.round(a.p * 100) + "% (" + Math.round(a.lo * 100) + "–" + Math.round(a.hi * 100) + "%)") >= 0); };
+      /outside measurement/.test(a.source) && e.basis.limits.some((x) => /outside walk-forward on whole elevens/.test(x) && x.indexOf(pcAlt(a.p) + "% (" + pcAlt(a.lo) + "–" + pcAlt(a.hi) + "%)") >= 0); };
   const e13 = R1.entries[id];
   ok("17 the head-to-head stores and prints the chance on the outside slope for whole elevens (" + (OUT && OUT.b) + ", " + (OUT && OUT.ci95.join("–")) + "): " + (e13 && e13.basis.alt ? e13.basis.alt.p + " (" + e13.basis.alt.lo + "–" + e13.basis.alt.hi + ") beside " + e13.p : "none") + ", each recomputed here on the entry's own draws", altOk(R1));
-  bites("the alternative left out", () => altOk(mutant("pipeline/certainty.cjs", "shrink: \"given\", alt: givenAlt,", "shrink: \"given\", alt: null,").build({ root: ROOT, n: 1000 })));
+  // E-259: the Classic matches carry the same alternative, so the anchor names the Draft head-to-head's own call
+  bites("the alternative left out", () => altOk(mutant("pipeline/certainty.cjs", "a: me, b: opp, ka: \"a\", kb: \"b\", approx: [\"bestXI-sides\"], shrink: \"given\", alt: givenAlt,",
+    "a: me, b: opp, ka: \"a\", kb: \"b\", approx: [\"bestXI-sides\"], shrink: \"given\", alt: null,").build({ root: ROOT, n: 1000 })));
+  /* E-259, the review's T2: every Classic cup and head-to-head match carries the same alternative, on the same outside
+     measurement: its slope and interval, p inside its own range, the source named, and the limit sentence printing that p and
+     range. The Draft check above recomputes p on the entry's own draws; a Classic match's sides are the plan's eleven and the
+     opponent's held fifteen, built inside the stage, so here the alternative is held to the measurement it names. */
+  const altClassic = (R) => { const ids = muIds(R); return ids.length > 0 && !!OUT && ids.every((cid) => { const e = R.entries[cid], a = e.basis && e.basis.alt;
+    return isObj(a) && a.beta0 === OUT.b && JSON.stringify(a.ci95) === JSON.stringify(OUT.ci95) && [a.p, a.lo, a.hi].every((x) => typeof x === "number" && isFinite(x) && x >= 0 && x <= 1) &&
+      a.lo <= a.p && a.p <= a.hi && /outside measurement/.test(a.source) &&
+      e.basis.limits.some((x) => /outside walk-forward on whole elevens/.test(x) && x.indexOf(pcAlt(a.p) + "% (" + pcAlt(a.lo) + "–" + pcAlt(a.hi) + "%)") >= 0); }); };
+  if (MU_WANT.length) {
+    ok("17 every Classic cup and head-to-head match on the planted feed stores and prints the chance on the same outside slope (" + muIds(RMU).length + " matches)", !!RMU && altClassic(RMU),
+      RMU && muIds(RMU).length ? muIds(RMU).slice(0, 3).map((cid) => { const a = RMU.entries[cid].basis.alt; return cid + " " + (a ? a.p + " (" + a.lo + "–" + a.hi + ")" : "none"); }).join("; ") : "no Classic match drawn");
+    bites("the Classic matches' alternative left out", () => altClassic(mutant("pipeline/certainty.cjs", 'entry(m.entry, { game: "classic", kind, a: myName, b, ka: "a", kb: "b", approx: ["bestXI-sides"], shrink: "given", alt: givenAlt,',
+      'entry(m.entry, { game: "classic", kind, a: myName, b, ka: "a", kb: "b", approx: ["bestXI-sides"], shrink: "given", alt: null,').build({ root: ROOT, n: 1000, inputs: { PRE: PRE_MU } })));
+  } else ok("17 no Classic match is chanced on this block (past the chip stop), so no Classic alternative to hold", !!RMU && muIds(RMU).length === 0);
+  /* E-259, the second read: a lopsided match never prints 0% or 100% on the outside slope (N5, N7). The planted cup tie's
+     opponent is held on the legal fifteen of the lowest expected points in its week (2/5/5/3, three a club at most), so the
+     chance on the outside slope rounds to 100 before the hold; its limit sentence prints 99 instead, the range held the same. */
+  const LOP = (() => { if (!PRE_MU) return { why: "the planted feed did not build" }; try {
+    const P2 = JSON.parse(JSON.stringify(PRE_MU)), E0 = MCE.create(MC), wk = P2.matchups.classic.weeks[0], cup = wk && (wk.matches || []).find((m) => m.kind === "cup" && m.entry);
+    if (!cup) return { why: "no chanced cup tie in the plant's first week" };
+    const g0 = wk.gw, need = { 1: 2, 2: 5, 3: 5, 4: 3 }, club = {}, pick = [];
+    Object.keys(E0.P).map(Number).map((pid) => E0.P[pid]).filter((p) => p && need[p.p] !== undefined).map((p) => ({ p, ep: Number(E0.ep(p, g0)) || 0 }))
+      .sort((x, y) => x.ep - y.ep || x.p.id - y.p.id)
+      .forEach((x) => { if (pick.length < 15 && need[x.p.p] > 0 && (club[x.p.t] || 0) < 3) { pick.push(x.p.id); need[x.p.p]--; club[x.p.t] = (club[x.p.t] || 0) + 1; } });
+    if (pick.length !== 15) return { why: "no legal fifteen of the lowest expected points" };
+    cup.held = Object.assign({}, cup.held, { fifteen: pick, unknown: 0 });
+    return { P2, id: cup.entry }; } catch (e) { return { why: "it threw: " + String(e && e.message || e).slice(0, 80) }; } })();
+  const lopOk = (R) => { const e = R && LOP && R.entries[LOP.id], a = e && e.ok && e.basis && e.basis.alt; if (!isObj(a)) return false;
+    const L = e.basis.limits.find((x) => /outside walk-forward on whole elevens/.test(x)) || "";
+    // the premise first: unheld, the top of the range would print 100%; then no figure prints 0% or 100% and the held ones print
+    const T2 = e.basis.limits.join(" ");
+    return Math.round(a.hi * 100) === 100 && !/(^|[^0-9])(100|0)%/.test(L) && L.indexOf(pcAlt(a.p) + "% (" + pcAlt(a.lo) + "–" + pcAlt(a.hi) + "%)") >= 0 &&
+      /of the simulations/.test(T2) && !/(^|[^0-9.])(0|100)% of the simulations/.test(T2); };
+  if (MU_WANT.length && LOP && !LOP.why) {
+    const RL = CERT.build({ root: ROOT, n: 1000, inputs: { PRE: LOP.P2 } }), eL = RL.entries[LOP.id], aL = eL && eL.basis && eL.basis.alt;
+    ok("17 a lopsided match (the planted cup tie against the weakest legal fifteen) prints its outside-slope chance and range held to 1..99, and its share of level scores, never 0% or 100% (N5, N7)", lopOk(RL),
+      aL ? LOP.id + " " + aL.p + " (" + aL.lo + "–" + aL.hi + "): " + ((eL.basis.limits.find((x) => /outside walk-forward/.test(x)) || "").match(/about [^.]*\)/) || ["no limit"])[0] : "no alternative drawn");
+    bites("the outside-slope figures left unheld", () => lopOk(mutant("pipeline/certainty.cjs", "pc = (x) => Math.min(99, Math.max(1, Math.round(x * 100)));", "pc = (x) => Math.round(x * 100);").build({ root: ROOT, n: 1000, inputs: { PRE: LOP.P2 } })));
+  // with a chanced cup tie the lopsided match must be planted: a plant that could not be built says why and fails (19 Dec 2026's
+  // third read: the branch passed whenever the plant was missing, under a label that said no cup tie was chanced)
+  } else ok(MU_WANT.length ? "17 a lopsided match is planted on the chanced cup tie" : "17 no planted cup tie is chanced on this block (past the chip stop), so no lopsided match to hold",
+    !MU_WANT.length, LOP && LOP.why ? "not planted: " + LOP.why : "");
+  /* the share of level scores a limit prints, on its own (a check that rested on one block's share being 0 would be
+     vacuous on a block where it is 0.1): to one decimal, and at the ends "fewer than 0.1%" or "more than 99.9%", never 0% or 100% */
+  const shareHeld = (f) => typeof f === "function" && f(0) === "fewer than 0.1% of" && f(0.0004) === "fewer than 0.1% of" && f(0.001) === "0.1% of" &&
+    f(0.023) === "2.3% of" && f(0.9994) === "99.9% of" && f(0.9996) === "more than 99.9% of" && f(1) === "more than 99.9% of";
+  ok("17 a limit's share of level scores prints to one decimal, and at the ends as fewer than 0.1% or more than 99.9%, never 0% or 100% (N5)", shareHeld(CERT.shareOf),
+    typeof CERT.shareOf === "function" ? [0, 0.023, 1].map((x) => CERT.shareOf(x)).join(" · ") : "no shareOf exported");
+  bites("a share printed as 0% or 100%", () => shareHeld(mutant("pipeline/certainty.cjs", 'return v <= 0 ? "fewer than 0.1% of" : v >= 100 ? "more than 99.9% of" : v + "% of"; };', 'return v + "% of"; };').shareOf));
+  /* and each site prints the share its own match kept (basis.draws) through shareOf (19 Dec 2026's third read: only the cup tie's
+     sentence was read, so the Draft head-to-head's, a league match's and a knockout round's could each have printed "0% of the
+     simulations" with every check green). Each kind is held where the block chances one; each site's own mutant bites. */
+  const SHARE_RE = /it happens in (.*?) the simulations/;
+  const dIds = (R) => Object.keys(R.entries).filter((id) => /^d-h2h-/.test(id) && R.entries[id].ok);
+  const shareSites = (Rc, Rd) => { const out = { cup: 0, ko: 0, league: 0, draft: 0, bad: [] };
+    const look = (R, ids, kindOf) => ids.forEach((id) => { const e = R.entries[id]; if (!e || !e.ok) return;
+      const k = kindOf(e), L = (e.basis.limits || []).find((x) => SHARE_RE.test(x)); out[k]++;
+      if (typeof e.basis.draws !== "number" || !L || SHARE_RE.exec(L)[1] !== CERT.shareOf(e.basis.draws)) out.bad.push(id + " «" + (L ? SHARE_RE.exec(L)[1] : "no sentence") + "» for " + e.basis.draws); });
+    if (Rc) look(Rc, muIds(Rc), (e) => (e.kind === "cup" ? "cup" : e.basis.match && e.basis.match.knockout ? "ko" : "league"));
+    if (Rd) look(Rd, dIds(Rd), () => "draft");
+    return out; };
+  const shareAll = (Rc, Rd) => { const s = shareSites(Rc, Rd);
+    return s.bad.length === 0 && (MU_WANT.length ? s.cup > 0 && s.ko > 0 && s.league > 0 : true) && (dIds(R1).length ? s.draft > 0 : true); };
+  { const s = shareSites(RMU, R1);
+    ok("17 each match prints the share of level scores it kept through shareOf: a cup tie " + s.cup + ", knockout rounds " + s.ko + ", league matches " + s.league + ", Draft head-to-heads " + s.draft +
+      (MU_WANT.length ? "" : " (no Classic match is chanced past the chip stop)") + (dIds(R1).length ? "" : " (no Draft head-to-head is drawn: " + ((R1.entries["d-h2h-" + next] || {}).why || "no entry for GW" + next) + ")"), shareAll(RMU, R1),
+      s.bad.join("; ") || "every sentence is shareOf of its own share"); }
+  const unheld = (anchor, tail) => [anchor, "(drawShare * 100).toFixed(2) + \"% of\"" + tail];
+  if (MU_WANT.length) {
+    [["the cup tie's", "shareOf(drawShare)) + \" the simulations): the cup settles it", ") + \" the simulations): the cup settles it"],
+     ["a knockout round's", "shareOf(drawShare)) + \" the simulations): a knockout round has no draw", ") + \" the simulations): a knockout round has no draw"],
+     ["a league match's", "shareOf(drawShare)) + \" the simulations); the league gives three points", ") + \" the simulations); the league gives three points"]].forEach(([what, anchor, tail]) => {
+      bites(what + " share printed without shareOf", () => shareAll(mutant("pipeline/certainty.cjs", anchor, unheld(anchor, tail)[1]).build({ root: ROOT, n: 1000, inputs: { PRE: PRE_MU } }), R1)); });
+  }
+  /* Each site's bite reads the other game's block beside it as it stands, so only the mutated site can turn it red, and a control,
+     the same build with the anchor put back unchanged, holds the property, so the red is the mutation's own (19 Dec 2026's fourth
+     read: the Draft site's bite read no Classic block, so while a Classic match was chanced it was red before any Draft sentence
+     was read). */
+  if (MU_WANT.length) { const A0 = "shareOf(drawShare)) + \" the simulations): the cup settles it";
+    ok("17 control: the Classic share sites rebuilt unchanged hold the property beside the committed Draft block",
+      shareAll(mutant("pipeline/certainty.cjs", A0, A0).build({ root: ROOT, n: 1000, inputs: { PRE: PRE_MU } }), R1)); }
+  const DRAFT_SHARE = "\" (it happens in \" + shareOf(drawShare) + \" the simulations).\")";
+  if (dIds(R1).length) {
+    ok("17 control: the Draft share site rebuilt unchanged holds the property beside the planted Classic block",
+      shareAll(RMU, mutant("pipeline/certainty.cjs", DRAFT_SHARE, DRAFT_SHARE).build({ root: ROOT, n: 1000 })));
+    bites("the Draft head-to-head's share printed without shareOf", () => shareAll(RMU, mutant("pipeline/certainty.cjs", DRAFT_SHARE,
+      "\" (it happens in \" + (drawShare * 100).toFixed(2) + \"% of the simulations).\")").build({ root: ROOT, n: 1000 })));
+  }
 }
+/* The stage's why when no Draft head-to-head is left (19 Dec 2026's fourth read: E-259's two whys were read by no check): planted
+   on copies of the block with his unfinished head-to-heads taken out, one with a re-draft to come and one with none left, so it
+   holds whatever the calendar; the why never reaches the page (a failed entry draws nothing), but it is the stage's own record. */
+{ const strip = (rd) => { const M = JSON.parse(JSON.stringify(MC)); M.draft.matches = (M.draft.matches || []).filter((m) => m.fin || (m.a !== M.draft.me && m.b !== M.draft.me));
+    M.draft.league.redraft = rd; return M; };
+  const RD_TO = Math.min(38, next + 2), M_SOON = strip({ at: "2027-01-05T20:00:00Z", fromGw: RD_TO, done: false, order: "rank" }), M_NONE = strip(null);
+  const whyOf = (Cx, M) => { const e = Cx.build({ root: ROOT, n: 1000, inputs: { MC: M } }).entries["d-h2h-" + next]; return e && !e.ok ? e.why : "drawn"; };
+  const leftHeld = (Cx) => whyOf(Cx, M_SOON) === "no head-to-head left before the re-draft (GW" + (RD_TO - 1) + ")" && whyOf(Cx, M_NONE) === "no head-to-head left this season";
+  ok("17 with no Draft head-to-head left the stage says why: before the re-draft while one is to come, this season once none is (" + whyOf(CERT, M_SOON) + "; " + whyOf(CERT, M_NONE) + ")", leftHeld(CERT));
+  bites("the season's why dropped (always before the re-draft)", () => leftHeld(mutant("pipeline/certainty.cjs",
+    'isO(DR.league) && isO(DR.league.redraft) ? "no head-to-head left before the re-draft (GW" + dEnd + ")" : "no head-to-head left this season"',
+    '"no head-to-head left before the re-draft (GW" + dEnd + ")"'))); }
 // a fresh build as precompute runs it (clock frozen, the block without its certainty) gives data/pre.json's entries, id for id
 { const fresh = (Cm) => CERT.build({ root: ROOT, now: () => 0, C: Cm, inputs: { MC, PLAN, PRE: Object.assign({}, PRE, { certainty: null }) } });
   const same = (R) => { const A = R.entries, B = PRE.certainty && PRE.certainty.entries; if (!B) return false; const ids = Object.keys(B);

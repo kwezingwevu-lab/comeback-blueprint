@@ -608,6 +608,46 @@ const MCP_SIGN = (function () {
     return Object.assign({}, base, { PRE: Object.assign({}, base.PRE, { claims: C }) });
   } catch (e) { return null; }
 })();
+/* E-259 (19 Dec 2026) · the cup and head-to-head matches. The Classic half of PRE.matchups is drawn only from a feed a refresh
+   reads (LIVE.matchupFeed), so the suite plants one on the committed snapshot (qa/lib_matchups.cjs) and builds the matches by
+   the pipeline's own call (pipeline/matchups.cjs), whichever snapshot is committed. MU_IDS lists the chanced matches' entry
+   ids, each game apart. CERT_FIX below gains one entry per Classic match, with both sides' expected points (basis.sides) and
+   the players the margin turns on (basis.swing, each side's own weight beside the net), and every Draft head-to-head entry
+   gains the same two fields.
+   The page is held on matches whatever the calendar (19 Dec 2026's review: the planted cases fell past the chip stop one
+   refresh on, and the counts here were literals): the engine view the fixture is built with chances every week of the feed's
+   window (the chip stop raised to the window's end when it is earlier) and every Draft head-to-head to at least two weeks past
+   the next (the re-draft raised likewise). On the committed block (GW16 next, chip stop GW19, re-draft GW20) both are the
+   engine's own; the pipeline's own horizons are held by qa/matchups.cjs. Every count below is the one the planted feed implies
+   (qa/lib_matchups.cjs expected()), never a literal. */
+const MU_PIPE = require(path.join(ROOT, "pipeline", "matchups.cjs"));
+const MU_LIB = require(path.join(__dirname, "lib_matchups.cjs"));
+let MU_THREW = "", MU_FEED = null, MU_HZ = null;
+const MU_PLANTED = (function () {
+  try {
+    if (!MCP || !MCP.E || !MCP.E.CFG || !MCP.MC || !MCP.MC.gw) return null;
+    const live = MU_LIB.plantLive(JSON.parse(fs.readFileSync(path.join(ROOT, "data", "live.json"), "utf8")));
+    MU_FEED = live.matchupFeed;
+    MU_HZ = { classic: Math.max(MCP.E.CFG.classicEnd, MU_FEED.window.to), draft: Math.max(MCP.E.CFG.draftEnd, Math.min(38, MCP.MC.gw.next + 2)) };
+    const EV = { CFG: Object.assign({}, MCP.E.CFG, { classicEnd: MU_HZ.classic, draftEnd: MU_HZ.draft }), P: MCP.E.P };
+    const M = MU_PIPE.matchups(EV, MCP.MC, live);
+    return M && M.classic && M.classic.ok === true && M.draft && M.draft.ok === true ? M : null;
+  } catch (e) { MU_THREW = String((e && e.message) || e); return null; }
+})();
+const MU_IDS = { classic: [], draft: [] };
+if (MU_PLANTED) {
+  MU_PLANTED.classic.weeks.forEach(function (w) { w.matches.forEach(function (m) { if (typeof m.entry === "string") MU_IDS.classic.push({ id: m.entry, gw: w.gw, kind: m.kind }); }); });
+  MU_PLANTED.draft.weeks.forEach(function (w) { if (typeof w.entry === "string") MU_IDS.draft.push({ id: w.entry, gw: w.gw }); });
+}
+// real players the engine names, for the swing lists (the view prints a swing player only when the engine knows his name)
+const MU_SWING_IDS = (function () {
+  try { return Object.keys(MCP.E.P).map(Number).filter(function (id) { const p = MCP.E.P[id]; return !!p && typeof p.n === "string" && p.n.trim().length > 0 && p.n.length <= 40; }).slice(0, 12); }
+  catch (e) { return []; }
+})();
+/* What the page must print for each swing player of the fixture below, in order: the labels are read off this list, never off
+   the page's own rule (19 Dec 2026's review: a vice-captain of his that the opponent captained was printed as "theirs"). */
+const MU_SWING_LABELS = { classic: ["yours, captain", "theirs", "your captain, in their eleven too", "theirs, triple captain", "their captain, in your eleven too"],
+  draft: ["yours", "theirs", "yours", "theirs"] };
 const CERT_GW = (function () { try { const w = MCP.PLAN.plan.weeks[0]; return typeof w.gw === "number" ? w.gw : null; } catch (e) { return null; } })();
 /* The pipeline's word for a chance (src/mc_certainty.js verbal: read on the favoured side, scale 0.60/0.75/0.90/0.97). */
 const CERT_VERBAL = function (p) { const q = Math.max(p, 1 - p), S = [0.60, 0.75, 0.90, 0.97]; let i = 0; while (i < S.length && q >= S[i]) i++; return ["coin flip", "leaning", "likely", "very likely", "near certain"][i]; };
@@ -651,6 +691,26 @@ const CERT_FIX = (function () {
   CERT_DRAFT_IDS.h2h.forEach(function (id, i) { en[id] = certE("draft", "h2h", "DH" + i, 0.712 - 0.01 * i, "a", -9.2 - i, 21.8 + i); });
   CERT_DRAFT_IDS.sign.forEach(function (id, i) { en[id] = certE("draft", "signnow", "DS" + i, 0.381 - 0.01 * i, "b", -14.6 - i, 5.3 + i); });
   CERT_DRAFT_IDS.claim.forEach(function (id, i) { en[id] = certE("draft", "claim", "DC" + i, 0.827 + 0.01 * i, "a", 1.9 + i, 16.4 + i); });
+  // E-259: one entry per chanced Classic match of the planted feed (a head-to-head or the cup), of the given class, with both
+  // sides' expected points and the players the margin turns on; every Draft head-to-head entry gains the same two fields
+  const MU_P = [0.734, 0.521, 0.287, 0.655, 0.412, 0.913, 0.333, 0.566, 0.478, 0.702, 0.391, 0.611];
+  const sidesOf = function (p, i) { const a = 52.3 + i * 1.37, d = (p - 0.5) * 18.4; return { a: { ep: Math.round((a + d / 2) * 100) / 100 }, b: { ep: Math.round((a - d / 2) * 100) / 100 } }; };
+  /* Each side's own weight (a, b: 0 out of the eleven, 1 in it, 2 captain, 3 triple captain; w = a − b). Classic: his captain, one
+     of theirs, a player both field (his captain, in their eleven too), their triple captain, and one both field the other way
+     (their captain, in his eleven too). Draft, where a player is on one roster only: one of each side, twice. */
+  const swingOf = function (i, draft) { const S = MU_SWING_IDS; if (S.length < 5) return []; const at = function (k) { return S[(i + k) % S.length]; };
+    return draft ? [{ id: at(0), w: 1, a: 1, b: 0, ep: 6.41 }, { id: at(1), w: -1, a: 0, b: 1, ep: 5.12 }, { id: at(2), w: 1, a: 1, b: 0, ep: 4.33 }, { id: at(3), w: -1, a: 0, b: 1, ep: 7.04 }]
+      : [{ id: at(0), w: 2, a: 2, b: 0, ep: 6.41 }, { id: at(1), w: -1, a: 0, b: 1, ep: 5.12 }, { id: at(2), w: 1, a: 2, b: 1, ep: 6.83 }, { id: at(3), w: -3, a: 0, b: 3, ep: 7.04 }, { id: at(4), w: -1, a: 1, b: 2, ep: 5.77 }]; };
+  MU_IDS.classic.forEach(function (x, i) {
+    const p = MU_P[i % MU_P.length], e = certE("classic", x.kind, "CM" + i, p, p >= 0.5 ? "a" : "b", Math.round((-30 + p * 40) * 10) / 10, Math.round((-10 + p * 60) * 10) / 10);
+    e.basis.shrink = { class: "given" }; e.basis.match = { league: Number(x.id.split("-")[2]), opp: 1000 + i, held: 15, reverted: false };
+    e.basis.sides = sidesOf(p, i); e.basis.swing = swingOf(i, false);
+    en[x.id] = e;
+  });
+  MU_IDS.draft.forEach(function (x, i) {
+    if (!en[x.id]) en[x.id] = certE("draft", "h2h", "DM" + i, 0.546 + 0.01 * i, "a", -12.1 - i, 19.8 + i);
+    en[x.id].basis.sides = sidesOf(en[x.id].p, i + 20); en[x.id].basis.swing = swingOf(i + 5, true);
+  });
   return { at: "2026-11-30T19:40:00Z", hash: MCP.PLAN.hash, n: 10000, seed: 20261201, ms: 4321,
     cal: { window: "GW6–12", origins: 7, playerWeeks: 4149, beta0: 0.767, betaSlope: -0.073, betaFloor: 0.33, seBeta0: 0.26, seBetaSlope: 0.022,
       TP: 0.36, TW: 0.53, PP: 1.35, W0: 0.49, W1: 0.76, poolMin: 2.5, k: 1.174, kSe: 0.026, rmse: 3.21, benchRmse: 3.05, calSd: 0.09, maxTested: 0.77,
@@ -677,6 +737,18 @@ const withCert = function (base, cert, calib) {
 const MCP_CERT = withCert(MCP_SEASON || MCP, CERT_FIX, CALIB_FIX);
 const MCP_CERT_DRAFT = withCert(MCP_SIGN || MCP_SETTLED_RICH || MCP_SETTLED || MCP, CERT_FIX, CALIB_FIX);
 const MCP_CERT_LAND = withCert(MCP, CERT_FIX, CALIB_FIX);
+/* E-259: the planted matches on the shipped block with the certainty fixtures; both games not drawn (each with a planted reason);
+   both drawn with no match; and the views every match panel is drawn from. */
+const muWith = function (base, M) { return base ? Object.assign({}, base, { PRE: Object.assign({}, base.PRE || {}, { matchups: M }) }) : null; };
+const MCP_MU = MU_PLANTED ? withCert(muWith(MCP, MU_PLANTED), CERT_FIX, CALIB_FIX) : null;
+const MU_NOT_OK = { classic: { game: "classic", ok: false, why: "the planted reason, Classic", team: "Planted Classic team" }, draft: { game: "draft", ok: false, why: "the planted reason, Draft", team: "Planted Draft team" } };
+const MU_EMPTY = { classic: { game: "classic", ok: true, why: null, team: "Planted Classic team", horizon: 19, weeks: [], later: [], record: [] },
+  draft: { game: "draft", ok: true, why: null, team: "Planted Draft team", horizon: 20, weeks: [], later: [], record: [] } };
+const MU_VIEW = MCP_MU ? F("matchupsView")(MCP_MU) : null;
+const MU_VIEW_NOT = F("matchupsView")(withCert(muWith(MCP, MU_NOT_OK), CERT_FIX, CALIB_FIX));
+const MU_VIEW_EMPTY = F("matchupsView")(withCert(muWith(MCP, MU_EMPTY), CERT_FIX, CALIB_FIX));
+// and drawn with another plan's certainty block: every match a dash with its reason, the only state a Draft head-to-head has one in
+const MU_VIEW_STALE = MU_PLANTED && CERT_FIX ? F("matchupsView")(withCert(muWith(MCP, MU_PLANTED), Object.assign({}, CERT_FIX, { hash: "another-plan" }), CALIB_FIX)) : null;
 /* E-236 (5 Dec 2026): a block carrying a usable PRE.solio with planted Solio Analytics figures, so every tie-break kind renders whatever
    the day's copy holds. The committed block's next gameweek is before GW15, where the real fold refuses tie-breaks (before-first),
    so the planted tie-breaks are made by the pipeline's own decideLineup on the pipeline's own lineups (pipeline/solio.cjs), with a
@@ -915,7 +987,9 @@ const FIX = {
     variants: [
       { ctx: (function () { const c = Object.assign({}, CTX); const d = {}; if (MCP && MCP.MC && MCP.MC.gw) d[MCP.MC.gw.next + ":claims"] = true; c.state = Object.assign({}, CTX.state, { done: d }); return c; })(),
         ui: uiFor("command", true), on: { sec: noop, rev: noop, done: noop }, mc: MCP },
-      { ctx: CTX_MKT, ui: uiFor("command", true), on: { sec: noop, rev: noop, done: noop }, mc: MCP }] },
+      { ctx: CTX_MKT, ui: uiFor("command", true), on: { sec: noop, rev: noop, done: noop }, mc: MCP }]
+      // E-259: the planted cup and head-to-head matches, every part open
+      .concat(MCP_MU ? [{ ctx: CTX, ui: uiFor("command", true), on: { sec: noop, rev: noop, done: noop }, mc: MCP_MU }] : []) },
   MoveList: { props: { ctx: CTX, tp: TP }, text: [] },
   TabPlan: {
     props: { ctx: CTX, ui: uiFor("plan", true), on: ON, plan: PLAN, onConfirm: noop, mc: MCP }, text: [],
@@ -933,7 +1007,9 @@ const FIX = {
       // E-236: the plan's first week after Solio Analytics tie-breaks, so plan-week-tb and the panel's taken lines render
       .concat(MCP_SOLIO ? [{ ctx: CTX, ui: UI_PLAN_SOLVED, on: ON, plan: PLAN, onConfirm: noop, mc: MCP_SOLIO }] : [])
       // E-238: the Bench Boost now world, so rev-pl-hz-sure and plan-bbnow-sure render once the chip is played
-      .concat(BBW ? [{ ctx: CTX, ui: UI_PLAN_SOLVED, on: ON, plan: PLAN, onConfirm: noop, mc: BBW.MBB }] : []),
+      .concat(BBW ? [{ ctx: CTX, ui: UI_PLAN_SOLVED, on: ON, plan: PLAN, onConfirm: noop, mc: BBW.MBB }] : [])
+      // E-259: the planted cup and head-to-head matches, every part open
+      .concat(MCP_MU ? [{ ctx: CTX, ui: UI_PLAN_SOLVED, on: ON, plan: PLAN, onConfirm: noop, mc: MCP_MU }] : []),
     fuzz: { ctx: CTX, ui: uiFor("plan", false), on: ON, plan: PLAN, onConfirm: noop, mc: MCP }
   },
   TabSquad: { props: { ctx: CTX, ui: uiFor("squad", true), on: ON, onConfirm: noop, mc: MCP }, text: [] },
@@ -983,6 +1059,8 @@ const FIX = {
       .concat(MCP_FORECAST ? [{ ctx: CTX, ui: uiFor("draft", true), on: ON, state: baseState, onLeague: noop, mc: MCP_FORECAST }] : [])
       // E-228: the settled sheet with PRE.certainty, so the head-to-head and sheet lines and the df-sure note render
       .concat(MCP_CERT_DRAFT ? [{ ctx: CTX, ui: uiFor("draft", true), on: ON, state: baseState, onLeague: noop, mc: MCP_CERT_DRAFT }] : [])
+      // E-259: the planted head-to-head matches with both sides' expected points, every part open
+      .concat(MCP_MU ? [{ ctx: CTX, ui: uiFor("draft", true), on: ON, state: baseState, onLeague: noop, mc: MCP_MU }] : [])
   },
   ForecastBlock: { props: { fv: F("forecastView")(MCP_FORECAST, "classic"), testid: "rv-forecast" }, text: ["testid"],
     variants: [{ fv: F("forecastView")(MCP_FORECAST, "draft"), testid: "df-forecast" }] },
@@ -990,6 +1068,17 @@ const FIX = {
   CertaintyLine: { props: { entry: CERT_FIX ? CERT_FIX.entries["c-wc-nowfh"] : null, testid: "plan-wcnow-sure", lead: "To GW19:" }, text: ["testid", "lead"],
     variants: CERT_FIX ? [{ entry: CERT_FIX.entries["c-wc-nowfh-season"], testid: "plan-wcnow-sure-season" }] : [] },
   CertaintyNote: { props: { cert: CERT_FIX, testid: "pl-sure", game: "classic" }, text: ["testid", "game"], variants: [{ cert: CERT_FIX, testid: "df-sure", game: "draft" }] },
+  /* E-259: the three match panels, from the planted matches with every part open, both games not drawn, both drawn with no
+     match, the shipped block's own matches, and the planted matches under another plan's certainty block (each a dash and why) */
+  MatchesWeek: { props: { view: MU_VIEW, rev: allOpen(), onRev: noop }, text: [],
+    variants: [{ view: MU_VIEW_NOT, rev: allOpen(), onRev: noop }, { view: MU_VIEW_EMPTY, rev: allOpen(), onRev: noop }, { view: F("matchupsView")(MCP_CERT_LAND), rev: allOpen(), onRev: noop }]
+      .concat(MU_VIEW_STALE ? [{ view: MU_VIEW_STALE, rev: allOpen(), onRev: noop }] : []) },
+  MatchesPlan: { props: { view: MU_VIEW, rev: allOpen(), onRev: noop }, text: [],
+    variants: [{ view: MU_VIEW_NOT, rev: allOpen(), onRev: noop }, { view: MU_VIEW_EMPTY, rev: allOpen(), onRev: noop }, { view: F("matchupsView")(MCP_CERT_LAND), rev: allOpen(), onRev: noop }]
+      .concat(MU_VIEW_STALE ? [{ view: MU_VIEW_STALE, rev: allOpen(), onRev: noop }] : []) },
+  MatchesDraft: { props: { view: MU_VIEW, rev: allOpen(), onRev: noop }, text: [],
+    variants: [{ view: MU_VIEW_NOT, rev: allOpen(), onRev: noop }, { view: MU_VIEW_EMPTY, rev: allOpen(), onRev: noop }, { view: F("matchupsView")(MCP_CERT_LAND), rev: allOpen(), onRev: noop }]
+      .concat(MU_VIEW_STALE ? [{ view: MU_VIEW_STALE, rev: allOpen(), onRev: noop }] : []) },
   /* 4D: the pitch view (Classic, then Draft), the season runway (and under reduced motion) and the certainty bar (a call, a coin flip, the second option favoured) */
   /* E-236: the second view's panel, Classic and Draft, from the planted usable block and from the real one */
   SolioPanel: { props: { view: MCP_SOLIO ? F("solioView")(MCP_SOLIO, "classic") : { ok: false, why: "none" }, game: "classic", rev: allOpen(), onRev: noop }, text: ["game"],
@@ -3053,7 +3142,7 @@ console.log("--- v110 D1 · Today: the landing card and the Command tab ---");
       .replace(/\s+/g, " ").replace(/ ([,.;:])/g, "$1").trim();
   };
   const MARKS = ["ld-draft", "ld-aside", "rev-ld-why", "rev-ld-cost", "rev-ld-flag", "rev-ld-quick", "ld-why", "ld-cost", "ld-quick",
-    "sec-cmd-last", "cmd-last-classic", "cmd-last-draft", "sec-cmd-next", "cmd-todo", "sec-cmd-flags", "cmd-flags-classic", "cmd-flags-draft", "cmd-delta",
+    "sec-cmd-matches", "cmd-matches", "sec-cmd-last", "cmd-last-classic", "cmd-last-draft", "sec-cmd-next", "cmd-todo", "sec-cmd-flags", "cmd-flags-classic", "cmd-flags-draft", "cmd-delta",
     "sec-cmd-notes", "cmd-notes-list", "sec-cmd-stand", "sec-cmd-checks", "sec-cmd-week"];
   const raw = function (html, id) {
     const hit = html.indexOf('data-testid="' + id + '"'); if (hit < 0) return "";
@@ -3332,16 +3421,17 @@ console.log("--- v110 D1 · Today: the landing card and the Command tab ---");
       (bad.length ? bad.join("; ") + " · " : "") + "why «" + why.slice(0, 90) + "» cost «" + cost.slice(0, 90) + "»");
   }
 
-  // (6) the Command tab: four sections before the season panel, which stays PRIMARY and the only one open at first paint
+  // (6) the Command tab: five sections before the season panel (the matches first, E-259), which stays PRIMARY and the only one open at first paint
   const c1 = tryRender("TabCommand", cmd({}));
   if (!assert("D1-the-Command-tab-first-paint-renders", c1.ok, c1.err && c1.err.message)) return;
   {
     const order = []; let sm; const SRE = /data-testid="sec-(cmd-[a-z]+)" aria-expanded="(true|false)"/g;
     const open = [];
     while ((sm = SRE.exec(c1.html))) { order.push(sm[1]); if (sm[2] === "true") open.push(sm[1]); }
-    const want = ["cmd-last", "cmd-next", "cmd-flags", "cmd-notes", "cmd-stand", "cmd-checks", "cmd-week"];
+    // E-259: the week's cup and head-to-head matches come first, closed (an objective beside the plan, not the week's instruction)
+    const want = ["cmd-matches", "cmd-last", "cmd-next", "cmd-flags", "cmd-notes", "cmd-stand", "cmd-checks", "cmd-week"];
     const t = plain(c1.html);
-    assert("D1-the-Command-tab-adds-last-next-flags-and-notes-before-cmd-stand-which-stays-PRIMARY-and-alone-open",
+    assert("D1-the-Command-tab-adds-matches-last-next-flags-and-notes-before-cmd-stand-which-stays-PRIMARY-and-alone-open",
       order.join(",") === want.join(",") && open.join(",") === "cmd-stand" && APP_PRIMARY.command === "cmd-stand" && t.indexOf("Before GW" + next) >= 0 && wordsOf(c1.html) < 500,
       "order " + order.join(",") + "; open " + open.join(",") + "; PRIMARY " + APP_PRIMARY.command + "; " + wordsOf(c1.html) + " words");
   }
@@ -4065,7 +4155,8 @@ console.log("--- E-228 · certainty and calibration ---");
     const fa = e.favours === "a", q = fa ? e.p : 1 - e.p, pct = Math.min(99, Math.max(1, Math.floor(q * 100 + 1e-9)));
     const S = scale || [0.60, 0.75, 0.90, 0.97]; let i = 0; while (i < S.length && q >= S[i]) i++;
     const word = pct <= 55 || i === 0 ? "a coin flip" : WORDS[i];
-    const h2h = e.game === "draft" && /^h2h/.test(String(e.kind || ""));
+    // E-259: a Classic cup or head-to-head match is a match too ("X comes out ahead"), in lock-step with certaintyText
+    const h2h = (e.game === "draft" && /^h2h/.test(String(e.kind || ""))) || (e.game === "classic" && /^(h2h|cup)$/.test(String(e.kind || "")));
     const opt = fa ? e.a : e.b;
     return { pct: pct, opt: opt, other: fa ? e.b : e.a, lo: sg(fa ? e.p10 : -e.p90), hi: sg(fa ? e.p90 : -e.p10), word: word,
       head: "How sure: " + pct + "% that " + (h2h ? opt + " comes out ahead" : "the better call is " + opt) + " (" + word + ")." };
@@ -4087,8 +4178,12 @@ console.log("--- E-228 · certainty and calibration ---");
   // the old sentence ("X is the better call") on a plural option read "the plan's 5 moves is the better call": it is caught
   const oldS = "How sure: 63% that A-CWN option is the better call (leaning). 80% range −23 to +40 points.";
   const mut1b = problems(oldS, CERT_FIX.entries["c-wc-nowfh"]);
-  assert("CE1-every-printed-number-of-a-certainty-line-is-its-entry's-field-and-the-sentence-names-the-better-call", bad1.length === 0 && ids.length >= 6 && mut1.indexOf("range") >= 0 && mut1b.indexOf("sentence or option") >= 0,
-    (bad1.join("; ") || ids.length + " entries printed exactly") + "; the moved-p90 mutation is caught (" + mut1.join(",") + "); the old sentence is caught (" + mut1b.join(",") + ")");
+  // E-259: a Classic cup or head-to-head match printed as a choice ("the better call is X") is caught
+  const mm0 = MU_IDS.classic.length ? CERT_FIX.entries[MU_IDS.classic[0].id] : null, mx0 = mm0 ? expect(mm0) : null;
+  const mut1c = mm0 ? problems("How sure: " + mx0.pct + "% that the better call is " + mx0.opt + " (" + mx0.word + "). 80% range " + mx0.lo + " to " + mx0.hi + " points.", mm0) : [];
+  assert("CE1-every-printed-number-of-a-certainty-line-is-its-entry's-field-and-the-sentence-names-the-better-call", bad1.length === 0 && ids.length >= 6 && mut1.indexOf("range") >= 0 && mut1b.indexOf("sentence or option") >= 0 &&
+    mut1c.indexOf("sentence or option") >= 0,
+    (bad1.join("; ") || ids.length + " entries printed exactly") + "; the moved-p90 mutation is caught (" + mut1.join(",") + "); the old sentence is caught (" + mut1b.join(",") + "); a Classic match as a choice is caught (" + mut1c.join(",") + ")");
   const at = function (p, fav, extra) { return Object.assign({}, CERT_FIX.entries["c-wc-nowfh"], { p: p, favours: fav || "a", word: CERT_VERBAL(p) }, extra || {}); };
   const t999 = lineOf(at(0.999)), t1 = lineOf(at(1)), t001 = lineOf(at(0.001, "b")), t0 = lineOf(at(0, "b"));
   const unclamped = function (e) { const x = expect(e), q = e.favours === "a" ? e.p : 1 - e.p; return "How sure: " + Math.floor(q * 100) + "% that the better call is " + x.opt + " (" + x.word + "). 80% range " + x.lo + " to " + x.hi + " points."; };
@@ -4130,7 +4225,9 @@ console.log("--- E-228 · certainty and calibration ---");
   // every placement, the sheet lines included (both constructed sheets exist: CE0)
   const reach = { "plan-wcnow-sure": hP, "plan-wcnow-sure-season": hP, "rev-pl-sure": hP, "pl-sure": hP, "ld-why-sure-moves": hL, "ld-why-sure-armband": hL,
     "rev-ld-sure": hL, "ld-sure": hL, "df-h2h-cal": hD, "df-h2h-sure": hD, "rev-df-sure": hD, "df-sure": hD, "df-sign-sure": hD, "df-claim-sure": hD,
-    "rev-df-claims-sure": hD, "df-claims-sure": hD, "sec-rw-calib": hR, "rw-calib": hR };
+    "rev-df-claims-sure": hD, "df-claims-sure": hD, "sec-rw-calib": hR, "rw-calib": hR,
+    // E-259: the Draft tab's head-to-heads, week by week (the Classic panels are held in the E-259 section on the planted feed)
+    "df-matches-sure": hD, "rev-df-matches-sure": hD, "df-matches-note-sure": hD };
   const miss = Object.keys(reach).filter(function (id) { return reach[id].indexOf(T(id)) < 0; });
   // and each line in a placement is its own entry's
   const inPlace = [["plan-wcnow-sure", hP, "c-wc-nowfh"], ["plan-wcnow-sure-season", hP, "c-wc-nowfh-season"], ["ld-why-sure-moves", hL, "c-moves-" + CERT_GW], ["ld-why-sure-armband", hL, "c-armband-" + CERT_GW]]
@@ -4166,7 +4263,8 @@ console.log("--- E-228 · certainty and calibration ---");
       ["word-unknown", withCert(base, each(function (e) { e.word = "word-X"; }), null)],
       ["string", withCert(base, "certainty", "calibration")]];
   };
-  const drew = function (html) { return html.indexOf('class="cert"') >= 0 || /rev-(pl|ld|df|df-claims)-sure/.test(html) || html.indexOf("cert-n") >= 0 || html.indexOf("sec-rw-calib") >= 0 || html.indexOf("df-h2h-cal") >= 0; };
+  const drew = function (html) { return html.indexOf('class="cert"') >= 0 || /rev-(pl|ld|df|df-claims)-sure/.test(html) || html.indexOf("cert-n") >= 0 || html.indexOf("sec-rw-calib") >= 0 || html.indexOf("df-h2h-cal") >= 0 ||
+    /rev-(cmd|plan|df)-matches-sure/.test(html) || html.indexOf("mu-note-head") >= 0 || /data-testid="(cmd|plan|df)-matches-win">\d/.test(html); };
   const leaks = [];
   let nVar = 0;
   variantsOf(MCP_SEASON || MCP).forEach(function (v) { nVar++; const h = plan(v[1]); if (drew(h) || /^threw/.test(h)) leaks.push("plan " + v[0]); });
@@ -4406,6 +4504,560 @@ console.log("--- E-228 · certainty and calibration ---");
   });
   ["", "C-WC", "c-", "x-wc-now", 7, null, "c-wc-nowfh\n"].forEach(function (id) { if (cE(MCP_CERT, id) !== null) jb.push("id " + JSON.stringify(id)); });
   assert("CE10-the-certainty-and-calibration-views-are-total-on-junk", jb.length === 0, jb.join(", ") || JK.length + " junk blocks (and as scales) and 7 junk ids give nothing");
+})();
+
+/* E-259 (19 Dec 2026) · the cup and head-to-head matches, each game on its own, drawn from the planted feed (MCP_MU). The rules,
+   each shown to bite:
+   MU-C0 the fixtures build with exactly the entries the planted feed implies (qa/lib_matchups.cjs expected()), never a count
+         the calendar moves (19 Dec 2026's review);
+   MU-C1 every match prints its own entry's chance (rounded down, held to 1..99) and both sides' expected points to one decimal,
+         an unchanced match prints dashes and its reason, and the wins expected is the sum of the printed entries' p; a moved p
+         is caught;
+   MU-C2 a match whose entry is missing or failed prints a dash and why, the others keep their calibrated chance and the note
+         counts only them, and no drawn figure ever takes a calibrated one's place (N5 and E-229 as restated on 19 Dec 2026); the
+         settle rule before the review (the whole column swapped to the drawn figures, the gap given no reason) is caught;
+   MU-C3 each game on its own (N3): the Plan's panel prints no Draft opponent, entry or limit and sits on the Plan tab alone, the
+         Draft's prints no Classic one and sits on the Draft tab alone, and the Now tab's two blocks and two notes keep to their
+         game; the halves swapped is caught;
+   MU-C4 each note prints the limits of exactly the matches its panel prints, each once; "Every call here" holds only a limit
+         every printed match carries, and a limit some carry sits once under their labels together; the grouping before E-259
+         (a limit two of three carry printed as every call's) is caught;
+   MU-C5 the Now tab: each How-sure line is its own match's entry, in order; each match names the players it turns on with each
+         side's armband (a player both field named as both), the fifteen they are held on and the chips they still hold; a game
+         not drawn says why in plain words; the labels before the review (one side's, off the net weight alone) are caught;
+   MU-C6 absent, stale and junk: no PRE.matchups, another plan's, or junk draws no chance and says why, a certainty block for
+         another plan draws the matches without a chance and says why for each, and nothing throws; the hash gate is what hides
+         another plan's;
+   MU-C7 first paint: the three sections are closed and print the same words whatever the matches hold;
+   MU-C8 a league whose fixtures were not read is named with its why in the Plan and Now panels, and nowhere in Draft's;
+   MU-C9 a cup won reads "won the cup", never a next round to come; through, out and in each read as theirs;
+   MU-C10 the swing reveal names players only where a line does.
+   The page's own mutations (C2, C5, C8 to C10) are a copy of the app with one anchor replaced, as the Solio block's are. */
+console.log("");
+console.log("--- E-259 · the cup and head-to-head matches ---");
+(function () {
+  // the entries the planted feed implies, by the rule (Classic: qa/lib_matchups.cjs expected() on the fixture's horizon; Draft: every
+  // unfinished head-to-head of his from the next deadline to the fixture's re-draft), so no count here is one the calendar moves
+  const wantC = MU_FEED && MU_HZ ? MU_LIB.expected(MU_FEED, MU_HZ.classic) : null, meD = MCP && MCP.MC && MCP.MC.draft ? MCP.MC.draft.me : null;
+  const wantD = MU_HZ && meD ? (MCP.MC.draft.matches || []).filter(function (m) { return (m.a === meD || m.b === meD) && !m.fin && m.gw >= MCP.MC.gw.next && m.gw <= MU_HZ.draft; })
+    .map(function (m) { return m.gw; }).sort(function (a, b) { return a - b; }).map(function (g) { return "d-h2h-" + g; }) : null;
+  const idsC = MU_IDS.classic.map(function (x) { return x.id; }).join(), idsD = MU_IDS.draft.map(function (x) { return x.id; }).join();
+  if (!MU_PLANTED || !MCP_MU || !MU_VIEW || !wantC || !wantD || idsC !== wantC.classic.join() || idsD !== wantD.join() || MU_IDS.classic.length < 3 || MU_IDS.draft.length < 1 || wantC.unchanced.length !== 2) {
+    assert("MU-C0-the-matches-fixtures-build-with-exactly-the-entries-the-planted-feed-implies", false, "planted " + !!MU_PLANTED + (MU_THREW ? " (" + MU_THREW + ")" : "") + ", block " + !!MCP_MU +
+      ", Classic «" + idsC + "» for «" + (wantC ? wantC.classic.join() : "none") + "», Draft «" + idsD + "» for «" + (wantD ? wantD.join() : "none") + "»");
+    return;
+  }
+  const cE = F("certaintyEntry"), muV = F("matchupsView"), one = F("one");
+  const missE = MU_IDS.classic.concat(MU_IDS.draft).filter(function (x) { return !cE(MCP_MU, x.id); }).map(function (x) { return x.id; });
+  assert("MU-C0-the-matches-fixtures-build-with-exactly-the-entries-the-planted-feed-implies", missE.length === 0 && MU_VIEW.classic.ok === true && MU_VIEW.draft.ok === true && MU_VIEW.classic.cal === true && MU_VIEW.draft.cal === true,
+    MU_IDS.classic.length + " Classic and " + MU_IDS.draft.length + " Draft chanced matches, as the planted feed implies, each with a sound entry" + (missE.length ? "; no entry for " + missE.join(",") : ""));
+  const T = function (id) { return 'data-testid="' + id + '"'; };
+  const escH = function (x) { return String(x).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#x27;"); };
+  const same = function (a, b) { return JSON.stringify(a) === JSON.stringify(b); };
+  const pctOf = function (p) { return Math.min(99, Math.max(1, Math.floor(p * 100 + 1e-9))); };
+  const rd = function (name, view, rev) { const r = tryRender(name, { view: view, rev: rev || allOpen(), onRev: noop }); return r.ok ? r.html : "threw " + (r.err && r.err.message); };
+  const rowsOf = function (html, tid) { const out = []; let m; const RE = new RegExp('<span class="rt dim">([^<]*)</span><span class="rt[^"]*" data-testid="' + tid + '">([^<]*)</span>', "g");
+    while ((m = RE.exec(html))) out.push([m[1], m[2]]); return out; };
+  const flatC = function (M) { return [].concat.apply([], M.classic.weeks.map(function (w) { return w.matches; })); };
+  // what a game's table must print, independently of the view: each match's own entry in the block it is drawn with, calibrated,
+  // or a dash where the match has none (N5 and E-229 as restated on 19 Dec 2026: a drawn figure never stands in for one)
+  const wantRows = function (M, cert, game) {
+    const ms = game === "classic" ? flatC(M) : M.draft.weeks.map(function (w) { return { entry: w.entry }; });
+    return ms.map(function (m) { const e = typeof m.entry === "string" && cert.entries[m.entry] && cert.entries[m.entry].ok === true ? cert.entries[m.entry] : null;
+      return [e ? one(e.basis.sides.a.ep) + "–" + one(e.basis.sides.b.ep) : "—", e ? pctOf(e.p) + "%" : "—"]; });
+  };
+  const hPl = rd("MatchesPlan", MU_VIEW), hDr = rd("MatchesDraft", MU_VIEW), hWk = rd("MatchesWeek", MU_VIEW);
+  /* A copy of the app with anchors replaced, evaluated beside the real one, for the page's own mutations (the Solio block's pattern,
+     5 Dec 2026): an anchor not in the app exactly once, or a copy that does not transpile, says "mutation not applied" and is never
+     read as a bite; a copy whose property goes red, or throws while it runs, is one. */
+  const muMut = function (pairs) { let src = SRC; pairs.forEach(function (p) { if (src.split(p[0]).length !== 2) throw new Error("mutation not applied: the anchor is not in the app exactly once: " + p[0].slice(0, 60)); src = src.replace(p[0], function () { return p[1]; }); });
+    let code; try { code = esbuild.transformSync(src + EPILOGUE, { loader: "jsx", jsx: "transform", format: "cjs", target: "node22" }).code; } catch (e) { throw new Error("mutation not applied: the mutated app did not transpile"); }
+    const M = { exports: {} }; new Function("require", "module", "exports", code)(appRequire, M, M.exports); return M.exports.__FNS__; };
+  const muBite = function (pairs, prop) { try { return prop(muMut(pairs)) === false ? "bites" : "the mutated page still passes"; } catch (e) { const m = String(e && e.message || e); return m.indexOf("mutation not applied") === 0 ? m : "bites"; } };
+  const rdM = function (FN, name, view) { try { return RDS.renderToStaticMarkup(React.createElement(FN[name], { view: view, rev: allOpen(), onRev: noop })); } catch (e) { return "threw " + (e && e.message); } };
+
+  // MU-C1
+  const gotC = rowsOf(hPl, "plan-matches-win"), gotD = rowsOf(hDr, "df-matches-win"), wC = wantRows(MU_PLANTED, CERT_FIX, "classic"), wD = wantRows(MU_PLANTED, CERT_FIX, "draft");
+  const sumP = function (xs) { return one(xs.reduce(function (s, x) { return s + CERT_FIX.entries[x.id].p; }, 0)); };
+  const winsC = hPl.indexOf(escH("About " + sumP(MU_IDS.classic) + " wins expected from these " + MU_IDS.classic.length + " (a tie as half), after calibration.")) >= 0;
+  const winsD = hDr.indexOf(escH("About " + sumP(MU_IDS.draft) + " wins expected from these " + MU_IDS.draft.length + " (a tie as half), after calibration.")) >= 0;
+  const unch = [].concat.apply([], MU_PLANTED.classic.weeks.map(function (w) { return w.matches.filter(function (m) { return typeof m.entry !== "string"; }).map(function (m) { return { gw: w.gw, why: m.why }; }); }));
+  const unchOk = unch.length === wantC.unchanced.length && unch.every(function (u) { return typeof u.why === "string" && u.why.length > 0 && hPl.indexOf(escH(u.why)) >= 0; });
+  /* 19 Dec 2026's second read: the "moved p" here once only checked the check (an expectation built from a moved p differs from
+     the page whatever the page does); a copy of the app that prints the drawn figure in place of the calibrated one is run instead. */
+  const c1Rows = function (FN) { return same(rowsOf(rdM(FN, "MatchesPlan", FN.matchupsView(MCP_MU)), "plan-matches-win"), wC); };
+  const bites1 = muBite([["cal: e ? pctOf(e.p) : null,", "cal: e ? pctOf(e.pRaw) : null,"]], c1Rows);
+  assert("MU-C1-every-match-prints-its-own-entry's-chance-and-both-sides'-expected-points-and-the-wins-expected-is-the-sum-of-p",
+    gotC.length === flatC(MU_PLANTED).length && same(gotC, wC) && gotD.length === MU_PLANTED.draft.weeks.length && same(gotD, wD) && winsC && winsD && unchOk && c1Rows(FNS) && bites1 === "bites",
+    "Classic " + gotC.length + " rows " + (same(gotC, wC) ? "exact" : JSON.stringify(gotC.slice(0, 4)) + " against " + JSON.stringify(wC.slice(0, 4))) +
+      "; Draft " + gotD.length + " rows " + (same(gotD, wD) ? "exact" : JSON.stringify(gotD) + " against " + JSON.stringify(wD)) +
+      "; wins expected " + winsC + "/" + winsD + "; " + unch.length + " unchanced, each with its reason " + unchOk + "; the drawn figure printed in place of the calibrated one: " + bites1);
+
+  // MU-C2 (restated 19 Dec 2026, the review's P1 and P2): one entry missing and one failed with a plain why; then one failed with a why
+  // that names a file, which is never printed
+  const cMiss = MU_IDS.classic[1].id, cFail = MU_IDS.classic[2].id;
+  const mOf = function (id) { const x = MU_IDS.classic.filter(function (y) { return y.id === id; })[0], m = flatC(MU_PLANTED).filter(function (y) { return y.entry === id; })[0]; return { gw: x.gw, opp: m.opp.team }; };
+  const whyLine = function (id, why) { const o = mOf(id); return "GW" + o.gw + " v " + o.opp + ": " + why + "."; };
+  const miss1 = JSON.parse(JSON.stringify(CERT_FIX)); delete miss1.entries[cMiss];
+  miss1.entries[cFail] = { ok: false, game: "classic", kind: "cup", why: "no legal eleven in the fifteen they are held on" };
+  const mcMiss = withCert(muWith(MCP, MU_PLANTED), miss1, CALIB_FIX), vMiss = muV(mcMiss), hPm = rd("MatchesPlan", vMiss), hDm = rd("MatchesDraft", vMiss), hWm = rd("MatchesWeek", vMiss);
+  const gotCm = rowsOf(hPm, "plan-matches-win"), wantCm = wantRows(MU_PLANTED, miss1, "classic");
+  const rMiss = whyLine(cMiss, "its chance could not be drawn in this build"), rFail = whyLine(cFail, "its chance could not be drawn: no legal eleven in the fifteen they are held on");
+  const restC = MU_IDS.classic.filter(function (x) { return x.id !== cMiss && x.id !== cFail; });
+  const calNote = hPm.indexOf(escH("Win: your chance of coming out ahead after calibration on the record (a tie counts half), rounded down. About " + sumP(restC) + " wins expected from these " + restC.length + " (a tie as half), after calibration.")) >= 0 &&
+    !/\bas drawn\b/.test(hPm);
+  const nowLine = hWm.indexOf(escH("v " + mOf(cMiss).opp + " · its chance could not be drawn in this build")) >= 0;
+  const draftStays = same(rowsOf(hDm, "df-matches-win"), wD) && hDm.indexOf("after calibration on the record") >= 0;
+  const miss2 = JSON.parse(JSON.stringify(CERT_FIX)); miss2.entries[cFail] = { ok: false, game: "classic", kind: "cup", why: "no Draft roster in data/mc_data.json" };
+  const hPf = rd("MatchesPlan", muV(withCert(muWith(MCP, MU_PLANTED), miss2, CALIB_FIX)));
+  const plainOnly = hPf.indexOf(escH(whyLine(cFail, "its chance could not be drawn in this build"))) >= 0 && hPf.indexOf("mc_data") < 0;
+  const c2Held = function (FN) { const h = rdM(FN, "MatchesPlan", FN.matchupsView(mcMiss)); return same(rowsOf(h, "plan-matches-win"), wantCm) && h.indexOf(escH(rMiss)) >= 0 && h.indexOf(escH(rFail)) >= 0; };
+  const bites2 = muBite([["      v.cal = rows.some(function (m) { return m.cal !== null; });\n      rows.forEach(function (m) { m.pct = m.cal; if (m.cal === null && !m.why) m.why = noChance(m.want); });",
+    "      v.cal = rows.length > 0 && rows.every(function (m) { return m.cal !== null; });\n      rows.forEach(function (m) { m.pct = v.cal ? m.cal : m.raw; });"]], c2Held);
+  assert("MU-C2-a-match-whose-entry-is-missing-or-failed-prints-a-dash-and-why-the-others-stay-calibrated-and-no-drawn-figure-is-ever-printed",
+    same(gotCm, wantCm) && gotCm.filter(function (r) { return r[1] === "—"; }).length === unch.length + 2 && hPm.indexOf(escH(rMiss)) >= 0 && hPm.indexOf(escH(rFail)) >= 0 &&
+      calNote && nowLine && draftStays && plainOnly && c2Held(FNS) && bites2 === "bites",
+    "Classic " + (same(gotCm, wantCm) ? "calibrated with two dashes" : JSON.stringify(gotCm.slice(0, 4)) + " against " + JSON.stringify(wantCm.slice(0, 4))) + "; reasons " + (hPm.indexOf(escH(rMiss)) >= 0) + "/" + (hPm.indexOf(escH(rFail)) >= 0) +
+      "; the note calibrated over " + restC.length + " " + calNote + "; the Now line " + nowLine + "; Draft stays calibrated " + draftStays + "; a file named in a why is never printed " + plainOnly + "; the old settle rule: " + bites2);
+
+  // MU-C3
+  /* The same managers play both games, so a team name can be in both halves (on the committed snapshot two Draft opponents
+     are Classic opponents too): a game is told by its leagues' names, by the entry and limit marks, and by the team names
+     that only its own half carries, anywhere in it (the weeks, the fixtures after and the record's results). */
+  const namesIn = function (half, draft) {
+    const out = [], add = function (n) { if (typeof n === "string" && n.trim() && out.indexOf(n) < 0) out.push(n); };
+    if (draft) { half.weeks.concat(half.later).forEach(function (w) { add(w.opp); }); ((half.record && half.record.results) || []).forEach(function (r) { add(r.opp); }); }
+    else { half.weeks.concat(half.later).forEach(function (w) { w.matches.forEach(function (m) { add(m.opp && m.opp.team); }); });
+      (half.record || []).forEach(function (r) { (r.results || []).forEach(function (x) { add(x.opp && x.opp.team); }); }); }
+    return out;
+  };
+  const cAll = namesIn(MU_PLANTED.classic, false), dAll = namesIn(MU_PLANTED.draft, true);
+  const dOnly = dAll.filter(function (n) { return cAll.indexOf(n) < 0; }), cOnly = cAll.filter(function (n) { return dAll.indexOf(n) < 0; });
+  const DLG = MCP_MU.MC.draft && MCP_MU.MC.draft.league && typeof MCP_MU.MC.draft.league.name === "string" ? MCP_MU.MC.draft.league.name : "";
+  const CLG = ["FPL Cup"].concat(flatC(MU_PLANTED).map(function (m) { return m.kind === "h2h" && m.league ? m.league.name : null; }).filter(function (n, i, a) { return typeof n === "string" && n && a.indexOf(n) === i; }));
+  const DM = new RegExp("A-D[HM]\\d|B-D[HM]\\d|Limit-D[HM]\\d|Limit-SH-draft|d-h2h-" + (DLG ? "|" + escH(DLG).replace(/[.*+?^${}()|[\]\\]/g, "\\$&") : ""));
+  const CM = new RegExp("A-CM\\d|B-CM\\d|Limit-CM\\d|Limit-SH-classic|c-(h2h|cup)-|" + CLG.map(function (n) { return escH(n).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }).join("|"));
+  const hasAny = function (html, names) { return names.filter(function (n) { return html.indexOf(escH(n)) >= 0; }); };
+  const cut = function (html, from, to) { const a = html.indexOf(T(from)); if (a < 0) return ""; const b = to ? html.indexOf(T(to), a + 1) : -1; return html.slice(a, b < 0 ? html.length : b); };
+  const wkC = cut(hWk, "cmd-matches-classic", "cmd-matches-draft"), wkD = cut(hWk, "cmd-matches-draft", "cmd-matches-more");
+  const ntC = cut(hWk, "cmd-matches-note-classic", "mu-note-head-draft"), ntD = cut(hWk, "cmd-matches-note-draft", null);
+  const tP = tryRender("TabPlan", { ctx: CTX, ui: UI_PLAN_SOLVED, on: ON, plan: PLAN, onConfirm: noop, mc: MCP_MU }), tD = tryRender("TabDraft", { ctx: CTX, ui: uiFor("draft", true), on: ON, state: baseState, onLeague: noop, mc: MCP_MU });
+  const tC = tryRender("TabCommand", { ctx: CTX, ui: uiFor("command", true), on: { sec: noop, rev: noop, done: noop }, mc: MCP_MU });
+  const n3 = [];
+  if (!DLG || CLG.length < 3) n3.push("the leagues' names are missing (Draft «" + DLG + "», Classic " + CLG.length + ")");
+  if (hasAny(hPl, dOnly).length || DM.test(hPl) || !CM.test(hPl)) n3.push("the Plan panel: Draft-only names " + hasAny(hPl, dOnly).join("/") + ", Draft marks " + DM.test(hPl) + ", Classic marks " + CM.test(hPl));
+  if (hasAny(hDr, cOnly).length || CM.test(hDr) || !DM.test(hDr)) n3.push("the Draft panel: Classic-only names " + hasAny(hDr, cOnly).join("/") + ", Classic marks " + CM.test(hDr) + ", Draft marks " + DM.test(hDr));
+  if (!wkC || !wkD || hasAny(wkC, dOnly).length || DM.test(wkC) || hasAny(wkD, cOnly).length || CM.test(wkD) || !CM.test(wkC) || !DM.test(wkD)) n3.push("the Now tab's blocks mix the games");
+  if (!ntC || !ntD || DM.test(ntC) || !CM.test(ntC) || CM.test(ntD) || !DM.test(ntD)) n3.push("the Now tab's notes mix the games");
+  if (!tP.ok || !tD.ok || !tC.ok) n3.push("a tab threw");
+  else if (tP.html.indexOf(T("plan-matches")) < 0 || tP.html.indexOf(T("df-matches")) >= 0 || tD.html.indexOf(T("df-matches")) < 0 || tD.html.indexOf(T("plan-matches")) >= 0 ||
+    tC.html.indexOf(T("cmd-matches")) < 0 || tC.html.indexOf(T("plan-matches")) >= 0 || tC.html.indexOf(T("df-matches")) >= 0) n3.push("a panel on the wrong tab");
+  const sw = Object.assign({}, MU_VIEW, { classic: MU_VIEW.draft, draft: MU_VIEW.classic }), hSw = rd("MatchesPlan", sw), hSwD = rd("MatchesDraft", sw);
+  const bites3 = DM.test(hSw) && CM.test(hSwD);
+  assert("MU-C3-each-game-on-its-own-the-Plan-panel-is-Classic-the-Draft-panel-Draft-and-the-Now-blocks-keep-apart-(N3)", n3.length === 0 && bites3,
+    (n3.join("; ") || "Plan " + hasAny(hPl, cOnly).length + " Classic-only names and no Draft mark, Draft " + hasAny(hDr, dOnly).length + " Draft-only names and no Classic mark (" + (cAll.length - cOnly.length) + " team names are in both games), the Now tab's blocks and notes apart, each panel on its own tab") +
+      "; the halves swapped is caught " + bites3);
+
+  // MU-C4
+  const noteOf = function (html, tid) { const a = html.indexOf(T(tid)); if (a < 0) return ""; const b = html.indexOf(T(tid + "-limits"), a); if (b < 0) return ""; const c = html.indexOf("</ul></div></div>", b); return html.slice(a, c < 0 ? html.length : c + 17); };
+  const lisOf = function (h) { const out = []; let m; const RE = /<li>([^<]*)<\/li>/g; while ((m = RE.exec(h))) out.push(m[1]); return out; };
+  const allIds = Object.keys(CERT_FIX.entries);
+  const limBad = function (h, printed) {
+    const lis = lisOf(h), want = [], out = [];
+    printed.forEach(function (id) { CERT_FIX.entries[id].basis.limits.forEach(function (s) { if (want.indexOf(s) < 0) want.push(s); }); });
+    want.forEach(function (s) { if (lis.indexOf(s) < 0) out.push("missing «" + s.slice(0, 24) + "»"); });
+    allIds.filter(function (id) { return printed.indexOf(id) < 0; }).forEach(function (id) { CERT_FIX.entries[id].basis.limits.forEach(function (s) { if (want.indexOf(s) < 0 && lis.indexOf(s) >= 0) out.push("unprinted " + id); }); });
+    lis.forEach(function (s, i) { if (lis.indexOf(s) !== i) out.push("twice «" + s.slice(0, 24) + "»"); });
+    return out;
+  };
+  const gw0C = MU_IDS.classic.filter(function (x) { return x.gw === MU_VIEW.classic.gw; }).map(function (x) { return x.id; });
+  const gw0D = MU_IDS.draft.filter(function (x) { return x.gw === MU_VIEW.draft.gw; }).map(function (x) { return x.id; });
+  const placed = [["plan-matches-note-sure", hPl, MU_IDS.classic.map(function (x) { return x.id; })], ["df-matches-note-sure", hDr, MU_IDS.draft.map(function (x) { return x.id; })],
+    ["cmd-matches-note-classic", hWk, gw0C], ["cmd-matches-note-draft", hWk, gw0D]];
+  const nBad = [];
+  placed.forEach(function (p) { const h = noteOf(p[1], p[0]); if (!h) { nBad.push(p[0] + " not drawn"); return; } const o = limBad(h, p[2]); if (o.length) nBad.push(p[0] + ": " + o.slice(0, 3).join(", ")); });
+  // the grouping: three Classic matches of which two carry one more limit
+  const groupsOf = function (html, tid) {
+    const a = html.indexOf(T(tid + "-limits-shared")), shared = a < 0 ? [] : lisOf(html.slice(a, html.indexOf("</ul>", a)));
+    const own = []; let m; const RE = new RegExp('data-testid="' + tid + '-limits-own" data-id="([^"]*)"><div class="dim">([^<]*)</div><ul>([\\s\\S]*?)</ul>', "g");
+    while ((m = RE.exec(html))) own.push({ id: m[1], label: m[2], lims: lisOf(m[3]) });
+    return { shared: shared, own: own };
+  };
+  const PAIR = "Limit-PAIR: a limit two of the three matches carry.";
+  const C3 = JSON.parse(JSON.stringify(CERT_FIX)), XYZ = gw0C.slice(0, 3);
+  C3.entries[XYZ[0]].basis.limits.push(PAIR); C3.entries[XYZ[1]].basis.limits.push(PAIR);
+  const LAB = {}; LAB[XYZ[0]] = "Label X"; LAB[XYZ[1]] = "Label Y"; LAB[XYZ[2]] = "Label Z";
+  const rPair = tryRender("CertaintyNote", { cert: C3, testid: "mu-pair", game: "classic", ids: XYZ, labels: LAB }), hPair = rPair.ok ? rPair.html : "";
+  const pairCheck = function (g) {
+    const pg = g.own.filter(function (x) { return x.label === "Label X and Label Y:"; })[0], all = [].concat.apply(g.shared.slice(), g.own.map(function (x) { return x.lims; }));
+    return same(g.shared, certLims("classic", "CM0").filter(function (x) { return /^Limit-SH-/.test(x); })) && !!pg && same(pg.lims, [PAIR]) && all.filter(function (s) { return s === PAIR; }).length === 1 &&
+      same(g.own.map(function (x) { return x.label; }), ["Label X:", "Label X and Label Y:", "Label Y:", "Label Z:"]) && g.own.every(function (x) { return x.lims.length > 0; });
+  };
+  const gPair = groupsOf(hPair, "mu-pair"), pairOk = XYZ.length === 3 && pairCheck(gPair);
+  /* mutation: the grouping before E-259 printed a limit two entries carry under "Every call here". 19 Dec 2026's second read: it
+     was once rebuilt here by editing the rendered string, which only checked the check; a copy of the app with the rule before
+     E-259 (a limit any two printed entries share is every call's) is run instead. */
+  const pairHeld = function (FN) { try { return pairCheck(groupsOf(RDS.renderToStaticMarkup(React.createElement(FN.CertaintyNote, { cert: C3, testid: "mu-pair", game: "classic", ids: XYZ, labels: LAB })), "mu-pair")); } catch (e) { return false; } };
+  const bites4 = muBite([["return carriers[s].length === pick.length; }) : [];", "return carriers[s].length > 1; }) : [];"]], pairHeld);
+  let hOld = "";
+  { const k = hPair.indexOf(">Label X and Label Y:<"), a = k < 0 ? -1 : hPair.lastIndexOf("<div ", k - 1), b = k < 0 ? -1 : hPair.indexOf("</ul></div>", k);
+    const sA = hPair.indexOf(T("mu-pair-limits-shared")), sB = sA < 0 ? -1 : hPair.indexOf("</ul>", sA);
+    if (a >= 0 && b >= 0 && sB >= 0 && sB < a) hOld = hPair.slice(0, sB) + "<li>" + PAIR + "</li>" + hPair.slice(sB, a) + hPair.slice(b + 11); }
+  const strCaught = hOld !== "" && !pairCheck(groupsOf(hOld, "mu-pair"));   // the check itself tells the old grouping apart
+  assert("MU-C4-each-note-prints-the-limits-of-exactly-its-panel's-matches-and-a-shared-limit-sits-with-exactly-the-matches-that-carry-it",
+    nBad.length === 0 && pairOk && pairHeld(FNS) && strCaught && bites4 === "bites",
+    (nBad.join("; ") || placed.length + " notes, each with its own matches' limits and no other's") + "; grouping " + pairOk + " (" + JSON.stringify(gPair.own.map(function (x) { return x.label; })) + ")" +
+      "; the grouping before E-259, as a copy of the app: " + bites4 + " (and as text, told apart: " + strCaught + ")");
+
+  // MU-C5
+  const wk0C = MU_VIEW.classic.weeks[0].matches, wk0D = MU_VIEW.draft.weeks[0].matches;
+  const sureE = wk0C.filter(function (m) { return !!m.entry; }).map(function (m) { return m.entry; }).concat(wk0D.filter(function (m) { return !!m.entry; }).map(function (m) { return m.entry; }));
+  const lineHtml = function (e) { return render("CertaintyLine", { entry: e, testid: "cmd-matches-sure-line", scale: CERT_FIX.scale }); };
+  const inOrder = function (html, parts) { let at = 0; return parts.every(function (p) { const k = html.indexOf(p, at); if (k < 0) return false; at = k + p.length; return true; }); };
+  const linesOk = sureE.length === gw0C.length + gw0D.length && inOrder(hWk, sureE.map(lineHtml)) && (hWk.match(/data-testid="cmd-matches-sure-line"/g) || []).length === sureE.length;
+  // 19 Dec 2026's second read: the reversed order was once only searched for in the real page (a check of the check); a copy of
+  // the app that lists this week's Classic lines in reverse is run instead
+  const ordHeld = function (FN) { return inOrder(rdM(FN, "MatchesWeek", FN.matchupsView(MCP_MU)), sureE.map(lineHtml)); };
+  const bitesOrd = sureE.length >= 2 ? muBite([["const sureC = wkC ? wkC.matches.filter(function (m) { return !!m.entry; }) : [],", "const sureC = wkC ? wkC.matches.filter(function (m) { return !!m.entry; }).reverse() : [],"]], ordHeld) : "fewer than two lines to order";
+  const P = MCP_MU.E.P, CHIP = { wildcard: "a wildcard", freehit: "a free hit", bboost: "a bench boost", "3xc": "a triple captain" };
+  const listOf = function (a) { return a.length <= 1 ? a.join("") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1]; };
+  // what the page must print for each swing player: the fixture's own labels, in order (MU_SWING_LABELS), never the page's rule
+  const swingText = function (sw0, draft) { const L = draft ? MU_SWING_LABELS.draft : MU_SWING_LABELS.classic;
+    return sw0.filter(function (x) { return P[x.id] && P[x.id].n && x.w !== 0; }).slice(0, 5).map(function (x, k) { return P[x.id].n + " (" + L[k] + ")"; }).join(", "); };
+  const wk0P = MU_PLANTED.classic.weeks[0].matches;
+  const wantLine = function (m, sw0) {
+    const bits = [];
+    if (sw0.length) bits.push("turns on " + swingText(sw0, false));
+    if (m.held) bits.push(m.held.reverted ? "held on the fifteen they go back to after their free hit (GW" + m.held.event + ")" : "held on their GW" + m.held.event + " fifteen");
+    if (Array.isArray(m.chipsLeft)) { const ch = m.chipsLeft.filter(function (c) { return !!CHIP[c]; }).map(function (c) { return CHIP[c]; }); bits.push(ch.length ? "they still hold " + listOf(ch) : "they hold no chip in this set"); }
+    return "v " + m.opp.team + ": " + bits.join("; ") + ".";
+  };
+  const swC = wk0P.filter(function (m) { return typeof m.entry === "string"; }).map(function (m) { return wantLine(m, CERT_FIX.entries[m.entry].basis.swing); });
+  const swD = MU_PLANTED.draft.weeks.slice(0, 1).map(function (w) { return "v " + w.opp + ": turns on " + swingText(CERT_FIX.entries[w.entry].basis.swing, true) + "."; });
+  const swIn = cut(hWk, "cmd-matches-swing", "rev-cmd-matches-sure");
+  const swOk = swC.length === gw0C.length && swC.concat(swD).every(function (t) { return swIn.indexOf(escH(t)) >= 0; }) && /\(yours, captain\)/.test(swIn) && /\(theirs, triple captain\)/.test(swIn) &&
+    /\(your captain, in their eleven too\)/.test(swIn) && /\(their captain, in your eleven too\)/.test(swIn);
+  // the labelling before the review (one side's, off the net weight alone), put back in a copy of the app, is caught
+  const swHeld = function (FN) { const s = cut(rdM(FN, "MatchesWeek", FN.matchupsView(MCP_MU)), "cmd-matches-swing", "rev-cmd-matches-sure"); return swC.length > 0 && swC.every(function (t) { return s.indexOf(escH(t)) >= 0; }); };
+  const bitesSw = muBite([['" (" + whose(x) + ")"', '" (" + (x.w > 0 ? "yours" : "theirs") + (!draft && Math.abs(x.w) >= 3 ? ", triple captain" : !draft && Math.abs(x.w) >= 2 ? ", captain" : "") + ")"']], swHeld);
+  // a block whose swing carries no side weights says only which side each player's net weight counts for
+  const noAB = JSON.parse(JSON.stringify(CERT_FIX)); noAB.entries[gw0C[0]].basis.swing.forEach(function (x) { delete x.a; delete x.b; });
+  const mAB = muV(withCert(muWith(MCP, MU_PLANTED), noAB, CALIB_FIX)).classic.weeks[0].matches.filter(function (m) { return m.id === gw0C[0]; })[0];
+  const abOk = !!mAB && mAB.swing.length === 5 && mAB.swing.every(function (t, k) { const x = noAB.entries[gw0C[0]].basis.swing[k]; return t === P[x.id].n + " (" + (x.w > 0 ? "counts for you" : "counts for them") + ")"; });
+  const hNot = rd("MatchesWeek", MU_VIEW_NOT), shipV = muV(MCP_CERT_LAND);
+  const whyOk = hNot.indexOf(escH("Not drawn in this build: the planted reason, Classic.")) >= 0 && hNot.indexOf(escH("Not drawn in this build: the planted reason, Draft.")) >= 0 &&
+    [shipV.classic, shipV.draft].filter(function (g) { return !g.ok; }).every(function (g) { return typeof g.why === "string" && g.why.length > 0 && !/data\/|\.json|\.cjs|\.js\b|undefined|NaN/.test(g.why); });
+  assert("MU-C5-the-Now-tab-prints-each-match's-own-line-in-order-what-it-turns-on-with-each-side's-armband-the-fifteen-held-and-the-chips-and-why-a-game-is-not-drawn",
+    linesOk && ordHeld(FNS) && bitesOrd === "bites" && swOk && swHeld(FNS) && bitesSw === "bites" && abOk && whyOk,
+    sureE.length + " lines in order " + linesOk + " (the Classic lines reversed in a copy of the app: " + bitesOrd + "); " + (swC.length + swD.length) + " swing lines " + swOk + " (the labels before the review: " + bitesSw + "); without side weights " + abOk + "; plain reasons " + whyOk);
+
+  // MU-C6
+  const panelOf = function (html, tid) { const a = html.indexOf(T(tid)); if (a < 0) return ""; const b = html.indexOf('data-testid="sec-', a); return html.slice(a, b < 0 ? html.length : b); };
+  const STALE = Object.assign({}, MCP_MU, { PRE: Object.assign({}, MCP_MU.PRE, { hash: "another-plan" }) });
+  const WHY_NONE = ["no cup or head-to-head matches were worked out for it", "no head-to-head matches were worked out for it"], WHY_STALE = ["the matches were worked out for another plan", "the matches were worked out for another plan"];
+  const cases = [["absent", muWith(MCP_CERT_LAND, undefined), WHY_NONE], ["a string", muWith(MCP_CERT_LAND, "matchups"), WHY_NONE], ["another plan's", STALE, WHY_STALE],
+    ["junk halves", muWith(MCP_CERT_LAND, { classic: { game: "classic", ok: true, weeks: "x", later: 3, record: null }, draft: { game: "draft", ok: true, weeks: [null, 4, { gw: "x" }], later: {}, record: 7 } }), null],
+    ["junk flags", muWith(MCP_CERT_LAND, { classic: { game: "classic", ok: "yes", why: 5 }, draft: { game: "draft", ok: 1, why: ["x"] } }), ["no Classic matches were worked out for it", "no Draft matches were worked out for it"]]];
+  const leak = [];
+  cases.forEach(function (cs) {
+    const rs = [["plan-matches", tryRender("TabPlan", { ctx: CTX, ui: UI_PLAN_SOLVED, on: ON, plan: PLAN, onConfirm: noop, mc: cs[1] }), 0],
+      ["df-matches", tryRender("TabDraft", { ctx: CTX, ui: uiFor("draft", true), on: ON, state: baseState, onLeague: noop, mc: cs[1] }), 1],
+      ["cmd-matches", tryRender("TabCommand", { ctx: CTX, ui: uiFor("command", true), on: { sec: noop, rev: noop, done: noop }, mc: cs[1] }), 2]];
+    rs.forEach(function (x) {
+      if (!x[1].ok) { leak.push(cs[0] + " " + x[0] + " threw " + (x[1].err && x[1].err.message)); return; }
+      const h = panelOf(x[1].html, x[0]), clean = stripStyle(h);
+      if (!h) leak.push(cs[0] + " " + x[0] + " not drawn");
+      if (/-matches-win">\d/.test(h) || h.indexOf('class="cert"') >= 0 || /matches-sure/.test(h) || /\bundefined\b|\bNaN\b|\[object Object\]/.test(clean)) leak.push(cs[0] + " " + x[0] + " drew a chance or junk");
+      if (cs[2]) { const want = x[2] === 2 ? [cs[2][0], cs[2][1]] : [cs[2][x[2]]];
+        want.forEach(function (w) { if (h.indexOf(escH("Not drawn in this build: " + w + ".")) < 0) leak.push(cs[0] + " " + x[0] + " does not say «" + w + "»"); }); }
+    });
+  });
+  const staleCert = withCert(muWith(MCP, MU_PLANTED), Object.assign({}, CERT_FIX, { hash: "another-plan" }), CALIB_FIX), vSC = muV(staleCert), hSC = rd("MatchesPlan", vSC);
+  // each part said apart in the detail, so a red names the part that went
+  const scN = (hSC.match(/: no chance was drawn for this plan in this build\./g) || []).length;
+  const scParts = { table: hSC.indexOf(T("plan-matches-table")) >= 0, rows: rowsOf(hSC, "plan-matches-win").length === flatC(MU_PLANTED).length,
+    dashes: rowsOf(hSC, "plan-matches-win").every(function (r) { return r[0] === "—" && r[1] === "—"; }), noSure: hSC.indexOf("matches-sure") < 0 && hSC.indexOf('class="cert"') < 0,
+    note: hSC.indexOf(escH("No chance was drawn for these matches in this build; each says why.")) >= 0, reasons: scN === MU_IDS.classic.length, notDrawn: !/\bas drawn\b/.test(hSC) };
+  const scOk = Object.keys(scParts).every(function (k) { return scParts[k]; });
+  const scBad = Object.keys(scParts).filter(function (k) { return !scParts[k]; }).join(",") + (scParts.reasons ? "" : " (" + scN + " reasons for " + MU_IDS.classic.length + " chanced)");
+  const gate = muV(STALE).classic.ok === false && muV(MCP_MU).classic.ok === true && STALE.PRE.matchups === MCP_MU.PRE.matchups;
+  let threw = 0; [null, undefined, 0, "x", [], {}, { PRE: 3, PLAN: {} }, { PRE: { matchups: { classic: [], draft: null } }, PLAN: {} }].forEach(function (j) { try { const v = muV(j); if (v.ok || v.classic.ok || v.draft.ok) threw++; } catch (e) { threw++; } });
+  assert("MU-C6-absent-stale-or-junk-matches-draw-no-chance-and-say-why-a-stale-certainty-block-draws-them-without-one-and-nothing-throws",
+    leak.length === 0 && scOk && gate && threw === 0,
+    (leak.slice(0, 4).join("; ") || cases.length + " blocks x 3 tabs draw no chance and say why") + "; a certainty block for another plan draws the matches without a chance " + (scOk ? "true" : "false: " + scBad) +
+      "; the hash gate decides " + gate + "; junk views refused " + (threw === 0));
+
+  // MU-C7
+  const fp = function (mc, open) { return [tryRender("TabCommand", { ctx: CTX, ui: open ? { mode: "full", tab: "command", open: { "cmd-matches": true }, reveals: {} } : uiFor("command", false), on: { sec: noop, rev: noop, done: noop }, mc: mc }),
+    tryRender("TabPlan", { ctx: CTX, ui: open ? { mode: "full", tab: "plan", open: { "plan-matches": true }, reveals: {} } : uiFor("plan", false), on: ON, plan: PLAN, onConfirm: noop, mc: mc }),
+    tryRender("TabDraft", { ctx: CTX, ui: open ? { mode: "full", tab: "draft", open: { "df-matches": true }, reveals: {} } : uiFor("draft", false), on: ON, state: baseState, onLeague: noop, mc: mc })]; };
+  const fa = fp(MCP_CERT_LAND, false), fb = fp(MCP_MU, false), fo = fp(MCP_MU, true);
+  const SEC = ["cmd-matches", "plan-matches", "df-matches"], fpBad = [];
+  fb.forEach(function (r, i) {
+    if (!r.ok || !fa[i].ok) { fpBad.push(SEC[i] + " threw"); return; }
+    if (r.html.indexOf('data-testid="sec-' + SEC[i] + '" aria-expanded="false"') < 0) fpBad.push(SEC[i] + " is not closed");
+    if (visibleText(r.html) !== visibleText(fa[i].html)) fpBad.push(SEC[i] + "'s tab reads differently with the planted matches");
+  });
+  const bites7 = fo.every(function (r, i) { return r.ok && fb[i].ok && wordsOf(r.html) > wordsOf(fb[i].html); });
+  assert("MU-C7-first-paint-the-three-sections-are-closed-and-read-the-same-whatever-the-matches-hold", fpBad.length === 0 && bites7,
+    (fpBad.join("; ") || fb.map(function (r, i) { return SEC[i] + " " + wordsOf(r.html) + " words"; }).join(", ")) + "; opened, each tab gains words " + bites7);
+
+  // MU-C8: a league whose fixtures were not read is named where its matches would be, with its why (the review's D1, on the page)
+  const UNREAD_LINE = "Not read in this build: Planted H2H Not Read: " + MU_LIB.PLANT.NOREAD_WHY + ".";
+  const unreadIn = function (FN) { const v = FN.matchupsView(MCP_MU), hp = rdM(FN, "MatchesPlan", v), hw = rdM(FN, "MatchesWeek", v);
+    return cut(hp, "plan-matches-unread", null).indexOf(escH(UNREAD_LINE)) >= 0 && cut(hw, "cmd-matches-classic-unread", null).indexOf(escH(UNREAD_LINE)) >= 0 && hp.split(escH(UNREAD_LINE)).length === 2; };
+  const bites8 = muBite([['{C.ok && C.unread.length ? <div className="note" data-testid="plan-matches-unread">', '{false ? <div className="note" data-testid="plan-matches-unread">']], unreadIn);
+  assert("MU-C8-a-league-whose-fixtures-were-not-read-is-named-with-its-why-in-the-Plan-and-Now-panels-and-nowhere-in-Draft's",
+    unreadIn(FNS) && hDr.indexOf("Planted H2H Not Read") < 0 && bites8 === "bites", "in both " + unreadIn(FNS) + "; not in Draft's " + (hDr.indexOf("Planted H2H Not Read") < 0) + "; the Plan panel without it: " + bites8);
+
+  // MU-C9: a cup won says so (the review's D5): after a won final "won the cup", never a next round to come; through, out and in
+  const gPrev = MCP.MC.gw.next - 1;
+  const CUPW = { won: "FPL Cup: won the cup, GW" + gPrev + " won 61–54 v Planted Cup Opponent.", through: "FPL Cup: through, GW" + gPrev + " won 61–54 v Planted Cup Opponent; the next round is not drawn yet.",
+    out: "FPL Cup: out, GW" + gPrev + " lost 48–59 v Planted Cup Opponent.", in: "FPL Cup: in, with a tie to play." };
+  const cupLines = function (FN) { const out = {}; Object.keys(CUPW).forEach(function (st) {
+      const M = JSON.parse(JSON.stringify(MU_PLANTED)), r = M.classic.record.filter(function (x) { return x.kind === "cup"; })[0];
+      r.status = st; r.results = st === "in" ? [] : [{ gw: gPrev, opp: { entry: 990000777, team: "Planted Cup Opponent" }, mine: st === "out" ? 48 : 61, theirs: st === "out" ? 59 : 54, result: st === "out" ? "L" : "W" }];
+      out[st] = cut(rdM(FN, "MatchesPlan", FN.matchupsView(withCert(muWith(MCP, M), CERT_FIX, CALIB_FIX))), "plan-matches-record", null); });
+    return out; };
+  const cupHeld = function (FN) { const L = cupLines(FN); return Object.keys(CUPW).every(function (k) { return L[k].indexOf(escH(CUPW[k])) >= 0; }) && L.won.indexOf("not drawn yet") < 0; };
+  const bites9 = muBite([['const st = r.status === "won" ? "won the cup" + (last ? ", " + last : "") + "." : ', "const st = "]], cupHeld);
+  assert("MU-C9-a-cup-won-reads-won-the-cup-and-through-out-and-in-each-read-as-theirs", cupHeld(FNS) && bites9 === "bites",
+    (cupHeld(FNS) ? "four statuses, each its own line" : JSON.stringify(cupLines(FNS)).slice(0, 300)) + "; the won line taken out: " + bites9);
+
+  // MU-C10: the swing reveal names players only where a line does (the review's P2): drawn with no entry (another plan's certainty
+  // block) its label and header say how each opponent is held; with entries, what each match turns on
+  const swHead = function (FN) { const a = rdM(FN, "MatchesWeek", FN.matchupsView(staleCert)), b = rdM(FN, "MatchesWeek", FN.matchupsView(MCP_MU));
+    return a.split("How each opponent is held").length === 3 && a.indexOf("What each match turns on") < 0 && a.indexOf("The players whose points move the margin most") < 0 &&
+      b.indexOf("What each match turns on") >= 0 && b.indexOf(escH("The players whose points move the margin most (a player both sides field with the same armband cancels out):")) >= 0; };
+  const bites10 = muBite([['label={anyC || anyD ? "What each match turns on" : "How each opponent is held"}', 'label="What each match turns on"']], swHead);
+  assert("MU-C10-the-swing-reveal-names-players-only-where-a-line-does", swHead(FNS) && bites10 === "bites", "label and header " + swHead(FNS) + "; the label fixed to the players' wording: " + bites10);
+
+  /* MU-C11 (19 Dec 2026's second read): a chance on the edge prints 1% or 99%, never 0% or 100% (N5, N7), on a copy of the fixture's
+     block with one Classic match at 0.004 and one at 0.996 (no fixture reached the hold before); and each league's place says how
+     its table was read: of its size only when read whole, the place alone when his row was read in a table read in part, and
+     otherwise which of the two happened. Each part bites on a copy of the app. */
+  const edgeCert = JSON.parse(JSON.stringify(CERT_FIX)), eLo = edgeCert.entries[MU_IDS.classic[0].id], eHi = edgeCert.entries[MU_IDS.classic[1].id];
+  Object.assign(eLo, { p: 0.004, favours: "b", word: CERT_VERBAL(0.004) }); Object.assign(eHi, { p: 0.996, favours: "a", word: CERT_VERBAL(0.996) });
+  const MCP_EDGE = withCert(muWith(MCP, MU_PLANTED), edgeCert, CALIB_FIX), allC = flatC(MU_PLANTED).map(function (m) { return m.entry; });
+  const edgeWins = function (FN) { return rowsOf(rdM(FN, "MatchesPlan", FN.matchupsView(MCP_EDGE)), "plan-matches-win").map(function (r) { return r[1]; }); };
+  const edgeHeld = function (FN) { const w = edgeWins(FN);
+    return w.length === allC.length && w[allC.indexOf(MU_IDS.classic[0].id)] === "1%" && w[allC.indexOf(MU_IDS.classic[1].id)] === "99%" && w.every(function (x) { return x === "—" || /^[1-9][0-9]?%$/.test(x); }); };
+  const bitesEdge = muBite([["const pctOf = function (p) { return Math.min(99, Math.max(1, Math.floor(p * 100 + 1e-9))); };", "const pctOf = function (p) { return Math.floor(p * 100 + 1e-9); };"]], edgeHeld);
+  const H2 = MU_PLANTED.classic.record.filter(function (r) { return r.kind === "h2h"; });
+  const recWant = H2.length >= 3 ? [H2[0], H2[1], H2[2]].map(function (r, k) { const nm = r.league && r.league.name ? r.league.name : "Head-to-head league";
+    return escH(nm + ": " + ["12th on 30 points", "not in the part of its table read", "its table was not read"][k]); }) : null;
+  const recHeld = function (FN) { if (!recWant) return false;
+    const M = JSON.parse(JSON.stringify(MU_PLANTED)), H = M.classic.record.filter(function (r) { return r.kind === "h2h"; });
+    Object.assign(H[0], { rank: 12, of: null, table: "part", pts: 30 }); Object.assign(H[1], { rank: null, of: null, table: "part", pts: null }); Object.assign(H[2], { rank: null, of: null, table: "none", pts: null });
+    const L = cut(rdM(FN, "MatchesPlan", FN.matchupsView(withCert(muWith(MCP, M), CERT_FIX, CALIB_FIX))), "plan-matches-record", null);
+    return recWant.every(function (t) { return L.indexOf(t) >= 0; }) && L.indexOf(" of null") < 0; };
+  const bitesRec = muBite([['const at = int(r.rank) ? ordinalOf(r.rank) + (int(r.of) ? " of " + r.of : "") : r.table === "part" ? "not in the part of its table read" : r.table === "none" ? "its table was not read" : "not in the table read";',
+    'const at = int(r.rank) && int(r.of) ? ordinalOf(r.rank) + " of " + r.of : "not in the table read";']], recHeld);
+  assert("MU-C11-a-chance-on-the-edge-prints-1-or-99-percent-and-each-place-says-how-its-table-was-read", edgeHeld(FNS) && bitesEdge === "bites" && recHeld(FNS) && bitesRec === "bites",
+    "edge cells " + JSON.stringify(edgeWins(FNS).slice(0, 4)) + "; the hold taken out: " + bitesEdge + "; the place lines " + recHeld(FNS) + " (the line before: " + bitesRec + ")");
+
+  /* MU-C12 (19 Dec 2026's second read): the Now tab shows this gameweek (the half's next) and no other: with the next gameweek's
+     matches taken out it says there is none, never a later week under this week's heading; and past the chip stop (the engine view's
+     stop set to the week before the next) this gameweek's Classic matches are named with the reason no chance is drawn, which the
+     Plan tab gives too (N7). Each part bites on a copy of the app. */
+  const nx = MCP.MC.gw.next;
+  const NOW_GONE = JSON.parse(JSON.stringify(MU_PLANTED)); NOW_GONE.classic.weeks = NOW_GONE.classic.weeks.filter(function (w) { return w.gw !== nx; });
+  const PAST = (function () { try { const live = MU_LIB.plantLive(JSON.parse(fs.readFileSync(path.join(ROOT, "data", "live.json"), "utf8")));
+    return MU_PIPE.matchups({ CFG: Object.assign({}, MCP.E.CFG, { classicEnd: nx - 1, draftEnd: MU_HZ.draft }), P: MCP.E.P }, MCP.MC, live); } catch (e) { return null; } })();
+  const lateAt = PAST && PAST.classic && PAST.classic.ok === true && PAST.classic.weeks.length === 0 ? PAST.classic.later.filter(function (w) { return w.gw === nx; })[0] || null : null;
+  // with the next gameweek's week taken out, no later week stands in for it; on the last deadline (GW38) no chanced week follows the
+  // next one, so that part stands aside, named (19 Dec 2026's third read: it went red there on the calendar alone)
+  const goneRuns = NOW_GONE.classic.weeks.length > 0;
+  const goneHeld = function (FN) {
+    const hG = cut(rdM(FN, "MatchesWeek", FN.matchupsView(withCert(muWith(MCP, NOW_GONE), CERT_FIX, CALIB_FIX))), "cmd-matches-classic", "cmd-matches-draft");
+    return hG.indexOf("No cup or head-to-head match in the next gameweek.") >= 0 && hG.indexOf('class="kv"') < 0;
+  };
+  const pastHeld = function (FN) {
+    if (!lateAt) return false;
+    const vP = FN.matchupsView(withCert(muWith(MCP, PAST), CERT_FIX, CALIB_FIX)), lt = vP.classic.later.filter(function (w) { return w.gw === nx; })[0];
+    const hPW = cut(rdM(FN, "MatchesWeek", vP), "cmd-matches-classic", "cmd-matches-draft"), hPP = rdM(FN, "MatchesPlan", vP);
+    const headWant = lt ? "GW" + nx + ", " + lt.n + (lt.n === 1 ? " match" : " matches") + ". Objective: win every one. No chance is drawn after the chip stop (GW" + (nx - 1) + "), where the plan stops: " + lt.text + "." : null;
+    return !!lt && lt.n === lateAt.matches.length && hPW.indexOf(escH(headWant)) >= 0 && hPW.indexOf('class="kv"') < 0 && hPP.indexOf(T("plan-matches-table")) < 0 &&
+      hPP.indexOf(escH("No chance is drawn after the chip stop (GW" + (nx - 1) + "), where the plan stops: the fixtures after list each opponent.")) >= 0;
+  };
+  const bites12a = goneRuns ? muBite([["const wkC = atNext(C), wkD = atNext(D);", "const wkC = C.ok && C.weeks.length ? C.weeks[0] : null, wkD = D.ok && D.weeks.length ? D.weeks[0] : null;"]], goneHeld) : "stands aside: no chanced week follows GW" + nx;
+  const bites12b = muBite([['const lateC = !wkC && C.ok && typeof C.next === "number" && Array.isArray(C.later) ? C.later.filter(function (w) { return w.gw === C.next; })[0] || null : null;', "const lateC = null;"]], pastHeld);
+  const bites12c = muBite([['C.later.length && typeof C.next === "number" && typeof C.horizon === "number" && C.next > C.horizon ?', "false ?"]], pastHeld);
+  assert("MU-C12-the-Now-tab-shows-this-gameweek-only-and-past-the-chip-stop-each-tab-says-why-no-chance-is-drawn",
+    (goneRuns ? goneHeld(FNS) && bites12a === "bites" : true) && pastHeld(FNS) && bites12b === "bites" && bites12c === "bites",
+    (lateAt ? "GW" + nx + " past a stop at GW" + (nx - 1) + ": " + lateAt.matches.length + " matches in the fixtures after" : "no past-the-stop block built") + "; the first listed week as this week: " + bites12a +
+      "; the past-the-stop line taken out: " + bites12b + "; the Plan tab's line taken out: " + bites12c);
+
+  /* MU-C13 (19 Dec 2026's second read): a half's why is printed in plain words on every tab (N7). A bracketed part that names a file,
+     a path or an address (a raw error the feed carried) is left out; a why that still names one gives way to the plain default; a
+     plain why prints as it is. Bites on a copy of the app that prints the why as given. */
+  const RAW13 = JSON.parse(JSON.stringify(MU_PLANTED));
+  RAW13.classic = { game: "classic", ok: false, why: "the cup and head-to-head feed could not be read (HTTP 503 for https://fantasy.premierleague.com/api/leagues-h2h-matches/league/1/)", record: [], weeks: [], later: [] };
+  RAW13.draft = { game: "draft", ok: false, why: "ENOENT: no such file or directory, open '/srv/fpl/data/live.json'", record: null, weeks: [], later: [] };
+  const PLAIN13 = JSON.parse(JSON.stringify(RAW13)); PLAIN13.classic.why = "this build's live data has no cup or head-to-head feed; the next refresh reads one";
+  const plainHeld = function (FN) {
+    const v = FN.matchupsView(withCert(muWith(MCP, RAW13), CERT_FIX, CALIB_FIX)), p = FN.matchupsView(withCert(muWith(MCP, PLAIN13), CERT_FIX, CALIB_FIX));
+    const hW = rdM(FN, "MatchesWeek", v), hP = rdM(FN, "MatchesPlan", v), hD = rdM(FN, "MatchesDraft", v), hWp = rdM(FN, "MatchesWeek", p);
+    return [hW, hP].every(function (h) { return h.indexOf(escH("Not drawn in this build: the cup and head-to-head feed could not be read.")) >= 0; }) &&
+      [hW, hD].every(function (h) { return h.indexOf(escH("Not drawn in this build: no Draft matches were worked out for it.")) >= 0; }) &&
+      [hW, hP, hD].every(function (h) { return !/HTTP 503|https?:|live\.json|\/srv\//.test(h); }) && hWp.indexOf(escH("Not drawn in this build: " + PLAIN13.classic.why + ".")) >= 0;
+  };
+  const bites13 = muBite([['    const plainWhy = function (v, max) { const w = str(v, max).replace(/\\s*\\([^()]*\\)/g, function (b) { return RAW_WHY.test(b) ? "" : b; }).trim(); return w && !RAW_WHY.test(w) ? w : ""; };',
+    "    const plainWhy = function (v, max) { return str(v, max); };"]], plainHeld);
+  assert("MU-C13-a-half's-why-is-printed-in-plain-words-on-every-tab-and-a-raw-error-never", plainHeld(FNS) && bites13 === "bites",
+    "the raw whys printed as given: " + bites13);
+
+  /* MU-C14 (19 Dec 2026's second read): the Plan tab's How-sure reveal prints one certainty line per Classic match printed with a chance, the
+     match's own entry, in the table's order, each under its label (GW, league, opponent), as the Now tab does for its week (N5:
+     every printed chance has its line; GW17 to the chip stop had a note and no line). Bites on a copy of the app that prints the
+     note alone. */
+  const planE = [].concat.apply([], MU_VIEW.classic.weeks.map(function (w) { return w.matches.filter(function (m) { return !!m.entry; }); }));
+  const planLine = function (e) { return render("CertaintyLine", { entry: e, testid: "plan-matches-sure-line", scale: CERT_FIX.scale }); };
+  const planHeld = function (FN) { const h = rdM(FN, "MatchesPlan", FN.matchupsView(MCP_MU));
+    return planE.length > 1 && (h.match(/data-testid="plan-matches-sure-line"/g) || []).length === planE.length &&
+      inOrder(h, [].concat.apply([], planE.map(function (m) { return [escH("GW" + m.gw + " · " + m.league + " · v " + m.opp), planLine(m.entry)]; }))); };
+  const bites14 = muBite([["  const sureP = has ? [].concat.apply([], C.weeks.map(function (w) { return w.matches.filter(function (m) { return !!m.entry; }); })) : [], scaleP = v.cert ? v.cert.scale : undefined;",
+    "  const sureP = [], scaleP = v.cert ? v.cert.scale : undefined;"]], planHeld);
+  assert("MU-C14-the-Plan-tab's-How-sure-reveal-prints-each-chanced-match's-own-line-in-table-order", planHeld(FNS) && bites14 === "bites",
+    planE.length + " lines" + (planE.length ? ", GW" + planE[0].gw + " to GW" + planE[planE.length - 1].gw : "") + "; the note alone, as a copy of the app: " + bites14);
+
+  /* MU-C15 (19 Dec 2026, the third round): the Draft half past its horizon and after the re-draft, each laid out (N7: the page in each
+     state the calendar reaches). With no head-to-head left and a re-draft to come, the Now tab says there is no Draft match in the next
+     gameweek before the re-draft and the Draft tab that none is left before it; with none to come, neither speaks of a re-draft and
+     the lede never calls a week the last before one (19 Dec 2026's third read: after the re-draft it read "GW21 to GW38, the last
+     before the re-draft"); from the last deadline before the re-draft until a refresh after it, the Now tab names the next gameweek's
+     match and why no chance is drawn, and with no re-draft to come (a state the engine does not write today) it names the horizon,
+     never a re-draft (the fourth read). Planted on copies of the planted block's Draft half; each part bites on a copy of the app. */
+  const dCopy = function (fn) { const M = JSON.parse(JSON.stringify(MU_PLANTED)); fn(M.draft); return M; };
+  const D_SOON = dCopy(function (d) { d.weeks = []; d.redraft = nx + 1; });
+  const D_DONE = dCopy(function (d) { d.weeks = []; d.redraft = null; d.later = []; });
+  const D_KEEP = dCopy(function (d) { d.redraft = null; d.later = []; });
+  const D_LAST = dCopy(function (d) { if (d.weeks.length) d.redraft = d.weeks[d.weeks.length - 1].gw + 1; });
+  const D_LATE = dCopy(function (d) { d.weeks = []; d.redraft = nx; d.later = [{ gw: nx, opp: "Planted Draft XI" }].concat((d.later || []).filter(function (w) { return w.gw !== nx; })); });
+  // past the horizon with no re-draft to come: a state the engine does not write today (with no re-draft the horizon is GW38, so no
+  // match lies past it), held all the same so the branch says what is true if it is ever reached (19 Dec 2026's fourth read)
+  const PAST_H = Math.max(1, nx - 1);
+  const D_PAST = dCopy(function (d) { d.weeks = []; d.redraft = null; d.horizon = PAST_H; d.later = [{ gw: nx, opp: "Planted Draft XI" }].concat((d.later || []).filter(function (w) { return w.gw !== nx; })); });
+  const vOf = function (FN, M) { return FN.matchupsView(withCert(muWith(MCP, M), CERT_FIX, CALIB_FIX)); };
+  const nowD = function (FN, M) { return cut(rdM(FN, "MatchesWeek", vOf(FN, M)), "cmd-matches-draft", "cmd-matches-more"); };
+  const tabD = function (FN, M) { return rdM(FN, "MatchesDraft", vOf(FN, M)); };
+  const ledeOf = function (h) { const k = h.indexOf(T("df-matches-lede")); return k < 0 ? "" : h.slice(k, h.indexOf("</div>", k)); };
+  const ledeRuns = !!(MU_PLANTED.draft && MU_PLANTED.draft.weeks && MU_PLANTED.draft.weeks.length);
+  const redraftHeld = function (FN) {
+    if (!MU_PLANTED.draft || MU_PLANTED.draft.ok !== true) return false;
+    const s1 = nowD(FN, D_SOON), t1 = tabD(FN, D_SOON), s2 = nowD(FN, D_DONE), t2 = tabD(FN, D_DONE), s4 = nowD(FN, D_LATE), s5 = nowD(FN, D_PAST);
+    const okSoon = s1.indexOf("No Draft match in the next gameweek before the re-draft.") >= 0 && s1.indexOf('class="kv"') < 0 &&
+      t1.indexOf("No head-to-head left before the re-draft.") >= 0 && t1.indexOf(T("df-matches-table")) < 0;
+    const okDone = s2.indexOf("No Draft match in the next gameweek.") >= 0 && s2.indexOf("re-draft") < 0 && s2.indexOf('class="kv"') < 0 &&
+      t2.indexOf("No head-to-head left this season.") >= 0 && t2.indexOf("re-draft") < 0 && t2.indexOf(T("df-matches-table")) < 0;
+    const okLate = s4.indexOf(escH("GW" + nx + ", 1 match. Objective: win it. No chance is drawn until the re-draft sets the new rosters: v Planted Draft XI.")) >= 0 && s4.indexOf('class="kv"') < 0;
+    const okPast = s5.indexOf(escH("GW" + nx + ", 1 match. Objective: win it. No chance is drawn past the Draft horizon (GW" + PAST_H + "): v Planted Draft XI.")) >= 0 &&
+      s5.indexOf("re-draft") < 0 && s5.indexOf('class="kv"') < 0;
+    const okLede = !ledeRuns || (ledeOf(tabD(FN, D_KEEP)).indexOf("the last before the re-draft") < 0 && ledeOf(tabD(FN, D_LAST)).indexOf("the last before the re-draft") >= 0);
+    return okSoon && okDone && okLate && okPast && okLede;
+  };
+  const bites15a = ledeRuns ? muBite([['(D.redraft && D.weeks[D.weeks.length - 1].gw === D.redraft - 1 ? ", the last before the re-draft" : "")', '(D.horizon && D.weeks[D.weeks.length - 1].gw === D.horizon ? ", the last before the re-draft" : "")']], redraftHeld) : "stands aside: the planted block has no Draft week";
+  const bites15b = muBite([['{D.redraft ? "No head-to-head left before the re-draft." : "No head-to-head left this season."}', '{"No head-to-head left before the re-draft."}']], redraftHeld);
+  const bites15c = muBite([['D.ok ? (D.redraft ? "No Draft match in the next gameweek before the re-draft." : "No Draft match in the next gameweek.") : "The head-to-head match."', 'D.ok ? "No Draft match in the next gameweek before the re-draft." : "The head-to-head match."']], redraftHeld);
+  const bites15d = muBite([['const lateD = !wkD && D.ok && typeof D.next === "number" && Array.isArray(D.later) ? D.later.filter(function (w) { return w.gw === D.next; })[0] || null : null;', "const lateD = null;"]], redraftHeld);
+  const bites15e = muBite([['(D.redraft ? "No chance is drawn until the re-draft sets the new rosters" : "No chance is drawn past the Draft horizon" + stopD)', '"No chance is drawn until the re-draft sets the new rosters"']], redraftHeld);
+  assert("MU-C15-the-Draft-half-past-its-horizon-and-after-the-re-draft-says-what-is-left-and-names-the-next-match",
+    redraftHeld(FNS) && (ledeRuns ? bites15a === "bites" : true) && bites15b === "bites" && bites15c === "bites" && bites15d === "bites" && bites15e === "bites",
+    (MU_PLANTED.draft && MU_PLANTED.draft.ok === true ? "the planted block's Draft half, " + MU_PLANTED.draft.weeks.length + " weeks" : "the planted block's Draft half is not drawn: " + (MU_PLANTED.draft && MU_PLANTED.draft.why)) +
+      "; the lede's last week by the horizon: " + bites15a + "; this season's line taken out: " + bites15b + "; the Now tab's: " + bites15c + "; the next match past the horizon unnamed: " + bites15d +
+      "; the re-draft named with none to come: " + bites15e);
+
+  /* MU-C16 (19 Dec 2026's third read): the Draft tab's How-sure reveal prints one certainty line per Draft head-to-head printed with a chance, the
+     match's own entry, in the table's order, each under its label (GW, opponent), then the note (N5: every printed chance has its line;
+     GW19 and GW20 printed with the note alone, and after the deadline every week but the next one). Bites on a copy of the app that
+     prints the note alone. */
+  const draftE = [].concat.apply([], MU_VIEW.draft.weeks.map(function (w) { return w.matches.filter(function (m) { return !!m.entry; }); }));
+  const draftLine = function (e) { return render("CertaintyLine", { entry: e, testid: "df-matches-sure-line", scale: CERT_FIX.scale }); };
+  const draftHeld = function (FN) { const h = rdM(FN, "MatchesDraft", FN.matchupsView(MCP_MU));
+    return draftE.length > 0 && (h.match(/data-testid="df-matches-sure-line"/g) || []).length === draftE.length &&
+      inOrder(h, [].concat.apply([], draftE.map(function (m) { return [escH("GW" + m.gw + " · v " + m.opp), draftLine(m.entry)]; })).concat([T("df-matches-note-sure")])); };
+  const bites16 = muBite([["  const sureD = has ? [].concat.apply([], D.weeks.map(function (w) { return w.matches.filter(function (m) { return !!m.entry; }); })) : [], scaleD = v.cert ? v.cert.scale : undefined;",
+    "  const sureD = [], scaleD = v.cert ? v.cert.scale : undefined;"]], draftHeld);
+  assert("MU-C16-the-Draft-tab's-How-sure-reveal-prints-each-chanced-head-to-head's-own-line-in-table-order", draftHeld(FNS) && bites16 === "bites",
+    draftE.length + " lines" + (draftE.length ? ", GW" + draftE[0].gw + " to GW" + draftE[draftE.length - 1].gw : "") + "; the note alone, as a copy of the app: " + bites16);
+
+  /* MU-C17 (19 Dec 2026's fifth and sixth reads): a match whose entry failed prints its why and no How-sure line on each tab, with a
+     dash in the Plan and Draft tables; a game with no line in the week prints no head or note on the Now tab; and a tab with no line
+     draws no reveal. CONTRACT §16 said one line per match and one note per game, which no tab does, and every plant above drew every
+     entry. The sixth read found this check's first version red at GW38 (the Draft half then holds one match, so its Draft bite had
+     nothing to change), the tables' dash and why and the gates of the reveals and of the Now tab's Classic head and note held by
+     nothing, and its bites biting only because the tab threw. Three states on copies of the certainty block: (1) the week's first
+     chanced Classic match and its Draft match failed; (2) every chanced Classic match of the week failed, the Draft sound; (3) every
+     chanced match failed. Each state's line counts come from the plant (gw0C, gw0D, planE, draftE) and its table cells from
+     wantRows, never from the view under test. Each bite is a copy of the app that renders without a throw (where it draws lines for
+     failed matches, a CertaintyLine that prints a stand-in for a missing entry, and the lines' keys by position); a bite that goes
+     red only by throwing is named so, and fails this check. */
+  const FAIL_WHY = "planted failure", failC = gw0C[0], failD = gw0D[0];
+  const failCopy = function (ids) { const c = JSON.parse(JSON.stringify(CERT_FIX)); ids.forEach(function (k) { if (c.entries[k]) { c.entries[k].ok = false; c.entries[k].why = FAIL_WHY; } });
+    return { cert: c, mcp: withCert(muWith(MCP, MU_PLANTED), c, CALIB_FIX) }; };
+  const ST1 = failCopy([failC, failD]), ST2 = failCopy(gw0C), ST3 = failCopy(MU_IDS.classic.map(function (x) { return x.id; }).concat(MU_IDS.draft.map(function (x) { return x.id; })));
+  const nOf = function (h, tid) { return (h.match(new RegExp('data-testid="' + tid + '"', "g")) || []).length; };
+  const hasT = function (h, tid) { return h.indexOf(T(tid)) >= 0; };
+  const failOf = function (v, id) { return [].concat.apply([], (v.weeks || []).map(function (w) { return w.matches; })).filter(function (m) { return m.want === id; })[0] || null; };
+  // the failed matches' labels, off the real app's view of state 1: what a line or a why for each would carry
+  const V1R = FNS.matchupsView(ST1.mcp), mC = failOf(V1R.classic, failC), mD = failOf(V1R.draft, failD), WHY_IN = escH("its chance could not be drawn: " + FAIL_WHY);
+  const LB = mC && mD && !mC.entry && !mD.entry ? { nowC: escH("Classic · " + mC.league + " · v " + mC.opp), nowD: escH("Draft · v " + mD.opp),
+    planC: escH("GW" + mC.gw + " · " + mC.league + " · v " + mC.opp), draftD: escH("GW" + mD.gw + " · v " + mD.opp),
+    whyC: escH("GW" + mC.gw + " v " + mC.opp + ": its chance could not be drawn: " + FAIL_WHY + "."), whyD: escH("GW" + mD.gw + " v " + mD.opp + ": its chance could not be drawn: " + FAIL_WHY + ".") } : null;
+  const W1 = { P: wantRows(MU_PLANTED, ST1.cert, "classic"), D: wantRows(MU_PLANTED, ST1.cert, "draft") }, W3 = { P: wantRows(MU_PLANTED, ST3.cert, "classic"), D: wantRows(MU_PLANTED, ST3.cert, "draft") };
+  const statesOf = function (FN) {
+    const tabs = function (S) { let V; try { V = FN.matchupsView(S.mcp); } catch (e) { const t = "threw " + (e && e.message); return { W: t, P: t, D: t }; }
+      return { W: rdM(FN, "MatchesWeek", V), P: rdM(FN, "MatchesPlan", V), D: rdM(FN, "MatchesDraft", V) }; };
+    const thr = function (x) { return [x.W, x.P, x.D].some(function (h) { return h.indexOf("threw ") === 0; }); };
+    const a = tabs(ST1), b = tabs(ST2), c = tabs(ST3);
+    const s1 = !!LB && nOf(a.W, "cmd-matches-sure-line") === gw0C.length - 1 + gw0D.length - 1 && hasT(a.W, "cmd-matches-note-classic") && !hasT(a.W, "cmd-matches-note-draft") &&
+      !hasT(a.W, "mu-note-head-draft") && a.W.split(WHY_IN).length - 1 >= 2 && a.W.indexOf(LB.nowC) < 0 && a.W.indexOf(LB.nowD) < 0 &&
+      nOf(a.P, "plan-matches-sure-line") === planE.length - 1 && a.P.indexOf(LB.planC) < 0 && same(rowsOf(a.P, "plan-matches-win"), W1.P) && a.P.indexOf(LB.whyC) >= 0 &&
+      nOf(a.D, "df-matches-sure-line") === draftE.length - 1 && (draftE.length > 1 || !hasT(a.D, "df-matches-sure")) && a.D.indexOf(LB.draftD) < 0 &&
+      same(rowsOf(a.D, "df-matches-win"), W1.D) && a.D.indexOf(LB.whyD) >= 0;
+    const s2 = nOf(b.W, "cmd-matches-sure-line") === gw0D.length && !hasT(b.W, "mu-note-head-classic") && !hasT(b.W, "cmd-matches-note-classic") &&
+      hasT(b.W, "mu-note-head-draft") && hasT(b.W, "cmd-matches-note-draft") &&
+      nOf(b.P, "plan-matches-sure-line") === planE.length - gw0C.length && (planE.length > gw0C.length || !hasT(b.P, "plan-matches-sure"));
+    const s3 = !hasT(c.W, "cmd-matches-sure") && !hasT(c.P, "plan-matches-sure") && !hasT(c.D, "df-matches-sure") &&
+      same(rowsOf(c.P, "plan-matches-win"), W3.P) && same(rowsOf(c.D, "df-matches-win"), W3.D);
+    return [{ ok: s1, threw: thr(a) }, { ok: s2, threw: thr(b) }, { ok: s3, threw: thr(c) }];
+  };
+  const biteClean = function (pairs) { let FN; try { FN = muMut(pairs); } catch (e) { const m = String(e && e.message || e); return m.indexOf("mutation not applied") === 0 ? m : "bites only by throwing"; }
+    let r; try { r = statesOf(FN); } catch (e) { return "bites only by throwing"; }
+    const red = r.filter(function (s) { return !s.ok; });
+    return !red.length ? "the mutated page still passes" : red.some(function (s) { return !s.threw; }) ? "bites" : "bites only by throwing"; };
+  // the app's pieces each bite rewrites (each in the app exactly once); lines drawn over a wider list keep their keys by position
+  const STAND_IN = ['if (!t.ok) throw new TypeError("CertaintyLine: entry is not a certainty entry");', 'if (!t.ok) return <div className="dim" data-testid={props.testid}>{"a stand-in line"}</div>;'];
+  const NOW_LINES_C = "{sureC.map(function (m) { return [<div key={\"lc\" + m.id} className=\"dim\">{\"Classic · \" + m.league + \" · v \" + m.opp}</div>, <CertaintyLine key={\"cc\" + m.id} entry={m.entry} testid=\"cmd-matches-sure-line\" scale={scale} />]; })}";
+  const NOW_LINES_D = "{sureD.map(function (m) { return [<div key={\"ld\" + m.id} className=\"dim\">{\"Draft · v \" + m.opp}</div>, <CertaintyLine key={\"cd\" + m.id} entry={m.entry} testid=\"cmd-matches-sure-line\" scale={scale} />]; })}";
+  const PLAN_LINES = "{sureP.map(function (m) { return [<div key={\"lp\" + m.id} className=\"dim\">{\"GW\" + m.gw + \" · \" + m.league + \" · v \" + m.opp}</div>, <CertaintyLine key={\"cp\" + m.id} entry={m.entry} testid=\"plan-matches-sure-line\" scale={scaleP} />]; })}";
+  const DRAFT_LINES = "{sureD.map(function (m) { return [<div key={\"ld\" + m.id} className=\"dim\">{\"GW\" + m.gw + \" · v \" + m.opp}</div>, <CertaintyLine key={\"cd\" + m.id} entry={m.entry} testid=\"df-matches-sure-line\" scale={scaleD} />]; })}";
+  const over = function (anchor, list) { return [anchor, anchor.replace(/^\{sure[A-Z]\.map\(function \(m\) \{/, "{" + list + ".map(function (m, i) {").replace(/ \+ m\.id\}/g, " + i}")]; };
+  const WEEK = function (w) { return "(" + w + " ? " + w + ".matches.filter(function (m) { return m.chanced; }) : [])"; };
+  const ALL = function (X) { return "[].concat.apply([], " + X + ".weeks.map(function (w) { return w.matches.filter(function (m) { return m.chanced; }); }))"; };
+  const BITES17 = [
+    ["a line for every chanced Classic match of the week on the Now tab", [over(NOW_LINES_C, WEEK("wkC")), STAND_IN]],
+    ["a line for every chanced Draft match of the week on the Now tab", [over(NOW_LINES_D, WEEK("wkD")), STAND_IN]],
+    ["a line for every chanced Classic match on the Plan tab", [over(PLAN_LINES, ALL("C")), STAND_IN]],
+    ["a line for every chanced Draft match on the Draft tab, its reveal drawn for them", [over(DRAFT_LINES, ALL("D")), ["{v.cert && D.ids.length ? (", "{v.cert && " + ALL("D") + ".length ? ("], STAND_IN]],
+    ["the Now tab's Classic head with no Classic line", [['{sureC.length ? muNoteHead("classic", sureC.length) : null}', '{wkC ? muNoteHead("classic", sureC.length) : null}']]],
+    ["the Now tab's Classic note with no Classic line", [['{sureC.length ? <CertaintyNote cert={v.cert} testid="cmd-matches-note-classic"', '{wkC ? <CertaintyNote cert={v.cert} testid="cmd-matches-note-classic"']]],
+    ["the Now tab's Draft head with no Draft line", [['{sureD.length ? muNoteHead("draft", sureD.length) : null}', '{wkD ? muNoteHead("draft", sureD.length) : null}']]],
+    ["the Now tab's reveal with no line", [["{v.cert && (sureC.length || sureD.length) ? (", "{v.cert && (wkC || wkD) ? ("]]],
+    ["the Plan tab's reveal with no line", [["{v.cert && C.ids.length ? (", "{v.cert && has ? ("]]],
+    ["the Plan table's dash dropped", [['data-testid="plan-matches-win">{m.pct === null ? "—" : m.pct + "%"}', 'data-testid="plan-matches-win">{m.pct === null ? "" : m.pct + "%"}']]],
+    ["the Plan table's why dropped", [['{unchanced ? <div className="dim" data-testid="plan-matches-unchanced">{unchanced}</div> : null}', "{null}"]]],
+    ["the Draft table's dash dropped", [['data-testid="df-matches-win">{m.pct === null ? "—" : m.pct + "%"}', 'data-testid="df-matches-win">{m.pct === null ? "" : m.pct + "%"}']]],
+    ["the Draft table's why dropped", [['{unchanced ? <div className="dim" data-testid="df-matches-unchanced">{unchanced}</div> : null}', "{null}"]]]
+  ];
+  const R17 = statesOf(FNS), bites17 = BITES17.map(function (b) { return biteClean(b[1]); });
+  assert("MU-C17-a-failed-match-prints-its-why-and-no-How-sure-line-on-each-tab-a-dash-in-the-tables-and-a-game-or-tab-without-a-line-no-head-note-or-reveal",
+    R17.every(function (s) { return s.ok && !s.threw; }) && bites17.every(function (b) { return b === "bites"; }),
+    "(1) Classic " + failC + " and Draft " + failD + " failed: " + (gw0C.length + gw0D.length - 2) + " lines on the Now tab, " + (planE.length - 1) + " on the Plan tab, " +
+    (draftE.length - 1) + " on the Draft tab" + (draftE.length > 1 ? "" : " (no reveal)") + ", each failed row a dash with its why; (2) the week's " + gw0C.length +
+    " Classic matches failed: " + gw0D.length + " line on the Now tab, no Classic head or note, " + (planE.length - gw0C.length) + " on the Plan tab; (3) every match failed: no reveal on any tab; states " +
+    R17.map(function (s) { return s.ok ? (s.threw ? "threw" : "held") : "red"; }).join("/") + "; as copies of the app, each rendering without a throw: " +
+    BITES17.map(function (b, i) { return b[0] + ": " + bites17[i]; }).join(" · "));
 })();
 
 /* 4 Dec 2026 · Bench Boost now (timing.bbNow, the horizons candidate "bbnow", certainty entry c-bb-now), the export button

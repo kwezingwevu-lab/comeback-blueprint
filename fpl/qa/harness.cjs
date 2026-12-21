@@ -2,8 +2,10 @@
  * qa/harness.cjs — shared harness for the browser suites (CONTRACT §8).
  *
  * Exports
- *   buildPage({inlineData})            → complete HTML string (esbuild bundle of
- *                                        app/FPL_Mission_Control.jsx, React from fpl/node_modules)
+ *   buildPage({inlineData, appSource}) → complete HTML string (esbuild bundle of
+ *                                        app/FPL_Mission_Control.jsx, React from fpl/node_modules); appSource,
+ *                                        when given, is bundled in its place (a copy of the app with one data
+ *                                        block planted, E-259), from a temporary file removed straight after
  *   launch()                           → Playwright Chromium browser
  *   open(page, {mode,state,ui,now,mocks}) → seeds storage + __NOW__ before load, then navigates
  *                                        and WAITS for .mc-root; throws when the app never
@@ -27,6 +29,7 @@
 "use strict";
 
 const fs = require("fs");
+const os = require("os");
 const path = require("path");
 
 const ROOT = path.resolve(__dirname, "..");
@@ -95,9 +98,18 @@ function requireReact() {
 
 // ---------------------------------------------------------------- build the page
 
-function bundleApp() {
+function bundleApp(appSource) {
   requireApp();
   requireReact();
+  // E-259: a copy of the app (one data block planted) is bundled from a temporary file outside the tree; the app imports packages
+  // only, which resolve through nodePaths, and the file is removed whatever the bundle does
+  const planted = typeof appSource === "string";
+  const appFile = planted ? path.join(os.tmpdir(), "fpl-qa-app-" + process.pid + "-" + Date.now() + ".jsx") : APP_PATH;
+  if (planted) fs.writeFileSync(appFile, appSource);
+  try { return bundleFile(appFile, planted ? appSource : fs.readFileSync(APP_PATH, "utf8")); }
+  finally { if (planted) { try { fs.unlinkSync(appFile); } catch (e) { /* already gone */ } } }
+}
+function bundleFile(appFile, appText) {
   let esbuild;
   try {
     esbuild = require("esbuild");
@@ -107,11 +119,11 @@ function bundleApp() {
   // The assembled file is an ES module that only EXPORTS the App component — the same
   // synthetic entry build.cjs uses has to mount it, or the page renders nothing and every
   // suite reports an empty .mc-root instead of the real defect.
-  const hasDefault = /export\s+default/.test(fs.readFileSync(APP_PATH, "utf8"));
+  const hasDefault = /export\s+default/.test(appText);
   const entry = [
     'import React from "react";',
     'import { createRoot } from "react-dom/client";',
-    'import App from "./app/FPL_Mission_Control.jsx";',
+    appFile === APP_PATH ? 'import App from "./app/FPL_Mission_Control.jsx";' : "import App from " + JSON.stringify(appFile) + ";",
     'const el = document.getElementById("root");',
     "createRoot(el).render(React.createElement(App));"
   ].join("\n");
@@ -131,7 +143,7 @@ function bundleApp() {
   try {
     out = esbuild.buildSync(hasDefault
       ? Object.assign({ stdin: { contents: entry, resolveDir: ROOT, sourcefile: "entry.jsx", loader: "jsx" } }, common)
-      : Object.assign({ entryPoints: [APP_PATH] }, common));
+      : Object.assign({ entryPoints: [appFile] }, common));
   } catch (e) {
     const first = (e && Array.isArray(e.errors) && e.errors.length && e.errors[0].text) ? e.errors[0].text : (e && e.message ? e.message : String(e));
     throw new Error("harness: esbuild could not bundle app/FPL_Mission_Control.jsx — " + String(first).split("\n")[0]);
@@ -162,7 +174,7 @@ const STORAGE_SHIM = [
 
 function buildPage(opts) {
   const o = opts && typeof opts === "object" ? opts : {};
-  const js = bundleApp();
+  const js = bundleApp(typeof o.appSource === "string" ? o.appSource : undefined);
   const inline = o.inlineData === undefined ? null : o.inlineData;
   let inlineScript = "";
   if (inline !== null) {
