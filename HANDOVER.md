@@ -1,71 +1,79 @@
-# HANDOVER.md — The Comeback Blueprint, 11 Dec 2026
+# HANDOVER.md — The Comeback Blueprint (the fitness app at the root of this repository)
 
-This work ran in Claude Duet on 11 Dec 2026 and moved to Claude Code the same day at Kwezi's word ("Move all now"), before the last proof was complete. Read this file after `CLAUDE.md`, `LEDGER.md`, `CHANGELOG.md` and `LEARNINGS.md`. Delete it once every open item below is closed and recorded in those files.
+The format is the one Kwezi adopted on 21 Dec 2026 ("Adopt it", LEDGER 45): nine headings, in this order, true as of the commit that last changed this file. Read it after `CLAUDE.md`, `LEDGER.md`, `CHANGELOG.md` and `LEARNINGS.md`. Times are South African time unless marked UTC.
 
-His steer for this work, in his words: "Push as fast as possible without compromising quality" and "Make sure emphasis is out on getting the granular detail 100% right and that it will work 100% and 100% of the time".
+## 1. Owner
 
-## 1. What is saved, and where
+- App: Claude Duet. Task: "Continue the app optimization to a 100/100 score". Owner since Mon 21 Dec 2026, 22:01, on his words "Continue improvements and enhancements"; at 23:44 he added "Continue all 3 builds and improvements in conjunction with the other agents".
+- Before that: the Claude Code session "App optimization to 100/100 score" (11 Dec, after "Move all now"), which shipped v19. The record shows no push from it after 11 Dec.
+- Only this owner publishes the app's page, and only on his yes (heading 6).
 
-- Repository `kwezingwevu-lab/comeback-blueprint`, branch `claude/app-optimization-duet-5qk975`, draft pull request 3 against `main`. Nothing is merged. Nothing under `fpl/` was touched.
-- Commits on the branch, oldest first:
-  - `32cca06` v18.3 (where the earlier Claude Code session had got to; v18.4 and v18.5 were approved on 5 Dec but never saved).
-  - `8e1cc1b` v18.4: the five supplement and deload changes (LEDGER 42), rebuilt from the earlier session's record.
-  - `9e8e6c4` v18.5: the Wednesday walk, two more delt sets after the block, the leave lunch window (LEDGER 43), rebuilt the same way. Build id `13a673a79fd1`.
-  - The commit that adds this file: test harness only (`qa/qa_full.js`, `qa/blindprobe.js`, `qa/blindprobe.html`) plus `CHANGELOG.md`, `LEARNINGS.md`, `CLAUDE.md`. `src/` and `dist/` are the same as in `9e8e6c4`.
-- The app's page (LEDGER 29) shows **v18.4**, build `cf49d0532826`, published 11 Dec 2026 at 12:37 UTC as version `1796992669-bc86`. **v18.5 is not published.**
+## 2. Where the work is
 
-## 2. What is proven, and how
+- Repository `kwezingwevu-lab/comeback-blueprint` (public). Branch `claude/app-optimization-duet-5qk975`.
+- Head: the commit that last changed this file. Under it: `210ca79` (v19.1, the work) and `095920c` (a merge of `main` that keeps this branch's files, see below). v19 is `5cbd80b`.
+- Pull request 3: this branch into `main`. Not merged; merging is his.
+- `main` (`02e4f9b`) holds a September copy of this app (its own suite has 159 checks; this branch's has 1,099) plus one later commit, `a1c9e0f`, which rewrote twelve lines of copy to say there is no running. Running came back on 4 Nov 2026 (LEDGER 1, 31, 32), so that edit is superseded here. `main` and this branch are identical under `fpl/`. The merge commit records `main` as merged and keeps this branch's files unchanged, so that pull request 3 can be merged without conflicts; nothing outside the app is lost by it (checked with `git diff --quiet HEAD origin/main -- fpl` and `git rev-list HEAD..origin/main`, 21 Dec 23:40).
+- Other open pull requests that touch this app, as read on GitHub on 21 Dec at 23:50, none of them from this task: 9 `build/fitness-full-browser-ci` (draft; a browser workflow for the app on `main`), 10 `copilot/complete-fitness-backlog` (changes `src/app_full.js` on `main`'s September copy; its description lists lift charts, next-load suggestions, a DEXA import, a calendar helper and a coach export, all of which this branch's app already has in its own form), 4 `build/fitness-ci`, 6 `copilot/github-pages-pwa`. Pull request 7 holds the hand-over convention and 8 the FPL branch; neither is this task's.
+- The app's page (LEDGER 29) shows v19, build `3ab1671025ec`, version `1797024261-7daa`, read on 21 Dec at about 22:10. v19.1 is not published.
 
-v18.4 (`8e1cc1b`)
-- GitHub run 48776334262 (push): 1,039 of 1,039 functional checks, AI layer 118 of 118, install and offline 14 of 14, both self-tests, WebKit 100 of 100, the 390 px sweep (744 renders) and the dist check all passed.
-- GitHub run 48776406455 (pull request, same commit): 1,038 of 1,039. The one failure was "AD-S1 mirrors: inside Claude, restoring an older backup…". The steps after it (WebKit, sweep, dist) did not run in that job.
-- Section V184: 21 checks, each proven by a mutation of the app (21 of 21 caught).
+## 3. Proven
 
-v18.5 (`9e8e6c4`)
-- One full `bash qa/run.sh` in the Duet workspace before the commit: 1,057 of 1,057, AI layer 118 of 118, install and offline 14 of 14, calendar and price self-tests PASS, exit 0.
-- Section V185: 18 checks, proven by 38 mutations of the app, every one caught. 25 older checks whose premise changed carry a dated note.
-- The touched screens were read at 390 px (Fuel midday window, Today card, lateral raise, Runs pane walk note, week fold, leave card, the Guide's delt note, Fuel's "Today" line on Sun 13 Dec).
+v19.1, build `6b5c2bb70902` (this branch's `dist/`), on 21 and 22 Dec 2026 in the Claude Duet workspace unless a line says GitHub:
+- `QA_TRACE=1 bash qa/run.sh` on the final tree: `ALL PASS`, `RESULT: 1099/1099`, `AI ALL PASS`, `AI RESULT: 123/123`, `PWA ALL PASS`, `PWA RESULT: 14/14`, both self-tests PASS, no FAIL and no NOTE line, exit 0 (finished on 22 Dec at 00:30).
+- The same command one step earlier (the build before the review's fixes, `b12c02fddff8`): `ALL PASS`, `RESULT: 1095/1095`, `AI RESULT: 120/120`, `PWA RESULT: 14/14`, both self-tests PASS, exit 0.
+- Planted faults, each applied exactly once to the built file and run against the checks: 14 in the app against section K77 (run 1: nine, run 2: five) and 6 against the Claude-layer suites (`AI_ONLY=core,log node qa/ai.js`, baseline 111 of 111). Every one failed the check written for it. The runners are in the Duet workspace, not in the repository.
+- The new checks fail on the old app: the first run of section K77 went against a v19 copy by mistake and failed 6 of 8.
+- Records check K77-9 fails when `package.json` is dated 2026.12.20 (run once, then restored).
+- The tap repair (`gmTap`, `gmTapW`): section GM 64 of 64; a forced miss passes with its NOTE line; a tap that always misses FAILS after six tries; a planted app fault still FAILS. The cause was reproduced first: an aim taken during the Regions figure's 1.6-second opening turn lands on another muscle.
+- The Safari-engine suite run under Chromium with the repair (`_wk_chromium.js`, a workspace copy): 79 of 82; the three failures are Chromium-only (a hairline check, and two blocks that start real WebKit). This is not a WebKit result.
+- Independent review of the K77 change by an agent that wrote none of it (read-only): one must-fix (the Fallback week) and seven smaller points, fixed in this build; it matched the lift tick against the counter on 12,000 random logs with no mismatch.
+- Read at 390 px: the week strip (Sat ticked, a walk on Sunday not ticked, a moved Push A ticked), the Strava line ("1 Strava run in your run log, next to 1 logged by hand and 1 walk.") and the Runs list with its walk row.
+- Four complete runs of the v19 suite, two at a time beside other suites: no crash; 1,088 of 1,089 each, the one failure being "P7-7 Python caches", which needs a git checkout and the copies were not one. In one of them the storage repair of 11 Dec printed its NOTE line and the scenario passed on its second go.
+- GitHub, as read on 21 Dec: the push run on `5cbd80b` (v19) passed every step, WebKit and the 390 px sweep included.
 
-The failing check's cause
-- Measured with a page that holds no app code (`qa/blindprobe.html`, driven by `qa/blindprobe.js`, five busy loops beside it): a reloaded file:// page in headless Chromium started with an empty localStorage in 10 of 1,000 reloads (private context, the page reloads itself), 10 of 1,000 (DevTools reloads it), 9 of 1,000 (a second page holding the store open), 5 of 1,000 (default context). In those documents `window.name` and sessionStorage were intact, and the next reload saw the localStorage data again.
-- In the app's own scenario the same probe at document start read `len=0 seeded=null` on the failing run and `len=17 seeded=1` on good runs.
-- The shipped file holds no `localStorage.clear()` and no `window.name` (now asserted by the check "AD-S1 harness premise").
+## 4. Not proven
 
-The repair in this commit (section AD-S1 of `qa/qa_full.js`: `CLOUDP`'s `__lsBlind`, `blindQ()`, `cloudRun()`)
-- Section AD-S1 run alone with the repair: 35 of 35 (one run).
-- Four planted faults, each run once on a copy, section AD-S1 only:
-  - App: `applyRestoreText` without its `DB.save()` → the restore check FAILS (`vault` 2). Caught.
-  - App: `setPref` without its `cloudQueue()` → the nutrition-mode check FAILS (`acct` "max"). Caught.
-  - Harness: the probe forced to say blind every time → both checks FAIL after 8 attempts, each with its NOTE line. Caught, in bounded time.
-  - Harness: a simulated empty store on every other mock-account page → 35 of 35, with two NOTE lines (one thrown-away run per check). Recovered as designed.
-- In two of those four runs the real fault happened by itself in the restore scenario (four sections ran side by side); the run was thrown away, the scenario ran again and the planted fault was still caught.
+- **WebKit (the Safari engine) and the 390 px sweep on v19.1.** Claude Duet's computers refuse the browser download, so GitHub's run on the pushed commit is the proof. Not in when this file was written.
+- **The 375 px sweep on v19.1.** Not run anywhere.
+- **Repeated clean GitHub runs with the repaired tap check.** One run is one run.
+- **The cause of "Promise was collected"** (two GitHub runs on 11 Dec). Not found; `IMPROVEMENTS.md` K85 has what was ruled out. A crash now names its last three checks.
+- **The tick rule in WebKit** (K84).
+- **A run done on another day.** In v19.1 it ticks no tile on the week strip while the "Runs" count includes it; v19 ticked the day it was logged on. A second independent review found this after the build. The fix (v19.2) is written and has passed the engine harness only; see heading 5.
+- **The score** stays 96/100. Its three gaps (no data logged yet, body-fat truth, snapshot drift) are not touched by this work. Never certify 100.
 
-## 3. What is NOT proven
+## 5. In flight
 
-1. **WebKit and the 390 px sweep on v18.5.** GitHub runs 48791056210 (push) and 48791063780 (pull request) on `9e8e6c4` were still in their Chromium step at hand-over. `9e8e6c4` does not hold the repair, so either run can fail on the AD-S1 restore check alone; that is the fault above. Any other failure is real and comes first.
-2. **The whole suite with the repair.** Only section AD-S1 was run. `bash qa/run.sh` should print `ALL PASS`, `RESULT: 1058/1058`, and now and then a `NOTE:` line.
-3. **That the repaired checks pass every time.** No stress loop was run on them. The earlier loop on the unrepaired check failed 4 of 24, 5 of 30 and 1 of 30 under five busy loops.
-4. **Repeated clean runs on GitHub** on the commit that holds the repair. The push of this commit starts the first two.
-5. **The 375 px sweep on v18.5**, and WebKit in a workspace (the WebKit download is refused in Duet; CLAUDE.md §2b says it installs in the Claude Code sandbox).
-6. **The other checks that reload** (search `qa/qa_full.js` for `waitForNavigation` and `.reload(`: the Restore box, the game layer's restore, rewards, the P2 pages, the leave fold) are not blind-aware. They have stayed green because the app restores an empty device from its vault, so a blind run there tests the vault path, not the reload path (LEARNINGS, 11 Dec 2026).
-7. **Whether anything prevents the fault.** Two control variants did not finish: a 300 ms pause before the reload, and Chrome with `RenderDocument`, `ThirdPartyStoragePartitioning` or `BackForwardCache` switched off. `http://127.0.0.1` in place of file:// and `--allow-file-access-from-files` were not tried.
+- v19.1 is pushed in full. The batches that made it (a1 to a5, h1) and the planted-fault runners are in the Duet workspace, with a copy of the batches in this task's notes folder in Claude Duet; the commits are the record.
+- v19.2, not in the repository yet: the second review's fixes. A run done on another day covers a run day that has passed (never today's tile, a later one or the race); in the Fallback week Extras alone ticks nothing and a lift on race day does not tick the Race tile; the log reads "Walking" as a walk and a non-text run type as an easy run, and never drops a walk as a Strava duplicate. Three batches (`batch_a6.py` the app, `batch_a7.py` eleven checks, `batch_a8.py` the records) are in the same notes folder under `v191/`. State at this commit: applied to a scratch copy, engine harness only, no browser run yet.
+- GitHub's run on the head commit: see heading 4.
 
-## 4. Next steps, in order
+## 6. Waiting on the owner of the repository
 
-1. Read the four GitHub runs on the branch (two on `9e8e6c4`, two on this commit). Fix a real failure before anything else.
-2. `npm install`, `npx playwright install webkit && npx playwright install-deps webkit`, then `bash qa/run.sh` and `node qa/webkit.js`, and `node qa/sweep.js qa/ComebackBlueprint.html 390` and `375`.
-3. Finish the proof of the repair: loop section AD-S1 at least 100 times under CPU load (a runner cut from `// ===== AD-S1.` to `// ===== AD-S2.` takes about 80 seconds) and expect no FAIL and some NOTE lines; then at least three clean GitHub runs in a row.
-4. Decide with the evidence from step 3 whether the other reload checks get the same probe (item 6 above).
-5. Only then publish v18.5: `dist/artifact.html` to the LEDGER 29 link with the capabilities in CLAUDE.md §2b, over version `1796992669-bc86` (read the live version first). Add the "Verified" line for WebKit to the v18.5 entry in `CHANGELOG.md`.
-6. Bring Kwezi the open decisions: K77 (the AI run context and the strip tick still treat a logged walk as a row) and K78 (Pull A at about 98 minutes with the new delt sets) in `IMPROVEMENTS.md`; K69 and K70 from v18.4. The wording of K71 and K75 could not be recovered from the earlier session.
-7. The pull request stays a draft; merging into `main` is Kwezi's decision.
+Each is a yes or no. The date is the day it was first recorded as his to decide.
+- Should the app's page be updated to v19.1 once GitHub's Safari-engine run on it has passed? (21 Dec 2026. Since LEDGER 45 a publish is asked for first.)
+- Should `main` take the app from this branch, by merging pull request 3? Until it does, pull requests 9 and 10 build on the September copy. (21 Dec 2026.)
+- Should the repository be made private? It is public, `CLAUDE.md` names the estate and the app holds home coordinates. (Raised on 21 Dec 2026 by another Claude Duet task, as the main channel's notes record; visibility read again by this task at 23:50.)
+- K69 and K71 (one decision): on the race-week Wednesday, should the whole 04:30 line read "only if you lift today", with the full beta-alanine at 20:00 when he does not lift? (5 Dec 2026.)
+- K70: should the Electrolytes card move from Tier 3 to Tier 2 now that its pick is a nightly item? (11 Dec 2026.)
+- K78: should the two rear-delt sets move from Pull A to Upper B, since Pull A is about 98 minutes at the gym? (11 Dec 2026.)
+- K79: does he want filmed or generated video for the main lifts as well as the animated figure? It would spend credits. (11 Dec 2026.)
+- K81: should the 20:00 milk option be raised to about a litre, or be named the smaller option? (5 Dec 2026.)
+- K82: does "days off caffeine" on run days include the morning coffee? (5 Dec 2026.)
 
-## 5. The score
+## 7. Next step
 
-96/100, unchanged, with its three named gaps: no data logged yet, body-fat truth, snapshot drift. Nothing in this work closes a gap, so the score does not move. Never certify 100.
+Run v19.2's checks in a browser (section K77 alone, then the Claude-layer suites, then planted faults after a no-fault baseline), apply the three batches to this branch, run `bash qa/run.sh` in full, commit and push. Then read GitHub's run on the head commit; if a step fails, fix that first. The page is updated only on his yes. The next item after that which needs no decision is K57 (the small first-sight items).
 
-## 6. Notes for whoever picks this up
+## 8. Needs
 
-- Nobody is watching pull request 3 from Duet any more; the Duet session stopped at this commit.
-- The batches that built v18.4 and v18.5 lived in the Duet workspace and are not in the repository; the commits are the record.
-- Without the Artifact tool, publishing goes through the artifact connector with a whole page built around `dist/artifact.html` (LEARNINGS, 11 Dec 2026). Claude Code has the Artifact tool, so CLAUDE.md §2b applies as written.
+- A real WebKit: GitHub's `QA` workflow, or Claude Code (`npx playwright install webkit && npx playwright install-deps webkit`). Not available in Claude Duet.
+- Node 22 and the repository's own dev dependencies (`npm install`); Puppeteer's Chromium.
+- To publish: the artifact connector and the page's live version read first (`CLAUDE.md` §2b). No password, key or code is needed for any of this.
+- The sandbox has no route to Google's hosts; the suites answer the font request themselves, so those refusals are noise.
+
+## 9. Runs and schedules
+
+- GitHub's `QA` workflow runs on every push to this branch and on pull request 3 (Chromium suite, Claude layer, install and offline, self-tests, WebKit, the 390 px sweep, `dist` equals the build).
+- This task follows pull request 3's activity from Claude Duet.
+- No scheduled run is set for this app by this task. Only this task publishes the app's page.
