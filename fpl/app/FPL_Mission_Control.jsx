@@ -6103,8 +6103,35 @@ function create(DATA, opts) {
     // opt.value (E-225, optional): a valuation of the roster ids each draw leaves, in place of its Draft value g0..g1 (the
     // week-first claims sheet scores the next gameweek's best eleven); the draws and the rivals' lists are the same either way
     const roster = draftRoster().map((p) => p.id), cacheV = new Map(), value = (ids) => { const key = ids.slice().sort((a, b) => a - b).join(","); if (cacheV.has(key)) return cacheV.get(key); const v = typeof opt.value === "function" ? opt.value(ids) : squadValue(ids.map((i) => P[i]), g0, g1, false); cacheV.set(key, v); return v; };
-    const res = orderings.map((o) => { const vals = [], land = {}; o.list.forEach((c) => { land[c.add] = 0; });
-      draws.forEach((lists) => { const sim = waiverSim(o.list, lists, order), after = roster.slice(); sim.mine.filter((x) => x.ok).forEach((x) => { const k = after.indexOf(x.drop); if (k >= 0) after[k] = x.add; land[x.add]++; }); vals.push(value(after)); });
+    /* E-265 (22 Dec 2026): which of my lines land in a run, by waiverSim's rules but without its log. The claims search scores thousands of lists on
+       2,000 runs each, and waiverSim writes an entry for every claim it looks at: with a starter flagged, one search took minutes. The rules: twelve
+       rounds at most, in waiver order; a team's turn is its next claim that can still go through; a player goes once; a team drops a player once. The
+       sets are tables of numbers here: a cell that holds this run's stamp is taken, or gone. A list of more than 30 lines, or with an id that is not a
+       whole number below 65,536, goes through waiverSim itself, and so does the whole call when a rival's claim has such an id. qa/mc_simulation.cjs
+       holds the two ways to the same figures, to the last digit. */
+    const teams = Array.from(new Set(order)), T = teams.length, meAt = teams.indexOf(DATA.draft.me), turn = Int32Array.from(order, (nm) => teams.indexOf(nm));
+    const plain = (L) => Array.from(L).every((c) => !!c && [c.add, c.drop].every((id) => Number.isInteger(id) && id >= 0 && id < 65536));
+    const theirs = []; draws.forEach((lists) => { teams.forEach((nm, t) => { theirs.push(t !== meAt && Array.isArray(lists[nm]) ? lists[nm] : []); }); });     // run by run, team by team
+    const small = orderings.map((o) => o.list.length <= 30 && plain(o.list)), quick = theirs.every(plain) && orderings.length * draws.length < 2147483647;
+    let ID = 1; if (quick) [theirs, orderings.filter((o, i) => small[i]).map((o) => o.list)].forEach((Ls) => { Ls.forEach((L) => { L.forEach((c) => { ID = Math.max(ID, c.add + 1, c.drop + 1); }); }); });
+    // the rivals' claims in one row: the player in, the drop as team and player in one number, and where each team's claims begin in each run
+    const inn = [], out = [], from = [0]; if (quick) theirs.forEach((L, i) => { L.forEach((c) => { inn.push(c.add); out.push((i % T) * ID + c.drop); }); from.push(inn.length); });
+    const IN = Int32Array.from(inn), OUT = Int32Array.from(out), FROM = Int32Array.from(from), at = new Int32Array(T), taken = new Int32Array(ID), gone = new Int32Array(T * ID); let stamp = 0;
+    const landed = (a, d, n, r) => { stamp++; for (let t = 0; t < T; t++) at[t] = FROM[r * T + t]; let my = 0, mask = 0;      // bit i of the answer: my line i lands
+      for (let round = 1; round <= 12; round++) { let any = false;
+        for (let q = 0; q < turn.length; q++) { const t = turn[q];
+          if (t === meAt) { while (my < n) { const i = my++; if (taken[a[i]] === stamp || gone[d[i]] === stamp) continue; taken[a[i]] = stamp; gone[d[i]] = stamp; mask |= 1 << i; any = true; break; }
+            if (my >= n) return mask; }                              // my last line is spent: nothing the others still do changes what I have landed
+          else { const end = FROM[r * T + t + 1]; let i = at[t]; while (i < end) { const x = IN[i], y = OUT[i]; i++; if (taken[x] === stamp || gone[y] === stamp) continue; taken[x] = stamp; gone[y] = stamp; any = true; break; } at[t] = i; } }
+        if (!any) break; }
+      return mask; };
+    const res = orderings.map((o, oi) => { const vals = [], land = {}; o.list.forEach((c) => { land[c.add] = 0; });
+      if (quick && small[oi]) { const n = meAt < 0 ? 0 : o.list.length, a = Int32Array.from(o.list, (c) => c.add), d = Int32Array.from(o.list, (c) => meAt * ID + c.drop), seen = new Map();   // one value for each set of lines that lands
+        for (let r = 0; r < draws.length; r++) { const mask = n ? landed(a, d, n, r) : 0; let x = seen.get(mask);
+          if (!x) { const after = roster.slice(); o.list.forEach((c, i) => { if (mask >> i & 1) { const k = after.indexOf(c.drop); if (k >= 0) after[k] = c.add; } }); x = { v: value(after), n: 0 }; seen.set(mask, x); }
+          x.n++; vals.push(x.v); }
+        seen.forEach((x, mask) => { o.list.forEach((c, i) => { if (mask >> i & 1) land[c.add] += x.n; }); }); }
+      else draws.forEach((lists) => { const sim = waiverSim(o.list, lists, order), after = roster.slice(); sim.mine.filter((x) => x.ok).forEach((x) => { const k = after.indexOf(x.drop); if (k >= 0) after[k] = x.add; land[x.add]++; }); vals.push(value(after)); });
       vals.sort((a, b) => a - b); const mean = vals.reduce((a, b) => a + b, 0) / vals.length;
       return { name: o.name, list: o.list, mean, p10: vals[Math.floor(0.1 * vals.length)], p90: vals[Math.floor(0.9 * vals.length) - 1], land: Object.fromEntries(Object.entries(land).map(([k, v]) => [k, v / runs])) }; });
     return { runs, base: value(roster), res, activity: act };

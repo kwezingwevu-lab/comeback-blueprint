@@ -2,7 +2,7 @@
 
 The undated hand-over file for this build, in the nine headings of `docs/WORKING_ACROSS_APPS.md` (proposed in pull request 7, adopted by the repository owner on 21 December 2026, 22:24 SAST, in his words: "Adopt it"). Dated copies under `fpl/retests/` are history.
 
-Last written: 22 December 2026, 19:34 SAST (17:34 UTC), by the Claude Code session, which has written or checked every section. Written so that a session on a new machine can carry on from this file alone.
+Last written: 22 December 2026, 22:07 SAST (20:07 UTC), by the Claude Code session, which has written or checked every section. Written so that a session on a new machine can carry on from this file alone.
 
 ## 1. Owner
 
@@ -28,10 +28,10 @@ Before it: the Claude Duet task "Run the GW16 FPL Mission Control refresh in Cla
 
 ## 2. Where the work is
 
-- **This branch: `claude/project-thread-bu56wk`.** It carries **the GW17 block of 22 December**: pull 22 December 14:30Z, plan hash 58999d92a197f5d0, committed as 2368d2d; the commit after it holds the records of the publish and the tests of E-264. Before it: 26b4b55 (E-261, E-262), and the GW16 block of 18 December (66203db), the page that was live until this one replaced it.
+- **This branch: `claude/project-thread-bu56wk`.** It carries **the GW17 block of 22 December**: pull 22 December 14:30Z, plan hash 58999d92a197f5d0, committed as 2368d2d. After it: 6f25d50, the records of the publish and the tests of E-264; then the faster claims search of E-265, which changes the page's file and nothing it shows. Before it: 26b4b55 (E-261, E-262), and the GW16 block of 18 December (66203db), the page that was live until this one replaced it.
 - Pull request 8 is this branch into `main`. Opened as a draft on 21 December at 20:29 UTC; GitHub shows it marked ready for review by the owner's account at 20:33 UTC, which no session did. Not merged. Merging is the owner's.
-- **`claude/fpl-mission-control-master-aw29xl-wip-21dec` at 0294da9**: the archived Claude Code session's unfinished weekly matches feature, its E-259. By the Claude Duet main channel's record it needs one fix and four wording fixes. **Not read, not merged and not picked up here**: the GW17 moves come first. The next free number in `fpl/ERRORS.md` on this branch is E-265.
-- Live page: the artifact titled "FPL Mission Control v110". Its address is not written here because this repository is public; find it by its title in the owner's artifacts. Last published on 22 December at 15:56 UTC (17:56 SAST) from 2368d2d, cache name fpl-mc-v110-412e77ac4a46, read back and equal to the build. It replaced the build of 18 December (66203db).
+- **`claude/fpl-mission-control-master-aw29xl-wip-21dec` at 0294da9**: the archived Claude Code session's unfinished weekly matches feature, its E-259. By the Claude Duet main channel's record it needs one fix and four wording fixes. **Not read, not merged and not picked up here**: the GW17 moves come first. The next free number in `fpl/ERRORS.md` on this branch is E-266.
+- Live page: the artifact titled "FPL Mission Control v110". Its address is not written here because this repository is public; find it by its title in the owner's artifacts. Last published on 22 December at 15:56 UTC (17:56 SAST) from 2368d2d, cache name fpl-mc-v110-412e77ac4a46, read back and equal to the build of 2368d2d. It replaced the build of 18 December (66203db). The page built in the repository since E-265 differs from it by the text of one calculation the page carries and does not run; it goes live with the next block.
 - Pull request 7 holds the hand-over convention and its index. Not merged; merging is the owner's.
 
 ## 3. Proven (from the game's public feeds, no sign-in)
@@ -70,7 +70,7 @@ Before it: the Claude Duet task "Run the GW16 FPL Mission Control refresh in Cla
 
 ## 5. In flight
 
-- GitHub's check on the commit that holds these records and the tests of E-264. It changes no file of the page, so nothing is published for it.
+- GitHub's check on the commit of E-265. Nothing is published for it: the page shows the same.
 - The matches feature on the `-wip-21dec` branch (section 2) is in nobody's hands.
 - The Claude Duet task's trial block, logs and mirrors live only on its cloud computer and are not needed again.
 
@@ -90,7 +90,7 @@ Before it: the Claude Duet task "Run the GW16 FPL Mission Control refresh in Cla
 4. Saturday 26 December, 10:00 SAST: the final Classic check before 13:00 (transfer, captain, eleven, bench, the Wildcard 1 call) and the Draft eleven against late flags.
 5. Then GW16's and GW17's post-mortems, Classic and Draft apart.
 
-**Before the GW18 block is built** (after the GW17 deadline), each with an independent read: the OPEN lists of E-254, E-255, E-256 and E-260 to E-264. **Before GW19:** Wildcard 1 is solved again with a bench that plays; its last moment is Friday 1 January, 20:30 SAST (the wake of Thursday 31 December). **After it is played:** the Wildcard 1 season block, its two certainty entries and the E-239-B planted checks are retired.
+**Before the GW18 block is built** (after the GW17 deadline), each with an independent read: the OPEN lists of E-254, E-255, E-256 and E-260 to E-265. **Before GW19:** Wildcard 1 is solved again with a bench that plays; its last moment is Friday 1 January, 20:30 SAST (the wake of Thursday 31 December). **After it is played:** the Wildcard 1 season block, its two certainty entries and the E-239-B planted checks are retired.
 
 **How a gameweek is solved, step by step.** The names and times are GW17's; put the new gameweek's in their place. The claims list goes to the owner before the gate, not after.
 
@@ -105,8 +105,8 @@ Before it: the Claude Duet task "Run the GW16 FPL Mission Control refresh in Cla
 8. `node pipeline/partm.cjs; node pipeline/sheet_text.cjs; node retests/gw16_rehearsal/xcheck.cjs "$PWD" --json /tmp/xcheck_gw17.json`. Then `node build.cjs` twice: the sha256 of `dist/index.html`, `dist/sw.js` and `app/FPL_Mission_Control.jsx` must not move between the two builds.
 9. The quick set on the final tree, each with its exit code: `node qa/components.cjs`; `node qa/smoke_wk.cjs`; `PATH=/home/user/fplvenv/bin:$PATH bash qa/verify.sh`; `node qa/no_frozen.cjs`; `node --stack-size=4000 qa/mc_full.cjs 3000`. Then `node qa/privacy.cjs`.
 10. **The full gate** (same two settings as step 6 on the Claude Code machine): `PATH=/home/user/fplvenv/bin:$PATH bash qa/run.sh > /tmp/gate_gw17.log 2>&1`, read with `node retests/gw16_rehearsal/gate_read.cjs /tmp/gate_gw17.log 42`. 42 local steps; where no test browser can be installed, the seven browser suites are read from GitHub instead and must be named as not run locally.
-11. **Records in the same commit:** `retests/RETEST_v110.md` always; `ERRORS.md` only if something was found and fixed (append-only, next number E-265); `node pipeline/partm.cjs` has already rewritten Part M of `fpl/CLAUDE.md`; this file. One commit, author `Claude <noreply@anthropic.com>`, no model name in the message. Never commit `pipeline/feeds/` (ignored). Never write a rival manager's personal name; team names and entry ids only.
-12. **Push to this branch only.** Never force-push, never merge. Then GitHub's check: `bash retests/gw16_rehearsal/ci_read.sh kwezingwevu-lab/comeback-blueprint <sha> 40` (50 steps, about 29 minutes).
+11. **Records in the same commit:** `retests/RETEST_v110.md` always; `ERRORS.md` only if something was found and fixed (append-only, next number E-266); `node pipeline/partm.cjs` has already rewritten Part M of `fpl/CLAUDE.md`; this file. One commit, author `Claude <noreply@anthropic.com>`, no model name in the message. Never commit `pipeline/feeds/` (ignored). Never write a rival manager's personal name; team names and entry ids only.
+12. **Push to this branch only.** Never force-push, never merge. Then GitHub's check: `bash retests/gw16_rehearsal/ci_read.sh kwezingwevu-lab/comeback-blueprint <sha> 40` (50 steps, 24 to 33 minutes; each push starts two runs). A run is stopped at 45 minutes. If that happens, read the time of each step before looking for a fault: on 22 December one of the two runs on 6f25d50 lost 26 minutes to the install of the test browsers, and the other passed. The stopped job is run again; nothing is pushed for it.
 13. **Publish only on a clean local gate and a green `gate` check on the pushed commit.** Read the live version of the artifact, send only the files whose hash differs (`index.html` and `sw.js` as a rule) with the live version as base, keeping its title and its public sharing. Read back: the live page carries the built page byte for byte inside the host's wrapper, and `sw.js` is identical. Prices move overnight, so a block solved one day goes red at `verify.sh` the next: pull and solve again before pushing.
 14. Report to the owner: the moves, what was proved (counts), what was not and why, and the next timed check.
 

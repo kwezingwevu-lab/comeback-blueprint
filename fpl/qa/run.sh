@@ -661,8 +661,8 @@ node_suite qa/mc_projections.cjs  # E1 projections: bands, build-up sums, horizo
 node_suite qa/mc_rules.cjs        # E1 rules (CLAUDE.md Part N): shapes, club cap, legal elevens, the FT ledger on a chip week, chips, selling prices, DefCon thresholds, FWD never CS, GKP never DefCon, no Draft captain or club cap, like for like, phase-aware labels — 42 checks, about 1.5 s
 node_suite qa/mc_separation.cjs   # E1 separation: landing + Command, Plan and Draft rendered under react-dom/server, the Classic total + Draft points-for never shown, every strip stat labelled with its game; each game's search blind to the other — 30 checks, about 6 s
 node_suite qa/mc_property.cjs     # E1 property: generated cases on a fixed seed, at least the spec's 3 900 (12 336 on 27 Sep) — 12 checks, about 3 s
-node_suite qa/mc_simulation.cjs   # E1 simulation: seeds repeat, percentiles ordered, mean near the projection, TC over captain, head-to-head and title race sum to one, pre.json equal to the engine — 15 checks, about 2.5 s
-node_suite qa/mc_optimisers.cjs   # E1 optimisers: transfers, wildcard, Draft moves, waivers, the claims sheet (Part N2 lodging order), trades and price watch, and pre.json equal to each search — 37 checks, about 1.9 s
+node_suite qa/mc_simulation.cjs   # E1 simulation: seeds repeat, percentiles ordered, mean near the projection, TC over captain, head-to-head and title race sum to one, pre.json equal to the engine; E-265: the fast claims run gives waiverSim's figures, with 19 broken engines caught — about 20 s
+node_suite qa/mc_optimisers.cjs   # E1 optimisers: transfers, wildcard, Draft moves, waivers, the claims sheet (Part N2 lodging order), trades and price watch, and pre.json equal to each search — two to five minutes, most of it the claims search asked again
 
 # ---------------------------------------------------------------- D. browser suites
 #
