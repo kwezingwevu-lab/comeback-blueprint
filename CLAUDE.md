@@ -50,7 +50,7 @@ qa/blindprobe.js qa/blindprobe.html  # control experiment: how often a reloaded 
 qa/fonts/ qa/fontroute.js            # the real typefaces (OFL) served offline to every helper, so shots show true text fit (FONTS=0 = fallback)
 qa/fixtures/demo.setup.js            # two-week demo log; last line is the seed JS for any helper
 tools/calendar-refresh.js            # reads Peak Timing + 12 months of RaceSpace, reports new and moved events (never edits the app)
-.github/workflows/     # qa.yml (CI on every push), pages.yml (manual "Publish app" to GitHub Pages)
+.github/workflows/     # qa.yml (CI once per update: pull requests and main; a newer update cancels the older run), pages.yml (manual "Publish app" to GitHub Pages)
 package.json           # puppeteer + playwright dev deps; scripts: qa, qa:pwa, qa:webkit, icons, calendar
 CLAUDE.md LEDGER.md CHANGELOG.md LEARNINGS.md IMPROVEMENTS.md   # project memory (keep current)
 IPHONE.md              # how to run sessions from the Claude iOS app, CI, publishing to the Home Screen
