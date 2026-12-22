@@ -4,21 +4,28 @@ The format is the one Kwezi adopted on 21 Dec 2026 ("Adopt it", LEDGER 45): nine
 
 ## 1. Owner
 
-- Next owner: a fresh Claude Code session, which Kwezi starts. On Tue 22 Dec 2026 at 01:50 he wrote "Move the three" (ORCA, this app and eGoli go from Claude Duet to Claude Code; LEDGER 46) and at 01:59 "Push as fast as possible to move everything over to Claude code without compromising on quality". That session changes this heading to name itself, with the time, in its first commit and pushes it straight away. From then on it is the only session that pushes to this branch and the only one that publishes the app's page.
-- Until this heading on GitHub names that session: the Claude Duet task "Continue the app optimization to a 100/100 score" (owner since Mon 21 Dec 2026, 22:01, on his words "Continue improvements and enhancements"; at 23:44 he added "Continue all 3 builds and improvements in conjunction with the other agents"). It saved v19.2 and stopped on 22 Dec at about 04:10, and it starts nothing new. The one thing that was still its to do is done: on Tue 22 Dec 2026 at 08:43 he answered its publish question with "Update the page" (LEDGER 47). This heading on GitHub still named no Claude Code session, so the task read GitHub's four runs on v19.2 (all passed, heading 3), updated the app's page to v19.2 at 08:48 (heading 2) and recorded it in the commit that last changed this file. It has nothing left to do here and pushes nothing after that commit.
+- Owner: the Claude Code session that Kwezi started on Tue 22 Dec 2026 to take this app over from Claude Duet (LEDGER 46: "Move the three"). It named itself here at 09:21. It works on the branch `claude/ecstatic-franklin-detuxa`, because its set-up lets it push to that branch only; the branch starts at the Duet branch's head (`609143c`) and its pull request goes into that branch. It is the only session that builds this app and the only one that publishes the app's page.
+- Before it, until it named itself here: the Claude Duet task "Continue the app optimization to a 100/100 score" (owner since Mon 21 Dec 2026, 22:01, on his words "Continue improvements and enhancements"; at 23:44 he added "Continue all 3 builds and improvements in conjunction with the other agents"). It saved v19.2 and stopped on 22 Dec at about 04:10, and it starts nothing new. The one thing that was still its to do is done: on Tue 22 Dec 2026 at 08:43 he answered its publish question with "Update the page" (LEDGER 47). This heading on GitHub still named no Claude Code session, so the task read GitHub's four runs on v19.2 (all passed, heading 3), updated the app's page to v19.2 at 08:48 (heading 2) and recorded it in the commit that last changed this file. It has nothing left to do here and pushes nothing after that commit.
 - Before that: the Claude Code session "App optimization to 100/100 score" (11 Dec, after "Move all now"), which shipped v19. The record shows no push from it after 11 Dec.
 - Whoever this heading makes the owner publishes the app's page, and only on his yes (heading 6). Nobody else does.
 
 ## 2. Where the work is
 
-- Repository `kwezingwevu-lab/comeback-blueprint` (public). Branch `claude/app-optimization-duet-5qk975`.
-- Head: the commit that last changed this file (it records the update of the app's page to v19.2; it changes this file, `LEDGER.md` and `CHANGELOG.md` and nothing else). Under it: `695d7d9` (the hand-over for the move to Claude Code; this file and `LEDGER.md` only), `29cd01a` (v19.2: the app, its checks and its records), `8aecd24` (the hand-over file as it stood at v19.1), `095920c` (a merge of `main` that keeps this branch's files, see below) and `210ca79` (v19.1). v19 is `5cbd80b`.
-- Pull request 3: this branch into `main`. Not merged; merging is his. Read again on 22 Dec at 08:51: open, not a draft, no conflicts with `main`.
+- Repository `kwezingwevu-lab/comeback-blueprint` (public). Branch `claude/ecstatic-franklin-detuxa` (v19.3), which starts at `609143c`, the head of `claude/app-optimization-duet-5qk975` (v19.2 and its records).
+- Head: the commit that last changed this file (records only: the update of the app's page to v19.3). Under it: `358c0c7` (the tested commit; one older check brought up to date), `41f2dfb` (v19.3 as built: the review's fixes and the records), `65286e6` (this session named here) and `769a4d9` (the first build of v19.3). v19.2 is `29cd01a`, v19.1 `210ca79`, v19 `5cbd80b`.
+- Pull request 11: this branch into the Duet branch, a draft. Pull request 3: the Duet branch into `main`, open. Neither is merged; merging is his. Merge 11 first, then 3, and `main` has v19.3.
 - `main` (`02e4f9b`) holds a September copy of this app (its own suite has 159 checks; this branch's has 1,113) plus one later commit, `a1c9e0f`, which rewrote twelve lines of copy to say there is no running. Running came back on 4 Nov 2026 (LEDGER 1, 31, 32), so that edit is superseded here. `main` and this branch are identical under `fpl/`. The merge commit records `main` as merged and keeps this branch's files unchanged, so that pull request 3 can be merged without conflicts; nothing outside the app is lost by it (checked with `git diff --quiet HEAD origin/main -- fpl` and `git rev-list HEAD..origin/main`, 21 Dec 23:40).
 - Other open pull requests that touch this app, as read on GitHub on 22 Dec at 03:15, none of them from this task: 9 `build/fitness-full-browser-ci` (draft; a browser workflow for the app on `main`), 10 `copilot/complete-fitness-backlog` (changes `src/app_full.js` on `main`'s September copy; its description lists lift charts, next-load suggestions, a DEXA import, a calendar helper and a coach export, all of which this branch's app already has in its own form), 4 `build/fitness-ci`, 6 `copilot/github-pages-pwa`. Pull request 7 holds the hand-over convention and 8 the FPL branch; neither is this task's.
-- The app's page (LEDGER 29) shows v19.2, build `9345881c070c`, version `1797922139-c94d`, since Tue 22 Dec 2026 at 08:48, on his "Update the page" of 08:43 (LEDGER 47). It is one file, `index.html`, 1,754,297 bytes, SHA-256 `d71e8fdfdfe1d7ce4d87e11f24086cf086709c60f555339cabc0e7dec3b40b8c`: the viewer's wrapper, the title, the one-line search description that the artifact service asks for, then `dist/artifact.html` of `29cd01a` unchanged. The page is still private to him (`read: owner`) and declares what it declared before (`CLAUDE.md` §2b). Before the update it showed v19, build `3ab1671025ec`, version `1797024261-7daa`. v19.1 was never on the page by itself.
+- The app's page (LEDGER 29) shows v19.3, build `d7ca471458d5`, version `1797930717-2b30`, since Tue 22 Dec 2026 at 11:11, on his "Update the page once everything passes" (LEDGER 48). It is one file, `index.html`, 1,757,472 bytes, SHA-256 `88b081b779811069f484944e921ffe48aa0dee44bc1c6edf19590c0d8a2ed820`, made by `python3 tools/page.py dist/artifact.html <out>` from `358c0c7`. Private to him (`read: owner`), with the same declaration as before (`CLAUDE.md` §2b). Before it: v19.2, build `9345881c070c`, version `1797922139-c94d`.
 
 ## 3. Proven
+
+v19.3, build `d7ca471458d5`, on 22 Dec 2026 in Claude Code unless a line says GitHub:
+- GitHub on `358c0c7`, both runs (51008979943 on the push, 51008987424 on the pull request), every step passed: `ALL PASS` `RESULT: 1128/1128`, `AI RESULT: 139/139`, `PWA RESULT: 14/14`, both self-tests PASS, `WEBKIT ALL PASS` `WEBKIT RESULT: 106/106` (the real Safari engine), `SWEEP ALL PASS (744 renders at 390 px)`, `dist` equals the build.
+- Here on `41f2dfb` (the same app files): 1127/1128, 139/139, 14/14, both self-tests, and the sweep at 390 px and at 375 px, 744 renders each. The one failure was GMS9, an older check that still expected the race-week sentence as it read before v19.3; corrected in `358c0c7`, where its section passes 64 of 64.
+- The new checks fail on v19.2 (11 of the first 13; V193-3a and V193-2c pass there, see the CHANGELOG).
+- Independent review by an agent that wrote none of it: one fault that had to be fixed (Undo could store a Strava run twice after a sync), fixed with V193-2d, which failed first. The race-week count matched its separately written rule on 6,000 random cases with no mismatch. It planted 28 faults and one got past the checks; that one is closed. Its second pass, on the fixes, was clean; of 11 more faults one got past, closed by V193-2e.
+- The app's page after the update: the artifact service lists `index.html` at the size and SHA-256 in heading 2. `tools/page.py` was proved first: run on `29cd01a` it gives the v19.2 page byte for byte.
 
 v19.2, build `9345881c070c` (this branch's `dist/`), on 22 Dec 2026 in the Claude Duet workspace:
 - `bash qa/run.sh` on the tree of `29cd01a` (v19.2; the two commits above it change only `HANDOVER.md`, `LEDGER.md` and `CHANGELOG.md`, and the checks that read the records, STRIP, STRIP2, WKLINE and section K77, were run again on them: `RESULT: 26/26`): `ALL PASS`, `RESULT: 1113/1113`, `AI ALL PASS`, `AI RESULT: 132/132`, `PWA ALL PASS`, `PWA RESULT: 14/14`, both self-tests PASS, exit 0. These counts were written here before the run, and the commit was made only after the run printed exactly them. Two earlier trees had passed the same suite: the one before the first review's changes (build `720c23fce2c0`) at 1109/1109, 126/126 and 14/14, and the one before the later reviews' changes (build `4ae631e5a7e5`) at 1113/1113, 129/129 and 14/14.
@@ -45,24 +52,21 @@ v19.1, build `6b5c2bb70902` (this branch's `dist/`), on 21 and 22 Dec 2026 in th
 
 ## 4. Not proven
 
-- **v19.2 opened on the page.** The page's file, declaration and privacy were checked after the update (heading 3). Nobody has opened v19.2 in the claude.ai viewer yet, and Claude Duet cannot open the page as him; the nearest checks are the viewer-like frame in `qa/ai.js`, which passed here and on GitHub, and in `qa/ai_webkit.js`, which passed on GitHub (it needs WebKit). His stored log was not read: it is his health data.
-- **GitHub's two runs on the head commit.** The commit that last changed this file starts a run on the push and one on the pull request, on the same app, test and built files with three record files changed. The Claude Duet task did not wait for them. The checks that read those files (STRIP, STRIP2, WKLINE and section K77) were run on them before the commit: `RESULT: 26/26`.
-- **The 375 px sweep on v19.1 and v19.2.** Not run anywhere.
-- **Repeated clean GitHub runs with the repaired tap check.** Six runs on three commits have passed since the repair (two on v19.1, four on v19.2's files) and none has failed. That is a record of six, not proof that the miss cannot come back.
+- **v19.3 opened on the page.** The file, declaration and privacy were checked after the update; nobody has opened it in the claude.ai viewer yet. The nearest checks are the viewer-like frame in `qa/ai.js` and `qa/ai_webkit.js`, which passed. His stored log was not read: it is his health data.
+- **GitHub's runs on the head commit** (records only; the app, test and built files are those of `358c0c7`).
+- **A real iPhone.** Playwright's WebKit is the engine, not iOS Safari.
+- **Repeated clean GitHub runs with the repaired tap check.** No run since the repair has failed on it (v19.1, v19.2 and v19.3). That is a record, not proof that the miss cannot come back.
 - **The cause of "Promise was collected"** (two GitHub runs on 11 Dec). Not found; `IMPROVEMENTS.md` K85 has what was ruled out. A crash now names its last three checks.
-- **The tick rules in WebKit** (K84): no WebKit check reads the strip's ticks.
-- **Race week's "Runs" count** (K87): it can read 4 of 4 before the race is run, and the week then reads complete over an open Race tile. A fault that was there before v19.2, found by its review and not fixed in it; to fix before race week opens on Sat 6 Feb 2027.
 - **The score** stays 96/100. Its three gaps (no data logged yet, body-fat truth, snapshot drift) are not touched by this work. Never certify 100.
 
 ## 5. In flight
 
-- Nothing is in flight in the code. v19.1 (`210ca79`) and v19.2 (`29cd01a`) are on the branch, the working tree was clean when this file was written, and the push is checked against the remote after it is made. The batches that made them (a1 to a14, h1 to h3), their inputs, the run logs and the planted-fault runners stay in Claude Duet (its workspace and this task's notes folder, under `v191/`, `v192b/`, `v192e/` and `v192g/`), which a Claude Code session cannot read; the commits and these records are what it needs.
-- GitHub's two runs on the head commit (records only): see heading 4. Nothing else is running.
+- Nothing. v19.3 is pushed and on the page. GitHub's runs on the head commit (records only): heading 4.
 
 ## 6. Waiting on the owner of the repository
 
 Each is a yes or no. The date is the day it was first recorded as his to decide.
-- Should `main` take the app from this branch, by merging pull request 3? Until it does, pull requests 9 and 10 build on the September copy. (21 Dec 2026.)
+- Should `main` take the app, by merging pull request 11 and then pull request 3? Until it does, pull requests 9 and 10 build on the September copy. (21 Dec 2026.)
 - Should the repository be made private? It is public, `CLAUDE.md` names the estate and the app holds home coordinates. (Raised on 21 Dec 2026 by another Claude Duet task, as the main channel's notes record; visibility read again by this task at 23:50.)
 - K69 and K71 (one decision): on the race-week Wednesday, should the whole 04:30 line read "only if you lift today", with the full beta-alanine at 20:00 when he does not lift? (5 Dec 2026.)
 - K70: should the Electrolytes card move from Tier 3 to Tier 2 now that its pick is a nightly item? (11 Dec 2026.)
@@ -74,22 +78,22 @@ Each is a yes or no. The date is the day it was first recorded as his to decide.
 - K88: should a walk tick a run day that the weekly review has reworded as "an easy run or a walk"? v19 ticked that day; v19.1 and v19.2 do not, and the "Runs" count never counted it. (22 Dec 2026.)
 - K89: should a spare run cover a missed run day of another type (a quality run covering the long-run tile), and should today's run tile tick once the week's count is full? As built: the earliest missed day first, and never today's tile. (22 Dec 2026.)
 
-Answered since the last hand-over, and done: the app's page shows v19.2. He was asked in the Claude Duet task on Tue 22 Dec 2026 at 03:56 ("Should I update the app's page to version 19.2 once the Safari check passes?") and answered at 08:43: "Update the page" (LEDGER 47; headings 2 and 3). His yes covered that one update; a later version is asked for again before it goes to the page (LEDGER 45).
+Answered since the last hand-over, and done: the app's page shows v19.3 ("Update the page once everything passes", Tue 22 Dec 2026, LEDGER 48; headings 2 and 3). His yes covered that one version; a later one is asked for again before it goes to the page (LEDGER 45).
 
 ## 7. Next step
 
-The Claude Code session that takes over changes heading 1 to name itself, with the time, in its first commit, and pushes it. Then it reads GitHub's two runs on the head commit (records only; the four runs on v19.2's app files passed, heading 3). If a step fails, fix that first. The app's page already shows v19.2 (heading 2), so nothing waits to be published; a later version goes to the page only on his yes (LEDGER 45), with the page's live version read first. The next items that need no decision are K87 (race week's "Runs" count, before 6 Feb 2027), K57 (the small first-sight items), K86 (a stored list that holds an empty row), K90 (the run list's delete) and K91 (a type picker on the run row of the log's preview, so the type no longer rests on reading words).
+Read GitHub's runs on the head commit. Then the open items that need no decision: K92 (a Strava sync closes the open Track > Runs pane), what is left of K57 after the 22-day block ends on 26 Dec, and K85 if a crash names itself again. Everything else waits for his answers in heading 6.
 
 ## 8. Needs
 
-- A real WebKit: GitHub's `QA` workflow, or Claude Code (`npx playwright install webkit && npx playwright install-deps webkit`). Not available in Claude Duet.
+- A real WebKit: GitHub's `QA` workflow. In this Claude Code environment the browser's download is refused by the network policy (its system libraries install).
 - Node 22 and the repository's own dev dependencies (`npm install`); Puppeteer's Chromium.
 - To publish: the artifact connector and the page's live version read first (`CLAUDE.md` §2b). No password, key or code is needed for any of this. The page is one file, `index.html`: the viewer's wrapper, then `dist/artifact.html` with a one-line search description after its title. Check it afterwards by the size and SHA-256 that the service lists against the file that was sent (heading 3).
 - The sandbox has no route to Google's hosts; the suites answer the font request themselves, so those refusals are noise.
-- In Claude Code: nothing from Claude Duet is readable there, so everything needed is in this repository. Ask him once before installing anything (the dev dependencies, the WebKit browser and its system libraries); until he answers, do what needs no install.
+- In Claude Code: nothing from Claude Duet is readable there, so everything needed is in this repository. He said yes to installing the dev dependencies, the WebKit browser and its system libraries on 22 Dec 2026.
 
 ## 9. Runs and schedules
 
-- GitHub's `QA` workflow runs on every push to this branch and on pull request 3 (Chromium suite, Claude layer, install and offline, self-tests, WebKit, the 390 px sweep, `dist` equals the build).
-- The Claude Duet task stopped following pull request 3's activity on 22 Dec 2026 at about 04:03, so GitHub's results wake nobody. It read the runs once more at 08:44 and 08:51, on his "Update the page", and has not read the two that the head commit starts. The owner reads them (heading 7) and follows the pull request itself if it wants to be woken.
+- GitHub's `QA` workflow runs on every push to this branch and on pull request 11 (Chromium suite, Claude layer, install and offline, self-tests, WebKit, the 390 px sweep, `dist` equals the build). About 50 minutes.
+- This session follows pull request 11 and is woken by its results.
 - No scheduled run is set for this app. Who publishes the app's page: heading 1.
