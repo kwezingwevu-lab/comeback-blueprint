@@ -2,7 +2,7 @@
 
 The undated hand-over file for this build, in the nine headings of `docs/WORKING_ACROSS_APPS.md` (proposed in pull request 7, adopted by the repository owner on 21 December 2026, 22:24 SAST, in his words: "Adopt it"). Dated copies under `fpl/retests/` are history.
 
-Last written: 22 December 2026, 10:35 SAST (08:35 UTC), by the Claude Code session. Sections 1, 4, 5, 6, 8 and 9 are its own; the figures in sections 2, 3 and 7 are the Claude Duet task's unless a line says otherwise. Written so that a session on a new machine can carry on from this file alone.
+Last written: 22 December 2026, 10:26 SAST (08:26 UTC), by the Claude Code session. Sections 1, 4, 5, 6, 8 and 9 are its own; the figures in sections 2, 3 and 7 are the Claude Duet task's unless a line says otherwise. Written so that a session on a new machine can carry on from this file alone.
 
 ## 1. Owner
 
@@ -74,13 +74,13 @@ Before it: the Claude Duet task "Run the GW16 FPL Mission Control refresh in Cla
 
 ## 5. In flight
 
-- **Ready on the Claude Code machine (22 December, 10:30 SAST):** a clean clone on this branch; `/tmp/prev_mc_data_66203db.json` rebuilt from the repository (502,874 bytes, sha256 18429a6e...2e9b9, as section 7 step 4 gives it); `data/forecast_ledger.json` equal to 66203db's. `/tmp` may not survive a restart of the machine: check the hash again before the chain. Not installed yet: the npm packages and the Python venv (section 6).
+- **Ready on the Claude Code machine (22 December, 10:25 SAST):** a clean clone on this branch; `/tmp/prev_mc_data_66203db.json` rebuilt from the repository (502,874 bytes, sha256 18429a6e...2e9b9, as section 7 step 4 gives it); `data/forecast_ledger.json` equal to 66203db's. `/tmp` may not survive a restart of the machine: check the hash again before the chain. Not installed yet: the npm packages and the Python venv (section 6).
 - Nothing of the Claude Duet task's is unpushed. Its trial block, logs and review mirrors live only on its cloud computer and are not needed again.
 - The matches feature on the `-wip-21dec` branch (section 2) is in nobody's hands.
 
 ## 6. Waiting on the owner of the repository
 
-- **The install on the Claude Code machine: `npm ci` in `fpl/` and `pipeline/requirements.txt` in a Python venv.** Asked on 22 December at 10:35 SAST; until he answers, neither is installed and no solve can run. His "Install them" (21 December 22:33 SAST) covered the Claude Duet task's cloud computer only.
+- **The install on the Claude Code machine: `npm ci` in `fpl/` and `pipeline/requirements.txt` in a Python venv.** Asked on 22 December at 10:26 SAST; until he answers, neither is installed and no solve can run. His "Install them" (21 December 22:33 SAST) covered the Claude Duet task's cloud computer only.
 - **Wildcard 1: GW17 against GW19.** Open since 16 December. To be put to him as a call, not a question, with the GW17 solve.
 - Asked by the Claude Duet main channel on 21 December, not yet answered: whether it was he who marked pull requests 7 and 8 ready for review.
 - Merging pull request 8 (and 7) is his. Nothing here asks him to.
