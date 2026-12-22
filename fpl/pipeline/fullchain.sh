@@ -26,7 +26,10 @@ python3 pipeline/solve_scenario.py now 900 --gap 0.001 > pipeline/logs/sc_now.lo
 python3 pipeline/solve_scenario.py later 900 --gap 0.001 > pipeline/logs/sc_later.log 2>&1 &
 python3 pipeline/solve_scenario.py never 900 --gap 0.001 > pipeline/logs/sc_never.log 2>&1 &
 wait; st SCENARIOS done
+# E-261: every planned week fields the best eleven of its own fifteen, exactly; run before the late wildcard, which is built on the never plan, and after it.
+python3 pipeline/polish.py > pipeline/logs/polish_1.log 2>&1; st POLISH_1 $? pipeline/logs/polish_1.log
 python3 pipeline/latest_wildcard.py > pipeline/logs/latest.log 2>&1; st LATEST $?
+python3 pipeline/polish.py > pipeline/logs/polish.log 2>&1; st POLISH $? pipeline/logs/polish.log
 python3 pipeline/free_hit.py > pipeline/logs/free_hit.log 2>&1; st FREEHIT $?
 FH_BASE=now python3 pipeline/free_hit.py > pipeline/logs/free_hit_now.log 2>&1; st FREEHIT_NOW $?
 python3 pipeline/horizons.py season > pipeline/logs/hz_season.log 2>&1 &

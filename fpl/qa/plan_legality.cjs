@@ -717,6 +717,34 @@ function proofVerdict(pf) {
     ["latest_wildcard.py's GW19 fifteen passes it", /one_week_best\(tl, budget, gap=solve\.PROOF_GAP\)/.test(lw)], ["latest_wildcard.py's held weeks pass it", /one_week_best\(t2, 1000\.0, gap=solve\.PROOF_GAP\)/.test(lw)],
     ["solve_scenario.py defaults to it", /else solve\.PROOF_GAP/.test(ss)],
     ["horizons.py defaults to it", /arg\("--gap", str\(solve\.PROOF_GAP\)\)/.test(hz)], ["the chain's three scenario solves ask exactly 0.001", (fc.match(/solve_scenario\.py (now|later|never) \d+ --gap 0\.001(?=\s|$)/gm) || []).length === 3]];
+  /* E-261 (22 Dec 2026): every planned week fields the best legal eleven of its own fifteen (pipeline/polish.py). Read here by
+     trying every formation on the engine's own points, never through the pipeline's code. A bench boost week scores all fifteen
+     and a week he fixed is his own. */
+  {
+    const name = "E-261: every planned week of the plan of record and the wildcard cases fields the best eleven its own fifteen can";
+    if (OPT.skipGap || OPT.golden) skip(name, OPT.golden ? "the v109 reference plan was solved before the step existed" : "--skip-gap: a short solve is asked to be legal, and the step is the chain's");
+    else {
+      const e3 = (p, g) => Math.round(M.ep(p, g) * 1000) / 1000;   // the solver's own input: points to three decimals (pipeline/export.js)
+      const exempt = (w, fx) => w.chip === "bboost" || !!(fx && w.gw >= fx.gw && w.gw <= (fx.lastGw || fx.gw));
+      const best = (sq, g, mul) => { const by = [1, 2, 3, 4].map((k) => sq.map((i) => P[i]).filter((p) => p && p.p === k).map((p) => e3(p, g)).sort((a, b) => b - a)); let top = -Infinity;
+        for (let d = XI_RANGE[2][0]; d <= XI_RANGE[2][1]; d++) for (let m = XI_RANGE[3][0]; m <= XI_RANGE[3][1]; m++) { const f = XI_SIZE - 1 - d - m; if (f < XI_RANGE[4][0] || f > XI_RANGE[4][1] || by[1].length < d || by[2].length < m || by[3].length < f) continue;
+          const xs = [by[0][0]].concat(by[1].slice(0, d), by[2].slice(0, m), by[3].slice(0, f)); top = Math.max(top, sum(xs, (x) => x) + Math.max(...xs) * mul); } return top; };
+      const elevens = (pf) => { const bad = []; let n = 0; const T = pf.timing || {};
+        [["plan", pf.plan], ["now", T.now], ["later", T.later], ["never", T.never], ["latest", T.latest]].forEach(([k, pl]) => { if (!pl || !Array.isArray(pl.weeks)) return; const fx = pl.fixedWeek || (k === "never" && pf.plan.fixedWeek) || null;   // plan.cjs keeps the mark on the plan and 'latest'; the never plan is stitched to the same fixed weeks
+          pl.weeks.forEach((w) => { if (exempt(w, fx)) return; n++; const mul = w.chip === "3xc" ? 2 : 1;
+            const mine = sum(w.xi, (i) => e3(P[i], w.gw)) + e3(P[w.cap], w.gw) * mul, top = best(w.squad, w.gw, mul); if (mine < top - 1e-6) bad.push(k + " GW" + w.gw + " " + mine.toFixed(3) + " below " + top.toFixed(3)); }); });
+        return { n, bad }; };
+      const r0 = elevens(PF); ok(name + " (" + r0.n + " weeks)", r0.n > 0 && r0.bad.length === 0, r0.bad.slice(0, 5).join(" · "));
+      // mutation: the first week whose best bench outfielder can replace a same-position starter for fewer points is given that eleven
+      const m = JSON.parse(JSON.stringify(PF)), w = m.plan.weeks.find((x) => !exempt(x, m.plan.fixedWeek) && x.bench.some((b) => x.xi.some((i) => i !== x.cap && P[i].p === P[b].p && M.ep(P[i], x.gw) > M.ep(P[b], x.gw) + 0.01)));
+      if (w) { const b = w.bench.find((q) => w.xi.some((i) => i !== w.cap && P[i].p === P[q].p && M.ep(P[i], w.gw) > M.ep(P[q], w.gw) + 0.01)), i = w.xi.find((x) => x !== w.cap && P[x].p === P[b].p && M.ep(P[x], w.gw) > M.ep(P[b], w.gw) + 0.01);
+        w.xi = w.xi.map((x) => (x === i ? b : x)); w.bench = w.bench.map((x) => (x === b ? i : x)); }
+      ok("E-261 mutation: a bench player started over a better one of his position is caught, naming the week", !!w && elevens(m).bad.some((x) => x.indexOf("plan GW" + w.gw) === 0), w ? "" : "could not build");
+      const at = (t) => fc.split("\n").findIndex((l) => l.startsWith(t)), pol = fc.split("\n").map((l, i) => (l.startsWith("python3 pipeline/polish.py") ? i : -1)).filter((i) => i >= 0), lwAt = at("python3 pipeline/latest_wildcard.py");
+      ok("E-261: the chain polishes twice, the never plan before the late wildcard is built on it and every plan after it, both before the free hit", pol.length === 2 && pol[0] < lwAt && lwAt < pol[1] && pol[1] < at("python3 pipeline/free_hit.py") && pol[0] > at("wait; st SCENARIOS"), "lines " + pol.join(",") + " · late wildcard " + lwAt);
+      ok("E-261: a week he fixes himself is stitched to plans polished the same way (pipeline/fixed_week.cjs, before and after the late wildcard)", (src("fixed_week.cjs").match(/^polish\(\);/gm) || []).length === 2, "");
+    }
+  }
   ok("E-233/E-234: every plan-of-record solve asks for a 0.1% proof at its call (" + calls.length + " call sites; season.py's GW20–38 windows stay at their own 0.5%, printed with their proofs)", calls.every((c) => c[1]), calls.filter((c) => !c[1]).map((c) => c[0]).join("; "));
   if (OPT.skipGap) {
     skip("E-233/E-234: every solve that reports Optimal is proven within 0.1%", "--skip-gap: a short, time-limited solve is asked to be legal, not to prove its gap (plan gap " + PF.plan.gap + ")");

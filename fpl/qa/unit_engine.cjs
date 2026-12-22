@@ -2681,11 +2681,19 @@ if (!LIVE) {
         const pureClean = lopt.pure.ids.filter(function (id) { return E.rivalOwnMax(id, LCTX).max >= 0.60; }).length === 0;
         return { ok: same && pureClean, detail: "pure fifteen identical to wildcardSolver: " + same + "; rule-pure solve still carries no convergent player: " + pureClean };
       });
-      check("LIVE-wildcardOptions-locked-solve-spends-more-of-the-bank-than-the-rule-pure-solve", function () {
+      check("LIVE-wildcardOptions-locked-against-pure-gap-is-the-two-fifteens-own-cost-and-bank", function () {
         const d = lopt.deltas.lockedVsPure;
         if (!d) return { ok: false, detail: "no locked/pure delta" };
-        return { ok: d.cost > 0 && lopt.locked.bank < lopt.pure.bank && d.playersDiffer > 0,
-          detail: "pure leaves " + lopt.pure.bank + " tenths idle at objective " + r2(lopt.pure.objective) + "; locking the convergent premiums spends " + d.cost + " tenths more, leaves " + lopt.locked.bank + ", and is worth " + r2(d.objective) + " over five gameweeks across " + d.playersDiffer + " players" };
+        /* Restated 22 Dec 2026 (E-262). It held that the locked fifteen always costs more: true while the convergent players were
+           premiums, false on GW17's block, where they cost less and rate more. What must hold in every week is the arithmetic: the
+           cost gap and the bank gap are the two fifteens' own and each cost and bank make up the budget, the locks change the fifteen (with
+           nobody convergent there is no lock and the two are one fifteen), and both stay inside the budget. A gap with its sign turned, planted, fails the same rule. */
+        const rule = function (x) { const c = lopt.locked.cost - lopt.pure.cost, whole = function (v) { return Math.abs(v.cost + v.bank - lopt.budget) < 1; }, n = lopt.locked.ids.filter(function (id) { return lopt.pure.ids.indexOf(id) < 0; }).length;
+          return Math.abs(x.cost - c) < 1e-9 && Math.abs((lopt.pure.bank - lopt.locked.bank) - x.cost) < 1 && whole(lopt.pure) && whole(lopt.locked) &&
+            x.playersDiffer === n && (lopt.locks.length > 0 ? n > 0 : n === 0 && x.cost === 0) && lopt.locked.bank >= 0 && lopt.pure.bank >= 0; };
+        const bad = Object.assign({}, d, { cost: d.cost === 0 ? 1 : -d.cost });
+        return { ok: rule(d) && !rule(bad),
+          detail: "pure leaves " + lopt.pure.bank + " tenths idle at objective " + r2(lopt.pure.objective) + "; locking the convergent players costs " + d.cost + " tenths more (minus: less), leaves " + lopt.locked.bank + ", and is worth " + r2(d.objective) + " over five gameweeks across " + d.playersDiffer + " players" };
       });
     }
   }
@@ -2698,7 +2706,11 @@ if (!LIVE) {
     const g38 = ltim.horizons.filter(function (h) { return /GW38/.test(h.label); })[0];
     const inclusive = g19 && g38 && g19.gw === 19 && g38.gw === 38 && g19.weeks === 19 - ltim.gw + 1 && g38.weeks === 38 - ltim.gw + 1;
     const equal = g19 && g38 && Math.abs(g19.sumDeficit - g38.sumDeficit) < 1e-9;
-    const explained = !equal || (ltim.saturated.saturates === true && ltim.saturated.gw === ltim.gw + ltim.swapsNeeded - 1);
+    // E-262: no deficit at all is the third state, and its note says which: another fifteen that rates no better, or the same one
+    const noteOk = function (t) { return /rates level with or above/.test(t.saturated.note) === (t.swapsNeeded > 0) && /are the same fifteen/.test(t.saturated.note) === (t.swapsNeeded === 0); };
+    const none = ltim.weeklyGap < 1e-9;
+    const explained = !equal || (none ? ltim.saturated.saturates === false && noteOk(ltim) && !noteOk(Object.assign({}, ltim, { swapsNeeded: ltim.swapsNeeded > 0 ? 0 : 1 }))
+      : ltim.saturated.saturates === true && ltim.saturated.gw === ltim.gw + ltim.swapsNeeded - 1);
     return { ok: inclusive && explained, detail: "GW19 window " + (g19 ? g19.weeks : "?") + " weeks to GW" + (g19 ? g19.gw : "?") + ", GW38 window " + (g38 ? g38.weeks : "?") + " weeks to GW" + (g38 ? g38.gw : "?") + "; equal totals " + equal + ", saturates at GW" + ltim.saturated.gw };
   });
 

@@ -128,7 +128,11 @@ const py = "import json, solve\nW = [g for g in solve.GWS if g <= solve.IN['cEnd
   "t = json.load(open(solve.ARGS.timing)); t['never'] = {k: r[k] for k in solve.TIMING_KEYS if k in r}; solve.dump(t, solve.ARGS.timing)\n" +
   "print('never (from GW%d)' % solve.IN['next'], r.get('status'), r.get('secs'), 's · gap', r.get('gap'), '· total', r.get('total'), flush=True)\n";
 process.stdout.write(execFileSync("python3", ["-c", py], { cwd: path.join(ROOT, "pipeline"), env, encoding: "utf8", maxBuffer: 1 << 26 }));
+// E-261: the shifted plans are polished as the chain's are, before the late wildcard is built on the never plan and after it
+const polish = () => process.stdout.write(execFileSync("python3", [path.join(ROOT, "pipeline", "polish.py"), "--out", path.join(TMP, "none.json")], { cwd: path.join(ROOT, "pipeline"), env, encoding: "utf8" }));
+polish();
 process.stdout.write(execFileSync("python3", [path.join(ROOT, "pipeline", "latest_wildcard.py")], { cwd: path.join(ROOT, "pipeline"), env, encoding: "utf8", maxBuffer: 1 << 26 }));
+polish();
 const ST = JSON.parse(fs.readFileSync(SHT, "utf8"));
 if (!ST.never || !ST.never.ok || !ST.latest || !ST.latest.ok) refuse("the shifted solve did not return a never plan and a GW19 wildcard plan");
 

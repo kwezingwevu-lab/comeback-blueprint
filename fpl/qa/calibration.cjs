@@ -436,6 +436,9 @@ if (F && block && kit) {
     const shuf = { x: iso.x.slice(), y: iso.y.slice() }; let a = 0, z = shuf.y.length - 1; while (a < z && shuf.y[a] === shuf.y[z]) { a++; z--; } [shuf.y[a], shuf.y[z]] = [shuf.y[z], shuf.y[a]];
     ok("(h) the isotonic map (pool-adjacent-violators on the chance of starting, " + iso.x.length + " steps) is monotone and so is every prediction on a grid of 101; mutation: the map with two steps swapped is caught",
       CAL.isMonotone(iso) && grid.every((v, i) => i === 0 || v >= grid[i - 1] - 1e-12) && iso.x.length > 2 && !CAL.isMonotone(shuf), iso.x.length + " steps");
+    { // E-262: two steps averaged from the same forecast can differ in the sixteenth decimal; that is one place, not a fall. A real fall is.
+      const t = { x: [0.5, 0.98 + 8e-16, 0.98 + 3e-16], y: [0.1, 0.6, 0.9] }, back = { x: [0.5, 0.98, 0.97], y: [0.1, 0.6, 0.9] };
+      ok("(h) two steps at one forecast, apart only by rounding, are monotone; mutation: a step a hundredth back is caught", CAL.isMonotone(t) && t.x[2] < t.x[1] && !CAL.isMonotone(back), ""); }
     const kept = Object.keys(R.maps).filter((k) => R.maps[k].method === "isotonic");
     ok("(h) and every isotonic map the scorecard keeps is monotone (" + kept.length + " kept)", kept.every((k) => CAL.isMonotone(R.maps[k].params)), kept.join(","));
     const three = CAL.build({ root: ROOT, weeks: W.slice(0, 3).map((w) => w.k), nsim: 300, nrand: 20, nbest: 10 });

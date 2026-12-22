@@ -89,12 +89,14 @@ S0="$(now)"
 python3 pipeline/solve.py "$TL" --in "$IN" --out "$OUT" --timing "$T/timing.json" --long "$T/long.json" > "$T/solve.log" 2>&1 &
 PID=$!
 FIRST=""; FIRST_KEYS=""
+# E-262: a three-week window solves in seconds, so the first write is caught as it lands: a look every 0.05 s, and a copy taken at
+# that moment is what is read (the file itself moves on while node starts).
 while kill -0 "$PID" 2>/dev/null; do
-  if [ -z "$FIRST" ] && [ -f "$OUT" ]; then
-    FIRST_KEYS="$(node -e 'try { const o = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); process.stdout.write(Object.keys(o).sort().join(",") + (o.done ? " done:true" : " done:absent")); } catch (e) { process.stdout.write("unreadable"); }' "$OUT")"
+  if [ -z "$FIRST" ] && [ -f "$OUT" ] && cp "$OUT" "$T/first.json" 2>/dev/null; then
+    FIRST_KEYS="$(node -e 'try { const o = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); process.stdout.write(Object.keys(o).sort().join(",") + (o.done ? " done:true" : " done:absent")); } catch (e) { process.stdout.write("unreadable"); }' "$T/first.json")"
     [ "$FIRST_KEYS" != "unreadable" ] && FIRST="$(now)"
   fi
-  sleep 0.5
+  sleep 0.05
 done
 wait "$PID"; RC=$?
 S1="$(now)"

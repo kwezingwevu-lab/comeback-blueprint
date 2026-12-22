@@ -120,7 +120,7 @@ function isoPredict(m, p) { const x = m.x, y = m.y; if (!x.length) return p; if 
   let lo = 0, hi = x.length - 1; while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (x[mid] <= p) lo = mid; else hi = mid; }
   const t = x[hi] > x[lo] ? (p - x[lo]) / (x[hi] - x[lo]) : 0; return y[lo] + t * (y[hi] - y[lo]); }
 function isMonotone(m) { if (!m || !Array.isArray(m.x) || !Array.isArray(m.y) || m.x.length !== m.y.length) return false;
-  for (let i = 1; i < m.x.length; i++) if (!(m.x[i] >= m.x[i - 1]) || !(m.y[i] >= m.y[i - 1] - 1e-12)) return false; return true; }
+  for (let i = 1; i < m.x.length; i++) if (!(m.x[i] >= m.x[i - 1] - 1e-12) || !(m.y[i] >= m.y[i - 1] - 1e-12)) return false; return true; }
 const MAPS = {
   identity: { fit: () => ({}), pred: (m, p) => p },
   platt: { fit: (ps, ys) => { const w = fitLogistic(ps.map((p) => [1, logitOf(p)]), ys, [0, 1]); return { a: w[0], b: w[1] }; }, pred: (m, p) => sig(m.a + m.b * logitOf(p)) },

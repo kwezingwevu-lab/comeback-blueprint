@@ -154,12 +154,16 @@ ok("4b the chance formatter never prints 0% or 100% (seven planted chances)", pc
 const floorLaw = (F, dbg) => { const bad = []; const s = F.classic.sections[0], gw = Object.keys(dbg.rule), below = gw.reduce((t, g) => t + dbg.rule[g], 0) < gw.reduce((t, g) => t + dbg.cal[g], 0);
   if (!below) return null;
   s.rows.forEach((r) => { const c = parseR(r.cells[s.cols.indexOf("GW38")]), f = /^(\d+)/.exec(r.cells[s.cols.indexOf("GW38 floor")]); if (c && f && +f[1] < c.p50) bad.push(r.k + ": floor " + r.cells[s.cols.indexOf("GW38 floor")] + " better than central " + c.p50); }); return bad; };
-const B0 = build({ live: LIVEF }), Bl = build({ live: LIVEF, tweak: { floorShift: -4 } });
+/* Restated 22 Dec 2026 (E-262): the law was demanded of the block's own floor even when his record so far runs above the central
+   case, where the check's own sentence says it does not apply. Then the planted floor alone is held, and it is planted below the
+   central level whatever the block's gap: 4 a week under it, not 4 under wherever the floor stands. */
+const lvlSum = (d, k) => Object.keys(d[k]).reduce((t, g) => t + d[k][g], 0);
+const B0 = build({ live: LIVEF }), above = Math.max(0, (lvlSum(B0._debug, "rule") - lvlSum(B0._debug, "cal")) / Object.keys(B0._debug.rule).length), Bl = build({ live: LIVEF, tweak: { floorShift: -4 - above } });
 const law0 = floorLaw(B0, B0._debug), lawL = floorLaw(Bl, Bl._debug);
 const swap = clone(Bl); swap.classic.sections[0].rows.forEach((r) => { const s = swap.classic.sections[0]; const j = s.cols.indexOf("GW38"), k = s.cols.indexOf("GW38 floor"); const c = parseR(r.cells[j]); if (c) { const f = /^(\d+)/.exec(r.cells[k]); r.cells[k] = ord(Math.max(1, c.p50 - 1)); r.cells[j] = ord(c.p50) + " (" + c.p10 + "–" + c.p90 + ")"; void f; } });
-const lvlSum = (d, k) => Object.keys(d[k]).reduce((t, g) => t + d[k][g], 0), levelsBelow = lvlSum(B0._debug, "rule").toFixed(0) + " against " + lvlSum(B0._debug, "cal").toFixed(0);
-ok("4c when the floor's level is below the central level the floor's median place is never better than the central one: on the block (the floor's level to GW38 " + levelsBelow + " points" + (law0 === null ? ", not below, so the law does not apply" : "") + ") and with the floor planted 4 a week lower; mutation: a floor one place better than the central case is caught",
-  Array.isArray(law0) && law0.length === 0 && Array.isArray(lawL) && lawL.length === 0 && floorLaw(swap, Bl._debug).length > 0, (law0 || []).concat(lawL || []).join("; "));
+const levelsBelow = lvlSum(B0._debug, "rule").toFixed(0) + " against " + lvlSum(B0._debug, "cal").toFixed(0);
+ok("4c when the floor's level is below the central level the floor's median place is never better than the central one: on the block (the floor's level to GW38 " + levelsBelow + " points" + (law0 === null ? ", not below, so the law does not apply" : "") + ") and with the floor planted 4 a week under the central level; mutation: a floor one place better than the central case is caught",
+  (law0 === null ? lvlSum(B0._debug, "rule") >= lvlSum(B0._debug, "cal") : law0.length === 0) && Array.isArray(lawL) && lawL.length === 0 && floorLaw(swap, Bl._debug).length > 0, (law0 || []).concat(lawL || []).join("; "));
 // and the floor is labelled and shown beside the central case
 ok("4d a floor and a central case are both shown and labelled (mini-leagues, overall rank, head-to-head notes, cup line)", F1.classic.sections[0].cols.includes("GW38 floor") && F1.classic.sections[1].rows.some((r) => r.k === "Central case") && F1.classic.sections[1].rows.some((r) => r.k === "Floor: your record") &&
   F1.classic.sections[2].rows.every((r) => /Floor: /.test(r.note || "")) && /floor/.test(F1.classic.cup) && /Central case/.test(F1.classic.basis) && /Floor/.test(F1.classic.basis));

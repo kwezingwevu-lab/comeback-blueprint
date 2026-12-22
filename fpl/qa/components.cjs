@@ -778,7 +778,25 @@ const MCP_MOVES = (function () {
   if (T && T.ok && Array.isArray(T.weeks) && T.weeks.length && movesWeek(T.weeks[0])) { P2.plan = JSON.parse(JSON.stringify(T)); }
   else {
     const ws = P2.plan.weeks, k = ws.findIndex(function (w, i) { return i > 0 && movesWeek(w) && Array.isArray(w.squad) && w.squad.length === 15; });
-    if (k < 0) return null;
+    /* 22 Dec 2026 (E-262): no week of either plan makes a transfer (GW17: two weeks held, then the wildcard). One like-for-like move
+       is planted in the first week: one outfield bench player out, a fit player of his position in, no dearer and inside the
+       three-per-club rule, points left as they are. A render fixture, named as constructed. */
+    if (k < 0) {
+      const w0 = ws[0], E0 = MCP.E, sq = w0.squad || [], club = {}; sq.forEach(function (id) { const p = E0.P[id]; if (p) club[p.t] = (club[p.t] || 0) + 1; });
+      // the first swap that puts the price watch on screen (a planned buy under rise pressure, by the engine's own priceStress) is
+      // preferred; where the day's market has none, the best like-for-like swap. A first week that is a chip week is drawn without its chip.
+      const cl = MCP.MC.classic || {}, moved = function (o, n) { try { const st = E0.priceStress(sq.map(function (id) { return id === o ? n : id; }), [n], [o], 0, Number(MCP.MC.gw.next), w0.gw, cl.sell || null); return !!st && st.risers.length > 0; } catch (e) { return false; } };
+      const swaps = [].concat.apply([], (w0.bench || []).slice().reverse().map(function (o) { const po = E0.P[o]; if (!po) return [];
+        return Object.keys(E0.P).map(function (x) { return E0.P[x]; }).filter(function (p) { return p && p.p === po.p && p.st === "a" && sq.indexOf(p.id) < 0 && p.pr <= po.pr && ((club[p.t] || 0) < 3 || p.t === po.t); })
+          .sort(function (a, b) { return E0.ep(b, w0.gw) - E0.ep(a, w0.gw) || a.id - b.id; }).map(function (p) { return { out: o, inn: p }; }); }));
+      const sw = swaps.filter(function (x) { return moved(x.out, x.inn.id); })[0] || swaps[0];
+      if (!sw) return null;
+      const out = sw.out, inn = sw.inn; w0.chip = null;
+      ["squad", "bench"].forEach(function (f) { w0[f] = w0[f].map(function (id) { return id === out ? inn.id : id; }); });
+      w0.in = [inn.id]; w0.out = [out]; w0.used = 1; P2.plan.constructed = true;
+      delete P2.plan.fixedWeek; delete P2.plan.managerChoice;
+      return { MC: MCP.MC, PLAN: P2, PRE: MCP.PRE, E: MCP.E };
+    }
     const g0 = ws[0].gw; P2.plan.weeks = ws.slice(k).map(function (w, i) { return Object.assign({}, w, { gw: g0 + i }); }); P2.plan.constructed = true;
   }
   delete P2.plan.fixedWeek; delete P2.plan.managerChoice;
@@ -1122,6 +1140,23 @@ function tally(name) { return perComponent[name] || (perComponent[name] = { a: 0
 const MS = {};
 let knownEmptyClassSeen = 0;
 
+// E-262: the Draft route's six-point line, worked out from the race's rows and the fixture list; where the day's fixtures hold no
+// such match the union gets a variant with one opponent renamed to a team expected to lead
+const routeOf = function (mc) { const v = F("draftRouteView")(mc), me = mc.MC.draft.me, next = Number(mc.MC.gw.next);
+  const top2 = v.rows.filter(function (r) { return !r.mine; }).slice(0, 2).map(function (r) { return r.k; });
+  const gm = mc.MC.draft.matches.filter(function (m) { return !m.fin && m.gw >= next && m.gw <= v.end && (m.a === me || m.b === me); });
+  return { ok: v.ok, me: me, top2: top2, rest: v.rows.filter(function (r) { return !r.mine; }).slice(2).map(function (r) { return r.k; }), gm: gm, opp: function (m) { return m.a === me ? m.b : m.a; } }; };
+const sixN = function (mc) { const r = routeOf(mc); return r.ok ? r.gm.filter(function (m) { return r.top2.indexOf(r.opp(m)) >= 0; }).length : 0; };
+// the race is worked out again on every plant, and the first one that really reaches the other state is used: a renamed opponent can
+// reorder the two teams expected to lead
+const sixPlant = function (live) { const r = routeOf(MCP); if (!r.ok || !r.gm.length || !r.rest.length) return null;
+  const plant = function (to, only) { return Object.assign({}, MCP, { MC: Object.assign({}, MCP.MC, { draft: Object.assign({}, MCP.MC.draft, { matches: MCP.MC.draft.matches.map(function (m) {
+    if (r.gm.indexOf(m) < 0 || (live ? r.top2.indexOf(r.opp(m)) < 0 : m !== only)) return m;
+    return Object.assign({}, m, m.a === r.me ? { b: to } : { a: to }); }) }) }) }); };
+  const all = live ? r.rest.map(function (to) { return plant(to, null); }) : [].concat.apply([], r.gm.map(function (g) { return r.top2.map(function (to) { return plant(to, g); }); }));
+  return all.filter(function (mc) { return live ? sixN(mc) === 0 : sixN(mc) > 0; })[0] || null; };
+if (FIX.TabDraft && MCP && MCP.MC && MCP.E && sixN(MCP) === 0) { const m6 = sixPlant(false);
+  if (m6) FIX.TabDraft.variants = (FIX.TabDraft.variants || []).concat([Object.assign({}, FIX.TabDraft.props, { mc: m6 })]); }
 COMPONENTS.forEach(function (name) {
   const fx = FIX[name];
   if (!fx) return;
@@ -1190,6 +1225,7 @@ assert("A-no-component-ships-an-empty-class-attribute-E070", knownEmptyClassSeen
     return Object.assign({}, m, { PRE: PR }); };
   const chipsOther = function (live) { return withPlan(function (P) { if (live) P.plan.weeks.forEach(function (w) { w.chip = null; }); else P.plan.weeks[P.plan.weeks.length - 1].chip = "wildcard"; }); };
   const PROPS = {
+    TabDraft: function (mc) { const p = {}; Object.keys(FIX.TabDraft.props).forEach(function (k) { p[k] = FIX.TabDraft.props[k]; }); p.mc = mc; return p; },
     GwActionCard: function (mc) { return { plan: PLAN, ctx: CTX, mode: "full", reveals: allOpenExcept(["wc-lock"]), onReveal: noop, onConfirm: noop, mc: mc }; },
     TabPlan: function (mc) { return { ctx: CTX, ui: UI_PLAN_SOLVED, on: ON, plan: PLAN, onConfirm: noop, mc: mc }; },
     TabChips: function (mc) { return { ctx: CTX, ui: { mode: "full", tab: "chips", open: allOpen(), reveals: allOpenExcept(["wc-lock"]) }, on: ON, plan: PLAN, onConfirm: noop, mc: mc }; },
@@ -1209,6 +1245,11 @@ assert("A-no-component-ships-an-empty-class-attribute-E070", knownEmptyClassSeen
       due: function (mc) { return stands(mc) && chipWeeks(mc) > 0; }, other: chipsOther },
     { c: "TabChips", id: "rev-ch-quick", why: "the dated chip steps are drawn, so the quick model moves behind a reveal",
       due: function (mc) { return stands(mc) && chipWeeks(mc) > 0; }, other: chipsOther },
+    // 22 Dec 2026 (E-262): none of the matches left to GW19 is against a team expected to lead. The rule is worked out here from the
+    // race's own rows and the fixture list, never read from the sentence; the other state renames one opponent
+    { c: "TabDraft", id: "df-route-six", why: "a Draft match left on the route is against one of the two teams expected to lead",
+      due: function (mc) { return sixN(mc) > 0; },
+      other: function (live) { return sixPlant(live); } },
     { c: "TabReview", id: "rev-rw-ledger-old", why: "the transfer ledger holds more rows than first paint shows (five)",
       due: function (mc) { return ledgerN(mc) > 5; },
       other: function (live) { const log = (MCP.MC.classic && MCP.MC.classic.transfersLog) || []; if (live) return withLog(log.slice(-5)); if (!log.length) return null;
@@ -5436,7 +5477,9 @@ console.log("junk renders " + junkCalls + " · produced markup " + junkRendered 
       const tH = drawH(MS);
       assert("E-221-the-horizons-table-carries-the-full-season-to-GW38-with-the-plan's-total-and-the-best-path's", seasonRule(MS, tH), tH.slice(tH.indexOf("Classic, expected"), tH.indexOf("Classic, expected") + 400));
       const Mx = Object.assign({}, MS, { PRE: JSON.parse(JSON.stringify(MS.PRE)) }), Sx = Mx.PRE.season.paths;
-      const top = Object.keys(Sx).filter(function (k) { return k !== "plan" && Sx[k] && isFinite(Sx[k].season); }).sort(function (a, b) { return Sx[b].season - Sx[a].season; })[0];
+      // E-262: a path the season block names as the same as another is left out of the table, so it cannot be the one planted
+      const alias = Mx.PRE.season.same || {};
+      const top = Object.keys(Sx).filter(function (k) { return k !== "plan" && !alias[k] && Sx[k] && isFinite(Sx[k].season); }).sort(function (a, b) { return Sx[b].season - Sx[a].season; })[0];
       /* Restated 17 Dec 2026 (E-252, found by the suite's count: 794 lines on the fresh run for 795 the night before, with no
          red and no SKIP). This mutation ran only where the day's best other path stood more than a point from the plan's
          (2.13 on 16 Dec, 0.85 on 17 Dec) and said nothing where it did not. It needs no gap: a plan total moved by seven
@@ -7062,7 +7105,14 @@ console.log("--- E-229 · calibrated chances lead; drawn figures are named ---")
   const chipW = JSON.parse(JSON.stringify(W0)), noChipW = JSON.parse(JSON.stringify(W0));
   const live = NAME[W0.classic.chip] ? "chip" : "none";
   if (live === "none") chipW.classic.chip = "freehit"; else noChipW.classic.chip = null;
-  if (!(chipW.classic.fallback && chipW.classic.fallback.moves && chipW.classic.fallback.moves.length)) { assert("E-239-E-the-block's-fallback-has-moves-to-price", false, "no fallback moves"); return; }
+  /* 22 Dec 2026 (E-262): a hold is a legal fallback (GW17 makes no transfer), so the chip week's moves are planted when the day has
+     none: one like-for-like swap from the squad he owns, to a fit player of the same position. */
+  if (!(chipW.classic.fallback && chipW.classic.fallback.moves && chipW.classic.fallback.moves.length)) {
+    const el = CTX.els, own = CTX.squadIds, o = own.filter(function (id) { return el[id] && el[id].element_type === 3; })[0];
+    const i = o == null ? null : Object.keys(el).map(function (k) { return el[k]; }).filter(function (x) { return x.element_type === 3 && x.status === "a" && own.indexOf(x.id) < 0 && x.now_cost <= el[o].now_cost; }).sort(function (a, b) { return b.total_points - a.total_points || a.id - b.id; })[0];
+    if (!i || !chipW.classic.fallback) { assert("E-239-E-the-block's-fallback-has-moves-to-price", false, "no fallback moves and none could be planted"); return; }
+    chipW.classic.fallback.moves = [{ out: o, in: i.id }];
+  }
   if (typeof F("fbSectionView") !== "function") { assert("E-239-E-a-chip-week's-plan-fb-is-the-no-chip-alternative-with-its-own-hits-free-transfers-and-bank-and-a-transfer-week-renders-as-before", false, "the app has no fbSectionView"); return; }
   const vL = F("fbSectionView")(W0, CTX), vC = F("fbSectionView")(chipW, CTX), vN = F("fbSectionView")(noChipW, CTX);
   const bL = eRule(W0, vL), bC = eRule(chipW, vC), bN = eRule(noChipW, vN);

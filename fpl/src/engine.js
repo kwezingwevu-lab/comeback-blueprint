@@ -1509,8 +1509,17 @@ function wcSolve(ctx, opts, tsKey) {
   var ratio = [];
   [1, 2, 3, 4].forEach(function (t) { pool[t].forEach(function (id) { if (ids.indexOf(id) < 0) ratio.push({ id: id, r: xp5With(ctx.els[id], ctx, tsKey) / Math.max(1, priceOf(id)) }); }); });
   ratio.sort(function (a, b) { return b.r - a.r; });
-  ratio.forEach(function (c) { if (ids.length >= 15) return; var tryIds = ids.concat([c.id]); if (feasible(tryIds)) ids = tryIds; });
-  if (ids.length < 15) { out.reasons.push("greedy seed could not fill 15 within the budget"); return out; }
+  function fillFrom(start, skipId) { var list = start.slice(); ratio.forEach(function (c) { if (list.length >= 15 || c.id === skipId || list.indexOf(c.id) >= 0) return; var tryIds = list.concat([c.id]); if (feasible(tryIds)) list = tryIds; }); return list; }
+  ids = fillFrom(ids, null);
+  // E-262: the greedy fill can reach a dead end below fifteen at any budget, when the last places' only players come from clubs
+  // already at the incoming cap (C3). One pick is then taken back, each in turn, the fill is run on without it, and the best full
+  // fifteen starts the search. A fill that reaches fifteen by itself is untouched.
+  if (ids.length < 15) {
+    var stuck = ids, bestFill = null, bestFillObj = -Infinity;
+    stuck.forEach(function (x) { if (lockSet[x]) return; var list = fillFrom(stuck.filter(function (id) { return id !== x; }), x); if (list.length < 15) return; var v = obj(list); if (v > bestFillObj) { bestFill = list; bestFillObj = v; } });
+    if (bestFill) ids = bestFill;
+  }
+  if (ids.length < 15) { out.reasons.push("greedy seed could not fill 15 within the budget and the club limits"); return out; }
   var score = obj(ids);
   // E-038: the local search used to stop after twelve improvements and only ever looked at the
   // top thirty candidates per position, so "nothing better exists" really meant "nothing better
@@ -1787,7 +1796,9 @@ function wildcardTiming(ctx) {
       gw: satWeeks > 0 ? res.gw + satWeeks - 1 : res.gw,
       note: satWeeks > 0
         ? "The deficit stops growing after GW" + (res.gw + satWeeks - 1) + ": by then the free transfers have made all " + res.swapsNeeded + " swaps at one a week, so every horizon past that gameweek reports the same total."
-        : "Current squad and wildcard squad are the same fifteen, so there is no deficit to accumulate."
+        : res.swapsNeeded > 0
+          ? "The current squad already rates level with or above this wildcard squad, which leaves out players at 60% rival ownership or more (C1 rule 6), so there is no deficit to accumulate."   // E-262
+          : "Current squad and wildcard squad are the same fifteen, so there is no deficit to accumulate."
     };
     [0.5, 0.75, 1, 1.25, 1.5].forEach(function (m) {
       [0, 10, 20, 30, 45, 60].forEach(function (later) {
