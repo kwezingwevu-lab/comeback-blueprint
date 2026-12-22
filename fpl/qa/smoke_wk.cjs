@@ -961,14 +961,17 @@ async function main() {
       if (!po || !pi || base.indexOf(po) < 0) return { gain: NaN, week: NaN };
       const t = base.map((x) => x === po ? pi : x), g = { gain: MM.squadValue(t, dNext, dHorizon, false) - MM.squadValue(base, dNext, dHorizon, false), week: vxi(t) - vxi(base) };
       if (!backup) rf = t; return g; }); };
-    const lineOkOn = (weekFirst) => (forced, g) => forced || g.gain > 0 || (weekFirst && g.week > 0.01);
+    /* E-263 (22 Dec 2026, the independent read): a list decided by hand may give points up in the week and to the horizon, so on such a
+       list a written line stands on its figures being there; every other rule of the audit still holds it. */
+    const byHand28 = !settled28 && !!SB28.record;
+    const lineOkOn = (weekFirst, hand) => (forced, g) => forced || g.gain > 0 || (weekFirst && g.week > 0.01) || (!!hand && isFinite(g.gain) && isFinite(g.week));
     const saysLater = (why) => /\(costs later: kept for GW\d+ points first\)/.test(String(why || "")), laterOk = (gain, why) => !isFinite(gain) || Math.abs(gain) < 1e-6 || saysLater(why) === (gain < 0);
     /* The audit of a written list, one function (the independent read of 18 Dec 2026, E-243): the lines' faults, the notes
        and the five-week disagreements. The mutations below run this same function on changed lists, so each passes through
        the very lines that name a fault. `weekFirst` is the sheet's rule; `over` replaces the measured figures of one line
        by planted ones (the week and the horizon), so the two rules can be shown to bite whatever swaps the day's pool holds. */
-    const audit28 = (list, weekFirst, over) => {
-      const bad = [], notes = [], disagree = [], G = WF28 || WFS28 ? wfGains(list) : null, lineOk = lineOkOn(weekFirst);
+    const audit28 = (list, weekFirst, over, hand) => {
+      const bad = [], notes = [], disagree = [], G = WF28 || WFS28 ? wfGains(list) : null, lineOk = lineOkOn(weekFirst, hand);
       let rosterNow = MM.draftRoster();
       list.forEach((c, ci) => {
         const out = E.draftEl(c.out, ctx), inn = E.draftEl(c.in, ctx);
@@ -996,7 +999,7 @@ async function main() {
       return { bad: bad, notes: notes, disagree: disagree };
     };
     const wfNow28 = WF28 || WFS28;
-    { const A = audit28(claims, wfNow28); A.bad.forEach((x) => bad.push(x)); A.notes.forEach((x) => notes.push(x)); A.disagree.forEach((x) => disagree.push(x)); }
+    { const A = audit28(claims, wfNow28, null, byHand28); A.bad.forEach((x) => bad.push(x)); A.notes.forEach((x) => notes.push(x)); A.disagree.forEach((x) => disagree.push(x)); }
     {
       /* E-255 mutations (E-242's rule, E-254's rule). One line is planted after the written ones, whatever they are: a fit free
          agent for a rostered outfield player who is not forced out and whom no written line touches. Its figures are planted
@@ -1012,7 +1015,7 @@ async function main() {
       const planted = (words) => ({ out: codeOf28(dP), in: codeOf28(aP), why: aP.n + " for " + dP.n + ", planted" + (words ? WORDS : "") + ", sign now" });
       const tag = dP && aP ? E.draftEl(codeOf28(dP), ctx).web_name + "→" + E.draftEl(codeOf28(aP), ctx).web_name : null;
       // the audit's faults for the planted line, by kind
-      const said = (weekFirst, figs, words) => { const A = audit28(claims.concat([planted(words)]), weekFirst, { at: claims.length, gain: figs.gain, week: figs.week }), mine = A.bad.filter((x) => x.indexOf(tag + " ") === 0);
+      const said = (weekFirst, figs, words, hand) => { const A = audit28(claims.concat([planted(words)]), weekFirst, { at: claims.length, gain: figs.gain, week: figs.week }, hand), mine = A.bad.filter((x) => x.indexOf(tag + " ") === 0);
         return { rule: mine.some((x) => / is neither forced nor a gain to GW/.test(x)), unsaid: mine.some((x) => / and its line does not say costs later$/.test(x)), oversaid: mine.some((x) => / and its line says costs later$/.test(x)) }; };
       const up = { gain: -0.71, week: 0.09 }, flat = { gain: -0.71, week: 0.01 }, down = { gain: -0.71, week: -0.2 }, gains = { gain: 0.3, week: -0.2 };
       const can = !!tag;
@@ -1022,6 +1025,9 @@ async function main() {
       assert("E225-mutation-a-written-claim-that-lowers-the-week-and-the-horizon-is-caught",
         can && said(true, down, true).rule && said(false, down, true).rule && said(true, flat, true).rule,
         can ? tag + " planted at −0.20 in GW" + dNext + " and −0.71 to GW" + dHorizon + ": caught on a week-first sheet and on a horizon sheet; at +0.01 in the week (not above it): caught" : "no line could be planted");
+      assert("E263-a-line-that-lowers-the-week-stands-on-a-list-decided-by-hand-with-its-words-and-its-figures-and-not-without-them",
+        can && !said(true, down, true, true).rule && said(true, down, true, false).rule && said(true, { gain: NaN, week: -0.2 }, true, true).rule && (!wfNow28 || said(true, down, false, true).unsaid),
+        can ? tag + " planted at −0.20 in GW" + dNext + " and −0.71 to GW" + dHorizon + ": stands by hand, is caught on the builder's own list, and is caught by hand when a figure is missing or the words costs later are" : "no line could be planted");
       // the words rule is the week-first sheet's (the horizon sheet before the run writes no such words)
       const w1 = can && wfNow28 ? { a: said(true, up, true), b: said(true, up, false), c: said(true, gains, true), d: said(true, gains, false) } : null;
       assert("E255-mutation-a-line-that-loses-to-the-horizon-without-the-words-costs-later-or-gains-with-them-is-caught",

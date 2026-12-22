@@ -225,8 +225,8 @@ function draftAssault(M, MC, PLAN, parts, AN) {
     winsNow: sumWin("winNow"), winsAssault: sumWin("winAssault"), race, weekNow, gw13: weekNow, horizons,
     values: { month: { asIs: val(roster0, g0, mEnd), best: valOf(bestAt, g0, mEnd), weekly: valOf((g) => rosterAt[g] || end, g0, mEnd) },
       toRedraft: { asIs: val(roster0, g0, dEnd), best: valOf(bestAt, g0, dEnd), weekly: valOf((g) => rosterAt[g] || end, g0, dEnd) } },
-    note: "A model: it assumes " + (processed ? "the sign-now lines are made before the deadline and the next run's claims land" : "tonight's claims land") +
-      ", and that each weekly signing is still a free agent when its week comes; players the waiver model expects rivals to claim " + (processed ? "are not modelled after the run" : "tonight are left out") +
+    note: "A model: it assumes " + (processed ? "the sign-now lines are made before the deadline and the next run's claims land" : "the claims above land") +
+      ", and that each weekly signing is still a free agent when its week comes; players the waiver model expects rivals to claim " + (processed ? "are not modelled after the run" : "at this run are left out") +
       ". Rivals sign too. Trade asks need the rival's agreement and are never counted." };
 }
 

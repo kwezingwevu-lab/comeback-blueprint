@@ -139,7 +139,8 @@ if (H && H.plan && Array.isArray(H.candidates) && H.best) {
 
 /* Draft */
 const dev = (MC.draft.events || {})[String(gw)] || {};
-const cl = (WEEKLY.draft.claims || []).map((c) => c.why ? c.why.split(",")[0] : "");
+// E-263: before the run each line also says whether it is a first choice or whose backup it is (the second part of its reason)
+const cl = (WEEKLY.draft.claims || []).map((c) => { const w = c.why ? c.why.split(",") : [""]; return w[0] + (!MC.draft.waiversProcessed && w[1] && /^ backup/.test(w[1]) ? "," + w[1].split(":")[0] : ""); });
 const cs = PRE && PRE.claims ? PRE.claims : null;
 let draft = "**Draft GW" + gw + ": " + (cl.length ? cl.length + (MC.draft.waiversProcessed ? (cl.length === 1 ? " move" : " moves") : (cl.length === 1 ? " claim" : " claims")) : (MC.draft.waiversProcessed ? "no move" : "no claim")) + "** (" +
   (dev.wv ? (MC.draft.waiversProcessed ? "waivers settled " : "waivers settle ") + sast(dev.wv) : "waiver time not in the feed") + (dev.tr ? "; trades close " + sast(dev.tr) : "") + "). " +
@@ -166,6 +167,7 @@ let draft = "**Draft GW" + gw + ": " + (cl.length ? cl.length + (MC.draft.waiver
               : "The next waiver run falls after the re-draft. ");
       })()
     : (cl.length ? "Lodge in this order: " + cl.join("; ") + ". " : "") +
+  (cs && cs.record ? "Decided by hand on " + cs.record.at + ": " + cs.record.why + " " : "") +   // E-263
   (cs && isFinite(cs.valueStress) ? "Worth " + f1(cs.valueStress) + " Draft expected points to GW" + M.CFG.draftEnd + " under the stress test, a mean of " + f1(cs.meanValue) + " over " + cs.runs + " simulated waiver runs, against " + f1(cs.valueNow) + " today." : "")) + secondView("draft", "field");
 
 /* the leagues to GW19 (the manager's ask of 15 Oct 2026: "a clear plan to win draft and all my mini leagues by the end of

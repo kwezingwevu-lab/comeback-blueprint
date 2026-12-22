@@ -350,6 +350,7 @@ const swapProof = (R, Cx, ids, eq) => {
   return { part: pc[k][0], how: how, lines: L.length, before: before, distinct: !sameJson(L[0], L[1]), after: !eq(r, c) };
 };
 const claimsRules = (BLK, sfx) => {
+  const prs = BLK.pairs || PLAN.draft.pairs, byHand = !!BLK.C.record;   // E-263: a list decided by hand is held to its figures, not to the builder's order
   const MCx = BLK.MC, Mx = BLK.M, C = BLK.C, Px = Mx.P, Hx = AN.mcHorizon(Mx, MCx), next = Hx.next, dEnd = Hx.dEnd;
   const roster = Mx.draftRoster(), mine = new Set(roster.map((p) => p.id)), poolIds = new Set(Mx.waiverPool().map((p) => p.id));
   const M = Mx, P = Px, ok = (n, c, d, sh) => okBase(n + sfx, c, d, sh);
@@ -362,8 +363,8 @@ const claimsRules = (BLK, sfx) => {
   const lineOk = (e) => poolIds.has(e.add) && mine.has(e.drop) && !!P[e.add] && !!P[e.drop] && P[e.add].p === P[e.drop].p;
   const emptyOkOf = (phase, pairs, held) => phase === "free" && (pairs || []).every((q) => (held || []).some((h) => h.add === q.add));
   ok("every claim on the sheet adds a claimable player and drops one of mine, like for like (" + S.length + " lines: " + firsts.length + " first choices, " + backs.length + " backups)" +
-    (S.length ? "" : "; an empty sheet stands only after the run, with every solved pair held back by name (" + (PLAN.draft.pairs || []).length + " solved)"),
-    S.length > 0 ? S.every(lineOk) : emptyOkOf(C.phase, PLAN.draft.pairs, C.held), "");
+    (S.length ? "" : "; an empty sheet stands only after the run, with every solved pair held back by name (" + (prs || []).length + " solved)"),
+    S.length > 0 ? S.every(lineOk) : emptyOkOf(C.phase, prs, C.held), "");
   { const pool = Mx.waiverPool(), m0 = roster[0], same = pool.find((p) => p.p === m0.p), cross = pool.find((p) => p.p !== m0.p), same2 = pool.find((p) => p.p === m0.p && same && p.id !== same.id) || same;
     ok("mutation: the line test passes a claimable player for one of mine in his position, and catches a cross-position line, a drop that is not mine and an add that is not claimable",
       !!same && !!cross && lineOk({ add: same.id, drop: m0.id }) && !lineOk({ add: cross.id, drop: m0.id }) && !lineOk({ add: same.id, drop: same2.id }) && !lineOk({ add: m0.id, drop: m0.id }), "");
@@ -377,7 +378,7 @@ const claimsRules = (BLK, sfx) => {
   else {
     // after the run the claims part is buildClaimSheet's B7 horizon sheet on the settled rosters, field for field
     const strip = (X) => { const Y = JSON.parse(JSON.stringify(X)); ["phase", "now", "next", "heldBack", "valueAfter", "rule", "checked", "weekOnly", "nextChecked"].forEach((k) => { delete Y[k]; }); return JSON.stringify(Y); };
-    const B7 = AN.buildClaimSheet(Mx, MCx, PLAN.draft.pairs, { mc: true, fitOnly: true });
+    const B7 = AN.buildClaimSheet(Mx, MCx, prs, { mc: true, fitOnly: true });
     ok("after the run the claims part of the sheet is buildClaimSheet's horizon sheet (B7) on the settled rosters, field for field", strip(C) === JSON.stringify(B7) && B7.rule === undefined, "");
   }
   /* E-225 restated (E-193): a week-first sheet adds a backup because it raises the expected next-gameweek points, wanted by a
@@ -431,14 +432,40 @@ const claimsRules = (BLK, sfx) => {
      asked. What a week-first list must order is the week it is chosen on: today's eleven is the floor, every first choice
      landing the ceiling, and the stress test, the expected figure and its 10th to 90th percentile lie between. The horizon
      figures are still reported beside it and must be what they say: the roster's value today and with every first choice in.
-     The horizon sheet (B7) keeps the horizon ordering it was written for. */
+     The horizon sheet (B7) keeps the horizon ordering it was written for.
+     E-263 (22 Dec 2026, the independent read): a list decided by hand may give the week up as well (a starter sold for cover), so the
+     floor and the ceiling are asked of the builder's own list alone. Its figures are held to their source instead, and so are the
+     builder's: the expected week and its range are run again here over the sheet's own runs and seed, and the stress test is
+     run again on the lines of the sheet and on its first choices alone. */
   const idsNow = roster.map((p) => p.id), idsAll = firsts.reduce((a, f) => a.map((i) => i === f.drop ? f.add : i), idsNow.slice());
   const sqv = (ids) => M.squadValue(ids.map((i) => P[i]), next, dEnd, false), wkv = (ids) => (M.bestXI(ids.map((i) => P[i]), next) || { tot: 0 }).tot;
   const wkOrder = (X) => [X.weekNow, X.weekStress, X.weekIfAll, X.weekExpected, X.weekP10, X.weekP90].every((v) => typeof v === "number" && isFinite(v))
     && X.weekNow <= X.weekStress + 1e-6 && X.weekStress <= X.weekIfAll + 1e-6 && X.weekNow <= X.weekExpected + 1e-6 && X.weekExpected <= X.weekIfAll + 1e-6
     && X.weekNow <= X.weekP10 + 1e-6 && X.weekP10 <= X.weekP90 + 1e-9 && X.weekP90 <= X.weekIfAll + 1e-6;
   const figsOk = (X) => Math.abs(X.weekNow - wkv(idsNow)) < 1e-9 && Math.abs(X.weekIfAll - wkv(idsAll)) < 1e-9 && Math.abs(X.valueNow - sqv(idsNow)) < 1e-9 && Math.abs(X.valueAll - sqv(idsAll)) < 1e-9;
+  const near = (a, b) => typeof a === "number" && typeof b === "number" && Math.abs(a - b) < 1e-9;
+  const lineOf = (L) => L.map((c) => ({ add: c.add, drop: c.drop }));
+  const wkBoth = WF && Number.isInteger(C.runs) && C.runs > 0 && Number.isInteger(C.seed) ? M.claimsMC([{ name: "lodged", list: lineOf(S) }, { name: "firsts", list: lineOf(firsts) }], { runs: C.runs, seed: C.seed, g0: next, g1: dEnd, value: wkv }).res : [null, null], wkAgain = wkBoth[0], wkFirst = wkBoth[1];
+  // the stress test (each rival's four likeliest claims) run again here, on the lines of the sheet and on its first choices alone: read off the sheet's own log, a test run on another list went unseen
+  const simOf = (L) => (WF ? M.waiverSim(lineOf(L), M.rivalClaimLists(next, dEnd, 4), M.waiverOrder()).mine : []), endOf = (mine) => { const ids = idsNow.slice(); mine.filter((x) => x.ok).forEach((x) => { const k = ids.indexOf(x.drop); if (k >= 0) ids[k] = x.add; }); return ids; };
+  const simS = simOf(S), idsStress = endOf(simS), idsAlone = endOf(simOf(firsts)), logOf = (L) => JSON.stringify((L || []).map((x) => [x.add, x.drop, !!x.ok]));
+  const logOk = (X) => logOf(X.sim) === logOf(simS) && JSON.stringify(X.landed) === JSON.stringify(simS.filter((x) => x.ok).map((x) => x.add));
+  const srcOk = (X) => !!wkAgain && logOk(X) && near(X.weekExpected, wkAgain.mean) && near(X.weekP10, wkAgain.p10) && near(X.weekP90, wkAgain.p90) && X.weekP10 <= X.weekP90 + 1e-9 && near(X.weekStress, wkv(idsStress)) && near(X.valueStress, sqv(idsStress));
+  const aloneOk = (X) => { const o = (X.orderings || [])[1]; return !!wkFirst && !!o && near(o.mean, wkFirst.mean) && near(o.p10, wkFirst.p10) && near(o.p90, wkFirst.p90) && near(X.altValue, sqv(idsAlone)); };
   if (WF) {
+    ok("E-263 the expected GW" + next + " figure (" + f2(C.weekExpected) + ", " + f2(C.weekP10) + " to " + f2(C.weekP90) + ") is the lodged list's own over the sheet's " + C.runs + " runs, recomputed here, and the stress test's week (" + f2(C.weekStress) + ") and value (" + f1(C.valueStress) + "), its log and the claims it lands, are those of the same test run here on these lines",
+      srcOk(C), wkAgain ? f2(wkAgain.mean) + ", " + f2(wkAgain.p10) + " to " + f2(wkAgain.p90) + " · " + f2(wkv(idsStress)) + " · " + f1(sqv(idsStress)) : "no runs or seed on the sheet");
+    ok("mutation: an expected week, a range or a stress test a hundredth out is caught, each alone", ["weekExpected", "weekP10", "weekP90", "weekStress", "valueStress"].every((k) => !srcOk(Object.assign({}, C, { [k]: C[k] + 0.01 }))), "");
+    ok("mutation: a stress-test log with one line's outcome turned, or the log of another list (the first line left out), is caught", C.sim.length > 0 && !srcOk(Object.assign({}, C, { sim: C.sim.map((x, i) => (i ? x : Object.assign({}, x, { ok: !x.ok }))) })) && !srcOk(Object.assign({}, C, { sim: C.sim.slice(1) })), "");
+    ok("E-263 the figures beside it for the first choices alone are theirs, recomputed here: GW" + next + " " + (wkFirst ? f2(wkFirst.mean) + ", " + f2(wkFirst.p10) + " to " + f2(wkFirst.p90) : "none") + " over the same runs, and " + f1(sqv(idsAlone)) + " to GW" + dEnd + " under the stress test", aloneOk(C), "on the sheet " + ((C.orderings || [])[1] ? f2(C.orderings[1].mean) : "none") + " · " + f1(C.altValue));
+    ok("mutation: that figure, its range or the value under the stress test a hundredth out is caught, each alone", ["mean", "p10", "p90"].every((k) => !aloneOk(Object.assign({}, C, { orderings: [C.orderings[0], Object.assign({}, C.orderings[1], { [k]: C.orderings[1][k] + 0.01 })] }))) && !aloneOk(Object.assign({}, C, { altValue: C.altValue + 0.01 })), "");
+  }
+  if (WF && byHand) {
+    ok("E-231 on a list decided by hand the floor and ceiling are not asked (today's eleven " + f2(C.weekNow) + ", every first choice landing " + f2(C.weekIfAll) + ", expected " + f2(C.weekExpected) + "); each figure is still the roster's own, today and with every first choice in, for the week and to GW" + dEnd + " (" + f1(C.valueNow) + " and " + f1(C.valueAll) + ")",
+      figsOk(C), "ordered " + wkOrder(C) + " · figures " + figsOk(C));
+    ok("mutation: on that list the ceiling written as today's eleven, or the horizon value of every first choice landing swapped for today's, is caught",
+      (Math.abs(C.valueAll - C.valueNow) < 1e-6 || !figsOk(Object.assign({}, C, { valueAll: C.valueNow }))) && (Math.abs(C.weekIfAll - C.weekNow) < 1e-6 || !figsOk(Object.assign({}, C, { weekIfAll: C.weekNow }))), "");
+  } else if (WF) {
     ok("E-231 on a week-first sheet the coming gameweek is ordered: today's eleven " + f2(C.weekNow) + " is the floor, every first choice landing " + f2(C.weekIfAll) + " the ceiling, and the stress test (" + f2(C.weekStress) + "), the expected figure (" + f2(C.weekExpected) + ") and its range (" + f2(C.weekP10) + " to " + f2(C.weekP90) + ") lie between; the values to GW" + dEnd + " beside it are the roster's today (" + f1(C.valueNow) + ") and with every first choice in (" + f1(C.valueAll) + "), in whichever order they fall",
       wkOrder(C) && figsOk(C), "ordered " + wkOrder(C) + " · figures " + figsOk(C));
     ok("mutation: an expected gameweek above the ceiling, or a stress test below today's eleven, is caught",
@@ -453,9 +480,14 @@ const claimsRules = (BLK, sfx) => {
      with the most expected next-gameweek points over the simulated runs, not the one the stress test values most to the
      horizon. The orderings reported are lists valued on that week, the lodged one first and never beaten. */
   const keptWf = (O) => Array.isArray(O) && O.length >= 2 && /lodged/.test(O[0].name) && Math.abs(O[0].mean - C.weekExpected) < 1e-9 && O.every((o) => o.mean <= O[0].mean + 1e-9);
-  if (WF) {
+  // E-263: a list decided by hand is reported first under its own name with its own figure, and nothing says that it has the most
+  const keptHand = (O) => Array.isArray(O) && O.length >= 2 && O[0].name === "the list decided by hand, lodged" && Math.abs(O[0].mean - C.weekExpected) < 1e-9 && O.slice(1).every((o) => !/lodged/.test(o.name));
+  if (WF && byHand) {
+    ok("E-263 the list kept is the one decided by hand, named so and with its own expected GW" + next + " figure, beside the first choices alone (" + (C.orderings || []).map((o) => o.name + " " + f1(o.mean)).join(", ") + ")", C.strategy === "week-first" && keptHand(C.orderings), "");
+    ok("mutation: that list under the builder's own name, or with another list's figure, is caught", !keptHand([Object.assign({}, C.orderings[0], { name: "the week-first list, lodged" })].concat(C.orderings.slice(1))) && !keptHand([Object.assign({}, C.orderings[0], { mean: C.orderings[0].mean + 0.1 })].concat(C.orderings.slice(1))), "");
+  } else if (WF) {
     ok("E-225 the list kept has the most expected GW" + next + " points of the " + (C.orderings || []).length + " lists reported (" + (C.orderings || []).map((o) => o.name + " " + f1(o.mean)).join(", ") + "), strategy week-first",
-      C.strategy === "week-first" && keptWf(C.orderings), "");
+      C.strategy === "week-first" && keptWf(C.orderings) && !/by hand/.test(C.orderings[0].name), "");
     ok("mutation: a reported list beating the lodged one is caught", !keptWf([C.orderings[0], Object.assign({}, C.orderings[1], { mean: C.orderings[0].mean + 0.1 })]), "");
   } else {
     const keptB7 = (X) => X.valueStress >= X.altValue - 1e-9 && (X.orderings || []).length === 4 && (X.orderings || []).some((o) => Math.abs(o.mean - X.meanValue) < 1e-9) && ["firsts", "paired"].indexOf(X.strategy) >= 0;
@@ -485,7 +517,7 @@ const claimsRules = (BLK, sfx) => {
   ok("the stress-test roster stays 2/5/5/3 (" + C.landed.length + " claims land)", shapeOk(after.map((i) => P[i])), "");
   // 21 Nov 2026 (E-203): both writers call buildDraftSheet, which is buildClaimSheet's object before the waiver run and that
   // object plus the two parts after it; the sheet is compared with it, field for field.
-  const rebuilt = AN.buildDraftSheet(M, MCx, PLAN.draft.pairs, { mc: true, fitOnly: true });
+  const rebuilt = AN.buildDraftSheet(M, MCx, prs, { mc: true, fitOnly: true });
   ok((BLK.shipped ? "data/pre.json's claims are" : "the sheet is") + " buildDraftSheet's answer on " + (BLK.shipped ? "the shipped data" : "this block") + " and the solved pairs, field for field", sameJson(rebuilt, C), "");
   // mutation: two lines swapped, on the part with two or more lines (sign now, the next run's claims, or the claims sheet);
   // where the day's sheet has no such part the second line is planted in the builder's answer and the sheet alike (E-255)
@@ -660,6 +692,82 @@ const PRE_BLK = LP.preRun(MC), SHIP_PRE = !PRE_BLK.rewound;
     odd.every((x) => !(x.before && x.distinct && x.after)), "");
 }
 
+/* ---------------------------------------------------------------- a claims list decided by hand (E-263; 22 Dec 2026)
+   DATA.intel.claims[gw] (pipeline/intel.js) is lodged as written and valued as the builder values its own list. These rules run on the frozen
+   block of 11 Dec 2026 (qa/fixtures/draft/claims_gw15), whatever the week holds: a list is planted there that the builder would not choose. */
+{
+  const FXD = path.join(__dirname, "fixtures", "draft", "claims_gw15"), rdJ = (f) => { try { return JSON.parse(fs.readFileSync(path.join(FXD, f), "utf8")); } catch (e) { return null; } };
+  const FX = rdJ("mc_block.json"), pairsF = rdJ("pairs.json");
+  if (!FX || !Array.isArray(pairsF)) ok("E-263 the frozen block is there to plant a list decided by hand on", false, "qa/fixtures/draft/claims_gw15 could not be read");
+  else {
+    const Mf = ENG.create(FX), Pf = Mf.P, Hf = AN.mcHorizon(Mf, FX), g = Hf.next, hzE = Hf.dEnd, OPT = { mc: true, fitOnly: true }, nk = (p) => p.n + "|" + p.t;
+    const withRec = (rec, gw) => { const X = JSON.parse(JSON.stringify(FX)); X.intel = Object.assign({}, X.intel, { claims: { [String(gw == null ? g : gw)]: rec } }); return X; };
+    const build = (An, X) => { try { return { S: An.buildDraftSheet(ENG.create(X), X, pairsF, OPT), e: "" }; } catch (e) { return { S: null, e: String(e && e.message || e) }; } };
+    // the planted list: my two weakest outfield players this week, in different positions; three fit unowned players for the first, worst first, and one for the second between them
+    const mineO = Mf.draftRoster().filter((p) => p.p !== 1).sort((a, b) => Mf.ep(a, g) - Mf.ep(b, g)), d1 = mineO[0], d2 = mineO.find((p) => p.p !== d1.p);
+    const poolOf = (d) => Mf.waiverPool().filter((p) => p.st === "a" && p.p === d.p).sort((a, b) => Mf.ep(b, g) - Mf.ep(a, g)), a1 = poolOf(d1).slice(0, 3).reverse(), a2 = poolOf(d2)[0];
+    const REC = { at: "11 Dec 2026, 09:00 SAST", why: "planted by the test", list: [[nk(a1[0]), nk(d1)], [nk(a2), nk(d2)], [nk(a1[1]), nk(d1)], [nk(a1[2]), nk(d1)]] };
+    const T0 = build(AN, FX), T1 = build(AN, withRec(REC)), LM = T1.S ? listMeasures(Mf, FX, g, hzE, T1.S.runs, T1.S.seed) : null;
+    const sayL = (l) => l.map((q) => q[0].split("|")[0] + " for " + q[1].split("|")[0]).join(", ");
+    /* what is wrong with a sheet S as the planted list: its lines and their order; the first line for a drop the first choice and the rest its
+       backups, each naming it; every figure recomputed here from the engine and the rivals' draws; the roster with every first choice in */
+    const handBad = (S, rec) => { if (!S || !Array.isArray(S.sheet)) return ["no sheet"]; const bad = [], sq = (ids) => ids.map((i) => Pf[i]), first = {}; let rf = LM.ids0.slice();
+      if (JSON.stringify(S.sheet.map((c) => [nk(Pf[c.add]), nk(Pf[c.drop])])) !== JSON.stringify(rec.list)) bad.push("the lines are not the list, in its order");
+      const E0 = LM.evalL(S.sheet);
+      if (Math.abs(E0.mean - S.weekExpected) > 1e-6 || Math.abs(E0.hz - S.meanValue) > 1e-6) bad.push("the expected figures are not the list's own (" + S.weekExpected + ", " + S.meanValue + " against " + E0.mean + ", " + E0.hz + ")");
+      S.sheet.forEach((l) => { const nm = who(Pf[l.add]), isF = first[l.drop] == null; if (isF) first[l.drop] = l.add;
+        if (l.kind !== (isF ? "first" : "backup") || (!isF && l.of !== first[l.drop])) bad.push(nm + " is not labelled by its place in the list");
+        const base = isF ? rf : LM.ids0, t = base.map((i) => i === l.drop ? l.add : i);
+        if (Math.abs(l.gainWeek - (LM.wkI(t) - LM.wkI(base))) > 1e-9 || Math.abs(l.gain - (Mf.squadValue(sq(t), g, hzE, false) - Mf.squadValue(sq(base), g, hzE, false))) > 1e-9 || l.costsLater !== (l.gain < 0)) bad.push(nm + "'s figures are not the swap's");
+        if (Math.abs(E0.land[l.add] - l.land) > 1e-9) bad.push(nm + "'s land rate is not the recount");
+        if (isF) rf = t; });
+      if (Math.abs(S.weekIfAll - LM.wkI(rf)) > 1e-9 || Math.abs(S.valueAll - Mf.squadValue(sq(rf), g, hzE, false)) > 1e-9) bad.push("the roster with every first choice in is not the list's");
+      if (S.rule !== "week-first" || !S.record || S.record.at !== rec.at || S.record.why !== rec.why) bad.push("the sheet does not carry the date and the reason");
+      return bad; };
+    const b1 = LM ? handBad(T1.S, REC) : [T1.e];
+    ok("E-263 a list decided by hand is the sheet, line for line (" + sayL(REC.list) + "), labelled by its own order, with every figure the list's own over the sheet's runs", b1.length === 0, b1.slice(0, 3).join("; "));
+    const ownIs = (S) => !!T0.S && !!S && !!S.record && JSON.stringify(S.record.own) === JSON.stringify({ list: T0.S.sheet.map((c) => ({ add: c.add, drop: c.drop })), weekExpected: T0.S.weekExpected, weekP10: T0.S.weekP10, weekP90: T0.S.weekP90, meanValue: T0.S.meanValue });
+    ok("E-263 the builder's own list and figures are kept beside it, the ones it gives on the same block with no list decided by hand (" + (T0.S ? T0.S.sheet.length + " lines, GW" + g + " " + T0.S.weekExpected.toFixed(3) : T0.e) + "), and that block's sheet carries no record",
+      ownIs(T1.S) && T0.S.record === undefined, "");
+    if (LM && T1.S) {
+      const cp = () => JSON.parse(JSON.stringify(T1.S)), m1 = cp(), m2 = cp(), m3 = cp(), m4 = cp();
+      const x = m1.sheet[2]; m1.sheet[2] = m1.sheet[3]; m1.sheet[3] = x; m2.sheet[2].kind = "first"; delete m2.sheet[2].of; m3.sheet[0].gainWeek += 0.01; m4.record.own.list = m4.sheet.map((c) => ({ add: c.add, drop: c.drop }));
+      ok("mutation: two lines exchanged, a backup called a first choice, a figure a hundredth out, and the list by hand passed off as the builder's own are each caught",
+        handBad(m1, REC).length > 0 && handBad(m2, REC).length > 0 && handBad(m3, REC).length > 0 && !ownIs(m4) && ownIs(cp()), ""); }
+    /* The independent read of 22 Dec: a legal list may give points up in the week itself, and may expect less than its first choices alone (a
+       weaker backup lands when the first choice is taken). Rules written for the builder's list went red on such a list, so the shipped
+       sheet of a week that needed one could not have passed. One is planted here (a player of mine for a weaker one a rival wants, with a
+       weaker backup, and one more for a player nobody wants, so that the first choices alone do not end the stress test on today's roster)
+       and every rule a shipped sheet is held to is run on it. */
+    const cost = LM && Mf.draftRoster().filter((p) => p.p !== 1).sort((a, b) => Mf.ep(b, g) - Mf.ep(a, g)).map((d) => ({ d: d, L: poolOf(d) })).filter((x) => x.L.length > 3 && Mf.ep(x.L[0], g) < Mf.ep(x.d, g) - 0.05)
+      .map((x) => { const o = Mf.draftRoster().filter((p) => p.p !== 1 && p.p !== x.d.p).sort((a, b) => Mf.ep(b, g) - Mf.ep(a, g))[0], Lo = poolOf(o); return [[nk(x.L[0]), nk(x.d)], [nk(x.L[x.L.length - 1]), nk(x.d)], [nk(Lo[Lo.length - 1]), nk(o)]]; })
+      .find((L) => { const r = build(AN, withRec({ at: REC.at, why: REC.why, list: L })); return !!r.S && r.S.weekExpected < r.S.weekNow - 1e-6 && r.S.orderings[1].mean > r.S.orderings[0].mean + 1e-6; });
+    const RC2 = cost ? { at: REC.at, why: REC.why, list: cost } : null, XC = RC2 ? withRec(RC2) : null, TC = XC ? build(AN, XC) : { S: null, e: "none found" };
+    ok("E-263 a list decided by hand that gives points up in the week is planted (" + (cost ? sayL(cost) : "none") + ": " + (TC.S ? "GW" + g + " " + TC.S.weekExpected.toFixed(2) + " expected, " + TC.S.orderings[1].mean.toFixed(2) + " with the first choices alone, " + TC.S.weekNow.toFixed(2) + " as is" : TC.e) + "), lodged as written with its own figures",
+      !!TC.S && handBad(TC.S, RC2).length === 0 && Math.abs(TC.S.altValue - TC.S.valueNow) > 1e-6, TC.S ? handBad(TC.S, RC2).slice(0, 3).join("; ") : TC.e);
+    if (TC.S) claimsRules({ MC: XC, M: ENG.create(XC), C: TC.S, pairs: pairsF, shipped: false }, " — on a list decided by hand that gives points up");
+    // a list the game would refuse, or a reader could not follow, stops the build and names the line
+    const flagged = Mf.waiverPool().find((p) => p.st !== "a" && p.p === d1.p), theirs = Object.keys(Pf).map((k) => Pf[k]).find((p) => p.p === d1.p && p.do && p.do !== FX.draft.me && p.st === "a");
+    const cross = Mf.waiverPool().find((p) => p.st === "a" && p.p !== d1.p), L1 = REC.list, alt = (o) => Object.assign({}, REC, o);
+    const NO = [["a flagged player", alt({ list: [[nk(flagged || d1), nk(d1)]] }), /not a fit unowned player/], ["a rival's player", alt({ list: [[nk(theirs || d1), nk(d1)]] }), /not a fit unowned player/],
+      ["a drop that is not mine", alt({ list: [[nk(a1[0]), nk(a1[1])]] }), /not on the roster/], ["a player of another position", alt({ list: [[nk(cross), nk(d1)]] }), /not position for position/],
+      ["the same player twice", alt({ list: [L1[0], L1[1], L1[0]] }), /asked for twice/], ["a name nobody carries", alt({ list: [["No Such Player|ZZZ", nk(d1)]] }), /names 0 players/],
+      ["a line of one name", alt({ list: [[nk(a1[0])]] }), /not a player in and a player out/], ["no line", alt({ list: [] }), /no line/], ["no date", alt({ at: "" }), /no date or no reason/], ["no reason", alt({ why: undefined }), /no date or no reason/]];
+    const got = NO.map((q) => { const r = build(AN, withRec(q[1])); return { nm: q[0], ok: r.S === null && /cannot be lodged: /.test(r.e) && q[2].test(r.e), e: r.e || "built" }; });
+    ok("E-263 a list that cannot be lodged as written stops the build by name: " + NO.map((q) => q[0]).join(", ") + " (" + got.filter((x) => x.ok).length + " of " + NO.length + ")", !!flagged && !!theirs && !!cross && got.every((x) => x.ok), got.filter((x) => !x.ok).map((x) => x.nm + ": " + x.e).join("; "));
+    // it belongs to its own gameweek and to the time before the run: another gameweek's list is not read, and after the run none is
+    const T2 = build(AN, withRec(REC, g + 1)), settle = (X) => LP.markProcessed(X), A0 = build(AN, settle(FX)), A1 = build(AN, settle(withRec(REC))), A2 = build(AN, settle(withRec(alt({ list: [[nk(a1[0]), nk(a1[1])]] }))));
+    ok("E-263 a list for another gameweek changes nothing, and after the waiver run the gameweek's own list is not read, even one that could no longer be lodged",
+      !!T2.S && JSON.stringify(T2.S) === JSON.stringify(T0.S) && !!A0.S && A0.S.phase === "free" && !!A1.S && !!A2.S && JSON.stringify(A1.S) === JSON.stringify(A0.S) && JSON.stringify(A2.S) === JSON.stringify(A0.S), [T2.e, A0.e, A1.e, A2.e].filter(Boolean).join("; "));
+    // copies of the builder with the rule broken: the list ignored; the list lodged without the fitness test; the search run on after the list
+    const MUT = { ignored: ["    if (!rec) return own;\n", "    return own;\n"], unfit: ["    if (!open.has(a.id)) no(a.n + \" is not a fit unowned player\");\n", ""], searched: ["for (let it = 0; !given && it < MC_LIST_PASSES; it++) {", "for (let it = 0; it < MC_LIST_PASSES; it++) {"] };
+    const AI = mutantAN("handIgnored", MUT.ignored[0], MUT.ignored[1]), AU = mutantAN("handUnfit", MUT.unfit[0], MUT.unfit[1]), AS = mutantAN("handSearched", MUT.searched[0], MUT.searched[1]);
+    const rI = AI && LM ? handBad(build(AI, withRec(REC)).S, REC) : [], rU = AU ? build(AU, withRec(NO[0][1])) : { S: null }, rS = AS && LM ? handBad(build(AS, withRec(REC)).S, REC) : [];
+    ok("mutation: a builder that ignores the list, one that lodges a flagged player, and one that goes on searching from the list are each caught (" + [rI[0] || "not caught", rU.S ? "the flagged player was lodged" : "not caught", rS[0] || "not caught"].join("; ") + ")",
+      !!AI && !!AU && !!AS && rI.length > 0 && !!rU.S && rS.length > 0, "");
+  }
+}
+
 /* ---------------------------------------------------------------- the two-part Draft sheet (E-203, E-200; 21 Nov 2026)
    After the week's waiver run the sheet is two parts: free agents to sign now, each the best like-for-like swap left on the
    roster the lines above leave, and the locked players worth a claim at the next run. These checks run on clones in both
@@ -675,7 +783,9 @@ const SET_BLK = LP.settledLines(MC, ENG, AN, PLAN.draft.pairs);
 ok("a settled block whose sign-now part has lines is rebuilt from this one (" + (SET_BLK ? SET_BLK.source + ", " + SET_BLK.sheet.now.length + " lines" : "none could be built") + ")", !!SET_BLK && SET_BLK.sheet.now.length > 0, "", true);
 {
   const clone = (processed) => { const X = JSON.parse(JSON.stringify(MC)); X.draft.waiversProcessed = processed; return X; };
-  const MCs = SET_BLK ? SET_BLK.MC : clone(true), MCp = PRE_BLK.MC, Ms = ENG.create(MCs), Mp = ENG.create(MCp), Hs = AN.mcHorizon(Ms, MCs), nx = Hs.next, hz = Hs.dEnd, Ps = Ms.P;
+  // E-263: MCp is the block without its list decided by hand, so everything below judges the builder's own list, whatever is lodged this week
+  const MCp = JSON.parse(JSON.stringify(PRE_BLK.MC)); if (MCp.intel && MCp.intel.claims) delete MCp.intel.claims[String(MCp.gw.next)];
+  const MCs = SET_BLK ? SET_BLK.MC : clone(true), Ms = ENG.create(MCs), Mp = ENG.create(MCp), Hs = AN.mcHorizon(Ms, MCs), nx = Hs.next, hz = Hs.dEnd, Ps = Ms.P;
   const S = AN.buildDraftSheet(Ms, MCs, PLAN.draft.pairs, { fitOnly: true });
   const Sp = AN.buildDraftSheet(Mp, MCp, PLAN.draft.pairs, { fitOnly: true }), Cp = AN.buildClaimSheet(Mp, MCp, PLAN.draft.pairs, { fitOnly: true });
   const NEW = ["phase", "now", "next", "heldBack", "valueAfter"], Hp0 = AN.mcHorizon(Mp, MCp);
@@ -685,6 +795,16 @@ ok("a settled block whose sign-now part has lines is rebuilt from this one (" + 
   ok("before the waiver run buildDraftSheet is buildClaimSheet's week-first sheet, byte for byte, with none of the two-part keys (constraint d, E-225)",
     JSON.stringify(Sp) === JSON.stringify(Cwf) && Sp.rule === "week-first" && NEW.every((k) => !(k in Sp)), "");
   ok("mutation: the horizon sheet (B7, ranked to the Draft horizon) is not the one written before the run", JSON.stringify(Sp) !== JSON.stringify(Cp) && Cp.rule === undefined, "");
+  /* E-263: on the shipped block, the list decided by hand (when the week has one) is the sheet, name for name in the order it was written, and
+     the builder's list kept beside it is the one the builder gives on the same block without it. A week with none carries no record. */
+  if (SHIP_PRE) {
+    const Rw = MC.intel && MC.intel.claims ? MC.intel.claims[String(MC.gw.next)] : null, Rs = PRE.claims.record || null, nk = (id) => P[id].n + "|" + P[id].t;
+    const listOf = (S0) => JSON.stringify(S0.sheet.map((c) => [nk(c.add), nk(c.drop)])), ownOf = (S0) => JSON.stringify({ list: S0.sheet.map((c) => ({ add: c.add, drop: c.drop })), weekExpected: S0.weekExpected, weekP10: S0.weekP10, weekP90: S0.weekP90, meanValue: S0.meanValue });
+    ok("E-263 the shipped claims sheet " + (Rw ? "is the list decided by hand on " + Rw.at + ", name for name in its order (" + Rw.list.map((q) => q[0].split("|")[0] + " for " + q[1].split("|")[0]).join(", ") + "), with the builder's own list and its figures beside it" : "carries no list decided by hand, and says none"),
+      Rw ? !!Rs && Rs.at === Rw.at && Rs.why === Rw.why && listOf(PRE.claims) === JSON.stringify(Rw.list) && JSON.stringify(Rs.own) === ownOf(Sp) : Rs === null && JSON.stringify(PRE.claims.sheet) === JSON.stringify(Sp.sheet), "");
+    if (Rw) ok("mutation: two lines of that list exchanged, or the by-hand list's own figures passed off as the builder's, are caught",
+      listOf({ sheet: [PRE.claims.sheet[1], PRE.claims.sheet[0]].concat(PRE.claims.sheet.slice(2)) }) !== JSON.stringify(Rw.list) && ownOf(PRE.claims) !== ownOf(Sp), "");
+  }
   ok("mutation: after the run the same comparison fails, and all five two-part keys are there", JSON.stringify(S) !== JSON.stringify(AN.buildClaimSheet(Ms, MCs, PLAN.draft.pairs, { fitOnly: true })) && NEW.every((k) => k in S), "");
   /* ---- E-225 (the manager's rule of 30 Nov 2026, "GW13 points above all"): the claims sheet before the run, recomputed here
      from the rule and from the rivals' model (M.claimsMC's draws, rebuilt in this suite with the same seed), not with the builder. */

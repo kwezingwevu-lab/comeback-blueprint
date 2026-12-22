@@ -79,6 +79,7 @@ function sheetText(PRE, MC, ENG) {
     } else {
       const sheet = Array.isArray(C.sheet) ? C.sheet : [];
       lines.push("Before the waiver run: lodge in this order. A first choice is measured on the roster the first choices above it leave; a backup on the roster as it is.");
+      if (isO(C.record) && typeof C.record.at === "string" && typeof C.record.why === "string") lines.push("Decided by hand on " + C.record.at + ". " + C.record.why);   // E-263
       push("claim", sheet, g);
       lines.push("How likely each is to land: read the app's Lands column (the record of lodged claims). The model's own land odds are not quoted.");
     }

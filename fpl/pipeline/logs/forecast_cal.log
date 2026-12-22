@@ -1,3 +1,3 @@
-forecast_cal: origins GW6 61bc0fd, GW7 aa7be27, GW8 d790a04, GW9 4cef5b7, GW10 0cf58b5, GW11 20351fc, GW12 5a9ea6c, GW13 d73d131, GW14 5bf4419, GW15 70cec9b; missing GW1 GW2 GW3 GW4 GW5
-  kappaIncl 0.9574 (SE 0.0466), engineField 0.9911, plan 0.857 → factor 0.8891 [0.857, 0.9317], relSd 0.0485, draft level 1.0567 slope 1.2244 (SE 0.3479) sd 10.64/10.7 common 3.3
-wrote data/forecast_cal.json (12913 bytes)
+forecast_cal: origins GW6 61bc0fd, GW7 aa7be27, GW8 d790a04, GW9 4cef5b7, GW10 0cf58b5, GW11 20351fc, GW12 5a9ea6c, GW13 d73d131, GW14 5bf4419, GW15 70cec9b, GW16 66203db; missing GW1 GW2 GW3 GW4 GW5
+  kappaIncl 0.9809 (SE 0.0471), engineField 1.0062, plan 0.912 → factor 0.9374 [0.912, 0.9681], relSd 0.0522, draft level 1.0665 slope 1.2144 (SE 0.3106) sd 10.36/10.41 common 3.39
+wrote data/forecast_cal.json (13932 bytes)

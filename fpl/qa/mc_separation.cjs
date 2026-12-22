@@ -301,10 +301,18 @@ ok("the two kinds of block are rebuilt from this one: pre-run " + (PRE_BLK.rewou
     const samePre = sheetOf(MCr) === sheetOf(Cr) && ENG.create(Cr).classicSquad().bank !== ENG.create(MCr).classicSquad().bank;
     ok("the pre-run claims sheet (" + (C0.sheet || []).length + " lines, rule " + C0.rule + ") is identical with the Classic bank, selling prices, free transfers and squad changed, on the pre-run block",
       samePre && C0.rule === "week-first" && !("phase" in C0) && (C0.sheet || []).length > 0, "identical " + samePre);
-    // mutation: flag the sheet's first claim instead (a Draft-side input), and the pre-run sheet changes
-    const first = (C0.sheet || [])[0], Cf = clone(MCr);
-    if (first) Cf.players.forEach((p) => { if (p.id === first.add) { p.st = "d"; p.cop = 75; } });
-    ok("mutation: with the pre-run sheet's first claim flagged the pre-run sheet differs", !!first && sheetOf(Cf) !== sheetOf(MCr), first ? "flagged " + first.add : "no line to flag");
+    // mutation: flag the sheet's first claim instead (a Draft-side input), and the pre-run sheet changes. On a block whose list was decided by hand
+    // (E-263) the builder's own list is read here, with that list taken off the block; the decided list with its first player flagged is refused by name
+    const flag = (X, id) => { const Y = clone(X); Y.players.forEach((p) => { if (p.id === id) { p.st = "d"; p.cop = 75; } }); return Y; };
+    const own = clone(MCr); if (own.intel && own.intel.claims) delete own.intel.claims[String(next)];
+    const Ow = C0.record ? AN.buildDraftSheet(ENG.create(own), own, PLAN.draft.pairs, { fitOnly: true }) : C0, first = (Ow.sheet || [])[0];
+    ok("mutation: with the pre-run sheet's first claim flagged the pre-run sheet differs" + (C0.record ? " (the builder's own list, beside the one decided by hand)" : ""),
+      !!first && !Ow.record && sheetOf(flag(own, first.add)) !== sheetOf(own), first ? "flagged " + first.add : "no line to flag");
+    if (C0.record) {
+      const q = C0.sheet[0], nm = MCr.players.filter((p) => p.id === q.add)[0].n; let said = "";
+      try { sheetOf(flag(MCr, q.add)); } catch (e) { said = String(e && e.message || e); }
+      ok("E-263 the claims list decided by hand is refused by name when its first player is flagged, never lodged with a flag", said.indexOf("cannot be lodged: " + nm + " is not a fit unowned player") >= 0, said || "no refusal");
+    }
   }
   // 21 Nov 2026 (E-203): the two-part sheet, built after the waiver run, reads nothing of the Classic game either; on a settled
   // block whose sign-now part has lines (the shipped one, or the pre-run block marked processed)

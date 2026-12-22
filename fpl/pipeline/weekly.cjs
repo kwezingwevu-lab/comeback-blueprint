@@ -170,7 +170,7 @@ const RULE_NOTE = "No chip before GW13 (the manager's rule of 22 Oct 2026: chips
 
 /* ─────────────── Draft ─────────────── */
 const CP = { held: sheet.held };
-const tag = (c) => sheet.landed.indexOf(c.add) >= 0 ? "lands" : sheet.lost.indexOf(c.add) >= 0 ? "taken first" : "not reached";
+const tag = (c) => sheet.landed.indexOf(c.add) >= 0 ? "lands" : sheet.lost.indexOf(c.add) >= 0 ? "goes to a rival" : "not reached";
 // Once this gameweek's waivers have settled the sheet is no longer a claims run (CLAUDE.md N2): an unclaimed player is
 // signed instantly until the deadline, and one dropped in that run is locked until the next. The waiver-run odds and the
 // stress-test label describe a run that has already happened, so they are not written then.
@@ -221,7 +221,7 @@ const byP = (k) => dxi.xi.filter((p) => p.p === k).map((p) => code(p.id));
 // Every written claim is forced (out not status a, or no start in three) or a gain to the Draft horizon under the
 // engine that ranks the sheet (qa/smoke_wk.cjs check 28, E-126), and its incoming player is status a. The app's older
 // five-gameweek draftEV is asked too, and a disagreement is printed as a note, not a conflict.
-const notes5 = [];
+const notes5 = [], notesHand = [], byHand = !settled && !!sheet.record;   // E-263: a list decided by hand may give points up; that is said, not a conflict
 LN.now.forEach((q) => {
   const o = E.draftEl(code(q.drop), CTX), i = E.draftEl(code(q.add), CTX);
   if (!o || !i) { conflicts.push("claim " + nm(q.add) + " for " + nm(q.drop) + ": a code does not resolve in data/live.json"); return; }
@@ -231,7 +231,7 @@ LN.now.forEach((q) => {
   // E-219 (the manager's rule of 30 Nov 2026): after the run a signing that raises this gameweek's points is made even when
   // it costs points to the horizon, so it is no conflict
   const wkUp = (settled || WK) && typeof q.gainWeek === "number" && q.gainWeek > 0.01;   // E-225: the same rule before the run
-  if (!forced && !(g > 0) && !wkUp) conflicts.push("claim " + i.web_name + " for " + o.web_name + " is neither forced nor a gain to GW" + dEnd + " (" + f2(g) + ")");
+  if (!forced && !(g > 0) && !wkUp) (byHand ? notesHand : conflicts).push("claim " + i.web_name + " for " + o.web_name + " is neither forced nor a gain to GW" + dEnd + " (" + f2(g) + ")");
   if (!forced && ei.ev - eo.ev <= 0) notes5.push(i.web_name + " for " + o.web_name + " " + f2(ei.ev - eo.ev));
   if (String(i.status) !== "a") conflicts.push("claim " + i.web_name + " is status " + i.status + " in the Draft feed");
 });
@@ -333,7 +333,12 @@ if (settled) {
   L("    // holds only free agents to sign before the deadline, each with the drop that costs least, in this order; next_run holds the");
   L("    // locked players worth a claim at the next waiver run, each drop taken from the roster those signings leave.");
 } else {
-  if (WK) {
+  if (WK && sheet.record) {
+    // E-263: the list decided by hand in pipeline/intel.js, lodged as written and valued as the builder values its own
+    L("    // buildDraftSheet (src/mc_analysis.js) before the waiver run, the same call data/pre.json makes. This list was decided by hand on");
+    L("    // " + sheet.record.at + " (pipeline/intel.js claims, E-263): " + sheet.record.why.replace(/\s+/g, " "));
+    L("    // GW" + next + " expected " + f2(sheet.weekExpected) + " with these claims (" + f2(sheet.weekNow) + " as is, " + f2(sheet.weekIfAll) + " if every first choice lands); the builder's own list of " + sheet.record.own.list.length + " expects " + f2(sheet.record.own.weekExpected) + ".");
+  } else if (WK) {
     L("    // buildDraftSheet (src/mc_analysis.js) before the waiver run, the same call data/pre.json makes. Week-first (E-225, the manager's");
     L("    // rule of 30 Nov 2026, \"GW" + next + " points above all\"): the first choices are the swaps that raise GW" + next + "'s best eleven most, the");
     L("    // points to GW" + dEnd + " only breaking ties; a backup is tried at every place behind its first choice and kept where it raises the");
@@ -417,6 +422,7 @@ const konsa = sells.filter((id) => (CTX.gwStats[id] || {}).konsa === true);
 if (konsa.length) console.log("note: the wildcard lets go of " + konsa.map(nm).join(", ") + ", whom the Konsa rule protects from a weekly sale (started the last match after a spell out)");
 if (keptFlagged.length) console.log("note: kept but flagged (bench or held, legal in a transfer week): " + keptFlagged.map(flagTxt).join(", "));
 if (b3.length) console.log("note: wildcard buys under CLAUDE.md B3's floor (three starts of three, P(start) 0.75, status a): " + b3.join(", "));
+if (notesHand.length) console.log("On the list decided by hand (" + sheet.record.at + "), lines that give points up: " + notesHand.join("; "));
 if (conflicts.length) { console.log("CONFLICTS with the app's rules (" + conflicts.length + "):"); conflicts.forEach((c) => console.log("  - " + c)); }
 if (OPT.dry) { console.log("--dry-run: nothing written"); process.stdout.write(text.slice(0, 0)); }
 else { fs.writeFileSync(OPT.out, text); console.log("wrote " + path.relative(process.cwd(), OPT.out) + " (" + text.length + " chars)"); }

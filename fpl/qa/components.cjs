@@ -737,6 +737,17 @@ try {
   const evr = MCP_PRERUN ? (MCP_PRERUN.MC.draft.events || {})[String(MCP_PRERUN.MC.gw.next)] : null;
   if (evr && typeof evr.wv === "string") { WV_PASSED = new Date(Date.parse(evr.wv) + 60000).toISOString(); WV_BEFORE = new Date(Date.parse(evr.wv) - 3600000).toISOString(); }
 } catch (e) { MCP_PRERUN = null; }
+/* 22 Dec 2026 (E-263, E-242's rule): the "costs later" mark on a claim line (df-claim-later) is drawn only for a line that loses Draft points to the
+   re-draft. The GW17 list has none, and the testid coverage check went red on data, not on the app. MCP_PRERUN_LATER is the pre-run block with its
+   last line's horizon figure turned to a loss, drawn an hour before the run. */
+let MCP_PRERUN_LATER = null;
+try {
+  if (MCP_PRERUN && WV_BEFORE && MCP_PRERUN.PRE.claims && Array.isArray(MCP_PRERUN.PRE.claims.sheet) && MCP_PRERUN.PRE.claims.sheet.length) {
+    const PRl = JSON.parse(JSON.stringify(MCP_PRERUN.PRE)), q = PRl.claims.sheet[PRl.claims.sheet.length - 1];
+    q.gain = -1; q.costsLater = true;
+    MCP_PRERUN_LATER = Object.assign({}, MCP_PRERUN, { PRE: PRl });
+  }
+} catch (e) { MCP_PRERUN_LATER = null; }
 const STATE_MKT = (function () {
   const s = clone(baseState);
   const team = MCP && MCP.E && Array.isArray(MCP.E.teamNames) ? MCP.E.teamNames[0] : null;
@@ -976,6 +987,7 @@ const FIX = {
       .concat(MCP_NOASSAULT ? [{ ctx: CTX, ui: uiFor("draft", true), on: ON, state: baseState, onLeague: noop, mc: MCP_NOASSAULT }] : [])
       // the audit of 30 Nov: a pre-run build opened after its run's time labels the solved panel (df-solved-before)
       .concat(MCP_PRERUN && WV_PASSED ? [{ ctx: F("buildCtx")(LIVE, baseState, WV_PASSED), ui: uiFor("draft", true), on: ON, state: baseState, onLeague: noop, mc: MCP_PRERUN }] : [])
+      .concat(MCP_PRERUN_LATER ? [{ ctx: F("buildCtx")(LIVE, baseState, WV_BEFORE), ui: uiFor("draft", true), on: ON, state: baseState, onLeague: noop, mc: MCP_PRERUN_LATER }] : [])
       // the review of 30 Nov: an assault from another plan draws its own note (df-assault-stale)
       .concat(MCP ? [{ ctx: CTX, ui: uiFor("draft", true), on: ON, state: baseState, onLeague: noop, mc: Object.assign({}, MCP, { PRE: Object.assign({}, MCP.PRE || {}, { hash: "another-plan" }) }) }] : [])
       // E-203: the settled phase, where df-claims draws the two-part sheet (df-signnow, df-nextrun)
@@ -2278,7 +2290,8 @@ console.log("--- v110 D3 · the Draft tab ---");
 
   // the sheet, in lodging order: claim, position, gain, chance it lands, worst case, and backups named
   const landed = C.landed || [], lost = C.lost || [];
-  const worstOf = function (id) { return landed.indexOf(id) >= 0 ? "lands" : lost.indexOf(id) >= 0 ? "taken first" : "not reached"; };
+  // the label is the stress test's, so it says "worst case" (22 Dec 2026: "goes to a rival" beside a first choice read as a fact)
+  const worstOf = function (id) { return landed.indexOf(id) >= 0 ? "lands" : lost.indexOf(id) >= 0 ? "goes to a rival" : "not reached"; };
   {
     const raw1 = raw(h1, "df-sheet"), sh = plain(raw1);
     /* E-225 restated (E-193; the manager's rule of 30 Nov 2026, "GW13 points above all"): a week-first sheet prints each line's
@@ -2304,8 +2317,8 @@ console.log("--- v110 D3 · the Draft tab ---");
     };
     const sheetLines = function (S) { return S.sheet.map(function (q, i) {
       return WF ? (i + 1) + " " + nm(q.add) + " for " + nm(q.drop) + " " + sgn(q.gainWeek) + " " + sgn(q.gain) + " " + landCell(S, q, i) + " " + pos(q.add) +
-          (q.kind === "backup" ? (q.of != null ? " backup for " + nm(q.of) : " backup") : "") + (q.gain < 0 ? " costs later" : "") + " " + worstOf(q.add)
-        : (i + 1) + " " + nm(q.add) + " for " + nm(q.drop) + " " + sgn(q.gain) + " " + landCell(S, q, i) + " " + pos(q.add) + " " + worstOf(q.add) +
+          (q.kind === "backup" ? (q.of != null ? " backup for " + nm(q.of) : " backup") : "") + (q.gain < 0 ? " costs later" : "") + " worst case: " + worstOf(q.add)
+        : (i + 1) + " " + nm(q.add) + " for " + nm(q.drop) + " " + sgn(q.gain) + " " + landCell(S, q, i) + " " + pos(q.add) + " worst case: " + worstOf(q.add) +
         (q.kind === "backup" ? " backup for " + nm(q.of) : "");
     }); };
     const lines = sheetLines(C);
@@ -2346,12 +2359,12 @@ console.log("--- v110 D3 · the Draft tab ---");
     if (WFs) assert("E-225-mutation-a-strip-read-off-another-expected-value-is-caught", wantOf(Object.assign({}, C, { meanValue: C.meanValue + 3 })).some(function (s) { return st.indexOf(s) < 0; }), "");
     const rHow = tryRender("TabDraft", props({ ui: uiOpen({}, { "df-how": true }) })), hHow = rHow.ok ? rHow.html : "";
     const ss = part(hHow, "df-stress");
-    const nL = C.sheet.filter(function (q) { return worstOf(q.add) === "lands"; }).length, nT = C.sheet.filter(function (q) { return worstOf(q.add) === "taken first"; }).length;
+    const nL = C.sheet.filter(function (q) { return worstOf(q.add) === "lands"; }).length, nT = C.sheet.filter(function (q) { return worstOf(q.add) === "goes to a rival"; }).length;
     const nR = C.sheet.length - nL - nT;
     const NAMES = { firsts: "all first choices, then backups", paired: "each backup under its first choice" };
     const kept = NAMES[C.strategy], other = C.strategy === "firsts" ? NAMES.paired : NAMES.firsts;
     const bad = [];
-    if (ss.indexOf(nL + " of " + C.sheet.length + " claims land, " + nT + " are taken first and " + nR) < 0) bad.push("the counts " + nL + "/" + nT + "/" + nR);
+    if (ss.indexOf(nL + " of " + C.sheet.length + " claims land, " + nT + (nT === 1 ? " goes" : " go") + " to a rival first and " + nR) < 0) bad.push("the counts " + nL + "/" + nT + "/" + nR);
     // E-225 restated (E-193): a week-first list has no "ordering kept"; the note names what the list ends on under the stress test,
     // to the horizon and in the week, against the first choices alone
     if (C.rule === "week-first") {
@@ -2364,16 +2377,20 @@ console.log("--- v110 D3 · the Draft tab ---");
        closed, the panel says "Lodge them in exactly this order." before the table and prints neither the reasoning nor the
        stress note; opened, it prints both, the reasoning naming the week it ranks by (a week-first list) or how a gain is
        counted (any other); and every word the closed panel lost is in the opened one. */
-    const howRules = function (closed, opened, wf, gw, dv) {
+    // E-263 (22 Dec 2026): on a list decided by hand (rec, the sheet's record) the reveal gives its date and reason, and what the app's own list would
+    // expect beside it, in place of how the builder made a list
+    const howRules = function (closed, opened, wf, gw, dv, rec) {
       const bAt = opened.indexOf('data-testid="df-how-body"'), bEnd = opened.indexOf('data-testid="rev-df-orderings"');
       const out = [], cT = plain(closed), oT = bAt >= 0 && bEnd > bAt ? plain(opened.slice(bAt - 5, bEnd)) : "", sAt = closed.indexOf('data-testid="df-sheet"');
       const lodge = "Lodge them in exactly this order.";
       if (cT.indexOf(lodge) < 0 || sAt < 0 || plain(closed.slice(0, sAt)).indexOf(lodge) < 0) out.push("the instruction is not in view above the table");
+      if (rec ? cT.indexOf("Decided by hand, " + rec.at + ". " + lodge) < 0 : /decided by hand/i.test(cT)) out.push(rec ? "the closed panel does not say the list was decided by hand, and when" : "the closed panel calls the app's own list decided by hand");
       if (has(closed, "df-how-body") || has(closed, "df-stress") || has(closed, "df-claims-why")) out.push("the closed panel draws the reveal's body");
       if (/Stress test, the league's own processing/.test(cT) || /only break ties|less the drop's/.test(cT)) out.push("the closed panel prints the reasoning or the stress paragraph");
       if (!has(opened, "df-how-body") || !has(opened, "df-stress") || !has(opened, "df-claims-why")) out.push("the opened reveal lacks a part");
       if (oT.indexOf("Stress test, the league's own processing") < 0) out.push("the opened reveal does not print the stress paragraph");
-      if (wf ? oT.indexOf("First choices raise GW" + gw + "'s best eleven most") < 0 || oT.indexOf("A backup is added only if it raises the expected GW" + gw + " points") < 0
+      if (rec ? oT.indexOf("Decided by hand on " + rec.at + ". " + rec.why) < 0 || (rec.own && oT.indexOf("expects " + f1(rec.own.weekExpected) + " GW" + gw + " points from it, against ") < 0 && oT.indexOf("The app's own search gives the same list.") < 0) || oT.indexOf("First choices raise GW") >= 0
+        : wf ? oT.indexOf("First choices raise GW" + gw + "'s best eleven most") < 0 || oT.indexOf("A backup is added only if it raises the expected GW" + gw + " points") < 0 || oT.indexOf("Decided by hand") >= 0
         : oT.indexOf("Gain: the player's Draft points to") < 0) out.push("the opened reveal does not say how the list is built");
       // E-252: with the view in hand, its own reasoning and stress note are in the opened reveal word for word, and neither is in the closed panel
       if (dv) { const sp = function (s) { return String(s || "").replace(/\s+/g, " ").trim(); }, W = sp(dv.claims && dv.claims.why), St = sp(dv.claims && dv.claims.stress);
@@ -2386,26 +2403,56 @@ console.log("--- v110 D3 · the Draft tab ---");
     const secOf = function (html) { const a = html.indexOf('data-testid="sec-df-claims"'), b = html.indexOf('data-testid="sec-', a + 10); return a >= 0 ? html.slice(a - 8, b > a ? b : html.length) : ""; };
     const closedHtml = secOf(h1), wfNow = C.rule === "week-first";
     const dvNow = F("draftTabView")(MCP, CTX.now, 0);
-    const hr = howRules(closedHtml, hHow, wfNow, C.gw, dvNow);
+    const recNow = C.record || null, hr = howRules(closedHtml, hHow, wfNow, C.gw, dvNow, recNow);
     assert("E-250-the-claims-panel-keeps-the-instruction-in-view-and-the-reasoning-and-stress-note-one-tap-away", rHow.ok && hr.length === 0,
       (hr.length ? hr.join("; ") + " · " : "") + wordsOf(closedHtml) + " words closed, " + wordsOf(secOf(hHow)) + " opened");
     // the other rule's wording, planted: a sheet that is not week-first says how a gain is counted
     {
-      const PRo = JSON.parse(JSON.stringify(PR)); PRo.claims.rule = wfNow ? "horizon" : "week-first";
+      const PRo = JSON.parse(JSON.stringify(PR)); PRo.claims.rule = wfNow ? "horizon" : "week-first"; delete PRo.claims.record;
       if (!wfNow) { PRo.claims.weekExpected = PRo.claims.weekNow = PRo.claims.weekIfAll = 40; PRo.claims.sheet.forEach(function (q) { q.gainWeek = 0.1; }); }
       const mo = { MC: MB, PLAN: SP, PRE: PRo, E: EN };
       const rc = tryRender("TabDraft", props({ mc: mo })), ro = tryRender("TabDraft", props({ mc: mo, ui: uiOpen({}, { "df-how": true }) }));
       const pr = rc.ok && ro.ok ? howRules(secOf(rc.html), ro.html, !wfNow, C.gw, F("draftTabView")(mo, CTX.now, 0)) : ["threw"];
       assert("E-250-planted-the-other-ranking-rule-keeps-the-same-split", pr.length === 0, pr.join("; ") + " (planted rule " + PRo.claims.rule + ")");
     }
+    // E-263: both states whatever the week holds: a week-first sheet with a list decided by hand planted on it, and the same sheet with none; each read
+    // under its own rule passes, and each read under the other's is caught
+    {
+      const withR = function (r) { const X = JSON.parse(JSON.stringify(PR)); X.claims.rule = "week-first"; if (!wfNow) { X.claims.weekExpected = X.claims.weekNow = X.claims.weekIfAll = 40; X.claims.sheet.forEach(function (q) { q.gainWeek = 0.1; }); }
+        if (r) X.claims.record = r; else delete X.claims.record; const mo = { MC: MB, PLAN: SP, PRE: X, E: EN };
+        const rc = tryRender("TabDraft", props({ mc: mo })), ro = tryRender("TabDraft", props({ mc: mo, ui: uiOpen({}, { "df-how": true }) }));
+        const rl = tryRender("TabDraft", props({ mc: mo, ui: uiOpen({}, { "df-orderings": true }) }));
+        return { ok: rc.ok && ro.ok && rl.ok, c: rc.ok ? secOf(rc.html) : "", o: ro.ok ? ro.html : "", l: rl.ok ? part(rl.html, "df-orderings-list") : "", dv: F("draftTabView")(mo, CTX.now, 0), C: X.claims }; };
+      const planted = recNow || { at: "1 Jan 2026, 09:00 SAST", why: "A planted reason.", own: { list: [], weekExpected: 98.7, weekP10: 97.6, weekP90: 99.8, meanValue: 1 } }, A1 = withR(planted), B1 = withR(null);
+      const same = JSON.parse(JSON.stringify(planted)); same.own = { list: C.sheet.map(function (q) { return { add: q.add, drop: q.drop }; }), weekExpected: 40, weekP10: 39, weekP90: 41, meanValue: 1 }; const S1 = withR(same);
+      const rA = A1.ok ? howRules(A1.c, A1.o, true, C.gw, A1.dv, planted) : ["threw"], rB = B1.ok ? howRules(B1.c, B1.o, true, C.gw, B1.dv, null) : ["threw"], rS = S1.ok ? howRules(S1.c, S1.o, true, C.gw, S1.dv, same) : ["threw"];
+      assert("E-263-a-list-decided-by-hand-gives-its-date-and-reason-and-the-app's-own-figure-one-tap-away-and-a-list-of-the-builder's-says-how-it-was-built", rA.length === 0 && rB.length === 0 && rS.length === 0 && /The app's own search gives the same list\./.test(plain(S1.o)),
+        "by hand: " + (rA.join("; ") || "ok") + " · the same list as the app's: " + (rS.join("; ") || "ok") + " · the builder's: " + (rB.join("; ") || "ok"));
+      /* The independent read of 22 Dec: under the lists compared the page still said "The list lodged is the one with the most expected GW17
+         points", false for a list decided by hand. On such a list the app's own list has a row of its own, not marked lodged, and the closing
+         sentence says who decided; the old sentence prints on the app's own list alone. */
+      const listRules = function (V, r) { const L = V.l, D = V.C, out = [], most = "The list lodged is the one with the most expected GW" + D.gw + " points.", hand = "The list lodged was decided by hand";
+        const same = !!r && !!r.own && r.own.list.length === D.sheet.length && r.own.list.every(function (q, i) { return q.add === D.sheet[i].add && q.drop === D.sheet[i].drop; });
+        const row = r && r.own ? "the app's own list " + f1(r.own.weekExpected) + " " + f1(r.own.weekP10) + " to " + f1(r.own.weekP90) : "";
+        if (r ? L.indexOf(most) >= 0 || L.indexOf(hand) < 0 : L.indexOf(most) < 0 || L.indexOf(hand) >= 0) out.push("the closing sentence is the other list's");
+        if (r && !same ? L.indexOf(row) < 0 || L.indexOf("the app's own list lodged") >= 0 : L.indexOf("the app's own list ") >= 0) out.push("the app's own list has no row of its own, or has one it should not have");
+        if (!!(r && !same && r.own && r.own.weekExpected > D.weekExpected) !== (L.indexOf("the app's own list expects more GW" + D.gw + " points") >= 0)) out.push("which list expects more is not said, or is said wrongly");
+        return out; };
+      const lo = JSON.parse(JSON.stringify(planted)); lo.own.weekExpected = 1.2; const L1 = withR(lo);   // a list by hand that expects more than the app's own
+      const lr = [listRules(A1, planted), listRules(B1, null), listRules(S1, same), listRules(L1, lo)];
+      assert("E-263-under-the-lists-compared-a-list-decided-by-hand-is-never-called-the-one-with-the-most-expected-points-and-the-app's-own-list-has-its-row", lr.every(function (x) { return x.length === 0; }),
+        ["by hand", "the builder's", "the same list as the app's", "by hand and worth more than the app's"].map(function (n, i) { return n + ": " + (lr[i].join("; ") || "ok"); }).join(" · ") + " · «" + A1.l.slice(-230) + "»");
+      assert("E-263-mutation-each-closing-sentence-read-on-the-other-list-is-caught", listRules(Object.assign({}, A1, { l: B1.l }), planted).length > 0 && listRules(Object.assign({}, B1, { l: A1.l }), null).length > 0 && listRules(Object.assign({}, L1, { l: A1.l }), lo).length > 0, "");
+      assert("E-263-mutation-each-wording-read-under-the-other's-rule-is-caught", howRules(A1.c, A1.o, true, C.gw, A1.dv, null).length > 0 && howRules(B1.c, B1.o, true, C.gw, B1.dv, planted).length > 0, "");
+    }
     // mutations: the opened render read as the closed one; the closed one read as opened; the other rule's wording expected
-    assert("E-250-mutation-the-opened-panel-read-as-closed-is-caught", howRules(secOf(hHow), hHow, wfNow, C.gw).length > 0, howRules(secOf(hHow), hHow, wfNow, C.gw).slice(0, 2).join("; "));
-    assert("E-250-mutation-the-closed-panel-read-as-opened-is-caught", howRules(closedHtml, h1, wfNow, C.gw).length > 0, howRules(closedHtml, h1, wfNow, C.gw).slice(0, 2).join("; "));
+    assert("E-250-mutation-the-opened-panel-read-as-closed-is-caught", howRules(secOf(hHow), hHow, wfNow, C.gw, null, recNow).length > 0, howRules(secOf(hHow), hHow, wfNow, C.gw, null, recNow).slice(0, 2).join("; "));
+    assert("E-250-mutation-the-closed-panel-read-as-opened-is-caught", howRules(closedHtml, h1, wfNow, C.gw, null, recNow).length > 0, howRules(closedHtml, h1, wfNow, C.gw, null, recNow).slice(0, 2).join("; "));
     assert("E-250-mutation-the-other-rule's-wording-is-caught", howRules(closedHtml, hHow, !wfNow, C.gw).length > 0, howRules(closedHtml, hHow, !wfNow, C.gw).slice(0, 1).join("; "));
     { // E-252: a view whose reasoning or stress note is a word away from the page's is caught, each alone
       const dW = Object.assign({}, dvNow, { claims: Object.assign({}, dvNow.claims, { why: dvNow.claims.why + " And one more." }) });
       const dS = Object.assign({}, dvNow, { claims: Object.assign({}, dvNow.claims, { stress: String(dvNow.claims.stress).replace(/\d/, "#") }) });
-      const mW = howRules(closedHtml, hHow, wfNow, C.gw, dW), mS = howRules(closedHtml, hHow, wfNow, C.gw, dS);
+      const mW = howRules(closedHtml, hHow, wfNow, C.gw, dW, recNow), mS = howRules(closedHtml, hHow, wfNow, C.gw, dS, recNow);
       assert("E-252-mutation-a-reveal-that-is-a-word-away-from-the-view's-reasoning-or-stress-note-is-caught", mW.length === 1 && mS.length === 1 && mW[0] !== mS[0], mW.join("; ") + " · " + mS.join("; ")); }
   }
 
@@ -2418,10 +2465,12 @@ console.log("--- v110 D3 · the Draft tab ---");
     // E-225 restated (E-193): a week-first sheet compares claim lists on the week's points (one decimal, ranges too), the lodged
     // list marked; the horizon sheet keeps its orderings
     const WFo = C.rule === "week-first", rng = function (o) { return WFo ? f1(o.p10) + " to " + f1(o.p90) : f0(o.p10) + " to " + f0(o.p90); };
-    C.orderings.slice().sort(function (a, b) { return b.mean - a.mean; }).forEach(function (o) { if (ol.indexOf(o.name) < 0 || ol.indexOf(f1(o.mean)) < 0 || ol.indexOf(rng(o)) < 0) bad.push("ordering " + o.name); });
+    // E-263: the tag beside the name says "lodged", so the name is printed without it
+    const nmO = function (o) { return o.name.replace(/, lodged$/, ""); };
+    C.orderings.slice().sort(function (a, b) { return b.mean - a.mean; }).forEach(function (o) { if (ol.indexOf(nmO(o)) < 0 || ol.indexOf(f1(o.mean)) < 0 || ol.indexOf(rng(o)) < 0) bad.push("ordering " + o.name); });
     const NAMES = { firsts: "all first choices, then backups", paired: "each backup under its first choice" };
-    if (ol.indexOf((WFo ? C.orderings[0].name : NAMES[C.strategy]) + " lodged") < 0) bad.push("the lodged ordering is not marked");
-    if (WFo && ol.indexOf(C.orderings[1].name + " lodged") >= 0) bad.push("a list not lodged is marked lodged");
+    if (ol.indexOf((WFo ? nmO(C.orderings[0]) : NAMES[C.strategy]) + " lodged") < 0 || ol.indexOf("lodged lodged") >= 0) bad.push("the lodged ordering is not marked");
+    if (WFo && ol.indexOf(nmO(C.orderings[1]) + " lodged") >= 0) bad.push("a list not lodged is marked lodged");
     const teams = MB.draft.entries.map(function (e) { return e.name; });
     Object.keys(C.rivals).filter(function (k) { return k !== me; }).forEach(function (k) {
       const s = k + " " + C.rivals[k].map(nm).join(", ");
@@ -2750,6 +2799,19 @@ console.log("--- v110 D3 · the Draft tab ---");
           const c0 = colD[0], fakeL = (listT || "claim at the next waiver run (x): ") + " " + nmS(c0.add) + " for " + nmS(c0.drop) + " (MID)";
           assert("PRV1-mutation-Part-M's-old-list-with-the-collapsed-claim-is-caught", !pmRule(dl.replace(nmS(c0.add) + " for " + nmS(c0.drop) + " is not claimed", ""), fakeL), fakeL);
         } else console.log("SKIP PRV1-Part-M-leaves-a-collapsed-claim-off-the-next-run-list-and-names-it — data/pre.json on this tree carries no collapsed claim (built before the rule, or none collapses this week)");
+      }
+      // E-263 (22 Dec 2026, the independent read): before the run Part M says whose backup each line is, so that six claims for two places do not read as six signings
+      {
+        const Cd = JSON.parse(fs.readFileSync(path.join(ROOT, "data", "pre.json"), "utf8")).claims, Kd = JSON.parse(fs.readFileSync(path.join(ROOT, "data", "mc_data.json"), "utf8"));
+        if (Cd && Cd.phase !== "free" && !Kd.draft.waiversProcessed && Array.isArray(Cd.sheet) && Cd.sheet.length) {
+          const byId = {}; Kd.players.forEach(function (p) { byId[p.id] = p; });
+          const pm = require("child_process").spawnSync(process.execPath, [path.join(ROOT, "pipeline", "partm.cjs"), "--print"], { cwd: ROOT, encoding: "utf8" });
+          const dl = ((pm.stdout || "").split("\n").filter(function (l) { return l.indexOf("**Draft GW") === 0; })[0] || "");
+          const listOf = function (kind) { return "Lodge in this order: " + Cd.sheet.map(function (q) { return byId[q.add].n + " for " + byId[q.drop].n + " (" + EN.POS[byId[q.add].p] + ")" + (kind(q) ? ", backup " + (q.of != null ? "for " + byId[q.of].n : "(another drop)") : ""); }).join("; ") + ". "; };
+          const isB = function (q) { return q.kind === "backup"; }, nB = Cd.sheet.filter(isB).length;
+          assert("E-263-Part-M-says-whose-backup-each-claim-is", dl.indexOf(listOf(isB)) >= 0 && (nB === 0 || dl.indexOf(listOf(function () { return false; })) < 0), nB + " backups of " + Cd.sheet.length + " claims · " + dl.slice(0, 420));
+          assert("E-263-mutation-the-list-with-every-line-read-as-a-first-choice,-or-every-line-as-a-backup,-is-not-what-Part-M-prints", (nB === 0 || dl.indexOf(listOf(function () { return false; })) < 0) && (nB === Cd.sheet.length || dl.indexOf(listOf(function () { return true; })) < 0), "");
+        } else console.log("SKIP E-263-Part-M-says-whose-backup-each-claim-is — the week's waivers have run, so Part M lists signings");
       }
     }
     /* PRV2 (11 Dec 2026, page review finding 2): the Draft quick check is the older five-week engine. Wherever the claims sheet is
@@ -3719,13 +3781,21 @@ console.log("--- v110 D6 · the Lab tab: method, limits, dated sources ---");
   {
     const dw = SP.draft && Array.isArray(SP.draft.weeks) ? SP.draft.weeks : [], act = MB.draft.activity || {}, runs = (MB.draft.waiverRuns || []).slice().sort(function (a, b) { return a - b; });
     const claims = Object.keys(act).reduce(function (s, t) { return s + (Number(act[t].claims) || 0); }, 0);
+    // E-263: what chooses the list lodged is said per kind of sheet: the stress test (after the run), the most expected gameweek points (before it), or the hand
+    const claimsLine = function (X) { return "Draft claims: " + (X.record ? "the list decided by hand, valued over " + n0(X.runs) + " runs, which do not choose it."
+      : X.rule === "week-first" ? X.orderings.length + " lists compared, " + n0(X.runs) + " runs each; the one with the most expected points in the coming gameweek is lodged."
+      : X.orderings.length + " lodging orders, " + n0(X.runs) + " runs each, with the deterministic stress test choosing the order."); };
     const need = ["Draft roster. Solved the same way to GW" + dw[dw.length - 1], d1(SP.draft.base) + " expected Draft points as the roster stands", d1(SP.draft.value) + " solved",
       // the clause exists only when a team sits ahead in the waiver order (23 Oct 2026: waiver pick 1, nobody ahead)
       SP.draftAhead ? d1(SP.draftIfTaken.value) + " if " + SP.draftAhead : d1(SP.draft.value) + " solved.", "replays the league's own " + claims + " claims from the GW" + runs[0] + " to GW" + runs[runs.length - 1] + " waiver runs",
       "Classic GW" + PR.classicSim.gw + ": " + n0(PR.classicSim.draws) + " runs", "Draft GW" + PR.h2h.gw + " head-to-head: " + n0(PR.h2h.draws) + " runs",
-      "Draft claims: " + PR.claims.orderings.length + " lodging orders, " + n0(PR.claims.runs) + " runs each"];
+      claimsLine(PR.claims)];
     const bad = miss(M0, need);
     assert("D6-lab-method-states-the-Draft-roster-solve-the-waiver-model-replayed-from-the-league's-own-log-and-the-simulation-sizes", bad.length === 0, bad.join(", "));
+    const kinds = [["by hand", function (X) { X.rule = "week-first"; X.record = { at: "1 Jan 2026, 09:00 SAST", why: "Planted.", own: null }; }], ["the most expected points", function (X) { X.rule = "week-first"; delete X.record; }], ["the stress test", function (X) { delete X.rule; delete X.record; }]]
+      .map(function (k) { const X = clone(PR); k[1](X.claims); return { nm: k[0], want: claimsLine(X.claims), t: text("lab-method", { MC: MB, PLAN: SP, PRE: X, E: EN }) }; });
+    assert("E-263-the-Lab-says-what-chose-the-claims-list-lodged-for-each-kind-of-sheet", kinds.every(function (k, i) { return kinds.every(function (o, j) { return (k.t.indexOf(o.want) >= 0) === (i === j); }); }),
+      kinds.map(function (k) { return k.nm + (k.t.indexOf(k.want) >= 0 ? " ok" : " missing «" + k.want + "»"); }).join("; "));
   }
   // (5) position corrections "only halfway", computed per position, and the sentence moves when the correction does
   {
@@ -5938,7 +6008,7 @@ if (MCP_PRERUN && WV_PASSED) {
         const lead = X.weekly[0] && X.weekly[0].moves.length === 0 && tx.indexOf("GW" + g0 + " the sign-now part above, nothing more this week") >= 0;
         const tag = function (m) { return m.when === "sign" ? "sign" : m.when === "next" ? "GW" + m.from + " run" : "claim"; };
         const tags = X.best.moves.every(function (m) { return X.best.roster.indexOf(m.add) >= 0 ? tx.indexOf(PsL[m.add].n + " (" + tag(m) + ")") >= 0 : tx.indexOf(PsL[m.add].n + " (" + tag(m) + ") for " + PsL[m.drop].n) >= 0; });
-        return !!pr && tx.indexOf(want) >= 0 && tx.indexOf("in the waiver order") < 0 && lead && tags && tx.indexOf("below tonight's claims") < 0;
+        return !!pr && tx.indexOf(want) >= 0 && tx.indexOf("in the waiver order") < 0 && lead && tags && tx.indexOf("below the claims above") < 0 && tx.toLowerCase().indexOf("tonight") < 0;
       };
       const tS = settledText(As);
       assert("E-217-after-the-run-the-panel-prints-the-place-range-the-sign-now-lead-and-each-move's-tag", settledOk(As, tS), tS.slice(0, 1600));

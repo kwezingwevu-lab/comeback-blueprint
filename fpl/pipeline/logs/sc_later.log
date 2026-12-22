@@ -1,1 +1,1 @@
-later Optimization terminated successfully. (HiGHS Status 7: Optimal) 5.3 s · gap 0.0006350481927342415 · total 259.57 · obj 250.05 · stored objective was 250.05 · not better on the same params, the file is unchanged
+later Optimization terminated successfully. (HiGHS Status 7: Optimal) 5.6 s · gap 0.0002716591900157318 · total 191.53 · obj 189.09 · stored objective was 189.09 · not better on the same params, the file is unchanged

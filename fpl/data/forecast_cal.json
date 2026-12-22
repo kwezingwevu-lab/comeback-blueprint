@@ -1,12 +1,12 @@
 {
  "v": 1,
- "fittedOn": "2026-12-18T12:08:02Z",
+ "fittedOn": "2026-12-22T14:30:21Z",
  "window": {
   "from": 6,
-  "to": 15,
-  "weeks": 10
+  "to": 16,
+  "weeks": 11
  },
- "lastFinished": 15,
+ "lastFinished": 16,
  "provenance": {
   "origins": [
    {
@@ -78,6 +78,13 @@
     "blob": "9341bb98e5aedf27a304ede5127d54b03966c566",
     "blockAsOf": "2026-12-11T16:12:29.101Z",
     "blockNext": 15
+   },
+   {
+    "gw": 16,
+    "commit": "66203db",
+    "blob": "fa182407f3da2050392600b8463131529fbf4e75",
+    "blockAsOf": "2026-12-18T12:08:05.469Z",
+    "blockNext": 16
    }
   ],
   "missing": [
@@ -107,43 +114,43 @@
     "why": "no engine block (data/mc_data.json) was committed before the GW5 deadline"
    }
   ],
-  "actuals": "data/live.json gw[g].elements (actual points), events[].average_entry_score, data/mc_data.json draft.matches (finished Draft scores), fetched 2026-12-18T12:08:02Z",
+  "actuals": "data/live.json gw[g].elements (actual points), events[].average_entry_score, data/mc_data.json draft.matches (finished Draft scores), fetched 2026-12-22T14:30:21Z",
   "method": "pipeline/forecast_cal.cjs: the last commit touching data/mc_data.json before each deadline, its engine and block read from git, scored on what happened"
  },
  "constants": {
   "kappaIncl": {
-   "value": 0.9574,
-   "se": 0.0466,
-   "weeks": 10,
+   "value": 0.9809,
+   "se": 0.0471,
+   "weeks": 11,
    "note": "published average (chips inside) over the engine's ownership-weighted squad EP"
   },
   "commonShockIncl": {
-   "value": 7.76,
-   "weeks": 10,
+   "value": 8.38,
+   "weeks": 11,
    "note": "SD of the published average around kappaIncl × field EP: a shock every manager shares"
   },
   "engineField": {
-   "value": 0.9911,
-   "se": 0.0435,
-   "weeks": 10,
-   "ep": 512.83,
-   "actual": 508.26
+   "value": 1.0062,
+   "se": 0.0416,
+   "weeks": 11,
+   "ep": 569.91,
+   "actual": 573.43
   },
   "plan": {
-   "ratio": 0.857,
-   "engineFieldSameWeeks": 0.9911,
-   "weeks": 10,
-   "ep": 562.44,
-   "actual": 482,
-   "field": 491,
-   "sHat": -0.1353,
-   "sSe": 0.0561,
-   "sPost": -0.1029,
-   "sPostSd": 0.0489,
-   "factor": 0.8891,
-   "factorLow": 0.857,
-   "factorHigh": 0.9317,
-   "relativeSd": 0.0485,
+   "ratio": 0.912,
+   "engineFieldSameWeeks": 1.0062,
+   "weeks": 11,
+   "ep": 631.55,
+   "actual": 576,
+   "field": 559,
+   "sHat": -0.0936,
+   "sSe": 0.0607,
+   "sPost": -0.0684,
+   "sPostSd": 0.0519,
+   "factor": 0.9374,
+   "factorLow": 0.912,
+   "factorHigh": 0.9681,
+   "relativeSd": 0.0522,
    "prior": {
     "sd": 0.1,
     "sdHigh": 0.05,
@@ -151,15 +158,15 @@
    }
   },
   "draft": {
-   "teamWeeks": 80,
-   "weeks": 10,
-   "level": 1.0567,
-   "levelSe": 0.0262,
-   "slope": 1.2244,
-   "slopeSe": 0.3479,
-   "sdAtLevel": 10.64,
-   "sdAtSlope": 10.7,
-   "sdCommon": 3.3,
+   "teamWeeks": 88,
+   "weeks": 11,
+   "level": 1.0665,
+   "levelSe": 0.0255,
+   "slope": 1.2144,
+   "slopeSe": 0.3106,
+   "sdAtLevel": 10.36,
+   "sdAtSlope": 10.41,
+   "sdCommon": 3.39,
    "note": "each Draft team's best eleven on its roster as the block stood before the deadline, against its actual match score; the within-week residuals are the noise of one side against another, the weekly common shock moves only points scored"
   }
  },
@@ -721,6 +728,62 @@
      "team": "Unique Stars",
      "ep": 37.54,
      "actual": 28
+    }
+   ]
+  },
+  {
+   "gw": 16,
+   "field": {
+    "ep": 57.08,
+    "actual": 65.17,
+    "avg": 68
+   },
+   "plan": {
+    "chip": null,
+    "ep": 69.11,
+    "actual": 94,
+    "epNet": 69.11
+   },
+   "draft": [
+    {
+     "team": "Muggles & Wizards",
+     "ep": 44.79,
+     "actual": 62
+    },
+    {
+     "team": "Sizobona Phambili FC",
+     "ep": 42.47,
+     "actual": 52
+    },
+    {
+     "team": "Isak at this game",
+     "ep": 34.73,
+     "actual": 34
+    },
+    {
+     "team": "Saka Potatoes",
+     "ep": 41.16,
+     "actual": 42
+    },
+    {
+     "team": "Yoh-Nited",
+     "ep": 48.4,
+     "actual": 58
+    },
+    {
+     "team": "Penderentials FC",
+     "ep": 45.27,
+     "actual": 43
+    },
+    {
+     "team": "Thabz Appeal",
+     "ep": 42.73,
+     "actual": 49
+    },
+    {
+     "team": "Unique Stars",
+     "ep": 34.03,
+     "actual": 47
     }
    ]
   }

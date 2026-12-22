@@ -1,10 +1,10 @@
 {
- "at": "2026-12-18T12:08:05.469Z",
- "dataAt": "2026-12-18T12:08:05.469Z",
+ "at": "2026-12-22T14:30:25.570Z",
+ "dataAt": "2026-12-22T14:30:25.570Z",
  "basis": "A model, not a promise. Classic and Draft are forecast apart and never added together.",
- "source": "rebuilt by the refresh chain (pipeline/forecast.cjs) from the block of 2026-12-18 12:08Z, on constants refitted from the record of every deadline with an engine block (GW6–15, data/forecast_cal.json)",
+ "source": "rebuilt by the refresh chain (pipeline/forecast.cjs) from the block of 2026-12-22 14:30Z, on constants refitted from the record of every deadline with an engine block (GW6–16, data/forecast_cal.json)",
  "classic": {
-  "basis": "Central case: you follow the plan of record, with its expected points scaled to 0.889, what its elevens actually scored against forecast in GW6–15 (shrunk towards the engine's record on the field). Floor: your GW1–15 record carried forward by the same rule every rival gets. Medians, with 10th–90th percentiles in brackets; 50,000 simulations of the mini-leagues. Every chance is as drawn, not calibrated.",
+  "basis": "Central case: you follow the plan of record, with its expected points scaled to 0.937, what its elevens actually scored against forecast in GW6–16 (shrunk towards the engine's record on the field). Floor: your GW1–16 record carried forward by the same rule every rival gets. Medians, with 10th–90th percentiles in brackets; 50,000 simulations of the mini-leagues. Every chance is as drawn, not calibrated.",
   "sections": [
    {
     "title": "Mini-leagues: your place",
@@ -18,66 +18,66 @@
      {
       "k": "Forecast to Glory League",
       "cells": [
-       "6th of 10",
-       "6th (4–8)",
-       "4th (1–7)",
-       "7th"
+       "5th of 10",
+       "5th (4–6)",
+       "3rd (1–5)",
+       "5th"
       ],
-      "note": "GW38: first 13%; top 3 47%; Bruno Braai Masters 42% to win. Counts from GW2. GW19 floor 7th, below today."
+      "note": "GW38: first 20%; top 3 65%; Bruno Braai Masters 45% to win. Counts from GW2. GW19 floor 5th."
      },
      {
       "k": "Nineteen45 League",
       "cells": [
-       "5th of 11",
-       "5th (3–6)",
-       "3rd (1–6)",
-       "6th"
+       "3rd of 11",
+       "3rd (2–5)",
+       "2nd (1–4)",
+       "4th"
       ],
-      "note": "GW38: first 28%; top 3 65%; Big Dharaz 33% to win. GW19 floor 6th, below today."
+      "note": "GW38: first 40%; top 3 84%; Big Dharaz 43% to win. GW19 floor 4th, below today."
      },
      {
       "k": "Marvelous Matchups",
       "cells": [
-       "3rd of 14",
-       "3rd (1–8)",
-       "3rd (1–9)",
-       "8th"
+       "1st of 14",
+       "2nd (1–5)",
+       "2nd (1–6)",
+       "6th"
       ],
-      "note": "GW38: first 32%, the likeliest winner; top 3 60%. Counts from GW13. GW19 floor 6th, below today."
+      "note": "GW38: first 45%, the likeliest winner; top 3 74%. Counts from GW13. GW19 floor 3rd, below today."
      },
      {
       "k": "Champions League Mini League",
       "cells": [
        "1st of 23",
-       "5th (1–14)",
-       "5th (1–16)",
-       "15th"
+       "2nd (1–7)",
+       "3rd (1–12)",
+       "12th"
       ],
-      "note": "GW38: first 17%; top 3 37%; FPL4ED 27% to win. Counts from GW13. GW19 floor 10th, below today."
+      "note": "GW38: first 28%, the likeliest winner; top 3 53%. Counts from GW13. GW19 floor 4th, below today."
      },
      {
       "k": "Gentlemen's Sport Bar",
       "cells": [
-       "10th of 25",
-       "9th (5–12)",
-       "5th (2–11)",
-       "10th"
+       "6th of 25",
+       "6th (4–8)",
+       "3rd (1–7)",
+       "7th"
       ],
-      "note": "GW38: first 9.9%; top 3 34%; Mlanga FC 41% to win. GW19 floor 10th."
+      "note": "GW38: first 20%; top 3 58%; SupaStrikas 39% to win. GW19 floor 7th, below today."
      },
      {
       "k": "Champions League!! 2026/27",
       "cells": [
-       "26th of 28",
-       "23rd (17–26)",
-       "14th (5–24)",
-       "23rd"
+       "20th of 28",
+       "19th (15–23)",
+       "11th (3–20)",
+       "20th"
       ],
-      "note": "GW38: first 1.9%; top 3 6.9%; Drama FC 26% to win. GW19 floor 25th; floor last at GW38 10%."
+      "note": "GW38: first 3.7%; top 3 12%; Drama FC 25% to win. GW19 floor 21st, below today."
      }
     ],
     "notes": [
-     "The biggest unknown is whether the plan's edge is real: +5.4 a week over the field on the plan, +0.5 a week on your record so far. At the engine's face value you would be the favourite in 6 of 6.",
+     "The biggest unknown is whether the plan's edge is real: +7.6 a week over the field on the plan, +2.0 a week on your record so far. At the engine's face value you would be the favourite in 5 of 6.",
      "The field is held at today's ownership while your plan keeps transferring, which tilts the central case in your favour."
     ]
    },
@@ -92,49 +92,49 @@
      {
       "k": "Central case",
       "cells": [
-       "3.90m",
-       "3.50m (2.29m–4.81m)",
-       "1.70m (367k–4.13m)"
+       "2.82m",
+       "2.54m (1.70m–3.50m)",
+       "851k (122k–2.68m)"
       ],
-      "note": "Top 34.1% now; top 30.6% at GW19, top 14.9% at GW38. Higher than today: 65% at GW19, 88% at GW38, on the plan."
+      "note": "Top 24.6% now; top 22.2% at GW19, top 7.4% at GW38. Higher than today: 65% at GW19, 91.4% at GW38, on the plan."
      },
      {
       "k": "Your points",
       "cells": [
-       "816",
-       "1046 (1004–1087)",
-       "2147 (1995–2297)"
+       "919",
+       "1098 (1062–1134)",
+       "2272 (2117–2425)"
       ]
      },
      {
       "k": "Floor: your record",
       "cells": [
-       "3.90m",
-       "4.22m (3.02m–5.45m)",
-       "4.02m (1.97m–6.22m)"
+       "2.82m",
+       "3.01m (2.15m–3.96m)",
+       "2.77m (1.16m–4.81m)"
       ],
-      "note": "Higher than today on the floor: 37% at GW19, 47% at GW38."
+      "note": "Higher than today on the floor: 40% at GW19, 52% at GW38."
      },
      {
       "k": "If the field's transfers are worth 2 a week",
       "cells": [
        "",
-       "3.81m",
-       "2.57m"
+       "2.73m",
+       "1.41m"
       ]
      },
      {
       "k": "Engine at face value",
       "cells": [
        "",
-       "2.47m (1.45m–3.71m)",
-       "161k"
+       "2.17m (1.39m–3.10m)",
+       "221k"
       ],
-      "note": "Reference only: the plan's elevens scored 0.857 of forecast in GW6–15."
+      "note": "Reference only: the plan's elevens scored 0.912 of forecast in GW6–16."
      }
     ],
     "notes": [
-     "Near your GW38 total one point is worth about 17,000 places (38,000 at GW19), so the GW38 band is wide. Most of its width is the open question of the plan's edge, not weekly luck.",
+     "Near your GW38 total one point is worth about 11,000 places (32,000 at GW19), so the GW38 band is wide. Most of its width is the open question of the plan's edge, not weekly luck.",
      "Late joiners are carried forward as if they had played every week; the sample is 850 rows of the table read on this refresh."
     ]
    },
@@ -149,20 +149,20 @@
      {
       "k": "FPL South Africa. 🇿🇦",
       "cells": [
-       "65th of 114",
-       "61st (40–79)",
-       "41st (11–80)"
+       "54th of 114",
+       "47th (28–71)",
+       "30th (8–66)"
       ],
-      "note": "Top 11 at GW38: 11%. Likeliest winners: Power Reijnders 20%, sigh 18%, NeverDey CarryLast 18%. GW16–19: 2.1 wins expected of 4. Floor: 65th at GW19, 70th at GW38."
+      "note": "Top 11 at GW38: 17%. Likeliest winners: Power Reijnders 27%, Tranquil City F.C 17%, NeverDey CarryLast 15%. GW17–19: 1.6 wins expected of 3. Floor: 60th at GW19, 59th at GW38."
      },
      {
       "k": "Champions League H2H",
       "cells": [
        "19th of 28",
-       "17th (10–23)",
-       "11th (3–22)"
+       "18th (12–23)",
+       "11th (3–21)"
       ],
-      "note": "The table is final after GW35; the top 8 then play a three-round knockout in GW36–38. Reach it 36%, win it 7.3% (floor 8.7% and 0.6%). GW16–19: 2.0 wins expected of 4. Floor: 19th at GW19 and at the end."
+      "note": "The table is final after GW35; the top 8 then play a three-round knockout in GW36–38. Reach it 38%, win it 8.7% (floor 8.3% and 0.6%). GW17–19: 1.6 wins expected of 3. Floor: 21st at GW19, 19th at the end."
      }
     ],
     "notes": [
@@ -170,10 +170,10 @@
     ]
    }
   ],
-  "cup": "The FPL cup is not scheduled: FPL has published no start week, qualifying rule or draw, so no cup place can be forecast. If a round falls in a typical no-chip week you win one match 61% (52–70%) on the plan, 48% on your record so far; through five rounds 9.8% (floor 3.0%). The one knockout that exists is Champions League H2H's, above."
+  "cup": "The FPL cup is not scheduled: FPL has published no start week, qualifying rule or draw, so no cup place can be forecast. If a round falls in a typical no-chip week you win one match 66% (56–75%) on the plan, 52% on your record so far; through five rounds 14% (floor 4.2%). The one knockout that exists is Champions League H2H's, above."
  },
  "draft": {
-  "basis": "Champions League Draft Pool B, head-to-head, on today's rosters (any team's later signings are not seen). Each side scores its best eleven's expected points at the level the record shows (1.057 in GW6–15), with the record's spread. The league re-drafts at GW21, so from then every team counts as equal strength: each match is a coin flip. Medians, with 10th–90th percentiles; 40,000 simulations. Every chance is as drawn, not calibrated.",
+  "basis": "Champions League Draft Pool B, head-to-head, on today's rosters (any team's later signings are not seen). Each side scores its best eleven's expected points at the level the record shows (1.067 in GW6–16), with the record's spread. The league re-drafts at GW21, so from then every team counts as equal strength: each match is a coin flip. Medians, with 10th–90th percentiles; 40,000 simulations. Every chance is as drawn, not calibrated.",
   "sections": [
    {
     "title": "Yoh-Nited: league place",
@@ -187,41 +187,41 @@
       "k": "Place",
       "cells": [
        "5th of 8",
-       "5th (4–6)",
+       "5th (3–6)",
        "5th (2–7)"
       ],
-      "note": "Yours is the strongest roster to GW20 on expected points (45.3 a week), and you are 14 H2H points behind the leader with 4 games to GW19."
+      "note": "Yours is the strongest roster to GW20 on expected points (43.8 a week), and you are 14 H2H points behind the leader with 3 games to GW19."
      },
      {
       "k": "First",
       "cells": [
        "",
        "under 0.1%",
-       "3.3%"
+       "3.8%"
       ]
      },
      {
       "k": "Top 3",
       "cells": [
        "",
-       "5.6%",
-       "25%"
+       "13%",
+       "30%"
       ]
      },
      {
       "k": "Last",
       "cells": [
        "",
-       "0.2%",
-       "5.4%"
+       "under 0.1%",
+       "3.7%"
       ]
      },
      {
       "k": "H2H points",
       "cells": [
-       "19",
-       "25 (22–31)",
-       "55 (46–64)"
+       "22",
+       "28 (25–31)",
+       "56 (47–65)"
       ]
      },
      {
@@ -229,13 +229,13 @@
       "cells": [
        "",
        "5th, last under 0.1%",
-       "5th, last 4.7%"
+       "5th, last 3.2%"
       ],
-      "note": "Expected points have predicted results only partly in this league (within-week slope 1.22 in GW6–15, standard error 0.35), so this version shrinks each roster's edge to that slope."
+      "note": "Expected points have predicted results only partly in this league (within-week slope 1.21 in GW6–16, standard error 0.31), so this version shrinks each roster's edge to that slope."
      }
     ],
     "notes": [
-     "Match chances GW16–19 as this forecast's own simulation drew them, not calibrated (the calibrated ones are in the Draft tab's month table): Penderentials FC 58%, Sizobona Phambili FC 57%, Unique Stars 68%, Saka Potatoes 53%; about 2.4 wins of 4."
+     "Match chances GW17–19 as this forecast's own simulation drew them, not calibrated (the calibrated ones are in the Draft tab's month table): Sizobona Phambili FC 52%, Unique Stars 66%, Saka Potatoes 52%; about 1.7 wins of 3."
     ]
    },
    {
@@ -249,28 +249,28 @@
       "k": "Win 45% of matches",
       "cells": [
        "5th (3–7)",
-       "16%"
+       "20%"
       ]
      },
      {
       "k": "Win 49% (the forecast's coin flip)",
       "cells": [
        "5th (2–7)",
-       "25%"
+       "30%"
       ]
      },
      {
       "k": "Win 55%",
       "cells": [
        "4th (2–6)",
-       "39%"
+       "46%"
       ]
      },
      {
       "k": "Win 60%",
       "cells": [
        "3rd (1–6)",
-       "53%"
+       "61%"
       ]
      }
     ],
