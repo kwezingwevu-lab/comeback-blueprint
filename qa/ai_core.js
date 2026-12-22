@@ -123,6 +123,17 @@ module.exports=async function(T){const H=await start();
     const c=await p.top(()=>{const c=(window.__aicalls||[])[0]||{},r=(c.toolRuns||[])[0]||{},o=r.out||{};return {ok:r.ok,b:r.bytes,runs:(o.runs||[]).length,walks:(o.walks||[]).length,sh:!!o.shortened,keys:Object.keys(o).join(),err:r.err};});
     T('D5 get_runs on a log of 30 Strava half-marathons, 12 walks and a 5 km trial inside 120 days answers in under 2 KB with all 25 runs it lists, at most 5 walks ahead of them, and nothing shortened',op===true&&c.ok===true&&c.b<=2000&&c.runs===25&&c.walks>=1&&c.walks<=5&&c.sh===false&&/^days,walks,runs,paces/.test(c.keys),JSON.stringify({op,c}));
     T('D5: no page errors',p.errs.length===0,p.errs.join(' | ').slice(0,400));await p.close();}
+  { // ---- D6. get_runs over the answer limit: the walks are shortened first and every run stays (K77 second review, 22 Dec 2026)
+    const rows=[],d0=new Date('2026-12-22T12:00:00Z').getTime(),iso=t=>new Date(t).toISOString().slice(0,10);
+    for(let i=0;i<30;i++)rows.push({date:iso(d0-i*2*86400000),type:'Strava run',dist:21.1+i/100,time:7530+i,sid:'s'+i,src:'strava'});
+    for(let i=0;i<12;i++)rows.push({date:iso(d0-(i*3+1)*86400000),type:'Walk',dist:10.5,time:7200+i});
+    rows.push({date:'2026-12-01',type:'Time trial',dist:5,time:1500});
+    const p=await H.open({iso:'2026-12-23',seed:DEMO()+';localStorage.setItem("cb2_runs",'+JSON.stringify(JSON.stringify(rows))+');',ai:{delay:30,limits:{maxPromptBytes:262144,tools:{maxCount:8}},callTools:[{name:'get_runs',input:{days:120}}]}});
+    const cap=await p.ev(()=>{try{AI_TOOL_MAX=1760;return AI_TOOL_MAX;}catch(e){return String(e);}});
+    const op=await p.ev(()=>{const b=document.querySelector('#view-home [data-ai-open="home"]');if(!b)return false;b.click();return true;});await W(150);if(op){await ask(p,'How is my running going?');await idle(p);await W(100);}
+    const c=await p.top(()=>{const c=(window.__aicalls||[])[0]||{},r=(c.toolRuns||[])[0]||{},o=r.out||{};return {ok:r.ok,b:r.bytes,runs:(o.runs||[]).length,walks:(o.walks||[]).length,sh:!!o.shortened,err:r.err};});
+    T('D6 the same long log with the answer limit lowered to 1,760 bytes: the answer is marked shortened, it fits the limit, all 25 runs are still listed, and it is the walks that were cut (fewer than 5, at least 1)',op===true&&cap===1760&&c.ok===true&&c.sh===true&&c.b<=1760&&c.runs===25&&c.walks>=1&&c.walks<5,JSON.stringify({op,cap,c}));
+    T('D6: no page errors',p.errs.length===0,p.errs.join(' | ').slice(0,400));await p.close();}
   { // ---- E. no sample; and limits() failing
     const p=await H.open({iso:'2026-12-12',seed:DEMO(),ai:{none:true}});
     const r=await p.ev(()=>{const n=['home','lift','run','fuel','track','roadmap','numbers','guide'].map(v=>{switchView(v);return document.querySelectorAll('[data-ai],[data-ai-chip],[data-ai-open],[data-ai-act],#coachWrap,.ai-chip,.ai-btn,.ai-box').length;});switchView('home');const slots=[...document.querySelectorAll('[data-ai-slot]')];return {ok:aiOK(),n,slots:slots.length,vis:slots.filter(s=>s.getClientRects().length).length,note:document.getElementById('coachSendNote').textContent,copy:!!document.getElementById('coachBtn')};});

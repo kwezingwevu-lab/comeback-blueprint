@@ -4309,16 +4309,22 @@ const GOODSLEEP=[{date:'2027-02-15',h:7.6},{date:'2027-02-16',h:7.4},{date:'2027
  {const q=await home('2026-12-19');const r=await E(q,()=>({lw:/Last weigh-in:/.test(document.getElementById('goalCard').textContent),fresh:!!document.getElementById('firstOpen')}));await done(q);
   T('EAT1: the demo goal card reads "Last weigh-in:" and shows no first-open card',!!r&&r.lw&&!r.fresh,J(r));}
  // --- STRIP / WKLINE / HOWFOLD / NODUP ---
- {const q=await home('2026-12-19');const r=await E(q,()=>{const t=[...document.querySelectorAll('.weekstrip [data-iso]')];const ws=weekStartISO(planWeek());
+ {const SREAD=()=>{const t=[...document.querySelectorAll('.weekstrip [data-iso]')];const ws=weekStartISO(planWeek());
    return {isos:t.map(x=>x.dataset.iso),want:Array.from({length:7},(_,i)=>dateAdd(ws,i)),first:(t[0].querySelector('.wdn')||{}).textContent,dd:t.map(x=>(x.querySelector('.wdd')||{}).textContent),done:t.filter(x=>x.classList.contains('done')).map(x=>x.dataset.iso),clickable:document.querySelectorAll('.weekstrip button[data-iso]').length,
     hint:!!document.getElementById('stripHint'),line:(document.getElementById('weekLine')||{}).className,lineTxt:(document.getElementById('weekLine')||{}).textContent,how:!!document.querySelector('#weekHow.fold'),howOpen:document.getElementById('weekHow').classList.contains('open'),howSum:(document.querySelector('#weekHow .ls-sum')||{}).textContent,howTxt:document.getElementById('howWeek').textContent.length,
     expDone:(()=>{const ws=weekStartISO(planWeek()),we=dateAdd(ws,7),has=s=>Object.values(s.entries||{}).some(a=>(a||[]).some(okSet)),seen={},used={},isos=t.map(x=>x.dataset.iso);
       const main=DB.sessions.filter(s=>s&&s.dateISO>=ws&&s.dateISO<we&&s.day!=='extras'&&has(s)).filter(s=>{const k=s.dateISO+'|'+s.day;if(seen[k])return false;seen[k]=1;return true;});
       main.forEach(s=>{const iso=isos.find(d=>!used[d]&&dayPlan(d).kind==='lift'&&dayPlan(d).key===s.day);if(iso)used[iso]=1;});
-      return isos.filter(iso=>{const p=dayPlan(iso);return p.kind==='lift'?!!used[iso]:(p.kind==='run'||p.kind==='race')?DB.runs.some(r=>r&&r.date===iso&&r.type!=='Walk'):(DB.runs.some(r=>r&&r.date===iso)||DB.sessions.some(s=>s&&s.dateISO===iso&&has(s)));});})(),ov:document.documentElement.scrollWidth>innerWidth};});
+      const nR=d=>DB.runs.filter(r=>r&&r.date===d&&r.type!=='Walk').length,td=todayISO(),runOK={},wkS=planWeek(),rwS=runWeek(wkS).runs||[];let sp=0;
+      isos.forEach(d=>{const p=dayPlan(d),n=nR(d),pr=rwS.find(x=>dateForWeekDay(wkS,x.d)===d),pt=pr?pr.t:'';if(p.kind==='run'){if(n)runOK[d]=1;}else if(p.kind!=='race'&&n&&(!pt||pt==='walk'||pt==='opt'))sp++;});
+      isos.forEach(d=>{if(dayPlan(d).kind==='run'&&!runOK[d]&&d<td&&sp>0){runOK[d]=1;sp--;}});
+      return isos.filter(iso=>{const p=dayPlan(iso);return p.kind==='lift'?!!used[iso]:p.kind==='run'?!!runOK[iso]:p.kind==='race'?nR(iso)>0:(DB.runs.some(r=>r&&r.date===iso)||DB.sessions.some(s=>s&&s.dateISO===iso&&has(s)));});})(),ov:document.documentElement.scrollWidth>innerWidth};};
+  const q=await home('2026-12-19');const r=await E(q,SREAD);
   const wl=await E(q,async()=>{const W=ms=>new Promise(r=>setTimeout(r,ms));document.getElementById('weekLine').click();await W(700);const t=document.getElementById('reviewCard').getBoundingClientRect().top;return Math.round(t);});await done(q);
   T('STRIP: the strip runs Saturday to Friday with the date numeral on every tile, each tile has data-iso, a day whose own session is in the log shows the done tick (K77), and there is no hint after week 1 and no sideways scroll',!!r&&!r.err&&J(r.isos)===J(r.want)&&/^Sat/.test(r.first)&&r.dd.every(x=>/^\d{1,2}/.test(x))&&r.done.length>=1&&J(r.done)===J(r.expDone)&&r.done.length<7&&!r.hint&&!r.ov&&r.clickable>=3,J(r));
-  T('WKLINE: the week line is one button under the strip that opens the Weekly Review, and the how-the-week-works note is a closed fold with its counts in the summary',!!r&&/verdict/.test(r.line||'')&&/aim/.test(r.lineTxt||'')&&typeof wl==='number'&&wl<844&&r.how&&!r.howOpen&&/\d lifts? · \d runs?/.test(r.howSum||'')&&r.howTxt>200,J([r&&r.line,r&&r.lineTxt,wl,r&&r.howSum]));}
+  T('WKLINE: the week line is one button under the strip that opens the Weekly Review, and the how-the-week-works note is a closed fold with its counts in the summary',!!r&&/verdict/.test(r.line||'')&&/aim/.test(r.lineTxt||'')&&typeof wl==='number'&&wl<844&&r.how&&!r.howOpen&&/\d lifts? · \d runs?/.test(r.howSum||'')&&r.howTxt>200,J([r&&r.line,r&&r.lineTxt,wl,r&&r.howSum]));
+  {const q2=await ctxPage('2026-12-23',{cb2_sessions:[{id:'strip2',dateISO:'2026-12-19',day:'legsA',loc:'gym',entries:{ga1:[{r:'5',w:'60'}]}}],cb2_runs:[{date:'2026-12-21',type:'Easy',dist:5,time:1950}]});await wait(250);const r2=await E(q2,SREAD);await done(q2);
+   T('STRIP2: on Wed 23 Dec 2026, with Legs A logged on Sat 19 Dec and one run logged on Mon 21 Dec (a Push A day), the ticks are Saturday and Sunday, the run day that has passed, and they equal the separately written rule on every tile (K83)',!!r2&&!r2.err&&J(r2.done)===J(['2026-12-19','2026-12-20'])&&J(r2.done)===J(r2.expDone),J(r2&&{done:r2.done,exp:r2.expDone,err:r2.err}));}}
  {const q=await home('2026-12-07');const r=await E(q,()=>({pre:[...document.querySelectorAll('.weekstrip .wd.pre')].map(x=>x.tagName),line:(document.getElementById('weekLine')||{}).className,iso:[...document.querySelectorAll('.weekstrip div[data-iso]')].length}));await done(q);
   T('WKLINE: on Mon 7 Dec (empty) the week line is grey (info) and no day before Day 1 is a button',!!r&&/info/.test(r.line||''),J(r));}
  {const q=await home('2026-12-04');const r=await E(q,()=>({pre:[...document.querySelectorAll('.weekstrip .wd.pre')].map(x=>x.tagName+':'+x.textContent.replace(/\s+/g,' ').trim()),hint:!!document.getElementById('stripHint')}));await done(q);
@@ -5500,16 +5506,71 @@ const FXRO="window.addEventListener('error',function(e){if(/ResizeObserver loop/
     o.dels=[...document.querySelectorAll('#runList [data-delr]')].map(b=>b.getAttribute('aria-label')).sort();return o;},null,seed);
   T('K77-8 with one Strava run, one hand-logged run and one hand-logged walk in the log, the Strava card reads "1 Strava run in your run log, next to 1 logged by hand and 1 walk." and, in Track → Runs, the walk row’s delete button is named "Delete walk, 21 Dec" while the runs keep "Delete run"',
     !r.err&&r.live==='1 Strava run in your run log, next to 1 logged by hand and 1 walk.'&&Array.isArray(r.dels)&&r.dels.includes('Delete walk, 21 Dec')&&r.dels.includes('Delete run, 22 Dec')&&!r.dels.includes('Delete run, 21 Dec')&&r.dels.filter(x=>/^Delete walk/.test(x||'')).length===1,JK(r));}
+ // ---- 10. A run done on another day (K83, second independent review, 22 Dec 2026): it covers a run day that has passed without its own run,
+ //          the earliest first; it never ticks today's tile or a later one, and never the race. A walk covers nothing. ----
+ {const R=(d,ty)=>({date:d,type:ty||'Easy',dist:5,time:1950});
+  const rd=(iso,seed)=>fk(iso,()=>{const g=gmQuests().runs;return {t:[...document.querySelectorAll('.weekstrip [data-iso]')].filter(x=>x.classList.contains('done')).map(x=>x.dataset.iso.slice(8)).join(),n:sessionsThisWeek().runs,q:g?g.done+'/'+g.planned:'none'};},null,seed);
+  const sat={cb2_runs:[R('2026-12-19')]};
+  const a=await rd('2026-12-19',sat),b1=await rd('2026-12-20',sat),c=await rd('2026-12-21',sat);
+  T('K77-10a a 5 km run logged on Sat 19 Dec 2026, a Legs A day, ticks no tile on Saturday and none on Sunday, the long-run day itself (a run still to come is never called done); from Monday 21 Dec it covers Sunday’s run tile; the week counts 1 run of 2 on all three days',
+    !a.err&&!b1.err&&!c.err&&a.t===''&&b1.t===''&&c.t==='20'&&[a,b1,c].every(x=>x.n===1&&x.q==='1/2'),JK({a,b:b1,c}));
+  const lifts=[SK('legsA','2026-12-19','ga1'),SK('pushA','2026-12-21','pa1'),SK('pullA','2026-12-23','la1'),SK('legsB','2026-12-24','gb1'),SK('upperB','2026-12-25','ub1')];
+  const d=await rd('2026-12-25',{cb2_sessions:lifts,cb2_runs:[R('2026-12-19'),R('2026-12-23')]});
+  T('K77-10b on Fri 25 Dec 2026, with the five lifts on their own days and runs logged on Sat 19 and Wed 23 Dec (neither a run day), every tile of the week is ticked and the week counts 2 runs of 2: the strip and the count agree',
+    !d.err&&d.t==='19,20,21,22,23,24,25'&&d.n===2&&d.q==='2/2',JK(d));
+  const two={cb2_runs:[R('2026-12-20','Long'),R('2026-12-20')]};
+  const e2=await rd('2026-12-23',two);
+  T('K77-10c two runs logged on Sunday 20 Dec are one run day, the way the week’s Runs count counts them: read on Wed 23 Dec, Sunday is ticked, Tuesday (missed) is not, and the count reads 1 of 2',
+    !e2.err&&e2.t==='20'&&e2.n===2&&e2.q==='1/2',JK({e2}));
+  const w=await rd('2026-12-23',{cb2_runs:[{date:'2026-12-19',type:'Walk',dist:3,time:2400},{date:'2026-12-21',type:'Walk',dist:3,time:2400}]});
+  T('K77-10d walks logged on Sat 19 and Mon 21 Dec cover no run day: on Wed 23 Dec no tile is ticked and the week counts no run',!w.err&&w.t===''&&w.n===0,JK(w));
+  const own=await rd('2026-12-23',{cb2_runs:[R('2026-12-20','Long')]});
+  T('K77-10f one long run logged on its own day, Sun 20 Dec, read on Wed 23 Dec: Sunday is ticked and Tuesday, the run day he missed, is not; a run on its own day covers no other day, and the week counts 1 run of 2',!own.err&&own.t==='20'&&own.n===1&&own.q==='1/2',JK(own));
+  const g1=await rd('2027-06-17',{cb2_runs:[R('2027-06-13'),R('2027-06-16')]}),g2=await rd('2027-06-17',{cb2_runs:[R('2027-06-13'),{date:'2027-06-16',type:'Walk',dist:3,time:2400}]});
+  T('K77-10g plan week 28 (from Sat 12 Jun 2027), where Wednesday holds the optional easy run: with Sunday’s run done and a run on Wed 16 Jun, read on Thu 17 Jun, Tuesday’s missed run tile is covered; with a walk on that Wednesday it is not (the Runs count ended with the 10-week plan, so there is none to agree with)',
+    !g1.err&&!g2.err&&g1.t==='13,15'&&g1.n===2&&g1.q==='none'&&g2.t==='13'&&g2.n===1,JK({g1,g2}));
+  const rw=await fk('2027-02-12',()=>({t:[...document.querySelectorAll('.weekstrip [data-iso]')].filter(x=>x.classList.contains('done')).map(x=>x.dataset.iso.slice(8)).join(),plan:['2027-02-07','2027-02-09','2027-02-10','2027-02-11','2027-02-12'].map(x=>{const p=dayPlan(x);return p.kind+(p.run?'+'+p.run.t:'');}).join()}),null,{cb2_runs:[R('2027-02-10'),R('2027-02-11')]});
+  T('K77-10e race week, read on Fri 12 Feb 2027: a run on Wed 10 Feb (the walk day) covers Sunday 7 Feb, the earliest run day missed; Thursday’s run is that day’s own planned easy run beside Upper B and covers nothing, so Tuesday 9 Feb stays open; the Race tile is not ticked by either',
+    !rw.err&&rw.plan==='run+long,run+quality,lift+walk,lift+easy,race+race'&&rw.t==='07',JK(rw));
+  const sp2=await rd('2026-12-23',{cb2_runs:[R('2026-12-19'),R('2026-12-19','Long')]});
+  T('K77-10h two runs logged on Sat 19 Dec, a Legs A day, are one spare run day: read on Wed 23 Dec they cover Sunday, the earliest run day missed, and not Tuesday as well, and the count reads 1 of 2',!sp2.err&&sp2.t==='20'&&sp2.n===2&&sp2.q==='1/2',JK(sp2));
+  const slp=[1,2,3,4].map(i=>({date:'2027-06-1'+(6-i),h:5.5}));
+  const fl=await fk('2027-06-16',()=>{const p=dayPlan('2027-06-16');return {t:[...document.querySelectorAll('.weekstrip [data-iso]')].filter(x=>x.classList.contains('done')).map(x=>x.dataset.iso.slice(8)).join(),rule:weeklyReview().rule,run:p.run?p.run.t+'/'+(p.run.flag||''):'',own:(runWeek(planWeek()).runs.find(x=>x.d==='Wed')||{}).t};},null,{cb2_sessions:[SK('pushA','2027-06-14','pa1')],cb2_sleep:slp,cb2_runs:[R('2027-06-13'),R('2027-06-16')]});
+  T('K77-10i the spare run day is read from the plan’s own row: on Wed 16 Jun 2027, with the review flagging sleep so that the day’s optional run is reworded as an easy run, a run logged that Wednesday still covers Tuesday’s missed run (Sunday’s own run and Monday’s Push A are ticked too)',!fl.err&&fl.rule==='sleep'&&fl.run==='easy/sleep'&&fl.own==='opt'&&fl.t==='13,14,15',JK(fl));
+  const rc=await fk('2027-02-13',()=>({k:Object.keys(weekRunDone('2027-02-06')).sort().join(),race:dayDone('2027-02-12'),kind:dayPlan('2027-02-12').kind}),null,{cb2_runs:[R('2027-02-06'),R('2027-02-08'),R('2027-02-10')]});
+  T('K77-10j the race is never covered by a run done on another day: read on Sat 13 Feb 2027, the day after the race, with runs logged on three days of race week that hold no run of their own (Sat 6, Mon 8 and Wed 10 Feb), the two run days are covered and the race day is not',!rc.err&&rc.kind==='race'&&rc.k==='2027-02-07,2027-02-09'&&rc.race===false,JK(rc));}
+
+ // ---- 11. The Fallback week: Extras alone ticks nothing, and the Race tile needs a run on race day ----
+ {const fb=(iso,seed)=>fk(iso,async()=>{const W=ms=>new Promise(r=>setTimeout(r,ms)),o={};
+    const sw=async ph=>{switchView('lift');await W(300);let b=document.querySelector('#liftPhaseSeg button[data-ph="'+ph+'"]');if(!b){const h=document.getElementById('liftSetH');if(h)h.click();await W(150);b=document.querySelector('#liftPhaseSeg button[data-ph="'+ph+'"]');}if(!b)return false;b.click();await W(250);switchView('home');await W(300);return true;};
+    o.sw=await sw('build');o.ph=DB.profile.phase;o.kind=dayPlan(todayISO()).kind;
+    o.t=[...document.querySelectorAll('.weekstrip [data-iso]')].filter(x=>x.classList.contains('done')).map(x=>x.dataset.iso.slice(8)).join();o.c=((document.querySelector('.compcard.lift .cc-v')||{}).textContent||'').trim();return o;},null,seed);
+  const x=await fb('2026-12-23',{cb2_sessions:[SK('extras','2026-12-21','x1'),SK('pushA','2026-12-22','pa1')]});
+  T('K77-11a in the Fallback week, with an Extras session on Mon 21 Dec and Push A on Tue 22 Dec 2026, the strip ticks Tuesday only and the counter reads 1/4: Extras alone ticks no day',
+    !x.err&&x.sw===true&&x.ph==='build'&&x.t==='22'&&x.c==='1/4',JK(x));
+  const r1=await fb('2027-02-12',{cb2_sessions:[SK('upperA','2027-02-12','ua1')]}),r2=await fb('2027-02-12',{cb2_sessions:[SK('upperA','2027-02-12','ua1')],cb2_runs:[{date:'2027-02-12',type:'Race',dist:10,time:3300}]});
+  T('K77-11b in the Fallback week on race day, Fri 12 Feb 2027, a lift session logged that day does not tick the Race tile; the race logged does',
+    !r1.err&&!r2.err&&r1.sw===true&&r1.ph==='build'&&r1.kind==='race'&&r1.t===''&&r2.t==='12',JK({r1,r2}));}
  // K77-9 the project's records and the shipped file (every session leaves the memory files more accurate than it found them)
  {const rd=f=>{try{return fs.readFileSync(path.resolve('..',f),'utf8');}catch(e){return '';}};
   const imp=rd('IMPROVEMENTS.md'),cl=rd('CLAUDE.md'),lr=rd('LEARNINGS.md'),ch=rd('CHANGELOG.md'),led=rd('LEDGER.md'),dist=rd('dist/ComebackBlueprint.html'),art=rd('dist/artifact.html'),pk=rd('package.json');
-  const A=['function weekLiftDone(','function handRunsTxt(','walks_this_week','walks_logged','if(gmFallback())return ran||lifted();'];
+  const A=['function weekLiftDone(','function handRunsTxt(','walks_this_week','walks_logged','function dayDone('];
   const pv=(pk.match(/"version": "(\d{4}\.\d\d\.\d\d)"/)||[])[1]||'';
   const o={led:/\n45\. /.test(led)&&/Adopt it/.test(led.slice(Math.max(0,led.search(/\n45\. /)))),imp:/\*\*K77 [^\n]*Shipped in v19\.1/.test(imp)&&['K83','K84','K85'].every(k=>imp.indexOf('**'+k+' ')>=0),
    cl:/weekLiftDone\(/.test(cl)&&/handRunsTxt\(/.test(cl)&&/gmTap\(/.test(cl)&&/\n85\. /.test(cl),ch:/^## 21 Dec 2026 - v19\.1/m.test(ch),lr:/^## 21 Dec 2026 - v19\.1/m.test(lr),
    miss:A.filter(a=>dist.indexOf(a)<0||art.indexOf(a)<0),ph:dist.indexOf('/*__APP__*/')<0&&dist.length>1e6,pv};
   T('K77-9 memory files and the shipped file: LEDGER item 45 records "Adopt it" and what waits for him; IMPROVEMENTS.md marks K77 shipped in v19.1 and carries K83 to K85; CLAUDE.md names weekLiftDone(), handRunsTxt(), gmTap() and gotcha 85; the CHANGELOG and LEARNINGS.md have the v19.1 section; both built files carry '+A.length+' anchors of the change and no placeholder; package.json is dated 2026.12.21 or later',
    o.led&&o.imp&&o.cl&&o.ch&&o.lr&&o.miss.length===0&&o.ph&&o.pv>='2026.12.21',JK(o));}
+ // K77-12 the records of v19.2 (the second review's fixes)
+ {const rd=f=>{try{return fs.readFileSync(path.resolve('..',f),'utf8');}catch(e){return '';}};
+  const imp=rd('IMPROVEMENTS.md'),cl=rd('CLAUDE.md'),lr=rd('LEARNINGS.md'),ch=rd('CHANGELOG.md'),dist=rd('dist/ComebackBlueprint.html'),art=rd('dist/artifact.html'),pk=rd('package.json'),ho=rd('HANDOVER.md');
+  const A=['function weekRunDone(','function dayDone(','function aiRunType(','function aiSafe('];
+  const H9=['Owner','Where the work is','Proven','Not proven','In flight','Waiting on the owner of the repository','Next step','Needs','Runs and schedules'];
+  const pv=(pk.match(/"version": "(\d{4}\.\d\d\.\d\d)"/)||[])[1]||'';
+  const o={imp:/\*\*K83 [^\n]*Shipped in v19\.2/.test(imp)&&['K87','K88','K89','K90'].every(k=>imp.indexOf('**'+k+' ')>=0),cl:/weekRunDone\(/.test(cl)&&/aiSafe\(/.test(cl)&&/\n87\. /.test(cl)&&/\n90\. /.test(cl),ch:/^## 22 Dec 2026 - v19\.2/m.test(ch),lr:/^## 22 Dec 2026 - v19\.2/m.test(lr),
+   miss:A.filter(a=>dist.indexOf(a)<0||art.indexOf(a)<0),ho:H9.filter((h,i)=>!new RegExp('^## (?:'+(i+1)+'\\. )?'+h+'\\s*$','m').test(ho)),at:/@@/.test(ch+ho+imp+lr+cl),pv};
+  T('K77-12 the records of v19.2: IMPROVEMENTS.md marks K83 shipped in v19.2 and holds K87 to K90, what its review left open; CLAUDE.md names weekRunDone(), aiSafe() and gotchas 87 and 90; the CHANGELOG and LEARNINGS.md have the v19.2 section; both built files carry '+A.length+' anchors of the change; HANDOVER.md has the nine headings of the adopted hand-over format; no file carries an unfilled @@ token; package.json is dated 2026.12.22 or later',
+   o.imp&&o.cl&&o.ch&&o.lr&&o.miss.length===0&&o.ho.length===0&&!o.at&&o.pv>='2026.12.22',JK(o));}
 }
 
 await b.close();

@@ -4086,15 +4086,28 @@ function howUseHTML(){return '<ol class="how-steps">'+HOW_STEPS.map(f=>"<li>"+f(
 function firstOpenHTML(){return '<div class="card" id="firstOpen"><div role="heading" aria-level="3" class="card-t">How this app works</div>'+howUseHTML()+'<p class="calc-note" id="glossHint">Dotted words explain themselves: tap one.</p></div>';}
 /* The strip's tick (K77, 21 Dec 2026): a day is ticked when what the plan put on it is in the log. A lift day: its own lift, wherever in that plan week it
    was done, which is the rule the lift counter keeps in sessionsThisWeek() (a moved session fills its planned day; Extras, an extra session and a lift done
-   twice fill none). A run day or race day: a run logged that day, and a walk row is not a run (K74). A day with neither: anything logged that day.
+   twice fill none). A run day: a run logged that day, and a walk row is not a run (K74). A run day that has passed without its own run is covered by a
+   spare run day of the same plan week, the earliest such day first (K83, 22 Dec 2026): a spare run day is a day with a run on it whose plan holds
+   no required run of its own (a lift day, the walk day, the optional-run day; the plan's own row from runWeek() decides, never the day's
+   run as runForDate() may have reworded it). Days
+   are counted, not rows, the way the week's "Runs" count counts them: two runs on one day are one. A spare never ticks today's tile or a later
+   one, so it cannot call a run that is still to come done, and it never ticks the race. Race day: a run logged on race day. A day with neither:
+   anything logged that day.
    The Fallback week (profile.phase "build") has four sessions on whatever days he trains and no planned day for any of them, so there a tile is ticked
-   by training on its own date: a lift session or a run, never a walk alone. */
+   by training on its own date: a main lift session or a run, never a walk or Extras alone. */
 function weekLiftDone(ws){const e=dateAdd(ws,7),main=uniqDay((DB.sessions||[]).filter(x=>x&&x.dateISO>=ws&&x.dateISO<e&&x.day!=="extras"&&Object.values(x.entries||{}).some(a=>(a||[]).some(okSet)))),left=[],out={};
   for(let i=0;i<7;i++){const d=dateAdd(ws,i),p=dayPlan(d);if(p.kind==="lift"&&p.key)left.push({d,k:p.key});}
   main.forEach(x=>{const j=left.findIndex(p=>p.k===x.day);if(j>=0){out[left[j].d]=true;left.splice(j,1);}});return out;}
-function dayDone(iso){const p=dayPlan(iso),rows=(DB.runs||[]).filter(r=>r&&r.date===iso),ran=rows.some(r=>!isWalkRow(r)),lifted=()=>(DB.sessions||[]).some(x=>x&&x.dateISO===iso&&Object.values(x.entries||{}).some(a=>(a||[]).some(okSet)));
-  if(gmFallback())return ran||lifted();
-  if(p.kind==="lift")return !!weekLiftDone(weekStartISO(planWeekOf(iso)))[iso];if(p.kind==="run"||p.kind==="race")return ran;
+function weekRunDone(ws){const t=todayISO(),wk=planWeekOf(ws),rw=runWeek(wk).runs||[],ran={},open=[],out={};let spare=0;
+  (DB.runs||[]).forEach(r=>{if(r&&!isWalkRow(r))ran[r.date]=true;});
+  for(let i=0;i<7;i++){const d=dateAdd(ws,i),k=dayPlan(d).kind,pr=rw.find(x=>dateForWeekDay(wk,x.d)===d),pt=pr?pr.t:"";
+    if(k==="run"||k==="race"){if(ran[d])out[d]=true;else if(k==="run"&&d<t)open.push(d);}
+    else if(ran[d]&&(!pt||pt==="walk"||pt==="opt"))spare++;}
+  open.forEach(d=>{if(spare>0){out[d]=true;spare--;}});return out;}
+function dayDone(iso){const p=dayPlan(iso),rows=(DB.runs||[]).filter(r=>r&&r.date===iso),ran=rows.some(r=>!isWalkRow(r)),lifted=main=>(DB.sessions||[]).some(x=>x&&x.dateISO===iso&&(!main||x.day!=="extras")&&Object.values(x.entries||{}).some(a=>(a||[]).some(okSet)));
+  if(p.kind==="race")return ran;
+  if(gmFallback())return ran||lifted(true);
+  const ws=weekStartISO(planWeekOf(iso));if(p.kind==="lift")return !!weekLiftDone(ws)[iso];if(p.kind==="run")return !!weekRunDone(ws)[iso];
   return rows.length>0||lifted();}
 function stripHintHTML(){return (!planStarted()||freshDevice()||planWeek()===1)?'<p class="calc-note" id="stripHint" style="margin:-2px 0 8px">Tap a day to open its session.</p>':"";}
 function weekLineHTML(){if(!planStarted())return "";const r=weeklyReview(),v=String(r.verdict||"").replace(/<[^>]+>/g,""),one=((v.match(/^.*?[.!?](\s|$)/)||[v])[0]).trim();
@@ -6241,7 +6254,7 @@ async function aiAsk(o){
     if(o.json&&!viaText){try{r=await _ai.s.json(input,opt);}catch(e){if(!(e&&e.code==="capability_removed")||ctl.signal.aborted)throw e;_ai.noJson=true;viaText=true;}}   // an older viewer has no json verb and nothing was sent: the text verb takes the same prompt
     if(viaText){const t=await _ai.s(input,opt),p=t&&!t.truncated?aiParseJSON(t.text):null;if(!p)throw {code:"invalid_json"};r=p.v;}
     else if(!o.json)r=await _ai.s(input,opt);
-    out=o.json?{ok:true,data:r,text:run.text,truncated:false}:{ok:true,text:String((r&&r.text)||run.text||""),truncated:!!(r&&r.truncated)};
+    out=o.json?{ok:true,data:aiSafe(r),text:run.text,truncated:false}:{ok:true,text:String((r&&r.text)||run.text||""),truncated:!!(r&&r.truncated)};
     if(!o.json&&!out.text.trim())out=aiErr({code:"empty_completion"});
   }catch(e){
     out=aiErr(e);
@@ -6253,6 +6266,11 @@ async function aiAsk(o){
   if(out.cls==="hide")try{toast(AI_MSG.off,false,true);}catch(e){}
   return out;}
 function aiJSON(o){return aiAsk(Object.assign({},o,{json:true}));}
+// A JSON reply as plain data: text, numbers, true/false, null, lists and objects, copied 12 levels deep at most (a list or an object below that is null).
+// A number is passed on as it is, so one that is not finite is still refused by name in the reader. An own "toString", "valueOf" or "__proto__" is left out,
+// so String(value) on any part of a reply gives text and cannot throw inside a reader (the log, a meal, the race fit).
+function aiSafe(v,n){n=n||0;const t=typeof v;if(v===null||t==="string"||t==="boolean"||t==="number")return v;if(t!=="object"||n>=12)return null;
+  if(Array.isArray(v))return v.map(x=>aiSafe(x,n+1));const o={};Object.keys(v).forEach(k=>{if(k!=="toString"&&k!=="valueOf"&&k!=="__proto__")o[k]=aiSafe(v[k],n+1);});return o;}
 // Reads a JSON reply the way the json verb does: the whole reply, else the body of one code fence, else from the first { or [ to the last } or ].
 function aiParseJSON(t){t=String(t==null?"":t).trim();const P=x=>{try{return {v:JSON.parse(x)};}catch(e){return null;}};let r=P(t);if(r)return r;
   const f=t.match(/\x60\x60\x60(?:json)?\s*([\s\S]*?)\x60\x60\x60/i);if(f){r=P(f[1].trim());if(r)return r;}
@@ -6552,7 +6570,7 @@ function aiLogPrompt(note,img){const t=todayISO(),src=img?"picture":"note";
    "date: only when a calendar date is written. Today is "+t+" ("+DOW[new Date(t+"T12:00:00").getDay()]+"). Leave date out for words like today, this morning or last night.",
    "sleep: decimal hours go in sleep_h; hours and minutes go in sleep_hm as written (7 h 32 min is \"7:32\"). Give one of them, not both.",
    "sets: one object per set, so \"100 for 5, 5, 4\" is three objects. ex must be an id from EXERCISES; if the lift is not on that list, leave the set out. kg is 0 for bodyweight. rpe only when it is stated. A lift can be listed under more than one day (the day is in square brackets): use the id under the day he names, and if he names no day, the first one listed.",
-   "run: only a run or a walk he did, with the total time exactly as written.",
+   "run: only a run or a walk he did, with the total time exactly as written. A walk or a hike is type Walk, whatever its pace.",
    "Example: {\"weight_kg\":88.4,\"sleep_h\":6.5,\"sets\":[{\"ex\":\"ga1\",\"kg\":100,\"reps\":5,\"rpe\":8},{\"ex\":\"ga1\",\"kg\":100,\"reps\":5}]}",
    "EXERCISES (id: name), today’s session first:\n"+aiLogExList().join("\n"),
    img?"The picture is a screenshot from a watch or fitness app (Garmin Connect, Strava, Apple Health) or a photo of a notebook or whiteboard. Read the numbers exactly as shown."+(note?" He adds: "+note:""):"NOTE:\n"+note].join("\n\n");}
@@ -6576,7 +6594,7 @@ function aiLogItems(d){const out=[],t=todayISO();if(!d||typeof d!=="object"||Arr
     if(!aiIn(reps,AI_R.reps)||!Number.isInteger(reps))return add("set",nm,txt,false,"reps must be a whole number from 1 to 100");
     if(hasR&&!aiIn(rpe,AI_R.rpe))return add("set",nm,txt,false,"RPE must be between 0 and 10");
     add("set",nm,txt,true,"",{ex:id,kg,reps,rpe:hasR?rpe:null});});
-  if(d.run&&typeof d.run==="object"&&!Array.isArray(d.run)){const km=aiNum(d.run.km),r=isFinite(km)?Math.round(km*100)/100:NaN,sec=runTimeIn(d.run.time),ty=RUN_TYPES.find(x=>x.toLowerCase()===String(d.run.type==null?"":d.run.type).trim().toLowerCase())||"Easy",
+  if(d.run&&typeof d.run==="object"&&!Array.isArray(d.run)){const km=aiNum(d.run.km),r=isFinite(km)?Math.round(km*100)/100:NaN,sec=runTimeIn(d.run.time),ty=aiRunType(d.run.type),
       txt=(isFinite(r)?r+" km":"?")+(sec>0?" in "+fmtClock(sec):"")+" · "+ty;
     if(!aiIn(r,AI_R.km))add("run","Run",txt,false,"distance must be between 0.2 and 60 km");
     else if(!(sec>0))add("run","Run",txt,false,"the time needs minutes and seconds");
@@ -6586,7 +6604,20 @@ function aiLogItems(d){const out=[],t=todayISO();if(!d||typeof d!=="object"||Arr
   return {items:out,date,dnote};}
 // A run Strava already brought in for that day (within 0.2 km) is not logged twice.
 function aiSetName(id){return (LOC==="home"&&HOME_SUB[id])?HOME_SUB[id].n:EXMAP[id].name;}   // the lift as the Lift tab names it for the place he trains in
-function aiLogDup(x,date){return !!(x&&x.k==="run"&&x.ok&&(DB.runs||[]).some(r=>r&&r.src==="strava"&&r.date===date&&Math.abs((+r.dist||0)-x.v.km)<=0.2));}
+// The run's type as the app files it. One of RUN_TYPES, whatever its case, is that type. Otherwise the words of the name decide (runs of letters, in lower
+// case; a list holding text is read as its text). A word for a run or a jog makes it an easy run ("Walk/run", "Jogged then walk"). With none, a word for a
+// walk, a hike, a trek, a ruck or a stroll anywhere in the name makes it a Walk ("Easy walk — 30-45 min", "Outdoor Walk", "Walked"). So does a word that
+// ends in walk, walks, walked or walking ("Hillwalking", "OUTDOORWALK"), and a walk word that starts at a capital after a small letter in a joined name
+// ("TypeHiking"). A run word is read only as a whole word ("ParkRun walk" is a walk). There is no other case: a walk filed as a run would tick a run day,
+// so a name with one of these walk words and no run word is always a Walk, also where it describes a run ("Easy (walk breaks)"). Anything else, and
+// anything that is not text, is Easy.
+function aiRunType(v){if(Array.isArray(v))v=v.filter(x=>typeof x==="string").join(" ");if(typeof v!=="string")return "Easy";
+  const s=v.trim().toLowerCase(),hit=RUN_TYPES.find(x=>x.toLowerCase()===s);if(hit)return hit;
+  const runW=/^(run|runs|running|ran|jog|jogs|jogged|jogging)$/,walkW=/^([a-z]*(walk|walks|walked|walking)|hike|hikes|hiked|hiking|trek|treks|trekked|trekking|ruck|rucks|rucked|rucking|stroll|strolls|strolled|strolling)$/;
+  const w=s.match(/[a-z]+/g)||[],c=v.replace(/([a-z])([A-Z])/g,"$1 $2").toLowerCase().match(/[a-z]+/g)||[];
+  return !w.some(x=>runW.test(x))&&(w.some(x=>walkW.test(x))||c.some(x=>walkW.test(x)))?"Walk":"Easy";}
+// A Walk is the same session as a Strava run only when its time matches too (within a tenth): a walk of the same distance on a run day is its own row.
+function aiLogDup(x,date){return !!(x&&x.k==="run"&&x.ok&&(DB.runs||[]).some(r=>r&&r.src==="strava"&&r.date===date&&Math.abs((+r.dist||0)-x.v.km)<=0.2&&(x.v.type!=="Walk"||Math.abs((+r.time||0)-x.v.sec)<=0.1*(+r.time||0))));}
 // Why an item will not be saved under this date ("" = it will). A set goes under today's session only: that is the one day the Lift grid can still change or remove it.
 function aiLogWhy(x,date){if(!x.ok)return "Not saved: "+x.why;if(aiLogDup(x,date))return "Already there from Strava";if(x.k==="set"&&date&&date!==liftISO()&&date!==todayISO())return "Not saved: sets go under today only, where the Lift tab can still change them";return "";}
 function aiLogCount(date){return date?_ai.log.items.filter(x=>x.on&&!aiLogWhy(x,date)).length:0;}
