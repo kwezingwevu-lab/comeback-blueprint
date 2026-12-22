@@ -863,7 +863,7 @@ function etaCardHTML(){
   <div class="calc-note" style="margin-top:10px"><b>How the model works:</b> lean gain runs at ${rateTxt} kg/month while you are more than 4 kg from the ceiling, then tapers as the gap closes — the last kilo takes longer than the first three. ${over||reached?"":bracket+"; this is the point estimate for the settings you have chosen. "+cmp+" "}FFMI 25 means ${c.ceilLean.toFixed(1)} kg of lean mass: at 24% body fat that is <b>${(c.ceilLean/0.76).toFixed(1)} kg</b> on the scale, at 18% it is ${(c.ceilLean/0.82).toFixed(1)} — same muscle, your choice of coat. The logged-rate line assumes ~65% of measured gain is lean while the waist brake holds, capped at the same monthly rates as the model; once your weigh-ins exist it drives the waypoints above.</div>
   <div class="verdict ${over?"warn":act||reached?"ok":"warn"}" style="margin-top:10px">${over?"<b>Body fat first.</b> On the current body-fat number there is nothing honest to project. "+(bk.est?"Use the measured number above and the dates come back.":"Log waist and neck in Track (or a scan in Numbers) and the dates come back."):reached?"<b>At the ceiling.</b> On the current body-fat number you are within 0.3 kg of FFMI 25. One scan confirms it; from here the work is keeping it.":act?"<b>Live.</b> Your logged rate projects the ceiling for "+monthLabel(act.months)+", and the waypoints above follow it. Keep the weigh-ins coming and it sharpens every week.":"<b>Still a model.</b> Three weigh-ins a week turn this into <i>your</i> date, not a textbook’s."}</div></div>`;
 }
-function rmNowHTML(now,started){const ph=rmPhaseNow(),b=currentBlock(started?undefined:DAY1_ISO);return `<div class="card" id="rmNow"><div role="heading" aria-level="3" class="card-t">${!started?"Starts "+fmtLong(FIRST_ISO):ph.done?"Plan complete":"You are here: week "+now+" of "+ROADMAP_WEEKS}</div><div class="card-st">${started?(ph.done?"":"Phase: <b>"+esc(ph.phase)+"</b> · "):"Phase 1: <b>"+esc(rmPhaseAt(1).phase)+"</b> · "}Training focus: ${esc(b.name)} (${b.days?"day":"week"} ${b.i} of ${b.n})</div></div>`;}
+function rmNowHTML(now,started){const ph=rmPhaseNow(),b=currentBlock(started?undefined:DAY1_ISO);return `<div class="card" id="rmNow"><div role="heading" aria-level="3" class="card-t">${!started?"Starts "+fmtLong(FIRST_ISO):ph.done?"Plan complete":"You are here: week "+now+" of "+ROADMAP_WEEKS}</div><div class="card-st">${started?(ph.done?"":"Phase: <b>"+esc(ph.phase)+"</b> · "):"Phase 1: <b>"+esc(rmPhaseAt(1).phase)+"</b> · "}Training focus: ${esc(b.name)} (${b.days?"day":"week"} ${b.i} of ${b.n})</div><button type="button" class="btn-text" id="rmHow" onclick="foldGo('gLong','guide')">How the arc works ›</button></div>`;}
 function renderRoadmap(){
   const el=document.getElementById("view-roadmap");
   const weeks=buildRoadmap(),phases=roadmapPhases(weeks),now=roadmapWeekNow(),started=planStarted();
@@ -1116,7 +1116,7 @@ function renderLiftsPane(){const el=document.getElementById("tp-lifts");if(!el)r
   const rows=keys.map(k=>{const ds=Object.keys(h[k]).sort(),vals=ds.map(d=>h[k][d]),best=Math.max(...vals),first=vals[0],last=vals[vals.length-1],pb=ds.length>1&&last>=best&&last>first;return `<tr style="border-bottom:1px solid var(--line)"><td style="padding:7px 4px;text-align:left">${esc(exLabel(k))}</td><td style="padding:7px 4px;font-family:var(--f-mono)">${Math.round(best)}</td><td style="padding:7px 4px;font-family:var(--f-mono);color:${last-first>0?"var(--go)":"var(--text-3)"}">${ds.length>1?(last-first>=0?"+":"")+Math.round(last-first):"—"}</td><td style="padding:7px 4px;color:var(--gold);font-weight:700">${pb?"PB":""}</td></tr>`;}).join("");
   el.innerHTML=`<div class="chart-card"><div class="chart-head"><h3>Estimated 1RM — from your Lift log</h3></div><select id="lhSel" class="sel" aria-label="Exercise" style="width:100%;margin:4px 0 8px">${keys.map(k=>`<option value="${esc(k)}"${k===curLiftKey?" selected":""}>${esc(exLabel(k))}</option>`).join("")}</select>${pts.length>1?lineChart([{name:exLabel(curLiftKey),points:pts,color:"var(--gold)"}],{dec:0,unit:"kg",label:"Estimated one-rep max for "+exLabel(curLiftKey)}):emptyMsg("One session logged for this exercise — the curve appears after the second.")}</div>
   <div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:12.5px;text-align:right"><thead><tr style="color:var(--text-3);font-size:11px"><th style="text-align:left;padding:4px">exercise</th><th style="padding:4px">best e1RM kg</th><th style="padding:4px">change</th><th style="padding:4px"></th></tr></thead><tbody>${rows}</tbody></table></div>
-  <div class="calc-note" style="margin-top:10px"><b>How it is computed:</b> each set’s estimated one-rep max is weight × (1 + reps ÷ 30), the Epley formula, and the best set of each day is plotted. It is most accurate between about 3 and 10 reps — read it as a trend line, not a max test. Home and gym sessions are kept apart because the loads are not comparable. Deload weeks are left out: they are planned at about 65%, so they would read as a loss every sixth week. PB means the latest session is the best on record.</div>${bwNote}`;
+  <div class="calc-note" style="margin-top:10px"><b>How it is computed:</b> each set’s ${term("e1rm","estimated one-rep max")} is weight × (1 + reps ÷ 30), the Epley formula, and the best set of each day is plotted. It is most accurate between about 3 and 10 reps — read it as a trend line, not a max test. Home and gym sessions are kept apart because the loads are not comparable. Deload weeks are left out: they are planned at about 65%, so they would read as a loss every sixth week. PB means the latest session is the best on record.</div>${bwNote}`;
   const sel=document.getElementById("lhSel");if(sel)sel.addEventListener("change",ev=>{curLiftKey=ev.target.value;renderLiftsPane();});}
 /* One counting rule for the bars and the game (17 Nov 2026): the logged sets (okSet) of main sessions, or of Extras when pump is set, from the date `from`
    up to but not including `to`, one row per session and exercise. Two logs on one date are counted both (review A-S3): the place switch keeps a Commercial
@@ -2054,7 +2054,7 @@ function raceCalendarHTML(){
       :`<div style="font-size:12px;color:var(--text-2);margin-top:4px">${cur&&RACES_12M.some(r=>r.ym===ym&&r.st!=="weekly"&&inside(r)&&evPast(r))?"Nothing left this month within "+radiusKm+" km \u2014 this month’s events have already run.":"No published event within "+radiusKm+" km yet \u2014 SA race calendars typically confirm 3\u20136 months out."}</div>`;
     return `<div style="padding:10px 0;border-bottom:1px solid var(--line)"><div style="display:flex;justify-content:space-between;align-items:center"><span style="font-weight:700;color:${cur?"var(--gold)":"var(--text)"}">${names[ym.slice(5)]} ${ym.slice(0,4)}${cur?" \u00b7 now":""}</span><span style="font-family:var(--f-mono);font-size:12px;color:var(--text-3)">${ev.length} event${ev.length===1?"":"s"}</span></div>${chips}</div>`;}).join("");
   const wk=RACES_12M.find(r=>r.st==="weekly");
-  return `<div class="card"><div role="heading" aria-level="3" class="card-t"><span class="ic">${ICON.cal}</span>12-Month Race & Fitness Calendar \u2014 within ${esc(radiusKm)} km of home</div>
+  return `<div class="card" id="raceCal"><div role="heading" aria-level="3" class="card-t"><span class="ic">${ICON.cal}</span>12-Month Race & Fitness Calendar \u2014 within ${esc(radiusKm)} km of home</div>
   <div id="raceLive" style="font-size:12px;color:var(--text-2);margin-top:6px">${raceLineText()}</div>
   <div class="seg" id="radiusSeg" role="group" aria-label="Search radius" style="margin-top:10px">${[15,30,45,60].map(k=>`<button data-r="${k}"${k===radiusKm?" class=on":""}>${k} km</button>`).join("")}</div>
   <div style="margin-top:10px;padding:10px 12px;border-radius:10px;background:rgba(255,197,61,.08);border:1px solid rgba(255,197,61,.35);font-size:13px;line-height:1.5"><b style="color:var(--gold)">Built for your goal, not for runners:</b> ${(()=>{const a=evAnchors();return a.length?a.map(r=>`${r.name} (${r.d}${evKm(r)!=null?", ~"+evKm(r)+" km":""})`).join(" · ")+". Those are the muscle-relevant anchors; everything else is optional cardio with a medal.":"No muscle-relevant event is published inside 60 km right now.";})()}</div>
@@ -2316,7 +2316,7 @@ function renderRun(){
   const el=document.getElementById("view-run"),wk=planWeek(),pc=paces();
   el.innerHTML=`<h2 class="view-title">${esc(tabLab("run"))}</h2>
     <p class="view-sub">${purposeTxt("run")}</p>
-    ${goalRaceHTML()}<div class="eyebrow cyan" style="margin-top:6px">The ${PLAN_WEEKS} Weeks</div><div id="runWeeks"></div>
+    ${jumpBarHTML([goalRaceHTML()?["Goal race","goalRace"]:null,[PLAN_WEEKS+" weeks","evWeeks"],["Calendar","raceCal"]])}${goalRaceHTML()}<div class="eyebrow cyan" id="evWeeks" style="margin-top:6px">The ${PLAN_WEEKS} Weeks</div><div id="runWeeks"></div>
     ${aiSlot("chips:events")}${aiSlot("fit")}${liveRunHTML()}${raceCalendarHTML()}
     ${aboutTabHTML("run",`The goal race, the ${PLAN_WEEKS}-week 10 km build that leads to it, and a 12-month calendar of events within ${esc(radiusKm)} km. Lift first, run second: ${wedOpt()?"three runs a week (the Wednesday one optional)":runsAWeekTxt()}, and the Tuesday run changes by the week, from the 1 km check and easy running to 5 km trials and hard sessions.`)}
     <div class="tool" id="toolParked" style="display:none"><div class="tool-h" onclick="this.parentElement.classList.toggle('open')"><span class="ic">${ICON.run}</span><h4 aria-level="3">🅿️ Parked — the Absa 10K plan (24 Sep)</h4><span class="chev"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div><div class="tool-b"><p class="view-sub" style="margin:4px 0 10px">Kept intact, unscheduled. Say the word and this whole plan wakes back up.</p>
@@ -2360,7 +2360,7 @@ function renderNumbers(){
       <button class="btn btn-gold" id="saveProfile">${ICON.check}Save &amp; Recompute</button>
     </div>
     `,freshDevice()||bfCheck().stale)}
-    ${foldHTML("gaugeFold","Natural ceiling gauge","how close you are to the drug-free limit",`    <div class="card"><div role="heading" aria-level="3" class="card-t"><span class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 12l5-3" stroke-linecap="round"/></svg></span>Natural Ceiling Gauge</div><div class="card-st">Where you are, your drug-free limit (shown at 18% — the defined edge of your 18–24% ideal band), and where your goal actually sits. Explore other levels below.</div>
+    ${foldHTML("gaugeFold","Natural ceiling gauge","how close you are to the drug-free limit",`    <div class="card"><div role="heading" aria-level="3" class="card-t"><span class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 12l5-3" stroke-linecap="round"/></svg></span>Natural Ceiling Gauge</div><div class="card-st">Where you are, your ${term("drugfree","drug-free limit")} (shown at 18% — the defined edge of your 18–24% ideal band), and where your goal actually sits. Explore other levels below.</div>
       <div id="gaugeWrap"></div><div class="gauge-legend"><div class="gl"><span class="dot" style="background:var(--go)"></span>Natural</div><div class="gl"><span class="dot" style="background:var(--violet)"></span>Assisted-only</div><div class="gl"><span class="dot" style="background:var(--text)"></span>You</div><div class="gl"><span class="dot" style="background:var(--gold)"></span>Goal</div></div><div id="verdict"></div>
       <div class="calc-note" style="margin-top:14px"><b>Highest natural weight — pick a body-fat level:</b></div>
       <div class="seg" id="ceilBfSeg" role="group" aria-label="Body fat for the ceiling" style="margin-top:8px">${[10,12,15,18,20,24].map(b=>`<button data-bf="${b}">${b}%</button>`).join("")}</div>
@@ -2944,8 +2944,10 @@ function renderMileage(){
     const lr={};RR.forEach(r=>{const k=isoWeek(r.date);if(!lr[k]||r.dist>lr[k].dist)lr[k]={dist:r.dist,date:r.date};});const lk=Object.keys(lr).sort();lrEl.innerHTML=lk.length>1?lineChart([{points:lk.map(k=>({x:lr[k].date,value:lr[k].dist})),color:"var(--cyan)"}],{dec:1}):emptyMsg("Log runs across 2+ weeks to chart your longest run.");
   }
   {const wn=document.getElementById("walkNote"),nw=(DB.runs||[]).filter(isWalkRow).length;if(wn){wn.hidden=!nw;wn.textContent=nw?nw+" logged walk"+(nw===1?" is":"s are")+" in the list below. A walk counts toward your steps, not toward the weekly running volume or the longest run.":"";}}
-  document.getElementById("runList").innerHTML=[...DB.runs].sort((a,b)=>b.date.localeCompare(a.date)).slice(0,30).map((r,i)=>`<div class="log-row"><span class="ld">${fmtShort(r.date)}</span><span class="lv cyan">${esc(r.dist)}<span style="font-size:11px;color:var(--text-3)">km</span></span><span class="lx">${fmtPace(r.time/r.dist)}/km · ${esc(r.type)} · ${fmtClock(r.time)}</span><button class="del" data-delr="${esc(r.date)}|${esc(r.dist)}|${esc(r.time)}" aria-label="Delete ${isWalkRow(r)?"walk":"run"}, ${fmtShort(r.date)}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4h8v2m-9 0l1 14h8l1-14" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>`).join("");
-  document.querySelectorAll("[data-delr]").forEach(b=>b.addEventListener("click",()=>{const[d,ds,t]=b.dataset.delr.split("|"),prev=DB.runs.slice(),wasWalk=prev.some(x=>x.date===d&&x.dist==ds&&x.time==t&&isWalkRow(x));DB.runs=DB.runs.filter(x=>!(x.date===d&&x.dist==ds&&x.time==t));DB.save();renderMileage();renderPace();undoToast((wasWalk?"Walk":"Run")+" deleted",()=>{DB.runs=prev;DB.save();renderMileage();renderPace();});}));
+  document.getElementById("runList").innerHTML=DB.runs.map((r,at)=>({r,at})).sort((a,b)=>b.r.date.localeCompare(a.r.date)).slice(0,30).map(({r,at})=>`<div class="log-row"><span class="ld">${fmtShort(r.date)}</span><span class="lv cyan">${esc(r.dist)}<span style="font-size:11px;color:var(--text-3)">km</span></span><span class="lx">${fmtPace(r.time/r.dist)}/km · ${esc(r.type)} · ${fmtClock(r.time)}</span><button class="del" data-delr="${esc(r.date)}|${esc(r.dist)}|${esc(r.time)}" data-at="${at}" aria-label="Delete ${isWalkRow(r)?"walk":"run"}, ${fmtShort(r.date)}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4h8v2m-9 0l1 14h8l1-14" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>`).join("");
+  /* one press deletes the one row it stands on (K90, 22 Dec 2026): the row object is taken when the list is drawn, so rows alike in date, distance and time, and a list that changed since, cannot send it to another row. Undo puts that row back and leaves everything logged since (a Strava run can come in while the toast is up). */
+  document.querySelectorAll("#runList [data-delr]").forEach(b=>{const row=DB.runs[+b.dataset.at];b.addEventListener("click",()=>{const at=DB.runs.indexOf(row);if(at<0){renderMileage();renderPace();return;}
+    DB.runs=DB.runs.filter((x,i)=>i!==at);DB.save();renderMileage();renderPace();undoToast((isWalkRow(row)?"Walk":"Run")+" deleted",()=>{const a=DB.runs.slice();a.splice(Math.min(at,a.length),0,row);DB.runs=a;DB.save();renderMileage();renderPace();});});});
 }
 function renderPace(){
   const el=document.getElementById("paceChart");
@@ -3714,7 +3716,7 @@ function aiContext(scope,x){
 
 /* ----- P5: page tools offered to Claude with the coach, only where limits() reports tools. Read-only getters; each result stays under 2 KB. ----- */
 function aiToolFit(v){let g=0;while(aiBytes(JSON.stringify(v))>AI_TOOL_MAX&&g++<200){const k=Object.keys(v).find(k=>Array.isArray(v[k])&&v[k].length>1);if(!k)break;v[k].pop();v.shortened=true;}return v;}
-function aiExFind(v){v=String(v==null?"":v).trim();if(!v)return null;if(EXMAP[v])return v;const lc=v.toLowerCase(),ids=Object.keys(EXMAP);
+function aiExFind(v){v=String(v==null?"":v).trim();if(!v)return null;if(Object.prototype.hasOwnProperty.call(EXMAP,v))return v;const lc=v.toLowerCase(),ids=Object.keys(EXMAP);
   return ids.find(id=>EXMAP[id].name.toLowerCase()===lc)||ids.find(id=>HOME_SUB[id]&&HOME_SUB[id].n.toLowerCase()===lc)||ids.find(id=>EXMAP[id].name.toLowerCase().includes(lc))||null;}
 function aiTools(){if(!aiCan("tools"))return [];
   const isoOK=v=>/^\d{4}-\d\d-\d\d$/.test(String(v))&&!isNaN(new Date(v+"T12:00:00").getTime())&&Math.abs(dayDiff(todayISO(),String(v)))<=800,num=(v,lo,hi,d)=>{const n=Math.round(+v);return isFinite(n)&&n>=lo&&n<=hi?n:d;};
@@ -3741,7 +3743,8 @@ function aiTools(){if(!aiCan("tools"))return [];
     inputSchema:{type:"object",properties:{days:{type:"integer",description:"1 to 365, default 84"}}},
     execute:function(inp){const n=num(inp&&inp.days,1,365,84);return aiToolFit({days:n,radius_km:radiusKm,events:aiCtxRaces(n).map(r=>{delete r.i;return r;})});}},
    {name:"get_review",description:"Read-only. Returns this week's Weekly Review from the app: the verdict, the rule that fired, sessions, weigh-ins, rate against target, waist change, PRs and stalls, sleep, stress, drinks and steps.",
-    execute:function(){return aiToolFit(aiRevInput().review);}}];}
+    execute:function(){return aiToolFit(aiRevInput().review);}}]
+   .map(t=>{const f=t.execute;t.execute=function(inp){return f(aiSafe(inp));};return t;});}   // a tool's input is Claude's text too: read as plain data, like every reply (K86, 22 Dec 2026)
 
 /* ----- Rendering: model text is escaped, then split into paragraphs and lines. Nothing from Claude is ever parsed as HTML. ----- */
 function aiTextHTML(t){return String(t==null?"":t).replace(/\r/g,"").split(/\n{2,}/).map(p=>p.trim()).filter(Boolean).map(p=>"<p>"+p.split("\n").map(l=>esc(l)).join("<br>")+"</p>").join("");}
@@ -3941,10 +3944,15 @@ function aiLogItems(d){const out=[],t=todayISO();if(!d||typeof d!=="object"||Arr
     if(!aiIn(r,AI_R.km))add("run","Run",txt,false,"distance must be between 0.2 and 60 km");
     else if(!(sec>0))add("run","Run",txt,false,"the time needs minutes and seconds");
     else if(sec/r<150||sec/r>1500)add("run","Run",txt,false,"that works out at "+fmtPace(sec/r)+" per km");
-    else add("run","Run",txt+" ("+fmtPace(sec/r)+"/km)",true,"",{km:r,sec,type:ty});}
+    else{const v={km:r,sec,type:ty};add("run","Run",aiRunItemTxt(v),true,"",v);}}
   let date=out.some(x=>x.k==="set"&&x.ok)?liftISO():t,dnote="";if(d.date!=null&&d.date!==""){const iso=String(d.date).trim();if(!dateBad(iso)&&dayDiff(iso,t)<=AI_LOG_BACK)date=iso;else{date="";dnote="The date read from it is not a real day in the last "+AI_LOG_BACK+" days, so no day is filled in. Pick the day yourself.";}}
   return {items:out,date,dnote};}
 // A run Strava already brought in for that day (within 0.2 km) is not logged twice.
+function aiRunItemTxt(v){return v.km+" km in "+fmtClock(v.sec)+" · "+v.type+" ("+fmtPace(v.sec/v.km)+"/km)";}
+// His word over the reader's (K91, 22 Dec 2026): the run row of the preview carries a picker of the five types with the read one chosen, and the row is saved as the type it shows.
+// It stays on a row held back as a Strava copy, because calling that row a walk can be the very thing that sets it apart (aiLogDup).
+function aiLogTypeHTML(x){return x.k==="run"&&x.ok&&x.on?'<span class="ai-li-ty"><label for="aiLogType">Type</label><select class="sel" id="aiLogType">'+RUN_TYPES.map(y=>'<option'+(y===x.v.type?" selected":"")+'>'+y+'</option>').join("")+'</select></span>':"";}
+function aiLogSetType(ty){const x=_ai.log.items.find(y=>y.k==="run"&&y.ok);if(!x||RUN_TYPES.indexOf(ty)<0)return;x.v.type=ty;x.txt=aiRunItemTxt(x.v);aiPaint();}
 function aiSetName(id){return (LOC==="home"&&HOME_SUB[id])?HOME_SUB[id].n:EXMAP[id].name;}   // the lift as the Lift tab names it for the place he trains in
 // The run's type as the app files it. One of RUN_TYPES, whatever its case, is that type. Otherwise the words of the name decide (runs of letters, in lower
 // case; a list holding text is read as its text). A word for a run or a jog makes it an easy run ("Walk/run", "Jogged then walk"). With none, a word for a
@@ -3970,6 +3978,7 @@ function aiLogPreviewHTML(){const L=_ai.log,t=todayISO(),n=aiLogCount(L.date),tk
     let lab=x.label;if(x.k==="set"&&x.ok&&x.v&&EXMAP[x.v.ex]){const dy=aiLogDay(x.v.ex,L.date||t);lab=aiSetName(x.v.ex)+(dy!==tk?" · "+aiDayName(dy):"");}   // the day it will be filed under, when that is not today's session
     return '<div class="ai-li'+(off?" off":"")+'" data-k="'+esc(x.k)+'"><span class="ai-li-t">'+esc(lab)+'</span><span class="ai-li-v">'+esc(x.txt)+'</span>'
      +(why?'<span class="ai-li-why">'+esc(why)+'</span>':"")
+     +aiLogTypeHTML(x)
      +(!why?'<button type="button" class="ai-li-x" data-ai-act="logtog" data-i="'+i+'">'+(x.on?"Leave out":"Put back")+'<span class="sr-only"> '+esc(lab)+'</span></button>':"")+'</div>';}).join("");
   if(L.items.some(x=>x.k==="set"&&x.ok))h+='<p class="ai-hint" id="aiLogPlace">Sets go into your '+(LOC==="home"?"Home Gym":"Commercial Gym")+' log. If that is the wrong place, change it on the Lift tab first.</p>';
   if(L.items.length)h+='<div class="field ai-date"><label for="aiLogDate">Save under</label><input type="date" id="aiLogDate" value="'+esc(L.date)+'" max="'+t+'" min="'+dateAdd(t,-AI_LOG_BACK)+'"></div>'+(L.dnote?'<p class="ai-note" role="status">'+esc(L.dnote)+'</p>':(L.date?"":'<p class="ai-note" role="status">Pick the day to save under.</p>'));
@@ -4126,6 +4135,7 @@ document.addEventListener("input",function(e){const t=e.target;if(!t||!t.id)retu
   else if(t.id==="aiMealServ"){_ai.meal.serv=t.value;t.classList.remove("bad");const o=document.getElementById("aiMealTot");if(o)o.textContent=aiMealTotTxt();}});
 document.addEventListener("change",function(e){const t=e.target;if(!t||!t.id)return;
   if((t.id==="aiLogFile"||t.id==="aiMealFile")&&!t.onchange){const f=t.files&&t.files[0];if(!f)return;if(t.id==="aiLogFile")aiLogRead(f);else aiMealRead(f);}
+  else if(t.id==="aiLogType")aiLogSetType(t.value);
   else if(t.id==="aiLogDate"){_ai.log.date=t.value;if(t.value)_ai.log.dnote="";aiPaint();}});
 /* ===== Rewards (17 Nov 2026, rewards design): what the planned week is worth in the programmes Kwezi belongs to. It only reads: nothing here
    changes GYM, RUN_PLAN, doses, phases or the game's numbers. One settings key, cb2_rewards (in BACKUP_KEYS, validated by rwOK in checkKey; it is
@@ -4487,6 +4497,11 @@ function gmWeekLifts(ws,list){ws=gmWs(ws);const S=list||gmMainSessions(ws,dateAd
   return {hybrid:gmMatch(gmLiftDays(ws,false).map(d=>({k:d.k,iso:d.iso,opt:d.k==="pullA"&&raceWeekISO(d.iso)})),S),fallback:gmMatch(GM_FALLBACK.map(k=>({k,iso:null,opt:k==="pullA"&&raceWeekISO(dateAdd(ws,GM_FB_DAY.pullA))})),S)};}
 /* Runs a plan week asks for: not optional, not walks, not before Day 1; null once the run plan has ended (no goal race, no run quest). */
 function gmRunPlan(wk){if(!(wk>=1&&wk<=PLAN_WEEKS))return null;const M=_gm.rp||(_gm.rp={});if(wk in M)return M[wk];let n=0;runWeek(wk).runs.forEach(r=>{if(r.t==="opt"||r.t==="walk"||preDay1(dateForWeekDay(wk,r.d)))return;n++;});return M[wk]=n;}
+/* The race day of a plan week (null when it holds none). In race week the race is one of the planned runs and only a run on race day is the race (K87, 22 Dec 2026),
+   so runs on other days fill at most the other places: four training runs leave the count at 3 of 4, as the open Race tile says (weekRunDone, dayDone). */
+function gmRaceISO(wk){if(!(wk>=1&&wk<=PLAN_WEEKS))return null;const r=runWeek(wk).runs.find(x=>x.t==="race");return r?dateForWeekDay(wk,r.d):null;}
+/* The run days of a plan week that count toward its plan: days with a run (never a walk), the race apart. days = {iso:1}, rp = gmRunPlan(wk). */
+function gmRunCount(wk,days,rp){const n=Object.keys(days).length,z=rp==null?null:gmRaceISO(wk);if(!z)return n;const r=days[z]?1:0;return Math.min(n-r,rp-1)+r;}
 /* ----- moments' facts: no estimate anywhere ----- */
 function gmEx(id){const m=EXMAP[id];return m&&GYM[m.day]?GYM[m.day].ex.find(e=>e.id===id):null;}
 /* Heaviest top set: row one of the lift, at the gym, reps inside the top-set range, RPE logged and 9 or lower, plan week 4 or later, never in a
@@ -4520,10 +4535,10 @@ function gmBuild(){const G=GM_GROUPS,NG=G.length,ix=gmIdMap(),liso=liftISO(),sta
   const prevPlan=nW>1?gmDose(weekStartISO(wk-1),fb):null,prevDone=nW>1?done[nW-2]:null,anyCur=doneCur.some(x=>x>0),lastWeek=!anyCur&&!!prevDone&&prevDone.some(x=>x>0);
   const groups=G.map((g,i)=>{const L=gmLevel(credited[i]);return {key:g.key,name:g.name,short:g.short,mesh:g.mesh,once:!!g.m,planned:planCur[i],done:doneCur[i],t:planCur[i]>0?doneCur[i]/planCur[i]:null,
     prevT:prevPlan&&prevPlan[i]>0?prevDone[i]/prevPlan[i]:null,prevDone:prevDone?prevDone[i]:0,credited:credited[i],level:L,floor:gmT(L),next:gmT(L+1),toNext:gmT(L+1)-credited[i],last:last[i],glow:glow[i]};});
-  /* weeks: complete = every required lift key logged and, while the run plan lasts, runs on as many days as the plan asks. A finished week counts
+  /* weeks: complete = every required lift key logged and, while the run plan lasts, runs on as many days as the plan asks (in race week the race itself is one of them: gmRunCount). A finished week counts
      under either plan (hybrid or Fallback), so a setting never rewrites a past week; the current week uses the plan he is on. */
   const flags=[];let curL=null,curRuns=null;
-  for(let w=0;w<nW;w++){const cur=w===nW-1,L=gmWeekLifts(weekStartISO(w+1),sW[w]),rp=gmRunPlan(w+1),rd=Object.keys(rW[w]).length,lc=cur?(fb?L.fallback:L.hybrid).complete:(L.hybrid.complete||L.fallback.complete);
+  for(let w=0;w<nW;w++){const cur=w===nW-1,L=gmWeekLifts(weekStartISO(w+1),sW[w]),rp=gmRunPlan(w+1),rd=gmRunCount(w+1,rW[w],rp),lc=cur?(fb?L.fallback:L.hybrid).complete:(L.hybrid.complete||L.fallback.complete);
     flags.push(lc&&(rp==null||rd>=rp));if(cur){curL=fb?L.fallback:L.hybrid;curRuns=rp==null?null:{done:Math.min(rd,rp),planned:rp};}}
   /* n = weeks complete (never resets); row = complete weeks in a row ending with the last finished week, the current one joining once complete; best = the longest row */
   let n=0,run=0,best=0;flags.forEach((ok,w)=>{if(ok){n++;run++;if(run>best)best=run;}else if(w<nW-1)run=0;});
@@ -4559,7 +4574,7 @@ var GM_RULES=["Levels count the hard sets you have logged for a muscle, up to ea
   "If you delete a log, its sets leave the count.",
   "Legs and back count every region a lift trains, so a deadlift counts for hamstrings, glutes and lower back. Chest, delts and arms count each exercise once. Do not compare levels between muscles.",
   "A week’s credit stops at the highest dose the plan sets for it (the hybrid or the Fallback week, Legs &amp; Back focus on or off), so changing a setting never lowers a level. A gold +1 set counts. An extra session fills the bars but earns nothing above the dose; Extras pump sets earn nothing.",
-  "A week is complete when every planned lift is logged (each session once, whatever day you did it) and the week’s planned runs are in. In race week Pull A is optional.",
+  "A week is complete when every planned lift is logged (each session once, whatever day you did it) and the week’s planned runs are in. In race week Pull A is optional, and the race counts only once it is logged on race day.",
   "Moments are plain facts: the top set the engine steps up, your heaviest top set (set 1 at the gym, 3–5 reps, RPE 9 or lower, from week 4, never in a deload week), a tested best, your fastest 1 km check or 5 km trial, a level, a complete week. No estimated max. Squat and deadlift bests assume the same variant each time.",
   "Colour, on the bars and on the body alike: steel under 60% of this week’s plan, gold from 60%, green at 100% (the week’s dose done). On the body a brighter shade of the colour means further along. The body shows last week, dimmed, until your first set of a new week."];
 function gmGroup(k){return GM_GROUPS.find(g=>g.key===k)||null;}
