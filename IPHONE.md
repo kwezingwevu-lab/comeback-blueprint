@@ -73,7 +73,7 @@ GitHub shows HTML files as text, so opening the file in the GitHub app does not 
 
 ## Part 7 — Automatic checks on every change (CI)
 
-Every push runs the full QA on GitHub's machines: the Chromium suite, the offline test, the Safari-engine test, and a check that the shipped file is a faithful build of the source. On the phone: GitHub app → repository → **Actions** shows a green tick or a red cross per push. A red cross means do not publish; ask Claude Code to fix it ("CI is red on the latest push — fix it").
+Every update of a pull request, and every change to `main`, runs the full QA once on GitHub's machines: the Chromium suite, the offline test, the Safari-engine test, and a check that the shipped file is a faithful build of the source. On the phone: GitHub app → repository → **Actions** shows a green tick or a red cross per run; a grey sign means a newer update replaced that run, which is not a failure. A red cross means do not publish; ask Claude Code to fix it ("CI is red on the latest push — fix it").
 
 ## Part 8 — The weekly loop that makes the app smarter
 

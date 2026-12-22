@@ -11,9 +11,10 @@ The format is the one Kwezi adopted on 21 Dec 2026 ("Adopt it", LEDGER 45): nine
 
 ## 2. Where the work is
 
-- Repository `kwezingwevu-lab/comeback-blueprint` (public). `main` holds v19.3 since Tue 22 Dec 2026, 11:16 (`6e3c17e`). This session's branch is `claude/ecstatic-franklin-detuxa`; since the merge it holds records only on top of `main`.
+- Repository `kwezingwevu-lab/comeback-blueprint` (public). `main` holds v19.3 since Tue 22 Dec 2026, 11:16 (`6e3c17e`), and passed every step on GitHub there. This session's branch is `claude/ecstatic-franklin-detuxa`; since the merge it holds records only on top of `main`.
 - Head: the commit that last changed this file (records only: the update of the app's page to v19.3). Under it: `358c0c7` (the tested commit; one older check brought up to date), `41f2dfb` (v19.3 as built: the review's fixes and the records), `65286e6` (this session named here) and `769a4d9` (the first build of v19.3). v19.2 is `29cd01a`, v19.1 `210ca79`, v19 `5cbd80b`.
 - Pull requests 11 and 3: merged on 22 Dec 2026 on his "Merge both pull requests" (LEDGER 49): 11 into the Duet branch (`e49436c`), then 3 into `main` (`6e3c17e`). `main` was compared with the tested branch afterwards: no file differs.
+- Pull request 12 (the records, and the K32 test repair): merged on 22 Dec 2026 on his "Yes to both" (`8f7d100`); it had passed every step on GitHub twice.
 - GitHub Pages publishes `main` to the web, and has since 11 Sep 2026 (runs of "pages build and deployment" on 11 Sep, 13 Dec and 22 Dec). The merge therefore put v19.3 and these records where the September copy was. His logs are not in it: they live in his browser and his Claude account. Whether it stays on is his (heading 6).
 - Before the merge, `main` (`02e4f9b`) held a September copy of this app (its own suite has 159 checks; this branch's has 1,113) plus one later commit, `a1c9e0f`, which rewrote twelve lines of copy to say there is no running. Running came back on 4 Nov 2026 (LEDGER 1, 31, 32), so that edit is superseded here. `main` and this branch are identical under `fpl/`. The merge commit records `main` as merged and keeps this branch's files unchanged, so that pull request 3 can be merged without conflicts; nothing outside the app is lost by it (checked with `git diff --quiet HEAD origin/main -- fpl` and `git rev-list HEAD..origin/main`, 21 Dec 23:40).
 - Closed on his word on 22 Dec 2026 at 11:19, unmerged, their branches kept: 4 `build/fitness-ci`, 6 `copilot/github-pages-pwa`, 9 `build/fitness-full-browser-ci`, 10 `copilot/complete-fitness-backlog`. Each was read first. 4, 6 and 10 hold nothing the app lacks (10's reminder counts down to the March 2027 milestone, retired on 4 Nov 2026); 9 had one idea to keep, queued as K93. Still open: 7 (the hand-over convention, in conflict in `HANDOVER.md`) and 8 (the FPL branch); neither is this session's.
@@ -82,7 +83,7 @@ Answered since the last hand-over, and done: the app's page shows v19.3 ("Update
 
 ## 7. Next step
 
-Read GitHub's runs on `main` (`6e3c17e`) and on the head commit. Then the open items that need no decision: K92 (a Strava sync closes the open Track > Runs pane), what is left of K57 after the 22-day block ends on 26 Dec, and K85 if a crash names itself again. Everything else waits for his answers in heading 6.
+Read GitHub's run on the open pull request (K93). Then the open items that need no decision: K92 (a Strava sync closes the open Track > Runs pane), what is left of K57 after the 22-day block ends on 26 Dec, and K85 if a crash names itself again. Everything else waits for his answers in heading 6.
 
 ## 8. Needs
 
@@ -94,6 +95,6 @@ Read GitHub's runs on `main` (`6e3c17e`) and on the head commit. Then the open i
 
 ## 9. Runs and schedules
 
-- GitHub's `QA` workflow runs on every push to this branch and on pull request 11 (Chromium suite, Claude layer, install and offline, self-tests, WebKit, the 390 px sweep, `dist` equals the build). About 50 minutes.
-- This session follows pull request 11 and is woken by its results.
+- GitHub's `QA` workflow runs on pull requests and on pushes to `main`, once per update (Chromium suite, Claude layer, install and offline, self-tests, WebKit, the 390 px sweep, `dist` equals the build). About 50 minutes. A newer update cancels the run it replaces, so a cancelled run is not a failure. A branch without a pull request gets no run: open the draft first. (In force on `main` once the pull request that holds K93 is merged.)
+- This session follows its own open pull request and is woken by its results.
 - No scheduled run is set for this app. Who publishes the app's page: heading 1.

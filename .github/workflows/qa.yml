@@ -1,12 +1,18 @@
-# Runs the full QA on every push and pull request: Chromium functional suite, PWA offline acceptance,
-# WebKit (Safari engine) acceptance, a 624-render sweep, and a reproducible-build check (dist/ must equal a fresh build of src/).
+# Runs the full QA once per update: on pull requests, on pushes to main and by hand (Actions tab, "Run workflow").
+# Chromium functional suite, offline acceptance, WebKit (Safari engine) acceptance, the layout sweep, and a reproducible-build check
+# (dist/ must equal a fresh build of src/). About 50 minutes. A push to a branch without a pull request runs nothing.
+# A newer update of the same pull request, or of main, cancels the run it replaces (22 Dec 2026, K93).
 name: QA
 on:
   push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: qa-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 jobs:
   qa:
     runs-on: ubuntu-latest
