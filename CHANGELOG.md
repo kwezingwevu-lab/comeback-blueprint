@@ -1,5 +1,13 @@
 # CHANGELOG.md — what has shipped (newest first)
 
+## 22 Dec 2026 - v19.4: Track stays where it was when new data arrives (K92)
+
+- A Strava sync, the account copy, another open copy of the app or a restore no longer rebuilds Track from the top while he is on it. The open pane stays open and is redrawn where it stands: the row in sight keeps its place, the focus stays on the same control, and a half-typed weight, tape or test is kept (v19.3 threw it away, which the first note on K92 had missed). `rerenderAll()` calls `trackRefresh()`; if that cannot draw, Track is built again as before.
+- On Regions the past week being replayed stays, and a goal being typed in the Rewards card is not interrupted: the bars and counts update around the card.
+- When the date has moved on since Track was built, the date fields go to the new day, unless he picked another one.
+- In Claude's log, when a new type frees a left-out run and its picker goes, the focus moves to "Put back" (keyboard and VoiceOver).
+- Checks: section V194 (10), a WebKit check, and K3b in the Claude layer. Five of the first six V194 checks fail on v19.3 (the sixth guards what must not change).
+
 ## 22 Dec 2026 - GitHub's checks run once per update (K93)
 
 - `.github/workflows/qa.yml` runs on pull requests and on pushes to `main`; it ran twice for every push to a branch with an open pull request. A newer update cancels the run it replaces. The steps are the same. No app change.
