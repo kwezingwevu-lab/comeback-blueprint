@@ -80,37 +80,41 @@ A yes passed on by another session is not a yes. Ask in the conversation you are
 
 - South African English, business-professional tone, no hyperlinks in drafts.
 - "Push as fast as possible without compromising quality."
-- "Quality is the priority. Efficiency is secondary." (21 December 2026.) Where the two pull apart, quality wins.
+- "Quality is the priority. Efficiency is secondary." (21 December 2026.)
+- "Remember to always across Claude Claude Code and Claude Duet use the most efficient model and effort without compromising quality" (22 December 2026.) Read together: quality sets the floor, and among the ways of working that hold it, the most efficient one is used.
 - "Make sure emphasis is out on getting the granular detail 100% right and that it will work 100% and 100% of the time." In practice: prove each claim by running it, check each figure against its source, name what could not be proven, and never promise 100%.
 - No employer or client internal data goes into any of these tools.
 - Rules that belong to one build stay in that build's own files (`CLAUDE.md`, `LEDGER.md`, `fpl/CLAUDE.md`).
 
 ## 8. Model and effort
 
-The rule, in the person's words, 21 December 2026: "Quality is the priority. Efficiency is secondary." Efficiency only decides between ways of working that give the same result.
+The rule, in the person's words. 21 December 2026: "Quality is the priority. Efficiency is secondary." 22 December 2026: "use the most efficient model and effort without compromising quality". Read together: quality sets the floor. Among the models and effort levels that hold it for a step, use the most efficient one.
 
-What can be said with evidence, 21 December 2026:
+What "holds quality" means here. No side-by-side quality test of the models has been run on these builds, so a cheaper model is never assumed to be as good as a dearer one. It qualifies for a step only when something other than the model decides the result: a written plan it builds to, a check that passes or fails on the pushed commit, and a review or audit by a session that wrote none of the work and runs a higher tier. Where none of those exists, the cheaper choice does not qualify.
 
-- The most capable model draws on usage much faster than the next one down and has its own weekly limit. At a limit the app can move work off it.
-- Session records show the two largest Claude Code sessions ran the second model at the highest effort setting with fast mode on, and their workers ran the smallest of the three. All of them stopped on the weekly limit on 19 and 20 December.
-- The largest cost visible in those records is not the model. It is session length: one session, open since September, had a context 94% full and a record that counts 232 worker starts.
-- No side-by-side quality test has been run here. "Most capable" below is the maker's own ranking of its models, not a result measured on these builds.
+Tiers. The first tier is the most capable model the account offers on the day, by its maker's own ranking. The second, third and fourth are the next ones down. Model versions change: use the newest released version of a tier, and remember that a session keeps the model it was given until someone switches it.
 
-The guide:
+| Kind of work | Model | Effort | Why quality holds |
+|---|---|---|---|
+| Plans, architecture, root-cause debugging | First tier | High. The highest only for a decision that is hard to undo | Nothing downstream catches a wrong plan, so capability is the only safeguard |
+| The independent review or audit before a merge. Anything whose words or figures reach the person or a published page | First tier | High | This review is the quality gate for every row below it |
+| Building to a written plan that has a gate | Second tier | High | The plan fixes what to build, the gate proves that it runs, and the first-tier review reads it |
+| Worker sessions on narrow parallel lanes, each with a brief and its own checks | Third tier | Its default, raised to high after a failed check | Only where every lane is audited against its brief by a higher tier before it merges. Without that audit this row does not apply and the lane moves up a row |
+| Checks, re-runs, data pulls, record keeping, merging lanes that were already reviewed | Third or fourth tier | Default | A pass or fail result does not depend on the model |
+| Scheduled runs and timed wakes | The smallest tier that can do the run's own work | Default | A wake only starts another session. The work is done there, on that session's own row |
 
-| Kind of work | Model | Effort |
-|---|---|---|
-| Architecture, plans, root-cause debugging, the independent review before a merge | The most capable available | The highest available |
-| Anything whose result reaches the person or a published page: figures, recommendations, copy, a release | The most capable available | The highest available |
-| Building to a written plan, including parallel lanes | The most capable available | High or above |
-| Mechanical steps that a pass or fail check decides: re-runs, data pulls, record keeping, merging lanes that were already reviewed | A smaller model is acceptable, because the check decides the result and not the model | Default |
-
-Five rules that go with it:
+Rules that go with the table:
 
 1. When it is unclear which row a step belongs in, use the higher row.
-2. Step down a model only when the better one is at its limit and the work cannot wait. Write the step-down in `HANDOVER.md` under "Not proven", so the next owner knows which work was done on the lesser model and can have it reviewed on the better one.
-3. No model or effort level replaces a passing check on the pushed commit and an independent review by a session that wrote none of the work.
-4. Start a fresh session for each piece of work from `HANDOVER.md`. Do not keep one session for months. A session near the end of its context has its earlier work condensed, and detail is lost.
-5. Look for efficiency only where it costs no quality: short sessions, one owner per run so that nothing runs twice, and work pushed at every passing step so that nothing is redone.
+2. Step up as soon as a safeguard fails. A gate that fails twice on the same step, a review that sends the work back, or an audit that finds a stub or a deferred item moves that step up one row.
+3. To see what a session runs, read its own session record and the co-author line on its newest commit, where the app writes one. In `HANDOVER.md`, under "Not proven", name any work that was done below its row, so that the next owner can have it reviewed.
+4. No model or effort level replaces a passing check on the pushed commit and an independent review by a session that wrote none of the work.
+5. Start a fresh session for each piece of work from `HANDOVER.md`. Do not keep one session for months. A session near the end of its context has its earlier work condensed, and detail is lost.
+6. Take first the efficiency that costs no quality: short sessions, one owner per run so that nothing runs twice, work pushed at every passing step so that nothing is redone, and no more parallel sessions than the weekly allowance can carry to a merged, reviewed state.
 
-Where it is set: in Claude Duet, in Settings, in the Model row, with Effort inside it. The pick covers the main channel and new tasks, and may not reach tasks that are already running, briefs, check-ins or scheduled runs. In Claude Code it is set per session, inside that session. No session can change its own or another session's model or effort, so the first two rows hold only where the person has picked that model and effort.
+What the records showed, by date. These are readings, not rules.
+
+- 21 December 2026. The two largest Claude Code sessions ran the second tier at the highest effort setting with fast mode on, and their workers ran the third tier. All of them stopped on the weekly limit on 19 and 20 December. The largest cost visible was session length, not the model: one session, open since September, had a context 94% full and a record that counts 232 worker starts.
+- 22 December 2026. One Claude Code orchestrator was switched to the first tier at the highest effort setting, with fast mode on; the workers it starts still run the third tier, one version behind the newest, on a choice recorded in that build's own files. One new Claude Code session signs its commits with the newest second-tier version, and its record shows no model. One Claude Duet task runs an older second-tier version although it was set up for the first tier. That orchestrator's own note says about 24 sessions took the account from the warning level to the weekly limit in about two hours on 19 December.
+
+Where it is set: in Claude Duet, in Settings, in the Model row, with Effort inside it. One pick covers the main channel and new tasks, so the rows above cannot be set per kind of work there, and the pick may not reach tasks that are already running, briefs, check-ins or scheduled runs. In Claude Code it is set per session, inside that session, and an orchestrator names the model of each worker it starts. No session can change its own or another session's model or effort, so each row holds only where the person, or the session that starts a worker, has picked it.
