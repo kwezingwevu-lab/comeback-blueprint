@@ -282,6 +282,13 @@ See CLAUDE.md §6 for the numbered list. Additions:
 - 2026-12-21: "Promise was collected" came through the suite's own catch in both GitHub runs, so it was an awaited page evaluation whose promise the browser's garbage collector took, not a stray rejection. Where it was is still unknown (K85). The crash line added in v19 names the last three checks, which is what was missing on 11 Dec.
 - 2026-12-21: before merging the default branch into a long-lived branch, list what the default branch alone holds (`git rev-list HEAD..origin/main`, `git diff --quiet HEAD origin/main -- fpl`). Here it was one commit on a September copy of the app and nothing under `fpl/`; with anything else there, "keep mine" would have deleted another stream's work at merge time.
 
+## 22 Dec 2026 - v19.3 (the first build from Claude Code after the move)
+
+- 22 Dec 2026: a count that says "done" must ask for the one item nothing else can stand in for. Race week counted run days against a plan of four and never asked that one of them was the race. For every "n of n" that marks a week complete, name the item that has no substitute and check it by itself.
+- 22 Dec 2026: an Undo that restores a snapshot of a whole list drops everything added after the snapshot. Undo puts back the item it removed and touches nothing else (V193-2). And the item may already be back: a sync can return a deleted Strava run while the toast is up, so an Undo looks for the row's own id before it inserts (V193-2d; the review caught it, the author's checks had not).
+- 22 Dec 2026: a recorded worry is a claim like any other. K86 said an empty stored row throws in `sessionsThisWeek()`; run on v19.2, the row never gets that far, because the load drops it. Run the case before building for it.
+- 22 Dec 2026: the Safari engine cannot be downloaded in this Claude Code environment (the network policy refuses Playwright's download hosts); `install-deps webkit` and `npm ci` work. WebKit results come from GitHub's `QA` run only, and a run of `qa/webkit.js` under Chromium is not one.
+
 ## 22 Dec 2026 - v19.2 (the second review of K77, and the review of v19.2 itself)
 
 - 22 Dec 2026: a tick that is read one day at a time cannot agree with a count that reads the week. v19.1 matched lift tiles to the week's log and left run tiles on their date; the count read 2 of 2 under two unticked run tiles. When a session may be done on another day, both the tile and the count read the week (`weekLiftDone`, `weekRunDone`).

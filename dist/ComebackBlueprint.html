@@ -3918,7 +3918,7 @@ var TERMS={
  // source: Guide Max Strength card: top set 3-5 reps with 1-2 in reserve, back-offs about 90%, rampIn()
  topset:{w:"top set",t:()=>"Set one of a main lift: 3-5 reps with 1-2 in reserve, never to failure. Every other set is a back-off at about 90% of that load."+(rampIn()?" Through week 3 the top set stays at 3 in reserve.":"")},
  // source: Track Lifts "How it is computed": Epley, between about 3 and 10 reps
- e1rm:{w:"estimated max",t:()=>"Estimated one-rep max: weight × (1 + reps ÷ 30), the Epley formula. It is most accurate between about 3 and 10 reps; read it as a trend, not a max test."},
+ e1rm:{w:"estimated one-rep max",t:()=>"Worked out from a set you did: weight × (1 + reps ÷ 30), the Epley formula. It is most accurate between about 3 and 10 reps; read it as a trend, not a max test."},
  // source: Today card deload copy "about 65% of your last full-week loads, 3+ reps in reserve"; CLAUDE: half the running, no quality session
  deload:{w:"deload",t:()=>"A lighter week in the plan: the same movements at about 65% of your last full-week loads, 3+ reps in reserve, and half the running with no quality session."},
  // source: blockNoteHTML (22 days, 16-20 hard sets, the upper body keeps its hybrid dose)
@@ -5634,9 +5634,9 @@ function renderMileage(){
   }
   {const wn=document.getElementById("walkNote"),nw=(DB.runs||[]).filter(isWalkRow).length;if(wn){wn.hidden=!nw;wn.textContent=nw?nw+" logged walk"+(nw===1?" is":"s are")+" in the list below. A walk counts toward your steps, not toward the weekly running volume or the longest run.":"";}}
   document.getElementById("runList").innerHTML=DB.runs.map((r,at)=>({r,at})).sort((a,b)=>b.r.date.localeCompare(a.r.date)).slice(0,30).map(({r,at})=>`<div class="log-row"><span class="ld">${fmtShort(r.date)}</span><span class="lv cyan">${esc(r.dist)}<span style="font-size:11px;color:var(--text-3)">km</span></span><span class="lx">${fmtPace(r.time/r.dist)}/km · ${esc(r.type)} · ${fmtClock(r.time)}</span><button class="del" data-delr="${esc(r.date)}|${esc(r.dist)}|${esc(r.time)}" data-at="${at}" aria-label="Delete ${isWalkRow(r)?"walk":"run"}, ${fmtShort(r.date)}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4h8v2m-9 0l1 14h8l1-14" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>`).join("");
-  /* one press deletes the one row it stands on (K90, 22 Dec 2026): the row object is taken when the list is drawn, so rows alike in date, distance and time, and a list that changed since, cannot send it to another row. Undo puts that row back and leaves everything logged since (a Strava run can come in while the toast is up). */
+  /* one press deletes the one row it stands on (K90, 22 Dec 2026): the row object is taken when the list is drawn, so rows alike in date, distance and time, and a list that changed since, cannot send it to another row. Undo puts that row back and leaves everything logged since (a Strava run can come in while the toast is up); a Strava run that the sync has already brought back is not put in a second time. */
   document.querySelectorAll("#runList [data-delr]").forEach(b=>{const row=DB.runs[+b.dataset.at];b.addEventListener("click",()=>{const at=DB.runs.indexOf(row);if(at<0){renderMileage();renderPace();return;}
-    DB.runs=DB.runs.filter((x,i)=>i!==at);DB.save();renderMileage();renderPace();undoToast((isWalkRow(row)?"Walk":"Run")+" deleted",()=>{const a=DB.runs.slice();a.splice(Math.min(at,a.length),0,row);DB.runs=a;DB.save();renderMileage();renderPace();});});});
+    DB.runs=DB.runs.filter((x,i)=>i!==at);DB.save();renderMileage();renderPace();undoToast((isWalkRow(row)?"Walk":"Run")+" deleted",()=>{if(!(row.sid!=null&&DB.runs.some(x=>x&&x.sid!=null&&String(x.sid)===String(row.sid)))){const a=DB.runs.slice();a.splice(Math.min(at,a.length),0,row);DB.runs=a;DB.save();}renderMileage();renderPace();});});});
 }
 function renderPace(){
   const el=document.getElementById("paceChart");
@@ -6636,11 +6636,10 @@ function aiLogItems(d){const out=[],t=todayISO();if(!d||typeof d!=="object"||Arr
     else{const v={km:r,sec,type:ty};add("run","Run",aiRunItemTxt(v),true,"",v);}}
   let date=out.some(x=>x.k==="set"&&x.ok)?liftISO():t,dnote="";if(d.date!=null&&d.date!==""){const iso=String(d.date).trim();if(!dateBad(iso)&&dayDiff(iso,t)<=AI_LOG_BACK)date=iso;else{date="";dnote="The date read from it is not a real day in the last "+AI_LOG_BACK+" days, so no day is filled in. Pick the day yourself.";}}
   return {items:out,date,dnote};}
-// A run Strava already brought in for that day (within 0.2 km) is not logged twice.
 function aiRunItemTxt(v){return v.km+" km in "+fmtClock(v.sec)+" · "+v.type+" ("+fmtPace(v.sec/v.km)+"/km)";}
 // His word over the reader's (K91, 22 Dec 2026): the run row of the preview carries a picker of the five types with the read one chosen, and the row is saved as the type it shows.
 // It stays on a row held back as a Strava copy, because calling that row a walk can be the very thing that sets it apart (aiLogDup).
-function aiLogTypeHTML(x){return x.k==="run"&&x.ok&&x.on?'<span class="ai-li-ty"><label for="aiLogType">Type</label><select class="sel" id="aiLogType">'+RUN_TYPES.map(y=>'<option'+(y===x.v.type?" selected":"")+'>'+y+'</option>').join("")+'</select></span>':"";}
+function aiLogTypeHTML(x,why){return x.k==="run"&&x.ok&&(x.on||why)?'<span class="ai-li-ty"><label for="aiLogType">Type</label><select class="sel" id="aiLogType">'+RUN_TYPES.map(y=>'<option'+(y===x.v.type?" selected":"")+'>'+y+'</option>').join("")+'</select></span>':"";}
 function aiLogSetType(ty){const x=_ai.log.items.find(y=>y.k==="run"&&y.ok);if(!x||RUN_TYPES.indexOf(ty)<0)return;x.v.type=ty;x.txt=aiRunItemTxt(x.v);aiPaint();}
 function aiSetName(id){return (LOC==="home"&&HOME_SUB[id])?HOME_SUB[id].n:EXMAP[id].name;}   // the lift as the Lift tab names it for the place he trains in
 // The run's type as the app files it. One of RUN_TYPES, whatever its case, is that type. Otherwise the words of the name decide (runs of letters, in lower
@@ -6655,6 +6654,7 @@ function aiRunType(v){if(Array.isArray(v))v=v.filter(x=>typeof x==="string").joi
   const runW=/^(run|runs|running|ran|jog|jogs|jogged|jogging)$/,walkW=/^([a-z]*(walk|walks|walked|walking)|hike|hikes|hiked|hiking|trek|treks|trekked|trekking|ruck|rucks|rucked|rucking|stroll|strolls|strolled|strolling)$/;
   const w=s.match(/[a-z]+/g)||[],c=v.replace(/([a-z])([A-Z])/g,"$1 $2").toLowerCase().match(/[a-z]+/g)||[];
   return !w.some(x=>runW.test(x))&&(w.some(x=>walkW.test(x))||c.some(x=>walkW.test(x)))?"Walk":"Easy";}
+// A run Strava already brought in for that day (within 0.2 km) is not logged twice.
 // A Walk is the same session as a Strava run only when its time matches too (within a tenth): a walk of the same distance on a run day is its own row.
 function aiLogDup(x,date){return !!(x&&x.k==="run"&&x.ok&&(DB.runs||[]).some(r=>r&&r.src==="strava"&&r.date===date&&Math.abs((+r.dist||0)-x.v.km)<=0.2&&(x.v.type!=="Walk"||Math.abs((+r.time||0)-x.v.sec)<=0.1*(+r.time||0))));}
 // Why an item will not be saved under this date ("" = it will). A set goes under today's session only: that is the one day the Lift grid can still change or remove it.
@@ -6667,7 +6667,7 @@ function aiLogPreviewHTML(){const L=_ai.log,t=todayISO(),n=aiLogCount(L.date),tk
     let lab=x.label;if(x.k==="set"&&x.ok&&x.v&&EXMAP[x.v.ex]){const dy=aiLogDay(x.v.ex,L.date||t);lab=aiSetName(x.v.ex)+(dy!==tk?" · "+aiDayName(dy):"");}   // the day it will be filed under, when that is not today's session
     return '<div class="ai-li'+(off?" off":"")+'" data-k="'+esc(x.k)+'"><span class="ai-li-t">'+esc(lab)+'</span><span class="ai-li-v">'+esc(x.txt)+'</span>'
      +(why?'<span class="ai-li-why">'+esc(why)+'</span>':"")
-     +aiLogTypeHTML(x)
+     +aiLogTypeHTML(x,why)
      +(!why?'<button type="button" class="ai-li-x" data-ai-act="logtog" data-i="'+i+'">'+(x.on?"Leave out":"Put back")+'<span class="sr-only"> '+esc(lab)+'</span></button>':"")+'</div>';}).join("");
   if(L.items.some(x=>x.k==="set"&&x.ok))h+='<p class="ai-hint" id="aiLogPlace">Sets go into your '+(LOC==="home"?"Home Gym":"Commercial Gym")+' log. If that is the wrong place, change it on the Lift tab first.</p>';
   if(L.items.length)h+='<div class="field ai-date"><label for="aiLogDate">Save under</label><input type="date" id="aiLogDate" value="'+esc(L.date)+'" max="'+t+'" min="'+dateAdd(t,-AI_LOG_BACK)+'"></div>'+(L.dnote?'<p class="ai-note" role="status">'+esc(L.dnote)+'</p>':(L.date?"":'<p class="ai-note" role="status">Pick the day to save under.</p>'));
@@ -7263,7 +7263,7 @@ var GM_RULES=["Levels count the hard sets you have logged for a muscle, up to ea
   "If you delete a log, its sets leave the count.",
   "Legs and back count every region a lift trains, so a deadlift counts for hamstrings, glutes and lower back. Chest, delts and arms count each exercise once. Do not compare levels between muscles.",
   "A week’s credit stops at the highest dose the plan sets for it (the hybrid or the Fallback week, Legs &amp; Back focus on or off), so changing a setting never lowers a level. A gold +1 set counts. An extra session fills the bars but earns nothing above the dose; Extras pump sets earn nothing.",
-  "A week is complete when every planned lift is logged (each session once, whatever day you did it) and the week’s planned runs are in. In race week Pull A is optional, and the race counts only once it is logged on race day.",
+  "A week is complete when every planned lift is logged (each session once, whatever day you did it) and the week’s planned runs are in. In race week Pull A is optional, and the race counts only once a run is logged for race day.",
   "Moments are plain facts: the top set the engine steps up, your heaviest top set (set 1 at the gym, 3–5 reps, RPE 9 or lower, from week 4, never in a deload week), a tested best, your fastest 1 km check or 5 km trial, a level, a complete week. No estimated max. Squat and deadlift bests assume the same variant each time.",
   "Colour, on the bars and on the body alike: steel under 60% of this week’s plan, gold from 60%, green at 100% (the week’s dose done). On the body a brighter shade of the colour means further along. The body shows last week, dimmed, until your first set of a new week."];
 function gmGroup(k){return GM_GROUPS.find(g=>g.key===k)||null;}
