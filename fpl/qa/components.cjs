@@ -726,11 +726,15 @@ try {
 /* The audit of 30 Nov: between the run's time and the next rebuild the build in the manager's hands is a pre-run one. MCP_PRERUN
    is that block (the shipped one when it is pre-run, else a flipped copy carrying the pre-run sheet); WV_PASSED is a minute after
    its run. */
+/* E-264 (22 Dec 2026): a settled block put back to before its run by the flag alone still carries the claims list decided by hand,
+   whose players the run has moved: the builder refuses it by name, and the section that draws every sheet went red on a sound block (Friday's, the
+   list still on file). The copy is for the builder's own sheet, so that gameweek's list is taken off it. */
+const unrun = function (MC0) { const X = JSON.parse(JSON.stringify(MC0)); X.draft.waiversProcessed = false; if (X.intel && X.intel.claims) delete X.intel.claims[String(X.gw.next)]; return X; };
 let MCP_PRERUN = null, WV_PASSED = null, WV_BEFORE = null;
 try {
   if (MCP && MCP.MC.draft.waiversProcessed !== true) MCP_PRERUN = MCP;
   else if (MCP) {
-    const MCr = JSON.parse(JSON.stringify(MCB.MC)); MCr.draft.waiversProcessed = false;
+    const MCr = unrun(MCB.MC);
     const Er = MCB.MCEngine.create(MCr), ANr = require(path.join(ROOT, "src", "mc_analysis.js"));
     MCP_PRERUN = { MC: MCr, PLAN: MCB.PLAN, PRE: Object.assign({}, MCB.PRE, { claims: ANr.buildDraftSheet(Er, MCr, MCB.PLAN.draft.pairs, { fitOnly: true }), draftAssault: null }), E: Er };
   }
@@ -6365,8 +6369,22 @@ if (MCP_SETTLED && MCP_SETTLED.PRE && MCP_SETTLED.PRE.claims && MCP_SETTLED.PRE.
     ["sheet", "now"].forEach(function (k) { if (Array.isArray(X[k])) X[k].forEach(function (l, i) { l.gainWeek = [NaN, "x", null][i % 3]; }); });
     X.checked = { agents: "many", pairs: NaN }; X.land = {}; X.orderings = [{ name: "list 0", mean: NaN, p10: "a", p90: null }]; return X; };
   const withSheet = function (B, C) { return B ? Object.assign({}, B, { PRE: Object.assign({}, B.PRE, { claims: C }) }) : null; };
-  const flippedSettled = MCP_SETTLED ? (function () { const M2 = JSON.parse(JSON.stringify(MCP_SETTLED.MC)); M2.draft.waiversProcessed = false; return { MC: M2, PLAN: MCP_SETTLED.PLAN, PRE: MCP_SETTLED.PRE, E: MCB.MCEngine.create(M2) }; })() : null;
+  const flippedSettled = MCP_SETTLED ? (function () { const M2 = unrun(MCP_SETTLED.MC); return { MC: M2, PLAN: MCP_SETTLED.PLAN, PRE: MCP_SETTLED.PRE, E: MCB.MCEngine.create(M2) }; })() : null;
   const flippedOwn = flippedSettled ? (function () { try { const B = draftBlocks(flippedSettled.MC, MCB.PRE, MCB.PLAN); return { MC: flippedSettled.MC, PLAN: MCB.PLAN, PRE: B.PRE, E: B.E }; } catch (e) { return null; } })() : null;
+  { // the state itself, planted in any week: a list of one line on file, the run has landed it, and the block is put back to before the run
+    const ANu = require(path.join(ROOT, "src", "mc_analysis.js")), X = unrun(MCB.MC), g0 = String(X.gw.next), by = {}, seen = {}, key = function (p) { return p.n + "|" + p.t; };
+    X.players.forEach(function (p) { by[p.id] = p; seen[key(p)] = (seen[key(p)] || 0) + 1; });
+    const build = function (B) { try { return ANu.buildDraftSheet(MCB.MCEngine.create(B), B, MCB.PLAN.draft.pairs, { fitOnly: true }); } catch (e) { return { err: String(e && e.message || e) }; } };
+    // the pair is taken from the block and not from the builder's sheet, which may have no line in a week with nobody fit to claim
+    const one = function (p) { return !!p && seen[key(p)] === 1; }, mineU = X.draft.rosters[X.draft.me].map(function (id) { return by[id]; }).filter(one), freeU = X.players.filter(function (p) { return !p.do && p.ds === "a" && p.st === "a" && one(p); });
+    const d0 = mineU.filter(function (m) { return freeU.some(function (q) { return q.p === m.p; }); })[0], a0 = d0 ? freeU.filter(function (q) { return q.p === d0.p; })[0] : null, l0 = a0 ? { add: a0.id, drop: d0.id } : null, Y = JSON.parse(JSON.stringify(X));
+    if (l0) { const yb = {}; Y.players.forEach(function (p) { yb[p.id] = p; }); const R = Y.draft.rosters[Y.draft.me]; R[R.indexOf(l0.drop)] = l0.add; yb[l0.add].ds = "o"; yb[l0.add].do = Y.draft.me; yb[l0.drop].ds = "a"; delete yb[l0.drop].do;
+      Y.intel = Y.intel || {}; Y.intel.claims = Object.assign({}, Y.intel.claims); Y.intel.claims[g0] = { at: "1 Jan 2027, 09:00 SAST", why: "A list planted by this check.", list: [[key(by[l0.add]), key(by[l0.drop])]] }; Y.draft.waiversProcessed = true; }
+    const flag = JSON.parse(JSON.stringify(Y)); flag.draft.waiversProcessed = false; const good = l0 ? build(unrun(Y)) : { err: "no line to plant" }, bad = l0 ? build(flag) : {};
+    assert("E264-a-settled-block-put-back-to-before-its-run-is-drawn-without-the-list-decided-by-hand-its-run-has-landed",
+      !good.err && !good.record && Array.isArray(good.sheet), l0 ? "planted: " + by[l0.add].n + " for " + by[l0.drop].n + " landed, the list still on file; the builder writes its own " + (good.sheet || []).length + " lines" + (good.err ? " · " + good.err : "") : "no line to plant");
+    assert("E264-mutation-put-back-by-the-flag-alone-the-same-block-is-refused-by-name", !!l0 && /claims list decided by hand cannot be lodged/.test(bad.err || ""), bad.err || "it was built");
+  }
   const preC = MCP && MCP.PRE && MCP.PRE.claims, setC = MCP_SETTLED_LINES && MCP_SETTLED_LINES.PRE.claims;
   const cases = [
     ["the flipped settled block with the shipped settled sheet", flippedSettled],
@@ -6655,13 +6673,23 @@ console.log("--- E-229 · calibrated chances lead; drawn figures are named ---")
     const po = plan(MCP, { "plan-solio": true }), dO = draft(MCP, { "df-solio": true });
     const RS = MCP.PRE.solio || {};
     const expect = function (r, id, SS) { const t = txt(r.html, id + "-why") + " " + txt(r.html, id + "-snap");
-      const want = !SS || !SS.ok ? /feed could not be read|matched to other data/ : !SS.usable ? (SS.unusable === "other-gw" ? new RegExp("copy is for GW" + SS.gw + ", and the coming gameweek is GW") : SS.unusable === "before-first" ? /Tie-breaks start with GW15/ : /No tie-breaks this week|No second view/) : /Solio Analytics' GW/;
-      return want.test(t) && /Solio Analytics/.test(t) && rawSol(r.html, id).indexOf("<a ") < 0 && !/https?:|www\./.test(rawSol(r.html, id)); };
-    const PRx = Object.assign({}, MCP.PRE, { solio: { ok: false, why: "mapped on other data (0000)", source: "Solio Analytics", unusable: "other-block", tieBreaks: RS.tieBreaks } });
+      // E-264 (22 Dec 2026): each state is asked for its own words. "No tie-breaks this week|No second view" took any of them for a copy that was only too old, so a page giving another reason passed
+      const state = !SS ? "no-feed" : !SS.ok ? (SS.unusable === "other-block" ? "other-block" : "no-feed") : !SS.usable ? String(SS.unusable) : "";
+      const says = { "no-feed": /feed could not be read/, "other-block": /matched to other data of ours/, "other-gw": new RegExp("copy is for GW" + (SS || {}).gw + ", and the coming gameweek is GW"), "before-first": /Tie-breaks start with GW15/,
+        "deadline-mismatch": /gives the GW\d+ deadline as/, "after-deadline": /copy was made after the GW\d+ deadline/, "stale": /more than the 12 hours allowed/, "no-level": /solver's tolerance could not be read/ };
+      const want = state ? says[state] : /Solio Analytics' GW/;
+      if (!state && String(txt(r.html, id + "-why") || "").trim()) return false;   // in use: no reason for leaving it out may stand beside its figures
+      return !!want && want.test(t) && /Solio Analytics/.test(t) && rawSol(r.html, id).indexOf("<a ") < 0 && !/https?:|www\./.test(rawSol(r.html, id)); };
+    // E-264 (22 Dec 2026): the reason planted is never the one the block is in, or the mutation cannot bite (a block baked without the second view's stage reads "matched to other data" itself)
+    const PRx = Object.assign({}, MCP.PRE, { solio: RS.ok === false && RS.unusable === "other-block" ? { ok: true, usable: false, source: "Solio Analytics", unusable: "other-gw", gw: Number(MCP.MC.gw.next) + 1, tieBreaks: Object.assign({}, RS.tieBreaks, { why: "other-gw" }) }
+      : { ok: false, why: "mapped on other data (0000)", source: "Solio Analytics", unusable: "other-block", tieBreaks: RS.tieBreaks } });
     const px = plan(Object.assign({}, MCP, { PRE: PRx }), { "plan-solio": true });
     assert("SOL1-both-second-view-sections-are-closed-by-default-and-open-say-PRE.solio's-own-reason-naming-Solio-Analytics-with-no-link",
       closed(pc, "plan-solio") && closed(dc, "df-solio") && po.ok && dO.ok && expect(po, "plan-solio", RS) && expect(dO, "df-solio", RS), txt(po.html || "", "plan-solio").slice(0, 200));
     assert("SOL1-mutation-a-planted-ok-false-with-another-reason-is-caught", px.ok && !expect(px, "plan-solio", RS), txt(px.html || "", "plan-solio-why"));
+    { const pu = plan(MCP_SOLIO, { "plan-solio": true }), SU = MCP_SOLIO.PRE.solio, both = pu.ok ? pu.html.replace(/<\w+[^<>]*data-testid="plan-solio-snap"[^<>]*>/, function (m) { return '<div data-testid="plan-solio-why">No tie-breaks this week: Solio Analytics\u2019 copy was made after the deadline.</div>' + m; }) : "";
+      assert("E264-a-second-view-in-use-prints-its-figures-and-no-reason-for-leaving-it-out", pu.ok && SU.ok === true && SU.usable === true && expect(pu, "plan-solio", SU), txt(pu.html || "", "plan-solio-snap").slice(0, 160));
+      assert("E264-mutation-a-reason-for-leaving-it-out-printed-beside-its-figures-is-caught", pu.ok && both !== pu.html && !expect({ ok: true, html: both }, "plan-solio", SU), both === pu.html ? "the snapshot line was not found, so nothing was planted" : ""); }
     // SOL2
     const ps = plan(MCP_SOLIO, { "plan-solio": true }), items = ps.ok ? allTxt(ps.html, "plan-solio-tb-item") : [];
     const takenD = LP.decisions.filter(function (d) { return d.outcome === "taken"; });

@@ -965,7 +965,10 @@ async function main() {
        list a written line stands on its figures being there; every other rule of the audit still holds it. */
     const byHand28 = !settled28 && !!SB28.record;
     const lineOkOn = (weekFirst, hand) => (forced, g) => forced || g.gain > 0 || (weekFirst && g.week > 0.01) || (!!hand && isFinite(g.gain) && isFinite(g.week));
-    const saysLater = (why) => /\(costs later: kept for GW\d+ points first\)/.test(String(why || "")), laterOk = (gain, why) => !isFinite(gain) || Math.abs(gain) < 1e-6 || saysLater(why) === (gain < 0);
+    /* E-264 (22 Dec 2026): on a list decided by hand a line can lose points to the horizon without raising the week, and
+       "kept for GW17 points first" would be false of it: such a line says "costs Draft points to GW20; decided by hand", and no other line does. */
+    const saysLater = (why) => /\(costs later: kept for GW\d+ points first\)/.test(String(why || "")), saysHand = (why) => /\(costs Draft points to GW\d+; decided by hand\)/.test(String(why || ""));
+    const laterOk = (gain, why, week, hand) => !isFinite(gain) || Math.abs(gain) < 1e-6 || (hand && gain < 0 && !(week > 0.01) ? saysHand(why) && !saysLater(why) : saysLater(why) === (gain < 0) && !saysHand(why));
     /* The audit of a written list, one function (the independent read of 18 Dec 2026, E-243): the lines' faults, the notes
        and the five-week disagreements. The mutations below run this same function on changed lists, so each passes through
        the very lines that name a fault. `weekFirst` is the sheet's rule; `over` replaces the measured figures of one line
@@ -991,7 +994,7 @@ async function main() {
         if (!po || !pi) bad.push("code " + (po ? c.in : c.out) + " is not in the baked block");
         else if (!lineOk(forced, { gain: gain, week: week })) bad.push(out.web_name + "→" + inn.web_name + " is neither forced nor a gain to GW" + dHorizon + " (" + gain.toFixed(2) + ")" + (weekFirst ? " nor a gain in GW" + dNext + " (" + week.toFixed(2) + ")" : ""));
         // on a week-first sheet a line's own words say "costs later" exactly when it loses points to the horizon, on the roster the sheet's rule names
-        if (po && pi && G && !laterOk(gain, c.why)) bad.push(out.web_name + "→" + inn.web_name + (gain < 0 ? " loses " + (-gain).toFixed(2) + " to GW" + dHorizon + " and its line does not say costs later" : " gains " + gain.toFixed(2) + " to GW" + dHorizon + " and its line says costs later"));
+        if (po && pi && G && !laterOk(gain, c.why, week, hand)) bad.push(out.web_name + "→" + inn.web_name + (gain < 0 ? " loses " + (-gain).toFixed(2) + " to GW" + dHorizon + (hand && !(week > 0.01) ? " and its line does not say that it costs points and was decided by hand" : " and its line does not say costs later") : " gains " + gain.toFixed(2) + " to GW" + dHorizon + (saysHand(c.why) ? " and its line says that it costs points and was decided by hand" : " and its line says costs later")));
         if (!forced && inEv.ev - outEv.ev <= 0) disagree.push(out.web_name + "→" + inn.web_name + " " + (inEv.ev - outEv.ev).toFixed(2));
         if (String(inLive.status) !== "a") bad.push(inn.web_name + " is status " + inLive.status + " in the draft API");
         if (inEv.starts_last3 < 3) notes.push(inn.web_name + " has " + inEv.starts_last3 + " of 3 starts");
@@ -1011,12 +1014,12 @@ async function main() {
       const free28 = (q) => { const code = codeOf28(q), el = isFinite(code) ? E.draftEl(code, ctx) : null, lv = el ? liveOf(code) : null; return !!el && !!lv && String(lv.status) === "a"; };
       const dP = MM.draftRoster().filter((q) => q.p !== 1 && outs28.indexOf(codeOf28(q)) < 0 && ins28.indexOf(codeOf28(q)) < 0 && free28(q) && E.draftEV(E.draftEl(codeOf28(q), ctx), ctx).starts_last3 > 0)[0];
       const aP = dP ? MM.waiverPool().filter((q) => q.st === "a" && q.p === dP.p && ins28.indexOf(codeOf28(q)) < 0 && outs28.indexOf(codeOf28(q)) < 0 && free28(q))[0] : null;
-      const WORDS = " (costs later: kept for GW" + dNext + " points first)";
-      const planted = (words) => ({ out: codeOf28(dP), in: codeOf28(aP), why: aP.n + " for " + dP.n + ", planted" + (words ? WORDS : "") + ", sign now" });
+      const WORDS = " (costs later: kept for GW" + dNext + " points first)", HWORDS = " (costs Draft points to GW" + dHorizon + "; decided by hand)";
+      const planted = (words) => ({ out: codeOf28(dP), in: codeOf28(aP), why: aP.n + " for " + dP.n + ", planted" + (words === "hand" ? HWORDS : words ? WORDS : "") + ", sign now" });
       const tag = dP && aP ? E.draftEl(codeOf28(dP), ctx).web_name + "→" + E.draftEl(codeOf28(aP), ctx).web_name : null;
       // the audit's faults for the planted line, by kind
       const said = (weekFirst, figs, words, hand) => { const A = audit28(claims.concat([planted(words)]), weekFirst, { at: claims.length, gain: figs.gain, week: figs.week }, hand), mine = A.bad.filter((x) => x.indexOf(tag + " ") === 0);
-        return { rule: mine.some((x) => / is neither forced nor a gain to GW/.test(x)), unsaid: mine.some((x) => / and its line does not say costs later$/.test(x)), oversaid: mine.some((x) => / and its line says costs later$/.test(x)) }; };
+        return { rule: mine.some((x) => / is neither forced nor a gain to GW/.test(x)), unsaid: mine.some((x) => / and its line does not say (costs later|that it costs points and was decided by hand)$/.test(x)), oversaid: mine.some((x) => / and its line says (costs later|that it costs points and was decided by hand)$/.test(x)) }; };
       const up = { gain: -0.71, week: 0.09 }, flat = { gain: -0.71, week: 0.01 }, down = { gain: -0.71, week: -0.2 }, gains = { gain: 0.3, week: -0.2 };
       const can = !!tag;
       assert("E255-a-planted-line-that-raises-the-week-and-costs-later-stands-on-a-week-first-sheet-and-is-caught-when-read-by-the-horizon-alone",
@@ -1026,8 +1029,11 @@ async function main() {
         can && said(true, down, true).rule && said(false, down, true).rule && said(true, flat, true).rule,
         can ? tag + " planted at −0.20 in GW" + dNext + " and −0.71 to GW" + dHorizon + ": caught on a week-first sheet and on a horizon sheet; at +0.01 in the week (not above it): caught" : "no line could be planted");
       assert("E263-a-line-that-lowers-the-week-stands-on-a-list-decided-by-hand-with-its-words-and-its-figures-and-not-without-them",
-        can && !said(true, down, true, true).rule && said(true, down, true, false).rule && said(true, { gain: NaN, week: -0.2 }, true, true).rule && (!wfNow28 || said(true, down, false, true).unsaid),
-        can ? tag + " planted at −0.20 in GW" + dNext + " and −0.71 to GW" + dHorizon + ": stands by hand, is caught on the builder's own list, and is caught by hand when a figure is missing or the words costs later are" : "no line could be planted");
+        can && !said(true, down, "hand", true).rule && said(true, down, true, false).rule && said(true, { gain: NaN, week: -0.2 }, "hand", true).rule,
+        can ? tag + " planted at −0.20 in GW" + dNext + " and −0.71 to GW" + dHorizon + ": stands by hand, is caught on the builder's own list, and is caught by hand when a figure is missing" : "no line could be planted");
+      assert("E264-a-line-by-hand-that-lowers-the-week-says-it-costs-points-and-was-decided-by-hand-never-that-it-is-kept-for-the-week",
+        can && (!wfNow28 || (!said(true, down, "hand", true).unsaid && said(true, down, true, true).unsaid && said(true, down, false, true).unsaid && !said(true, up, true, true).unsaid && said(true, up, "hand", true).unsaid && said(true, down, "hand", false).unsaid)),
+        !can ? "no line could be planted" : wfNow28 ? tag + ": with its own words it stands; with the week's words, with none, or with those words on a line that does raise the week or on the builder's own list, it is caught" : "the sheet is not week-first, so no line carries the words and the rule is not applied");
       // the words rule is the week-first sheet's (the horizon sheet before the run writes no such words)
       const w1 = can && wfNow28 ? { a: said(true, up, true), b: said(true, up, false), c: said(true, gains, true), d: said(true, gains, false) } : null;
       assert("E255-mutation-a-line-that-loses-to-the-horizon-without-the-words-costs-later-or-gains-with-them-is-caught",

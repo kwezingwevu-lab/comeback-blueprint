@@ -188,6 +188,7 @@ const placeText = (nr) => !nr.placeKnown ? "not yet known (of " + nr.of + ")"
     " of " + nr.of + (nr.placeMin === nr.placeMax ? "" : " (the order is the table after GW" + nr.orderAfter + ", bottom first, and GW" + nr.orderAfter + " is still to be played)");
 // E-203: after the run every written line can be carried out as written. "sign now" lines first; locked players only
 // under next_run, each with a drop taken from the roster those signings leave.
+const byHand = !settled && !!sheet.record;   // E-263: a list decided by hand may give points up; the line says so in its own words, and it is no conflict below
 const claims = settled ? LN.now.map((c) => ({
   out: code(c.drop), in: code(c.add),
   // E-219: ranked by this gameweek's points first, the horizon only breaks ties; a line that costs points later says so
@@ -198,7 +199,7 @@ const claims = settled ? LN.now.map((c) => ({
   // E-225 (the manager's rule of 30 Nov 2026, "GW13 points above all"): before the run the sheet is week-first too; each line
   // gives its points in this gameweek and to the horizon, and a line that loses points to the horizon says so
   why: nm(c.add) + " for " + nm(c.drop) + " (" + POS[P[c.add].p] + "), " + (c.kind === "backup" ? (c.of ? "backup for " + nm(c.of) : "backup (another drop)") : "first choice") +
-    (WK ? ": " + sg1(c.gainWeek) + " Draft expected points in GW" + next + ", " + sg1(c.gain) + " to GW" + dEnd + (c.gain < 0 ? " (costs later: kept for GW" + next + " points first)" : "")
+    (WK ? ": " + sg1(c.gainWeek) + " Draft expected points in GW" + next + ", " + sg1(c.gain) + " to GW" + dEnd + (c.gain < 0 ? (byHand && !(c.gainWeek > 0.01) ? " (costs Draft points to GW" + dEnd + "; decided by hand)" : " (costs later: kept for GW" + next + " points first)") : "")
       : ": +" + f1(c.gain) + " Draft expected points to GW" + dEnd) +
     // E-240 (11 Dec 2026): the model's own land odds are not written here. The app prints this line, and one read "lands in
     // 100% of 2000 simulated waiver runs"; E-233 and N5 keep the model's odds, and any 0% or 100%, out of what the manager reads.
@@ -221,7 +222,7 @@ const byP = (k) => dxi.xi.filter((p) => p.p === k).map((p) => code(p.id));
 // Every written claim is forced (out not status a, or no start in three) or a gain to the Draft horizon under the
 // engine that ranks the sheet (qa/smoke_wk.cjs check 28, E-126), and its incoming player is status a. The app's older
 // five-gameweek draftEV is asked too, and a disagreement is printed as a note, not a conflict.
-const notes5 = [], notesHand = [], byHand = !settled && !!sheet.record;   // E-263: a list decided by hand may give points up; that is said, not a conflict
+const notes5 = [], notesHand = [];
 LN.now.forEach((q) => {
   const o = E.draftEl(code(q.drop), CTX), i = E.draftEl(code(q.add), CTX);
   if (!o || !i) { conflicts.push("claim " + nm(q.add) + " for " + nm(q.drop) + ": a code does not resolve in data/live.json"); return; }
