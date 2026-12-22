@@ -2,7 +2,7 @@
 
 The undated hand-over file for this build, in the nine headings of `docs/WORKING_ACROSS_APPS.md` (proposed in pull request 7, adopted by the repository owner on 21 December 2026, 22:24 SAST, in his words: "Adopt it"). Dated copies under `fpl/retests/` are history.
 
-Last written: 22 December 2026, 01:59 SAST (23:59 UTC). Written so that a session on a new machine can carry on from this file alone.
+Last written: 22 December 2026, 10:35 SAST (08:35 UTC), by the Claude Code session. Sections 1, 4, 5, 6, 8 and 9 are its own; the figures in sections 2, 3 and 7 are the Claude Duet task's unless a line says otherwise. Written so that a session on a new machine can carry on from this file alone.
 
 ## 1. Owner
 
@@ -64,21 +64,23 @@ Before it: the Claude Duet task "Run the GW16 FPL Mission Control refresh in Cla
 
 ## 4. Not proven
 
+- **GW16 was still open at 10:24 SAST (08:24 UTC) on 22 December**, read by the Claude Code session: event 16 `finished` false, `data_checked` false, average 65; all ten matches at 90 minutes with `finished_provisional` true and `finished` false; `event-status` shows bonus not added for 19, 20 and 21 December; the Draft game `current_event_finished` false. The GW17 to GW20 deadlines and waiver times in section 3 were read again at the same time and have not moved.
 - GW16 is not final (see section 3). Final scores for Rogers and N.Jackson, and the final Classic rank, are still to be read.
 - No GW17 solve on a closed GW16 has been run. No moves for GW17 have been given to the owner.
 - **GitHub's `gate` check on this branch is red** on every head so far (02738ac, 58f5d4c, 5972259, 2e8ff1d, and it will be on this commit): steps 1 to 24 pass, step 25 (`verify.sh`, the reconciliation against the live game) fails on its live lines only (prices, ownership, player status, entry points, next deadline), steps 26 to 49 do not run, step 50 fails. The cause is the 18 December block, not this branch's changes. It clears only with a fresh GW17 block.
 - The full local gate, the two-build hash check, the cross-check and the privacy check have not been run on a GW17 block.
 - The archived Claude Code session's record before 19 December 03:52 UTC was not read.
-- The game's signed-in squad and free-transfer screen. The second forecast view: its host is refused from Claude Duet and the chain keeps the 11 December copy, marked stale.
+- The game's signed-in squad and free-transfer screen. The second forecast view: its host was refused from Claude Duet; it answers from the Claude Code session (HTTP 200, 08:24 UTC on 22 December), so the SOLIO stage should refresh it. That changes the inputs against the trial run and is to be said in the record.
 
 ## 5. In flight
 
+- **Ready on the Claude Code machine (22 December, 10:30 SAST):** a clean clone on this branch; `/tmp/prev_mc_data_66203db.json` rebuilt from the repository (502,874 bytes, sha256 18429a6e...2e9b9, as section 7 step 4 gives it); `data/forecast_ledger.json` equal to 66203db's. `/tmp` may not survive a restart of the machine: check the hash again before the chain. Not installed yet: the npm packages and the Python venv (section 6).
 - Nothing of the Claude Duet task's is unpushed. Its trial block, logs and review mirrors live only on its cloud computer and are not needed again.
 - The matches feature on the `-wip-21dec` branch (section 2) is in nobody's hands.
 
 ## 6. Waiting on the owner of the repository
 
-- **The install on any new machine.** His "Install them" (21 December 22:33 SAST) covered the Claude Duet task's cloud computer only. A new machine asks him once before `npm ci` and the Python packages.
+- **The install on the Claude Code machine: `npm ci` in `fpl/` and `pipeline/requirements.txt` in a Python venv.** Asked on 22 December at 10:35 SAST; until he answers, neither is installed and no solve can run. His "Install them" (21 December 22:33 SAST) covered the Claude Duet task's cloud computer only.
 - **Wildcard 1: GW17 against GW19.** Open since 16 December. To be put to him as a call, not a question, with the GW17 solve.
 - Asked by the Claude Duet main channel on 21 December, not yet answered: whether it was he who marked pull requests 7 and 8 ready for review.
 - Merging pull request 8 (and 7) is his. Nothing here asks him to.
@@ -111,20 +113,22 @@ Before it: the Claude Duet task "Run the GW16 FPL Mission Control refresh in Cla
 
 - **Tools, as installed on the Claude Duet task's cloud computer on 21 December (on his yes):** Node 22 (v22.24.0 there; the `gate` workflow uses 22); `npm ci` in `fpl/` (37 entries in `node_modules`); Python 3 (3.13 there; the workflow uses 3.11) with `python3 -m venv /home/user/fplvenv` and `/home/user/fplvenv/bin/pip install -r pipeline/requirements.txt`, which pins scipy 1.17.1 and numpy 2.4.6. The Node stages use built-ins only; the solver needs scipy and numpy; the build needs the npm packages. If the venv sits elsewhere, change the `PATH=` prefix in section 7 to match.
 - **Hosts that must answer:** fantasy.premierleague.com and draft.premierleague.com (public feeds, no sign-in), the npm and PyPI registries for the install, and github.com. From Claude Duet, fpl.solioanalytics.com and www.premierleague.com are refused and are not worked around; the chain then keeps the last second-view copy and marks it stale. If a new machine reaches them, the SOLIO stage refreshes that view, which changes the inputs against the trial run: say so in the record.
-- **Test browser:** none in Claude Duet. Whether one can be installed on a Claude Code machine was not tried by this task; it is an install like any other and needs his yes.
+- **The Claude Code machine:** Node 22.24.0, Python 3.13.18. Its cloud environment is "FPL Mission Control" (created on the owner's approval, 22 December 10:24 SAST), which allows fantasy.premierleague.com, draft.premierleague.com, fpl.solioanalytics.com and the package registries; the Default environment it started on refused all of the game's hosts. A new session for this work should be started on that environment.
+- **Test browser:** Chromium build 1243, the one Playwright 1.63.0 looks for, came with the Claude Code machine under `/opt/pw-browsers`; nothing to install for the Chromium suites. No suite has been run with it yet. WebKit is not there: `qa/webkit.js` and `qa/ios.cjs` are read from GitHub unless the owner agrees to an install. None in Claude Duet.
 - No secrets. Every feed is public. Nothing signs in to the game.
 - The helper scripts are in the repository: `retests/gw16_rehearsal/ci_read.sh`, `gate_read.cjs` and `xcheck.cjs`.
 
 ## 9. Runs and schedules
 
-Four one-off timed checks were set by the Claude Duet main channel on 21 December (its record; the owner's "Yes" at 23:34 SAST). Each one only wakes the Claude Duet task; none carries a repository or publishes by itself. **When the work moves, the main channel re-points or replaces them. Until the new owner has its own, treat every time below as a deadline to be met by whoever section 1 names.**
+**The Claude Code session's own four one-off timed wakes are set** (22 December, 10:25 SAST). Each one wakes this session itself, which holds the repository.
 
-| When (SAST) | What it does |
-|---|---|
-| Tue 22 Dec 08:00 | The GW17 solve (section 7), if the game has closed GW16. If not, name a later time. |
-| Thu 24 Dec 09:00 | The final Draft claims: a fresh pull, flags and news since the solve, the claims list confirmed or changed, before 13:00 SAST. |
-| Fri 25 Dec 13:15 | After the waiver run: which claims landed, the Draft eleven for GW17, the page republished on a full pass. |
-| Sat 26 Dec 10:00 | The final Classic check: flags, press conferences, prices; transfer, captain, eleven, bench and the Wildcard 1 call before 13:00 SAST. |
+| When (SAST) | UTC | Identifier | What it does |
+|---|---|---|---|
+| Tue 22 Dec 17:30 | 15:30 | trig_017BvJ8zkofYvaozzpv9uUda | The GW17 solve (section 7), if the game has closed GW16. If not, a wake is set for Wed 23 Dec 08:00, and after that a later time is named and set. |
+| Thu 24 Dec 09:00 | 07:00 | trig_01FHFLgZQuxtVtc5pTJkGrdC | The final Draft claims, before 13:00 SAST: a fresh pull, flags and news since the solve, the list confirmed or changed. |
+| Fri 25 Dec 13:15 | 11:15 | trig_01Qm52w8ofDNRdmKNeWsnS68 | After the waiver run: which claims landed, the Draft eleven for GW17, the page republished on a full pass. |
+| Sat 26 Dec 10:00 | 08:00 | trig_01TKEMTKbG8EsVGtVZqH1KgQ | The final Classic check before 13:00 SAST: transfer, captain, eleven, bench and the Wildcard 1 call. |
 
+- **The Claude Duet checks can now be switched off.** Read on 22 December at 10:23 SAST, four were still enabled in its main channel: Tuesday 17:30 (trig_01AiubTCt5CKeoYUmsgT95B9), Thursday 09:00 (trig_012tP3wZTnMKVNrL5kiCsKdc), Friday 13:15 (trig_01V3eYUYEvdgk73M1bcuh8zU) and Saturday 10:00 (trig_01RBGNhkqHP56PJCYHDUnPLH). This session does not touch them. If one still fires, section 1 tells the task to do nothing.
 - The archived Claude Code session's own Friday refresh was switched off on 18 December (that week's record). Whether it held any other routine was not read.
 - One publisher per run. The page is republished only on a full local gate and a green `gate` check on the pushed commit.
