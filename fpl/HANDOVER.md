@@ -6,11 +6,11 @@ Last written: 22 December 2026, 01:59 SAST (23:59 UTC). Written so that a sessio
 
 ## 1. Owner
 
-**Claude Duet, task "Set up your GW17 FPL moves"**, since 21 December 2026, 22:04 SAST.
+**Claude Code, session "FPL Mission Control GW17"** (session_019TnFN9Zm7afVbu1n1zgATL), since 22 December 2026, 10:25 SAST. It is the only owner and the only publisher. The Claude Duet task "Set up your GW17 FPL moves" owned the work from 21 December 2026, 22:04 SAST until then.
 
-A fresh Claude Code session takes over next. The owner of the repository asked for the move on 22 December at 01:52 SAST, in his words: "Move GW17 FPL and the Deal Spotter/Scrapper to Claude Code as well". **That session changes this line in its first commit on this branch.** Until this line, as it reads on GitHub, names a Claude Code session, the Claude Duet task remains the owner, so that no deadline is left with nothing watching it:
+The owner of the repository asked for the move on 22 December at 01:52 SAST, in his words: "Move GW17 FPL and the Deal Spotter/Scrapper to Claude Code as well", and at 10:12 SAST: "Restart the FPL build in Claude Code".
 
-- A timed wake that reaches the Claude Duet task first reads this file on GitHub. If this line has changed, the task does nothing and says in its thread that the work has moved. If it has not changed, the task does the wake's work.
+- A timed wake that still reaches the Claude Duet task reads this file on GitHub first, sees this line, does nothing, and says in its thread that the work has moved.
 - Only one owner publishes the page in a run.
 
 Before it: the Claude Duet task "Run the GW16 FPL Mission Control refresh in Claude Duet" (16 to 18 December). Before that: the Claude Code session "FPL Mission Control master prompt", which stopped on the weekly usage limit on 19 December at 22:31 UTC and has since been archived (the Claude Duet main channel's record).
