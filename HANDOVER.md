@@ -83,7 +83,7 @@ Answered since the last hand-over, and done: the app's page shows v19.3 ("Update
 
 ## 7. Next step
 
-Read GitHub's run on the open pull request (K93). Then the open items that need no decision: K92 (a Strava sync closes the open Track > Runs pane), what is left of K57 after the 22-day block ends on 26 Dec, and K85 if a crash names itself again. Everything else waits for his answers in heading 6.
+Read GitHub's run on pull request 13 (K93, one run per update); merging it is asked for first. Then the open items that need no decision: K92 (a Strava sync closes the open Track > Runs pane), what is left of K57 after the 22-day block ends on 26 Dec, and K85 if a crash names itself again. Everything else waits for his answers in heading 6.
 
 ## 8. Needs
 
