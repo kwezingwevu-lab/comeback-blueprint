@@ -48,23 +48,44 @@ The GitHub app is for browsing; uploading a file is done on the website.
 
 ---
 
-## Part 6 — Run the app on the phone
+## Part 5b — Open the app in one tap (the everyday way)
 
-GitHub shows HTML files as text, so opening the file in the GitHub app does not run it. You need it served as a web page. Two honest options:
+Open https://claude.ai/artifact/NDrDPTJAEX2L8CX2AHeT3L in the Claude app or any browser where you are signed in to Claude. It opens straight into the app. Your logs are kept in this browser and in your Claude account, so the same link on your laptop picks them up. Backups save through the Save prompt Claude shows. If you have logs in an older copy (the app file or the web link), save a backup there and use Home → Data → Restore in the artifact once.
 
-**Option A — GitHub Pages (free, but the repository must be public).** In Safari: repository → **Settings** → **Pages** → Source: *Deploy from a branch* → Branch `main`, folder `/ (root)` → Save. After a few minutes the app is at
-`https://kwezingwevu-lab.github.io/comeback-blueprint/dist/ComebackBlueprint.html` (your GitHub username is kwezingwevu-lab)
-Open it in Safari → Share → **Add to Home Screen**. It launches like an app.
-*Know what public means:* the file contains suburb-level coordinates for the calendar distances (two decimals, roughly a kilometre) and your profile defaults (age, height, starting weight). No house number, no logged data — your logs live only in the phone's browser storage and your backup files. If that is more than you want public, use Option B.
+## Part 5c — Ask the coach (inside the artifact link only)
 
-**Option B — keep it private (GitHub Pro).** GitHub Pages on a private repository needs the Pro plan (paid). Same Settings → Pages steps; the site is still reachable by anyone with the link, but the source repository stays private.
+In the artifact the Coach's Brief has an "Ask the coach" button, and Lift, Track, Fuel and Events have question chips. The first time you tap one, Claude asks your permission once. It asks once more after the 13 Nov update, because the page can now send a picture you pick. After that, a tap sends the question and the numbers it needs to Claude on your own account and the answer appears in the sheet. It is advice: it cannot change your programme, and the next targets always come from the app. "Explain this week" on the Weekly Review and "Debrief this session" on Lift work the same way. The quick log also takes a sentence ("Squat 100 for 5, 5, 4. Weight 88.4. Slept six and a half hours."; the microphone on the keyboard works) or a screenshot from Garmin, Strava or Health (the whole picture is sent, so crop it first if you need to): Claude reads it, the app shows what it found and what it refused, and nothing is saved until you tap Save. Sets you dictate go under today, into the place the Lift tab is set to; everything else can go up to 14 days back. Fuel has a Meal check for a plate or a nutrition label. Nothing is sent unless you tap, and answers are not saved. If you do not see these buttons, the copy of the app you opened is not the artifact link, or Claude is not available there; everything else works the same.
 
-Either way, once the app is on your Home Screen, your data lives in Safari's storage for that site plus the app's IndexedDB vault. Back up weekly with the app's own **Save backup to iCloud Drive / Google Drive** button; restore anywhere with the Data card's Restore picker.
+## Part 6 — Run the app on the phone (installed, works offline)
 
----
+GitHub shows HTML files as text, so opening the file in the GitHub app does not run it. It has to be served as a web page, and once it is, it installs to your Home Screen and keeps working with no signal.
+
+**One-time setup (5 minutes, in Safari):**
+1. Repository → **Settings** → **Pages** → Source: **GitHub Actions**. (Pages on a private repository needs GitHub Pro; on the free plan the repository must be public — see "know what public means" below.)
+2. Repository → **Actions** → **Publish app** → **Run workflow** → Run. Wait for the green tick (about a minute).
+3. Open `https://kwezingwevu-lab.github.io/comeback-blueprint/` in Safari. It forwards to the app.
+4. Share → **Add to Home Screen**. From now on it opens full-screen like an app, and works offline after the first visit.
+5. After any build session, run **Publish app** again. The next time you open the app with signal, it loads the new version (it checks each time it comes back to the foreground); with no or poor signal it opens the saved copy within a few seconds.
+
+**Moving your data to the installed app (do this once).** Each web address has its own storage, and on iPhone a Home Screen app keeps its storage apart from Safari even at the same address, so logs made in another copy do not appear automatically. In the old copy: Home → Data → **Save backup to iCloud Drive**. In the installed app: Home → Data → **Restore** → pick that file.
+
+*Know what public means:* the page source contains your home coordinates to three decimals (about 100 m — enough to pick out the estate, not the house) for the calendar distances, and your profile defaults (age, height, starting weight). The estate's name is no longer shown on any screen. No logged data is published — your logs live only on the phone and in your backup files. If that is more than you want public, use GitHub Pro to keep the repository private.
+
+## Part 7 — Automatic checks on every change (CI)
+
+Every push runs the full QA on GitHub's machines: the Chromium suite, the offline test, the Safari-engine test, and a check that the shipped file is a faithful build of the source. On the phone: GitHub app → repository → **Actions** shows a green tick or a red cross per push. A red cross means do not publish; ask Claude Code to fix it ("CI is red on the latest push — fix it").
+
+## Part 8 — The weekly loop that makes the app smarter
+
+1. Log every set in Lift. The next-target line on each exercise tells you the load for next time.
+2. Friday: Home → Weekly Review → **Copy this week for Claude** → paste into a Claude chat. Act on the one change it gives you.
+3. Saturday: Home → Data → **Save backup to iCloud Drive**.
+4. Monthly: start a Claude Code session with PROMPT-KICKOFF.md and the ask "run the calendar helper and add the verified events".
 
 ## Things that are not possible, so you do not waste time trying
 
 - Opening `dist/ComebackBlueprint.html` in the GitHub app or via the "Raw" link: shows source code, not the app.
 - Running Claude Code *on* the iPhone: the app is a client; the cloud session does the work.
 - Linking the app directly to iCloud Drive or Google Drive: no web API for that; the backup file is the permanent copy.
+- Direct Garmin or Apple Health sync from a web page: not possible; the Shortcut paste route in the Data card is the bridge.
+- Vibration on iPhone: Safari has no vibration API; the rest timer beeps instead (turn the ringer on).
