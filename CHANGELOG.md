@@ -1,5 +1,9 @@
 # CHANGELOG.md — what has shipped (newest first)
 
+## 22 Dec 2026 - test repair, no app change (K32)
+
+- The check "AD-S1 two copies" (a second open copy of the app must not overwrite the first one's log) failed on GitHub on a records-only commit. The test browser had opened the second tab on an empty store of its own. The check now sees that at document start and runs the scenario again; the figures are in `IMPROVEMENTS.md` K32. The app is the same build, `d7ca471458d5`.
+
 ## 22 Dec 2026 - v19.3: race week counts the race only on race day, one-row delete, and a type picker in Claude's log
 
 Built by the Claude Code session that took over from Claude Duet, from the queue that needed no decision. No set, dose, pace or food amount changed.
