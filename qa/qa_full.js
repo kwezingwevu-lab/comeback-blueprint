@@ -1152,13 +1152,21 @@ const cloudRun=async(label,fn)=>{let r=null,n=0;for(let a=0;a<BLIND_MAX;a++){r=a
  await done(q);}
 
 // ---- (e) Two open copies reload from storage instead of overwriting each other
-{const c=await b.createBrowserContext();const A=await page(c,'2026-12-21',SEED({cb2_weight:DEMO_W}));A.__ctx=c;const B2=await page(c,'2026-12-21','');
- const wrote=await tryEval(B2,async()=>{let el=null;for(let i=0;i<50&&!(el=document.getElementById('qW'));i++)await new Promise(r=>setTimeout(r,100));if(el){el.value='91,0';quickLogWeight();}await new Promise(r=>setTimeout(r,100));return !!el;});
- await A.bringToFront();let ra=null;for(let i=0;i<60&&!(ra&&ra.n===3);i++){await wait(150);ra=await tryEval(A,()=>({n:DB.weight.length,toast:document.getElementById('toast').innerText}));}
- await tryEval(A,()=>{DB.weight.push({date:'2026-12-16',v:90.2});DB.save();});
- const rb=await tryEval(A,()=>JSON.parse(localStorage.getItem('cb2_weight')||'[]').map(w=>w.date).join(','));
- T('AD-S1 two copies: a second open copy takes the first one\'s new log and says so, so its next save keeps both entries (no last-write-wins)',wrote===true&&!!ra&&ra.n===3&&/Another open copy/.test(ra.toast||'')&&/2026-12-16/.test(rb||'')&&(rb||'').split(',').length===4,JSON.stringify({wrote,ra,rb}));
- await B2.close();await done(A);}
+/* K32, built 22 Dec 2026 (GitHub job 157516181369 failed here): under load headless Chromium sometimes opens the second tab of a context on an EMPTY store of its own, so the two tabs never share a
+   log, no storage event ever comes, and the app has nothing to react to. TWIN runs in the second tab at document start, before any app code, and marks the run blind when the first tab's weigh-ins are
+   not there. A blind run is thrown away on that word alone, never on its result, and the scenario runs again in a fresh context (cloudRun, at most BLIND_MAX times; blind every time = FAIL). */
+{const TWIN="window.__twinBlind=!localStorage.getItem('cb2_weight');";
+ const r2=await cloudRun('AD-S1 two copies',async()=>{const c=await b.createBrowserContext();const A=await page(c,'2026-12-21',SEED({cb2_weight:DEMO_W}));A.__ctx=c;
+  const held=await tryEval(A,()=>JSON.parse(localStorage.getItem('cb2_weight')||'[]').length);   // the first tab holds its two weigh-ins, so an empty second tab is the browser and not the app
+  const B2=await page(c,'2026-12-21',TWIN);
+  if(held===2&&(await tryEval(B2,()=>window.__twinBlind))===true){await B2.close();await done(A);return {blind:true,held};}
+  const wrote=await tryEval(B2,async()=>{let el=null;for(let i=0;i<50&&!(el=document.getElementById('qW'));i++)await new Promise(r=>setTimeout(r,100));if(el){el.value='91,0';quickLogWeight();}await new Promise(r=>setTimeout(r,100));return !!el;});
+  await A.bringToFront();let ra=null;for(let i=0;i<60&&!(ra&&ra.n===3);i++){await wait(150);ra=await tryEval(A,()=>({n:DB.weight.length,toast:document.getElementById('toast').innerText}));}
+  await tryEval(A,()=>{DB.weight.push({date:'2026-12-16',v:90.2});DB.save();});
+  const rb=await tryEval(A,()=>JSON.parse(localStorage.getItem('cb2_weight')||'[]').map(w=>w.date).join(','));
+  await B2.close();await done(A);return {blind:false,held,wrote,ra,rb};});
+ const {wrote,ra,rb}=r2;
+ T('AD-S1 two copies: a second open copy takes the first one\'s new log and says so, so its next save keeps both entries (no last-write-wins)',r2.blind===false&&r2.held===2&&wrote===true&&!!ra&&ra.n===3&&/Another open copy/.test(ra.toast||'')&&/2026-12-16/.test(rb||'')&&(rb||'').split(',').length===4,JSON.stringify(r2));}
 
 // ---- (f) Copy: where the other data lives, and photos are not in the backup file
 {const q=await ctxPage('2026-12-21',{});
