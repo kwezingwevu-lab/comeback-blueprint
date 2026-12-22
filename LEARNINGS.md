@@ -283,6 +283,15 @@ See CLAUDE.md §6 for the numbered list. Additions:
 - 2026-12-21: "Promise was collected" came through the suite's own catch in both GitHub runs, so it was an awaited page evaluation whose promise the browser's garbage collector took, not a stray rejection. Where it was is still unknown (K85). The crash line added in v19 names the last three checks, which is what was missing on 11 Dec.
 - 2026-12-21: before merging the default branch into a long-lived branch, list what the default branch alone holds (`git rev-list HEAD..origin/main`, `git diff --quiet HEAD origin/main -- fpl`). Here it was one commit on a September copy of the app and nothing under `fpl/`; with anything else there, "keep mine" would have deleted another stream's work at merge time.
 
+## 22 Dec 2026 - v19.4 (K92, a redraw in place)
+
+- Keeping a page in place keeps everything the rebuild used to reset. The rebuild also set the date fields to today; the first version of `trackRefresh()` did not, so after midnight a weigh-in would have replaced yesterday's. Before a rebuild is replaced by a patch, list every value the rebuild set, not only what it drew.
+- `renderHome()` marks the new day as seen, so `dayRoll()` does not fire after a background redraw. Whatever is redrawn in that pass has to handle the new date itself.
+- Do not put a redraw off with a timer. The first version left Regions stale while he typed; the second redrew it 400 ms after he left the field, and that stopped Play, replaced a list he had just opened and cleared a refused number. The third updates what is around the field at once and has nothing to run later.
+- Home and Track > Regions hold blocks of the same id (`gmQuests`, `gmWeeks`); `getElementById` finds Home's. Look them up inside the pane, in the app and in the checks.
+- A list's position number (`data-dell`) is not the row's identity. Match by everything the row says: date and lift alone matched two tests of one day, and Delete took the wrong one.
+- A check for "the row keeps its place" has to add the new row between the first row in sight and the row under test; added at the top, any anchor passes.
+
 ## 22 Dec 2026 - v19.3 (the first build from Claude Code after the move)
 
 - 22 Dec 2026: a count that says "done" must ask for the one item nothing else can stand in for. Race week counted run days against a plan of four and never asked that one of them was the race. For every "n of n" that marks a week complete, name the item that has no substitute and check it by itself.
