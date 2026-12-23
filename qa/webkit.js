@@ -10,7 +10,7 @@ await ctx.route(u=>!(u.protocol==='file:'||u.protocol==='data:'||u.protocol==='b
 await ctx.addInitScript(iso=>{const R=Date;const fixed=new R(iso+'T09:00:00+02:00').getTime();class M extends R{constructor(...a){if(a.length===0)super(fixed);else super(...a);}static now(){return fixed;}}window.Date=M;window.OPENALL=v=>document.querySelectorAll('#view-'+v+' .fold').forEach(f=>f.classList.add('open'));
   const store={};window.__cs=store;window.storage={async get(k){if(!(k in store))throw new Error('nf');return{key:k,value:store[k]};},async set(k,v){store[k]=String(v);return{key:k,value:v};},async delete(k){delete store[k];return{key:k}},async list(){return{keys:Object.keys(store)}}};},iso);
 const p=await ctx.newPage();const errs=[];p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>{if(m.type()==='error')errs.push(m.text());});
-const file=fs.existsSync(path.resolve(__dirname,'ComebackBlueprint.html'))?path.resolve(__dirname,'ComebackBlueprint.html'):path.resolve(__dirname,'../dist/ComebackBlueprint.html');
+const file=path.resolve(__dirname,'../dist/ComebackBlueprint.html');
 await p.goto('file://'+file,{waitUntil:'load'});await wait(1200);
 T('webkit boot: DB + switchView defined',await p.evaluate(()=>typeof DB==='object'&&typeof switchView==='function'));
 T('webkit boot: Legs A CTA (Sat 5 Dec)',/Start today.*Legs A/.test(await p.evaluate(()=>document.querySelector('.cta')?.textContent||'')));
@@ -604,7 +604,15 @@ try{await require('./fx_webkit')((n,ok,d)=>T('webkit 4D: '+n,ok,d));}catch(e){T(
  const L2=[];for(let i=0;i<14;i++)L2.push(N('2026-12-'+String(5+i).padStart(2,'0'),'Easy',4+i/10,1500+i));
  const k=await go('2026-12-23',{cb2_runs:L2},async()=>{const W=ms=>new Promise(r=>setTimeout(r,ms)),o={},open=()=>[...document.querySelectorAll('.track-pane.on')].map(x=>x.id).join(),add=id=>{stravaMerge([{date:'2026-12-22',type:'Strava run',dist:6,time:2100,sid:id,src:'strava'}]);rerenderAll();};switchView('track');await W(300);document.querySelector('.track-tabs button[data-tp="mileage"]').click();await W(300);const row=()=>[...document.querySelectorAll('#runList .del')].find(x=>/^2026-12-10/.test(x.dataset.delr)),y=()=>Math.round(row().getBoundingClientRect().top);row().scrollIntoView({block:'center'});await W(150);o.y0=y();add('1');await W(250);o.y1=y();o.a=open();
    document.querySelector('.track-tabs button[data-tp="weight"]').click();await W(200);const v=document.getElementById('wVal');v.focus();v.value='83,7';add('2');await W(200);o.b=open();o.v=document.activeElement===v&&v.isConnected&&v.value;return o;});
- T('webkit K92 a sync while Track > Runs is open leaves it open with the row in sight where it stood, and a weight half typed stays in its field with the cursor',!k.err&&k.a==='tp-mileage'&&k.y0>0&&Math.abs(k.y1-k.y0)<=1&&k.b==='tp-weight'&&k.v==='83,7'&&k.pe.length===0,JSON.stringify(k));}
+ T('webkit K92 a sync while Track > Runs is open leaves it open with the row in sight where it stood, and a weight half typed stays in its field with the cursor',!k.err&&k.a==='tp-mileage'&&k.y0>0&&Math.abs(k.y1-k.y0)<=1&&k.b==='tp-weight'&&k.v==='83,7'&&k.pe.length===0,JSON.stringify(k));
+ const current=await go('2026-12-23',{cb2_sessions:[S('legsA','2026-12-12','ga1')]},async()=>{
+   const W=ms=>new Promise(r=>setTimeout(r,ms));switchView('track');await W(200);
+   document.querySelector('.track-tabs button[data-tp="regions"]').click();await W(250);
+   document.querySelectorAll('#rwCard details').forEach(d=>d.open=true);
+   const goal=document.getElementById('rw-vit-goal'),wrap=document.getElementById('gmWrap-track'),before=!!wrap.querySelector('.gm-lw');
+   goal.focus();goal.value='83';DB.sessions.push({id:'first',day:'legsA',loc:'gym',dateISO:'2026-12-23',entries:{ga1:[{r:'8',w:'40'}]}});DB.save();rerenderAll();
+   return {before,held:document.activeElement===goal&&goal.value==='83',current:wrap.isConnected&&!wrap.classList.contains('lw')&&!wrap.querySelector('.gm-lw')&&document.querySelector('#gmTop .chs').textContent==='this week'};});
+ T('webkit K92 the first set clears Last week during a Rewards edit',!current.err&&current.before&&current.held&&current.current&&!current.pe.length,JSON.stringify(current));}
 T('webkit: no page/console errors',errs.length===0,errs.join('|').slice(0,300));
 await b.close();
 const pass=R.filter(x=>x.ok).length;console.log(R.filter(x=>!x.ok).map(x=>'FAIL: '+x.name+' → '+String(x.detail||'').replace(/\s+/g,' ').slice(0,400)).join('\n')||'WEBKIT ALL PASS');NOTES.forEach(n=>console.log('NOTE: '+n));console.log('WEBKIT RESULT:',pass+'/'+R.length);process.exit(pass===R.length?0:1);})().catch(e=>{console.error('WEBKIT CRASH:',e.message);process.exit(2);});

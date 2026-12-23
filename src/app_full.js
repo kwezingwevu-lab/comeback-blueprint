@@ -2828,7 +2828,7 @@ function trackRefresh(){try{const pane=document.querySelector("#view-track .trac
   {const t=todayISO();["wDate","meDate"].forEach(i=>{const e=document.getElementById(i);if(e&&e.max!==t){if(e.value===e.max)e.value=t;e.max=t;}});}
   _tpDrawn={};
   if(k==="regions"&&inP&&a.matches('#rwCard input:not([type="checkbox"]),#rwCard select')){ /* he is in a field of the Rewards card, which this pane draws: everything else in it that a log moves is brought up to date around the card, and the whole pane is drawn when it is next opened (Home has blocks of the same id, so they are looked up in the pane) */
-    const g=gmSafe();if(g&&g.started){[["gmQuests",gmQuestHTML],["gmWeeks",gmWeeksHTML]].forEach(([id,f])=>{const e=pane.querySelector("#"+id);if(e)e.outerHTML=f(g);});gmScrubTo(sw||g.wk);}rwRepaintLight();}
+    const g=gmSafe();if(g&&g.started)gmRefreshTrackWeek(pane,g,sw);rwRepaintLight();}
   else{_tpDrawn[k]=true;TP_DRAW[k]();if(k==="regions"&&sw){const sl=document.getElementById("gmWk");if(sl){sl.value=sw;gmScrubTo(sw);}}} /* the past week he was looking at stays */
   const p=document.getElementById("p22Score");if(p)p.outerHTML=p22ScoreHTML();aiSlotSync("chips:track");
   if(inP&&!document.contains(a)){const n=back()||document.querySelector('.track-tabs button[data-tp="'+k+'"]');if(n)n.focus({preventScroll:true});}
@@ -4636,7 +4636,31 @@ function gmBlockNote(ws){try{const st=gmLiftDays(ws,gmFallback()).map(d=>{const 
 /* Race week’s Thursday Upper B, by the grid’s own date: its calf raises are out of the week’s dose (review A-S1). */
 function gmSkipToday(){try{const t=liftISO();return liftKeyFor(t)==="upperB"&&gmSkip("upperB",t,"lb9");}catch(e){return false;}}
 /* Track > Regions: the figure on top with Front / Back, the line for the chosen muscle, the bars, the rules */
-function gmTrackTopHTML(s){return `<div class="chart-card gm-top" id="gmTop"><div class="chart-head"><h3>Your body — week ${planWeek()}</h3><span class="chs">${s.lastWeek?"last week until your first set":"this week"}</span></div>${gmFigHTML("track",1)}
+/* Keep the live figure, replay controls and Rewards draft mounted during a sync.
+   The heading, badge and key must describe the same snapshot as the bars. */
+function gmRefreshTrackWeek(pane,s,sw){
+  const top=pane.querySelector("#gmTop");if(!top)return;
+  const fresh=document.createElement("template");fresh.innerHTML=gmTrackTopHTML(s);
+  const read=q=>fresh.content.querySelector(q);
+  for(const q of [".chart-head","#gmKey-track","#gmWeeks","#gmQuests"]){
+    const old=top.querySelector(q),updated=read(q);if(old&&updated)old.replaceWith(updated);
+  }
+  top.querySelectorAll(".gm-note").forEach(note=>note.remove());
+  top.append(...fresh.content.querySelectorAll(".gm-note"));
+  const wrap=top.querySelector("#gmWrap-track");
+  if(wrap){
+    wrap.classList.toggle("lw",s.lastWeek);
+    wrap.querySelector(".gm-lw:not(.gm-past)")?.remove();
+    const badge=read("#gmWrap-track .gm-lw");if(badge)wrap.append(badge);
+  }
+  const slider=top.querySelector("#gmWk"),controls=read("#gmScrub");
+  if(slider&&!controls){gmPlayStop();top.querySelector("#gmScrub").remove();}
+  else if(!slider&&controls){top.querySelector("#gmView").after(controls);gmScrubWire(pane);}
+  const week=Math.min(sw||s.wk,s.wk),current=top.querySelector("#gmWk");
+  if(current){current.max=s.wk;current.value=week;}
+  gmScrubTo(week);
+}
+function gmTrackTopHTML(s){return `<div class="chart-card gm-top" id="gmTop"><div class="chart-head"><h3>Your body — week ${s.wk}</h3><span class="chs">${s.lastWeek?"last week until your first set":"this week"}</span></div>${gmFigHTML("track",1)}
   <div class="seg gm-view" role="group" aria-label="Turn the figure" id="gmView">${(()=>{const y=_gm.ui&&_gm.ui.yaw_track,bk=isFinite(y)&&Math.abs(Math.atan2(Math.sin(y),Math.cos(y)))>Math.PI/2;return `<button type="button" data-gmv="front" aria-pressed="${bk?"false":"true"}"${bk?"":` class="on"`}>Front</button><button type="button" data-gmv="back" aria-pressed="${bk?"true":"false"}"${bk?` class="on"`:""}>Back</button>`;})()}</div>
   ${gmScrubHTML(s)}${gmKeyHTML("track",s)}<div class="gm-line" id="gmLine-track" aria-live="polite">${_gm.ui&&_gm.ui.sel?esc(gmDetailTxt(_gm.ui.sel,s)):"Tap a muscle or a bar below for its numbers."}</div>${gmWeeksHTML(s)}${gmQuestHTML(s)}${gmNotesHTML(s)}</div>`;}
 /* One colour rule for the bars and the body (review B-S1): the percentage of this week's plan, rounded as the bar draws it, picks the band;

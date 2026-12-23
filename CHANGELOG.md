@@ -1,5 +1,10 @@
 # CHANGELOG.md — what has shipped (newest first)
 
+## Unreleased · Track and Rewards (K92)
+
+- When a new week starts while you edit a Rewards goal, Regions updates the week and replay slider without interrupting the edit. Logging the first set clears the “Last week” badge.
+- If you’re replaying an earlier week, it stays selected. “Back to this week” takes you to the latest week.
+
 ## 22 Dec 2026 - v19.4: Track stays where it was when new data arrives (K92)
 
 - A Strava sync, the account copy, another open copy of the app or a restore no longer rebuilds Track from the top while he is on it. The open pane stays open and is redrawn where it stands: the row in sight keeps its place, the focus stays on the same control, and a half-typed weight, tape or test is kept (v19.3 threw it away, which the first note on K92 had missed). `rerenderAll()` calls `trackRefresh()`; if that cannot draw, Track is built again as before.
