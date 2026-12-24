@@ -50,7 +50,14 @@ T('webkit readout: a tap on the roadmap chart prints date, weight and phase',/^\
  const [fc]=await Promise.all([p.waitForEvent('filechooser',{timeout:5000}),p.click('[data-ph="front"]')]);await fc.setFiles(img);for(let i=0;i<80;i++){await wait(100);if(await p.evaluate(()=>/^Saved · /.test(document.getElementById('toast').innerText)))break;}await wait(300);
  const ph=await p.evaluate(async()=>{const a=await phAll();const im=document.querySelector('#phBody .ph-cmp img');const u=a[0]?new Uint8Array(a[0].buf.slice(0,12)):[];const s=String.fromCharCode.apply(null,u);
    return {n:a.length,type:a[0]&&a[0].blob.type,rec:a[0]&&a[0].type,magic:/^RIFF....WEBP/.test(s)?'image/webp':(u[0]===0xFF&&u[1]===0xD8)?'image/jpeg':'?',ok:!!(im&&im.complete&&im.naturalWidth>0)};});
- T('webkit photos: picked photo stored in IndexedDB (bytes, typed by what the encoder wrote) and shown',ph.n===1&&/^image\/(webp|jpeg)$/.test(ph.type)&&ph.rec===ph.type&&ph.magic===ph.type&&ph.ok,JSON.stringify(ph));}
+ T('webkit photos: picked photo stored in IndexedDB (bytes, typed by what the encoder wrote) and shown',ph.n===1&&/^image\/(webp|jpeg)$/.test(ph.type)&&ph.rec===ph.type&&ph.magic===ph.type&&ph.ok,JSON.stringify(ph));
+ const focus=await p.evaluate(async()=>{
+   const previous=document.querySelector('#phBody [data-phdel]');
+   previous.focus();rerenderAll();
+   for(let i=0;previous.isConnected&&i<100;i++)await new Promise(r=>setTimeout(r,50));
+   return !previous.isConnected&&document.activeElement.dataset.phdel===previous.dataset.phdel;
+ });
+ T('webkit K92 the same photo Delete button has keyboard focus after sync',focus);}
 await p.evaluate(()=>switchView('home'));await wait(300);
 fs.mkdirSync(path.resolve(__dirname,'shots'),{recursive:true});await p.screenshot({path:path.resolve(__dirname,'shots/webkit-home-390.png'),fullPage:false});
 await p.evaluate(()=>switchView('lift'));await wait(300);await p.screenshot({path:path.resolve(__dirname,'shots/webkit-lift-390.png'),fullPage:false});

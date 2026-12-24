@@ -5507,7 +5507,7 @@ function tpDraw(k){if(_tpDrawn[k]||!TP_DRAW[k])return;_tpDrawn[k]=true;TP_DRAW[k
 /* K92 (22 Dec 2026): data that arrives while he is on Track (a Strava sync, the account copy, another open copy, a restore) redraws the open pane where it stands.
    The page used to be built again from the top: the pane closed onto Weight, the page jumped to its start and a half-typed number was gone. The other panes are
    drawn afresh when they are opened. A row in sight keeps its place on the screen, so a new row above it cannot slide another row under his finger. */
-function trkKey(e){const D=(e&&e.dataset)||{};if(e&&e.id)return "#"+CSS.escape(e.id);for(const k of ["delr","delw","delme","dk","rg"])if(D[k]!=null)return "[data-"+k+'="'+CSS.escape(D[k])+'"]';return "";}
+function trkKey(e){const D=(e&&e.dataset)||{};if(e&&e.id)return "#"+CSS.escape(e.id);for(const k of ["delr","delw","delme","dk","rg","phdel","phv"])if(D[k]!=null)return "[data-"+k+'="'+CSS.escape(D[k])+'"]';return "";}
 function trackRefresh(){try{const pane=document.querySelector("#view-track .track-pane.on"),k=pane?pane.id.slice(3):"";if(!TP_DRAW[k])return false;
   const a=document.activeElement,inP=!!a&&a!==pane&&pane.contains(a),y=window.scrollY,sw=_gm.sw;
   const mark=e=>{const q=trkKey(e);if(!q)return ()=>null;const i=[...pane.querySelectorAll(q)].indexOf(e);return ()=>pane.querySelectorAll(q)[i]||null;};
@@ -5722,17 +5722,35 @@ async function phShare(){const all=await phAll();if(!all.length)return;const fil
     toast(n===files.length?"Saved "+n+" photo"+(n===1?"":"s"):busy?"Saved "+n+" of "+files.length+" photos. "+SAVE_BUSY_TXT+" for the rest":"Saved "+n+" of "+files.length+" photos — tap Save photos again for the rest",n===files.length,n!==files.length);return;}
   try{if(navigator.canShare&&navigator.canShare({files})){await navigator.share({files,title:"Comeback Blueprint photos"});return;}}catch(err){if(err&&err.name==="AbortError")return;}
   files.forEach((f,i)=>setTimeout(()=>{const a=document.createElement("a");a.href=URL.createObjectURL(f);a.download=f.name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},2000);},i*250));}
+/* The IndexedDB read finishes after trackRefresh. Follow the control that has
+   focus when the list changes, even if the user moved on during the read. */
+function phReplace(el,html){
+  const a=document.activeElement,key=el.contains(a)?trkKey(a):"",rect=key&&a.getBoundingClientRect();
+  el.innerHTML=html;
+  if(!key)return;
+  const next=el.querySelector(key);
+  // A removed photo must never transfer a second Enter to a different Delete.
+  if(!next||next.disabled){focusTarget(document.querySelector("#phCard h3"));return;}
+  focusTarget(next);
+  if(rect.height&&rect.top>=0&&rect.bottom<=window.innerHeight){
+    const dy=next.getBoundingClientRect().top-rect.top;
+    if(Math.abs(dy)>=1)window.scrollBy(0,dy);
+  }
+}
+var _phRead=0;
 function renderPhotos(){const el=document.getElementById("phBody");if(!el)return;
-  phAll().then(all=>{_phURLs.forEach(u=>URL.revokeObjectURL(u));_phURLs=[];const url=p=>{const u=URL.createObjectURL(p.blob);_phURLs.push(u);return u;};
-    if(!all.length){el.innerHTML=emptyMsg("No photos yet. Take front, side and back in the same light and spot; the Roadmap marks every photo week.");return;}
+  const read=++_phRead,current=()=>read===_phRead&&el.isConnected;
+  phAll().then(all=>{if(!current())return;
+    _phURLs.forEach(u=>URL.revokeObjectURL(u));_phURLs=[];const url=p=>{const u=URL.createObjectURL(p.blob);_phURLs.push(u);return u;};
+    if(!all.length){phReplace(el,emptyMsg("No photos yet. Take front, side and back in the same light and spot; the Roadmap marks every photo week."));return;}
     const pose=all.some(p=>p.pose===_phView)?_phView:all[all.length-1].pose,mine=all.filter(p=>p.pose===pose),first=mine[0],last=mine[mine.length-1];
     const fig=(p,cap)=>`<figure><img src="${url(p)}" alt="${cap} ${phName(p.pose).toLowerCase()} photo, ${fmtShort(p.date)}"><figcaption><span>${cap}</span><span>${fmtShort(p.date)} ’${p.date.slice(2,4)}</span></figcaption></figure>`;
     const kb=all.reduce((n,p)=>n+(p.bytes||0),0)/1024,size=kb<1024?Math.max(1,Math.round(kb))+" KB":(kb/1024).toFixed(1)+" MB";
-    el.innerHTML=`<div class="seg ph-seg" role="group" aria-label="Photo pose">${PH_POSES.map(([k,l])=>`<button data-phv="${k}"${k===pose?' class="on"':""}${all.some(p=>p.pose===k)?"":" disabled"}>${l}</button>`).join("")}</div>`
+    phReplace(el,`<div class="seg ph-seg" role="group" aria-label="Photo pose">${PH_POSES.map(([k,l])=>`<button data-phv="${k}"${k===pose?' class="on"':""}${all.some(p=>p.pose===k)?"":" disabled"}>${l}</button>`).join("")}</div>`
       +`<div class="ph-cmp">${mine.length>1?fig(first,"First")+fig(last,"Latest"):fig(last,"Latest")+`<div class="ph-wait">Take the next ${phName(pose).toLowerCase()} photo in your next photo week to compare the two side by side.</div>`}</div>`
       +`<div class="log-list ph-list${yrOff(all)?" yr":""}">${[...all].reverse().map(p=>`<div class="log-row"><span class="ph-th"><img src="${url(p)}" alt=""></span><span class="ld">${(yrOff(all)?fmtShortY:fmtShort)(p.date)}</span><span class="lx">${phName(p.pose)}</span><button class="del" data-phdel="${esc(p.id)}" aria-label="Delete ${phName(p.pose).toLowerCase()} photo, ${fmtShort(p.date)}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4h8v2m-9 0l1 14h8l1-14" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>`).join("")}</div>`
-      +`<div class="ph-foot"><span>${all.length} photo${all.length===1?"":"s"} · ${size} on this phone. Photos are not in the JSON backup (too large): save a copy here.</span><button class="btn btn-ghost" id="phShare">Save photos to Files or iCloud</button></div>`;})
-  .catch(()=>{el.innerHTML=emptyMsg("Photos need browser storage, and this browser is blocking it here, so the photo buttons are off.");document.querySelectorAll("#phCard [data-ph]").forEach(b=>{b.disabled=true;});});}
+      +`<div class="ph-foot"><span>${all.length} photo${all.length===1?"":"s"} · ${size} on this phone. Photos are not in the JSON backup (too large): save a copy here.</span><button class="btn btn-ghost" id="phShare">Save photos to Files or iCloud</button></div>`);})
+  .catch(()=>{if(!current())return;phReplace(el,emptyMsg("Photos need browser storage, and this browser is blocking it here, so the photo buttons are off."));document.querySelectorAll("#phCard [data-ph]").forEach(b=>{b.disabled=true;});});}
 function renderMeasure(){
   const arr=[...DB.measure].sort((a,b)=>a.date.localeCompare(b.date)),el=document.getElementById("meChart");
   const waist=arr.filter(m=>m.waist!=null).map(m=>({x:m.date,value:m.waist})),arm=arr.filter(m=>m.arm!=null).map(m=>({x:m.date,value:m.arm}));

@@ -5722,6 +5722,49 @@ const FXRO="window.addEventListener('error',function(e){if(/ResizeObserver loop/
    !week.err&&week.first&&week.held&&week.second==='Your body — week 2|last week until your first set|true|true|2|2'&&week.logged==='Your body — week 2|this week|false|false|2|2'&&!week.errs.length,JT(week));
  T('V194-3b replay keeps the chosen week across another rollover. Back to this week reaches the new end',
    !week.err&&week.replay==='Your body — week 3|last week until your first set|true|true|3|1'&&/^Week 1 · past/.test(week.past)&&week.live.endsWith('|3|3')&&!week.errs.length,JT(week));
+ // Photos are read from IndexedDB after the synchronous Track redraw. Exercise the keyboard on the new list.
+ const photos=await ctxPage('2026-12-23');
+ await photos.evaluate(async()=>{
+   const c=document.createElement('canvas');c.width=c.height=4;
+   const buf=await new Promise(resolve=>c.toBlob(b=>resolve(b.arrayBuffer()),'image/png'));
+   for(const date of ['2026-12-12','2026-12-19'])await phPut({id:date+'-front',date,pose:'front',w:4,h:4,type:'image/png',buf,bytes:buf.byteLength});
+   switchView('track');document.querySelector('.track-tabs button[data-tp="measure"]').click();
+ });
+ const target='[data-phdel="2026-12-19-front"]';
+ await photos.waitForSelector(target);
+ const y=await photos.evaluate(async selector=>{
+   const del=document.querySelector(selector);del.scrollIntoView({block:'center'});del.focus({preventScroll:true});
+   const y=del.getBoundingClientRect().top;
+   await phPut({...((await phAll())[0]),id:'2026-12-22-front',date:'2026-12-22'});
+   rerenderAll();return y;
+ },target);
+ await photos.waitForSelector('[data-phdel="2026-12-22-front"]');
+ const kept=await photos.evaluate(selector=>({same:document.activeElement===document.querySelector(selector),top:document.querySelector(selector).getBoundingClientRect().top}),target);
+ T('V194-4a a newer photo arrives while Delete has focus. The same photo stays under the cursor and in place',kept.same&&Math.abs(kept.top-y)<=1,JT({y,kept}));
+ await photos.keyboard.press('Enter');
+ const removed=await photos.waitForSelector(target,{hidden:true,timeout:3000}).then(()=>true,()=>false);
+ const left=await photos.evaluate(async()=>({ids:(await phAll()).map(x=>x.id),heading:document.activeElement===document.querySelector('#phCard h3')}));
+ T('V194-4b Enter removes only the focused photo. The heading receives focus instead of the next Delete button',removed&&left.heading&&left.ids.join()==='2026-12-12-front,2026-12-22-front',JT(left));
+ const moved=await photos.evaluate(async()=>{
+   const measure=document.getElementById('meNeck'),share=document.getElementById('phShare');
+   share.focus();rerenderAll();measure.focus();measure.value='38,5';
+   for(let i=0;share.isConnected&&i<100;i++)await new Promise(r=>setTimeout(r,50));
+   return !share.isConnected&&document.activeElement===measure&&measure.value==='38,5';
+ });
+ T('V194-4c the late photo redraw leaves a newer edit alone',moved&&!photos.__errs.length,JT(photos.__errs));
+ const ordered=await photos.evaluate(async()=>{
+   const read=phAll,rows=await read(),pending=[];
+   try{
+     phAll=()=>new Promise(resolve=>pending.push(resolve));
+     renderPhotos();renderPhotos();
+     pending[1](rows);await Promise.resolve();
+     const newest=document.querySelector('#phBody [data-phdel]');
+     pending[0]([]);await Promise.resolve();
+     return newest?.isConnected&&newest.dataset.phdel===rows[rows.length-1].id;
+   }finally{phAll=read;}
+ });
+ T('V194-4d an older read finishing last cannot clear a newer photo list',ordered);
+ await done(photos);
 }
 
 await b.close();

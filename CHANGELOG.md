@@ -2,6 +2,8 @@
 
 ## Unreleased · Track and Rewards (K92)
 
+- On Tapes, a photo’s Delete button keeps keyboard focus and its place on screen when the list refreshes. After deletion, focus moves to the Progress photos heading so another press of Enter cannot delete a different photo.
+- A delayed photo refresh leaves your current edit alone. An older read can no longer replace the latest photo list.
 - When a new week starts while you edit a Rewards goal, Regions updates the week and replay slider without interrupting the edit. Logging the first set clears the “Last week” badge.
 - If you’re replaying an earlier week, it stays selected. “Back to this week” takes you to the latest week.
 
