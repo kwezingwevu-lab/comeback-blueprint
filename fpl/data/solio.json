@@ -2,24 +2,24 @@
  "schema": 1,
  "source": "Solio Analytics",
  "ok": true,
- "fetchedAt": "2026-12-22T14:30:28Z",
- "generatedAt": "2026-12-22T14:30:23.382Z",
+ "fetchedAt": "2026-12-24T19:11:44Z",
+ "generatedAt": "2026-12-24T19:11:45.269Z",
  "confirmedAt": null,
  "gameweek": 17,
  "deadlineIso": "2026-12-26T11:00:00.000Z",
- "blockHash": "58999d92a197f5d0",
- "blockAsOf": "2026-12-22T14:30:25.570Z",
+ "blockHash": "e129af850bf8b44e",
+ "blockAsOf": "2026-12-24T19:11:42.914Z",
  "counts": {
   "rows": 135,
-  "distinct": 61,
+  "distinct": 62,
   "rejected": 0,
   "conflicts": 0,
   "missingLists": [],
-  "matched": 61,
+  "matched": 62,
   "unmatched": 0,
   "ambiguous": 0
  },
- "cutoff": 4.362,
+ "cutoff": 4.389,
  "topN": 30,
  "boundOk": true,
  "rows": [
@@ -27,119 +27,151 @@
    "name": "Haaland",
    "team": "MCI",
    "pos": "FWD",
-   "s": 6.156,
+   "s": 6.082,
    "price": 159,
    "lists": "PCGB"
-  },
-  {
-   "name": "Palmer",
-   "team": "CHE",
-   "pos": "MID",
-   "s": 5.676,
-   "price": 95,
-   "lists": "PCDGAB"
   },
   {
    "name": "B.Fernandes",
    "team": "MUN",
    "pos": "MID",
-   "s": 5.493,
+   "s": 5.658,
    "price": 117,
    "lists": "PCDGAB"
   },
   {
-   "name": "Rogers",
+   "name": "Palmer",
    "team": "CHE",
    "pos": "MID",
-   "s": 5.466,
-   "price": 80,
-   "lists": "PCGAB"
+   "s": 5.519,
+   "price": 95,
+   "lists": "PCDGAB"
   },
   {
    "name": "Thiago",
    "team": "BRE",
    "pos": "FWD",
-   "s": 5.397,
-   "price": 78,
+   "s": 5.48,
+   "price": 79,
    "lists": "PCDGBI"
-  },
-  {
-   "name": "Isak",
-   "team": "LIV",
-   "pos": "FWD",
-   "s": 5.19,
-   "price": 92,
-   "lists": "PCGBO"
   },
   {
    "name": "De Cuyper",
    "team": "BHA",
    "pos": "DEF",
-   "s": 5.161,
+   "s": 5.308,
    "price": 58,
-   "lists": "PCA"
+   "lists": "PCAI"
+  },
+  {
+   "name": "Rogers",
+   "team": "CHE",
+   "pos": "MID",
+   "s": 5.304,
+   "price": 80,
+   "lists": "PCGAB"
   },
   {
    "name": "Wirtz",
    "team": "LIV",
    "pos": "MID",
-   "s": 5.159,
+   "s": 5.198,
    "price": 81,
    "lists": "PCAB"
-  },
-  {
-   "name": "O.Dango",
-   "team": "BRE",
-   "pos": "MID",
-   "s": 5.135,
-   "price": 63,
-   "lists": "PCDABI"
-  },
-  {
-   "name": "Barry",
-   "team": "EVE",
-   "pos": "FWD",
-   "s": 5.112,
-   "price": 57,
-   "lists": "PCDGB"
-  },
-  {
-   "name": "Tarkowski",
-   "team": "EVE",
-   "pos": "DEF",
-   "s": 5.027,
-   "price": 61,
-   "lists": "PD"
   },
   {
    "name": "Ødegaard",
    "team": "ARS",
    "pos": "MID",
-   "s": 5,
+   "s": 5.16,
    "price": 68,
-   "lists": "PAI"
+   "lists": "PCAI"
   },
   {
    "name": "Gabriel",
    "team": "ARS",
    "pos": "DEF",
-   "s": 4.993,
+   "s": 5.152,
    "price": 83,
-   "lists": "P"
+   "lists": "PC"
+  },
+  {
+   "name": "Isak",
+   "team": "LIV",
+   "pos": "FWD",
+   "s": 5.147,
+   "price": 92,
+   "lists": "PCGBO"
+  },
+  {
+   "name": "O.Dango",
+   "team": "BRE",
+   "pos": "MID",
+   "s": 5.089,
+   "price": 64,
+   "lists": "PDAI"
+  },
+  {
+   "name": "Barry",
+   "team": "EVE",
+   "pos": "FWD",
+   "s": 4.997,
+   "price": 57,
+   "lists": "PDGB"
+  },
+  {
+   "name": "Tarkowski",
+   "team": "EVE",
+   "pos": "DEF",
+   "s": 4.98,
+   "price": 61,
+   "lists": "PD"
   },
   {
    "name": "Branthwaite",
    "team": "EVE",
    "pos": "DEF",
-   "s": 4.883,
+   "s": 4.926,
    "price": 55,
    "lists": "PD"
+  },
+  {
+   "name": "Havertz",
+   "team": "ARS",
+   "pos": "FWD",
+   "s": 4.887,
+   "price": 75,
+   "lists": "PDGB"
+  },
+  {
+   "name": "Anthony",
+   "team": "BRE",
+   "pos": "MID",
+   "s": 4.806,
+   "price": 59,
+   "lists": "PD"
+  },
+  {
+   "name": "Jacquet",
+   "team": "LIV",
+   "pos": "DEF",
+   "s": 4.742,
+   "price": 53,
+   "lists": "PD"
+  },
+  {
+   "name": "João Pedro",
+   "team": "CHE",
+   "pos": "FWD",
+   "s": 4.742,
+   "price": 75,
+   "lists": "PGBI"
   },
   {
    "name": "Neto",
    "team": "CHE",
    "pos": "MID",
-   "s": 4.862,
+   "s": 4.741,
    "price": 66,
    "lists": "PDA"
   },
@@ -147,191 +179,167 @@
    "name": "Gibbs-White",
    "team": "NFO",
    "pos": "MID",
-   "s": 4.757,
+   "s": 4.717,
    "price": 80,
-   "lists": "PABO"
-  },
-  {
-   "name": "Szoboszlai",
-   "team": "LIV",
-   "pos": "MID",
-   "s": 4.752,
-   "price": 69,
-   "lists": "PA"
+   "lists": "PAO"
   },
   {
    "name": "Dewsbury-Hall",
    "team": "EVE",
    "pos": "MID",
-   "s": 4.751,
+   "s": 4.706,
    "price": 67,
-   "lists": "PDAB"
-  },
-  {
-   "name": "Jacquet",
-   "team": "LIV",
-   "pos": "DEF",
-   "s": 4.746,
-   "price": 53,
-   "lists": "PD"
+   "lists": "PDB"
   },
   {
    "name": "Barcola",
    "team": "LIV",
    "pos": "MID",
-   "s": 4.694,
+   "s": 4.654,
    "price": 80,
    "lists": "PD"
+  },
+  {
+   "name": "Szoboszlai",
+   "team": "LIV",
+   "pos": "MID",
+   "s": 4.633,
+   "price": 69,
+   "lists": "PAO"
   },
   {
    "name": "Ajer",
    "team": "BRE",
    "pos": "DEF",
-   "s": 4.571,
+   "s": 4.588,
    "price": 47,
-   "lists": "PDK"
+   "lists": "P"
   },
   {
    "name": "Groß",
    "team": "BHA",
    "pos": "MID",
-   "s": 4.561,
+   "s": 4.532,
    "price": 64,
    "lists": "PA"
-  },
-  {
-   "name": "Mbeumo",
-   "team": "MUN",
-   "pos": "MID",
-   "s": 4.479,
-   "price": 75,
-   "lists": "PGB"
-  },
-  {
-   "name": "N.Jackson",
-   "team": "AVL",
-   "pos": "FWD",
-   "s": 4.461,
-   "price": 71,
-   "lists": "PGBIO"
-  },
-  {
-   "name": "Vuskovic",
-   "team": "BHA",
-   "pos": "DEF",
-   "s": 4.46,
-   "price": 56,
-   "lists": "P"
-  },
-  {
-   "name": "Van den Berg",
-   "team": "BRE",
-   "pos": "DEF",
-   "s": 4.445,
-   "price": 49,
-   "lists": "PD"
-  },
-  {
-   "name": "Rice",
-   "team": "ARS",
-   "pos": "MID",
-   "s": 4.401,
-   "price": 74,
-   "lists": "PA"
-  },
-  {
-   "name": "Havertz",
-   "team": "ARS",
-   "pos": "FWD",
-   "s": 4.393,
-   "price": 74,
-   "lists": "PGB"
-  },
-  {
-   "name": "Madueke",
-   "team": "ARS",
-   "pos": "MID",
-   "s": 4.386,
-   "price": 62,
-   "lists": "PD"
-  },
-  {
-   "name": "Anthony",
-   "team": "BRE",
-   "pos": "MID",
-   "s": 4.362,
-   "price": 59,
-   "lists": "PD"
-  },
-  {
-   "name": "Gomez",
-   "team": "BHA",
-   "pos": "MID",
-   "s": 4.341,
-   "price": 50,
-   "lists": "I"
-  },
-  {
-   "name": "Hill",
-   "team": "BOU",
-   "pos": "DEF",
-   "s": 4.275,
-   "price": 59,
-   "lists": "K"
   },
   {
    "name": "Barnes",
    "team": "NEW",
    "pos": "MID",
-   "s": 4.234,
-   "price": 65,
-   "lists": "I"
+   "s": 4.503,
+   "price": 66,
+   "lists": "PGI"
   },
   {
-   "name": "Calvert-Lewin",
-   "team": "LEE",
+   "name": "Madueke",
+   "team": "ARS",
+   "pos": "MID",
+   "s": 4.494,
+   "price": 62,
+   "lists": "PD"
+  },
+  {
+   "name": "Vuskovic",
+   "team": "BHA",
+   "pos": "DEF",
+   "s": 4.463,
+   "price": 56,
+   "lists": "P"
+  },
+  {
+   "name": "Mbeumo",
+   "team": "MUN",
+   "pos": "MID",
+   "s": 4.461,
+   "price": 75,
+   "lists": "PB"
+  },
+  {
+   "name": "Rice",
+   "team": "ARS",
+   "pos": "MID",
+   "s": 4.389,
+   "price": 74,
+   "lists": "PA"
+  },
+  {
+   "name": "N.Jackson",
+   "team": "AVL",
    "pos": "FWD",
-   "s": 4.22,
-   "price": 65,
-   "lists": "GBI"
+   "s": 4.387,
+   "price": 70,
+   "lists": "GBO"
+  },
+  {
+   "name": "Van den Berg",
+   "team": "BRE",
+   "pos": "DEF",
+   "s": 4.386,
+   "price": 49,
+   "lists": "D"
+  },
+  {
+   "name": "Tzolis",
+   "team": "ARS",
+   "pos": "MID",
+   "s": 4.378,
+   "price": 60,
+   "lists": "A"
+  },
+  {
+   "name": "Hill",
+   "team": "BOU",
+   "pos": "DEF",
+   "s": 4.355,
+   "price": 60,
+   "lists": "K"
+  },
+  {
+   "name": "Gomez",
+   "team": "BHA",
+   "pos": "MID",
+   "s": 4.334,
+   "price": 51,
+   "lists": "I"
   },
   {
    "name": "Mukiele",
    "team": "SUN",
    "pos": "DEF",
-   "s": 4.204,
+   "s": 4.302,
    "price": 53,
    "lists": "K"
+  },
+  {
+   "name": "Calvert-Lewin",
+   "team": "LEE",
+   "pos": "FWD",
+   "s": 4.23,
+   "price": 65,
+   "lists": "GBI"
+  },
+  {
+   "name": "Solanke",
+   "team": "TOT",
+   "pos": "FWD",
+   "s": 4.23,
+   "price": 58,
+   "lists": "GB"
   },
   {
    "name": "Silva",
    "team": "BOU",
    "pos": "DEF",
-   "s": 4.198,
+   "s": 4.201,
    "price": 53,
    "lists": "K"
-  },
-  {
-   "name": "Grealish",
-   "team": "EVE",
-   "pos": "MID",
-   "s": 4.103,
-   "price": 65,
-   "lists": "A"
-  },
-  {
-   "name": "Evanilson",
-   "team": "BOU",
-   "pos": "FWD",
-   "s": 4.006,
-   "price": 68,
-   "lists": "O"
   },
   {
    "name": "Tavernier",
    "team": "BOU",
    "pos": "MID",
-   "s": 3.969,
+   "s": 3.996,
    "price": 68,
    "lists": "O"
   },
@@ -339,111 +347,119 @@
    "name": "Caicedo",
    "team": "CHE",
    "pos": "MID",
-   "s": 3.919,
+   "s": 3.92,
    "price": 53,
    "lists": "K"
+  },
+  {
+   "name": "Van Hecke",
+   "team": "TOT",
+   "pos": "DEF",
+   "s": 3.905,
+   "price": 52,
+   "lists": "O"
   },
   {
    "name": "Delap",
    "team": "NFO",
    "pos": "FWD",
-   "s": 3.917,
+   "s": 3.834,
    "price": 53,
    "lists": "G"
   },
   {
-   "name": "Fernandez-Pardo",
-   "team": "NEW",
-   "pos": "FWD",
-   "s": 3.859,
-   "price": 58,
-   "lists": "G"
-  },
-  {
-   "name": "Solanke",
-   "team": "TOT",
-   "pos": "FWD",
-   "s": 3.831,
-   "price": 58,
-   "lists": "G"
+   "name": "Damsgaard",
+   "team": "BRE",
+   "pos": "MID",
+   "s": 3.833,
+   "price": 52,
+   "lists": "A"
   },
   {
    "name": "Muharemović",
    "team": "LEE",
    "pos": "DEF",
-   "s": 3.803,
-   "price": 54,
+   "s": 3.794,
+   "price": 55,
    "lists": "KI"
   },
   {
-   "name": "João Pedro",
-   "team": "CHE",
+   "name": "Evanilson",
+   "team": "BOU",
    "pos": "FWD",
-   "s": 3.733,
-   "price": 75,
-   "lists": "GI"
+   "s": 3.671,
+   "price": 67,
+   "lists": "O"
+  },
+  {
+   "name": "O'Nien",
+   "team": "SUN",
+   "pos": "DEF",
+   "s": 3.638,
+   "price": 39,
+   "lists": "K"
+  },
+  {
+   "name": "Thomas-Asante",
+   "team": "COV",
+   "pos": "FWD",
+   "s": 3.531,
+   "price": 50,
+   "lists": "G"
   },
   {
    "name": "Calafiori",
    "team": "ARS",
    "pos": "DEF",
-   "s": 3.652,
+   "s": 3.463,
    "price": 55,
-   "lists": "O"
-  },
-  {
-   "name": "Virgil",
-   "team": "LIV",
-   "pos": "DEF",
-   "s": 3.573,
-   "price": 64,
    "lists": "O"
   },
   {
    "name": "Doku",
    "team": "MCI",
    "pos": "MID",
-   "s": 3.474,
+   "s": 3.413,
    "price": 74,
    "lists": "A"
   },
   {
-   "name": "O'Nien",
-   "team": "SUN",
+   "name": "Affengruber",
+   "team": "FUL",
    "pos": "DEF",
-   "s": 3.4,
-   "price": 39,
+   "s": 3.412,
+   "price": 43,
    "lists": "K"
   },
   {
    "name": "Murillo",
    "team": "NFO",
    "pos": "DEF",
-   "s": 3.379,
+   "s": 3.348,
    "price": 55,
    "lists": "K"
   },
   {
-   "name": "Affengruber",
-   "team": "FUL",
+   "name": "Alysson",
+   "team": "AVL",
+   "pos": "MID",
+   "s": 3.296,
+   "price": 51,
+   "lists": "I"
+  },
+  {
+   "name": "O'Shea",
+   "team": "IPS",
    "pos": "DEF",
-   "s": 3.363,
-   "price": 43,
+   "s": 3.16,
+   "price": 39,
    "lists": "K"
   },
   {
    "name": "Thomas",
    "team": "COV",
    "pos": "DEF",
-   "s": 3.226,
-   "price": 39,
-   "lists": "K"
-  },
-  {
-   "name": "O'Shea",
-   "team": "IPS",
-   "pos": "DEF",
-   "s": 3.189,
+   "s": 3.152,
    "price": 39,
    "lists": "K"
   },
@@ -451,15 +467,23 @@
    "name": "Mendy",
    "team": "HUL",
    "pos": "DEF",
-   "s": 2.964,
+   "s": 3.027,
    "price": 41,
+   "lists": "K"
+  },
+  {
+   "name": "Danso",
+   "team": "SUN",
+   "pos": "DEF",
+   "s": 3.021,
+   "price": 50,
    "lists": "K"
   },
   {
    "name": "Richards",
    "team": "CRY",
    "pos": "DEF",
-   "s": 2.939,
+   "s": 2.875,
    "price": 48,
    "lists": "K"
   },
@@ -467,7 +491,7 @@
    "name": "Pinnock",
    "team": "COV",
    "pos": "DEF",
-   "s": 2.853,
+   "s": 2.867,
    "price": 45,
    "lists": "K"
   },
@@ -475,40 +499,24 @@
    "name": "Canvot",
    "team": "CRY",
    "pos": "DEF",
-   "s": 2.618,
+   "s": 2.573,
    "price": 47,
    "lists": "K"
   },
   {
-   "name": "Alysson",
-   "team": "AVL",
-   "pos": "MID",
-   "s": 2.308,
-   "price": 50,
-   "lists": "I"
+   "name": "Virgil",
+   "team": "LIV",
+   "pos": "DEF",
+   "s": 2.386,
+   "price": 64,
+   "lists": "O"
   },
   {
    "name": "Konsa",
    "team": "ARS",
    "pos": "DEF",
-   "s": 1.516,
+   "s": 1.292,
    "price": 46,
-   "lists": "O"
-  },
-  {
-   "name": "Araujo",
-   "team": "LIV",
-   "pos": "DEF",
-   "s": 0,
-   "price": 55,
-   "lists": "O"
-  },
-  {
-   "name": "Kelleher",
-   "team": "BRE",
-   "pos": "GKP",
-   "s": 0,
-   "price": 50,
    "lists": "O"
   }
  ],
@@ -518,8 +526,8 @@
    "name": "Gabriel",
    "team": "ARS",
    "pos": "DEF",
-   "s": 4.993,
-   "lists": "P",
+   "s": 5.152,
+   "lists": "PC",
    "price": 83,
    "priceDiffers": false
   },
@@ -528,7 +536,7 @@
    "name": "Calafiori",
    "team": "ARS",
    "pos": "DEF",
-   "s": 3.652,
+   "s": 3.463,
    "lists": "O",
    "price": 55,
    "priceDiffers": false
@@ -538,7 +546,7 @@
    "name": "Rice",
    "team": "ARS",
    "pos": "MID",
-   "s": 4.401,
+   "s": 4.389,
    "lists": "PA",
    "price": 74,
    "priceDiffers": false
@@ -548,8 +556,8 @@
    "name": "Ødegaard",
    "team": "ARS",
    "pos": "MID",
-   "s": 5,
-   "lists": "PAI",
+   "s": 5.16,
+   "lists": "PCAI",
    "price": 68,
    "priceDiffers": false
   },
@@ -558,7 +566,7 @@
    "name": "Madueke",
    "team": "ARS",
    "pos": "MID",
-   "s": 4.386,
+   "s": 4.494,
    "lists": "PD",
    "price": 62,
    "priceDiffers": false
@@ -568,9 +576,9 @@
    "name": "Havertz",
    "team": "ARS",
    "pos": "FWD",
-   "s": 4.393,
-   "lists": "PGB",
-   "price": 74,
+   "s": 4.887,
+   "lists": "PDGB",
+   "price": 75,
    "priceDiffers": false
   },
   {
@@ -578,7 +586,7 @@
    "name": "Konsa",
    "team": "ARS",
    "pos": "DEF",
-   "s": 1.516,
+   "s": 1.292,
    "lists": "O",
    "price": 46,
    "priceDiffers": false
@@ -588,7 +596,7 @@
    "name": "Rogers",
    "team": "CHE",
    "pos": "MID",
-   "s": 5.466,
+   "s": 5.304,
    "lists": "PCGAB",
    "price": 80,
    "priceDiffers": false
@@ -598,9 +606,9 @@
    "name": "Alysson",
    "team": "AVL",
    "pos": "MID",
-   "s": 2.308,
+   "s": 3.296,
    "lists": "I",
-   "price": 50,
+   "price": 51,
    "priceDiffers": false
   },
   {
@@ -608,9 +616,9 @@
    "name": "Hill",
    "team": "BOU",
    "pos": "DEF",
-   "s": 4.275,
+   "s": 4.355,
    "lists": "K",
-   "price": 59,
+   "price": 60,
    "priceDiffers": false
   },
   {
@@ -618,7 +626,7 @@
    "name": "Tavernier",
    "team": "BOU",
    "pos": "MID",
-   "s": 3.969,
+   "s": 3.996,
    "lists": "O",
    "price": 68,
    "priceDiffers": false
@@ -628,19 +636,9 @@
    "name": "Evanilson",
    "team": "BOU",
    "pos": "FWD",
-   "s": 4.006,
+   "s": 3.671,
    "lists": "O",
-   "price": 68,
-   "priceDiffers": false
-  },
-  {
-   "id": 82,
-   "name": "Kelleher",
-   "team": "BRE",
-   "pos": "GKP",
-   "s": 0,
-   "lists": "O",
-   "price": 50,
+   "price": 67,
    "priceDiffers": false
   },
   {
@@ -648,8 +646,8 @@
    "name": "Van den Berg",
    "team": "BRE",
    "pos": "DEF",
-   "s": 4.445,
-   "lists": "PD",
+   "s": 4.386,
+   "lists": "D",
    "price": 49,
    "priceDiffers": false
   },
@@ -658,8 +656,8 @@
    "name": "Ajer",
    "team": "BRE",
    "pos": "DEF",
-   "s": 4.571,
-   "lists": "PDK",
+   "s": 4.588,
+   "lists": "P",
    "price": 47,
    "priceDiffers": false
   },
@@ -668,7 +666,7 @@
    "name": "Pinnock",
    "team": "COV",
    "pos": "DEF",
-   "s": 2.853,
+   "s": 2.867,
    "lists": "K",
    "price": 45,
    "priceDiffers": false
@@ -678,9 +676,19 @@
    "name": "O.Dango",
    "team": "BRE",
    "pos": "MID",
-   "s": 5.135,
-   "lists": "PCDABI",
-   "price": 63,
+   "s": 5.089,
+   "lists": "PDAI",
+   "price": 64,
+   "priceDiffers": false
+  },
+  {
+   "id": 96,
+   "name": "Damsgaard",
+   "team": "BRE",
+   "pos": "MID",
+   "s": 3.833,
+   "lists": "A",
+   "price": 52,
    "priceDiffers": false
   },
   {
@@ -688,7 +696,7 @@
    "name": "Anthony",
    "team": "BRE",
    "pos": "MID",
-   "s": 4.362,
+   "s": 4.806,
    "lists": "PD",
    "price": 59,
    "priceDiffers": false
@@ -698,9 +706,19 @@
    "name": "Thiago",
    "team": "BRE",
    "pos": "FWD",
-   "s": 5.397,
+   "s": 5.48,
    "lists": "PCDGBI",
-   "price": 78,
+   "price": 79,
+   "priceDiffers": false
+  },
+  {
+   "id": 112,
+   "name": "Van Hecke",
+   "team": "TOT",
+   "pos": "DEF",
+   "s": 3.905,
+   "lists": "O",
+   "price": 52,
    "priceDiffers": false
   },
   {
@@ -708,8 +726,8 @@
    "name": "De Cuyper",
    "team": "BHA",
    "pos": "DEF",
-   "s": 5.161,
-   "lists": "PCA",
+   "s": 5.308,
+   "lists": "PCAI",
    "price": 58,
    "priceDiffers": false
   },
@@ -718,7 +736,7 @@
    "name": "Groß",
    "team": "BHA",
    "pos": "MID",
-   "s": 4.561,
+   "s": 4.532,
    "lists": "PA",
    "price": 64,
    "priceDiffers": false
@@ -728,9 +746,9 @@
    "name": "Gomez",
    "team": "BHA",
    "pos": "MID",
-   "s": 4.341,
+   "s": 4.334,
    "lists": "I",
-   "price": 50,
+   "price": 51,
    "priceDiffers": false
   },
   {
@@ -738,7 +756,7 @@
    "name": "Palmer",
    "team": "CHE",
    "pos": "MID",
-   "s": 5.676,
+   "s": 5.519,
    "lists": "PCDGAB",
    "price": 95,
    "priceDiffers": false
@@ -748,7 +766,7 @@
    "name": "Neto",
    "team": "CHE",
    "pos": "MID",
-   "s": 4.862,
+   "s": 4.741,
    "lists": "PDA",
    "price": 66,
    "priceDiffers": false
@@ -758,7 +776,7 @@
    "name": "Caicedo",
    "team": "CHE",
    "pos": "MID",
-   "s": 3.919,
+   "s": 3.92,
    "lists": "K",
    "price": 53,
    "priceDiffers": false
@@ -768,8 +786,8 @@
    "name": "João Pedro",
    "team": "CHE",
    "pos": "FWD",
-   "s": 3.733,
-   "lists": "GI",
+   "s": 4.742,
+   "lists": "PGBI",
    "price": 75,
    "priceDiffers": false
   },
@@ -778,9 +796,9 @@
    "name": "N.Jackson",
    "team": "AVL",
    "pos": "FWD",
-   "s": 4.461,
-   "lists": "PGBIO",
-   "price": 71,
+   "s": 4.387,
+   "lists": "GBO",
+   "price": 70,
    "priceDiffers": false
   },
   {
@@ -788,7 +806,7 @@
    "name": "Delap",
    "team": "NFO",
    "pos": "FWD",
-   "s": 3.917,
+   "s": 3.834,
    "lists": "G",
    "price": 53,
    "priceDiffers": false
@@ -798,9 +816,19 @@
    "name": "Thomas",
    "team": "COV",
    "pos": "DEF",
-   "s": 3.226,
+   "s": 3.152,
    "lists": "K",
    "price": 39,
+   "priceDiffers": false
+  },
+  {
+   "id": 194,
+   "name": "Thomas-Asante",
+   "team": "COV",
+   "pos": "FWD",
+   "s": 3.531,
+   "lists": "G",
+   "price": 50,
    "priceDiffers": false
   },
   {
@@ -808,7 +836,7 @@
    "name": "Richards",
    "team": "CRY",
    "pos": "DEF",
-   "s": 2.939,
+   "s": 2.875,
    "lists": "K",
    "price": 48,
    "priceDiffers": false
@@ -818,7 +846,7 @@
    "name": "Canvot",
    "team": "CRY",
    "pos": "DEF",
-   "s": 2.618,
+   "s": 2.573,
    "lists": "K",
    "price": 47,
    "priceDiffers": false
@@ -828,7 +856,7 @@
    "name": "Tarkowski",
    "team": "EVE",
    "pos": "DEF",
-   "s": 5.027,
+   "s": 4.98,
    "lists": "PD",
    "price": 61,
    "priceDiffers": false
@@ -838,7 +866,7 @@
    "name": "Branthwaite",
    "team": "EVE",
    "pos": "DEF",
-   "s": 4.883,
+   "s": 4.926,
    "lists": "PD",
    "price": 55,
    "priceDiffers": false
@@ -848,19 +876,9 @@
    "name": "Dewsbury-Hall",
    "team": "EVE",
    "pos": "MID",
-   "s": 4.751,
-   "lists": "PDAB",
+   "s": 4.706,
+   "lists": "PDB",
    "price": 67,
-   "priceDiffers": false
-  },
-  {
-   "id": 238,
-   "name": "Grealish",
-   "team": "EVE",
-   "pos": "MID",
-   "s": 4.103,
-   "lists": "A",
-   "price": 65,
    "priceDiffers": false
   },
   {
@@ -868,8 +886,8 @@
    "name": "Barry",
    "team": "EVE",
    "pos": "FWD",
-   "s": 5.112,
-   "lists": "PCDGB",
+   "s": 4.997,
+   "lists": "PDGB",
    "price": 57,
    "priceDiffers": false
   },
@@ -878,7 +896,7 @@
    "name": "O'Shea",
    "team": "IPS",
    "pos": "DEF",
-   "s": 3.189,
+   "s": 3.16,
    "lists": "K",
    "price": 39,
    "priceDiffers": false
@@ -888,9 +906,9 @@
    "name": "Muharemović",
    "team": "LEE",
    "pos": "DEF",
-   "s": 3.803,
+   "s": 3.794,
    "lists": "KI",
-   "price": 54,
+   "price": 55,
    "priceDiffers": false
   },
   {
@@ -898,7 +916,7 @@
    "name": "Calvert-Lewin",
    "team": "LEE",
    "pos": "FWD",
-   "s": 4.22,
+   "s": 4.23,
    "lists": "GBI",
    "price": 65,
    "priceDiffers": false
@@ -908,7 +926,7 @@
    "name": "Virgil",
    "team": "LIV",
    "pos": "DEF",
-   "s": 3.573,
+   "s": 2.386,
    "lists": "O",
    "price": 64,
    "priceDiffers": false
@@ -918,7 +936,7 @@
    "name": "Jacquet",
    "team": "LIV",
    "pos": "DEF",
-   "s": 4.746,
+   "s": 4.742,
    "lists": "PD",
    "price": 53,
    "priceDiffers": false
@@ -928,7 +946,7 @@
    "name": "Wirtz",
    "team": "LIV",
    "pos": "MID",
-   "s": 5.159,
+   "s": 5.198,
    "lists": "PCAB",
    "price": 81,
    "priceDiffers": false
@@ -938,8 +956,8 @@
    "name": "Szoboszlai",
    "team": "LIV",
    "pos": "MID",
-   "s": 4.752,
-   "lists": "PA",
+   "s": 4.633,
+   "lists": "PAO",
    "price": 69,
    "priceDiffers": false
   },
@@ -948,7 +966,7 @@
    "name": "Isak",
    "team": "LIV",
    "pos": "FWD",
-   "s": 5.19,
+   "s": 5.147,
    "lists": "PCGBO",
    "price": 92,
    "priceDiffers": false
@@ -958,7 +976,7 @@
    "name": "Doku",
    "team": "MCI",
    "pos": "MID",
-   "s": 3.474,
+   "s": 3.413,
    "lists": "A",
    "price": 74,
    "priceDiffers": false
@@ -968,7 +986,7 @@
    "name": "Haaland",
    "team": "MCI",
    "pos": "FWD",
-   "s": 6.156,
+   "s": 6.082,
    "lists": "PCGB",
    "price": 159,
    "priceDiffers": false
@@ -978,7 +996,7 @@
    "name": "B.Fernandes",
    "team": "MUN",
    "pos": "MID",
-   "s": 5.493,
+   "s": 5.658,
    "lists": "PCDGAB",
    "price": 117,
    "priceDiffers": false
@@ -988,8 +1006,8 @@
    "name": "Mbeumo",
    "team": "MUN",
    "pos": "MID",
-   "s": 4.479,
-   "lists": "PGB",
+   "s": 4.461,
+   "lists": "PB",
    "price": 75,
    "priceDiffers": false
   },
@@ -998,9 +1016,9 @@
    "name": "Barnes",
    "team": "NEW",
    "pos": "MID",
-   "s": 4.234,
-   "lists": "I",
-   "price": 65,
+   "s": 4.503,
+   "lists": "PGI",
+   "price": 66,
    "priceDiffers": false
   },
   {
@@ -1008,7 +1026,7 @@
    "name": "Murillo",
    "team": "NFO",
    "pos": "DEF",
-   "s": 3.379,
+   "s": 3.348,
    "lists": "K",
    "price": 55,
    "priceDiffers": false
@@ -1018,9 +1036,19 @@
    "name": "Gibbs-White",
    "team": "NFO",
    "pos": "MID",
-   "s": 4.757,
-   "lists": "PABO",
+   "s": 4.717,
+   "lists": "PAO",
    "price": 80,
+   "priceDiffers": false
+  },
+  {
+   "id": 501,
+   "name": "Danso",
+   "team": "SUN",
+   "pos": "DEF",
+   "s": 3.021,
+   "lists": "K",
+   "price": 50,
    "priceDiffers": false
   },
   {
@@ -1028,7 +1056,7 @@
    "name": "Vuskovic",
    "team": "BHA",
    "pos": "DEF",
-   "s": 4.46,
+   "s": 4.463,
    "lists": "P",
    "price": 56,
    "priceDiffers": false
@@ -1038,8 +1066,8 @@
    "name": "Solanke",
    "team": "TOT",
    "pos": "FWD",
-   "s": 3.831,
-   "lists": "G",
+   "s": 4.23,
+   "lists": "GB",
    "price": 58,
    "priceDiffers": false
   },
@@ -1048,7 +1076,7 @@
    "name": "Mukiele",
    "team": "SUN",
    "pos": "DEF",
-   "s": 4.204,
+   "s": 4.302,
    "lists": "K",
    "price": 53,
    "priceDiffers": false
@@ -1058,9 +1086,19 @@
    "name": "O'Nien",
    "team": "SUN",
    "pos": "DEF",
-   "s": 3.4,
+   "s": 3.638,
    "lists": "K",
    "price": 39,
+   "priceDiffers": false
+  },
+  {
+   "id": 557,
+   "name": "Tzolis",
+   "team": "ARS",
+   "pos": "MID",
+   "s": 4.378,
+   "lists": "A",
+   "price": 60,
    "priceDiffers": false
   },
   {
@@ -1068,19 +1106,9 @@
    "name": "Silva",
    "team": "BOU",
    "pos": "DEF",
-   "s": 4.198,
+   "s": 4.201,
    "lists": "K",
    "price": 53,
-   "priceDiffers": false
-  },
-  {
-   "id": 579,
-   "name": "Araujo",
-   "team": "LIV",
-   "pos": "DEF",
-   "s": 0,
-   "lists": "O",
-   "price": 55,
    "priceDiffers": false
   },
   {
@@ -1088,7 +1116,7 @@
    "name": "Mendy",
    "team": "HUL",
    "pos": "DEF",
-   "s": 2.964,
+   "s": 3.027,
    "lists": "K",
    "price": 41,
    "priceDiffers": false
@@ -1098,19 +1126,9 @@
    "name": "Barcola",
    "team": "LIV",
    "pos": "MID",
-   "s": 4.694,
+   "s": 4.654,
    "lists": "PD",
    "price": 80,
-   "priceDiffers": false
-  },
-  {
-   "id": 634,
-   "name": "Fernandez-Pardo",
-   "team": "NEW",
-   "pos": "FWD",
-   "s": 3.859,
-   "lists": "G",
-   "price": 58,
    "priceDiffers": false
   },
   {
@@ -1118,7 +1136,7 @@
    "name": "Affengruber",
    "team": "FUL",
    "pos": "DEF",
-   "s": 3.363,
+   "s": 3.412,
    "lists": "K",
    "price": 43,
    "priceDiffers": false

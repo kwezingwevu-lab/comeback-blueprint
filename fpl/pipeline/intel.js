@@ -9,46 +9,52 @@
    intel key" instead, which is how the parity test bakes the reference block with its own INTEL. */
 "use strict";
 
-/* Start chances read on 22 Dec 2026 from two predicted line-up pages, all twenty clubs on each: Fantasy Football Pundit (updated 22 Dec) and
-   LikelyXI (22 Dec 10:47Z). One rule for every row: gameweek 17 is the mean of the two pages (the one page where only one lists him); gameweeks
-   18 to 20 sit halfway between that and the model's own season rate. What this season's results could test is the same halfway with a recent-form
-   start rate in the pages' place: it forecast two to four weeks ahead better than the season rate alone. The pages stand in for recent form; no
-   past copy of them is on file to test them directly.
+/* Start chances read on 24 Dec 2026 from two predicted line-up pages, all twenty clubs on each: Fantasy Football Pundit (page updated 23 Dec: eight
+   clubs' sections carry that date, FFP_23DEC below, and twelve still carry 22 Dec) and LikelyXI (24 Dec 17:47Z; its copy of 15:49Z was read first, and the later one moved only the Manchester United and Nottingham Forest figures). The table replaces the one read on
+   22 Dec, which is in this file's history. One rule for every row: gameweek 17 is the mean of the two pages (the one page where only one lists
+   him); gameweeks 18 to 20 sit halfway between that and the model's own season rate. What this season's results could test is the same halfway
+   with a recent-form start rate in the pages' place: it forecast two to four weeks ahead better than the season rate alone. The pages stand in
+   for recent form; no past copy of them is on file to test them directly.
    Who is listed: players in both squads, the plan's buys, every rival's Draft roster and the leading unowned players, where the pages and the
-   model differ by 0.12 or more. A player the game has flagged keeps the game's figure. Elvedi (LEE) is listed at a smaller gap so that he and the
-   defenders he is weighed against are read alike.
+   model differ by 0.12 or more. A player the game has flagged keeps the game's figure. Four rows are listed at a smaller gap so that players weighed
+   against each other are read alike: Elvedi (LEE) with the defenders he is weighed against, and Anderson (MCI), Janelt (BRE) and Mainoo (MUN), each
+   named in the Draft claims list of 24 Dec, so that both players of a claim take their figure from the same two pages. Mainoo's gap fell from 0.14 to
+   0.115 between the two copies of LikelyXI; left to the 0.12 line, his figure would have dropped to the model's on a four-point move of one page.
    Two rows carry the player's own rate in place of the model's, which reads weeks lost to a ban or an injury as benchings: Murillo (NFO) without the
    match he was banned for, and Hinshelwood (BHA) without the five gameweeks he was injured. OWN_RATE says so in their reasons.
    One row is for gameweek 17 only: Valdimarsson (BRE) stands in for Kelleher, banned until 30 Dec, and Brentford's gameweek 18 match is on the 30th.
    Row: [name and club, Fantasy Football Pundit, LikelyXI, the season rate]. */
-const XI_22DEC = [
-  ["Calafiori|ARS", 0.70, 0.17, 0.75], ["Konsa|ARS", 0.50, 0.68, 0.76], ["Saliba|ARS", 0.60, 0.71, 0.46], ["Tzolis|ARS", 0.80, 0.86, 0.65],
-  ["Alysson|AVL", 0.80, 0.56, 0.51], ["George Hemmings|AVL", null, 0.06, 0.23], ["Struijk|BHA", 0.90, 0.89, 0.48], ["Hinshelwood|BHA", 0.60, 0.86, 0.44], ["Anthony|BRE", 0.80, 0.89, 0.70],
-  ["Damsgaard|BRE", 0.70, 0.89, 0.59], ["Lewis-Potter|BRE", 0.90, 0.30, 0.97], ["Schade|BRE", 0.50, 0.28, 0.57], ["Valdimarsson|BRE", 0.95, 0.75, 0.03],
-  ["Acheampong|CHE", 0.80, 0.89, 0.69], ["Caicedo|CHE", 0.90, 0.89, 0.74], ["Estêvão|CHE", 0.50, 0.70, 0.24], ["João Pedro|CHE", 0.60, 0.36, 0.36],
-  ["Welbeck|CHE", 0.40, 0.71, 0.33], ["Mfuni|COV", 0.90, 0.89, 0.74], ["Thomas-Asante|COV", 0.80, 0.89, 0.59], ["Torp|COV", 0.80, 0.89, 0.48],
-  ["Henderson|CRY", 0.95, 0.89, 0.72], ["Lerma|CRY", 0.70, 0.81, 0.41], ["Muniz|FUL", 0.80, 0.89, 0.43], ["Tete|FUL", 0.80, 0.89, 0.51], ["Ansah|HUL", 0.40, 0.48, 0.05],
-  ["Emersonn|IPS", 0.60, 0.40, 0.81], ["Enciso|IPS", 0.70, 0.89, 0.97], ["Flemming|IPS", 0.40, 0.84, 0.21], ["Elvedi|LEE", 0.90, 0.89, 0.85],
-  ["Nmecha|LEE", 0.30, 0.17, 0.08], ["Stach|LEE", 0.70, 0.64, 0.40], ["Gakpo|LIV", 0.90, 0.89, 0.60], ["Mac Allister|LIV", 0.90, 0.89, 0.73],
-  ["Szoboszlai|LIV", 0.90, 0.30, 0.82], ["Cherki|MCI", 0.40, 0.36, 0.52], ["Enzo|MCI", 0.90, 0.89, 0.76], ["Gvardiol|MCI", 0.90, 0.86, 0.75],
-  ["Khusanov|MCI", 0.80, 0.86, 0.70], ["Matheus N.|MCI", 0.50, 0.75, 0.46], ["Ndiaye|MCI", 0.70, 0.55, 0.84], ["Mainoo|MUN", 0.70, 0.81, 0.62],
-  ["Fernandez-Pardo|NEW", 0.80, 0.89, 0.48], ["Willock|NEW", 0.30, 0.43, 0.62], ["Diomande|NFO", 0.90, 0.82, 0.60], ["Murillo|NFO", 0.50, 0.86, 0.97],
-  ["N.Williams|NFO", 0.70, 0.35, 0.86], ["Ahoka|SUN", 0.90, 0.89, 0.63], ["Danso|SUN", 0.90, 0.89, 0.66], ["O'Nien|SUN", 0.90, 0.89, 0.64],
-  ["Kudus|TOT", 0.80, 0.89, 0.69], ["Maddison|TOT", 0.60, 0.89, 0.49], ["Marmoush|TOT", 0.50, 0.19, 0.61], ["Pedro Porro|TOT", 0.70, 0.89, 0.62],
-  ["Solanke|TOT", 0.80, 0.89, 0.65]
+const XI_24DEC = [
+  ["Calafiori|ARS", 0.70, 0.17, 0.75], ["Konsa|ARS", 0.50, 0.68, 0.76], ["Madueke|ARS", 0.90, 0.89, 0.65], ["Saliba|ARS", 0.60, 0.71, 0.46],
+  ["Tzolis|ARS", 0.80, 0.86, 0.65], ["Alysson|AVL", 0.80, 0.80, 0.51], ["Hinshelwood|BHA", 0.60, 0.82, 0.44], ["Struijk|BHA", 0.90, 0.85, 0.48],
+  ["Scott|BOU", 0.70, 0.91, 0.59], ["Anthony|BRE", 0.80, 0.91, 0.70], ["Damsgaard|BRE", 0.70, 0.91, 0.59], ["Janelt|BRE", 0.90, 0.91, 0.91],
+  ["Schade|BRE", 0.50, 0.16, 0.57], ["Valdimarsson|BRE", 0.95, 0.88, 0.03], ["Acheampong|CHE", 0.80, 0.85, 0.69], ["Caicedo|CHE", 0.90, 0.85, 0.74],
+  ["Estêvão|CHE", 0.50, 0.77, 0.24], ["Martinez|CHE", 0.95, 0.95, 0.81], ["Palmer|CHE", 0.80, 0.69, 0.88], ["Welbeck|CHE", 0.40, 0.82, 0.33],
+  ["Mfuni|COV", 0.90, 0.85, 0.74], ["Thomas-Asante|COV", 0.80, 0.85, 0.59], ["Torp|COV", 0.80, 0.85, 0.48], ["Henderson|CRY", 0.95, 0.89, 0.72],
+  ["Lerma|CRY", 0.70, 0.81, 0.41], ["Armstrong|EVE", 0.90, 0.77, 0.62], ["Gonzalo|FUL", 0.50, 0.42, 0.62], ["Muniz|FUL", 0.80, 0.91, 0.43],
+  ["Reed|FUL", 0.10, 0.56, 0.11], ["Tete|FUL", 0.80, 0.85, 0.51], ["Ansah|HUL", 0.40, 0.77, 0.05], ["Emersonn|IPS", 0.60, 0.76, 0.81],
+  ["Enciso|IPS", 0.70, 0.91, 0.97], ["Flemming|IPS", 0.40, 0.48, 0.21], ["Elvedi|LEE", 0.90, 0.85, 0.85], ["Nmecha|LEE", 0.30, 0.31, 0.08],
+  ["Gakpo|LIV", 0.90, 0.85, 0.60], ["Mac Allister|LIV", 0.90, 0.85, 0.73], ["Anderson|MCI", 0.90, 0.85, 0.92], ["Cherki|MCI", 0.40, 0.13, 0.52],
+  ["Matheus N.|MCI", 0.50, 0.77, 0.46], ["Ndiaye|MCI", 0.70, 0.22, 0.84], ["Semenyo|MCI", 0.50, 0.82, 0.50], ["Cunha|MUN", 0.50, 0.26, 0.58],
+  ["Mainoo|MUN", 0.70, 0.77, 0.62], ["Mbeumo|MUN", 0.70, 0.65, 0.87], ["Tielemans|MUN", 0.70, 0.57, 0.81], ["Botman|NEW", 0.50, 0.55, 0.40],
+  ["Fernandez-Pardo|NEW", 0.80, 0.85, 0.48], ["Osula|NEW", 0.30, 0.25, 0.46], ["Willock|NEW", 0.40, 0.25, 0.62], ["Diomande|NFO", 0.90, 0.85, 0.60],
+  ["Murillo|NFO", 0.50, 0.78, 0.97], ["N.Williams|NFO", 0.70, 0.29, 0.86], ["Ahoka|SUN", 0.90, 0.93, 0.63], ["Danso|SUN", 0.90, 0.91, 0.66],
+  ["O'Nien|SUN", 0.90, 0.93, 0.64], ["Kudus|TOT", 0.80, 0.85, 0.69], ["Maddison|TOT", 0.60, 0.85, 0.49], ["Pedro Porro|TOT", 0.70, 0.85, 0.62],
+  ["Solanke|TOT", 0.80, 0.85, 0.65]
 ];
 const r2 = (x) => Math.round(100 * x + 1e-6) / 100, pc = (x) => Math.round(100 * x) + "%";
 const OWN_RATE = { "Murillo|NFO": "his season rate without the match he was banned for 97% (the model reads it as a benching and says 86%)",
   "Hinshelwood|BHA": "three starts in the last four, and his season rate without the five gameweeks he was injured 44% (the model reads them as benchings and says 32%)" };
 const GW17_ONLY = new Set(["Valdimarsson|BRE"]);
-const xiStart = (later) => Object.fromEntries(XI_22DEC.filter(([k]) => !(later && GW17_ONLY.has(k))).map(([k, ffp, lxi, model]) => {
+const FFP_23DEC = new Set(["BHA", "CHE", "EVE", "LEE", "LIV", "MCI", "NEW", "SUN"]);
+const xiStart = (later) => Object.fromEntries(XI_24DEC.filter(([k]) => !(later && GW17_ONLY.has(k))).map(([k, ffp, lxi, model]) => {
   const pages = [ffp, lxi].filter((x) => x !== null), mean = pages.reduce((a, x) => a + x, 0) / pages.length;
-  const said = [ffp !== null ? pc(ffp) + " (Fantasy Football Pundit, 22 Dec)" : null, lxi !== null ? pc(lxi) + " (LikelyXI, 22 Dec 10:47Z)" : null].filter(Boolean).join(" and ");
+  const said = [ffp !== null ? pc(ffp) + " (Fantasy Football Pundit, " + (FFP_23DEC.has(k.split("|")[1]) ? "23" : "22") + " Dec)" : null, lxi !== null ? pc(lxi) + " (LikelyXI, 24 Dec 17:47Z)" : null].filter(Boolean).join(" and ");
   return [k, { p: Math.max(0.01, r2(later ? (mean + model) / 2 : mean)), why: "Predicted line-ups: " + said + "; " + (OWN_RATE[k] || "the model's season rate " + pc(model)) + (later ? ". Halfway between the two for a later gameweek." : ". The pages' figure for the coming gameweek.") }];
 }));
 
 const INTEL = {
-  asOf: "2026-12-22T13:20:00Z",
+  asOf: "2026-12-24T19:10:00Z",
   /* Gameweek 5 market numbers (allaboutfpl / Fantasy Football Scout clean-sheet odds and RotoWire prices, 17 Sep). Kept as calibration anchors now the week is played. */
   market5: { MCI: { xg: 2.36, cs: 0.48 }, NEW: { xg: 2.01, cs: 0.35 }, NFO: { xg: 1.88, cs: 0.38 }, LIV: { xg: 1.84 }, ARS: { xg: 1.80, cs: 0.34 }, EVE: { xg: 1.80, cs: 0.34 }, MUN: { xg: 1.80 }, CHE: { xg: 1.77 }, LEE: { xg: 1.77, cs: 0.33 }, TOT: { cs: 0.31 } },
   /* Average bookmaker match prices (home, draw, away), OddsPortal, read 26 September. Every fixture
@@ -115,19 +121,25 @@ const INTEL = {
       "Guéhi|MCI": { p: 0.35, why: "BELOW the feed's 75%, which has not moved since 7 Nov. 'Major doubt' with a hip injury; his 'chances of featuring against the Cottagers are understood to be slim' (Sports Mole, 18 Nov). He went off in the Forest defeat on 7 Nov and withdrew from the England squad. Not lower than 0.35: the feed moved Khusanov and Matheus N. to 50% on 20 Nov and left him where he was, so the club has not ruled him out." },
     },
     17: Object.assign(xiStart(false), {
-      /* Read 22 Dec 2026 between 11:05Z and 13:20Z, before any club's Boxing Day press conference. The table above, then the players whose own dated
-         news moves them off it. */
-      "Mbeumo|MUN": { p: 0.42, why: "BELOW the feed, which has no flag, and set nearer Premier Injuries' 25% than the two pages' 80%. Ankle or foot, being assessed, 25% (Premier Injuries, 21 Dec 19:21Z); limping heavily, unable to put full weight on his left foot (The Standard, 21 Dec 10:28Z); no word from the club, and 'it would not be a surprise to see him miss the game' (3 Added Minutes, 22 Dec 10:03Z). The two line-up pages, which read no flag, still have him at 70% and 89%. Pochettino speaks later in the week." },
-      "Madueke|ARS": { p: 0.80, why: "BELOW the two pages' 90%. Saka could be back on 27 Dec and Madueke's influence is waning (The Standard, 21 Dec 06:00Z); a call to leave him out (Football Insider, 21 Dec 06:50Z)." },
+      /* Read 24 Dec 2026 between 18:15Z and 19:10Z, after every club's Boxing Day press conference but Manchester United's, which is on 26 Dec after the
+         deadline. The table above, then the players whose own dated news moves them off it. */
+      "Mbeumo|MUN": { p: 0.62, why: "The mean of the two pages (70% and 65%) and Premier Injuries' 50%: ankle or foot, a late fitness test (Premier Injuries, 24 Dec 10:57Z); a copy of that page stamped 23 Dec 16:52Z showed 25%, which one of the two readers saw. 'Bryan Mbeumo should be fit enough to start' (Racing Post, 24 Dec 15:53Z), with no source named; two predicted elevens start him and one lists him as a doubt (Fantasy Football Scout and RotoWire, 23 Dec; Evening Standard, 22 Dec), and LikelyXI's eleven now plays Dorgu in his place (LikelyXI, 24 Dec 17:47Z). The game has no flag on him, and Pochettino speaks only on Boxing Day, after the deadline (Manchester Evening News, 24 Dec 12:10Z)." },
+      "Haaland|MCI": { p: 0.88, why: "BELOW the model's 98%, at the mean of the two pages (90% and 85%). Maresca: 'We need to think to give him some rest, for sure. I don't know at which moment but it's something we need to think about' (Shields Gazette, 24 Dec 12:00Z). He has started all 16 league matches (mancity.com, 23 Dec), nothing says the rest comes at Newcastle (Chronicle Live, 23 Dec 12:42Z), and he is expected to lead the line there (Evening Standard, 24 Dec)." },
+      "Welbeck|CHE": { p: 0.40, why: "BELOW the two pages' 61%, at Fantasy Football Pundit's 40% (23 Dec). LikelyXI's 82% counts recent starts and cannot see that João Pedro came back as a substitute on 21 Dec. Alonso decides on Saturday whether João Pedro starts (BBC Sport, 23 Dec), and three previews start him with Welbeck on the bench (Racing Post, 24 Dec 15:53Z; Evening Standard, 23 Dec; Fantasy Football Scout, 23 Dec)." },
+      "João Pedro|CHE": { p: 0.60, why: "ABOVE the model's 36%, at Fantasy Football Pundit's 60% (23 Dec), on the news given under Welbeck: back as a substitute on 21 Dec after two months out, with Alonso to decide on Saturday whether he starts (BBC Sport, 23 Dec). LikelyXI's 20% counts recent starts, of which he has none." },
+      "Marmoush|TOT": { p: 0.45, why: "BELOW the two pages' 60%. LikelyXI's 70% has him on the left, where Williams-Barnett is available again; De Zerbi backed Solanke, 'who decides is the coach', and said he will rotate with Brighton three days later (tottenhamhotspur.com, 22 Dec). Solanke starts in three previews (The False 9, 24 Dec 17:48Z; Evening Standard, 22 Dec; Spurs Web, 22 Dec) and Marmoush in one (Sports Mole, 24 Dec 13:26Z)." },
     }),
     18: Object.assign(xiStart(true), {
-      "Madueke|ARS": { p: 0.50, why: "Saka's return, possible from 27 Dec, costs him the place (The Standard, 21 Dec 06:00Z)." },
+      "Madueke|ARS": { p: 0.50, why: "BELOW the rule's 77%. Saka is not expected to start at Crystal Palace on 27 Dec and could be back against Fulham on 30 Dec, which would cost Madueke the place (Sports Mole, 24 Dec 10:09Z); Arteta: 'we're not going to rush him back' (BBC Sport, 23 Dec)." },
+      "Haaland|MCI": { p: 0.93, why: "Halfway between the two pages' 88% and the model's 98%: the rest Maresca spoke of has no date, 'I don't know at which moment' (Shields Gazette, 24 Dec 12:00Z)." },
     }),
     19: Object.assign(xiStart(true), {
-      "Madueke|ARS": { p: 0.50, why: "Saka's return, possible from 27 Dec, costs him the place (The Standard, 21 Dec 06:00Z)." },
+      "Madueke|ARS": { p: 0.50, why: "BELOW the rule's 77%. Saka is not expected to start at Crystal Palace on 27 Dec and could be back against Fulham on 30 Dec, which would cost Madueke the place (Sports Mole, 24 Dec 10:09Z); Arteta: 'we're not going to rush him back' (BBC Sport, 23 Dec)." },
+      "Haaland|MCI": { p: 0.93, why: "Halfway between the two pages' 88% and the model's 98%: the rest Maresca spoke of has no date, 'I don't know at which moment' (Shields Gazette, 24 Dec 12:00Z)." },
     }),
     20: Object.assign(xiStart(true), {
-      "Madueke|ARS": { p: 0.50, why: "Saka's return, possible from 27 Dec, costs him the place (The Standard, 21 Dec 06:00Z)." },
+      "Madueke|ARS": { p: 0.50, why: "BELOW the rule's 77%. Saka is not expected to start at Crystal Palace on 27 Dec and could be back against Fulham on 30 Dec, which would cost Madueke the place (Sports Mole, 24 Dec 10:09Z); Arteta: 'we're not going to rush him back' (BBC Sport, 23 Dec)." },
+      "Haaland|MCI": { p: 0.93, why: "Halfway between the two pages' 88% and the model's 98%: the rest Maresca spoke of has no date, 'I don't know at which moment' (Shields Gazette, 24 Dec 12:00Z)." },
     }),
   },
   /* A Draft claims list decided by hand (E-263). The builder in src/mc_analysis.js ranks its list on each player's expected points and cannot see three
@@ -137,12 +149,13 @@ const INTEL = {
      has flagged since: read the list again, edit it here, then rebuild. Not read once that gameweek's waivers have run. */
   claims: {
     17: {
-      at: "22 Dec 2026, 15:20 SAST",
-      list: [["Anthony|BRE", "Ampadu|LEE"], ["Ahoka|SUN", "Ampadu|LEE"], ["Mainoo|MUN", "Ampadu|LEE"], ["Janelt|BRE", "Ampadu|LEE"], ["Gonzalo|FUL", "McBurnie|HUL"], ["Welbeck|CHE", "McBurnie|HUL"]],
-      why: "Ampadu is banned for GW17 and McBurnie is injured, so they are the two to drop. Mbeumo is kept: he was seen limping on 20 Dec, and if he is ruled out a free agent can still be signed for him between Friday's run and Saturday's deadline. Gonzalo and Welbeck would start on the bench, so their gain reads +0.0: they are cover if a starter is withdrawn late, which the figures do not count.",
+      at: "24 Dec 2026, 21:10 SAST",
+      list: [["Anthony|BRE", "Hinshelwood|BHA"], ["Ahoka|SUN", "Anderson|MCI"], ["Mainoo|MUN", "Hinshelwood|BHA"], ["Madueke|ARS", "Ampadu|LEE"], ["Janelt|BRE", "Ampadu|LEE"], ["Gonzalo|FUL", "McBurnie|HUL"], ["Welbeck|CHE", "McBurnie|HUL"]],
+      why: "Lines 1, 2 and 4 are the app's own first choices on the start chances of 24 Dec; Mainoo backs up Anthony, and Janelt and the two forwards are cover. Anthony, Ahoka and Madueke each expect more GW17 points than Hinshelwood, Anderson and the banned Ampadu; Saka is not expected to start at Crystal Palace, so Madueke should. Mbeumo is kept, giving up about 0.02 points to the app's own list: he is a doubt with no word from his manager before the deadline. McBurnie is out until mid-January. Gonzalo and Welbeck would start on the bench, so their gain reads +0.0: cover for a late withdrawal.",
     },
   },
   notes: [
+    "Read 24 Dec 2026 between 18:15Z and 19:10Z for gameweek 17 (deadline Sat 26 Dec 11:00Z, 13:00 SAST), after every club's Boxing Day press conference but Manchester United's: Pochettino speaks on Boxing Day itself, after the deadline (Manchester Evening News and Fantasy Football Scout, 24 Dec). The start chances are read again from the two line-up pages (Fantasy Football Pundit, 22 and 23 Dec; LikelyXI, 24 Dec 17:47Z) by the rule of 22 Dec, and fifteen news items were read a second time by two independent readers, who confirmed each. Mbeumo (MUN): 50% and a late fitness test on Premier Injuries (24 Dec 10:57Z); 62% for gameweek 17. Saka (ARS) had not trained with the squad on 23 Dec, 'at the end of the week, if everything goes to plan, he will play a part there' (Arteta, arsenal.com, 23 Dec), and is not expected to start at Crystal Palace (Evening Standard, 23 Dec; Sports Mole, 24 Dec), so Madueke should start this week. Haaland (MCI): 'We need to think to give him some rest, for sure' (Maresca, Shields Gazette, 24 Dec); 88% for gameweek 17. João Pedro (CHE) is back and Alonso decides on Saturday whether he starts ahead of Welbeck (BBC Sport, 23 Dec). Isidor (SUN) is 'back training, so he should be close to the team by the end of the week' (Le Bris, Liverpool Echo, 24 Dec); the feed's 75% stands. Konsa or Saliba (ARS) is close to an even call: two previews start Saliba (Racing Post, 24 Dec; Evening Standard, 23 Dec) and the model pages keep Konsa. Hinshelwood (BHA), Anthony (BRE), Ahoka (SUN) and Mainoo (MUN) are in each predicted eleven opened. Ampadu (LEE) is banned for this match alone; McBurnie (HUL) needs 'three weeks more' at the least (Jakirovic, Yorkshire Post, 23 Dec); Stach (LEE) is 'very doubtful' (Farke, Yorkshire Post, 24 Dec). The Draft claims list of 20:45 SAST was confirmed on these readings at 21:10 SAST, with no line changed. To re-read on 26 Dec before the deadline.",
     "Read 22 Dec 2026 about 13:20Z for gameweek 17 (deadline Sat 26 Dec 11:00Z, 13:00 SAST), before the Boxing Day press conferences. For unflagged players in both squads, the plan's buys, the rivals' Draft rosters and the leading free agents, the start chance comes from two predicted line-up pages of 22 Dec (Fantasy Football Pundit and LikelyXI) where they and the model differ by 12 percentage points or more; everyone else keeps the model's. Mbeumo (MUN) was seen limping on 20 Dec and the club has said nothing: 42% for gameweek 17. No return date is known, and gameweeks 18 to 20 assume he is back. Murillo (NFO) is back from a one-match ban, but the pages average 68%, so there is no claim for him this week. Hinshelwood (BHA) has started three of the last four: 73%. Isidor (SUN): Le Bris hopes he is close for Everton (safc.com, 20 Dec) and Premier Injuries has him at 50% (21 Dec); the feed's 75% stands. Ampadu (LEE) is banned until 29 Dec and McBurnie (HUL) is out, possibly until 16 Jan (Premier Injuries, 22 Dec). Draft claims close at the waiver run itself, Friday 25 Dec 13:00 SAST; Thursday 24 Dec 13:00 SAST is only the trade cut-off. To re-read on Friday 25 Dec before the run and on 26 Dec before the deadline.",
     "Read 20 Nov 2026 about 17:15Z for gameweek 11 (deadline Sat 21 Nov 11:00Z, 13:00 SAST), the second read of the day. Guéhi (MCI): 'major doubt', hip, chances 'understood to be slim' (Sports Mole, 18 Nov) against the feed's 75%, unchanged since 7 Nov; his start chance is set to 0.35. Khusanov (MCI) 'major doubt', to be assessed (Sports Mole, 18 Nov); the feed moved him and Matheus N. to 50% at 15:30Z on 20 Nov. Le Bris confirmed that Xhaka (calf, 'we will see') and Brobbey (front of the thigh, a new injury, 'we'll have to assess weekly') both miss Aston Villa (Premier League News Now, 20 Nov, quoting Thursday's press conference); the feed already has both out, so no override. From search summaries only, pages not opened: Tonali, Mukiele, Richards (CRY) and Pinnock are in predicted elevens (The Hard Tackle, 20 Nov). The feed flagged Fulham's Lecomte and Smith Rowe out at 11:30Z on 20 Nov. Searches for every other player in either fifteen returned nothing dated 16 to 20 Nov.",
     "Read 23 Oct 2026 about 05:40Z for gameweek 8 (deadline Fri 23 Oct 17:30Z, 19:30 SAST). Saka (ARS) came off inside ten minutes at Bayern on 21 Oct with a thigh problem (RotoWire, 21 Oct); the official feed now has him d 50% 'Thigh injury', so the feed's flag stands and no override is added. Semenyo (MCI) out about eight weeks with the knee, to mid-December (Maresca via Fantasy Football Scout, 22 Oct 13:00Z); the feed has him i 0%. Haaland 'the only one 100% available' (Maresca, same page). Murillo, Sels and Gibbs-White fit (Glasner via Fantasy Football Scout, 21 Oct 14:15Z). Brobbey stays at the feed's 75%. Arteta had not spoken when read; re-check Saka after his presser.",
@@ -164,6 +177,10 @@ const INTEL = {
     "There are two players called Hughes. He owns id 212, the Crystal Palace midfielder, who is fit and unflagged. The one carrying 'Groin injury - Unknown return date' is id 278, a Hull defender. Match on id, never on the name. Read from the feed pulled 26 Sep and unchanged on 2 Oct.",
   ],
   sources: [
+    "Fantasy Football Pundit's predicted elevens, page updated 23 Dec, and LikelyXI's, 24 Dec 17:47Z (start chances, all twenty clubs)",
+    "Premier Injuries, 24 Dec 10:57Z, Racing Post, 24 Dec, and Manchester Evening News, 23 and 24 Dec (Mbeumo; Pochettino speaks on Boxing Day); mancity.com and Chronicle Live, 23 Dec, and Shields Gazette, 24 Dec (Maresca on Haaland); arsenal.com, BBC Sport and Evening Standard, 23 Dec, football.london and Sports Mole, 24 Dec (Saka, Madueke, Konsa)",
+    "BBC Sport and football.london, 23 Dec (Alonso on João Pedro); Sunderland Echo, 23 Dec, and Liverpool Echo, 24 Dec (Le Bris on Isidor and Brobbey); Yorkshire Post, 23 and 24 Dec (Jakirovic on McBurnie, Farke on Stach); tottenhamhotspur.com, 22 Dec, The False 9 and Sports Mole, 24 Dec (Solanke, Marmoush)",
+    "Official Fantasy Premier League and FPL Draft feeds, pulled 24 Dec",
     "Fantasy Football Pundit's predicted elevens, 22 Dec, and LikelyXI's, 22 Dec 10:47Z (start chances, all twenty clubs)",
     "Premier Injuries, 21 and 22 Dec, The Standard, 21 Dec, and 3 Added Minutes, 22 Dec (Mbeumo, McBurnie, Saka); Football Insider, 21 Dec (Madueke); RotoWire, 20 Dec, and Injury Wire, 21 Dec (Murillo); safc.com, 20 Dec (Le Bris on Isidor); Squawka's tracker, 22 Dec, and Fantasy Football Scout, 21 and 22 Dec; official Fantasy Premier League and FPL Draft feeds, pulled 22 Dec",
     "Sports Mole, 18 Nov (Manchester City's injury list for Fulham: Guéhi, Khusanov, Semenyo); Premier League News Now, 20 Nov (Le Bris on Xhaka and Brobbey); The Hard Tackle, 20 Nov (predicted elevens, search summaries only); official Fantasy Premier League and FPL Draft feeds, pulled 20 Nov",

@@ -1,8 +1,10 @@
-weekly.cjs · v110 GW17 · plan 58999d92a197f5d0 · hold (wildcard GW19) · 0 transfer(s), 0 hit(s), FT 1→2, bank 0.9 · captain Haaland, vice Ødegaard · second view 0 Classic, 0 Draft tie-break(s) · chips WC GW19 · locks Rogers, Tavernier, Verbruggen, De Cuyper, Haaland · cost £97.8m of £98.7m · fallback  (captain Haaland, from the optimiser) · Draft 6 claims (week-first), GW17 expected 44.09 (as is 43.02, every first choice 44.12), mean 176.7 p10 176.4 p90 176.7, stress 176.5, all first 176.7, now 175.0
-  1. Anthony for Ampadu (MID), first choice: +1.1 Draft expected points in GW17, +1.7 to GW20, stress test: goes to a rival
-  2. Ahoka for Ampadu (MID), backup for Anthony: +1.0 Draft expected points in GW17, +1.3 to GW20, stress test: goes to a rival
-  3. Mainoo for Ampadu (MID), backup for Anthony: +0.8 Draft expected points in GW17, +1.5 to GW20, stress test: lands
-  4. Janelt for Ampadu (MID), backup for Anthony: +0.7 Draft expected points in GW17, +0.9 to GW20, stress test: not reached
-  5. Gonzalo for McBurnie (FWD), first choice: +0.0 Draft expected points in GW17, +0.0 to GW20, stress test: lands
-  6. Welbeck for McBurnie (FWD), backup for Gonzalo: +0.0 Draft expected points in GW17, +0.0 to GW20, stress test: not reached
-wrote data/weekly.js (9449 chars)
+weekly.cjs · v110 GW17 · plan e129af850bf8b44e · hold (wildcard GW19) · 0 transfer(s), 0 hit(s), FT 1→2, bank 0.9 · captain Haaland, vice Ødegaard · second view 0 Classic, 0 Draft tie-break(s) · chips WC GW19 · locks Rogers, Tavernier, Verbruggen, De Cuyper, Haaland · cost £97.9m of £98.8m · fallback  (captain Haaland, from the optimiser) · Draft 7 claims (week-first), GW17 expected 44.49 (as is 43.45, every first choice 44.81), mean 175.5 p10 175.2 p90 175.8, stress 175.0, all first 175.8, now 174.3
+  1. Anthony for Hinshelwood (MID), first choice: +0.5 Draft expected points in GW17, +1.8 to GW20, stress test: goes to a rival
+  2. Ahoka for Anderson (MID), first choice: +0.4 Draft expected points in GW17, +0.2 to GW20, stress test: goes to a rival
+  3. Mainoo for Hinshelwood (MID), backup for Anthony: +0.1 Draft expected points in GW17, +0.9 to GW20, stress test: lands
+  4. Madueke for Ampadu (MID), first choice: +0.4 Draft expected points in GW17, -0.6 to GW20 (costs later: kept for GW17 points first), stress test: lands
+  5. Janelt for Ampadu (MID), backup for Madueke: +0.1 Draft expected points in GW17, +0.2 to GW20, stress test: not reached
+  6. Gonzalo for McBurnie (FWD), first choice: +0.0 Draft expected points in GW17, +0.0 to GW20, stress test: lands
+  7. Welbeck for McBurnie (FWD), backup for Gonzalo: +0.0 Draft expected points in GW17, +0.0 to GW20, stress test: not reached
+note: src/engine.js draftEV (five gameweeks) scores 1 of the claims as no gain: Ahoka for Anderson -7.45
+wrote data/weekly.js (9848 chars)
