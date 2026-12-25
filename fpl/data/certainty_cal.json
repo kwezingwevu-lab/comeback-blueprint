@@ -1,0 +1,876 @@
+{
+ "asOf": "2026-12-19",
+ "window": "GW3–16",
+ "constants": {
+  "beta0": 0.796,
+  "betaSlope": -0.054,
+  "betaFloor": 0.47,
+  "seBeta0": 0.113,
+  "seBetaSlope": 0.008,
+  "TP": 0.227,
+  "TW": 0.441,
+  "PP": 0.984,
+  "W0": 1.162,
+  "W1": 1.305,
+  "poolMin": 2.5,
+  "restBeta": 0.47,
+  "restSeBeta": 0.162,
+  "maxH": 6,
+  "k": 1.171,
+  "kSe": 0.0257,
+  "rmse": 3.227,
+  "benchRmse": 3.05,
+  "calSd": 0.09,
+  "maxTested": 0.8,
+  "shrink": {
+   "searched": {
+    "beta0": 0.796,
+    "betaSlope": -0.054,
+    "betaFloor": 0.47,
+    "seBeta0": 0.113,
+    "seBetaSlope": 0.008,
+    "seLine": [
+     0.122,
+     0.12,
+     0.124,
+     0.131,
+     0.141,
+     0.154,
+     0.17
+    ]
+   },
+   "given": {
+    "beta0": 0.839,
+    "betaSlope": -0.057,
+    "betaFloor": 0.5,
+    "seBeta0": 0.131,
+    "seBetaSlope": 0.004,
+    "seLine": [
+     0.147,
+     0.135,
+     0.13,
+     0.132,
+     0.14,
+     0.154,
+     0.172
+    ]
+   }
+  }
+ },
+ "shrink": {
+  "searched": {
+   "what": "one option chosen by a search or on expected points: a plan against holding, a transfer, a wildcard path, an armband, a claim",
+   "fittedOn": "single players rated 2.5+ against each other within each origin and week (the fit of beta0 above)",
+   "beta0": 0.796,
+   "se": 0.1216,
+   "playerWeeks": 11218,
+   "agrees": "calib_result5's swaps chosen as the best of 20 delivered 0.735 (0.39–1.06); calib_result6's EP-chosen options 0.866 (0.665–1.032)"
+  },
+  "given": {
+   "what": "two sides nobody searched against each other: a Draft head-to-head between two rosters as they stand",
+   "pool": "the top 14/44/44/22 by rating (keepers, defenders, midfielders, forwards) each week",
+   "poolSizes": {
+    "1": 14,
+    "2": 44,
+    "3": 44,
+    "4": 22
+   },
+   "poolWhy": "the pool the sides of a Draft head-to-head come from: eight rosters of fifteen hold about 120 players",
+   "fittedOn": "the within-position single-player slope of the actual on the rated points, summed over swaps: random legal elevens of the pool against the same eleven with one to five random like-for-like swaps (1500 pairs per origin and week, seed 20261203). A sum of like-for-like swaps has the single-player slope by construction, so the fit rests on 1736 player-weeks one week ahead, not on 115500 independent pairs; it is not a measurement on whole elevens.",
+   "beta0": 0.839,
+   "se": 0.1468,
+   "betaSlope": -0.057,
+   "seSlope": 0.0303,
+   "pairs": 115500,
+   "pairsH0": 21000,
+   "playerWeeksH0": 1736,
+   "betaByH": [
+    0.852,
+    0.81,
+    0.608,
+    0.751,
+    0.648,
+    0.498,
+    0.521
+   ],
+   "seBetaLine": [
+    0.147,
+    0.135,
+    0.13,
+    0.132,
+    0.14,
+    0.154,
+    0.172
+   ],
+   "byPool": {
+    "top": {
+     "pool": "the top 14/44/44/22 by rating (keepers, defenders, midfielders, forwards) each week",
+     "beta0": 0.839,
+     "se": 0.1468,
+     "betaSlope": -0.057,
+     "seSlope": 0.0303,
+     "simScaleH0": 0.917,
+     "simScaleH0Se": 0.1375,
+     "playerWeeksH0": 1736
+    },
+    "rated25": {
+     "pool": "every player rated 2.5+",
+     "beta0": 0.855,
+     "se": 0.103,
+     "betaSlope": -0.06,
+     "seSlope": 0.0296,
+     "simScaleH0": 0.896,
+     "simScaleH0Se": 0.1063,
+     "playerWeeksH0": 1973
+    },
+    "rated30": {
+     "pool": "every player rated 3.0+",
+     "beta0": 0.893,
+     "se": 0.1255,
+     "betaSlope": -0.077,
+     "seSlope": 0.0328,
+     "simScaleH0": 0.957,
+     "simScaleH0Se": 0.1458,
+     "playerWeeksH0": 1307
+    }
+   },
+   "byPoolNote": "the same fit on three pools, each with its week-jackknife SE: the slope rises with the pool's rating, so a side with players outside the pool used is credited on a slope fitted elsewhere",
+   "scale": "the slope of the actual gap on the RATED gap (expected points), the units src/mc_certainty.js shifts the mean in, as the searched fit is",
+   "simScaleH0": 0.917,
+   "simScaleH0Se": 0.1375,
+   "simScaleNote": "the same pairs one week ahead regressed on the SIMULATED gap instead, the scale the outside measurement used",
+   "searchedVsGiven": "the two classes differ by 0.043 at one week ahead against SEs of about 0.147: this record cannot tell them apart; they share most of their player-weeks, so the difference is the pool's, not a second measurement",
+   "floor": "held at the searched fit's floor or above, whichever is higher, beyond the horizons measured",
+   "outside": {
+    "b": 0.89,
+    "ci95": [
+     0.58,
+     1.18
+    ],
+    "se": 0.161,
+    "pairs": "about 79,600 legal-eleven pairs, GW3–12 rebuilt before each deadline (10 weeks)",
+    "asShipped": {
+     "b": 0.908,
+     "ci95": [
+      0.531,
+      1.328
+     ],
+     "weeks": "GW6–12 as committed"
+    },
+    "source": "decision-level calibration analysis of 30 Nov 2026 (calib_result5, section 2); an outside measurement, not rebuilt by this script"
+   }
+  }
+ },
+ "se": {
+  "beta0": 0.1216,
+  "betaSlope": 0.0229,
+  "TP": 0.1686,
+  "TW": 0.2051,
+  "PP": 0.2337,
+  "W0": 0.462,
+  "W1": 0.4951,
+  "k": 0.0257
+ },
+ "origins": 14,
+ "originsIssued": 11,
+ "originsRebuilt": 3,
+ "originList": [
+  {
+   "gw": 3,
+   "kind": "rebuilt",
+   "commit": "61bc0fd",
+   "cutBackTo": 3
+  },
+  {
+   "gw": 4,
+   "kind": "rebuilt",
+   "commit": "61bc0fd",
+   "cutBackTo": 4
+  },
+  {
+   "gw": 5,
+   "kind": "rebuilt",
+   "commit": "61bc0fd",
+   "cutBackTo": 5
+  },
+  {
+   "gw": 6,
+   "kind": "issued",
+   "commit": "61bc0fd",
+   "asOf": "2026-10-09T16:18:55.006Z"
+  },
+  {
+   "gw": 7,
+   "kind": "issued",
+   "commit": "aa7be27",
+   "asOf": "2026-10-16T10:11:01.931Z"
+  },
+  {
+   "gw": 8,
+   "kind": "issued",
+   "commit": "d790a04",
+   "asOf": "2026-10-23T05:38:54.074Z"
+  },
+  {
+   "gw": 9,
+   "kind": "issued",
+   "commit": "4cef5b7",
+   "asOf": "2026-10-31T10:08:06.322Z"
+  },
+  {
+   "gw": 10,
+   "kind": "issued",
+   "commit": "0cf58b5",
+   "asOf": "2026-11-06T15:02:46.508Z"
+  },
+  {
+   "gw": 11,
+   "kind": "issued",
+   "commit": "20351fc",
+   "asOf": "2026-11-21T06:41:57.602Z"
+  },
+  {
+   "gw": 12,
+   "kind": "issued",
+   "commit": "5a9ea6c",
+   "asOf": "2026-11-27T07:15:00.505Z"
+  },
+  {
+   "gw": 13,
+   "kind": "issued",
+   "commit": "d73d131",
+   "asOf": "2026-12-01T15:01:49.464Z"
+  },
+  {
+   "gw": 14,
+   "kind": "issued",
+   "commit": "5bf4419",
+   "asOf": "2026-12-05T00:13:16.528Z"
+  },
+  {
+   "gw": 15,
+   "kind": "issued",
+   "commit": "70cec9b",
+   "asOf": "2026-12-11T16:12:29.101Z"
+  },
+  {
+   "gw": 16,
+   "kind": "issued",
+   "commit": "66203db",
+   "asOf": "2026-12-18T12:08:05.469Z"
+  }
+ ],
+ "targetWeeks": {
+  "from": 3,
+  "to": 16,
+  "n": 14
+ },
+ "playerWeeks": 11218,
+ "playerWeeksH0": 1973,
+ "pairs": {
+  "samePlayerTwoWeeks": 26006,
+  "teamMatesTwoWeeks": 202693,
+  "teamMatesSameWeek": 6765,
+  "otherTeamsSameWeek": 131456
+ },
+ "measured": {
+  "tau2h0": 2.814,
+  "tau2h1": 2.958,
+  "covSamePlayer": 1.211,
+  "covTeamTwoWeeks": 0.227,
+  "covTeamSameWeek": 0.668,
+  "covOtherTeams": -0.112,
+  "sdSim": 2.755,
+  "betaByH": [
+   0.799,
+   0.745,
+   0.68,
+   0.668,
+   0.54,
+   0.473,
+   0.53
+  ],
+  "seBetaByH": [
+   0.109,
+   0.133,
+   0.14,
+   0.138,
+   0.157,
+   0.167,
+   0.152
+  ],
+  "seBetaLine": [
+   0.122,
+   0.12,
+   0.124,
+   0.131,
+   0.141,
+   0.154,
+   0.17
+  ]
+ },
+ "reliability": [
+  {
+   "lo": 0.5,
+   "hi": 0.55,
+   "n": 76203,
+   "predicted": 0.5235,
+   "observed": 0.5274,
+   "horizon": 1
+  },
+  {
+   "lo": 0.55,
+   "hi": 0.6,
+   "n": 43366,
+   "predicted": 0.5718,
+   "observed": 0.5769,
+   "horizon": 1
+  },
+  {
+   "lo": 0.6,
+   "hi": 0.65,
+   "n": 15078,
+   "predicted": 0.6191,
+   "observed": 0.6249,
+   "horizon": 1
+  },
+  {
+   "lo": 0.65,
+   "hi": 0.7,
+   "n": 3106,
+   "predicted": 0.6682,
+   "observed": 0.6848,
+   "horizon": 1
+  },
+  {
+   "lo": 0.7,
+   "hi": 0.75,
+   "n": 454,
+   "predicted": 0.7163,
+   "observed": 0.75,
+   "horizon": 1
+  },
+  {
+   "lo": 0.75,
+   "hi": 0.8,
+   "n": 14,
+   "predicted": 0.7552,
+   "observed": 1,
+   "horizon": 1
+  },
+  {
+   "lo": 0.5,
+   "hi": 0.55,
+   "n": 36283,
+   "predicted": 0.5238,
+   "observed": 0.5189,
+   "horizon": 3
+  },
+  {
+   "lo": 0.55,
+   "hi": 0.6,
+   "n": 23851,
+   "predicted": 0.5725,
+   "observed": 0.556,
+   "horizon": 3
+  },
+  {
+   "lo": 0.6,
+   "hi": 0.65,
+   "n": 11723,
+   "predicted": 0.6214,
+   "observed": 0.5962,
+   "horizon": 3
+  },
+  {
+   "lo": 0.65,
+   "hi": 0.7,
+   "n": 4118,
+   "predicted": 0.6696,
+   "observed": 0.6547,
+   "horizon": 3
+  },
+  {
+   "lo": 0.7,
+   "hi": 0.75,
+   "n": 1282,
+   "predicted": 0.7213,
+   "observed": 0.6825,
+   "horizon": 3
+  },
+  {
+   "lo": 0.75,
+   "hi": 0.8,
+   "n": 408,
+   "predicted": 0.7689,
+   "observed": 0.8199,
+   "horizon": 3
+  },
+  {
+   "lo": 0.8,
+   "hi": 1,
+   "n": 48,
+   "predicted": 0.8101,
+   "observed": 0.9792,
+   "horizon": 3
+  }
+ ],
+ "reliabilityRaw": [
+  {
+   "lo": 0.5,
+   "hi": 0.55,
+   "n": 46559,
+   "predicted": 0.5247,
+   "observed": 0.516,
+   "horizon": 1
+  },
+  {
+   "lo": 0.55,
+   "hi": 0.6,
+   "n": 39855,
+   "predicted": 0.5738,
+   "observed": 0.5525,
+   "horizon": 1
+  },
+  {
+   "lo": 0.6,
+   "hi": 0.65,
+   "n": 28549,
+   "predicted": 0.6232,
+   "observed": 0.5824,
+   "horizon": 1
+  },
+  {
+   "lo": 0.65,
+   "hi": 0.7,
+   "n": 15626,
+   "predicted": 0.6717,
+   "observed": 0.6133,
+   "horizon": 1
+  },
+  {
+   "lo": 0.7,
+   "hi": 0.75,
+   "n": 5695,
+   "predicted": 0.7199,
+   "observed": 0.6552,
+   "horizon": 1
+  },
+  {
+   "lo": 0.75,
+   "hi": 0.8,
+   "n": 1586,
+   "predicted": 0.7701,
+   "observed": 0.7317,
+   "horizon": 1
+  },
+  {
+   "lo": 0.8,
+   "hi": 1,
+   "n": 351,
+   "predicted": 0.8175,
+   "observed": 0.8077,
+   "horizon": 1
+  },
+  {
+   "lo": 0.5,
+   "hi": 0.55,
+   "n": 21040,
+   "predicted": 0.5246,
+   "observed": 0.5107,
+   "horizon": 3
+  },
+  {
+   "lo": 0.55,
+   "hi": 0.6,
+   "n": 18129,
+   "predicted": 0.5743,
+   "observed": 0.535,
+   "horizon": 3
+  },
+  {
+   "lo": 0.6,
+   "hi": 0.65,
+   "n": 14593,
+   "predicted": 0.6237,
+   "observed": 0.5516,
+   "horizon": 3
+  },
+  {
+   "lo": 0.65,
+   "hi": 0.7,
+   "n": 10594,
+   "predicted": 0.6733,
+   "observed": 0.5732,
+   "horizon": 3
+  },
+  {
+   "lo": 0.7,
+   "hi": 0.75,
+   "n": 7005,
+   "predicted": 0.7224,
+   "observed": 0.5974,
+   "horizon": 3
+  },
+  {
+   "lo": 0.75,
+   "hi": 0.8,
+   "n": 3712,
+   "predicted": 0.7718,
+   "observed": 0.6408,
+   "horizon": 3
+  },
+  {
+   "lo": 0.8,
+   "hi": 1,
+   "n": 2640,
+   "predicted": 0.8466,
+   "observed": 0.7085,
+   "horizon": 3
+  }
+ ],
+ "coverage80": {
+  "w1": 0.7938,
+  "w3": 0.8086,
+  "raw1": 0.7693,
+  "raw3": 0.6994
+ },
+ "brier": {
+  "w1": 0.2117,
+  "w1Raw": 0.2123,
+  "w1Coin": 0.2169,
+  "w3": 0.233,
+  "w3Raw": 0.2387,
+  "w3Coin": 0.2379
+ },
+ "pseudoDecisions": {
+  "w1": 138221,
+  "w3": 77713,
+  "w1OutOfSample": true,
+  "w3OutOfSample": false
+ },
+ "byOrigin60": [
+  {
+   "origin": 3,
+   "n": 1451,
+   "predicted": 0.6492,
+   "observed": 0.6551
+  },
+  {
+   "origin": 4,
+   "n": 1719,
+   "predicted": 0.6486,
+   "observed": 0.5782
+  },
+  {
+   "origin": 5,
+   "n": 1620,
+   "predicted": 0.6472,
+   "observed": 0.5352
+  },
+  {
+   "origin": 6,
+   "n": 1436,
+   "predicted": 0.6466,
+   "observed": 0.4721
+  },
+  {
+   "origin": 7,
+   "n": 1379,
+   "predicted": 0.6402,
+   "observed": 0.5801
+  },
+  {
+   "origin": 8,
+   "n": 1238,
+   "predicted": 0.6405,
+   "observed": 0.6826
+  },
+  {
+   "origin": 9,
+   "n": 1183,
+   "predicted": 0.6492,
+   "observed": 0.6881
+  },
+  {
+   "origin": 10,
+   "n": 1707,
+   "predicted": 0.6414,
+   "observed": 0.6813
+  },
+  {
+   "origin": 11,
+   "n": 1557,
+   "predicted": 0.6392,
+   "observed": 0.4997
+  },
+  {
+   "origin": 12,
+   "n": 1520,
+   "predicted": 0.6404,
+   "observed": 0.6809
+  },
+  {
+   "origin": 13,
+   "n": 1294,
+   "predicted": 0.6403,
+   "observed": 0.6947
+  },
+  {
+   "origin": 14,
+   "n": 1475,
+   "predicted": 0.6442,
+   "observed": 0.7583
+  }
+ ],
+ "firstFit": {
+  "beta0": 0.767,
+  "betaSlope": -0.073,
+  "betaFloor": 0.33,
+  "seBeta0": 0.26,
+  "seBetaSlope": 0.022,
+  "TP": 0.36,
+  "TW": 0.53,
+  "PP": 1.35,
+  "W0": 0.49,
+  "W1": 0.76,
+  "k": 1.174,
+  "kSe": 0.026,
+  "rmse": 3.2,
+  "calSd": 0.09,
+  "maxTested": 0.77,
+  "coverage80": {
+   "w1": 0.79,
+   "w3": 0.82,
+   "raw1": 0.76,
+   "raw3": 0.68
+  },
+  "brierW3": {
+   "cal": 0.233,
+   "raw": 0.2397,
+   "coin": 0.2386
+  }
+ },
+ "anchors": [
+  {
+   "date": "2026-11-30",
+   "window": "GW6–12",
+   "origins": 7,
+   "originsIssued": 7,
+   "originsRebuilt": 0,
+   "recordAsOf": "2026-11-30",
+   "why": "The first fit of this backtest: the figures every later refit was first kept beside.",
+   "fit": {
+    "beta0": 0.767,
+    "betaSlope": -0.073,
+    "TP": 0.36,
+    "TW": 0.53,
+    "PP": 1.35,
+    "W0": 0.49,
+    "W1": 0.76,
+    "k": 1.174
+   },
+   "se": {
+    "beta0": 0.2403,
+    "betaSlope": 0.0541,
+    "TP": 0.3787,
+    "TW": 0.1986,
+    "PP": 0.2104,
+    "W0": 0.4752,
+    "W1": 0.644,
+    "k": 0.0254
+   }
+  },
+  {
+   "date": "2026-12-11",
+   "window": "GW3–14",
+   "origins": 12,
+   "originsIssued": 9,
+   "originsRebuilt": 3,
+   "recordAsOf": "2026-12-05",
+   "why": "The alarm rang on PP (1.055 against 1.35: 1.54 of the refit's own standard errors, about 3.4 on the error of the difference between nested fits). The refit was accepted and the alarm re-anchored on it: the adoption rule's own fit on the longer record, the total one-week model variance steady (2.73 to 2.671, the persistent player part down and the week-only part up), the 80% ranges holding as before.",
+   "fit": {
+    "beta0": 0.711,
+    "betaSlope": -0.056,
+    "TP": 0.22,
+    "TW": 0.435,
+    "PP": 1.055,
+    "W0": 0.961,
+    "W1": 0.888,
+    "k": 1.165
+   },
+   "se": {
+    "beta0": 0.1236,
+    "betaSlope": 0.0297,
+    "TP": 0.2091,
+    "TW": 0.2074,
+    "PP": 0.1917,
+    "W0": 0.4799,
+    "W1": 0.4389,
+    "k": 0.0281
+   }
+  }
+ ],
+ "anchor": {
+  "date": "2026-12-11",
+  "window": "GW3–14",
+  "origins": 12,
+  "originsIssued": 9,
+  "originsRebuilt": 3,
+  "recordAsOf": "2026-12-05",
+  "why": "The alarm rang on PP (1.055 against 1.35: 1.54 of the refit's own standard errors, about 3.4 on the error of the difference between nested fits). The refit was accepted and the alarm re-anchored on it: the adoption rule's own fit on the longer record, the total one-week model variance steady (2.73 to 2.671, the persistent player part down and the week-only part up), the 80% ranges holding as before.",
+  "fit": {
+   "beta0": 0.711,
+   "betaSlope": -0.056,
+   "TP": 0.22,
+   "TW": 0.435,
+   "PP": 1.055,
+   "W0": 0.961,
+   "W1": 0.888,
+   "k": 1.165
+  },
+  "se": {
+   "beta0": 0.1236,
+   "betaSlope": 0.0297,
+   "TP": 0.2091,
+   "TW": 0.2074,
+   "PP": 0.1917,
+   "W0": 0.4799,
+   "W1": 0.4389,
+   "k": 0.0281
+  }
+ },
+ "commits": {
+  "6": "61bc0fd",
+  "7": "aa7be27",
+  "8": "d790a04",
+  "9": "4cef5b7",
+  "10": "0cf58b5",
+  "11": "20351fc",
+  "12": "5a9ea6c",
+  "13": "d73d131",
+  "14": "5bf4419",
+  "15": "70cec9b",
+  "16": "66203db"
+ },
+ "rebuilt": {
+  "from": "61bc0fd",
+  "origins": [
+   3,
+   4,
+   5
+  ]
+ },
+ "dataAsOf": {
+  "3": null,
+  "4": null,
+  "5": null,
+  "6": "2026-10-09T16:18:55.006Z",
+  "7": "2026-10-16T10:11:01.931Z",
+  "8": "2026-10-23T05:38:54.074Z",
+  "9": "2026-10-31T10:08:06.322Z",
+  "10": "2026-11-06T15:02:46.508Z",
+  "11": "2026-11-21T06:41:57.602Z",
+  "12": "2026-11-27T07:15:00.505Z",
+  "13": "2026-12-01T15:01:49.464Z",
+  "14": "2026-12-05T00:13:16.528Z",
+  "15": "2026-12-11T16:12:29.101Z",
+  "16": "2026-12-18T12:08:05.469Z"
+ },
+ "provenance": {
+  "method": "For each issued origin the engine (src/mc_engine.js) and data/mc_data.json were read from the commit listed (git show), every player rated at least 2.5 expected points simulated as a one-man side, one E.simulate call per target week up to 6 weeks on (4000 draws, seed 20261130 + 100 origin + week); actual points from data/live.json.",
+  "rebuilt": "Rebuilt origins (GW3, GW4, GW5): no engine block was issued before the GW6 deadline, so each is the block of commit 61bc0fd cut back with pipeline/backtest.js truncate(DATA, k) (no later matches, no injury flags, no odds) and run on that commit's engine with its live price exponents and no position corrections, as pipeline/calibration.cjs rebuilds every week. They are rebuilt, not issued: they judge the engine's ratings, not a plan the app published. GW1 and GW2 cannot be rebuilt: there are no earlier weeks to rate players from.",
+  "model": "The mean shift (beta) is fitted first and taken out of the error, so the variance components are what is left after it: nothing is counted twice. k is stored for display only.",
+  "se": "Standard errors are jackknife over the target weeks (one dropped at a time).",
+  "check": "One-week pseudo-decisions use constants refitted without the week tested (out of sample); three-week sums use the full fit (in sample). The model error in the check is the searched class's, with its jackknife standard errors by horizon, as the decisions use it.",
+  "checkShrink": "searched, seLine",
+  "script": "pipeline/certainty_cal.cjs",
+  "games": "Fitted on Classic player points; Draft scoring is the same apart from a goalkeeper goal. Classic and Draft decisions are never added or compared."
+ },
+ "limits": [
+  "One season so far: 14 origins (11 issued, 3 rebuilt), target weeks GW3 to GW16. The same players recur, so player-weeks are not independent, and a target week is forecast from several origins.",
+  "Horizons of four to six weeks rest on 10, 9 and 8 origins.",
+  "The rebuilt origins are the first issued block cut back, not blocks the app published: no flags and no odds, so they test the ratings rather than the plan as published.",
+  "The variance components were fitted on the weeks they were tested on; only the one-week check is out of sample.",
+  "The pseudo-decisions are single-player swaps, not whole elevens with an armband.",
+  "The edge shrink comes in two classes: searched (single players rated 2.5+, 0.796) and given (the same within-position slope on the top 14/44/44/22 by rating, 0.839; 0.855 on every player rated 2.5+, 0.893 on 3.0+). Both are single-player slopes; neither is measured on whole elevens. An outside walk-forward on whole elevens measured 0.89 (0.58–1.18) on the simulated gap's scale, where this record's given pool gives 0.917.",
+  "No double or blank gameweek is in the sample."
+ ],
+ "fits": {
+  "issued": {
+   "window": "GW6–16",
+   "origins": 11,
+   "originsIssued": 11,
+   "originsRebuilt": 0,
+   "playerWeeks": 8187,
+   "playerWeeksH0": 1541,
+   "constants": {
+    "beta0": 0.825,
+    "betaSlope": -0.043,
+    "betaFloor": 0.569,
+    "seBeta0": 0.142,
+    "seBetaSlope": 0.008,
+    "TP": 0.153,
+    "TW": 0.657,
+    "PP": 1.009,
+    "W0": 0.761,
+    "W1": 1.2,
+    "k": 1.159,
+    "rmse": 3.18
+   },
+   "se": {
+    "beta0": 0.1555,
+    "betaSlope": 0.0305,
+    "TP": 0.17,
+    "TW": 0.1771,
+    "PP": 0.3146,
+    "W0": 0.4694,
+    "W1": 0.5805,
+    "k": 0.0266
+   }
+  },
+  "all": {
+   "window": "GW3–16",
+   "origins": 14,
+   "originsIssued": 11,
+   "originsRebuilt": 3,
+   "playerWeeks": 11218,
+   "playerWeeksH0": 1973,
+   "constants": {
+    "beta0": 0.796,
+    "betaSlope": -0.054,
+    "betaFloor": 0.47,
+    "seBeta0": 0.113,
+    "seBetaSlope": 0.008,
+    "TP": 0.227,
+    "TW": 0.441,
+    "PP": 0.984,
+    "W0": 1.162,
+    "W1": 1.305,
+    "k": 1.171,
+    "rmse": 3.227
+   },
+   "se": {
+    "beta0": 0.1216,
+    "betaSlope": 0.0229,
+    "TP": 0.1686,
+    "TW": 0.2051,
+    "PP": 0.2337,
+    "W0": 0.462,
+    "W1": 0.4951,
+    "k": 0.0257
+   }
+  }
+ },
+ "adoption": {
+  "adopted": "all",
+  "rule": "The all-deadline fit is adopted when its beta0 lies within 2 standard errors (the issued-only fit's seBeta0) of the issued-only fit's beta0; otherwise the issued-only fit is adopted and the all-deadline fit is kept beside it.",
+  "beta0Issued": 0.825,
+  "beta0All": 0.796,
+  "seBeta0Issued": 0.142,
+  "difference": 0.029,
+  "limit": 0.284,
+  "within": true,
+  "why": "beta0 is 0.796 on all 14 origins (GW3–16) and 0.825 on the 11 issued ones (GW6–16): they differ by 0.029, inside 0.284 (2 standard errors of 0.142), so the record cannot tell them apart and the longer record is used (a weak test: beta0 alone, against the standard error of 11 issued origins; the slope and the variance components are not compared)."
+ }
+}

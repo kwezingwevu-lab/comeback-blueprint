@@ -1,20 +1,27 @@
 #!/usr/bin/env bash
-# qa/verify.sh — the reconciliation gate (CLAUDE.md H1 "verify" row, bar 23/23).
+# qa/verify.sh — the reconciliation gate (CLAUDE.md H1 "verify" row).
 #
 #   11 live reconciliations  — the shipped snapshot and the app's own numbers against
 #                              a fresh pull of the public API. Skipped, loudly, when the
 #                              network is unreachable; the SUITE line says so.
-#   11 static invariants     — things that must hold whether or not the network is up.
-#    1 esbuild syntax gate
+#   23 static invariants     — things that must hold whether or not the network is up,
+#                              I1..I23 below, one of which is the esbuild syntax gate.
 #   ---
-#   23 checks
+#   34 checks
 #
-# The arithmetic, spelled out so nobody has to guess how 23 was reached: the master
-# prompt lists nine invariant sentences, two of which name two artefacts each (banned
-# fields in the assembled app AND in data/live.json; account-touching URLs in src AND
-# in the shipped app), and one of which is the tdz scan. Those two are counted as the
-# two checks they are, which is 11 static invariants, and esbuild is the twelfth
-# static check: 11 + 11 + 1 = 23.
+# The arithmetic, spelled out so nobody has to guess: the master prompt lists nine
+# invariant sentences, two of which name two artefacts each (banned fields in the
+# assembled app AND in data/live.json; account-touching URLs in src AND in the shipped
+# app), and one of which is the tdz scan — 11 checks. esbuild is the twelfth. v88 added
+# I13..I16 (imports survive the assembler; the shell style block carries no hex; the
+# draft-league block; the recorded draft fixtures) for 16, and the header still said 23
+# until v89 corrected it. v89 adds I17..I22 for the PWA — the manifest, worker and icons
+# exist and parse; the colours are the --bg token; the registration guard is executed
+# rather than grepped; the worker precaches this build only; every manifest-named file is
+# in the worker SHELL; and nothing the app ships is excluded by a gitignore rule
+# (E-076): 11 + 22 = 33. v110 D0 (the integration of the ported engine) reads I5's marker list
+# from CONTRACT.md §2 instead of typing six, extends I8 to the five new blocks, and adds I23 —
+# the precompute, the plan, the WEEKLY block and the baked data share one content hash: 34.
 #
 # Every check prints "PASS <name> — <detail>" or "FAIL <name> — <detail>", and the last
 # line is "SUITE verify <pass>/<total>". Exit 1 on any FAIL.
@@ -23,7 +30,7 @@
 
 set -uo pipefail
 
-cd "$(dirname "$0")/.." || { echo "FAIL verify — cannot reach the fpl/ directory"; echo "SUITE verify 0/23"; exit 1; }
+cd "$(dirname "$0")/.." || { echo "FAIL verify — cannot reach the fpl/ directory"; echo "SUITE verify 0/31"; exit 1; }
 ROOT="$PWD"
 
 ENTRY=3546875
@@ -302,10 +309,19 @@ acct2="$(grep -n -e '/my-team/' -e '/transfers/' -e 'login' "$APP" "$DIST" 2>/de
 if [ -z "$acct2" ]; then ok "no-account-touching-url-in-the-shipped-app" "clean in $APP and $DIST"
 else bad "no-account-touching-url-in-the-shipped-app" "$(printf '%s' "$acct2" | tr '\n' ' ')"; fi
 
-# I5 · the six CONTRACT §2 markers, once each, in order
+# I5 · the CONTRACT §2 markers, once each, in order
+# v110 D0: the list is READ from CONTRACT.md §2 — every backticked "// … — START" / "// … — END" in that section, in
+# the order written — and the count printed is the list's own length. It used to be six markers typed here; the
+# integration made it sixteen, and a count typed in two places is E-084's class. build.cjs keeps its own list, so a
+# build that drops or reorders a marker is judged against the contract, not against itself.
 markers_out="$(node -e '
 const fs=require("fs");
-const M=["// ENGINE — START","// ENGINE — END","// WEEKLY STRATEGY ENGINE — START","// WEEKLY STRATEGY ENGINE — END","// LIVE DATA — START","// LIVE DATA — END"];
+const C=fs.readFileSync("CONTRACT.md","utf8");
+const a=C.indexOf("\n## 2."), b=C.indexOf("\n## 3.");
+if(a<0||b<a){console.log("CONTRACT.md has no section 2");process.exit(1);}
+const M=[]; const re=/`(\/\/ [^`]+? — (?:START|END))`/g; let m;
+while((m=re.exec(C.slice(a,b)))) if(M.indexOf(m[1])<0) M.push(m[1]);
+if(M.length<2||M.length%2){console.log("CONTRACT.md section 2 lists "+M.length+" markers, not START/END pairs");process.exit(1);}
 const f="app/FPL_Mission_Control.jsx";
 if(!fs.existsSync(f)){console.log(f+" does not exist");process.exit(1);}
 const s=fs.readFileSync(f,"utf8");
@@ -313,10 +329,10 @@ const at=[],bad=[];
 M.forEach(m=>{const n=s.split(m).length-1; if(n!==1) bad.push(m+" ×"+n); at.push(s.indexOf(m));});
 const ordered=at.every((v,i)=>i===0||v>at[i-1]);
 if(!ordered) bad.push("markers out of order");
-console.log(bad.length?bad.join("; "):"six markers, one each, in order at "+at.join("/"));
+console.log(bad.length?bad.join("; "):M.length+" markers, one each, in order at "+at.join("/"));
 process.exit(bad.length?1:0);' 2>&1 | tail -1)"
-if printf '%s' "$markers_out" | grep -q "six markers"; then ok "six-contract-markers-exactly-once-and-in-order" "$markers_out"
-else bad "six-contract-markers-exactly-once-and-in-order" "$markers_out"; fi
+if printf '%s' "$markers_out" | grep -q "markers, one each, in order"; then ok "contract-markers-exactly-once-and-in-order" "$markers_out"
+else bad "contract-markers-exactly-once-and-in-order" "$markers_out"; fi
 
 # I6 · APP_VERSION stamped, and equal to package.json's major
 ver_out="$(node -e '
@@ -328,29 +344,145 @@ if(!fs.existsSync(f)){console.log(f+" does not exist");process.exit(1);}
 const s=fs.readFileSync(f,"utf8");
 const m=s.match(/const APP_VERSION = "(v[0-9]+)";/);
 if(!m){console.log("no APP_VERSION stamp in "+f);process.exit(1);}
-const distOk=!fs.existsSync("dist/index.html")||fs.readFileSync("dist/index.html","utf8").includes(want);
-console.log("APP_VERSION "+m[1]+", package.json "+pkg.version+" → "+want+(distOk?", dist stamped":", dist NOT stamped"));
-process.exit(m[1]===want&&distOk?0:1);' 2>&1 | tail -1)"
-if printf '%s' "$ver_out" | grep -q "dist stamped"; then ok "app-version-stamped-and-equals-package-major" "$ver_out"
+const distOk=!fs.existsSync("dist/index.html")||fs.readFileSync("dist/index.html","utf8").includes("<title>FPL Mission Control "+want+"</title>");
+/* Audit F-08: package.json and the stamp read the same number, so they cannot disagree. The weekly block names the
+   version it was written for, independently; the shipped major must equal it. */
+let wk=null;try{const t=fs.readFileSync("data/weekly.js","utf8");const w=t.match(/version:\s*([0-9]+),\s*gw:/);wk=w?"v"+w[1]:null;}catch(e){}
+const okAll=m[1]===want&&distOk&&wk===want;
+console.log("APP_VERSION "+m[1]+", package.json "+pkg.version+" → "+want+", weekly block "+(wk||"none")+(distOk?", dist title stamped":", dist title NOT stamped")+(okAll?" · agree":" · DISAGREE"));
+process.exit(okAll?0:1);' 2>&1 | tail -1)"
+if printf '%s' "$ver_out" | grep -q " · agree$"; then ok "app-version-stamped-and-equals-package-major" "$ver_out"
 else bad "app-version-stamped-and-equals-package-major" "$ver_out"; fi
 
 # I7 · every suite named by CONTRACT §1 is present in qa/ (E-014: a workspace reset once wiped them)
 missing=""
 present=0
-for s in run.sh harness.cjs verify.sh tdz_check.cjs unit_engine.cjs smoke.cjs smoke_wk.cjs realistic.cjs buttons.cjs mc_full.cjs mc_all.cjs; do
+for s in run.sh harness.cjs verify.sh tdz_check.cjs unit_engine.cjs smoke.cjs smoke_wk.cjs realistic.cjs buttons.cjs webkit.js mc_full.cjs mc_all.cjs; do
   if [ -f "qa/$s" ]; then present=$((present + 1)); else missing="$missing $s"; fi
 done
-if [ -z "$missing" ]; then ok "every-suite-file-present-in-qa" "$present of 11 suite files present"
-else bad "every-suite-file-present-in-qa" "$present of 11 present; missing:$missing"; fi
+if [ -z "$missing" ]; then ok "every-suite-file-present-in-qa" "$present of 12 suite files present"
+else bad "every-suite-file-present-in-qa" "$present of 12 present; missing:$missing"; fi
 
-# I8 · dist/index.html exists and is not older than the sources it is built from
-if [ ! -f "$DIST" ]; then
-  bad "dist-index-html-exists-and-is-not-older-than-src" "$DIST does not exist"
-else
-  newer="$(find src data build.cjs -type f -newer "$DIST" 2>/dev/null | head -3 | tr '\n' ' ')"
-  if [ -z "$newer" ]; then ok "dist-index-html-exists-and-is-not-older-than-src" "$DIST ($(wc -c < "$DIST") bytes) is at least as new as src/, data/ and build.cjs"
-  else bad "dist-index-html-exists-and-is-not-older-than-src" "newer than dist: $newer — run node build.cjs"; fi
+# I8 · what ships was built from the sources as they stand — compared by content, not by clock
+#
+# This check was `find src data build.cjs -newer dist/index.html`. Four faults, each measured:
+#   · mtime is not content. Append a line to src/engine.js, do not rebuild, then touch
+#     dist/index.html: the old form went GREEN on a page that was missing that line. Any
+#     `cp -p`, checkout or touch could hand it a fresh clock over a stale artefact.
+#   · it over-reached. `find data` covers data/validate_live.cjs and data/fetch_live.cjs,
+#     which the build never reads, so touching a validator reported the page as stale.
+#   · it under-reached. It never looked at app/FPL_Mission_Control.jsx, so a build that
+#     assembled the app and then died before writing the page read GREEN.
+#   · its verdict moved under its own feet — red inside a gate run, green seconds later by
+#     hand, because a second overlapping gate rebuilt dist/ in between. Both readings were
+#     true of the clock at the instant they were taken; neither was a reading of the artefact.
+#
+# CONTRACT §2 fixes the assembled file as a verbatim concatenation, so the comparison below is
+# exact: the engine, the weekly block and the ui body must stand in app/FPL_Mission_Control.jsx
+# byte for byte, and the LIVE literal must parse to the same data as data/live.json. It reads
+# 1.1 MB of sources against the 1.1 MB app in 40 ms, and no clock can flatter it.
+#
+# dist/index.html is esbuild output, which cannot be compared to its input without restating
+# build.cjs's bundler options here — a second copy that would call a fresh page stale the day
+# those options change. That last hop stays a clock comparison, and only between the two files
+# one build writes in a fixed order, so a build landing inside the same second (or the same
+# nanosecond) is green: only the app strictly newer than the page is a fault.
+#
+# Nothing here is tolerated away. The whole check is simply taken a second time, unchanged, if
+# the first reading is red: build.cjs writes the app 0.82-0.90 s before the page (five builds
+# measured, whole build 0.94-1.00 s), so a sample taken inside ANOTHER gate's build sees the
+# app ahead of the page, or catches the 1.1 MB app half-written. Four seconds is over four
+# times the longest build measured here; a real fault is still there afterwards, a build in
+# flight is not. Do not turn this into a tolerance on the gap itself — and the proper cure for
+# overlapping runs is a lock in qa/run.sh, not a wait here.
+i8_probe() { node -e 'const fs = require("fs");
+const APP = "app/FPL_Mission_Control.jsx";
+const DIST = "dist/index.html";
+const bad = [];
+const note = [];
+const need = [APP, DIST, "src/engine.js", "src/ui.jsx", "data/weekly.js", "data/live.json", "build.cjs",
+  "src/mc_engine.js", "src/mc_ui.jsx", "data/mc_data.json", "data/plan.json", "data/pre.json"];
+for (const f of need) {
+  if (!fs.existsSync(f)) { console.log(f + " does not exist"); process.exit(1); }
+  if (fs.statSync(f).size === 0) { console.log(f + " is empty"); process.exit(1); }
+}
+const app = fs.readFileSync(APP, "utf8");
+function between(a, b) {
+  const i = app.indexOf(a), j = app.indexOf(b);
+  if (i < 0 || j < 0 || j < i) { console.log("marker missing or out of order in " + APP + ": " + a + " / " + b); process.exit(1); }
+  return app.slice(i + a.length, j).trim();
+}
+function same(label, shipped, source) {
+  if (shipped === source) { note.push(label + " " + source.length + "B verbatim"); return; }
+  let k = 0;
+  const n = Math.min(shipped.length, source.length);
+  while (k < n && shipped[k] === source[k]) k++;
+  bad.push(label + " differs from byte " + k + " (source " + source.length + "B, shipped " + shipped.length + "B)");
+}
+same("engine", between("// ENGINE — START", "// ENGINE — END"), fs.readFileSync("src/engine.js", "utf8").trim());
+/* v110 D0: the ported engine ships inside a wrapper, because the module is UMD and the assembled file is an ES
+   module that qa/components.cjs evaluates under Node, where a bare module.exports assignment would replace the
+   harness module object. The wrapper is two exact lines; everything between them is src/mc_engine.js verbatim. */
+{
+  const blk = between("// MC ENGINE — START", "// MC ENGINE — END");
+  const W0 = "const MCEngine = (function () { const module = { exports: {} }; const exports = module.exports;";
+  const W1 = "return module.exports; })();";
+  const i0 = blk.indexOf("\n"), i1 = blk.lastIndexOf("\n");
+  if (i0 < 0 || i1 <= i0 || blk.slice(0, i0) !== W0 || blk.slice(i1 + 1) !== W1) bad.push("the MC ENGINE block is not the two-line wrapper around the module (head «" + blk.slice(0, 60) + "», tail «" + blk.slice(i1 + 1, i1 + 40) + "»)");
+  else same("mc engine", blk.slice(i0 + 1, i1), fs.readFileSync("src/mc_engine.js", "utf8").trim());
+}
+same("weekly", between("// WEEKLY STRATEGY ENGINE — START", "// WEEKLY STRATEGY ENGINE — END"), fs.readFileSync("data/weekly.js", "utf8").trim());
+/* One JSON literal per data block: parsed back and compared with its source file as data. `at` is the one
+   clock in data/pre.json; it is outside the comparison (content, never clocks — E-093, E-101). */
+function literal(label, a, b, head, file, dropAt) {
+  const blk = between(a, b);
+  if (!blk.startsWith(head) || !blk.endsWith(";")) { bad.push("the " + label + " block is not one " + head + "<literal>; statement"); return; }
+  let shipped = null, source = null;
+  const strip = function (o) { if (dropAt && o && typeof o === "object") delete o.at; return JSON.stringify(o); };
+  try { shipped = strip(JSON.parse(blk.slice(head.length, -1))); } catch (e) { bad.push("the shipped " + label + " literal does not parse as JSON: " + e.message); }
+  try { source = strip(JSON.parse(fs.readFileSync(file, "utf8"))); } catch (e) { bad.push(file + " does not parse as JSON: " + e.message); }
+  if (shipped && source) same(label, shipped, source);
+}
+literal("live", "// LIVE DATA — START", "// LIVE DATA — END", "const LIVE = ", "data/live.json", false);
+literal("mc data", "// MC DATA — START", "// MC DATA — END", "const MC = ", "data/mc_data.json", false);
+literal("plan", "// PLAN — START", "// PLAN — END", "const PLAN = ", "data/plan.json", false);
+literal("precomputed", "// PRECOMPUTED — START", "// PRECOMPUTED — END", "const PRE = ", "data/pre.json", true);
+/* The ui body, lifted the way build.cjs lifts it: blank lines, comments and imports off the top,
+   and everything from the first other statement on is the body (CONTRACT section 2 item 5). Since v110 D0 it
+   has an exact place — after the PRECOMPUTED block and up to the MC UI marker — and must fill it exactly. */
+const lines = fs.readFileSync("src/ui.jsx", "utf8").split("\n");
+let k = 0;
+for (; k < lines.length; k++) {
+  const t = lines[k].trim();
+  if (t === "" || t.startsWith("//") || t.startsWith("import ")) continue;
+  break;
+}
+const uiBody = lines.slice(k).join("\n").trim();
+same("ui body", between("// PRECOMPUTED — END", "// MC UI — START"), uiBody);
+same("mc ui", between("// MC UI — START", "// MC UI — END"), fs.readFileSync("src/mc_ui.jsx", "utf8").trim());
+/* The one hop no content comparison reaches: esbuild output against its input. Both files come
+   out of one build.cjs run, the assembled app first, so only the app NEWER than the page is a
+   fault, and equal timestamps pass. build.cjs is held the same way: nothing else covers it. */
+const ns = function (f) { return fs.statSync(f, { bigint: true }).mtimeNs; };
+const appNs = ns(APP), distNs = ns(DIST), buildNs = ns("build.cjs");
+const ms = function (a, b) { return (Number(a - b) / 1e6).toFixed(0); };
+if (appNs > distNs) bad.push(APP + " is " + ms(appNs, distNs) + " ms newer than " + DIST + ", so the page was not written by that build");
+else note.push(DIST + " written " + ms(distNs, appNs) + " ms after " + APP);
+if (buildNs > appNs) bad.push("build.cjs is " + ms(buildNs, appNs) + " ms newer than " + APP + ", so the assembler changed after the last assembly");
+if (bad.length) { console.log(bad.join("; ")); process.exit(1); }
+console.log(note.join(", ") + "; " + fs.statSync(DIST).size + " bytes shipped");
+process.exit(0);' 2>&1; }
+i8_out="$(i8_probe)"
+i8_rc=$?
+i8_again=""
+if [ "$i8_rc" -ne 0 ]; then
+  sleep 4
+  i8_out="$(i8_probe)"
+  i8_rc=$?
+  i8_again=" [re-read 4 s later: a build in flight would have finished]"
 fi
+if [ "$i8_rc" -eq 0 ]; then ok "dist-and-app-are-built-from-the-current-sources" "$(printf '%s' "$i8_out" | tail -1)$i8_again"
+else bad "dist-and-app-are-built-from-the-current-sources" "$(printf '%s' "$i8_out" | tail -3 | tr '\n' ' ') — run node build.cjs$i8_again"; fi
 
 # I9 · no hyperlink in the app copy (A1 working style: no hyperlinks in deliverables)
 links="$(grep -n -e '<a ' -e 'href=' -e '](http' src/ui.jsx "$APP" 2>/dev/null | head -3 || true)"
@@ -415,6 +547,383 @@ else
     bad "dist-shell-style-block-has-no-hex" "$shell_styles style blocks; hex found: ${shell_hex:-none}"
   fi
 fi
+
+# I14b · the shipped bundle was built in the main tree: no module path in it leaves the tree.
+# On 1 Dec 2026 a bundle built in a worktree through a symlinked node_modules carried 378 comment lines
+# naming ../../../../fpl/node_modules/... and was 20 KB larger than the same source built in place;
+# nothing held it. esbuild names each bundled module in a comment line, relative to the build's cwd.
+if [ -f "$DIST" ]; then
+  out_paths="$(grep -c '^[[:space:]]*// \.\./.*node_modules/' "$DIST" || true)"
+  in_paths="$(grep -c '^[[:space:]]*// node_modules/' "$DIST" || true)"
+  if [ "$out_paths" = "0" ] && [ "$in_paths" -gt 0 ]; then
+    ok "dist-bundle-built-in-the-main-tree" "$in_paths module paths in $DIST, none leaves the tree"
+  else
+    bad "dist-bundle-built-in-the-main-tree" "$out_paths module paths in $DIST start with ../ and $in_paths with node_modules/ (a bundle built through a symlinked node_modules, or from outside fpl/: run node build.cjs from fpl/ in the main checkout)"
+  fi
+fi
+
+# I14c · the chain solves each chip scenario again to a 0.1% proof (E-230).
+# On 1 Dec 2026 one programme solved twice in one chain at a 0.4% tolerance gave totals two points apart
+# (449.38 and 451.44), and the plan of record changed two of its five buys on inputs that had barely moved;
+# asked for 0.1% the same solve closed in 38 seconds at 452.79. solve_scenario.py keeps a result only when
+# its objective is better, so the tighter request cannot make the kept plan worse.
+sc_lines="$(grep -c '^python3 pipeline/solve_scenario.py \(now\|later\|never\) [0-9][0-9]* --gap ' pipeline/fullchain.sh || true)"
+sc_tight="$(grep -c '^python3 pipeline/solve_scenario.py \(now\|later\|never\) [0-9][0-9]* --gap 0\.001 ' pipeline/fullchain.sh || true)"
+if [ "$sc_lines" = "3" ] && [ "$sc_tight" = "3" ]; then
+  ok "chain-solves-each-scenario-to-a-tenth-of-a-percent" "3 scenario solves in pipeline/fullchain.sh, each asked for a 0.1% proof"
+else
+  bad "chain-solves-each-scenario-to-a-tenth-of-a-percent" "$sc_lines scenario solves in pipeline/fullchain.sh, $sc_tight of them at --gap 0.001 (want 3 and 3)"
+fi
+
+# I14d · the chain fixes Python's hash seed before any solve (E-280).
+# On 25 Dec 2026 pipeline/season.py run twice on one block's own inputs moved the solver's path by 5.1 points, more than
+# the 4.2 it printed as tolerance, and turned which wildcard week it put ahead: solve.py adds its club limits in the order
+# Python gives a set of club codes, that order follows a hash seeded afresh in every process, and each later window starts
+# from the squad the window before it kept. With one seed for the whole chain, the same inputs give the same solves.
+seed_ok() {   # $1: a copy of the chain script. The seed is exported once, before the first line that runs python3.
+  local at first n
+  at="$(grep -n '^export PYTHONHASHSEED=0$' "$1" | head -1 | cut -d: -f1)"
+  first="$(grep -n 'python3 ' "$1" | grep -v '^[0-9]*:[[:space:]]*#' | head -1 | cut -d: -f1)"
+  n="$(grep -v '^[[:space:]]*#' "$1" | grep -c 'PYTHONHASHSEED' || true)"
+  [ -n "$at" ] && [ -n "$first" ] && [ "$at" -lt "$first" ] && [ "$n" = "1" ]
+}
+seed_tmp="$(mktemp -d)"
+grep -v '^export PYTHONHASHSEED=0$' pipeline/fullchain.sh > "$seed_tmp/gone.sh"
+{ grep -v '^export PYTHONHASHSEED=0$' pipeline/fullchain.sh; echo 'export PYTHONHASHSEED=0'; } > "$seed_tmp/late.sh"
+{ cat pipeline/fullchain.sh; echo 'PYTHONHASHSEED=random python3 pipeline/season.py 600'; } > "$seed_tmp/twice.sh"
+if seed_ok pipeline/fullchain.sh && ! seed_ok "$seed_tmp/gone.sh" && ! seed_ok "$seed_tmp/late.sh" && ! seed_ok "$seed_tmp/twice.sh"; then
+  ok "chain-fixes-the-python-hash-seed-before-any-solve" "pipeline/fullchain.sh exports PYTHONHASHSEED=0 once, before its first python3 line; mutations: the line gone, moved to the end, and overridden on a later line are each caught"
+else
+  bad "chain-fixes-the-python-hash-seed-before-any-solve" "pipeline/fullchain.sh must export PYTHONHASHSEED=0 exactly once, before the first line that runs python3 (or one of the three mutations of it was not caught)"
+fi
+rm -rf "$seed_tmp"
+
+# I15 · the draft-league block is in the shipped snapshot and carries exactly the league the manager supplied in
+# state/kwezi.json: none while he has supplied none (every league field empty), his once he has (the league present
+# and his own entry found in it by the entry id he supplied). Never an invented one (E-125: this used to require
+# null outright — a photograph of the day the id was unknown).
+draft_out="$(MC_ROOT="$ROOT" node -e '
+const fs=require("fs"), path=require("path");
+const L=JSON.parse(fs.readFileSync(path.join(process.env.MC_ROOT,"data","live.json"),"utf8"));
+let S=null; try { S=JSON.parse(fs.readFileSync(path.join(process.env.MC_ROOT,"state","kwezi.json"),"utf8")).draft||null; } catch (e) { S=null; }
+const want = S && Number.isInteger(S.league_id) ? S.league_id : null;
+const keys=["league","entries","ownership","rosters","freeAgents","matches","standings","picks","me","unjoined","unmappedOwners","counts"];
+const missing=keys.filter(k=>!(k in L.draft));
+const empty = L.draft.league===null && L.draft.entries.length===0 && L.draft.ownership.length===0 &&
+  Object.keys(L.draft.rosters).length===0 && L.draft.freeAgents.length===0 && L.draft.matches.length===0 &&
+  Object.keys(L.draft.picks).length===0 && L.draft.me===null;
+if (missing.length) { console.log("missing draft-league fields: "+missing.join(",")); process.exit(1); }
+if (L.draft.league_id!==want) { console.log("the shipped snapshot carries draft league id "+L.draft.league_id+" but state/kwezi.json supplies "+want+" — a league id is never invented"); process.exit(1); }
+if (want===null) {
+  if (!empty) { console.log("league_id is null but the league fields are not empty"); process.exit(1); }
+  console.log("all "+keys.length+" draft-league fields present, league_id null as the state has none, every one empty");
+} else {
+  const mine = L.draft.me && S && L.draft.me.entryId===S.entry_id && L.draft.entries.some(e=>e.leagueEntryId===L.draft.me.leagueEntryId);
+  if (L.draft.league===null || !L.draft.entries.length || !mine) { console.log("league "+want+" is supplied but the snapshot does not carry it with the manager\u2019s own entry "+(S&&S.entry_id)); process.exit(1); }
+  console.log("all "+keys.length+" draft-league fields present, league "+want+" as state/kwezi.json supplies, "+L.draft.entries.length+" entries, his entry "+S.entry_id+" found");
+}
+' 2>&1)"
+if [ $? -eq 0 ]; then ok "draft-league-block-present-and-uninvented" "$draft_out"
+else bad "draft-league-block-present-and-uninvented" "$draft_out"; fi
+
+# I16 · the recorded draft-league fixtures the suites replay are in the repository
+fx_dir="qa/fixtures/draft"
+if [ ! -f "$fx_dir/MANIFEST.json" ]; then
+  bad "draft-fixtures-recorded-with-a-manifest" "$fx_dir/MANIFEST.json is missing"
+else
+  fx_out="$(MC_DIR="$fx_dir" node -e '
+const fs=require("fs"), path=require("path");
+const dir=process.env.MC_DIR;
+const m=JSON.parse(fs.readFileSync(path.join(dir,"MANIFEST.json"),"utf8"));
+const files=Object.keys(m.files||{});
+const missing=files.filter(f=>!fs.existsSync(path.join(dir,f)));
+if (!files.length) { console.log("the manifest lists no files"); process.exit(1); }
+if (missing.length) { console.log("listed but absent: "+missing.join(", ")); process.exit(1); }
+const bad=files.filter(f=>!/^https:\/\/draft\.premierleague\.com\/api\//.test(m.files[f]));
+if (bad.length) { console.log("not a public draft API url: "+bad.join(", ")); process.exit(1); }
+console.log(files.length+" recorded responses, every one from draft.premierleague.com/api, captured "+m.captured_at);
+' 2>&1)"
+  if [ $? -eq 0 ]; then ok "draft-fixtures-recorded-with-a-manifest" "$fx_out"
+  else bad "draft-fixtures-recorded-with-a-manifest" "$fx_out"; fi
+fi
+
+# ---------------------------------------------------------------- the PWA (v89)
+# dist/ is also an installable, offline-capable app. The four checks below are the ones that
+# can actually regress: the files are generated, so "they exist and parse" is worth asserting
+# after a build; the colours are derived from the --bg token, so "they still equal it" is the
+# whole point of deriving them; and the registration guard is what keeps the file:// mode
+# alive, so it is EXECUTED here against a stubbed location rather than grepped for.
+
+# I17 · the manifest, the worker and every icon the manifest names are on disk and parse
+pwa_out="$(MC_ROOT="$ROOT" node -e '
+const fs=require("fs"), path=require("path");
+const R=process.env.MC_ROOT, D=path.join(R,"dist");
+const need=["index.html","manifest.webmanifest","sw.js"];
+const missing=need.filter(f=>!fs.existsSync(path.join(D,f)));
+if (missing.length) { console.log("missing from dist/: "+missing.join(", ")+" — run node build.cjs"); process.exit(1); }
+let m; try { m=JSON.parse(fs.readFileSync(path.join(D,"manifest.webmanifest"),"utf8")); }
+catch(e){ console.log("manifest.webmanifest is not valid JSON: "+e.message); process.exit(1); }
+const req=["name","short_name","start_url","scope","display","background_color","theme_color","icons"];
+const gone=req.filter(k=>!(k in m));
+if (gone.length) { console.log("manifest is missing "+gone.join(", ")); process.exit(1); }
+if (m.display!=="standalone") { console.log("manifest display is "+m.display+", not standalone"); process.exit(1); }
+if (m.short_name!=="FPL MC") { console.log("manifest short_name is "+JSON.stringify(m.short_name)+", not \"FPL MC\""); process.exit(1); }
+if (!Array.isArray(m.icons)||!m.icons.length) { console.log("manifest lists no icons"); process.exit(1); }
+const badIcon=m.icons.filter(i=>!i.src||!fs.existsSync(path.join(D,i.src)));
+if (badIcon.length) { console.log("icon(s) named by the manifest but not on disk: "+badIcon.map(i=>i.src).join(", ")); process.exit(1); }
+const maskable=m.icons.filter(i=>String(i.purpose||"").split(/\s+/).indexOf("maskable")>=0);
+if (!maskable.length) { console.log("no maskable icon in the manifest"); process.exit(1); }
+const png=m.icons.filter(i=>/\.png$/.test(i.src));
+for (const i of png) {
+  const b=fs.readFileSync(path.join(D,i.src));
+  if (b.length<8 || b[0]!==0x89 || b.toString("ascii",1,4)!=="PNG") { console.log(i.src+" is not a PNG"); process.exit(1); }
+  const w=b.readUInt32BE(16), h=b.readUInt32BE(20);
+  const want=Number(String(i.sizes).split("x")[0]);
+  if (w!==want||h!==want) { console.log(i.src+" declares "+i.sizes+" but the IHDR says "+w+"x"+h); process.exit(1); }
+}
+console.log(m.icons.length+" icons ("+png.length+" PNG, "+maskable.length+" maskable), display "+m.display+", scope "+m.scope+", start_url "+m.start_url);
+' 2>&1)"
+if [ $? -eq 0 ]; then ok "pwa-manifest-worker-and-icons-exist-and-parse" "$pwa_out"
+else bad "pwa-manifest-worker-and-icons-exist-and-parse" "$pwa_out"; fi
+
+# I18 · the manifest colours and the theme-color meta ARE the --bg token
+# A manifest cannot say var(--bg), so the only safe copy is one derived at build time. This is
+# the check that makes "derived" mean something: change the token and forget to rebuild, or
+# hand-edit either copy, and it goes red.
+theme_out="$(MC_ROOT="$ROOT" node -e '
+const fs=require("fs"), path=require("path");
+const R=process.env.MC_ROOT;
+const ui=fs.readFileSync(path.join(R,"src","ui.jsx"),"utf8");
+const t=ui.match(/--bg\s*:\s*(#[0-9a-fA-F]{3,8})\s*;/);
+if(!t){ console.log("no --bg token definition in src/ui.jsx"); process.exit(1); }
+const bg=t[1].toLowerCase();
+const m=JSON.parse(fs.readFileSync(path.join(R,"dist","manifest.webmanifest"),"utf8"));
+const html=fs.readFileSync(path.join(R,"dist","index.html"),"utf8");
+const meta=html.match(/<meta name="theme-color" content="(#[0-9a-fA-F]{3,8})">/);
+const bad=[];
+if(String(m.theme_color).toLowerCase()!==bg) bad.push("manifest theme_color "+m.theme_color);
+if(String(m.background_color).toLowerCase()!==bg) bad.push("manifest background_color "+m.background_color);
+if(!meta) bad.push("no theme-color meta in dist/index.html");
+else if(meta[1].toLowerCase()!==bg) bad.push("theme-color meta "+meta[1]);
+if(bad.length){ console.log("--bg is "+bg+" but: "+bad.join("; ")); process.exit(1); }
+console.log("--bg "+bg+" = manifest theme_color = manifest background_color = the theme-color meta");
+' 2>&1)"
+if [ $? -eq 0 ]; then ok "pwa-colours-are-the-bg-token-and-cannot-drift" "$theme_out"
+else bad "pwa-colours-are-the-bg-token-and-cannot-drift" "$theme_out"; fi
+
+# I19 · the shipped page registers the worker ONLY over http(s) — executed, not grepped
+# dist/index.html is opened from a file:// URL today. A service-worker registration from one
+# rejects, and on some engines throws; either way it would be a regression in the mode the app
+# is actually used in. The registration is bracketed in the page so this check can lift it out
+# and RUN it twice, against a stubbed file: location and a stubbed https: one.
+guard_out="$(MC_ROOT="$ROOT" node -e '
+const fs=require("fs"), path=require("path");
+const html=fs.readFileSync(path.join(process.env.MC_ROOT,"dist","index.html"),"utf8");
+const A="/* PWA — START */", B="/* PWA — END */";
+const a=html.indexOf(A), b=html.indexOf(B);
+if(a<0||b<0||b<a){ console.log("the bracketed PWA registration block is not in dist/index.html"); process.exit(1); }
+if(html.split(A).length-1!==1||html.split(B).length-1!==1){ console.log("the PWA markers do not appear exactly once each"); process.exit(1); }
+const src=html.slice(a+A.length,b);
+if(!/serviceWorker/.test(src)){ console.log("the bracketed block does not mention serviceWorker"); process.exit(1); }
+function run(proto, controller){
+  const calls=[]; const opts=[]; const listeners=[]; const events=[]; const updates=[]; const timers=[];
+  const doc={ readyState:"complete", visibilityState:"visible", listeners:{} };
+  doc.addEventListener=function(t,f){ doc.listeners[t]=f; };
+  const sw={ controller:controller, listeners:{} };
+  sw.addEventListener=function(t,f){ sw.listeners[t]=f; };
+  let clock=1000000;
+  const reg={ scope:"/", waiting:null, installing:null };
+  reg.update=function(){ updates.push(clock); return Promise.resolve(); };
+  reg.addEventListener=function(){};
+  const win={ addEventListener:function(t,f){ listeners.push(t); }, dispatchEvent:function(e){ events.push(e && e.type); return true; } };
+  sw.register=function(u,o){ calls.push(String(u)); opts.push(o); return { then:function(ok){ try{ok(reg);}catch(e){} return { then:function(){} }; } }; };
+  const nav={ serviceWorker:sw };
+  const loc={ protocol: proto };
+  const FakeDate={ now:function(){ return clock; } };
+  let err=null;
+  try { new Function("window","navigator","location","document","Date","setTimeout",src)(win,nav,loc,doc,FakeDate,function(f,ms){ timers.push(ms); return 1; }); }
+  catch(e){ err = e && e.message ? e.message : String(e); }
+  return { st: win.__PWA__, calls: calls, opts: opts, listeners: listeners, err: err, doc: doc, sw: sw, events: events, updates: updates, tick: function(ms){ clock+=ms; } };
+}
+const f=run("file:", {}), h=run("https:", {}), t=run("http:", {});
+const bad=[];
+if(f.err) bad.push("file: threw "+f.err);
+if(!f.st||f.st.sw!=="skipped-not-http") bad.push("file: __PWA__.sw is "+(f.st?f.st.sw:"undefined")+", expected skipped-not-http");
+if(f.calls.length) bad.push("file: called register("+f.calls.join(",")+")");
+if(f.listeners.length) bad.push("file: added a "+f.listeners.join(",")+" listener");
+if(Object.keys(f.doc.listeners).length||Object.keys(f.sw.listeners).length) bad.push("file: wired an update listener");
+if(h.err) bad.push("https: threw "+h.err);
+if(h.calls.length!==1||h.calls[0]!=="sw.js") bad.push("https: register calls "+JSON.stringify(h.calls));
+if(!h.opts[0]||h.opts[0].scope!=="./") bad.push("https: register options are "+JSON.stringify(h.opts[0])+", expected scope ./");
+if(t.calls.length!==1) bad.push("http: register calls "+JSON.stringify(t.calls));
+/* IOS27-07: update() on resume, throttled to once in 30 minutes, the throttle starting unarmed */
+const vc=h.doc.listeners.visibilitychange;
+if(typeof vc!=="function") bad.push("https: no visibilitychange listener, so a resumed page never asks for a newer worker");
+else {
+  vc(); if(h.updates.length!==1) bad.push("the first resume did not call update() ("+h.updates.length+" calls): the throttle must start unarmed");
+  vc(); if(h.updates.length!==1) bad.push("a second resume at once called update() again ("+h.updates.length+")");
+  h.tick(29*60000); vc(); if(h.updates.length!==1) bad.push("a resume 29 minutes later called update() again ("+h.updates.length+")");
+  h.doc.visibilityState="hidden"; h.tick(2*60000); vc(); if(h.updates.length!==1) bad.push("a hidden page called update()");
+  h.doc.visibilityState="visible"; vc(); if(h.updates.length!==2) bad.push("a resume 31 minutes after the first did not call update() ("+h.updates.length+")");
+}
+/* a controllerchange with a controller already in place is an update; the first claim is not */
+const cc=h.sw.listeners.controllerchange;
+if(typeof cc!=="function") bad.push("https: no controllerchange listener");
+else { cc(); if(h.events.indexOf("mc-sw-updated")<0||!h.st.updated) bad.push("a controllerchange over an existing controller did not announce mc-sw-updated"); }
+const n=run("https:", null);
+if(typeof n.sw.listeners.controllerchange==="function"){
+  n.sw.listeners.controllerchange();
+  if(n.events.length) bad.push("the first worker claiming an uncontrolled page was announced as an update");
+  n.sw.listeners.controllerchange();
+  if(n.events.indexOf("mc-sw-updated")<0) bad.push("the second controllerchange was not announced");
+}
+if(bad.length){ console.log(bad.join("; ")); process.exit(1); }
+console.log("executed the shipped block: file: → "+f.st.sw+", no register, no listener; https: → register(\"sw.js\", scope ./) once, update() on the first resume and then at most every 30 minutes, an update announced on a controllerchange over a controller and not on the first claim; http: → once");
+' 2>&1)"
+if [ $? -eq 0 ]; then ok "pwa-service-worker-registers-only-over-http-s" "$guard_out"
+else bad "pwa-service-worker-registers-only-over-http-s" "$guard_out"; fi
+
+# I20 · the worker parses, precaches this build and never caches what it must not
+# The cache name is recomputed here from the same inputs build.cjs hashes. The duplication is
+# deliberate: it is what turns "derived from the build" into something a test can fail on. Stop
+# deriving it, or ship a worker from a previous build, and this goes red.
+sw_out="$(MC_ROOT="$ROOT" node -e '
+const fs=require("fs"), path=require("path"), crypto=require("crypto");
+const R=process.env.MC_ROOT, D=path.join(R,"dist");
+const sw=fs.readFileSync(path.join(D,"sw.js"),"utf8");
+try { new Function(sw); } catch(e){ console.log("sw.js does not parse: "+e.message); process.exit(1); }
+/* The checks below are about what the worker DOES, so they read the code with the comments
+   taken out. A scan that cannot tell a comment from a statement is how E-013 happened: the
+   first version of this check went red on the header comment that explains why the refresh
+   path is never cached — the comment was right and the check was wrong (E-075). */
+const code=sw.replace(/\/\*[\s\S]*?\*\//g,"").replace(/^\s*\/\/.*$/gm,"");
+const cm=sw.match(/var CACHE = "([^"]+)";/);
+const sm=sw.match(/var SHELL = (\[[^\]]*\]);/);
+if(!cm||!sm){ console.log("sw.js does not declare CACHE and SHELL as literals"); process.exit(1); }
+let shell;
+try { shell=JSON.parse(sm[1]); }
+catch(e){ console.log("the SHELL literal in sw.js is not valid JSON ("+e.message+"): "+sm[1].slice(0,160)); process.exit(1); }
+const pkg=JSON.parse(fs.readFileSync(path.join(R,"package.json"),"utf8"));
+const ver="v"+String(pkg.version).split(".")[0];
+const bad=[];
+if(shell.indexOf("./index.html")<0) bad.push("SHELL does not precache ./index.html");
+if(shell.indexOf("./manifest.webmanifest")<0) bad.push("SHELL does not precache the manifest");
+shell.filter(u=>u!=="./").forEach(function(u){ if(!fs.existsSync(path.join(D,u.replace(/^\.\//,"")))) bad.push("SHELL names "+u+", which is not in dist/"); });
+if(!/req\.method !== .GET./.test(code)) bad.push("sw.js does not skip non-GET requests (the D4 refresh path is a POST)");
+if(!/url\.origin !== self\.location\.origin/.test(code)) bad.push("sw.js does not skip cross-origin requests");
+if(/api\.anthropic\.com/.test(code)) bad.push("sw.js code names api.anthropic.com — the refresh path is a cross-origin POST and is skipped by the two rules above, not by naming it");
+/* IOS27-07 and IOS27-17: a navigation is revalidated on every open, raced against a timer, and the network fetch is left to finish */
+if(!/cache: .no-cache./.test(code)) bad.push("sw.js does not revalidate navigations (no request with cache: no-cache), so a host max-age can serve an old page");
+const rm=code.match(/var RACE_MS = (\d+);/);
+if(!rm||Number(rm[1])!==3000) bad.push("sw.js RACE_MS is "+(rm?rm[1]:"missing")+", the plan says 3000");
+if(!/Promise\.race\(\[net, late\]\)/.test(code)) bad.push("sw.js does not race the network against the RACE_MS timer");
+if(!/e\.waitUntil\(net\./.test(code)) bad.push("sw.js does not leave the network fetch to finish under waitUntil after the timer wins");
+if(!/SKIP_WAITING/.test(code)||!/self\.skipWaiting\(\)/.test(code)) bad.push("sw.js does not take over on a SKIP_WAITING message");
+const h=crypto.createHash("sha256");
+h.update(fs.readFileSync(path.join(D,"index.html")));
+h.update(fs.readFileSync(path.join(D,"manifest.webmanifest")));
+/* E-095: this was a hard-coded four-icon list. build.cjs hashes EVERY icon it writes, so the
+   day the icon set grew from four files to eleven the two derivations disagreed and a correct
+   build read red. That is the E-084 class: a frozen list in a suite standing in for what the
+   build actually produces. The list is now read off dist/ itself, every icon file there sorted,
+   which is exactly what build.cjs walks. A file added to the set is hashed by both sides or by
+   neither. NOTE: no apostrophe may appear anywhere in this node -e block, because the whole
+   block is inside a single-quoted shell string and an apostrophe ends it. */
+const iconFiles=fs.readdirSync(D).filter(function(f){ return /^icon.*[.](png|svg)$/.test(f); }).sort();
+if(!iconFiles.length) bad.push("dist/ holds no icon file, so the cache name cannot be derived");
+iconFiles.forEach(function(k){ h.update(k); h.update(fs.readFileSync(path.join(D,k))); });
+const want="fpl-mc-"+ver+"-"+h.digest("hex").slice(0,12);
+if(cm[1]!==want) bad.push("cache name "+cm[1]+" is not the one this build derives ("+want+") — dist/ is a mix of two builds, or the name stopped being derived");
+if(bad.length){ console.log(bad.join("; ")); process.exit(1); }
+console.log("sw.js parses ("+code.split("\n").filter(l=>l.trim()).length+" code lines after comments are stripped), cache "+cm[1]+" recomputed from the shipped page+manifest+icons, "+shell.length+" shell entries, non-GET and cross-origin skipped, navigations revalidated (cache: no-cache) and raced against a "+rm[1]+" ms timer with the fetch left to finish under waitUntil, SKIP_WAITING handled");
+' 2>&1)"
+if [ $? -eq 0 ]; then ok "pwa-service-worker-precaches-this-build-only" "$sw_out"
+else bad "pwa-service-worker-precaches-this-build-only" "$sw_out"; fi
+
+# I21 · every file the manifest names is also precached by the worker
+# I17 proves the manifest's icons are on disk and I20 proves the worker's SHELL entries are on
+# disk, and between them they leave a gap wide enough to walk through: an icon added to the
+# manifest and not to shellList() is a file the installed app fetches from the network and does
+# not have offline. Today the two lists agree; they agree by hand, which is the kind of agreement
+# that holds until the fifth icon.
+shell_out="$(MC_ROOT="$ROOT" node -e '
+const fs=require("fs"), path=require("path");
+const D=path.join(process.env.MC_ROOT,"dist");
+const m=JSON.parse(fs.readFileSync(path.join(D,"manifest.webmanifest"),"utf8"));
+const sw=fs.readFileSync(path.join(D,"sw.js"),"utf8");
+const sm=sw.match(/var SHELL = (\[[^\]]*\]);/);
+if(!sm){ console.log("sw.js does not declare SHELL as a literal array"); process.exit(1); }
+let shell;
+try { shell=JSON.parse(sm[1]).map(u=>u.replace(/^\.\//,"")); }
+catch(e){ console.log("the SHELL literal in sw.js is not valid JSON ("+e.message+"): "+sm[1].slice(0,160)); process.exit(1); }
+const named=[m.start_url].concat(m.icons.map(i=>i.src)).map(u=>String(u).replace(/^\.\//,""));
+const gap=named.filter(u=>shell.indexOf(u)<0 && !(u==="" && shell.indexOf("")>=0));
+if(gap.length){ console.log("named by the manifest and NOT precached by the worker: "+gap.join(", ")+" (SHELL is "+shell.join(", ")+")"); process.exit(1); }
+if(shell.indexOf("manifest.webmanifest")<0){ console.log("the worker does not precache the manifest itself"); process.exit(1); }
+console.log(named.length+" manifest-named files (start_url + "+m.icons.length+" icons) all appear in the worker SHELL of "+shell.length);
+' 2>&1)"
+if [ $? -eq 0 ]; then ok "pwa-every-manifest-named-file-is-precached" "$shell_out"
+else bad "pwa-every-manifest-named-file-is-precached" "$shell_out"; fi
+
+# I22 · nothing the app ships is excluded from the repository by a gitignore rule
+# The defect this was written for (E-076): the repository root ignores *.png for the sibling
+# project's screenshots, so the three PWA icons build.cjs generates were never committed. The
+# manifest named them, the worker precached them, every other check passed — and a host serving
+# the committed dist/ would have answered 404 three times, with the iPhone install falling back
+# to a screenshot of the page for its icon.
+# The assertion is "not excluded", not "already tracked": a file generated a second ago is
+# legitimately untracked until somebody commits it, but a file an ignore rule has quietly
+# removed from the repository is a defect at any moment. Untracked files are named in the detail
+# so they are visible rather than silent.
+if ! git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+  bad "pwa-no-shipped-file-is-gitignored" "qa/verify.sh is not running inside a git work tree, so the exclusion rules cannot be read"
+else
+  pwa_files="dist/index.html dist/manifest.webmanifest dist/sw.js"
+  for ic in $(MC_ROOT="$ROOT" node -e '
+const fs=require("fs"), path=require("path");
+const m=JSON.parse(fs.readFileSync(path.join(process.env.MC_ROOT,"dist","manifest.webmanifest"),"utf8"));
+process.stdout.write(m.icons.map(i=>"dist/"+String(i.src).replace(/^\.\//,"")).join(" "));' 2>/dev/null); do
+    pwa_files="$pwa_files $ic"
+  done
+  excluded=""
+  untracked=""
+  counted=0
+  for f in $pwa_files; do
+    counted=$((counted + 1))
+    if [ ! -f "$f" ]; then excluded="$excluded $f(absent)"; continue; fi
+    if git check-ignore -q "$f"; then
+      excluded="$excluded $f($(git check-ignore -v "$f" | awk '{print $1}'))"
+    elif ! git ls-files --error-unmatch "$f" >/dev/null 2>&1; then
+      untracked="$untracked $f"
+    fi
+  done
+  if [ -z "$excluded" ]; then
+    ok "pwa-no-shipped-file-is-gitignored" "$counted shipped PWA files, none excluded by a gitignore rule${untracked:+; not yet committed:$untracked}"
+  else
+    bad "pwa-no-shipped-file-is-gitignored" "excluded from the repository:$excluded — the manifest names files the repository does not carry"
+  fi
+fi
+
+# I23 · one content hash across the four things the app ships from the pipeline (v110 D0)
+# data/pre.json (pipeline/precompute.cjs), data/plan.json (pipeline/plan.cjs), the WEEKLY block (pipeline/weekly.cjs)
+# and the export hash of data/mc_data.json (pipeline/export.js buildInput) must be one hash. It is a hash of
+# content, never a clock (E-093, E-101): a plan solved on other data, a weekly block written from an older plan or
+# a precompute left over from another build is red here even when every file parses and every block is verbatim.
+hash_out="$(node -e '
+const fs=require("fs"), path=require("path");
+const R=process.cwd();
+const rd=function(f){ return JSON.parse(fs.readFileSync(path.join(R,f),"utf8")); };
+let pre, plan, weekly, mc, exp;
+try { pre=rd("data/pre.json").hash; } catch(e){ console.log("data/pre.json: "+e.message); process.exit(1); }
+try { plan=rd("data/plan.json").hash; } catch(e){ console.log("data/plan.json: "+e.message); process.exit(1); }
+try { weekly=(new Function(fs.readFileSync(path.join(R,"data","weekly.js"),"utf8")+"\n;return WEEKLY;"))().hash; } catch(e){ console.log("data/weekly.js: "+e.message); process.exit(1); }
+try { mc=rd("data/mc_data.json"); exp=require(path.join(R,"pipeline","export.js")).buildInput(mc, require(path.join(R,"src","mc_engine.js")).create(mc)).hash; } catch(e){ console.log("export hash of data/mc_data.json: "+e.message); process.exit(1); }
+const all=[pre,plan,weekly,exp];
+const one=all.every(function(h){ return typeof h==="string" && h.length>0 && h===exp; });
+console.log((one?"one hash ":"hashes differ: ")+"pre "+pre+" · plan "+plan+" · WEEKLY "+weekly+" · export of data/mc_data.json "+exp);
+process.exit(one?0:1);' 2>&1 | tail -1)"
+if printf '%s' "$hash_out" | grep -q "^one hash "; then ok "pre-plan-weekly-and-baked-data-share-one-content-hash" "$hash_out"
+else bad "pre-plan-weekly-and-baked-data-share-one-content-hash" "$hash_out"; fi
 
 # ---------------------------------------------------------------- verdict
 

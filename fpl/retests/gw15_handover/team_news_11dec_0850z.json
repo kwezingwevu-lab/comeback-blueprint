@@ -1,0 +1,867 @@
+[
+ {
+  "expected_starters": [
+   "Gabriel Magalhaes (Arsenal): in every predicted XI seen; ArsenalCore (10 Dec) pairs him with Saliba",
+   "James Hill (Bournemouth): in Squawka, Interesting Football, FootballDream, Onside and Fantasy Football Hub predicted XIs",
+   "Marcus Tavernier (Bournemouth): in Squawka, Interesting Football, FootballDream, Onside and Fantasy Football Hub predicted XIs; unused sub Thursday",
+   "Antonio Silva (Bournemouth): in all predicted XIs seen, but played 90 minutes Thursday and Rose said he will rotate Sunday",
+   "Ezri Konsa (Arsenal): started in Squawka, Interesting Football, FootballDream, Onside and Fantasy Football Hub predictions; ArsenalCore (10 Dec) has Saliba replacing him"
+  ],
+  "nothing_found": [
+   "Arteta's Friday 11 Dec press conference: no report found yet",
+   "Marco Rose's Friday 11 Dec press conference before Arsenal: none found; Rose's last quotes are from 9-10 Dec before Plzen",
+   "Any injury, illness or suspension for Gabriel, Konsa, Hill, Tavernier or Silva",
+   "Names of the four or five Bournemouth players on four yellow cards: not published",
+   "Gabriel's confirmed minutes v Real Madrid on 9 Dec: no source states them explicitly; ArsenalCore's article implies he started"
+  ],
+  "items": [
+   {
+    "player": "Ezri Konsa",
+    "club": "Arsenal",
+    "kind": "predicted_lineup",
+    "claim": "ArsenalCore's predicted XI for Sunday has William Saliba in for Konsa alongside Gabriel. It says Konsa started at Tottenham and v Real Madrid on 9 Dec, was beaten by Mbappe for Madrid's third goal, and was replaced by Saliba at half-time; Konsa is shown on the bench. This is one outlet's opinion, not club news.",
+    "outlet": "ArsenalCore (Kartik Jain)",
+    "published_utc": "2026-12-10T13:56:35Z",
+    "decision_relevant": true
+   },
+   {
+    "player": "Ezri Konsa",
+    "club": "Arsenal",
+    "kind": "predicted_lineup",
+    "claim": "Other predicted XIs still start Konsa at centre-back: Squawka (updated 10 Dec), Interesting Football (10 Dec), Onside (checked 11 Dec 00:45 UK, from FPL data) and Fantasy Football Hub (last updated Mon 7 Dec).",
+    "outlet": "Squawka / Onside / Fantasy Football Hub / Interesting Football",
+    "published_utc": "2026-12-10T13:59:26Z",
+    "decision_relevant": false
+   },
+   {
+    "player": "Ezri Konsa",
+    "club": "Arsenal",
+    "kind": "rest_rotation",
+    "claim": "Your Daily Arsenal reports that Saliba played at Brentford on 2 Dec and was then on the bench at Tottenham. It quotes Konsa calling the competition for places 'very healthy' and saying he is 'giving the boss a bit of a headache'. Competition for the centre-back place is live.",
+    "outlet": "Your Daily Arsenal",
+    "published_utc": "2026-12-09T00:00:00Z",
+    "decision_relevant": true
+   },
+   {
+    "player": "Gabriel Magalhaes",
+    "club": "Arsenal",
+    "kind": "predicted_lineup",
+    "claim": "No injury, illness or suspension is reported for Gabriel. Sports Mole says Arsenal have no one banned and no one one yellow card from a ban. Gabriel is in every predicted XI seen: ArsenalCore, Squawka, Onside, Interesting Football, Fantasy Football Hub and FootballDream. ArsenalCore says his header earned the draw at Tottenham and that Saliba should partner him on Sunday.",
+    "outlet": "ArsenalCore / Sports Mole / Squawka",
+    "published_utc": "2026-12-10T13:56:35Z",
+    "decision_relevant": false
+   },
+   {
+    "player": "Gabriel Magalhaes",
+    "club": "Arsenal",
+    "kind": "suspension",
+    "claim": "Sports Mole's Arsenal injury list (Saka and Zubimendi only) says Arsenal have no players banned for the match. No players are one yellow card from a Premier League suspension.",
+    "outlet": "Sports Mole (Ben Knapton)",
+    "published_utc": "2026-12-10T08:55:00Z",
+    "decision_relevant": false
+   },
+   {
+    "player": "Arsenal squad (Saka, Zubimendi)",
+    "club": "Arsenal",
+    "kind": "injury",
+    "claim": "Saka is out (quad) and Zubimendi is a major doubt (hamstring). Zubimendi was in full training on Tuesday 8 Dec, but Arteta said then he was 'not fit enough to be involved' against Madrid. Football.london (11 Dec 06:00 UK) lists Zubimendi among five players set to miss the game. Arsenal's Friday Arteta press conference was not yet reported in any source found.",
+    "outlet": "Football London / Sports Mole / The Standard",
+    "published_utc": "2026-12-11T06:00:00Z",
+    "decision_relevant": false
+   },
+   {
+    "player": "James Hill",
+    "club": "Bournemouth",
+    "kind": "rest_rotation",
+    "claim": "No injury or suspension reported for Hill. He was a Thursday substitute and came on at 63' for Harold William in the 2-3 home loss to Plzen. Fotmob says his late volley went just wide. He played about 27 minutes, so rotation risk for Sunday is low. Hill was on the bench, not in the XI. Rose had said before that Hill and Silva have played the vast majority of minutes with little rest.",
+    "outlet": "Soccerbite / Fotmob / Bournemouth Echo",
+    "published_utc": "2026-12-10T22:00:00Z",
+    "decision_relevant": false
+   },
+   {
+    "player": "James Hill",
+    "club": "Bournemouth",
+    "kind": "predicted_lineup",
+    "claim": "Hill is in the predicted XIs for Sunday at right centre-back. The sources are Squawka (10 Dec), Interesting Football (10 Dec), FootballDream (9 Dec) and Onside and Fantasy Football Hub (both FPL-feed based). The Falsel9 and Echo previews list him as Silva's partner when Diakite was banned in Europe. Rose said Diakite is not suspended for the Premier League.",
+    "outlet": "Squawka / The False 9 / Bournemouth Echo",
+    "published_utc": "2026-12-10T13:59:26Z",
+    "decision_relevant": false
+   },
+   {
+    "player": "Antonio Silva",
+    "club": "Bournemouth",
+    "kind": "rest_rotation",
+    "claim": "Silva played the full 90 minutes of the 2-3 Europa League loss to Plzen on Thursday night. He was given 4/10 by Goal and Dave.Sport. Rose said on 9-10 Dec he must rotate 'not just tomorrow' but also 'on Sunday and on Wednesday in Liverpool'. Bournemouth Echo (10 Dec) says Silva and Hill have played the vast majority of minutes with little rest. Rotation risk is genuine but unconfirmed. Rose's Friday press conference was not found.",
+    "outlet": "Bournemouth Echo / Soccerbite / Goal",
+    "published_utc": "2026-12-10T00:00:00Z",
+    "decision_relevant": true
+   },
+   {
+    "player": "Antonio Silva",
+    "club": "Bournemouth",
+    "kind": "predicted_lineup",
+    "claim": "Every predicted XI found still starts Silva at centre-back for Sunday: Squawka, Interesting Football, FootballDream, Onside, Fantasy Football Hub (7 Dec). All were written before or without the Plzen result. No injury was reported.",
+    "outlet": "Squawka / Onside / FootballDream",
+    "published_utc": "2026-12-10T13:59:26Z",
+    "decision_relevant": false
+   },
+   {
+    "player": "Marcus Tavernier",
+    "club": "Bournemouth",
+    "kind": "rest_rotation",
+    "claim": "Tavernier was an unused substitute against Plzen on Thursday. Fotmob says Rose did not bring on Rayan or Tavernier, with Arsenal 'perhaps on Rose's mind'. The False 9 (9 Dec) expected Tavernier to be held back for Arsenal, so he is fresh for Sunday.",
+    "outlet": "Fotmob / The False 9",
+    "published_utc": "2026-12-10T22:30:00Z",
+    "decision_relevant": false
+   },
+   {
+    "player": "Marcus Tavernier",
+    "club": "Bournemouth",
+    "kind": "predicted_lineup",
+    "claim": "Tavernier is in all predicted XIs seen as a right-sided or attacking midfielder: Squawka, Interesting Football, FootballDream, Onside and Fantasy Football Hub. He is not on the Premier League injury list. Fantasy Football Scout's selection table tags Tavernier 'B, Sus' (near-suspension flag, table dated 5 Dec). Rose said on 10 Dec that four or five players have four yellow cards. His name is not confirmed among them.",
+    "outlet": "Squawka / Fantasy Football Scout / Bournemouth Echo",
+    "published_utc": "2026-12-10T00:00:00Z",
+    "decision_relevant": false
+   },
+   {
+    "player": "Bournemouth squad",
+    "club": "Bournemouth",
+    "kind": "other",
+    "claim": "Tóth (hamstring), Juanlu Sanchez (ankle) and Araujo (thigh) are out. Diakite is banned only in Europe, not the Premier League. Bournemouth play Liverpool in the Carabao Cup on Wednesday 16 Dec. Rose has not yet held his Friday press conference in any source found. Onside said on 11 Dec 00:45 UK: 'Nothing from the press room yet'.",
+    "outlet": "Onside / Bournemouth Echo / Football London",
+    "published_utc": "unknown",
+    "decision_relevant": false
+   }
+  ]
+ },
+ {
+  "expected_starters": [
+   "Bart Verbruggen (Brighton GK): predicted to start by Squawka, OG.com, lineupstoday, Khel Now, Starting 11 (a Dec 5 'most-used' model) and FPLWise (97% start chance, Fri 11 Dec 07:51 UTC). Fit, and he played all of Thursday's Monaco game.",
+   "Pascal Gross (Brighton): predicted to start by Squawka, OG.com, lineupstoday, Khel Now and Starting 11. FPLWise puts his start chance at 95%. He started and played about 64 minutes against Monaco on Thursday. Gross is on 4 yellow cards, so one more would mean a ban for the following game (Ipswich, 20 Dec), not this one.",
+   "Luka Vuskovic (Brighton defender): predicted to start by Squawka, OG.com, lineupstoday and Khel Now. FPLWise puts his start chance at 93%. He started against Monaco. The Starting 11 Premier League page flags an ankle doubt on him, but I can't date that flag and it is the only source that does so.",
+   "Maxim De Cuyper (Brighton): predicted to start by Squawka, OG.com, lineupstoday, Khel Now and Starting 11. FPLWise puts his start chance at 87%. He was an unused-until-late substitute against Monaco (on around 90+4 minutes), so he is fresh. He is on 4 yellow cards, so a 5th would ban him for the next game, not this one.",
+   "Diego Gomez (Brighton): predicted to start by Squawka, OG.com, lineupstoday, Khel Now and Starting 11. FPLWise puts his start chance at 92%. He came off the bench on 80' against Monaco, so he is fresh.",
+   "Jarrad Branthwaite (Everton): predicted to start alongside Tarkowski or Keane by Squawka, OG.com, lineupstoday and Khel Now. The Fantasy Tool gives 96% to start. The Liverpool Echo and the other team-news pages list no fitness issue for him."
+  ],
+  "nothing_found": [
+   "No Friday 11 Dec press conference from Hürzeler has been published as of about 08:50Z. ImJustBrighton (Thu 10 Dec) says he will update on Dunk and the squad at his pre-match presser 'before the weekend'. Nothing found yet.",
+   "No Friday 11 Dec press conference from Moyes has been published. Read Everton (Fri 11 Dec 07:16 UTC) says he is expected to speak to the media on Friday, so it is still to come.",
+   "No Thursday 10 Dec Brighton press conference exists beyond the pre-Monaco one on Wed 9 Dec (the official Brighton site's page is dated Wed 9 Dec). No Brighton Thursday presser was found.",
+   "No club-confirmed new injury to Verbruggen, De Cuyper, Gross, Gomez or Branthwaite after the Monaco game in any page I saw.",
+   "No reputable source found that rules any of the six players out, doubtful or suspended for Sunday. The only doubt flag is on Vuskovic (ankle), from Starting 11, which carries no date, plus an 8 Dec Injury Wire note of 'minor, 75%'. FPLWise (11 Dec) shows no restriction on him.",
+   "Gross and De Cuyper are each on 4 yellow cards. A booking on Sunday would ban them for the next game, not this one.",
+   "No suspension risk found for Verbruggen, Vuskovic, Gomez or Branthwaite.",
+   "Fantasy Football Scout's Thursday 10 Dec page only covered Spurs, Newcastle and Hull press conferences. It had nothing on Brighton or Everton.",
+   "No official Brighton or Everton club page with Sunday-specific team news beyond the 9 Dec pre-Monaco presser."
+  ],
+  "items": [
+   {
+    "player": "Bart Verbruggen",
+    "club": "Brighton",
+    "kind": "predicted_lineup",
+    "claim": "Listed 'available, per the manager' (Hürzeler, Tue 8 Dec presser, as relayed by Starting 11). He started and played all of Thursday's 2-2 Conference League draw with Monaco. Match reports note a poor ball out from him was intercepted before Monaco's first goal. Every predicted XI I opened has him starting. FPLWise (Fri 11 Dec, 07:51 UTC) gives a 97% start chance with no availability flag.",
+    "outlet": "FPLWise (start chances); Get French Football News (match report); Squawka",
+    "published_utc": "2026-12-11T07:51:00Z",
+    "decision_relevant": false
+   },
+   {
+    "player": "Pascal Gross",
+    "club": "Brighton",
+    "kind": "predicted_lineup",
+    "claim": "Started Thursday's 2-2 Monaco game and was replaced by Hadjam on 64' (Bleacher Report timeline), so about 64 minutes played. He is on four yellow cards: one more would mean a one-match ban after this game. The Sussex Express (6 Dec) says Hürzeler told the press 'If it happens, then it happens' about the card risk to Gross, De Cuyper and Chema Andres. Fantasy Football Hub (6 Dec) calls him 'one yellow card away from a one-match suspension'. FPLWise (Fri 11 Dec) gives a 95% start chance. Predicted to start in the Squawka, OG.com, lineupstoday, Khel Now and Starting 11 XIs.",
+    "outlet": "Bleacher Report; Dave.Sport; Sussex Express; Fantasy Football Hub; FPLWise",
+    "published_utc": "2026-12-10T22:00:00Z",
+    "decision_relevant": false
+   },
+   {
+    "player": "Luka Vuskovic",
+    "club": "Brighton",
+    "kind": "injury",
+    "claim": "Started the 2-2 Monaco game on Thursday 10 Dec alongside Michael Svoboda (confirmed XI, Dave.Sport, published 19:21 UTC 10 Dec). He was not in the substitution timeline excerpt I saw, so I could not confirm his minutes. The Starting 11 injuries page lists 'Vušković, ankle injury, doubtful' with no date or percentage. The Starting 11 Premier League page, which carries no publication date, calls him 'a doubt for Brighton (ankle injury) who still starts in the predicted XI'. Injury Wire (8 Dec) had him 'Ankle (minor), back in contention, 75% to play, started the 0-0 at Bournemouth on 2 Dec and wasn't substituted'. FPLWise (Fri 11 Dec) shows no availability restriction and a 93% start chance. Squawka, OG.com, lineupstoday and Khel Now all have him starting. The ankle flag is unconfirmed by the club or the manager.",
+    "outlet": "Dave.Sport (confirmed XI v Monaco); Starting 11; Injury Wire; FPLWise",
+    "published_utc": "2026-12-10T19:21:00Z",
+    "decision_relevant": false
+   },
+   {
+    "player": "Maxim De Cuyper",
+    "club": "Brighton",
+    "kind": "predicted_lineup",
+    "claim": "Named as a substitute against Monaco (Dave.Sport confirmed XI) and came on late (Bleacher Report timeline shows him replacing Boscagli at about 90+4). He is therefore rested and fresh. He is on four yellow cards (Sussex Express, 6 Dec): one more would ban him for the next match. FPLWise (Fri 11 Dec) gives an 87% start chance and no availability flag. Predicted to start in the Squawka, OG.com, lineupstoday and Khel Now XIs. Squawka calls him 'the creative spark' of the home attack.",
+    "outlet": "Dave.Sport; Bleacher Report; Sussex Express; FPLWise; Squawka",
+    "published_utc": "2026-12-10T19:21:00Z",
+    "decision_relevant": false
+   },
+   {
+    "player": "Diego Gomez",
+    "club": "Brighton",
+    "kind": "predicted_lineup",
+    "claim": "Named as a substitute against Monaco and came on at 80' for Osman (Bleacher Report timeline), so he is rested. Dave.Sport's confirmed XI lists him on the bench. FPLWise (Fri 11 Dec) gives a 92% start chance with no availability flag. Predicted to start in the Squawka, OG.com, lineupstoday, Khel Now and Starting 11 XIs. FPL's official list on 9 Dec (via FootballDream) does not list him.",
+    "outlet": "Dave.Sport; Bleacher Report; FPLWise",
+    "published_utc": "2026-12-11T07:51:00Z",
+    "decision_relevant": false
+   },
+   {
+    "player": "Jarrad Branthwaite",
+    "club": "Everton",
+    "kind": "predicted_lineup",
+    "claim": "Back in contention after cramp, per Injury Wire (via Dave.Sport's 10 Dec preview). An older topfootballtipster preview (7 Dec) still carried a concussion flag at 75%. Nothing newer lists him as an injury. FPL's Everton list on 9 and 11 Dec (FootballDream, Beat FPL) shows only Nørgaard out. The Fantasy Tool gives a 96% start chance. He is in the Squawka, OG.com, lineupstoday and Khel Now predicted XIs. Tarkowski is back from his ban, so Everton have the choice of Tarkowski or Keane alongside him.",
+    "outlet": "Dave.Sport; The Fantasy Tool; Beat FPL",
+    "published_utc": "2026-12-10T17:46:00Z",
+    "decision_relevant": false
+   },
+   {
+    "player": "Lewis Dunk (context for Luka Vuskovic and the Brighton back line)",
+    "club": "Brighton",
+    "kind": "manager_quote",
+    "claim": "Hürzeler said before the Monaco game: 'He won't be available tomorrow, but I'm convinced that he's a good healer and therefore he will be back soon.' No return date. Squadmind (10 Dec) cut his start chance for Sunday to 0% (from 88%) and lists him out. FPLWise (11 Dec) gives 0%. This is a Brighton absence, not one of the six players asked about.",
+    "outlet": "Brighton & Hove Albion (official site, pre-Monaco presser)",
+    "published_utc": "2026-12-09T19:00:00Z",
+    "decision_relevant": false
+   },
+   {
+    "player": "Chema Andres (context for the Brighton midfield)",
+    "club": "Brighton",
+    "kind": "suspension",
+    "claim": "Suspended for Sunday after a fifth yellow card at Nottingham Forest on 5 Dec. He serves the one-match ban against Everton and is back for Ipswich on 20 Dec. This is why the predicted XIs pair Gross with Hinshelwood. Not one of the six players asked about.",
+    "outlet": "Sussex Express",
+    "published_utc": "2026-12-06T13:46:00Z",
+    "decision_relevant": false
+   },
+   {
+    "player": "Brighton rotation context (all four Brighton players)",
+    "club": "Brighton",
+    "kind": "rest_rotation",
+    "claim": "Brighton played Thursday night (Conference League v Monaco, 2-2) and Sunday is their third game in eight days. ImJustBrighton wrote on Thu 10 Dec at 17:29 UTC: 'With a short turnaround after Thursday night, expect changes.' Brighton then travel to Panathinaikos on Thu 17 Dec. Hürzeler said on 9 Dec he would rotate for Monaco. This is the main rotation risk for Gross (about 64 minutes played) and Verbruggen and Vuskovic (who may have played the full game). De Cuyper and Gomez were largely rested.",
+    "outlet": "ImJustBrighton",
+    "published_utc": "2026-12-10T17:29:36Z",
+    "decision_relevant": false
+   },
+   {
+    "player": "Everton team news (for Branthwaite)",
+    "club": "Everton",
+    "kind": "other",
+    "claim": "Everton drew 2-2 with Fulham on 6 Dec. Nørgaard is out with an Achilles injury and is seeing a second specialist. Tarkowski is available after his three-match ban. Garner and Mykolenko are each one booking from a ban. Moyes is expected to give a squad update at his Friday presser, which Read Everton (11 Dec 07:16 UTC) says had not yet happened.",
+    "outlet": "Read Everton; Liverpool Echo",
+    "published_utc": "2026-12-11T07:16:29Z",
+    "decision_relevant": false
+   }
+  ]
+ },
+ {
+  "expected_starters": [
+   "Bruno Fernandes: OG.com (7 Dec), Squawka (9 Dec), FPL Copilot (10 Dec) and The Fantasy Tool (97%) all expect him to start. The 'Illness' flag on starting11 is the only contrary signal and is unsourced.",
+   "Bryan Mbeumo: all predicted XIs seen include him; The Fantasy Tool 84%, lineup-builder fan XI 93%.",
+   "Matheus Cunha: all predicted XIs seen include him; The Fantasy Tool 80%, with a 55-minute rotation projection at FPL Copilot.",
+   "Youri Tielemans: OG.com, Squawka, FootballDream, FPL Copilot and The Fantasy Tool (97%) expect him to start; starting11 and lineup-builder crowd XIs omit him.",
+   "Nicolas Jackson: Squawka (10 Dec), Kickoffscore (10 Dec) and The Fantasy Tool (96%) expect him to start. A fan site suggests Madjo could start instead, but Emery has not said so."
+  ],
+  "nothing_found": [
+   "No Pochettino pre-Palace presser transcript (Thursday 10 or Friday 11 Dec) was found. Club-site content dated after 6 Dec for Man Utd was not located.",
+   "No Emery pre-Coventry presser (Thursday or Friday) was found. starting11 says the presser is not due yet; the latest Emery quotes found are from 4 Dec (avfc.co.uk, before the cutoff) and 8-9 Dec (PSG post-match, Coventry Telegraph).",
+   "No yellow-card count found for Fernandes, Mbeumo, Cunha, Tielemans or Jackson. No ban reported for any of the five.",
+   "No confirmed injury, illness or suspension for Mbeumo, Cunha, Tielemans or Jackson.",
+   "No source other than starting11's undated injuries page reports a Fernandes illness.",
+   "No Man Utd official club-site article or BBC, Sky, Guardian or Athletic page for this fixture surfaced in the searches; sources are mostly aggregators and fan sites.",
+   "Cannot confirm Draft or Free Hit status; manager-use labels were not verifiable from sources."
+  ],
+  "items": [
+   {
+    "player": "Bruno Fernandes",
+    "club": "Man Utd",
+    "kind": "predicted_lineup",
+    "claim": "Bruno Fernandes is in the predicted XI behind Cunha in a 4-2-3-1, alongside Mbeumo, Tielemans and Mount, with Lammens in goal and Maguire, Shaw, De Ligt and Dalot at the back. No injury is reported for him in these pieces.",
+    "outlet": "OG.com",
+    "published_utc": "2026-12-07",
+    "decision_relevant": false
+   },
+   {
+    "player": "Bruno Fernandes",
+    "club": "Man Utd",
+    "kind": "predicted_lineup",
+    "claim": "Squawka says United have no fresh absences and should field their strongest available group, built around Fernandes and Mbeumo. Its predicted XI is 4-2-3-1 with Fernandes at number 10, Mbeumo and Cunha in attack, and Tielemans in midfield.",
+    "outlet": "Squawka",
+    "published_utc": "2026-12-09",
+    "decision_relevant": false
+   },
+   {
+    "player": "Bruno Fernandes",
+    "club": "Man Utd",
+    "kind": "predicted_lineup",
+    "claim": "The Fantasy Tool projects a 97% chance to start and 85 projected minutes. FPL Copilot (updated 10 Dec) has him in its predicted XI and as penalty taker. Lineup-builder fan vote (28 votes, undated) has him at 100%.",
+    "outlet": "The Fantasy Tool / FPL Copilot",
+    "published_utc": "unknown",
+    "decision_relevant": false
+   },
+   {
+    "player": "Bruno Fernandes",
+    "club": "Man Utd",
+    "kind": "illness",
+    "claim": "Starting11's injuries page lists Fernandes as 'Illness', Doubtful, with 'Chance Not reported', one of 10 doubts. No other outlet I saw mentions an illness for him. The same page lists Maguire, Shaw, de Ligt, Mazraoui, Lacey and Diallo as doubtful, and carries no source or timestamp. The Sports Mole (10 Dec), Standard (9 Dec) and utdreport (10 Dec) pieces do not list Fernandes at all. Treat this as an unconfirmed, probably automated flag and re-check once the Friday presser is out. The official FPL list shown by FootballDream (9 Dec) has no Fernandes flag.",
+    "outlet": "Starting 11",
+    "published_utc": "unknown",
+    "decision_relevant": false
+   },
+   {
+    "player": "Bruno Fernandes",
+    "club": "Man Utd",
+    "kind": "other",
+    "claim": "Rotowire (via Fox Sports, about 9 Dec) says Fernandes was busy in the 1-1 draw with RB Leipzig on Tuesday 8 Dec (one shot, six crosses, two corners) and 'should remain a big part of the starting XI'. This confirms he played in midweek. No suspension is mentioned. I did not find a yellow-card count for him.",
+    "outlet": "Fox Sports (Rotowire)",
+    "published_utc": "2026-12-10",
+    "decision_relevant": false
+   },
+   {
+    "player": "Bryan Mbeumo",
+    "club": "Man Utd",
+    "kind": "predicted_lineup",
+    "claim": "Mbeumo is in every predicted XI I saw: OG.com (right wing), Squawka (4-2-3-1), FootballDream, FPL Copilot, and the crowd XIs on starting11 and lineup-builder (93%). The Fantasy Tool gives an 84% chance to start and 71 projected minutes. No injury or suspension is reported for him.",
+    "outlet": "OG.com / Squawka / The Fantasy Tool",
+    "published_utc": "unknown",
+    "decision_relevant": false
+   },
+   {
+    "player": "Matheus Cunha",
+    "club": "Man Utd",
+    "kind": "predicted_lineup",
+    "claim": "Cunha is in every predicted XI: OG.com and Squawka have him as the striker or front man in a 4-2-3-1, and starting11 has him leading the line. Roundtable says he scored twice in the 3-1 win over Coventry on 5 Dec. The Fantasy Tool gives an 80% chance to start and 64 projected minutes. FPL Copilot flags him as a rotation risk, projecting 55 minutes. Nothing I saw suggests an injury.",
+    "outlet": "FPL Copilot / The Fantasy Tool / Roundtable",
+    "published_utc": "2026-12-10",
+    "decision_relevant": false
+   },
+   {
+    "player": "Youri Tielemans",
+    "club": "Man Utd",
+    "kind": "suspension",
+    "claim": "Tielemans missed the Champions League game against RB Leipzig (8 Dec) through suspension. Sports Mole says he 'will be available after missing the RB Leipzig game through suspension', and lists no suspensions for the Palace game. The suspension has been served.",
+    "outlet": "Sports Mole",
+    "published_utc": "2026-12-10",
+    "decision_relevant": false
+   },
+   {
+    "player": "Youri Tielemans",
+    "club": "Man Utd",
+    "kind": "predicted_lineup",
+    "claim": "Tielemans is in the predicted XI at OG.com, Squawka, FootballDream and FPL Copilot, and projected to start at 97% with 70 minutes by The Fantasy Tool. Bongda.com.vn (11 Dec, Vietnamese) says Pochettino is expected to bring him back alongside Andrey Santos in midfield, with Mount possibly wide left. Two outliers leave him out. The starting11 crowd XI (7 votes) has Baleba and Mount instead. The lineup-builder fan XI (28 votes) has Mainoo, Santos and Mount.",
+    "outlet": "Bongda.com.vn / The Fantasy Tool",
+    "published_utc": "2026-12-11",
+    "decision_relevant": false
+   },
+   {
+    "player": "Man Utd squad (context)",
+    "club": "Man Utd",
+    "kind": "manager_quote",
+    "claim": "The utdreport piece says Pochettino said after the Leipzig game: 'Harry Maguire wasn't 100%, but in the moment that we needed him to help, he was there.' Roundtable says a further update 'will likely be given on Thursday or Friday'. I found no transcript of a Thursday or Friday Man Utd presser. A bola.com piece dated 11 Dec still describes Rashford, Mainoo, Martinez and Yoro as fitness concerns and says Rashford is expected to have a final fitness check. The pre-Palace presser looks still to come or not yet reported.",
+    "outlet": "utdreport / Roundtable / bola.com",
+    "published_utc": "2026-12-10",
+    "decision_relevant": false
+   },
+   {
+    "player": "Kobbie Mainoo",
+    "club": "Man Utd",
+    "kind": "illness",
+    "claim": "Mainoo missed the Coventry and Leipzig games with illness. Sports Mole and the Standard say he is expected to be assessed for Sunday. The official FPL list (via FootballDream and Onside Arena) has him at 75%. FPL Copilot includes him in its XI. Other predicted XIs leave him out, so he is a doubt who could crowd out Tielemans, Santos or Mount.",
+    "outlet": "Sports Mole / Standard",
+    "published_utc": "2026-12-09",
+    "decision_relevant": false
+   },
+   {
+    "player": "Marcus Rashford",
+    "club": "Man Utd",
+    "kind": "injury",
+    "claim": "Rashford has not played since mid-October (hip). He is back in training and Sports Mole says he is 'due to be in the squad against Palace'. The official FPL list has him at 75%. Roundtable says he told fans outside the stadium he would be back 'next game'. He is a possible squad or bench option, not a confirmed starter.",
+    "outlet": "Sports Mole",
+    "published_utc": "2026-12-10",
+    "decision_relevant": false
+   },
+   {
+    "player": "Lisandro Martinez",
+    "club": "Man Utd",
+    "kind": "injury",
+    "claim": "Martinez missed the last two games with a knock. Pochettino said: 'Lisandro has a small issue, and we hope he can be ready as soon as possible.' The official FPL flag is 75%. Sports Mole lists him as Out, and Injury Wire (via dave.sport) also has him out, so sources disagree.",
+    "outlet": "The Standard",
+    "published_utc": "2026-12-09",
+    "decision_relevant": false
+   },
+   {
+    "player": "Leny Yoro",
+    "club": "Man Utd",
+    "kind": "injury",
+    "claim": "Yoro suffered a hamstring injury inside the first five minutes against Coventry (5 Dec). utdreport, quoting a journalist's post, says he is expected out for at least six weeks, with mid-January the best case. Baleba, Sesko and Ugarte are also long-term out. This reduces United's centre-back depth.",
+    "outlet": "utdreport",
+    "published_utc": "2026-12-10",
+    "decision_relevant": false
+   },
+   {
+    "player": "Nicolas Jackson",
+    "club": "Aston Villa",
+    "kind": "predicted_lineup",
+    "claim": "Squawka (10 Dec) has Jackson leading Villa's attack in a predicted 4-2-3-1 and says he 'still spearheads the attack'. Kickoffscore (10 Dec) also has him in its predicted XI. The Fantasy Tool projects a 96% chance to start and 73 minutes, and starting11's most-used XI (updated 8 Dec) has him up front. Lineup-builder fans have him at 100%.",
+    "outlet": "Squawka",
+    "published_utc": "2026-12-10",
+    "decision_relevant": false
+   },
+   {
+    "player": "Nicolas Jackson",
+    "club": "Aston Villa",
+    "kind": "rest_rotation",
+    "claim": "Rotation and form risk: Read Aston Villa (10 Dec) says GiveMeSport rated Jackson 4/10 against PSG, and that Emery has been 'encouraged' to start 17-year-old Brian Madjo, who has scored in his last two substitute appearances. This is opinion and a fan-site suggestion, not an Emery statement. The same piece says Jackson is Villa's top scorer. Rotowire (via Fox Sports) says he was subbed at 60 minutes against Palace and has gone five games without scoring. Squawka says six goals from 33 shots, and Read Aston Villa says nine in 20 games across all competitions, so the goal counts differ by competition. Emery did say on 4 Dec that both are humble and hard workers. Villa played PSG on 8 Dec, so there is a congestion angle.",
+    "outlet": "Read Aston Villa",
+    "published_utc": "2026-12-10",
+    "decision_relevant": false
+   },
+   {
+    "player": "Nicolas Jackson",
+    "club": "Aston Villa",
+    "kind": "other",
+    "claim": "No injury or suspension is reported for Jackson in any piece I saw. Villa's absentees are Onana (knee, long-term), Ruggeri (hamstring, return disputed), Mings (hamstring, doubt or fit) and Kamara (knee, doubtful per starting11). The official FPL list (via FootballDream, 9 Dec) names only Onana and Ruggeri. The Emery presser for Coventry has not been reported yet: starting11 says 'Presser not due yet'.",
+    "outlet": "Starting 11 / FootballDream",
+    "published_utc": "unknown",
+    "decision_relevant": false
+   },
+   {
+    "player": "Joao Gomes",
+    "club": "Aston Villa",
+    "kind": "suspension",
+    "claim": "Joao Gomes is listed 'One booking from a ban' by The Fantasy Tool, so a yellow in the Coventry game would trigger a suspension later. Touchline Wire (8 Dec) lists Gomes, McGinn, Maatsen, Buendia and Alysson at 3 yellow cards each on its watchlist. This is a risk for later gameweeks, not for the Coventry game.",
+    "outlet": "The Fantasy Tool",
+    "published_utc": "unknown",
+    "decision_relevant": false
+   }
+  ]
+ },
+ {
+  "expected_starters": [
+   "Konstantinos Tzolakis (Hull GK; every predicted XI, 99% on Fantasy Tool)",
+   "Semi Ajayi (Hull; every predicted XI, 97% on Fantasy Tool)",
+   "Oli McBurnie (Hull; ban served, RotoWire/Tottenham Insight/OG.com predict him; Squawka's suspended claim looks stale)",
+   "Matt Crooks (Hull; likely but not certain: in RotoWire, OG.com and Squawka XIs, absent from Tottenham Insight's; 70% on Fantasy Tool)",
+   "Jan Paul van Hecke (Spurs; every predicted XI)",
+   "Sandro Tonali (Spurs; every predicted XI; De Zerbi says available)",
+   "Antonin Kinsky (Spurs GK; every predicted XI)"
+  ],
+  "nothing_found": [
+   "Martin Dubravka: no source expects him to start; no fresh injury news beyond an earlier knee issue last listed 21 Nov",
+   "Yellow-card counts for Ajayi and Tonali: none found. Van Hecke is on 3 per Touchline Wire (8 Dec), not near a ban",
+   "No Friday 11 Dec press conference found for either club: Jakirovic spoke Thursday 10 Dec (BBC, Hull Live) and De Zerbi Thursday 10 Dec (club site, BBC, Football London); no Friday presser has been reported yet",
+   "No European or cup minutes: neither club had midweek European fixtures (Spurs played Fulham on 3 Dec, Hull played Forest on 2 Dec); Spurs have five games in 15 days over Christmas starting with Hull",
+   "No confirmed starting XIs yet (lineups are due about an hour before the 20:00 UTC kick-off on Mon 14 Dec); all line-ups seen are predictions"
+  ],
+  "items": [
+   {
+    "player": "Oli McBurnie",
+    "club": "Hull City",
+    "kind": "confirmed_fit",
+    "claim": "Back from his one-match ban (fifth yellow, v Nottingham Forest; missed the Bournemouth game). Available for Spurs. Predicted to start up front by Rotowire, Tottenham Insight, OG.com. Fantasy Tool puts his start chance at 74%. Squawka's preview (10 Dec) still lists him as suspended, but that conflicts with all the other sources and looks stale. No later source seen reporting a new knock.",
+    "outlet": "Tottenham Insight / RotoWire / OG.com",
+    "published_utc": "2026-12-09T19:35:44Z",
+    "decision_relevant": false
+   },
+   {
+    "player": "Oli McBurnie",
+    "club": "Hull City",
+    "kind": "predicted_lineup",
+    "claim": "RotoWire predicted 5-4-1 has McBurnie leading the attack, with Tzolakis, Ajayi, Crooks and Hull's usual back five around him. Page published 11 Dec 07:03Z.",
+    "outlet": "RotoWire",
+    "published_utc": "2026-12-11T07:03:00Z",
+    "decision_relevant": false
+   },
+   {
+    "player": "Konstantinos Tzolakis",
+    "club": "Hull City",
+    "kind": "predicted_lineup",
+    "claim": "Named as Hull's starting goalkeeper in every predicted XI seen (RotoWire, Tottenham Insight, OG.com, Squawka, FootballDream). Fantasy Tool puts his start chance at 99%. No injury reported for him.",
+    "outlet": "RotoWire / Tottenham Insight / OG.com",
+    "published_utc": "2026-12-11T07:03:00Z",
+    "decision_relevant": false
+   },
+   {
+    "player": "Semi Ajayi",
+    "club": "Hull City",
+    "kind": "predicted_lineup",
+    "claim": "Predicted to start in the back three (RotoWire, Tottenham Insight, OG.com, Squawka). OG.com notes Hull have nine days between games, which helps Ajayi after three games in six days left him short of energy at times. Fantasy Tool puts his start chance at 97%. No injury reported. I found no yellow-card count for him.",
+    "outlet": "OG.com",
+    "published_utc": "2026-12-08",
+    "decision_relevant": false
+   },
+   {
+    "player": "Matt Crooks",
+    "club": "Hull City",
+    "kind": "predicted_lineup",
+    "claim": "Took a head knock against Forest (2 Dec); Jakirovic said then that Crooks was among those with 'kicks in the head'. He started at Bournemouth on 5 Dec (RotoWire, 5 Dec). Thursday's Hull Live and BBC pieces list no new injuries and no Crooks problem. Starting11 (undated) still lists him doubtful with a head injury, which looks stale. RotoWire and Squawka have him starting. Tottenham Insight's XI omits him (Slater and Gourna-Douath in midfield instead). Fantasy Tool puts his start chance at 70% with about 55 projected minutes, so rotation risk is moderate. Twenty Clubs shows 7 league yellows; he already served a ban after his fifth.",
+    "outlet": "RotoWire / Hull Live / Fantasy Tool",
+    "published_utc": "unknown",
+    "decision_relevant": false
+   },
+   {
+    "player": "Matt Crooks",
+    "club": "Hull City",
+    "kind": "manager_quote",
+    "claim": "Hull Live (10 Dec): 'We don't have any new injuries to our players. We have some problems, like always after the games, some kicks.' Coyle, Giles and Norton-Cuffy are 'all good'.",
+    "outlet": "Hull Live (Hull Daily Mail)",
+    "published_utc": "2026-12-10T15:35:45Z",
+    "decision_relevant": false
+   },
+   {
+    "player": "Jan Paul van Hecke",
+    "club": "Tottenham",
+    "kind": "predicted_lineup",
+    "claim": "Predicted to start at centre-back alongside van de Ven in every predicted XI seen. He started the 6 Dec Arsenal game (club confirmed line-ups). No injury reported. Touchline Wire (8 Dec) lists him on 3 yellow cards (watchlist, not a ban risk this match).",
+    "outlet": "RotoWire / Tottenham Hotspur (line-ups) / Touchline Wire",
+    "published_utc": "2026-12-06",
+    "decision_relevant": false
+   },
+   {
+    "player": "Sandro Tonali",
+    "club": "Tottenham",
+    "kind": "manager_quote",
+    "claim": "Did not train Thursday but De Zerbi said 'they are all available', with 'no big problems', naming Tonali, Maddison, van de Ven and Williams-Barnett. Predicted to start in a Tonali-Bentancur pivot (RotoWire, Tottenham Insight, OG.com, Squawka). No card count seen for him.",
+    "outlet": "BBC Sport / Tottenham Hotspur official site",
+    "published_utc": "2026-12-10T18:40:00Z",
+    "decision_relevant": false
+   },
+   {
+    "player": "Antonin Kinsky",
+    "club": "Tottenham",
+    "kind": "predicted_lineup",
+    "claim": "Predicted in goal by every XI seen (RotoWire, Tottenham Insight, OG.com, Squawka, FootballDream). He started the 6 Dec Arsenal match, with Dubravka on the bench. Twenty Clubs shows 1,260 league minutes for him. No injury reported.",
+    "outlet": "RotoWire / Tottenham Hotspur (line-ups)",
+    "published_utc": "2026-12-06",
+    "decision_relevant": false
+   },
+   {
+    "player": "Martin Dubravka",
+    "club": "Tottenham",
+    "kind": "predicted_lineup",
+    "claim": "Substitute (unused as far as the line-up page shows) in the 6 Dec Arsenal game. Twenty Clubs (figures to 11 Dec): no Premier League minutes this season, one League Cup start. Starting11 lists a knee injury last seen 21 Nov, now off the list. No source expects him to start at Hull.",
+    "outlet": "Tottenham Hotspur / Twenty Clubs / Starting 11",
+    "published_utc": "2026-12-11",
+    "decision_relevant": false
+   },
+   {
+    "player": "Mathys Tel",
+    "club": "Tottenham",
+    "kind": "confirmed_fit",
+    "claim": "De Zerbi: 'Mathys Tel is working with us and is available.' Club and BBC both report this. RotoWire (11 Dec) still calls him questionable, and Squawka/Fantasy Premier League style lists show him out, which are stale. Not in the predicted XIs.",
+    "outlet": "Tottenham Hotspur / BBC Sport",
+    "published_utc": "2026-12-10T14:47:51Z",
+    "decision_relevant": false
+   },
+   {
+    "player": "James Maddison",
+    "club": "Tottenham",
+    "kind": "rest_rotation",
+    "claim": "Missed Thursday training with Tonali, van de Ven and Williams-Barnett; De Zerbi said all are 'available' with 'no big problems'. Tottenham Insight notes De Zerbi managed Maddison's minutes this week and has Anfield five days after Hull, so a rotation call is possible. Starting11 lists him as a doubt (undated, no detail).",
+    "outlet": "Tottenham Insight",
+    "published_utc": "2026-12-09T19:35:44Z",
+    "decision_relevant": false
+   },
+   {
+    "player": "Destiny Udogie",
+    "club": "Tottenham",
+    "kind": "rest_rotation",
+    "claim": "Left out of the Arsenal squad for medical management, 'working well' now per De Zerbi, so he could return at Hull. Not one of the eight players asked about, but he competes with Robertson at left-back.",
+    "outlet": "Tottenham Hotspur",
+    "published_utc": "2026-12-10T13:58:00Z",
+    "decision_relevant": false
+   }
+  ]
+ },
+ {
+  "expected_starters": [
+   "Erling Haaland (Man City): every predicted XI found names him",
+   "Morgan Rogers (Chelsea): predicted in the attacking three behind the striker by Squawka, Sports Mole, RotoWire, ESPN, Racing Post",
+   "Alexander Isak (Liverpool): RotoWire, Sports Mole, Skoringly, Football-Talk expect a return to the XI after starting on the bench v Porto",
+   "Tarik Muharemovic (Leeds): predicted in the back three by RotoWire, Sports Mole, Skoringly",
+   "Dominic Calvert-Lewin (Leeds): predicted lone striker in all sources found",
+   "Ethan Ampadu (Leeds): predicted central midfielder in all sources found",
+   "Nico Elvedi (Leeds): predicted in the back three in all sources found"
+  ],
+  "nothing_found": [
+   "No source found quoting Maresca about resting Haaland 'soon'. His only found midweek comments were post-Barcelona on performance.",
+   "Friday 11 Dec pressers (Maresca, Alonso, Iraola, Farke) had not been found at search time (about 09:00Z). Several outlets say Friday pressers are still to settle Van Dijk and Okafor.",
+   "No Thursday 10 Dec press-conference coverage found for Farke or Alonso. Latest Farke quote found is from after the Ipswich game on 5 Dec.",
+   "No reports of yellow-card suspension risk for any of the seven players. The only sources with Leeds, City and Chelsea suspensions say none.",
+   "No reports of injury, illness or suspension for any of the seven requested players.",
+   "Source conflicts: Starting11 lists Anderson and Semenyo as out for City, but Evening Standard and RotoWire have them fit or in contention. Starting11 lists Caicedo as a Chelsea back-injury doubt, but no news outlet found does. Treat those two as unreliable."
+  ],
+  "items": [
+   {
+    "player": "Erling Haaland",
+    "club": "Man City",
+    "kind": "other",
+    "claim": "Started and played the full 90 at Barcelona on Tuesday 8 Dec (Champions League, 2-1 loss); scored the 73rd-minute equaliser. Not among the substitutes. Official City report lists him leading the line.",
+    "outlet": "Manchester City official site (match report); Europa Press line-ups",
+    "published_utc": "2026-12-08",
+    "decision_relevant": false
+   },
+   {
+    "player": "Erling Haaland",
+    "club": "Man City",
+    "kind": "predicted_lineup",
+    "claim": "Expected to lead the line v Chelsea; no fitness issue reported. Predicted XIs from Squawka, Sports Mole, RotoWire, Racing Post, ESPN and Evening Standard all name him as the starter. Evening Standard: 'Erling Haaland will lead the line.' Sports Mole: 'all but certain to lead the line'. I found no source quoting the manager about resting him 'soon'.",
+    "outlet": "Evening Standard (also Sports Mole, Squawka, RotoWire)",
+    "published_utc": "2026-12-10",
+    "decision_relevant": false
+   },
+   {
+    "player": "Erling Haaland",
+    "club": "Man City",
+    "kind": "confirmed_fit",
+    "claim": "Starting11 injury list for City names Anderson and Semenyo out and Kovacic, Cherki and Nunes doubtful. Haaland is not listed. Note that list conflicts with other outlets, which have Semenyo and Anderson fit.",
+    "outlet": "Starting 11",
+    "published_utc": "unknown",
+    "decision_relevant": false
+   },
+   {
+    "player": "Morgan Rogers",
+    "club": "Chelsea",
+    "kind": "other",
+    "claim": "Expected to start behind the striker. Reports that police were called to a Mayfair hotel on Monday morning where Palmer and Rogers were among 18 asked to leave. Chelsea do not believe the rules were broken, no discipline expected, both trained normally this week and are expected to feature v City.",
+    "outlet": "3 Added Minutes (citing Evening Standard)",
+    "published_utc": "2026-12-10",
+    "decision_relevant": false
+   },
+   {
+    "player": "Morgan Rogers",
+    "club": "Chelsea",
+    "kind": "predicted_lineup",
+    "claim": "Named in the predicted XI in a 4-2-3-1 with Palmer and Neto by Squawka, Sports Mole, RotoWire, Racing Post, ESPN and Football London. Sports Mole: Palmer and Rogers 'both expected to start in the final third at the Etihad'. No injury listed for him.",
+    "outlet": "Sports Mole (also Squawka, RotoWire, ESPN, Football London)",
+    "published_utc": "2026-12-10",
+    "decision_relevant": false
+   },
+   {
+    "player": "Alexander Isak",
+    "club": "Liverpool",
+    "kind": "predicted_lineup",
+    "claim": "RotoWire: Isak 'should return to the starting XI after appearing as a substitute against Porto'. He began Wednesday's Champions League game on the bench, a rotation not an injury. Sports Mole, Football-Talk, Skoringly and Lineup-Builder fan vote (88%) also have him leading the line. No injury or suspension reported.",
+    "outlet": "RotoWire",
+    "published_utc": "2026-12-11",
+    "decision_relevant": false
+   },
+   {
+    "player": "Alexander Isak",
+    "club": "Liverpool",
+    "kind": "manager_quote",
+    "claim": "Surrounding context: Van Dijk (knee swelling) is a doubt, Mac Allister and Barcola are suspended, Gravenberch and Ekitike are out. Iraola on Van Dijk: 'We hope so, we will have to see, we have to see how he evolves.' Iraola's Friday press conference had not been found as of this search.",
+    "outlet": "dave.sport (citing Rousing the Kop)",
+    "published_utc": "2026-12-10",
+    "decision_relevant": false
+   },
+   {
+    "player": "Tarik Muharemovic",
+    "club": "Leeds",
+    "kind": "predicted_lineup",
+    "claim": "Named in the predicted back three with Elvedi and Justin (RotoWire, 4th Official/OneFootball, Skoringly, Sports Mole, Lineup-Builder fan vote 80%). No injury or suspension reported. Sports Mole: Leeds have no suspended players.",
+    "outlet": "RotoWire",
+    "published_utc": "2026-12-11",
+    "decision_relevant": false
+   },
+   {
+    "player": "Dominic Calvert-Lewin",
+    "club": "Leeds",
+    "kind": "predicted_lineup",
+    "claim": "RotoWire: 'should lead the attack, having scored four goals in his last four Premier League appearances'. He scored twice in the 2-1 win over Ipswich. All predicted XIs have him starting; no injury reported.",
+    "outlet": "RotoWire",
+    "published_utc": "2026-12-11",
+    "decision_relevant": false
+   },
+   {
+    "player": "Ethan Ampadu",
+    "club": "Leeds",
+    "kind": "predicted_lineup",
+    "claim": "Expected to start in central midfield with Tanaka (RotoWire, Sports Mole, 4th Official, FootballDream, Skoringly). Skoringly lists him as captain. No injury or suspension reported. Played in the Ipswich win on Saturday 5 Dec and Leeds had a full week's rest; no European or cup minutes.",
+    "outlet": "RotoWire",
+    "published_utc": "2026-12-11",
+    "decision_relevant": false
+   },
+   {
+    "player": "Nico Elvedi",
+    "club": "Leeds",
+    "kind": "predicted_lineup",
+    "claim": "Projected in the back three with Justin and Muharemovic by RotoWire, Sports Mole, 4th Official, Skoringly and FootballDream. Starting11's 'back from injury' list shows only an old illness (last listed 31 Oct). No current issue reported.",
+    "outlet": "RotoWire",
+    "published_utc": "2026-12-11",
+    "decision_relevant": false
+   },
+   {
+    "player": "Noah Okafor",
+    "club": "Leeds",
+    "kind": "injury",
+    "claim": "Not one of the requested players, but he is the main Leeds doubt. Went off at half-time v Ipswich with a calf knock. Farke: 'I don't expect a major injury, just a dead leg.' Premier Injuries gives him 50%, Sports Mole expects him available, Injury Wire has him doubtful. Gudmundsson is listed doubtful (back) by Starting11 only, with no date. Leeds' own presser had not been found.",
+    "outlet": "leedsunited.news",
+    "published_utc": "2026-12-10",
+    "decision_relevant": false
+   },
+   {
+    "player": "Danny Welbeck / Emmanuel Emegha (Chelsea striker slot)",
+    "club": "Chelsea",
+    "kind": "injury",
+    "claim": "Joao Pedro is not expected back for City (Alonso on 4 Dec: 'City, Villa, more or less'; not seen in Tuesday's open training). Welbeck or Emegha leads the line. Lacroix is back in training but is unlikely to start. James, Hato and Anselmino are out. Bears on Rogers's role only if Alonso reshuffles the attack.",
+    "outlet": "Chelsea FC official site",
+    "published_utc": "2026-12-04",
+    "decision_relevant": false
+   }
+  ]
+ },
+ {
+  "expected_starters": [
+   "Murillo (Nottingham Forest): Squawka 10 Dec, OG.com 7 Dec, usmeyzieufootball 11 Dec, Starting 11 most-used XI",
+   "Ryan Yates (Nottingham Forest): Squawka 10 Dec, OG.com 7 Dec, usmeyzieufootball 11 Dec. The partner for Schlager is called harder to predict by The Athletic on 7 Dec, so not certain.",
+   "Robin Roefs (Sunderland): every predicted XI, and he played the full match at Milan on 10 Dec",
+   "Nordi Mukiele (Sunderland): Squawka 10 Dec, OG.com 7 Dec, usmeyzieufootball 11 Dec. He came on at Milan, so he looks fit, but Starting 11 shows an undated 'Doubtful' flag.",
+   "Wilson Isidor (Sunderland): Squawka 10 Dec, OG.com 7 Dec, FootballDream 9 Dec. Brobbey's possible return is the risk.",
+   "Harvey Barnes (Newcastle): Sports Mole 10 Dec, Skoringly 10 Dec, FPL Copilot 10 Dec, The Fantasy Tool (99% to start)",
+   "Vitaly Janelt (Brentford): Sports Mole 10 Dec, FPL Copilot 10 Dec, Starting 11 most-used XI"
+  ],
+  "nothing_found": [
+   "Jonah Kusi-Asare: not in any predicted Fulham XI, with 0 appearances this season. Injury Wire (8 Dec) shows no injury.",
+   "No Oliver Glasner (Forest) press-conference report from Thu 10 or Fri 11 Dec found; Forest's presser may still be to come, or my searches missed it.",
+   "No Friday 11 Dec Régis Le Bris press-conference report found. His Thursday 10 Dec quotes and his post-Milan comments were found: Sadiki's diagnosis is due Friday morning and Reinildo should be OK for Sunday.",
+   "No Keith Andrews (Brentford) pre-Fulham press conference found. Brentford's own preview (9 Dec) had no Janelt concern.",
+   "The only Arbeloa (Fulham) quotes found are from 9 Dec; a Friday presser was not found and may still be to come.",
+   "No Forest or Brentford midweek European or cup match found. Forest are not on the 10 Dec Europa League matchday-six list, and Newcastle had no midweek game.",
+   "The only Sunderland midweek minutes are the 10 Dec Europa League game at AC Milan (lost 3-0). Roefs played 90 minutes, Isidor 66, Mukiele 12 as a substitute. Sadiki went off injured after 9 minutes, with a diagnosis due Fri 11 Dec; this affects the Draft midfield cover, not the named players.",
+   "No injury, illness or suspension report found for Murillo, Yates, Roefs, Barnes or Janelt for this gameweek. Murillo and Janelt are each one yellow card from a ban.",
+   "Fantasy Football Scout and Fantasy Football Hub team-news pages were not opened. Info came from club sites (Brentford FC, NUFC), Premier League site, BBC Sport, ESPN/PA, Telegraph, The Athletic snippet, Sunderland Echo, Nottingham Post, NUFC The Mag and aggregators.",
+   "Aggregator pages without a visible date (Starting 11, Onside, FPL Copilot, FootballDream) were used only as supporting predicted-line-up evidence."
+  ],
+  "items": [
+   {
+    "player": "Murillo",
+    "club": "Nottingham Forest",
+    "kind": "suspension",
+    "claim": "Murillo is on 4 Premier League yellow cards, one booking away from a one-match ban (five bookings from the first 19 league games). Next yellow would rule him out of the match AFTER Sunderland, not this one. No injury listed for him.",
+    "outlet": "Premier League official site (suspensions and ban-risk list); matchxi.com confirms 4/5 cautions",
+    "published_utc": "2026-12-06 (editorial dated 06 Dec 2026; time unknown)",
+    "decision_relevant": false
+   },
+   {
+    "player": "Murillo",
+    "club": "Nottingham Forest",
+    "kind": "predicted_lineup",
+    "claim": "Murillo is in the predicted Forest 3-4-2-1 as the left-sided centre-back (Sels; Cunha, Diomande, Murillo; Munoz, Schlager, Yates, Williams; Gibbs-White, Ndoye; Jesus). Nikola Milenkovic is back from illness and was on the bench v Brighton.",
+    "outlet": "Squawka (predicted XI), 10 Dec; OG.com team news, 7 Dec",
+    "published_utc": "2026-12-10 (time unknown)",
+    "decision_relevant": false
+   },
+   {
+    "player": "Murillo",
+    "club": "Nottingham Forest",
+    "kind": "other",
+    "claim": "Murillo has started 14 of 15 league games this season (1,295 minutes) and is in the most-used XI. Forest's last matches were Brighton on Sat 5 Dec and Hull on Wed 2 Dec; I saw no Forest midweek fixture. Forest are not on the 10 Dec Europa League matchday-six list, so there is no European-minutes or rotation concern from this week.",
+    "outlet": "Starting 11 (squad and most-used XI); AC Milan official site (Europa League matchday-six schedule)",
+    "published_utc": "unknown (squad page updated 5 Dec 2026)",
+    "decision_relevant": false
+   },
+   {
+    "player": "Ryan Yates",
+    "club": "Nottingham Forest",
+    "kind": "predicted_lineup",
+    "claim": "Yates is named in the predicted XI as a central midfielder alongside Schlager in the 3-4-2-1. He is not on any injury list I saw (Forest list: McAtee, Dominguez, Savona out; Milenkovic doubt).",
+    "outlet": "Squawka (10 Dec); OG.com (7 Dec); usmeyzieufootball.fr (updated 11 Dec 00:25)",
+    "published_utc": "2026-12-10 (time unknown)",
+    "decision_relevant": false
+   },
+   {
+    "player": "Ryan Yates",
+    "club": "Nottingham Forest",
+    "kind": "other",
+    "claim": "Some uncertainty over the midfield slot beside Schlager. The Athletic (7 Dec) says Schlager has his place pinned down but his deeper partner for the Sunderland game is 'harder to predict' with McAtee injured (hamstring, about four weeks per Glasner on 4 Dec). I did not find a Glasner pre-match press-conference report from 10 or 11 Dec.",
+    "outlet": "The Athletic (NYT)",
+    "published_utc": "2026-12-07 (time unknown)",
+    "decision_relevant": false
+   },
+   {
+    "player": "Robin Roefs",
+    "club": "Sunderland",
+    "kind": "predicted_lineup",
+    "claim": "Roefs started and played the full match in the 3-0 Europa League defeat at AC Milan on Thu 10 Dec. He is described as the undisputed starter (37 saves, 5 clean sheets in 14 league games) and is in every predicted XI I saw. No injury reported. Sunderland have a Thursday-to-Sunday turnaround, but the club has not rotated the goalkeeper.",
+    "outlet": "11v11 (match report/lineup); Fox Sports/Rotowire (undisputed starter)",
+    "published_utc": "2026-12-10 (time unknown)",
+    "decision_relevant": false
+   },
+   {
+    "player": "Nordi Mukiele",
+    "club": "Sunderland",
+    "kind": "confirmed_fit",
+    "claim": "Mukiele started at right-back in the 1-0 win at Newcastle on Sun 6 Dec after being forced off late at Liverpool on 2 Dec. Le Bris said then he was 'optimistic'. He was benched for the Milan game and came on in the 78th minute on Thu 10 Dec, so he appears fit. He is in the predicted XIs, but Starting 11 still flags him 'Doubtful' (undated, probably stale).",
+    "outlet": "11v11 / Dave Sport (Milan lineups); Sunderland Echo (3 Dec presser)",
+    "published_utc": "2026-12-10T19:29:00Z (Dave Sport lineup article, approximate)",
+    "decision_relevant": false
+   },
+   {
+    "player": "Nordi Mukiele",
+    "club": "Sunderland",
+    "kind": "predicted_lineup",
+    "claim": "Starting 11 lists Mukiele as 'Doubtful' for Forest, but the page has no date and was updated after the 6 Dec Newcastle match. Treat this as unconfirmed and likely superseded by his Milan substitute appearance. Squawka, OG.com and usmeyzieufootball (updated 11 Dec 00:25) all predict him at right-back. I could not find a Friday 11 Dec Le Bris press-conference report.",
+    "outlet": "Starting 11 (Sunderland lineup page)",
+    "published_utc": "unknown",
+    "decision_relevant": false
+   },
+   {
+    "player": "Wilson Isidor",
+    "club": "Sunderland",
+    "kind": "predicted_lineup",
+    "claim": "Isidor started up front at Milan on Thu 10 Dec and was replaced in the 66th minute. He is the predicted lone striker v Forest (Squawka 10 Dec; OG.com 7 Dec). That is a Thursday-night start, but Le Bris said before the game he would not rest players for Forest.",
+    "outlet": "Squawka; 11v11; Nottingham Post (Le Bris quote)",
+    "published_utc": "2026-12-10 (time unknown)",
+    "decision_relevant": false
+   },
+   {
+    "player": "Wilson Isidor",
+    "club": "Sunderland",
+    "kind": "manager_quote",
+    "claim": "Brobbey (thigh) decides Isidor's minutes. The Sunderland Echo says Brobbey 'could' return v Forest 'subject to assessment', and the Nottingham Post quotes Le Bris: 'We might have two (bits of) good news. But let's wait.' The official FPL list (via FootballDream/Onside, 9 Dec) gives Brobbey 50% and Diarra 50%. Not confirmed. If Brobbey is passed fit, Isidor is at risk of losing his place, so re-check the Friday and Sunday team news.",
+    "outlet": "Sunderland Echo; Nottingham Post (Le Bris quote)",
+    "published_utc": "2026-12-10T13:37:00Z",
+    "decision_relevant": false
+   },
+   {
+    "player": "Harvey Barnes",
+    "club": "Newcastle",
+    "kind": "predicted_lineup",
+    "claim": "Barnes is in every predicted XI I saw for Ipswich v Newcastle (Sports Mole and Skoringly, 10 Dec). The Fantasy Tool gives him a 99% start probability. He has 6 goals this season and is on no injury or suspension list. Jaissle's Thursday press conference raised no concern about Barnes; the news was Livramento out, Dedic suspended, Wissa back in training after illness, and Fernandez-Pardo available.",
+    "outlet": "Sports Mole; NUFC The Mag (Jaissle presser, 10 Dec 15:45)",
+    "published_utc": "2026-12-10 (time unknown)",
+    "decision_relevant": false
+   },
+   {
+    "player": "Harvey Barnes",
+    "club": "Newcastle",
+    "kind": "manager_quote",
+    "claim": "Newcastle's last match was the 1-0 home defeat to Sunderland on Sun 6 Dec, with no European or cup game since. Jaissle is weighing a striker change (Fernandez-Pardo or Wissa for Osula), which is not a Barnes issue.",
+    "outlet": "NUFC The Mag; Chronicle Live",
+    "published_utc": "2026-12-10T15:45:00Z",
+    "decision_relevant": false
+   },
+   {
+    "player": "Jonah Kusi-Asare",
+    "club": "Fulham",
+    "kind": "other",
+    "claim": "Kusi-Asare (19, forward, from Bayern) has 0 appearances and 0 minutes this season on Starting 11's squad page. Injury Wire (checked Tue 8 Dec 19:30) lists no injury, illness or suspension. He is in none of the predicted Fulham XIs I saw: Sports Mole expects Kevin, Iwobi, Palacios behind Muniz, and says Kevin may make his first league start. So he is available but not expected to start, and may not even make the matchday squad.",
+    "outlet": "Injury Wire; Starting 11 (squad); Sports Mole (predicted XI)",
+    "published_utc": "2026-12-08T19:30:00Z",
+    "decision_relevant": false
+   },
+   {
+    "player": "Vitaly Janelt",
+    "club": "Brentford",
+    "kind": "suspension",
+    "claim": "Janelt is on 4 league yellow cards, one booking from a one-match ban. LiveScore's Friday 11 Dec roundup says he and Thiago 'risk a ban if booked'. A ban would apply to the following match, not this one. He is in the predicted XI (Sports Mole 10 Dec: Janelt and Sangare in midfield; FPL Copilot 10 Dec; Starting 11 most-used XI).",
+    "outlet": "Premier League official site (6 Dec list); LiveScore Brentford Daily News (11 Dec); Sports Mole (10 Dec)",
+    "published_utc": "2026-12-11 (time unknown)",
+    "decision_relevant": false
+   },
+   {
+    "player": "Vitaly Janelt",
+    "club": "Brentford",
+    "kind": "other",
+    "claim": "Brentford's injury list is Collins (knee), Hickey (thigh/hamstring), Wilson (thigh/foot) and Milambo, with Furo and Henry possibly back in the squad; Janelt is not named. Brentford drew 1-1 with Man City on Sat 5 Dec and have no midweek game. I could not find a Keith Andrews pre-match press-conference report for Fulham, so the club presser may still be to come.",
+    "outlet": "Sports Mole; Brentford FC match preview (9 Dec)",
+    "published_utc": "2026-12-09 (time unknown)",
+    "decision_relevant": false
+   }
+  ]
+ }
+]

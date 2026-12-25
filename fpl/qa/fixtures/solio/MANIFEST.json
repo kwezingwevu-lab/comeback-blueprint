@@ -1,0 +1,8 @@
+{
+ "fetchedAt": "2026-12-05T10:57:15Z",
+ "generatedAt": "2026-12-05T10:57:15.494Z",
+ "request": "the feed's JSON address (pipeline/solio.cjs FEED_URL) with a cache-busting query ?t=<epoch seconds>, at 2026-12-05T10:57Z",
+ "sha1": "9e20c1c1eaf2ec9d2b1d3a0d22dc0ff33045c8a8",
+ "file": "gw14_snapshot.json",
+ "note": "cache-busted request; at the time the plain address served the 07:34Z generation. The record's first gameweek (GW14), three minutes before its deadline. Its source field is the feed's own and the parser ignores it."
+}

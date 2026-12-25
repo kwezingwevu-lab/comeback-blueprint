@@ -1,0 +1,4 @@
+# node qa/calibration.cjs on the post-waiver tree (commit f9d13be), run in Claude Duet 11 Dec 2026 about 13:54Z. FAIL and SUITE lines only.
+FAIL (j) a Draft claim row settles on the roster with the swap against the roster as it is, each week's best eleven with the game's substitutions, as the certainty entry forecasts (not on the two players alone) — no sheet line
+FAIL (k) a land row written before a run carries the sheet's drop and line number to settle by, and a flat three in four as its reference — no sheet line
+SUITE calibration 116/118

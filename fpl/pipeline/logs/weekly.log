@@ -1,0 +1,4 @@
+weekly.cjs · v110 GW17 · plan 225f9f20fcbd8f92 · hold (wildcard GW19) · 0 transfer(s), 0 hit(s), FT 1→2, bank 0.9 · captain Haaland, vice Ødegaard · second view 0 Classic, 0 Draft tie-break(s) · chips WC GW19 · locks Rogers, Tavernier, Verbruggen, De Cuyper, Haaland · cost £97.8m of £98.7m · fallback  (captain Haaland, from the optimiser) · Draft 0 claims (firsts), mean 176.6 p10 176.5 p90 176.7, stress 175.7, all first 177.5, now 175.7
+next waiver run GW18 Mon 28 Dec 20:00 SAST, place between 3rd and 5th of 8 (the order is the table after GW17, bottom first, and GW17 is still to be played), 1 claim(s), roster 175.7 → 175.7 to GW20
+  next 1. Anderson for Madueke (MID), +0.2 Draft expected points in GW18, +1.1 from GW18 to GW20, locked until the next waiver run, Mon 28 Dec 20:00 SAST, so lodge it as a claim before then
+wrote data/weekly.js (8832 chars)
