@@ -1706,3 +1706,7 @@ The manager sent four more screenshots (taken at about 16:46Z, read at about 18:
 - **GitHub on ec10b7b:** both gate runs green, and `qa`, the other app's check, green at 15:58:10Z with nothing of that app changed since it was red on 051bbd6.
 - **Not run locally:** `qa/webkit.js`, `qa/ios.cjs` and `qa/browser.py`; GitHub's gate runs them.
 - **Not proven:** Mbeumo's fitness (his manager speaks at 14:00Z on 26 December, after the deadline), which match Haaland will be rested for, every line-up, and any flag or price that moves overnight.
+- **Second full local gate, on the tree of c27279c:** 16:50:14Z to 17:09:10Z, 42 of 42 steps ran, 39 green, no assertion failed; the three browser suites cannot start here. **GitHub's gate on a136657:** green on both runs (17:19:28Z and 17:20:08Z), the three browser suites among its steps. c27279c changes the certainty suite and two records alone.
+- **Live check, 17:09:26Z:** no flag and no price moved since the block; Isidor's 75% is the only flag on the two fifteens.
+- **Published** on 25 December at 17:20 UTC (19:20 SAST) from a136657: index.html and sw.js replaced, the thirteen other files kept; title and sharing kept. Read back: the 4,295,695-byte build whole inside the live page behind the 546-byte wrapper, sw.js equal by hash, opened at 390 by 844 with no page error and no sideways scroll.
+- These last lines were checked by their writer against the outputs they quote, not by an independent reader.
