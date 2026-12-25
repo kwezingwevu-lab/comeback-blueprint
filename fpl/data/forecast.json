@@ -1,8 +1,8 @@
 {
- "at": "2026-12-24T19:11:42.914Z",
- "dataAt": "2026-12-24T19:11:42.914Z",
+ "at": "2026-12-25T13:44:33.340Z",
+ "dataAt": "2026-12-25T13:44:33.340Z",
  "basis": "A model, not a promise. Classic and Draft are forecast apart and never added together.",
- "source": "rebuilt by the refresh chain (pipeline/forecast.cjs) from the block of 2026-12-24 19:11Z, on constants refitted from the record of every deadline with an engine block (GW6–16, data/forecast_cal.json)",
+ "source": "rebuilt by the refresh chain (pipeline/forecast.cjs) from the block of 2026-12-25 13:44Z, on constants refitted from the record of every deadline with an engine block (GW6–16, data/forecast_cal.json)",
  "classic": {
   "basis": "Central case: you follow the plan of record, with its expected points scaled to 0.937, what its elevens actually scored against forecast in GW6–16 (shrunk towards the engine's record on the field). Floor: your GW1–16 record carried forward by the same rule every rival gets. Medians, with 10th–90th percentiles in brackets; 50,000 simulations of the mini-leagues. Every chance is as drawn, not calibrated.",
   "sections": [
@@ -23,7 +23,7 @@
        "3rd (1–5)",
        "5th"
       ],
-      "note": "GW38: first 19%; top 3 65%; Bruno Braai Masters 46% to win. Counts from GW2. GW19 floor 5th."
+      "note": "GW38: first 20%; top 3 65%; Bruno Braai Masters 46% to win. Counts from GW2. GW19 floor 5th."
      },
      {
       "k": "Nineteen45 League",
@@ -93,17 +93,17 @@
       "k": "Central case",
       "cells": [
        "2.82m",
-       "2.58m (1.74m–3.53m)",
+       "2.57m (1.74m–3.53m)",
        "872k (127k–2.71m)"
       ],
-      "note": "Top 24.6% now; top 22.5% at GW19, top 7.6% at GW38. Higher than today: 63% at GW19, 91.1% at GW38, on the plan."
+      "note": "Top 24.6% now; top 22.4% at GW19, top 7.6% at GW38. Higher than today: 63% at GW19, 91.1% at GW38, on the plan."
      },
      {
       "k": "Your points",
       "cells": [
        "919",
        "1096 (1060–1132)",
-       "2269 (2114–2421)"
+       "2268 (2114–2421)"
       ]
      },
      {
@@ -119,7 +119,7 @@
       "k": "If the field's transfers are worth 2 a week",
       "cells": [
        "",
-       "2.77m",
+       "2.76m",
        "1.43m"
       ]
      },
@@ -162,7 +162,7 @@
        "18th (12–24)",
        "11th (3–21)"
       ],
-      "note": "The table is final after GW35; the top 8 then play a three-round knockout in GW36–38. Reach it 36%, win it 8.4% (floor 7.8% and 0.7%). GW17–19: 1.6 wins expected of 3. Floor: 21st at GW19, 19th at the end."
+      "note": "The table is final after GW35; the top 8 then play a three-round knockout in GW36–38. Reach it 37%, win it 8.3% (floor 7.9% and 0.6%). GW17–19: 1.6 wins expected of 3. Floor: 21st at GW19, 18th at the end."
      }
     ],
     "notes": [
@@ -190,7 +190,7 @@
        "5th (3–6)",
        "5th (2–7)"
       ],
-      "note": "Yours is the strongest roster to GW20 on expected points (43.6 a week), and you are 14 H2H points behind the leader with 3 games to GW19."
+      "note": "Yours is the strongest roster to GW20 on expected points (43.9 a week), and you are 14 H2H points behind the leader with 3 games to GW19."
      },
      {
       "k": "First",
@@ -204,8 +204,8 @@
       "k": "Top 3",
       "cells": [
        "",
-       "12%",
-       "29%"
+       "13%",
+       "30%"
       ]
      },
      {
@@ -229,13 +229,13 @@
       "cells": [
        "",
        "5th, last under 0.1%",
-       "5th, last 3.4%"
+       "5th, last 3.3%"
       ],
       "note": "Expected points have predicted results only partly in this league (within-week slope 1.21 in GW6–16, standard error 0.31), so this version shrinks each roster's edge to that slope."
      }
     ],
     "notes": [
-     "Match chances GW17–19 as this forecast's own simulation drew them, not calibrated (the calibrated ones are in the Draft tab's month table): Sizobona Phambili FC 50%, Unique Stars 65%, Saka Potatoes 51%; about 1.7 wins of 3."
+     "Match chances GW17–19 as this forecast's own simulation drew them, not calibrated (the calibrated ones are in the Draft tab's month table): Sizobona Phambili FC 54%, Unique Stars 67%, Saka Potatoes 51%; about 1.7 wins of 3."
     ]
    },
    {
@@ -256,7 +256,7 @@
       "k": "Win 49% (the forecast's coin flip)",
       "cells": [
        "5th (2–7)",
-       "29%"
+       "30%"
       ]
      },
      {

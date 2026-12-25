@@ -19,13 +19,13 @@ PASS the plan's total is the sum of its weeks' points less four per hit
 PASS free-hit weeks carry no other chip, and each priced free-hit squad is legal, affordable and re-derived (0 weeks)
 PASS the plan's replay block agrees with this suite's own replay of the rules, week for week
 PASS the plan is proven close to the best possible (gap under 0.03, §7.9)
-PASS the plan's gap is no tighter than the tightest bound the raw solves prove (E-128): floor 0.00081
+PASS the plan's gap is no tighter than the tightest bound the raw solves prove (E-128): floor 0.00000
 PASS the plan is at least as good as keeping the wildcard
 PASS timing: 'now' is the kept plan (or, by the manager's choice, the GW19 wildcard plan is), 'later' plays the wildcard after the first week, 'never' plays none
 PASS E-206: under the manager's rules the plan of record is his GW19 wildcard plan, never the solver's own pick (E-179)
 PASS E-206 mutation: the solver's own plan (wildcard GW17) kept as the plan of record goes red
 PASS E-209: under the manager's rules the free hit and bench boost are played in their best December weeks and the wildcard in GW19
-PASS timing: 'later' and 'never' are each proven within the 0.03 ceiling (E-129) — later 0.0005790558353983377, never 0.0008083679081393252
+PASS timing: 'later' and 'never' are each proven within the 0.03 ceiling (E-129) — later 0.0009821969155267686, never 0
 PASS timing: 'latest' is marked constructed, plays exactly one wildcard, in GW19 (the last deadline before set one expires), and carries no gap of its own
 PASS timing: every week of 'latest' before the last is the proven 'never' plan's own (squad, chip, bank, points)
 PASS timing: every week of 'latest' is legal under the full rule replay (3 weeks: chips once, bank, free transfers, hits, points re-derived, no rebuy)
@@ -47,7 +47,7 @@ PASS E-234 mutation: one pair's pinned base Optimal at 0.4% goes red, naming it 
 PASS E-234 mutation: a solve stopped on its clock at 4% goes red, naming it
 PASS E-234 mutation: timing.later with its status dropped goes red, naming it
 PASS Draft: the solved roster is fifteen, 2/5/5/3
-PASS Draft: every add is claimable, every drop is mine, position for position (1 pairs)
+PASS Draft: every add is claimable, every drop is mine, position for position (2 pairs)
 PASS Draft: the solved roster is worth at least the current one
 PASS Draft: the contested version never adds a player the manager ahead is modelled to take
      acceptance against golden.json not run: this plan was not built from reference/v109/app/solver_out.json (source.out data/solver_out.json); the golden numbers were recorded on the reference data
@@ -62,7 +62,7 @@ PASS mutation: a second wildcard goes red on 'each chip is used at most once'
 PASS mutation: a week's expected points moved by a point goes red on 'expected points'
 PASS mutation: a solver hit count that the replay does not reproduce goes red on 'hits'
 PASS mutation: a foreign hash goes red on the content-hash check
-PASS mutation: a gap of 0.00001 no raw solve supports goes red on the E-128 check (on the day's own raw solves)
+PASS mutation: a gap of 0.00001 no raw solve supports goes red on the E-128 check (planted: the day's raw solves prove a floor of 0.00000, which supports that claim, so one solve stopped 0.02 short of its bound is planted for this check)
 PASS mutation: a gap looser than the plan's own solve reached goes red on the E-128 check (the day's own raw solves)
 PASS mutation: a 'never' scenario left at an 11% gap goes red on the E-129 timing check
 PASS mutation: a 'latest' wildcard moved to the first week goes red

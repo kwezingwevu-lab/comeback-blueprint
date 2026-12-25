@@ -2,10 +2,10 @@
 // change the inputs and re-run it after pipeline/plan.cjs. Classic entries are FPL element ids; Draft entries are
 // player codes (join on code, never on id). The figures in the comments and the why lines are the plan's own at
 // the moment of writing; the app's engines recompute every figure it shows.
-// Plan e129af850bf8b44e (the manager's choice: wildcard GW19 (built from the never plan)), block baked 2026-12-24T19:11:42.914Z, live snapshot 2026-12-24T19:11:38Z.
+// Plan c7cddd7363b79500 (the manager's choice: wildcard GW19 (built from the never plan)), block baked 2026-12-25T13:44:33.340Z, live snapshot 2026-12-25T13:44:29Z.
 const WEEKLY = {
-  version: 110, gw: 17, written: "2026-12-24", hash: "e129af850bf8b44e",
-  source: "pipeline/plan.cjs on data/mc_data.json baked 2026-12-24T19:11:42.914Z (export hash e129af850bf8b44e); data/live.json fetched 2026-12-24T19:11:38Z",
+  version: 110, gw: 17, written: "2026-12-25", hash: "c7cddd7363b79500",
+  source: "pipeline/plan.cjs on data/mc_data.json baked 2026-12-25T13:44:33.340Z (export hash c7cddd7363b79500); data/live.json fetched 2026-12-25T13:44:29Z",
 
   // The plan this block replaces, recorded rather than deleted (v89 rule). `previous` carries the one before it.
   superseded: {
@@ -36,7 +36,7 @@ const WEEKLY = {
     // gate. The plan keeps them because they maximise expected points (v110 §1.2).
     locks: [40, 68, 109, 115, 411],
     // The fifteen's cost at today's prices, recorded so the Plan tab reads it out of the block (E-088).
-    wildcard15_cost_written: 979,
+    wildcard15_cost_written: 978,
     captain: 411, vice: 15,                            // Haaland, Ødegaard — the armband the app prints for GW17 (C1 rule 2, then no tie-break); the solver's own: Haaland, Ødegaard
     plan_captain: 411, plan_vice: 15,
     second_view: {"gw":17,"usable":true,"why":"","taken":[]},
@@ -51,7 +51,7 @@ const WEEKLY = {
     hits: 0, ft_before: 1, ft_after: 2, bank_after: 9,
     manager_choice: "wildcard GW19",
     notes: [
-      "The plan of record is the manager's choice (wildcard GW19): the optimiser's no-wildcard plan (pipeline/solve.py, HiGHS), proved within 0.08% of the best plan without a wildcard, with the fifteen rebuilt in GW19: 189.05 Classic expected points from GW17 to GW19, 0 hits.",
+      "The plan of record is the manager's choice (wildcard GW19): the optimiser's no-wildcard plan (pipeline/solve.py, HiGHS), proved within 0.00% of the best plan without a wildcard, with the fifteen rebuilt in GW19: 189.05 Classic expected points from GW17 to GW19, 0 hits.",
       "Chips in the plan: WC GW19.",
       "Free transfers come from the replayed ledger (data/plan.json replay), never the solver's own variables: 1 into GW17, 2 after it.",
       "No chip before GW13 (the manager's rule of 22 Oct 2026: chips are kept for his last-man-standing league too) and Wildcard 1 in GW19 (his choice of 20 Oct 2026).",
@@ -68,26 +68,25 @@ const WEEKLY = {
   },
 
   draft: {
-    // buildDraftSheet (src/mc_analysis.js) before the waiver run, the same call data/pre.json makes. This list was decided by hand on
-    // 24 Dec 2026, 21:10 SAST (pipeline/intel.js claims, E-263): Lines 1, 2 and 4 are the app's own first choices on the start chances of 24 Dec; Mainoo backs up Anthony, and Janelt and the two forwards are cover. Anthony, Ahoka and Madueke each expect more GW17 points than Hinshelwood, Anderson and the banned Ampadu; Saka is not expected to start at Crystal Palace, so Madueke should. Mbeumo is kept, giving up about 0.02 points to the app's own list: he is a doubt with no word from his manager before the deadline. McBurnie is out until mid-January. Gonzalo and Welbeck would start on the bench, so their gain reads +0.0: cover for a late withdrawal.
-    // GW17 expected 44.49 with these claims (43.45 as is, 44.81 if every first choice lands); the builder's own list of 5 expects 44.51.
+    // buildDraftSheet (src/mc_analysis.js), the same call data/pre.json makes. This gameweek's waivers have settled (E-203): claims
+    // holds only free agents to sign before the deadline, each with the drop that costs least, in this order; next_run holds the
+    // locked players worth a claim at the next waiver run, each drop taken from the roster those signings leave.
     pool: "api",
-    pool_note: "League 46148: the ins are free agents in the league's own feed, and the waiver model reproduces the league's claim log (qa/waiver_log.cjs). 7 claims, 3 of them backups.",
+    pool_note: "League 46148: the ins are players in the league's own feed, and the waiver model reproduces the league's claim log (qa/waiver_log.cjs). Waivers for GW17 have settled, so a free agent is signed instantly until the deadline and a player dropped in that run is locked until the next. 0 players to sign now; 1 claim for the next waiver run, Mon 28 Dec 20:00 SAST, where you claim between 3rd and 5th of 8 (the order is the table after GW17, bottom first, and GW17 is still to be played).",
     claims: [
-      { out: 532529, in: 444180, why: "Anthony for Hinshelwood (MID), first choice: +0.5 Draft expected points in GW17, +1.8 to GW20, stress test: goes to a rival" },
-      { out: 215379, in: 696104, why: "Ahoka for Anderson (MID), first choice: +0.4 Draft expected points in GW17, +0.2 to GW20, stress test: goes to a rival" },
-      { out: 532529, in: 516895, why: "Mainoo for Hinshelwood (MID), backup for Anthony: +0.1 Draft expected points in GW17, +0.9 to GW20, stress test: lands" },
-      { out: 199598, in: 248857, why: "Madueke for Ampadu (MID), first choice: +0.4 Draft expected points in GW17, -0.6 to GW20 (costs later: kept for GW17 points first), stress test: lands" },
-      { out: 199598, in: 204580, why: "Janelt for Ampadu (MID), backup for Madueke: +0.1 Draft expected points in GW17, +0.2 to GW20, stress test: not reached" },
-      { out: 169432, in: 551466, why: "Gonzalo for McBurnie (FWD), first choice: +0.0 Draft expected points in GW17, +0.0 to GW20, stress test: lands" },
-      { out: 169432, in: 50175, why: "Welbeck for McBurnie (FWD), backup for Gonzalo: +0.0 Draft expected points in GW17, +0.0 to GW20, stress test: not reached" }
     ],
-    // The best eleven of the roster the stress test leaves (src/mc_engine.js bestXI for GW17): 5-4-1, Tzolakis, Silva, Branthwaite, Hill, Mukiele, Elvedi, Gomez, Madueke, Mainoo, Anderson, N.Jackson.
+    next_run: {
+      gw: 18, waivers: "2026-12-28T18:00:00Z", place_min: 3, place_max: 5, order_after: 17, place_known: true, of: 8,
+      claims: [
+        { out: 248857, in: 215379, why: "Anderson for Madueke (MID), +0.2 Draft expected points in GW18, +1.1 from GW18 to GW20, locked until the next waiver run, Mon 28 Dec 20:00 SAST, so lodge it as a claim before then" }
+      ]
+    },
+    // The best eleven of the roster the sign-now lines leave (src/mc_engine.js bestXI for GW17): 5-4-1, Tzolakis, Silva, Branthwaite, Hill, Mukiele, Elvedi, Gomez, Anthony, Ahoka, Madueke, N.Jackson.
     xi: {
       formation: "5-4-1",
       gk: 473284,
       def: [483067, 480455, 463981, 200834, 173774],
-      mid: [514254, 248857, 516895, 215379],
+      mid: [514254, 444180, 696104, 248857],
       fwd: [517052]
     },
     second_view: {"gw":17,"usable":true,"why":"","taken":[]},

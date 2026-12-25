@@ -1,10 +1,4 @@
-weekly.cjs · v110 GW17 · plan e129af850bf8b44e · hold (wildcard GW19) · 0 transfer(s), 0 hit(s), FT 1→2, bank 0.9 · captain Haaland, vice Ødegaard · second view 0 Classic, 0 Draft tie-break(s) · chips WC GW19 · locks Rogers, Tavernier, Verbruggen, De Cuyper, Haaland · cost £97.9m of £98.8m · fallback  (captain Haaland, from the optimiser) · Draft 7 claims (week-first), GW17 expected 44.49 (as is 43.45, every first choice 44.81), mean 175.5 p10 175.2 p90 175.8, stress 175.0, all first 175.8, now 174.3
-  1. Anthony for Hinshelwood (MID), first choice: +0.5 Draft expected points in GW17, +1.8 to GW20, stress test: goes to a rival
-  2. Ahoka for Anderson (MID), first choice: +0.4 Draft expected points in GW17, +0.2 to GW20, stress test: goes to a rival
-  3. Mainoo for Hinshelwood (MID), backup for Anthony: +0.1 Draft expected points in GW17, +0.9 to GW20, stress test: lands
-  4. Madueke for Ampadu (MID), first choice: +0.4 Draft expected points in GW17, -0.6 to GW20 (costs later: kept for GW17 points first), stress test: lands
-  5. Janelt for Ampadu (MID), backup for Madueke: +0.1 Draft expected points in GW17, +0.2 to GW20, stress test: not reached
-  6. Gonzalo for McBurnie (FWD), first choice: +0.0 Draft expected points in GW17, +0.0 to GW20, stress test: lands
-  7. Welbeck for McBurnie (FWD), backup for Gonzalo: +0.0 Draft expected points in GW17, +0.0 to GW20, stress test: not reached
-note: src/engine.js draftEV (five gameweeks) scores 1 of the claims as no gain: Ahoka for Anderson -7.45
-wrote data/weekly.js (9848 chars)
+weekly.cjs · v110 GW17 · plan c7cddd7363b79500 · hold (wildcard GW19) · 0 transfer(s), 0 hit(s), FT 1→2, bank 0.9 · captain Haaland, vice Ødegaard · second view 0 Classic, 0 Draft tie-break(s) · chips WC GW19 · locks Rogers, Tavernier, Verbruggen, De Cuyper, Haaland · cost £97.8m of £98.7m · fallback  (captain Haaland, from the optimiser) · Draft 0 claims (firsts), mean 176.7 p10 176.6 p90 177.1, stress 175.7, all first 177.9, now 175.7
+next waiver run GW18 Mon 28 Dec 20:00 SAST, place between 3rd and 5th of 8 (the order is the table after GW17, bottom first, and GW17 is still to be played), 1 claim(s), roster 175.7 → 175.7 to GW20
+  next 1. Anderson for Madueke (MID), +0.2 Draft expected points in GW18, +1.1 from GW18 to GW20, locked until the next waiver run, Mon 28 Dec 20:00 SAST, so lodge it as a claim before then
+wrote data/weekly.js (8833 chars)
