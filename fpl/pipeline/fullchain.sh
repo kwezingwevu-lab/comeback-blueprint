@@ -3,11 +3,18 @@
 # Logs to <dir>/pipeline/logs; prints one line per stage with its exit code and UTC time; ends CHAINDONE.
 # Since 30 Nov (E-220) it also runs FH_BASE=now free_hit.py so plan.cjs can fold timing.nowFh (Wildcard 1 now, like for like).
 # Since 5 Dec (E-236) it reads Solio Analytics' feed after STATE (SOLIO): the second view and its tie-breaks.
+# Since 25 Dec (E-278) its first stage, LIMITS, measures the desk notes and source lines of pipeline/intel.js against the limits
+# of the page that prints them, before anything is pulled or solved; a text the page would drop or cut stops the chain there.
 # About 12 minutes plus 3.5 for season.py with five paths, on 4 cores.
 D="$1"; PREV="$2"; set -o pipefail
 cd "$D" || exit 9
 mkdir -p pipeline/logs
+# E-280: Python orders a set of club codes by a hash that changes from one run to the next, the solver writes its club limits in that
+# order, and two runs on the same inputs kept different plans inside the same proof. With the seed fixed the same inputs give the same solves,
+# as long as no solve stops at its time limit. A stage run by hand needs PYTHONHASHSEED=0 in front of it.
+export PYTHONHASHSEED=0
 st() { echo "$1 $2 $(date -u +%T)"; [ -n "$3" ] && [ "$2" != "0" ] && tail -2 "$3" | sed "s/^/  $1: /"; return 0; }   # E-234: a stage given its log says why it failed
+node pipeline/intel_limits.cjs . > pipeline/logs/limits.log 2>&1; rc=$?; st LIMITS $rc; [ $rc -ne 0 ] && { cat pipeline/logs/limits.log; exit $rc; }
 bash pipeline/pull.sh > pipeline/logs/pull.log 2>&1; rc=$?; st PULL $rc; [ $rc -ne 0 ] && { tail -3 pipeline/logs/pull.log; exit $rc; }
 node data/fetch_live.cjs --draft-league 46148 > pipeline/logs/fetch.log 2>&1; st FETCH $?
 node pipeline/bake.js --prev "$PREV" > pipeline/logs/bake.log 2>&1; rc=$?; st BAKE $rc; [ $rc -ne 0 ] && { tail -5 pipeline/logs/bake.log; exit $rc; }

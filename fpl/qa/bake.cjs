@@ -25,7 +25,8 @@
  *       the player in, the player out, the gameweek and the price paid; the points each has scored
  *       since are derived from the per-gameweek lines the same way the reference interface does it,
  *       and the buyer's figure is cross-checked against the published squads, a second source.
- *   A7  pipeline/intel.js: asOf is an ISO instant; every note and every source carries a date; every
+ *   A7  pipeline/intel.js: asOf is an ISO instant; every note and every source carries a date and fits the
+ *       limits of the page that prints it, read from the page's code, and the chain stops at its first stage on one that does not (E-278); every
  *       odds row is [HOME, AWAY, h, d, a] with prices above 1, both clubs real and the pairing a real
  *       fixture of that gameweek; every start override has p in (0, 1] and a dated why; and the Draft
  *       horizon is READ from d_details.json's league.drafts (§7.12), proved by baking a feeds tree
@@ -504,11 +505,58 @@ if (INTEL) {
     (INTEL.notes || []).length > 0 && (INTEL.sources || []).length > 0 && undatedNotes.length === 0 && undatedSources.length === 0,
     "undated notes: " + undatedNotes.map((n) => JSON.stringify(n.slice(0, 70))).join(" · ") + " undated sources: " + undatedSources.map((s) => JSON.stringify(s.slice(0, 70))).join(" · "));
   /* E-263 (22 Dec 2026): the Lab tab prints a source to 400 characters and the Command tab drops a note of 2,000 or more; a longer one is caught here,
-     before the solve, and not by the page's own check after it. */
-  const tooLong = (I) => (I.sources || []).filter((x) => x.length > 400).length + (I.notes || []).filter((x) => x.length >= 2000).length;
-  ok("A7 every source is short enough for the page to print whole (400 characters) and every note too (under 2,000)", tooLong(INTEL) === 0,
-    "longest source " + Math.max(...(INTEL.sources || [""]).map((x) => x.length)) + ", longest note " + Math.max(...(INTEL.notes || [""]).map((x) => x.length)));
-  ok("A7 mutation: a source of 401 characters and a note of 2,000 are each caught", tooLong({ sources: ["x".repeat(401)], notes: [] }) === 1 && tooLong({ sources: [], notes: ["x".repeat(2000)] }) === 1 && tooLong({ sources: ["x".repeat(400)], notes: ["x".repeat(1999)] }) === 0, "");
+     before the solve, and not by the page's own check after it.
+     E-278 (25 Dec 2026): the limits are no longer typed here. pipeline/intel_limits.cjs reads them from the page's own code (src/ui.jsx) and measures
+     the texts; the chain runs it as its first stage (LIMITS, before the pull) and this suite measures with the same two functions, so the page,
+     the chain and the gate cannot drift apart. The Lab's count of source lines (the first 60) is held here too, so the list is trimmed or the page's
+     limit raised with its test before a line falls off the end. */
+  const LIM = require(path.join(ROOT, "pipeline", "intel_limits.cjs"));
+  let lim = null, limWhy = "";
+  try { lim = LIM.readLimits(fs.readFileSync(path.join(ROOT, "src", "ui.jsx"), "utf8")); } catch (e) { limWhy = String((e && e.message) || e); }
+  ok("A7 the page's text limits are read from src/ui.jsx: a desk note under " + (lim ? lim.noteBelow.toLocaleString("en-US") : "?") + " characters, a source line at most " + (lim ? lim.srcMax : "?") + ", at most " + (lim ? lim.srcRows : "?") + " source lines",
+    lim !== null && [lim.noteBelow, lim.srcMax, lim.srcRows, lim.noteRows].every((n) => Number.isInteger(n) && n > 0), limWhy);
+  const notRead = (ui) => { try { LIM.readLimits(ui); return false; } catch (e) { return e.limitNotRead === true; } };
+  ok("A7 mutation: a page with no length guard, an empty page and a page that is not text are each refused, never read as no limit", notRead("const x = 1;") && notRead("") && notRead(null), "");
+  const UI = fs.readFileSync(path.join(ROOT, "src", "ui.jsx"), "utf8"), GUARD = 's.length < ' + (lim ? lim.noteBelow : 0) + ' ? s : ""', atCmd = UI.indexOf("function commandView(");
+  const uiWith = (f) => UI.slice(0, atCmd) + UI.slice(atCmd).replace(GUARD, f), decoy = 'function early() { const txt = function (s) { return typeof s === "string" && s.length > 0 && s.length < 9000 ? s : ""; }; }\n';
+  ok("A7 mutation: a changed limit in commandView is read as changed, a same-shaped guard in an earlier function is not taken for it, and a commandView whose own guard is gone is refused",
+    lim !== null && LIM.readLimits(uiWith('s.length < 1500 ? s : ""')).noteBelow === 1500 && LIM.readLimits(decoy + UI).noteBelow === lim.noteBelow && notRead(decoy + uiWith('s.length <= 1500 ? s : ""')), "");
+  /* If the page could not be read the check above is red; the texts are still measured, against the limits as they stood on 25 Dec 2026. */
+  const L = lim || { noteBelow: 2000, srcMax: 400, srcRows: 60, noteRows: 40 };
+  const tooLong = (I) => LIM.measure(I, L).length;
+  ok("A7 every source is short enough for the page to print whole (" + L.srcMax + " characters) and every note too (under " + L.noteBelow.toLocaleString("en-US") + "), no source carries a UTC time without its date, and the " + (INTEL.sources || []).length + " source lines are within the " + L.srcRows + " the Lab lists",
+    tooLong(INTEL) === 0, LIM.measure(INTEL, L).join(" · ") + " (longest source " + Math.max(...(INTEL.sources || [""]).map((x) => String(x).length)) + ", longest note " + Math.max(...(INTEL.notes || [""]).map((x) => String(x).length)) + ")");
+  const dated = (n) => Array.from({ length: n }, (_, i) => "1 Dec 2026 line " + i);
+  ok("A7 mutation: a source one character over the limit, a note at the limit, one source line too many, a source with an undated UTC time and a note that is not text are each caught; texts at the limits pass",
+    tooLong({ sources: ["x".repeat(L.srcMax + 1)], notes: [] }) === 1 && tooLong({ sources: [], notes: ["x".repeat(L.noteBelow)] }) === 1 &&
+    tooLong({ sources: dated(L.srcRows + 1), notes: [] }) === 1 && tooLong({ sources: ["read at 10:45Z"], notes: [] }) === 1 && tooLong({ sources: [], notes: [7] }) === 1 &&
+    tooLong({ sources: ["x".repeat(L.srcMax)].concat(dated(L.srcRows - 1)), notes: ["x".repeat(L.noteBelow - 1)] }) === 0 && tooLong({ sources: ["read on 25 Dec 10:45Z"], notes: [] }) === 0 &&
+    tooLong({ sources: [], notes: dated(L.noteRows + 1) }) === 1 && tooLong({}) === 2 && tooLong({ sources: [], notes: "one long string" }) === 1, "");
+  /* The chain's first stage, run for real on a copy: the chain script, the module and the page's code as they stand, and a pipeline/intel.js made here.
+     The copy holds no pull script, so a run that passes LIMITS stops at the next stage with "not found" (127) and nothing reaches the network. */
+  const chainRun = (name, intelText, dropStage) => {
+    const d = path.join(TMP, name); fs.mkdirSync(path.join(d, "pipeline"), { recursive: true }); fs.mkdirSync(path.join(d, "src"), { recursive: true });
+    const sh = fs.readFileSync(path.join(ROOT, "pipeline", "fullchain.sh"), "utf8");
+    fs.writeFileSync(path.join(d, "pipeline", "fullchain.sh"), dropStage ? sh.split("\n").filter((l) => !/intel_limits\.cjs/.test(l) || /^#/.test(l)).join("\n") : sh);
+    fs.copyFileSync(path.join(ROOT, "pipeline", "intel_limits.cjs"), path.join(d, "pipeline", "intel_limits.cjs"));
+    fs.copyFileSync(path.join(ROOT, "src", "ui.jsx"), path.join(d, "src", "ui.jsx"));
+    fs.writeFileSync(path.join(d, "pipeline", "intel.js"), intelText);
+    const r = spawnSync("bash", [path.join(d, "pipeline", "fullchain.sh"), d, "none"], { encoding: "utf8", timeout: 60000 });
+    return { status: r.status, out: String(r.stdout || "") + String(r.stderr || "") };
+  };
+  const overNote = 'module.exports = { notes: ["25 Dec 2026 " + "x".repeat(' + L.noteBelow + ')], sources: ["25 Dec 2026 a source"] };\n';
+  const fitNote = 'module.exports = { notes: ["25 Dec 2026 a note"], sources: ["25 Dec 2026 a source"] };\n';
+  const stopped = (r) => r.status === 1 && /^LIMITS 1 /m.test(r.out) && /^OVER: note 0 is /m.test(r.out) && !/^PULL /m.test(r.out);
+  const cOver = chainRun("chain_over", overNote, false), cFit = chainRun("chain_fit", fitNote, false), cDrop = chainRun("chain_drop", overNote, true);
+  ok("A7 the chain stops at LIMITS on a desk note the page would drop: exit 1, the note named, and the pull never starts", stopped(cOver), "exit " + cOver.status + " · " + cOver.out.slice(0, 300).replace(/\n/g, " | "));
+  const cBroken = [["chain_throw", 'throw new Error("typo");\n'], ["chain_none", "module.exports = {};\n"]].map(([n, t]) => chainRun(n, t, false));
+  const cSrc = chainRun("chain_src", 'module.exports = { notes: ["25 Dec 2026 a note"], sources: ["x".repeat(' + (L.srcMax + 1) + ')] };\n', false);
+  ok("A7 the chain stops at LIMITS, before the pull, on an intel.js that does not load, on one that exports no texts (exit 2 each) and on a source line that is too long (exit 1)",
+    cBroken.every((r) => r.status === 2 && /^LIMITS 2 /m.test(r.out) && !/^PULL /m.test(r.out)) && cSrc.status === 1 && /^LIMITS 1 /m.test(cSrc.out) && !/^PULL /m.test(cSrc.out), cBroken.concat([cSrc]).map((r) => r.status).join(","));
+  ok("A7 the chain passes LIMITS on texts that fit and goes on to the pull, its next stage", /^LIMITS 0 /.test(cFit.out) && /^PULL 127 /m.test(cFit.out) && cFit.status === 127 && cFit.out.indexOf("LIMITS 0 ") < cFit.out.indexOf("PULL 127 "),
+    "exit " + cFit.status + " · " + cFit.out.slice(0, 300).replace(/\n/g, " | "));
+  ok("A7 mutation: with the LIMITS stage taken out of the chain the same note reaches the pull, so the check above would be red", !stopped(cDrop) && !/^LIMITS /m.test(cDrop.out) && /^PULL 127 /m.test(cDrop.out),
+    "exit " + cDrop.status + " · " + cDrop.out.slice(0, 300).replace(/\n/g, " | "));
 
   /* The odds are dated 26 Sep and the repo block is baked from the 26 Sep feeds, so the fixtures the
      rows must match are the repo block's; the club list is the season's twenty either way. */

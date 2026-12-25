@@ -575,6 +575,29 @@ else
   bad "chain-solves-each-scenario-to-a-tenth-of-a-percent" "$sc_lines scenario solves in pipeline/fullchain.sh, $sc_tight of them at --gap 0.001 (want 3 and 3)"
 fi
 
+# I14d · the chain fixes Python's hash seed before any solve (E-280).
+# On 25 Dec 2026 pipeline/season.py run twice on one block's own inputs moved the solver's path by 5.1 points, more than
+# the 4.2 it printed as tolerance, and turned which wildcard week it put ahead: solve.py adds its club limits in the order
+# Python gives a set of club codes, that order follows a hash seeded afresh in every process, and each later window starts
+# from the squad the window before it kept. With one seed for the whole chain, the same inputs give the same solves.
+seed_ok() {   # $1: a copy of the chain script. The seed is exported once, before the first line that runs python3.
+  local at first n
+  at="$(grep -n '^export PYTHONHASHSEED=0$' "$1" | head -1 | cut -d: -f1)"
+  first="$(grep -n 'python3 ' "$1" | grep -v '^[0-9]*:[[:space:]]*#' | head -1 | cut -d: -f1)"
+  n="$(grep -v '^[[:space:]]*#' "$1" | grep -c 'PYTHONHASHSEED' || true)"
+  [ -n "$at" ] && [ -n "$first" ] && [ "$at" -lt "$first" ] && [ "$n" = "1" ]
+}
+seed_tmp="$(mktemp -d)"
+grep -v '^export PYTHONHASHSEED=0$' pipeline/fullchain.sh > "$seed_tmp/gone.sh"
+{ grep -v '^export PYTHONHASHSEED=0$' pipeline/fullchain.sh; echo 'export PYTHONHASHSEED=0'; } > "$seed_tmp/late.sh"
+{ cat pipeline/fullchain.sh; echo 'PYTHONHASHSEED=random python3 pipeline/season.py 600'; } > "$seed_tmp/twice.sh"
+if seed_ok pipeline/fullchain.sh && ! seed_ok "$seed_tmp/gone.sh" && ! seed_ok "$seed_tmp/late.sh" && ! seed_ok "$seed_tmp/twice.sh"; then
+  ok "chain-fixes-the-python-hash-seed-before-any-solve" "pipeline/fullchain.sh exports PYTHONHASHSEED=0 once, before its first python3 line; mutations: the line gone, moved to the end, and overridden on a later line are each caught"
+else
+  bad "chain-fixes-the-python-hash-seed-before-any-solve" "pipeline/fullchain.sh must export PYTHONHASHSEED=0 exactly once, before the first line that runs python3 (or one of the three mutations of it was not caught)"
+fi
+rm -rf "$seed_tmp"
+
 # I15 · the draft-league block is in the shipped snapshot and carries exactly the league the manager supplied in
 # state/kwezi.json: none while he has supplied none (every league field empty), his once he has (the league present
 # and his own entry found in it by the entry id he supplied). Never an invented one (E-125: this used to require
