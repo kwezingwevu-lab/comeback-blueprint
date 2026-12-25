@@ -245,24 +245,35 @@ bites("3i the slope charged on the simulated mean (the rejected design)", () => 
 // 3n: the census with the bench in place
 const censusRows = (Cm) => PAIRS.outAll.map((q) => { const x = duelB(Cm, S, q, true); return { q, x, r: x.r }; });
 const beta0h = Math.max(K.betaFloor, K.beta0 + K.betaSlope * 0);
+// E-281: a simulated mean within 3 of its own standard errors of 0 has no readable sign (another seed gives the other), so there the
+// rule asks for a coin flip in both directions; everywhere else the calibrated mean must keep the sign.
+const signWhy = (r, n, half) => { const se = r.sdSim / Math.sqrt(n);
+  if (!(se > 0)) return "no simulation error to read the sign against";
+  if (Math.abs(r.meanSim) > 3 * se) return Math.sign(r.mean) !== Math.sign(r.meanSim) ? "sign " + r.mean.toFixed(3) + " against simulated " + r.meanSim.toFixed(3) + " (error " + se.toFixed(3) + ")" : "";
+  return r.p > 1 - half && r.p < half ? "" : "p " + r.p.toFixed(3) + " is a call, on a simulated mean of " + r.meanSim.toFixed(3) + " that is not told apart from 0 (error " + se.toFixed(3) + ")"; };
+const readable = (r, n) => Math.abs(r.meanSim) > 3 * r.sdSim / Math.sqrt(n);
+{ const h = C.SCALE[0], t = (meanSim, mean, p) => signWhy({ meanSim, mean, p, sdSim: 2.9 }, 4000, h) === "";
+  ok("3n the sign rule on made-up pairs: a readable mean that changes sign is refused, one that keeps it passes, an unreadable one passes as a coin flip and is refused as a call for either side",
+    !t(0.5, -0.1, 0.49) && !t(-0.5, 0.1, 0.51) && t(0.5, 0.1, 0.51) && t(-0.049, 0.024, 0.504) && !t(-0.049, 0.024, 0.65) && !t(-0.049, 0.024, 0.35), ""); }
 const census3n = (Cm) => { const rows = censusRows(Cm), bad = [];
   rows.forEach(({ q, x, r }) => {
     const edge = x.c + x.be, why = [];
     if (r.ok !== true) why.push("not computed");
     else {
-      if (Math.sign(r.mean) !== Math.sign(r.meanSim)) why.push("sign " + r.mean.toFixed(3) + " against simulated " + r.meanSim.toFixed(3));
+      const sw = signWhy(r, N, Cm.SCALE[0]); if (sw) why.push(sw);
       if (Math.sign(edge) === Math.sign(r.meanSim) && Math.abs(r.mean) > Math.abs(r.meanSim)) why.push("further from zero (" + r.mean.toFixed(3) + " against " + r.meanSim.toFixed(3) + ")");
       if (!(Math.abs((r.mean - r.meanSim) - (beta0h - 1) * edge) < 1e-9)) why.push("shift " + (r.mean - r.meanSim).toFixed(4) + " not (beta - 1) x " + edge.toFixed(4));
       if (!(r.p > 1 - Cm.SCALE[0])) why.push("p " + r.p.toFixed(3) + ", beyond a coin flip for " + q.lo.n);
     }
     if (why.length) bad.push(sayPair(q) + ": " + why.join(", "));
   });
-  return { rows, bad, ok: rows.length > 0 && bad.length === 0 }; };
+  const read = rows.filter((y) => y.r.ok === true && readable(y.r, N)).length;
+  return { rows, bad, read, ok: rows.length > 0 && bad.length === 0 && read * 2 > rows.length }; };
 if (PAIRS.outAll.length) {
   const z = census3n(C), fav = z.rows.filter((y) => y.r.ok && y.r.pRaw > 0.5 && y.r.meanSim > 0), turned = fav.filter((y) => y.r.p < 0.5);
   const away = z.rows.filter((y) => y.r.ok && Math.abs(y.r.mean) > Math.abs(y.r.meanSim));
   const lowest = z.rows.filter((y) => y.r.ok).sort((a, b) => a.r.p - b.r.p)[0];
-  ok("3n the census with the bench in place (" + z.rows.length + " pairs): the calibrated mean has the simulated mean's sign, no further from zero wherever the edge charged has that sign, the shift exactly (beta - 1) x the edge, and no pair beyond a coin flip for the worse-rated player", z.ok,
+  ok("3n the census with the bench in place (" + z.rows.length + " pairs, " + z.read + " of them with a simulated mean the draws tell apart from 0): there the calibrated mean has its sign, elsewhere the call is a coin flip; no further from zero wherever the edge charged has that sign, the shift exactly (beta - 1) x the edge, and no pair beyond a coin flip for the worse-rated player", z.ok,
     (z.bad.slice(0, 4).join("; ") || "where the draws favour the better-rated player (" + fav.length + "), the calibrated call points to the other on " + turned.length +
       "; lowest p " + (lowest ? lowest.r.p.toFixed(3) + " (" + sayPair(lowest.q) + ")" : "?") + "; " + away.length + " pair" + (away.length === 1 ? "" : "s") + " moved away from zero, each where the edge charged has the other sign from a simulated mean near 0" +
       (away.length ? " (" + away.map((y) => y.q.hi.n + " " + y.r.meanSim.toFixed(3) + " to " + y.r.mean.toFixed(3) + ", edge " + (y.x.c + y.x.be).toFixed(3)).join("; ") + ")" : "")));
