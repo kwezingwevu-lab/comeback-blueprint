@@ -10,7 +10,7 @@ await ctx.route(u=>!(u.protocol==='file:'||u.protocol==='data:'||u.protocol==='b
 await ctx.addInitScript(iso=>{const R=Date;const fixed=new R(iso+'T09:00:00+02:00').getTime();class M extends R{constructor(...a){if(a.length===0)super(fixed);else super(...a);}static now(){return fixed;}}window.Date=M;window.OPENALL=v=>document.querySelectorAll('#view-'+v+' .fold').forEach(f=>f.classList.add('open'));
   const store={};window.__cs=store;window.storage={async get(k){if(!(k in store))throw new Error('nf');return{key:k,value:store[k]};},async set(k,v){store[k]=String(v);return{key:k,value:v};},async delete(k){delete store[k];return{key:k}},async list(){return{keys:Object.keys(store)}}};},iso);
 const p=await ctx.newPage();const errs=[];p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>{if(m.type()==='error')errs.push(m.text());});
-const file=fs.existsSync(path.resolve(__dirname,'ComebackBlueprint.html'))?path.resolve(__dirname,'ComebackBlueprint.html'):path.resolve(__dirname,'../dist/ComebackBlueprint.html');
+const file=path.resolve(__dirname,'../dist/ComebackBlueprint.html');
 await p.goto('file://'+file,{waitUntil:'load'});await wait(1200);
 T('webkit boot: DB + switchView defined',await p.evaluate(()=>typeof DB==='object'&&typeof switchView==='function'));
 T('webkit boot: Legs A CTA (Sat 5 Dec)',/Start today.*Legs A/.test(await p.evaluate(()=>document.querySelector('.cta')?.textContent||'')));
@@ -50,7 +50,14 @@ T('webkit readout: a tap on the roadmap chart prints date, weight and phase',/^\
  const [fc]=await Promise.all([p.waitForEvent('filechooser',{timeout:5000}),p.click('[data-ph="front"]')]);await fc.setFiles(img);for(let i=0;i<80;i++){await wait(100);if(await p.evaluate(()=>/^Saved · /.test(document.getElementById('toast').innerText)))break;}await wait(300);
  const ph=await p.evaluate(async()=>{const a=await phAll();const im=document.querySelector('#phBody .ph-cmp img');const u=a[0]?new Uint8Array(a[0].buf.slice(0,12)):[];const s=String.fromCharCode.apply(null,u);
    return {n:a.length,type:a[0]&&a[0].blob.type,rec:a[0]&&a[0].type,magic:/^RIFF....WEBP/.test(s)?'image/webp':(u[0]===0xFF&&u[1]===0xD8)?'image/jpeg':'?',ok:!!(im&&im.complete&&im.naturalWidth>0)};});
- T('webkit photos: picked photo stored in IndexedDB (bytes, typed by what the encoder wrote) and shown',ph.n===1&&/^image\/(webp|jpeg)$/.test(ph.type)&&ph.rec===ph.type&&ph.magic===ph.type&&ph.ok,JSON.stringify(ph));}
+ T('webkit photos: picked photo stored in IndexedDB (bytes, typed by what the encoder wrote) and shown',ph.n===1&&/^image\/(webp|jpeg)$/.test(ph.type)&&ph.rec===ph.type&&ph.magic===ph.type&&ph.ok,JSON.stringify(ph));
+ const focus=await p.evaluate(async()=>{
+   const previous=document.querySelector('#phBody [data-phdel]');
+   previous.focus();rerenderAll();
+   for(let i=0;previous.isConnected&&i<100;i++)await new Promise(r=>setTimeout(r,50));
+   return !previous.isConnected&&document.activeElement.dataset.phdel===previous.dataset.phdel;
+ });
+ T('webkit K92 the same photo Delete button has keyboard focus after sync',focus);}
 await p.evaluate(()=>switchView('home'));await wait(300);
 fs.mkdirSync(path.resolve(__dirname,'shots'),{recursive:true});await p.screenshot({path:path.resolve(__dirname,'shots/webkit-home-390.png'),fullPage:false});
 await p.evaluate(()=>switchView('lift'));await wait(300);await p.screenshot({path:path.resolve(__dirname,'shots/webkit-lift-390.png'),fullPage:false});
@@ -451,6 +458,13 @@ T('webkit tech: no manifest or service worker on file:// (install layer is http-
   await c.close();const best=r&&r.s?Math.max(r.s.low||0,r.s.medium||0,r.s.high||0):0;
   T('webkit P7 smoothing: the quality phCanvas sets ("'+(r&&r.own)+'") scores within 0.05 dB of the best of low, medium and high on the 12 MP test photo',
     !!r&&!r.err&&typeof r.app==='number'&&best>0&&r.app>=best-0.05&&r.s[r.own]>=best-0.05,JSON.stringify(r).slice(0,300));}}
+// ResizeObserver schedules each chart's redraw on its next animation frame.
+// Wait for the initial drawing before counting redraws, and for the new drawing
+// after rotation. A resized viewport alone can still show phone-width SVGs.
+const chartWidthsReady=(pg,width,...ids)=>pg.waitForFunction(({width,ids})=>innerWidth===width&&ids.every(id=>{
+  const host=document.getElementById(id),svg=host?.querySelector('svg.chart-svg');
+  return svg&&host.clientWidth>0&&svg.viewBox.baseVal.width===Math.min(560,host.clientWidth);
+}),{width,ids},{timeout:5000});
 // P6 (PX5 + LAY-4) on Safari's engine: charts draw at their own width; a rotation redraws each visible chart once and keeps the reading;
 // a height-only change (the iOS toolbar) redraws nothing; labels 10.5-12.6 px at 390 and 844.
 {const c=await b.newContext({viewport:{width:390,height:844},deviceScaleFactor:2,timezoneId:'Africa/Johannesburg'});
@@ -461,12 +475,13 @@ T('webkit tech: no manifest or service worker on file:// (install layer is http-
   await pg.goto('file://'+file,{waitUntil:'load'});await pg.waitForFunction(()=>typeof switchView==='function'&&typeof chartDraw==='function'&&typeof DB==='object',null,{timeout:15000});await wait(800);
   const m=()=>pg.evaluate(()=>{const s=document.querySelector('#wChart svg[data-tip]');if(!s)return null;const bb=s.getBoundingClientRect(),vb=s.viewBox.baseVal.width,fs=[...s.querySelectorAll('text')].filter(t=>t.textContent.trim()).map(t=>parseFloat(getComputedStyle(t).fontSize)*bb.width/vb);
    const rd=document.getElementById(s.dataset.tip+'r');return {vb,w:Math.round(bb.width),mn:Math.min(...fs),mx:Math.max(...fs),r:rd?rd.innerText.trim():'',id:s.dataset.tip};});
-  await pg.evaluate(()=>{switchView('track');window.__cd=[];const o=chartDraw;window.chartDraw=function(el){window.__cd.push(el.id);return o.apply(this,arguments);};});await wait(400);
+  await pg.evaluate(()=>{switchView('track');window.__cd=[];const o=chartDraw;window.chartDraw=function(el){window.__cd.push(el.id);return o.apply(this,arguments);};});
+  await chartWidthsReady(pg,390,'wChart');
   await pg.evaluate(()=>{const s=document.querySelector('#wChart svg[data-tip]');if(s)tipAt(s,1);});const a=await m();
   await pg.evaluate(()=>{window.__p6s=document.querySelector('#wChart svg[data-tip]');window.__cd=[];}); /* polish B (P2) draws the Track pane's chart once after switchView; count from here */
   await pg.setViewportSize({width:390,height:700});await wait(300);await pg.evaluate(()=>window.scrollTo(0,document.body.scrollHeight));await wait(200);await pg.evaluate(()=>window.scrollTo(0,0));await pg.setViewportSize({width:390,height:844});await wait(300);
   const h=await pg.evaluate(()=>{const s=document.querySelector('#wChart svg[data-tip]');return (s&&s===window.__p6s&&s.isConnected)?window.__cd.length:'node replaced';});
-  await pg.setViewportSize({width:844,height:390});await wait(600);const b2=await m();const cd=await pg.evaluate(()=>window.__cd.slice());
+  await pg.setViewportSize({width:844,height:390});await chartWidthsReady(pg,844,'wChart');const b2=await m();const cd=await pg.evaluate(()=>window.__cd.slice());
   r={a,h,b2,cd};}catch(e){r={err:String(e&&e.message||e).slice(0,200)};}
  await c.close();
  T('webkit P6 charts: labels 10.5-12.6 px at 390 and 844, a height-only change and a scroll redraw nothing (same drawing node), a rotation redraws the chart once at 560 and keeps the reading',
@@ -480,8 +495,9 @@ T('webkit tech: no manifest or service worker on file:// (install layer is http-
   await pg.goto('file://'+file,{waitUntil:'load'});await pg.waitForFunction(()=>typeof switchView==='function'&&typeof DB==='object',null,{timeout:15000});await wait(800);
   const m=()=>pg.evaluate(()=>['mChart','lrChart','paceChart'].map(id=>{const s=document.querySelector('#'+id+' svg.chart-svg');if(!s)return {id,none:true};const bb=s.getBoundingClientRect(),vb=s.viewBox.baseVal.width,fs=[...s.querySelectorAll('text')].filter(t=>t.textContent.trim()).map(t=>parseFloat(getComputedStyle(t).fontSize)*bb.width/vb);
    return {id,vb,w:Math.round(bb.width),mn:Math.round(Math.min(...fs)*100)/100,mx:Math.round(Math.max(...fs)*100)/100,host:!!s.closest('.chart-host')};}));
-  await pg.evaluate(()=>{switchView('track');const bt=document.querySelector('.track-tabs button[data-tp="mileage"]');if(bt)bt.click();});await wait(500);const a=await m();
-  await pg.setViewportSize({width:820,height:844});await wait(600);const z=await m();r={a,z};}catch(e){r={err:String(e&&e.message||e).slice(0,200)};}
+  const ready=width=>chartWidthsReady(pg,width,'mChart','lrChart','paceChart');
+  await pg.evaluate(()=>{switchView('track');const bt=document.querySelector('.track-tabs button[data-tp="mileage"]');if(bt)bt.click();});await ready(390);const a=await m();
+  await pg.setViewportSize({width:820,height:844});await ready(820);const z=await m();r={a,z};}catch(e){r={err:String(e&&e.message||e).slice(0,200)};}
  await c.close();
  const ok=(L,max)=>Array.isArray(L)&&L.length===3&&L.every(x=>!x.none&&x.host&&Math.abs(x.vb-x.w)<=1&&x.vb>=280&&x.vb<=max&&x.mn>=10.5&&x.mx<=12.6);
  T('webkit P6 Runs tab: the bar chart and both line charts draw at their rendered width (560 at 820), labels 10.5-12.6 px at 390 and 820',
@@ -604,7 +620,15 @@ try{await require('./fx_webkit')((n,ok,d)=>T('webkit 4D: '+n,ok,d));}catch(e){T(
  const L2=[];for(let i=0;i<14;i++)L2.push(N('2026-12-'+String(5+i).padStart(2,'0'),'Easy',4+i/10,1500+i));
  const k=await go('2026-12-23',{cb2_runs:L2},async()=>{const W=ms=>new Promise(r=>setTimeout(r,ms)),o={},open=()=>[...document.querySelectorAll('.track-pane.on')].map(x=>x.id).join(),add=id=>{stravaMerge([{date:'2026-12-22',type:'Strava run',dist:6,time:2100,sid:id,src:'strava'}]);rerenderAll();};switchView('track');await W(300);document.querySelector('.track-tabs button[data-tp="mileage"]').click();await W(300);const row=()=>[...document.querySelectorAll('#runList .del')].find(x=>/^2026-12-10/.test(x.dataset.delr)),y=()=>Math.round(row().getBoundingClientRect().top);row().scrollIntoView({block:'center'});await W(150);o.y0=y();add('1');await W(250);o.y1=y();o.a=open();
    document.querySelector('.track-tabs button[data-tp="weight"]').click();await W(200);const v=document.getElementById('wVal');v.focus();v.value='83,7';add('2');await W(200);o.b=open();o.v=document.activeElement===v&&v.isConnected&&v.value;return o;});
- T('webkit K92 a sync while Track > Runs is open leaves it open with the row in sight where it stood, and a weight half typed stays in its field with the cursor',!k.err&&k.a==='tp-mileage'&&k.y0>0&&Math.abs(k.y1-k.y0)<=1&&k.b==='tp-weight'&&k.v==='83,7'&&k.pe.length===0,JSON.stringify(k));}
+ T('webkit K92 a sync while Track > Runs is open leaves it open with the row in sight where it stood, and a weight half typed stays in its field with the cursor',!k.err&&k.a==='tp-mileage'&&k.y0>0&&Math.abs(k.y1-k.y0)<=1&&k.b==='tp-weight'&&k.v==='83,7'&&k.pe.length===0,JSON.stringify(k));
+ const current=await go('2026-12-23',{cb2_sessions:[S('legsA','2026-12-12','ga1')]},async()=>{
+   const W=ms=>new Promise(r=>setTimeout(r,ms));switchView('track');await W(200);
+   document.querySelector('.track-tabs button[data-tp="regions"]').click();await W(250);
+   document.querySelectorAll('#rwCard details').forEach(d=>d.open=true);
+   const goal=document.getElementById('rw-vit-goal'),wrap=document.getElementById('gmWrap-track'),before=!!wrap.querySelector('.gm-lw');
+   goal.focus();goal.value='83';DB.sessions.push({id:'first',day:'legsA',loc:'gym',dateISO:'2026-12-23',entries:{ga1:[{r:'8',w:'40'}]}});DB.save();rerenderAll();
+   return {before,held:document.activeElement===goal&&goal.value==='83',current:wrap.isConnected&&!wrap.classList.contains('lw')&&!wrap.querySelector('.gm-lw')&&document.querySelector('#gmTop .chs').textContent==='this week'};});
+ T('webkit K92 the first set clears Last week during a Rewards edit',!current.err&&current.before&&current.held&&current.current&&!current.pe.length,JSON.stringify(current));}
 T('webkit: no page/console errors',errs.length===0,errs.join('|').slice(0,300));
 await b.close();
 const pass=R.filter(x=>x.ok).length;console.log(R.filter(x=>!x.ok).map(x=>'FAIL: '+x.name+' → '+String(x.detail||'').replace(/\s+/g,' ').slice(0,400)).join('\n')||'WEBKIT ALL PASS');NOTES.forEach(n=>console.log('NOTE: '+n));console.log('WEBKIT RESULT:',pass+'/'+R.length);process.exit(pass===R.length?0:1);})().catch(e=>{console.error('WEBKIT CRASH:',e.message);process.exit(2);});
