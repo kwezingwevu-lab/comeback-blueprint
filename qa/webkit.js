@@ -487,8 +487,14 @@ T('webkit tech: no manifest or service worker on file:// (install layer is http-
   await pg.goto('file://'+file,{waitUntil:'load'});await pg.waitForFunction(()=>typeof switchView==='function'&&typeof DB==='object',null,{timeout:15000});await wait(800);
   const m=()=>pg.evaluate(()=>['mChart','lrChart','paceChart'].map(id=>{const s=document.querySelector('#'+id+' svg.chart-svg');if(!s)return {id,none:true};const bb=s.getBoundingClientRect(),vb=s.viewBox.baseVal.width,fs=[...s.querySelectorAll('text')].filter(t=>t.textContent.trim()).map(t=>parseFloat(getComputedStyle(t).fontSize)*bb.width/vb);
    return {id,vb,w:Math.round(bb.width),mn:Math.round(Math.min(...fs)*100)/100,mx:Math.round(Math.max(...fs)*100)/100,host:!!s.closest('.chart-host')};}));
-  await pg.evaluate(()=>{switchView('track');const bt=document.querySelector('.track-tabs button[data-tp="mileage"]');if(bt)bt.click();});await wait(500);const a=await m();
-  await pg.setViewportSize({width:820,height:844});await wait(600);const z=await m();r={a,z};}catch(e){r={err:String(e&&e.message||e).slice(0,200)};}
+  // ResizeObserver schedules each chart's redraw on its next animation frame.
+  // The viewport can already be 820 px while the SVGs still have phone widths.
+  const ready=width=>pg.waitForFunction(w=>innerWidth===w&&['mChart','lrChart','paceChart'].every(id=>{
+    const host=document.getElementById(id),svg=host?.querySelector('svg.chart-svg');
+    return svg&&host.clientWidth>0&&svg.viewBox.baseVal.width===Math.min(560,host.clientWidth);
+  }),width,{timeout:5000});
+  await pg.evaluate(()=>{switchView('track');const bt=document.querySelector('.track-tabs button[data-tp="mileage"]');if(bt)bt.click();});await ready(390);const a=await m();
+  await pg.setViewportSize({width:820,height:844});await ready(820);const z=await m();r={a,z};}catch(e){r={err:String(e&&e.message||e).slice(0,200)};}
  await c.close();
  const ok=(L,max)=>Array.isArray(L)&&L.length===3&&L.every(x=>!x.none&&x.host&&Math.abs(x.vb-x.w)<=1&&x.vb>=280&&x.vb<=max&&x.mn>=10.5&&x.mx<=12.6);
  T('webkit P6 Runs tab: the bar chart and both line charts draw at their rendered width (560 at 820), labels 10.5-12.6 px at 390 and 820',
