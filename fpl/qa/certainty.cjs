@@ -13,7 +13,7 @@
  *      saved eleven, bench in place (the original fixture, at its original strength); the better-rated of two team-mates
  *      player against player with no bench (3b); invariance: with no bench to stand in, the bench's effect is exactly 0
  *      and every census pair is the rated fit byte for byte (3i); and the census with the bench in place: the calibrated
- *      mean keeps the simulated mean's sign, the shift is (beta - 1) x (rated gap + bench effect), and no pair is called
+ *      mean keeps the simulated mean's sign where the draws tell it from 0 (elsewhere a coin flip, E-281), the shift is (beta - 1) x (rated gap + bench effect), and no pair is called
  *      beyond a coin flip for the worse-rated player (3n)
  *   4  one more sure point strictly raises p
  *   5  the same seed gives byte-equal entries; another seed stays within 4 Monte Carlo SEs
@@ -172,7 +172,8 @@ bites("the sides go to the engine in the order given, not sorted by key", () => 
          bench's effect is exactly 0 and the decision is byte for byte the rated fit (the same weeks with no benchEffect):
          where nothing stands in, the shrink is the record's fit as made.
      3n  the census with the bench in place (every pair of a club and position whose better man is rated inside the pool and
-         the other outside it): the calibrated mean has the sign of the simulated mean, it is no further from zero
+         the other outside it): the calibrated mean has the sign of the simulated mean where the draws tell that from 0, and
+         elsewhere the call is a coin flip (E-281); it is no further from zero
          wherever the edge the slope is charged on (rated gap plus bench effect) has the simulated mean's sign, the shift is
          exactly (beta - 1) x that edge, and no pair is called beyond a coin flip for the worse-rated player. */
 const S0 = Object.assign({}, S, { bench: [], benchGk: null });                       // the same eleven with no bench to stand in
@@ -255,6 +256,15 @@ const readable = (r, n) => Math.abs(r.meanSim) > 3 * r.sdSim / Math.sqrt(n);
 { const h = C.SCALE[0], t = (meanSim, mean, p) => signWhy({ meanSim, mean, p, sdSim: 2.9 }, 4000, h) === "";
   ok("3n the sign rule on made-up pairs: a readable mean that changes sign is refused, one that keeps it passes, an unreadable one passes as a coin flip and is refused as a call for either side",
     !t(0.5, -0.1, 0.49) && !t(-0.5, 0.1, 0.51) && t(0.5, 0.1, 0.51) && t(-0.049, 0.024, 0.504) && !t(-0.049, 0.024, 0.65) && !t(-0.049, 0.024, 0.35), ""); }
+// the bench's effect itself, worked out here from four plain means on made-up scores whose answer is not a whole number: the census
+// takes the effect from the code under test, so a wrong one would agree with itself there (E-281, the reviewer's finding)
+const mean3n = (v) => v.reduce((t, x) => t + x, 0) / v.length;
+const prop3n0 = (Cm) => [[7, 5, 3], [11, 4, 9], [5, 13, 2]].every(([a, b, k]) => { const n = 1000, mk = (m, q) => Array.from({ length: n }, (_, i) => 40 + (i * q) % m);
+  const A0 = mk(a, k), B0 = mk(b, k + 1), A = A0.map((v, i) => v + (i % 3 === 0 ? 1 : 0)), B = B0.map((v, i) => v + (i % 7 === 0 ? 4 : 0));
+  const want = (mean3n(A) - mean3n(B)) - (mean3n(A0) - mean3n(B0)); return want !== Math.trunc(want) && Math.abs(Cm.benchEffectOf(A, B, A0, B0) - want) < 1e-9 && Math.abs(Cm.benchEffectOf(B, A, B0, A0) + want) < 1e-9; });
+ok("3n the bench's effect is the difference with the bench less the difference without it, fractions kept, and turns sign with the sides", prop3n0(C));
+bites("3n the bench's effect cut to whole points", () => prop3n0(mutant("src/mc_certainty.js", "const m = s / n; return fin(m) && m !== 0 ? m : 0;", "const m = Math.trunc(s / n); return fin(m) && m !== 0 ? m : 0;")));
+bites("3n the bench's effect read from the first option alone", () => prop3n0(mutant("src/mc_certainty.js", "s += (SA[i] - SB[i]) - (SA0[i] - SB0[i]);", "s += SA[i] - SA0[i];")));
 const census3n = (Cm) => { const rows = censusRows(Cm), bad = [];
   rows.forEach(({ q, x, r }) => {
     const edge = x.c + x.be, why = [];
