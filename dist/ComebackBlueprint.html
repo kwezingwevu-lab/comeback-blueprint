@@ -5482,9 +5482,12 @@ function p22Score(){const h=liftHistory(),lifts=P22_LIFTS.map(([id,n])=>{const b
   return {lifts,thigh:tape("thigh"),waist:tape("waist")};}
 function p22ScoreHTML(){const t=todayISO();if(t<DAY1_ISO||t>dateAdd(p22End(),28))return ""; /* shown to Sat 23 Jan 2027: four weeks past the block's last day */const sc=p22Score(),f=v=>v.toFixed(1);
   const row=(n,o,u)=>`<div style="display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)"><span>${n}</span><span style="font-family:var(--f-mono);text-align:right">${o.count===0?"not logged yet":o.count===1?f(o.first)+" "+u+" · one so far":f(o.first)+" → "+f(o.last)+" "+u+" ("+(o.d>=0?"+":"")+f(o.d)+")"}</span></div>`;
+  const rows=`<div style="margin-top:8px;font-size:13px">${sc.lifts.map(o=>row(o.n+" e1RM",o,"kg")).join("")}${row("Thigh",sc.thigh,"cm")}${row("Waist",sc.waist,"cm")}</div>`;
+  /* 26 Dec 2026, rest of K57: the six rows stay open while the block is live. From the day after p22End() they sit in a closed fold. The status sentence stays outside it. No stored key. */
+  const detail=p22Live()?rows:foldHTML("p22ScoreFold","The four lifts and two tapes","",rows,false);
   return `<div class="card" id="p22Score"><div role="heading" aria-level="3" class="card-t" style="color:var(--go)"><span class="ic">${ICON.check}</span>Legs &amp; back block — Day 22 scoreboard</div>
   <div class="card-st">${p22Live()?"Day "+p22Day()+" of 22.":"The block ended "+DOW[new Date(p22End()+"T12:00:00").getDay()]+" "+fmtDM(p22End())+"."} Day 1 against your latest logs: best-set estimated one-rep max on the four main lifts, and two tapes. Measured, not promised.</div>
-  <div style="margin-top:8px;font-size:13px">${sc.lifts.map(o=>row(o.n+" e1RM",o,"kg")).join("")}${row("Thigh",sc.thigh,"cm")}${row("Waist",sc.waist,"cm")}</div></div>`;}
+  ${detail}</div>`;}
 function renderTrack(){
   const el=document.getElementById("view-track");
   el.innerHTML=`<h2 class="view-title">${esc(tabLab("track"))}</h2>

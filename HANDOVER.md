@@ -4,6 +4,9 @@ The format is the one Kwezi adopted on 21 Dec 2026 ("Adopt it", LEDGER 45): nine
 
 ## 1. Owner
 
+- Owner of this change: the Grok session Kwezi started on Sat 26 Dec 2026 with "Continue all builds" (16:21 SAST). It works on `grok/k57-scoreboard-fold`, off `main`. It builds only this fold. It does not publish the page and it does not merge. A later version still needs his yes before it goes to the page (heading 6).
+- The Claude Code session below remains the session that has published this app. It is not removed. Two sessions must not publish.
+
 - Owner: the Claude Code session that Kwezi started on Tue 22 Dec 2026 to take this app over from Claude Duet (LEDGER 46: "Move the three"). It named itself here at 09:21. It works on the branch `claude/ecstatic-franklin-detuxa`, because its set-up lets it push to that branch only; the branch starts at the Duet branch's head (`609143c`) and its pull request 11 went into that branch, and pull request 3 took both into `main` on 22 Dec (heading 2). Work goes on from `main` now. It is the only session that builds this app and the only one that publishes the app's page.
 - Before it, until it named itself here: the Claude Duet task "Continue the app optimization to a 100/100 score" (owner since Mon 21 Dec 2026, 22:01, on his words "Continue improvements and enhancements"; at 23:44 he added "Continue all 3 builds and improvements in conjunction with the other agents"). It saved v19.2 and stopped on 22 Dec at about 04:10, and it starts nothing new. The one thing that was still its to do is done: on Tue 22 Dec 2026 at 08:43 he answered its publish question with "Update the page" (LEDGER 47). This heading on GitHub still named no Claude Code session, so the task read GitHub's four runs on v19.2 (all passed, heading 3), updated the app's page to v19.2 at 08:48 (heading 2) and recorded it in the commit that last changed this file. It has nothing left to do here and pushes nothing after that commit.
 - Before that: the Claude Code session "App optimization to 100/100 score" (11 Dec, after "Move all now"), which shipped v19. The record shows no push from it after 11 Dec.
@@ -54,6 +57,7 @@ v19.1, build `6b5c2bb70902` (this branch's `dist/`), on 21 and 22 Dec 2026 in th
 
 ## 4. Not proven
 
+- **The full suite on the scoreboard fold.** A browser read of the four dates in HZ3, plus Sat 23 Dec, passed here on build `0540cb36001d`. `bash qa/run.sh` has not been run on this tree. WebKit and the 390 px sweep have not either.
 - **v19.3 opened on the page.** The file, declaration and privacy were checked after the update; nobody has opened it in the claude.ai viewer yet. The nearest checks are the viewer-like frame in `qa/ai.js` and `qa/ai_webkit.js`, which passed. His stored log was not read: it is his health data.
 - **GitHub's runs on the head commit** (records only; the app, test and built files are those of `358c0c7`).
 - **A real iPhone.** Playwright's WebKit is the engine, not iOS Safari.
@@ -63,7 +67,8 @@ v19.1, build `6b5c2bb70902` (this branch's `dist/`), on 21 and 22 Dec 2026 in th
 
 ## 5. In flight
 
-- Nothing. v19.3 is pushed and on the page. GitHub's runs on the head commit (records only): heading 4.
+- The scoreboard fold (26 Dec 2026), on `grok/k57-scoreboard-fold`, not on `main` and not on the page. A browser read of HZ3's dates passed here. The full suite has not been run here.
+- v19.3 is on the page. GitHub's runs on the head commit of `main` (records only): heading 4.
 
 ## 6. Waiting on the owner of the repository
 
@@ -83,7 +88,7 @@ Answered since the last hand-over, and done: the app's page shows v19.3 ("Update
 
 ## 7. Next step
 
-Read GitHub's run on pull request 13 (K93, one run per update); merging it is asked for first. Then the open items that need no decision: K92 (a Strava sync closes the open Track > Runs pane), what is left of K57 after the 22-day block ends on 26 Dec, and K85 if a crash names itself again. Everything else waits for his answers in heading 6.
+K93 is on `main` (pull request 13, merged 22 Dec 2026). The scoreboard half of the leftover K57 is written on `grok/k57-scoreboard-fold` and waits for GitHub's run; it is not merged and not published. Still open, and still needing no decision: fold `#runFuel`, the `#d1Lift` note, the Numbers gain-card title, the GUIDE2 fixture, and K92 (a Strava sync closes the open Track > Runs pane, already a draft on its own branch). K85 only if a crash names itself again. Everything else waits for his answers in heading 6.
 
 ## 8. Needs
 

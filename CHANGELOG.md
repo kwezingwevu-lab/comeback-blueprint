@@ -1,5 +1,13 @@
 # CHANGELOG.md — what has shipped (newest first)
 
+## 26 Dec 2026 - the Day 22 scoreboard folds after the block (the rest of K57 that needs no decision)
+
+No set, dose, pace or food amount changed. Not a new version number: v19.3 stays the page until he says to update it.
+- While the Legs & back block is live (through Sat 26 Dec 2026) the six rows of `#p22Score` stay open, as before.
+- From Sun 27 Dec the rows sit in a closed fold (`#p22ScoreFold`, "The four lifts and two tapes"). The sentence "The block ended Sat 26 Dec." stays outside the fold. A tap opens the rows. Nothing is stored.
+- `#runFuel`, the `#d1Lift` note, the Numbers gain-card title and the GUIDE2 fixture are still not built.
+- Check: HZ3, same check, now also requires the rows open with no fold on Sat 26 Dec and a closed fold that opens on Sun 27 Dec. A browser read of those two days, of Sat 23 Dec (six "not logged yet", no fold) and of the 23 and 24 Jan window passed here. The full suite has not been run here; GitHub's run on the draft is that proof.
+
 ## 22 Dec 2026 - GitHub's checks run once per update (K93)
 
 - `.github/workflows/qa.yml` runs on pull requests and on pushes to `main`; it ran twice for every push to a branch with an open pull request. A newer update cancels the run it replaces. The steps are the same. No app change.
