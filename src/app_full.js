@@ -2304,7 +2304,7 @@ var _demo={id:null,h:null,key:null,sp:null,user:false,slow:false,vis:true,reduce
    stays. The 3D figure adds the common mistakes: a tap shows one, a second tap goes back to the correct form. Nothing is stored. */
 function demo3dOK(key){try{return !window.__CB_3D_OFF&&!!(window.EX3D&&EX3D.can(key));}catch(e){return false;}}
 const DEMO_HINT="Drag to turn the figure. An animated guide: the written cue is the rule.";
-const DEMO_HINT3="Drag to turn the figure. Double-tap a spot to zoom in, and again to zoom out. The written cue is the rule.";
+const DEMO_HINT3="Drag to turn. Double-tap to zoom in or out. The written cue is the rule.";
 const DEMO_GAP="The 3D figure did not load, so the drawn figure stays. Close this card and open it again to try once more.";
 /* the note under the Working line: set, made or taken away */
 function demoNote(box,txt){let n=box.querySelector(".demo-note");if(!txt){if(n)n.remove();return;}if(!n){const w=box.querySelector(".demo-work");if(!w)return;n=document.createElement("div");n.className="demo-note";w.insertAdjacentElement("afterend",n);}n.textContent=txt;n.style.visibility="";}

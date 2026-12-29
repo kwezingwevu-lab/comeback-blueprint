@@ -1230,6 +1230,20 @@ input[style*="--panel-3"],select[style*="--panel-3"],textarea[style*="--panel-3"
   .tab{isolation:isolate}
   .tab.active::after{content:"";position:absolute;z-index:-1;top:4px;left:50%;width:38px;height:24px;margin-left:-19px;border-radius:12px;background:currentColor;opacity:.13}
 }
+/* review of 29 Dec 2026 (independent look-over): field edges at 3:1, one note style, static panels off the button fill, small text up to 12.5 px */
+.cell,.field input,.field select,select.sel,.coach-in textarea,.ai-log textarea,#aiMeal textarea,.rw-f select,.rw-f input,.chk:not(.on){border-color:#5F6C87}
+.demo-work{min-height:42px}
+.verdict.ok,.verdict.warn,.lastt,.supp-tier.t1 .st-label,.supp-tier.t2 .st-label,.supp-tier.t3 .st-label{border:0;border-left:3px solid;border-radius:var(--r-sm)}
+.verdict.ok,.supp-tier.t1 .st-label{border-left-color:rgba(66,215,125,.7)}
+.verdict.warn{border-left-color:rgba(247,96,96,.8)}
+.lastt,.supp-tier.t2 .st-label{border-left-color:rgba(255,197,61,.75)}
+.supp-tier.t3 .st-label{border-left-color:rgba(63,216,200,.7)}
+#raceCal div[style*="border:1px solid rgba"]{border-color:transparent!important}
+#raceCal div[style*="background:var(--panel-3)"],#milestoneCard div[style*="background:var(--panel-3)"]{background:var(--ink-2)!important}
+.supp-ev,.chart-read .hint,.mp-macros,.pt-n small,.dose .dv small{font-size:12.5px}
+.demo-hint{font-size:13px;color:var(--text-2)}
+.tool-h .chev{display:grid;place-items:center}.tool-h .chev svg{display:block}
+.demo-seek::-webkit-slider-thumb{width:28px;height:28px;margin-top:-12px}
 /* ===== /v21 ===== */
 /* ===== /4D layer: motion off (keep these two rules last) ===== */
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
@@ -5462,7 +5476,7 @@ var _demo={id:null,h:null,key:null,sp:null,user:false,slow:false,vis:true,reduce
    stays. The 3D figure adds the common mistakes: a tap shows one, a second tap goes back to the correct form. Nothing is stored. */
 function demo3dOK(key){try{return !window.__CB_3D_OFF&&!!(window.EX3D&&EX3D.can(key));}catch(e){return false;}}
 const DEMO_HINT="Drag to turn the figure. An animated guide: the written cue is the rule.";
-const DEMO_HINT3="Drag to turn the figure. Double-tap a spot to zoom in, and again to zoom out. The written cue is the rule.";
+const DEMO_HINT3="Drag to turn. Double-tap to zoom in or out. The written cue is the rule.";
 const DEMO_GAP="The 3D figure did not load, so the drawn figure stays. Close this card and open it again to try once more.";
 /* the note under the Working line: set, made or taken away */
 function demoNote(box,txt){let n=box.querySelector(".demo-note");if(!txt){if(n)n.remove();return;}if(!n){const w=box.querySelector(".demo-work");if(!w)return;n=document.createElement("div");n.className="demo-note";w.insertAdjacentElement("afterend",n);}n.textContent=txt;n.style.visibility="";}

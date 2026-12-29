@@ -326,3 +326,11 @@ See CLAUDE.md §6 for the numbered list. Additions:
 - 29 Dec 2026: `motionOK()` is false while the page is hidden; anything that stores its answer needs `motionOK(true)`.
 - 29 Dec 2026: fourteen of the reviewer's 21 planted faults passed the first version of V20, most of them about what keeps running or is never let go. For anything with a loop or a GPU context, write those checks first: hidden, off screen, closed, place changed, day changed, taken away.
 - 29 Dec 2026: a GitHub step that downloads can hang for the whole job. Give each try a time limit and repeat it.
+- 29 Dec 2026: a helper call holds this task until every helper has returned; his messages waited 80 and 110 minutes. Say first that replies will be slow, bound each helper's time, and never run the whole suite inside one.
+- 29 Dec 2026: a public GitHub repository can be cloned read-only through the session's git proxy; `add_repo` says so. I had told him the 3D page's source could not be reached from here. Ask `add_repo` before saying a repository is out of reach.
+- 29 Dec 2026: Blender runs here without a screen as the `bpy` module (`python3.11 -m venv`, `pip install bpy`, 5.0.1) and opens Z-Anatomy's `Startup.blend`.
+- 29 Dec 2026: three V20 playback checks failed in a full run while five helpers shared the machine, and all 26 passed on a quiet one. A timing check's failure on a loaded machine is rerun alone before it is believed or fixed.
+- 29 Dec 2026: a restyle is measured at the boundary of every control (3:1), not only at its text (4.5:1): v21 passed every text check and left the set grid's fields at 1.07:1.
+- 29 Dec 2026: a volume change is read against every sentence in the app that argues against more volume (the region card's lower-back rule and the shrug's "why" both did). A ceiling that no shipped number reaches is tested with a trial size that does.
+- 29 Dec 2026: a software renderer takes the plain 3D picture, so a check or shot of the studio uses `reduced:true` or `window.__CB_3D_FULL`. Time inside `paint()` leaves the graphics chip out; read one pixel back to time a whole picture. A check that removes an object to prove its shadow measures the object.
+- 29 Dec 2026: `sec.sh`-style single-section runners crash on sections that use helpers defined in earlier sections (`S`); carry those helpers into the cut.

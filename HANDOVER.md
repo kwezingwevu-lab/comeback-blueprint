@@ -12,6 +12,12 @@ The format is the one Kwezi adopted on 21 Dec 2026 ("Adopt it", LEDGER 45): nine
 
 ## 2. Where the work is
 
+- **As of Tue 29 Dec 2026, about 12:40.** Branch `claude/app-optimization-duet-5qk975`, draft pull request 18 into `main`. It now holds v19.4 (`8c1beb9`), the v20 work that was on `claude/ecstatic-franklin-detuxa` (`f41acfa`), and today's v21 (CHANGELOG, 29 Dec). The head is the commit that last changed this file. `main` is still `0775a32` (v19.3).
+- The app's page shows **v19.4** since 11:06 on 29 Dec: version `1798535208-9716`, one file, 1,760,852 bytes, SHA-256 `ab1c9d01c3adcbcc4822efa9e9d207523d0c6b29a929597960707a58d49a1ef1` (LEDGER 59). Nothing newer is on it.
+- The next page (v20 and v21) is `index.html` plus every file of `dist/demo3d/` as `demo3d/<name>`. Whether the viewer serves those files is still unproven.
+- Pull request 14 (the Claude Code session's branch) is superseded by 18 and untouched.
+- Only on this machine, gone when it is rebuilt, all re-creatable: read-only clones of `Z-Anatomy/Models-of-human-anatomy` (`eac6a02`) and `cihataykas/talktofit-3d-exercises` (`61230a8`) under `/home/claude/`; Blender as `bpy` 5.0.1 in a Python 3.11 venv (`pip install bpy`); a probe that lists the atlas (`qa/v21-bench/anat_probe.py`).
+
 - **As of 29 Dec 2026.** Branch `claude/ecstatic-franklin-detuxa`, on top of `main` (`0775a32`, v19.3): `20c2175` is v19.4 (K92); `8c1beb9` is v19.4 with a test repair only (`src/` and `dist/` as in `20c2175`); every commit after `8c1beb9` is v20 and these records, work in progress.
 - Pull request 14 (draft, base `main`) follows this branch, so since this push it holds v20 as well as v19.4. `main` and the app's page both still hold v19.3; the page's version is still `1797930717-2b30`.
 - v19.4 alone is `8c1beb9`. To merge it without v20, put a branch at `8c1beb9` with its own pull request. Its page file is made by `python3 tools/page.py dist/artifact.html <out>` from that commit: 1,760,852 bytes, SHA-256 `ab1c9d01c3adcbcc4822efa9e9d207523d0c6b29a929597960707a58d49a1ef1` (made again from `8c1beb9` on 29 Dec, the same).
@@ -33,6 +39,13 @@ Earlier record, true when written (22 Dec 2026):
 - The app's page (LEDGER 29) shows v19.3, build `d7ca471458d5`, version `1797930717-2b30`, since Tue 22 Dec 2026 at 11:11, on his "Update the page once everything passes" (LEDGER 48). It is one file, `index.html`, 1,757,472 bytes, SHA-256 `88b081b779811069f484944e921ffe48aa0dee44bc1c6edf19590c0d8a2ed820`, made by `python3 tools/page.py dist/artifact.html <out>` from `358c0c7`. Private to him (`read: owner`), with the same declaration as before (`CLAUDE.md` §2b). Before it: v19.2, build `9345881c070c`, version `1797922139-c94d`.
 
 ## 3. Proven
+
+v21 and the joined line, on 29 Dec 2026 in Claude Duet, headless Chromium only:
+- On the joined build before the review's style fixes (`66d4b14`): sections V20 26 of 26, V20R 5 of 5, THK 17 of 17, EV 21 of 21, V21 10 of 10, V185 18 of 18, on a quiet machine.
+- On the head's style layer: V21 10 of 10, AB 8 of 8.
+- The whole suite ran once, on the joined line without today's four parts (`eb63dc9`), while five helpers shared the machine: 1,177 of 1,180; the three failures were V20 playback checks (c3, f1, f2) that pass alone.
+- Each helper's own proof on its branch: thickness 17 of 17 with 22 planted faults caught and some forty other sections rerun; studio 5 of 5 with nine planted faults; Events 21 of 21; the 3D checks' own planted faults (its report).
+- GitHub run 52461499197 on `8c1beb9` (v19.4): every step passed, WebKit included.
 
 v20, on 29 Dec 2026 in Claude Code, headless Chromium only. Which commit each result belongs to matters, because small changes followed:
 - On the head's app files: section V20 part d 3 of 3; section V19 parts a to i, 9, 12 and 10 passed, none failed.
@@ -81,6 +94,11 @@ v19.1, build `6b5c2bb70902` (this branch's `dist/`), on 21 and 22 Dec 2026 in th
 
 ## 4. Not proven
 
+- **As of 29 Dec 2026, about 12:40: the whole suite, WebKit and the sweeps on this head.** GitHub's run on pull request 18 does all three; read it first.
+- **The studio picture on a real graphics chip.** This machine draws in software and falls back to the plain picture, so the studio path is proven only through its forced flag. Nobody has seen it on his iPhone.
+- **Independent reviews** of the studio picture, the 53 new events, the thickness logic and copy, and the V20h checks (IMPROVEMENTS K98). The look has had its review.
+- **Events:** RaceSpace could not be read (proxy), `tools/calendar-refresh.js` fetched nothing here, and some pages came from a stored copy made between 10 and 29 Dec.
+
 - **v20, the full suite.** One run was started on `e4e0478`'s files and stopped at the hand-over after 781 checks. It prints failures only at the end, so those 781 say nothing either way. Start it again on the head: `bash qa/run.sh`.
 - **v20 on Safari's engine and on a real iPhone.** The "webkit v20" check is written and has never run on WebKit.
 - **The last fixes have no third review.** The fixes for the second review (`sw.js` leaves requests without a version alone, `demo3dOff` holds the page still, the opening counter `_demo.n`, a mistake kept when reduced motion changes) and the blank-picture repair have their own checks, but nobody else has read them, and no faults were planted in them (house rule, gotcha 93). Part b has not been run since those fixes either.
@@ -96,11 +114,21 @@ v19.1, build `6b5c2bb70902` (this branch's `dist/`), on 21 and 22 Dec 2026 in th
 
 ## 5. In flight
 
+- **29 Dec 2026, about 12:40.** GitHub's run on pull request 18 for this head. Nothing else is running. His weekly Claude Duet credit read $427 of $500 at 12:24 and all work stops when it is used (LEDGER 63).
+- Six projects to build in (LEDGER 62, IMPROVEMENTS K99): read, two cloned, Blender working; nothing from them is in the app yet.
+
 - GitHub's run 52459058587 on `8c1beb9` (v19.4 with the repaired check) was running at the hand-over. This push replaces it, so it will read as cancelled; that is not a failure. The new run on pull request 14 tests v20 and v19.4 together.
 - v20 is unfinished: everything under heading 4, then `IMPROVEMENTS.md` K79, whose question (filmed or generated video) v20 may have answered.
 - Nothing is running in the Claude Code session: its suite was stopped, its reminder deleted and its reviewers have finished.
 
 ## 6. Waiting on the owner of the repository
+
+As of 29 Dec 2026, about 12:40:
+- **The page update to v20 and v21**, thickness focus included. He has to see the set table first (`qa/v21-bench/thickness_table.md`, CHANGELOG 29 Dec). Not asked yet in a form he has answered.
+- **Merging pull request 18 into `main`.** Not asked yet.
+- **The thickness design choices** in IMPROVEMENTS K97.
+- **Z-Anatomy's licence** (CC BY-SA 4.0) on anything built from its models: say it to him plainly when that work is shown.
+- His earlier "Yes" to v19.4 is spent: v19.4 is on the page.
 
 Each is a yes or no. The date is the day it was first recorded as his to decide.
 - v20, asked for on Tue 29 Dec 2026 in these words: "https://github.com/cihataykas/talktofit-3d-exercises  Incorporate" (LEDGER 53). He was told that he would be asked before anything goes live. He has not been asked yet, and has not said yes, to merging v20 or to putting it on the app's page.
@@ -119,6 +147,13 @@ Each is a yes or no. The date is the day it was first recorded as his to decide.
 Answered since the last hand-over, and done: the app's page shows v19.3 ("Update the page once everything passes", Tue 22 Dec 2026, LEDGER 48; headings 2 and 3). His yes covered that one version; a later one is asked for again before it goes to the page (LEDGER 45).
 
 ## 7. Next step
+
+As of 29 Dec 2026, about 12:40, in this order:
+1. Read GitHub's run on pull request 18; fix a red one first.
+2. Give him the thickness table and ask one question: whether to update his page once every check has passed.
+3. On his yes: page update as heading 8 says, with `demo3d/`, then check it by size and SHA-256.
+4. K99: real muscle shapes from Z-Anatomy for the body map, through Blender; then more clips from the 3D page's source.
+5. K98, K94 to K96.
 
 1. Read GitHub's new run on pull request 14, or give v19.4 its own pull request at `8c1beb9` (heading 2) and finish it under his yes: every check passed, then merge, then the page.
 2. Finish v20: the full suite on the head, a review of the last fixes, WebKit through GitHub. Then ask him before merging it and before putting it on the page.
