@@ -77,16 +77,17 @@ On GitHub, in real Chromium and WebKit: see "Real-browser results" below.
 `qa/verify.sh` is red on this branch with six `live-…` lines (prices, ownership, deadline, next
 event, entry points, finished gameweek count). The same six are red on the untouched c9036ab: the
 committed block is GW17 and the live game is on GW18. They clear when the GW18 block lands. Because
-`gate.yml` stops at that step, it never reaches its browser suites on this branch; the temporary
-workflow `.github/workflows/fpl-redesign-preview.yml` runs those suites on their own, for this
-branch only, beside the commit it started from, and keeps the screenshots as an artifact. Delete
-that file when the redesign merges or is dropped.
+`gate.yml` stops at that step, it never reaches its browser suites on this branch. A temporary
+workflow, `.github/workflows/fpl-redesign-preview.yml`, ran those suites on their own for this
+branch, beside the commit it started from. It did its job and was removed again, so this branch
+adds no workflow. It is in commit ff62c43 if a later layout change needs the same proof before the
+gate can give it: `git checkout ff62c43 -- .github/workflows/fpl-redesign-preview.yml`.
 
 ## Real-browser results
 
-From the `fpl-redesign-preview` run on commit 3dd19b7 (29 December), which ran the redesign beside
-the untouched c9036ab on GitHub's runners, in Chromium and in WebKit with the iPhone 17, 17 Pro and
-17 Pro Max profiles:
+From the two `fpl-redesign-preview` runs of 29 December, on commits 3dd19b7 and ff62c43 (the same
+app files), which ran the redesign beside the untouched c9036ab on GitHub's runners, in Chromium
+and in WebKit with the iPhone 17, 17 Pro and 17 Pro Max profiles. Both runs gave the same totals:
 
 | Suite | Redesign | c9036ab |
 |---|---|---|
@@ -108,6 +109,12 @@ and maximum 33.6 against 90 (the Command tab, where the header grew a line); his
 against 4.5. The untouched c9036ab reads 3.54 on the same histogram check, so that margin was
 already thin before this work and is not the redesign's doing. It is worth the gameweek owner's
 eye when the GW18 block lands.
+
+What the screenshots show on the iPhone 17 Pro profile: the header is about 50 CSS pixels taller
+(a larger title and two rows of chips) and the instruction and its tiles are set larger, so the
+first screen holds the instruction, both game steps and the chip plan, and the "Bank and free
+transfers" and "Second opinion" rows now start below the fold. That is the trade made for the
+first glance; it is one line of CSS each way if Kwezi wants it tighter.
 
 ## Merging with the GW18 branch
 
