@@ -10,3 +10,5 @@ Written on the Claude Duet machine; the paths inside point at `/home/user/work/w
 - `review_v21.md`: the independent review of the new look, with measured values.
 - `helpers_common_rules.md`: the rules every helper of this round worked under.
 - `anat_probe.py`: lists Z-Anatomy's `Startup.blend` through Blender's `bpy` module (IMPROVEMENTS K99).
+- `homefig.js <folder>`: the seven new home figures at four moments each. `view.js <date> <jobs.json>`: run a line of page code, then a picture of one element. Both run in Claude Code as they are.
+- `review_v21_1.md`: the second reading of v21.1.
