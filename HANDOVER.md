@@ -14,6 +14,7 @@ The format is the one Kwezi adopted on 21 Dec 2026 ("Adopt it", LEDGER 45): nine
 
 ## 2. Where the work is
 
+- **As of Tue 29 Dec 2026, about 16:05 (newest; read first).** Done by the session named in heading 1, on this branch: step 1 (the `Safari quick check` on `94e2a23` passed; the red one on `13e97dc` was a failed browser install on GitHub, not the app), step 2 (K101, items 1 to 7 and 9) and step 4 (K102 a) of heading 7. Run here: section THK 22 of 22, AU 35 of 35, V185 18 of 18, V21 12 of 12, LV 25 of 25, V20 parts a and j, both tool self-tests. Not run here: the whole suite, Safari and the sweep, which GitHub runs on this push. Next: read those two runs, then step 3 (a second reader for v21.1 and for these changes), then steps 5 and 6. The page still shows v21.
 - **As of Tue 29 Dec 2026, about 15:30 (newest; read first; written for a session that starts cold).**
   - Repository `kwezingwevu-lab/comeback-blueprint`, branch `claude/app-optimization-duet-5qk975`, draft pull request 18 into `main` (`main` is `0775a32`, v19.3). Push only to this branch. Merging into `main` waits for his yes, which has not been asked for.
   - **The app's page** (the LEDGER 29 link) shows **v21**, version `1798545841-3b02`, built from `e92837a` (LEDGER 65). Nothing after `e92837a` is on the page.
