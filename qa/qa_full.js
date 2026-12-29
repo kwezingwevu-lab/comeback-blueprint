@@ -4628,6 +4628,33 @@ const GOODSLEEP=[{date:'2027-02-15',h:7.6},{date:'2027-02-16',h:7.4},{date:'2027
   T('MPT5: in cut mode the note trims fats and carbohydrate only, keeps every protein source, and nothing says to drop the mid-morning snack or the pre-gym sandwich',!c.err&&/Trim fats and carbohydrate only/.test(c.msg)&&/keep every protein source/.test(c.msg)&&!/Drop the mid-morning snack|drop the pre-gym sandwich/i.test(c.all),J(c.err?c:{eff:c.eff,m:c.msg.slice(0,260)}));}
 }
 
+// ===== FN. The exercise finder and the meals from food he likes (K108, 29 Dec 2026) =====
+{const q=await ctxPage('2027-01-06');await wait(300);
+ const r=await q.evaluate(async()=>{const W=ms=>new Promise(r=>setTimeout(r,ms)),$=i=>document.getElementById(i),o={},keys=()=>Object.keys(localStorage).sort().map(k=>k+localStorage[k].length).join();
+  switchView('home');await W(300);o.k0=keys();o.b0=($('fnOpen-home')||{}).textContent;gmSelect('quads','home','quads');o.b1=$('fnOpen-home').textContent;gmSelect(null,'home','abs');o.abs=$('fnOpen-home').textContent;gmSelect('quads','home','quads');
+  $('fnOpen-home').click();for(let i=0;i<60&&!document.querySelector('.fn-row');i++)await W(50);
+  const names=()=>[...document.querySelectorAll('.fn-row span')].map(e=>e.textContent);
+  o.mus=$('fnMus').value;o.n=_fn.d.r.length;o.plan=[...document.querySelectorAll('.fn-plan b')].map(e=>e.textContent);o.first=names().length;$('fnAll').click();o.all=names().length;o.want=fnRows().length;
+  const row=document.querySelector('.fn-row');row.click();o.exp=row.getAttribute('aria-expanded')+'|'+row.nextElementSibling.hidden+'|'+row.nextElementSibling.querySelectorAll('li').length;row.click();o.shut=row.nextElementSibling.hidden;
+  document.querySelector('#fnKind [data-k="2"]').click();o.str=names().length+'|'+document.querySelectorAll('.fn-plan').length;
+  document.querySelector('#fnKit [data-h="1"]').click();document.querySelector('#fnKind [data-k="0"]').click();o.homePlan=[...document.querySelectorAll('.fn-plan b')].map(e=>e.textContent);
+  $('fnMus').value='middle back';$('fnMus').dispatchEvent(new Event('change',{bubbles:true}));o.none=$('fnBody').textContent;
+  o.home=_fn.d.r.filter(x=>x[5]).map(x=>[x[0],_fn.d.e[x[3]],x[6]]);o.neck=_fn.d.r.filter(x=>_fn.d.m[x[1]]==='neck'&&x[2]!==2).length;o.empty=_fn.d.r.filter(x=>!x[6].trim()).length;
+  o.per=_fn.d.m.map(m=>_fn.d.r.filter(x=>_fn.d.m[x[1]]===m).length);
+  document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));o.closed=!$('fnWrap')&&!document.body.classList.contains('ai-lock')&&document.activeElement.id==='fnOpen-home';o.k1=keys();
+  const pk=window.FINDER_PACK;_fn.d=null;_fn.p=null;window.FINDER_PACK='AAAA';$('fnOpen-home').click();await W(300);o.bad=$('fnBody').textContent;fnClose();window.FINDER_PACK=pk;
+  switchView('fuel');await W(300);const tap=k=>document.querySelector('[data-like="'+k+'"]').click(),out=()=>[...document.querySelectorAll('#likeOut .meal-n')].map(e=>e.textContent),hint=()=>document.querySelector('#likeOut .coach-hint').textContent;
+  o.h0=hint();tap('chicken');o.ch=out();tap('rice');o.cr=out();o.crh=hint();tap('pap');o.cp=hint();o.cpn=out().length;tap('chicken');tap('rice');o.pap=out();tap('pap');o.back=hint();o.k2=keys();
+  o.tags=Object.keys(LIKE_B).length===MEALS.length&&MEALS.every(m=>LIKE_B[m.n])&&LIKE_F.every(f=>likeMeals().some(m=>m.t.includes(f[0])));return o;}).catch(e=>({err:String(e&&e.message).slice(0,300)}));
+ await q.close();const J=x=>JSON.stringify(x).slice(0,900),ok=r&&!r.err;
+ T('FN1 the button under the body map names the muscle tapped (also abs, which the game does not track), and opens the finder on it',ok&&r.b0==='Find an exercise by muscle'&&r.b1==='Exercises for quads'&&r.abs==='Exercises for abs'&&r.mus==='quadriceps',J(ok?[r.b0,r.b1,r.abs,r.mus]:r));
+ T('FN2 the plan\'s own movements for the muscle come first, then the collection: 12, then all; a row opens and shuts its steps; stretches list without the plan',ok&&r.n>600&&r.plan.length===6&&r.plan.includes('Leg Extension')&&r.first===12&&r.all===r.want&&r.all>12&&/^true\|false\|[1-9]/.test(r.exp)&&r.shut===true&&/^[1-9]\d*\|0$/.test(r.str),J(ok?[r.n,r.plan,r.first,r.all,r.want,r.exp,r.str]:r));
+ const FUR=/\b(bench|chair|sofa|couch|wall|box|stairs?|table|towel|door|barbell|machine|cable|bands?|partner|rack|pole|rope|kettlebell|foam roll)/i,badH=ok?r.home.filter(x=>FUR.test(x[0]+' '+x[2])||!['body only','dumbbell','medicine ball','ab roller'].includes(x[1])):[];
+ T('FN3 the home list holds only what his kit can do: no furniture, no gym equipment, the plan\'s home versions in place of the gym ones, and a plain line where nothing fits',ok&&r.home.length>100&&badH.length===0&&r.homePlan.length===6&&!r.homePlan.includes('Leg Extension')&&/fits your home kit without furniture/.test(r.none),J(ok?{n:r.home.length,bad:badH.slice(0,4).map(x=>x[0]),hp:r.homePlan}:r));
+ T('FN4 every muscle has entries, every entry has steps, no loaded neck work; Escape closes and gives the focus back; nothing is stored; a broken list says so',ok&&r.per.length===17&&r.per.every(n=>n>0)&&r.empty===0&&r.neck===0&&r.closed&&r.k0===r.k1&&r.k1===r.k2&&/could not be opened/.test(r.bad),J(ok?[r.per,r.empty,r.neck,r.closed,r.k0===r.k1,r.bad]:r));
+ T('FN5 meals from food he likes: chicken gives the chicken lunch and the workhorse plate and never the steak whose note names chicken; two foods narrow it; foods no meal shares give the closest and say so; every food has a meal',ok&&/^Tap one/.test(r.h0)&&r.back===r.h0&&r.ch.length===2&&r.ch.some(x=>/Lunch/.test(x))&&!r.ch.includes('Steak & Eggs')&&r.cr.length===2&&/2 meals use chicken and rice/.test(r.crh)&&/No meal here has all three\. Closest/.test(r.cp)&&r.cpn===2&&r.pap.length===1&&r.tags,J(ok?[r.h0,r.ch,r.cr,r.crh,r.cp,r.pap,r.tags]:r));}
+// ===== /FN =====
+
 // ===== 4D. The 4D visual layer (4 Dec 2026, spec SPEC_4D.md): one motion switch, the figure key, depth, his weigh-ins on the arc, the body replay, the 13-week lens, the set tick, the rest pill, level flash, tabular figures, Play. Every block runs in its own browser context. =====
 const FXMM=fs.readFileSync(path.resolve('mm_stub.js'),'utf8');
 const FXDEMO=fs.readFileSync(path.resolve('fixtures/demo.setup.js'),'utf8').trim().split('\n').pop();
