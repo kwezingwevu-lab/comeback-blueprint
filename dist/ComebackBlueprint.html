@@ -4985,11 +4985,10 @@ function liftRemoveLabel(b){
   const cell=b.closest(".ex").querySelectorAll(".set-no")[i];
   const ref=cell&&cell.classList.contains("tb")?cell.textContent:"";
   const text=kind==="set"?"Remove "+(ref||"set "+n):kind==="row"?"Remove row "+(ref||n):kind==="hint"?"Clear hint "+(ref||n):"Remove";
-  const label=b.querySelector("span");
-  if(b.dataset.clear===kind&&label.textContent===text)return;
-  b.dataset.clear=kind;
-  label.textContent=text;
-  b.setAttribute("aria-label",text+(ref?", set "+n:"")+", "+b.closest(".ex").querySelector(".ex-nm").textContent);
+  // axKey uses data attributes to restore keyboard focus. Only the label changes, never the button's identity.
+  const label=b.querySelector("span"),name=text+(ref?", set "+n:"")+", "+b.closest(".ex").querySelector(".ex-nm").textContent;
+  if(label.textContent!==text)label.textContent=text;
+  if(b.getAttribute("aria-label")!==name)b.setAttribute("aria-label",name);
 }
 function removeLiftSet(b){
   if(liftStale())return;
