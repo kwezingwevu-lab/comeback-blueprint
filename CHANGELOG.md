@@ -1,6 +1,6 @@
 # CHANGELOG.md — what has shipped (newest first)
 
-## 29 Dec 2026 - the 3D figure shows the load through the rep (K109; in the open pull request; not on the app's page)
+## 29 Dec 2026 - the 3D figure shows the load through the rep (K109; on the app's page since 21:42; in the open pull request, not yet in main)
 
 Kwezi's words are LEDGER 77.
 - The working muscle changes colour with the load on it: yellow, orange, red while it lifts or holds; cyan, blue, violet while it lowers. Two live meters, Load and Effort, stand under the figure, and a strip over the slider shows the whole rep, so the hardest part can be seen and dragged to. A key and one plain paragraph stand below the mistake buttons.
@@ -9,8 +9,9 @@ Kwezi's words are LEDGER 77.
 - Two independent reviews before the push: twelve leverage readings were wrong against the clips and were corrected; the strip came back beside a mistake after Add set; the card was too tall for the figure and the mistake buttons to be seen together. All fixed and checked.
 - Only the 3D figures have it. The drawn figures keep their gold.
 - Checks V20i and "webkit v20".
+- GitHub on `67df850`: app 1,260 of 1,260, AI 139 of 139, PWA 18 of 18, Safari engine 112 of 112, sweep 744 renders clean, both tool self-tests, `dist/` a faithful build; Safari quick check green. On the page since 21:42 on his word (LEDGER 78).
 
-## 29 Dec 2026 - an exercise finder on the body map, and meals from food he likes (K108; in the open pull request; not on the app's page)
+## 29 Dec 2026 - an exercise finder on the body map, and meals from food he likes (K108; on the app's page since 21:42; in the open pull request, not yet in main)
 
 Kwezi, 29 Dec 2026: "https://thegymguide.github.io/ Incorporate" (LEDGER 76).
 - Tap a muscle on the body map (Home, or Track, Regions) and the button under it opens a list for that muscle: the movements already in his plan first, then others, with Warm-up, Exercises and Stretch, and Gym or Home kit. A tap on a row shows the steps. 640 movements; 122 of them pass the home kit, with no furniture. It is for looking things up and never changes the programme.
