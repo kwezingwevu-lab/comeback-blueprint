@@ -1,5 +1,9 @@
 # CHANGELOG.md — what has shipped (newest first)
 
+## 29 Dec 2026 - the Safari squat check waits for the first painted frame
+
+No app change. GitHub's run of the run-day fold (52460153857) passed the main suite 1129/1129, the AI suite 139/139 and the PWA suite 14/14, and failed one Safari check: the squat demonstration's first sample, taken at a fixed 700 ms, was still a blank canvas (0 painted pixels, 3 frames) while the sample 600 ms later had moved (frame 42, a different picture) and closing was clean. The check now waits up to 2 s for the first painted frame, then still requires the frame count to rise over the next 600 ms, two different pictures, and a clean close.
+
 ## 29 Dec 2026 - the run-day card folds (the next leftover of K57 that needs no decision)
 
 No set, dose, pace or food amount changed. Not a new version number: v19.3 stays the page until he says to update it.

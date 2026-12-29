@@ -67,7 +67,7 @@ v19.1, build `6b5c2bb70902` (this branch's `dist/`), on 21 and 22 Dec 2026 in th
 
 ## 5. In flight
 
-- The scoreboard fold (26 Dec 2026) and the run-day fold (29 Dec 2026), on `grok/k57-scoreboard-fold`, not on `main` and not on the page. GitHub's QA on the scoreboard commit passed (run 51963380806, 26 Dec). The run-day fold has a browser read here; the full suite on that commit is GitHub's run.
+- The scoreboard fold (26 Dec 2026) and the run-day fold (29 Dec 2026), on `grok/k57-scoreboard-fold`, not on `main` and not on the page. GitHub's QA on the scoreboard commit passed (run 51963380806, 26 Dec). The run-day commit's run (52460153857) passed 1129/1129, 139/139 and 14/14, and failed one Safari check because the squat canvas was still blank at a fixed 700 ms; the same check now waits for the first painted frame. That commit's GitHub run is the proof.
 - v19.3 is on the page. GitHub's runs on the head commit of `main` (records only): heading 4.
 
 ## 6. Waiting on the owner of the repository
