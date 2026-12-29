@@ -1,0 +1,334 @@
+{
+ "pa1": {
+  "clip": "barbell-bench-press",
+  "start": "top"
+ },
+ "pa2": {
+  "clip": "barbell-overhead-press",
+  "start": "bottom"
+ },
+ "pb1": {
+  "clip": "barbell-overhead-press",
+  "start": "bottom"
+ },
+ "pa3": {
+  "clip": "parallel-bar-dips",
+  "start": "top"
+ },
+ "pa4": {
+  "clip": "dumbbell-incline-bench-press",
+  "start": "top"
+ },
+ "pa5": {
+  "clip": "cable-pec-fly",
+  "start": "bottom"
+ },
+ "pa6": {
+  "clip": "dumbbell-lateral-raise",
+  "start": "bottom"
+ },
+ "ua5": {
+  "clip": "dumbbell-lateral-raise",
+  "start": "bottom"
+ },
+ "x2": {
+  "clip": "dumbbell-lateral-raise",
+  "start": "bottom"
+ },
+ "pa7": {
+  "clip": "cable-rope-overhead-tricep-extension",
+  "start": "bottom"
+ },
+ "la1": {
+  "clip": "barbell-bent-over-row",
+  "start": "bottom",
+  "yaw": 15
+ },
+ "la2": {
+  "clip": "weighted-pull-ups",
+  "start": "bottom",
+  "yaw": 150,
+  "note": "Shown: weighted pull-up; start with your bodyweight"
+ },
+ "lb1": {
+  "clip": "weighted-pull-ups",
+  "start": "bottom",
+  "yaw": 150,
+  "note": "Shown: weighted pull-up; start with your bodyweight"
+ },
+ "ua2": {
+  "clip": "weighted-pull-ups",
+  "start": "bottom",
+  "yaw": 150,
+  "note": "Shown: weighted pull-up; start with your bodyweight"
+ },
+ "la3": {
+  "clip": "chest-supported-dumbbell-row",
+  "start": "bottom",
+  "yaw": 75,
+  "note": "Shown: dumbbells on an incline pad"
+ },
+ "la4": {
+  "clip": "cable-rope-pullover",
+  "start": "bottom"
+ },
+ "la5": {
+  "clip": "dumbbell-rear-delt-fly",
+  "start": "bottom"
+ },
+ "la6": {
+  "clip": "dumbbell-incline-curl",
+  "start": "bottom"
+ },
+ "x3": {
+  "clip": "dumbbell-incline-curl",
+  "start": "bottom"
+ },
+ "la7": {
+  "clip": "dumbbell-hammer-curl",
+  "start": "bottom"
+ },
+ "la8": {
+  "clip": "barbell-shrug",
+  "start": "bottom",
+  "yaw": 140
+ },
+ "la9": {
+  "clip": "standing-calf-raise-machine",
+  "start": "bottom",
+  "note": "Shown: the machine with shoulder pads; dumbbells on a platform move the same way"
+ },
+ "ga7": {
+  "clip": "standing-calf-raise-machine",
+  "start": "bottom",
+  "note": "Shown: the machine with shoulder pads; dumbbells on a platform move the same way"
+ },
+ "x5": {
+  "clip": "standing-calf-raise-machine",
+  "start": "bottom",
+  "note": "Shown: the machine with shoulder pads; dumbbells on a platform move the same way"
+ },
+ "ga1": {
+  "clip": "barbell-squat",
+  "start": "top",
+  "yaw": 20
+ },
+ "ga2": {
+  "clip": "barbell-romanian-deadlift",
+  "start": "top",
+  "yaw": 26
+ },
+ "ga3": {
+  "clip": "machine-leg-press",
+  "start": "top"
+ },
+ "ga4": {
+  "clip": "dumbbell-walking-lunges",
+  "start": "bottom",
+  "turns": "steps",
+  "reps": 2,
+  "yaw": 35,
+  "note": "Shown: walking on the spot; in the set you move forward each rep"
+ },
+ "ga5": {
+  "clip": "machine-leg-extension",
+  "start": "bottom"
+ },
+ "ga6": {
+  "clip": "seated-leg-curl",
+  "start": "bottom"
+ },
+ "ga8": {
+  "clip": "machine-45-degree-back-extension",
+  "start": "top",
+  "note": "Shown: bodyweight; hug a plate to your chest once it is easy"
+ },
+ "pb2": {
+  "clip": "barbell-incline-bench-press",
+  "start": "top"
+ },
+ "ua1": {
+  "clip": "barbell-incline-bench-press",
+  "start": "top"
+ },
+ "pb3": {
+  "clip": "machine-chest-press",
+  "start": "bottom",
+  "yaw": -60,
+  "note": "Shown: a plate-loaded chest press; other machines move the same way"
+ },
+ "pb4": {
+  "clip": "dumbbell-seated-overhead-press",
+  "start": "bottom"
+ },
+ "ua3": {
+  "clip": "dumbbell-seated-overhead-press",
+  "start": "bottom"
+ },
+ "pb5": {
+  "clip": "cable-low-single-arm-lateral-raise",
+  "start": "bottom",
+  "note": "Shown: right hand working, left hand on the hip"
+ },
+ "pb6": {
+  "clip": "cable-rope-pushdown",
+  "start": "bottom"
+ },
+ "ua7": {
+  "clip": "cable-rope-pushdown",
+  "start": "bottom"
+ },
+ "pb7": {
+  "clip": "push-up",
+  "start": "top"
+ },
+ "lb2": {
+  "clip": "machine-seated-cable-row",
+  "start": "bottom",
+  "yaw": 75
+ },
+ "ua4": {
+  "clip": "machine-seated-cable-row",
+  "start": "bottom",
+  "yaw": 75
+ },
+ "lb3": {
+  "clip": "dumbbell-single-arm-row",
+  "start": "bottom"
+ },
+ "lb4": {
+  "clip": "straight-arm-lat-pulldown",
+  "start": "bottom"
+ },
+ "lb5": {
+  "clip": "cable-rope-face-pulls",
+  "start": "bottom",
+  "yaw": 110
+ },
+ "x1": {
+  "clip": "cable-rope-face-pulls",
+  "start": "bottom",
+  "yaw": 110
+ },
+ "lb6": {
+  "clip": "ez-bar-preacher-curl",
+  "start": "bottom"
+ },
+ "lb7": {
+  "clip": "reverse-grip-barbell-curl",
+  "start": "bottom"
+ },
+ "lb8": {
+  "clip": "prone-y-t-raises",
+  "start": "bottom",
+  "turns": "first",
+  "note": "Shown: chest on an incline pad, without weights"
+ },
+ "lb9": {
+  "clip": "machine-seated-calf-raise",
+  "start": "bottom",
+  "note": "Shown: the plate-loaded machine"
+ },
+ "gb6": {
+  "clip": "machine-seated-calf-raise",
+  "start": "bottom",
+  "note": "Shown: the plate-loaded machine"
+ },
+ "gb1": {
+  "clip": "barbell-deadlift",
+  "start": "bottom",
+  "yaw": 26
+ },
+ "gb2": {
+  "clip": "dumbbell-bulgarian-split-squat",
+  "start": "top",
+  "yaw": 40
+ },
+ "gb3": {
+  "clip": "barbell-hip-thrust",
+  "start": "bottom"
+ },
+ "gb4": {
+  "clip": "lying-leg-curl",
+  "start": "bottom",
+  "yaw": 180
+ },
+ "gb5": {
+  "clip": "machine-hack-squat",
+  "start": "top"
+ },
+ "gb7": {
+  "clip": "kneeling-cable-crunch",
+  "start": "bottom",
+  "yaw": 20
+ },
+ "gb8": {
+  "clip": "nordic-hamstring-curl",
+  "start": "top",
+  "yaw": 20,
+  "note": "Shown: feet held under a pad"
+ },
+ "gb9": {
+  "clip": "tibialis-raise",
+  "start": "bottom"
+ },
+ "ua6": {
+  "clip": "ez-bar-curl",
+  "start": "bottom"
+ },
+ "x4": {
+  "clip": "cable-rope-overhead-tricep-extension",
+  "start": "bottom"
+ },
+ "x6": {
+  "clip": "hanging-knee-raises",
+  "start": "bottom"
+ },
+ "home:la8": {
+  "clip": "dumbbell-shrug",
+  "start": "bottom",
+  "yaw": 140
+ },
+ "home:ga2": {
+  "clip": "dumbbell-stiff-leg-deadlift",
+  "start": "top",
+  "yaw": 30
+ },
+ "home:ga4": {
+  "clip": "dumbbell-reverse-lunge",
+  "start": "top",
+  "turns": "two",
+  "reps": 2,
+  "yaw": 35
+ },
+ "home:gb3": {
+  "clip": "single-leg-glute-bridge",
+  "start": "bottom",
+  "note": "Shown: left foot down, right leg straight; the bag goes across your hips"
+ },
+ "home:gb5": {
+  "clip": "dumbbell-goblet-squat",
+  "start": "top",
+  "yaw": 20
+ },
+ "home:pb3": {
+  "clip": "floor-press",
+  "start": "top"
+ },
+ "home:ua6": {
+  "clip": "dumbbell-curl",
+  "start": "bottom"
+ },
+ "home:lb6": {
+  "clip": "dumbbell-curl",
+  "start": "bottom"
+ },
+ "home:la3": {
+  "clip": "dumbbell-row-unilateral",
+  "start": "bottom"
+ },
+ "home:lb3": {
+  "clip": "dumbbell-row-unilateral",
+  "start": "bottom"
+ }
+}

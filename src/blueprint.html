@@ -2,7 +2,7 @@
 <html lang="en-ZA">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; img-src 'self' data: blob:; connect-src 'none'; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'self' file:; style-src 'unsafe-inline'; font-src data:; img-src 'self' data: blob:; connect-src 'none'; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>The Comeback Blueprint — Muscle, Strength, Health</title>
 <meta name="theme-color" content="#0A0D14">
@@ -253,6 +253,13 @@ button.wd{font:inherit;color:inherit;cursor:pointer;display:flex;flex-direction:
 .demo-btn{flex:1 1 0;min-width:0;min-height:44px;padding:8px 10px;font-family:var(--f-body);font-size:13px;font-weight:700;color:var(--text-2);background:var(--panel-3);border:1px solid var(--line);border-radius:var(--r-sm);cursor:pointer}
 .demo-btn[data-dc="play"],.demo-btn[data-dc="step"],.demo-btn[aria-pressed="true"]{color:var(--gold);border-color:rgba(255,197,61,.6);background:rgba(255,197,61,.1)}
 .demo-hint{font-size:11.5px;color:var(--text-3);line-height:1.5;text-align:center;margin-top:9px}
+.demo-fx{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.demo-fxh{flex:1 0 100%;font-size:12.5px;font-weight:700;color:var(--text)}
+.demo-fxh span{font-weight:400;color:var(--text-3)}
+.demo-fxb{flex:1 1 auto;min-height:44px;padding:8px 12px;font-family:var(--f-body);font-size:13px;font-weight:600;color:var(--text-2);background:var(--panel-3);border:1px solid var(--line);border-radius:var(--r-sm);cursor:pointer}
+.demo-fxb:disabled{opacity:.45;cursor:default}
+.demo-fxb[aria-pressed="true"]{color:#FF8A7A;border-color:#FF6B5A;background:rgba(255,90,70,.12)}
+.demo-work.bad b{color:#FF8A7A}
 .demo-tog:active,.demo-btn:active{background:rgba(255,197,61,.18)}
 @media(hover:hover){.demo-tog:hover{border-color:var(--gold);background:rgba(255,197,61,.12)}.demo-btn:hover{border-color:var(--line-2);color:var(--text)}}
 /* sets table */

@@ -71,6 +71,14 @@ if mm.is_dir():
 dm=root/'src/demo'
 if (dm/'exdemo.js').exists():
     names=['exdemo.js']+(['data_seed.js'] if (dm/'data_seed.js').exists() else [])+sorted(f.name for f in dm.glob('data_*.js') if f.name!='data_seed.js')
+    # The 3D figure (v20): the player (ex3d.js) and its list of movements (ex3d_map.js, written by tools/demo3d-pack.js) go in the page; the clips stay
+    # beside it in dist/demo3d/ and load when a card is opened. The licence notices travel three ways: whole in demo3d/LICENCES.txt and in a comment in
+    # the page, and as a credit on the Guide.
+    d3=root/'src/demo3d'
+    if (dm/'ex3d.js').exists() and (dm/'ex3d_map.js').exists() and d3.is_dir():
+        names+=['ex3d_map.js','ex3d.js'];lt=(d3/'LICENCES.txt').read_text(encoding='utf-8').strip();assert '*/' not in lt and '</' not in lt
+        cr=['movements and body copyright 2026 Mustafa Cihat Aykaş; gym machines copyright 2026 devteamdrew. Both under the MIT licence, changed for this app; the full notices are in the page source and in demo3d/LICENCES.txt.']
+        extra.append('<script>/*\n'+lt+'\n*/\nwindow.EX3D_CREDIT='+json.dumps(cr,ensure_ascii=False)+';</script>')
     for name in names:
         code=(dm/name).read_text(encoding='utf-8');assert '</script' not in code.lower(),name+' contains a closing script tag'
         extra.append('<script>'+code+'</script>')
@@ -80,10 +88,17 @@ if extra:
 out=shell.replace(MARK,js)
 dist=root/'dist';dist.mkdir(exist_ok=True)
 (dist/'ComebackBlueprint.html').write_text(out,encoding='utf-8')
+# dist/demo3d is a plain copy of src/demo3d, file for file; a clip that is no longer used does not stay behind
+clips=sorted(p for p in (root/'src/demo3d').glob('*') if p.is_file()) if (root/'src/demo3d').is_dir() and (root/'src/demo/ex3d.js').exists() else []
+if (dist/'demo3d').exists():shutil.rmtree(dist/'demo3d')
+if clips:
+    (dist/'demo3d').mkdir()
+    for p in clips:shutil.copyfile(p,dist/'demo3d'/p.name)
 pwa=root/'src/pwa'
 ASSETS=['manifest.webmanifest','icon-192.png','icon-512.png','maskable-512.png','apple-touch-icon.png']+STARTUP
 h=hashlib.sha256(out.encode('utf-8'))
 for f in ASSETS+['sw.js']:h.update((pwa/f).read_bytes())
+for p in clips:h.update(p.read_bytes())
 stamp=h.hexdigest()[:12]  # any change to the app, manifest, icons or worker installs a fresh cache
 for f in ASSETS:
     shutil.copyfile(pwa/f,dist/f)
