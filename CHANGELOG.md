@@ -7,6 +7,7 @@ Kwezi, 29 Dec 2026: "For all builds find a solution for storage so it's not a re
 - A photo he deletes leaves the copy too, also when he deletes it offline; Undo brings back both. The card on Track, Tapes says where the copy stands.
 - Photos may take 60 of the database's 100 MB, so the logs always have room.
 - Read by an independent reviewer in three passes: twelve faults in all, of rare timing, all fixed with a check each (qa PC1 to PC11). Twenty planted faults: seventeen caught, three harmless because a second guard does the same work.
+- Figures that were typed for 83 kg now follow the weight he logs: the whey total, the caffeine and creatine doses and the goal bodyweight in the Guide (K106, "Make all builds as dynamic as possible").
 - v21.1 had its second reading the same afternoon: no fault found (`qa/v21-bench/review_v21_1.md`).
 
 ## 29 Dec 2026 - v21.1, work in progress (in the open pull request; not on the app's page; not in main)
