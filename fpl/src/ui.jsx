@@ -199,7 +199,7 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
 .pst-k,.pst-s{font-size:11px;line-height:1.35;color:var(--dim);overflow-wrap:anywhere}
 .pst-v{font-size:17px;line-height:1.25;font-weight:700;color:var(--text);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .pwk{min-width:0;white-space:normal;overflow-wrap:anywhere;font-size:12px}
-.fcs{margin-top:8px}.fck{font-size:13px;font-weight:600;padding:8px 0 0;overflow-wrap:anywhere}
+.npl>*{margin-bottom:8px}.fcs{margin-top:8px}.fck{font-size:13px;font-weight:600;padding:8px 0 0;overflow-wrap:anywhere}
 .pwx{font-size:11px;line-height:1.4;color:var(--dim);overflow-wrap:anywhere;padding:0 0 6px 26px}
 @media (min-width:600px){ .pstrip{grid-template-columns:repeat(4,minmax(0,1fr))} }
 /* v110 D2 · the solved Classic plan — END */
@@ -1768,6 +1768,77 @@ function SolioPanel(props) {
   );
 }
 
+/* The next gameweek's plan (PRE.nextPlan, data/next_plan.json; 29 Dec 2026): a dated first version, made outside the chain, shown
+   beside the solved plan until its own deadline. nextPlanView(mc, part, now) resolves every id against the block's players; a
+   part that has lapsed, names an unknown player or cannot be read answers ok false and nothing is drawn. Classic and Draft are
+   separate parts and never share a figure (N3). Total: junk in any slot gives ok false, never a throw. */
+function nextPlanView(mc, part, now) {
+  const out = { ok: false, part: "", title: "", status: "", made: "", rows: [], xi: "", bench: "", lead: "", claims: [], lines: [], rounds: [], board: [], foot: "" };
+  try {
+    const isO = function (v) { return !!v && typeof v === "object" && !Array.isArray(v); }, fin = function (v) { return typeof v === "number" && isFinite(v); };
+    const N = isO(mc) && isO(mc.PRE) && isO(mc.PRE.nextPlan) ? mc.PRE.nextPlan : null, X = N && (part === "classic" || part === "draft" || part === "redraft") && isO(N[part]) ? N[part] : null;
+    if (!X || !isO(mc.MC) || !Array.isArray(mc.MC.players) || !fin(now) || !(Date.parse(X.until) > now)) return out;
+    const by = {}; mc.MC.players.forEach(function (p) { if (isO(p) && p.id !== undefined) by[p.id] = p; });
+    const P = function (id) { const p = by[id]; if (!p || typeof p.n !== "string") throw new Error("unknown player " + id); return p; };
+    const nm = function (id) { return P(id).n; }, pos = function (id) { return ["", "GKP", "DEF", "MID", "FWD"][P(id).p] || ""; }, f1 = function (v) { return fin(v) ? v.toFixed(1) : ""; };
+    const strs = function (a) { return (Array.isArray(a) ? a : []).filter(function (t) { return typeof t === "string" && !!t; }); };
+    const line = function (ids) { return [1, 2, 3, 4].map(function (k) { return ids.filter(function (id) { return P(id).p === k; }).map(nm).join(", "); }).filter(Boolean).join("; "); };
+    out.part = part; out.title = String(X.title || ""); out.status = String(X.status || ""); out.made = sastDate(N.made);
+    if (part === "classic") {
+      out.rows = X.fifteen.map(function (r) { return { id: r.id, name: nm(r.id), sub: pos(r.id) + " " + P(r.id).t, a: f1(r.cost), b: f1(r.ep19), c: f1(r.jan) }; });
+      out.lead = "Cost \u00a3" + f1(X.fifteen.reduce(function (s, r) { return s + r.cost; }, 0)) + "m with \u00a3" + f1(X.bank) + "m left, players you own at their selling price. GW" + N.gw + " " + f1(X.ep) + " and January " + Math.round(X.janEp) + " expected points.";
+      out.xi = line(X.xi) + ". Captain " + nm(X.cap) + ", vice " + nm(X.vice) + ".";
+      out.bench = X.bench.map(nm).join(", ") + ".";
+      out.lines = strs(X.lines); out.foot = String(X.limit || "");
+    } else if (part === "draft") {
+      out.claims = X.claims.map(function (c) { return { name: nm(c["in"]), out: nm(c.out), why: String(c.why || "") }; });
+      out.lead = String(X.assume || "");
+      out.xi = line(X.xi) + ".";
+      out.lines = [f1(X.ep) + " expected points with every claim, " + f1(X.epNow) + " with none, against " + f1(X.opp) + " for " + String(X.oppName || "the other side") + "."];
+    } else {
+      out.lead = String(X.rule || ""); out.rounds = strs(X.rounds); out.lines = strs(X.limits);
+      const n = 8, k = X.pick; out.bench = fin(k) ? [0, 1, 2, 3, 4, 5].map(function (r) { return r * n + (r % 2 ? n + 1 - k : k); }).join(", ") : "";
+      out.board = X.board.map(function (r, i) { return { id: r[0], rank: i + 1, name: nm(r[0]), sub: pos(r[0]) + " " + P(r[0]).t, a: String(r[1]), b: (r[2] > 0 ? "+" : "") + r[2] }; });
+    }
+    out.ok = !!out.title;
+  } catch (e) { return { ok: false, part: "", title: "", status: "", made: "", rows: [], xi: "", bench: "", lead: "", claims: [], lines: [], rounds: [], board: [], foot: "" }; }
+  return out;
+}
+function NextPlanPanel(props) {
+  if (!props || typeof props !== "object" || !props.view || typeof props.view !== "object" || props.view.ok !== true) return null;
+  const v = props.view, id = v.part === "classic" ? "plan-next" : v.part === "draft" ? "df-next" : "df-redraft", rev = props.rev && typeof props.rev === "object" ? props.rev : {};
+  const str = function (x) { return typeof x === "string" ? x : ""; }, arr = function (x) { return Array.isArray(x) ? x.filter(function (y) { return y !== null && y !== undefined; }) : []; };
+  const rows4 = "minmax(0,1fr) 44px 44px 58px", rows3 = "30px minmax(0,1fr) 58px 44px";
+  return (
+    <div className="npl" data-testid={id}>
+      <div className="note note-w" data-testid={id + "-status"}>{str(v.status) + (str(v.made) ? " Made " + v.made + " SAST." : "")}</div>
+      {str(v.lead) ? <div className="dfln" data-testid={id + "-lead"}>{v.lead}</div> : null}
+      {arr(v.rows).length ? (
+        <div className="tbl" data-testid={id + "-fifteen"}>
+          <Row head cols={rows4}><span>Player</span><span className="rt">Cost</span><span className="rt">GW19</span><span className="rt">January</span></Row>
+          {arr(v.rows).map(function (r, i) { return <Row key={"nr" + i} cols={rows4}><span className="dfln">{str(r.name)} <span className="dim">{str(r.sub)}</span></span><span className="rt">{str(r.a)}</span><span className="rt">{str(r.b)}</span><span className="rt">{str(r.c)}</span></Row>; })}
+        </div>) : null}
+      {arr(v.claims).length ? (
+        <div data-testid={id + "-claims"}>
+          {arr(v.claims).map(function (c, i) { return <div key={"nc" + i} className="dfln">{(i + 1) + ". " + str(c.name) + " for " + str(c.out) + " "}<span className="dim">{str(c.why)}</span></div>; })}
+        </div>) : null}
+      {str(v.xi) ? <div className="dfln" data-testid={id + "-xi"}><b>Eleven.</b> {v.xi}</div> : null}
+      {v.part === "classic" && str(v.bench) ? <div className="dfln" data-testid={id + "-bench"}><b>Bench.</b> {v.bench}</div> : null}
+      {v.part === "redraft" && str(v.bench) ? <div className="dfln" data-testid={id + "-picks"}><b>Your first six picks.</b> {v.bench}.</div> : null}
+      {arr(v.rounds).map(function (t, i) { return <div key={"nd" + i} className="dfln">{str(t)}</div>; })}
+      {arr(v.lines).map(function (t, i) { return <div key={"nl" + i} className="dim">{str(t)}</div>; })}
+      {arr(v.board).length ? (
+        <Reveal id={id + "-board"} label={"The board, " + arr(v.board).length + " players in order"} open={!!rev[id + "-board"]} onToggle={typeof props.onRev === "function" ? props.onRev : function () {}}>
+          <div className="tbl" data-testid={id + "-board"}>
+            <Row head cols={rows3}><span>#</span><span>Player</span><span className="rt">Points</span><span className="rt">Edge</span></Row>
+            {arr(v.board).map(function (r, i) { return <Row key={"nb" + i} cols={rows3}><span className="dim">{r.rank}</span><span className="dfln">{str(r.name)} <span className="dim">{str(r.sub)}</span></span><span className="rt">{str(r.a)}</span><span className="rt">{str(r.b)}</span></Row>; })}
+          </div>
+        </Reveal>) : null}
+      {str(v.foot) ? <div className="dim">{v.foot} <Tier k="model" /></div> : null}
+    </div>
+  );
+}
+
 /* The finishing forecast (PRE.forecast, data/forecast.json): a checked, dated snapshot. forecastView(mc, game) returns the
    sections of one game (Classic or Draft, never mixed: N3), each a small table whose every cell is the snapshot's, plus its
    notes, the basis line and the snapshot's time. Absent or malformed: ok false and nothing is drawn. */
@@ -3178,8 +3249,18 @@ function Menu(props) {
       <button className="menu-i" role="menuitem" data-menu="glossary" onClick={function () { props.onJump("lab-gloss"); }}><ListChecks aria-hidden="true" />Glossary</button>
       <button className="menu-i" role="menuitem" data-menu="export" onClick={function () { props.onJump("lab-export"); }}><Download aria-hidden="true" />Export</button>
       <button className="menu-i" role="menuitem" data-menu="import" onClick={function () { props.onJump("lab-import"); }}><Upload aria-hidden="true" />Import</button>
+      {(Array.isArray(props.plans) ? props.plans : []).filter(function (x) { return !!x && typeof x.id === "string" && typeof x.label === "string"; }).map(function (x) {
+        return <button key={x.id} className="menu-i" role="menuitem" data-menu={x.id} onClick={function () { props.onJump(x.id, x.tab); }}><Layers aria-hidden="true" />{x.label}</button>;
+      })}
     </div>
   );
+}
+
+/* The menu's way in to the next gameweek's plan: one item for each part that is still ahead of its own deadline. */
+function nextPlanMenu(mc, now) {
+  return [["classic", "plan-next", "plan", " wildcard"], ["draft", "df-next", "draft", " Draft claims"], ["redraft", "df-redraft", "draft", "Re-draft board"]].map(function (x) {
+    const v = nextPlanView(mc, x[0], now); return v.ok ? { id: x[1], tab: x[2], label: x[0] === "redraft" ? x[3] : "GW" + mc.PRE.nextPlan.gw + x[3] } : null;
+  }).filter(Boolean);
 }
 
 /* ------------------------------------------------------------------ tab: command */
@@ -3974,6 +4055,7 @@ function TabPlan(props) {
     throw new TypeError("TabPlan: props.mc must be the { MC, PLAN, PRE, E } object App builds");
   }
   const sec = function (id) { return openOf(ui, "plan", id); };
+  const npC = nextPlanView(mc, "classic", ctx ? Number(ctx.now) : NaN);
   const rev = ui.reveals;
   const seasonV = sec("plan-solved") ? seasonView(mc) : { ok: false };
   const wcNowV = sec("plan-solved") ? wcNowView(mc, ctx) : { ok: false };
@@ -4257,6 +4339,10 @@ function TabPlan(props) {
         )}
         </Guard>
       </Section>
+
+      {npC.ok ? <Section id="plan-next" game="Classic" title={npC.title} open={sec("plan-next")} onToggle={on.sec}>
+        {sec("plan-next") ? <NextPlanPanel view={npC} rev={rev} onRev={on.rev} /> : null}
+      </Section> : null}
 
       <Section id="plan-solio" game="Classic" title="Second view (Solio Analytics)" open={sec("plan-solio")} onToggle={on.sec}>
         {sec("plan-solio") ? <SolioPanel view={solioView(mc, "classic")} game="classic" rev={rev} onRev={on.rev} /> : null}
@@ -5679,6 +5765,7 @@ function TabDraft(props) {
     throw new TypeError("TabDraft: props.mc must be the { MC, PLAN, PRE, E } object App builds");
   }
   const sec = function (id) { return openOf(ui, "draft", id); };
+  const npD = nextPlanView(mc, "draft", ctx ? Number(ctx.now) : NaN), npR = nextPlanView(mc, "redraft", ctx ? Number(ctx.now) : NaN);
   const decD = sec("df-december") ? decemberView(mc) : { ok: false, draft: [] };
   /* E-229: the month's head-to-heads print the calibrated chance where the certainty block carries the match (d-h2h-<gw>; the
      manager's side is option a), and the note says which figure the column holds. Unless every match has one the drawn
@@ -6036,6 +6123,13 @@ function TabDraft(props) {
           </div>
         ) : null}
       </Section>
+
+      {npD.ok ? <Section id="df-next" game="Draft" title={npD.title} open={sec("df-next")} onToggle={on.sec}>
+        {sec("df-next") ? <NextPlanPanel view={npD} rev={ui.reveals} onRev={on.rev} /> : null}
+      </Section> : null}
+      {npR.ok ? <Section id="df-redraft" game="Draft" title={npR.title} open={sec("df-redraft")} onToggle={on.sec}>
+        {sec("df-redraft") ? <NextPlanPanel view={npR} rev={ui.reveals} onRev={on.rev} /> : null}
+      </Section> : null}
 
       <Section id="df-december" game="Draft" title={(decD.ok ? decD.month : "The month") + " head-to-heads"} open={sec("df-december")} onToggle={on.sec}>
         {!decD.ok || !decD.draft.length ? <div className="note">The month's head-to-heads are made with each build; this build does not carry them.</div> : (
@@ -7452,13 +7546,13 @@ export default function App() {
     setUi(function (u) { return { mode: u.mode, tab: tab, open: u.open, reveals: u.reveals }; });
   }, [setUi]);
   const setMode = React.useCallback(function (mode) { setMenuOpen(false); setUi(function (u) { return { mode: mode, tab: u.tab, open: u.open, reveals: u.reveals }; }); }, [setUi]);
-  const jump = React.useCallback(function (sectionId) {
+  const jump = React.useCallback(function (sectionId, tabId) {
     setMenuOpen(false);
     setNav(function (v) { return { n: v.n + 1, id: sectionId }; });
     setUi(function (u) {
       const o = {}; Object.keys(u.open).forEach(function (k) { o[k] = u.open[k]; });
       o[sectionId] = true;
-      return { mode: "full", tab: "lab", open: o, reveals: u.reveals };
+      return { mode: "full", tab: tabId === "plan" || tabId === "draft" ? tabId : "lab", open: o, reveals: u.reveals };
     });
   }, [setUi]);
 
@@ -7639,7 +7733,7 @@ export default function App() {
       <Announcer text={said} />
       <Header ctx={ctx} onRefresh={routine.avail ? function () { fireRoutine("the refresh button"); } : isDist ? onCheck : onRefresh} check={isDist && !routine.avail} routine={routine.avail}
         onMenu={function () { setMenuOpen(!menuOpen); }} menuOpen={menuOpen} busy={busy}
-        menu={menuOpen ? <Menu mode={ui.mode} onMode={setMode} onJump={jump} /> : null} />
+        menu={menuOpen ? <Menu mode={ui.mode} onMode={setMode} onJump={jump} plans={nextPlanMenu(mc, Number(ctx.now))} /> : null} />
       {busy ? <div className="refbar" data-testid="refbar"><i /></div> : null}
       <div className="gwbar" data-testid="gwbar" data-pct={pct} role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Gameweek progress"><i style={{ width: pct + "%" }} /></div>
       {ui.mode === "full" ? <Tabs tab={ui.tab} onTab={goTab} /> : null}

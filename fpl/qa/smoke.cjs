@@ -912,8 +912,12 @@ async function main() {
         others: Array.prototype.map.call(document.querySelectorAll(".menu-i[data-menu]"), function (e) { return e.getAttribute("data-menu"); })
       };
     });
-    H.assert("header-menu-opens-with-2-mode-items-plus-4-more",
-      menu.all === 6 && menu.modes.length === 2 && menu.others.length === 4 &&
+    /* 29 Dec 2026: the menu also carries the way in to the next gameweek's plan, one item for each part still ahead of its own
+       deadline. The expected list is built from data/next_plan.json and the clock, so it is right before, between and after them. */
+    const NXP = (function () { const fsN = require("fs"), f = path.join(ROOT, "data", "next_plan.json"); return fsN.existsSync(f) ? JSON.parse(fsN.readFileSync(f, "utf8")) : {}; })();
+    const nextItems = [["classic", "plan-next"], ["draft", "df-next"], ["redraft", "df-redraft"]].filter(function (x) { return NXP[x[0]] && Date.parse(NXP[x[0]].until) > Date.now(); }).map(function (x) { return x[1]; });
+    H.assert("header-menu-opens-with-2-mode-items-the-4-standing-ones-and-one-for-each-live-part-of-the-next-plan",
+      menu.all === 6 + nextItems.length && menu.modes.length === 2 && menu.others.join() === ["guide", "glossary", "export", "import"].concat(nextItems).join() &&
       menu.modes.indexOf("simple") >= 0 && menu.modes.indexOf("full") >= 0,
       menu.all + " items: modes [" + menu.modes.join(",") + "] plus [" + menu.others.join(",") + "]");
 
