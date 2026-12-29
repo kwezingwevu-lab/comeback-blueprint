@@ -143,6 +143,7 @@ if(all.length&&ok===all.length)off();else if(all.length)Promise.all(all.map(func
   --ink:#0A0D14;--ink-2:#0E121B;--panel:#141925;--panel-2:#1A2030;--panel-3:#222A3D;
   --line:#2A3346;--line-2:#374257;--steel:#6E7B95;--text:#F3F6FC;--text-2:#9FAAC0;--text-3:#8E99B4;
   --gold:#FFC53D;--gold-2:#FFD970;--gold-deep:#E0A012;          /* STRENGTH pillar */
+  --read:#B9C3D6;--read-hi:#D5DCE9;--edge:#242C3E;              /* v21: paragraph text, text on a tint, a surface's outline */
   --cyan:#3FD8C8;--cyan-2:#6FE9DC;--cyan-deep:#23A99B;          /* ENDURANCE pillar */
   --go:#42D77D;--warn:#F0883E;--danger:#F76060;--bad:#FF6B7A;--bad-2:#FF7A88;--violet:#9D8CFF;
   --f-display:'Space Grotesk','Space Grotesk Fallback',-apple-system,system-ui,sans-serif;
@@ -1102,6 +1103,127 @@ html.in-art .cd-box b{display:inline}
 #restTimer.flash::before{animation:rtRing .6s var(--ease-out) 2}
 @keyframes rtRing{0%{opacity:.8;transform:scale(1)}100%{opacity:0;transform:scale(1.12)}}
 .empty .ghost{display:block;width:120px;height:56px;max-height:56px;margin:12px auto 0;opacity:1}
+/* ===== v21 look and feel (29 Dec 2026) =====
+   A polish layer over everything above: calmer colour, larger reading text, flat fills, softer edges. Remove this block and the app looks as it did in v20.
+   Tokens (on the first :root, where a check looks for them): --read = paragraph text (10:1 on the panel), --read-hi = text on a tinted note, --edge = the outline of a surface. */
+:root{
+  --r-lg:20px;
+  --glow-gold:0 0 0 1px rgba(255,197,61,.3),0 8px 22px rgba(255,197,61,.14);
+  --glow-cyan:0 0 0 1px rgba(63,216,200,.3),0 8px 22px rgba(63,216,200,.13);
+}
+/* 1. Buttons: a .btn without a variant is a quiet secondary button (it used to fall back to the browser's grey); the primary is one flat colour */
+.btn:where(:not(.btn-gold,.btn-cyan,.btn-ghost)){background:var(--panel-3);color:var(--text);border:1px solid var(--line)}
+.btn{min-height:44px;line-height:1.3}
+.btn-gold,.pill.on{background:var(--gold)}
+.btn-cyan,.pill.on.cyan{background:var(--cyan)}
+.chk.on{background:var(--go)}
+.btn-ghost{background:var(--panel-3);border-color:var(--line)}
+@media(hover:hover){.btn-gold:hover{background:var(--gold-2)}.btn-cyan:hover{background:var(--cyan-2)}}
+/* a segmented control is a setting, not an action: a dark well, the choice raised, as the Track tabs already do it */
+.seg{background:var(--ink-2)}
+.seg button.on{background:var(--panel-3);color:var(--gold)}
+.seg.cyan button.on{background:var(--panel-3);color:var(--cyan)}
+/* what you type into is a dark well, what you press is raised: the two no longer share one fill */
+.cell,.field input,.field select,select.sel,.coach-in textarea,.ai-log textarea,#aiMeal textarea,.rw-f select,.rw-f input{background-color:var(--ink-2)}
+input[style*="--panel-3"],select[style*="--panel-3"],textarea[style*="--panel-3"]{background-color:var(--ink-2)!important}
+/* 2. One accent per card: titles read in the text colour, the icon carries the accent, and an outline is only an outline */
+.card-t{line-height:1.25;margin-bottom:6px}
+.card-t[style*="color"]{color:var(--text)!important}
+.card-t[style*="--go"] .ic{color:var(--go)}
+.card-t[style*="--danger"] .ic{color:var(--danger)}
+.card,.chart-card,.today,.hero,.tool,.ex,.rweek:not(.cur),.supp,.log-row,.compcard,.wd:not(.today),.pillar,.jb,.pace,.track-tabs{border-color:var(--edge)}
+.card[style*="border-color"]{border-color:var(--edge)!important;background:var(--panel)!important}
+.hero{border-radius:var(--r-lg);padding:20px}
+.hero::after{opacity:.45}
+.tb-txt .tb-title{line-height:1.25}
+/* 3. Notes and verdicts: neutral reading text; the tint stays behind it and on the edge */
+.note,.disclaimer,.storage-warn{font-size:14px;line-height:1.55;color:var(--read-hi)}
+.note{border-radius:var(--r-sm)}
+.note.gold,.note.cyan,.note.red,.note.go{border:0;border-left:3px solid;color:var(--read-hi)}
+.note.gold{border-left-color:rgba(255,197,61,.75)}
+.note.cyan{border-left-color:rgba(63,216,200,.7)}
+.note.red{border-left-color:rgba(247,96,96,.8)}
+.note.go{border-left-color:rgba(66,215,125,.7)}
+.verdict{font-size:14px;line-height:1.55}
+.verdict.ok{color:#CFEBDA}
+.verdict.warn{color:#F3D3D3}
+.wk-line{font-size:14px;margin-bottom:14px}
+.topnote{font-size:13.5px;color:var(--read)}
+.topnote .stop{color:#F3D3D3}
+.ai-note,.ai-li-why{color:#F0DFB8}
+.supp-tier.t1 .st-label,.supp-tier.t2 .st-label,.supp-tier.t3 .st-label{color:var(--read-hi)}
+/* 4. Words in the reading face, figures lined up; the mono face is for numbers alone */
+.chart-head .chs,.log-row .lx,.pillar .pmeta,.rr-day,.demo-cue,.gr-row .pt-p,.gm-qi b,.ti-d{font-family:var(--f-body);font-variant-numeric:tabular-nums;font-feature-settings:"tnum" 1}
+.hero-race .hr-s,.mix-items,.ai-pick-m,.set-sep b,.lastt b,.chip b,.ev-type,.ev-type~span{font-family:var(--f-body)!important}
+#gHealth div[style^="font-family:var(--f-mono);font-size:12px"],#milestoneCard span[style*="--f-mono"]{font-family:var(--f-body)!important}
+.chip b,.lastt b,.set-sep b,.gm-qi b{font-weight:700}
+.ai-next .ai-next-t{font-family:var(--f-body);font-weight:700}
+.gc-eat .gc-n{font-family:var(--f-display);font-weight:600;font-size:20px;letter-spacing:-.2px;font-variant-numeric:tabular-nums;font-feature-settings:"tnum" 1}
+/* 5. Reading sizes: paragraphs 13.5 to 15 px on 1.5 or more, supporting lines 13 px */
+.prose{font-size:14.5px;line-height:1.6;color:var(--read)}
+.prose[style*="13.5px"]{font-size:14px!important}
+.today-body{font-size:14.5px;color:var(--read)}
+.card-st{font-size:14px;line-height:1.5;color:var(--text-2)}
+.calc-note,.gc-row,.gc-m,.hw-b p,.ht-row,.skip-w,.ai-hint,.coach-priv,.gm-note,.demo-work,.meal-d{font-size:13.5px;line-height:1.55;color:var(--read)}
+.warmblk,.how-steps,dl.gloss dd,.mp-f,.mp-trim,.coach-hint{font-size:14px;line-height:1.55}
+.warmblk,.how-steps,dl.gloss dd,.mp-trim{color:var(--read)}
+.lastt,.rr-d,.ti-w,.tblk-note,.mix-note,.rc-meta,.rc-advice,.startban .sb-t p,.demo-note{font-size:13px;line-height:1.5;color:var(--read)}
+.hero-race .hr-s{font-size:13.5px;line-height:1.5}
+.chart-head .chs,.log-row .lx,.ls-sum,.lift-set .ls-sum,.fold .ls-sum,.supp-tag,.ph-note,.ph-foot,.ph-wait,.foot-note,.rc-alt{font-size:12.5px}
+.chip,.rr-day,.ex-tag,.rwh-meta p{font-size:12px}
+.ti-d{font-size:12px}
+.log-row .lx.me-x{font-size:13px}
+.refs{font-size:12px;line-height:1.5;color:var(--text-2)}
+#fontCredit,#demoCredit{font-size:12px;line-height:1.5;color:var(--text-3)}
+.foot-note{padding-top:14px}
+/* an opened supplement read brighter and larger than its own heading */
+.supp-b{font-size:14px;line-height:1.55;color:var(--read)}
+.supp-b b,.supp-b strong{color:var(--text)}
+/* the small print that sits under a control: 12 px in the faintest grey was the hardest text in the app to read */
+.card div[style*="font-size:12px;color:var(--text-3)"],.tool div[style*="font-size:12px;color:var(--text-3)"]{font-size:13px!important;line-height:1.5!important;color:var(--text-2)!important}
+.card div[style*="font-size:12px;color:var(--text-2)"]{font-size:13px!important;line-height:1.5}
+/* one tone inside one paragraph */
+.today-body span[style*="--text-2"],.calc-note span[style*="--text-2"],.lastt span[style*="--text-2"],.calc-note span[style*="--text-3"]{color:inherit!important}
+.prose p,.note,.verdict,.calc-note,.card-st,.today-body,.gc-row,.topnote,.lastt,.view-sub,.foot-note{text-wrap:pretty}
+/* 6. Small capitals: the tracking comes down to what 11 px needs */
+.eyebrow,.hero-race .hr-l{letter-spacing:1px}
+.pillar .pi span,.tb-txt .tb-day,.gc-eat .gc-l,.hw-b .lbl,.supp-b .lbl,.rt-lab{letter-spacing:.7px}
+/* 7. A panel inside a card is a fill, not a second outline (the border keeps its width, so nothing moves) */
+.dose,.macro,.lm,.mp-day,.mixcard,.mixcard.go,.mixcard.sep,.hw-b,.demo-b,.wu-set,.plate-vis,.ai-prev,.rw-tally{border-color:transparent}
+.macro,.lm,.rw-tally{background:var(--ink-2)}
+.readout{background:none;border:0;padding:0;margin-top:0}
+.card .tool{background:var(--ink-2);border-color:transparent;border-radius:var(--r)}
+.chip:not(.stretch):not(.rir){border-color:transparent}
+.mealcard{border-color:transparent}
+.price-tbl{background:var(--ink-2);border-color:transparent}
+.pt-row{border-color:var(--edge)}
+.tblk{border-top-color:transparent;border-right-color:transparent;border-bottom-color:transparent}
+.tblk.occasion{background:var(--ink-2)}
+.mp-trim{border-color:transparent;margin:10px}
+/* 8. Rhythm and alignment */
+.tool{margin-bottom:10px}
+.view{padding-bottom:24px}
+.refs .r{padding:5px 0}
+#gHealth .prose{line-height:1.5}
+.wd.today{margin-bottom:0;border-radius:11px}
+.rwh-r{min-width:0}
+.rr-tag{width:4px}
+.rr-tag.tt,.rr-tag.check{background:var(--warn)}
+.rr-tag.walk,.rr-tag.opt{background:var(--go)}
+.runrow{gap:9px}
+.rr-day{width:68px;white-space:nowrap}
+.weekstrip{margin-bottom:10px}
+.gc-eat{margin-bottom:10px}
+@media(min-width:375px){.track-tabs button{flex:1 1 auto;padding:9px 5px}}
+.calc-note:has(+.card),.calc-note:has(+.tool),#runWeeks>.calc-note{margin-bottom:16px}
+.log-list{margin-bottom:16px}
+#raceCal [style*="border"]+.card-st{margin-top:12px}
+/* 9. The tab bar keeps its size and its 2 px line; the active icon sits on a soft pill in its own accent */
+@media(max-width:759px){
+  .tab{isolation:isolate}
+  .tab.active::after{content:"";position:absolute;z-index:-1;top:4px;left:50%;width:38px;height:24px;margin-left:-19px;border-radius:12px;background:currentColor;opacity:.13}
+}
+/* ===== /v21 ===== */
 /* ===== /4D layer: motion off (keep these two rules last) ===== */
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 html[data-motion="off"] *,html[data-motion="off"] *::before,html[data-motion="off"] *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
@@ -5572,6 +5694,15 @@ function stackNoteHTML(){const it=suppBought(),cn=it.filter(i=>i.best.cert&&i.be
 function whereBuyHTML(){const it=suppBought(),C=x=>x.charAt(0).toUpperCase()+x.slice(1),off=it.filter(i=>!i.best.stores),tk=it.filter(i=>pickShops(i.best).includes("Takealot"));
   const per=it.map(i=>`<span class="wb-pick" data-pick="${i.n}">${C(i.best.short)}: ${pickShops(i.best).join(" and ")}, ${i.best.stores?"stores and online":"online only"}</span>`).join("; ");
   return `<b>Where to buy:</b> every pick comes from a trusted South African shop, in a store or online, and nothing is shipped from abroad. ${per}. ${off.length?`Online only means no walk-in shop sells the ${off.map(i=>i.best.short).join(" or the ")} on this list; order it a few days ahead. `:""}${tk.length?`Takealot shows no other seller on the ${tk.map(i=>i.best.short).join(" or ")} listing, so Takealot itself appears to be the seller: that is read from its listing data, and the page does not say it in words. `:""}The shops this list may use: ${FUEL_SHOPS.slice(0,-1).join(", ")} and ${FUEL_SHOPS[FUEL_SHOPS.length-1]} (only when Takealot itself or the brand sells the item), and a brand’s own South African store (${FUEL_BRAND_STORES.join(", ")}). Woolworths prices on the shopping list are its default online prices; the shelf price in your area can differ by a few rand. <b>Your essentials-only cart:</b> creatine, and whey only if your food protein falls short. That’s the whole list — the rest is optional.`;}
+/* K57 (29 Dec 2026): the four paragraphs sit in a fold that is open on a run day and on race day, when he needs them, and closed on every other day. A tap wins for the rest of the visit (_foldOpen, no stored key). */
+function runFuelHTML(m){
+  const when=raceWeekISO(todayISO())?"in race week on Sunday, Tuesday and Thursday’s shake-out (the race evening is below)":wedOpt()?"on Sunday, Tuesday and an optional Wednesday run":"on Sunday and Tuesday";
+  const body=`<div class="prose" style="margin-top:6px"><p>Same daily numbers as Numbers (${m.cal} kcal, ${m.carb} g carbs); ${when}, move more of the carbohydrate toward the run. No new products, no dose change.</p>
+      <p><b>Before a morning run:</b> Eggs &amp; Oats or half the Mass Shake 60-90 minutes before; a short easy run can go on water alone. A run day has no 04:30 stack (the Coach’s Brief says so each morning).</p>
+      <p><b>After:</b> Eggs &amp; Oats, the Mass Shake or the Workhorse Plate within about two hours, as the meal plan already has them.</p>
+      <p><b>Race evening (${raceWhenTxt()}):</b> the Workhorse Plate about 3 hours before, the 20:00 window after the race.</p></div>`;
+  return `<div class="card" id="runFuel" style="border-color:rgba(63,216,200,.35)"><div role="heading" aria-level="3" class="card-t cyan"><span class="ic">${ICON.run}</span>Run days — carbs to the run</div>${foldHTML("runFuelFold","How the carbohydrate moves","before, after, and the race evening",body,["run","race"].includes(dayPlan(todayISO()).kind))}</div>`;
+}
 function renderFuel(){
   const el=document.getElementById("view-fuel"),w=parseFloat(DB.profile.weight)||85;
   const m=macros(curPhase==="hyper"?"hyper":curPhase==="race"?"race":"build");
@@ -5579,11 +5710,7 @@ function renderFuel(){
     <h2 class="view-title">${esc(tabLab("fuel"))}</h2><p class="view-sub">${purposeTxt("fuel")}</p>${jumpBarHTML([["Meal plan","fPlan"],["Shopping","fShop"],["Supplements","fSupp"]])}
     <div class="note go" id="fuelToday"><b>Today: ${fmtInt(m.cal)} kcal and ${m.pro} g protein.</b>${(()=>{const _d=dayPlan(todayISO());const _t=runCarbTxt(_d);return _t?" "+_t:"";})()} Rotate the three days below for variety.</div>
     <div id="fPlan">${fuelLeaveHTML(m)}<div id="mealPlanWrap"></div></div>${aiSlot("chips:fuel")}${aiSlot("meal")}
-    <div class="card" id="runFuel" style="border-color:rgba(63,216,200,.35)"><div role="heading" aria-level="3" class="card-t cyan"><span class="ic">${ICON.run}</span>Run days — carbs to the run</div>
-      <div class="prose" style="margin-top:6px"><p>Same daily numbers as Numbers (${m.cal} kcal, ${m.carb} g carbs); ${raceWeekISO(todayISO())?"in race week on Sunday, Tuesday and Thursday’s shake-out (the race evening is below)":wedOpt()?"on Sunday, Tuesday and an optional Wednesday run":"on Sunday and Tuesday"}, move more of the carbohydrate toward the run. No new products, no dose change.</p>
-      <p><b>Before a morning run:</b> Eggs &amp; Oats or half the Mass Shake 60-90 minutes before; a short easy run can go on water alone. A run day has no 04:30 stack (the Coach’s Brief says so each morning).</p>
-      <p><b>After:</b> Eggs &amp; Oats, the Mass Shake or the Workhorse Plate within about two hours, as the meal plan already has them.</p>
-      <p><b>Race evening (${raceWhenTxt()}):</b> the Workhorse Plate about 3 hours before, the 20:00 window after the race.</p></div></div>
+    ${runFuelHTML(m)}
     <div class="note go"><b>The 5-second supplement version:</b> Creatine (5 g/day${creLoadDay()?", after this week’s 20 g load":""}) and enough protein are 90% of the benefit. Caffeine at 04:30 on lift days. Everything else is small or situational. Most products in the shop are noise.</div>
 
     <div class="card"><div role="heading" aria-level="3" class="card-t" style="color:var(--go)"><span class="ic">${ICON.lift}</span>Personalised Doses <span style="font-size:11px;color:var(--text-3);font-weight:600">· at ${w} kg</span></div>
@@ -5774,9 +5901,12 @@ function p22Score(){const h=liftHistory(),lifts=P22_LIFTS.map(([id,n])=>{const b
   return {lifts,thigh:tape("thigh"),waist:tape("waist")};}
 function p22ScoreHTML(){const t=todayISO();if(t<DAY1_ISO||t>dateAdd(p22End(),28))return ""; /* shown to Sat 23 Jan 2027: four weeks past the block's last day */const sc=p22Score(),f=v=>v.toFixed(1);
   const row=(n,o,u)=>`<div style="display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)"><span>${n}</span><span style="font-family:var(--f-mono);text-align:right">${o.count===0?"not logged yet":o.count===1?f(o.first)+" "+u+" · one so far":f(o.first)+" → "+f(o.last)+" "+u+" ("+(o.d>=0?"+":"")+f(o.d)+")"}</span></div>`;
+  const rows=`<div style="margin-top:8px;font-size:13px">${sc.lifts.map(o=>row(o.n+" e1RM",o,"kg")).join("")}${row("Thigh",sc.thigh,"cm")}${row("Waist",sc.waist,"cm")}</div>`;
+  /* 26 Dec 2026, rest of K57: the six rows stay open while the block is live. From the day after p22End() they sit in a closed fold. The status sentence stays outside it. No stored key. */
+  const detail=p22Live()?rows:foldHTML("p22ScoreFold","The four lifts and two tapes","",rows,false);
   return `<div class="card" id="p22Score"><div role="heading" aria-level="3" class="card-t" style="color:var(--go)"><span class="ic">${ICON.check}</span>Legs &amp; back block — Day 22 scoreboard</div>
   <div class="card-st">${p22Live()?"Day "+p22Day()+" of 22.":"The block ended "+DOW[new Date(p22End()+"T12:00:00").getDay()]+" "+fmtDM(p22End())+"."} Day 1 against your latest logs: best-set estimated one-rep max on the four main lifts, and two tapes. Measured, not promised.</div>
-  <div style="margin-top:8px;font-size:13px">${sc.lifts.map(o=>row(o.n+" e1RM",o,"kg")).join("")}${row("Thigh",sc.thigh,"cm")}${row("Waist",sc.waist,"cm")}</div></div>`;}
+  ${detail}</div>`;}
 function renderTrack(){
   const el=document.getElementById("view-track");
   el.innerHTML=`<h2 class="view-title">${esc(tabLab("track"))}</h2>
@@ -5799,7 +5929,7 @@ function tpDraw(k){if(_tpDrawn[k]||!TP_DRAW[k])return;_tpDrawn[k]=true;TP_DRAW[k
 /* K92 (22 Dec 2026): data that arrives while he is on Track (a Strava sync, the account copy, another open copy, a restore) redraws the open pane where it stands.
    The page used to be built again from the top: the pane closed onto Weight, the page jumped to its start and a half-typed number was gone. The other panes are
    drawn afresh when they are opened. A row in sight keeps its place on the screen, so a new row above it cannot slide another row under his finger. */
-function trkKey(e){const D=(e&&e.dataset)||{};if(e&&e.id)return "#"+CSS.escape(e.id);for(const k of ["delr","delw","delme","dk","rg"])if(D[k]!=null)return "[data-"+k+'="'+CSS.escape(D[k])+'"]';return "";}
+function trkKey(e){const D=(e&&e.dataset)||{};if(e&&e.id)return "#"+CSS.escape(e.id);for(const k of ["delr","delw","delme","dk","rg","phdel","phv"])if(D[k]!=null)return "[data-"+k+'="'+CSS.escape(D[k])+'"]';return "";}
 function trackRefresh(){try{const pane=document.querySelector("#view-track .track-pane.on"),k=pane?pane.id.slice(3):"";if(!TP_DRAW[k])return false;
   const a=document.activeElement,inP=!!a&&a!==pane&&pane.contains(a),y=window.scrollY,sw=_gm.sw;
   const mark=e=>{const q=trkKey(e);if(!q)return ()=>null;const i=[...pane.querySelectorAll(q)].indexOf(e);return ()=>pane.querySelectorAll(q)[i]||null;};
@@ -5809,9 +5939,11 @@ function trackRefresh(){try{const pane=document.querySelector("#view-track .trac
   {const t=todayISO();["wDate","meDate"].forEach(i=>{const e=document.getElementById(i);if(e&&e.max!==t){if(e.value===e.max)e.value=t;e.max=t;}});}
   _tpDrawn={};
   if(k==="regions"&&inP&&a.matches('#rwCard input:not([type="checkbox"]),#rwCard select')){ /* he is in a field of the Rewards card, which this pane draws: everything else in it that a log moves is brought up to date around the card, and the whole pane is drawn when it is next opened (Home has blocks of the same id, so they are looked up in the pane) */
-    const g=gmSafe();if(g&&g.started){[["gmQuests",gmQuestHTML],["gmWeeks",gmWeeksHTML]].forEach(([id,f])=>{const e=pane.querySelector("#"+id);if(e)e.outerHTML=f(g);});gmScrubTo(sw||g.wk);}rwRepaintLight();}
+    const g=gmSafe();if(g&&g.started)gmRefreshTrackWeek(pane,g,sw);rwRepaintLight();}
   else{_tpDrawn[k]=true;TP_DRAW[k]();if(k==="regions"&&sw){const sl=document.getElementById("gmWk");if(sl){sl.value=sw;gmScrubTo(sw);}}} /* the past week he was looking at stays */
-  const p=document.getElementById("p22Score");if(p)p.outerHTML=p22ScoreHTML();aiSlotSync("chips:track");
+  const p=document.getElementById("p22Score");if(p){const on=!!a&&a.matches("#p22ScoreFold .tool-h");p.outerHTML=p22ScoreHTML();
+    if(on){const f=document.getElementById("p22ScoreFold"),h=f&&f.querySelector(".tool-h");if(h){axSync(f);h.focus({preventScroll:true});}}} /* the header he stands on was replaced: the new one takes the focus, set up as a button first */
+  aiSlotSync("chips:track");
   if(inP&&!document.contains(a)){const n=back()||document.querySelector('.track-tabs button[data-tp="'+k+'"]');if(n)n.focus({preventScroll:true});}
   const r2=find?find():null,d=r2?r2.getBoundingClientRect().top-top:y-window.scrollY;if(Math.abs(d)>=1)window.scrollBy(0,d);
   return true;}catch(e){return false;}}
@@ -6014,17 +6146,35 @@ async function phShare(){const all=await phAll();if(!all.length)return;const fil
     toast(n===files.length?"Saved "+n+" photo"+(n===1?"":"s"):busy?"Saved "+n+" of "+files.length+" photos. "+SAVE_BUSY_TXT+" for the rest":"Saved "+n+" of "+files.length+" photos — tap Save photos again for the rest",n===files.length,n!==files.length);return;}
   try{if(navigator.canShare&&navigator.canShare({files})){await navigator.share({files,title:"Comeback Blueprint photos"});return;}}catch(err){if(err&&err.name==="AbortError")return;}
   files.forEach((f,i)=>setTimeout(()=>{const a=document.createElement("a");a.href=URL.createObjectURL(f);a.download=f.name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},2000);},i*250));}
+/* The IndexedDB read finishes after trackRefresh. Follow the control that has
+   focus when the list changes, even if the user moved on during the read. */
+function phReplace(el,html){
+  const a=document.activeElement,key=el.contains(a)?trkKey(a):"",rect=key&&a.getBoundingClientRect();
+  el.innerHTML=html;
+  if(!key)return;
+  const next=el.querySelector(key);
+  // A removed photo must never transfer a second Enter to a different Delete.
+  if(!next||next.disabled){focusTarget(document.querySelector("#phCard h3"));return;}
+  focusTarget(next);
+  if(rect.height&&rect.top>=0&&rect.bottom<=window.innerHeight){
+    const dy=next.getBoundingClientRect().top-rect.top;
+    if(Math.abs(dy)>=1)window.scrollBy(0,dy);
+  }
+}
+var _phRead=0;
 function renderPhotos(){const el=document.getElementById("phBody");if(!el)return;
-  phAll().then(all=>{_phURLs.forEach(u=>URL.revokeObjectURL(u));_phURLs=[];const url=p=>{const u=URL.createObjectURL(p.blob);_phURLs.push(u);return u;};
-    if(!all.length){el.innerHTML=emptyMsg("No photos yet. Take front, side and back in the same light and spot; the Roadmap marks every photo week.");return;}
+  const read=++_phRead,current=()=>read===_phRead&&el.isConnected;
+  phAll().then(all=>{if(!current())return;
+    _phURLs.forEach(u=>URL.revokeObjectURL(u));_phURLs=[];const url=p=>{const u=URL.createObjectURL(p.blob);_phURLs.push(u);return u;};
+    if(!all.length){phReplace(el,emptyMsg("No photos yet. Take front, side and back in the same light and spot; the Roadmap marks every photo week."));return;}
     const pose=all.some(p=>p.pose===_phView)?_phView:all[all.length-1].pose,mine=all.filter(p=>p.pose===pose),first=mine[0],last=mine[mine.length-1];
     const fig=(p,cap)=>`<figure><img src="${url(p)}" alt="${cap} ${phName(p.pose).toLowerCase()} photo, ${fmtShort(p.date)}"><figcaption><span>${cap}</span><span>${fmtShort(p.date)} ’${p.date.slice(2,4)}</span></figcaption></figure>`;
     const kb=all.reduce((n,p)=>n+(p.bytes||0),0)/1024,size=kb<1024?Math.max(1,Math.round(kb))+" KB":(kb/1024).toFixed(1)+" MB";
-    el.innerHTML=`<div class="seg ph-seg" role="group" aria-label="Photo pose">${PH_POSES.map(([k,l])=>`<button data-phv="${k}"${k===pose?' class="on"':""}${all.some(p=>p.pose===k)?"":" disabled"}>${l}</button>`).join("")}</div>`
+    phReplace(el,`<div class="seg ph-seg" role="group" aria-label="Photo pose">${PH_POSES.map(([k,l])=>`<button data-phv="${k}"${k===pose?' class="on"':""}${all.some(p=>p.pose===k)?"":" disabled"}>${l}</button>`).join("")}</div>`
       +`<div class="ph-cmp">${mine.length>1?fig(first,"First")+fig(last,"Latest"):fig(last,"Latest")+`<div class="ph-wait">Take the next ${phName(pose).toLowerCase()} photo in your next photo week to compare the two side by side.</div>`}</div>`
       +`<div class="log-list ph-list${yrOff(all)?" yr":""}">${[...all].reverse().map(p=>`<div class="log-row"><span class="ph-th"><img src="${url(p)}" alt=""></span><span class="ld">${(yrOff(all)?fmtShortY:fmtShort)(p.date)}</span><span class="lx">${phName(p.pose)}</span><button class="del" data-phdel="${esc(p.id)}" aria-label="Delete ${phName(p.pose).toLowerCase()} photo, ${fmtShort(p.date)}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4h8v2m-9 0l1 14h8l1-14" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>`).join("")}</div>`
-      +`<div class="ph-foot"><span>${all.length} photo${all.length===1?"":"s"} · ${size} on this phone. Photos are not in the JSON backup (too large): save a copy here.</span><button class="btn btn-ghost" id="phShare">Save photos to Files or iCloud</button></div>`;})
-  .catch(()=>{el.innerHTML=emptyMsg("Photos need browser storage, and this browser is blocking it here, so the photo buttons are off.");document.querySelectorAll("#phCard [data-ph]").forEach(b=>{b.disabled=true;});});}
+      +`<div class="ph-foot"><span>${all.length} photo${all.length===1?"":"s"} · ${size} on this phone. Photos are not in the JSON backup (too large): save a copy here.</span><button class="btn btn-ghost" id="phShare">Save photos to Files or iCloud</button></div>`);})
+  .catch(()=>{if(!current())return;phReplace(el,emptyMsg("Photos need browser storage, and this browser is blocking it here, so the photo buttons are off."));document.querySelectorAll("#phCard [data-ph]").forEach(b=>{b.disabled=true;});});}
 function renderMeasure(){
   const arr=[...DB.measure].sort((a,b)=>a.date.localeCompare(b.date)),el=document.getElementById("meChart");
   const waist=arr.filter(m=>m.waist!=null).map(m=>({x:m.date,value:m.waist})),arm=arr.filter(m=>m.arm!=null).map(m=>({x:m.date,value:m.arm}));
@@ -6458,10 +6608,9 @@ function renderGuide(){
     <div class="r"><b>Riegel (1981)</b> — Endurance time-prediction model, used for the run-pace estimates.</div>
   </div><div class="note cyan" style="margin-top:12px"><b>When to see a doctor.</b> Stop and get medical help today for chest pain or tightness, fainting or near-fainting, a racing or irregular heartbeat during training, or breathlessness out of proportion to the effort. See a doctor this week for yellow eyes or skin, dark urine or itching that will not settle (stop ashwagandha first), joint pain that lasts more than a couple of weeks or wakes you at night, or a blood-pressure reading the pharmacy calls high.</div>
   <div class="disclaimer"><b>Note:</b> Educational information, not medical advice. Add load gradually, especially on the heavy hinges at 85–100 kg, to protect your joints. See a doctor before an aggressive surplus or any new training load if you have health concerns.</div></div>
-  ${aboutTabHTML("guide","The science behind the build — why the structure looks like this, what the ceiling means, and why running is back: small, smart and behind the lifting.")}
+  ${aboutTabHTML("guide","The science behind the build — why the structure looks like this, what the ceiling means, and why running is back: small, smart and behind the lifting."+(window.EX3D_CREDIT?`<p id="demoCredit" style="margin:10px 0 0">3D exercise figure: ${window.EX3D_CREDIT.map(esc).join(" ")}</p>`:""))}
   <p class="foot-note">The Comeback Blueprint · Muscle · Strength · Health · FFMI 25 · Day 1 ${DOW[new Date(DAY1_ISO+"T12:00:00").getDay()]} ${fmtDM(DAY1_ISO)} ${DAY1_ISO.slice(0,4)}${DAY1_ISO===START_ISO?" · week 1 starts the same day":DAY1_ISO>START_ISO?" · week 1 from "+dS(START_ISO):" · cycle from "+dS(START_ISO)}</p>
-  <p class="foot-note" id="fontCredit" style="padding-top:0">Type: Manrope (copyright 2018 The Manrope Project Authors), Space Grotesk (copyright 2020 The Space Grotesk Project Authors) and IBM Plex Mono (copyright 2017 IBM Corp., Reserved Font Name “Plex”), all three used under the SIL Open Font License 1.1. The fonts and the full licence travel inside this app file.</p>
-  ${window.EX3D_CREDIT?`<p class="foot-note" id="demoCredit" style="padding-top:0">3D exercise figure: ${window.EX3D_CREDIT.map(esc).join(" ")}</p>`:""}`;
+  <p class="foot-note" id="fontCredit" style="padding-top:0">Type: Manrope (copyright 2018 The Manrope Project Authors), Space Grotesk (copyright 2020 The Space Grotesk Project Authors) and IBM Plex Mono (copyright 2017 IBM Corp., Reserved Font Name “Plex”), all three used under the SIL Open Font License 1.1. The fonts and the full licence travel inside this app file.</p>`;
 }
 /* ===== INIT ===== */
 function safeStep(n,f){try{f();}catch(e){try{window.onerror(n+": "+(e&&e.message||e),"",0,0,e);}catch(_){}}}
@@ -7618,7 +7767,32 @@ function gmBlockNote(ws){try{const st=gmLiftDays(ws,gmFallback()).map(d=>{const 
 /* Race week’s Thursday Upper B, by the grid’s own date: its calf raises are out of the week’s dose (review A-S1). */
 function gmSkipToday(){try{const t=liftISO();return liftKeyFor(t)==="upperB"&&gmSkip("upperB",t,"lb9");}catch(e){return false;}}
 /* Track > Regions: the figure on top with Front / Back, the line for the chosen muscle, the bars, the rules */
-function gmTrackTopHTML(s){return `<div class="chart-card gm-top" id="gmTop"><div class="chart-head"><h3>Your body — week ${planWeek()}</h3><span class="chs">${s.lastWeek?"last week until your first set":"this week"}</span></div>${gmFigHTML("track",1)}
+/* Keep the live figure, replay controls and Rewards draft mounted during a sync.
+   The heading, badge and key must describe the same snapshot as the bars. */
+function gmRefreshTrackWeek(pane,s,sw){
+  const top=pane.querySelector("#gmTop");if(!top)return;
+  if(!top.querySelector("#gmView")){gmScrubTo(sw||s.wk);return;} /* the plain fallback card has no figure or slider to keep: only the bars are brought up to date */
+  const fresh=document.createElement("template");fresh.innerHTML=gmTrackTopHTML(s);
+  const read=q=>fresh.content.querySelector(q);
+  for(const q of [".chart-head","#gmKey-track","#gmWeeks","#gmQuests"]){
+    const old=top.querySelector(q),updated=read(q);if(old&&updated)old.replaceWith(updated);
+  }
+  top.querySelectorAll(".gm-note").forEach(note=>note.remove());
+  top.append(...fresh.content.querySelectorAll(".gm-note"));
+  const wrap=top.querySelector("#gmWrap-track");
+  if(wrap){
+    wrap.classList.toggle("lw",s.lastWeek);
+    wrap.querySelector(".gm-lw:not(.gm-past)")?.remove();
+    const badge=read("#gmWrap-track .gm-lw");if(badge)wrap.append(badge);
+  }
+  const slider=top.querySelector("#gmWk"),controls=read("#gmScrub");
+  if(slider&&!controls){gmPlayStop();top.querySelector("#gmScrub").remove();}
+  else if(!slider&&controls){top.querySelector("#gmView").after(controls);gmScrubWire(pane);}
+  const week=Math.min(sw||s.wk,s.wk),current=top.querySelector("#gmWk");
+  if(current){current.max=s.wk;current.value=week;}
+  gmScrubTo(week);
+}
+function gmTrackTopHTML(s){return `<div class="chart-card gm-top" id="gmTop"><div class="chart-head"><h3>Your body — week ${s.wk}</h3><span class="chs">${s.lastWeek?"last week until your first set":"this week"}</span></div>${gmFigHTML("track",1)}
   <div class="seg gm-view" role="group" aria-label="Turn the figure" id="gmView">${(()=>{const y=_gm.ui&&_gm.ui.yaw_track,bk=isFinite(y)&&Math.abs(Math.atan2(Math.sin(y),Math.cos(y)))>Math.PI/2;return `<button type="button" data-gmv="front" aria-pressed="${bk?"false":"true"}"${bk?"":` class="on"`}>Front</button><button type="button" data-gmv="back" aria-pressed="${bk?"true":"false"}"${bk?` class="on"`:""}>Back</button>`;})()}</div>
   ${gmScrubHTML(s)}${gmKeyHTML("track",s)}<div class="gm-line" id="gmLine-track" aria-live="polite">${_gm.ui&&_gm.ui.sel?esc(gmDetailTxt(_gm.ui.sel,s)):"Tap a muscle or a bar below for its numbers."}</div>${gmWeeksHTML(s)}${gmQuestHTML(s)}${gmNotesHTML(s)}</div>`;}
 /* One colour rule for the bars and the body (review B-S1): the percentage of this week's plan, rounded as the bar draws it, picks the band;
