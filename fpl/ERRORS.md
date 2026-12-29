@@ -3866,3 +3866,9 @@ CAUGHT: by reading the failed run's log, then by running the same suites locally
 FIX: the live checks were left as they are. `origin/claude/project-thread-3v9a8b` was merged locally; `data/next_plan.json` was unchanged. E-286's one-week fixtures, E-291's GW19 label, and E-299's search were finished as those entries now say. Nothing was published.
 RULE: after a deadline, a red at `qa/verify.sh` on the three live checks named here is expected until the next full pull. A red anywhere else is a real red. Never loosen those tests to make the gate green.
 TEST: the suites named in the hand-over's local run of 30 December. WebKit and iOS were not run on this machine.
+
+### E-302 · v110 · closed · the preview kept showing matches in play after losing connectivity (29 Dec 2026)
+CAUSE: The fixture card listened for a connection returning but never handled a disconnect. A pending request could keep the old reading on screen and block the reconnect request.
+CAUGHT: Chromium on the built page, with a stalled fixture response and a simulated loss of connectivity. The previous count stayed visible and the offline check timed out.
+RULE: Clear the reading and abort the request on disconnect. Suspend polling until retry or reconnect. Only the current request may update the card. A hidden tab refreshes on return.
+TEST: `qa/rollover.cjs` stalls a refresh, simulates disconnection and reconnection, and checks that one fresh response replaces the old match count while the plan stays locked.
