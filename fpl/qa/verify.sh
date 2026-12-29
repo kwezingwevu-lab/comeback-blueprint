@@ -711,6 +711,57 @@ console.log("--bg "+bg+" = manifest theme_color = manifest background_color = th
 if [ $? -eq 0 ]; then ok "pwa-colours-are-the-bg-token-and-cannot-drift" "$theme_out"
 else bad "pwa-colours-are-the-bg-token-and-cannot-drift" "$theme_out"; fi
 
+# I18b · the page head carries the host's search description, and it names nobody (E-292)
+# The host asks every page for a plain description in a claude:search meta right after the title.
+# The page is public, so every viewer can read it: it is two to four sentences, under 600
+# characters, with no digit (so no entry id, score or price) and none of the manager's own names.
+search_out="$(MC_ROOT="$ROOT" node -e '
+const fs=require("fs"), path=require("path");
+const R=process.env.MC_ROOT;
+const html=fs.readFileSync(path.join(R,"dist","index.html"),"utf8");
+const D=JSON.parse(fs.readFileSync(path.join(R,"data","mc_data.json"),"utf8"));
+function faults(page){
+  const bad=[];
+  const all=page.match(/<meta name="claude:search" content="[^"]*">/g)||[];
+  if(all.length!==1){ bad.push(all.length+" claude:search metas, wanted one"); return bad; }
+  const head=page.slice(0,page.indexOf("</head>"));
+  const t=head.indexOf("</title>"), at=head.indexOf(all[0]);
+  if(t<0||at<t) bad.push("the description is not after the title inside the head");
+  if(at>8192) bad.push("the description starts past the first 8 KB");
+  const txt=all[0].replace(/^<meta name="claude:search" content="/,"").replace(/">$/,"");
+  if(txt.length<80||txt.length>=600) bad.push("length "+txt.length);
+  const sents=txt.split(/\.(?:\s+|$)/).filter(Boolean).length;
+  if(sents<2||sents>4) bad.push(sents+" sentences");
+  if(/[0-9]/.test(txt)) bad.push("it holds a digit");
+  if(/[@<>&]/.test(txt)) bad.push("it holds one of @ < > &");
+  const own=[];
+  const c=D.classic||{}, d=D.draft||{};
+  [c.name,(d.league||{}).name,(d.entry||{}).name,d.name].forEach(function(n){ if(typeof n==="string"&&n.length>2) own.push(n); });
+  (c.leagues||[]).forEach(function(l){ if(l&&typeof l.name==="string"&&l.name.length>2) own.push(l.name); });
+  if(typeof c.name==="string"&&/^(\S+)\u2019s |^(\S+)\x27s /.test(c.name)) own.push(c.name.split(/[\u2019\x27]s /)[0]);
+  const low=txt.toLowerCase();
+  own.forEach(function(n){ if(low.indexOf(String(n).toLowerCase())>=0) bad.push("it names "+JSON.stringify(n)); });
+  return bad;
+}
+const real=faults(html);
+if(real.length){ console.log(real.join("; ")); process.exit(1); }
+const tag=html.match(/<meta name="claude:search" content="[^"]*">/)[0];
+const own0=(D.classic&&typeof D.classic.name==="string")?D.classic.name:"";
+const muts=[
+  ["removed", html.replace(tag,"")],
+  ["doubled", html.replace(tag,tag+tag)],
+  ["a digit", html.replace(tag,tag.replace(" dashboard"," dashboard for entry 12345"))],
+  ["one sentence", html.replace(tag,"<meta name=\"claude:search\" content=\"A page about a fantasy football team with nothing else said about it at all, in one long sentence only\">")]
+];
+if(own0) muts.push(["the manager\x27s team name", html.replace(tag,tag.replace(" dashboard"," dashboard of "+own0))]);
+const asleep=muts.filter(function(m){ return m[1]===html||faults(m[1]).length===0; }).map(function(m){ return m[0]; });
+if(asleep.length){ console.log("mutations not caught: "+asleep.join(", ")); process.exit(1); }
+const txt=tag.replace(/^<meta name="claude:search" content="/,"").replace(/">$/,"");
+console.log("one description after the title, "+txt.length+" characters, "+txt.split(/\.(?:\s+|$)/).filter(Boolean).length+" sentences, no digit, none of the manager\x27s names; "+muts.length+" planted faults caught");
+' 2>&1)"
+if [ $? -eq 0 ]; then ok "page-head-carries-the-search-description-and-names-nobody" "$search_out"
+else bad "page-head-carries-the-search-description-and-names-nobody" "$search_out"; fi
+
 # I19 · the shipped page registers the worker ONLY over http(s) — executed, not grepped
 # dist/index.html is opened from a file:// URL today. A service-worker registration from one
 # rejects, and on some engines throws; either way it would be a regression in the mode the app

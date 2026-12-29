@@ -3786,3 +3786,11 @@ OPEN:
 - The new chain checks of `qa/plan_legality.cjs` do not run under its reference options, and FX1's mutation proves the armband half of its claim only.
 RULE: a day's test restatements are read by someone who did not write them before the block is pushed.
 TEST: `qa/plan_legality.cjs` (the three E-291 lines), `qa/calibration.cjs` part (j), `qa/components.cjs` RW1.
+
+### E-292 · v110 · closed · the page never carried the host's search description; every publish since the first went out without it (29 Dec 2026)
+WHAT: the host's rules for a page ask for a plain description in a `claude:search` meta right after the title, and ask every edit of a page to add it where it is missing. The built page had none, on this build and on every one before it. Nothing on the page was wrong for it; the rule was not met.
+CAUSE: the publish step in the hand-over lists what to send and what to read back, and never said to read the host's page rules again before a publish. They were read on 29 December because the publish came from a new session.
+CAUGHT: at the publish step of the GW18 block, before anything was sent, by reading the host's guide and then the head of the built page.
+FIX: `build.cjs` writes the description after the title: four sentences, 418 characters, on what the page is and how it looks, with no name, id or figure in it, because the page is public and every viewer can read it. The second full local gate, six minutes in, was stopped for the change and started again on the new build.
+RULE: the host's page rules are read before every publish, and the head of the built page is read against them.
+TEST: `qa/verify.sh` I18b (38 of 38): one description, after the title and inside the first 8 KB, two to four sentences, under 600 characters, no digit and none of the manager's own names; five planted faults (removed, doubled, a digit, one sentence, his team's name) each go red.

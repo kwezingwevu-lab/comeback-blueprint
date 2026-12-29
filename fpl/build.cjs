@@ -806,6 +806,9 @@ function page(js) {
     "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1, viewport-fit=cover\">",
     "<meta name=\"color-scheme\" content=\"dark\">",
     "<title>FPL Mission Control " + APP_VERSION + "</title>",
+    /* The host's search description (E-292): what the page is, in plain words, with no name, id or
+       saved figure in it, because every viewer of a public page can read it. */
+    "<meta name=\"claude:search\" content=\"FPL Mission Control is a Fantasy Premier League planning dashboard for one manager's Classic and Draft teams. It sets out the transfers, captain, starting eleven, bench order and chip timing for the coming gameweeks, with projected points and how sure each call is. It is a dark, card-based page with tabs, sized for a phone. Also known as an FPL planner, a fantasy football team optimiser or a gameweek decision tool.\">",
     /* The installable half. theme_color, background_color and this meta are all the app's own
        --bg token, read out of src/ui.jsx at build time: the manifest cannot carry a colour in
        a format that understands var(--bg), so the only safe copy is a derived one. verify.sh
