@@ -1,6 +1,9 @@
 # LEARNINGS.md — gotchas that must never recur (add the day they happen)
 
 See CLAUDE.md §6 for the numbered list. Additions:
+- 2026-12-25 — WebKit can widen the Runs pane to tablet size while its charts still show the previous phone widths. Wait for each SVG to match its new drawing width before measuring the labels. A fixed 600 ms wait read 321 px instead of 560 px on a busy machine.
+- 2026-12-24 — The photo list finishes reading IndexedDB after Track restores focus. Check focus again immediately before replacing the list, identify a photo by its date and pose, and ignore a read that a newer one has overtaken. Browser checks must wait for the original button to leave the page.
+- 2026-12-23 — When keeping a Rewards input mounted during sync, refresh the week heading, badge and replay range along with the bars. Test both the first set and a week change, including the week when the replay slider first appears.
 - 2026-11-17: "import" was both a banned word on the Guide and the name of the health-data Import button on the Guide's watch card. The check leaves that card out by element (as it does the equipment tier), and copy that had to say what excluding imports cost was phrased without the word ("what buying only from South African shops gave up").
 - 2026-11-17: Dis-Chem's JSON-LD offer price is the special (R391.49) while the shelf price is R434.99; a drift tool comparing the offer price would call every special a price change. The evidence records `special`, and a match is a hand check.
 - 2026-11-17: The live drift run on 17 Nov met bot checks at Wellness Warehouse (a "Verifying your connection" page, even for the Shopify .js record), Dis-Chem and Faithful to Nature: those lines are "check by hand", and the Shopify path now says it got a web page instead of crashing on JSON.parse. Woolworths' catalogue search missed a live product (Organic Potatoes 1.5 kg) and reported it missing; the tool now reads the product's own page first.

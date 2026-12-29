@@ -4920,13 +4920,29 @@ const FXRO="window.addEventListener('error',function(e){if(/ResizeObserver loop/
   T('V183-11 the Home week strip reads Sun 7 Feb 2027 (race week, an easy 6 km) "Easy", Sun 6 Dec 2026 "Long" and Sun 10 Jan 2027 (the deload long easy run) "Long"',a==='Easy'&&b2==='Long'&&c==='Long',J3({a,b2,c}));}
  // V183-12: Guide, Events and Lift copy (F22, F24, F25, F28, F29, F31)
  {const g=await fz('2026-12-05',async()=>{const W=ms=>new Promise(r=>setTimeout(r,ms));switchView('guide');await W(350);OPENALL('guide');return document.getElementById('view-guide').textContent.replace(/\s+/g,' ');});
-  const ev=await fz('2026-12-05',async()=>{const W=ms=>new Promise(r=>setTimeout(r,ms));switchView('run');await W(350);OPENALL('run');return document.getElementById('view-run').textContent.replace(/\s+/g,' ');});
+  // Read the actual Events fold. Wait for its controls, never for the expected wording.
+  const events=await ctxPage('2026-12-05');
+  let ev,evError='';
+  try{
+    await events.evaluate(()=>switchView('run'));
+    const header=await events.waitForSelector('#view-run.active #about-run .tool-h',{visible:true,timeout:5000});
+    await header.evaluate(h=>{if(!h.parentElement.classList.contains('open'))h.click();});
+    await events.waitForSelector('#view-run.active #about-run.open .calc-note',{visible:true,timeout:5000});
+  }catch(e){evError=String(e.message||e).slice(0,300);}
+  try{
+    ev=await E183(events,()=>{
+      const text=selector=>(document.querySelector(selector)?.textContent||'').replace(/\s+/g,' ').trim();
+      return {about:text('#view-run #about-run .calc-note'),obsolete:/one of them hard/.test(text('#view-run'))};
+    });
+    ev={...ev,err:evError||ev?.err,errors:events.__errs.slice()};
+  }finally{await done(events);}
   const lf=await fz('2026-12-05',async()=>{const W=ms=>new Promise(r=>setTimeout(r,ms));goToExtras();await W(500);return document.getElementById('view-lift').innerHTML;});
   T('V183-12a Guide week line: "Tue run (by the week: the 1 km check, an easy run, a 5 km trial, or threshold or 10 km-pace work)" and "Race week drops Legs B, moves Upper B to Thursday and races on Friday."; no "Tue quality run"',
    /Tue run \(by the week: the 1 km check, an easy run, a 5 km trial, or threshold or 10 km-pace work\)/.test(g)&&/Race week drops Legs B, moves Upper B to Thursday and races on Friday\./.test(g)&&!/Tue quality run/.test(g),'');
   T('V183-12b Guide words: the "quality run" entry starts "A hard Tuesday run, in the weeks the plan has one" and holds "Other Tuesdays hold the 1 km check"; the deload paragraph says "the same movements at about 65% of your last full-week loads, 3+ reps in reserve" (no "half the sets"); the recovery paragraph says "walk and move every day (your daily step target)" (no "on rest days")',
    /A hard Tuesday run, in the weeks the plan has one: threshold or 10 km-pace work\. Other Tuesdays hold the 1 km check/.test(g)&&/every 6th week is a deload — the same movements at about 65% of your last full-week loads, 3\+ reps in reserve/.test(g)&&!/half the sets, lighter loads/.test(g)&&/walk and move every day \(your daily step target\) to pump blood/.test(g)&&!/walk and move on rest days/.test(g),'');
-  /* 11 Dec 2026, v18.5 (premise change, LEDGER 43) */T('V183-12c Events "About this tab": "two runs a week, plus an easy Wednesday walk, and the Tuesday run changes by the week"; no "one of them hard"',/two runs a week, plus an easy Wednesday walk, and the Tuesday run changes by the week/.test(ev)&&!/one of them hard/.test(ev),'');
+  /* 11 Dec 2026, v18.5 (premise change, LEDGER 43) */T('V183-12c Events "About this tab": "two runs a week, plus an easy Wednesday walk, and the Tuesday run changes by the week"; no "one of them hard"',
+   !ev.err&&!ev.errors.length&&/two runs a week, plus an easy Wednesday walk, and the Tuesday run changes by the week/.test(ev.about)&&ev.obsolete===false,J3(ev));
   T('V183-12d Lift > Extras > Face Pull: "fits the optional Extras pump on any day", no "perfect for a rest day"',/fits the optional Extras pump on any day/.test(lf)&&!/perfect for a rest day/.test(lf),'');}
  // V183-13: coachText, the AI context and the day-plan tool follow the plan (F23, F26, F27)
  {const ct=async iso=>fz(iso,()=>({t:coachText().replace(/\s+/g,' '),w:JSON.stringify(aiContext('home')),d:(()=>{const o=window.aiCan;window.aiCan=()=>true;try{const t=aiTools().find(x=>x.name==='get_day_plan');return t?t.description:null;}finally{window.aiCan=o;}})()}));
@@ -5702,6 +5718,69 @@ const FXRO="window.addEventListener('error',function(e){if(/ResizeObserver loop/
  T('V194-2c the focus stays on the Deadlift test’s Delete when an older test comes in before it and a heavier one of the same day after it, so the press deletes the test it stood on; and on the second of two runs that are alike, which keeps its place on the screen; the Day 22 scoreboard under the panes takes a new tape',!dl.err&&/Deadlift/.test(dl.a)&&dl.a===dl.b&&dl.l==='140'&&dl.two===1&&dl.dy<=1&&dl.p22&&dl.errs.length===0,JT(dl));
  const ot=await tq('2026-12-23',seed,async()=>{const o={};switchView('track');await W(200);await tab('measure');document.getElementById('meNeck').value='38,5';const d=JSON.parse(localStorage.getItem('cb2_measure'));d.push({date:'2026-12-21',waist:87.5});localStorage.setItem('cb2_measure',JSON.stringify(d));window.dispatchEvent(new StorageEvent('storage',{key:'cb2_measure',storageArea:localStorage}));await W(600);o.open=openP();o.n=document.querySelectorAll('#meList .log-row').length;o.v=document.getElementById('meNeck').value;return o;});
  T('V194-2d a tape saved in another open copy of the app shows up in the open Tapes pane, with the neck he had half typed still in its field',!ot.err&&ot.open==='measure/measure'&&ot.n===2&&ot.v==='38,5'&&ot.errs.length===0,JT(ot));
+ const week=await tq('2026-12-11',{cb2_sessions:[LS('legsA','2026-12-06','ga1')]},async()=>{
+   switchView('track');await W(150);await tab('regions');
+   const id=x=>document.getElementById(x),goal=id('rw-vit-goal'),fig=id('gmFig-track');
+   document.querySelectorAll('#rwCard details').forEach(d=>d.open=true);goal.focus();goal.value='83';
+   const advance=d=>{const R=Object.getPrototypeOf(Date),now=new R(d+'T09:00:00+02:00').getTime();
+     window.Date=class extends R{constructor(...x){super(...(x.length?x:[now]));}static now(){return now;}};
+     rerenderAll();};
+   const read=()=>[document.querySelector('#gmTop h3').textContent,document.querySelector('#gmTop .chs').textContent,
+     id('gmWrap-track').classList.contains('lw'),!!document.querySelector('#gmWrap-track .gm-lw:not(.gm-past)'),
+     id('gmWk')?.max,id('gmWk')?.value].join('|');
+   const o={first:!id('gmWk')};advance('2026-12-12');o.second=read();
+   DB.sessions.push({id:'wk2',day:'legsA',loc:'gym',dateISO:'2026-12-12',entries:{ga1:[{r:'8',w:'40'}]}});DB.save();rerenderAll();
+   o.logged=read();o.held=document.activeElement===goal&&goal.value==='83'&&fig===id('gmFig-track');
+   const slider=id('gmWk');if(slider){slider.value='1';slider.dispatchEvent(new Event('input',{bubbles:true}));await W(150);}
+   advance('2026-12-19');o.replay=read();o.past=id('gmPast')?.textContent;
+   if(id('gmNow'))id('gmNow').click();o.live=read();return o;});
+ T('V194-3a a week change during a Rewards edit adds a working replay slider. The first set clears Last week without replacing the figure or the draft',
+   !week.err&&week.first&&week.held&&week.second==='Your body — week 2|last week until your first set|true|true|2|2'&&week.logged==='Your body — week 2|this week|false|false|2|2'&&!week.errs.length,JT(week));
+ T('V194-3b replay keeps the chosen week across another rollover. Back to this week reaches the new end',
+   !week.err&&week.replay==='Your body — week 3|last week until your first set|true|true|3|1'&&/^Week 1 · past/.test(week.past)&&week.live.endsWith('|3|3')&&!week.errs.length,JT(week));
+ // Photos are read from IndexedDB after the synchronous Track redraw. Exercise the keyboard on the new list.
+ const photos=await ctxPage('2026-12-23');
+ await photos.evaluate(async()=>{
+   const c=document.createElement('canvas');c.width=c.height=4;
+   const buf=await new Promise(resolve=>c.toBlob(b=>resolve(b.arrayBuffer()),'image/png'));
+   for(const date of ['2026-12-12','2026-12-19'])await phPut({id:date+'-front',date,pose:'front',w:4,h:4,type:'image/png',buf,bytes:buf.byteLength});
+   switchView('track');document.querySelector('.track-tabs button[data-tp="measure"]').click();
+ });
+ const target='[data-phdel="2026-12-19-front"]';
+ await photos.waitForSelector(target);
+ const y=await photos.evaluate(async selector=>{
+   const del=document.querySelector(selector);del.scrollIntoView({block:'center'});del.focus({preventScroll:true});
+   const y=del.getBoundingClientRect().top;
+   await phPut({...((await phAll())[0]),id:'2026-12-22-front',date:'2026-12-22'});
+   rerenderAll();return y;
+ },target);
+ await photos.waitForSelector('[data-phdel="2026-12-22-front"]');
+ const kept=await photos.evaluate(selector=>({same:document.activeElement===document.querySelector(selector),top:document.querySelector(selector).getBoundingClientRect().top}),target);
+ T('V194-4a a newer photo arrives while Delete has focus. The same photo stays under the cursor and in place',kept.same&&Math.abs(kept.top-y)<=1,JT({y,kept}));
+ await photos.keyboard.press('Enter');
+ const removed=await photos.waitForSelector(target,{hidden:true,timeout:3000}).then(()=>true,()=>false);
+ const left=await photos.evaluate(async()=>({ids:(await phAll()).map(x=>x.id),heading:document.activeElement===document.querySelector('#phCard h3')}));
+ T('V194-4b Enter removes only the focused photo. The heading receives focus instead of the next Delete button',removed&&left.heading&&left.ids.join()==='2026-12-12-front,2026-12-22-front',JT(left));
+ const moved=await photos.evaluate(async()=>{
+   const measure=document.getElementById('meNeck'),share=document.getElementById('phShare');
+   share.focus();rerenderAll();measure.focus();measure.value='38,5';
+   for(let i=0;share.isConnected&&i<100;i++)await new Promise(r=>setTimeout(r,50));
+   return !share.isConnected&&document.activeElement===measure&&measure.value==='38,5';
+ });
+ T('V194-4c the late photo redraw leaves a newer edit alone',moved&&!photos.__errs.length,JT(photos.__errs));
+ const ordered=await photos.evaluate(async()=>{
+   const read=phAll,rows=await read(),pending=[];
+   try{
+     phAll=()=>new Promise(resolve=>pending.push(resolve));
+     renderPhotos();renderPhotos();
+     pending[1](rows);await Promise.resolve();
+     const newest=document.querySelector('#phBody [data-phdel]');
+     pending[0]([]);await Promise.resolve();
+     return newest?.isConnected&&newest.dataset.phdel===rows[rows.length-1].id;
+   }finally{phAll=read;}
+ });
+ T('V194-4d an older read finishing last cannot clear a newer photo list',ordered);
+ await done(photos);
 }
 
 await b.close();
