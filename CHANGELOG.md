@@ -11,6 +11,14 @@
 - If a change from another tab is waiting to load, Track refreshes before editing these entries and keeps your unfinished inputs.
 - The offline page and icons load from this build’s cache even if a separate app has a copy of the same file.
 
+## 29 Dec 2026 - a direct link on every event that has a page (K110; built and pushed, not yet on the app's page; not yet in main)
+
+Kwezi's words are LEDGER 80.
+- 80 of the 82 events still to come on the app's own list now carry a link: 31 to an entry page, 11 to the organiser's or venue's page, 36 to the Central Gauteng Athletics fixture list and 2 to a sport's own calendar (HYROX, powerlifting). Two have none: the Arnold Classic (no 2027 page found; one of its old addresses now serves a casino page) and the July RAC 10 km (the only 2027 page is for a May race). The goal race's card has its link too, and so do the six parkruns, parkrun registration, Pirates and Randburg Harriers in the weekly block.
+- The label says what the link is (Entry page, Event page, Fixture list, Calendar), and a line under the calendar counts them.
+- Three notes changed on what the pages said: Biogen's general entries are sold out; Berg en Dal's online entries close on 31 Dec 2026; SAPF shows its Gauteng championships already held in December.
+- Pirates' times now follow the club's own page (Thu 17:45, 17:30 in winter; Sun 06:30), in place of the "Homerun" times no page showed any more.
+
 ## 29 Dec 2026 - the 3D figure shows the load through the rep (K109; on the app's page since 21:42; in the open pull request, not yet in main)
 
 Kwezi's words are LEDGER 77.

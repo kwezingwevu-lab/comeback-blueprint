@@ -1,0 +1,879 @@
+{
+  "date": "2026-12-29",
+  "method": "One agent per batch found each page and opened it; a second agent tried to refute the address (other event, edition, date or a dead page). Rows marked \"main session\" were read or settled by the session that wrote this file. Quotes are what the finder or the main session read, not a re-reading of every line by the second agent.",
+  "records": [
+    {
+      "name": "Gauteng Bench Press & Powerlifting Championships (SA Powerlifting)",
+      "iso": "",
+      "ym": "2027-01",
+      "url": "https://new.powerliftingsa.co.za/calendar",
+      "kind": "calendar",
+      "seen_name": "SAPF Competition Calendar",
+      "quote": "The Calendar. Every meet that matters this season — from provincial qualifiers to international championships",
+      "checked": "second agent",
+      "also_read": {
+        "url": "https://new.powerliftingsa.co.za/events/gauteng-classic-provincial-championships",
+        "quote": "Gauteng Classic and Equipped Powerlifting and BP Provincial Championships: provincial powerlifting meet on 2-6 December 2026; Results: Gauteng_Champs_2027_-_All_Results.pdf",
+        "checked": "main session"
+      }
+    },
+    {
+      "name": "New Year’s Day parkrun, Bryanston",
+      "iso": "2027-01-01",
+      "ym": "2027-01",
+      "url": "https://www.parkrun.co.za/special-events",
+      "kind": "event",
+      "seen_name": "Bryanston parkrun, New Year's Day",
+      "quote": "This page shows events who have declared that they are staging an event on New Year's Day (1 January 2027). Bryanston parkrun ✅",
+      "checked": "second agent"
+    },
+    {
+      "name": "Berg en Dal Night Race",
+      "iso": "2027-01-06",
+      "ym": "2027-01",
+      "url": "https://racepass.com/za/races/berg-dal-night-race",
+      "kind": "entry",
+      "seen_name": "Berg en Dal Night Race | 2027",
+      "quote": "takes place on Wednesday, 6 January 2027 at Hoërskool Noordheuwel... Online entries close 31 December 2026.",
+      "checked": "second agent"
+    },
+    {
+      "name": "Biogen Half-Marathon",
+      "iso": "2027-01-10",
+      "ym": "2027-01",
+      "url": "https://www.biogen21.co.za/",
+      "kind": "event",
+      "seen_name": "Biogen 21K 2027",
+      "quote": "Sunday 10 Jan 2027; the entry page it links to says entries are sold out",
+      "checked": "second agent; read again in the main session"
+    },
+    {
+      "name": "Prime View Trail Run & Walk",
+      "iso": "2027-01-10",
+      "ym": "2027-01",
+      "url": "https://www.entryninja.com/events/85016",
+      "kind": "entry",
+      "seen_name": "Prime View Trail Run/Walk - 10 January 2027",
+      "quote": "Prime View Trail Run/Walk - 10 January 2027 ... Venue Prime View Adventure & Leisure, Olifantsfontein",
+      "checked": "second agent"
+    },
+    {
+      "name": "TinMan Joburg #1 Triathlon 2027",
+      "iso": "2027-01-17",
+      "ym": "2027-01",
+      "url": "https://www.entryninja.com/events/84733",
+      "kind": "entry",
+      "seen_name": "TinMan Joburg #1",
+      "quote": "TinMan Joburg #1. Date Sun, 17 Jan. Venue PRIME VIEW, Olifantsfontein. The 2027 TINMAN Series is back at Prime View",
+      "checked": "second agent"
+    },
+    {
+      "name": "Varsity Kudus 15 km & 10 km Road Race",
+      "iso": "2027-01-17",
+      "ym": "2027-01",
+      "url": "https://secure.onreg.com/onreg2/front/step1.php?id=8203",
+      "kind": "entry",
+      "seen_name": "Varsity Kudus 15km & 10km Road Race 2027",
+      "quote": "Varsity Kudus 15km & 10km Road Race 2027 ... Date: 17/01/2027 Location: WITS University",
+      "checked": "second agent"
+    },
+    {
+      "name": "Johnson Crane Hire Marathon",
+      "iso": "2027-01-24",
+      "ym": "2027-01",
+      "url": "https://secure.onreg.com/onreg2/front/step1.php?id=8089",
+      "kind": "entry",
+      "seen_name": "Johnson Crane Hire Marathon 2027",
+      "quote": "Date: 24/01/2027. Location: Willowmoore Park Main Stadium, Benoni. Entries are now open for the 44th Edition of the Johnson Crane Hire Marathon",
+      "checked": "second agent"
+    },
+    {
+      "name": "Springs Striders Marathon",
+      "iso": "2027-01-31",
+      "ym": "2027-01",
+      "url": "https://www.entryninja.com/events/84637",
+      "kind": "entry",
+      "seen_name": "Springs Striders 2027",
+      "quote": "Springs Striders 2027. Sun, 31 Jan 2027. 5–42 km. Hoërskool Hugenote, Springs",
+      "checked": "second agent"
+    },
+    {
+      "name": "Joburg North City Marathon",
+      "iso": "2027-02-07",
+      "ym": "2027-02",
+      "url": "https://secure.onreg.com/onreg2/front/step1.php?id=7790",
+      "kind": "entry",
+      "seen_name": "RunZone presents Pareto Joburg North City Marathon 2027",
+      "quote": "Date: 07/02/2027 Location: Cresta Shopping Centre, Republic Road",
+      "checked": "second agent"
+    },
+    {
+      "name": "Pirara Marathon",
+      "iso": "2027-02-07",
+      "ym": "2027-02",
+      "url": "https://secure.onreg.com/onreg2/front/step1.php?id=8206",
+      "kind": "entry",
+      "seen_name": "Pirara Marathon 2027",
+      "quote": "Pirara Marathon 2027... taking place at Laudium Stadium on 07 February 2027",
+      "checked": "second agent"
+    },
+    {
+      "name": "Randburg Harriers Valentine’s 10K",
+      "iso": "2027-02-12",
+      "ym": "2027-02",
+      "url": "https://secure.onreg.com/onreg2/front/step1.php?id=8148",
+      "kind": "entry",
+      "seen_name": "Randburg Harriers Valentines 10km and 5km Race 2027",
+      "quote": "Randburg Harriers Valentines 10km and 5km Race 2027. Date: 12/02/2027. Location: Randburg Sports Complex. ENTRIES ARE OFFICIALLY OPEN!",
+      "checked": "second agent"
+    },
+    {
+      "name": "Westgate Race",
+      "iso": "2027-02-14",
+      "ym": "2027-02",
+      "url": "https://secure.onreg.com/onreg2/front/step1.php?id=8142",
+      "kind": "entry",
+      "seen_name": "Westgate Family Run 2027",
+      "quote": "Roodepoort Athletics Club are proud to present the Westgate Family Run on Sunday 14 February 2027, starting at Westgate Shopping Centre, Entrance 2",
+      "checked": "second agent"
+    },
+    {
+      "name": "Sunrise Monster",
+      "iso": "2027-02-20",
+      "ym": "2027-02",
+      "url": "https://secure.onreg.com/onreg2/front/step1.php?id=8192",
+      "kind": "entry",
+      "seen_name": "Sunrise Monster 2027",
+      "quote": "Sunrise Monster 2027. Date: 20/02/2027 Location: Harlequin Club, Groenkloof, Pretoria",
+      "checked": "second agent"
+    },
+    {
+      "name": "Pirates 21 km Half-Marathon",
+      "iso": "2027-02-21",
+      "ym": "2027-02",
+      "url": "https://secure.onreg.com/onreg2/front/step1.php?id=8200",
+      "kind": "entry",
+      "seen_name": "Pirates 21k Powered by Medshield 2027",
+      "quote": "Pirates 21k Powered by Medshield 2027. Date: 21/02/2027. Location: Pirates Club, Braeside Road, Greenside",
+      "checked": "second agent"
+    },
+    {
+      "name": "Cotlands Run to Play",
+      "iso": "2027-02-27",
+      "ym": "2027-02",
+      "url": "https://secure.onreg.com/onreg2/front/step1.php?id=7920",
+      "kind": "entry",
+      "seen_name": "Cotlands Run to Play powered by Old Parks Sports Club 2027",
+      "quote": "Date: Saturday, 27 February 2027 Venue: Old Parks Sports Club, 1 Garden Rd, Bordeaux, Randburg",
+      "checked": "second agent"
+    },
+    {
+      "name": "Balwin Sport Pretoria Marathon",
+      "iso": "2027-02-28",
+      "ym": "2027-02",
+      "url": "https://secure.onreg.com/onreg2/front/step1.php?id=8224",
+      "kind": "entry",
+      "seen_name": "Balwin Run Series Pretoria 2027",
+      "quote": "Date: 28/02/2027 Location: PHSOB Club, Lynnwood Pretoria ... The Pretoria Marathon, hosted by Phobians Athletics Club",
+      "checked": "second agent"
+    },
+    {
+      "name": "Cape Gate Vaal Marathon",
+      "iso": "2027-02-28",
+      "ym": "2027-02",
+      "url": "https://secure.onreg.com/onreg2/front/step1.php?id=8191",
+      "kind": "entry",
+      "seen_name": "Cape Gate Vaal Marathon 2027",
+      "quote": "The 2027 Cape Gate Vaal Marathon is taking place on Sunday 28 February 2027.",
+      "checked": "second agent"
+    },
+    {
+      "name": "Legends Township Marathon",
+      "iso": "2027-02-28",
+      "ym": "2027-02",
+      "url": "https://secure.onreg.com/onreg2/front/step1.php?id=8168",
+      "kind": "entry",
+      "seen_name": "Legends Township Marathon 2027",
+      "quote": "will be held on Sunday 28 February 2027 at the Eldorado Park Soccer Fields",
+      "checked": "second agent"
+    },
+    {
+      "name": "Cradle Ultra-Trail",
+      "iso": "2027-03-06",
+      "ym": "2027-03",
+      "url": "https://entrytickets.co.za/cradleultratrail",
+      "kind": "entry",
+      "seen_name": "Cradle Ultra-Trail",
+      "quote": "Cradle Ultra-Trail. Saturday 6th March 2027, The Pavilion, Cradle Boutique Hotel, Cradle of Humankind. Enter Now",
+      "checked": "second agent"
+    },
+    {
+      "name": "Deadly Dozen Fitness Race — Johannesburg, March",
+      "iso": "2027-03-06",
+      "ym": "2027-03",
+      "url": "https://www.deadlydozen.com/deadly-dozen-johannesburg",
+      "kind": "event",
+      "seen_name": "Deadly Dozen Johannesburg - 6 March 2027",
+      "quote": "6 March 2027 University of Johannesburg Athletics Track; also in Johannesburg: Deadly Dozen 7 March 2027; each with its own ticket link",
+      "checked": "main session"
+    },
+    {
+      "name": "StaminoGro Edenvale Marathon",
+      "iso": "2027-03-07",
+      "ym": "2027-03",
+      "url": "https://secure.onreg.com/onreg2/front/step1.php?id=8179",
+      "kind": "entry",
+      "seen_name": "Edenvale 42.2km Marathon, 10 Miler and 5km Fun Run 2027",
+      "quote": "The 2027 StaminoGro Edenvale Marathon ... will take place on Sunday, March 7th starting and finishing at Edenvale High School",
+      "checked": "second agent"
+    },
+    {
+      "name": "Westrand Marathon",
+      "iso": "2027-03-07",
+      "ym": "2027-03",
+      "url": "https://secure.onreg.com/onreg2/front/step1.php?id=8232",
+      "kind": "entry",
+      "seen_name": "Westrand Marathon 2027",
+      "quote": "Westrand Marathon 2027 | Online Entries. Date: 07/03/2027 Location: Tambotie Mall, Randfontein",
+      "checked": "second agent"
+    },
+    {
+      "name": "Johannesburg City Marathon (ex-Jackie Gibson)",
+      "iso": "2027-03-14",
+      "ym": "2027-03",
+      "url": "https://secure.onreg.com/onreg2/front/step1.php?id=8096",
+      "kind": "entry",
+      "seen_name": "Johannesburg City Marathon 2027",
+      "quote": "Johannesburg City Marathon 2027. Date: 14/03/2027 Location: Klipriviersberg Recreation Centre, Kibler Park",
+      "checked": "second agent"
+    },
+    {
+      "name": "SA Classic Powerlifting Championships",
+      "iso": "2027-03-17",
+      "ym": "2027-03",
+      "url": "https://new.powerliftingsa.co.za/events/sa-classic-powerlifting-provincial-championship",
+      "kind": "event",
+      "seen_name": "SA Classic Powerlifting Championship 2027",
+      "quote": "SA Classic Powerlifting Championship 2027: national powerlifting meet on 17-20 March 2027 in Potchefstroom.",
+      "checked": "second agent"
+    },
+    {
+      "name": "Trojan Om Die Dam",
+      "iso": "2027-03-20",
+      "ym": "2027-03",
+      "url": "https://www.omdiedammarathon.co.za/",
+      "kind": "event",
+      "seen_name": "Trojan Om Die Dam 2027",
+      "quote": "CONQUER THE DAM IN 2027 ... Saturday 20 March 2027, Hartbeespoort Dam",
+      "checked": "second agent"
+    },
+    {
+      "name": "Alex 10k",
+      "iso": "2027-03-21",
+      "ym": "2027-03",
+      "url": "https://secure.onreg.com/onreg2/front/step1.php?id=8218",
+      "kind": "entry",
+      "seen_name": "Alex 10k 2027",
+      "quote": "Date: 21/03/2027 Location: Altrec Sports Complex",
+      "checked": "second agent"
+    },
+    {
+      "name": "Goldfields South Deep Road Race",
+      "iso": "2027-03-21",
+      "ym": "2027-03",
+      "url": "https://centralgautengathletics.co.za/Home/FixtureDetails/114",
+      "kind": "fixture",
+      "seen_name": "Goldfield's South Deep Race",
+      "quote": "Goldfield's South Deep Race 21 Mar 2027 · Donaldson Dam ... ISMO Athletics Club · 21km, 10km and 5km Fun Run",
+      "checked": "second agent"
+    },
+    {
+      "name": "Qhubeka AC Human Rights Day Half Marathon",
+      "iso": "2027-03-22",
+      "ym": "2027-03",
+      "url": "https://secure.onreg.com/onreg2/front/step1.php?id=8204",
+      "kind": "entry",
+      "seen_name": "Qhubeka AC Human Rights Half Marathon Race 2027",
+      "quote": "Qhubeka AC Human Rights Half Marathon Race 2027. Date: 22/03/2027. Location: School of Achievement, Germiston",
+      "checked": "second agent"
+    },
+    {
+      "name": "Lesedi Easter Marathon",
+      "iso": "2027-03-29",
+      "ym": "2027-03",
+      "url": "https://secure.onreg.com/onreg2/front/step1.php?id=8139",
+      "kind": "entry",
+      "seen_name": "Lesedi Easter Marathon 2027",
+      "quote": "On Monday, 29 March 2027, that idea returns bigger, stronger, and brighter for the 3rd Edition of the Lesedi Easter Marathon",
+      "checked": "second agent"
+    },
+    {
+      "name": "Wellness Race",
+      "iso": "2027-04-10",
+      "ym": "2027-04",
+      "url": "https://centralgautengathletics.co.za/Home/FixtureDetails/118",
+      "kind": "fixture",
+      "seen_name": "Wellness Race",
+      "quote": "Wellness Race. 10 Apr 2027 · Marks Park. Alexandra Athletics Club · 10km",
+      "checked": "second agent"
+    },
+    {
+      "name": "TinMan Joburg #2 Triathlon 2027",
+      "iso": "2027-04-11",
+      "ym": "2027-04",
+      "url": "https://entry.bactive.com/events/84734",
+      "kind": "entry",
+      "seen_name": "TinMan Joburg #2",
+      "quote": "TinMan Joburg #2. Date Sun, 11 Apr 2027. Venue PRIME VIEW, Olifantsfontein. Enter now",
+      "checked": "second agent"
+    },
+    {
+      "name": "Benoni Northerns Marathon",
+      "iso": "2027-04-18",
+      "ym": "2027-04",
+      "url": "https://centralgautengathletics.co.za/Home/FixtureDetails/119",
+      "kind": "fixture",
+      "seen_name": "BNAC Marathon",
+      "quote": "18 Apr 2027 · Benoni Northerns Sports Club, 1 Brodigan Street, Northmead, Benoni. 48km, 42km, 21km, 10km and 5km Fun Run",
+      "checked": "second agent"
+    },
+    {
+      "name": "Alan Robb Marathon",
+      "iso": "2027-04-25",
+      "ym": "2027-04",
+      "url": "https://germistoncallies.co.za/races.html",
+      "kind": "event",
+      "seen_name": "Actom Power Marathon 2027 (Alan Robb)",
+      "quote": "Actom Power Marathon 2027. Sunday 25 April 2027 Germiston Stadium. 42.2km 21.1km 10km 5km fun run",
+      "checked": "second agent"
+    },
+    {
+      "name": "Arnold Classic Africa — Multisport Festival & Expo",
+      "iso": "",
+      "ym": "2027-05",
+      "url": null,
+      "kind": "none",
+      "seen_name": "",
+      "quote": "",
+      "checked": "second agent"
+    },
+    {
+      "name": "Virgin Active HYROX Johannesburg — autumn edition",
+      "iso": "",
+      "ym": "2027-05",
+      "url": "https://hyrox.com/find-my-race/",
+      "kind": "calendar",
+      "seen_name": "Find My Race | HYROX",
+      "quote": "Virgin Active HYROX Cape Town || 25. Mar. 2027– 28. Mar. 2027",
+      "checked": "second agent"
+    },
+    {
+      "name": "Carnival City Marathon",
+      "iso": "2027-05-01",
+      "ym": "2027-05",
+      "url": "https://secure.onreg.com/onreg2/front/step1.php?id=8221",
+      "kind": "entry",
+      "seen_name": "MNS Attorneys Marathon at Carnival City 2027",
+      "quote": "Mamepe Striders AC are excited to announce the third edition of the MNS Attorneys Marathon at Carnival City on 1 May 2027.",
+      "checked": "second agent"
+    },
+    {
+      "name": "Miway Wally Hayward Marathon",
+      "iso": "2027-05-01",
+      "ym": "2027-05",
+      "url": "https://racepass.com/za/races/wally-hayward-marathon",
+      "kind": "entry",
+      "seen_name": "Miway Wally Hayward Marathon | 2027",
+      "quote": "Celebrate the 50th MiWay Wally Hayward Marathon on 1 May 2027 with 42.2km, 21.1km, 10km and Fun Run events in Centurion",
+      "checked": "second agent"
+    },
+    {
+      "name": "Colgate Road Race",
+      "iso": "2027-05-02",
+      "ym": "2027-05",
+      "url": "https://centralgautengathletics.co.za/Home/FixtureDetails/122",
+      "kind": "fixture",
+      "seen_name": "Colgate Road Race",
+      "quote": "Colgate Road Race 02 May 2027 · Boksburg Stadium ... Boksburg Athletics Club · 32km, 15km and 5km Fun Run",
+      "checked": "second agent"
+    },
+    {
+      "name": "Cradle of Humankind Race",
+      "iso": "2027-05-08",
+      "ym": "2027-05",
+      "url": "https://centralgautengathletics.co.za/Home/FixtureDetails/123",
+      "kind": "fixture",
+      "seen_name": "Cradle of Humankind Race",
+      "quote": "Cradle of Humankind Race. 08 May 2027 · Lotz Kontrei. Krugersdorp Road Runners · 32km, 21km, 10km and 5km Fun Run",
+      "checked": "second agent"
+    },
+    {
+      "name": "Modderfontein Road Race (half marathon)",
+      "iso": "2027-05-09",
+      "ym": "2027-05",
+      "url": "https://centralgautengathletics.co.za/Home/FixtureDetails/124",
+      "kind": "fixture",
+      "seen_name": "Modderfontein Half Marathon",
+      "quote": "09 May 2027 · Taroko Trail Park, Modderfontein. Inkamana Athletics Club · 21km, 10km and 5km Fun Run",
+      "checked": "second agent"
+    },
+    {
+      "name": "TinMan Joburg #3 Triathlon 2027",
+      "iso": "2027-05-16",
+      "ym": "2027-05",
+      "url": "https://www.entryninja.com/events/84735",
+      "kind": "entry",
+      "seen_name": "TinMan Joburg #3",
+      "quote": "TinMan Joburg #3. Date Sun, 16 May 2027. Venue PRIME VIEW, Olifantsfontein",
+      "checked": "second agent"
+    },
+    {
+      "name": "UJ Future Walk & Run, May",
+      "iso": "2027-05-29",
+      "ym": "2027-05",
+      "url": "https://centralgautengathletics.co.za/Home/FixtureDetails/125",
+      "kind": "fixture",
+      "seen_name": "UJ Future Walk Run",
+      "quote": "UJ Future Walk Run, 29 May 2027, UJ Bunting Road Campus. UJ Athletics Club, 10km and 5km Fun Run",
+      "checked": "second agent"
+    },
+    {
+      "name": "Standard Bank Run",
+      "iso": "2027-05-30",
+      "ym": "2027-05",
+      "url": "https://centralgautengathletics.co.za/Home/FixtureDetails/126",
+      "kind": "fixture",
+      "seen_name": "Standard Bank race",
+      "quote": "Standard Bank race 30 May 2027 · Marks Park ... Standard Bank Athletics Club · 10km and 5km",
+      "checked": "second agent"
+    },
+    {
+      "name": "Race Against Cancer",
+      "iso": "2027-06-20",
+      "ym": "2027-06",
+      "url": "https://centralgautengathletics.co.za/Home/FixtureDetails/127",
+      "kind": "fixture",
+      "seen_name": "Race Against Cancer",
+      "quote": "Race Against Cancer. 20 Jun 2027 · Orlando Communal Hall. Orlando Athletics Club · 21km, 10km and 5km Fun Run",
+      "checked": "second agent"
+    },
+    {
+      "name": "Fat Cats 10 km",
+      "iso": "2027-06-27",
+      "ym": "2027-06",
+      "url": "https://centralgautengathletics.co.za/Home/FixtureDetails/128",
+      "kind": "fixture",
+      "seen_name": "Fat Cats 10km",
+      "quote": "27 Jun 2027 · Mall of Africa. Fat Cats Athletics Club · 10km and 5km",
+      "checked": "second agent"
+    },
+    {
+      "name": "Discovery 702 Walk the Talk",
+      "iso": "",
+      "ym": "2027-07",
+      "url": "https://702walkthetalk.co.za/",
+      "kind": "event",
+      "seen_name": "702 Jozi My Jozi Walk the Talk",
+      "quote": "Thank You 702 Land. See You in 2027",
+      "checked": "second agent"
+    },
+    {
+      "name": "RAC 10 km Road Race",
+      "iso": "",
+      "ym": "2027-07",
+      "url": null,
+      "kind": "none",
+      "seen_name": "RAC 21 & 10km Road race 2027",
+      "quote": "Sun, 23 May 2027, Ferndale On Republic. Entry fees and an online entry link for 2027 have not been published yet. Left without a link: the page is for the May 21 and 10 km, not this July slot.",
+      "checked": "main session, after review"
+    },
+    {
+      "name": "Gallopers 15 km",
+      "iso": "2027-07-04",
+      "ym": "2027-07",
+      "url": "https://centralgautengathletics.co.za/Home/FixtureDetails/129",
+      "kind": "fixture",
+      "seen_name": "Gallopers 15km and 5km",
+      "quote": "Gallopers 15km and 5km, 04 Jul 2027, Laerskool Leondale. Gallopers Athletics Club, 15km and 5km Fun Run",
+      "checked": "second agent"
+    },
+    {
+      "name": "Gerald Fox Memorial Race",
+      "iso": "2027-07-11",
+      "ym": "2027-07",
+      "url": "https://centralgautengathletics.co.za/Home/FixtureDetails/130",
+      "kind": "fixture",
+      "seen_name": "Gerald Fox Memorial Race with Discovery Vitality",
+      "quote": "Gerald Fox Memorial Race with Discovery Vitality 11 Jul 2027 · Johannesburg Zoo ... Rocky Road Runners",
+      "checked": "second agent"
+    },
+    {
+      "name": "Run the North (Northgate Road Race)",
+      "iso": "2027-07-18",
+      "ym": "2027-07",
+      "url": "https://centralgautengathletics.co.za/Home/FixtureDetails/131",
+      "kind": "fixture",
+      "seen_name": "Run the North",
+      "quote": "Run the North. 18 Jul 2027 · Northgate Shopping Centre. Roodepoort Athletics Club · 10km and 5km",
+      "checked": "second agent"
+    },
+    {
+      "name": "Randburg Harriers Challenge",
+      "iso": "2027-07-25",
+      "ym": "2027-07",
+      "url": "https://centralgautengathletics.co.za/Home/FixtureDetails/132",
+      "kind": "fixture",
+      "seen_name": "Randburg Harriers Challenge Vitality Series",
+      "quote": "25 Jul 2027 · Randburg Sports Complex. Randburg Harriers Athletics Club · 21km, 10km and 5km Fun Run",
+      "checked": "second agent"
+    },
+    {
+      "name": "Clearwater Mall Race",
+      "iso": "2027-08-01",
+      "ym": "2027-08",
+      "url": "https://centralgautengathletics.co.za/Home/FixtureDetails/135",
+      "kind": "fixture",
+      "seen_name": "Clearwater Mall Race",
+      "quote": "Clearwater Mall Race. 01 Aug 2027 · Clearwater Mall. Panorama Athletics Club · 21km, 10km, 5km Fun Run",
+      "checked": "second agent"
+    },
+    {
+      "name": "Soweto Cabal Challenge",
+      "iso": "2027-08-01",
+      "ym": "2027-08",
+      "url": "https://centralgautengathletics.co.za/Home/FixtureDetails/134",
+      "kind": "fixture",
+      "seen_name": "Soweto Cabal Challenge",
+      "quote": "Soweto Cabal Challenge, 01 Aug 2027, University of Johannesburg, Soweto Campus. Soweto Cabal Athletics Club, 10km and 5km Fun Run",
+      "checked": "second agent"
+    },
+    {
+      "name": "Old Eds Road Race",
+      "iso": "2027-08-08",
+      "ym": "2027-08",
+      "url": "https://centralgautengathletics.co.za/Home/FixtureDetails/137",
+      "kind": "fixture",
+      "seen_name": "Old Eds Road Road Race with Discovery Vitality",
+      "quote": "08 Aug 2027 · Old Eds Sports Club, Houghton. Old Edwardian Athletics Club · 21km, 10km and 5km Fun Run",
+      "checked": "second agent"
+    },
+    {
+      "name": "The Wedge Road Race",
+      "iso": "2027-08-14",
+      "ym": "2027-08",
+      "url": "https://centralgautengathletics.co.za/Home/FixtureDetails/170",
+      "kind": "fixture",
+      "seen_name": "The Wedge Road Race",
+      "quote": "The Wedge Road Race, 14 Aug 2027, The Wedge Shopping Mall, 255 Rivonia Road, Morningside Corner. Run and Walk for Life, 10km and 5km",
+      "checked": "second agent"
+    },
+    {
+      "name": "Wanderers Road Race",
+      "iso": "2027-08-22",
+      "ym": "2027-08",
+      "url": "https://centralgautengathletics.co.za/Home/FixtureDetails/140",
+      "kind": "fixture",
+      "seen_name": "Wanderers Road Race witth Dicovery Vitality",
+      "quote": "Wanderers Road Race witth Dicovery Vitality 22 Aug 2027 · Wanderers Club ... Wanderers Athletics Club · 21km, 10km and 5km Fun Run",
+      "checked": "second agent"
+    },
+    {
+      "name": "Midrand Striders Chamberlain Country Classic",
+      "iso": "2027-08-29",
+      "ym": "2027-08",
+      "url": "https://centralgautengathletics.co.za/Home/FixtureDetails/142",
+      "kind": "fixture",
+      "seen_name": "Midrand Striders Chamberlain Country Classic",
+      "quote": "Midrand Striders Chamberlain Country Classic 29 Aug 2027 · Kyalami Corner Shopping Centre",
+      "checked": "second agent"
+    },
+    {
+      "name": "Sandton City Marathon",
+      "iso": "2027-09-05",
+      "ym": "2027-09",
+      "url": "https://centralgautengathletics.co.za/Home/FixtureDetails/143",
+      "kind": "fixture",
+      "seen_name": "Sandton City Marathon",
+      "quote": "Sandton City Marathon. 05 Sep 2027 · Sandton City Shopping Centre. Run Zone Athletics Club · 42km, 21km, 10km and 5km Fun Run",
+      "checked": "second agent"
+    },
+    {
+      "name": "Vitality Chicken Run",
+      "iso": "2027-09-10",
+      "ym": "2027-09",
+      "url": "https://centralgautengathletics.co.za/Home/FixtureDetails/144",
+      "kind": "fixture",
+      "seen_name": "Vitality Chicken Run",
+      "quote": "10 Sep 2027 · Ellis Park. Team Vitality · 10km and 5km, 17h00",
+      "checked": "second agent"
+    },
+    {
+      "name": "Kham Royal Kingdom Half Marathon",
+      "iso": "2027-09-12",
+      "ym": "2027-09",
+      "url": "https://centralgautengathletics.co.za/Home/FixtureDetails/146",
+      "kind": "fixture",
+      "seen_name": "Kham Royal Kingdom Half Marathon",
+      "quote": "Kham Royal Kingdom Half Marathon, 12 Sep 2027, Greenhills Stadium. Colossus Aerobic Athletics Club, 21km, 10km and 5km Fun Run",
+      "checked": "second agent"
+    },
+    {
+      "name": "Pirates 10 km",
+      "iso": "2027-09-12",
+      "ym": "2027-09",
+      "url": "https://centralgautengathletics.co.za/Home/FixtureDetails/145",
+      "kind": "fixture",
+      "seen_name": "Pirates 10km",
+      "quote": "Pirates 10km, 12 Sep 2027, 25 Braeside Road, Greenside. Pirates Running Club, 10km",
+      "checked": "second agent"
+    },
+    {
+      "name": "TinMan Joburg #4 Triathlon 2027",
+      "iso": "2027-09-12",
+      "ym": "2027-09",
+      "url": "https://entry.bactive.com/events/84736",
+      "kind": "entry",
+      "seen_name": "TinMan Joburg #4",
+      "quote": "Sun, 12 Sept 2027, PRIME VIEW, Olifantsfontein. Enter now",
+      "checked": "main session"
+    },
+    {
+      "name": "Frontie Fun Run",
+      "iso": "2027-09-18",
+      "ym": "2027-09",
+      "url": "https://centralgautengathletics.co.za/Home/FixtureDetails/147",
+      "kind": "fixture",
+      "seen_name": "Frontie Fun Run",
+      "quote": "Frontie Fun Run 18 Sep 2027 · Laerskool Fontainebleau ... Hoerskool Randburg Atletiek Klub · 10km and 5km",
+      "checked": "second agent"
+    },
+    {
+      "name": "Balwin Sport Jeppe Marathon 2027",
+      "iso": "2027-09-19",
+      "ym": "2027-09",
+      "url": "https://jeppemarathon.co.za/",
+      "kind": "event",
+      "seen_name": "Balwin Run Series Jeppe",
+      "quote": "2027 Entries Opening Soon! ... The Balwin Run Series Jeppe is an official Two Oceans Marathon and Comrades Marathon qualifier.",
+      "checked": "second agent"
+    },
+    {
+      "name": "Absa Run Your City Joburg 10K",
+      "iso": "2027-09-24",
+      "ym": "2027-09",
+      "url": "https://runyourcityseries.com/",
+      "kind": "event",
+      "seen_name": "Absa RUN YOUR CITY JOBURG 10K",
+      "quote": "Friday, 24 September 2027, 08h00, Mary Fitzgerald Square",
+      "checked": "main session"
+    },
+    {
+      "name": "UJ Future Walk & Run, September",
+      "iso": "2027-09-25",
+      "ym": "2027-09",
+      "url": "https://centralgautengathletics.co.za/Home/FixtureDetails/150",
+      "kind": "fixture",
+      "seen_name": "UJ Future Walk Run",
+      "quote": "25 Sep 2027 · UJ Bunting Road Campus. UJ Athletics Club · 10km and 5km Fun Run",
+      "checked": "second agent"
+    },
+    {
+      "name": "South Africa Day 8 km Fun Run",
+      "iso": "2027-10-02",
+      "ym": "2027-10",
+      "url": "https://secure.onreg.com/onreg2/front/step1.php?id=8017",
+      "kind": "entry",
+      "seen_name": "South Africa Day 8km Fun Run 2027",
+      "quote": "South Africa Day 8km Fun Run 2027. Date: 02/10/2027 Location: Sophiatown Extreme Park",
+      "checked": "second agent"
+    },
+    {
+      "name": "Supa Store Soweto Family Fun Run",
+      "iso": "2027-10-10",
+      "ym": "2027-10",
+      "url": "https://centralgautengathletics.co.za/Home/FixtureDetails/152",
+      "kind": "fixture",
+      "seen_name": "Supa Store Soweto Family Fun Run",
+      "quote": "Supa Store Soweto Family Fun Run, 10 Oct 2027, Elkah Stadium, Rockville. Orlando Athletics Club, 10km and 5km Fun Run",
+      "checked": "second agent"
+    },
+    {
+      "name": "TinMan Joburg #5 Triathlon 2027",
+      "iso": "2027-10-10",
+      "ym": "2027-10",
+      "url": "https://entry.bactive.com/events/84737-tinman-jhb-5",
+      "kind": "entry",
+      "seen_name": "TinMan Joburg #5",
+      "quote": "TinMan Joburg #5. Date Sun, 10 Oct. Venue PRIME VIEW, Olifantsfontein. The 2027 TINMAN Series is back at Prime View",
+      "checked": "second agent"
+    },
+    {
+      "name": "Waterfall City Half Marathon",
+      "iso": "2027-10-10",
+      "ym": "2027-10",
+      "url": "https://centralgautengathletics.co.za/Home/FixtureDetails/153",
+      "kind": "fixture",
+      "seen_name": "Waterfall City Half Marathon",
+      "quote": "Waterfall City Half Marathon 10 Oct 2027 · Mall of Africa ... Waterfall City Athletics Club · 42km, 21km, 10km and 5km Fun Run",
+      "checked": "second agent"
+    },
+    {
+      "name": "Warrior #2 — Cradle 2027",
+      "iso": "2027-10-16",
+      "ym": "2027-10",
+      "url": "https://warrior.co.za/",
+      "kind": "event",
+      "seen_name": "#2 CRADLE (Warrior Race)",
+      "quote": "#2 CRADLE Saturday, 16 October 2027 (Preliminary Date) Syringa Park, Cradle",
+      "checked": "second agent"
+    },
+    {
+      "name": "Renault Diepkloof Half Marathon",
+      "iso": "2027-10-17",
+      "ym": "2027-10",
+      "url": "https://centralgautengathletics.co.za/Home/FixtureDetails/155",
+      "kind": "fixture",
+      "seen_name": "Renault Diepkloof Half Marathon",
+      "quote": "17 Oct 2027 · Diepkloof Hall Zone 3. Diepkloof Athletics Club · 21km, 10km and 5km Fun Run",
+      "checked": "second agent"
+    },
+    {
+      "name": "Tommy Malone Road Race 2027",
+      "iso": "2027-10-17",
+      "ym": "2027-10",
+      "url": "https://centralgautengathletics.co.za/Home/FixtureDetails/154",
+      "kind": "fixture",
+      "seen_name": "Tommy Malone",
+      "quote": "Tommy Malone. 17 Oct 2027 · Boksburg Stadium. Boksburg Athletics Club · 15km and 5km Fun Run",
+      "checked": "second agent"
+    },
+    {
+      "name": "Benoni Northerns Night Race",
+      "iso": "2027-10-20",
+      "ym": "2027-10",
+      "url": "https://centralgautengathletics.co.za/Home/FixtureDetails/156",
+      "kind": "fixture",
+      "seen_name": "BNAC Night Race",
+      "quote": "BNAC Night Race, 20 Oct 2027, Benoni Northerns Sports Club, 1 Brodigan Street, Northmead, Benoni",
+      "checked": "second agent"
+    },
+    {
+      "name": "Hollywoodbets Joburg 10 km 2027",
+      "iso": "2027-10-24",
+      "ym": "2027-10",
+      "url": "https://centralgautengathletics.co.za/Home/FixtureDetails/157",
+      "kind": "fixture",
+      "seen_name": "Hollywoodbets Joburg 10km",
+      "quote": "24 Oct 2027 · Nasrec. Hollywood Athletics Club · 10km and 5km Fun Run, 07h30",
+      "checked": "main session"
+    },
+    {
+      "name": "Ride Joburg (the 947) 2027",
+      "iso": "",
+      "ym": "2027-11",
+      "url": "https://ridejoburg.co.za/road.html",
+      "kind": "event",
+      "seen_name": "Ride Joburg Road Race",
+      "quote": "Ride Joburg road race, hosted by the City of Johannesburg, on Sunday 22 November 2026 ... 2027 entries opening soon.",
+      "checked": "second agent"
+    },
+    {
+      "name": "Hoka Race",
+      "iso": "2027-11-06",
+      "ym": "2027-11",
+      "url": "https://centralgautengathletics.co.za/Home/FixtureDetails/160",
+      "kind": "fixture",
+      "seen_name": "Hoka Race",
+      "quote": "Hoka Race. 06 Nov 2027 · Wanderers Club Rugby Fields. Run and Walk for Life · 21km, 10km and 5km Fun Run",
+      "checked": "second agent"
+    },
+    {
+      "name": "Chillie Runners 10 km 2027",
+      "iso": "2027-11-07",
+      "ym": "2027-11",
+      "url": "https://centralgautengathletics.co.za/Home/FixtureDetails/161",
+      "kind": "fixture",
+      "seen_name": "Chillie Runners 10km Race",
+      "quote": "07 Nov 2027 · Riversand Farm Village, Midrand. Chillie Runners · 10km and 5km Fun Run",
+      "checked": "second agent"
+    },
+    {
+      "name": "Mogale Citizens 10 km",
+      "iso": "2027-11-13",
+      "ym": "2027-11",
+      "url": "https://centralgautengathletics.co.za/Home/FixtureDetails/162",
+      "kind": "fixture",
+      "seen_name": "Mogale Citizens 10km Race and 5km Fun Run",
+      "quote": "Mogale Citizens 10km Race and 5km Fun Run, 13 Nov 2027, Coronation Park, Krugersdorp",
+      "checked": "second agent"
+    },
+    {
+      "name": "PPS Alberton Road Race 2027",
+      "iso": "2027-11-14",
+      "ym": "2027-11",
+      "url": "https://centralgautengathletics.co.za/Home/FixtureDetails/163",
+      "kind": "fixture",
+      "seen_name": "PPS Alberton 21km and 10km Race",
+      "quote": "PPS Alberton 21km and 10km Race 14 Nov 2027 · Alberton Rugby Stadium ... Alberton Athletics Club",
+      "checked": "second agent"
+    },
+    {
+      "name": "TinMan Joburg #6 Triathlon 2027",
+      "iso": "2027-11-28",
+      "ym": "2027-11",
+      "url": "https://entry.bactive.com/events/84738",
+      "kind": "entry",
+      "seen_name": "TinMan Joburg #6",
+      "quote": "TinMan Joburg #6. Date Sun, 28 Nov 2027. Venue PRIME VIEW, Olifantsfontein. Enter now",
+      "checked": "second agent"
+    }
+  ],
+  "weekly": [
+    {
+      "id": "wk-golden-harvest",
+      "url": "https://www.parkrun.co.za/goldenharvest/",
+      "seen_name": "Golden Harvest parkrun"
+    },
+    {
+      "id": "wk-ruimsig",
+      "url": "https://www.parkrun.co.za/ruimsig/",
+      "seen_name": "Ruimsig parkrun"
+    },
+    {
+      "id": "wk-lonehill",
+      "url": "https://www.parkrun.co.za/lonehill/",
+      "seen_name": "Lonehill parkrun"
+    },
+    {
+      "id": "wk-delta",
+      "url": "https://www.parkrun.co.za/delta/",
+      "seen_name": "Delta parkrun"
+    },
+    {
+      "id": "wk-gracepoint",
+      "url": "https://www.parkrun.co.za/gracepoint/",
+      "seen_name": "Gracepoint parkrun"
+    },
+    {
+      "id": "wk-pirates",
+      "url": "https://piratesclub.co.za/sports/running-club",
+      "seen_name": "Road Running at Pirates Sports Club",
+      "quote": "Thursday Club Runs: 25 Braeside Road, 17h45 in Summer & 17h30 in Winter. Sunday Club Runs: 06h30. (main session, 29 Dec 2026)"
+    },
+    {
+      "id": "wk-parkrun-register",
+      "url": "https://www.parkrun.co.za/register/",
+      "seen_name": "Register for parkrun"
+    },
+    {
+      "id": "wk-bryanston",
+      "url": "https://www.parkrun.co.za/bryanston/",
+      "seen_name": "Bryanston parkrun"
+    },
+    {
+      "id": "wk-randburg-harriers",
+      "url": "https://randburgharriers.co.za/time-trials",
+      "seen_name": "Randburg Harriers Time Trials"
+    }
+  ]
+}
