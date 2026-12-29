@@ -3748,6 +3748,21 @@ console.log("--- E-293 · the Lab tab: the tournament's promotion text follows t
   assert("TG3-with-two-gates-open-both-are-named-and-the-CRPS-clause-goes-when-that-gate-is-open-too",
     t2.line.indexOf("Alpha (5 of 9 led, the last 2 in a row) and Beta (4 of 9 led, the last 2 in a row) have cleared the shared gate") === 0 &&
       t2.line.indexOf("CRPS") < 0 && /promotes nothing/.test(t2.line), JSON.stringify(t2).slice(0, 300));
+  {
+    /* E-294: the simulation's junk reached this function only in the full gate; its kinds are tried here too */
+    const junk = [undefined, null, NaN, -3, "x", true, [], {}, function () {}, { models: "x" }, { models: [null, 4, "m", {}], transitions: "9" },
+      { models: [{ promotable: true, gate: {} }, { promotable: true, gate: { wins: NaN, transitions: {}, holdout: "2" }, name: {} }] },
+      { models: [{ name: "Alpha", gate: { reasons: [undefined, "NaN of them", { a: 1 }, "a real reason"] } }], transitions: 4 }];
+    const dirty = [];
+    junk.forEach(function (a, i) { junk.forEach(function (b, k) {
+      let out = null;
+      try { out = TG(a, b && typeof b === "object" && !Array.isArray(b) && b.models ? b.models[0] : b); } catch (e) { dirty.push(i + "," + k + " threw " + e.message); return; }
+      ["kv", "tone", "line", "tail"].forEach(function (f) { if (typeof out[f] !== "string" || /undefined|NaN|\[object Object\]/.test(out[f])) dirty.push(i + "," + k + " ." + f + " = " + JSON.stringify(out[f]).slice(0, 70)); });
+    }); });
+    const kept = TG(junk[12], junk[12].models[0]).line;
+    assert("TG4b-junk-in-either-argument-never-throws-and-never-prints-undefined-NaN-or-an-object",
+      dirty.length === 0 && /for the leader, a real reason$/.test(kept), dirty.length ? dirty.slice(0, 3).join(" | ") : junk.length * junk.length + " pairs; a reason that is not clean text is dropped and the clean one kept");
+  }
   assert("TG4-with-nothing-scored-the-text-says-so-and-does-not-throw",
     t0.kv === "not yet" && t0.line.indexOf("No model has been scored yet, and it promotes nothing") === 0, JSON.stringify(t0).slice(0, 200));
 

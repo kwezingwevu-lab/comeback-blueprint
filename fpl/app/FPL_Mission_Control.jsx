@@ -13243,27 +13243,35 @@ function labView(mc) {
    can clear the shared gate and still drive nothing, because no tournament model is wired to the plan;
    the panel states the gate's verdict whichever way it has gone (E-084), and never a typed count. */
 function tourGateText(tour, leadRow) {
+  /* total on any input (E-294): the simulation calls every top-level function with junk, and a made-up
+     name or count must never print as "undefined" */
   const fin = function (x) { return typeof x === "number" && isFinite(x); };
-  const ms = tour && Array.isArray(tour.models) ? tour.models : [];
-  const T = tour && fin(tour.transitions) ? tour.transitions : 0;
-  const passed = ms.filter(function (m) { return !!m && m.promotable === true && !!m.gate; });
-  const g0 = leadRow && leadRow.gate ? leadRow.gate : (ms[0] && ms[0].gate ? ms[0].gate : null);
+  const obj = function (x) { return !!x && typeof x === "object" && !Array.isArray(x); };
+  const n0 = function (x) { return fin(x) ? x : 0; };
+  const nameOf = function (m) { return obj(m) && typeof m.name === "string" && m.name ? m.name : "A model"; };
+  const clean = function (s) { return typeof s === "string" && s.length > 0 && !/undefined|NaN|\[object Object\]/.test(s); };
+  const tr = obj(tour) ? tour : {};
+  const ms = Array.isArray(tr.models) ? tr.models.filter(obj) : [];
+  const T = n0(tr.transitions);
+  const lead = obj(leadRow) ? leadRow : null;
+  const passed = ms.filter(function (m) { return m.promotable === true && obj(m.gate); });
+  const g0 = lead && obj(lead.gate) ? lead.gate : (ms[0] && obj(ms[0].gate) ? ms[0].gate : null);
   const need = g0 && fin(g0.need) ? g0.need : 3, hold = g0 && fin(g0.needHoldout) ? g0.needHoldout : 2;
   const wants = need + " scored transitions, " + need + " of them led and the last " + hold + " led in a row";
   const list = function (a) { return a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1]; };
   if (passed.length) {
-    const bits = passed.map(function (m) { return m.name + " (" + m.gate.wins + " of " + m.gate.transitions + " led, the last " + m.gate.holdout + " in a row)"; });
+    const bits = passed.map(function (m) { return nameOf(m) + " (" + n0(m.gate.wins) + " of " + n0(m.gate.transitions) + " led, the last " + n0(m.gate.holdout) + " in a row)"; });
     return {
       kv: "gate cleared, drives nothing", tone: "",
       line: list(bits) + (passed.length === 1 ? " has" : " have") + " cleared the shared gate (" + wants + "), and that promotes nothing: no tournament model is wired to the plan, and the switch that would wire one has not been built or tested" +
-        (tour.promotableCrps === true ? "" : "; read on CRPS, the same gate has not been cleared"),
+        (tr.promotableCrps === true ? "" : "; read on CRPS, the same gate has not been cleared"),
       tail: "A model that clears the gate still drives nothing until that switch is built and tested."
     };
   }
-  const why = leadRow && leadRow.gate && Array.isArray(leadRow.gate.reasons) && leadRow.gate.reasons.length ? leadRow.gate.reasons.join("; ") : "";
+  const why = lead && obj(lead.gate) && Array.isArray(lead.gate.reasons) ? lead.gate.reasons.filter(clean).join("; ") : "";
   return {
     kv: "not yet", tone: "out",
-    line: (leadRow ? leadRow.name + " leads the table and led " + leadRow.wins + " of the " + T + " transition" + (T === 1 ? "" : "s") : "No model has been scored yet") +
+    line: (lead ? nameOf(lead) + " leads the table and led " + n0(lead.wins) + " of the " + T + " transition" + (T === 1 ? "" : "s") : "No model has been scored yet") +
       ", and it promotes nothing: the shared gate wants " + wants + (why ? "; for the leader, " + why : ""),
     tail: "Promotion needs " + need + " transitions led with the last " + hold + " in a row, so the leader here drives nothing yet."
   };

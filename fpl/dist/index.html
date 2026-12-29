@@ -39923,27 +39923,35 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
   function tourGateText(tour, leadRow) {
     let fin = function(x) {
       return typeof x == "number" && isFinite(x);
-    }, ms = tour && Array.isArray(tour.models) ? tour.models : [], T = tour && fin(tour.transitions) ? tour.transitions : 0, passed = ms.filter(function(m) {
-      return !!m && m.promotable === !0 && !!m.gate;
-    }), g0 = leadRow && leadRow.gate ? leadRow.gate : ms[0] && ms[0].gate ? ms[0].gate : null, need = g0 && fin(g0.need) ? g0.need : 3, hold = g0 && fin(g0.needHoldout) ? g0.needHoldout : 2, wants = need + " scored transitions, " + need + " of them led and the last " + hold + " led in a row", list = function(a) {
+    }, obj = function(x) {
+      return !!x && typeof x == "object" && !Array.isArray(x);
+    }, n0 = function(x) {
+      return fin(x) ? x : 0;
+    }, nameOf2 = function(m) {
+      return obj(m) && typeof m.name == "string" && m.name ? m.name : "A model";
+    }, clean = function(s) {
+      return typeof s == "string" && s.length > 0 && !/undefined|NaN|\[object Object\]/.test(s);
+    }, tr = obj(tour) ? tour : {}, ms = Array.isArray(tr.models) ? tr.models.filter(obj) : [], T = n0(tr.transitions), lead = obj(leadRow) ? leadRow : null, passed = ms.filter(function(m) {
+      return m.promotable === !0 && obj(m.gate);
+    }), g0 = lead && obj(lead.gate) ? lead.gate : ms[0] && obj(ms[0].gate) ? ms[0].gate : null, need = g0 && fin(g0.need) ? g0.need : 3, hold = g0 && fin(g0.needHoldout) ? g0.needHoldout : 2, wants = need + " scored transitions, " + need + " of them led and the last " + hold + " led in a row", list = function(a) {
       return a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1];
     };
     if (passed.length) {
       let bits = passed.map(function(m) {
-        return m.name + " (" + m.gate.wins + " of " + m.gate.transitions + " led, the last " + m.gate.holdout + " in a row)";
+        return nameOf2(m) + " (" + n0(m.gate.wins) + " of " + n0(m.gate.transitions) + " led, the last " + n0(m.gate.holdout) + " in a row)";
       });
       return {
         kv: "gate cleared, drives nothing",
         tone: "",
-        line: list(bits) + (passed.length === 1 ? " has" : " have") + " cleared the shared gate (" + wants + "), and that promotes nothing: no tournament model is wired to the plan, and the switch that would wire one has not been built or tested" + (tour.promotableCrps === !0 ? "" : "; read on CRPS, the same gate has not been cleared"),
+        line: list(bits) + (passed.length === 1 ? " has" : " have") + " cleared the shared gate (" + wants + "), and that promotes nothing: no tournament model is wired to the plan, and the switch that would wire one has not been built or tested" + (tr.promotableCrps === !0 ? "" : "; read on CRPS, the same gate has not been cleared"),
         tail: "A model that clears the gate still drives nothing until that switch is built and tested."
       };
     }
-    let why = leadRow && leadRow.gate && Array.isArray(leadRow.gate.reasons) && leadRow.gate.reasons.length ? leadRow.gate.reasons.join("; ") : "";
+    let why = lead && obj(lead.gate) && Array.isArray(lead.gate.reasons) ? lead.gate.reasons.filter(clean).join("; ") : "";
     return {
       kv: "not yet",
       tone: "out",
-      line: (leadRow ? leadRow.name + " leads the table and led " + leadRow.wins + " of the " + T + " transition" + (T === 1 ? "" : "s") : "No model has been scored yet") + ", and it promotes nothing: the shared gate wants " + wants + (why ? "; for the leader, " + why : ""),
+      line: (lead ? nameOf2(lead) + " leads the table and led " + n0(lead.wins) + " of the " + T + " transition" + (T === 1 ? "" : "s") : "No model has been scored yet") + ", and it promotes nothing: the shared gate wants " + wants + (why ? "; for the leader, " + why : ""),
       tail: "Promotion needs " + need + " transitions led with the last " + hold + " in a row, so the leader here drives nothing yet."
     };
   }
