@@ -15,6 +15,8 @@ The format is the one Kwezi adopted on 21 Dec 2026 ("Adopt it", LEDGER 45): nine
 
 ## 2. Where the work is
 
+- 29 Dec, Codex review branch only. Guide me follows Continue to the first exercise without a logged set. Both engines check this path in `qa/guided_resume.js`.
+
 - 29 Dec, Codex review branch only. Track clears all five tape fields after saving and protects later entries during Delete and Undo. Both browser suites run the shared checks in `qa/track_recovery.js`.
 
 - **As of Tue 29 Dec 2026, 19:20 (newest; read first). The page was updated again at 19:19** on his yes (LEDGER 75): `f82eb24`, page version `1798564746-862a`, over `1798558273-b2a7`; only index.html changed (1,864,107 bytes, SHA-256 `7d6ab36d…`). It adds the meal plan and shopping list that follow the calorie target. Still waiting on him: what his phone shows for the 3D figure and the photo line. The next page update is asked for again.
