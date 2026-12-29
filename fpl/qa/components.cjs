@@ -373,9 +373,10 @@ const SSR_UNREACHABLE = {
   "draft-league-save": "TabDraft's Save button appears only once the league input differs from the saved value (local useState `txt`)",
   "import-apply": "TabLab's Apply button appears only once the paste box holds text (local useState `imp`)",
   "refbar": "App's refresh bar renders only while its own `busy` state is true",
-  "err": "App's error line renders only once its own `refErr` state is set"
+  "err": "App's error line renders only once its own `refErr` state is set",
+  "cup-result": "GwActionCard's Overall Cup note renders only in the private preview (matchPreview() requires browser window.location.protocol and <meta name=\"fpl-match-status\"> + <meta name=\"fpl-cup-result\">)"
 };
-const BROWSER_SUITES = ["smoke.cjs", "buttons.cjs", "webkit.js"].map(function (f) {
+const BROWSER_SUITES = ["smoke.cjs", "buttons.cjs", "webkit.js", "rollover.cjs"].map(function (f) {
   try { return fs.readFileSync(path.join(ROOT, "qa", f), "utf8"); } catch (e) { return ""; }
 }).join("\n");
 Object.keys(SSR_UNREACHABLE).forEach(function (id) {

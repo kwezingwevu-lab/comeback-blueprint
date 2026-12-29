@@ -91,6 +91,26 @@ async function verifyMatchPreview(browser, engineName, root, gw, due) {
     assert.doesNotMatch(await page.locator(".landing").innerText(), /Make \d+ transfer|Captain |Hold —/i);
     assert.deepEqual(errors, []);
     console.log("PASS", engineName, "320 px, retry, SAST, split deadlines, waiver and result states keep plan locked");
+    assert.equal(await page.locator('[data-testid="cup-result"]').count(), 0);
+    const finEv = [...(data.gw?.events || [])].reverse().find(e => e && e.fin === true && e.dl);
+    if (finEv) {
+      const cupMeta = Buffer.from(JSON.stringify({ gw: finEv.id, deadline: finEv.dl, won: false, mine: 65, theirs: 81, checked: iso(0) })).toString("base64");
+      const withCup = enabled.replace("</head>", '<meta name="fpl-cup-result" content="' + cupMeta + '"></head>');
+      await page.unroute("**/*");
+      await page.route("**/*", route => {
+        const url = route.request().url();
+        if (url === root + "/fpl/") return route.fulfill({ contentType: "text/html", body: withCup });
+        if (url === root + "/fpl/status.json") return route.fulfill({ json: { ...done, settled: true } });
+        if (url.startsWith(root + "/")) return route.continue();
+        errors.push("external request");
+        return route.abort();
+      });
+      await page.goto(root + "/fpl/");
+      const cupEl = page.locator('[data-testid="cup-result"]');
+      await cupEl.waitFor();
+      assert.match(await cupEl.innerText(), new RegExp("Overall Cup · GW" + finEv.id + " · Lost 65–81\\. You are out\\."));
+      console.log("PASS", engineName, "cup-result note renders in private preview from verified finished Overall Cup meta");
+    }
   } finally { await page.close(); }
 }
 
