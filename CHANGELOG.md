@@ -1,5 +1,14 @@
 # CHANGELOG.md — what has shipped (newest first)
 
+## 29 Dec 2026 - an exercise finder on the body map, and meals from food he likes (K108; in the open pull request; not on the app's page)
+
+Kwezi, 29 Dec 2026: "https://thegymguide.github.io/ Incorporate" (LEDGER 76).
+- Tap a muscle on the body map (Home, or Track, Regions) and the button under it opens a list for that muscle: the movements already in his plan first, then others, with Warm-up, Exercises and Stretch, and Gym or Home kit. A tap on a row shows the steps. 640 movements; 122 of them pass the home kit, with no furniture. It is for looking things up and never changes the programme.
+- Fuel has "Meals from Food You Like": tap foods and the meals of his own plan and the bedrock meals that use them come up.
+- The exercise text is Free Exercise DB, in the public domain (The Unlicense), packed by `tools/finder-pack.py`; its photographs have no clear owner and are left out. Nothing was copied from the site.
+- Not taken over, because the app already does it from his own data: the calorie calculator, the progress chart, the week builder (his programme stays as written) and the dumbbell picker (his kit is known).
+- Checks FN1 to FN5 and "webkit K108". The page grows by about 0.12 MB.
+
 ## 29 Dec 2026 - the meal plan and the shopping list follow the calorie target (K106 a; on the app's page since 19:19; in the open pull request, not yet in main)
 
 - A day under the target now says exactly what to add (milk, banana, bread, oats, peanut butter), as a day over it already said what to leave out. Before, it only said "add a 4th shake". Each day lands within 2% of the target or says how far off it is; protein foods are never cut.
