@@ -11,7 +11,8 @@ Kwezi, 29 Dec 2026: "https://github.com/cihataykas/talktofit-3d-exercises Incorp
 - Licence: MIT, (c) 2026 Mustafa Cihat Aykas (movements, body, player) and (c) 2026 devteamdrew (gym machines). Both notices travel in `demo3d/LICENCES.txt`, in the page source and as a credit on the Guide.
 - The page's own security rule now lets it load scripts from its own folder; every other address stays blocked.
 - GitHub's checks: the browser download that hung for an hour on 28 Dec gets three tries of five minutes, and the job may take 80 minutes.
-- Checks: section V20 (20 checks), three offline checks and "webkit v20".
+- Repaired: the drawn figure was an empty box for one picture just after opening (since v19); GitHub's Safari check fell on it once.
+- Checks: section V20 (21 checks), three offline checks and "webkit v20".
 
 ## 22 Dec 2026 - v19.4: Track stays where it was when new data arrives (K92)
 
