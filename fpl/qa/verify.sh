@@ -131,7 +131,8 @@ function planIds() {
   return [...s].filter((id) => isFinite(id)).sort((a, b) => a - b);
 }
 
-const nextFromBoot = () => BOOT.events.filter((e) => e.is_next)[0] || null;
+const INPLAY = require(path.join(ROOT, "qa", "in_play.cjs"));
+const nextFromBoot = () => INPLAY.isNext(BOOT.events);
 
 const CHECKS = {
   prices() {
@@ -164,13 +165,28 @@ const CHECKS = {
     return { ok: hours <= 24 * 7, detail: "snapshot taken " + LIVE.fetched_at + ", age " + hours.toFixed(1) + "h (" + (hours / 24).toFixed(2) + " days), gate 7 days" };
   },
   deadline() {
+    const snapNext = Number(LIVE.next_event);
+    const playing = INPLAY.inPlay(BOOT, snapNext);
     const n = nextFromBoot();
-    if (!n) return { ok: false, detail: "the live API has no is_next event" };
+    const want = INPLAY.expectedDeadlineEvent(BOOT, snapNext);
+    if (!want) return { ok: false, detail: playing ? "the live API has no event " + snapNext + " for the week in play" : "the live API has no is_next event" };
     const shown = ctx.deadline;
-    return { ok: shown === n.deadline_time, detail: "app deadline " + String(shown) + " vs live events[is_next] " + n.deadline_time };
+    const detail = playing
+      ? "in-play GW" + snapNext + ": app deadline " + String(shown) + " vs live GW" + want.id + " " + want.deadline_time + " (live is_next GW" + (n ? n.id : "?") + " " + (n ? n.deadline_time : "?") + ")"
+      : "app deadline " + String(shown) + " vs live events[is_next] " + want.deadline_time;
+    return { ok: shown === want.deadline_time, detail: detail };
   },
   nextevent() {
+    const snapNext = Number(LIVE.next_event);
+    const playing = INPLAY.inPlay(BOOT, snapNext);
     const n = nextFromBoot();
+    const c = INPLAY.isCurrent(BOOT.events);
+    if (playing) {
+      const okSnap = snapNext === Number(c && c.id);
+      const okCtx = Number(ctx.nextEvent) === snapNext;
+      const okNext = !!(n && Number(n.id) === snapNext + 1);
+      return { ok: okSnap && okCtx && okNext, detail: "in-play: live is_current GW" + (c ? c.id : "?") + ", live is_next GW" + (n ? n.id : "?") + ", snapshot next_event " + LIVE.next_event + ", app GW" + ctx.nextEvent };
+    }
     if (!n) return { ok: false, detail: "the live API has no is_next event" };
     const okSnap = Number(LIVE.next_event) === Number(n.id);
     const okCtx = Number(ctx.nextEvent) === Number(n.id);
@@ -195,9 +211,12 @@ const CHECKS = {
     const en = tmp("entry.json");
     const pts = Number(en.summary_overall_points), rank = Number(en.summary_overall_rank);
     const present = isFinite(pts) && isFinite(rank) && rank > 0 && Number(en.id) === ENTRY;
-    const samePts = pts === Number(LIVE.entry.summary_overall_points);
+    const snapPts = Number(LIVE.entry.summary_overall_points);
+    const playing = INPLAY.inPlay(BOOT, Number(LIVE.next_event));
+    const samePts = pts === snapPts;
+    const ptsOk = playing ? pts >= snapPts : samePts;
     const drift = rank - Number(LIVE.entry.summary_overall_rank);
-    return { ok: present && samePts, detail: "entry " + ENTRY + " " + pts + " points, rank " + rank + " (snapshot " + LIVE.entry.summary_overall_points + " / " + LIVE.entry.summary_overall_rank + ", rank drift " + drift + ")" };
+    return { ok: present && ptsOk, detail: "entry " + ENTRY + " " + pts + " points, rank " + rank + " (snapshot " + LIVE.entry.summary_overall_points + " / " + LIVE.entry.summary_overall_rank + ", rank drift " + drift + ")" + (playing ? "; in-play GW" + LIVE.next_event + " so overall points may rise from the snapshot" : "") };
   },
   flags() {
     const ids = planIds();
