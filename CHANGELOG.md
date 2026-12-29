@@ -1,5 +1,14 @@
 # CHANGELOG.md — what has shipped (newest first)
 
+## 29 Dec 2026 - a private copy of the progress photos (K105; in the open pull request; not on the app's page)
+
+Kwezi, 29 Dec 2026: "For all builds find a solution for storage so it's not a restriction on builds", then "Yes, copy my photos" (LEDGER 71).
+- Inside the Claude app the progress photos are copied to his own part of the page's database, which nobody else can read. The phone stays the master: the copy never changes or deletes a photo there. On a phone or browser that has lost them they come back by themselves, each one checked byte for byte first.
+- A photo he deletes leaves the copy too, also when he deletes it offline; Undo brings back both. The card on Track, Tapes says where the copy stands.
+- Photos may take 60 of the database's 100 MB, so the logs always have room.
+- Read by an independent reviewer in three passes: twelve faults in all, of rare timing, all fixed with a check each (qa PC1 to PC11). Twenty planted faults: seventeen caught, three harmless because a second guard does the same work.
+- v21.1 had its second reading the same afternoon: no fault found (`qa/v21-bench/review_v21_1.md`).
+
 ## 29 Dec 2026 - v21.1, work in progress (in the open pull request; not on the app's page; not in main)
 
 Built in the afternoon of 29 Dec by three helpers in separate work trees, joined at 15:10 and saved for the move to Claude Code (LEDGER 68). No second reader has seen it, and the whole suite, Safari and the sweep have not run on the join. The page still shows v21.

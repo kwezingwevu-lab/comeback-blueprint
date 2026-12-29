@@ -4499,7 +4499,7 @@ async function claudeStoreBoot0(){try{if(cloudOK()||!(window.claude&&typeof wind
   const [db,user]=await Promise.all([window.claude.use("db"),window.claude.use("user")]);if(!db||!user||cloudOK())return;
   const uid=await user.id();if(!uid){_acctFail=true;return;}const col=db.collection("data/users/"+uid);
   try{await col.doc("cb2_all").get();}catch(e){_acctFail=true;return;}
-  window.storage=acctStore(col);await cloudBoot();rerenderAll();}catch(e){_acctFail=true;}}
+  window.storage=acctStore(col);await cloudBoot();rerenderAll();_phCol=col;setTimeout(phSync,1200);}catch(e){_acctFail=true;}}
 var QUEUE_IDLE_MS=1500,QUEUE_MAX_MS=6000,VAULT_STALE_MS=500,_qW=-1e9,_qT=null,_q0=0,_qIdb=false,_qCloud=false,_qRes=null,_qDB=null,_qDBp=null;
 // Every save is written at once, as before (the vault now, the account copy 250 ms later), except the Lift grid's keystrokes (lazy):
 // the first one after a quiet spell is written at once, and the ones that follow it within 1.5 s of each other are written once,
@@ -6163,7 +6163,7 @@ function renderTrack(){
     <div class="track-pane" id="tp-measure"><div class="input-grid"><div class="field"><label for="meDate">Date</label><input type="date" id="meDate" min="2020-01-01" max="${todayISO()}"></div><div class="field"><label for="meWaist">Waist (cm)</label><input type="text" inputmode="decimal" autocomplete="off" id="meWaist" placeholder="—"></div><div class="field"><label for="meNeck">Neck (cm)</label><input type="text" inputmode="decimal" autocomplete="off" id="meNeck" placeholder="—"></div><div class="field"><label for="meArm">Arm (cm)</label><input type="text" inputmode="decimal" autocomplete="off" id="meArm" placeholder="—"></div><div class="field"><label for="meChest">Chest (cm)</label><input type="text" inputmode="decimal" autocomplete="off" id="meChest" placeholder="—"></div><div class="field"><label for="meThigh">Thigh (cm)</label><input type="text" inputmode="decimal" autocomplete="off" id="meThigh" placeholder="—"></div></div><p class="ph-note" style="margin:-2px 0 10px">Neck and waist together give the body-fat estimate.</p><button class="btn btn-gold" id="meAdd" style="margin-bottom:16px">Save</button><div class="chart-card"><div class="chart-head"><h3>Waist vs Arm</h3><span class="chs">arm up, waist stable = winning</span></div><div id="meChart"></div></div><div class="chart-card ph-card" id="phCard"><div class="chart-head"><h3>Progress photos</h3><span class="chs">same light, same spot</span></div><div class="ph-add"><button class="mini" data-ph="front"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8h3l2-3h6l2 3h3v11H4z" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.5"/></svg>Front</button><button class="mini" data-ph="side"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8h3l2-3h6l2 3h3v11H4z" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.5"/></svg>Side</button><button class="mini" data-ph="back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8h3l2-3h6l2 3h3v11H4z" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.5"/></svg>Back</button></div><p class="ph-note">Dated with the Date field above. A second photo of the same pose on the same date replaces the first.</p><input type="file" id="phFile" accept="image/*" hidden><div id="phBody"></div></div><div class="log-list" id="meList"></div></div>
     ${aiSlot("chips:track")}${p22ScoreHTML()}
     <div style="margin-top:18px;display:flex;gap:10px;flex-wrap:wrap"><button class="btn btn-ghost" id="exportBtn" style="flex:1;min-width:150px;white-space:nowrap;padding:14px 12px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0l-4-4m4 4l4-4M5 21h14" stroke-linecap="round" stroke-linejoin="round"/></svg>Export Backup</button><button class="btn btn-ghost" id="importBtn" style="flex:1;min-width:150px;white-space:nowrap;padding:14px 12px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21V9m0 0l-4 4m4-4l4 4M5 3h14" stroke-linecap="round" stroke-linejoin="round"/></svg>Import Backup</button><input type="file" id="importFile" accept="application/json,.json" hidden></div>
-    <p class="foot-note">All data stays private on this phone. Export Backup writes the same file as Home → Data: your logs and settings, not the progress photos. Save those from Tapes with Save photos to Files or iCloud. Keep a backup a week in iCloud Drive or Google Drive.</p>${aboutTabHTML("track","Every set you log in Lift lands here on its own — strength curves per exercise, weekly sets per region, bodyweight and tapes. Log consistently; the charts tell you if it's working.")}`;
+    <p class="foot-note">Your data is private to you: it is on this phone, with a copy in your Claude account when you use the app in Claude. Export Backup writes the same file as Home → Data: your logs and settings, not the progress photos. In the Claude app those have their own private copy in your Claude account; Tapes, Save photos to Files or iCloud makes another. Keep a backup a week in iCloud Drive or Google Drive.</p>${aboutTabHTML("track","Every set you log in Lift lands here on its own — strength curves per exercise, weekly sets per region, bodyweight and tapes. Log consistently; the charts tell you if it's working.")}`;
   ["wDate","meDate"].forEach(id=>{const e=document.getElementById(id);if(e&&!e.value)e.value=todayISO();});
   document.querySelectorAll(".track-tabs button").forEach(b=>b.addEventListener("click",()=>{curTP=b.dataset.tp;document.querySelectorAll(".track-tabs button").forEach(x=>x.classList.toggle("on",x.dataset.tp===curTP));tpDraw(curTP);document.querySelectorAll(".track-pane").forEach(p=>p.classList.toggle("on",p.id==="tp-"+curTP));}));
   wireTrack();_tpDrawn={};tpDraw("weight");
@@ -6343,7 +6343,7 @@ function drawLift(lift){
   const pts=Object.keys(byDate).sort().map(d=>({x:d,value:Math.round(byDate[d])}));
   el.innerHTML=pts.length>1?lineChart([{name:lift,points:pts,color:"var(--gold)"}],{dec:0,unit:"kg",label:"Estimated one-rep max, "+lift}):emptyMsg("Your session lifts chart themselves under Lifts. Use this pane for a one-off max test: log it here on two or more days to see its curve.",["Log a test","trkFocus('lW')","strength"]);
 }
-/* Progress photos (27 Sep 2026). Kept on this phone in their own IndexedDB store ("cb2-photos"), apart from the data vault,
+/* Progress photos (27 Sep 2026). Kept on this phone in their own IndexedDB store ("cb2-photos"), apart from the data vault (K105: with a private copy in the Claude account),
    and never in the JSON backup (too large). Each photo is shrunk to 1280 px on its long side as a JPEG before it is stored. */
 var _phDB=null,_phPose=null,_phView="front",_phURLs=[];
 var PH_POSES=[["front","Front"],["side","Side"],["back","Back"]];
@@ -6375,21 +6375,81 @@ function phExt(type){return /webp/.test(type||"")?".webp":/png/.test(type||"")?"
 function phClick(e){const b=e.target.closest("[data-ph],[data-phv],[data-phdel],#phShare");if(!b||b.disabled)return;
   if(b.dataset.ph){_phPose=b.dataset.ph;const f=document.getElementById("phFile");f.value="";f.click();}
   else if(b.dataset.phv){_phView=b.dataset.phv;renderPhotos();}
-  else if(b.dataset.phdel){phAll().then(a=>{const rec=a.find(p=>p.id===b.dataset.phdel);if(!rec)return;return phDel(rec.id).then(()=>{renderPhotos();undoToast("Photo deleted",()=>{phPut(rec).then(renderPhotos);},true);});}).catch(()=>toast("Could not delete that photo",false,true));}
+  else if(b.dataset.phdel){phAll().then(a=>{const rec=a.find(p=>p.id===b.dataset.phdel);if(!rec)return;const at=Math.max(Date.now(),(rec.at||0)+1);phDels({id:rec.id,at});return phDel(rec.id).then(()=>{renderPhotos();phSync();undoToast("Photo deleted",()=>{phPut(Object.assign(rec,{at:Math.max(Date.now(),at+1)})).then(()=>{phDels({id:rec.id});_phNew[rec.id]=-1;renderPhotos();phSync();});},true);},e=>{phDels({id:rec.id});throw e;});}).catch(()=>toast("Could not delete that photo",false,true));}
   else if(b.id==="phShare")phShare();}
 async function phPicked(e){const file=e.target.files&&e.target.files[0];if(!file||!_phPose)return;const pose=_phPose;_phPose=null;
   try{await phOpen();}catch(err){toast("Photos can’t be saved here — this browser is blocking storage",false,true);return;}
   let sh;try{sh=await phShrink(file);}catch(err){toast("That photo could not be read. Try it again, or send it as a JPEG.",false,true);return;}
-  try{const date=(document.getElementById("meDate")||{}).value||todayISO(),id=date+"-"+pose;const had=(await phAll()).some(p=>p.id===id);
-    const buf=await new Response(sh.blob).arrayBuffer();await phPut({id,date,pose,w:sh.w,h:sh.h,type:sh.blob.type||"image/jpeg",buf,bytes:buf.byteLength});_phView=pose;
+  try{const date=(document.getElementById("meDate")||{}).value||todayISO(),id=date+"-"+pose;const had=(await phAll()).find(p=>p.id===id);
+    const buf=await new Response(sh.blob).arrayBuffer();await phPut({id,date,pose,w:sh.w,h:sh.h,type:sh.blob.type||"image/jpeg",buf,bytes:buf.byteLength,at:Math.max(Date.now(),had?(had.at||0)+1:0,(phDels()[id]||0)+1)});phDels({id});_phNew[id]=-1;_phView=pose;
     try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});}catch(_){}
-    renderPhotos();toast((had?"Replaced · ":"Saved · ")+phName(pose)+" "+fmtShort(date));}
+    renderPhotos();phSync();toast((had?"Replaced · ":"Saved · ")+phName(pose)+" "+fmtShort(date));}
   catch(err){toast("That photo could not be saved — the phone’s storage may be full",false,true);}}
 async function phShare(){const all=await phAll();if(!all.length)return;const files=all.map(p=>new File([p.blob],"comeback-"+p.date+"-"+p.pose+phExt(p.blob.type),{type:p.blob.type||"image/jpeg"}));
   if(inArtifact()){let n=0,busy=false;for(const f of files){let r=await artifactSave(f.name,f);if(r==="busy"){await new Promise(z=>setTimeout(z,SAVE_BUSY_MS));r=await artifactSave(f.name,f);}if(r==="saved")n++;else{busy=r==="busy";break;}}
     toast(n===files.length?"Saved "+n+" photo"+(n===1?"":"s"):busy?"Saved "+n+" of "+files.length+" photos. "+SAVE_BUSY_TXT+" for the rest":"Saved "+n+" of "+files.length+" photos — tap Save photos again for the rest",n===files.length,n!==files.length);return;}
   try{if(navigator.canShare&&navigator.canShare({files})){await navigator.share({files,title:"Comeback Blueprint photos"});return;}}catch(err){if(err&&err.name==="AbortError")return;}
   files.forEach((f,i)=>setTimeout(()=>{const a=document.createElement("a");a.href=URL.createObjectURL(f);a.download=f.name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},2000);},i*250));}
+/* K105 (29 Dec 2026, Kwezi: "Yes, copy my photos"): a private copy of the progress photos in the viewer's own db subtree
+   (data/users/<id>, the place the logs are copied to; readable by nobody else, the page's other editors included, which the asset
+   store is not). The phone is the master: this code never changes or deletes a photo on it, it only adds one that is missing there.
+   ph_index = {ph:{<photo id>:{at,parts,type,w,h,bytes,sum}}}, or {del:1,at} for a photo he deleted; the bytes are base64 parts
+   "ph~<id>~<at>~<i>". While its parts go up a photo is listed with wip:1 (and old, the copy it replaces), so a page closed half-way leaves
+   nothing unlisted; it counts as a copy only without wip. A deletion always wins over what the account holds, whatever the clocks say.
+   A photo he deletes is noted in cbPh_del until the copy is gone too. An index that could not be read fresh stops the round: it is
+   never taken for an empty one. */
+var _phCol=null,_phSt={s:"off",n:0,of:0},_phRun=null,_phAgain=false;
+/* photos taken or put back in this visit: they win over an older deletion */
+var _phNew={},_phDm={};
+const PH_RAW=135000,PH_CAP=60e6,PH_DELK="cbPh_del",PH_ID=/^\d{4}-\d{2}-\d{2}-(front|side|back)$/;
+function phAcctTxt(){const x=_phSt;return x.s==="off"?"Photos are not in the JSON backup (too large): save a copy here.":x.s==="busy"?"Copying to your Claude account…":x.s==="full"?x.n+" of "+x.of+" are also in your Claude account, and its space for photos is full: save the rest here.":x.s==="on"&&x.n<x.of?x.n+" of "+x.of+" are also in your Claude account. The JSON backup leaves photos out.":x.s==="wait"?"The copy in your Claude account is not finished. It is tried again when you next open the app; you can also save the photos here.":"A private copy is in your Claude account. The JSON backup leaves photos out.";}
+function phSay(s,n,of){_phSt={s,n:n||0,of:of||0};const e=document.getElementById("phAcct");if(e)e.textContent=phAcctTxt();}
+/* phDels() reads the deletions still to be carried out; phDels({id,at}) notes one, phDels({id}) takes it off */
+function phDels(c){const d={};if(c){if(c.at){_phDm[c.id]=c.at;delete _phNew[c.id];}else delete _phDm[c.id];}try{const o=JSON.parse(localStorage.getItem(PH_DELK)||"{}");if(o&&typeof o==="object")Object.keys(o).forEach(k=>{if(PH_ID.test(k)&&+o[k]>0)d[k]=+o[k];});if(c&&!c.at)delete d[c.id];Object.assign(d,_phDm);if(c){if(Object.keys(d).length)localStorage.setItem(PH_DELK,JSON.stringify(d));else localStorage.removeItem(PH_DELK);}}catch(e){}return Object.assign(d,_phDm);}
+function phSum(u){let h=2166136261;for(let i=0;i<u.length;i++)h=Math.imul(h^u[i],16777619);return h>>>0;}
+function phB64(u){let t="";for(let i=0;i<u.length;i+=8190)t+=String.fromCharCode.apply(null,u.subarray(i,i+8190));return btoa(t);}
+async function phCall(fn){const once=()=>{let t;return Promise.race([fn(),new Promise((_,j)=>{t=setTimeout(()=>j(new Error("ph-timeout")),20000);})]).finally(()=>clearTimeout(t));};
+  try{try{return await once();}catch(e){if(e&&e.code==="unavailable"){await new Promise(r=>setTimeout(r,600));return await once();}throw e;}}catch(e){const x=new Error("ph-db");x.phdb=1;throw x;}}
+async function phIdx(){const s=await phCall(()=>_phCol.doc("ph_index").get());if(s.metadata&&s.metadata.fromCache)throw new Error("ph-cache");const o=s.exists&&(s.data()||{}).ph,r={};if(o)Object.keys(o).forEach(k=>{const e=o[k];if(PH_ID.test(k)&&e&&+e.at>0)r[k]=Object.assign({},e);});return r;}
+function phPartId(id,at,i){return "ph~"+id+"~"+at+"~"+i;}
+async function phDrop(id,e){for(const v of [e,e&&e.old])if(v&&!v.del)for(let i=0;i<Math.min(v.parts|0,400);i++)await phCall(()=>_phCol.doc(phPartId(id,v.at,i)).delete());}
+/* The index is read again just before it is written, so another device's entry is kept, and once more after it, because two devices may
+   write at the same moment. A photo never goes over a deletion or a photo newer than itself: then null, and nothing is written. */
+async function phMark(id,e){for(let k=0;k<4;k++){const x=await phIdx(),o=x[id];if(!e.del&&o&&(o.at>e.at||(o.del&&o.at>=e.at)))return null;
+    if(o&&o.at===e.at&&!!o.del===!!e.del&&!!o.wip===!!e.wip&&!!o.old===!!e.old)return x;
+    if(e.del&&o&&!o.del&&o.at>=e.at)e=Object.assign({},e,{at:o.at+1});
+    x[id]=e;await phCall(()=>_phCol.doc("ph_index").set({ph:x}));}throw new Error("ph-race");}
+/* adds a photo only where the phone has none: a photo saved in the same moment stays */
+function phAdd(o){return phReq("readwrite",st=>st.add(o));}
+/* a replaced copy stays listed until its bytes are gone */
+async function phTidy(id,e){if(!e||!e.old)return null;await phDrop(id,e.old);const n=Object.assign({},e);delete n.old;return phMark(id,n);}
+async function phRound(){let idx=await phIdx(),got=0,full=false;const d=phDels();
+  for(const id of Object.keys(d)){const e=idx[id];if(!e||!e.del){await phDrop(id,e);idx=await phMark(id,{del:1,at:Math.max(d[id],e?e.at+1:0)});}if(phDels()[id]===d[id])phDels({id});}
+  const size=e=>e&&!e.del?((+e.bytes||0)+(e.old?+e.old.bytes||0:0))*4/3:0,mine=(await phAll()).filter(p=>PH_ID.test(p.id)),of=mine.length;let used=Object.keys(idx).reduce((a,k)=>a+size(idx[k]),0);
+  for(const p of mine){if(phDels()[p.id])continue;const e=idx[p.id];let at=p.at||1;
+    if(_phNew[p.id]&&e&&e.at>=at){at=e.at+1;p.at=at;await phReq("readwrite",st=>{const g=st.get(p.id);g.onsuccess=()=>{if(g.result)st.put(Object.assign(g.result,{at}));};});}
+    if(e&&!e.wip&&e.at>=at){if(e.old&&!e.del)idx=await phTidy(p.id,e)||idx;continue;}
+    const u=new Uint8Array(p.buf),n=Math.max(1,Math.ceil(u.length/PH_RAW)),was=size(e);if(used-was+u.length*4/3>PH_CAP){full=true;continue;}
+    phSay("busy");if(e&&!e.wip&&!e.del&&e.old)await phDrop(p.id,{at:e.old.at,parts:e.old.parts});const old=e&&!e.del?(e.wip?e.old:{at:e.at,parts:e.parts,type:e.type,w:e.w,h:e.h,bytes:e.bytes,sum:e.sum}):null,ent={at,parts:n,type:p.type||"image/jpeg",w:+p.w||0,h:+p.h||0,bytes:u.length,sum:phSum(u)};
+    if(e&&e.wip&&e.at<at)await phDrop(p.id,{at:e.at,parts:e.parts});
+    const wip=Object.assign({wip:1},ent);if(old&&old.at!==at)wip.old=old;let r=await phMark(p.id,wip);
+    if(r){for(let i=0;i<n;i++)await phCall(()=>_phCol.doc(phPartId(p.id,at,i)).set({v:phB64(u.subarray(i*PH_RAW,(i+1)*PH_RAW))}));r=await phMark(p.id,wip.old?Object.assign({old:wip.old},ent):ent);if(!r)await phDrop(p.id,ent);}
+    if(!r){idx=await phIdx();continue;}
+    idx=r;used+=u.length*4/3-was;delete _phNew[p.id];if(wip.old)idx=await phTidy(p.id,idx[p.id])||idx;}
+  const have={};mine.forEach(p=>{have[p.id]=1;});
+  for(const id of Object.keys(idx)){const x0=idx[id],e=x0.wip?x0.old:x0;   /* cut off while it was being replaced: the copy before it is whole */
+    if(!e||x0.del||have[id]||phDels()[id])continue;
+    try{const N=+e.bytes||0,n=e.parts|0;if(!(N>0&&n>0&&N<=n*PH_RAW&&n<=400))continue;const u=new Uint8Array(N);let k=0,bad=false;
+      for(let i=0;i<n&&!bad;i++){const s=await phCall(()=>_phCol.doc(phPartId(id,e.at,i)).get());const t=s.exists?atob(String((s.data()||{}).v||"")):"";if(!t||k+t.length>N)bad=true;else for(let j=0;j<t.length;j++)u[k++]=t.charCodeAt(j);}
+      if(bad||k!==N||phSum(u)!==e.sum||phDels()[id])continue;
+      await phAdd({id,date:id.slice(0,10),pose:id.slice(11),w:+e.w||0,h:+e.h||0,type:/^image\/(jpeg|webp|png)$/.test(e.type)?e.type:"image/jpeg",buf:u.buffer,bytes:N,at:e.at});
+      if(phDels()[id])await phDel(id);else got++;
+    }catch(x){if(x&&x.phdb)throw x;}}   /* a damaged copy is left out, and the photos after it still come back */
+  const n=mine.filter(p=>{const e=idx[p.id];return e&&!e.del&&!e.wip;}).length;phSay(full?"full":"on",n,of);
+  if(got){renderPhotos();toast(got+(got===1?" photo":" photos")+" brought back from your Claude account",true);}}
+function phSync(){if(!_phCol)return Promise.resolve();if(_phRun){_phAgain=true;return _phRun;}
+  return _phRun=(async()=>{try{do{_phAgain=false;await phRound();}while(_phAgain);}catch(e){phSay("wait");}finally{_phRun=null;}})();}
+window.addEventListener("online",()=>{phSync();});
 /* The IndexedDB read finishes after trackRefresh. Follow the control that has
    focus when the list changes, even if the user moved on during the read. */
 function phReplace(el,html){
@@ -6417,7 +6477,7 @@ function renderPhotos(){const el=document.getElementById("phBody");if(!el)return
     phReplace(el,`<div class="seg ph-seg" role="group" aria-label="Photo pose">${PH_POSES.map(([k,l])=>`<button data-phv="${k}"${k===pose?' class="on"':""}${all.some(p=>p.pose===k)?"":" disabled"}>${l}</button>`).join("")}</div>`
       +`<div class="ph-cmp">${mine.length>1?fig(first,"First")+fig(last,"Latest"):fig(last,"Latest")+`<div class="ph-wait">Take the next ${phName(pose).toLowerCase()} photo in your next photo week to compare the two side by side.</div>`}</div>`
       +`<div class="log-list ph-list${yrOff(all)?" yr":""}">${[...all].reverse().map(p=>`<div class="log-row"><span class="ph-th"><img src="${url(p)}" alt=""></span><span class="ld">${(yrOff(all)?fmtShortY:fmtShort)(p.date)}</span><span class="lx">${phName(p.pose)}</span><button class="del" data-phdel="${esc(p.id)}" aria-label="Delete ${phName(p.pose).toLowerCase()} photo, ${fmtShort(p.date)}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4h8v2m-9 0l1 14h8l1-14" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>`).join("")}</div>`
-      +`<div class="ph-foot"><span>${all.length} photo${all.length===1?"":"s"} · ${size} on this phone. Photos are not in the JSON backup (too large): save a copy here.</span><button class="btn btn-ghost" id="phShare">Save photos to Files or iCloud</button></div>`);})
+      +`<div class="ph-foot"><span>${all.length} photo${all.length===1?"":"s"} · ${size} on this phone. <span id="phAcct">${phAcctTxt()}</span></span><button class="btn btn-ghost" id="phShare">Save photos to Files or iCloud</button></div>`);})
   .catch(()=>{if(!current())return;phReplace(el,emptyMsg("Photos need browser storage, and this browser is blocking it here, so the photo buttons are off."));document.querySelectorAll("#phCard [data-ph]").forEach(b=>{b.disabled=true;});});}
 function renderMeasure(){
   const arr=[...DB.measure].sort((a,b)=>a.date.localeCompare(b.date)),el=document.getElementById("meChart");
