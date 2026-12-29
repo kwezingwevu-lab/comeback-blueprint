@@ -1,4 +1,4 @@
-// Run the same touch workflow in both browser suites in an isolated, fresh Lift context.
+// Run the same touch and keyboard workflows in both browser suites in an isolated, fresh Lift context.
 module.exports=async function checkSetRecovery(q,T){
   const x=await q.evaluate(()=>{
     switchView('lift');
@@ -45,4 +45,22 @@ module.exports=async function checkSetRecovery(q,T){
   T('Lift imported numeric zeros survive redraw, the bodyweight rest tick and Undo',x.zeroShown&&x.zeroTick&&x.zeroUndo,JSON.stringify(x));
   T('Lift restoring set three with two blank rows keeps a dense log and just one set counted',x.late&&x.lateUndo,JSON.stringify(x));
   T('Lift names the target set on screen and the exercise for screen readers',x.action==='Remove B1'&&/B1, set 2, .+/i.test(x.aria),JSON.stringify(x));
+  // The action label changes on redraw, but Enter must keep focus on this exercise's Remove button.
+  for(const ex of ['ga2','ga1']){
+    const before=await q.evaluate(ex=>{
+      if(ex==='ga2')document.querySelector('[data-add="ga2"]').click();
+      const b=document.querySelector('#liftBody [data-del="'+ex+'"]');
+      b.focus();
+      return {focused:document.activeElement===b,label:b.getAttribute('aria-label'),rows:b.closest('.ex').querySelectorAll('.set-row').length};
+    },ex);
+    await q.keyboard.press('Enter');
+    const after=await q.evaluate(ex=>{
+      const b=document.querySelector('#liftBody [data-del="'+ex+'"]');
+      return {focused:document.activeElement===b,label:b.getAttribute('aria-label'),rows:b.closest('.ex').querySelectorAll('.set-row').length,
+        logged:+b.closest('.ex').querySelector('.set-track').getAttribute('aria-valuenow')};
+    },ex);
+    const changed=ex==='ga2'?after.rows===before.rows-1:after.rows===before.rows&&after.logged===0;
+    T('Lift Enter keeps focus on the same Remove button after deleting '+(ex==='ga2'?'a second exercise’s extra row':'the last logged set'),
+      before.focused&&after.focused&&changed&&before.label!==after.label,JSON.stringify({before,after}));
+  }
 };
