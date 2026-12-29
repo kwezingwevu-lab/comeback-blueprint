@@ -15,6 +15,8 @@ The format is the one Kwezi adopted on 21 Dec 2026 ("Adopt it", LEDGER 45): nine
 
 ## 2. Where the work is
 
+- 29 Dec, Codex review branch only. The manual backup includes edits rejected by a full device store. If another tab saved the same log first, download the backup from the warning tab before reloading. Compare copies before using Restore. The three editions on the same site share a log in one browser profile. Use one at a time. Run `node --test qa/backup_recovery.cjs` for the storage checks.
+
 - 29 Dec, Codex review branch only. Guide me follows Continue to the first exercise without a logged set. Both engines check this path in `qa/guided_resume.js`.
 
 - 29 Dec, Codex review branch only. Track clears all five tape fields after saving and protects later entries during Delete and Undo. Both browser suites run the shared checks in `qa/track_recovery.js`.
