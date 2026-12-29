@@ -182,6 +182,9 @@ function mount0(el,set,opts,made){var tl=opts.tl,M=set.map,K=set.clip.h,cv=docum
     box.push([0,0,0]);})();
   var lo=[9,9,9],hi=[-9,-9,-9];box.forEach(function(p){for(var c=0;c<3;c++){lo[c]=Math.min(lo[c],p[c]);hi[c]=Math.max(hi[c],p[c]);}});
   var mid=[0,1,2].map(function(c){return (lo[c]+hi[c])/2;}),from=unit(K.from),FOVT=Math.tan(6*Math.PI/360),hw=0,hh=0;
+  /* The flat bench rack extends past the lifter’s head. Aim 16 cm toward it
+     before measuring the turn radius so the outer plate and rack fit on narrow screens. */
+  if(M.c==="barbell-bench-press")mid[2]-=.16;
   /* the size holds for every turn, so the figure does not grow and shrink under the finger */
   box.forEach(function(p){var v=[p[0]-mid[0],p[1]-mid[1],p[2]-mid[2]],l=Math.hypot(v[0],v[2]);hw=Math.max(hw,l);hh=Math.max(hh,Math.abs(v[1])*Math.sqrt(1-from[1]*from[1])+l*Math.abs(from[1]));});
   function camera(){var c=Math.cos(yaw),s=Math.sin(yaw),d=[from[0]*c+from[2]*s,from[1],-from[0]*s+from[2]*c],r=unit(cross([0,1,0],d)),u=cross(d,r),asp=w/h,half=Math.max(hh*1.08,Math.min(hw*1.05,hh*3)/asp),D=half/FOVT,eye=[mid[0]+d[0]*D,mid[1]+d[1]*D,mid[2]+d[2]*D],n=D-4,f=D+4,a=1/(FOVT*asp),b=1/FOVT,A=-(f+n)/(f-n),B=-2*f*n/(f-n),tx=-dot(r,eye),ty=-dot(u,eye),tz=-dot(d,eye);

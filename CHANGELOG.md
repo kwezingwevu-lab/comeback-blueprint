@@ -5,6 +5,7 @@
 - Lift groups the preparation tools, separates the priority label from the rep prescription and shows one mark per set. The count follows the ticks as you log, edit or remove sets. Suggested sets stay empty until you accept them.
 - The set markers fill immediately when reduced motion is on.
 - The movement demo has a shaded stage, a clearer selection and more space between the mistakes heading and its hint. The day buttons show keyboard focus immediately.
+- The 3D bench press now keeps both plates and the rack in view on narrow phones.
 
 ## 29 Dec 2026 - v20: 3D exercise figures in the Lift tab, with the common mistakes
 
