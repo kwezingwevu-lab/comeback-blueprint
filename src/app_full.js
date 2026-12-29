@@ -1626,7 +1626,7 @@ function sessionToday(k){const d=GYM[k],s=d&&todaySess(k);if(!s)return null;cons
   const nx=d.ex.find(e=>!has(e));return {n,ex:d.ex.filter(has).length,N:d.ex.length,done:!nx,next:nx?((s.loc==="home"&&HOME_SUB[nx.id])?HOME_SUB[nx.id].n:nx.name):null};}
 /* 4D layer: one motion test. Off under prefers-reduced-motion, in a hidden page, and under the harness flag (one page life, never stored). */
 if(window.__CB_MOTION_OFF)try{document.documentElement.dataset.motion="off";}catch(e){}
-function motionOK(){try{if(document.documentElement.dataset.motion==="off"||document.hidden)return false;return !matchMedia("(prefers-reduced-motion: reduce)").matches;}catch(e){return false;}}
+function motionOK(hid){/* hid: the preference alone, for something opened while the page is hidden and played later */try{if(document.documentElement.dataset.motion==="off"||(!hid&&document.hidden))return false;return !matchMedia("(prefers-reduced-motion: reduce)").matches;}catch(e){return false;}}
 function scrollBeh(){return motionOK()?"smooth":"auto";}
 function goToReview(){const r=document.getElementById("reviewCard");if(r)r.scrollIntoView({block:"start",behavior:scrollBeh()});}
 function homeStale(){if(_rollISO&&_rollISO!==todayISO()){renderHome();toast("A new day has started — Home now shows today’s session.",true);return true;}return false;}
@@ -2236,7 +2236,7 @@ function adoptRow(row,se,ex,i,except){row.classList.remove("pending");delete _pr
    movements (window.EXDEMO.map; key = the exercise id at the gym, "home:"+id for its home version). Without those files the build is as before:
    demoSpec() is null and no card carries a control. One demo at a time, kept in memory only (_demo): no stored key, nothing in BACKUP_KEYS.
    A re-render, another day, the other place, another tab and a hidden page all stop it; a re-render of the same card puts it back. */
-var _demo={id:null,h:null,key:null,sp:null,user:false,slow:false,vis:true,reduced:false,io:null,ph:[],pi:-1,d3:false,form:null};
+var _demo={id:null,h:null,key:null,sp:null,user:false,slow:false,vis:true,reduced:false,io:null,ph:[],pi:-1,d3:false,form:null,no3:false};
 /* v20: the 3D figure (src/demo/ex3d.js, window.EX3D; clips in demo3d/ beside the page, loaded when a card is opened). The drawn figure starts at once
    and is replaced at the same moment of the same tempo when the clip has arrived; with no clip, no WebGL, no connection or a lost picture it simply
    stays. The 3D figure adds the common mistakes: a tap shows one, a second tap goes back to the correct form. Nothing is stored. */
@@ -2251,14 +2251,15 @@ function demoForm(id){const b=document.querySelector("#liftBody .demo-b:not([hid
 function demo3dOn(box,h){_demo.d3=true;_demo.h=h;const M=(window.EX3D_MAP||{})[_demo.key]||{},n=box.querySelector(".demo-note"),hi=box.querySelector(".demo-hint");
   if(M.n){if(n)n.textContent=M.n;else{const w=box.querySelector(".demo-work");if(w)w.insertAdjacentHTML("afterend",'<div class="demo-note">'+esc(M.n)+"</div>");}}
   if(hi)hi.textContent=DEMO_HINT;box.classList.add("d3");box.querySelectorAll(".demo-fxb").forEach(b=>{b.disabled=false;b.addEventListener("click",()=>demoForm(b.dataset.fx));});}
-function demo3dOff(box){if(!box)return;const f=box.querySelector(".demo-fx"),h=box.querySelector(".demo-hint");if(f)f.remove();if(h)h.textContent=DEMO_HINT;}
+/* the clip cannot be shown: the drawn figure stays, and this opening of the card does not ask again (a re-render would change the box's height twice under the thumb) */
+function demo3dOff(box){_demo.no3=true;if(!box)return;const f=box.querySelector(".demo-fx"),h=box.querySelector(".demo-hint");if(f)f.remove();if(h)h.textContent=DEMO_HINT;}
 function demo3dUp(id,key,label){const live=()=>_demo.id===id&&_demo.key===key&&!!_demo.h&&!_demo.d3,box=()=>document.getElementById("demo-"+id);
   EX3D.load(key).then(set=>{if(!live())return;const b=box(),old=_demo.h,host=b.querySelector(".demo-host"),sp=_demo.sp;let h=null;
     try{h=EX3D.mount(host,set,{tl:window.ExDemo.timeline(sp),m:sp.m,m2:sp.m2,height:DEMO_H3,time:old.time(),reduced:_demo.reduced,speed:_demo.slow?.5:1,onPhase:demoPhase,label:label,onLost:()=>demo3dLost(id,key)});}catch(x){while(host.childNodes.length>1)host.removeChild(host.lastChild);demo3dOff(b);return;}
     old.destroy();demo3dOn(b,h);demoSync();}).catch(()=>{if(live())demo3dOff(box());});}
 /* the phone took the picture's memory back: close and open again on the drawn figure */
 var _demoNo3d=false;
-function demo3dLost(id,key){if(_demo.id!==id||_demo.key!==key||!_demo.d3)return;const o={t:_demo.h.time(),user:_demo.user,slow:_demo.slow};_demoNo3d=true;try{demoOpen(id,o);}finally{_demoNo3d=false;}}
+function demo3dLost(id,key){if(_demo.id!==id||_demo.key!==key||!_demo.d3)return;const o={t:_demo.h.time(),user:_demo.user,slow:_demo.slow};_demoNo3d=true;try{demoOpen(id,o);_demo.no3=true;}finally{_demoNo3d=false;}}
 const DEMO_H=230,DEMO_H3=280;
 function demoLib(){try{return !!(window.ExDemo&&window.EXDEMO&&window.EXDEMO.map);}catch(e){return false;}}
 /* the map key for an exercise: its home movement at home when one exists, else the gym movement */
@@ -2280,19 +2281,19 @@ function demoPhase(cue,s){const c=document.querySelector("#liftBody .demo-cue");
 function demoSync(){const h=_demo.h;if(!h||_demo.reduced)return;const want=_demo.vis&&!document.hidden&&!_demo.user;if(want&&!h.playing())h.play();else if(!want&&h.playing())h.pause();}
 function demoOpen(id,rs){const tg=document.querySelector('#liftBody .demo-tog[data-demo="'+id+'"]'),box=document.getElementById("demo-"+id),day=GYM[curDay],e=day&&day.ex.find(x=>x.id===id),sp=e&&demoSpec(e,LOC);
   if(!tg||!box||!sp)return false;demoClose();
-  const reduced=!motionOK(),k3=demoKey(e,LOC),can3=!_demoNo3d&&demo3dOK(k3),keep=can3&&rs&&rs.h3&&rs.key===k3?rs.h3:null,m=(sp.m||[]).join(", "),m2=(sp.m2||[]).join(", ");
+  const reduced=!motionOK(true),k3=demoKey(e,LOC),tall=demo3dOK(k3),can3=tall&&!_demoNo3d&&!(rs&&rs.no3),keep=can3&&rs&&rs.h3&&rs.key===k3&&rs.reduced===reduced?rs.h3:null,m=(sp.m||[]).join(", "),m2=(sp.m2||[]).join(", ");
   box.hidden=false; // visible before the canvas is measured
   box.innerHTML='<div class="demo-host"></div><div class="demo-cue" aria-hidden="true"></div>'
-    +'<div class="demo-work">Working: <b>'+esc(m||"the whole body")+'</b>'+(m2?' · also '+esc(m2):"")+'</div>'+(sp.note?'<div class="demo-note">'+esc(sp.note)+'</div>':"")
+    +'<div class="demo-work" aria-live="polite">Working: <b>'+esc(m||"the whole body")+'</b>'+(m2?' · also '+esc(m2):"")+'</div>'+(sp.note?'<div class="demo-note">'+esc(sp.note)+'</div>':"")
     +'<div class="demo-ctl">'+(reduced?'<button type="button" class="demo-btn" data-dc="step">Step</button>':'<button type="button" class="demo-btn" data-dc="play">Pause</button><button type="button" class="demo-btn" data-dc="slow" aria-pressed="false">Slow</button>')+'</div>'
     +(can3?demoFormHTML(k3):"")+'<div class="demo-hint">'+(can3&&!keep?"The 3D figure is loading. An animated guide: the written cue is the rule.":DEMO_HINT)+'</div>';
-  if(can3)box.querySelector(".demo-host").style.minHeight=DEMO_H3+"px"; // the box keeps its height when the 3D figure takes over
-  _demo.id=id;_demo.key=demoKey(e,LOC);_demo.sp=sp;_demo.reduced=reduced;_demo.user=!!(rs&&rs.user)&&!reduced;_demo.slow=!!(rs&&rs.slow)&&!reduced;_demo.vis=true;_demo.pi=-1;
+  if(tall)box.querySelector(".demo-host").style.minHeight=DEMO_H3+"px"; // the box keeps its height when the 3D figure takes over
+  _demo.id=id;_demo.key=demoKey(e,LOC);_demo.sp=sp;_demo.reduced=reduced;_demo.user=!!(rs&&rs.user)&&!reduced;_demo.slow=!!(rs&&rs.slow)&&!reduced;_demo.vis=true;_demo.pi=-1;_demo.no3=!!(rs&&rs.no3);
   tg.setAttribute("aria-expanded","true");tg.classList.add("open");
   const label="Animated demonstration: "+sp.name+". Tempo: "+demoTempoWords(sp.tempo)+".";
   try{_demo.ph=window.ExDemo.timeline(sp).ph;
     if(keep){box.querySelector(".demo-host").appendChild(keep.canvas);demo3dOn(box,keep);keep.setSpeed(_demo.slow?.5:1);keep.seek(rs.t);if(rs.form){_demo.form=null;demoForm(rs.form);}}
-    else _demo.h=window.ExDemo.mount(box.querySelector(".demo-host"),sp,{height:can3?DEMO_H3:DEMO_H,autoplay:false,reduced:reduced,speed:_demo.slow?.5:1,onPhase:demoPhase,label:label});
+    else _demo.h=window.ExDemo.mount(box.querySelector(".demo-host"),sp,{height:tall?DEMO_H3:DEMO_H,autoplay:false,reduced:reduced,speed:_demo.slow?.5:1,onPhase:demoPhase,label:label});
   }catch(x){_demo.h=null;box.innerHTML='<div class="demo-hint">The demonstration could not start on this device. The written cue is the rule.</div>';return true;}
   const pp=box.querySelector('[data-dc="play"]'),sl=box.querySelector('[data-dc="slow"]'),st=box.querySelector('[data-dc="step"]');
   if(pp){const lab=()=>{pp.textContent=_demo.user?"Play":"Pause";};lab();pp.addEventListener("click",()=>{_demo.user=!_demo.user;lab();demoSync();});} // the button names the action on offer: Pause while it plays, Play while it is paused
@@ -2308,11 +2309,11 @@ function demoClose(keep){const id=_demo.id,h=_demo.h;if(_demo.io){try{_demo.io.d
   if(h&&keep!==true){try{h.destroy();}catch(e){}}
   const box=id&&document.getElementById("demo-"+id),tg=id&&document.querySelector('#liftBody .demo-tog[data-demo="'+id+'"]');
   if(box){box.innerHTML="";box.hidden=true;}if(tg){tg.setAttribute("aria-expanded","false");tg.classList.remove("open");}
-  _demo.h=null;_demo.id=null;_demo.key=null;_demo.sp=null;_demo.user=false;_demo.slow=false;_demo.ph=[];_demo.pi=-1;_demo.d3=false;_demo.form=null;return id;}
+  _demo.h=null;_demo.id=null;_demo.key=null;_demo.sp=null;_demo.user=false;_demo.slow=false;_demo.ph=[];_demo.pi=-1;_demo.d3=false;_demo.form=null;_demo.no3=false;return id;}
 function demoToggle(tg){const id=tg.dataset.demo;if(_demo.id===id)demoClose();else demoOpen(id);}
 /* a re-render of the day: stop the figure first, and after the redraw put the same exercise's demo back (at the same moment when it is the same movement) */
-function demoDetach(){try{const o=_demo.id&&_demo.h?{id:_demo.id,key:_demo.key,t:_demo.h.time(),user:_demo.user,slow:_demo.slow,form:_demo.form,h3:_demo.d3?_demo.h:null}:null;if(o&&o.h3){o.h3.pause();demoClose(true);}else demoClose();return o;}catch(x){return null;}}
-function demoAttach(o){try{if(!o||!o.id)return;const e=((GYM[curDay]||{}).ex||[]).find(x=>x.id===o.id);if(e)demoOpen(o.id,demoKey(e,LOC)===o.key?{t:o.t,user:o.user,slow:o.slow,key:o.key,form:o.form,h3:o.h3}:{user:o.user,slow:o.slow});}catch(x){}
+function demoDetach(){try{const o=_demo.id&&_demo.h?{id:_demo.id,key:_demo.key,t:_demo.h.time(),user:_demo.user,slow:_demo.slow,form:_demo.form,reduced:_demo.reduced,no3:_demo.no3,h3:_demo.d3?_demo.h:null}:null;if(o&&o.h3){o.h3.pause();demoClose(true);}else demoClose();return o;}catch(x){return null;}}
+function demoAttach(o){try{if(!o||!o.id)return;const e=((GYM[curDay]||{}).ex||[]).find(x=>x.id===o.id);if(e)demoOpen(o.id,demoKey(e,LOC)===o.key?{t:o.t,user:o.user,slow:o.slow,key:o.key,form:o.form,reduced:o.reduced,no3:o.no3,h3:o.h3}:{user:o.user,slow:o.slow});}catch(x){}
   if(o&&o.h3&&_demo.h!==o.h3)try{o.h3.destroy();}catch(x){}} // a 3D figure that found no card again is let go
 document.addEventListener("visibilitychange",()=>{try{demoSync();}catch(e){}});
 window.addEventListener("pagehide",()=>{try{if(_demo.h)_demo.h.pause();}catch(e){}});window.addEventListener("pageshow",()=>{try{demoSync();}catch(e){}});

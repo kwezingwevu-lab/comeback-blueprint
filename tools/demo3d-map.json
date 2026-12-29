@@ -37,12 +37,14 @@
  },
  "pa7": {
   "clip": "cable-rope-overhead-tricep-extension",
-  "start": "bottom"
+  "start": "bottom",
+  "note": "Shown: rope from a pulley at head height; a low cable works the same way"
  },
  "la1": {
   "clip": "barbell-bent-over-row",
   "start": "bottom",
-  "yaw": 15
+  "yaw": 65,
+  "note": "Shown: the barbell row"
  },
  "la2": {
   "clip": "weighted-pull-ups",
@@ -54,7 +56,7 @@
   "clip": "weighted-pull-ups",
   "start": "bottom",
   "yaw": 150,
-  "note": "Shown: weighted pull-up; start with your bodyweight"
+  "note": "Shown: weighted pull-up; the plate hangs from a belt in front"
  },
  "ua2": {
   "clip": "weighted-pull-ups",
@@ -154,8 +156,8 @@
  "pb3": {
   "clip": "machine-chest-press",
   "start": "bottom",
-  "yaw": -60,
-  "note": "Shown: a plate-loaded chest press; other machines move the same way"
+  "yaw": -20,
+  "note": "Shown: a plate-loaded press that moves forward and slightly up; yours may press straight ahead"
  },
  "pb4": {
   "clip": "dumbbell-seated-overhead-press",
@@ -208,7 +210,8 @@
  "x1": {
   "clip": "cable-rope-face-pulls",
   "start": "bottom",
-  "yaw": 110
+  "yaw": 110,
+  "note": "Shown: pulley at face height; upper-chest height works the same way"
  },
  "lb6": {
   "clip": "ez-bar-preacher-curl",
@@ -222,7 +225,7 @@
   "clip": "prone-y-t-raises",
   "start": "bottom",
   "turns": "first",
-  "note": "Shown: chest on an incline pad, without weights"
+  "note": "Shown: chest on an incline pad, without weights; keep your thumbs up"
  },
  "lb9": {
   "clip": "machine-seated-calf-raise",
@@ -278,7 +281,8 @@
  },
  "x4": {
   "clip": "cable-rope-overhead-tricep-extension",
-  "start": "bottom"
+  "start": "bottom",
+  "note": "Shown: rope from a pulley at head height; a low cable works the same way"
  },
  "x6": {
   "clip": "hanging-knee-raises",
@@ -309,7 +313,8 @@
  "home:gb5": {
   "clip": "dumbbell-goblet-squat",
   "start": "top",
-  "yaw": 20
+  "yaw": 20,
+  "note": "Shown: one full rep; the extra half is the bottom-to-halfway pulse. Hold the dumbbell against your chest"
  },
  "home:pb3": {
   "clip": "floor-press",

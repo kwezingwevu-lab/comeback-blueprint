@@ -4,7 +4,7 @@
    claude.ai viewer: load(key) resolves with everything a movement needs, or rejects, and the caller keeps the drawn figure it already shows.
    window.EX3D = {can, load, mount, pack, _}. window.EX3D_MAP (ex3d_map.js) says which movement has a clip. */
 (function(){"use strict";
-var BASE="demo3d/",WAIT=20000,PX=2,TS=1/8192,packs={},jobs={},waiting={};
+var BASE="demo3d/",V=window.EX3D_V?"?v="+window.EX3D_V:"",WAIT=20000,PX=2,TS=1/8192,packs={},jobs={},waiting={};
 /* ---- packs ---- */
 function bytesOf(b64){var s=atob(b64),n=s.length,u=new Uint8Array(n),i;for(i=0;i<n;i++)u[i]=s.charCodeAt(i);return u;}
 function inflate(u){return new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer().then(function(b){return new Uint8Array(b);});}
@@ -16,14 +16,17 @@ function read(u){var l=u[0]|u[1]<<8|u[2]<<16|u[3]<<24,h=JSON.parse(new TextDecod
     o[k]=a;}
   return o;}
 function pack(name,b64){var w=waiting[name];delete waiting[name];if(w)w(b64);}
-/* one pack: a script tag, once; a failure is forgotten, so the next opening tries again */
+/* one pack: a script tag, once; a failure is forgotten, so the next opening tries again. The address carries the clips' version, so an old copy kept
+   by the browser is never used with a new page; a host that does not know the version gets one more try without it */
 function get(name){if(packs[name])return Promise.resolve(packs[name]);if(jobs[name])return jobs[name];
+  var p=(V?tag(name,V).catch(function(e){if(e.slow)throw e;return tag(name,"");}):tag(name,"")).then(bytesOf).then(inflate).then(read).then(function(o){packs[name]=o;return o;});
+  function end(){delete jobs[name];}p.then(end,end);jobs[name]=p;return p;}
+function tag(name,v){
   var el=document.createElement("script"),timer=0;
-  var p=new Promise(function(ok,no){waiting[name]=ok;el.async=true;el.src=BASE+name+".js";el.onerror=function(){no(new Error("not found: "+name));};
-      el.onload=function(){if(waiting[name])no(new Error("empty pack: "+name));};timer=setTimeout(function(){no(new Error("too slow: "+name));},WAIT);document.head.appendChild(el);})
-    .then(bytesOf).then(inflate).then(read).then(function(o){packs[name]=o;return o;});
-  function end(){clearTimeout(timer);delete jobs[name];delete waiting[name];if(el.parentNode)el.parentNode.removeChild(el);}
-  p.then(end,end);jobs[name]=p;return p;}
+  var p=new Promise(function(ok,no){waiting[name]=ok;el.async=true;el.src=BASE+name+".js"+v;el.onerror=function(){no(new Error("not found: "+name));};
+      el.onload=function(){if(waiting[name])no(new Error("empty pack: "+name));};timer=setTimeout(function(){var e=new Error("too slow: "+name);e.slow=true;no(e);},WAIT);document.head.appendChild(el);});
+  function end(){clearTimeout(timer);delete waiting[name];if(el.parentNode)el.parentNode.removeChild(el);}
+  p.then(end,end);return p;}
 var glOK=null;
 function can(key){if(!window.EX3D_MAP||!Object.prototype.hasOwnProperty.call(window.EX3D_MAP,key)||typeof DecompressionStream!=="function")return false;
   if(glOK===null){try{var c=document.createElement("canvas"),g=c.getContext("webgl");glOK=!!g;var x=g&&g.getExtension("WEBGL_lose_context");if(x)x.loseContext();}catch(e){glOK=false;}}return glOK;}
@@ -148,10 +151,12 @@ var MUS={"Chest":["chest","upper chest"],"Upper Back":["mid back","upper back"],
 function levels(namesOf,m,m2){return namesOf.map(function(n){var a=MUS[n]||[n.toLowerCase()],has=function(l){return (l||[]).some(function(x){return a.indexOf(x)>=0;});};return has(m)?1:has(m2)?.5:0;});}
 /* mount(el, set, opts): set from load(); opts: {tl (ExDemo.timeline), m, m2, height, reduced, speed, label, onPhase(cue, s), onLost, colors}.
    The same handle as ExDemo.mount, plus form(id): null for the correct form, else a mistake's id. */
-function mount(el,set,opts){opts=opts||{};var tl=opts.tl,M=set.map,K=set.clip.h,cv=document.createElement("canvas"),dead=false,on=false,raf=0,t=0,last=0,frames=0,lastCue=null,drag=null,yaw=(M.y||0)*Math.PI/180,w=0,h=0,shown=null;
+/* a mount that fails gives its WebGL context back at once: a phone allows about sixteen */
+function mount(el,set,opts){var made=[];try{return mount0(el,set,opts||{},made);}catch(e){made.forEach(function(cv){var g=cv.getContext("webgl"),x=g&&g.getExtension("WEBGL_lose_context");if(x)x.loseContext();if(cv.parentNode)cv.parentNode.removeChild(cv);});throw e;}}
+function mount0(el,set,opts,made){var tl=opts.tl,M=set.map,K=set.clip.h,cv=document.createElement("canvas"),dead=false,on=false,raf=0,t=0,last=0,frames=0,lastCue=null,drag=null,yaw=(M.y||0)*Math.PI/180,w=0,h=0,shown=null;
   var reps=M.reps||1,forms={good:1},change=null,formId=null,skin=new Skin(set),lev=levels(K.names,opts.m,opts.m2);
   cv.style.cssText="display:block;width:100%;height:"+(opts.height||230)+"px;touch-action:pan-y;border-radius:12px";cv.setAttribute("role","img");cv.setAttribute("aria-label",opts.label||"3D demonstration");
-  var gl=cv.getContext("webgl",{antialias:true,alpha:true,premultipliedAlpha:false,powerPreference:"low-power"});if(!gl)throw new Error("no webgl");
+  var gl=cv.getContext("webgl",{antialias:true,alpha:true,premultipliedAlpha:false,powerPreference:"low-power"});if(!gl)throw new Error("no webgl");made.push(cv);
   var prog=gl.createProgram();[[gl.VERTEX_SHADER,VS],[gl.FRAGMENT_SHADER,FS]].forEach(function(s){var o=gl.createShader(s[0]);gl.shaderSource(o,s[1]);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))throw new Error("shader "+gl.getShaderInfoLog(o));gl.attachShader(prog,o);});
   ["pos","nor","uv","mark"].forEach(function(n,i){gl.bindAttribLocation(prog,i,n);});gl.linkProgram(prog);if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw new Error("link");gl.useProgram(prog);
   var U={};["vp","mo","col","tint","eye","pic","most","gain","rough","flat_","alpha","tex"].forEach(function(n){U[n]=gl.getUniformLocation(prog,n);});
@@ -163,7 +168,7 @@ function mount(el,set,opts){opts=opts||{};var tl=opts.tl,M=set.map,K=set.clip.h,
   var W=skin.weld,V=W.length,posA=new Float32Array(3*V),norA=new Float32Array(3*V),markA=new Float32Array(V),posB=vb(posA,1),norB=vb(norA,1),markB=vb(markA,1),uvB=vb(set.core.uv),idxB=ib(skin.indices),skinT=texOf(set.img);
   /* the equipment */
   function gear(x){var f=x.h.f,p=new Float32Array(x.pos.length),i;for(i=0;i<p.length;i++)p[i]=x.pos[i]*f;return {p:vb(p),n:vb(x.nor),b:1,i:ib(x.indices),g:x.h.counts.map(function(c,k){return [c,rgb(x.h.colors[k])];}),rough:.6};}
-  var made={},G=function(n){return made[n]||(made[n]=gear(set.eq[n]));},prim={};
+  var gears={},G=function(n){return gears[n]||(gears[n]=gear(set.eq[n]));},prim={};
   function solid(t){if(!prim[t]){var s=shape(t);prim[t]={p:vb(s.p),n:vb(s.n),i:ib(s.i),c:s.i.length};}return prim[t];}
   var fixed=[],moving=[],nEnd=0;if(K.still)fixed.push([G(K.still),ONE]);K.pieces.forEach(function(p){fixed.push([G(p[0]),mat(qnorm(p.slice(4,8)),p.slice(1,4))]);});
   K.parts.forEach(function(p){var s=solid(p[0]),steel=p[3]===0xd4dcde||p[3]===0xbac1c2,o={p:s.p,n:s.n,i:s.i,g:[[s.c,rgb(p[3])]],rough:steel?.2:.75};if(p.length===4)moving.push([o,nEnd++,p]);else{var m=stretch(p,4,p[1],p[2]);if(m)fixed.push([o,m]);}});
@@ -176,11 +181,10 @@ function mount(el,set,opts){opts=opts||{};var tl=opts.tl,M=set.map,K=set.clip.h,
       if(K.prop&&!skin.hands.length){var b=skin.bar;[-.24,.24].forEach(function(y){box.push([b[0]-.6,b[1]+y,b[2]],[b[0]+.6,b[1]+y,b[2]]);});}else skin.hands.forEach(function(j){var b=skin.now[j].p;box.push([b[0],b[1]+.1,b[2]],[b[0],b[1]-.1,b[2]]);});});});
     box.push([0,0,0]);})();
   var lo=[9,9,9],hi=[-9,-9,-9];box.forEach(function(p){for(var c=0;c<3;c++){lo[c]=Math.min(lo[c],p[c]);hi[c]=Math.max(hi[c],p[c]);}});
-  var mid=[0,1,2].map(function(c){return (lo[c]+hi[c])/2;}),from=unit(K.from),FOVT=Math.tan(6*Math.PI/360);
-  function camera(){var c=Math.cos(yaw),s=Math.sin(yaw),d=[from[0]*c+from[2]*s,from[1],-from[0]*s+from[2]*c],r=unit(cross([0,1,0],d)),u=cross(d,r),hw=0,hh=0;
-    /* the size holds for every turn, so the figure does not grow and shrink under the finger */
-    box.forEach(function(p){var v=[p[0]-mid[0],p[1]-mid[1],p[2]-mid[2]];hw=Math.max(hw,Math.hypot(v[0],v[2]));hh=Math.max(hh,Math.abs(v[1])*Math.sqrt(1-d[1]*d[1])+Math.hypot(v[0],v[2])*Math.abs(d[1]));});
-    var asp=w/h,half=Math.max(hh*1.08,Math.min(hw*1.05,hh*3)/asp),D=half/FOVT,eye=[mid[0]+d[0]*D,mid[1]+d[1]*D,mid[2]+d[2]*D],n=D-4,f=D+4,a=1/(FOVT*asp),b=1/FOVT,A=-(f+n)/(f-n),B=-2*f*n/(f-n),tx=-dot(r,eye),ty=-dot(u,eye),tz=-dot(d,eye);
+  var mid=[0,1,2].map(function(c){return (lo[c]+hi[c])/2;}),from=unit(K.from),FOVT=Math.tan(6*Math.PI/360),hw=0,hh=0;
+  /* the size holds for every turn, so the figure does not grow and shrink under the finger */
+  box.forEach(function(p){var v=[p[0]-mid[0],p[1]-mid[1],p[2]-mid[2]],l=Math.hypot(v[0],v[2]);hw=Math.max(hw,l);hh=Math.max(hh,Math.abs(v[1])*Math.sqrt(1-from[1]*from[1])+l*Math.abs(from[1]));});
+  function camera(){var c=Math.cos(yaw),s=Math.sin(yaw),d=[from[0]*c+from[2]*s,from[1],-from[0]*s+from[2]*c],r=unit(cross([0,1,0],d)),u=cross(d,r),asp=w/h,half=Math.max(hh*1.08,Math.min(hw*1.05,hh*3)/asp),D=half/FOVT,eye=[mid[0]+d[0]*D,mid[1]+d[1]*D,mid[2]+d[2]*D],n=D-4,f=D+4,a=1/(FOVT*asp),b=1/FOVT,A=-(f+n)/(f-n),B=-2*f*n/(f-n),tx=-dot(r,eye),ty=-dot(u,eye),tz=-dot(d,eye);
     return {eye:eye,vp:new Float32Array([a*r[0],b*u[0],A*d[0],-d[0],a*r[1],b*u[1],A*d[1],-d[1],a*r[2],b*u[2],A*d[2],-d[2],a*tx,b*ty,A*tz+B,-tz])};}
   /* the moment: the app's phase, and where on the clip it falls */
   function at(time){var cyc=tl.total,rep=Math.floor(time/cyc)%reps,x=time%cyc,i,p=tl.ph[tl.ph.length-1];for(i=0;i<tl.ph.length;i++)if(x<tl.ph[i].t0+tl.ph[i].d){p=tl.ph[i];break;}

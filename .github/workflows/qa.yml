@@ -34,7 +34,7 @@ jobs:
       - name: Sweep every view across dates, seeds, modes and routes (390 px)
         run: node qa/sweep.js qa/ComebackBlueprint.html 390
       - name: dist/ is a faithful build of src/ (never hand-edited)
-        run: python3 build.py && git diff --exit-code -- dist/
+        run: python3 build.py && git add -N dist && git diff --exit-code -- dist/
       - uses: actions/upload-artifact@v4
         if: always()
         with:

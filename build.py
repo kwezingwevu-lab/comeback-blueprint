@@ -78,7 +78,9 @@ if (dm/'exdemo.js').exists():
     if (dm/'ex3d.js').exists() and (dm/'ex3d_map.js').exists() and d3.is_dir():
         names+=['ex3d_map.js','ex3d.js'];lt=(d3/'LICENCES.txt').read_text(encoding='utf-8').strip();assert '*/' not in lt and '</' not in lt
         cr=['movements and body copyright 2026 Mustafa Cihat Aykaş; gym machines copyright 2026 devteamdrew. Both under the MIT licence, changed for this app; the full notices are in the page source and in demo3d/LICENCES.txt.']
-        extra.append('<script>/*\n'+lt+'\n*/\nwindow.EX3D_CREDIT='+json.dumps(cr,ensure_ascii=False)+';</script>')
+        dv=hashlib.sha256()
+        for p in sorted(d3.glob('*.js')):dv.update(p.name.encode());dv.update(p.read_bytes())
+        extra.append('<script>/*\n'+lt+'\n*/\nwindow.EX3D_V="'+dv.hexdigest()[:10]+'";window.EX3D_CREDIT='+json.dumps(cr,ensure_ascii=False)+';</script>')
     for name in names:
         code=(dm/name).read_text(encoding='utf-8');assert '</script' not in code.lower(),name+' contains a closing script tag'
         extra.append('<script>'+code+'</script>')
