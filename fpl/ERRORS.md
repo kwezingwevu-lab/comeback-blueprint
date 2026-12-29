@@ -3834,3 +3834,27 @@ CAUGHT: (1) by one of six independent readers set on the advice straight after i
 FIX: he was told both at about 18:10 SAST, before the lock. The kept transfer was given as a range from nothing to 0.9; the advice stayed the keeper move alone, called close, with the page's two moves named as a fair choice. The eleven on the live squad was given (43.32 against 42.67 for the block's squad), with one optional signing priced for both weeks. E-296's figure is corrected here, the ledger being append-only.
 RULE: a worth read from a solve is told with its range: the plan's own settings, and the solve with its deciding move barred. A game is said to need nothing only after its eleven has been worked out on the squad as it stands in the game.
 TEST: none in code. The runs: `S_LOCK=<the fifteen> GAP=0.00001 TL=70 HOLD=1 FT19=1|2 python wc19.py` with `DECAY=1 TAU=0`, with the defaults, and with `S_BAN=166`; the eleven from the engine's `bestXI` on the league's element-status feed.
+
+### E-298 · v110 · closed · a Draft squad was matched to the app's players by the raw element id, in a script and in a brief to three readers (29 Dec 2026)
+WHAT: at 17:22 UTC, 38 minutes before the GW18 lock, the owner asked for both starting elevens and bench orders. The script that worked out the Draft eleven looked his fifteen up in the app's player list by the Draft feed's element ids. Four of the fifteen carry a different id in the Draft game (Tzolakis 571 against 572, Silva 555 against 566, Elvedi 599 against 598, Ahoka 614 against 613), so it read four other players and printed a 3-5-2 of 38.55 in place of the 5-4-1 of 43.32. The brief sent in the same minute to three independent readers stated that ids are the same in the two games.
+CAUSE: the rule was assumed, not read. The app's player list carries the Draft id as `did` and the pipeline joins through it; the scratch script did not, and the brief repeated the assumption.
+CAUGHT: by the script's own print of both feeds' names beside each id, before anything was sent: four pairs of names differed. The Draft reader caught it on his own, joined through `did` and the feeds' player code, and reported the brief's premise as wrong.
+FIX: the eleven was worked out again through `did` (15 of 15 matching on name, club and position) and by a separate enumeration of every legal formation. It matched the eleven given at 16:09 UTC, and that is what he was sent at 17:27 UTC. The game's record after the lock shows he set it. The news reader's Draft flags were read against the Draft feed's own records.
+RULE: a Draft squad is joined to the app's players through `did`, or by name and club, never by the raw element id, and any script that joins the two games prints both names for every player it joins.
+TEST: none in code. The join in the session's scratch script prints `draft#id name -> MC#id name` for all fifteen.
+
+### E-299 · v110 · open · the GW19 plan's second money fallback costs 1.7 points where a bench swap costs under 0.1 (29 Dec 2026)
+WHAT: the GW19 plan published on 29 December says: "If prices leave you 0.1 short, take Woodman for Balcombe; if more, Elvedi for Van Hecke." Elvedi for Van Hecke frees 0.6 and costs 1.72 points over GW19 to GW23 on the engine, because Van Hecke starts in GW20, GW22 and GW23. A shortfall of 0.2 is met by a 3.8 keeper for Balcombe (Steele or Palmer) at 0.00 on the eleven and about 0.08 with bench cover counted; 0.3 to 0.5 by adding Hughes for Ahoka, about 0.16 more. The first real cost is at 0.6 short.
+CAUSE: the two fallbacks were single swaps tried by hand when the fifteen was chosen. No search over the bench was run for each size of shortfall.
+CAUGHT: by the budget reader and the challenger of the evening's workflow on 29 December (about 1,650 legal single swaps scored on the live feed), after the owner said "Start plan".
+FIX: he was told the corrected order at about 21:25 SAST the same evening. The page's line stays as published until Thursday's refresh, when the fallbacks are solved again on the new squad; this entry closes then.
+RULE: a money fallback is searched, not picked: for each 0.1 of shortfall up to 0.6 the cheapest legal fix in points is found by search and published with its cost.
+TEST: none in code yet. The searches are in the session's scratch folder.
+
+### E-300 · v110 · closed · the records gave the nightly price change as about 01:30 to 02:30 UTC; the game changes prices at 00:00 UTC (29 Dec 2026)
+WHAT: `fpl/HANDOVER.md` said prices move about 01:30 to 02:30 UTC, and the brief to the price reader on 29 December repeated it. The game's feed lists its change points (`game_config.settings.price_change_deadlines`: 30 December, 31 December and 1 January at 00:00 UTC), its help text says midnight UK time, and its list of 765 changes since 8 October stamps each one seven to nine seconds after 00:00 UTC (after 23:00 UTC while summer time ran).
+CAUSE: the earlier figure has no source in the records. It was not read from this season's feed.
+CAUGHT: by the price reader at 19:00 UTC on 29 December, confirmed by a second read of the feed at 19:22 UTC and of the change list.
+FIX: the line in `fpl/HANDOVER.md` is corrected. The owner was given the time as 02:00 SAST. No advice had rested on the wrong time; it would have put Thursday's last look at prices after the last change point instead of before it.
+RULE: a time the game publishes (a deadline, a waiver run, a price change point) is read from the feed, not from habit.
+TEST: none in code.
