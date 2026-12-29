@@ -1,12 +1,18 @@
 # Muscle shapes from the Z-Anatomy atlas
 
-Stage 1 (29 Dec 2026): real muscle bodies, extracted by a script into a small pack. Nothing here is built into the app yet.
+Real muscle bodies, taken from the atlas by script. Stage 2 (29 Dec 2026) built them into the app's 3D body map with `build_map.py`; `extract.py` and `render.py` (stage 1) make the stand-alone muscle pack.
 
 ## Make the inputs again (keep them outside the git worktree)
 1. `git clone --depth 1 https://github.com/Z-Anatomy/Models-of-human-anatomy ATLAS` (read at commit eac6a02), then `unzip ATLAS/Z-Anatomy.zip -d ZIP`. The atlas is `ZIP/Z-Anatomy/Startup.blend`, 307 MB.
 2. `python3.11 -m venv BPY && BPY/bin/pip install bpy` (used here: Blender 5.0.1).
 
-## Run
+## Build the app's body map
+- About three minutes: `BPY/bin/python -I tools/anatomy/build_map.py ZIP/Z-Anatomy/Startup.blend --out src/mm/mm_data.js`, then `python3 build.py`. Same input gives the same bytes (checked with two runs).
+- `groups.json`, `map`, holds every choice: the extra neutral muscles, which skin regions stay true, the lines the two sheets are cut along, the midline strips, the darkest shading allowed and the credit. Muscle names, map keys and detail weights come from the list above it.
+- How it works: the left half of each muscle; the atlas's skin joined into one closed surface, true at the head, hands and feet and drawn in 3.5 mm under the muscles elsewhere, so no gap shows; the lats' sheet over the lower back and the oblique's sheet over the abs left out, so the erectors and rectus abdominis show; faces no level camera can see dropped; the triangles spent by visible area and weight; normals taken from the full-detail shapes; shading by ray casting.
+- Result: 17,127 vertices, 30,356 triangles a half (60,589 on screen, 58,144 before), 495 KB (525 KB before).
+
+## Run the stage 1 pack
 - Extract, about 4 seconds: `BPY/bin/python -I tools/anatomy/extract.py ZIP/Z-Anatomy/Startup.blend --out OUT --tris 40000` (`--mirror` packs the left half only).
 - Picture, about 15 seconds: `BPY/bin/python -I tools/anatomy/render.py OUT/muscles_40k.json OUT/proof.png front,side,back`
 - `groups.json` maps each atlas muscle to the app's groups and sets its share of the triangles. Same input gives the same bytes (checked twice).
@@ -20,7 +26,7 @@ Stage 1 (29 Dec 2026): real muscle bodies, extracted by a script into a small pa
 ## Pack
 `NAME.bin`: uint16 positions x3 for every vertex (`pmin + q * pscale`, metres, y up, front +z), then uint16 indices that start at 0 for each muscle. `NAME.json`: per muscle `atlas, part, side, group, regions, mesh, v0, nv, i0, ni`. Normals are not stored.
 
-## INTEGRATION DESIGN
+## INTEGRATION DESIGN (stage 1's plan; the body map below was built as planned, data only)
 **What the body map expects.** One object, `window.MM_DATA`, `v:1`: `n`, `t`, `mirror:true` (half a body, x from 0 up; the module reflects it and welds the midline), `groups:[{id,key,name}]`, `q:{pmin,pscale}`, and base64 `pos` (uint16 x3), `nrm` (int8 x3), `gid` (uint8 group id a vertex), `ao` (uint8 shading), `idx` (uint16, or uint32 with `idx32`), `credit`. y up, front +z, 2 units tall, centred on 0. `build.py` inlines it as `#mm-data`; `gmMeshData()` parses it at the first mount.
 **Picking and colour.** A tap casts a ray through a grid of triangles and returns the group key of the hit; colour is one tint a group (`gid`). `GM_GROUPS[].mesh` in `app_full.js` ties map keys to the ten rows. The pack's `mesh` field already uses those keys.
 **Data only, or a module change?** Data only. Pack the left half, add normals, an occlusion value and `gid` for each vertex, scale to 2 units, write MM_DATA. Lighting or picking single muscles (say one vastus) would need more group ids and a change to `GM_GROUPS`, not to the module, which takes up to 96 groups.

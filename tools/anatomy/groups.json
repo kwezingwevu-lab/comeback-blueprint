@@ -63,7 +63,8 @@
    ],
    "mesh": "midback",
    "weight": 0.8,
-   "note": "Rotator cuff. Works with the rear delts in face pulls; not counted by the app, shown so the shoulder blade is not bare."
+   "note": "Rotator cuff. Works with the rear delts in face pulls; not counted by the app, shown so the shoulder blade is not bare.",
+   "mapMesh": "body"
   },
   {
    "atlas": "Teres minor muscle",
@@ -73,7 +74,8 @@
    ],
    "mesh": "midback",
    "weight": 0.6,
-   "note": "As infraspinatus."
+   "note": "As infraspinatus.",
+   "mapMesh": "body"
   },
   {
    "atlas": "Latissimus dorsi muscle",
@@ -100,7 +102,29 @@
     "mesh": "lowerback",
     "part": "lumbar sheet",
     "note": "The sheet of the lats over the lumbar spine (thoracolumbar fascia) hides the erectors, so the part below the line from at to to (metres: sideways, up) is the lower back, as in the present map."
-   }
+   },
+   "mapLines": [
+    [
+     [
+      0,
+      1.25
+     ],
+     [
+      0.075,
+      1.1
+     ]
+    ],
+    [
+     [
+      0.05,
+      1.135
+     ],
+     [
+      0.115,
+      0.96
+     ]
+    ]
+   ]
   },
   {
    "atlas": "Teres major muscle",
@@ -329,7 +353,8 @@
    "regions": [],
    "mesh": "abs",
    "weight": 0.3,
-   "note": "The app has no abs group; the map draws it. In the atlas it lies wholly under the oblique's sheath, so what is seen as abs is the split below."
+   "note": "The app has no abs group; the map draws it. In the atlas it lies wholly under the oblique's sheath, so what is seen as abs is the split below.",
+   "mapWeight": 1.4
   },
   {
    "atlas": "External abdominal oblique muscle",
@@ -352,7 +377,59 @@
     "mesh": "abs",
     "part": "rectus sheath",
     "note": "The oblique's sheet in front of rectus abdominis, inside the line, is drawn as abs, as in the present map."
-   }
+   },
+   "mapLines": [
+    [
+     [
+      0.069,
+      1.3
+     ],
+     [
+      0.068,
+      1.12
+     ]
+    ],
+    [
+     [
+      0.068,
+      1.12
+     ],
+     [
+      0.064,
+      0.98
+     ]
+    ],
+    [
+     [
+      0.064,
+      0.98
+     ],
+     [
+      0.057,
+      0.925
+     ]
+    ],
+    [
+     [
+      0.057,
+      0.925
+     ],
+     [
+      0.04,
+      0.885
+     ]
+    ],
+    [
+     [
+      0.04,
+      0.885
+     ],
+     [
+      0.02,
+      0.845
+     ]
+    ]
+   ]
   },
   {
    "atlas": "Serratus anterior muscle",
@@ -566,5 +643,276 @@
    "weight": 1.6,
    "note": "Outer shin; no app group."
   }
- ]
+ ],
+ "map": {
+  "about": "Read by build_map.py only: what the app's 3D body map adds to the muscles above. more = neutral muscles that close the neck, armpit, groin and shin; bones = what the neutral surface rests on where no muscle lies; skinTrue = regions of the atlas's body surface kept where they are (elsewhere the surface is drawn in under the muscles); skinFlat = a region drawn as a plain surface between its borders; mapLines = the lines (sideways, up, metres) a sheet is cut along here, in place of its split; skinGroups = strips of that surface that belong to a muscle group (metres: sideways, up). A muscle with a split loses the inner part here, so the erectors and rectus abdominis themselves show. aoFloor = the darkest a group may be shaded, 0 to 255. mapMesh = the map key here where it differs from mesh (the rotator cuff is not counted by the app, so it stays neutral, as before).",
+  "groups": [
+   {
+    "id": 0,
+    "key": "body",
+    "name": "Body"
+   },
+   {
+    "id": 1,
+    "key": "chest",
+    "name": "Chest (pectorals)"
+   },
+   {
+    "id": 2,
+    "key": "delts",
+    "name": "Shoulders (delts)"
+   },
+   {
+    "id": 3,
+    "key": "biceps",
+    "name": "Biceps"
+   },
+   {
+    "id": 4,
+    "key": "triceps",
+    "name": "Triceps"
+   },
+   {
+    "id": 5,
+    "key": "forearms",
+    "name": "Forearms"
+   },
+   {
+    "id": 6,
+    "key": "abs",
+    "name": "Abs (rectus abdominis)"
+   },
+   {
+    "id": 7,
+    "key": "obliques",
+    "name": "Obliques"
+   },
+   {
+    "id": 8,
+    "key": "lats",
+    "name": "Latissimus dorsi (lats)"
+   },
+   {
+    "id": 9,
+    "key": "midback",
+    "name": "Mid back (rhomboids, mid traps)"
+   },
+   {
+    "id": 10,
+    "key": "upperback",
+    "name": "Upper back (upper traps)"
+   },
+   {
+    "id": 11,
+    "key": "lowerback",
+    "name": "Lower back (erectors)"
+   },
+   {
+    "id": 12,
+    "key": "glutes",
+    "name": "Glutes"
+   },
+   {
+    "id": 13,
+    "key": "quads",
+    "name": "Quadriceps"
+   },
+   {
+    "id": 14,
+    "key": "hamstrings",
+    "name": "Hamstrings"
+   },
+   {
+    "id": 15,
+    "key": "calves",
+    "name": "Calves"
+   }
+  ],
+  "more": [
+   {
+    "atlas": "Sternocleidomastoid muscle",
+    "weight": 1.0
+   },
+   {
+    "atlas": "Sternohyoid muscle",
+    "weight": 0.7
+   },
+   {
+    "atlas": "Splenius capitis muscle",
+    "weight": 0.6
+   },
+   {
+    "atlas": "Coracobrachialis muscle",
+    "weight": 0.5
+   },
+   {
+    "atlas": "Pectineus muscle",
+    "weight": 0.7
+   },
+   {
+    "atlas": "Extensor digitorum longus",
+    "weight": 0.7
+   },
+   {
+    "atlas": "Extensor carpi radialis brevis",
+    "weight": 0.6
+   },
+   {
+    "atlas": "Adductor brevis",
+    "weight": 0.5
+   }
+  ],
+  "bones": [
+   "Patella.l",
+   "Tibia.l",
+   "Fibula.l",
+   "Ulna.l",
+   "Radius.l",
+   "Femur.l",
+   "Clavicle.l",
+   "Scapula.l",
+   "Sacrum",
+   "Coccyx",
+   "Hip bone.l",
+   "Body of sternum",
+   "Manubrium of sternum",
+   "Humerus.l",
+   "Thyroid cartilage",
+   "Cricoid cartilage",
+   "Hyoid bone",
+   "Mandible",
+   "First rib.l",
+   "Second rib.l",
+   "Third rib.l",
+   "Fourth rib.l",
+   "Fifth rib.l",
+   "Sixth rib.l",
+   "Seventh rib.l",
+   "Eighth rib.l",
+   "Ninth rib.l",
+   "Tenth rib.l",
+   "Eleventh rib.l",
+   "Twelfth rib.l"
+  ],
+  "skinWeight": 1.0,
+  "skinLeaveOut": [
+   "Hairs of eyebrow",
+   "Eyelashes",
+   "Nail plate",
+   "Nail plate (foot)",
+   "Perionyx",
+   "Perionyx (foot)"
+  ],
+  "skinTrue": [
+   "Anterior notch of auricle",
+   "Antihelix",
+   "Antitragus",
+   "Apex of auricle",
+   "Auricular region",
+   "Buccal region",
+   "Cavity of concha",
+   "Concha of auricle",
+   "Crura of antihelix",
+   "Cymba conchae",
+   "Eminentia conchae",
+   "Eminentia fossae triangularis",
+   "Eminentia scaphae",
+   "Fossa antihelica",
+   "Frontal region",
+   "Helix",
+   "Intertragic incisure",
+   "Lobule of auricle",
+   "Mental region",
+   "Nasal region",
+   "Occipital region",
+   "Oral region",
+   "Orbital region",
+   "Parietal region",
+   "Parotideomasseteric region",
+   "Posterior auricular groove",
+   "Scapha",
+   "Temporal region",
+   "Tragus",
+   "Triangular fossa",
+   "Zygomatic region",
+   "Infra-orbital region",
+   "Angle of mouth",
+   "Auricular tubercle",
+   "Labial commissure",
+   "Mastoid region",
+   "Mentolabial sulcus",
+   "Nasolabial sulcus",
+   "Philtrum",
+   "Tubercle of upper lip",
+   "Dorsal surfaces of digits of foot",
+   "Dorsum of foot",
+   "Hallucial eminence",
+   "Heel region",
+   "Lateral border of foot",
+   "Lateral malleolus",
+   "Medial malleolus",
+   "Lateral part of longitudinal arch of foot",
+   "Medial part of longitudinal arch of foot",
+   "Medial border of foot",
+   "Metatarsal region",
+   "Plantar surfaces of digits of foot",
+   "Sole",
+   "Distal transverse arch of foot",
+   "Proximal transverse arch of foot",
+   "Dorsal surfaces of digits of hand",
+   "Dorsum of hand",
+   "Palm",
+   "Palmar surfaces of digits of hand",
+   "Radial foveola"
+  ],
+  "skinGroups": [
+   {
+    "mesh": "abs",
+    "x": 0.03,
+    "y": [
+     0.86,
+     1.24
+    ],
+    "front": 1
+   },
+   {
+    "mesh": "lowerback",
+    "x": 0.035,
+    "y": [
+     0.93,
+     1.13
+    ],
+    "front": -1
+   },
+   {
+    "mesh": "midback",
+    "x": 0.012,
+    "y": [
+     1.13,
+     1.41
+    ],
+    "front": -1
+   },
+   {
+    "mesh": "upperback",
+    "x": 0.012,
+    "y": [
+     1.41,
+     1.55
+    ],
+    "front": -1
+   }
+  ],
+  "credit": "\"Z-Anatomy\" – CC-BY-SA 4.0. 3D Models & Anatomy (Human): Kousaku Okubo, Gauthier Kervyn. \"BodyParts3D\" – The Database Center for Life Science – CC-BY 4.0. Changed for this app: chosen muscles and the body surface only, the sheets over the lower back and the belly cut away, the surface drawn in under the muscles and closed at the eyes, nose and groin, fewer triangles, the left half mirrored, regrouped, scaled and shaded.",
+  "skinFlat": [
+   "Urogenital region"
+  ],
+  "aoFloor": {
+   "abs": 120,
+   "obliques": 90,
+   "lowerback": 60,
+   "midback": 60,
+   "upperback": 60
+  }
+ }
 }

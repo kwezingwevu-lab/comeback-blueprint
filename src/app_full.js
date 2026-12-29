@@ -4891,7 +4891,7 @@ function gmRulesHTML(){return `<div class="calc-note gm-rules" id="gmRules"><b>H
 function gmCreditData(){if(_gm.cr!==undefined)return _gm.cr;let d=null;try{const el=document.getElementById("mm-credit");if(el){const x=JSON.parse(el.textContent);if(x&&typeof x.credit==="string")d={credit:x.credit,notice:Array.isArray(x.notice)?x.notice.filter(t=>typeof t==="string"):[]};}}catch(e){d=null;}return _gm.cr=d;}
 function gmCreditHTML(){const d=gmCreditData();return d?[d.credit].concat(d.notice).map(t=>`<div>${esc(t)}</div>`).join(""):"";}
 /* Home's pointer to it, wherever a figure slot is on the card */
-function gmCrHomeHTML(){return gmCreditData()&&gmFigOK()?`<div class="gm-crp" id="gmCrHome">Anatomy: BodyParts3D. Credit and licence on Track, Regions.</div>`:"";}
+function gmCrHomeHTML(){return gmCreditData()&&gmFigOK()?`<div class="gm-crp" id="gmCrHome">Anatomy: Z-Anatomy and BodyParts3D. Credit and licence on Track, Regions.</div>`:"";}
 /* ----- the figure: one instance per slot (home, track); a re-render destroys the old one and keeps the chosen muscle and the turn ----- */
 /* read at mount: a figure mounted while the page is hidden would get reducedMotion:true (mounts only happen on a shown slot) */
 function gmRM(){return !motionOK();}
