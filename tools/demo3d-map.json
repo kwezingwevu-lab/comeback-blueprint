@@ -38,7 +38,7 @@
  "pa7": {
   "clip": "cable-rope-overhead-tricep-extension",
   "start": "bottom",
-  "note": "Shown: rope from a pulley at head height; a low cable works the same way"
+  "note": "Shown: rope from a pulley at head height, heaviest near the top. A low cable is heaviest in the stretch"
  },
  "la1": {
   "clip": "barbell-bent-over-row",
@@ -282,7 +282,7 @@
  "x4": {
   "clip": "cable-rope-overhead-tricep-extension",
   "start": "bottom",
-  "note": "Shown: rope from a pulley at head height; a low cable works the same way"
+  "note": "Shown: rope from a pulley at head height, heaviest near the top. A low cable is heaviest in the stretch"
  },
  "x6": {
   "clip": "hanging-knee-raises",

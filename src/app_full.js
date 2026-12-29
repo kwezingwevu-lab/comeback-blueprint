@@ -2326,19 +2326,32 @@ function demoHold(box,H){try{let g=box.querySelector(".demo-gap");if(g)g.remove(
   if(box.getBoundingClientRect().height-H>1)g.textContent=""; /* words that need more room than the gap has would move the page */
   _demo.hold=H;}catch(x){}}
 /* the slider follows the figure: one rep from left to right */
-function demoTick(){try{const h=_demo.h,sk=_demo.id&&document.querySelector("#demo-"+_demo.id+" .demo-seek");if(!h||!sk||document.hidden)return;const T=_demo.tot||1,v=Math.round(((h.time()%T)/T)*1000);if(+sk.value!==v)sk.value=v;demoSay(sk);demoView(sk);}catch(e){}}
+function demoTick(){try{const h=_demo.h,sk=_demo.id&&document.querySelector("#demo-"+_demo.id+" .demo-seek");if(!h||!sk||document.hidden)return;const T=_demo.tot||1,v=Math.round(((h.time()%T)/T)*1000);if(+sk.value!==v)sk.value=v;demoSay(sk);demoView(sk);heatTick(sk.parentNode);}catch(e){}}
 /* a held position reads "Hold": the word "Pause" belongs to the button. Only what is shown changes, never the movement's own data */
 function demoCue(c){return c==="Pause"?"Hold":(c||"");}
 /* X in the tempo: as fast as he can, so no seconds are shown for that phase */
 function demoFast(p){const slot=p.k0===0&&p.k1===1?0:(p.k0===1&&p.k1===1?1:(p.k0===1&&p.k1===0?2:3));return /x/i.test(String((_demo.sp&&_demo.sp.tempo)||"").split("/")[slot]||"");}
 /* the slider's place in words: the cue and the second of it ("Lower, 2 of 5 seconds"). A short hold with no words of its own belongs to the cue before it, as on the screen */
 function demoPlace(){const P=_demo.ph||[],n=P.length;if(!n||!_demo.h)return "";const x=_demo.h.time()%(_demo.tot||1);let i=P.findIndex(p=>x<p.t0+p.d);if(i<0)i=n-1;let p=P[i],at=x-p.t0;if(!p.cue&&!p.s){p=P[(i+n-1)%n];at=p.d;}
-  const s=Math.round(p.s*10)/10;return (demoCue(p.cue)||"Hold")+(s>0?", "+(demoFast(p)?"fast":Math.min(s,Math.floor(at+1e-6)+1)+" of "+s+(s===1?" second":" seconds")):"");}
+  const s=Math.round(p.s*10)/10;return (demoCue(p.cue)||"Hold")+(s>0?", "+(demoFast(p)?"fast":Math.min(s,Math.floor(at+1e-6)+1)+" of "+s+(s===1?" second":" seconds")):"")+heatSay();}
+function heatSay(){try{const h=_demo.d3&&_demo.h.state().heat;return h?", load "+heatWord(h.load):"";}catch(e){return "";}}
 /* written only when the words change, about once a second, so a screen reader is not flooded */
 function demoSay(sk){const t=demoPlace();if(t&&sk.getAttribute("aria-valuetext")!==t)sk.setAttribute("aria-valuetext",t);}
 /* the way out of a turned or zoomed 3D view: on the figure's corner, there only while it is needed, and nothing else moves for it */
 function demoView(sk){const box=sk.parentNode,h=_demo.h,on=!!(h.turned&&h.turned());let b=box.querySelector(".demo-view");if(on===!!b)return;if(!on){const f=document.activeElement===b;b.remove();if(f)sk.focus({preventScroll:true});return;}
   b=document.createElement("button");b.type="button";b.className="demo-view";b.textContent="Reset view";b.addEventListener("click",()=>{if(_demo.h&&_demo.h.reset)_demo.h.reset();demoTick();});sk.insertAdjacentElement("beforebegin",b);}
+/* K109: the load through the rep. A strip over the slider (one rep, left to right) and a key under the cue; both only with the 3D figure, their place is kept while it loads */
+const HEAT_K={lift:"Lifting",lower:"Lowering",hold:"Hold"};
+function heatCss(c){return "rgb("+c.map(x=>Math.round(255*x)).join(",")+")";}
+function heatHTML(){const row=(k,t)=>'<div class="dh-r" data-hk="'+k+'"><span>'+t+'</span><i style="background:linear-gradient(90deg,'+[0,.5,1].map(x=>heatCss(EX3D.ramp(k,x))).join(",")+')"></i></div>';
+  return '<div class="demo-heat" style="visibility:hidden"><div class="dh-key" aria-hidden="true"><div class="dh-r dh-e"><span>Load on the muscle</span><small><span>light</span><span>heavy</span></small></div>'+row("lift","<b>Lifting</b> or holding")+row("lower","<b>Lowering</b>")+'</div><div class="dh-t">The colour shifts as the load on the muscle rises and falls. Effort is how hard the muscle has to be driven: lowering the same weight takes less than lifting it. Both are estimates from leverage, not measured.</div></div>';}
+function heatStrip(box){const s=box.querySelector(".demo-load"),M=(window.EX3D_MAP||{})[_demo.key],T=_demo.tot||1,n=60,st=[];if(!s||!M)return;
+  for(let i=0;i<=n;i++){const h=EX3D.heat(M.c,{ph:_demo.ph,total:T},Math.min(.9999,i/n)*T);if(!h)return;st.push(heatCss(h.rgb)+" "+(100*i/n).toFixed(1)+"%");}
+  s.style.background="linear-gradient(90deg,"+st.join(",")+")";}/* shown and hidden by heatTick alone */
+function heatMeters(){return '<div class="dh-ms" aria-hidden="true" style="visibility:hidden">'+[["load","Load"],["effort","Effort"]].map(m=>'<div class="dh-m" data-hm="'+m[0]+'"><span>'+m[1]+' <b></b></span><i><u></u></i></div>').join("")+'</div>';}
+function heatWord(l,k){return l>=.75?(k==="effort"?"high":"heavy"):l>=.45?"medium":(k==="effort"?"low":"light");}
+function heatTick(box){const e=box.querySelector(".demo-heat"),s=box.querySelector(".demo-load");if(!e||!_demo.d3||!_demo.h||!_demo.h.state)return;const h=_demo.h.state().heat,v=h?"":"hidden";const ms=box.querySelector(".dh-ms");[e,s,ms].forEach(x=>{if(x&&x.style.visibility!==v)x.style.visibility=v;});const w=box.querySelector(".dh-now");if(!h){if(w)w.textContent="";return;}
+  const t=HEAT_K[h.kind];if(ms)ms.querySelectorAll(".dh-m").forEach(m=>{const l=h[m.dataset.hm],b=m.querySelector("b"),u=m.querySelector("u"),x=heatWord(l,m.dataset.hm);if(b.textContent!==x)b.textContent=x;u.style.width=Math.round(100*l)+"%";u.style.background=heatCss(h.rgb);});if(w&&w.textContent!==t){w.textContent=t;e.querySelectorAll("[data-hk]").forEach(x=>x.classList.toggle("on",x.dataset.hk===(h.kind==="lower"?"lower":"lift")));}}
 function demoForms(key){const M=(window.EX3D_MAP||{})[key];return M?M.x:[];}
 function demoFormHTML(key){const x=demoForms(key);return x.length?'<div class="demo-fx" role="group" aria-label="Common mistakes"><div class="demo-fxh">Common mistakes <span>tap one to see it</span></div>'+x.map(m=>'<button type="button" class="demo-fxb" data-fx="'+esc(m[0])+'" aria-pressed="false" disabled>'+esc(m[1])+'</button>').join("")+'</div>':"";}
 function demoForm(id){const b=document.querySelector("#liftBody .demo-b:not([hidden])");if(!b||!_demo.d3||!_demo.h)return;_demo.form=_demo.form===id?null:id;_demo.h.form(_demo.form);
@@ -2347,9 +2360,9 @@ function demoForm(id){const b=document.querySelector("#liftBody .demo-b:not([hid
 /* the 3D figure takes the drawn one's place; h is a figure kept through a re-render, or absent */
 function demo3dOn(box,h){_demo.d3=true;_demo.h=h;const M=(window.EX3D_MAP||{})[_demo.key]||{},hi=box.querySelector(".demo-hint");
   if(M.n)demoNote(box,M.n); /* its place was kept from the opening, so nothing below it moves */
-  if(hi)hi.textContent=DEMO_HINT3;box.classList.add("d3");box.querySelectorAll(".demo-fxb").forEach(b=>{b.disabled=false;b.addEventListener("click",()=>demoForm(b.dataset.fx));});}
+  if(hi)hi.textContent=DEMO_HINT3;box.classList.add("d3");heatStrip(box);box.querySelectorAll(".demo-fxb").forEach(b=>{b.disabled=false;b.addEventListener("click",()=>demoForm(b.dataset.fx));});}
 /* the clip cannot be shown: the drawn figure stays, and this opening of the card does not ask again (a re-render would change the box's height twice under the thumb) */
-function demo3dOff(box){_demo.no3=true;if(!box)return;const H=box.getBoundingClientRect().height,f=box.querySelector(".demo-fx"),h=box.querySelector(".demo-hint");if(f)f.remove();if(h)h.textContent=DEMO_HINT;
+function demo3dOff(box){_demo.no3=true;if(!box)return;const H=box.getBoundingClientRect().height,f=box.querySelector(".demo-fx"),h=box.querySelector(".demo-hint");if(f)f.remove();{const k=box.querySelector(".demo-heat"),s=box.querySelector(".demo-load"),w=box.querySelector(".dh-now"),m=box.querySelector(".dh-ms");if(k)k.remove();if(s)s.style.visibility="hidden";if(m)m.style.visibility="hidden";if(w)w.textContent="";}/* the strip keeps its empty place: Pause and Slow stand under it */if(h)h.textContent=DEMO_HINT;
   demoNote(box,(_demo.sp&&_demo.sp.note)||"");demoHold(box,H);} /* on a weak signal the answer can come while he logs a set below, or while he watches the figure: the box keeps its height, so nothing on the screen moves */
 function demo3dUp(id,key,label){const n=_demo.n,live=()=>_demo.n===n&&_demo.id===id&&_demo.key===key&&!!_demo.h&&!_demo.d3,box=()=>document.getElementById("demo-"+id);
   EX3D.load(key).then(set=>{if(!live())return;const b=box(),old=_demo.h,host=b.querySelector(".demo-host"),sp=_demo.sp;let h=null;
@@ -2381,11 +2394,11 @@ function demoOpen(id,rs){const tg=document.querySelector('#liftBody .demo-tog[da
   if(!tg||!box||!sp)return false;demoClose();
   const reduced=!motionOK(true),k3=demoKey(e,LOC),tall=demo3dOK(k3),can3=tall&&!_demoNo3d&&!(rs&&rs.no3),keep=can3&&rs&&rs.h3&&rs.key===k3&&rs.reduced===reduced?rs.h3:null,m=(sp.m||[]).join(", "),m2=(sp.m2||[]).join(", "),n3=can3&&!keep?(((window.EX3D_MAP||{})[k3]||{}).n||""):"";
   box.hidden=false; // visible before the canvas is measured
-  box.innerHTML='<div class="demo-host"></div><input type="range" class="demo-seek" min="0" max="1000" step="1" value="0" aria-label="Moment in the movement">'
+  box.innerHTML='<div class="demo-host"></div>'+(tall?'<div class="dh-now" aria-hidden="true"></div>'+heatMeters()+'<div class="demo-load" aria-hidden="true" style="visibility:hidden"></div>':"")+'<input type="range" class="demo-seek" min="0" max="1000" step="1" value="0" aria-label="Moment in the movement">'
     +'<div class="demo-ctl">'+(reduced?'<button type="button" class="demo-btn" data-dc="step">Step</button>':'<button type="button" class="demo-btn" data-dc="play">Pause</button><button type="button" class="demo-btn" data-dc="slow" aria-pressed="false">Slow</button>')+'</div>'
     +'<div class="demo-cue" aria-hidden="true"></div>'
     +'<div class="demo-work" aria-live="polite">Working: <b>'+esc(m||"the whole body")+'</b>'+(m2?' · also '+esc(m2):"")+'</div>'+(n3?'<div class="demo-note" style="visibility:hidden">'+esc(n3)+'</div>':(sp.note?'<div class="demo-note">'+esc(sp.note)+'</div>':""))
-    +(can3?demoFormHTML(k3):"")+'<div class="demo-hint">'+(can3&&!keep?"The 3D figure is loading. An animated guide: the written cue is the rule.":DEMO_HINT)+'</div>';
+    +(can3?demoFormHTML(k3)+heatHTML():"")+'<div class="demo-hint">'+(can3&&!keep?"The 3D figure is loading. An animated guide: the written cue is the rule.":DEMO_HINT)+'</div>';
   if(tall)box.querySelector(".demo-host").style.minHeight=DEMO_H3+"px"; // the box keeps its height when the 3D figure takes over
   _demo.id=id;_demo.key=demoKey(e,LOC);_demo.sp=sp;_demo.reduced=reduced;_demo.user=!!(rs&&rs.user)&&!reduced;_demo.slow=!!(rs&&rs.slow)&&!reduced;_demo.vis=true;_demo.pi=-1;_demo.no3=!!(rs&&rs.no3);_demo.n++;_demo.want=can3&&!keep&&rs&&rs.form||null;_demo.hold=0;
   tg.setAttribute("aria-expanded","true");tg.classList.add("open");
@@ -2400,7 +2413,7 @@ function demoOpen(id,rs){const tg=document.querySelector('#liftBody .demo-tog[da
   if(st)st.addEventListener("click",()=>{if(_demo.h){_demo.h.step();demoTick();}});
   const sk=box.querySelector(".demo-seek");
   if(sk)sk.addEventListener("input",()=>{const h=_demo.h;if(!h)return;const T=_demo.tot||1,t=h.time();if(!_demo.reduced&&!_demo.user){_demo.user=true;if(pp)pp.textContent="Play";demoSync();} /* a hand on the slider pauses the figure; Play carries on from that moment */
-    h.seek(t-(t%T)+Math.min(.999,(+sk.value||0)/1000)*T);demoSay(sk);});
+    h.seek(t-(t%T)+Math.min(.999,(+sk.value||0)/1000)*T);demoSay(sk);heatTick(box);});
   if(_demo.tk)clearInterval(_demo.tk);_demo.tk=setInterval(demoTick,100);
   if(rs&&rs.t&&_demo.h&&!keep)_demo.h.seek(rs.t);
   if(can3&&!keep)demo3dUp(id,k3,label);
