@@ -6105,7 +6105,13 @@ const FXRO="window.addEventListener('error',function(e){if(/ResizeObserver loop/
      window.L5=EX3D.load;window.gos=[];EX3D.load=k=>new Promise(z=>gos.push(z)).then(()=>L5(k));return o;},see);await em('reduce');
    const s=await EV(q,async()=>{const o={};await till(()=>_demo.reduced&&gos.length);add1();add1();o.wait=[_demo.d3,gos.length];gos.forEach(g=>g());o.up=await up3();EX3D.load=L5;await W(100);o.late=see5();S$('.demo-fxb[data-fx="hips"]').click();o.off=see5();add1();add1();o.stays=see5();return o;});
    const hips=x=>x&&x[0]==='hips'&&x[1]==='hips'&&/Hips come off/.test(x[2]),none=x=>x&&x[0]===''&&x[1]===null&&/^Working:/.test(x[2]);
-   T('V20h5 a chosen mistake is still marked and still shown after two times Add set, after opening Lift twice, and after two redraws while the figure is on its way; put off again it stays off',!r.err&&!s.err&&hips(r.s0)&&hips(r.add)&&hips(r.view)&&s.wait[0]===false&&s.wait[1]>=3&&s.up&&hips(s.late)&&none(s.off)&&none(s.stays)&&q.__errs.length===0,J20({r,s,e:q.__errs.slice(0,3)}));await done(q);}}
+   T('V20h5 a chosen mistake is still marked and still shown after two times Add set, after opening Lift twice, and after two redraws while the figure is on its way; put off again it stays off',!r.err&&!s.err&&hips(r.s0)&&hips(r.add)&&hips(r.view)&&s.wait[0]===false&&s.wait[1]>=3&&s.up&&hips(s.late)&&none(s.off)&&none(s.stays)&&q.__errs.length===0,J20({r,s,e:q.__errs.slice(0,3)}));await done(q);}
+  /* review of 29 Dec 2026: a third finger during a pinch */
+  {const q=await ph(),r=await EV(q,async()=>{const o={},z=()=>+_demo.h.state().zoom.toFixed(3);tap3('pa1');if(!await up3())return {err:'no 3D figure'};S$('.demo-host').scrollIntoView({block:'center'});S$('[data-dc="play"]').click();
+     pe('pointerdown',.4,.5,21);pe('pointerdown',.6,.5,22);pe('pointermove',.66,.5,22);o.two=z();pe('pointerdown',.3,.9,23);pe('pointermove',.3,.8,23);o.third=z();pe('pointerup',.4,.5,21);pe('pointermove',.68,.5,22);o.left=z();pe('pointerup',.68,.5,22);pe('pointerup',.3,.8,23);o.end=z();
+     /* afterwards one finger still turns it and two still scale it */
+     const y0=_demo.h.state().yaw;pe('pointerdown',.3,.5,31);pe('pointermove',.6,.5,31);pe('pointerup',.6,.5,31);o.turn=_demo.h.state().yaw!==y0;_demo.h.zoom(1);pe('pointerdown',.4,.5,41);pe('pointerdown',.6,.5,42);pe('pointermove',.8,.5,42);o.again=z();pe('pointerup',.4,.5,41);pe('pointerup',.8,.5,42);return o;});
+   T('V20h6 a third finger laid down during a two-finger zoom changes nothing: the zoom stays where the two fingers left it when one of them lifts, and afterwards one finger turns the figure and two scale it as before',!r.err&&near(r.two,1.3,.02)&&r.third===r.two&&r.left===r.two&&r.end===r.two&&r.turn===true&&near(r.again,2,.03)&&q.__errs.length===0,J20({r,e:q.__errs.slice(0,3)}));await done(q);}}
 }
 
 // ===== V21. Look and feel (29 Dec 2026) =====
@@ -6194,6 +6200,17 @@ const FXRO="window.addEventListener('error',function(e){if(/ResizeObserver loop/
    /* what a figure that moves is allowed to cost is weighed before it is shown */
    const seen=async cost=>{let c=0;performance.now=()=>{const v=c;c+=cost;return v;};try{const h=await mR('ga1',{w:120,height:120,reduced:false}),s=h.state();h.destroy();return [s.studio,s.lean];}finally{performance.now=pn;}};o.weigh=[await seen(10),await seen(80)];return o;});
  T('V20R5 on a 60 Hz screen a cheap picture is drawn at every beat and a dear one at every second beat, never more; Pause and closing leave nothing waiting to draw; a phone on which one picture takes 80 ms gets the plain figure from the start',!t.err&&t.cheap.fast===true&&t.cheap.many>=58&&t.cheap.many<=60&&t.dear.fast===false&&t.dear.many>=28&&t.dear.many<=31&&[t.cheap,t.dear].every(x=>x.queue===0&&x.paused===0&&x.on>0&&x.dead===0&&x.left===0)&&JR(t.weigh)==='[[true,false],[false,true]]'&&q.__errs.length===0,JR({t,e:q.__errs.slice(0,2)}));
+ /* review of 29 Dec 2026: the finer grid is really taken and given back; one stall does not cost the studio picture; the shine cannot leave its range */
+ const u=await EV(q,async()=>{const o={},rAF=window.requestAnimationFrame,cAF=window.cancelAnimationFrame,pn=performance.now.bind(performance),dp=Object.getOwnPropertyDescriptor(window,'devicePixelRatio'),W2=WebGLRenderingContext.prototype,ss=W2.shaderSource,rp=W2.readPixels,srcs=[];
+   let Q=[],id=0,clock=0,now=0,cost=2;window.requestAnimationFrame=f=>{Q.push([++id,f]);return id;};window.cancelAnimationFrame=i=>{Q=Q.filter(x=>x[0]!==i);};performance.now=()=>{const v=clock;clock+=cost;return v;};Object.defineProperty(window,'devicePixelRatio',{value:3,configurable:true});W2.shaderSource=function(x,t){srcs.push(t);return ss.call(this,x,t);};
+   try{const h=await mR('ga1',{w:120,height:120,reduced:false});h.setSpeed(.05);h.play();const pump=n=>{for(let i=0;i<n;i++){now+=1000/60;const L=Q;Q=[];L.forEach(x=>x[1](now));}};
+     o.w0=h.canvas.width;pump(130);o.up=[h.state().fast,h.canvas.width,h.canvas.height];cost=14;pump(40);o.down=[h.state().fast,h.canvas.width];h.destroy();pump(5);o.left=Q.length;}
+   finally{window.requestAnimationFrame=rAF;window.cancelAnimationFrame=cAF;performance.now=pn;W2.shaderSource=ss;if(dp)Object.defineProperty(window,'devicePixelRatio',dp);else delete window.devicePixelRatio;}
+   o.shine=srcs.some(t=>t.indexOf('nv=clamp(dot(N,V),.001,1.)')>=0&&t.indexOf('q=clamp(dot(N,H),0.,1.)')>=0)&&!srcs.some(t=>t.indexOf('nv=max(dot(N,V)')>=0);
+   /* the clock stands still but for what reading a point back takes: 150 ms once, then 10 ms; and 150 ms every time */
+   const stall=async list=>{let c=0,k=0;performance.now=()=>c;W2.readPixels=function(){c+=list[Math.min(k++,list.length-1)];return rp.apply(this,arguments);};try{const h=await mR('ga1',{w:120,height:120,reduced:false}),s=h.state();h.destroy();return [s.studio,s.lean,k];}finally{performance.now=pn;W2.readPixels=rp;}};
+   o.once=await stall([0,150,10,10]);o.twice=await stall([0,150,150,150]);return o;});
+ T('V20R6 with three pixels to a point on a 60 Hz screen the finer grid is really taken once the governor allows it and given back when a picture gets dear; one stall while the first picture is weighed keeps the studio picture and two slow tries still give the plain one; the shine on a surface that faces the camera stays inside its range',!u.err&&u.w0===240&&JR(u.up)==='[true,360,360]'&&JR(u.down)==='[false,240]'&&u.left===0&&u.shine===true&&JR(u.once)==='[true,false,3]'&&JR(u.twice)==='[false,true,3]'&&q.__errs.length===0,JR({u,e:q.__errs.slice(0,2)}));
  await done(q);}
 
 await b.close();

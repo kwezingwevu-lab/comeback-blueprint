@@ -143,10 +143,10 @@ var FS2="precision highp float;varying vec3 n,w;varying vec2 u;varying float m;u
  +"e+=3.2*(1.-k*.7)*s*smoothstep(.8-k*.7,.93+k*.07,dot(r,ka));e+=1.7*(1.-k*.7)*smoothstep(.72-k*.6,.92+k*.08,dot(r,kb));return e+.6*smoothstep(.7-k*.6,.95,dot(r,kd));}"
  +"vec3 film(vec3 o){return o*(2.51*o+.03)/(o*(2.43*o+.59)+.14);}"
  +"void main(){vec3 c=lin(col);if(pic>.5){c*=lin(texture2D(tex,u).rgb);c=mix(c,lin(tint),most*1.08*smoothstep(0.,1.,clamp(m*gain,0.,1.)));}"
- +"vec3 N=normalize(n),V=normalize(eye-w);if(dot(N,V)<0.)N=-N;float nl=dot(N,ka),nv=max(dot(N,V),.001),s=sz<1.?1.:nl>-.3*pic?lit(w+N*.014+ka*.008):0.;"
+ +"vec3 N=normalize(n),V=normalize(eye-w);if(dot(N,V)<0.)N=-N;float nl=dot(N,ka),nv=clamp(dot(N,V),.001,1.),s=sz<1.?1.:nl>-.3*pic?lit(w+N*.014+ka*.008):0.;"
  +"vec3 wr=pic*vec3(.26,.17,.13),S=mix(vec3(s),pow(vec3(s),vec3(.7,1.,1.15)),pic),K=vec3(3.15,2.95,2.7)*S*max((nl+wr)/((1.+wr)*(1.+wr)),0.);"
  +"vec3 L=mix(vec3(.15,.135,.125),vec3(.4,.46,.56),.5+.5*N.y)*mix(.7,1.,s)+K+vec3(.5,.58,.72)*max((dot(N,kd)+.4)/1.96,0.)+vec3(1.25,1.4,1.6)*max(dot(N,kb),0.);"
- +"vec3 F0=mix(vec3(.04),c,met),F=F0+(max(vec3(1.-rough),F0)-F0)*pow(1.-nv,5.),H=normalize(ka+V);float a=rough*rough,q=max(dot(N,H),0.),d=q*q*(a*a-1.)+1.,g=max(nl,0.),k=(rough+1.)*(rough+1.)/8.;"
+ +"vec3 F0=mix(vec3(.04),c,met),F=F0+(max(vec3(1.-rough),F0)-F0)*pow(1.-nv,5.),H=normalize(ka+V);float a=rough*rough,q=clamp(dot(N,H),0.,1.),d=q*q*(a*a-1.)+1.,g=max(nl,0.),k=(rough+1.)*(rough+1.)/8.;"
  +"vec3 o=c*(1.-met)*L/3.14159+F*room(reflect(-V,N),rough,s)*mix(.55,1.,met);o+=F*s*3.4*g*min(a*a/(3.14159*d*d),12.)/(4.*(nv*(1.-k)+k)*(g*(1.-k)+k)+.001);"
  +"o*=.76;float l=dot(o,vec3(.3,.55,.15))+.0001;o=mix(film(o),o*film(vec3(l)).x/l,.75);gl_FragColor=vec4(pow(clamp(o,0.,1.),vec3(1./2.2)),1.);}";
 /* the scene from the key light, for the shadows on the body and the equipment */
@@ -201,7 +201,7 @@ function mount0(el,set,opts,made){var tl=opts.tl,M=set.map,K=set.clip.h,cv=docum
   var reps=M.reps||1,forms={good:1},change=null,formId=null,skin=new Skin(set),lev=levels(K.names,opts.m,opts.m2);
   cv.style.cssText="display:block;width:100%;height:"+(opts.height||230)+"px;touch-action:pan-y;border-radius:12px";cv.setAttribute("role","img");cv.setAttribute("aria-label",opts.label||"3D demonstration");
   var gl=cv.getContext("webgl",{antialias:true,alpha:true,powerPreference:"low-power"});if(!gl)throw new Error("no webgl");made.push(cv);
-  var plain=program(gl,VS,FS,"vp mo col tint eye pic most gain rough flat_ alpha tex"),U=plain.u,fx=null,moves=true,gov=governor(),beat=0;gl.useProgram(plain.p);
+  var plain=program(gl,VS,FS,"vp mo col tint eye pic most gain rough flat_ alpha tex"),U=plain.u,fx=null,moves=true,gov=governor(),beat=0,turn=false;gl.useProgram(plain.p);
   function vb(a,dyn){var b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,a,dyn?gl.DYNAMIC_DRAW:gl.STATIC_DRAW);return b;}
   function ib(a){var b=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,b);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,a,gl.STATIC_DRAW);return b;}
   function texOf(src){var x=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,x);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,src);gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
@@ -259,7 +259,7 @@ function mount0(el,set,opts,made){var tl=opts.tl,M=set.map,K=set.clip.h,cv=docum
   /* back to the plain picture, for good */
   function quit(){fx=null;gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.enable(gl.BLEND);gl.clearColor(0,0,0,0);}
   /* what a whole picture takes, the graphics chip's share included (reading one point back waits for it): the better of two tries, or one when it is hopeless. Asked once, before a moving figure is shown */
-  function weigh(){var u=new Uint8Array(4),ms=function(){var best=1e9,i,t0;gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,u);for(i=0;i<2&&best>40&&(!i||best<120);i++){t0=performance.now();paint();gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,u);best=Math.min(best,performance.now()-t0);}return best;};
+  function weigh(){var u=new Uint8Array(4),ms=function(){var best=1e9,i,t0;gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,u);for(i=0;i<2&&best>40&&(!i||best<400);i++){t0=performance.now();paint();gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,u);best=Math.min(best,performance.now()-t0);}return best;};
     var a=ms();if(a>40&&fx){gov.lean=true;if(a<120){size();paint();}if(a>=120||ms()>40){gov.plain=true;quit();size();paint();}}}
   function paint(){if(dead||gl.isContextLost())return;frames++;if(!w)size();var a=at(t),i,k,q;moves=a.phase.k0!==a.phase.k1;skin.pose(a.half,a.f,forms);if(!shown)repaint();
     for(i=0;i<V;i++){k=3*W[i];q=3*i;posA[q]=skin.points[k];posA[q+1]=skin.points[k+1];posA[q+2]=skin.points[k+2];norA[q]=skin.normals[k];norA[q+1]=skin.normals[k+1];norA[q+2]=skin.normals[k+2];}
@@ -275,8 +275,8 @@ function mount0(el,set,opts,made){var tl=opts.tl,M=set.map,K=set.clip.h,cv=docum
     if(opts.onPhase&&a.phase!==lastCue){lastCue=a.phase;try{opts.onPhase(a.phase.cue,a.phase.s,a.rep);}catch(e){}}}
   function morph(dt){if(!change)return;change.t+=dt;var x=Math.min(1,change.t/.5),e=ease(x),f={},k;for(k in change.from)f[k]=change.from[k]*(1-e);f[change.to]=(f[change.to]||0)+e;forms=x===1?{}:f;if(x===1){forms[change.to]=1;change=null;}}
   /* thirty pictures a second, or sixty while the governor finds them cheap: the body is posed on the processor, and more than that would only warm the phone. A hold needs no sixty */
-  function tick(now){raf=0;if(dead||(!on&&!change)){beat=0;return;}var gap=beat?now-beat:0;beat=now;if(last&&now-last<gov.wait(moves||!!change||!!drag)){if(gap&&!window.__CB_3D_FULL&&gov.note(gap)&&gov.plain&&fx)quit();raf=requestAnimationFrame(tick);return;}
-    var dt=last?Math.min(.1,(now-last)/1000):0;last=now;if(on)t+=dt*(opts.speed||1);morph(dt);var p0=performance.now();paint();if(gap&&!window.__CB_3D_FULL&&gov.note(gap,performance.now()-p0)){if(gov.plain&&fx)quit();size();paint();}raf=requestAnimationFrame(tick);}
+  function tick(now){raf=0;if(dead||(!on&&!change)){beat=0;return;}var gap=beat?now-beat:0;beat=now;if(last&&now-last<gov.wait(moves||!!change||!!drag)){if(gap&&!window.__CB_3D_FULL&&gov.note(gap))turn=true;/* a change of gear on a beat that draws nothing is kept for the next picture */raf=requestAnimationFrame(tick);return;}
+    var dt=last?Math.min(.1,(now-last)/1000):0;last=now;if(on)t+=dt*(opts.speed||1);morph(dt);if(turn){turn=false;if(gov.plain&&fx)quit();size();}var p0=performance.now();paint();if(gap&&!window.__CB_3D_FULL&&gov.note(gap,performance.now()-p0)){if(gov.plain&&fx)quit();size();paint();}raf=requestAnimationFrame(tick);}
   function wake(){if(!raf&&!dead){last=beat=0;raf=requestAnimationFrame(tick);}}
   function play(){if(on||dead)return;on=true;wake();}
   function pause(){on=false;if(!change&&raf){cancelAnimationFrame(raf);raf=0;}}
@@ -287,7 +287,7 @@ function mount0(el,set,opts,made){var tl=opts.tl,M=set.map,K=set.clip.h,cv=docum
   function setZoom(z){zoom=Math.max(1,Math.min(3,+z||1));if(zoom<1.02){zoom=1;aim=null;}show();}
   function zoomAt(x,y){if(zoom>1.02){zoom=1;aim=null;show();return;}var q=cv.getBoundingClientRect(),c=camera(),nx=((x-q.left)/q.width)*2-1,ny=1-((y-q.top)/q.height)*2,i;
     aim=[0,1,2].map(function(k){return c.g[k]+c.r[k]*nx*c.half*c.asp+c.u[k]*ny*c.half;});for(i=0;i<3;i++)aim[i]=Math.max(lo[i],Math.min(hi[i],aim[i]));zoom=2.2;show();}
-  function down(e){pts[e.pointerId]={x:e.clientX,y:e.clientY};var k=Object.keys(pts);if(k.length===2){pinch={d:Math.hypot(pts[k[0]].x-pts[k[1]].x,pts[k[0]].y-pts[k[1]].y)||1,z:zoom};drag=null;return;}drag={x:e.clientX,v:yaw,t:e.timeStamp,far:false};}
+  function down(e){if(pinch)return;/* a third finger during a pinch is left out */pts[e.pointerId]={x:e.clientX,y:e.clientY};var k=Object.keys(pts);if(k.length===2){pinch={d:Math.hypot(pts[k[0]].x-pts[k[1]].x,pts[k[0]].y-pts[k[1]].y)||1,z:zoom};drag=null;return;}drag={x:e.clientX,v:yaw,t:e.timeStamp,far:false};}
   function move(e){var p=pts[e.pointerId];if(p){p.x=e.clientX;p.y=e.clientY;}if(pinch){var k=Object.keys(pts);if(k.length>=2)setZoom(pinch.z*Math.hypot(pts[k[0]].x-pts[k[1]].x,pts[k[0]].y-pts[k[1]].y)/pinch.d);return;}
     if(!drag)return;var dx=e.clientX-drag.x;if(Math.abs(dx)<4)return;drag.far=true;yaw=drag.v-dx*.0105;show();}
   function up(e){delete pts[e.pointerId];if(pinch){if(Object.keys(pts).length<2)pinch=null;drag=null;return;}var d=drag;drag=null;if(!d||d.far||e.type!=="pointerup"||e.timeStamp-d.t>350)return;

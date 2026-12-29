@@ -1,0 +1,570 @@
+{
+ "about": "Atlas object name (without its .l/.r side) to the app's MUSCLE group (null = none), its REGION names, the 3D body map's mesh key (body = neutral), and a detail weight for the triangle budget. Written from anatomy; REGION lists overlap by design.",
+ "muscles": [
+  {
+   "atlas": "Ascending part of trapezius muscle",
+   "group": "upper back",
+   "regions": [
+    "upper back"
+   ],
+   "mesh": "upperback",
+   "weight": 1.6,
+   "note": "The atlas file has the names of the upper and lower trapezius the wrong way round: this object runs from the skull and neck to the collarbone, so it is the UPPER trapezius."
+  },
+  {
+   "atlas": "Transverse part of trapezius muscle",
+   "group": "mid back",
+   "regions": [
+    "mid back",
+    "upper back"
+   ],
+   "mesh": "midback",
+   "weight": 1.5,
+   "note": "Middle trapezius: rows (mid back) and rear-delt work and shrugs (upper back) both train it."
+  },
+  {
+   "atlas": "Descending part of trapezius muscle",
+   "group": "mid back",
+   "regions": [
+    "mid back",
+    "upper back"
+   ],
+   "mesh": "midback",
+   "weight": 1.5,
+   "note": "The atlas file has the names of the upper and lower trapezius the wrong way round: this object runs from the lower thoracic spine up to the shoulder blade, so it is the LOWER trapezius."
+  },
+  {
+   "atlas": "Rhomboid major muscle",
+   "group": "mid back",
+   "regions": [
+    "mid back",
+    "upper back"
+   ],
+   "mesh": "midback",
+   "weight": 0.7,
+   "note": "Pulls the shoulder blade back: rows (mid back) and rear-delt work (upper back)."
+  },
+  {
+   "atlas": "Rhomboid minor muscle",
+   "group": "mid back",
+   "regions": [
+    "mid back",
+    "upper back"
+   ],
+   "mesh": "midback",
+   "weight": 0.6,
+   "note": "As rhomboid major."
+  },
+  {
+   "atlas": "Infraspinatus muscle",
+   "group": "upper back",
+   "regions": [
+    "upper back"
+   ],
+   "mesh": "midback",
+   "weight": 0.8,
+   "note": "Rotator cuff. Works with the rear delts in face pulls; not counted by the app, shown so the shoulder blade is not bare."
+  },
+  {
+   "atlas": "Teres minor muscle",
+   "group": "upper back",
+   "regions": [
+    "upper back"
+   ],
+   "mesh": "midback",
+   "weight": 0.6,
+   "note": "As infraspinatus."
+  },
+  {
+   "atlas": "Latissimus dorsi muscle",
+   "group": "back width",
+   "regions": [
+    "mid back"
+   ],
+   "mesh": "lats",
+   "weight": 1,
+   "note": "The app's MUSCLE list calls it back width; REGION has no lats entry and counts pull-ups and rows under mid back.",
+   "split": {
+    "at": [
+     0,
+     1.17
+    ],
+    "to": [
+     0.1,
+     0.95
+    ],
+    "group": "glutes & lower back",
+    "regions": [
+     "lower back"
+    ],
+    "mesh": "lowerback",
+    "part": "lumbar sheet",
+    "note": "The sheet of the lats over the lumbar spine (thoracolumbar fascia) hides the erectors, so the part below the line from at to to (metres: sideways, up) is the lower back, as in the present map."
+   }
+  },
+  {
+   "atlas": "Teres major muscle",
+   "group": "back width",
+   "regions": [
+    "mid back"
+   ],
+   "mesh": "lats",
+   "weight": 0.8,
+   "note": "Works with the lats."
+  },
+  {
+   "atlas": "Iliocostalis lumborum muscle",
+   "group": "glutes & lower back",
+   "regions": [
+    "lower back"
+   ],
+   "mesh": "lowerback",
+   "weight": 1.5,
+   "note": "Erector spinae."
+  },
+  {
+   "atlas": "Longissimus thoracis muscle",
+   "group": "glutes & lower back",
+   "regions": [
+    "lower back",
+    "mid back"
+   ],
+   "mesh": "lowerback",
+   "weight": 1.3,
+   "note": "Erector spinae; one object from the pelvis to the ribs, so its upper half lies in the mid back."
+  },
+  {
+   "atlas": "Iliocostalis thoracis muscle",
+   "group": "glutes & lower back",
+   "regions": [
+    "lower back",
+    "mid back"
+   ],
+   "mesh": "lowerback",
+   "weight": 0.8,
+   "note": "Erector spinae, chest part: lies in the mid back, trained by the deadlift."
+  },
+  {
+   "atlas": "Spinalis thoracis muscle",
+   "group": "glutes & lower back",
+   "regions": [
+    "lower back",
+    "mid back"
+   ],
+   "mesh": "lowerback",
+   "weight": 0.7,
+   "note": "Erector spinae, chest part, next to the spine."
+  },
+  {
+   "atlas": "Multifidus lumborum muscle",
+   "group": "glutes & lower back",
+   "regions": [
+    "lower back"
+   ],
+   "mesh": "lowerback",
+   "weight": 0.8,
+   "note": "Deep; under the erectors."
+  },
+  {
+   "atlas": "Clavicular part of deltoid muscle",
+   "group": "delts",
+   "regions": [],
+   "mesh": "delts",
+   "weight": 1,
+   "note": "Front delt."
+  },
+  {
+   "atlas": "Acromial part of deltoid muscle",
+   "group": "delts",
+   "regions": [],
+   "mesh": "delts",
+   "weight": 1,
+   "note": "Side delt."
+  },
+  {
+   "atlas": "Scapular spinal part of deltoid muscle",
+   "group": "delts",
+   "regions": [
+    "upper back"
+   ],
+   "mesh": "delts",
+   "weight": 1,
+   "note": "Rear delt: the app counts rear-delt flies under upper back, and the map draws it with the delts."
+  },
+  {
+   "atlas": "Clavicular head of pectoralis major muscle",
+   "group": "chest",
+   "regions": [],
+   "mesh": "chest",
+   "weight": 1
+  },
+  {
+   "atlas": "Sternocostal head of pectoralis major muscle",
+   "group": "chest",
+   "regions": [],
+   "mesh": "chest",
+   "weight": 1
+  },
+  {
+   "atlas": "(Abdominal part of pectoralis major muscle)",
+   "group": "chest",
+   "regions": [],
+   "mesh": "chest",
+   "weight": 0.8,
+   "note": "Brackets are the atlas's own mark for a part not everyone has."
+  },
+  {
+   "atlas": "Pectoralis minor muscle",
+   "group": "chest",
+   "regions": [],
+   "mesh": "chest",
+   "weight": 0.4,
+   "note": "Deep; under pectoralis major."
+  },
+  {
+   "atlas": "Long head of biceps brachii",
+   "group": "arms",
+   "regions": [],
+   "mesh": "biceps",
+   "weight": 1
+  },
+  {
+   "atlas": "Short head of biceps brachii",
+   "group": "arms",
+   "regions": [],
+   "mesh": "biceps",
+   "weight": 1
+  },
+  {
+   "atlas": "Brachialis muscle",
+   "group": "arms",
+   "regions": [],
+   "mesh": "biceps",
+   "weight": 0.8,
+   "note": "Under the biceps."
+  },
+  {
+   "atlas": "Long head of triceps brachii",
+   "group": "arms",
+   "regions": [],
+   "mesh": "triceps",
+   "weight": 1
+  },
+  {
+   "atlas": "Lateral head of triceps brachii",
+   "group": "arms",
+   "regions": [],
+   "mesh": "triceps",
+   "weight": 1
+  },
+  {
+   "atlas": "Medial head of triceps brachii",
+   "group": "arms",
+   "regions": [],
+   "mesh": "triceps",
+   "weight": 0.8
+  },
+  {
+   "atlas": "Brachioradialis muscle",
+   "group": null,
+   "regions": [],
+   "mesh": "forearms",
+   "weight": 0.7,
+   "note": "The app has no forearm group."
+  },
+  {
+   "atlas": "Extensor carpi radialis longus",
+   "group": null,
+   "regions": [],
+   "mesh": "forearms",
+   "weight": 0.6
+  },
+  {
+   "atlas": "Extensor digitorum",
+   "group": null,
+   "regions": [],
+   "mesh": "forearms",
+   "weight": 0.6,
+   "note": "Includes its tendons to the fingers."
+  },
+  {
+   "atlas": "Humeral head of extensor carpi ulnaris",
+   "group": null,
+   "regions": [],
+   "mesh": "forearms",
+   "weight": 0.5
+  },
+  {
+   "atlas": "Flexor carpi radialis",
+   "group": null,
+   "regions": [],
+   "mesh": "forearms",
+   "weight": 0.6
+  },
+  {
+   "atlas": "Humeral head of flexor carpi ulnaris",
+   "group": null,
+   "regions": [],
+   "mesh": "forearms",
+   "weight": 0.6
+  },
+  {
+   "atlas": "Humero-ulnar head of flexor digitorum superficialis",
+   "group": null,
+   "regions": [],
+   "mesh": "forearms",
+   "weight": 0.5,
+   "note": "Includes its tendons to the fingers."
+  },
+  {
+   "atlas": "Superficial head of pronator teres",
+   "group": null,
+   "regions": [],
+   "mesh": "forearms",
+   "weight": 0.5
+  },
+  {
+   "atlas": "Rectus abdominis muscle",
+   "group": null,
+   "regions": [],
+   "mesh": "abs",
+   "weight": 0.3,
+   "note": "The app has no abs group; the map draws it. In the atlas it lies wholly under the oblique's sheath, so what is seen as abs is the split below."
+  },
+  {
+   "atlas": "External abdominal oblique muscle",
+   "group": null,
+   "regions": [],
+   "mesh": "obliques",
+   "weight": 0.7,
+   "note": "The app has no obliques group; the map draws it.",
+   "split": {
+    "at": [
+     0.072,
+     1.3
+    ],
+    "to": [
+     0.072,
+     0.8
+    ],
+    "group": null,
+    "regions": [],
+    "mesh": "abs",
+    "part": "rectus sheath",
+    "note": "The oblique's sheet in front of rectus abdominis, inside the line, is drawn as abs, as in the present map."
+   }
+  },
+  {
+   "atlas": "Serratus anterior muscle",
+   "group": null,
+   "regions": [],
+   "mesh": "body",
+   "weight": 0.5,
+   "note": "No app group; shown so the ribs under the arm are covered."
+  },
+  {
+   "atlas": "Gluteus maximus muscle",
+   "group": "glutes & lower back",
+   "regions": [
+    "glutes"
+   ],
+   "mesh": "glutes",
+   "weight": 1.8
+  },
+  {
+   "atlas": "Gluteus medius muscle",
+   "group": "glutes & lower back",
+   "regions": [
+    "glutes"
+   ],
+   "mesh": "glutes",
+   "weight": 1.3
+  },
+  {
+   "atlas": "Gluteus minimus muscle",
+   "group": "glutes & lower back",
+   "regions": [
+    "glutes"
+   ],
+   "mesh": "glutes",
+   "weight": 0.4,
+   "note": "Deep; under gluteus medius."
+  },
+  {
+   "atlas": "Long head of biceps femoris",
+   "group": "hamstrings",
+   "regions": [
+    "hamstrings",
+    "glutes"
+   ],
+   "mesh": "hamstrings",
+   "weight": 1.5,
+   "note": "Crosses hip and knee: also extends the hip with the glutes, as the app's overlapping lists assume (ga2, ga8, gb1)."
+  },
+  {
+   "atlas": "Short head of biceps femoris",
+   "group": "hamstrings",
+   "regions": [
+    "hamstrings"
+   ],
+   "mesh": "hamstrings",
+   "weight": 1.2,
+   "note": "Crosses the knee only: leg curls."
+  },
+  {
+   "atlas": "Semitendinosus muscle",
+   "group": "hamstrings",
+   "regions": [
+    "hamstrings",
+    "glutes"
+   ],
+   "mesh": "hamstrings",
+   "weight": 1.5,
+   "note": "As the long head of biceps femoris."
+  },
+  {
+   "atlas": "Semimembranosus muscle",
+   "group": "hamstrings",
+   "regions": [
+    "hamstrings",
+    "glutes"
+   ],
+   "mesh": "hamstrings",
+   "weight": 1.4,
+   "note": "As the long head of biceps femoris."
+  },
+  {
+   "atlas": "Rectus femoris muscle",
+   "group": "quads",
+   "regions": [
+    "quads"
+   ],
+   "mesh": "quads",
+   "weight": 1.6
+  },
+  {
+   "atlas": "Vastus lateralis muscle",
+   "group": "quads",
+   "regions": [
+    "quads"
+   ],
+   "mesh": "quads",
+   "weight": 1.6
+  },
+  {
+   "atlas": "Vastus medialis muscle",
+   "group": "quads",
+   "regions": [
+    "quads"
+   ],
+   "mesh": "quads",
+   "weight": 1.6
+  },
+  {
+   "atlas": "Vastus intermedius muscle",
+   "group": "quads",
+   "regions": [
+    "quads"
+   ],
+   "mesh": "quads",
+   "weight": 0.4,
+   "note": "Deep; under rectus femoris."
+  },
+  {
+   "atlas": "Adductor longus",
+   "group": null,
+   "regions": [],
+   "mesh": "body",
+   "weight": 0.8,
+   "note": "The app has no adductor group."
+  },
+  {
+   "atlas": "Adductor magnus",
+   "group": null,
+   "regions": [
+    "glutes",
+    "hamstrings"
+   ],
+   "mesh": "body",
+   "weight": 0.8,
+   "note": "No MUSCLE group. A strong hip extender in deep squats and hinges, so it sits by the glutes and hamstrings in REGION terms."
+  },
+  {
+   "atlas": "Gracilis muscle",
+   "group": null,
+   "regions": [],
+   "mesh": "body",
+   "weight": 0.6,
+   "note": "The app has no adductor group."
+  },
+  {
+   "atlas": "Sartorius muscle",
+   "group": null,
+   "regions": [],
+   "mesh": "body",
+   "weight": 0.7,
+   "note": "No app group."
+  },
+  {
+   "atlas": "Tensor fasciae latae",
+   "group": null,
+   "regions": [],
+   "mesh": "body",
+   "weight": 0.7,
+   "note": "No app group."
+  },
+  {
+   "atlas": "Lateral head of gastrocnemius",
+   "group": "calves",
+   "regions": [
+    "calves"
+   ],
+   "mesh": "calves",
+   "weight": 1.7
+  },
+  {
+   "atlas": "Medial head of gastrocnemius",
+   "group": "calves",
+   "regions": [
+    "calves"
+   ],
+   "mesh": "calves",
+   "weight": 1.7
+  },
+  {
+   "atlas": "Soleus muscle",
+   "group": "calves",
+   "regions": [
+    "calves"
+   ],
+   "mesh": "calves",
+   "weight": 1.4
+  },
+  {
+   "atlas": "Calcaneal tendon",
+   "group": "calves",
+   "regions": [
+    "calves"
+   ],
+   "mesh": "calves",
+   "weight": 0.7,
+   "note": "The Achilles tendon: a tendon, not muscle, kept so the calf reaches the heel."
+  },
+  {
+   "atlas": "Tibialis anterior muscle",
+   "group": null,
+   "regions": [],
+   "mesh": "body",
+   "weight": 1.2,
+   "note": "Shin; no app group."
+  },
+  {
+   "atlas": "Fibularis longus muscle",
+   "group": null,
+   "regions": [],
+   "mesh": "body",
+   "weight": 1.6,
+   "note": "Outer shin; no app group."
+  }
+ ]
+}
