@@ -4,7 +4,7 @@
 name: Safari quick check
 on:
   push:
-    branches: ['claude/app-optimization-duet-5qk975']
+    branches: ['claude/app-optimization-duet-5qk975', 'claude/elegant-hypatia-8rh507']
   workflow_dispatch:
 permissions:
   contents: read
