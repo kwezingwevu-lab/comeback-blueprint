@@ -145,6 +145,7 @@ if(all.length&&ok===all.length)off();else if(all.length)Promise.all(all.map(func
   --gold:#FFC53D;--gold-2:#FFD970;--gold-deep:#E0A012;          /* STRENGTH pillar */
   --cyan:#3FD8C8;--cyan-2:#6FE9DC;--cyan-deep:#23A99B;          /* ENDURANCE pillar */
   --go:#42D77D;--warn:#F0883E;--danger:#F76060;--bad:#FF6B7A;--bad-2:#FF7A88;--violet:#9D8CFF;
+  --day-colour:var(--gold);
   --f-display:'Space Grotesk','Space Grotesk Fallback',-apple-system,system-ui,sans-serif;
   --f-body:'Manrope','Manrope Fallback',-apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sans-serif;
   --f-mono:'IBM Plex Mono','IBM Plex Mono Fallback',ui-monospace,Menlo,monospace;
@@ -1105,7 +1106,7 @@ html.in-art .cd-box b{display:inline}
 .empty .ghost{display:block;width:120px;height:56px;max-height:56px;margin:12px auto 0;opacity:1}
 /* The header contour follows the day type. Its mask keeps it behind the far edge
    of the title at phone widths. The 22 marks show calendar days, never adherence. */
-.today-band{position:relative;isolation:isolate;overflow:hidden;--day-colour:var(--gold)}
+.today-band{position:relative;isolation:isolate;overflow:hidden}
 .today-band.run{--day-colour:var(--cyan)}
 .today-band.rest{--day-colour:var(--violet)}
 .today-band::after{content:"";position:absolute;inset:0 0 0 35%;pointer-events:none;z-index:-1;
