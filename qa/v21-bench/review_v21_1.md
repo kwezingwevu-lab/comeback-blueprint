@@ -1,4 +1,4 @@
-# Second reading of v21.1 (29 Dec 2026, 16:10 to 16:25 SAST)
+# Second reading of v21.1 (29 Dec 2026, 16:06 to 16:10 SAST)
 
 Read by the Claude Code session named in `HANDOVER.md`, which made none of it. Build: `dist/` as in `d56e300`. Chromium with a software graphics chip, 390 px wide, the studio picture forced. Pictures were looked at, not kept (PNG files are git-ignored); `homefig.js` and `view.js` make them again.
 
