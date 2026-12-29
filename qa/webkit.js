@@ -595,8 +595,8 @@ try{await require('./fx_webkit')((n,ok,d)=>T('webkit 4D: '+n,ok,d));}catch(e){T(
  try{await p.evaluate(()=>{LOC="gym";curDay="legsA";switchView("lift");});await wait(500);
   const px=()=>p.evaluate(()=>{const cv=document.querySelector("#liftBody .demo-host canvas");if(!cv)return null;const d=cv.getContext("2d").getImageData(0,0,cv.width,cv.height).data,set=new Set();let n=0;for(let i=0;i<d.length;i+=16){if(d[i+3]>0){n++;set.add((d[i]<<16)|(d[i+1]<<8)|d[i+2]);}}return {n,u:set.size,url:cv.toDataURL(),f:_demo.h?_demo.h.frames():-1,pl:_demo.h?_demo.h.playing():null};});
   o.found=await p.evaluate(()=>{const b=document.querySelector('#liftBody .demo-tog[data-demo="ga1"]');if(!b)return false;b.scrollIntoView({block:"center"});b.click();return true;});await wait(700);
-  /* the third picture after opening is blank for a moment (the canvas is measured again and drawn on the next one); on a slow machine a single look fell on it, so look until it is drawn, five seconds at most */
-  for(let i=0;i<50;i++){o.a=await px();if(o.a&&o.a.n>200)break;await wait(100);}await wait(600);o.b=await px();
+  /* The first resize can clear the third frame. Start the 600 ms measurement on a painted frame after that resize. */
+  for(let i=0;i<50;i++){o.a=await px();if(o.a&&o.a.n>200&&o.a.f>=4&&o.a.pl===true)break;await wait(100);}await wait(600);o.b=await px();
   o.exp=await p.evaluate(()=>document.querySelector('#liftBody .demo-tog[data-demo="ga1"]').getAttribute("aria-expanded"));
   await p.evaluate(()=>document.querySelector('#liftBody .demo-tog[data-demo="ga1"]').click());await wait(300);
   o.after=await p.evaluate(()=>({n:document.querySelectorAll("#liftBody canvas").length,h:_demo.h}));
