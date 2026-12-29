@@ -1,5 +1,5 @@
 {
- "at": "2026-12-29T07:15:51.840Z",
+ "at": "2026-12-29T14:37:51.086Z",
  "hash": "24e00f1caa587297",
  "claims": {
   "game": "draft",
@@ -7895,6 +7895,113 @@
     "s": 3.387,
     "lists": "K"
    }
+  }
+ },
+ "nextPlan": {
+  "schema": 2,
+  "made": "2026-12-29T12:50:00Z",
+  "gw": 19,
+  "hash": "24e00f1caa587297",
+  "classic": {
+   "until": "2027-01-01T18:30:00Z",
+   "title": "Wildcard 1, GW19 to GW23",
+   "status": "First version, made before GW18 is played. It is solved again on Thu 31 Dec and confirmed on Fri 1 Jan at 14:00 SAST. Do not play the wildcard before then.",
+   "to": 23,
+   "fifteen": [
+    385,
+    661,
+    566,
+    60,
+    334,
+    362,
+    112,
+    480,
+    68,
+    124,
+    15,
+    613,
+    411,
+    379,
+    249
+   ],
+   "lines": [
+    "January (GW19 to GW23): no transfer after the wildcard, so 5 free transfers are ready for GW24 on Fri 5 Feb. Break it only if a starter is out for two weeks or more and the bench cannot cover.",
+    "Haaland: keeping him or selling him is level over GW19 to GW27 once injuries are allowed for (564.1 against 564.7). He stays because most managers own him and selling would use all five February transfers.",
+    "If prices leave you 0.1 short, take Woodman for Balcombe; if more, Elvedi for Van Hecke.",
+    "The wildcard fifteen lower down this tab is solved for GW19 alone. This one is chosen for the whole of January and is the one to follow."
+   ]
+  },
+  "draft": {
+   "until": "2027-01-01T18:30:00Z",
+   "title": "GW19 claims and eleven",
+   "status": "First version, made before GW18 is played. The final claims come on Thu 31 Dec at 09:00 SAST, before the run at 20:30.",
+   "first": [
+    {
+     "in": 432,
+     "out": 16
+    },
+    {
+     "in": 472,
+     "out": 533
+    }
+   ],
+   "claims": [
+    {
+     "in": 372,
+     "out": 613,
+     "note": ""
+    },
+    {
+     "in": 533,
+     "out": 598,
+     "note": ""
+    },
+    {
+     "in": 123,
+     "out": 432,
+     "note": "only if he starts in GW18"
+    }
+   ]
+  },
+  "redraft": {
+   "until": "2027-01-05T20:00:00Z",
+   "title": "Re-draft board, GW21 to GW38",
+   "status": "First version. The re-draft is Tue 5 Jan at 22:00 SAST, after GW20, and the new squads first play GW21. The final board comes that morning.",
+   "from": 21,
+   "to": 38,
+   "size": 128,
+   "floors": [
+    62,
+    58,
+    56,
+    44
+   ],
+   "hold": {
+    "6": 80.8,
+    "12": 87.7,
+    "165": 86,
+    "356": 65.8
+   },
+   "rule": "At every turn take the highest name left that still fits 2 keepers, 5 defenders, 5 midfielders and 3 forwards. After the first keeper, leave the second to round 15.",
+   "rounds": [
+    "Rounds 1 and 2: Isak or Calvert-Lewin, then Barry or Gabriel.",
+    "Rounds 3 to 6: Silva, Gibbs-White, Saka, Hill, Thiago, Saliba.",
+    "Rounds 7 to 9: Jacquet, Branthwaite, Murillo, and Trafford in goal.",
+    "Rounds 10 to 14: Rayan, Doku, Garner, McGinn, Schlager, Tonali, and a third forward.",
+    "Round 15: the second keeper."
+   ],
+   "limits": [
+    "Edge is the forecast points for GW21 to GW38 less a floor for the position, so positions can be compared. Names within about 3 of each other are level.",
+    "The pick is read from today's place in the reversed table, and how rivals will pick is assumed."
+   ]
+  },
+  "solved": {
+   "cost": 98.6,
+   "ep": 64.56,
+   "month": 307.79,
+   "draftEp": 46.13,
+   "draftNow": 44.84,
+   "draftOpp": 46
   }
  },
  "certainty": {

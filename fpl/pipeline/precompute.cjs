@@ -11,7 +11,7 @@
  *   from the PRECOMPUTED block (CONTRACT §2) as `PRE`. Every search can still be re-run in the page on `props.mc.E`.
  *
  * WHAT IT WRITES — { at, hash, claims, trades, transfers, classicSim, h2h, review, draftMoves, changes, december, season, draftAssault,
- *                    forecast, calibration, solio, certainty, bbSubs }
+ *                    forecast, calibration, solio, nextPlan, certainty, bbSubs }
  *   solio       pipeline/solio.cjs fold (E-236): Solio Analytics' copy (data/solio.json), its record, and the one tie-break result
  *               (tieBreaks) every surface prints; pipeline/weekly.cjs makes the identical call, and this script refuses (exit 4)
  *               when data/weekly.js prints another armband or Draft eleven on the same hash.
@@ -130,6 +130,14 @@ function compute() {
     try { const F = readJson("data/forecast.json"); forecast = F && typeof F === "object" && typeof F.at === "string" ? F : { ok: false, why: "no time on the forecast" }; }
     catch (e) { forecast = { ok: false, why: String(e && e.message || e) }; }
   }
+  /* The next gameweek's plan (29 Dec 2026, the manager: "Merge this with the current live app"): data/next_plan.json, written by
+     hand from handover/gw19-plan, folded as it stands with its own time. Player ids only; each part carries the instant it
+     lapses (`until`), and the interface draws nothing after it. Optional: absent or unreadable draws nothing. */
+  let nextPlan = null;
+  if (fs.existsSync(path.join(ROOT, "data", "next_plan.json"))) {
+    try { const N = readJson("data/next_plan.json"); nextPlan = N && typeof N === "object" && N.schema === 2 && typeof N.made === "string" ? N : null; }
+    catch (e) { nextPlan = null; }
+  }
   /* E-228 (30 Nov 2026, the manager's asks on statistical certainty and calibration).
      The calibration scorecard is measured by its own chain stage (pipeline/calibration.cjs --write: data/calibration.json) and
      folded only when it was measured on this block (the same hash); a scorecard from other data draws nothing. */
@@ -138,7 +146,7 @@ function compute() {
     try { const CB = readJson("data/calibration.json"); calibration = CB && typeof CB === "object" && CB.hash === hash && Array.isArray(CB.rows) ? CB : null; }
     catch (e) { calibration = null; }
   }
-  const payload = { hash, claims, trades, transfers, classicSim, h2h, review, draftMoves, changes: CHANGES, december, season, draftAssault, forecast, calibration, solio, certainty: null, bbSubs: null };
+  const payload = { hash, claims, trades, transfers, classicSim, h2h, review, draftMoves, changes: CHANGES, december, season, draftAssault, forecast, calibration, solio, nextPlan, certainty: null, bbSubs: null };
   /* How sure each call is (pipeline/certainty.cjs): built last, from the block above and the plan, on fixed seeds. Its clock is
      held still and its time is the data's own, so the payload is the same bytes on every run (precompute writes only on change). */
   try {

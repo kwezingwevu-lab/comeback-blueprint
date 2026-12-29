@@ -199,7 +199,7 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
 .pst-k,.pst-s{font-size:11px;line-height:1.35;color:var(--dim);overflow-wrap:anywhere}
 .pst-v{font-size:17px;line-height:1.25;font-weight:700;color:var(--text);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .pwk{min-width:0;white-space:normal;overflow-wrap:anywhere;font-size:12px}
-.fcs{margin-top:8px}.fck{font-size:13px;font-weight:600;padding:8px 0 0;overflow-wrap:anywhere}
+.npl>*{margin-bottom:8px}.fcs{margin-top:8px}.fck{font-size:13px;font-weight:600;padding:8px 0 0;overflow-wrap:anywhere}
 .pwx{font-size:11px;line-height:1.4;color:var(--dim);overflow-wrap:anywhere;padding:0 0 6px 26px}
 @media (min-width:600px){ .pstrip{grid-template-columns:repeat(4,minmax(0,1fr))} }
 /* v110 D2 · the solved Classic plan — END */
@@ -1768,6 +1768,114 @@ function SolioPanel(props) {
   );
 }
 
+/* The next gameweek's plan (PRE.nextPlan, data/next_plan.json; 29 Dec 2026). The file holds the decisions only (player ids, the
+   order of the claims, the position floors) and its words; every figure, eleven, armband, bench, warning and rank here is worked out
+   by the engine on the block in the page, so a refresh moves them with no hand edit ("Make all builds as dynamic as possible", 29 Dec).
+   nextPlanView(mc, part, now) answers ok false once a part's own deadline has passed, for an unknown player and for junk. Classic and
+   Draft are separate parts and never share a figure (N3). Total: never throws. */
+function nextPlanView(mc, part, now) {
+  const blank = function () { return { ok: false, part: "", gw: 0, title: "", status: "", made: "", data: "", warn: [], rows: [], xi: "", bench: "", lead: "", claims: [], lines: [], rounds: [], board: [], foot: "" }; };
+  const out = blank();
+  try {
+    const isO = function (v) { return !!v && typeof v === "object" && !Array.isArray(v); }, fin = function (v) { return typeof v === "number" && isFinite(v); };
+    const N = isO(mc) && isO(mc.PRE) && isO(mc.PRE.nextPlan) ? mc.PRE.nextPlan : null, X = N && (part === "classic" || part === "draft" || part === "redraft") && isO(N[part]) ? N[part] : null;
+    if (!X || !isO(mc.MC) || !Array.isArray(mc.MC.players) || !isO(mc.E) || !fin(now) || !(Date.parse(X.until) > now)) return out;
+    const E = mc.E, MC = mc.MC, gw = N.gw, by = {}; MC.players.forEach(function (p) { if (isO(p) && p.id !== undefined) by[p.id] = p; });
+    const P = function (id) { const p = by[id]; if (!p || typeof p.n !== "string") throw new Error("unknown player " + id); return p; };
+    const sub = function (p) { return (["", "GKP", "DEF", "MID", "FWD"][p.p] || "") + " " + p.t; }, r1 = function (v) { if (!fin(v)) throw new Error("figure"); return v.toFixed(1); };
+    const sg = function (v) { const t = r1(v); return (Number(t) > 0 ? "+" : "") + (Number(t) === 0 ? "0.0" : t); };
+    const strs = function (a) { return (Array.isArray(a) ? a : []).filter(function (t) { return typeof t === "string" && !!t; }); };
+    const line = function (ps) { return [1, 2, 3, 4].map(function (k) { return ps.filter(function (p) { return p.p === k; }).map(function (p) { return p.n; }).join(", "); }).filter(Boolean).join("; "); };
+    const total = function (p, a, b) { let t = 0; for (let g = a; g <= b; g++) t += E.ep(p, g); return t; };
+    const flagged = function (ps) { const f = ps.filter(function (p) { return p.st !== "a" || (fin(p.cop) && p.cop < 100); }).map(function (p) { return p.n + (fin(p.cop) ? " (" + p.cop + "% to play)" : " (out)"); }); return f.length ? ["Flagged by the game: " + f.join(", ") + "."] : []; };
+    out.part = part; out.gw = gw; out.title = String(X.title || ""); out.status = String(X.status || ""); out.made = sastDate(N.made); out.data = sastDate(MC.asOf);
+    if (part === "classic") {
+      const sq = X.fifteen.map(P), own = E.classicSquad(), sell = {}; own.squad.forEach(function (p) { sell[p.id] = p.sell; });
+      const price = function (p) { return fin(sell[p.id]) ? sell[p.id] : p.pr; }, cost = sq.reduce(function (s, p) { return s + price(p); }, 0);
+      const left = own.squad.reduce(function (s, p) { return s + p.sell; }, 0) + own.bank - cost, x = E.bestXI(sq, gw);
+      out.rows = sq.map(function (p) { return { id: p.id, name: p.n, sub: sub(p), a: r1(price(p)), b: r1(E.ep(p, gw)), c: r1(total(p, gw, X.to)) }; });
+      out.lead = "Cost \u00a3" + r1(cost) + "m " + (left < -0.05 ? "against \u00a3" + r1(cost + left) + "m to spend" : "with \u00a3" + r1(Math.abs(left)) + "m left") + ", players you own at their selling price. GW" + gw + " " + r1(x.tot + x.capV) + " and January " + Math.round(E.squadValue(sq, gw, X.to, true)) + " expected points.";
+      out.xi = line(x.xi) + ". Captain " + x.cap.n + ", vice " + x.vice.n + ".";
+      out.bench = x.bench.concat(x.benchGk ? [x.benchGk] : []).map(function (p) { return p.n; }).join(", ") + ".";
+      if (left < -0.05) out.warn.push("Prices have moved: the fifteen is \u00a3" + r1(-left) + "m over what you can spend. Use the fallback below.");
+      out.warn = out.warn.concat(flagged(sq));
+      const y4 = sq.filter(function (p) { return p.yc === 4; }).map(function (p) { return p.n; }), nx = Number(MC.gw && MC.gw.next);
+      if (y4.length && nx <= 19) out.warn.push("On four yellow cards: " + y4.join(", ") + ". A fifth in GW" + nx + " costs GW" + (nx + 1) + ".");
+      const caps = []; for (let g = gw + 1; g <= X.to; g++) caps.push("GW" + g + " " + E.bestXI(sq, g).cap.n);
+      out.lines = ["Later armbands on today's figures: " + caps.join(", ") + "."].concat(strs(X.lines));
+      out.foot = "Expected points are a model and not a promise.";
+    } else if (part === "draft") {
+      const me = MC.draft.me, best = function (r, g) { return E.bestXI(r, g).tot; }, has = function (r, id) { return r.some(function (p) { return p.id === id; }); };
+      const swap = function (r, c) { return r.filter(function (p) { return p.id !== c.out; }).concat([P(c["in"])]); };
+      let r = E.draftRoster(); const todo = [];
+      X.first.forEach(function (c) { if (!has(r, c["in"]) && has(r, c.out) && !P(c["in"]).do) { r = swap(r, c); todo.push(P(c["in"]).n + " for " + P(c.out).n); } });
+      if (todo.length) out.lead = "Counts on " + todo.join(" and ") + ", still to be signed before GW" + (gw - 1) + ".";
+      const base = r, now0 = best(r, gw);
+      out.claims = X.claims.map(function (c) {
+        const i = P(c["in"]), o = P(c.out), row = { name: i.n, out: o.n, why: "", state: "claim" };
+        if (has(r, i.id)) { row.state = "done"; row.why = "already yours"; return row; }
+        if (i.do && i.do !== me) { row.state = "gone"; row.why = "taken by another team, skip it"; return row; }
+        if (!has(r, o.id)) { row.state = "gone"; row.why = o.n + " is no longer yours, skip it"; return row; }
+        const n = swap(r, c); row.why = sg(best(n, gw) - best(r, gw)) + " in GW" + gw + ", " + sg(best(n, gw + 1) - best(r, gw + 1)) + " in GW" + (gw + 1) + (c.note ? "; " + c.note : ""); r = n; return row;
+      });
+      out.warn = flagged(r);
+      const sh = isO(mc.PRE.claims) && isO(mc.PRE.claims.next) && Array.isArray(mc.PRE.claims.next.claims) ? mc.PRE.claims.next.claims.filter(isO).filter(function (c) { return !X.claims.some(function (k) { return k["in"] === c.add && k.out === c.drop; }); })[0] : null;
+      if (sh && has(base, sh.drop)) { const n = swap(base, { "in": sh.add, out: sh.drop }); out.lines.push("Follow this list, not the front card's claim (" + P(sh.add).n + " for " + P(sh.drop).n + "): that one is " + sg(best(n, gw) - now0) + " in GW" + gw + " and " + sg(best(n, gw + 1) - best(base, gw + 1)) + " in GW" + (gw + 1) + "."); }
+      const x = E.bestXI(r, gw), m = MC.draft.matches.filter(function (k) { return isO(k) && k.gw === gw && (k.a === me || k.b === me); })[0], opp = m ? (m.a === me ? m.b : m.a) : "", or = opp ? E.bestXI(E.draftRoster(opp), gw) : null;
+      out.xi = line(x.xi) + ".";
+      out.lines.push(r1(x.tot) + " expected points with every claim, " + r1(now0) + " with none" + (or ? ", against " + r1(or.tot) + " for " + opp : "") + ".");
+    } else {
+      const fl = X.floors, mine = MC.draft.standings.filter(function (s) { return s.name === MC.draft.me; })[0], n = MC.draft.standings.length, k = mine ? n + 1 - mine.rank : 0;
+      if (!(fl.length === 4 && fl.every(fin))) throw new Error("floors");
+      out.lead = String(X.rule || ""); out.rounds = strs(X.rounds);
+      if (k >= 1 && k <= n) out.bench = [0, 1, 2, 3, 4, 5].map(function (r) { return r * n + (r % 2 ? n + 1 - k : k); }).join(", ");
+      const held = [];
+      out.board = MC.players.filter(function (p) { return isO(p) && p.st !== "u"; }).map(function (p) { const t = total(p, X.from, X.to), h = isO(X.hold) ? X.hold[p.id] : undefined, up = fin(h) && h > t; if (up) held.push(p.n); return { p: p, t: up ? h : t }; })
+        .map(function (r) { return { id: r.p.id, name: r.p.n, sub: sub(r.p) + (r.p.st !== "a" ? ", flagged" : ""), t: r.t, e: r.t - fl[r.p.p - 1] }; })
+        .sort(function (a, b) { return b.e - a.e || a.id - b.id; }).slice(0, X.size).map(function (r, i) { return { id: r.id, rank: i + 1, name: r.name, sub: r.sub, a: String(Math.round(r.t)), b: (Math.round(r.e) > 0 ? "+" : "") + Math.round(r.e) }; });
+      if (held.length) out.warn.push("Ranked on a figure set by hand, as if fit by mid-January: " + held.join(", ") + ". Each is checked before the draft.");
+      out.lines = strs(X.limits);
+    }
+    out.ok = !!out.title;
+  } catch (e) { return blank(); }
+  return out;
+}
+function NextPlanPanel(props) {
+  if (!props || typeof props !== "object" || !props.view || typeof props.view !== "object" || props.view.ok !== true) return null;
+  const v = props.view, id = v.part === "classic" ? "plan-next" : v.part === "draft" ? "df-next" : "df-redraft", rev = props.rev && typeof props.rev === "object" ? props.rev : {};
+  const str = function (x) { return typeof x === "string" ? x : ""; }, arr = function (x) { return Array.isArray(x) ? x.filter(function (y) { return y !== null && y !== undefined; }) : []; };
+  const rows4 = "minmax(0,1fr) 44px 44px 58px", rows3 = "30px minmax(0,1fr) 58px 44px";
+  return (
+    <div className="npl" data-testid={id}>
+      <div className="note note-w" data-testid={id + "-status"}>{str(v.status) + (str(v.made) ? " Decided " + v.made + " SAST" : "") + (str(v.data) ? "; every figure recalculated on the data of " + v.data + " SAST." : ".")}</div>
+      {arr(v.warn).length ? <div className="note note-a" data-testid={id + "-warn"}>{arr(v.warn).map(function (t, i) { return <div key={"nw" + i}>{str(t)}</div>; })}</div> : null}
+      {str(v.lead) ? <div className="dfln" data-testid={id + "-lead"}>{v.lead}</div> : null}
+      {arr(v.rows).length ? (
+        <div className="tbl" data-testid={id + "-fifteen"}>
+          <Row head cols={rows4}><span>Player</span><span className="rt">Cost</span><span className="rt">{"GW" + v.gw}</span><span className="rt">January</span></Row>
+          {arr(v.rows).map(function (r, i) { return <Row key={"nr" + i} cols={rows4}><span className="dfln">{str(r.name)} <span className="dim">{str(r.sub)}</span></span><span className="rt">{str(r.a)}</span><span className="rt">{str(r.b)}</span><span className="rt">{str(r.c)}</span></Row>; })}
+        </div>) : null}
+      {arr(v.claims).length ? (
+        <div data-testid={id + "-claims"}>
+          {arr(v.claims).map(function (c, i) { return <div key={"nc" + i} className="dfln" data-state={str(c.state)}>{(i + 1) + ". " + str(c.name) + " for " + str(c.out) + " "}<span className="dim">{str(c.why)}</span></div>; })}
+        </div>) : null}
+      {str(v.xi) ? <div className="dfln" data-testid={id + "-xi"}><b>Eleven.</b> {v.xi}</div> : null}
+      {v.part === "classic" && str(v.bench) ? <div className="dfln" data-testid={id + "-bench"}><b>Bench.</b> {v.bench}</div> : null}
+      {v.part === "redraft" && str(v.bench) ? <div className="dfln" data-testid={id + "-picks"}><b>Your first six picks.</b> {v.bench}.</div> : null}
+      {arr(v.rounds).map(function (t, i) { return <div key={"nd" + i} className="dfln">{str(t)}</div>; })}
+      {arr(v.lines).map(function (t, i) { return <div key={"nl" + i} className="dim">{str(t)}</div>; })}
+      {arr(v.board).length ? (
+        <Reveal id={id + "-board"} label={"The board, " + arr(v.board).length + " players in order"} open={!!rev[id + "-board"]} onToggle={typeof props.onRev === "function" ? props.onRev : function () {}}>
+          <div className="tbl" data-testid={id + "-board"}>
+            <Row head cols={rows3}><span>#</span><span>Player</span><span className="rt">Points</span><span className="rt">Edge</span></Row>
+            {arr(v.board).map(function (r, i) { return <Row key={"nb" + i} cols={rows3}><span className="dim">{r.rank}</span><span className="dfln">{str(r.name)} <span className="dim">{str(r.sub)}</span></span><span className="rt">{str(r.a)}</span><span className="rt">{str(r.b)}</span></Row>; })}
+          </div>
+        </Reveal>) : null}
+      {str(v.foot) ? <div className="dim">{v.foot} <Tier k="model" /></div> : null}
+    </div>
+  );
+}
+
 /* The finishing forecast (PRE.forecast, data/forecast.json): a checked, dated snapshot. forecastView(mc, game) returns the
    sections of one game (Classic or Draft, never mixed: N3), each a small table whose every cell is the snapshot's, plus its
    notes, the basis line and the snapshot's time. Absent or malformed: ok false and nothing is drawn. */
@@ -3178,8 +3286,18 @@ function Menu(props) {
       <button className="menu-i" role="menuitem" data-menu="glossary" onClick={function () { props.onJump("lab-gloss"); }}><ListChecks aria-hidden="true" />Glossary</button>
       <button className="menu-i" role="menuitem" data-menu="export" onClick={function () { props.onJump("lab-export"); }}><Download aria-hidden="true" />Export</button>
       <button className="menu-i" role="menuitem" data-menu="import" onClick={function () { props.onJump("lab-import"); }}><Upload aria-hidden="true" />Import</button>
+      {(Array.isArray(props.plans) ? props.plans : []).filter(function (x) { return !!x && typeof x.id === "string" && typeof x.label === "string"; }).map(function (x) {
+        return <button key={x.id} className="menu-i" role="menuitem" data-menu={x.id} onClick={function () { props.onJump(x.id, x.tab); }}><Layers aria-hidden="true" />{x.label}</button>;
+      })}
     </div>
   );
+}
+
+/* The menu's way in to the next gameweek's plan: one item for each part that is still ahead of its own deadline. */
+function nextPlanMenu(mc, now) {
+  return [["classic", "plan-next", "plan", " wildcard"], ["draft", "df-next", "draft", " Draft claims"], ["redraft", "df-redraft", "draft", "Re-draft board"]].map(function (x) {
+    const v = nextPlanView(mc, x[0], now); return v.ok ? { id: x[1], tab: x[2], label: x[0] === "redraft" ? x[3] : "GW" + mc.PRE.nextPlan.gw + x[3] } : null;
+  }).filter(Boolean);
 }
 
 /* ------------------------------------------------------------------ tab: command */
@@ -3974,6 +4092,7 @@ function TabPlan(props) {
     throw new TypeError("TabPlan: props.mc must be the { MC, PLAN, PRE, E } object App builds");
   }
   const sec = function (id) { return openOf(ui, "plan", id); };
+  const npC = nextPlanView(mc, "classic", ctx ? Number(ctx.now) : NaN);
   const rev = ui.reveals;
   const seasonV = sec("plan-solved") ? seasonView(mc) : { ok: false };
   const wcNowV = sec("plan-solved") ? wcNowView(mc, ctx) : { ok: false };
@@ -4257,6 +4376,10 @@ function TabPlan(props) {
         )}
         </Guard>
       </Section>
+
+      {npC.ok ? <Section id="plan-next" game="Classic" title={npC.title} open={sec("plan-next")} onToggle={on.sec}>
+        {sec("plan-next") ? <NextPlanPanel view={npC} rev={rev} onRev={on.rev} /> : null}
+      </Section> : null}
 
       <Section id="plan-solio" game="Classic" title="Second view (Solio Analytics)" open={sec("plan-solio")} onToggle={on.sec}>
         {sec("plan-solio") ? <SolioPanel view={solioView(mc, "classic")} game="classic" rev={rev} onRev={on.rev} /> : null}
@@ -5679,6 +5802,7 @@ function TabDraft(props) {
     throw new TypeError("TabDraft: props.mc must be the { MC, PLAN, PRE, E } object App builds");
   }
   const sec = function (id) { return openOf(ui, "draft", id); };
+  const npD = nextPlanView(mc, "draft", ctx ? Number(ctx.now) : NaN), npR = nextPlanView(mc, "redraft", ctx ? Number(ctx.now) : NaN);
   const decD = sec("df-december") ? decemberView(mc) : { ok: false, draft: [] };
   /* E-229: the month's head-to-heads print the calibrated chance where the certainty block carries the match (d-h2h-<gw>; the
      manager's side is option a), and the note says which figure the column holds. Unless every match has one the drawn
@@ -6036,6 +6160,13 @@ function TabDraft(props) {
           </div>
         ) : null}
       </Section>
+
+      {npD.ok ? <Section id="df-next" game="Draft" title={npD.title} open={sec("df-next")} onToggle={on.sec}>
+        {sec("df-next") ? <NextPlanPanel view={npD} rev={ui.reveals} onRev={on.rev} /> : null}
+      </Section> : null}
+      {npR.ok ? <Section id="df-redraft" game="Draft" title={npR.title} open={sec("df-redraft")} onToggle={on.sec}>
+        {sec("df-redraft") ? <NextPlanPanel view={npR} rev={ui.reveals} onRev={on.rev} /> : null}
+      </Section> : null}
 
       <Section id="df-december" game="Draft" title={(decD.ok ? decD.month : "The month") + " head-to-heads"} open={sec("df-december")} onToggle={on.sec}>
         {!decD.ok || !decD.draft.length ? <div className="note">The month's head-to-heads are made with each build; this build does not carry them.</div> : (
@@ -7452,13 +7583,13 @@ export default function App() {
     setUi(function (u) { return { mode: u.mode, tab: tab, open: u.open, reveals: u.reveals }; });
   }, [setUi]);
   const setMode = React.useCallback(function (mode) { setMenuOpen(false); setUi(function (u) { return { mode: mode, tab: u.tab, open: u.open, reveals: u.reveals }; }); }, [setUi]);
-  const jump = React.useCallback(function (sectionId) {
+  const jump = React.useCallback(function (sectionId, tabId) {
     setMenuOpen(false);
     setNav(function (v) { return { n: v.n + 1, id: sectionId }; });
     setUi(function (u) {
       const o = {}; Object.keys(u.open).forEach(function (k) { o[k] = u.open[k]; });
       o[sectionId] = true;
-      return { mode: "full", tab: "lab", open: o, reveals: u.reveals };
+      return { mode: "full", tab: tabId === "plan" || tabId === "draft" ? tabId : "lab", open: o, reveals: u.reveals };
     });
   }, [setUi]);
 
@@ -7639,7 +7770,7 @@ export default function App() {
       <Announcer text={said} />
       <Header ctx={ctx} onRefresh={routine.avail ? function () { fireRoutine("the refresh button"); } : isDist ? onCheck : onRefresh} check={isDist && !routine.avail} routine={routine.avail}
         onMenu={function () { setMenuOpen(!menuOpen); }} menuOpen={menuOpen} busy={busy}
-        menu={menuOpen ? <Menu mode={ui.mode} onMode={setMode} onJump={jump} /> : null} />
+        menu={menuOpen ? <Menu mode={ui.mode} onMode={setMode} onJump={jump} plans={nextPlanMenu(mc, Number(ctx.now))} /> : null} />
       {busy ? <div className="refbar" data-testid="refbar"><i /></div> : null}
       <div className="gwbar" data-testid="gwbar" data-pct={pct} role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Gameweek progress"><i style={{ width: pct + "%" }} /></div>
       {ui.mode === "full" ? <Tabs tab={ui.tab} onTab={goTab} /> : null}
