@@ -15,7 +15,8 @@ self.addEventListener("fetch",e=>{const req=e.request;if(req.method!=="GET")retu
   if(url.hostname==="fonts.googleapis.com"||url.hostname==="fonts.gstatic.com"){e.respondWith(caches.open(FONTS).then(c=>c.match(req).then(hit=>{const net=fetch(req).then(r=>{if(r&&(r.ok||r.type==="opaque"))c.put(req,r.clone());return r;}).catch(()=>hit||Response.error());return hit||net;})));return;}
   if(url.origin!==self.location.origin)return;
   // The 3D exercise clips keep their own cache across builds: an opened movement stays offline. Their address carries a version; a new version drops the old one's files.
-  if(url.pathname.indexOf("/demo3d/")>=0){e.respondWith(caches.open(CLIPS).then(c=>c.match(req).then(hit=>hit||fetch(req).then(r=>{if(r&&r.ok){const cp=r.clone();e.waitUntil(c.put(req,cp).then(()=>c.keys()).then(ks=>Promise.all(ks.filter(k=>new URL(k.url).search!==url.search).map(k=>c.delete(k)))).catch(()=>{}));}return r;}))));return;}
+  // An address without the version (the page's second try, the licence file) goes straight to the network and is never stored.
+  if(url.pathname.indexOf("/demo3d/")>=0){if(url.search.indexOf("?v=")!==0)return;e.respondWith(caches.open(CLIPS).then(c=>c.match(req).then(hit=>hit||fetch(req).then(r=>{if(r&&r.ok){const cp=r.clone();e.waitUntil(c.put(req,cp).then(()=>c.keys()).then(ks=>Promise.all(ks.filter(k=>new URL(k.url).search!==url.search).map(k=>c.delete(k)))).catch(()=>{}));}return r;}))));return;}
   // Only the app's own response is ever stored under the app key (a cached root redirect once caused an offline reload loop).
   const isApp=url.pathname.endsWith("/ComebackBlueprint.html");
   if(req.mode==="navigate"||isApp){

@@ -319,3 +319,10 @@ See CLAUDE.md §6 for the numbered list. Additions:
 - 22 Dec 2026: a duplicate test on one field lets a mis-read through. "A walk is never a Strava duplicate" would have saved a walk that copies a Strava run's distance and time. A walk is now the same session only when distance and time both match.
 - 22 Dec 2026: what a picture shows is checked like a number. The hand-over file said "Saturday ticked, Sunday open" for a run done on Saturday; the Saturday tick in that picture was the seed's Legs A, and a run never ticks a lift day. The pictures were taken again with a seed written down beside them.
 - 22 Dec 2026: the review of v19.2 came back during the 45-minute full run, so its fixes cost a second full run. Send the diff to review before the long run starts, not beside it.
+- 29 Dec 2026: the page's own Content-Security-Policy blocks what a test page allows. The 3D clips loaded in the bench page and not in the app (`script-src 'unsafe-inline'`). Try a new kind of file in the built app first.
+- 29 Dec 2026: a clip's transform is not a place. Checking "the chest is higher at the top of the lift" on the raw transform gave wrong answers for every part that turns about the standing body; follow a point on the part.
+- 29 Dec 2026: something that is taken away when a load fails must not come back on the next redraw. The mistakes list returned and left again on every Add set without a connection, and moved the page 187 px under the thumb; the failure is remembered until the card is opened anew.
+- 29 Dec 2026: `git diff --exit-code -- dist/` does not see a file that was never added. `git add -N dist` first.
+- 29 Dec 2026: `motionOK()` is false while the page is hidden; anything that stores its answer needs `motionOK(true)`.
+- 29 Dec 2026: fourteen of the reviewer's 21 planted faults passed the first version of V20, most of them about what keeps running or is never let go. For anything with a loop or a GPU context, write those checks first: hidden, off screen, closed, place changed, day changed, taken away.
+- 29 Dec 2026: a GitHub step that downloads can hang for the whole job. Give each try a time limit and repeat it.

@@ -204,6 +204,7 @@ Never edit `dist/` directly. Never use `re.sub` with replacements containing `\u
 93. A fix made for a review is new code and gets its own review, and the full run starts after that review, not beside it: two reviews of v19.2 landed during a 45-minute run and each cost another.
 94. An "n of n" that marks something complete names the item nothing else can stand in for and checks it by itself (race week's race). An Undo puts back what it removed, never a snapshot of the whole list, and looks first whether a sync has already brought it back. A worry in the records is run before it is built for.
 95. A redraw in place that replaces a rebuild takes over everything the rebuild reset (today's date in a field, most of all): list those values first, and test the redraw across midnight.
+96. For anything with a loop or a GPU context, the first checks are about letting go: page hidden, card off screen, closed, place changed, day changed, picture taken away by the phone. What a failed load removes must not come back at the next redraw (it moved the page under the thumb), and a home picture never shows equipment he does not own.
 
 ## 7. Honesty rules for content
 

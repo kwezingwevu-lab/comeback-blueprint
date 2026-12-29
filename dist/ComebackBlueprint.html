@@ -5215,7 +5215,7 @@ function adoptRow(row,se,ex,i,except){row.classList.remove("pending");delete _pr
    movements (window.EXDEMO.map; key = the exercise id at the gym, "home:"+id for its home version). Without those files the build is as before:
    demoSpec() is null and no card carries a control. One demo at a time, kept in memory only (_demo): no stored key, nothing in BACKUP_KEYS.
    A re-render, another day, the other place, another tab and a hidden page all stop it; a re-render of the same card puts it back. */
-var _demo={id:null,h:null,key:null,sp:null,user:false,slow:false,vis:true,reduced:false,io:null,ph:[],pi:-1,d3:false,form:null,no3:false};
+var _demo={id:null,h:null,key:null,sp:null,user:false,slow:false,vis:true,reduced:false,io:null,ph:[],pi:-1,d3:false,form:null,no3:false,n:0,want:null};
 /* v20: the 3D figure (src/demo/ex3d.js, window.EX3D; clips in demo3d/ beside the page, loaded when a card is opened). The drawn figure starts at once
    and is replaced at the same moment of the same tempo when the clip has arrived; with no clip, no WebGL, no connection or a lost picture it simply
    stays. The 3D figure adds the common mistakes: a tap shows one, a second tap goes back to the correct form. Nothing is stored. */
@@ -5231,11 +5231,12 @@ function demo3dOn(box,h){_demo.d3=true;_demo.h=h;const M=(window.EX3D_MAP||{})[_
   if(M.n){if(n)n.textContent=M.n;else{const w=box.querySelector(".demo-work");if(w)w.insertAdjacentHTML("afterend",'<div class="demo-note">'+esc(M.n)+"</div>");}}
   if(hi)hi.textContent=DEMO_HINT;box.classList.add("d3");box.querySelectorAll(".demo-fxb").forEach(b=>{b.disabled=false;b.addEventListener("click",()=>demoForm(b.dataset.fx));});}
 /* the clip cannot be shown: the drawn figure stays, and this opening of the card does not ask again (a re-render would change the box's height twice under the thumb) */
-function demo3dOff(box){_demo.no3=true;if(!box)return;const f=box.querySelector(".demo-fx"),h=box.querySelector(".demo-hint");if(f)f.remove();if(h)h.textContent=DEMO_HINT;}
-function demo3dUp(id,key,label){const live=()=>_demo.id===id&&_demo.key===key&&!!_demo.h&&!_demo.d3,box=()=>document.getElementById("demo-"+id);
+function demo3dOff(box){_demo.no3=true;if(!box)return;const f=box.querySelector(".demo-fx"),h=box.querySelector(".demo-hint"),y=box.getBoundingClientRect().bottom;if(f)f.remove();if(h)h.textContent=DEMO_HINT;
+  const d=box.getBoundingClientRect().bottom-y;if(d<-1&&y<window.innerHeight*.6)window.scrollBy(0,d);} // on a weak signal the answer can come while he logs a set below: what he is looking at stays where it is
+function demo3dUp(id,key,label){const n=_demo.n,live=()=>_demo.n===n&&_demo.id===id&&_demo.key===key&&!!_demo.h&&!_demo.d3,box=()=>document.getElementById("demo-"+id);
   EX3D.load(key).then(set=>{if(!live())return;const b=box(),old=_demo.h,host=b.querySelector(".demo-host"),sp=_demo.sp;let h=null;
     try{h=EX3D.mount(host,set,{tl:window.ExDemo.timeline(sp),m:sp.m,m2:sp.m2,height:DEMO_H3,time:old.time(),reduced:_demo.reduced,speed:_demo.slow?.5:1,onPhase:demoPhase,label:label,onLost:()=>demo3dLost(id,key)});}catch(x){while(host.childNodes.length>1)host.removeChild(host.lastChild);demo3dOff(b);return;}
-    old.destroy();demo3dOn(b,h);demoSync();}).catch(()=>{if(live())demo3dOff(box());});}
+    old.destroy();demo3dOn(b,h);if(_demo.want)demoForm(_demo.want);demoSync();}).catch(()=>{if(live())demo3dOff(box());});}
 /* the phone took the picture's memory back: close and open again on the drawn figure */
 var _demoNo3d=false;
 function demo3dLost(id,key){if(_demo.id!==id||_demo.key!==key||!_demo.d3)return;const o={t:_demo.h.time(),user:_demo.user,slow:_demo.slow};_demoNo3d=true;try{demoOpen(id,o);_demo.no3=true;}finally{_demoNo3d=false;}}
@@ -5267,7 +5268,7 @@ function demoOpen(id,rs){const tg=document.querySelector('#liftBody .demo-tog[da
     +'<div class="demo-ctl">'+(reduced?'<button type="button" class="demo-btn" data-dc="step">Step</button>':'<button type="button" class="demo-btn" data-dc="play">Pause</button><button type="button" class="demo-btn" data-dc="slow" aria-pressed="false">Slow</button>')+'</div>'
     +(can3?demoFormHTML(k3):"")+'<div class="demo-hint">'+(can3&&!keep?"The 3D figure is loading. An animated guide: the written cue is the rule.":DEMO_HINT)+'</div>';
   if(tall)box.querySelector(".demo-host").style.minHeight=DEMO_H3+"px"; // the box keeps its height when the 3D figure takes over
-  _demo.id=id;_demo.key=demoKey(e,LOC);_demo.sp=sp;_demo.reduced=reduced;_demo.user=!!(rs&&rs.user)&&!reduced;_demo.slow=!!(rs&&rs.slow)&&!reduced;_demo.vis=true;_demo.pi=-1;_demo.no3=!!(rs&&rs.no3);
+  _demo.id=id;_demo.key=demoKey(e,LOC);_demo.sp=sp;_demo.reduced=reduced;_demo.user=!!(rs&&rs.user)&&!reduced;_demo.slow=!!(rs&&rs.slow)&&!reduced;_demo.vis=true;_demo.pi=-1;_demo.no3=!!(rs&&rs.no3);_demo.n++;_demo.want=can3&&!keep&&rs&&rs.form||null;
   tg.setAttribute("aria-expanded","true");tg.classList.add("open");
   const label="Animated demonstration: "+sp.name+". Tempo: "+demoTempoWords(sp.tempo)+".";
   try{_demo.ph=window.ExDemo.timeline(sp).ph;

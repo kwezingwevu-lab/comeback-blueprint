@@ -43,8 +43,11 @@ T('pwa: the site root points at the app',await (async()=>{const r=await GET('./'
 // v20: the 3D clips keep a cache of their own: an opened movement is asked for with its version, stays offline, and a new version drops the old files
 const D3=async()=>p.evaluate(async()=>{const W=ms=>new Promise(r=>setTimeout(r,ms));LOC='gym';switchView('lift');curDay='legsA';renderLiftDay();const b=document.querySelector('#liftBody .demo-tog[data-demo="ga1"]');if(b.getAttribute('aria-expanded')==='true')b.click();b.click();for(let i=0;i<200&&!_demo.d3;i++)await W(50);const c=await caches.open('comeback-clips');return {d3:_demo.d3,v:window.EX3D_V,u:(await c.keys()).map(k=>k.url.split('/demo3d/')[1]).sort()};}).catch(e=>({err:e.message}));
 await p.evaluate(async()=>{const c=await caches.open('comeback-clips');await c.put(new Request('demo3d/clip-old.js?v=0000000000'),new Response('x'));});
-const d3on=await D3();await wait(300);const d3k=await p.evaluate(async()=>(await (await caches.open('comeback-clips')).keys()).map(k=>k.url.split('/demo3d/')[1]).sort());
+const keys3=()=>p.evaluate(async()=>(await (await caches.open('comeback-clips')).keys()).map(k=>k.url.split('/demo3d/')[1]).sort());
+const d3on=await D3();let d3k=[];for(let i=0;i<50;i++){d3k=await keys3();if(d3k.length>=4&&!d3k.some(u=>/clip-old/.test(u)))break;await wait(100);} // stored after the answer, so looked for, not timed
 T('pwa v20: opening the squat in 3D stores its clip, body, hand shape and bar under the clips\' version in their own cache, and files of an older version go',d3on.d3===true&&/^[0-9a-f]{10}$/.test(d3on.v)&&['core','rig-grip','clip-barbell-squat','eq-bar-heavy'].every(n=>d3k.includes(n+'.js?v='+d3on.v))&&!d3k.some(u=>/clip-old/.test(u)),JSON.stringify({d3on,d3k}));
+await p.evaluate(()=>new Promise(r=>{const s=document.createElement('script');s.src='demo3d/clip-barbell-bench-press.js';s.onload=s.onerror=r;document.head.appendChild(s);}));await wait(500);const d3p=await keys3();
+T('pwa v20: a clip asked for without the version (the second try) is not stored and costs no stored file',JSON.stringify(d3p)===JSON.stringify(d3k),JSON.stringify(d3p));
 await new Promise(r=>{srv.close(r);for(const c of sockets)c.destroy();});
 await p.reload({waitUntil:'load'});await wait(900);
 const off=await p.evaluate(()=>({db:typeof DB==='object',len:((document.getElementById('view-home')||{}).innerText||'').length}));
