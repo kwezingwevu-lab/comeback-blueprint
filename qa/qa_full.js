@@ -5934,6 +5934,7 @@ const FXRO="window.addEventListener('error',function(e){if(/ResizeObserver loop/
 
 
 // ===== V194. K92: data that arrives while Track is open redraws the open pane in place (22 Dec 2026) =====
+ {const q=await ctxPage('2026-12-23',{});await require('./track_recovery')(q,T);await done(q);}
 {const EV=async(q,fn,arg)=>{try{return await q.evaluate(fn,arg);}catch(e){return {err:String(e&&e.message||e).slice(0,240)};}};
  const JT=o=>JSON.stringify(o===undefined?null:o).slice(0,1500);
  const tq=async(iso,seed,fn,arg)=>{const q=await ctxPage(iso,seed||{});await wait(250);await EV(q,()=>{window.W=ms=>new Promise(r=>setTimeout(r,ms));window.tab=async k=>{const b=document.querySelector('.track-tabs button[data-tp="'+k+'"]');if(b)b.click();await W(250);};

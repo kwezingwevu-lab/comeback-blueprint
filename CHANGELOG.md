@@ -1,5 +1,13 @@
 # CHANGELOG.md — what has shipped (newest first)
 
+## Unreleased · Track
+
+- Saving tape measurements clears every field, including Neck. A measurement from the previous day can no longer slip into the next entry.
+- Delete acts on the weigh-in, tape entry or strength test you selected, even when two rows have the same date. Undo keeps later entries. If a newer measurement occupies the same day, the app keeps it and explains why.
+- If a change from another tab is waiting to load, Track refreshes before editing these entries and keeps your unfinished inputs.
+- The offline page and icons load from this build’s cache even if a separate app has a copy of the same file.
+
+
 ## 29 Dec 2026 - the meal plan and the shopping list follow the calorie target (K106 a; on the app's page since 19:19; in the open pull request, not yet in main)
 
 - A day under the target now says exactly what to add (milk, banana, bread, oats, peanut butter), as a day over it already said what to leave out. Before, it only said "add a 4th shake". Each day lands within 2% of the target or says how far off it is; protein foods are never cut.

@@ -1,5 +1,7 @@
 # LEARNINGS.md — gotchas that must never recur (add the day they happen)
 
+- 2026-12-29 — Reset the tape inputs from the same field list that validates them. A second list missed Neck. Bind each Track button to its displayed row, never just a date or array offset. Test Undo after a separate addition and while a storage event is waiting to refresh the list.
+
 See CLAUDE.md §6 for the numbered list. Additions:
 - 2026-11-17: "import" was both a banned word on the Guide and the name of the health-data Import button on the Guide's watch card. The check leaves that card out by element (as it does the equipment tier), and copy that had to say what excluding imports cost was phrased without the word ("what buying only from South African shops gave up").
 - 2026-11-17: Dis-Chem's JSON-LD offer price is the special (R391.49) while the shelf price is R434.99; a drift tool comparing the offer price would call every special a price change. The evidence records `special`, and a match is a hand check.
