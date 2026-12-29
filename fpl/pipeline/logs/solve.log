@@ -1,0 +1,6 @@
+plan Optimization terminated successfully. (HiGHS Status 7: Optimal) 3.1 s · gap 0.0004023941445088663 · total 190.02
+no-wildcard 0.1 s · gap 0.0008157463179442055 · total 184.22
+free hit []
+draft 0.0 s · value 177.52 base 175.69 [('Murillo', 'Mukiele'), ('Schlager', 'Madueke')]
+draft if taken 175.69 []
+done in 3.2 s · /home/user/comeback-blueprint/fpl/data/solver_out.json

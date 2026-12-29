@@ -4,11 +4,20 @@
  * in the exact CONTRACT.md §3 shape. Node 22, global fetch, no dependencies.
  *
  *   node data/fetch_live.cjs                 network build
+ *   node data/fetch_live.cjs --draft-league X  also pull the draft league X: its teams,
+ *                                            ownership, rosters, free agents, fixtures
+ *                                            and table. X may be a league id, a draft
+ *                                            entry id, or the address of either — a bare
+ *                                            number is tried as a league first, then as
+ *                                            an entry. Without it the draft block keeps
+ *                                            today's shape with every league field empty.
  *   node data/fetch_live.cjs --offline DIR   same code path, but every URL is
  *                                            answered from a snapshot folder:
  *                                            bootstrap.json fixtures_all.json live{gw}.json
  *                                            entry.json history.json picks{gw}.json
  *                                            leagues/{id}.json (page 1) rivals/{entry}.json
+ *                                            rival_history/{entry}.json (optional: a snapshot
+ *                                            without it ships rivals with no history)
  *                                            draft_bootstrap.json draft_game.json
  *   node data/fetch_live.cjs --out PATH      write somewhere other than data/live.json
  *
@@ -23,6 +32,9 @@
 
 const fs = require("fs");
 const path = require("path");
+const { scrubNames } = require("./scrub.cjs");
+const ENGINE = require("../src/engine.js");                 // draftLeagueInput: one parser, not two
+const { shapeDraftLeague, emptyDraftLeague } = require("./draft_league.cjs");
 
 const ENTRY = 3546875;
 const CLASSIC = "https://fantasy.premierleague.com/api";
@@ -38,6 +50,20 @@ const argv = process.argv.slice(2);
 function argOf(flag) { const i = argv.indexOf(flag); return i >= 0 ? argv[i + 1] : null; }
 const OFFLINE_DIR = argOf("--offline");
 const OUT = argOf("--out") || path.join(__dirname, "live.json");
+const STATE_PATH = argOf("--state") || path.join(__dirname, "..", "state", "kwezi.json");
+
+// The draft league id: the command line first, then state/kwezi.json. Never invented — when
+// neither carries one the draft block ships with every league field empty and the app says so.
+function savedDraft() {
+  try {
+    const st = JSON.parse(fs.readFileSync(STATE_PATH, "utf8"));
+    const d = st && st.draft && typeof st.draft === "object" ? st.draft : {};
+    return { league_id: d.league_id || null, entry_id: d.entry_id || null, input: typeof d.league_input === "string" ? d.league_input : null };
+  } catch (e) { return { league_id: null, entry_id: null, input: null }; }
+}
+const SAVED = savedDraft();
+const DRAFT_INPUT = argOf("--draft-league") || SAVED.input || (SAVED.league_id ? String(SAVED.league_id) : null);
+const DRAFT_ENTRY_ARG = argOf("--draft-entry") || (SAVED.entry_id ? String(SAVED.entry_id) : null);
 
 // ---------------------------------------------------------------- transport
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -50,12 +76,17 @@ function offlineFile(url) {
   if (u.host === "draft.premierleague.com") {
     if (p === "/api/bootstrap-static") return "draft_bootstrap.json";
     if (p === "/api/game") return "draft_game.json";
+    if ((m = p.match(/^\/api\/league\/(\d+)\/details$/))) return `league_${m[1]}_details.json`;
+    if ((m = p.match(/^\/api\/league\/(\d+)\/element-status$/))) return `league_${m[1]}_status.json`;
+    if ((m = p.match(/^\/api\/entry\/(\d+)\/public$/))) return `entry_${m[1]}_public.json`;
+    if ((m = p.match(/^\/api\/entry\/(\d+)\/event\/(\d+)$/))) return `entry_${m[1]}_event_${m[2]}.json`;
   } else {
     if (p === "/api/bootstrap-static") return "bootstrap.json";
     if (p === "/api/fixtures") return "fixtures_all.json";
     if ((m = p.match(/^\/api\/event\/(\d+)\/live$/))) return `live${m[1]}.json`;
     if (p === `/api/entry/${ENTRY}`) return "entry.json";
     if (p === `/api/entry/${ENTRY}/history`) return "history.json";
+    if ((m = p.match(/^\/api\/entry\/(\d+)\/history$/))) return path.join("rival_history", `${m[1]}.json`);
     if ((m = p.match(/^\/api\/entry\/(\d+)\/event\/(\d+)\/picks$/))) {
       return Number(m[1]) === ENTRY ? `picks${m[2]}.json` : path.join("rivals", `${m[1]}.json`);
     }
@@ -171,7 +202,8 @@ function fixtureXg(liveElements, fixtureById, teamOf, sideByFixture) {
 //   Each later GW adds 1, capped at MAX_FT (5). Transfers made in a GW consume FTs
 //   first (min(event_transfers, held)); anything beyond that was a paid hit and does
 //   not reduce the bank further. On a wildcard / free-hit GW the transfers are free
-//   and the held count carries through untouched. The value returned is what is
+//   and the held count carries through untouched: nothing spent, nothing added
+//   (E-099, E-246). The value returned is what is
 //   available for the event AFTER the last one in history.current (the next deadline).
 //   Kwezi 11 Sep 2026: GW2 1 (0 used) → GW3 2 (0 used) → GW4 3.
 function deriveFt(history) {
@@ -181,7 +213,11 @@ function deriveFt(history) {
   for (const row of rows) {
     if (row.event < 2) continue;
     const chip = chipAt.get(row.event);
-    const free = chip === "wildcard" || chip === "freehit" ? 0 : Math.min(Number(row.event_transfers) || 0, held);
+    // E-246 (16 Dec 2026): a wildcard or free hit week keeps the count exactly as it was. Nothing is spent and no extra
+    // one arrives (E-099's rule; pipeline/bake.js ftLedger and src/engine.js ftAvailable already held it). This copy still
+    // added the week's arrival, so after the GW15 Free Hit the snapshot said 2 where the game gives 1.
+    if (chip === "wildcard" || chip === "freehit") continue;
+    const free = Math.min(Number(row.event_transfers) || 0, held);
     held = Math.min(MAX_FT, held - free + 1);     // roll into the next event
   }
   return held;
@@ -274,7 +310,9 @@ async function main() {
     leagues.push({
       id, name, size: results.length,
       rank: me ? me.rank : null, last_rank: me ? me.last_rank : null,
-      standings: results.map((r) => ({ entry: r.entry, player_name: r.player_name, entry_name: r.entry_name, total: r.total, rank: r.rank })),
+      // No player_name. Rival managers' personal names are never committed (v110 §1.5,
+      // ERRORS.md E-085); the entry id and the team name are what the app needs.
+      standings: results.map((r) => ({ entry: r.entry, entry_name: r.entry_name, total: r.total, rank: r.rank })),
     });
     for (const r of results) if (r.entry !== ENTRY) rivalIds.add(r.entry);
   }
@@ -291,9 +329,127 @@ async function main() {
     if (!R || !Array.isArray(R.picks)) return;
     rivals[String(rid)] = {
       event: current_event,
+      active_chip: typeof R.active_chip === "string" ? R.active_chip : null,
       picks: R.picks.map((p) => ({ element: p.element, is_captain: !!p.is_captain, multiplier: p.multiplier, position: p.position })),
     };
   });
+
+  // A free hit reverts (the review of 30 Nov 2026): a rival who played it in the current event goes back to the fifteen he
+  // held the week before, so that week's picks are fetched for exactly those rivals (same fields, no name of any kind) and
+  // the month race holds him on them. Without them he is counted unread, never held on the free-hit fifteen.
+  const fhList = rivalList.filter((rid) => rivals[String(rid)] && rivals[String(rid)].active_chip === "freehit" && current_event > 1);
+  const fhRaw = await pool(fhList, async (rid) => {
+    try { return await getJSON(`${CLASSIC}/entry/${rid}/event/${current_event - 1}/picks/`); }
+    catch (e) { warnings.push(`rival ${rid} GW${current_event - 1} picks (free hit): ${e.message}`); return null; }
+  });
+  fhList.forEach((rid, i) => {
+    const R = fhRaw[i];
+    if (!R || !Array.isArray(R.picks)) return;
+    rivals[String(rid)].prevEvent = current_event - 1;
+    rivals[String(rid)].prevPicks = R.picks.map((p) => ({ element: p.element, is_captain: !!p.is_captain, multiplier: p.multiplier, position: p.position }));
+  });
+
+  // Rivals' seasons (15 Oct 2026, the manager: "a clear plan to win ... all my mini leagues by the end of GW19"). The
+  // route to first place needs what the table cannot say: each rival's points week by week, net of hits, and the chips
+  // already spent. entry/{id}/history/ is public; only the week number, the points, the hit cost and the chips are kept
+  // (no name of any kind). A rival whose history cannot be read keeps its picks and simply carries no history.
+  const histRaw = await pool(rivalList.filter((rid) => rivals[String(rid)]), async (rid) => {
+    try { return { rid, h: await getJSON(`${CLASSIC}/entry/${rid}/history/`) }; }
+    catch (e) { warnings.push(`rival ${rid} history: ${e.message}`); return null; }
+  });
+  for (const x of histRaw) {
+    if (!x || !x.h || !Array.isArray(x.h.current)) continue;
+    const R = rivals[String(x.rid)];
+    R.gws = x.h.current.filter((c) => Number.isInteger(c.event)).map((c) => [c.event, Number(c.points) || 0, Number(c.event_transfers_cost) || 0]);
+    R.chips = (Array.isArray(x.h.chips) ? x.h.chips : []).filter((c) => c && typeof c.name === "string" && Number.isInteger(c.event)).map((c) => ({ name: c.name, event: c.event }));
+  }
+
+  // Survivor league (E-186): kept apart from LEAGUE_IDS so it never enters the convergence gate or the six-league table.
+  // Only entry ids and each member's week-by-week points and hit cost are kept; no name of any kind.
+  const SURVIVOR_IDS = [817455];
+  let survivor = null;
+  for (const id of SURVIVOR_IDS) {
+    try {
+      let page = 1, ents = [];
+      for (;;) {
+        const L = await getJSON(`${CLASSIC}/leagues-classic/${id}/standings/?page_standings=${page}`);
+        ents = ents.concat(L.standings.results.map((r) => Number(r.entry)));
+        if (!L.standings.has_next) break;
+        page++;
+      }
+      const hs = await pool(ents, async (eid) => {
+        try { const h = await getJSON(`${CLASSIC}/entry/${eid}/history/`); return { entry: eid, gws: (h.current || []).filter((c) => Number.isInteger(c.event)).map((c) => [c.event, Number(c.points) || 0, Number(c.event_transfers_cost) || 0]) }; }
+        catch (e) { warnings.push(`survivor ${eid} history: ${e.message}`); return { entry: eid, gws: [] }; }
+      });
+      survivor = { id, members: hs.filter(Boolean) };
+    } catch (e) { warnings.push(`survivor league ${id}: ${e.message}`); }
+  }
+
+  // The finishing forecast's feed (4 Dec 2026, pipeline/forecast.cjs). Every part is optional: a part that cannot be read
+  // carries its own `why` and the forecast says what it could not do; nothing here can stop the refresh. No name of any
+  // kind is kept: team names (entry_name) and entry ids only, the overall table as [rank, total, event_total] triples.
+  //  - events: the game's own chip counts and ranked entries per finished event (bootstrap, already fetched: no request)
+  //  - cup: the FPL cup's schedule fields (bootstrap game_settings) and the entry's cup status (entry, already fetched)
+  //  - h2h: each Classic head-to-head league the entry is in (entry.leagues.h2h, already fetched): its table, every page
+  //    (leagues-h2h/{id}/standings/), and the entry's own fixtures (leagues-h2h-matches/league/{id}/?entry=…)
+  //  - overall: a handful of pages of the overall table (leagues-classic/314/standings/) at fixed shares of the ranked
+  //    entries (OVERALL_SHARES) plus page 1, to place a total among the field
+  // About 6 requests for the two head-to-head leagues held today and 17 for the overall table; all through pool()/getJSON().
+  const OVERALL_SHARES = [0.0005, 0.002, 0.01, 0.03, 0.06, 0.1, 0.15, 0.22, 0.3, 0.38, 0.46, 0.55, 0.65, 0.75, 0.85, 0.93];
+  let forecastFeed = null;
+  try {
+    let requests = 0;
+    const getF = async (url) => { requests++; return getJSON(url); };
+    const fin = bootstrap.events.filter((e) => e.finished);
+    const ff = {
+      at: fetched_at,
+      events: fin.map((e) => ({ id: e.id, ranked: Number(e.ranked_count) || 0,
+        chips: Object.fromEntries((Array.isArray(e.chip_plays) ? e.chip_plays : []).filter((c) => c && typeof c.chip_name === "string").map((c) => [c.chip_name, Number(c.num_played) || 0])) })),
+      cup: (() => { const gs = bootstrap.game_settings || {}, cu = entry.leagues && entry.leagues.cup ? entry.leagues.cup : null;
+        return { start: gs.cup_start_event_id ?? null, stop: gs.cup_stop_event_id ?? null, qualifying: gs.cup_qualifying_method ?? null, type: gs.cup_type ?? null,
+          status: cu && cu.status ? { qualification_event: cu.status.qualification_event ?? null, qualification_state: cu.status.qualification_state ?? null } : null,
+          matches: cu && Array.isArray(cu.matches) ? cu.matches.length : 0 }; })(),
+      h2h: [], overall: null, warnings: [],
+    };
+    const h2hList = entry.leagues && Array.isArray(entry.leagues.h2h) ? entry.leagues.h2h.filter((l) => Number.isInteger(l.id)) : [];
+    ff.h2h = await pool(h2hList, async (lg) => {
+      const out = { id: lg.id, name: lg.name || String(lg.id), start: Number(lg.start_event) || 1, ko: null, standings: [], mine: [] };
+      try {
+        let page = 1;
+        for (;;) {
+          const S = await getF(`${CLASSIC}/leagues-h2h/${lg.id}/standings/?page_standings=${page}`);
+          if (page === 1 && S.league) { out.ko = Number(S.league.ko_rounds) || null; out.start = Number(S.league.start_event) || out.start; }
+          out.standings = out.standings.concat((S.standings && S.standings.results || []).map((r) => ({ entry: r.entry === null || r.entry === undefined ? null : Number(r.entry),
+            entry_name: r.entry_name, rank: r.rank, total: r.total, points_for: r.points_for, matches_played: r.matches_played, matches_won: r.matches_won, matches_drawn: r.matches_drawn, matches_lost: r.matches_lost })));
+          if (!S.standings || !S.standings.has_next) break;
+          if (++page > 10) { out.why = "stopped at ten pages of its table"; break; }
+        }
+        let mp = 1;
+        for (;;) {
+          const M = await getF(`${CLASSIC}/leagues-h2h-matches/league/${lg.id}/?page=${mp}&entry=${ENTRY}`);
+          out.mine = out.mine.concat((M.results || []).filter((m) => Number.isInteger(m.event)).map((m) => {
+            const mineIs1 = Number(m.entry_1_entry) === ENTRY, opp = mineIs1 ? m.entry_2_entry : m.entry_1_entry;
+            return { event: m.event, opp: opp === null || opp === undefined ? null : Number(opp), bye: !!m.is_bye, ko: !!m.is_knockout }; }));
+          if (!M.has_next || ++mp > 3) break;
+        }
+      } catch (e) { out.why = e.message; warnings.push(`forecast feed: head-to-head league ${lg.id}: ${e.message}`); }
+      return out;
+    });
+    try {
+      const curRanked = fin.length ? Number(fin[fin.length - 1].ranked_count) || Number(bootstrap.total_players) : Number(bootstrap.total_players);
+      const pages = [...new Set([1].concat(OVERALL_SHARES.map((s) => Math.floor((Math.max(1, Math.round(s * curRanked)) - 1) / 50) + 1)))].sort((a, b) => a - b);
+      const got = await pool(pages, async (p) => {
+        try { const O = await getF(`${CLASSIC}/leagues-classic/314/standings/?page_standings=${p}`);
+          return { page: p, rows: (O.standings && O.standings.results || []).map((r) => [Number(r.rank), Number(r.total), Number(r.event_total)]).filter((x) => x.every(Number.isFinite)) }; }
+        catch (e) { ff.warnings.push(`overall page ${p}: ${e.message}`); return null; }
+      });
+      ff.overall = { ranked: curRanked, shares: OVERALL_SHARES, pages: got.filter((x) => x && x.rows.length) };
+      if (!ff.overall.pages.length) ff.overall.why = "no page of the overall table could be read";
+    } catch (e) { ff.overall = { why: e.message }; }
+    ff.requests = requests;
+    ff.warnings.forEach((w) => warnings.push(`forecast feed: ${w}`));
+    forecastFeed = ff;
+  } catch (e) { forecastFeed = { at: fetched_at, why: e.message }; warnings.push(`forecast feed: ${e.message}`); }
 
   // Draft: ids differ from classic for some players — carry code, and map team via team code
   const teamIdByCode = new Map(bootstrap.teams.map((t) => [t.code, t.id]));
@@ -315,6 +471,62 @@ async function main() {
     })),
     league_id: null,   // unknown until the manager supplies the draft league URL
   };
+  Object.assign(draft, emptyDraftLeague());
+
+  // ---------------------------------------------------------------- draft league (optional)
+  const draftGw = Number(draftGame.current_event) || Number(current_event) || 0;
+  if (DRAFT_INPUT) {
+    const parsed = ENGINE.draftLeagueInput(DRAFT_INPUT);
+    if (!parsed.ok) {
+      warnings.push(`draft league "${DRAFT_INPUT}": ${parsed.note}`);
+    } else {
+      const tryLeague = async (id) => {
+        try { return await getJSON(`${DRAFT}/league/${id}/details`); }
+        catch (e) { return null; }
+      };
+      const viaEntry = async (id) => {
+        try {
+          const pub = await getJSON(`${DRAFT}/entry/${id}/public`);
+          const set = (pub && pub.entry && Array.isArray(pub.entry.league_set)) ? pub.entry.league_set : [];
+          return set.length ? Number(set[0]) : null;
+        } catch (e) { return null; }
+      };
+      let leagueId = null, details = null, meEntryId = Number(DRAFT_ENTRY_ARG) || null, how = "";
+      if (parsed.kind !== "entry") {
+        details = await tryLeague(parsed.id);
+        if (details) { leagueId = parsed.id; how = "league id"; }
+      }
+      if (!details) {
+        const lid = await viaEntry(parsed.id);
+        if (lid) {
+          details = await tryLeague(lid);
+          if (details) { leagueId = lid; meEntryId = meEntryId || parsed.id; how = "entry id " + parsed.id + " → league " + lid; }
+        }
+      }
+      if (!details) {
+        warnings.push(`draft league "${DRAFT_INPUT}": neither league/${parsed.id}/details nor entry/${parsed.id}/public answered`);
+      } else {
+        const status = await getJSON(`${DRAFT}/league/${leagueId}/element-status`);
+        const entryIds = (details.league_entries || []).map((e) => e.entry_id).filter((x) => x !== null && x !== undefined);
+        const picksRaw = draftGw ? await pool(entryIds, async (eid) => {
+          try { return await getJSON(`${DRAFT}/entry/${eid}/event/${draftGw}`); }
+          catch (e) { warnings.push(`draft entry ${eid} event ${draftGw}: ${e.message}`); return null; }
+        }) : [];
+        const picks = {};
+        entryIds.forEach((eid, i) => { if (picksRaw[i]) picks[String(eid)] = picksRaw[i]; });
+        const block = shapeDraftLeague({
+          details, status, picks, elements: draft.elements, leagueId,
+          meEntryId, event: draftGw,
+        });
+        Object.assign(draft, block);
+        draft.league_id = leagueId;
+        console.error(`draft league ${leagueId} "${draft.league.name}" via ${how}: ` +
+          `${block.counts.entries} teams, ${block.counts.owned} owned, ${block.counts.freeAgents} free agents` +
+          `${block.unjoined ? `, ${block.unjoined} draft element(s) not in the bootstrap` : ""}` +
+          `${block.me ? `, your team is league entry ${block.me.leagueEntryId} (${block.me.via})` : ", your own team was not identified"}`);
+      }
+    }
+  }
 
   const out = {
     fetched_at,
@@ -338,10 +550,13 @@ async function main() {
     },
     picks,
     ft_available: deriveFt(history),
-    leagues, rivals, draft,
+    leagues, rivals, draft, survivor, forecastFeed,
   };
 
-  const text = JSON.stringify(out);
+  // Belt and braces over the field-by-field mapping above: the whole payload goes through the
+  // scrubber on its way out, so a field added to a feed tomorrow cannot carry a personal name
+  // into the snapshot just because nobody thought to strip it (ERRORS.md E-085).
+  const text = JSON.stringify(scrubNames(out));
   if (text.includes("ep_")) {
     // Banned-field invariant: refuse to write rather than ship a file that fails verify.sh.
     const at = text.indexOf("ep_");
@@ -353,10 +568,15 @@ async function main() {
   for (const w of warnings) console.error(`warn: ${w}`);
   console.log(
     `live.json: ${teams.length} teams, ${elements.length} elements, ${fixtures.length} fixtures, gw ${Object.keys(gw).join("/")}, ` +
-    `picks GW1-${pickGws.length}, ${leagues.length} leagues, ${Object.keys(rivals).length} rivals, ${draft.elements.length} draft elements, ` +
+    `picks GW1-${pickGws.length}, ${leagues.length} leagues, ${Object.keys(rivals).length} rivals (${Object.values(rivals).filter((r) => Array.isArray(r.gws)).length} with their season), ${draft.elements.length} draft elements, ` +
+    `draft league ${draft.league_id === null ? "none" : draft.league_id + " (" + draft.counts.entries + " teams, " + draft.counts.freeAgents + " free agents)"}, ` +
+    `forecast feed ${forecastFeed && forecastFeed.requests != null ? forecastFeed.requests + " requests" : "not read"}, ` +
     `ft ${out.ft_available} | fetched_at ${fetched_at} | next_event ${next_event} | deadline ${nextEv ? nextEv.deadline_time : "n/a"} | ` +
     `${Buffer.byteLength(text)} bytes -> ${path.relative(process.cwd(), OUT)}${OFFLINE_DIR ? " (offline)" : ""}`
   );
 }
 
-main().catch((e) => { console.error(`fetch_live failed: ${e.message}`); process.exit(1); });
+// E-246 (review of 16 Dec 2026): deriveFt is exported so data/validate_live.cjs runs the code this file runs, and the
+// fetch itself starts only when the file is called directly.
+module.exports = { deriveFt };
+if (require.main === module) main().catch((e) => { console.error(`fetch_live failed: ${e.message}`); process.exit(1); });

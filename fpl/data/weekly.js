@@ -1,45 +1,109 @@
-// WEEKLY STRATEGY ENGINE — decisions only (CONTRACT §4). The engine recomputes every
-// number live; nothing here is a model output. Classic entries are FPL element ids;
-// draft entries are player "code"s (draft ids differ from classic for 59 players).
-// Names in comments were resolved against bootstrap-static on 11 Sep 2026.
+// WEEKLY STRATEGY ENGINE — decisions only (CONTRACT §4). WRITTEN BY pipeline/weekly.cjs — do not edit by hand;
+// change the inputs and re-run it after pipeline/plan.cjs. Classic entries are FPL element ids; Draft entries are
+// player codes (join on code, never on id). The figures in the comments and the why lines are the plan's own at
+// the moment of writing; the app's engines recompute every figure it shows.
+// Plan 225f9f20fcbd8f92 (the manager's choice: wildcard GW19 (built from the never plan)), block baked 2026-12-25T16:22:55.399Z, live snapshot 2026-12-25T16:22:51Z.
 const WEEKLY = {
-  version: 87, gw: 4, written: "2026-09-11", source: "CLAUDE.md Part M + live check 11 Sep 2026",
-  classic: {
-    plan: "wildcard",                                   // "wildcard" | "transfers" | "hold"
-    // Tzolakis, Raya · Calafiori, Ajayi, Tarkowski, Bogle, Mendy · Janelt, Saka, Scott, Rogers, Barnes · João Pedro, Haaland, Barry
-    wildcard15: [572, 1, 8, 279, 229, 330, 586, 98, 12, 69, 40, 453, 165, 411, 249],
-    captain: 165, vice: 411,                            // João Pedro (CHE v HUL), Haaland
-    // Without the wildcard: Hughes→Yalcouyé, Shaw→Ajayi, Diop→Mendy
-    fallback: { moves: [{ out: 212, in: 605 }, { out: 423, in: 279 }, { out: 259, in: 586 }], captain: 165, vice: 411 },
-    chip: "wildcard", notes: ["Gakpo out (thigh, 75%) → Janelt"]
+  version: 110, gw: 17, written: "2026-12-25", hash: "225f9f20fcbd8f92",
+  source: "pipeline/plan.cjs on data/mc_data.json baked 2026-12-25T16:22:55.399Z (export hash 225f9f20fcbd8f92); data/live.json fetched 2026-12-25T16:22:51Z",
+
+  // The plan this block replaces, recorded rather than deleted (v89 rule). `previous` carries the one before it.
+  superseded: {
+    "version": 89,
+    "gw": 6,
+    "plan": "wildcard",
+    "what": "Play Wildcard 1 in GW6 with Haaland, Groß, De Cuyper, Bogle, Gvardiol, Guéhi, Schade, Janelt, Tarkowski, Tzolakis, Cunha, Tavernier, A.Becker, Emersonn, Isak; captain Groß, vice Schade.",
+    "outcome": "Superseded on 2026-09-27, before the GW6 deadline, by the v110 solved plan; never played.",
+    "measured": "src/mc_engine.js squadValue, each fifteen held unchanged from GW6 to GW19 with its best eleven and captain every week: v89's 805.4 Classic expected points against v110's 856.1 (the v110 plan's own total, with its later transfers and chips, is 902.96).",
+    "evidence": "data/plan.json hash cef80183f9a5a2ae · v89 was written 2026-09-26 from src/engine.js on data/live.json fetched 2026-09-26T10:49:45Z",
+    "previous": {
+      "version": 88,
+      "gw": 4,
+      "plan": "wildcard",
+      "what": "Play Wildcard 1 in GW4 with Tzolakis, Raya, Calafiori, Ajayi, Tarkowski, Bogle, Mendy, Janelt, Saka, Scott, Rogers, Barnes, João Pedro, Haaland, Barry; captain João Pedro.",
+      "outcome": "Never played. He kept his fifteen, captained Haaland and scored 71 against a field average of 69.",
+      "measured": "state/kwezi.json ledger, GW4 chip row: the fifteen of record scored 96 across all fifteen and 102 as its best legal eleven in hindsight with João Pedro captained, against the 71 he played. The regret is an upper bound because a squad that was never played has no played eleven.",
+      "evidence": "history.chips === [] · history.current[].event_transfers === [0,0,0,0,1]"
+    }
   },
-  draft: {
-    // Six claims in Part M order. out/in are codes: Richarlison 212319 · Isidor 437505 ·
-    // Hughes 108413 · Janelt 204580 · Senesi 221466 · Bogle 226182 · Wilson (LEE MID) 153682 ·
-    // Scott 503139 · Truffert 494521 · Vuskovic 610799 · Verbruggen 489639 · Tzolakis 473284.
-    // "Wilson" is assumed to be the Leeds midfielder (id 260); Brentford (108) and Coventry (172) also carry the name.
-    claims: [
-      { out: 212319, in: 437505, why: "Richarlison unavailable (status u); Isidor is the best free-agent forward on points — no free agent forward has three starts" },
-      { out: 108413, in: 204580, why: "Hughes has 0 starts in 3; Janelt has started all 3 for Brentford" },
-      { out: 221466, in: 226182, why: "Senesi 1 start in 3; Bogle has started all 3 for Leeds — DEF value is CS + DefCon + BPS" },
-      { out: 153682, in: 503139, why: "Wilson (LEE MID, assumed of three Wilsons) 1 start in 3; Scott has started all 3 for Bournemouth" },
-      { out: 494521, in: 610799, why: "Both have three starts; Vuskovic 18 pts and 44 BPS to Truffert 5 pts and 24 BPS over GW1-3; smallest gain of the six, so claimed last but one" },
-      { out: 489639, in: 473284, why: "Both have three starts; Tzolakis 26 pts, 3 clean sheets, 9 saves to Verbruggen 9 pts, 1 clean sheet, 4 saves over GW1-3; a keeper swap is the lowest-priority claim" }
-    ],
-    // 3-5-2: Tzolakis · Guéhi, Bogle, Vuskovic · Mbeumo, Janelt, Scott, Gibbs-White, Rice · Igor Jesus, N.Jackson
-    xi: {
-      formation: "3-5-2",
-      gk: 473284,
-      def: [209036, 226182, 610799],
-      mid: [446008, 204580, 503139, 222531, 204480],
-      fwd: [482973, 517052]
+
+  classic: {
+    plan: "hold",                                   // "wildcard" | "transfers" | "hold"
+    // data/plan.json weeks[0].squad: Ødegaard, Konsa, Rogers, Hill, Tavernier, Janelt, Verbruggen, De Cuyper, Gomez, Muharemović, Calvert-Lewin, Isak, Haaland, Kinsky, Silva.
+    // Buys ; sells .
+    wildcard15: [15, 31, 40, 60, 68, 98, 109, 115, 127, 334, 346, 379, 411, 496, 566],
+    // Rule C1.6's only exemption, declared (smoke_wk reads it): the fifteen's players at or over the 60% rival-ownership
+    // gate. The plan keeps them because they maximise expected points (v110 §1.2).
+    locks: [40, 68, 109, 115, 411],
+    // The fifteen's cost at today's prices, recorded so the Plan tab reads it out of the block (E-088).
+    wildcard15_cost_written: 978,
+    captain: 411, vice: 15,                            // Haaland, Ødegaard — the armband the app prints for GW17 (C1 rule 2, then no tie-break); the solver's own: Haaland, Ødegaard
+    plan_captain: 411, plan_vice: 15,
+    second_view: {"gw":17,"usable":true,"why":"","taken":[]},
+    // Without the chip: the plan of record's own GW17 week (no chip is played in it).
+    fallback: {
+      moves: [],
+      captain: 411, vice: 15                            // Haaland, Ødegaard
     },
-    // Empty on purpose: the manager's 44-name watchlist was not available to the v87
-    // rebuild. The rule stands (on the list only if started the last three); populate
-    // from the draft app and run watchlistAudit before trusting it.
+    chip: null,
+    // The week's own ledger, replayed from the rules (data/plan.json replay), never the solver's variables (E-180).
+    transfers: [],
+    hits: 0, ft_before: 1, ft_after: 2, bank_after: 9,
+    manager_choice: "wildcard GW19",
+    notes: [
+      "The plan of record is the manager's choice (wildcard GW19): the optimiser's no-wildcard plan (pipeline/solve.py, HiGHS), proved within 0.08% of the best plan without a wildcard, with the fifteen rebuilt in GW19: 188.92 Classic expected points from GW17 to GW19, 0 hits.",
+      "Chips in the plan: WC GW19.",
+      "Free transfers come from the replayed ledger (data/plan.json replay), never the solver's own variables: 1 into GW17, 2 after it.",
+      "No chip before GW13 (the manager's rule of 22 Oct 2026: chips are kept for his last-man-standing league too) and Wildcard 1 in GW19 (his choice of 20 Oct 2026).",
+      "No flagged player is kept outside the eleven.",
+      "Rogers, Tavernier, Verbruggen, De Cuyper, Haaland are at or over the 60% rival-ownership gate and kept on purpose; the rule-pure search on the Plan tab prices the difference."
+    ],
+    why: [
+      "The cost of the manager's rules: the solver's own best plan under the GW13 rule plays the wildcard in GW17 for 190.02 Classic expected points to GW19; the plan of record (wildcard GW19) is 188.92, 1.10 less.",
+      "Timing (data/plan.json timing): wildcard at the solver's week (GW17) 190.02, later (GW18) 189.10, never 184.22 Classic expected points to GW19.",
+      "The wildcard as late as the rules allow, GW19 (the last deadline before set one expires): the no-wildcard plan to the week before, then the fifteen rebuilt for that week (9 changes, 4.70 that week), worth 188.92 Classic expected points, which is 0.00 below the plan, so waiting to the end costs at most that plus the proof tolerance. It is a plan built from a proven one and replayed against the rules, and a floor, not a proved best. Points are counted only to GW19, so a wildcard played in the last week is credited with that week alone and none after it: the cost is what waiting gives up, not the whole comparison.",
+      "Without the wildcard the best plan found is 184.22, so the chip is worth 4.70 over the window.",
+      "The app's own timing model (src/engine.js wildcardTiming) puts the five-gameweek deficit of the current fifteen at 0.0 and the break-even for waiting at 0.0 by GW19."
+    ]
+  },
+
+  draft: {
+    // buildDraftSheet (src/mc_analysis.js), the same call data/pre.json makes. This gameweek's waivers have settled (E-203): claims
+    // holds only free agents to sign before the deadline, each with the drop that costs least, in this order; next_run holds the
+    // locked players worth a claim at the next waiver run, each drop taken from the roster those signings leave.
+    pool: "api",
+    pool_note: "League 46148: the ins are players in the league's own feed, and the waiver model reproduces the league's claim log (qa/waiver_log.cjs). Waivers for GW17 have settled, so a free agent is signed instantly until the deadline and a player dropped in that run is locked until the next. 0 players to sign now; 1 claim for the next waiver run, Mon 28 Dec 20:00 SAST, where you claim between 3rd and 5th of 8 (the order is the table after GW17, bottom first, and GW17 is still to be played).",
+    claims: [
+    ],
+    next_run: {
+      gw: 18, waivers: "2026-12-28T18:00:00Z", place_min: 3, place_max: 5, order_after: 17, place_known: true, of: 8,
+      claims: [
+        { out: 248857, in: 215379, why: "Anderson for Madueke (MID), +0.2 Draft expected points in GW18, +1.1 from GW18 to GW20, locked until the next waiver run, Mon 28 Dec 20:00 SAST, so lodge it as a claim before then" }
+      ]
+    },
+    // The best eleven of the roster the sign-now lines leave (src/mc_engine.js bestXI for GW17): 5-4-1, Tzolakis, Silva, Branthwaite, Hill, Mukiele, Elvedi, Gomez, Anthony, Ahoka, Madueke, N.Jackson.
+    xi: {
+      formation: "5-4-1",
+      gk: 473284,
+      def: [483067, 480455, 463981, 200834, 173774],
+      mid: [514254, 444180, 696104, 248857],
+      fwd: [517052]
+    },
+    second_view: {"gw":17,"usable":true,"why":"","taken":[]},
     watchlist: []
   },
-  chips: { set1_expires_gw: 19, planned: [] },
-  tournament: { leader: "bps_rate", transitions: 2, promote_at_gw: 5 },
-  timing: { now_vs_later: { by_gw19: 21, by_gw38: 45, breakeven_double_gw17: 45 } }   // from the master prompt C4; recomputed by the engine when data allows
+
+  chips: {
+    set1_expires_gw: 19,
+    planned: [{set: 1, chip: "WC", gw: 19}],
+    rule: "No chip before GW13 (the manager's rule of 22 Oct 2026: chips are kept for his last-man-standing league too) and Wildcard 1 in GW19 (his choice of 20 Oct 2026).", chips_from_gw: 13, wc1_gw: 19,
+    note: "Chips from data/plan.json: WC GW19."
+  },
+
+  // tournament(live) on data/live.json: notes only; the engine recomputes them every render.
+  tournament: { leader: "player_xg", transitions: 15, promote_at_gw: 17 },
+
+  // wildcardTiming(ctx) — the app engine's note; `solved` is the optimiser's (data/plan.json timing).
+  timing: { now_vs_later: { by_gw19: 0, by_gw38: 0, breakeven_double_gw17: null, breakeven_later_value: 0 },
+    solved: { now: 190.02, later: 189.1, later_gw: 18, never: 184.22, latest: 188.92, latest_gw: 19 } }
 };
