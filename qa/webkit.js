@@ -116,6 +116,8 @@ T('webkit tech: no manifest or service worker on file:// (install layer is http-
   await require('./lift_set_recovery')(pg,(n,ok,d)=>T('webkit '+n,ok,d));await c.close();}
  {const c=await mkctx(MOCKS('2026-12-23')+RAWS({cb2_pure:'true'}));const pg=await open(c);
   await require('./track_recovery')(pg,(n,ok,d)=>T('webkit '+n,ok,d));await c.close();}
+ {const c=await mkctx(MOCKS('2026-12-12')+RAWS({cb2_pure:'true'}));const pg=await open(c);
+  await require('./guided_resume')(pg,(n,ok,d)=>T('webkit '+n,ok,d));await c.close();}
  // fonts and the policy
  {const c=await mkctx(MOCKS('2026-12-14')+CSPW,true);const pg=await open(c);let r=null;
   for(let i=0;i<50&&!(r&&r.mano&&r.media==='none');i++){await wait(150);r=await safe(pg,()=>{const L=[...document.fonts].filter(f=>f.status==='loaded').map(f=>f.family.replace(/['"]/g,''));const lk=document.querySelector('link[rel=stylesheet][href*="fonts.googleapis"]');return {mano:L.includes('Manrope'),media:lk?lk.media:'none',csp:window.__csp.length};});}

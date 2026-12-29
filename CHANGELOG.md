@@ -1,5 +1,9 @@
 # CHANGELOG.md — what has shipped (newest first)
 
+## Unreleased · Lift
+
+- When you return to a home session, Guide me opens at the first exercise without a logged set. Prev takes you back to review your earlier sets.
+
 ## Unreleased · Track
 
 - Saving tape measurements clears every field, including Neck. A measurement from the previous day can no longer slip into the next entry.
