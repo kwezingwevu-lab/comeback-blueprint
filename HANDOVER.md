@@ -201,6 +201,8 @@ As of 29 Dec 2026, about 12:40, in this order:
 
 ## 8. Needs
 
+- **Storage, measured 29 Dec 2026, 16:20 (Kwezi, 16:15, main chat, relayed with his words: "For all builds find a solution for storage so it's not a restriction on builds").** Not a restriction here. Page: 1.85 MB against a 16 MiB limit; the 3D clips are 124 separate files, 6.8 MB, loaded only when a figure is opened, and new clips and pictures stay separate files. Publishing takes 256 files and 64 MiB a call, more in later calls. Logs: kept in the browser and copied to the page's own database, which held 2,824 bytes of 100 MB; a heavy year of logging is estimated at 0.7 million characters. Machine: 29 MB of repository without its packages, 58 GB free. **The one gap:** progress photos live only on his phone (IMPROVEMENTS K105).
+
 - A real WebKit: GitHub's `QA` workflow. In this Claude Code environment the browser's download is refused by the network policy (its system libraries install).
 - Node 22 and the repository's own dev dependencies (`npm install`); Puppeteer's Chromium.
 - To publish: the artifact connector and the page's live version read first (`CLAUDE.md` §2b). No password, key or code is needed for any of this. The page is one file, `index.html`: the viewer's wrapper, then `dist/artifact.html` with a one-line search description after its title. Check it afterwards by the size and SHA-256 that the service lists against the file that was sent (heading 3).
