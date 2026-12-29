@@ -48,6 +48,11 @@ const d3on=await D3();let d3k=[];for(let i=0;i<50;i++){d3k=await keys3();if(d3k.
 T('pwa v20: opening the squat in 3D stores its clip, body, hand shape and bar under the clips\' version in their own cache, and files of an older version go',d3on.d3===true&&/^[0-9a-f]{10}$/.test(d3on.v)&&['core','rig-grip','clip-barbell-squat','eq-bar-heavy'].every(n=>d3k.includes(n+'.js?v='+d3on.v))&&!d3k.some(u=>/clip-old/.test(u)),JSON.stringify({d3on,d3k}));
 await p.evaluate(()=>new Promise(r=>{const s=document.createElement('script');s.src='demo3d/clip-barbell-bench-press.js';s.onload=s.onerror=r;document.head.appendChild(s);}));await wait(500);const d3p=await keys3();
 T('pwa v20: a clip asked for without the version (the second try) is not stored and costs no stored file',JSON.stringify(d3p)===JSON.stringify(d3k),JSON.stringify(d3p));
+// an address under demo3d/ typed or followed as a page is a page: the clips' cache does not answer it
+{const mark='FROM THE CLIP CACHE',u='demo3d/core.js?v=0000000001';await p.evaluate(async([u,t])=>{const c=await caches.open('comeback-clips');await c.put(new Request(u),new Response(t,{headers:{'Content-Type':'text/plain'}}));},[u,mark]);const q=await b.newPage();let t='';
+ try{await q.goto(base+u,{waitUntil:'load',timeout:15000});t=await q.evaluate(()=>document.body?document.body.innerText.slice(0,120):'');}catch(e){t='error '+e.message;}await q.close();
+ const there=await p.evaluate(async u=>{const c=await caches.open('comeback-clips'),r=await c.match(new Request(u)),t=r?await r.text():'';await c.delete(new Request(u));return t;},u).catch(e=>'error '+e.message);
+ T('pwa v20: a page opened at an address under demo3d/ comes from the site, not from the clips\' own cache',there===mark&&/3D movement data/.test(t),JSON.stringify({t,there}));}
 await new Promise(r=>{srv.close(r);for(const c of sockets)c.destroy();});
 await p.reload({waitUntil:'load'});await wait(900);
 const off=await p.evaluate(()=>({db:typeof DB==='object',len:((document.getElementById('view-home')||{}).innerText||'').length}));
