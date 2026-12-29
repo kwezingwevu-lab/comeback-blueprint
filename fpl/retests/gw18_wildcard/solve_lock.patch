@@ -1,0 +1,33 @@
+--- pipeline/solve.py
++++ solve_lock.py
+@@ -76,6 +76,8 @@
+     sys.exit("solver input not found at %s — run the export stage first (node pipeline/export.js) or pass --in <file>" % ARGS.inp)
+ IN = json.load(open(ARGS.inp))
+ P = {p["id"]: p for p in IN["players"]}
++LOCK = [int(x) for x in os.environ.get("S_LOCK","").split(",") if x]; BAN = [int(x) for x in os.environ.get("S_BAN","").split(",") if x]
++LOCKW = [tuple(int(y) for y in x.split(":")) for x in os.environ.get("S_LOCKW","").split(",") if x]
+ GWS = IN["gws"]
+ 
+ # ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+@@ -136,6 +138,12 @@
+             L[i, t] = m.var(integer=False, cost=d * e * (1 - bw)); CP[i, t] = m.var(integer=False, cost=d * e)
+             TC[i, t] = m.var(integer=False, cost=d * e); BB[i, t] = m.var(integer=False, cost=d * e * (1 - bw))
+     ftend = m.var(0, C["maxFt"], cost=ft_value * decay ** (TD - 1))
++    for i in LOCK:
++        for t in range(TD): m.add([(X[i, t], 1)], 1, 1)
++    for i in BAN:
++        for t in range(TD): m.add([(X[i, t], 1)], hi=0)
++    for (i, t0) in LOCKW:
++        m.add([(X[i, t0], 1)], 1, 1)
+     for t in range(T):
+         det = t < TD
+         for i in ids:
+@@ -164,6 +172,8 @@
+         m.add([(nxt, 1), (ft[t], -1), (used[t], 1), (wc[t], -5)], hi=1)                                        # bank one more, less what was used
+         m.add([(nxt, 1), (ft[t], -1), (wc[t], 5)], hi=5)                                                       # a wildcard week keeps the count as it was
+     for ch in (wc, bb, tc): m.add([(v, 1) for v in ch.values()], hi=1)
++    if os.environ.get("S_NOHIT"):
++        for t in range(TD): m.add([(pen[t], 1)], hi=0)   # no points hit in any week
+     if no_rebuy:   # no selling a player only to buy him back later in the window: prices move, and the plan should be one you would actually follow
+         for i in ids:
+             for t1 in range(TD):

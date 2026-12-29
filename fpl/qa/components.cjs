@@ -685,7 +685,10 @@ const MCP_CERT_LAND = withCert(MCP, CERT_FIX, CALIB_FIX);
 let MCP_SOLIO = null, SOLIO_FIX = null;
 try {
   const SOLm = require(path.join(ROOT, "pipeline", "solio.cjs"));
-  const MCs = MCP.MC, PLr = MCB.PLAN, STr = JSON.parse(fs.readFileSync(path.join(ROOT, "state", "kwezi.json"), "utf8"));
+  /* 29 Dec 2026 (E-286): a week the manager fixed is never tie-broken, so on a block whose first week is fixed (GW18) the fold had no
+     lineup to decide and SOL2, SOL3 and SOL11 nothing to read. The world is the same plan without the mark, as MCP_MOVES has always
+     been: a render fixture. What a fixed week does is asserted on the block itself, below (FX1). */
+  const MCs = MCP.MC, PLr = (function () { const c = JSON.parse(JSON.stringify(MCB.PLAN)); if (c && c.plan) { delete c.plan.fixedWeek; delete c.plan.managerChoice; } return c; })(), STr = JSON.parse(fs.readFileSync(path.join(ROOT, "state", "kwezi.json"), "utf8"));
   const ME = SOLm.freshME(MCs), g = MCs.gw.next, lus = SOLm.lineupsToDecide(MCs, PLr, STr, MCP.PRE.claims);
   const LPx = lus.filter(function (l) { return l.game === "classic" && l.source === "plan"; })[0], LFx = lus.filter(function (l) { return l.game === "draft" && l.source === "field"; })[0];
   const epx = function (id) { return Number(ME.ep(ME.P[id], g)) || 0; }, okx = function (id) { return ME.P[id] && ME.P[id].st === "a"; };
@@ -718,11 +721,26 @@ try {
     cutoff: 4.358, topN: 30, boundOk: true, unknownKeys: [], players: players, level: LVC, tol: 0.39, levelFrom: "test", levelDraft: LVD, minGap: 0.2, disagree: 1, firstGw: 15, tbFew: 8,
     tieBreaks: TB, record: real.record || { weeks: [], verdict: { scored: 0, countable: 0, leads: 0, winsBeforeHoldout: 0, holdout: 0, promotable: false, reasons: [] }, tbTotals: {} } };
   const PREs = Object.assign({}, MCP.PRE, { solio: S });
-  MCP_SOLIO = { MC: MCs, PLAN: F("solioPlanArmbands")(F("c1PlanArmbands")(MCB.PLAN, MCP.E), PREs), PRE: PREs, E: MCP.E };
+  MCP_SOLIO = { MC: MCs, PLAN: F("solioPlanArmbands")(F("c1PlanArmbands")(PLr, MCP.E), PREs), PRE: PREs, E: MCP.E };
   // a decision that is not level, for the copy check: the plan's lineup decided at a level of nothing
   const nlD = SOLm.decideLineup(ME, view, LPx, 0).decisions.filter(function (d) { return d.outcome === "not-level"; })[0] || null;
   SOLIO_FIX = { LVC: LVC, LVD: LVD, notLevel: nlD, TB: TB, S: S, LP: TB.classic.lineups.filter(function (x) { return x.source === "plan"; })[0], LF: TB.draft.lineups.filter(function (x) { return x.source === "field"; })[0], nm: function (id) { return ME.P[id] ? ME.P[id].n : "#" + id; } };
 } catch (e) { MCP_SOLIO = null; SOLIO_FIX = { err: String(e && e.stack || e) }; }
+/* 29 Dec 2026 (E-286): what a fixed week does, asserted on the block itself now that the worlds built for the second view, the Bench
+   Boost and the moves all drop its mark. A week the manager fixed keeps the eleven and the armband it was given: the house armband
+   rule and the second view's tie-breaks both pass it through, here with the armband put on a defender to give them something to
+   move. The mutation is the same plan without the mark, where the armband must leave the defender. */
+(function () {
+  const FXb = MCB.PLAN && MCB.PLAN.plan && MCB.PLAN.plan.fixedWeek;
+  if (!FXb || !isFinite(FXb.gw) || !MCP || !MCP_SOLIO) { console.log("SKIP FX1-a-fixed-week-keeps-the-eleven-and-armband-it-was-given — " + (!FXb || !isFinite(FXb.gw) ? "this block's plan has no fixed week" : "the worlds it needs were not built")); return; }
+  const Pm = JSON.parse(JSON.stringify(MCB.PLAN)), w = Pm.plan.weeks[0], def = (w.xi || []).filter(function (id) { return MCP.E.P[id] && MCP.E.P[id].p === 2; })[0];
+  if (def !== undefined) w.cap = def;
+  const o1 = F("c1PlanArmbands")(Pm, MCP.E), o2 = F("solioPlanArmbands")(o1, MCP_SOLIO.PRE), wf = o2 && o2.plan ? o2.plan.weeks[0] : null;
+  const kept = !!wf && wf.cap === w.cap && !wf.tb && !wf.c1 && JSON.stringify(wf.xi) === JSON.stringify(w.xi) && JSON.stringify(wf.bench) === JSON.stringify(w.bench);
+  const Pn = JSON.parse(JSON.stringify(Pm)); delete Pn.plan.fixedWeek; const o3 = F("c1PlanArmbands")(Pn, MCP.E), wn = o3 && o3.plan ? o3.plan.weeks[0] : null;
+  assert("FX1-a-fixed-week-keeps-the-eleven-and-armband-it-was-given-through-the-armband-rule-and-the-second-view-and-without-its-mark-the-armband-leaves-a-defender",
+    def !== undefined && kept && !!wn && wn.cap !== def && MCP.E.P[wn.cap] && MCP.E.P[wn.cap].p >= 3, "fixed GW" + FXb.gw + " · kept as written " + kept + " · without the mark the armband goes to " + (wn && MCP.E.P[wn.cap] ? MCP.E.P[wn.cap].n : "?"));
+})();
 /* The audit of 30 Nov: between the run's time and the next rebuild the build in the manager's hands is a pre-run one. MCP_PRERUN
    is that block (the shipped one when it is pre-run, else a flipped copy carrying the pre-run sheet); WV_PASSED is a minute after
    its run. */
@@ -787,7 +805,12 @@ const MCP_WC = (function () {
 const movesWeek = function (w) { return !!w && w.chip !== "wildcard" && w.chip !== "freehit" && Array.isArray(w.in) && w.in.length > 0; };
 const MCP_MOVES = (function () {
   if (!MCP || !MCP.PLAN || !MCP.PLAN.plan || !Array.isArray(MCP.PLAN.plan.weeks) || !MCP.PLAN.plan.weeks.length) return null;
-  if (movesWeek(MCP.PLAN.plan.weeks[0])) return null;
+  /* 29 Dec 2026 (E-286) restated: "already opens with moves" was enough while a moves week always drew the price watch. The GW18 plan
+     opens with two transfers and neither buy is under pressure to rise, so plan-price went unrendered. The shipped plan stands in
+     for this world only when its own first week draws the watch (the engine's own priceStress on its buys); otherwise the world
+     is constructed as below. */
+  const watchOn = (function () { try { const w0 = MCP.PLAN.plan.weeks[0], cl = MCP.MC.classic || {}; const st = MCP.E.priceStress(w0.squad, w0.in, w0.out, 0, Number(MCP.MC.gw.next), w0.gw, cl.sell || null); return !!st && st.risers.length > 0; } catch (e) { return false; } })();
+  if (movesWeek(MCP.PLAN.plan.weeks[0]) && watchOn) return null;
   const T = MCP.PLAN.timing && MCP.PLAN.timing.now;
   const P2 = JSON.parse(JSON.stringify(MCP.PLAN));
   if (T && T.ok && Array.isArray(T.weeks) && T.weeks.length && movesWeek(T.weeks[0])) { P2.plan = JSON.parse(JSON.stringify(T)); }
@@ -801,13 +824,17 @@ const MCP_MOVES = (function () {
       // the first swap that puts the price watch on screen (a planned buy under rise pressure, by the engine's own priceStress) is
       // preferred; where the day's market has none, the best like-for-like swap. A first week that is a chip week is drawn without its chip.
       const cl = MCP.MC.classic || {}, moved = function (o, n) { try { const st = E0.priceStress(sq.map(function (id) { return id === o ? n : id; }), [n], [o], 0, Number(MCP.MC.gw.next), w0.gw, cl.sell || null); return !!st && st.risers.length > 0; } catch (e) { return false; } };
-      const swaps = [].concat.apply([], (w0.bench || []).slice().reverse().map(function (o) { const po = E0.P[o]; if (!po) return [];
+      /* 29 Dec 2026 (E-286): the players who can be swapped out were the bench alone. On the GW18 data no fit player under rise pressure
+         costs as little as a bench player of his position, so no swap drew the watch. After the bench come the outfield starters
+         who wear no armband; the man bought takes the starter's place in the eleven. */
+      const outsFx = (w0.bench || []).slice().reverse().concat((w0.xi || []).filter(function (id) { return id !== w0.cap && id !== w0.vice && E0.P[id] && E0.P[id].p !== 1; }));
+      const swaps = [].concat.apply([], outsFx.map(function (o) { const po = E0.P[o]; if (!po) return [];
         return Object.keys(E0.P).map(function (x) { return E0.P[x]; }).filter(function (p) { return p && p.p === po.p && p.st === "a" && sq.indexOf(p.id) < 0 && p.pr <= po.pr && ((club[p.t] || 0) < 3 || p.t === po.t); })
           .sort(function (a, b) { return E0.ep(b, w0.gw) - E0.ep(a, w0.gw) || a.id - b.id; }).map(function (p) { return { out: o, inn: p }; }); }));
       const sw = swaps.filter(function (x) { return moved(x.out, x.inn.id); })[0] || swaps[0];
       if (!sw) return null;
       const out = sw.out, inn = sw.inn; w0.chip = null;
-      ["squad", "bench"].forEach(function (f) { w0[f] = w0[f].map(function (id) { return id === out ? inn.id : id; }); });
+      ["squad", "bench", "xi"].forEach(function (f) { if (Array.isArray(w0[f])) w0[f] = w0[f].map(function (id) { return id === out ? inn.id : id; }); });
       w0.in = [inn.id]; w0.out = [out]; w0.used = 1; P2.plan.constructed = true;
       delete P2.plan.fixedWeek; delete P2.plan.managerChoice;
       return { MC: MCP.MC, PLAN: P2, PRE: MCP.PRE, E: MCP.E };
@@ -857,10 +884,15 @@ const BBW = (function () {
   try {
     if (!MCP || !MCP.PLAN || !MCP.PLAN.plan || !MCP.PLAN.horizons || !CERT_FIX || !CALIB_FIX) return null;
     const SP0 = JSON.parse(JSON.stringify(MCP.PLAN)), pl = SP0.plan, H0 = SP0.horizons;
+    /* 29 Dec 2026 (E-286): the world carries no mark of a fixed week (a fixed week keeps the armband it was given, so BB5's defender
+       stayed captain on the GW18 block), and where no week after the first is free of a chip (GW18: one week, then the wildcard)
+       the last week takes the planted Bench Boost in its own chip's place. A plan of one week has nowhere to plant it. */
+    delete pl.fixedWeek; delete pl.managerChoice;
     if (!SP0.timing) SP0.timing = {};
     const real = { week: pl.weeks.some(function (w) { return w && w.chip === "bboost"; }), path: !!(SP0.timing.bbNow && SP0.timing.bbNow.ok === true),
       cand: (H0.candidates || []).some(function (c) { return c && c.key === "bbnow"; }) };
-    if (!real.week) { const free = pl.weeks.filter(function (w, i) { return i > 0 && w && !w.chip; }), t = free[free.length - 1]; if (t) { t.chip = "bboost"; t.planted = true; } }
+    if (!real.week) { const free = pl.weeks.filter(function (w, i) { return i > 0 && w && !w.chip; }), t = free[free.length - 1] || (pl.weeks.length > 1 ? pl.weeks[pl.weeks.length - 1] : null);
+      if (t) { if (t.chip) t.chipWas = t.chip; t.chip = "bboost"; t.planted = true; } }
     if (!real.path) {
       const ws = JSON.parse(JSON.stringify(pl.weeks)).map(function (w, i) { return Object.assign(w, { chip: i === 0 ? "bboost" : (w.chip === "bboost" ? null : w.chip) }); });
       ws[0].epNet += 9.3;
@@ -4678,7 +4710,7 @@ console.log("--- 4 Dec 2026 · Bench Boost now, viewer export, survivor in play,
       ldRule(hL, SP0, MS) && !ldRule(hLW, SP0, MS),
     "none «" + partOf(hLN, "ld-why-bbnow").slice(0, 90) + "» · swapped «" + partOf(hLW, "ld-why-bbnow").slice(0, 110) + "»");
   const weekLine = function (mc, gw) { const html = planR(mc, { "pl-week": true }); let k = -1, out = "";
-    while ((k = html.indexOf('data-testid="plan-week-xi"', k + 1)) >= 0) { const t = vt(html.slice(html.lastIndexOf("<", k), html.indexOf("</div>", k))); if (t.indexOf("GW" + gw + " eleven ") === 0) out = t; } return out; };
+    while ((k = html.indexOf('data-testid="plan-week-xi"', k + 1)) >= 0) { const t = vt(html.slice(html.lastIndexOf("<", k), html.indexOf("</div>", k))); if (t.indexOf("GW" + gw + " eleven ") === 0 || t.indexOf("GW" + gw + " (your own team, fixed by your rule) eleven ") === 0) out = t; } return out; };   // 29 Dec 2026 (E-286): a fixed week's line opens with its own words
   /* 11 Dec 2026 (E-238) restated for the state after the chip is played. The world's plan always holds a Bench Boost week now (the
      block's own, or one planted on the last chipless week), so the two rules below run every week. The state the GW15 block is
      in has its own rule: a plan with no Bench Boost week prints the chip's words on no week line, with or without a bbSubs
@@ -4752,7 +4784,8 @@ console.log("--- 4 Dec 2026 · Bench Boost now, viewer export, survivor in play,
         : "no bbSubs in data/pre.json, " + (dueBb ? "though the plan holds a Bench Boost week" : "and none is due: the plan and its paths play no Bench Boost") + "; a fresh recompute gives " + (fresh ? fresh.weeks.length + " week(s)" : "none")));
     // the planted Bench Boost plan, through the pipeline's own call: weeks that pass, the same twice
     const PJx = JSON.parse(JSON.stringify(PJ));
-    { const free = PJx.plan.weeks.filter(function (w, i) { return i > 0 && w && !w.chip; }), t = free[free.length - 1];
+    // 29 Dec 2026 (E-286): the plant follows the Bench Boost world's rule: the last week free of a chip, never the first, and the last week in its chip's place where none is free
+    { const free = PJx.plan.weeks.filter(function (w, i) { return i > 0 && w && !w.chip; }), t = free[free.length - 1] || (PJx.plan.weeks.length > 1 ? PJx.plan.weeks[PJx.plan.weeks.length - 1] : null);
       if (!PJx.plan.weeks.some(function (w) { return w && w.chip === "bboost"; }) && t) t.chip = "bboost";
       if (!(PJx.timing && PJx.timing.bbNow)) { PJx.timing = PJx.timing || {}; const ws = JSON.parse(JSON.stringify(PJ.plan.weeks)); if (ws[0].chip !== "freehit" && ws[0].chip !== "wildcard") { ws[0].chip = "bboost"; PJx.timing.bbNow = { ok: true, constructed: true, weeks: ws }; } } }
     let p1 = null, p2 = null, whyP = "";
@@ -5058,18 +5091,26 @@ console.log("--- 4D · the pitch view, the season runway and the certainty range
      every run: a week moved to 62.04 must read "62.0" on its bar, in the table, in the runway's text equivalent and from
      xpFig itself. The mutation is the old raw number. */
   {
-    const PW0 = copy(MCP.PLAN); PW0.plan.weeks[1].epNet = 62.04; PW0.plan.weeks[1].ep = 62.04;
+    /* 29 Dec 2026 (E-286): the week is the second where the plan has one and the only week where it has not. The GW18 plan is two
+       weeks long (GW18, then the wildcard in GW19) and the GW19 plan will be one. */
+    const wi0 = Math.min(1, MCP.PLAN.plan.weeks.length - 1);
+    const PW0 = copy(MCP.PLAN); PW0.plan.weeks[wi0].epNet = 62.04; PW0.plan.weeks[wi0].ep = 62.04;
     const rW0 = tryRender("TabPlan", tabProps("TabPlan", UI("plan", { "plan-solved": true }, { "pl-week": true }), { mc: Object.assign({}, MCP, { PLAN: PW0 }) }));
     const hW0 = rW0.ok ? rW0.html : "", a0 = hW0.indexOf('data-testid="plan-runway"'), t0 = hW0.indexOf('data-testid="plan-week-table"', a0);
-    const b0 = a0 < 0 ? [] : barsOf(hW0.slice(a0, t0 < 0 ? hW0.length : t0)), bar = b0.filter(function (b) { return b.gw === PW0.plan.weeks[1].gw; })[0];
+    const b0 = a0 < 0 ? [] : barsOf(hW0.slice(a0, t0 < 0 ? hW0.length : t0)), bar = b0.filter(function (b) { return b.gw === PW0.plan.weeks[wi0].gw; })[0];
     const tbl0 = t0 < 0 ? [] : (hW0.slice(t0, t0 + 40000).match(/<span class="rt">(-?[0-9.]+)<\/span>/g) || []).map(function (x) { return /([-0-9.]+)/.exec(x)[1]; });
     const lab0 = attr((/<svg class="rw-svg"[^>]*>/.exec(hW0) || [""])[0], "aria-label") || "";
-    const whole = function (fig) { return fig === "62.0" && tbl0[1] === fig && lab0.indexOf("GW" + PW0.plan.weeks[1].gw + " " + fig) >= 0; };
+    const whole = function (fig) { return fig === "62.0" && tbl0[wi0] === fig && lab0.indexOf("GW" + PW0.plan.weeks[wi0].gw + " " + fig) >= 0; };
     assert("RW1-a-week-whose-figure-is-a-whole-number-reads-the-same-on-its-bar-in-the-week-table-and-in-the-text-equivalent",
-      !!bar && whole(bar.ep) && F("xpFig")(62.04) === "62.0" && F("xpFig")(62) === "62.0" && F("xpFig")(NaN) === "—", (bar ? "bar «" + bar.ep + "»" : "no bar") + " · table «" + tbl0[1] + "»");
+      !!bar && whole(bar.ep) && F("xpFig")(62.04) === "62.0" && F("xpFig")(62) === "62.0" && F("xpFig")(NaN) === "—", (bar ? "bar «" + bar.ep + "»" : "no bar") + " · table «" + tbl0[wi0] + "»");
     assert("RW1-mutation-the-raw-number-on-the-bar-is-caught", !whole(String(Number((62.04).toFixed(1)))), "«" + String(Number((62.04).toFixed(1))) + "»");
   }
-  const hSwap = copy(bars); { const t = hSwap[0].rectH; hSwap[0].rectH = hSwap[2].rectH; hSwap[2].rectH = t; }
+  /* 29 Dec 2026 (E-286): the two bars swapped were the first and the third, and a two-week plan has no third: the suite stopped here
+     on the GW18 block. They are now the tallest and the shortest of the bars there are (so the swap always moves a height); a plan
+     of one week, or of weeks drawn to the same height, has its one height halved instead. */
+  const hSwap = copy(bars); { const by = hSwap.slice().sort(function (a, b) { return a.rectH - b.rectH; }), lo = by[0], hi = by[by.length - 1];
+    if (hSwap.length >= 2 && hi.rectH - lo.rectH > 2) { const t = lo.rectH; lo.rectH = hi.rectH; hi.rectH = t; lo.h = lo.rectH; hi.h = hi.rectH; }
+    else { hSwap[0].rectH = hSwap[0].rectH / 2; } }   // one bar (29 Dec 2026, E-291): the drawn height halved and data-h left as it was; moved with it, the rule had nothing to find
   const chipOff = copy(bars); chipOff.filter(function (b) { return b.chip; })[0].label = "";
   const chipOther = copy(bars); { const c = chipOther.filter(function (b) { return b.chip; })[0]; c.chip = c.chip === "BB" ? "FH" : "BB"; c.label = c.chip; }
   assert("RW1-mutation-two-weeks'-heights-swapped-a-missing-chip-label-and-a-chip-on-the-wrong-colour-are-each-caught",

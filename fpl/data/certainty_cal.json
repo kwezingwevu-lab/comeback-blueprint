@@ -1,58 +1,58 @@
 {
- "asOf": "2026-12-19",
- "window": "GW3–16",
+ "asOf": "2026-12-26",
+ "window": "GW3–17",
  "constants": {
-  "beta0": 0.796,
-  "betaSlope": -0.054,
-  "betaFloor": 0.47,
-  "seBeta0": 0.113,
-  "seBetaSlope": 0.008,
-  "TP": 0.227,
-  "TW": 0.441,
-  "PP": 0.984,
-  "W0": 1.162,
-  "W1": 1.305,
+  "beta0": 0.779,
+  "betaSlope": -0.049,
+  "betaFloor": 0.482,
+  "seBeta0": 0.107,
+  "seBetaSlope": 0.006,
+  "TP": 0.254,
+  "TW": 0.461,
+  "PP": 0.97,
+  "W0": 1.096,
+  "W1": 1.124,
   "poolMin": 2.5,
-  "restBeta": 0.47,
-  "restSeBeta": 0.162,
+  "restBeta": 0.482,
+  "restSeBeta": 0.144,
   "maxH": 6,
-  "k": 1.171,
-  "kSe": 0.0257,
-  "rmse": 3.227,
+  "k": 1.169,
+  "kSe": 0.0239,
+  "rmse": 3.224,
   "benchRmse": 3.05,
-  "calSd": 0.09,
+  "calSd": 0.087,
   "maxTested": 0.8,
   "shrink": {
    "searched": {
-    "beta0": 0.796,
-    "betaSlope": -0.054,
-    "betaFloor": 0.47,
-    "seBeta0": 0.113,
-    "seBetaSlope": 0.008,
+    "beta0": 0.779,
+    "betaSlope": -0.049,
+    "betaFloor": 0.482,
+    "seBeta0": 0.107,
+    "seBetaSlope": 0.006,
     "seLine": [
-     0.122,
-     0.12,
-     0.124,
-     0.131,
-     0.141,
-     0.154,
-     0.17
+     0.116,
+     0.113,
+     0.114,
+     0.119,
+     0.127,
+     0.138,
+     0.151
     ]
    },
    "given": {
-    "beta0": 0.839,
+    "beta0": 0.849,
     "betaSlope": -0.057,
-    "betaFloor": 0.5,
-    "seBeta0": 0.131,
-    "seBetaSlope": 0.004,
+    "betaFloor": 0.508,
+    "seBeta0": 0.123,
+    "seBetaSlope": 0.003,
     "seLine": [
-     0.147,
-     0.135,
-     0.13,
-     0.132,
-     0.14,
-     0.154,
-     0.172
+     0.137,
+     0.126,
+     0.119,
+     0.119,
+     0.125,
+     0.137,
+     0.152
     ]
    }
   }
@@ -61,9 +61,9 @@
   "searched": {
    "what": "one option chosen by a search or on expected points: a plan against holding, a transfer, a wildcard path, an armband, a claim",
    "fittedOn": "single players rated 2.5+ against each other within each origin and week (the fit of beta0 above)",
-   "beta0": 0.796,
-   "se": 0.1216,
-   "playerWeeks": 11218,
+   "beta0": 0.779,
+   "se": 0.1158,
+   "playerWeeks": 12231,
    "agrees": "calib_result5's swaps chosen as the best of 20 delivered 0.735 (0.39–1.06); calib_result6's EP-chosen options 0.866 (0.665–1.032)"
   },
   "given": {
@@ -76,70 +76,70 @@
     "4": 22
    },
    "poolWhy": "the pool the sides of a Draft head-to-head come from: eight rosters of fifteen hold about 120 players",
-   "fittedOn": "the within-position single-player slope of the actual on the rated points, summed over swaps: random legal elevens of the pool against the same eleven with one to five random like-for-like swaps (1500 pairs per origin and week, seed 20261203). A sum of like-for-like swaps has the single-player slope by construction, so the fit rests on 1736 player-weeks one week ahead, not on 115500 independent pairs; it is not a measurement on whole elevens.",
-   "beta0": 0.839,
-   "se": 0.1468,
+   "fittedOn": "the within-position single-player slope of the actual on the rated points, summed over swaps: random legal elevens of the pool against the same eleven with one to five random like-for-like swaps (1500 pairs per origin and week, seed 20261203). A sum of like-for-like swaps has the single-player slope by construction, so the fit rests on 1860 player-weeks one week ahead, not on 126000 independent pairs; it is not a measurement on whole elevens.",
+   "beta0": 0.849,
+   "se": 0.1375,
    "betaSlope": -0.057,
-   "seSlope": 0.0303,
-   "pairs": 115500,
-   "pairsH0": 21000,
-   "playerWeeksH0": 1736,
+   "seSlope": 0.0275,
+   "pairs": 126000,
+   "pairsH0": 22500,
+   "playerWeeksH0": 1860,
    "betaByH": [
-    0.852,
-    0.81,
-    0.608,
-    0.751,
-    0.648,
-    0.498,
-    0.521
+    0.846,
+    0.816,
+    0.623,
+    0.785,
+    0.675,
+    0.497,
+    0.5
    ],
    "seBetaLine": [
-    0.147,
-    0.135,
-    0.13,
-    0.132,
-    0.14,
-    0.154,
-    0.172
+    0.137,
+    0.126,
+    0.119,
+    0.119,
+    0.125,
+    0.137,
+    0.152
    ],
    "byPool": {
     "top": {
      "pool": "the top 14/44/44/22 by rating (keepers, defenders, midfielders, forwards) each week",
-     "beta0": 0.839,
-     "se": 0.1468,
+     "beta0": 0.849,
+     "se": 0.1375,
      "betaSlope": -0.057,
-     "seSlope": 0.0303,
-     "simScaleH0": 0.917,
-     "simScaleH0Se": 0.1375,
-     "playerWeeksH0": 1736
+     "seSlope": 0.0275,
+     "simScaleH0": 0.91,
+     "simScaleH0Se": 0.13,
+     "playerWeeksH0": 1860
     },
     "rated25": {
      "pool": "every player rated 2.5+",
-     "beta0": 0.855,
-     "se": 0.103,
-     "betaSlope": -0.06,
-     "seSlope": 0.0296,
-     "simScaleH0": 0.896,
-     "simScaleH0Se": 0.1063,
-     "playerWeeksH0": 1973
+     "beta0": 0.831,
+     "se": 0.1013,
+     "betaSlope": -0.05,
+     "seSlope": 0.0276,
+     "simScaleH0": 0.859,
+     "simScaleH0Se": 0.108,
+     "playerWeeksH0": 2119
     },
     "rated30": {
      "pool": "every player rated 3.0+",
      "beta0": 0.893,
-     "se": 0.1255,
-     "betaSlope": -0.077,
-     "seSlope": 0.0328,
-     "simScaleH0": 0.957,
-     "simScaleH0Se": 0.1458,
-     "playerWeeksH0": 1307
+     "se": 0.1188,
+     "betaSlope": -0.069,
+     "seSlope": 0.0312,
+     "simScaleH0": 0.935,
+     "simScaleH0Se": 0.1396,
+     "playerWeeksH0": 1404
     }
    },
    "byPoolNote": "the same fit on three pools, each with its week-jackknife SE: the slope rises with the pool's rating, so a side with players outside the pool used is credited on a slope fitted elsewhere",
    "scale": "the slope of the actual gap on the RATED gap (expected points), the units src/mc_certainty.js shifts the mean in, as the searched fit is",
-   "simScaleH0": 0.917,
-   "simScaleH0Se": 0.1375,
+   "simScaleH0": 0.91,
+   "simScaleH0Se": 0.13,
    "simScaleNote": "the same pairs one week ahead regressed on the SIMULATED gap instead, the scale the outside measurement used",
-   "searchedVsGiven": "the two classes differ by 0.043 at one week ahead against SEs of about 0.147: this record cannot tell them apart; they share most of their player-weeks, so the difference is the pool's, not a second measurement",
+   "searchedVsGiven": "the two classes differ by 0.069 at one week ahead against SEs of about 0.138: this record cannot tell them apart; they share most of their player-weeks, so the difference is the pool's, not a second measurement",
    "floor": "held at the searched fit's floor or above, whichever is higher, beyond the horizons measured",
    "outside": {
     "b": 0.89,
@@ -162,17 +162,17 @@
   }
  },
  "se": {
-  "beta0": 0.1216,
-  "betaSlope": 0.0229,
-  "TP": 0.1686,
-  "TW": 0.2051,
-  "PP": 0.2337,
-  "W0": 0.462,
-  "W1": 0.4951,
-  "k": 0.0257
+  "beta0": 0.1158,
+  "betaSlope": 0.0211,
+  "TP": 0.1535,
+  "TW": 0.1995,
+  "PP": 0.2207,
+  "W0": 0.4268,
+  "W1": 0.4742,
+  "k": 0.0239
  },
- "origins": 14,
- "originsIssued": 11,
+ "origins": 15,
+ "originsIssued": 12,
  "originsRebuilt": 3,
  "originList": [
   {
@@ -258,160 +258,166 @@
    "kind": "issued",
    "commit": "66203db",
    "asOf": "2026-12-18T12:08:05.469Z"
+  },
+  {
+   "gw": 17,
+   "kind": "issued",
+   "commit": "b1379a1",
+   "asOf": "2026-12-25T16:22:55.399Z"
   }
  ],
  "targetWeeks": {
   "from": 3,
-  "to": 16,
-  "n": 14
+  "to": 17,
+  "n": 15
  },
- "playerWeeks": 11218,
- "playerWeeksH0": 1973,
+ "playerWeeks": 12231,
+ "playerWeeksH0": 2119,
  "pairs": {
-  "samePlayerTwoWeeks": 26006,
-  "teamMatesTwoWeeks": 202693,
-  "teamMatesSameWeek": 6765,
-  "otherTeamsSameWeek": 131456
+  "samePlayerTwoWeeks": 28623,
+  "teamMatesTwoWeeks": 223512,
+  "teamMatesSameWeek": 7289,
+  "otherTeamsSameWeek": 141517
  },
  "measured": {
-  "tau2h0": 2.814,
-  "tau2h1": 2.958,
-  "covSamePlayer": 1.211,
-  "covTeamTwoWeeks": 0.227,
-  "covTeamSameWeek": 0.668,
-  "covOtherTeams": -0.112,
-  "sdSim": 2.755,
+  "tau2h0": 2.781,
+  "tau2h1": 2.809,
+  "covSamePlayer": 1.224,
+  "covTeamTwoWeeks": 0.254,
+  "covTeamSameWeek": 0.715,
+  "covOtherTeams": -0.115,
+  "sdSim": 2.758,
   "betaByH": [
-   0.799,
-   0.745,
-   0.68,
-   0.668,
-   0.54,
-   0.473,
-   0.53
+   0.784,
+   0.729,
+   0.672,
+   0.664,
+   0.552,
+   0.489,
+   0.529
   ],
   "seBetaByH": [
-   0.109,
-   0.133,
-   0.14,
-   0.138,
-   0.157,
-   0.167,
-   0.152
+   0.103,
+   0.125,
+   0.13,
+   0.127,
+   0.143,
+   0.15,
+   0.134
   ],
   "seBetaLine": [
-   0.122,
-   0.12,
-   0.124,
-   0.131,
-   0.141,
-   0.154,
-   0.17
+   0.116,
+   0.113,
+   0.114,
+   0.119,
+   0.127,
+   0.138,
+   0.151
   ]
  },
  "reliability": [
   {
    "lo": 0.5,
    "hi": 0.55,
-   "n": 76203,
-   "predicted": 0.5235,
-   "observed": 0.5274,
+   "n": 83645,
+   "predicted": 0.5234,
+   "observed": 0.5268,
    "horizon": 1
   },
   {
    "lo": 0.55,
    "hi": 0.6,
-   "n": 43366,
-   "predicted": 0.5718,
-   "observed": 0.5769,
+   "n": 46453,
+   "predicted": 0.5716,
+   "observed": 0.5775,
    "horizon": 1
   },
   {
    "lo": 0.6,
    "hi": 0.65,
-   "n": 15078,
-   "predicted": 0.6191,
-   "observed": 0.6249,
+   "n": 15508,
+   "predicted": 0.6186,
+   "observed": 0.6247,
    "horizon": 1
   },
   {
    "lo": 0.65,
    "hi": 0.7,
-   "n": 3106,
-   "predicted": 0.6682,
-   "observed": 0.6848,
+   "n": 2829,
+   "predicted": 0.6678,
+   "observed": 0.682,
    "horizon": 1
   },
   {
    "lo": 0.7,
    "hi": 0.75,
-   "n": 454,
-   "predicted": 0.7163,
-   "observed": 0.75,
+   "n": 366,
+   "predicted": 0.7152,
+   "observed": 0.7705,
    "horizon": 1
   },
   {
    "lo": 0.75,
    "hi": 0.8,
-   "n": 14,
-   "predicted": 0.7552,
+   "n": 5,
+   "predicted": 0.7533,
    "observed": 1,
    "horizon": 1
   },
   {
    "lo": 0.5,
    "hi": 0.55,
-   "n": 36283,
+   "n": 39130,
    "predicted": 0.5238,
-   "observed": 0.5189,
+   "observed": 0.5203,
    "horizon": 3
   },
   {
    "lo": 0.55,
    "hi": 0.6,
-   "n": 23851,
+   "n": 25588,
    "predicted": 0.5725,
-   "observed": 0.556,
+   "observed": 0.56,
    "horizon": 3
   },
   {
    "lo": 0.6,
    "hi": 0.65,
-   "n": 11723,
-   "predicted": 0.6214,
-   "observed": 0.5962,
+   "n": 12512,
+   "predicted": 0.6215,
+   "observed": 0.6019,
    "horizon": 3
   },
   {
    "lo": 0.65,
    "hi": 0.7,
-   "n": 4118,
+   "n": 4202,
    "predicted": 0.6696,
-   "observed": 0.6547,
+   "observed": 0.6623,
    "horizon": 3
   },
   {
    "lo": 0.7,
    "hi": 0.75,
-   "n": 1282,
-   "predicted": 0.7213,
-   "observed": 0.6825,
+   "n": 1287,
+   "predicted": 0.7212,
+   "observed": 0.6904,
    "horizon": 3
   },
   {
    "lo": 0.75,
    "hi": 0.8,
-   "n": 408,
-   "predicted": 0.7689,
-   "observed": 0.8199,
+   "n": 415,
+   "predicted": 0.7686,
+   "observed": 0.8482,
    "horizon": 3
   },
   {
    "lo": 0.8,
    "hi": 1,
-   "n": 48,
-   "predicted": 0.8101,
-   "observed": 0.9792,
+   "n": 39,
+   "predicted": 0.8084,
+   "observed": 1,
    "horizon": 3
   }
  ],
@@ -419,208 +425,214 @@
   {
    "lo": 0.5,
    "hi": 0.55,
-   "n": 46559,
-   "predicted": 0.5247,
-   "observed": 0.516,
+   "n": 50326,
+   "predicted": 0.5246,
+   "observed": 0.5151,
    "horizon": 1
   },
   {
    "lo": 0.55,
    "hi": 0.6,
-   "n": 39855,
+   "n": 43051,
    "predicted": 0.5738,
-   "observed": 0.5525,
+   "observed": 0.5506,
    "horizon": 1
   },
   {
    "lo": 0.6,
    "hi": 0.65,
-   "n": 28549,
+   "n": 30524,
    "predicted": 0.6232,
-   "observed": 0.5824,
+   "observed": 0.5803,
    "horizon": 1
   },
   {
    "lo": 0.65,
    "hi": 0.7,
-   "n": 15626,
+   "n": 16908,
    "predicted": 0.6717,
-   "observed": 0.6133,
+   "observed": 0.611,
    "horizon": 1
   },
   {
    "lo": 0.7,
    "hi": 0.75,
-   "n": 5695,
-   "predicted": 0.7199,
-   "observed": 0.6552,
+   "n": 6050,
+   "predicted": 0.7196,
+   "observed": 0.6484,
    "horizon": 1
   },
   {
    "lo": 0.75,
    "hi": 0.8,
-   "n": 1586,
+   "n": 1593,
    "predicted": 0.7701,
-   "observed": 0.7317,
+   "observed": 0.7307,
    "horizon": 1
   },
   {
    "lo": 0.8,
    "hi": 1,
-   "n": 351,
-   "predicted": 0.8175,
-   "observed": 0.8077,
+   "n": 354,
+   "predicted": 0.8176,
+   "observed": 0.8051,
    "horizon": 1
   },
   {
    "lo": 0.5,
    "hi": 0.55,
-   "n": 21040,
+   "n": 22424,
    "predicted": 0.5246,
-   "observed": 0.5107,
+   "observed": 0.5114,
    "horizon": 3
   },
   {
    "lo": 0.55,
    "hi": 0.6,
-   "n": 18129,
+   "n": 19375,
    "predicted": 0.5743,
-   "observed": 0.535,
+   "observed": 0.5362,
    "horizon": 3
   },
   {
    "lo": 0.6,
    "hi": 0.65,
-   "n": 14593,
+   "n": 15600,
    "predicted": 0.6237,
-   "observed": 0.5516,
+   "observed": 0.5554,
    "horizon": 3
   },
   {
    "lo": 0.65,
    "hi": 0.7,
-   "n": 10594,
+   "n": 11361,
    "predicted": 0.6733,
-   "observed": 0.5732,
+   "observed": 0.5771,
    "horizon": 3
   },
   {
    "lo": 0.7,
    "hi": 0.75,
-   "n": 7005,
-   "predicted": 0.7224,
-   "observed": 0.5974,
+   "n": 7609,
+   "predicted": 0.7225,
+   "observed": 0.6034,
    "horizon": 3
   },
   {
    "lo": 0.75,
    "hi": 0.8,
-   "n": 3712,
-   "predicted": 0.7718,
-   "observed": 0.6408,
+   "n": 3978,
+   "predicted": 0.7716,
+   "observed": 0.6471,
    "horizon": 3
   },
   {
    "lo": 0.8,
    "hi": 1,
-   "n": 2640,
-   "predicted": 0.8466,
-   "observed": 0.7085,
+   "n": 2826,
+   "predicted": 0.8469,
+   "observed": 0.7121,
    "horizon": 3
   }
  ],
  "coverage80": {
-  "w1": 0.7938,
-  "w3": 0.8086,
-  "raw1": 0.7693,
-  "raw3": 0.6994
+  "w1": 0.7945,
+  "w3": 0.8062,
+  "raw1": 0.7708,
+  "raw3": 0.6997
  },
  "brier": {
-  "w1": 0.2117,
-  "w1Raw": 0.2123,
-  "w1Coin": 0.2169,
-  "w3": 0.233,
-  "w3Raw": 0.2387,
-  "w3Coin": 0.2379
+  "w1": 0.2119,
+  "w1Raw": 0.2127,
+  "w1Coin": 0.2168,
+  "w3": 0.2326,
+  "w3Raw": 0.2379,
+  "w3Coin": 0.238
  },
  "pseudoDecisions": {
-  "w1": 138221,
-  "w3": 77713,
+  "w1": 148806,
+  "w3": 83173,
   "w1OutOfSample": true,
   "w3OutOfSample": false
  },
  "byOrigin60": [
   {
    "origin": 3,
-   "n": 1451,
-   "predicted": 0.6492,
-   "observed": 0.6551
+   "n": 1412,
+   "predicted": 0.6485,
+   "observed": 0.6579
   },
   {
    "origin": 4,
-   "n": 1719,
-   "predicted": 0.6486,
-   "observed": 0.5782
+   "n": 1685,
+   "predicted": 0.6475,
+   "observed": 0.5819
   },
   {
    "origin": 5,
-   "n": 1620,
-   "predicted": 0.6472,
-   "observed": 0.5352
+   "n": 1575,
+   "predicted": 0.6464,
+   "observed": 0.5359
   },
   {
    "origin": 6,
-   "n": 1436,
-   "predicted": 0.6466,
-   "observed": 0.4721
+   "n": 1392,
+   "predicted": 0.646,
+   "observed": 0.4727
   },
   {
    "origin": 7,
-   "n": 1379,
-   "predicted": 0.6402,
-   "observed": 0.5801
+   "n": 1334,
+   "predicted": 0.6396,
+   "observed": 0.5836
   },
   {
    "origin": 8,
-   "n": 1238,
-   "predicted": 0.6405,
-   "observed": 0.6826
+   "n": 1210,
+   "predicted": 0.6397,
+   "observed": 0.6864
   },
   {
    "origin": 9,
-   "n": 1183,
-   "predicted": 0.6492,
-   "observed": 0.6881
+   "n": 1153,
+   "predicted": 0.6484,
+   "observed": 0.6886
   },
   {
    "origin": 10,
-   "n": 1707,
-   "predicted": 0.6414,
-   "observed": 0.6813
+   "n": 1653,
+   "predicted": 0.6407,
+   "observed": 0.6851
   },
   {
    "origin": 11,
-   "n": 1557,
-   "predicted": 0.6392,
-   "observed": 0.4997
+   "n": 1523,
+   "predicted": 0.6381,
+   "observed": 0.5007
   },
   {
    "origin": 12,
-   "n": 1520,
-   "predicted": 0.6404,
-   "observed": 0.6809
+   "n": 1489,
+   "predicted": 0.6393,
+   "observed": 0.679
   },
   {
    "origin": 13,
-   "n": 1294,
-   "predicted": 0.6403,
-   "observed": 0.6947
+   "n": 1263,
+   "predicted": 0.6394,
+   "observed": 0.6956
   },
   {
    "origin": 14,
-   "n": 1475,
-   "predicted": 0.6442,
-   "observed": 0.7583
+   "n": 1435,
+   "predicted": 0.6435,
+   "observed": 0.7589
+  },
+  {
+   "origin": 15,
+   "n": 1331,
+   "predicted": 0.6426,
+   "observed": 0.6803
   }
  ],
  "firstFit": {
@@ -751,7 +763,8 @@
   "13": "d73d131",
   "14": "5bf4419",
   "15": "70cec9b",
-  "16": "66203db"
+  "16": "66203db",
+  "17": "b1379a1"
  },
  "rebuilt": {
   "from": "61bc0fd",
@@ -775,7 +788,8 @@
   "13": "2026-12-01T15:01:49.464Z",
   "14": "2026-12-05T00:13:16.528Z",
   "15": "2026-12-11T16:12:29.101Z",
-  "16": "2026-12-18T12:08:05.469Z"
+  "16": "2026-12-18T12:08:05.469Z",
+  "17": "2026-12-25T16:22:55.399Z"
  },
  "provenance": {
   "method": "For each issued origin the engine (src/mc_engine.js) and data/mc_data.json were read from the commit listed (git show), every player rated at least 2.5 expected points simulated as a one-man side, one E.simulate call per target week up to 6 weeks on (4000 draws, seed 20261130 + 100 origin + week); actual points from data/live.json.",
@@ -788,89 +802,89 @@
   "games": "Fitted on Classic player points; Draft scoring is the same apart from a goalkeeper goal. Classic and Draft decisions are never added or compared."
  },
  "limits": [
-  "One season so far: 14 origins (11 issued, 3 rebuilt), target weeks GW3 to GW16. The same players recur, so player-weeks are not independent, and a target week is forecast from several origins.",
-  "Horizons of four to six weeks rest on 10, 9 and 8 origins.",
+  "One season so far: 15 origins (12 issued, 3 rebuilt), target weeks GW3 to GW17. The same players recur, so player-weeks are not independent, and a target week is forecast from several origins.",
+  "Horizons of four to six weeks rest on 11, 10 and 9 origins.",
   "The rebuilt origins are the first issued block cut back, not blocks the app published: no flags and no odds, so they test the ratings rather than the plan as published.",
   "The variance components were fitted on the weeks they were tested on; only the one-week check is out of sample.",
   "The pseudo-decisions are single-player swaps, not whole elevens with an armband.",
-  "The edge shrink comes in two classes: searched (single players rated 2.5+, 0.796) and given (the same within-position slope on the top 14/44/44/22 by rating, 0.839; 0.855 on every player rated 2.5+, 0.893 on 3.0+). Both are single-player slopes; neither is measured on whole elevens. An outside walk-forward on whole elevens measured 0.89 (0.58–1.18) on the simulated gap's scale, where this record's given pool gives 0.917.",
+  "The edge shrink comes in two classes: searched (single players rated 2.5+, 0.779) and given (the same within-position slope on the top 14/44/44/22 by rating, 0.849; 0.831 on every player rated 2.5+, 0.893 on 3.0+). Both are single-player slopes; neither is measured on whole elevens. An outside walk-forward on whole elevens measured 0.89 (0.58–1.18) on the simulated gap's scale, where this record's given pool gives 0.91.",
   "No double or blank gameweek is in the sample."
  ],
  "fits": {
   "issued": {
-   "window": "GW6–16",
-   "origins": 11,
-   "originsIssued": 11,
+   "window": "GW6–17",
+   "origins": 12,
+   "originsIssued": 12,
    "originsRebuilt": 0,
-   "playerWeeks": 8187,
-   "playerWeeksH0": 1541,
+   "playerWeeks": 9200,
+   "playerWeeksH0": 1687,
    "constants": {
-    "beta0": 0.825,
-    "betaSlope": -0.043,
-    "betaFloor": 0.569,
-    "seBeta0": 0.142,
-    "seBetaSlope": 0.008,
-    "TP": 0.153,
-    "TW": 0.657,
-    "PP": 1.009,
-    "W0": 0.761,
-    "W1": 1.2,
-    "k": 1.159,
-    "rmse": 3.18
+    "beta0": 0.801,
+    "betaSlope": -0.038,
+    "betaFloor": 0.573,
+    "seBeta0": 0.134,
+    "seBetaSlope": 0.004,
+    "TP": 0.201,
+    "TW": 0.655,
+    "PP": 0.984,
+    "W0": 0.719,
+    "W1": 0.971,
+    "k": 1.157,
+    "rmse": 3.181
    },
    "se": {
-    "beta0": 0.1555,
-    "betaSlope": 0.0305,
-    "TP": 0.17,
-    "TW": 0.1771,
-    "PP": 0.3146,
-    "W0": 0.4694,
-    "W1": 0.5805,
-    "k": 0.0266
+    "beta0": 0.146,
+    "betaSlope": 0.0263,
+    "TP": 0.1584,
+    "TW": 0.1783,
+    "PP": 0.2869,
+    "W0": 0.415,
+    "W1": 0.5524,
+    "k": 0.0242
    }
   },
   "all": {
-   "window": "GW3–16",
-   "origins": 14,
-   "originsIssued": 11,
+   "window": "GW3–17",
+   "origins": 15,
+   "originsIssued": 12,
    "originsRebuilt": 3,
-   "playerWeeks": 11218,
-   "playerWeeksH0": 1973,
+   "playerWeeks": 12231,
+   "playerWeeksH0": 2119,
    "constants": {
-    "beta0": 0.796,
-    "betaSlope": -0.054,
-    "betaFloor": 0.47,
-    "seBeta0": 0.113,
-    "seBetaSlope": 0.008,
-    "TP": 0.227,
-    "TW": 0.441,
-    "PP": 0.984,
-    "W0": 1.162,
-    "W1": 1.305,
-    "k": 1.171,
-    "rmse": 3.227
+    "beta0": 0.779,
+    "betaSlope": -0.049,
+    "betaFloor": 0.482,
+    "seBeta0": 0.107,
+    "seBetaSlope": 0.006,
+    "TP": 0.254,
+    "TW": 0.461,
+    "PP": 0.97,
+    "W0": 1.096,
+    "W1": 1.124,
+    "k": 1.169,
+    "rmse": 3.224
    },
    "se": {
-    "beta0": 0.1216,
-    "betaSlope": 0.0229,
-    "TP": 0.1686,
-    "TW": 0.2051,
-    "PP": 0.2337,
-    "W0": 0.462,
-    "W1": 0.4951,
-    "k": 0.0257
+    "beta0": 0.1158,
+    "betaSlope": 0.0211,
+    "TP": 0.1535,
+    "TW": 0.1995,
+    "PP": 0.2207,
+    "W0": 0.4268,
+    "W1": 0.4742,
+    "k": 0.0239
    }
   }
  },
  "adoption": {
   "adopted": "all",
   "rule": "The all-deadline fit is adopted when its beta0 lies within 2 standard errors (the issued-only fit's seBeta0) of the issued-only fit's beta0; otherwise the issued-only fit is adopted and the all-deadline fit is kept beside it.",
-  "beta0Issued": 0.825,
-  "beta0All": 0.796,
-  "seBeta0Issued": 0.142,
-  "difference": 0.029,
-  "limit": 0.284,
+  "beta0Issued": 0.801,
+  "beta0All": 0.779,
+  "seBeta0Issued": 0.134,
+  "difference": 0.022,
+  "limit": 0.268,
   "within": true,
-  "why": "beta0 is 0.796 on all 14 origins (GW3–16) and 0.825 on the 11 issued ones (GW6–16): they differ by 0.029, inside 0.284 (2 standard errors of 0.142), so the record cannot tell them apart and the longer record is used (a weak test: beta0 alone, against the standard error of 11 issued origins; the slope and the variance components are not compared)."
+  "why": "beta0 is 0.779 on all 15 origins (GW3–17) and 0.801 on the 12 issued ones (GW6–17): they differ by 0.022, inside 0.268 (2 standard errors of 0.134), so the record cannot tell them apart and the longer record is used (a weak test: beta0 alone, against the standard error of 12 issued origins; the slope and the variance components are not compared)."
  }
 }
