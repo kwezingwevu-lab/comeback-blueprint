@@ -112,6 +112,8 @@ T('webkit tech: no manifest or service worker on file:// (install layer is http-
    await c.route(u=>!(u.protocol==='file:'||u.protocol==='data:'||u.protocol==='blob:'),r=>{const f=fonts?fontReply(r.request().url()):null;if(f)r.fulfill({status:f.status,contentType:f.contentType,headers:f.headers,body:f.body});else r.fulfill({status:200,contentType:'text/css',body:''});});
    await c.addInitScript(init);return c;};
  const open=async(c)=>{const pg=await c.newPage();pg.__errs=[];pg.on('pageerror',e=>pg.__errs.push(e.message));pg.on('console',m=>{if(m.type()==='error')pg.__errs.push(m.text());});await pg.goto('file://'+file,{waitUntil:'load'});await wait(1200);return pg;};
+ {const c=await mkctx(MOCKS('2026-12-12')+RAWS({cb2_pure:'true'}));const pg=await open(c);
+  await require('./lift_set_recovery')(pg,(n,ok,d)=>T('webkit '+n,ok,d));await c.close();}
  // fonts and the policy
  {const c=await mkctx(MOCKS('2026-12-14')+CSPW,true);const pg=await open(c);let r=null;
   for(let i=0;i<50&&!(r&&r.mano&&r.media==='none');i++){await wait(150);r=await safe(pg,()=>{const L=[...document.fonts].filter(f=>f.status==='loaded').map(f=>f.family.replace(/['"]/g,''));const lk=document.querySelector('link[rel=stylesheet][href*="fonts.googleapis"]');return {mano:L.includes('Manrope'),media:lk?lk.media:'none',csp:window.__csp.length};});}

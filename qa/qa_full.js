@@ -4657,6 +4657,7 @@ const FXRO="window.addEventListener('error',function(e){if(/ResizeObserver loop/
  const liftQ=async(iso,seed,more,rm)=>{const q=await ctxPage(iso,seed||{},FXH+(more||''));if(rm){await q.emulateMediaFeatures([{name:'prefers-reduced-motion',value:'reduce'}]);await q.reload({waitUntil:'networkidle0'});await wait(900);}await q.evaluate(()=>switchView('lift'));await wait(400);return q;};
  const typeRow=async(q,ex,i,vals,tick)=>q.evaluate(async(ex,i,vals,tick)=>{const W=ms=>new Promise(r=>setTimeout(r,ms));let last=null;for(const [f,v] of vals){const el=document.querySelector('input[data-ex="'+ex+'"][data-i="'+i+'"][data-f="'+f+'"]');if(!el)return {err:'no cell '+ex+' '+i+' '+f};el.focus();el.value=v;el.dispatchEvent(new Event('input',{bubbles:true}));last=el;}
    if(last)last.dispatchEvent(new Event('change',{bubbles:true}));if(tick){const c=document.querySelector('.chk[data-chk="'+ex+'"][data-i="'+i+'"]');if(!c)return {err:'no tick'};c.click();}await W(120);return {t:document.getElementById('toast').innerText};},ex,i,vals,tick);
+ {const q=await ctxPage('2026-12-12',{});await require('./lift_set_recovery')(q,T);await done(q);}
  // The calendar shows the current day. Set marks count actual logged rows, not the calendar or suggestions.
  {const q=await ctxPage('2026-12-12',{});const r=await q.evaluate(()=>{
    const days=[...document.querySelectorAll('#p22Chip .block-days i')];

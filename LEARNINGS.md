@@ -1,6 +1,7 @@
 # LEARNINGS.md — gotchas that must never recur (add the day they happen)
 
 See CLAUDE.md §6 for the numbered list. Additions:
+- 2026-12-29 — An exercise snapshot in Undo can silently roll back another set edited while the toast is up. Restore one row in its original session, checking for a replacement first. Use empty objects for skipped rows so JSON round trips preserve the indices. Read the number of visible rows before adding another because the counter for extra blank rows is lost on reload.
 - 2026-12-25 — WebKit can widen the Runs pane to tablet size while its charts still show the previous phone widths. Wait for each SVG to match its new drawing width before measuring the labels. A fixed 600 ms wait read 321 px instead of 560 px on a busy machine.
 - 2026-12-24 — The photo list finishes reading IndexedDB after Track restores focus. Check focus again immediately before replacing the list, identify a photo by its date and pose, and ignore a read that a newer one has overtaken. Browser checks must wait for the original button to leave the page.
 - 2026-12-23 — When keeping a Rewards input mounted during sync, refresh the week heading, badge and replay range along with the bars. Test both the first set and a week change, including the week when the replay slider first appears.

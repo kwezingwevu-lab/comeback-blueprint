@@ -15,6 +15,8 @@ The format is the one Kwezi adopted on 21 Dec 2026 ("Adopt it", LEDGER 45): nine
 
 ## 2. Where the work is
 
+- 29 Dec, Codex review branch only. The Lift grid now identifies its removal target and protects later edits during Undo. The shared checks in `qa/lift_set_recovery.js` run in both browser suites. The exercise library, training plan and stored keys are unchanged. Full hosted QA and physical device checks are separate from these focused local checks.
+
 - Repository `kwezingwevu-lab/comeback-blueprint` (public). `main` holds v19.3 since Tue 22 Dec 2026, 11:16 (`6e3c17e`), and passed every step on GitHub there. This session's branch is `claude/ecstatic-franklin-detuxa`; since the merge it holds records only on top of `main`.
 - Head: the commit that last changed this file (records only: the update of the app's page to v19.3). Under it: `358c0c7` (the tested commit; one older check brought up to date), `41f2dfb` (v19.3 as built: the review's fixes and the records), `65286e6` (this session named here) and `769a4d9` (the first build of v19.3). v19.2 is `29cd01a`, v19.1 `210ca79`, v19 `5cbd80b`.
 - Pull requests 11 and 3: merged on 22 Dec 2026 on his "Merge both pull requests" (LEDGER 49): 11 into the Duet branch (`e49436c`), then 3 into `main` (`6e3c17e`). `main` was compared with the tested branch afterwards: no file differs.

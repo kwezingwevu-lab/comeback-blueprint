@@ -379,6 +379,9 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
 .chk.on svg path{stroke-dashoffset:0}
 .chk.on{background:linear-gradient(145deg,var(--go),#1fa85f);border-color:transparent;color:#06231a}
 .set-act{display:flex;gap:8px;padding:8px 4px 0}
+.set-act .mini{min-height:44px;font-variant-numeric:tabular-nums}
+.set-act [data-add]{background:#ffc53d0c;border-color:#ffc53d45;color:var(--gold-2)}
+.set-act [data-clear="set"]{background:#ff7a880c;border-color:#ff7a8845;color:var(--bad-2)}
 .mini{flex:1;background:var(--panel-3);border:var(--hair) solid var(--line);color:var(--text-2);border-radius:8px;padding:8px;font-size:12px;font-weight:600;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:5px;font-family:var(--f-body);min-height:38px}
 .mini svg{width:14px;height:14px}
 @media(hover:hover){.mini:hover{border-color:var(--line-2);color:var(--text)}}
@@ -3432,7 +3435,7 @@ function fastTrackHTML(){const f=fastTrackModel();{const _e=fastTrackEarly(f);if
   ${chartHost("ft",_ftDraw)}
   <div class="calc-note" style="margin-top:8px"><b>Green = fast track, grey = contractile tissue only.</b> Three stacked layers, all natural: <b>creatine loading</b> (20 g/day for 5\u20137 days) puts ~1.5 kg of water <i>inside</i> the muscle in a week; <b>full glycogen</b> (carbs 5+ g/kg, never depleted) adds ~0.7 kg over two weeks; <b>contractile tissue</b> arrives at ~0.6 kg/month through the memory window. Counted from Day 1, the 3.3 kg is on the scale <b>${cw}</b>${f.crossWeek!=null?" (week "+f.crossWeek+")":""}; contractile-only, it lands around week ${f.contractileWeek||"24+"}.</div>
   <div class="calc-note" style="margin-top:8px"><b>Then a cut can come sooner, if you choose it.</b> The Weekly Review watches for the sign: when weight-minus-waist says \u2265 3.3 kg of lean is banked <i>and</i> the waist has moved +4 cm, it will suggest a cut. Switch Numbers to <b>Cut</b> for 4\u20136 weeks when you choose${bulkMode==="aggr"&&aggrLive()?", or hold Aggressive to "+dSY(aggrEndISO())+", then Maximum at about 0.31 kg/week":""}. The app never starts a cut by itself. Before week 12 it will not \u2014 the memory window is the fastest muscle of the whole arc, and cutting inside it throws that away. Fastest overall: bank the water-lean now, keep building through the window, cut when the waist says so, resume.</div></div></div>`;}
-function fillFromLast(exId){if(liftStale())return;const e=(GYM[curDay]&&GYM[curDay].ex.find(x=>x.id===exId))||{id:exId},fp=fillPlan(e);if(!fp){toast("No previous session for this exercise");return;}let n=0;fp.sets.forEach((st,i)=>{const r=document.querySelector(`input[data-ex="${exId}"][data-i="${i}"][data-f="r"]`),w=document.querySelector(`input[data-ex="${exId}"][data-i="${i}"][data-f="w"]`);if(r&&w&&!r.value&&!w.value){r.value=st.r;w.value=st.w;[r,w].forEach(c=>c.classList.add("pending"));const _tr=r.closest("tr");if(_tr)_tr.classList.add("pending");_prefill[pfKey(exId,i)]={r:String(st.r),w:String(st.w)};n++;}});if(fp.top)boSync(exId);toast(n?(fp.top?"Filled "+n+" set"+(n===1?"":"s")+" from your next target: a top set, then back-offs. Tick each one as you do it":fp.deload?"Filled "+n+" deload set"+(n===1?"":"s")+" — lighter than your last full week, 3+ reps in reserve. Tick each one as you do it":"Filled "+n+" set"+(n===1?"":"s")+" from last time — tick each one as you do it, and beat at least one of them"):"Rows already filled",!!n);}
+function fillFromLast(exId){if(liftStale())return;const e=(GYM[curDay]&&GYM[curDay].ex.find(x=>x.id===exId))||{id:exId},fp=fillPlan(e);if(!fp){toast("No previous session for this exercise");return;}let n=0;fp.sets.forEach((st,i)=>{const r=document.querySelector(`input[data-ex="${exId}"][data-i="${i}"][data-f="r"]`),w=document.querySelector(`input[data-ex="${exId}"][data-i="${i}"][data-f="w"]`);if(r&&w&&!r.value&&!w.value){r.value=st.r;w.value=st.w;[r,w].forEach(c=>c.classList.add("pending"));const _tr=r.closest("tr");if(_tr)_tr.classList.add("pending");_prefill[pfKey(exId,i)]={r:String(st.r),w:String(st.w)};n++;}});if(fp.top)boSync(exId);const del=document.querySelector('#liftBody [data-del="'+exId+'"]');if(del)liftRemoveLabel(del);toast(n?(fp.top?"Filled "+n+" set"+(n===1?"":"s")+" from your next target: a top set, then back-offs. Tick each one as you do it":fp.deload?"Filled "+n+" deload set"+(n===1?"":"s")+" — lighter than your last full week, 3+ reps in reserve. Tick each one as you do it":"Filled "+n+" set"+(n===1?"":"s")+" from last time — tick each one as you do it, and beat at least one of them"):"Rows already filled",!!n);}
 function normDate(x,mdy){if(!x)return null;x=String(x).trim().replace(/^"|"$/g,"");let m,iso=null;
   if((m=x.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/))||(m=x.match(/^(\d{4})[\/.](\d{1,2})[\/.](\d{1,2})/)))iso=m[1]+"-"+m[2].padStart(2,"0")+"-"+m[3].padStart(2,"0");
   else if((m=x.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})/)))iso=m[3]+"-"+(mdy?m[1]:m[2]).padStart(2,"0")+"-"+(mdy?m[2]:m[1]).padStart(2,"0");
@@ -4868,19 +4871,22 @@ function renderLiftDay(){_gridISO=liftISO();_gridTs=Date.now();const _dmo=demoDe
     if(demoSpec(e,LOC))html+=demoTogHTML(e.id);
     html+=`<button class="hw-tog" data-tg="${e.id}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6" stroke-linecap="round" stroke-linejoin="round"/></svg>How to do it &amp; why it works</button>
       <div class="hw-b" id="hw-${e.id}"><div class="blk"><div class="lbl how">How To Do It</div><p>${e.how}</p></div><div class="blk"><div class="lbl why">Why It Builds Muscle</div><p>${e.why}</p></div></div>`;
-    const _aggr1=!hsx&&aggrExtra(e,day)?1:0,base=exSets(e,rx)+_aggr1,xk=liftISO()+"|"+curDay+"|"+e.id;
+    const _aggr1=!hsx&&aggrExtra(e,day)?1:0,base=exSets(e,rx)+_aggr1,xk=pfKey(e.id,"");
     const rows=Math.max(base+(_extraRows[xk]||0),logged.length,1);
     html+=`<div class="sets"><table class="set-grid"><thead><tr><th>Set</th><th>Reps</th><th>Kg</th><th>RPE</th><th>1RM</th><th aria-label="Done">✓</th></tr></thead><tbody>`;
     for(let i=0;i<rows;i++){const st=logged[i]||{},pf=(!st.r&&!st.w&&_prefill[pfKey(e.id,i)])||null,filled=okSet(st),v=e1rm(st.w,st.r);
       const sq=tm?(i===0?"top set, ":"back-off, "):"",slab=tm?(i===0?"Top":"B"+i):String(i+1),rph=fp&&fp.sets[i]?fp.sets[i].r:(tm?(i===0?e.top.reps:e.backoff.reps):"—");
       if(tm&&i===0)html+=`<tr class="set-sep" data-kind="top"><td colspan="6"><span class="tg">Top set</span> · ${e.top.reps} reps · ${rampIn()?"RIR 3 (weeks 1–3)":"RIR "+e.top.rir} · rest ${e.top.rest}</td></tr>`;
       if(tm&&i===1)html+=`<tr class="set-sep" data-kind="bo"><td colspan="6"><span class="tg">Back-offs</span> · ${e.backoff.reps} reps · RIR ${boRIR()} · rest ${e.backoff.rest} · <b class="bo-sug" data-ex="${e.id}"></b></td></tr>`;
-      html+=`<tr class="set-row${filled?" done":""}${pf?" pending":""}${tm?(i===0?" top":" bo"):""}"><td class="set-no${tm?" tb":""}">${slab}</td><td><input class="cell${st.r?" filled":""}${pf?" pending":""}" type="text" inputmode="numeric" enterkeyhint="next" autocomplete="off" placeholder="${rph}" value="${esc(st.r||(pf?pf.r:""))}" aria-label="Set ${i+1} reps, ${sq}${exn}" data-ex="${e.id}" data-i="${i}" data-f="r"></td><td><input class="cell${st.w?" filled":""}${pf?" pending":""}" type="text" inputmode="decimal" enterkeyhint="next" autocomplete="off" placeholder="${fp&&fp.sets[i]?fp.sets[i].w:"—"}" value="${esc(st.w||(pf?pf.w:""))}" aria-label="Set ${i+1} weight in kg, ${sq}${exn}" data-ex="${e.id}" data-i="${i}" data-f="w"></td><td><input class="cell${st.rpe?" filled":""}" type="text" inputmode="decimal" enterkeyhint="next" autocomplete="off" placeholder="—" value="${esc(st.rpe||"")}" aria-label="Set ${i+1} RPE, ${sq}${exn}" data-ex="${e.id}" data-i="${i}" data-f="rpe"></td><td class="e1">${v?Math.round(v)+"kg":"—"}</td><td><button class="chk${filled?" on":""}" data-chk="${e.id}" data-i="${i}" aria-label="Set ${i+1} done, ${sq}${exn}" aria-pressed="${filled?"true":"false"}">${ICON.check}</button></td></tr>`;
+      html+=`<tr class="set-row${filled?" done":""}${pf?" pending":""}${tm?(i===0?" top":" bo"):""}"><td class="set-no${tm?" tb":""}">${slab}</td><td><input class="cell${st.r?" filled":""}${pf?" pending":""}" type="text" inputmode="numeric" enterkeyhint="next" autocomplete="off" placeholder="${rph}" value="${esc(st.r||(pf?pf.r:""))}" aria-label="Set ${i+1} reps, ${sq}${exn}" data-ex="${e.id}" data-i="${i}" data-f="r"></td><td><input class="cell${st.w||st.w===0?" filled":""}${pf?" pending":""}" type="text" inputmode="decimal" enterkeyhint="next" autocomplete="off" placeholder="${fp&&fp.sets[i]?fp.sets[i].w:"—"}" value="${esc(st.w===0?0:st.w||(pf?pf.w:""))}" aria-label="Set ${i+1} weight in kg, ${sq}${exn}" data-ex="${e.id}" data-i="${i}" data-f="w"></td><td><input class="cell${st.rpe||st.rpe===0?" filled":""}" type="text" inputmode="decimal" enterkeyhint="next" autocomplete="off" placeholder="—" value="${esc(st.rpe===0?0:st.rpe||"")}" aria-label="Set ${i+1} RPE, ${sq}${exn}" data-ex="${e.id}" data-i="${i}" data-f="rpe"></td><td class="e1">${v?Math.round(v)+"kg":"—"}</td><td><button class="chk${filled?" on":""}" data-chk="${e.id}" data-i="${i}" aria-label="Set ${i+1} done, ${sq}${exn}" aria-pressed="${filled?"true":"false"}">${ICON.check}</button></td></tr>`;
     }
-    html+=`</tbody></table><div class="set-act"><button class="mini" data-add="${e.id}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14" stroke-linecap="round"/></svg>Add set</button><button class="mini" data-del="${e.id}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14" stroke-linecap="round"/></svg>Remove</button></div>${guided?guidedFootHTML():""}</div></div>`;
+    html+=`</tbody></table><div class="set-act" data-base="${base}"><button class="mini" data-add="${e.id}" aria-label="Add set, ${exn}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14" stroke-linecap="round"/></svg>Add set</button><button class="mini" data-del="${e.id}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14" stroke-linecap="round"/></svg><span>Remove</span></button></div>${guided?guidedFootHTML():""}</div></div>`;
   });
   document.getElementById("liftBody").innerHTML=html;
-  document.querySelectorAll("#liftBody .ex").forEach(syncSetTrack);
+  document.querySelectorAll("#liftBody .ex").forEach(card=>{
+    syncSetTrack(card);
+    liftRemoveLabel(card.querySelector("[data-del]"));
+  });
   {const _fx=document.querySelector("#liftBody .ex");if(_fx&&!document.getElementById("setHint")){let _tm=false;try{_tm=(GYM[curDay].ex||[]).some(topOn);}catch(e){}_fx.insertAdjacentHTML("beforebegin",setHintHTML(_tm));}}aiSlotSync("debrief");
   document.querySelectorAll("#liftBody .bo-sug").forEach(x=>boSync(x.dataset.ex));
   document.querySelectorAll("#liftBody .cell").forEach(inp=>{
@@ -4890,15 +4896,15 @@ function renderLiftDay(){_gridISO=liftISO();_gridTs=Date.now();const _dmo=demoDe
      inp.addEventListener("mouseup",ev=>{if(fresh()){ev.preventDefault();selAll();}}); // the pointer-up that ends the tap would otherwise put the caret back
      inp.addEventListener("click",()=>{if(fresh())selAll();});}
     inp.addEventListener("keydown",ev=>{if(ev.key!=="Enter")return;ev.preventDefault();const all=[...document.querySelectorAll("#liftBody .cell")],nx=all[all.indexOf(inp)+1];if(nx)nx.focus();else inp.blur();});
-    inp.addEventListener("input",()=>{if(liftStale()){gmDisarm();return;}gmArm();const s=ensureLiftSession(curDay),ex=inp.dataset.ex,i=+inp.dataset.i,f=inp.dataset.f,row=inp.closest("tr");s.entries[ex]=s.entries[ex]||[];s.entries[ex][i]=s.entries[ex][i]||{};const _cv=cellVal(inp);if(_cv===undefined)return;if(_cv===null)cellBad(inp);else inp.classList.remove("bad");if(row.classList.contains("pending")){const _pf=_prefill[pfKey(ex,i)];if(_pf&&_pf.c){if(f==="r"||f==="w")dropCarry(row,ex,i,inp);}else adoptRow(row,s,ex,i,inp); /* P3V2-2: an RPE typed into a carried row keeps the carried reps and kg pending; only reps or kg typed drops them */}s.entries[ex][i][f]=_cv===null?"":_cv;gmSaved(DB.save("sessions"));const st=s.entries[ex][i];inp.classList.toggle("filled",!!inp.value);rowSync(row,st);if(f==="w"&&i===0)boSync(ex);});
+    inp.addEventListener("input",()=>{if(liftStale()){gmDisarm();return;}gmArm();const s=ensureLiftSession(curDay),ex=inp.dataset.ex,i=+inp.dataset.i,f=inp.dataset.f,row=inp.closest("tr");s.entries[ex]=s.entries[ex]||[];ensureLiftRow(s.entries[ex],i);const _cv=cellVal(inp);if(_cv===undefined)return;if(_cv===null)cellBad(inp);else inp.classList.remove("bad");if(row.classList.contains("pending")){const _pf=_prefill[pfKey(ex,i)];if(_pf&&_pf.c){if(f==="r"||f==="w")dropCarry(row,ex,i,inp);}else adoptRow(row,s,ex,i,inp); /* P3V2-2: an RPE typed into a carried row keeps the carried reps and kg pending; only reps or kg typed drops them */}s.entries[ex][i][f]=_cv===null?"":_cv;gmSaved(DB.save("sessions"));const st=s.entries[ex][i];inp.classList.toggle("filled",!!inp.value);rowSync(row,st);if(f==="w"&&i===0)boSync(ex);});
     /* 17 Nov 2026: the cell's change event looks for a level or a complete week; record facts wait for the set's tick (review A-S2). The old "New PR" estimate is gone.
        A stale grid (the day has moved) drops the armed "before" too (review A-N2). */
     inp.addEventListener("change",()=>{vaultNow();if(_tickBlur)return; /* the tick blurs the cell: the tick itself reads the moments, in one toast */if(liftStale()){gmDisarm();return;}const s=findLiftSession(curDay);if(s)gmFire(s.dateISO);else gmDisarm();});
   });
   document.querySelectorAll("#liftBody .chk").forEach(b=>b.addEventListener("click",()=>{if(liftStale()){gmDisarm();return;}gmArm();const ex=b.dataset.chk,i=+b.dataset.i,row=b.closest("tr"),wIn=row&&row.querySelector('input[data-f="w"]'),rIn=row&&row.querySelector('input[data-f="r"]');
     if(wIn&&rIn&&!wIn.value.trim()&&numIn(rIn.value)>0&&wIn.placeholder==="0"){wIn.value="0";wIn.dispatchEvent(new Event("input",{bubbles:true}));} // erg-15: last time was bodyweight, so a blank Kg is 0
-    if(row&&row.classList.contains("pending")){const s0=ensureLiftSession(curDay);s0.entries[ex]=s0.entries[ex]||[];s0.entries[ex][i]=s0.entries[ex][i]||{};adoptRow(row,s0,ex,i,null);gmSaved(DB.save());rowSync(row,s0.entries[ex][i]);} // erg-02: the tick is what makes a prefilled row a logged set
-    const s=findLiftSession(curDay),st=s&&s.entries[ex]&&s.entries[ex][i];if(st&&st.r&&st.w){const exObj=GYM[curDay].ex.find(x=>x.id===ex);const sec=parseRest(restStr(exObj,i));
+    if(row&&row.classList.contains("pending")){const s0=ensureLiftSession(curDay);s0.entries[ex]=s0.entries[ex]||[];ensureLiftRow(s0.entries[ex],i);adoptRow(row,s0,ex,i,null);gmSaved(DB.save());rowSync(row,s0.entries[ex][i]);} // erg-02: the tick is what makes a prefilled row a logged set
+    const s=findLiftSession(curDay),st=s&&s.entries[ex]&&s.entries[ex][i];if(okSet(st)){const exObj=GYM[curDay].ex.find(x=>x.id===ex);const sec=parseRest(restStr(exObj,i));
       /* ---- P3 tick block (FEEL-04, FEEL-06), merged with the game layer 21 Nov 2026: the record line is the game's own moment in the tick's toast (FEEL-03 kept that way: no separate PR toast) ---- */
       {const ae=document.activeElement;if(ae&&ae.classList&&ae.classList.contains("cell")&&ae.closest&&ae.closest("#liftBody")){_tickBlur=true;try{ae.blur();}finally{_tickBlur=false;}}} // FEEL-04: the set counts, so the keyboard goes (the cell's change handler skips the game while the tick blurs)
       startRest(sec);const _lead="Set done · resting "+fmtPace(sec);
@@ -4913,13 +4919,84 @@ function renderLiftDay(){_gridISO=liftISO();_gridTs=Date.now();const _dmo=demoDe
   if(plW){plW.addEventListener("input",drawPlates);plBar.addEventListener("input",drawPlates);}
   document.querySelectorAll("#liftBody .hw-tog").forEach(b=>b.addEventListener("click",()=>{document.getElementById("hw-"+b.dataset.tg).classList.toggle("open");b.classList.toggle("open");}));
   document.querySelectorAll("#liftBody .demo-tog").forEach(b=>b.addEventListener("click",()=>demoToggle(b)));demoAttach(_dmo);
-  document.querySelectorAll("#liftBody [data-add]").forEach(b=>b.addEventListener("click",()=>{if(liftStale())return;const k=liftISO()+"|"+curDay+"|"+b.dataset.add;_extraRows[k]=(_extraRows[k]||0)+1;liftRerender(b,'#liftBody [data-add="'+b.dataset.add+'"]');}));
-  document.querySelectorAll("#liftBody [data-del]").forEach(b=>b.addEventListener("click",()=>{if(liftStale())return;const ex=b.dataset.del,k=liftISO()+"|"+curDay+"|"+ex,_sel='#liftBody [data-del="'+ex+'"]';if((_extraRows[k]||0)>0){_extraRows[k]--;{const _ex=b.closest(".ex"),_n=_ex?_ex.querySelectorAll(".set-row").length:0;if(_n)delete _prefill[pfKey(ex,_n-1)];}liftRerender(b,_sel);return;}
-    let _dc=0;{const pre=pfKey(ex,"");Object.keys(_prefill).forEach(x=>{if(x.indexOf(pre)===0&&_prefill[x]&&_prefill[x].c){delete _prefill[x];_dc++;}});} // P3V-2: a carried suggestion goes with this tap; the tap still clears the logged set below
-    {const pre=pfKey(ex,""),pk=Object.keys(_prefill).filter(x=>x.indexOf(pre)===0).sort((a,c)=>+c.slice(pre.length)-+a.slice(pre.length))[0];if(pk){delete _prefill[pk];liftRerender(b,_sel);return;}} // a prefilled row that was never ticked goes first
-    const s=findLiftSession(curDay),arr=s&&s.entries[ex];if((!arr||!arr.length)&&_dc){liftRerender(b,_sel);return;}if(!arr||!arr.length){toast("Nothing to remove — leave a row empty to skip a set",false,true);return;}
-    const last=arr[arr.length-1];if(!(last&&(last.r||last.w))){arr.pop();DB.save();liftRerender(b,_sel);return;}
-    const prev=arr.map(x=>Object.assign({},x)),n=arr.length,_d=curDay,_i=liftISO(),_l=LOC;arr.pop();DB.save();liftRerender(b,_sel);undoToast("Set "+n+" cleared",()=>{const s2=findSess(_i,_d,_l);if(!s2){toast("Nothing to restore — that day’s log is gone",false,true);return false;}s2.entries[ex]=prev;DB.save();if(curDay===_d&&liftISO()===_i&&LOC===_l&&document.querySelector("#view-lift.active"))liftRerender(null,null);});}));
+  document.querySelectorAll("#liftBody [data-add]").forEach(b=>b.addEventListener("click",()=>{
+    if(liftStale())return;
+    const ex=b.dataset.add,rows=b.closest(".ex").querySelectorAll(".set-row").length;
+    // A saved set may already extend past the prescription after a reload.
+    _extraRows[pfKey(ex,"")]=rows-Number(b.parentElement.dataset.base)+1;
+    liftRerender(b,'#liftBody [data-add="'+ex+'"]');
+  }));
+  document.querySelectorAll("#liftBody [data-del]").forEach(b=>b.addEventListener("click",()=>removeLiftSet(b)));
+}
+// Entering or restoring a later row must not turn unfilled sets into nulls on export.
+function ensureLiftRow(sets,i){
+  for(let j=0;j<=i;j++)if(!sets[j])sets[j]={};
+}
+function liftRowUsed(st){
+  return !!st&&["r","w","rpe"].some(k=>st[k]!=null&&String(st[k]).trim()!=="");
+}
+// The label and the tap use the same rule. An extra row comes first, then an explicit
+// Fill suggestion. A carry from a tick goes away with the last entered set.
+function liftRemoveTarget(b){
+  const ex=b.dataset.del,session=findLiftSession(curDay),arr=session&&session.entries[ex]||[];
+  const rows=b.closest(".ex").querySelectorAll(".set-row").length,base=Number(b.parentElement.dataset.base);
+  const key=pfKey(ex,""),extra=rows-base;
+  let i=rows-1,kind="";
+  if(extra>0)kind=liftRowUsed(arr[i])?"set":"row";
+  else{
+    for(;i>=0;i--){const p=_prefill[key+i];if(p&&!p.c){kind="hint";break;}}
+    if(!kind){
+      for(i=rows-1;i>=0;i--)if(liftRowUsed(arr[i])){kind="set";break;}
+    }
+  }
+  return {ex,session,arr,key,extra,i,kind};
+}
+function liftRemoveLabel(b){
+  if(!b)return;
+  const {i,kind}=liftRemoveTarget(b),n=i+1;
+  const cell=b.closest(".ex").querySelectorAll(".set-no")[i];
+  const ref=cell&&cell.classList.contains("tb")?cell.textContent:"";
+  const text=kind==="set"?"Remove "+(ref||"set "+n):kind==="row"?"Remove row "+(ref||n):kind==="hint"?"Clear hint "+(ref||n):"Remove";
+  const label=b.querySelector("span");
+  if(b.dataset.clear===kind&&label.textContent===text)return;
+  b.dataset.clear=kind;
+  label.textContent=text;
+  b.setAttribute("aria-label",text+(ref?", set "+n:"")+", "+b.closest(".ex").querySelector(".ex-nm").textContent);
+}
+function removeLiftSet(b){
+  if(liftStale())return;
+  const {ex,session,arr,key,extra,i,kind}=liftRemoveTarget(b),sel='#liftBody [data-del="'+ex+'"]';
+  const redraw=()=>liftRerender(b,sel);
+  if(extra>0){
+    _extraRows[key]=extra-1;
+    delete _prefill[key+i];
+    if(kind==="row"){
+      if(arr.length===i+1){arr.pop();DB.save();}
+      redraw();return;
+    }
+  }else{
+    let cleared=false;
+    Object.keys(_prefill).forEach(k=>{if(k.startsWith(key)&&_prefill[k].c){delete _prefill[k];cleared=true;}});
+    if(kind==="hint"){delete _prefill[key+i];redraw();return;}
+    if(!kind){if(cleared)redraw();else toast("Nothing to remove — leave a row empty to skip a set",false,true);return;}
+  }
+  const last=Object.assign({},arr[i]),day=curDay,iso=liftISO(),loc=LOC;
+  // Keep every other row at its original index, including the top set and back-offs.
+  arr[i]={};
+  while(arr.length&&!liftRowUsed(arr[arr.length-1]))arr.pop();
+  DB.save();redraw();
+  undoToast("Set "+(i+1)+" cleared",()=>{
+    const live=findSess(iso,day,loc),sets=live&&live.entries[ex];
+    if(!sets||(live!==session&&(!session.id||live.id!==session.id))){
+      toast("Nothing to restore — that day’s log is gone",false,true);return false;
+    }
+    if(liftRowUsed(sets[i])){
+      toast("Set "+(i+1)+" has a new entry. Kept your changes.",false,true);return false;
+    }
+    delete _prefill[key+i];
+    ensureLiftRow(sets,i);sets[i]=last;DB.save();
+    if(curDay===day&&liftISO()===iso&&LOC===loc&&document.querySelector("#view-lift.active"))liftRerender(document.querySelector(sel),sel);
+  });
 }
 /* Rows shared by the tick and the cells: a prefilled row (Fill) is only a suggestion until the lifter ticks it or edits a cell. */
 /* P3 FEEL-03: the PR message, read by the tick and by the cell change (same words as before). */
@@ -4947,7 +5024,7 @@ function syncSetTrack(card){
   track.setAttribute("aria-valuenow",done);
   track.setAttribute("aria-valuemax",rows.length);
 }
-function rowSync(row,st){try{aiSlotSync("debrief");}catch(e){}const v=e1rm(st.w,st.r),e1=row.querySelector(".e1");if(e1)e1.textContent=v?Math.round(v)+"kg":"—";const chk=row.querySelector(".chk");if(!chk)return;const _on=okSet(st);if(chk.classList.contains("on")!==_on)chk.classList.toggle("on",_on);if(row.classList.contains("done")!==_on){row.classList.toggle("done",_on);syncSetTrack(row.closest(".ex"));}}
+function rowSync(row,st){try{aiSlotSync("debrief");}catch(e){}const v=e1rm(st.w,st.r),e1=row.querySelector(".e1");if(e1)e1.textContent=v?Math.round(v)+"kg":"—";const chk=row.querySelector(".chk");if(!chk)return;const _on=okSet(st);if(chk.classList.contains("on")!==_on)chk.classList.toggle("on",_on);if(row.classList.contains("done")!==_on){row.classList.toggle("done",_on);syncSetTrack(row.closest(".ex"));}liftRemoveLabel(row.closest(".ex").querySelector("[data-del]"));}
 /* P3V-1: editing a cell of a carried suggestion (c:1) drops the suggestion instead of adopting it: the other carried cell empties, so only what was typed is logged, as on an empty row. Only the tick adopts a carried set. */
 function dropCarry(row,ex,i,except){row.classList.remove("pending");delete _prefill[pfKey(ex,i)];row.querySelectorAll(".cell").forEach(c=>{if(c===except){c.classList.remove("pending");return;}if(c.classList.contains("pending")){c.classList.remove("pending");c.value="";}});}
 function adoptRow(row,se,ex,i,except){row.classList.remove("pending");delete _prefill[pfKey(ex,i)];row.querySelectorAll(".cell").forEach(c=>{c.classList.remove("pending");if(c===except)return;const v=cellVal(c);if(typeof v==="string"&&v!==""){se.entries[ex][i][c.dataset.f]=v;c.classList.add("filled");}});}
