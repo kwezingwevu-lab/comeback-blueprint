@@ -9,6 +9,7 @@ Kwezi, 29 Dec 2026: "https://github.com/cihataykas/talktofit-3d-exercises Incorp
 - At home only pictures with the kit he owns are used; the other home movements keep the drawn figure (rear foot on the bag, floor flies, roller and the like have no clip that matches).
 - The clips are about 6.7 MB in `demo3d/` beside the app, loaded one movement at a time (about 1 to 1.4 MB the first time, much less after). The app file itself grew by about 55 KB. No library was added.
 - Licence: MIT, (c) 2026 Mustafa Cihat Aykas (movements, body, player) and (c) 2026 devteamdrew (gym machines). Both notices travel in `demo3d/LICENCES.txt`, in the page source and as a credit on the Guide.
+- The Guide leaves 10 px between sections to make room for the 3D credits. The tap targets keep their size.
 - The page's own security rule now lets it load scripts from its own folder; every other address stays blocked.
 - GitHub's checks: the browser download that hung for an hour on 28 Dec gets three tries of five minutes, and the job may take 80 minutes.
 - Repaired: the drawn figure was an empty box for one picture just after opening (since v19); GitHub's Safari check fell on it once.
