@@ -324,8 +324,14 @@ const ICON={
   rest:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a9 9 0 109 9 7 7 0 01-9-9z" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   check:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M5 13l4 4L19 7" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   cal:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4" stroke-linecap="round"/><circle cx="8.5" cy="14.5" r="1.2" fill="currentColor" stroke="none"/><circle cx="12" cy="14.5" r="1.2" fill="currentColor" stroke="none"/></svg>',
-  target:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none"/></svg>'
+  target:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none"/></svg>',
+  flag:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 21V4M5 5c4-2.5 8 2.5 14 0v9c-6 2.5-10-2.5-14 0" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  bed:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6v13M3 16h18M21 19v-6a3 3 0 00-3-3h-7v6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="7" cy="12" r="1.8"/></svg>',
+  heart:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20s-7.5-4.7-7.5-10.2A4.3 4.3 0 0112 7.3a4.3 4.3 0 017.5 2.5C19.5 15.3 12 20 12 20z" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  cam:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8h3.5L9 5.5h6L16.5 8H20a1 1 0 011 1v9.5a1 1 0 01-1 1H4a1 1 0 01-1-1V9a1 1 0 011-1z" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="13.5" r="3.5"/></svg>'
 };
+/* a line icon that sits in a line of text, in the text's own colour */
+function icS(k){return '<span class="ic-s" aria-hidden="true">'+ICON[k]+'</span>';}
 /* ===== GYM DATA ===== */
 const GYM={
   pushA:{name:"Push A",sub:"Chest Focus",ex:[
@@ -673,12 +679,12 @@ function buildRoadmap(){
       const phaseStart=(i===0);
       // every milestone in a week is kept, in priority order: phase change > re-test > health
       const tags=[],fam=x=>x.type==="cut"?"cut":"build";
-      if(wk===raceWk())tags.push({t:"🏁 Goal race: "+(g=>g?g.name+", "+g.d:"your 10 km")(goalRace()),m:"race"});
-      if(wk===16)tags.push({t:"📈 Week 16 — base block complete; the specialisation blocks begin",m:"retest"});
+      if(wk===raceWk())tags.push({t:"Goal race: "+(g=>g?g.name+", "+g.d:"your 10 km")(goalRace()),m:"race"});
+      if(wk===16)tags.push({t:"Week 16 — base block complete; the specialisation blocks begin",m:"retest"});
       if(phaseStart&&(si===0||fam(seg[si-1])!==fam(s)||seg[si-1].d!==s.d))tags.push({t:"New phase begins: "+s.phase,m:"phase"});
       if(STRENGTH_TEST_WEEKS.includes(wk))tags.push({t:"Strength test (deload week): squat, bench and deadlift in the Lift tab — logged to Track, Strength",m:"retest"});
       if([58,78,96].includes(wk))tags.push({t:"Re-test your big 5 lifts — log new maxes in Track",m:"retest"});
-      if([26,52,78,104].includes(wk))tags.push({t:"🩺 6-monthly bloodwork & health check",m:"health"});
+      if([26,52,78,104].includes(wk))tags.push({t:"6-monthly bloodwork & health check",m:"health"});
       if(wk===53)tags.push({t:"One year in — compare photos to day one",m:"health"});
       if(wk===66)tags.push({t:"Optional test day — a drug-tested powerlifting meet or HYROX Doubles puts a number on the work",m:"retest"});
       const milestone=tags.length?tags[0].t:null,mType=tags.length?tags[0].m:null;
@@ -729,7 +735,7 @@ function fastTrackHTML(){const f=fastTrackModel();{const _e=fastTrackEarly(f);if
   const nowX=(f.wkNow!=null&&f.wkNow<=maxT)?x(f.wkNow):null;
   const _id="ft"+(++_chartSeq);_tips[_id]={x:f.pts.map(p=>+x(p.t).toFixed(1)),d:f.pts.map(p=>p.t===0?"Day 1":"Week "+p.t),t:pt,b:H-pb,s:[{n:"fast",c:"var(--go)",v:f.pts.map(p=>"+"+(p.lean-f.leanNow).toFixed(1)+(p.t===0?" kg":"")),y:f.pts.map(p=>+y(p.lean).toFixed(1))},{n:"tissue",c:"var(--text-2)",v:f.pts.map(p=>p.t===0?null:"+"+p.con.toFixed(1)+" kg"),y:f.pts.map(p=>p.t===0?null:+y(f.leanNow+p.con).toFixed(1))}]};
   return `${tipReadHTML(_id)}<svg class="chart-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Fast track to the first 3.3 kg of lean mass, Day 1 to week 30" style="margin-top:4px" data-tip="${_id}" tabindex="0"><line x1="${pl}" x2="${W-pr}" y1="${y(tgt).toFixed(1)}" y2="${y(tgt).toFixed(1)}" stroke="var(--gold)" stroke-dasharray="4 4" stroke-width="1.5"/><path d="${P(p=>f.leanNow+p.con)}" fill="none" stroke="var(--text-3)" stroke-width="1.5" stroke-dasharray="2 3"/><path d="${P(p=>p.lean)}" fill="none" stroke="var(--go)" stroke-width="2.5" stroke-linecap="round"/><text x="${W-pr}" y="${(y(tgt)-4).toFixed(1)}" text-anchor="end" font-size="11" fill="var(--gold)" font-family="var(--f-mono)" paint-order="stroke" stroke="var(--panel)" stroke-width="4" stroke-linejoin="round">+3.3 kg lean</text>${f.crossWeek!=null?`<circle cx="${x(f.crossWeek).toFixed(1)}" cy="${y(tgt).toFixed(1)}" r="4" fill="var(--gold)"/>`:""}${nowX!=null?`<line x1="${nowX.toFixed(1)}" x2="${nowX.toFixed(1)}" y1="${pt}" y2="${H-pb}" stroke="var(--text-2)" stroke-width="1" stroke-dasharray="2 3"/><text x="${(nowX+4).toFixed(1)}" y="${pt+10}" font-size="11" fill="var(--text-2)" font-family="var(--f-mono)">now</text>`:""}<text x="${pl}" y="${H-6}" font-size="11" fill="var(--text-3)" font-family="var(--f-mono)">Day 1</text><text x="${W-pr}" y="${H-6}" text-anchor="end" font-size="11" fill="var(--text-3)" font-family="var(--f-mono)">week 30</text>${tipLayer(_tips[_id])}</svg>`;};
-  return `<div class="tool" style="margin-top:12px"><div class="tool-h" onclick="this.parentElement.classList.toggle('open')"><span class="ic">${ICON.check}</span><h4 aria-level="3">\u26a1 Fastest way to the 3.3 kg \u2014 ${cw}${cd?" ("+cd+")":""}</h4><span class="chev"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div><div class="tool-b">
+  return `<div class="tool" style="margin-top:12px"><div class="tool-h" onclick="this.parentElement.classList.toggle('open')"><span class="ic">${ICON.check}</span><h4 aria-level="3">Fastest way to the 3.3 kg \u2014 ${cw}${cd?" ("+cd+")":""}</h4><span class="chev"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div><div class="tool-b">
   ${chartHost("ft",_ftDraw)}
   <div class="calc-note" style="margin-top:8px"><b>Green = fast track, grey = contractile tissue only.</b> Three stacked layers, all natural: <b>creatine loading</b> (20 g/day for 5\u20137 days) puts ~1.5 kg of water <i>inside</i> the muscle in a week; <b>full glycogen</b> (carbs 5+ g/kg, never depleted) adds ~0.7 kg over two weeks; <b>contractile tissue</b> arrives at ~0.6 kg/month through the memory window. Counted from Day 1, the 3.3 kg is on the scale <b>${cw}</b>${f.crossWeek!=null?" (week "+f.crossWeek+")":""}; contractile-only, it lands around week ${f.contractileWeek||"24+"}.</div>
   <div class="calc-note" style="margin-top:8px"><b>Then a cut can come sooner, if you choose it.</b> The Weekly Review watches for the sign: when weight-minus-waist says \u2265 3.3 kg of lean is banked <i>and</i> the waist has moved +4 cm, it will suggest a cut. Switch Numbers to <b>Cut</b> for 4\u20136 weeks when you choose${bulkMode==="aggr"&&aggrLive()?", or hold Aggressive to "+dSY(aggrEndISO())+", then Maximum at about 0.31 kg/week":""}. The app never starts a cut by itself. Before week 12 it will not \u2014 the memory window is the fastest muscle of the whole arc, and cutting inside it throws that away. Fastest overall: bank the water-lean now, keep building through the window, cut when the waist says so, resume.</div></div></div>`;}
@@ -774,7 +780,7 @@ function doHealthImport(){const ta=document.getElementById("healthTa");const r=i
 function healthFromFile(inp){const f=inp.files&&inp.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{inp.value="";const res=importHealthText(String(r.result));if(res.n)toast(importMsg(res),!res.skipped,!!res.skipped);else toast(res.skipped?importFail(res):"No readings recognised in that file",false,true);renderHome();updateHeader();};r.readAsText(f);}
 function recoveryHTML(){const last=arr=>[...arr].sort((a,b)=>String(b.date).localeCompare(String(a.date)))[0];const sl=last(DB.sleep),hr=last(DB.rhr),st=last(DB.steps);if(!sl&&!hr&&!st)return "";
   const wk=DB.sleep.filter(x=>x.date>=dateAdd(todayISO(),-7));const avg=wk.length?wk.reduce((a,x)=>a+x.h,0)/wk.length:null;
-  return `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;font-family:var(--f-mono);font-size:12px">${sl?`<span style="padding:5px 9px;border-radius:8px;background:var(--panel-3);color:${sl.h>=7?"var(--go)":"var(--bad)"}">\ud83d\udecc ${sl.h.toFixed(1)} h${avg!=null?" \u00b7 wk "+avg.toFixed(1)+" h":""}</span>`:""}${hr?`<span style="padding:5px 9px;border-radius:8px;background:var(--panel-3);color:var(--text-2)">\u2764 ${esc(hr.bpm)} bpm</span>`:""}${st?`<span style="padding:5px 9px;border-radius:8px;background:var(--panel-3);color:${st.n>=STEP_TARGET?"var(--gold)":"var(--text-2)"}">\ud83d\udc63 Steps ${thou(st.n)} · target ${thou(STEP_TARGET)}${st.n>=STEP_TARGET?" ✓":""}</span>`:""}</div>`;}
+  return `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;font-family:var(--f-mono);font-size:12px">${sl?`<span style="padding:5px 9px;border-radius:8px;background:var(--panel-3);color:${sl.h>=7?"var(--go)":"var(--bad)"}">${icS("bed")}Sleep ${sl.h.toFixed(1)} h${avg!=null?" \u00b7 wk "+avg.toFixed(1)+" h":""}</span>`:""}${hr?`<span style="padding:5px 9px;border-radius:8px;background:var(--panel-3);color:var(--text-2)">${icS("heart")}<span class="sr-only">Resting heart rate </span>${esc(hr.bpm)} bpm</span>`:""}${st?`<span style="padding:5px 9px;border-radius:8px;background:var(--panel-3);color:${st.n>=STEP_TARGET?"var(--gold)":"var(--text-2)"}">${icS("run")}Steps ${thou(st.n)} · target ${thou(STEP_TARGET)}${st.n>=STEP_TARGET?" ✓":""}</span>`:""}</div>`;}
 function quickLogWeight(){const el=document.getElementById("qW");const v=numOK(el,"Weight",30,250," kg");if(v==null)return;const date=todayISO();DB.weight=DB.weight.filter(x=>x.date!==date);DB.weight.push({date,v});syncWeight();DB.save();logToast("Weight logged — "+v+" kg",true);renderHome();updateHeader();}
 function quickLogWaist(){const el=document.getElementById("qWa");const v=numOK(el,"Waist",10,200," cm");if(v==null)return;const date=todayISO();const ex=DB.measure.find(x=>x.date===date)||{date};ex.waist=v;DB.measure=DB.measure.filter(x=>x.date!==date);DB.measure.push(ex);DB.save();logToast("Waist logged — "+v+" cm",true);renderHome();updateHeader();}
 function quickLogSleep(){const el=document.getElementById("qS");const v=numOK(el,"Sleep",1,16," h");if(v==null)return;const date=todayISO(),h=Math.round(v*10)/10;DB.sleep=DB.sleep.filter(x=>x.date!==date);DB.sleep.push({date,h});DB.save();logToast("Sleep logged — "+h+" h",true);renderHome();}
@@ -815,8 +821,8 @@ function cutWaistHTML(){const cs=cutStartCopy(),r=cutRateSince(DB.measure,cs.iso
   const ok=r.perWk<=-0.05;return `<div class="verdict ${ok?"ok":"warn"}" style="margin-top:10px">Cut check — waist ${cs.since}: ${ok?"<b>coming down</b> ("+sgn(r.perWk,2)+" cm/wk). The loss is fat; keep the lifts heavy so the muscle stays.":"<b>not moving yet</b> ("+sgn(r.perWk,2)+" cm/wk). Give it two weeks; if it still holds, trim ~150 kcal."}</div>`;}
 // The fast track is anchored to Day 1. Once its date has passed (or while cutting) it is one line, not a chart that slides with today.
 function fastTrackEarly(f){const line=(h,b)=>`<div class="calc-note" id="fastTrack" style="margin-top:12px"><b>${h}</b> ${b}</div>`;
-  if(effMode()==="cut")return line("⚡ Fast track — paused while you cut.","Creatine and full glycogen stay topped up; new tissue waits for the surplus to come back.");
-  if(f.crossISO&&todayISO()>f.crossISO){const r=weeklyReview();return line("⚡ Fast track — the first 3.3 kg was modelled by "+fmtDM(f.crossISO)+" "+f.crossISO.slice(0,4)+" (week "+f.crossWeek+").",(r.estLean==null?"Log weight and waist to see how much of it is banked.":"Your log says ≈ "+sgn(r.estLean,1)+" kg of lean banked so far (weight minus waist).")+" The Weekly Review suggests a cut once ≥ 3.3 kg is banked and the waist has moved +4 cm; you switch to it when you choose.");}
+  if(effMode()==="cut")return line("Fast track — paused while you cut.","Creatine and full glycogen stay topped up; new tissue waits for the surplus to come back.");
+  if(f.crossISO&&todayISO()>f.crossISO){const r=weeklyReview();return line("Fast track — the first 3.3 kg was modelled by "+fmtDM(f.crossISO)+" "+f.crossISO.slice(0,4)+" (week "+f.crossWeek+").",(r.estLean==null?"Log weight and waist to see how much of it is banked.":"Your log says ≈ "+sgn(r.estLean,1)+" kg of lean banked so far (weight minus waist).")+" The Weekly Review suggests a cut once ≥ 3.3 kg is banked and the waist has moved +4 cm; you switch to it when you choose.");}
   return "";}
 function milestoneCardHTML(){const now=roadmapWeekNow(),n=nextMilestoneCopy(buildRoadmap(),now),live=aggrLive();if(!n)return "";const tags=(n.tags||[]).map(g=>g.t).join(" · ")||n.milestone;const lead=live?"<b>Aggressive is live</b> through Base and Reclaim, to "+dSY(aggrEndISO())+". ":"";return `<div class="card" id="milestoneCard" style="border-color:rgba(255,197,61,.4)"><div role="heading" aria-level="3" class="card-t" style="color:var(--gold)"><span class="ic">${ICON.check}</span><span>${n.wk===now?"This week’s milestone":"Next milestone"} · Week ${n.wk}</span></div><div class="card-st">${lead}<b>${tags}</b> — from ${fmtLong(n.start)}.</div>${n.focus?`<div class="calc-note" style="margin-top:10px">${n.focus}</div>`:""}${baselineRowHTML()}<div style="margin-top:6px"><button type="button" class="btn-text" onclick="switchView('roadmap')">Open the 2-year roadmap ›</button></div></div>`+fastTrackHTML();}
 function etaCardHTML(){
@@ -888,11 +894,11 @@ function renderRoadmap(){
         <div class="lm"><div class="lmv">~${Math.round(compute().ceilLean/0.76)}<span style="font-size:11px">kg</span></div><div class="lml">Ceiling</div><div class="lmd">FFMI 25 · 24%</div></div>
       </div>
     </div>
-    ${nextM?`<div class="note ${nextM.mType==="race"?"red":nextM.mType==="retest"?"gold":"cyan"}"><b>${nextM.wk===now?"This week":"Next milestone"} \u2014 Week ${nextM.wk} (${fmtDM(nextM.start)}):</b> ${(nextM.tags||[]).map(g=>g.t).join(" \u00b7 ")||nextM.milestone}</div>`:""}
+    ${nextM?`<div class="note ${nextM.mType==="retest"?"gold":"cyan"}"><b>${nextM.wk===now?"This week":"Next milestone"} \u2014 Week ${nextM.wk} (${fmtDM(nextM.start)}):</b> ${(nextM.tags||[]).map(g=>g.t).join(" \u00b7 ")||nextM.milestone}</div>`:""}
     <div class="note gold"><b>Reality check:</b> the muscle ceiling is ~${Math.round(compute().ceilLean)} kg lean (FFMI 25) — about ${ceil} kg on the scale at 18%, ${Math.round(compute().ceilLean/0.76)} kg at 24%, the same muscle in a different coat. ${realityPeakCopy(peak)} The plan builds the best version of you that's actually achievable, then holds it.</div>
     <div class="eyebrow" style="margin-top:8px">The 8 Phases</div>
     <div id="rmPhases"></div>
-    <p class="foot-note">Tap a phase to open its weeks. Your current week is highlighted. Deload = lighter recovery week; 📸 = progress photos + measurements.</p>`;
+    <p class="foot-note">Tap a phase to open its weeks. Your current week is highlighted. Deload = lighter recovery week; the camera ${icS("cam")}= progress photos + measurements.</p>`;
   // chart: area-style line of bodyweight across 104 weeks
   drawRoadmapChart(weeks,now);rmLensWire();
   // phases
@@ -905,7 +911,7 @@ function renderRoadmap(){
         <div class="rr-d" style="padding:8px 0 6px;color:var(--text-2)">${ph.focus}</div>
         ${ph.weeks.map(w=>{
           const cur=w.wk===now;
-          const tags=[];(w.tags||[]).forEach(g=>tags.push(`<span class="rm-mile ${g.m}">${g.t}</span>`));if(w.deload)tags.push('<span class="rm-tag deload">Deload week</span>');if(w.photos&&!w.milestone)tags.push('<span class="rm-tag photo">📸 Photos + measure</span>');
+          const tags=[];(w.tags||[]).forEach(g=>tags.push(`<span class="rm-mile ${g.m}">${g.m==="race"?icS("flag"):g.m==="health"?icS("heart"):""}${g.t}</span>`));if(w.deload)tags.push('<span class="rm-tag deload">Deload week</span>');if(w.photos&&!w.milestone)tags.push('<span class="rm-tag photo">'+icS("cam")+'Photos + measure</span>');
           return `<div class="rm-week${cur?" now":""}"><div class="rm-wn"><b>W${w.wk}</b><small>${fmtDM(w.start)}</small></div><div class="rm-wbody"><div class="rm-wtop"><span class="rm-bw" style="color:${t.c}">${w.bw.toFixed(1)} kg</span>${cur?'<span class="rm-here">THIS WEEK</span>':''}</div>${tags.length?`<div class="rm-tags">${tags.join("")}</div>`:""}</div></div>`;
         }).join("")}
       </div>
@@ -1516,7 +1522,7 @@ function renderHome(){_rollISO=todayISO();
   const ctaH=(()=>{const g='class="btn cta" style="background:var(--panel-3);color:var(--text);border:1px solid var(--line)"';
       if(dp.kind==="ramp")return dp.n===1?`<button class="btn btn-gold cta" onclick="switchView('track')">▶ Ramp-in day 1 — log weight, waist and neck</button>`:`<button class="btn btn-cyan cta" onclick="goToRun()">▶ ${dp.n===2?"First easy run — open the run card":"1 km check — open the run card"}</button>`;
       if(!planStarted()){const d1=dayPlan(DAY1_ISO),nm=day1SessTxt()||"the first session";return d1.kind==="lift"?`<button class="btn btn-gold cta" onclick="stripOpen('${DAY1_ISO}')">▶ Preview Day 1: ${esc(nm)}</button>`:`<button class="btn btn-cyan cta" onclick="goToRun()">▶ Preview Day 1: ${esc(nm)}</button>`;}
-      if(dp.kind==="race")return `<button class="btn btn-cyan cta" onclick="goToRun()">🏁 Race day — the race card</button>`;
+      if(dp.kind==="race")return `<button class="btn btn-cyan cta" onclick="goToRun()">${ICON.flag}Race day — the race card</button>`;
       if(dp.kind==="lift"){const k=liftKeyToday()||dp.key,st=sessionToday(k),nm=(GYM[k]&&GYM[k].name)||"Lift";
         if(st&&st.done)return `<button ${g} onclick="goToLift(1)">✓ ${nm} logged — ${st.n} sets · open the log</button>`;
         if(st)return `<button class="btn btn-gold cta" onclick="goToLift(1)">▶ Continue ${nm} — ${st.ex} of ${st.N} exercises</button>`;
@@ -1576,6 +1582,8 @@ function runLogPrefill(r){if(!r)return null;const T={long:"Long",easy:"Easy",opt
 function runTimeIn(v){const p=String(v==null?"":v).trim().replace(/[.,]/g,":").split(":");
   if(p.length===3){if(!/^\d{1,2}$/.test(p[0])||!/^\d{2}$/.test(p[1])||!/^\d{2}$/.test(p[2])||+p[1]>=60||+p[2]>=60)return null;return +p[0]*3600+ +p[1]*60+ +p[2];}
   return p.length<=2?timeIn(v):null;}
+/* one main button on the run card: the pace check on the day of a 1 km check or a time trial, the run log on every other day */
+function pcFirst(){const r=runForDate(todayISO());return !!r&&(r.t==="check"||r.t==="tt");}
 function runLogHTML(){const t=todayISO(),pf=runLogPrefill(runForDate(t));
   return '<div id="runLog" style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line)"><div role="heading" aria-level="4" style="font-weight:700;font-size:15px">Log a run</div>'
    +'<div id="runLogNote" style="font-size:13px;color:var(--text-2);margin-top:3px;line-height:1.45">'+(pf?(pf.note||"Type and distance are filled in from today’s plan. Change whatever differs."):"No run is planned today. If you ran, log it here.")+'</div>'
@@ -1583,7 +1591,7 @@ function runLogHTML(){const t=todayISO(),pf=runLogPrefill(runForDate(t));
    +'<div class="field"><label for="rlType">Type</label><select id="rlType">'+RUN_TYPES.map(x=>'<option'+(pf&&pf.type===x?" selected":"")+'>'+x+'</option>').join("")+'</select></div>'
    +'<div class="field"><label for="rlDist">Distance (km)</label><input type="text" inputmode="decimal" autocomplete="off" id="rlDist" value="'+(pf&&pf.km?pf.km:"")+'" placeholder="7"></div>'
    +'<div class="field"><label for="rlTime">Time (m:ss)</label><input type="text" inputmode="decimal" autocomplete="off" id="rlTime" placeholder="48:30"></div></div>'
-   +'<button class="btn btn-cyan" id="rlSave" style="margin-top:10px" onclick="saveRunLog()">'+ICON.run+'Log this run</button></div>';}
+   +'<button class="btn '+(pcFirst()?"btn-ghost":"btn-cyan")+'" id="rlSave" style="margin-top:10px" onclick="saveRunLog()">'+ICON.run+'Log this run</button></div>';}
 function saveRunLog(){const g=id=>document.getElementById(id),de=g("rlDate"),ty=g("rlType"),di=g("rlDist"),ti=g("rlTime");if(!de||!ty||!di||!ti)return;
   const date=de.value||todayISO();if(!dateOK(de,date))return;
   const dist=numOK(di,"Distance",0.2,60," km");if(dist==null)return;
@@ -1601,7 +1609,7 @@ function savePaceCheck(){const ty=document.getElementById("pcType"),el=document.
 function runSecHTML(){const t=todayISO(),dp=dayPlan(t),r=dp.run,pc=runPaces(),wk=planStarted()?planWeek():1,w=runWeek(wk),cardDay=!!r;
   const paceTxt=pc?"Estimates from your "+(pc.src.type==="Check"?"1 km check":"5 km time trial")+" ("+fmtPace(pc.src.time)+", "+fmtDM(pc.src.date)+"): easy "+fmtPace(pc.easy)+" · long "+fmtPace(pc.long)+" · threshold "+fmtPace(pc.thr)+" · 10 km pace "+fmtPace(pc.p10)+" (5 km pace + 4.5%) · strides "+fmtPace(pc.strides)+", per km. Joburg altitude makes every one of them feel harder; trust effort on hot days.":"No paces yet. Until your 1 km check or a 5 km time trial is logged, run by effort: easy is the talk test (full sentences), threshold is a few words at a time.";
   const list=w.runs.map(x=>'<div style="padding:5px 0;border-bottom:1px solid var(--line)"><b>'+x.d+" "+fmtDM(dateForWeekDay(wk,x.d))+"</b> · "+esc(x.title)+"</div>").join("");
-  const form='<div class="quick" style="margin-top:10px"><div class="field"><label for="pcType">Pace check</label><select id="pcType"><option value="km">1 km check</option><option value="tt">5 km time trial</option></select></div><div class="field"><label for="pcTime">Time (m:ss)</label><input type="text" inputmode="decimal" autocomplete="off" id="pcTime" placeholder="4:30"></div><div class="field"><label for="pcDate">Date</label><input type="date" id="pcDate" value="'+t+'" max="'+t+'"></div></div><button class="btn btn-cyan" id="pcSave" style="margin-top:8px" onclick="savePaceCheck()">'+ICON.run+'Save the pace check</button>';
+  const form='<div class="quick" style="margin-top:10px"><div class="field"><label for="pcType">Pace check</label><select id="pcType"><option value="km">1 km check</option><option value="tt">5 km time trial</option></select></div><div class="field"><label for="pcTime">Time (m:ss)</label><input type="text" inputmode="decimal" autocomplete="off" id="pcTime" placeholder="4:30"></div><div class="field"><label for="pcDate">Date</label><input type="date" id="pcDate" value="'+t+'" max="'+t+'"></div></div><button class="btn '+(pcFirst()?"btn-cyan":"btn-ghost")+'" id="pcSave" style="margin-top:8px" onclick="savePaceCheck()">'+ICON.run+'Save the pace check</button>';
   return '<div class="card" id="runSec" style="border-color:rgba(63,216,200,.35)"><div role="heading" aria-level="3" class="card-t cyan"><span class="ic">'+ICON.run+'</span>'+(cardDay?"Today’s run":"Running this week")+'</div>'
    +(cardDay?'<div class="prose" style="margin-top:6px"><p><b>'+esc(r.title)+'</b></p><p>'+r.det+'</p></div>':'<div class="card-st">'+(dp.kind==="pre"?"Day 1 is "+dS(DAY1_ISO)+". The runs in week 1:":dp.kind==="lift"?"Lift day. The runs this week, lift first:":"No session today. The runs this week:")+'</div>')
    +'<div style="font-size:13px;margin-top:8px">'+(w.deload?'<div class="calc-note">Deload week: half the running, no quality session.</div>':"")+list+'</div>'
@@ -2314,7 +2322,19 @@ function demoHold(box,H){try{let g=box.querySelector(".demo-gap");if(g)g.remove(
   if(box.getBoundingClientRect().height-H>1)g.textContent=""; /* words that need more room than the gap has would move the page */
   _demo.hold=H;}catch(x){}}
 /* the slider follows the figure: one rep from left to right */
-function demoTick(){try{const h=_demo.h,sk=_demo.id&&document.querySelector("#demo-"+_demo.id+" .demo-seek");if(!h||!sk||document.hidden)return;const T=_demo.tot||1,v=Math.round(((h.time()%T)/T)*1000);if(+sk.value!==v)sk.value=v;}catch(e){}}
+function demoTick(){try{const h=_demo.h,sk=_demo.id&&document.querySelector("#demo-"+_demo.id+" .demo-seek");if(!h||!sk||document.hidden)return;const T=_demo.tot||1,v=Math.round(((h.time()%T)/T)*1000);if(+sk.value!==v)sk.value=v;demoSay(sk);demoView(sk);}catch(e){}}
+/* a held position reads "Hold": the word "Pause" belongs to the button. Only what is shown changes, never the movement's own data */
+function demoCue(c){return c==="Pause"?"Hold":(c||"");}
+/* X in the tempo: as fast as he can, so no seconds are shown for that phase */
+function demoFast(p){const slot=p.k0===0&&p.k1===1?0:(p.k0===1&&p.k1===1?1:(p.k0===1&&p.k1===0?2:3));return /x/i.test(String((_demo.sp&&_demo.sp.tempo)||"").split("/")[slot]||"");}
+/* the slider's place in words: the cue and the second of it ("Lower, 2 of 5 seconds"). A short hold with no words of its own belongs to the cue before it, as on the screen */
+function demoPlace(){const P=_demo.ph||[],n=P.length;if(!n||!_demo.h)return "";const x=_demo.h.time()%(_demo.tot||1);let i=P.findIndex(p=>x<p.t0+p.d);if(i<0)i=n-1;let p=P[i],at=x-p.t0;if(!p.cue&&!p.s){p=P[(i+n-1)%n];at=p.d;}
+  const s=Math.round(p.s*10)/10;return (demoCue(p.cue)||"Hold")+(s>0?", "+(demoFast(p)?"fast":Math.min(s,Math.floor(at+1e-6)+1)+" of "+s+(s===1?" second":" seconds")):"");}
+/* written only when the words change, about once a second, so a screen reader is not flooded */
+function demoSay(sk){const t=demoPlace();if(t&&sk.getAttribute("aria-valuetext")!==t)sk.setAttribute("aria-valuetext",t);}
+/* the way out of a turned or zoomed 3D view: on the figure's corner, there only while it is needed, and nothing else moves for it */
+function demoView(sk){const box=sk.parentNode,h=_demo.h,on=!!(h.turned&&h.turned());let b=box.querySelector(".demo-view");if(on===!!b)return;if(!on){const f=document.activeElement===b;b.remove();if(f)sk.focus({preventScroll:true});return;}
+  b=document.createElement("button");b.type="button";b.className="demo-view";b.textContent="Reset view";b.addEventListener("click",()=>{if(_demo.h&&_demo.h.reset)_demo.h.reset();demoTick();});sk.insertAdjacentElement("beforebegin",b);}
 function demoForms(key){const M=(window.EX3D_MAP||{})[key];return M?M.x:[];}
 function demoFormHTML(key){const x=demoForms(key);return x.length?'<div class="demo-fx" role="group" aria-label="Common mistakes"><div class="demo-fxh">Common mistakes <span>tap one to see it</span></div>'+x.map(m=>'<button type="button" class="demo-fxb" data-fx="'+esc(m[0])+'" aria-pressed="false" disabled>'+esc(m[1])+'</button>').join("")+'</div>':"";}
 function demoForm(id){const b=document.querySelector("#liftBody .demo-b:not([hidden])");if(!b||!_demo.d3||!_demo.h)return;_demo.form=_demo.form===id?null:id;_demo.h.form(_demo.form);
@@ -2349,17 +2369,18 @@ function demoTogHTML(id){return `<button type="button" class="demo-tog" data-dem
 /* the live cue line: the phase's cue and its seconds from the tempo ("Lower to mid-chest · 3 s"); "fast" for an X */
 function demoPhase(cue,s){const c=document.querySelector("#liftBody .demo-cue");if(!c||(!cue&&!s))return;const ph=_demo.ph||[];let j=-1;
   for(let n=1;n<=ph.length;n++){const i=(_demo.pi+n+ph.length)%ph.length;if(ph[i].cue===cue&&ph[i].s===s){j=i;break;}}
-  if(j>=0)_demo.pi=j;const p=ph[j>=0?j:0]||{},slot=p.k0===0&&p.k1===1?0:(p.k0===1&&p.k1===1?1:(p.k0===1&&p.k1===0?2:3)),part=String((_demo.sp&&_demo.sp.tempo)||"").split("/")[slot],fast=/x/i.test(part||"");
-  c.textContent=(cue||(s?"Hold":""))+(s?" ·\u00a0"+(fast?"fast":(Math.round(s*10)/10)+"\u00a0s"):""); /* no-break spaces: a line may break before the dot, never between the number and its unit */}
+  if(j>=0)_demo.pi=j;const p=ph[j>=0?j:0]||{},fast=demoFast(p);
+  c.textContent=(demoCue(cue)||(s?"Hold":""))+(s?" ·\u00a0"+(fast?"fast":(Math.round(s*10)/10)+"\u00a0s"):""); /* no-break spaces: a line may break before the dot, never between the number and its unit */}
 /* running only while the box is on screen, the page is visible and the lifter has not paused it; under reduced motion it never runs (Step instead) */
 function demoSync(){const h=_demo.h;if(!h||_demo.reduced)return;const want=_demo.vis&&!document.hidden&&!_demo.user;if(want&&!h.playing())h.play();else if(!want&&h.playing())h.pause();}
 function demoOpen(id,rs){const tg=document.querySelector('#liftBody .demo-tog[data-demo="'+id+'"]'),box=document.getElementById("demo-"+id),day=GYM[curDay],e=day&&day.ex.find(x=>x.id===id),sp=e&&demoSpec(e,LOC);
   if(!tg||!box||!sp)return false;demoClose();
   const reduced=!motionOK(true),k3=demoKey(e,LOC),tall=demo3dOK(k3),can3=tall&&!_demoNo3d&&!(rs&&rs.no3),keep=can3&&rs&&rs.h3&&rs.key===k3&&rs.reduced===reduced?rs.h3:null,m=(sp.m||[]).join(", "),m2=(sp.m2||[]).join(", "),n3=can3&&!keep?(((window.EX3D_MAP||{})[k3]||{}).n||""):"";
   box.hidden=false; // visible before the canvas is measured
-  box.innerHTML='<div class="demo-host"></div><input type="range" class="demo-seek" min="0" max="1000" step="1" value="0" aria-label="Moment in the movement"><div class="demo-cue" aria-hidden="true"></div>'
-    +'<div class="demo-work" aria-live="polite">Working: <b>'+esc(m||"the whole body")+'</b>'+(m2?' · also '+esc(m2):"")+'</div>'+(n3?'<div class="demo-note" style="visibility:hidden">'+esc(n3)+'</div>':(sp.note?'<div class="demo-note">'+esc(sp.note)+'</div>':""))
+  box.innerHTML='<div class="demo-host"></div><input type="range" class="demo-seek" min="0" max="1000" step="1" value="0" aria-label="Moment in the movement">'
     +'<div class="demo-ctl">'+(reduced?'<button type="button" class="demo-btn" data-dc="step">Step</button>':'<button type="button" class="demo-btn" data-dc="play">Pause</button><button type="button" class="demo-btn" data-dc="slow" aria-pressed="false">Slow</button>')+'</div>'
+    +'<div class="demo-cue" aria-hidden="true"></div>'
+    +'<div class="demo-work" aria-live="polite">Working: <b>'+esc(m||"the whole body")+'</b>'+(m2?' · also '+esc(m2):"")+'</div>'+(n3?'<div class="demo-note" style="visibility:hidden">'+esc(n3)+'</div>':(sp.note?'<div class="demo-note">'+esc(sp.note)+'</div>':""))
     +(can3?demoFormHTML(k3):"")+'<div class="demo-hint">'+(can3&&!keep?"The 3D figure is loading. An animated guide: the written cue is the rule.":DEMO_HINT)+'</div>';
   if(tall)box.querySelector(".demo-host").style.minHeight=DEMO_H3+"px"; // the box keeps its height when the 3D figure takes over
   _demo.id=id;_demo.key=demoKey(e,LOC);_demo.sp=sp;_demo.reduced=reduced;_demo.user=!!(rs&&rs.user)&&!reduced;_demo.slow=!!(rs&&rs.slow)&&!reduced;_demo.vis=true;_demo.pi=-1;_demo.no3=!!(rs&&rs.no3);_demo.n++;_demo.want=can3&&!keep&&rs&&rs.form||null;_demo.hold=0;
@@ -2375,7 +2396,7 @@ function demoOpen(id,rs){const tg=document.querySelector('#liftBody .demo-tog[da
   if(st)st.addEventListener("click",()=>{if(_demo.h){_demo.h.step();demoTick();}});
   const sk=box.querySelector(".demo-seek");
   if(sk)sk.addEventListener("input",()=>{const h=_demo.h;if(!h)return;const T=_demo.tot||1,t=h.time();if(!_demo.reduced&&!_demo.user){_demo.user=true;if(pp)pp.textContent="Play";demoSync();} /* a hand on the slider pauses the figure; Play carries on from that moment */
-    h.seek(t-(t%T)+Math.min(.999,(+sk.value||0)/1000)*T);});
+    h.seek(t-(t%T)+Math.min(.999,(+sk.value||0)/1000)*T);demoSay(sk);});
   if(_demo.tk)clearInterval(_demo.tk);_demo.tk=setInterval(demoTick,100);
   if(rs&&rs.t&&_demo.h&&!keep)_demo.h.seek(rs.t);
   if(can3&&!keep)demo3dUp(id,k3,label);

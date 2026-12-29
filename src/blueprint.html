@@ -243,7 +243,7 @@ button.wd{font:inherit;color:inherit;cursor:pointer;display:flex;flex-direction:
 .demo-tog{display:flex;align-items:center;gap:9px;margin:6px 16px 8px;padding:9px 14px;min-height:44px;cursor:pointer;font-family:var(--f-body);font-size:13px;font-weight:700;color:var(--gold);background:rgba(255,197,61,.07);border:1px solid rgba(255,197,61,.55);border-radius:var(--r-sm);text-align:left}
 .demo-tog svg{width:16px;height:16px;flex:none}
 .demo-tog.open{background:rgba(255,197,61,.14);border-color:var(--gold)}
-.demo-b{margin:0 16px 12px;padding:12px;background:var(--ink-2);border:var(--hair) solid var(--line);border-radius:var(--r)}
+.demo-b{position:relative;margin:0 16px 12px;padding:12px;background:var(--ink-2);border:var(--hair) solid var(--line);border-radius:var(--r)}
 .demo-b[hidden]{display:none}
 .demo-host{background:var(--ink);border-radius:12px;overflow:hidden;min-height:230px}
 .demo-cue{font-family:var(--f-mono);font-size:13px;font-weight:600;color:var(--gold);text-align:center;min-height:40px;line-height:1.4;margin:10px 0 4px}
@@ -252,7 +252,10 @@ button.wd{font:inherit;color:inherit;cursor:pointer;display:flex;flex-direction:
 .demo-note{font-size:12px;color:var(--text-2);line-height:1.5;text-align:center;margin-top:4px;font-style:italic}
 .demo-ctl{display:flex;gap:8px;margin-top:10px}
 .demo-btn{flex:1 1 0;min-width:0;min-height:44px;padding:8px 10px;font-family:var(--f-body);font-size:13px;font-weight:700;color:var(--text-2);background:var(--panel-3);border:1px solid var(--line);border-radius:var(--r-sm);cursor:pointer}
-.demo-btn[data-dc="play"],.demo-btn[data-dc="step"],.demo-btn[aria-pressed="true"]{color:var(--gold);border-color:rgba(255,197,61,.6);background:rgba(255,197,61,.1)}
+.demo-btn[data-dc="play"],.demo-btn[data-dc="step"]{color:var(--text)}
+.demo-btn[aria-pressed="true"]{color:var(--gold);border-color:var(--gold);background:rgba(255,197,61,.1)}
+.demo-btn[aria-pressed="true"]::before{content:"";display:inline-block;width:6px;height:11px;margin:0 10px 1px 0;border:solid currentColor;border-width:0 2.5px 2.5px 0;transform:rotate(45deg);vertical-align:-1px}/* a drawn tick: on is told by shape, not by colour alone */
+.demo-view{position:absolute;top:20px;right:20px;z-index:1;min-height:44px;padding:8px 14px;font-family:var(--f-body);font-size:13px;font-weight:700;color:var(--text);background:rgba(10,14,22,.86);border:1px solid #5F6C87;border-radius:var(--r-sm);cursor:pointer}
 .demo-hint{font-size:11.5px;color:var(--text-3);line-height:1.5;text-align:center;margin-top:9px}
 .demo-fx{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .demo-fxh{flex:1 0 100%;font-size:12.5px;font-weight:700;color:var(--text)}
@@ -261,7 +264,7 @@ button.wd{font:inherit;color:inherit;cursor:pointer;display:flex;flex-direction:
 .demo-fxb:disabled{opacity:.45;cursor:default}
 .demo-fxb[aria-pressed="true"]{color:#FF8A7A;border-color:#FF6B5A;background:rgba(255,90,70,.12)}
 .demo-work.bad b{color:#FF8A7A}
-.demo-tog:active,.demo-btn:active{background:rgba(255,197,61,.18)}
+.demo-tog:active,.demo-btn:active,.demo-view:active{background:rgba(255,197,61,.18)}
 @media(hover:hover){.demo-tog:hover{border-color:var(--gold);background:rgba(255,197,61,.12)}.demo-btn:hover{border-color:var(--line-2);color:var(--text)}}
 .demo-seek{display:block;width:100%;height:44px;margin:2px 0 -6px;padding:0;border:0;background:transparent;-webkit-appearance:none;appearance:none;font-size:16px;cursor:pointer;touch-action:pan-y}
 .demo-seek::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:var(--line-2)}
@@ -1156,6 +1159,8 @@ input[style*="--panel-3"],select[style*="--panel-3"],textarea[style*="--panel-3"
 .demo-hint{font-size:13px;color:var(--text-2)}
 .tool-h .chev{display:grid;place-items:center}.tool-h .chev svg{display:block}
 .demo-seek::-webkit-slider-thumb{width:28px;height:28px;margin-top:-12px}
+.quick .field input,.quick .field select{height:46px;min-height:46px}.quick>.btn{height:46px;min-height:46px;padding-block:0}
+.ic-s{display:inline-flex;vertical-align:-3px;margin-right:6px}.ic-s svg{width:14px;height:14px;display:block}
 /* ===== /v21 ===== */
 /* ===== /4D layer: motion off (keep these two rules last) ===== */
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
