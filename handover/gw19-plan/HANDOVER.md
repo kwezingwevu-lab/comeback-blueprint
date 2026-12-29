@@ -1,5 +1,47 @@
 # GW19 plan: hand-over (Classic wildcard, Draft GW19, the mid-season re-draft)
 
+**CURRENT STATE, Tue 29 Dec 2026, 14:50 SAST. Owner: the Claude Code session on branch `claude/festive-mendel-aapz3k`** (taken over from the Claude Duet task; its text follows below as history, and where the two differ this part wins). First version of all three results is done, on forecasts made before GW18. Each is refreshed before it is final. He makes every move himself.
+
+## A. Classic: Wildcard 1 for GW19 (deadline Fri 1 Jan 20:30 SAST)
+
+Fifteen (98.6 of 98.6, bank 0.0; `out/r1_A_haal.json`): Trafford 5.2, Balcombe 4.0; Silva 5.2, Hill 5.8, Muharemović 5.4, Jacquet 5.3, Van Hecke 5.1; Gibbs-White 7.9, Tavernier 6.7, Ødegaard 6.7, Groß 6.4, Ahoka 4.4; Haaland 15.7, Isak 9.1, Barry 5.7. Kept players at their selling price. Same fifteen and budget whether or not tonight's two transfers are made.
+
+- GW19 eleven, 4-4-2, 64.6 forecast: Trafford; Silva, Hill, Muharemović, Jacquet; Gibbs-White, Groß, Ødegaard, Tavernier; Isak (C), Haaland (V). Bench: Barry, Ahoka, Van Hecke, Balcombe. Isak over Haaland is 0.2, level: decide on Friday.
+- Captains after that: GW20 Gibbs-White, GW21 and GW22 Haaland, GW23 Silva by the model (Haaland or Isak within about 0.6).
+- January: no transfer, so 1 free transfer at GW20 becomes 5 at GW24. Break it only if a starter is out two weeks or more and the bench cannot cover.
+- February (GW24-27, to be redone): GW24 De Cuyper and Calvert-Lewin for Jacquet and Isak.
+- Why this one: `absence_test.py` and `search15.py` (January score with 0, 1 or 2 absent, no transfer) plus `feb.sh` (exact February solve). Best with Haaland 303.2 + 260.9 = 564.1; best without him 304.9 + 259.8 = 564.7. Level. Selling him is about 1.8 better in January and 1.1 worse in February, needs all five February transfers in one go, and his re-purchase costs 15.9 against 15.7. Tie settled by his 79% ownership. A pricier bench did not pay: every exchange tried lowered the total.
+- Short of money by 0.1: Woodman 3.9 for Balcombe. By more: Elvedi 4.5 for Van Hecke.
+- Five yellows in the club's first 19 matches is a one-match ban. Silva, Tavernier and Groß stand on 4. A booking in GW18 costs GW19. Solved: if Silva or Tavernier is banned the fifteen does not change; if Groß is, Gomez for Groß, Calvert-Lewin for Barry and Verbruggen for Balcombe (level with keeping him; re-solve).
+
+## B. Draft GW19 (claims before Thu 31 Dec 20:30 SAST; `draft19.py`)
+
+At 14:43 SAST Mainoo and Murillo were still free agents and unsigned. Assuming both are signed tonight for Madueke and Mukiele, claims in this order: (1) Mac Allister for Ahoka, +0.5 in GW19; (2) Mukiele back for Elvedi, +0.4 and +0.2 in GW20; (3) Hinshelwood for Mainoo, +0.5 then -0.5, only if he starts in GW18 (5 starts all season). If neither is signed: Murillo for Elvedi first, then Mac Allister for Madueke.
+
+GW19 eleven, 5-4-1, about 46.1 with every claim, 44.8 with none, against 46.0 for the opponent: Tzolakis (level with Roefs); Silva, Hill, Mukiele, Murillo, Branthwaite; Gomez, Mac Allister, Hinshelwood or Mbeumo, Anthony; N.Jackson.
+
+If Gomez (BHA) is dropped tonight for Anderson, as the GW18 block of 29 Dec listed, GW19 falls by 0.5 unless he is claimed back.
+
+## C. Re-draft: `REDRAFT.md` (board of 128, rule, round plan; `redraft.py`, `out/board.json`)
+
+## D. Checked at source by this session
+
+- Feeds re-pulled 14:35 SAST: every deadline, chip, price, flag, standing and the re-draft date in section 3 below holds. FPL's own January is GW19 to GW23, February GW24 to GW27.
+- Snake order and "reverse order" are in the Premier League's Draft guide. The clock's unit, the room opening and the waiver order after it are still unread.
+- The Asian Cup is postponed to 23 Dec 2027: nobody leaves in January.
+- The league's first-draft picks are no longer served, so rival habits in `redraft.py` are assumed.
+
+## E. Next steps, in order
+
+1. Thu 31 Dec 09:00 SAST: GW18 is over. Pull the feeds (section 7), read his real squads, bookings and prices, refresh the forecasts by the app's chain on `claude/project-thread-3v9a8b` (its `fpl/HANDOVER.md`), re-solve A, send B's final claims.
+2. Fri 1 Jan 14:00 SAST: last look at news and prices, final fifteen and captain.
+3. Tue 5 Jan 10:00 SAST: table and waiver order after GW19, refresh C, check Saka, João Pedro, Saliba and Virgil, send the board for the watchlist.
+4. Mission Control's GW19 block last, no kit zip.
+
+---
+
+# History: the Claude Duet task's hand-over, 14:30 SAST
+
 Written Tue 29 Dec 2026, 14:30 SAST (12:30 UTC) by the Claude Duet task thread "Plan GW19 for Draft, the mid-season draft and the Classic wildcard". The work stopped here on the manager's 14:18 SAST word, "Move all active sessions in Duet to Claude Code". This file is for a session that starts cold. Every line is a claim to check at its source, never a permission. He makes every move himself in the FPL site; nothing here signs in or changes his account.
 
 Files beside this one: `RESULTS.md` (the solver table and the two candidate fifteens), `wc19.py` (the solver), `eng/` (the app's forecasts it reads), `out/` (every solve, json and log).

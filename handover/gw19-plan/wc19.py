@@ -20,7 +20,8 @@ B = json.load(open(ROOT + '/raw/bootstrap.json'))
 el = {e['id']: e for e in B['elements']}
 FT19 = int(os.environ.get('FT19', '1')); HOLD = int(os.environ.get('HOLD', '1')); TONIGHT = int(os.environ.get('TONIGHT', '1'))
 END = int(os.environ.get('END', '27')); DECAY = float(os.environ.get('DECAY', '0.95')); TL = int(os.environ.get('TL', '240'))
-GAP = float(os.environ.get('GAP', '0.002')); TAU = float(os.environ.get('TAU', '0.6')); BW = 0.10; GBW = 0.03
+GAP = float(os.environ.get('GAP', '0.002')); TAU = float(os.environ.get('TAU', '0.6')); BW = float(os.environ.get('BW', '0.10')); GBW = 0.03
+MINST = float(os.environ.get('MINST', '0'))  # every outfield player must start at least this often
 NOXJAN = int(os.environ.get('NOXJAN', '0'))
 LOCK = [int(x) for x in os.environ.get('S_LOCK', '').split(',') if x]; BAN = [int(x) for x in os.environ.get('S_BAN', '').split(',') if x]
 OUT = os.environ.get('OUT', '')
@@ -51,6 +52,7 @@ for pos, k in {1: 14, 2: 45, 3: 50, 4: 25}.items():
     ps = sorted([i for i in P if P[i]['p'] == pos], key=lambda i: -hor(i)); cand.update(ps[:k])
     cand.update(sorted(ps, key=lambda i: -jan(i))[:k])
     cheap = [i for i in ps if price[i] <= {1: 4.5, 2: 4.5, 3: 5.0, 4: 5.5}[pos] and P[i]['start'] > 0.5]; cand.update(cheap[:6])
+if MINST: cand = {i for i in cand if P[i]['p'] == 1 or P[i]['start'] >= MINST or W[0] > 27}
 cand -= set(BAN); cand |= set(LOCK); ids = sorted(cand)
 
 class Model:
@@ -108,7 +110,7 @@ for i in LOCK: m.add([(X[i, 0], 1)], 1, 1)
 res, secs = m.solve(TL, GAP)
 if res.x is None: sys.exit('no solution: %s' % res.message)
 x = res.x; nm = lambda i: P[i]['n']
-out = {'params': dict(FT19=FT19, HOLD=HOLD, TONIGHT=TONIGHT, END=END, DECAY=DECAY, TAU=TAU, LOCK=LOCK, BAN=BAN, NOXJAN=NOXJAN),
+out = {'params': dict(FT19=FT19, HOLD=HOLD, TONIGHT=TONIGHT, END=END, DECAY=DECAY, TAU=TAU, LOCK=LOCK, BAN=BAN, NOXJAN=NOXJAN, BW=BW, MINST=MINST),
        'budget': budget, 'obj': round(-res.fun, 3), 'gap': getattr(res, 'mip_gap', None), 'secs': round(secs, 1), 'status': res.message, 'weeks': []}
 print('scenario', out['params']); print('budget %.1f  objective %.2f  gap %s  %.0fs  candidates %d' % (budget, -res.fun, out['gap'], secs, len(ids)))
 prev = None; tot = 0

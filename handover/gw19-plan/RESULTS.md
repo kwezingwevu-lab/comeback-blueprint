@@ -74,3 +74,17 @@ Budget 98.6, bank after the wildcard 0.0.
 
 February transfers the solver plans (to be redone on fresh data): GW24 in De Cuyper, Calvert-Lewin, out Jacquet, Isak; GW25 in Gabriel, Hume, out Van Hecke, De Cuyper; GW27 in De Cuyper, out Gabriel.
 
+
+## Added 14:50 SAST by Claude Code: the absence test
+
+January (GW19-23, no transfer). "Jan sim" draws injuries (5% a week, three weeks on average) and late absences, with bench and vice covering; the last columns force that many absentees out of the fifteen every week.
+
+| Fifteen | Jan sim | 0 out | 1 out | 2 out | 3 out |
+|---|---|---|---|---|---|
+| No Haaland, fifteen starters (h0_bw40_ms85) | 308.1 | 307.7 | 305.0 | 301.3 | 296.5 |
+| No Haaland, candidate 1 (s1_hold) | 306.5 | 307.9 | 304.0 | 299.4 | 294.4 |
+| **Haaland kept, candidate 2 (r1_A_haal), chosen** | 305.0 | 307.8 | 303.0 | 297.4 | 289.9 |
+| Haaland kept, Gomez and Ajayi bench (h1_bw15_ms85) | 304.0 | 306.5 | 301.6 | 296.1 | 289.2 |
+| Haaland kept, no Isak, deeper (h1_bw25_noisak) | 301.3 | 303.8 | 299.9 | 295.2 | 289.5 |
+
+The search over one and two swaps ended on candidate 2 as the best fifteen with Haaland, from three starting points. February (exact solve, five free transfers): 260.9 for it, 259.4 to 260.5 for the best without him.
