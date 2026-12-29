@@ -1430,15 +1430,24 @@ async function main() {
     });
     const tourLive = ENG.tournament(LIVE);
     const pxg = tourLive.models.filter(function (m) { return m.key === "player_xg"; })[0];
-    H.assert("F5-the-tournament-panel-carries-the-ninth-model-and-promotes-nothing",
+    // E-293: this read "promotable not yet" and "every model's gate shut" as fixed facts. GW17 opened
+    // the gate for player xG, the page said so, and the check went red on a correct page. The panel
+    // must state the gate's own verdict whichever way it has gone, and promote nothing either way.
+    const tourPassed = tourLive.models.filter(function (m) { return m.promotable === true; });
+    const tourKv = tourPassed.length ? /Promotable[\s\S]{0,20}gate cleared, drives nothing/i.test(tourPanel) && !/Promotable[\s\S]{0,20}not yet/i.test(tourPanel)
+      : /Promotable[\s\S]{0,20}not yet/i.test(tourPanel) && !/gate cleared/i.test(tourPanel);
+    const tourNamed = tourPassed.every(function (m) {
+      return tourPanel.indexOf(m.name + " (" + m.gate.wins + " of " + m.gate.transitions + " led, the last " + m.gate.holdout + " in a row)") >= 0;
+    }) && (tourPassed.length ? /cleared the shared gate/i.test(tourPanel) : /leads the table and led/i.test(tourPanel));
+    H.assert("F5-the-tournament-panel-carries-the-ninth-model-states-the-gate's-own-verdict-and-promotes-nothing",
       /Player xG/.test(tourPanel) &&
       tourPanel.indexOf(pxg.spearman.toFixed(2)) >= 0 &&
-      /Promotable[\s\S]{0,20}not yet/i.test(tourPanel) &&
-      /promotes nothing/i.test(tourPanel) &&
-      tourLive.models.every(function (m) { return m.promotable === false; }),
+      tourKv && tourNamed &&
+      /promotes nothing/i.test(tourPanel) && /drives nothing/i.test(tourPanel) &&
+      (tourLive.promotable === true) === (tourPassed.length > 0),
       "player_xg ρ " + pxg.spearman.toFixed(4) + " leading " + pxg.wins + " of " + tourLive.transitions +
-        " transitions, promotable " + pxg.promotable + "; the panel says promotable " +
-        (/not yet/i.test(tourPanel) ? "not yet" : "SOMETHING ELSE"));
+        " transitions, promotable " + pxg.promotable + "; " + tourPassed.length + " model(s) past the gate; the panel's Promotable line " +
+        (tourKv ? "agrees" : "DISAGREES") + " and its sentence " + (tourNamed ? "names them" : "DOES NOT name them"));
 
     await page.click('[data-testid="tab-chips"]');
     await page.click('[data-testid="sec-ch-solver"]');

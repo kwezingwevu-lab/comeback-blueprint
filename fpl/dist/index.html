@@ -39920,6 +39920,33 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
       return empty;
     }
   }
+  function tourGateText(tour, leadRow) {
+    let fin = function(x) {
+      return typeof x == "number" && isFinite(x);
+    }, ms = tour && Array.isArray(tour.models) ? tour.models : [], T = tour && fin(tour.transitions) ? tour.transitions : 0, passed = ms.filter(function(m) {
+      return !!m && m.promotable === !0 && !!m.gate;
+    }), g0 = leadRow && leadRow.gate ? leadRow.gate : ms[0] && ms[0].gate ? ms[0].gate : null, need = g0 && fin(g0.need) ? g0.need : 3, hold = g0 && fin(g0.needHoldout) ? g0.needHoldout : 2, wants = need + " scored transitions, " + need + " of them led and the last " + hold + " led in a row", list = function(a) {
+      return a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1];
+    };
+    if (passed.length) {
+      let bits = passed.map(function(m) {
+        return m.name + " (" + m.gate.wins + " of " + m.gate.transitions + " led, the last " + m.gate.holdout + " in a row)";
+      });
+      return {
+        kv: "gate cleared, drives nothing",
+        tone: "",
+        line: list(bits) + (passed.length === 1 ? " has" : " have") + " cleared the shared gate (" + wants + "), and that promotes nothing: no tournament model is wired to the plan, and the switch that would wire one has not been built or tested" + (tour.promotableCrps === !0 ? "" : "; read on CRPS, the same gate has not been cleared"),
+        tail: "A model that clears the gate still drives nothing until that switch is built and tested."
+      };
+    }
+    let why = leadRow && leadRow.gate && Array.isArray(leadRow.gate.reasons) && leadRow.gate.reasons.length ? leadRow.gate.reasons.join("; ") : "";
+    return {
+      kv: "not yet",
+      tone: "out",
+      line: (leadRow ? leadRow.name + " leads the table and led " + leadRow.wins + " of the " + T + " transition" + (T === 1 ? "" : "s") : "No model has been scored yet") + ", and it promotes nothing: the shared gate wants " + wants + (why ? "; for the leader, " + why : ""),
+      tail: "Promotion needs " + need + " transitions led with the last " + hold + " in a row, so the leader here drives nothing yet."
+    };
+  }
   function TabLab(props) {
     let ctx = props.ctx, ui = props.ui, on = props.on, state = props.state, rf = props.refresh, sharing = canShareFiles(), dlMode = props.dl && typeof props.dl == "object" && ["plain", "pending", "viewer", "none"].indexOf(props.dl.mode) >= 0 ? props.dl.mode : "plain", dlMsg = props.dl && typeof props.dl == "object" && typeof props.dl.msg == "string" ? props.dl.msg : "", sec = function(id) {
       return openOf(ui, "lab", id);
@@ -39944,7 +39971,7 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
       return d > mx ? d : mx;
     }, 0) : 0, transCols = "minmax(76px,1fr) repeat(" + Math.max(1, trans.length) + ", 52px)", leadRow = tour && (scored.filter(function(m) {
       return m.key === tour.leader;
-    })[0] || scored[0]) || null, gateNeed = leadRow && leadRow.gate ? leadRow.gate.need : 3, gateHold = leadRow && leadRow.gate ? leadRow.gate.needHoldout : 2, lv = sec("lab-method") || sec("lab-backtest") || sec("lab-limits") || sec("lab-sources") ? labView(props.mc) : null, btC1 = "minmax(0,1fr) 44px 58px 50px", btC2 = "minmax(0,1fr) 108px 64px", btC3 = "minmax(0,1fr) 80px 72px";
+    })[0] || scored[0]) || null, tg = tour ? tourGateText(tour, leadRow) : null, lv = sec("lab-method") || sec("lab-backtest") || sec("lab-limits") || sec("lab-sources") ? labView(props.mc) : null, btC1 = "minmax(0,1fr) 44px 58px 50px", btC2 = "minmax(0,1fr) 108px 64px", btC3 = "minmax(0,1fr) 80px 72px";
     return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
       /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Section, { id: "lab-data", title: "Data", open: sec("lab-data"), onToggle: on.sec, children: [
         /* @__PURE__ */ (0, import_jsx_runtime.jsx)(KV, { k: "Snapshot taken", v: sastText(ctx.live.fetched_at) + " SAST" }),
@@ -40092,7 +40119,7 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
           return m.key === tour.leader;
         })[0] || { name: "none yet" }).name }),
         /* @__PURE__ */ (0, import_jsx_runtime.jsx)(KV, { k: "Transitions scored", v: tour.transitions }),
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)(KV, { k: "Promotable", v: tour.promotable ? "yes" : "not yet", tone: tour.promotable ? "go" : "out" }),
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)(KV, { k: "Promotable", v: tg.kv, tone: tg.tone }),
         bars.map(function(m) {
           return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Row, { cols: "minmax(0,1fr) 52px 46px", children: [
             /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "nm", children: m.name }),
@@ -40134,23 +40161,16 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
           " of one another",
           trans.length > 1 ? ", while a single model moves as much as " + two(swing) + " between them" : "",
           ", so the order in this table is not decision-grade in either direction. ",
-          leadRow ? leadRow.name + " leads the table and led " + leadRow.wins + " of the " + tour.transitions + " transitions" : "No model has been scored yet",
-          ", and it promotes nothing: the shared gate wants ",
-          gateNeed,
-          " scored transitions, ",
-          gateNeed,
-          " of them won and a ",
-          gateHold,
-          "-gameweek hold-out, and there ",
-          tour.transitions === 1 ? "is" : "are",
-          " ",
-          tour.transitions,
+          tg.line,
           ". The figures the plan carries from version 86 \u2014 BPS rate leading at 0.148, component xP last at 0.032 \u2014 are not reproduced here either. Player xG is the F5 challenger and component xP is barred by E6; neither drives a recommendation, and the production xP is unchanged."
         ] }),
         /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "note", children: tour.note }),
         /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "dim", children: tour.maeNote }),
         /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "dim", children: [
-          "Eight models score the next gameweek from data up to the last one. Promotion needs three transitions ahead, so the leader here drives nothing yet. ",
+          tour.models.length,
+          " models score the next gameweek from data up to the last one. ",
+          tg.tail,
+          " ",
           /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Tier, { k: "model" })
         ] })
       ] }) : null }),

@@ -13239,6 +13239,36 @@ function labView(mc) {
   } catch (e) { return empty; }
 }
 
+/* E-293: what the tournament panel says about promotion, read from the engine's own gates. A model
+   can clear the shared gate and still drive nothing, because no tournament model is wired to the plan;
+   the panel states the gate's verdict whichever way it has gone (E-084), and never a typed count. */
+function tourGateText(tour, leadRow) {
+  const fin = function (x) { return typeof x === "number" && isFinite(x); };
+  const ms = tour && Array.isArray(tour.models) ? tour.models : [];
+  const T = tour && fin(tour.transitions) ? tour.transitions : 0;
+  const passed = ms.filter(function (m) { return !!m && m.promotable === true && !!m.gate; });
+  const g0 = leadRow && leadRow.gate ? leadRow.gate : (ms[0] && ms[0].gate ? ms[0].gate : null);
+  const need = g0 && fin(g0.need) ? g0.need : 3, hold = g0 && fin(g0.needHoldout) ? g0.needHoldout : 2;
+  const wants = need + " scored transitions, " + need + " of them led and the last " + hold + " led in a row";
+  const list = function (a) { return a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1]; };
+  if (passed.length) {
+    const bits = passed.map(function (m) { return m.name + " (" + m.gate.wins + " of " + m.gate.transitions + " led, the last " + m.gate.holdout + " in a row)"; });
+    return {
+      kv: "gate cleared, drives nothing", tone: "",
+      line: list(bits) + (passed.length === 1 ? " has" : " have") + " cleared the shared gate (" + wants + "), and that promotes nothing: no tournament model is wired to the plan, and the switch that would wire one has not been built or tested" +
+        (tour.promotableCrps === true ? "" : "; read on CRPS, the same gate has not been cleared"),
+      tail: "A model that clears the gate still drives nothing until that switch is built and tested."
+    };
+  }
+  const why = leadRow && leadRow.gate && Array.isArray(leadRow.gate.reasons) && leadRow.gate.reasons.length ? leadRow.gate.reasons.join("; ") : "";
+  return {
+    kv: "not yet", tone: "out",
+    line: (leadRow ? leadRow.name + " leads the table and led " + leadRow.wins + " of the " + T + " transition" + (T === 1 ? "" : "s") : "No model has been scored yet") +
+      ", and it promotes nothing: the shared gate wants " + wants + (why ? "; for the leader, " + why : ""),
+    tail: "Promotion needs " + need + " transitions led with the last " + hold + " in a row, so the leader here drives nothing yet."
+  };
+}
+
 function TabLab(props) {
   const ctx = props.ctx, ui = props.ui, on = props.on, state = props.state, rf = props.refresh;
   const sharing = canShareFiles();
@@ -13268,8 +13298,7 @@ function TabLab(props) {
   }, 0) : 0;
   const transCols = "minmax(76px,1fr) repeat(" + Math.max(1, trans.length) + ", 52px)";
   const leadRow = tour ? scored.filter(function (m) { return m.key === tour.leader; })[0] || scored[0] || null : null;
-  const gateNeed = leadRow && leadRow.gate ? leadRow.gate.need : 3;
-  const gateHold = leadRow && leadRow.gate ? leadRow.gate.needHoldout : 2;
+  const tg = tour ? tourGateText(tour, leadRow) : null;
   /* v110 D6: the four ported sections read the blocks only when one of them is open */
   const lv = sec("lab-method") || sec("lab-backtest") || sec("lab-limits") || sec("lab-sources") ? labView(props.mc) : null;
   const btC1 = "minmax(0,1fr) 44px 58px 50px", btC2 = "minmax(0,1fr) 108px 64px", btC3 = "minmax(0,1fr) 80px 72px";
@@ -13398,7 +13427,7 @@ function TabLab(props) {
           <div>
             <KV k="Leader" v={(TOURNAMENT_MODELS.filter(function (m) { return m.key === tour.leader; })[0] || { name: "none yet" }).name} />
             <KV k="Transitions scored" v={tour.transitions} />
-            <KV k="Promotable" v={tour.promotable ? "yes" : "not yet"} tone={tour.promotable ? "go" : "out"} />
+            <KV k="Promotable" v={tg.kv} tone={tg.tone} />
             {bars.map(function (m) {
               return (
                 <Row key={m.key} cols="minmax(0,1fr) 52px 46px">
@@ -13440,11 +13469,11 @@ function TabLab(props) {
               </div>
             ) : null}
             <div className="note note-w">
-              {tour.transitions} transition{tour.transitions === 1 ? "" : "s"} is not a verdict. The four leading models sit inside {two(spread)} of one another{trans.length > 1 ? ", while a single model moves as much as " + two(swing) + " between them" : ""}, so the order in this table is not decision-grade in either direction. {leadRow ? leadRow.name + " leads the table and led " + leadRow.wins + " of the " + tour.transitions + " transitions" : "No model has been scored yet"}, and it promotes nothing: the shared gate wants {gateNeed} scored transitions, {gateNeed} of them won and a {gateHold}-gameweek hold-out, and there {tour.transitions === 1 ? "is" : "are"} {tour.transitions}. The figures the plan carries from version 86 — BPS rate leading at 0.148, component xP last at 0.032 — are not reproduced here either. Player xG is the F5 challenger and component xP is barred by E6; neither drives a recommendation, and the production xP is unchanged.
+              {tour.transitions} transition{tour.transitions === 1 ? "" : "s"} is not a verdict. The four leading models sit inside {two(spread)} of one another{trans.length > 1 ? ", while a single model moves as much as " + two(swing) + " between them" : ""}, so the order in this table is not decision-grade in either direction. {tg.line}. The figures the plan carries from version 86 — BPS rate leading at 0.148, component xP last at 0.032 — are not reproduced here either. Player xG is the F5 challenger and component xP is barred by E6; neither drives a recommendation, and the production xP is unchanged.
             </div>
             <div className="note">{tour.note}</div>
             <div className="dim">{tour.maeNote}</div>
-            <div className="dim">Eight models score the next gameweek from data up to the last one. Promotion needs three transitions ahead, so the leader here drives nothing yet. <Tier k="model" /></div>
+            <div className="dim">{tour.models.length} models score the next gameweek from data up to the last one. {tg.tail} <Tier k="model" /></div>
           </div>
         ) : null}
       </Section>

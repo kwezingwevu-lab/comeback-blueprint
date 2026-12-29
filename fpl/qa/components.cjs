@@ -3713,6 +3713,102 @@ console.log("--- v110 D1 · Today: the landing card and the Command tab ---");
   }
 })();
 
+/* ---------------------------------------------------------------- 6d2. the Lab tab: the model tournament's promotion text (E-293)
+
+   GW17 opened the shared gate for player xG. The panel's Promotable line followed the engine; its sentence and the
+   browser check still said nothing had passed. Both states are proved here without a browser: on made-up gates
+   through tourGateText, and on the rendered panel for the day's data and for the same data cut back to its first
+   three gameweeks, where no gate can be open. */
+console.log("");
+console.log("--- E-293 · the Lab tab: the tournament's promotion text follows the engine's gates, both ways ---");
+(function () {
+  const TG = F("tourGateText"), TOUR = F("tournament");
+  if (!assert("TG0-the-page-has-its-gate-text-function-and-the-engine's-tournament", typeof TG === "function" && typeof TOUR === "function",
+    "tourGateText " + typeof TG + ", tournament " + typeof TOUR)) return;
+  const gate = function (name, T, wins, hold, ok, reasons) {
+    return { challenger: name, transitions: T, wins: wins, holdout: hold, need: 3, needHoldout: 2, promotable: ok, reasons: reasons || [] };
+  };
+  const mk = function (rows, T, crps) {
+    return { transitions: T, promotableCrps: crps === true, promotable: rows.some(function (r) { return r[4]; }),
+      models: rows.map(function (r) { return { key: r[0], name: r[1], wins: r[2], holdout: r[3], promotable: r[4], gate: gate(r[1], T, r[2], r[3], r[4], r[5]) }; }) };
+  };
+  const none = mk([["a", "Alpha", 5, 1, false, ["the trailing hold-out is 1 gameweek; the gate needs 2"]], ["b", "Beta", 2, 0, false, ["2 of 9 won; the gate needs 3"]]], 9, false);
+  const one = mk([["a", "Alpha", 5, 2, true, []], ["b", "Beta", 2, 0, false, ["2 of 9 won; the gate needs 3"]]], 9, false);
+  const two = mk([["a", "Alpha", 5, 2, true, []], ["b", "Beta", 4, 2, true, []]], 9, true);
+  const tN = TG(none, none.models[0]), t1 = TG(one, one.models[0]), t2 = TG(two, two.models[0]), t0 = TG({ transitions: 0, models: [] }, null);
+  assert("TG1-with-no-gate-open-the-text-says-not-yet-names-the-leader-and-gives-the-engine's-reason",
+    tN.kv === "not yet" && tN.tone === "out" &&
+      tN.line === "Alpha leads the table and led 5 of the 9 transitions, and it promotes nothing: the shared gate wants 3 scored transitions, 3 of them led and the last 2 led in a row; for the leader, the trailing hold-out is 1 gameweek; the gate needs 2" &&
+      /drives nothing yet/.test(tN.tail), JSON.stringify(tN).slice(0, 300));
+  assert("TG2-with-one-gate-open-the-text-says-so-with-that-model's-own-count-and-still-promotes-nothing",
+    t1.kv === "gate cleared, drives nothing" &&
+      t1.line.indexOf("Alpha (5 of 9 led, the last 2 in a row) has cleared the shared gate (3 scored transitions, 3 of them led and the last 2 led in a row), and that promotes nothing: no tournament model is wired to the plan") === 0 &&
+      /read on CRPS, the same gate has not been cleared$/.test(t1.line) && t1.line.indexOf("Beta") < 0 && /still drives nothing/.test(t1.tail),
+    JSON.stringify(t1).slice(0, 360));
+  assert("TG3-with-two-gates-open-both-are-named-and-the-CRPS-clause-goes-when-that-gate-is-open-too",
+    t2.line.indexOf("Alpha (5 of 9 led, the last 2 in a row) and Beta (4 of 9 led, the last 2 in a row) have cleared the shared gate") === 0 &&
+      t2.line.indexOf("CRPS") < 0 && /promotes nothing/.test(t2.line), JSON.stringify(t2).slice(0, 300));
+  assert("TG4-with-nothing-scored-the-text-says-so-and-does-not-throw",
+    t0.kv === "not yet" && t0.line.indexOf("No model has been scored yet, and it promotes nothing") === 0, JSON.stringify(t0).slice(0, 200));
+
+  /* the rendered panel, judged by one rule against the engine's own tournament on the same data */
+  const plainT = function (html) {
+    return String(html).replace(/<style[^>]*>[\s\S]*?<\/style>/gi, "").replace(/<!--[\s\S]*?-->/g, "").replace(/<[^>]*>/g, " ")
+      .replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, "\"").replace(/&#x27;|&#39;/g, "'")
+      .replace(/\s+/g, " ").replace(/ ([,.;:])/g, "$1").trim();
+  };
+  const panel = function (live) {
+    const p = {}; Object.keys(FIX.TabLab.props).forEach(function (k) { p[k] = FIX.TabLab.props[k]; });
+    p.ctx = Object.assign({}, CTX, { live: live }); p.ui = { mode: "full", tab: "lab", open: { "lab-tour": true }, reveals: {} };
+    const r = tryRender("TabLab", p);
+    if (!r.ok) return "THREW " + (r.err && r.err.message);
+    const a = r.html.indexOf('data-section="lab-tour"'); if (a < 0) return "";
+    const b = r.html.indexOf('data-section="', a + 10);
+    return plainT(r.html.slice(a, b < 0 ? r.html.length : b));
+  };
+  const fits = function (txt, tour) {
+    const passed = tour.models.filter(function (m) { return m.promotable === true; });
+    const kv = passed.length ? /Promotable gate cleared, drives nothing/.test(txt) && !/Promotable not yet/.test(txt)
+      : /Promotable not yet/.test(txt) && txt.indexOf("gate cleared") < 0;
+    const named = passed.every(function (m) { return txt.indexOf(m.name + " (" + m.gate.wins + " of " + m.gate.transitions + " led, the last " + m.gate.holdout + " in a row)") >= 0; }) &&
+      (passed.length ? /cleared the shared gate/.test(txt) : /leads the table and led|No model has been scored yet/.test(txt));
+    return kv && named && /promotes nothing/.test(txt) && /drives nothing/.test(txt) && txt.indexOf(tour.models.length + " models score the next gameweek") >= 0 &&
+      !/Eight models|three transitions ahead|-gameweek hold-out, and there/.test(txt);
+  };
+  const flip = function (tour) { const t = clone(tour); t.models.forEach(function (m) { m.promotable = !m.promotable; }); return t; };
+  const cut = function (live, n) {
+    const L = clone(live), ks = Object.keys(L.gw || {}).map(Number).filter(isFinite).sort(function (x, y) { return x - y; });
+    ks.slice(n).forEach(function (k) { delete L.gw[k]; delete L.gw[String(k)]; });
+    return L;
+  };
+  const day = TOUR(CTX.live), dayTxt = panel(CTX.live);
+  const dayOpen = day.models.filter(function (m) { return m.promotable === true; }).map(function (m) { return m.name; });
+  assert("TG5-the-rendered-panel-agrees-with-the-engine's-tournament-on-the-day's-data",
+    fits(dayTxt, day), day.transitions + " transitions, past the gate: " + (dayOpen.length ? dayOpen.join(", ") : "none") + "; the panel's sentence: " + (function () { const i = dayTxt.indexOf("decision-grade in either direction."); return i < 0 ? dayTxt.slice(0, 150) : dayTxt.slice(i + 36, i + 500); })());
+  const early = cut(CTX.live, 3), earlyT = TOUR(early), earlyTxt = panel(early);
+  assert("TG6-cut-back-to-three-gameweeks-no-gate-is-open-and-the-panel-says-not-yet",
+    earlyT.models.every(function (m) { return m.promotable === false; }) && earlyT.transitions < 3 && fits(earlyTxt, earlyT) && /Promotable not yet/.test(earlyTxt),
+    earlyT.transitions + " transitions; panel: " + earlyTxt.slice(0, 150));
+  /* a state with a gate open, found on the recorded gameweeks: the day's own if it has one, else the longest earlier run that has */
+  let openL = dayOpen.length ? CTX.live : null, openAt = dayOpen.length ? "the day's data" : "";
+  if (!openL) {
+    const n = Object.keys(CTX.live.gw || {}).length;
+    for (let k = n - 1; k >= 4 && !openL; k--) { const L = cut(CTX.live, k); if (TOUR(L).promotable === true) { openL = L; openAt = "the first " + k + " gameweeks"; } }
+  }
+  if (!openL) console.log("SKIP TG7 — no run of the recorded gameweeks has a gate open, so the open state is proved on made-up gates only (TG2, TG3)");
+  else {
+    const oT = TOUR(openL), oTxt = panel(openL);
+    assert("TG7-with-a-gate-open-on-recorded-gameweeks-the-panel-names-the-model-and-still-promotes-nothing",
+      oT.promotable === true && fits(oTxt, oT) && /Promotable gate cleared, drives nothing/.test(oTxt),
+      openAt + ": " + oT.models.filter(function (m) { return m.promotable; }).map(function (m) { return m.name + " " + m.gate.wins + " of " + m.gate.transitions; }).join(", "));
+  }
+  assert("TG8-mutations-each-panel-judged-against-the-opposite-verdict-and-the-old-fixed-sentence-are-caught",
+    !fits(dayTxt, flip(day)) && !fits(earlyTxt, flip(earlyT)) &&
+      !fits(dayTxt.replace(/(\d+) models score the next gameweek/, "Eight models score the next gameweek"), day) &&
+      !fits(earlyTxt.replace("Promotable not yet", "Promotable gate cleared, drives nothing"), earlyT),
+    "four planted faults");
+})();
+
 /* ---------------------------------------------------------------- 6e. v110 §5 D6 — the Lab tab: method, limits, dated sources
 
    TabLab ports the kit's vLab (the kit's ui.js 357–375) and backtestHtml (376–392) as four closed sections after
