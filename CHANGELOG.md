@@ -1,5 +1,11 @@
 # CHANGELOG.md — what has shipped (newest first)
 
+## 29 Dec 2026 - the meal plan and the shopping list follow the calorie target (K106 a; in the open pull request; not on the app's page)
+
+- A day under the target now says exactly what to add (milk, banana, bread, oats, peanut butter), as a day over it already said what to leave out. Before, it only said "add a 4th shake". Each day lands within 2% of the target or says how far off it is; protein foods are never cut.
+- New on the shopping card: what a week at the current target uses less or more of, by food. At 83 kg (3,150 kcal): about 2.5 tbsp of olive oil, 6 tbsp of peanut butter, 90 g of raisins, 7 slices of bread and 2 bananas less than the list. The rand total stays the price of the whole packs as listed.
+- Checks MPT6 (every day, 72 to 106 kg) and MPT7. No library was added: it is arithmetic on the plan's own figures.
+
 ## 29 Dec 2026 - a private copy of the progress photos (K105; on the app's page since 17:31; in the open pull request, not yet in main)
 
 Kwezi, 29 Dec 2026: "For all builds find a solution for storage so it's not a restriction on builds", then "Yes, copy my photos" (LEDGER 71).

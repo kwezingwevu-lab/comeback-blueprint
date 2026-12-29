@@ -6073,9 +6073,24 @@ const MP_GROCERY=[{"it":"Organic Free Range Mixed Sizes Eggs 6 pk","q":"24 eggs 
 /* 4 Dec 2026, Task D lever 1 (a bug fix, not a programme change): at 83 kg the plan said "Drop the mid-morning snack", which took 31 g of protein with it and left the day under his own 3150 kcal and 183 g. A day over the target now loses fats and carbohydrate only, in this order per day, and never a protein food.
    kc and p are about-figures from the portion each line names (1 tbsp oil about 120 kcal; 1 tbsp peanut butter about 95 kcal and 4 g protein; a slice of the sourdough about 125 kcal and 4 g protein; a banana about 105 kcal; 40 g raisins about 120 kcal; 25 g dry rice about 87 kcal; a potato about 150 kcal; 20 g oats about 75 kcal). */
 const MP_TRIMS=[
- {d:"Day A",s:[{t:"halve the olive oil at lunch",kc:60,p:0},{t:"halve the peanut butter at breakfast and on the pre-gym sandwich",kc:96,p:4},{t:"leave out the 40 g of raisins",kc:120,p:1},{t:"take one slice off the pre-gym sandwich",kc:125,p:4},{t:"leave the banana out of the pre-gym meal",kc:105,p:1},{t:"weigh 25 g less dry rice at lunch",kc:87,p:2},{t:"have one potato less at dinner",kc:150,p:3},{t:"use 20 g less oats at breakfast",kc:75,p:2}]},
- {d:"Day B",s:[{t:"halve the peanut butter in the shake",kc:48,p:2},{t:"take one slice off the breakfast toast",kc:125,p:4},{t:"take one slice off the mid-morning toast",kc:125,p:4},{t:"leave the banana out of the shake",kc:105,p:1},{t:"use 20 g less oats in the shake",kc:75,p:2},{t:"have 1 cup of pap instead of 1\u00bd",kc:100,p:2}]},
- {d:"Day C",s:[{t:"halve the olive oil at dinner",kc:60,p:0},{t:"halve the peanut butter at breakfast and on the pre-gym sandwich",kc:96,p:4},{t:"halve the granola",kc:85,p:3},{t:"take one slice off the pre-gym sandwich",kc:125,p:4},{t:"leave the banana out of breakfast",kc:105,p:1},{t:"weigh 25 g less dry rice at lunch",kc:87,p:2},{t:"have one potato less at dinner",kc:150,p:3},{t:"use 20 g less oats at breakfast",kc:75,p:2}]}];
+ {d:"Day A",s:[{t:"halve the olive oil at lunch",kc:60,p:0,u:["olive oil", 0.5, "tbsp"]},{t:"halve the peanut butter at breakfast and on the pre-gym sandwich",kc:96,p:4,u:["peanut butter", 1, "tbsp"]},{t:"leave out the 40 g of raisins",kc:120,p:1,u:["raisins", 40, "g"]},{t:"take one slice off the pre-gym sandwich",kc:125,p:4,u:["sourdough", 1, "slice"]},{t:"leave the banana out of the pre-gym meal",kc:105,p:1,u:["bananas", 1, ""]},{t:"weigh 25 g less dry rice at lunch",kc:87,p:2,u:["rice, weighed dry", 25, "g"]},{t:"have one potato less at dinner",kc:150,p:3,u:["potatoes", 1, ""]},{t:"use 20 g less oats at breakfast",kc:75,p:2,u:["oats", 20, "g"]}]},
+ {d:"Day B",s:[{t:"halve the peanut butter in the shake",kc:48,p:2,u:["peanut butter", 0.5, "tbsp"]},{t:"take one slice off the breakfast toast",kc:125,p:4,u:["sourdough", 1, "slice"]},{t:"take one slice off the mid-morning toast",kc:125,p:4,u:["sourdough", 1, "slice"]},{t:"leave the banana out of the shake",kc:105,p:1,u:["bananas", 1, ""]},{t:"use 20 g less oats in the shake",kc:75,p:2,u:["oats", 20, "g"]},{t:"have 1 cup of pap instead of 1\u00bd",kc:100,p:2,u:["cooked pap", 0.5, "cup"]}]},
+ {d:"Day C",s:[{t:"halve the olive oil at dinner",kc:60,p:0,u:["olive oil", 0.5, "tbsp"]},{t:"halve the peanut butter at breakfast and on the pre-gym sandwich",kc:96,p:4,u:["peanut butter", 1, "tbsp"]},{t:"halve the granola",kc:85,p:3,u:["granola", 20, "g"]},{t:"take one slice off the pre-gym sandwich",kc:125,p:4,u:["sourdough", 1, "slice"]},{t:"leave the banana out of breakfast",kc:105,p:1,u:["bananas", 1, ""]},{t:"weigh 25 g less dry rice at lunch",kc:87,p:2,u:["rice, weighed dry", 25, "g"]},{t:"have one potato less at dinner",kc:150,p:3,u:["potatoes", 1, ""]},{t:"use 20 g less oats at breakfast",kc:75,p:2,u:["oats", 20, "g"]}]}];
+/* 29 Dec 2026 (K106, "Make all builds as dynamic as possible"): a day under the target gains plain foods in this order, by the same about-figures, and
+   the shopping card says what a week at the target uses more or less of. A day never goes past the target by more than 2%. */
+const MP_ADDS=[{t:"add a 250 ml glass of milk",kc:155,p:8,u:["milk",250,"ml"]},{t:"add a banana",kc:105,p:1,u:["bananas",1,""]},{t:"one more slice of the sourdough",kc:125,p:4,u:["sourdough",1,"slice"]},{t:"use 20 g more oats",kc:75,p:2,u:["oats",20,"g"]},{t:"add a tablespoon of peanut butter",kc:95,p:4,u:["peanut butter",1,"tbsp"]},{t:"a second 250 ml glass of milk",kc:155,p:8,u:["milk",250,"ml"]},{t:"a second extra banana",kc:105,p:1,u:["bananas",1,""]}];
+function mpFit(day,m){const sum=k=>day.meals.reduce((s,x)=>s+x[k],0);let kc=sum("kc"),p=sum("p");
+  if(kc>m.cal*1.02)return {...mpTrim(day,m),dir:-1,under:0};
+  const use=[];for(const s of MP_ADDS){if(kc>=m.cal*0.98)break;if(kc+s.kc>m.cal*1.02)continue;kc+=s.kc;p+=s.p;use.push(s);}
+  return {kc,p,steps:use,over:0,dir:use.length?1:0,under:kc<m.cal*0.98?m.cal-kc:0};}
+function mpAddLine(day,m){const r=mpFit(day,m);if(r.dir<0||(!r.steps.length&&!r.under))return "";
+  return `<div class="mp-trim mp-add" data-day="${day.d}" data-kc="${r.kc}" data-p="${r.p}"><b>At your ${fmtInt(m.cal)} kcal:</b> ${r.steps.map(s=>s.t).join(", ")||"nothing here fits"}. That makes the day about ${fmtInt(r.kc)} kcal and ${r.p} g protein.${r.under?" Still about "+Math.round(r.under/10)*10+" kcal short: a bigger helping of rice, pap or potato closes it.":""}${r.p<m.pro?" Protein is about "+(m.pro-r.p)+" g under your "+m.pro+" g; whey closes it.":""}</div>`;}
+/* the week's change by food, each of the three days eaten 7/3 times */
+function mpWeekUse(m){const o={};MP_DAYS.forEach(d=>{const r=mpFit(d,m);r.steps.forEach(s=>{const k=s.u[0];o[k]=o[k]||{n:0,u:s.u[2]};o[k].n+=r.dir*s.u[1]*7/3;});});return o;}
+function mpWeekHTML(m){const o=mpWeekUse(m),q=x=>{const n=Math.abs(x.n);if(x.u==="g"||x.u==="ml")return x.u==="ml"&&n>=1000?(Math.round(n/100)/10)+" litres":Math.round(n/10)*10+" "+x.u;const w=Math.max(x.u==="tbsp"||x.u==="cup"?.5:1,x.u==="tbsp"||x.u==="cup"?Math.round(n*2)/2:Math.round(n));return x.u?w+" "+(x.u==="tbsp"?"tbsp":x.u+(w>1?"s":"")):""+w;};
+  const nm=k=>o[k].u?q(o[k])+" of "+k:q(o[k])+" "+(q(o[k])==="1"?({bananas:"banana",potatoes:"potato"}[k]||k):k),L=Object.keys(o).filter(k=>o[k].n<0),M=Object.keys(o).filter(k=>o[k].n>0);
+  if(!L.length&&!M.length)return `<div class="note go" id="mpWeek" style="margin-top:10px"><b>At your ${fmtInt(m.cal)} kcal:</b> the list below is right as it stands.</div>`;
+  return `<div class="note go" id="mpWeek" style="margin-top:10px"><b>At your ${fmtInt(m.cal)} kcal</b> a week uses about${L.length?" "+L.map(nm).join(", ")+" <b>less</b>":""}${L.length&&M.length?", and about":""}${M.length?" "+M.map(nm).join(", ")+" <b>more</b>":""} than the list below, which covers the plan as written.${L.length?" What is left over carries into the next week.":""}</div>`;}
 function mpTrim(day,m){const sum=(k)=>day.meals.reduce((s,x)=>s+x[k],0);let kc=sum("kc"),p=sum("p");const T=(MP_TRIMS.find(x=>x.d===day.d)||{s:[]}).s,use=[];
   for(const s of T){if(kc<=m.cal*1.02)break;if(kc-s.kc<m.cal*0.98)continue;kc-=s.kc;p-=s.p;use.push(s);}
   return {kc,p,steps:use,over:kc>m.cal*1.02?kc-m.cal:0};}
@@ -6088,10 +6103,10 @@ function renderMealPlan(){
   const _dk=MP_DAYS.map(d=>d.meals.reduce((a,x)=>a+x.kc,0)),_dp=MP_DAYS.map(d=>d.meals.reduce((a,x)=>a+x.p,0));
   const planKc=Math.round(_dk.reduce((a,b)=>a+b,0)/_dk.length/10)*10,planP=Math.round(_dp.reduce((a,b)=>a+b,0)/_dp.length); // averages of the three day plans as written
   const total=Math.round(MP_GROCERY.reduce((s,x)=>s+x.c,0)*100)/100;
-  const planPe=m.cal<planKc?Math.round(MP_DAYS.map(d=>mpTrim(d,m).p).reduce((a,c)=>a+c,0)/MP_DAYS.length):planP; // the protein of the days as trimmed to the target (fats and carbohydrate only)
+  const planPe=Math.round(MP_DAYS.map(d=>mpFit(d,m).p).reduce((a,c)=>a+c,0)/MP_DAYS.length); // the protein of the days as fitted to the target
   const diff=m.cal-planKc,cutting=bulkMode==="cut"||autoCutNow(),ad=Math.abs(diff),scaleMsg=ad<150
-    ?"This plan lands right on your target — eat it as written."
-    :diff>0?`Your target is ~${m.cal} kcal — about ${diff} above this plan. ${diff<=250?"Add a banana and a glass of milk (≈ +250).":diff<=450?"Add a 4th shake: oats + milk + peanut butter (≈ +400).":"Add a 4th shake and an extra sandwich (≈ +800)."}`
+    ?`Your target is ~${m.cal} kcal, close to this plan. A day that is off by more than 2% has a line under it that says what to change; the others are right as written.`
+    :diff>0?`Your target is ~${m.cal} kcal — about ${diff} above this plan. The line under each day says what to add.`
     :cutting?`Cut mode: your target is ~${m.cal} kcal, about ${ad} below this building plan. Trim fats and carbohydrate only (the line under each day says which), keep every protein source, and use whey to hold ${m.pro} g.`
     :`Your target is ~${m.cal} kcal — about ${ad} below this plan as written. Trim fats and carbohydrate, never protein: the line under each day says what to take off, and the protein foods stay as they are.`;
   wrap.innerHTML=`
@@ -6108,7 +6123,7 @@ function renderMealPlan(){
         ${MP_DAYS.map(day=>{const dkc=day.meals.reduce((s,x)=>s+x.kc,0),dp=day.meals.reduce((s,x)=>s+x.p,0);return `
         <div class="mp-day"><div class="mp-dh"><span>${day.d}</span><span class="mp-tot">${dkc} kcal · ${dp}g P</span></div>
           ${day.meals.map(me=>`<div class="mp-meal"><div class="mp-m">${me.m}</div><div class="mp-f">${me.f}</div><div class="mp-macros">${me.kc} kcal · ${me.p}g</div></div>`).join("")}
-          ${diff<0?mpTrimLine(day,m):""}
+          ${mpFit(day,m).dir<0?mpTrimLine(day,m):mpAddLine(day,m)}
         </div>`;}).join("")}
       </div>
       <div class="calc-note" style="margin-top:10px">Rotate the three days for variety; protein lands ~${planPe} g a day${planPe<m.pro?" — about "+(m.pro-planPe)+" g under your "+m.pro+" g target, which one scoop of whey closes":""}. Drink water through the day, and don't skip meals — consistency is what builds the mass.</div>
@@ -6121,6 +6136,7 @@ function renderMealPlan(){
 
     <div class="card" id="fShop"><div role="heading" aria-level="3" class="card-t" style="color:var(--go)"><span class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6h15l-1.5 9h-12z" stroke-linecap="round" stroke-linejoin="round"/><circle cx="9" cy="20" r="1"/><circle cx="18" cy="20" r="1"/><path d="M6 6L5 3H3" stroke-linecap="round"/></svg></span>Weekly Shopping List &amp; Cost</div>
       <div class="card-st">One week of the plan for one person, the best version of each item at the shop named on its line. Prices verified online on 15 or 17 Nov, or 4 Dec 2026 where a price moved; Woolworths prices are its default online list, so the shelf price in your area can differ by a few rand, and Faithful to Nature adds its delivery fee at checkout unless you collect in store. The total is the sum of the lines; the oats, rice, maize meal, peanut butter, granola and olive oil are whole packs that last longer than a week, so most weeks cost less.</div>
+      ${mpWeekHTML(m)}
       <div class="price-tbl" style="margin-top:12px">
         <div class="pt-head"><span>Item · shop</span><span>Qty</span><span>Cost</span></div>
         ${MP_GROCERY.map(x=>`<div class="pt-row gr-row"><div class="pt-n">${x.it}<small class="gr-shop">${x.shop}</small></div><div class="pt-p" style="color:var(--text-3)">${x.q}</div><div class="pt-g gr-c" style="color:var(--go)">R${x.c.toFixed(2)}</div></div>`).join("")}
