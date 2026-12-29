@@ -200,6 +200,8 @@ As of 29 Dec 2026, about 12:40, in this order:
 2. Finish v20: the full suite on the head, a review of the last fixes, WebKit through GitHub. Then ask him before merging it and before putting it on the page.
 3. After that, what is left of K57 and K85. Everything else waits for his answers in heading 6.
 
+**Standing rules added on 29 Dec 2026:** the most advanced technology that works reliably, looked up at the time and not remembered, with each upgrade tested and named in the next report (LEDGER 73); as dynamic as possible (LEDGER 72, K106).
+
 ## 8. Needs
 
 - **Storage, measured 29 Dec 2026, 16:20 (Kwezi, 16:15, main chat, relayed with his words: "For all builds find a solution for storage so it's not a restriction on builds").** Not a restriction here. Page: 1.85 MB against a 16 MiB limit; the 3D clips are 124 separate files, 6.8 MB, loaded only when a figure is opened, and new clips and pictures stay separate files. Publishing takes 256 files and 64 MiB a call, more in later calls. Logs: kept in the browser and copied to the page's own database, which held 2,824 bytes of 100 MB; a heavy year of logging is estimated at 0.7 million characters. Machine: 29 MB of repository without its packages, 58 GB free. The one gap, progress photos living only on his phone, is closed by K105 once the page is updated.
