@@ -9420,8 +9420,9 @@ function GwActionCard(props) {
       .sort(function (a, b) { return msOf(a) - msOf(b); })[0];
     const soon = live && first && msOf(first) > ctx.now;
     const links = typeof props.onJump === "function" ? nextPlanMenu(props.mc, Number(ctx.now)) : [];
+    const expired = live ? null : landingPlanView(props.mc, ctx, { locked: !!rev["wc-lock"], overrides: overrideCount(ctx) });
     return (
-      <div className="landing card" data-plan={live ? "live" : "closed"}>
+      <div className="landing card" data-plan={live ? "live" : "app"} data-window={plan.kind}>
         <div className="lead">{live && !soon ? "Matches are running." : "GW" + ev + " is locked."}</div>
         <div className="panel">
           <div className="panel-k">{"GW" + ev + " · Classic"}</div>
@@ -9431,6 +9432,7 @@ function GwActionCard(props) {
                 : live ? "This snapshot has no scores for this gameweek."
                   : "Deadline closed, " + (plan.flags.length ? plan.flags.length + " flagged" : "nobody flagged") + " in the saved squad."}
           </div>
+          {expired && expired.state === "aside" ? <div className="dim" data-testid="ld-aside">{expired.note}</div> : null}
           {pulled ? <div className="dim">{"Data from " + pulled + " SAST."}</div> : null}
         </div>
         <div className="panel">

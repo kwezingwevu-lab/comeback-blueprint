@@ -35859,8 +35859,8 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
         return f && f.kickoff_time;
       }).filter(msOf).sort(function(a, b) {
         return msOf(a) - msOf(b);
-      })[0], soon = live && first && msOf(first) > ctx.now, links = typeof props.onJump == "function" ? nextPlanMenu(props.mc, Number(ctx.now)) : [];
-      return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "landing card", "data-plan": live ? "live" : "closed", children: [
+      })[0], soon = live && first && msOf(first) > ctx.now, links = typeof props.onJump == "function" ? nextPlanMenu(props.mc, Number(ctx.now)) : [], expired = live ? null : landingPlanView(props.mc, ctx, { locked: !!rev["wc-lock"], overrides: overrideCount(ctx) });
+      return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "landing card", "data-plan": live ? "live" : "app", "data-window": plan.kind, children: [
         /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "lead", children: live && !soon ? "Matches are running." : "GW" + ev + " is locked." }),
         /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "panel", children: [
           /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "panel-k", children: "GW" + ev + " \xB7 Classic" }),
@@ -35868,6 +35868,7 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
             /* @__PURE__ */ (0, import_jsx_runtime.jsx)("b", { children: plan.livePts }),
             " points so far in this snapshot."
           ] }) : live ? "This snapshot has no scores for this gameweek." : "Deadline closed, " + (plan.flags.length ? plan.flags.length + " flagged" : "nobody flagged") + " in the saved squad." }),
+          expired && expired.state === "aside" ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "dim", "data-testid": "ld-aside", children: expired.note }) : null,
           pulled ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "dim", children: "Data from " + pulled + " SAST." }) : null
         ] }),
         /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "panel", children: [

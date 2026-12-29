@@ -86,7 +86,10 @@ async function run(engine) {
     }
     if (Number.isFinite(end) && end < Date.parse(live.events.find(e => e.id === gw + 1)?.deadline_time)) {
       await resume(end, "pageshow");
-      await page.locator('.landing[data-plan="closed"]').waitFor();
+      await page.locator('.landing[data-plan="app"][data-window="closed"]').waitFor();
+      if (require("../data/plan.json").plan?.weeks?.[0]?.gw === gw) {
+        assert.match(await test("ld-aside").innerText(), /^Solved plan set aside.*deadline has passed/);
+      }
       assert.doesNotMatch(await landing.innerText(), /Captain |Make \d+ transfer|Hold —|Sign |Sell |Buy /i);
       await check();
       console.log("PASS", engineName, "after last match, expired advice stays hidden");
