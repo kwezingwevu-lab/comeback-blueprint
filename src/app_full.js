@@ -83,33 +83,113 @@ function checkKey(k,v,strict){
   return {v,drop:0};}
 var _bad={},_badHide=false,_storeFail=false,_saveBad=false,_failToastAt=0;
 function noteBad(k,raw,n){if(k in _bad)return;_bad[k]=n;try{let q={};try{q=JSON.parse(localStorage.getItem("cb2_quarantine")||"{}");}catch(e){}if(!isObj(q))q={};if(!(k in q)){q[k]=String(raw);localStorage.setItem("cb2_quarantine",JSON.stringify(q));}}catch(e){}}
-function load(k,d){let raw=null;try{if(!STORAGE_OK)return k in mem?mem[k]:d;raw=localStorage.getItem(k);if(!raw)return d;const c=checkKey(k,JSON.parse(raw),false);if(c.err){noteBad(k,raw,-1);return d;}if(c.drop)noteBad(k,raw,c.drop);return c.v;}catch(e){if(raw)noteBad(k,raw,-1);return d;}}
+function load(k,d,remember){
+  if(!STORAGE_OK)return k in mem?mem[k]:d;
+  let raw,value=d;
+  try{
+    raw=localStorage.getItem(k);
+    if(raw){
+      const c=checkKey(k,JSON.parse(raw),false);
+      if(c.err)noteBad(k,raw,-1);
+      else{if(c.drop)noteBad(k,raw,c.drop);value=c.v;}
+    }
+  }catch(e){if(raw)noteBad(k,raw,-1);}
+  if(remember&&raw!==undefined)logSnapshot.set(k,{raw,value:JSON.stringify(value)});
+  return value;
+}
 // P2 render cost: one memo map per task. It is cleared after the current task (a microtask), by every persist() (DB.save, setPref,
 // Undo all write through it) and by reloadDB(), so a reader can never see a value from before a change. _rawOK keeps the last
 // JSON text each key was written with, so the vault payload is built from stored strings without parsing or validating them.
 var _mz=null,_rawOK={};
 function memoBump(){_mz=null;}
 function memo(k,f){if(!_mz){const m=new Map();_mz=m;Promise.resolve().then(()=>{if(_mz===m)_mz=null;});}const m=_mz;if(m.has(k))return m.get(k);const v=f();if(_mz===m)m.set(k,v);return v;}
-// persist() reports whether the write landed: false when storage is blocked, full or refusing. The value is still parked in memory for this session.
-var _gmRev=0,_tickBlur=false; /* bumped by every write; the game layer keeps its snapshot until it moves (17 Nov 2026) */
-function persist(k,v){_gmRev++;memoBump();try{if(!STORAGE_OK){mem[k]=v;return false;}const _s=JSON.stringify(v);localStorage.setItem(k,_s);_rawOK[k]=_s;return true;}catch(e){mem[k]=v;_storeFail=true;return false;}}
-// keepData: used when the vault or the account copy fills the app. With storage blocked (a viewer that refuses localStorage) persist() parks the value in memory and says false, which is still a restore for this session.
-function keepData(k,v){return persist(k,v)||!STORAGE_OK;}
+// A failed user edit belongs in a manual backup. Never put it in the vault
+// or account payload. Retain the old stored text to detect another tab's save.
+var _gmRev=0,_tickBlur=false; // Every write invalidates the game layer snapshot.
+const pendingBackup=new Map();
+const logSnapshot=new Map();
+function persist(k,v,source){
+  _gmRev++;memoBump();
+  if(!STORAGE_OK){if(source!=="restore")mem[k]=v;return false;}
+  try{
+    const raw=JSON.stringify(v);
+    localStorage.setItem(k,raw);_rawOK[k]=raw;
+    if(source!=="restore"){
+      pendingBackup.delete(k);
+      if(logSnapshot.has(k))logSnapshot.set(k,{raw,value:raw});
+    }
+    return true;
+  }catch(e){
+    _storeFail=true;
+    if(!source){
+      let prior;
+      try{prior=localStorage.getItem(k);}catch(err){}
+      pendingBackup.set(k,{v,prior});
+    }
+    return false;
+  }
+}
+// A rejected vault or account write is never a pending user edit.
+function keepData(k,v){return persist(k,v,"import")||!STORAGE_OK;}
 // A setting counts as a change for freshness (cb2_ts) and goes to the vault and the account copy, like a log does.
 function setPref(k,v){const ok=persist(k,v);persist("cb2_ts",Date.now());cloudQueue();if(STORAGE_OK&&!ok){_storeFail=true;warnSync();refreshDataLives();}return ok;}
 
+// Editions on the same origin share logs. A storage event can arrive after
+// the next keystroke. Compare with the stored text read by this copy, including
+// null for a key that did not exist. A full save must skip stale unchanged keys.
+const logFields=["profile","sessions","runs","weight","measure","lifts","sleep","rhr","steps","health","meals"];
+function loadLog(k,d){return load(k,d,true);}
+function hasLogConflict(){for(const item of pendingBackup.values())if(item.conflict)return true;return false;}
+function conflictMsg(){return "Another tab changed your log. Your edit is in this tab’s backup only. Download it before reloading, then compare the two copies.";}
+function planLogSave(db,only){
+  const writes=[];
+  let conflict=false;
+  for(const field of logFields){
+    if(only&&only!==field)continue;
+    const k="cb2_"+field,v=db[field]||(field==="health"?HEALTH_DEF():[]),old=logSnapshot.get(k);
+    if(old){
+      let raw;
+      try{raw=localStorage.getItem(k);}catch(e){}
+      if(raw!==undefined&&(old.raw!==raw||pendingBackup.get(k)?.conflict)){
+        const value=JSON.stringify(v);
+        if(value===old.value||value===raw)continue;
+        if(raw!==old.raw)conflict=true;
+      }
+    }
+    writes.push([k,v]);
+  }
+  if(!conflict)return writes;
+  // A single action can update more than one log. Keep all its edits out of
+  // durable storage and preserve the user's version for manual export.
+  for(const [k,v] of writes){
+    const value=JSON.stringify(v);
+    if(logSnapshot.get(k)?.value!==value)pendingBackup.set(k,{v:JSON.parse(value),conflict:true});
+  }
+  return null;
+}
 const DB={
-  profile:load("cb2_profile",Object.assign({},PROFILE_DEF)),
-  sessions:load("cb2_sessions",[]),runs:load("cb2_runs",[]),weight:load("cb2_weight",[]),measure:load("cb2_measure",[]),lifts:load("cb2_lifts",[]),
-  save(only){if(only&&_storeFail)only=null;let ok=true;const w=(k,v)=>{if(only&&k!=="cb2_ts"&&k!=="cb2_"+only)return;if(!persist(k,v))ok=false;};w("cb2_profile",this.profile);w("cb2_sessions",this.sessions);w("cb2_runs",this.runs);w("cb2_weight",this.weight);w("cb2_measure",this.measure);w("cb2_lifts",this.lifts);w("cb2_sleep",this.sleep||[]);w("cb2_rhr",this.rhr||[]);w("cb2_steps",this.steps||[]);w("cb2_health",this.health||HEALTH_DEF());w("cb2_meals",this.meals||[]);w("cb2_ts",Date.now());
+  profile:loadLog("cb2_profile",Object.assign({},PROFILE_DEF)),
+  sessions:loadLog("cb2_sessions",[]),runs:loadLog("cb2_runs",[]),weight:loadLog("cb2_weight",[]),measure:loadLog("cb2_measure",[]),lifts:loadLog("cb2_lifts",[]),
+  save(only){
+    if(only&&_storeFail)only=null;
+    const hadConflict=hasLogConflict(),writes=planLogSave(this,only);
+    if(!writes){
+      _saveBad=true;setTimeout(()=>{_saveBad=false;},0);
+      warnSync();toast(conflictMsg(),false,true);
+      return false;
+    }
+    let ok=true;
+    for(const [k,v] of writes)if(!persist(k,v))ok=false;
+    if(!persist("cb2_ts",Date.now()))ok=false;
+    if(hadConflict)warnSync();
     if(STORAGE_OK){if(ok){if(_storeFail){_storeFail=false;warnSync();refreshDataLives();}}else{_storeFail=true;_saveBad=true;setTimeout(()=>{_saveBad=false;},0);warnSync();refreshDataLives();
       // a save that nobody toasts about (typing a set in Lift) must still say so, but not on every keystroke
       try{const t=performance.now();if(!_failToastAt||t-_failToastAt>8000){_failToastAt=t;toast(saveFailMsg(),false,true);}}catch(e){}}}
     cloudQueue(!!only);return ok;}
 };
-DB.sleep=load("cb2_sleep",[]);DB.rhr=load("cb2_rhr",[]);DB.steps=load("cb2_steps",[]);
-DB.health=load("cb2_health",HEALTH_DEF());
-DB.meals=load("cb2_meals",[]); // meal estimates added from the Meal check (12 Nov 2026)
+DB.sleep=loadLog("cb2_sleep",[]);DB.rhr=loadLog("cb2_rhr",[]);DB.steps=loadLog("cb2_steps",[]);
+DB.health=loadLog("cb2_health",HEALTH_DEF());
+DB.meals=loadLog("cb2_meals",[]); // meal estimates added from the Meal check (12 Nov 2026)
 if(!load("cb2_pure",false)){DB.profile.phase="hyper";persist("cb2_profile",DB.profile);persist("cb2_pure",true);}
 if(!load("cb2_locmig",false)){const _L=load("cb2_loc","gym");let _n=0;(DB.sessions||[]).forEach(x=>{if(x&&!x.loc){x.loc=_L;_n++;}});if(_n)persist("cb2_sessions",DB.sessions);persist("cb2_locmig",true);}
 if(DB.profile&&(DB.profile.day1bf==null||DB.profile.day1iso!==DAY1_ISO)){DB.profile.day1bf=parseFloat(DB.profile.bf)||18;DB.profile.day1iso=DAY1_ISO;persist("cb2_profile",DB.profile);} // a snapshot taken for another Day 1 is re-taken once (day1iso)
@@ -295,12 +375,13 @@ function dataLivesHTML(){const lb=load("cb2_lastbackup",0),days=lb?Math.max(0,da
 function refreshDataLives(){const el=document.getElementById("dataLives");if(el)el.outerHTML=dataLivesHTML();}
 document.addEventListener("touchstart",function(){},{passive:true});/* iOS Safari applies :active (the pressed states) only under a touch listener */
 document.addEventListener("input",e=>{const t=e.target;if(t&&t.classList&&t.classList.contains("bad")&&!(t.dataset&&t.dataset.ex))t.classList.remove("bad");});
-function saveFailMsg(){return "Not saved — storage on this phone is full or blocked. Download a backup file now.";}
+function saveFailMsg(){if(hasLogConflict())return conflictMsg();return "Not saved — storage on this phone is full or blocked. Download a backup file now.";}
 function storeFullMsg(){return "Storage on this phone is full or refusing writes, so your last change is not saved. Download a backup file now (Home → Your Data → Download), then free some space.";}
 function badNames(){return Object.keys(_bad).map(k=>keyLabel(k)+(_bad[k]>0?" ("+_bad[k]+" entr"+(_bad[k]===1?"y":"ies")+")":"")).join(", ");}
 // One banner for every storage problem: blocked, full, or stored values the app could not read.
 function warnSync(){try{const el=document.getElementById("storageWarnAll");if(!el)return;const P=[];
   if(!STORAGE_OK)P.push("⚠ "+esc(storageMsg()));else if(_storeFail)P.push("⚠ "+esc(storeFullMsg()));
+  if(hasLogConflict())P.push("⚠ "+esc(conflictMsg()));
   const hasBad=Object.keys(_bad).length>0&&!_badHide;
   if(hasBad)P.push("⚠ Part of what was saved on this phone could not be read and was left out: "+esc(badNames())+". The original is set aside, not deleted.");
   if(!P.length){el.classList.remove("show");el.textContent="";return;}
@@ -1162,7 +1243,20 @@ function scanBF(){const rows=(DB.measure||[]).filter(x=>x&&x.scanBf!=null).sort(
 function applyScanBF(){const g=id=>document.getElementById(id);const di=g("scanDate"),d=(di&&di.value)||todayISO(),k=(g("scanKind")&&g("scanKind").value)||"DEXA";const v=numOK(g("scanBf"),"Scan body fat",3,60,"%");if(v==null||!dateOK(di,d))return;const prev=scanBF(),newest=!prev||d>=prev.date;const m=DB.measure.find(x=>x.date===d);if(m){m.scanBf=v;m.scanKind=k;}else DB.measure.push({date:d,scanBf:v,scanKind:k});if(newest)DB.profile.bf=v;DB.save();logToast(newest?"Body fat set to "+v+"% from "+k+" ("+fmtDM(d)+")":"Stored "+k+" "+v+"% ("+fmtDM(d)+") for the record — your newer scan still sets body fat",true);if(typeof renderNumbers==="function")renderNumbers();updateHeader();}
 function scanBFHTML(){const sc=scanBF();return `<div class="calc-note" id="scanCard" style="margin-top:8px"><b>Scan result — DEXA, InBody or Bod Pod.</b> ${sc?"Last scan: <b>"+sc.bf+"%</b> ("+sc.kind+", "+fmtDM(sc.date)+"). ":""}A DEXA is the most precise body-fat number routinely available; the tape formula carries a few points of error. ${todayISO()<=DAY1_ISO?"One scan on Day 1 gives the body-fat baseline, and the tapes keep it honest.":"One scan at the end of each cut keeps the body-fat number honest between checks."}<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px"><select id="scanKind" aria-label="Scan type" style="min-width:0;padding:9px;border-radius:9px;background:var(--panel-3);color:var(--text);border:1px solid var(--line)"><option>DEXA</option><option>InBody</option><option>Bod Pod</option></select><input id="scanBf" aria-label="Scan body fat %" type="text" inputmode="decimal" autocomplete="off" placeholder="body fat %" style="min-width:0;padding:9px;border-radius:9px;background:var(--panel-3);color:var(--text);border:1px solid var(--line)"><input id="scanDate" aria-label="Scan date" type="date" min="2020-01-01" max="${todayISO()}" value="${todayISO()}" style="min-width:0;padding:9px;border-radius:9px;background:var(--panel-3);color:var(--text);border:1px solid var(--line)"><button class="btn btn-gold" id="scanApply" style="width:100%;padding:9px 12px" onclick="applyScanBF()">Use scan</button></div></div>`;}
 /* ===== HOME ===== */
-var BACKUP_KEYS=["cb2_profile","cb2_sessions","cb2_runs","cb2_weight","cb2_measure","cb2_lifts","cb2_bulk","cb2_ceilbf","cb2_pure","cb2_ts","cb2_march","cb2_focuslb","cb2_radius","cb2_sleep","cb2_rhr","cb2_steps","cb2_loc","cb2_fuelq","cb2_wakelock","cb2_health","cb2_meals","cb2_rewards"];function backupJSON(){const keys=BACKUP_KEYS;const o={};keys.forEach(k=>{const v=load(k,null);if(v!=null)o[k]=v;});return JSON.stringify(o);}
+var BACKUP_KEYS=["cb2_profile","cb2_sessions","cb2_runs","cb2_weight","cb2_measure","cb2_lifts","cb2_bulk","cb2_ceilbf","cb2_pure","cb2_ts","cb2_march","cb2_focuslb","cb2_radius","cb2_sleep","cb2_rhr","cb2_steps","cb2_loc","cb2_fuelq","cb2_wakelock","cb2_health","cb2_meals","cb2_rewards"];
+function backupValue(k){
+  const pending=pendingBackup.get(k);
+  if(pending){
+    let current;
+    try{current=localStorage.getItem(k);}catch(e){}
+    if(current===undefined||pending.prior===undefined||current===pending.prior){
+      const checked=checkKey(k,pending.v,false);
+      if(!checked.err)return checked.v;
+    }else pendingBackup.delete(k);
+  }
+  return load(k,null);
+}
+function backupJSON(){const o={};BACKUP_KEYS.forEach(k=>{const v=backupValue(k);if(v!=null)o[k]=v;});return JSON.stringify(o);}
 function showDataBox(val,forRestore){const box=document.getElementById("dataBox"),ta=document.getElementById("dataTa"),ap=document.getElementById("dataApply");box.style.display="block";
   // a copy box is not a restore form: the picker, its label and the "or paste" line only show for Restore
   ["dataLbl","dataFileWrap","dataOr"].forEach(id=>{const e=document.getElementById(id);if(e)e.style.display=forRestore?"":"none";});const cn=document.getElementById("dataCopyNote");if(cn)cn.style.display=forRestore?"none":"block";
@@ -1187,10 +1281,12 @@ function sanitiseState(d){const out={},skipped=[];let n=0,dropped=0;if(!isObj(d)
 // through to the device vault and the account copy before the reload, so neither can bring the older data back at the next launch.
 function applyRestoreText(txt){const P=parseBackup(txt);if(!P.ok){toast(P.msg,false,true);return false;}
   const keys=Object.keys(P.data),prev={};let failed=false;
-  if(STORAGE_OK){try{keys.forEach(k=>{prev[k]=localStorage.getItem(k);});}catch(e){}}
-  keys.forEach(k=>{if(!persist(k,P.data[k]))failed=true;});
-  if(failed){if(STORAGE_OK){keys.forEach(k=>{try{if(prev[k]==null)localStorage.removeItem(k);else localStorage.setItem(k,prev[k]);}catch(e){}});}keys.forEach(k=>{delete mem[k];});
+  if(STORAGE_OK){try{keys.forEach(k=>{prev[k]=localStorage.getItem(k);});}
+    catch(e){toast("Could not read the current log. Restore cancelled.",false,true);return false;}}
+  keys.forEach(k=>{if(!persist(k,P.data[k],"restore"))failed=true;});
+  if(failed){if(STORAGE_OK){keys.forEach(k=>{try{if(prev[k]==null)localStorage.removeItem(k);else localStorage.setItem(k,prev[k]);}catch(e){}});}
     toast(STORAGE_OK?"Not restored — storage on this phone is full, so nothing was changed. Free some space and try again.":"Not restored — saving is blocked here, so nothing was changed.",false,true);return false;}
+  keys.forEach(k=>pendingBackup.delete(k));
   reloadDB();DB.save();
   toast("Restored — reloading…",true);
   const t0=Date.now(),go=()=>setTimeout(()=>location.reload(),Math.max(0,600-(Date.now()-t0)));
@@ -1344,7 +1440,7 @@ async function cloudBoot(){if(!cloudOK())return;
     if(n){if(cts>load("cb2_ts",0))persist("cb2_ts",cts);reloadDB();if(lm.length){const have={};(DB.meals||[]).forEach(x=>{if(x)have[x.t]=1;});const add=lm.filter(x=>x&&!have[x.t]);if(add.length){DB.meals=(DB.meals||[]).concat(add);DB.save();}}rerenderAll();toast("Cloud data loaded"+(S.dropped||S.skipped.length?" — some unreadable entries were left out":""),true);}
   }
   _cloudReady=true;cloudSaveNow();}
-function reloadDB(){memoBump();DB.profile=load("cb2_profile",DB.profile);DB.sessions=load("cb2_sessions",[]);DB.runs=load("cb2_runs",[]);DB.weight=load("cb2_weight",[]);oldDefW();DB.measure=load("cb2_measure",[]);DB.lifts=load("cb2_lifts",[]);DB.sleep=load("cb2_sleep",[]);DB.rhr=load("cb2_rhr",[]);DB.steps=load("cb2_steps",[]);DB.health=load("cb2_health",HEALTH_DEF());DB.meals=load("cb2_meals",[]);ceilBf=load("cb2_ceilbf",18);LOC=load("cb2_loc","gym");try{bulkMode=load("cb2_bulk",bulkMode);focusLB=load("cb2_focuslb",focusLB);radiusKm=load("cb2_radius",radiusKm);wakeOn=load("cb2_wakelock",wakeOn);}catch(e){}try{liftPhase=DB.profile.phase==="hyper"?"hyper":"build";_liftDayISO=null;}catch(e){}try{warnSync();}catch(e){}}
+function reloadDB(){memoBump();DB.profile=loadLog("cb2_profile",DB.profile);DB.sessions=loadLog("cb2_sessions",[]);DB.runs=loadLog("cb2_runs",[]);DB.weight=loadLog("cb2_weight",[]);oldDefW();DB.measure=loadLog("cb2_measure",[]);DB.lifts=loadLog("cb2_lifts",[]);DB.sleep=loadLog("cb2_sleep",[]);DB.rhr=loadLog("cb2_rhr",[]);DB.steps=loadLog("cb2_steps",[]);DB.health=loadLog("cb2_health",HEALTH_DEF());DB.meals=loadLog("cb2_meals",[]);ceilBf=load("cb2_ceilbf",18);LOC=load("cb2_loc","gym");try{bulkMode=load("cb2_bulk",bulkMode);focusLB=load("cb2_focuslb",focusLB);radiusKm=load("cb2_radius",radiusKm);wakeOn=load("cb2_wakelock",wakeOn);}catch(e){}try{liftPhase=DB.profile.phase==="hyper"?"hyper":"build";_liftDayISO=null;}catch(e){}try{warnSync();}catch(e){}}
 function rerenderAll(){try{const act=[...document.querySelectorAll('[id^="view-"]')].find(el=>el.offsetParent!==null);renderHome();updateHeader();if(act&&act.id==="view-track"&&trackRefresh())return;if(act&&act.id!=="view-home")switchView(act.id.replace("view-",""));}catch(e){}}
 function thisCopyHTML(){const p=location.protocol;let t;if(inArtifact()){t="this Claude artifact. It saves in this browser"+(cloudOK()?" and in your Claude account, so the same link signed in as you on another device picks your logs up":"")+".";}else if(p==="file:"){const f=decodeURIComponent(String(location.pathname||"").split("/").pop()||"the app file");t="the file <b>"+esc(f)+"</b> opened on this device. Another file, browser or phone keeps its own separate copy.";}else if(/^https?:$/.test(p)){t=(isStandalone()?"the Home Screen app from ":"this browser tab at ")+"<b>"+esc(location.host)+"</b>. "+(isStandalone()?"Safari, another browser or another phone each keep a separate copy.":"The Home Screen app, another browser or another phone each keep a separate copy.");}else t="this viewer. Saving here depends on the viewer.";return `<div id="thisCopy" style="margin-top:6px;font-size:12px;line-height:1.5"><b>This copy:</b> ${t}</div>`;}
 function dataCardHTML(){const empty=dbEmpty();
