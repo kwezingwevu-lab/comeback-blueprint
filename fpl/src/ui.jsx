@@ -91,6 +91,15 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
 .landing{padding:12px}
 .upcoming{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .upcoming .btn{flex:1 1 108px;color:var(--grn);background:var(--bg2)}
+.match-head,.match-date{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.match-head .btn-sm{color:var(--cyn);flex:none;min-height:44px}
+.match-track{display:flex;gap:3px;height:6px;margin:9px 0 14px}
+.match-track i{flex:1;background:var(--bg);border-radius:3px}
+.match-track .playing{background:var(--cyn)}
+.match-track .done{background:var(--grn2)}
+.match-date{flex-wrap:wrap;gap:0 8px;font-size:13px;margin:4px 0}
+.match-date time{font-variant-numeric:tabular-nums;color:var(--cyn)}
+.match-result{color:var(--grn);margin-bottom:9px}
 .lead{font-size:18px;font-weight:700;line-height:1.25;letter-spacing:-.2px}
 .lead .hi{color:var(--grn)}
 .lead .no{color:var(--pnk)}
@@ -2972,6 +2981,110 @@ function appSearchText(plan, ctx) {
   } catch (e) { return ""; }
 }
 
+/* Optional, read-only match information for the private preview. It cannot
+   replace LIVE, reprice a player, mark a saved plan ready or open a deadline.
+   The standalone page, public site and artifact do not request this endpoint. */
+function matchPreview() {
+  try {
+    return hostIsDist() && /^https?:$/.test(window.location.protocol) &&
+      !!document.querySelector('meta[name="fpl-match-status"][content="enabled"]');
+  } catch (e) { return false; }
+}
+
+function matchStatusValid(s, gw, now) {
+  function utc(iso) {
+    if (typeof iso !== "string" || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{3})?Z$/.test(iso)) return NaN;
+    const t = Date.parse(iso);
+    return isFinite(t) && new Date(t).toISOString() === iso.replace(/(\d\d:\d\d:\d\d)Z$/, "$1.000Z") ? t : NaN;
+  }
+  if (!s || !Number.isInteger(s.gw) || s.gw !== gw || s.gw < 1 || s.gw >= 38 ||
+      !Number.isInteger(s.finished) || !Number.isInteger(s.started) || !Number.isInteger(s.total) ||
+      s.finished < 0 || s.finished > s.started || s.started > s.total || s.total < 1 || s.total > 40 ||
+      typeof s.settled !== "boolean" || (s.settled && s.finished !== s.total)) return false;
+  const age = now - utc(s.asOf);
+  return age >= -60000 && age < 600000 && utc(s.classicDeadline) > now &&
+    utc(s.draftDeadline) > now && utc(s.waivers) <= utc(s.draftDeadline);
+}
+
+function MatchStatus(props) {
+  const [sample, setSample] = React.useState(null);
+  const [busy, setBusy] = React.useState(true);
+  const check = React.useRef(null);
+  const gw = props.gw;
+  React.useEffect(function () {
+    let active = true, controller = null, last = 0;
+    async function read() {
+      if (controller || document.hidden) return;
+      last = Date.now();
+      controller = new AbortController();
+      const timer = setTimeout(function () { if (controller) controller.abort(); }, 12000);
+      setBusy(true);
+      try {
+        const response = await fetch("/fpl/status.json", { cache: "no-store", credentials: "same-origin",
+          referrerPolicy: "no-referrer", mode: "same-origin", redirect: "error", signal: controller.signal });
+        const result = response.ok && await response.json();
+        if (active) setSample(matchStatusValid(result, gw, Date.now()) ? result : null);
+      } catch (e) { if (active) setSample(null); }
+      finally { clearTimeout(timer); controller = null; if (active) setBusy(false); }
+    }
+    const resume = function () { if (Date.now() < last || Date.now() - last >= 60000) read(); };
+    check.current = read;
+    const interval = setInterval(read, 60000);
+    document.addEventListener("visibilitychange", resume);
+    window.addEventListener("pageshow", resume);
+    window.addEventListener("online", read);
+    window.addEventListener("focus", resume);
+    read();
+    return function () {
+      active = false;
+      clearInterval(interval);
+      if (controller) controller.abort();
+      document.removeEventListener("visibilitychange", resume);
+      window.removeEventListener("pageshow", resume);
+      window.removeEventListener("online", read);
+      window.removeEventListener("focus", resume);
+    };
+  }, [gw]);
+  const t = Math.max(props.now, Date.now());
+  const s = matchStatusValid(sample, gw, t) ? sample : null;
+  const complete = s && s.finished === s.total;
+  const same = s && s.classicDeadline === s.draftDeadline;
+  const rows = s ? [
+    [msOf(s.waivers) <= t ? "Waivers closed" : "Draft waivers", s.waivers],
+    [same ? "Both deadlines" : "Classic deadline", s.classicDeadline]
+  ] : [];
+  if (s && !same) rows.push(["Draft deadline", s.draftDeadline]);
+  rows.sort(function (a, b) { return msOf(a[1]) - msOf(b[1]); });
+  return (
+    <div className="panel match-panel" data-testid="match-status" aria-busy={busy}>
+      <div className="match-head">
+        <div role="status">
+          <div className="panel-k">{"GW" + gw + " · Official fixtures"}</div>
+          {s ? <b>{s.finished + " of " + s.total + " finished" + (complete ? "" : " · " + (s.started - s.finished) + " in play")}</b>
+            : busy ? "Checking matches…" : "Match status unavailable."}
+        </div>
+        <button className="btn-sm" data-testid="check-matches" disabled={busy}
+          onClick={function () { if (check.current) check.current(); }}>{busy ? "Checking…" : s ? "Refresh" : "Retry"}</button>
+      </div>
+      {s ? (
+        <div>
+          <div className="match-track" aria-hidden="true">{Array.from({ length: s.total }, function (_, i) {
+            return <i key={i} className={i < s.finished ? "done" : i < s.started ? "playing" : ""} />;
+          })}</div>
+          {complete ? <div className="match-result">{s.settled
+            ? "Results confirmed. Check for a new plan before making changes."
+            : "Waiting for Classic and Draft to confirm the results."}</div> : null}
+          <div className="panel-k">{"GW" + (s.gw + 1) + " · SAST"}</div>
+          {rows.map(function (r) {
+            return <div key={r[0]} className="match-date"><span>{r[0]}</span><time dateTime={r[1]}>{sastDate(r[1])}</time></div>;
+          })}
+          <div className="dim">{"Premier League · " + sastDate(s.asOf) + " SAST"}</div>
+        </div>
+      ) : !busy ? <div className="dim">Check the official game for deadlines. Your saved plan is unchanged.</div> : null}
+    </div>
+  );
+}
+
 function GwActionCard(props) {
   const ctx = props.ctx, plan = props.plan, mode = props.mode;
   const rev = props.reveals || {}, onRev = props.onReveal;
@@ -3002,12 +3115,14 @@ function GwActionCard(props) {
       .sort(function (a, b) { return msOf(a) - msOf(b); })[0];
     const soon = live && first && msOf(first) > ctx.now;
     const links = typeof props.onJump === "function" ? nextPlanMenu(props.mc, Number(ctx.now)) : [];
+    const preview = matchPreview();
     const expired = live ? null : landingPlanView(props.mc, ctx, { locked: !!rev["wc-lock"], overrides: overrideCount(ctx) });
     return (
       <div className="landing card" data-plan={live ? "live" : "app"} data-window={plan.kind}>
-        <div className="lead">{live && !soon ? "Matches are running." : "GW" + ev + " is locked."}</div>
+        <div className="lead">{live && !soon && !preview ? "Matches are running." : "GW" + ev + " is locked."}</div>
+        {preview ? <MatchStatus key={ev} gw={ev} now={ctx.now} /> : null}
         <div className="panel">
-          <div className="panel-k">{"GW" + ev + " · Classic"}</div>
+          <div className="panel-k">{"GW" + ev + (preview ? " · Saved Classic plan" : " · Classic")}</div>
           <div className="panel-v">
             {soon ? "First kick-off " + sastDate(first) + " SAST."
               : scores ? <span><b>{plan.livePts}</b> points so far in this snapshot.</span>
@@ -3297,7 +3412,7 @@ function Header(props) {
       <div className="hdr-l">
         <h1 data-testid="title">FPL Mission Control</h1>
         <div className="status" data-testid="status">
-          <span><b>{"GW" + ctx.nextEvent}</b></span>
+          <span><b>{(ctx.hoursToDeadline <= 0 ? "Saved GW" : "GW") + ctx.nextEvent}</b></span>
           {draftHours !== null ? <span data-testid="status-draft">{"Draft claims " + leftLine(draftHours)}</span> : null}
           <span>{"Classic " + deadlineLine(ctx.hoursToDeadline)}</span>
           <span>{typeof ctx.ft === "number" && isFinite(ctx.ft) ? ctx.ft + (ctx.ft === 1 ? " free transfer" : " free transfers") : "free transfers —"}</span>
@@ -7100,7 +7215,7 @@ function TabLab(props) {
       <Section id="lab-data" title="Data" open={sec("lab-data")} onToggle={on.sec}>
         <KV k="Snapshot taken" v={sastText(ctx.live.fetched_at) + " SAST"} />
         <KV k="Age" v={ageText((ctx.now - msOf(ctx.live.fetched_at)) / 3600000)} />
-        <KV k="Next event" v={"GW" + ctx.nextEvent + ", " + sastText(ctx.deadline) + " SAST"} />
+        <KV k={ctx.hoursToDeadline <= 0 ? "Saved deadline" : "Next event"} v={"GW" + ctx.nextEvent + ", " + sastText(ctx.deadline) + " SAST"} />
         <KV k="Finished gameweeks" v={ctx.finishedGws.join(", ") || "none"} />
         <KV k="Players, teams, fixtures" v={ctx.elList.length + ", " + ctx.teamList.length + ", " + ctx.fixtures.length} />
         <div className="dim">{ctx.live.source} <Tier k="T0" /></div>
@@ -7857,7 +7972,7 @@ export default function App() {
             <div>
               <GwActionCard plan={plan} ctx={ctx} onJump={jump} mode={ui.mode} reveals={ui.reveals} onReveal={on.rev} onConfirm={onConfirm} mc={mc} />
               <div className="note" data-testid="standing">
-                {standingText(ctx)}
+                {ctx.hoursToDeadline <= 0 ? "Saved standings · " : ""}{standingText(ctx)}
               </div>
             </div>
           ) : null}

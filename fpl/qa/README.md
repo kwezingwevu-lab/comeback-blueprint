@@ -111,3 +111,28 @@ snapshot's deadline, the end of play and the next Draft waiver run. They check t
 moves disappear and any available next plan remains reachable until its own cutoff.
 The Chromium run also checks that an interrupted update leaves the last working page
 available offline and that the worker leaves other apps' storage and caches alone.
+
+### Optional private match panel
+
+The release page and downloaded file work without an API. A private preview host
+can offer a read-only calendar during a locked week by adding
+`<meta name="fpl-match-status" content="enabled">` to the served HTML head and
+routing `/fpl/status.json` to `require("./preview/fpl-status.cjs")(req, res)`
+from the `fpl/` directory. Load the module once. It expects the original URL.
+A recent Node 22 release (22.21 or later) supports the host's HTTPS proxy configuration.
+Keep the handler on the same protected origin as the page.
+
+The handler fetches the two public bootstrap feeds and the fixtures list. It returns
+only match counts, confirmation state, the gameweek number, UTC calendar times and the
+oldest feed timestamp. It coalesces requests, caches valid data for at most a minute
+and backs off for 15 seconds on failure. It refuses redirects, invalid clocks,
+different gameweeks, inconsistent match fields and feeds older than ten minutes.
+A failed read removes live values from the panel. Its retry button checks matches.
+The header's refresh button checks for a new build.
+
+Run `node --test preview/status.test.cjs` from `fpl/` for isolated handler checks.
+Both browser rollover runs also simulate an unavailable feed, recovery, invalid and
+stale dates, different deadlines, waiver closure and confirmation of results. These
+checks require no upstream access. The panel never changes the plan, scores, saved
+state or release criteria. A confirmed final result still needs the full refresh,
+solve and verification before a new snapshot can be delivered.

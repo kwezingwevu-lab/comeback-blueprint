@@ -27,6 +27,73 @@ const server = http.createServer((req, res) => {
   res.writeHead(200, { "Content-Type": mime[path.extname(file)], "Cache-Control": "no-cache" });
   fs.createReadStream(path.join(dist, file)).pipe(res);
 });
+async function verifyMatchPreview(browser, engineName, root, gw, due) {
+  // Isolated context. Keep service workers out of the simulated API responses.
+  const page = await browser.newPage({ viewport: { width: 320, height: 740 }, isMobile: true, hasTouch: true, serviceWorkers: "block" });
+  try {
+    const errors = [];
+    page.on("pageerror", e => errors.push(e.message));
+    const test = id => page.getByTestId(id);
+    const panel = test("match-status");
+    const now = due + 3 * 3600000;
+    const iso = hours => new Date(now + hours * 3600000).toISOString();
+    const good = { asOf: iso(0), gw, started: 4, finished: 1, total: 6, settled: false,
+      classicDeadline: iso(48), draftDeadline: iso(47), waivers: iso(24) };
+    let packet = good, calls = 0;
+    const html = fs.readFileSync(path.join(dist, "index.html"), "utf8");
+    const enabled = html.replace("</head>", '<meta name="fpl-match-status" content="enabled"></head>');
+    assert.notEqual(enabled, html);
+    await page.clock.setFixedTime(new Date(now));
+    await page.route("**/*", route => {
+      const url = route.request().url();
+      if (url === root + "/fpl/") return route.fulfill({ contentType: "text/html", body: enabled });
+      if (url === root + "/fpl/status.json") {
+        calls++;
+        if (route.request().method() !== "GET") errors.push("unexpected method");
+        return packet ? route.fulfill({ json: packet }) : route.abort();
+      }
+      if (url.startsWith(root + "/")) return route.continue();
+      errors.push("external request");
+      return route.abort();
+    });
+    await page.goto(root + "/fpl/");
+    await panel.getByText("1 of 6 finished · 3 in play").waitFor();
+    assert.equal(await panel.locator("time").count(), 3);
+    assert.equal(await panel.locator("time").first().getAttribute("datetime"), good.waivers);
+    assert.match(await panel.innerText(), /Draft deadline/);
+    const after = new Date(Date.parse(good.waivers) + 2 * 3600000);
+    assert.ok((await panel.innerText()).includes(after.toISOString().slice(11,16)), "SAST");
+    assert.match(await test("status").innerText(), /Saved GW/);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1));
+    const refresh = async value => {
+      const before = calls;
+      packet = value;
+      await test("check-matches").click();
+      await page.locator('[data-testid="match-status"][aria-busy="false"]').waitFor();
+      assert.equal(calls, before + 1);
+      assert.match(await test("status").innerText(), /Classic deadline closed/);
+    };
+    for (const bad of [null, { ...good, asOf: iso(-2) }, { ...good, asOf: iso(1) },
+      { ...good, waivers: "2031-02-30T12:00:00Z" }, { ...good, gw: gw + 1 }, { ...good, total: 0 },
+      { ...good, draftDeadline: iso(0) }, { ...good, settled: true }]) {
+      await refresh(bad);
+      assert.match(await panel.innerText(), /unavailable/);
+      assert.equal(await panel.locator("time").count(), 0);
+    }
+    console.log("PASS", engineName, "status rejects outages, stale or invalid feeds and mismatched weeks");
+    const done = { ...good, started: 6, finished: 6, draftDeadline: good.classicDeadline, waivers: iso(0) };
+    await refresh(done);
+    assert.match(await panel.innerText(), /Waiting for Classic and Draft/);
+    assert.match(await panel.innerText(), /Waivers closed/);
+    assert.equal(await panel.locator("time").count(), 2);
+    await refresh({ ...done, settled: true });
+    assert.match(await panel.innerText(), /Results confirmed/);
+    assert.doesNotMatch(await page.locator(".landing").innerText(), /Make \d+ transfer|Captain |Hold —/i);
+    assert.deepEqual(errors, []);
+    console.log("PASS", engineName, "320 px, retry, SAST, split deadlines, waiver and result states keep plan locked");
+  } finally { await page.close(); }
+}
+
 async function run(engine) {
   const browser = await engine.launch(engine === chromium && process.env.CHROMIUM_PATH
     ? { executablePath: process.env.CHROMIUM_PATH, args: ["--disable-gpu"] } : {});
@@ -69,11 +136,13 @@ async function run(engine) {
     await page.goto(root + "/fpl/");
     await test("menu").waitFor();
     assert.match(await test("status").innerText(), /to deadline/);
+    assert.equal(await test("match-status").count(), 0);
     await check();
     await resume(due, "visibilitychange");
     await test("status").getByText("Classic deadline closed").waitFor();
     assert.doesNotMatch(await landing.innerText(), /Make \d+ transfer|Captain |— points|Hold —/i);
     await check();
+    assert.equal(await test("match-status").count(), 0);
     console.log("PASS", engineName, "exact deadline on resume");
     if (next && Date.parse(next.classic.until) > due) {
       await action("plan-next").click();
@@ -159,6 +228,8 @@ async function run(engine) {
       console.log("PASS", engineName, "cache isolation and offline reopen");
     }
     console.log("PASS", engineName, "sibling storage intact and no app errors");
+    await page.close();
+    await verifyMatchPreview(browser, engineName, root, gw, due);
   } finally {
     await browser.close();
   }

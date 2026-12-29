@@ -32702,6 +32702,15 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
 .landing{padding:12px}
 .upcoming{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .upcoming .btn{flex:1 1 108px;color:var(--grn);background:var(--bg2)}
+.match-head,.match-date{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.match-head .btn-sm{color:var(--cyn);flex:none;min-height:44px}
+.match-track{display:flex;gap:3px;height:6px;margin:9px 0 14px}
+.match-track i{flex:1;background:var(--bg);border-radius:3px}
+.match-track .playing{background:var(--cyn)}
+.match-track .done{background:var(--grn2)}
+.match-date{flex-wrap:wrap;gap:0 8px;font-size:13px;margin:4px 0}
+.match-date time{font-variant-numeric:tabular-nums;color:var(--cyn)}
+.match-result{color:var(--grn);margin-bottom:9px}
 .lead{font-size:18px;font-weight:700;line-height:1.25;letter-spacing:-.2px}
 .lead .hi{color:var(--grn)}
 .lead .no{color:var(--pnk)}
@@ -35838,6 +35847,100 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
       return "";
     }
   }
+  function matchPreview() {
+    try {
+      return hostIsDist() && /^https?:$/.test(window.location.protocol) && !!document.querySelector('meta[name="fpl-match-status"][content="enabled"]');
+    } catch {
+      return !1;
+    }
+  }
+  function matchStatusValid(s, gw, now) {
+    function utc(iso) {
+      if (typeof iso != "string" || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{3})?Z$/.test(iso)) return NaN;
+      let t = Date.parse(iso);
+      return isFinite(t) && new Date(t).toISOString() === iso.replace(/(\d\d:\d\d:\d\d)Z$/, "$1.000Z") ? t : NaN;
+    }
+    if (!s || !Number.isInteger(s.gw) || s.gw !== gw || s.gw < 1 || s.gw >= 38 || !Number.isInteger(s.finished) || !Number.isInteger(s.started) || !Number.isInteger(s.total) || s.finished < 0 || s.finished > s.started || s.started > s.total || s.total < 1 || s.total > 40 || typeof s.settled != "boolean" || s.settled && s.finished !== s.total) return !1;
+    let age = now - utc(s.asOf);
+    return age >= -6e4 && age < 6e5 && utc(s.classicDeadline) > now && utc(s.draftDeadline) > now && utc(s.waivers) <= utc(s.draftDeadline);
+  }
+  function MatchStatus(props) {
+    let [sample, setSample] = import_react52.default.useState(null), [busy, setBusy] = import_react52.default.useState(!0), check = import_react52.default.useRef(null), gw = props.gw;
+    import_react52.default.useEffect(function() {
+      let active = !0, controller = null, last = 0;
+      async function read() {
+        if (controller || document.hidden) return;
+        last = Date.now(), controller = new AbortController();
+        let timer = setTimeout(function() {
+          controller && controller.abort();
+        }, 12e3);
+        setBusy(!0);
+        try {
+          let response = await fetch("/fpl/status.json", {
+            cache: "no-store",
+            credentials: "same-origin",
+            referrerPolicy: "no-referrer",
+            mode: "same-origin",
+            redirect: "error",
+            signal: controller.signal
+          }), result = response.ok && await response.json();
+          active && setSample(matchStatusValid(result, gw, Date.now()) ? result : null);
+        } catch {
+          active && setSample(null);
+        } finally {
+          clearTimeout(timer), controller = null, active && setBusy(!1);
+        }
+      }
+      let resume = function() {
+        (Date.now() < last || Date.now() - last >= 6e4) && read();
+      };
+      check.current = read;
+      let interval = setInterval(read, 6e4);
+      return document.addEventListener("visibilitychange", resume), window.addEventListener("pageshow", resume), window.addEventListener("online", read), window.addEventListener("focus", resume), read(), function() {
+        active = !1, clearInterval(interval), controller && controller.abort(), document.removeEventListener("visibilitychange", resume), window.removeEventListener("pageshow", resume), window.removeEventListener("online", read), window.removeEventListener("focus", resume);
+      };
+    }, [gw]);
+    let t = Math.max(props.now, Date.now()), s = matchStatusValid(sample, gw, t) ? sample : null, complete = s && s.finished === s.total, same = s && s.classicDeadline === s.draftDeadline, rows = s ? [
+      [msOf(s.waivers) <= t ? "Waivers closed" : "Draft waivers", s.waivers],
+      [same ? "Both deadlines" : "Classic deadline", s.classicDeadline]
+    ] : [];
+    return s && !same && rows.push(["Draft deadline", s.draftDeadline]), rows.sort(function(a, b) {
+      return msOf(a[1]) - msOf(b[1]);
+    }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "panel match-panel", "data-testid": "match-status", "aria-busy": busy, children: [
+      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "match-head", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { role: "status", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "panel-k", children: "GW" + gw + " \xB7 Official fixtures" }),
+          s ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("b", { children: s.finished + " of " + s.total + " finished" + (complete ? "" : " \xB7 " + (s.started - s.finished) + " in play") }) : busy ? "Checking matches\u2026" : "Match status unavailable."
+        ] }),
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+          "button",
+          {
+            className: "btn-sm",
+            "data-testid": "check-matches",
+            disabled: busy,
+            onClick: function() {
+              check.current && check.current();
+            },
+            children: busy ? "Checking\u2026" : s ? "Refresh" : "Retry"
+          }
+        )
+      ] }),
+      s ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "match-track", "aria-hidden": "true", children: Array.from({ length: s.total }, function(_, i) {
+          return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("i", { className: i < s.finished ? "done" : i < s.started ? "playing" : "" }, i);
+        }) }),
+        complete ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "match-result", children: s.settled ? "Results confirmed. Check for a new plan before making changes." : "Waiting for Classic and Draft to confirm the results." }) : null,
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "panel-k", children: "GW" + (s.gw + 1) + " \xB7 SAST" }),
+        rows.map(function(r2) {
+          return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "match-date", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: r2[0] }),
+            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("time", { dateTime: r2[1], children: sastDate(r2[1]) })
+          ] }, r2[0]);
+        }),
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "dim", children: "Premier League \xB7 " + sastDate(s.asOf) + " SAST" })
+      ] }) : busy ? null : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "dim", children: "Check the official game for deadlines. Your saved plan is unchanged." })
+    ] });
+  }
   function GwActionCard(props) {
     let ctx = props.ctx, plan = props.plan, mode = props.mode, rev = props.reveals || {}, onRev = props.onReveal, gw = "GW" + plan.gw;
     if (plan.kind === "nodata")
@@ -35859,11 +35962,12 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
         return f && f.kickoff_time;
       }).filter(msOf).sort(function(a, b) {
         return msOf(a) - msOf(b);
-      })[0], soon = live && first && msOf(first) > ctx.now, links = typeof props.onJump == "function" ? nextPlanMenu(props.mc, Number(ctx.now)) : [], expired = live ? null : landingPlanView(props.mc, ctx, { locked: !!rev["wc-lock"], overrides: overrideCount(ctx) });
+      })[0], soon = live && first && msOf(first) > ctx.now, links = typeof props.onJump == "function" ? nextPlanMenu(props.mc, Number(ctx.now)) : [], preview = matchPreview(), expired = live ? null : landingPlanView(props.mc, ctx, { locked: !!rev["wc-lock"], overrides: overrideCount(ctx) });
       return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "landing card", "data-plan": live ? "live" : "app", "data-window": plan.kind, children: [
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "lead", children: live && !soon ? "Matches are running." : "GW" + ev + " is locked." }),
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "lead", children: live && !soon && !preview ? "Matches are running." : "GW" + ev + " is locked." }),
+        preview ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(MatchStatus, { gw: ev, now: ctx.now }, ev) : null,
         /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "panel", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "panel-k", children: "GW" + ev + " \xB7 Classic" }),
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "panel-k", children: "GW" + ev + (preview ? " \xB7 Saved Classic plan" : " \xB7 Classic") }),
           /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "panel-v", children: soon ? "First kick-off " + sastDate(first) + " SAST." : scores ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: [
             /* @__PURE__ */ (0, import_jsx_runtime.jsx)("b", { children: plan.livePts }),
             " points so far in this snapshot."
@@ -36260,7 +36364,7 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
       /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "hdr-l", children: [
         /* @__PURE__ */ (0, import_jsx_runtime.jsx)("h1", { "data-testid": "title", children: "FPL Mission Control" }),
         /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "status", "data-testid": "status", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("b", { children: "GW" + ctx.nextEvent }) }),
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("b", { children: (ctx.hoursToDeadline <= 0 ? "Saved GW" : "GW") + ctx.nextEvent }) }),
           draftHours !== null ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { "data-testid": "status-draft", children: "Draft claims " + leftLine(draftHours) }) : null,
           /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Classic " + deadlineLine(ctx.hoursToDeadline) }),
           /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: typeof ctx.ft == "number" && isFinite(ctx.ft) ? ctx.ft + (ctx.ft === 1 ? " free transfer" : " free transfers") : "free transfers \u2014" }),
@@ -40280,7 +40384,7 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
       /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Section, { id: "lab-data", title: "Data", open: sec("lab-data"), onToggle: on.sec, children: [
         /* @__PURE__ */ (0, import_jsx_runtime.jsx)(KV, { k: "Snapshot taken", v: sastText(ctx.live.fetched_at) + " SAST" }),
         /* @__PURE__ */ (0, import_jsx_runtime.jsx)(KV, { k: "Age", v: ageText((ctx.now - msOf(ctx.live.fetched_at)) / 36e5) }),
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)(KV, { k: "Next event", v: "GW" + ctx.nextEvent + ", " + sastText(ctx.deadline) + " SAST" }),
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)(KV, { k: ctx.hoursToDeadline <= 0 ? "Saved deadline" : "Next event", v: "GW" + ctx.nextEvent + ", " + sastText(ctx.deadline) + " SAST" }),
         /* @__PURE__ */ (0, import_jsx_runtime.jsx)(KV, { k: "Finished gameweeks", v: ctx.finishedGws.join(", ") || "none" }),
         /* @__PURE__ */ (0, import_jsx_runtime.jsx)(KV, { k: "Players, teams, fixtures", v: ctx.elList.length + ", " + ctx.teamList.length + ", " + ctx.fixtures.length }),
         /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "dim", children: [
@@ -41131,7 +41235,10 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
         /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Boundary, { children: [
           showLanding ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
             /* @__PURE__ */ (0, import_jsx_runtime.jsx)(GwActionCard, { plan, ctx, onJump: jump, mode: ui.mode, reveals: ui.reveals, onReveal: on.rev, onConfirm, mc }),
-            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "note", "data-testid": "standing", children: standingText(ctx) })
+            /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "note", "data-testid": "standing", children: [
+              ctx.hoursToDeadline <= 0 ? "Saved standings \xB7 " : "",
+              standingText(ctx)
+            ] })
           ] }) : null,
           body()
         ] }, ui.mode + ui.tab)
