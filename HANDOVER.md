@@ -4,12 +4,22 @@ The format is the one Kwezi adopted on 21 Dec 2026 ("Adopt it", LEDGER 45): nine
 
 ## 1. Owner
 
-- Owner: the Claude Code session that Kwezi started on Tue 22 Dec 2026 to take this app over from Claude Duet (LEDGER 46: "Move the three"). It named itself here at 09:21. It works on the branch `claude/ecstatic-franklin-detuxa`, because its set-up lets it push to that branch only; the branch starts at the Duet branch's head (`609143c`) and its pull request 11 went into that branch, and pull request 3 took both into `main` on 22 Dec (heading 2). Work goes on from `main` now. It is the only session that builds this app and the only one that publishes the app's page.
+- Owner now: the Claude Duet task "Continue the app optimization to a 100/100 score". Kwezi moved the work on Tue 29 Dec 2026, 07:44 SAST: "Move the work back to Duet for the fitness app". The request reached the Claude Code session at 07:59, in a message from another of his Claude chats that he had allowed. That session pushed everything it held in the commit that last changed this file, stopped building and builds nothing more here. The Duet task is the only one that builds this app and publishes its page from now on.
+- Before it (22 to 29 Dec 2026): the Claude Code session that Kwezi started on Tue 22 Dec 2026 to take this app over from Claude Duet (LEDGER 46: "Move the three"). It named itself here at 09:21. It works on the branch `claude/ecstatic-franklin-detuxa`, because its set-up lets it push to that branch only; the branch starts at the Duet branch's head (`609143c`) and its pull request 11 went into that branch, and pull request 3 took both into `main` on 22 Dec (heading 2). Work goes on from `main` now. Until the move it was the only session that built this app and published its page.
 - Before it, until it named itself here: the Claude Duet task "Continue the app optimization to a 100/100 score" (owner since Mon 21 Dec 2026, 22:01, on his words "Continue improvements and enhancements"; at 23:44 he added "Continue all 3 builds and improvements in conjunction with the other agents"). It saved v19.2 and stopped on 22 Dec at about 04:10, and it starts nothing new. The one thing that was still its to do is done: on Tue 22 Dec 2026 at 08:43 he answered its publish question with "Update the page" (LEDGER 47). This heading on GitHub still named no Claude Code session, so the task read GitHub's four runs on v19.2 (all passed, heading 3), updated the app's page to v19.2 at 08:48 (heading 2) and recorded it in the commit that last changed this file. It has nothing left to do here and pushes nothing after that commit.
 - Before that: the Claude Code session "App optimization to 100/100 score" (11 Dec, after "Move all now"), which shipped v19. The record shows no push from it after 11 Dec.
 - Whoever this heading makes the owner publishes the app's page, and only on his yes (heading 6). Nobody else does.
 
 ## 2. Where the work is
+
+- **As of 29 Dec 2026.** Branch `claude/ecstatic-franklin-detuxa`, on top of `main` (`0775a32`, v19.3): `20c2175` is v19.4 (K92); `8c1beb9` is v19.4 with a test repair only (`src/` and `dist/` as in `20c2175`); every commit after `8c1beb9` is v20 and these records, work in progress.
+- Pull request 14 (draft, base `main`) follows this branch, so since this push it holds v20 as well as v19.4. `main` and the app's page both still hold v19.3; the page's version is still `1797930717-2b30`.
+- v19.4 alone is `8c1beb9`. To merge it without v20, put a branch at `8c1beb9` with its own pull request. Its page file is made by `python3 tools/page.py dist/artifact.html <out>` from that commit: 1,760,852 bytes, SHA-256 `ab1c9d01c3adcbcc4822efa9e9d207523d0c6b29a929597960707a58d49a1ef1` (made again from `8c1beb9` on 29 Dec, the same).
+- What v20 is: a 3D figure in "Watch the movement" on the Lift tab for 72 movements (62 gym, 10 home), with "Common mistakes" for the movements that have them; the drawn figure starts first and stays wherever 3D cannot work. Player `src/demo/ex3d.js`; movement list `tools/demo3d-map.json`; packed clips `src/demo3d/` (120 packs, about 6.7 MB), copied by `build.py` to `dist/demo3d/`. Names and rules: `CLAUDE.md`, "v20 layer". The clips are made by `node tools/demo3d-pack.js <folder>` from a clone of `cihataykas/talktofit-3d-exercises` (MIT; its name and logo are not licensed); the packed files are in this repository, so the clone is needed only to change the movement list.
+- v20's page is `index.html` plus every file of `dist/demo3d/` as `demo3d/<name>` (`CLAUDE.md` §2b).
+- Helpers of the v20 work: `qa/v20-bench/` (its README says what each does).
+
+Earlier record, true when written (22 Dec 2026):
 
 - Repository `kwezingwevu-lab/comeback-blueprint` (public). `main` holds v19.3 since Tue 22 Dec 2026, 11:16 (`6e3c17e`), and passed every step on GitHub there. This session's branch is `claude/ecstatic-franklin-detuxa`; since the merge it holds records only on top of `main`.
 - Head: the commit that last changed this file (records only: the update of the app's page to v19.3). Under it: `358c0c7` (the tested commit; one older check brought up to date), `41f2dfb` (v19.3 as built: the review's fixes and the records), `65286e6` (this session named here) and `769a4d9` (the first build of v19.3). v19.2 is `29cd01a`, v19.1 `210ca79`, v19 `5cbd80b`.
@@ -23,6 +33,15 @@ The format is the one Kwezi adopted on 21 Dec 2026 ("Adopt it", LEDGER 45): nine
 - The app's page (LEDGER 29) shows v19.3, build `d7ca471458d5`, version `1797930717-2b30`, since Tue 22 Dec 2026 at 11:11, on his "Update the page once everything passes" (LEDGER 48). It is one file, `index.html`, 1,757,472 bytes, SHA-256 `88b081b779811069f484944e921ffe48aa0dee44bc1c6edf19590c0d8a2ed820`, made by `python3 tools/page.py dist/artifact.html <out>` from `358c0c7`. Private to him (`read: owner`), with the same declaration as before (`CLAUDE.md` §2b). Before it: v19.2, build `9345881c070c`, version `1797922139-c94d`.
 
 ## 3. Proven
+
+v20, on 29 Dec 2026 in Claude Code, headless Chromium only. Which commit each result belongs to matters, because small changes followed:
+- On the head's app files: section V20 part d 3 of 3; section V19 parts a to i, 9, 12 and 10 passed, none failed.
+- On `e4e0478` (the head without the last repair, which changes one line of `src/demo/exdemo.js`): V20 parts a 4/4, c 5/5, d 2/2, e 2/2, f 3/3, g 3/3; the Claude layer 139/139; install and offline 17/17; both self-tests PASS; the sweep at 390 px and at 375 px, 744 renders each, PASS.
+- On `f0f4b17` (before the second review's fixes): V20 part b 1/1 (the start and end of all 72 movements), and 13 planted faults, each caught after two checks were tightened.
+- On the first build (`e936c04`): the packed poses are within 0.061 mm and 0.0047 degrees of the source, and the page worked in a viewer-like sandboxed frame.
+- Reviews by agents that wrote none of it: one read every movement (its notes and camera turns are in the map); one read the code twice. All of its findings were fixed: seven in the first pass, four and one check that could be flaky in the second.
+
+v19.4, GitHub on `20c2175` (run 51066915240): the first attempt was cancelled at 60 minutes because the browser download hung. The second passed the Chromium suite 1138/1138, the Claude layer 139/139 and the offline checks 14/14, then failed 1 of 107 on Safari's engine: "webkit v19", the drawn squat. The likely cause, found in Chromium: the drawn figure's third picture after opening is blank, since v19, and the check's single look fell on such a moment. `8c1beb9` makes the check wait for a picture; v20 removes the blank one (check V20d3, which failed first). The K92 check passed on Safari's engine. The sweep and the dist check were skipped in that attempt. In Claude Code v19.4 had passed the suite, 1138/1138, and both sweeps.
 
 v19.4 (K92), on 22 Dec 2026 in Claude Code:
 - Section V194 passes 10 of 10. Of its first six checks five fail on v19.3; three of the four added after the review fail on the first build of v19.4, and two, as they stand now, on the second.
@@ -62,7 +81,12 @@ v19.1, build `6b5c2bb70902` (this branch's `dist/`), on 21 and 22 Dec 2026 in th
 
 ## 4. Not proven
 
-- **v19.4 on Safari's engine**, until GitHub's run on the pull request has been read, and on a real iPhone.
+- **v20, the full suite.** One run was started on `e4e0478`'s files and stopped at the hand-over after 781 checks. It prints failures only at the end, so those 781 say nothing either way. Start it again on the head: `bash qa/run.sh`.
+- **v20 on Safari's engine and on a real iPhone.** The "webkit v20" check is written and has never run on WebKit.
+- **The last fixes have no third review.** The fixes for the second review (`sw.js` leaves requests without a version alone, `demo3dOff` holds the page still, the opening counter `_demo.n`, a mistake kept when reduced motion changes) and the blank-picture repair have their own checks, but nobody else has read them, and no faults were planted in them (house rule, gotcha 93). Part b has not been run since those fixes either.
+- **v20 on the app's page**, and how fast the clips load there on a phone.
+- **The repaired check in `8c1beb9` on WebKit**, and with it a fully passed GitHub run for v19.4.
+
 - **v19.3 opened on the page.** The file, declaration and privacy were checked after the update; nobody has opened it in the claude.ai viewer yet. The nearest checks are the viewer-like frame in `qa/ai.js` and `qa/ai_webkit.js`, which passed. His stored log was not read: it is his health data.
 - **GitHub's runs on the head commit** (records only; the app, test and built files are those of `358c0c7`).
 - **A real iPhone.** Playwright's WebKit is the engine, not iOS Safari.
@@ -72,12 +96,16 @@ v19.1, build `6b5c2bb70902` (this branch's `dist/`), on 21 and 22 Dec 2026 in th
 
 ## 5. In flight
 
-- Nothing. v19.3 is pushed and on the page. GitHub's runs on the head commit (records only): heading 4.
+- GitHub's run 52459058587 on `8c1beb9` (v19.4 with the repaired check) was running at the hand-over. This push replaces it, so it will read as cancelled; that is not a failure. The new run on pull request 14 tests v20 and v19.4 together.
+- v20 is unfinished: everything under heading 4, then `IMPROVEMENTS.md` K79, whose question (filmed or generated video) v20 may have answered.
+- Nothing is running in the Claude Code session: its suite was stopped, its reminder deleted and its reviewers have finished.
 
 ## 6. Waiting on the owner of the repository
 
 Each is a yes or no. The date is the day it was first recorded as his to decide.
-- Decided, waiting for him to do it in GitHub's settings: switch Pages off (Settings, Pages, unpublish), then make the repository private (Settings, General). He said yes on 22 Dec 2026 (LEDGER 50). Afterwards, check that this session and the `QA` workflow still reach the repository; a private one has a monthly limit on free check time (K93).
+- v20, asked for on Tue 29 Dec 2026 in these words: "https://github.com/cihataykas/talktofit-3d-exercises  Incorporate" (LEDGER 53). He was told that he would be asked before anything goes live. He has not been asked yet, and has not said yes, to merging v20 or to putting it on the app's page.
+- v19.4, already answered: "Yes" (29 Dec 2026) to "If every check passes, should I merge pull request 14 … into `main` and then update your app's page to v19.4?" Every check has not passed yet. He gave that yes when pull request 14 held v19.4 only; it does not cover v20.
+- Decided, waiting for him to do it in GitHub's settings: switch Pages off (Settings, Pages, unpublish), then make the repository private (Settings, General). He said yes on 22 Dec 2026 (LEDGER 50). He was asked to wait with both until v19.4 is finished. Afterwards, check that the session at work and the `QA` workflow still reach the repository; a private one has a monthly limit on free check time (K93).
 - K69 and K71 (one decision): on the race-week Wednesday, should the whole 04:30 line read "only if you lift today", with the full beta-alanine at 20:00 when he does not lift? (5 Dec 2026.)
 - K70: should the Electrolytes card move from Tier 3 to Tier 2 now that its pick is a nightly item? (11 Dec 2026.)
 - K78: should the two rear-delt sets move from Pull A to Upper B, since Pull A is about 98 minutes at the gym? (11 Dec 2026.)
@@ -92,7 +120,9 @@ Answered since the last hand-over, and done: the app's page shows v19.3 ("Update
 
 ## 7. Next step
 
-Read GitHub's run on the open pull request that holds v19.4 (K92); merging it, and then putting v19.4 on the app's page, are each asked for first. Then the open items that need no decision: what is left of K57 after the 22-day block ends on 26 Dec, and K85 if a crash names itself again. Everything else waits for his answers in heading 6.
+1. Read GitHub's new run on pull request 14, or give v19.4 its own pull request at `8c1beb9` (heading 2) and finish it under his yes: every check passed, then merge, then the page.
+2. Finish v20: the full suite on the head, a review of the last fixes, WebKit through GitHub. Then ask him before merging it and before putting it on the page.
+3. After that, what is left of K57 and K85. Everything else waits for his answers in heading 6.
 
 ## 8. Needs
 
@@ -100,10 +130,11 @@ Read GitHub's run on the open pull request that holds v19.4 (K92); merging it, a
 - Node 22 and the repository's own dev dependencies (`npm install`); Puppeteer's Chromium.
 - To publish: the artifact connector and the page's live version read first (`CLAUDE.md` §2b). No password, key or code is needed for any of this. The page is one file, `index.html`: the viewer's wrapper, then `dist/artifact.html` with a one-line search description after its title. Check it afterwards by the size and SHA-256 that the service lists against the file that was sent (heading 3).
 - The sandbox has no route to Google's hosts; the suites answer the font request themselves, so those refusals are noise.
+- For v20's page: `dist/demo3d/` sent with `index.html` in one publish (121 files, about 6.7 MB, in `dist/demo3d/`).
 - In Claude Code: nothing from Claude Duet is readable there, so everything needed is in this repository. He said yes to installing the dev dependencies, the WebKit browser and its system libraries on 22 Dec 2026.
 
 ## 9. Runs and schedules
 
-- GitHub's `QA` workflow runs on pull requests and on pushes to `main`, once per update (Chromium suite, Claude layer, install and offline, self-tests, WebKit, the 390 px sweep, `dist` equals the build). About 50 minutes. A newer update cancels the run it replaces, so a cancelled run is not a failure. A branch without a pull request gets no run: open the draft first. In force on `main` since 22 Dec 2026, 14:51 (pull request 13, `0775a32`).
-- This session follows its own open pull request and is woken by its results.
+- GitHub's `QA` workflow runs on pull requests and on pushes to `main`, once per update (Chromium suite, Claude layer, install and offline, self-tests, WebKit, the 390 px sweep, `dist` equals the build). About 50 minutes, limit 80. A newer update cancels the run it replaces, so a cancelled run is not a failure. A branch without a pull request gets no run: open the draft first. In force on `main` since 22 Dec 2026, 14:51 (pull request 13, `0775a32`).
+- The Claude Code session no longer follows pull request 14 and has no reminder or schedule for this app.
 - No scheduled run is set for this app. Who publishes the app's page: heading 1.

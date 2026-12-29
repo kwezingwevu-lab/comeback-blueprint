@@ -1,0 +1,13 @@
+// contact sheet: node my.js out.png "keys" [forms|phases]
+const {chromium}=require('/home/user/comeback-blueprint/node_modules/playwright'),http=require('http'),fs=require('fs'),path=require('path');const R='/home/user/comeback-blueprint/src/';
+const [,,out,keys,mode]=process.argv;(async()=>{const demo=['exdemo.js','data_seed.js',...fs.readdirSync(R+'demo').filter(f=>/^data_/.test(f)&&f!=='data_seed.js'),'ex3d_map.js','ex3d.js'];
+const srv=http.createServer((q,r)=>{const u=q.url;if(u==='/')return r.setHeader('content-type','text/html'),r.end('<body style="margin:0;background:#0A0D14;color:#fff;font:11px sans-serif;display:grid;grid-template-columns:repeat(5,240px);gap:3px">'+demo.map(f=>'<script src="/demo/'+f+'"></script>').join('')+'</body>');fs.readFile(path.join(R,u),(e,b)=>{if(e){r.statusCode=404;return r.end();}r.end(b);});}).listen(0);
+const b=await chromium.launch({args:['--use-gl=swiftshader','--enable-unsafe-swiftshader','--no-proxy-server']}),p=await b.newPage({viewport:{width:1220,height:800}});p.on('pageerror',e=>console.log('ERR',e.message));p.on('console',m=>console.log(m.text()));
+await p.goto('http://127.0.0.1:'+srv.address().port+'/');
+for(const k of keys==='all'?await p.evaluate(()=>{const s=new Set();return Object.keys(EX3D_MAP).filter(k=>!s.has(EX3D_MAP[k].c)&&s.add(EX3D_MAP[k].c));}):keys.split(',')){const r=await p.evaluate(async({k,mode})=>{const set=await EX3D.load(k),sp=EXDEMO.map[k],tl=ExDemo.timeline(sp),d=document.createElement('div');d.style.width='240px';document.body.append(d);const h=EX3D.mount(d,set,{tl,m:sp.m,m2:sp.m2,height:200,reduced:true});
+ const shots=[];const snap=(lab)=>{const s=h.state();h.canvas.getContext('webgl');h.seek(h.time());shots.push([h.canvas.toDataURL(),k+' '+set.map.c.slice(0,22)+' | '+lab]);};
+ const n0=performance.now();for(let i=0;i<10;i++)h.seek(i/10);const ms=(performance.now()-n0)/10;
+ if(mode==='forms'){const far=tl.ph[0].t0+tl.ph[0].d-1e-3;h.seek(far);snap('correct');for(const x of set.map.x){h.form(x[0]);h.seek(far);snap(x[1]);}}
+ else{const T=[];for(let r=0;r<(set.map.reps||1);r++){tl.ph.forEach(q=>{if(q.k0!==q.k1){T.push([r*tl.total+q.t0+1e-3,'start '+q.cue]);T.push([r*tl.total+q.t0+q.d*.5,q.cue]);}});}T.push([tl.ph[0].d-1e-3,'end '+tl.ph[0].cue]);for(const [t,l] of T){h.seek(t);snap(l);}}
+ h.destroy();d.remove();while(shots.length%5)shots.push(null);shots.forEach(s=>{const e=document.createElement('div');if(s){const i=new Image();i.src=s[0];i.style.width='240px';e.append(i,s[1]);}document.body.append(e);});return Math.round(ms*10)/10;},{k,mode}).catch(e=>'FAIL '+k+' '+e.message.slice(0,200));if(typeof r==='string'||!mode)console.log(k,r);}
+await p.waitForTimeout(300);await p.screenshot({path:out,fullPage:true});await b.close();srv.close();})();
