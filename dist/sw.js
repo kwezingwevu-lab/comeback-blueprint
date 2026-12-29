@@ -1,10 +1,10 @@
 /* Service worker for The Comeback Blueprint (installed only when the app is served over http/https, e.g. GitHub Pages).
-   Build stamp: c4224909b342 — build.py replaces it with a hash of the app, manifest, icons and this file, so any change
+   Build stamp: bb7c686925d9 — build.py replaces it with a hash of the app, manifest, icons and this file, so any change
    to any of them installs a fresh worker and cache.
    Page strategy: network first, bypassing the HTTP cache, with a 3.5-second budget. If the network is slow, fails or
    answers with an error (404/503), the cached app is served instead; a late network answer still refreshes the cache.
    Icons and the manifest are cache-first. Google Fonts are cached separately (stale-while-revalidate) so the typography survives offline; other cross-origin requests are left alone. */
-const CACHE="comeback-c4224909b342";
+const CACHE="comeback-bb7c686925d9";
 const APP="./ComebackBlueprint.html";
 const CORE=[APP,"./manifest.webmanifest","./icon-192.png","./icon-512.png","./maskable-512.png","./apple-touch-icon.png"];
 self.addEventListener("install",e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(CORE.map(u=>new Request(u,{cache:"reload"})))).then(()=>self.skipWaiting()));});
@@ -16,7 +16,7 @@ self.addEventListener("fetch",e=>{const req=e.request;if(req.method!=="GET")retu
   if(url.origin!==self.location.origin)return;
   // The 3D exercise clips keep their own cache across builds: an opened movement stays offline. Their address carries a version; a new version drops the old one's files.
   // An address without the version (the page's second try, the licence file) goes straight to the network and is never stored.
-  if(url.pathname.indexOf("/demo3d/")>=0){if(url.search.indexOf("?v=")!==0)return;e.respondWith(caches.open(CLIPS).then(c=>c.match(req).then(hit=>hit||fetch(req).then(r=>{if(r&&r.ok){const cp=r.clone();e.waitUntil(c.put(req,cp).then(()=>c.keys()).then(ks=>Promise.all(ks.filter(k=>new URL(k.url).search!==url.search).map(k=>c.delete(k)))).catch(()=>{}));}return r;}))));return;}
+  if(req.mode!=="navigate"&&url.pathname.indexOf("/demo3d/")>=0){if(url.search.indexOf("?v=")!==0)return;e.respondWith(caches.open(CLIPS).then(c=>c.match(req).then(hit=>hit||fetch(req).then(r=>{if(r&&r.ok){const cp=r.clone();e.waitUntil(c.put(req,cp).then(()=>c.keys()).then(ks=>Promise.all(ks.filter(k=>new URL(k.url).search!==url.search).map(k=>c.delete(k)))).catch(()=>{}));}return r;}))));return;}
   // Only the app's own response is ever stored under the app key (a cached root redirect once caused an offline reload loop).
   const isApp=url.pathname.endsWith("/ComebackBlueprint.html");
   if(req.mode==="navigate"||isApp){
