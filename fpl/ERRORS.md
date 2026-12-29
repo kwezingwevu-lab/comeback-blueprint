@@ -3810,3 +3810,11 @@ CAUGHT: by the full local gate, at step 41 of 42, before anything was published.
 FIX: `tourGateText` is total: a name that is not a non-empty string prints as "A model", a count that is not a finite number as 0, a reason that is not clean text is dropped, and anything that is not an object is read as nothing.
 RULE: when a top-level function is added to `src/ui.jsx`, `MC_ITERS=3000 node qa/mc_full.cjs 3000` joins the quick set for that commit (about two minutes), and the function's own suite tries junk in every argument.
 TEST: `qa/components.cjs` TG4b (826 of 826): thirteen kinds of junk in either argument, 169 pairs, none throws and none prints undefined, NaN or an object; `qa/mc_full.cjs` 408 of 408 on the rebuilt page.
+
+### E-295 · v110 · closed · E-294's cause was written wrong: the hand-over's quick set does hold the fuzz suite, and a shorter set was run (29 Dec 2026)
+WHAT: E-294 says the new function was "proved on the quick set, which does not hold the fuzz suite". The hand-over's step 9 has listed `node --stack-size=4000 qa/mc_full.cjs 3000` in the quick set since before that day. What was run before f717ccd was pushed was a shorter set (components, verify, privacy, no_frozen, visual, parity and two builds), chosen from memory of the page-reading suites, and the fuzz suite was not in it. E-294's rule and the sentence then added to step 9 repeated what the step already said.
+CAUSE: the quick set was run from memory and not from the hand-over's list; the entry was then written without reading that list either.
+CAUGHT: minutes after d6e5bea was pushed, when the hand-over's step 9 was opened to add E-294's rule and the suite was found in it.
+FIX: records only. E-294 stands above as written, because this ledger is append-only; its cause is the one given here. The repeated sentence in step 9 is replaced by one that says to run every suite in the list before every push.
+RULE: the quick set is run from the hand-over's list, read at the time, and an entry's cause is checked against the file it names before it is committed.
+TEST: none in code; the hand-over's step 9.
