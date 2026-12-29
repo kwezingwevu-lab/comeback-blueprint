@@ -4657,6 +4657,22 @@ const FXRO="window.addEventListener('error',function(e){if(/ResizeObserver loop/
  const liftQ=async(iso,seed,more,rm)=>{const q=await ctxPage(iso,seed||{},FXH+(more||''));if(rm){await q.emulateMediaFeatures([{name:'prefers-reduced-motion',value:'reduce'}]);await q.reload({waitUntil:'networkidle0'});await wait(900);}await q.evaluate(()=>switchView('lift'));await wait(400);return q;};
  const typeRow=async(q,ex,i,vals,tick)=>q.evaluate(async(ex,i,vals,tick)=>{const W=ms=>new Promise(r=>setTimeout(r,ms));let last=null;for(const [f,v] of vals){const el=document.querySelector('input[data-ex="'+ex+'"][data-i="'+i+'"][data-f="'+f+'"]');if(!el)return {err:'no cell '+ex+' '+i+' '+f};el.focus();el.value=v;el.dispatchEvent(new Event('input',{bubbles:true}));last=el;}
    if(last)last.dispatchEvent(new Event('change',{bubbles:true}));if(tick){const c=document.querySelector('.chk[data-chk="'+ex+'"][data-i="'+i+'"]');if(!c)return {err:'no tick'};c.click();}await W(120);return {t:document.getElementById('toast').innerText};},ex,i,vals,tick);
+ // The calendar shows the current day. Set marks count actual logged rows, not the calendar or suggestions.
+ {const q=await ctxPage('2026-12-12',{});const r=await q.evaluate(()=>{
+   const days=[...document.querySelectorAll('#p22Chip .block-days i')];
+   switchView('lift');
+   const card=()=>document.querySelector('.chk[data-chk="ga1"]').closest('.ex');
+   const input=(f,v)=>{const cell=card().querySelector('input[data-i="0"][data-f="'+f+'"]');cell.value=v;cell.dispatchEvent(new Event('input',{bubbles:true}));};
+   const values=[],read=()=>{
+     const el=card().querySelector('.set-track'),rows=card().querySelectorAll('.set-row').length;
+     if(rows!==el.children.length||rows!==+el.getAttribute('aria-valuemax')||el.querySelectorAll('.logged').length!==+el.getAttribute('aria-valuenow'))throw new Error('Set count and grid disagree');
+     values.push(+el.getAttribute('aria-valuenow'));
+   };
+   read();input('r','5');read();input('w','0');read();switchView('lift');read();input('w','');read();
+   return {days:days.length,elapsed:days.filter(el=>el.classList.contains('elapsed')).length,current:days.findIndex(el=>el.classList.contains('current'))+1,values};
+  });const errors=q.__errs.slice();await done(q);
+  T('Home marks day 8 of 22 independently of logged sets',r.days===22&&r.elapsed===8&&r.current===8,JSON.stringify(r));
+  T('Lift set progress counts bodyweight, survives a redraw and reverses on clearing kg',r.values.join()==='0,0,1,1,0'&&!errors.length,JSON.stringify({r,errors}));}
  // 4D-T1 / T2 / T3: the tick draws itself when a set becomes done (a CSS transition on the class change), never again on a re-render; under reduced motion it just appears
  {const f=async()=>{const sel='.chk[data-chk="ga1"][data-i="0"]',c=document.querySelector(sel);if(!c)return {err:'no chk'};const p=c.querySelector('svg path');const was=c.classList.contains('on'),off0=getComputedStyle(p).strokeDashoffset;
     const set=(f,v)=>{const el=document.querySelector('input[data-ex="ga1"][data-i="0"][data-f="'+f+'"]');el.focus();el.value=v;el.dispatchEvent(new Event('input',{bubbles:true}));};set('r','5');set('w','100');

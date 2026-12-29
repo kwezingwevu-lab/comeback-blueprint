@@ -1,4 +1,9 @@
 # CHANGELOG.md — what has shipped (newest first)
+## Unreleased · Home and Lift
+
+- Home marks the current day in the 22-day block. The marks track dates, regardless of how many sessions you log.
+- Lift groups the preparation tools, separates the priority label from the rep prescription and shows one mark per set. The count follows the ticks as you log, edit or remove sets. Suggested sets stay empty until you accept them.
+- The set markers fill immediately when reduced motion is on.
 
 ## Unreleased · Lift keyboard controls
 

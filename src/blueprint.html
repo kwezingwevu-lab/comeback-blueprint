@@ -1007,6 +1007,43 @@ html.in-art .cd-box b{display:inline}
 #restTimer.flash::before{animation:rtRing .6s var(--ease-out) 2}
 @keyframes rtRing{0%{opacity:.8;transform:scale(1)}100%{opacity:0;transform:scale(1.12)}}
 .empty .ghost{display:block;width:120px;height:56px;max-height:56px;margin:12px auto 0;opacity:1}
+/* The header contour follows the day type. Its mask keeps it behind the far edge
+   of the title at phone widths. The 22 marks show calendar days, never adherence. */
+.today-band{position:relative;isolation:isolate;overflow:hidden;--day-colour:var(--gold)}
+.today-band.run{--day-colour:var(--cyan)}
+.today-band.rest{--day-colour:var(--violet)}
+.today-band::after{content:"";position:absolute;inset:0 0 0 35%;pointer-events:none;z-index:-1;
+  background:repeating-radial-gradient(ellipse 94% 165% at 108% 160%,transparent 0 6%,currentColor 6.45% 6.95%,transparent 7.4% 9%);
+  color:var(--day-colour);opacity:.32;mask-image:linear-gradient(90deg,transparent 8%,#000 92%)}
+.tb-ic{border:1px solid color-mix(in srgb,currentColor 30%,transparent);box-shadow:inset 0 1px 0 #ffffff19,0 3px 8px #0002}
+#p22Chip{width:100%;background:transparent;border:0;border-radius:0;padding:0 0 4px;font-size:12px;font-variant-numeric:tabular-nums}
+.block-days{display:flex;gap:3px;margin-top:7px}
+.block-days i,.set-track i{flex:1;min-width:0;background:var(--line-2);height:4px;border-radius:2px}
+.block-days .elapsed{background:var(--go)}
+.block-days .current{background:var(--text);outline:1px solid var(--go);outline-offset:1px}
+/* Keep the three preparation tools together without changing their DOM or tap order. */
+#toolWarm,#toolPlate,#toolAgg{background:var(--ink-2);margin:0;border-radius:0}
+#toolWarm{border-radius:var(--r) var(--r) 0 0}
+#toolPlate,#toolAgg{border-top:0}
+#toolAgg{border-radius:0 0 var(--r) var(--r);margin-bottom:10px}
+#liftBody>.tool>.tool-h{min-height:46px;padding:10px 14px}
+#liftBody>.tool.open>.tool-h{background:var(--panel-2)}
+#liftBody>.tool>.tool-h:focus-visible{outline-offset:-3px}
+#rulesTool{background:linear-gradient(108deg,#ffc53d12,transparent 84%),var(--panel);border-radius:var(--r);margin-bottom:10px}
+#rulesTool h4 span{color:var(--text-2);font-size:13px;font-weight:600}
+.ex-h{background:linear-gradient(110deg,#ffc53d0c,transparent 60%)}
+.ex-n{background:linear-gradient(145deg,#ffc53d21,#ffc53d08);border-color:#ffc53d45}
+.ex:focus-within{border-color:var(--gold)}
+.ex .chips .chip:first-child>span{display:inline-block;margin-inline-start:4px;white-space:nowrap}
+.ex .chips .chip:first-child>span:first-of-type{border-inline-start:1px solid var(--line-2);padding-inline-start:7px}
+.set-track{display:flex;gap:4px;align-items:center;margin:0 16px 10px;color:var(--text-2)}
+.set-track::after{content:attr(data-count);font:600 11px/1 var(--f-mono);margin-left:5px;font-variant-numeric:tabular-nums}
+.set-track i{position:relative;overflow:hidden}
+.set-track i::before{content:"";position:absolute;inset:0;background:var(--go);transform-origin:left;transform:scaleX(0);transition:transform var(--dur-3) var(--ease-out)}
+.set-track i.logged::before{transform:scaleX(1)}
+.set-track[data-full]::after{color:var(--go)}
+.set-row:focus-within{background:#ffc53d0a}
+.set-row.done .set-no{background:linear-gradient(90deg,#4ade8019,transparent)}
 /* ===== /4D layer: motion off (keep these two rules last) ===== */
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 html[data-motion="off"] *,html[data-motion="off"] *::before,html[data-motion="off"] *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}

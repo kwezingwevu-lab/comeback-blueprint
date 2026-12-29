@@ -1122,6 +1122,43 @@ html.in-art .cd-box b{display:inline}
 #restTimer.flash::before{animation:rtRing .6s var(--ease-out) 2}
 @keyframes rtRing{0%{opacity:.8;transform:scale(1)}100%{opacity:0;transform:scale(1.12)}}
 .empty .ghost{display:block;width:120px;height:56px;max-height:56px;margin:12px auto 0;opacity:1}
+/* The header contour follows the day type. Its mask keeps it behind the far edge
+   of the title at phone widths. The 22 marks show calendar days, never adherence. */
+.today-band{position:relative;isolation:isolate;overflow:hidden;--day-colour:var(--gold)}
+.today-band.run{--day-colour:var(--cyan)}
+.today-band.rest{--day-colour:var(--violet)}
+.today-band::after{content:"";position:absolute;inset:0 0 0 35%;pointer-events:none;z-index:-1;
+  background:repeating-radial-gradient(ellipse 94% 165% at 108% 160%,transparent 0 6%,currentColor 6.45% 6.95%,transparent 7.4% 9%);
+  color:var(--day-colour);opacity:.32;mask-image:linear-gradient(90deg,transparent 8%,#000 92%)}
+.tb-ic{border:1px solid color-mix(in srgb,currentColor 30%,transparent);box-shadow:inset 0 1px 0 #ffffff19,0 3px 8px #0002}
+#p22Chip{width:100%;background:transparent;border:0;border-radius:0;padding:0 0 4px;font-size:12px;font-variant-numeric:tabular-nums}
+.block-days{display:flex;gap:3px;margin-top:7px}
+.block-days i,.set-track i{flex:1;min-width:0;background:var(--line-2);height:4px;border-radius:2px}
+.block-days .elapsed{background:var(--go)}
+.block-days .current{background:var(--text);outline:1px solid var(--go);outline-offset:1px}
+/* Keep the three preparation tools together without changing their DOM or tap order. */
+#toolWarm,#toolPlate,#toolAgg{background:var(--ink-2);margin:0;border-radius:0}
+#toolWarm{border-radius:var(--r) var(--r) 0 0}
+#toolPlate,#toolAgg{border-top:0}
+#toolAgg{border-radius:0 0 var(--r) var(--r);margin-bottom:10px}
+#liftBody>.tool>.tool-h{min-height:46px;padding:10px 14px}
+#liftBody>.tool.open>.tool-h{background:var(--panel-2)}
+#liftBody>.tool>.tool-h:focus-visible{outline-offset:-3px}
+#rulesTool{background:linear-gradient(108deg,#ffc53d12,transparent 84%),var(--panel);border-radius:var(--r);margin-bottom:10px}
+#rulesTool h4 span{color:var(--text-2);font-size:13px;font-weight:600}
+.ex-h{background:linear-gradient(110deg,#ffc53d0c,transparent 60%)}
+.ex-n{background:linear-gradient(145deg,#ffc53d21,#ffc53d08);border-color:#ffc53d45}
+.ex:focus-within{border-color:var(--gold)}
+.ex .chips .chip:first-child>span{display:inline-block;margin-inline-start:4px;white-space:nowrap}
+.ex .chips .chip:first-child>span:first-of-type{border-inline-start:1px solid var(--line-2);padding-inline-start:7px}
+.set-track{display:flex;gap:4px;align-items:center;margin:0 16px 10px;color:var(--text-2)}
+.set-track::after{content:attr(data-count);font:600 11px/1 var(--f-mono);margin-left:5px;font-variant-numeric:tabular-nums}
+.set-track i{position:relative;overflow:hidden}
+.set-track i::before{content:"";position:absolute;inset:0;background:var(--go);transform-origin:left;transform:scaleX(0);transition:transform var(--dur-3) var(--ease-out)}
+.set-track i.logged::before{transform:scaleX(1)}
+.set-track[data-full]::after{color:var(--go)}
+.set-row:focus-within{background:#ffc53d0a}
+.set-row.done .set-no{background:linear-gradient(90deg,#4ade8019,transparent)}
 /* ===== /4D layer: motion off (keep these two rules last) ===== */
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 html[data-motion="off"] *,html[data-motion="off"] *::before,html[data-motion="off"] *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
@@ -4185,7 +4222,7 @@ function renderHome(){_rollISO=todayISO();
         :"<b>"+lateDetail(dp.run&&dp.run.t==="walk"?String(_ti.detail).replace(WED_OPT_FIT,"").replace(WED_WALK_FIT,""):_ti.detail)+"</b>"+topTodayLine(_k);
       if(dp.run)tBody+='<div class="calc-note" style="margin-top:10px"><b>'+dp.run.title+'.</b> '+dp.run.det+'</div>';}
   const _d1=(dp.kind==="lift"||dp.kind==="run"||dp.kind==="rest")?day1ListHTML():"",_d1First=!!_d1&&todayISO()===DAY1_ISO;
-  const chipH=p22Live()?'<div class="chip" id="p22Chip" style="display:inline-block;margin-bottom:8px;color:var(--go);border-color:rgba(74,222,128,.4)">'+term("block","Legs &amp; back block")+' · day '+p22Day()+' of 22</div><br>':"";
+  const chipH=p22Live()?'<div class="chip" id="p22Chip" style="display:inline-block;margin-bottom:8px;color:var(--go);border-color:rgba(74,222,128,.4)">'+term("block","Legs &amp; back block")+' · day '+p22Day()+' of 22<span class="block-days" aria-hidden="true">'+Array.from({length:22},(_,i)=>'<i class="'+(i<p22Day()?'elapsed':'')+(i+1===p22Day()?' current':'')+'"></i>').join('')+'</span></div>':"";
   if(raceWeekISO(todayISO())&&dp.kind!=="race"){const _rb=raceWkBits();tBody+='<div class="calc-note" style="margin-top:10px"><b>Race week:</b> '+(_rb.lift?_rb.lift+", and nothing":"Nothing")+" is hard for the legs after "+_rb.q+". Race on "+_rb.race+".</div>";}
   // pre-start: preview the actual first session on START_ISO's weekday
   const fsDow=firstSessionDow(),fsItem=tmpl.find(t=>t.day===fsDow);
@@ -4848,6 +4885,7 @@ function renderLiftDay(){_gridISO=liftISO();_gridTs=Date.now();const _dmo=demoDe
     const logged=(session&&session.entries[e.id])||[],lt=liftLastTime(e.id),fp=lt?fillPlan(e):null;
     const hsx=(LOC==="home"&&HOME_SUB[e.id])||null,rx=hsx?homeRx(e,hsx):null,exn=esc(hsx?hsx.n:e.name),tm=!hsx&&topOn(e);
     html+=`<div class="ex"><div class="ex-h"><div class="ex-n">${e.n}</div><div class="ex-ti"><div class="ex-nm" role="heading" aria-level="3">${hsx?"\ud83c\udfe0 "+hsx.n:e.name}</div><div class="ex-tag ${e.cmp?"cmp":"iso"}">${hsx?"replaces "+e.name+" \u00b7 "+rx.load:e.tag}</div></div></div>
+      <div class="set-track" role="progressbar" aria-label="${exn} sets logged" aria-valuemin="0"></div>
       <div class="chips">${hsx?`<span class="chip"><b>${exSets(e,rx)}</b>×<b>${rx.reps}</b>${fxTagHTML(e)}</span><span class="chip">tempo <b>${rx.tempo}</b></span><span class="chip">rest <b>${accRest(e)}</b></span><span class="chip rir">${isDeloadWeek()?"RIR <b>3+</b> deload":"RIR <b>0</b> last set"}</span><span class="chip stretch">${rx.finisher}</span></div>`:`<span class="chip">${tm?`<b>${fxSets(e)}</b> sets: 1×<b>${e.top.reps}</b> top + ${fxSets(e)-1}×<b>${e.backoff.reps}</b> back-off`:`<b>${fxSets(e)}</b>×<b>${e.reps}</b>`}${fxTagHTML(e)}${aggrExtra(e,day)?' <span style="color:var(--gold);font-weight:700">+1</span>':""}</span><span class="chip">tempo <b>${e.tempo}</b></span><span class="chip">rest ${tm?`<b>${e.top.rest}</b> top · <b>${e.backoff.rest}</b> back-off`:`<b>${accRest(e)}</b>`}</span><span class="chip rir">RIR ${tm?(rampIn()?`<b>${topRIR(e)}</b> top · <b>${boRIR()}</b> back-off`:`<b>${e.top.rir}</b> · never 0`):`<b>${isDeloadWeek()?"3+":e.rir}</b>`}</span>${e.stretch?'<span class="chip stretch">stretch focus</span>':''}</div>`}`;
     if(!hsx&&e.top)html+=topNoteHTML(e);
     if(e.id==="lb9"&&curDay==="upperB"&&gmSkipToday())html+=`<div class="gm-skip" id="lb9Skip" style="margin:8px 16px 2px;padding:8px 10px;border-left:3px solid var(--gold);background:rgba(255,197,61,.07);border-radius:0 8px 8px 0;font-size:13px;line-height:1.45">Race week: skip these today, as the plan says. They are not in this week’s dose.</div>`;
@@ -4860,7 +4898,7 @@ function renderLiftDay(){_gridISO=liftISO();_gridTs=Date.now();const _dmo=demoDe
     const _aggr1=!hsx&&aggrExtra(e,day)?1:0,base=exSets(e,rx)+_aggr1,xk=liftISO()+"|"+curDay+"|"+e.id;
     const rows=Math.max(base+(_extraRows[xk]||0),logged.length,1);
     html+=`<div class="sets"><table class="set-grid"><thead><tr><th>Set</th><th>Reps</th><th>Kg</th><th>RPE</th><th>1RM</th><th aria-label="Done">✓</th></tr></thead><tbody>`;
-    for(let i=0;i<rows;i++){const st=logged[i]||{},pf=(!st.r&&!st.w&&_prefill[pfKey(e.id,i)])||null,filled=st.r&&st.w,v=e1rm(st.w,st.r);
+    for(let i=0;i<rows;i++){const st=logged[i]||{},pf=(!st.r&&!st.w&&_prefill[pfKey(e.id,i)])||null,filled=okSet(st),v=e1rm(st.w,st.r);
       const sq=tm?(i===0?"top set, ":"back-off, "):"",slab=tm?(i===0?"Top":"B"+i):String(i+1),rph=fp&&fp.sets[i]?fp.sets[i].r:(tm?(i===0?e.top.reps:e.backoff.reps):"—");
       if(tm&&i===0)html+=`<tr class="set-sep" data-kind="top"><td colspan="6"><span class="tg">Top set</span> · ${e.top.reps} reps · ${rampIn()?"RIR 3 (weeks 1–3)":"RIR "+e.top.rir} · rest ${e.top.rest}</td></tr>`;
       if(tm&&i===1)html+=`<tr class="set-sep" data-kind="bo"><td colspan="6"><span class="tg">Back-offs</span> · ${e.backoff.reps} reps · RIR ${boRIR()} · rest ${e.backoff.rest} · <b class="bo-sug" data-ex="${e.id}"></b></td></tr>`;
@@ -4868,7 +4906,9 @@ function renderLiftDay(){_gridISO=liftISO();_gridTs=Date.now();const _dmo=demoDe
     }
     html+=`</tbody></table><div class="set-act"><button class="mini" data-add="${e.id}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14" stroke-linecap="round"/></svg>Add set</button><button class="mini" data-del="${e.id}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14" stroke-linecap="round"/></svg>Remove</button></div>${guided?guidedFootHTML():""}</div></div>`;
   });
-  document.getElementById("liftBody").innerHTML=html;{const _fx=document.querySelector("#liftBody .ex");if(_fx&&!document.getElementById("setHint")){let _tm=false;try{_tm=(GYM[curDay].ex||[]).some(topOn);}catch(e){}_fx.insertAdjacentHTML("beforebegin",setHintHTML(_tm));}}aiSlotSync("debrief");
+  document.getElementById("liftBody").innerHTML=html;
+  document.querySelectorAll("#liftBody .ex").forEach(syncSetTrack);
+  {const _fx=document.querySelector("#liftBody .ex");if(_fx&&!document.getElementById("setHint")){let _tm=false;try{_tm=(GYM[curDay].ex||[]).some(topOn);}catch(e){}_fx.insertAdjacentHTML("beforebegin",setHintHTML(_tm));}}aiSlotSync("debrief");
   document.querySelectorAll("#liftBody .bo-sug").forEach(x=>boSync(x.dataset.ex));
   document.querySelectorAll("#liftBody .cell").forEach(inp=>{
     // erg-10: a tap on a filled cell selects it, so typing replaces it (iOS ignores a synchronous select); Enter, where a keyboard has it, moves to the next cell
@@ -4916,7 +4956,25 @@ function liftCarry(row,ex,i,st){try{if(!row||!st||row.classList.contains("top")|
   const nx=rows.slice(k+1).find(r=>{const c=r.querySelector(".cell"),j=c?+c.dataset.i:-1,lg=arr[j];return !(lg&&(lg.r||lg.w||lg.rpe));});if(!nx||nx.classList.contains("top")||nx.classList.contains("bo")||nx.classList.contains("pending"))return;
   const rc=nx.querySelector('.cell[data-f="r"]'),wc=nx.querySelector('.cell[data-f="w"]');if(!rc||!wc||[...nx.querySelectorAll(".cell")].some(c=>c.value.trim()!==""))return;const j=+rc.dataset.i;
   _prefill[pfKey(ex,j)]={r:String(st.r),w:String(st.w),c:1};nx.classList.add("pending");rc.value=String(st.r);wc.value=String(st.w);rc.classList.add("pending");wc.classList.add("pending");}catch(e){}}
-function rowSync(row,st){try{aiSlotSync("debrief");}catch(e){}const v=e1rm(st.w,st.r),e1=row.querySelector(".e1");if(e1)e1.textContent=v?Math.round(v)+"kg":"—";const chk=row.querySelector(".chk");if(!chk)return;const _on=!!(st.r&&st.w);if(chk.classList.contains("on")!==_on)chk.classList.toggle("on",_on);if(row.classList.contains("done")!==_on)row.classList.toggle("done",_on);}
+// The strip mirrors the actual set grid, including extra rows and unaccepted suggestions.
+function syncSetTrack(card){
+  if(!card)return;
+  const track=card.querySelector(".set-track"),rows=card.querySelectorAll(".set-row");
+  if(!track||!rows.length)return;
+  let done=0;
+  rows.forEach((row,i)=>{
+    const bar=track.children[i]||track.appendChild(document.createElement("i"));
+    const logged=row.classList.contains("done");
+    bar.classList.toggle("logged",logged);
+    if(logged)done++;
+  });
+  while(track.children.length>rows.length)track.lastElementChild.remove();
+  track.dataset.count=done+"/"+rows.length;
+  track.toggleAttribute("data-full",done===rows.length);
+  track.setAttribute("aria-valuenow",done);
+  track.setAttribute("aria-valuemax",rows.length);
+}
+function rowSync(row,st){try{aiSlotSync("debrief");}catch(e){}const v=e1rm(st.w,st.r),e1=row.querySelector(".e1");if(e1)e1.textContent=v?Math.round(v)+"kg":"—";const chk=row.querySelector(".chk");if(!chk)return;const _on=okSet(st);if(chk.classList.contains("on")!==_on)chk.classList.toggle("on",_on);if(row.classList.contains("done")!==_on){row.classList.toggle("done",_on);syncSetTrack(row.closest(".ex"));}}
 /* P3V-1: editing a cell of a carried suggestion (c:1) drops the suggestion instead of adopting it: the other carried cell empties, so only what was typed is logged, as on an empty row. Only the tick adopts a carried set. */
 function dropCarry(row,ex,i,except){row.classList.remove("pending");delete _prefill[pfKey(ex,i)];row.querySelectorAll(".cell").forEach(c=>{if(c===except){c.classList.remove("pending");return;}if(c.classList.contains("pending")){c.classList.remove("pending");c.value="";}});}
 function adoptRow(row,se,ex,i,except){row.classList.remove("pending");delete _prefill[pfKey(ex,i)];row.querySelectorAll(".cell").forEach(c=>{c.classList.remove("pending");if(c===except)return;const v=cellVal(c);if(typeof v==="string"&&v!==""){se.entries[ex][i][c.dataset.f]=v;c.classList.add("filled");}});}
