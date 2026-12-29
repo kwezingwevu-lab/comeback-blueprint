@@ -89,6 +89,8 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
 .reveal-b>*+*{margin-top:6px}
 
 .landing{padding:12px}
+.upcoming{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.upcoming .btn{flex:1 1 108px;color:var(--grn);background:var(--bg2)}
 .lead{font-size:18px;font-weight:700;line-height:1.25;letter-spacing:-.2px}
 .lead .hi{color:var(--grn)}
 .lead .no{color:var(--pnk)}
@@ -721,11 +723,11 @@ function hoursText(h) {
 }
 function deadlineLine(h) {
   if (h === null || h === undefined || !isFinite(h)) return "deadline unknown";
-  return h < 0 ? "deadline closed" : hoursText(h) + " to deadline";
+  return h <= 0 ? "deadline closed" : hoursText(h) + " to deadline";
 }
 function leftLine(h) {
   if (h === null || h === undefined || !isFinite(h)) return "time unknown";
-  return h < 0 ? "closed" : hoursText(h) + " left";
+  return h <= 0 ? "closed" : hoursText(h) + " left";
 }
 /* Age is elapsed time and has no closed state: a snapshot stamped ahead of the clock is
    simply fresh. */
@@ -798,7 +800,8 @@ function livePointsNow(ctx) {
     const ev = liveEventOf(ctx) || ctx.currentEvent;
     const gw = ctx.live && ctx.live.gw ? ctx.live.gw[ev] || ctx.live.gw[String(ev)] : null;
     const pk = ctx.live && ctx.live.picks ? ctx.live.picks[ev] || ctx.live.picks[String(ev)] : null;
-    const picks = pk && Array.isArray(pk.picks) ? pk.picks : ctx.picks;
+    // Never apply a later week's points to an earlier week's picks.
+    const picks = pk && Array.isArray(pk.picks) ? pk.picks : [];
     if (!gw || !picks.length) return null;
     return gwPoints(picks, gw);
   } catch (e) { return null; }
@@ -914,6 +917,11 @@ function buildPlan(ctx, premLocked) {
     plan.livePts = livePointsNow(ctx);
     if (ctx.block && ctx.block.block) { plan.kind = "blocked"; return plan; }
     if (inLiveWindow(ctx)) { plan.kind = "live"; return plan; }
+    if (typeof plan.hours === "number" && plan.hours <= 0) {
+      plan.kind = "closed";
+      plan.flags = flagList(ctx, ctx.squadIds);
+      return plan;
+    }
     plan.tp = transferProtocol(null, ctx);
     const chips = ctx.live && ctx.live.history ? ctx.live.history.chips || [] : [];
     plan.chipUsed = chips.some(function (c) { return c && c.name === "wildcard"; });
@@ -967,15 +975,42 @@ function buildPlan(ctx, premLocked) {
 
 /* ------------------------------------------------------------------ hooks */
 
-function useNow() {
+function useNow(live) {
   const [t, setT] = React.useState(nowISO());
   React.useEffect(function () {
     let mocked = false;
     try { mocked = !!(typeof window !== "undefined" && window.__NOW__); } catch (e) { mocked = false; }
     if (mocked) return undefined;
-    const h = setInterval(function () { setT(nowISO()); }, 60000);
-    return function () { clearInterval(h); };
-  }, []);
+    // A tab can sleep across a deadline. Re-read the clock on resume, and wake at
+    // the cut-off even when the previous minute tick was just before it.
+    const deadlines = [];
+    const add = function (iso) { const d = msOf(iso); if (d) deadlines.push(d); };
+    if (live && Array.isArray(live.events)) live.events.forEach(function (e) { if (e) add(e.deadline_time); });
+    if (live && live.draft && Array.isArray(live.draft.events)) live.draft.events.forEach(function (e) {
+      if (e) { add(e.trades_time); add(e.waivers_time); add(e.deadline_time); }
+    });
+    const next = PRE && PRE.nextPlan;
+    if (next) [next.classic, next.draft, next.redraft].forEach(function (part) { if (part) add(part.until); });
+    let timer;
+    const tick = function () {
+      clearTimeout(timer);
+      const iso = nowISO(), now = msOf(iso);
+      setT(iso);
+      let delay = 60000;
+      deadlines.forEach(function (d) { if (d > now) delay = Math.min(delay, d - now); });
+      timer = setTimeout(tick, delay);
+    };
+    tick();
+    document.addEventListener("visibilitychange", tick);
+    window.addEventListener("pageshow", tick);
+    window.addEventListener("focus", tick);
+    return function () {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", tick);
+      window.removeEventListener("pageshow", tick);
+      window.removeEventListener("focus", tick);
+    };
+  }, [live]);
   return t;
 }
 
@@ -1809,7 +1844,17 @@ function nextPlanView(mc, part, now) {
       const swap = function (r, c) { return r.filter(function (p) { return p.id !== c.out; }).concat([P(c["in"])]); };
       let r = E.draftRoster(); const todo = [];
       X.first.forEach(function (c) { if (!has(r, c["in"]) && has(r, c.out) && !P(c["in"]).do) { r = swap(r, c); todo.push(P(c["in"]).n + " for " + P(c.out).n); } });
-      if (todo.length) out.lead = "Counts on " + todo.join(" and ") + ", still to be signed before GW" + (gw - 1) + ".";
+      const dates = isO(MC.draft.events) ? MC.draft.events : {};
+      const prev = dates[gw - 1], event = dates[gw];
+      const signedBy = prev && msOf(prev.dl), waiver = event && msOf(event.wv);
+      out.settled = !!waiver && now >= waiver;
+      if (todo.length) out.lead = signedBy && now < signedBy
+        ? "Counts on " + todo.join(" and ") + ", still to be signed before GW" + (gw - 1) + "."
+        : "These projections assume you signed " + todo.join(" and ") + " before GW" + (gw - 1) + ". Check your current squad first.";
+      if (out.settled) {
+        out.title = "GW" + gw + " Draft review";
+        out.status = "Claims closed " + sastDate(event.wv) + " SAST. Check the results in Draft before setting your eleven. The projections below are hypothetical.";
+      }
       const base = r, now0 = best(r, gw);
       out.claims = X.claims.map(function (c) {
         const i = P(c["in"]), o = P(c.out), row = { name: i.n, out: o.n, why: "", state: "claim" };
@@ -1818,9 +1863,10 @@ function nextPlanView(mc, part, now) {
         if (!has(r, o.id)) { row.state = "gone"; row.why = o.n + " is no longer yours, skip it"; return row; }
         const n = swap(r, c); row.why = sg(best(n, gw) - best(r, gw)) + " in GW" + gw + ", " + sg(best(n, gw + 1) - best(r, gw + 1)) + " in GW" + (gw + 1) + (c.note ? "; " + c.note : ""); r = n; return row;
       });
+      if (out.settled) out.claims.forEach(function (row) { if (row.state === "claim") row.state = "closed"; });
       out.warn = flagged(r);
       const sh = isO(mc.PRE.claims) && isO(mc.PRE.claims.next) && Array.isArray(mc.PRE.claims.next.claims) ? mc.PRE.claims.next.claims.filter(isO).filter(function (c) { return !X.claims.some(function (k) { return k["in"] === c.add && k.out === c.drop; }); })[0] : null;
-      if (sh && has(base, sh.drop)) { const n = swap(base, { "in": sh.add, out: sh.drop }); out.lines.push("Follow this list, not the front card's claim (" + P(sh.add).n + " for " + P(sh.drop).n + "): that one is " + sg(best(n, gw) - now0) + " in GW" + gw + " and " + sg(best(n, gw + 1) - best(base, gw + 1)) + " in GW" + (gw + 1) + "."); }
+      if (!out.settled && sh && has(base, sh.drop)) { const n = swap(base, { "in": sh.add, out: sh.drop }); out.lines.push("Follow this list, not the front card's claim (" + P(sh.add).n + " for " + P(sh.drop).n + "): that one is " + sg(best(n, gw) - now0) + " in GW" + gw + " and " + sg(best(n, gw + 1) - best(base, gw + 1)) + " in GW" + (gw + 1) + "."); }
       const x = E.bestXI(r, gw), m = MC.draft.matches.filter(function (k) { return isO(k) && k.gw === gw && (k.a === me || k.b === me); })[0], opp = m ? (m.a === me ? m.b : m.a) : "", or = opp ? E.bestXI(E.draftRoster(opp), gw) : null;
       out.xi = line(x.xi) + ".";
       out.lines.push(r1(x.tot) + " expected points with every claim, " + r1(now0) + " with none" + (or ? ", against " + r1(or.tot) + " for " + opp : "") + ".");
@@ -1859,7 +1905,7 @@ function NextPlanPanel(props) {
         <div data-testid={id + "-claims"}>
           {arr(v.claims).map(function (c, i) { return <div key={"nc" + i} className="dfln" data-state={str(c.state)}>{(i + 1) + ". " + str(c.name) + " for " + str(c.out) + " "}<span className="dim">{str(c.why)}</span></div>; })}
         </div>) : null}
-      {str(v.xi) ? <div className="dfln" data-testid={id + "-xi"}><b>Eleven.</b> {v.xi}</div> : null}
+      {str(v.xi) ? <div className="dfln" data-testid={id + "-xi"}><b>{v.settled ? "If every claim succeeded." : "Eleven."}</b> {v.xi}</div> : null}
       {v.part === "classic" && str(v.bench) ? <div className="dfln" data-testid={id + "-bench"}><b>Bench.</b> {v.bench}</div> : null}
       {v.part === "redraft" && str(v.bench) ? <div className="dfln" data-testid={id + "-picks"}><b>Your first six picks.</b> {v.bench}.</div> : null}
       {arr(v.rounds).map(function (t, i) { return <div key={"nd" + i} className="dfln">{str(t)}</div>; })}
@@ -2947,18 +2993,36 @@ function GwActionCard(props) {
       </div>
     );
   }
-  if (plan.kind === "live") {
+  if (plan.kind === "live" || plan.kind === "closed") {
+    const live = plan.kind === "live", ev = liveEventOf(ctx) || plan.gw;
+    const scores = live && typeof plan.livePts === "number" && isFinite(plan.livePts);
+    const pulled = sastDate(ctx.live && ctx.live.fetched_at);
+    const fx = (ctx.fixturesByEvent || {})[ev] || [];
+    const first = fx.map(function (f) { return f && f.kickoff_time; }).filter(msOf)
+      .sort(function (a, b) { return msOf(a) - msOf(b); })[0];
+    const soon = live && first && msOf(first) > ctx.now;
+    const links = typeof props.onJump === "function" ? nextPlanMenu(props.mc, Number(ctx.now)) : [];
     return (
-      <div className="landing card">
-        <div className="lead">{gw ? "Matches are running." : ""}</div>
+      <div className="landing card" data-plan={live ? "live" : "closed"}>
+        <div className="lead">{live && !soon ? "Matches are running." : "GW" + ev + " is locked."}</div>
         <div className="panel">
-          <div className="panel-k">Live</div>
-          <div className="panel-v"><b>{plan.livePts === null ? "—" : plan.livePts}</b> points so far</div>
+          <div className="panel-k">{"GW" + ev + " · Classic"}</div>
+          <div className="panel-v">
+            {soon ? "First kick-off " + sastDate(first) + " SAST."
+              : scores ? <span><b>{plan.livePts}</b> points so far in this snapshot.</span>
+                : live ? "This snapshot has no scores for this gameweek."
+                  : "Deadline closed, " + (plan.flags.length ? plan.flags.length + " flagged" : "nobody flagged") + " in the saved squad."}
+          </div>
+          {pulled ? <div className="dim">{"Data from " + pulled + " SAST."}</div> : null}
         </div>
         <div className="panel">
-          <div className="panel-v">Transfers reopen when the last whistle goes.</div>
+          <div className="panel-v">{links.length ? "Check your squad and prices before using the provisional plans." : "Check for new data before planning your next moves."}</div>
+          {links.length ? <div className="upcoming">
+            {links.map(function (x) {
+              return <button key={x.id} className="btn" data-upcoming={x.id} onClick={function () { props.onJump(x.id, x.tab); }}>{x.label}</button>;
+            })}
+          </div> : null}
         </div>
-        <div className="dim" style={{ marginTop: "8px" }}><Tier k="T0" /> live scores</div>
       </div>
     );
   }
@@ -3296,7 +3360,8 @@ function Menu(props) {
 /* The menu's way in to the next gameweek's plan: one item for each part that is still ahead of its own deadline. */
 function nextPlanMenu(mc, now) {
   return [["classic", "plan-next", "plan", " wildcard"], ["draft", "df-next", "draft", " Draft claims"], ["redraft", "df-redraft", "draft", "Re-draft board"]].map(function (x) {
-    const v = nextPlanView(mc, x[0], now); return v.ok ? { id: x[1], tab: x[2], label: x[0] === "redraft" ? x[3] : "GW" + mc.PRE.nextPlan.gw + x[3] } : null;
+    const v = nextPlanView(mc, x[0], now);
+    return v.ok ? { id: x[1], tab: x[2], label: x[0] === "redraft" ? x[3] : v.settled ? v.title : "GW" + v.gw + x[3] } : null;
   }).filter(Boolean);
 }
 
@@ -3438,8 +3503,10 @@ function commandView(mc, ctx, lv) {
       view.next.items = items.map(function (x, i) { return { x: x, i: i }; })
         .sort(function (a, b) { return Date.parse(a.x.due) - Date.parse(b.x.due) || a.i - b.i; })
         .map(function (o) {
-          const key = next + ":" + o.x.id, past = isFinite(now) && now > Date.parse(o.x.due);
-          return { id: o.x.id, key: key, game: o.x.game, text: o.x.text, due: (past ? "passed, " : "") + sastDate(o.x.due) + " SAST", on: done[key] === true };
+          const key = next + ":" + o.x.id, past = isFinite(now) && now >= Date.parse(o.x.due);
+          const label = o.x.id === "classic" && past ? "GW" + next + " transfers and captain selection closed" :
+            o.x.id === "draftxi" && past ? "GW" + next + " team selection closed" : o.x.text;
+          return { id: o.x.id, key: key, game: o.x.game, text: label, due: (past ? "passed, " : "") + sastDate(o.x.due) + " SAST", on: done[key] === true };
         });
       const n = view.next.items.filter(function (x) { return x.on; }).length;
       view.next.lede = n + " of " + view.next.items.length + " done. Tap an item to tick it; the ticks are saved with the rest of your state.";
@@ -3708,7 +3775,7 @@ function solvedPlanView(mc, now, setting) {
     const dl = ev ? Date.parse(ev.dl) : NaN, t = Number(now);
     if (isFinite(dl) && isFinite(t) && t >= dl) {
       view.state = "stale";
-      view.note = "The solved plan starts at GW" + gw + ", whose deadline has passed, so it is hidden until the next rebuild." + QUICK;
+      view.note = "The solved plan starts at GW" + gw + ", whose deadline has passed, so it is hidden until the next rebuild.";
       return view;
     }
 
@@ -4101,17 +4168,20 @@ function TabPlan(props) {
   const certWc = wcNowV.ok && rev["plan-wcnow-weeks"] ? certaintyEntry(mc, "c-wc-nowfh") : null;
   const certWcS = wcNowV.ok && rev["plan-wcnow-weeks"] ? certaintyEntry(mc, "c-wc-nowfh-season") : null;
   const certPl = certWc || certWcS ? certaintyBlock(mc) : null;
-  const tp = plan.tp || transferProtocol(null, ctx);
-  const hidden = plan.kind === "live";
-  const wc = sec("plan-wc") ? (plan.wc && plan.wc.ok ? plan.wc : wildcardSolver(ctx, {})) : null;
+  const expired = typeof ctx.hoursToDeadline === "number" && ctx.hoursToDeadline <= 0;
+  const hidden = expired || plan.kind === "live";
+  const pause = <div className="note note-w">{plan.kind === "live" ? "Matches are running. " : ""}
+    {expired ? "The GW" + ctx.nextEvent + " deadline has passed. Check for new data." : "Transfer panels return after the last match."}</div>;
+  const tp = hidden ? null : plan.tp || transferProtocol(null, ctx);
+  const wc = !hidden && sec("plan-wc") ? (plan.wc && plan.wc.ok ? plan.wc : wildcardSolver(ctx, {})) : null;
   /* Audit F-04: the eleven of the fifteen the caption names. On a wildcard plan that is the app's wildcard fifteen, not
      the squad it sells. */
   const bxWc = plan.kind === "wildcard" && Array.isArray(plan.ids) && plan.ids.length === 15;
-  const bx = sec("plan-xi") ? bestXI(bxWc ? plan.ids : ctx.squadIds, ctx) : null;
+  const bx = !expired && sec("plan-xi") ? bestXI(bxWc ? plan.ids : ctx.squadIds, ctx) : null;
   const wcXi = plan.kind === "wildcard" && plan.wc && plan.wc.ok && plan.wc.xi ? plan.wc.xi.ids : null;
   const capIds = wcXi || bestXI(ctx.squadIds, ctx).ids;
-  const cap = sec("plan-cap") ? captainPick(capIds, ctx) : null;
-  const tim = sec("plan-time") ? (plan.timing || wildcardTiming(ctx)) : null;
+  const cap = !expired && sec("plan-cap") ? captainPick(capIds, ctx) : null;
+  const tim = !expired && sec("plan-time") ? (plan.timing || wildcardTiming(ctx)) : null;
   const setting0 = planSetting(ctx, ui);
   const premLocked = setting0.locked;
   /* v110 D2: the solved plan hides behind one note while a setting it was not solved on is active — the wildcard lock
@@ -4388,7 +4458,7 @@ function TabPlan(props) {
       <Section id="plan-tx" title="Transfers" open={sec("plan-tx")} onToggle={on.sec}>
         <div className="dim"><span className="tag tag-s">Classic</span> The weekly transfers, from the squad and the free transfers you hold.</div>
         <Guard ctx={ctx} onConfirm={props.onConfirm} where="plan-tx">
-        {hidden ? <div className="note note-w">Matches are running. Transfer panels come back when the last whistle goes.</div> : (
+        {hidden ? pause : (
           <div>
             {cwNote ? <div className="note" data-testid="plan-tx-chipweek">{cwNote.tx}</div> : plan.kind === "wildcard" ? <div className="note">The chip is this week's plan. These are the transfers if you keep it.</div> : null}
             <KV k="Confidence" v={tp.confidence} tone={tp.confidence === "HIGH" ? "go" : tp.confidence === "hold" ? "out" : ""} />
@@ -4409,7 +4479,7 @@ function TabPlan(props) {
         <SolvedNote mc={props.mc} ctx={ctx} reveals={ui.reveals} where="plan-wc" />
         <div className="dim"><span className="tag tag-s">Classic</span> The wildcard fifteen, priced at today's selling values.</div>
         <Guard ctx={ctx} onConfirm={props.onConfirm} where="plan-wc">
-        {hidden ? <div className="note note-w">Matches are running. Transfer panels come back when the last whistle goes.</div> : wc && wc.ok ? (
+        {hidden ? pause : wc && wc.ok ? (
           <div>
             <KV k="Cost" v={money(wc.cost) + " of " + money(wc.budget)} />
             <KV k="Bank left" v={money(wc.bank)} tone={wc.bank > 30 ? "out" : ""} />
@@ -4440,7 +4510,7 @@ function TabPlan(props) {
         <SolvedNote mc={props.mc} ctx={ctx} reveals={ui.reveals} where="plan-opts" />
         <div className="dim"><span className="tag tag-s">Classic</span> Three ways to build the wildcard fifteen, priced under one objective.</div>
         <Guard ctx={ctx} onConfirm={props.onConfirm} where="plan-opts">
-        {hidden ? <div className="note note-w">Matches are running. Transfer panels come back when the last whistle goes.</div> : optRows.length ? (
+        {hidden ? pause : optRows.length ? (
           <div>
             <div className="tbl">
               <Row head cols="minmax(0,1fr) 50px 58px 50px">
@@ -4488,7 +4558,7 @@ function TabPlan(props) {
 
       <Section id="plan-cap" title="Captain" open={sec("plan-cap")} onToggle={on.sec}>
         <Guard ctx={ctx} onConfirm={props.onConfirm} where="plan-cap">
-        {cap ? (
+        {expired ? pause : cap ? (
           <div>
             {cwNote ? <div className="note" data-testid="plan-cap-chipweek">{cwNote.cap}</div> : null}
             <div className="tbl">
@@ -4517,7 +4587,7 @@ function TabPlan(props) {
         <SolvedNote mc={props.mc} ctx={ctx} reveals={ui.reveals} where="plan-xi" />
         <div className="dim"><span className="tag tag-s">Classic</span> {bxWc ? "The eleven and the bench of the app's own wildcard fifteen." : "The eleven and the bench of your current fifteen."}</div>
         <Guard ctx={ctx} onConfirm={props.onConfirm} where="plan-xi">
-        {bx ? (
+        {expired ? pause : bx ? (
           <div>
             <KV k="Formation" v={bx.formation} />
             {[1, 2, 3, 4].map(function (t) {
@@ -4541,7 +4611,7 @@ function TabPlan(props) {
         <SolvedNote mc={props.mc} ctx={ctx} reveals={ui.reveals} where="plan-time" />
         <div className="dim"><span className="tag tag-s">Classic</span> When to play the wildcard, judged by the weekly gap it closes.</div>
         <Guard ctx={ctx} onConfirm={props.onConfirm} where="plan-time">
-        {tim ? (
+        {expired ? pause : tim ? (
           <div>
             <KV k="Weekly gap to the best fifteen" v={one(tim.weeklyGap) + " pts"} />
             <KV k="Swaps needed" v={tim.swapsNeeded} />
@@ -4576,7 +4646,7 @@ function TabPlan(props) {
       <Section id="plan-fb" title={fbV.title} open={sec("plan-fb")} onToggle={on.sec}>
         <div className="dim" data-testid="plan-fb-lead"><span className="tag tag-s">Classic</span> {fbV.lead}</div>
         <Guard ctx={ctx} onConfirm={props.onConfirm} where="plan-fb">
-        {hidden ? <div className="note note-w">Matches are running. Transfer panels come back when the last whistle goes.</div> : (
+        {hidden ? pause : (
         <div>
           {fb.moves.map(function (m) {
             return (
@@ -7410,8 +7480,8 @@ async function refreshAttempt(body) {
 }
 
 export default function App() {
-  const now = useNow();
   const [live, setLive] = React.useState(initialLive);
+  const now = useNow(live);
   const boot = useBoot(live);
   const state = boot.state, ui = boot.ui;
   const [menuOpen, setMenuOpen] = React.useState(false);
@@ -7783,7 +7853,7 @@ export default function App() {
         <Boundary key={ui.mode + ui.tab}>
           {showLanding ? (
             <div>
-              <GwActionCard plan={plan} ctx={ctx} mode={ui.mode} reveals={ui.reveals} onReveal={on.rev} onConfirm={onConfirm} mc={mc} />
+              <GwActionCard plan={plan} ctx={ctx} onJump={jump} mode={ui.mode} reveals={ui.reveals} onReveal={on.rev} onConfirm={onConfirm} mc={mc} />
               <div className="note" data-testid="standing">
                 {standingText(ctx)}
               </div>

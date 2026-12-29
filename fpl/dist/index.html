@@ -32700,6 +32700,8 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
 .reveal-b>*+*{margin-top:6px}
 
 .landing{padding:12px}
+.upcoming{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.upcoming .btn{flex:1 1 108px;color:var(--grn);background:var(--bg2)}
 .lead{font-size:18px;font-weight:700;line-height:1.25;letter-spacing:-.2px}
 .lead .hi{color:var(--grn)}
 .lead .no{color:var(--pnk)}
@@ -33341,10 +33343,10 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
     return a < 1 ? Math.max(1, Math.round(a * 60)) + "min" : a < 48 ? Math.round(a) + "h" : Math.round(a / 24) + "d";
   }
   function deadlineLine(h) {
-    return h == null || !isFinite(h) ? "deadline unknown" : h < 0 ? "deadline closed" : hoursText(h) + " to deadline";
+    return h == null || !isFinite(h) ? "deadline unknown" : h <= 0 ? "deadline closed" : hoursText(h) + " to deadline";
   }
   function leftLine(h) {
-    return h == null || !isFinite(h) ? "time unknown" : h < 0 ? "closed" : hoursText(h) + " left";
+    return h == null || !isFinite(h) ? "time unknown" : h <= 0 ? "closed" : hoursText(h) + " left";
   }
   function ageText(h) {
     return h == null || !isFinite(h) ? "\u2014" : h < 0 ? "fresh" : hoursText(h);
@@ -33411,7 +33413,7 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
   }
   function livePointsNow(ctx) {
     try {
-      let ev = liveEventOf(ctx) || ctx.currentEvent, gw = ctx.live && ctx.live.gw ? ctx.live.gw[ev] || ctx.live.gw[String(ev)] : null, pk = ctx.live && ctx.live.picks ? ctx.live.picks[ev] || ctx.live.picks[String(ev)] : null, picks = pk && Array.isArray(pk.picks) ? pk.picks : ctx.picks;
+      let ev = liveEventOf(ctx) || ctx.currentEvent, gw = ctx.live && ctx.live.gw ? ctx.live.gw[ev] || ctx.live.gw[String(ev)] : null, pk = ctx.live && ctx.live.picks ? ctx.live.picks[ev] || ctx.live.picks[String(ev)] : null, picks = pk && Array.isArray(pk.picks) ? pk.picks : [];
       return !gw || !picks.length ? null : gwPoints(picks, gw);
     } catch {
       return null;
@@ -33540,6 +33542,8 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
         return plan.kind = "blocked", plan;
       if (inLiveWindow(ctx))
         return plan.kind = "live", plan;
+      if (typeof plan.hours == "number" && plan.hours <= 0)
+        return plan.kind = "closed", plan.flags = flagList(ctx, ctx.squadIds), plan;
       plan.tp = transferProtocol(null, ctx);
       let chips = ctx.live && ctx.live.history ? ctx.live.history.chips || [] : [];
       if (plan.chipUsed = chips.some(function(c) {
@@ -33582,7 +33586,7 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
     }
     return plan;
   }
-  function useNow() {
+  function useNow(live) {
     let [t, setT] = import_react52.default.useState(nowISO());
     return import_react52.default.useEffect(function() {
       let mocked = !1;
@@ -33592,13 +33596,32 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
         mocked = !1;
       }
       if (mocked) return;
-      let h = setInterval(function() {
-        setT(nowISO());
-      }, 6e4);
-      return function() {
-        clearInterval(h);
+      let deadlines = [], add = function(iso) {
+        let d = msOf(iso);
+        d && deadlines.push(d);
       };
-    }, []), t;
+      live && Array.isArray(live.events) && live.events.forEach(function(e) {
+        e && add(e.deadline_time);
+      }), live && live.draft && Array.isArray(live.draft.events) && live.draft.events.forEach(function(e) {
+        e && (add(e.trades_time), add(e.waivers_time), add(e.deadline_time));
+      });
+      let next = PRE && PRE.nextPlan;
+      next && [next.classic, next.draft, next.redraft].forEach(function(part) {
+        part && add(part.until);
+      });
+      let timer, tick = function() {
+        clearTimeout(timer);
+        let iso = nowISO(), now = msOf(iso);
+        setT(iso);
+        let delay = 6e4;
+        deadlines.forEach(function(d) {
+          d > now && (delay = Math.min(delay, d - now));
+        }), timer = setTimeout(tick, delay);
+      };
+      return tick(), document.addEventListener("visibilitychange", tick), window.addEventListener("pageshow", tick), window.addEventListener("focus", tick), function() {
+        clearTimeout(timer), document.removeEventListener("visibilitychange", tick), window.removeEventListener("pageshow", tick), window.removeEventListener("focus", tick);
+      };
+    }, [live]), t;
   }
   function useBoot(live) {
     let [ready, setReady] = import_react52.default.useState(!1), [state, setState] = import_react52.default.useState(function() {
@@ -34512,7 +34535,9 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
         }, r2 = E.draftRoster(), todo = [];
         X.first.forEach(function(c) {
           !has2(r2, c.in) && has2(r2, c.out) && !P(c.in).do && (r2 = swap2(r2, c), todo.push(P(c.in).n + " for " + P(c.out).n));
-        }), todo.length && (out.lead = "Counts on " + todo.join(" and ") + ", still to be signed before GW" + (gw - 1) + ".");
+        });
+        let dates = isO(MC2.draft.events) ? MC2.draft.events : {}, prev = dates[gw - 1], event = dates[gw], signedBy = prev && msOf(prev.dl), waiver = event && msOf(event.wv);
+        out.settled = !!waiver && now >= waiver, todo.length && (out.lead = signedBy && now < signedBy ? "Counts on " + todo.join(" and ") + ", still to be signed before GW" + (gw - 1) + "." : "These projections assume you signed " + todo.join(" and ") + " before GW" + (gw - 1) + ". Check your current squad first."), out.settled && (out.title = "GW" + gw + " Draft review", out.status = "Claims closed " + sastDate(event.wv) + " SAST. Check the results in Draft before setting your eleven. The projections below are hypothetical.");
         let base = r2, now0 = best(r2, gw);
         out.claims = X.claims.map(function(c) {
           let i = P(c.in), o = P(c.out), row = { name: i.n, out: o.n, why: "", state: "claim" };
@@ -34524,13 +34549,15 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
             return row.state = "gone", row.why = o.n + " is no longer yours, skip it", row;
           let n = swap2(r2, c);
           return row.why = sg(best(n, gw) - best(r2, gw)) + " in GW" + gw + ", " + sg(best(n, gw + 1) - best(r2, gw + 1)) + " in GW" + (gw + 1) + (c.note ? "; " + c.note : ""), r2 = n, row;
+        }), out.settled && out.claims.forEach(function(row) {
+          row.state === "claim" && (row.state = "closed");
         }), out.warn = flagged(r2);
         let sh = isO(mc.PRE.claims) && isO(mc.PRE.claims.next) && Array.isArray(mc.PRE.claims.next.claims) ? mc.PRE.claims.next.claims.filter(isO).filter(function(c) {
           return !X.claims.some(function(k) {
             return k.in === c.add && k.out === c.drop;
           });
         })[0] : null;
-        if (sh && has2(base, sh.drop)) {
+        if (!out.settled && sh && has2(base, sh.drop)) {
           let n = swap2(base, { in: sh.add, out: sh.drop });
           out.lines.push("Follow this list, not the front card's claim (" + P(sh.add).n + " for " + P(sh.drop).n + "): that one is " + sg(best(n, gw) - now0) + " in GW" + gw + " and " + sg(best(n, gw + 1) - best(base, gw + 1)) + " in GW" + (gw + 1) + ".");
         }
@@ -34608,7 +34635,7 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
         ] }, "nc" + i);
       }) }) : null,
       str(v.xi) ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "dfln", "data-testid": id + "-xi", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("b", { children: "Eleven." }),
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("b", { children: v.settled ? "If every claim succeeded." : "Eleven." }),
         " ",
         v.xi
       ] }) : null,
@@ -35827,22 +35854,32 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
           " entry picks"
         ] })
       ] });
-    if (plan.kind === "live")
-      return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "landing card", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "lead", children: gw ? "Matches are running." : "" }),
+    if (plan.kind === "live" || plan.kind === "closed") {
+      let live = plan.kind === "live", ev = liveEventOf(ctx) || plan.gw, scores = live && typeof plan.livePts == "number" && isFinite(plan.livePts), pulled = sastDate(ctx.live && ctx.live.fetched_at), first = ((ctx.fixturesByEvent || {})[ev] || []).map(function(f) {
+        return f && f.kickoff_time;
+      }).filter(msOf).sort(function(a, b) {
+        return msOf(a) - msOf(b);
+      })[0], soon = live && first && msOf(first) > ctx.now, links = typeof props.onJump == "function" ? nextPlanMenu(props.mc, Number(ctx.now)) : [];
+      return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "landing card", "data-plan": live ? "live" : "closed", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "lead", children: live && !soon ? "Matches are running." : "GW" + ev + " is locked." }),
         /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "panel", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "panel-k", children: "Live" }),
-          /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "panel-v", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("b", { children: plan.livePts === null ? "\u2014" : plan.livePts }),
-            " points so far"
-          ] })
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "panel-k", children: "GW" + ev + " \xB7 Classic" }),
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "panel-v", children: soon ? "First kick-off " + sastDate(first) + " SAST." : scores ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: [
+            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("b", { children: plan.livePts }),
+            " points so far in this snapshot."
+          ] }) : live ? "This snapshot has no scores for this gameweek." : "Deadline closed, " + (plan.flags.length ? plan.flags.length + " flagged" : "nobody flagged") + " in the saved squad." }),
+          pulled ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "dim", children: "Data from " + pulled + " SAST." }) : null
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "panel", children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "panel-v", children: "Transfers reopen when the last whistle goes." }) }),
-        /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "dim", style: { marginTop: "8px" }, children: [
-          /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Tier, { k: "T0" }),
-          " live scores"
+        /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "panel", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "panel-v", children: links.length ? "Check your squad and prices before using the provisional plans." : "Check for new data before planning your next moves." }),
+          links.length ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "upcoming", children: links.map(function(x) {
+            return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { className: "btn", "data-upcoming": x.id, onClick: function() {
+              props.onJump(x.id, x.tab);
+            }, children: x.label }, x.id);
+          }) }) : null
         ] })
       ] });
+    }
     let lv = landingPlanView(props.mc, ctx, { locked: !!rev["wc-lock"], overrides: overrideCount(ctx) }), ldSure = (function() {
       if (!rev["ld-why"]) return { moves: null, arm: null };
       try {
@@ -36354,7 +36391,8 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
   }
   function nextPlanMenu(mc, now) {
     return [["classic", "plan-next", "plan", " wildcard"], ["draft", "df-next", "draft", " Draft claims"], ["redraft", "df-redraft", "draft", "Re-draft board"]].map(function(x) {
-      return nextPlanView(mc, x[0], now).ok ? { id: x[1], tab: x[2], label: x[0] === "redraft" ? x[3] : "GW" + mc.PRE.nextPlan.gw + x[3] } : null;
+      let v = nextPlanView(mc, x[0], now);
+      return v.ok ? { id: x[1], tab: x[2], label: x[0] === "redraft" ? x[3] : v.settled ? v.title : "GW" + v.gw + x[3] } : null;
     }).filter(Boolean);
   }
   function openOf(ui, tab, id) {
@@ -36479,8 +36517,8 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
         }).sort(function(a, b) {
           return Date.parse(a.x.due) - Date.parse(b.x.due) || a.i - b.i;
         }).map(function(o) {
-          let key = next + ":" + o.x.id, past = isFinite(now) && now > Date.parse(o.x.due);
-          return { id: o.x.id, key, game: o.x.game, text: o.x.text, due: (past ? "passed, " : "") + sastDate(o.x.due) + " SAST", on: done[key] === !0 };
+          let key = next + ":" + o.x.id, past = isFinite(now) && now >= Date.parse(o.x.due), label = o.x.id === "classic" && past ? "GW" + next + " transfers and captain selection closed" : o.x.id === "draftxi" && past ? "GW" + next + " team selection closed" : o.x.text;
+          return { id: o.x.id, key, game: o.x.game, text: label, due: (past ? "passed, " : "") + sastDate(o.x.due) + " SAST", on: done[key] === !0 };
         });
         let n = view.next.items.filter(function(x) {
           return x.on;
@@ -36809,7 +36847,7 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
         return isO(e) && Number(e.id) === gw;
       })[0] : null, dl = ev ? Date.parse(ev.dl) : NaN, t = Number(now);
       if (isFinite(dl) && isFinite(t) && t >= dl)
-        return view.state = "stale", view.note = "The solved plan starts at GW" + gw + ", whose deadline has passed, so it is hidden until the next rebuild." + QUICK, view;
+        return view.state = "stale", view.note = "The solved plan starts at GW" + gw + ", whose deadline has passed, so it is hidden until the next rebuild.", view;
       let name = function(id) {
         let p = P[id];
         return isO(p) && typeof p.n == "string" ? p.n : "id " + f0(id);
@@ -37140,7 +37178,10 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
       throw new TypeError("TabPlan: props.mc must be the { MC, PLAN, PRE, E } object App builds");
     let sec = function(id) {
       return openOf(ui, "plan", id);
-    }, npC = nextPlanView(mc, "classic", ctx ? Number(ctx.now) : NaN), rev = ui.reveals, seasonV = sec("plan-solved") ? seasonView(mc) : { ok: !1 }, wcNowV = sec("plan-solved") ? wcNowView(mc, ctx) : { ok: !1 }, cwNote = sec("plan-tx") || sec("plan-cap") ? chipWeekNote(mc, ctx && ctx.nextEvent) : null, certWc = wcNowV.ok && rev["plan-wcnow-weeks"] ? certaintyEntry(mc, "c-wc-nowfh") : null, certWcS = wcNowV.ok && rev["plan-wcnow-weeks"] ? certaintyEntry(mc, "c-wc-nowfh-season") : null, certPl = certWc || certWcS ? certaintyBlock(mc) : null, tp = plan.tp || transferProtocol(null, ctx), hidden = plan.kind === "live", wc = sec("plan-wc") ? plan.wc && plan.wc.ok ? plan.wc : wildcardSolver(ctx, {}) : null, bxWc = plan.kind === "wildcard" && Array.isArray(plan.ids) && plan.ids.length === 15, bx = sec("plan-xi") ? bestXI(bxWc ? plan.ids : ctx.squadIds, ctx) : null, wcXi = plan.kind === "wildcard" && plan.wc && plan.wc.ok && plan.wc.xi ? plan.wc.xi.ids : null, capIds = wcXi || bestXI(ctx.squadIds, ctx).ids, cap = sec("plan-cap") ? captainPick(capIds, ctx) : null, tim = sec("plan-time") ? plan.timing || wildcardTiming(ctx) : null, setting0 = planSetting(ctx, ui), premLocked = setting0.locked, mktCount = setting0.overrides, solvedOpen = sec("plan-solved"), clock = ctx ? Number(ctx.now) : NaN, sv = import_react52.default.useMemo(function() {
+    }, npC = nextPlanView(mc, "classic", ctx ? Number(ctx.now) : NaN), rev = ui.reveals, seasonV = sec("plan-solved") ? seasonView(mc) : { ok: !1 }, wcNowV = sec("plan-solved") ? wcNowView(mc, ctx) : { ok: !1 }, cwNote = sec("plan-tx") || sec("plan-cap") ? chipWeekNote(mc, ctx && ctx.nextEvent) : null, certWc = wcNowV.ok && rev["plan-wcnow-weeks"] ? certaintyEntry(mc, "c-wc-nowfh") : null, certWcS = wcNowV.ok && rev["plan-wcnow-weeks"] ? certaintyEntry(mc, "c-wc-nowfh-season") : null, certPl = certWc || certWcS ? certaintyBlock(mc) : null, expired = typeof ctx.hoursToDeadline == "number" && ctx.hoursToDeadline <= 0, hidden = expired || plan.kind === "live", pause = /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "note note-w", children: [
+      plan.kind === "live" ? "Matches are running. " : "",
+      expired ? "The GW" + ctx.nextEvent + " deadline has passed. Check for new data." : "Transfer panels return after the last match."
+    ] }), tp = hidden ? null : plan.tp || transferProtocol(null, ctx), wc = !hidden && sec("plan-wc") ? plan.wc && plan.wc.ok ? plan.wc : wildcardSolver(ctx, {}) : null, bxWc = plan.kind === "wildcard" && Array.isArray(plan.ids) && plan.ids.length === 15, bx = !expired && sec("plan-xi") ? bestXI(bxWc ? plan.ids : ctx.squadIds, ctx) : null, wcXi = plan.kind === "wildcard" && plan.wc && plan.wc.ok && plan.wc.xi ? plan.wc.xi.ids : null, capIds = wcXi || bestXI(ctx.squadIds, ctx).ids, cap = !expired && sec("plan-cap") ? captainPick(capIds, ctx) : null, tim = !expired && sec("plan-time") ? plan.timing || wildcardTiming(ctx) : null, setting0 = planSetting(ctx, ui), premLocked = setting0.locked, mktCount = setting0.overrides, solvedOpen = sec("plan-solved"), clock = ctx ? Number(ctx.now) : NaN, sv = import_react52.default.useMemo(function() {
       return solvedOpen ? solvedPlanView(mc, clock, { locked: premLocked, overrides: mktCount }) : null;
     }, [solvedOpen, mc, clock, premLocked, mktCount]), certBb = sv && sv.horizons && sv.horizons.bbNow && rev["pl-horizons"] && sv.horizons.lenses.some(function(l) {
       return l.key === "bbnow";
@@ -37427,7 +37468,7 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
           /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "tag tag-s", children: "Classic" }),
           " The weekly transfers, from the squad and the free transfers you hold."
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Guard, { ctx, onConfirm: props.onConfirm, where: "plan-tx", children: hidden ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "note note-w", children: "Matches are running. Transfer panels come back when the last whistle goes." }) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Guard, { ctx, onConfirm: props.onConfirm, where: "plan-tx", children: hidden ? pause : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
           cwNote ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "note", "data-testid": "plan-tx-chipweek", children: cwNote.tx }) : plan.kind === "wildcard" ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "note", children: "The chip is this week's plan. These are the transfers if you keep it." }) : null,
           /* @__PURE__ */ (0, import_jsx_runtime.jsx)(KV, { k: "Confidence", v: tp.confidence, tone: tp.confidence === "HIGH" ? "go" : tp.confidence === "hold" ? "out" : "" }),
           /* @__PURE__ */ (0, import_jsx_runtime.jsx)(KV, { k: "Five-week value", v: one2(tp.value) + " pts" }),
@@ -37453,7 +37494,7 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
           /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "tag tag-s", children: "Classic" }),
           " The wildcard fifteen, priced at today's selling values."
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Guard, { ctx, onConfirm: props.onConfirm, where: "plan-wc", children: hidden ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "note note-w", children: "Matches are running. Transfer panels come back when the last whistle goes." }) : wc && wc.ok ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Guard, { ctx, onConfirm: props.onConfirm, where: "plan-wc", children: hidden ? pause : wc && wc.ok ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
           /* @__PURE__ */ (0, import_jsx_runtime.jsx)(KV, { k: "Cost", v: money(wc.cost) + " of " + money(wc.budget) }),
           /* @__PURE__ */ (0, import_jsx_runtime.jsx)(KV, { k: "Bank left", v: money(wc.bank), tone: wc.bank > 30 ? "out" : "" }),
           /* @__PURE__ */ (0, import_jsx_runtime.jsx)(KV, { k: "XI", v: (wc.xi ? wc.xi.formation : "") + ", captain " + (wc.xi && wc.xi.capId ? nameOf(ctx, wc.xi.capId) : "\u2014") }),
@@ -37491,7 +37532,7 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
           /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "tag tag-s", children: "Classic" }),
           " Three ways to build the wildcard fifteen, priced under one objective."
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Guard, { ctx, onConfirm: props.onConfirm, where: "plan-opts", children: hidden ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "note note-w", children: "Matches are running. Transfer panels come back when the last whistle goes." }) : optRows.length ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Guard, { ctx, onConfirm: props.onConfirm, where: "plan-opts", children: hidden ? pause : optRows.length ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
           /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "tbl", children: [
             /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Row, { head: !0, cols: "minmax(0,1fr) 50px 58px 50px", children: [
               /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Fifteen" }),
@@ -37567,7 +37608,7 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
           wcOpts && wcOpts.reasons.length ? ": " + wcOpts.reasons.join("; ") : "."
         ] }) })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Section, { id: "plan-cap", title: "Captain", open: sec("plan-cap"), onToggle: on.sec, children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Guard, { ctx, onConfirm: props.onConfirm, where: "plan-cap", children: cap ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Section, { id: "plan-cap", title: "Captain", open: sec("plan-cap"), onToggle: on.sec, children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Guard, { ctx, onConfirm: props.onConfirm, where: "plan-cap", children: expired ? pause : cap ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
         cwNote ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "note", "data-testid": "plan-cap-chipweek", children: cwNote.cap }) : null,
         /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "tbl", children: [
           /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Row, { head: !0, cols: "minmax(0,1fr) 42px 42px 46px", children: [
@@ -37616,7 +37657,7 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
           " ",
           bxWc ? "The eleven and the bench of the app's own wildcard fifteen." : "The eleven and the bench of your current fifteen."
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Guard, { ctx, onConfirm: props.onConfirm, where: "plan-xi", children: bx ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Guard, { ctx, onConfirm: props.onConfirm, where: "plan-xi", children: expired ? pause : bx ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
           /* @__PURE__ */ (0, import_jsx_runtime.jsx)(KV, { k: "Formation", v: bx.formation }),
           [1, 2, 3, 4].map(function(t) {
             let ids = byPos(ctx, bx.ids)[t];
@@ -37642,7 +37683,7 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
           /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "tag tag-s", children: "Classic" }),
           " When to play the wildcard, judged by the weekly gap it closes."
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Guard, { ctx, onConfirm: props.onConfirm, where: "plan-time", children: tim ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Guard, { ctx, onConfirm: props.onConfirm, where: "plan-time", children: expired ? pause : tim ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
           /* @__PURE__ */ (0, import_jsx_runtime.jsx)(KV, { k: "Weekly gap to the best fifteen", v: one2(tim.weeklyGap) + " pts" }),
           /* @__PURE__ */ (0, import_jsx_runtime.jsx)(KV, { k: "Swaps needed", v: tim.swapsNeeded }),
           tim.horizons.map(function(h) {
@@ -37686,7 +37727,7 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
           " ",
           fbV.lead
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Guard, { ctx, onConfirm: props.onConfirm, where: "plan-fb", children: hidden ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "note note-w", children: "Matches are running. Transfer panels come back when the last whistle goes." }) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Guard, { ctx, onConfirm: props.onConfirm, where: "plan-fb", children: hidden ? pause : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
           fb.moves.map(function(m) {
             return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Row, { cols: "minmax(0,1fr) 16px minmax(0,1fr)", children: [
               /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "nm out", children: nameOf(ctx, m.out) }),
@@ -40699,7 +40740,7 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
     }
   }
   function App() {
-    let now = useNow(), [live, setLive] = import_react52.default.useState(initialLive), boot = useBoot(live), state = boot.state, ui = boot.ui, [menuOpen, setMenuOpen] = import_react52.default.useState(!1), [busy, setBusy] = import_react52.default.useState(!1), [refErr, setRefErr] = import_react52.default.useState(null), [okMsg, setOkMsg] = import_react52.default.useState(""), [importErr, setImportErr] = import_react52.default.useState(null), [simLeague, setSimLeague] = import_react52.default.useState(0), isDist = import_react52.default.useMemo(hostIsDist, []), isApp = import_react52.default.useMemo(runsAsApp, []), [swNew, setSwNew] = import_react52.default.useState(pwaUpdated), [checkMsg, setCheckMsg] = import_react52.default.useState(""), [imported, setImported] = import_react52.default.useState(!1), [said, setSaid] = import_react52.default.useState(""), wasBusy = import_react52.default.useRef(!1);
+    let [live, setLive] = import_react52.default.useState(initialLive), now = useNow(live), boot = useBoot(live), state = boot.state, ui = boot.ui, [menuOpen, setMenuOpen] = import_react52.default.useState(!1), [busy, setBusy] = import_react52.default.useState(!1), [refErr, setRefErr] = import_react52.default.useState(null), [okMsg, setOkMsg] = import_react52.default.useState(""), [importErr, setImportErr] = import_react52.default.useState(null), [simLeague, setSimLeague] = import_react52.default.useState(0), isDist = import_react52.default.useMemo(hostIsDist, []), isApp = import_react52.default.useMemo(runsAsApp, []), [swNew, setSwNew] = import_react52.default.useState(pwaUpdated), [checkMsg, setCheckMsg] = import_react52.default.useState(""), [imported, setImported] = import_react52.default.useState(!1), [said, setSaid] = import_react52.default.useState(""), wasBusy = import_react52.default.useRef(!1);
     import_react52.default.useEffect(function() {
       let h = function() {
         setSwNew(!0);
@@ -41088,7 +41129,7 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
         routine.msg && !busy ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "note", "data-testid": "routine-note", children: routine.msg }) : null,
         /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Boundary, { children: [
           showLanding ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
-            /* @__PURE__ */ (0, import_jsx_runtime.jsx)(GwActionCard, { plan, ctx, mode: ui.mode, reveals: ui.reveals, onReveal: on.rev, onConfirm, mc }),
+            /* @__PURE__ */ (0, import_jsx_runtime.jsx)(GwActionCard, { plan, ctx, onJump: jump, mode: ui.mode, reveals: ui.reveals, onReveal: on.rev, onConfirm, mc }),
             /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "note", "data-testid": "standing", children: standingText(ctx) })
           ] }) : null,
           body()

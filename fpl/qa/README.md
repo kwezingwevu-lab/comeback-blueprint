@@ -101,3 +101,13 @@ deadline, the scoring on hand numbers, the Part J verdict, determinism, the stal
 consumer, N3, copy safety and certainty; since the review of 5 Dec also the same copy at a new generation time (nothing rewritten),
 confirmedAt and the stale test, unreadable files kept byte for byte, a rejected row breaking the bound, every printed lineup
 logged once, and the verdict's leads-outnumber-losses rule. Each rule carries a mutation that must go red. About 60 s; no network.
+
+## Browser checks for deadlines and offline updates
+
+After `node build.cjs`, run `node qa/rollover.cjs` and `node qa/rollover.cjs webkit` separately.
+Chromium accepts `CHROMIUM_PATH` for an existing executable. These supplemental checks serve
+the built files on a temporary loopback port. They advance the browser clock through the
+snapshot's deadline, the end of play and the next Draft waiver run. They check that stale
+moves disappear and any available next plan remains reachable until its own cutoff.
+The Chromium run also checks that an interrupted update leaves the last working page
+available offline and that the worker leaves other apps' storage and caches alone.
