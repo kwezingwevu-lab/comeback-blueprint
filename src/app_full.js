@@ -2591,6 +2591,14 @@ function stackNoteHTML(){const it=suppBought(),cn=it.filter(i=>i.best.cert&&i.be
 function whereBuyHTML(){const it=suppBought(),C=x=>x.charAt(0).toUpperCase()+x.slice(1),off=it.filter(i=>!i.best.stores),tk=it.filter(i=>pickShops(i.best).includes("Takealot"));
   const per=it.map(i=>`<span class="wb-pick" data-pick="${i.n}">${C(i.best.short)}: ${pickShops(i.best).join(" and ")}, ${i.best.stores?"stores and online":"online only"}</span>`).join("; ");
   return `<b>Where to buy:</b> every pick comes from a trusted South African shop, in a store or online, and nothing is shipped from abroad. ${per}. ${off.length?`Online only means no walk-in shop sells the ${off.map(i=>i.best.short).join(" or the ")} on this list; order it a few days ahead. `:""}${tk.length?`Takealot shows no other seller on the ${tk.map(i=>i.best.short).join(" or ")} listing, so Takealot itself appears to be the seller: that is read from its listing data, and the page does not say it in words. `:""}The shops this list may use: ${FUEL_SHOPS.slice(0,-1).join(", ")} and ${FUEL_SHOPS[FUEL_SHOPS.length-1]} (only when Takealot itself or the brand sells the item), and a brand’s own South African store (${FUEL_BRAND_STORES.join(", ")}). Woolworths prices on the shopping list are its default online prices; the shelf price in your area can differ by a few rand. <b>Your essentials-only cart:</b> creatine, and whey only if your food protein falls short. That’s the whole list — the rest is optional.`;}
+function runFuelHTML(m){
+  const when=raceWeekISO(todayISO())?"in race week on Sunday, Tuesday and Thursday’s shake-out (the race evening is below)":wedOpt()?"on Sunday, Tuesday and an optional Wednesday run":"on Sunday and Tuesday";
+  const body=`<div class="prose" style="margin-top:6px"><p>Same daily numbers as Numbers (${m.cal} kcal, ${m.carb} g carbs); ${when}, move more of the carbohydrate toward the run. No new products, no dose change.</p>
+      <p><b>Before a morning run:</b> Eggs & Oats or half the Mass Shake 60-90 minutes before; a short easy run can go on water alone. A run day has no 04:30 stack (the Coach’s Brief says so each morning).</p>
+      <p><b>After:</b> Eggs & Oats, the Mass Shake or the Workhorse Plate within about two hours, as the meal plan already has them.</p>
+      <p><b>Race evening (${raceWhenTxt()}):</b> the Workhorse Plate about 3 hours before, the 20:00 window after the race.</p></div>`;
+  return `<div class="card" id="runFuel" style="border-color:rgba(63,216,200,.35)"><div role="heading" aria-level="3" class="card-t cyan"><span class="ic">${ICON.run}</span>Run days — carbs to the run</div>${foldHTML("runFuelFold","How the carbohydrate moves","before, after, and the race evening",body)}</div>`;
+}
 function renderFuel(){
   const el=document.getElementById("view-fuel"),w=parseFloat(DB.profile.weight)||85;
   const m=macros(curPhase==="hyper"?"hyper":curPhase==="race"?"race":"build");
@@ -2598,11 +2606,7 @@ function renderFuel(){
     <h2 class="view-title">${esc(tabLab("fuel"))}</h2><p class="view-sub">${purposeTxt("fuel")}</p>${jumpBarHTML([["Meal plan","fPlan"],["Shopping","fShop"],["Supplements","fSupp"]])}
     <div class="note go" id="fuelToday"><b>Today: ${fmtInt(m.cal)} kcal and ${m.pro} g protein.</b>${(()=>{const _d=dayPlan(todayISO());const _t=runCarbTxt(_d);return _t?" "+_t:"";})()} Rotate the three days below for variety.</div>
     <div id="fPlan">${fuelLeaveHTML(m)}<div id="mealPlanWrap"></div></div>${aiSlot("chips:fuel")}${aiSlot("meal")}
-    <div class="card" id="runFuel" style="border-color:rgba(63,216,200,.35)"><div role="heading" aria-level="3" class="card-t cyan"><span class="ic">${ICON.run}</span>Run days — carbs to the run</div>
-      <div class="prose" style="margin-top:6px"><p>Same daily numbers as Numbers (${m.cal} kcal, ${m.carb} g carbs); ${raceWeekISO(todayISO())?"in race week on Sunday, Tuesday and Thursday’s shake-out (the race evening is below)":wedOpt()?"on Sunday, Tuesday and an optional Wednesday run":"on Sunday and Tuesday"}, move more of the carbohydrate toward the run. No new products, no dose change.</p>
-      <p><b>Before a morning run:</b> Eggs &amp; Oats or half the Mass Shake 60-90 minutes before; a short easy run can go on water alone. A run day has no 04:30 stack (the Coach’s Brief says so each morning).</p>
-      <p><b>After:</b> Eggs &amp; Oats, the Mass Shake or the Workhorse Plate within about two hours, as the meal plan already has them.</p>
-      <p><b>Race evening (${raceWhenTxt()}):</b> the Workhorse Plate about 3 hours before, the 20:00 window after the race.</p></div></div>
+    ${runFuelHTML(m)}
     <div class="note go"><b>The 5-second supplement version:</b> Creatine (5 g/day${creLoadDay()?", after this week’s 20 g load":""}) and enough protein are 90% of the benefit. Caffeine at 04:30 on lift days. Everything else is small or situational. Most products in the shop are noise.</div>
 
     <div class="card"><div role="heading" aria-level="3" class="card-t" style="color:var(--go)"><span class="ic">${ICON.lift}</span>Personalised Doses <span style="font-size:11px;color:var(--text-3);font-weight:600">· at ${w} kg</span></div>

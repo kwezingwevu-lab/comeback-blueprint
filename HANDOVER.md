@@ -67,7 +67,7 @@ v19.1, build `6b5c2bb70902` (this branch's `dist/`), on 21 and 22 Dec 2026 in th
 
 ## 5. In flight
 
-- The scoreboard fold (26 Dec 2026), on `grok/k57-scoreboard-fold`, not on `main` and not on the page. A browser read of HZ3's dates passed here. The full suite has not been run here.
+- The scoreboard fold (26 Dec 2026) and the run-day fold (29 Dec 2026), on `grok/k57-scoreboard-fold`, not on `main` and not on the page. GitHub's QA on the scoreboard commit passed (run 51963380806, 26 Dec). The run-day fold has a browser read here; the full suite on that commit is GitHub's run.
 - v19.3 is on the page. GitHub's runs on the head commit of `main` (records only): heading 4.
 
 ## 6. Waiting on the owner of the repository
@@ -88,7 +88,7 @@ Answered since the last hand-over, and done: the app's page shows v19.3 ("Update
 
 ## 7. Next step
 
-K93 is on `main` (pull request 13, merged 22 Dec 2026). The scoreboard half of the leftover K57 is written on `grok/k57-scoreboard-fold` and waits for GitHub's run; it is not merged and not published. Still open, and still needing no decision: fold `#runFuel`, the `#d1Lift` note, the Numbers gain-card title, the GUIDE2 fixture, and K92 (a Strava sync closes the open Track > Runs pane, already a draft on its own branch). K85 only if a crash names itself again. Everything else waits for his answers in heading 6.
+K93 is on `main` (pull request 13, merged 22 Dec 2026). The scoreboard fold and the `#runFuel` fold are on `grok/k57-scoreboard-fold`. The scoreboard's GitHub QA passed on 26 Dec; neither fold is merged or published. Still open, and still needing no decision: the `#d1Lift` note, the Numbers gain-card title, the GUIDE2 fixture, and K92 (a Strava sync closes the open Track > Runs pane, already a draft on its own branch). K85 only if a crash names itself again. Everything else waits for his answers in heading 6.
 
 ## 8. Needs
 
