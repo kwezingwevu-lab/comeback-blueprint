@@ -12,6 +12,8 @@ The format is the one Kwezi adopted on 21 Dec 2026 ("Adopt it", LEDGER 45): nine
 
 ## 2. Where the work is
 
+- 29 Dec, Codex review branch only. The Lift grid now identifies its removal target and protects later edits during Undo. The shared checks in `qa/lift_set_recovery.js` run in both browser suites. The exercise library, training plan and stored keys are unchanged. Full hosted QA and physical device checks are separate from these focused local checks.
+
 - **As of 29 Dec 2026.** Branch `claude/ecstatic-franklin-detuxa`, on top of `main` (`0775a32`, v19.3): `20c2175` is v19.4 (K92); `8c1beb9` is v19.4 with a test repair only (`src/` and `dist/` as in `20c2175`); every commit after `8c1beb9` is v20 and these records, work in progress.
 - Pull request 14 (draft, base `main`) follows this branch, so since this push it holds v20 as well as v19.4. `main` and the app's page both still hold v19.3; the page's version is still `1797930717-2b30`.
 - v19.4 alone is `8c1beb9`. To merge it without v20, put a branch at `8c1beb9` with its own pull request. Its page file is made by `python3 tools/page.py dist/artifact.html <out>` from that commit: 1,760,852 bytes, SHA-256 `ab1c9d01c3adcbcc4822efa9e9d207523d0c6b29a929597960707a58d49a1ef1` (made again from `8c1beb9` on 29 Dec, the same).

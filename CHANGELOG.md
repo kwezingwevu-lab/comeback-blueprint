@@ -1,6 +1,10 @@
 # CHANGELOG.md — what has shipped (newest first)
 ## Unreleased · Home and Lift
 
+- Lift shows which set Remove will clear, using the same labels as the grid. Add and Remove respond on the first tap even after reopening a longer session.
+- Undo restores just the cleared set. Edits to earlier rows stay in place. If you have reused the cleared row, your new entry takes priority.
+- Imported bodyweight sets keep a visible 0 kg. Their ticks start the rest timer just like sets entered on the phone.
+
 - Home marks the current day in the 22-day block. The marks track dates, regardless of how many sessions you log.
 - Lift groups the preparation tools, separates the priority label from the rep prescription and shows one mark per set. The count follows the ticks as you log, edit or remove sets. Suggested sets stay empty until you accept them.
 - The set markers fill immediately when reduced motion is on.
