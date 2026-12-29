@@ -88,7 +88,7 @@ Answered since the last hand-over, and done: the app's page shows v19.3 ("Update
 
 ## 7. Next step
 
-K93 is on `main` (pull request 13, merged 22 Dec 2026). The scoreboard fold and the `#runFuel` fold are on `grok/k57-scoreboard-fold`. The scoreboard's GitHub QA passed on 26 Dec; neither fold is merged or published. Still open, and still needing no decision: the `#d1Lift` note, the Numbers gain-card title, the GUIDE2 fixture, and K92 (a Strava sync closes the open Track > Runs pane, already a draft on its own branch). K85 only if a crash names itself again. Everything else waits for his answers in heading 6.
+K93 is on `main` (pull request 13, merged 22 Dec 2026). The scoreboard fold and the `#runFuel` fold are on `grok/k57-scoreboard-fold`. GitHub QA run 52531719974 (29 Dec) passed the full suite on that branch: 1129/1129, AI 139/139, PWA 14/14, WebKit 106/106, and the 390 px sweep. Neither fold is merged or published. Still open, and still needing no decision: the `#d1Lift` note, the Numbers gain-card title, the GUIDE2 fixture, and K92 (a Strava sync closes the open Track > Runs pane, already a draft on its own branch). K85 only if a crash names itself again. Everything else waits for his answers in heading 6.
 
 ## 8. Needs
 
