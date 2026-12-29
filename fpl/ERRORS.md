@@ -3818,3 +3818,12 @@ CAUGHT: minutes after d6e5bea was pushed, when the hand-over's step 9 was opened
 FIX: records only. E-294 stands above as written, because this ledger is append-only; its cause is the one given here. The repeated sentence in step 9 is replaced by one that says to run every suite in the list before every push.
 RULE: the quick set is run from the hand-over's list, read at the time, and an entry's cause is checked against the file it names before it is committed.
 TEST: none in code; the hand-over's step 9.
+
+### E-296 · v110 · closed · the GW18 pair was not priced again when the owner asked for five free transfers in February (29 Dec 2026)
+WHAT: the two GW18 transfers (Trafford and Gibbs-White for Kinsky and Rogers) were chosen that morning on GW18 and GW19 points alone, which gives a kept transfer no value. At 13:54 SAST the owner added that the wildcard squad should still leave five free transfers for February. Under that aim a transfer not used before the wildcard carries through it (a wildcard week keeps the count) and is worth 0.87 expected points in January on the forecasts of the 07:10Z block (`handover/gw19-plan/wc19.py`, the fifteen locked, no decay, no friction, five held for GW24: 569.90, 570.77 and 571.38 over GW19 to GW27 for one, two and three free transfers at the GW19 deadline). The pair's moves gain 0.55 (the keeper) and 0.37 (Gibbs-White for Rogers) in GW18 on our figures; Solio Analytics' copy of 11:52Z has Rogers ahead of Gibbs-White by 0.71.
+CAUSE: the afternoon's GW19 work took the morning's pair as fixed and did not price it against the new aim.
+CAUGHT: by the owner at about 17:40 SAST: "Remember that we are using the WC before GW19 deadline so is it wise to use a FT on a goalkeeper? Does it maximise points for GW18".
+FIX: every one-move and two-move change to his fifteen was scored for GW18 on the page's engine (90,524 pairs; the dictated pair 56.42, the best found 56.52, which sells a player the wildcard keeps), and the kept transfer was priced on the wildcard model. He was told before the lock: the keeper move stands, the Rogers move is the one to hold, and why. The page's card was left as it was: it belongs to the GW18 task, and no gate could finish before the lock.
+RULE: when the owner adds an aim, every move already dictated is priced again against it before the next report, and a transfer spent before a wildcard is priced as a transfer, not as free.
+TEST: none in code; the two commands are in this entry.
+
