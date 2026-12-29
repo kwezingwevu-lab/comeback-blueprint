@@ -55,6 +55,7 @@ if(all.length&&ok===all.length)off();else if(all.length)Promise.all(all.map(func
   --ink:#0A0D14;--ink-2:#0E121B;--panel:#141925;--panel-2:#1A2030;--panel-3:#222A3D;
   --line:#2A3346;--line-2:#374257;--steel:#6E7B95;--text:#F3F6FC;--text-2:#9FAAC0;--text-3:#8E99B4;
   --gold:#FFC53D;--gold-2:#FFD970;--gold-deep:#E0A012;          /* STRENGTH pillar */
+  --read:#B9C3D6;--read-hi:#D5DCE9;--edge:#242C3E;              /* v21: paragraph text, text on a tint, a surface's outline */
   --cyan:#3FD8C8;--cyan-2:#6FE9DC;--cyan-deep:#23A99B;          /* ENDURANCE pillar */
   --go:#42D77D;--warn:#F0883E;--danger:#F76060;--bad:#FF6B7A;--bad-2:#FF7A88;--violet:#9D8CFF;
   --f-display:'Space Grotesk','Space Grotesk Fallback',-apple-system,system-ui,sans-serif;
@@ -1014,6 +1015,127 @@ html.in-art .cd-box b{display:inline}
 #restTimer.flash::before{animation:rtRing .6s var(--ease-out) 2}
 @keyframes rtRing{0%{opacity:.8;transform:scale(1)}100%{opacity:0;transform:scale(1.12)}}
 .empty .ghost{display:block;width:120px;height:56px;max-height:56px;margin:12px auto 0;opacity:1}
+/* ===== v21 look and feel (29 Dec 2026) =====
+   A polish layer over everything above: calmer colour, larger reading text, flat fills, softer edges. Remove this block and the app looks as it did in v20.
+   Tokens (on the first :root, where a check looks for them): --read = paragraph text (10:1 on the panel), --read-hi = text on a tinted note, --edge = the outline of a surface. */
+:root{
+  --r-lg:20px;
+  --glow-gold:0 0 0 1px rgba(255,197,61,.3),0 8px 22px rgba(255,197,61,.14);
+  --glow-cyan:0 0 0 1px rgba(63,216,200,.3),0 8px 22px rgba(63,216,200,.13);
+}
+/* 1. Buttons: a .btn without a variant is a quiet secondary button (it used to fall back to the browser's grey); the primary is one flat colour */
+.btn:where(:not(.btn-gold,.btn-cyan,.btn-ghost)){background:var(--panel-3);color:var(--text);border:1px solid var(--line)}
+.btn{min-height:44px;line-height:1.3}
+.btn-gold,.pill.on{background:var(--gold)}
+.btn-cyan,.pill.on.cyan{background:var(--cyan)}
+.chk.on{background:var(--go)}
+.btn-ghost{background:var(--panel-3);border-color:var(--line)}
+@media(hover:hover){.btn-gold:hover{background:var(--gold-2)}.btn-cyan:hover{background:var(--cyan-2)}}
+/* a segmented control is a setting, not an action: a dark well, the choice raised, as the Track tabs already do it */
+.seg{background:var(--ink-2)}
+.seg button.on{background:var(--panel-3);color:var(--gold)}
+.seg.cyan button.on{background:var(--panel-3);color:var(--cyan)}
+/* what you type into is a dark well, what you press is raised: the two no longer share one fill */
+.cell,.field input,.field select,select.sel,.coach-in textarea,.ai-log textarea,#aiMeal textarea,.rw-f select,.rw-f input{background-color:var(--ink-2)}
+input[style*="--panel-3"],select[style*="--panel-3"],textarea[style*="--panel-3"]{background-color:var(--ink-2)!important}
+/* 2. One accent per card: titles read in the text colour, the icon carries the accent, and an outline is only an outline */
+.card-t{line-height:1.25;margin-bottom:6px}
+.card-t[style*="color"]{color:var(--text)!important}
+.card-t[style*="--go"] .ic{color:var(--go)}
+.card-t[style*="--danger"] .ic{color:var(--danger)}
+.card,.chart-card,.today,.hero,.tool,.ex,.rweek:not(.cur),.supp,.log-row,.compcard,.wd:not(.today),.pillar,.jb,.pace,.track-tabs{border-color:var(--edge)}
+.card[style*="border-color"]{border-color:var(--edge)!important;background:var(--panel)!important}
+.hero{border-radius:var(--r-lg);padding:20px}
+.hero::after{opacity:.45}
+.tb-txt .tb-title{line-height:1.25}
+/* 3. Notes and verdicts: neutral reading text; the tint stays behind it and on the edge */
+.note,.disclaimer,.storage-warn{font-size:14px;line-height:1.55;color:var(--read-hi)}
+.note{border-radius:var(--r-sm)}
+.note.gold,.note.cyan,.note.red,.note.go{border:0;border-left:3px solid;color:var(--read-hi)}
+.note.gold{border-left-color:rgba(255,197,61,.75)}
+.note.cyan{border-left-color:rgba(63,216,200,.7)}
+.note.red{border-left-color:rgba(247,96,96,.8)}
+.note.go{border-left-color:rgba(66,215,125,.7)}
+.verdict{font-size:14px;line-height:1.55}
+.verdict.ok{color:#CFEBDA}
+.verdict.warn{color:#F3D3D3}
+.wk-line{font-size:14px;margin-bottom:14px}
+.topnote{font-size:13.5px;color:var(--read)}
+.topnote .stop{color:#F3D3D3}
+.ai-note,.ai-li-why{color:#F0DFB8}
+.supp-tier.t1 .st-label,.supp-tier.t2 .st-label,.supp-tier.t3 .st-label{color:var(--read-hi)}
+/* 4. Words in the reading face, figures lined up; the mono face is for numbers alone */
+.chart-head .chs,.log-row .lx,.pillar .pmeta,.rr-day,.demo-cue,.gr-row .pt-p,.gm-qi b,.ti-d{font-family:var(--f-body);font-variant-numeric:tabular-nums;font-feature-settings:"tnum" 1}
+.hero-race .hr-s,.mix-items,.ai-pick-m,.set-sep b,.lastt b,.chip b,.ev-type,.ev-type~span{font-family:var(--f-body)!important}
+#gHealth div[style^="font-family:var(--f-mono);font-size:12px"],#milestoneCard span[style*="--f-mono"]{font-family:var(--f-body)!important}
+.chip b,.lastt b,.set-sep b,.gm-qi b{font-weight:700}
+.ai-next .ai-next-t{font-family:var(--f-body);font-weight:700}
+.gc-eat .gc-n{font-family:var(--f-display);font-weight:600;font-size:20px;letter-spacing:-.2px;font-variant-numeric:tabular-nums;font-feature-settings:"tnum" 1}
+/* 5. Reading sizes: paragraphs 13.5 to 15 px on 1.5 or more, supporting lines 13 px */
+.prose{font-size:14.5px;line-height:1.6;color:var(--read)}
+.prose[style*="13.5px"]{font-size:14px!important}
+.today-body{font-size:14.5px;color:var(--read)}
+.card-st{font-size:14px;line-height:1.5;color:var(--text-2)}
+.calc-note,.gc-row,.gc-m,.hw-b p,.ht-row,.skip-w,.ai-hint,.coach-priv,.gm-note,.demo-work,.meal-d{font-size:13.5px;line-height:1.55;color:var(--read)}
+.warmblk,.how-steps,dl.gloss dd,.mp-f,.mp-trim,.coach-hint{font-size:14px;line-height:1.55}
+.warmblk,.how-steps,dl.gloss dd,.mp-trim{color:var(--read)}
+.lastt,.rr-d,.ti-w,.tblk-note,.mix-note,.rc-meta,.rc-advice,.startban .sb-t p,.demo-note{font-size:13px;line-height:1.5;color:var(--read)}
+.hero-race .hr-s{font-size:13.5px;line-height:1.5}
+.chart-head .chs,.log-row .lx,.ls-sum,.lift-set .ls-sum,.fold .ls-sum,.supp-tag,.ph-note,.ph-foot,.ph-wait,.foot-note,.rc-alt{font-size:12.5px}
+.chip,.rr-day,.ex-tag,.rwh-meta p{font-size:12px}
+.ti-d{font-size:12px}
+.log-row .lx.me-x{font-size:13px}
+.refs{font-size:12px;line-height:1.5;color:var(--text-2)}
+#fontCredit,#demoCredit{font-size:12px;line-height:1.5;color:var(--text-3)}
+.foot-note{padding-top:14px}
+/* an opened supplement read brighter and larger than its own heading */
+.supp-b{font-size:14px;line-height:1.55;color:var(--read)}
+.supp-b b,.supp-b strong{color:var(--text)}
+/* the small print that sits under a control: 12 px in the faintest grey was the hardest text in the app to read */
+.card div[style*="font-size:12px;color:var(--text-3)"],.tool div[style*="font-size:12px;color:var(--text-3)"]{font-size:13px!important;line-height:1.5!important;color:var(--text-2)!important}
+.card div[style*="font-size:12px;color:var(--text-2)"]{font-size:13px!important;line-height:1.5}
+/* one tone inside one paragraph */
+.today-body span[style*="--text-2"],.calc-note span[style*="--text-2"],.lastt span[style*="--text-2"],.calc-note span[style*="--text-3"]{color:inherit!important}
+.prose p,.note,.verdict,.calc-note,.card-st,.today-body,.gc-row,.topnote,.lastt,.view-sub,.foot-note{text-wrap:pretty}
+/* 6. Small capitals: the tracking comes down to what 11 px needs */
+.eyebrow,.hero-race .hr-l{letter-spacing:1px}
+.pillar .pi span,.tb-txt .tb-day,.gc-eat .gc-l,.hw-b .lbl,.supp-b .lbl,.rt-lab{letter-spacing:.7px}
+/* 7. A panel inside a card is a fill, not a second outline (the border keeps its width, so nothing moves) */
+.dose,.macro,.lm,.mp-day,.mixcard,.mixcard.go,.mixcard.sep,.hw-b,.demo-b,.wu-set,.plate-vis,.ai-prev,.rw-tally{border-color:transparent}
+.macro,.lm,.rw-tally{background:var(--ink-2)}
+.readout{background:none;border:0;padding:0;margin-top:0}
+.card .tool{background:var(--ink-2);border-color:transparent;border-radius:var(--r)}
+.chip:not(.stretch):not(.rir){border-color:transparent}
+.mealcard{border-color:transparent}
+.price-tbl{background:var(--ink-2);border-color:transparent}
+.pt-row{border-color:var(--edge)}
+.tblk{border-top-color:transparent;border-right-color:transparent;border-bottom-color:transparent}
+.tblk.occasion{background:var(--ink-2)}
+.mp-trim{border-color:transparent;margin:10px}
+/* 8. Rhythm and alignment */
+.tool{margin-bottom:10px}
+.view{padding-bottom:24px}
+.refs .r{padding:5px 0}
+#gHealth .prose{line-height:1.5}
+.wd.today{margin-bottom:0;border-radius:11px}
+.rwh-r{min-width:0}
+.rr-tag{width:4px}
+.rr-tag.tt,.rr-tag.check{background:var(--warn)}
+.rr-tag.walk,.rr-tag.opt{background:var(--go)}
+.runrow{gap:9px}
+.rr-day{width:68px;white-space:nowrap}
+.weekstrip{margin-bottom:10px}
+.gc-eat{margin-bottom:10px}
+@media(min-width:375px){.track-tabs button{flex:1 1 auto;padding:9px 5px}}
+.calc-note:has(+.card),.calc-note:has(+.tool),#runWeeks>.calc-note{margin-bottom:16px}
+.log-list{margin-bottom:16px}
+#raceCal [style*="border"]+.card-st{margin-top:12px}
+/* 9. The tab bar keeps its size and its 2 px line; the active icon sits on a soft pill in its own accent */
+@media(max-width:759px){
+  .tab{isolation:isolate}
+  .tab.active::after{content:"";position:absolute;z-index:-1;top:4px;left:50%;width:38px;height:24px;margin-left:-19px;border-radius:12px;background:currentColor;opacity:.13}
+}
+/* ===== /v21 ===== */
 /* ===== /4D layer: motion off (keep these two rules last) ===== */
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 html[data-motion="off"] *,html[data-motion="off"] *::before,html[data-motion="off"] *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
