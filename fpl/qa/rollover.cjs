@@ -39,7 +39,7 @@ async function verifyMatchPreview(browser, engineName, root, gw, due) {
     const iso = hours => new Date(now + hours * 3600000).toISOString();
     const good = { asOf: iso(0), gw, started: 4, finished: 1, total: 6, settled: false,
       classicDeadline: iso(48), draftDeadline: iso(47), waivers: iso(24) };
-    let packet = good, calls = 0;
+    let packet = good, calls = 0, hold;
     const html = fs.readFileSync(path.join(dist, "index.html"), "utf8");
     const enabled = html.replace("</head>", '<meta name="fpl-match-status" content="enabled"></head>');
     assert.notEqual(enabled, html);
@@ -50,6 +50,7 @@ async function verifyMatchPreview(browser, engineName, root, gw, due) {
       if (url === root + "/fpl/status.json") {
         calls++;
         if (route.request().method() !== "GET") errors.push("unexpected method");
+        if (hold) return hold(route);
         return packet ? route.fulfill({ json: packet }) : route.abort();
       }
       if (url.startsWith(root + "/")) return route.continue();
@@ -65,6 +66,25 @@ async function verifyMatchPreview(browser, engineName, root, gw, due) {
     assert.ok((await panel.innerText()).includes(after.toISOString().slice(11,16)), "SAST");
     assert.match(await test("status").innerText(), /Saved GW/);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1));
+    // Simulate a connection loss during a slow refresh. A quick reconnect
+    // must get a new reading even if the previous request is still pending.
+    const stalled = new Promise(resolve => { hold = resolve; });
+    await test("check-matches").click();
+    const old = await stalled;
+    hold = null;
+    await page.evaluate(() => window.dispatchEvent(new Event("offline")));
+    await panel.getByText(/Offline/i).first().waitFor({ timeout: 2000 });
+    assert.doesNotMatch(await panel.innerText(), /in play/);
+    assert.equal(await panel.locator("time").count(), 0);
+    packet = { ...good, finished: 2 };
+    const beforeReconnect = calls;
+    await page.evaluate(() => window.dispatchEvent(new Event("online")));
+    await panel.getByText("2 of 6 finished · 2 in play").waitFor({ timeout: 3000 });
+    await old.abort();
+    assert.equal(calls, beforeReconnect + 1);
+    assert.match(await panel.innerText(), /2 of 6 finished/);
+    assert.match(await test("status").innerText(), /Classic deadline closed/);
+    console.log("PASS", engineName, "offline clears match counts and reconnect replaces a pending refresh");
     const refresh = async value => {
       const before = calls;
       packet = value;

@@ -3858,3 +3858,9 @@ CAUGHT: by the price reader at 19:00 UTC on 29 December, confirmed by a second r
 FIX: the line in `fpl/HANDOVER.md` is corrected. The owner was given the time as 02:00 SAST. No advice had rested on the wrong time; it would have put Thursday's last look at prices after the last change point instead of before it.
 RULE: a time the game publishes (a deadline, a waiver run, a price change point) is read from the feed, not from habit.
 TEST: none in code.
+
+### E-301 · v110 · closed · the preview kept showing matches in play after losing connectivity (29 Dec 2026)
+CAUSE: The fixture card listened for a connection returning but never handled a disconnect. A pending request could keep the old reading on screen and block the reconnect request.
+CAUGHT: Chromium on the built page, with a stalled fixture response and a simulated loss of connectivity. The previous count stayed visible and the offline check timed out.
+RULE: Clear the reading and abort the request on disconnect. Suspend polling until retry or reconnect. Only the current request may update the card. A hidden tab refreshes on return.
+TEST: `qa/rollover.cjs` stalls a refresh, simulates disconnection and reconnection, and checks that one fresh response replaces the old match count while the plan stays locked.
