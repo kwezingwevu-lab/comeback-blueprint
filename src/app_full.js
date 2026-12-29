@@ -2621,6 +2621,15 @@ function stackNoteHTML(){const it=suppBought(),cn=it.filter(i=>i.best.cert&&i.be
 function whereBuyHTML(){const it=suppBought(),C=x=>x.charAt(0).toUpperCase()+x.slice(1),off=it.filter(i=>!i.best.stores),tk=it.filter(i=>pickShops(i.best).includes("Takealot"));
   const per=it.map(i=>`<span class="wb-pick" data-pick="${i.n}">${C(i.best.short)}: ${pickShops(i.best).join(" and ")}, ${i.best.stores?"stores and online":"online only"}</span>`).join("; ");
   return `<b>Where to buy:</b> every pick comes from a trusted South African shop, in a store or online, and nothing is shipped from abroad. ${per}. ${off.length?`Online only means no walk-in shop sells the ${off.map(i=>i.best.short).join(" or the ")} on this list; order it a few days ahead. `:""}${tk.length?`Takealot shows no other seller on the ${tk.map(i=>i.best.short).join(" or ")} listing, so Takealot itself appears to be the seller: that is read from its listing data, and the page does not say it in words. `:""}The shops this list may use: ${FUEL_SHOPS.slice(0,-1).join(", ")} and ${FUEL_SHOPS[FUEL_SHOPS.length-1]} (only when Takealot itself or the brand sells the item), and a brand’s own South African store (${FUEL_BRAND_STORES.join(", ")}). Woolworths prices on the shopping list are its default online prices; the shelf price in your area can differ by a few rand. <b>Your essentials-only cart:</b> creatine, and whey only if your food protein falls short. That’s the whole list — the rest is optional.`;}
+/* K57 (29 Dec 2026): the four paragraphs sit in a fold that is open on a run day and on race day, when he needs them, and closed on every other day. A tap wins for the rest of the visit (_foldOpen, no stored key). */
+function runFuelHTML(m){
+  const when=raceWeekISO(todayISO())?"in race week on Sunday, Tuesday and Thursday’s shake-out (the race evening is below)":wedOpt()?"on Sunday, Tuesday and an optional Wednesday run":"on Sunday and Tuesday";
+  const body=`<div class="prose" style="margin-top:6px"><p>Same daily numbers as Numbers (${m.cal} kcal, ${m.carb} g carbs); ${when}, move more of the carbohydrate toward the run. No new products, no dose change.</p>
+      <p><b>Before a morning run:</b> Eggs &amp; Oats or half the Mass Shake 60-90 minutes before; a short easy run can go on water alone. A run day has no 04:30 stack (the Coach’s Brief says so each morning).</p>
+      <p><b>After:</b> Eggs &amp; Oats, the Mass Shake or the Workhorse Plate within about two hours, as the meal plan already has them.</p>
+      <p><b>Race evening (${raceWhenTxt()}):</b> the Workhorse Plate about 3 hours before, the 20:00 window after the race.</p></div>`;
+  return `<div class="card" id="runFuel" style="border-color:rgba(63,216,200,.35)"><div role="heading" aria-level="3" class="card-t cyan"><span class="ic">${ICON.run}</span>Run days — carbs to the run</div>${foldHTML("runFuelFold","How the carbohydrate moves","before, after, and the race evening",body,["run","race"].includes(dayPlan(todayISO()).kind))}</div>`;
+}
 function renderFuel(){
   const el=document.getElementById("view-fuel"),w=parseFloat(DB.profile.weight)||85;
   const m=macros(curPhase==="hyper"?"hyper":curPhase==="race"?"race":"build");
@@ -2628,11 +2637,7 @@ function renderFuel(){
     <h2 class="view-title">${esc(tabLab("fuel"))}</h2><p class="view-sub">${purposeTxt("fuel")}</p>${jumpBarHTML([["Meal plan","fPlan"],["Shopping","fShop"],["Supplements","fSupp"]])}
     <div class="note go" id="fuelToday"><b>Today: ${fmtInt(m.cal)} kcal and ${m.pro} g protein.</b>${(()=>{const _d=dayPlan(todayISO());const _t=runCarbTxt(_d);return _t?" "+_t:"";})()} Rotate the three days below for variety.</div>
     <div id="fPlan">${fuelLeaveHTML(m)}<div id="mealPlanWrap"></div></div>${aiSlot("chips:fuel")}${aiSlot("meal")}
-    <div class="card" id="runFuel" style="border-color:rgba(63,216,200,.35)"><div role="heading" aria-level="3" class="card-t cyan"><span class="ic">${ICON.run}</span>Run days — carbs to the run</div>
-      <div class="prose" style="margin-top:6px"><p>Same daily numbers as Numbers (${m.cal} kcal, ${m.carb} g carbs); ${raceWeekISO(todayISO())?"in race week on Sunday, Tuesday and Thursday’s shake-out (the race evening is below)":wedOpt()?"on Sunday, Tuesday and an optional Wednesday run":"on Sunday and Tuesday"}, move more of the carbohydrate toward the run. No new products, no dose change.</p>
-      <p><b>Before a morning run:</b> Eggs &amp; Oats or half the Mass Shake 60-90 minutes before; a short easy run can go on water alone. A run day has no 04:30 stack (the Coach’s Brief says so each morning).</p>
-      <p><b>After:</b> Eggs &amp; Oats, the Mass Shake or the Workhorse Plate within about two hours, as the meal plan already has them.</p>
-      <p><b>Race evening (${raceWhenTxt()}):</b> the Workhorse Plate about 3 hours before, the 20:00 window after the race.</p></div></div>
+    ${runFuelHTML(m)}
     <div class="note go"><b>The 5-second supplement version:</b> Creatine (5 g/day${creLoadDay()?", after this week’s 20 g load":""}) and enough protein are 90% of the benefit. Caffeine at 04:30 on lift days. Everything else is small or situational. Most products in the shop are noise.</div>
 
     <div class="card"><div role="heading" aria-level="3" class="card-t" style="color:var(--go)"><span class="ic">${ICON.lift}</span>Personalised Doses <span style="font-size:11px;color:var(--text-3);font-weight:600">· at ${w} kg</span></div>
@@ -2823,9 +2828,12 @@ function p22Score(){const h=liftHistory(),lifts=P22_LIFTS.map(([id,n])=>{const b
   return {lifts,thigh:tape("thigh"),waist:tape("waist")};}
 function p22ScoreHTML(){const t=todayISO();if(t<DAY1_ISO||t>dateAdd(p22End(),28))return ""; /* shown to Sat 23 Jan 2027: four weeks past the block's last day */const sc=p22Score(),f=v=>v.toFixed(1);
   const row=(n,o,u)=>`<div style="display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)"><span>${n}</span><span style="font-family:var(--f-mono);text-align:right">${o.count===0?"not logged yet":o.count===1?f(o.first)+" "+u+" · one so far":f(o.first)+" → "+f(o.last)+" "+u+" ("+(o.d>=0?"+":"")+f(o.d)+")"}</span></div>`;
+  const rows=`<div style="margin-top:8px;font-size:13px">${sc.lifts.map(o=>row(o.n+" e1RM",o,"kg")).join("")}${row("Thigh",sc.thigh,"cm")}${row("Waist",sc.waist,"cm")}</div>`;
+  /* 26 Dec 2026, rest of K57: the six rows stay open while the block is live. From the day after p22End() they sit in a closed fold. The status sentence stays outside it. No stored key. */
+  const detail=p22Live()?rows:foldHTML("p22ScoreFold","The four lifts and two tapes","",rows,false);
   return `<div class="card" id="p22Score"><div role="heading" aria-level="3" class="card-t" style="color:var(--go)"><span class="ic">${ICON.check}</span>Legs &amp; back block — Day 22 scoreboard</div>
   <div class="card-st">${p22Live()?"Day "+p22Day()+" of 22.":"The block ended "+DOW[new Date(p22End()+"T12:00:00").getDay()]+" "+fmtDM(p22End())+"."} Day 1 against your latest logs: best-set estimated one-rep max on the four main lifts, and two tapes. Measured, not promised.</div>
-  <div style="margin-top:8px;font-size:13px">${sc.lifts.map(o=>row(o.n+" e1RM",o,"kg")).join("")}${row("Thigh",sc.thigh,"cm")}${row("Waist",sc.waist,"cm")}</div></div>`;}
+  ${detail}</div>`;}
 function renderTrack(){
   const el=document.getElementById("view-track");
   el.innerHTML=`<h2 class="view-title">${esc(tabLab("track"))}</h2>
@@ -2848,7 +2856,7 @@ function tpDraw(k){if(_tpDrawn[k]||!TP_DRAW[k])return;_tpDrawn[k]=true;TP_DRAW[k
 /* K92 (22 Dec 2026): data that arrives while he is on Track (a Strava sync, the account copy, another open copy, a restore) redraws the open pane where it stands.
    The page used to be built again from the top: the pane closed onto Weight, the page jumped to its start and a half-typed number was gone. The other panes are
    drawn afresh when they are opened. A row in sight keeps its place on the screen, so a new row above it cannot slide another row under his finger. */
-function trkKey(e){const D=(e&&e.dataset)||{};if(e&&e.id)return "#"+CSS.escape(e.id);for(const k of ["delr","delw","delme","dk","rg"])if(D[k]!=null)return "[data-"+k+'="'+CSS.escape(D[k])+'"]';return "";}
+function trkKey(e){const D=(e&&e.dataset)||{};if(e&&e.id)return "#"+CSS.escape(e.id);for(const k of ["delr","delw","delme","dk","rg","phdel","phv"])if(D[k]!=null)return "[data-"+k+'="'+CSS.escape(D[k])+'"]';return "";}
 function trackRefresh(){try{const pane=document.querySelector("#view-track .track-pane.on"),k=pane?pane.id.slice(3):"";if(!TP_DRAW[k])return false;
   const a=document.activeElement,inP=!!a&&a!==pane&&pane.contains(a),y=window.scrollY,sw=_gm.sw;
   const mark=e=>{const q=trkKey(e);if(!q)return ()=>null;const i=[...pane.querySelectorAll(q)].indexOf(e);return ()=>pane.querySelectorAll(q)[i]||null;};
@@ -2858,9 +2866,11 @@ function trackRefresh(){try{const pane=document.querySelector("#view-track .trac
   {const t=todayISO();["wDate","meDate"].forEach(i=>{const e=document.getElementById(i);if(e&&e.max!==t){if(e.value===e.max)e.value=t;e.max=t;}});}
   _tpDrawn={};
   if(k==="regions"&&inP&&a.matches('#rwCard input:not([type="checkbox"]),#rwCard select')){ /* he is in a field of the Rewards card, which this pane draws: everything else in it that a log moves is brought up to date around the card, and the whole pane is drawn when it is next opened (Home has blocks of the same id, so they are looked up in the pane) */
-    const g=gmSafe();if(g&&g.started){[["gmQuests",gmQuestHTML],["gmWeeks",gmWeeksHTML]].forEach(([id,f])=>{const e=pane.querySelector("#"+id);if(e)e.outerHTML=f(g);});gmScrubTo(sw||g.wk);}rwRepaintLight();}
+    const g=gmSafe();if(g&&g.started)gmRefreshTrackWeek(pane,g,sw);rwRepaintLight();}
   else{_tpDrawn[k]=true;TP_DRAW[k]();if(k==="regions"&&sw){const sl=document.getElementById("gmWk");if(sl){sl.value=sw;gmScrubTo(sw);}}} /* the past week he was looking at stays */
-  const p=document.getElementById("p22Score");if(p)p.outerHTML=p22ScoreHTML();aiSlotSync("chips:track");
+  const p=document.getElementById("p22Score");if(p){const on=!!a&&a.matches("#p22ScoreFold .tool-h");p.outerHTML=p22ScoreHTML();
+    if(on){const f=document.getElementById("p22ScoreFold"),h=f&&f.querySelector(".tool-h");if(h){axSync(f);h.focus({preventScroll:true});}}} /* the header he stands on was replaced: the new one takes the focus, set up as a button first */
+  aiSlotSync("chips:track");
   if(inP&&!document.contains(a)){const n=back()||document.querySelector('.track-tabs button[data-tp="'+k+'"]');if(n)n.focus({preventScroll:true});}
   const r2=find?find():null,d=r2?r2.getBoundingClientRect().top-top:y-window.scrollY;if(Math.abs(d)>=1)window.scrollBy(0,d);
   return true;}catch(e){return false;}}
@@ -3063,17 +3073,35 @@ async function phShare(){const all=await phAll();if(!all.length)return;const fil
     toast(n===files.length?"Saved "+n+" photo"+(n===1?"":"s"):busy?"Saved "+n+" of "+files.length+" photos. "+SAVE_BUSY_TXT+" for the rest":"Saved "+n+" of "+files.length+" photos — tap Save photos again for the rest",n===files.length,n!==files.length);return;}
   try{if(navigator.canShare&&navigator.canShare({files})){await navigator.share({files,title:"Comeback Blueprint photos"});return;}}catch(err){if(err&&err.name==="AbortError")return;}
   files.forEach((f,i)=>setTimeout(()=>{const a=document.createElement("a");a.href=URL.createObjectURL(f);a.download=f.name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},2000);},i*250));}
+/* The IndexedDB read finishes after trackRefresh. Follow the control that has
+   focus when the list changes, even if the user moved on during the read. */
+function phReplace(el,html){
+  const a=document.activeElement,key=el.contains(a)?trkKey(a):"",rect=key&&a.getBoundingClientRect();
+  el.innerHTML=html;
+  if(!key)return;
+  const next=el.querySelector(key);
+  // A removed photo must never transfer a second Enter to a different Delete.
+  if(!next||next.disabled){focusTarget(document.querySelector("#phCard h3"));return;}
+  focusTarget(next);
+  if(rect.height&&rect.top>=0&&rect.bottom<=window.innerHeight){
+    const dy=next.getBoundingClientRect().top-rect.top;
+    if(Math.abs(dy)>=1)window.scrollBy(0,dy);
+  }
+}
+var _phRead=0;
 function renderPhotos(){const el=document.getElementById("phBody");if(!el)return;
-  phAll().then(all=>{_phURLs.forEach(u=>URL.revokeObjectURL(u));_phURLs=[];const url=p=>{const u=URL.createObjectURL(p.blob);_phURLs.push(u);return u;};
-    if(!all.length){el.innerHTML=emptyMsg("No photos yet. Take front, side and back in the same light and spot; the Roadmap marks every photo week.");return;}
+  const read=++_phRead,current=()=>read===_phRead&&el.isConnected;
+  phAll().then(all=>{if(!current())return;
+    _phURLs.forEach(u=>URL.revokeObjectURL(u));_phURLs=[];const url=p=>{const u=URL.createObjectURL(p.blob);_phURLs.push(u);return u;};
+    if(!all.length){phReplace(el,emptyMsg("No photos yet. Take front, side and back in the same light and spot; the Roadmap marks every photo week."));return;}
     const pose=all.some(p=>p.pose===_phView)?_phView:all[all.length-1].pose,mine=all.filter(p=>p.pose===pose),first=mine[0],last=mine[mine.length-1];
     const fig=(p,cap)=>`<figure><img src="${url(p)}" alt="${cap} ${phName(p.pose).toLowerCase()} photo, ${fmtShort(p.date)}"><figcaption><span>${cap}</span><span>${fmtShort(p.date)} ’${p.date.slice(2,4)}</span></figcaption></figure>`;
     const kb=all.reduce((n,p)=>n+(p.bytes||0),0)/1024,size=kb<1024?Math.max(1,Math.round(kb))+" KB":(kb/1024).toFixed(1)+" MB";
-    el.innerHTML=`<div class="seg ph-seg" role="group" aria-label="Photo pose">${PH_POSES.map(([k,l])=>`<button data-phv="${k}"${k===pose?' class="on"':""}${all.some(p=>p.pose===k)?"":" disabled"}>${l}</button>`).join("")}</div>`
+    phReplace(el,`<div class="seg ph-seg" role="group" aria-label="Photo pose">${PH_POSES.map(([k,l])=>`<button data-phv="${k}"${k===pose?' class="on"':""}${all.some(p=>p.pose===k)?"":" disabled"}>${l}</button>`).join("")}</div>`
       +`<div class="ph-cmp">${mine.length>1?fig(first,"First")+fig(last,"Latest"):fig(last,"Latest")+`<div class="ph-wait">Take the next ${phName(pose).toLowerCase()} photo in your next photo week to compare the two side by side.</div>`}</div>`
       +`<div class="log-list ph-list${yrOff(all)?" yr":""}">${[...all].reverse().map(p=>`<div class="log-row"><span class="ph-th"><img src="${url(p)}" alt=""></span><span class="ld">${(yrOff(all)?fmtShortY:fmtShort)(p.date)}</span><span class="lx">${phName(p.pose)}</span><button class="del" data-phdel="${esc(p.id)}" aria-label="Delete ${phName(p.pose).toLowerCase()} photo, ${fmtShort(p.date)}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4h8v2m-9 0l1 14h8l1-14" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>`).join("")}</div>`
-      +`<div class="ph-foot"><span>${all.length} photo${all.length===1?"":"s"} · ${size} on this phone. Photos are not in the JSON backup (too large): save a copy here.</span><button class="btn btn-ghost" id="phShare">Save photos to Files or iCloud</button></div>`;})
-  .catch(()=>{el.innerHTML=emptyMsg("Photos need browser storage, and this browser is blocking it here, so the photo buttons are off.");document.querySelectorAll("#phCard [data-ph]").forEach(b=>{b.disabled=true;});});}
+      +`<div class="ph-foot"><span>${all.length} photo${all.length===1?"":"s"} · ${size} on this phone. Photos are not in the JSON backup (too large): save a copy here.</span><button class="btn btn-ghost" id="phShare">Save photos to Files or iCloud</button></div>`);})
+  .catch(()=>{if(!current())return;phReplace(el,emptyMsg("Photos need browser storage, and this browser is blocking it here, so the photo buttons are off."));document.querySelectorAll("#phCard [data-ph]").forEach(b=>{b.disabled=true;});});}
 function renderMeasure(){
   const arr=[...DB.measure].sort((a,b)=>a.date.localeCompare(b.date)),el=document.getElementById("meChart");
   const waist=arr.filter(m=>m.waist!=null).map(m=>({x:m.date,value:m.waist})),arm=arr.filter(m=>m.arm!=null).map(m=>({x:m.date,value:m.arm}));
@@ -4667,7 +4695,32 @@ function gmBlockNote(ws){try{const st=gmLiftDays(ws,gmFallback()).map(d=>{const 
 /* Race week’s Thursday Upper B, by the grid’s own date: its calf raises are out of the week’s dose (review A-S1). */
 function gmSkipToday(){try{const t=liftISO();return liftKeyFor(t)==="upperB"&&gmSkip("upperB",t,"lb9");}catch(e){return false;}}
 /* Track > Regions: the figure on top with Front / Back, the line for the chosen muscle, the bars, the rules */
-function gmTrackTopHTML(s){return `<div class="chart-card gm-top" id="gmTop"><div class="chart-head"><h3>Your body — week ${planWeek()}</h3><span class="chs">${s.lastWeek?"last week until your first set":"this week"}</span></div>${gmFigHTML("track",1)}
+/* Keep the live figure, replay controls and Rewards draft mounted during a sync.
+   The heading, badge and key must describe the same snapshot as the bars. */
+function gmRefreshTrackWeek(pane,s,sw){
+  const top=pane.querySelector("#gmTop");if(!top)return;
+  if(!top.querySelector("#gmView")){gmScrubTo(sw||s.wk);return;} /* the plain fallback card has no figure or slider to keep: only the bars are brought up to date */
+  const fresh=document.createElement("template");fresh.innerHTML=gmTrackTopHTML(s);
+  const read=q=>fresh.content.querySelector(q);
+  for(const q of [".chart-head","#gmKey-track","#gmWeeks","#gmQuests"]){
+    const old=top.querySelector(q),updated=read(q);if(old&&updated)old.replaceWith(updated);
+  }
+  top.querySelectorAll(".gm-note").forEach(note=>note.remove());
+  top.append(...fresh.content.querySelectorAll(".gm-note"));
+  const wrap=top.querySelector("#gmWrap-track");
+  if(wrap){
+    wrap.classList.toggle("lw",s.lastWeek);
+    wrap.querySelector(".gm-lw:not(.gm-past)")?.remove();
+    const badge=read("#gmWrap-track .gm-lw");if(badge)wrap.append(badge);
+  }
+  const slider=top.querySelector("#gmWk"),controls=read("#gmScrub");
+  if(slider&&!controls){gmPlayStop();top.querySelector("#gmScrub").remove();}
+  else if(!slider&&controls){top.querySelector("#gmView").after(controls);gmScrubWire(pane);}
+  const week=Math.min(sw||s.wk,s.wk),current=top.querySelector("#gmWk");
+  if(current){current.max=s.wk;current.value=week;}
+  gmScrubTo(week);
+}
+function gmTrackTopHTML(s){return `<div class="chart-card gm-top" id="gmTop"><div class="chart-head"><h3>Your body — week ${s.wk}</h3><span class="chs">${s.lastWeek?"last week until your first set":"this week"}</span></div>${gmFigHTML("track",1)}
   <div class="seg gm-view" role="group" aria-label="Turn the figure" id="gmView">${(()=>{const y=_gm.ui&&_gm.ui.yaw_track,bk=isFinite(y)&&Math.abs(Math.atan2(Math.sin(y),Math.cos(y)))>Math.PI/2;return `<button type="button" data-gmv="front" aria-pressed="${bk?"false":"true"}"${bk?"":` class="on"`}>Front</button><button type="button" data-gmv="back" aria-pressed="${bk?"true":"false"}"${bk?` class="on"`:""}>Back</button>`;})()}</div>
   ${gmScrubHTML(s)}${gmKeyHTML("track",s)}<div class="gm-line" id="gmLine-track" aria-live="polite">${_gm.ui&&_gm.ui.sel?esc(gmDetailTxt(_gm.ui.sel,s)):"Tap a muscle or a bar below for its numbers."}</div>${gmWeeksHTML(s)}${gmQuestHTML(s)}${gmNotesHTML(s)}</div>`;}
 /* One colour rule for the bars and the body (review B-S1): the percentage of this week's plan, rounded as the bar draws it, picks the band;

@@ -2207,7 +2207,7 @@ const GOODSLEEP=[{date:'2027-02-15',h:7.6},{date:'2027-02-16',h:7.4},{date:'2027
  {const r=await hyTxt('2027-01-01',{},()=>{const h=document.getElementById('habitsCard');return {cardio:/Easy cardio/i.test(document.getElementById('view-home').innerHTML),fn:typeof cardioMark,lh:(document.getElementById('lookHealthy')||{}).innerText||'',inH:!!(h&&h.querySelector('#lookHealthy')),title:document.querySelector('.tb-title').textContent};});
   T('HY15 health: Friday is Upper B with no easy-cardio button; "Look healthy" names the waist band, pulling vs pushing, sleep, drinks and daily sunscreen (903 adults, 4.5 years, 24% less skin ageing, beta-carotene no benefit)',r&&!r.cardio&&r.fn==='undefined'&&r.inH&&/Upper B/.test(r.title)&&/limit \+5 cm/.test(r.lh)&&/* 11 Dec 2026, v18.5 (premise change, LEDGER 43): two more Rear-Delt Fly sets on Pull A and two more Dumbbell Lateral Raise sets on Push A after the block (K53), so 38 and 27 are 40 and 29 on Fri 1 Jan 2027 */ /pulling 40 hard sets a week against pushing 29/.test(r.lh)&&/Sleep 7 h/.test(r.lh)&&/903 adults under 55 over 4\.5 years/.test(r.lh)&&/24% less skin ageing/.test(r.lh)&&/beta-carotene arm showed no benefit/.test(r.lh),JSON.stringify(r).slice(0,500));}
  // HY16 Fuel: run-day timing inside the existing windows and meals
- {const r=await hyTxt('2026-12-13',{},()=>{switchView('fuel');return (document.getElementById('runFuel')||{}).innerText||'';});
+ {const r=await hyTxt('2026-12-13',{},()=>{switchView('fuel');OPENALL('fuel');return (document.getElementById('runFuel')||{}).innerText||'';});
   T('HY16 fuel: the run-day card moves carbs toward the run with existing meals, says a run day has no 04:30 stack (as the Coach’s Brief does) and never that a run can go on the 04:30 stack, and adds no product',/A run day has no 04:30 stack/.test(r)&&!/04:30 stack alone|inside the 04:30 window/.test(r)&&/20:00/.test(r)&&/Eggs & Oats/.test(r)&&/Workhorse Plate/.test(r)&&/No new products/.test(r),r.slice(0,300));}
  // HY17 22-day block: on at Day 1 and Day 22 (chip on Home), off at Day 23
  {const d1=await hyTxt('2026-12-05',{},()=>({live:p22Live(),b:currentBlock().name,chip:(document.getElementById('p22Chip')||{}).textContent||''}));const d22=await hyTxt('2026-12-26',{},()=>({live:p22Live(),b:currentBlock().name,chip:(document.getElementById('p22Chip')||{}).textContent||'',bp:!!blockPlan()}));const d23=await hyTxt('2026-12-27',{},()=>({live:p22Live(),b:currentBlock().name,chip:!!document.getElementById('p22Chip'),bp:!!blockPlan()}));
@@ -2396,12 +2396,12 @@ const GOODSLEEP=[{date:'2027-02-15',h:7.6},{date:'2027-02-16',h:7.4},{date:'2027
    o.next=['2026-12-15','2026-12-22','2026-12-29','2027-01-05'].map(d=>{const x=runForDate(d);return x&&x.t+'|'+x.title;});return o;});
   T('HZ2 week-1 Tuesday: Tue 8 Dec is the 1 km check, about 4 km (1.5 km easy, 1 km hard but controlled, 1.5 km easy), talk test until it is logged, no strides; the strip says "Check"; the run card opens on the 1 km check and 4:20 seeds the paces (Check, 260 s); Tue 15 and 22 Dec stay easy + strides, Tue 29 Dec is the first 5 km trial and Tue 5 Jan the one threshold session',
    r&&r.run&&r.run.t==='check'&&r.run.km===4&&/^1 km check — about 4 km$/.test(r.run.title)&&/1\.5 km easy to warm up/.test(r.run.det)&&/1 km hard but controlled/.test(r.run.det)&&/1\.5 km easy to cool down/.test(r.run.det)&&/talk test/.test(r.run.det)&&!/strides/i.test(r.run.title+r.run.det)&&r.title===r.run.title&&/No paces yet/.test(r.body)&&r.strip==='Check'&&r.seed0===null&&/1 km check/.test(r.cta)&&r.type==='km'&&r.seed&&r.seed.t===260&&r.seed.ty==='Check'&&r.seed.dist===1&&r.seed.d==='2026-12-08'&&/10 km pace/.test(r.after)&&r.paces&&r.paces.src.time===260&&/^easy\|Easy run \+ 6 strides/.test(r.next[0])&&/^easy\|Easy run \+ 6 strides/.test(r.next[1])&&/^tt\|5 km time trial/.test(r.next[2])&&/^quality\|3 × 8 min at threshold/.test(r.next[3])&&r.errs===0,JSON.stringify(r).slice(0,900));}
- // HZ3 the block runs Tue 1 - Tue 22 Dec: on at Day 22, off at Day 23; the scoreboard window follows p22End() to Tue 19 Jan 2027
- {const a=await hz('2026-12-26',{},()=>{switchView('track');return {end:p22End(),live:p22Live(),day:p22Day(),b:currentBlock(),sc:(document.getElementById('p22Score')||{}).innerText||''};});
-  const z=await hz('2026-12-27',{},()=>{const o={live:p22Live(),b:currentBlock().name,bp:!!blockPlan(),chip:!!document.getElementById('p22Chip')};switchView('lift');o.note=!!document.getElementById('p22Note');switchView('track');o.sc=(document.getElementById('p22Score')||{}).innerText||'';return o;});
+ // HZ3 the block runs to Sat 26 Dec: on at Day 22, off at Day 23; the scoreboard window follows p22End() to Sat 23 Jan 2027. From 26 Dec 2026 the six rows fold only once the block has ended (K57); the status sentence stays outside the fold.
+ {const a=await hz('2026-12-26',{},()=>{switchView('track');const sc=(document.getElementById('p22Score')||{}).innerText||'';return {end:p22End(),live:p22Live(),day:p22Day(),b:currentBlock(),sc,nofold:!document.getElementById('p22ScoreFold'),rows:/Squat e1RM/.test(sc)};});
+  const z=await hz('2026-12-27',{},()=>{const o={live:p22Live(),b:currentBlock().name,bp:!!blockPlan(),chip:!!document.getElementById('p22Chip')};switchView('lift');o.note=!!document.getElementById('p22Note');switchView('track');const card=document.getElementById('p22Score'),f=document.getElementById('p22ScoreFold');o.sc=card?card.innerText:'';o.closed=!!f&&!f.classList.contains('open')&&!!card&&card.contains(f)&&/Squat e1RM/.test(f.textContent)&&!/Squat e1RM/.test(card.innerText);const h=f&&f.querySelector('.tool-h');if(h)h.click();o.opened=!!f&&f.classList.contains('open')&&/Squat e1RM/.test(card?card.innerText:'');return o;});
   const e1=await hz('2027-01-23',{},()=>{switchView('track');return !!document.getElementById('p22Score');});const e2=await hz('2027-01-24',{},()=>{switchView('track');return !!document.getElementById('p22Score');});
-  T('HZ3 block window: p22End() is Sat 26 Dec 2026; Day 22 (26 Dec) is in the block (span "Sat 5 Dec – Sat 26 Dec 2026", scoreboard "Day 22 of 22"); Day 23 (27 Dec) is out (Base block, no chip, no Lift note, scoreboard "The block ended Sat 26 Dec."); the scoreboard shows to Sat 23 Jan 2027 and is gone on 24 Jan',
-   a&&a.end==='2026-12-26'&&a.live&&a.day===22&&a.b.name==='Legs & back block'&&a.b.span==='Sat 5 Dec – Sat 26 Dec 2026'&&/Day 22 of 22\./.test(a.sc)&&z&&!z.live&&z.b==='Base block'&&!z.bp&&!z.chip&&!z.note&&/The block ended Sat 26 Dec\./.test(z.sc)&&e1.v===true&&e2.v===false&&a.errs+z.errs===0,JSON.stringify({a,z,e1,e2}).slice(0,700));}
+  T('HZ3 block window: p22End() is Sat 26 Dec 2026; Day 22 (26 Dec) is in the block (span "Sat 5 Dec – Sat 26 Dec 2026", scoreboard "Day 22 of 22", rows open, no fold); Day 23 (27 Dec) is out (Base block, no chip, no Lift note, scoreboard "The block ended Sat 26 Dec." outside a closed fold of the six rows, which opens on a tap); the scoreboard shows to Sat 23 Jan 2027 and is gone on 24 Jan',
+   a&&a.end==='2026-12-26'&&a.live&&a.day===22&&a.b.name==='Legs & back block'&&a.b.span==='Sat 5 Dec – Sat 26 Dec 2026'&&/Day 22 of 22\./.test(a.sc)&&a.nofold&&a.rows&&z&&!z.live&&z.b==='Base block'&&!z.bp&&!z.chip&&!z.note&&/The block ended Sat 26 Dec\./.test(z.sc)&&z.closed&&z.opened&&e1.v===true&&e2.v===false&&a.errs+z.errs===0,JSON.stringify({a,z,e1,e2}).slice(0,700));}
  // HZ4 isolation rests 60-75 s in the block (top sets, back-offs and compound accessories untouched), and the measured session lengths
  {const r=await hz('2026-12-17',{},()=>{const est=()=>{const L=LOC;LOC='gym';try{return GYM_ORDER.map(k=>sessionTimeEstimate(k).full).join();}finally{LOC=L;}};const c=document.querySelector('.cta');if(c)c.click();const chip=id=>{const ex=[...document.querySelectorAll('#liftBody .ex')].find(x=>x.querySelector('[data-ex="'+id+'"]')||x.dataset.ex===id||x.innerHTML.indexOf('"'+id+'"')>=0);const ch=ex&&[...ex.querySelectorAll('.chip')].find(x=>/^rest/.test(x.textContent));return ch?ch.textContent:'';};
    const ex=id=>{for(const k of GYM_ORDER){const e=GYM[k].ex.find(x=>x.id===id);if(e)return e;}};return {day:curDay,gb8:chip('gb8'),gb2:chip('gb2'),gb1:chip('gb1'),t8:parseRest(restStr(ex('gb8'),1)),t1top:parseRest(restStr(ex('gb1'),0)),t1bo:parseRest(restStr(ex('gb1'),1)),la8:accRest(ex('la8')),ga7:accRest(ex('ga7')),ga2:accRest(ex('ga2')),est:est(),L:blockLongDays().map(x=>x.n+' ~'+x.m).join(', ')};});
@@ -2517,7 +2517,7 @@ const GOODSLEEP=[{date:'2027-02-15',h:7.6},{date:'2027-02-16',h:7.4},{date:'2027
     const rc=[...gv.querySelectorAll('.card')].find(x=>/Legs & Back Focus/.test((x.querySelector('.card-t')||{}).textContent||''));const rs=regionSets(),order=['calves','hamstrings','glutes','quads','lower back','mid back','upper back'];
     const shown=rc?[...rc.querySelectorAll('span')].filter(s=>!s.children.length&&/^\d+ sets$/.test(s.textContent)).map(s=>parseInt(s.textContent,10)).join():'';
     switchView('track');await W(200);const tb=document.querySelector('.track-tabs button[data-tp="regions"]');if(tb)tb.click();await W(150);const tr=tx('tp-regions');
-    switchView('lift');await W(250);const lt=(document.getElementById('view-lift')||{}).innerHTML||'';switchView('fuel');await W(200);const rf=tx('runFuel');
+    switchView('lift');await W(250);const lt=(document.getElementById('view-lift')||{}).innerHTML||'';switchView('fuel');await W(200);OPENALL('fuel');const rf=tx('runFuel');
     switchView('numbers');await W(200);const hy=tx('calNote');curPhase='build';if(typeof renderMacros==='function')renderMacros();const bd=tx('calNote');curPhase='hyper';if(typeof renderMacros==='function')renderMacros();
     switchView('run');await W(200);const eb=[...document.querySelectorAll('#view-run .eyebrow')].map(e=>e.textContent).join('|');
     return {gt,ghLen:gh.length,peakH:new RegExp('Your long run peaks at '+longRunMaxKm()+' km, past race distance').test(gh),winH:/says a 4–6 week mini-cut is an option\. It starts only when you switch Numbers to Cut/.test(gh)&&!/calls a 4–6 week mini-cut/.test(gh),mode:(document.getElementById('guideMode')||{}).textContent||'',pd:pd?pd.textContent:'',pdWant:GYM_ORDER.filter(x=>ps.byDay[x]>0).length+'lift days out of '+GYM_ORDER.length,nf:tx('raceNotesFor'),nfWant:gr?'For the '+gr.name+', '+gr.d+'.':'',rcTxt:rc?rc.innerText:'',shown,want:order.map(x=>rs[x]||0).join(),tr,lt,rf,hy,bd,eb,home,
@@ -4866,6 +4866,14 @@ const FXRO="window.addEventListener('error',function(e){if(/ResizeObserver loop/
  {const out={};for(const iso of ['2026-12-06','2026-12-08','2027-02-12']){out[iso]=await fz(iso,async()=>{const W=ms=>new Promise(r=>setTimeout(r,ms));switchView('fuel');await W(350);OPENALL('fuel');const e=document.getElementById('runFuel');return {t:e?e.textContent.replace(/\s+/g,' '):null};});}
   T('V183-1 the #runFuel card on Sun 6 Dec, Tue 8 Dec 2026 and Fri 12 Feb 2027 says "A run day has no 04:30 stack" and "Eggs & Oats or half the Mass Shake 60-90 minutes before", and never "04:30 stack alone" or "inside the 04:30 window" (it told him to run on the 04:30 stack while the Brief says there is none)',
    Object.values(out).every(o=>o&&o.t&&/A run day has no 04:30 stack/.test(o.t)&&/Eggs & Oats or half the Mass Shake 60-90 minutes before/.test(o.t)&&!/04:30 stack alone|inside the 04:30 window/.test(o.t)),J3(out));}
+ // K57 (29 Dec 2026): the run-day card is a fold, closed on a lift date and open on a run date and on race day, before any tap. A tap turns it either way and the title stays in sight.
+ {const out={};for(const iso of ['2026-12-14','2026-12-13','2026-12-29','2027-02-12']){out[iso]=await fz(iso,async()=>{const W=ms=>new Promise(r=>setTimeout(r,ms));switchView('fuel');await W(150);
+    const card=document.getElementById('runFuel'),fold=document.getElementById('runFuelFold'),h=fold&&fold.querySelector('.tool-h'),b=fold&&fold.querySelector(':scope > .tool-b');
+    const see=()=>{const t=card?card.innerText:'';return {cls:!!fold&&fold.classList.contains('open'),box:!!b&&getComputedStyle(b).display!=='none',title:/Run days/.test(t),stack:/A run day has no 04:30 stack/.test(t),eve:/Race evening/.test(t),exp:h?h.getAttribute('aria-expanded'):null};};
+    const o={kind:dayPlan(todayISO()).kind,inCard:!!card&&!!fold&&card.contains(fold),text:!!card&&/A run day has no 04:30 stack/.test(card.textContent),first:see()};if(h)h.click();await W(60);o.tapped=see();switchView('home');await W(60);switchView('fuel');await W(150);const f2=document.getElementById('runFuelFold');o.kept=!!f2&&f2.classList.contains('open')===o.tapped.cls;return o;});}
+  const st=(x,on)=>!!x&&x.title&&x.cls===on&&x.box===on&&x.stack===on&&x.eve===on&&x.exp===String(on),ok=(iso,kind,on)=>{const o=out[iso];return !!o&&!o.err&&o.kind===kind&&o.inCard&&o.text&&st(o.first,on)&&st(o.tapped,!on)&&o.kept;};
+  T('K57 the #runFuel fold starts closed on a lift date (Mon 14 Dec 2026), with the title in sight and the text one tap away',ok('2026-12-14','lift',false),J3(out['2026-12-14']));
+  T('K57 the #runFuel fold starts open on a run date (Sun 13 and Tue 29 Dec 2026) and on race day (Fri 12 Feb 2027), and a tap closes it for the rest of the visit',ok('2026-12-13','run',true)&&ok('2026-12-29','run',true)&&ok('2027-02-12','race',true),J3(out));}
  // V183-2 .. 6: the Fuel view on Tue 29 Dec 2026 (a trial-run Tuesday), read once
  {const f=await fz('2026-12-29',async()=>{const W=ms=>new Promise(r=>setTimeout(r,ms));switchView('fuel');await W(350);OPENALL('fuel');const v=document.getElementById('view-fuel');
     const mix=[...v.querySelectorAll('.mixcard')].map(c=>({cls:c.className,t:c.querySelector('.mix-t').textContent.trim(),i:c.querySelector('.mix-items').textContent.trim()}));
@@ -4920,13 +4928,29 @@ const FXRO="window.addEventListener('error',function(e){if(/ResizeObserver loop/
   T('V183-11 the Home week strip reads Sun 7 Feb 2027 (race week, an easy 6 km) "Easy", Sun 6 Dec 2026 "Long" and Sun 10 Jan 2027 (the deload long easy run) "Long"',a==='Easy'&&b2==='Long'&&c==='Long',J3({a,b2,c}));}
  // V183-12: Guide, Events and Lift copy (F22, F24, F25, F28, F29, F31)
  {const g=await fz('2026-12-05',async()=>{const W=ms=>new Promise(r=>setTimeout(r,ms));switchView('guide');await W(350);OPENALL('guide');return document.getElementById('view-guide').textContent.replace(/\s+/g,' ');});
-  const ev=await fz('2026-12-05',async()=>{const W=ms=>new Promise(r=>setTimeout(r,ms));switchView('run');await W(350);OPENALL('run');return document.getElementById('view-run').textContent.replace(/\s+/g,' ');});
+  // Read the actual Events fold. Wait for its controls, never for the expected wording.
+  const events=await ctxPage('2026-12-05');
+  let ev,evError='';
+  try{
+    await events.evaluate(()=>switchView('run'));
+    const header=await events.waitForSelector('#view-run.active #about-run .tool-h',{visible:true,timeout:5000});
+    await header.evaluate(h=>{if(!h.parentElement.classList.contains('open'))h.click();});
+    await events.waitForSelector('#view-run.active #about-run.open .calc-note',{visible:true,timeout:5000});
+  }catch(e){evError=String(e.message||e).slice(0,300);}
+  try{
+    ev=await E183(events,()=>{
+      const text=selector=>(document.querySelector(selector)?.textContent||'').replace(/\s+/g,' ').trim();
+      return {about:text('#view-run #about-run .calc-note'),obsolete:/one of them hard/.test(text('#view-run'))};
+    });
+    ev={...ev,err:evError||ev?.err,errors:events.__errs.slice()};
+  }finally{await done(events);}
   const lf=await fz('2026-12-05',async()=>{const W=ms=>new Promise(r=>setTimeout(r,ms));goToExtras();await W(500);return document.getElementById('view-lift').innerHTML;});
   T('V183-12a Guide week line: "Tue run (by the week: the 1 km check, an easy run, a 5 km trial, or threshold or 10 km-pace work)" and "Race week drops Legs B, moves Upper B to Thursday and races on Friday."; no "Tue quality run"',
    /Tue run \(by the week: the 1 km check, an easy run, a 5 km trial, or threshold or 10 km-pace work\)/.test(g)&&/Race week drops Legs B, moves Upper B to Thursday and races on Friday\./.test(g)&&!/Tue quality run/.test(g),'');
   T('V183-12b Guide words: the "quality run" entry starts "A hard Tuesday run, in the weeks the plan has one" and holds "Other Tuesdays hold the 1 km check"; the deload paragraph says "the same movements at about 65% of your last full-week loads, 3+ reps in reserve" (no "half the sets"); the recovery paragraph says "walk and move every day (your daily step target)" (no "on rest days")',
    /A hard Tuesday run, in the weeks the plan has one: threshold or 10 km-pace work\. Other Tuesdays hold the 1 km check/.test(g)&&/every 6th week is a deload — the same movements at about 65% of your last full-week loads, 3\+ reps in reserve/.test(g)&&!/half the sets, lighter loads/.test(g)&&/walk and move every day \(your daily step target\) to pump blood/.test(g)&&!/walk and move on rest days/.test(g),'');
-  /* 11 Dec 2026, v18.5 (premise change, LEDGER 43) */T('V183-12c Events "About this tab": "two runs a week, plus an easy Wednesday walk, and the Tuesday run changes by the week"; no "one of them hard"',/two runs a week, plus an easy Wednesday walk, and the Tuesday run changes by the week/.test(ev)&&!/one of them hard/.test(ev),'');
+  /* 11 Dec 2026, v18.5 (premise change, LEDGER 43) */T('V183-12c Events "About this tab": "two runs a week, plus an easy Wednesday walk, and the Tuesday run changes by the week"; no "one of them hard"',
+   !ev.err&&!ev.errors.length&&/two runs a week, plus an easy Wednesday walk, and the Tuesday run changes by the week/.test(ev.about)&&ev.obsolete===false,J3(ev));
   T('V183-12d Lift > Extras > Face Pull: "fits the optional Extras pump on any day", no "perfect for a rest day"',/fits the optional Extras pump on any day/.test(lf)&&!/perfect for a rest day/.test(lf),'');}
  // V183-13: coachText, the AI context and the day-plan tool follow the plan (F23, F26, F27)
  {const ct=async iso=>fz(iso,()=>({t:coachText().replace(/\s+/g,' '),w:JSON.stringify(aiContext('home')),d:(()=>{const o=window.aiCan;window.aiCan=()=>true;try{const t=aiTools().find(x=>x.name==='get_day_plan');return t?t.description:null;}finally{window.aiCan=o;}})()}));
@@ -5702,6 +5726,86 @@ const FXRO="window.addEventListener('error',function(e){if(/ResizeObserver loop/
  T('V194-2c the focus stays on the Deadlift test’s Delete when an older test comes in before it and a heavier one of the same day after it, so the press deletes the test it stood on; and on the second of two runs that are alike, which keeps its place on the screen; the Day 22 scoreboard under the panes takes a new tape',!dl.err&&/Deadlift/.test(dl.a)&&dl.a===dl.b&&dl.l==='140'&&dl.two===1&&dl.dy<=1&&dl.p22&&dl.errs.length===0,JT(dl));
  const ot=await tq('2026-12-23',seed,async()=>{const o={};switchView('track');await W(200);await tab('measure');document.getElementById('meNeck').value='38,5';const d=JSON.parse(localStorage.getItem('cb2_measure'));d.push({date:'2026-12-21',waist:87.5});localStorage.setItem('cb2_measure',JSON.stringify(d));window.dispatchEvent(new StorageEvent('storage',{key:'cb2_measure',storageArea:localStorage}));await W(600);o.open=openP();o.n=document.querySelectorAll('#meList .log-row').length;o.v=document.getElementById('meNeck').value;return o;});
  T('V194-2d a tape saved in another open copy of the app shows up in the open Tapes pane, with the neck he had half typed still in its field',!ot.err&&ot.open==='measure/measure'&&ot.n===2&&ot.v==='38,5'&&ot.errs.length===0,JT(ot));
+ const week=await tq('2026-12-11',{cb2_sessions:[LS('legsA','2026-12-06','ga1')]},async()=>{
+   switchView('track');await W(150);await tab('regions');
+   const id=x=>document.getElementById(x),goal=id('rw-vit-goal'),fig=id('gmFig-track');
+   document.querySelectorAll('#rwCard details').forEach(d=>d.open=true);goal.focus();goal.value='83';
+   const advance=d=>{const R=Object.getPrototypeOf(Date),now=new R(d+'T09:00:00+02:00').getTime();
+     window.Date=class extends R{constructor(...x){super(...(x.length?x:[now]));}static now(){return now;}};
+     rerenderAll();};
+   const read=()=>[document.querySelector('#gmTop h3').textContent,document.querySelector('#gmTop .chs').textContent,
+     id('gmWrap-track').classList.contains('lw'),!!document.querySelector('#gmWrap-track .gm-lw:not(.gm-past)'),
+     id('gmWk')?.max,id('gmWk')?.value].join('|');
+   const o={first:!id('gmWk')};advance('2026-12-12');o.second=read();
+   DB.sessions.push({id:'wk2',day:'legsA',loc:'gym',dateISO:'2026-12-12',entries:{ga1:[{r:'8',w:'40'}]}});DB.save();rerenderAll();
+   o.logged=read();o.held=document.activeElement===goal&&goal.value==='83'&&fig===id('gmFig-track');
+   const slider=id('gmWk');if(slider){slider.value='1';slider.dispatchEvent(new Event('input',{bubbles:true}));await W(150);}
+   advance('2026-12-19');o.replay=read();o.past=id('gmPast')?.textContent;
+   if(id('gmNow'))id('gmNow').click();o.live=read();return o;});
+ T('V194-3a a week change during a Rewards edit adds a working replay slider. The first set clears Last week without replacing the figure or the draft',
+   !week.err&&week.first&&week.held&&week.second==='Your body — week 2|last week until your first set|true|true|2|2'&&week.logged==='Your body — week 2|this week|false|false|2|2'&&!week.errs.length,JT(week));
+ T('V194-3b replay keeps the chosen week across another rollover. Back to this week reaches the new end',
+   !week.err&&week.replay==='Your body — week 3|last week until your first set|true|true|3|1'&&/^Week 1 · past/.test(week.past)&&week.live.endsWith('|3|3')&&!week.errs.length,JT(week));
+ const fb=await tq('2026-12-23',seed,async()=>{const o={},n=()=>document.querySelector('#rgBars [data-rg="quads"] [data-rgn]').textContent;switchView('track');await W(200);await tab('regions');document.querySelectorAll('#rwCard details').forEach(d=>{d.open=true;});
+   document.querySelector('#tp-regions #gmTop').outerHTML=gmFailHTML('track');const e=document.getElementById('rw-vit-goal');e.focus();e.value='83';o.a=n();DB.sessions.push({id:'v194f',dateISO:'2026-12-22',day:'pushA',loc:'gym',entries:{ga1:[{r:'8',w:'40'},{r:'8',w:'40'}]}});DB.save();rerenderAll();await W(80);
+   o.b=n();o.held=e.isConnected&&document.activeElement===e&&e.value==='83';o.open=openP();o.fail=!!document.querySelector('#tp-regions #gmFail-track');return o;});
+ T('V194-3c data that arrives while the plain fallback card stands in place of the figure: the goal half typed in the Rewards card keeps the cursor, the pane stays open and the bars take the new sets',!fb.err&&fb.fail&&fb.held&&fb.open==='regions/regions'&&fb.a!==fb.b&&fb.errs.length===0,JT(fb));
+ // V194-4: photos are read from IndexedDB after the synchronous Track redraw. The keyboard is driven on the new list. A step that throws is one FAIL line (V194-4), never a crash.
+ {let photos=null,stop='';try{
+   photos=await ctxPage('2026-12-23');
+   await photos.evaluate(async()=>{
+     const c=document.createElement('canvas');c.width=c.height=4;
+     const buf=await new Promise(resolve=>c.toBlob(b=>resolve(b.arrayBuffer()),'image/png'));
+     for(const date of ['2026-12-12','2026-12-19'])await phPut({id:date+'-front',date,pose:'front',w:4,h:4,type:'image/png',buf,bytes:buf.byteLength});
+     switchView('track');document.querySelector('.track-tabs button[data-tp="measure"]').click();
+   });
+   const target='[data-phdel="2026-12-19-front"]';
+   await photos.waitForSelector(target,{timeout:8000});
+   const y=await photos.evaluate(async selector=>{
+     const del=document.querySelector(selector);del.scrollIntoView({block:'center'});del.focus({preventScroll:true});
+     const y=del.getBoundingClientRect().top;
+     await phPut({...((await phAll())[0]),id:'2026-12-22-front',date:'2026-12-22'});
+     rerenderAll();return y;
+   },target);
+   await photos.waitForSelector('[data-phdel="2026-12-22-front"]',{timeout:8000});
+   const kept=await photos.evaluate(selector=>({same:document.activeElement===document.querySelector(selector),top:document.querySelector(selector).getBoundingClientRect().top}),target);
+   T('V194-4a a newer photo arrives while Delete has focus. The same photo stays under the cursor and in place',kept.same&&Math.abs(kept.top-y)<=1,JT({y,kept}));
+   await photos.keyboard.press('Enter');
+   const removed=await photos.waitForSelector(target,{hidden:true,timeout:5000}).then(()=>true,()=>false);
+   const left=await photos.evaluate(async()=>({ids:(await phAll()).map(x=>x.id),heading:document.activeElement===document.querySelector('#phCard h3')}));
+   T('V194-4b Enter removes only the focused photo. The heading receives focus instead of the next Delete button',removed&&left.heading&&left.ids.join()==='2026-12-12-front,2026-12-22-front',JT(left));
+   /* two moves made while the photos are being read. To a field: the redraw leaves it alone (a fix that put the focus back where it stood before the read would take it away). To another photo's Delete: the redraw replaces that button, and the focus goes to the new one, not to the control he had left and not to nowhere. */
+   const moved=await photos.evaluate(async()=>{
+     const gone=async e=>{for(let i=0;e.isConnected&&i<100;i++)await new Promise(r=>setTimeout(r,50));return !e.isConnected;},o={};
+     const measure=document.getElementById('meNeck');let share=document.getElementById('phShare');
+     share.focus();rerenderAll();measure.focus();measure.value='38,5';
+     o.redrawn=await gone(share);o.field=document.activeElement===measure&&measure.value==='38,5';
+     share=document.getElementById('phShare');share.focus();rerenderAll();
+     const del=document.querySelector('[data-phdel="2026-12-12-front"]');del.focus();
+     o.again=await gone(del);const a=document.activeElement;o.on=(a.dataset||{}).phdel||a.id||a.tagName;return o;
+   });
+   T('V194-4c a move made while the photos are being read stands: a tape he went to type keeps the cursor and the number, and another photo’s Delete keeps the focus on the redrawn list',moved.redrawn&&moved.field&&moved.again&&moved.on==='2026-12-12-front'&&!photos.__errs.length,JT({moved,errs:photos.__errs}));
+   const ordered=await photos.evaluate(async()=>{
+     const read=phAll,rows=await read(),pending=[];
+     try{
+       phAll=()=>new Promise(resolve=>pending.push(resolve));
+       renderPhotos();renderPhotos();
+       pending[1](rows);await Promise.resolve();
+       const newest=document.querySelector('#phBody [data-phdel]');
+       pending[0]([]);await Promise.resolve();
+       return {n:pending.length,ok:!!newest&&newest.isConnected&&newest.dataset.phdel===rows[rows.length-1].id};
+     }finally{phAll=read;}
+   });
+   T('V194-4d an older read finishing last cannot clear a newer photo list',ordered.n===2&&ordered.ok,JT(ordered));
+  }catch(e){stop=String(e&&e.message||e).slice(0,300);}finally{if(photos)try{await done(photos);}catch(e){}}
+  T('V194-4 the photo checks ran to their end (4a to 4d)',!stop,stop);}
+ // V194-5 (K57): after the block the scoreboard is a fold under the panes. New data replaces the card: an open fold stays open and the keyboard stays on its header.
+ const sf=await tq('2026-12-28',seed,async()=>{const o={},H=()=>document.querySelector('#p22ScoreFold .tool-h'),see=()=>({on:!!H()&&document.activeElement===H(),open:!!H()&&H().parentElement.classList.contains('open'),ti:H()?H().tabIndex:null,exp:H()&&H().getAttribute('aria-expanded')});
+   switchView('track');await W(250);const h0=H();if(!h0)return {err:'no fold'};h0.focus({preventScroll:true});o.a=see();DB.measure.push({date:'2026-12-27',waist:87,thigh:61});DB.save();rerenderAll();o.now=see();await W(150);o.b=see();o.fresh=!h0.isConnected;
+   H().click();await W(80);const h1=H();DB.measure.push({date:'2026-12-28',waist:86.5,thigh:62});DB.save();rerenderAll();await W(150);o.c=see();o.fresh2=!h1.isConnected;o.row=/62\.0 cm/.test(document.getElementById('p22Score').innerText);
+   document.getElementById('wVal').focus();rerenderAll();await W(120);o.other=document.activeElement===document.getElementById('wVal');return o;});
+ const sfOK=(x,open)=>!!x&&x.on&&x.open===open&&x.ti===0&&x.exp===String(open);
+ T('V194-5 a redraw keeps the keyboard on the scoreboard fold’s header (still a button in the tab order, closed or open as he left it) and leaves the focus alone when it stands elsewhere',!sf.err&&sfOK(sf.a,false)&&sfOK(sf.now,false)&&sfOK(sf.b,false)&&sf.fresh&&sfOK(sf.c,true)&&sf.fresh2&&sf.row&&sf.other&&sf.errs.length===0,JT(sf));
 }
 
 // ===== V20. The 3D exercise figure (29 Dec 2026): real clips from dist/, the drawn figure as the fallback. V20_ONLY=a,b runs chosen parts =====
