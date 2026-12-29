@@ -2563,6 +2563,62 @@ const GOODSLEEP=[{date:'2027-02-15',h:7.6},{date:'2027-02-16',h:7.4},{date:'2027
  T('EV29-9 the live list does not double the new rows (six of its own names merge), and where it still holds another date the card quotes the fixture list, not "the organiser’s page"; the last-checked line does not move with the live list',!L.err&&L.n0===L.n1&&(L.live||['x']).length===0&&L.cl==='2027-08-01'&&(L.txt||[]).length===1&&L.txt[0]==='RunningCalendar lists Sat 28 Aug 2027. The Central Gauteng Athletics fixture list says Sun 1 Aug 2027. Check before you travel.'&&!!L.line0&&L.line0===L.line1,JSON.stringify(L));
  T('EV29: no page errors',q.__errs.length===0,q.__errs.join(' | ').slice(0,300));await done(q);}
 
+// ===== EVL. A direct link on every event that has a page someone opened and read (29 Dec 2026). Own contexts. =====
+{const EVF=path.join(__dirname,'..','tools','events','2026-12-29-links.json');let EVD={records:[],weekly:[]};try{EVD=JSON.parse(fs.readFileSync(EVF,'utf8'));}catch(e){}
+ const LAB={entry:'Entry page',event:'Event page',fixture:'Fixture list',listing:'Listing',calendar:'Calendar'};
+ const q=await ctxPage('2026-12-29',{cb2_radius:60});
+ const EV=async(f,a)=>{try{return await q.evaluate(f,a);}catch(e){return {err:String(e&&e.message||e).slice(0,240)};}};
+ const J=o=>JSON.stringify(o===undefined?null:o).slice(0,700);
+ const R0=await EV(()=>({rows:RACES_BUNDLED.map(r=>({n:r.name,iso:r.iso||'',ym:r.ym,st:r.st,url:r.url||'',k:r.urlk||'',past:evPast(r),goal:!!r.goal})),iso:typeof EV_LINKS_ISO==='string'?EV_LINKS_ISO:''}));
+ const rows=(R0&&R0.rows)||[],todo=rows.filter(r=>r.st!=='weekly'&&!r.past),linked=todo.filter(r=>r.url);
+ const rec=EVD.records||[],key=r=>r.name+'|'+(r.iso||r.ym),want=new Map(rec.filter(r=>r.url).map(r=>[key(r),r]));
+ const drift=linked.filter(r=>{const w=want.get(r.n+'|'+(r.iso||r.ym));return !w||w.url!==r.url||w.kind!==r.k;}).map(r=>r.n);
+ const unused=[...want.values()].filter(w=>!rows.some(r=>r.n===w.name&&(r.iso||r.ym)===(w.iso||w.ym)&&r.url===w.url)).map(w=>w.name);
+ const badUrl=rows.filter(r=>r.url&&(!/^https:\/\/[^\s"'<>\\]+$/.test(r.url)||!LAB[r.k]||/[?&](utm_|fbclid|gclid)/.test(r.url))).map(r=>r.n);
+ T('EVL-1 every link in the app is one the evidence file holds for that very event, with the same kind, and every address in the evidence is used; all are https without tracking; most events still to come have one',!R0.err&&rec.length>0&&drift.length===0&&unused.length===0&&badUrl.length===0&&todo.length>70&&linked.length>=Math.ceil(todo.length*0.9)&&R0.iso===EVD.date,J(R0.err||{todo:todo.length,linked:linked.length,drift:drift.slice(0,5),unused:unused.slice(0,5),badUrl:badUrl.slice(0,5),iso:R0.iso,date:EVD.date}));
+ const U=await EV(async()=>{const W=ms=>new Promise(r=>setTimeout(r,ms));switchView('run');await W(350);const b=document.querySelector('#radiusSeg button[data-r="60"]');if(b)b.click();await W(350);
+   const cards=[...document.querySelectorAll('#raceCal .ev-type')].map(t=>{const c=t.parentElement.parentElement,n=c.querySelector('b').textContent.replace(/^GOAL RACE/,'').trim(),a=[...c.querySelectorAll('a')];
+     return {n,as:a.map(x=>({c:x.className,h:x.getAttribute('href'),k:x.dataset.k,t:x.textContent.trim(),rel:x.rel,tg:x.target,al:x.getAttribute('aria-label')||''}))};});
+   const line=(document.getElementById('evLinks')||{}).textContent||'';const g=document.querySelector('#goalRace a.ev-link'),gr=RACES_12M.find(r=>r.goal)||{};
+   const gb=g?g.getBoundingClientRect():null;
+   return {cards,line,goal:g?{h:g.getAttribute('href'),t:g.textContent.trim(),hh:Math.round(gb.height)}:null,goalUrl:gr.url||'',wide:document.documentElement.scrollWidth};});
+ const C=U.cards||[],by=n=>rows.find(r=>r.n===n&&!r.past);
+ const badCard=C.filter(c=>{const r=by(c.n);if(!r)return true;if(!r.url)return c.as.length!==0;const a=c.as[0];return !(c.as.length===1&&a.c==='ev-link'&&a.h===r.url&&a.k===r.k&&a.t===LAB[r.k]&&/\bnoopener\b/.test(a.rel)&&/\bnoreferrer\b/.test(a.rel)&&a.tg==='_blank'&&a.al===LAB[r.k]+' for '+c.n);}).map(c=>c.n+' '+J(c.as));
+ T('EVL-2 on the Events tab each card carries exactly its own link (or none where no page was found), labelled by what the page is, opening apart from the app, and named after the event for a screen reader; nothing is wider than the phone',!U.err&&C.length>60&&badCard.length===0&&U.wide<=390,J(U.err||{n:C.length,bad:badCard.slice(0,4),wide:U.wide}));
+ const nEntry=linked.filter(r=>r.k==='entry').length;
+ T('EVL-3 the line under the calendar counts the links from the rows themselves and says when they were checked',!U.err&&String(U.line).includes('Links were opened and checked on Tue 29 Dec 2026: '+nEntry+' of the '+todo.length+' events still to come on the app’s own list go to an entry page')&&(todo.length===linked.length?!/no page yet/.test(U.line):U.line.includes((todo.length-linked.length)+' ha')),J(U.err||{line:U.line,nEntry,todo:todo.length,linked:linked.length}));
+ T('EVL-4 the goal race card has its link, to the same page as the goal row, 44 px high or more',!U.err&&!!U.goal&&!!U.goalUrl&&U.goal.h===U.goalUrl&&U.goal.hh>=43.5,J(U.err||{goal:U.goal,url:U.goalUrl}));
+ // a real tap on a real card: the pill is small, the tap area around it is not
+ let tap={};try{const at=await q.evaluate(()=>{const a=document.querySelector('#raceCal a.ev-link');a.scrollIntoView({block:'center'});const r=a.getBoundingClientRect();window.__evHit=[];
+     document.addEventListener('click',e=>{const l=e.target.closest&&e.target.closest('a');if(l){window.__evHit.push(l.getAttribute('href'));e.preventDefault();}},true);
+     const inside=y=>{const el=document.elementFromPoint(r.left+r.width/2,y);return !!el&&el.closest('a')===a;};
+     return {x:r.left+r.width/2,y:r.top+r.height/2,h:r.height,above:inside(r.top-7),below:inside(r.bottom+7),href:a.getAttribute('href')};});
+   await q.mouse.click(at.x,at.y);await q.mouse.click(at.x,at.y-at.h/2-7);const hit=await q.evaluate(()=>window.__evHit);tap={...at,hit};}catch(e){tap={err:String(e&&e.message||e).slice(0,200)};}
+ T('EVL-5 a tap on the link, and a tap just above it, both reach that link (44 px tap height)',!tap.err&&tap.above&&tap.below&&tap.h+18>=44&&(tap.hit||[]).length===2&&tap.hit.every(h=>h===tap.href),J(tap));
+ // the live list brings addresses from outside the app: only a plain https one becomes a link
+ const L=await EV(async()=>{const W=ms=>new Promise(r=>setTimeout(r,ms));const mk=(name,url,day)=>({ym:'2027-03',iso:'2027-03-'+day,d:'Sat '+day+' Mar 2027',name,town:'Johannesburg',dist:'10km',km:[10],st:'expected',type:'road',url});
+   mergeRaces([mk('Zz Good Dash','https://runningcalendar.co.za/events/zz-good','06'),mk('Zz Script Dash','javascript:alert(1)','13'),mk('Zz Quote Dash','https://x.example/"><img src=x onerror=alert(1)>','20'),mk('Zz Plain Dash','http://runningcalendar.co.za/events/zz','27')]);switchView('run');await W(350);
+   const card=n=>{const t=[...document.querySelectorAll('#raceCal .ev-type')].map(x=>x.parentElement.parentElement).find(c=>c.querySelector('b').textContent===n);return t?[...t.querySelectorAll('a')].map(a=>({h:a.getAttribute('href'),k:a.dataset.k,t:a.textContent.trim()})):null;};
+   const out={good:card('Zz Good Dash'),js:card('Zz Script Dash'),quote:card('Zz Quote Dash'),plain:card('Zz Plain Dash'),inj:document.querySelectorAll('#view-run img[onerror], #view-run a[href^="javascript"], #view-run a[href^="http:"]').length};mergeRaces([]);switchView('run');await W(250);
+   out.after=[...document.querySelectorAll('#raceCal .ev-type')].filter(x=>/^Zz /.test(x.parentElement.parentElement.querySelector('b').textContent)).length;return out;});
+ T('EVL-6 a live row’s own https listing becomes a “Listing” link; a script address, an address carrying markup and a plain http one become no link at all',!L.err&&J(L.good)===J([{h:'https://runningcalendar.co.za/events/zz-good',k:'listing',t:'Listing'}])&&J(L.js)==='[]'&&J(L.quote)==='[]'&&J(L.plain)==='[]'&&L.inj===0&&L.after===0,J(L));
+ // inside the Claude app the viewer opens a plain link itself, so no target is set
+ const qa2=await ctxPage('2026-12-29',{cb2_radius:60},';window.claude={use:function(){return Promise.resolve(null);}};');
+ let A={};try{A=await qa2.evaluate(async()=>{const W=ms=>new Promise(r=>setTimeout(r,ms));switchView('run');await W(350);const a=[...document.querySelectorAll('#view-run a.ev-link, #view-run a.ev-a')];return {art:inArtifact(),n:a.length,tg:a.filter(x=>x.hasAttribute('target')).length,rel:a.filter(x=>!/noopener/.test(x.rel)).length};});}catch(e){A={err:String(e&&e.message||e).slice(0,200)};}
+ T('EVL-7 inside the Claude app the links are plain links (no target), each still noopener',!A.err&&A.art===true&&A.n>40&&A.tg===0&&A.rel===0,J(A));
+ const WK=await EV(async()=>{const W=ms=>new Promise(r=>setTimeout(r,ms));switchView('run');await W(350);return {links:[...document.querySelectorAll('#raceCal a.ev-a')].map(x=>({t:x.textContent,h:x.getAttribute('href'),tg:x.target,rel:x.rel})),pk:PARKRUNS.map(p=>[p[0],p[3]||'']),txt:document.getElementById('raceCal').textContent};});
+ const wk=(EVD.weekly||[]).map(w=>w.url),WL=WK.links||[],has=(t,h)=>WL.some(l=>l.t===t&&l.h===h&&l.tg==='_blank'&&/\bnoopener\b/.test(l.rel));
+ T('EVL-8 the weekly block links each of the six parkruns, the free registration, Pirates’ own running page and Randburg Harriers’ time trials, all from the evidence file; Pirates’ times are the ones on that page',!WK.err&&wk.length===9&&(WK.pk||[]).length===6&&WK.pk.every(p=>wk.includes(p[1])&&has(p[0],p[1]))&&['Register once, free','Pirates Club runs','Randburg Harriers'].every(t=>WL.some(l=>l.t===t&&wk.includes(l.h)))&&/Thu 17:45 \(17:30 in winter\) & Sun 06:30/.test(WK.txt||'')&&['17h45','17h30','06h30'].every(t=>String(((EVD.weekly||[]).find(w=>w.id==='wk-pirates')||{}).quote).includes(t))&&!/Homerun|Sun 07:00/.test(WK.txt||''),J(WK.err||{n:wk.length,links:WL.slice(0,10)}));
+ const M=await EV(async()=>{const W=ms=>new Promise(r=>setTimeout(r,ms));const pick=s=>[...document.querySelectorAll(s)].map(x=>({t:x.textContent,h:x.getAttribute('href')}));
+   switchView('run');const b=document.querySelector('#radiusSeg button[data-r="30"]');if(b)b.click();await W(350);
+   const out30=pick('#raceCal .calc-note:not([id]) a.ev-a').map(l=>({...l,url:(RACES_12M.find(r=>r.name===l.t)||{}).url||''}));
+   const mk=(name,town,url)=>({ym:'2027-05',iso:'2027-05-15',d:'Sat 15 May 2027',name,town,dist:'10km',km:[10],st:'expected',type:'road',url});
+   mergeRaces([mk('Arnold Classic Africa Multisport Festival Expo','Sandton','https://runningcalendar.co.za/events/zz-arnold'),mk('Zz <img src=x onerror=1> Dash','Nowhereville','https://runningcalendar.co.za/events/zz-nodist')]);switchView('run');await W(350);
+   const ar=RACES_12M.find(r=>/^Arnold Classic/.test(r.name))||{};const out={out30,arnold:{url:ar.url,k:ar.urlk},nd:pick('#raceNoDist a.ev-a'),inj:document.querySelectorAll('#view-run img[onerror]').length};
+   mergeRaces([]);const b6=document.querySelector('#radiusSeg button[data-r="60"]');if(b6)b6.click();await W(250);return out;});
+ T('EVL-9 the names in the “just outside” and no-distance lines link to their own pages, a live listing fills a bundled row that has no link, and a live name carrying markup stays text',!M.err&&(M.out30||[]).length>0&&M.out30.every(l=>l.h===l.url&&!!l.url)&&M.arnold.url==='https://runningcalendar.co.za/events/zz-arnold'&&M.arnold.k==='listing'&&(M.nd||[]).some(l=>l.h==='https://runningcalendar.co.za/events/zz-nodist')&&M.inj===0,J(M));
+ T('EVL: no page errors',q.__errs.length===0&&qa2.__errs.length===0,q.__errs.concat(qa2.__errs).join(' | ').slice(0,300));await done(q);await done(qa2);}
+
 // ===== AU. Audit fixes (12 Nov 2026): the Brief reads dayPlan, the visible run log and the Runs tab on Track, stale copy brought to the hybrid plan,
 // honest restore and backup, the live layer (Strava held, race line, goal race after race day, organiser dates beat the aggregator). Own contexts.
 // AU_ONLY=key[,key] runs chosen groups only (the mutation runs use it); the full suite runs them all. =====
