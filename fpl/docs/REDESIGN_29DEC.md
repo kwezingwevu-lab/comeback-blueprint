@@ -79,11 +79,35 @@ event, entry points, finished gameweek count). The same six are red on the untou
 committed block is GW17 and the live game is on GW18. They clear when the GW18 block lands. Because
 `gate.yml` stops at that step, it never reaches its browser suites on this branch; the temporary
 workflow `.github/workflows/fpl-redesign-preview.yml` runs those suites on their own, for this
-branch only, and keeps the screenshots. Delete that file when the redesign merges or is dropped.
+branch only, beside the commit it started from, and keeps the screenshots as an artifact. Delete
+that file when the redesign merges or is dropped.
 
 ## Real-browser results
 
-Pending the first run. This section is filled in from the run's log, not from memory.
+From the `fpl-redesign-preview` run on commit 3dd19b7 (29 December), which ran the redesign beside
+the untouched c9036ab on GitHub's runners, in Chromium and in WebKit with the iPhone 17, 17 Pro and
+17 Pro Max profiles:
+
+| Suite | Redesign | c9036ab |
+|---|---|---|
+| smoke (Chromium) | 101 of 101 | 101 of 101 |
+| smoke_wk | 53 of 55 | 53 of 55 |
+| realistic | 8 of 8 | 8 of 8 |
+| buttons | 10 of 10 | 10 of 10 |
+| webkit (Safari engine) | 59 of 59 | 59 of 59 |
+| ios (iPhone 17 profiles) | 78 of 78 | 78 of 78 |
+| browser.py (390x844 render) | 185 of 185 | 185 of 185 |
+
+The two red lines in `smoke_wk` are the same two on both sides and are live-data lines, not layout:
+`deadline-equals-events-is-next` and `draft-ids-differ-from-classic-and-the-count-reconciles-live`.
+Both compare the committed GW17 block with the live game and clear with the GW18 block.
+
+`qa/browser.py` passed against the baseline already recorded in it, so the baseline was not
+re-recorded. The largest moves on the redesign: luminance grid mean 5.63 against a tolerance of 40
+and maximum 33.6 against 90 (the Command tab, where the header grew a line); histogram 3.51 points
+against 4.5. The untouched c9036ab reads 3.54 on the same histogram check, so that margin was
+already thin before this work and is not the redesign's doing. It is worth the gameweek owner's
+eye when the GW18 block lands.
 
 ## Merging with the GW18 branch
 

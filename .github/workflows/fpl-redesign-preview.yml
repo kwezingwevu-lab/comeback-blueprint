@@ -131,19 +131,37 @@ jobs:
           cp -r qa/shots/. "$RUNNER_TEMP/phone-shots/" 2>/dev/null || true
           exit "$rc"
 
-      # A deliberate redesign is expected to move the recorded paint signature (qa/browser.py says so).
-      # This re-records it on a copy of the tree and keeps the result as an artifact; nothing is
-      # committed from here.
-      - name: browser.py --write-baseline (kept as an artifact, never committed by this job)
-        if: ${{ !cancelled() && matrix.label == 'redesign' }}
+      # The artifact store is not reachable from the machine the redesign is built on, so a handful
+      # of the pictures also go into the job log as text (JPEG, base64, marked lines). The full set
+      # stays in the artifact below.
+      - name: pictures into the log
+        if: ${{ !cancelled() }}
         run: |
-          set +e
-          python3 qa/browser.py --write-baseline 2>&1 | tail -40 | tee -a "$PREVIEW_LOG"
-          set -e
-          mkdir -p "$RUNNER_TEMP/baseline"
-          git diff -- qa/browser.py > "$RUNNER_TEMP/baseline/browser_baseline.diff" || true
-          cp qa/browser.py "$RUNNER_TEMP/baseline/browser.py"
-          wc -l "$RUNNER_TEMP/baseline/browser_baseline.diff" | tee -a "$PREVIEW_LOG"
+          python3 -m pip install --disable-pip-version-check pillow > /dev/null
+          python3 - "$RUNNER_TEMP" <<'PY'
+          import sys, os, glob, io, base64
+          from PIL import Image
+          t = sys.argv[1]
+          phone = os.path.join(t, "phone-shots")
+          ios = os.path.join(t, "ios-shots")
+          picks = sorted(glob.glob(os.path.join(phone, "browser-*-dark.png")))
+          picks += glob.glob(os.path.join(phone, "browser-command-dark-full.png"))
+          names = sorted(os.listdir(ios)) if os.path.isdir(ios) else []
+          print("ios-shots:", ", ".join(names))
+          picks += [os.path.join(ios, n) for n in names
+                    if "17-pro-portrait-dark" in n.lower() and "max" not in n.lower()]
+          for p in picks:
+              im = Image.open(p).convert("RGB")
+              if im.width > 800:
+                  im = im.resize((im.width // 2, im.height // 2), Image.LANCZOS)
+              b = io.BytesIO()
+              im.save(b, "JPEG", quality=84, optimize=True)
+              s = base64.b64encode(b.getvalue()).decode()
+              print("@@PIC-BEGIN %s %dx%d %d" % (os.path.basename(p), im.width, im.height, len(s)))
+              for i in range(0, len(s), 160):
+                  print("@@" + s[i:i + 160])
+              print("@@PIC-END")
+          PY
 
       - name: keep the log beside the pictures
         if: always()
@@ -159,7 +177,6 @@ jobs:
             ${{ runner.temp }}/preview.log
             ${{ runner.temp }}/ios-shots
             ${{ runner.temp }}/phone-shots
-            ${{ runner.temp }}/baseline
 
       - name: No line starting FAIL in the combined log
         if: always()
