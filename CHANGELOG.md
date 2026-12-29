@@ -1,6 +1,6 @@
 # CHANGELOG.md — what has shipped (newest first)
 
-## 29 Dec 2026 - the meal plan and the shopping list follow the calorie target (K106 a; in the open pull request; not on the app's page)
+## 29 Dec 2026 - the meal plan and the shopping list follow the calorie target (K106 a; on the app's page since 19:19; in the open pull request, not yet in main)
 
 - A day under the target now says exactly what to add (milk, banana, bread, oats, peanut butter), as a day over it already said what to leave out. Before, it only said "add a 4th shake". Each day lands within 2% of the target or says how far off it is; protein foods are never cut.
 - New on the shopping card: what a week at the current target uses less or more of, by food. At 83 kg (3,150 kcal): about 2.5 tbsp of olive oil, 6 tbsp of peanut butter, 90 g of raisins, 7 slices of bread and 2 bananas less than the list. The rand total stays the price of the whole packs as listed.
