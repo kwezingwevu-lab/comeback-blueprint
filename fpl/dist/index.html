@@ -32646,11 +32646,16 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
 .mc-root button,.mc-root select,.mc-root input,.mc-root textarea{font-family:inherit;color:inherit}
 .wrap{max-width:720px;margin:0 auto;padding:0 max(12px,var(--sar)) 0 max(12px,var(--sal))}
 
-.hdr{position:relative;display:flex;align-items:flex-start;gap:8px;padding:calc(12px + var(--sat)) max(12px,var(--sar)) 8px max(12px,var(--sal));border-bottom:1px solid var(--line);background:var(--bg2)}
-.hdr-l{flex:1 1 auto;min-width:0}
-.hdr h1{margin:0;font-size:16px;font-weight:700;letter-spacing:.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.status{display:flex;flex-wrap:wrap;gap:10px;margin-top:3px;font-size:11px;color:var(--dim)}
-.status b{color:var(--text);font-weight:600}
+/* The 29 Dec 2026 look (first glance): the header is one bar, the title on its first line beside the two round buttons and the
+   status on its second as chips, the gameweek filled and the rest quiet, so which week it is, how long is left, what is in
+   hand and how old the data is are each read as one item. The tab strip keeps its size (the nine-cell fit has 2px to spare)
+   and loses its boxes: only the tab that is open is drawn as one. No shadow, gradient or blur anywhere (E-235). */
+.hdr{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:10px 8px;padding:calc(14px + var(--sat)) max(12px,var(--sar)) 12px max(12px,var(--sal));background:var(--bg2)}
+.hdr-l{flex:1 1 0;min-width:0}
+.hdr h1{margin:0;font-size:20px;font-weight:800;line-height:1.2;letter-spacing:-.3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.status{flex:1 0 100%;min-width:0;display:flex;flex-wrap:wrap;gap:6px;font-size:12px;line-height:1.3;color:var(--dim)}
+.status>span{display:inline-flex;align-items:center;max-width:100%;min-height:26px;padding:3px 10px;border-radius:13px;background:var(--bg3)}
+.status b{display:inline-flex;align-items:center;min-height:26px;margin:-3px -10px;padding:3px 10px;border-radius:13px;background:var(--grn2);color:var(--wht);font-weight:700}
 .hdr-r{display:flex;gap:12px;flex:none}
 .gwbar{position:relative;height:3px;background:var(--bg3);overflow:hidden}
 .gwbar i{display:block;height:100%;background:var(--grn2)}
@@ -32663,52 +32668,60 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
 .tabs{padding-left:max(4px,var(--sal));padding-right:max(4px,var(--sar))}
 .tabs::-webkit-scrollbar{width:0;height:0}
 .tabi{flex:1 1 0;min-width:36px;min-height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
-  background:var(--bg3);border:1px solid var(--line);border-radius:10px;color:var(--dim);font-size:11px;cursor:pointer;padding:4px 0}
-.tabi svg{width:19px;height:19px}
-.tabi[aria-current="true"]{color:var(--text);border-color:var(--grn2);background:var(--bg)}
+  background:var(--bg2);border:1px solid var(--bg2);border-radius:12px;color:var(--dim);font-size:11px;cursor:pointer;padding:4px 0}
+.tabi svg{width:20px;height:20px}
+.tabi[aria-current="true"]{color:var(--text);border-color:var(--grn);background:var(--bg3)}
 .tabi[aria-current="true"] svg{color:var(--grn)}
 .tabi span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
-.btn{min-height:44px;padding:8px 14px;border-radius:9px;border:1px solid var(--line);background:var(--bg3);color:var(--text);font-size:13px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.btn{min-height:44px;padding:8px 14px;border-radius:12px;border:1px solid var(--line);background:var(--bg3);color:var(--text);font-size:13px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px}
 .btn-go{background:var(--grn2);border-color:var(--grn);color:var(--wht)}
-.btn-sm{min-height:32px;padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg3);color:var(--text);font-size:12px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:5px}
-.btn-ic{width:44px;min-height:44px;padding:0}
-.btn-ic svg{width:18px;height:18px}
+.btn-sm{min-height:32px;padding:6px 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg3);color:var(--text);font-size:12px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:5px}
+.btn-ic{width:44px;min-height:44px;padding:0;border-radius:22px}
+.btn-ic svg{width:19px;height:19px}
 .btn:disabled,.btn-sm:disabled{opacity:.5}
-.inp{min-height:44px;width:100%;padding:8px 10px;border-radius:9px;border:1px solid var(--mute);background:var(--bg);color:var(--text);font-size:16px}
+.inp{min-height:44px;width:100%;padding:8px 12px;border-radius:12px;border:1px solid var(--mute);background:var(--bg);color:var(--text);font-size:16px}
 textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
 
-.card{background:var(--bg2);border:1px solid var(--line);border-radius:14px;margin:12px 0;overflow:hidden}
-.section{background:var(--bg2);border:1px solid var(--line);border-radius:12px;margin:10px 0;overflow:hidden;scroll-margin-top:calc(73px + var(--sat))}
-.sec-h{min-height:48px;width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;
-  padding:10px 12px;background:var(--bg2);border:0;border-bottom:1px solid var(--line);color:var(--text);font-size:14px;font-weight:600;text-align:left;cursor:pointer}
+/* Cards and sections: one soft edge each. A closed section is a single row with no rule under its title (the rule
+   under it doubled the section's own edge); the rule is drawn only when the section is open, above its body. */
+.card{background:var(--bg2);border:1px solid var(--line);border-radius:20px;margin:12px 0;overflow:hidden}
+.section{background:var(--bg2);border:1px solid var(--line);border-radius:16px;margin:10px 0;overflow:hidden;scroll-margin-top:calc(73px + var(--sat))}
+.sec-h{min-height:52px;width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;
+  padding:12px;background:var(--bg2);border:0;border-bottom:1px solid var(--bg2);color:var(--text);font-size:15px;font-weight:600;text-align:left;cursor:pointer}
+.sec-h[aria-expanded="true"]{border-bottom-color:var(--line)}
 .sec-h .cv{flex:none;color:var(--dim);transition:transform .15s ease}
 .sec-h[aria-expanded="true"] .cv{transform:rotate(90deg)}
-.sec-h svg{width:16px;height:16px}
-.sec-b{padding:10px 12px 14px}
-.sec-b>*+*{margin-top:9px}
+.sec-h svg{width:18px;height:18px}
+.sec-b{padding:12px 12px 16px}
+.sec-b>*+*{margin-top:10px}
 
-.reveal{width:100%;min-height:44px;display:flex;align-items:center;gap:6px;padding:6px 0;background:none;border:0;color:var(--dim);font-size:12px;text-align:left;cursor:pointer}
-.reveal .tri{color:var(--grn);font-size:12px;transition:transform .15s ease}
+.reveal{width:100%;min-height:44px;display:flex;align-items:center;gap:8px;padding:6px 0;background:none;border:0;color:var(--dim);font-size:13px;text-align:left;cursor:pointer}
+.reveal .tri{color:var(--grn);font-size:13px;transition:transform .15s ease}
 .reveal[aria-expanded="true"] .tri{transform:rotate(90deg)}
-.reveal-b{padding:2px 0 6px;font-size:12px;color:var(--dim);line-height:1.5}
+.reveal-b{padding:2px 0 8px;font-size:13px;color:var(--dim);line-height:1.5}
 .reveal-b>*+*{margin-top:6px}
 
-.landing{padding:12px}
-.lead{font-size:18px;font-weight:700;line-height:1.25;letter-spacing:-.2px}
+/* The landing card: the instruction is the largest text on the screen, and each step under it is one filled tile whose
+   small heading names the game and the time: blue for Classic, purple for Draft, as the section tags below are. */
+.landing{padding:16px 14px 14px}
+.landing>.note{margin-top:10px}
+.lead{font-size:21px;font-weight:800;line-height:1.22;letter-spacing:-.4px}
 .lead .hi{color:var(--grn)}
 .lead .no{color:var(--pnk)}
-.panel{margin-top:10px;padding:9px 10px;background:var(--bg3);border:1px solid var(--line);border-radius:10px}
-.panel-k{font-size:11px;color:var(--mute);text-transform:uppercase;letter-spacing:.08em;margin-bottom:3px}
+.panel{margin-top:10px;padding:11px 12px;background:var(--bg3);border:1px solid var(--bg3);border-radius:14px}
+.panel-k{font-size:11px;font-weight:700;color:var(--mute);text-transform:uppercase;letter-spacing:.08em;margin-bottom:4px}
+.landing .panel-k{color:var(--blu)}
+.landing [data-testid="ld-draft"] .panel-k,.landing [data-testid="ld-draft-app"] .panel-k{color:var(--pur)}
 .xf{display:grid;grid-template-columns:1fr 1fr;column-gap:12px;row-gap:2px}.xf-h{font-size:11px;text-transform:uppercase;letter-spacing:.08em}.xf-h.out{color:var(--pnk)}.xf-h.go{color:var(--grn)}
-.panel-v{font-size:13px;line-height:1.45}
-.panel-v b{font-weight:600}
-.names{font-size:13px;line-height:1.5}
+.panel-v{font-size:15px;line-height:1.4}
+.panel-v b{font-weight:700}
+.names{font-size:14px;line-height:1.5}
 .names i{font-style:normal;color:var(--dim)}
-.block{margin-top:10px;padding:10px;border:1px solid var(--pnk);background:var(--pnk2);border-radius:10px;font-size:13px}
+.block{margin-top:10px;padding:11px 12px;border:1px solid var(--pnk);background:var(--pnk2);border-radius:14px;font-size:13px}
 
 .note::first-letter{text-transform:uppercase}
-.note{font-size:11px;line-height:1.5;color:var(--dim);padding:8px 10px;background:var(--bg3);border:1px solid var(--line);border-left:3px solid var(--line);border-radius:8px}
+.note{font-size:12px;line-height:1.5;color:var(--dim);padding:9px 11px;background:var(--bg3);border:1px solid var(--line);border-left:3px solid var(--line);border-radius:12px}
 .note-w{border-left-color:var(--warn)}
 .note-a{border-left-color:var(--pnk)}
 /* iOS 27 \xB7 the storage and update notes sit above every view (IOS27-04, -05, -07, -10) */
@@ -32724,8 +32737,8 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
 .filebtn{position:relative;overflow:hidden}
 .filebtn input{position:absolute;top:0;left:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:16px}
 .filebtn:focus-within{outline:2px solid var(--focus);outline-offset:2px}
-.err{font-size:12px;line-height:1.45;color:var(--text);padding:9px 10px;background:var(--pnk2);border:1px solid var(--pnk);border-radius:9px;word-break:break-word}
-.boundary{margin:12px;padding:14px;border:1px solid var(--pnk);background:var(--pnk2);border-radius:12px;font-size:13px}
+.err{font-size:12px;line-height:1.45;color:var(--text);padding:9px 11px;background:var(--pnk2);border:1px solid var(--pnk);border-radius:12px;word-break:break-word}
+.boundary{margin:12px;padding:14px;border:1px solid var(--pnk);background:var(--pnk2);border-radius:14px;font-size:13px}
 /* C2: --dim was never sized against --pnk2 (3.74 at 11px). On these three surfaces the
    quiet grey becomes --text (8.19). The token is untouched; its other 12 usages keep it. */
 .block .dim,.err .dim,.boundary .dim{color:var(--text)}
@@ -32739,7 +32752,7 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
 .kv{display:flex;align-items:baseline;justify-content:space-between;gap:10px;min-height:38px;padding:5px 0;border-bottom:1px solid var(--line);font-size:13px}
 .kv:last-child{border-bottom:0}
 .kv .k{color:var(--dim);font-size:12px;min-width:0;overflow-wrap:anywhere}
-.kv .v{text-align:right;font-variant-numeric:tabular-nums;min-width:0;overflow-wrap:anywhere}
+.kv .v{text-align:right;font-weight:600;font-variant-numeric:tabular-nums;min-width:0;overflow-wrap:anywhere}
 .tbl{overflow-x:auto;-webkit-overflow-scrolling:touch}
 
 .dim{color:var(--dim);font-size:11px;line-height:1.5}
@@ -32750,22 +32763,23 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
 .cynt{color:var(--cyn)}
 .put{color:var(--pur)}
 .blut{color:var(--blu)}
-.tag{display:inline-block;max-width:100%;padding:1px 6px;border-radius:6px;font-size:11px;border:1px solid var(--line);background:var(--bg);color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tag{display:inline-block;max-width:100%;padding:1px 6px;border-radius:9px;font-size:11px;border:1px solid var(--line);background:var(--bg);color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .row>.tag{text-align:center}
 .sec-game{margin-left:8px;vertical-align:1px}
 .tag-e{border-color:var(--grn2);color:var(--grn)}
 .tag-s{border-color:var(--line);color:var(--blu)}
 .tag-d{border-color:var(--pnk2);color:var(--pnk)}
+.section[data-game="draft"] .sec-game{color:var(--pur)}
 .meter{height:6px;border-radius:4px;background:var(--bg);overflow:hidden;border:1px solid var(--mute)}
 .meter i{display:block;height:100%;background:var(--cyn)}
 .chips-r{display:flex;flex-wrap:wrap;gap:12px}
 
-.menu{position:absolute;right:max(10px,var(--sar));top:calc(100% + 4px);z-index:9;min-width:190px;background:var(--bg3);border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 30px var(--shadow);overflow:hidden}
-.menu-i{min-height:44px;width:100%;display:flex;align-items:center;gap:8px;padding:10px 12px;background:none;border:0;border-bottom:1px solid var(--line);color:var(--text);font-size:13px;text-align:left;cursor:pointer}
+.menu{position:absolute;right:max(10px,var(--sar));top:calc(100% + 4px);z-index:9;min-width:200px;background:var(--bg3);border:1px solid var(--line);border-radius:16px;box-shadow:0 10px 30px var(--shadow);overflow:hidden}
+.menu-i{min-height:48px;width:100%;display:flex;align-items:center;gap:10px;padding:10px 14px;background:none;border:0;border-bottom:1px solid var(--line);color:var(--text);font-size:14px;text-align:left;cursor:pointer}
 .menu-i:last-child{border-bottom:0}
 .menu-i[aria-current="true"]{color:var(--grn)}
-.menu-i svg{width:15px;height:15px;color:var(--dim)}
-.mhead{padding:7px 12px;font-size:11px;color:var(--mute);text-transform:uppercase;letter-spacing:.08em;background:var(--bg2)}
+.menu-i svg{width:16px;height:16px;color:var(--dim)}
+.mhead{padding:8px 14px;font-size:11px;color:var(--mute);text-transform:uppercase;letter-spacing:.08em;background:var(--bg2)}
 
 .mc-root button:active,.mc-root select:active,.mc-root input:active,.mc-root textarea:active,
 .btn:active,.btn-sm:active,.tabi:active,.sec-h:active,.menu-i:active,.inp:active,.reveal:active{transform:scale(.97)}
@@ -32801,9 +32815,9 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
    marker. Colour only through var(--token); the 11px type floor and the Part G touch floors hold in every rule. */
 /* v110 D2 \xB7 the solved Classic plan (TabPlan, plan-solved) \u2014 START */
 .pstrip{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
-.pst{display:flex;flex-direction:column;gap:1px;min-width:0;padding:7px 9px;background:var(--bg3);border:1px solid var(--line);border-radius:9px}
+.pst{display:flex;flex-direction:column;gap:1px;min-width:0;padding:8px 10px;background:var(--bg3);border:1px solid var(--bg3);border-radius:12px}
 .pst-k,.pst-s{font-size:11px;line-height:1.35;color:var(--dim);overflow-wrap:anywhere}
-.pst-v{font-size:17px;line-height:1.25;font-weight:700;color:var(--text);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.pst-v{font-size:18px;line-height:1.25;font-weight:700;color:var(--text);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .pwk{min-width:0;white-space:normal;overflow-wrap:anywhere;font-size:12px}
 .fcs{margin-top:8px}.fck{font-size:13px;font-weight:600;padding:8px 0 0;overflow-wrap:anywhere}
 .pwx{font-size:11px;line-height:1.4;color:var(--dim);overflow-wrap:anywhere;padding:0 0 6px 26px}
@@ -32816,8 +32830,8 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
 /* v110 D3 \xB7 the Draft tab \u2014 END */
 /* v110 D1 \xB7 Today: the landing card and the Command tab (GwActionCard, TabCommand: cmd-next, cmd-notes) \u2014 START */
 .todo{width:100%;min-height:44px;display:grid;grid-template-columns:22px minmax(0,1fr);column-gap:8px;row-gap:2px;align-items:start;margin-top:6px;
-  padding:8px 10px;background:var(--bg3);border:1px solid var(--line);border-radius:9px;color:var(--text);font-size:13px;line-height:1.4;text-align:left;cursor:pointer}
-.todo-box{grid-row:1 / span 2;width:20px;height:20px;display:flex;align-items:center;justify-content:center;border:1px solid var(--mute);border-radius:5px;background:var(--bg)}
+  padding:9px 11px;background:var(--bg3);border:1px solid var(--line);border-radius:12px;color:var(--text);font-size:13px;line-height:1.4;text-align:left;cursor:pointer}
+.todo-box{grid-row:1 / span 2;width:20px;height:20px;display:flex;align-items:center;justify-content:center;border:1px solid var(--mute);border-radius:6px;background:var(--bg)}
 .todo-box svg{width:14px;height:14px}
 .todo.on .todo-box{background:var(--grn2);border-color:var(--grn);color:var(--wht)}
 .todo-t{min-width:0;overflow-wrap:anywhere}
@@ -35978,17 +35992,7 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
       return w && isFinite(n) && w > n ? (w - n) / 36e5 : null;
     })();
     return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "hdr", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "hdr-l", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("h1", { "data-testid": "title", children: "FPL Mission Control" }),
-        /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "status", "data-testid": "status", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("b", { children: "GW" + ctx.nextEvent }) }),
-          draftHours !== null ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { "data-testid": "status-draft", children: "Draft claims " + leftLine(draftHours) }) : null,
-          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Classic " + deadlineLine(ctx.hoursToDeadline) }),
-          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: typeof ctx.ft == "number" && isFinite(ctx.ft) ? ctx.ft + (ctx.ft === 1 ? " free transfer" : " free transfers") : "free transfers \u2014" }),
-          props.busy ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Refreshing\u2026" }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: money(ctx.bank) + " in the bank" }),
-          props.busy ? null : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: dataAgeTone(dataAgeH(ctx)) || void 0, "data-testid": "data-age", "aria-label": dataAgeText(dataAgeH(ctx)), children: dataAgeShort(dataAgeH(ctx)) })
-        ] })
-      ] }),
+      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "hdr-l", children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("h1", { "data-testid": "title", children: "FPL Mission Control" }) }),
       /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "hdr-r", children: [
         /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
           "button",
@@ -36012,6 +36016,14 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
             children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Ellipsis, { "aria-hidden": "true" })
           }
         )
+      ] }),
+      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "status", "data-testid": "status", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("b", { children: "GW" + ctx.nextEvent }) }),
+        draftHours !== null ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { "data-testid": "status-draft", children: "Draft claims " + leftLine(draftHours) }) : null,
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Classic " + deadlineLine(ctx.hoursToDeadline) }),
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: typeof ctx.ft == "number" && isFinite(ctx.ft) ? ctx.ft + (ctx.ft === 1 ? " free transfer" : " free transfers") : "free transfers \u2014" }),
+        props.busy ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Refreshing\u2026" }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: money(ctx.bank) + " in the bank" }),
+        props.busy ? null : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: dataAgeTone(dataAgeH(ctx)) || void 0, "data-testid": "data-age", "aria-label": dataAgeText(dataAgeH(ctx)), children: dataAgeShort(dataAgeH(ctx)) })
       ] }),
       props.menu || null
     ] });

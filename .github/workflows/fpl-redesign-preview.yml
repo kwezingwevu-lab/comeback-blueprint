@@ -1,0 +1,168 @@
+# fpl-redesign-preview — temporary, for the 29 Dec 2026 look-and-feel redesign only.
+#
+# Why it exists: the full gate (gate.yml) stops at qa/verify.sh whenever the committed data block
+# is older than the live game, which it is until the GW18 block lands. The steps after it — every
+# real-browser suite — then never run. A layout change needs exactly those suites, so this file
+# runs them on their own, on the redesign branch and nowhere else, and keeps the screenshots.
+#
+# It replaces nothing: gate.yml is untouched and still decides a merge. Delete this file once the
+# redesign has merged or been dropped.
+
+name: fpl-redesign-preview
+
+on:
+  push:
+    branches:
+      - "claude/project-thread-8wy1i4"
+    paths:
+      - "fpl/**"
+      - ".github/workflows/fpl-redesign-preview.yml"
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: fpl
+    shell: bash
+
+jobs:
+  browsers:
+    name: browsers (${{ matrix.label }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: redesign
+            ref: ""
+          # The commit the redesign started from, so a red that is also red here is not the redesign's.
+          - label: baseline
+            ref: c9036ab82dbd7dac3eafc25a6ee1c689229bd7c2
+    env:
+      PREVIEW_LOG: ${{ github.workspace }}/preview.log
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.ref }}
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: fpl/package-lock.json
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install (npm ci)
+        run: npm ci 2>&1 | tee -a "$PREVIEW_LOG"
+
+      - name: build reproduces the committed app/ and dist/
+        run: |
+          node build.cjs 2>&1 | tee -a "$PREVIEW_LOG"
+          git status --short -- . | tee -a "$PREVIEW_LOG"
+          test -z "$(git status --short -- .)" || { echo "FAIL build-reproduces-committed-tree" | tee -a "$PREVIEW_LOG"; exit 1; }
+
+      - name: visual (contrast and layout assertions)
+        if: ${{ !cancelled() }}
+        run: node qa/visual.cjs 2>&1 | tee -a "$PREVIEW_LOG"
+
+      - name: components (render output)
+        if: ${{ !cancelled() }}
+        run: node qa/components.cjs 2>&1 | tee -a "$PREVIEW_LOG"
+
+      - name: mc_render (the Odds and Review tabs)
+        if: ${{ !cancelled() }}
+        run: node qa/mc_render.cjs 2>&1 | tee -a "$PREVIEW_LOG"
+
+      # Same install as gate.yml, so the suites drive the same browser builds.
+      - name: Install Playwright browsers
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          npx playwright install --with-deps chromium 2>&1 | tee -a "$PREVIEW_LOG"
+          npx playwright install --with-deps webkit 2>&1 | tee -a "$PREVIEW_LOG"
+          PW_VER="$(node -p "require('./package.json').devDependencies.playwright")"
+          python3 -m pip install --disable-pip-version-check "playwright==$PW_VER" 2>&1 | tee -a "$PREVIEW_LOG"
+          sudo mkdir -p /opt/pw-browsers
+          sudo chown "$(id -u):$(id -g)" /opt/pw-browsers
+          PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers python3 -m playwright install chromium 2>&1 | tee -a "$PREVIEW_LOG"
+          CHROME="$(PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers python3 -c 'from playwright.sync_api import sync_playwright as s; p = s().start(); print(p.chromium.executable_path); p.stop()')"
+          test -x "$CHROME"
+          ln -sfn "$CHROME" /opt/pw-browsers/chromium
+          /opt/pw-browsers/chromium --version 2>&1 | tee -a "$PREVIEW_LOG"
+
+      - name: smoke
+        if: ${{ !cancelled() }}
+        run: node qa/smoke.cjs 2>&1 | tee -a "$PREVIEW_LOG"
+
+      - name: smoke_wk
+        if: ${{ !cancelled() }}
+        run: node qa/smoke_wk.cjs 2>&1 | tee -a "$PREVIEW_LOG"
+
+      - name: realistic
+        if: ${{ !cancelled() }}
+        run: node qa/realistic.cjs 2>&1 | tee -a "$PREVIEW_LOG"
+
+      - name: buttons
+        if: ${{ !cancelled() }}
+        run: node qa/buttons.cjs 2>&1 | tee -a "$PREVIEW_LOG"
+
+      - name: webkit (Safari-engine acceptance)
+        if: ${{ !cancelled() }}
+        run: node qa/webkit.js 2>&1 | tee -a "$PREVIEW_LOG"
+
+      - name: ios (iPhone 17 profiles, WebKit)
+        if: ${{ !cancelled() }}
+        run: IOS_SHOTS="$RUNNER_TEMP/ios-shots" node qa/ios.cjs 2>&1 | tee -a "$PREVIEW_LOG"
+
+      - name: browser.py (phone render, 390x844 light and dark, against the recorded baseline)
+        if: ${{ !cancelled() }}
+        run: |
+          set +e
+          python3 qa/browser.py 2>&1 | tee -a "$PREVIEW_LOG"
+          rc=${PIPESTATUS[0]}
+          set -e
+          mkdir -p "$RUNNER_TEMP/phone-shots"
+          cp -r qa/shots/. "$RUNNER_TEMP/phone-shots/" 2>/dev/null || true
+          exit "$rc"
+
+      # A deliberate redesign is expected to move the recorded paint signature (qa/browser.py says so).
+      # This re-records it on a copy of the tree and keeps the result as an artifact; nothing is
+      # committed from here.
+      - name: browser.py --write-baseline (kept as an artifact, never committed by this job)
+        if: ${{ !cancelled() && matrix.label == 'redesign' }}
+        run: |
+          set +e
+          python3 qa/browser.py --write-baseline 2>&1 | tail -40 | tee -a "$PREVIEW_LOG"
+          set -e
+          mkdir -p "$RUNNER_TEMP/baseline"
+          git diff -- qa/browser.py > "$RUNNER_TEMP/baseline/browser_baseline.diff" || true
+          cp qa/browser.py "$RUNNER_TEMP/baseline/browser.py"
+          wc -l "$RUNNER_TEMP/baseline/browser_baseline.diff" | tee -a "$PREVIEW_LOG"
+
+      - name: keep the log beside the pictures
+        if: always()
+        run: cp "$PREVIEW_LOG" "$RUNNER_TEMP/preview.log" 2>/dev/null || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fpl-redesign-${{ matrix.label }}
+          retention-days: 14
+          if-no-files-found: warn
+          path: |
+            ${{ runner.temp }}/preview.log
+            ${{ runner.temp }}/ios-shots
+            ${{ runner.temp }}/phone-shots
+            ${{ runner.temp }}/baseline
+
+      - name: No line starting FAIL in the combined log
+        if: always()
+        run: |
+          test -s "$PREVIEW_LOG" || { echo "preview log missing or empty"; exit 1; }
+          bash qa/fail_scan.sh "$PREVIEW_LOG"
