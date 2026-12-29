@@ -1,4 +1,12 @@
 # CHANGELOG.md — what has shipped (newest first)
+
+## Unreleased · Track
+
+- Saving tape measurements clears every field, including Neck. A measurement from the previous day can no longer slip into the next entry.
+- Delete acts on the weigh-in, tape entry or strength test you selected, even when two rows have the same date. Undo keeps later entries. If a newer measurement occupies the same day, the app keeps it and explains why.
+- If a change from another tab is waiting to load, Track refreshes before editing these entries and keeps your unfinished inputs.
+- The offline page and icons load from this build’s cache even if a separate app has a copy of the same file.
+
 ## Unreleased · Home and Lift
 
 - Lift shows which set Remove will clear, using the same labels as the grid. Add and Remove respond on the first tap even after reopening a longer session.

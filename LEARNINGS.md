@@ -1,5 +1,7 @@
 # LEARNINGS.md — gotchas that must never recur (add the day they happen)
 
+- 2026-12-29 — Reset the tape inputs from the same field list that validates them. A second list missed Neck. Bind each Track button to its displayed row, never just a date or array offset. Test Undo after a separate addition and while a storage event is waiting to refresh the list.
+
 See CLAUDE.md §6 for the numbered list. Additions:
 - 2026-12-29 — An exercise snapshot in Undo can silently roll back another set edited while the toast is up. Restore one row in its original session, checking for a replacement first. Use empty objects for skipped rows so JSON round trips preserve the indices. Read the number of visible rows before adding another because the counter for extra blank rows is lost on reload.
 - 2026-11-17: "import" was both a banned word on the Guide and the name of the health-data Import button on the Guide's watch card. The check leaves that card out by element (as it does the equipment tier), and copy that had to say what excluding imports cost was phrased without the word ("what buying only from South African shops gave up").
