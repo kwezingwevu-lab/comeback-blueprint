@@ -423,6 +423,7 @@ async function main() {
       cup: (() => { const gs = bootstrap.game_settings || {}, cu = entry.leagues && entry.leagues.cup ? entry.leagues.cup : null;
         return { start: gs.cup_start_event_id ?? null, stop: gs.cup_stop_event_id ?? null, qualifying: gs.cup_qualifying_method ?? null, type: gs.cup_type ?? null,
           status: cu && cu.status ? { qualification_event: cu.status.qualification_event ?? null, qualification_state: cu.status.qualification_state ?? null } : null,
+          rounds: require("../pipeline/cup_results.cjs").collect(entry, bootstrap.events),
           matches: cu && Array.isArray(cu.matches) ? cu.matches.length : 0 }; })(),
       h2h: [], overall: null, warnings: [],
     };

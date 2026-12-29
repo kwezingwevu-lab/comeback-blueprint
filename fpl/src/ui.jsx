@@ -1934,6 +1934,21 @@ function NextPlanPanel(props) {
 /* The finishing forecast (PRE.forecast, data/forecast.json): a checked, dated snapshot. forecastView(mc, game) returns the
    sections of one game (Classic or Draft, never mixed: N3), each a small table whose every cell is the snapshot's, plus its
    notes, the basis line and the snapshot's time. Absent or malformed: ok false and nothing is drawn. */
+function cupNote(mc) {
+  if (!matchPreview()) return "";
+  try {
+    const note = JSON.parse(atob(document.querySelector('meta[name="fpl-cup-result"]').content));
+    const week = mc.MC.gw.events.find(e => e.id === note.gw && e.fin === true && e.dl === note.deadline);
+    if (!week || !Number.isSafeInteger(note.mine) || !Number.isSafeInteger(note.theirs) ||
+        typeof note.won !== "boolean" || (note.mine !== note.theirs && (note.mine > note.theirs) !== note.won) ||
+        !(msOf(note.checked) > msOf(week.dl)) || msOf(note.checked) > Date.now() + 60000 ||
+        msOf(note.checked) < msOf(mc.PRE.forecast.dataAt)) return "";
+    return "Overall Cup · GW" + note.gw + " · " + (note.won ? "Won " : "Lost ") + note.mine + "–" + note.theirs +
+      (note.mine === note.theirs ? " on a tiebreak" : "") + (note.won ? ". " : ". You are out. ") +
+      "Checked " + sastDate(note.checked) + " SAST.";
+  } catch (e) { return ""; }
+}
+
 function forecastView(mc, game) {
   const out = { ok: false, at: "", dataAt: "", basis: "", sections: [], cup: "", since: [], undated: false };
   try {
@@ -1946,7 +1961,7 @@ function forecastView(mc, game) {
       return { title: x.title, cols: x.cols.map(str), rows: x.rows.filter(isO).map(function (r) { return { k: str(r.k), cells: (Array.isArray(r.cells) ? r.cells : []).map(str), note: str(r.note) }; }),
         notes: (Array.isArray(x.notes) ? x.notes : []).map(str).filter(Boolean) };
     }).filter(function (x) { return x.rows.length > 0; });
-    out.at = F.at; out.dataAt = str(F.dataAt); out.basis = str(G.basis || F.basis); out.cup = str(G.cup);
+    out.at = F.at; out.dataAt = str(F.dataAt); out.basis = str(G.basis || F.basis); out.cup = (game === "classic" && cupNote(mc)) || str(G.cup);
     /* (4 Dec 2026, ERRORS.md E-231) The forecast is a snapshot of one day's tables. Every gameweek the block marks finished
        with a deadline after the forecast's data is one it has not seen: the panel names them, so a Now column from before
        GW13 is never read as today's table. */
@@ -2919,9 +2934,10 @@ function landingPlanView(mc, ctx, setting) {
     const later = pl.weeks.filter(function (x) { return isO(x) && fin(x.gw) && x.gw > gw && typeof x.chip === "string" && CHIP[x.chip]; })
       .map(function (x) { return CHIP[x.chip] + " in GW" + x.gw + (x.chip === "3xc" && fin(x.cap) ? " on " + nm(x.cap) : ""); });
     const choice = typeof pl.managerChoice === "string" && T && ok(T.now) ? T.now : null;
+    const planWc = pl.weeks.find(function (x) { return isO(x) && x.chip === "wildcard" && fin(x.gw); });
     const solverWc = choice && Array.isArray(choice.weeks) ? (choice.weeks.filter(function (x) { return isO(x) && x.chip === "wildcard"; })[0] || {}).gw : null;
     view.whyText = "Classic: the plan is worth " + f0(pl.total) + " expected points to GW" + lastGw +
-      (choice ? " with your rules (no chip before GW13, Wildcard GW19); the solver's own best, wildcard GW" + (solverWc || "—") + ", is " + f0(choice.total) + " (" + sgn(pl.total - choice.total) + (fin(pl.freeHitGw) ? "; it holds the free hit, yours plays it in GW" + pl.freeHitGw : "") + ")"
+      (choice ? " with chips considered from GW" + MANAGER_CHIPS.chipsFrom + (planWc ? " and Wildcard 1 planned for GW" + planWc.gw : "") + ". The solver's own best, wildcard GW" + (solverWc || "—") + ", is " + f0(choice.total) + " (" + sgn(pl.total - choice.total) + (fin(pl.freeHitGw) ? "; it holds the free hit, yours plays it in GW" + pl.freeHitGw : "") + ")"
         : nw ? ", " + sgn(pl.total - nw.total) + " on the best plan that keeps the wildcard unplayed" : "") + ". " +
       (later.length ? "Then " + later.join(", ") + ". " : "") +
       "It is solved week by week with every transfer, hit and chip, and the Plan tab has the eleven, the timing verdict and every week.";
@@ -3010,8 +3026,9 @@ function MatchStatus(props) {
   const [sample, setSample] = React.useState(null);
   const [busy, setBusy] = React.useState(true);
   const check = React.useRef(null);
-  const gw = props.gw;
+  const gw = props && Number.isInteger(props.gw) && props.gw > 0 && props.gw <= 38 ? props.gw : null;
   React.useEffect(function () {
+    if (gw === null) return undefined;
     let active = true, controller = null, last = 0;
     async function read() {
       if (controller || document.hidden) return;
@@ -3045,7 +3062,8 @@ function MatchStatus(props) {
       window.removeEventListener("focus", resume);
     };
   }, [gw]);
-  const t = Math.max(props.now, Date.now());
+  if (gw === null) return null;
+  const t = Number.isFinite(props.now) ? Math.max(props.now, Date.now()) : Date.now();
   const s = matchStatusValid(sample, gw, t) ? sample : null;
   const complete = s && s.finished === s.total;
   const same = s && s.classicDeadline === s.draftDeadline;
@@ -3069,7 +3087,7 @@ function MatchStatus(props) {
       {s ? (
         <div>
           <div className="match-track" aria-hidden="true">{Array.from({ length: s.total }, function (_, i) {
-            return <i key={i} className={i < s.finished ? "done" : i < s.started ? "playing" : ""} />;
+            return <i key={i} className={i < s.finished ? "done" : i < s.started ? "playing" : undefined} />;
           })}</div>
           {complete ? <div className="match-result">{s.settled
             ? "Results confirmed. Check for a new plan before making changes."
@@ -3115,12 +3133,13 @@ function GwActionCard(props) {
       .sort(function (a, b) { return msOf(a) - msOf(b); })[0];
     const soon = live && first && msOf(first) > ctx.now;
     const links = typeof props.onJump === "function" ? nextPlanMenu(props.mc, Number(ctx.now)) : [];
-    const preview = matchPreview();
+    const preview = matchPreview(), cup = preview ? cupNote(props.mc) : "";
     const expired = live ? null : landingPlanView(props.mc, ctx, { locked: !!rev["wc-lock"], overrides: overrideCount(ctx) });
     return (
       <div className="landing card" data-plan={live ? "live" : "app"} data-window={plan.kind}>
         <div className="lead">{live && !soon && !preview ? "Matches are running." : "GW" + ev + " is locked."}</div>
         {preview ? <MatchStatus key={ev} gw={ev} now={ctx.now} /> : null}
+        {cup ? <div className="note" data-testid="cup-result">{cup}</div> : null}
         <div className="panel">
           <div className="panel-k">{"GW" + ev + (preview ? " · Saved Classic plan" : " · Classic")}</div>
           <div className="panel-v">
@@ -4005,7 +4024,7 @@ function solvedPlanView(mc, now, setting) {
       const short = function (c, what, mine, best, hk) {
         if (!c) return;
         const top = c.key === "plan" || best - mine <= 0.05, d = NFv && fin(NFv[hk]) ? NFv[hk] - (hk === "month" ? pM - banked : mine) : null;
-        if (top && d !== null && d > tol) bits.push("the best found for " + what + " with Wildcard 1 in GW" + NFv.planWc + " (your rule); Wildcard 1 now is " + f1(d) + " ahead there");
+        if (top && d !== null && d > tol) bits.push("the best found for " + what + " with Wildcard 1 in GW" + NFv.planWc + " (selected plan). Wildcard 1 now is " + f1(d) + " ahead there");
         else if (top && d !== null && Math.abs(d) <= tol) bits.push("level with Wildcard 1 now for " + what + " (" + (d >= 0 ? "+" : "−") + f1(Math.abs(d)) + ")");
         else bits.push(top ? "the best found for " + what : f1(best - mine) + " short of the best " + what);
       };
@@ -4021,7 +4040,7 @@ function solvedPlanView(mc, now, setting) {
         const myWc = pl.weeks.filter(function (x) { return isO(x) && x.chip === "wildcard"; })[0];
         // 4 Dec 2026: the Bench Boost now candidate (timing.bbNow) is named by its chip, not as "chasing" a horizon
         const bb = l.key === "bbnow", costTxt = c2 > 0.05 ? f1(c2) : "nothing";
-        if (pl.managerChoice && lwc && myWc && lwc.gw !== myWc.gw) dear.push((bb ? "Bench Boost now" : "chasing " + what) + " would add " + f1(gain) + (bb ? " in " + what : " there") + ", but it plays the wildcard in GW" + lwc.gw + ", against your GW" + myWc.gw + " choice");
+        if (pl.managerChoice && lwc && myWc && lwc.gw !== myWc.gw) dear.push((bb ? "Bench Boost now" : "chasing " + what) + " would add " + f1(gain) + (bb ? " in " + what : " there") + ", but it plays the wildcard in GW" + lwc.gw + ", compared with GW" + myWc.gw + " in the plan");
         else if (bb && c2 <= tol && what === "GW" + gw && bbSubsFig(mc, "bbNow", gw, gain)) acts.push("Bench Boost now adds about " + bbSubsFig(mc, "bbNow", gw, gain).sim + " in " + what + " with substitutions counted (" + bbSubsFig(mc, "bbNow", gw, gain).ep + " on expected points) and costs " + costTxt + " to GW" + lastGw + ", inside the solver's tolerance of about " + f1(tol) + ": your call")
         else if (bb && c2 <= tol) acts.push("Bench Boost now adds " + f1(gain) + " in " + what + " and costs " + costTxt + " to GW" + lastGw + ", inside the solver's tolerance of about " + f1(tol) + " points: your call, with the moves below");
         else if (bb && what === "GW" + gw && bbSubsFig(mc, "bbNow", gw, gain)) dear.push("Bench Boost now would add about " + bbSubsFig(mc, "bbNow", gw, gain).sim + " in " + what + " with substitutions counted (" + bbSubsFig(mc, "bbNow", gw, gain).ep + " on expected points) and take " + f1(c2) + " off the total to GW" + lastGw)
@@ -4132,7 +4151,7 @@ function solvedPlanView(mc, now, setting) {
       const cost = choice.total - (FHT ? FHT.base.total : pl.total);   // E-209: like for like, both plans holding the free hit
       const lwk = wcOf(pl);
       view.choice = {
-        head: "Your chip rules: no chip before GW13, Wildcard 1 in GW" + (lwk || cEnd) + "." + (isO(pl.fixedWeek) ? (pl.fixedWeek.weeks > 1 ? " GW" + pl.fixedWeek.gw + "–GW" + pl.fixedWeek.lastGw + " are your own weeks (" + (pl.fixedWeek.in && pl.fixedWeek.in.length ? "your moves, then " : "") + "no transfer); GW" + (pl.fixedWeek.lastGw + 1) + " onward is solved from the squad they leave." : " GW" + pl.fixedWeek.gw + " is your own survival-first week; the weeks after it are solved from the squad it leaves.") : ""),
+        head: "The plan considers chips from GW" + MANAGER_CHIPS.chipsFrom + " and schedules Wildcard 1 for GW" + (lwk || cEnd) + "." + (isO(pl.fixedWeek) ? (pl.fixedWeek.weeks > 1 ? " GW" + pl.fixedWeek.gw + "–GW" + pl.fixedWeek.lastGw + " are your own weeks (" + (pl.fixedWeek.in && pl.fixedWeek.in.length ? "your moves, then " : "") + "no transfer); GW" + (pl.fixedWeek.lastGw + 1) + " onward is solved from the squad they leave." : " GW" + pl.fixedWeek.gw + " is your own survival-first week; the weeks after it are solved from the squad it leaves.") : ""),
         /* Part G (4 Dec 2026): first paint carries the head and the verdict alone; the totals, the caveat and the chip
            sentences sit behind the closed pl-choice reveal (more), every one of them still printed there. */
         verdict: cost > tol ? "Waiting for GW" + (lwk || cEnd) + " costs about " + f1(cost) + " points to GW" + cEnd + (FHT ? " (both plans holding the free hit)" : "") + ", more than the tolerance of about " + tol + "."
@@ -4372,7 +4391,7 @@ function TabPlan(props) {
                 <div className="panel-k">Wildcard 1 now or in GW19, to GW38</div>
                 <div className="tbl" data-testid="plan-wcnow-table">
                   <Row head cols="minmax(0,1fr) 64px 64px">
-                    <span>Expected points</span><span className="rt">{"WC GW" + wcNowV.wcGw + " (now)"}</span><span className="rt">WC GW19 (yours)</span>
+                    <span>Expected points</span><span className="rt">{"WC GW" + wcNowV.wcGw + " (now)"}</span><span className="rt">WC GW19 (plan)</span>
                   </Row>
                   {wcNowV.month ? <Row cols="minmax(0,1fr) 64px 64px"><span>{wcNowV.month.name + ", GW" + wcNowV.month.from + "–" + wcNowV.month.to}</span><span className="rt">{wcNowV.month.b.toFixed(1)}</span><span className="rt">{wcNowV.month.a.toFixed(1)}</span></Row> : null}
                   <Row cols="minmax(0,1fr) 64px 64px"><span>{"To GW" + wcNowV.toGw}</span><span className="rt">{wcNowV.cols[0].window.toFixed(1)}</span><span className="rt">{wcNowV.cols[1].window.toFixed(1)}</span></Row>
@@ -4395,7 +4414,7 @@ function TabPlan(props) {
                     })}
                   </div>
                   <div className="dim" data-testid="plan-wcnow-bench">{(wcNowV.xiWeeks || []).map(function (r) { return "GW" + r.gw + ": now " + r.b + " · yours " + r.a; }).join(" | ")}</div>
-                  <div data-testid="plan-wcnow-action"><div><b>{"Now (WC GW" + wcNowV.wcGw + "): "}</b>{wcNowV.actions[0]}</div><div><b>{"Yours (WC GW19): "}</b>{wcNowV.actions[1]}</div></div>
+                  <div data-testid="plan-wcnow-action"><div><b>{"Now (WC GW" + wcNowV.wcGw + "): "}</b>{wcNowV.actions[0]}</div><div><b>{"Plan (WC GW19) · "}</b>{wcNowV.actions[1]}</div></div>
                   <div className="dim" data-testid="plan-wcnow-pair">{"Expected points from the model, each week's best eleven with its captain, hits taken off. " + wcNowV.pairNote + "GW20 to GW38 is solved from where each leaves the squad after GW19, with the second set of chips and prices held at today's."}</div>
                 </Reveal>
               </div>
@@ -6750,6 +6769,13 @@ function TabChips(props) {
   const w = chipWindows(ctx.live);
   const used = (ctx.live.history && ctx.live.history.chips) || [];
   const expiry = WEEKLY.chips ? WEEKLY.chips.set1_expires_gw : 19;
+  // E-291. The wildcard week is a planning decision. An expired or used
+  // wildcard must not look like a new instruction, even on an older snapshot.
+  const usedWc = used.find(function (x) { return x && /^(wildcard|wc)$/i.test(x.name) && Number(x.event) > 0 && Number(x.event) <= expiry; });
+  const setEnd = (ctx.live.events || []).find(function (e) { return e && Number(e.id) === expiry; });
+  const closeAt = setEnd && msOf(setEnd.deadline_time);
+  const setClosed = ctx.nextEvent > expiry || !!(closeAt && ctx.now >= closeAt);
+  const wcText = usedWc ? "played in GW" + usedWc.event : setClosed ? "window closed" : "planned for GW" + MANAGER_CHIPS.wc1Gw;
   const regrets = sec("ch-regret") ? ["TC", "BB", "FH", "WC"].map(function (c) { return chipRegret(c, ctx, {}); }) : [];
   const solve = sec("ch-solver") ? chipSolver(ctx, {}) : null;
   const cv = chipsTabView(ctx.live, ctx.nextEvent, props.mc);   // page review finding 4
@@ -6765,8 +6791,8 @@ function TabChips(props) {
           </div>
         ) : null}
         <SolvedNote mc={props.mc} ctx={ctx} reveals={ui.reveals} where="chips" text="The windows, the table and the regret figures below are the app's own quick model, which does not know the solver's weeks; where they disagree, the solved plan stands." />
-        <KV k="Set one expires" v={"GW" + expiry + " deadline"} />
-        <div data-testid="ch-rule"><KV k="Your rule" v={"No chip before GW" + MANAGER_CHIPS.chipsFrom + "; Wildcard 1 in GW" + MANAGER_CHIPS.wc1Gw} tone="go" /></div>
+        <KV k={setClosed ? "Set one expired" : "Set one expires"} v={"GW" + expiry + " deadline"} />
+        <div data-testid="ch-rule"><KV k="Chip plan" v={"Search from GW" + MANAGER_CHIPS.chipsFrom + " · Wildcard 1 " + wcText} tone={usedWc || setClosed ? "" : "go"} /></div>
         <div data-testid="ch-used"><KV k="Used so far" v={used.length ? cv.usedText : "none"} /></div>
         {(function () {
           const quick = [
