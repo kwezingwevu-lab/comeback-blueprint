@@ -4019,7 +4019,7 @@ function solvedPlanView(mc, now, setting) {
       const bits = [], acts = [], dear = [];
       /* E-239 (C, findings 11 and 27): the candidates leave out Wildcard 1 now with the Free Hit (PLAN.timing.nowFh), the path the
          Wildcard-now table prints on this same tab. Where it beats the plan on a horizon by more than the tolerance, the plan is
-         the best found only under his rule, and the sentence says so with the margin; within the tolerance it says level. */
+         the best found only as the selected plan, and the sentence says so with the margin; within the tolerance it says level. */
       const NFv = nowFhHorizons(PLAN);
       const short = function (c, what, mine, best, hk) {
         if (!c) return;
