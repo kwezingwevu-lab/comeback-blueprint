@@ -19,7 +19,7 @@ export PYTHONHASHSEED=0
 st() { echo "$1 $2 $(date -u +%T)"; [ -n "$3" ] && [ "$2" != "0" ] && tail -2 "$3" | sed "s/^/  $1: /"; return 0; }   # E-234: a stage given its log says why it failed
 node pipeline/intel_limits.cjs . > pipeline/logs/limits.log 2>&1; rc=$?; st LIMITS $rc; [ $rc -ne 0 ] && { cat pipeline/logs/limits.log; exit $rc; }
 bash pipeline/pull.sh > pipeline/logs/pull.log 2>&1; rc=$?; st PULL $rc; [ $rc -ne 0 ] && { tail -3 pipeline/logs/pull.log; exit $rc; }
-node data/fetch_live.cjs --draft-league 46148 > pipeline/logs/fetch.log 2>&1; st FETCH $?
+node data/fetch_live.cjs --draft-league 46148 > pipeline/logs/fetch.log 2>&1; rc=$?; st FETCH $rc; [ $rc -ne 0 ] && { tail -3 pipeline/logs/fetch.log; exit $rc; }
 node pipeline/bake.js --prev "$PREV" > pipeline/logs/bake.log 2>&1; rc=$?; st BAKE $rc; [ $rc -ne 0 ] && { tail -5 pipeline/logs/bake.log; exit $rc; }
 node pipeline/calibrate.js > pipeline/logs/calibrate.log 2>&1; st CALIBRATE $?
 node pipeline/export.js > pipeline/logs/export.log 2>&1; st EXPORT $?
