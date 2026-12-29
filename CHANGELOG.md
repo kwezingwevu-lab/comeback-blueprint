@@ -1,5 +1,15 @@
 # CHANGELOG.md — what has shipped (newest first)
 
+## 29 Dec 2026 - the 3D figure shows the load through the rep (K109; in the open pull request; not on the app's page)
+
+Kwezi's words are LEDGER 77.
+- The working muscle changes colour with the load on it: yellow, orange, red while it lifts or holds; cyan, blue, violet while it lowers. Two live meters, Load and Effort, stand under the figure, and a strip over the slider shows the whole rep, so the hardest part can be seen and dragged to. A key and one plain paragraph stand below the mistake buttons.
+- Effort is lower on the way down: the same weight needs less drive to lower than to lift (Duchateau and Baudry, Journal of Applied Physiology, 2014). The share used (70%) is the app's own round figure, and the card says both are estimates from leverage.
+- A mistake on show keeps its red and puts the meters, strip and key away. The slider says the load in words. With motion reduced, Step stops at the start of each direction, so both colours are seen.
+- Two independent reviews before the push: twelve leverage readings were wrong against the clips and were corrected; the strip came back beside a mistake after Add set; the card was too tall for the figure and the mistake buttons to be seen together. All fixed and checked.
+- Only the 3D figures have it. The drawn figures keep their gold.
+- Checks V20i and "webkit v20".
+
 ## 29 Dec 2026 - an exercise finder on the body map, and meals from food he likes (K108; in the open pull request; not on the app's page)
 
 Kwezi, 29 Dec 2026: "https://thegymguide.github.io/ Incorporate" (LEDGER 76).

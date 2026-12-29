@@ -197,6 +197,25 @@ var MUS={"Chest":["chest","upper chest"],"Upper Back":["mid back","upper back"],
 function levels(namesOf,m,m2){return namesOf.map(function(n){var a=MUS[n]||[n.toLowerCase()],has=function(l){return (l||[]).some(function(x){return a.indexOf(x)>=0;});};return has(m)?1:has(m2)?.5:0;});}
 /* mount(el, set, opts): set from load(); opts: {tl (ExDemo.timeline), m, m2, height, reduced, speed, label, onPhase(cue, s), onLost, colors}.
    The same handle as ExDemo.mount, plus form(id): null for the correct form, else a mistake's id. */
+/* the load on the working muscle through a rep (29 Dec 2026, K109). k is 0 where the muscle is short (the lifted end) and 1 where it is long. Each clip has the place where the
+   leverage against the muscle is longest and the share of that load left at the far end: [place, share]. The readings marked in LEARNINGS (29 Dec 2026) were measured on the clips. A model read from the joint angles and the line of pull, not a measurement.
+   The colour moves with the load, on one scale for each direction: yellow, orange, red while the muscle lifts or holds; cyan, blue, violet while it lowers (LEDGER 77) */
+var HEAT={"barbell-bench-press":[1,.6],"barbell-bent-over-row":[.1,.5],"barbell-deadlift":[1,.15],"barbell-hip-thrust":[0,.75],"barbell-incline-bench-press":[1,.6],"barbell-overhead-press":[.5,.55],"barbell-romanian-deadlift":[1,.12],"barbell-shrug":[.3,.75],"barbell-squat":[1,.15],
+"cable-low-single-arm-lateral-raise":[.7,.6],"cable-pec-fly":[.6,.5],"cable-rope-face-pulls":[.2,.5],"cable-rope-overhead-tricep-extension":[.25,.05],"cable-rope-pullover":[.4,.35],"cable-rope-pushdown":[.7,.3],"chest-supported-dumbbell-row":[.1,.4],"dumbbell-bulgarian-split-squat":[1,.2],
+"dumbbell-curl":[.45,.2],"dumbbell-deadlift":[1,.15],"dumbbell-goblet-squat":[1,.15],"dumbbell-hammer-curl":[.45,.2],"dumbbell-incline-bench-press":[1,.25],"dumbbell-incline-curl":[.4,.25],"dumbbell-lateral-raise":[0,.1],"dumbbell-rear-delt-fly":[0,.1],"dumbbell-reverse-lunge":[1,.15],
+"dumbbell-row-bilateral":[.1,.4],"dumbbell-row-unilateral":[.1,.4],"dumbbell-seated-overhead-press":[.65,.25],"dumbbell-shrug":[.3,.75],"dumbbell-single-arm-row":[.1,.4],"dumbbell-stiff-leg-deadlift":[1,.12],"dumbbell-tricep-kickback":[0,.1],"dumbbell-walking-lunges":[1,.15],"ez-bar-curl":[.45,.2],
+"ez-bar-preacher-curl":[.8,.15],"floor-press":[1,.3],"hanging-knee-raises":[.1,.1],"kneeling-cable-crunch":[.2,.1],"lying-leg-curl":[.5,.55],"machine-45-degree-back-extension":[.65,.6],"machine-chest-press":[.8,.55],"machine-hack-squat":[1,.2],"machine-leg-extension":[.2,.55],"machine-leg-press":[1,.25],
+"machine-seated-cable-row":[.3,.55],"machine-seated-calf-raise":[.6,.65],"nordic-hamstring-curl":[1,.1],"parallel-bar-dips":[1,.25],"prone-y-t-raises":[.45,.65],"push-up":[1,.35],"reverse-grip-barbell-curl":[.45,.2],"seated-leg-curl":[.5,.55],"single-leg-glute-bridge":[0,.85],"standing-calf-raise-machine":[.6,.65],
+"straight-arm-lat-pulldown":[.4,.35],"tibialis-raise":[.2,.5],"weighted-pull-ups":[.5,.5]};
+var WARM=[[1,.88,.3],[1,.5,.06],[1,.13,.03]],COOL=[[.3,.95,1],[.12,.48,1],[.66,.34,1]],HUE={lift:WARM,hold:WARM,lower:COOL};
+/* a colour on a scale of three: x from 0 (light) to 1 (heavy) */
+function ramp(s,x){var v=Math.max(0,Math.min(1,x))*2,i=v<1?0:1;return [0,1,2].map(function(q){return lerp(s[i][q],s[i+1][q],v-i);});}
+/* effort = how hard the muscle has to be driven for that load. Lowering the same weight takes less drive than lifting it (Duchateau and Baudry, J Appl Physiol 2014); the shares are the app's own round figures */
+var DRIVE={lift:1,hold:.9,lower:.7};
+/* {kind, load and effort (0 to 1), rgb} at a moment of the timeline; null when the clip has no reading. The colour of a new phase comes in over its first fifth of a second, or at once for a figure that stands still */
+function heat(clip,tl,time,still){var h=Object.prototype.hasOwnProperty.call(HEAT,clip)?HEAT[clip]:null;if(!h||!tl||!tl.ph.length)return null;var P=tl.ph,x=((time%tl.total)+tl.total)%tl.total,i,n=P.length,j=n-1;for(i=0;i<n;i++)if(x<P[i].t0+P[i].d){j=i;break;}
+  var of=function(p){return p.k0===p.k1?"hold":p.k1<p.k0?"lift":"lower";},p=P[j],at=Math.min(1,(x-p.t0)/p.d),k=lerp(p.k0,p.k1,ease(at)),far=(k-h[0])/Math.max(h[0],1-h[0]),m=still?1:Math.min(1,(x-p.t0)/Math.min(.2,p.d));
+  var ld=h[1]+(1-h[1])*(1-far*far),c=ramp(HUE[of(p)],ld),b=ramp(HUE[of(P[(j+n-1)%n])],ld);return {kind:of(p),load:ld,effort:ld*DRIVE[of(p)],rgb:[0,1,2].map(function(q){return lerp(b[q],c[q],m);})};}
 /* a mount that fails gives its WebGL context back at once: a phone allows about sixteen */
 function mount(el,set,opts){var made=[];try{return mount0(el,set,opts||{},made);}catch(e){made.forEach(function(cv){var g=cv.getContext("webgl"),x=g&&g.getExtension("WEBGL_lose_context");if(x)x.loseContext();if(cv.parentNode)cv.parentNode.removeChild(cv);});throw e;}}
 function mount0(el,set,opts,made){var tl=opts.tl,M=set.map,K=set.clip.h,cv=document.createElement("canvas"),dead=false,on=false,raf=0,t=0,last=0,frames=0,lastCue=null,drag=null,yaw=(M.y||0)*Math.PI/180,w=0,h=0,shown=null,zoom=1,aim=null,pts={},pinch=null,tap={t:0,x:0,y:0};
@@ -272,7 +291,7 @@ function mount0(el,set,opts,made){var tl=opts.tl,M=set.map,K=set.clip.h,cv=docum
     gl.useProgram((fx?fx.main:plain).p);U=(fx?fx.main:plain).u;gl.uniformMatrix4fv(U.vp,false,c.vp);gl.uniform3fv(U.eye,c.eye);gl.uniform1i(U.tex,0);
     if(fx){gl.uniformMatrix4fv(U.sm,false,fx.sm);gl.uniform3fv(U.ka,fx.ka);gl.uniform3fv(U.kb,fx.kb);gl.uniform3fv(U.kd,fx.kd);gl.uniform1f(U.sz,gov.lean?0:fx.map.s);gl.uniform1i(U.dep,1);gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,fx.map.t);gl.activeTexture(gl.TEXTURE0);}
     else if(shB){gl.depthMask(false);gl.uniform1f(U.flat_,1);gl.uniform1f(U.alpha,1);gl.bindTexture(gl.TEXTURE_2D,shB.t);gl.uniformMatrix4fv(U.mo,false,ONE);attr(0,shB.p,3);attr(2,shB.u,2);gl.disableVertexAttribArray(1);gl.disableVertexAttribArray(3);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,shB.i);gl.drawElements(gl.TRIANGLES,6,gl.UNSIGNED_SHORT,0);gl.depthMask(true);gl.uniform1f(U.flat_,0);}
-    gl.uniform1f(U.pic,1);gl.bindTexture(gl.TEXTURE_2D,skinT);gl.uniform3fv(U.tint,shown.tint);gl.uniform1f(U.most,shown.most);gl.uniform1f(U.gain,shown.gain);attr(2,uvB,2,gl.UNSIGNED_SHORT,true);attr(3,markB,1);
+    gl.uniform1f(U.pic,1);gl.bindTexture(gl.TEXTURE_2D,skinT);var ht=formId?null:heat(M.c,tl,t,opts.reduced);gl.uniform3fv(U.tint,ht?ht.rgb:shown.tint);gl.uniform1f(U.most,ht?.5+.42*ht.load:shown.most);gl.uniform1f(U.gain,shown.gain);attr(2,uvB,2,gl.UNSIGNED_SHORT,true);attr(3,markB,1);
     put(L[0][0],L[0][1]);gl.uniform1f(U.pic,0);gl.disableVertexAttribArray(2);gl.disableVertexAttribArray(3);for(i=1;i<L.length;i++)put(L[i][0],L[i][1]);
     /* asked once: a phone whose driver refuses a step of the studio gets the plain picture */
     if(fx&&!fx.ok){fx.ok=true;if(gl.getError()&&!gl.isContextLost()){quit();frames--;return paint();}}
@@ -284,7 +303,7 @@ function mount0(el,set,opts,made){var tl=opts.tl,M=set.map,K=set.clip.h,cv=docum
   function wake(){if(!raf&&!dead){last=beat=0;raf=requestAnimationFrame(tick);}}
   function play(){if(on||dead)return;on=true;wake();}
   function pause(){on=false;if(!change&&raf){cancelAnimationFrame(raf);raf=0;}}
-  function step(){pause();var cur=at(t).k,i,far=0;t=t-t%tl.total;for(i=0;i<tl.ph.length;i++)if(tl.ph[i].k1!==tl.ph[0].k0){far=tl.ph[i].t0+tl.ph[i].d-1e-4;break;}if(Math.abs(cur-tl.ph[0].k0)<.01)t+=far;else if(reps>1)t=(t+tl.total)%(tl.total*reps);lastCue=null;paint();}
+  function step(){pause();var cur=at(t).k,i,far=0;t=t-t%tl.total;for(i=0;i<tl.ph.length;i++)if(tl.ph[i].k0!==tl.ph[0].k0&&tl.ph[i].k1===tl.ph[0].k0){far=tl.ph[i].t0+1e-4;break;}/* the far end as the way back begins: the two stops are the start of each direction, so both colours are seen */if(Math.abs(cur-tl.ph[0].k0)<.01)t+=far;else if(reps>1)t=(t+tl.total)%(tl.total*reps);lastCue=null;paint();}
   function form(id){if(id&&!(K.paths[id]&&K.guides[id]))return;id=id||null;if(id===formId)return;formId=id;var to=id||"good";if(opts.reduced){forms={};forms[to]=1;change=null;}else change={from:forms,to:to,t:0};shown=null;if(opts.reduced)paint();else wake();}
   /* zoom: a double tap on a spot brings it close and a second one goes back out; two fingers, or the wheel with Ctrl held, scale it. The spot stays in the middle through a turn */
   function show(){if(!on&&!change)paint();}
@@ -307,7 +326,7 @@ function mount0(el,set,opts,made){var tl=opts.tl,M=set.map,K=set.clip.h,cv=docum
   el.appendChild(cv);var ro=null;if(window.ResizeObserver){ro=new ResizeObserver(function(){requestAnimationFrame(function(){if(dead)return;size();paint();});});ro.observe(cv);}
   fx=studio();if(opts.time)t=opts.time;size();paint();if(fx&&!opts.reduced&&!window.__CB_3D_FULL)weigh();/* the flag keeps the studio on a slow test machine */
   return {play:play,pause:pause,step:step,playing:function(){return on;},canvas:cv,form:form,seek:function(x){t=x;lastCue=null;paint();},setSpeed:function(x){opts.speed=x;},time:function(){return t;},frames:function(){return frames;},setView:function(v){yaw=v*Math.PI/180;if(!on)paint();},zoom:function(z){setZoom(z);},turned:turned,reset:reset,
-    state:function(x){var a=at(x==null?t:x);return {k:a.k,rep:a.rep,half:a.half,f:a.f,forms:Object.assign({},forms),form:formId,lev:lev.slice(),yaw:yaw,zoom:zoom,aim:aim?aim.slice():null,studio:!!fx,fast:gov.fast,lean:gov.lean};},skin:skin,
+    state:function(x){var a=at(x==null?t:x);return {heat:formId?null:heat(M.c,tl,x==null?t:x,opts.reduced),k:a.k,rep:a.rep,half:a.half,f:a.f,forms:Object.assign({},forms),form:formId,lev:lev.slice(),yaw:yaw,zoom:zoom,aim:aim?aim.slice():null,studio:!!fx,fast:gov.fast,lean:gov.lean};},skin:skin,
     destroy:function(){if(dead)return;dead=true;on=false;if(raf)cancelAnimationFrame(raf);if(ro)ro.disconnect();EV.forEach(function(x){cv.removeEventListener(x[0],x[1]);});if(cv.parentNode)cv.parentNode.removeChild(cv);var x=gl.getExtension("WEBGL_lose_context");if(x)x.loseContext();}};}
-window.EX3D={can:can,load:load,mount:mount,pack:pack,_:{packs:packs,Skin:Skin,governor:governor,levels:levels,names:names,base:function(b){if(b!=null)BASE=b;return BASE;}}};
+window.EX3D={heat:heat,ramp:function(k,x){return ramp(HUE[k],x);},can:can,load:load,mount:mount,pack:pack,_:{HEAT:HEAT,packs:packs,Skin:Skin,governor:governor,levels:levels,names:names,base:function(b){if(b!=null)BASE=b;return BASE;}}};
 })();
