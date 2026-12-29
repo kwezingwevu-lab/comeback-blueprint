@@ -4920,13 +4920,29 @@ const FXRO="window.addEventListener('error',function(e){if(/ResizeObserver loop/
   T('V183-11 the Home week strip reads Sun 7 Feb 2027 (race week, an easy 6 km) "Easy", Sun 6 Dec 2026 "Long" and Sun 10 Jan 2027 (the deload long easy run) "Long"',a==='Easy'&&b2==='Long'&&c==='Long',J3({a,b2,c}));}
  // V183-12: Guide, Events and Lift copy (F22, F24, F25, F28, F29, F31)
  {const g=await fz('2026-12-05',async()=>{const W=ms=>new Promise(r=>setTimeout(r,ms));switchView('guide');await W(350);OPENALL('guide');return document.getElementById('view-guide').textContent.replace(/\s+/g,' ');});
-  const ev=await fz('2026-12-05',async()=>{const W=ms=>new Promise(r=>setTimeout(r,ms));switchView('run');await W(350);OPENALL('run');return document.getElementById('view-run').textContent.replace(/\s+/g,' ');});
+  // Read the actual Events fold. Wait for its controls, never for the expected wording.
+  const events=await ctxPage('2026-12-05');
+  let ev,evError='';
+  try{
+    await events.evaluate(()=>switchView('run'));
+    const header=await events.waitForSelector('#view-run.active #about-run .tool-h',{visible:true,timeout:5000});
+    await header.evaluate(h=>{if(!h.parentElement.classList.contains('open'))h.click();});
+    await events.waitForSelector('#view-run.active #about-run.open .calc-note',{visible:true,timeout:5000});
+  }catch(e){evError=String(e.message||e).slice(0,300);}
+  try{
+    ev=await E183(events,()=>{
+      const text=selector=>(document.querySelector(selector)?.textContent||'').replace(/\s+/g,' ').trim();
+      return {about:text('#view-run #about-run .calc-note'),obsolete:/one of them hard/.test(text('#view-run'))};
+    });
+    ev={...ev,err:evError||ev?.err,errors:events.__errs.slice()};
+  }finally{await done(events);}
   const lf=await fz('2026-12-05',async()=>{const W=ms=>new Promise(r=>setTimeout(r,ms));goToExtras();await W(500);return document.getElementById('view-lift').innerHTML;});
   T('V183-12a Guide week line: "Tue run (by the week: the 1 km check, an easy run, a 5 km trial, or threshold or 10 km-pace work)" and "Race week drops Legs B, moves Upper B to Thursday and races on Friday."; no "Tue quality run"',
    /Tue run \(by the week: the 1 km check, an easy run, a 5 km trial, or threshold or 10 km-pace work\)/.test(g)&&/Race week drops Legs B, moves Upper B to Thursday and races on Friday\./.test(g)&&!/Tue quality run/.test(g),'');
   T('V183-12b Guide words: the "quality run" entry starts "A hard Tuesday run, in the weeks the plan has one" and holds "Other Tuesdays hold the 1 km check"; the deload paragraph says "the same movements at about 65% of your last full-week loads, 3+ reps in reserve" (no "half the sets"); the recovery paragraph says "walk and move every day (your daily step target)" (no "on rest days")',
    /A hard Tuesday run, in the weeks the plan has one: threshold or 10 km-pace work\. Other Tuesdays hold the 1 km check/.test(g)&&/every 6th week is a deload — the same movements at about 65% of your last full-week loads, 3\+ reps in reserve/.test(g)&&!/half the sets, lighter loads/.test(g)&&/walk and move every day \(your daily step target\) to pump blood/.test(g)&&!/walk and move on rest days/.test(g),'');
-  /* 11 Dec 2026, v18.5 (premise change, LEDGER 43) */T('V183-12c Events "About this tab": "two runs a week, plus an easy Wednesday walk, and the Tuesday run changes by the week"; no "one of them hard"',/two runs a week, plus an easy Wednesday walk, and the Tuesday run changes by the week/.test(ev)&&!/one of them hard/.test(ev),'');
+  /* 11 Dec 2026, v18.5 (premise change, LEDGER 43) */T('V183-12c Events "About this tab": "two runs a week, plus an easy Wednesday walk, and the Tuesday run changes by the week"; no "one of them hard"',
+   !ev.err&&!ev.errors.length&&/two runs a week, plus an easy Wednesday walk, and the Tuesday run changes by the week/.test(ev.about)&&ev.obsolete===false,J3(ev));
   T('V183-12d Lift > Extras > Face Pull: "fits the optional Extras pump on any day", no "perfect for a rest day"',/fits the optional Extras pump on any day/.test(lf)&&!/perfect for a rest day/.test(lf),'');}
  // V183-13: coachText, the AI context and the day-plan tool follow the plan (F23, F26, F27)
  {const ct=async iso=>fz(iso,()=>({t:coachText().replace(/\s+/g,' '),w:JSON.stringify(aiContext('home')),d:(()=>{const o=window.aiCan;window.aiCan=()=>true;try{const t=aiTools().find(x=>x.name==='get_day_plan');return t?t.description:null;}finally{window.aiCan=o;}})()}));
