@@ -246,6 +246,21 @@ T('webkit tech: no manifest or service worker on file:// (install layer is http-
  const ring=await safe(pg,async()=>{const out=[],W=ms=>new Promise(r=>setTimeout(r,ms));const chk=async(v,sel)=>{switchView(v);await W(250);if(v==='lift'){const t=document.getElementById('liftSet'),h=document.getElementById('liftSetH');if(t&&h&&!t.classList.contains('open'))h.click();await W(60);}const e=[...document.querySelectorAll(sel)].find(x=>x.getClientRects().length);if(!e){out.push('missing '+sel);return;}e.focus();await W(320);const cs=getComputedStyle(e);if(cs.outlineStyle!=='solid'||parseFloat(cs.outlineWidth)<2||cs.outlineColor!=='rgb(255, 197, 61)')out.push(sel+' '+cs.outlineStyle+' '+cs.outlineWidth+' '+cs.outlineColor);};
    await chk('lift','#locSeg button');await chk('lift','#liftBody .chk');await chk('lift','#dayPills .pill');await chk('fuel','.supp-h');await chk('track','#tp-weight .del');await chk('track','.track-tabs button');await chk('home','#milestoneCard .btn-text');return out;});
  T('webkit a11y: segment buttons, ticks, pills, accordions, deletes and links show a 2 px gold focus ring in Safari (not the default 2.94:1 one)',Array.isArray(ring)&&ring.length===0,JSON.stringify(ring));
+ // Keyboard activation must keep focus on the selected day and expose its state.
+ await safe(pg,()=>switchView('lift'));await wait(400);
+ await pg.keyboard.press('Tab');
+ const day=await safe(pg,()=>{
+   const button=document.querySelector('#dayPills .pill:not(.on)');
+   button.focus();
+   const cs=getComputedStyle(button);
+   return {id:button.dataset.d,ring:cs.outlineStyle==='solid'&&parseFloat(cs.outlineWidth)>=2&&cs.outlineColor==='rgb(255, 197, 61)'};
+ });
+ await pg.keyboard.press('Enter');await wait(250);
+ const selected=await safe(pg,()=>{
+   const buttons=[...document.querySelectorAll('#dayPills .pill')],on=buttons.find(b=>b.classList.contains('on'));
+   return {id:curDay,focus:on===document.activeElement,pressed:!!on&&on.dataset.d===curDay&&buttons.every(b=>b.getAttribute('aria-pressed')===String(b===on))};
+ });
+ T('webkit a11y: a Lift day shows its focus ring immediately and keeps focus and pressed state on Enter',day.ring&&day.id===selected.id&&selected.focus&&selected.pressed,JSON.stringify({day,selected}));
  // the Lift toggles keep the page in place when tapped
  await safe(pg,()=>switchView('lift'));await wait(400);
  await safe(pg,()=>{const t=document.getElementById('liftSet'),h=document.getElementById('liftSetH');if(t&&h&&!t.classList.contains('open'))h.click();});await wait(150);

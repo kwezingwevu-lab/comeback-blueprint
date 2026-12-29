@@ -1,5 +1,9 @@
 # CHANGELOG.md — what has shipped (newest first)
 
+## Unreleased · Lift keyboard controls
+
+- On Lift, the day buttons now show the gold focus ring immediately when you use the keyboard.
+
 ## Unreleased · Track and Rewards (K92)
 
 - After Day 22, syncing updates all six scoreboard rows while keeping the toggle focused and the rows open or closed as you left them.

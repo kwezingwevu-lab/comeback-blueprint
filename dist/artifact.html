@@ -296,7 +296,7 @@ button.wd{font:inherit;color:inherit;cursor:pointer;display:flex;flex-direction:
 /* day pills */
 .pills{display:flex;gap:8px;overflow-x:auto;padding:4px 0 14px;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,#000 86%,transparent);mask-image:linear-gradient(90deg,#000 86%,transparent)}
 .pills::-webkit-scrollbar{display:none}
-.pill{flex:none;background:var(--panel);border:var(--hair) solid var(--line);color:var(--text-2);font-family:var(--f-display);font-size:15px;font-weight:700;letter-spacing:.3px;padding:9px 16px;border-radius:999px;cursor:pointer;transition:.15s;white-space:nowrap}
+.pill{flex:none;background:var(--panel);border:var(--hair) solid var(--line);color:var(--text-2);font-family:var(--f-display);font-size:15px;font-weight:700;letter-spacing:.3px;padding:9px 16px;border-radius:999px;cursor:pointer;transition:transform .15s,background .15s,border-color .15s,color .15s;white-space:nowrap}
 .pill.on{background:linear-gradient(145deg,var(--gold-2),var(--gold-deep));color:#1a1407;border-color:transparent}
 .pill.on.cyan{background:linear-gradient(145deg,var(--cyan),var(--cyan-deep));color:#04201d}
 .pill:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
