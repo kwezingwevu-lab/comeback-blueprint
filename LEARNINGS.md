@@ -1,5 +1,7 @@
 # LEARNINGS.md — gotchas that must never recur (add the day they happen)
 
+- 2026-12-29 — Reset the tape inputs from the same field list that validates them. A second list missed Neck. Bind each Track button to its displayed row, never just a date or array offset. Test Undo after a separate addition and while a storage event is waiting to refresh the list.
+
 See CLAUDE.md §6 for the numbered list. Additions:
 - 2026-12-29 — An exercise snapshot in Undo can silently roll back another set edited while the toast is up. Restore one row in its original session, checking for a replacement first. Use empty objects for skipped rows so JSON round trips preserve the indices. Read the number of visible rows before adding another because the counter for extra blank rows is lost on reload.
 - 2026-12-25 — WebKit can widen the Runs pane to tablet size while its charts still show the previous phone widths. Wait for each SVG to match its new drawing width before measuring the labels. A fixed 600 ms wait read 321 px instead of 560 px on a busy machine.

@@ -15,6 +15,8 @@ The format is the one Kwezi adopted on 21 Dec 2026 ("Adopt it", LEDGER 45): nine
 
 ## 2. Where the work is
 
+- 29 Dec, Codex review branch only. Track clears all five tape fields after saving and protects later entries during Delete and Undo. Both browser suites run the shared checks in `qa/track_recovery.js`.
+
 - 29 Dec, Codex review branch only. The Lift grid now identifies its removal target and protects later edits during Undo. The shared checks in `qa/lift_set_recovery.js` run in both browser suites. The exercise library, training plan and stored keys are unchanged. Full hosted QA and physical device checks are separate from these focused local checks.
 
 - Repository `kwezingwevu-lab/comeback-blueprint` (public). `main` holds v19.3 since Tue 22 Dec 2026, 11:16 (`6e3c17e`), and passed every step on GitHub there. This session's branch is `claude/ecstatic-franklin-detuxa`; since the merge it holds records only on top of `main`.
