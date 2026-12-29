@@ -57,7 +57,7 @@ v19.1, build `6b5c2bb70902` (this branch's `dist/`), on 21 and 22 Dec 2026 in th
 
 ## 4. Not proven
 
-- **The full suite on the scoreboard fold.** A browser read of the four dates in HZ3, plus Sat 23 Dec, passed here on build `0540cb36001d`. `bash qa/run.sh` has not been run on this tree. WebKit and the 390 px sweep have not either.
+- **The scoreboard and run-day folds on the page.** GitHub QA run 52531719974 passed the full suite on `grok/k57-scoreboard-fold` (1129/1129, AI 139/139, PWA 14/14, WebKit 106/106, sweep 744). They are not merged and not published.
 - **v19.3 opened on the page.** The file, declaration and privacy were checked after the update; nobody has opened it in the claude.ai viewer yet. The nearest checks are the viewer-like frame in `qa/ai.js` and `qa/ai_webkit.js`, which passed. His stored log was not read: it is his health data.
 - **GitHub's runs on the head commit** (records only; the app, test and built files are those of `358c0c7`).
 - **A real iPhone.** Playwright's WebKit is the engine, not iOS Safari.
@@ -67,7 +67,7 @@ v19.1, build `6b5c2bb70902` (this branch's `dist/`), on 21 and 22 Dec 2026 in th
 
 ## 5. In flight
 
-- The scoreboard fold (26 Dec 2026) and the run-day fold (29 Dec 2026), on `grok/k57-scoreboard-fold`, not on `main` and not on the page. GitHub's QA on the scoreboard commit passed (run 51963380806, 26 Dec). The run-day commit's run (52460153857) passed 1129/1129, 139/139 and 14/14, and failed one Safari check because the squat canvas was still blank at a fixed 700 ms; the same check now waits for the first painted frame. That commit's GitHub run is the proof.
+- The scoreboard fold (26 Dec 2026) and the run-day fold (29 Dec 2026), on `grok/k57-scoreboard-fold`, not on `main` and not on the page. GitHub QA run 52531719974 (29 Dec) passed: 1129/1129, AI 139/139, PWA 14/14, WebKit 106/106, and the 390 px sweep (744 renders). Neither fold is merged or published.
 - v19.3 is on the page. GitHub's runs on the head commit of `main` (records only): heading 4.
 
 ## 6. Waiting on the owner of the repository
