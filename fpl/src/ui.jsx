@@ -1768,40 +1768,76 @@ function SolioPanel(props) {
   );
 }
 
-/* The next gameweek's plan (PRE.nextPlan, data/next_plan.json; 29 Dec 2026): a dated first version, made outside the chain, shown
-   beside the solved plan until its own deadline. nextPlanView(mc, part, now) resolves every id against the block's players; a
-   part that has lapsed, names an unknown player or cannot be read answers ok false and nothing is drawn. Classic and Draft are
-   separate parts and never share a figure (N3). Total: junk in any slot gives ok false, never a throw. */
+/* The next gameweek's plan (PRE.nextPlan, data/next_plan.json; 29 Dec 2026). The file holds the decisions only (player ids, the
+   order of the claims, the position floors) and its words; every figure, eleven, armband, bench, warning and rank here is worked out
+   by the engine on the block in the page, so a refresh moves them with no hand edit ("Make all builds as dynamic as possible", 29 Dec).
+   nextPlanView(mc, part, now) answers ok false once a part's own deadline has passed, for an unknown player and for junk. Classic and
+   Draft are separate parts and never share a figure (N3). Total: never throws. */
 function nextPlanView(mc, part, now) {
-  const out = { ok: false, part: "", title: "", status: "", made: "", rows: [], xi: "", bench: "", lead: "", claims: [], lines: [], rounds: [], board: [], foot: "" };
+  const blank = function () { return { ok: false, part: "", gw: 0, title: "", status: "", made: "", data: "", warn: [], rows: [], xi: "", bench: "", lead: "", claims: [], lines: [], rounds: [], board: [], foot: "" }; };
+  const out = blank();
   try {
     const isO = function (v) { return !!v && typeof v === "object" && !Array.isArray(v); }, fin = function (v) { return typeof v === "number" && isFinite(v); };
     const N = isO(mc) && isO(mc.PRE) && isO(mc.PRE.nextPlan) ? mc.PRE.nextPlan : null, X = N && (part === "classic" || part === "draft" || part === "redraft") && isO(N[part]) ? N[part] : null;
-    if (!X || !isO(mc.MC) || !Array.isArray(mc.MC.players) || !fin(now) || !(Date.parse(X.until) > now)) return out;
-    const by = {}; mc.MC.players.forEach(function (p) { if (isO(p) && p.id !== undefined) by[p.id] = p; });
+    if (!X || !isO(mc.MC) || !Array.isArray(mc.MC.players) || !isO(mc.E) || !fin(now) || !(Date.parse(X.until) > now)) return out;
+    const E = mc.E, MC = mc.MC, gw = N.gw, by = {}; MC.players.forEach(function (p) { if (isO(p) && p.id !== undefined) by[p.id] = p; });
     const P = function (id) { const p = by[id]; if (!p || typeof p.n !== "string") throw new Error("unknown player " + id); return p; };
-    const nm = function (id) { return P(id).n; }, pos = function (id) { return ["", "GKP", "DEF", "MID", "FWD"][P(id).p] || ""; }, f1 = function (v) { return fin(v) ? v.toFixed(1) : ""; };
+    const sub = function (p) { return (["", "GKP", "DEF", "MID", "FWD"][p.p] || "") + " " + p.t; }, r1 = function (v) { if (!fin(v)) throw new Error("figure"); return v.toFixed(1); };
+    const sg = function (v) { const t = r1(v); return (Number(t) > 0 ? "+" : "") + (Number(t) === 0 ? "0.0" : t); };
     const strs = function (a) { return (Array.isArray(a) ? a : []).filter(function (t) { return typeof t === "string" && !!t; }); };
-    const line = function (ids) { return [1, 2, 3, 4].map(function (k) { return ids.filter(function (id) { return P(id).p === k; }).map(nm).join(", "); }).filter(Boolean).join("; "); };
-    out.part = part; out.title = String(X.title || ""); out.status = String(X.status || ""); out.made = sastDate(N.made);
+    const line = function (ps) { return [1, 2, 3, 4].map(function (k) { return ps.filter(function (p) { return p.p === k; }).map(function (p) { return p.n; }).join(", "); }).filter(Boolean).join("; "); };
+    const total = function (p, a, b) { let t = 0; for (let g = a; g <= b; g++) t += E.ep(p, g); return t; };
+    const flagged = function (ps) { const f = ps.filter(function (p) { return p.st !== "a" || (fin(p.cop) && p.cop < 100); }).map(function (p) { return p.n + (fin(p.cop) ? " (" + p.cop + "% to play)" : " (out)"); }); return f.length ? ["Flagged by the game: " + f.join(", ") + "."] : []; };
+    out.part = part; out.gw = gw; out.title = String(X.title || ""); out.status = String(X.status || ""); out.made = sastDate(N.made); out.data = sastDate(MC.asOf);
     if (part === "classic") {
-      out.rows = X.fifteen.map(function (r) { return { id: r.id, name: nm(r.id), sub: pos(r.id) + " " + P(r.id).t, a: f1(r.cost), b: f1(r.ep19), c: f1(r.jan) }; });
-      out.lead = "Cost \u00a3" + f1(X.fifteen.reduce(function (s, r) { return s + r.cost; }, 0)) + "m with \u00a3" + f1(X.bank) + "m left, players you own at their selling price. GW" + N.gw + " " + f1(X.ep) + " and January " + Math.round(X.janEp) + " expected points.";
-      out.xi = line(X.xi) + ". Captain " + nm(X.cap) + ", vice " + nm(X.vice) + ".";
-      out.bench = X.bench.map(nm).join(", ") + ".";
-      out.lines = strs(X.lines); out.foot = String(X.limit || "");
+      const sq = X.fifteen.map(P), own = E.classicSquad(), sell = {}; own.squad.forEach(function (p) { sell[p.id] = p.sell; });
+      const price = function (p) { return fin(sell[p.id]) ? sell[p.id] : p.pr; }, cost = sq.reduce(function (s, p) { return s + price(p); }, 0);
+      const left = own.squad.reduce(function (s, p) { return s + p.sell; }, 0) + own.bank - cost, x = E.bestXI(sq, gw);
+      out.rows = sq.map(function (p) { return { id: p.id, name: p.n, sub: sub(p), a: r1(price(p)), b: r1(E.ep(p, gw)), c: r1(total(p, gw, X.to)) }; });
+      out.lead = "Cost \u00a3" + r1(cost) + "m " + (left < -0.05 ? "against \u00a3" + r1(cost + left) + "m to spend" : "with \u00a3" + r1(Math.abs(left)) + "m left") + ", players you own at their selling price. GW" + gw + " " + r1(x.tot + x.capV) + " and January " + Math.round(E.squadValue(sq, gw, X.to, true)) + " expected points.";
+      out.xi = line(x.xi) + ". Captain " + x.cap.n + ", vice " + x.vice.n + ".";
+      out.bench = x.bench.concat(x.benchGk ? [x.benchGk] : []).map(function (p) { return p.n; }).join(", ") + ".";
+      if (left < -0.05) out.warn.push("Prices have moved: the fifteen is \u00a3" + r1(-left) + "m over what you can spend. Use the fallback below.");
+      out.warn = out.warn.concat(flagged(sq));
+      const y4 = sq.filter(function (p) { return p.yc === 4; }).map(function (p) { return p.n; }), nx = Number(MC.gw && MC.gw.next);
+      if (y4.length && nx <= 19) out.warn.push("On four yellow cards: " + y4.join(", ") + ". A fifth in GW" + nx + " costs GW" + (nx + 1) + ".");
+      const caps = []; for (let g = gw + 1; g <= X.to; g++) caps.push("GW" + g + " " + E.bestXI(sq, g).cap.n);
+      out.lines = ["Later armbands on today's figures: " + caps.join(", ") + "."].concat(strs(X.lines));
+      out.foot = "Expected points are a model and not a promise.";
     } else if (part === "draft") {
-      out.claims = X.claims.map(function (c) { return { name: nm(c["in"]), out: nm(c.out), why: String(c.why || "") }; });
-      out.lead = String(X.assume || "");
-      out.xi = line(X.xi) + ".";
-      out.lines = [f1(X.ep) + " expected points with every claim, " + f1(X.epNow) + " with none, against " + f1(X.opp) + " for " + String(X.oppName || "the other side") + "."];
+      const me = MC.draft.me, best = function (r, g) { return E.bestXI(r, g).tot; }, has = function (r, id) { return r.some(function (p) { return p.id === id; }); };
+      const swap = function (r, c) { return r.filter(function (p) { return p.id !== c.out; }).concat([P(c["in"])]); };
+      let r = E.draftRoster(); const todo = [];
+      X.first.forEach(function (c) { if (!has(r, c["in"]) && has(r, c.out) && !P(c["in"]).do) { r = swap(r, c); todo.push(P(c["in"]).n + " for " + P(c.out).n); } });
+      if (todo.length) out.lead = "Counts on " + todo.join(" and ") + ", still to be signed before GW" + (gw - 1) + ".";
+      const base = r, now0 = best(r, gw);
+      out.claims = X.claims.map(function (c) {
+        const i = P(c["in"]), o = P(c.out), row = { name: i.n, out: o.n, why: "", state: "claim" };
+        if (has(r, i.id)) { row.state = "done"; row.why = "already yours"; return row; }
+        if (i.do && i.do !== me) { row.state = "gone"; row.why = "taken by another team, skip it"; return row; }
+        if (!has(r, o.id)) { row.state = "gone"; row.why = o.n + " is no longer yours, skip it"; return row; }
+        const n = swap(r, c); row.why = sg(best(n, gw) - best(r, gw)) + " in GW" + gw + ", " + sg(best(n, gw + 1) - best(r, gw + 1)) + " in GW" + (gw + 1) + (c.note ? "; " + c.note : ""); r = n; return row;
+      });
+      out.warn = flagged(r);
+      const sh = isO(mc.PRE.claims) && isO(mc.PRE.claims.next) && Array.isArray(mc.PRE.claims.next.claims) ? mc.PRE.claims.next.claims.filter(isO).filter(function (c) { return !X.claims.some(function (k) { return k["in"] === c.add && k.out === c.drop; }); })[0] : null;
+      if (sh && has(base, sh.drop)) { const n = swap(base, { "in": sh.add, out: sh.drop }); out.lines.push("Follow this list, not the front card's claim (" + P(sh.add).n + " for " + P(sh.drop).n + "): that one is " + sg(best(n, gw) - now0) + " in GW" + gw + " and " + sg(best(n, gw + 1) - best(base, gw + 1)) + " in GW" + (gw + 1) + "."); }
+      const x = E.bestXI(r, gw), m = MC.draft.matches.filter(function (k) { return isO(k) && k.gw === gw && (k.a === me || k.b === me); })[0], opp = m ? (m.a === me ? m.b : m.a) : "", or = opp ? E.bestXI(E.draftRoster(opp), gw) : null;
+      out.xi = line(x.xi) + ".";
+      out.lines.push(r1(x.tot) + " expected points with every claim, " + r1(now0) + " with none" + (or ? ", against " + r1(or.tot) + " for " + opp : "") + ".");
     } else {
-      out.lead = String(X.rule || ""); out.rounds = strs(X.rounds); out.lines = strs(X.limits);
-      const n = 8, k = X.pick; out.bench = fin(k) ? [0, 1, 2, 3, 4, 5].map(function (r) { return r * n + (r % 2 ? n + 1 - k : k); }).join(", ") : "";
-      out.board = X.board.map(function (r, i) { return { id: r[0], rank: i + 1, name: nm(r[0]), sub: pos(r[0]) + " " + P(r[0]).t, a: String(r[1]), b: (r[2] > 0 ? "+" : "") + r[2] }; });
+      const fl = X.floors, mine = MC.draft.standings.filter(function (s) { return s.name === MC.draft.me; })[0], n = MC.draft.standings.length, k = mine ? n + 1 - mine.rank : 0;
+      if (!(fl.length === 4 && fl.every(fin))) throw new Error("floors");
+      out.lead = String(X.rule || ""); out.rounds = strs(X.rounds);
+      if (k >= 1 && k <= n) out.bench = [0, 1, 2, 3, 4, 5].map(function (r) { return r * n + (r % 2 ? n + 1 - k : k); }).join(", ");
+      const held = [];
+      out.board = MC.players.filter(function (p) { return isO(p) && p.st !== "u"; }).map(function (p) { const t = total(p, X.from, X.to), h = isO(X.hold) ? X.hold[p.id] : undefined, up = fin(h) && h > t; if (up) held.push(p.n); return { p: p, t: up ? h : t }; })
+        .map(function (r) { return { id: r.p.id, name: r.p.n, sub: sub(r.p) + (r.p.st !== "a" ? ", flagged" : ""), t: r.t, e: r.t - fl[r.p.p - 1] }; })
+        .sort(function (a, b) { return b.e - a.e || a.id - b.id; }).slice(0, X.size).map(function (r, i) { return { id: r.id, rank: i + 1, name: r.name, sub: r.sub, a: String(Math.round(r.t)), b: (Math.round(r.e) > 0 ? "+" : "") + Math.round(r.e) }; });
+      if (held.length) out.warn.push("Ranked on a figure set by hand, as if fit by mid-January: " + held.join(", ") + ". Each is checked before the draft.");
+      out.lines = strs(X.limits);
     }
     out.ok = !!out.title;
-  } catch (e) { return { ok: false, part: "", title: "", status: "", made: "", rows: [], xi: "", bench: "", lead: "", claims: [], lines: [], rounds: [], board: [], foot: "" }; }
+  } catch (e) { return blank(); }
   return out;
 }
 function NextPlanPanel(props) {
@@ -1811,16 +1847,17 @@ function NextPlanPanel(props) {
   const rows4 = "minmax(0,1fr) 44px 44px 58px", rows3 = "30px minmax(0,1fr) 58px 44px";
   return (
     <div className="npl" data-testid={id}>
-      <div className="note note-w" data-testid={id + "-status"}>{str(v.status) + (str(v.made) ? " Made " + v.made + " SAST." : "")}</div>
+      <div className="note note-w" data-testid={id + "-status"}>{str(v.status) + (str(v.made) ? " Decided " + v.made + " SAST" : "") + (str(v.data) ? "; every figure recalculated on the data of " + v.data + " SAST." : ".")}</div>
+      {arr(v.warn).length ? <div className="note note-a" data-testid={id + "-warn"}>{arr(v.warn).map(function (t, i) { return <div key={"nw" + i}>{str(t)}</div>; })}</div> : null}
       {str(v.lead) ? <div className="dfln" data-testid={id + "-lead"}>{v.lead}</div> : null}
       {arr(v.rows).length ? (
         <div className="tbl" data-testid={id + "-fifteen"}>
-          <Row head cols={rows4}><span>Player</span><span className="rt">Cost</span><span className="rt">GW19</span><span className="rt">January</span></Row>
+          <Row head cols={rows4}><span>Player</span><span className="rt">Cost</span><span className="rt">{"GW" + v.gw}</span><span className="rt">January</span></Row>
           {arr(v.rows).map(function (r, i) { return <Row key={"nr" + i} cols={rows4}><span className="dfln">{str(r.name)} <span className="dim">{str(r.sub)}</span></span><span className="rt">{str(r.a)}</span><span className="rt">{str(r.b)}</span><span className="rt">{str(r.c)}</span></Row>; })}
         </div>) : null}
       {arr(v.claims).length ? (
         <div data-testid={id + "-claims"}>
-          {arr(v.claims).map(function (c, i) { return <div key={"nc" + i} className="dfln">{(i + 1) + ". " + str(c.name) + " for " + str(c.out) + " "}<span className="dim">{str(c.why)}</span></div>; })}
+          {arr(v.claims).map(function (c, i) { return <div key={"nc" + i} className="dfln" data-state={str(c.state)}>{(i + 1) + ". " + str(c.name) + " for " + str(c.out) + " "}<span className="dim">{str(c.why)}</span></div>; })}
         </div>) : null}
       {str(v.xi) ? <div className="dfln" data-testid={id + "-xi"}><b>Eleven.</b> {v.xi}</div> : null}
       {v.part === "classic" && str(v.bench) ? <div className="dfln" data-testid={id + "-bench"}><b>Bench.</b> {v.bench}</div> : null}

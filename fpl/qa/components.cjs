@@ -6784,37 +6784,48 @@ console.log("--- E-229 · calibrated chances lead; drawn figures are named ---")
 
 // ---------------------------------------------------------------- 7g. Second view (Solio Analytics), E-236
 /* NP (29 Dec 2026): the next gameweek's plan. Held on the shipped data/next_plan.json when there is one:
-   NP1 the fifteen is legal (15 different players, 2-5-5-3, no more than 3 a club), its eleven and bench are that fifteen, both armbands start,
-       and cost plus bank is what the page prints; NP2 every part is drawn before its own deadline and never after it; NP3 an unknown id or
+   NP1 the fifteen is legal (15 different players, 2-5-5-3, no more than 3 a club) and, on the block it was solved on, the page works out the
+       solver's own totals; NP8 the page follows its data (injury, price, claim taken, claim landed, a player gone); NP2 every part is drawn before its own deadline and never after it; NP3 an unknown id or
        junk draws nothing and never throws; NP4 neither game's part carries the other's words (N3); NP5 the solved plan's own sections are the
        same bytes with and without it. */
-(function () {
+(function (MCP) {   // its own world, read from the shipped file: an earlier section moves players between the Draft rosters of the shared MCP
   const V = F("nextPlanView"), N = MCP.PRE.nextPlan, none = function (v) { return !!v && v.ok === false; };
-  assert("NP3-junk-in-any-slot-answers-ok-false-and-never-throws", [null, undefined, 7, "x", [], {}, { PRE: { nextPlan: 5 } }, { PRE: { nextPlan: { classic: { until: "2099-01-01", fifteen: 3 } } }, MC: { players: [null, 4] } }].every(function (m) {
+  assert("NP3-junk-in-any-slot-answers-ok-false-and-never-throws", [null, undefined, 7, "x", [], {}, { PRE: { nextPlan: 5 } }, { PRE: { nextPlan: { classic: { until: "2099-01-01", fifteen: 3 } } }, MC: { players: [null, 4] }, E: {} }].every(function (m) {
     return ["classic", "draft", "redraft", "other", null].every(function (g) { return none(V(m, g, 1)); }); }), "");
   if (!N) { assert("NP0-no-next-plan-in-this-build-draws-no-section", ["classic", "draft", "redraft"].every(function (g) { return none(V(MCP, g, NEXT_T)); }), "absent"); return; }
   const by = {}; MCP.MC.players.forEach(function (p) { by[p.id] = p; });
   const legal = function (C) {
-    const ids = C.fifteen.map(function (r) { return r.id; }), n = [0, 0, 0, 0, 0], club = {};
-    ids.forEach(function (i) { n[by[i].p]++; club[by[i].t] = (club[by[i].t] || 0) + 1; });
-    const xn = [0, 0, 0, 0, 0]; C.xi.forEach(function (i) { xn[by[i].p]++; });
-    return new Set(ids).size === 15 && n.slice(1).join("-") === "2-5-5-3" && Object.keys(club).every(function (k) { return club[k] <= 3; }) &&   // frozen-ok: rules of the game (a squad is 15, 2-5-5-3, 3 a club)
-      C.xi.length === 11 && xn[1] === 1 && xn[2] >= 3 && xn[4] >= 1 && C.xi.concat(C.bench).slice().sort().join() === ids.slice().sort().join() && C.xi.indexOf(C.cap) >= 0 && C.xi.indexOf(C.vice) >= 0 && C.cap !== C.vice; };
-  assert("NP1-the-wildcard-fifteen-is-legal-and-its-eleven-bench-and-armbands-come-from-it", legal(N.classic), "");
-  assert("NP1-mutation-a-double-player-a-benched-captain-and-a-short-eleven-are-each-caught", !legal(Object.assign({}, N.classic, { fifteen: N.classic.fifteen.slice(1).concat([N.classic.fifteen[2]]) })) &&
-    !legal(Object.assign({}, N.classic, { cap: N.classic.bench[0] })) && !legal(Object.assign({}, N.classic, { xi: N.classic.xi.slice(1) })), "");
+    const n = [0, 0, 0, 0, 0], club = {}; C.fifteen.forEach(function (i) { n[by[i].p]++; club[by[i].t] = (club[by[i].t] || 0) + 1; });
+    return new Set(C.fifteen).size === 15 && n.slice(1).join("-") === "2-5-5-3" && Object.keys(club).every(function (k) { return club[k] <= 3; }); };   // frozen-ok: rules of the game (a squad is 15, 2-5-5-3, 3 a club)
+  assert("NP1-the-wildcard-fifteen-is-legal", legal(N.classic), "");
+  assert("NP1-mutation-a-double-player-and-a-keeper-for-a-forward-are-each-caught", !legal({ fifteen: N.classic.fifteen.slice(1).concat([N.classic.fifteen[2]]) }) && !legal({ fifteen: N.classic.fifteen.slice(0, 14).concat([MCP.MC.players.filter(function (p) { return p.p === 1 && N.classic.fifteen.indexOf(p.id) < 0; })[0].id]) }), "");
   const c = V(MCP, "classic", NEXT_T), d = V(MCP, "draft", NEXT_T), r = V(MCP, "redraft", NEXT_T);
-  const cost = N.classic.fifteen.reduce(function (s, x) { return s + x.cost; }, 0).toFixed(1);
-  assert("NP1-the-page-prints-the-fifteen's-own-cost-and-bank", c.ok && c.rows.length === N.classic.fifteen.length && c.lead.indexOf("\u00a3" + cost + "m with \u00a3" + N.classic.bank.toFixed(1) + "m left") >= 0, c.lead);
+  /* the page's figures against the solver's own answers (kept in `solved`), only on the block it was solved on: on any later block the
+     engine's figures are the right ones and `solved` is history */
+  const near = function (t, v) { return t.indexOf(v.toFixed(1)) >= 0; }, S = N.solved;
+  assert("NP1-on-the-block-it-was-solved-on-the-page-works-out-the-solver's-own-cost-points-and-Draft-totals", c.ok && d.ok && r.ok && (MCP.PRE.hash !== N.hash || (near(c.lead, S.cost) && near(c.lead, S.ep) && c.lead.indexOf("January " + Math.round(S.month) + " ") > 0 && near(d.lines.join(" "), S.draftEp) && near(d.lines.join(" "), S.draftNow) && near(d.lines.join(" "), S.draftOpp))),
+    (MCP.PRE.hash === N.hash ? "held: " : "another block, not compared: ") + c.lead + " · " + d.lines.join(" "));
+  /* NP8: the page follows its data. Each change is planted in a copy of the block and the engine rebuilt on it. */
+  const world = function (f) { const M = JSON.parse(JSON.stringify(MCP.MC)), q = {}; M.players.forEach(function (p) { q[p.id] = p; }); f(M, q); return { MC: M, PLAN: MCP.PLAN, PRE: MCP.PRE, E: MCB.MCEngine.create(M) }; };
+  const one = N.classic.fifteen.filter(function (i) { return c.xi.indexOf(by[i].n) >= 0; })[0], notMine = N.classic.fifteen.filter(function (i) { return !MCP.E.classicSquad().squad.some(function (p) { return p.id === i; }); })[0];
+  const hurt = V(world(function (M, q) { q[one].st = "i"; q[one].cop = 0; }), "classic", NEXT_T);
+  assert("NP8-an-injury-in-the-data-is-named-and-takes-the-player-out-of-the-eleven", c.warn.join().indexOf(by[one].n + " (0%") < 0 && hurt.ok && hurt.warn.join().indexOf(by[one].n + " (0% to play)") >= 0 && hurt.xi.split(". Captain")[0].split(/[;,] /).indexOf(by[one].n) < 0, hurt.warn.join(" ") + " · " + hurt.xi);
+  const dear = V(world(function (M, q) { q[notMine].pr += 3; }), "classic", NEXT_T);
+  assert("NP8-a-price-rise-that-breaks-the-budget-is-said", dear.ok && /over what you can spend/.test(dear.warn.join()) && !/over what you can spend/.test(c.warn.join()), dear.warn.join(" "));
+  const k0 = N.draft.claims[0], rival = Object.keys(MCP.MC.draft.rosters).filter(function (x) { return x !== MCP.MC.draft.me; })[0];
+  const gone = V(world(function (M, q) { q[k0["in"]].do = rival; }), "draft", NEXT_T), mine = V(world(function (M, q) { q[k0["in"]].do = M.draft.me; M.draft.rosters[M.draft.me] = M.draft.rosters[M.draft.me].filter(function (i) { return i !== k0.out; }).concat([k0["in"]]); }), "draft", NEXT_T);
+  assert("NP8-a-claim-taken-by-a-rival-and-a-claim-already-landed-are-each-said-and-their-player-is-only-in-the-eleven-when-he-is-his", gone.ok && mine.ok && gone.claims[0].state === "gone" && gone.xi.indexOf(by[k0["in"]].n) < 0 && mine.claims[0].state === "done", gone.claims[0].why + " · " + mine.claims[0].why);
+  const top = r.board[0], down = V(world(function (M, q) { q[top.id].st = "u"; }), "redraft", NEXT_T);
+  assert("NP8-a-player-who-leaves-the-league-leaves-the-board", down.ok && down.board.length === r.board.length && !down.board.some(function (x) { return x.id === top.id; }), down.ok ? down.board[0].name : "");
   assert("NP2-each-part-is-drawn-up-to-its-own-deadline-and-not-from-it", [["classic", N.classic.until], ["draft", N.draft.until], ["redraft", N.redraft.until]].every(function (x) { const t = Date.parse(x[1]); return V(MCP, x[0], t - 1).ok && none(V(MCP, x[0], t)) && none(V(MCP, x[0], NaN)); }), "");
   const bad = function (part, f) { const M = JSON.parse(JSON.stringify(N)); f(M); return none(V(Object.assign({}, MCP, { PRE: Object.assign({}, MCP.PRE, { nextPlan: M }) }), part, NEXT_T)); };
-  assert("NP3-an-id-the-block-does-not-hold-draws-nothing", bad("classic", function (M) { M.classic.xi[0] = 999999; }) && bad("draft", function (M) { M.draft.claims[0]["in"] = 999999; }) && bad("redraft", function (M) { M.redraft.board[3][0] = 999999; }), "");
+  assert("NP3-an-id-the-block-does-not-hold-and-floors-that-are-not-four-numbers-draw-nothing", bad("classic", function (M) { M.classic.fifteen[0] = 999999; }) && bad("draft", function (M) { M.draft.claims[0]["in"] = 999999; }) && bad("redraft", function (M) { M.redraft.floors = [1, 2]; }), "");
   const menu = function (t) { return F("nextPlanMenu")(MCP, t).map(function (x) { return x.tab + ":" + x.id; }).join(); };
   assert("NP7-the-menu-names-each-part-while-it-is-ahead-of-its-deadline-and-none-after", menu(NEXT_T) === "plan:plan-next,draft:df-next,draft:df-redraft" && menu(Date.parse(N.classic.until)) === "draft:df-redraft" && menu(Date.parse(N.redraft.until)) === "", menu(NEXT_T));
   const words = function (v) { return JSON.stringify(v); };
   assert("NP4-the-Classic-part-says-nothing-of-Draft-and-the-Draft-parts-nothing-of-the-wildcard-or-an-armband", !/\b[Dd]raft\b|waiver/.test(words(c)) && !/[Ww]ildcard|[Aa]rmband|[Cc]aptain|\bbank\b/.test(words(d) + words(r)), "");
   assert("NP4-mutation-a-captain-line-in-the-Draft-part-is-caught", /[Cc]aptain/.test(words(Object.assign({}, d, { xi: d.xi + " Captain Haaland." }))), "");
-  assert("NP5-the-board-has-no-player-twice-and-is-in-order-of-its-edge", new Set(N.redraft.board.map(function (x) { return x[0]; })).size === N.redraft.board.length && r.board.length === N.redraft.board.length, String(r.board.length));
+  assert("NP5-the-board-has-no-player-twice-and-is-in-order-of-its-edge", new Set(r.board.map(function (x) { return x.id; })).size === N.redraft.size && r.board.length === N.redraft.size && r.board.every(function (x, i) { return !i || Number(r.board[i - 1].b) >= Number(x.b); }), String(r.board.length));
   const strip = function (h, id) { const k = h.indexOf('data-section="' + id + '"'); if (k < 0) return null; const at = h.lastIndexOf("<", k), re = /<(\/?)div\b[^>]*>/g; let q = 0, m; re.lastIndex = at; while ((m = re.exec(h))) { q += m[1] ? -1 : 1; if (q === 0) return h.slice(0, at) + h.slice(re.lastIndex); } return null; };
   const noN = Object.assign({}, MCP, { PRE: Object.assign({}, MCP.PRE, { nextPlan: null }) });
   const ctxT = Object.assign({}, CTX, { now: NEXT_T }), rP = function (mc, open) { return tryRender("TabPlan", Object.assign({}, FIX.TabPlan.props, { ctx: ctxT, mc: mc, ui: { mode: "full", tab: "plan", open: open, reveals: {} } })); };
@@ -6823,7 +6834,7 @@ console.log("--- E-229 · calibrated chances lead; drawn figures are named ---")
   assert("NP6-the-Plan-tab-is-byte-for-byte-the-old-one-once-its-section-is-taken-out", p1.ok && p0.ok && strip(p1.html, "plan-next") === p0.html, p1.ok ? "" : String(p1.err));
   const d1 = rD(MCP, { "df-next": true, "df-redraft": true, "df-claims": true }), d0 = rD(noN, { "df-claims": true }), s1 = d1.ok ? strip(d1.html, "df-next") : null;
   assert("NP6-the-Draft-tab-is-byte-for-byte-the-old-one-once-its-two-sections-are-taken-out", d1.ok && d0.ok && s1 !== null && strip(s1, "df-redraft") === d0.html, d1.ok ? "" : String(d1.err));
-})();
+})((function () { const M = JSON.parse(fs.readFileSync(path.join(ROOT, "data", "mc_data.json"), "utf8")); return { MC: M, PLAN: MCP.PLAN, PRE: MCP.PRE, E: MCB.MCEngine.create(M) }; })());
 
 /* SOL1  plan-solio and df-solio are closed by default; open on the real PRE they say PRE.solio's own reason or snapshot, name Solio
          Analytics, and carry no link or address (mutation: a planted ok:false with another reason).

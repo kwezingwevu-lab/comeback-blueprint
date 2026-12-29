@@ -135,7 +135,7 @@ function compute() {
      lapses (`until`), and the interface draws nothing after it. Optional: absent or unreadable draws nothing. */
   let nextPlan = null;
   if (fs.existsSync(path.join(ROOT, "data", "next_plan.json"))) {
-    try { const N = readJson("data/next_plan.json"); nextPlan = N && typeof N === "object" && N.schema === 1 && typeof N.made === "string" ? N : null; }
+    try { const N = readJson("data/next_plan.json"); nextPlan = N && typeof N === "object" && N.schema === 2 && typeof N.made === "string" ? N : null; }
     catch (e) { nextPlan = null; }
   }
   /* E-228 (30 Nov 2026, the manager's asks on statistical certainty and calibration).
