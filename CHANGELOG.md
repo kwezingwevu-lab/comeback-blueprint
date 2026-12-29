@@ -1,6 +1,6 @@
 # CHANGELOG.md — what has shipped (newest first)
 
-## 29 Dec 2026 - a private copy of the progress photos (K105; in the open pull request; not on the app's page)
+## 29 Dec 2026 - a private copy of the progress photos (K105; on the app's page since 17:31; in the open pull request, not yet in main)
 
 Kwezi, 29 Dec 2026: "For all builds find a solution for storage so it's not a restriction on builds", then "Yes, copy my photos" (LEDGER 71).
 - Inside the Claude app the progress photos are copied to his own part of the page's database, which nobody else can read. The phone stays the master: the copy never changes or deletes a photo there. On a phone or browser that has lost them they come back by themselves, each one checked byte for byte first.
@@ -10,7 +10,7 @@ Kwezi, 29 Dec 2026: "For all builds find a solution for storage so it's not a re
 - Figures that were typed for 83 kg now follow the weight he logs: the whey total, the caffeine and creatine doses and the goal bodyweight in the Guide (K106, "Make all builds as dynamic as possible").
 - v21.1 had its second reading the same afternoon: no fault found (`qa/v21-bench/review_v21_1.md`).
 
-## 29 Dec 2026 - v21.1, work in progress (in the open pull request; not on the app's page; not in main)
+## 29 Dec 2026 - v21.1 (on the app's page since 17:31; in the open pull request, not yet in main)
 
 Built in the afternoon of 29 Dec by three helpers in separate work trees, joined at 15:10 and saved for the move to Claude Code (LEDGER 68). No second reader has seen it, and the whole suite, Safari and the sweep have not run on the join. The page still shows v21.
 
