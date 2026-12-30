@@ -373,9 +373,10 @@ const SSR_UNREACHABLE = {
   "draft-league-save": "TabDraft's Save button appears only once the league input differs from the saved value (local useState `txt`)",
   "import-apply": "TabLab's Apply button appears only once the paste box holds text (local useState `imp`)",
   "refbar": "App's refresh bar renders only while its own `busy` state is true",
-  "err": "App's error line renders only once its own `refErr` state is set"
+  "err": "App's error line renders only once its own `refErr` state is set",
+  "cup-result": "GwActionCard's Overall Cup note renders only in the private preview (matchPreview() requires browser window.location.protocol and <meta name=\"fpl-match-status\"> + <meta name=\"fpl-cup-result\">)"
 };
-const BROWSER_SUITES = ["smoke.cjs", "buttons.cjs", "webkit.js"].map(function (f) {
+const BROWSER_SUITES = ["smoke.cjs", "buttons.cjs", "webkit.js", "rollover.cjs"].map(function (f) {
   try { return fs.readFileSync(path.join(ROOT, "qa", f), "utf8"); } catch (e) { return ""; }
 }).join("\n");
 Object.keys(SSR_UNREACHABLE).forEach(function (id) {
@@ -581,6 +582,7 @@ const FORECAST_FIX = { at: "2026-11-30T17:30:00Z", dataAt: "2026-11-30T15:28:00Z
     { title: "Title-DRX-1", cols: ["Col-DRX-a", "Col-DRX-b"], rows: [{ k: "Key-DRX-1", cells: ["v-DRX-11", "v-DRX-12"], note: "Note-DRX-1" }], notes: ["Foot-DRX-1"] }] } };
 const withForecast = function (f) { return MCP ? Object.assign({}, MCP, { PRE: Object.assign({}, MCP.PRE || {}, { forecast: f }) }) : null; };
 const MCP_FORECAST = withForecast(FORECAST_FIX);
+const NEXT_T = MCP.PRE.nextPlan ? Date.parse(MCP.PRE.nextPlan.made) - 3600000 : 0;
 const MCP_NOFORECAST = withForecast(null);
 /* E-228 (30 Nov 2026, the manager's asks: "include a statistically grounded measure of certainty and state the assumptions or
    limitations behind it", "make sure everything is appropriately calibrated"). The committed block carries no PRE.certainty and
@@ -685,7 +687,10 @@ const MCP_CERT_LAND = withCert(MCP, CERT_FIX, CALIB_FIX);
 let MCP_SOLIO = null, SOLIO_FIX = null;
 try {
   const SOLm = require(path.join(ROOT, "pipeline", "solio.cjs"));
-  const MCs = MCP.MC, PLr = MCB.PLAN, STr = JSON.parse(fs.readFileSync(path.join(ROOT, "state", "kwezi.json"), "utf8"));
+  /* 29 Dec 2026 (E-286): a week the manager fixed is never tie-broken, so on a block whose first week is fixed (GW18) the fold had no
+     lineup to decide and SOL2, SOL3 and SOL11 nothing to read. The world is the same plan without the mark, as MCP_MOVES has always
+     been: a render fixture. What a fixed week does is asserted on the block itself, below (FX1). */
+  const MCs = MCP.MC, PLr = (function () { const c = JSON.parse(JSON.stringify(MCB.PLAN)); if (c && c.plan) { delete c.plan.fixedWeek; delete c.plan.managerChoice; } return c; })(), STr = JSON.parse(fs.readFileSync(path.join(ROOT, "state", "kwezi.json"), "utf8"));
   const ME = SOLm.freshME(MCs), g = MCs.gw.next, lus = SOLm.lineupsToDecide(MCs, PLr, STr, MCP.PRE.claims);
   const LPx = lus.filter(function (l) { return l.game === "classic" && l.source === "plan"; })[0], LFx = lus.filter(function (l) { return l.game === "draft" && l.source === "field"; })[0];
   const epx = function (id) { return Number(ME.ep(ME.P[id], g)) || 0; }, okx = function (id) { return ME.P[id] && ME.P[id].st === "a"; };
@@ -718,11 +723,26 @@ try {
     cutoff: 4.358, topN: 30, boundOk: true, unknownKeys: [], players: players, level: LVC, tol: 0.39, levelFrom: "test", levelDraft: LVD, minGap: 0.2, disagree: 1, firstGw: 15, tbFew: 8,
     tieBreaks: TB, record: real.record || { weeks: [], verdict: { scored: 0, countable: 0, leads: 0, winsBeforeHoldout: 0, holdout: 0, promotable: false, reasons: [] }, tbTotals: {} } };
   const PREs = Object.assign({}, MCP.PRE, { solio: S });
-  MCP_SOLIO = { MC: MCs, PLAN: F("solioPlanArmbands")(F("c1PlanArmbands")(MCB.PLAN, MCP.E), PREs), PRE: PREs, E: MCP.E };
+  MCP_SOLIO = { MC: MCs, PLAN: F("solioPlanArmbands")(F("c1PlanArmbands")(PLr, MCP.E), PREs), PRE: PREs, E: MCP.E };
   // a decision that is not level, for the copy check: the plan's lineup decided at a level of nothing
   const nlD = SOLm.decideLineup(ME, view, LPx, 0).decisions.filter(function (d) { return d.outcome === "not-level"; })[0] || null;
   SOLIO_FIX = { LVC: LVC, LVD: LVD, notLevel: nlD, TB: TB, S: S, LP: TB.classic.lineups.filter(function (x) { return x.source === "plan"; })[0], LF: TB.draft.lineups.filter(function (x) { return x.source === "field"; })[0], nm: function (id) { return ME.P[id] ? ME.P[id].n : "#" + id; } };
 } catch (e) { MCP_SOLIO = null; SOLIO_FIX = { err: String(e && e.stack || e) }; }
+/* 29 Dec 2026 (E-286): what a fixed week does, asserted on the block itself now that the worlds built for the second view, the Bench
+   Boost and the moves all drop its mark. A week the manager fixed keeps the eleven and the armband it was given: the house armband
+   rule and the second view's tie-breaks both pass it through, here with the armband put on a defender to give them something to
+   move. The mutation is the same plan without the mark, where the armband must leave the defender. */
+(function () {
+  const FXb = MCB.PLAN && MCB.PLAN.plan && MCB.PLAN.plan.fixedWeek;
+  if (!FXb || !isFinite(FXb.gw) || !MCP || !MCP_SOLIO) { console.log("SKIP FX1-a-fixed-week-keeps-the-eleven-and-armband-it-was-given — " + (!FXb || !isFinite(FXb.gw) ? "this block's plan has no fixed week" : "the worlds it needs were not built")); return; }
+  const Pm = JSON.parse(JSON.stringify(MCB.PLAN)), w = Pm.plan.weeks[0], def = (w.xi || []).filter(function (id) { return MCP.E.P[id] && MCP.E.P[id].p === 2; })[0];
+  if (def !== undefined) w.cap = def;
+  const o1 = F("c1PlanArmbands")(Pm, MCP.E), o2 = F("solioPlanArmbands")(o1, MCP_SOLIO.PRE), wf = o2 && o2.plan ? o2.plan.weeks[0] : null;
+  const kept = !!wf && wf.cap === w.cap && !wf.tb && !wf.c1 && JSON.stringify(wf.xi) === JSON.stringify(w.xi) && JSON.stringify(wf.bench) === JSON.stringify(w.bench);
+  const Pn = JSON.parse(JSON.stringify(Pm)); delete Pn.plan.fixedWeek; const o3 = F("c1PlanArmbands")(Pn, MCP.E), wn = o3 && o3.plan ? o3.plan.weeks[0] : null;
+  assert("FX1-a-fixed-week-keeps-the-eleven-and-armband-it-was-given-through-the-armband-rule-and-the-second-view-and-without-its-mark-the-armband-leaves-a-defender",
+    def !== undefined && kept && !!wn && wn.cap !== def && MCP.E.P[wn.cap] && MCP.E.P[wn.cap].p >= 3, "fixed GW" + FXb.gw + " · kept as written " + kept + " · without the mark the armband goes to " + (wn && MCP.E.P[wn.cap] ? MCP.E.P[wn.cap].n : "?"));
+})();
 /* The audit of 30 Nov: between the run's time and the next rebuild the build in the manager's hands is a pre-run one. MCP_PRERUN
    is that block (the shipped one when it is pre-run, else a flipped copy carrying the pre-run sheet); WV_PASSED is a minute after
    its run. */
@@ -787,7 +807,12 @@ const MCP_WC = (function () {
 const movesWeek = function (w) { return !!w && w.chip !== "wildcard" && w.chip !== "freehit" && Array.isArray(w.in) && w.in.length > 0; };
 const MCP_MOVES = (function () {
   if (!MCP || !MCP.PLAN || !MCP.PLAN.plan || !Array.isArray(MCP.PLAN.plan.weeks) || !MCP.PLAN.plan.weeks.length) return null;
-  if (movesWeek(MCP.PLAN.plan.weeks[0])) return null;
+  /* 29 Dec 2026 (E-286) restated: "already opens with moves" was enough while a moves week always drew the price watch. The GW18 plan
+     opens with two transfers and neither buy is under pressure to rise, so plan-price went unrendered. The shipped plan stands in
+     for this world only when its own first week draws the watch (the engine's own priceStress on its buys); otherwise the world
+     is constructed as below. */
+  const watchOn = (function () { try { const w0 = MCP.PLAN.plan.weeks[0], cl = MCP.MC.classic || {}; const st = MCP.E.priceStress(w0.squad, w0.in, w0.out, 0, Number(MCP.MC.gw.next), w0.gw, cl.sell || null); return !!st && st.risers.length > 0; } catch (e) { return false; } })();
+  if (movesWeek(MCP.PLAN.plan.weeks[0]) && watchOn) return null;
   const T = MCP.PLAN.timing && MCP.PLAN.timing.now;
   const P2 = JSON.parse(JSON.stringify(MCP.PLAN));
   if (T && T.ok && Array.isArray(T.weeks) && T.weeks.length && movesWeek(T.weeks[0])) { P2.plan = JSON.parse(JSON.stringify(T)); }
@@ -801,13 +826,17 @@ const MCP_MOVES = (function () {
       // the first swap that puts the price watch on screen (a planned buy under rise pressure, by the engine's own priceStress) is
       // preferred; where the day's market has none, the best like-for-like swap. A first week that is a chip week is drawn without its chip.
       const cl = MCP.MC.classic || {}, moved = function (o, n) { try { const st = E0.priceStress(sq.map(function (id) { return id === o ? n : id; }), [n], [o], 0, Number(MCP.MC.gw.next), w0.gw, cl.sell || null); return !!st && st.risers.length > 0; } catch (e) { return false; } };
-      const swaps = [].concat.apply([], (w0.bench || []).slice().reverse().map(function (o) { const po = E0.P[o]; if (!po) return [];
+      /* 29 Dec 2026 (E-286): the players who can be swapped out were the bench alone. On the GW18 data no fit player under rise pressure
+         costs as little as a bench player of his position, so no swap drew the watch. After the bench come the outfield starters
+         who wear no armband; the man bought takes the starter's place in the eleven. */
+      const outsFx = (w0.bench || []).slice().reverse().concat((w0.xi || []).filter(function (id) { return id !== w0.cap && id !== w0.vice && E0.P[id] && E0.P[id].p !== 1; }));
+      const swaps = [].concat.apply([], outsFx.map(function (o) { const po = E0.P[o]; if (!po) return [];
         return Object.keys(E0.P).map(function (x) { return E0.P[x]; }).filter(function (p) { return p && p.p === po.p && p.st === "a" && sq.indexOf(p.id) < 0 && p.pr <= po.pr && ((club[p.t] || 0) < 3 || p.t === po.t); })
           .sort(function (a, b) { return E0.ep(b, w0.gw) - E0.ep(a, w0.gw) || a.id - b.id; }).map(function (p) { return { out: o, inn: p }; }); }));
       const sw = swaps.filter(function (x) { return moved(x.out, x.inn.id); })[0] || swaps[0];
       if (!sw) return null;
       const out = sw.out, inn = sw.inn; w0.chip = null;
-      ["squad", "bench"].forEach(function (f) { w0[f] = w0[f].map(function (id) { return id === out ? inn.id : id; }); });
+      ["squad", "bench", "xi"].forEach(function (f) { if (Array.isArray(w0[f])) w0[f] = w0[f].map(function (id) { return id === out ? inn.id : id; }); });
       w0.in = [inn.id]; w0.out = [out]; w0.used = 1; P2.plan.constructed = true;
       delete P2.plan.fixedWeek; delete P2.plan.managerChoice;
       return { MC: MCP.MC, PLAN: P2, PRE: MCP.PRE, E: MCP.E };
@@ -846,21 +875,43 @@ const E235_CLS = MCP ? F("classicPitchView")(MCP, Number(CTX.now), { locked: fal
 const E235_DRV = (function () { try { const v = F("asIsDraft")(F("draftRoster")(baseState, CTX).codes, CTX, MCP); return F("draftPitchPeople")(v, CTX) ? { people: F("draftPitchPeople")(v, CTX), formation: v.formation } : null; } catch (e) { return null; } })();
 const E235_WEEKS = MCP ? F("solvedPlanView")(MCP, Number(CTX.now), { locked: false, overrides: 0 }).runway : [];
 assert("V4D-the-view-fixtures-build-from-the-plan-the-roster-and-the-certainty-block",
-  !!(E235_CLS && E235_CLS.ok && E235_DRV && E235_WEEKS.length >= 2 && CERT_FIX), (E235_CLS ? "classic " + E235_CLS.ok : "no classic") + " · draft " + !!E235_DRV + " · " + E235_WEEKS.length + " runway weeks · certainty " + !!CERT_FIX);
+  !!(E235_CLS && E235_CLS.ok && E235_DRV && E235_WEEKS.length > 0 && E235_WEEKS.length === MCP.PLAN.plan.weeks.length && CERT_FIX), (E235_CLS ? "classic " + E235_CLS.ok : "no classic") + " · draft " + !!E235_DRV + " · " + E235_WEEKS.length + " runway weeks · certainty " + !!CERT_FIX);
 /* 11 Dec 2026 (E-238): the Bench Boost now world, at module level so pass A renders it too. It was local to the BB checks, and
    pass A relied on the shipped block carrying the path: with the Bench Boost played in GW14 the GW15 block carries none
    (no timing.bbNow, no "bbnow" candidate, PRE.bbSubs null), so ld-why-bbnow and rev-pl-hz-sure went unrendered. The world is
    the shipped plan block with a bbnow candidate, its path and a tolerance its cost sits inside, each constructed only when
    the block carries none, and (new) a Bench Boost week planted in the plan when it holds none: the last week with no chip,
    never the first. `real` says which parts were the block's own. */
+/* E-286. Both the component and precompute fixtures work on deep copies. Preserve the first
+   week (including a GW19 wildcard and its transfers). If it is the only week, carry the same
+   fifteen into a synthetic GW20 with no moves. The real runway and no-chip checks stay on the
+   unextended plan. For longer plans keep the existing last-free-week / last-week rule. */
+function plantBenchBoost(pl) {
+  const weeks = pl.weeks;
+  const actual = weeks.find(function (w) { return w && w.chip === "bboost"; });
+  if (actual) return actual;
+  if (weeks.length === 1) {
+    const first = weeks[0];
+    weeks.push(Object.assign(clone(first), { gw: first.gw + 1, chip: null, in: [], out: [],
+      used: 0, hits: 0, held: true, constructed: true }));
+  }
+  const free = weeks.filter(function (w, i) { return i > 0 && w && !w.chip; });
+  const target = free[free.length - 1] || weeks[weeks.length - 1];
+  if (target.chip) target.chipWas = target.chip;
+  target.chip = "bboost";
+  target.planted = true;
+  return target;
+}
 const BBW = (function () {
   try {
     if (!MCP || !MCP.PLAN || !MCP.PLAN.plan || !MCP.PLAN.horizons || !CERT_FIX || !CALIB_FIX) return null;
     const SP0 = JSON.parse(JSON.stringify(MCP.PLAN)), pl = SP0.plan, H0 = SP0.horizons;
+    // A fixed week keeps the supplied armband. This fixture needs BB5 to be free to change it.
+    delete pl.fixedWeek; delete pl.managerChoice;
     if (!SP0.timing) SP0.timing = {};
     const real = { week: pl.weeks.some(function (w) { return w && w.chip === "bboost"; }), path: !!(SP0.timing.bbNow && SP0.timing.bbNow.ok === true),
       cand: (H0.candidates || []).some(function (c) { return c && c.key === "bbnow"; }) };
-    if (!real.week) { const free = pl.weeks.filter(function (w, i) { return i > 0 && w && !w.chip; }), t = free[free.length - 1]; if (t) { t.chip = "bboost"; t.planted = true; } }
+    plantBenchBoost(pl);
     if (!real.path) {
       const ws = JSON.parse(JSON.stringify(pl.weeks)).map(function (w, i) { return Object.assign(w, { chip: i === 0 ? "bboost" : (w.chip === "bboost" ? null : w.chip) }); });
       ws[0].epNet += 9.3;
@@ -871,7 +922,7 @@ const BBW = (function () {
     if (!cand) {
       const pc = H0.candidates.filter(function (c) { return c && c.key === "plan"; })[0];
       cand = { key: "bbnow", label: "Bench Boost now", score: { gameweek: B0.weeks[0].epNet, month: pc.score.month, season: B0.total, byPhase: [] },
-        chips: [{ gw: B0.weeks[0].gw, chip: "bboost" }].concat((pc.chips || []).filter(function (c) { return c.chip !== "bboost"; })), first: JSON.parse(JSON.stringify(B0.weeks[0])) };
+        chips: [{ gw: B0.weeks[0].gw, chip: "bboost" }].concat((pc.chips || []).filter(function (c) { return c.gw !== B0.weeks[0].gw && c.chip !== "bboost"; })), first: JSON.parse(JSON.stringify(B0.weeks[0])) };
       H0.candidates.push(cand);
     }
     H0.best.gameweek = "bbnow";
@@ -894,6 +945,7 @@ const FIX = {
   Meter: { props: { pct: 62, label: "Gameweek progress" }, text: ["label"], passthrough: true },
   /* Audit F-02/F-03: the line naming the solved plan above the app's own quick model; it renders only while the plan stands. */
   SolvedNote: { props: { mc: MCP, ctx: CTX, reveals: {}, where: "chips", text: "What follows is the app's own quick model." }, text: ["where", "text"] },
+  MatchStatus: { props: { gw: CTX.nextEvent, now: CTX.now }, text: [] },
   GwActionCard: {
     props: { plan: PLAN, ctx: CTX, mode: "simple", reveals: {}, onReveal: noop, onConfirm: noop, mc: MCP }, text: ["mode"],
     variants: [
@@ -941,7 +993,7 @@ const FIX = {
       { save: { mode: "local", err: { ui: "", state: "storage is blocked here" } }, update: false, onReload: noop, fresh: false, onImport: noop, check: "Nothing newer: this is the latest build." }
     ] },
   Tabs: { props: { tab: "command", onTab: noop }, text: ["tab"] },
-  Menu: { props: { mode: "simple", onMode: noop, onJump: noop }, text: ["mode"] },
+  Menu: { props: { mode: "simple", onMode: noop, onJump: noop }, text: ["mode"], variants: [{ mode: "full", onMode: noop, onJump: noop, plans: F("nextPlanMenu")(MCP, NEXT_T) }] },
   /* v110 D1: TabCommand ticks the dated checklist through App's on.done(key); the variant carries one tick in
      ctx.state.done, the other a match price typed on the Odds tab (the solved plan set aside) */
   TabCommand: { props: { ctx: CTX, ui: uiFor("command", true), on: { sec: noop, rev: noop, done: noop }, mc: MCP }, text: [],
@@ -1029,6 +1081,9 @@ const FIX = {
   SolioPanel: { props: { view: MCP_SOLIO ? F("solioView")(MCP_SOLIO, "classic") : { ok: false, why: "none" }, game: "classic", rev: allOpen(), onRev: noop }, text: ["game"],
     variants: [{ view: MCP_SOLIO ? F("solioView")(MCP_SOLIO, "draft") : { ok: false, why: "none" }, game: "draft", rev: allOpen(), onRev: noop },
       { view: F("solioView")(MCP, "classic"), game: "classic", rev: {}, onRev: noop }] },
+  /* 29 Dec 2026: the next gameweek's plan, its three parts, from the shipped block an hour before it was made (so no part has lapsed) */
+  NextPlanPanel: { props: { view: F("nextPlanView")(MCP, "classic", NEXT_T), rev: allOpen(), onRev: noop }, text: [],
+    variants: [{ view: F("nextPlanView")(MCP, "draft", NEXT_T), rev: allOpen(), onRev: noop }, { view: F("nextPlanView")(MCP, "redraft", NEXT_T), rev: { "df-redraft-board": true }, onRev: noop }] },
   PitchView: { props: { game: "Classic", caption: E235_CLS ? E235_CLS.caption : "", xi: E235_CLS ? E235_CLS.pitch.xi : [], subs: E235_CLS ? E235_CLS.pitch.subs : [] }, text: ["caption"],
     variants: E235_DRV ? [{ game: "Draft", caption: "Draft as is, no signings, " + E235_DRV.formation, xi: E235_DRV.people.xi, subs: E235_DRV.people.subs }] : [] },
   SeasonRunway: { props: { weeks: E235_WEEKS }, text: [], variants: [{ weeks: E235_WEEKS, reduced: true }, { weeks: E235_WEEKS.slice(0, 2) }] },
@@ -1553,13 +1608,13 @@ console.log("--- v110 D2 · the Classic plan panel ---");
   }
 
   // (1b) E-179/E-181: under the manager's choice the Plan tab prices it — his plan, the solver's best under the GW13 rule, never —
-  //      and names the rules; the Chips tab states the same rule from MANAGER_CHIPS
+  //      and names the saved decision. E-291 keeps the search floor distinct from the selected wildcard week.
   if (pl.managerChoice && T && okc(T.now) && okc(T.never)) {
     /* Restated 4 Dec 2026 (Part G): the totals moved behind the closed pl-choice reveal, so the panel is read with it open;
        the head and the verdict stay on first paint (PL-CHOICE below holds which part is where). */
     const rCh = tryRender("TabPlan", props({ ui: { mode: "full", tab: "plan", open: {}, reveals: { "pl-choice": true } } }));
     const ch = part(rCh.ok ? rCh.html : "", "plan-choice"), wcAt = function (r) { const x = (r.weeks || []).filter(function (y) { return y.chip === "wildcard"; })[0]; return x ? x.gw : null; };
-    const want = ["Your chip rules: no chip before GW13, Wildcard 1 in GW" + wcAt(pl), "Your plan, wildcard GW" + wcAt(pl) + ": " + f0(pl.total),
+    const want = ["The plan considers chips from GW13 and schedules Wildcard 1 for GW" + wcAt(pl), "Your plan, wildcard GW" + wcAt(pl) + ": " + f0(pl.total),
       "wildcard GW" + wcAt(T.now) + ": " + f0(T.now.total), "No wildcard to GW" + lastGw + ": " + f0(T.never.total)];
     const miss = want.filter(function (x) { return ch.indexOf(x) < 0; });
     assert("D2-E181-the-choice-panel-prices-the-manager's-GW19-wildcard-against-the-solver's-best-and-never-and-names-the-rules", has(h1, "plan-choice") && miss.length === 0 && /tolerance of about \d+/.test(ch) &&
@@ -1586,7 +1641,7 @@ console.log("--- v110 D2 · the Classic plan panel ---");
     };
     const facts = factsOf(SP);
     const closedOk = function (html) { const c = part(html, "plan-choice");
-      return /^Your chip rules: /.test(c) && /(costs about [\d.]+ points to GW\d+|level within the tolerance of about [\d.]+ points)/.test(c) &&
+      return /^The plan considers chips from GW13 and schedules Wildcard 1 for GW\d+\./.test(c) && /(costs about [\d.]+ points to GW\d+|level within the tolerance of about [\d.]+ points)/.test(c) &&
         /data-testid="rev-pl-choice" aria-expanded="false"/.test(html) && !has(html, "plan-choice-more") && facts.every(function (f) { return c.indexOf(f) < 0; }); };
     const openOk = function (html, fs) { const m = part(html, "plan-choice"); return /data-testid="rev-pl-choice" aria-expanded="true"/.test(html) && has(html, "plan-choice-more") && fs.every(function (f) { return m.indexOf(f) >= 0; }); };
     const rO = tryRender("TabPlan", props({ ui: { mode: "full", tab: "plan", open: {}, reveals: { "pl-choice": true } } }));
@@ -1622,7 +1677,23 @@ console.log("--- v110 D2 · the Classic plan panel ---");
   {
     const rc = tryRender("TabChips", { ctx: CTX, ui: uiFor("chips", true), on: ON, plan: PLAN, onConfirm: noop, mc: MCP });
     const rule = rc.ok ? part(rc.html, "ch-rule") : "";
-    assert("D2-E181-the-Chips-tab-states-the-manager's-rule-from-MANAGER_CHIPS", rc.ok && /Your rule\s*No chip before GW13; Wildcard 1 in GW19/.test(rule), "«" + rule + "»" + (rc.ok ? "" : " threw " + (rc.err && rc.err.message)));
+    // E-291. Exercise active, used and expired states even after the season moves to the second set.
+    const end = Date.parse(LIVE.events.find(function (e) { return e.id === 19; }).deadline_time);
+    const trial = function (now, spent) {
+      const chips = (LIVE.history.chips || []).filter(function (x) { return x.name !== "wildcard"; });
+      if (spent) chips.push({ name: "wildcard", event: 17 });
+      const live = Object.assign({}, LIVE, { history: Object.assign({}, LIVE.history, { chips: chips }) });
+      const state = Object.assign({}, CTX, { live: live, nextEvent: 19, now: now });
+      const result = tryRender("TabChips", { ctx: state, ui: uiFor("chips", false), on: ON, plan: PLAN, onConfirm: noop, mc: MCP });
+      return result.ok ? part(result.html, "ch-rule") : "";
+    };
+    const before = trial(end - 1, false), after = trial(end, false), spent = trial(end - 1, true);
+    assert("D2-E181-the-Chips-tab-shows-the-search-floor-and-the-planned-week-from-MANAGER_CHIPS",
+      rc.ok && /Chip plan\s*Search from GW13 · Wildcard 1 /.test(rule) && !/Your rule/.test(rule) &&
+      /Chip plan\s*Search from GW13 · Wildcard 1 planned for GW19/.test(before), "«" + rule + "» before «" + before + "»");
+    assert("E-291-the-Chips-tab-retires-the-planned-wildcard-at-expiry-or-on-use",
+      /Wildcard 1 window closed/.test(after) && /Wildcard 1 played in GW17/.test(spent) && !/planned for/.test(after + spent),
+      "expired «" + after + "» used «" + spent + "»");
   }
 
   // (2) the timing verdict: proved worse only on the objective proof, settled only beyond the tolerance
@@ -1969,7 +2040,7 @@ console.log("--- v110 D2 · the Classic plan panel ---");
       const ver = part(h1, "plan-horizons-verdict");
       /* E-239 (C) restated, not loosened: the candidates leave out Wildcard 1 now with the Free Hit (timing.nowFh), the path the
          Wildcard-now table prints on the same tab. Worked out here from its own weeks: where it beats the plan on a horizon by
-         more than H.tol the plan is "the best found ... with Wildcard 1 in GW<his week> (your rule)" with the margin; within H.tol
+         more than H.tol the plan is "the best found ... with Wildcard 1 in GW<plan week> (selected plan)" with the margin; within H.tol
          the verdict says level; otherwise the old wording, to the letter. */
       const hzTol = isFinite(H.tol) ? H.tol : 0;
       const nfOf = function (S) { const A = S.plan, B = S.timing && S.timing.nowFh, M = S.horizons && S.horizons.month;
@@ -1981,14 +2052,14 @@ console.log("--- v110 D2 · the Classic plan panel ---");
       const hzWant = function (S, hzl) { const HH = S.horizons, nf = nfOf(S), out = [], C2 = HH.candidates, bk = function (k) { return C2.filter(function (c) { return c.key === k; })[0]; };
         const b2 = HH.month.banked, rows = [["gameweek", "GW" + S.plan.weeks[0].gw, HH.plan.gameweek, bk(HH.best.gameweek).score.gameweek], ["month", HH.month.name, b2 + HH.plan.month, b2 + bk(HH.best.month).score.month], ["season", "total to GW" + S.plan.weeks[S.plan.weeks.length - 1].gw, HH.plan.season, bk(HH.best.season).score.season]];
         rows.forEach(function (r) { const hk = r[0], what = r[1], mine = r[2], best = r[3], top = bk(HH.best[hk]).key === "plan" || best - mine <= 0.05, d = nf ? nf[hk] - HH.plan[hk] : null;
-          out.push(top && d !== null && d > hzl ? "the best found for " + what + " with Wildcard 1 in GW" + nf.wc + " (your rule); Wildcard 1 now is " + f1(d) + " ahead there"
+          out.push(top && d !== null && d > hzl ? "the best found for " + what + " with Wildcard 1 in GW" + nf.wc + " (selected plan). Wildcard 1 now is " + f1(d) + " ahead there"
             : top && d !== null && Math.abs(d) <= hzl ? "level with Wildcard 1 now for " + what : top ? "the best found for " + what : f1(best - mine) + " short of the best " + what); });
         return out; };
       // the C rule as a predicate on any verdict: a horizon Wildcard 1 now beats by more than the tolerance is never called the best found without the rule and the margin
       const cRule = function (S, v) { const nf = nfOf(S), HH = S.horizons, bad = []; if (!nf) return bad;
         [["gameweek", "GW" + S.plan.weeks[0].gw], ["month", HH.month.name], ["season", "total to GW" + S.plan.weeks[S.plan.weeks.length - 1].gw]].forEach(function (r) {
           const d = nf[r[0]] - HH.plan[r[0]], k = v.indexOf("the best found for " + r[1]);
-          if (d > hzTol && k >= 0 && v.slice(k).indexOf("the best found for " + r[1] + " with Wildcard 1 in GW" + nf.wc + " (your rule); Wildcard 1 now is " + f1(d) + " ahead") !== 0) bad.push(r[1] + ": called the best found, Wildcard 1 now " + f1(d) + " ahead");
+          if (d > hzTol && k >= 0 && v.slice(k).indexOf("the best found for " + r[1] + " with Wildcard 1 in GW" + nf.wc + " (selected plan). Wildcard 1 now is " + f1(d) + " ahead") !== 0) bad.push(r[1] + ": called the best found, Wildcard 1 now " + f1(d) + " ahead");
           if (Math.abs(d) <= hzTol && k >= 0) bad.push(r[1] + ": called the best found, level with Wildcard 1 now"); });
         return bad; };
       const vWant = hzWant(SP, hzTol);
@@ -2118,8 +2189,8 @@ console.log("--- v110 D2 · the Classic plan panel ---");
         c4.score.month = H4.plan.month + 3; c4.score.season = H4.plan.season; H4.best.month = rival.key;
         const r4 = tryRender("TabPlan", props({ mc: mcWith(P4), ui: { mode: "full", tab: "plan", open: {}, reveals: { "pl-horizons": true } } }));
         const v4 = r4.ok ? part(r4.html, "plan-horizons-verdict") : "", c4t = r4.ok ? part(r4.html, "plan-horizons-chase") : "";
-        assert("D2-E181-a-horizon-best-that-moves-the-manager's-wildcard-week-is-never-called-free-and-says-it-breaks-his-choice",
-          r4.ok && !/chasing [^;]*\(\+3\.0\)[^;]*free choice/.test(v4) && /against your GW\d+ choice/.test(c4t),
+        assert("D2-E181-a-horizon-best-that-moves-the-planned-wildcard-week-is-never-called-free-and-names-the-change",
+          r4.ok && !/chasing [^;]*\(\+3\.0\)[^;]*free choice/.test(v4) && /compared with GW\d+ in the plan/.test(c4t),
           "verdict «" + v4.slice(0, 200) + "» · behind the reveal «" + c4t.slice(0, 200) + "»");
       }
       const withBest = function (gain, costPts) {
@@ -3423,7 +3494,7 @@ console.log("--- v110 D1 · Today: the landing card and the Command tab ---");
     if (!r.ok) bad.push("threw " + (r.err && r.err.message));
     if (!/^Classic\b/.test(why) || why.indexOf(f0(pl.total) + " expected points to GW" + lastGw) < 0) bad.push("why «" + why.slice(0, 120) + "»");
     if (pl.managerChoice && T && okc(T.now)) {   // E-179/E-181: the solver's own best is priced beside the manager's plan
-      if (why.indexOf("with your rules (no chip before GW13") < 0 || why.indexOf(f0(T.now.total) + " (" + sgn(pl.total - T.now.total) + (isFinite(pl.freeHitGw) ? "; it holds the free hit, yours plays it in GW" + pl.freeHitGw : "") + ")") < 0) bad.push("why lacks the solver's own best and the cost of the choice, " + f0(T.now.total) + " (" + sgn(pl.total - T.now.total) + (isFinite(pl.freeHitGw) ? "; it holds the free hit, yours plays it in GW" + pl.freeHitGw : "") + ")");   // E-209: and, once yours plays the free hit, that the solver's holds it
+      if (why.indexOf("with chips considered from GW13") < 0 || /with your rules/.test(why) || why.indexOf(f0(T.now.total) + " (" + sgn(pl.total - T.now.total) + (isFinite(pl.freeHitGw) ? "; it holds the free hit, yours plays it in GW" + pl.freeHitGw : "") + ")") < 0) bad.push("why lacks the solver's own best and the cost of the choice, " + f0(T.now.total) + " (" + sgn(pl.total - T.now.total) + (isFinite(pl.freeHitGw) ? "; it holds the free hit, yours plays it in GW" + pl.freeHitGw : "") + ")");   // E-209: and, once yours plays the free hit, that the solver's holds it
     } else if (nw && why.indexOf(sgn(pl.total - nw.total)) < 0) bad.push("why lacks the edge over the best plan that keeps the wildcard, " + sgn(pl.total - nw.total));
     if (!r0 || cost.indexOf(cash(r0.bank)) < 0) bad.push("cost lacks the replayed bank " + (r0 ? cash(r0.bank) : "?"));
     if (r0 && /budget line/.test(cost) !== (r0.bank < 0.35)) bad.push("the budget-line warning against a replayed bank of " + cash(r0.bank));
@@ -3679,6 +3750,117 @@ console.log("--- v110 D1 · Today: the landing card and the Command tab ---");
     assert("D1-every-stat-row-in-the-Command-tab's-new-sections-names-its-game-none-names-both-and-the-season-panels-carry-a-Classic-tag-E118", r.ok && bad.length === 0,
       bad.slice(0, 5).join("; ") || "rows labelled, season panels tagged");
   }
+})();
+
+/* ---------------------------------------------------------------- 6d2. the Lab tab: the model tournament's promotion text (E-293)
+
+   GW17 opened the shared gate for player xG. The panel's Promotable line followed the engine; its sentence and the
+   browser check still said nothing had passed. Both states are proved here without a browser: on made-up gates
+   through tourGateText, and on the rendered panel for the day's data and for the same data cut back to its first
+   three gameweeks, where no gate can be open. */
+console.log("");
+console.log("--- E-293 · the Lab tab: the tournament's promotion text follows the engine's gates, both ways ---");
+(function () {
+  const TG = F("tourGateText"), TOUR = F("tournament");
+  if (!assert("TG0-the-page-has-its-gate-text-function-and-the-engine's-tournament", typeof TG === "function" && typeof TOUR === "function",
+    "tourGateText " + typeof TG + ", tournament " + typeof TOUR)) return;
+  const gate = function (name, T, wins, hold, ok, reasons) {
+    return { challenger: name, transitions: T, wins: wins, holdout: hold, need: 3, needHoldout: 2, promotable: ok, reasons: reasons || [] };
+  };
+  const mk = function (rows, T, crps) {
+    return { transitions: T, promotableCrps: crps === true, promotable: rows.some(function (r) { return r[4]; }),
+      models: rows.map(function (r) { return { key: r[0], name: r[1], wins: r[2], holdout: r[3], promotable: r[4], gate: gate(r[1], T, r[2], r[3], r[4], r[5]) }; }) };
+  };
+  const none = mk([["a", "Alpha", 5, 1, false, ["the trailing hold-out is 1 gameweek; the gate needs 2"]], ["b", "Beta", 2, 0, false, ["2 of 9 won; the gate needs 3"]]], 9, false);
+  const one = mk([["a", "Alpha", 5, 2, true, []], ["b", "Beta", 2, 0, false, ["2 of 9 won; the gate needs 3"]]], 9, false);
+  const two = mk([["a", "Alpha", 5, 2, true, []], ["b", "Beta", 4, 2, true, []]], 9, true);
+  const tN = TG(none, none.models[0]), t1 = TG(one, one.models[0]), t2 = TG(two, two.models[0]), t0 = TG({ transitions: 0, models: [] }, null);
+  assert("TG1-with-no-gate-open-the-text-says-not-yet-names-the-leader-and-gives-the-engine's-reason",
+    tN.kv === "not yet" && tN.tone === "out" &&
+      tN.line === "Alpha leads the table and led 5 of the 9 transitions, and it promotes nothing: the shared gate wants 3 scored transitions, 3 of them led and the last 2 led in a row; for the leader, the trailing hold-out is 1 gameweek; the gate needs 2" &&
+      /drives nothing yet/.test(tN.tail), JSON.stringify(tN).slice(0, 300));
+  assert("TG2-with-one-gate-open-the-text-says-so-with-that-model's-own-count-and-still-promotes-nothing",
+    t1.kv === "gate cleared, drives nothing" &&
+      t1.line.indexOf("Alpha (5 of 9 led, the last 2 in a row) has cleared the shared gate (3 scored transitions, 3 of them led and the last 2 led in a row), and that promotes nothing: no tournament model is wired to the plan") === 0 &&
+      /read on CRPS, the same gate has not been cleared$/.test(t1.line) && t1.line.indexOf("Beta") < 0 && /still drives nothing/.test(t1.tail),
+    JSON.stringify(t1).slice(0, 360));
+  assert("TG3-with-two-gates-open-both-are-named-and-the-CRPS-clause-goes-when-that-gate-is-open-too",
+    t2.line.indexOf("Alpha (5 of 9 led, the last 2 in a row) and Beta (4 of 9 led, the last 2 in a row) have cleared the shared gate") === 0 &&
+      t2.line.indexOf("CRPS") < 0 && /promotes nothing/.test(t2.line), JSON.stringify(t2).slice(0, 300));
+  {
+    /* E-294: the simulation's junk reached this function only in the full gate; its kinds are tried here too */
+    const junk = [undefined, null, NaN, -3, "x", true, [], {}, function () {}, { models: "x" }, { models: [null, 4, "m", {}], transitions: "9" },
+      { models: [{ promotable: true, gate: {} }, { promotable: true, gate: { wins: NaN, transitions: {}, holdout: "2" }, name: {} }] },
+      { models: [{ name: "Alpha", gate: { reasons: [undefined, "NaN of them", { a: 1 }, "a real reason"] } }], transitions: 4 }];
+    const dirty = [];
+    junk.forEach(function (a, i) { junk.forEach(function (b, k) {
+      let out = null;
+      try { out = TG(a, b && typeof b === "object" && !Array.isArray(b) && b.models ? b.models[0] : b); } catch (e) { dirty.push(i + "," + k + " threw " + e.message); return; }
+      ["kv", "tone", "line", "tail"].forEach(function (f) { if (typeof out[f] !== "string" || /undefined|NaN|\[object Object\]/.test(out[f])) dirty.push(i + "," + k + " ." + f + " = " + JSON.stringify(out[f]).slice(0, 70)); });
+    }); });
+    const kept = TG(junk[12], junk[12].models[0]).line;
+    assert("TG4b-junk-in-either-argument-never-throws-and-never-prints-undefined-NaN-or-an-object",
+      dirty.length === 0 && /for the leader, a real reason$/.test(kept), dirty.length ? dirty.slice(0, 3).join(" | ") : junk.length * junk.length + " pairs; a reason that is not clean text is dropped and the clean one kept");
+  }
+  assert("TG4-with-nothing-scored-the-text-says-so-and-does-not-throw",
+    t0.kv === "not yet" && t0.line.indexOf("No model has been scored yet, and it promotes nothing") === 0, JSON.stringify(t0).slice(0, 200));
+
+  /* the rendered panel, judged by one rule against the engine's own tournament on the same data */
+  const plainT = function (html) {
+    return String(html).replace(/<style[^>]*>[\s\S]*?<\/style>/gi, "").replace(/<!--[\s\S]*?-->/g, "").replace(/<[^>]*>/g, " ")
+      .replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, "\"").replace(/&#x27;|&#39;/g, "'")
+      .replace(/\s+/g, " ").replace(/ ([,.;:])/g, "$1").trim();
+  };
+  const panel = function (live) {
+    const p = {}; Object.keys(FIX.TabLab.props).forEach(function (k) { p[k] = FIX.TabLab.props[k]; });
+    p.ctx = Object.assign({}, CTX, { live: live }); p.ui = { mode: "full", tab: "lab", open: { "lab-tour": true }, reveals: {} };
+    const r = tryRender("TabLab", p);
+    if (!r.ok) return "THREW " + (r.err && r.err.message);
+    const a = r.html.indexOf('data-section="lab-tour"'); if (a < 0) return "";
+    const b = r.html.indexOf('data-section="', a + 10);
+    return plainT(r.html.slice(a, b < 0 ? r.html.length : b));
+  };
+  const fits = function (txt, tour) {
+    const passed = tour.models.filter(function (m) { return m.promotable === true; });
+    const kv = passed.length ? /Promotable gate cleared, drives nothing/.test(txt) && !/Promotable not yet/.test(txt)
+      : /Promotable not yet/.test(txt) && txt.indexOf("gate cleared") < 0;
+    const named = passed.every(function (m) { return txt.indexOf(m.name + " (" + m.gate.wins + " of " + m.gate.transitions + " led, the last " + m.gate.holdout + " in a row)") >= 0; }) &&
+      (passed.length ? /cleared the shared gate/.test(txt) : /leads the table and led|No model has been scored yet/.test(txt));
+    return kv && named && /promotes nothing/.test(txt) && /drives nothing/.test(txt) && txt.indexOf(tour.models.length + " models score the next gameweek") >= 0 &&
+      !/Eight models|three transitions ahead|-gameweek hold-out, and there/.test(txt);
+  };
+  const flip = function (tour) { const t = clone(tour); t.models.forEach(function (m) { m.promotable = !m.promotable; }); return t; };
+  const cut = function (live, n) {
+    const L = clone(live), ks = Object.keys(L.gw || {}).map(Number).filter(isFinite).sort(function (x, y) { return x - y; });
+    ks.slice(n).forEach(function (k) { delete L.gw[k]; delete L.gw[String(k)]; });
+    return L;
+  };
+  const day = TOUR(CTX.live), dayTxt = panel(CTX.live);
+  const dayOpen = day.models.filter(function (m) { return m.promotable === true; }).map(function (m) { return m.name; });
+  assert("TG5-the-rendered-panel-agrees-with-the-engine's-tournament-on-the-day's-data",
+    fits(dayTxt, day), day.transitions + " transitions, past the gate: " + (dayOpen.length ? dayOpen.join(", ") : "none") + "; the panel's sentence: " + (function () { const i = dayTxt.indexOf("decision-grade in either direction."); return i < 0 ? dayTxt.slice(0, 150) : dayTxt.slice(i + 36, i + 500); })());
+  const early = cut(CTX.live, 3), earlyT = TOUR(early), earlyTxt = panel(early);
+  assert("TG6-cut-back-to-three-gameweeks-no-gate-is-open-and-the-panel-says-not-yet",
+    earlyT.models.every(function (m) { return m.promotable === false; }) && earlyT.transitions < 3 && fits(earlyTxt, earlyT) && /Promotable not yet/.test(earlyTxt),
+    earlyT.transitions + " transitions; panel: " + earlyTxt.slice(0, 150));
+  /* a state with a gate open, found on the recorded gameweeks: the day's own if it has one, else the longest earlier run that has */
+  let openL = dayOpen.length ? CTX.live : null, openAt = dayOpen.length ? "the day's data" : "";
+  if (!openL) {
+    const n = Object.keys(CTX.live.gw || {}).length;
+    for (let k = n - 1; k >= 4 && !openL; k--) { const L = cut(CTX.live, k); if (TOUR(L).promotable === true) { openL = L; openAt = "the first " + k + " gameweeks"; } }
+  }
+  if (!openL) console.log("SKIP TG7 — no run of the recorded gameweeks has a gate open, so the open state is proved on made-up gates only (TG2, TG3)");
+  else {
+    const oT = TOUR(openL), oTxt = panel(openL);
+    assert("TG7-with-a-gate-open-on-recorded-gameweeks-the-panel-names-the-model-and-still-promotes-nothing",
+      oT.promotable === true && fits(oTxt, oT) && /Promotable gate cleared, drives nothing/.test(oTxt),
+      openAt + ": " + oT.models.filter(function (m) { return m.promotable; }).map(function (m) { return m.name + " " + m.gate.wins + " of " + m.gate.transitions; }).join(", "));
+  }
+  assert("TG8-mutations-each-panel-judged-against-the-opposite-verdict-and-the-old-fixed-sentence-are-caught",
+    !fits(dayTxt, flip(day)) && !fits(earlyTxt, flip(earlyT)) &&
+      !fits(dayTxt.replace(/(\d+) models score the next gameweek/, "Eight models score the next gameweek"), day) &&
+      !fits(earlyTxt.replace("Promotable not yet", "Promotable gate cleared, drives nothing"), earlyT),
+    "four planted faults");
 })();
 
 /* ---------------------------------------------------------------- 6e. v110 §5 D6 — the Lab tab: method, limits, dated sources
@@ -4678,7 +4860,25 @@ console.log("--- 4 Dec 2026 · Bench Boost now, viewer export, survivor in play,
       ldRule(hL, SP0, MS) && !ldRule(hLW, SP0, MS),
     "none «" + partOf(hLN, "ld-why-bbnow").slice(0, 90) + "» · swapped «" + partOf(hLW, "ld-why-bbnow").slice(0, 110) + "»");
   const weekLine = function (mc, gw) { const html = planR(mc, { "pl-week": true }); let k = -1, out = "";
-    while ((k = html.indexOf('data-testid="plan-week-xi"', k + 1)) >= 0) { const t = vt(html.slice(html.lastIndexOf("<", k), html.indexOf("</div>", k))); if (t.indexOf("GW" + gw + " eleven ") === 0) out = t; } return out; };
+    while ((k = html.indexOf('data-testid="plan-week-xi"', k + 1)) >= 0) { const t = vt(html.slice(html.lastIndexOf("<", k), html.indexOf("</div>", k))); if (t.indexOf("GW" + gw + " eleven ") === 0 || t.indexOf("GW" + gw + " (your own team, fixed by your rule) eleven ") === 0) out = t; } return out; };   // 29 Dec 2026 (E-286): a fixed week's line opens with its own words
+  // Exercise the one-week cut even on a multi-week build. Only the constructed week may print the gain.
+  {
+    const cut = clone(SP0), first = clone(MCP.PLAN.plan.weeks.find(function (w) { return w.gw === 19 && w.chip === "wildcard"; }) || w0);
+    first.gw = 19; first.chip = "wildcard";
+    cut.plan.weeks = [clone(first)];
+    const second = plantBenchBoost(cut.plan);
+    const bb = { path: "plan", gw: 20, epGain: 15.186, simGain: 13.682, simSe: 0.039, chipSide: {}, baseSide: {} };
+    const fixture = withBS(mcOf(cut, CERT_BB), { n: 20000, seed: 20261201, weeks: [bb] });
+    const firstLine = weekLine(fixture, 19), secondLine = weekLine(fixture, 20);
+    assert("BB6-E286-the-single-GW19-wildcard-keeps-its-fifteen-and-only-the-added-GW20-shows-the-Bench-Boost-gain",
+      cut.plan.weeks.length === 2 && JSON.stringify(cut.plan.weeks[0]) === JSON.stringify(first) &&
+      second === cut.plan.weeks[1] && second.gw === 20 && second.chip === "bboost" && second.constructed && second.planted &&
+      !second.in.length && !second.out.length && !second.used && !second.hits && second.xi !== cut.plan.weeks[0].xi &&
+      ["xi", "bench", "gk2", "squad"].every(function (k) { return JSON.stringify(second[k]) === JSON.stringify(first[k]); }) &&
+      firstLine !== "" && !/Bench Boost|substitutions counted/.test(firstLine) &&
+      secondLine.includes("worth about 13.7 with substitutions counted (15.2 on expected points)"),
+      "GW19 " + firstLine.slice(-75) + " / GW20 " + secondLine.slice(-140));
+  }
   /* 11 Dec 2026 (E-238) restated for the state after the chip is played. The world's plan always holds a Bench Boost week now (the
      block's own, or one planted on the last chipless week), so the two rules below run every week. The state the GW15 block is
      in has its own rule: a plan with no Bench Boost week prints the chip's words on no week line, with or without a bbSubs
@@ -4752,13 +4952,19 @@ console.log("--- 4 Dec 2026 · Bench Boost now, viewer export, survivor in play,
         : "no bbSubs in data/pre.json, " + (dueBb ? "though the plan holds a Bench Boost week" : "and none is due: the plan and its paths play no Bench Boost") + "; a fresh recompute gives " + (fresh ? fresh.weeks.length + " week(s)" : "none")));
     // the planted Bench Boost plan, through the pipeline's own call: weeks that pass, the same twice
     const PJx = JSON.parse(JSON.stringify(PJ));
-    { const free = PJx.plan.weeks.filter(function (w, i) { return i > 0 && w && !w.chip; }), t = free[free.length - 1];
-      if (!PJx.plan.weeks.some(function (w) { return w && w.chip === "bboost"; }) && t) t.chip = "bboost";
-      if (!(PJx.timing && PJx.timing.bbNow)) { PJx.timing = PJx.timing || {}; const ws = JSON.parse(JSON.stringify(PJ.plan.weeks)); if (ws[0].chip !== "freehit" && ws[0].chip !== "wildcard") { ws[0].chip = "bboost"; PJx.timing.bbNow = { ok: true, constructed: true, weeks: ws }; } } }
+    const expectedBb = plantBenchBoost(PJx.plan);
+    if (!(PJx.timing && PJx.timing.bbNow)) {
+      PJx.timing = PJx.timing || {};
+      const ws = clone(PJ.plan.weeks);
+      if (ws[0].chip !== "freehit" && ws[0].chip !== "wildcard") {
+        ws[0].chip = "bboost";
+        PJx.timing.bbNow = { ok: true, constructed: true, weeks: ws };
+      }
+    }
     let p1 = null, p2 = null, whyP = "";
     try { p1 = bbFn(MCJ, PJx, undefined) || null; p2 = bbFn(MCJ, PJx, undefined) || null; } catch (e) { whyP = String(e && e.message || e); }
     assert("BB7-on-a-plan-with-a-Bench-Boost-week-(the-block's-own-or-planted)-the-pipeline's-recompute-gives-weeks-that-pass-the-same-twice",
-      !whyP && weeksOk(p1) && JSON.stringify(p1) === JSON.stringify(p2) && p1.weeks.some(function (w) { return w.path === "plan"; }),
+      !whyP && weeksOk(p1) && JSON.stringify(p1) === JSON.stringify(p2) && p1.weeks.some(function (w) { return w.path === "plan" && w.gw === expectedBb.gw; }),
       whyP || (p1 ? p1.weeks.map(function (w) { return w.path + " GW" + w.gw + " ep " + w.epGain + " sim " + w.simGain + " se " + w.simSe; }).join(" · ") : "the recompute gave nothing for a plan that holds a Bench Boost week"));
     // mutations: simGain five over epGain, on the shipped block where it has weeks and on the planted recompute always; and a block the state does not produce
     const bend = function (blk) { const b = JSON.parse(JSON.stringify(blk)); b.weeks[0].simGain = b.weeks[0].epGain + 5; return b; };
@@ -5058,18 +5264,26 @@ console.log("--- 4D · the pitch view, the season runway and the certainty range
      every run: a week moved to 62.04 must read "62.0" on its bar, in the table, in the runway's text equivalent and from
      xpFig itself. The mutation is the old raw number. */
   {
-    const PW0 = copy(MCP.PLAN); PW0.plan.weeks[1].epNet = 62.04; PW0.plan.weeks[1].ep = 62.04;
+    /* 29 Dec 2026 (E-286): the week is the second where the plan has one and the only week where it has not. The GW18 plan is two
+       weeks long (GW18, then the wildcard in GW19) and the GW19 plan will be one. */
+    const wi0 = Math.min(1, MCP.PLAN.plan.weeks.length - 1);
+    const PW0 = copy(MCP.PLAN); PW0.plan.weeks[wi0].epNet = 62.04; PW0.plan.weeks[wi0].ep = 62.04;
     const rW0 = tryRender("TabPlan", tabProps("TabPlan", UI("plan", { "plan-solved": true }, { "pl-week": true }), { mc: Object.assign({}, MCP, { PLAN: PW0 }) }));
     const hW0 = rW0.ok ? rW0.html : "", a0 = hW0.indexOf('data-testid="plan-runway"'), t0 = hW0.indexOf('data-testid="plan-week-table"', a0);
-    const b0 = a0 < 0 ? [] : barsOf(hW0.slice(a0, t0 < 0 ? hW0.length : t0)), bar = b0.filter(function (b) { return b.gw === PW0.plan.weeks[1].gw; })[0];
+    const b0 = a0 < 0 ? [] : barsOf(hW0.slice(a0, t0 < 0 ? hW0.length : t0)), bar = b0.filter(function (b) { return b.gw === PW0.plan.weeks[wi0].gw; })[0];
     const tbl0 = t0 < 0 ? [] : (hW0.slice(t0, t0 + 40000).match(/<span class="rt">(-?[0-9.]+)<\/span>/g) || []).map(function (x) { return /([-0-9.]+)/.exec(x)[1]; });
     const lab0 = attr((/<svg class="rw-svg"[^>]*>/.exec(hW0) || [""])[0], "aria-label") || "";
-    const whole = function (fig) { return fig === "62.0" && tbl0[1] === fig && lab0.indexOf("GW" + PW0.plan.weeks[1].gw + " " + fig) >= 0; };
+    const whole = function (fig) { return fig === "62.0" && tbl0[wi0] === fig && lab0.indexOf("GW" + PW0.plan.weeks[wi0].gw + " " + fig) >= 0; };
     assert("RW1-a-week-whose-figure-is-a-whole-number-reads-the-same-on-its-bar-in-the-week-table-and-in-the-text-equivalent",
-      !!bar && whole(bar.ep) && F("xpFig")(62.04) === "62.0" && F("xpFig")(62) === "62.0" && F("xpFig")(NaN) === "—", (bar ? "bar «" + bar.ep + "»" : "no bar") + " · table «" + tbl0[1] + "»");
+      !!bar && whole(bar.ep) && F("xpFig")(62.04) === "62.0" && F("xpFig")(62) === "62.0" && F("xpFig")(NaN) === "—", (bar ? "bar «" + bar.ep + "»" : "no bar") + " · table «" + tbl0[wi0] + "»");
     assert("RW1-mutation-the-raw-number-on-the-bar-is-caught", !whole(String(Number((62.04).toFixed(1)))), "«" + String(Number((62.04).toFixed(1))) + "»");
   }
-  const hSwap = copy(bars); { const t = hSwap[0].rectH; hSwap[0].rectH = hSwap[2].rectH; hSwap[2].rectH = t; }
+  /* 29 Dec 2026 (E-286): the two bars swapped were the first and the third, and a two-week plan has no third: the suite stopped here
+     on the GW18 block. They are now the tallest and the shortest of the bars there are (so the swap always moves a height); a plan
+     of one week, or of weeks drawn to the same height, has its one height halved instead. */
+  const hSwap = copy(bars); { const by = hSwap.slice().sort(function (a, b) { return a.rectH - b.rectH; }), lo = by[0], hi = by[by.length - 1];
+    if (hSwap.length >= 2 && hi.rectH - lo.rectH > 2) { const t = lo.rectH; lo.rectH = hi.rectH; hi.rectH = t; lo.h = lo.rectH; hi.h = hi.rectH; }
+    else { hSwap[0].rectH = hSwap[0].rectH / 2; } }   // one bar (29 Dec 2026, E-291): the drawn height halved and data-h left as it was; moved with it, the rule had nothing to find
   const chipOff = copy(bars); chipOff.filter(function (b) { return b.chip; })[0].label = "";
   const chipOther = copy(bars); { const c = chipOther.filter(function (b) { return b.chip; })[0]; c.chip = c.chip === "BB" ? "FH" : "BB"; c.label = c.chip; }
   assert("RW1-mutation-two-weeks'-heights-swapped-a-missing-chip-label-and-a-chip-on-the-wrong-colour-are-each-caught",
@@ -6627,6 +6841,59 @@ console.log("--- E-229 · calibrated chances lead; drawn figures are named ---")
 })();
 
 // ---------------------------------------------------------------- 7g. Second view (Solio Analytics), E-236
+/* NP (29 Dec 2026): the next gameweek's plan. Held on the shipped data/next_plan.json when there is one:
+   NP1 the fifteen is legal (15 different players, 2-5-5-3, no more than 3 a club) and, on the block it was solved on, the page works out the
+       solver's own totals; NP8 the page follows its data (injury, price, claim taken, claim landed, a player gone); NP2 every part is drawn before its own deadline and never after it; NP3 an unknown id or
+       junk draws nothing and never throws; NP4 neither game's part carries the other's words (N3); NP5 the solved plan's own sections are the
+       same bytes with and without it. */
+(function (MCP) {   // its own world, read from the shipped file: an earlier section moves players between the Draft rosters of the shared MCP
+  const V = F("nextPlanView"), N = MCP.PRE.nextPlan, none = function (v) { return !!v && v.ok === false; };
+  assert("NP3-junk-in-any-slot-answers-ok-false-and-never-throws", [null, undefined, 7, "x", [], {}, { PRE: { nextPlan: 5 } }, { PRE: { nextPlan: { classic: { until: "2099-01-01", fifteen: 3 } } }, MC: { players: [null, 4] }, E: {} }].every(function (m) {
+    return ["classic", "draft", "redraft", "other", null].every(function (g) { return none(V(m, g, 1)); }); }), "");
+  if (!N) { assert("NP0-no-next-plan-in-this-build-draws-no-section", ["classic", "draft", "redraft"].every(function (g) { return none(V(MCP, g, NEXT_T)); }), "absent"); return; }
+  const by = {}; MCP.MC.players.forEach(function (p) { by[p.id] = p; });
+  const legal = function (C) {
+    const n = [0, 0, 0, 0, 0], club = {}; C.fifteen.forEach(function (i) { n[by[i].p]++; club[by[i].t] = (club[by[i].t] || 0) + 1; });
+    return new Set(C.fifteen).size === 15 && n.slice(1).join("-") === "2-5-5-3" && Object.keys(club).every(function (k) { return club[k] <= 3; }); };   // frozen-ok: rules of the game (a squad is 15, 2-5-5-3, 3 a club)
+  assert("NP1-the-wildcard-fifteen-is-legal", legal(N.classic), "");
+  assert("NP1-mutation-a-double-player-and-a-keeper-for-a-forward-are-each-caught", !legal({ fifteen: N.classic.fifteen.slice(1).concat([N.classic.fifteen[2]]) }) && !legal({ fifteen: N.classic.fifteen.slice(0, 14).concat([MCP.MC.players.filter(function (p) { return p.p === 1 && N.classic.fifteen.indexOf(p.id) < 0; })[0].id]) }), "");
+  const c = V(MCP, "classic", NEXT_T), d = V(MCP, "draft", NEXT_T), r = V(MCP, "redraft", NEXT_T);
+  /* the page's figures against the solver's own answers (kept in `solved`), only on the block it was solved on: on any later block the
+     engine's figures are the right ones and `solved` is history */
+  const near = function (t, v) { return t.indexOf(v.toFixed(1)) >= 0; }, S = N.solved;
+  assert("NP1-on-the-block-it-was-solved-on-the-page-works-out-the-solver's-own-cost-points-and-Draft-totals", c.ok && d.ok && r.ok && (MCP.PRE.hash !== N.hash || (near(c.lead, S.cost) && near(c.lead, S.ep) && c.lead.indexOf("January " + Math.round(S.month) + " ") > 0 && near(d.lines.join(" "), S.draftEp) && near(d.lines.join(" "), S.draftNow) && near(d.lines.join(" "), S.draftOpp))),
+    (MCP.PRE.hash === N.hash ? "held: " : "another block, not compared: ") + c.lead + " · " + d.lines.join(" "));
+  /* NP8: the page follows its data. Each change is planted in a copy of the block and the engine rebuilt on it. */
+  const world = function (f) { const M = JSON.parse(JSON.stringify(MCP.MC)), q = {}; M.players.forEach(function (p) { q[p.id] = p; }); f(M, q); return { MC: M, PLAN: MCP.PLAN, PRE: MCP.PRE, E: MCB.MCEngine.create(M) }; };
+  const one = N.classic.fifteen.filter(function (i) { return c.xi.indexOf(by[i].n) >= 0; })[0], notMine = N.classic.fifteen.filter(function (i) { return !MCP.E.classicSquad().squad.some(function (p) { return p.id === i; }); })[0];
+  const hurt = V(world(function (M, q) { q[one].st = "i"; q[one].cop = 0; }), "classic", NEXT_T);
+  assert("NP8-an-injury-in-the-data-is-named-and-takes-the-player-out-of-the-eleven", c.warn.join().indexOf(by[one].n + " (0%") < 0 && hurt.ok && hurt.warn.join().indexOf(by[one].n + " (0% to play)") >= 0 && hurt.xi.split(". Captain")[0].split(/[;,] /).indexOf(by[one].n) < 0, hurt.warn.join(" ") + " · " + hurt.xi);
+  const dear = V(world(function (M, q) { q[notMine].pr += 3; }), "classic", NEXT_T);
+  assert("NP8-a-price-rise-that-breaks-the-budget-is-said", dear.ok && /over what you can spend/.test(dear.warn.join()) && !/over what you can spend/.test(c.warn.join()), dear.warn.join(" "));
+  const k0 = N.draft.claims[0], rival = Object.keys(MCP.MC.draft.rosters).filter(function (x) { return x !== MCP.MC.draft.me; })[0];
+  const gone = V(world(function (M, q) { q[k0["in"]].do = rival; }), "draft", NEXT_T), mine = V(world(function (M, q) { q[k0["in"]].do = M.draft.me; M.draft.rosters[M.draft.me] = M.draft.rosters[M.draft.me].filter(function (i) { return i !== k0.out; }).concat([k0["in"]]); }), "draft", NEXT_T);
+  assert("NP8-a-claim-taken-by-a-rival-and-a-claim-already-landed-are-each-said-and-their-player-is-only-in-the-eleven-when-he-is-his", gone.ok && mine.ok && gone.claims[0].state === "gone" && gone.xi.indexOf(by[k0["in"]].n) < 0 && mine.claims[0].state === "done", gone.claims[0].why + " · " + mine.claims[0].why);
+  const top = r.board[0], down = V(world(function (M, q) { q[top.id].st = "u"; }), "redraft", NEXT_T);
+  assert("NP8-a-player-who-leaves-the-league-leaves-the-board", down.ok && down.board.length === r.board.length && !down.board.some(function (x) { return x.id === top.id; }), down.ok ? down.board[0].name : "");
+  assert("NP2-each-part-is-drawn-up-to-its-own-deadline-and-not-from-it", [["classic", N.classic.until], ["draft", N.draft.until], ["redraft", N.redraft.until]].every(function (x) { const t = Date.parse(x[1]); return V(MCP, x[0], t - 1).ok && none(V(MCP, x[0], t)) && none(V(MCP, x[0], NaN)); }), "");
+  const bad = function (part, f) { const M = JSON.parse(JSON.stringify(N)); f(M); return none(V(Object.assign({}, MCP, { PRE: Object.assign({}, MCP.PRE, { nextPlan: M }) }), part, NEXT_T)); };
+  assert("NP3-an-id-the-block-does-not-hold-and-floors-that-are-not-four-numbers-draw-nothing", bad("classic", function (M) { M.classic.fifteen[0] = 999999; }) && bad("draft", function (M) { M.draft.claims[0]["in"] = 999999; }) && bad("redraft", function (M) { M.redraft.floors = [1, 2]; }), "");
+  const menu = function (t) { return F("nextPlanMenu")(MCP, t).map(function (x) { return x.tab + ":" + x.id; }).join(); };
+  assert("NP7-the-menu-names-each-part-while-it-is-ahead-of-its-deadline-and-none-after", menu(NEXT_T) === "plan:plan-next,draft:df-next,draft:df-redraft" && menu(Date.parse(N.classic.until)) === "draft:df-redraft" && menu(Date.parse(N.redraft.until)) === "", menu(NEXT_T));
+  const words = function (v) { return JSON.stringify(v); };
+  assert("NP4-the-Classic-part-says-nothing-of-Draft-and-the-Draft-parts-nothing-of-the-wildcard-or-an-armband", !/\b[Dd]raft\b|waiver/.test(words(c)) && !/[Ww]ildcard|[Aa]rmband|[Cc]aptain|\bbank\b/.test(words(d) + words(r)), "");
+  assert("NP4-mutation-a-captain-line-in-the-Draft-part-is-caught", /[Cc]aptain/.test(words(Object.assign({}, d, { xi: d.xi + " Captain Haaland." }))), "");
+  assert("NP5-the-board-has-no-player-twice-and-is-in-order-of-its-edge", new Set(r.board.map(function (x) { return x.id; })).size === N.redraft.size && r.board.length === N.redraft.size && r.board.every(function (x, i) { return !i || Number(r.board[i - 1].b) >= Number(x.b); }), String(r.board.length));
+  const strip = function (h, id) { const k = h.indexOf('data-section="' + id + '"'); if (k < 0) return null; const at = h.lastIndexOf("<", k), re = /<(\/?)div\b[^>]*>/g; let q = 0, m; re.lastIndex = at; while ((m = re.exec(h))) { q += m[1] ? -1 : 1; if (q === 0) return h.slice(0, at) + h.slice(re.lastIndex); } return null; };
+  const noN = Object.assign({}, MCP, { PRE: Object.assign({}, MCP.PRE, { nextPlan: null }) });
+  const ctxT = Object.assign({}, CTX, { now: NEXT_T }), rP = function (mc, open) { return tryRender("TabPlan", Object.assign({}, FIX.TabPlan.props, { ctx: ctxT, mc: mc, ui: { mode: "full", tab: "plan", open: open, reveals: {} } })); };
+  const rD = function (mc, open) { return tryRender("TabDraft", Object.assign({}, FIX.TabDraft.props, { ctx: ctxT, mc: mc, ui: { mode: "full", tab: "draft", open: open, reveals: {} } })); };
+  const p1 = rP(MCP, { "plan-next": true, "plan-solved": true, "plan-wc": true, "plan-cap": true }), p0 = rP(noN, { "plan-solved": true, "plan-wc": true, "plan-cap": true });
+  assert("NP6-the-Plan-tab-is-byte-for-byte-the-old-one-once-its-section-is-taken-out", p1.ok && p0.ok && strip(p1.html, "plan-next") === p0.html, p1.ok ? "" : String(p1.err));
+  const d1 = rD(MCP, { "df-next": true, "df-redraft": true, "df-claims": true }), d0 = rD(noN, { "df-claims": true }), s1 = d1.ok ? strip(d1.html, "df-next") : null;
+  assert("NP6-the-Draft-tab-is-byte-for-byte-the-old-one-once-its-two-sections-are-taken-out", d1.ok && d0.ok && s1 !== null && strip(s1, "df-redraft") === d0.html, d1.ok ? "" : String(d1.err));
+})((function () { const M = JSON.parse(fs.readFileSync(path.join(ROOT, "data", "mc_data.json"), "utf8")); return { MC: M, PLAN: MCP.PLAN, PRE: MCP.PRE, E: MCB.MCEngine.create(M) }; })());
+
 /* SOL1  plan-solio and df-solio are closed by default; open on the real PRE they say PRE.solio's own reason or snapshot, name Solio
          Analytics, and carry no link or address (mutation: a planted ok:false with another reason).
    SOL2  each taken line prints both options' figures, ours and Solio Analytics', equal to PRE at 2 dp, the stake, the level, the minimum

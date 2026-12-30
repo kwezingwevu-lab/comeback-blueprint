@@ -912,8 +912,12 @@ async function main() {
         others: Array.prototype.map.call(document.querySelectorAll(".menu-i[data-menu]"), function (e) { return e.getAttribute("data-menu"); })
       };
     });
-    H.assert("header-menu-opens-with-2-mode-items-plus-4-more",
-      menu.all === 6 && menu.modes.length === 2 && menu.others.length === 4 &&
+    /* 29 Dec 2026: the menu also carries the way in to the next gameweek's plan, one item for each part still ahead of its own
+       deadline. The expected list is built from data/next_plan.json and the clock, so it is right before, between and after them. */
+    const NXP = (function () { const fsN = require("fs"), f = path.join(ROOT, "data", "next_plan.json"); return fsN.existsSync(f) ? JSON.parse(fsN.readFileSync(f, "utf8")) : {}; })();
+    const nextItems = [["classic", "plan-next"], ["draft", "df-next"], ["redraft", "df-redraft"]].filter(function (x) { return NXP[x[0]] && Date.parse(NXP[x[0]].until) > Date.now(); }).map(function (x) { return x[1]; });
+    H.assert("header-menu-opens-with-2-mode-items-the-4-standing-ones-and-one-for-each-live-part-of-the-next-plan",
+      menu.all === 6 + nextItems.length && menu.modes.length === 2 && menu.others.join() === ["guide", "glossary", "export", "import"].concat(nextItems).join() &&
       menu.modes.indexOf("simple") >= 0 && menu.modes.indexOf("full") >= 0,
       menu.all + " items: modes [" + menu.modes.join(",") + "] plus [" + menu.others.join(",") + "]");
 
@@ -1430,15 +1434,24 @@ async function main() {
     });
     const tourLive = ENG.tournament(LIVE);
     const pxg = tourLive.models.filter(function (m) { return m.key === "player_xg"; })[0];
-    H.assert("F5-the-tournament-panel-carries-the-ninth-model-and-promotes-nothing",
+    // E-293: this read "promotable not yet" and "every model's gate shut" as fixed facts. GW17 opened
+    // the gate for player xG, the page said so, and the check went red on a correct page. The panel
+    // must state the gate's own verdict whichever way it has gone, and promote nothing either way.
+    const tourPassed = tourLive.models.filter(function (m) { return m.promotable === true; });
+    const tourKv = tourPassed.length ? /Promotable[\s\S]{0,20}gate cleared, drives nothing/i.test(tourPanel) && !/Promotable[\s\S]{0,20}not yet/i.test(tourPanel)
+      : /Promotable[\s\S]{0,20}not yet/i.test(tourPanel) && !/gate cleared/i.test(tourPanel);
+    const tourNamed = tourPassed.every(function (m) {
+      return tourPanel.indexOf(m.name + " (" + m.gate.wins + " of " + m.gate.transitions + " led, the last " + m.gate.holdout + " in a row)") >= 0;
+    }) && (tourPassed.length ? /cleared the shared gate/i.test(tourPanel) : /leads the table and led/i.test(tourPanel));
+    H.assert("F5-the-tournament-panel-carries-the-ninth-model-states-the-gate's-own-verdict-and-promotes-nothing",
       /Player xG/.test(tourPanel) &&
       tourPanel.indexOf(pxg.spearman.toFixed(2)) >= 0 &&
-      /Promotable[\s\S]{0,20}not yet/i.test(tourPanel) &&
-      /promotes nothing/i.test(tourPanel) &&
-      tourLive.models.every(function (m) { return m.promotable === false; }),
+      tourKv && tourNamed &&
+      /promotes nothing/i.test(tourPanel) && /drives nothing/i.test(tourPanel) &&
+      (tourLive.promotable === true) === (tourPassed.length > 0),
       "player_xg ρ " + pxg.spearman.toFixed(4) + " leading " + pxg.wins + " of " + tourLive.transitions +
-        " transitions, promotable " + pxg.promotable + "; the panel says promotable " +
-        (/not yet/i.test(tourPanel) ? "not yet" : "SOMETHING ELSE"));
+        " transitions, promotable " + pxg.promotable + "; " + tourPassed.length + " model(s) past the gate; the panel's Promotable line " +
+        (tourKv ? "agrees" : "DISAGREES") + " and its sentence " + (tourNamed ? "names them" : "DOES NOT name them"));
 
     await page.click('[data-testid="tab-chips"]');
     await page.click('[data-testid="sec-ch-solver"]');

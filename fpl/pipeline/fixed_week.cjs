@@ -15,7 +15,9 @@
 
    1. the GW8 week is built here, from the rules: the squad after the moves, the eleven and the armband from
       src/engine.js `bestXI` and `captainPick` (C1 rules 2 and 3), the points from src/mc_engine.js `ep` (the numbers
-      qa/plan_legality.cjs re-derives), the bank on the export's selling prices, the free transfers replayed;
+      qa/plan_legality.cjs re-derives), the bank on the export's selling prices, the free transfers replayed
+      (since 29 Dec 2026, E-283, the eleven is mc_engine `bestXI` on the week's expected points and the armband `c1Arm`,
+      as for every other printed week; engine.js is the fallback);
    2. a shifted solver input starts at GW9 from that squad, bank and free-transfer count, every expected-points row one
       week shorter; nobody sold in the fixed week can be bought back (the model's own no-rebuy rule, enforced by
       pricing them out of the shifted input);
@@ -50,6 +52,7 @@ const TIMING = path.join(ROOT, "data", "solver_timing.json");
 const M = require(path.join(ROOT, "src", "mc_engine.js")).create(MC);
 const E = require(path.join(ROOT, "src", "engine.js"));
 const EXPORT = require(path.join(ROOT, "pipeline", "export.js"));
+const { c1Arm } = require(path.join(ROOT, "pipeline", "certainty.cjs"));
 const HASH = EXPORT.buildInput(MC, M).hash;
 if (SIN.hash !== HASH) refuse("data/solver_in.json (hash " + SIN.hash + ") is not the export of data/mc_data.json (" + HASH + ")");
 const T0 = JSON.parse(fs.readFileSync(TIMING, "utf8"));
@@ -79,9 +82,22 @@ for (let j = 0; j < WEEKS; j++) {
   const ep = (i) => M.ep(M.P[i], g);
   let xi, benchIds, capId, viceId, formation;
   if (j === 0) {
-    // the gameweek in play: the app's own eleven and armband (C1 rules 2 and 3), exactly as before
-    const bx = E.bestXI(squad, CTX), cp = E.captainPick(bx.ids, CTX);
-    xi = bx.ids.slice(); benchIds = bx.bench || []; capId = cp.capId; viceId = cp.viceId; formation = bx.formation;
+    /* the gameweek in play. E-283 (29 Dec 2026): until then this was engine.js `bestXI` and `captainPick`, the eleven of the app's
+       first engine, which ranks on its own points figure and knows nothing of the typed start chances. Since E-222 and E-261 every
+       other printed week fields the best legal eleven of its fifteen on the plan's own expected points, and a fixed week alone did
+       not: on 29 Dec it benched both players bought for the week (Trafford and Gibbs-White) and scored the week 54.41 where the same
+       fifteen fields 56.42. The week in play is now picked like the rest: mc_engine `bestXI` on the gameweek's expected points, the
+       bench in its order, and the armband by C1 rule 2 as every surface prints it (`c1Arm`). engine.js stays the fallback when the
+       ported engine returns no eleven. */
+    const mb = (() => { try { return M.bestXI(squad.map((i) => M.P[i]), g); } catch (e) { return null; } })();
+    if (mb && Array.isArray(mb.xi) && mb.xi.length === 11) {
+      xi = mb.xi.map((p) => p.id); benchIds = (mb.bench || []).map((p) => p.id);
+      const arm = c1Arm(xi, g, M); capId = arm.cap; viceId = arm.vice;
+      formation = [2, 3, 4].map((k) => xi.filter((i) => P.get(i).p === k).length).join("-");
+    } else {
+      const bx = E.bestXI(squad, CTX), cp = E.captainPick(bx.ids, CTX);
+      xi = bx.ids.slice(); benchIds = bx.bench || []; capId = cp.capId; viceId = cp.viceId; formation = bx.formation;
+    }
   } else {
     // a later held week: the same legal-XI maximiser on that week's expected points, and the armband by C1 rule 2's shape
     // (attackers only, flagged never) on the same numbers, because the engine's xp1 speaks only to the next gameweek
@@ -123,7 +139,10 @@ fs.writeFileSync(SHT, JSON.stringify({ hash: SH.hash, at: new Date().toISOString
 const env = Object.assign({}, process.env, { SOLVER_IN: SHIN, SOLVER_TIMING: SHT });
 // E-195: the GW19 wildcard is built on a HELD GW19 (pipeline/latest_wildcard.py), so the detailed window must stop before it.
 // From GW11 the default eight weeks (GW11–18) already do; from GW13 they would run through GW19, so the window is cut to end at GW18.
-const py = "import json, solve\nW = [g for g in solve.GWS if g <= solve.IN['cEnd']]\nTD = min(8, W.index(solve.SET1_LAST)) if solve.SET1_LAST in W else 8\n" +
+// E-282 (29 Dec 2026): when the fixed week is GW18 the shifted window starts at GW19 itself, the cut came to no detailed week at all
+// and the solver stopped on a week it could not index. One week is the least it can plan: GW19 is then a solved week of the never plan,
+// and latest_wildcard.py replaces its moves with the wildcard from the squad the fixed week leaves (its E-206 case, first week of the window).
+const py = "import json, solve\nW = [g for g in solve.GWS if g <= solve.IN['cEnd']]\nTD = max(1, min(8, W.index(solve.SET1_LAST))) if solve.SET1_LAST in W else 8\n" +
   "r = solve.classic(time_limit=" + TL + ", gap=solve.PROOF_GAP, detail=TD, **solve.scenario_kwargs('never'))\n" +
   "t = json.load(open(solve.ARGS.timing)); t['never'] = {k: r[k] for k in solve.TIMING_KEYS if k in r}; solve.dump(t, solve.ARGS.timing)\n" +
   "print('never (from GW%d)' % solve.IN['next'], r.get('status'), r.get('secs'), 's · gap', r.get('gap'), '· total', r.get('total'), flush=True)\n";

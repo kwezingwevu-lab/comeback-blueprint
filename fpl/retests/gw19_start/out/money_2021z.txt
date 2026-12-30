@@ -1,0 +1,65 @@
+chips: 3xc@GW7, bboost@GW14, freehit@GW15 | wildcards used: 0
+opening squad at start prices: 1000 + bank 0 = 1000 (GW1 value field 1000)
+GW5: 1 transfer(s); bank replay 16 vs feed 16 OK
+GW7: 5 transfer(s); bank replay 23 vs feed 23 OK
+GW8: 1 transfer(s); bank replay 27 vs feed 27 OK
+GW13: 5 transfer(s); bank replay 15 vs feed 15 OK
+GW14: 1 transfer(s); bank replay 0 vs feed 0 OK
+GW15: FREE HIT, 13 transfers ignored (squad and purchase prices revert); FH net cash 6; history bank 0 vs carried 0
+GW16: 1 transfer(s); bank replay 9 vs feed 9 OK
+GW18: 1 transfer(s); bank replay 2 vs feed 2 OK
+bought-sold-bought again: [{"gw":13,"id":31,"n":"Konsa","paid":49,"opened":true,"soldBefore":["GW7@45"]}]
+replayed squad equals GW18 picks: true
+
+id   name            club pos  paid  now  sell  locked(now-sell)
+385  Trafford        LEE GK     5.2   5.2   5.2   0.0
+60   Hill            BOU DEF    5.7   6.0   5.8   0.2
+566  Silva           BOU DEF    5.1   5.3   5.2   0.1
+115  De Cuyper       BHA DEF    5.1   5.8   5.4   0.4
+334  Muharemović     LEE DEF    5.3   5.5   5.4   0.1
+15   Ødegaard        ARS MID    6.7   6.8   6.7   0.1
+68   Tavernier       BOU MID    6.9   6.7   6.7   0.0
+40   Rogers          CHE MID    7.5   8.1   7.8   0.3
+346  Calvert-Lewin   LEE FWD    6.0   6.5   6.2   0.3
+411  Haaland         MCI FWD   15.5  15.9  15.7   0.2
+379  Isak            LIV FWD    9.5   9.1   9.1   0.0
+109  Verbruggen      BHA GK     4.5   5.0   4.7   0.3
+98   Janelt          BRE MID    5.0   5.0   5.0   0.0
+127  Gomez           BHA MID    5.0   5.1   5.0   0.1
+31   Konsa           ARS DEF    4.9   4.5   4.5   0.0
+
+sum paid 979 | sum now 1005 | sum sell 984 | bank feed 2 (replay 2) | value feed 1007
+sum now + bank = 1007 -> equals value feed: true
+sum sell + bank = 986 (Wildcard money)
+
+kept Trafford, Silva, Hill, Muharemović, Tavernier, Ødegaard, Haaland, Isak | buys Balcombe, Jacquet, Van Hecke, Gibbs-White, Groß, Ahoka, Barry | leavers De Cuyper, Rogers, Calvert-Lewin, Verbruggen, Janelt, Gomez, Konsa
+
+BUYS / FALLBACKS live (bootstrap fetched 2026-12-29T20:20:59.408Z)
+661  Balcombe      BRE GK   now 4.0 chg_event 0 chg_start 0 status a cop_next null in_ev 133 out_ev 18 own% 0.2 news: ""
+362  Jacquet       LIV DEF  now 5.3 chg_event 0 chg_start 3 status a cop_next 100 in_ev 2153 out_ev 243 own% 9.6 news: ""
+112  Van Hecke     TOT DEF  now 5.1 chg_event 0 chg_start 1 status a cop_next 100 in_ev 834 out_ev 997 own% 19.3 news: ""
+480  Gibbs-White   NFO MID  now 7.9 chg_event 0 chg_start -1 status a cop_next 100 in_ev 453 out_ev 1488 own% 12.4 news: ""
+124  Groß          BHA MID  now 6.4 chg_event 0 chg_start 9 status a cop_next null in_ev 1620 out_ev 1075 own% 49.8 news: ""
+613  Ahoka         SUN MID  now 4.4 chg_event 0 chg_start -1 status a cop_next null in_ev 108 out_ev 31 own% 0.4 news: ""
+249  Barry         EVE FWD  now 5.7 chg_event 0 chg_start 2 status a cop_next null in_ev 414 out_ev 2829 own% 9.7 news: ""
+352  Woodman       LIV GK   now 3.9 chg_event 0 chg_start -1 status a cop_next null in_ev 5 out_ev 21 own% 0.8 news: ""
+111  Steele        BHA GK   now 3.8 chg_event 0 chg_start -2 status a cop_next null in_ev 156 out_ev 203 own% 2.9 news: ""
+301  Palmer        IPS GK   now 3.8 chg_event 0 chg_start -2 status a cop_next null in_ev 526 out_ev 85 own% 2.9 news: ""
+212  Hughes        CRY MID  now 4.1 chg_event 0 chg_start -4 status a cop_next null in_ev 453 out_ev 227 own% 4.5 news: ""
+598  Elvedi        LEE DEF  now 4.5 chg_event 0 chg_start 0 status a cop_next 100 in_ev 299 out_ev 63 own% 1.0 news: ""
+
+LEAVERS live
+115  De Cuyper      BHA paid 51 now 58 sell 54 | -0.1 -> 0 | -0.2 -> -1 | +0.1 -> 1 | +0.2 -> 1 | chg_event 0 in_ev 2015 out_ev 312 status a news: ""
+40   Rogers         CHE paid 75 now 81 sell 78 | -0.1 -> -1 | -0.2 -> -1 | +0.1 -> 0 | +0.2 -> 1 | chg_event 0 in_ev 1252 out_ev 1649 status a news: ""
+346  Calvert-Lewin  LEE paid 60 now 65 sell 62 | -0.1 -> 0 | -0.2 -> -1 | +0.1 -> 1 | +0.2 -> 1 | chg_event 0 in_ev 6496 out_ev 1142 status a news: ""
+109  Verbruggen     BHA paid 45 now 50 sell 47 | -0.1 -> 0 | -0.2 -> -1 | +0.1 -> 1 | +0.2 -> 1 | chg_event 0 in_ev 1271 out_ev 827 status a news: ""
+98   Janelt         BRE paid 50 now 50 sell 50 | -0.1 -> -1 | -0.2 -> -2 | +0.1 -> 0 | +0.2 -> 1 | chg_event 0 in_ev 43 out_ev 73 status a news: ""
+127  Gomez          BHA paid 50 now 51 sell 50 | -0.1 -> 0 | -0.2 -> -1 | +0.1 -> 1 | +0.2 -> 1 | chg_event 0 in_ev 1793 out_ev 411 status a news: ""
+31   Konsa          ARS paid 49 now 45 sell 45 | -0.1 -> -1 | -0.2 -> -2 | +0.1 -> 1 | +0.2 -> 2 | chg_event 0 in_ev 217 out_ev 2034 status a news: ""
+
+leavers sell sum 386 + bank 2 = 388 | buys at live prices 388 | left 0
+kept at selling prices 598 + buys 388 = squad cost 986 vs money 986
+clubs plan {"LEE":2,"BRE":1,"BOU":3,"LIV":2,"TOT":1,"NFO":1,"BHA":1,"ARS":1,"SUN":1,"MCI":1,"EVE":1}
+positions plan {"GK":2,"DEF":5,"MID":5,"FWD":3}
+
+events: GW17 dl 2026-12-26T11:00:00Z cur=false next=false fin=true dataChecked=true | GW18 dl 2026-12-29T18:00:00Z cur=true next=false fin=false dataChecked=false | GW19 dl 2027-01-01T18:30:00Z cur=false next=true fin=false dataChecked=false | GW20 dl 2027-01-05T18:00:00Z cur=false next=false fin=false dataChecked=false

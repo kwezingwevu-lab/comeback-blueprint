@@ -131,19 +131,38 @@ function planIds() {
   return [...s].filter((id) => isFinite(id)).sort((a, b) => a - b);
 }
 
-const nextFromBoot = () => BOOT.events.filter((e) => e.is_next)[0] || null;
+const INPLAY = require(path.join(ROOT, "qa", "in_play.cjs"));
+const nextFromBoot = () => INPLAY.isNext(BOOT.events);
 
 const CHECKS = {
   prices() {
     const ids = planIds();
+    const playing = INPLAY.inPlay(BOOT, Number(LIVE.next_event));
     const bad = [];
+    const moved = [];
     ids.forEach((id) => {
       const l = liveById.get(id), b = bootById.get(id);
       if (!l) { bad.push(nameOf(id) + " (" + id + ") is not in the snapshot"); return; }
       if (!b) { bad.push(nameOf(id) + " (" + id + ") is not in the live API"); return; }
-      if (Number(l.now_cost) !== Number(b.now_cost)) bad.push(nameOf(id) + " snapshot " + l.now_cost + " vs live " + b.now_cost);
+      const snap = Number(l.now_cost), live = Number(b.now_cost);
+      if (snap === live) return;
+      if (playing) {
+        const startDelta = Number(b.cost_change_start) - Number(l.cost_change_start);
+        const priceDelta = live - snap;
+        const liveOk = Number.isInteger(live) && live > 30 && live < 200;
+        if (liveOk && priceDelta === startDelta) {
+          moved.push(nameOf(id) + " " + snap + " → " + live);
+          return;
+        }
+        bad.push(nameOf(id) + " snapshot " + snap + " vs live " + live + " (in-play; season change " + l.cost_change_start + " → " + b.cost_change_start + ")");
+        return;
+      }
+      bad.push(nameOf(id) + " snapshot " + snap + " vs live " + live);
     });
-    return { ok: !bad.length, detail: ids.length + " squad and plan players priced exactly" + (bad.length ? "; drift: " + bad.join("; ") : "") };
+    const detail = ids.length + " squad and plan players " + (playing ? "present live" : "priced exactly")
+      + (moved.length ? "; in-play overnight moves explained by cost_change_start: " + moved.join("; ") : "")
+      + (bad.length ? "; drift: " + bad.join("; ") : "");
+    return { ok: !bad.length, detail: detail };
   },
   ownership() {
     let worst = 0, who = "";
@@ -164,13 +183,28 @@ const CHECKS = {
     return { ok: hours <= 24 * 7, detail: "snapshot taken " + LIVE.fetched_at + ", age " + hours.toFixed(1) + "h (" + (hours / 24).toFixed(2) + " days), gate 7 days" };
   },
   deadline() {
+    const snapNext = Number(LIVE.next_event);
+    const playing = INPLAY.inPlay(BOOT, snapNext);
     const n = nextFromBoot();
-    if (!n) return { ok: false, detail: "the live API has no is_next event" };
+    const want = INPLAY.expectedDeadlineEvent(BOOT, snapNext);
+    if (!want) return { ok: false, detail: playing ? "the live API has no event " + snapNext + " for the week in play" : "the live API has no is_next event" };
     const shown = ctx.deadline;
-    return { ok: shown === n.deadline_time, detail: "app deadline " + String(shown) + " vs live events[is_next] " + n.deadline_time };
+    const detail = playing
+      ? "in-play GW" + snapNext + ": app deadline " + String(shown) + " vs live GW" + want.id + " " + want.deadline_time + " (live is_next GW" + (n ? n.id : "?") + " " + (n ? n.deadline_time : "?") + ")"
+      : "app deadline " + String(shown) + " vs live events[is_next] " + want.deadline_time;
+    return { ok: shown === want.deadline_time, detail: detail };
   },
   nextevent() {
+    const snapNext = Number(LIVE.next_event);
+    const playing = INPLAY.inPlay(BOOT, snapNext);
     const n = nextFromBoot();
+    const c = INPLAY.isCurrent(BOOT.events);
+    if (playing) {
+      const okSnap = snapNext === Number(c && c.id);
+      const okCtx = Number(ctx.nextEvent) === snapNext;
+      const okNext = !!(n && Number(n.id) === snapNext + 1);
+      return { ok: okSnap && okCtx && okNext, detail: "in-play: live is_current GW" + (c ? c.id : "?") + ", live is_next GW" + (n ? n.id : "?") + ", snapshot next_event " + LIVE.next_event + ", app GW" + ctx.nextEvent };
+    }
     if (!n) return { ok: false, detail: "the live API has no is_next event" };
     const okSnap = Number(LIVE.next_event) === Number(n.id);
     const okCtx = Number(ctx.nextEvent) === Number(n.id);
@@ -195,9 +229,12 @@ const CHECKS = {
     const en = tmp("entry.json");
     const pts = Number(en.summary_overall_points), rank = Number(en.summary_overall_rank);
     const present = isFinite(pts) && isFinite(rank) && rank > 0 && Number(en.id) === ENTRY;
-    const samePts = pts === Number(LIVE.entry.summary_overall_points);
+    const snapPts = Number(LIVE.entry.summary_overall_points);
+    const playing = INPLAY.inPlay(BOOT, Number(LIVE.next_event));
+    const samePts = pts === snapPts;
+    const ptsOk = playing ? pts >= snapPts : samePts;
     const drift = rank - Number(LIVE.entry.summary_overall_rank);
-    return { ok: present && samePts, detail: "entry " + ENTRY + " " + pts + " points, rank " + rank + " (snapshot " + LIVE.entry.summary_overall_points + " / " + LIVE.entry.summary_overall_rank + ", rank drift " + drift + ")" };
+    return { ok: present && ptsOk, detail: "entry " + ENTRY + " " + pts + " points, rank " + rank + " (snapshot " + LIVE.entry.summary_overall_points + " / " + LIVE.entry.summary_overall_rank + ", rank drift " + drift + ")" + (playing ? "; in-play GW" + LIVE.next_event + " so overall points may rise from the snapshot" : "") };
   },
   flags() {
     const ids = planIds();
@@ -710,6 +747,57 @@ console.log("--bg "+bg+" = manifest theme_color = manifest background_color = th
 ' 2>&1)"
 if [ $? -eq 0 ]; then ok "pwa-colours-are-the-bg-token-and-cannot-drift" "$theme_out"
 else bad "pwa-colours-are-the-bg-token-and-cannot-drift" "$theme_out"; fi
+
+# I18b · the page head carries the host's search description, and it names nobody (E-292)
+# The host asks every page for a plain description in a claude:search meta right after the title.
+# The page is public, so every viewer can read it: it is two to four sentences, under 600
+# characters, with no digit (so no entry id, score or price) and none of the manager's own names.
+search_out="$(MC_ROOT="$ROOT" node -e '
+const fs=require("fs"), path=require("path");
+const R=process.env.MC_ROOT;
+const html=fs.readFileSync(path.join(R,"dist","index.html"),"utf8");
+const D=JSON.parse(fs.readFileSync(path.join(R,"data","mc_data.json"),"utf8"));
+function faults(page){
+  const bad=[];
+  const all=page.match(/<meta name="claude:search" content="[^"]*">/g)||[];
+  if(all.length!==1){ bad.push(all.length+" claude:search metas, wanted one"); return bad; }
+  const head=page.slice(0,page.indexOf("</head>"));
+  const t=head.indexOf("</title>"), at=head.indexOf(all[0]);
+  if(t<0||at<t) bad.push("the description is not after the title inside the head");
+  if(at>8192) bad.push("the description starts past the first 8 KB");
+  const txt=all[0].replace(/^<meta name="claude:search" content="/,"").replace(/">$/,"");
+  if(txt.length<80||txt.length>=600) bad.push("length "+txt.length);
+  const sents=txt.split(/\.(?:\s+|$)/).filter(Boolean).length;
+  if(sents<2||sents>4) bad.push(sents+" sentences");
+  if(/[0-9]/.test(txt)) bad.push("it holds a digit");
+  if(/[@<>&]/.test(txt)) bad.push("it holds one of @ < > &");
+  const own=[];
+  const c=D.classic||{}, d=D.draft||{};
+  [c.name,(d.league||{}).name,(d.entry||{}).name,d.name].forEach(function(n){ if(typeof n==="string"&&n.length>2) own.push(n); });
+  (c.leagues||[]).forEach(function(l){ if(l&&typeof l.name==="string"&&l.name.length>2) own.push(l.name); });
+  if(typeof c.name==="string"&&/^(\S+)\u2019s |^(\S+)\x27s /.test(c.name)) own.push(c.name.split(/[\u2019\x27]s /)[0]);
+  const low=txt.toLowerCase();
+  own.forEach(function(n){ if(low.indexOf(String(n).toLowerCase())>=0) bad.push("it names "+JSON.stringify(n)); });
+  return bad;
+}
+const real=faults(html);
+if(real.length){ console.log(real.join("; ")); process.exit(1); }
+const tag=html.match(/<meta name="claude:search" content="[^"]*">/)[0];
+const own0=(D.classic&&typeof D.classic.name==="string")?D.classic.name:"";
+const muts=[
+  ["removed", html.replace(tag,"")],
+  ["doubled", html.replace(tag,tag+tag)],
+  ["a digit", html.replace(tag,tag.replace(" dashboard"," dashboard for entry 12345"))],
+  ["one sentence", html.replace(tag,"<meta name=\"claude:search\" content=\"A page about a fantasy football team with nothing else said about it at all, in one long sentence only\">")]
+];
+if(own0) muts.push(["the manager\x27s team name", html.replace(tag,tag.replace(" dashboard"," dashboard of "+own0))]);
+const asleep=muts.filter(function(m){ return m[1]===html||faults(m[1]).length===0; }).map(function(m){ return m[0]; });
+if(asleep.length){ console.log("mutations not caught: "+asleep.join(", ")); process.exit(1); }
+const txt=tag.replace(/^<meta name="claude:search" content="/,"").replace(/">$/,"");
+console.log("one description after the title, "+txt.length+" characters, "+txt.split(/\.(?:\s+|$)/).filter(Boolean).length+" sentences, no digit, none of the manager\x27s names; "+muts.length+" planted faults caught");
+' 2>&1)"
+if [ $? -eq 0 ]; then ok "page-head-carries-the-search-description-and-names-nobody" "$search_out"
+else bad "page-head-carries-the-search-description-and-names-nobody" "$search_out"; fi
 
 # I19 · the shipped page registers the worker ONLY over http(s) — executed, not grepped
 # dist/index.html is opened from a file:// URL today. A service-worker registration from one

@@ -1,6 +1,6 @@
-backtest GW3,4,5,6,7,8,9,10,11,12,13,14,15,16 in 0.5s · points given a start: ρ 0.169 v naive 0.076 (n 3080) · minutes Brier 0.147 v naive 0.178 (n 6147) · team goals log-lik -416.1 v naive -422.6 (n 140)
-  pos 1: n 280 pred 3.32 act 3.51 ratio 1.056 [0.973, 1.133] ρ 0.154 v 0.108 MAE 2.25 v 2.44 → factor 1
-  pos 2: n 1176 pred 3.38 act 3.52 ratio 1.041 [0.996, 1.086] ρ 0.195 v 0.105 MAE 2.45 v 2.75 → factor 1
-  pos 3: n 1347 pred 3.24 act 3.64 ratio 1.122 [1.081, 1.165] ρ 0.145 v 0.004 MAE 2.09 v 2.81 → factor 1.061
-  pos 4: n 277 pred 3.83 act 4.40 ratio 1.150 [1.057, 1.253] ρ 0.214 v 0.037 MAE 2.82 v 3.70 → factor 1.075
-  minutes buckets: 0-0.2: 1777 pred 8% act 10% | 0.2-0.4: 772 pred 30% act 28% | 0.4-0.6: 778 pred 50% act 46% | 0.6-0.8: 853 pred 70% act 66% | 0.8-1: 1967 pred 92% act 88%
+backtest GW3,4,5,6,7,8,9,10,11,12,13,14,15,16,17 in 0.9s · points given a start: ρ 0.166 v naive 0.074 (n 3300) · minutes Brier 0.148 v naive 0.179 (n 6616) · team goals log-lik -444.1 v naive -451.4 (n 150)
+  pos 1: n 300 pred 3.33 act 3.54 ratio 1.065 [0.990, 1.145] ρ 0.163 v 0.103 MAE 2.24 v 2.43 → factor 1
+  pos 2: n 1258 pred 3.38 act 3.54 ratio 1.046 [1.008, 1.091] ρ 0.180 v 0.096 MAE 2.46 v 2.75 → factor 1.023
+  pos 3: n 1448 pred 3.24 act 3.63 ratio 1.120 [1.080, 1.162] ρ 0.150 v 0.004 MAE 2.08 v 2.81 → factor 1.06
+  pos 4: n 294 pred 3.83 act 4.42 ratio 1.152 [1.060, 1.246] ρ 0.229 v 0.041 MAE 2.84 v 3.74 → factor 1.076
+  minutes buckets: 0-0.2: 1915 pred 8% act 10% | 0.2-0.4: 842 pred 30% act 29% | 0.4-0.6: 847 pred 50% act 46% | 0.6-0.8: 917 pred 70% act 66% | 0.8-1: 2095 pred 92% act 88%

@@ -40,12 +40,9 @@ const STYLE = `
 .mc-root button,.mc-root select,.mc-root input,.mc-root textarea{font-family:inherit;color:inherit}
 .wrap{max-width:720px;margin:0 auto;padding:0 max(12px,var(--sar)) 0 max(12px,var(--sal))}
 
-/* The 29 Dec 2026 look (first glance): the header is one bar, the title on its first line beside the two round buttons and the
-   status on its second as chips, the gameweek filled and the rest quiet, so which week it is, how long is left, what is in
-   hand and how old the data is are each read as one item. The tab strip keeps its size (the nine-cell fit has 2px to spare)
-   and loses its boxes: only the tab that is open is drawn as one. No shadow, gradient or blur anywhere (E-235). */
+/* The 29 Dec 2026 look (first glance): the header is one bar, the title on its first line beside the two round buttons and the status on its second as chips. */
 .hdr{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:10px 8px;padding:calc(14px + var(--sat)) max(12px,var(--sar)) 12px max(12px,var(--sal));background:var(--bg2)}
-.hdr-l{flex:1 1 0;min-width:0}
+.hdr-l{flex:1 1 auto;min-width:0}
 .hdr h1{margin:0;font-size:20px;font-weight:800;line-height:1.2;letter-spacing:-.3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .status{flex:1 0 100%;min-width:0;display:flex;flex-wrap:wrap;gap:6px;font-size:12px;line-height:1.3;color:var(--dim)}
 .status>span{display:inline-flex;align-items:center;max-width:100%;min-height:26px;padding:3px 10px;border-radius:13px;background:var(--bg3)}
@@ -77,8 +74,6 @@ const STYLE = `
 .inp{min-height:44px;width:100%;padding:8px 12px;border-radius:12px;border:1px solid var(--mute);background:var(--bg);color:var(--text);font-size:16px}
 textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
 
-/* Cards and sections: one soft edge each. A closed section is a single row with no rule under its title (the rule
-   under it doubled the section's own edge); the rule is drawn only when the section is open, above its body. */
 .card{background:var(--bg2);border:1px solid var(--line);border-radius:20px;margin:12px 0;overflow:hidden}
 .section{background:var(--bg2);border:1px solid var(--line);border-radius:16px;margin:10px 0;overflow:hidden;scroll-margin-top:calc(73px + var(--sat))}
 .sec-h{min-height:52px;width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;
@@ -90,16 +85,24 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
 .sec-b{padding:12px 12px 16px}
 .sec-b>*+*{margin-top:10px}
 
-.reveal{width:100%;min-height:44px;display:flex;align-items:center;gap:8px;padding:6px 0;background:none;border:0;color:var(--dim);font-size:13px;text-align:left;cursor:pointer}
-.reveal .tri{color:var(--grn);font-size:13px;transition:transform .15s ease}
+.reveal{width:100%;min-height:44px;display:flex;align-items:center;gap:6px;padding:6px 0;background:none;border:0;color:var(--dim);font-size:12px;text-align:left;cursor:pointer}
+.reveal .tri{color:var(--grn);font-size:12px;transition:transform .15s ease}
 .reveal[aria-expanded="true"] .tri{transform:rotate(90deg)}
-.reveal-b{padding:2px 0 8px;font-size:13px;color:var(--dim);line-height:1.5}
+.reveal-b{padding:2px 0 6px;font-size:12px;color:var(--dim);line-height:1.5}
 .reveal-b>*+*{margin-top:6px}
 
-/* The landing card: the instruction is the largest text on the screen, and each step under it is one filled tile whose
-   small heading names the game and the time: blue for Classic, purple for Draft, as the section tags below are. */
+.upcoming{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.upcoming .btn{flex:1 1 108px;color:var(--grn);background:var(--bg2)}
+.match-head,.match-date{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.match-head .btn-sm{color:var(--cyn);flex:none;min-height:44px}
+.match-track{display:flex;gap:3px;height:6px;margin:9px 0 14px}
+.match-track i{flex:1;background:var(--bg);border-radius:3px}
+.match-track .playing{background:var(--cyn)}
+.match-track .done{background:var(--grn2)}
+.match-date{flex-wrap:wrap;gap:0 8px;font-size:13px;margin:4px 0}
+.match-date time{font-variant-numeric:tabular-nums;color:var(--cyn)}
+.match-result{color:var(--grn);margin-bottom:9px}
 .landing{padding:16px 14px 14px}
-.landing>.note{margin-top:10px}
 .lead{font-size:21px;font-weight:800;line-height:1.22;letter-spacing:-.4px}
 .lead .hi{color:var(--grn)}
 .lead .no{color:var(--pnk)}
@@ -108,14 +111,14 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
 .landing .panel-k{color:var(--blu)}
 .landing [data-testid="ld-draft"] .panel-k,.landing [data-testid="ld-draft-app"] .panel-k{color:var(--pur)}
 .xf{display:grid;grid-template-columns:1fr 1fr;column-gap:12px;row-gap:2px}.xf-h{font-size:11px;text-transform:uppercase;letter-spacing:.08em}.xf-h.out{color:var(--pnk)}.xf-h.go{color:var(--grn)}
-.panel-v{font-size:15px;line-height:1.4}
-.panel-v b{font-weight:700}
-.names{font-size:14px;line-height:1.5}
+.panel-v{font-size:13px;line-height:1.45}
+.panel-v b{font-weight:600}
+.names{font-size:13px;line-height:1.5}
 .names i{font-style:normal;color:var(--dim)}
-.block{margin-top:10px;padding:11px 12px;border:1px solid var(--pnk);background:var(--pnk2);border-radius:14px;font-size:13px}
+.block{margin-top:10px;padding:10px;border:1px solid var(--pnk);background:var(--pnk2);border-radius:10px;font-size:13px}
 
 .note::first-letter{text-transform:uppercase}
-.note{font-size:12px;line-height:1.5;color:var(--dim);padding:9px 11px;background:var(--bg3);border:1px solid var(--line);border-left:3px solid var(--line);border-radius:12px}
+.note{font-size:11px;line-height:1.5;color:var(--dim);padding:8px 10px;background:var(--bg3);border:1px solid var(--line);border-left:3px solid var(--line);border-radius:8px}
 .note-w{border-left-color:var(--warn)}
 .note-a{border-left-color:var(--pnk)}
 /* iOS 27 · the storage and update notes sit above every view (IOS27-04, -05, -07, -10) */
@@ -131,8 +134,8 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
 .filebtn{position:relative;overflow:hidden}
 .filebtn input{position:absolute;top:0;left:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:16px}
 .filebtn:focus-within{outline:2px solid var(--focus);outline-offset:2px}
-.err{font-size:12px;line-height:1.45;color:var(--text);padding:9px 11px;background:var(--pnk2);border:1px solid var(--pnk);border-radius:12px;word-break:break-word}
-.boundary{margin:12px;padding:14px;border:1px solid var(--pnk);background:var(--pnk2);border-radius:14px;font-size:13px}
+.err{font-size:12px;line-height:1.45;color:var(--text);padding:9px 10px;background:var(--pnk2);border:1px solid var(--pnk);border-radius:9px;word-break:break-word}
+.boundary{margin:12px;padding:14px;border:1px solid var(--pnk);background:var(--pnk2);border-radius:12px;font-size:13px}
 /* C2: --dim was never sized against --pnk2 (3.74 at 11px). On these three surfaces the
    quiet grey becomes --text (8.19). The token is untouched; its other 12 usages keep it. */
 .block .dim,.err .dim,.boundary .dim{color:var(--text)}
@@ -157,23 +160,23 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
 .cynt{color:var(--cyn)}
 .put{color:var(--pur)}
 .blut{color:var(--blu)}
-.tag{display:inline-block;max-width:100%;padding:1px 6px;border-radius:9px;font-size:11px;border:1px solid var(--line);background:var(--bg);color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tag{display:inline-block;max-width:100%;padding:1px 6px;border-radius:6px;font-size:11px;border:1px solid var(--line);background:var(--bg);color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .row>.tag{text-align:center}
 .sec-game{margin-left:8px;vertical-align:1px}
+.section[data-game="draft"] .sec-game{color:var(--pur)}
 .tag-e{border-color:var(--grn2);color:var(--grn)}
 .tag-s{border-color:var(--line);color:var(--blu)}
 .tag-d{border-color:var(--pnk2);color:var(--pnk)}
-.section[data-game="draft"] .sec-game{color:var(--pur)}
 .meter{height:6px;border-radius:4px;background:var(--bg);overflow:hidden;border:1px solid var(--mute)}
 .meter i{display:block;height:100%;background:var(--cyn)}
 .chips-r{display:flex;flex-wrap:wrap;gap:12px}
 
-.menu{position:absolute;right:max(10px,var(--sar));top:calc(100% + 4px);z-index:9;min-width:200px;background:var(--bg3);border:1px solid var(--line);border-radius:16px;box-shadow:0 10px 30px var(--shadow);overflow:hidden}
-.menu-i{min-height:48px;width:100%;display:flex;align-items:center;gap:10px;padding:10px 14px;background:none;border:0;border-bottom:1px solid var(--line);color:var(--text);font-size:14px;text-align:left;cursor:pointer}
+.menu{position:absolute;right:max(10px,var(--sar));top:calc(100% + 4px);z-index:9;min-width:190px;background:var(--bg3);border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 30px var(--shadow);overflow:hidden}
+.menu-i{min-height:44px;width:100%;display:flex;align-items:center;gap:8px;padding:10px 12px;background:none;border:0;border-bottom:1px solid var(--line);color:var(--text);font-size:13px;text-align:left;cursor:pointer}
 .menu-i:last-child{border-bottom:0}
 .menu-i[aria-current="true"]{color:var(--grn)}
-.menu-i svg{width:16px;height:16px;color:var(--dim)}
-.mhead{padding:8px 14px;font-size:11px;color:var(--mute);text-transform:uppercase;letter-spacing:.08em;background:var(--bg2)}
+.menu-i svg{width:15px;height:15px;color:var(--dim)}
+.mhead{padding:7px 12px;font-size:11px;color:var(--mute);text-transform:uppercase;letter-spacing:.08em;background:var(--bg2)}
 
 .mc-root button:active,.mc-root select:active,.mc-root input:active,.mc-root textarea:active,
 .btn:active,.btn-sm:active,.tabi:active,.sec-h:active,.menu-i:active,.inp:active,.reveal:active{transform:scale(.97)}
@@ -209,11 +212,11 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
    marker. Colour only through var(--token); the 11px type floor and the Part G touch floors hold in every rule. */
 /* v110 D2 · the solved Classic plan (TabPlan, plan-solved) — START */
 .pstrip{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
-.pst{display:flex;flex-direction:column;gap:1px;min-width:0;padding:8px 10px;background:var(--bg3);border:1px solid var(--bg3);border-radius:12px}
+.pst{display:flex;flex-direction:column;gap:1px;min-width:0;padding:7px 9px;background:var(--bg3);border:1px solid var(--line);border-radius:9px}
 .pst-k,.pst-s{font-size:11px;line-height:1.35;color:var(--dim);overflow-wrap:anywhere}
-.pst-v{font-size:18px;line-height:1.25;font-weight:700;color:var(--text);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.pst-v{font-size:17px;line-height:1.25;font-weight:700;color:var(--text);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .pwk{min-width:0;white-space:normal;overflow-wrap:anywhere;font-size:12px}
-.fcs{margin-top:8px}.fck{font-size:13px;font-weight:600;padding:8px 0 0;overflow-wrap:anywhere}
+.npl>*{margin-bottom:8px}.fcs{margin-top:8px}.fck{font-size:13px;font-weight:600;padding:8px 0 0;overflow-wrap:anywhere}
 .pwx{font-size:11px;line-height:1.4;color:var(--dim);overflow-wrap:anywhere;padding:0 0 6px 26px}
 @media (min-width:600px){ .pstrip{grid-template-columns:repeat(4,minmax(0,1fr))} }
 /* v110 D2 · the solved Classic plan — END */
@@ -224,8 +227,8 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
 /* v110 D3 · the Draft tab — END */
 /* v110 D1 · Today: the landing card and the Command tab (GwActionCard, TabCommand: cmd-next, cmd-notes) — START */
 .todo{width:100%;min-height:44px;display:grid;grid-template-columns:22px minmax(0,1fr);column-gap:8px;row-gap:2px;align-items:start;margin-top:6px;
-  padding:9px 11px;background:var(--bg3);border:1px solid var(--line);border-radius:12px;color:var(--text);font-size:13px;line-height:1.4;text-align:left;cursor:pointer}
-.todo-box{grid-row:1 / span 2;width:20px;height:20px;display:flex;align-items:center;justify-content:center;border:1px solid var(--mute);border-radius:6px;background:var(--bg)}
+  padding:8px 10px;background:var(--bg3);border:1px solid var(--line);border-radius:9px;color:var(--text);font-size:13px;line-height:1.4;text-align:left;cursor:pointer}
+.todo-box{grid-row:1 / span 2;width:20px;height:20px;display:flex;align-items:center;justify-content:center;border:1px solid var(--mute);border-radius:5px;background:var(--bg)}
 .todo-box svg{width:14px;height:14px}
 .todo.on .todo-box{background:var(--grn2);border-color:var(--grn);color:var(--wht)}
 .todo-t{min-width:0;overflow-wrap:anywhere}
@@ -735,11 +738,11 @@ function hoursText(h) {
 }
 function deadlineLine(h) {
   if (h === null || h === undefined || !isFinite(h)) return "deadline unknown";
-  return h < 0 ? "deadline closed" : hoursText(h) + " to deadline";
+  return h <= 0 ? "deadline closed" : hoursText(h) + " to deadline";
 }
 function leftLine(h) {
   if (h === null || h === undefined || !isFinite(h)) return "time unknown";
-  return h < 0 ? "closed" : hoursText(h) + " left";
+  return h <= 0 ? "closed" : hoursText(h) + " left";
 }
 /* Age is elapsed time and has no closed state: a snapshot stamped ahead of the clock is
    simply fresh. */
@@ -812,7 +815,8 @@ function livePointsNow(ctx) {
     const ev = liveEventOf(ctx) || ctx.currentEvent;
     const gw = ctx.live && ctx.live.gw ? ctx.live.gw[ev] || ctx.live.gw[String(ev)] : null;
     const pk = ctx.live && ctx.live.picks ? ctx.live.picks[ev] || ctx.live.picks[String(ev)] : null;
-    const picks = pk && Array.isArray(pk.picks) ? pk.picks : ctx.picks;
+    // Never apply a later week's points to an earlier week's picks.
+    const picks = pk && Array.isArray(pk.picks) ? pk.picks : [];
     if (!gw || !picks.length) return null;
     return gwPoints(picks, gw);
   } catch (e) { return null; }
@@ -928,6 +932,11 @@ function buildPlan(ctx, premLocked) {
     plan.livePts = livePointsNow(ctx);
     if (ctx.block && ctx.block.block) { plan.kind = "blocked"; return plan; }
     if (inLiveWindow(ctx)) { plan.kind = "live"; return plan; }
+    if (typeof plan.hours === "number" && plan.hours <= 0) {
+      plan.kind = "closed";
+      plan.flags = flagList(ctx, ctx.squadIds);
+      return plan;
+    }
     plan.tp = transferProtocol(null, ctx);
     const chips = ctx.live && ctx.live.history ? ctx.live.history.chips || [] : [];
     plan.chipUsed = chips.some(function (c) { return c && c.name === "wildcard"; });
@@ -981,15 +990,42 @@ function buildPlan(ctx, premLocked) {
 
 /* ------------------------------------------------------------------ hooks */
 
-function useNow() {
+function useNow(live) {
   const [t, setT] = React.useState(nowISO());
   React.useEffect(function () {
     let mocked = false;
     try { mocked = !!(typeof window !== "undefined" && window.__NOW__); } catch (e) { mocked = false; }
     if (mocked) return undefined;
-    const h = setInterval(function () { setT(nowISO()); }, 60000);
-    return function () { clearInterval(h); };
-  }, []);
+    // A tab can sleep across a deadline. Re-read the clock on resume, and wake at
+    // the cut-off even when the previous minute tick was just before it.
+    const deadlines = [];
+    const add = function (iso) { const d = msOf(iso); if (d) deadlines.push(d); };
+    if (live && Array.isArray(live.events)) live.events.forEach(function (e) { if (e) add(e.deadline_time); });
+    if (live && live.draft && Array.isArray(live.draft.events)) live.draft.events.forEach(function (e) {
+      if (e) { add(e.trades_time); add(e.waivers_time); add(e.deadline_time); }
+    });
+    const next = PRE && PRE.nextPlan;
+    if (next) [next.classic, next.draft, next.redraft].forEach(function (part) { if (part) add(part.until); });
+    let timer;
+    const tick = function () {
+      clearTimeout(timer);
+      const iso = nowISO(), now = msOf(iso);
+      setT(iso);
+      let delay = 60000;
+      deadlines.forEach(function (d) { if (d > now) delay = Math.min(delay, d - now); });
+      timer = setTimeout(tick, delay);
+    };
+    tick();
+    document.addEventListener("visibilitychange", tick);
+    window.addEventListener("pageshow", tick);
+    window.addEventListener("focus", tick);
+    return function () {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", tick);
+      window.removeEventListener("pageshow", tick);
+      window.removeEventListener("focus", tick);
+    };
+  }, [live]);
   return t;
 }
 
@@ -1782,9 +1818,143 @@ function SolioPanel(props) {
   );
 }
 
+/* The next gameweek's plan (PRE.nextPlan, data/next_plan.json; 29 Dec 2026). The file holds the decisions only (player ids, the
+   order of the claims, the position floors) and its words; every figure, eleven, armband, bench, warning and rank here is worked out
+   by the engine on the block in the page, so a refresh moves them with no hand edit ("Make all builds as dynamic as possible", 29 Dec).
+   nextPlanView(mc, part, now) answers ok false once a part's own deadline has passed, for an unknown player and for junk. Classic and
+   Draft are separate parts and never share a figure (N3). Total: never throws. */
+function nextPlanView(mc, part, now) {
+  const blank = function () { return { ok: false, part: "", gw: 0, title: "", status: "", made: "", data: "", warn: [], rows: [], xi: "", bench: "", lead: "", claims: [], lines: [], rounds: [], board: [], foot: "" }; };
+  const out = blank();
+  try {
+    const isO = function (v) { return !!v && typeof v === "object" && !Array.isArray(v); }, fin = function (v) { return typeof v === "number" && isFinite(v); };
+    const N = isO(mc) && isO(mc.PRE) && isO(mc.PRE.nextPlan) ? mc.PRE.nextPlan : null, X = N && (part === "classic" || part === "draft" || part === "redraft") && isO(N[part]) ? N[part] : null;
+    if (!X || !isO(mc.MC) || !Array.isArray(mc.MC.players) || !isO(mc.E) || !fin(now) || !(Date.parse(X.until) > now)) return out;
+    const E = mc.E, MC = mc.MC, gw = N.gw, by = {}; MC.players.forEach(function (p) { if (isO(p) && p.id !== undefined) by[p.id] = p; });
+    const P = function (id) { const p = by[id]; if (!p || typeof p.n !== "string") throw new Error("unknown player " + id); return p; };
+    const sub = function (p) { return (["", "GKP", "DEF", "MID", "FWD"][p.p] || "") + " " + p.t; }, r1 = function (v) { if (!fin(v)) throw new Error("figure"); return v.toFixed(1); };
+    const sg = function (v) { const t = r1(v); return (Number(t) > 0 ? "+" : "") + (Number(t) === 0 ? "0.0" : t); };
+    const strs = function (a) { return (Array.isArray(a) ? a : []).filter(function (t) { return typeof t === "string" && !!t; }); };
+    const line = function (ps) { return [1, 2, 3, 4].map(function (k) { return ps.filter(function (p) { return p.p === k; }).map(function (p) { return p.n; }).join(", "); }).filter(Boolean).join("; "); };
+    const total = function (p, a, b) { let t = 0; for (let g = a; g <= b; g++) t += E.ep(p, g); return t; };
+    const flagged = function (ps) { const f = ps.filter(function (p) { return p.st !== "a" || (fin(p.cop) && p.cop < 100); }).map(function (p) { return p.n + (fin(p.cop) ? " (" + p.cop + "% to play)" : " (out)"); }); return f.length ? ["Flagged by the game: " + f.join(", ") + "."] : []; };
+    out.part = part; out.gw = gw; out.title = String(X.title || ""); out.status = String(X.status || ""); out.made = sastDate(N.made); out.data = sastDate(MC.asOf);
+    if (part === "classic") {
+      const sq = X.fifteen.map(P), own = E.classicSquad(), sell = {}; own.squad.forEach(function (p) { sell[p.id] = p.sell; });
+      const price = function (p) { return fin(sell[p.id]) ? sell[p.id] : p.pr; }, cost = sq.reduce(function (s, p) { return s + price(p); }, 0);
+      const left = own.squad.reduce(function (s, p) { return s + p.sell; }, 0) + own.bank - cost, x = E.bestXI(sq, gw);
+      out.rows = sq.map(function (p) { return { id: p.id, name: p.n, sub: sub(p), a: r1(price(p)), b: r1(E.ep(p, gw)), c: r1(total(p, gw, X.to)) }; });
+      out.lead = "Cost \u00a3" + r1(cost) + "m " + (left < -0.05 ? "against \u00a3" + r1(cost + left) + "m to spend" : "with \u00a3" + r1(Math.abs(left)) + "m left") + ", players you own at their selling price. GW" + gw + " " + r1(x.tot + x.capV) + " and January " + Math.round(E.squadValue(sq, gw, X.to, true)) + " expected points.";
+      out.xi = line(x.xi) + ". Captain " + x.cap.n + ", vice " + x.vice.n + ".";
+      out.bench = x.bench.concat(x.benchGk ? [x.benchGk] : []).map(function (p) { return p.n; }).join(", ") + ".";
+      if (left < -0.05) out.warn.push("Prices have moved: the fifteen is \u00a3" + r1(-left) + "m over what you can spend. Use the fallback below.");
+      out.warn = out.warn.concat(flagged(sq));
+      const y4 = sq.filter(function (p) { return p.yc === 4; }).map(function (p) { return p.n; }), nx = Number(MC.gw && MC.gw.next);
+      if (y4.length && nx <= 19) out.warn.push("On four yellow cards: " + y4.join(", ") + ". A fifth in GW" + nx + " costs GW" + (nx + 1) + ".");
+      const caps = []; for (let g = gw + 1; g <= X.to; g++) caps.push("GW" + g + " " + E.bestXI(sq, g).cap.n);
+      out.lines = ["Later armbands on today's figures: " + caps.join(", ") + "."].concat(strs(X.lines));
+      out.foot = "Expected points are a model and not a promise.";
+    } else if (part === "draft") {
+      const me = MC.draft.me, best = function (r, g) { return E.bestXI(r, g).tot; }, has = function (r, id) { return r.some(function (p) { return p.id === id; }); };
+      const swap = function (r, c) { return r.filter(function (p) { return p.id !== c.out; }).concat([P(c["in"])]); };
+      let r = E.draftRoster(); const todo = [];
+      X.first.forEach(function (c) { if (!has(r, c["in"]) && has(r, c.out) && !P(c["in"]).do) { r = swap(r, c); todo.push(P(c["in"]).n + " for " + P(c.out).n); } });
+      const dates = isO(MC.draft.events) ? MC.draft.events : {};
+      const prev = dates[gw - 1], event = dates[gw];
+      const signedBy = prev && msOf(prev.dl), waiver = event && msOf(event.wv);
+      out.settled = !!waiver && now >= waiver;
+      if (todo.length) out.lead = signedBy && now < signedBy
+        ? "Counts on " + todo.join(" and ") + ", still to be signed before GW" + (gw - 1) + "."
+        : "These projections assume you signed " + todo.join(" and ") + " before GW" + (gw - 1) + ". Check your current squad first.";
+      if (out.settled) {
+        out.title = "GW" + gw + " Draft review";
+        out.status = "Claims closed " + sastDate(event.wv) + " SAST. Check the results in Draft before setting your eleven. The projections below are hypothetical.";
+      }
+      const base = r, now0 = best(r, gw);
+      out.claims = X.claims.map(function (c) {
+        const i = P(c["in"]), o = P(c.out), row = { name: i.n, out: o.n, why: "", state: "claim" };
+        if (has(r, i.id)) { row.state = "done"; row.why = "already yours"; return row; }
+        if (i.do && i.do !== me) { row.state = "gone"; row.why = "taken by another team, skip it"; return row; }
+        if (!has(r, o.id)) { row.state = "gone"; row.why = o.n + " is no longer yours, skip it"; return row; }
+        const n = swap(r, c); row.why = sg(best(n, gw) - best(r, gw)) + " in GW" + gw + ", " + sg(best(n, gw + 1) - best(r, gw + 1)) + " in GW" + (gw + 1) + (c.note ? "; " + c.note : ""); r = n; return row;
+      });
+      if (out.settled) out.claims.forEach(function (row) { if (row.state === "claim") row.state = "closed"; });
+      out.warn = flagged(r);
+      const sh = isO(mc.PRE.claims) && isO(mc.PRE.claims.next) && Array.isArray(mc.PRE.claims.next.claims) ? mc.PRE.claims.next.claims.filter(isO).filter(function (c) { return !X.claims.some(function (k) { return k["in"] === c.add && k.out === c.drop; }); })[0] : null;
+      if (!out.settled && sh && has(base, sh.drop)) { const n = swap(base, { "in": sh.add, out: sh.drop }); out.lines.push("Follow this list, not the front card's claim (" + P(sh.add).n + " for " + P(sh.drop).n + "): that one is " + sg(best(n, gw) - now0) + " in GW" + gw + " and " + sg(best(n, gw + 1) - best(base, gw + 1)) + " in GW" + (gw + 1) + "."); }
+      const x = E.bestXI(r, gw), m = MC.draft.matches.filter(function (k) { return isO(k) && k.gw === gw && (k.a === me || k.b === me); })[0], opp = m ? (m.a === me ? m.b : m.a) : "", or = opp ? E.bestXI(E.draftRoster(opp), gw) : null;
+      out.xi = line(x.xi) + ".";
+      out.lines.push(r1(x.tot) + " expected points with every claim, " + r1(now0) + " with none" + (or ? ", against " + r1(or.tot) + " for " + opp : "") + ".");
+    } else {
+      const fl = X.floors, mine = MC.draft.standings.filter(function (s) { return s.name === MC.draft.me; })[0], n = MC.draft.standings.length, k = mine ? n + 1 - mine.rank : 0;
+      if (!(fl.length === 4 && fl.every(fin))) throw new Error("floors");
+      out.lead = String(X.rule || ""); out.rounds = strs(X.rounds);
+      if (k >= 1 && k <= n) out.bench = [0, 1, 2, 3, 4, 5].map(function (r) { return r * n + (r % 2 ? n + 1 - k : k); }).join(", ");
+      const held = [];
+      out.board = MC.players.filter(function (p) { return isO(p) && p.st !== "u"; }).map(function (p) { const t = total(p, X.from, X.to), h = isO(X.hold) ? X.hold[p.id] : undefined, up = fin(h) && h > t; if (up) held.push(p.n); return { p: p, t: up ? h : t }; })
+        .map(function (r) { return { id: r.p.id, name: r.p.n, sub: sub(r.p) + (r.p.st !== "a" ? ", flagged" : ""), t: r.t, e: r.t - fl[r.p.p - 1] }; })
+        .sort(function (a, b) { return b.e - a.e || a.id - b.id; }).slice(0, X.size).map(function (r, i) { return { id: r.id, rank: i + 1, name: r.name, sub: r.sub, a: String(Math.round(r.t)), b: (Math.round(r.e) > 0 ? "+" : "") + Math.round(r.e) }; });
+      if (held.length) out.warn.push("Ranked on a figure set by hand, as if fit by mid-January: " + held.join(", ") + ". Each is checked before the draft.");
+      out.lines = strs(X.limits);
+    }
+    out.ok = !!out.title;
+  } catch (e) { return blank(); }
+  return out;
+}
+function NextPlanPanel(props) {
+  if (!props || typeof props !== "object" || !props.view || typeof props.view !== "object" || props.view.ok !== true) return null;
+  const v = props.view, id = v.part === "classic" ? "plan-next" : v.part === "draft" ? "df-next" : "df-redraft", rev = props.rev && typeof props.rev === "object" ? props.rev : {};
+  const str = function (x) { return typeof x === "string" ? x : ""; }, arr = function (x) { return Array.isArray(x) ? x.filter(function (y) { return y !== null && y !== undefined; }) : []; };
+  const rows4 = "minmax(0,1fr) 44px 44px 58px", rows3 = "30px minmax(0,1fr) 58px 44px";
+  return (
+    <div className="npl" data-testid={id}>
+      <div className="note note-w" data-testid={id + "-status"}>{str(v.status) + (str(v.made) ? " Decided " + v.made + " SAST" : "") + (str(v.data) ? "; every figure recalculated on the data of " + v.data + " SAST." : ".")}</div>
+      {arr(v.warn).length ? <div className="note note-a" data-testid={id + "-warn"}>{arr(v.warn).map(function (t, i) { return <div key={"nw" + i}>{str(t)}</div>; })}</div> : null}
+      {str(v.lead) ? <div className="dfln" data-testid={id + "-lead"}>{v.lead}</div> : null}
+      {arr(v.rows).length ? (
+        <div className="tbl" data-testid={id + "-fifteen"}>
+          <Row head cols={rows4}><span>Player</span><span className="rt">Cost</span><span className="rt">{"GW" + v.gw}</span><span className="rt">January</span></Row>
+          {arr(v.rows).map(function (r, i) { return <Row key={"nr" + i} cols={rows4}><span className="dfln">{str(r.name)} <span className="dim">{str(r.sub)}</span></span><span className="rt">{str(r.a)}</span><span className="rt">{str(r.b)}</span><span className="rt">{str(r.c)}</span></Row>; })}
+        </div>) : null}
+      {arr(v.claims).length ? (
+        <div data-testid={id + "-claims"}>
+          {arr(v.claims).map(function (c, i) { return <div key={"nc" + i} className="dfln" data-state={str(c.state)}>{(i + 1) + ". " + str(c.name) + " for " + str(c.out) + " "}<span className="dim">{str(c.why)}</span></div>; })}
+        </div>) : null}
+      {str(v.xi) ? <div className="dfln" data-testid={id + "-xi"}><b>{v.settled ? "If every claim succeeded." : "Eleven."}</b> {v.xi}</div> : null}
+      {v.part === "classic" && str(v.bench) ? <div className="dfln" data-testid={id + "-bench"}><b>Bench.</b> {v.bench}</div> : null}
+      {v.part === "redraft" && str(v.bench) ? <div className="dfln" data-testid={id + "-picks"}><b>Your first six picks.</b> {v.bench}.</div> : null}
+      {arr(v.rounds).map(function (t, i) { return <div key={"nd" + i} className="dfln">{str(t)}</div>; })}
+      {arr(v.lines).map(function (t, i) { return <div key={"nl" + i} className="dim">{str(t)}</div>; })}
+      {arr(v.board).length ? (
+        <Reveal id={id + "-board"} label={"The board, " + arr(v.board).length + " players in order"} open={!!rev[id + "-board"]} onToggle={typeof props.onRev === "function" ? props.onRev : function () {}}>
+          <div className="tbl" data-testid={id + "-board"}>
+            <Row head cols={rows3}><span>#</span><span>Player</span><span className="rt">Points</span><span className="rt">Edge</span></Row>
+            {arr(v.board).map(function (r, i) { return <Row key={"nb" + i} cols={rows3}><span className="dim">{r.rank}</span><span className="dfln">{str(r.name)} <span className="dim">{str(r.sub)}</span></span><span className="rt">{str(r.a)}</span><span className="rt">{str(r.b)}</span></Row>; })}
+          </div>
+        </Reveal>) : null}
+      {str(v.foot) ? <div className="dim">{v.foot} <Tier k="model" /></div> : null}
+    </div>
+  );
+}
+
 /* The finishing forecast (PRE.forecast, data/forecast.json): a checked, dated snapshot. forecastView(mc, game) returns the
    sections of one game (Classic or Draft, never mixed: N3), each a small table whose every cell is the snapshot's, plus its
    notes, the basis line and the snapshot's time. Absent or malformed: ok false and nothing is drawn. */
+function cupNote(mc) {
+  if (!matchPreview()) return "";
+  try {
+    const note = JSON.parse(atob(document.querySelector('meta[name="fpl-cup-result"]').content));
+    const week = mc.MC.gw.events.find(e => e.id === note.gw && e.fin === true && e.dl === note.deadline);
+    if (!week || !Number.isSafeInteger(note.mine) || !Number.isSafeInteger(note.theirs) ||
+        typeof note.won !== "boolean" || (note.mine !== note.theirs && (note.mine > note.theirs) !== note.won) ||
+        !(msOf(note.checked) > msOf(week.dl)) || msOf(note.checked) > Date.now() + 60000 ||
+        msOf(note.checked) < msOf(mc.PRE.forecast.dataAt)) return "";
+    return "Overall Cup · GW" + note.gw + " · " + (note.won ? "Won " : "Lost ") + note.mine + "–" + note.theirs +
+      (note.mine === note.theirs ? " on a tiebreak" : "") + (note.won ? ". " : ". You are out. ") +
+      "Checked " + sastDate(note.checked) + " SAST.";
+  } catch (e) { return ""; }
+}
+
 function forecastView(mc, game) {
   const out = { ok: false, at: "", dataAt: "", basis: "", sections: [], cup: "", since: [], undated: false };
   try {
@@ -1797,7 +1967,7 @@ function forecastView(mc, game) {
       return { title: x.title, cols: x.cols.map(str), rows: x.rows.filter(isO).map(function (r) { return { k: str(r.k), cells: (Array.isArray(r.cells) ? r.cells : []).map(str), note: str(r.note) }; }),
         notes: (Array.isArray(x.notes) ? x.notes : []).map(str).filter(Boolean) };
     }).filter(function (x) { return x.rows.length > 0; });
-    out.at = F.at; out.dataAt = str(F.dataAt); out.basis = str(G.basis || F.basis); out.cup = str(G.cup);
+    out.at = F.at; out.dataAt = str(F.dataAt); out.basis = str(G.basis || F.basis); out.cup = (game === "classic" && cupNote(mc)) || str(G.cup);
     /* (4 Dec 2026, ERRORS.md E-231) The forecast is a snapshot of one day's tables. Every gameweek the block marks finished
        with a deadline after the forecast's data is one it has not seen: the panel names them, so a Now column from before
        GW13 is never read as today's table. */
@@ -2770,9 +2940,10 @@ function landingPlanView(mc, ctx, setting) {
     const later = pl.weeks.filter(function (x) { return isO(x) && fin(x.gw) && x.gw > gw && typeof x.chip === "string" && CHIP[x.chip]; })
       .map(function (x) { return CHIP[x.chip] + " in GW" + x.gw + (x.chip === "3xc" && fin(x.cap) ? " on " + nm(x.cap) : ""); });
     const choice = typeof pl.managerChoice === "string" && T && ok(T.now) ? T.now : null;
+    const planWc = pl.weeks.find(function (x) { return isO(x) && x.chip === "wildcard" && fin(x.gw); });
     const solverWc = choice && Array.isArray(choice.weeks) ? (choice.weeks.filter(function (x) { return isO(x) && x.chip === "wildcard"; })[0] || {}).gw : null;
     view.whyText = "Classic: the plan is worth " + f0(pl.total) + " expected points to GW" + lastGw +
-      (choice ? " with your rules (no chip before GW13, Wildcard GW19); the solver's own best, wildcard GW" + (solverWc || "—") + ", is " + f0(choice.total) + " (" + sgn(pl.total - choice.total) + (fin(pl.freeHitGw) ? "; it holds the free hit, yours plays it in GW" + pl.freeHitGw : "") + ")"
+      (choice ? " with chips considered from GW" + MANAGER_CHIPS.chipsFrom + (planWc ? " and Wildcard 1 planned for GW" + planWc.gw : "") + ". The solver's own best, wildcard GW" + (solverWc || "—") + ", is " + f0(choice.total) + " (" + sgn(pl.total - choice.total) + (fin(pl.freeHitGw) ? "; it holds the free hit, yours plays it in GW" + pl.freeHitGw : "") + ")"
         : nw ? ", " + sgn(pl.total - nw.total) + " on the best plan that keeps the wildcard unplayed" : "") + ". " +
       (later.length ? "Then " + later.join(", ") + ". " : "") +
       "It is solved week by week with every transfer, hit and chip, and the Plan tab has the eleven, the timing verdict and every week.";
@@ -2832,6 +3003,112 @@ function appSearchText(plan, ctx) {
   } catch (e) { return ""; }
 }
 
+/* Optional, read-only match information for the private preview. It cannot
+   replace LIVE, reprice a player, mark a saved plan ready or open a deadline.
+   The standalone page, public site and artifact do not request this endpoint. */
+function matchPreview() {
+  try {
+    return hostIsDist() && /^https?:$/.test(window.location.protocol) &&
+      !!document.querySelector('meta[name="fpl-match-status"][content="enabled"]');
+  } catch (e) { return false; }
+}
+
+function matchStatusValid(s, gw, now) {
+  function utc(iso) {
+    if (typeof iso !== "string" || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{3})?Z$/.test(iso)) return NaN;
+    const t = Date.parse(iso);
+    return isFinite(t) && new Date(t).toISOString() === iso.replace(/(\d\d:\d\d:\d\d)Z$/, "$1.000Z") ? t : NaN;
+  }
+  if (!s || !Number.isInteger(s.gw) || s.gw !== gw || s.gw < 1 || s.gw >= 38 ||
+      !Number.isInteger(s.finished) || !Number.isInteger(s.started) || !Number.isInteger(s.total) ||
+      s.finished < 0 || s.finished > s.started || s.started > s.total || s.total < 1 || s.total > 40 ||
+      typeof s.settled !== "boolean" || (s.settled && s.finished !== s.total)) return false;
+  const age = now - utc(s.asOf);
+  return age >= -60000 && age < 600000 && utc(s.classicDeadline) > now &&
+    utc(s.draftDeadline) > now && utc(s.waivers) <= utc(s.draftDeadline);
+}
+
+function MatchStatus(props) {
+  const [sample, setSample] = React.useState(null);
+  const [busy, setBusy] = React.useState(true);
+  const check = React.useRef(null);
+  const gw = props && Number.isInteger(props.gw) && props.gw > 0 && props.gw <= 38 ? props.gw : null;
+  React.useEffect(function () {
+    if (gw === null) return undefined;
+    let active = true, controller = null, last = 0;
+    async function read() {
+      if (controller || document.hidden) return;
+      last = Date.now();
+      controller = new AbortController();
+      const timer = setTimeout(function () { if (controller) controller.abort(); }, 12000);
+      setBusy(true);
+      try {
+        const response = await fetch("/fpl/status.json", { cache: "no-store", credentials: "same-origin",
+          referrerPolicy: "no-referrer", mode: "same-origin", redirect: "error", signal: controller.signal });
+        const result = response.ok && await response.json();
+        if (active) setSample(matchStatusValid(result, gw, Date.now()) ? result : null);
+      } catch (e) { if (active) setSample(null); }
+      finally { clearTimeout(timer); controller = null; if (active) setBusy(false); }
+    }
+    const resume = function () { if (Date.now() < last || Date.now() - last >= 60000) read(); };
+    check.current = read;
+    const interval = setInterval(read, 60000);
+    document.addEventListener("visibilitychange", resume);
+    window.addEventListener("pageshow", resume);
+    window.addEventListener("online", read);
+    window.addEventListener("focus", resume);
+    read();
+    return function () {
+      active = false;
+      clearInterval(interval);
+      if (controller) controller.abort();
+      document.removeEventListener("visibilitychange", resume);
+      window.removeEventListener("pageshow", resume);
+      window.removeEventListener("online", read);
+      window.removeEventListener("focus", resume);
+    };
+  }, [gw]);
+  if (gw === null) return null;
+  const t = Number.isFinite(props.now) ? Math.max(props.now, Date.now()) : Date.now();
+  const s = matchStatusValid(sample, gw, t) ? sample : null;
+  const complete = s && s.finished === s.total;
+  const same = s && s.classicDeadline === s.draftDeadline;
+  const rows = s ? [
+    [msOf(s.waivers) <= t ? "Waivers closed" : "Draft waivers", s.waivers],
+    [same ? "Both deadlines" : "Classic deadline", s.classicDeadline]
+  ] : [];
+  if (s && !same) rows.push(["Draft deadline", s.draftDeadline]);
+  rows.sort(function (a, b) { return msOf(a[1]) - msOf(b[1]); });
+  return (
+    <div className="panel match-panel" data-testid="match-status" aria-busy={busy}>
+      <div className="match-head">
+        <div role="status">
+          <div className="panel-k">{"GW" + gw + " · Official fixtures"}</div>
+          {s ? <b>{s.finished + " of " + s.total + " finished" + (complete ? "" : " · " + (s.started - s.finished) + " in play")}</b>
+            : busy ? "Checking matches…" : "Match status unavailable."}
+        </div>
+        <button className="btn-sm" data-testid="check-matches" disabled={busy}
+          onClick={function () { if (check.current) check.current(); }}>{busy ? "Checking…" : s ? "Refresh" : "Retry"}</button>
+      </div>
+      {s ? (
+        <div>
+          <div className="match-track" aria-hidden="true">{Array.from({ length: s.total }, function (_, i) {
+            return <i key={i} className={i < s.finished ? "done" : i < s.started ? "playing" : undefined} />;
+          })}</div>
+          {complete ? <div className="match-result">{s.settled
+            ? "Results confirmed. Check for a new plan before making changes."
+            : "Waiting for Classic and Draft to confirm the results."}</div> : null}
+          <div className="panel-k">{"GW" + (s.gw + 1) + " · SAST"}</div>
+          {rows.map(function (r) {
+            return <div key={r[0]} className="match-date"><span>{r[0]}</span><time dateTime={r[1]}>{sastDate(r[1])}</time></div>;
+          })}
+          <div className="dim">{"Premier League · " + sastDate(s.asOf) + " SAST"}</div>
+        </div>
+      ) : !busy ? <div className="dim">Check the official game for deadlines. Your saved plan is unchanged.</div> : null}
+    </div>
+  );
+}
+
 function GwActionCard(props) {
   const ctx = props.ctx, plan = props.plan, mode = props.mode;
   const rev = props.reveals || {}, onRev = props.onReveal;
@@ -2853,18 +3130,41 @@ function GwActionCard(props) {
       </div>
     );
   }
-  if (plan.kind === "live") {
+  if (plan.kind === "live" || plan.kind === "closed") {
+    const live = plan.kind === "live", ev = liveEventOf(ctx) || plan.gw;
+    const scores = live && typeof plan.livePts === "number" && isFinite(plan.livePts);
+    const pulled = sastDate(ctx.live && ctx.live.fetched_at);
+    const fx = (ctx.fixturesByEvent || {})[ev] || [];
+    const first = fx.map(function (f) { return f && f.kickoff_time; }).filter(msOf)
+      .sort(function (a, b) { return msOf(a) - msOf(b); })[0];
+    const soon = live && first && msOf(first) > ctx.now;
+    const links = typeof props.onJump === "function" ? nextPlanMenu(props.mc, Number(ctx.now)) : [];
+    const preview = matchPreview(), cup = preview ? cupNote(props.mc) : "";
+    const expired = live ? null : landingPlanView(props.mc, ctx, { locked: !!rev["wc-lock"], overrides: overrideCount(ctx) });
     return (
-      <div className="landing card">
-        <div className="lead">{gw ? "Matches are running." : ""}</div>
+      <div className="landing card" data-plan={live ? "live" : "app"} data-window={plan.kind}>
+        <div className="lead">{live && !soon && !preview ? "Matches are running." : "GW" + ev + " is locked."}</div>
+        {preview ? <MatchStatus key={ev} gw={ev} now={ctx.now} /> : null}
+        {cup ? <div className="note" data-testid="cup-result">{cup}</div> : null}
         <div className="panel">
-          <div className="panel-k">Live</div>
-          <div className="panel-v"><b>{plan.livePts === null ? "—" : plan.livePts}</b> points so far</div>
+          <div className="panel-k">{"GW" + ev + (preview ? " · Saved Classic plan" : " · Classic")}</div>
+          <div className="panel-v">
+            {soon ? "First kick-off " + sastDate(first) + " SAST."
+              : scores ? <span><b>{plan.livePts}</b> points so far in this snapshot.</span>
+                : live ? "This snapshot has no scores for this gameweek."
+                  : "Deadline closed, " + (plan.flags.length ? plan.flags.length + " flagged" : "nobody flagged") + " in the saved squad."}
+          </div>
+          {expired && expired.state === "aside" ? <div className="dim" data-testid="ld-aside">{expired.note}</div> : null}
+          {pulled ? <div className="dim">{"Data from " + pulled + " SAST."}</div> : null}
         </div>
         <div className="panel">
-          <div className="panel-v">Transfers reopen when the last whistle goes.</div>
+          <div className="panel-v">{links.length ? "Check your squad and prices before using the provisional plans." : "Check for new data before planning your next moves."}</div>
+          {links.length ? <div className="upcoming">
+            {links.map(function (x) {
+              return <button key={x.id} className="btn" data-upcoming={x.id} onClick={function () { props.onJump(x.id, x.tab); }}>{x.label}</button>;
+            })}
+          </div> : null}
         </div>
-        <div className="dim" style={{ marginTop: "8px" }}><Tier k="T0" /> live scores</div>
       </div>
     );
   }
@@ -3147,9 +3447,8 @@ function Header(props) {
           <Ellipsis aria-hidden="true" />
         </button>
       </div>
-      {/* 29 Dec 2026: the status is the header's second line, full width, each item one chip (the first glance) */}
       <div className="status" data-testid="status">
-          <span><b>{"GW" + ctx.nextEvent}</b></span>
+          <span><b>{(ctx.hoursToDeadline <= 0 ? "Saved GW" : "GW") + ctx.nextEvent}</b></span>
           {draftHours !== null ? <span data-testid="status-draft">{"Draft claims " + leftLine(draftHours)}</span> : null}
           <span>{"Classic " + deadlineLine(ctx.hoursToDeadline)}</span>
           <span>{typeof ctx.ft === "number" && isFinite(ctx.ft) ? ctx.ft + (ctx.ft === 1 ? " free transfer" : " free transfers") : "free transfers —"}</span>
@@ -3193,8 +3492,19 @@ function Menu(props) {
       <button className="menu-i" role="menuitem" data-menu="glossary" onClick={function () { props.onJump("lab-gloss"); }}><ListChecks aria-hidden="true" />Glossary</button>
       <button className="menu-i" role="menuitem" data-menu="export" onClick={function () { props.onJump("lab-export"); }}><Download aria-hidden="true" />Export</button>
       <button className="menu-i" role="menuitem" data-menu="import" onClick={function () { props.onJump("lab-import"); }}><Upload aria-hidden="true" />Import</button>
+      {(Array.isArray(props.plans) ? props.plans : []).filter(function (x) { return !!x && typeof x.id === "string" && typeof x.label === "string"; }).map(function (x) {
+        return <button key={x.id} className="menu-i" role="menuitem" data-menu={x.id} onClick={function () { props.onJump(x.id, x.tab); }}><Layers aria-hidden="true" />{x.label}</button>;
+      })}
     </div>
   );
+}
+
+/* The menu's way in to the next gameweek's plan: one item for each part that is still ahead of its own deadline. */
+function nextPlanMenu(mc, now) {
+  return [["classic", "plan-next", "plan", " wildcard"], ["draft", "df-next", "draft", " Draft claims"], ["redraft", "df-redraft", "draft", "Re-draft board"]].map(function (x) {
+    const v = nextPlanView(mc, x[0], now);
+    return v.ok ? { id: x[1], tab: x[2], label: x[0] === "redraft" ? x[3] : v.settled ? v.title : "GW" + v.gw + x[3] } : null;
+  }).filter(Boolean);
 }
 
 /* ------------------------------------------------------------------ tab: command */
@@ -3335,8 +3645,10 @@ function commandView(mc, ctx, lv) {
       view.next.items = items.map(function (x, i) { return { x: x, i: i }; })
         .sort(function (a, b) { return Date.parse(a.x.due) - Date.parse(b.x.due) || a.i - b.i; })
         .map(function (o) {
-          const key = next + ":" + o.x.id, past = isFinite(now) && now > Date.parse(o.x.due);
-          return { id: o.x.id, key: key, game: o.x.game, text: o.x.text, due: (past ? "passed, " : "") + sastDate(o.x.due) + " SAST", on: done[key] === true };
+          const key = next + ":" + o.x.id, past = isFinite(now) && now >= Date.parse(o.x.due);
+          const label = o.x.id === "classic" && past ? "GW" + next + " transfers and captain selection closed" :
+            o.x.id === "draftxi" && past ? "GW" + next + " team selection closed" : o.x.text;
+          return { id: o.x.id, key: key, game: o.x.game, text: label, due: (past ? "passed, " : "") + sastDate(o.x.due) + " SAST", on: done[key] === true };
         });
       const n = view.next.items.filter(function (x) { return x.on; }).length;
       view.next.lede = n + " of " + view.next.items.length + " done. Tap an item to tick it; the ticks are saved with the rest of your state.";
@@ -3605,7 +3917,7 @@ function solvedPlanView(mc, now, setting) {
     const dl = ev ? Date.parse(ev.dl) : NaN, t = Number(now);
     if (isFinite(dl) && isFinite(t) && t >= dl) {
       view.state = "stale";
-      view.note = "The solved plan starts at GW" + gw + ", whose deadline has passed, so it is hidden until the next rebuild." + QUICK;
+      view.note = "The solved plan starts at GW" + gw + ", whose deadline has passed, so it is hidden until the next rebuild.";
       return view;
     }
 
@@ -3718,7 +4030,7 @@ function solvedPlanView(mc, now, setting) {
       const short = function (c, what, mine, best, hk) {
         if (!c) return;
         const top = c.key === "plan" || best - mine <= 0.05, d = NFv && fin(NFv[hk]) ? NFv[hk] - (hk === "month" ? pM - banked : mine) : null;
-        if (top && d !== null && d > tol) bits.push("the best found for " + what + " with Wildcard 1 in GW" + NFv.planWc + " (your rule); Wildcard 1 now is " + f1(d) + " ahead there");
+        if (top && d !== null && d > tol) bits.push("the best found for " + what + " with Wildcard 1 in GW" + NFv.planWc + " (selected plan). Wildcard 1 now is " + f1(d) + " ahead there");
         else if (top && d !== null && Math.abs(d) <= tol) bits.push("level with Wildcard 1 now for " + what + " (" + (d >= 0 ? "+" : "−") + f1(Math.abs(d)) + ")");
         else bits.push(top ? "the best found for " + what : f1(best - mine) + " short of the best " + what);
       };
@@ -3734,7 +4046,7 @@ function solvedPlanView(mc, now, setting) {
         const myWc = pl.weeks.filter(function (x) { return isO(x) && x.chip === "wildcard"; })[0];
         // 4 Dec 2026: the Bench Boost now candidate (timing.bbNow) is named by its chip, not as "chasing" a horizon
         const bb = l.key === "bbnow", costTxt = c2 > 0.05 ? f1(c2) : "nothing";
-        if (pl.managerChoice && lwc && myWc && lwc.gw !== myWc.gw) dear.push((bb ? "Bench Boost now" : "chasing " + what) + " would add " + f1(gain) + (bb ? " in " + what : " there") + ", but it plays the wildcard in GW" + lwc.gw + ", against your GW" + myWc.gw + " choice");
+        if (pl.managerChoice && lwc && myWc && lwc.gw !== myWc.gw) dear.push((bb ? "Bench Boost now" : "chasing " + what) + " would add " + f1(gain) + (bb ? " in " + what : " there") + ", but it plays the wildcard in GW" + lwc.gw + ", compared with GW" + myWc.gw + " in the plan");
         else if (bb && c2 <= tol && what === "GW" + gw && bbSubsFig(mc, "bbNow", gw, gain)) acts.push("Bench Boost now adds about " + bbSubsFig(mc, "bbNow", gw, gain).sim + " in " + what + " with substitutions counted (" + bbSubsFig(mc, "bbNow", gw, gain).ep + " on expected points) and costs " + costTxt + " to GW" + lastGw + ", inside the solver's tolerance of about " + f1(tol) + ": your call")
         else if (bb && c2 <= tol) acts.push("Bench Boost now adds " + f1(gain) + " in " + what + " and costs " + costTxt + " to GW" + lastGw + ", inside the solver's tolerance of about " + f1(tol) + " points: your call, with the moves below");
         else if (bb && what === "GW" + gw && bbSubsFig(mc, "bbNow", gw, gain)) dear.push("Bench Boost now would add about " + bbSubsFig(mc, "bbNow", gw, gain).sim + " in " + what + " with substitutions counted (" + bbSubsFig(mc, "bbNow", gw, gain).ep + " on expected points) and take " + f1(c2) + " off the total to GW" + lastGw)
@@ -3845,7 +4157,7 @@ function solvedPlanView(mc, now, setting) {
       const cost = choice.total - (FHT ? FHT.base.total : pl.total);   // E-209: like for like, both plans holding the free hit
       const lwk = wcOf(pl);
       view.choice = {
-        head: "Your chip rules: no chip before GW13, Wildcard 1 in GW" + (lwk || cEnd) + "." + (isO(pl.fixedWeek) ? (pl.fixedWeek.weeks > 1 ? " GW" + pl.fixedWeek.gw + "–GW" + pl.fixedWeek.lastGw + " are your own weeks (" + (pl.fixedWeek.in && pl.fixedWeek.in.length ? "your moves, then " : "") + "no transfer); GW" + (pl.fixedWeek.lastGw + 1) + " onward is solved from the squad they leave." : " GW" + pl.fixedWeek.gw + " is your own survival-first week; the weeks after it are solved from the squad it leaves.") : ""),
+        head: "The plan considers chips from GW" + MANAGER_CHIPS.chipsFrom + " and schedules Wildcard 1 for GW" + (lwk || cEnd) + "." + (isO(pl.fixedWeek) ? (pl.fixedWeek.weeks > 1 ? " GW" + pl.fixedWeek.gw + "–GW" + pl.fixedWeek.lastGw + " are your own weeks (" + (pl.fixedWeek.in && pl.fixedWeek.in.length ? "your moves, then " : "") + "no transfer); GW" + (pl.fixedWeek.lastGw + 1) + " onward is solved from the squad they leave." : " GW" + pl.fixedWeek.gw + " is your own survival-first week; the weeks after it are solved from the squad it leaves.") : ""),
         /* Part G (4 Dec 2026): first paint carries the head and the verdict alone; the totals, the caveat and the chip
            sentences sit behind the closed pl-choice reveal (more), every one of them still printed there. */
         verdict: cost > tol ? "Waiting for GW" + (lwk || cEnd) + " costs about " + f1(cost) + " points to GW" + cEnd + (FHT ? " (both plans holding the free hit)" : "") + ", more than the tolerance of about " + tol + "."
@@ -3989,6 +4301,7 @@ function TabPlan(props) {
     throw new TypeError("TabPlan: props.mc must be the { MC, PLAN, PRE, E } object App builds");
   }
   const sec = function (id) { return openOf(ui, "plan", id); };
+  const npC = nextPlanView(mc, "classic", ctx ? Number(ctx.now) : NaN);
   const rev = ui.reveals;
   const seasonV = sec("plan-solved") ? seasonView(mc) : { ok: false };
   const wcNowV = sec("plan-solved") ? wcNowView(mc, ctx) : { ok: false };
@@ -3997,17 +4310,20 @@ function TabPlan(props) {
   const certWc = wcNowV.ok && rev["plan-wcnow-weeks"] ? certaintyEntry(mc, "c-wc-nowfh") : null;
   const certWcS = wcNowV.ok && rev["plan-wcnow-weeks"] ? certaintyEntry(mc, "c-wc-nowfh-season") : null;
   const certPl = certWc || certWcS ? certaintyBlock(mc) : null;
-  const tp = plan.tp || transferProtocol(null, ctx);
-  const hidden = plan.kind === "live";
-  const wc = sec("plan-wc") ? (plan.wc && plan.wc.ok ? plan.wc : wildcardSolver(ctx, {})) : null;
+  const expired = typeof ctx.hoursToDeadline === "number" && ctx.hoursToDeadline <= 0;
+  const hidden = expired || plan.kind === "live";
+  const pause = <div className="note note-w">{plan.kind === "live" ? "Matches are running. " : ""}
+    {expired ? "The GW" + ctx.nextEvent + " deadline has passed. Check for new data." : "Transfer panels return after the last match."}</div>;
+  const tp = hidden ? null : plan.tp || transferProtocol(null, ctx);
+  const wc = !hidden && sec("plan-wc") ? (plan.wc && plan.wc.ok ? plan.wc : wildcardSolver(ctx, {})) : null;
   /* Audit F-04: the eleven of the fifteen the caption names. On a wildcard plan that is the app's wildcard fifteen, not
      the squad it sells. */
   const bxWc = plan.kind === "wildcard" && Array.isArray(plan.ids) && plan.ids.length === 15;
-  const bx = sec("plan-xi") ? bestXI(bxWc ? plan.ids : ctx.squadIds, ctx) : null;
+  const bx = !expired && sec("plan-xi") ? bestXI(bxWc ? plan.ids : ctx.squadIds, ctx) : null;
   const wcXi = plan.kind === "wildcard" && plan.wc && plan.wc.ok && plan.wc.xi ? plan.wc.xi.ids : null;
   const capIds = wcXi || bestXI(ctx.squadIds, ctx).ids;
-  const cap = sec("plan-cap") ? captainPick(capIds, ctx) : null;
-  const tim = sec("plan-time") ? (plan.timing || wildcardTiming(ctx)) : null;
+  const cap = !expired && sec("plan-cap") ? captainPick(capIds, ctx) : null;
+  const tim = !expired && sec("plan-time") ? (plan.timing || wildcardTiming(ctx)) : null;
   const setting0 = planSetting(ctx, ui);
   const premLocked = setting0.locked;
   /* v110 D2: the solved plan hides behind one note while a setting it was not solved on is active — the wildcard lock
@@ -4081,7 +4397,7 @@ function TabPlan(props) {
                 <div className="panel-k">Wildcard 1 now or in GW19, to GW38</div>
                 <div className="tbl" data-testid="plan-wcnow-table">
                   <Row head cols="minmax(0,1fr) 64px 64px">
-                    <span>Expected points</span><span className="rt">{"WC GW" + wcNowV.wcGw + " (now)"}</span><span className="rt">WC GW19 (yours)</span>
+                    <span>Expected points</span><span className="rt">{"WC GW" + wcNowV.wcGw + " (now)"}</span><span className="rt">WC GW19 (plan)</span>
                   </Row>
                   {wcNowV.month ? <Row cols="minmax(0,1fr) 64px 64px"><span>{wcNowV.month.name + ", GW" + wcNowV.month.from + "–" + wcNowV.month.to}</span><span className="rt">{wcNowV.month.b.toFixed(1)}</span><span className="rt">{wcNowV.month.a.toFixed(1)}</span></Row> : null}
                   <Row cols="minmax(0,1fr) 64px 64px"><span>{"To GW" + wcNowV.toGw}</span><span className="rt">{wcNowV.cols[0].window.toFixed(1)}</span><span className="rt">{wcNowV.cols[1].window.toFixed(1)}</span></Row>
@@ -4104,7 +4420,7 @@ function TabPlan(props) {
                     })}
                   </div>
                   <div className="dim" data-testid="plan-wcnow-bench">{(wcNowV.xiWeeks || []).map(function (r) { return "GW" + r.gw + ": now " + r.b + " · yours " + r.a; }).join(" | ")}</div>
-                  <div data-testid="plan-wcnow-action"><div><b>{"Now (WC GW" + wcNowV.wcGw + "): "}</b>{wcNowV.actions[0]}</div><div><b>{"Yours (WC GW19): "}</b>{wcNowV.actions[1]}</div></div>
+                  <div data-testid="plan-wcnow-action"><div><b>{"Now (WC GW" + wcNowV.wcGw + "): "}</b>{wcNowV.actions[0]}</div><div><b>{"Plan (WC GW19) · "}</b>{wcNowV.actions[1]}</div></div>
                   <div className="dim" data-testid="plan-wcnow-pair">{"Expected points from the model, each week's best eleven with its captain, hits taken off. " + wcNowV.pairNote + "GW20 to GW38 is solved from where each leaves the squad after GW19, with the second set of chips and prices held at today's."}</div>
                 </Reveal>
               </div>
@@ -4273,6 +4589,10 @@ function TabPlan(props) {
         </Guard>
       </Section>
 
+      {npC.ok ? <Section id="plan-next" game="Classic" title={npC.title} open={sec("plan-next")} onToggle={on.sec}>
+        {sec("plan-next") ? <NextPlanPanel view={npC} rev={rev} onRev={on.rev} /> : null}
+      </Section> : null}
+
       <Section id="plan-solio" game="Classic" title="Second view (Solio Analytics)" open={sec("plan-solio")} onToggle={on.sec}>
         {sec("plan-solio") ? <SolioPanel view={solioView(mc, "classic")} game="classic" rev={rev} onRev={on.rev} /> : null}
       </Section>
@@ -4280,7 +4600,7 @@ function TabPlan(props) {
       <Section id="plan-tx" title="Transfers" open={sec("plan-tx")} onToggle={on.sec}>
         <div className="dim"><span className="tag tag-s">Classic</span> The weekly transfers, from the squad and the free transfers you hold.</div>
         <Guard ctx={ctx} onConfirm={props.onConfirm} where="plan-tx">
-        {hidden ? <div className="note note-w">Matches are running. Transfer panels come back when the last whistle goes.</div> : (
+        {hidden ? pause : (
           <div>
             {cwNote ? <div className="note" data-testid="plan-tx-chipweek">{cwNote.tx}</div> : plan.kind === "wildcard" ? <div className="note">The chip is this week's plan. These are the transfers if you keep it.</div> : null}
             <KV k="Confidence" v={tp.confidence} tone={tp.confidence === "HIGH" ? "go" : tp.confidence === "hold" ? "out" : ""} />
@@ -4301,7 +4621,7 @@ function TabPlan(props) {
         <SolvedNote mc={props.mc} ctx={ctx} reveals={ui.reveals} where="plan-wc" />
         <div className="dim"><span className="tag tag-s">Classic</span> The wildcard fifteen, priced at today's selling values.</div>
         <Guard ctx={ctx} onConfirm={props.onConfirm} where="plan-wc">
-        {hidden ? <div className="note note-w">Matches are running. Transfer panels come back when the last whistle goes.</div> : wc && wc.ok ? (
+        {hidden ? pause : wc && wc.ok ? (
           <div>
             <KV k="Cost" v={money(wc.cost) + " of " + money(wc.budget)} />
             <KV k="Bank left" v={money(wc.bank)} tone={wc.bank > 30 ? "out" : ""} />
@@ -4332,7 +4652,7 @@ function TabPlan(props) {
         <SolvedNote mc={props.mc} ctx={ctx} reveals={ui.reveals} where="plan-opts" />
         <div className="dim"><span className="tag tag-s">Classic</span> Three ways to build the wildcard fifteen, priced under one objective.</div>
         <Guard ctx={ctx} onConfirm={props.onConfirm} where="plan-opts">
-        {hidden ? <div className="note note-w">Matches are running. Transfer panels come back when the last whistle goes.</div> : optRows.length ? (
+        {hidden ? pause : optRows.length ? (
           <div>
             <div className="tbl">
               <Row head cols="minmax(0,1fr) 50px 58px 50px">
@@ -4380,7 +4700,7 @@ function TabPlan(props) {
 
       <Section id="plan-cap" title="Captain" open={sec("plan-cap")} onToggle={on.sec}>
         <Guard ctx={ctx} onConfirm={props.onConfirm} where="plan-cap">
-        {cap ? (
+        {expired ? pause : cap ? (
           <div>
             {cwNote ? <div className="note" data-testid="plan-cap-chipweek">{cwNote.cap}</div> : null}
             <div className="tbl">
@@ -4409,7 +4729,7 @@ function TabPlan(props) {
         <SolvedNote mc={props.mc} ctx={ctx} reveals={ui.reveals} where="plan-xi" />
         <div className="dim"><span className="tag tag-s">Classic</span> {bxWc ? "The eleven and the bench of the app's own wildcard fifteen." : "The eleven and the bench of your current fifteen."}</div>
         <Guard ctx={ctx} onConfirm={props.onConfirm} where="plan-xi">
-        {bx ? (
+        {expired ? pause : bx ? (
           <div>
             <KV k="Formation" v={bx.formation} />
             {[1, 2, 3, 4].map(function (t) {
@@ -4433,7 +4753,7 @@ function TabPlan(props) {
         <SolvedNote mc={props.mc} ctx={ctx} reveals={ui.reveals} where="plan-time" />
         <div className="dim"><span className="tag tag-s">Classic</span> When to play the wildcard, judged by the weekly gap it closes.</div>
         <Guard ctx={ctx} onConfirm={props.onConfirm} where="plan-time">
-        {tim ? (
+        {expired ? pause : tim ? (
           <div>
             <KV k="Weekly gap to the best fifteen" v={one(tim.weeklyGap) + " pts"} />
             <KV k="Swaps needed" v={tim.swapsNeeded} />
@@ -4468,7 +4788,7 @@ function TabPlan(props) {
       <Section id="plan-fb" title={fbV.title} open={sec("plan-fb")} onToggle={on.sec}>
         <div className="dim" data-testid="plan-fb-lead"><span className="tag tag-s">Classic</span> {fbV.lead}</div>
         <Guard ctx={ctx} onConfirm={props.onConfirm} where="plan-fb">
-        {hidden ? <div className="note note-w">Matches are running. Transfer panels come back when the last whistle goes.</div> : (
+        {hidden ? pause : (
         <div>
           {fb.moves.map(function (m) {
             return (
@@ -5694,6 +6014,7 @@ function TabDraft(props) {
     throw new TypeError("TabDraft: props.mc must be the { MC, PLAN, PRE, E } object App builds");
   }
   const sec = function (id) { return openOf(ui, "draft", id); };
+  const npD = nextPlanView(mc, "draft", ctx ? Number(ctx.now) : NaN), npR = nextPlanView(mc, "redraft", ctx ? Number(ctx.now) : NaN);
   const decD = sec("df-december") ? decemberView(mc) : { ok: false, draft: [] };
   /* E-229: the month's head-to-heads print the calibrated chance where the certainty block carries the match (d-h2h-<gw>; the
      manager's side is option a), and the note says which figure the column holds. Unless every match has one the drawn
@@ -6051,6 +6372,13 @@ function TabDraft(props) {
           </div>
         ) : null}
       </Section>
+
+      {npD.ok ? <Section id="df-next" game="Draft" title={npD.title} open={sec("df-next")} onToggle={on.sec}>
+        {sec("df-next") ? <NextPlanPanel view={npD} rev={ui.reveals} onRev={on.rev} /> : null}
+      </Section> : null}
+      {npR.ok ? <Section id="df-redraft" game="Draft" title={npR.title} open={sec("df-redraft")} onToggle={on.sec}>
+        {sec("df-redraft") ? <NextPlanPanel view={npR} rev={ui.reveals} onRev={on.rev} /> : null}
+      </Section> : null}
 
       <Section id="df-december" game="Draft" title={(decD.ok ? decD.month : "The month") + " head-to-heads"} open={sec("df-december")} onToggle={on.sec}>
         {!decD.ok || !decD.draft.length ? <div className="note">The month's head-to-heads are made with each build; this build does not carry them.</div> : (
@@ -6447,6 +6775,13 @@ function TabChips(props) {
   const w = chipWindows(ctx.live);
   const used = (ctx.live.history && ctx.live.history.chips) || [];
   const expiry = WEEKLY.chips ? WEEKLY.chips.set1_expires_gw : 19;
+  // E-291. The wildcard week is a planning decision. An expired or used
+  // wildcard must not look like a new instruction, even on an older snapshot.
+  const usedWc = used.find(function (x) { return x && /^(wildcard|wc)$/i.test(x.name) && Number(x.event) > 0 && Number(x.event) <= expiry; });
+  const setEnd = (ctx.live.events || []).find(function (e) { return e && Number(e.id) === expiry; });
+  const closeAt = setEnd && msOf(setEnd.deadline_time);
+  const setClosed = ctx.nextEvent > expiry || !!(closeAt && ctx.now >= closeAt);
+  const wcText = usedWc ? "played in GW" + usedWc.event : setClosed ? "window closed" : "planned for GW" + MANAGER_CHIPS.wc1Gw;
   const regrets = sec("ch-regret") ? ["TC", "BB", "FH", "WC"].map(function (c) { return chipRegret(c, ctx, {}); }) : [];
   const solve = sec("ch-solver") ? chipSolver(ctx, {}) : null;
   const cv = chipsTabView(ctx.live, ctx.nextEvent, props.mc);   // page review finding 4
@@ -6462,8 +6797,8 @@ function TabChips(props) {
           </div>
         ) : null}
         <SolvedNote mc={props.mc} ctx={ctx} reveals={ui.reveals} where="chips" text="The windows, the table and the regret figures below are the app's own quick model, which does not know the solver's weeks; where they disagree, the solved plan stands." />
-        <KV k="Set one expires" v={"GW" + expiry + " deadline"} />
-        <div data-testid="ch-rule"><KV k="Your rule" v={"No chip before GW" + MANAGER_CHIPS.chipsFrom + "; Wildcard 1 in GW" + MANAGER_CHIPS.wc1Gw} tone="go" /></div>
+        <KV k={setClosed ? "Set one expired" : "Set one expires"} v={"GW" + expiry + " deadline"} />
+        <div data-testid="ch-rule"><KV k="Chip plan" v={"Search from GW" + MANAGER_CHIPS.chipsFrom + " · Wildcard 1 " + wcText} tone={usedWc || setClosed ? "" : "go"} /></div>
         <div data-testid="ch-used"><KV k="Used so far" v={used.length ? cv.usedText : "none"} /></div>
         {(function () {
           const quick = [
@@ -6836,6 +7171,44 @@ function labView(mc) {
   } catch (e) { return empty; }
 }
 
+/* E-293: what the tournament panel says about promotion, read from the engine's own gates. A model
+   can clear the shared gate and still drive nothing, because no tournament model is wired to the plan;
+   the panel states the gate's verdict whichever way it has gone (E-084), and never a typed count. */
+function tourGateText(tour, leadRow) {
+  /* total on any input (E-294): the simulation calls every top-level function with junk, and a made-up
+     name or count must never print as "undefined" */
+  const fin = function (x) { return typeof x === "number" && isFinite(x); };
+  const obj = function (x) { return !!x && typeof x === "object" && !Array.isArray(x); };
+  const n0 = function (x) { return fin(x) ? x : 0; };
+  const nameOf = function (m) { return obj(m) && typeof m.name === "string" && m.name ? m.name : "A model"; };
+  const clean = function (s) { return typeof s === "string" && s.length > 0 && !/undefined|NaN|\[object Object\]/.test(s); };
+  const tr = obj(tour) ? tour : {};
+  const ms = Array.isArray(tr.models) ? tr.models.filter(obj) : [];
+  const T = n0(tr.transitions);
+  const lead = obj(leadRow) ? leadRow : null;
+  const passed = ms.filter(function (m) { return m.promotable === true && obj(m.gate); });
+  const g0 = lead && obj(lead.gate) ? lead.gate : (ms[0] && obj(ms[0].gate) ? ms[0].gate : null);
+  const need = g0 && fin(g0.need) ? g0.need : 3, hold = g0 && fin(g0.needHoldout) ? g0.needHoldout : 2;
+  const wants = need + " scored transitions, " + need + " of them led and the last " + hold + " led in a row";
+  const list = function (a) { return a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1]; };
+  if (passed.length) {
+    const bits = passed.map(function (m) { return nameOf(m) + " (" + n0(m.gate.wins) + " of " + n0(m.gate.transitions) + " led, the last " + n0(m.gate.holdout) + " in a row)"; });
+    return {
+      kv: "gate cleared, drives nothing", tone: "",
+      line: list(bits) + (passed.length === 1 ? " has" : " have") + " cleared the shared gate (" + wants + "), and that promotes nothing: no tournament model is wired to the plan, and the switch that would wire one has not been built or tested" +
+        (tr.promotableCrps === true ? "" : "; read on CRPS, the same gate has not been cleared"),
+      tail: "A model that clears the gate still drives nothing until that switch is built and tested."
+    };
+  }
+  const why = lead && obj(lead.gate) && Array.isArray(lead.gate.reasons) ? lead.gate.reasons.filter(clean).join("; ") : "";
+  return {
+    kv: "not yet", tone: "out",
+    line: (lead ? nameOf(lead) + " leads the table and led " + n0(lead.wins) + " of the " + T + " transition" + (T === 1 ? "" : "s") : "No model has been scored yet") +
+      ", and it promotes nothing: the shared gate wants " + wants + (why ? "; for the leader, " + why : ""),
+    tail: "Promotion needs " + need + " transitions led with the last " + hold + " in a row, so the leader here drives nothing yet."
+  };
+}
+
 function TabLab(props) {
   const ctx = props.ctx, ui = props.ui, on = props.on, state = props.state, rf = props.refresh;
   const sharing = canShareFiles();
@@ -6865,8 +7238,7 @@ function TabLab(props) {
   }, 0) : 0;
   const transCols = "minmax(76px,1fr) repeat(" + Math.max(1, trans.length) + ", 52px)";
   const leadRow = tour ? scored.filter(function (m) { return m.key === tour.leader; })[0] || scored[0] || null : null;
-  const gateNeed = leadRow && leadRow.gate ? leadRow.gate.need : 3;
-  const gateHold = leadRow && leadRow.gate ? leadRow.gate.needHoldout : 2;
+  const tg = tour ? tourGateText(tour, leadRow) : null;
   /* v110 D6: the four ported sections read the blocks only when one of them is open */
   const lv = sec("lab-method") || sec("lab-backtest") || sec("lab-limits") || sec("lab-sources") ? labView(props.mc) : null;
   const btC1 = "minmax(0,1fr) 44px 58px 50px", btC2 = "minmax(0,1fr) 108px 64px", btC3 = "minmax(0,1fr) 80px 72px";
@@ -6875,7 +7247,7 @@ function TabLab(props) {
       <Section id="lab-data" title="Data" open={sec("lab-data")} onToggle={on.sec}>
         <KV k="Snapshot taken" v={sastText(ctx.live.fetched_at) + " SAST"} />
         <KV k="Age" v={ageText((ctx.now - msOf(ctx.live.fetched_at)) / 3600000)} />
-        <KV k="Next event" v={"GW" + ctx.nextEvent + ", " + sastText(ctx.deadline) + " SAST"} />
+        <KV k={ctx.hoursToDeadline <= 0 ? "Saved deadline" : "Next event"} v={"GW" + ctx.nextEvent + ", " + sastText(ctx.deadline) + " SAST"} />
         <KV k="Finished gameweeks" v={ctx.finishedGws.join(", ") || "none"} />
         <KV k="Players, teams, fixtures" v={ctx.elList.length + ", " + ctx.teamList.length + ", " + ctx.fixtures.length} />
         <div className="dim">{ctx.live.source} <Tier k="T0" /></div>
@@ -6995,7 +7367,7 @@ function TabLab(props) {
           <div>
             <KV k="Leader" v={(TOURNAMENT_MODELS.filter(function (m) { return m.key === tour.leader; })[0] || { name: "none yet" }).name} />
             <KV k="Transitions scored" v={tour.transitions} />
-            <KV k="Promotable" v={tour.promotable ? "yes" : "not yet"} tone={tour.promotable ? "go" : "out"} />
+            <KV k="Promotable" v={tg.kv} tone={tg.tone} />
             {bars.map(function (m) {
               return (
                 <Row key={m.key} cols="minmax(0,1fr) 52px 46px">
@@ -7037,11 +7409,11 @@ function TabLab(props) {
               </div>
             ) : null}
             <div className="note note-w">
-              {tour.transitions} transition{tour.transitions === 1 ? "" : "s"} is not a verdict. The four leading models sit inside {two(spread)} of one another{trans.length > 1 ? ", while a single model moves as much as " + two(swing) + " between them" : ""}, so the order in this table is not decision-grade in either direction. {leadRow ? leadRow.name + " leads the table and led " + leadRow.wins + " of the " + tour.transitions + " transitions" : "No model has been scored yet"}, and it promotes nothing: the shared gate wants {gateNeed} scored transitions, {gateNeed} of them won and a {gateHold}-gameweek hold-out, and there {tour.transitions === 1 ? "is" : "are"} {tour.transitions}. The figures the plan carries from version 86 — BPS rate leading at 0.148, component xP last at 0.032 — are not reproduced here either. Player xG is the F5 challenger and component xP is barred by E6; neither drives a recommendation, and the production xP is unchanged.
+              {tour.transitions} transition{tour.transitions === 1 ? "" : "s"} is not a verdict. The four leading models sit inside {two(spread)} of one another{trans.length > 1 ? ", while a single model moves as much as " + two(swing) + " between them" : ""}, so the order in this table is not decision-grade in either direction. {tg.line}. The figures the plan carries from version 86 — BPS rate leading at 0.148, component xP last at 0.032 — are not reproduced here either. Player xG is the F5 challenger and component xP is barred by E6; neither drives a recommendation, and the production xP is unchanged.
             </div>
             <div className="note">{tour.note}</div>
             <div className="dim">{tour.maeNote}</div>
-            <div className="dim">Eight models score the next gameweek from data up to the last one. Promotion needs three transitions ahead, so the leader here drives nothing yet. <Tier k="model" /></div>
+            <div className="dim">{tour.models.length} models score the next gameweek from data up to the last one. {tg.tail} <Tier k="model" /></div>
           </div>
         ) : null}
       </Section>
@@ -7257,8 +7629,8 @@ async function refreshAttempt(body) {
 }
 
 export default function App() {
-  const now = useNow();
   const [live, setLive] = React.useState(initialLive);
+  const now = useNow(live);
   const boot = useBoot(live);
   const state = boot.state, ui = boot.ui;
   const [menuOpen, setMenuOpen] = React.useState(false);
@@ -7430,13 +7802,13 @@ export default function App() {
     setUi(function (u) { return { mode: u.mode, tab: tab, open: u.open, reveals: u.reveals }; });
   }, [setUi]);
   const setMode = React.useCallback(function (mode) { setMenuOpen(false); setUi(function (u) { return { mode: mode, tab: u.tab, open: u.open, reveals: u.reveals }; }); }, [setUi]);
-  const jump = React.useCallback(function (sectionId) {
+  const jump = React.useCallback(function (sectionId, tabId) {
     setMenuOpen(false);
     setNav(function (v) { return { n: v.n + 1, id: sectionId }; });
     setUi(function (u) {
       const o = {}; Object.keys(u.open).forEach(function (k) { o[k] = u.open[k]; });
       o[sectionId] = true;
-      return { mode: "full", tab: "lab", open: o, reveals: u.reveals };
+      return { mode: "full", tab: tabId === "plan" || tabId === "draft" ? tabId : "lab", open: o, reveals: u.reveals };
     });
   }, [setUi]);
 
@@ -7617,7 +7989,7 @@ export default function App() {
       <Announcer text={said} />
       <Header ctx={ctx} onRefresh={routine.avail ? function () { fireRoutine("the refresh button"); } : isDist ? onCheck : onRefresh} check={isDist && !routine.avail} routine={routine.avail}
         onMenu={function () { setMenuOpen(!menuOpen); }} menuOpen={menuOpen} busy={busy}
-        menu={menuOpen ? <Menu mode={ui.mode} onMode={setMode} onJump={jump} /> : null} />
+        menu={menuOpen ? <Menu mode={ui.mode} onMode={setMode} onJump={jump} plans={nextPlanMenu(mc, Number(ctx.now))} /> : null} />
       {busy ? <div className="refbar" data-testid="refbar"><i /></div> : null}
       <div className="gwbar" data-testid="gwbar" data-pct={pct} role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Gameweek progress"><i style={{ width: pct + "%" }} /></div>
       {ui.mode === "full" ? <Tabs tab={ui.tab} onTab={goTab} /> : null}
@@ -7630,9 +8002,9 @@ export default function App() {
         <Boundary key={ui.mode + ui.tab}>
           {showLanding ? (
             <div>
-              <GwActionCard plan={plan} ctx={ctx} mode={ui.mode} reveals={ui.reveals} onReveal={on.rev} onConfirm={onConfirm} mc={mc} />
+              <GwActionCard plan={plan} ctx={ctx} onJump={jump} mode={ui.mode} reveals={ui.reveals} onReveal={on.rev} onConfirm={onConfirm} mc={mc} />
               <div className="note" data-testid="standing">
-                {standingText(ctx)}
+                {ctx.hoursToDeadline <= 0 ? "Saved standings · " : ""}{standingText(ctx)}
               </div>
             </div>
           ) : null}

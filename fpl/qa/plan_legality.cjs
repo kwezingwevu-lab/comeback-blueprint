@@ -743,6 +743,42 @@ function proofVerdict(pf) {
       const at = (t) => fc.split("\n").findIndex((l) => l.startsWith(t)), pol = fc.split("\n").map((l, i) => (l.startsWith("python3 pipeline/polish.py") ? i : -1)).filter((i) => i >= 0), lwAt = at("python3 pipeline/latest_wildcard.py");
       ok("E-261: the chain polishes twice, the never plan before the late wildcard is built on it and every plan after it, both before the free hit", pol.length === 2 && pol[0] < lwAt && lwAt < pol[1] && pol[1] < at("python3 pipeline/free_hit.py") && pol[0] > at("wait; st SCENARIOS"), "lines " + pol.join(",") + " · late wildcard " + lwAt);
       ok("E-261: a week he fixes himself is stitched to plans polished the same way (pipeline/fixed_week.cjs, before and after the late wildcard)", (src("fixed_week.cjs").match(/^polish\(\);/gm) || []).length === 2, "");
+      /* E-282 and E-283 (29 Dec 2026): the week fixed for the plan when it is the week before the late wildcard, and its own eleven.
+         A fixed week was exempt from the E-261 check above and was the one printed week still picked by the first engine. */
+      { const fw = src("fixed_week.cjs");
+        const td = (t) => t.indexOf("TD = max(1, min(8, W.index(solve.SET1_LAST))) if solve.SET1_LAST in W else 8") >= 0;
+        ok("E-282: a fixed week that ends just before the late wildcard still leaves the never plan one detailed week (pipeline/fixed_week.cjs), and the old cut is caught", td(fw) && !td(fw.split("max(1, min(8, W.index(solve.SET1_LAST)))").join("min(8, W.index(solve.SET1_LAST))")), "");
+        const pick = (t) => t.indexOf("M.bestXI(squad.map((i) => M.P[i]), g)") >= 0 && t.indexOf("c1Arm(xi, g, M)") >= 0 && t.indexOf("M.bestXI(squad.map") < t.indexOf("E.bestXI(squad, CTX)");
+        ok("E-283: the week in play of a fixed plan is picked on the plan's own expected points and armed by the house rule (pipeline/fixed_week.cjs), the first engine only as the fallback; either call taken out is caught",
+          pick(fw) && !pick(fw.split("M.bestXI(squad.map((i) => M.P[i]), g)").join("null")) && !pick(fw.split("c1Arm(xi, g, M)").join("E.captainPick(xi, CTX)")), "");
+        const hookAt = fc.split("\n").findIndex((l) => l.startsWith('if [ -n "$FIXED_WHY" ]; then node pipeline/fixed_week.cjs '));
+        ok("E-283: the chain runs a fixed week only when one is asked for, after the second polish and before the free hit, and stops on its failure",
+          hookAt > pol[1] && hookAt < at("python3 pipeline/free_hit.py") && /st FIXED_WEEK \$rc pipeline\/logs\/fixed_week\.log; \[ \$rc -ne 0 \] && exit \$rc;/.test(fc.split("\n")[hookAt] || ""), "line " + hookAt);
+        { const CALSAYS = ["a shallow clone", "no git history", "is not an origin", "could not be read"], calSrc = (() => { try { return fs.readFileSync(path.join(ROOT, "pipeline", "certainty_cal.cjs"), "utf8"); } catch (e) { return ""; } })();
+          const fl = fc.split("\n"), calAt = fl.findIndex((l) => l.startsWith("node pipeline/certainty_cal.cjs --write ")), warn = (lines) => { const i = lines.findIndex((l) => l.startsWith("node pipeline/certainty_cal.cjs --write "));
+            const w = lines.slice(i + 1, i + 5).find((l) => l.startsWith("grep -q ")) || ""; return CALSAYS.every((ph) => w.indexOf(ph) >= 0) && /pipeline\/logs\/certainty_cal\.log && \{ grep /.test(w) && /git fetch --unshallow/.test(w) && !/exit/.test(w); };
+          ok("E-289: the chain says so when its calibration stage ran without git history or left a finished gameweek out, in the stage's own four sentences, on the line the run is read from, and does not stop for it; the warning taken out is caught",
+            calAt > 0 && warn(fl) && !warn(fl.filter((l) => !l.startsWith("grep -q "))) && CALSAYS.every((ph) => calSrc.indexOf(ph) >= 0), "line " + calAt);
+          const gAt = fl.findIndex((l) => l.startsWith('[ -z "$FIXED_WHY" ] && [ -n "$FIXED_IN$FIXED_OUT" ] && {')), limAt = fl.findIndex((l) => l.startsWith("node pipeline/intel_limits.cjs "));
+          ok("E-291: the chain refuses the buys or sales of a fixed week given without its reason, before anything is pulled", gAt > 0 && limAt > gAt && /exit 2; \}$/.test(fl[gAt]), "line " + gAt); }
+        const fxw = PF.plan.fixedWeek && isFinite(PF.plan.fixedWeek.gw) ? PF.plan.fixedWeek : null;
+        if (fxw) { const fine = (pf) => { const w = pf.plan.weeks.find((x) => x.gw === fxw.gw); if (!w) return "no week " + fxw.gw;
+            const mine = sum(w.xi, (i) => e3(P[i], w.gw)), top = best(w.squad, w.gw, 0); return mine < top - 1e-6 ? "GW" + w.gw + " fields " + mine.toFixed(3) + " where its fifteen can field " + top.toFixed(3) : ""; };
+          const r1 = fine(PF); ok("E-283: the fixed week GW" + fxw.gw + " fields the best legal eleven of its fifteen on the plan's expected points", r1 === "", r1);
+          /* E-291 (29 Dec 2026): the armband of a fixed week reaches the page as fixed_week.cjs wrote it (the app passes a fixed week through), and
+             only a text check held it to the house rule. Read on the block: every fixed week's captain and vice are the house rule's on its eleven. */
+          let c1A = null; try { c1A = require(path.join(ROOT, "pipeline", "certainty.cjs")).c1Arm; } catch (e) { c1A = null; }
+          const fxLast = isFinite(fxw.lastGw) ? fxw.lastGw : fxw.gw, armBad = (pf) => pf.plan.weeks.filter((w) => w.gw >= fxw.gw && w.gw <= fxLast).map((w) => { const a = c1A(w.xi, w.gw, M);
+            return w.cap === a.cap && w.vice === a.vice ? "" : "GW" + w.gw + " wears " + (P[w.cap] ? P[w.cap].n : w.cap) + " and " + (P[w.vice] ? P[w.vice].n : w.vice) + " where the house rule gives " + (P[a.cap] ? P[a.cap].n : a.cap) + " and " + (P[a.vice] ? P[a.vice].n : a.vice); }).filter(Boolean);
+          if (typeof c1A === "function") { const ab = armBad(PF); ok("E-291: every fixed week's captain and vice are the house armband rule's on its eleven (GW" + fxw.gw + (fxLast > fxw.gw ? " to GW" + fxLast : "") + ")", ab.length === 0, ab.join("; "));
+            const m4 = JSON.parse(JSON.stringify(PF)), w4 = m4.plan.weeks.find((x) => x.gw === fxw.gw), other = w4.xi.find((i) => i !== w4.cap && i !== w4.vice && P[i] && P[i].p !== 1); w4.vice = other;
+            ok("E-291 mutation: a fixed week whose vice-captain is another starter is caught", armBad(m4).length > 0, ""); }
+          else ok("E-291: the house armband rule loads for the fixed week's check", false, "pipeline/certainty.cjs c1Arm not loaded");
+          const m3 = JSON.parse(JSON.stringify(PF)), w3 = m3.plan.weeks.find((x) => x.gw === fxw.gw);
+          const b3 = w3 && w3.bench.find((q) => w3.xi.some((i) => P[i].p === P[q].p && M.ep(P[i], w3.gw) > M.ep(P[q], w3.gw) + 0.01)), i3 = b3 != null ? w3.xi.find((x) => P[x].p === P[b3].p && M.ep(P[x], w3.gw) > M.ep(P[b3], w3.gw) + 0.01) : null;
+          if (i3 != null) { w3.xi = w3.xi.map((x) => (x === i3 ? b3 : x)); w3.bench = w3.bench.map((x) => (x === b3 ? i3 : x)); }
+          ok("E-283 mutation: a fixed week that benches a better player of the same position is caught", i3 != null && fine(m3) !== "", i3 != null ? "" : "could not build"); }
+      }
     }
   }
   ok("E-233/E-234: every plan-of-record solve asks for a 0.1% proof at its call (" + calls.length + " call sites; season.py's GW20–38 windows stay at their own 0.5%, printed with their proofs)", calls.every((c) => c[1]), calls.filter((c) => !c[1]).map((c) => c[0]).join("; "));

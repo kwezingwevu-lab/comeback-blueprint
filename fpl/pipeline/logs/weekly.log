@@ -1,4 +1,8 @@
-weekly.cjs · v110 GW17 · plan 225f9f20fcbd8f92 · hold (wildcard GW19) · 0 transfer(s), 0 hit(s), FT 1→2, bank 0.9 · captain Haaland, vice Ødegaard · second view 0 Classic, 0 Draft tie-break(s) · chips WC GW19 · locks Rogers, Tavernier, Verbruggen, De Cuyper, Haaland · cost £97.8m of £98.7m · fallback  (captain Haaland, from the optimiser) · Draft 0 claims (firsts), mean 176.6 p10 176.5 p90 176.7, stress 175.7, all first 177.5, now 175.7
-next waiver run GW18 Mon 28 Dec 20:00 SAST, place between 3rd and 5th of 8 (the order is the table after GW17, bottom first, and GW17 is still to be played), 1 claim(s), roster 175.7 → 175.7 to GW20
-  next 1. Anderson for Madueke (MID), +0.2 Draft expected points in GW18, +1.1 from GW18 to GW20, locked until the next waiver run, Mon 28 Dec 20:00 SAST, so lodge it as a claim before then
-wrote data/weekly.js (8832 chars)
+weekly.cjs · v110 GW18 · plan 24e00f1caa587297 · transfers (wildcard GW19) · 2 transfer(s), 0 hit(s), FT 2→1, bank 0.1 · captain Haaland, vice Tavernier · second view not used (other-gw) · chips WC GW19 · locks Verbruggen, De Cuyper, Haaland · cost £98.5m of £98.6m · fallback Kinsky→Trafford, Rogers→Gibbs-White (captain Haaland, from the optimiser) · Draft 3 claims (firsts), mean 129.1 p10 127.6 p90 130.4, stress 127.6, all first 130.4, now 127.6
+  1. Mainoo for Madueke (MID), +0.6 Draft expected points in GW18, +1.6 to GW20 on your roster if kept, sign now (a free agent until the GW18 deadline)
+  2. Anderson for Gomez (MID), +0.2 Draft expected points in GW18, -0.6 to GW20 on your roster if kept (costs later: kept for GW18 points first), sign now (a free agent until the GW18 deadline)
+  3. Murillo for Mukiele (DEF), +0.0 Draft expected points in GW18, +1.0 to GW20 on your roster if kept, sign now (a free agent until the GW18 deadline)
+next waiver run GW19 Thu 31 Dec 20:30 SAST, place between 3rd and 5th of 8 (the order is the table after GW18, bottom first, and GW18 is still to be played), 1 claim(s), roster 127.6 → 129.6 to GW20
+  next 1. Justin for Branthwaite (DEF), +0.1 Draft expected points in GW19, -1.4 from GW19 to GW20, locked until the next waiver run, Thu 31 Dec 20:30 SAST, so lodge it as a claim before then
+note: src/engine.js draftEV (five gameweeks) scores 1 of the claims as no gain: Anderson for Gomez -11.93
+wrote data/weekly.js (9571 chars)

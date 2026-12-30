@@ -7,8 +7,8 @@
  "confirmedAt": null,
  "gameweek": 17,
  "deadlineIso": "2026-12-26T11:00:00.000Z",
- "blockHash": "225f9f20fcbd8f92",
- "blockAsOf": "2026-12-25T16:22:55.399Z",
+ "blockHash": "24e00f1caa587297",
+ "blockAsOf": "2026-12-29T07:10:04.417Z",
  "counts": {
   "rows": 135,
   "distinct": 62,
@@ -529,7 +529,7 @@
    "s": 5.095,
    "lists": "P",
    "price": 83,
-   "priceDiffers": false
+   "priceDiffers": true
   },
   {
    "id": 8,
@@ -599,7 +599,7 @@
    "s": 5.299,
    "lists": "PCGAB",
    "price": 80,
-   "priceDiffers": false
+   "priceDiffers": true
   },
   {
    "id": 52,
@@ -629,7 +629,7 @@
    "s": 3.931,
    "lists": "O",
    "price": 68,
-   "priceDiffers": false
+   "priceDiffers": true
   },
   {
    "id": 79,
@@ -639,7 +639,7 @@
    "s": 3.605,
    "lists": "O",
    "price": 67,
-   "priceDiffers": false
+   "priceDiffers": true
   },
   {
    "id": 85,
@@ -659,7 +659,7 @@
    "s": 4.541,
    "lists": "P",
    "price": 47,
-   "priceDiffers": false
+   "priceDiffers": true
   },
   {
    "id": 91,
@@ -719,7 +719,7 @@
    "s": 3.993,
    "lists": "O",
    "price": 52,
-   "priceDiffers": false
+   "priceDiffers": true
   },
   {
    "id": 115,
@@ -789,7 +789,7 @@
    "s": 4.738,
    "lists": "PGBI",
    "price": 75,
-   "priceDiffers": false
+   "priceDiffers": true
   },
   {
    "id": 166,
@@ -859,7 +859,7 @@
    "s": 0,
    "lists": "O",
    "price": 64,
-   "priceDiffers": false
+   "priceDiffers": true
   },
   {
    "id": 229,
@@ -889,7 +889,7 @@
    "s": 4.726,
    "lists": "PDB",
    "price": 67,
-   "priceDiffers": false
+   "priceDiffers": true
   },
   {
    "id": 249,
@@ -979,7 +979,7 @@
    "s": 5.254,
    "lists": "PCGBO",
    "price": 92,
-   "priceDiffers": false
+   "priceDiffers": true
   },
   {
    "id": 400,
@@ -1029,7 +1029,7 @@
    "s": 4.5,
    "lists": "PGI",
    "price": 66,
-   "priceDiffers": false
+   "priceDiffers": true
   },
   {
    "id": 472,
@@ -1049,7 +1049,7 @@
    "s": 4.736,
    "lists": "PAO",
    "price": 80,
-   "priceDiffers": false
+   "priceDiffers": true
   },
   {
    "id": 501,
@@ -1144,5 +1144,8 @@
  ],
  "unmatched": [],
  "unknownKeys": [],
- "stale": null
+ "stale": {
+  "why": "no answer",
+  "at": "2026-12-29T07:10:06Z"
+ }
 }

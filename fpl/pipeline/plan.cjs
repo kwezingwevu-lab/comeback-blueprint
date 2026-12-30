@@ -274,7 +274,11 @@ function main() {
      for gw 19." The plan of record is then the GW19 wildcard plan (pipeline/latest_wildcard.py: the proven never plan with the
      wildcard in GW19), not the solver's own pick; the solved plan stays beside it as timing.now so the Plan tab can show what
      the choice costs. It carries the never plan's proof, since it is that plan to GW18. Applied before the horizons
-     (4c), so the gameweek, month and season are scored on the plan of record (E-181). */
+     (4c), so the gameweek, month and season are scored on the plan of record (E-181).
+     29 Dec 2026: the manager lifted the rule ("Ignore my overarching requirement that the wildcard can only be played in
+     GW19"), so the week is now a call made on points. On that day's six-week comparison (GW18 to GW23) the wildcard before
+     GW18 and before GW19 were level inside the solves' tolerance, and GW19 was kept for its three more days of team news:
+     WC1_GW stays 19 as the decision of record sent to him, no longer as his rule. */
   const WC1_GW = 19;
   let choiceNote = "none";
   if (WC1_GW && timing && timing.latest && timing.latest.weeks.some((w) => w.gw === WC1_GW && w.chip === "wildcard")) {

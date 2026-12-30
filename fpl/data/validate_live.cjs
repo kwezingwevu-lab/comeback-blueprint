@@ -22,6 +22,10 @@ if (L.survivor) ok("survivor block is ids and scores only", Array.isArray(L.surv
 if (L.forecastFeed) {
   const F = L.forecastFeed, H2H_ROW = "entry,entry_name,matches_drawn,matches_lost,matches_played,matches_won,points_for,rank,total", MINE_ROW = "bye,event,ko,opp";
   const text = JSON.stringify(F), named = /"(player_first_name|player_last_name|player_name|short_name)"\s*:/.test(text);
+  if (F.cup && Object.hasOwn(F.cup, "rounds")) {
+    ok("Overall Cup results are final, correctly attributed and contain no names",
+      require("../pipeline/cup_results.cjs").valid(F.cup.rounds, L.entry.id, L.events), "invalid cup record");
+  }
   const shapeOk = !!F.why || (Array.isArray(F.events) && Array.isArray(F.h2h) &&
     F.h2h.every((h) => Number.isInteger(h.id) && Array.isArray(h.standings) && h.standings.every((r) => Object.keys(r).sort().join(",") === H2H_ROW) && Array.isArray(h.mine) && h.mine.every((m) => Object.keys(m).sort().join(",") === MINE_ROW)) &&
     (!F.overall || !!F.overall.why || (Array.isArray(F.overall.pages) && F.overall.pages.every((p) => Number.isInteger(p.page) && p.rows.every((r) => Array.isArray(r) && r.length === 3 && r.every(Number.isFinite))))));
