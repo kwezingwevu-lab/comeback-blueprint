@@ -7,3 +7,4 @@ qa/qa_report.json
 qa/shots/
 tools/out/
 __pycache__/
+qa/_p2_*.js

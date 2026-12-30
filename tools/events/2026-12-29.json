@@ -1,0 +1,810 @@
+{
+  "date": "2026-12-29",
+  "home": "HOME_LL [-26.045,27.955]; distances haversine from venue coordinates, computed by the app, never typed",
+  "scope": "Every bundled RACES_12M row dated from 29 Dec 2026 on, every undated expected 2027 row, and new January to November 2027 events within about 60 km. read is the day the page was opened through a web tool; some tools served a stored copy captured between 10 and 29 Dec 2026 (HYROX list: 10 Dec).",
+  "sources_read": {
+    "Central Gauteng Athletics": "the final 2027 road running fixtures, announced 10 Dec 2026, one page per fixture (ids 94 to 170; 111 and 112 returned 404)",
+    "Peak Timing": "event list and the entry pages named per row",
+    "Entry Ninja, Webtickets, organiser sites": "named per row",
+    "RunningCalendar": "used for map pins, fees where named, and disagreements; never the only source of a confirmed date"
+  },
+  "could_not_verify": [
+    "Gauteng powerlifting provincials, HYROX Johannesburg, Arnold Classic Africa, the RAC July race, 702 Walk the Talk and Ride Joburg: no 2027 date published that could be found on 29 Dec 2026.",
+    "Start time of the parkruns on New Year’s Day: the special-events page gives none.",
+    "RaceSpace was not read: the sandbox proxy refused it.",
+    "tools/calendar-refresh.js fetched nothing here (proxy 403), so its own drift report was not produced."
+  ],
+  "not_added": [
+    "Soweto Marathon 2027 (only a provisional aggregator listing)",
+    "African Pro (IFBB Pro League), 4 to 5 Dec 2027, Johannesburg: trade-press schedule only, no venue, outside January to November",
+    "Khosa Dassie Dash, Embrace Run, Riverfields, Doek on Fleek, Manoni and the Ekurhuleni race: on the fixture list, left out for a vague venue or no reliable point",
+    "Monaghan Farm Trail and Steyn City Ultra Trail: provisional on RunningCalendar only"
+  ],
+  "counts": {
+    "records": 83,
+    "unchanged": 17,
+    "changed": 8,
+    "no_2027_date_published": 4,
+    "added": 53,
+    "called_off": 0
+  },
+  "events": [
+    {
+      "event": "Randburg Harriers Valentine’s 10K (goal race)",
+      "sources": [
+        "https://secure.onreg.com/onreg2/front/step1.php?id=8148",
+        "https://admin.onreg.com/onreg2/templates/users/17/Randburg%20Valentines10K_A5Flyer.pdf",
+        "https://centralgautengathletics.co.za/Home/FixtureDetails/104",
+        "https://peaktiming.co.za/"
+      ],
+      "read": "2026-12-29",
+      "page_said": "Entry page: entries officially open, Friday 12 February 2027 at 19:00 for the 10 km and the 5 km, Randburg Sports Complex. Flyer: entries close 10 Feb 2027; 10 km R220, 5 km R110, temporary licence R80; numbers 10 and 11 Feb and race day 10:00 to 18:00; cut-off 21:00. Fixture list: 12 Feb 2027, 19h00, Randburg Sports Complex. The club’s own site opened but showed no race date.",
+      "result": "unchanged (date, time, venue, 10 km fee); note adds the 5 km fee, the no-earphones and no-refunds rules and the second reading"
+    },
+    {
+      "event": "Biogen Half-Marathon",
+      "sources": [
+        "https://secure.onreg.com/onreg2/front/step1.php?id=8110"
+      ],
+      "read": "2026-12-29",
+      "page_said": "Sun 10 Jan 2027; 21.1 km 06:00 R270, 5 km 06:30 R125; sold out apart from vouchers; entries close on 21 December 2026.",
+      "result": "changed: entries, voucher holders only -> closed; date unchanged"
+    },
+    {
+      "event": "Varsity Kudus 15 km & 10 km Road Race",
+      "sources": [
+        "https://secure.onreg.com/onreg2/front/step1.php?id=8203"
+      ],
+      "read": "2026-12-29",
+      "page_said": "Sun 17 Jan 2027, 15 and 10 km, both 06:30 in Yale Road.",
+      "result": "unchanged"
+    },
+    {
+      "event": "Johnson Crane Hire Marathon",
+      "sources": [
+        "https://secure.onreg.com/onreg2/front/step1.php?id=8089",
+        "https://centralgautengathletics.co.za/Home/FixtureDetails/97"
+      ],
+      "read": "2026-12-29",
+      "page_said": "Sun 24 Jan 2027, Willowmoore Park; entries open; collection at Lakeside Mall 21 to 23 Jan, 9:00 to 17:00, none on race day. Fixture list: same date, 05h30.",
+      "result": "unchanged date; note adds that entries are open and the collection hours"
+    },
+    {
+      "event": "Joburg North City Marathon",
+      "sources": [
+        "https://secure.onreg.com/onreg2/front/step1.php?id=7790",
+        "https://centralgautengathletics.co.za/Home/FixtureDetails/99"
+      ],
+      "read": "2026-12-29",
+      "page_said": "Sun 7 Feb 2027, Cresta; 42 and 21 km 06:00, 10 and 5 km 06:15; R350, R250, R150, R100.",
+      "result": "unchanged"
+    },
+    {
+      "event": "Pirara Marathon",
+      "sources": [
+        "https://secure.onreg.com/onreg2/front/step1.php?id=8206"
+      ],
+      "read": "2026-12-29",
+      "page_said": "Sun 7 Feb 2027; 42.2 km 05:45 R380; 10 and 5 km 06:40, R180 and R120; entries open.",
+      "result": "unchanged date; entries \"open 1 Dec\" -> open"
+    },
+    {
+      "event": "Westgate Race",
+      "sources": [
+        "https://secure.onreg.com/onreg2/front/step1.php?id=8142",
+        "https://centralgautengathletics.co.za/Home/FixtureDetails/105"
+      ],
+      "read": "2026-12-29",
+      "page_said": "Sun 14 Feb 2027; 21 and 10 km 06:00, 5 km 06:15; R230, R170, R100; caps 500, 800 and 900; collection from Fri 12 Feb 17:00.",
+      "result": "unchanged; note adds collection"
+    },
+    {
+      "event": "Sunrise Monster",
+      "sources": [
+        "https://secure.onreg.com/onreg2/front/step1.php?id=8192"
+      ],
+      "read": "2026-12-29",
+      "page_said": "Sat 20 Feb 2027, Harlequin Club, start at official sunrise.",
+      "result": "unchanged"
+    },
+    {
+      "event": "Cotlands Run to Play",
+      "sources": [
+        "https://secure.onreg.com/onreg2/front/step1.php?id=7920"
+      ],
+      "read": "2026-12-29",
+      "page_said": "Sat 27 Feb 2027; 8 and 5 km 07:30, 2 km 08:00; R200, R180, R100.",
+      "result": "unchanged"
+    },
+    {
+      "event": "Cape Gate Vaal Marathon",
+      "sources": [
+        "https://secure.onreg.com/onreg2/front/step1.php?id=8191"
+      ],
+      "read": "2026-12-29",
+      "page_said": "Sun 28 Feb 2027; 42.2 and 21.1 km 06:00, 10 and 5 km 06:30; R380, R270, R180, R80.",
+      "result": "unchanged; the remark on the organiser’s own site (4 Dec) left out because it was not read again"
+    },
+    {
+      "event": "Legends Township Marathon",
+      "sources": [
+        "https://secure.onreg.com/onreg2/front/step1.php?id=8168",
+        "https://centralgautengathletics.co.za/Home/FixtureDetails/107"
+      ],
+      "read": "2026-12-29",
+      "page_said": "Sun 28 Feb 2027; marathon and half 05:30, 10 km 05:45, walk 06:00, 5 km 06:10. Fixture list: same date, 06h00, Eldorado Park Stadium.",
+      "result": "unchanged; note adds the disagreement on start and ground"
+    },
+    {
+      "event": "StaminoGro Edenvale Marathon",
+      "sources": [
+        "https://secure.onreg.com/onreg2/front/step1.php?id=8179",
+        "https://centralgautengathletics.co.za/Home/FixtureDetails/108"
+      ],
+      "read": "2026-12-29",
+      "page_said": "Sun 7 Mar 2027, Edenvale High School; 42.2 km R390; online entries close 28 Feb. Fixture list and Peak Timing’s own event list: Edenvale Sports Club, 06h00.",
+      "result": "unchanged date; note adds the start time and the venue disagreement"
+    },
+    {
+      "event": "Johannesburg City Marathon (ex-Jackie Gibson)",
+      "sources": [
+        "https://secure.onreg.com/onreg2/front/step1.php?id=8096",
+        "https://centralgautengathletics.co.za/Home/FixtureDetails/110"
+      ],
+      "read": "2026-12-29",
+      "page_said": "Sun 14 Mar 2027; 42.2 and 21.1 km 06:00, 10 km 07:00; R390, R290, R190.",
+      "result": "unchanged"
+    },
+    {
+      "event": "Alex 10k",
+      "sources": [
+        "https://secure.onreg.com/onreg2/front/step1.php?id=8218",
+        "https://centralgautengathletics.co.za/Home/FixtureDetails/113"
+      ],
+      "read": "2026-12-29",
+      "page_said": "Sun 21 Mar 2027; 10 km 07:00 R170, 5 km 07:15 R120; entries opened 3 Dec, close 14 Mar. Fixture list: same date, 06h30.",
+      "result": "unchanged date; entries \"open 3 Dec\" -> open"
+    },
+    {
+      "event": "Qhubeka AC Human Rights Day Half Marathon",
+      "sources": [
+        "https://secure.onreg.com/onreg2/front/step1.php?id=8204",
+        "https://centralgautengathletics.co.za/Home/FixtureDetails/116"
+      ],
+      "read": "2026-12-29",
+      "page_said": "Mon 22 Mar 2027, School of Achievement; 21.1 and 10 km 06:00, 5 km 06:15.",
+      "result": "unchanged"
+    },
+    {
+      "event": "Lesedi Easter Marathon",
+      "sources": [
+        "https://secure.onreg.com/onreg2/front/step1.php?id=8139"
+      ],
+      "read": "2026-12-29",
+      "page_said": "Mon 29 Mar 2027, Heidelberg Aerodrome.",
+      "result": "unchanged"
+    },
+    {
+      "event": "South Africa Day 8 km Fun Run",
+      "sources": [
+        "https://secure.onreg.com/onreg2/front/step1.php?id=8017"
+      ],
+      "read": "2026-12-29",
+      "page_said": "Sat 2 Oct 2027, 07:30, 8 km.",
+      "result": "unchanged"
+    },
+    {
+      "event": "Trojan Om Die Dam",
+      "sources": [
+        "https://www.omdiedammarathon.co.za/"
+      ],
+      "read": "2026-12-29",
+      "page_said": "Sat 20 Mar 2027; 50 km 06:00 R750, 21.1 km 06:00 R310, 8 km 06:45 R120; 50 and 21.1 km close 31 Jan or at the cap.",
+      "result": "unchanged"
+    },
+    {
+      "event": "Miway Wally Hayward Marathon",
+      "sources": [
+        "http://www.wally.africa/",
+        "https://runningcalendar.co.za/events/wally-hayward-marathon"
+      ],
+      "read": "2026-12-29",
+      "page_said": "Organiser: Saturday 1 May 2027, Centurion, 50th edition; early-bird entries 1 December to 31 January 2027; online entries close 18 April 2027 or at capacity; no race-day entries. RunningCalendar: Centurion Rugby Club, West Ave, map pin -25.857635,28.194469; other details assumed from last year.",
+      "result": "changed: entries close 15 April -> 18 April; venue Centurion -> Centurion Rugby Club; coordinates from the RunningCalendar pin; date unchanged"
+    },
+    {
+      "event": "Gauteng Bench Press & Powerlifting Championships (SA Powerlifting)",
+      "sources": [
+        "https://new.powerliftingsa.co.za/calendar"
+      ],
+      "read": "2026-12-29",
+      "page_said": "2027 list shows national events only: SA bench press 20 Feb Cape Town, SA Classic 17 to 20 March Potchefstroom, SA Equipped 10 April Port Elizabeth. No Gauteng provincial.",
+      "result": "no 2027 date published; stays expected, note says so"
+    },
+    {
+      "event": "SA Classic Powerlifting Championships (was listed with the Gauteng Classic Provincials)",
+      "sources": [
+        "https://new.powerliftingsa.co.za/calendar",
+        "https://nominatim.openstreetmap.org/ (Potchefstroom, town point)"
+      ],
+      "read": "2026-12-29",
+      "page_said": "SA Classic Powerlifting Championship 2027, 17 to 20 March, Potchefstroom.",
+      "result": "changed: Mar 2027 expected, Olympic House Melrose -> 17 to 20 Mar 2027 confirmed, Potchefstroom; the provincials are out of the name because none is listed"
+    },
+    {
+      "event": "Virgin Active HYROX Johannesburg, autumn edition",
+      "sources": [
+        "https://hyrox.com/find-my-race/",
+        "https://hyrox.com/event/virgin-active-hyrox-cape-town/"
+      ],
+      "read": "2026-12-29",
+      "page_said": "No Johannesburg race on the list for 2027 (page captured 10 Dec 2026); Cape Town 25 to 28 March 2027 at the CTICC.",
+      "result": "no 2027 date published; stays expected"
+    },
+    {
+      "event": "Arnold Classic Africa",
+      "sources": [
+        "web search on 29 Dec 2026",
+        "https://arnoldclassicafrica.com/ (now carries an unrelated casino page, captured 30 Aug 2026)"
+      ],
+      "read": "2026-12-29",
+      "page_said": "Only the Columbus, Birmingham and Brazil festivals show 2027 dates. The old event domain no longer belongs to the event.",
+      "result": "no 2027 date found; stays expected and unverified, note says so"
+    },
+    {
+      "event": "RAC 10 km Road Race",
+      "sources": [
+        "https://randathleticclub.com/",
+        "https://centralgautengathletics.co.za/MediaReleases/cga-road-running-commission-unveils-2027-fixtures-and-2026-annual-review-newsletter",
+        "https://runningcalendar.co.za/events/rac-road-race"
+      ],
+      "read": "2026-12-29",
+      "page_said": "Club site: no 2027 date. Fixture list: no RAC race. RunningCalendar: RAC 21 and 10 km, Sun 23 May 2027, date not confirmed by the club.",
+      "result": "no July 2027 date published; stays expected, note says so"
+    },
+    {
+      "event": "Discovery 702 Walk the Talk",
+      "sources": [
+        "https://702walkthetalk.co.za/",
+        "https://www.jozimyjozi.com/events/walk-the-talk",
+        "https://runningcalendar.co.za/events/702-walk-the-talk"
+      ],
+      "read": "2026-12-29",
+      "page_said": "Organiser: \"See You in 2027\", no date. 2026: Sunday 26 July 2026, Ellis Park Stadium. RunningCalendar: Sun 25 Jul 2027, date to be confirmed, pin -26.19749,28.060784.",
+      "result": "changed: venue Marks Park / Zoo Lake -> Ellis Park Stadium (2026 venue); date stays expected"
+    },
+    {
+      "event": "Old Eds Road Race",
+      "sources": [
+        "https://centralgautengathletics.co.za/Home/FixtureDetails/137"
+      ],
+      "read": "2026-12-29",
+      "page_said": "Sun 8 Aug 2027, Old Eds Sports Club, Houghton, start 07:30.",
+      "result": "changed: early Aug 2027 (expected) -> Sun 8 Aug 2027, confirmed on the athletics body’s fixture list; venue and coordinates now exact"
+    },
+    {
+      "event": "The Wedge Road Race",
+      "sources": [
+        "https://centralgautengathletics.co.za/Home/FixtureDetails/170"
+      ],
+      "read": "2026-12-29",
+      "page_said": "Sat 14 Aug 2027, 255 Rivonia Road, Morningside, start 07:00.",
+      "result": "changed: mid-Aug 2027 (expected) -> Sat 14 Aug 2027, confirmed on the athletics body’s fixture list; venue and coordinates now exact"
+    },
+    {
+      "event": "Wanderers Road Race",
+      "sources": [
+        "https://centralgautengathletics.co.za/Home/FixtureDetails/140"
+      ],
+      "read": "2026-12-29",
+      "page_said": "Sun 22 Aug 2027, Wanderers Club, Illovo, start 07:30.",
+      "result": "changed: late Aug 2027 (expected) -> Sun 22 Aug 2027, confirmed on the athletics body’s fixture list; venue and coordinates now exact"
+    },
+    {
+      "event": "Clearwater Mall Race",
+      "sources": [
+        "https://centralgautengathletics.co.za/Home/FixtureDetails/135"
+      ],
+      "read": "2026-12-29",
+      "page_said": "Sun 1 Aug 2027, Clearwater Mall, Roodepoort, start 07:00.",
+      "result": "changed: late Aug 2027 (expected) -> Sun 1 Aug 2027, confirmed on the athletics body’s fixture list; venue and coordinates now exact"
+    },
+    {
+      "event": "New Year’s Day parkrun, Bryanston",
+      "sources": [
+        "https://www.parkrun.co.za/special-events"
+      ],
+      "read": "2026-12-29",
+      "page_said": "New Year’s Day, 1 January 2027. Yes: Bryanston, Ruimsig, Delta, Roodepoort, Alberts Farm, Huddle, Bezuidenhout. No: Golden Harvest, Lonehill, Gracepoint, Lanseria and others.",
+      "result": "new, confirmed; coordinates from the app’s parkrun list"
+    },
+    {
+      "event": "Berg en Dal Night Race",
+      "sources": [
+        "https://centralgautengathletics.co.za/Home/FixtureDetails/94",
+        "https://runningcalendar.co.za/events/berg-en-dal-night-race"
+      ],
+      "read": "2026-12-29",
+      "page_said": "Wed 6 Jan 2027, Hoërskool Noordheuwel, Krugersdorp, 15 / 5 km, start 19:00.",
+      "result": "new, confirmed; coordinates from the RunningCalendar map pin"
+    },
+    {
+      "event": "Prime View Trail Run & Walk",
+      "sources": [
+        "https://www.entryninja.com/events/85016"
+      ],
+      "read": "2026-12-29",
+      "page_said": "Sun 10 Jan 2027; 2, 5, 10, 15 and 21 km; R80, R120, R140, R160, R180; 06:30.",
+      "result": "new, confirmed; coordinates of a row already in the list at the same venue"
+    },
+    {
+      "event": "TinMan Joburg #1 Triathlon 2027",
+      "sources": [
+        "https://tinmantri.co.za/joburg-1",
+        "https://www.entryninja.com/events/84733"
+      ],
+      "read": "2026-12-29",
+      "page_said": "Race 1 of six in the 2027 Joburg series: Sun 17 Jan 2027, Prime View.",
+      "result": "new, confirmed; coordinates of a row already in the list at the same venue"
+    },
+    {
+      "event": "TinMan Joburg #2 Triathlon 2027",
+      "sources": [
+        "https://tinmantri.co.za/joburg-1"
+      ],
+      "read": "2026-12-29",
+      "page_said": "Race 2 of six in the 2027 Joburg series: Sun 11 Apr 2027, Prime View.",
+      "result": "new, confirmed; coordinates of a row already in the list at the same venue"
+    },
+    {
+      "event": "TinMan Joburg #3 Triathlon 2027",
+      "sources": [
+        "https://tinmantri.co.za/joburg-1"
+      ],
+      "read": "2026-12-29",
+      "page_said": "Race 3 of six in the 2027 Joburg series: Sun 16 May 2027, Prime View.",
+      "result": "new, confirmed; coordinates of a row already in the list at the same venue"
+    },
+    {
+      "event": "TinMan Joburg #4 Triathlon 2027",
+      "sources": [
+        "https://tinmantri.co.za/joburg-1"
+      ],
+      "read": "2026-12-29",
+      "page_said": "Race 4 of six in the 2027 Joburg series: Sun 12 Sep 2027, Prime View.",
+      "result": "new, confirmed; coordinates of a row already in the list at the same venue"
+    },
+    {
+      "event": "TinMan Joburg #5 Triathlon 2027",
+      "sources": [
+        "https://tinmantri.co.za/joburg-1"
+      ],
+      "read": "2026-12-29",
+      "page_said": "Race 5 of six in the 2027 Joburg series: Sun 10 Oct 2027, Prime View.",
+      "result": "new, confirmed; coordinates of a row already in the list at the same venue"
+    },
+    {
+      "event": "TinMan Joburg #6 Triathlon 2027",
+      "sources": [
+        "https://tinmantri.co.za/joburg-1"
+      ],
+      "read": "2026-12-29",
+      "page_said": "Race 6 of six in the 2027 Joburg series: Sun 28 Nov 2027, Prime View.",
+      "result": "new, confirmed; coordinates of a row already in the list at the same venue"
+    },
+    {
+      "event": "Springs Striders Marathon",
+      "sources": [
+        "https://www.entryninja.com/events/84637",
+        "https://centralgautengathletics.co.za/Home/FixtureDetails/98"
+      ],
+      "read": "2026-12-29",
+      "page_said": "Entry page: Sun 31 Jan 2027, Hoërskool Hugenote, Springs; R100, R190, R280, R380 plus 9%. Fixture list: Veritas College High School, Nestor Road, 06h00.",
+      "result": "new, confirmed; coordinates from the entry page’s pin"
+    },
+    {
+      "event": "Pirates 21 km Half-Marathon",
+      "sources": [
+        "https://secure.onreg.com/onreg2/front/step1.php?id=8200",
+        "https://pirates21.co.za/",
+        "https://centralgautengathletics.co.za/Home/FixtureDetails/106"
+      ],
+      "read": "2026-12-29",
+      "page_said": "Sun 21 Feb 2027, 06:00, 21.1 km only; R280; limited to 5,000 entries; 444 m of climb.",
+      "result": "new, confirmed; coordinates from the RunningCalendar map pin"
+    },
+    {
+      "event": "Balwin Sport Pretoria Marathon",
+      "sources": [
+        "https://secure.onreg.com/onreg2/front/step1.php?id=8224"
+      ],
+      "read": "2026-12-29",
+      "page_said": "Sun 28 Feb 2027, PHSOB (Phobians) Club; 42.2 and 21.1 km 05:30, 10 km 06:00, 5 km 06:30; R450, R300, R200, R100.",
+      "result": "new, confirmed; coordinates from the RunningCalendar map pin"
+    },
+    {
+      "event": "Deadly Dozen Fitness Race — Johannesburg, March",
+      "sources": [
+        "https://www.deadlydozen.com/deadly-dozen-johannesburg",
+        "Webtickets item 1610036579 (Sat 6 Mar) and item 1610006337 (Sun 7 Mar)"
+      ],
+      "read": "2026-12-29",
+      "page_said": "Johannesburg, 6 and 7 March 2027, UJ Athletics Track, Westdene; doubles Sat 09:00, solo, relay, youth and kids Sun 09:00.",
+      "result": "new, confirmed; coordinates of a row already in the list at the same venue"
+    },
+    {
+      "event": "Cradle Ultra-Trail",
+      "sources": [
+        "https://www.wannado.co.za/cradle-ultra-trail"
+      ],
+      "read": "2026-12-29",
+      "page_said": "Sat 6 Mar 2027; 7, 10, 15, 28 and 52 km at 07:30, 07:15, 07:00, 06:00 and 05:00; R265, R435, R595, R1,095, R2,150; entries close Thu 4 March, noon.",
+      "result": "new, confirmed; coordinates from the RunningCalendar listing’s pin"
+    },
+    {
+      "event": "Westrand Marathon",
+      "sources": [
+        "https://secure.onreg.com/onreg2/front/step1.php?id=8232",
+        "https://centralgautengathletics.co.za/Home/FixtureDetails/109"
+      ],
+      "read": "2026-12-29",
+      "page_said": "Sun 7 Mar 2027, Tambotie Mall; 21.1 and 10 km 06:30, 5 km 06:45; R250, R180, R100, later R290, R220, R140 from 21 Feb.",
+      "result": "new, confirmed; coordinates from the RunningCalendar map pin"
+    },
+    {
+      "event": "Goldfields South Deep Road Race",
+      "sources": [
+        "https://centralgautengathletics.co.za/Home/FixtureDetails/114"
+      ],
+      "read": "2026-12-29",
+      "page_said": "Sun 21 Mar 2027, Donaldson Dam, Westonaria, 21 / 10 / 5 km, start 06:30.",
+      "result": "new, confirmed; coordinates from an OpenStreetMap named-place lookup"
+    },
+    {
+      "event": "Wellness Race",
+      "sources": [
+        "https://centralgautengathletics.co.za/Home/FixtureDetails/118"
+      ],
+      "read": "2026-12-29",
+      "page_said": "Sat 10 Apr 2027, Marks Park, Emmarentia, 10 km, start 13:00.",
+      "result": "new, confirmed; coordinates of a row already in the list at the same venue"
+    },
+    {
+      "event": "Benoni Northerns Marathon",
+      "sources": [
+        "https://centralgautengathletics.co.za/Home/FixtureDetails/119"
+      ],
+      "read": "2026-12-29",
+      "page_said": "Sun 18 Apr 2027, Benoni Northerns Sports Club, 48 / 42 / 21 / 10 / 5 km, start 06:00.",
+      "result": "new, confirmed; coordinates from the RunningCalendar map pin"
+    },
+    {
+      "event": "Alan Robb Marathon",
+      "sources": [
+        "https://centralgautengathletics.co.za/Home/FixtureDetails/120"
+      ],
+      "read": "2026-12-29",
+      "page_said": "Sun 25 Apr 2027, Germiston Stadium, 42 / 21 / 10 km, start 06:00.",
+      "result": "new, confirmed; coordinates from the RunningCalendar map pin"
+    },
+    {
+      "event": "Carnival City Marathon",
+      "sources": [
+        "https://secure.onreg.com/onreg2/front/step1.php?id=8221",
+        "https://centralgautengathletics.co.za/Home/FixtureDetails/121"
+      ],
+      "read": "2026-12-29",
+      "page_said": "Sat 1 May 2027, Carnival City Sports Ground; 42 and 21 km 06:30, 10 and 5 km 06:45; R380, R280, R200, R100.",
+      "result": "new, confirmed; coordinates from the RunningCalendar map pin"
+    },
+    {
+      "event": "Colgate Road Race",
+      "sources": [
+        "https://centralgautengathletics.co.za/Home/FixtureDetails/122"
+      ],
+      "read": "2026-12-29",
+      "page_said": "Sun 2 May 2027, Boksburg City Stadium, 32 / 15 / 5 km, start 06:00.",
+      "result": "new, confirmed; coordinates of a row already in the list at the same venue"
+    },
+    {
+      "event": "Cradle of Humankind Race",
+      "sources": [
+        "https://centralgautengathletics.co.za/Home/FixtureDetails/123"
+      ],
+      "read": "2026-12-29",
+      "page_said": "Sat 8 May 2027, Lotz Kontrei, Krugersdorp, 32 / 21 / 10 / 5 km, start 06:30.",
+      "result": "new, confirmed; coordinates from the RunningCalendar map pin"
+    },
+    {
+      "event": "Modderfontein Road Race (half marathon)",
+      "sources": [
+        "https://centralgautengathletics.co.za/Home/FixtureDetails/124"
+      ],
+      "read": "2026-12-29",
+      "page_said": "Sun 9 May 2027, Taroko Trail Park, Modderfontein, 21 / 10 / 5 km, start 07:00.",
+      "result": "new, confirmed; coordinates of a row already in the list at the same venue"
+    },
+    {
+      "event": "UJ Future Walk & Run, May",
+      "sources": [
+        "https://centralgautengathletics.co.za/Home/FixtureDetails/125"
+      ],
+      "read": "2026-12-29",
+      "page_said": "Sat 29 May 2027, UJ Bunting Road campus, Auckland Park, 10 / 5 km, start 07:00.",
+      "result": "new, confirmed; coordinates from an OpenStreetMap named-place lookup"
+    },
+    {
+      "event": "Standard Bank Run",
+      "sources": [
+        "https://centralgautengathletics.co.za/Home/FixtureDetails/126"
+      ],
+      "read": "2026-12-29",
+      "page_said": "Sun 30 May 2027, Marks Park, Emmarentia, 10 / 5 km, start 07:00.",
+      "result": "new, confirmed; coordinates of a row already in the list at the same venue"
+    },
+    {
+      "event": "Race Against Cancer",
+      "sources": [
+        "https://centralgautengathletics.co.za/Home/FixtureDetails/127"
+      ],
+      "read": "2026-12-29",
+      "page_said": "Sun 20 Jun 2027, Orlando Communal Hall, Soweto, 21 / 10 / 5 km, start 07:00.",
+      "result": "new, confirmed; coordinates from the RunningCalendar map pin"
+    },
+    {
+      "event": "Fat Cats 10 km",
+      "sources": [
+        "https://centralgautengathletics.co.za/Home/FixtureDetails/128"
+      ],
+      "read": "2026-12-29",
+      "page_said": "Sun 27 Jun 2027, Mall of Africa, Waterfall City, 10 / 5 km, start 07:00.",
+      "result": "new, confirmed; coordinates of a row already in the list at the same venue"
+    },
+    {
+      "event": "Gallopers 15 km",
+      "sources": [
+        "https://centralgautengathletics.co.za/Home/FixtureDetails/129"
+      ],
+      "read": "2026-12-29",
+      "page_said": "Sun 4 Jul 2027, Laerskool Leondale, Germiston, 15 / 5 km, start 07:30.",
+      "result": "new, confirmed; coordinates from the RunningCalendar map pin"
+    },
+    {
+      "event": "Gerald Fox Memorial Race",
+      "sources": [
+        "https://centralgautengathletics.co.za/Home/FixtureDetails/130"
+      ],
+      "read": "2026-12-29",
+      "page_said": "Sun 11 Jul 2027, Johannesburg Zoo, 21 / 10 / 5 km, start 07:30.",
+      "result": "new, confirmed; coordinates of a row already in the list at the same venue"
+    },
+    {
+      "event": "Run the North (Northgate Road Race)",
+      "sources": [
+        "https://centralgautengathletics.co.za/Home/FixtureDetails/131"
+      ],
+      "read": "2026-12-29",
+      "page_said": "Sun 18 Jul 2027, Northgate Shopping Centre, 10 / 5 km, start 07:00.",
+      "result": "new, confirmed; coordinates from the RunningCalendar map pin"
+    },
+    {
+      "event": "Randburg Harriers Challenge",
+      "sources": [
+        "https://centralgautengathletics.co.za/Home/FixtureDetails/132"
+      ],
+      "read": "2026-12-29",
+      "page_said": "Sun 25 Jul 2027, Randburg Sports Complex, Randburg, 21 / 10 / 5 km, start 07:00.",
+      "result": "new, confirmed; coordinates of a row already in the list at the same venue"
+    },
+    {
+      "event": "Soweto Cabal Challenge",
+      "sources": [
+        "https://centralgautengathletics.co.za/Home/FixtureDetails/134"
+      ],
+      "read": "2026-12-29",
+      "page_said": "Sun 1 Aug 2027, UJ Soweto Campus, 10 / 5 km, start 07:00.",
+      "result": "new, confirmed; coordinates of a row already in the list at the same venue"
+    },
+    {
+      "event": "Midrand Striders Chamberlain Country Classic",
+      "sources": [
+        "https://centralgautengathletics.co.za/Home/FixtureDetails/142"
+      ],
+      "read": "2026-12-29",
+      "page_said": "Sun 29 Aug 2027, Kyalami Corner, Midrand, 21 / 10 / 5 km, start 06:30.",
+      "result": "new, confirmed; coordinates from the RunningCalendar map pin"
+    },
+    {
+      "event": "Sandton City Marathon",
+      "sources": [
+        "https://centralgautengathletics.co.za/Home/FixtureDetails/143"
+      ],
+      "read": "2026-12-29",
+      "page_said": "Sun 5 Sep 2027, Sandton City, 42 / 21 / 10 / 5 km, start 06:00.",
+      "result": "new, confirmed; coordinates from an OpenStreetMap named-place lookup"
+    },
+    {
+      "event": "Vitality Chicken Run",
+      "sources": [
+        "https://centralgautengathletics.co.za/Home/FixtureDetails/144"
+      ],
+      "read": "2026-12-29",
+      "page_said": "Fri 10 Sep 2027, Ellis Park, Doornfontein, 10 / 5 km, start 17:00.",
+      "result": "new, confirmed; coordinates from the RunningCalendar map pin"
+    },
+    {
+      "event": "Pirates 10 km",
+      "sources": [
+        "https://centralgautengathletics.co.za/Home/FixtureDetails/145"
+      ],
+      "read": "2026-12-29",
+      "page_said": "Sun 12 Sep 2027, Pirates Club, 25 Braeside Road, Greenside, 10 km, start 07:00.",
+      "result": "new, confirmed; coordinates from the RunningCalendar map pin for the same club"
+    },
+    {
+      "event": "Kham Royal Kingdom Half Marathon",
+      "sources": [
+        "https://centralgautengathletics.co.za/Home/FixtureDetails/146"
+      ],
+      "read": "2026-12-29",
+      "page_said": "Sun 12 Sep 2027, Greenhills Stadium, Randfontein, 21 / 10 / 5 km, start 08:00.",
+      "result": "new, confirmed; coordinates from an OpenStreetMap named-place lookup"
+    },
+    {
+      "event": "Frontie Fun Run",
+      "sources": [
+        "https://centralgautengathletics.co.za/Home/FixtureDetails/147"
+      ],
+      "read": "2026-12-29",
+      "page_said": "Sat 18 Sep 2027, Laerskool Fontainebleau, Randburg, 10 / 5 km, start 07:00.",
+      "result": "new, confirmed; coordinates from an OpenStreetMap named-place lookup"
+    },
+    {
+      "event": "Balwin Sport Jeppe Marathon 2027",
+      "sources": [
+        "https://centralgautengathletics.co.za/Home/FixtureDetails/148"
+      ],
+      "read": "2026-12-29",
+      "page_said": "Sun 19 Sep 2027, Saheti School, Senderwood, 42 / 21 / 10 / 5 km, start 06:00.",
+      "result": "new, confirmed; coordinates of a row already in the list at the same venue"
+    },
+    {
+      "event": "Absa Run Your City Joburg 10K",
+      "sources": [
+        "https://centralgautengathletics.co.za/Home/FixtureDetails/149",
+        "https://runyourcityseries.com/"
+      ],
+      "read": "2026-12-29",
+      "page_said": "Fri 24 Sep 2027, Mary Fitzgerald Square, Newtown, 10 km, start 08:00.",
+      "result": "new, confirmed; coordinates from the RunningCalendar map pin"
+    },
+    {
+      "event": "UJ Future Walk & Run, September",
+      "sources": [
+        "https://centralgautengathletics.co.za/Home/FixtureDetails/150"
+      ],
+      "read": "2026-12-29",
+      "page_said": "Sat 25 Sep 2027, UJ Bunting Road campus, Auckland Park, 10 / 5 km, start 08:00.",
+      "result": "new, confirmed; coordinates from an OpenStreetMap named-place lookup"
+    },
+    {
+      "event": "Supa Store Soweto Family Fun Run",
+      "sources": [
+        "https://centralgautengathletics.co.za/Home/FixtureDetails/152"
+      ],
+      "read": "2026-12-29",
+      "page_said": "Sun 10 Oct 2027, Elkah Stadium, Rockville, 10 / 5 km, start 07:00.",
+      "result": "new, confirmed; coordinates of a row already in the list at the same venue"
+    },
+    {
+      "event": "Waterfall City Half Marathon",
+      "sources": [
+        "https://centralgautengathletics.co.za/Home/FixtureDetails/153"
+      ],
+      "read": "2026-12-29",
+      "page_said": "Sun 10 Oct 2027, Mall of Africa, Waterfall City, 42 / 21 / 10 / 5 km, start 06:00.",
+      "result": "new, confirmed; coordinates of a row already in the list at the same venue"
+    },
+    {
+      "event": "Warrior #2 — Cradle 2027",
+      "sources": [
+        "https://warrior.co.za/"
+      ],
+      "read": "2026-12-29",
+      "page_said": "Warrior #2, Cradle, Syringa Park, Sat 16 October 2027 (Preliminary Date).",
+      "result": "new, expected; coordinates of a row already in the list at the same venue"
+    },
+    {
+      "event": "Tommy Malone Road Race 2027",
+      "sources": [
+        "https://centralgautengathletics.co.za/Home/FixtureDetails/154"
+      ],
+      "read": "2026-12-29",
+      "page_said": "Sun 17 Oct 2027, Boksburg City Stadium, 15 / 5 km, start 06:30.",
+      "result": "new, confirmed; coordinates of a row already in the list at the same venue"
+    },
+    {
+      "event": "Renault Diepkloof Half Marathon",
+      "sources": [
+        "https://centralgautengathletics.co.za/Home/FixtureDetails/155"
+      ],
+      "read": "2026-12-29",
+      "page_said": "Sun 17 Oct 2027, Diepkloof Hall, Zone 3, Soweto, 21 / 10 / 5 km, start 06:00.",
+      "result": "new, confirmed; coordinates from an OpenStreetMap named-place lookup, possibly not the same hall"
+    },
+    {
+      "event": "Benoni Northerns Night Race",
+      "sources": [
+        "https://centralgautengathletics.co.za/Home/FixtureDetails/156"
+      ],
+      "read": "2026-12-29",
+      "page_said": "Wed 20 Oct 2027, Benoni Northerns Sports Club, 10 / 5 km, start 19:00.",
+      "result": "new, confirmed; coordinates from the RunningCalendar map pin"
+    },
+    {
+      "event": "Hollywoodbets Joburg 10 km 2027",
+      "sources": [
+        "https://centralgautengathletics.co.za/Home/FixtureDetails/157"
+      ],
+      "read": "2026-12-29",
+      "page_said": "Sun 24 Oct 2027, Johannesburg Expo Centre, Nasrec, 10 / 5 km, start 07:30.",
+      "result": "new, confirmed; coordinates of a row already in the list at the same venue"
+    },
+    {
+      "event": "Hoka Race",
+      "sources": [
+        "https://centralgautengathletics.co.za/Home/FixtureDetails/160"
+      ],
+      "read": "2026-12-29",
+      "page_said": "Sat 6 Nov 2027, Wanderers Club rugby fields, Illovo, 21 / 10 / 5 km, start 07:30.",
+      "result": "new, confirmed; coordinates from the RunningCalendar pin for the Wanderers race"
+    },
+    {
+      "event": "Chillie Runners 10 km 2027",
+      "sources": [
+        "https://centralgautengathletics.co.za/Home/FixtureDetails/161"
+      ],
+      "read": "2026-12-29",
+      "page_said": "Sun 7 Nov 2027, Riversands Farm Village, Midrand, 10 / 5 km, start 06:30.",
+      "result": "new, confirmed; coordinates of a row already in the list at the same venue"
+    },
+    {
+      "event": "Mogale Citizens 10 km",
+      "sources": [
+        "https://centralgautengathletics.co.za/Home/FixtureDetails/162"
+      ],
+      "read": "2026-12-29",
+      "page_said": "Sat 13 Nov 2027, Coronation Park, Krugersdorp, 10 / 5 km, start 07:00.",
+      "result": "new, confirmed; coordinates from an OpenStreetMap named-place lookup"
+    },
+    {
+      "event": "PPS Alberton Road Race 2027",
+      "sources": [
+        "https://centralgautengathletics.co.za/Home/FixtureDetails/163"
+      ],
+      "read": "2026-12-29",
+      "page_said": "Sun 14 Nov 2027, Alberton Rugby Stadium, 21 / 10 / 4 km, start 06:00.",
+      "result": "new, confirmed; coordinates of a row already in the list at the same venue (town centre)"
+    },
+    {
+      "event": "Ride Joburg (the 947) 2027",
+      "sources": [
+        "https://ridejoburg.co.za/road.html"
+      ],
+      "read": "2026-12-29",
+      "page_said": "\"2027 entries opening soon\"; 2027 dates \"tbc\".",
+      "result": "new, expected; coordinates of a row already in the list at the same venue"
+    },
+    {
+      "event": "Virgin Active HYROX, Warrior #1 and #3, women-only races, street miles, December 2027 fixtures",
+      "sources": [
+        "https://hyrox.com/find-my-race/",
+        "https://warrior.co.za/",
+        "https://centralgautengathletics.co.za/Home/FixtureDetails/94 to 170"
+      ],
+      "read": "2026-12-29",
+      "page_said": "Warrior #1: 10 Apr 2027, Bela-Bela. Warrior #3: to be confirmed. Fixture list also carries women-only races, street miles and December 2027 races.",
+      "result": "read, not added: too far, not dated, not open to him, or outside January to November"
+    }
+  ]
+}
