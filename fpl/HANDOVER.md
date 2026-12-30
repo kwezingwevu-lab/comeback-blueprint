@@ -2,7 +2,7 @@
 
 The undated hand-over file for this build, in the nine headings of `docs/WORKING_ACROSS_APPS.md` (proposed in pull request 7, adopted by the repository owner on 21 December 2026, 22:24 SAST, in his words: "Adopt it"). Dated copies under `fpl/retests/` are history.
 
-Last written: 30 December 2026, after `main` took the origin snapshots and the §7.2 watcher (E-303, E-304) and this branch was merged onto that `main`. The completion notes below are otherwise as this branch left them. The GW19 refresh is still Thursday 31 December; no new block was published. What this file said before is in its history. Written so that a session on a new machine can carry on from this file alone.
+Last written: 30 December 2026, after pull request 35 put the weekly cup and head-to-head matches on `main` and this branch was merged onto that `main`. The completion notes below are otherwise as this branch left them. The GW19 refresh is still Thursday 31 December; no new block was published. What this file said before is in its history. Written so that a session on a new machine can carry on from this file alone.
 
 ## 1. Owner
 

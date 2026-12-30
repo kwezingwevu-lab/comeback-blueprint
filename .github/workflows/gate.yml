@@ -151,6 +151,8 @@ jobs:
 
       - name: money_fallback (each 0.1 of shortfall takes the cheapest legal fix found by search; E-299)
         run: node qa/money_fallback.cjs 2>&1 | tee -a "$GATE_LOG"
+      - name: matchups (every cup and head-to-head match, week by week, in both games — the feed builder, the snapshot check, the matches, their chances, the ledger; each half on its own; with mutations; E-259)
+        run: node qa/matchups.cjs 2>&1 | tee -a "$GATE_LOG"
 
       - name: solio (the second view from Solio Analytics — the parser total on junk, matching by id, the cutoff, the level rule and every decision kind, the gameweek and deadline guards, the record never overwritten after a deadline, the scoring on hand numbers, the Part J verdict, determinism, the stale path; each rule with a mutation; E-236)
         run: node qa/solio.cjs 2>&1 | tee -a "$GATE_LOG"
