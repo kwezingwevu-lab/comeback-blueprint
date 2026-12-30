@@ -33941,7 +33941,7 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
       }, noChance = function(id) {
         if (!out.cert) return "no chance was drawn for this plan in this build";
         let f = typeof id == "string" && Object.prototype.hasOwnProperty.call(out.cert.entries, id) ? out.cert.entries[id] : null, w = isO(f) && f.ok !== !0 ? str(f.why, 160) : "";
-        return w && !/\.(json|cjs|js|jsx|py|md)\b|\/|:\/\//.test(w) ? "its chance could not be drawn: " + w : "its chance could not be drawn in this build";
+        return w && !/\.(json|cjs|js|jsx|py|md)\b|\/|:\/\/|^failed:|^time$/.test(w) ? "its chance could not be drawn: " + w : "its chance could not be drawn in this build";
       }, settle = function(v) {
         let rows = [].concat.apply([], v.weeks.map(function(w) {
           return w.matches;

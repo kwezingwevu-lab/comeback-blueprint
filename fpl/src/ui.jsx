@@ -1399,8 +1399,8 @@ function decemberView(mc) {
    scoring", then "Include this as a permanent part of the app and GW by GW objectives". Every cup and head-to-head match,
    each game on its own (N3), read from PRE.matchups for the plan PRE was made on (one hash). A match prints both sides'
    expected points and the chance of coming out ahead after calibration, from its certainty entry (Classic
-   c-h2h-<league>-<gw> or c-cup-<league>-<gw>, Draft d-h2h-<gw>). Each match prints its own entry's calibrated chance, or a
-   dash and the reason it has none; a drawn figure never stands in for one (N7; E-229 as restated on 19 Dec 2026). A chance is
+   c-h2h-<league>-<gw> or c-cup-<league>-<gw>, Draft d-h2h-<gw>). Each match prints its own entry's calibrated chance, or the
+   reason it has none (and a dash in the Plan and Draft tables); a drawn figure never stands in for one (N7; E-229 as restated on 19 Dec 2026). A chance is
    rounded down and held to 1..99 (N5). Each half carries its next gameweek, so the Now tab shows that week and no other.
    The plan's objective stays expected points (E-221): the matches are objectives shown, never a reason to re-solve it.
    Total: junk in, an empty view out. */
@@ -1454,13 +1454,13 @@ function matchupsView(mc) {
         swing: swingOf(e, draft), round: "", held: "", chips: "", why: "" }, extra || {});
     };
     /* N5 and E-229, as the first read of 19 Dec 2026 read them: each match prints its entry's calibrated chance, and a match whose
-       entry is missing or failed prints a dash and says why. The drawn figure is never swapped in for the others: it comes from
-       the same entry, so it fills no gap, and the column stays all calibrated or dashes whatever one match lacks. */
+       entry is missing or failed says why (and prints a dash in the Plan and Draft tables). The drawn figure is never swapped in for
+       the others: it comes from the same entry, so it fills no gap, and a table's column stays all calibrated or dashes whatever one match lacks. */
     const noChance = function (id) {
       if (!out.cert) return "no chance was drawn for this plan in this build";
       const f = typeof id === "string" && Object.prototype.hasOwnProperty.call(out.cert.entries, id) ? out.cert.entries[id] : null;
       const w = isO(f) && f.ok !== true ? str(f.why, 160) : "";
-      return w && !/\.(json|cjs|js|jsx|py|md)\b|\/|:\/\//.test(w) ? "its chance could not be drawn: " + w : "its chance could not be drawn in this build";
+      return w && !/\.(json|cjs|js|jsx|py|md)\b|\/|:\/\/|^failed:|^time$/.test(w) ? "its chance could not be drawn: " + w : "its chance could not be drawn in this build";
     };
     const settle = function (v) {
       const rows = [].concat.apply([], v.weeks.map(function (w) { return w.matches; })).filter(function (m) { return m.chanced; });

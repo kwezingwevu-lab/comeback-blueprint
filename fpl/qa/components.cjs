@@ -622,12 +622,12 @@ const MCP_SIGN = (function () {
    (qa/lib_matchups.cjs expected()), never a literal. */
 const MU_PIPE = require(path.join(ROOT, "pipeline", "matchups.cjs"));
 const MU_LIB = require(path.join(__dirname, "lib_matchups.cjs"));
-let MU_THREW = "", MU_FEED = null, MU_HZ = null;
+let MU_THREW = "", MU_FEED = null, MU_HZ = null, MU_LIVE = null;
 const MU_PLANTED = (function () {
   try {
     if (!MCP || !MCP.E || !MCP.E.CFG || !MCP.MC || !MCP.MC.gw) return null;
     const live = MU_LIB.plantLive(JSON.parse(fs.readFileSync(path.join(ROOT, "data", "live.json"), "utf8")));
-    MU_FEED = live.matchupFeed;
+    MU_FEED = live.matchupFeed; MU_LIVE = live;
     MU_HZ = { classic: Math.max(MCP.E.CFG.classicEnd, MU_FEED.window.to), draft: Math.max(MCP.E.CFG.draftEnd, Math.min(38, MCP.MC.gw.next + 2)) };
     const EV = { CFG: Object.assign({}, MCP.E.CFG, { classicEnd: MU_HZ.classic, draftEnd: MU_HZ.draft }), P: MCP.E.P };
     const M = MU_PIPE.matchups(EV, MCP.MC, live);
@@ -747,8 +747,22 @@ const MU_EMPTY = { classic: { game: "classic", ok: true, why: null, team: "Plant
 const MU_VIEW = MCP_MU ? F("matchupsView")(MCP_MU) : null;
 const MU_VIEW_NOT = F("matchupsView")(withCert(muWith(MCP, MU_NOT_OK), CERT_FIX, CALIB_FIX));
 const MU_VIEW_EMPTY = F("matchupsView")(withCert(muWith(MCP, MU_EMPTY), CERT_FIX, CALIB_FIX));
-// and drawn with another plan's certainty block: every match a dash with its reason, the only state a Draft head-to-head has one in
+// and drawn with another plan's certainty block: every match prints its reason (and a dash in the Plan and Draft tables), the only state a Draft head-to-head has one in
 const MU_VIEW_STALE = MU_PLANTED && CERT_FIX ? F("matchupsView")(withCert(muWith(MCP, MU_PLANTED), Object.assign({}, CERT_FIX, { hash: "another-plan" }), CALIB_FIX)) : null;
+/* and past both horizons, worked out by the pipeline's own call with each game's horizon one week before the next: every planted
+   match sits in the fixtures after, as from the week after the chip stop (Classic) and from the last deadline before the re-draft
+   until a refresh after it (Draft). The match panels' every-part checks need it whatever the calendar (19 Dec 2026, the sweep after
+   the sixth read: from GW35 the planted window reaches GW38 and nothing is after it, and once the 5 Jan re-draft is done the Draft
+   horizon is GW38, so only the live feed, or nothing, drew the Plan and Draft tables' fixtures after). */
+const MU_PAST = (function () {
+  try {
+    if (!MU_PLANTED || !MU_LIVE) return null;
+    const nx = MCP.MC.gw.next, EV = { CFG: Object.assign({}, MCP.E.CFG, { classicEnd: nx - 1, draftEnd: nx - 1 }), P: MCP.E.P };
+    const M = MU_PIPE.matchups(EV, MCP.MC, MU_LIVE);
+    return M && M.classic && M.classic.ok === true && M.classic.later.length > 0 && M.draft && M.draft.ok === true && M.draft.later.length > 0 ? M : null;
+  } catch (e) { return null; }
+})();
+const MU_VIEW_PAST = MU_PAST && CERT_FIX ? F("matchupsView")(withCert(muWith(MCP, MU_PAST), CERT_FIX, CALIB_FIX)) : null;
 /* E-236 (5 Dec 2026): a block carrying a usable PRE.solio with planted Solio Analytics figures, so every tie-break kind renders whatever
    the day's copy holds. The committed block's next gameweek is before GW15, where the real fold refuses tie-breaks (before-first),
    so the planted tie-breaks are made by the pipeline's own decideLineup on the pipeline's own lineups (pipeline/solio.cjs), with a
@@ -1069,16 +1083,17 @@ const FIX = {
     variants: CERT_FIX ? [{ entry: CERT_FIX.entries["c-wc-nowfh-season"], testid: "plan-wcnow-sure-season" }] : [] },
   CertaintyNote: { props: { cert: CERT_FIX, testid: "pl-sure", game: "classic" }, text: ["testid", "game"], variants: [{ cert: CERT_FIX, testid: "df-sure", game: "draft" }] },
   /* E-259: the three match panels, from the planted matches with every part open, both games not drawn, both drawn with no
-     match, the shipped block's own matches, and the planted matches under another plan's certainty block (each a dash and why) */
+     match, the shipped block's own matches, the planted matches under another plan's certainty block (each with its why, and a dash in the Plan and Draft tables), and
+     the planted matches past both horizons (every one in the fixtures after), so every part is drawn in any week */
   MatchesWeek: { props: { view: MU_VIEW, rev: allOpen(), onRev: noop }, text: [],
     variants: [{ view: MU_VIEW_NOT, rev: allOpen(), onRev: noop }, { view: MU_VIEW_EMPTY, rev: allOpen(), onRev: noop }, { view: F("matchupsView")(MCP_CERT_LAND), rev: allOpen(), onRev: noop }]
-      .concat(MU_VIEW_STALE ? [{ view: MU_VIEW_STALE, rev: allOpen(), onRev: noop }] : []) },
+      .concat(MU_VIEW_STALE ? [{ view: MU_VIEW_STALE, rev: allOpen(), onRev: noop }] : []).concat(MU_VIEW_PAST ? [{ view: MU_VIEW_PAST, rev: allOpen(), onRev: noop }] : []) },
   MatchesPlan: { props: { view: MU_VIEW, rev: allOpen(), onRev: noop }, text: [],
     variants: [{ view: MU_VIEW_NOT, rev: allOpen(), onRev: noop }, { view: MU_VIEW_EMPTY, rev: allOpen(), onRev: noop }, { view: F("matchupsView")(MCP_CERT_LAND), rev: allOpen(), onRev: noop }]
-      .concat(MU_VIEW_STALE ? [{ view: MU_VIEW_STALE, rev: allOpen(), onRev: noop }] : []) },
+      .concat(MU_VIEW_STALE ? [{ view: MU_VIEW_STALE, rev: allOpen(), onRev: noop }] : []).concat(MU_VIEW_PAST ? [{ view: MU_VIEW_PAST, rev: allOpen(), onRev: noop }] : []) },
   MatchesDraft: { props: { view: MU_VIEW, rev: allOpen(), onRev: noop }, text: [],
     variants: [{ view: MU_VIEW_NOT, rev: allOpen(), onRev: noop }, { view: MU_VIEW_EMPTY, rev: allOpen(), onRev: noop }, { view: F("matchupsView")(MCP_CERT_LAND), rev: allOpen(), onRev: noop }]
-      .concat(MU_VIEW_STALE ? [{ view: MU_VIEW_STALE, rev: allOpen(), onRev: noop }] : []) },
+      .concat(MU_VIEW_STALE ? [{ view: MU_VIEW_STALE, rev: allOpen(), onRev: noop }] : []).concat(MU_VIEW_PAST ? [{ view: MU_VIEW_PAST, rev: allOpen(), onRev: noop }] : []) },
   /* 4D: the pitch view (Classic, then Draft), the season runway (and under reduced motion) and the certainty bar (a call, a coin flip, the second option favoured) */
   /* E-236: the second view's panel, Classic and Draft, from the planted usable block and from the real one */
   SolioPanel: { props: { view: MCP_SOLIO ? F("solioView")(MCP_SOLIO, "classic") : { ok: false, why: "none" }, game: "classic", rev: allOpen(), onRev: noop }, text: ["game"],
@@ -4513,7 +4528,7 @@ console.log("--- E-228 · certainty and calibration ---");
    MU-C1 every match prints its own entry's chance (rounded down, held to 1..99) and both sides' expected points to one decimal,
          an unchanced match prints dashes and its reason, and the wins expected is the sum of the printed entries' p; a moved p
          is caught;
-   MU-C2 a match whose entry is missing or failed prints a dash and why, the others keep their calibrated chance and the note
+   MU-C2 a match whose entry is missing or failed prints its why (and a dash in the Plan and Draft tables), the others keep their calibrated chance and the note
          counts only them, and no drawn figure ever takes a calibrated one's place (N5 and E-229 as restated on 19 Dec 2026); the
          settle rule before the review (the whole column swapped to the drawn figures, the gap given no reason) is caught;
    MU-C3 each game on its own (N3): the Plan's panel prints no Draft opponent, entry or limit and sits on the Plan tab alone, the
@@ -4549,8 +4564,8 @@ console.log("--- E-259 · the cup and head-to-head matches ---");
   }
   const cE = F("certaintyEntry"), muV = F("matchupsView"), one = F("one");
   const missE = MU_IDS.classic.concat(MU_IDS.draft).filter(function (x) { return !cE(MCP_MU, x.id); }).map(function (x) { return x.id; });
-  assert("MU-C0-the-matches-fixtures-build-with-exactly-the-entries-the-planted-feed-implies", missE.length === 0 && MU_VIEW.classic.ok === true && MU_VIEW.draft.ok === true && MU_VIEW.classic.cal === true && MU_VIEW.draft.cal === true,
-    MU_IDS.classic.length + " Classic and " + MU_IDS.draft.length + " Draft chanced matches, as the planted feed implies, each with a sound entry" + (missE.length ? "; no entry for " + missE.join(",") : ""));
+  assert("MU-C0-the-matches-fixtures-build-with-exactly-the-entries-the-planted-feed-implies", missE.length === 0 && MU_VIEW.classic.ok === true && MU_VIEW.draft.ok === true && MU_VIEW.classic.cal === true && MU_VIEW.draft.cal === true && !!MU_PAST && !!MU_VIEW_PAST,
+    MU_IDS.classic.length + " Classic and " + MU_IDS.draft.length + " Draft chanced matches, as the planted feed implies, each with a sound entry; past-horizon fixture " + (!!MU_PAST && !!MU_VIEW_PAST) + (missE.length ? "; no entry for " + missE.join(",") : ""));
   const T = function (id) { return 'data-testid="' + id + '"'; };
   const escH = function (x) { return String(x).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#x27;"); };
   const same = function (a, b) { return JSON.stringify(a) === JSON.stringify(b); };
@@ -4593,8 +4608,8 @@ console.log("--- E-259 · the cup and head-to-head matches ---");
       "; Draft " + gotD.length + " rows " + (same(gotD, wD) ? "exact" : JSON.stringify(gotD) + " against " + JSON.stringify(wD)) +
       "; wins expected " + winsC + "/" + winsD + "; " + unch.length + " unchanced, each with its reason " + unchOk + "; the drawn figure printed in place of the calibrated one: " + bites1);
 
-  // MU-C2 (restated 19 Dec 2026, the review's P1 and P2): one entry missing and one failed with a plain why; then one failed with a why
-  // that names a file, which is never printed
+  // MU-C2 (restated 19 Dec 2026, the review's P1 and P2; seventh read: failed:/time): one entry missing and one failed with a plain why;
+  // then one failed with a why that names a file, and entries whose why is "failed: <message>" or "time", none of which prints raw
   const cMiss = MU_IDS.classic[1].id, cFail = MU_IDS.classic[2].id;
   const mOf = function (id) { const x = MU_IDS.classic.filter(function (y) { return y.id === id; })[0], m = flatC(MU_PLANTED).filter(function (y) { return y.entry === id; })[0]; return { gw: x.gw, opp: m.opp.team }; };
   const whyLine = function (id, why) { const o = mOf(id); return "GW" + o.gw + " v " + o.opp + ": " + why + "."; };
@@ -4611,14 +4626,31 @@ console.log("--- E-259 · the cup and head-to-head matches ---");
   const miss2 = JSON.parse(JSON.stringify(CERT_FIX)); miss2.entries[cFail] = { ok: false, game: "classic", kind: "cup", why: "no Draft roster in data/mc_data.json" };
   const hPf = rd("MatchesPlan", muV(withCert(muWith(MCP, MU_PLANTED), miss2, CALIB_FIX)));
   const plainOnly = hPf.indexOf(escH(whyLine(cFail, "its chance could not be drawn in this build"))) >= 0 && hPf.indexOf("mc_data") < 0;
+  const miss3 = JSON.parse(JSON.stringify(CERT_FIX));
+  miss3.entries[cFail] = { ok: false, game: "classic", kind: "cup", why: "failed: bad fixture shape" };
+  miss3.entries[cMiss] = { ok: false, game: "classic", kind: "h2h", why: "time" };
+  const mcRaw = withCert(muWith(MCP, MU_PLANTED), miss3, CALIB_FIX);
+  const rawWhyHeld = function (FN) {
+    const v = FN.matchupsView(mcRaw), hp = rdM(FN, "MatchesPlan", v), hw = rdM(FN, "MatchesWeek", v);
+    return hp.indexOf(escH(whyLine(cFail, "its chance could not be drawn in this build"))) >= 0 &&
+      hp.indexOf(escH(whyLine(cMiss, "its chance could not be drawn in this build"))) >= 0 &&
+      hp.indexOf("failed:") < 0 && hp.indexOf(": time") < 0 &&
+      hw.indexOf(escH("v " + mOf(cFail).opp + " · its chance could not be drawn in this build")) >= 0 &&
+      hw.indexOf(escH("v " + mOf(cMiss).opp + " · its chance could not be drawn in this build")) >= 0 &&
+      hw.indexOf("failed:") < 0 && hw.indexOf(": time") < 0;
+  };
+  const NOCH_ANCHOR = 'return w && !/\\.(json|cjs|js|jsx|py|md)\\b|\\/|:\\/\\/|^failed:|^time$/.test(w) ? "its chance could not be drawn: " + w : "its chance could not be drawn in this build";';
+  const bites2rawFail = muBite([[NOCH_ANCHOR, NOCH_ANCHOR.replace("|^failed:", "")]], rawWhyHeld);
+  const bites2rawTime = muBite([[NOCH_ANCHOR, NOCH_ANCHOR.replace("|^time$", "")]], rawWhyHeld);
   const c2Held = function (FN) { const h = rdM(FN, "MatchesPlan", FN.matchupsView(mcMiss)); return same(rowsOf(h, "plan-matches-win"), wantCm) && h.indexOf(escH(rMiss)) >= 0 && h.indexOf(escH(rFail)) >= 0; };
   const bites2 = muBite([["      v.cal = rows.some(function (m) { return m.cal !== null; });\n      rows.forEach(function (m) { m.pct = m.cal; if (m.cal === null && !m.why) m.why = noChance(m.want); });",
     "      v.cal = rows.length > 0 && rows.every(function (m) { return m.cal !== null; });\n      rows.forEach(function (m) { m.pct = v.cal ? m.cal : m.raw; });"]], c2Held);
-  assert("MU-C2-a-match-whose-entry-is-missing-or-failed-prints-a-dash-and-why-the-others-stay-calibrated-and-no-drawn-figure-is-ever-printed",
+  assert("MU-C2-a-match-whose-entry-is-missing-or-failed-prints-its-why-and-a-table-dash-the-others-stay-calibrated-and-no-drawn-figure-is-ever-printed",
     same(gotCm, wantCm) && gotCm.filter(function (r) { return r[1] === "—"; }).length === unch.length + 2 && hPm.indexOf(escH(rMiss)) >= 0 && hPm.indexOf(escH(rFail)) >= 0 &&
-      calNote && nowLine && draftStays && plainOnly && c2Held(FNS) && bites2 === "bites",
+      calNote && nowLine && draftStays && plainOnly && rawWhyHeld(FNS) && bites2rawFail === "bites" && bites2rawTime === "bites" && c2Held(FNS) && bites2 === "bites",
     "Classic " + (same(gotCm, wantCm) ? "calibrated with two dashes" : JSON.stringify(gotCm.slice(0, 4)) + " against " + JSON.stringify(wantCm.slice(0, 4))) + "; reasons " + (hPm.indexOf(escH(rMiss)) >= 0) + "/" + (hPm.indexOf(escH(rFail)) >= 0) +
-      "; the note calibrated over " + restC.length + " " + calNote + "; the Now line " + nowLine + "; Draft stays calibrated " + draftStays + "; a file named in a why is never printed " + plainOnly + "; the old settle rule: " + bites2);
+      "; the note calibrated over " + restC.length + " " + calNote + "; the Now line " + nowLine + "; Draft stays calibrated " + draftStays + "; a file named in a why is never printed " + plainOnly +
+      "; failed:/time raw whys held " + rawWhyHeld(FNS) + " (failed: " + bites2rawFail + ", time: " + bites2rawTime + "); the old settle rule: " + bites2);
 
   // MU-C3
   /* The same managers play both games, so a team name can be in both halves (on the committed snapshot two Draft opponents
@@ -4985,11 +5017,11 @@ console.log("--- E-259 · the cup and head-to-head matches ---");
      dash in the Plan and Draft tables; a game with no line in the week prints no head or note on the Now tab; and a tab with no line
      draws no reveal. CONTRACT §16 said one line per match and one note per game, which no tab does, and every plant above drew every
      entry. The sixth read found this check's first version red at GW38 (the Draft half then holds one match, so its Draft bite had
-     nothing to change), the tables' dash and why and the gates of the reveals and of the Now tab's Classic head and note held by
-     nothing, and its bites biting only because the tab threw. Three states on copies of the certainty block: (1) the week's first
+     nothing to change), the Draft table's dash and why, the Plan reveal's gate and the Now tab's reveal, Classic head and note held by
+     nothing; and three of its four bites biting only because the tab threw. Three states on copies of the certainty block: (1) the week's first
      chanced Classic match and its Draft match failed; (2) every chanced Classic match of the week failed, the Draft sound; (3) every
-     chanced match failed. Each state's line counts come from the plant (gw0C, gw0D, planE, draftE) and its table cells from
-     wantRows, never from the view under test. Each bite is a copy of the app that renders without a throw (where it draws lines for
+     chanced match failed. Each state's line counts come from the sound plant's view (gw0C, gw0D, planE, draftE, which MU-C0 and MU-C1
+     hold to the plant) and its table cells from wantRows, never from the state's own view. Each bite is a copy of the app that renders without a throw (where it draws lines for
      failed matches, a CertaintyLine that prints a stand-in for a missing entry, and the lines' keys by position); a bite that goes
      red only by throwing is named so, and fails this check. */
   const FAIL_WHY = "planted failure", failC = gw0C[0], failD = gw0D[0];
@@ -5055,7 +5087,7 @@ console.log("--- E-259 · the cup and head-to-head matches ---");
     R17.every(function (s) { return s.ok && !s.threw; }) && bites17.every(function (b) { return b === "bites"; }),
     "(1) Classic " + failC + " and Draft " + failD + " failed: " + (gw0C.length + gw0D.length - 2) + " lines on the Now tab, " + (planE.length - 1) + " on the Plan tab, " +
     (draftE.length - 1) + " on the Draft tab" + (draftE.length > 1 ? "" : " (no reveal)") + ", each failed row a dash with its why; (2) the week's " + gw0C.length +
-    " Classic matches failed: " + gw0D.length + " line on the Now tab, no Classic head or note, " + (planE.length - gw0C.length) + " on the Plan tab; (3) every match failed: no reveal on any tab; states " +
+    " chanced Classic matches failed: " + gw0D.length + " line on the Now tab, no Classic head or note, " + (planE.length - gw0C.length) + " on the Plan tab; (3) every chanced match failed: no reveal on any tab; states " +
     R17.map(function (s) { return s.ok ? (s.threw ? "threw" : "held") : "red"; }).join("/") + "; as copies of the app, each rendering without a throw: " +
     BITES17.map(function (b, i) { return b[0] + ": " + bites17[i]; }).join(" · "));
 })();
