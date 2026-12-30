@@ -16,6 +16,7 @@
  *                                            bootstrap.json fixtures_all.json live{gw}.json
  *                                            entry.json history.json picks{gw}.json
  *                                            leagues/{id}.json (page 1) rivals/{entry}.json
+ *                                            leagues/{id}_phase{phase}_page{page}.json (when due)
  *                                            rival_history/{entry}.json (optional: a snapshot
  *                                            without it ships rivals with no history)
  *                                            draft_bootstrap.json draft_game.json
@@ -32,6 +33,8 @@
 
 const fs = require("fs");
 const path = require("path");
+const { gamePhases } = require("../pipeline/bake.js");
+const monthTables = require("../pipeline/month_standings.cjs");
 const { scrubNames } = require("./scrub.cjs");
 const ENGINE = require("../src/engine.js");                 // draftLeagueInput: one parser, not two
 const { shapeDraftLeague, emptyDraftLeague } = require("./draft_league.cjs");
@@ -92,11 +95,17 @@ function offlineFile(url) {
     }
     if ((m = p.match(/^\/api\/leagues-classic\/(\d+)\/standings$/))) {
       const page = Number(u.searchParams.get("page_standings") || 1);
+      const phase = u.searchParams.get("phase");
+      if (phase && /^\d+$/.test(phase)) return path.join("leagues", `${m[1]}_phase${phase}_page${page}.json`);
       if (page !== 1) throw new Error(`offline snapshot has only page 1 of league ${m[1]}`);
       return path.join("leagues", `${m[1]}.json`);
     }
   }
   throw new Error(`no offline mapping for ${url}`);
+}
+
+function monthURL(id, phase, page) {
+  return `${CLASSIC}/leagues-classic/${id}/standings/?page_standings=${page}&phase=${phase}`;
 }
 
 async function getJSON(url) {
@@ -317,6 +326,12 @@ async function main() {
     for (const r of results) if (r.entry !== ENTRY) rivalIds.add(r.entry);
   }
 
+  // E-288. Fetch just the months the ledger can now settle. A failed check
+  // stops this pull before live.json is replaced.
+  const due = monthTables.tasks(__dirname, bootstrap.events, gamePhases(bootstrap).months);
+  await monthTables.fetchMonths(due, leagues, ENTRY, history, (id, phase, page) =>
+    getJSON(monthURL(id, phase, page)));
+
   // Rivals' picks for the current (last finished) event
   const rivals = {};
   const rivalList = [...rivalIds].sort((a, b) => a - b);
@@ -408,6 +423,7 @@ async function main() {
       cup: (() => { const gs = bootstrap.game_settings || {}, cu = entry.leagues && entry.leagues.cup ? entry.leagues.cup : null;
         return { start: gs.cup_start_event_id ?? null, stop: gs.cup_stop_event_id ?? null, qualifying: gs.cup_qualifying_method ?? null, type: gs.cup_type ?? null,
           status: cu && cu.status ? { qualification_event: cu.status.qualification_event ?? null, qualification_state: cu.status.qualification_state ?? null } : null,
+          rounds: require("../pipeline/cup_results.cjs").collect(entry, bootstrap.events),
           matches: cu && Array.isArray(cu.matches) ? cu.matches.length : 0 }; })(),
       h2h: [], overall: null, warnings: [],
     };
@@ -578,5 +594,5 @@ async function main() {
 
 // E-246 (review of 16 Dec 2026): deriveFt is exported so data/validate_live.cjs runs the code this file runs, and the
 // fetch itself starts only when the file is called directly.
-module.exports = { deriveFt };
+module.exports = { deriveFt, offlineFile, monthURL };
 if (require.main === module) main().catch((e) => { console.error(`fetch_live failed: ${e.message}`); process.exit(1); });

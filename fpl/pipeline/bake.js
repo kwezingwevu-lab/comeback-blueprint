@@ -22,6 +22,7 @@
 "use strict";
 const fs = require("fs");
 const path = require("path");
+const monthTables = require("./month_standings.cjs");
 
 const ROOT = path.resolve(__dirname, "..");
 const DEFAULTS = {
@@ -111,6 +112,17 @@ function splitPhases(all, last) {
   return { months: chain, overlays: list.filter((x) => chain.indexOf(x) < 0) };
 }
 
+function gamePhases(b) {
+  /* The game's own months ("phases" in bootstrap-static: October is gameweeks 6–9 this season), read and never typed, so the
+     plan can be scored by gameweek, by month and by season (the manager's ask of 15 Oct 2026). "Overall" is the season. */
+  const phasesAll = (Array.isArray(b.phases) ? b.phases : []).filter((x) => x && x.name !== "Overall" && Number.isInteger(x.start_event) && Number.isInteger(x.stop_event))
+    .map((x) => ({ id: x.id, name: x.name, start: x.start_event, stop: x.stop_event }));
+  /* (4 Dec 2026, ERRORS.md E-231) The game added a phase that is not a month: "Festive Fixtures", gameweeks 16 to 19, lying
+     across December and January. The months are the phases that tile the season end to end; any other phase is an overlay
+     and is carried apart (gw.overlays), so every reader of gw.phases still gets months and nothing else. */
+  return splitPhases(phasesAll, b.events.length);
+}
+
 function bake(opts) {
   const feeds = opts.feeds, out = opts.out;
   const J = (f) => { try { return JSON.parse(fs.readFileSync(path.join(feeds, f), "utf8")); } catch (e) { return null; } };
@@ -130,14 +142,7 @@ function bake(opts) {
   const nextEv = events.find((e) => new Date(e.dl).getTime() > now) || events[events.length - 1];
   const liveEv = [...events].reverse().find((e) => new Date(e.dl).getTime() <= now) || events[0];   // the gameweek whose deadline has passed most recently
   const lastDone = [...events].reverse().find((e) => e.fin) || { id: 0 };
-  /* The game's own months ("phases" in bootstrap-static: October is gameweeks 6–9 this season), read and never typed, so the
-     plan can be scored by gameweek, by month and by season (the manager's ask of 15 Oct 2026). "Overall" is the season. */
-  const phasesAll = (Array.isArray(b.phases) ? b.phases : []).filter((x) => x && x.name !== "Overall" && Number.isInteger(x.start_event) && Number.isInteger(x.stop_event))
-    .map((x) => ({ id: x.id, name: x.name, start: x.start_event, stop: x.stop_event }));
-  /* (4 Dec 2026, ERRORS.md E-231) The game added a phase that is not a month: "Festive Fixtures", gameweeks 16 to 19, lying
-     across December and January. The months are the phases that tile the season end to end; any other phase is an overlay
-     and is carried apart (gw.overlays), so every reader of gw.phases still gets months and nothing else. */
-  const split = splitPhases(phasesAll, events.length), phases = split.months, overlays = split.overlays;
+  const split = gamePhases(b), phases = split.months, overlays = split.overlays;
   const dEvents = {}; db.events.data.forEach((e) => { dEvents[e.id] = { dl: e.deadline_time, wv: e.waivers_time, tr: e.trades_time || null }; });
 
   /* ── teams and fixtures ────────────────────────────────────────────────── */
@@ -231,6 +236,15 @@ function bake(opts) {
     }
     return o;
   });
+  // E-288. Custom output directories may represent an isolated bake with no ledger.
+  const dataDir = path.dirname(out);
+  if (out === DEFAULTS.out || fs.existsSync(path.join(dataDir, "forecast_ledger.json"))) {
+    const due = monthTables.tasks(dataDir, b.events, phases);
+    if (due.size) {
+      const live = JSON.parse(fs.readFileSync(path.join(dataDir, "live.json"), "utf8"));
+      monthTables.attachMonths(due, leagues, b, live);
+    }
+  }
   const chipsUsed = (hist.chips || []).map((c) => ({ name: c.name, gw: c.event }));
   /* Selling price = what you paid, plus half of any rise, rounded down to the nearest 0.1; a fall is taken in full.
      What you paid is the start price for anyone in the original fifteen, and the logged cost for anyone bought since. */
@@ -307,5 +321,5 @@ function main() {
   console.log(r.line);
 }
 
-module.exports = { DEFAULTS, parseArgs, loadIntel, ftLedger, heldWeek, paidPrices, splitPhases, bake };
+module.exports = { DEFAULTS, parseArgs, loadIntel, ftLedger, heldWeek, paidPrices, splitPhases, gamePhases, bake };
 if (require.main === module) main();

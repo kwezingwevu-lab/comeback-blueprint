@@ -89,6 +89,17 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
 .reveal-b>*+*{margin-top:6px}
 
 .landing{padding:12px}
+.upcoming{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.upcoming .btn{flex:1 1 108px;color:var(--grn);background:var(--bg2)}
+.match-head,.match-date{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.match-head .btn-sm{color:var(--cyn);flex:none;min-height:44px}
+.match-track{display:flex;gap:3px;height:6px;margin:9px 0 14px}
+.match-track i{flex:1;background:var(--bg);border-radius:3px}
+.match-track .playing{background:var(--cyn)}
+.match-track .done{background:var(--grn2)}
+.match-date{flex-wrap:wrap;gap:0 8px;font-size:13px;margin:4px 0}
+.match-date time{font-variant-numeric:tabular-nums;color:var(--cyn)}
+.match-result{color:var(--grn);margin-bottom:9px}
 .lead{font-size:18px;font-weight:700;line-height:1.25;letter-spacing:-.2px}
 .lead .hi{color:var(--grn)}
 .lead .no{color:var(--pnk)}
@@ -721,11 +732,11 @@ function hoursText(h) {
 }
 function deadlineLine(h) {
   if (h === null || h === undefined || !isFinite(h)) return "deadline unknown";
-  return h < 0 ? "deadline closed" : hoursText(h) + " to deadline";
+  return h <= 0 ? "deadline closed" : hoursText(h) + " to deadline";
 }
 function leftLine(h) {
   if (h === null || h === undefined || !isFinite(h)) return "time unknown";
-  return h < 0 ? "closed" : hoursText(h) + " left";
+  return h <= 0 ? "closed" : hoursText(h) + " left";
 }
 /* Age is elapsed time and has no closed state: a snapshot stamped ahead of the clock is
    simply fresh. */
@@ -798,7 +809,8 @@ function livePointsNow(ctx) {
     const ev = liveEventOf(ctx) || ctx.currentEvent;
     const gw = ctx.live && ctx.live.gw ? ctx.live.gw[ev] || ctx.live.gw[String(ev)] : null;
     const pk = ctx.live && ctx.live.picks ? ctx.live.picks[ev] || ctx.live.picks[String(ev)] : null;
-    const picks = pk && Array.isArray(pk.picks) ? pk.picks : ctx.picks;
+    // Never apply a later week's points to an earlier week's picks.
+    const picks = pk && Array.isArray(pk.picks) ? pk.picks : [];
     if (!gw || !picks.length) return null;
     return gwPoints(picks, gw);
   } catch (e) { return null; }
@@ -914,6 +926,11 @@ function buildPlan(ctx, premLocked) {
     plan.livePts = livePointsNow(ctx);
     if (ctx.block && ctx.block.block) { plan.kind = "blocked"; return plan; }
     if (inLiveWindow(ctx)) { plan.kind = "live"; return plan; }
+    if (typeof plan.hours === "number" && plan.hours <= 0) {
+      plan.kind = "closed";
+      plan.flags = flagList(ctx, ctx.squadIds);
+      return plan;
+    }
     plan.tp = transferProtocol(null, ctx);
     const chips = ctx.live && ctx.live.history ? ctx.live.history.chips || [] : [];
     plan.chipUsed = chips.some(function (c) { return c && c.name === "wildcard"; });
@@ -967,15 +984,42 @@ function buildPlan(ctx, premLocked) {
 
 /* ------------------------------------------------------------------ hooks */
 
-function useNow() {
+function useNow(live) {
   const [t, setT] = React.useState(nowISO());
   React.useEffect(function () {
     let mocked = false;
     try { mocked = !!(typeof window !== "undefined" && window.__NOW__); } catch (e) { mocked = false; }
     if (mocked) return undefined;
-    const h = setInterval(function () { setT(nowISO()); }, 60000);
-    return function () { clearInterval(h); };
-  }, []);
+    // A tab can sleep across a deadline. Re-read the clock on resume, and wake at
+    // the cut-off even when the previous minute tick was just before it.
+    const deadlines = [];
+    const add = function (iso) { const d = msOf(iso); if (d) deadlines.push(d); };
+    if (live && Array.isArray(live.events)) live.events.forEach(function (e) { if (e) add(e.deadline_time); });
+    if (live && live.draft && Array.isArray(live.draft.events)) live.draft.events.forEach(function (e) {
+      if (e) { add(e.trades_time); add(e.waivers_time); add(e.deadline_time); }
+    });
+    const next = PRE && PRE.nextPlan;
+    if (next) [next.classic, next.draft, next.redraft].forEach(function (part) { if (part) add(part.until); });
+    let timer;
+    const tick = function () {
+      clearTimeout(timer);
+      const iso = nowISO(), now = msOf(iso);
+      setT(iso);
+      let delay = 60000;
+      deadlines.forEach(function (d) { if (d > now) delay = Math.min(delay, d - now); });
+      timer = setTimeout(tick, delay);
+    };
+    tick();
+    document.addEventListener("visibilitychange", tick);
+    window.addEventListener("pageshow", tick);
+    window.addEventListener("focus", tick);
+    return function () {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", tick);
+      window.removeEventListener("pageshow", tick);
+      window.removeEventListener("focus", tick);
+    };
+  }, [live]);
   return t;
 }
 
@@ -1809,7 +1853,17 @@ function nextPlanView(mc, part, now) {
       const swap = function (r, c) { return r.filter(function (p) { return p.id !== c.out; }).concat([P(c["in"])]); };
       let r = E.draftRoster(); const todo = [];
       X.first.forEach(function (c) { if (!has(r, c["in"]) && has(r, c.out) && !P(c["in"]).do) { r = swap(r, c); todo.push(P(c["in"]).n + " for " + P(c.out).n); } });
-      if (todo.length) out.lead = "Counts on " + todo.join(" and ") + ", still to be signed before GW" + (gw - 1) + ".";
+      const dates = isO(MC.draft.events) ? MC.draft.events : {};
+      const prev = dates[gw - 1], event = dates[gw];
+      const signedBy = prev && msOf(prev.dl), waiver = event && msOf(event.wv);
+      out.settled = !!waiver && now >= waiver;
+      if (todo.length) out.lead = signedBy && now < signedBy
+        ? "Counts on " + todo.join(" and ") + ", still to be signed before GW" + (gw - 1) + "."
+        : "These projections assume you signed " + todo.join(" and ") + " before GW" + (gw - 1) + ". Check your current squad first.";
+      if (out.settled) {
+        out.title = "GW" + gw + " Draft review";
+        out.status = "Claims closed " + sastDate(event.wv) + " SAST. Check the results in Draft before setting your eleven. The projections below are hypothetical.";
+      }
       const base = r, now0 = best(r, gw);
       out.claims = X.claims.map(function (c) {
         const i = P(c["in"]), o = P(c.out), row = { name: i.n, out: o.n, why: "", state: "claim" };
@@ -1818,9 +1872,10 @@ function nextPlanView(mc, part, now) {
         if (!has(r, o.id)) { row.state = "gone"; row.why = o.n + " is no longer yours, skip it"; return row; }
         const n = swap(r, c); row.why = sg(best(n, gw) - best(r, gw)) + " in GW" + gw + ", " + sg(best(n, gw + 1) - best(r, gw + 1)) + " in GW" + (gw + 1) + (c.note ? "; " + c.note : ""); r = n; return row;
       });
+      if (out.settled) out.claims.forEach(function (row) { if (row.state === "claim") row.state = "closed"; });
       out.warn = flagged(r);
       const sh = isO(mc.PRE.claims) && isO(mc.PRE.claims.next) && Array.isArray(mc.PRE.claims.next.claims) ? mc.PRE.claims.next.claims.filter(isO).filter(function (c) { return !X.claims.some(function (k) { return k["in"] === c.add && k.out === c.drop; }); })[0] : null;
-      if (sh && has(base, sh.drop)) { const n = swap(base, { "in": sh.add, out: sh.drop }); out.lines.push("Follow this list, not the front card's claim (" + P(sh.add).n + " for " + P(sh.drop).n + "): that one is " + sg(best(n, gw) - now0) + " in GW" + gw + " and " + sg(best(n, gw + 1) - best(base, gw + 1)) + " in GW" + (gw + 1) + "."); }
+      if (!out.settled && sh && has(base, sh.drop)) { const n = swap(base, { "in": sh.add, out: sh.drop }); out.lines.push("Follow this list, not the front card's claim (" + P(sh.add).n + " for " + P(sh.drop).n + "): that one is " + sg(best(n, gw) - now0) + " in GW" + gw + " and " + sg(best(n, gw + 1) - best(base, gw + 1)) + " in GW" + (gw + 1) + "."); }
       const x = E.bestXI(r, gw), m = MC.draft.matches.filter(function (k) { return isO(k) && k.gw === gw && (k.a === me || k.b === me); })[0], opp = m ? (m.a === me ? m.b : m.a) : "", or = opp ? E.bestXI(E.draftRoster(opp), gw) : null;
       out.xi = line(x.xi) + ".";
       out.lines.push(r1(x.tot) + " expected points with every claim, " + r1(now0) + " with none" + (or ? ", against " + r1(or.tot) + " for " + opp : "") + ".");
@@ -1859,7 +1914,7 @@ function NextPlanPanel(props) {
         <div data-testid={id + "-claims"}>
           {arr(v.claims).map(function (c, i) { return <div key={"nc" + i} className="dfln" data-state={str(c.state)}>{(i + 1) + ". " + str(c.name) + " for " + str(c.out) + " "}<span className="dim">{str(c.why)}</span></div>; })}
         </div>) : null}
-      {str(v.xi) ? <div className="dfln" data-testid={id + "-xi"}><b>Eleven.</b> {v.xi}</div> : null}
+      {str(v.xi) ? <div className="dfln" data-testid={id + "-xi"}><b>{v.settled ? "If every claim succeeded." : "Eleven."}</b> {v.xi}</div> : null}
       {v.part === "classic" && str(v.bench) ? <div className="dfln" data-testid={id + "-bench"}><b>Bench.</b> {v.bench}</div> : null}
       {v.part === "redraft" && str(v.bench) ? <div className="dfln" data-testid={id + "-picks"}><b>Your first six picks.</b> {v.bench}.</div> : null}
       {arr(v.rounds).map(function (t, i) { return <div key={"nd" + i} className="dfln">{str(t)}</div>; })}
@@ -1879,6 +1934,21 @@ function NextPlanPanel(props) {
 /* The finishing forecast (PRE.forecast, data/forecast.json): a checked, dated snapshot. forecastView(mc, game) returns the
    sections of one game (Classic or Draft, never mixed: N3), each a small table whose every cell is the snapshot's, plus its
    notes, the basis line and the snapshot's time. Absent or malformed: ok false and nothing is drawn. */
+function cupNote(mc) {
+  if (!matchPreview()) return "";
+  try {
+    const note = JSON.parse(atob(document.querySelector('meta[name="fpl-cup-result"]').content));
+    const week = mc.MC.gw.events.find(e => e.id === note.gw && e.fin === true && e.dl === note.deadline);
+    if (!week || !Number.isSafeInteger(note.mine) || !Number.isSafeInteger(note.theirs) ||
+        typeof note.won !== "boolean" || (note.mine !== note.theirs && (note.mine > note.theirs) !== note.won) ||
+        !(msOf(note.checked) > msOf(week.dl)) || msOf(note.checked) > Date.now() + 60000 ||
+        msOf(note.checked) < msOf(mc.PRE.forecast.dataAt)) return "";
+    return "Overall Cup · GW" + note.gw + " · " + (note.won ? "Won " : "Lost ") + note.mine + "–" + note.theirs +
+      (note.mine === note.theirs ? " on a tiebreak" : "") + (note.won ? ". " : ". You are out. ") +
+      "Checked " + sastDate(note.checked) + " SAST.";
+  } catch (e) { return ""; }
+}
+
 function forecastView(mc, game) {
   const out = { ok: false, at: "", dataAt: "", basis: "", sections: [], cup: "", since: [], undated: false };
   try {
@@ -1891,7 +1961,7 @@ function forecastView(mc, game) {
       return { title: x.title, cols: x.cols.map(str), rows: x.rows.filter(isO).map(function (r) { return { k: str(r.k), cells: (Array.isArray(r.cells) ? r.cells : []).map(str), note: str(r.note) }; }),
         notes: (Array.isArray(x.notes) ? x.notes : []).map(str).filter(Boolean) };
     }).filter(function (x) { return x.rows.length > 0; });
-    out.at = F.at; out.dataAt = str(F.dataAt); out.basis = str(G.basis || F.basis); out.cup = str(G.cup);
+    out.at = F.at; out.dataAt = str(F.dataAt); out.basis = str(G.basis || F.basis); out.cup = (game === "classic" && cupNote(mc)) || str(G.cup);
     /* (4 Dec 2026, ERRORS.md E-231) The forecast is a snapshot of one day's tables. Every gameweek the block marks finished
        with a deadline after the forecast's data is one it has not seen: the panel names them, so a Now column from before
        GW13 is never read as today's table. */
@@ -2864,9 +2934,10 @@ function landingPlanView(mc, ctx, setting) {
     const later = pl.weeks.filter(function (x) { return isO(x) && fin(x.gw) && x.gw > gw && typeof x.chip === "string" && CHIP[x.chip]; })
       .map(function (x) { return CHIP[x.chip] + " in GW" + x.gw + (x.chip === "3xc" && fin(x.cap) ? " on " + nm(x.cap) : ""); });
     const choice = typeof pl.managerChoice === "string" && T && ok(T.now) ? T.now : null;
+    const planWc = pl.weeks.find(function (x) { return isO(x) && x.chip === "wildcard" && fin(x.gw); });
     const solverWc = choice && Array.isArray(choice.weeks) ? (choice.weeks.filter(function (x) { return isO(x) && x.chip === "wildcard"; })[0] || {}).gw : null;
     view.whyText = "Classic: the plan is worth " + f0(pl.total) + " expected points to GW" + lastGw +
-      (choice ? " with your rules (no chip before GW13, Wildcard GW19); the solver's own best, wildcard GW" + (solverWc || "—") + ", is " + f0(choice.total) + " (" + sgn(pl.total - choice.total) + (fin(pl.freeHitGw) ? "; it holds the free hit, yours plays it in GW" + pl.freeHitGw : "") + ")"
+      (choice ? " with chips considered from GW" + MANAGER_CHIPS.chipsFrom + (planWc ? " and Wildcard 1 planned for GW" + planWc.gw : "") + ". The solver's own best, wildcard GW" + (solverWc || "—") + ", is " + f0(choice.total) + " (" + sgn(pl.total - choice.total) + (fin(pl.freeHitGw) ? "; it holds the free hit, yours plays it in GW" + pl.freeHitGw : "") + ")"
         : nw ? ", " + sgn(pl.total - nw.total) + " on the best plan that keeps the wildcard unplayed" : "") + ". " +
       (later.length ? "Then " + later.join(", ") + ". " : "") +
       "It is solved week by week with every transfer, hit and chip, and the Plan tab has the eleven, the timing verdict and every week.";
@@ -2926,6 +2997,112 @@ function appSearchText(plan, ctx) {
   } catch (e) { return ""; }
 }
 
+/* Optional, read-only match information for the private preview. It cannot
+   replace LIVE, reprice a player, mark a saved plan ready or open a deadline.
+   The standalone page, public site and artifact do not request this endpoint. */
+function matchPreview() {
+  try {
+    return hostIsDist() && /^https?:$/.test(window.location.protocol) &&
+      !!document.querySelector('meta[name="fpl-match-status"][content="enabled"]');
+  } catch (e) { return false; }
+}
+
+function matchStatusValid(s, gw, now) {
+  function utc(iso) {
+    if (typeof iso !== "string" || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{3})?Z$/.test(iso)) return NaN;
+    const t = Date.parse(iso);
+    return isFinite(t) && new Date(t).toISOString() === iso.replace(/(\d\d:\d\d:\d\d)Z$/, "$1.000Z") ? t : NaN;
+  }
+  if (!s || !Number.isInteger(s.gw) || s.gw !== gw || s.gw < 1 || s.gw >= 38 ||
+      !Number.isInteger(s.finished) || !Number.isInteger(s.started) || !Number.isInteger(s.total) ||
+      s.finished < 0 || s.finished > s.started || s.started > s.total || s.total < 1 || s.total > 40 ||
+      typeof s.settled !== "boolean" || (s.settled && s.finished !== s.total)) return false;
+  const age = now - utc(s.asOf);
+  return age >= -60000 && age < 600000 && utc(s.classicDeadline) > now &&
+    utc(s.draftDeadline) > now && utc(s.waivers) <= utc(s.draftDeadline);
+}
+
+function MatchStatus(props) {
+  const [sample, setSample] = React.useState(null);
+  const [busy, setBusy] = React.useState(true);
+  const check = React.useRef(null);
+  const gw = props && Number.isInteger(props.gw) && props.gw > 0 && props.gw <= 38 ? props.gw : null;
+  React.useEffect(function () {
+    if (gw === null) return undefined;
+    let active = true, controller = null, last = 0;
+    async function read() {
+      if (controller || document.hidden) return;
+      last = Date.now();
+      controller = new AbortController();
+      const timer = setTimeout(function () { if (controller) controller.abort(); }, 12000);
+      setBusy(true);
+      try {
+        const response = await fetch("/fpl/status.json", { cache: "no-store", credentials: "same-origin",
+          referrerPolicy: "no-referrer", mode: "same-origin", redirect: "error", signal: controller.signal });
+        const result = response.ok && await response.json();
+        if (active) setSample(matchStatusValid(result, gw, Date.now()) ? result : null);
+      } catch (e) { if (active) setSample(null); }
+      finally { clearTimeout(timer); controller = null; if (active) setBusy(false); }
+    }
+    const resume = function () { if (Date.now() < last || Date.now() - last >= 60000) read(); };
+    check.current = read;
+    const interval = setInterval(read, 60000);
+    document.addEventListener("visibilitychange", resume);
+    window.addEventListener("pageshow", resume);
+    window.addEventListener("online", read);
+    window.addEventListener("focus", resume);
+    read();
+    return function () {
+      active = false;
+      clearInterval(interval);
+      if (controller) controller.abort();
+      document.removeEventListener("visibilitychange", resume);
+      window.removeEventListener("pageshow", resume);
+      window.removeEventListener("online", read);
+      window.removeEventListener("focus", resume);
+    };
+  }, [gw]);
+  if (gw === null) return null;
+  const t = Number.isFinite(props.now) ? Math.max(props.now, Date.now()) : Date.now();
+  const s = matchStatusValid(sample, gw, t) ? sample : null;
+  const complete = s && s.finished === s.total;
+  const same = s && s.classicDeadline === s.draftDeadline;
+  const rows = s ? [
+    [msOf(s.waivers) <= t ? "Waivers closed" : "Draft waivers", s.waivers],
+    [same ? "Both deadlines" : "Classic deadline", s.classicDeadline]
+  ] : [];
+  if (s && !same) rows.push(["Draft deadline", s.draftDeadline]);
+  rows.sort(function (a, b) { return msOf(a[1]) - msOf(b[1]); });
+  return (
+    <div className="panel match-panel" data-testid="match-status" aria-busy={busy}>
+      <div className="match-head">
+        <div role="status">
+          <div className="panel-k">{"GW" + gw + " · Official fixtures"}</div>
+          {s ? <b>{s.finished + " of " + s.total + " finished" + (complete ? "" : " · " + (s.started - s.finished) + " in play")}</b>
+            : busy ? "Checking matches…" : "Match status unavailable."}
+        </div>
+        <button className="btn-sm" data-testid="check-matches" disabled={busy}
+          onClick={function () { if (check.current) check.current(); }}>{busy ? "Checking…" : s ? "Refresh" : "Retry"}</button>
+      </div>
+      {s ? (
+        <div>
+          <div className="match-track" aria-hidden="true">{Array.from({ length: s.total }, function (_, i) {
+            return <i key={i} className={i < s.finished ? "done" : i < s.started ? "playing" : undefined} />;
+          })}</div>
+          {complete ? <div className="match-result">{s.settled
+            ? "Results confirmed. Check for a new plan before making changes."
+            : "Waiting for Classic and Draft to confirm the results."}</div> : null}
+          <div className="panel-k">{"GW" + (s.gw + 1) + " · SAST"}</div>
+          {rows.map(function (r) {
+            return <div key={r[0]} className="match-date"><span>{r[0]}</span><time dateTime={r[1]}>{sastDate(r[1])}</time></div>;
+          })}
+          <div className="dim">{"Premier League · " + sastDate(s.asOf) + " SAST"}</div>
+        </div>
+      ) : !busy ? <div className="dim">Check the official game for deadlines. Your saved plan is unchanged.</div> : null}
+    </div>
+  );
+}
+
 function GwActionCard(props) {
   const ctx = props.ctx, plan = props.plan, mode = props.mode;
   const rev = props.reveals || {}, onRev = props.onReveal;
@@ -2947,18 +3124,41 @@ function GwActionCard(props) {
       </div>
     );
   }
-  if (plan.kind === "live") {
+  if (plan.kind === "live" || plan.kind === "closed") {
+    const live = plan.kind === "live", ev = liveEventOf(ctx) || plan.gw;
+    const scores = live && typeof plan.livePts === "number" && isFinite(plan.livePts);
+    const pulled = sastDate(ctx.live && ctx.live.fetched_at);
+    const fx = (ctx.fixturesByEvent || {})[ev] || [];
+    const first = fx.map(function (f) { return f && f.kickoff_time; }).filter(msOf)
+      .sort(function (a, b) { return msOf(a) - msOf(b); })[0];
+    const soon = live && first && msOf(first) > ctx.now;
+    const links = typeof props.onJump === "function" ? nextPlanMenu(props.mc, Number(ctx.now)) : [];
+    const preview = matchPreview(), cup = preview ? cupNote(props.mc) : "";
+    const expired = live ? null : landingPlanView(props.mc, ctx, { locked: !!rev["wc-lock"], overrides: overrideCount(ctx) });
     return (
-      <div className="landing card">
-        <div className="lead">{gw ? "Matches are running." : ""}</div>
+      <div className="landing card" data-plan={live ? "live" : "app"} data-window={plan.kind}>
+        <div className="lead">{live && !soon && !preview ? "Matches are running." : "GW" + ev + " is locked."}</div>
+        {preview ? <MatchStatus key={ev} gw={ev} now={ctx.now} /> : null}
+        {cup ? <div className="note" data-testid="cup-result">{cup}</div> : null}
         <div className="panel">
-          <div className="panel-k">Live</div>
-          <div className="panel-v"><b>{plan.livePts === null ? "—" : plan.livePts}</b> points so far</div>
+          <div className="panel-k">{"GW" + ev + (preview ? " · Saved Classic plan" : " · Classic")}</div>
+          <div className="panel-v">
+            {soon ? "First kick-off " + sastDate(first) + " SAST."
+              : scores ? <span><b>{plan.livePts}</b> points so far in this snapshot.</span>
+                : live ? "This snapshot has no scores for this gameweek."
+                  : "Deadline closed, " + (plan.flags.length ? plan.flags.length + " flagged" : "nobody flagged") + " in the saved squad."}
+          </div>
+          {expired && expired.state === "aside" ? <div className="dim" data-testid="ld-aside">{expired.note}</div> : null}
+          {pulled ? <div className="dim">{"Data from " + pulled + " SAST."}</div> : null}
         </div>
         <div className="panel">
-          <div className="panel-v">Transfers reopen when the last whistle goes.</div>
+          <div className="panel-v">{links.length ? "Check your squad and prices before using the provisional plans." : "Check for new data before planning your next moves."}</div>
+          {links.length ? <div className="upcoming">
+            {links.map(function (x) {
+              return <button key={x.id} className="btn" data-upcoming={x.id} onClick={function () { props.onJump(x.id, x.tab); }}>{x.label}</button>;
+            })}
+          </div> : null}
         </div>
-        <div className="dim" style={{ marginTop: "8px" }}><Tier k="T0" /> live scores</div>
       </div>
     );
   }
@@ -3231,7 +3431,7 @@ function Header(props) {
       <div className="hdr-l">
         <h1 data-testid="title">FPL Mission Control</h1>
         <div className="status" data-testid="status">
-          <span><b>{"GW" + ctx.nextEvent}</b></span>
+          <span><b>{(ctx.hoursToDeadline <= 0 ? "Saved GW" : "GW") + ctx.nextEvent}</b></span>
           {draftHours !== null ? <span data-testid="status-draft">{"Draft claims " + leftLine(draftHours)}</span> : null}
           <span>{"Classic " + deadlineLine(ctx.hoursToDeadline)}</span>
           <span>{typeof ctx.ft === "number" && isFinite(ctx.ft) ? ctx.ft + (ctx.ft === 1 ? " free transfer" : " free transfers") : "free transfers —"}</span>
@@ -3296,7 +3496,8 @@ function Menu(props) {
 /* The menu's way in to the next gameweek's plan: one item for each part that is still ahead of its own deadline. */
 function nextPlanMenu(mc, now) {
   return [["classic", "plan-next", "plan", " wildcard"], ["draft", "df-next", "draft", " Draft claims"], ["redraft", "df-redraft", "draft", "Re-draft board"]].map(function (x) {
-    const v = nextPlanView(mc, x[0], now); return v.ok ? { id: x[1], tab: x[2], label: x[0] === "redraft" ? x[3] : "GW" + mc.PRE.nextPlan.gw + x[3] } : null;
+    const v = nextPlanView(mc, x[0], now);
+    return v.ok ? { id: x[1], tab: x[2], label: x[0] === "redraft" ? x[3] : v.settled ? v.title : "GW" + v.gw + x[3] } : null;
   }).filter(Boolean);
 }
 
@@ -3438,8 +3639,10 @@ function commandView(mc, ctx, lv) {
       view.next.items = items.map(function (x, i) { return { x: x, i: i }; })
         .sort(function (a, b) { return Date.parse(a.x.due) - Date.parse(b.x.due) || a.i - b.i; })
         .map(function (o) {
-          const key = next + ":" + o.x.id, past = isFinite(now) && now > Date.parse(o.x.due);
-          return { id: o.x.id, key: key, game: o.x.game, text: o.x.text, due: (past ? "passed, " : "") + sastDate(o.x.due) + " SAST", on: done[key] === true };
+          const key = next + ":" + o.x.id, past = isFinite(now) && now >= Date.parse(o.x.due);
+          const label = o.x.id === "classic" && past ? "GW" + next + " transfers and captain selection closed" :
+            o.x.id === "draftxi" && past ? "GW" + next + " team selection closed" : o.x.text;
+          return { id: o.x.id, key: key, game: o.x.game, text: label, due: (past ? "passed, " : "") + sastDate(o.x.due) + " SAST", on: done[key] === true };
         });
       const n = view.next.items.filter(function (x) { return x.on; }).length;
       view.next.lede = n + " of " + view.next.items.length + " done. Tap an item to tick it; the ticks are saved with the rest of your state.";
@@ -3708,7 +3911,7 @@ function solvedPlanView(mc, now, setting) {
     const dl = ev ? Date.parse(ev.dl) : NaN, t = Number(now);
     if (isFinite(dl) && isFinite(t) && t >= dl) {
       view.state = "stale";
-      view.note = "The solved plan starts at GW" + gw + ", whose deadline has passed, so it is hidden until the next rebuild." + QUICK;
+      view.note = "The solved plan starts at GW" + gw + ", whose deadline has passed, so it is hidden until the next rebuild.";
       return view;
     }
 
@@ -3821,7 +4024,7 @@ function solvedPlanView(mc, now, setting) {
       const short = function (c, what, mine, best, hk) {
         if (!c) return;
         const top = c.key === "plan" || best - mine <= 0.05, d = NFv && fin(NFv[hk]) ? NFv[hk] - (hk === "month" ? pM - banked : mine) : null;
-        if (top && d !== null && d > tol) bits.push("the best found for " + what + " with Wildcard 1 in GW" + NFv.planWc + " (your rule); Wildcard 1 now is " + f1(d) + " ahead there");
+        if (top && d !== null && d > tol) bits.push("the best found for " + what + " with Wildcard 1 in GW" + NFv.planWc + " (selected plan). Wildcard 1 now is " + f1(d) + " ahead there");
         else if (top && d !== null && Math.abs(d) <= tol) bits.push("level with Wildcard 1 now for " + what + " (" + (d >= 0 ? "+" : "−") + f1(Math.abs(d)) + ")");
         else bits.push(top ? "the best found for " + what : f1(best - mine) + " short of the best " + what);
       };
@@ -3837,7 +4040,7 @@ function solvedPlanView(mc, now, setting) {
         const myWc = pl.weeks.filter(function (x) { return isO(x) && x.chip === "wildcard"; })[0];
         // 4 Dec 2026: the Bench Boost now candidate (timing.bbNow) is named by its chip, not as "chasing" a horizon
         const bb = l.key === "bbnow", costTxt = c2 > 0.05 ? f1(c2) : "nothing";
-        if (pl.managerChoice && lwc && myWc && lwc.gw !== myWc.gw) dear.push((bb ? "Bench Boost now" : "chasing " + what) + " would add " + f1(gain) + (bb ? " in " + what : " there") + ", but it plays the wildcard in GW" + lwc.gw + ", against your GW" + myWc.gw + " choice");
+        if (pl.managerChoice && lwc && myWc && lwc.gw !== myWc.gw) dear.push((bb ? "Bench Boost now" : "chasing " + what) + " would add " + f1(gain) + (bb ? " in " + what : " there") + ", but it plays the wildcard in GW" + lwc.gw + ", compared with GW" + myWc.gw + " in the plan");
         else if (bb && c2 <= tol && what === "GW" + gw && bbSubsFig(mc, "bbNow", gw, gain)) acts.push("Bench Boost now adds about " + bbSubsFig(mc, "bbNow", gw, gain).sim + " in " + what + " with substitutions counted (" + bbSubsFig(mc, "bbNow", gw, gain).ep + " on expected points) and costs " + costTxt + " to GW" + lastGw + ", inside the solver's tolerance of about " + f1(tol) + ": your call")
         else if (bb && c2 <= tol) acts.push("Bench Boost now adds " + f1(gain) + " in " + what + " and costs " + costTxt + " to GW" + lastGw + ", inside the solver's tolerance of about " + f1(tol) + " points: your call, with the moves below");
         else if (bb && what === "GW" + gw && bbSubsFig(mc, "bbNow", gw, gain)) dear.push("Bench Boost now would add about " + bbSubsFig(mc, "bbNow", gw, gain).sim + " in " + what + " with substitutions counted (" + bbSubsFig(mc, "bbNow", gw, gain).ep + " on expected points) and take " + f1(c2) + " off the total to GW" + lastGw)
@@ -3948,7 +4151,7 @@ function solvedPlanView(mc, now, setting) {
       const cost = choice.total - (FHT ? FHT.base.total : pl.total);   // E-209: like for like, both plans holding the free hit
       const lwk = wcOf(pl);
       view.choice = {
-        head: "Your chip rules: no chip before GW13, Wildcard 1 in GW" + (lwk || cEnd) + "." + (isO(pl.fixedWeek) ? (pl.fixedWeek.weeks > 1 ? " GW" + pl.fixedWeek.gw + "–GW" + pl.fixedWeek.lastGw + " are your own weeks (" + (pl.fixedWeek.in && pl.fixedWeek.in.length ? "your moves, then " : "") + "no transfer); GW" + (pl.fixedWeek.lastGw + 1) + " onward is solved from the squad they leave." : " GW" + pl.fixedWeek.gw + " is your own survival-first week; the weeks after it are solved from the squad it leaves.") : ""),
+        head: "The plan considers chips from GW" + MANAGER_CHIPS.chipsFrom + " and schedules Wildcard 1 for GW" + (lwk || cEnd) + "." + (isO(pl.fixedWeek) ? (pl.fixedWeek.weeks > 1 ? " GW" + pl.fixedWeek.gw + "–GW" + pl.fixedWeek.lastGw + " are your own weeks (" + (pl.fixedWeek.in && pl.fixedWeek.in.length ? "your moves, then " : "") + "no transfer); GW" + (pl.fixedWeek.lastGw + 1) + " onward is solved from the squad they leave." : " GW" + pl.fixedWeek.gw + " is your own survival-first week; the weeks after it are solved from the squad it leaves.") : ""),
         /* Part G (4 Dec 2026): first paint carries the head and the verdict alone; the totals, the caveat and the chip
            sentences sit behind the closed pl-choice reveal (more), every one of them still printed there. */
         verdict: cost > tol ? "Waiting for GW" + (lwk || cEnd) + " costs about " + f1(cost) + " points to GW" + cEnd + (FHT ? " (both plans holding the free hit)" : "") + ", more than the tolerance of about " + tol + "."
@@ -4101,17 +4304,20 @@ function TabPlan(props) {
   const certWc = wcNowV.ok && rev["plan-wcnow-weeks"] ? certaintyEntry(mc, "c-wc-nowfh") : null;
   const certWcS = wcNowV.ok && rev["plan-wcnow-weeks"] ? certaintyEntry(mc, "c-wc-nowfh-season") : null;
   const certPl = certWc || certWcS ? certaintyBlock(mc) : null;
-  const tp = plan.tp || transferProtocol(null, ctx);
-  const hidden = plan.kind === "live";
-  const wc = sec("plan-wc") ? (plan.wc && plan.wc.ok ? plan.wc : wildcardSolver(ctx, {})) : null;
+  const expired = typeof ctx.hoursToDeadline === "number" && ctx.hoursToDeadline <= 0;
+  const hidden = expired || plan.kind === "live";
+  const pause = <div className="note note-w">{plan.kind === "live" ? "Matches are running. " : ""}
+    {expired ? "The GW" + ctx.nextEvent + " deadline has passed. Check for new data." : "Transfer panels return after the last match."}</div>;
+  const tp = hidden ? null : plan.tp || transferProtocol(null, ctx);
+  const wc = !hidden && sec("plan-wc") ? (plan.wc && plan.wc.ok ? plan.wc : wildcardSolver(ctx, {})) : null;
   /* Audit F-04: the eleven of the fifteen the caption names. On a wildcard plan that is the app's wildcard fifteen, not
      the squad it sells. */
   const bxWc = plan.kind === "wildcard" && Array.isArray(plan.ids) && plan.ids.length === 15;
-  const bx = sec("plan-xi") ? bestXI(bxWc ? plan.ids : ctx.squadIds, ctx) : null;
+  const bx = !expired && sec("plan-xi") ? bestXI(bxWc ? plan.ids : ctx.squadIds, ctx) : null;
   const wcXi = plan.kind === "wildcard" && plan.wc && plan.wc.ok && plan.wc.xi ? plan.wc.xi.ids : null;
   const capIds = wcXi || bestXI(ctx.squadIds, ctx).ids;
-  const cap = sec("plan-cap") ? captainPick(capIds, ctx) : null;
-  const tim = sec("plan-time") ? (plan.timing || wildcardTiming(ctx)) : null;
+  const cap = !expired && sec("plan-cap") ? captainPick(capIds, ctx) : null;
+  const tim = !expired && sec("plan-time") ? (plan.timing || wildcardTiming(ctx)) : null;
   const setting0 = planSetting(ctx, ui);
   const premLocked = setting0.locked;
   /* v110 D2: the solved plan hides behind one note while a setting it was not solved on is active — the wildcard lock
@@ -4185,7 +4391,7 @@ function TabPlan(props) {
                 <div className="panel-k">Wildcard 1 now or in GW19, to GW38</div>
                 <div className="tbl" data-testid="plan-wcnow-table">
                   <Row head cols="minmax(0,1fr) 64px 64px">
-                    <span>Expected points</span><span className="rt">{"WC GW" + wcNowV.wcGw + " (now)"}</span><span className="rt">WC GW19 (yours)</span>
+                    <span>Expected points</span><span className="rt">{"WC GW" + wcNowV.wcGw + " (now)"}</span><span className="rt">WC GW19 (plan)</span>
                   </Row>
                   {wcNowV.month ? <Row cols="minmax(0,1fr) 64px 64px"><span>{wcNowV.month.name + ", GW" + wcNowV.month.from + "–" + wcNowV.month.to}</span><span className="rt">{wcNowV.month.b.toFixed(1)}</span><span className="rt">{wcNowV.month.a.toFixed(1)}</span></Row> : null}
                   <Row cols="minmax(0,1fr) 64px 64px"><span>{"To GW" + wcNowV.toGw}</span><span className="rt">{wcNowV.cols[0].window.toFixed(1)}</span><span className="rt">{wcNowV.cols[1].window.toFixed(1)}</span></Row>
@@ -4208,7 +4414,7 @@ function TabPlan(props) {
                     })}
                   </div>
                   <div className="dim" data-testid="plan-wcnow-bench">{(wcNowV.xiWeeks || []).map(function (r) { return "GW" + r.gw + ": now " + r.b + " · yours " + r.a; }).join(" | ")}</div>
-                  <div data-testid="plan-wcnow-action"><div><b>{"Now (WC GW" + wcNowV.wcGw + "): "}</b>{wcNowV.actions[0]}</div><div><b>{"Yours (WC GW19): "}</b>{wcNowV.actions[1]}</div></div>
+                  <div data-testid="plan-wcnow-action"><div><b>{"Now (WC GW" + wcNowV.wcGw + "): "}</b>{wcNowV.actions[0]}</div><div><b>{"Plan (WC GW19) · "}</b>{wcNowV.actions[1]}</div></div>
                   <div className="dim" data-testid="plan-wcnow-pair">{"Expected points from the model, each week's best eleven with its captain, hits taken off. " + wcNowV.pairNote + "GW20 to GW38 is solved from where each leaves the squad after GW19, with the second set of chips and prices held at today's."}</div>
                 </Reveal>
               </div>
@@ -4388,7 +4594,7 @@ function TabPlan(props) {
       <Section id="plan-tx" title="Transfers" open={sec("plan-tx")} onToggle={on.sec}>
         <div className="dim"><span className="tag tag-s">Classic</span> The weekly transfers, from the squad and the free transfers you hold.</div>
         <Guard ctx={ctx} onConfirm={props.onConfirm} where="plan-tx">
-        {hidden ? <div className="note note-w">Matches are running. Transfer panels come back when the last whistle goes.</div> : (
+        {hidden ? pause : (
           <div>
             {cwNote ? <div className="note" data-testid="plan-tx-chipweek">{cwNote.tx}</div> : plan.kind === "wildcard" ? <div className="note">The chip is this week's plan. These are the transfers if you keep it.</div> : null}
             <KV k="Confidence" v={tp.confidence} tone={tp.confidence === "HIGH" ? "go" : tp.confidence === "hold" ? "out" : ""} />
@@ -4409,7 +4615,7 @@ function TabPlan(props) {
         <SolvedNote mc={props.mc} ctx={ctx} reveals={ui.reveals} where="plan-wc" />
         <div className="dim"><span className="tag tag-s">Classic</span> The wildcard fifteen, priced at today's selling values.</div>
         <Guard ctx={ctx} onConfirm={props.onConfirm} where="plan-wc">
-        {hidden ? <div className="note note-w">Matches are running. Transfer panels come back when the last whistle goes.</div> : wc && wc.ok ? (
+        {hidden ? pause : wc && wc.ok ? (
           <div>
             <KV k="Cost" v={money(wc.cost) + " of " + money(wc.budget)} />
             <KV k="Bank left" v={money(wc.bank)} tone={wc.bank > 30 ? "out" : ""} />
@@ -4440,7 +4646,7 @@ function TabPlan(props) {
         <SolvedNote mc={props.mc} ctx={ctx} reveals={ui.reveals} where="plan-opts" />
         <div className="dim"><span className="tag tag-s">Classic</span> Three ways to build the wildcard fifteen, priced under one objective.</div>
         <Guard ctx={ctx} onConfirm={props.onConfirm} where="plan-opts">
-        {hidden ? <div className="note note-w">Matches are running. Transfer panels come back when the last whistle goes.</div> : optRows.length ? (
+        {hidden ? pause : optRows.length ? (
           <div>
             <div className="tbl">
               <Row head cols="minmax(0,1fr) 50px 58px 50px">
@@ -4488,7 +4694,7 @@ function TabPlan(props) {
 
       <Section id="plan-cap" title="Captain" open={sec("plan-cap")} onToggle={on.sec}>
         <Guard ctx={ctx} onConfirm={props.onConfirm} where="plan-cap">
-        {cap ? (
+        {expired ? pause : cap ? (
           <div>
             {cwNote ? <div className="note" data-testid="plan-cap-chipweek">{cwNote.cap}</div> : null}
             <div className="tbl">
@@ -4517,7 +4723,7 @@ function TabPlan(props) {
         <SolvedNote mc={props.mc} ctx={ctx} reveals={ui.reveals} where="plan-xi" />
         <div className="dim"><span className="tag tag-s">Classic</span> {bxWc ? "The eleven and the bench of the app's own wildcard fifteen." : "The eleven and the bench of your current fifteen."}</div>
         <Guard ctx={ctx} onConfirm={props.onConfirm} where="plan-xi">
-        {bx ? (
+        {expired ? pause : bx ? (
           <div>
             <KV k="Formation" v={bx.formation} />
             {[1, 2, 3, 4].map(function (t) {
@@ -4541,7 +4747,7 @@ function TabPlan(props) {
         <SolvedNote mc={props.mc} ctx={ctx} reveals={ui.reveals} where="plan-time" />
         <div className="dim"><span className="tag tag-s">Classic</span> When to play the wildcard, judged by the weekly gap it closes.</div>
         <Guard ctx={ctx} onConfirm={props.onConfirm} where="plan-time">
-        {tim ? (
+        {expired ? pause : tim ? (
           <div>
             <KV k="Weekly gap to the best fifteen" v={one(tim.weeklyGap) + " pts"} />
             <KV k="Swaps needed" v={tim.swapsNeeded} />
@@ -4576,7 +4782,7 @@ function TabPlan(props) {
       <Section id="plan-fb" title={fbV.title} open={sec("plan-fb")} onToggle={on.sec}>
         <div className="dim" data-testid="plan-fb-lead"><span className="tag tag-s">Classic</span> {fbV.lead}</div>
         <Guard ctx={ctx} onConfirm={props.onConfirm} where="plan-fb">
-        {hidden ? <div className="note note-w">Matches are running. Transfer panels come back when the last whistle goes.</div> : (
+        {hidden ? pause : (
         <div>
           {fb.moves.map(function (m) {
             return (
@@ -6563,6 +6769,13 @@ function TabChips(props) {
   const w = chipWindows(ctx.live);
   const used = (ctx.live.history && ctx.live.history.chips) || [];
   const expiry = WEEKLY.chips ? WEEKLY.chips.set1_expires_gw : 19;
+  // E-291. The wildcard week is a planning decision. An expired or used
+  // wildcard must not look like a new instruction, even on an older snapshot.
+  const usedWc = used.find(function (x) { return x && /^(wildcard|wc)$/i.test(x.name) && Number(x.event) > 0 && Number(x.event) <= expiry; });
+  const setEnd = (ctx.live.events || []).find(function (e) { return e && Number(e.id) === expiry; });
+  const closeAt = setEnd && msOf(setEnd.deadline_time);
+  const setClosed = ctx.nextEvent > expiry || !!(closeAt && ctx.now >= closeAt);
+  const wcText = usedWc ? "played in GW" + usedWc.event : setClosed ? "window closed" : "planned for GW" + MANAGER_CHIPS.wc1Gw;
   const regrets = sec("ch-regret") ? ["TC", "BB", "FH", "WC"].map(function (c) { return chipRegret(c, ctx, {}); }) : [];
   const solve = sec("ch-solver") ? chipSolver(ctx, {}) : null;
   const cv = chipsTabView(ctx.live, ctx.nextEvent, props.mc);   // page review finding 4
@@ -6578,8 +6791,8 @@ function TabChips(props) {
           </div>
         ) : null}
         <SolvedNote mc={props.mc} ctx={ctx} reveals={ui.reveals} where="chips" text="The windows, the table and the regret figures below are the app's own quick model, which does not know the solver's weeks; where they disagree, the solved plan stands." />
-        <KV k="Set one expires" v={"GW" + expiry + " deadline"} />
-        <div data-testid="ch-rule"><KV k="Your rule" v={"No chip before GW" + MANAGER_CHIPS.chipsFrom + "; Wildcard 1 in GW" + MANAGER_CHIPS.wc1Gw} tone="go" /></div>
+        <KV k={setClosed ? "Set one expired" : "Set one expires"} v={"GW" + expiry + " deadline"} />
+        <div data-testid="ch-rule"><KV k="Chip plan" v={"Search from GW" + MANAGER_CHIPS.chipsFrom + " · Wildcard 1 " + wcText} tone={usedWc || setClosed ? "" : "go"} /></div>
         <div data-testid="ch-used"><KV k="Used so far" v={used.length ? cv.usedText : "none"} /></div>
         {(function () {
           const quick = [
@@ -7028,7 +7241,7 @@ function TabLab(props) {
       <Section id="lab-data" title="Data" open={sec("lab-data")} onToggle={on.sec}>
         <KV k="Snapshot taken" v={sastText(ctx.live.fetched_at) + " SAST"} />
         <KV k="Age" v={ageText((ctx.now - msOf(ctx.live.fetched_at)) / 3600000)} />
-        <KV k="Next event" v={"GW" + ctx.nextEvent + ", " + sastText(ctx.deadline) + " SAST"} />
+        <KV k={ctx.hoursToDeadline <= 0 ? "Saved deadline" : "Next event"} v={"GW" + ctx.nextEvent + ", " + sastText(ctx.deadline) + " SAST"} />
         <KV k="Finished gameweeks" v={ctx.finishedGws.join(", ") || "none"} />
         <KV k="Players, teams, fixtures" v={ctx.elList.length + ", " + ctx.teamList.length + ", " + ctx.fixtures.length} />
         <div className="dim">{ctx.live.source} <Tier k="T0" /></div>
@@ -7410,8 +7623,8 @@ async function refreshAttempt(body) {
 }
 
 export default function App() {
-  const now = useNow();
   const [live, setLive] = React.useState(initialLive);
+  const now = useNow(live);
   const boot = useBoot(live);
   const state = boot.state, ui = boot.ui;
   const [menuOpen, setMenuOpen] = React.useState(false);
@@ -7783,9 +7996,9 @@ export default function App() {
         <Boundary key={ui.mode + ui.tab}>
           {showLanding ? (
             <div>
-              <GwActionCard plan={plan} ctx={ctx} mode={ui.mode} reveals={ui.reveals} onReveal={on.rev} onConfirm={onConfirm} mc={mc} />
+              <GwActionCard plan={plan} ctx={ctx} onJump={jump} mode={ui.mode} reveals={ui.reveals} onReveal={on.rev} onConfirm={onConfirm} mc={mc} />
               <div className="note" data-testid="standing">
-                {standingText(ctx)}
+                {ctx.hoursToDeadline <= 0 ? "Saved standings · " : ""}{standingText(ctx)}
               </div>
             </div>
           ) : null}

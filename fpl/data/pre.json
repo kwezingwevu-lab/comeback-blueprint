@@ -1,5 +1,5 @@
 {
- "at": "2026-12-29T14:37:51.086Z",
+ "at": "2026-12-29T19:52:59.333Z",
  "hash": "24e00f1caa587297",
  "claims": {
   "game": "draft",
@@ -3246,7 +3246,7 @@
      ]
     }
    ],
-   "cup": "The FPL cup is not scheduled: FPL has published no start week, qualifying rule or draw, so no cup place can be forecast. If a round falls in a typical no-chip week you win one match 65% (56–74%) on the plan, 52% on your record so far; through five rounds 13% (floor 4.2%). The one knockout that exists is Champions League H2H's, above."
+   "cup": "This forecast has no verified Overall Cup draw. The odds below are hypothetical. If a round falls in a typical no-chip week you win one match 65% (56–74%) on the plan, 52% on your record so far; through five rounds 13% (floor 4.2%). The one knockout that exists is Champions League H2H's, above."
   },
   "draft": {
    "basis": "Champions League Draft Pool B, head-to-head, on today's rosters (any team's later signings are not seen). Each side scores its best eleven's expected points at the level the record shows (1.060 in GW6–17), with the record's spread. The league re-drafts at GW21, so from then every team counts as equal strength: each match is a coin flip. Medians, with 10th–90th percentiles; 40,000 simulations. Every chance is as drawn, not calibrated.",
