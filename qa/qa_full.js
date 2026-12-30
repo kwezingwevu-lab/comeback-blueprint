@@ -5578,7 +5578,7 @@ const FXRO="window.addEventListener('error',function(e){if(/ResizeObserver loop/
  const ROWS=async()=>{const W=ms=>new Promise(r=>setTimeout(r,ms));const o={};for(const k of ['legsA','pullA','legsB']){curDay=k;switchView('lift');curDay=k;renderLiftDay();await W(250);const n=[...document.querySelectorAll('#view-lift .note')].map(x=>x.textContent),p=n.find(x=>/Posterior chain today/.test(x)),t=n.find(x=>/Where the returns diminish/.test(x));let rows=0;GYM[k].ex.filter(e=>e.post).forEach(e=>{rows+=document.querySelectorAll('#liftBody input[data-ex="'+e.id+'"][data-f="r"]').length;});o[k]=[p?+(p.match(/today: (\d+)/)||[])[1]:null,rows,(String(t||'').match(/Today the plan you chose passes that for [^.]*\./)||[''])[0]];}return o;};
  const ka=await fz('2026-12-29',K101),kb=await fz('2027-01-02',K101),kf=await fz('2027-01-02',K101,null,{cb2_profile:{name:'Kwezi',age:38,height:177,phase:'build'}}),hr=await fz('2027-04-10',ROWS,null,{cb2_loc:'home'}),gr6=await fz('2027-01-06',ROWS);
  T('K101-1 from 2 Jan the Guide says Even split leaves the thickness sets on, and the long days are named with their own minutes (Legs A 107, Pull A 102, Legs B 109); on 29 Dec the Even split line is absent and the minutes are 99, 98 and 107; no sentence claims that legs, calves and back stay inside their ranges',
-  ok(ka)&&ok(kb)&&!ka.even&&kb.even&&!ka.ranges&&!kb.ranges&&/Legs A[^(]*\(~107 min\)/.test(kb.long)&&/Pull A[^(]*\(~102 min\)/.test(kb.long)&&/Legs B[^(]*\(~109 min\)/.test(kb.long)&&/\(~99 min\).*\(~98 min\).*\(~107 min\)/.test(ka.long),J([ka,kb]));
+  ok(ka)&&ok(kb)&&!ka.even&&kb.even&&!ka.ranges&&!kb.ranges&&/Legs A[^(]*\(~107 min at the gym/.test(kb.long)&&/Pull A[^(]*\(~102 min at the gym/.test(kb.long)&&/Legs B[^(]*\(~109 min at the gym/.test(kb.long)&&/\(~99 min at the gym,.*\(~98 min at the gym,.*\(~107 min at the gym,/.test(ka.long),J([ka,kb]));
  T('K101-2 the Posterior Chain card counts the planned doses, not the library sets: 70 on 29 Dec and 76 from 2 Jan, Pull A 27 and 29, day by day the sum of fxSets()',
   ok(ka)&&ok(kb)&&ka.ps.post===70&&kb.ps.post===76&&ka.ps.byDay.pullA===27&&kb.ps.byDay.pullA===29&&same(ka.got,ka.want)&&same(kb.got,kb.want)&&/^76/.test(kb.shown),J([ka.ps,kb.ps,kb.shown]));
  T('K101-3 at home inside the Posterior chain block (Sat 10 Apr 2027) the count above the rows is the number of rows, on Legs A, Pull A and Legs B',
@@ -5586,6 +5586,36 @@ const FXRO="window.addEventListener('error',function(e){if(/ResizeObserver loop/
  T('K101-4 a Fallback week on leave: on Sat 2 Jan 2027 with nothing logged the session is Push A, so the Brief names its extra delt sets and no thickness sets (the hybrid day, Legs A, is not today’s)',
   ok(kf)&&kf.key==='pushA'&&/its extra delt sets included/.test(kf.brief)&&!/thickness/.test(kf.brief),J(kf));
  T('K101-5 the ten-set note names the muscles that pass it today: Pull A on Wed 6 Jan says upper back (12)',ok(gr6)&&/upper back \(12\)/.test(gr6.pullA[2]),J(gr6));
+ const K6PV=async()=>{const W=ms=>new Promise(r=>setTimeout(r,ms));switchView('lift');await W(300);const pill=[...document.querySelectorAll('#dayPills .pill')].find(x=>x.textContent==='Legs A');if(pill)pill.click();await W(300);const rows=document.querySelectorAll('#liftBody input[data-ex="ga2"][data-f="r"]').length;const h=document.querySelector('#rulesTool h4');const g=aiCan;aiCan=()=>true;let plan=null;try{const t=aiTools().find(x=>x.name==='get_day_plan');plan=t?t.execute({date:'2027-01-02'}):null;}finally{aiCan=g;}
+   // A preview uses the future prescription, but the row controls and saved log belong to today.
+   const card=()=>document.querySelector('#liftBody [data-add="ga2"]').closest('.ex');
+   const meter=()=>card().querySelector('.set-track').getAttribute('data-count');
+   const before=meter();
+   card().querySelector('[data-add]').click();
+   const added=meter();
+   card().querySelector('[data-del]').click();
+   const removed=meter();
+   for(const [field,value] of [['r','8'],['w','20']]){
+     const input=card().querySelector('.cell[data-f="'+field+'"][data-i="4"]');
+     input.value=value;input.dispatchEvent(new Event('input',{bubbles:true}));
+   }
+   const log=JSON.parse(localStorage.getItem('cb2_sessions')||'[]').filter(s=>s.day==='legsA');
+   return {before,added,removed,logged:meter(),dates:log.map(s=>s.dateISO),weight:log[0]?.entries?.ga2?.[4]?.w,day:curDay,rows,rules:h?h.textContent.replace(/\s+/g,' ').trim():'',plan:(plan&&plan.exercises||[]).filter(x=>/^Romanian/.test(x)),iso:liftPlanISO('legsA'),today:todayISO()};};
+ const k6pv=await fz('2027-01-01',K6PV);
+ T('K101-6 on Fri 1 Jan 2027 the Legs A preview shows Saturday\'s dose: Romanian Deadlift 5 rows and about 107 min, matching get_day_plan for Sat 2 Jan, not Friday\'s 4 sets and 99 min',
+  ok(k6pv)&&k6pv.day==='legsA'&&k6pv.rows===5&&/~107 min/.test(k6pv.rules||'')&&k6pv.plan[0]==='Romanian Deadlift 5×8-12'&&k6pv.iso==='2027-01-02'&&k6pv.today==='2027-01-01',J(k6pv));
+ T('K101-6a the preview meter follows Add and Remove and a fifth set logged on Friday stays in Friday’s log',
+   ok(k6pv)&&k6pv.before==='0/5'&&k6pv.added==='0/6'&&k6pv.removed==='0/5'&&k6pv.logged==='1/5'&&same(k6pv.dates,['2027-01-01'])&&k6pv.weight==='20',J(k6pv));
+ const K7HM=async()=>{switchView('guide');window.OPENALL&&OPENALL('guide');const gv=((document.getElementById('view-guide')||{}).textContent||'').replace(/\s+/g,' ');return {long:(gv.match(/The plan you chose already goes there:.*?Frequency beats/)||[''])[0],home:{legsA:locMin('legsA','home'),pullA:locMin('pullA','home'),legsB:locMin('legsB','home')}};};
+ const k7a=await fz('2026-12-29',K7HM),k7b=await fz('2027-01-02',K7HM);
+ T('K101-7 the Session Length card names home minutes beside the gym ones: on 29 Dec Legs A 99 gym / 107 home, Pull A 98 / 95, Legs B 107 / 106; from 2 Jan 107 / 115, 102 / 100 and 109 / 108',
+  ok(k7a)&&ok(k7b)&&/Legs A \(~99 min at the gym, ~107 at home\)/.test(k7a.long)&&/Pull A \(~98 min at the gym, ~95 at home\)/.test(k7a.long)&&/Legs B \(~107 min at the gym, ~106 at home\)/.test(k7a.long)
+  &&/Legs A \(~107 min at the gym, ~115 at home\)/.test(k7b.long)&&/Pull A \(~102 min at the gym, ~100 at home\)/.test(k7b.long)&&/Legs B \(~109 min at the gym, ~108 at home\)/.test(k7b.long)
+  &&k7a.home.legsA===107&&k7b.home.legsA===115&&k7b.home.pullA===100&&k7b.home.legsB===108,J([k7a,k7b]));
+ const K8CF=async()=>({coach:coachText(),ctx:JSON.stringify(aiContext('home')),rev:JSON.stringify(aiRevInput())});
+ const k8a=await fz('2026-12-29',K8CF),k8b=await fz('2027-01-02',K8CF);
+ T('K101-8 from 2 Jan the Claude check-in, the home context and the weekly-review input name the thickness focus; on 29 Dec they do not',
+  ok(k8a)&&ok(k8b)&&!/Thickness focus/.test(k8a.coach)&&!/thickness_focus/.test(k8a.ctx)&&!/thickness_focus/.test(k8a.rev)&&/Thickness focus \(your call on 29 Dec\)/.test(k8b.coach)&&/thickness_focus/.test(k8b.ctx)&&/thickness_focus/.test(k8b.rev)&&/Heavy Shrug/.test(k8b.coach),J([k8a.coach.slice(0,280),k8b.coach.slice(0,400),k8b.ctx.slice(0,200)]));
 
  // ---- 4. what Claude is told ----
  const AI=()=>{const g=aiCan;aiCan=()=>true;try{const t=aiTools().find(x=>x.name==='get_day_plan');if(!t)return {err:'no get_day_plan tool'};const ex=d=>{const r=t.execute({date:d}),o=typeof r==='string'?JSON.parse(r):r;return (o.exercises||[]).filter(x=>/^(Romanian|Seated Leg|45|Hip Thrust|Heavy Shrug|Deadlift)/.test(x));};const E=id=>{let r=null;Object.keys(GYM).forEach(k=>GYM[k].ex.forEach(e=>{if(e.id===id)r=e;}));return r;};

@@ -1,5 +1,11 @@
 # CHANGELOG.md — what has shipped (newest first)
 
+## Unreleased · Session previews
+
+- On Friday 1 January 2027 the Legs A preview shows Saturday’s five Romanian Deadlift sets and an estimated 107 minutes. If you log a set on Friday, it stays in Friday’s log.
+- Session Length now shows gym and home estimates together. From 2 January, Legs A takes about 107 minutes at the gym or 115 at home.
+- From 2 January, the check-in and weekly review describe the thickness focus.
+
 ## Unreleased · Lift
 
 - When you return to a home session, Guide me opens at the first exercise without a logged set. Prev takes you back to review your earlier sets.

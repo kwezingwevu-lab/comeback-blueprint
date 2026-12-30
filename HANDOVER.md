@@ -15,6 +15,8 @@ The format is the one Kwezi adopted on 21 Dec 2026 ("Adopt it", LEDGER 45): nine
 
 ## 2. Where the work is
 
+- 30 Dec, Codex review branch only. K101 checks the preview date, gym and home estimates, and the thickness focus in the coach context. K101-6a checks that Add and Remove follow the preview’s five rows while the fifth set saves against the actual workout date. The manual backup and cross-tab save guard remain in place.
+
 - 29 Dec, Codex review branch only. The 3D bench press keeps the rack and bar in the frame on 320 and 390 px phones. Check V20e3.
 
 - 29 Dec, Codex review branch only. The Lift grid now identifies its removal target and protects later edits during Undo. The shared checks in `qa/lift_set_recovery.js` run in both browser suites.
