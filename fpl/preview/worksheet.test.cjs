@@ -45,6 +45,9 @@ test("reconciled prices, SAST dates across New Year and no private data in the w
   assert.match(page,/Sun 2 Jan 2033 · 00:40 SAST/);
   assert.doesNotMatch(page,/97300\d\d|95510343|Private label|Player A\b|Player P\b/);
   assert.doesNotMatch(page,/\b(fetch|XMLHttpRequest|localStorage|sessionStorage|sendBeacon|WebSocket)\b|https?:\/\//);
+  // An explicit local icon prevents Firefox from trying /favicon.ico under the locked policy.
+  assert.ok(page.includes('<link rel="icon" href="data:,">'));
+  assert.ok(page.includes("img-src data:;"));
   assert.ok(page.includes("script-src 'sha256-" + createHash("sha256").update(scriptOf(page)).digest("base64") + "'"));
 });
 
