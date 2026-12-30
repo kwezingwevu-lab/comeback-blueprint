@@ -3856,7 +3856,7 @@ function MatchesDraft(props) {
       <div className="dim"><Tier k="T0" /> fixtures and table · <Tier k="model" /> expected points and chances</div>
       {v.cert && D.ids.length ? (
         <Reveal id="df-matches-sure" label="How sure are these chances?" open={!!rev["df-matches-sure"]} onToggle={onRev}>
-          <div data-testid="df-matches-sure">
+          <div className="tbl" data-testid="df-matches-sure" style={{ maxHeight: "320px", overflowY: "auto" }}>
             {sureD.map(function (m) { return [<div key={"ld" + m.id} className="dim">{"GW" + m.gw + " · v " + m.opp}</div>, <CertaintyLine key={"cd" + m.id} entry={m.entry} testid="df-matches-sure-line" scale={scaleD} />]; })}
             <CertaintyNote cert={v.cert} testid="df-matches-note-sure" game="draft" ids={D.ids} labels={D.labels} />
           </div>
