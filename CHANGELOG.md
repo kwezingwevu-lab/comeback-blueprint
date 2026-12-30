@@ -1,5 +1,12 @@
 # CHANGELOG.md — what has shipped (newest first)
 
+## Unreleased · thickness wording and count display (K101 items 8, 10 and 11)
+
+- On Fri 1 Jan 2027 the Lift tab’s Legs A preview now shows Saturday’s dose: Romanian Deadlift 5 sets and about 107 minutes, matching `get_day_plan` for Sat 2 Jan. Logging still writes under today.
+- The Session Length card names gym and home minutes together. From 2 Jan: Legs A about 107 at the gym and 115 at home, Pull A 102 and 100, Legs B 109 and 108.
+- The Claude check-in, the home context and the weekly-review input name the thickness focus from 2 Jan. No set, load or rest changed. Checks K101-6 to K101-8.
+- This work sits on `4324bd5`. The owner's manual-backup and cross-tab save guard is unchanged.
+
 ## Unreleased · Lift
 
 - When you return to a home session, Guide me opens at the first exercise without a logged set. Prev takes you back to review your earlier sets.

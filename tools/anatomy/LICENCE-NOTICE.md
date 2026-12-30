@@ -12,7 +12,7 @@
 **Where this comes from (read on 29 Dec 2026)**
 - The repository's `Readme.md`: "It includes models derived from 'BodyParts3D' and definitions that heavily rely on Wikipedia. It was made by Gauthier Kervyn (design, 3D, anatomy) and Marcin Zielinski (Python script)."
 - The repository's `License.txt` states no terms itself: "Licensing terms, authorship and credits for all Z-Anatomy repositories (human model, animal models, application) are maintained in a single reference document: Z-LICENSE", a Google document it links to.
-- That document was read twice on 29 Dec 2026, each time through a page reader that quotes and condenses. Its own page would not open without a browser, so the wording has not been checked against the document itself.
+- That document was read twice on 29 Dec 2026 through a page reader that quotes and condenses, and later the same day from the document itself. The credit lines already in this file match it. The atlas `License.txt` in the source repository still holds no terms of its own.
 - An earlier brief named BodyParts3D's licence as CC BY-SA 2.1 Japan; the document says CC-BY 4.0. BodyParts3D release 3.0 was under the first and release 4.0 is under the second.
 
 **What the document says about apps and dates, as quoted by the reader**
