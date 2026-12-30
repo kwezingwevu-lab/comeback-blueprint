@@ -369,6 +369,7 @@ assert("D-the-ownership-map-covers-every-literal-testid-in-the-source",
    useState, which only a user event sets. They are not skipped — each one is asserted to be
    exercised by a browser suite that clicks it, so nothing falls between the two. */
 const SSR_UNREACHABLE = {
+  "check-differences": "GwActionCard requires browser-only checked picks metadata. The private preview in rollover.cjs checks the rendered differences and rejects stale and invalid notes.",
   "routine-note": "App's routine note renders only after its own effect has reached the viewer's connector and started a refresh (E-171)",
   "draft-league-save": "TabDraft's Save button appears only once the league input differs from the saved value (local useState `txt`)",
   "import-apply": "TabLab's Apply button appears only once the paste box holds text (local useState `imp`)",
@@ -946,6 +947,15 @@ const FIX = {
   /* Audit F-02/F-03: the line naming the solved plan above the app's own quick model; it renders only while the plan stands. */
   SolvedNote: { props: { mc: MCP, ctx: CTX, reveals: {}, where: "chips", text: "What follows is the app's own quick model." }, text: ["where", "text"] },
   MatchStatus: { props: { gw: CTX.nextEvent, now: CTX.now }, text: [] },
+  LockedScores: {
+    props: { classic: { score: "15 pts", detail: "No hit", checked: "08:00 SAST" },
+      draft: { score: "11 – 4", detail: "Head to head", checked: "08:03 SAST" } }, text: [],
+    variants: [{ draft: { score: "", detail: "Head to head", checked: "08:00 SAST" } }]
+  },
+  PlanCheck: {
+    props: { game: "classic", note: { gw: CTX.nextEvent, change: "One change.", bank: 8, budget: "£0.4m left", math: "Check selling prices." } },
+    variants: [{ game: "draft", note: { gw: CTX.nextEvent, change: "Two changes.", signed: true } }], text: []
+  },
   GwActionCard: {
     props: { plan: PLAN, ctx: CTX, mode: "simple", reveals: {}, onReveal: noop, onConfirm: noop, mc: MCP }, text: ["mode"],
     variants: [
@@ -2170,9 +2180,14 @@ console.log("--- v110 D2 · the Classic plan panel ---");
         const line = ((pm.stdout || "").split("\n").filter(function (l) { return l.indexOf("**Gameweek, month and season**") === 0; })[0] || "");
         const nfP = nfOf(SP), mText = function (t) { const k = t.indexOf(mName + " ("); return k < 0 ? "" : t.slice(k, t.indexOf(" · ", k) < 0 ? t.length : t.indexOf(" · ", k)); };
         const pmRule = function (t) { if (!nfP) return true; const d = nfP.month - H.plan.month, m = mText(t);
-          return d > hzTol ? m.indexOf("(the best found)") < 0 && (m.indexOf("(the best found") < 0 || (m.indexOf("with Wildcard 1 in GW" + nfP.wc + " (your rule)") >= 0 && m.indexOf(f1(d) + " more") >= 0))
+          return d > hzTol ? m.indexOf("(the best found)") < 0 && (m.indexOf("(the best found") < 0 || (m.indexOf("with Wildcard 1 in GW" + nfP.wc + " (selected plan)") >= 0 && m.indexOf(f1(d) + " more") >= 0))
             : Math.abs(d) <= hzTol ? m.indexOf("(the best found") < 0 && m.indexOf("level with Wildcard 1 now") >= 0 : true; };
-        assert("E-239-C-Part-M-does-not-call-the-plan-the-best-found-for-the-month-without-the-rule-and-the-margin", line.length > 0 && pmRule(line), mText(line));
+        assert("E-239-C-Part-M-does-not-call-the-plan-the-best-found-for-the-month-without-the-rule-and-the-margin", line.length > 0 && pmRule(line) && line.indexOf("(your rule)") < 0, mText(line));
+        const partmSrc = require("fs").readFileSync(path.join(ROOT, "pipeline", "partm.cjs"), "utf8");
+        assert("E-291-Part-M-and-its-source-do-not-call-the-GW19-wildcard-your-rule",
+          line.indexOf("(your rule)") < 0 && partmSrc.indexOf("(your rule)") < 0 && partmSrc.indexOf("(selected plan)") >= 0, mText(line));
+        assert("E-291-mutation-Part-M-calling-the-GW19-wildcard-your-rule-is-caught",
+          partmSrc.replace("(selected plan)", "(your rule)").indexOf("(your rule)") >= 0 && partmSrc.indexOf("(your rule)") < 0, "");
         const dM = nfP ? nfP.month - H.plan.month : null;
         if (dM !== null && (dM > hzTol || Math.abs(dM) <= hzTol)) assert("E-239-C-mutation-Part-M's-old-month-wording-is-caught", !pmRule(line.replace(/\(the best found with Wildcard 1[^)]*\)[^)]*\)|\(level with Wildcard 1 now[^)]*\)/, "(the best found)")), "");
         else console.log("SKIP E-239-C-mutation-Part-M's-old-month-wording-is-caught — Wildcard 1 now is behind the plan in the month on this block, so the old wording stands");

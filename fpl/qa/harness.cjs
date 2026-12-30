@@ -32,7 +32,7 @@ const path = require("path");
 const ROOT = path.resolve(__dirname, "..");
 const APP_PATH = path.join(ROOT, "app", "FPL_Mission_Control.jsx");
 const NODE_MODULES = path.join(ROOT, "node_modules");
-const CHROMIUM_PATH = "/opt/pw-browsers/chromium";
+const CHROMIUM_PATH = process.env.CHROMIUM_PATH || "/opt/pw-browsers/chromium";
 const PAGE_URL = "http://mc.test/";
 
 // ---------------------------------------------------------------- counters
