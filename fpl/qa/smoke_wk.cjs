@@ -22,6 +22,7 @@
 const fs = require("fs");
 const path = require("path");
 const H = require("./harness.cjs");
+const INPLAY = require("./in_play.cjs");
 
 const ROOT = H.ROOT;
 const E = require(path.join(ROOT, "src", "engine.js"));
@@ -317,13 +318,20 @@ async function main() {
   const ui = await collectUI();
   const dui = await collectDraftUI();          // one browser at a time (4 CPUs)
 
-  // ---- 1 · the deadline the app works to is the live is_next deadline
+  // ---- 1 · the deadline the app works to is the live is_next deadline, or, while that
+  // snapshot week is still in play, the live deadline of the week being played.
   {
-    const liveNext = FRESH ? (FRESH.boot.events.filter((e) => e.is_next)[0] || null) : (LIVE.events.filter((e) => e.is_next)[0] || null);
-    const want = liveNext ? String(liveNext.deadline_time) : null;
-    assert("deadline-equals-events-is-next",
-      !!want && String(ctx.deadline) === want && Number(ctx.nextEvent) === Number(liveNext.id),
-      "app GW" + ctx.nextEvent + " " + String(ctx.deadline) + " vs " + SRC() + " is_next GW" + (liveNext ? liveNext.id : "?") + " " + String(want));
+    const boot = FRESH ? FRESH.boot : { events: LIVE.events };
+    const snapNext = Number(LIVE.next_event);
+    const playing = !!(FRESH && INPLAY.inPlay(boot, snapNext));
+    const liveEv = playing ? INPLAY.byId(boot.events, snapNext) : (boot.events.filter((e) => e.is_next)[0] || null);
+    const want = liveEv ? String(liveEv.deadline_time) : null;
+    const liveNext = boot.events.filter((e) => e.is_next)[0] || null;
+    assert("deadline-matches-plan-event",
+      !!want && String(ctx.deadline) === want && Number(ctx.nextEvent) === Number(liveEv.id),
+      playing
+        ? "in-play GW" + snapNext + ": app GW" + ctx.nextEvent + " " + String(ctx.deadline) + " vs " + SRC() + " GW" + liveEv.id + " " + String(want) + " (live is_next GW" + (liveNext ? liveNext.id : "?") + ")"
+        : "app GW" + ctx.nextEvent + " " + String(ctx.deadline) + " vs " + SRC() + " is_next GW" + (liveEv ? liveEv.id : "?") + " " + String(want));
   }
 
   // ---- 2 · and that deadline is what the page actually shows
