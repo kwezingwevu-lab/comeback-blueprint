@@ -232,7 +232,7 @@ jobs:
           # suites, so both drive the same browser build rather than two revisions.
           PW_VER="$(node -p "require('./package.json').devDependencies.playwright")"
           echo "pinning Playwright for Python to $PW_VER (package.json)" 2>&1 | tee -a "$GATE_LOG"
-          python3 -m pip install --disable-pip-version-check "playwright==$PW_VER" 2>&1 | tee -a "$GATE_LOG"
+          python3 -m pip install --disable-pip-version-check "playwright==$PW_VER" "Pillow==13.0.0" 2>&1 | tee -a "$GATE_LOG"
           # qa/browser.py requires the literal path /opt/pw-browsers/chromium and never installs
           # anything itself. Reproduce the dev sandbox's layout: the browsers under
           # /opt/pw-browsers, plus a `chromium` symlink to the executable.
