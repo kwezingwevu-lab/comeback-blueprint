@@ -1,10 +1,10 @@
 {
- "at": "2026-12-18T12:08:05.469Z",
- "hash": "b9023159931a492a",
+ "at": "2026-12-29T07:10:04.417Z",
+ "hash": "24e00f1caa587297",
  "window": {
   "from": 3,
-  "to": 15,
-  "weeks": 13
+  "to": 17,
+  "weeks": 15
  },
  "seed": 20261130,
  "rows": [
@@ -15,22 +15,22 @@
    "metric": "actual / expected",
    "target": 1,
    "raw": {
-    "v": 1.0463,
-    "lo": 1.0297,
-    "hi": 1.0636
+    "v": 1.0445,
+    "lo": 1.0302,
+    "hi": 1.0593
    },
    "cal": {
-    "v": 1.0366,
-    "lo": 1.0198,
-    "hi": 1.054
+    "v": 1.0352,
+    "lo": 1.0208,
+    "hi": 1.0502
    },
    "n": {
-    "weeks": 13,
-    "obs": 4835
+    "weeks": 15,
+    "obs": 5563
    },
    "method": "linear",
    "verdict": "off",
-   "note": "Player-weeks given better than an even chance of playing, forecast before each deadline. Raw 1.046 (1.030 to 1.064). Refitted halfway to the ratio on these player-weeks without the week scored: 1.037 (1.020 to 1.054). The engine's shipped factors were fitted on these same weeks, so with them it is in sample: 1.028 (1.012 to 1.045)."
+   "note": "Player-weeks given better than an even chance of playing, forecast before each deadline. Raw 1.045 (1.030 to 1.059). Refitted halfway to the ratio on these player-weeks without the week scored: 1.035 (1.021 to 1.050). The engine's shipped factors were fitted on these same weeks, so with them it is in sample: 1.026 (1.012 to 1.041)."
   },
   {
    "id": "ep-level-gk",
@@ -39,22 +39,22 @@
    "metric": "actual / expected",
    "target": 1,
    "raw": {
-    "v": 0.9586,
-    "lo": 0.8879,
-    "hi": 1.0266
+    "v": 0.9455,
+    "lo": 0.8788,
+    "hi": 1.0086
    },
    "cal": {
-    "v": 0.9665,
-    "lo": 0.8941,
-    "hi": 1.0363
+    "v": 0.9559,
+    "lo": 0.8876,
+    "hi": 1.0206
    },
    "n": {
-    "weeks": 13,
-    "obs": 380
+    "weeks": 15,
+    "obs": 435
    },
    "method": "linear",
    "verdict": "within error",
-   "note": "Player-weeks given better than an even chance of playing, forecast before each deadline. Raw 0.959 (0.888 to 1.027). Refitted halfway to the ratio on these player-weeks without the week scored: 0.967 (0.894 to 1.036). The engine's shipped factors were fitted on these same weeks, so with them it is in sample: 0.959 (0.888 to 1.027)."
+   "note": "Player-weeks given better than an even chance of playing, forecast before each deadline. Raw 0.946 (0.879 to 1.009). Refitted halfway to the ratio on these player-weeks without the week scored: 0.956 (0.888 to 1.021). The engine's shipped factors were fitted on these same weeks, so with them it is in sample: 0.946 (0.879 to 1.009)."
   },
   {
    "id": "ep-level-def",
@@ -63,22 +63,22 @@
    "metric": "actual / expected",
    "target": 1,
    "raw": {
-    "v": 1.0156,
-    "lo": 0.9631,
-    "hi": 1.0695
+    "v": 1.0207,
+    "lo": 0.9746,
+    "hi": 1.0662
    },
    "cal": {
-    "v": 1.0124,
-    "lo": 0.9593,
-    "hi": 1.067
+    "v": 1.0164,
+    "lo": 0.9698,
+    "hi": 1.0625
    },
    "n": {
-    "weeks": 13,
-    "obs": 1607
+    "weeks": 15,
+    "obs": 1846
    },
    "method": "linear",
    "verdict": "within error",
-   "note": "Player-weeks given better than an even chance of playing, forecast before each deadline. Raw 1.016 (0.963 to 1.069). Refitted halfway to the ratio on these player-weeks without the week scored: 1.012 (0.959 to 1.067). The engine's shipped factors were fitted on these same weeks, so with them it is in sample: 1.006 (0.954 to 1.060)."
+   "note": "Player-weeks given better than an even chance of playing, forecast before each deadline. Raw 1.021 (0.975 to 1.066). Refitted halfway to the ratio on these player-weeks without the week scored: 1.016 (0.970 to 1.062). The engine's shipped factors were fitted on these same weeks, so with them it is in sample: 1.011 (0.965 to 1.056)."
   },
   {
    "id": "ep-level-mid",
@@ -87,22 +87,22 @@
    "metric": "actual / expected",
    "target": 1,
    "raw": {
-    "v": 1.0811,
-    "lo": 1.0409,
-    "hi": 1.1214
+    "v": 1.0827,
+    "lo": 1.0451,
+    "hi": 1.1158
    },
    "cal": {
-    "v": 1.0642,
-    "lo": 1.0242,
-    "hi": 1.1046
+    "v": 1.0653,
+    "lo": 1.028,
+    "hi": 1.0983
    },
    "n": {
-    "weeks": 13,
-    "obs": 2304
+    "weeks": 15,
+    "obs": 2656
    },
    "method": "linear",
    "verdict": "off",
-   "note": "Player-weeks given better than an even chance of playing, forecast before each deadline. Raw 1.081 (1.041 to 1.121). Refitted halfway to the ratio on these player-weeks without the week scored: 1.064 (1.024 to 1.105). The engine's shipped factors were fitted on these same weeks, so with them it is in sample: 1.057 (1.018 to 1.096)."
+   "note": "Player-weeks given better than an even chance of playing, forecast before each deadline. Raw 1.083 (1.045 to 1.116). Refitted halfway to the ratio on these player-weeks without the week scored: 1.065 (1.028 to 1.098). The engine's shipped factors were fitted on these same weeks, so with them it is in sample: 1.058 (1.021 to 1.090)."
   },
   {
    "id": "ep-level-fwd",
@@ -111,22 +111,22 @@
    "metric": "actual / expected",
    "target": 1,
    "raw": {
-    "v": 1.0738,
-    "lo": 1.0039,
-    "hi": 1.141
+    "v": 1.046,
+    "lo": 0.9791,
+    "hi": 1.1113
    },
    "cal": {
-    "v": 1.0558,
-    "lo": 0.9856,
-    "hi": 1.1234
+    "v": 1.0349,
+    "lo": 0.9677,
+    "hi": 1.1007
    },
    "n": {
-    "weeks": 13,
-    "obs": 544
+    "weeks": 15,
+    "obs": 626
    },
    "method": "linear",
-   "verdict": "corrected",
-   "note": "Player-weeks given better than an even chance of playing, forecast before each deadline. Raw 1.074 (1.004 to 1.141). Refitted halfway to the ratio on these player-weeks without the week scored: 1.056 (0.986 to 1.123). The engine's shipped factors were fitted on these same weeks, so with them it is in sample: 1.036 (0.968 to 1.101)."
+   "verdict": "within error",
+   "note": "Player-weeks given better than an even chance of playing, forecast before each deadline. Raw 1.046 (0.979 to 1.111). Refitted halfway to the ratio on these player-weeks without the week scored: 1.035 (0.968 to 1.101). The engine's shipped factors were fitted on these same weeks, so with them it is in sample: 1.010 (0.946 to 1.074)."
   },
   {
    "id": "ep-level-fringe",
@@ -135,18 +135,18 @@
    "metric": "actual / expected",
    "target": 1,
    "raw": {
-    "v": 0.1279,
-    "lo": 0.0716,
-    "hi": 0.1806
+    "v": 0.1153,
+    "lo": 0.0661,
+    "hi": 0.1615
    },
    "cal": null,
    "n": {
-    "weeks": 13,
-    "obs": 1912
+    "weeks": 15,
+    "obs": 2264
    },
    "method": "identity",
    "verdict": "off",
-   "note": "Players with no minutes before the week: 1912 of 7592 player-weeks (25%). Said 1235 expected points, scored 158; keepers 299 against 6. This drives bench, second-keeper and Bench Boost values. No map: the rebuilt weeks carry no injury flags."
+   "note": "Players with no minutes before the week: 2264 of 8880 player-weeks (25%). Said 1449 expected points, scored 167; keepers 356 against 12. This drives bench, second-keeper and Bench Boost values. No map: the rebuilt weeks carry no injury flags."
   },
   {
    "id": "ep-slope",
@@ -155,22 +155,22 @@
    "metric": "slope of actual on expected (pooled least squares)",
    "target": 1,
    "raw": {
-    "v": 0.9679,
-    "lo": 0.8791,
-    "hi": 1.0512
+    "v": 0.9564,
+    "lo": 0.8819,
+    "hi": 1.0293
    },
    "cal": {
-    "v": 0.9975,
-    "lo": 0.8987,
-    "hi": 1.0927
+    "v": 0.9982,
+    "lo": 0.9152,
+    "hi": 1.0804
    },
    "n": {
-    "weeks": 13,
-    "obs": 4835
+    "weeks": 15,
+    "obs": 5563
    },
    "method": "linear",
    "verdict": "within error",
-   "note": "Every player given better than an even chance of playing, so the slope is dominated by who plays rather than by how many a starter scores (the next row). Raw 0.968 (0.879 to 1.051); a straight-line map fitted without the week scored gives 0.998 (0.899 to 1.093). Reported, not applied."
+   "note": "Every player given better than an even chance of playing, so the slope is dominated by who plays rather than by how many a starter scores (the next row). Raw 0.956 (0.882 to 1.029); a straight-line map fitted without the week scored gives 0.998 (0.915 to 1.080). Reported, not applied."
   },
   {
    "id": "ep-slope-start",
@@ -179,22 +179,22 @@
    "metric": "slope of actual on expected (pooled least squares)",
    "target": 1,
    "raw": {
-    "v": 0.6302,
-    "lo": 0.4596,
-    "hi": 0.7951
+    "v": 0.6637,
+    "lo": 0.5225,
+    "hi": 0.7997
    },
    "cal": {
-    "v": 0.9718,
-    "lo": 0.6934,
-    "hi": 1.2641
+    "v": 0.9819,
+    "lo": 0.7601,
+    "hi": 1.2061
    },
    "n": {
-    "weeks": 13,
-    "obs": 2860
+    "weeks": 15,
+    "obs": 3300
    },
    "method": "linear",
    "verdict": "corrected",
-   "note": "Players who started, forecast with the start given (as backtest.js does). Below 1: gaps between likely starters are overstated, high forecasts run high. Raw 0.630 (0.460 to 0.795); a straight-line map fitted without the week scored gives 0.972 (0.693 to 1.264). Reported, not applied."
+   "note": "Players who started, forecast with the start given (as backtest.js does). Below 1: gaps between likely starters are overstated, high forecasts run high. Raw 0.664 (0.522 to 0.800); a straight-line map fitted without the week scored gives 0.982 (0.760 to 1.206). Reported, not applied."
   },
   {
    "id": "ep-top15",
@@ -203,18 +203,18 @@
    "metric": "actual / expected, top 2/5/5/3 by expected points each week",
    "target": 1,
    "raw": {
-    "v": 0.9442,
-    "lo": 0.8377,
-    "hi": 1.0461
+    "v": 0.9199,
+    "lo": 0.8294,
+    "hi": 1.0107
    },
    "cal": null,
    "n": {
-    "weeks": 13,
-    "obs": 195
+    "weeks": 15,
+    "obs": 225
    },
    "method": "identity",
    "verdict": "within error",
-   "note": "A whole 2/5/5/3 top fifteen, keepers and defenders included, so the attackers' shortfall (next two rows) is diluted. Raw 0.944 (0.838 to 1.046); with the engine's factors 0.918 (0.814 to 1.016); refitted without the week scored 1.000 (0.879 to 1.118). Never applied to the solver. Too few observations for the minimum-sample rule, so no map is shown as corrected."
+   "note": "A whole 2/5/5/3 top fifteen, keepers and defenders included, so the attackers' shortfall (next two rows) is diluted. Raw 0.920 (0.829 to 1.011); with the engine's factors 0.897 (0.809 to 0.986); refitted without the week scored 1.000 (0.895 to 1.107). Never applied to the solver. Too few observations for the minimum-sample rule, so no map is shown as corrected."
   },
   {
    "id": "ep-top-attack",
@@ -223,18 +223,18 @@
    "metric": "actual / expected, top five midfielders and forwards by expected points each week",
    "target": 1,
    "raw": {
-    "v": 0.8022,
-    "lo": 0.6912,
-    "hi": 0.9159
+    "v": 0.8594,
+    "lo": 0.7529,
+    "hi": 0.9616
    },
    "cal": null,
    "n": {
-    "weeks": 13,
-    "obs": 65
+    "weeks": 15,
+    "obs": 75
    },
    "method": "identity",
    "verdict": "off",
-   "note": "The players the plan leans on hardest. Raw 0.802 (0.691 to 0.916); 62 of 65 started, so this is not unseen injuries. A factor refitted without the week scored gives 1.000 (0.852 to 1.155). The shipped midfield and forward factors push these picks higher still. Reported, not applied. Too few observations for the minimum-sample rule, so no map is shown as corrected."
+   "note": "The players the plan leans on hardest. Raw 0.859 (0.753 to 0.962); 72 of 75 started, so this is not unseen injuries. A factor refitted without the week scored gives 1.000 (0.869 to 1.128). The shipped midfield and forward factors push these picks higher still. Reported, not applied. Too few observations for the minimum-sample rule, so no map is shown as corrected."
   },
   {
    "id": "ep-armband",
@@ -243,18 +243,18 @@
    "metric": "actual / expected, the top midfielder or forward by expected points each week",
    "target": 1,
    "raw": {
-    "v": 0.801,
-    "lo": 0.5854,
-    "hi": 1.0019
+    "v": 1.0089,
+    "lo": 0.7479,
+    "hi": 1.2784
    },
    "cal": null,
    "n": {
-    "weeks": 13,
-    "obs": 13
+    "weeks": 15,
+    "obs": 15
    },
    "method": "identity",
    "verdict": "within error",
-   "note": "Raw 0.801 (0.585 to 1.002); 13 of 13 started. Haaland is 11 of the 13 picks, so this is close to one player's record. A factor refitted without the week scored gives 1.004 (0.717 to 1.284). Reported, not applied. Too few observations for the minimum-sample rule, so no map is shown as corrected."
+   "note": "Raw 1.009 (0.748 to 1.278); 15 of 15 started. Haaland is 12 of the 15 picks, so this is close to one player's record. A factor refitted without the week scored gives 1.001 (0.729 to 1.290). Reported, not applied. Too few observations for the minimum-sample rule, so no map is shown as corrected."
   },
   {
    "id": "p-start",
@@ -263,18 +263,18 @@
    "metric": "calibration error in ten bins above what chance alone gives",
    "target": 0,
    "raw": {
-    "v": 0.02,
-    "lo": 0.0101,
-    "hi": 0.0245
+    "v": 0.0197,
+    "lo": 0.0106,
+    "hi": 0.0234
    },
    "cal": null,
    "n": {
-    "weeks": 13,
-    "obs": 5680
+    "weeks": 15,
+    "obs": 6616
    },
    "method": "identity",
    "verdict": "off",
-   "note": "Players with minutes before the week. Rebuilt without injury flags, which the live engine sees. Raw: Brier 0.146, calibration error 0.032 against 0.012 from chance alone (base rate alone: Brier 0.250). No map offered: fitted here it has the wrong sign for the forecasts as issued with flags, which under-stated starts in GW6–12 and which the map made worse."
+   "note": "Players with minutes before the week. Rebuilt without injury flags, which the live engine sees. Raw: Brier 0.148, calibration error 0.031 against 0.011 from chance alone (base rate alone: Brier 0.250). No map offered: fitted here it has the wrong sign for the forecasts as issued with flags, which under-stated starts in GW6–12 and which the map made worse."
   },
   {
    "id": "p-60",
@@ -283,22 +283,22 @@
    "metric": "calibration error in ten bins above what chance alone gives",
    "target": 0,
    "raw": {
-    "v": 0.0114,
-    "lo": 0.0045,
-    "hi": 0.0189
+    "v": 0.0125,
+    "lo": 0.0048,
+    "hi": 0.0184
    },
    "cal": {
-    "v": -0.0031,
-    "lo": -0.0084,
-    "hi": 0.0044
+    "v": -0.0041,
+    "lo": -0.0082,
+    "hi": 0.0039
    },
    "n": {
-    "weeks": 13,
-    "obs": 5680
+    "weeks": 15,
+    "obs": 6616
    },
    "method": "beta",
    "verdict": "corrected",
-   "note": "The same players. Rebuilt without injury flags, which the live engine sees. Raw: Brier 0.147, calibration error 0.024 against 0.012 from chance alone (base rate alone: Brier 0.249). Recalibrated (beta, without the week scored): Brier 0.147, calibration error 0.010 against 0.013 from chance alone."
+   "note": "The same players. Rebuilt without injury flags, which the live engine sees. Raw: Brier 0.148, calibration error 0.024 against 0.012 from chance alone (base rate alone: Brier 0.249). Recalibrated (beta, without the week scored): Brier 0.147, calibration error 0.008 against 0.012 from chance alone."
   },
   {
    "id": "p-play",
@@ -307,18 +307,18 @@
    "metric": "calibration error in ten bins above what chance alone gives",
    "target": 0,
    "raw": {
-    "v": 0.1348,
-    "lo": 0.1223,
-    "hi": 0.1388
+    "v": 0.1359,
+    "lo": 0.1243,
+    "hi": 0.1396
    },
    "cal": null,
    "n": {
-    "weeks": 13,
-    "obs": 7592
+    "weeks": 15,
+    "obs": 8880
    },
    "method": "identity",
    "verdict": "off",
-   "note": "Every player with a fixture; 1912 of 7592 player-weeks are players with no minutes yet, where the error sits. Rebuilt without injury flags, which the live engine sees. Raw: Brier 0.161, calibration error 0.145 against 0.010 from chance alone (base rate alone: Brier 0.249). No map offered while the sample is flag-blind; the fault sits with players who have not yet appeared."
+   "note": "Every player with a fixture; 2264 of 8880 player-weeks are players with no minutes yet, where the error sits. Rebuilt without injury flags, which the live engine sees. Raw: Brier 0.161, calibration error 0.145 against 0.009 from chance alone (base rate alone: Brier 0.250). No map offered while the sample is flag-blind; the fault sits with players who have not yet appeared."
   },
   {
    "id": "p-cs",
@@ -327,18 +327,18 @@
    "metric": "calibration error in ten bins above what chance alone gives",
    "target": 0,
    "raw": {
-    "v": 0.0228,
-    "lo": -0.0201,
-    "hi": 0.0539
+    "v": 0.0234,
+    "lo": -0.0187,
+    "hi": 0.0537
    },
    "cal": null,
    "n": {
-    "weeks": 13,
-    "obs": 260
+    "weeks": 15,
+    "obs": 300
    },
    "method": "identity",
    "verdict": "within error",
-   "note": "One per side per match, from the fixture rates. Raw: Brier 0.199, calibration error 0.070 against 0.047 from chance alone (base rate alone: Brier 0.202). Kept as it is: too few weeks or observations for a map."
+   "note": "One per side per match, from the fixture rates. Raw: Brier 0.197, calibration error 0.068 against 0.044 from chance alone (base rate alone: Brier 0.200). Kept as it is: no map beats identity out of sample by more than one standard error."
   },
   {
    "id": "match-odds",
@@ -347,18 +347,18 @@
    "metric": "ranked probability score above what the odds themselves expect",
    "target": 0,
    "raw": {
-    "v": -0.0066,
-    "lo": -0.023,
-    "hi": 0.0095
+    "v": -0.0032,
+    "lo": -0.0184,
+    "hi": 0.0113
    },
    "cal": null,
    "n": {
-    "weeks": 13,
-    "obs": 130
+    "weeks": 15,
+    "obs": 150
    },
    "method": "none",
    "verdict": "within error",
-   "note": "Home, draw and away chances from the fixture rates, before each deadline. Ranked probability score 0.204 against 0.225 for the base rate (skill 0.093 (0.016 to 0.170); above 0 is better). Bookmaker prices de-vigged (GW7, GW8, 20 matches): 0.202 against the engine's 0.212, too few for an interval."
+   "note": "Home, draw and away chances from the fixture rates, before each deadline. Ranked probability score 0.204 against 0.226 for the base rate (skill 0.098 (0.028 to 0.170); above 0 is better). Bookmaker prices de-vigged (GW7, GW8, 20 matches): 0.202 against the engine's 0.211, too few for an interval."
   },
   {
    "id": "p-big6",
@@ -367,22 +367,22 @@
    "metric": "calibration error in ten bins above what chance alone gives",
    "target": 0,
    "raw": {
-    "v": 0.012,
-    "lo": 0.0041,
-    "hi": 0.0167
+    "v": 0.011,
+    "lo": 0.0043,
+    "hi": 0.0152
    },
    "cal": {
-    "v": -0.0008,
-    "lo": -0.0042,
-    "hi": 0.0059
+    "v": -0.0019,
+    "lo": -0.0046,
+    "hi": 0.0054
    },
    "n": {
-    "weeks": 13,
-    "obs": 5680
+    "weeks": 15,
+    "obs": 6616
    },
    "method": "beta",
    "verdict": "corrected",
-   "note": "Simulated, 2000 draws a week, each player with minutes before the week alone; draw error under 0.012. Rebuilt without injury flags, which the live engine sees. Raw: Brier 0.099, calibration error 0.019 against 0.007 from chance alone (base rate alone: Brier 0.111). Recalibrated (two-parameter beta, without the week scored): Brier 0.099, calibration error 0.007 against 0.007 from chance alone."
+   "note": "Simulated, 2000 draws a week, each player with minutes before the week alone; draw error under 0.012. Rebuilt without injury flags, which the live engine sees. Raw: Brier 0.099, calibration error 0.018 against 0.007 from chance alone (base rate alone: Brier 0.110). Recalibrated (two-parameter beta, without the week scored): Brier 0.099, calibration error 0.005 against 0.007 from chance alone."
   },
   {
    "id": "p-big10",
@@ -391,22 +391,22 @@
    "metric": "calibration error in ten bins above what chance alone gives",
    "target": 0,
    "raw": {
-    "v": 0.0158,
-    "lo": 0.012,
-    "hi": 0.0187
+    "v": 0.0145,
+    "lo": 0.0112,
+    "hi": 0.0173
    },
    "cal": {
-    "v": -0.0014,
-    "lo": -0.0029,
-    "hi": 0.0015
+    "v": -0.0021,
+    "lo": -0.0027,
+    "hi": 0.0013
    },
    "n": {
-    "weeks": 13,
-    "obs": 5680
+    "weeks": 15,
+    "obs": 6616
    },
    "method": "beta",
    "verdict": "corrected",
-   "note": "Simulated, 2000 draws a week, each player with minutes before the week alone; draw error under 0.012. Rebuilt without injury flags, which the live engine sees. Raw: Brier 0.030, calibration error 0.018 against 0.002 from chance alone (base rate alone: Brier 0.030). Recalibrated (two-parameter beta, without the week scored): Brier 0.029, calibration error 0.001 against 0.002 from chance alone."
+   "note": "Simulated, 2000 draws a week, each player with minutes before the week alone; draw error under 0.012. Rebuilt without injury flags, which the live engine sees. Raw: Brier 0.029, calibration error 0.016 against 0.002 from chance alone (base rate alone: Brier 0.030). Recalibrated (two-parameter beta, without the week scored): Brier 0.029, calibration error 0.000 against 0.002 from chance alone."
   },
   {
    "id": "range-random",
@@ -416,21 +416,21 @@
    "target": 0.8,
    "raw": {
     "v": 0.7224,
-    "lo": 0.7047,
-    "hi": 0.742
+    "lo": 0.7066,
+    "hi": 0.7394
    },
    "cal": {
-    "v": 0.7965,
-    "lo": 0.7782,
-    "hi": 0.8161
+    "v": 0.7997,
+    "lo": 0.7857,
+    "hi": 0.8139
    },
    "n": {
-    "weeks": 13,
-    "obs": 2600
+    "weeks": 15,
+    "obs": 3000
    },
-   "method": "spread",
+   "method": "conformal",
    "verdict": "corrected",
-   "note": "Unselected and lightly optimised elevens only. Inside the central 50 / 80 / 90% ranges: 44% / 72% / 84% as simulated (46% / 75% / 85% counting the closed range). Fitted without the week scored: one spread factor 50% / 80% / 90%, conformal 50% / 80% / 90%. Kept: the spread factor, k 1.17."
+   "note": "Unselected and lightly optimised elevens only. Inside the central 50 / 80 / 90% ranges: 43% / 72% / 84% as simulated (47% / 75% / 85% counting the closed range). Fitted without the week scored: one spread factor 51% / 81% / 91%, conformal 50% / 80% / 90%. Kept: the conformal ranges."
   },
   {
    "id": "range-best",
@@ -439,22 +439,22 @@
    "metric": "share of actual scores inside the central 80% range (a tie at the edge split by the simulated mass)",
    "target": 0.8,
    "raw": {
-    "v": 0.7259,
-    "lo": 0.694,
-    "hi": 0.7574
+    "v": 0.7261,
+    "lo": 0.6987,
+    "hi": 0.7526
    },
    "cal": {
-    "v": 0.7954,
-    "lo": 0.7662,
-    "hi": 0.8254
+    "v": 0.7973,
+    "lo": 0.7745,
+    "hi": 0.8202
    },
    "n": {
-    "weeks": 13,
-    "obs": 1300
+    "weeks": 15,
+    "obs": 1500
    },
    "method": "conformal",
    "verdict": "corrected",
-   "note": "Unselected and lightly optimised elevens only. Inside the central 50 / 80 / 90% ranges: 44% / 73% / 82% as simulated (47% / 74% / 83% counting the closed range). Fitted without the week scored: one spread factor 53% / 81% / 91%, conformal 50% / 80% / 90%. Kept: the conformal ranges."
+   "note": "Unselected and lightly optimised elevens only. Inside the central 50 / 80 / 90% ranges: 44% / 73% / 82% as simulated (47% / 75% / 84% counting the closed range). Fitted without the week scored: one spread factor 52% / 81% / 91%, conformal 50% / 80% / 90%. Kept: the conformal ranges."
   },
   {
    "id": "range-top",
@@ -463,18 +463,18 @@
    "metric": "share of actual scores inside the central 80% range (a tie at the edge split by the simulated mass)",
    "target": 0.8,
    "raw": {
-    "v": 0.81,
-    "lo": 0.7568,
-    "hi": 0.8644
+    "v": 0.8053,
+    "lo": 0.758,
+    "hi": 0.8533
    },
    "cal": null,
    "n": {
-    "weeks": 13,
-    "obs": 663
+    "weeks": 15,
+    "obs": 765
    },
    "method": "identity",
    "verdict": "within error",
-   "note": "Inside the central 50 / 80 / 90% ranges as simulated: 52% / 81% / 90%; widened by the spread factor 62% / 90% / 97%, conformal 58% / 87% / 93%. No map: the plain ranges hold. The centre (actual / simulated) over all 663 elevens is 0.994 (0.915 to 1.069), on target; on the 13 top-EP elevens alone it is 0.898, too few to say."
+   "note": "Inside the central 50 / 80 / 90% ranges as simulated: 50% / 81% / 90%; widened by the spread factor 60% / 88% / 96%, conformal 57% / 86% / 94%. No map: the plain ranges hold. The centre (actual / simulated) over all 765 elevens is 1.008 (0.939 to 1.076), on target; on the 15 top-EP elevens alone it is 0.924, too few to say."
   },
   {
    "id": "land-odds",
@@ -504,25 +504,25 @@
     "factors": {
      "1": 1,
      "2": 1.023,
-     "3": 1.059,
-     "4": 1.079
+     "3": 1.06,
+     "4": 1.076
     },
     "source": "the engine's own position factors (DATA.model.calib), applied to every part but the appearance points; not refitted here",
     "inSample": {
-     "v": 1.0281,
-     "lo": 1.0117,
-     "hi": 1.0452
+     "v": 1.0262,
+     "lo": 1.0121,
+     "hi": 1.0407
     },
     "outOfSample": {
-     "v": 1.0366,
-     "lo": 1.0198,
-     "hi": 1.054
+     "v": 1.0352,
+     "lo": 1.0208,
+     "hi": 1.0502
     },
     "rule": "halfway to the ratio on these player-weeks, held to 0.85–1.15, refitted without the week scored"
    },
    "fittedOn": {
-    "weeks": 13,
-    "obs": 4835
+    "weeks": 15,
+    "obs": 5563
    }
   },
   "ep-level-gk": {
@@ -531,25 +531,25 @@
     "factors": {
      "1": 1,
      "2": 1.023,
-     "3": 1.059,
-     "4": 1.079
+     "3": 1.06,
+     "4": 1.076
     },
     "source": "the engine's own position factors (DATA.model.calib), applied to every part but the appearance points; not refitted here",
     "inSample": {
-     "v": 0.9586,
-     "lo": 0.8879,
-     "hi": 1.0266
+     "v": 0.9455,
+     "lo": 0.8788,
+     "hi": 1.0086
     },
     "outOfSample": {
-     "v": 0.9665,
-     "lo": 0.8941,
-     "hi": 1.0363
+     "v": 0.9559,
+     "lo": 0.8876,
+     "hi": 1.0206
     },
     "rule": "halfway to the ratio on these player-weeks, held to 0.85–1.15, refitted without the week scored"
    },
    "fittedOn": {
-    "weeks": 13,
-    "obs": 380
+    "weeks": 15,
+    "obs": 435
    }
   },
   "ep-level-def": {
@@ -558,25 +558,25 @@
     "factors": {
      "1": 1,
      "2": 1.023,
-     "3": 1.059,
-     "4": 1.079
+     "3": 1.06,
+     "4": 1.076
     },
     "source": "the engine's own position factors (DATA.model.calib), applied to every part but the appearance points; not refitted here",
     "inSample": {
-     "v": 1.0063,
-     "lo": 0.9543,
-     "hi": 1.0598
+     "v": 1.0113,
+     "lo": 0.9655,
+     "hi": 1.0565
     },
     "outOfSample": {
-     "v": 1.0124,
-     "lo": 0.9593,
-     "hi": 1.067
+     "v": 1.0164,
+     "lo": 0.9698,
+     "hi": 1.0625
     },
     "rule": "halfway to the ratio on these player-weeks, held to 0.85–1.15, refitted without the week scored"
    },
    "fittedOn": {
-    "weeks": 13,
-    "obs": 1607
+    "weeks": 15,
+    "obs": 1846
    }
   },
   "ep-level-mid": {
@@ -585,25 +585,25 @@
     "factors": {
      "1": 1,
      "2": 1.023,
-     "3": 1.059,
-     "4": 1.079
+     "3": 1.06,
+     "4": 1.076
     },
     "source": "the engine's own position factors (DATA.model.calib), applied to every part but the appearance points; not refitted here",
     "inSample": {
-     "v": 1.0567,
-     "lo": 1.0176,
-     "hi": 1.0961
+     "v": 1.0576,
+     "lo": 1.0212,
+     "hi": 1.09
     },
     "outOfSample": {
-     "v": 1.0642,
-     "lo": 1.0242,
-     "hi": 1.1046
+     "v": 1.0653,
+     "lo": 1.028,
+     "hi": 1.0983
     },
     "rule": "halfway to the ratio on these player-weeks, held to 0.85–1.15, refitted without the week scored"
    },
    "fittedOn": {
-    "weeks": 13,
-    "obs": 2304
+    "weeks": 15,
+    "obs": 2656
    }
   },
   "ep-level-fwd": {
@@ -612,137 +612,137 @@
     "factors": {
      "1": 1,
      "2": 1.023,
-     "3": 1.059,
-     "4": 1.079
+     "3": 1.06,
+     "4": 1.076
     },
     "source": "the engine's own position factors (DATA.model.calib), applied to every part but the appearance points; not refitted here",
     "inSample": {
-     "v": 1.036,
-     "lo": 0.9684,
-     "hi": 1.1009
+     "v": 1.0103,
+     "lo": 0.9457,
+     "hi": 1.0735
     },
     "outOfSample": {
-     "v": 1.0558,
-     "lo": 0.9856,
-     "hi": 1.1234
+     "v": 1.0349,
+     "lo": 0.9677,
+     "hi": 1.1007
     },
     "rule": "halfway to the ratio on these player-weeks, held to 0.85–1.15, refitted without the week scored"
    },
    "fittedOn": {
-    "weeks": 13,
-    "obs": 544
+    "weeks": 15,
+    "obs": 626
    }
   },
   "ep-level-fringe": {
    "method": "identity",
    "params": {
-    "expected": 1235.2,
-    "actual": 158,
+    "expected": 1448.9,
+    "actual": 167,
     "keepers": {
-     "expected": 299,
-     "actual": 6
+     "expected": 356.2,
+     "actual": 12
     },
-    "share": 0.2518
+    "share": 0.255
    },
    "fittedOn": {
-    "weeks": 13,
-    "obs": 1912
+    "weeks": 15,
+    "obs": 2264
    }
   },
   "ep-slope": {
    "method": "linear",
    "params": {
-    "a": 0.1765,
-    "b": 0.9679,
+    "a": 0.1991,
+    "b": 0.9564,
     "form": "actual ≈ a + b × expected",
     "applied": false,
     "outOfSample": {
-     "v": 0.9975,
-     "lo": 0.8987,
-     "hi": 1.0927
+     "v": 0.9982,
+     "lo": 0.9152,
+     "hi": 1.0804
     }
    },
    "fittedOn": {
-    "weeks": 13,
-    "obs": 4835
+    "weeks": 15,
+    "obs": 5563
    }
   },
   "ep-slope-start": {
    "method": "linear",
    "params": {
-    "a": 1.5402,
-    "b": 0.6302,
+    "a": 1.4308,
+    "b": 0.6637,
     "form": "actual ≈ a + b × expected",
     "applied": false,
     "outOfSample": {
-     "v": 0.9718,
-     "lo": 0.6934,
-     "hi": 1.2641
+     "v": 0.9819,
+     "lo": 0.7601,
+     "hi": 1.2061
     }
    },
    "fittedOn": {
-    "weeks": 13,
-    "obs": 2860
+    "weeks": 15,
+    "obs": 3300
    }
   },
   "ep-top15": {
    "method": "identity",
    "params": {
-    "factor": 0.9442,
+    "factor": 0.9199,
     "applied": false,
     "outOfSample": {
-     "v": 1,
-     "lo": 0.8786,
-     "hi": 1.1182
+     "v": 1.0002,
+     "lo": 0.8955,
+     "hi": 1.1066
     },
     "form": "actual ≈ factor × expected, refitted without the week scored",
     "withEngineFactors": {
-     "v": 0.9175,
-     "lo": 0.8138,
-     "hi": 1.0164
+     "v": 0.8975,
+     "lo": 0.8095,
+     "hi": 0.986
     }
    },
    "fittedOn": {
-    "weeks": 13,
-    "obs": 195
+    "weeks": 15,
+    "obs": 225
    }
   },
   "ep-top-attack": {
    "method": "identity",
    "params": {
-    "factor": 0.8022,
+    "factor": 0.8594,
     "applied": false,
     "outOfSample": {
-     "v": 0.9997,
-     "lo": 0.8519,
-     "hi": 1.1546
+     "v": 1,
+     "lo": 0.8689,
+     "hi": 1.1282
     },
     "form": "actual ≈ factor × expected, refitted without the week scored"
    },
    "fittedOn": {
-    "weeks": 13,
-    "obs": 65
+    "weeks": 15,
+    "obs": 75
    }
   },
   "ep-armband": {
    "method": "identity",
    "params": {
-    "factor": 0.801,
+    "factor": 1.0089,
     "applied": false,
     "outOfSample": {
-     "v": 1.0042,
-     "lo": 0.7167,
-     "hi": 1.2837
+     "v": 1.0009,
+     "lo": 0.7287,
+     "hi": 1.2896
     },
     "form": "actual ≈ factor × expected, refitted without the week scored",
     "mostPicked": {
      "id": 411,
-     "weeks": 11
+     "weeks": 12
     }
    },
    "fittedOn": {
-    "weeks": 13,
-    "obs": 13
+    "weeks": 15,
+    "obs": 15
    }
   },
   "p-start": {
@@ -750,9 +750,9 @@
    "params": {
     "flagBlindOnly": {
      "map": "beta",
-     "a": 0.8484,
-     "b": 0.8484,
-     "c": -0.1005,
+     "a": 0.8445,
+     "b": 0.8445,
+     "c": -0.1013,
      "form": "two-parameter: c + a × logit p (the beta map with a = b)",
      "evidence": {
       "issued": "GW6–12, the seven blocks published before each deadline",
@@ -768,216 +768,216 @@
      }
     },
     "brier": {
-     "raw": 0.1464,
-     "cal": 0.1457,
+     "raw": 0.1476,
+     "cal": 0.1469,
      "baseRate": 0.25
     },
     "logLoss": {
-     "raw": 0.4596,
-     "cal": 0.4551
+     "raw": 0.4625,
+     "cal": 0.4576
     },
     "ece": {
-     "raw": 0.032,
-     "chance": 0.012,
-     "cal": 0.016
+     "raw": 0.0309,
+     "chance": 0.0112,
+     "cal": 0.0138
     },
     "reliability": [
      {
       "lo": 0,
       "hi": 0.1,
-      "n": 1150,
-      "said": 0.0535,
-      "happened": 0.0817
+      "n": 1345,
+      "said": 0.052,
+      "happened": 0.0796
      },
      {
       "lo": 0.1,
       "hi": 0.2,
-      "n": 492,
-      "said": 0.144,
-      "happened": 0.1646
+      "n": 571,
+      "said": 0.146,
+      "happened": 0.1664
      },
      {
       "lo": 0.2,
       "hi": 0.3,
-      "n": 374,
-      "said": 0.2473,
-      "happened": 0.2219
+      "n": 443,
+      "said": 0.2485,
+      "happened": 0.2325
      },
      {
       "lo": 0.3,
       "hi": 0.4,
-      "n": 332,
-      "said": 0.3482,
-      "happened": 0.3554
+      "n": 398,
+      "said": 0.3479,
+      "happened": 0.3442
      },
      {
       "lo": 0.4,
       "hi": 0.5,
-      "n": 335,
-      "said": 0.4427,
-      "happened": 0.3552
+      "n": 409,
+      "said": 0.4442,
+      "happened": 0.379
      },
      {
       "lo": 0.5,
       "hi": 0.6,
-      "n": 370,
-      "said": 0.5457,
-      "happened": 0.5459
+      "n": 438,
+      "said": 0.5469,
+      "happened": 0.5274
      },
      {
       "lo": 0.6,
       "hi": 0.7,
-      "n": 349,
-      "said": 0.6481,
-      "happened": 0.616
+      "n": 423,
+      "said": 0.6474,
+      "happened": 0.6123
      },
      {
       "lo": 0.7,
       "hi": 0.8,
-      "n": 428,
+      "n": 494,
       "said": 0.7492,
-      "happened": 0.6986
+      "happened": 0.7024
      },
      {
       "lo": 0.8,
       "hi": 0.9,
-      "n": 641,
-      "said": 0.8603,
-      "happened": 0.8222
+      "n": 734,
+      "said": 0.8584,
+      "happened": 0.8229
      },
      {
       "lo": 0.9,
       "hi": 1,
-      "n": 1209,
-      "said": 0.9459,
-      "happened": 0.9123
+      "n": 1361,
+      "said": 0.9471,
+      "happened": 0.9118
      }
     ],
     "selection": {
      "by": "leave-one-week-out log loss; kept only if it beats identity by more than one bootstrap standard error, on at least 6 weeks and 300 observations",
      "why": "flag-blind sample: a map fitted here has the wrong sign for the forecasts as issued",
-     "identity": 0.4596,
-     "platt": 0.4551,
-     "beta": 0.4552,
-     "isotonic": 0.4567,
+     "identity": 0.4625,
+     "platt": 0.4576,
+     "beta": 0.4577,
+     "isotonic": 0.4605,
      "best": "platt",
-     "gain": 0.00457,
-     "se": 0.00199
+     "gain": 0.00483,
+     "se": 0.00174
     }
    },
    "fittedOn": {
-    "weeks": 13,
-    "obs": 5680
+    "weeks": 15,
+    "obs": 6616
    }
   },
   "p-60": {
    "method": "beta",
    "params": {
-    "a": 0.7243,
-    "b": 1.2326,
-    "c": -0.2991,
+    "a": 0.74,
+    "b": 1.2094,
+    "c": -0.2623,
     "form": "three-parameter: c + a ln p − b ln(1 − p)",
     "brier": {
-     "raw": 0.1471,
-     "cal": 0.1467,
-     "baseRate": 0.2489
+     "raw": 0.1479,
+     "cal": 0.1474,
+     "baseRate": 0.2486
     },
     "logLoss": {
-     "raw": 0.4587,
-     "cal": 0.4557
+     "raw": 0.46,
+     "cal": 0.4569
     },
     "ece": {
-     "raw": 0.0239,
-     "chance": 0.0125,
-     "cal": 0.0096
+     "raw": 0.0241,
+     "chance": 0.0116,
+     "cal": 0.0077
     },
     "reliability": [
      {
       "lo": 0,
       "hi": 0.1,
-      "n": 1347,
-      "said": 0.0485,
-      "happened": 0.0824
+      "n": 1578,
+      "said": 0.0476,
+      "happened": 0.0786
      },
      {
       "lo": 0.1,
       "hi": 0.2,
-      "n": 582,
-      "said": 0.1425,
-      "happened": 0.1718
+      "n": 681,
+      "said": 0.1442,
+      "happened": 0.1821
      },
      {
       "lo": 0.2,
       "hi": 0.3,
-      "n": 453,
+      "n": 530,
       "said": 0.2476,
-      "happened": 0.2539
+      "happened": 0.2585
      },
      {
       "lo": 0.3,
       "hi": 0.4,
-      "n": 372,
-      "said": 0.3507,
-      "happened": 0.371
+      "n": 456,
+      "said": 0.3521,
+      "happened": 0.3728
      },
      {
       "lo": 0.4,
       "hi": 0.5,
-      "n": 396,
-      "said": 0.4491,
-      "happened": 0.5
+      "n": 478,
+      "said": 0.4508,
+      "happened": 0.4937
      },
      {
       "lo": 0.5,
       "hi": 0.6,
-      "n": 405,
-      "said": 0.5495,
-      "happened": 0.563
+      "n": 466,
+      "said": 0.5498,
+      "happened": 0.5644
      },
      {
       "lo": 0.6,
       "hi": 0.7,
-      "n": 409,
-      "said": 0.651,
-      "happened": 0.6626
+      "n": 475,
+      "said": 0.6498,
+      "happened": 0.6611
      },
      {
       "lo": 0.7,
       "hi": 0.8,
-      "n": 449,
-      "said": 0.7495,
-      "happened": 0.7572
+      "n": 527,
+      "said": 0.7502,
+      "happened": 0.7609
      },
      {
       "lo": 0.8,
       "hi": 0.9,
-      "n": 746,
-      "said": 0.854,
-      "happened": 0.8834
+      "n": 826,
+      "said": 0.8532,
+      "happened": 0.8826
      },
      {
       "lo": 0.9,
       "hi": 1,
-      "n": 521,
-      "said": 0.9291,
-      "happened": 0.9424
+      "n": 599,
+      "said": 0.93,
+      "happened": 0.9416
      }
     ],
     "selection": {
      "by": "leave-one-week-out log loss; kept only if it beats identity by more than one bootstrap standard error, on at least 6 weeks and 300 observations",
      "why": "beta beats identity out of sample by more than one bootstrap standard error",
-     "identity": 0.4587,
-     "platt": 0.4568,
-     "beta": 0.4557,
-     "isotonic": 0.4568,
+     "identity": 0.46,
+     "platt": 0.4578,
+     "beta": 0.4569,
+     "isotonic": 0.4584,
      "best": "beta",
-     "gain": 0.00301,
-     "se": 0.00077
+     "gain": 0.00308,
+     "se": 0.00068
     }
    },
    "fittedOn": {
-    "weeks": 13,
-    "obs": 5680
+    "weeks": 15,
+    "obs": 6616
    }
   },
   "p-play": {
@@ -986,73 +986,79 @@
     "flagBlindOnly": {
      "map": "isotonic",
      "x": [
-      0.1199,
-      0.1469,
-      0.1964,
-      0.3846,
-      0.4359,
-      0.4388,
+      0.1145,
+      0.1343,
+      0.1815,
+      0.3838,
+      0.4365,
       0.4415,
-      0.4494,
-      0.4594,
-      0.5019,
-      0.5321,
-      0.5414,
-      0.5493,
-      0.5578,
-      0.5935,
-      0.6431,
-      0.6851,
-      0.7194,
-      0.76,
-      0.7954,
-      0.8317,
-      0.8564,
-      0.8771,
-      0.8892,
-      0.9025,
-      0.9275,
-      0.9432,
-      0.947,
+      0.4536,
+      0.464,
+      0.504,
+      0.5244,
+      0.5299,
+      0.5386,
+      0.5452,
+      0.5534,
+      0.5791,
+      0.604,
+      0.6192,
+      0.643,
+      0.6847,
+      0.718,
+      0.7553,
+      0.7934,
+      0.8308,
+      0.8531,
+      0.8563,
+      0.8766,
+      0.9022,
+      0.9278,
+      0.9434,
+      0.9471,
       0.9523,
-      0.9558,
-      0.9672,
-      0.9819,
+      0.9664,
+      0.98,
+      0.9854,
+      0.987,
       0.987
      ],
      "y": [
       0,
-      0.0308,
-      0.0481,
-      0.0837,
-      0.1268,
-      0.1406,
-      0.1429,
-      0.2,
-      0.2091,
-      0.261,
-      0.3462,
-      0.3684,
-      0.3864,
-      0.5,
-      0.5246,
-      0.5315,
-      0.6164,
+      0.0488,
+      0.0545,
+      0.0831,
+      0.1291,
+      0.1398,
+      0.2041,
+      0.2581,
+      0.2749,
+      0.3333,
+      0.3704,
+      0.375,
+      0.3934,
+      0.4,
+      0.5103,
+      0.5143,
+      0.5152,
+      0.5354,
+      0.6296,
       0.6667,
-      0.6776,
-      0.6842,
+      0.6811,
+      0.6871,
+      0.7494,
       0.75,
-      0.7857,
-      0.8209,
-      0.84,
-      0.8652,
-      0.8764,
-      0.9048,
-      0.9203,
-      0.929,
-      0.9296,
-      0.9337,
-      0.9634,
+      0.8,
+      0.8312,
+      0.8571,
+      0.8748,
+      0.8824,
+      0.9137,
+      0.9245,
+      0.9335,
+      0.9528,
+      0.9688,
+      0.9922,
       1
      ],
      "evidence": {
@@ -1061,195 +1067,195 @@
      }
     },
     "brier": {
-     "raw": 0.1612,
-     "cal": 0.1269,
-     "baseRate": 0.2492
+     "raw": 0.1613,
+     "cal": 0.1266,
+     "baseRate": 0.2496
     },
     "logLoss": {
-     "raw": 0.4969,
-     "cal": 0.4124
+     "raw": 0.4976,
+     "cal": 0.4109
     },
     "ece": {
-     "raw": 0.145,
-     "chance": 0.0102,
-     "cal": 0.0229
+     "raw": 0.1453,
+     "chance": 0.0095,
+     "cal": 0.0236
     },
     "reliability": [
      {
       "lo": 0.1,
       "hi": 0.2,
-      "n": 133,
-      "said": 0.1652,
-      "happened": 0.0451
+      "n": 199,
+      "said": 0.1578,
+      "happened": 0.0503
      },
      {
       "lo": 0.2,
       "hi": 0.3,
-      "n": 208,
-      "said": 0.2529,
-      "happened": 0.149
+      "n": 253,
+      "said": 0.2542,
+      "happened": 0.1542
      },
      {
       "lo": 0.3,
       "hi": 0.4,
-      "n": 714,
-      "said": 0.3608,
-      "happened": 0.1022
+      "n": 871,
+      "said": 0.361,
+      "happened": 0.1068
      },
      {
       "lo": 0.4,
       "hi": 0.5,
-      "n": 1702,
-      "said": 0.435,
-      "happened": 0.1152
+      "n": 1994,
+      "said": 0.4345,
+      "happened": 0.1108
      },
      {
       "lo": 0.5,
       "hi": 0.6,
-      "n": 557,
-      "said": 0.5434,
-      "happened": 0.3591
+      "n": 625,
+      "said": 0.5436,
+      "happened": 0.3616
      },
      {
       "lo": 0.6,
       "hi": 0.7,
-      "n": 435,
-      "said": 0.6496,
-      "happened": 0.5816
+      "n": 528,
+      "said": 0.651,
+      "happened": 0.5852
      },
      {
       "lo": 0.7,
       "hi": 0.8,
-      "n": 669,
-      "said": 0.7554,
-      "happened": 0.6577
+      "n": 785,
+      "said": 0.7547,
+      "happened": 0.6675
      },
      {
       "lo": 0.8,
       "hi": 0.9,
-      "n": 808,
-      "said": 0.8564,
-      "happened": 0.7933
+      "n": 940,
+      "said": 0.8555,
+      "happened": 0.7957
      },
      {
       "lo": 0.9,
       "hi": 1,
-      "n": 2366,
-      "said": 0.9507,
-      "happened": 0.9146
+      "n": 2685,
+      "said": 0.9512,
+      "happened": 0.9125
      }
     ],
     "selection": {
      "by": "leave-one-week-out log loss; kept only if it beats identity by more than one bootstrap standard error, on at least 6 weeks and 300 observations",
      "why": "flag-blind sample; the error sits in the never-appeared group, a fault for the engine's rates rather than an output map",
-     "identity": 0.4969,
-     "platt": 0.4234,
-     "beta": 0.4184,
-     "isotonic": 0.4124,
+     "identity": 0.4976,
+     "platt": 0.4243,
+     "beta": 0.4194,
+     "isotonic": 0.4109,
      "best": "isotonic",
-     "gain": 0.08445,
-     "se": 0.00311
+     "gain": 0.08669,
+     "se": 0.00314
     }
    },
    "fittedOn": {
-    "weeks": 13,
-    "obs": 7592
+    "weeks": 15,
+    "obs": 8880
    }
   },
   "p-cs": {
    "method": "identity",
    "params": {
     "brier": {
-     "raw": 0.1989,
+     "raw": 0.197,
      "cal": null,
-     "baseRate": 0.2019
+     "baseRate": 0.2001
     },
     "logLoss": {
-     "raw": 0.5877,
+     "raw": 0.5824,
      "cal": null
     },
     "ece": {
-     "raw": 0.07,
-     "chance": 0.0472,
+     "raw": 0.0678,
+     "chance": 0.0444,
      "cal": null
     },
     "reliability": [
      {
       "lo": 0,
       "hi": 0.1,
-      "n": 15,
-      "said": 0.0709,
-      "happened": 0.1333
+      "n": 20,
+      "said": 0.0697,
+      "happened": 0.05
      },
      {
       "lo": 0.1,
       "hi": 0.2,
-      "n": 71,
-      "said": 0.1619,
-      "happened": 0.2394
+      "n": 85,
+      "said": 0.1604,
+      "happened": 0.2235
      },
      {
       "lo": 0.2,
       "hi": 0.3,
-      "n": 96,
-      "said": 0.2485,
-      "happened": 0.2708
+      "n": 101,
+      "said": 0.249,
+      "happened": 0.3069
      },
      {
       "lo": 0.3,
       "hi": 0.4,
-      "n": 56,
-      "said": 0.3409,
-      "happened": 0.3929
+      "n": 62,
+      "said": 0.3423,
+      "happened": 0.371
      },
      {
       "lo": 0.4,
       "hi": 0.5,
-      "n": 17,
-      "said": 0.4374,
-      "happened": 0.1176
+      "n": 26,
+      "said": 0.4357,
+      "happened": 0.1923
      },
      {
       "lo": 0.5,
       "hi": 0.6,
-      "n": 4,
-      "said": 0.5346,
-      "happened": 0.75
+      "n": 5,
+      "said": 0.5484,
+      "happened": 0.6
      },
      {
       "lo": 0.6,
       "hi": 0.7,
       "n": 1,
-      "said": 0.6032,
+      "said": 0.6243,
       "happened": 1
      }
     ],
     "selection": {
      "by": "leave-one-week-out log loss; kept only if it beats identity by more than one bootstrap standard error, on at least 6 weeks and 300 observations",
-     "why": "fewer than 6 weeks or 300 observations (13 weeks, 260 observations): the minimum-sample rule keeps identity",
-     "identity": 0.5877,
-     "platt": 0.5873,
-     "beta": 0.5911,
-     "isotonic": 0.628,
+     "why": "the best map (platt) does not beat identity by more than one bootstrap standard error out of sample",
+     "identity": 0.5824,
+     "platt": 0.5808,
+     "beta": 0.5832,
+     "isotonic": 0.5869,
      "best": "platt",
-     "gain": 0.00035,
-     "se": 0.00599
+     "gain": 0.00167,
+     "se": 0.00513
     }
    },
    "fittedOn": {
-    "weeks": 13,
-    "obs": 260
+    "weeks": 15,
+    "obs": 300
    }
   },
   "match-odds": {
    "method": "none",
    "params": {
-    "rps": 0.2044,
-    "rpsBase": 0.2255,
+    "rps": 0.2039,
+    "rpsBase": 0.2261,
     "skill": {
-     "v": 0.0932,
-     "lo": 0.0161,
-     "hi": 0.1704
+     "v": 0.0985,
+     "lo": 0.0278,
+     "hi": 0.17
     },
     "bookmaker": {
      "weeks": [
@@ -1258,295 +1264,295 @@
      ],
      "matches": 20,
      "rps": 0.2016,
-     "engineRps": 0.212
+     "engineRps": 0.2109
     }
    },
    "fittedOn": {
-    "weeks": 13,
-    "obs": 130
+    "weeks": 15,
+    "obs": 150
    }
   },
   "p-big6": {
    "method": "beta",
    "params": {
-    "a": 0.8804,
-    "b": 0.8804,
-    "c": -0.042,
+    "a": 0.8731,
+    "b": 0.8731,
+    "c": -0.0557,
     "form": "two-parameter: c + a × logit p (the beta map with a = b)",
     "brier": {
-     "raw": 0.0995,
-     "cal": 0.0993,
-     "baseRate": 0.1106
+     "raw": 0.099,
+     "cal": 0.0988,
+     "baseRate": 0.1102
     },
     "logLoss": {
-     "raw": 0.3313,
-     "cal": 0.3299
+     "raw": 0.3299,
+     "cal": 0.3283
     },
     "ece": {
-     "raw": 0.0192,
-     "chance": 0.0071,
-     "cal": 0.0067
+     "raw": 0.0177,
+     "chance": 0.0067,
+     "cal": 0.0051
     },
     "reliability": [
      {
       "lo": 0,
       "hi": 0.1,
-      "n": 3278,
+      "n": 3861,
       "said": 0.0379,
-      "happened": 0.0503
+      "happened": 0.0528
      },
      {
       "lo": 0.1,
       "hi": 0.2,
-      "n": 1320,
-      "said": 0.1476,
-      "happened": 0.1727
+      "n": 1495,
+      "said": 0.1465,
+      "happened": 0.1652
      },
      {
       "lo": 0.2,
       "hi": 0.3,
-      "n": 692,
-      "said": 0.2423,
-      "happened": 0.2572
+      "n": 779,
+      "said": 0.2421,
+      "happened": 0.2657
      },
      {
       "lo": 0.3,
       "hi": 0.4,
-      "n": 282,
-      "said": 0.3419,
-      "happened": 0.3794
+      "n": 344,
+      "said": 0.3428,
+      "happened": 0.3285
      },
      {
       "lo": 0.4,
       "hi": 0.5,
-      "n": 90,
-      "said": 0.4403,
-      "happened": 0.3111
+      "n": 110,
+      "said": 0.4419,
+      "happened": 0.4
      },
      {
       "lo": 0.5,
       "hi": 0.6,
-      "n": 12,
-      "said": 0.5471,
-      "happened": 0.6667
+      "n": 19,
+      "said": 0.5386,
+      "happened": 0.6316
      },
      {
       "lo": 0.6,
       "hi": 0.7,
-      "n": 4,
-      "said": 0.6253,
-      "happened": 0.75
+      "n": 6,
+      "said": 0.6245,
+      "happened": 0.8333
      },
      {
       "lo": 0.7,
       "hi": 0.8,
       "n": 2,
-      "said": 0.7175,
+      "said": 0.74,
       "happened": 1
      }
     ],
     "selection": {
      "by": "leave-one-week-out log loss; kept only if it beats identity by more than one bootstrap standard error, on at least 6 weeks and 300 observations",
      "why": "platt beats identity out of sample by more than one bootstrap standard error",
-     "identity": 0.3313,
-     "platt": 0.3299,
-     "beta": 0.3301,
-     "isotonic": 0.3311,
+     "identity": 0.3299,
+     "platt": 0.3283,
+     "beta": 0.3285,
+     "isotonic": 0.3291,
      "best": "platt",
-     "gain": 0.00144,
-     "se": 0.00079
+     "gain": 0.00158,
+     "se": 0.00071
     }
    },
    "fittedOn": {
-    "weeks": 13,
-    "obs": 5680
+    "weeks": 15,
+    "obs": 6616
    }
   },
   "p-big10": {
    "method": "beta",
    "params": {
-    "a": 0.5895,
-    "b": 0.5895,
-    "c": -0.7245,
+    "a": 0.608,
+    "b": 0.608,
+    "c": -0.6685,
     "form": "two-parameter: c + a × logit p (the beta map with a = b)",
     "brier": {
-     "raw": 0.0298,
-     "cal": 0.0295,
-     "baseRate": 0.0302
+     "raw": 0.0293,
+     "cal": 0.029,
+     "baseRate": 0.0299
     },
     "logLoss": {
-     "raw": 0.1394,
-     "cal": 0.1282
+     "raw": 0.1365,
+     "cal": 0.1262
     },
     "ece": {
-     "raw": 0.0177,
-     "chance": 0.0019,
-     "cal": 0.001
+     "raw": 0.0163,
+     "chance": 0.0018,
+     "cal": 0.0003
     },
     "reliability": [
      {
       "lo": 0,
       "hi": 0.1,
-      "n": 5580,
-      "said": 0.0124,
-      "happened": 0.0297
+      "n": 6490,
+      "said": 0.0125,
+      "happened": 0.0288
      },
      {
       "lo": 0.1,
       "hi": 0.2,
-      "n": 89,
-      "said": 0.128,
-      "happened": 0.1011
+      "n": 112,
+      "said": 0.1287,
+      "happened": 0.1161
      },
      {
       "lo": 0.2,
       "hi": 0.3,
-      "n": 9,
-      "said": 0.2353,
-      "happened": 0.1111
+      "n": 12,
+      "said": 0.2425,
+      "happened": 0.25
      },
      {
       "lo": 0.4,
       "hi": 0.5,
       "n": 2,
-      "said": 0.4103,
+      "said": 0.424,
       "happened": 0.5
      }
     ],
     "selection": {
      "by": "leave-one-week-out log loss; kept only if it beats identity by more than one bootstrap standard error, on at least 6 weeks and 300 observations",
      "why": "platt beats identity out of sample by more than one bootstrap standard error",
-     "identity": 0.1394,
-     "platt": 0.1282,
-     "beta": 0.1282,
-     "isotonic": 0.1294,
+     "identity": 0.1365,
+     "platt": 0.1262,
+     "beta": 0.1263,
+     "isotonic": 0.1272,
      "best": "platt",
-     "gain": 0.01126,
-     "se": 0.00232
+     "gain": 0.01039,
+     "se": 0.00202
     }
    },
    "fittedOn": {
-    "weeks": 13,
-    "obs": 5680
+    "weeks": 15,
+    "obs": 6616
    }
   },
   "range-random": {
-   "method": "spread",
+   "method": "conformal",
    "params": {
-    "k": 1.1681,
+    "k": 1.1798,
     "conformal": {
      "50": [
-      -0.7525,
-      0.8412
+      -0.7582,
+      0.8332
      ],
      "80": [
-      -1.3709,
-      1.6104
+      -1.3647,
+      1.629
      ],
      "90": [
-      -1.6483,
-      2.1364
+      -1.6505,
+      2.1437
      ]
     },
     "coverage": {
      "identity": {
-      "50": 0.436,
+      "50": 0.4344,
       "80": 0.7224,
-      "90": 0.8385
+      "90": 0.8408
      },
      "spread": {
-      "50": 0.5012,
-      "80": 0.7965,
-      "90": 0.9019
+      "50": 0.512,
+      "80": 0.8067,
+      "90": 0.9053
      },
      "conformal": {
-      "50": 0.5015,
-      "80": 0.7996,
-      "90": 0.9004
+      "50": 0.501,
+      "80": 0.7997,
+      "90": 0.8993
      }
     },
     "closedCoverage": {
-     "50": 0.4642,
-     "80": 0.7462,
-     "90": 0.8512
+     "50": 0.468,
+     "80": 0.746,
+     "90": 0.8537
     },
     "steps": [
      {
       "from": "identity",
       "to": "spread",
-      "gain": 0.06551,
-      "se": 0.01013,
+      "gain": 0.05945,
+      "se": 0.01226,
       "kept": true
      },
      {
       "from": "spread",
       "to": "conformal",
-      "gain": 0.00141,
-      "se": 0.00209,
-      "kept": false
+      "gain": 0.00733,
+      "se": 0.00523,
+      "kept": true
      }
     ],
     "chosenBy": "simplest first; a richer map is kept only when its out-of-sample gain in mean distance from nominal (50, 80 and 90%) exceeds one bootstrap standard error, on at least 6 weeks and 300 observations",
     "scope": "unselected and lightly optimised elevens only; not the plan's own eleven, a wildcard eleven or any top-rated eleven (range-top)"
    },
    "fittedOn": {
-    "weeks": 13,
-    "obs": 2600
+    "weeks": 15,
+    "obs": 3000
    }
   },
   "range-best": {
    "method": "conformal",
    "params": {
-    "k": 1.2464,
+    "k": 1.2283,
     "conformal": {
      "50": [
-      -0.6787,
-      0.9124
+      -0.6767,
+      0.9075
      ],
      "80": [
-      -1.3102,
-      1.8679
+      -1.3168,
+      1.8249
      ],
      "90": [
-      -1.6227,
-      2.4753
+      -1.6205,
+      2.3422
      ]
     },
     "coverage": {
      "identity": {
-      "50": 0.4375,
-      "80": 0.7259,
-      "90": 0.8194
+      "50": 0.4411,
+      "80": 0.7261,
+      "90": 0.8246
      },
      "spread": {
-      "50": 0.5254,
-      "80": 0.81,
-      "90": 0.9115
+      "50": 0.5213,
+      "80": 0.8087,
+      "90": 0.906
      },
      "conformal": {
-      "50": 0.5,
-      "80": 0.7954,
-      "90": 0.9
+      "50": 0.5013,
+      "80": 0.7973,
+      "90": 0.9013
      }
     },
     "closedCoverage": {
-     "50": 0.4654,
-     "80": 0.7423,
-     "90": 0.8308
+     "50": 0.4727,
+     "80": 0.7453,
+     "90": 0.8367
     },
     "steps": [
      {
       "from": "identity",
       "to": "spread",
-      "gain": 0.05674,
-      "se": 0.02344,
+      "gain": 0.05737,
+      "se": 0.02082,
       "kept": true
      },
      {
       "from": "spread",
       "to": "conformal",
-      "gain": 0.0141,
-      "se": 0.01139,
+      "gain": 0.01022,
+      "se": 0.00842,
       "kept": true
      }
     ],
@@ -1554,8 +1560,8 @@
     "scope": "unselected and lightly optimised elevens only; not the plan's own eleven, a wildcard eleven or any top-rated eleven (range-top)"
    },
    "fittedOn": {
-    "weeks": 13,
-    "obs": 1300
+    "weeks": 15,
+    "obs": 1500
    }
   },
   "range-top": {
@@ -1563,35 +1569,35 @@
    "params": {
     "coverage": {
      "identity": {
-      "50": 0.5202,
-      "80": 0.81,
-      "90": 0.904
+      "50": 0.5038,
+      "80": 0.8053,
+      "90": 0.9004
      },
      "spread": {
-      "50": 0.6184,
-      "80": 0.8959,
-      "90": 0.9668
+      "50": 0.6,
+      "80": 0.8784,
+      "90": 0.9621
      },
      "conformal": {
-      "50": 0.5822,
-      "80": 0.8733,
-      "90": 0.9336
+      "50": 0.5712,
+      "80": 0.8588,
+      "90": 0.9399
      }
     },
     "widenedBy": {
-     "spreadK": 1.2464,
+     "spreadK": 1.2283,
      "from": "range-best's spread factor and range-random's conformal quantiles, fitted on other elevens"
     },
     "level": {
-     "v": 0.9937,
-     "lo": 0.9147,
-     "hi": 1.0694
+     "v": 1.0083,
+     "lo": 0.9393,
+     "hi": 1.0762
     },
-    "topEp": 13,
-    "halfPool": 650,
+    "topEp": 15,
+    "halfPool": 750,
     "topEpLevel": {
-     "v": 0.8984,
-     "n": 13,
+     "v": 0.9239,
+     "n": 15,
      "say": "too few to say",
      "what": "actual / simulated on the top-EP elevens alone, one a week"
     },
@@ -1599,8 +1605,8 @@
     "applied": false
    },
    "fittedOn": {
-    "weeks": 13,
-    "obs": 663
+    "weeks": 15,
+    "obs": 765
    }
   },
   "land-odds": {
@@ -1633,20 +1639,20 @@
   }
  },
  "ledger": {
-  "rows": 951,
-  "resolved": 133,
+  "rows": 1277,
+  "resolved": 260,
   "brier": null,
   "coverage80": null,
-  "note": "951 forecasts logged since 2026-11-30 in 99 series; 133 settled, 28 scored (one per event in each series and horizon), 5 void (a claim not lodged as published), 105 not scored as a repeat or a roster not fielded; 813 waiting, the first at GW16. No series rests on 8 resolved gameweeks yet, so every one is too few to say. Classic and Draft are never pooled.",
+  "note": "1277 forecasts logged since 2026-11-30 in 126 series; 260 settled, 54 scored (one per event in each series and horizon), 11 void (a claim not lodged as published), 206 not scored as a repeat or a roster not fielded; 1006 waiting, the first at GW18. No series rests on 8 resolved gameweeks yet, so every one is too few to say. Classic and Draft are never pooled.",
   "series": [
    {
     "series": "certainty:armband",
     "game": "classic",
     "horizon": 0,
-    "logged": 15,
+    "logged": 20,
     "voided": 0,
-    "scored": 3,
-    "weeks": 3,
+    "scored": 5,
+    "weeks": 5,
     "brier": null,
     "se": null,
     "reference": 0.5,
@@ -1677,10 +1683,10 @@
     "series": "certainty:moves",
     "game": "classic",
     "horizon": 0,
-    "logged": 15,
+    "logged": 20,
     "voided": 0,
-    "scored": 3,
-    "weeks": 3,
+    "scored": 5,
+    "weeks": 5,
     "brier": null,
     "se": null,
     "reference": 0.5,
@@ -1689,6 +1695,40 @@
     "nRaw": 0,
     "coverage80": null,
     "say": "too few to say"
+   },
+   {
+    "series": "certainty:wildcard-timing",
+    "game": "classic",
+    "horizon": 1,
+    "logged": 2,
+    "voided": 0,
+    "scored": 0,
+    "weeks": 0,
+    "brier": null,
+    "se": null,
+    "reference": 0.5,
+    "refBrier": null,
+    "brierRaw": null,
+    "nRaw": 0,
+    "coverage80": null,
+    "say": "nothing settled yet"
+   },
+   {
+    "series": "certainty:wildcard-timing",
+    "game": "classic",
+    "horizon": 2,
+    "logged": 8,
+    "voided": 0,
+    "scored": 0,
+    "weeks": 0,
+    "brier": null,
+    "se": null,
+    "reference": 0.5,
+    "refBrier": null,
+    "brierRaw": null,
+    "nRaw": 0,
+    "coverage80": null,
+    "say": "nothing settled yet"
    },
    {
     "series": "certainty:wildcard-timing",
@@ -1761,6 +1801,40 @@
    {
     "series": "december-first:chips:cal",
     "game": "classic",
+    "horizon": 0,
+    "logged": 6,
+    "voided": 0,
+    "scored": 0,
+    "weeks": 0,
+    "brier": null,
+    "se": null,
+    "reference": "per row",
+    "refBrier": null,
+    "brierRaw": null,
+    "nRaw": 0,
+    "coverage80": null,
+    "say": "nothing settled yet"
+   },
+   {
+    "series": "december-first:chips:cal",
+    "game": "classic",
+    "horizon": 1,
+    "logged": 24,
+    "voided": 0,
+    "scored": 0,
+    "weeks": 0,
+    "brier": null,
+    "se": null,
+    "reference": "per row",
+    "refBrier": null,
+    "brierRaw": null,
+    "nRaw": 0,
+    "coverage80": null,
+    "say": "nothing settled yet"
+   },
+   {
+    "series": "december-first:chips:cal",
+    "game": "classic",
     "horizon": 2,
     "logged": 12,
     "voided": 0,
@@ -1829,6 +1903,40 @@
    {
     "series": "december-first:chips:raw",
     "game": "classic",
+    "horizon": 0,
+    "logged": 6,
+    "voided": 0,
+    "scored": 0,
+    "weeks": 0,
+    "brier": null,
+    "se": null,
+    "reference": "per row",
+    "refBrier": null,
+    "brierRaw": null,
+    "nRaw": 0,
+    "coverage80": null,
+    "say": "nothing settled yet"
+   },
+   {
+    "series": "december-first:chips:raw",
+    "game": "classic",
+    "horizon": 1,
+    "logged": 24,
+    "voided": 0,
+    "scored": 0,
+    "weeks": 0,
+    "brier": null,
+    "se": null,
+    "reference": "per row",
+    "refBrier": null,
+    "brierRaw": null,
+    "nRaw": 0,
+    "coverage80": null,
+    "say": "nothing settled yet"
+   },
+   {
+    "series": "december-first:chips:raw",
+    "game": "classic",
     "horizon": 2,
     "logged": 12,
     "voided": 0,
@@ -1897,6 +2005,40 @@
    {
     "series": "december-first:held:cal",
     "game": "classic",
+    "horizon": 0,
+    "logged": 6,
+    "voided": 0,
+    "scored": 0,
+    "weeks": 0,
+    "brier": null,
+    "se": null,
+    "reference": "per row",
+    "refBrier": null,
+    "brierRaw": null,
+    "nRaw": 0,
+    "coverage80": null,
+    "say": "nothing settled yet"
+   },
+   {
+    "series": "december-first:held:cal",
+    "game": "classic",
+    "horizon": 1,
+    "logged": 24,
+    "voided": 0,
+    "scored": 0,
+    "weeks": 0,
+    "brier": null,
+    "se": null,
+    "reference": "per row",
+    "refBrier": null,
+    "brierRaw": null,
+    "nRaw": 0,
+    "coverage80": null,
+    "say": "nothing settled yet"
+   },
+   {
+    "series": "december-first:held:cal",
+    "game": "classic",
     "horizon": 2,
     "logged": 12,
     "voided": 0,
@@ -1950,6 +2092,40 @@
     "game": "classic",
     "horizon": 5,
     "logged": 18,
+    "voided": 0,
+    "scored": 0,
+    "weeks": 0,
+    "brier": null,
+    "se": null,
+    "reference": "per row",
+    "refBrier": null,
+    "brierRaw": null,
+    "nRaw": 0,
+    "coverage80": null,
+    "say": "nothing settled yet"
+   },
+   {
+    "series": "december-first:held:raw",
+    "game": "classic",
+    "horizon": 0,
+    "logged": 6,
+    "voided": 0,
+    "scored": 0,
+    "weeks": 0,
+    "brier": null,
+    "se": null,
+    "reference": "per row",
+    "refBrier": null,
+    "brierRaw": null,
+    "nRaw": 0,
+    "coverage80": null,
+    "say": "nothing settled yet"
+   },
+   {
+    "series": "december-first:held:raw",
+    "game": "classic",
+    "horizon": 1,
+    "logged": 24,
     "voided": 0,
     "scored": 0,
     "weeks": 0,
@@ -2033,8 +2209,42 @@
    {
     "series": "forecast:league-place",
     "game": "classic",
+    "horizon": 1,
+    "logged": 7,
+    "voided": 0,
+    "scored": 0,
+    "weeks": 0,
+    "brier": null,
+    "se": null,
+    "reference": null,
+    "refBrier": null,
+    "brierRaw": null,
+    "nRaw": 0,
+    "coverage80": null,
+    "say": "nothing settled yet"
+   },
+   {
+    "series": "forecast:league-place",
+    "game": "classic",
+    "horizon": 2,
+    "logged": 28,
+    "voided": 0,
+    "scored": 0,
+    "weeks": 0,
+    "brier": null,
+    "se": null,
+    "reference": null,
+    "refBrier": null,
+    "brierRaw": null,
+    "nRaw": 0,
+    "coverage80": null,
+    "say": "nothing settled yet"
+   },
+   {
+    "series": "forecast:league-place",
+    "game": "classic",
     "horizon": 3,
-    "logged": 12,
+    "logged": 14,
     "voided": 0,
     "scored": 0,
     "weeks": 0,
@@ -2051,24 +2261,7 @@
     "series": "forecast:league-place",
     "game": "classic",
     "horizon": 4,
-    "logged": 18,
-    "voided": 0,
-    "scored": 0,
-    "weeks": 0,
-    "brier": null,
-    "se": null,
-    "reference": null,
-    "refBrier": null,
-    "brierRaw": null,
-    "nRaw": 0,
-    "coverage80": null,
-    "say": "nothing settled yet"
-   },
-   {
-    "series": "forecast:league-place",
-    "game": "classic",
-    "horizon": 5,
-    "logged": 12,
+    "logged": 21,
     "voided": 0,
     "scored": 0,
     "weeks": 0,
@@ -2085,7 +2278,41 @@
     "series": "forecast:league-place",
     "game": "classic",
     "horizon": 6,
-    "logged": 14,
+    "logged": 17,
+    "voided": 0,
+    "scored": 0,
+    "weeks": 0,
+    "brier": null,
+    "se": null,
+    "reference": null,
+    "refBrier": null,
+    "brierRaw": null,
+    "nRaw": 0,
+    "coverage80": null,
+    "say": "nothing settled yet"
+   },
+   {
+    "series": "forecast:league-place",
+    "game": "classic",
+    "horizon": 20,
+    "logged": 7,
+    "voided": 0,
+    "scored": 0,
+    "weeks": 0,
+    "brier": null,
+    "se": null,
+    "reference": null,
+    "refBrier": null,
+    "brierRaw": null,
+    "nRaw": 0,
+    "coverage80": null,
+    "say": "nothing settled yet"
+   },
+   {
+    "series": "forecast:league-place",
+    "game": "classic",
+    "horizon": 21,
+    "logged": 28,
     "voided": 0,
     "scored": 0,
     "weeks": 0,
@@ -2102,7 +2329,7 @@
     "series": "forecast:league-place",
     "game": "classic",
     "horizon": 22,
-    "logged": 12,
+    "logged": 14,
     "voided": 0,
     "scored": 0,
     "weeks": 0,
@@ -2119,24 +2346,7 @@
     "series": "forecast:league-place",
     "game": "classic",
     "horizon": 23,
-    "logged": 18,
-    "voided": 0,
-    "scored": 0,
-    "weeks": 0,
-    "brier": null,
-    "se": null,
-    "reference": null,
-    "refBrier": null,
-    "brierRaw": null,
-    "nRaw": 0,
-    "coverage80": null,
-    "say": "nothing settled yet"
-   },
-   {
-    "series": "forecast:league-place",
-    "game": "classic",
-    "horizon": 24,
-    "logged": 12,
+    "logged": 21,
     "voided": 0,
     "scored": 0,
     "weeks": 0,
@@ -2153,7 +2363,41 @@
     "series": "forecast:league-place",
     "game": "classic",
     "horizon": 25,
-    "logged": 14,
+    "logged": 17,
+    "voided": 0,
+    "scored": 0,
+    "weeks": 0,
+    "brier": null,
+    "se": null,
+    "reference": null,
+    "refBrier": null,
+    "brierRaw": null,
+    "nRaw": 0,
+    "coverage80": null,
+    "say": "nothing settled yet"
+   },
+   {
+    "series": "forecast:overall-rank",
+    "game": "classic",
+    "horizon": 1,
+    "logged": 1,
+    "voided": 0,
+    "scored": 0,
+    "weeks": 0,
+    "brier": null,
+    "se": null,
+    "reference": null,
+    "refBrier": null,
+    "brierRaw": null,
+    "nRaw": 0,
+    "coverage80": null,
+    "say": "nothing settled yet"
+   },
+   {
+    "series": "forecast:overall-rank",
+    "game": "classic",
+    "horizon": 2,
+    "logged": 4,
     "voided": 0,
     "scored": 0,
     "weeks": 0,
@@ -2237,6 +2481,40 @@
    {
     "series": "forecast:overall-rank",
     "game": "classic",
+    "horizon": 20,
+    "logged": 1,
+    "voided": 0,
+    "scored": 0,
+    "weeks": 0,
+    "brier": null,
+    "se": null,
+    "reference": null,
+    "refBrier": null,
+    "brierRaw": null,
+    "nRaw": 0,
+    "coverage80": null,
+    "say": "nothing settled yet"
+   },
+   {
+    "series": "forecast:overall-rank",
+    "game": "classic",
+    "horizon": 21,
+    "logged": 4,
+    "voided": 0,
+    "scored": 0,
+    "weeks": 0,
+    "brier": null,
+    "se": null,
+    "reference": null,
+    "refBrier": null,
+    "brierRaw": null,
+    "nRaw": 0,
+    "coverage80": null,
+    "say": "nothing settled yet"
+   },
+   {
+    "series": "forecast:overall-rank",
+    "game": "classic",
     "horizon": 22,
     "logged": 2,
     "voided": 0,
@@ -2290,6 +2568,40 @@
     "game": "classic",
     "horizon": 25,
     "logged": 3,
+    "voided": 0,
+    "scored": 0,
+    "weeks": 0,
+    "brier": null,
+    "se": null,
+    "reference": null,
+    "refBrier": null,
+    "brierRaw": null,
+    "nRaw": 0,
+    "coverage80": null,
+    "say": "nothing settled yet"
+   },
+   {
+    "series": "forecast:points",
+    "game": "classic",
+    "horizon": 1,
+    "logged": 1,
+    "voided": 0,
+    "scored": 0,
+    "weeks": 0,
+    "brier": null,
+    "se": null,
+    "reference": null,
+    "refBrier": null,
+    "brierRaw": null,
+    "nRaw": 0,
+    "coverage80": null,
+    "say": "nothing settled yet"
+   },
+   {
+    "series": "forecast:points",
+    "game": "classic",
+    "horizon": 2,
+    "logged": 4,
     "voided": 0,
     "scored": 0,
     "weeks": 0,
@@ -2373,6 +2685,40 @@
    {
     "series": "forecast:points",
     "game": "classic",
+    "horizon": 20,
+    "logged": 1,
+    "voided": 0,
+    "scored": 0,
+    "weeks": 0,
+    "brier": null,
+    "se": null,
+    "reference": null,
+    "refBrier": null,
+    "brierRaw": null,
+    "nRaw": 0,
+    "coverage80": null,
+    "say": "nothing settled yet"
+   },
+   {
+    "series": "forecast:points",
+    "game": "classic",
+    "horizon": 21,
+    "logged": 4,
+    "voided": 0,
+    "scored": 0,
+    "weeks": 0,
+    "brier": null,
+    "se": null,
+    "reference": null,
+    "refBrier": null,
+    "brierRaw": null,
+    "nRaw": 0,
+    "coverage80": null,
+    "say": "nothing settled yet"
+   },
+   {
+    "series": "forecast:points",
+    "game": "classic",
     "horizon": 22,
     "logged": 2,
     "voided": 0,
@@ -2432,6 +2778,40 @@
     "brier": null,
     "se": null,
     "reference": null,
+    "refBrier": null,
+    "brierRaw": null,
+    "nRaw": 0,
+    "coverage80": null,
+    "say": "nothing settled yet"
+   },
+   {
+    "series": "certainty:claim",
+    "game": "draft",
+    "horizon": 2,
+    "logged": 1,
+    "voided": 0,
+    "scored": 0,
+    "weeks": 0,
+    "brier": null,
+    "se": null,
+    "reference": 0.5,
+    "refBrier": null,
+    "brierRaw": null,
+    "nRaw": 0,
+    "coverage80": null,
+    "say": "nothing settled yet"
+   },
+   {
+    "series": "certainty:claim",
+    "game": "draft",
+    "horizon": 3,
+    "logged": 2,
+    "voided": 0,
+    "scored": 0,
+    "weeks": 0,
+    "brier": null,
+    "se": null,
+    "reference": 0.5,
     "refBrier": null,
     "brierRaw": null,
     "nRaw": 0,
@@ -2493,7 +2873,41 @@
     "series": "certainty:h2h",
     "game": "draft",
     "horizon": 0,
-    "logged": 16,
+    "logged": 21,
+    "voided": 0,
+    "scored": 5,
+    "weeks": 5,
+    "brier": null,
+    "se": null,
+    "reference": 0.5,
+    "refBrier": null,
+    "brierRaw": null,
+    "nRaw": 0,
+    "coverage80": null,
+    "say": "too few to say"
+   },
+   {
+    "series": "certainty:h2h",
+    "game": "draft",
+    "horizon": 1,
+    "logged": 21,
+    "voided": 0,
+    "scored": 4,
+    "weeks": 4,
+    "brier": null,
+    "se": null,
+    "reference": 0.5,
+    "refBrier": null,
+    "brierRaw": null,
+    "nRaw": 0,
+    "coverage80": null,
+    "say": "too few to say"
+   },
+   {
+    "series": "certainty:h2h",
+    "game": "draft",
+    "horizon": 2,
+    "logged": 21,
     "voided": 0,
     "scored": 3,
     "weeks": 3,
@@ -2509,8 +2923,8 @@
    {
     "series": "certainty:h2h",
     "game": "draft",
-    "horizon": 1,
-    "logged": 16,
+    "horizon": 3,
+    "logged": 19,
     "voided": 0,
     "scored": 2,
     "weeks": 2,
@@ -2526,8 +2940,8 @@
    {
     "series": "certainty:h2h",
     "game": "draft",
-    "horizon": 2,
-    "logged": 16,
+    "horizon": 4,
+    "logged": 15,
     "voided": 0,
     "scored": 1,
     "weeks": 1,
@@ -2539,40 +2953,6 @@
     "nRaw": 0,
     "coverage80": null,
     "say": "too few to say"
-   },
-   {
-    "series": "certainty:h2h",
-    "game": "draft",
-    "horizon": 3,
-    "logged": 15,
-    "voided": 0,
-    "scored": 0,
-    "weeks": 0,
-    "brier": null,
-    "se": null,
-    "reference": 0.5,
-    "refBrier": null,
-    "brierRaw": null,
-    "nRaw": 0,
-    "coverage80": null,
-    "say": "nothing settled yet"
-   },
-   {
-    "series": "certainty:h2h",
-    "game": "draft",
-    "horizon": 4,
-    "logged": 15,
-    "voided": 0,
-    "scored": 0,
-    "weeks": 0,
-    "brier": null,
-    "se": null,
-    "reference": 0.5,
-    "refBrier": null,
-    "brierRaw": null,
-    "nRaw": 0,
-    "coverage80": null,
-    "say": "nothing settled yet"
    },
    {
     "series": "certainty:h2h",
@@ -2613,6 +2993,23 @@
     "game": "draft",
     "horizon": 7,
     "logged": 6,
+    "voided": 0,
+    "scored": 0,
+    "weeks": 0,
+    "brier": null,
+    "se": null,
+    "reference": 0.5,
+    "refBrier": null,
+    "brierRaw": null,
+    "nRaw": 0,
+    "coverage80": null,
+    "say": "nothing settled yet"
+   },
+   {
+    "series": "certainty:sign-now",
+    "game": "draft",
+    "horizon": 2,
+    "logged": 3,
     "voided": 0,
     "scored": 0,
     "weeks": 0,
@@ -2713,6 +3110,40 @@
    {
     "series": "forecast:last",
     "game": "draft",
+    "horizon": 20,
+    "logged": 1,
+    "voided": 0,
+    "scored": 0,
+    "weeks": 0,
+    "brier": null,
+    "se": null,
+    "reference": 0.125,
+    "refBrier": null,
+    "brierRaw": null,
+    "nRaw": 0,
+    "coverage80": null,
+    "say": "nothing settled yet"
+   },
+   {
+    "series": "forecast:last",
+    "game": "draft",
+    "horizon": 21,
+    "logged": 4,
+    "voided": 0,
+    "scored": 0,
+    "weeks": 0,
+    "brier": null,
+    "se": null,
+    "reference": 0.125,
+    "refBrier": null,
+    "brierRaw": null,
+    "nRaw": 0,
+    "coverage80": null,
+    "say": "nothing settled yet"
+   },
+   {
+    "series": "forecast:last",
+    "game": "draft",
     "horizon": 22,
     "logged": 2,
     "voided": 0,
@@ -2772,40 +3203,6 @@
     "brier": null,
     "se": null,
     "reference": 0.125,
-    "refBrier": null,
-    "brierRaw": null,
-    "nRaw": 0,
-    "coverage80": null,
-    "say": "nothing settled yet"
-   },
-   {
-    "series": "forecast:league-place",
-    "game": "draft",
-    "horizon": 3,
-    "logged": 2,
-    "voided": 0,
-    "scored": 0,
-    "weeks": 0,
-    "brier": null,
-    "se": null,
-    "reference": null,
-    "refBrier": null,
-    "brierRaw": null,
-    "nRaw": 0,
-    "coverage80": null,
-    "say": "nothing settled yet"
-   },
-   {
-    "series": "forecast:league-place",
-    "game": "draft",
-    "horizon": 4,
-    "logged": 3,
-    "voided": 0,
-    "scored": 0,
-    "weeks": 0,
-    "brier": null,
-    "se": null,
-    "reference": null,
     "refBrier": null,
     "brierRaw": null,
     "nRaw": 0,
@@ -2816,58 +3213,7 @@
     "series": "forecast:league-place",
     "game": "draft",
     "horizon": 5,
-    "logged": 4,
-    "voided": 0,
-    "scored": 0,
-    "weeks": 0,
-    "brier": null,
-    "se": null,
-    "reference": null,
-    "refBrier": null,
-    "brierRaw": null,
-    "nRaw": 0,
-    "coverage80": null,
-    "say": "nothing settled yet"
-   },
-   {
-    "series": "forecast:league-place",
-    "game": "draft",
-    "horizon": 6,
-    "logged": 3,
-    "voided": 0,
-    "scored": 0,
-    "weeks": 0,
-    "brier": null,
-    "se": null,
-    "reference": null,
-    "refBrier": null,
-    "brierRaw": null,
-    "nRaw": 0,
-    "coverage80": null,
-    "say": "nothing settled yet"
-   },
-   {
-    "series": "forecast:league-place",
-    "game": "draft",
-    "horizon": 22,
-    "logged": 2,
-    "voided": 0,
-    "scored": 0,
-    "weeks": 0,
-    "brier": null,
-    "se": null,
-    "reference": null,
-    "refBrier": null,
-    "brierRaw": null,
-    "nRaw": 0,
-    "coverage80": null,
-    "say": "nothing settled yet"
-   },
-   {
-    "series": "forecast:league-place",
-    "game": "draft",
-    "horizon": 23,
-    "logged": 3,
+    "logged": 16,
     "voided": 0,
     "scored": 0,
     "weeks": 0,
@@ -2884,7 +3230,7 @@
     "series": "forecast:league-place",
     "game": "draft",
     "horizon": 24,
-    "logged": 4,
+    "logged": 16,
     "voided": 0,
     "scored": 0,
     "weeks": 0,
@@ -2898,10 +3244,27 @@
     "say": "nothing settled yet"
    },
    {
-    "series": "forecast:league-place",
+    "series": "forecast:league-points",
     "game": "draft",
-    "horizon": 25,
-    "logged": 3,
+    "horizon": 1,
+    "logged": 1,
+    "voided": 0,
+    "scored": 0,
+    "weeks": 0,
+    "brier": null,
+    "se": null,
+    "reference": null,
+    "refBrier": null,
+    "brierRaw": null,
+    "nRaw": 0,
+    "coverage80": null,
+    "say": "nothing settled yet"
+   },
+   {
+    "series": "forecast:league-points",
+    "game": "draft",
+    "horizon": 2,
+    "logged": 4,
     "voided": 0,
     "scored": 0,
     "weeks": 0,
@@ -2985,6 +3348,40 @@
    {
     "series": "forecast:league-points",
     "game": "draft",
+    "horizon": 20,
+    "logged": 1,
+    "voided": 0,
+    "scored": 0,
+    "weeks": 0,
+    "brier": null,
+    "se": null,
+    "reference": null,
+    "refBrier": null,
+    "brierRaw": null,
+    "nRaw": 0,
+    "coverage80": null,
+    "say": "nothing settled yet"
+   },
+   {
+    "series": "forecast:league-points",
+    "game": "draft",
+    "horizon": 21,
+    "logged": 4,
+    "voided": 0,
+    "scored": 0,
+    "weeks": 0,
+    "brier": null,
+    "se": null,
+    "reference": null,
+    "refBrier": null,
+    "brierRaw": null,
+    "nRaw": 0,
+    "coverage80": null,
+    "say": "nothing settled yet"
+   },
+   {
+    "series": "forecast:league-points",
+    "game": "draft",
     "horizon": 22,
     "logged": 2,
     "voided": 0,
@@ -3053,6 +3450,40 @@
    {
     "series": "forecast:top3",
     "game": "draft",
+    "horizon": 1,
+    "logged": 1,
+    "voided": 0,
+    "scored": 0,
+    "weeks": 0,
+    "brier": null,
+    "se": null,
+    "reference": 0.375,
+    "refBrier": null,
+    "brierRaw": null,
+    "nRaw": 0,
+    "coverage80": null,
+    "say": "nothing settled yet"
+   },
+   {
+    "series": "forecast:top3",
+    "game": "draft",
+    "horizon": 2,
+    "logged": 4,
+    "voided": 0,
+    "scored": 0,
+    "weeks": 0,
+    "brier": null,
+    "se": null,
+    "reference": 0.375,
+    "refBrier": null,
+    "brierRaw": null,
+    "nRaw": 0,
+    "coverage80": null,
+    "say": "nothing settled yet"
+   },
+   {
+    "series": "forecast:top3",
+    "game": "draft",
     "horizon": 3,
     "logged": 2,
     "voided": 0,
@@ -3106,6 +3537,40 @@
     "game": "draft",
     "horizon": 6,
     "logged": 3,
+    "voided": 0,
+    "scored": 0,
+    "weeks": 0,
+    "brier": null,
+    "se": null,
+    "reference": 0.375,
+    "refBrier": null,
+    "brierRaw": null,
+    "nRaw": 0,
+    "coverage80": null,
+    "say": "nothing settled yet"
+   },
+   {
+    "series": "forecast:top3",
+    "game": "draft",
+    "horizon": 20,
+    "logged": 1,
+    "voided": 0,
+    "scored": 0,
+    "weeks": 0,
+    "brier": null,
+    "se": null,
+    "reference": 0.375,
+    "refBrier": null,
+    "brierRaw": null,
+    "nRaw": 0,
+    "coverage80": null,
+    "say": "nothing settled yet"
+   },
+   {
+    "series": "forecast:top3",
+    "game": "draft",
+    "horizon": 21,
+    "logged": 4,
     "voided": 0,
     "scored": 0,
     "weeks": 0,
@@ -3190,10 +3655,10 @@
     "series": "h2h-score",
     "game": "draft",
     "horizon": 0,
-    "logged": 24,
+    "logged": 34,
     "voided": 0,
-    "scored": 6,
-    "weeks": 3,
+    "scored": 10,
+    "weeks": 5,
     "brier": null,
     "se": null,
     "reference": null,
@@ -3207,10 +3672,10 @@
     "series": "h2h-win",
     "game": "draft",
     "horizon": 0,
-    "logged": 36,
+    "logged": 51,
     "voided": 0,
-    "scored": 3,
-    "weeks": 3,
+    "scored": 5,
+    "weeks": 5,
     "brier": null,
     "se": null,
     "reference": 0.5,
@@ -3224,7 +3689,7 @@
     "series": "h2h-win",
     "game": "draft",
     "horizon": 1,
-    "logged": 24,
+    "logged": 32,
     "voided": 0,
     "scored": 0,
     "weeks": 0,
@@ -3269,7 +3734,7 @@
     "brierRaw": null,
     "nRaw": 0,
     "coverage80": null,
-    "say": "nothing settled yet"
+    "say": "none scored"
    },
    {
     "series": "h2h-win",
@@ -3286,7 +3751,7 @@
     "brierRaw": null,
     "nRaw": 0,
     "coverage80": null,
-    "say": "nothing settled yet"
+    "say": "none scored"
    },
    {
     "series": "h2h-win",
@@ -3309,10 +3774,10 @@
     "series": "waiver-land",
     "game": "draft",
     "horizon": 0,
-    "logged": 12,
-    "voided": 5,
-    "scored": 7,
-    "weeks": 2,
+    "logged": 25,
+    "voided": 11,
+    "scored": 14,
+    "weeks": 3,
     "brier": null,
     "se": null,
     "reference": 0.75,
@@ -3325,7 +3790,7 @@
   ]
  },
  "limits": [
-  "This rests on 13 gameweeks (GW3 to GW15) of one season; every interval is wide. A bootstrap over so few weeks runs narrow, so each half-width is widened by the t to normal ratio (1.083).",
+  "This rests on 15 gameweeks (GW3 to GW17) of one season; every interval is wide. A bootstrap over so few weeks runs narrow, so each half-width is widened by the t to normal ratio (1.071).",
   "Weeks are the unit: the same players recur week after week, so player-weeks are not independent and are never resampled one by one.",
   "Forecasts are rebuilt as the engine would have made them before each deadline, but without that week's injury flags, team news or desk research, which the live engine sees; part of any gap is that.",
   "No map is offered for the chance of starting or of playing: without flags the rebuilt forecasts over-state starts, while as issued with flags in GW6–12 they under-stated them, so a map fitted here has the wrong sign.",
@@ -3335,7 +3800,7 @@
   "No double or blank gameweek falls in the window, so nothing here speaks for one.",
   "Every map here is reported beside the forecasts, never applied to the solver's inputs: a correction drives only after three transitions ahead and a two-week hold-out.",
   "Team ranges are tested on random and optimised elevens, not on the manager's own picks week by week, which are too few to score.",
-  "Do not apply these ranges to the plan's own eleven or a wildcard eleven: for top-rated elevens the plain 90% range held 90% here (92%, 88–96, in an outside check) and the widened ones 97% and 93%; their open error is the centre, which runs low for the plan's sides, and the conformal range leans high.",
+  "Do not apply these ranges to the plan's own eleven or a wildcard eleven: for top-rated elevens the plain 90% range held 90% here (92%, 88–96, in an outside check) and the widened ones 96% and 94%; their open error is the centre, which runs low for the plan's sides, and the conformal range leans high.",
   "Claim-by-claim land odds have shown no skill on 16 lodged claims (Brier 0.273 against 0.188 for a flat three in four); a claim shown as certain has landed 9 times in 10.",
   "Bookmaker prices are in the block for 2 gameweek(s) only (GW7, GW8), too few to say whether the engine or the market is better calibrated.",
   "Classic and Draft forecasts are scored apart and never added together; the player-level rows above serve both games.",

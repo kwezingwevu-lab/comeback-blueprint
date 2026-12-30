@@ -1,0 +1,6 @@
+<!doctype html><html><head><meta charset="utf-8"><title>min</title>
+<script>
+// control page for qa/blindprobe.js: no app code at all. Seeds once per tab (window.name), then the test reloads it. Opened with ?keeper it only holds the store open.
+window.__probe={len:localStorage.length,seeded:localStorage.getItem('__seeded'),name:window.name,n:localStorage.getItem('__n'),origin:self.origin,ss:(function(){try{return sessionStorage.length;}catch(e){return 'E';}})(),nav:(performance.getEntriesByType('navigation')[0]||{}).type};
+if(window.name!=='__ctl'&&location.search!=='?keeper'){window.name='__ctl';localStorage.clear();localStorage.setItem('__seeded','1');for(var i=0;i<16;i++)localStorage.setItem('k'+i,new Array(200).join('x'+i));try{sessionStorage.setItem('s','1');}catch(e){}}
+</script></head><body>control</body></html>

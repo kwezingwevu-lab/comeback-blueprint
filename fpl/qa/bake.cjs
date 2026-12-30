@@ -25,7 +25,8 @@
  *       the player in, the player out, the gameweek and the price paid; the points each has scored
  *       since are derived from the per-gameweek lines the same way the reference interface does it,
  *       and the buyer's figure is cross-checked against the published squads, a second source.
- *   A7  pipeline/intel.js: asOf is an ISO instant; every note and every source carries a date; every
+ *   A7  pipeline/intel.js: asOf is an ISO instant; every note and every source carries a date and fits the
+ *       limits of the page that prints it, read from the page's code, and the chain stops at its first stage on one that does not (E-278); every
  *       odds row is [HOME, AWAY, h, d, a] with prices above 1, both clubs real and the pairing a real
  *       fixture of that gameweek; every start override has p in (0, 1] and a dated why; and the Draft
  *       horizon is READ from d_details.json's league.drafts (§7.12), proved by baking a feeds tree
@@ -421,12 +422,16 @@ function ledgerRows(block) {
        picks, which the history side does not count yet. And a buyer who is later sold goes on scoring in his history after he
        has left the picks: van Ewijk, bought in GW7 and sold in GW13, had 14 points since against 5 while held. `pi`, the
        points since that the interface shows, is unchanged and still runs to the last finished gameweek. */
-    const log = block.classic.transfersLog, sold = log.filter((x) => x.out === t.in && (x.gw > t.gw || (x.gw === t.gw && String(x.at) > String(t.at)))).sort((a, b) => a.gw - b.gw)[0];
-    const end = Math.min(last, sold ? sold.gw - 1 : last);
     // a Free Hit gameweek's picks are the one-week squad: a held buyer is out of them and still scores in his history, so that week is left out of both sides
     const fhWeek = {}; block.classic.gws.forEach((g) => { if (g.chip === "freehit") fhWeek[g.gw] = true; });
-    let piHeld = 0; for (let g = t.gw; g <= end; g++) if (!fhWeek[g]) piHeld += hi[g] ? hi[g][1] : 0;
-    const fromPicks = block.classic.gws.filter((g) => g.gw >= t.gw && g.gw <= end && !fhWeek[g.gw]).reduce((a, g) => { const k = g.picks.find((x) => x.id === t.in); return a + (k ? (k.pts || 0) : 0); }, 0);
+    /* (22 Dec 2026, E-263) A Free Hit signing is his for that week alone: he is compared on that week's one-week squad and on no later week. A player
+       sold in a Free Hit week is back the week after, so that sale ends no hold; inside the week itself it does. Until GW16 closed no finished week had
+       followed the Free Hit, and the nine GW15 signings who scored in GW16 then read as still held. */
+    const one = fhWeek[t.gw] === true, counts = (g) => (one ? g === t.gw : !fhWeek[g]);
+    const log = block.classic.transfersLog, sold = log.filter((x) => x.out === t.in && ((x.gw > t.gw && !fhWeek[x.gw]) || (x.gw === t.gw && String(x.at) > String(t.at)))).sort((a, b) => a.gw - b.gw)[0];
+    const end = Math.min(last, sold ? sold.gw - 1 : last, one ? t.gw : last);
+    let piHeld = 0; for (let g = t.gw; g <= end; g++) if (counts(g)) piHeld += hi[g] ? hi[g][1] : 0;
+    const fromPicks = block.classic.gws.filter((g) => g.gw >= t.gw && g.gw <= end && counts(g.gw)).reduce((a, g) => { const k = g.picks.find((x) => x.id === t.in); return a + (k ? (k.pts || 0) : 0); }, 0);
     const shape = Number.isInteger(t.in) && Number.isInteger(t.out) && Number.isInteger(t.gw) && typeof t.inCost === "number" && typeof t.outCost === "number" && typeof t.at === "string";
     return { gw: t.gw, in: t.in, out: t.out, paid: t.inCost, pi, po, piHeld, heldTo: end, fromPicks, shape, known: !!P[t.in] && !!P[t.out] };
   });
@@ -452,11 +457,34 @@ if (repo && repo.classic.transfersLog.length) {
   // a buyer later sold: his history after the sale must not be counted against the picks he is no longer in
   const resold = ledgerRows(repo).filter((r) => r.heldTo < repo.gw.lastDone && r.pi !== r.piHeld);
   // a Free Hit week: the buyer taken out of one finished week's picks. Marked as a Free Hit week the check still agrees; not marked, it does not.
-  const fhT = repo.classic.transfersLog.map((x) => ({ x, g: repo.classic.gws.find((w) => w.gw > x.gw && w.gw <= repo.gw.lastDone && w.picks.some((k) => k.id === x.in && (k.pts || 0) !== 0) && !repo.classic.transfersLog.some((y) => y.out === x.in && y.gw <= w.gw && y.gw > x.gw)) })).filter((z) => z.g)[0];
+  // The week is one with no move of its own and is not the block's Free Hit week: marking a week of real moves would turn them into one-week moves (E-263).
+  const isFh = (g) => repo.classic.gws.some((w) => w.gw === g && w.chip === "freehit"), quiet = (w) => w.chip !== "freehit" && !repo.classic.transfersLog.some((y) => y.gw === w.gw);
+  const fhT = repo.classic.transfersLog.filter((x) => !isFh(x.gw)).map((x) => ({ x, g: repo.classic.gws.find((w) => w.gw > x.gw && w.gw <= repo.gw.lastDone && quiet(w) && w.picks.some((k) => k.id === x.in && (k.pts || 0) !== 0) && !repo.classic.transfersLog.some((y) => y.out === x.in && y.gw <= w.gw && y.gw > x.gw)) })).filter((z) => z.g)[0];
   const fhOn = JSON.parse(JSON.stringify(repo)), fhOff = JSON.parse(JSON.stringify(repo));
   if (fhT) [fhOn, fhOff].forEach((blk, i) => { const w = blk.classic.gws.find((y) => y.gw === fhT.g.gw); w.picks = w.picks.filter((k) => k.id !== fhT.x.in); if (i === 0) w.chip = "freehit"; });
   ok("A6 mutation: a held buyer taken out of one finished week's picks agrees when that week is marked a Free Hit week and disagrees when it is not" + (fhT ? " (GW" + fhT.g.gw + ")" : " (no held buyer has scored in a later finished week to try it on)"),
     !fhT || (off(ledgerRows(fhOn)) === 0 && off(ledgerRows(fhOff)) === 1), fhT ? "marked " + off(ledgerRows(fhOn)) + " off · not marked " + off(ledgerRows(fhOff)) + " off" : "");
+  /* E-263: a Free Hit move planted in a quiet finished week that has a finished week after it, built from the block: a buyer he holds through it (B) goes
+     out for a player he does not own (X), for that week. B stays held past it, X is held in that week alone, and both agree with the picks. The same plant
+     without the chip's mark is an ordinary move, which the picks of the week after contradict; and a point on X's pick in the Free Hit week is caught. */
+  const H = (id, g) => { const p = repo.players.find((q) => q.id === id), h = p && p.h && p.h[g]; return h ? h[1] || 0 : 0; };
+  let plant = null;
+  repo.classic.gws.forEach((w) => {
+    const w2 = repo.classic.gws.find((v) => v.gw === w.gw + 1);
+    if (plant || !quiet(w) || !w2 || w2.chip === "freehit" || w2.gw > repo.gw.lastDone) return;
+    const buy = repo.classic.transfersLog.find((x) => !isFh(x.gw) && x.gw < w.gw && [w, w2].every((v) => v.picks.some((k) => k.id === x.in)) && H(x.in, w2.gw) !== 0 && !repo.classic.transfersLog.some((y) => y.out === x.in && y.gw > x.gw && y.gw <= w2.gw));
+    const X = repo.players.find((p) => H(p.id, w.gw) !== 0 && H(p.id, w2.gw) !== 0 && !repo.classic.gws.some((v) => v.picks.some((k) => k.id === p.id)));
+    if (buy && X) plant = { w: w.gw, B: buy, X: X.id };
+  });
+  const withPlant = (chip, extra) => { const c = JSON.parse(JSON.stringify(repo)), w = c.classic.gws.find((v) => v.gw === plant.w), k = w.picks.find((q) => q.id === plant.B.in);
+    k.id = plant.X; k.pts = H(plant.X, plant.w) + (extra || 0); w.chip = chip; c.classic.transfersLog.push({ gw: plant.w, in: plant.X, out: plant.B.in, inCost: 5, outCost: 5, at: "2026-01-01T00:00:00Z" }); return ledgerRows(c); };
+  const rowOf = (rows, id, g) => rows.find((r) => r.in === id && r.gw === g);
+  const pOn = plant ? withPlant("freehit") : null, pOff = plant ? withPlant(w0(plant.w)) : null, pPt = plant ? withPlant("freehit", 1) : null;
+  function w0(g) { return repo.classic.gws.find((v) => v.gw === g).chip; }
+  const own = ledgerRows(repo).filter((r) => isFh(r.gw));
+  ok("A6 mutation: a Free Hit signing is compared on that week's squad alone and the player he replaced stays held past it; the same move without the chip's mark, or with one point on his pick, is caught" + (plant ? " (planted in GW" + plant.w + ")" : " (no quiet finished week to plant one in)") + "; the block's own Free Hit signings agree on their week (" + own.length + ")",
+    own.every((r) => r.heldTo <= r.gw && r.piHeld === r.fromPicks) && (!plant || (off(pOn) === 0 && rowOf(pOn, plant.X, plant.w).heldTo === plant.w && rowOf(pOn, plant.X, plant.w).piHeld !== 0 && rowOf(pOn, plant.B.in, plant.B.gw).heldTo > plant.w && off(pOff) > 0 && off(pPt) === 1)),
+    plant ? "with the mark " + off(pOn) + " off · without it " + off(pOff) + " off · a point on his pick " + off(pPt) + " off" : "");
   ok("A6 mutation: one point planted on a buyer's pick in the gameweek he was bought no longer agrees with his history; the block read one gameweek earlier (its last gameweek live, not finished) still agrees; and a buyer sold since is checked on the weeks he was held (" + (resold.length ? resold.length + " such, whose points since differ from his points while held, so the older comparison fails on him" : "none in this block has scored since leaving") + ")",
     !!t && off(ledgerRows(repo)) === 0 && off(ledgerRows(planted)) === 1 && off(ledgerRows(early)) === 0 && resold.every((r) => r.pi !== r.fromPicks && r.piHeld === r.fromPicks),
     t ? "planted " + off(ledgerRows(planted)) + " off · one gameweek earlier " + off(ledgerRows(early)) + " off" : "no transfer inside the finished gameweeks to plant on");
@@ -476,6 +504,59 @@ if (INTEL) {
   ok("A7 every note carries a date (" + (INTEL.notes || []).length + " notes) and every source carries a date (" + (INTEL.sources || []).length + " sources)",
     (INTEL.notes || []).length > 0 && (INTEL.sources || []).length > 0 && undatedNotes.length === 0 && undatedSources.length === 0,
     "undated notes: " + undatedNotes.map((n) => JSON.stringify(n.slice(0, 70))).join(" · ") + " undated sources: " + undatedSources.map((s) => JSON.stringify(s.slice(0, 70))).join(" · "));
+  /* E-263 (22 Dec 2026): the Lab tab prints a source to 400 characters and the Command tab drops a note of 2,000 or more; a longer one is caught here,
+     before the solve, and not by the page's own check after it.
+     E-278 (25 Dec 2026): the limits are no longer typed here. pipeline/intel_limits.cjs reads them from the page's own code (src/ui.jsx) and measures
+     the texts; the chain runs it as its first stage (LIMITS, before the pull) and this suite measures with the same two functions, so the page,
+     the chain and the gate cannot drift apart. The Lab's count of source lines (the first 60) is held here too, so the list is trimmed or the page's
+     limit raised with its test before a line falls off the end. */
+  const LIM = require(path.join(ROOT, "pipeline", "intel_limits.cjs"));
+  let lim = null, limWhy = "";
+  try { lim = LIM.readLimits(fs.readFileSync(path.join(ROOT, "src", "ui.jsx"), "utf8")); } catch (e) { limWhy = String((e && e.message) || e); }
+  ok("A7 the page's text limits are read from src/ui.jsx: a desk note under " + (lim ? lim.noteBelow.toLocaleString("en-US") : "?") + " characters, a source line at most " + (lim ? lim.srcMax : "?") + ", at most " + (lim ? lim.srcRows : "?") + " source lines",
+    lim !== null && [lim.noteBelow, lim.srcMax, lim.srcRows, lim.noteRows].every((n) => Number.isInteger(n) && n > 0), limWhy);
+  const notRead = (ui) => { try { LIM.readLimits(ui); return false; } catch (e) { return e.limitNotRead === true; } };
+  ok("A7 mutation: a page with no length guard, an empty page and a page that is not text are each refused, never read as no limit", notRead("const x = 1;") && notRead("") && notRead(null), "");
+  const UI = fs.readFileSync(path.join(ROOT, "src", "ui.jsx"), "utf8"), GUARD = 's.length < ' + (lim ? lim.noteBelow : 0) + ' ? s : ""', atCmd = UI.indexOf("function commandView(");
+  const uiWith = (f) => UI.slice(0, atCmd) + UI.slice(atCmd).replace(GUARD, f), decoy = 'function early() { const txt = function (s) { return typeof s === "string" && s.length > 0 && s.length < 9000 ? s : ""; }; }\n';
+  ok("A7 mutation: a changed limit in commandView is read as changed, a same-shaped guard in an earlier function is not taken for it, and a commandView whose own guard is gone is refused",
+    lim !== null && LIM.readLimits(uiWith('s.length < 1500 ? s : ""')).noteBelow === 1500 && LIM.readLimits(decoy + UI).noteBelow === lim.noteBelow && notRead(decoy + uiWith('s.length <= 1500 ? s : ""')), "");
+  /* If the page could not be read the check above is red; the texts are still measured, against the limits as they stood on 25 Dec 2026. */
+  const L = lim || { noteBelow: 2000, srcMax: 400, srcRows: 60, noteRows: 40 };
+  const tooLong = (I) => LIM.measure(I, L).length;
+  ok("A7 every source is short enough for the page to print whole (" + L.srcMax + " characters) and every note too (under " + L.noteBelow.toLocaleString("en-US") + "), no source carries a UTC time without its date, and the " + (INTEL.sources || []).length + " source lines are within the " + L.srcRows + " the Lab lists",
+    tooLong(INTEL) === 0, LIM.measure(INTEL, L).join(" · ") + " (longest source " + Math.max(...(INTEL.sources || [""]).map((x) => String(x).length)) + ", longest note " + Math.max(...(INTEL.notes || [""]).map((x) => String(x).length)) + ")");
+  const dated = (n) => Array.from({ length: n }, (_, i) => "1 Dec 2026 line " + i);
+  ok("A7 mutation: a source one character over the limit, a note at the limit, one source line too many, a source with an undated UTC time and a note that is not text are each caught; texts at the limits pass",
+    tooLong({ sources: ["x".repeat(L.srcMax + 1)], notes: [] }) === 1 && tooLong({ sources: [], notes: ["x".repeat(L.noteBelow)] }) === 1 &&
+    tooLong({ sources: dated(L.srcRows + 1), notes: [] }) === 1 && tooLong({ sources: ["read at 10:45Z"], notes: [] }) === 1 && tooLong({ sources: [], notes: [7] }) === 1 &&
+    tooLong({ sources: ["x".repeat(L.srcMax)].concat(dated(L.srcRows - 1)), notes: ["x".repeat(L.noteBelow - 1)] }) === 0 && tooLong({ sources: ["read on 25 Dec 10:45Z"], notes: [] }) === 0 &&
+    tooLong({ sources: [], notes: dated(L.noteRows + 1) }) === 1 && tooLong({}) === 2 && tooLong({ sources: [], notes: "one long string" }) === 1, "");
+  /* The chain's first stage, run for real on a copy: the chain script, the module and the page's code as they stand, and a pipeline/intel.js made here.
+     The copy holds no pull script, so a run that passes LIMITS stops at the next stage with "not found" (127) and nothing reaches the network. */
+  const chainRun = (name, intelText, dropStage) => {
+    const d = path.join(TMP, name); fs.mkdirSync(path.join(d, "pipeline"), { recursive: true }); fs.mkdirSync(path.join(d, "src"), { recursive: true });
+    const sh = fs.readFileSync(path.join(ROOT, "pipeline", "fullchain.sh"), "utf8");
+    fs.writeFileSync(path.join(d, "pipeline", "fullchain.sh"), dropStage ? sh.split("\n").filter((l) => !/intel_limits\.cjs/.test(l) || /^#/.test(l)).join("\n") : sh);
+    fs.copyFileSync(path.join(ROOT, "pipeline", "intel_limits.cjs"), path.join(d, "pipeline", "intel_limits.cjs"));
+    fs.copyFileSync(path.join(ROOT, "src", "ui.jsx"), path.join(d, "src", "ui.jsx"));
+    fs.writeFileSync(path.join(d, "pipeline", "intel.js"), intelText);
+    const r = spawnSync("bash", [path.join(d, "pipeline", "fullchain.sh"), d, "none"], { encoding: "utf8", timeout: 60000 });
+    return { status: r.status, out: String(r.stdout || "") + String(r.stderr || "") };
+  };
+  const overNote = 'module.exports = { notes: ["25 Dec 2026 " + "x".repeat(' + L.noteBelow + ')], sources: ["25 Dec 2026 a source"] };\n';
+  const fitNote = 'module.exports = { notes: ["25 Dec 2026 a note"], sources: ["25 Dec 2026 a source"] };\n';
+  const stopped = (r) => r.status === 1 && /^LIMITS 1 /m.test(r.out) && /^OVER: note 0 is /m.test(r.out) && !/^PULL /m.test(r.out);
+  const cOver = chainRun("chain_over", overNote, false), cFit = chainRun("chain_fit", fitNote, false), cDrop = chainRun("chain_drop", overNote, true);
+  ok("A7 the chain stops at LIMITS on a desk note the page would drop: exit 1, the note named, and the pull never starts", stopped(cOver), "exit " + cOver.status + " · " + cOver.out.slice(0, 300).replace(/\n/g, " | "));
+  const cBroken = [["chain_throw", 'throw new Error("typo");\n'], ["chain_none", "module.exports = {};\n"]].map(([n, t]) => chainRun(n, t, false));
+  const cSrc = chainRun("chain_src", 'module.exports = { notes: ["25 Dec 2026 a note"], sources: ["x".repeat(' + (L.srcMax + 1) + ')] };\n', false);
+  ok("A7 the chain stops at LIMITS, before the pull, on an intel.js that does not load, on one that exports no texts (exit 2 each) and on a source line that is too long (exit 1)",
+    cBroken.every((r) => r.status === 2 && /^LIMITS 2 /m.test(r.out) && !/^PULL /m.test(r.out)) && cSrc.status === 1 && /^LIMITS 1 /m.test(cSrc.out) && !/^PULL /m.test(cSrc.out), cBroken.concat([cSrc]).map((r) => r.status).join(","));
+  ok("A7 the chain passes LIMITS on texts that fit and goes on to the pull, its next stage", /^LIMITS 0 /.test(cFit.out) && /^PULL 127 /m.test(cFit.out) && cFit.status === 127 && cFit.out.indexOf("LIMITS 0 ") < cFit.out.indexOf("PULL 127 "),
+    "exit " + cFit.status + " · " + cFit.out.slice(0, 300).replace(/\n/g, " | "));
+  ok("A7 mutation: with the LIMITS stage taken out of the chain the same note reaches the pull, so the check above would be red", !stopped(cDrop) && !/^LIMITS /m.test(cDrop.out) && /^PULL 127 /m.test(cDrop.out),
+    "exit " + cDrop.status + " · " + cDrop.out.slice(0, 300).replace(/\n/g, " | "));
 
   /* The odds are dated 26 Sep and the repo block is baked from the 26 Sep feeds, so the fixtures the
      rows must match are the repo block's; the club list is the season's twenty either way. */
@@ -523,6 +604,31 @@ if (INTEL) {
       g != null && lateCites("Out (Some Outlet, " + stamp + ").", dlOf[g]).length === 1 && lateCites("Out (Some Outlet, " + stamp + " 09:00Z).", dlOf[g] + 7 * 86400000).length === 0,
       "gameweek " + g + ", stamp " + stamp);
   }
+
+  /* E-263 (22 Dec 2026): a Draft claims list decided by hand is dated to the minute and before that gameweek's waiver run, gives its reason, and
+     names every player by name and club. Whether the game would take each line is the builder's own refusal (qa/mc_optimisers.cjs). */
+  const wvOf = {}; { const ev = ((repo || got || {}).draft || {}).events || {}; Object.keys(ev).forEach((g) => { wvOf[g] = Date.parse(ev[g] && ev[g].wv); }); }
+  const handAt = (s) => { const m = /^(\d{1,2}) ([A-Z][a-z]{2}) (\d{4}), (\d{2}):(\d{2}) SAST$/.exec(String(s)), mo = m ? MON[m[2].toLowerCase()] : null; return m && mo != null ? Date.UTC(+m[3], mo, +m[1], +m[4] - 2, +m[5]) : NaN; };
+  const handBad = (g, c, wv) => { const bad = [], at = handAt(c && c.at), nameOk = (k) => typeof k === "string" && k.split("|").length === 2 && k.split("|")[0].length > 0 && T.has(k.split("|")[1]);
+    if (!isFinite(at)) bad.push("no date to the minute"); else if (!(isFinite(wv) && at < wv)) bad.push("not before GW" + g + "'s waiver run");
+    if (!(c && typeof c.why === "string" && c.why.length > 20 && c.why.length < 600)) bad.push("no reason, or one the page would not show");
+    if (!(c && Array.isArray(c.list) && c.list.length && c.list.every((q) => Array.isArray(q) && q.length === 2 && q.every(nameOk)))) bad.push("a line that is not two players by name and club");
+    return bad; };
+  const hands = Object.keys(INTEL.claims || {}), handOff = hands.map((g) => [g, handBad(g, INTEL.claims[g], wvOf[g])]).filter((x) => x[1].length);
+  ok("A7 every Draft claims list decided by hand (E-263) is dated before its gameweek's waiver run, gives its reason and names every player by name and club — " + (hands.length ? "gameweeks " + hands.join(",") : "none on file"),
+    handOff.length === 0, handOff.map((x) => "GW" + x[0] + ": " + x[1].join(", ")).join(" · "));
+  { const club = Array.from(T)[0], wv0 = Date.UTC(2026, 11, 25, 11), good = { at: "22 Dec 2026, 15:20 SAST", why: "A reason long enough to read.", list: [["One|" + club, "Two|" + club]] }, w = (o) => handBad(17, Object.assign({}, good, o), wv0).length;
+    ok("A7 mutation: a list decided by hand with no time, dated after the run, with no reason, with an unknown club or with a line of one player is caught, and a good one passes",
+      w({}) === 0 && w({ at: "22 Dec 2026" }) === 1 && w({ at: "25 Dec 2026, 13:01 SAST" }) === 1 && w({ why: "" }) === 1 && w({ list: [["One|ZZZ", "Two|" + club]] }) === 1 && w({ list: [["One|" + club]] }) === 1 && w({ list: [] }) === 1, ""); }
+
+  /* E-263 (22 Dec 2026, the independent read): the page prints the desk research baked into its block. A start chance or a claims list edited in
+     pipeline/intel.js after the bake stayed out of the page with every suite green, so the block is held to the file as it stands. */
+  { const same = (a, b) => JSON.stringify(a) === JSON.stringify(JSON.parse(JSON.stringify(b))), offIn = (I) => Object.keys(Object.assign({}, I, INTEL)).filter((k) => !same(I[k], INTEL[k] === undefined ? null : INTEL[k]) && !(I[k] === undefined && INTEL[k] === undefined));
+    const BI = repo && repo.intel ? repo.intel : null, offK = BI ? offIn(BI) : ["no block"];
+    ok("A7 the shipped block carries pipeline/intel.js as it stands (start chances, claims decided by hand, notes, sources, odds), so an edit after the bake cannot stay out of the page unseen", !!BI && offK.length === 0, "differs in: " + offK.join(", "));
+    if (BI) { const cp = () => JSON.parse(JSON.stringify(INTEL)), m1 = cp(), m2 = cp(), m3 = cp(), g1 = Object.keys(m1.start)[0], k1 = Object.keys(m1.start[g1])[0];
+      m1.start[g1][k1].p = Math.round((1 - m1.start[g1][k1].p) * 100) / 100 + 0.01; m2.claims = Object.assign({}, m2.claims, { 38: { at: "x", list: [], why: "y" } }); m3.notes = m3.notes.slice(1);
+      ok("A7 mutation: one start chance, one claims list or one note that is not the file's is caught, each named, and the file against itself is not", offIn(cp()).length === 0 && offIn(m1).join() === "start" && offIn(m2).join() === "claims" && offIn(m3).join() === "notes", [offIn(m1), offIn(m2), offIn(m3)].map((x) => x.join()).join(" · ")); } }
 
   /* market5 anchors: a team code and numbers in range, so a typo cannot ride in as an anchor. */
   const badM5 = Object.keys(INTEL.market5 || {}).filter((t) => !(T.has(t) && Object.keys(INTEL.market5[t]).every((k) => (k === "xg" && INTEL.market5[t].xg > 0 && INTEL.market5[t].xg < 5) || (k === "cs" && INTEL.market5[t].cs > 0 && INTEL.market5[t].cs < 1))));

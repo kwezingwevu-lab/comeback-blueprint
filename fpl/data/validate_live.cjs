@@ -19,20 +19,17 @@ for (const k of KEYS) ok(`key ${k}`, k in L);
 if (L.survivor) ok("survivor block is ids and scores only", Array.isArray(L.survivor.members) && L.survivor.members.every((m) => Object.keys(m).sort().join(",") === "entry,gws" && Number.isInteger(m.entry) && m.gws.every((r) => Array.isArray(r) && r.length === 3 && r.every(Number.isFinite))), String(L.survivor.members && L.survivor.members.length));
 // The finishing forecast's feed (4 Dec 2026, pipeline/forecast.cjs), when a refresh has written it: entry ids, team names and
 // scores only. A feed that failed carries only its time and why; either way no personal name key appears anywhere in it.
-// E-259: a personal-name key is any key that ENDS in one of the three (a fixture row's entry_1_player_name), not only the
-// three whole keys: the whole-key form read a prefixed key as clean.
 const NAMED_KEY = /"(?:[A-Za-z0-9$]+_)*(?:player_first_name|player_last_name|player_name)"\s*:|"short_name"\s*:/;
 if (L.forecastFeed) {
   const F = L.forecastFeed, H2H_ROW = "entry,entry_name,matches_drawn,matches_lost,matches_played,matches_won,points_for,rank,total", MINE_ROW = "bye,event,ko,opp";
   const text = JSON.stringify(F), named = NAMED_KEY.test(text);
-  // E-259 (19 Dec 2026's third read): a head-to-head table's tag, when the fetcher writes one: whole, part with rows and its why, or none
-  // with no rows (the fourth read: a part with no rows printed "not in the part of its table read" for a table of which nothing was read)
+  if (F.cup && Object.hasOwn(F.cup, "rounds")) {
+    ok("Overall Cup results are final, correctly attributed and contain no names",
+      require("../pipeline/cup_results.cjs").valid(F.cup.rounds, L.entry.id, L.events), "invalid cup record");
+  }
   const tableOk = (h) => h.table === undefined || ((h.table === "whole" || h.table === "part" || h.table === "none") &&
     (h.table !== "none" || (Array.isArray(h.standings) && h.standings.length === 0)) &&
     (h.table !== "part" || (typeof h.why === "string" && h.why.length > 0 && Array.isArray(h.standings) && h.standings.length > 0)));
-  // 19 Dec 2026's fifth read: the keys alone passed a table row whose entry was 0 and a fixture of his against himself, so each value is
-  // held too: an entry or an opponent is a positive id or null (the league average's row; the average or a bye as his opponent), never
-  // his own entry as his opponent, a fixture's gameweek is GW1 to GW38, and bye and ko are true or false
   const meId = L.entry && Number.isInteger(L.entry.id) ? L.entry.id : null, idOk = (v) => v === null || (Number.isInteger(v) && v > 0);
   const rowOk = (r) => Object.keys(r).sort().join(",") === H2H_ROW && idOk(r.entry);
   const mineOk = (m) => Object.keys(m).sort().join(",") === MINE_ROW && Number.isInteger(m.event) && m.event >= 1 && m.event <= 38 && idOk(m.opp) &&

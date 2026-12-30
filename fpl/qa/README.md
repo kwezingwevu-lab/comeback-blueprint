@@ -101,3 +101,38 @@ deadline, the scoring on hand numbers, the Part J verdict, determinism, the stal
 consumer, N3, copy safety and certainty; since the review of 5 Dec also the same copy at a new generation time (nothing rewritten),
 confirmedAt and the stale test, unreadable files kept byte for byte, a rejected row breaking the bound, every printed lineup
 logged once, and the verdict's leads-outnumber-losses rule. Each rule carries a mutation that must go red. About 60 s; no network.
+
+## Browser checks for deadlines and offline updates
+
+After `node build.cjs`, run `node qa/rollover.cjs` and `node qa/rollover.cjs webkit` separately.
+Chromium accepts `CHROMIUM_PATH` for an existing executable. These supplemental checks serve
+the built files on a temporary loopback port. They advance the browser clock through the
+snapshot's deadline, the end of play and the next Draft waiver run. They check that stale
+moves disappear and any available next plan remains reachable until its own cutoff.
+The Chromium run also checks that an interrupted update leaves the last working page
+available offline and that the worker leaves other apps' storage and caches alone.
+
+### Optional private match panel
+
+The release page and downloaded file work without an API. A private preview host
+can offer a read-only calendar during a locked week by adding
+`<meta name="fpl-match-status" content="enabled">` to the served HTML head and
+routing `/fpl/status.json` to `require("./preview/fpl-status.cjs")(req, res)`
+from the `fpl/` directory. Load the module once. It expects the original URL.
+A recent Node 22 release (22.21 or later) supports the host's HTTPS proxy configuration.
+Keep the handler on the same protected origin as the page.
+
+The handler fetches the two public bootstrap feeds and the fixtures list. It returns
+only match counts, confirmation state, the gameweek number, UTC calendar times and the
+oldest feed timestamp. It coalesces requests, caches valid data for at most a minute
+and backs off for 15 seconds on failure. It refuses redirects, invalid clocks,
+different gameweeks, inconsistent match fields and feeds older than ten minutes.
+A failed read removes live values from the panel. Its retry button checks matches.
+The header's refresh button checks for a new build.
+
+Run `node --test preview/status.test.cjs` from `fpl/` for isolated handler checks.
+Both browser rollover runs also simulate an unavailable feed, recovery, invalid and
+stale dates, different deadlines, waiver closure and confirmation of results. These
+checks require no upstream access. The panel never changes the plan, scores, saved
+state or release criteria. A confirmed final result still needs the full refresh,
+solve and verification before a new snapshot can be delivered.

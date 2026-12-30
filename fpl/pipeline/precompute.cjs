@@ -11,7 +11,7 @@
  *   from the PRECOMPUTED block (CONTRACT §2) as `PRE`. Every search can still be re-run in the page on `props.mc.E`.
  *
  * WHAT IT WRITES — { at, hash, claims, trades, transfers, classicSim, h2h, review, draftMoves, changes, december, season, draftAssault,
- *                    forecast, calibration, solio, matchups, certainty, bbSubs }
+ *                    forecast, calibration, solio, nextPlan, matchups, certainty, bbSubs }
  *   matchups    pipeline/matchups.cjs (E-259): every cup and head-to-head match, week by week, each game on its own half, with
  *               the id of the certainty entry that chances each Classic match; folded before the certainty build, which draws
  *               them. Pure and on a fresh engine. The Classic half says why when data/live.json carries no matchup feed.
@@ -133,6 +133,14 @@ function compute() {
     try { const F = readJson("data/forecast.json"); forecast = F && typeof F === "object" && typeof F.at === "string" ? F : { ok: false, why: "no time on the forecast" }; }
     catch (e) { forecast = { ok: false, why: String(e && e.message || e) }; }
   }
+  /* The next gameweek's plan (29 Dec 2026, the manager: "Merge this with the current live app"): data/next_plan.json, written by
+     hand from handover/gw19-plan, folded as it stands with its own time. Player ids only; each part carries the instant it
+     lapses (`until`), and the interface draws nothing after it. Optional: absent or unreadable draws nothing. */
+  let nextPlan = null;
+  if (fs.existsSync(path.join(ROOT, "data", "next_plan.json"))) {
+    try { const N = readJson("data/next_plan.json"); nextPlan = N && typeof N === "object" && N.schema === 2 && typeof N.made === "string" ? N : null; }
+    catch (e) { nextPlan = null; }
+  }
   /* E-228 (30 Nov 2026, the manager's asks on statistical certainty and calibration).
      The calibration scorecard is measured by its own chain stage (pipeline/calibration.cjs --write: data/calibration.json) and
      folded only when it was measured on this block (the same hash); a scorecard from other data draws nothing. */
@@ -141,11 +149,7 @@ function compute() {
     try { const CB = readJson("data/calibration.json"); calibration = CB && typeof CB === "object" && CB.hash === hash && Array.isArray(CB.rows) ? CB : null; }
     catch (e) { calibration = null; }
   }
-  /* E-259 (19 Dec 2026, the manager: "winning every weekly fpl cup and H2H game", "a permanent part of the app and GW by GW
-     objectives"): every match, week by week, folded before the certainty build so it can draw the Classic ones. Pure, on a
-     fresh engine; never throws: each half is worked out on its own, and a failure of the stage itself (the module did not load)
-     folds both halves ok false with a plain reason. The raw message goes to this log, never to the page (19 Dec 2026's second
-     read: it can name a file). */
+  /* E-259: every cup and head-to-head match, week by week, folded before the certainty build. */
   let matchups = null;
   const muLog = function (m) { console.warn("precompute: " + m); };
   try {
@@ -156,7 +160,7 @@ function compute() {
     const why = "the matches could not be worked out in this build";
     matchups = { classic: { game: "classic", ok: false, why, record: [], weeks: [], later: [] }, draft: { game: "draft", ok: false, why, record: null, weeks: [], later: [] } };
   }
-  const payload = { hash, claims, trades, transfers, classicSim, h2h, review, draftMoves, changes: CHANGES, december, season, draftAssault, forecast, calibration, solio, matchups, certainty: null, bbSubs: null };
+  const payload = { hash, claims, trades, transfers, classicSim, h2h, review, draftMoves, changes: CHANGES, december, season, draftAssault, forecast, calibration, solio, nextPlan, matchups, certainty: null, bbSubs: null };
   /* How sure each call is (pipeline/certainty.cjs): built last, from the block above and the plan, on fixed seeds. Its clock is
      held still and its time is the data's own, so the payload is the same bytes on every run (precompute writes only on change). */
   try {

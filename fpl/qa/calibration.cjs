@@ -436,6 +436,9 @@ if (F && block && kit) {
     const shuf = { x: iso.x.slice(), y: iso.y.slice() }; let a = 0, z = shuf.y.length - 1; while (a < z && shuf.y[a] === shuf.y[z]) { a++; z--; } [shuf.y[a], shuf.y[z]] = [shuf.y[z], shuf.y[a]];
     ok("(h) the isotonic map (pool-adjacent-violators on the chance of starting, " + iso.x.length + " steps) is monotone and so is every prediction on a grid of 101; mutation: the map with two steps swapped is caught",
       CAL.isMonotone(iso) && grid.every((v, i) => i === 0 || v >= grid[i - 1] - 1e-12) && iso.x.length > 2 && !CAL.isMonotone(shuf), iso.x.length + " steps");
+    { // E-262: two steps averaged from the same forecast can differ in the sixteenth decimal; that is one place, not a fall. A real fall is.
+      const t = { x: [0.5, 0.98 + 8e-16, 0.98 + 3e-16], y: [0.1, 0.6, 0.9] }, back = { x: [0.5, 0.98, 0.97], y: [0.1, 0.6, 0.9] };
+      ok("(h) two steps at one forecast, apart only by rounding, are monotone; mutation: a step a hundredth back is caught", CAL.isMonotone(t) && t.x[2] < t.x[1] && !CAL.isMonotone(back), ""); }
     const kept = Object.keys(R.maps).filter((k) => R.maps[k].method === "isotonic");
     ok("(h) and every isotonic map the scorecard keeps is monotone (" + kept.length + " kept)", kept.every((k) => CAL.isMonotone(R.maps[k].params)), kept.join(","));
     const three = CAL.build({ root: ROOT, weeks: W.slice(0, 3).map((w) => w.k), nsim: 300, nrand: 20, nbest: 10 });
@@ -593,18 +596,31 @@ if (F && block && kit) {
          Both states are then planted in every run, so the rule bites whichever one the day's ledger is in: the sheet lodged
          as published (nothing void: the check as it stood, verbatim) and a claim never lodged (void). */
       const VOID_WHY = ["claim_not_lodged", "claim_order_changed"], hasOut = (r) => r.outcome != null && Number.isFinite(r.outcome), isVoid = (r) => r.void != null;
+      /* 29 Dec 2026 (E-288, E-193's class again). The fixture's finished week is the block's next gameweek, and GW18 is the last
+         week of December, so December's first-place rows fell due in the fixture for the first time. They settle from the
+         league's month table, which the fixture's block does not carry (no published block has yet): fill() leaves them open,
+         as score_ledger.cjs says it will ("each waits until the block carries the league's month table"), and summarise()
+         counts them as past their week. The rule above read them as rows left unscored. Restated: a month row that is due
+         waits, with no outcome, no void and no stamp, while the block carries no table for exactly its month, and is in
+         neither of the summary's two counts; once the block carries the table it settles like any other row. Both states
+         are planted in every run, at the end of this part. */
+      const isMonth = (r) => !!(r.resolve && r.resolve.type === "classic-league-month");
+      const monthHeld = (r, D) => { const L = ((D.classic && D.classic.leagues) || []).find((x) => x.id === r.resolve.id), M = L && L.month; return !!(M && M.from === r.resolve.from && M.to === r.resolve.to && Number.isFinite(M.rank)); };
+      const waits = (r, D) => isMonth(r) && !monthHeld(r, D);
       const settleFaults = (rows, D, Sm) => { const f = [], dueR = rows.filter((r) => r.resolveGw <= g);
-        dueR.forEach((r) => { if (hasOut(r) === isVoid(r)) f.push({ code: hasOut(r) ? "both" : "open", id: r.id });
+        dueR.forEach((r) => { if (waits(r, D)) { if (hasOut(r) || isVoid(r) || r.scoredAt != null) f.push({ code: "waited", id: r.id }); return; }
+          if (hasOut(r) === isVoid(r)) f.push({ code: hasOut(r) ? "both" : "open", id: r.id });
           else if (isVoid(r) && !(isLand(r) && VOID_WHY.includes(r.void))) f.push({ code: "void", id: r.id });
           if ((hasOut(r) || isVoid(r)) && r.scoredAt !== D.asOf) f.push({ code: "stamp", id: r.id }); });
         rows.filter((r) => r.resolveGw > g).forEach((r) => { if (r.outcome !== null || isVoid(r) || r.scoredAt != null) f.push({ code: "early", id: r.id }); });
-        const nOut = dueR.filter(hasOut).length, nVoid = dueR.filter(isVoid).length;
-        if (Sm.resolved !== nOut || Sm.voided !== nVoid || Sm.resolved + Sm.voided !== dueR.length) f.push({ code: "count", id: "summary " + Sm.resolved + " resolved + " + Sm.voided + " void against " + nOut + " + " + nVoid + " of " + dueR.length + " due" });
+        const nOut = dueR.filter(hasOut).length, nVoid = dueR.filter(isVoid).length, nWait = dueR.filter((r) => waits(r, D) && !hasOut(r) && !isVoid(r)).length;
+        if (Sm.resolved !== nOut || Sm.voided !== nVoid || Sm.resolved + Sm.voided !== dueR.length - nWait) f.push({ code: "count", id: "summary " + Sm.resolved + " resolved + " + Sm.voided + " void against " + nOut + " + " + nVoid + " of " + dueR.length + " due, " + nWait + " waiting on a month table" });
         return f; };
       const codesOf = (f) => f.map((x) => x.code).filter((c, i, a) => a.indexOf(c) === i).sort().join(","), sayF = (f) => f.slice(0, 6).map((x) => x.code + " " + x.id).join(" · ");
-      const jf = settleFaults(filled.rows, done, S), nOutJ = due.filter(hasOut).length, voidJ = due.filter(isVoid);
+      const jf = settleFaults(filled.rows, done, S), nOutJ = due.filter(hasOut).length, voidJ = due.filter(isVoid), waitJ = due.filter((r) => waits(r, done)).length;
       ok("(j) scoring a finished week settles every row that is due, from the block — the head-to-heads " + (at("h2h-" + g) || {}).outcome + ", the certainty pair " + (at("cert:d-h2h-" + g, "test-cert") || {}).outcome + ", the armband " + (at("cert:c-armband-" + g, "test-cert") || {}).outcome +
         " — each with an outcome, or for a claim's land odds a void with its reason (" + due.length + " due: " + nOutJ + " with an outcome, " + voidJ.length + " void" + (voidJ.length ? ", " + voidJ.map((r) => r.void).filter((c, i, a) => a.indexOf(c) === i).join(" and ") + ": the fixture's week holds no waiver run" : "") +
+        (waitJ ? "; " + waitJ + " more wait, a month's first-place rows on a block that carries no month table" : "") +
         "), each stamped with the block's time; every later week is untouched (" + notDue.length + " later); the summary's resolved and voided counts are these and add up to the rows due",
         early.resolved === 0 && at("h2h-" + g).outcome === 1 && at("assault-h2h-" + g + "-now").outcome === 1 && at("cert:d-h2h-" + g, "test-cert").outcome === 1 && at("cert:c-armband-" + g, "test-cert").outcome === 1 &&
         jf.length === 0 && due.length > 0 && notDue.length > 0,
@@ -616,18 +632,27 @@ if (F && block && kit) {
         const plantedRow = { id: "land-" + g + "-planted", at: preJ.at, hash: "test-plant", game: "draft", kind: "waiver-land", event: "land-" + g + "-planted", cond: null, resolveGw: g, p: 0.8, ref: 0.75, outcome: null, scoredAt: null, resolve: { type: "land", gw: g, add: A1, drop: B1, order: 1, me } };
         const withSheet = dueLand.find((r) => Array.isArray(r.resolve.sheet));
         const lines = withSheet ? withSheet.resolve.sheet : dueLand.length ? dueLand.slice().sort((x, y) => x.resolve.order - y.resolve.order).map((r) => [r.resolve.add, r.resolve.drop]).filter((l, i, a) => a.findIndex((m) => m[0] === l[0] && m[1] === l[1]) === i) : [[A1, B1]];
-        const run = (list) => { const d = clone(done); d.draft.tx = list.map(([i, o2, ok2]) => ({ at: "x", gw: g, who: me, in: i, out: o2, kind: "w", ok: ok2 })); d.draft.waiverRuns = [g - 1, g]; return d; };
+        // the month rows due (29 Dec 2026, E-288): the planted runs carry the table of the latest month due, first place in one
+        // league and not in the others, so those rows settle here and the two checks below stand as they were written; on a
+        // block with no table they wait, which the last two checks of this part plant
+        const monthDue = ledNow.rows.filter((r) => r.resolveGw <= g && isMonth(r)), lastTo = monthDue.length ? Math.max.apply(null, monthDue.map((r) => r.resolve.to)) : null;
+        const withMonths = (D0) => { const d = clone(D0), seen = {}; let k = 0; monthDue.filter((r) => r.resolve.to === lastTo).forEach((r) => { if (seen[r.resolve.id]) return; seen[r.resolve.id] = true;
+          const bl = ((d.classic && d.classic.leagues) || []).find((x) => x.id === r.resolve.id); if (bl) { bl.month = { from: r.resolve.from, to: r.resolve.to, rank: k === 0 ? 1 : k + 2 }; k++; } }); return d; };
+        // (E-291) a month row may wait in a planted run only where the run could not plant its table: an earlier month, or a league the block does not hold
+        const strayWait = (rows, D) => rows.filter((r) => waits(r, D) && r.resolve.to === lastTo && ((D.classic && D.classic.leagues) || []).some((x) => x.id === r.resolve.id)).length;
+        const run = (list) => { const d = withMonths(done); d.draft.tx = list.map(([i, o2, ok2]) => ({ at: "x", gw: g, who: me, in: i, out: o2, kind: "w", ok: ok2 })); d.draft.waiverRuns = [g - 1, g]; return d; };
         const rowsA = () => clone(ledNow.rows).concat(dueLand.length ? [] : [clone(plantedRow)]), rowsB = () => clone(ledNow.rows).concat([clone(plantedRow)]);
         const doneA = run(lines.map((l, i) => [l[0], l[1], i === 0])), doneB = run([[X1, Y1, true]]);
         const FA = LED.fill({ v: 1, rows: rowsA() }, doneA), SA = LED.summarise(FA, doneA), dueA = FA.rows.filter((r) => r.resolveGw <= g), landA = dueA.filter(isLand);
         ok("(j) planted, the sheet lodged as published (" + landA.length + " land row" + (landA.length === 1 ? "" : "s") + " on " + lines.length + " lodged line" + (lines.length === 1 ? "" : "s") + (dueLand.length ? "" : ", one of them planted: the day's ledger holds no claim due in the fixture's week") +
-          "): every row due has an outcome, none is void, and the summary's resolved count is the rows due (" + SA.resolved + " of " + dueA.length + "), the check as it stood before a claim's odds were ever due",
-          dueA.length > 0 && landA.length > 0 && dueA.every((r) => r.outcome != null && r.scoredAt === doneA.asOf) && FA.rows.filter((r) => r.resolveGw > g).every((r) => r.outcome === null) && SA.resolved === dueA.length && SA.voided === 0 &&
+          "): every row due has an outcome" + (monthDue.length ? " (" + dueA.filter((r) => isMonth(r) && hasOut(r)).length + " of them a month's first-place rows, settled from the month table planted on the block" + (dueA.some((r) => waits(r, doneA)) ? "; " + dueA.filter((r) => waits(r, doneA)).length + " of an earlier month wait" : "") + ")" : "") +
+          ", none is void, and the summary's resolved count is the rows due (" + SA.resolved + " of " + dueA.length + "), the check as it stood before a claim's odds were ever due",
+          dueA.length > 0 && landA.length > 0 && dueA.every((r) => (waits(r, doneA) ? r.outcome === null && r.scoredAt == null : r.outcome != null && r.scoredAt === doneA.asOf)) && FA.rows.filter((r) => r.resolveGw > g).every((r) => r.outcome === null) && SA.resolved === dueA.length - dueA.filter((r) => waits(r, doneA)).length && strayWait(dueA, doneA) === 0 && SA.voided === 0 &&
           landA.every((r) => r.outcome === (r.resolve.add === lines[0][0] && r.resolve.drop === lines[0][1] ? 1 : 0)) && settleFaults(FA.rows, doneA, SA).length === 0, sayF(settleFaults(FA.rows, doneA, SA)) + " " + landA.map((r) => r.id + " " + (r.void || r.outcome)).join(", "));
         const fillB = (M) => { const F = M.fill({ v: 1, rows: rowsB() }, doneB); return { F, S: M.summarise(F, doneB), faults: settleFaults(F.rows, doneB, M.summarise(F, doneB)) }; };
         const VB = fillB(LED), dueB = VB.F.rows.filter((r) => r.resolveGw <= g), landB = dueB.filter(isLand), pl = VB.F.rows.find((r) => r.id === plantedRow.id);
         ok("(j) planted, a run in which another claim was lodged: every land row due is void as not lodged, with the block's stamp and no outcome (" + landB.length + " of " + dueB.length + " due), every other row due keeps its outcome, and the rule holds with the summary counting " + VB.S.resolved + " resolved and " + VB.S.voided + " void",
-          VB.faults.length === 0 && landB.length > 0 && landB.every((r) => r.void === "claim_not_lodged" && r.outcome === null && r.scoredAt === doneB.asOf) && !!pl && pl.void === "claim_not_lodged" && VB.S.voided === landB.length && VB.S.resolved === dueB.length - landB.length && VB.S.resolved > 0, sayF(VB.faults));
+          VB.faults.length === 0 && landB.length > 0 && landB.every((r) => r.void === "claim_not_lodged" && r.outcome === null && r.scoredAt === doneB.asOf) && !!pl && pl.void === "claim_not_lodged" && VB.S.voided === landB.length && VB.S.resolved === dueB.length - landB.length - dueB.filter((r) => waits(r, doneB)).length && strayWait(dueB, doneB) === 0 && VB.S.resolved > 0, sayF(VB.faults));
         // mutations, each on the planted run and each required to fail on its own fault
         let unst = null, uerr = ""; try { const src = fs.readFileSync(LEDP, "utf8"), an = "r.void = o.void; r.scoredAt = at; return;"; if (src.split(an).length !== 2) throw new Error("anchor not found once");
           const f = path.join(tmp2, "score_ledger_unstamped.cjs"); fs.writeFileSync(f, src.split(an).join("r.void = o.void; return;")); unst = fillB(require(f)); } catch (e) { uerr = e.message; }
@@ -641,6 +666,33 @@ if (F && block && kit) {
         const mEarly = mutRows((rows) => { const r = rows.find((x) => x.resolveGw > g); r.void = "claim_not_lodged"; r.scoredAt = doneB.asOf; });
         ok("(j) mutations: a head-to-head row voided instead of scored (" + codesOf(mVoid) + "), a row due left open (" + codesOf(mOpen) + "), a void with no reason the ledger gives (" + codesOf(mWhy) + "), a void that also carries an outcome (" + codesOf(mBoth) + ") and a later row voided before its week (" + codesOf(mEarly) + ") are each caught on their own fault",
           codesOf(mVoid) === "void" && codesOf(mOpen) === "count,open" && codesOf(mWhy) === "void" && codesOf(mBoth) === "both,count" && codesOf(mEarly) === "count,early", [mVoid, mOpen, mWhy, mBoth, mEarly].map(sayF).join(" | "));
+        /* The month rows, both states planted in every run (29 Dec 2026, E-288). W: the block carries no month table, as every
+           published block so far: a month row due waits, with no outcome, no void and no stamp, and is in neither of the
+           summary's counts. T: the block carries the table: the row settles, 1 where the planted place is first and 0
+           elsewhere. When the day's ledger holds no month row due, one is planted on the block's first league. */
+        const mLg = ((done.classic && done.classic.leagues) || [])[0];
+        const plantedMonth = mLg ? { id: "dec-first-planted", at: preJ.at, hash: "test-plant-month", game: "classic", kind: "december-first:held:raw", event: "dec-first-planted", cond: null, resolveGw: g, p: 0.4, ref: 0.1, outcome: null, scoredAt: null,
+          resolve: { type: "classic-league-month", id: mLg.id, from: g - 1, to: g } } : null;
+        const rowsM = () => clone(ledNow.rows).concat(monthDue.length || !plantedMonth ? [] : [clone(plantedMonth)]), mDue0 = rowsM().filter((r) => r.resolveGw <= g && isMonth(r));
+        const withTables = (D0) => { if (monthDue.length || !mLg) return withMonths(D0); const d = clone(D0), bl = d.classic.leagues.find((x) => x.id === mLg.id); bl.month = { from: g - 1, to: g, rank: 1 }; return d; };
+        const fillM = (M, D) => { const F = M.fill({ v: 1, rows: rowsM() }, D), Sm = M.summarise(F, D); return { F, S: Sm, D, faults: settleFaults(F.rows, D, Sm), month: F.rows.filter((r) => r.resolveGw <= g && isMonth(r)) }; };
+        // W is planted too (E-291): the block with every month table taken off, so the state holds once a published block carries one
+        const noTables = (D0) => { const d = clone(D0); ((d.classic && d.classic.leagues) || []).forEach((l) => { delete l.month; }); return d; };
+        const doneW = noTables(done), doneT = withTables(doneW), W = fillM(LED, doneW), T = fillM(LED, doneT);
+        const placeOf = (r) => { const bl = ((doneT.classic && doneT.classic.leagues) || []).find((x) => x.id === r.resolve.id); return bl && bl.month && bl.month.from === r.resolve.from && bl.month.to === r.resolve.to ? bl.month.rank : null; };
+        const held = T.month.filter((r) => placeOf(r) !== null);
+        ok("(j) a month's first-place rows due in the fixture's week (" + mDue0.length + (monthDue.length ? "" : ", planted: the day's ledger holds none due") + "): on a block with no month table each waits, with no outcome, no void and no stamp, and is in neither of the summary's counts (" + W.S.resolved + " resolved of " + W.F.rows.filter((r) => r.resolveGw <= g).length +
+          " due); with the table on the block each settles, 1 where the planted place is first and 0 elsewhere (" + held.filter((r) => r.outcome === 1).length + " and " + held.filter((r) => r.outcome === 0).length + "), stamped with the block's time",
+          mDue0.length > 0 && W.faults.length === 0 && W.month.length === mDue0.length && W.month.every((r) => r.outcome === null && !r.void && r.scoredAt == null) &&
+          T.faults.length === 0 && held.length > 0 && held.every((r) => r.outcome === (placeOf(r) === 1 ? 1 : 0) && r.scoredAt === doneT.asOf) && held.some((r) => r.outcome === 1) && (monthDue.length === 0 || (held.some((r) => r.outcome === 0) && strayWait(T.month, doneT) === 0)) &&
+          T.S.resolved === W.S.resolved + held.length, sayF(W.faults) + " | " + sayF(T.faults));
+        const mutM = (res, fn) => { const rows = clone(res.F.rows); fn(rows); return settleFaults(rows, res.D, LED.summarise({ v: 1, rows }, res.D)); };
+        const mWaited = mutM(W, (rows) => { const r = rows.find((x) => x.resolveGw <= g && isMonth(x)); if (r) { r.outcome = 1; r.scoredAt = doneW.asOf; } });
+        const mMonthOpen = mutM(T, (rows) => { const r = rows.find((x) => x.resolveGw <= g && isMonth(x) && hasOut(x)); if (r) { r.outcome = null; r.scoredAt = null; } });
+        let fromRank = null, ferr = ""; try { const src = fs.readFileSync(LEDP, "utf8"), an = "return M && M.from === R.from && M.to === R.to && Number.isFinite(M.rank) ? (M.rank === 1 ? 1 : 0) : null; }"; if (src.split(an).length !== 2) throw new Error("anchor not found once");
+          const f = path.join(tmp2, "score_ledger_monthrank.cjs"); fs.writeFileSync(f, src.split(an).join("return L && Number.isFinite(L.rank) ? (L.rank === 1 ? 1 : 0) : null; }")); fromRank = fillM(require(f), doneW); } catch (e) { ferr = e.message; }
+        ok("(j) mutations: a month row given an outcome on a block with no month table (" + codesOf(mWaited) + "), a month row left open on a block that carries its table (" + codesOf(mMonthOpen) + ") and a copy of the ledger that settles the month from the league's overall place (" + (fromRank ? codesOf(fromRank.faults) : "no copy") + ") are each caught on their own fault",
+          codesOf(mWaited) === "waited" && codesOf(mMonthOpen) === "count,open" && !!fromRank && codesOf(fromRank.faults) === "waited", [mWaited, mMonthOpen, fromRank ? fromRank.faults : []].map(sayF).join(" | ") + " " + ferr);
       }
       const nD = Object.values(pick).filter((x) => x.r.game === "draft").length;
       ok("(j) one row per match in each series and horizon is scored, whatever hash it was published under: " + P2.filter((r) => r.game === "draft").length + " settled Draft chances on " + nD + " match-series give " + S.byGame.draft.chances + " scored; Draft Brier " + (S.byGame.draft.brier) + " and Classic " + S.byGame.classic.brier +

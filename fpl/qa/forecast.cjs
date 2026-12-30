@@ -154,12 +154,16 @@ ok("4b the chance formatter never prints 0% or 100% (seven planted chances)", pc
 const floorLaw = (F, dbg) => { const bad = []; const s = F.classic.sections[0], gw = Object.keys(dbg.rule), below = gw.reduce((t, g) => t + dbg.rule[g], 0) < gw.reduce((t, g) => t + dbg.cal[g], 0);
   if (!below) return null;
   s.rows.forEach((r) => { const c = parseR(r.cells[s.cols.indexOf("GW38")]), f = /^(\d+)/.exec(r.cells[s.cols.indexOf("GW38 floor")]); if (c && f && +f[1] < c.p50) bad.push(r.k + ": floor " + r.cells[s.cols.indexOf("GW38 floor")] + " better than central " + c.p50); }); return bad; };
-const B0 = build({ live: LIVEF }), Bl = build({ live: LIVEF, tweak: { floorShift: -4 } });
+/* Restated 22 Dec 2026 (E-262): the law was demanded of the block's own floor even when his record so far runs above the central
+   case, where the check's own sentence says it does not apply. Then the planted floor alone is held, and it is planted below the
+   central level whatever the block's gap: 4 a week under it, not 4 under wherever the floor stands. */
+const lvlSum = (d, k) => Object.keys(d[k]).reduce((t, g) => t + d[k][g], 0);
+const B0 = build({ live: LIVEF }), above = Math.max(0, (lvlSum(B0._debug, "rule") - lvlSum(B0._debug, "cal")) / Object.keys(B0._debug.rule).length), Bl = build({ live: LIVEF, tweak: { floorShift: -4 - above } });
 const law0 = floorLaw(B0, B0._debug), lawL = floorLaw(Bl, Bl._debug);
 const swap = clone(Bl); swap.classic.sections[0].rows.forEach((r) => { const s = swap.classic.sections[0]; const j = s.cols.indexOf("GW38"), k = s.cols.indexOf("GW38 floor"); const c = parseR(r.cells[j]); if (c) { const f = /^(\d+)/.exec(r.cells[k]); r.cells[k] = ord(Math.max(1, c.p50 - 1)); r.cells[j] = ord(c.p50) + " (" + c.p10 + "–" + c.p90 + ")"; void f; } });
-const lvlSum = (d, k) => Object.keys(d[k]).reduce((t, g) => t + d[k][g], 0), levelsBelow = lvlSum(B0._debug, "rule").toFixed(0) + " against " + lvlSum(B0._debug, "cal").toFixed(0);
-ok("4c when the floor's level is below the central level the floor's median place is never better than the central one: on the block (the floor's level to GW38 " + levelsBelow + " points" + (law0 === null ? ", not below, so the law does not apply" : "") + ") and with the floor planted 4 a week lower; mutation: a floor one place better than the central case is caught",
-  Array.isArray(law0) && law0.length === 0 && Array.isArray(lawL) && lawL.length === 0 && floorLaw(swap, Bl._debug).length > 0, (law0 || []).concat(lawL || []).join("; "));
+const levelsBelow = lvlSum(B0._debug, "rule").toFixed(0) + " against " + lvlSum(B0._debug, "cal").toFixed(0);
+ok("4c when the floor's level is below the central level the floor's median place is never better than the central one: on the block (the floor's level to GW38 " + levelsBelow + " points" + (law0 === null ? ", not below, so the law does not apply" : "") + ") and with the floor planted 4 a week under the central level; mutation: a floor one place better than the central case is caught",
+  (law0 === null ? lvlSum(B0._debug, "rule") >= lvlSum(B0._debug, "cal") : law0.length === 0) && Array.isArray(lawL) && lawL.length === 0 && floorLaw(swap, Bl._debug).length > 0, (law0 || []).concat(lawL || []).join("; "));
 // and the floor is labelled and shown beside the central case
 ok("4d a floor and a central case are both shown and labelled (mini-leagues, overall rank, head-to-head notes, cup line)", F1.classic.sections[0].cols.includes("GW38 floor") && F1.classic.sections[1].rows.some((r) => r.k === "Central case") && F1.classic.sections[1].rows.some((r) => r.k === "Floor: your record") &&
   F1.classic.sections[2].rows.every((r) => /Floor: /.test(r.note || "")) && /floor/.test(F1.classic.cup) && /Central case/.test(F1.classic.basis) && /Floor/.test(F1.classic.basis));
@@ -308,19 +312,21 @@ const namedGap = toMissing("the block at that commit is for GW8"), noReason = to
 ok("11a every finished deadline, GW1 to GW" + last + " (the block's last finished one), is either an origin or listed as missing once with a reason the record re-derives (" + miss.length + " missing: GW" + miss.map((m) => m.gw).join(", GW") + "); mutations: an origin dropped, a missing week with no reason and one with a made-up reason are each caught; control: a week in the middle missing for a block of another gameweek is accepted",
   covers(CAL, last) && CAL.lastFinished === last && !covers(dropped, last) && !covers(noReason, last) && !covers(madeUp, last) && covers(namedGap, last),
   "origins " + origins.map((o) => "GW" + o.gw + " " + o.commit).join(", ") + "; missing " + miss.map((m) => "GW" + m.gw).join(" ") + " (" + (miss[0] && miss[0].why) + ")");
+const STORE = require(path.join(ROOT, "pipeline", "origin_store.cjs"));
 let gitOk = true; try { cp.execFileSync("git", ["-C", ROOT, "cat-file", "-e", origins[0].commit + "^{commit}"], { stdio: "ignore" }); } catch (e) { gitOk = false; }
-if (gitOk) {
-  const pre_ = cp.execFileSync("git", ["-C", ROOT, "rev-parse", "--show-prefix"]).toString().trim();
-  const badO = origins.filter((o) => { try { const M = JSON.parse(cp.execFileSync("git", ["-C", ROOT, "show", o.commit + ":" + pre_ + "data/mc_data.json"], { maxBuffer: 1 << 28 }).toString());
-    const blob = cp.execFileSync("git", ["-C", ROOT, "rev-parse", o.commit + ":" + pre_ + "data/mc_data.json"]).toString().trim(); return M.gw.next !== o.gw || blob !== o.blob || M.asOf !== o.blockAsOf; } catch (e) { return true; } });
+const snapOk = !!(STORE.loadIndex(ROOT) && origins.every((o) => STORE.archiveHas(ROOT, o.gw, "data/mc_data.json")));
+if (gitOk || snapOk) {
+  const readMc = (commit) => JSON.parse(STORE.readAtText(ROOT, commit, "data/mc_data.json"));
+  const badO = origins.filter((o) => { try { const M = readMc(o.commit);
+    const blob = STORE.blobAt(ROOT, o.commit, "data/mc_data.json"); return M.gw.next !== o.gw || blob !== o.blob || M.asOf !== o.blockAsOf; } catch (e) { return true; } });
   const wrong = clone(CAL); wrong.provenance.origins[2].gw = 99;
-  const badW = wrong.provenance.origins.filter((o) => { try { const M = JSON.parse(cp.execFileSync("git", ["-C", ROOT, "show", o.commit + ":" + pre_ + "data/mc_data.json"], { maxBuffer: 1 << 28 }).toString()); return M.gw.next !== o.gw; } catch (e) { return true; } });
-  ok("11b every origin's commit holds a block whose gw.next is that origin's gameweek, with the recorded blob and time (re-read from git); mutation: an origin filed under the wrong gameweek is caught", badO.length === 0 && badW.length === 1, badO.map((o) => "GW" + o.gw).join(", "));
+  const badW = wrong.provenance.origins.filter((o) => { try { const M = readMc(o.commit); return M.gw.next !== o.gw; } catch (e) { return true; } });
+  ok("11b every origin's commit holds a block whose gw.next is that origin's gameweek, with the recorded blob and time (re-read from git, or from the committed snapshot when a squash merge has dropped that ancestry); mutation: an origin filed under the wrong gameweek is caught", badO.length === 0 && badW.length === 1, badO.map((o) => "GW" + o.gw).join(", "));
   const refit = CALB.build({ root: ROOT }), refitD = CALB.build({ root: ROOT, drop: [9] });
-  ok("11c data/forecast_cal.json is what pipeline/forecast_cal.cjs fits from git on this block, constant for constant; mutation: the fit with GW9 left out differs and fails the coverage rule", JSON.stringify(refit) === JSON.stringify(CAL) && JSON.stringify(refitD.constants) !== JSON.stringify(CAL.constants) && !covers(refitD, last),
+  ok("11c data/forecast_cal.json is what pipeline/forecast_cal.cjs fits from git or the committed snapshots on this block, constant for constant; mutation: the fit with GW9 left out differs and fails the coverage rule", JSON.stringify(refit) === JSON.stringify(CAL) && JSON.stringify(refitD.constants) !== JSON.stringify(CAL.constants) && !covers(refitD, last),
     "plan factor " + CAL.constants.plan.factor + " (" + CAL.constants.plan.factorLow + "–" + CAL.constants.plan.factorHigh + "), kappa " + CAL.constants.kappaIncl.value + ", Draft level " + CAL.constants.draft.level);
 } else {
-  skip("11b and 11c (the record re-read and refitted from git)", "NOT RUN: this checkout has no git history holding " + origins[0].commit + ", so the origins could not be re-read; CI fetches the full history");
+  skip("11b and 11c (the record re-read and refitted from git or the committed snapshots)", "NOT RUN: this checkout has neither git history holding " + origins[0].commit + " nor the committed origin snapshots, so the origins could not be re-read");
 }
 ok("11d every fitted constant carries its standard error, weeks and provenance, and the forecast names the weeks it rests on", ["kappaIncl", "engineField"].every((k) => Number.isFinite(CAL.constants[k].value) && Number.isFinite(CAL.constants[k].se) && CAL.constants[k].weeks === origins.length) &&
   Number.isFinite(CAL.constants.plan.sSe) && Number.isFinite(CAL.constants.plan.relativeSd) && CAL.constants.plan.weeks === origins.length && typeof CAL.constants.plan.prior.source === "string" &&

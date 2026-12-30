@@ -49,9 +49,7 @@ const LIVE_FIELDS = [
 const LIVE_COUNTS = [
   "L.leagues", "L.elements", "L.events", "L.fixtures", "L.rivals", "L.teams",
   "L.draft.elements", "L.draft.entries", "L.draft.standings", "L.draft.matches",
-  "LIVE.leagues", "LIVE.elements", "LIVE.rivals", "LIVE.events",
-  // E-259: the cup and head-to-head feed's rows are the week's observations, never a fixed count
-  "L.matchupFeed.h2h", "L.matchupFeed.cups", "LIVE.matchupFeed.h2h", "LIVE.matchupFeed.cups"
+  "LIVE.leagues", "LIVE.elements", "LIVE.rivals", "LIVE.events"
 ];
 
 /* ADJACENCY MATTERS. The first version of this detector matched a live field anywhere on the

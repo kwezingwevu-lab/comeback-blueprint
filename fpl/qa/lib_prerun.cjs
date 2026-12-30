@@ -106,6 +106,8 @@ function rewindRun(MC0) {
     if (typeof a.free === "number") a.free -= fRows.filter((t) => t.who === k).length;
   });
   if (D.league && D.league.mode === "free-agency") D.league.mode = "waivers";
+  // E-263: a claims list decided by hand (intel.claims) belongs to the run just taken back; the rebuilt block is for judging the builder's own list
+  if (R.intel && R.intel.claims) delete R.intel.claims[String(g)];
   return R;
 }
 

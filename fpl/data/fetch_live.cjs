@@ -16,6 +16,7 @@
  *                                            bootstrap.json fixtures_all.json live{gw}.json
  *                                            entry.json history.json picks{gw}.json
  *                                            leagues/{id}.json (page 1) rivals/{entry}.json
+ *                                            leagues/{id}_phase{phase}_page{page}.json (when due)
  *                                            rival_history/{entry}.json (optional: a snapshot
  *                                            without it ships rivals with no history)
  *                                            draft_bootstrap.json draft_game.json
@@ -32,6 +33,8 @@
 
 const fs = require("fs");
 const path = require("path");
+const { gamePhases } = require("../pipeline/bake.js");
+const monthTables = require("../pipeline/month_standings.cjs");
 const { scrubNames } = require("./scrub.cjs");
 const ENGINE = require("../src/engine.js");                 // draftLeagueInput: one parser, not two
 const { shapeDraftLeague, emptyDraftLeague } = require("./draft_league.cjs");
@@ -92,11 +95,11 @@ function offlineFile(url) {
     }
     if ((m = p.match(/^\/api\/leagues-classic\/(\d+)\/standings$/))) {
       const page = Number(u.searchParams.get("page_standings") || 1);
+      const phase = u.searchParams.get("phase");
+      if (phase && /^\d+$/.test(phase)) return path.join("leagues", `${m[1]}_phase${phase}_page${page}.json`);
       if (page !== 1) throw new Error(`offline snapshot has only page 1 of league ${m[1]}`);
       return path.join("leagues", `${m[1]}.json`);
     }
-    // E-259: a head-to-head league's table and the entry's fixtures, page 1 of each (optional: without them the matchup
-    // feed carries no head-to-head rows and says so)
     if ((m = p.match(/^\/api\/leagues-h2h\/(\d+)\/standings$/))) {
       if (Number(u.searchParams.get("page_standings") || 1) !== 1) throw new Error(`offline snapshot has only page 1 of head-to-head league ${m[1]}`);
       return path.join("h2h", `${m[1]}_standings.json`);
@@ -107,6 +110,10 @@ function offlineFile(url) {
     }
   }
   throw new Error(`no offline mapping for ${url}`);
+}
+
+function monthURL(id, phase, page) {
+  return `${CLASSIC}/leagues-classic/${id}/standings/?page_standings=${page}&phase=${phase}`;
 }
 
 async function getJSON(url) {
@@ -488,6 +495,12 @@ async function main() {
     for (const r of results) if (r.entry !== ENTRY) rivalIds.add(r.entry);
   }
 
+  // E-288. Fetch just the months the ledger can now settle. A failed check
+  // stops this pull before live.json is replaced.
+  const due = monthTables.tasks(__dirname, bootstrap.events, gamePhases(bootstrap).months);
+  await monthTables.fetchMonths(due, leagues, ENTRY, history, (id, phase, page) =>
+    getJSON(monthURL(id, phase, page)));
+
   // Rivals' picks for the current (last finished) event
   const rivals = {};
   const rivalList = [...rivalIds].sort((a, b) => a - b);
@@ -561,14 +574,12 @@ async function main() {
   // kind is kept: team names (entry_name) and entry ids only, the overall table as [rank, total, event_total] triples.
   //  - events: the game's own chip counts and ranked entries per finished event (bootstrap, already fetched: no request)
   //  - cup: the FPL cup's schedule fields (bootstrap game_settings) and the entry's cup status (entry, already fetched)
-  //  - h2h: each Classic head-to-head league the entry is in (entry.leagues.h2h, already fetched): its table, at most ten pages
-  //    (leagues-h2h/{id}/standings/), and the entry's own fixtures, at most three pages (leagues-h2h-matches/league/{id}/?entry=…)
+  //  - h2h: each Classic head-to-head league the entry is in (entry.leagues.h2h, already fetched): its table, every page
+  //    (leagues-h2h/{id}/standings/), and the entry's own fixtures (leagues-h2h-matches/league/{id}/?entry=…)
   //  - overall: a handful of pages of the overall table (leagues-classic/314/standings/) at fixed shares of the ranked
   //    entries (OVERALL_SHARES) plus page 1, to place a total among the field
   // About 6 requests for the two head-to-head leagues held today and 17 for the overall table; all through pool()/getJSON().
   const OVERALL_SHARES = [0.0005, 0.002, 0.01, 0.03, 0.06, 0.1, 0.15, 0.22, 0.3, 0.38, 0.46, 0.55, 0.65, 0.75, 0.85, 0.93];
-  // E-259: each league's fixture rows as the feed gave them, kept in memory only for the matchup feed below (read once,
-  // mapped twice); they hold the managers' names beside the team names and are never written as they are
   const h2hRaw = {};
   let forecastFeed = null;
   try {
@@ -582,12 +593,12 @@ async function main() {
       cup: (() => { const gs = bootstrap.game_settings || {}, cu = entry.leagues && entry.leagues.cup ? entry.leagues.cup : null;
         return { start: gs.cup_start_event_id ?? null, stop: gs.cup_stop_event_id ?? null, qualifying: gs.cup_qualifying_method ?? null, type: gs.cup_type ?? null,
           status: cu && cu.status ? { qualification_event: cu.status.qualification_event ?? null, qualification_state: cu.status.qualification_state ?? null } : null,
+          rounds: require("../pipeline/cup_results.cjs").collect(entry, bootstrap.events),
           matches: cu && Array.isArray(cu.matches) ? cu.matches.length : 0 }; })(),
       h2h: [], overall: null, warnings: [],
     };
     const h2hList = entry.leagues && Array.isArray(entry.leagues.h2h) ? entry.leagues.h2h.filter((l) => Number.isInteger(l.id)) : [];
     ff.h2h = await pool(h2hList, async (lg) => {
-      // E-259: each league through readH2hLeague (above), the code a suite runs; pool() reads up to six leagues at once (CONCURRENCY)
       const r = await readH2hLeague(lg, getF, ENTRY, CLASSIC);
       if (r.raw) h2hRaw[lg.id] = r.raw;
       if (r.warning) warnings.push(r.warning);
@@ -609,8 +620,6 @@ async function main() {
     forecastFeed = ff;
   } catch (e) { forecastFeed = { at: fetched_at, why: e.message }; warnings.push(`forecast feed: ${e.message}`); }
 
-  // E-259: every cup and head-to-head match, and the fifteen of each coming opponent the six leagues do not already
-  // carry. Never fatal: a feed that cannot be built carries its own why and the app says it could not read the matches.
   let matchupFeed = null;
   try {
     matchupFeed = await buildMatchupFeed({ entryId: ENTRY, entry, bootstrap, current_event, next_event, h2hRaw, rivals, get: getJSON, at: fetched_at });
@@ -737,7 +746,6 @@ async function main() {
     `picks GW1-${pickGws.length}, ${leagues.length} leagues, ${Object.keys(rivals).length} rivals (${Object.values(rivals).filter((r) => Array.isArray(r.gws)).length} with their season), ${draft.elements.length} draft elements, ` +
     `draft league ${draft.league_id === null ? "none" : draft.league_id + " (" + draft.counts.entries + " teams, " + draft.counts.freeAgents + " free agents)"}, ` +
     `forecast feed ${forecastFeed && forecastFeed.requests != null ? forecastFeed.requests + " requests" : "not read"}, ` +
-    `matchup feed ${matchupFeed && !matchupFeed.why ? `${matchupFeed.h2h.reduce((s, l) => s + l.rows.length, 0)} head-to-head and ${matchupFeed.cups.reduce((s, c) => s + c.rows.length, 0)} cup rows, ${Object.keys(matchupFeed.opponents).length} opponents read (${matchupFeed.requests} requests)` : "not read" + (matchupFeed && matchupFeed.why ? ` (${matchupFeed.why})` : "")}, ` +
     `ft ${out.ft_available} | fetched_at ${fetched_at} | next_event ${next_event} | deadline ${nextEv ? nextEv.deadline_time : "n/a"} | ` +
     `${Buffer.byteLength(text)} bytes -> ${path.relative(process.cwd(), OUT)}${OFFLINE_DIR ? " (offline)" : ""}`
   );
@@ -745,5 +753,5 @@ async function main() {
 
 // E-246 (review of 16 Dec 2026): deriveFt is exported so data/validate_live.cjs runs the code this file runs, and the
 // fetch itself starts only when the file is called directly.
-module.exports = { deriveFt, buildMatchupFeed, readFixturePages, readH2hLeague };
+module.exports = { deriveFt, offlineFile, monthURL, buildMatchupFeed, readFixturePages, readH2hLeague };
 if (require.main === module) main().catch((e) => { console.error(`fetch_live failed: ${e.message}`); process.exit(1); });

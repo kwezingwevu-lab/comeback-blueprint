@@ -717,6 +717,70 @@ function proofVerdict(pf) {
     ["latest_wildcard.py's GW19 fifteen passes it", /one_week_best\(tl, budget, gap=solve\.PROOF_GAP\)/.test(lw)], ["latest_wildcard.py's held weeks pass it", /one_week_best\(t2, 1000\.0, gap=solve\.PROOF_GAP\)/.test(lw)],
     ["solve_scenario.py defaults to it", /else solve\.PROOF_GAP/.test(ss)],
     ["horizons.py defaults to it", /arg\("--gap", str\(solve\.PROOF_GAP\)\)/.test(hz)], ["the chain's three scenario solves ask exactly 0.001", (fc.match(/solve_scenario\.py (now|later|never) \d+ --gap 0\.001(?=\s|$)/gm) || []).length === 3]];
+  /* E-261 (22 Dec 2026): every planned week fields the best legal eleven of its own fifteen (pipeline/polish.py). Read here by
+     trying every formation on the engine's own points, never through the pipeline's code. A bench boost week scores all fifteen
+     and a week he fixed is his own. */
+  {
+    const name = "E-261: every planned week of the plan of record and the wildcard cases fields the best eleven its own fifteen can";
+    if (OPT.skipGap || OPT.golden) skip(name, OPT.golden ? "the v109 reference plan was solved before the step existed" : "--skip-gap: a short solve is asked to be legal, and the step is the chain's");
+    else {
+      const e3 = (p, g) => Math.round(M.ep(p, g) * 1000) / 1000;   // the solver's own input: points to three decimals (pipeline/export.js)
+      const exempt = (w, fx) => w.chip === "bboost" || !!(fx && w.gw >= fx.gw && w.gw <= (fx.lastGw || fx.gw));
+      const best = (sq, g, mul) => { const by = [1, 2, 3, 4].map((k) => sq.map((i) => P[i]).filter((p) => p && p.p === k).map((p) => e3(p, g)).sort((a, b) => b - a)); let top = -Infinity;
+        for (let d = XI_RANGE[2][0]; d <= XI_RANGE[2][1]; d++) for (let m = XI_RANGE[3][0]; m <= XI_RANGE[3][1]; m++) { const f = XI_SIZE - 1 - d - m; if (f < XI_RANGE[4][0] || f > XI_RANGE[4][1] || by[1].length < d || by[2].length < m || by[3].length < f) continue;
+          const xs = [by[0][0]].concat(by[1].slice(0, d), by[2].slice(0, m), by[3].slice(0, f)); top = Math.max(top, sum(xs, (x) => x) + Math.max(...xs) * mul); } return top; };
+      const elevens = (pf) => { const bad = []; let n = 0; const T = pf.timing || {};
+        [["plan", pf.plan], ["now", T.now], ["later", T.later], ["never", T.never], ["latest", T.latest]].forEach(([k, pl]) => { if (!pl || !Array.isArray(pl.weeks)) return; const fx = pl.fixedWeek || (k === "never" && pf.plan.fixedWeek) || null;   // plan.cjs keeps the mark on the plan and 'latest'; the never plan is stitched to the same fixed weeks
+          pl.weeks.forEach((w) => { if (exempt(w, fx)) return; n++; const mul = w.chip === "3xc" ? 2 : 1;
+            const mine = sum(w.xi, (i) => e3(P[i], w.gw)) + e3(P[w.cap], w.gw) * mul, top = best(w.squad, w.gw, mul); if (mine < top - 1e-6) bad.push(k + " GW" + w.gw + " " + mine.toFixed(3) + " below " + top.toFixed(3)); }); });
+        return { n, bad }; };
+      const r0 = elevens(PF); ok(name + " (" + r0.n + " weeks)", r0.n > 0 && r0.bad.length === 0, r0.bad.slice(0, 5).join(" · "));
+      // mutation: the first week whose best bench outfielder can replace a same-position starter for fewer points is given that eleven
+      const m = JSON.parse(JSON.stringify(PF)), w = m.plan.weeks.find((x) => !exempt(x, m.plan.fixedWeek) && x.bench.some((b) => x.xi.some((i) => i !== x.cap && P[i].p === P[b].p && M.ep(P[i], x.gw) > M.ep(P[b], x.gw) + 0.01)));
+      if (w) { const b = w.bench.find((q) => w.xi.some((i) => i !== w.cap && P[i].p === P[q].p && M.ep(P[i], w.gw) > M.ep(P[q], w.gw) + 0.01)), i = w.xi.find((x) => x !== w.cap && P[x].p === P[b].p && M.ep(P[x], w.gw) > M.ep(P[b], w.gw) + 0.01);
+        w.xi = w.xi.map((x) => (x === i ? b : x)); w.bench = w.bench.map((x) => (x === b ? i : x)); }
+      ok("E-261 mutation: a bench player started over a better one of his position is caught, naming the week", !!w && elevens(m).bad.some((x) => x.indexOf("plan GW" + w.gw) === 0), w ? "" : "could not build");
+      const at = (t) => fc.split("\n").findIndex((l) => l.startsWith(t)), pol = fc.split("\n").map((l, i) => (l.startsWith("python3 pipeline/polish.py") ? i : -1)).filter((i) => i >= 0), lwAt = at("python3 pipeline/latest_wildcard.py");
+      ok("E-261: the chain polishes twice, the never plan before the late wildcard is built on it and every plan after it, both before the free hit", pol.length === 2 && pol[0] < lwAt && lwAt < pol[1] && pol[1] < at("python3 pipeline/free_hit.py") && pol[0] > at("wait; st SCENARIOS"), "lines " + pol.join(",") + " · late wildcard " + lwAt);
+      ok("E-261: a week he fixes himself is stitched to plans polished the same way (pipeline/fixed_week.cjs, before and after the late wildcard)", (src("fixed_week.cjs").match(/^polish\(\);/gm) || []).length === 2, "");
+      /* E-282 and E-283 (29 Dec 2026): the week fixed for the plan when it is the week before the late wildcard, and its own eleven.
+         A fixed week was exempt from the E-261 check above and was the one printed week still picked by the first engine. */
+      { const fw = src("fixed_week.cjs");
+        const td = (t) => t.indexOf("TD = max(1, min(8, W.index(solve.SET1_LAST))) if solve.SET1_LAST in W else 8") >= 0;
+        ok("E-282: a fixed week that ends just before the late wildcard still leaves the never plan one detailed week (pipeline/fixed_week.cjs), and the old cut is caught", td(fw) && !td(fw.split("max(1, min(8, W.index(solve.SET1_LAST)))").join("min(8, W.index(solve.SET1_LAST))")), "");
+        const pick = (t) => t.indexOf("M.bestXI(squad.map((i) => M.P[i]), g)") >= 0 && t.indexOf("c1Arm(xi, g, M)") >= 0 && t.indexOf("M.bestXI(squad.map") < t.indexOf("E.bestXI(squad, CTX)");
+        ok("E-283: the week in play of a fixed plan is picked on the plan's own expected points and armed by the house rule (pipeline/fixed_week.cjs), the first engine only as the fallback; either call taken out is caught",
+          pick(fw) && !pick(fw.split("M.bestXI(squad.map((i) => M.P[i]), g)").join("null")) && !pick(fw.split("c1Arm(xi, g, M)").join("E.captainPick(xi, CTX)")), "");
+        const hookAt = fc.split("\n").findIndex((l) => l.startsWith('if [ -n "$FIXED_WHY" ]; then node pipeline/fixed_week.cjs '));
+        ok("E-283: the chain runs a fixed week only when one is asked for, after the second polish and before the free hit, and stops on its failure",
+          hookAt > pol[1] && hookAt < at("python3 pipeline/free_hit.py") && /st FIXED_WEEK \$rc pipeline\/logs\/fixed_week\.log; \[ \$rc -ne 0 \] && exit \$rc;/.test(fc.split("\n")[hookAt] || ""), "line " + hookAt);
+        { const CALSAYS = ["a shallow clone", "no git history", "is not an origin", "could not be read"], calSrc = (() => { try { return fs.readFileSync(path.join(ROOT, "pipeline", "certainty_cal.cjs"), "utf8"); } catch (e) { return ""; } })();
+          const fl = fc.split("\n"), calAt = fl.findIndex((l) => l.startsWith("node pipeline/certainty_cal.cjs --write ")), warn = (lines) => { const i = lines.findIndex((l) => l.startsWith("node pipeline/certainty_cal.cjs --write "));
+            const w = lines.slice(i + 1, i + 5).find((l) => l.startsWith("grep -q ")) || ""; return CALSAYS.every((ph) => w.indexOf(ph) >= 0) && /pipeline\/logs\/certainty_cal\.log && \{ grep /.test(w) && /git fetch --unshallow/.test(w) && !/exit/.test(w); };
+          ok("E-289: the chain says so when its calibration stage ran without git history or left a finished gameweek out, in the stage's own four sentences, on the line the run is read from, and does not stop for it; the warning taken out is caught",
+            calAt > 0 && warn(fl) && !warn(fl.filter((l) => !l.startsWith("grep -q "))) && CALSAYS.every((ph) => calSrc.indexOf(ph) >= 0), "line " + calAt);
+          const gAt = fl.findIndex((l) => l.startsWith('[ -z "$FIXED_WHY" ] && [ -n "$FIXED_IN$FIXED_OUT" ] && {')), limAt = fl.findIndex((l) => l.startsWith("node pipeline/intel_limits.cjs "));
+          ok("E-291: the chain refuses the buys or sales of a fixed week given without its reason, before anything is pulled", gAt > 0 && limAt > gAt && /exit 2; \}$/.test(fl[gAt]), "line " + gAt); }
+        const fxw = PF.plan.fixedWeek && isFinite(PF.plan.fixedWeek.gw) ? PF.plan.fixedWeek : null;
+        if (fxw) { const fine = (pf) => { const w = pf.plan.weeks.find((x) => x.gw === fxw.gw); if (!w) return "no week " + fxw.gw;
+            const mine = sum(w.xi, (i) => e3(P[i], w.gw)), top = best(w.squad, w.gw, 0); return mine < top - 1e-6 ? "GW" + w.gw + " fields " + mine.toFixed(3) + " where its fifteen can field " + top.toFixed(3) : ""; };
+          const r1 = fine(PF); ok("E-283: the fixed week GW" + fxw.gw + " fields the best legal eleven of its fifteen on the plan's expected points", r1 === "", r1);
+          /* E-291 (29 Dec 2026): the armband of a fixed week reaches the page as fixed_week.cjs wrote it (the app passes a fixed week through), and
+             only a text check held it to the house rule. Read on the block: every fixed week's captain and vice are the house rule's on its eleven. */
+          let c1A = null; try { c1A = require(path.join(ROOT, "pipeline", "certainty.cjs")).c1Arm; } catch (e) { c1A = null; }
+          const fxLast = isFinite(fxw.lastGw) ? fxw.lastGw : fxw.gw, armBad = (pf) => pf.plan.weeks.filter((w) => w.gw >= fxw.gw && w.gw <= fxLast).map((w) => { const a = c1A(w.xi, w.gw, M);
+            return w.cap === a.cap && w.vice === a.vice ? "" : "GW" + w.gw + " wears " + (P[w.cap] ? P[w.cap].n : w.cap) + " and " + (P[w.vice] ? P[w.vice].n : w.vice) + " where the house rule gives " + (P[a.cap] ? P[a.cap].n : a.cap) + " and " + (P[a.vice] ? P[a.vice].n : a.vice); }).filter(Boolean);
+          if (typeof c1A === "function") { const ab = armBad(PF); ok("E-291: every fixed week's captain and vice are the house armband rule's on its eleven (GW" + fxw.gw + (fxLast > fxw.gw ? " to GW" + fxLast : "") + ")", ab.length === 0, ab.join("; "));
+            const m4 = JSON.parse(JSON.stringify(PF)), w4 = m4.plan.weeks.find((x) => x.gw === fxw.gw), other = w4.xi.find((i) => i !== w4.cap && i !== w4.vice && P[i] && P[i].p !== 1); w4.vice = other;
+            ok("E-291 mutation: a fixed week whose vice-captain is another starter is caught", armBad(m4).length > 0, ""); }
+          else ok("E-291: the house armband rule loads for the fixed week's check", false, "pipeline/certainty.cjs c1Arm not loaded");
+          const m3 = JSON.parse(JSON.stringify(PF)), w3 = m3.plan.weeks.find((x) => x.gw === fxw.gw);
+          const b3 = w3 && w3.bench.find((q) => w3.xi.some((i) => P[i].p === P[q].p && M.ep(P[i], w3.gw) > M.ep(P[q], w3.gw) + 0.01)), i3 = b3 != null ? w3.xi.find((x) => P[x].p === P[b3].p && M.ep(P[x], w3.gw) > M.ep(P[b3], w3.gw) + 0.01) : null;
+          if (i3 != null) { w3.xi = w3.xi.map((x) => (x === i3 ? b3 : x)); w3.bench = w3.bench.map((x) => (x === b3 ? i3 : x)); }
+          ok("E-283 mutation: a fixed week that benches a better player of the same position is caught", i3 != null && fine(m3) !== "", i3 != null ? "" : "could not build"); }
+      }
+    }
+  }
   ok("E-233/E-234: every plan-of-record solve asks for a 0.1% proof at its call (" + calls.length + " call sites; season.py's GW20–38 windows stay at their own 0.5%, printed with their proofs)", calls.every((c) => c[1]), calls.filter((c) => !c[1]).map((c) => c[0]).join("; "));
   if (OPT.skipGap) {
     skip("E-233/E-234: every solve that reports Optimal is proven within 0.1%", "--skip-gap: a short, time-limited solve is asked to be legal, not to prove its gap (plan gap " + PF.plan.gap + ")");
@@ -887,12 +951,38 @@ const earlyAnywhere = (pf) => chipsAnywhere(pf).filter((c) => c.gw < RULES.from 
   /* 3. a player sold in a week and bought back in the next (§7.10). E-195: the first selling week, which is no longer
      always the first week now that the manager can hold for several weeks. */
   {
-    const c = clone(PF), k = Math.max(0, c.plan.weeks.findIndex((w, i) => (w.out || []).length > 0 && w.chip !== "freehit" && !!c.plan.weeks[i + 1] && !c.plan.weeks[i + 1].chip));   // E-209: a free hit's outs come back, so they are not sales
-    const a = c.plan.weeks[k], b = c.plan.weeks[k + 1];
-    const back = (a.out || [])[0], victim = back != null && b ? b.squad.find((i) => posOf(i) === posOf(back) && i !== b.cap && i !== b.vice) : null;
-    if (victim != null) { swapIn(b, victim, back); if (!b.in.includes(back)) b.in.push(back); b.out = (b.out || []).concat([victim]); }
-    const r = victim != null ? findWeekCheck(checkPlan(c, DATA, M), b.gw, "no rebuy") : null;
-    ok("mutation: buying back a player sold inside the window goes red on 'no rebuy'", !!r && !r.ok, r ? r.detail : "could not build the mutation");
+    const c = clone(PF), nat = c.plan.weeks.findIndex((w, i) => (w.out || []).length > 0 && w.chip !== "freehit" && !!c.plan.weeks[i + 1] && !c.plan.weeks[i + 1].chip);   // E-209: a free hit's outs come back, so they are not sales
+    if (nat >= 0) {
+      const a = c.plan.weeks[nat], b = c.plan.weeks[nat + 1];
+      const back = (a.out || [])[0], victim = back != null && b ? b.squad.find((i) => posOf(i) === posOf(back) && i !== b.cap && i !== b.vice) : null;
+      if (victim != null) { swapIn(b, victim, back); if (!b.in.includes(back)) b.in.push(back); b.out = (b.out || []).concat([victim]); }
+      const r = victim != null ? findWeekCheck(checkPlan(c, DATA, M), b.gw, "no rebuy") : null;
+      ok("mutation: buying back a player sold inside the window goes red on 'no rebuy'", !!r && !r.ok, r ? r.detail : "could not build the mutation");
+    } else {
+      /* E-260: a plan in which no sale is followed by a chip-free week (it holds up to the wildcard week, as the GW17 block of
+         21 Dec 2026 does) gives the mutation no sale to buy back, and the line read "could not build the mutation". The
+         sale is planted, and the label says so (E-242's rule): in the first week that has a week after it and is not a free
+         hit (nor is the week after), a player held before that week and kept by the next, on whom the armband does not sit, is sold for a player of his position whom no
+         week of the plan holds; the week after still holds the sold player, so its squad buys him back. Both squads stay
+         fifteen; only the rule under test is read. */
+      const nm = (id) => (P[id] ? P[id].n : "#" + id);
+      const k = c.plan.weeks.findIndex((w, i) => w.chip !== "freehit" && !!c.plan.weeks[i + 1] && c.plan.weeks[i + 1].chip !== "freehit");
+      const a = k >= 0 ? c.plan.weeks[k] : null, b = k >= 0 ? c.plan.weeks[k + 1] : null;
+      /* the squad held going into week a, as checkPlan's replay carries it: the current fifteen, then each earlier week's squad, a free hit's left out.
+         The player sold must come from it: one whom week a itself buys would not be sold by leaving a's squad, and the week after would buy him for
+         the first time (the independent read's must-fix; a list of week a's buys is not enough where the plan's first week is not the block's) */
+      const held = new Set(M.classicSquad().squad.map((p) => p.id)); if (k > 0) c.plan.weeks.slice(0, k).forEach((w) => { if (w.chip !== "freehit") { held.clear(); w.squad.forEach((i) => held.add(i)); } });
+      const kept = a ? a.squad.find((i) => held.has(i) && b.squad.includes(i) && i !== a.cap && i !== a.vice && i !== b.cap && i !== b.vice) : null;
+      const stranger = kept != null ? Object.keys(P).map(Number).find((i) => posOf(i) === posOf(kept) && c.plan.weeks.every((w) => !w.squad.includes(i))) : null;
+      if (a && kept != null && stranger != null) {
+        const sane = findWeekCheck(checkPlan(clone(PF), DATA, M), b.gw, "no rebuy");
+        swapIn(a, kept, stranger); a.in = (a.in || []).concat([stranger]); a.out = (a.out || []).concat([kept]);
+        b.in = (b.in || []).concat([kept]); b.out = (b.out || []).concat([stranger]);
+        const r = findWeekCheck(checkPlan(c, DATA, M), b.gw, "no rebuy");
+        ok("mutation: buying back a player sold inside the window goes red on 'no rebuy' (planted: no sale in the plan is followed by a chip-free week, so GW" + a.gw + " sells " + nm(kept) + " for " + nm(stranger) + " and GW" + b.gw + " buys him back)",
+          !!sane && sane.ok && !!r && !r.ok && r.detail.indexOf(nm(kept)) >= 0, "the true plan's GW" + b.gw + " passes " + (sane ? sane.ok : "no check") + " · planted: " + (r ? r.detail : "no check"));
+      } else skip("mutation: buying back a player sold inside the window goes red on 'no rebuy'", "the plan has no two weeks in a row outside a free hit, or no kept player and stranger to plant with (weeks " + c.plan.weeks.length + ")");
+    }
   }
   /* 4. an overspent bank */
   {
@@ -966,8 +1056,15 @@ const earlyAnywhere = (pf) => chipsAnywhere(pf).filter((c) => c.gw < RULES.from 
     const real = latestVerdict(PF, DATA, M), allOk = (v) => !!v && v.every((c) => c.ok);
     const moved = clone(PF); { const wk = moved.timing.latest.weeks; wk[wk.length - 1].chip = null; wk[0].chip = "wildcard"; }
     ok("mutation: a 'latest' wildcard moved to the first week goes red", allOk(real) && !latestVerdict(moved, DATA, M)[0].ok, "real " + allOk(real) + " · moved: " + latestVerdict(moved, DATA, M)[0].detail);
-    const edited = clone(PF); edited.timing.latest.weeks[2].bank = Math.round((edited.timing.latest.weeks[2].bank + 0.3) * 10) / 10;
-    ok("mutation: an earlier 'latest' week that is no longer the never plan's goes red", !latestVerdict(edited, DATA, M)[1].ok, "bank of week 3 moved by 0.3");
+    /* E-260: the edited week was index 2 whatever the window, and on a three-week window (GW17 to GW19) index 2 is the last
+       week, which the rule does not hold to the never plan: the mutation could not bite and the line went red on a sound block.
+       The week edited is now the last week BEFORE the wildcard week (the third where the window has four or more), and a
+       window of one week, which has no earlier week, is a named skip. */
+    const ei = Math.min(2, PF.timing.latest.weeks.length - 2);
+    if (ei >= 0) {
+      const edited = clone(PF); edited.timing.latest.weeks[ei].bank = Math.round((edited.timing.latest.weeks[ei].bank + 0.3) * 10) / 10;
+      ok("mutation: an earlier 'latest' week that is no longer the never plan's goes red", real[1].ok && !latestVerdict(edited, DATA, M)[1].ok, "real " + real[1].ok + " · bank of week " + (ei + 1) + " of " + PF.timing.latest.weeks.length + " (GW" + PF.timing.latest.weeks[ei].gw + ") moved by 0.3");
+    } else skip("mutation: an earlier 'latest' week that is no longer the never plan's goes red", "the window has one week, so 'latest' has no week before its wildcard week");
     const broken = clone(PF); { const wk = broken.timing.latest.weeks, w = wk[wk.length - 1]; w.bank = Math.round((w.bank + 3) * 10) / 10; }
     ok("mutation: a last week whose bank the rules do not give goes red", !latestVerdict(broken, DATA, M)[2].ok, "last week's bank moved by 3");
     const lied = clone(PF); lied.timing.latest.total = lied.timing.latest.total + 5;

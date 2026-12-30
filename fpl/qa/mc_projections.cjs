@@ -148,8 +148,23 @@ ok("MCEngine.create(MC) runs and " + played.length + " of " + MC.players.length 
       else if (prev >= back) { after++; if (a !== 1) wrong.push(who(p) + " GW" + g + " after " + p.ret + " a " + a); }
     }
   });
-  ok("every flagged player with a return date after the GW" + next + " deadline is out before it and back after it (" + hurt.length + " players, " + before + " weeks out, " + after + " back)",
-    hurt.length === 0 || (wrong.length === 0 && before > 0 && after > 0), wrong.slice(0, 5).join("; "));
+  /* 29 Dec 2026 (E-290, E-193's class). The check asked the day's data for at least one week before a return and one after
+     it, as its proof that both branches had been walked. The walk ends with the Classic window (CFG.classicEnd, GW19 until
+     the second set of chips opens), so on the GW18 block one week is left in it and no week of it can lie after a return
+     that falls after the next deadline: 21 weeks out, none back, red on a correct engine; on the GW19 block the walk is
+     empty. Restated: every week the data does hold is right, and the three states (out, the straddling week at 0.75, back
+     in full) are planted in every run on a made-up player with no override, on the two gameweeks after the next one. */
+  const plantRet = (() => { const base = MC.players.find((p) => p.st === "a"), g1 = ref + 1, g2 = ref + 2, d0 = M.deadline[ref], d1 = M.deadline[g1], d2 = M.deadline[g2];
+    if (!base || !d0 || !d1 || !d2) return { skip: "the block holds no two gameweeks after GW" + ref };
+    const dayAfter = (d) => new Date(Date.parse(d.slice(0, 10) + "T00:00:00Z") + 86400000).toISOString().slice(0, 10), mk = (ret) => Object.assign({}, base, { n: "Planted return", st: "i", cop: 0, cpt: null, ret });
+    const soon = mk(dayAfter(d0)), late = mk(dayAfter(d1));   // back the day after the next deadline; back the day after the one that follows
+    if (!(Date.parse(soon.ret + "T00:00:00Z") <= Date.parse(d1)) || !(Date.parse(late.ret + "T00:00:00Z") <= Date.parse(d2))) return { skip: "two deadlines of the next three fall on the same or the next day" };
+    const got = [M.avail(late, g1).a, M.avail(soon, g1).a, M.avail(soon, g2).a, M.avail(late, g2).a], want = [0, 0.75, 1, 0.75];
+    return { got, want, ok: got.every((x, i) => x === want[i]), bites: !got.every((x, i) => x === [0, 1, 1, 0.75][i]) }; })();
+  if (plantRet.skip) console.log("SKIP the planted return dates — " + plantRet.skip);
+  ok("every flagged player with a return date after the GW" + next + " deadline is out before it and back after it, in every week of the window the data holds (" + hurt.length + " players, " + before + " weeks out, " + after + " back), and a made-up player's planted return dates give out, the straddling week and back in full" +
+    (plantRet.skip ? " (not planted: " + plantRet.skip + ")" : " (" + plantRet.got.join(", ") + "); the same four read against a rule with no straddling week are caught"),
+    wrong.length === 0 && (plantRet.skip ? true : plantRet.ok && plantRet.bites), wrong.slice(0, 5).join("; ") + (plantRet.skip ? "" : " planted " + plantRet.got.join(",") + " against " + plantRet.want.join(",")));
 }
 
 finish();
