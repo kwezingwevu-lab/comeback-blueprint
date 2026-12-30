@@ -118,7 +118,8 @@ THE VISUAL REGRESSION GUARD, AND WHAT IT CANNOT DO
     PNGs cannot be committed here (the repository root ignores *.png; qa/shots/*.png is
     ignored on purpose), so the baseline is TEXT, inside this file, between the BASELINE
     markers. Two signatures per tab per theme, both computed from the real screenshot
-    pixels by drawing the PNG into a canvas in a scratch page:
+    pixels, using a scratch canvas for the viewport grid and independent PNG decoding for the
+    full-page histogram (a full-page screenshot can exceed browser canvas limits):
 
       G — a 6x12 grid of mean luminance (Rec.709 on sRGB bytes, one decimal) over the fixed
           1170x2532 viewport screenshot. 72 numbers.
@@ -228,13 +229,16 @@ import base64
 import datetime
 import functools
 import http.server
+import io
 import json
 import os
 import re
 import socketserver
+import struct
 import subprocess
 import sys
 import threading
+import zlib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -1313,6 +1317,57 @@ def d7_chalk(page, tab, theme, width, found):
     return detail
 
 
+def png_histogram(png, nbins):
+    """Decode the screenshot independently of browser canvas dimension limits."""
+    import numpy as np
+    from PIL import Image
+    bins = np.zeros(nbins, dtype=np.int64)
+    n = 0
+    with Image.open(io.BytesIO(png)) as img:
+        if img.format != "PNG":
+            raise ValueError("screenshot is not a PNG")
+        w, h = img.size
+        if not w or not h:
+            raise ValueError("empty screenshot raster")
+        band = max(1, min(4096, 8388608 // w))
+        for y in range(0, h, band):
+            end = min(y + band, h)
+            px = np.asarray(img.crop((0, y, w, end)).convert("RGBA"))
+            if px.shape != (end - y, w, 4) or not np.all(px[:, :, 3] == 255):
+                raise ValueError("incomplete or non-opaque screenshot band at y=%d" % y)
+            # Same Rec.709 expression, sRGB bytes and bins as HIST_JS. Keep float64
+            # and explicit operation order; do not use a rounded greyscale conversion.
+            lum = (0.2126 * px[:, :, 0] + 0.7152 * px[:, :, 1] +
+                   0.0722 * px[:, :, 2])
+            indices = np.minimum(nbins - 1, np.floor(lum / (256 / nbins))).astype(np.intp)
+            bins += np.bincount(indices.ravel(), minlength=nbins)
+            n += w * (end - y)
+    if n != w * h or int(bins.sum()) != n:
+        raise ValueError("incomplete screenshot histogram")
+    # Math.round on non-negative numbers is floor(x + .5), not Python's ties-to-even.
+    hist = (np.floor(bins.astype(np.float64) / n * 10000 + 0.5) / 100).tolist()
+    return {"hist": hist, "w": w, "h": h}
+
+
+def histogram_fixture(width, height, split, ramp=False, alpha=255):
+    """Opaque two-colour PNG, encoded without a canvas or an extra dependency."""
+    def chunk(kind, data):
+        return (struct.pack(">I", len(data)) + kind + data +
+                struct.pack(">I", zlib.crc32(kind + data) & 0xffffffff))
+    def row(value):
+        return b"\x00" + bytes((value, value, value, alpha)) * width
+    if ramp:
+        pixels = b"".join(b"\x00" + b"".join(
+            bytes(((x * 17 + y * 3) % 256, (x * 11 + y * 13) % 256,
+                   (x * 7 + y * 23) % 256, 255)) for x in range(width))
+            for y in range(height))
+    else:
+        pixels = row(0) * split + row(255) * (height - split)
+    header = struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0)
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header) +
+            chunk(b"IDAT", zlib.compress(pixels)) + chunk(b"IEND", b""))
+
+
 # ---------------------------------------------------------------- the suite
 
 
@@ -1350,6 +1405,15 @@ def main():
                 "the playwright package is not importable by this python3; qa/browser.py "
                 "needs Python Playwright (the Node package in fpl/node_modules is a "
                 "different install)")
+        done()
+
+    try:
+        import numpy
+        from PIL import Image
+    except ImportError:
+        assert_("browser-png-decoder-is-importable", False,
+                "install the pinned QA dependencies: python3 -m pip install -r "
+                "pipeline/requirements.txt Pillow==13.0.0 (from fpl/)")
         done()
 
     os.makedirs(SHOTS, exist_ok=True)
@@ -1399,8 +1463,41 @@ def main():
                 return sigpage.evaluate(GRID_JS, [url, cols, rows])
 
             def histogram(png):
-                url = "data:image/png;base64," + base64.b64encode(png).decode("ascii")
-                return sigpage.evaluate(HIST_JS, [url, HIST_BINS])
+                return png_histogram(png, HIST_BINS)
+
+            # Prove the PNG decoder matches the existing browser measurement for a
+            # normal raster and retains every pixel beyond the canvas height limit.
+            for fixture_name, w, h, split in (("normal", 13, 7, 3),
+                                               ("tall", 16, 66459, 22000)):
+                png = histogram_fixture(w, h, split)
+                result = histogram(png)
+                expected = [0.0] * HIST_BINS
+                expected[0] = round(100 * split / h, 2)
+                expected[-1] = round(100 * (h - split) / h, 2)
+                if fixture_name == "normal":
+                    url = "data:image/png;base64," + base64.b64encode(png).decode("ascii")
+                    legacy = sigpage.evaluate(HIST_JS, [url, HIST_BINS])
+                else:
+                    legacy = result
+                assert_("browser-histogram-" + fixture_name + "-opaque-pixel-parity",
+                        result == legacy and result["w"] == w and result["h"] == h
+                        and result["hist"] == expected,
+                        "%dx%d two-colour PNG, expected %s, got %s" %
+                        (w, h, expected, result["hist"]))
+
+            ramp = histogram_fixture(97, 31, 0, ramp=True)
+            url = "data:image/png;base64," + base64.b64encode(ramp).decode("ascii")
+            assert_("browser-histogram-colour-ramp-parity",
+                    histogram(ramp) == sigpage.evaluate(HIST_JS, [url, HIST_BINS]),
+                    "normal multicolour PNG matches the former Rec.709 canvas histogram")
+
+            try:
+                histogram(histogram_fixture(8, 8, 8, alpha=0))
+                rejected = False
+            except ValueError:
+                rejected = True
+            assert_("browser-histogram-transparent-pixel-rejection", rejected,
+                    "transparent black from an invalid capture cannot count as opaque black")
 
             tabs_seen = None
 
