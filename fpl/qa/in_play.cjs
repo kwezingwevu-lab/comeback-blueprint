@@ -10,6 +10,7 @@
  * This helper names that window from the live events list. It does not skip a check:
  * during in-play the snapshot's next_event must be live is_current, live is_next must
  * be the week after, and the app deadline must be the in-play week's own deadline.
+ * Overnight price changes in that window are reconciled against cost_change_start.
  */
 "use strict";
 

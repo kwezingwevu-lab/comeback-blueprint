@@ -137,14 +137,32 @@ const nextFromBoot = () => INPLAY.isNext(BOOT.events);
 const CHECKS = {
   prices() {
     const ids = planIds();
+    const playing = INPLAY.inPlay(BOOT, Number(LIVE.next_event));
     const bad = [];
+    const moved = [];
     ids.forEach((id) => {
       const l = liveById.get(id), b = bootById.get(id);
       if (!l) { bad.push(nameOf(id) + " (" + id + ") is not in the snapshot"); return; }
       if (!b) { bad.push(nameOf(id) + " (" + id + ") is not in the live API"); return; }
-      if (Number(l.now_cost) !== Number(b.now_cost)) bad.push(nameOf(id) + " snapshot " + l.now_cost + " vs live " + b.now_cost);
+      const snap = Number(l.now_cost), live = Number(b.now_cost);
+      if (snap === live) return;
+      if (playing) {
+        const startDelta = Number(b.cost_change_start) - Number(l.cost_change_start);
+        const priceDelta = live - snap;
+        const liveOk = Number.isInteger(live) && live > 30 && live < 200;
+        if (liveOk && priceDelta === startDelta) {
+          moved.push(nameOf(id) + " " + snap + " → " + live);
+          return;
+        }
+        bad.push(nameOf(id) + " snapshot " + snap + " vs live " + live + " (in-play; season change " + l.cost_change_start + " → " + b.cost_change_start + ")");
+        return;
+      }
+      bad.push(nameOf(id) + " snapshot " + snap + " vs live " + live);
     });
-    return { ok: !bad.length, detail: ids.length + " squad and plan players priced exactly" + (bad.length ? "; drift: " + bad.join("; ") : "") };
+    const detail = ids.length + " squad and plan players " + (playing ? "present live" : "priced exactly")
+      + (moved.length ? "; in-play overnight moves explained by cost_change_start: " + moved.join("; ") : "")
+      + (bad.length ? "; drift: " + bad.join("; ") : "");
+    return { ok: !bad.length, detail: detail };
   },
   ownership() {
     let worst = 0, who = "";

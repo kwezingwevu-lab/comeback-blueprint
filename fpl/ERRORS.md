@@ -3866,3 +3866,11 @@ CAUGHT: by GitHub's gate on every push after the GW18 lock, at verify.sh; the la
 FIX: `qa/in_play.cjs` names the window from the live events: the snapshot's next_event is live is_current, unfinished, its deadline has passed, and live is_next is the week after. In that window `qa/verify.sh` holds the app deadline to the in-play week's own live deadline, holds snapshot next_event to live is_current, and holds entry points and rank present with overall points not below the snapshot. `qa/smoke_wk.cjs` uses the same deadline rule. Outside the window the old equalities stand. `qa/run.sh` now runs `cup_results`, `month_standings` and `rollover` in the same places as `.github/workflows/gate.yml`.
 RULE: a live check that reads `is_next` also names the in-play window, and in that window it reconciles against the week being played rather than skipping.
 TEST: `qa/verify.sh` 38/38 on the GW18 in-play feed of 29 December evening; `qa/in_play.cjs` reports in-play for that feed.
+
+### E-302 · v110 · closed · overnight prices moved while GW18 was in play; the live price check still asked for the morning snapshot (30 Dec 2026)
+WHAT: GitHub's `gate` on 6185e3d went red at `qa/verify.sh`, 37 of 38: `live-prices-exact-for-every-squad-and-plan-player`. Seven plan players had moved a tenth overnight (Ødegaard, Havertz, De Cuyper, Calvert-Lewin, B.Fernandes, Vuskovic up; Evanilson down). The in-play deadline, next-event and entry checks of E-301 passed. The snapshot is still the 07:10Z pull of 29 December.
+CAUSE: FPL changes prices at 00:00 UTC. A pre-deadline snapshot cannot carry the next night's prices, and the exact-match check treated that as a fault in the block.
+CAUGHT: by GitHub's gate on the first run after midnight UTC on 30 December.
+FIX: in the in-play window named by `qa/in_play.cjs`, `qa/verify.sh` still requires every squad and plan player on both sides and a live price in tenths; a snapshot/live difference is accepted only when it equals the same player's `cost_change_start` move on the live feed. Outside that window the exact match stands. A drift the season-change field does not explain still goes red.
+RULE: during the week in play, a live price check reconciles overnight moves against the feed's own season change, and still fails an unexplained drift.
+TEST: `qa/verify.sh` on the 30 December feed after the overnight change.
