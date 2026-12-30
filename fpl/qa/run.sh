@@ -17,9 +17,9 @@
 #   3  build           build.cjs → app/ + dist/
 #   4  tdz             the freshly built app
 #   A  cheap + deterministic   privacy · no_frozen · visual
-#   B  data                    validate_live · waiver_log · prices · verify.sh · pull_guard
+#   B  data                    validate_live · waiver_log · prices · cup_results · month_standings · verify.sh · pull_guard
 #   C  engine + render         unit_engine · components        (node, no browser)
-#   D  browser                 smoke · smoke_wk · realistic · buttons · webkit · ios · browser.py
+#   D  browser                 smoke · smoke_wk · realistic · buttons · rollover · webkit · ios · browser.py
 #   E  million-iteration       mc_full · mc_all
 #
 # WHAT THE ORDER COSTS, measured on this machine on 26 September 2026 — twice, because the two
@@ -135,9 +135,9 @@ suite order
 
     0 lock · 1 tdz(sources) · 2 esbuild · 3 build · 4 tdz(built app)
     A privacy · no_frozen · visual
-    B validate_live · waiver_log · prices · verify.sh · pull_guard
+    B validate_live · waiver_log · prices · cup_results · month_standings · verify.sh · pull_guard
     C unit_engine · components
-    D smoke · smoke_wk · realistic · buttons · webkit · ios · browser.py
+    D smoke · smoke_wk · realistic · buttons · rollover · webkit · ios · browser.py
     E mc_full · mc_all
 USAGE
 }

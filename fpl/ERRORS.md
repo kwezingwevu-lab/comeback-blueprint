@@ -3859,15 +3859,31 @@ FIX: the line in `fpl/HANDOVER.md` is corrected. The owner was given the time as
 RULE: a time the game publishes (a deadline, a waiver run, a price change point) is read from the feed, not from habit.
 TEST: none in code.
 
-### E-301 · v110 · closed · the post-deadline gate on 9cc4714 was three expected live reds; the remaining no-publish items were the one-week fixtures, the GW19 "your rule" label, and the money-fallback search (30 Dec 2026)
-WHAT: GitHub's `fpl-gate` on `9cc4714` (run 52613730674) failed at `qa/verify.sh` 35/38. The three reds were `live-deadline-equals-events-is-next` (snapshot deadline 2026-12-29T18:00:00Z against live `is_next` 2027-01-01T18:30:00Z), `live-next-event-matches` (live GW19, snapshot 18) and `live-entry-3546875-points-and-rank-present` (the live entry had moved on from the 07:10Z snapshot). Every earlier step that ran was green. The later steps were skipped because verify stops the job. Locally on 30 December the same three verify reds returned, and `qa/smoke_wk.cjs` was 60/61 on `deadline-equals-events-is-next`. No live snapshot was invented.
-CAUSE: the GW18 deadline had passed and the committed block is still the morning pull. That is the expected red named in the hand-over, now with the points-and-rank line as well, because GW18 points have started to land.
-CAUGHT: by reading the failed run's log, then by running the same suites locally.
-FIX: the live checks were left as they are. `origin/claude/project-thread-3v9a8b` was merged locally; `data/next_plan.json` was unchanged. E-286's one-week fixtures, E-291's GW19 label, and E-299's search were finished as those entries now say. Nothing was published.
-RULE: after a deadline, a red at `qa/verify.sh` on the three live checks named here is expected until the next full pull. A red anywhere else is a real red. Never loosen those tests to make the gate green.
-TEST: the suites named in the hand-over's local run of 30 December. WebKit and iOS were not run on this machine.
+### E-301 · v110 · closed · after a deadline the live checks compared the snapshot to the following week's is_next (29 Dec 2026)
+WHAT: GitHub's `gate` on `codex/fpl-browser-resilience` (pull request 29) and on `grokbot/fpl-release-blockers` at 9cc4714 went red at `qa/verify.sh`, 35 of 38: `live-deadline-equals-events-is-next` (app deadline 2026-12-29T18:00:00Z against live is_next 2027-01-01T18:30:00Z), `live-next-event-matches` (live is_next GW19, snapshot next_event 18, app GW18) and `live-entry-3546875-points-and-rank-present` (live 996 then 1006 points against snapshot 984). Run locally, `qa/smoke_wk.cjs` had the same deadline red. The snapshot of 07:10Z that morning is a pre-deadline pull: next_event 18, deadline 18:00Z. After the lock the game marks GW18 is_current, unfinished, and moves is_next to GW19. Overall points then rise as matches are scored. The page and the snapshot still describe the week the block was built for.
+CAUSE: the three checks treated live `is_next` and an unchanged overall-points total as invariants of every hour. They hold from a pull until the next deadline, and they do not hold from that deadline until the next full pull, while the week is in play.
+CAUGHT: by GitHub's gate on every push after the GW18 lock, at verify.sh; the later steps were skipped.
+FIX: `qa/in_play.cjs` names the window from the live events: the snapshot's next_event is live is_current, unfinished, its deadline has passed, and live is_next is the week after. In that window `qa/verify.sh` holds the app deadline to the in-play week's own live deadline, holds snapshot next_event to live is_current, and holds entry points and rank present with overall points not below the snapshot. `qa/smoke_wk.cjs` uses the same deadline rule. Outside the window the old equalities stand. `qa/run.sh` now runs `cup_results`, `month_standings` and `rollover` in the same places as `.github/workflows/gate.yml`.
+RULE: a live check that reads `is_next` also names the in-play window, and in that window it reconciles against the week being played rather than skipping.
+TEST: `qa/verify.sh` 38/38 on the GW18 in-play feed of 29 December evening; `qa/in_play.cjs` reports in-play for that feed.
 
-### E-302 · v110 · closed · the preview kept showing matches in play after losing connectivity (29 Dec 2026)
+### E-302 · v110 · closed · overnight prices moved while GW18 was in play; the live price check still asked for the morning snapshot (30 Dec 2026)
+WHAT: GitHub's `gate` on 6185e3d went red at `qa/verify.sh`, 37 of 38: `live-prices-exact-for-every-squad-and-plan-player`. Seven plan players had moved a tenth overnight (Ødegaard, Havertz, De Cuyper, Calvert-Lewin, B.Fernandes, Vuskovic up; Evanilson down). The in-play deadline, next-event and entry checks of E-301 passed. The snapshot is still the 07:10Z pull of 29 December.
+CAUSE: FPL changes prices at 00:00 UTC. A pre-deadline snapshot cannot carry the next night's prices, and the exact-match check treated that as a fault in the block.
+CAUGHT: by GitHub's gate on the first run after midnight UTC on 30 December.
+FIX: in the in-play window named by `qa/in_play.cjs`, `qa/verify.sh` still requires every squad and plan player on both sides and a live price in tenths; a snapshot/live difference is accepted only when it equals the same player's `cost_change_start` move on the live feed. Outside that window the exact match stands. A drift the season-change field does not explain still goes red.
+RULE: during the week in play, a live price check reconciles overnight moves against the feed's own season change, and still fails an unexplained drift.
+TEST: `qa/verify.sh` on the 30 December feed after the overnight change.
+
+### E-303 · v110 · closed · the completion pass recorded the post-deadline gate on 9cc4714 as three expected live reds (30 Dec 2026)
+WHAT: Before the review base moved, GitHub's `fpl-gate` on `9cc4714` (run 52613730674) and on `cursor/fpl-complete-c1ba` failed at `qa/verify.sh` 35/38 on the three live checks later named in E-301. The completion pass left those checks unchanged and did not invent a live snapshot. E-286's one-week fixtures, E-291's GW19 label, and E-299's search were finished on this branch. Nothing was published.
+CAUSE: the GW18 deadline had passed and the committed block was still the morning pull.
+CAUGHT: by reading the failed run's log, then by running the same suites locally.
+FIX: the later review-base commits E-301 and E-302 reconciled those live checks for the in-play window. This branch now carries that reconciliation. An unexplained drift still goes red.
+RULE: after a deadline, a live check names the in-play window. A red anywhere else is a real red. Never loosen a check to make the gate green.
+TEST: `qa/verify.sh` and `qa/smoke_wk.cjs` after this merge.
+
+### E-304 · v110 · closed · the preview kept showing matches in play after losing connectivity (29 Dec 2026)
 CAUSE: The fixture card listened for a connection returning but never handled a disconnect. A pending request could keep the old reading on screen and block the reconnect request.
 CAUGHT: Chromium on the built page, with a stalled fixture response and a simulated loss of connectivity. The previous count stayed visible and the offline check timed out.
 RULE: Clear the reading and abort the request on disconnect. Suspend polling until retry or reconnect. Only the current request may update the card. A hidden tab refreshes on return.
