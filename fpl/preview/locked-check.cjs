@@ -67,25 +67,25 @@ function compute(input, classic, reads, now = Date.now()) {
   const {live,state,mc,plan} = input;
   const {gw,prior,owner,team,league,calendar,deadline,nextDeadline} = context(input,now);
   const lock = Date.parse(deadline);
-  function value(key, maxAge) {
+  function value(key, maxAge, optional = false) {
+    // Only an explicit transport failure or an expired Draft sample is
+    // optional. Inconsistent timestamps and fresh but contradictory data
+    // must still fail validation.
+    if (optional && reads[key] === null) return null;
     const {at,data} = reads[key];
-    check(Number.isSafeInteger(at) && at >= lock && at <= now && now-at < maxAge);
+    check(Number.isSafeInteger(at) && at >= lock && at <= now);
+    if (optional && now-at >= maxAge) return null;
+    check(now-at < maxAge && data);
     return data;
   }
-  const boot = value("boot",600000), draft = value("draft",600000);
-  const scores = value("scores",12*HOUR), rights = value("rights",12*HOUR);
-  // The picks are event-specific and immutable at lock. Check them against
-  // league ownership, which can be updated after the gameweek ends.
-  const picks = value("picks",Infinity);
-  const ce = index(boot.events), de = index(draft.events.data);
-  check(draft.events.current === gw && draft.events.next === gw+1 && ce.get(gw).is_current === true &&
-    ce.get(gw+1).is_next === true && classic.gw === gw && classic.deadline === deadline &&
+  const boot = value("boot",600000);
+  const ce = index(boot.events);
+  check(ce.get(gw).is_current === true && ce.get(gw+1).is_next === true &&
+    classic.gw === gw && classic.deadline === deadline &&
     classic.nextDeadline === nextDeadline && utc(classic.checked) >= lock &&
     utc(classic.checked) <= now && now-utc(classic.checked) < 600000);
-  for (const k of [1,prior,gw,gw+1,38]) {
-    check(calendar.get(k).deadline_time === ce.get(k).deadline_time && ce.get(k).deadline_time === de.get(k).deadline_time);
-  }
-  for (const k of [prior,gw,gw+1]) check(ce.get(k).finished === (k===prior) && de.get(k).finished === (k===prior));
+  for (const k of [1,prior,gw,gw+1,38]) check(calendar.get(k).deadline_time === ce.get(k).deadline_time);
+  for (const k of [prior,gw,gw+1]) check(ce.get(k).finished === (k===prior));
   const old = index(live.elements), fresh = index(boot.elements), byCode = index(boot.elements,"code");
   const players = index(mc.players), clubs = index(boot.teams);
   function roster(ids) {
@@ -100,41 +100,53 @@ function compute(input, classic, reads, now = Date.now()) {
     return ids;
   }
 
-  check((picks.entry_id === undefined || picks.entry_id === owner) &&
-    (picks.entry_history?.event === undefined || picks.entry_history.event === gw));
-  check(scores.league.id === league && scores.league.scoring === "h");
-  const members = index(scores.league_entries);
-  check(index(scores.league_entries,"entry_id").get(owner).id === team);
-  const games = scores.matches.filter(m => m.event === gw && [m.league_entry_1,m.league_entry_2].includes(team));
-  check(games.length === 1);
-  const game = games[0], home = game.league_entry_1 === team;
-  check(game.started === true && game.finished === false && game.league_entry_1 !== game.league_entry_2 &&
-    members.has(home ? game.league_entry_2 : game.league_entry_1) &&
-    points(game.league_entry_1_points) && points(game.league_entry_2_points));
-  const before = roster(mc.draft.rosters[mc.draft.me]);
-  check(same(live.draft.rosters[team],before.map(i => old.get(i).code)));
-  const current = index(draft.elements), stored = index(live.draft.elements);
-  index(draft.elements,"code");
-  const owners = index(rights.element_status,"element");
-  check(owners.size === current.size && draft.elements.every(p => owners.has(p.id)));
-  const slots = index(picks.picks,"position");
-  check(slots.size === 15 && picks.picks.every(p => p.position <= 15));
-  const ids = unique(picks.picks.map(p => p.element));
-  check(same(ids,rights.element_status.filter(p => p.owner === owner).map(p => p.element)));
-  const after = roster(ids.map(i => {
-    const p = current.get(i), prev = stored.get(i), q = byCode.get(p.code);
-    check(owners.get(i).status === "o" && !owners.get(i).in_accepted_trade && p.code === prev.code && p.element_type === prev.element_type &&
-      players.get(q.id).did === i && p.element_type === q.element_type && p.team === q.team);
-    return q.id;
-  }));
-  const xi = picks.picks.filter(p => p.position <= 11).map(p => current.get(p.element).element_type);
-  const count = role => xi.filter(r => r === role).length;
-  check(count(1) === 1 && count(2) >= 3 && count(3) >= 2 && count(4) >= 1);
-  // Report the oldest mutable Draft source time, including upstream cache age.
-  const draftNote = {gw,deadline,nextDeadline,checked:new Date(Math.min(reads.scores.at,reads.rights.at)).toISOString(),
-    mine:home ? game.league_entry_1_points : game.league_entry_2_points,
-    theirs:home ? game.league_entry_2_points : game.league_entry_1_points,
-    ins:difference(after,before), outs:difference(before,after)};
+  function draftProjection() {
+    const draft = value("draft",600000,true);
+    const scores = value("scores",12*HOUR,true), rights = value("rights",12*HOUR,true);
+    // Picks are specific to the event and immutable at lock. Ownership
+    // and scores can go stale independently of the Classic market.
+    const picks = value("picks",Infinity,true);
+    if (!draft || !scores || !rights || !picks) return null;
+    const de = index(draft.events.data);
+    check(draft.events.current === gw && draft.events.next === gw+1);
+    for (const k of [1,prior,gw,gw+1,38]) check(ce.get(k).deadline_time === de.get(k).deadline_time);
+    for (const k of [prior,gw,gw+1]) check(de.get(k).finished === (k===prior));
+    check((picks.entry_id === undefined || picks.entry_id === owner) &&
+      (picks.entry_history?.event === undefined || picks.entry_history.event === gw));
+    check(scores.league.id === league && scores.league.scoring === "h");
+    const members = index(scores.league_entries);
+    check(index(scores.league_entries,"entry_id").get(owner).id === team);
+    const games = scores.matches.filter(m => m.event === gw && [m.league_entry_1,m.league_entry_2].includes(team));
+    check(games.length === 1);
+    const game = games[0], home = game.league_entry_1 === team;
+    check(game.started === true && game.finished === false && game.league_entry_1 !== game.league_entry_2 &&
+      members.has(home ? game.league_entry_2 : game.league_entry_1) &&
+      points(game.league_entry_1_points) && points(game.league_entry_2_points));
+    const before = roster(mc.draft.rosters[mc.draft.me]);
+    check(same(live.draft.rosters[team],before.map(i => old.get(i).code)));
+    const current = index(draft.elements), stored = index(live.draft.elements);
+    index(draft.elements,"code");
+    const owners = index(rights.element_status,"element");
+    check(owners.size === current.size && draft.elements.every(p => owners.has(p.id)));
+    const slots = index(picks.picks,"position");
+    check(slots.size === 15 && picks.picks.every(p => p.position <= 15));
+    const ids = unique(picks.picks.map(p => p.element));
+    check(same(ids,rights.element_status.filter(p => p.owner === owner).map(p => p.element)));
+    const after = roster(ids.map(i => {
+      const p = current.get(i), prev = stored.get(i), q = byCode.get(p.code);
+      check(owners.get(i).status === "o" && !owners.get(i).in_accepted_trade && p.code === prev.code && p.element_type === prev.element_type &&
+        players.get(q.id).did === i && p.element_type === q.element_type && p.team === q.team);
+      return q.id;
+    }));
+    const xi = picks.picks.filter(p => p.position <= 11).map(p => current.get(p.element).element_type);
+    const count = role => xi.filter(r => r === role).length;
+    check(count(1) === 1 && count(2) >= 3 && count(3) >= 2 && count(4) >= 1);
+    // Report the oldest mutable Draft source time, including upstream cache age.
+    return {gw,deadline,nextDeadline,checked:new Date(Math.min(reads.scores.at,reads.rights.at)).toISOString(),
+      mine:home ? game.league_entry_1_points : game.league_entry_2_points,
+      theirs:home ? game.league_entry_2_points : game.league_entry_1_points,
+      ins:difference(after,before), outs:difference(before,after)};
+  }
 
   const owned = index(state.squad), earlier = roster([...owned.keys()]);
   check(same(earlier,Object.keys(mc.classic.sell).map(Number)) && state.bank === live.entry.last_deadline_bank);
@@ -179,7 +191,7 @@ function compute(input, classic, reads, now = Date.now()) {
   const budget = {...common,sales:sum(outgoing),purchases:sum(incoming),count:outgoing.length,fifteen:[...fifteen]};
   // Allowlist every field explicitly. No API rows or arbitrary text cross this boundary.
   const classicNote = {gw,deadline,nextDeadline,checked,bank,gross,cost,total,transfers,ins:[...ins],outs:[...outs]};
-  return {note:{classic:classicNote,draft:draftNote,budget},worksheet:{...common,out:outgoing,in:incoming}};
+  return {note:{classic:classicNote,draft:draftProjection(),budget},worksheet:{...common,out:outgoing,in:incoming}};
 }
 
 function read(url,agent,signal) {
@@ -208,7 +220,9 @@ async function generate(input = saved()) {
   const {owner,league,gw} = context(input,Date.now());
   const agent = new https.Agent({proxyEnv:process.env,maxSockets:5});
   const signal = AbortSignal.timeout(15000);
-  const draft = path => read("https://draft.premierleague.com/api/"+path,agent,signal);
+  // Draft reads cannot consume the entire Classic request deadline.
+  const draftSignal = AbortSignal.timeout(8000);
+  const draft = path => read("https://draft.premierleague.com/api/"+path,agent,draftSignal).catch(() => null);
   try {
     const [classic,boot,calendar,scores,rights,picks] = await Promise.all([
       entryNote.generate(input.live,input.state),

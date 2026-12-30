@@ -89,6 +89,35 @@ test("home team, nil score, different upstream ages, increased purchases and no 
   assert.equal(worksheet.in[0].price,47);
 });
 
+const classicOnly = {...expected,note:{...expected.note,draft:null}};
+test("expired Draft calendar, ownership or scores drop Draft only, on the exact boundary", () => {
+  for (const [key, ttl] of [["draft",600000],["rights",12*h],["scores",12*h]]) {
+    const f = fixture();
+    f.reads[key].at = clock-ttl+1;
+    assert.ok(run(f).note.draft,key);
+    f.reads[key].at--;
+    assert.deepEqual(run(f),classicOnly,key);
+    f.classic.total++;
+    assert.throws(()=>run(f),key);
+  }
+});
+test("an unavailable Draft feed never relaxes price, owner, clock or Classic identity checks", () => {
+  for (const change of [
+    f => f.reads.boot.at = clock-600000,
+    f => f.reads.boot.data.elements[16].now_cost++,
+    f => f.input.state.draft.entry_id++,
+    f => f.input.state.entry++,
+    f => f.classic.deadline = utc(-17),
+    f => f.reads.boot.data.events[0].deadline_time = utc(-9000),
+    f => f.reads.boot.data.events[2].is_current = false
+  ]) {
+    const f = fixture();
+    f.reads.scores = null;
+    assert.deepEqual(run(f),classicOnly);
+    change(f);
+    assert.throws(()=>run(f));
+  }
+});
 for (const [why,change] of Object.entries({
   "previous week differs": f => f.input.mc.gw.lastDone--,
   "season differs": f => f.reads.draft.data.events.data[0].deadline_time = utc(-9000),
@@ -97,7 +126,6 @@ for (const [why,change] of Object.entries({
   "finalised calendar": f => f.reads.boot.data.events[2].finished = true,
   "future calendar sample": f => f.reads.draft.at++,
   "stale prices": f => f.reads.boot.at = clock-600000,
-  "stale Draft result": f => f.reads.scores.at = clock-12*h,
   "pre-lock picks": f => f.reads.picks.at = clock-19*h,
   "wrong league": f => f.reads.scores.data.league.id++,
   "wrong saved owner": f => f.input.state.draft.entry_id++,
@@ -163,7 +191,13 @@ test("fixed official GETs only, validated ownership before any call, no redirect
     assert.deepEqual(opts.headers,{Accept:"application/json"});
     assert.ok(opts.signal instanceof AbortSignal);
     seen.push(url);
-    const source = f.reads[paths.get(url)];
+    const key = paths.get(url);
+    if (mode===key) {
+      const req = new EventEmitter();
+      queueMicrotask(()=>req.emit("error",new Error("sensitive network detail")));
+      return req;
+    }
+    const source = f.reads[key];
     const res = Readable.from([Buffer.from(JSON.stringify(source.data))]);
     Object.assign(res,{statusCode:mode==="redirect"?302:200,complete:mode!=="partial",headers:{
       "content-type":"application/json",date:new Date(clock).toUTCString(),
@@ -173,7 +207,12 @@ test("fixed official GETs only, validated ownership before any call, no redirect
   });
   assert.deepEqual(await generate(f.input),expected);
   assert.deepEqual(seen,[...paths.keys()]);
-  for (mode of ["redirect","partial","stale"]) await assert.rejects(()=>generate(f.input));
+  for (mode of ["draft","scores","rights","picks"]) {
+    assert.deepEqual(await generate(f.input),classicOnly,mode);
+  }
+  mode = undefined;
+  assert.deepEqual(await generate(f.input),expected);
+  for (mode of ["boot","redirect","partial","stale"]) await assert.rejects(()=>generate(f.input));
   seen.length = 0;
   f.input.live.draft.league_id = "72?other";
   await assert.rejects(()=>generate(f.input));

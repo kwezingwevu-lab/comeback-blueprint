@@ -231,6 +231,7 @@ async function verifyMatchPreview(browser, engineName, root, gw, due) {
           requestHeaders.push({ method: route.request().method(), ...route.request().headers() });
           return current ? route.fulfill({ json: current }) : route.fulfill({ status: 204 });
         }
+        if (url === root + "/fpl/brief/") return route.fulfill({ contentType: "text/html", body: '<p id="forwards">Forward comparison</p>' });
         if (url === root + "/fpl/budget/") return route.fulfill({ contentType: "text/html", body: "<p>Budget editor</p>" });
         if (url.startsWith(root + "/")) return route.continue();
         errors.push("external request");
@@ -270,7 +271,8 @@ async function verifyMatchPreview(browser, engineName, root, gw, due) {
       console.log("PASS", engineName, "dated picks, net points, bank, budget and rejection of invalid notes");
       assert.equal(reads, 0, "a preview without the owner switch makes no owner requests");
       if (budget && Date.parse(following.dl) > now) {
-        updates = '<meta name="fpl-squad-updates" content="enabled"><meta name="fpl-budget-worksheet" content="enabled">';
+        assert.equal(await page.getByRole("button", { name: "Compare forwards" }).count(), 0);
+        updates = '<meta name="fpl-squad-updates" content="enabled"><meta name="fpl-budget-worksheet" content="enabled"><meta name="fpl-forward-comparison" content="enabled">';
         current = { classic: { ...classic, bank: 3, gross: 26, total: data.classic.total + 22 },
           draft: { ...draft, mine: 13 }, budget: { ...budget, bank: 3 } };
         await open({ classic, draft, budget });
@@ -282,7 +284,7 @@ async function verifyMatchPreview(browser, engineName, root, gw, due) {
         assert.match(await test("check-differences").innerText(), /£0.3m left/);
         assert.equal(reads, 1);
         const valid = current;
-        for (const rejected of [null, { ...valid, budget: { ...valid.budget, bank: 9 } },
+        for (const rejected of [null, { ...valid, draft: {} }, { ...valid, draft: undefined }, { ...valid, budget: { ...valid.budget, bank: 9 } },
             { ...valid, classic: { ...valid.classic, checked: iso(-1), bank: 9 }, budget: { ...valid.budget, bank: 9 } }]) {
           current = rejected;
           const response = page.waitForResponse(root + "/fpl/current.json");
@@ -295,7 +297,18 @@ async function verifyMatchPreview(browser, engineName, root, gw, due) {
         current = { ...valid, draft: { ...draft, mine: 15 } };
         await test("check-matches").click();
         await card.getByText("15 – 5").waitFor({ timeout: 8000 });
-        assert.equal(reads, 5);
+        assert.equal(reads, 7);
+        current = { ...valid, classic: { ...valid.classic, gross: 27, total: data.classic.total + 23 }, draft: null };
+        await test("check-matches").click();
+        await test("draft-unavailable").waitFor({ timeout: 8000 });
+        assert.match(await card.innerText(), /23 pts/);
+        assert.doesNotMatch(await card.innerText(), /15 – 5/);
+        assert.match(await test("check-differences").innerText(), /£0.3m left/);
+        current = { ...current, draft: { ...draft, mine: 16 } };
+        await test("check-matches").click();
+        await card.getByText("16 – 5").waitFor({ timeout: 8000 });
+        assert.equal(await test("draft-unavailable").count(), 0);
+        assert.equal(reads, 9);
         assert.ok(requestHeaders.every(h => h.method === "GET" && h["x-fpl-preview"] === "squads" && !h.referer));
         assert.equal(await page.getByText(/Squad refresh unavailable/).count(), 0);
         const editor = test("check-differences").getByRole("button", { name: "Check selling prices" });
@@ -316,6 +329,10 @@ async function verifyMatchPreview(browser, engineName, root, gw, due) {
         await editor.click();
         await page.getByText("Budget editor").waitFor({ timeout: 8000 });
         assert.equal(page.url(), root + "/fpl/budget/");
+        await page.goBack();
+        await test("check-differences").getByRole("button", { name: "Compare forwards" }).click();
+        await page.getByText("Forward comparison").waitFor({ timeout: 8000 });
+        assert.equal(page.url(), root + "/fpl/brief/#forwards");
         assert.deepEqual(errors, []);
         console.log("PASS", engineName, "private squad refresh, rejected price mismatch, stale read, recovery and budget navigation");
       }

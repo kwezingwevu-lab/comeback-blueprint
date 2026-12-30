@@ -110,6 +110,7 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
 .squad-check>div+div{margin-top:5px}
 .squad-check .price-summary{border-top:1px solid var(--line);padding-top:9px}
 .squad-check .budget-check{color:var(--wht);display:block;width:100%;margin-top:8px;font-size:13px;min-height:44px}
+.squad-check .forward-check{color:var(--text);background:var(--bg2);border:1px solid var(--line)}
 .squad-status{margin:4px 0 10px}
 .match-panel+.squad-check,.squad-check+.note{margin-top:10px}
 .match-panel .panel-k{color:var(--dim)}
@@ -3113,7 +3114,9 @@ function useSquadCheck(input, now) {
         const when = Date.now();
         const classic = lockedCheck(sample, "classic", when);
         const draft = lockedCheck(sample, "draft", when);
-        if (!data || !classic || !draft || !classic.budget ||
+        // Only an explicit null means the server verified Classic independently.
+        // Missing fields or an invalid Draft object are still a failed check.
+        if (!data || !classic || (data.draft !== null && !draft) || !classic.budget ||
             when - msOf(data.classic.checked) > 900000 || when - msOf(data.budget.checked) > 900000) {
           throw new Error("Unconfirmed");
         }
@@ -3122,7 +3125,9 @@ function useSquadCheck(input, now) {
           // Separately cached Draft results can predate an earlier response.
           if (msOf(data.classic.checked) < msOf(prev.classic.checked) ||
               msOf(data.budget.checked) < msOf(prev.budget.checked)) return prev;
-          if (msOf(data.draft.checked) < msOf(prev.draft.checked)) return Object.assign({}, data, { draft: prev.draft });
+          if (data.draft && prev.draft && msOf(data.draft.checked) < msOf(prev.draft.checked)) {
+            return Object.assign({}, data, { draft: prev.draft });
+          }
           return data;
         });
         setStatus("");
@@ -3165,9 +3170,13 @@ function useSquadCheck(input, now) {
 
 function budgetControl() {
   if (!privateEnabled("fpl-budget-worksheet")) return null;
-  return <button type="button" className="btn btn-go budget-check" onClick={function () {
-    window.location.assign("/fpl/budget/");
-  }}>Check selling prices</button>;
+  return <>
+    <button type="button" className="btn btn-go budget-check" onClick={function () {
+      window.location.assign("/fpl/budget/");
+    }}>Check selling prices</button>
+    {privateEnabled("fpl-forward-comparison") ? <button type="button" className="btn budget-check forward-check"
+      onClick={function () { window.location.assign("/fpl/brief/#forwards"); }}>Compare forwards</button> : null}
+  </>;
 }
 
 // The private host can attach a dated public picks check. Keep it separate
@@ -3233,14 +3242,19 @@ function lockedCheck(mc, game, now) {
   } catch (e) { return null; }
 }
 
-function LockedScores({ classic, draft }) {
+function LockedScores({ classic, draft, showMissing }) {
   const valid = v => v && typeof v === "object" && typeof v.score === "string" &&
     typeof v.detail === "string" && typeof v.checked === "string";
   if (!valid(classic) && !valid(draft)) return null;
   return (
     <div className="locked-read" data-testid="locked-check">
       {[classic, draft].map(function (v, i) {
-        if (!valid(v)) return null;
+        if (!valid(v)) return i === 1 && valid(classic) && showMissing ?
+          <div key={i} role="status" data-testid="draft-unavailable">
+            <div className="panel-k">Draft</div>
+            <b>Unavailable</b>
+            <div>Check current picks in Draft.</div>
+          </div> : null;
         return <div key={i}>
           <div className="panel-k">{i ? "Draft" : "Classic"}</div>
           <b>{v.score || "Locked"}</b>
@@ -3513,7 +3527,7 @@ function GwActionCard(props) {
         <div className="lead">{live && !soon && !preview ? "Matches are running." : "GW" + ev + " is locked."}</div>
         {classic || draft ? <div>
           <div className="dim">{(classic && classic.score) || (draft && draft.score) ? "Provisional scores at the times shown" : "Squads at the deadline"}</div>
-          <LockedScores classic={classic} draft={draft} />
+          <LockedScores classic={classic} draft={draft} showMissing={privateEnabled("fpl-squad-updates")} />
         </div> : null}
         {preview && props.mc && props.mc.checkStatus ? <div className="dim squad-status" role="status">{props.mc.checkStatus}</div> : null}
         {preview ? <MatchStatus key={ev} gw={ev} now={ctx.now} onCheck={props.mc && props.mc.refreshSquads} /> : null}

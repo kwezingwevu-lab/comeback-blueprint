@@ -119,3 +119,11 @@ test("a dated copy remains usable and clearly marks expired checks, including af
   hosted.pass(10,"pageshow");
   assert.match(hosted.items.notice.textContent,/Deadline passed/);
 });
+
+test("a missing Draft score does not change the verified Classic price sheet", () => {
+  const s = fixture(), expected = render(s);
+  s.note.draft = null;
+  assert.equal(render(s), expected);
+  s.note.classic.bank++;
+  assert.throws(() => render(s));
+});

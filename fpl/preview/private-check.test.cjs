@@ -87,7 +87,7 @@ for(const [name,change] of Object.entries({
   wrongWeek:n=>n.draft.gw++,wrongDeadline:n=>n.classic.deadline=next.dl,
   wrongBank:n=>n.budget.bank++, future:n=>n.budget.checked=iso(clock+61000),
   stale:n=>n.classic.checked=iso(clock-900000),
-  invalid:n=>n.draft.ins=[{name:"sensitive"}], invalidPrice:n=>n.budget.sales="60",
+  missingDraft:n=>delete n.draft, invalid:n=>n.draft.ins=[{name:"sensitive"}], invalidPrice:n=>n.budget.sales="60",
   invalidScore:n=>n.classic.gross=Infinity, malformed:n=>n.classic.checked="unverified"
 })){
   test(name+" fails closed without corrupting the checked worksheet",async()=>{
@@ -117,4 +117,37 @@ test("no reads before lock or after the following deadline, even on an active ca
 test("a read crossing the deadline is discarded",async()=>{
   const env=make();env.change=()=>{env.t=Date.parse(next.dl);};
   assert.equal((await env.get()).status,204);assert.equal((await env.page()).body,"saved");
+});
+
+test("explicitly unavailable Draft keeps the same checked Classic and worksheet, then recovers",async()=>{
+  const env=make();
+  env.change=({note})=>{note.draft=null;};
+  const [a,b]=await Promise.all([env.get(),env.page()]);
+  assert.equal(a.status,200);
+  const data=JSON.parse(a.body);
+  assert.equal(data.draft,null);
+  assert.equal(data.classic.gross,21);
+  assert.equal(data.budget.sales,60);
+  assert.equal(b.body,"<p>£60</p>");
+  assert.equal(env.reads,1);
+  env.t+=300000;
+  env.change=()=>{};
+  assert.equal(JSON.parse((await env.get()).body).draft.mine,11);
+  assert.equal(env.reads,2);
+});
+test("a cached Draft score expires at twelve hours independently of Classic",async()=>{
+  const env=make();
+  env.t+=12*3600000;
+  env.change=({note})=>{note.draft.checked=iso(clock+50000);};
+  assert.equal(JSON.parse((await env.get()).body).draft.mine,11);
+  env.t+=49999;
+  assert.equal(JSON.parse((await env.get()).body).draft.mine,11);
+  assert.equal(env.reads,1);
+  env.t++;
+  const data=JSON.parse((await env.get()).body);
+  assert.equal(data.draft,null);
+  assert.equal(data.classic.checked,iso(env.t));
+  assert.equal(data.budget.checked,iso(env.t));
+  assert.equal((await env.page()).body,"<p>£60</p>");
+  assert.equal(env.reads,2);
 });

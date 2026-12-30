@@ -2,6 +2,7 @@
 
 // Optional private preview only. No polling server, no persisted response,
 // no request parameters and no caller-selected entries or destinations.
+const DRAFT_TTL = 12 * 3600000;
 const {createHash} = require("node:crypto");
 function project(note) {
   const schema = {
@@ -11,6 +12,10 @@ function project(note) {
   };
   const data = {};
   for (const [name, fields] of Object.entries(schema)) {
+    if (name === "draft" && note.draft === null) {
+      data.draft = null;
+      continue;
+    }
     const row = {};
     for (const key of fields.split(" ")) {
       const value = note[name][key];
@@ -42,17 +47,22 @@ function createPrivateCheck({generate, render, week, next, now = Date.now}) {
       const note = project(sample.note);
       const {classic, draft, budget} = note;
       const t = now();
-      if (!active() || ![classic, draft].every(row => row.gw === week.id && row.deadline === week.dl &&
-          row.nextDeadline === next.dl && Date.parse(row.checked) >= start && Date.parse(row.checked) <= t + 60000) ||
+      const matchesWeek = row => row.gw === week.id && row.deadline === week.dl &&
+        row.nextDeadline === next.dl && Date.parse(row.checked) >= start && Date.parse(row.checked) <= t + 60000;
+      if (!active() || !matchesWeek(classic) || (draft !== null && !matchesWeek(draft)) ||
           budget.gw !== next.id || budget.bank !== classic.bank || Date.parse(budget.checked) < start ||
           Date.parse(budget.checked) > t + 60000) throw new Error("Mismatched weeks");
       const oldest = Math.min(Date.parse(classic.checked), Date.parse(budget.checked));
       if (t - oldest >= 900000) throw new Error("Stale score or prices");
+      if (draft && t - Date.parse(draft.checked) >= DRAFT_TTL) note.draft = null;
       const html = render({note, worksheet:sample.worksheet});
       if (typeof html !== "string" || !html.length) throw new Error("Worksheet unavailable");
       const tag = '"' + createHash("sha256").update(html).digest("hex") + '"';
       cache = {note, html, tag};
-      until = Math.min(end, oldest + 900000, t + 300000);
+      // Never keep serving the last Draft score past its cut-off, even
+      // if the shared five-minute cache still has fresh Classic data.
+      const draftExpiry = note.draft ? Date.parse(note.draft.checked) + DRAFT_TTL : Infinity;
+      until = Math.min(end, oldest + 900000, t + 300000, draftExpiry);
     } catch {
       // Do not convert a failed live read into an apparently current result.
       // The page still has its explicitly dated, independently validated note.

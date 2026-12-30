@@ -950,7 +950,7 @@ const FIX = {
   LockedScores: {
     props: { classic: { score: "15 pts", detail: "No hit", checked: "08:00 SAST" },
       draft: { score: "11 – 4", detail: "Head to head", checked: "08:03 SAST" } }, text: [],
-    variants: [{ draft: { score: "", detail: "Head to head", checked: "08:00 SAST" } }]
+    variants: [{ draft: { score: "", detail: "Head to head", checked: "08:00 SAST" } }, { classic: { score: "15 pts", detail: "No hit", checked: "08:00 SAST" }, draft: null, showMissing: true }]
   },
   PlanCheck: {
     props: { game: "classic", note: { gw: CTX.nextEvent, change: "One change.", bank: 8, budget: "£0.4m left", math: "Check selling prices." } },
