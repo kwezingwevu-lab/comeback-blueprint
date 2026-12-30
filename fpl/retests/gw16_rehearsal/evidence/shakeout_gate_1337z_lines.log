@@ -1,0 +1,136 @@
+gate start 2026-12-11T13:23:36Z
+STEP 1 · tdz_check (self-test + sources)
+OK   tdz_check (self-test + sources) · 1000 ms
+STEP 2 · esbuild syntax gate
+OK   esbuild syntax gate · 815 ms
+STEP 3 · build (build.cjs → app/ + dist/)
+OK   build (build.cjs → app/ + dist/) · 12295 ms
+STEP 4 · tdz_check (freshly built app)
+OK   tdz_check (freshly built app) · 2243 ms
+STEP 5 · privacy.cjs
+SUITE privacy 27/27 · 195 files · 27650931 bytes
+OK   privacy.cjs · 6673 ms
+STEP 6 · no_frozen.cjs
+SUITE no_frozen 6/6 · 38 files · 0 offender(s) · 5 exemption(s)
+OK   no_frozen.cjs · 59 ms
+STEP 7 · visual.cjs
+SUITE visual 57/57
+OK   visual.cjs · 1013 ms
+STEP 8 · data/validate_live.cjs
+SUITE validate_live 145/145 · 1006182 bytes · data/live.json
+OK   data/validate_live.cjs · 50 ms
+STEP 9 · waiver_log.cjs
+SUITE waiver_log 13/13 · 152/152 claims across 13 gameweeks
+OK   waiver_log.cjs · 46 ms
+STEP 10 · prices.cjs
+SUITE prices 12/12
+OK   prices.cjs · 63 ms
+STEP 11 · parity.cjs
+SUITE parity 51/51
+OK   parity.cjs · 2726 ms
+STEP 12 · bake.cjs
+SUITE bake 52/52 · baked 2026-09-22T17:32:13.530Z · live GW5 · next GW6 (deadline 2026-10-10T10:00:00Z) · 569 players · 380 fixtures · clas
+OK   bake.cjs · 506 ms
+STEP 13 · export_hash.cjs
+SUITE export_hash 36/36
+OK   export_hash.cjs · 3246 ms
+STEP 14 · calibration.cjs
+SUITE calibration 118/118
+OK   calibration.cjs · 59619 ms
+STEP 15 · certainty.cjs
+SUITE certainty 145/145
+OK   certainty.cjs · 130821 ms
+STEP 16 · forecast.cjs
+SUITE forecast 23/23 · 32.1 s
+OK   forecast.cjs · 32113 ms
+STEP 17 · solio.cjs
+SUITE solio 72/72 · 14 skipped · 50.4 s
+OK   solio.cjs · 50412 ms
+STEP 18 · plan_legality.cjs --plan=data/plan.json
+SUITE plan_legality 86/86
+OK   plan_legality.cjs --plan=data/plan.json · 339 ms
+STEP 19 · plan_legality.cjs --plan=data/plan_reference.json --data=reference/v109/app/data.json --golden=reference/v109/app/golden.json
+SUITE plan_legality 79/79 · 1 skipped, each named above
+OK   plan_legality.cjs --plan=data/plan_reference.json --data=reference/v109/app/data.json --golden=reference/v109/app/golden.json · 422 ms
+STEP 20 · verify.sh
+FAIL dist-bundle-built-in-the-main-tree — 380 module paths in dist/index.html start with ../ and 0 with node_modules/ (a bundle built through a symlinked node_modules, or from outside fpl/: run node build.cjs from fpl/ in the main checkout)
+SUITE verify 35/36
+FAIL verify.sh — script exited non-zero · 8398 ms
+STEP 21 · pull_guard.cjs
+SUITE pull_guard 29/29
+OK   pull_guard.cjs · 16692 ms
+STEP 22 · solver_smoke.sh
+SUITE solver_smoke 7/7 · wall 12.7 s
+OK   solver_smoke.sh · 12664 ms
+STEP 23 · unit_engine.cjs
+SUITE unit_engine 282/282
+OK   unit_engine.cjs · 15104 ms
+STEP 24 · components.cjs
+SUITE components 726/726
+OK   components.cjs · 114627 ms
+STEP 25 · mc_render.cjs
+SUITE mc_render 69/69
+OK   mc_render.cjs · 1575 ms
+STEP 26 · mc_data.cjs
+SUITE mc_data 27/27
+OK   mc_data.cjs · 314 ms
+STEP 27 · mc_maths.cjs
+SUITE mc_maths 19/19
+OK   mc_maths.cjs · 297 ms
+STEP 28 · mc_projections.cjs
+SUITE mc_projections 15/15
+OK   mc_projections.cjs · 648 ms
+STEP 29 · mc_rules.cjs
+SUITE mc_rules 46/46
+OK   mc_rules.cjs · 1059 ms
+STEP 30 · mc_separation.cjs
+SUITE mc_separation 48/48
+OK   mc_separation.cjs · 19414 ms
+STEP 31 · mc_property.cjs
+SUITE mc_property 12/12
+OK   mc_property.cjs · 1469 ms
+STEP 32 · mc_simulation.cjs
+SUITE mc_simulation 15/15
+OK   mc_simulation.cjs · 1259 ms
+STEP 33 · mc_optimisers.cjs
+SUITE mc_optimisers 123/123
+OK   mc_optimisers.cjs · 40462 ms
+STEP 34 · smoke.cjs
+FAIL smoke-suite-ran-to-completion — harness: could not launch Chromium (playwright default) — browserType.launch: Executable doesn't exist at /opt/pw-browsers/chromium_headless_shell-1243/chrome-headless-shell-linux64/chrome-headless-shell
+SUITE smoke 0/1
+FAIL smoke.cjs — suite exited non-zero · 1647 ms
+STEP 35 · smoke_wk.cjs
+FAIL deadline-shown-on-the-page — the page did not render: harness: could not launch Chromium (playwright default) — browserType.launch: Executable doesn't exist at /opt/pw-browsers/chromium_headless_shell-1243/chrome-headless-shell-linux64/chrome-headless-shell
+FAIL captain-in-the-xi-on-the-transfer-path-(E-180) — solved card (): printed captain Haaland (solver's Haaland) NOT named or not written, in the printed eleven, in this engine's best eleven of that fifteen (5-3-2) · transfer week: the app's own card names captain Haaland — NOT shown or not in the eleven: 
+FAIL timing-numbers-shown-match-the-engine — the timing panel did not render: harness: could not launch Chromium (playwright default) — browserType.launch: Executable doesn't exist at /opt/pw-browsers/chromium_headless_shell-1243/chrome-headless-shell-linux64/chrome-headless-shell
+FAIL margin-against-a-genuinely-different-plan — best plan 5.16 (Hill→Gabriel, Isak→Evanilson), next genuinely different none, margin 5.16 → HIGH
+FAIL draft-tab-shows-the-real-pool-when-a-league-id-is-present — the page did not open: harness: could not launch Chromium (playwright default) — browserType.launch: Executable doesn't exist at /opt/pw-browsers/chromium_headless_shell-1243/chrome-headless-shell-linux64/chrome-headless-shell
+FAIL draft-tab-shows-the-claim-order-and-the-head-to-head — the page did not open: harness: could not launch Chromium (playwright default) — browserType.launch: Executable doesn't exist at /opt/pw-browsers/chromium_headless_shell-1243/chrome-headless-shell-linux64/chrome-headless-shell
+FAIL draft-tab-admits-the-pool-is-unknown-without-a-league-id — the page did not open: harness: could not launch Chromium (playwright default) — browserType.launch: Executable doesn't exist at /opt/pw-browsers/chromium_headless_shell-1243/chrome-headless-shell-linux64/chrome-headless-shell
+SUITE smoke_wk 38/45
+FAIL smoke_wk.cjs — suite exited non-zero · 8570 ms
+STEP 36 · realistic.cjs
+FAIL realistic — the suite threw: Error: harness: could not launch Chromium (playwright default) — browserType.launch: Executable doesn't exist at /opt/pw-browsers/chromium_headless_shell-1243/chrome-headless-shell-linux64/chrome-headless-shell |     at /home/user/fplshake/fpl/qa/harness.cjs:224:11 |     at async main (/home/user/fplshake/fpl/qa/realistic.cjs:123:19)
+SUITE realistic 0/1
+FAIL realistic.cjs — suite exited non-zero · 350 ms
+STEP 37 · buttons.cjs
+FAIL buttons-suite-ran-to-completion — harness: could not launch Chromium (playwright default) — browserType.launch: Executable doesn't exist at /opt/pw-browsers/chromium_headless_shell-1243/chrome-headless-shell-linux64/chrome-headless-shell
+SUITE buttons 1/2
+FAIL buttons.cjs — suite exited non-zero · 1486 ms
+STEP 38 · webkit.js
+FAIL webkit-suite-ran-to-completion — webkit: could not launch Playwright WebKit — browserType.launch: Executable doesn't exist at /opt/pw-browsers/webkit-2359/pw_run.sh (the browser is preinstalled; do not run `npx playwright install webkit`, its download validation fails here)
+SUITE webkit 0/1
+FAIL webkit.js — suite exited non-zero · 996 ms
+STEP 39 · ios.cjs
+FAIL IOS27-01 WebKit launches from the preinstalled build (never an installer) — browserType.launch: Executable doesn't exist at /opt/pw-browsers/webkit-2359/pw_run.sh
+SUITE ios 0/1
+FAIL ios.cjs — suite exited non-zero · 356 ms
+STEP 40 · browser.py
+FAIL browser.py — Playwright for Python is not importable
+STEP 41 · mc_full.cjs 3000
+SUITE mc_full 3000 iters · 114013 assertions · 392/392 · 0
+OK   mc_full.cjs 3000 · 3682 ms
+STEP 42 · mc_all.cjs
+SUITE mc_all 1000000 iters · 136 invariants · 0
+OK   mc_all.cjs · 304086 ms
+NOT ALL PASS

@@ -1,0 +1,24 @@
+{
+ "what": "The GW14 state, frozen for qa/solio.cjs: the last committed tree before the Bench Boost was played (GW14 block, Bench Boost in hand, Solio Analytics' copy not usable for a tie-break). The rule cases that name players or assume a lineup shape run on these files, never on the live tree (E-064's class: a fixture taken from a live source).",
+ "commit": "cecce58b37777360d7cfd3ba11b06062ed1ff56b",
+ "committedAt": "2026-12-05T13:15:05Z",
+ "state": {
+  "blockAsOf": "2026-12-05T00:13:16.528Z",
+  "exportHash": "74400ffa6672125b",
+  "nextGameweek": 14,
+  "planFirstWeek": "GW14, Bench Boost",
+  "copy": "Solio Analytics' GW15 copy of 2026-12-05T12:10:59.426Z, matched on this block: not usable (other-gw)"
+ },
+ "files": {
+  "mc_data.json": { "from": "fpl/data/mc_data.json", "sha1": "74c9bb4ed7771c8de2cb14ee7dcc233c6d310e96", "bytes": 473401, "copy": "byte for byte" },
+  "plan.json": { "from": "fpl/data/plan.json", "sha1": "6dcc98cdf780eabc1d5913c40f2c75c9182dc524", "bytes": 46897, "copy": "byte for byte" },
+  "kwezi.json": { "from": "fpl/state/kwezi.json", "sha1": "6d9bd6bb974afd87c68b456d750a85fead048683", "bytes": 9988, "copy": "byte for byte" },
+  "solio.json": { "from": "fpl/data/solio.json", "sha1": "42e42c679cc06430fd4d9e17df435799783c6688", "bytes": 17176, "copy": "byte for byte" },
+  "solio_record.json": { "from": "fpl/data/solio_record.json", "sha1": "f069b7e45aa83974c9ce82a611737e07d20f5020", "bytes": 7918, "copy": "byte for byte" },
+  "certainty_cal.json": { "from": "fpl/data/certainty_cal.json", "sha1": "31f8c38bcf61fd4df1754192892401c0d660c0fd", "bytes": 16635, "copy": "byte for byte" },
+  "pre.json": { "from": "fpl/data/pre.json", "sha1": "fda3d3156dc1f8f9644886cc5fae42674a96ad4d", "bytes": 10862, "copy": "a subset: the keys at, hash, claims, h2h, season and solio of the committed file, written as JSON.stringify(subset) and a newline", "sourceSha1": "33188dcedfaa132f5cf15b51af245bb34512c0cd", "sourceBytes": 192216,
+   "why": "the suite reads claims (the Draft field roster) and solio (the committed second view); pipeline/certainty.cjs reads hash, claims, h2h, season and solio. Nothing else is read, so nothing else is kept." }
+ },
+ "rebuild": "for f in data/mc_data.json data/plan.json state/kwezi.json data/solio.json data/solio_record.json data/certainty_cal.json: git show cecce58:fpl/$f; pre.json: the same for data/pre.json, then keep the six keys. Never refreshed from a later tree: a frozen fixture that follows the live data is the live data.",
+ "note": "The block, the plan and the state are byte-equal at 5bf4419 (the commit qa/solio.cjs SO3a used to read from history). No personal name of a rival manager is in any file (qa/privacy.cjs scans this directory)."
+}
