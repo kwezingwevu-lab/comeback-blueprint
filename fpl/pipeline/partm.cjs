@@ -125,7 +125,7 @@ if (H && H.plan && Array.isArray(H.candidates) && H.best) {
   const NF = CC.nowFhHorizons(PLAN), nfD = (hk, mine) => (NF && Number.isFinite(NF[hk]) ? NF[hk] - mine : null);
   const bestTxt = (hk, mine) => { const d = nfD(hk, mine);
     const tl = Number.isFinite(H.tol) ? H.tol : tol;   // the same tolerance the Plan tab's table reads
-    return d !== null && d > tl ? " (the best found with Wildcard 1 in GW" + NF.planWc + " (your rule); Wildcard 1 now scores " + f1(d) + " more)"
+    return d !== null && d > tl ? " (the best found with Wildcard 1 in GW" + NF.planWc + " (selected plan); Wildcard 1 now scores " + f1(d) + " more)"
       : d !== null && Math.abs(d) <= tl ? " (level with Wildcard 1 now, " + sgn(d) + ", inside the tolerance)" : " (the best found)"; };
   const bitC = (c, label, mine, best, hk, mineRaw) => !c ? "" : label + " " + f1(mine) + (c.key === "plan" || best - mine <= 0.05 ? bestTxt(hk, mineRaw) :
     " (best found " + f1(best) + " with \u201c" + c.label + "\u201d" + subsTxt(c, label, best - mine) + ", costing " + f1(costC(c)) + " to GW" + last + (breaks(c) ? ", but it plays the wildcard in GW" + c.chips.find((x) => x.chip === "wildcard").gw + ", against your GW" + wcWeek.gw + " choice" : costC(c) <= tol + 1e-9 ? ", inside the tolerance: a free choice" : "") + ")");
