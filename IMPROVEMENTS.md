@@ -88,7 +88,7 @@ Status on 26 Sep 2026 (plan week 3): 55 items shipped across two sessions, then 
 | G5 | 11 verified additions (Fat Cats 10K, Sandton Half, Cotlands, Chillie Runners, Stronger Fun Run, Rosebank Pink Run, Thembisa, Tommy Malone, Cuba Solidarity Walk, Ryobi trail run, SA Day 8 km) | Shipped · X16 |
 | G6 | Calendar refresh helper: reads Peak Timing and 12 months of RaceSpace, reports new events and moved dates for approval, never edits the app | Shipped · self-test in QA |
 | G7 | 32 parkruns inside 30 km from parkrun's own list; nearest is Golden Harvest, ~3 km | Shipped 11 Sep |
-| K110 | Direct links on the Events entries (LEDGER 80): 80 of 82 linked, evidence in `tools/events/2026-12-29-links.json`, qa EVL. Links age: read them again with the next events check, and swap a fixture link for the entry page when entries open | Built 29 Dec 2026; page update waits for his yes |
+| K110 | Direct links on the Events entries (LEDGER 80): 80 of 82 linked, evidence in `tools/events/2026-12-29-links.json`, qa EVL. Links age: read them again with the next events check, and swap a fixture link for the entry page when entries open | Shipped: on the page since 30 Dec 2026, 00:10 (LEDGER 81) |
 
 ## H. Engineering and quality
 

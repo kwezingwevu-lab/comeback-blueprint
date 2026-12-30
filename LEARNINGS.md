@@ -3,6 +3,8 @@
 - 2026-12-29 — A dated set addition that starts tomorrow is already on tomorrow’s session. The Lift tab’s preview of that day must dose it at that day’s date (`liftPlanISO()`), not at today, or Friday’s Legs A preview shows 4 sets while Saturday’s plan says 5. Logging still writes under `liftISO()`.
 
 - 2026-12-29 — Continue and Guide me need the same starting point after a reload. Reuse firstUnlogged for the selected day and location. Check Prev against an edited set on the previous exercise.
+- 2026-12-29 — An exercise snapshot in Undo can silently roll back another set edited while the toast is up. Restore one row in its original session, checking for a replacement first. Use empty objects for skipped rows so JSON round trips preserve the indices. Read the number of visible rows before adding another because the counter for extra blank rows is lost on reload.
+- 2026-12-29 — The 3D bench press rack sits past the hands. Aim 16 cm toward it before measuring the turn radius, then check the opaque picture margins at both ends of the lift on 320 and 390 px.
 
 - 2026-12-29 — Reset the tape inputs from the same field list that validates them. A second list missed Neck. Bind each Track button to its displayed row, never just a date or array offset. Test Undo after a separate addition and while a storage event is waiting to refresh the list.
 

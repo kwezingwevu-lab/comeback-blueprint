@@ -5586,10 +5586,26 @@ const FXRO="window.addEventListener('error',function(e){if(/ResizeObserver loop/
  T('K101-4 a Fallback week on leave: on Sat 2 Jan 2027 with nothing logged the session is Push A, so the Brief names its extra delt sets and no thickness sets (the hybrid day, Legs A, is not today’s)',
   ok(kf)&&kf.key==='pushA'&&/its extra delt sets included/.test(kf.brief)&&!/thickness/.test(kf.brief),J(kf));
  T('K101-5 the ten-set note names the muscles that pass it today: Pull A on Wed 6 Jan says upper back (12)',ok(gr6)&&/upper back \(12\)/.test(gr6.pullA[2]),J(gr6));
- const K6PV=async()=>{const W=ms=>new Promise(r=>setTimeout(r,ms));switchView('lift');await W(300);const pill=[...document.querySelectorAll('#dayPills .pill')].find(x=>x.textContent==='Legs A');if(pill)pill.click();await W(300);const rows=document.querySelectorAll('#liftBody input[data-ex="ga2"][data-f="r"]').length;const h=document.querySelector('#rulesTool h4');const g=aiCan;aiCan=()=>true;let plan=null;try{const t=aiTools().find(x=>x.name==='get_day_plan');plan=t?t.execute({date:'2027-01-02'}):null;}finally{aiCan=g;}return {day:curDay,rows,rules:h?h.textContent.replace(/\s+/g,' ').trim():'',plan:(plan&&plan.exercises||[]).filter(x=>/^Romanian/.test(x)),iso:liftPlanISO('legsA'),today:todayISO()};};
+ const K6PV=async()=>{const W=ms=>new Promise(r=>setTimeout(r,ms));switchView('lift');await W(300);const pill=[...document.querySelectorAll('#dayPills .pill')].find(x=>x.textContent==='Legs A');if(pill)pill.click();await W(300);const rows=document.querySelectorAll('#liftBody input[data-ex="ga2"][data-f="r"]').length;const h=document.querySelector('#rulesTool h4');const g=aiCan;aiCan=()=>true;let plan=null;try{const t=aiTools().find(x=>x.name==='get_day_plan');plan=t?t.execute({date:'2027-01-02'}):null;}finally{aiCan=g;}
+   // A preview uses the future prescription, but the row controls and saved log belong to today.
+   const card=()=>document.querySelector('#liftBody [data-add="ga2"]').closest('.ex');
+   const meter=()=>card().querySelector('.set-track').getAttribute('data-count');
+   const before=meter();
+   card().querySelector('[data-add]').click();
+   const added=meter();
+   card().querySelector('[data-del]').click();
+   const removed=meter();
+   for(const [field,value] of [['r','8'],['w','20']]){
+     const input=card().querySelector('.cell[data-f="'+field+'"][data-i="4"]');
+     input.value=value;input.dispatchEvent(new Event('input',{bubbles:true}));
+   }
+   const log=JSON.parse(localStorage.getItem('cb2_sessions')||'[]').filter(s=>s.day==='legsA');
+   return {before,added,removed,logged:meter(),dates:log.map(s=>s.dateISO),weight:log[0]?.entries?.ga2?.[4]?.w,day:curDay,rows,rules:h?h.textContent.replace(/\s+/g,' ').trim():'',plan:(plan&&plan.exercises||[]).filter(x=>/^Romanian/.test(x)),iso:liftPlanISO('legsA'),today:todayISO()};};
  const k6pv=await fz('2027-01-01',K6PV);
  T('K101-6 on Fri 1 Jan 2027 the Legs A preview shows Saturday\'s dose: Romanian Deadlift 5 rows and about 107 min, matching get_day_plan for Sat 2 Jan, not Friday\'s 4 sets and 99 min',
   ok(k6pv)&&k6pv.day==='legsA'&&k6pv.rows===5&&/~107 min/.test(k6pv.rules||'')&&k6pv.plan[0]==='Romanian Deadlift 5×8-12'&&k6pv.iso==='2027-01-02'&&k6pv.today==='2027-01-01',J(k6pv));
+ T('K101-6a the preview meter follows Add and Remove and a fifth set logged on Friday stays in Friday’s log',
+   ok(k6pv)&&k6pv.before==='0/5'&&k6pv.added==='0/6'&&k6pv.removed==='0/5'&&k6pv.logged==='1/5'&&same(k6pv.dates,['2027-01-01'])&&k6pv.weight==='20',J(k6pv));
  const K7HM=async()=>{switchView('guide');window.OPENALL&&OPENALL('guide');const gv=((document.getElementById('view-guide')||{}).textContent||'').replace(/\s+/g,' ');return {long:(gv.match(/The plan you chose already goes there:.*?Frequency beats/)||[''])[0],home:{legsA:locMin('legsA','home'),pullA:locMin('pullA','home'),legsB:locMin('legsB','home')}};};
  const k7a=await fz('2026-12-29',K7HM),k7b=await fz('2027-01-02',K7HM);
  T('K101-7 the Session Length card names home minutes beside the gym ones: on 29 Dec Legs A 99 gym / 107 home, Pull A 98 / 95, Legs B 107 / 106; from 2 Jan 107 / 115, 102 / 100 and 109 / 108',
@@ -6033,6 +6049,7 @@ const FXRO="window.addEventListener('error',function(e){if(/ResizeObserver loop/
 // ===== V194. K92: data that arrives while Track is open redraws the open pane in place (22 Dec 2026) =====
  {const q=await ctxPage('2026-12-23',{});await require('./track_recovery')(q,T);await done(q);}
  {const q=await ctxPage('2026-12-12',{});await require('./guided_resume')(q,T);await done(q);}
+ {const q=await ctxPage('2026-12-12',{});await require('./lift_set_recovery')(q,T);await done(q);}
 {const EV=async(q,fn,arg)=>{try{return await q.evaluate(fn,arg);}catch(e){return {err:String(e&&e.message||e).slice(0,240)};}};
  const JT=o=>JSON.stringify(o===undefined?null:o).slice(0,1500);
  const tq=async(iso,seed,fn,arg)=>{const q=await ctxPage(iso,seed||{});await wait(250);await EV(q,()=>{window.W=ms=>new Promise(r=>setTimeout(r,ms));window.tab=async k=>{const b=document.querySelector('.track-tabs button[data-tp="'+k+'"]');if(b)b.click();await W(250);};
@@ -6251,7 +6268,28 @@ const FXRO="window.addEventListener('error',function(e){if(/ResizeObserver loop/
   T('V20d3 the drawn figure is never an empty box: each of its first twelve pictures holds the figure (the third was blank from v19 on)',!r.err&&r.o.length===12&&r.o.every(Boolean),J20(r));await done(q);}}
  // e. reduced motion; sizes; nothing stored
  if(want('e')){const q=await p20('2026-12-28',{more:'window.__CB_MOTION_OFF=1;'}),r=await EV(q,async()=>{const o={},snap=()=>JSON.stringify(Object.keys(localStorage).sort().map(k=>[k,localStorage[k]]));await W(1200);const s0=snap();tap3('pa1');o.up=await up3();await W(300);const f=_demo.h.frames();await W(500);o.f=_demo.h.frames()-f;o.k0=_demo.h.state().k;const st=document.querySelector('#liftBody [data-dc="step"]');st.click();o.k1=_demo.h.state().k;o.cue1=document.querySelector('#liftBody .demo-cue').textContent;st.click();o.k2=_demo.h.state().k;document.querySelectorAll('#liftBody .demo-fxb')[2].click();o.form=_demo.h.state().forms;const f2=_demo.h.frames();await W(400);o.f2=_demo.h.frames()-f2;st.click();o.k3=_demo.h.state().k;o.form3=_demo.h.state().forms;tap3('pa1');await W(1000);o.same=snap()===s0;return o;});
-  T('V20e1 with reduced motion the 3D figure stands still: Step goes to the far end and back, a mistake is shown without movement and Step keeps it; nothing is stored',!r.err&&r.up&&r.f===0&&r.k0<.01&&r.k1>.99&&r.k2<.01&&J20(r.form)==='{"hips":1}'&&r.f2===0&&r.k3>.99&&J20(r.form3)==='{"hips":1}'&&r.same&&q.__errs.length===0,J20({r,e:q.__errs.slice(0,2)}));await done(q);
+  T('V20e1 with reduced motion the 3D figure stands still: Step goes to the far end and back, a mistake is shown without movement and Step keeps it; nothing is stored',!r.err&&r.up&&r.f===0&&r.k0<.01&&r.k1>.99&&r.k2<.01&&J20(r.form)==='{"hips":1}'&&r.f2===0&&r.k3>.99&&J20(r.form3)==='{"hips":1}'&&r.same&&q.__errs.length===0,J20({r,e:q.__errs.slice(0,2)}));
+  // Check the picture inside the canvas too. The fixed rack extends beyond the hand positions.
+  const framing=[];
+  for(const width of [390,320]){
+    await q.setViewport({width,height:844,deviceScaleFactor:1});
+    framing.push(await EV(q,async()=>{
+      tap3('pa1');if(!await up3())return {err:'3D figure missing'};
+      const h=_demo.h,c=h.canvas,k=document.createElement('canvas'),x=k.getContext('2d');
+      k.width=c.width;k.height=c.height;
+      const edges=()=>{
+        h.seek(h.time());x.drawImage(c,0,0);
+        const d=x.getImageData(0,0,c.width,c.height).data;
+        let left=c.width,right=-1;
+        for(let p=0;p<d.length/4;p++)if(d[4*p+3]>200){const col=p%c.width;left=Math.min(left,col);right=Math.max(right,col);}
+        return {left,right:c.width-1-right,span:right-left+1};
+      };
+      const top=edges();h.step();const bottom=edges();tap3('pa1');
+      return {width:c.width,top,bottom};
+    }));
+  }
+  T('V20e3 the bench, rack and bar fit at both ends of the lift on 320 and 390 px phones',framing.every(f=>!f.err&&[f.top,f.bottom].every(e=>e.left>=3&&e.right>=3&&e.span>f.width*.75)),J20(framing));
+  await done(q);
   const q2=await p20('2026-12-28'),g=[];for(const w of [390,375]){await q2.setViewport({width:w,height:844,deviceScaleFactor:1});await wait(200);g.push(await EV(q2,async()=>{const o=[];for(const id of ['pa1','pa3','pa5']){tap3(id);await up3();const box=document.querySelector('#liftBody .demo-b:not([hidden])'),br=box.getBoundingClientRect();o.push({id,small:[...box.querySelectorAll('button')].filter(b=>b.getBoundingClientRect().height<43.5||b.scrollWidth>b.clientWidth+1).length,out:[...box.querySelectorAll('button,canvas')].filter(b=>{const r=b.getBoundingClientRect();return r.left<br.left||r.right>br.right+.5;}).length,over:document.documentElement.scrollWidth>document.documentElement.clientWidth,n:box.querySelectorAll('button').length});}return o;}));}
   T('V20e2 at 390 and 375 px every control is at least 44 px tall, holds its words, and nothing is wider than the box or the page',g.every(x=>!x.err&&x.every(y=>y.small===0&&y.out===0&&!y.over&&y.n>=4)),J20(g));await done(q2);}
  // f. nothing runs or stays behind the screen; what he set survives the swap and a re-render (the review of 29 Dec 2026)
