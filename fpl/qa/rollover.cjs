@@ -215,16 +215,23 @@ async function verifyMatchPreview(browser, engineName, root, gw, due) {
       const fifteen = next?.classic?.fifteen;
       const count = fifteen?.filter(id => !owned.has(id)).length;
       const budget = fifteen && { gw: gw + 1, checked: iso(0), fifteen, count, bank: 7, sales: count * 60, purchases: count * 60 };
-      let payload;
+      let payload, current, reads = 0, updates = "";
+      const requestHeaders = [];
       await page.unroute("**/*");
       await page.route("**/*", route => {
         const url = route.request().url();
         if (url === root + "/fpl/") {
           const content = Buffer.from(JSON.stringify(payload)).toString("base64");
           return route.fulfill({ contentType: "text/html", body: enabled.replace("</head>",
-            '<meta name="fpl-locked-check" content="' + content + '"></head>') });
+            '<meta name="fpl-locked-check" content="' + content + '">' + updates + '</head>') });
         }
         if (url === root + "/fpl/status.json") return route.fulfill({ json: good });
+        if (url === root + "/fpl/current.json") {
+          reads++;
+          requestHeaders.push({ method: route.request().method(), ...route.request().headers() });
+          return current ? route.fulfill({ json: current }) : route.fulfill({ status: 204 });
+        }
+        if (url === root + "/fpl/budget/") return route.fulfill({ contentType: "text/html", body: "<p>Budget editor</p>" });
         if (url.startsWith(root + "/")) return route.continue();
         errors.push("external request");
         return route.abort();
@@ -261,6 +268,57 @@ async function verifyMatchPreview(browser, engineName, root, gw, due) {
       assert.equal(await test("locked-check").count(), 0);
       assert.deepEqual(errors, []);
       console.log("PASS", engineName, "dated picks, net points, bank, budget and rejection of invalid notes");
+      assert.equal(reads, 0, "a preview without the owner switch makes no owner requests");
+      if (budget && Date.parse(following.dl) > now) {
+        updates = '<meta name="fpl-squad-updates" content="enabled"><meta name="fpl-budget-worksheet" content="enabled">';
+        current = { classic: { ...classic, bank: 3, gross: 26, total: data.classic.total + 22 },
+          draft: { ...draft, mine: 13 }, budget: { ...budget, bank: 3 } };
+        await open({ classic, draft, budget });
+        const card = test("locked-check");
+        await card.getByText("22 pts").waitFor({ timeout: 10000 });
+        assert.match(await card.innerText(), /13 – 5/);
+        assert.match(await test("data-age").innerText(), /^Plan data/);
+        assert.match(await test("status").innerText(), /£0.3m at lock/);
+        assert.match(await test("check-differences").innerText(), /£0.3m left/);
+        assert.equal(reads, 1);
+        const valid = current;
+        for (const rejected of [null, { ...valid, budget: { ...valid.budget, bank: 9 } },
+            { ...valid, classic: { ...valid.classic, checked: iso(-1), bank: 9 }, budget: { ...valid.budget, bank: 9 } }]) {
+          current = rejected;
+          const response = page.waitForResponse(root + "/fpl/current.json");
+          await test("check-matches").click();
+          await response;
+          await page.getByText(/Squad refresh unavailable/).waitFor({ timeout: 8000 });
+          assert.match(await card.innerText(), /22 pts/);
+          assert.match(await test("status").innerText(), /£0.3m at lock/);
+        }
+        current = { ...valid, draft: { ...draft, mine: 15 } };
+        await test("check-matches").click();
+        await card.getByText("15 – 5").waitFor({ timeout: 8000 });
+        assert.equal(reads, 5);
+        assert.ok(requestHeaders.every(h => h.method === "GET" && h["x-fpl-preview"] === "squads" && !h.referer));
+        assert.equal(await page.getByText(/Squad refresh unavailable/).count(), 0);
+        const editor = test("check-differences").getByRole("button", { name: "Check selling prices" });
+        // Compute the rendered pair. The note's inherited colour must not
+        // override the button's high-contrast label.
+        const contrast = await editor.evaluate(el => {
+          const css = getComputedStyle(el);
+          const luminance = color => {
+            const channels = color.match(/\d+/g).slice(0, 3).map(Number).map(x => x / 255);
+            return channels.reduce((sum, x, i) => sum + [0.2126, 0.7152, 0.0722][i] *
+              (x <= 0.04045 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4)), 0);
+          };
+          const a = luminance(css.color), b = luminance(css.backgroundColor);
+          return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+        });
+        assert.ok(contrast >= 4.5, "budget button contrast " + contrast.toFixed(2));
+        console.log("PASS", engineName, "budget button rendered contrast", contrast.toFixed(2));
+        await editor.click();
+        await page.getByText("Budget editor").waitFor({ timeout: 8000 });
+        assert.equal(page.url(), root + "/fpl/budget/");
+        assert.deepEqual(errors, []);
+        console.log("PASS", engineName, "private squad refresh, rejected price mismatch, stale read, recovery and budget navigation");
+      }
     }
   } finally { await page.close(); }
 }

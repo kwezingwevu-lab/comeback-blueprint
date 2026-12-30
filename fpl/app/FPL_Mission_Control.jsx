@@ -6526,6 +6526,10 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
 .note.squad-check{font-size:13px;margin-bottom:10px}
 .squad-check b{color:var(--text)}
 .squad-check>div+div{margin-top:5px}
+.squad-check .price-summary{border-top:1px solid var(--line);padding-top:9px}
+.squad-check .budget-check{color:var(--wht);display:block;width:100%;margin-top:8px;font-size:13px;min-height:44px}
+.squad-status{margin:4px 0 10px}
+.match-panel+.squad-check,.squad-check+.note{margin-top:10px}
 .match-panel .panel-k{color:var(--dim)}
 .match-panel .match-head b{font-size:15px;font-variant-numeric:tabular-nums}
 .match-panel .match-track{margin:10px 0;height:5px;gap:4px}
@@ -9469,14 +9473,123 @@ function matchPreview() {
   } catch (e) { return false; }
 }
 
+// Only a private server with a verified, fixed manager configuration opts
+// into this feed. A refresh never changes the solver, export or saved team.
+function privateEnabled(feature) {
+  try {
+    return matchPreview() && !!document.querySelector('meta[name="' + feature + '"][content="enabled"]');
+  } catch (e) { return false; }
+}
+
+function useSquadCheck(base, now) {
+  const [reading, setReading] = React.useState(null);
+  const [status, setStatus] = React.useState("");
+  const refresh = React.useRef(null);
+  const enabled = privateEnabled("fpl-squad-updates");
+  const week = enabled && base.MC.gw.events.find(e => e.id === base.MC.gw.next);
+  const next = week && base.MC.gw.events.find(e => e.id === week.id + 1);
+  const active = !!(week && next && now >= msOf(week.dl) && now < msOf(next.dl));
+  React.useEffect(function () {
+    if (!active) return undefined;
+    let alive = true, controller = null, last = 0, paused = false, recovery = null;
+    const pause = function () {
+      paused = true;
+      if (controller) controller.abort();
+      controller = null;
+      setStatus("Offline. Showing the last checked squad.");
+      if (navigator.onLine === false && recovery === null) recovery = setInterval(resume, 5000);
+    };
+    async function check(force) {
+      if (!alive || document.hidden || controller) return;
+      if (navigator.onLine === false) { pause(); return; }
+      const t = Date.now();
+      if (t >= msOf(next.dl) || t < msOf(week.dl)) return;
+      if (!force && !paused && t >= last && t - last < 300000) return;
+      paused = false;
+      clearInterval(recovery);
+      recovery = null;
+      last = t;
+      const request = new AbortController();
+      controller = request;
+      const timer = setTimeout(function () { request.abort(); }, 22000);
+      if (force) setStatus("Checking both squads…");
+      try {
+        const r = await fetch("/fpl/current.json", {
+          headers: { "X-FPL-Preview": "squads" }, cache: "no-store", mode: "same-origin",
+          credentials: "same-origin", referrerPolicy: "no-referrer", redirect: "error", signal: request.signal
+        });
+        if (!r.ok) throw new Error("Unavailable");
+        const data = await r.json();
+        if (!alive || controller !== request) return;
+        const sample = Object.assign({}, base, { checkedSquads: data });
+        const when = Date.now();
+        const classic = lockedCheck(sample, "classic", when);
+        const draft = lockedCheck(sample, "draft", when);
+        if (!data || !classic || !draft || !classic.budget ||
+            when - msOf(data.classic.checked) > 900000 || when - msOf(data.budget.checked) > 900000) {
+          throw new Error("Unconfirmed");
+        }
+        setReading(prev => {
+          if (!prev) return data;
+          // Separately cached Draft results can predate an earlier response.
+          if (msOf(data.classic.checked) < msOf(prev.classic.checked) ||
+              msOf(data.budget.checked) < msOf(prev.budget.checked)) return prev;
+          if (msOf(data.draft.checked) < msOf(prev.draft.checked)) return Object.assign({}, data, { draft: prev.draft });
+          return data;
+        });
+        setStatus("");
+      } catch (e) {
+        if (alive && controller === request) setStatus("Squad refresh unavailable. Check the dates shown.");
+      } finally {
+        clearTimeout(timer);
+        if (controller === request) controller = null;
+      }
+    }
+    function resume() { check(false); }
+    refresh.current = function () { check(true); };
+    const timer = setInterval(resume, 60000);
+    document.addEventListener("visibilitychange", resume);
+    window.addEventListener("pageshow", resume);
+    window.addEventListener("focus", resume);
+    window.addEventListener("online", resume);
+    window.addEventListener("offline", pause);
+    resume();
+    return function () {
+      alive = false;
+      refresh.current = null;
+      clearInterval(timer);
+      clearInterval(recovery);
+      if (controller) controller.abort();
+      document.removeEventListener("visibilitychange", resume);
+      window.removeEventListener("pageshow", resume);
+      window.removeEventListener("focus", resume);
+      window.removeEventListener("online", resume);
+      window.removeEventListener("offline", pause);
+    };
+  }, [active, base, week, next]);
+  return React.useMemo(function () {
+    return active ? Object.assign({}, base, {
+      checkedSquads: reading, checkStatus: status,
+      refreshSquads: function () { if (refresh.current) refresh.current(); }
+    }) : base;
+  }, [base, active, reading, status]);
+}
+
+function budgetControl() {
+  if (!privateEnabled("fpl-budget-worksheet")) return null;
+  return <button type="button" className="btn btn-go budget-check" onClick={function () {
+    window.location.assign("/fpl/budget/");
+  }}>Check selling prices</button>;
+}
+
 // The private host can attach a dated public picks check. Keep it separate
 // from the saved squad, the solver's prices and the minute-by-minute fixtures.
 function lockedCheck(mc, game, now) {
   if (!matchPreview()) return null;
   try {
     const meta = document.querySelector('meta[name="fpl-locked-check"]');
-    if (!meta) return null;
-    const source = JSON.parse(atob(meta.content)), n = source[game], M = mc.MC;
+    if (!mc.checkedSquads && !meta) return null;
+    const source = mc.checkedSquads || JSON.parse(atob(meta.content)), n = source[game], M = mc.MC;
     const gw = M.gw.next, t = Math.max(Date.now(), Number(now));
     const validDate = function (at) {
       return typeof at === "string" && msOf(at) >= msOf(n.deadline) && msOf(at) >= msOf(M.asOf) &&
@@ -9500,7 +9613,7 @@ function lockedCheck(mc, game, now) {
     if (roles(n.ins) !== roles(n.outs)) return null;
     if (classic) {
       if (!integer(n.gross, -100, 500) || !integer(n.cost, 0, 100) || n.cost % 4 ||
-          !integer(n.bank, 0, 1500) || !integer(n.transfers, n.ins.length, 100) ||
+          !integer(n.bank, 0, 1500) || !integer(n.transfers, n.ins.length, 100) || n.cost > n.transfers * 4 ||
           n.total !== M.classic.total + n.gross - n.cost) return null;
     } else if (!integer(n.mine, -100, 500) || !integer(n.theirs, -100, 500)) return null;
     const names = ids => ids.map(id => by.get(id).n).join(", ");
@@ -9560,6 +9673,7 @@ function PlanCheck({ note, game }) {
       {note.change ? <div>{note.change}</div> : null}
       {note.budget ? <div><b>{"Wildcard estimate · " + note.budget + ". "}</b>{note.math}</div> : null}
       <div>{note.change && !note.signed ? "The saved squad differs. " : ""}Check {game === "classic" ? "selling prices in FPL" : "current ownership"} before acting.</div>
+      {note.budget && game === "classic" ? budgetControl() : null}
     </div>
   );
 }
@@ -9711,7 +9825,10 @@ function MatchStatus(props) {
               : busy ? "Checking matches…" : "Match status unavailable."}
         </div>
         <button className="btn-sm" data-testid="check-matches" disabled={busy}
-          onClick={function () { if (check.current) check.current(); }}>{busy ? "Checking…" : s ? "Refresh" : "Retry"}</button>
+          onClick={function () {
+            if (check.current) check.current();
+            if (typeof props.onCheck === "function") props.onCheck();
+          }}>{busy ? "Checking…" : s ? "Refresh" : "Retry"}</button>
       </div>
       {s ? (
         <div>
@@ -9810,13 +9927,16 @@ function GwActionCard(props) {
           <div className="dim">{(classic && classic.score) || (draft && draft.score) ? "Provisional scores at the times shown" : "Squads at the deadline"}</div>
           <LockedScores classic={classic} draft={draft} />
         </div> : null}
-        {preview ? <MatchStatus key={ev} gw={ev} now={ctx.now} /> : null}
-        {cup ? <div className="note" data-testid="cup-result">{cup}</div> : null}
+        {preview && props.mc && props.mc.checkStatus ? <div className="dim squad-status" role="status">{props.mc.checkStatus}</div> : null}
+        {preview ? <MatchStatus key={ev} gw={ev} now={ctx.now} onCheck={props.mc && props.mc.refreshSquads} /> : null}
         {classic ? <div className="note note-w squad-check" data-testid="check-differences">
           <b>{classic.change || (draft && draft.change) ? "Squad changes at lock" : "Squad checked at lock"}</b>
           {classic.change ? <div>{"Classic · " + classic.change}</div> : null}
           {draft && draft.change ? <div>{"Draft · " + draft.change}</div> : null}
-          {classic.budget ? <div>{"Wildcard estimate · " + classic.budget + ". Verify selling prices in FPL."}</div> : null}
+          {classic.budget ? <div className="price-summary">
+            <span>{"Wildcard estimate · "}<b>{classic.budget}</b></span>
+            {budgetControl() || <div>Verify selling prices in FPL.</div>}
+          </div> : null}
         </div> : <div className="panel">
           <div className="panel-k">{"GW" + ev + (preview ? " · Saved Classic plan" : " · Classic")}</div>
           <div className="panel-v">
@@ -9828,6 +9948,7 @@ function GwActionCard(props) {
           {expired && expired.state === "aside" ? <div className="dim" data-testid="ld-aside">{expired.note}</div> : null}
           {pulled ? <div className="dim">{"Data from " + pulled + " SAST."}</div> : null}
         </div>}
+        {cup ? <div className="note" data-testid="cup-result">{cup}</div> : null}
         <div className="panel">
           <div className="panel-v">{links.length ? "Check your squad and prices before using the provisional plans." : "Check for new data before planning your next moves."}</div>
           {links.length ? <div className="upcoming">
@@ -10113,7 +10234,7 @@ function Header(props) {
           <span>{"Classic " + deadlineLine(ctx.hoursToDeadline)}</span>
           {props.locked ? <span>{money(props.locked.bank) + " at lock"}</span> : <span>{typeof ctx.ft === "number" && isFinite(ctx.ft) ? ctx.ft + (ctx.ft === 1 ? " free transfer" : " free transfers") : "free transfers —"}</span>}
           {props.busy ? <span>Refreshing…</span> : props.locked ? null : <span>{money(ctx.bank) + " in the bank"}</span>}
-          {props.busy ? null : <span className={dataAgeTone(dataAgeH(ctx)) || undefined} data-testid="data-age" aria-label={dataAgeText(dataAgeH(ctx))}>{dataAgeShort(dataAgeH(ctx))}</span>}
+          {props.busy ? null : <span className={dataAgeTone(dataAgeH(ctx)) || undefined} data-testid="data-age" aria-label={(props.locked ? "Saved plan. " : "") + dataAgeText(dataAgeH(ctx))}>{(props.locked ? "Plan " : "") + dataAgeShort(dataAgeH(ctx))}</span>}
         </div>
       </div>
       <div className="hdr-r">
@@ -14418,7 +14539,8 @@ export default function App() {
      baked block, the solved plan, the build-time searches and the engine instance. src/engine.js keeps driving what it
      drives; where both engines answer one question the panel shows the proven answer and keeps the other in a Reveal. */
   const mce = React.useMemo(function () { return MCEngine.create(MC); }, []);
-  const mc = React.useMemo(function () { return { MC: MC, PLAN: solioPlanArmbands(c1PlanArmbands(PLAN, mce), PRE), PRE: PRE, E: mce }; }, [mce]);
+  const baseMc = React.useMemo(function () { return { MC: MC, PLAN: solioPlanArmbands(c1PlanArmbands(PLAN, mce), PRE), PRE: PRE, E: mce }; }, [mce]);
+  const mc = useSquadCheck(baseMc, Number(ctx.now));
   /* The Odds tab's overrides (state.market) are validated against the engine's own team list, and applied to the
      engine before any child renders, so every panel reading E sees the same prices. PRE stays as built. */
   const known = React.useMemo(function () { return { teams: mce.teamNames }; }, [mce]);
@@ -14619,6 +14741,7 @@ export default function App() {
      server for a newer build; the artifact keeps the D4 request above. */
   const onCheck = React.useCallback(async function () {
     if (busy) return;
+    if (mc.refreshSquads) mc.refreshSquads();
     setBusy(true); setRefErr(null); setOkMsg(""); setCheckMsg("");
     setMenuOpen(false);
     try {
@@ -14634,7 +14757,7 @@ export default function App() {
     } finally {
       setBusy(false);
     }
-  }, [busy, live]);
+  }, [busy, live, mc]);
 
   const pct = gwProgress(ctx);
   const showLanding = ui.mode === "simple" || ui.tab === "command";

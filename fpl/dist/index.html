@@ -32719,6 +32719,10 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
 .note.squad-check{font-size:13px;margin-bottom:10px}
 .squad-check b{color:var(--text)}
 .squad-check>div+div{margin-top:5px}
+.squad-check .price-summary{border-top:1px solid var(--line);padding-top:9px}
+.squad-check .budget-check{color:var(--wht);display:block;width:100%;margin-top:8px;font-size:13px;min-height:44px}
+.squad-status{margin:4px 0 10px}
+.match-panel+.squad-check,.squad-check+.note{margin-top:10px}
 .match-panel .panel-k{color:var(--dim)}
 .match-panel .match-head b{font-size:15px;font-variant-numeric:tabular-nums}
 .match-panel .match-track{margin:10px 0;height:5px;gap:4px}
@@ -35905,12 +35909,89 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
       return !1;
     }
   }
+  function privateEnabled(feature) {
+    try {
+      return matchPreview() && !!document.querySelector('meta[name="' + feature + '"][content="enabled"]');
+    } catch {
+      return !1;
+    }
+  }
+  function useSquadCheck(base, now) {
+    let [reading, setReading] = import_react52.default.useState(null), [status, setStatus] = import_react52.default.useState(""), refresh = import_react52.default.useRef(null), week = privateEnabled("fpl-squad-updates") && base.MC.gw.events.find((e) => e.id === base.MC.gw.next), next = week && base.MC.gw.events.find((e) => e.id === week.id + 1), active = !!(week && next && now >= msOf(week.dl) && now < msOf(next.dl));
+    return import_react52.default.useEffect(function() {
+      if (!active) return;
+      let alive = !0, controller = null, last = 0, paused = !1, recovery = null, pause = function() {
+        paused = !0, controller && controller.abort(), controller = null, setStatus("Offline. Showing the last checked squad."), navigator.onLine === !1 && recovery === null && (recovery = setInterval(resume, 5e3));
+      };
+      async function check(force) {
+        if (!alive || document.hidden || controller) return;
+        if (navigator.onLine === !1) {
+          pause();
+          return;
+        }
+        let t = Date.now();
+        if (t >= msOf(next.dl) || t < msOf(week.dl) || !force && !paused && t >= last && t - last < 3e5) return;
+        paused = !1, clearInterval(recovery), recovery = null, last = t;
+        let request = new AbortController();
+        controller = request;
+        let timer2 = setTimeout(function() {
+          request.abort();
+        }, 22e3);
+        force && setStatus("Checking both squads\u2026");
+        try {
+          let r2 = await fetch("/fpl/current.json", {
+            headers: { "X-FPL-Preview": "squads" },
+            cache: "no-store",
+            mode: "same-origin",
+            credentials: "same-origin",
+            referrerPolicy: "no-referrer",
+            redirect: "error",
+            signal: request.signal
+          });
+          if (!r2.ok) throw new Error("Unavailable");
+          let data = await r2.json();
+          if (!alive || controller !== request) return;
+          let sample = Object.assign({}, base, { checkedSquads: data }), when = Date.now(), classic = lockedCheck(sample, "classic", when), draft = lockedCheck(sample, "draft", when);
+          if (!data || !classic || !draft || !classic.budget || when - msOf(data.classic.checked) > 9e5 || when - msOf(data.budget.checked) > 9e5)
+            throw new Error("Unconfirmed");
+          setReading((prev) => prev ? msOf(data.classic.checked) < msOf(prev.classic.checked) || msOf(data.budget.checked) < msOf(prev.budget.checked) ? prev : msOf(data.draft.checked) < msOf(prev.draft.checked) ? Object.assign({}, data, { draft: prev.draft }) : data : data), setStatus("");
+        } catch {
+          alive && controller === request && setStatus("Squad refresh unavailable. Check the dates shown.");
+        } finally {
+          clearTimeout(timer2), controller === request && (controller = null);
+        }
+      }
+      function resume() {
+        check(!1);
+      }
+      refresh.current = function() {
+        check(!0);
+      };
+      let timer = setInterval(resume, 6e4);
+      return document.addEventListener("visibilitychange", resume), window.addEventListener("pageshow", resume), window.addEventListener("focus", resume), window.addEventListener("online", resume), window.addEventListener("offline", pause), resume(), function() {
+        alive = !1, refresh.current = null, clearInterval(timer), clearInterval(recovery), controller && controller.abort(), document.removeEventListener("visibilitychange", resume), window.removeEventListener("pageshow", resume), window.removeEventListener("focus", resume), window.removeEventListener("online", resume), window.removeEventListener("offline", pause);
+      };
+    }, [active, base, week, next]), import_react52.default.useMemo(function() {
+      return active ? Object.assign({}, base, {
+        checkedSquads: reading,
+        checkStatus: status,
+        refreshSquads: function() {
+          refresh.current && refresh.current();
+        }
+      }) : base;
+    }, [base, active, reading, status]);
+  }
+  function budgetControl() {
+    return privateEnabled("fpl-budget-worksheet") ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { type: "button", className: "btn btn-go budget-check", onClick: function() {
+      window.location.assign("/fpl/budget/");
+    }, children: "Check selling prices" }) : null;
+  }
   function lockedCheck(mc, game, now) {
     if (!matchPreview()) return null;
     try {
       let meta = document.querySelector('meta[name="fpl-locked-check"]');
-      if (!meta) return null;
-      let source = JSON.parse(atob(meta.content)), n = source[game], M = mc.MC, gw = M.gw.next, t = Math.max(Date.now(), Number(now)), validDate = function(at) {
+      if (!mc.checkedSquads && !meta) return null;
+      let source = mc.checkedSquads || JSON.parse(atob(meta.content)), n = source[game], M = mc.MC, gw = M.gw.next, t = Math.max(Date.now(), Number(now)), validDate = function(at) {
         return typeof at == "string" && msOf(at) >= msOf(n.deadline) && msOf(at) >= msOf(M.asOf) && msOf(at) <= t + 6e4 && msOf(at) < msOf(n.nextDeadline);
       }, integer = function(v, min2, max2) {
         return Number.isSafeInteger(v) && v >= min2 && v <= max2;
@@ -35923,7 +36004,7 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
       let roles = (ids) => ids.map((id) => by.get(id).p).sort().join(",");
       if (roles(n.ins) !== roles(n.outs)) return null;
       if (classic) {
-        if (!integer(n.gross, -100, 500) || !integer(n.cost, 0, 100) || n.cost % 4 || !integer(n.bank, 0, 1500) || !integer(n.transfers, n.ins.length, 100) || n.total !== M.classic.total + n.gross - n.cost) return null;
+        if (!integer(n.gross, -100, 500) || !integer(n.cost, 0, 100) || n.cost % 4 || !integer(n.bank, 0, 1500) || !integer(n.transfers, n.ins.length, 100) || n.cost > n.transfers * 4 || n.total !== M.classic.total + n.gross - n.cost) return null;
       } else if (!integer(n.mine, -100, 500) || !integer(n.theirs, -100, 500)) return null;
       let names = (ids) => ids.map((id) => by.get(id).n).join(", "), change = n.ins.length ? names(n.ins) + " in. " + names(n.outs) + " out." : "", view = {
         gw,
@@ -35970,7 +36051,8 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
         "Check ",
         game === "classic" ? "selling prices in FPL" : "current ownership",
         " before acting."
-      ] })
+      ] }),
+      note.budget && game === "classic" ? budgetControl() : null
     ] });
   }
   function matchStatusValid(s, gw, now) {
@@ -36078,7 +36160,7 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
             "data-testid": "check-matches",
             disabled: busy,
             onClick: function() {
-              check.current && check.current();
+              check.current && check.current(), typeof props.onCheck == "function" && props.onCheck();
             },
             children: busy ? "Checking\u2026" : s ? "Refresh" : "Retry"
           }
@@ -36154,13 +36236,19 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
           /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "dim", children: classic && classic.score || draft && draft.score ? "Provisional scores at the times shown" : "Squads at the deadline" }),
           /* @__PURE__ */ (0, import_jsx_runtime.jsx)(LockedScores, { classic, draft })
         ] }) : null,
-        preview ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(MatchStatus, { gw: ev, now: ctx.now }, ev) : null,
-        cup ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "note", "data-testid": "cup-result", children: cup }) : null,
+        preview && props.mc && props.mc.checkStatus ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "dim squad-status", role: "status", children: props.mc.checkStatus }) : null,
+        preview ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(MatchStatus, { gw: ev, now: ctx.now, onCheck: props.mc && props.mc.refreshSquads }, ev) : null,
         classic ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "note note-w squad-check", "data-testid": "check-differences", children: [
           /* @__PURE__ */ (0, import_jsx_runtime.jsx)("b", { children: classic.change || draft && draft.change ? "Squad changes at lock" : "Squad checked at lock" }),
           classic.change ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { children: "Classic \xB7 " + classic.change }) : null,
           draft && draft.change ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { children: "Draft \xB7 " + draft.change }) : null,
-          classic.budget ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { children: "Wildcard estimate \xB7 " + classic.budget + ". Verify selling prices in FPL." }) : null
+          classic.budget ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "price-summary", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: [
+              "Wildcard estimate \xB7 ",
+              /* @__PURE__ */ (0, import_jsx_runtime.jsx)("b", { children: classic.budget })
+            ] }),
+            budgetControl() || /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { children: "Verify selling prices in FPL." })
+          ] }) : null
         ] }) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "panel", children: [
           /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "panel-k", children: "GW" + ev + (preview ? " \xB7 Saved Classic plan" : " \xB7 Classic") }),
           /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "panel-v", children: soon ? "First kick-off " + sastDate(first) + " SAST." : scores ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: [
@@ -36170,6 +36258,7 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
           expired && expired.state === "aside" ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "dim", "data-testid": "ld-aside", children: expired.note }) : null,
           pulled ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "dim", children: "Data from " + pulled + " SAST." }) : null
         ] }),
+        cup ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "note", "data-testid": "cup-result", children: cup }) : null,
         /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "panel", children: [
           /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "panel-v", children: links.length ? "Check your squad and prices before using the provisional plans." : "Check for new data before planning your next moves." }),
           links.length ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "upcoming", children: links.map(function(x) {
@@ -36564,7 +36653,7 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
           /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Classic " + deadlineLine(ctx.hoursToDeadline) }),
           props.locked ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: money(props.locked.bank) + " at lock" }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: typeof ctx.ft == "number" && isFinite(ctx.ft) ? ctx.ft + (ctx.ft === 1 ? " free transfer" : " free transfers") : "free transfers \u2014" }),
           props.busy ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Refreshing\u2026" }) : props.locked ? null : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: money(ctx.bank) + " in the bank" }),
-          props.busy ? null : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: dataAgeTone(dataAgeH(ctx)) || void 0, "data-testid": "data-age", "aria-label": dataAgeText(dataAgeH(ctx)), children: dataAgeShort(dataAgeH(ctx)) })
+          props.busy ? null : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: dataAgeTone(dataAgeH(ctx)) || void 0, "data-testid": "data-age", "aria-label": (props.locked ? "Saved plan. " : "") + dataAgeText(dataAgeH(ctx)), children: (props.locked ? "Plan " : "") + dataAgeShort(dataAgeH(ctx)) })
         ] })
       ] }),
       /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "hdr-r", children: [
@@ -41156,9 +41245,9 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
       return buildPlan(ctx, premLocked);
     }, [ctx, premLocked]), mce = import_react52.default.useMemo(function() {
       return MCEngine.create(MC);
-    }, []), mc = import_react52.default.useMemo(function() {
+    }, []), baseMc = import_react52.default.useMemo(function() {
       return { MC, PLAN: solioPlanArmbands(c1PlanArmbands(PLAN, mce), PRE), PRE, E: mce };
-    }, [mce]), known = import_react52.default.useMemo(function() {
+    }, [mce]), mc = useSquadCheck(baseMc, Number(ctx.now)), known = import_react52.default.useMemo(function() {
       return { teams: mce.teamNames };
     }, [mce]), marketKey = JSON.stringify(state.market && typeof state.market == "object" ? state.market : {});
     import_react52.default.useMemo(function() {
@@ -41343,7 +41432,7 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
       }
     }, [busy, ctx, plan, live, state.refresh.pair, setState, known]), onCheck = import_react52.default.useCallback(async function() {
       if (!busy) {
-        setBusy(!0), setRefErr(null), setOkMsg(""), setCheckMsg(""), setMenuOpen(!1);
+        mc.refreshSquads && mc.refreshSquads(), setBusy(!0), setRefErr(null), setOkMsg(""), setCheckMsg(""), setMenuOpen(!1);
         try {
           let r2 = await checkForNewBuild();
           if (r2 === "reload") {
@@ -41363,7 +41452,7 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
           setBusy(!1);
         }
       }
-    }, [busy, live]), pct = gwProgress(ctx), showLanding = ui.mode === "simple" || ui.tab === "command", body = function() {
+    }, [busy, live, mc]), pct = gwProgress(ctx), showLanding = ui.mode === "simple" || ui.tab === "command", body = function() {
       return ui.mode === "simple" ? null : ui.tab === "command" ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(TabCommand, { ctx, ui, on, mc }) : ui.tab === "plan" ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(TabPlan, { ctx, ui, on, plan, onConfirm, mc }) : ui.tab === "squad" ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(TabSquad, { ctx, ui, on, onConfirm, mc }) : ui.tab === "rivals" ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(TabRivals, { ctx, ui, on, plan, simLeague, onSimLeague: setSimLeague, onConfirm, mc }) : ui.tab === "draft" ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(TabDraft, { ctx, ui, on, state, onLeague, mc }) : ui.tab === "chips" ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(TabChips, { ctx, ui, on, plan, onConfirm, mc }) : ui.tab === "odds" ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(TabOdds, { ctx, ui, on, mc }) : ui.tab === "review" ? [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(TabReview, { ctx, ui, on, mc }, "rw"), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(CalibrationSection, { ui, on, mc }, "rw-calib")] : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
         TabLab,
         {

@@ -646,6 +646,9 @@ node_suite qa/forecast.cjs        # the finishing forecast stage: its own output
 node_suite qa/in_play.test.cjs    # locked snapshots must reconcile with official history
 node_suite preview/status.test.cjs  # public fixture projection, privacy and cache expiry
 node_suite preview/entry-note.test.cjs  # dated public picks checks
+node_suite preview/locked-check.test.cjs
+node_suite preview/private-check.test.cjs
+node_suite preview/worksheet.test.cjs
 node_suite qa/cup_results.cjs     # E-287: Overall Cup vs club cups, anonymisation and the preview note
 node_suite qa/month_standings.cjs # E-288: due monthly league standings verification
 node_suite qa/published_budget.cjs # verify the displayed examples and forecast against the snapshot

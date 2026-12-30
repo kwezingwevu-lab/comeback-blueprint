@@ -1,0 +1,120 @@
+"use strict";
+const {test} = require("node:test");
+const assert = require("node:assert/strict");
+const {createPrivateCheck} = require("./private-check.cjs");
+const clock = Date.UTC(2031, 1, 15, 19);
+const iso = n => new Date(n).toISOString();
+const week = {id:22, dl:iso(clock - 3600000)};
+const next = {id:23, dl:iso(clock + 86400000)};
+const headers = {"sec-fetch-site":"same-origin","x-fpl-preview":"squads"};
+function make() {
+  const env = {t:clock, reads:0, sheets:0, change:()=>{}};
+  const generate = async () => {
+    env.reads++;
+    const base = {gw:week.id, deadline:week.dl,nextDeadline:next.dl,ins:[101],outs:[102],checked:iso(env.t)};
+    const data = {note:{
+      classic:{...base,bank:2,gross:21,cost:4,total:301,transfers:2},
+      draft:{...base,mine:11,theirs:14},
+      budget:{gw:next.id,checked:iso(env.t),bank:2,count:1,sales:60,purchases:61,
+        fifteen:Array.from({length:15},(_,i)=>i+1)}
+    },worksheet:{summary:"no identifier"}};
+    await env.change(data);
+    return data;
+  };
+  const render = ({note}) => {env.sheets++;return "<p>£" + note.budget.sales + "</p>";};
+  const {current,worksheet} = createPrivateCheck({now:()=>env.t,generate,render,week,next});
+  const reply = () => ({
+    headers:{},status:200,body:null,
+    setHeader(k,v){this.headers[k.toLowerCase()]=v;},
+    writeHead(code){this.status=code;return this;},
+    end(body){this.body=body;}
+  });
+  env.get = async (change={}) => {
+    const res=reply();
+    await current({url:"/fpl/current.json",method:"GET",headers,...change},res);
+    return res;
+  };
+  env.page = async (change={}) => {
+    const res=reply();
+    await worksheet({url:"/fpl/budget/",method:"GET",headers:{},...change},res,()=>res.end("saved"));
+    return res;
+  };
+  return env;
+}
+test("the preview shares one coherent reading across tabs and the linked budget",async()=>{
+  const env=make();
+  const [a,b,c]=await Promise.all([env.get(),env.page(),env.get()]);
+  assert.equal(a.body,c.body);
+  assert.equal(JSON.parse(a.body).budget.sales,60);
+  assert.equal(b.body,"<p>£60</p>");
+  assert.equal(env.reads,1);
+  assert.equal(env.sheets,1);
+  assert.equal(a.headers["cache-control"],"private, no-store");
+  assert.equal(a.headers["cross-origin-resource-policy"],"same-origin");
+  assert.equal(a.headers["access-control-allow-origin"],undefined);
+  assert.equal((await env.page({headers:{"if-none-match":b.headers.etag}})).status,304);
+  assert.equal((await env.page({method:"HEAD"})).body,undefined);
+  env.t+=300000;
+  env.change=({note})=>{note.budget.sales=62;};
+  const refreshed=await env.page({headers:{"if-none-match":b.headers.etag}});
+  assert.notEqual(refreshed.headers.etag,b.headers.etag);
+  assert.equal(refreshed.body,"<p>£62</p>");
+  assert.equal(JSON.parse((await env.get()).body).budget.sales,62);
+  assert.equal(env.reads,2);
+});
+test("no account, request URL or diagnostic fields in the private response",async()=>{
+  const env=make();
+  env.change=({note})=>{
+    note.extra="sensitive";
+    for(const key of ["classic","draft","budget"])note[key].manager="sensitive";
+  };
+  assert.doesNotMatch((await env.get()).body,/sensitive|diagnostic|worksheet|summary|manager/);
+});
+test("missing preview header, foreign origins, parameters and writes do not start any reads",async()=>{
+  const env=make();
+  for(const [args,code] of [
+    [{headers:{}},403],[{method:"HEAD"},200],[{method:"PUT"},405],[{url:"/fpl/current.json?q=x"},404],
+    ...["same-site","none","cross-site"].map(site=>[{headers:{...headers,"sec-fetch-site":site}},403])
+  ]) {
+    const res=await env.get(args);
+    assert.equal(res.status,code);assert.equal(res.body,undefined);
+  }
+  assert.equal((await env.page({url:"/fpl/budget/?q=1"})).status,404);
+  assert.equal(env.reads,0);
+});
+for(const [name,change] of Object.entries({
+  sourceError:()=>{throw new Error("sensitive");},
+  wrongWeek:n=>n.draft.gw++,wrongDeadline:n=>n.classic.deadline=next.dl,
+  wrongBank:n=>n.budget.bank++, future:n=>n.budget.checked=iso(clock+61000),
+  stale:n=>n.classic.checked=iso(clock-900000),
+  invalid:n=>n.draft.ins=[{name:"sensitive"}], invalidPrice:n=>n.budget.sales="60",
+  invalidScore:n=>n.classic.gross=Infinity, malformed:n=>n.classic.checked="unverified"
+})){
+  test(name+" fails closed without corrupting the checked worksheet",async()=>{
+    const env=make();env.change=({note})=>change(note);
+    const res=await env.get();
+    assert.equal(res.status,204);assert.equal(res.body,undefined);
+    assert.equal((await env.page()).body,"saved");
+    assert.equal(env.reads,1);
+    env.change=()=>{};env.t+=60000;
+    assert.equal((await env.get()).status,200);
+    assert.equal(env.reads,2);
+  });
+}
+test("stale readings expire before the cache interval, failed refresh cannot renew them",async()=>{
+  const env=make();env.change=({note})=>{note.budget.checked=iso(clock-850000);};
+  assert.equal((await env.get()).status,200);
+  env.t+=50000;
+  assert.equal((await env.get()).status,204);
+  assert.equal((await env.page()).body,"saved");
+});
+test("no reads before lock or after the following deadline, even on an active cache",async()=>{
+  const env=make();env.t=Date.parse(week.dl)-1;
+  assert.equal((await env.get()).status,204);assert.equal(env.reads,0);
+  env.t=Date.parse(next.dl)-1;assert.equal((await env.get()).status,200);
+  env.t++;assert.equal((await env.get()).status,204);assert.equal(env.reads,1);
+});
+test("a read crossing the deadline is discarded",async()=>{
+  const env=make();env.change=()=>{env.t=Date.parse(next.dl);};
+  assert.equal((await env.get()).status,204);assert.equal((await env.page()).body,"saved");
+});
