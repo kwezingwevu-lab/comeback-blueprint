@@ -9481,14 +9481,20 @@ function privateEnabled(feature) {
   } catch (e) { return false; }
 }
 
-function useSquadCheck(base, now) {
+function useSquadCheck(input, now) {
+  // Reject an invalid model without changing hook order or copying a valid plan.
+  const record = v => !!v && typeof v === "object" && !Array.isArray(v);
+  const base = record(input) && record(input.MC) ? input : null;
   const [reading, setReading] = React.useState(null);
   const [status, setStatus] = React.useState("");
   const refresh = React.useRef(null);
-  const enabled = privateEnabled("fpl-squad-updates");
-  const week = enabled && base.MC.gw.events.find(e => e.id === base.MC.gw.next);
-  const next = week && base.MC.gw.events.find(e => e.id === week.id + 1);
-  const active = !!(week && next && now >= msOf(week.dl) && now < msOf(next.dl));
+  const gw = base && base.MC.gw;
+  const enabled = record(gw) && Number.isInteger(gw.next) && Array.isArray(gw.events) &&
+    privateEnabled("fpl-squad-updates");
+  const week = enabled && gw.events.find(e => record(e) && e.id === gw.next);
+  const next = week && gw.events.find(e => record(e) && e.id === week.id + 1);
+  const active = !!(next && Number.isFinite(now) && typeof week.dl === "string" &&
+    typeof next.dl === "string" && msOf(week.dl) > 0 && now >= msOf(week.dl) && now < msOf(next.dl));
   React.useEffect(function () {
     if (!active) return undefined;
     let alive = true, controller = null, last = 0, paused = false, recovery = null;

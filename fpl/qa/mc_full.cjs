@@ -539,6 +539,26 @@ const JUNK = [
 ];
 fixture("mc_full-exactly-20-junk-kinds", JUNK.length === 20, JUNK.length + " kinds");
 
+// A disabled private feed used to echo NaN as the squad. Pin this independently of
+// which junk the seeded loop deals to the hook as top-level functions change.
+{
+  const read = function (base, now) {
+    useHooksOf("squad-check-fixture");
+    return F("useSquadCheck")(base, now);
+  };
+  const invalid = [];
+  for (const j of JUNK) {
+    if (read(j.v, "x") !== null) invalid.push(j.k);
+    if ((j.v === null || typeof j.v !== "object" || Array.isArray(j.v)) &&
+        read({ MC: j.v }, 0) !== null) invalid.push("MC: " + j.k);
+  }
+  fixture("mc_full-squad-check-rejects-invalid-bases-and-MC-values", invalid.length === 0, invalid.join(", "));
+  const base = Object.freeze({ MC: Object.freeze({}) });
+  fixture("mc_full-squad-check-preserves-the-saved-object-without-a-calendar",
+    read(base, 0) === base && read(NaN, 0) === null && read(base, NaN) === base,
+    "a disabled check must keep a valid saved squad and never reuse it for an invalid input");
+}
+
 // The parent proved the watchdog on a worker that really does loop for ever before it started
 // this one; the result is carried in so it is counted with every other assertion.
 const SELF = (WT.workerData && WT.workerData.selfTest) || null;
