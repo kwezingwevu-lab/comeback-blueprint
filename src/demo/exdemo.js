@@ -168,12 +168,21 @@ function mount(el,spec,opts){opts=opts||{};var C={},k,cv=document.createElement(
   var t=0,last=0,raf=0,on=false,dead=false,lastCue=null,drag=null,frames=0;
   cv.style.cssText="display:block;width:100%;height:"+(opts.height||220)+"px;touch-action:pan-y;border-radius:12px";cv.setAttribute("role","img");cv.setAttribute("aria-label",opts.label||("Animated demonstration: "+(spec.name||"the movement")));
   el.appendChild(cv);ctx=cv.getContext("2d");
-  function size(){var r=cv.getBoundingClientRect();dpr=Math.min(2,window.devicePixelRatio||1);w=Math.max(120,Math.round(r.width));h=Math.max(120,Math.round(r.height));cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr);}
+  // Let paused poses use native pixels up to 3x. Keep the 2x playback budget.
+  function size(){
+    var r=cv.getBoundingClientRect();
+    w=Math.max(120,Math.round(r.width));h=Math.max(120,Math.round(r.height));
+    dpr=Math.min(window.devicePixelRatio||1,on?2:3,Math.sqrt(3000000/(w*h)));
+    var W=Math.round(w*dpr),H=Math.round(h*dpr);
+    if(cv.width===W&&cv.height===H)return false;
+    cv.width=W;cv.height=H;return true;
+  }
+  function refreshDensity(){if(!dead&&window.devicePixelRatio>2&&cv.clientWidth&&size())paint();}
   function paint(){if(dead)return;frames++;if(!w)size();var a=poseAt(spec,tl,t),J=solvePose(a.P);ctx.setTransform(dpr,0,0,dpr,0,0);draw(ctx,w,h,spec,J,view,F,C);
     if(opts.onPhase&&a.phase!==lastCue){lastCue=a.phase;try{opts.onPhase(a.phase.cue,a.phase.s,a.rep);}catch(e){}}}
   function tick(now){raf=0;if(!on||dead)return;if(last)t+=Math.min(.1,(now-last)/1000)*(opts.speed||1);last=now;paint();raf=requestAnimationFrame(tick);}
-  function play(){if(on||dead)return;on=true;last=0;raf=requestAnimationFrame(tick);}
-  function pause(){on=false;if(raf)cancelAnimationFrame(raf);raf=0;}
+  function play(){if(on||dead)return;on=true;last=0;refreshDensity();raf=requestAnimationFrame(tick);}
+  function pause(){var wasOn=on;on=false;if(raf)cancelAnimationFrame(raf);raf=0;if(wasOn)refreshDensity();}
   function step(){pause();var cur=poseAt(spec,tl,t).k;t=0;var i,best=0;/* jump to the next still: the start, then the far end */
     for(i=0;i<tl.ph.length;i++)if(tl.ph[i].k1!==tl.ph[0].k0){best=tl.ph[i].t0+tl.ph[i].d-1e-4;break;}
     t=Math.abs(cur-tl.ph[0].k0)<.01?best:0;lastCue=null;paint();}
