@@ -77,8 +77,10 @@ function laterOrigins(root, opts) {
   try { LIVE = JSON.parse(fs.readFileSync(path.join(root, "data", "live.json"), "utf8")); } catch (err) { say("data/live.json could not be read: no later origin"); return {}; }
   const out = {};
   (Array.isArray(LIVE.events) ? LIVE.events : []).filter((e) => e && e.finished === true && e.id > last && typeof e.deadline_time === "string").sort((x, y) => x.id - y.id).forEach((e) => {
+    // A squash followed by a history-only merge has identical parent trees.
+    // Keep both parents in view, but never walk refs outside this build.
     let c = "";
-    try { c = git(["log", "-1", "--before=" + e.deadline_time, "--format=%h", "--", "data/mc_data.json"]); } catch (err) { c = ""; }
+    try { c = git(["log", "--full-history", "-1", "--before=" + e.deadline_time, "--format=%h", "HEAD", "--", "data/mc_data.json"]); } catch (err) { c = ""; }
     if (!c) { say("GW" + e.id + ": no engine block was committed before its deadline, so it is not an origin"); return; }
     let M = null; try { M = JSON.parse(git(["show", c + ":" + pre + "data/mc_data.json"])); } catch (err) { M = null; }
     if (!(M && M.gw)) { say("GW" + e.id + ": the block at " + c + " could not be read, so it is not an origin"); return; }

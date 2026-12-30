@@ -85,6 +85,31 @@ async function verifyMatchPreview(browser, engineName, root, gw, due) {
     assert.match(await panel.innerText(), /2 of 6 finished/);
     assert.match(await test("status").innerText(), /Classic deadline closed/);
     console.log("PASS", engineName, "offline clears match counts and reconnect replaces a pending refresh");
+    // An offline service-worker reload can leave Firefox with a working
+    // connection but no online event. A visible page must recover on its own.
+    const beforeSilent = calls;
+    const setConnection = value => page.evaluate(connected => {
+      Object.defineProperty(navigator, "onLine", { configurable: true, value: connected });
+      if (!connected) window.dispatchEvent(new Event("offline"));
+    }, value);
+    await setConnection(false);
+    await panel.getByText(/Offline/i).first().waitFor();
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    assert.equal(calls, beforeSilent);
+    packet = { ...good, finished: 3 };
+    await setConnection(true);
+    await panel.getByText("3 of 6 finished · 1 in play").waitFor({ timeout: 15000 });
+    assert.equal(calls, beforeSilent + 1);
+    await setConnection(false);
+    await panel.getByText(/Offline/i).first().waitFor();
+    packet = good;
+    await setConnection(true);
+    await page.evaluate(() => window.dispatchEvent(new Event("pageshow")));
+    await panel.getByText("1 of 6 finished · 3 in play").waitFor({ timeout: 3000 });
+    await page.evaluate(() => { delete navigator.onLine; });
+    assert.equal(calls, beforeSilent + 2);
+    assert.match(await test("status").innerText(), /Classic deadline closed/);
+    console.log("PASS", engineName, "silent reconnect recovers on a timer or page return without reopening the plan");
     const refresh = async value => {
       const before = calls;
       packet = value;
@@ -101,6 +126,53 @@ async function verifyMatchPreview(browser, engineName, root, gw, due) {
       assert.equal(await panel.locator("time").count(), 0);
     }
     console.log("PASS", engineName, "status rejects outages, stale or invalid feeds and mismatched weeks");
+    // The old aggregate response above remains valid. A fixture list must
+    // agree with every aggregate and must never invent a 0–0 or a kickoff.
+    const fixtures = [
+      ["AAA","AAB",-5,"provisional",0,2],
+      ["AAC","AAD",-2,"live",0,0],
+      ["AAE","AAF",-1,"live",3,1],
+      ["AAG","AAH",-1,"live",null,null],
+      ["AAI","AAJ",2,"scheduled",null,null],
+      ["AAK","AAL",null,"scheduled",null,null]
+    ].map(([home,away,h,state,homeGoals,awayGoals]) =>
+      ({ home, away, kickoff: h === null ? null : iso(h), state, homeGoals, awayGoals }));
+    const board = { ...good, trades: iso(1), provisional: 1, nextKickoff: iso(2), fixtures };
+    await refresh(board);
+    assert.match(await panel.innerText(), /Draft trades/);
+    assert.match(await panel.innerText(), /1h 0m left/);
+    assert.equal(await panel.locator(".match-kick time").getAttribute("datetime"), board.nextKickoff);
+    await panel.locator(".fixture-board summary").focus();
+    await page.keyboard.press("Enter");
+    const games = panel.locator(".fixture-row");
+    await games.first().waitFor();
+    assert.equal(await games.count(), 6);
+    assert.match(await games.first().innerText(), /0 – 2/);
+    assert.match(await games.nth(1).innerText(), /0 – 0/);
+    assert.equal(await games.nth(3).locator("b").innerText(), "–");
+    assert.match(await games.last().innerText(), /TBC/);
+    assert.ok(await panel.evaluate(el => Array.from(el.querySelectorAll(".fixture-row,summary,.match-date"))
+      .every(n => n.scrollWidth <= n.clientWidth + 1)), "fixture board fits 320 px");
+    await refresh({ ...board, trades: iso(0) });
+    assert.match(await panel.innerText(), /Trades closed/);
+    assert.ok(await games.first().isVisible(), "refresh preserves the open match list");
+    await page.evaluate(() => window.dispatchEvent(new Event("offline")));
+    await panel.getByText(/Offline/i).first().waitFor();
+    assert.equal(await games.count(), 0);
+    packet = board;
+    await page.evaluate(() => window.dispatchEvent(new Event("online")));
+    await panel.locator(".fixture-board summary").waitFor();
+    for (const corrupt of [
+      { provisional: 2 }, { trades: iso(25) }, { nextKickoff: iso(4) },
+      { fixtures: fixtures.slice(1) }, { fixtures: [fixtures[1], ...fixtures.slice(1)] },
+      ...[{ home: "<img>" }, { away: "AAA" }, { state: "final" }, { homeGoals: -1 }, { homeGoals: null }]
+        .map(change => ({ fixtures: [{ ...fixtures[0], ...change }, ...fixtures.slice(1)] }))
+    ]) {
+      await refresh({ ...board, ...corrupt });
+      assert.match(await panel.innerText(), /unavailable/);
+      assert.equal(await games.count(), 0);
+    }
+    console.log("PASS", engineName, "fixture board, trades, scores, missing kickoffs, validation, keyboard and offline recovery");
     const done = { ...good, started: 6, finished: 6, draftDeadline: good.classicDeadline, waivers: iso(0) };
     await refresh(done);
     assert.match(await panel.innerText(), /Waiting for Classic and Draft/);
@@ -130,6 +202,65 @@ async function verifyMatchPreview(browser, engineName, root, gw, due) {
       await cupEl.waitFor();
       assert.match(await cupEl.innerText(), new RegExp("Overall Cup · GW" + finEv.id + " · Lost 65–81\\. You are out\\."));
       console.log("PASS", engineName, "cup-result note renders in private preview from verified finished Overall Cup meta");
+    }
+    // Same app shell, no network access to the public FPL service. The
+    // optional picks check must never rewrite saved data or accept bad totals.
+    const week = data.gw.events.find(e => e.id === gw);
+    const following = data.gw.events.find(e => e.id === gw + 1);
+    if (week && following && !week.fin && data.gw.next === gw && Date.parse(data.asOf) <= now) {
+      const base = { gw, deadline: week.dl, nextDeadline: following.dl, checked: iso(0), ins: [], outs: [] };
+      const classic = { ...base, gross: 23, cost: 4, total: data.classic.total + 19, bank: 7, transfers: 2 };
+      const draft = { ...base, mine: 11, theirs: 5 };
+      const owned = new Set(Object.keys(data.classic.sell).map(Number));
+      const fifteen = next?.classic?.fifteen;
+      const count = fifteen?.filter(id => !owned.has(id)).length;
+      const budget = fifteen && { gw: gw + 1, checked: iso(0), fifteen, count, bank: 7, sales: count * 60, purchases: count * 60 };
+      let payload;
+      await page.unroute("**/*");
+      await page.route("**/*", route => {
+        const url = route.request().url();
+        if (url === root + "/fpl/") {
+          const content = Buffer.from(JSON.stringify(payload)).toString("base64");
+          return route.fulfill({ contentType: "text/html", body: enabled.replace("</head>",
+            '<meta name="fpl-locked-check" content="' + content + '"></head>') });
+        }
+        if (url === root + "/fpl/status.json") return route.fulfill({ json: good });
+        if (url.startsWith(root + "/")) return route.continue();
+        errors.push("external request");
+        return route.abort();
+      });
+      const open = async value => {
+        payload = value;
+        await page.goto(root + "/fpl/");
+        await panel.getByText("1 of 6 finished · 3 in play").waitFor();
+      };
+      await open({ classic, draft, budget });
+      assert.match(await test("locked-check").innerText(), /19 pts/);
+      assert.match(await test("locked-check").innerText(), /11 – 5/);
+      assert.match(await test("status").innerText(), /£0.7m at lock/);
+      assert.match(await page.locator('[data-testid="check-differences"]').innerText(), /Squad checked at lock/);
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+      const planButton = page.locator('.landing [data-upcoming="plan-next"]');
+      if (budget && await planButton.count()) {
+        await planButton.click();
+        await test("classic-check").waitFor();
+        assert.match(await test("classic-check").innerText(), /£0.7m left/);
+        assert.match(await test("plan-next-lead").innerText(), /Saved forecast/);
+        assert.doesNotMatch(await test("plan-next-lead").innerText(), /m left/);
+        // The selected tab is saved. Return home before reloading the shell.
+        await test("tab-command").click();
+        await test("locked-check").waitFor();
+      }
+      await open({ classic, budget: { ...budget, fifteen: [] } });
+      assert.equal(await test("locked-check").count(), 1);
+      assert.doesNotMatch(await test("check-differences").innerText(), /Wildcard estimate/);
+      await open({ classic: { ...classic, total: classic.total + 1 }, draft: { ...draft, checked: iso(1) } });
+      assert.equal(await test("locked-check").count(), 0);
+      assert.doesNotMatch(await test("status").innerText(), /at lock/);
+      await open({ classic: { ...classic, nextDeadline: iso(1) }, draft: { ...draft, ins: [-1] } });
+      assert.equal(await test("locked-check").count(), 0);
+      assert.deepEqual(errors, []);
+      console.log("PASS", engineName, "dated picks, net points, bank, budget and rejection of invalid notes");
     }
   } finally { await page.close(); }
 }

@@ -644,6 +644,8 @@ node_suite qa/calibration.cjs     # the calibrate stage reproduces the kit's mod
 node_suite qa/certainty.cjs       # E-228: the chance one option beats another: shared draws, ties half, model error once, every property with a mutation that bites, about 4 min (255 s on a 4-core box with another builder running, 11 Dec 2026)
 node_suite qa/forecast.cjs        # the finishing forecast stage: its own output on this block, deterministic, the app's schema, Now exact, ordering and monotonicity laws, rivals' chips, N3, privacy, a failed feed said, the record from every deadline (each with a mutation) — about 30 s
 node_suite qa/in_play.test.cjs    # locked snapshots must reconcile with official history
+node_suite preview/status.test.cjs  # public fixture projection, privacy and cache expiry
+node_suite preview/entry-note.test.cjs  # dated public picks checks
 node_suite qa/cup_results.cjs     # E-287: Overall Cup vs club cups, anonymisation and the preview note
 node_suite qa/month_standings.cjs # E-288: due monthly league standings verification
 node_suite qa/published_budget.cjs # verify the displayed examples and forecast against the snapshot

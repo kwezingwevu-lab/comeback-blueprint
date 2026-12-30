@@ -42,7 +42,8 @@ function prefixOf(root) { try { return git(root, ["rev-parse", "--show-prefix"])
 function show(root, pre, commit, rel) { return git(root, ["show", commit + ":" + pre + rel]); }
 function has(root, pre, commit, rel) { try { git(root, ["cat-file", "-e", commit + ":" + pre + rel]); return true; } catch (e) { return false; } }
 function blobOf(root, pre, commit, rel) { try { return git(root, ["rev-parse", commit + ":" + pre + rel]).trim(); } catch (e) { return null; } }
-function lastBefore(root, iso, rel) { try { return git(root, ["log", "-1", "--before=" + iso, "--format=%H", "--", rel]).trim() || null; } catch (e) { return null; } }
+// Walk the same ancestry as certainty_cal, including a history-only merge after a squash.
+function lastBefore(root, iso, rel) { try { return git(root, ["log", "--full-history", "-1", "--before=" + iso, "--format=%H", "HEAD", "--", rel]).trim() || null; } catch (e) { return null; } }
 function loadEngine(src, tag) { const m = new Module("fce_" + tag); m.paths = []; m._compile(src, "/virtual/mc_engine_" + tag + ".js"); return m.exports; }
 
 function origin(root, pre, g, dl, LIVE, MCNOW) {

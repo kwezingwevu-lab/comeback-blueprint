@@ -144,7 +144,7 @@ jobs:
         run: node qa/forecast.cjs 2>&1 | tee -a "$GATE_LOG"
 
       - name: In-play deadline and score reconciliation
-        run: node qa/in_play.test.cjs 2>&1 | tee -a "$GATE_LOG"
+        run: node --test qa/in_play.test.cjs preview/status.test.cjs preview/entry-note.test.cjs 2>&1 | tee -a "$GATE_LOG"
 
       - name: cup_results (Overall Cup vs club cups, anonymisation and preview note)
         run: node qa/cup_results.cjs 2>&1 | tee -a "$GATE_LOG"

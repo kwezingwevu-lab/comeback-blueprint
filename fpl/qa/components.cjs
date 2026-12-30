@@ -369,6 +369,7 @@ assert("D-the-ownership-map-covers-every-literal-testid-in-the-source",
    useState, which only a user event sets. They are not skipped — each one is asserted to be
    exercised by a browser suite that clicks it, so nothing falls between the two. */
 const SSR_UNREACHABLE = {
+  "check-differences": "GwActionCard requires browser-only checked picks metadata. The private preview in rollover.cjs checks the rendered differences and rejects stale and invalid notes.",
   "routine-note": "App's routine note renders only after its own effect has reached the viewer's connector and started a refresh (E-171)",
   "draft-league-save": "TabDraft's Save button appears only once the league input differs from the saved value (local useState `txt`)",
   "import-apply": "TabLab's Apply button appears only once the paste box holds text (local useState `imp`)",
@@ -946,6 +947,15 @@ const FIX = {
   /* Audit F-02/F-03: the line naming the solved plan above the app's own quick model; it renders only while the plan stands. */
   SolvedNote: { props: { mc: MCP, ctx: CTX, reveals: {}, where: "chips", text: "What follows is the app's own quick model." }, text: ["where", "text"] },
   MatchStatus: { props: { gw: CTX.nextEvent, now: CTX.now }, text: [] },
+  LockedScores: {
+    props: { classic: { score: "15 pts", detail: "No hit", checked: "08:00 SAST" },
+      draft: { score: "11 – 4", detail: "Head to head", checked: "08:03 SAST" } }, text: [],
+    variants: [{ draft: { score: "", detail: "Head to head", checked: "08:00 SAST" } }]
+  },
+  PlanCheck: {
+    props: { game: "classic", note: { gw: CTX.nextEvent, change: "One change.", bank: 8, budget: "£0.4m left", math: "Check selling prices." } },
+    variants: [{ game: "draft", note: { gw: CTX.nextEvent, change: "Two changes.", signed: true } }], text: []
+  },
   GwActionCard: {
     props: { plan: PLAN, ctx: CTX, mode: "simple", reveals: {}, onReveal: noop, onConfirm: noop, mc: MCP }, text: ["mode"],
     variants: [

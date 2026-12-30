@@ -884,14 +884,14 @@ const H = (() => {
     const pre = out(["rev-parse", "--show-prefix"]).trim(), memo = {};
     const nextOf = (sha) => (memo["n" + sha] = memo["n" + sha] !== undefined ? memo["n" + sha] : JSON.parse(out(["show", sha + ":" + pre + "data/mc_data.json"])).gw.next);
     const hasEngine = (sha) => { try { out(["cat-file", "-e", sha + ":" + pre + "src/mc_engine.js"]); return true; } catch (e) { return false; } };
-    const first = out(["rev-list", "--reverse", "HEAD", "--", "data/mc_data.json"]).split("\n").filter(Boolean).find(hasEngine);
+    const first = out(["rev-list", "--full-history", "--reverse", "HEAD", "--", "data/mc_data.json"]).split("\n").filter(Boolean).find(hasEngine);
     if (!first) return null;
     return { nextOf, firstNext: nextOf(first), first,
-      lastBefore: (g) => out(["log", "-1", "--format=%H", "--before=" + DEADLINE[g], "--", "data/mc_data.json"]).trim(),
-      anyBefore: (g) => out(["log", "-1", "--format=%H", "--before=" + DEADLINE[g], "--", "data/mc_data.json", "src/mc_engine.js"]).trim() !== "",
-      firstCal: () => { const shas = out(["log", "--diff-filter=A", "--format=%H", "--", "data/certainty_cal.json"]).split("\n").filter(Boolean); return shas.length ? JSON.parse(out(["show", shas[shas.length - 1] + ":" + pre + "data/certainty_cal.json"])) : null; },
+      lastBefore: (g) => out(["log", "--full-history", "-1", "--format=%H", "--before=" + DEADLINE[g], "HEAD", "--", "data/mc_data.json"]).trim(),
+      anyBefore: (g) => out(["log", "--full-history", "-1", "--format=%H", "--before=" + DEADLINE[g], "HEAD", "--", "data/mc_data.json", "src/mc_engine.js"]).trim() !== "",
+      firstCal: () => { const shas = out(["log", "--full-history", "--diff-filter=A", "--format=%H", "HEAD", "--", "data/certainty_cal.json"]).split("\n").filter(Boolean); return shas.length ? JSON.parse(out(["show", shas[shas.length - 1] + ":" + pre + "data/certainty_cal.json"])) : null; },
       // every committed version of the constants file (one per commit that touched it), and the one at HEAD
-      everyCal: () => out(["log", "--format=%H", "--", "data/certainty_cal.json"]).split("\n").filter(Boolean).map((sha) => { try { return JSON.parse(out(["show", sha + ":" + pre + "data/certainty_cal.json"])); } catch (e) { return null; } }).filter(Boolean),
+      everyCal: () => out(["log", "--full-history", "--format=%H", "HEAD", "--", "data/certainty_cal.json"]).split("\n").filter(Boolean).map((sha) => { try { return JSON.parse(out(["show", sha + ":" + pre + "data/certainty_cal.json"])); } catch (e) { return null; } }).filter(Boolean),
       headCal: () => { try { return JSON.parse(out(["show", "HEAD:" + pre + "data/certainty_cal.json"])); } catch (e) { return null; } } };
   } catch (e) { return null; }
 })();
@@ -1002,6 +1002,8 @@ const flat = (P) => [].concat.apply([], Object.keys(P).map((k) => P[k]));
     const D = ["2026-01-10T12:00:00Z", "2026-01-17T12:00:00Z", "2026-01-24T12:00:00Z"];
     fs.writeFileSync(path.join(dir, "data", "live.json"), JSON.stringify({ events: D.map((d, i) => ({ id: i + 1, finished: true, deadline_time: d })) }));
     const commit = (next, at, extra) => { fs.writeFileSync(path.join(dir, "data", "mc_data.json"), JSON.stringify({ gw: { next }, k: at })); if (extra) fs.writeFileSync(path.join(dir, "data", "certainty_cal.json"), JSON.stringify(extra)); g(["add", "-A"]); g(["commit", "-q", "-m", "block " + next + " at " + at], { GIT_AUTHOR_DATE: at, GIT_COMMITTER_DATE: at }); return g(["log", "-1", "--format=%h"]); };
+    fs.mkdirSync(path.join(dir, "src"));
+    fs.writeFileSync(path.join(dir, "src", "mc_engine.js"), "exports.create = () => ({});");
     const c1 = commit(1, "2026-01-10T10:00:00Z");                    // GW1's block before its deadline: the origin
     commit(1, "2026-01-17T09:00:00Z");                               // decoy: last week's block re-committed before GW2's deadline
     const c3 = commit(3, "2026-01-24T14:00:00Z", { commits: { 1: c1, 2: "abcdef1" } });   // decoy: GW3's block after its deadline
@@ -1011,6 +1013,34 @@ const flat = (P) => [].concat.apply([], Object.keys(P).map((k) => P[k]));
     bites("the gameweek guard removed (a block for another gameweek accepted)", () => run(mutant("pipeline/certainty_cal.cjs", "if (M.gw.next !== e.id) {", "if (false) {"), { last: 0 }) === want);
     bites("the after-the-typed-list filter widened (e.id >= last)", () => run(mutant("pipeline/certainty_cal.cjs", "e.finished === true && e.id > last &&", "e.finished === true && e.id >= last &&"), { last: 1 }) === "{}");
     bites("the last block before the deadline read as the first after it", () => run(mutant("pipeline/certainty_cal.cjs", '"--before=" + e.deadline_time', '"--after=" + e.deadline_time'), { last: 0 }) === want);
+    /* Squash the same final tree, then attach the original history as a second parent.
+       The merge itself changes no bytes relative to its first parent. Default path history
+       simplifies away the original commits, but a full-history walk must still find GW1. */
+    const sameTree = g(["rev-parse", "HEAD^{tree}"]), originTip = g(["rev-parse", "HEAD"]);
+    const laterDate = { GIT_AUTHOR_DATE: "2026-01-25T12:00:00Z", GIT_COMMITTER_DATE: "2026-01-25T12:00:00Z" };
+    const squash = g(["commit-tree", sameTree, "-m", "squash equivalent final tree"], laterDate);
+    const joined = g(["commit-tree", sameTree, "-p", squash, "-p", originTip, "-m", "restore original history"], laterDate);
+    g(["update-ref", "HEAD", joined, originTip]);
+    // An independent tip with a newer time than the true GW1 block must not win.
+    const forkDate = { GIT_AUTHOR_DATE: "2026-01-10T11:00:00Z", GIT_COMMITTER_DATE: "2026-01-10T11:00:00Z" };
+    const fork = g(["commit-tree", sameTree, "-m", "unrelated gameweek"], forkDate);
+    g(["update-ref", "refs/heads/unrelated", fork]);
+    const allRefs = g(["log", "--full-history", "-1", "--before=" + D[0], "--format=%H", "--all", "--", "data/mc_data.json"]);
+    const ordinary = g(["log", "-1", "--before=" + D[0], "--format=%h", "--", "data/mc_data.json"]);
+    const parents = g(["show", "-s", "--format=%P", "HEAD"]).split(" ");
+    ok("E-234 record, history-only merge: same first-parent tree, original origin preserved (default path walk omits it)",
+      parents.length === 2 && parents[0] === squash && parents[1] === originTip && g(["rev-parse", "HEAD^{tree}"]) === sameTree &&
+      g(["rev-parse", "HEAD^1^{tree}"]) === sameTree && ordinary === "" && allRefs === fork && run(CALM, { last: 0 }) === want,
+      "default " + (ordinary || "(none)") + " / full " + run(CALM, { last: 0 }));
+    bites("the full-history walk removed (history-only merge prunes the original origin)", () =>
+      run(mutant("pipeline/certainty_cal.cjs", '"log", "--full-history", "-1"', '"log", "-1"'), { last: 0 }) === want);
+    bites("the walk widened to include an unrelated tip", () =>
+      run(mutant("pipeline/certainty_cal.cjs", '"HEAD", "--", "data/mc_data.json"', '"--all", "--", "data/mc_data.json"'), { last: 0 }) === want);
+    const forecastOrigins = (F) => F.build({ root: dir }).provenance.origins.map((o) => o.commit).join(",");
+    const forecast = forecastOrigins(require(path.join(ROOT, "pipeline", "forecast_cal.cjs")));
+    ok("E-234 record, forecast and certainty recover the same issued origin after the merge", forecast === c1, forecast);
+    bites("the forecast walk drops the second parent", () =>
+      forecastOrigins(mutant("pipeline/forecast_cal.cjs", '"log", "--full-history", "-1"', '"log", "-1"')) === c1);
     /* a shallow clone of it: no history, so the later origins come back from the file it carries */
     shallow = fs.mkdtempSync(path.join(os.tmpdir(), "e234s-")); fs.rmdirSync(shallow);
     cp.execFileSync("git", ["clone", "-q", "--depth", "1", "file://" + dir, shallow], { stdio: ["ignore", "pipe", "ignore"] });
