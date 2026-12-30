@@ -40,11 +40,13 @@ const STYLE = `
 .mc-root button,.mc-root select,.mc-root input,.mc-root textarea{font-family:inherit;color:inherit}
 .wrap{max-width:720px;margin:0 auto;padding:0 max(12px,var(--sar)) 0 max(12px,var(--sal))}
 
-.hdr{position:relative;display:flex;align-items:flex-start;gap:8px;padding:calc(12px + var(--sat)) max(12px,var(--sar)) 8px max(12px,var(--sal));border-bottom:1px solid var(--line);background:var(--bg2)}
+/* The 29 Dec 2026 look (first glance): the header is one bar, the title on its first line beside the two round buttons and the status on its second as chips. */
+.hdr{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:10px 8px;padding:calc(14px + var(--sat)) max(12px,var(--sar)) 12px max(12px,var(--sal));background:var(--bg2)}
 .hdr-l{flex:1 1 auto;min-width:0}
-.hdr h1{margin:0;font-size:16px;font-weight:700;letter-spacing:.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.status{display:flex;flex-wrap:wrap;gap:10px;margin-top:3px;font-size:11px;color:var(--dim)}
-.status b{color:var(--text);font-weight:600}
+.hdr h1{margin:0;font-size:20px;font-weight:800;line-height:1.2;letter-spacing:-.3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.status{flex:1 0 100%;min-width:0;display:flex;flex-wrap:wrap;gap:6px;font-size:12px;line-height:1.3;color:var(--dim)}
+.status>span{display:inline-flex;align-items:center;max-width:100%;min-height:26px;padding:3px 10px;border-radius:13px;background:var(--bg3)}
+.status b{display:inline-flex;align-items:center;min-height:26px;margin:-3px -10px;padding:3px 10px;border-radius:13px;background:var(--grn2);color:var(--wht);font-weight:700}
 .hdr-r{display:flex;gap:12px;flex:none}
 .gwbar{position:relative;height:3px;background:var(--bg3);overflow:hidden}
 .gwbar i{display:block;height:100%;background:var(--grn2)}
@@ -57,30 +59,31 @@ const STYLE = `
 .tabs{padding-left:max(4px,var(--sal));padding-right:max(4px,var(--sar))}
 .tabs::-webkit-scrollbar{width:0;height:0}
 .tabi{flex:1 1 0;min-width:36px;min-height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
-  background:var(--bg3);border:1px solid var(--line);border-radius:10px;color:var(--dim);font-size:11px;cursor:pointer;padding:4px 0}
-.tabi svg{width:19px;height:19px}
-.tabi[aria-current="true"]{color:var(--text);border-color:var(--grn2);background:var(--bg)}
+  background:var(--bg2);border:1px solid var(--bg2);border-radius:12px;color:var(--dim);font-size:11px;cursor:pointer;padding:4px 0}
+.tabi svg{width:20px;height:20px}
+.tabi[aria-current="true"]{color:var(--text);border-color:var(--grn);background:var(--bg3)}
 .tabi[aria-current="true"] svg{color:var(--grn)}
 .tabi span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
-.btn{min-height:44px;padding:8px 14px;border-radius:9px;border:1px solid var(--line);background:var(--bg3);color:var(--text);font-size:13px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.btn{min-height:44px;padding:8px 14px;border-radius:12px;border:1px solid var(--line);background:var(--bg3);color:var(--text);font-size:13px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px}
 .btn-go{background:var(--grn2);border-color:var(--grn);color:var(--wht)}
-.btn-sm{min-height:32px;padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg3);color:var(--text);font-size:12px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:5px}
-.btn-ic{width:44px;min-height:44px;padding:0}
-.btn-ic svg{width:18px;height:18px}
+.btn-sm{min-height:32px;padding:6px 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg3);color:var(--text);font-size:12px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:5px}
+.btn-ic{width:44px;min-height:44px;padding:0;border-radius:22px}
+.btn-ic svg{width:19px;height:19px}
 .btn:disabled,.btn-sm:disabled{opacity:.5}
-.inp{min-height:44px;width:100%;padding:8px 10px;border-radius:9px;border:1px solid var(--mute);background:var(--bg);color:var(--text);font-size:16px}
+.inp{min-height:44px;width:100%;padding:8px 12px;border-radius:12px;border:1px solid var(--mute);background:var(--bg);color:var(--text);font-size:16px}
 textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
 
-.card{background:var(--bg2);border:1px solid var(--line);border-radius:14px;margin:12px 0;overflow:hidden}
-.section{background:var(--bg2);border:1px solid var(--line);border-radius:12px;margin:10px 0;overflow:hidden;scroll-margin-top:calc(73px + var(--sat))}
-.sec-h{min-height:48px;width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;
-  padding:10px 12px;background:var(--bg2);border:0;border-bottom:1px solid var(--line);color:var(--text);font-size:14px;font-weight:600;text-align:left;cursor:pointer}
+.card{background:var(--bg2);border:1px solid var(--line);border-radius:20px;margin:12px 0;overflow:hidden}
+.section{background:var(--bg2);border:1px solid var(--line);border-radius:16px;margin:10px 0;overflow:hidden;scroll-margin-top:calc(73px + var(--sat))}
+.sec-h{min-height:52px;width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;
+  padding:12px;background:var(--bg2);border:0;border-bottom:1px solid var(--bg2);color:var(--text);font-size:15px;font-weight:600;text-align:left;cursor:pointer}
+.sec-h[aria-expanded="true"]{border-bottom-color:var(--line)}
 .sec-h .cv{flex:none;color:var(--dim);transition:transform .15s ease}
 .sec-h[aria-expanded="true"] .cv{transform:rotate(90deg)}
-.sec-h svg{width:16px;height:16px}
-.sec-b{padding:10px 12px 14px}
-.sec-b>*+*{margin-top:9px}
+.sec-h svg{width:18px;height:18px}
+.sec-b{padding:12px 12px 16px}
+.sec-b>*+*{margin-top:10px}
 
 .reveal{width:100%;min-height:44px;display:flex;align-items:center;gap:6px;padding:6px 0;background:none;border:0;color:var(--dim);font-size:12px;text-align:left;cursor:pointer}
 .reveal .tri{color:var(--grn);font-size:12px;transition:transform .15s ease}
@@ -88,7 +91,6 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
 .reveal-b{padding:2px 0 6px;font-size:12px;color:var(--dim);line-height:1.5}
 .reveal-b>*+*{margin-top:6px}
 
-.landing{padding:12px}
 .upcoming{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .upcoming .btn{flex:1 1 108px;color:var(--grn);background:var(--bg2)}
 .match-head,.match-date{display:flex;align-items:center;justify-content:space-between;gap:8px}
@@ -100,11 +102,14 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
 .match-date{flex-wrap:wrap;gap:0 8px;font-size:13px;margin:4px 0}
 .match-date time{font-variant-numeric:tabular-nums;color:var(--cyn)}
 .match-result{color:var(--grn);margin-bottom:9px}
-.lead{font-size:18px;font-weight:700;line-height:1.25;letter-spacing:-.2px}
+.landing{padding:16px 14px 14px}
+.lead{font-size:21px;font-weight:800;line-height:1.22;letter-spacing:-.4px}
 .lead .hi{color:var(--grn)}
 .lead .no{color:var(--pnk)}
-.panel{margin-top:10px;padding:9px 10px;background:var(--bg3);border:1px solid var(--line);border-radius:10px}
-.panel-k{font-size:11px;color:var(--mute);text-transform:uppercase;letter-spacing:.08em;margin-bottom:3px}
+.panel{margin-top:10px;padding:11px 12px;background:var(--bg3);border:1px solid var(--bg3);border-radius:14px}
+.panel-k{font-size:11px;font-weight:700;color:var(--mute);text-transform:uppercase;letter-spacing:.08em;margin-bottom:4px}
+.landing .panel-k{color:var(--blu)}
+.landing [data-testid="ld-draft"] .panel-k,.landing [data-testid="ld-draft-app"] .panel-k{color:var(--pur)}
 .xf{display:grid;grid-template-columns:1fr 1fr;column-gap:12px;row-gap:2px}.xf-h{font-size:11px;text-transform:uppercase;letter-spacing:.08em}.xf-h.out{color:var(--pnk)}.xf-h.go{color:var(--grn)}
 .panel-v{font-size:13px;line-height:1.45}
 .panel-v b{font-weight:600}
@@ -144,7 +149,7 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
 .kv{display:flex;align-items:baseline;justify-content:space-between;gap:10px;min-height:38px;padding:5px 0;border-bottom:1px solid var(--line);font-size:13px}
 .kv:last-child{border-bottom:0}
 .kv .k{color:var(--dim);font-size:12px;min-width:0;overflow-wrap:anywhere}
-.kv .v{text-align:right;font-variant-numeric:tabular-nums;min-width:0;overflow-wrap:anywhere}
+.kv .v{text-align:right;font-weight:600;font-variant-numeric:tabular-nums;min-width:0;overflow-wrap:anywhere}
 .tbl{overflow-x:auto;-webkit-overflow-scrolling:touch}
 
 .dim{color:var(--dim);font-size:11px;line-height:1.5}
@@ -158,6 +163,7 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
 .tag{display:inline-block;max-width:100%;padding:1px 6px;border-radius:6px;font-size:11px;border:1px solid var(--line);background:var(--bg);color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .row>.tag{text-align:center}
 .sec-game{margin-left:8px;vertical-align:1px}
+.section[data-game="draft"] .sec-game{color:var(--pur)}
 .tag-e{border-color:var(--grn2);color:var(--grn)}
 .tag-s{border-color:var(--line);color:var(--blu)}
 .tag-d{border-color:var(--pnk2);color:var(--pnk)}
@@ -3430,14 +3436,6 @@ function Header(props) {
     <div className="hdr">
       <div className="hdr-l">
         <h1 data-testid="title">FPL Mission Control</h1>
-        <div className="status" data-testid="status">
-          <span><b>{(ctx.hoursToDeadline <= 0 ? "Saved GW" : "GW") + ctx.nextEvent}</b></span>
-          {draftHours !== null ? <span data-testid="status-draft">{"Draft claims " + leftLine(draftHours)}</span> : null}
-          <span>{"Classic " + deadlineLine(ctx.hoursToDeadline)}</span>
-          <span>{typeof ctx.ft === "number" && isFinite(ctx.ft) ? ctx.ft + (ctx.ft === 1 ? " free transfer" : " free transfers") : "free transfers —"}</span>
-          {props.busy ? <span>Refreshing…</span> : <span>{money(ctx.bank) + " in the bank"}</span>}
-          {props.busy ? null : <span className={dataAgeTone(dataAgeH(ctx)) || undefined} data-testid="data-age" aria-label={dataAgeText(dataAgeH(ctx))}>{dataAgeShort(dataAgeH(ctx))}</span>}
-        </div>
       </div>
       <div className="hdr-r">
         <button className="btn-sm btn-ic" data-testid="refresh" aria-label={props.routine ? "Refresh everything now" : props.check ? "Check for new data" : "Refresh player data"}
@@ -3448,6 +3446,14 @@ function Header(props) {
           onClick={props.onMenu}>
           <Ellipsis aria-hidden="true" />
         </button>
+      </div>
+      <div className="status" data-testid="status">
+          <span><b>{(ctx.hoursToDeadline <= 0 ? "Saved GW" : "GW") + ctx.nextEvent}</b></span>
+          {draftHours !== null ? <span data-testid="status-draft">{"Draft claims " + leftLine(draftHours)}</span> : null}
+          <span>{"Classic " + deadlineLine(ctx.hoursToDeadline)}</span>
+          <span>{typeof ctx.ft === "number" && isFinite(ctx.ft) ? ctx.ft + (ctx.ft === 1 ? " free transfer" : " free transfers") : "free transfers —"}</span>
+          {props.busy ? <span>Refreshing…</span> : <span>{money(ctx.bank) + " in the bank"}</span>}
+          {props.busy ? null : <span className={dataAgeTone(dataAgeH(ctx)) || undefined} data-testid="data-age" aria-label={dataAgeText(dataAgeH(ctx))}>{dataAgeShort(dataAgeH(ctx))}</span>}
       </div>
       {props.menu || null}
     </div>
