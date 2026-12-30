@@ -25,7 +25,8 @@
                        exists), each Draft head-to-head win chance and score range (PRE.h2h, PRE.draftAssault.h2h), the waiver
                        land odds while a run is still to come (PRE.claims.land), and the finishing-forecast bands of
                        data/forecast.json as ranges. Writes the ledger unless { write: false }.
-   score(root, data)   fills outcome for every row whose gameweek has finished, from the baked block (data/mc_data.json),
+   score(root, data)   fills outcome for every row whose gameweek has finished, from the baked block (data/mc_data.json)
+                       and, for a Classic cup or head-to-head match (E-259), from the result row of data/live.json's matchup feed,
                        and returns { rows, resolved, voided, scored, brier, logLoss, coverage80, byGame {classic, draft}, series, note }.
                        One row per event IN EACH SERIES AND HORIZON is scored (the unconditional one, else the one whose
                        roster was the roster fielded; among the rows for one event at one horizon the latest, whatever
@@ -87,6 +88,13 @@ function certaintyRows(pre, ctx, base, skipped) {
     let m;
     if (/-season$/.test(id)) { skipped.push(id + " (settles at GW38 on a path never played)"); return; }
     if ((m = /^d-h2h-(\d+)$/.exec(id))) { const g = +m[1]; row({ type: "h2h", gw: g, me: ctx.me, opp: e.b, ties: "half" }, ctx.me + " outscore " + e.b + " in Draft GW" + g + " (a draw counts half)", g, "draft-h2h-" + g); return; }
+    // E-259: a Classic cup or head-to-head match settles on the match's own result, read from the matchup feed once it is played
+    if ((m = /^c-(h2h|cup)-(\d+)-(\d+)$/.exec(id))) { const g = +m[3], lg = +m[2], mt = e.basis && e.basis.match, opp = mt && Number.isInteger(mt.opp) ? mt.opp : null;
+      if (opp === null) { skipped.push(id + " (the entry names no opponent)"); return; }
+      // a cup tie or a league's knockout round has no draw: the game settles a level score by its tie-break, so the row says so
+      const ko = m[1] === "cup" || !!(mt && mt.knockout === true);
+      row({ type: "classic-match", kind: m[1], league: lg, gw: g, opp, ties: ko ? null : "half" }, "Classic GW" + g + ": " + e.a + " beat " + e.b + " in the " + (m[1] === "cup" ? "cup" : "head-to-head league") + " " + lg +
+        (ko ? " (after hits; a level score goes to the tie-break, never a draw)" : " (after hits; a level score counts half)"), g, "classic-" + m[1] + "-" + lg + "-" + g); return; }
     if ((m = /^c-armband-(\d+)$/.exec(id))) { const g = +m[1], w = planWeek(g); if (!w || !P[w.cap] || !P[w.vice] || String(e.a).indexOf(P[w.cap].n) < 0 || String(e.b).indexOf(P[w.vice].n) < 0) { skipped.push(id + " (its captain is not the plan's)"); return; }
       // the two sides the entry compares: the plan's week with the armband one way and the other (the game's own armband
       // and substitution rules, so a captain who does not play passes the armband on and the two sides tie)
@@ -199,7 +207,7 @@ function append(root, pre, opts) {
 }
 
 /* ─────────────── settling ─────────────── */
-function settle(r, D) {
+function settle(r, D, X) {
   const R = r.resolve || {}, done = D.gw && D.gw.lastDone, FULL = {}; (D.players || []).forEach((p) => { FULL[p.id] = p; });
   const h = (id, g) => (FULL[id] && FULL[id].h && FULL[id].h[g]) || null, pts = (id, g) => (h(id, g) ? h(id, g)[1] : 0), played = (id, g) => !!(h(id, g) && h(id, g)[0] > 0);
   const cmp = (a, b) => (a > b ? 1 : a === b ? 0.5 : 0);
@@ -237,6 +245,12 @@ function settle(r, D) {
     case "players": return cmp(played(R.a, R.gw) ? pts(R.a, R.gw) : 0, played(R.b, R.gw) ? pts(R.b, R.gw) : 0);
     case "h2h-score": { const m = matches.find((x) => x.gw === R.gw && ((x.a === R.me && x.b === R.opp) || (x.b === R.me && x.a === R.opp))); if (!m) return null; const mine = m.a === R.me ? m.ap : m.bp, theirs = m.a === R.me ? m.bp : m.ap;
       return R.side === "me" ? mine : theirs; }
+    case "classic-match": {   // E-259: the result the game gave the match (after hits), as data/live.json's matchup feed reads it
+      const F = X && X.LIVE && X.LIVE.matchupFeed; if (!F || F.why) return null;
+      const lists = R.kind === "cup" ? (F.cups || []).filter((c) => c && c.league === R.league) : (F.h2h || []).filter((l) => l && l.id === R.league);
+      const x = [].concat.apply([], lists.map((l) => l.rows || [])).find((y) => y && y.event === R.gw && y.opp === R.opp);
+      if (!x || !x.done || !x.result) return null;
+      return x.result === "W" ? 1 : x.result === "L" ? 0 : x.result === "D" && R.ties === "half" ? 0.5 : null; }
     case "sides": { let a = 0, b = 0; Object.keys(R.weeks).forEach((g) => { a += sideScore(R.weeks[g].a, +g, played, pts); b += sideScore(R.weeks[g].b, +g, played, pts); }); return cmp(a, b); }
     case "classic-league": { if (done !== R.gw || R.id == null) return null; const L = ((D.classic && D.classic.leagues) || []).find((x) => x.id === R.id); return L && Number.isFinite(L.rank) ? L.rank : null; }
     case "classic-rank": { const g = ((D.classic && D.classic.gws) || []).find((x) => x.gw === R.gw); return g && Number.isFinite(g.rank) ? g.rank : null; }
@@ -259,12 +273,12 @@ function sideScore(s, g, played, pts) {       // the game's automatic substituti
   return t - 4 * (s.hits || 0); }
 sideScore.pos = {};
 
-function fill(L, D) {
+function fill(L, D, X) {
   sideScore.pos = {}; (D.players || []).forEach((p) => { sideScore.pos[p.id] = p.p; });
   const done = (D.gw && D.gw.lastDone) || 0, at = D.asOf || null;
   // a claim's land odds settle as soon as its run has processed, while the block still holds the run's transactions
   const ready = (r) => r.resolveGw <= done || (!!r.resolve && r.resolve.type === "land" && landRunProcessed(r.resolve, D));
-  L.rows.forEach((r) => { if (r.outcome != null || r.void || !ready(r)) return; const o = settle(r, D);
+  L.rows.forEach((r) => { if (r.outcome != null || r.void || !ready(r)) return; const o = settle(r, D, X);
     if (o && typeof o === "object" && typeof o.void === "string") { r.void = o.void; r.scoredAt = at; return; }
     if (o == null || !Number.isFinite(o)) return; r.outcome = o; r.scoredAt = at;
     if (r.cond) r.condMet = condMet(r, D); });
@@ -337,7 +351,8 @@ const covOf = (rows) => rows.filter((r) => r.outcome >= r.range.p10 && r.outcome
 /* Per series (the row's kind) and horizon: what was logged, voided and scored, and the scores only once the series rests on
    minWeeks resolution gameweeks; below that it says "too few to say" and carries no figure. */
 function seriesOf(rows, scored, D, minWeeks) {
-  const S = new Map(), keyR = (r) => { const m = madeOf(r, D); return (r.kind || "?") + "|" + (m === null ? "?" : r.resolveGw - m); };
+  // keyed on the game too (N3): since E-259 both games log rows of kind certainty:h2h, and one series never pools the two
+  const S = new Map(), keyR = (r) => { const m = madeOf(r, D); return (r.game || "?") + "|" + (r.kind || "?") + "|" + (m === null ? "?" : r.resolveGw - m); };
   rows.forEach((r) => { const k = keyR(r); if (!S.has(k)) { const m = madeOf(r, D); S.set(k, { series: r.kind || null, game: r.game || null, horizon: m === null ? null : r.resolveGw - m, logged: 0, voided: 0, rows: [], all: [] }); }
     const x = S.get(k); x.logged++; x.all.push(r); if (r.void) x.voided++; });
   scored.forEach((r) => { S.get(keyR(r)).rows.push(r); });
@@ -378,7 +393,9 @@ function summarise(L, D, opts) {
   return { rows: rows.length, resolved: res.length, voided: voids.length, scored: S.out.length, brier: one("brier", "chances"), logLoss: one("logLoss", "chances"), coverage80: one("coverage80", "ranges"), byGame, series, note };
 }
 function score(root, data, opts) {
-  opts = opts || {}; const D = data || readJson(root, "data/mc_data.json") || {}, L = fill(load(root), D);
+  opts = opts || {}; const D = data || readJson(root, "data/mc_data.json") || {};
+  // E-259: the matchup feed's results settle the Classic matches (opts.live: a snapshot passed in; else data/live.json)
+  const L = fill(load(root), D, { LIVE: opts.live !== undefined ? opts.live : readJson(root, "data/live.json") });
   if (opts.write) save(root, L);
   return summarise(L, D, opts);
 }
