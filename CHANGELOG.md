@@ -11,7 +11,7 @@
 - If a change from another tab is waiting to load, Track refreshes before editing these entries and keeps your unfinished inputs.
 - The offline page and icons load from this build’s cache even if a separate app has a copy of the same file.
 
-## 29 Dec 2026 - a direct link on every event that has a page (K110; built and pushed, not yet on the app's page; not yet in main)
+## 29 Dec 2026 - a direct link on every event that has a page (K110; on the app's page since 30 Dec 2026, 00:10; not yet in main)
 
 Kwezi's words are LEDGER 80.
 - 80 of the 82 events still to come on the app's own list now carry a link: 31 to an entry page, 11 to the organiser's or venue's page, 36 to the Central Gauteng Athletics fixture list and 2 to a sport's own calendar (HYROX, powerlifting). Two have none: the Arnold Classic (no 2027 page found; one of its old addresses now serves a casino page) and the July RAC 10 km (the only 2027 page is for a May race). The goal race's card has its link too, and so do the six parkruns, parkrun registration, Pirates and Randburg Harriers in the weekly block.
