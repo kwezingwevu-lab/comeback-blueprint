@@ -3,6 +3,11 @@
 ## Unreleased · Lift
 
 - When you return to a home session, Guide me opens at the first exercise without a logged set. Prev takes you back to review your earlier sets.
+- Lift shows which set Remove will clear, using the same labels as the grid. Add and Remove respond on the first tap even after reopening a longer session.
+- Undo restores just the cleared set. Edits to earlier rows stay in place. If you have reused the cleared row, your new entry takes priority.
+- Imported bodyweight sets keep a visible 0 kg. Their ticks start the rest timer just like sets entered on the phone.
+- Lift shows one mark per set. The count follows the ticks as you log, edit or remove sets.
+- The 3D bench press now keeps both plates and the rack in view on narrow phones.
 
 ## Unreleased · Track
 
