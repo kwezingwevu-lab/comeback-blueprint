@@ -1,5 +1,5 @@
 {
- "at": "2026-12-30T15:11:46.413Z",
+ "at": "2026-12-30T17:55:34.659Z",
  "hash": "24e00f1caa587297",
  "claims": {
   "game": "draft",
@@ -5003,7 +5003,7 @@
    "resolved": 260,
    "brier": null,
    "coverage80": null,
-   "note": "1277 forecasts logged since 2026-11-30 in 126 series; 260 settled, 54 scored (one per event in each series and horizon), 11 void (a claim not lodged as published), 206 not scored as a repeat or a roster not fielded; 1006 waiting, the first at GW18. No series rests on 8 resolved gameweeks yet, so every one is too few to say. Classic and Draft are never pooled.",
+   "note": "1277 forecasts logged since 2026-11-30 in 138 series; 260 settled, 54 scored (one per event in each series and horizon), 11 void (a claim not lodged as published), 206 not scored as a repeat or a roster not fielded; 1006 waiting, the first at GW18. No series rests on 8 resolved gameweeks yet, so every one is too few to say. Classic and Draft are never pooled.",
    "series": [
     {
      "series": "certainty:armband",
@@ -5570,7 +5570,7 @@
      "series": "forecast:league-place",
      "game": "classic",
      "horizon": 1,
-     "logged": 7,
+     "logged": 6,
      "voided": 0,
      "scored": 0,
      "weeks": 0,
@@ -5587,7 +5587,7 @@
      "series": "forecast:league-place",
      "game": "classic",
      "horizon": 2,
-     "logged": 28,
+     "logged": 24,
      "voided": 0,
      "scored": 0,
      "weeks": 0,
@@ -5604,7 +5604,7 @@
      "series": "forecast:league-place",
      "game": "classic",
      "horizon": 3,
-     "logged": 14,
+     "logged": 12,
      "voided": 0,
      "scored": 0,
      "weeks": 0,
@@ -5621,7 +5621,24 @@
      "series": "forecast:league-place",
      "game": "classic",
      "horizon": 4,
-     "logged": 21,
+     "logged": 18,
+     "voided": 0,
+     "scored": 0,
+     "weeks": 0,
+     "brier": null,
+     "se": null,
+     "reference": null,
+     "refBrier": null,
+     "brierRaw": null,
+     "nRaw": 0,
+     "coverage80": null,
+     "say": "nothing settled yet"
+    },
+    {
+     "series": "forecast:league-place",
+     "game": "classic",
+     "horizon": 5,
+     "logged": 12,
      "voided": 0,
      "scored": 0,
      "weeks": 0,
@@ -5638,57 +5655,6 @@
      "series": "forecast:league-place",
      "game": "classic",
      "horizon": 6,
-     "logged": 17,
-     "voided": 0,
-     "scored": 0,
-     "weeks": 0,
-     "brier": null,
-     "se": null,
-     "reference": null,
-     "refBrier": null,
-     "brierRaw": null,
-     "nRaw": 0,
-     "coverage80": null,
-     "say": "nothing settled yet"
-    },
-    {
-     "series": "forecast:league-place",
-     "game": "classic",
-     "horizon": 20,
-     "logged": 7,
-     "voided": 0,
-     "scored": 0,
-     "weeks": 0,
-     "brier": null,
-     "se": null,
-     "reference": null,
-     "refBrier": null,
-     "brierRaw": null,
-     "nRaw": 0,
-     "coverage80": null,
-     "say": "nothing settled yet"
-    },
-    {
-     "series": "forecast:league-place",
-     "game": "classic",
-     "horizon": 21,
-     "logged": 28,
-     "voided": 0,
-     "scored": 0,
-     "weeks": 0,
-     "brier": null,
-     "se": null,
-     "reference": null,
-     "refBrier": null,
-     "brierRaw": null,
-     "nRaw": 0,
-     "coverage80": null,
-     "say": "nothing settled yet"
-    },
-    {
-     "series": "forecast:league-place",
-     "game": "classic",
-     "horizon": 22,
      "logged": 14,
      "voided": 0,
      "scored": 0,
@@ -5705,8 +5671,76 @@
     {
      "series": "forecast:league-place",
      "game": "classic",
+     "horizon": 20,
+     "logged": 6,
+     "voided": 0,
+     "scored": 0,
+     "weeks": 0,
+     "brier": null,
+     "se": null,
+     "reference": null,
+     "refBrier": null,
+     "brierRaw": null,
+     "nRaw": 0,
+     "coverage80": null,
+     "say": "nothing settled yet"
+    },
+    {
+     "series": "forecast:league-place",
+     "game": "classic",
+     "horizon": 21,
+     "logged": 24,
+     "voided": 0,
+     "scored": 0,
+     "weeks": 0,
+     "brier": null,
+     "se": null,
+     "reference": null,
+     "refBrier": null,
+     "brierRaw": null,
+     "nRaw": 0,
+     "coverage80": null,
+     "say": "nothing settled yet"
+    },
+    {
+     "series": "forecast:league-place",
+     "game": "classic",
+     "horizon": 22,
+     "logged": 12,
+     "voided": 0,
+     "scored": 0,
+     "weeks": 0,
+     "brier": null,
+     "se": null,
+     "reference": null,
+     "refBrier": null,
+     "brierRaw": null,
+     "nRaw": 0,
+     "coverage80": null,
+     "say": "nothing settled yet"
+    },
+    {
+     "series": "forecast:league-place",
+     "game": "classic",
      "horizon": 23,
-     "logged": 21,
+     "logged": 18,
+     "voided": 0,
+     "scored": 0,
+     "weeks": 0,
+     "brier": null,
+     "se": null,
+     "reference": null,
+     "refBrier": null,
+     "brierRaw": null,
+     "nRaw": 0,
+     "coverage80": null,
+     "say": "nothing settled yet"
+    },
+    {
+     "series": "forecast:league-place",
+     "game": "classic",
+     "horizon": 24,
+     "logged": 12,
      "voided": 0,
      "scored": 0,
      "weeks": 0,
@@ -5723,7 +5757,7 @@
      "series": "forecast:league-place",
      "game": "classic",
      "horizon": 25,
-     "logged": 17,
+     "logged": 14,
      "voided": 0,
      "scored": 0,
      "weeks": 0,
@@ -6572,8 +6606,161 @@
     {
      "series": "forecast:league-place",
      "game": "draft",
+     "horizon": 1,
+     "logged": 1,
+     "voided": 0,
+     "scored": 0,
+     "weeks": 0,
+     "brier": null,
+     "se": null,
+     "reference": null,
+     "refBrier": null,
+     "brierRaw": null,
+     "nRaw": 0,
+     "coverage80": null,
+     "say": "nothing settled yet"
+    },
+    {
+     "series": "forecast:league-place",
+     "game": "draft",
+     "horizon": 2,
+     "logged": 4,
+     "voided": 0,
+     "scored": 0,
+     "weeks": 0,
+     "brier": null,
+     "se": null,
+     "reference": null,
+     "refBrier": null,
+     "brierRaw": null,
+     "nRaw": 0,
+     "coverage80": null,
+     "say": "nothing settled yet"
+    },
+    {
+     "series": "forecast:league-place",
+     "game": "draft",
+     "horizon": 3,
+     "logged": 2,
+     "voided": 0,
+     "scored": 0,
+     "weeks": 0,
+     "brier": null,
+     "se": null,
+     "reference": null,
+     "refBrier": null,
+     "brierRaw": null,
+     "nRaw": 0,
+     "coverage80": null,
+     "say": "nothing settled yet"
+    },
+    {
+     "series": "forecast:league-place",
+     "game": "draft",
+     "horizon": 4,
+     "logged": 3,
+     "voided": 0,
+     "scored": 0,
+     "weeks": 0,
+     "brier": null,
+     "se": null,
+     "reference": null,
+     "refBrier": null,
+     "brierRaw": null,
+     "nRaw": 0,
+     "coverage80": null,
+     "say": "nothing settled yet"
+    },
+    {
+     "series": "forecast:league-place",
+     "game": "draft",
      "horizon": 5,
-     "logged": 16,
+     "logged": 4,
+     "voided": 0,
+     "scored": 0,
+     "weeks": 0,
+     "brier": null,
+     "se": null,
+     "reference": null,
+     "refBrier": null,
+     "brierRaw": null,
+     "nRaw": 0,
+     "coverage80": null,
+     "say": "nothing settled yet"
+    },
+    {
+     "series": "forecast:league-place",
+     "game": "draft",
+     "horizon": 6,
+     "logged": 3,
+     "voided": 0,
+     "scored": 0,
+     "weeks": 0,
+     "brier": null,
+     "se": null,
+     "reference": null,
+     "refBrier": null,
+     "brierRaw": null,
+     "nRaw": 0,
+     "coverage80": null,
+     "say": "nothing settled yet"
+    },
+    {
+     "series": "forecast:league-place",
+     "game": "draft",
+     "horizon": 20,
+     "logged": 1,
+     "voided": 0,
+     "scored": 0,
+     "weeks": 0,
+     "brier": null,
+     "se": null,
+     "reference": null,
+     "refBrier": null,
+     "brierRaw": null,
+     "nRaw": 0,
+     "coverage80": null,
+     "say": "nothing settled yet"
+    },
+    {
+     "series": "forecast:league-place",
+     "game": "draft",
+     "horizon": 21,
+     "logged": 4,
+     "voided": 0,
+     "scored": 0,
+     "weeks": 0,
+     "brier": null,
+     "se": null,
+     "reference": null,
+     "refBrier": null,
+     "brierRaw": null,
+     "nRaw": 0,
+     "coverage80": null,
+     "say": "nothing settled yet"
+    },
+    {
+     "series": "forecast:league-place",
+     "game": "draft",
+     "horizon": 22,
+     "logged": 2,
+     "voided": 0,
+     "scored": 0,
+     "weeks": 0,
+     "brier": null,
+     "se": null,
+     "reference": null,
+     "refBrier": null,
+     "brierRaw": null,
+     "nRaw": 0,
+     "coverage80": null,
+     "say": "nothing settled yet"
+    },
+    {
+     "series": "forecast:league-place",
+     "game": "draft",
+     "horizon": 23,
+     "logged": 3,
      "voided": 0,
      "scored": 0,
      "weeks": 0,
@@ -6590,7 +6777,24 @@
      "series": "forecast:league-place",
      "game": "draft",
      "horizon": 24,
-     "logged": 16,
+     "logged": 4,
+     "voided": 0,
+     "scored": 0,
+     "weeks": 0,
+     "brier": null,
+     "se": null,
+     "reference": null,
+     "refBrier": null,
+     "brierRaw": null,
+     "nRaw": 0,
+     "coverage80": null,
+     "say": "nothing settled yet"
+    },
+    {
+     "series": "forecast:league-place",
+     "game": "draft",
+     "horizon": 25,
+     "logged": 3,
      "voided": 0,
      "scored": 0,
      "weeks": 0,
@@ -8004,6 +8208,170 @@
    "draftOpp": 46
   }
  },
+ "matchups": {
+  "classic": {
+   "game": "classic",
+   "ok": false,
+   "why": "this build's live data has no cup or head-to-head feed; the next refresh reads one",
+   "next": 18,
+   "horizon": 19,
+   "liveAt": "2026-12-29T07:10:01Z",
+   "picksEvent": null,
+   "team": null,
+   "window": null,
+   "record": [],
+   "weeks": [],
+   "later": [],
+   "unread": []
+  },
+  "draft": {
+   "game": "draft",
+   "ok": true,
+   "why": null,
+   "next": 18,
+   "horizon": 20,
+   "redraft": 21,
+   "team": "Yoh-Nited",
+   "record": {
+    "rank": 4,
+    "of": 8,
+    "table": "whole",
+    "pts": 25,
+    "w": 8,
+    "d": 1,
+    "l": 8,
+    "pf": 785,
+    "results": [
+     {
+      "gw": 13,
+      "opp": "Isak at this game",
+      "mine": 48,
+      "theirs": 27,
+      "result": "W"
+     },
+     {
+      "gw": 14,
+      "opp": "Muggles & Wizards",
+      "mine": 59,
+      "theirs": 34,
+      "result": "W"
+     },
+     {
+      "gw": 15,
+      "opp": "Thabz Appeal",
+      "mine": 65,
+      "theirs": 33,
+      "result": "W"
+     },
+     {
+      "gw": 16,
+      "opp": "Penderentials FC",
+      "mine": 58,
+      "theirs": 43,
+      "result": "W"
+     },
+     {
+      "gw": 17,
+      "opp": "Sizobona Phambili FC",
+      "mine": 42,
+      "theirs": 25,
+      "result": "W"
+     }
+    ]
+   },
+   "weeks": [
+    {
+     "gw": 18,
+     "opp": "Unique Stars",
+     "entry": "d-h2h-18"
+    },
+    {
+     "gw": 19,
+     "opp": "Saka Potatoes",
+     "entry": "d-h2h-19"
+    },
+    {
+     "gw": 20,
+     "opp": "Isak at this game",
+     "entry": "d-h2h-20"
+    }
+   ],
+   "later": [
+    {
+     "gw": 21,
+     "opp": "Muggles & Wizards"
+    },
+    {
+     "gw": 22,
+     "opp": "Thabz Appeal"
+    },
+    {
+     "gw": 23,
+     "opp": "Penderentials FC"
+    },
+    {
+     "gw": 24,
+     "opp": "Sizobona Phambili FC"
+    },
+    {
+     "gw": 25,
+     "opp": "Unique Stars"
+    },
+    {
+     "gw": 26,
+     "opp": "Saka Potatoes"
+    },
+    {
+     "gw": 27,
+     "opp": "Isak at this game"
+    },
+    {
+     "gw": 28,
+     "opp": "Muggles & Wizards"
+    },
+    {
+     "gw": 29,
+     "opp": "Thabz Appeal"
+    },
+    {
+     "gw": 30,
+     "opp": "Penderentials FC"
+    },
+    {
+     "gw": 31,
+     "opp": "Sizobona Phambili FC"
+    },
+    {
+     "gw": 32,
+     "opp": "Unique Stars"
+    },
+    {
+     "gw": 33,
+     "opp": "Saka Potatoes"
+    },
+    {
+     "gw": 34,
+     "opp": "Isak at this game"
+    },
+    {
+     "gw": 35,
+     "opp": "Muggles & Wizards"
+    },
+    {
+     "gw": 36,
+     "opp": "Thabz Appeal"
+    },
+    {
+     "gw": 37,
+     "opp": "Penderentials FC"
+    },
+    {
+     "gw": 38,
+     "opp": "Sizobona Phambili FC"
+    }
+   ]
+  }
+ },
  "certainty": {
   "at": "2026-12-29T07:10:04.417Z",
   "hash": "24e00f1caa587297",
@@ -8816,7 +9184,7 @@
       "The bench and the vice enter through the simulated substitutions. Their part of the margin (-0.46 points, the draws with each bench in place against the same draws with none) is shrunk like the rated edge; that step is the model's own and untested on the record, which holds no benches. They add nothing to the model-error spread.",
       "The plan is assumed followed. Injuries, rotation, doubles and blanks beyond today's flags are not seen.",
       "Both elevens are the best eleven of each roster as it stands today; the real picks publish at the deadline, and rosters change before later weeks.",
-      "A drawn match counts as half a win (drawn on 2.7% of draws).",
+      "A drawn match counts as half a win (it happens in 2.7% of the simulations).",
       "1 of the 22 starters are outside the top 14/44/44/22 by rating (keepers, defenders, midfielders, forwards) each week, the pool the given class was fitted on; on every player rated 2.5+ the same fit credits the edge at 0.831.",
       "The 62.7% win chance shown elsewhere for this match is the bare simulation (a draw not a win), before the model error and the edge shrink; this is the calibrated figure.",
       "Two given sides (nobody searched one against the other): each point of rated edge is credited at 0.849 (SE 0.137), the given class's fit; the searched class's is 0.779, and the record cannot tell the two apart.",
@@ -8838,6 +9206,52 @@
       "draw": 0.026933333333333333,
       "note": "the bare simulated win chance, a draw not a win; this entry adds the model error and the edge shrink, a draw counting half"
      },
+     "sides": {
+      "a": {
+       "ep": 42.7
+      },
+      "b": {
+       "ep": 37.4
+      }
+     },
+     "swing": [
+      {
+       "id": 426,
+       "w": -1,
+       "a": 0,
+       "b": 1,
+       "ep": 5.722
+      },
+      {
+       "id": 566,
+       "w": 1,
+       "a": 1,
+       "b": 0,
+       "ep": 4.778
+      },
+      {
+       "id": 60,
+       "w": 1,
+       "a": 1,
+       "b": 0,
+       "ep": 4.556
+      },
+      {
+       "id": 427,
+       "w": 1,
+       "a": 1,
+       "b": 0,
+       "ep": 4.167
+      },
+      {
+       "id": 598,
+       "w": 1,
+       "a": 1,
+       "b": 0,
+       "ep": 4.106
+      }
+     ],
+     "draws": 0.0273,
      "alt": {
       "beta0": 0.89,
       "ci95": [
@@ -8891,7 +9305,7 @@
       "The bench and the vice enter through the simulated substitutions. Their part of the margin (-0.827 points, the draws with each bench in place against the same draws with none) is shrunk like the rated edge; that step is the model's own and untested on the record, which holds no benches. They add nothing to the model-error spread.",
       "The plan is assumed followed. Injuries, rotation, doubles and blanks beyond today's flags are not seen.",
       "Both elevens are the best eleven of each roster as it stands today; the real picks publish at the deadline, and rosters change before later weeks.",
-      "A drawn match counts as half a win (drawn on 2.7% of draws).",
+      "A drawn match counts as half a win (it happens in 2.7% of the simulations).",
       "Two given sides (nobody searched one against the other): each point of rated edge is credited at 0.792 (SE 0.126) 1 week out, the given class's fit; the searched class's is 0.73, and the record cannot tell the two apart.",
       "An outside walk-forward on whole elevens credits each point of edge at 0.89 (0.58–1.18) one week ahead; with it this chance is about 49% (47–50%). This record's 15 weeks cannot separate that from the figure used here."
      ],
@@ -8905,6 +9319,52 @@
       "betaFloor": 0.508
      },
      "benchEffect": -0.827,
+     "sides": {
+      "a": {
+       "ep": 44.9
+      },
+      "b": {
+       "ep": 46
+      }
+     },
+     "swing": [
+      {
+       "id": 480,
+       "w": -1,
+       "a": 0,
+       "b": 1,
+       "ep": 5.679
+      },
+      {
+       "id": 15,
+       "w": -1,
+       "a": 0,
+       "b": 1,
+       "ep": 5.344
+      },
+      {
+       "id": 368,
+       "w": -1,
+       "a": 0,
+       "b": 1,
+       "ep": 5.025
+      },
+      {
+       "id": 566,
+       "w": 1,
+       "a": 1,
+       "b": 0,
+       "ep": 4.927
+      },
+      {
+       "id": 346,
+       "w": -1,
+       "a": 0,
+       "b": 1,
+       "ep": 4.761
+      }
+     ],
+     "draws": 0.0265,
      "alt": {
       "beta0": 0.89,
       "ci95": [
@@ -8958,7 +9418,7 @@
       "The bench and the vice enter through the simulated substitutions. Their part of the margin (-1.411 points, the draws with each bench in place against the same draws with none) is shrunk like the rated edge; that step is the model's own and untested on the record, which holds no benches. They add nothing to the model-error spread.",
       "The plan is assumed followed. Injuries, rotation, doubles and blanks beyond today's flags are not seen.",
       "Both elevens are the best eleven of each roster as it stands today; the real picks publish at the deadline, and rosters change before later weeks.",
-      "A drawn match counts as half a win (drawn on 2.4% of draws).",
+      "A drawn match counts as half a win (it happens in 2.4% of the simulations).",
       "4 of the 22 starters are outside the top 14/44/44/22 by rating (keepers, defenders, midfielders, forwards) each week, the pool the given class was fitted on; on every player rated 2.5+ the same fit credits the edge at 0.831.",
       "Two given sides (nobody searched one against the other): each point of rated edge is credited at 0.735 (SE 0.119) 2 weeks out, the given class's fit; the searched class's is 0.681, and the record cannot tell the two apart.",
       "An outside walk-forward on whole elevens credits each point of edge at 0.89 (0.58–1.18) one week ahead; with it this chance is about 62% (58–66%). This record's 15 weeks cannot separate that from the figure used here."
@@ -8973,6 +9433,52 @@
       "betaFloor": 0.508
      },
      "benchEffect": -1.411,
+     "sides": {
+      "a": {
+       "ep": 40.1
+      },
+      "b": {
+       "ep": 32.6
+      }
+     },
+     "swing": [
+      {
+       "id": 230,
+       "w": 1,
+       "a": 1,
+       "b": 0,
+       "ep": 4.451
+      },
+      {
+       "id": 427,
+       "w": 1,
+       "a": 1,
+       "b": 0,
+       "ep": 4.351
+      },
+      {
+       "id": 115,
+       "w": -1,
+       "a": 0,
+       "b": 1,
+       "ep": 4.303
+      },
+      {
+       "id": 362,
+       "w": -1,
+       "a": 0,
+       "b": 1,
+       "ep": 4.191
+      },
+      {
+       "id": 166,
+       "w": 1,
+       "a": 1,
+       "b": 0,
+       "ep": 4.071
+      }
+     ],
+     "draws": 0.0238,
      "alt": {
       "beta0": 0.89,
       "ci95": [
