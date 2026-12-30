@@ -1,5 +1,5 @@
 {
- "at": "2026-12-29T19:52:59.333Z",
+ "at": "2026-12-30T15:11:46.413Z",
  "hash": "24e00f1caa587297",
  "claims": {
   "game": "draft",
@@ -220,17 +220,6 @@
    },
    {
     "rival": "Thabz Appeal",
-    "get": 13,
-    "give": 105,
-    "mine": 1.8701687387285233,
-    "theirs": -1.8139488881688948,
-    "both": false,
-    "from": 19,
-    "st": "a",
-    "cop": 100
-   },
-   {
-    "rival": "Thabz Appeal",
     "get": 68,
     "give": 105,
     "mine": 2.245324080691404,
@@ -239,6 +228,17 @@
     "from": 19,
     "st": "a",
     "cop": null
+   },
+   {
+    "rival": "Thabz Appeal",
+    "get": 13,
+    "give": 105,
+    "mine": 1.8701687387285233,
+    "theirs": -1.813948888168909,
+    "both": false,
+    "from": 19,
+    "st": "a",
+    "cop": 100
    },
    {
     "rival": "Saka Potatoes",
@@ -428,6 +428,17 @@
     "cop": null
    },
    {
+    "rival": "Muggles & Wizards",
+    "get": 366,
+    "give": 127,
+    "mine": 1.5595694395792208,
+    "theirs": -1.559569439579235,
+    "both": false,
+    "from": 19,
+    "st": "a",
+    "cop": 100
+   },
+   {
     "rival": "Sizobona Phambili FC",
     "get": 4,
     "give": 230,
@@ -510,17 +521,6 @@
     "give": 613,
     "mine": 1.113847753014383,
     "theirs": -1.1138477530143973,
-    "both": false,
-    "from": 19,
-    "st": "a",
-    "cop": 100
-   },
-   {
-    "rival": "Muggles & Wizards",
-    "get": 366,
-    "give": 127,
-    "mine": 1.5595694395792208,
-    "theirs": -1.5595694395792492,
     "both": false,
     "from": 19,
     "st": "a",
@@ -637,7 +637,7 @@
     "out": 40,
     "inn": 480,
     "label": "Rogers -> Gibbs-White",
-    "gain": 1.8685090564487865,
+    "gain": 1.8685090564487723,
     "gainNext": 0.37624638671765354,
     "bankAfter": 0.8
    },
@@ -645,7 +645,7 @@
     "out": 109,
     "inn": 385,
     "label": "Verbruggen -> Trafford",
-    "gain": 1.5065099285734078,
+    "gain": 1.506509928573422,
     "gainNext": 0.549749539843738,
     "bankAfter": 0.3
    }
