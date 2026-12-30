@@ -40,6 +40,7 @@
    build(opts) returns the object; opts.root is the fpl directory. Deterministic: fixed seeds, no clock in the output. */
 "use strict";
 const fs = require("fs"), path = require("path"), cp = require("child_process"), Module = require("module");
+const STORE = require("./origin_store.cjs");
 
 /* ISSUED origins: for each deadline, the last commit that touched data/mc_data.json before it, the block the app published
    for that deadline (qa/certainty.cjs derives the same commit from git and the deadline times, nothing here is trusted).
@@ -79,10 +80,18 @@ function laterOrigins(root, opts) {
   (Array.isArray(LIVE.events) ? LIVE.events : []).filter((e) => e && e.finished === true && e.id > last && typeof e.deadline_time === "string").sort((x, y) => x.id - y.id).forEach((e) => {
     let c = "";
     try { c = git(["log", "-1", "--before=" + e.deadline_time, "--format=%h", "--", "data/mc_data.json"]); } catch (err) { c = ""; }
-    if (!c) { say("GW" + e.id + ": no engine block was committed before its deadline, so it is not an origin"); return; }
-    let M = null; try { M = JSON.parse(git(["show", c + ":" + pre + "data/mc_data.json"])); } catch (err) { M = null; }
+    if (!c) {
+      const snap = STORE.originForDeadline(root, e.id, e.deadline_time);
+      if (snap && snap.source === "archive") { say("GW" + e.id + ": git ancestry has no pre-deadline block; origin taken from the committed snapshot (" + snap.commit + ")"); out[e.id] = snap.commit; return; }
+      say("GW" + e.id + ": no engine block was committed before its deadline, so it is not an origin"); return;
+    }
+    let M = null; try { M = JSON.parse(STORE.readAtText(root, c, "data/mc_data.json")); } catch (err) { M = null; }
     if (!(M && M.gw)) { say("GW" + e.id + ": the block at " + c + " could not be read, so it is not an origin"); return; }
-    if (M.gw.next !== e.id) { say("GW" + e.id + ": the last block before its deadline (" + c + ") is for GW" + M.gw.next + ", so it is not an origin"); return; }
+    if (M.gw.next !== e.id) {
+      const snap = STORE.originForDeadline(root, e.id, e.deadline_time);
+      if (snap && snap.source === "archive") { say("GW" + e.id + ": git ancestry's last block is for GW" + M.gw.next + "; origin taken from the committed snapshot (" + snap.commit + ")"); out[e.id] = snap.commit; return; }
+      say("GW" + e.id + ": the last block before its deadline (" + c + ") is for GW" + M.gw.next + ", so it is not an origin"); return;
+    }
     out[e.id] = c;
   });
   return out;
@@ -145,8 +154,7 @@ const GIVEN_POOLS = { top: "the top 14/44/44/22 by rating (keepers, defenders, m
 const r3 = (x) => Math.round(x * 1000) / 1000, r4 = (x) => Math.round(x * 10000) / 10000;
 
 function gitShow(root, commit, rel) {
-  const pre = cp.execFileSync("git", ["-C", root, "rev-parse", "--show-prefix"]).toString().trim();
-  return cp.execFileSync("git", ["-C", root, "show", commit + ":" + pre + rel], { maxBuffer: 1 << 28 }).toString();
+  return STORE.readAtText(root, commit, rel);
 }
 function loadEngine(src, tag) { const m = new Module("mce_" + tag); m.paths = []; m._compile(src, "/virtual/mc_engine_" + tag + ".js"); return m.exports; }
 
@@ -539,6 +547,8 @@ if (require.main === module) {
   if (args.includes("--write")) {   // E-234: written only when the bytes differ, and said either way
     const out = path.join(__dirname, "..", "data", "certainty_cal.json"); let old = null; try { old = fs.readFileSync(out, "utf8"); } catch (e) { old = null; }
     if (old === txt) console.log("certainty_cal: unchanged (" + txt.length + " bytes)"); else { fs.writeFileSync(out, txt); console.log("certainty_cal: written (" + txt.length + " bytes)"); }
+    STORE.snapshotOrigins(path.join(__dirname, ".."), ORIGINS);
+    STORE.snapshotCal(path.join(__dirname, ".."));
   }
   { // the drift from the anchor in force, said on every run; a ring is for the ledger to answer, never for this line to hide
     const A = R.anchor, rows = driftFrom(A, R.constants, R.se), rung = rows.filter((r) => !(Math.abs(r.d) <= ALARM_SE * R.se[r.k])), f = (x) => (x === null ? "n/a" : (x < 0 ? "−" : "+") + Math.abs(x).toFixed(2));

@@ -88,13 +88,32 @@ echo "     input $IN on $SRC · hash $(node -e 'process.stdout.write(String(JSON
 S0="$(now)"
 python3 pipeline/solve.py "$TL" --in "$IN" --out "$OUT" --timing "$T/timing.json" --long "$T/long.json" > "$T/solve.log" 2>&1 &
 PID=$!
-FIRST=""; FIRST_KEYS=""
+FIRST=""; FIRST_KEYS=""; SAW_PLAN=""
 # E-262: a three-week window solves in seconds, so the first write is caught as it lands: a look every 0.05 s, and a copy taken at
-# that moment is what is read (the file itself moves on while node starts).
+# that moment is what is read (the file itself moves on while the copy is parsed).
+# E-304: keep sampling after the first sighting. On a two-week in-play window the later stages finish in about 0.1 s, so the
+# first copy the watcher managed to parse could already carry done:true even though solve.py had written the plan stage
+# first. The check still requires a copy, taken while the process is alive, that holds the plan and no done flag.
+keys_of() {
+  python3 -c 'import json,sys
+try:
+  o=json.load(open(sys.argv[1]))
+  sys.stdout.write(",".join(sorted(o.keys())) + (" done:true" if o.get("done") else " done:absent"))
+except Exception:
+  sys.stdout.write("unreadable")
+' "$1"
+}
 while kill -0 "$PID" 2>/dev/null; do
-  if [ -z "$FIRST" ] && [ -f "$OUT" ] && cp "$OUT" "$T/first.json" 2>/dev/null; then
-    FIRST_KEYS="$(node -e 'try { const o = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); process.stdout.write(Object.keys(o).sort().join(",") + (o.done ? " done:true" : " done:absent")); } catch (e) { process.stdout.write("unreadable"); }' "$T/first.json")"
-    [ "$FIRST_KEYS" != "unreadable" ] && FIRST="$(now)"
+  if [ -f "$OUT" ] && cp "$OUT" "$T/sample.json" 2>/dev/null; then
+    KEYS="$(keys_of "$T/sample.json")"
+    if [ "$KEYS" != "unreadable" ]; then
+      if [ -z "$FIRST" ]; then FIRST="$(now)"; FIRST_KEYS="$KEYS"; cp "$T/sample.json" "$T/first.json"; fi
+      case "$KEYS" in
+        *plan*done:absent*)
+          if [ -z "$SAW_PLAN" ]; then SAW_PLAN="$(now)"; FIRST_KEYS="$KEYS"; cp "$T/sample.json" "$T/first.json"; FIRST="${FIRST:-$SAW_PLAN}"; fi
+          ;;
+      esac
+    fi
   fi
   sleep 0.05
 done
@@ -103,11 +122,10 @@ S1="$(now)"
 sed 's/^/     solve: /' "$T/solve.log"
 ok "pipeline/solve.py exit 0 in $(since "$S0" "$S1") s with a $TL s plan limit" "$RC" "exit $RC — see the solve log above"
 [ "$RC" -eq 0 ] || finish
-if [ -n "$FIRST" ]; then
-  case "$FIRST_KEYS" in
-    *plan*done:absent*) ok "the output appeared $(since "$FIRST" "$S1") s before the run ended, carrying the plan stage and no done flag (§7.2: written after every stage) — keys $FIRST_KEYS" 0 ;;
-    *) ok "the output appeared before the run ended carrying the plan stage and no done flag (§7.2)" 1 "first seen $(since "$FIRST" "$S1") s before the end with keys $FIRST_KEYS" ;;
-  esac
+if [ -n "$SAW_PLAN" ]; then
+  ok "the output appeared $(since "$SAW_PLAN" "$S1") s before the run ended, carrying the plan stage and no done flag (§7.2: written after every stage) — keys $FIRST_KEYS" 0
+elif [ -n "$FIRST" ]; then
+  ok "the output appeared before the run ended carrying the plan stage and no done flag (§7.2)" 1 "first seen $(since "$FIRST" "$S1") s before the end with keys $FIRST_KEYS"
 else ok "the output appeared before the run ended (§7.2)" 1 "the file was first seen only after the run finished"; fi
 node -e '
 const o = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")), i = JSON.parse(require("fs").readFileSync(process.argv[2], "utf8"));
