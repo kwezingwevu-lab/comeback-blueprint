@@ -2269,12 +2269,21 @@ function mount(el,spec,opts){opts=opts||{};var C={},k,cv=document.createElement(
   var t=0,last=0,raf=0,on=false,dead=false,lastCue=null,drag=null,frames=0;
   cv.style.cssText="display:block;width:100%;height:"+(opts.height||220)+"px;touch-action:pan-y;border-radius:12px";cv.setAttribute("role","img");cv.setAttribute("aria-label",opts.label||("Animated demonstration: "+(spec.name||"the movement")));
   el.appendChild(cv);ctx=cv.getContext("2d");
-  function size(){var r=cv.getBoundingClientRect();dpr=Math.min(2,window.devicePixelRatio||1);w=Math.max(120,Math.round(r.width));h=Math.max(120,Math.round(r.height));cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr);}
+  // Let paused poses use native pixels up to 3x. Keep the 2x playback budget.
+  function size(){
+    var r=cv.getBoundingClientRect();
+    w=Math.max(120,Math.round(r.width));h=Math.max(120,Math.round(r.height));
+    dpr=Math.min(window.devicePixelRatio||1,on?2:3,Math.sqrt(3000000/(w*h)));
+    var W=Math.round(w*dpr),H=Math.round(h*dpr);
+    if(cv.width===W&&cv.height===H)return false;
+    cv.width=W;cv.height=H;return true;
+  }
+  function refreshDensity(){if(!dead&&window.devicePixelRatio>2&&cv.clientWidth&&size())paint();}
   function paint(){if(dead)return;frames++;if(!w)size();var a=poseAt(spec,tl,t),J=solvePose(a.P);ctx.setTransform(dpr,0,0,dpr,0,0);draw(ctx,w,h,spec,J,view,F,C);
     if(opts.onPhase&&a.phase!==lastCue){lastCue=a.phase;try{opts.onPhase(a.phase.cue,a.phase.s,a.rep);}catch(e){}}}
   function tick(now){raf=0;if(!on||dead)return;if(last)t+=Math.min(.1,(now-last)/1000)*(opts.speed||1);last=now;paint();raf=requestAnimationFrame(tick);}
-  function play(){if(on||dead)return;on=true;last=0;raf=requestAnimationFrame(tick);}
-  function pause(){on=false;if(raf)cancelAnimationFrame(raf);raf=0;}
+  function play(){if(on||dead)return;on=true;last=0;refreshDensity();raf=requestAnimationFrame(tick);}
+  function pause(){var wasOn=on;on=false;if(raf)cancelAnimationFrame(raf);raf=0;if(wasOn)refreshDensity();}
   function step(){pause();var cur=poseAt(spec,tl,t).k;t=0;var i,best=0;/* jump to the next still: the start, then the far end */
     for(i=0;i<tl.ph.length;i++)if(tl.ph[i].k1!==tl.ph[0].k0){best=tl.ph[i].t0+tl.ph[i].d-1e-4;break;}
     t=Math.abs(cur-tl.ph[0].k0)<.01?best:0;lastCue=null;paint();}
@@ -2963,7 +2972,16 @@ function mount0(el,set,opts,made){var tl=opts.tl,M=set.map,K=set.clip.h,cv=docum
     var k=lerp(p.k0,p.k1,ease(p.d?Math.min(1,(x-p.t0)/p.d):1)),home=M.s==="top"?0:1,away=Math.abs(k-home),out=p.k0===p.k1?p.k0!==home:p.k0===home;/* a clip that starts at the bottom, shown from the top: the first lift follows the first lowering, on the next side when the sides alternate */
     return {k:k,phase:p,rep:rep,half:out?(home&&tl.ph[0].k0===0?(2*rep+2)%(2*reps):2*rep):2*rep+1,f:out?away:1-away};}
   function repaint(){var x=formId&&K.guides[formId],mk=null;if(x)mk=skin.spot(x.s,x.r);shown={tint:mk?[1,.14,.09]:hex((opts.colors&&opts.colors.hi)||"#FFC53D"),most:mk?.9:.85,gain:mk?1.2:1};mk=mk||skin.paint(lev);for(var i=0;i<V;i++)markA[i]=mk[W[i]];gl.bindBuffer(gl.ARRAY_BUFFER,markB);gl.bufferSubData(gl.ARRAY_BUFFER,0,markA);}
-  function size(){var r=cv.getBoundingClientRect(),d=Math.min(PX,window.devicePixelRatio||1);w=Math.max(120,Math.round(r.width));h=Math.max(120,Math.round(r.height));if(cv.width!==Math.round(w*d)||cv.height!==Math.round(h*d)){cv.width=Math.round(w*d);cv.height=Math.round(h*d);}}
+  // Let paused poses use native pixels up to 3x. Keep the 2x playback budget.
+  function size(){
+    var r=cv.getBoundingClientRect();
+    w=Math.max(120,Math.round(r.width));h=Math.max(120,Math.round(r.height));
+    var d=Math.min(window.devicePixelRatio||1,on?PX:3,Math.sqrt(3000000/(w*h)));
+    var W=Math.round(w*d),H=Math.round(h*d);
+    if(cv.width===W&&cv.height===H)return false;
+    cv.width=W;cv.height=H;return true;
+  }
+  function refreshDensity(){if(!dead&&window.devicePixelRatio>PX&&cv.clientWidth&&size())paint();}
   function attr(i,b,n,type,norm){gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,n,type||gl.FLOAT,!!norm,0,0);}
   function put(o,m){gl.uniformMatrix4fv(U.mo,false,m);gl.uniform1f(U.rough,o.rough);attr(0,o.p,3);if(o.b)attr(1,o.n,3,gl.BYTE,true);else attr(1,o.n,3);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,o.i);var s=0;o.g.forEach(function(g){gl.uniform3fv(U.col,g[1]);gl.drawElements(gl.TRIANGLES,g[0],gl.UNSIGNED_SHORT,2*s);s+=g[0];});}
   function paint(){if(dead||gl.isContextLost())return;frames++;if(!w)size();var a=at(t),i,k,q;skin.pose(a.half,a.f,forms);if(!shown)repaint();
@@ -2982,8 +3000,8 @@ function mount0(el,set,opts,made){var tl=opts.tl,M=set.map,K=set.clip.h,cv=docum
   /* thirty pictures a second: the body is posed on the processor, and more would only warm the phone */
   function tick(now){raf=0;if(dead||(!on&&!change))return;if(last&&now-last<30){raf=requestAnimationFrame(tick);return;}var dt=last?Math.min(.1,(now-last)/1000):0;last=now;if(on)t+=dt*(opts.speed||1);morph(dt);paint();raf=requestAnimationFrame(tick);}
   function wake(){if(!raf&&!dead){last=0;raf=requestAnimationFrame(tick);}}
-  function play(){if(on||dead)return;on=true;wake();}
-  function pause(){on=false;if(!change&&raf){cancelAnimationFrame(raf);raf=0;}}
+  function play(){if(on||dead)return;on=true;refreshDensity();wake();}
+  function pause(){var wasOn=on;on=false;if(!change&&raf){cancelAnimationFrame(raf);raf=0;}if(wasOn)refreshDensity();}
   function step(){pause();var cur=at(t).k,i,far=0;t=t-t%tl.total;for(i=0;i<tl.ph.length;i++)if(tl.ph[i].k1!==tl.ph[0].k0){far=tl.ph[i].t0+tl.ph[i].d-1e-4;break;}if(Math.abs(cur-tl.ph[0].k0)<.01)t+=far;else if(reps>1)t=(t+tl.total)%(tl.total*reps);lastCue=null;paint();}
   function form(id){if(id&&!(K.paths[id]&&K.guides[id]))return;id=id||null;if(id===formId)return;formId=id;var to=id||"good";if(opts.reduced){forms={};forms[to]=1;change=null;}else change={from:forms,to:to,t:0};shown=null;if(opts.reduced)paint();else wake();}
   function down(e){drag={x:e.clientX,v:yaw};}function move(e){if(!drag)return;var dx=e.clientX-drag.x;if(Math.abs(dx)<4)return;yaw=drag.v-dx*.0105;if(!on&&!change)paint();}function up(){drag=null;}
