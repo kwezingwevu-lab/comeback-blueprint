@@ -29,6 +29,7 @@
    Deterministic: no clock, no random numbers; fittedOn is the data's own time (data/live.json fetched_at). */
 "use strict";
 const fs = require("fs"), path = require("path"), cp = require("child_process"), Module = require("module");
+const STORE = require("./origin_store.cjs");
 
 /* Named assumptions, dated, with their source. */
 const PRIOR = { sd: 0.10, sdHigh: 0.05, source: "30 Nov 2026 rank analysis (model/README.md): an optimised eleven is expected to fall short of its expected points by 0–20%; prior SD 0.10 on the shortfall for the central case, 0.05 for the high case, none (the raw record) for the low case" };
@@ -39,16 +40,16 @@ const sd = (a) => { if (a.length < 2) return NaN; const m = mean(a); return Math
 
 function git(root, args) { return cp.execFileSync("git", ["-C", root].concat(args), { maxBuffer: 1 << 28, stdio: ["ignore", "pipe", "ignore"] }).toString(); }
 function prefixOf(root) { try { return git(root, ["rev-parse", "--show-prefix"]).trim(); } catch (e) { return null; } }
-function show(root, pre, commit, rel) { return git(root, ["show", commit + ":" + pre + rel]); }
-function has(root, pre, commit, rel) { try { git(root, ["cat-file", "-e", commit + ":" + pre + rel]); return true; } catch (e) { return false; } }
-function blobOf(root, pre, commit, rel) { try { return git(root, ["rev-parse", commit + ":" + pre + rel]).trim(); } catch (e) { return null; } }
-// Walk the same ancestry as certainty_cal, including a history-only merge after a squash.
-function lastBefore(root, iso, rel) { try { return git(root, ["log", "--full-history", "-1", "--before=" + iso, "--format=%H", "HEAD", "--", rel]).trim() || null; } catch (e) { return null; } }
+function show(root, pre, commit, rel) { return STORE.readAtText(root, commit, rel); }
+function has(root, pre, commit, rel) { try { STORE.readAt(root, commit, rel); return true; } catch (e) { return false; } }
+function blobOf(root, pre, commit, rel) { return STORE.blobAt(root, commit, rel); }
 function loadEngine(src, tag) { const m = new Module("fce_" + tag); m.paths = []; m._compile(src, "/virtual/mc_engine_" + tag + ".js"); return m.exports; }
 
 function origin(root, pre, g, dl, LIVE, MCNOW) {
-  const commit = lastBefore(root, dl, "data/mc_data.json");
-  if (!commit) return { gw: g, why: "no engine block (data/mc_data.json) was committed before the GW" + g + " deadline" };
+  const found = STORE.originForDeadline(root, g, dl);
+  if (!found || found.source === "none") return { gw: g, why: "no engine block (data/mc_data.json) was committed before the GW" + g + " deadline" };
+  const commit = found.commit;
+  if (found.source === "git-other") return { gw: g, commit: String(commit).slice(0, 7), why: "the block at that commit is for GW" + (found.next || "?") };
   if (!has(root, pre, commit, "src/mc_engine.js")) return { gw: g, commit: commit.slice(0, 7), why: "the commit before the deadline holds no src/mc_engine.js" };
   let MC; try { MC = JSON.parse(show(root, pre, commit, "data/mc_data.json")); } catch (e) { return { gw: g, commit: commit.slice(0, 7), why: "the block at that commit does not parse" }; }
   if (!MC || !MC.gw || MC.gw.next !== g) return { gw: g, commit: commit.slice(0, 7), why: "the block at that commit is for GW" + (MC && MC.gw ? MC.gw.next : "?") };
@@ -120,7 +121,7 @@ function build(opts) {
   opts = opts || {}; const root = path.resolve(opts.root || path.join(__dirname, ".."));
   const LIVE = opts.live || JSON.parse(fs.readFileSync(path.join(root, "data", "live.json"), "utf8"));
   const MCNOW = opts.mc || JSON.parse(fs.readFileSync(path.join(root, "data", "mc_data.json"), "utf8"));
-  const pre = prefixOf(root); if (pre === null) throw new Error("not a git checkout: the record is read from git history");
+  const pre = prefixOf(root); if (pre === null && !STORE.loadIndex(root)) throw new Error("not a git checkout: the record is read from git history or the committed origin snapshots");
   const drop = new Set(opts.drop || []);
   const fin = (LIVE.events || []).filter((e) => e.finished === true).sort((a, b) => a.id - b.id);
   const rows = [], missing = [];
@@ -151,7 +152,7 @@ if (require.main === module) {
   console.log("forecast_cal: origins GW" + out.provenance.origins.map((o) => o.gw + " " + o.commit).join(", GW") + "; missing " + out.provenance.missing.map((m) => "GW" + m.gw).join(" "));
   console.log("  kappaIncl " + c.kappaIncl.value + " (SE " + c.kappaIncl.se + "), engineField " + c.engineField.value + ", plan " + (c.plan ? c.plan.ratio + " → factor " + c.plan.factor + " [" + c.plan.factorLow + ", " + c.plan.factorHigh + "], relSd " + c.plan.relativeSd : "none") +
     ", draft " + (c.draft ? "level " + c.draft.level + " slope " + c.draft.slope + " (SE " + c.draft.slopeSe + ") sd " + c.draft.sdAtLevel + "/" + c.draft.sdAtSlope + " common " + c.draft.sdCommon : "none"));
-  if (argv.includes("--write")) { fs.writeFileSync(path.join(root, "data", "forecast_cal.json"), txt); console.log("wrote data/forecast_cal.json (" + Buffer.byteLength(txt) + " bytes)"); }
+  if (argv.includes("--write")) { fs.writeFileSync(path.join(root, "data", "forecast_cal.json"), txt); console.log("wrote data/forecast_cal.json (" + Buffer.byteLength(txt) + " bytes)"); STORE.snapshotOrigins(root, Object.fromEntries(out.provenance.origins.map((o) => [o.gw, o.commit]))); }
   else if (!argv.includes("--print")) console.log("(nothing written: --write to write data/forecast_cal.json)");
 }
 module.exports = { build, fit, PRIOR };

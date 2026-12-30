@@ -1,0 +1,38 @@
+scenario {'FT19': 1, 'HOLD': 1, 'TONIGHT': 1, 'END': 27, 'DECAY': 1.0, 'TAU': 0.6, 'LOCK': [4, 60, 68, 124, 166, 334, 346, 362, 366, 379, 385, 453, 480, 496, 566], 'BAN': [], 'NOXJAN': 1, 'BW': 0.1, 'MINST': 0.0}
+budget 98.6  objective 575.68  gap 0.0003735878555689334  1s  candidates 144
+GW19 EP 64.12 4-4-2 C Isak | bank 0.7 ft 1 | in [] out []
+   XI: Trafford 4.6, Gabriel 5.8, Jacquet 5.0, Silva 4.9, Muharemović 4.9, Gibbs-White 5.7, Groß 5.4, Wirtz 5.3, Tavernier 4.8, Isak 6.4, Calvert-Lewin 4.8 | bench: Hill 4.7, Barnes 4.2, N.Jackson 3.8, Kinsky 2.7
+GW20 EP 53.82 3-4-3 C Gibbs-White | bank 0.7 ft 1.0 | in [] out []
+   XI: Kinsky 3.8, Gabriel 4.8, Jacquet 4.2, Silva 3.9, Gibbs-White 5.5, Barnes 4.6, Groß 4.5, Wirtz 4.0, Isak 4.8, Calvert-Lewin 4.3, N.Jackson 4.1 | bench: Hill 3.8, Muharemović 3.7, Tavernier 3.7, Trafford 3.6
+GW21 EP 66.89 5-3-2 C Isak | bank 0.7 ft 2.0 | in [] out []
+   XI: Trafford 4.3, Silva 6.2, Hill 5.9, Gabriel 5.5, Jacquet 4.9, Muharemović 4.7, Tavernier 6.1, Wirtz 5.3, Barnes 5.3, Isak 6.6, N.Jackson 5.6 | bench: Groß 4.6, Gibbs-White 4.2, Calvert-Lewin 4.1, Kinsky 3.8
+GW22 EP 58.45 4-3-3 C Isak | bank 0.7 ft 3.0 | in [] out []
+   XI: Trafford 4.0, Gabriel 5.5, Silva 4.6, Muharemović 4.6, Hill 4.5, Gibbs-White 4.9, Groß 4.6, Wirtz 4.5, Isak 5.6, Calvert-Lewin 5.3, N.Jackson 4.8 | bench: Tavernier 4.1, Jacquet 3.7, Barnes 3.4, Kinsky 3.6
+GW23 EP 64.53 4-3-3 C N.Jackson | bank 0.7 ft 4.0 | in [] out []
+   XI: Trafford 4.6, Silva 6.0, Hill 5.7, Muharemović 5.3, Jacquet 4.8, Tavernier 5.4, Groß 4.8, Gibbs-White 4.7, N.Jackson 6.1, Calvert-Lewin 5.6, Isak 5.4 | bench: Wirtz 4.5, Barnes 4.1, Gabriel 3.8, Kinsky 3.9
+GW24 EP 64.03 5-2-3 C Haaland | bank 0.0 ft 5.0 | in ['De Cuyper', 'Gomez', 'Barry', 'Haaland', 'Ahoka'] out ['N.Jackson', 'Jacquet', 'Wirtz', 'Isak', 'Barnes']
+   XI: Trafford 4.2, De Cuyper 5.7, Muharemović 4.7, Gabriel 4.7, Silva 4.6, Hill 4.5, Groß 5.5, Gibbs-White 5.1, Haaland 7.7, Barry 4.9, Calvert-Lewin 4.8 | bench: Gomez 4.3, Tavernier 3.8, Ahoka 2.8, Kinsky 3.8
+GW25 EP 59.76 5-3-2 C Haaland | bank 0.0 ft 1.0 | in [] out []
+   XI: Trafford 4.3, Gabriel 5.7, Muharemović 4.8, Silva 4.6, Hill 4.5, De Cuyper 4.3, Gibbs-White 5.2, Groß 5.2, Tavernier 4.5, Haaland 6.0, Calvert-Lewin 4.6 | bench: Barry 4.1, Gomez 4.0, Ahoka 2.8, Kinsky 3.0
+GW26 EP 69.23 5-3-2 C Haaland | bank 0.0 ft 2.0 | in [] out []
+   XI: Trafford 4.3, Gabriel 6.1, Silva 5.8, Hill 5.5, De Cuyper 4.9, Muharemović 4.9, Gibbs-White 5.9, Tavernier 5.9, Groß 4.7, Haaland 8.0, Calvert-Lewin 5.3 | bench: Barry 4.4, Gomez 3.8, Ahoka 2.8, Kinsky 3.1
+GW27 EP 66.42 5-3-2 C Haaland | bank 0.0 ft 0.0 | in [] out []
+   XI: Trafford 4.5, Silva 5.7, De Cuyper 5.5, Hill 5.4, Muharemović 5.2, Gabriel 4.6, Groß 5.7, Tavernier 5.3, Gibbs-White 4.7, Haaland 7.3, Calvert-Lewin 5.1 | bench: Barry 4.5, Gomez 4.4, Ahoka 2.9, Kinsky 3.2
+TOTAL 567.25  January GW19-23 307.81  February GW24-27 259.44
+WILDCARD FIFTEEN (cost = what it takes from the 98.6 budget; kept players at their selling price):
+  G Trafford         LEE cost 5.2 now 5.2 KEEP own% 11.7 yc 0 st a cop None | 4.6 3.6 4.3 4.0 4.6 4.2 4.3 4.3 4.5 | Jan 21.2 Feb 17.4
+  G Kinsky           TOT cost 4.5 now 4.5 BUY  own% 16.0 yc 0 st a cop None | 2.7 3.8 3.8 3.6 3.9 3.8 3.0 3.1 3.2 | Jan 17.8 Feb 13.2
+  D Gabriel          ARS cost 8.4 now 8.4 BUY  own% 31.1 yc 3 st a cop None | 5.8 4.8 5.5 5.5 3.8 4.7 5.7 6.1 4.6 | Jan 25.4 Feb 21.0
+  D Silva            BOU cost 5.2 now 5.3 KEEP own% 7.8 yc 4 st a cop None | 4.9 3.9 6.2 4.6 6.0 4.6 4.6 5.8 5.7 | Jan 25.5 Feb 20.7
+  D Hill             BOU cost 5.8 now 6.0 KEEP own% 13.6 yc 1 st a cop None | 4.7 3.8 5.9 4.5 5.7 4.5 4.5 5.5 5.4 | Jan 24.6 Feb 20.0
+  D Muharemović      LEE cost 5.4 now 5.5 KEEP own% 16.2 yc 1 st a cop None | 4.9 3.7 4.7 4.6 5.3 4.7 4.8 4.9 5.2 | Jan 23.2 Feb 19.6
+  D Jacquet          LIV cost 5.3 now 5.3 BUY  own% 9.2 yc 3 st a cop 100 | 5.0 4.2 4.9 3.7 4.8 3.4 4.8 5.0 4.2 | Jan 22.6 Feb 17.4
+  M Gibbs-White      NFO cost 7.9 now 7.9 KEEP own% 12.5 yc 0 st a cop 100 | 5.7 5.5 4.2 4.9 4.7 5.1 5.2 5.9 4.7 | Jan 25.0 Feb 21.1
+  M Groß             BHA cost 6.4 now 6.4 BUY  own% 48.9 yc 4 st a cop None | 5.4 4.5 4.6 4.6 4.8 5.5 5.2 4.7 5.7 | Jan 23.8 Feb 21.1
+  M Tavernier        BOU cost 6.7 now 6.7 KEEP own% 28.4 yc 4 st a cop None | 4.8 3.7 6.1 4.1 5.4 3.8 4.5 5.9 5.3 | Jan 24.2 Feb 19.5
+  M Wirtz            LIV cost 8.1 now 8.1 BUY  own% 34.4 yc 1 st a cop 100 | 5.3 4.0 5.3 4.5 4.5 3.2 4.8 4.8 3.7 | Jan 23.6 Feb 16.4
+  M Barnes           NEW cost 6.7 now 6.7 BUY  own% 28.6 yc 1 st a cop None | 4.2 4.6 5.3 3.4 4.1 4.3 4.8 3.8 4.6 | Jan 21.5 Feb 17.5
+  F Isak             LIV cost 9.1 now 9.1 KEEP own% 18.2 yc 1 st a cop 100 | 6.4 4.8 6.6 5.6 5.4 3.7 5.9 5.7 4.3 | Jan 28.8 Feb 19.5
+  F Calvert-Lewin    LEE cost 6.2 now 6.5 KEEP own% 30.7 yc 3 st a cop 100 | 4.8 4.3 4.1 5.3 5.6 4.8 4.6 5.3 5.1 | Jan 24.0 Feb 19.8
+  F N.Jackson        AVL cost 7.0 now 7.0 BUY  own% 29.7 yc 2 st a cop None | 3.8 4.1 5.6 4.8 6.1 4.4 4.6 3.7 5.0 | Jan 24.5 Feb 17.8
+spent 97.9, left in the bank 0.7

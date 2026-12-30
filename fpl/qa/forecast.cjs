@@ -312,19 +312,21 @@ const namedGap = toMissing("the block at that commit is for GW8"), noReason = to
 ok("11a every finished deadline, GW1 to GW" + last + " (the block's last finished one), is either an origin or listed as missing once with a reason the record re-derives (" + miss.length + " missing: GW" + miss.map((m) => m.gw).join(", GW") + "); mutations: an origin dropped, a missing week with no reason and one with a made-up reason are each caught; control: a week in the middle missing for a block of another gameweek is accepted",
   covers(CAL, last) && CAL.lastFinished === last && !covers(dropped, last) && !covers(noReason, last) && !covers(madeUp, last) && covers(namedGap, last),
   "origins " + origins.map((o) => "GW" + o.gw + " " + o.commit).join(", ") + "; missing " + miss.map((m) => "GW" + m.gw).join(" ") + " (" + (miss[0] && miss[0].why) + ")");
+const STORE = require(path.join(ROOT, "pipeline", "origin_store.cjs"));
 let gitOk = true; try { cp.execFileSync("git", ["-C", ROOT, "cat-file", "-e", origins[0].commit + "^{commit}"], { stdio: "ignore" }); } catch (e) { gitOk = false; }
-if (gitOk) {
-  const pre_ = cp.execFileSync("git", ["-C", ROOT, "rev-parse", "--show-prefix"]).toString().trim();
-  const badO = origins.filter((o) => { try { const M = JSON.parse(cp.execFileSync("git", ["-C", ROOT, "show", o.commit + ":" + pre_ + "data/mc_data.json"], { maxBuffer: 1 << 28 }).toString());
-    const blob = cp.execFileSync("git", ["-C", ROOT, "rev-parse", o.commit + ":" + pre_ + "data/mc_data.json"]).toString().trim(); return M.gw.next !== o.gw || blob !== o.blob || M.asOf !== o.blockAsOf; } catch (e) { return true; } });
+const snapOk = !!(STORE.loadIndex(ROOT) && origins.every((o) => STORE.archiveHas(ROOT, o.gw, "data/mc_data.json")));
+if (gitOk || snapOk) {
+  const readMc = (commit) => JSON.parse(STORE.readAtText(ROOT, commit, "data/mc_data.json"));
+  const badO = origins.filter((o) => { try { const M = readMc(o.commit);
+    const blob = STORE.blobAt(ROOT, o.commit, "data/mc_data.json"); return M.gw.next !== o.gw || blob !== o.blob || M.asOf !== o.blockAsOf; } catch (e) { return true; } });
   const wrong = clone(CAL); wrong.provenance.origins[2].gw = 99;
-  const badW = wrong.provenance.origins.filter((o) => { try { const M = JSON.parse(cp.execFileSync("git", ["-C", ROOT, "show", o.commit + ":" + pre_ + "data/mc_data.json"], { maxBuffer: 1 << 28 }).toString()); return M.gw.next !== o.gw; } catch (e) { return true; } });
-  ok("11b every origin's commit holds a block whose gw.next is that origin's gameweek, with the recorded blob and time (re-read from git); mutation: an origin filed under the wrong gameweek is caught", badO.length === 0 && badW.length === 1, badO.map((o) => "GW" + o.gw).join(", "));
+  const badW = wrong.provenance.origins.filter((o) => { try { const M = readMc(o.commit); return M.gw.next !== o.gw; } catch (e) { return true; } });
+  ok("11b every origin's commit holds a block whose gw.next is that origin's gameweek, with the recorded blob and time (re-read from git, or from the committed snapshot when a squash merge has dropped that ancestry); mutation: an origin filed under the wrong gameweek is caught", badO.length === 0 && badW.length === 1, badO.map((o) => "GW" + o.gw).join(", "));
   const refit = CALB.build({ root: ROOT }), refitD = CALB.build({ root: ROOT, drop: [9] });
-  ok("11c data/forecast_cal.json is what pipeline/forecast_cal.cjs fits from git on this block, constant for constant; mutation: the fit with GW9 left out differs and fails the coverage rule", JSON.stringify(refit) === JSON.stringify(CAL) && JSON.stringify(refitD.constants) !== JSON.stringify(CAL.constants) && !covers(refitD, last),
+  ok("11c data/forecast_cal.json is what pipeline/forecast_cal.cjs fits from git or the committed snapshots on this block, constant for constant; mutation: the fit with GW9 left out differs and fails the coverage rule", JSON.stringify(refit) === JSON.stringify(CAL) && JSON.stringify(refitD.constants) !== JSON.stringify(CAL.constants) && !covers(refitD, last),
     "plan factor " + CAL.constants.plan.factor + " (" + CAL.constants.plan.factorLow + "–" + CAL.constants.plan.factorHigh + "), kappa " + CAL.constants.kappaIncl.value + ", Draft level " + CAL.constants.draft.level);
 } else {
-  skip("11b and 11c (the record re-read and refitted from git)", "NOT RUN: this checkout has no git history holding " + origins[0].commit + ", so the origins could not be re-read; CI fetches the full history");
+  skip("11b and 11c (the record re-read and refitted from git or the committed snapshots)", "NOT RUN: this checkout has neither git history holding " + origins[0].commit + " nor the committed origin snapshots, so the origins could not be re-read");
 }
 ok("11d every fitted constant carries its standard error, weeks and provenance, and the forecast names the weeks it rests on", ["kappaIncl", "engineField"].every((k) => Number.isFinite(CAL.constants[k].value) && Number.isFinite(CAL.constants[k].se) && CAL.constants[k].weeks === origins.length) &&
   Number.isFinite(CAL.constants.plan.sSe) && Number.isFinite(CAL.constants.plan.relativeSd) && CAL.constants.plan.weeks === origins.length && typeof CAL.constants.plan.prior.source === "string" &&

@@ -871,28 +871,38 @@ function anchorProblems(M, F, git, today) {
 //            issued-only fit's), and both fits are stored
 //   limit    pipeline/certainty.cjs's first limit states the counts and the window the file holds
 const cp = require("child_process");
+const STORE = require(path.join(ROOT, "pipeline", "origin_store.cjs"));
 const CALM = require(path.join(ROOT, "pipeline", "certainty_cal.cjs"));
 const LIVEF = read("data/live.json"), DEADLINE = {}; LIVEF.events.forEach((e) => { DEADLINE[e.id] = e.deadline_time; });
 const LAST_FINISHED = Math.max.apply(null, LIVEF.events.filter((e) => e.finished).map((e) => e.id));
 const CAL_FLOOR = Number((/g >= (\d+)/.exec(fs.readFileSync(path.join(ROOT, "pipeline", "calibrate.js"), "utf8")) || [])[1]);   // pipeline/calibrate.js starts at the first week with two earlier ones
 const FIT_KEYS_Q = ["beta0", "betaSlope", "betaFloor", "seBeta0", "seBetaSlope", "TP", "TW", "PP", "W0", "W1", "k", "rmse"];
-// git, when the clone has its history (a shallow clone has none: those checks then say so and are not counted)
+// git, when the clone has its history (a shallow clone has none: those checks then say so and are not counted).
+// After a squash merge onto main the origin commits are no longer ancestors of HEAD: the same figures are then
+// read from the committed snapshots in data/origins/, and the checks still run.
 const H = (() => {
   try {
     const out = (args) => cp.execFileSync("git", ["-C", ROOT].concat(args), { maxBuffer: 1 << 29, stdio: ["ignore", "pipe", "pipe"] }).toString();
     if (out(["rev-parse", "--is-shallow-repository"]).trim() === "true") return null;
-    const pre = out(["rev-parse", "--show-prefix"]).trim(), memo = {};
-    const nextOf = (sha) => (memo["n" + sha] = memo["n" + sha] !== undefined ? memo["n" + sha] : JSON.parse(out(["show", sha + ":" + pre + "data/mc_data.json"])).gw.next);
-    const hasEngine = (sha) => { try { out(["cat-file", "-e", sha + ":" + pre + "src/mc_engine.js"]); return true; } catch (e) { return false; } };
-    const first = out(["rev-list", "--full-history", "--reverse", "HEAD", "--", "data/mc_data.json"]).split("\n").filter(Boolean).find(hasEngine);
-    if (!first) return null;
-    return { nextOf, firstNext: nextOf(first), first,
-      lastBefore: (g) => out(["log", "--full-history", "-1", "--format=%H", "--before=" + DEADLINE[g], "HEAD", "--", "data/mc_data.json"]).trim(),
-      anyBefore: (g) => out(["log", "--full-history", "-1", "--format=%H", "--before=" + DEADLINE[g], "HEAD", "--", "data/mc_data.json", "src/mc_engine.js"]).trim() !== "",
-      firstCal: () => { const shas = out(["log", "--full-history", "--diff-filter=A", "--format=%H", "HEAD", "--", "data/certainty_cal.json"]).split("\n").filter(Boolean); return shas.length ? JSON.parse(out(["show", shas[shas.length - 1] + ":" + pre + "data/certainty_cal.json"])) : null; },
-      // every committed version of the constants file (one per commit that touched it), and the one at HEAD
-      everyCal: () => out(["log", "--full-history", "--format=%H", "HEAD", "--", "data/certainty_cal.json"]).split("\n").filter(Boolean).map((sha) => { try { return JSON.parse(out(["show", sha + ":" + pre + "data/certainty_cal.json"])); } catch (e) { return null; } }).filter(Boolean),
-      headCal: () => { try { return JSON.parse(out(["show", "HEAD:" + pre + "data/certainty_cal.json"])); } catch (e) { return null; } } };
+    const memo = {};
+    const nextOf = (sha) => (memo["n" + sha] = memo["n" + sha] !== undefined ? memo["n" + sha] : JSON.parse(STORE.readAtText(ROOT, sha, "data/mc_data.json")).gw.next);
+    const firstInfo = STORE.firstEngineNext(ROOT);
+    if (!firstInfo) return null;
+    return { nextOf, firstNext: firstInfo.next, first: firstInfo.sha,
+      lastBefore: (g) => {
+        let gitLb = "";
+        try { gitLb = out(["log", "-1", "--format=%H", "--before=" + DEADLINE[g], "--", "data/mc_data.json"]).trim(); } catch (e) { gitLb = ""; }
+        if (gitLb) { try { if (nextOf(gitLb) === g) return gitLb; } catch (e) { /* snapshot below */ } }
+        const o = STORE.originForDeadline(ROOT, g, DEADLINE[g]);
+        return o && o.source === "archive" ? o.commit : (gitLb || "");
+      },
+      anyBefore: (g) => {
+        try { if (out(["log", "-1", "--format=%H", "--before=" + DEADLINE[g], "--", "data/mc_data.json", "src/mc_engine.js"]).trim() !== "") return true; } catch (e) { /* snapshot below */ }
+        return STORE.archiveHas(ROOT, g);
+      },
+      firstCal: () => STORE.firstCal(ROOT),
+      everyCal: () => STORE.everyCal(ROOT),
+      headCal: () => STORE.headCal(ROOT) };
   } catch (e) { return null; }
 })();
 function recordProblems(M, F, git) {
@@ -1040,7 +1050,7 @@ const flat = (P) => [].concat.apply([], Object.keys(P).map((k) => P[k]));
     const forecast = forecastOrigins(require(path.join(ROOT, "pipeline", "forecast_cal.cjs")));
     ok("E-234 record, forecast and certainty recover the same issued origin after the merge", forecast === c1, forecast);
     bites("the forecast walk drops the second parent", () =>
-      forecastOrigins(mutant("pipeline/forecast_cal.cjs", '"log", "--full-history", "-1"', '"log", "-1"')) === c1);
+      forecastOrigins(mutant("pipeline/origin_store.cjs", '"log", "--full-history", "-1"', '"log", "-1"')) === c1);
     /* a shallow clone of it: no history, so the later origins come back from the file it carries */
     shallow = fs.mkdtempSync(path.join(os.tmpdir(), "e234s-")); fs.rmdirSync(shallow);
     cp.execFileSync("git", ["clone", "-q", "--depth", "1", "file://" + dir, shallow], { stdio: ["ignore", "pipe", "ignore"] });
