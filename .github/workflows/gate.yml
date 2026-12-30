@@ -143,11 +143,20 @@ jobs:
       - name: forecast (the finishing-forecast stage — its own output on this block, deterministic, the app's schema, Now exact, ordering and monotonicity laws, rivals' chips, N3, privacy, a failed feed said, the record from every deadline; each rule with a mutation)
         run: node qa/forecast.cjs 2>&1 | tee -a "$GATE_LOG"
 
+      - name: In-play deadline and score reconciliation
+        run: node --test qa/in_play.test.cjs preview/status.test.cjs preview/entry-note.test.cjs 2>&1 | tee -a "$GATE_LOG"
+
       - name: cup_results (Overall Cup vs club cups, anonymisation and preview note)
         run: node qa/cup_results.cjs 2>&1 | tee -a "$GATE_LOG"
 
       - name: month_standings (due monthly league standings verification)
         run: node qa/month_standings.cjs 2>&1 | tee -a "$GATE_LOG"
+
+      - name: Check the published shortfall examples
+        run: node qa/published_budget.cjs 2>&1 | tee -a "$GATE_LOG"
+
+      - name: money_fallback (each 0.1 of shortfall takes the cheapest legal fix found by search; E-299)
+        run: node qa/money_fallback.cjs 2>&1 | tee -a "$GATE_LOG"
 
       - name: solio (the second view from Solio Analytics — the parser total on junk, matching by id, the cutoff, the level rule and every decision kind, the gameweek and deadline guards, the record never overwritten after a deadline, the scoring on hand numbers, the Part J verdict, determinism, the stale path; each rule with a mutation; E-236)
         run: node qa/solio.cjs 2>&1 | tee -a "$GATE_LOG"
