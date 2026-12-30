@@ -1,0 +1,519 @@
+{
+ "asOf": "2026-11-30",
+ "window": "GW6–12",
+ "constants": {
+  "beta0": 0.735,
+  "betaSlope": -0.074,
+  "betaFloor": 0.289,
+  "seBeta0": 0.219,
+  "seBetaSlope": 0.026,
+  "TP": 0.346,
+  "TW": 0.599,
+  "PP": 1.351,
+  "W0": 0.458,
+  "W1": 0.81,
+  "poolMin": 2.5,
+  "restBeta": 0.289,
+  "restSeBeta": 0.376,
+  "maxH": 6,
+  "k": 1.173,
+  "kSe": 0.0254,
+  "rmse": 3.187,
+  "benchRmse": 3.05,
+  "calSd": 0.08,
+  "maxTested": 0.75,
+  "shrink": {
+   "searched": {
+    "beta0": 0.735,
+    "betaSlope": -0.074,
+    "betaFloor": 0.289,
+    "seBeta0": 0.219,
+    "seBetaSlope": 0.026
+   },
+   "given": {
+    "beta0": 0.856,
+    "betaSlope": -0.093,
+    "betaFloor": 0.3,
+    "seBeta0": 0.248,
+    "seBetaSlope": 0.036
+   }
+  }
+ },
+ "shrink": {
+  "searched": {
+   "what": "one option chosen by a search or on expected points: a plan against holding, a transfer, a wildcard path, an armband, a claim",
+   "fittedOn": "single players rated 2.5+ against each other within each origin and week (the fit of beta0 above)",
+   "beta0": 0.735,
+   "se": 0.2403,
+   "playerWeeks": 4149,
+   "agrees": "calib_result5's swaps chosen as the best of 20 delivered 0.735 (0.39–1.06); calib_result6's EP-chosen options 0.866 (0.665–1.032)"
+  },
+  "given": {
+   "what": "two sides nobody searched against each other: a Draft head-to-head between two rosters as they stand",
+   "pool": "the top 14/44/44/22 by rating (keepers, defenders, midfielders, forwards) each week",
+   "poolSizes": {
+    "1": 14,
+    "2": 44,
+    "3": 44,
+    "4": 22
+   },
+   "poolWhy": "the pool the sides of a Draft head-to-head come from: eight rosters of fifteen hold about 120 players",
+   "fittedOn": "the within-position single-player slope of the actual on the rated points, summed over swaps: random legal elevens of the pool against the same eleven with one to five random like-for-like swaps (1500 pairs per origin and week, seed 20261203). A sum of like-for-like swaps has the single-player slope by construction, so the fit rests on 868 player-weeks one week ahead, not on 42000 independent pairs; it is not a measurement on whole elevens.",
+   "beta0": 0.856,
+   "se": 0.2746,
+   "betaSlope": -0.093,
+   "seSlope": 0.0679,
+   "pairs": 42000,
+   "pairsH0": 10500,
+   "playerWeeksH0": 868,
+   "betaByH": [
+    0.9,
+    0.768,
+    0.538,
+    0.727,
+    0.386,
+    0.045,
+    1.125
+   ],
+   "seBetaLine": [
+    0.275,
+    0.281,
+    0.303,
+    0.338,
+    0.381,
+    0.431,
+    0.485
+   ],
+   "byPool": {
+    "top": {
+     "pool": "the top 14/44/44/22 by rating (keepers, defenders, midfielders, forwards) each week",
+     "beta0": 0.856,
+     "se": 0.2746,
+     "betaSlope": -0.093,
+     "seSlope": 0.0679,
+     "simScaleH0": 0.977,
+     "simScaleH0Se": 0.2681,
+     "playerWeeksH0": 868
+    },
+    "rated25": {
+     "pool": "every player rated 2.5+",
+     "beta0": 0.702,
+     "se": 0.219,
+     "betaSlope": -0.087,
+     "seSlope": 0.0632,
+     "simScaleH0": 0.762,
+     "simScaleH0Se": 0.2094,
+     "playerWeeksH0": 1000
+    },
+    "rated30": {
+     "pool": "every player rated 3.0+",
+     "beta0": 0.811,
+     "se": 0.283,
+     "betaSlope": -0.123,
+     "seSlope": 0.0687,
+     "simScaleH0": 0.983,
+     "simScaleH0Se": 0.2912,
+     "playerWeeksH0": 667
+    }
+   },
+   "byPoolNote": "the same fit on three pools, each with its week-jackknife SE: the slope rises with the pool's rating, so a side with players outside the pool used is credited on a slope fitted elsewhere",
+   "scale": "the slope of the actual gap on the RATED gap (expected points), the units src/mc_certainty.js shifts the mean in, as the searched fit is",
+   "simScaleH0": 0.977,
+   "simScaleH0Se": 0.2681,
+   "simScaleNote": "the same pairs one week ahead regressed on the SIMULATED gap instead, the scale the outside measurement used",
+   "searchedVsGiven": "the two classes differ by 0.121 at one week ahead against SEs of about 0.275: this record cannot tell them apart; they share most of their player-weeks, so the difference is the pool's, not a second measurement",
+   "floor": "held at the searched fit's floor or above, whichever is higher, beyond the horizons measured",
+   "outside": {
+    "b": 0.89,
+    "ci95": [
+     0.58,
+     1.18
+    ],
+    "se": 0.161,
+    "pairs": "about 79,600 legal-eleven pairs, GW3–12 rebuilt before each deadline (10 weeks)",
+    "asShipped": {
+     "b": 0.908,
+     "ci95": [
+      0.531,
+      1.328
+     ],
+     "weeks": "GW6–12 as committed"
+    },
+    "source": "decision-level calibration analysis of 30 Nov 2026 (calib_result5, section 2); an outside measurement, not rebuilt by this script"
+   }
+  }
+ },
+ "se": {
+  "beta0": 0.2403,
+  "betaSlope": 0.0541,
+  "TP": 0.3787,
+  "TW": 0.1986,
+  "PP": 0.2104,
+  "W0": 0.4752,
+  "W1": 0.644,
+  "k": 0.0254
+ },
+ "origins": 7,
+ "playerWeeks": 4149,
+ "playerWeeksH0": 1000,
+ "pairs": {
+  "samePlayerTwoWeeks": 7475,
+  "teamMatesTwoWeeks": 57567,
+  "teamMatesSameWeek": 3379,
+  "otherTeamsSameWeek": 67598
+ },
+ "measured": {
+  "tau2h0": 2.755,
+  "tau2h1": 3.107,
+  "covSamePlayer": 1.698,
+  "covTeamTwoWeeks": 0.346,
+  "covTeamSameWeek": 0.946,
+  "covOtherTeams": -0.142,
+  "sdSim": 2.717,
+  "betaByH": [
+   0.748,
+   0.672,
+   0.541,
+   0.564,
+   0.414,
+   0.122,
+   0.705
+  ],
+  "seBetaByH": [
+   0.204,
+   0.237,
+   0.291,
+   0.366,
+   0.537,
+   0.372,
+   0
+  ],
+  "seBetaLine": [
+   0.24,
+   0.243,
+   0.258,
+   0.283,
+   0.315,
+   0.352,
+   0.393
+  ]
+ },
+ "reliability": [
+  {
+   "lo": 0.5,
+   "hi": 0.55,
+   "n": 42864,
+   "predicted": 0.5233,
+   "observed": 0.5316,
+   "horizon": 1
+  },
+  {
+   "lo": 0.55,
+   "hi": 0.6,
+   "n": 21162,
+   "predicted": 0.5707,
+   "observed": 0.5753,
+   "horizon": 1
+  },
+  {
+   "lo": 0.6,
+   "hi": 0.65,
+   "n": 5744,
+   "predicted": 0.6183,
+   "observed": 0.6047,
+   "horizon": 1
+  },
+  {
+   "lo": 0.65,
+   "hi": 0.7,
+   "n": 1119,
+   "predicted": 0.6678,
+   "observed": 0.6537,
+   "horizon": 1
+  },
+  {
+   "lo": 0.7,
+   "hi": 0.75,
+   "n": 88,
+   "predicted": 0.711,
+   "observed": 0.5625,
+   "horizon": 1
+  },
+  {
+   "lo": 0.5,
+   "hi": 0.55,
+   "n": 19961,
+   "predicted": 0.5234,
+   "observed": 0.5182,
+   "horizon": 3
+  },
+  {
+   "lo": 0.55,
+   "hi": 0.6,
+   "n": 10535,
+   "predicted": 0.5712,
+   "observed": 0.5594,
+   "horizon": 3
+  },
+  {
+   "lo": 0.6,
+   "hi": 0.65,
+   "n": 3521,
+   "predicted": 0.6193,
+   "observed": 0.6271,
+   "horizon": 3
+  },
+  {
+   "lo": 0.65,
+   "hi": 0.7,
+   "n": 925,
+   "predicted": 0.6711,
+   "observed": 0.6757,
+   "horizon": 3
+  },
+  {
+   "lo": 0.7,
+   "hi": 0.75,
+   "n": 295,
+   "predicted": 0.7168,
+   "observed": 0.7034,
+   "horizon": 3
+  },
+  {
+   "lo": 0.75,
+   "hi": 0.8,
+   "n": 5,
+   "predicted": 0.7547,
+   "observed": 0.8,
+   "horizon": 3
+  }
+ ],
+ "reliabilityRaw": [
+  {
+   "lo": 0.5,
+   "hi": 0.55,
+   "n": 23872,
+   "predicted": 0.5247,
+   "observed": 0.5178,
+   "horizon": 1
+  },
+  {
+   "lo": 0.55,
+   "hi": 0.6,
+   "n": 20644,
+   "predicted": 0.5738,
+   "observed": 0.5493,
+   "horizon": 1
+  },
+  {
+   "lo": 0.6,
+   "hi": 0.65,
+   "n": 14941,
+   "predicted": 0.6231,
+   "observed": 0.5777,
+   "horizon": 1
+  },
+  {
+   "lo": 0.65,
+   "hi": 0.7,
+   "n": 7906,
+   "predicted": 0.6716,
+   "observed": 0.5983,
+   "horizon": 1
+  },
+  {
+   "lo": 0.7,
+   "hi": 0.75,
+   "n": 2744,
+   "predicted": 0.7197,
+   "observed": 0.6396,
+   "horizon": 1
+  },
+  {
+   "lo": 0.75,
+   "hi": 0.8,
+   "n": 727,
+   "predicted": 0.7693,
+   "observed": 0.6933,
+   "horizon": 1
+  },
+  {
+   "lo": 0.8,
+   "hi": 1,
+   "n": 143,
+   "predicted": 0.8167,
+   "observed": 0.7273,
+   "horizon": 1
+  },
+  {
+   "lo": 0.5,
+   "hi": 0.55,
+   "n": 10172,
+   "predicted": 0.5247,
+   "observed": 0.5135,
+   "horizon": 3
+  },
+  {
+   "lo": 0.55,
+   "hi": 0.6,
+   "n": 8595,
+   "predicted": 0.5741,
+   "observed": 0.5311,
+   "horizon": 3
+  },
+  {
+   "lo": 0.6,
+   "hi": 0.65,
+   "n": 6628,
+   "predicted": 0.6237,
+   "observed": 0.5462,
+   "horizon": 3
+  },
+  {
+   "lo": 0.65,
+   "hi": 0.7,
+   "n": 4559,
+   "predicted": 0.673,
+   "observed": 0.5687,
+   "horizon": 3
+  },
+  {
+   "lo": 0.7,
+   "hi": 0.75,
+   "n": 2790,
+   "predicted": 0.7224,
+   "observed": 0.5955,
+   "horizon": 3
+  },
+  {
+   "lo": 0.75,
+   "hi": 0.8,
+   "n": 1415,
+   "predicted": 0.7717,
+   "observed": 0.6318,
+   "horizon": 3
+  },
+  {
+   "lo": 0.8,
+   "hi": 1,
+   "n": 1083,
+   "predicted": 0.8469,
+   "observed": 0.675,
+   "horizon": 3
+  }
+ ],
+ "coverage80": {
+  "w1": 0.7866,
+  "w3": 0.8094,
+  "raw1": 0.7642,
+  "raw3": 0.6744
+ },
+ "brier": {
+  "w1": 0.2138,
+  "w1Raw": 0.2145,
+  "w1Coin": 0.2175,
+  "w3": 0.2348,
+  "w3Raw": 0.2412,
+  "w3Coin": 0.2388
+ },
+ "pseudoDecisions": {
+  "w1": 70977,
+  "w3": 35242,
+  "w1OutOfSample": true,
+  "w3OutOfSample": false
+ },
+ "byOrigin60": [
+  {
+   "origin": 6,
+   "n": 976,
+   "predicted": 0.6388,
+   "observed": 0.5128
+  },
+  {
+   "origin": 7,
+   "n": 916,
+   "predicted": 0.6335,
+   "observed": 0.6179
+  },
+  {
+   "origin": 8,
+   "n": 813,
+   "predicted": 0.6337,
+   "observed": 0.7109
+  },
+  {
+   "origin": 9,
+   "n": 830,
+   "predicted": 0.6411,
+   "observed": 0.6717
+  },
+  {
+   "origin": 10,
+   "n": 1211,
+   "predicted": 0.6322,
+   "observed": 0.6957
+  }
+ ],
+ "firstFit": {
+  "beta0": 0.767,
+  "betaSlope": -0.073,
+  "betaFloor": 0.33,
+  "seBeta0": 0.26,
+  "seBetaSlope": 0.022,
+  "TP": 0.36,
+  "TW": 0.53,
+  "PP": 1.35,
+  "W0": 0.49,
+  "W1": 0.76,
+  "k": 1.174,
+  "kSe": 0.026,
+  "rmse": 3.2,
+  "calSd": 0.09,
+  "maxTested": 0.77,
+  "coverage80": {
+   "w1": 0.79,
+   "w3": 0.82,
+   "raw1": 0.76,
+   "raw3": 0.68
+  },
+  "brierW3": {
+   "cal": 0.233,
+   "raw": 0.2397,
+   "coin": 0.2386
+  }
+ },
+ "commits": {
+  "6": "61bc0fd",
+  "7": "aa7be27",
+  "8": "1df02de",
+  "9": "4cef5b7",
+  "10": "0cf58b5",
+  "11": "20351fc",
+  "12": "5a9ea6c"
+ },
+ "dataAsOf": {
+  "6": "2026-10-09T16:18:55.006Z",
+  "7": "2026-10-16T10:11:01.931Z",
+  "8": "2026-10-23T05:38:54.074Z",
+  "9": "2026-10-31T10:08:06.322Z",
+  "10": "2026-11-06T15:02:46.508Z",
+  "11": "2026-11-21T06:41:57.602Z",
+  "12": "2026-11-27T07:15:00.505Z"
+ },
+ "provenance": {
+  "method": "For each origin the engine (src/mc_engine.js) and data/mc_data.json were read from the commit listed (git show), every player rated at least 2.5 expected points simulated as a one-man side, one E.simulate call per target week (4000 draws, seed 20261130 + 100 origin + week); actual points from data/live.json.",
+  "model": "The mean shift (beta) is fitted first and taken out of the error, so the variance components are what is left after it: nothing is counted twice. k is stored for display only.",
+  "se": "Standard errors are jackknife over the target weeks (one dropped at a time).",
+  "check": "One-week pseudo-decisions use constants refitted without the week tested (out of sample); three-week sums use the full fit (in sample).",
+  "script": "pipeline/certainty_cal.cjs",
+  "games": "Fitted on Classic player points; Draft scoring is the same apart from a goalkeeper goal. Classic and Draft decisions are never added or compared."
+ },
+ "limits": [
+  "One season so far: 7 origins, target weeks GW6 to GW12. The same players recur, so player-weeks are not independent.",
+  "Horizons of four to six weeks rest on three, two and one origins.",
+  "The variance components were fitted on the weeks they were tested on; only the one-week check is out of sample.",
+  "The pseudo-decisions are single-player swaps, not whole elevens with an armband.",
+  "The edge shrink comes in two classes: searched (single players rated 2.5+, 0.735) and given (the same within-position slope on the top 14/44/44/22 by rating, 0.856; 0.702 on every player rated 2.5+, 0.811 on 3.0+). Both are single-player slopes; neither is measured on whole elevens. An outside walk-forward on whole elevens measured 0.89 (0.58–1.18) on the simulated gap's scale, where this record's given pool gives 0.977.",
+  "No double or blank gameweek is in the sample."
+ ]
+}
