@@ -327,7 +327,7 @@ async function main() {
     const liveEv = playing ? INPLAY.byId(boot.events, snapNext) : (boot.events.filter((e) => e.is_next)[0] || null);
     const want = liveEv ? String(liveEv.deadline_time) : null;
     const liveNext = boot.events.filter((e) => e.is_next)[0] || null;
-    assert("deadline-equals-events-is-next",
+    assert("deadline-matches-plan-event",
       !!want && String(ctx.deadline) === want && Number(ctx.nextEvent) === Number(liveEv.id),
       playing
         ? "in-play GW" + snapNext + ": app GW" + ctx.nextEvent + " " + String(ctx.deadline) + " vs " + SRC() + " GW" + liveEv.id + " " + String(want) + " (live is_next GW" + (liveNext ? liveNext.id : "?") + ")"
