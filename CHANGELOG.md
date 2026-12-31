@@ -1,5 +1,10 @@
 # CHANGELOG.md — what has shipped (newest first)
 
+## Unreleased · Rest timer recovery
+
+- Reopening the workout in the same tab resumes the rest countdown at the original deadline. Adjustments and the larger display survive a refresh. A finished rest shows elapsed time silently for up to five minutes.
+- Ending a rest clears its timer. The browser keeps the countdown separate from your training log. If tab storage is blocked, the countdown runs until the page closes. After a reload some browsers need a tap to enable sound.
+
 ## Unreleased · Lift
 
 - When you return to a home session, Guide me opens at the first exercise without a logged set. Prev takes you back to review your earlier sets.
