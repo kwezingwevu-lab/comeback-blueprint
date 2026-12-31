@@ -73,15 +73,15 @@ const STYLE = `
 textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
 
 .card{background:var(--bg2);border:1px solid var(--line);border-radius:14px;margin:12px 0;overflow:hidden}
-.scout{padding:clamp(12px,2.6vw,22px);font-size:14px;line-height:1.45;overflow-wrap:anywhere;background:linear-gradient(120deg,#15303b55,transparent 320px),var(--bg2)}
+.scout{font-size:14px;line-height:1.45;overflow-wrap:anywhere;background:var(--bg2)}
 .scout-head,.scout-step,.scout-modes{display:flex;justify-content:space-between;gap:6px;align-items:center}
 .scout h2,.scout h3{margin:2px 0 0;font-size:21px;font-weight:750;letter-spacing:-.4px;line-height:1.22}
 .scout .scout-kicker{color:var(--cyn);font-size:11px;font-weight:750;letter-spacing:1.3px;text-transform:uppercase}
 .scout .scout-modes{padding:3px;margin:12px 0 0;background:var(--bg);border-radius:10px;gap:0}
-.scout button,.scout select,.scout input{min-height:44px;min-width:0;background:var(--bg3);border:1px solid #405069;border-radius:8px;padding:7px 9px;font-size:14px}
+.scout button,.scout select,.scout input{min-height:44px;min-width:0;background:var(--bg3);border:1px solid var(--line);border-radius:8px;padding:7px 9px;font-size:14px}
 .scout button,.scout summary,.scout select{cursor:pointer}
-.scout .scout-modes button{font-size:clamp(12px,3vw,14px);padding:4px 1px;background:transparent;border:0;color:var(--dim);flex:1 1 auto;font-weight:650}
-.scout button[aria-pressed=true]{background:var(--cyn);color:#09222c}
+.scout .scout-modes button{font-size:13px;padding:4px 1px;background:transparent;border:0;color:var(--dim);flex:1 1 auto;font-weight:650}
+.scout button[aria-pressed=true]{background:var(--cyn);color:var(--bg)}
 .scout button:disabled{opacity:.52;cursor:default}
 .scout .scout-source{margin:9px 0 0;font-size:12px;color:var(--dim);font-variant-numeric:tabular-nums}
 .scout select,.scout input{display:block;width:100%;font-size:16px;color:var(--text);box-sizing:border-box}
@@ -91,7 +91,7 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
 .scout .scout-step button{font-size:24px;line-height:1;flex:0 0 44px}
 .scout-report{padding:14px;background:var(--bg);border-radius:10px;border:1px solid var(--line)}
 .scout-summary{margin-top:4px;font-size:14px;font-weight:550;color:var(--grn)}
-.scout-report ol{margin:12px 0 0;padding:9px 12px 9px 28px;background:#42dda00c;border-left:2px solid var(--grn);border-radius:2px 8px 8px 2px}
+.scout-report ol{margin:12px 0 0;padding:9px 12px 9px 28px;background:var(--bg2);border-left:2px solid var(--grn);border-radius:2px 8px 8px 2px}
 .scout-report li+li{margin-top:5px}
 .scout-report li::marker{color:var(--grn);font-weight:700}
 .scout-report dl,.scout-report dd{margin:0}
@@ -3124,6 +3124,8 @@ function provisionalPoints(row, week, next, now) {
 }
 
 function PointsEstimate({ value }) {
+  if (!value || ![value.gross, value.cost, value.net].every(Number.isSafeInteger) ||
+      value.gross - value.cost !== value.net || !sastDate(value.checked)) return null;
   return (
     <div className="points-estimate" role="status" data-testid="points-estimate">
       <div className="estimate-label">Provisional Classic estimate</div>
@@ -5739,7 +5741,7 @@ function useOpponentDetail(token, event) {
 
 function OpponentPanel({ctx, initial}) {
   const live = ctx.live, me = live.entry?.id;
-  const [mode, setMode] = React.useState(initial);
+  const [mode, setMode] = React.useState(initial === "draft" ? "draft" : "classic");
   const [groupKey, setGroupKey] = React.useState("");
   const [query, setQuery] = React.useState("");
   const [key, setKey] = React.useState("");
@@ -5809,9 +5811,9 @@ function OpponentPanel({ctx, initial}) {
   const draws = mode === "cups" && fixtures?.pendingCups;
   const label = r => (r.rank ? "#" + r.rank + " · " : "") + r.label;
   return (
-    <section className="section scout" data-section="rv-scout" data-testid="scout" aria-label="Opponent planner">
+    <section className="scout" data-testid="scout" aria-label="Opponent planner">
       <div className="scout-head">
-        <div><div className="scout-kicker">{active ? "GW" + gw + " · MATCHUPS" : "COMPETITIONS"}</div><h2>Opponent planner</h2></div>
+        <div><div className="scout-kicker">{active ? "GW" + gw + " · MATCHUPS" : "COMPETITIONS"}</div><h2>Team comparison</h2></div>
         {enabled ? <button className="btn-sm" onClick={source.refresh} disabled={source.status.startsWith("Checking")}>Refresh</button> : null}
       </div>
       <div className="scout-modes" role="group" aria-label="Competition type">
@@ -5890,7 +5892,9 @@ function TabRivals(props) {
   const route = sec("rv-route") ? rivalsRouteView(ctx, { end: PLW.length ? PLW[PLW.length - 1].gw : 19, planPerWeek: PLW.length ? PLW.reduce(function (a, w) { return a + Number(w.epNet); }, 0) / PLW.length : null }) : null;
   return (
     <div>
-      <OpponentPanel ctx={ctx} initial="classic" />
+      <Section id="rv-scout" title="Opponent planner" open={sec("rv-scout")} onToggle={on.sec}>
+        <OpponentPanel ctx={ctx} initial="classic" />
+      </Section>
       <Section id="rv-december" game="Classic" title={(dv.ok ? dv.month : "The month") + ": who wins each league" + (dv.ok ? " (" + dv.whole + ")" : "")} open={sec("rv-december")} onToggle={on.sec}>
         {!dv.ok ? <div className="note" data-testid="rv-december-none">The month's race is made with each build; this build does not carry one for the plan on the landing card.</div> : (
           <div data-testid="rv-december">
@@ -6896,7 +6900,9 @@ function TabDraft(props) {
   const changed = typed !== saved;
   return (
     <div>
-      <OpponentPanel ctx={ctx} initial="draft" />
+      <Section id="df-scout" title="Opponent planner" open={sec("df-scout")} onToggle={on.sec}>
+        <OpponentPanel ctx={ctx} initial="draft" />
+      </Section>
       {pool ? null : (
         <div className="note note-w">Roster is {roster.length} of 15 and the free agents are unknown. Save the draft league id and both read from the API.</div>
       )}

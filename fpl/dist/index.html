@@ -32994,15 +32994,15 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
 textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
 
 .card{background:var(--bg2);border:1px solid var(--line);border-radius:14px;margin:12px 0;overflow:hidden}
-.scout{padding:clamp(12px,2.6vw,22px);font-size:14px;line-height:1.45;overflow-wrap:anywhere;background:linear-gradient(120deg,#15303b55,transparent 320px),var(--bg2)}
+.scout{font-size:14px;line-height:1.45;overflow-wrap:anywhere;background:var(--bg2)}
 .scout-head,.scout-step,.scout-modes{display:flex;justify-content:space-between;gap:6px;align-items:center}
 .scout h2,.scout h3{margin:2px 0 0;font-size:21px;font-weight:750;letter-spacing:-.4px;line-height:1.22}
 .scout .scout-kicker{color:var(--cyn);font-size:11px;font-weight:750;letter-spacing:1.3px;text-transform:uppercase}
 .scout .scout-modes{padding:3px;margin:12px 0 0;background:var(--bg);border-radius:10px;gap:0}
-.scout button,.scout select,.scout input{min-height:44px;min-width:0;background:var(--bg3);border:1px solid #405069;border-radius:8px;padding:7px 9px;font-size:14px}
+.scout button,.scout select,.scout input{min-height:44px;min-width:0;background:var(--bg3);border:1px solid var(--line);border-radius:8px;padding:7px 9px;font-size:14px}
 .scout button,.scout summary,.scout select{cursor:pointer}
-.scout .scout-modes button{font-size:clamp(12px,3vw,14px);padding:4px 1px;background:transparent;border:0;color:var(--dim);flex:1 1 auto;font-weight:650}
-.scout button[aria-pressed=true]{background:var(--cyn);color:#09222c}
+.scout .scout-modes button{font-size:13px;padding:4px 1px;background:transparent;border:0;color:var(--dim);flex:1 1 auto;font-weight:650}
+.scout button[aria-pressed=true]{background:var(--cyn);color:var(--bg)}
 .scout button:disabled{opacity:.52;cursor:default}
 .scout .scout-source{margin:9px 0 0;font-size:12px;color:var(--dim);font-variant-numeric:tabular-nums}
 .scout select,.scout input{display:block;width:100%;font-size:16px;color:var(--text);box-sizing:border-box}
@@ -33012,7 +33012,7 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
 .scout .scout-step button{font-size:24px;line-height:1;flex:0 0 44px}
 .scout-report{padding:14px;background:var(--bg);border-radius:10px;border:1px solid var(--line)}
 .scout-summary{margin-top:4px;font-size:14px;font-weight:550;color:var(--grn)}
-.scout-report ol{margin:12px 0 0;padding:9px 12px 9px 28px;background:#42dda00c;border-left:2px solid var(--grn);border-radius:2px 8px 8px 2px}
+.scout-report ol{margin:12px 0 0;padding:9px 12px 9px 28px;background:var(--bg2);border-left:2px solid var(--grn);border-radius:2px 8px 8px 2px}
 .scout-report li+li{margin-top:5px}
 .scout-report li::marker{color:var(--grn);font-weight:700}
 .scout-report dl,.scout-report dd{margin:0}
@@ -36274,7 +36274,7 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
     return !(at >= msOf(week.dl) && at <= now && now - at < 3e5 && now < msOf(next.dl)) || ![gross, cost, net].every(Number.isSafeInteger) || gross < -100 || gross > 500 || cost < 0 || cost > 100 || cost % 4 || net !== gross - cost ? null : { gross, cost, net, checked, gw: week.id, deadline: week.dl, nextDeadline: next.dl };
   }
   function PointsEstimate({ value }) {
-    return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "points-estimate", role: "status", "data-testid": "points-estimate", children: [
+    return !value || ![value.gross, value.cost, value.net].every(Number.isSafeInteger) || value.gross - value.cost !== value.net || !sastDate(value.checked) ? null : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "points-estimate", role: "status", "data-testid": "points-estimate", children: [
       /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "estimate-label", children: "Provisional Classic estimate" }),
       /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "estimate-total", children: [
         /* @__PURE__ */ (0, import_jsx_runtime.jsx)("strong", { children: value.net + " pts" }),
@@ -38972,7 +38972,7 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
     return { detail: match ? state.value : null, pending: token && !match, retry: () => setRetry((n) => n + 1) };
   }
   function OpponentPanel({ ctx, initial }) {
-    let live = ctx.live, me = live.entry?.id, [mode, setMode] = import_react52.default.useState(initial), [groupKey, setGroupKey] = import_react52.default.useState(""), [query, setQuery] = import_react52.default.useState(""), [key, setKey] = import_react52.default.useState(""), enabled = privateEnabled("fpl-opponents"), source = useOpponentBoard(live, enabled), now = Math.max(ctx.now || 0, Date.now()), board = source.board && now < Date.parse(source.board.deadline) && now < Date.parse(source.board.expires) && now - Date.parse(source.board.checked) < 9e5 ? source.board : null, next = (live.events || []).find((e) => Date.parse(e.deadline_time) > now), gw = board?.gw || next?.id || live.next_event, active = next && gw <= live.next_event + 1, outlook = import_react52.default.useMemo(function() {
+    let live = ctx.live, me = live.entry?.id, [mode, setMode] = import_react52.default.useState(initial === "draft" ? "draft" : "classic"), [groupKey, setGroupKey] = import_react52.default.useState(""), [query, setQuery] = import_react52.default.useState(""), [key, setKey] = import_react52.default.useState(""), enabled = privateEnabled("fpl-opponents"), source = useOpponentBoard(live, enabled), now = Math.max(ctx.now || 0, Date.now()), board = source.board && now < Date.parse(source.board.deadline) && now < Date.parse(source.board.expires) && now - Date.parse(source.board.checked) < 9e5 ? source.board : null, next = (live.events || []).find((e) => Date.parse(e.deadline_time) > now), gw = board?.gw || next?.id || live.next_event, active = next && gw <= live.next_event + 1, outlook = import_react52.default.useMemo(function() {
       let map2 = /* @__PURE__ */ new Map(), flagged = new Set(board?.flagged || []), teams = new Map((live.teams || []).map((t) => [t.id, t.short_name]));
       if (active) for (let el2 of live.elements || []) {
         let ev = xpEvent(el2, ctx, gw);
@@ -39008,11 +39008,11 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
       setGroupKey(k), setQuery(""), setKey("");
     }
     let date2 = (iso) => sastDate(iso) ? sastDate(iso) + " SAST" : "time unknown", shown = board && (classic ? hasTables : mode === "draft" ? board.draft : mode === "pools" ? !1 : board.fixtures), stamp = shown ? "Checked " + date2(board.checked) : fixtures ? "" : "Saved " + date2(live.fetched_at), progress = board && classic ? board.leagues.length + " of " + board.expected + " tables verified" : "", partial = board && hasTables && classic && board.leagues.length < board.expected, warnings = fixtures ? (board?.fixtures?.coverage || []).filter((s) => /incomplete|unavailable/i.test(s)) : [], draws = mode === "cups" && fixtures?.pendingCups, label = (r2) => (r2.rank ? "#" + r2.rank + " \xB7 " : "") + r2.label;
-    return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", { className: "section scout", "data-section": "rv-scout", "data-testid": "scout", "aria-label": "Opponent planner", children: [
+    return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", { className: "scout", "data-testid": "scout", "aria-label": "Opponent planner", children: [
       /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "scout-head", children: [
         /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
           /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "scout-kicker", children: active ? "GW" + gw + " \xB7 MATCHUPS" : "COMPETITIONS" }),
-          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("h2", { children: "Opponent planner" })
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("h2", { children: "Team comparison" })
         ] }),
         enabled ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { className: "btn-sm", onClick: source.refresh, disabled: source.status.startsWith("Checking"), children: "Refresh" }) : null
       ] }),
@@ -39109,7 +39109,7 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
       return a + Number(w.epNet);
     }, 0) / PLW.length : null }) : null;
     return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
-      /* @__PURE__ */ (0, import_jsx_runtime.jsx)(OpponentPanel, { ctx, initial: "classic" }),
+      /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Section, { id: "rv-scout", title: "Opponent planner", open: sec("rv-scout"), onToggle: on.sec, children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(OpponentPanel, { ctx, initial: "classic" }) }),
       /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Section, { id: "rv-december", game: "Classic", title: (dv.ok ? dv.month : "The month") + ": who wins each league" + (dv.ok ? " (" + dv.whole + ")" : ""), open: sec("rv-december"), onToggle: on.sec, children: dv.ok ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { "data-testid": "rv-december", children: [
         /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "dim", "data-testid": "rv-december-lead", children: dv.lead + (dv.cal ? " The chances mark your plan down for its record and widen every side's spread; ranges under How sure." : " Chances are as drawn, not calibrated: read them as optimistic.") }),
         /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "tbl", children: [
@@ -40122,7 +40122,7 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
       ] })
     ] }) : null, [txt, setTxt] = import_react52.default.useState(saved), typed = txt.trim(), parsed = draftLeagueInput(typed), changed = typed !== saved;
     return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
-      /* @__PURE__ */ (0, import_jsx_runtime.jsx)(OpponentPanel, { ctx, initial: "draft" }),
+      /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Section, { id: "df-scout", title: "Opponent planner", open: sec("df-scout"), onToggle: on.sec, children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(OpponentPanel, { ctx, initial: "draft" }) }),
       pool ? null : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "note note-w", children: [
         "Roster is ",
         roster.length,

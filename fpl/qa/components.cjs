@@ -365,10 +365,11 @@ assert("D-the-ownership-map-covers-every-literal-testid-in-the-source",
   literalIds.every(function (id) { return ownedUnion.indexOf(id) >= 0; }),
   literalIds.filter(function (id) { return ownedUnion.indexOf(id) < 0; }).join(","));
 
-/* Four testids cannot exist in a static first render: each is gated by a component's OWN
-   useState, which only a user event sets. They are not skipped — each one is asserted to be
+/* These testids require browser metadata, a response or a user event. They are not skipped — each one is asserted to be
    exercised by a browser suite that clicks it, so nothing falls between the two. */
 const SSR_UNREACHABLE = {
+  "scout-detail": "An in-memory rival token is required. rollover.cjs selects a team and checks the failed private lookup.",
+  "squad-status": "Only the private preview requests a refresh. rollover.cjs checks the unconfirmed and offline states.",
   "check-differences": "GwActionCard requires browser-only checked picks metadata. The private preview in rollover.cjs checks the rendered differences and rejects stale and invalid notes.",
   "routine-note": "App's routine note renders only after its own effect has reached the viewer's connector and started a refresh (E-171)",
   "draft-league-save": "TabDraft's Save button appears only once the league input differs from the saved value (local useState `txt`)",
@@ -946,6 +947,9 @@ const FIX = {
   Meter: { props: { pct: 62, label: "Gameweek progress" }, text: ["label"], passthrough: true },
   /* Audit F-02/F-03: the line naming the solved plan above the app's own quick model; it renders only while the plan stands. */
   SolvedNote: { props: { mc: MCP, ctx: CTX, reveals: {}, where: "chips", text: "What follows is the app's own quick model." }, text: ["where", "text"] },
+  PointsEstimate: { props: { value: { gross:39, cost:4, net:35, checked:"2030-01-01T01:00:00Z" } }, text: [],
+    variants: [{ value: {gross:42, cost:0, net:42, checked:"2030-01-01T01:30:00Z"} }] },
+  OpponentPanel: { props: { ctx:CTX, initial:"classic" }, text: [], variants: [{ ctx:CTX, initial:"draft" }] },
   MatchStatus: { props: { gw: CTX.nextEvent, now: CTX.now }, text: [] },
   LockedScores: {
     props: { classic: { score: "15 pts", detail: "No hit", checked: "08:00 SAST" },
@@ -959,6 +963,9 @@ const FIX = {
   GwActionCard: {
     props: { plan: PLAN, ctx: CTX, mode: "simple", reveals: {}, onReveal: noop, onConfirm: noop, mc: MCP }, text: ["mode"],
     variants: [
+      { plan: { kind:"live", gw:CTX.nextEvent }, mode:"simple", reveals:{}, onReveal:noop, onConfirm:noop, mc:MCP,
+        ctx: Object.assign({}, CTX, { now: Date.parse(CTX.live.fetched_at) + 7200000,
+          live: Object.assign({}, CTX.live, {players_checked_at:new Date(Date.parse(CTX.live.fetched_at) + 3600000).toISOString()}) }) },
       { plan: PLAN, ctx: CTX, mode: "full", reveals: allOpen(), onReveal: noop, onConfirm: noop, mc: MCP },
       { plan: PLAN_LOCKED, ctx: CTX, mode: "full", reveals: allOpen(), onReveal: noop, onConfirm: noop, mc: MCP },
       { plan: PLAN_CHIPUSED, ctx: CTX_CHIPUSED, mode: "full", reveals: allOpen(), onReveal: noop, onConfirm: noop, mc: MCP },

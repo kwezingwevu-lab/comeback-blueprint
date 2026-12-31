@@ -325,7 +325,7 @@ async function verifyMatchPreview(browser, engineName, root, gw, due) {
           await response;
           await page.getByText(/Squad refresh unavailable/).waitFor({ timeout: 8000 });
           if (rejected === null) {
-            assert.match(await test("squad-status").innerText(), /Live scores unconfirmed.*last verified scores/);
+            assert.match(await page.locator('[data-testid="squad-status"]').innerText(), /Live scores unconfirmed.*last verified scores/);
             assert.deepEqual(await card.locator("time").allTextContents(), verifiedTimes);
             assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
           }
@@ -510,11 +510,18 @@ async function verifyOpponentPlanner(browser, engineName, root, gw, due) {
     });
     await page.goto(root + "/fpl/");
     await test("menu").waitFor();
+    await test("menu").click();
+    await page.locator('[data-mode="full"]').click();
+    for (const [tab,id] of [["rivals","rv-scout"],["draft","df-scout"]]) {
+      await test("tab-" + tab).click();
+      assert.equal(await test("sec-" + id).getAttribute("aria-expanded"),"false");
+      assert.equal(await page.locator('.section .sec-h[aria-expanded="true"]').count(),1);
+    }
     assert.equal(reads,0);
     await open();
     const report = test("scout-report");
     await test("scout-source").filter({hasText:"1 of 1 tables verified"}).waitFor();
-    await test("scout-detail").filter({hasText:"unavailable"}).waitFor();
+    await page.locator('[data-testid="scout-detail"]').filter({hasText:"unavailable"}).waitFor();
     assert.match(await report.innerText(),/You trail by 5 pts/);
     await test("scout-search").fill("#3");
     await report.filter({hasText:"South"}).waitFor();

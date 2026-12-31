@@ -3905,3 +3905,8 @@ TEST: `qa/in_play.test.cjs`, `preview/estimate.test.cjs`, `preview/private-check
 CAUSE: During development an old opponent request could populate a new board's cache or finish after its membership token expired. Paginated standings can also straddle updates.
 RULE: Scope the cache to one board and recheck its validity on response. Validate membership and complete tables. A one-second publication difference requires independent identical repeat reads. Retire aged boards and withhold unavailable competitions.
 TEST: `preview/opponents.test.cjs` checks rotation, expiry, incomplete pages and changed rows. `qa/rollover.cjs` exercises the private and offline planner on the built page.
+
+### E-308 · v110 · the opponent planner bypassed the shared colour palette (31 Dec 2026)
+CAUSE: Four inline colour values and a fluid font rule passed the browser layout checks but failed the visual audit.
+RULE: Use the shared colour tokens and a verifiable type size. Run the visual audit alongside the phone layout checks.
+TEST: `node qa/visual.cjs` covers all 57 visual checks. `qa/rollover.cjs` opens the planner at 320 pixels.
