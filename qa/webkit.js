@@ -578,8 +578,9 @@ try{await require('./fx_webkit')((n,ok,d)=>T('webkit 4D: '+n,ok,d));}catch(e){T(
 {const e0=errs.length;let o={};
  try{await p.evaluate(()=>{LOC="gym";curDay="legsA";switchView("lift");});await wait(500);
   const px=()=>p.evaluate(()=>{const cv=document.querySelector("#liftBody .demo-host canvas");if(!cv)return null;const d=cv.getContext("2d").getImageData(0,0,cv.width,cv.height).data,set=new Set();let n=0;for(let i=0;i<d.length;i+=16){if(d[i+3]>0){n++;set.add((d[i]<<16)|(d[i+1]<<8)|d[i+2]);}}return {n,u:set.size,url:cv.toDataURL(),f:_demo.h?_demo.h.frames():-1,pl:_demo.h?_demo.h.playing():null};});
-  o.found=await p.evaluate(()=>{const b=document.querySelector('#liftBody .demo-tog[data-demo="ga1"]');if(!b)return false;b.scrollIntoView({block:"center"});b.click();return true;});await wait(700);
-  o.a=await px();await wait(600);o.b=await px();
+  o.found=await p.evaluate(()=>{const b=document.querySelector('#liftBody .demo-tog[data-demo="ga1"]');if(!b)return false;b.scrollIntoView({block:"center"});b.click();return true;});
+  const painted=async()=>{let s=null;for(let i=0;i<8;i++){s=await px();if(s&&s.n>200)return s;await wait(250);}return s;};
+  o.a=await painted();await wait(600);o.b=await px();
   o.exp=await p.evaluate(()=>document.querySelector('#liftBody .demo-tog[data-demo="ga1"]').getAttribute("aria-expanded"));
   await p.evaluate(()=>document.querySelector('#liftBody .demo-tog[data-demo="ga1"]').click());await wait(300);
   o.after=await p.evaluate(()=>({n:document.querySelectorAll("#liftBody canvas").length,h:_demo.h}));
