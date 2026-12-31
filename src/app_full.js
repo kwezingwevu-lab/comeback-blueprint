@@ -1722,7 +1722,7 @@ function sessionToday(k){const d=GYM[k],s=d&&todaySess(k);if(!s)return null;cons
   const nx=d.ex.find(e=>!has(e));return {n,ex:d.ex.filter(has).length,N:d.ex.length,done:!nx,next:nx?((s.loc==="home"&&HOME_SUB[nx.id])?HOME_SUB[nx.id].n:nx.name):null};}
 /* 4D layer: one motion test. Off under prefers-reduced-motion, in a hidden page, and under the harness flag (one page life, never stored). */
 if(window.__CB_MOTION_OFF)try{document.documentElement.dataset.motion="off";}catch(e){}
-function motionOK(){try{if(document.documentElement.dataset.motion==="off"||document.hidden)return false;return !matchMedia("(prefers-reduced-motion: reduce)").matches;}catch(e){return false;}}
+function motionOK(hid){try{if(document.documentElement.dataset.motion==="off"||(!hid&&document.hidden))return false;return !matchMedia("(prefers-reduced-motion: reduce)").matches;}catch(e){return false;}}
 function scrollBeh(){return motionOK()?"smooth":"auto";}
 function goToReview(){const r=document.getElementById("reviewCard");if(r)r.scrollIntoView({block:"start",behavior:scrollBeh()});}
 function homeStale(){if(_rollISO&&_rollISO!==todayISO()){renderHome();toast("A new day has started — Home now shows today’s session.",true);return true;}return false;}
@@ -2447,13 +2447,13 @@ function demoPhase(cue,s){const c=document.querySelector("#liftBody .demo-cue");
 function demoSync(){const h=_demo.h;if(!h||_demo.reduced)return;const want=_demo.vis&&!document.hidden&&!_demo.user;if(want&&!h.playing())h.play();else if(!want&&h.playing())h.pause();}
 function demoOpen(id,rs){const tg=document.querySelector('#liftBody .demo-tog[data-demo="'+id+'"]'),box=document.getElementById("demo-"+id),day=GYM[curDay],e=day&&day.ex.find(x=>x.id===id),sp=e&&demoSpec(e,LOC);
   if(!tg||!box||!sp)return false;demoClose();
-  const reduced=!motionOK(),m=(sp.m||[]).join(", "),m2=(sp.m2||[]).join(", ");
+  const reduced=!motionOK(true),m=(sp.m||[]).join(", "),m2=(sp.m2||[]).join(", ");
   box.hidden=false; // visible before the canvas is measured
   box.innerHTML='<div class="demo-host"></div><div class="demo-cue" aria-hidden="true"></div>'
     +'<div class="demo-work">Working: <b>'+esc(m||"the whole body")+'</b>'+(m2?' · also '+esc(m2):"")+'</div>'+(sp.note?'<div class="demo-note">'+esc(sp.note)+'</div>':"")
     +'<div class="demo-ctl">'+(reduced?'<button type="button" class="demo-btn" data-dc="step">Step</button>':'<button type="button" class="demo-btn" data-dc="play">Pause</button><button type="button" class="demo-btn" data-dc="slow" aria-pressed="false">Slow</button>')+'</div>'
     +'<div class="demo-hint">Drag to turn the figure. An animated guide: the written cue is the rule.</div>';
-  _demo.id=id;_demo.key=demoKey(e,LOC);_demo.sp=sp;_demo.reduced=reduced;_demo.user=!!(rs&&rs.user)&&!reduced;_demo.slow=!!(rs&&rs.slow)&&!reduced;_demo.vis=true;_demo.pi=-1;
+  _demo.id=id;_demo.key=demoKey(e,LOC);_demo.sp=sp;_demo.reduced=reduced;_demo.user=!!(rs&&rs.user);_demo.slow=!!(rs&&rs.slow);_demo.vis=true;_demo.pi=-1;
   tg.setAttribute("aria-expanded","true");tg.classList.add("open");
   try{_demo.ph=window.ExDemo.timeline(sp).ph;
     _demo.h=window.ExDemo.mount(box.querySelector(".demo-host"),sp,{height:230,autoplay:false,reduced:reduced,speed:_demo.slow?.5:1,onPhase:demoPhase,label:"Animated demonstration: "+sp.name+". Tempo: "+demoTempoWords(sp.tempo)+"."});
@@ -2476,6 +2476,23 @@ function demoToggle(tg){const id=tg.dataset.demo;if(_demo.id===id)demoClose();el
 /* a re-render of the day: stop the figure first, and after the redraw put the same exercise's demo back (at the same moment when it is the same movement) */
 function demoDetach(){try{const o=_demo.id&&_demo.h?{id:_demo.id,key:_demo.key,t:_demo.h.time(),user:_demo.user,slow:_demo.slow}:null;demoClose();return o;}catch(x){return null;}}
 function demoAttach(o){try{if(!o||!o.id)return;const e=((GYM[curDay]||{}).ex||[]).find(x=>x.id===o.id);if(!e)return;demoOpen(o.id,demoKey(e,LOC)===o.key?{t:o.t,user:o.user,slow:o.slow}:{user:o.user,slow:o.slow});}catch(x){}}
+/* A live motion preference change replaces the controls. Preserve the exercise,
+   playhead, pause and speed. Keep keyboard focus on the corresponding control. */
+function demoMotionChanged(){
+  if(!_demo.h||_demo.reduced!==motionOK(true))return;
+  const id=_demo.id,box=document.getElementById("demo-"+id),active=document.activeElement;
+  const inside=box&&box.contains(active),seek=inside&&active.classList.contains("demo-seek");
+  demoAttach(demoDetach());
+  if(inside&&_demo.id===id){
+    const control=(seek&&box.querySelector(".demo-seek"))||box.querySelector(_demo.reduced?'[data-dc="step"]':'[data-dc="play"]');
+    if(control)control.focus({preventScroll:true});
+  }
+}
+try{
+  const media=window.matchMedia("(prefers-reduced-motion: reduce)");
+  if(media.addEventListener)media.addEventListener("change",demoMotionChanged);
+  else if(media.addListener)media.addListener(demoMotionChanged);
+}catch(e){}
 document.addEventListener("visibilitychange",()=>{try{demoSync();}catch(e){}});
 window.addEventListener("pagehide",()=>{try{if(_demo.h)_demo.h.pause();}catch(e){}});window.addEventListener("pageshow",()=>{try{demoSync();}catch(e){}});
 /* erg-08: re-draw the day and put back what the lifter had open (How to do it, Today's rules, the plate calculator) and the place under the finger. */
