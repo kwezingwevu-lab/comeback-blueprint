@@ -3987,3 +3987,10 @@ CAUSE: the check assumed a look could catch the file between stages. The later s
 FIX: the solve runs unchanged through a small wrapper, written into the test's own temporary folder, which records each file solve.py moves onto the output path. The check counts those writes: at least two, the first holding the plan stage with no done flag, the last done.
 RULE: when a process finishes faster than an observer samples it, count the process's own writes; do not sample them.
 TEST: `qa/solver_smoke.sh` 7 of 7 after the fix, three repeats. A record set of one write, and a set whose first write is already done, both fail the new check.
+
+### E-318 · v110 · closed · the gate's browser.py step found no Playwright for Python on two runs of one commit, after the install step had put it in (31 Dec 2026)
+WHAT: on GitHub, the `browser.py (E5 phone render)` step failed on both gate runs of f865a7c with "Playwright for Python is not importable; the install step above did not take". On the older commit 09b5d04 one run had passed that step and the other had failed it. The install step had installed the same pin (1.63.0) a few minutes earlier in the same job. The cause was not found in the logs.
+CAUSE: not established. The step imports with the same `python3` the install used; nothing in the gate uninstalls packages between the two. The failure is intermittent on identical commits, so it is the runner, not the branch's code.
+FIX: `.github/workflows/gate.yml` prints the interpreter used by the step, and installs the same `package.json` pin once if the import fails there. If the import still fails, the step still fails by name. The browser suite itself is unchanged.
+RULE: a check that depends on a package installed by an earlier step should install it itself, from the same pin, and say which interpreter it found.
+TEST: the gate on the pushed commit; read the step's interpreter line in its log.
