@@ -6924,7 +6924,10 @@ function monthlyPath(E, MC, sample, path) {
         role[p.p]++;
       }
       if (role.join()!=="0,2,5,5,3" || Math.max(...clubs.values())>3) return null;
-      const byRole=(a,b)=>E.P[a].p-E.P[b].p;
+      // Pair strongest sale with strongest purchase in each position. This
+      // minimises the largest loss, independent of squad ordering.
+      const remaining=id=>sum(Array.from({length:count-j},(_,k)=>E.ep(E.P[id],g+k)));
+      const byRole=(a,b)=>E.P[a].p-E.P[b].p || remaining(b)-remaining(a) || a-b;
       const out=[...current.keys()].filter(i=>!ids.includes(i)).sort(byRole);
       const incoming=ids.filter(i=>!current.has(i)).sort(byRole);
       if (out.length!==incoming.length || out.some((i,k)=>E.P[i].p!==E.P[incoming[k]].p)) return null;
@@ -6940,7 +6943,9 @@ function monthlyPath(E, MC, sample, path) {
       const captain=ranked[0], vice=ranked[1];
       const points=sum(xi.map(ep))+ep(captain);
       if (!Number.isFinite(points)) return null;
-      const changes=out.map((id,k)=>({out:id,in:incoming[k],sell:current.get(id),buy:prices[incoming[k]]}));
+      const changes=out.map((id,k)=>({out:id,in:incoming[k],sell:current.get(id),buy:prices[incoming[k]],
+        loss:remaining(id)-remaining(incoming[k])}));
+      if (changes.some(m=>!Number.isFinite(m.loss) || m.loss>5+1e-8)) return null;
       total+=points;
       const nextFree=j ? Math.min(5,free-incoming.length+1) : free;
       weeks.push({gw:g,deadline:due(g),chip,xi,bench,captain,vice,points,cash,free,nextFree,changes,total});
@@ -6960,18 +6965,30 @@ function monthlyOptions(active, sample, now, locked) {
       sample.month.deadline!==sample.deadline || sample.gw!==sample.attack.gw ||
       !weeklySampleValid(sample,weeklyWindow(active,now),now)) return [];
   const results=[];
-  for (const [key,label] of [["attack","Max points"],["retain","Keep Haaland"],["bank","Roll all"]]) {
+  for (const [key,label] of [["priority","Each GW"],["opening","Opening XI"],["attack","January"],["retain","Keep Haaland"],["bank","Roll all"]]) {
     const plan=sample.month.plans?.[key];
     if (!plan) continue;
     const checked=monthlyPath(active.E,active.MC,sample,plan);
     // The February reserve applies to every route, even if an old
     // projection with a smaller reserve is served during a rollout.
     if (!checked || plan.reserve!==5 || checked.free!==5) continue;
+    if (key==="priority" && (!Array.isArray(plan.floors) || plan.floors.length!==4 ||
+        plan.floors.some((v,k)=>!Number.isFinite(v) || Math.abs(checked.weeks[k].points-v)>.001))) continue;
     if (key==="bank" && checked.weeks.slice(1).some(w=>w.changes.length)) continue;
     if (key==="retain" && !checked.weeks.every(w=>w.xi.concat(w.bench).some(i=>active.E.P[i].n==="Haaland"))) continue;
+    if (key==="retain" && results.some(p=>p.key==="attack" && p.weeks.every((w,j)=>
+        w.xi.concat(w.bench).every(i=>plan.weeks[j].ids.includes(i))))) continue;
     results.push({...checked,key,label});
   }
-  return results.sort((a,b)=>b.total-a.total);
+  // The default is the strongest available round, breaking ties by the
+  // next round. The January sum is never used to outrank an earlier win.
+  return results.sort((a,b)=>{
+    for (let i=0;i<a.weeks.length;i++) {
+      const d=b.weeks[i].points-a.weeks[i].points;
+      if (Math.abs(d)>1e-6) return d;
+    }
+    return 0;
+  });
 }
 
 function weeklyMonth(E, start, end, plan) {

@@ -88,7 +88,7 @@ test("buying back a sold player costs market price",()=>{
   assert.equal(play().bank,0);
 });
 test("all shipped routes start with the expiring Wildcard, then use free moves only",()=>{
-  for(const route of ["attack","retain","bank"]){
+  for(const route of ["priority","opening","attack","retain","bank"]){
     const plan=plans[route];
     assert.deepEqual(plan.weeks.map(w=>w.chip),["wildcard","none","none","none","none"]);
     assert.ok(plan.weeks.every(w=>w.ids.length===15 && new Set(w.ids).size===15));
@@ -200,4 +200,48 @@ test("chip review requires confirmed later doubles and blanks from a complete sc
   assert.ok(!secondSetWindows(live).doubles.some(w=>w.event===33));
   live.fixtures.pop();
   assert.deepEqual(secondSetWindows(live),{verified:false,doubles:[],blanks:[]});
+});
+
+test("the player limit applies to each position pair, including the Wildcard, even if the team gains",()=>{
+  const {E,path,play}=scenario();
+  for (const week of path.weeks) week.ids=path.weeks[1].ids.slice().reverse();
+  E.ep=p=>p.id===8?5:p.id===9?4:p.id===10?2:p.id===17?8:p.id===16?3:2;
+  const changes=play().weeks[0].changes;
+  assert.deepEqual(changes.map(m=>[m.out,m.in,m.loss]),[[8,17,-15],[9,16,5],[10,18,0]]);
+  const ep=E.ep;
+  E.ep=p=>p.id===9?4.01:ep(p);
+  assert.equal(play(),null);
+  E.ep=p=>p.id===9?NaN:ep(p);
+  assert.equal(play(),null);
+});
+
+test("a later transfer is costed over the remaining gameweeks only",()=>{
+  const {E,path,play}=scenario();
+  for (const week of path.weeks.slice(1)) week.ids=path.weeks[0].ids.map(i=>i===9?17:i);
+  E.ep=p=>p.id===9?4.25:3;
+  assert.equal(play().weeks[1].changes[0].loss,5);
+  E.ep=p=>p.id===9?4.26:3;
+  assert.equal(play(),null);
+});
+
+test("gameweeks rank chronologically even when another plan has a higher total",()=>{
+  const {sample,MC,E,path}=scenario();
+  const now=Date.UTC(2029,11,30),asOf=new Date(now-3600000).toISOString();
+  Object.assign(MC,{asOf});MC.gw.next=19;
+  sample.attack={gw:19,through:23,asOf};
+  const deadline=MC.gw.events[0].dl,active={MC,E,attack:sample.attack};
+  for (const week of path.weeks) week.ids=path.weeks[0].ids;
+  path.reserve=5;
+  const alt=structuredClone(path);
+  for (const week of alt.weeks) week.ids=week.ids.map(i=>i===16?17:i);
+  E.ep=(p,g)=>p.id===16?(g===19?5:3):p.id===17?4:3;
+  path.floors=monthlyPath(E,MC,sample,path).weeks.slice(0,4).map(w=>w.points);
+  Object.assign(sample,{fixturesVerified:true,deadline,checked:new Date(now).toISOString(),
+    expires:new Date(now+120000).toISOString(),scores:[],month:{asOf,deadline,plans:{attack:alt,priority:path}}});
+  const proposals=()=>monthlyOptions(active,sample,now,false);
+  const [winner,other]=proposals();
+  assert.equal(winner.key,"priority");
+  assert.ok(winner.weeks[0].points>other.weeks[0].points && winner.total<other.total);
+  path.floors[1]+=1;
+  assert.deepEqual(proposals().map(p=>p.key),["attack"]);
 });

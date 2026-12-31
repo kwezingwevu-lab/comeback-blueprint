@@ -27,4 +27,8 @@ for (const p of model.MC.players) {
   rows.push({id:p.id,p:p.p,t:p.t,cost,discount,held,recent,start,ep:weeks.map(g=>E.ep(p,g))});
 }
 const keep=rows.filter(r=>r.held && E.P[r.id].n==="Haaland").map(r=>r.id);
-process.stdout.write(JSON.stringify({weeks,budget,free,rows,keep,asOf:attack.asOf,deadline:attack.deadline}));
+// Include projected points even for injured players who may only be sold.
+// These private solver inputs are never copied into the public plan.
+const previous=owned.map(i=>({p:E.P[i].p,ep:weeks.map(g=>E.ep(E.P[i],g))}));
+assert(previous.length===15 && previous.every(r=>r.ep.every(Number.isFinite)));
+process.stdout.write(JSON.stringify({previous,weeks,budget,free,rows,keep,asOf:attack.asOf,deadline:attack.deadline}));

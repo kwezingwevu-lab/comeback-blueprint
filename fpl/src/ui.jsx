@@ -109,6 +109,8 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
 .jan-options,.jan-weeks{display:flex;gap:4px;margin:10px 0}
 .jan .jan-options button,.jan .jan-weeks button{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:8px 1px;font-size:12px}
 .jan .jan-options b{font-size:17px}
+.jan .jan-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(105px,45%),1fr))}
+.jan-options button small{font-size:11px;color:inherit}
 .jan-weeks b{font-size:15px}
 .jan .scout-report h3{margin-top:10px;font-size:19px}
 .jan .jan-summary{color:var(--grn)}
@@ -6215,8 +6217,9 @@ function MonthlyBoard({E, phase, paths, source, report}) {
   const [index, setIndex]=React.useState(0);
   const plan=paths.find(item=>item.key===key)||paths[0];
   const week=plan.weeks[index]||plan.weeks[0];
-  const reserve=paths.find(p=>p.key==="retain");
-  const best=paths[0];
+  const reference=paths.find(p=>p.key==="attack")||paths.reduce((a,b)=>a.total>=b.total?a:b);
+  const delta=week.points-reference.weeks[index].points;
+  const weeklyBest=Math.max(...paths.map(p=>p.weeks[index].points));
   const chipLabel={wildcard:"Wildcard 1",none:"No chip"};
   const afterWildcard=plan.weeks.slice(1);
   const allowance=Math.max(0,plan.weeks[0].free+afterWildcard.length-5);
@@ -6233,20 +6236,25 @@ function MonthlyBoard({E, phase, paths, source, report}) {
   const fixed=E.squadValue(hold.map(i=>E.P[i]),phase.start,phase.stop,true);
   return <section className="jan" data-testid="monthly-board">
     <div className="jan-hero">
-      <div className="scout-kicker">{phase.name+" · GW"+phase.start+"–"+phase.stop}</div>
-      <div className="jan-total"><strong data-testid="month-score">{fmt(plan.total)}</strong> projected points</div>
-      <div>{plan===best && reserve && reserve!==plan ? "+"+fmt(plan.total-reserve.total)+" vs keeping Haaland" :
-        plan!==best ? fmt(best.total-plan.total)+" below the highest projection" : "Highest verified projection"}</div>
+      <div className="scout-kicker">{"GW"+week.gw+" · "+plan.label}</div>
+      <div className="jan-total"><strong data-testid="week-score">{fmt(week.points)}</strong> projected points</div>
+      <div data-testid="week-comparison">{Math.abs(delta)<.005 ? "Level with the January plan" :
+        (delta>0?"+":"")+fmt(delta)+" vs the January plan"}{" in GW"+week.gw}</div>
+      <div>{phase.name+" · "}<b data-testid="month-score">{fmt(plan.total)}</b>{" projected across GW"+phase.start+"–"+phase.stop}</div>
       <div className="jan-meta">{"Wildcard 1 only · No hits · "+plan.free+" free transfer"+(plan.free===1?"":"s")+" for GW"+(phase.stop+1)}</div>
     </div>
     <div className="jan-options" role="group" aria-label="January strategies">
       {paths.map(p=><button key={p.key} data-month={p.key} aria-pressed={p===plan} onClick={()=>setKey(p.key)}>
-        <span>{p.label}</span><b>{fmt(p.total)}</b></button>)}
+        <span>{p.label}</span><b>{fmt(p.weeks[index].points)}</b>
+        <small>{weeklyBest-p.weeks[index].points<.005?"Top this GW":"−"+fmt(weeklyBest-p.weeks[index].points)+" this GW"}</small></button>)}
     </div>
     <div className="dim">{report ? "Free transfers only after GW"+phase.start+" through February. " :
       "Use the expiring Wildcard for GW"+phase.start+". No other chips through February. "}
-      {plan.key==="bank" ? "Roll every transfer after the Wildcard." : plan.key==="retain" ? "Keep Haaland all month." :
-        plan.weeks[0].changes.some(m=>E.P[m.out].n==="Haaland") ? "Sell Haaland to fund the squad. Buying him back later may cost more." : "Maximise the five-week total."}</div>
+      {plan.key==="priority" ? "Maximise each gameweek in deadline order. Later weeks break ties." :
+        plan.key==="opening" ? "Maximise the opening week, then the remaining January total." :
+        plan.key==="bank" ? "Roll every transfer after the Wildcard." :
+        plan.key==="retain" ? "Keep Haaland all month." : "Maximise the January total."}
+      {" Compare complete plans from GW"+phase.start+". Switching views does not change your squad."}</div>
     <div className="jan-tip" data-testid="ft-reserve">
       <b>{"February target · "+plan.free+" free transfers"}</b>
       <div>{"The Wildcard carries "+plan.weeks[0].free+" into GW"+(phase.start+1)+". Use at most "+allowance+
@@ -6276,7 +6284,7 @@ function MonthlyBoard({E, phase, paths, source, report}) {
           </dd>
         </div>
         {week.changes.length ? <div><dt>Out → in</dt><dd>{week.changes.map(m=><div className="wk-pair" key={m.in}>
-          <span>{E.P[m.out].n+" → "}<b>{player(m.in)}</b></span><small>{cash(m.sell)+" → "+cash(m.buy)}</small>
+          <span>{E.P[m.out].n+" → "}<b>{player(m.in)}</b></span><small>{cash(m.sell)+" → "+cash(m.buy)+" · "+(m.loss<=0?"+":"−")+fmt(Math.abs(m.loss))+" pts"}</small>
         </div>)}</dd></div> : null}
         {[1,2,3,4].map(role=><div key={role}><dt>{["","Goalkeeper","Defence","Midfield","Forwards"][role]}</dt>
           <dd>{week.xi.filter(i=>E.P[i].p===role).map(i=><div className="wk-player" key={i}>
@@ -6297,9 +6305,9 @@ function MonthlyBoard({E, phase, paths, source, report}) {
     </details>
     <div className="jan-tip">{"Smallest cash buffer · "+cash(lowCash)+". "}Future prices and fitness can change. Recheck the official game before each deadline.</div>
     <details><summary>How the month was scored</summary>
-      <p>Every week counts equally. Only the first Wildcard is used. It preserves your free transfers. Save the full second chip set for the confirmed Double and Blank Gameweek phase after February. Only plans with five free transfers for February qualify. We optimise all five lineups, captains and transfers together. We assume flat prices and preserve original selling discounts until a sale. No hits or extra chips.</p>
+      <p>Each GW ranks complete plans by the earliest difference in weekly points. January ranks by the five-week sum. The transfer figures compare each player’s remaining January points before captaincy. The most you can give up is five points per swap. Only the first Wildcard is used. It preserves your free transfers. Save the full second chip set for the confirmed Double and Blank Gameweek phase after February. Only plans with five free transfers for February qualify. We optimise all five lineups, captains and transfers together. We assume flat prices and preserve original selling discounts until a sale. No hits or extra chips.</p>
       <p>Only unflagged players with a recent start and at least a 50% start estimate in the selected week qualify. The projection excludes automatic substitutions and vice-captain cover.</p>
-      <p>{Number.isFinite(fixed)?"The previous fixed Wildcard squad projected "+fmt(fixed)+" across the month with no further transfers or chips.":""} These are estimates. The full month takes priority over any single gameweek.</p>
+      <p>{Number.isFinite(fixed)?"The previous fixed Wildcard squad projected "+fmt(fixed)+" across the month with no further transfers or chips.":""} Recheck each deadline. Future lineups are provisional.</p>
     </details>
   </section>;
 }
@@ -6381,9 +6389,10 @@ function WeeklyPoints({ctx, mc, game, locked}) {
           <div className="dim">{"Changes below are relative to GW"+(report.gw-1)+". Finalise your squad by "+sastDate(report.deadline)+" SAST."}</div>
         </div> : null}
         {paths.length ? <div className="scout-modes" role="group" aria-label="Planning horizon">
-          <button data-horizon="month" aria-pressed={showMonth} onClick={()=>setWeeklyOnly(false)}>{phase.name+" total"}</button>
-          <button data-horizon="week" aria-pressed={!showMonth} onClick={()=>setWeeklyOnly(true)}>{"GW"+gw+" only"}</button>
+          <button data-horizon="month" aria-pressed={showMonth} onClick={()=>setWeeklyOnly(false)}>{phase.name+" by GW"}</button>
+          <button data-horizon="week" aria-pressed={!showMonth} onClick={()=>setWeeklyOnly(true)}>{"GW"+gw+" analysis"}</button>
         </div> : form && !draft ? <div className="note note-w">The full month could not be verified. Only the weekly comparison is available.</div> : null}
+        {!draft && !showMonth && form ? <div className="jan-tip">Single-week comparison only. It does not apply the five-point player limit or check future transfers. Use the verified gameweek plan for moves.</div> : null}
         {showMonth ? <MonthlyBoard E={E} phase={phase} paths={paths} source={verified} report={report} /> : null}
         {draft && form && model.draft.league.redraft?.at && !model.draft.league.redraft.done ? <div className="jan-tip">{"Draft resets for GW"+model.draft.league.redraft.fromGw+". Redraft is scheduled for "+sastDate(model.draft.league.redraft.at)+" SAST. Recheck the new roster before projecting later weeks."}</div> : null}
         {plans?.reason ? <div className="note note-w">{plans.reason}</div> :
