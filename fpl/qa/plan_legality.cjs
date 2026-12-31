@@ -1001,7 +1001,7 @@ const earlyAnywhere = (pf) => chipsAnywhere(pf).filter((c) => c.gw < RULES.from 
       const r = findPlanCheck(checkPlan(c, DATA, M), RULE);
       ok(NAME, !!r && !r.ok, r ? r.detail : "no check");
     } else {
-      /* E-307 (31 Dec 2026). The mutation relabelled the plan's first chip-free week, so it needed a plan that plays a
+      /* E-309 (31 Dec 2026). The mutation relabelled the plan's first chip-free week, so it needed a plan that plays a
          wildcard AND has a week without a chip. The GW19 plan of 31 Dec 2026 is the wildcard week alone (the chips stop at
          GW19 and GW19 is the next deadline), the line read "could not build the mutation", and the chain stopped at LEGAL
          on a correct plan. E-242's rule: take the day's example where there is one, plant one otherwise, and say which.
@@ -1031,7 +1031,7 @@ const earlyAnywhere = (pf) => chipsAnywhere(pf).filter((c) => c.gw < RULES.from 
   }
   /* 7. the solver's own hit count wrong (§7.1: the replay decides, not the solver's field) */
   {
-    /* E-307: the count was moved on the plan's second week, and a one-week plan has none (a TypeError, not a red line).
+    /* E-309: the count was moved on the plan's second week, and a one-week plan has none (a TypeError, not a red line).
        On a one-week plan the first week's count is moved, and the label says so. */
     const c = clone(PF), i = c.plan.weeks.length > 1 ? 1 : 0, wk = c.plan.weeks[i]; wk.hits = (wk.hits || 0) + 1;
     const r = findWeekCheck(checkPlan(c, DATA, M), wk.gw, "hits");
@@ -1080,7 +1080,7 @@ const earlyAnywhere = (pf) => chipsAnywhere(pf).filter((c) => c.gw < RULES.from 
   /* 8d. the latest wildcard: moved to an earlier week, an earlier week changed, a week the rules do not give, a total that does not add up */
   if (PF.timing && PF.timing.latest && PF.timing.never) {
     const real = latestVerdict(PF, DATA, M), allOk = (v) => !!v && v.every((c) => c.ok);
-    /* E-307: on a one-week window the first week IS the last, so moving the wildcard there changed nothing and the line went
+    /* E-309: on a one-week window the first week IS the last, so moving the wildcard there changed nothing and the line went
        red on a sound block (GW19 alone, 31 Dec 2026). There the wildcard is taken out of the only week instead, which the
        same rule (exactly one wildcard, in the last week) must refuse, and the label says so. */
     const oneWeek = PF.timing.latest.weeks.length === 1;

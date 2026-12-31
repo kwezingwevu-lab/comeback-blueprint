@@ -1092,7 +1092,7 @@ bites("seLine stored as the straight line's values (planted in the constants thi
 bites("a malformed seLine read instead of refused", () => prop17b(mutant("src/mc_certainty.js", "!S.seLine.every((x) => fin(x) && x >= 0)) return null;", "!S.seLine.every((x) => fin(x) && x >= 0)) return out;")));
 bites("a missing class filled in from the top-level fit", () => prop17b(mutant("src/mc_certainty.js", "if (!S || !SHRINK_KEYS.every((k) => fin(S[k]))) return null;", "if (!S || !SHRINK_KEYS.every((k) => fin(S[k]))) return shrinkOf(cal, null);")));
 const prop17c = (R) => { const es = Object.keys(R.entries).filter((id) => R.entries[id].ok);
-  return es.length > 0 && es.every((id) => { const e = R.entries[id], b = e.basis.shrink, want = /^[cd]-h2h-/.test(id) ? "given" : "searched", S2 = SH[want];   // E-309 (31 Dec 2026): the Classic head-to-heads (E-259) are given sides as well; the rule knew only the Draft ones
+  return es.length > 0 && es.every((id) => { const e = R.entries[id], b = e.basis.shrink, want = /^[cd]-h2h-/.test(id) ? "given" : "searched", S2 = SH[want];   // E-310 (31 Dec 2026): the Classic head-to-heads (E-259) are given sides as well; the rule knew only the Draft ones
    
     const se = S2.seLine[Math.min(b.h, K.maxH)];
     return b && b.class === want && Math.abs(b.beta - Math.max(S2.betaFloor, S2.beta0 + S2.betaSlope * b.h)) < 6e-4 && b.se === Math.round(se * 1000) / 1000 &&

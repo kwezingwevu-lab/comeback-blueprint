@@ -72,7 +72,7 @@ if (choice && T.never) {
     " The proof's tolerance is about " + f1(tol) + " points.";
 } else if (T && T.later && T.never) {
   const lw = (T.later.weeks || []).find((x) => x.chip === "wildcard");
-  // E-309 (31 Dec 2026): in the last week the chip can be played there is no later week to price
+  // E-310 (31 Dec 2026): in the last week the chip can be played there is no later week to price
   timing = (wc && gw >= last ? " GW" + gw + " is the last week the wildcard can be played."
     : wc ? " Wildcard in GW" + (lw ? lw.gw : "a later week") + " instead: " + f2(T.later.total) + " (" + sgn(T.later.total - pl.total) + ")."
     : " The wildcard: " + (wcWeek ? "the plan plays it in GW" + wcWeek.gw : "the plan keeps it to GW" + last) + "; the best plan that holds it until GW" + (gw + 1) + " or later is worth " + f2(T.later.total) + (lw ? " (wildcard GW" + lw.gw + ")" : "") + ".") +
@@ -127,7 +127,7 @@ if (H && H.plan && Array.isArray(H.candidates) && H.best) {
   const NF = CC.nowFhHorizons(PLAN), nfD = (hk, mine) => (NF && Number.isFinite(NF[hk]) ? NF[hk] - mine : null);
   const bestTxt = (hk, mine) => { const d = nfD(hk, mine);
     const tl = Number.isFinite(H.tol) ? H.tol : tol;   // the same tolerance the Plan tab's table reads
-    return d !== null && d > tl ? " (the best found with Wildcard 1 in GW" + NF.planWc + " (your rule); Wildcard 1 now scores " + f1(d) + " more)"
+    return d !== null && d > tl ? " (the best found with Wildcard 1 in GW" + NF.planWc + " (selected plan); Wildcard 1 now scores " + f1(d) + " more)"
       : d !== null && Math.abs(d) <= tl ? " (level with Wildcard 1 now, " + sgn(d) + ", inside the tolerance)" : " (the best found)"; };
   const bitC = (c, label, mine, best, hk, mineRaw) => !c ? "" : label + " " + f1(mine) + (c.key === "plan" || best - mine <= 0.05 ? bestTxt(hk, mineRaw) :
     " (best found " + f1(best) + " with \u201c" + c.label + "\u201d" + subsTxt(c, label, best - mine) + ", costing " + f1(costC(c)) + " to GW" + last + (breaks(c) ? ", but it plays the wildcard in GW" + c.chips.find((x) => x.chip === "wildcard").gw + ", against your GW" + wcWeek.gw + " choice" : costC(c) <= tol + 1e-9 ? ", inside the tolerance: a free choice" : "") + ")");
