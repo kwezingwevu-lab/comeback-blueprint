@@ -883,6 +883,7 @@ const CTX_AFTER_DL = (function () {
    solvedPlanView, and the certainty fixtures' entries. */
 const E235_CLS = MCP ? F("classicPitchView")(MCP, Number(CTX.now), { locked: false, overrides: 0 }) : null;
 const E235_DRV = (function () { try { const v = F("asIsDraft")(F("draftRoster")(baseState, CTX).codes, CTX, MCP); return F("draftPitchPeople")(v, CTX) ? { people: F("draftPitchPeople")(v, CTX), formation: v.formation } : null; } catch (e) { return null; } })();
+const RW_LONG = function (w) { return Array.isArray(w) && w.length === 1 ? w.concat([Object.assign({}, w[0], { gw: w[0].gw + 1, ep: w[0].ep - 1, chip: "" })]) : w; };
 const E235_WEEKS = MCP ? F("solvedPlanView")(MCP, Number(CTX.now), { locked: false, overrides: 0 }).runway : [];
 assert("V4D-the-view-fixtures-build-from-the-plan-the-roster-and-the-certainty-block",
   !!(E235_CLS && E235_CLS.ok && E235_DRV && E235_WEEKS.length > 0 && E235_WEEKS.length === MCP.PLAN.plan.weeks.length && CERT_FIX), (E235_CLS ? "classic " + E235_CLS.ok : "no classic") + " · draft " + !!E235_DRV + " · " + E235_WEEKS.length + " runway weeks · certainty " + !!CERT_FIX);
@@ -1116,7 +1117,8 @@ const FIX = {
     variants: [{ view: F("nextPlanView")(MCP, "draft", NEXT_T), rev: allOpen(), onRev: noop }, { view: F("nextPlanView")(MCP, "redraft", NEXT_T), rev: { "df-redraft-board": true }, onRev: noop }] },
   PitchView: { props: { game: "Classic", caption: E235_CLS ? E235_CLS.caption : "", xi: E235_CLS ? E235_CLS.pitch.xi : [], subs: E235_CLS ? E235_CLS.pitch.subs : [] }, text: ["caption"],
     variants: E235_DRV ? [{ game: "Draft", caption: "Draft as is, no signings, " + E235_DRV.formation, xi: E235_DRV.people.xi, subs: E235_DRV.people.subs }] : [] },
-  SeasonRunway: { props: { weeks: E235_WEEKS }, text: [], variants: [{ weeks: E235_WEEKS, reduced: true }, { weeks: E235_WEEKS.slice(0, 2) }] },
+  // E-313: Play is drawn from two weeks up, so a plan of one week is lent a second for the testids
+  SeasonRunway: { props: { weeks: RW_LONG(E235_WEEKS) }, text: [], variants: [{ weeks: E235_WEEKS }, { weeks: E235_WEEKS, reduced: true }, { weeks: E235_WEEKS.slice(0, 2) }] },
   SureBar: { props: { entry: CERT_FIX ? CERT_FIX.entries["c-wc-nowfh"] : null }, text: [],
     variants: CERT_FIX ? [{ entry: CERT_FIX.entries["c-wc-nowfh-season"] }, { entry: CERT_FIX.entries["c-armband-" + CERT_GW] }, { entry: CERT_FIX.entries["c-moves-" + CERT_GW], scale: [0.6, 0.75, 0.9, 0.97] }] : [] },
   CalibrationCard: { props: { view: F("calibrationView")(MCP_CERT), testid: "rw-calib" }, text: ["testid"] },
@@ -5375,6 +5377,9 @@ console.log("--- 4D · the pitch view, the season runway and the certainty range
 
   // ---- RW2 · Play
   const SR = F("SeasonRunway") ? { weeks: F("solvedPlanView")(MCP, Number(CTX.now), { locked: false, overrides: 0 }).runway } : null;
+  const srOne = SR ? tryRender("SeasonRunway", { weeks: SR.weeks.slice(0, 1) }) : { ok: false };
+  if (SR) SR.weeks = RW_LONG(SR.weeks);
+  assert("E-313-a-runway-of-one-week-draws-its-bar-and-no-Play", srOne.ok && barsOf(srOne.html).length === 1 && srOne.html.indexOf("plan-runway-play") < 0 && srOne.html.indexOf("plan-runway-now") < 0, "");
   const rPlay = tryRender("SeasonRunway", SR), playTag = rPlay.ok ? tag(rPlay.html, "plan-runway-play") : "";
   const cssPlay = /\.btn-ic\{width:44px;min-height:44px/.test(SRC) && /\.btn-sm\{min-height:32px/.test(SRC);
   assert("RW2-the-Play-button-exists-is-a-btn-ic-which-the-stylesheet-makes-44-by-44-and-starts-unpressed",
@@ -5386,14 +5391,14 @@ console.log("--- 4D · the pitch view, the season runway and the certainty range
     try {
       global.window = Object.assign({}, saveW, { matchMedia: function (q) { return { matches: /prefers-reduced-motion: reduce/.test(q), addEventListener: noop, removeEventListener: noop }; } });
       const r = tryRender("SeasonRunway", SR);
-      redOk = r.ok && r.html.indexOf('data-testid="plan-runway-play"') < 0 && r.html.indexOf('data-testid="plan-runway-now"') < 0 && barsOf(r.html).length === PW.length && !/rw-on|rw-off/.test(r.html);
+      redOk = r.ok && r.html.indexOf('data-testid="plan-runway-play"') < 0 && r.html.indexOf('data-testid="plan-runway-now"') < 0 && barsOf(r.html).length === SR.weeks.length && !/rw-on|rw-off/.test(r.html);
       redDetail = r.ok ? "play " + (r.html.indexOf("plan-runway-play") >= 0) + ", bars " + barsOf(r.html).length : String(r.err && r.err.message);
       global.window = Object.assign({}, saveW, { matchMedia: function (q) { return { matches: false, addEventListener: noop, removeEventListener: noop }; } });
       const r2 = tryRender("SeasonRunway", SR);
       redOk = redOk && r2.ok && r2.html.indexOf('data-testid="plan-runway-play"') >= 0;
     } finally { global.window = saveW; }
     const rp = tryRender("SeasonRunway", Object.assign({}, SR, { reduced: true }));
-    propOk = rp.ok && rp.html.indexOf('data-testid="plan-runway-play"') < 0 && barsOf(rp.html).length === PW.length;
+    propOk = rp.ok && rp.html.indexOf('data-testid="plan-runway-play"') < 0 && barsOf(rp.html).length === SR.weeks.length;
   }
   assert("RW2-under-a-reduced-motion-render-the-Play-button-and-the-moving-line-are-absent-and-every-week-is-drawn-static-and-unhighlighted", redOk && propOk, redDetail + " · prop " + propOk);
   const srBody = (function () { const a = SRC.indexOf("function SeasonRunway(props) {"), b = SRC.indexOf("\n}\n", a); return a < 0 ? "" : SRC.slice(a, b); })();

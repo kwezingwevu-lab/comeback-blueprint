@@ -35350,7 +35350,7 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
       }).join(" ");
     };
     return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "rw", "data-testid": "plan-runway", "data-game": "classic", children: [
-      asked ? null : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "rw-top", children: [
+      asked || n < 2 ? null : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "rw-top", children: [
         /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { className: "btn-sm btn-ic rw-play", "data-testid": "plan-runway-play", "aria-label": "Play the runway week by week", "aria-pressed": playing ? "true" : "false", onClick: toggle, children: playing ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Pause, { "aria-hidden": "true" }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Play, { "aria-hidden": "true" }) }),
         /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "rw-now", "data-testid": "plan-runway-now", children: cur ? "GW" + cur.gw + " \xB7 " + one1(cur.ep) + " xP \xB7 captain " + cur.cap + (cur.chip ? " \xB7 " + cur.chip : "") : "" })
       ] }),

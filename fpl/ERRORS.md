@@ -3949,3 +3949,11 @@ CAUGHT: (1) calibration (f); (2) certainty 5. Both on the rehearsal block.
 FIX: `pipeline/score_ledger.cjs` writes "your team". `pipeline/certainty.cjs` makes no entry for a path whose eleven, armbands and hits are the plan's in every week; a Bench Boost week carries its bench in the eleven, so it still tells sides apart.
 RULE: a label from the game is not printed to a public file without asking whose name is in it. A call is made only where the two sides can score differently by choice.
 TEST: calibration (f) and certainty 174/174 on the rehearsal block.
+
+### E-313 · v110 · closed · the runway offered Play on a plan of one week, and a held fifteen was read against £100.0m (31 Dec 2026)
+WHAT: on the rehearsal GW19 block `qa/smoke.cjs` read 95/101 and `qa/buttons.cjs` 9/10. The page's own fault: with one planned week the season runway drew a Play button with nothing to play through. The suite's: the squad check held the saved fifteen, bought in GW3, to £100.0m after price rises had taken it to £100.1m.
+CAUSE: E-286's open part for the first; for the second, a budget rule for a new fifteen applied to one already held.
+CAUGHT: by running the browser suites on the rehearsal block.
+FIX: `src/ui.jsx` draws Play from two weeks up. `qa/smoke.cjs` plants a one-week and a longer plan, so both states are held on every block. `qa/buttons.cjs` holds the saved fifteen to what it costs today and any other to £100.0m, with shape and club limits as before.
+RULE: a control is drawn only where it does something.
+TEST: smoke and buttons on both blocks; new: `E-313-a-plan-of-one-week-draws-its-bar-and-no-Play`.

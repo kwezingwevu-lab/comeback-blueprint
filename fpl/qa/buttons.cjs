@@ -217,7 +217,10 @@ async function main() {
         return;
       }
       legalRuns++;
-      const r = E.legal15(ids, LIVE.elements);
+      // E-313 (31 Dec 2026): the saved fifteen is GW3's, held since, and players rise: on 31 December it cost £100.1m to buy. A fifteen the manager
+      // already holds is held to what it costs today; any other fifteen on screen is held to £100.0m, as before
+      const held = ids.slice().sort().join() === SAVED.slice().sort().join();
+      const r = held ? E.legal15(ids, LIVE.elements, Math.max(1000, SAVED.reduce(function (a, id) { return a + LIVE.elements.filter(function (e) { return e.id === id; })[0].now_cost; }, 0))) : E.legal15(ids, LIVE.elements);
       if (!r.ok) {
         illegal++;
         if (illegalDetail.length < 5) illegalDetail.push(where + " " + sq.source + ": " + r.reasons.join("; "));

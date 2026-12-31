@@ -2509,7 +2509,8 @@ function usePrefersReducedMotion(force) {
 }
 /* The season runway: the plan of record's weeks as extruded bars, chip weeks labelled and coloured. Play steps a highlight
    through the weeks once, about 600 ms a week, and says that week's figure, captain and chip in one short line; Pause stops
-   it. Time is the fourth dimension, never the only way to read a figure: under reduced motion Play is not drawn and the
+   it. A plan of one week has nothing to play through, so Play is not drawn there (E-313).
+   Time is the fourth dimension, never the only way to read a figure: under reduced motion Play is not drawn and the
    bars are static and unhighlighted. The timer is one timeout at a time, cleared on pause, on the end and on unmount. */
 function SeasonRunway(props) {
   if (!props || typeof props !== "object" || Array.isArray(props)) throw new TypeError("SeasonRunway: props must be an object");
@@ -2538,7 +2539,7 @@ function SeasonRunway(props) {
   const pts = function (a) { return a.map(function (q) { return rnd2(q[0]) + "," + rnd2(q[1]); }).join(" "); };
   return (
     <div className="rw" data-testid="plan-runway" data-game="classic">
-      {asked ? null : (
+      {asked || n < 2 ? null : (
         <div className="rw-top">
           <button className="btn-sm btn-ic rw-play" data-testid="plan-runway-play" aria-label="Play the runway week by week" aria-pressed={playing ? "true" : "false"} onClick={toggle}>
             {playing ? <Pause aria-hidden="true" /> : <Play aria-hidden="true" />}
