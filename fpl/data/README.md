@@ -7,6 +7,19 @@
 | `draft_league.cjs` | Pure shaping of the four public draft-league endpoints into the CONTRACT §3 `draft` league block. No network, no filesystem, no clock. Required by `fetch_live.cjs` and by the QA suites, so a suite can never pass against a copy of the shaping the fetcher does not run. | hand |
 | `validate_live.cjs` | 75 checks on `live.json` (keys, counts, shapes, no banned fields, ft derivation, league sizes, rival union, draft join). Exits 1 on any FAIL. | hand |
 | `weekly.js` | The WEEKLY STRATEGY ENGINE block: one `const WEEKLY = {…};` statement of decisions only (wildcard 15, captain, fallback, draft claims, draft XI, chip plan). `build.cjs` pastes it between the START/END markers. | hand, each Friday |
+| `refresh_players.cjs` | In-play update of ownership, status, injury news and chance of playing. Leaves the original snapshot time, prices, entry, plan and projections unchanged. | hand, during a locked gameweek |
+
+## During a locked gameweek
+
+After the deadline and before FPL officially closes the saved gameweek, run
+`node data/refresh_players.cjs`, then `node data/validate_live.cjs` and `npm run build`.
+The player check reads the public Classic bootstrap and updates only ownership,
+status, injury news and the chance of playing for existing players. New players
+the game has added are appended from the Classic and Draft bootstraps. It records
+`players_checked_at` separately. The original snapshot time, prices of existing
+players, entry, league tables, plan and projections keep their dates. If the
+gameweek closes or player identities change, use the full refresh pipeline. Run
+`node qa/refresh_players.cjs` to check the rollover guards and the score reconciliation.
 
 ## Refresh
 ```
