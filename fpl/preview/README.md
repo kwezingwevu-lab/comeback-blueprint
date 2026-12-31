@@ -45,11 +45,12 @@ On the private host only, enable `fpl-points-estimate` and route `/fpl/estimate.
 
 ## Maximise this gameweek
 
-On the home screen, choose **Classic** or **Draft** under **Maximise GW points**. The shortcut under **Menu → Maximise this gameweek** opens Classic. Each strategy shows its best projected net score for the open gameweek. The comparison is independent of league position.
+On the home screen, choose **Classic** or **Draft** under **Maximise weekly points**. The shortcut under **Menu → Maximise this gameweek** opens Classic. Each strategy shows its best projected net score for the open gameweek. The comparison is independent of league position.
 
-- Classic compares holding with up to two regular transfers. Prices are in tenths of a million. The search uses reconstructed selling prices, cash, formation and club limits, eligibility, recent starts, return-from-injury protection and rival ownership constraints. It subtracts four points per transfer beyond the verified allowance. Player estimates already account for minutes.
-- An unused Wildcard appears separately when the official window agrees with the model. This bounded search gives a conditional score, with stricter starting criteria on purchases. It cannot guarantee a global optimum. No points chips or Free Hit are simulated. The expandable outlook keeps both squads after the first week, reselects an XI and attacking captain for each later week from the saved model, and compares up to five weeks. It counts the opening hit once.
-- Draft compares legal lineups and bench order for the current roster, without transfers or a captain multiplier.
+- The January comparison ranks the best net score in the opening week first. Holding and up to two verified free transfers compete with two mutually exclusive Wildcard choices. One maximises the opening week and breaks ties by the month total. The other maximises the month. Both hold the resulting squad through the month, choose a fresh XI and attacking captain each week, and keep the designated forward. The search ignores rival ownership for this points objective. No hits, Free Hit or points chips enter this comparison.
+- A Wildcard requires an unused chip in a matching window. Every solved squad is rechecked against current flags, prices, the selling budget, protected players, formation and club limits. All fifteen require at least a 50% start projection. Buys need three consecutive starts and a start projection of at least 75%. The browser also checks alternatives with a bounded local search. Changes to prices or availability can invalidate the earlier optimum. The captain table uses 16,384 single-player draws before doubling. Solio Analytics supplies an independent comparison for matched players only.
+- Outside the January update the existing regular search retains its season safeguards and charges four points per transfer beyond the verified allowance. Without a checked roster the saved lineup is illustrative only.
+- Draft shows the confirmed XI separately from conditional signings. Each step chooses the largest remaining improvement to a legal starting XI. The next step assumes that move landed. Up to three distinct claims receive distinct alternatives after first choices are reserved. The waiver queue expires at the official cutoff. Free agents require a fresh reading after processing. No captain bonus, transfers or automatic claims are applied to the confirmed score.
 - The target defaults to one above the highest checked score from completed gameweeks this season. Draft uses saved league results. This does not establish a historical world record. Change the target to count outcomes at or above it. A higher-upside option appears only when a separate simulation confirms a better upper tail. The shortlist uses 1,024 shared simulations followed by 4,096 independent evaluation draws. Zero hits in a finite sample do not imply impossibility.
 
 On the owner-only preview host, enable the `fpl-match-status` and `fpl-weekly` meta flags. In the app directory, create a single handler using the following expression.
@@ -61,3 +62,14 @@ require("./preview/weekly.cjs").createWeekly(require("./data/live.json"), requir
 Route only `GET /fpl/weekly.json` to that handler. The client sends `X-FPL-Preview: weekly` on same-origin requests. Keep the host private. The header is a request check and does not authenticate a user. Never serve the input files or persist responses. The handler reads official public data and has no account actions.
 
 Visible panels recheck at expiry or on reconnect. Reuse ends at the earliest of five minutes from the oldest Classic input, ten minutes from Draft retrieval and the gameweek deadline. A changed fixture list stops the comparison. Offline or failed reads restrict the planner to a dated squad with no new transfers. Private changes after the public lock cannot be seen. Refresh the saved forecast and state after the supported deadline window. The date of the model and times of official checks are displayed separately.
+
+### Reproducing the January review
+
+Keep the issued model and season ledger intact. Use a clean scratch checkout to run the normal public pull, validation, state, bake, calibration, export and optional Solio stages after the last round is final. Pass its data folder and a fresh, private weekly response to the generator. Keep that response ephemeral and outside Git. The solver uses the existing Python pipeline dependencies.
+
+```sh
+node pipeline/attack_pool.cjs "$FRESH_DATA" "$PRIVATE_PACKET" Haaland > "$TMPDIR/weekly-form.json"
+node --test preview/*.test.cjs qa/*.test.cjs
+```
+
+Compare every player's weekly points to the scratch model before replacing `preview/weekly-form.json`. This file carries public form changes, team statistics, a dated second opinion and two proposed squads. It contains no private response, roster ledger or account details. Ship it alongside the private weekly handler. The browser applies the update to a separate engine only when the saved model version, event, deadline, fixtures and settled minutes agree. Rebuild the underlying season plan before the next rollover.

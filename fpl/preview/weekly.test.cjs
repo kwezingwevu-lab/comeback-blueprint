@@ -11,6 +11,7 @@ const date=t=>new Date(t).toISOString().replace(".000Z","Z");
 const me=70001, team=80001;
 const base="entry/"+me+"/", picks=base+"event/4/picks/", log=base+"transfers/";
 const boot="bootstrap-static/", history=base+"history/", fixtures="fixtures/?event=5";
+const minutes="event/4/live/";
 const secret="DO_NOT_PROJECT";
 function scenario() {
   const events=Array.from({length:38},(_,i)=>({
@@ -76,6 +77,7 @@ function scenario() {
   };
   const deps=id=>{
     if(id==="node:https")return transport;
+    if(id==="./weekly-form.json")return {};
     assert.equal(id,"./draft-feed.cjs");
     return {fetchDraft:async()=>{
       env.draftCalls++;
@@ -130,13 +132,132 @@ test("Verified benchmarks, independent of in-play scores, prices, FT, identities
   assert.deepEqual(v.draft.owned,s.state.squad.map(p=>p.id));
   assert.doesNotMatch(JSON.stringify(v),/DO_NOT_PROJECT|element_in_cost|manager|leagueEntryId|summary_event_points/);
   assert.equal(initial,JSON.stringify([s.live,s.state]));
-  assert.equal(s.reads.length,6);
+  assert.equal(s.reads.length,7);
+  assert(s.reads.some(r=>r.url===origin+minutes+"?format=json"));
   assert.equal(s.draftCalls,1);
   for(const {url,opts} of s.reads) {
     assert(url.startsWith(origin));
     assert.equal(opts.method??"GET","GET");
     assert.deepEqual(opts.headers,{Accept:"application/json","Cache-Control":"no-cache"});
     assert(opts.signal instanceof AbortSignal);
+  }
+});
+function waiverScenario() {
+  const s=scenario(), d=s.draft;
+  d.events[4].waivers_time=date(start+2*minute);
+  d.league={transaction_mode:"waivers"};
+  Object.assign(d.game,{marketIdle:true,waivers_processed:false});
+  const rival=team+1;
+  d.entries=[{leagueEntryId:team,waiverPick:2},{leagueEntryId:rival,waiverPick:1}];
+  d.rosters[rival]=Array.from({length:15},(_,i)=>201+i);
+  d.ownership=d.entries.flatMap(({leagueEntryId:owner})=>d.rosters[owner].map(code=>({code,owner,status:"o",owned:true})));
+  d.ownership.push({code:116,status:"a",owner:null,owned:false});
+  d.freeAgents=[116];
+  d.eligibleAgents=[116];
+  return s;
+}
+test("Waivers use stable Classic IDs, show priority and expire at the exact waiver cutoff",async()=>{
+  const s=waiverScenario(), {body}=await s.request();
+  assert.deepEqual(body.draft.waivers,[16]);
+  assert.equal(body.draft.waiverPick,2);
+  assert.equal(body.draft.available,undefined);
+  assert.equal(body.draft.waiverDeadline,s.draft.events[4].waivers_time);
+  assert.equal(Date.parse(body.expires),start+2*minute);
+  s.now+=2*minute;
+  const atCut=(await s.request()).body;
+  assert.equal(s.draftCalls,2);
+  assert.equal(atCut.draft.waivers,undefined);
+  assert.equal(atCut.draft.available,undefined);
+  assert.equal(atCut.draft.owned.length,15);
+});
+test("Draft ownership and claim eligibility remain independent",async()=>{
+  const s=waiverScenario();
+  s.draft.eligibleAgents=[];
+  assert.deepEqual((await s.request()).body.draft.waivers,[]);
+  assert.deepEqual(s.draft.freeAgents,[116]);
+  const invalid=waiverScenario();
+  invalid.draft.eligibleAgents.push(101);
+  assert.equal((await invalid.request()).body.draft.waivers,undefined);
+});
+test("Free agency requires a new sample after the cutoff and completed processing",async()=>{
+  for(const bad of [null,s=>s.draft.game.marketIdle=false,s=>s.draft.game.waivers_processed=false,
+    s=>s.draft.fetched_at=date(s.now-2*minute),s=>s.draft.league.transaction_mode="waivers"]) {
+    const s=waiverScenario();
+    s.now+=3*minute;
+    s.draft.fetched_at=date(s.now);
+    s.draft.game.waivers_processed=true;
+    s.draft.league.transaction_mode="free-agency";
+    if(bad) bad(s);
+    const {draft}=(await s.request()).body;
+    assert.deepEqual(draft.available,bad ? undefined : [16]);
+    assert.equal(draft.waivers,undefined);
+    assert.equal(draft.waiverPick,undefined);
+  }
+});
+test("Missing, locked, duplicate or disputed Draft rights leave only the verified roster",async()=>{
+  for(const bad of [s=>s.draft.ownership=null,s=>s.draft.entries[0].waiverPick=1,
+    s=>s.draft.events[4].waivers_time=null,s=>s.draft.game.marketIdle=false,
+    s=>s.draft.game.waivers_processed=true,s=>s.draft.league.transaction_mode="unknown",
+    s=>s.draft.freeAgents.push(116),s=>s.draft.freeAgents.push(101),
+    s=>s.draft.freeAgents.push(201),s=>s.draft.freeAgents.push(999),
+    s=>s.draft.ownership.at(-1).status="l",s=>s.draft.ownership.at(-1).owner=team,
+    s=>s.draft.ownership.at(-1).owned=true,s=>s.draft.rosters[team+1][0]=101,
+    s=>s.draft.ownership.push({...s.draft.ownership.at(-1)})]) {
+    const s=waiverScenario();
+    bad(s);
+    const {draft,classic}=(await s.request()).body;
+    assert.equal(draft.waivers,undefined);
+    assert.equal(draft.available,undefined);
+    assert.equal(draft.owned.length,15);
+    assert.equal(classic.owned.length,15);
+  }
+  const s=waiverScenario();
+  s.feeds[boot].elements.at(-1).status="i";
+  assert.deepEqual((await s.request()).body.draft.waivers,[]);
+});
+function settledScenario() {
+  const s=waiverScenario();
+  const elements=s.feeds[boot].elements;
+  while(elements.length<24) {
+    const i=elements.length+1;
+    const r={...elements[0],id:i,code:i+100};
+    elements.push(r);
+    s.live.elements.push({...r});
+  }
+  for(const list of [s.live.elements,elements]) list.forEach((p,i)=>{p.team=i<12?1:2;});
+  s.live.fixtures.push({id:399,event:4,team_h:1,team_a:2});
+  Object.assign(s.feeds[boot].events[3],{finished:true,data_checked:true});
+  s.feeds[minutes]={elements:elements.map(({id})=>{
+    const starts=Number(id%12!==0), yellow=Number(id===1), minutes=starts?90:0;
+    return {id,stats:{starts,minutes,yellow_cards:yellow,unrelated:secret},explain:[{fixture:399,stats:[
+      {identifier:"minutes",value:minutes},{identifier:"yellow_cards",value:yellow}]}]};
+  })};
+  return s;
+}
+test("Recent minutes require checked fixture evidence for the exact completed event",async()=>{
+  const s=settledScenario();
+  s.faults[minutes]={age:70};
+  const {body}=await s.request();
+  assert.equal(body.lastMatch.gw,4);
+  assert.equal(Object.keys(body.lastMatch.byId).length,24);
+  assert.deepEqual(body.lastMatch.byId[1],{starts:1,minutes:90,yellow:1});
+  assert.deepEqual(body.lastMatch.byId[12],{starts:0,minutes:0,yellow:0});
+  assert.equal(Date.parse(body.asOf),start-70000);
+  assert(!JSON.stringify(body.lastMatch).includes(secret));
+});
+test("Incomplete or contradictory match data never removes the Classic or Draft plans",async()=>{
+  for(const bad of [s=>s.feeds[boot].events[3].finished=false,s=>s.feeds[boot].events[3].data_checked=false,
+    s=>s.faults[minutes]={error:true},s=>s.faults[minutes]={age:300,secondAge:300},
+    s=>s.feeds[minutes].elements.pop(),s=>s.feeds[minutes].elements.at(-1).id=1,
+    s=>s.feeds[minutes].elements[0].stats.starts=0,s=>s.feeds[minutes].elements[0].stats.minutes=89,
+    s=>s.feeds[minutes].elements[0].stats.yellow_cards=0,s=>s.feeds[minutes].elements[0].explain[0].fixture=400,
+    s=>s.live.fixtures.at(-1).team_h=3]) {
+    const s=settledScenario();
+    bad(s);
+    const {body}=await s.request();
+    assert.equal(body.lastMatch,undefined);
+    assert.equal(body.classic.owned.length,15);
+    assert.deepEqual(body.draft.waivers,[16]);
   }
 });
 test("Missing Classic sources, ownership or price identity never create an assumed budget",async()=>{

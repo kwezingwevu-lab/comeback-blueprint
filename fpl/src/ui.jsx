@@ -101,6 +101,29 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
 .weekly .wk-target input{flex:1;min-width:65px;max-width:116px;background:var(--bg)}
 .weekly .wk-target button{padding:6px 9px;font-size:13px;background:var(--bg)}
 .weekly details{color:var(--dim);font-size:13px}
+.wk-launch{padding:12px;background:linear-gradient(112deg,var(--bg3),var(--bg2));border:1px solid var(--line);border-left:3px solid var(--grn);border-radius:12px}
+.wk-launch b{font-size:16px;min-width:142px}
+.wk-launch small{font-size:11px;color:var(--grn);display:block;margin-bottom:4px;letter-spacing:1px;text-transform:uppercase}
+.weekly .wk-decision{border-left:3px solid var(--grn);padding:10px 12px;margin-top:12px;border-radius:4px 12px 12px 4px;background:var(--bg3)}
+.weekly .wk-decision strong{color:var(--grn)}
+.weekly .wk-claims{list-style:none;counter-reset:claim;margin:8px 0;padding:0}
+.weekly .wk-claims li{display:grid;grid-template-columns:22px 1fr auto;gap:2px 6px;border-top:1px solid var(--line);padding:10px 0;font-size:13px}
+.weekly .wk-claims li:before{counter-increment:claim;content:counter(claim);border-radius:6px;background:var(--grn);color:var(--bg);font-weight:800;text-align:center;height:20px}
+.weekly .wk-claims small{grid-column:2/-1;color:var(--dim);font-size:12px}
+.weekly .wk-series{display:flex;align-items:flex-end;gap:4px;padding-top:10px}
+.weekly .wk-series div{flex:1;min-width:0;text-align:center;background:var(--bg3);border-radius:6px;padding:5px 0;font-variant-numeric:tabular-nums}
+.weekly .wk-series div:first-child{color:var(--grn);box-shadow:inset 0 -2px var(--grn)}
+.weekly .wk-series small{line-height:1.3}
+.weekly .wk-series b{display:block;font-size:15px}
+.weekly .wk-arms{width:100%;font-size:12px;border-collapse:collapse;text-align:right;font-variant-numeric:tabular-nums}
+.weekly .wk-arms td,.weekly .wk-arms th{padding:7px 2px;border-bottom:1px solid var(--line)}
+.weekly .wk-arms tr>:first-child{text-align:left}
+.weekly .wk-arms tbody tr:first-child{color:var(--grn)}
+.weekly .wk-player small,.weekly .wk-pair small{color:var(--dim);font-size:12px}
+.weekly .wk-pair{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 6px;margin-bottom:7px}
+.weekly .wk-pair b{color:var(--grn)}
+.weekly .wk-pair small{font-variant-numeric:tabular-nums}
+@media(max-width:470px){.weekly .wk-routes{grid-template-columns:repeat(2,minmax(0,1fr))}.weekly .wk-routes button:only-child{grid-column:1/-1}.wk-launch b{flex-basis:100%}.wk-launch .btn-sm{flex:1}}
 .scout{font-size:14px;line-height:1.45;overflow-wrap:anywhere;background:var(--bg2)}
 .scout-head,.scout-step,.scout-modes{display:flex;justify-content:space-between;gap:6px;align-items:center}
 .scout h2,.scout h3{margin:2px 0 0;font-size:21px;font-weight:750;letter-spacing:-.4px;line-height:1.22}
@@ -2008,6 +2031,7 @@ function NextPlanPanel(props) {
   const rows4 = "minmax(0,1fr) 44px 44px 58px", rows3 = "30px minmax(0,1fr) 58px 44px";
   return (
     <div className="npl" data-testid={id}>
+      {v.part!=="redraft" && privateEnabled("fpl-weekly") ? <div className="note note-w">Earlier saved plan. Use Maximise weekly points for the latest squad and eligibility checks.</div> : null}
       {props.check ? <PlanCheck game={v.part} note={props.check} /> : null}
       <div className="note note-w" data-testid={id + "-status"}>{str(v.status) + (str(v.made) ? " Decided " + v.made + " SAST" : "") + (str(v.data) ? "; every figure recalculated on the data of " + v.data + " SAST." : ".")}</div>
       {arr(v.warn).length ? <div className="note note-a" data-testid={id + "-warn"}>{arr(v.warn).map(function (t, i) { return <div key={"nw" + i}>{str(t)}</div>; })}</div> : null}
@@ -6122,6 +6146,38 @@ function useWeeklySnapshot(enabled, windowInfo) {
   return { sample, status, refresh:() => setRetry(n => n+1) };
 }
 
+function WeeklyLaunch({mc, now, jump}) {
+  const open=weeklyWindow(mc,now);
+  if (!open) return null;
+  const phase=mc.MC.gw.phases?.find(p=>open.gw>=p.start && open.gw<=p.stop);
+  return <div className="wk-launch">
+    <b><small>{(phase?.name || "Gameweek") + " · GW" + open.gw}</small>Maximise weekly points</b>
+    <button className="btn-sm" data-weekly="classic" onClick={() => jump("plan-week","plan")}>Classic</button>
+    <button className="btn-sm" data-weekly="draft" onClick={() => jump("df-week","draft")}>Draft</button>
+  </div>;
+}
+
+function WeeklyClaimsPanel({market, baseline, name}) {
+  if (!market) return null;
+  return <div className="wk-decision" data-testid="weekly-claims">
+    <div className="scout-kicker">{market.queued ? "Waiver priority " + market.pick : "Free agents"}</div>
+    <strong>{market.queued ? "Submit by " : "Act before "}{sastDate(market.until)} SAST</strong>
+    {market.claims.length ? <>
+      <ol className="wk-claims">{market.claims.map(row=><li key={row.in}>
+        <b>{name(row.in)}</b><strong>{"+"+row.gain.toFixed(2)}</strong>
+        <small>{"Drop "+name(row.out)}</small>
+        {row.backup ? <small>{"Backup · "+name(row.backup)+" (+"+row.backupGain.toFixed(2)+")"}</small> : null}
+      </li>)}</ol>
+      <div>{"If all first choices land, "+baseline.net.toFixed(2)+" → "}<strong>{market.net.toFixed(2)} pts</strong></div>
+      <div className="dim">Each gain assumes the earlier moves succeed. Use the same drop for a backup. Check your roster after processing.</div>
+      <details><summary>XI if all first choices land</summary>
+        <p>{market.xi.map(name).join(", ")}</p><p>{"Bench · "+market.bench.map(name).join(", ")}</p>
+      </details>
+    </> : <p>No eligible swap improves the current XI.</p>}
+    <div className="scout-source">{market.count + " eligible targets checked. Only your confirmed roster scores below."}</div>
+  </div>;
+}
+
 function WeeklyPoints({ctx, mc, game, locked}) {
   const draft = game === "draft", enabled = privateEnabled("fpl-weekly");
   const now = Number(ctx?.now), windowInfo = weeklyWindow(mc, now);
@@ -6132,12 +6188,14 @@ function WeeklyPoints({ctx, mc, game, locked}) {
   const current = enabled ? Math.max(now,Date.now()) : now;
   const verified = weeklySampleValid(source.sample,windowInfo,current) ? source.sample : null;
   const checking = source.status.startsWith("Checking");
-  const gw = windowInfo?.gw, model = mc?.MC, E = mc?.E;
+  const active=React.useMemo(()=>weeklyModel(mc,verified,MCEngine.create),[mc.MC,mc.E,verified]);
+  const gw = windowInfo?.gw, model = active.MC, E = active.E;
+  const form=active.attack, phase=model.gw.phases?.find(x=>x.start===gw);
   const benchmark = weeklyBenchmarks(mc,verified,draft,gw);
   const target = custom || benchmark.target;
   const plans = React.useMemo(function () {
     if (!gw || (checking && !verified)) return null;
-    return weeklyPlans(mc,ctx,verified,draft,current,locked);
+    return weeklyPlans(active,ctx,verified,draft,current,locked);
   }, [ctx, model, E, verified, draft, gw, checking, locked]);
   const route = plans?.routes.find(r => r.key === choice) || plans?.routes[0];
   const risk = React.useMemo(function () {
@@ -6150,19 +6208,26 @@ function WeeklyPoints({ctx, mc, game, locked}) {
   const alternative = risk && risk.primary !== risk.upside;
   const chosen = selected?.candidate || route?.candidates[0];
   const fixed = v => v.toFixed(1);
-  const signed = v => (v > 0.049 ? "+" : "") + fixed(v);
-  const regular = plans?.routes.find(r => r.key !== "wc")?.candidates[0];
+  const score = v => v.toFixed(form ? 2 : 1);
+  const signed = v => (v > 0.0049 ? "+" : "") + score(v);
+  const regular = plans?.routes.find(r => r.key === "moves" || r.key === "hold")?.candidates[0];
   const own = plans?.owned || [];
   const starters = chosen?.xi || [], squad = starters.concat(chosen?.bench || []);
   const ins = squad.filter(n => !own.includes(n));
   const outs = own.filter(n => !squad.includes(n));
   const hold = plans?.routes.find(r => r.key === "hold")?.candidates[0];
-  const wildcard = route?.key === "wc";
+  const wildcard = route?.key === "wc" || route?.key === "month";
+  const month = form && chosen && !draft ? weeklyMonth(E,gw,form.through,chosen) : null;
+  const compare = form && plans?.routes.find(r => r.key===(route?.key==="month"?"wc":"month"));
+  const rival = month && compare ? weeklyMonth(E,gw,form.through,compare.candidates[0]) : null;
+  const arms = React.useMemo(()=>form && chosen && !draft ? weeklyArmbands(E,gw,chosen,plans.caps) : [],[E,gw,chosen,form,draft,plans]);
+  const fixture = id=>E.parts(E.P[id],gw).det.map(f=>f.f.o+" ("+f.f.ha+")").join(" · ");
   const compareWith = wildcard ? regular : hold;
   const outlook = !draft && chosen?.moves && compareWith ? weeklyOutlook(E,gw,chosen,compareWith) : null;
   const reference = wildcard ? "the best plan without a chip" : "holding";
   const name = id => E.P[id].n + " (" + E.P[id].t + ")";
-  const moveList = list => list.slice().sort((a,b) => E.P[a].p-E.P[b].p).map(name).join(", ");
+  const ordered = list => list.slice().sort((a,b) => E.P[a].p-E.P[b].p);
+  const moveList = list => ordered(list).map(name).join(", ");
   const hitRate = selected && selected.hits != null ? selected.hits + " of " + selected.n.toLocaleString("en-GB") +
     " simulations reached " + target + " points." : "";
   const setTarget = e => {
@@ -6174,20 +6239,28 @@ function WeeklyPoints({ctx, mc, game, locked}) {
     <div className="scout weekly" data-testid="weekly-points">
       {!gw ? <div className="note">No open gameweek in this forecast. Refresh the model before planning changes.</div> : <>
         <div className="scout-head">
-          <div><div className="scout-kicker">{(draft ? "Draft" : "Classic") + " · GW" + gw}</div>
-            <h2>Maximise weekly points</h2></div>
+          <div><div className="scout-kicker">{form ? "GW"+gw+" · Maximise points" : (draft ? "Draft" : "Classic") + " · GW" + gw}</div>
+            <h2>{form ? phase.name + (draft ? " · Draft" : " · Classic") : "Maximise weekly points"}</h2></div>
           {enabled ? <button className="btn-sm" onClick={source.refresh} disabled={checking}>Refresh</button> : null}
         </div>
         <div className="scout-source" role="status">{status}</div>
         {plans?.reason ? <div className="note note-w">{plans.reason}</div> : null}
         {chosen ? <>
+          {draft ? (plans.market ? <WeeklyClaimsPanel market={plans.market} baseline={hold} name={name} /> :
+            form ? <div className="note">The market is closed or unverified. Refresh after the waiver run.</div> : null) : form ? <div className="wk-decision" data-testid="weekly-direction">
+            <div className="scout-kicker">{wildcard ? "Wildcard · " + (route.key==="month"?"Whole month":"This week") : route.label}</div>
+            <strong>{name(chosen.captain) + " captain · " + name(chosen.vice) + " vice"}</strong>
+            <div>{chosen.moves + " transfers · no hit · £" + fixed((plans.budget-chosen.cost)/10) + "m left"}</div>
+            {wildcard ? <div className="dim">{"Confirm the Wildcard is active before making these moves. It expires at the GW"+verified.classic.wildcardEnd+" deadline on "+sastDate(plans.deadline)+" SAST. Check prices and team news first."}</div> : null}
+          </div> : null}
           {plans.routes.length > 1 ? <div className="wk-routes" role="group" aria-label="Compare strategies">
             {plans.routes.map((r,i) => <button key={r.key} data-route={r.key} aria-pressed={r === route}
               onClick={() => {setChoice(r.key); setBold(false);}}>
-              <span>{r.label}</span><b>{fixed(r.candidates[0].net)}</b>{!i ? <small>Best net</small> : null}
+              <span>{r.label}</span><b>{score(r.candidates[0].net)}</b><small>{r.key==="month" || r.key==="wc"?"Wildcard":r.key==="moves"?"No chip":"Current XI"}{!i?" · Best":""}</small>
             </button>)}
           </div> : null}
           <div className="dim">{draft ? "Best XI from this roster. No captain bonus." :
+            form ? "Ranked by projected points this week, after transfer costs." :
             verified ? "Ranked by projected net points after transfer costs." :
             "Last saved fifteen. Live prices and squad checks are required for transfer comparisons."}</div>
           {alternative ? <div className="scout-modes" role="group" aria-label="Scoring approach">
@@ -6199,7 +6272,7 @@ function WeeklyPoints({ctx, mc, game, locked}) {
               <span className="scout-kicker">{alternative && bold ? "Higher upside" : route.label}</span>
               <span className="dim">{sastDate(plans.deadline) + " SAST"}</span>
             </div>
-            <div className="wk-score"><strong>{fixed(chosen.net)}</strong> projected net points</div>
+            <div className="wk-score"><strong>{score(chosen.net)}</strong> projected net points</div>
             {!draft && hold && route.key !== "hold" ? <div className="scout-summary">{signed(chosen.net-hold.net) + " vs holding"}</div> : null}
             {selected ? <>
               <div className="wk-band" aria-label="Simulated net score percentiles">
@@ -6211,7 +6284,25 @@ function WeeklyPoints({ctx, mc, game, locked}) {
                 signed(risk.upside.candidate.net-risk.primary.candidate.net) + " projected points with the higher-upside option."}</div> :
                 <div className="dim">No separate option improved the high-end result in the second simulation.</div>}
             </> : <div className="dim">The scoring range could not be verified.</div>}
-            {wildcard ? <div className="note note-w">{regular ? signed(chosen.net-regular.net) + " this week vs " + reference + ". " : ""}
+            {month ? <div className="wk-decision" data-testid="month-totals">
+              <b>{phase.name + " · " + month.total.toFixed(2) + " projected pts"}</b>
+              <div className="wk-series">{month.weeks.map(w=><div key={w.gw}><small>{"GW"+w.gw}</small><b>{fixed(w.points)}</b></div>)}</div>
+              {rival ? <p>{signed(chosen.net-rival.weeks[0].points)+" this week, "+signed(month.total-rival.total)+" over "+phase.name+" vs the "+(compare.key==="month"?"month-first":"week-first")+" Wildcard."}</p> : null}
+              <details><summary>Captain plan for the month</summary>
+                {month.weeks.map(w=><div key={w.gw}>{"GW"+w.gw+" · "+name(w.captain)+" · "+w.points.toFixed(2)}</div>)}
+                <p>No more transfers or chips. Later fixtures and lineups can change.</p>
+              </details>
+            </div> : null}
+            {arms.length ? <details data-testid="weekly-armbands">
+              <summary>Captain upside and second opinion</summary>
+              <table className="wk-arms"><thead><tr><th>Player</th><th>Model</th><th>Solio</th><th>10+</th><th>15+</th></tr></thead>
+                <tbody>{arms.map(a=><tr key={a.id}><td>{E.P[a.id].n}</td><td>{a.net.toFixed(2)}</td>
+                  <td>{form.second?.points[a.id]?.toFixed(2) || "—"}</td>
+                  <td>{fixed(a.ten*100)+"%"}</td><td>{fixed(a.fifteen*100)+"%"}</td></tr>)}</tbody></table>
+              <p>Before doubling. The last two columns show the chance of reaching 10 or 15 points in 16,384 simulated matches. The first row is your selected captain.</p>
+              {form.second ? <p>{"Solio Analytics checked "+sastDate(form.second.at)+" SAST. A dash means no matching projection."}</p> : null}
+            </details> : null}
+            {wildcard && !form ? <div className="note note-w">{regular ? signed(chosen.net-regular.net) + " this week vs " + reference + ". " : ""}
               {"This Wildcard expires at the GW" + verified.classic.wildcardEnd + " deadline. These moves assume the Wildcard is active. Check the longer-term cost before deciding."}</div> : null}
             {outlook ? <details className="wk-outlook">
               <summary>{"GW" + gw + "–" + outlook.end + " · " + signed(outlook.gain) + " projected points vs " + reference}</summary>
@@ -6223,14 +6314,23 @@ function WeeklyPoints({ctx, mc, game, locked}) {
                 <div><dt>Captain</dt><dd><b>{name(chosen.captain)}</b>{" · " + fixed(2*E.ep(E.P[chosen.captain],gw)) + " with armband"}</dd></div>
                 <div><dt>Vice-captain</dt><dd>{name(chosen.vice)}</dd></div>
                 {verified ? <div><dt>Budget</dt><dd>{"£" + fixed((plans.budget-chosen.cost)/10) + "m left · " +
-                  (route.key === "wc" ? "Wildcard" : Number.isInteger(plans.free) ? plans.free + " free transfers" : "Free transfers unverified")}</dd></div> : null}
+                  (wildcard ? "Wildcard" : Number.isInteger(plans.free) ? plans.free + " free transfers" : "Free transfers unverified")}</dd></div> : null}
                 <div><dt>Moves</dt><dd>{chosen.moves + " transfers · " + chosen.hit + " points deducted"}</dd></div>
-                {ins.length ? <><div><dt>Out</dt><dd>{moveList(outs)}</dd></div><div><dt>In</dt><dd>{moveList(ins)}</dd></div></> : null}
+                {ins.length && form ? <div><dt>Changes</dt><dd>
+                  {ordered(outs).map((out,i)=>{
+                    const incoming=ordered(ins)[i];
+                    const left=plans.details.get(out).cost, right=plans.details.get(incoming).cost;
+                    return <div className="wk-pair" key={out}><span>{E.P[out].n+" → "}<b>{E.P[incoming].n}</b></span>
+                      <small>{"£"+fixed(left/10)+"m → £"+fixed(right/10)+"m"}</small></div>;
+                  })}
+                  <small>Matched by position. Confirm all moves together and use your actual sale prices.</small>
+                </dd></div> : ins.length ? <><div><dt>Out</dt><dd>{moveList(outs)}</dd></div><div><dt>In</dt><dd>{moveList(ins)}</dd></div></> : null}
               </> : null}
               {[1,2,3,4].map(role => <div key={role}>
                 <dt>{["","Goalkeeper","Defence","Midfield","Forwards"][role]}</dt>
                 <dd>{starters.filter(id => E.P[id].p === role).map(id =>
-                  <div key={id} className="wk-player"><span>{name(id)}</span><b>{fixed(E.ep(E.P[id],gw))}</b></div>)}</dd>
+                  <div key={id} className="wk-player"><span>{name(id)}
+                    {form ? <small>{fixture(id)+" · "+Math.round(100*plans.details.get(id).pStart)+"% start"}</small> : null}</span><b>{fixed(E.ep(E.P[id],gw))}</b></div>)}</dd>
               </div>)}
               <div><dt>Bench order</dt><dd>{chosen.bench.map(name).join(", ")}</dd></div>
             </dl>
@@ -6254,12 +6354,14 @@ function WeeklyPoints({ctx, mc, game, locked}) {
             <summary>How the scores were compared</summary>
             <p>Projected points include expected minutes. The range uses shared match outcomes and automatic substitutions. {draft ?
               "The Draft comparison changes starters and bench order only." :
+              form ? "Classic tests a hold and up to two free transfers. The Wildcard compares the strongest weekly squad with a month-long squad, keeping the designated forward and requiring three recent starts and a 75% start projection for buys. The live check rejects unaffordable or flagged lineups. No points chips are counted." :
               "Classic adds the captain bonus, with vice cover in simulations. The ordinary search considers up to two transfers. The separate Wildcard search is approximate. Points chips are excluded."}</p>
             {risk ? <p>{risk.count + " shortlisted options for this strategy. The upside check ranks the 99th percentile first, then the 90th. A separate set of 4,096 simulations checks the result. Penalty events, own goals and dismissals are omitted."}</p> : null}
             <p>Standings do not affect the ranking. A target measures how often a score was reached. The model cannot predict an all-time record or a guaranteed win.</p>
           </details>
         </> : null}
         <div className="scout-source">{"Forecast " + sastDate(model.asOf) + " SAST." +
+          (form ? " Form through GW"+(gw-1)+". Team news assumptions from "+sastDate(model.intel.asOf)+" SAST." : "") +
           (verified ? " Official FPL inputs as of " + sastDate(verified.asOf) + " SAST. Recheck due by " + sastDate(verified.expires) + " SAST." : "") +
           (draft ? " Draft highs use saved league results." : " Private changes after the latest lock are unknown.")}</div>
       </>}
@@ -9414,11 +9516,7 @@ export default function App() {
         <Boundary key={ui.mode + ui.tab}>
           {showLanding ? (
             <div>
-              {weeklyWindow(mc,ctx.now) ? <div className="wk-launch">
-                <b>{"Maximise GW" + weeklyWindow(mc,ctx.now).gw + " points"}</b>
-                <button className="btn-sm" data-weekly="classic" onClick={() => jump("plan-week","plan")}>Classic</button>
-                <button className="btn-sm" data-weekly="draft" onClick={() => jump("df-week","draft")}>Draft</button>
-              </div> : null}
+              <WeeklyLaunch mc={mc} now={ctx.now} jump={jump} />
               <GwActionCard plan={plan} ctx={ctx} onJump={jump} mode={ui.mode} reveals={ui.reveals} onReveal={on.rev} onConfirm={onConfirm} mc={mc} />
               <div className="note" data-testid="standing">
                 {ctx.hoursToDeadline <= 0 ? "Saved standings · " : ""}{standingText(ctx)}

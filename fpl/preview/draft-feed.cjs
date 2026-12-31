@@ -88,7 +88,7 @@ async function fetchDraft(live) {
       const q=draft.get(i);
       check(q.code===p.code && q.element_type===p.element_type && q.team===p.team);
     }
-    const rosters=Object.fromEntries(entries.map(e=>[e.leagueEntryId,[]])), ownership=[], freeAgents=[];
+    const rosters=Object.fromEntries(entries.map(e=>[e.leagueEntryId,[]])), ownership=[], freeAgents=[], eligibleAgents=[];
     for (const row of status.element_status) {
       const p=draft.get(row.element), q=classic.get(p.code);
       const owned=row.status==="o";
@@ -100,6 +100,10 @@ async function fetchDraft(live) {
       const holder=owned?byEntry.get(row.owner).id:null;
       if (owned) rosters[holder].push(p.code);
       if (row.status==="a") freeAgents.push(p.code);
+      // Ownership status "a" alone also includes unavailable footballers.
+      // A locked release or a doubt in Draft is never a verified option.
+      if (row.status==="a" && p.status==="a" &&
+          [null,100].includes(p.chance_of_playing_next_round)) eligibleAgents.push(p.code);
       ownership.push({code:p.code,status:row.status,owner:holder,owned});
     }
     for (const roster of Object.values(rosters)) {
@@ -134,8 +138,9 @@ async function fetchDraft(live) {
         row.pointsFor===games.reduce((s,[a])=>s+a,0) && row.pointsAgainst===games.reduce((s,[,b])=>s+b,0));
       return row;
     });
-    return {fetched_at:new Date(at).toISOString(),game:{current_event:gw,next_event:next,waivers_processed:game.waivers_processed},
-      league:{scoring:"h",transaction_mode:mode},me:{leagueEntryId:owner},events,entries,rosters,ownership,freeAgents,matches,standings};
+    return {fetched_at:new Date(at).toISOString(),game:{current_event:gw,next_event:next,waivers_processed:game.waivers_processed,
+        marketIdle:game.processing_status==="n"},
+      league:{scoring:"h",transaction_mode:mode},me:{leagueEntryId:owner},events,entries,rosters,ownership,freeAgents,eligibleAgents,matches,standings};
   } catch {throw new Error("Draft check unavailable");}
   finally {agent.destroy();}
 }

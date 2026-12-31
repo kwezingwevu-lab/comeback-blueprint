@@ -3926,6 +3926,16 @@ CAUSE: Git simplified the path history on a merge whose first parent had the sam
 RULE: Walk both parents with full history for each deadline query. Limit the search to commits reachable from HEAD and check the gameweek before using the result.
 TEST: The merge fixture checks both sets of paths. Removing full history or widening the search to unrelated tips breaks the check. The proposed merge passed 178 of 178 certainty checks with the fix.
 
+### E-316 · v110 · the January comparison depended on pre-deadline form (31 Dec 2026)
+CAUSE: The saved season forecast ended at GW17. GW18 changed starts, flags and prices. The regular search also excluded popular players even for a points-only decision.
+RULE: Reconcile the finished round against the private read model. Keep January free of hits, test opening-week and whole-month squads independently, and verify all fifteen again before presenting either choice.
+TEST: All 2,980 refreshed player projections agreed with the isolated model. A conflicting form row, price change, unavailable player or locked sale cannot validate a saved option.
+
+### E-317 · v110 · waiver targets and roster ownership need separate checks (31 Dec 2026)
+CAUSE: The opponent planner needs all unowned players. A waiver also needs a fit eligible player in the correct market window. Reserving a fallback too early could displace a stronger first choice.
+RULE: Keep ownership and eligibility separate. Refit the XI after each hypothetical signing, reserve all primary choices before alternatives and expire the queue at the waiver cutoff.
+TEST: Collector, cutoff, processing, roster, backup uniqueness and conditional score tests pass.
+
 ### E-305 · v110 · closed · ownership and flags drifted while GW18 was in play; a full refresh was not yet allowed (31 Dec 2026)
 WHAT: GitHub's `gate` on pull request 30 at 59b1a2d went red at `qa/verify.sh`, 36 of 38: `live-ownership-drift-within-1.5pp` (Evanilson 1.60pp) and `live-plan-player-status-and-chance-match` (Hill status a → d, 75%). The snapshot is still the 29 December 07:10Z pull. By 31 December morning Tavernier's ownership had moved 3.20pp. The manager's rule is one full refresh per gameweek, inside 24 hours of the deadline, and only after Draft waivers. That window opens 31 December 20:30 SAST.
 CAUSE: ownership, status, news and chance keep moving after the deadline. The live checks compare those fields to the saved snapshot. A full chain refresh would also move `next_event` to 19 while GW18 is unfinished.

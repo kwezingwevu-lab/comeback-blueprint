@@ -3,6 +3,7 @@
 // identity. The browser supplies neither an entry number nor a player list.
 const https = require("node:https");
 const {fetchDraft} = require("./draft-feed.cjs");
+const form = require("./weekly-form.json");
 const FIVE = 300000;
 const isInt = Number.isSafeInteger;
 const id = n => isInt(n) && n > 0;
@@ -188,7 +189,42 @@ function classicSquad({live,state,boot,entry,history,chips,picks,ledger,prices,f
   }
   return {owned,sell,bank,...allowances(weeks,history,chips,event,boot,live,state),prices,flagged};
 }
-function draftSquad(d,live,state,gw,deadline,byCode,prices,now) {
+// Roster and player-market checks are independent. A temporarily closed
+// market must not hide the XI or turn pending claims into signed players.
+function draftMarket(d,gw,byCode,prices,flagged,now) {
+  const events=index(d.events), waiverDeadline=events.get(gw).waivers_time;
+  const cut=instant(waiverDeadline);
+  check(instant(events.get(gw-1).deadline_time)<cut && cut<instant(events.get(gw).deadline_time) &&
+    d.game.marketIdle===true);
+  const queue=now<cut && d.game.waivers_processed===false && d.league.transaction_mode==="waivers";
+  const agency=now>=cut && Date.parse(d.fetched_at)>=cut && d.game.waivers_processed===true &&
+    d.league.transaction_mode==="free-agency";
+  check(queue || agency);
+  const entries=index(d.entries,"leagueEntryId"), owners=index(d.ownership,"code");
+  check(entries.size>1 && entries.size===Object.keys(d.rosters).length &&
+    index(d.entries,"waiverPick").size===entries.size && d.entries.every(e=>e.waiverPick<=entries.size));
+  const held=new Set();
+  for (const k of entries.keys()) {
+    check(d.rosters[k].length===15);
+    for(const code of d.rosters[k]) {
+      const o=owners.get(code);
+      check(!held.has(code) && o.status==="o" && o.owner===k && o.owned===true);
+      held.add(code);
+    }
+  }
+  check(Array.isArray(d.freeAgents) && d.freeAgents.length===new Set(d.freeAgents).size);
+  check(Array.isArray(d.eligibleAgents));
+  const eligible=new Set(d.eligibleAgents);
+  check(eligible.size===d.eligibleAgents.length && d.eligibleAgents.every(c=>d.freeAgents.includes(c)));
+  const ids=[], blocked=new Set(flagged);
+  for(const code of d.freeAgents) {
+    const o=owners.get(code), player=byCode.get(code);
+    check(!held.has(code) && o.status==="a" && o.owner===null && o.owned===false);
+    if(eligible.has(code) && player && money(prices[player.id]) && !blocked.has(player.id)) ids.push(player.id);
+  }
+  return queue ? {waivers:ids,waiverDeadline,waiverPick:entries.get(d.me.leagueEntryId).waiverPick} : {available:ids};
+}
+function draftSquad(d,live,state,gw,deadline,byCode,prices,flagged,now) {
   const team=live.draft.me.leagueEntryId;
   check(state.draft.league_id===live.draft.league_id && state.draft.entry_id===live.draft.me.entryId &&
     d.me.leagueEntryId===team && d.game.next_event===gw && d.game.current_event===gw-1 &&
@@ -197,7 +233,42 @@ function draftSquad(d,live,state,gw,deadline,byCode,prices,now) {
   check(at<=now && now-at<2*FIVE);
   const owned=d.rosters[team].map(code=>byCode.get(code).id);
   check(owned.length===15 && new Set(owned).size===15 && owned.every(i=>money(prices[i])));
-  return {owned,deadline,checked:d.fetched_at};
+  const roster={owned,deadline,checked:d.fetched_at};
+  try {Object.assign(roster,draftMarket(d,gw,byCode,prices,flagged,now));} catch { /* XI only. */ }
+  return roster;
+}
+// Accept only checked, settled player totals. Match the official per-fixture
+// evidence to the saved calendar, including blanks and doubles, and require
+// eleven starters per team per fixture before using any minutes.
+function settledMinutes(data,week,boot,live,prices) {
+  check(week.finished===true && week.data_checked===true);
+  const players=index(boot.elements), rows=index(data.elements);
+  const fixtures=index(live.fixtures.filter(f=>f.event===week.id));
+  check(fixtures.size>0 && players.size===rows.size);
+  const counts=new Map(), byId={};
+  for(const f of fixtures.values()) {
+    check(id(f.team_h) && id(f.team_a) && f.team_h!==f.team_a);
+    for(const team of [f.team_h,f.team_a]) counts.set(team,(counts.get(team)||0)+11);
+  }
+  for(const [i,r] of rows) {
+    const team=players.get(i).team, {starts,minutes,yellow_cards:yellow}=r.stats;
+    const games=index(r.explain,"fixture");
+    let mins=0, cards=0;
+    for(const [key,e] of games) {
+      const f=fixtures.get(key);
+      check([f.team_h,f.team_a].includes(team) && Array.isArray(e.stats));
+      for(const s of e.stats) {
+        if(s.identifier==="minutes") mins+=s.value;
+        if(s.identifier==="yellow_cards") cards+=s.value;
+      }
+    }
+    check([starts,minutes,yellow].every(n=>isInt(n) && n>=0) && starts<=games.size &&
+      minutes===mins && minutes<=90*games.size && yellow===cards && yellow<=games.size);
+    if(starts) counts.set(team,counts.get(team)-starts);
+    if(money(prices[i])) byId[i]={starts,minutes,yellow};
+  }
+  check([...counts.values()].every(n=>n===0));
+  return {gw:week.id,byId};
 }
 async function load(live,state) {
   const baseline=live.current_event, owner=live.entry.id;
@@ -211,14 +282,14 @@ async function load(live,state) {
   const start=instant(calendar.get(event).deadline_time);
   const deadline=calendar.get(gw).deadline_time, end=instant(deadline);
   check(start<=Date.now() && Date.now()<end);
-  const agent=new https.Agent({proxyEnv:process.env,keepAlive:true,maxSockets:6});
+  const agent=new https.Agent({proxyEnv:process.env,keepAlive:true,maxSockets:7});
   try {
     const signal=AbortSignal.timeout(14000), prefix="entry/"+owner+"/";
     const read=p=>request(p,agent,signal).then(r=>r.at>=start?r:null).catch(()=>null);
-    const [root,fixture,personal,results,eleven,moves,d]=await Promise.all([
+    const [root,fixture,personal,results,eleven,moves,d,stats]=await Promise.all([
       read("bootstrap-static/"), read("fixtures/?event="+gw), read(prefix),
       read(prefix+"history/"), read(prefix+"event/"+event+"/picks/"), read(prefix+"transfers/"),
-      fetchDraft(live).catch(()=>null)
+      fetchDraft(live).catch(()=>null),read("event/"+event+"/live/")
     ]);
     const boot=root.data, weeks=index(boot.events), now=Date.now();
     check(now<end && weeks.size===38 && boot.events.filter(e=>e.is_current).length===1 &&
@@ -235,12 +306,23 @@ async function load(live,state) {
       classic=classicSquad({live,state,boot,entry,history,chips:results.data.chips,picks:eleven.data,
         ledger:moves.data,prices,flagged,weeks,event});
     } catch { /* Missing or inconsistent prices leave only the benchmark and market. */ }
-    try {draft=draftSquad(d,live,state,gw,deadline,byCode,prices,now);} catch { /* Independent game. */ }
+    try {draft=draftSquad(d,live,state,gw,deadline,byCode,prices,flagged,now);} catch { /* Independent game. */ }
+    let lastMatch;
+    if(stats && now-stats.at<FIVE) {
+      try {lastMatch=settledMinutes(stats.data,weeks.get(event),boot,live,prices);} catch { /* Optional. */ }
+    }
     const scores=finishedScores(weeks,history,live,event);
-    const oldest=Math.min(...[root,fixture,personal,results,eleven,moves].filter(Boolean).map(r=>r.at));
-    const until=Math.min(end,oldest+FIVE,draft?Date.parse(draft.checked)+2*FIVE:Infinity);
+    const oldest=Math.min(...[root,fixture,personal,results,eleven,moves,lastMatch && stats].filter(Boolean).map(r=>r.at));
+    const until=Math.min(end,oldest+FIVE,draft?Date.parse(draft.checked)+2*FIVE:Infinity,
+      draft?.waiverDeadline?instant(draft.waiverDeadline):Infinity);
     check(now<until);
-    return {gw,checked:iso(now),asOf:iso(oldest),expires:iso(until),deadline,scores,fixturesVerified,prices,flagged,classic,draft};
+    // The private planner may use a newer completed round without publishing
+    // a replacement season plan. Never cross the deadline or a changed slate.
+    const attack=fixturesVerified && lastMatch?.gw===gw-1 && form.gw===gw &&
+      form.deadline===deadline && Date.parse(form.asOf)<=now && Date.parse(form.asOf)>=start ?
+      form : undefined;
+    const formDue=form.gw===gw && form.deadline===deadline && Date.parse(live.fetched_at)<Date.parse(form.asOf);
+    return {attack:formDue?attack:undefined,formDue,gw,checked:iso(now),asOf:iso(oldest),expires:iso(until),deadline,scores,fixturesVerified,prices,flagged,classic,draft,lastMatch};
   } finally {agent.destroy();}
 }
 
