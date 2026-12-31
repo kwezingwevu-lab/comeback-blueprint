@@ -880,6 +880,14 @@ const FIT_KEYS_Q = ["beta0", "betaSlope", "betaFloor", "seBeta0", "seBetaSlope",
 // git, when the clone has its history (a shallow clone has none: those checks then say so and are not counted).
 // After a squash merge onto main the origin commits are no longer ancestors of HEAD: the same figures are then
 // read from the committed snapshots in data/origins/, and the checks still run.
+// Keep this independent of the calibration code. A merge can have the
+// exact tree of its first parent and retain the issued blocks via its other
+// parent. Walk both parents, scoped to HEAD so unrelated tips cannot win.
+function auditBeforeDeadline(readGit, deadline, includeEngine = false) {
+  const paths = ["data/mc_data.json"];
+  if (includeEngine) paths.push("src/mc_engine.js");
+  return readGit(["log", "--full-history", "-1", "--format=%H", "--before=" + deadline, "HEAD", "--", ...paths]).trim();
+}
 const H = (() => {
   try {
     const out = (args) => cp.execFileSync("git", ["-C", ROOT].concat(args), { maxBuffer: 1 << 29, stdio: ["ignore", "pipe", "pipe"] }).toString();
@@ -891,13 +899,13 @@ const H = (() => {
     return { nextOf, firstNext: firstInfo.next, first: firstInfo.sha,
       lastBefore: (g) => {
         let gitLb = "";
-        try { gitLb = out(["log", "-1", "--format=%H", "--before=" + DEADLINE[g], "--", "data/mc_data.json"]).trim(); } catch (e) { gitLb = ""; }
+        try { gitLb = auditBeforeDeadline(out, DEADLINE[g]); } catch (e) { gitLb = ""; }
         if (gitLb) { try { if (nextOf(gitLb) === g) return gitLb; } catch (e) { /* snapshot below */ } }
         const o = STORE.originForDeadline(ROOT, g, DEADLINE[g]);
         return o && o.source === "archive" ? o.commit : (gitLb || "");
       },
       anyBefore: (g) => {
-        try { if (out(["log", "-1", "--format=%H", "--before=" + DEADLINE[g], "--", "data/mc_data.json", "src/mc_engine.js"]).trim() !== "") return true; } catch (e) { /* snapshot below */ }
+        try { if (auditBeforeDeadline(out, DEADLINE[g], true) !== "") return true; } catch (e) { /* snapshot below */ }
         return STORE.archiveHas(ROOT, g);
       },
       firstCal: () => STORE.firstCal(ROOT),
@@ -1042,6 +1050,15 @@ const flat = (P) => [].concat.apply([], Object.keys(P).map((k) => P[k]));
       parents.length === 2 && parents[0] === squash && parents[1] === originTip && g(["rev-parse", "HEAD^{tree}"]) === sameTree &&
       g(["rev-parse", "HEAD^1^{tree}"]) === sameTree && ordinary === "" && allRefs === fork && run(CALM, { last: 0 }) === want,
       "default " + (ordinary || "(none)") + " / full " + run(CALM, { last: 0 }));
+    const firstBlock = g(["rev-parse", c1]);
+    const auditFindsOrigin = (readGit) => [false, true].every((engine) =>
+      auditBeforeDeadline(readGit, D[0], engine) === firstBlock);
+    ok("E-315 the independent audit finds the original block behind the history-only merge for both path sets",
+      auditFindsOrigin(g), "expected " + c1);
+    bites("the independent audit prunes the history-only parent", () =>
+      auditFindsOrigin((args) => g(args.filter((arg) => arg !== "--full-history"))));
+    bites("the independent audit includes an unrelated branch", () =>
+      auditFindsOrigin((args) => g(args.map((arg) => arg === "HEAD" ? "--all" : arg))));
     bites("the full-history walk removed (history-only merge prunes the original origin)", () =>
       run(mutant("pipeline/certainty_cal.cjs", '"log", "--full-history", "-1"', '"log", "-1"'), { last: 0 }) === want);
     bites("the walk widened to include an unrelated tip", () =>

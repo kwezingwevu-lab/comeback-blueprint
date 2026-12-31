@@ -3921,6 +3921,11 @@ RULE: Use distinct names for the lookup and the running best. Check the assemble
 TEST: The temporal dead zone check passes and the browser renders saved gameweek comparisons offline.
 
 
+### E-315 · v110 · the independent audit missed forecasts on a pull request merge (31 Dec 2026)
+CAUSE: Git simplified the path history on a merge whose first parent had the same tree. The independent audit lost the published GW6 to GW17 blocks while the calibration code found them.
+RULE: Walk both parents with full history for each deadline query. Limit the search to commits reachable from HEAD and check the gameweek before using the result.
+TEST: The merge fixture checks both sets of paths. Removing full history or widening the search to unrelated tips breaks the check. The proposed merge passed 178 of 178 certainty checks with the fix.
+
 ### E-305 · v110 · closed · ownership and flags drifted while GW18 was in play; a full refresh was not yet allowed (31 Dec 2026)
 WHAT: GitHub's `gate` on pull request 30 at 59b1a2d went red at `qa/verify.sh`, 36 of 38: `live-ownership-drift-within-1.5pp` (Evanilson 1.60pp) and `live-plan-player-status-and-chance-match` (Hill status a → d, 75%). The snapshot is still the 29 December 07:10Z pull. By 31 December morning Tavernier's ownership had moved 3.20pp. The manager's rule is one full refresh per gameweek, inside 24 hours of the deadline, and only after Draft waivers. That window opens 31 December 20:30 SAST.
 CAUSE: ownership, status, news and chance keep moving after the deadline. The live checks compare those fields to the saved snapshot. A full chain refresh would also move `next_event` to 19 while GW18 is unfinished.

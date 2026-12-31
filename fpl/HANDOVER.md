@@ -2,7 +2,7 @@
 
 The undated hand-over file for this build, in the nine headings of `docs/WORKING_ACROSS_APPS.md` (proposed in pull request 7, adopted by the repository owner on 21 December 2026, 22:24 SAST, in his words: "Adopt it"). Dated copies under `fpl/retests/` are history.
 
-Last written: 31 December 2026, after `main` at 3627985 was merged into `codex/fpl-browser-resilience`. The branch keeps its locked-plan checks, preview suites, weekly points planner and money-fallback search. Main's in-play player check, official-score reconciliation and completion records E-305 to E-308 stay. This branch's later notes, written as E-306 to E-311, are now E-309 to E-314. The next free number is E-315. The GW19 refresh is still Thursday 31 December; no new block was published, and no full snapshot refresh was run.
+Last written: 31 December 2026, after `main` at 3627985 was merged into `codex/fpl-browser-resilience`. The branch keeps its locked-plan checks, preview suites, weekly points planner and money-fallback search. Main's in-play player check, official-score reconciliation and completion records E-305 to E-308 stay. This branch's later notes, written as E-306 to E-311, are now E-309 to E-314. E-315 repairs the independent forecast audit on the proposed merge into main. The rebuilt browser bundle uses local module paths and keeps the saved calculations byte for byte. All 178 certainty checks passed on the proposed merge with the corrected audit. With GW18 finished, the saved event, deadline, prices, entry totals and finished-week count need the GW19 refresh. The next free number is E-316. The GW19 refresh is still Thursday 31 December; no new block was published, and no full snapshot refresh was run.
 
 ## 1. Owner
 
