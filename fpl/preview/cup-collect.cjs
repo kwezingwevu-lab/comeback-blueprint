@@ -6,7 +6,7 @@ const text = name => typeof name === 'string' ? name.replace(/<[^>]*>|[<>\u0000-
 function check(ok, message) {
   if (!ok) throw new Error(message);
 }
-function get(route,agent,signal) {
+function get(route,agent,signal,recheck=false) {
   return new Promise((resolve,reject) => {
     const req = https.get('https://fantasy.premierleague.com/api/' + route, {
       agent, signal, headers: {Accept:'application/json','Cache-Control':'no-cache'}
@@ -15,8 +15,15 @@ function get(route,agent,signal) {
         check(res.statusCode===200 && /^application\/json\b/i.test(res.headers['content-type']), 'feed');
         const ts=Date.parse(res.headers.date), age=Number(res.headers.age || 0);
         const now=Date.now(), at=Math.min(now,ts)-age*1000;
-        check(Number.isFinite(ts) && Number.isSafeInteger(age) && age >= 0 && ts <= now+60000 &&
-          at >= now-15*60000, 'freshness');
+        check(Number.isFinite(ts) && Number.isSafeInteger(age) && age >= 0 && ts <= now+60000, 'freshness');
+        // Schedules can remain in the public cache much longer than standings.
+        // Retry only an expired league page, with one key per five minutes.
+        if (at < now-15*60000 && !recheck && route.startsWith('leagues-h2h')) {
+          res.destroy();
+          resolve(get(route+'&_='+Math.floor(now/300000),agent,signal,true));
+          return;
+        }
+        check(at >= now-15*60000, 'freshness');
         let size=0; const parts=[];
         for await (const part of res) {
           size += part.length;

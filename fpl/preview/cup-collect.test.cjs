@@ -173,3 +173,23 @@ test("Unfinished and inconsistent scores stay hidden, an official bye does not c
   rounds[1].entry_1_entry=visitor;
   await assert.rejects(()=>collect(f.live),/fixture/);
 });
+
+test("An expired H2H schedule gets one bounded recheck, never an expired fallback",async t=>{
+  const f=setup(t);
+  const path=fixtures(1), retry=path+"&_="+Math.floor(Date.now()/300000);
+  f.faults.set(path,{age:"1226"});
+  f.feeds.set(retry,f.feeds.get(path));
+  const fresh=await collect(f.live);
+  assert.deepEqual(fresh.h2h.map(m=>m.gw),[3,4,5,7]);
+  assert.equal(f.calls.filter(c=>c.url===base+retry).length,1);
+  f.calls.length=0;
+  f.faults.set(retry,{age:"901"});
+  const stale=await collect(f.live);
+  assert.equal(stale.h2h.length,0);
+  assert.match(stale.coverage.join(" "),/schedule unavailable/);
+  assert.equal(f.calls.filter(c=>c.url.startsWith(base+path)).length,2);
+  f.calls.length=0;
+  f.faults.set(path,{age:"-1"});
+  await collect(f.live);
+  assert.equal(f.calls.filter(c=>c.url===base+retry).length,0);
+});

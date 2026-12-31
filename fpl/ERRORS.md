@@ -3910,3 +3910,8 @@ TEST: `preview/opponents.test.cjs` checks rotation, expiry, incomplete pages and
 CAUSE: Four inline colour values and a fluid font rule passed the browser layout checks but failed the visual audit.
 RULE: Use the shared colour tokens and a verifiable type size. Run the visual audit alongside the phone layout checks.
 TEST: `node qa/visual.cjs` covers all 57 visual checks. `qa/rollover.cjs` opens the planner at 320 pixels.
+
+### E-309 · v110 · a fresh H2H table could arrive without its match schedule (31 Dec 2026)
+CAUSE: The schedule response was over 20 minutes old while both tables were current. The browser correctly flagged missing schedules, but a check for the word “next” elsewhere in each report missed the missing opponent.
+RULE: Revalidate a stale league page once in a shared five-minute window. Do not retry invalid headers or accept a stale replacement. Check the actual scheduled opponent in each competition.
+TEST: `preview/cup-collect.test.cjs` covers a fresh replacement, two stale responses and an invalid age. A private live check recovered 73 fixtures including both GW19 matches.
