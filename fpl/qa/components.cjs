@@ -776,6 +776,9 @@ try {
   if (MCP_PRERUN && WV_BEFORE && MCP_PRERUN.PRE.claims && Array.isArray(MCP_PRERUN.PRE.claims.sheet) && MCP_PRERUN.PRE.claims.sheet.length) {
     const PRl = JSON.parse(JSON.stringify(MCP_PRERUN.PRE)), q = PRl.claims.sheet[PRl.claims.sheet.length - 1];
     q.gain = -1; q.costsLater = true;
+    /* E-311 (31 Dec 2026): the backup mark (df-claim-backup) is the same case: a list decided by hand may hold first choices only, as GW19's
+       does. Where the sheet has no backup its last line is made one. */
+    if (!PRl.claims.sheet.some(function (l) { return l && l.kind === "backup"; })) { q.kind = "backup"; q.of = PRl.claims.sheet[0].add; }
     MCP_PRERUN_LATER = Object.assign({}, MCP_PRERUN, { PRE: PRl });
   }
 } catch (e) { MCP_PRERUN_LATER = null; }
@@ -3419,9 +3422,11 @@ console.log("--- v110 D1 · Today: the landing card and the Command tab ---");
     };
     const moves = [
       { why: "the leader three points further on", fn: function (M) { M.draft.standings.filter(function (s) { return s.rank === 1; })[0].pts += 3; } },
-      { why: "your rank swapped with third", fn: function (M) {
-        const me = M.draft.standings.filter(function (s) { return s.name === M.draft.me; })[0], o = M.draft.standings.filter(function (s) { return s.rank === 3 && s !== me; })[0];
-        if (o) { o.rank = me.rank; me.rank = 3; } } },
+      { why: "your rank swapped with third (or the team just above)", fn: function (M) {
+        // E-311 (31 Dec 2026): two teams level on 2nd leave no 3rd (1, 2, 2, 4), so where nobody else holds 3rd the swap is with the team just above
+        const me = M.draft.standings.filter(function (s) { return s.name === M.draft.me; })[0], o = M.draft.standings.filter(function (s) { return s.rank === 3 && s !== me; })[0] ||
+          M.draft.standings.filter(function (s) { return s !== me && s.rank < me.rank; }).sort(function (a, b) { return b.rank - a.rank; })[0];
+        if (o) { const r = o.rank; o.rank = me.rank; me.rank = r; } } },
       { why: "you top by two", fn: function (M) {
         const me = M.draft.standings.filter(function (s) { return s.name === M.draft.me; })[0], top = M.draft.standings.filter(function (s) { return s.rank === 1 && s !== me; })[0];
         if (top) { me.pts = top.pts + 2; top.rank = me.rank; me.rank = 1; } } }

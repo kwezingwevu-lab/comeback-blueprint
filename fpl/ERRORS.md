@@ -3933,3 +3933,19 @@ CAUSE: E-286's open part. (1) The "later" solve has no later week in GW19, so it
 FIX: `src/ui.jsx` and `pipeline/partm.cjs`: in the last week the chip can be played the line says so and weighs playing it against losing it. `qa/components.cjs`: the word follows the count; the drawn views run from one week; a transfer week is planted in the app's own weekly block for one render; the planted plan brings its own chip list. `qa/certainty.cjs`: Classic head-to-heads are held to the given class.
 RULE: a comparison is printed only where both sides exist. A page state the day's block does not have is planted, so each state is held on every block.
 TEST: `qa/components.cjs` and `qa/certainty.cjs` on both blocks: the two-week block 868/868 and 170/170; the one-week block 849/853 and 174/174, the four red ones being the SURVIVOR pair and the E-229 pair, which read a gameweek still in play. New: `E-310-the-timing-line-offers-a-later-week-only-where-one-exists` with its mutation (the old sentence is refused), and `E-310-plan-fb-week-is-drawn-in-a-transfer-week`. The fixes were not read by a second reviewer.
+
+### E-311 · v110 · closed · the first block made after GW18 closed: ten checks red on states their fixtures did not hold (31 Dec 2026)
+WHAT: on the rehearsal block of 31 December, 13:31 UTC, `qa/calibration.cjs` read 114/123 and `qa/components.cjs` 855/857. Eight of the nine calibration lines and both component lines were fixtures; the ninth is E-312's.
+CAUSE: E-193's class. (1) The ledger part finishes "the next gameweek" on a copy of the block, which holds no Classic row for a week still to come and passes no matchup feed, so the overall points, the overall rank and the first two Classic head-to-head rows stayed open. (2) The league-table check swaps the manager with the team in 3rd, and two teams level on 2nd leave no 3rd. (3) The backup mark on a claim line is drawn only where the list holds a backup; a list decided by hand may hold none.
+CAUGHT: by a full rehearsal in a separate working copy, before the day's block was built.
+FIX: `qa/calibration.cjs` plants the finished week's Classic row and a won match for every Classic match row due. `qa/components.cjs` swaps with the team just above where nobody holds 3rd, and plants a backup on the pre-run copy that already plants the "costs later" mark. No check is skipped or loosened.
+RULE: E-193's: a fixture plants the state it asserts on. A refresh with a deadline behind it is rehearsed end to end first.
+TEST: on the rehearsal block, calibration 123/123 and components 857/857.
+
+### E-312 · v110 · closed · the forecast ledger would have carried the manager's name, and a wildcard was set against itself but for one bench player (31 Dec 2026)
+WHAT: (1) the first Classic head-to-head rows named the two teams, and the manager's team name on the Classic game carries his own name; `data/forecast_ledger.json` is public. Never committed. (2) `c-wc-now` called the plan "likely" the better of two wildcards that field the same eleven, on a mean of 0.03 points, and moved with the seed by more than its own error.
+CAUSE: (1) the row's target took the entry's label, where the Draft rows say his Draft team. (2) E-251 drops a path only when it is the plan to the last bench place.
+CAUGHT: (1) calibration (f); (2) certainty 5. Both on the rehearsal block.
+FIX: `pipeline/score_ledger.cjs` writes "your team". `pipeline/certainty.cjs` makes no entry for a path whose eleven, armbands and hits are the plan's in every week; a Bench Boost week carries its bench in the eleven, so it still tells sides apart.
+RULE: a label from the game is not printed to a public file without asking whose name is in it. A call is made only where the two sides can score differently by choice.
+TEST: calibration (f) and certainty 174/174 on the rehearsal block.

@@ -349,7 +349,12 @@ function build(opts) {
        Set against itself it printed a 50% call with a range of nothing, and its season line carried the two solves' noise.
        Its sides stay in the family above, so every other entry draws exactly as before. */
     const sigOf = (s) => JSON.stringify([s.side.xi.map((p) => p.id), s.side.bench.map((p) => p.id), s.side.benchGk ? s.side.benchGk.id : null, s.side.captain.id, s.side.vice ? s.side.vice.id : null, !!s.side.tc, s.sure]);
+    /* E-312 (31 Dec 2026): nor is a path whose eleven, armbands and hits are the plan's in every week. On the GW19 block the two
+       wildcard solves differed in one bench player and the entry called the plan "likely" the better (0.14 on a mean of 0.03). A
+       Bench Boost week carries its bench in xi (pathSide), so there a bench player still tells two sides apart. */
+    const elevenOf = (s) => JSON.stringify([s.side.xi.map((p) => p.id).sort((x, y) => x - y), s.side.captain.id, s.side.vice ? s.side.vice.id : null, !!s.side.tc, s.sure]);
     if (gwsPlan.every((g) => sigOf(po.ss[g]) === sigOf(planSides[g]))) { const why = "this path is the plan of record"; fail(q.id, "classic", "wildcard-timing", a, planLabel, why, gwsPlan); fail(q.id + "-season", "classic", "wildcard-timing", a, planLabel, why, gwsPlan); return; }
+    if (gwsPlan.every((g) => elevenOf(po.ss[g]) === elevenOf(planSides[g]))) { const why = "this path fields the plan of record's eleven every week; only the bench differs"; fail(q.id, "classic", "wildcard-timing", a, planLabel, why, gwsPlan); fail(q.id + "-season", "classic", "wildcard-timing", a, planLabel, why, gwsPlan); return; }
     const meta = { game: "classic", kind: "wildcard-timing", a, b: planLabel, ka: q.key, kb: "plan", shrink: "searched",
       limits: ["Both paths are scored as fixed line-ups with no re-optimisation as news arrives; the worth of holding the wildcard to react to injuries is not priced."] };
     const sideOf = (g, s) => (s === "a" ? po.ss[g].side : planSides[g].side), sureOf = (g, s) => (s === "a" ? po.ss[g].sure : planSides[g].sure);

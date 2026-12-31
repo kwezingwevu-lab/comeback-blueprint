@@ -570,7 +570,15 @@ if (F && block && kit) {
       const done = clone(block); done.gw.lastDone = g; done.asOf = "2026-12-08T00:00:00Z";
       const dm = done.draft.matches.find((m) => m.gw === g && (m.a === me || m.b === me)); dm.fin = true; if (dm.a === me) { dm.ap = 50; dm.bp = 40; } else { dm.ap = 40; dm.bp = 50; }
       const DP = {}; done.players.forEach((p) => { DP[p.id] = p; }); DP[w0.cap].h = DP[w0.cap].h || {}; DP[w0.cap].h[g] = [90, 9, 0, 0, 0, 1, 1, 0, 0, 0]; DP[w0.vice].h = DP[w0.vice].h || {}; DP[w0.vice].h[g] = [90, 2, 0, 0, 0, 1, 0, 0, 0, 0];
-      const early = LED.score(root2, block), filled = LED.fill(LED.load(root2), done), byId = {}; filled.rows.forEach((r) => { byId[r.id + "|" + r.hash] = r; });
+      /* E-311 (31 Dec 2026, E-193's class). The finished week needs what a finished week has. The block of a week still to come
+         carries no Classic row for it, and a Classic head-to-head or cup match settles from the matchup feed (score_ledger.cjs,
+         E-259), which no block had asked of this fixture before the GW19 one. Both are planted: a row where the block has none,
+         and a won match for every such row due. */
+      if (!done.classic.gws.some((x) => x.gw === g)) { const l = done.classic.gws[done.classic.gws.length - 1]; done.classic.gws.push(Object.assign(clone(l), { gw: g, total: l.total + 60 })); }
+      const XD = { LIVE: { matchupFeed: { h2h: [], cups: [] } } };
+      LED.load(root2).rows.filter((r) => r.resolve && r.resolve.type === "classic-match").forEach((r) => { const cup = r.resolve.kind === "cup";
+        XD.LIVE.matchupFeed[cup ? "cups" : "h2h"].push({ id: r.resolve.league, league: r.resolve.league, rows: [{ event: r.resolve.gw, opp: r.resolve.opp, done: true, result: "W" }] }); });
+      const early = LED.score(root2, block), filled = LED.fill(LED.load(root2), done, XD), byId = {}; filled.rows.forEach((r) => { byId[r.id + "|" + r.hash] = r; });
       const at = (id, hs) => byId[id + "|" + (hs || pre.hash)];
       const due = filled.rows.filter((r) => r.resolveGw <= g), notDue = filled.rows.filter((r) => r.resolveGw > g);
       const S = LED.summarise(filled, done);
@@ -643,13 +651,13 @@ if (F && block && kit) {
         const run = (list) => { const d = withMonths(done); d.draft.tx = list.map(([i, o2, ok2]) => ({ at: "x", gw: g, who: me, in: i, out: o2, kind: "w", ok: ok2 })); d.draft.waiverRuns = [g - 1, g]; return d; };
         const rowsA = () => clone(ledNow.rows).concat(dueLand.length ? [] : [clone(plantedRow)]), rowsB = () => clone(ledNow.rows).concat([clone(plantedRow)]);
         const doneA = run(lines.map((l, i) => [l[0], l[1], i === 0])), doneB = run([[X1, Y1, true]]);
-        const FA = LED.fill({ v: 1, rows: rowsA() }, doneA), SA = LED.summarise(FA, doneA), dueA = FA.rows.filter((r) => r.resolveGw <= g), landA = dueA.filter(isLand);
+        const FA = LED.fill({ v: 1, rows: rowsA() }, doneA, XD), SA = LED.summarise(FA, doneA), dueA = FA.rows.filter((r) => r.resolveGw <= g), landA = dueA.filter(isLand);
         ok("(j) planted, the sheet lodged as published (" + landA.length + " land row" + (landA.length === 1 ? "" : "s") + " on " + lines.length + " lodged line" + (lines.length === 1 ? "" : "s") + (dueLand.length ? "" : ", one of them planted: the day's ledger holds no claim due in the fixture's week") +
           "): every row due has an outcome" + (monthDue.length ? " (" + dueA.filter((r) => isMonth(r) && hasOut(r)).length + " of them a month's first-place rows, settled from the month table planted on the block" + (dueA.some((r) => waits(r, doneA)) ? "; " + dueA.filter((r) => waits(r, doneA)).length + " of an earlier month wait" : "") + ")" : "") +
           ", none is void, and the summary's resolved count is the rows due (" + SA.resolved + " of " + dueA.length + "), the check as it stood before a claim's odds were ever due",
           dueA.length > 0 && landA.length > 0 && dueA.every((r) => (waits(r, doneA) ? r.outcome === null && r.scoredAt == null : r.outcome != null && r.scoredAt === doneA.asOf)) && FA.rows.filter((r) => r.resolveGw > g).every((r) => r.outcome === null) && SA.resolved === dueA.length - dueA.filter((r) => waits(r, doneA)).length && strayWait(dueA, doneA) === 0 && SA.voided === 0 &&
           landA.every((r) => r.outcome === (r.resolve.add === lines[0][0] && r.resolve.drop === lines[0][1] ? 1 : 0)) && settleFaults(FA.rows, doneA, SA).length === 0, sayF(settleFaults(FA.rows, doneA, SA)) + " " + landA.map((r) => r.id + " " + (r.void || r.outcome)).join(", "));
-        const fillB = (M) => { const F = M.fill({ v: 1, rows: rowsB() }, doneB); return { F, S: M.summarise(F, doneB), faults: settleFaults(F.rows, doneB, M.summarise(F, doneB)) }; };
+        const fillB = (M) => { const F = M.fill({ v: 1, rows: rowsB() }, doneB, XD); return { F, S: M.summarise(F, doneB), faults: settleFaults(F.rows, doneB, M.summarise(F, doneB)) }; };
         const VB = fillB(LED), dueB = VB.F.rows.filter((r) => r.resolveGw <= g), landB = dueB.filter(isLand), pl = VB.F.rows.find((r) => r.id === plantedRow.id);
         ok("(j) planted, a run in which another claim was lodged: every land row due is void as not lodged, with the block's stamp and no outcome (" + landB.length + " of " + dueB.length + " due), every other row due keeps its outcome, and the rule holds with the summary counting " + VB.S.resolved + " resolved and " + VB.S.voided + " void",
           VB.faults.length === 0 && landB.length > 0 && landB.every((r) => r.void === "claim_not_lodged" && r.outcome === null && r.scoredAt === doneB.asOf) && !!pl && pl.void === "claim_not_lodged" && VB.S.voided === landB.length && VB.S.resolved === dueB.length - landB.length - dueB.filter((r) => waits(r, doneB)).length && strayWait(dueB, doneB) === 0 && VB.S.resolved > 0, sayF(VB.faults));
@@ -675,7 +683,7 @@ if (F && block && kit) {
           resolve: { type: "classic-league-month", id: mLg.id, from: g - 1, to: g } } : null;
         const rowsM = () => clone(ledNow.rows).concat(monthDue.length || !plantedMonth ? [] : [clone(plantedMonth)]), mDue0 = rowsM().filter((r) => r.resolveGw <= g && isMonth(r));
         const withTables = (D0) => { if (monthDue.length || !mLg) return withMonths(D0); const d = clone(D0), bl = d.classic.leagues.find((x) => x.id === mLg.id); bl.month = { from: g - 1, to: g, rank: 1 }; return d; };
-        const fillM = (M, D) => { const F = M.fill({ v: 1, rows: rowsM() }, D), Sm = M.summarise(F, D); return { F, S: Sm, D, faults: settleFaults(F.rows, D, Sm), month: F.rows.filter((r) => r.resolveGw <= g && isMonth(r)) }; };
+        const fillM = (M, D) => { const F = M.fill({ v: 1, rows: rowsM() }, D, XD), Sm = M.summarise(F, D); return { F, S: Sm, D, faults: settleFaults(F.rows, D, Sm), month: F.rows.filter((r) => r.resolveGw <= g && isMonth(r)) }; };
         // W is planted too (E-291): the block with every month table taken off, so the state holds once a published block carries one
         const noTables = (D0) => { const d = clone(D0); ((d.classic && d.classic.leagues) || []).forEach((l) => { delete l.month; }); return d; };
         const doneW = noTables(done), doneT = withTables(doneW), W = fillM(LED, doneW), T = fillM(LED, doneT);
@@ -707,7 +715,7 @@ if (F && block && kit) {
       // deadline settle with the week and are never scored (the copy without the lock is part (k)'s mutation)
       { const root4 = path.join(tmp2, "root4"); fs.mkdirSync(path.join(root4, "data"), { recursive: true }); fs.mkdirSync(path.join(root4, "src")); fs.copyFileSync(ENGINE, path.join(root4, "src", "mc_engine.js"));
         const preLate = Object.assign(clone(pre), Number.isFinite(dlJ) ? { at: new Date(dlJ + 30 * 60000).toISOString() } : {}); LED.append(root4, preLate, o);
-        const fl = LED.fill(LED.load(root4), done), SL = LED.summarise(fl, done), settledL = fl.rows.filter((r) => r.outcome != null).length;
+        const fl = LED.fill(LED.load(root4), done, XD), SL = LED.summarise(fl, done), settledL = fl.rows.filter((r) => r.outcome != null).length;
         ok("(j) the same forecasts stamped half an hour after the deadline of the gameweek they were made for settle and are never scored (" + settledL + " settled, " + SL.scored + " scored), which is why this part's rows carry a time of their own",
           Number.isFinite(dlJ) && preJ.at !== preLate.at && Date.parse(preJ.at) < dlJ && settledL > 0 && SL.scored === 0 && SL.resolved === settledL && S.scored > 0 &&
           new RegExp(", " + settledL + " logged after the deadline[.;]").test(SL.note) && !/not scored as a repeat/.test(SL.note) && !/(^|[\s,(])-\d/.test(SL.note) && SL.note.length <= 400, SL.note); }
@@ -718,7 +726,7 @@ if (F && block && kit) {
       ok("(j) a conditional head-to-head row counts only when its roster is the fifteen fielded that week: met " + LED.condMet(asIsRow, fielded) + " with the same fifteen, " + LED.condMet(asIsRow, other) + " with one changed, unknown (" + LED.condMet(asIsRow, done) + ") before the week's picks are in the block",
         LED.condMet(asIsRow, fielded) === true && LED.condMet(asIsRow, other) === false && LED.condMet(asIsRow, done) === null, "");
       const drawn = clone(done); const dmm = drawn.draft.matches.find((m) => m.gw === g && (m.a === me || m.b === me)); dmm.ap = 50; dmm.bp = 50;
-      const fd = LED.fill(LED.load(root2), drawn), bd = {}; fd.rows.forEach((r) => { bd[r.id + "|" + r.hash] = r; });
+      const fd = LED.fill(LED.load(root2), drawn, XD), bd = {}; fd.rows.forEach((r) => { bd[r.id + "|" + r.hash] = r; });
       ok("(j) a draw settles the strict win chance as 0 and the ties-half certainty pair as 0.5, as each row's target says",
         bd["h2h-" + g + "|" + pre.hash].outcome === 0 && bd["cert:d-h2h-" + g + "|test-cert"].outcome === 0.5, "");
       // leagues: a forecast's league is the block's only when its place now matches; the row settles on that league's id
