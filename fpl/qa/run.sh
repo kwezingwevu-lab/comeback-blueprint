@@ -17,7 +17,7 @@
 #   3  build           build.cjs → app/ + dist/
 #   4  tdz             the freshly built app
 #   A  cheap + deterministic   privacy · no_frozen · visual
-#   B  data                    validate_live · waiver_log · prices · in_play · preview · cup_results · month_standings · published_budget · money_fallback · verify.sh · pull_guard
+#   B  data                    validate_live · refresh_players · waiver_log · prices · in_play · preview · cup_results · month_standings · published_budget · money_fallback · verify.sh · pull_guard
 #   C  engine + render         unit_engine · components        (node, no browser)
 #   D  browser                 smoke · smoke_wk · realistic · buttons · rollover · webkit · ios · browser.py
 #   E  million-iteration       mc_full · mc_all
@@ -135,7 +135,7 @@ suite order
 
     0 lock · 1 tdz(sources) · 2 esbuild · 3 build · 4 tdz(built app)
     A privacy · no_frozen · visual
-    B validate_live · waiver_log · prices · in_play · preview · cup_results · month_standings · published_budget · money_fallback · verify.sh · pull_guard
+    B validate_live · refresh_players · waiver_log · prices · in_play · preview · cup_results · month_standings · published_budget · money_fallback · verify.sh · pull_guard
     C unit_engine · components
     D smoke · smoke_wk · realistic · buttons · rollover · webkit · ios · browser.py
     E mc_full · mc_all
@@ -635,6 +635,7 @@ node_suite qa/visual.cjs          # the contrast and layout assertions (audit_co
 # and 12.6 s against 74-93 ms for the rest. pull_guard stands up a real HTTP server.
 
 node_suite data/validate_live.cjs # the snapshot against CONTRACT §3 — 74 ms alone, 56 in order
+node_suite qa/refresh_players.cjs # in-play player check guards and official-score reconciliation, with planted faults
 node_suite qa/waiver_log.cjs      # the waiver model reproduces the league's own log, 74/74 (B6, E4) — 73 ms alone, 53 in order
 node_suite qa/prices.cjs          # selling prices against golden.classic.sell (A3) — 93 ms alone, 73 in order
 node_suite qa/parity.cjs          # the v111 engine module against golden.json, solver_in.json and the reference implementation (B1–B9, E2) — 3 611 ms alone

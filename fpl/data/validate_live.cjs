@@ -25,22 +25,17 @@ const NAMED_KEY = /"(?:[A-Za-z0-9$]+_)*(?:player_first_name|player_last_name|pla
 if (L.forecastFeed) {
   const F = L.forecastFeed, H2H_ROW = "entry,entry_name,matches_drawn,matches_lost,matches_played,matches_won,points_for,rank,total", MINE_ROW = "bye,event,ko,opp";
   const text = JSON.stringify(F), named = NAMED_KEY.test(text);
-  // E-259 (19 Dec 2026's third read): a head-to-head table's tag, when the fetcher writes one: whole, part with rows and its why, or none
-  // with no rows (the fourth read: a part with no rows printed "not in the part of its table read" for a table of which nothing was read)
-  const tableOk = (h) => h.table === undefined || ((h.table === "whole" || h.table === "part" || h.table === "none") &&
-    (h.table !== "none" || (Array.isArray(h.standings) && h.standings.length === 0)) &&
-    (h.table !== "part" || (typeof h.why === "string" && h.why.length > 0 && Array.isArray(h.standings) && h.standings.length > 0)));
-  // 19 Dec 2026's fifth read: the keys alone passed a table row whose entry was 0 and a fixture of his against himself, so each value is
-  // held too: an entry or an opponent is a positive id or null (the league average's row; the average or a bye as his opponent), never
-  // his own entry as his opponent, a fixture's gameweek is GW1 to GW38, and bye and ko are true or false
-  const meId = L.entry && Number.isInteger(L.entry.id) ? L.entry.id : null, idOk = (v) => v === null || (Number.isInteger(v) && v > 0);
-  const rowOk = (r) => Object.keys(r).sort().join(",") === H2H_ROW && idOk(r.entry);
-  const mineOk = (m) => Object.keys(m).sort().join(",") === MINE_ROW && Number.isInteger(m.event) && m.event >= 1 && m.event <= 38 && idOk(m.opp) &&
-    (meId === null || m.opp !== meId) && typeof m.bye === "boolean" && typeof m.ko === "boolean";
   if (F.cup && Object.hasOwn(F.cup, "rounds")) {
     ok("Overall Cup results are final, correctly attributed and contain no names",
       require("../pipeline/cup_results.cjs").valid(F.cup.rounds, L.entry.id, L.events), "invalid cup record");
   }
+  const tableOk = (h) => h.table === undefined || ((h.table === "whole" || h.table === "part" || h.table === "none") &&
+    (h.table !== "none" || (Array.isArray(h.standings) && h.standings.length === 0)) &&
+    (h.table !== "part" || (typeof h.why === "string" && h.why.length > 0 && Array.isArray(h.standings) && h.standings.length > 0)));
+  const meId = L.entry && Number.isInteger(L.entry.id) ? L.entry.id : null, idOk = (v) => v === null || (Number.isInteger(v) && v > 0);
+  const rowOk = (r) => Object.keys(r).sort().join(",") === H2H_ROW && idOk(r.entry);
+  const mineOk = (m) => Object.keys(m).sort().join(",") === MINE_ROW && Number.isInteger(m.event) && m.event >= 1 && m.event <= 38 && idOk(m.opp) &&
+    (meId === null || m.opp !== meId) && typeof m.bye === "boolean" && typeof m.ko === "boolean";
   const shapeOk = !!F.why || (Array.isArray(F.events) && Array.isArray(F.h2h) &&
     F.h2h.every((h) => Number.isInteger(h.id) && tableOk(h) && Array.isArray(h.standings) && h.standings.every(rowOk) && Array.isArray(h.mine) && h.mine.every(mineOk)) &&
     (!F.overall || !!F.overall.why || (Array.isArray(F.overall.pages) && F.overall.pages.every((p) => Number.isInteger(p.page) && p.rows.every((r) => Array.isArray(r) && r.length === 3 && r.every(Number.isFinite))))));

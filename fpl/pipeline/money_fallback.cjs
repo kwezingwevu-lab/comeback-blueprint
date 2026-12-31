@@ -59,8 +59,11 @@ function search(block) {
   const price = function (id) { return sell[id] != null ? sell[id] : tenths(P[id].pr); };
   const costOf = function (ids) { return ids.reduce(function (s, id) { return s + price(id); }, 0); };
   const budget = own.squad.reduce(function (s, p) { return s + tenths(p.sell); }, 0) + tenths(own.bank);
+  const cache = {};
   const value = function (ids) {
-    return E.squadValue(ids.map(function (id) { return P[id]; }), G0, G1, true);
+    const key = ids.join(",");
+    if (cache[key] == null) cache[key] = E.squadValue(ids.map(function (id) { return P[id]; }), G0, G1, true);
+    return cache[key];
   };
   const baseVal = value(PLAN);
   const baseCost = costOf(PLAN);

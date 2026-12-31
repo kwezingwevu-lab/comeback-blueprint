@@ -58,6 +58,7 @@ All numeric strings from the API are converted to numbers. Prices stay in tenths
 ```
 {
   "fetched_at": "2026-09-11T06:02:00Z",          // ISO, UTC
+  "players_checked_at": "2026-09-12T06:02:00Z",  // optional; in-play ownership/status check, never replaces fetched_at
   "source": "fantasy.premierleague.com/api + draft.premierleague.com/api",
   "next_event": 4, "current_event": 3, "total_players": 10663216,
   "events": [{ "id","name","deadline_time","is_current","is_next","finished","average_entry_score" }],

@@ -3920,6 +3920,235 @@ function nextPlanMenu(mc, now) {
   }).filter(Boolean);
 }
 
+/* First sight (30 Nov 2026): the full-season view of the first wildcard (pipeline/season_ep.cjs, then season.py: the
+   rest of the season solved by solve.classic from where each path leaves the squad after GW19). Shown only when PRE
+   carries it for this plan (precompute.cjs folds it only on a matching hash). */
+/* E-222 (the audit of 30 Nov 2026, wf_ecaaa400-0b9, each finding confirmed by two skeptics). C1 rule 2 is a hard gate
+   (master prompt, rule 4): the armband goes to the eleven's best attacker (MID or FWD) on expected points, never to a
+   flagged player. The solver's armband is the eleven's highest expected points in any position (solve.classic, untouched),
+   so in GW19 it named Gabriel, a defender, by 0.02. c1Arm applies the gate to one eleven. c1PlanArmbands puts every planned
+   week of every path through it once, as the app loads, so every panel names the same armband. A week where the armband
+   moves keeps c1 = { from, give }: the solver's pick, and the points the gate gives up on paper, said beside it. The
+   solver's figures stay as solved. A week the manager fixed himself is his and is left alone. */
+
+/* E-259: the line above each game's certainty note in a match panel; the two notes are never one (N3). */
+function muNoteHead(game, n) {
+  if (game !== "classic" && game !== "draft") return null;
+  return <div className="dim" data-testid={"mu-note-head-" + game}><span className={game === "classic" ? "tag tag-s" : "tag"}>{game === "classic" ? "Classic" : "Draft"}</span> {n === 1 ? "How this chance is made, and its limits:" : "How these chances are made, and their limits:"}</div>;
+}
+/* E-259: the Now tab's "This gameweek's matches", from matchupsView: the next gameweek's cup and head-to-head matches, each
+   game in its own block (N3). Each line: the opponent, both sides' expected points, and the chance of coming out ahead. Two
+   closed reveals: what each match turns on (the players it swings on, the fifteen they are held on, their chips) and how
+   sure the chances are (a certainty line for each match printed with a chance, then the note of each game that has a line; 19 Dec
+   2026's fifth read). A game the build carries no matches for says why. */
+function MatchesWeek(props) {
+  if (!props || typeof props !== "object" || Array.isArray(props)) throw new TypeError("MatchesWeek: props must be an object");
+  const v = props.view;
+  if (!v || typeof v !== "object" || !v.classic || typeof v.classic !== "object" || !v.draft || typeof v.draft !== "object") throw new TypeError("MatchesWeek: view must be a matchupsView");
+  const rev = props.rev && typeof props.rev === "object" ? props.rev : {}, onRev = typeof props.onRev === "function" ? props.onRev : function () {};
+  /* This gameweek is the half's next gameweek and no other (19 Dec 2026's second read: the first listed week stood in for it).
+     Past the chip stop the next gameweek's Classic matches sit in the fixtures after: they are named, with the reason no chance
+     is drawn (the plan, and so his side, stops at the chip stop; N7). */
+  const C = v.classic, D = v.draft;
+  const atNext = function (H) { return H.ok && typeof H.next === "number" && Array.isArray(H.weeks) ? H.weeks.filter(function (w) { return w.gw === H.next; })[0] || null : null; };
+  const wkC = atNext(C), wkD = atNext(D);
+  const lateC = !wkC && C.ok && typeof C.next === "number" && Array.isArray(C.later) ? C.later.filter(function (w) { return w.gw === C.next; })[0] || null : null;
+  // the same for Draft past its horizon (19 Dec 2026's third read): from the last deadline before the re-draft until a refresh after it,
+  // the next gameweek's match is in the fixtures after; it is named, with the reason no chance is drawn
+  const lateD = !wkD && D.ok && typeof D.next === "number" && Array.isArray(D.later) ? D.later.filter(function (w) { return w.gw === D.next; })[0] || null : null;
+  const stopD = typeof D.horizon === "number" ? " (GW" + D.horizon + ")" : "";
+  const stopC = typeof C.horizon === "number" ? " (GW" + C.horizon + ")" : "";
+  const lineOf = function (m) {
+    return "v " + m.opp + (m.mine !== null && m.theirs !== null ? " · " + one(m.mine) + " against " + one(m.theirs) + " expected" : "") + (m.pct !== null ? " · " + m.pct + "%" : m.why ? " · " + m.why : "");
+  };
+  const toneOf = function (m) { return m.pct === null ? "" : m.pct >= 60 ? "go" : m.pct < 40 ? "out" : ""; };
+  const noteOf = function (g) {
+    // drawn only beside a printed chance, which is calibrated (a match without one prints its reason instead)
+    return "%: your chance of coming out ahead after calibration on the record (a tie counts half), rounded down." +
+      (g.game === "classic" ? " Your side is the plan's for that week, hits taken off; theirs is the best eleven of the fifteen they last published (the one before it, after a free hit), with no chip." : " Each roster's best eleven on expected points; Draft has no captain.");
+  };
+  const count = function (wk) { return wk ? wk.matches.length + (wk.matches.length === 1 ? " match" : " matches") : ""; };
+  const sureC = wkC ? wkC.matches.filter(function (m) { return !!m.entry; }) : [], sureD = wkD ? wkD.matches.filter(function (m) { return !!m.entry; }) : [];
+  const scale = v.cert ? v.cert.scale : undefined;
+  const swingLine = function (m) {
+    const bits = [];
+    if (m.swing.length) bits.push("turns on " + m.swing.join(", "));
+    if (m.held) bits.push(m.held);
+    if (m.chips) bits.push(m.chips);
+    return bits.length ? "v " + m.opp + ": " + bits.join("; ") + "." : "";
+  };
+  const swingC = wkC ? wkC.matches.map(swingLine).filter(Boolean) : [], swingD = wkD ? wkD.matches.map(swingLine).filter(Boolean) : [];
+  // the header names players only when a line does (a match with no chance drawn has none, only how the opponent is held)
+  const anyC = wkC ? wkC.matches.some(function (m) { return m.swing.length > 0; }) : false, anyD = wkD ? wkD.matches.some(function (m) { return m.swing.length > 0; }) : false;
+  return (
+    <div data-testid="cmd-matches">
+      <div data-testid="cmd-matches-classic">
+        <div className="dim" data-testid="cmd-matches-classic-head"><span className="tag tag-s">Classic</span> {wkC ? "GW" + wkC.gw + ", " + count(wkC) + ". Objective: win every one." :
+          lateC ? "GW" + lateC.gw + ", " + lateC.n + (lateC.n === 1 ? " match" : " matches") + ". Objective: win every one. No chance is drawn after the chip stop" + stopC + ", where the plan stops: " + lateC.text + "." :
+          C.ok ? "No cup or head-to-head match in the next gameweek." : "The cup and head-to-head matches."}</div>
+        {!C.ok ? <div className="note" data-testid="cmd-matches-classic-why">{"Not drawn in this build: " + (C.why || "no Classic matches") + "."}</div> : null}
+        {C.ok && C.unread.length ? <div className="note" data-testid="cmd-matches-classic-unread">{"Not read in this build: " + C.unread.join(" ")}</div> : null}
+        {wkC ? wkC.matches.map(function (m) { return <KV key={m.key} k={m.league + (m.round ? " · " + m.round : "")} v={lineOf(m)} tone={toneOf(m)} />; }) : null}
+        {wkC && wkC.matches.some(function (m) { return m.pct !== null; }) ? <div className="dim" data-testid="cmd-matches-classic-note">{noteOf(C)}</div> : null}
+      </div>
+      <div data-testid="cmd-matches-draft">
+        <div className="dim"><span className="tag">Draft</span> {wkD ? "GW" + wkD.gw + ", " + count(wkD) + ". Objective: win it." :
+          lateD ? "GW" + lateD.gw + ", 1 match. Objective: win it. " + (D.redraft ? "No chance is drawn until the re-draft sets the new rosters" : "No chance is drawn past the Draft horizon" + stopD) + ": " + lateD.text + "." :
+          D.ok ? (D.redraft ? "No Draft match in the next gameweek before the re-draft." : "No Draft match in the next gameweek.") : "The head-to-head match."}</div>
+        {!D.ok ? <div className="note" data-testid="cmd-matches-draft-why">{"Not drawn in this build: " + (D.why || "no Draft matches") + "."}</div> : null}
+        {wkD ? wkD.matches.map(function (m) { return <KV key={m.key} k={m.league} v={lineOf(m)} tone={toneOf(m)} />; }) : null}
+        {wkD && wkD.matches.some(function (m) { return m.pct !== null; }) ? <div className="dim" data-testid="cmd-matches-draft-note">{noteOf(D)}</div> : null}
+      </div>
+      <div className="dim"><Tier k="T0" /> fixtures and tables · <Tier k="model" /> expected points and chances</div>
+      <div className="dim" data-testid="cmd-matches-more">{"Every match after this week: Classic on the Plan tab, Draft on the Draft tab."}</div>
+      {swingC.length || swingD.length ? (
+        <Reveal id="cmd-matches-swing" label={anyC || anyD ? "What each match turns on" : "How each opponent is held"} open={!!rev["cmd-matches-swing"]} onToggle={onRev}>
+          <div data-testid="cmd-matches-swing">
+            {swingC.length ? <div className="dim"><span className="tag tag-s">Classic</span> {anyC ? "The players whose points move the margin most (a player both sides field with the same armband cancels out):" : "How each opponent is held:"}</div> : null}
+            {swingC.map(function (t, i) { return <div key={"sc" + i} className="dfln">{t}</div>; })}
+            {swingD.length ? <div className="dim"><span className="tag">Draft</span> {"The players whose points move the margin most:"}</div> : null}
+            {swingD.map(function (t, i) { return <div key={"sd" + i} className="dfln">{t}</div>; })}
+          </div>
+        </Reveal>
+      ) : null}
+      {v.cert && (sureC.length || sureD.length) ? (
+        <Reveal id="cmd-matches-sure" label="How sure are these chances?" open={!!rev["cmd-matches-sure"]} onToggle={onRev}>
+          <div data-testid="cmd-matches-sure">
+            {sureC.map(function (m) { return [<div key={"lc" + m.id} className="dim">{"Classic · " + m.league + " · v " + m.opp}</div>, <CertaintyLine key={"cc" + m.id} entry={m.entry} testid="cmd-matches-sure-line" scale={scale} />]; })}
+            {sureD.map(function (m) { return [<div key={"ld" + m.id} className="dim">{"Draft · v " + m.opp}</div>, <CertaintyLine key={"cd" + m.id} entry={m.entry} testid="cmd-matches-sure-line" scale={scale} />]; })}
+            {sureC.length ? muNoteHead("classic", sureC.length) : null}
+            {sureC.length ? <CertaintyNote cert={v.cert} testid="cmd-matches-note-classic" game="classic" ids={sureC.map(function (m) { return m.id; })} labels={C.labels} /> : null}
+            {sureD.length ? muNoteHead("draft", sureD.length) : null}
+            {sureD.length ? <CertaintyNote cert={v.cert} testid="cmd-matches-note-draft" game="draft" ids={sureD.map(function (m) { return m.id; })} labels={D.labels} /> : null}
+          </div>
+        </Reveal>
+      ) : null}
+    </div>
+  );
+}
+
+/* E-259: one game's cup and head-to-head matches week by week, as the GW-by-GW objectives: the Plan tab's Classic half (to the
+   chip stop, as far as the opponents' fifteens were read; MatchesPlan) and the Draft tab's Draft half (to the re-draft;
+   MatchesDraft). Each tab keeps to its own game (N3; components CE6): the two halves are never on one tab together except the
+   Now tab's this-gameweek block. Each match: both sides' expected points and the chance of coming out ahead; then the fixtures
+   after, opponents only; then each league's table and last results; how sure the chances are, behind a closed reveal. */
+const MU_COLS = "36px minmax(0,1fr) 84px 44px";
+function muXp(m) {
+  const f = function (x) { return typeof x === "number" && isFinite(x); };
+  return m && typeof m === "object" && f(m.mine) && f(m.theirs) ? one(m.mine) + "–" + one(m.theirs) : "—";
+}
+function muWinTone(m) { const p = m && typeof m === "object" ? m.pct : null; return typeof p !== "number" || !isFinite(p) ? "dim" : p >= 60 ? "go" : p < 40 ? "out" : ""; }
+function muNoteText(g) {
+  if (!g || typeof g !== "object" || !Array.isArray(g.weeks)) return "";
+  const all = [].concat.apply([], g.weeks.map(function (w) { return w && typeof w === "object" && Array.isArray(w.matches) ? w.matches : []; }))
+    .filter(function (m) { return m && typeof m === "object" && m.entry && typeof m.entry === "object" && typeof m.entry.p === "number" && isFinite(m.entry.p); });
+  if (!all.length || g.cal !== true) return "No chance was drawn for these matches in this build; each says why.";
+  const wins = " About " + one(all.reduce(function (s, m) { return s + m.entry.p; }, 0)) + " wins expected from these " + all.length + " (a tie as half), after calibration.";
+  return "xP: expected points, yours then theirs. Win: your chance of coming out ahead after calibration on the record (a tie counts half), rounded down." + wins +
+    (g.game === "classic" ? " Your side is the plan's each week, hits taken off; theirs is the best eleven of the fifteen they last published (the one before it, after a free hit), with no chip, so a chip of theirs lifts them."
+      : " Each roster's best eleven as it stands today; rosters change before later weeks.");
+}
+function MatchesPlan(props) {
+  if (!props || typeof props !== "object" || Array.isArray(props)) throw new TypeError("MatchesPlan: props must be an object");
+  const v = props.view;
+  if (!v || typeof v !== "object" || !v.classic || typeof v.classic !== "object" || !Array.isArray(v.classic.weeks)) throw new TypeError("MatchesPlan: view must be a matchupsView");
+  const rev = props.rev && typeof props.rev === "object" ? props.rev : {}, onRev = typeof props.onRev === "function" ? props.onRev : function () {};
+  const C = v.classic, has = C.ok && C.weeks.length > 0;
+  const unchanced = has ? C.weeks.map(function (w) { return w.matches.filter(function (m) { return m.why; }).map(function (m) { return "GW" + w.gw + " v " + m.opp + ": " + m.why + "."; }).join(" "); }).filter(Boolean).join(" ") : "";
+  // how sure each match printed with a chance is, one line each in the table's order, as the Now tab prints its week's (N5: every
+  // printed chance has its line, and a match whose entry failed has its dash and why instead; 19 Dec 2026's second read found GW17 to
+  // the chip stop printed with a note and no line)
+  const sureP = has ? [].concat.apply([], C.weeks.map(function (w) { return w.matches.filter(function (m) { return !!m.entry; }); })) : [], scaleP = v.cert ? v.cert.scale : undefined;
+  return (
+    <div data-testid="plan-matches">
+      <div className="dim" data-testid="plan-matches-lede">{"Every cup and head-to-head match to win, week by week" + (has ? ", GW" + C.weeks[0].gw + (C.weeks.length > 1 ? " to GW" + C.weeks[C.weeks.length - 1].gw : "") : "") + ". The plan still scores the most points it can; winning each match is the objective inside it. Draft's head-to-heads are on the Draft tab."}</div>
+      {!C.ok ? <div className="note" data-testid="plan-matches-why">{"Not drawn in this build: " + (C.why || "no Classic matches") + "."}</div> : null}
+      {C.ok && !has ? <div className="dim" data-testid="plan-matches-why">{C.later.length && typeof C.next === "number" && typeof C.horizon === "number" && C.next > C.horizon ?
+        "No chance is drawn after the chip stop (GW" + C.horizon + "), where the plan stops: the fixtures after list each opponent." : "No cup or head-to-head match to the chip stop."}</div> : null}
+      {C.ok && C.unread.length ? <div className="note" data-testid="plan-matches-unread">{"Not read in this build: " + C.unread.join(" ")}</div> : null}
+      {has ? (
+        <div className="tbl" data-testid="plan-matches-table">
+          <Row head cols={MU_COLS}><span>GW</span><span>Match</span><span className="rt">xP</span><span className="rt">Win</span></Row>
+          {[].concat.apply([], C.weeks.map(function (w) { return w.matches.map(function (m) {
+            return (
+              <Row key={m.key} cols={MU_COLS}>
+                <span>{m.gw}</span><span className="nmw">{m.league + (m.round ? " (" + m.round + ")" : "") + " v " + m.opp}</span>
+                <span className="rt dim">{muXp(m)}</span><span className={"rt " + muWinTone(m)} data-testid="plan-matches-win">{m.pct === null ? "—" : m.pct + "%"}</span>
+              </Row>
+            ); }); }))}
+        </div>
+      ) : null}
+      {has ? <div className="dim" data-testid="plan-matches-note">{muNoteText(C)}</div> : null}
+      {unchanced ? <div className="dim" data-testid="plan-matches-unchanced">{unchanced}</div> : null}
+      {C.ok && C.record.length ? <div data-testid="plan-matches-record">{C.record.map(function (t, i) { return <div key={"cr" + i} className="dfln">{t}</div>; })}</div> : null}
+      {C.ok && C.later.length ? (
+        <Reveal id="plan-matches-later" label={"Fixtures after GW" + (has ? C.weeks[C.weeks.length - 1].gw : C.later[0].gw - 1)} open={!!rev["plan-matches-later"]} onToggle={onRev}>
+          <div data-testid="plan-matches-later">{C.later.map(function (w) { return <div key={"cl" + w.gw} className="dfln"><b>{"GW" + w.gw}</b>{" " + w.text}</div>; })}</div>
+        </Reveal>
+      ) : null}
+      <div className="dim"><Tier k="T0" /> fixtures and tables · <Tier k="model" /> expected points and chances</div>
+      {v.cert && C.ids.length ? (
+        <Reveal id="plan-matches-sure" label="How sure are these chances?" open={!!rev["plan-matches-sure"]} onToggle={onRev}>
+          <div data-testid="plan-matches-sure">
+            {sureP.map(function (m) { return [<div key={"lp" + m.id} className="dim">{"GW" + m.gw + " · " + m.league + " · v " + m.opp}</div>, <CertaintyLine key={"cp" + m.id} entry={m.entry} testid="plan-matches-sure-line" scale={scaleP} />]; })}
+            <CertaintyNote cert={v.cert} testid="plan-matches-note-sure" game="classic" ids={C.ids} labels={C.labels} />
+          </div>
+        </Reveal>
+      ) : null}
+    </div>
+  );
+}
+function MatchesDraft(props) {
+  if (!props || typeof props !== "object" || Array.isArray(props)) throw new TypeError("MatchesDraft: props must be an object");
+  const v = props.view;
+  if (!v || typeof v !== "object" || !v.draft || typeof v.draft !== "object" || !Array.isArray(v.draft.weeks)) throw new TypeError("MatchesDraft: view must be a matchupsView");
+  const rev = props.rev && typeof props.rev === "object" ? props.rev : {}, onRev = typeof props.onRev === "function" ? props.onRev : function () {};
+  const D = v.draft, has = D.ok && D.weeks.length > 0;
+  // how sure each head-to-head printed with a chance is, one line each in the table's order (N5: every printed chance has its line;
+  // 19 Dec 2026's third read found GW19 and GW20 printed with the note alone, the month's and the next week's lines elsewhere on the
+  // tab covering only some, and none once the deadline passed)
+  const sureD = has ? [].concat.apply([], D.weeks.map(function (w) { return w.matches.filter(function (m) { return !!m.entry; }); })) : [], scaleD = v.cert ? v.cert.scale : undefined;
+  const unchanced = has ? D.weeks.map(function (w) { return w.matches.filter(function (m) { return m.why; }).map(function (m) { return "GW" + w.gw + " v " + m.opp + ": " + m.why + "."; }).join(" "); }).filter(Boolean).join(" ") : "";
+  return (
+    <div data-testid="df-matches">
+      <div className="dim" data-testid="df-matches-lede">{"Every head-to-head to win, week by week" + (has ? ", GW" + D.weeks[0].gw + (D.weeks.length > 1 ? " to GW" + D.weeks[D.weeks.length - 1].gw : "") + (D.redraft && D.weeks[D.weeks.length - 1].gw === D.redraft - 1 ? ", the last before the re-draft" : "") : "") + ". Draft only; never added to Classic."}</div>
+      {!D.ok ? <div className="note" data-testid="df-matches-why">{"Not drawn in this build: " + (D.why || "no Draft matches") + "."}</div> : null}
+      {D.ok && !has ? <div className="dim" data-testid="df-matches-why">{D.redraft ? "No head-to-head left before the re-draft." : "No head-to-head left this season."}</div> : null}
+      {has ? (
+        <div className="tbl" data-testid="df-matches-table">
+          <Row head cols={MU_COLS}><span>GW</span><span>Opponent</span><span className="rt">xP</span><span className="rt">Win</span></Row>
+          {D.weeks.map(function (w) { const m = w.matches[0]; return (
+            <Row key={m.key} cols={MU_COLS}>
+              <span>{w.gw}</span><span className="nmw">{m.opp}</span>
+              <span className="rt dim">{muXp(m)}</span><span className={"rt " + muWinTone(m)} data-testid="df-matches-win">{m.pct === null ? "—" : m.pct + "%"}</span>
+            </Row>
+          ); })}
+        </div>
+      ) : null}
+      {has ? <div className="dim" data-testid="df-matches-note">{muNoteText(D)}</div> : null}
+      {unchanced ? <div className="dim" data-testid="df-matches-unchanced">{unchanced}</div> : null}
+      {D.ok && D.record.length ? <div data-testid="df-matches-record">{D.record.map(function (t, i) { return <div key={"dr" + i} className="dfln">{t}</div>; })}</div> : null}
+      {D.ok && D.later.length ? (
+        <Reveal id="df-matches-later" label="Fixtures after the re-draft" open={!!rev["df-matches-later"]} onToggle={onRev}>
+          <div data-testid="df-matches-later">{D.later.map(function (w) { return <div key={"dl" + w.gw} className="dfln"><b>{"GW" + w.gw}</b>{" " + w.text}</div>; })}</div>
+        </Reveal>
+      ) : null}
+      <div className="dim"><Tier k="T0" /> fixtures and table · <Tier k="model" /> expected points and chances</div>
+      {v.cert && D.ids.length ? (
+        <Reveal id="df-matches-sure" label="How sure are these chances?" open={!!rev["df-matches-sure"]} onToggle={onRev}>
+          <div className="tbl" data-testid="df-matches-sure" style={{ maxHeight: "320px", overflowY: "auto" }}>
+            {sureD.map(function (m) { return [<div key={"ld" + m.id} className="dim">{"GW" + m.gw + " · v " + m.opp}</div>, <CertaintyLine key={"cd" + m.id} entry={m.entry} testid="df-matches-sure-line" scale={scaleD} />]; })}
+            <CertaintyNote cert={v.cert} testid="df-matches-note-sure" game="draft" ids={D.ids} labels={D.labels} />
+          </div>
+        </Reveal>
+      ) : null}
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ tab: plan */
+
+
 /* ------------------------------------------------------------------ tab: command */
 
 function openOf(ui, tab, id) { const v = ui && ui.open ? ui.open[id] : undefined; return v === undefined ? PRIMARY[tab] === id : !!v; }
@@ -4237,221 +4466,6 @@ function TabCommand(props) {
         <KV k="Sat, Sun" v="Watch. No panic moves" />
         <div className="dim">Transfers are worth more than chips: the evidence ranks transfers, then captaincy, then chip timing.</div>
       </Section>
-    </div>
-  );
-}
-
-/* E-259: the line above each game's certainty note in a match panel; the two notes are never one (N3). */
-function muNoteHead(game, n) {
-  if (game !== "classic" && game !== "draft") return null;
-  return <div className="dim" data-testid={"mu-note-head-" + game}><span className={game === "classic" ? "tag tag-s" : "tag"}>{game === "classic" ? "Classic" : "Draft"}</span> {n === 1 ? "How this chance is made, and its limits:" : "How these chances are made, and their limits:"}</div>;
-}
-/* E-259: the Now tab's "This gameweek's matches", from matchupsView: the next gameweek's cup and head-to-head matches, each
-   game in its own block (N3). Each line: the opponent, both sides' expected points, and the chance of coming out ahead. Two
-   closed reveals: what each match turns on (the players it swings on, the fifteen they are held on, their chips) and how
-   sure the chances are (a certainty line for each match printed with a chance, then the note of each game that has a line; 19 Dec
-   2026's fifth read). A game the build carries no matches for says why. */
-function MatchesWeek(props) {
-  if (!props || typeof props !== "object" || Array.isArray(props)) throw new TypeError("MatchesWeek: props must be an object");
-  const v = props.view;
-  if (!v || typeof v !== "object" || !v.classic || typeof v.classic !== "object" || !v.draft || typeof v.draft !== "object") throw new TypeError("MatchesWeek: view must be a matchupsView");
-  const rev = props.rev && typeof props.rev === "object" ? props.rev : {}, onRev = typeof props.onRev === "function" ? props.onRev : function () {};
-  /* This gameweek is the half's next gameweek and no other (19 Dec 2026's second read: the first listed week stood in for it).
-     Past the chip stop the next gameweek's Classic matches sit in the fixtures after: they are named, with the reason no chance
-     is drawn (the plan, and so his side, stops at the chip stop; N7). */
-  const C = v.classic, D = v.draft;
-  const atNext = function (H) { return H.ok && typeof H.next === "number" && Array.isArray(H.weeks) ? H.weeks.filter(function (w) { return w.gw === H.next; })[0] || null : null; };
-  const wkC = atNext(C), wkD = atNext(D);
-  const lateC = !wkC && C.ok && typeof C.next === "number" && Array.isArray(C.later) ? C.later.filter(function (w) { return w.gw === C.next; })[0] || null : null;
-  // the same for Draft past its horizon (19 Dec 2026's third read): from the last deadline before the re-draft until a refresh after it,
-  // the next gameweek's match is in the fixtures after; it is named, with the reason no chance is drawn
-  const lateD = !wkD && D.ok && typeof D.next === "number" && Array.isArray(D.later) ? D.later.filter(function (w) { return w.gw === D.next; })[0] || null : null;
-  const stopD = typeof D.horizon === "number" ? " (GW" + D.horizon + ")" : "";
-  const stopC = typeof C.horizon === "number" ? " (GW" + C.horizon + ")" : "";
-  const lineOf = function (m) {
-    return "v " + m.opp + (m.mine !== null && m.theirs !== null ? " · " + one(m.mine) + " against " + one(m.theirs) + " expected" : "") + (m.pct !== null ? " · " + m.pct + "%" : m.why ? " · " + m.why : "");
-  };
-  const toneOf = function (m) { return m.pct === null ? "" : m.pct >= 60 ? "go" : m.pct < 40 ? "out" : ""; };
-  const noteOf = function (g) {
-    // drawn only beside a printed chance, which is calibrated (a match without one prints its reason instead)
-    return "%: your chance of coming out ahead after calibration on the record (a tie counts half), rounded down." +
-      (g.game === "classic" ? " Your side is the plan's for that week, hits taken off; theirs is the best eleven of the fifteen they last published (the one before it, after a free hit), with no chip." : " Each roster's best eleven on expected points; Draft has no captain.");
-  };
-  const count = function (wk) { return wk ? wk.matches.length + (wk.matches.length === 1 ? " match" : " matches") : ""; };
-  const sureC = wkC ? wkC.matches.filter(function (m) { return !!m.entry; }) : [], sureD = wkD ? wkD.matches.filter(function (m) { return !!m.entry; }) : [];
-  const scale = v.cert ? v.cert.scale : undefined;
-  const swingLine = function (m) {
-    const bits = [];
-    if (m.swing.length) bits.push("turns on " + m.swing.join(", "));
-    if (m.held) bits.push(m.held);
-    if (m.chips) bits.push(m.chips);
-    return bits.length ? "v " + m.opp + ": " + bits.join("; ") + "." : "";
-  };
-  const swingC = wkC ? wkC.matches.map(swingLine).filter(Boolean) : [], swingD = wkD ? wkD.matches.map(swingLine).filter(Boolean) : [];
-  // the header names players only when a line does (a match with no chance drawn has none, only how the opponent is held)
-  const anyC = wkC ? wkC.matches.some(function (m) { return m.swing.length > 0; }) : false, anyD = wkD ? wkD.matches.some(function (m) { return m.swing.length > 0; }) : false;
-  return (
-    <div data-testid="cmd-matches">
-      <div data-testid="cmd-matches-classic">
-        <div className="dim" data-testid="cmd-matches-classic-head"><span className="tag tag-s">Classic</span> {wkC ? "GW" + wkC.gw + ", " + count(wkC) + ". Objective: win every one." :
-          lateC ? "GW" + lateC.gw + ", " + lateC.n + (lateC.n === 1 ? " match" : " matches") + ". Objective: win every one. No chance is drawn after the chip stop" + stopC + ", where the plan stops: " + lateC.text + "." :
-          C.ok ? "No cup or head-to-head match in the next gameweek." : "The cup and head-to-head matches."}</div>
-        {!C.ok ? <div className="note" data-testid="cmd-matches-classic-why">{"Not drawn in this build: " + (C.why || "no Classic matches") + "."}</div> : null}
-        {C.ok && C.unread.length ? <div className="note" data-testid="cmd-matches-classic-unread">{"Not read in this build: " + C.unread.join(" ")}</div> : null}
-        {wkC ? wkC.matches.map(function (m) { return <KV key={m.key} k={m.league + (m.round ? " · " + m.round : "")} v={lineOf(m)} tone={toneOf(m)} />; }) : null}
-        {wkC && wkC.matches.some(function (m) { return m.pct !== null; }) ? <div className="dim" data-testid="cmd-matches-classic-note">{noteOf(C)}</div> : null}
-      </div>
-      <div data-testid="cmd-matches-draft">
-        <div className="dim"><span className="tag">Draft</span> {wkD ? "GW" + wkD.gw + ", " + count(wkD) + ". Objective: win it." :
-          lateD ? "GW" + lateD.gw + ", 1 match. Objective: win it. " + (D.redraft ? "No chance is drawn until the re-draft sets the new rosters" : "No chance is drawn past the Draft horizon" + stopD) + ": " + lateD.text + "." :
-          D.ok ? (D.redraft ? "No Draft match in the next gameweek before the re-draft." : "No Draft match in the next gameweek.") : "The head-to-head match."}</div>
-        {!D.ok ? <div className="note" data-testid="cmd-matches-draft-why">{"Not drawn in this build: " + (D.why || "no Draft matches") + "."}</div> : null}
-        {wkD ? wkD.matches.map(function (m) { return <KV key={m.key} k={m.league} v={lineOf(m)} tone={toneOf(m)} />; }) : null}
-        {wkD && wkD.matches.some(function (m) { return m.pct !== null; }) ? <div className="dim" data-testid="cmd-matches-draft-note">{noteOf(D)}</div> : null}
-      </div>
-      <div className="dim"><Tier k="T0" /> fixtures and tables · <Tier k="model" /> expected points and chances</div>
-      <div className="dim" data-testid="cmd-matches-more">{"Every match after this week: Classic on the Plan tab, Draft on the Draft tab."}</div>
-      {swingC.length || swingD.length ? (
-        <Reveal id="cmd-matches-swing" label={anyC || anyD ? "What each match turns on" : "How each opponent is held"} open={!!rev["cmd-matches-swing"]} onToggle={onRev}>
-          <div data-testid="cmd-matches-swing">
-            {swingC.length ? <div className="dim"><span className="tag tag-s">Classic</span> {anyC ? "The players whose points move the margin most (a player both sides field with the same armband cancels out):" : "How each opponent is held:"}</div> : null}
-            {swingC.map(function (t, i) { return <div key={"sc" + i} className="dfln">{t}</div>; })}
-            {swingD.length ? <div className="dim"><span className="tag">Draft</span> {"The players whose points move the margin most:"}</div> : null}
-            {swingD.map(function (t, i) { return <div key={"sd" + i} className="dfln">{t}</div>; })}
-          </div>
-        </Reveal>
-      ) : null}
-      {v.cert && (sureC.length || sureD.length) ? (
-        <Reveal id="cmd-matches-sure" label="How sure are these chances?" open={!!rev["cmd-matches-sure"]} onToggle={onRev}>
-          <div data-testid="cmd-matches-sure">
-            {sureC.map(function (m) { return [<div key={"lc" + m.id} className="dim">{"Classic · " + m.league + " · v " + m.opp}</div>, <CertaintyLine key={"cc" + m.id} entry={m.entry} testid="cmd-matches-sure-line" scale={scale} />]; })}
-            {sureD.map(function (m) { return [<div key={"ld" + m.id} className="dim">{"Draft · v " + m.opp}</div>, <CertaintyLine key={"cd" + m.id} entry={m.entry} testid="cmd-matches-sure-line" scale={scale} />]; })}
-            {sureC.length ? muNoteHead("classic", sureC.length) : null}
-            {sureC.length ? <CertaintyNote cert={v.cert} testid="cmd-matches-note-classic" game="classic" ids={sureC.map(function (m) { return m.id; })} labels={C.labels} /> : null}
-            {sureD.length ? muNoteHead("draft", sureD.length) : null}
-            {sureD.length ? <CertaintyNote cert={v.cert} testid="cmd-matches-note-draft" game="draft" ids={sureD.map(function (m) { return m.id; })} labels={D.labels} /> : null}
-          </div>
-        </Reveal>
-      ) : null}
-    </div>
-  );
-}
-
-/* E-259: one game's cup and head-to-head matches week by week, as the GW-by-GW objectives: the Plan tab's Classic half (to the
-   chip stop, as far as the opponents' fifteens were read; MatchesPlan) and the Draft tab's Draft half (to the re-draft;
-   MatchesDraft). Each tab keeps to its own game (N3; components CE6): the two halves are never on one tab together except the
-   Now tab's this-gameweek block. Each match: both sides' expected points and the chance of coming out ahead; then the fixtures
-   after, opponents only; then each league's table and last results; how sure the chances are, behind a closed reveal. */
-const MU_COLS = "36px minmax(0,1fr) 84px 44px";
-function muXp(m) {
-  const f = function (x) { return typeof x === "number" && isFinite(x); };
-  return m && typeof m === "object" && f(m.mine) && f(m.theirs) ? one(m.mine) + "–" + one(m.theirs) : "—";
-}
-function muWinTone(m) { const p = m && typeof m === "object" ? m.pct : null; return typeof p !== "number" || !isFinite(p) ? "dim" : p >= 60 ? "go" : p < 40 ? "out" : ""; }
-function muNoteText(g) {
-  if (!g || typeof g !== "object" || !Array.isArray(g.weeks)) return "";
-  const all = [].concat.apply([], g.weeks.map(function (w) { return w && typeof w === "object" && Array.isArray(w.matches) ? w.matches : []; }))
-    .filter(function (m) { return m && typeof m === "object" && m.entry && typeof m.entry === "object" && typeof m.entry.p === "number" && isFinite(m.entry.p); });
-  if (!all.length || g.cal !== true) return "No chance was drawn for these matches in this build; each says why.";
-  const wins = " About " + one(all.reduce(function (s, m) { return s + m.entry.p; }, 0)) + " wins expected from these " + all.length + " (a tie as half), after calibration.";
-  return "xP: expected points, yours then theirs. Win: your chance of coming out ahead after calibration on the record (a tie counts half), rounded down." + wins +
-    (g.game === "classic" ? " Your side is the plan's each week, hits taken off; theirs is the best eleven of the fifteen they last published (the one before it, after a free hit), with no chip, so a chip of theirs lifts them."
-      : " Each roster's best eleven as it stands today; rosters change before later weeks.");
-}
-function MatchesPlan(props) {
-  if (!props || typeof props !== "object" || Array.isArray(props)) throw new TypeError("MatchesPlan: props must be an object");
-  const v = props.view;
-  if (!v || typeof v !== "object" || !v.classic || typeof v.classic !== "object" || !Array.isArray(v.classic.weeks)) throw new TypeError("MatchesPlan: view must be a matchupsView");
-  const rev = props.rev && typeof props.rev === "object" ? props.rev : {}, onRev = typeof props.onRev === "function" ? props.onRev : function () {};
-  const C = v.classic, has = C.ok && C.weeks.length > 0;
-  const unchanced = has ? C.weeks.map(function (w) { return w.matches.filter(function (m) { return m.why; }).map(function (m) { return "GW" + w.gw + " v " + m.opp + ": " + m.why + "."; }).join(" "); }).filter(Boolean).join(" ") : "";
-  // how sure each match printed with a chance is, one line each in the table's order, as the Now tab prints its week's (N5: every
-  // printed chance has its line, and a match whose entry failed has its dash and why instead; 19 Dec 2026's second read found GW17 to
-  // the chip stop printed with a note and no line)
-  const sureP = has ? [].concat.apply([], C.weeks.map(function (w) { return w.matches.filter(function (m) { return !!m.entry; }); })) : [], scaleP = v.cert ? v.cert.scale : undefined;
-  return (
-    <div data-testid="plan-matches">
-      <div className="dim" data-testid="plan-matches-lede">{"Every cup and head-to-head match to win, week by week" + (has ? ", GW" + C.weeks[0].gw + (C.weeks.length > 1 ? " to GW" + C.weeks[C.weeks.length - 1].gw : "") : "") + ". The plan still scores the most points it can; winning each match is the objective inside it. Draft's head-to-heads are on the Draft tab."}</div>
-      {!C.ok ? <div className="note" data-testid="plan-matches-why">{"Not drawn in this build: " + (C.why || "no Classic matches") + "."}</div> : null}
-      {C.ok && !has ? <div className="dim" data-testid="plan-matches-why">{C.later.length && typeof C.next === "number" && typeof C.horizon === "number" && C.next > C.horizon ?
-        "No chance is drawn after the chip stop (GW" + C.horizon + "), where the plan stops: the fixtures after list each opponent." : "No cup or head-to-head match to the chip stop."}</div> : null}
-      {C.ok && C.unread.length ? <div className="note" data-testid="plan-matches-unread">{"Not read in this build: " + C.unread.join(" ")}</div> : null}
-      {has ? (
-        <div className="tbl" data-testid="plan-matches-table">
-          <Row head cols={MU_COLS}><span>GW</span><span>Match</span><span className="rt">xP</span><span className="rt">Win</span></Row>
-          {[].concat.apply([], C.weeks.map(function (w) { return w.matches.map(function (m) {
-            return (
-              <Row key={m.key} cols={MU_COLS}>
-                <span>{m.gw}</span><span className="nmw">{m.league + (m.round ? " (" + m.round + ")" : "") + " v " + m.opp}</span>
-                <span className="rt dim">{muXp(m)}</span><span className={"rt " + muWinTone(m)} data-testid="plan-matches-win">{m.pct === null ? "—" : m.pct + "%"}</span>
-              </Row>
-            ); }); }))}
-        </div>
-      ) : null}
-      {has ? <div className="dim" data-testid="plan-matches-note">{muNoteText(C)}</div> : null}
-      {unchanced ? <div className="dim" data-testid="plan-matches-unchanced">{unchanced}</div> : null}
-      {C.ok && C.record.length ? <div data-testid="plan-matches-record">{C.record.map(function (t, i) { return <div key={"cr" + i} className="dfln">{t}</div>; })}</div> : null}
-      {C.ok && C.later.length ? (
-        <Reveal id="plan-matches-later" label={"Fixtures after GW" + (has ? C.weeks[C.weeks.length - 1].gw : C.later[0].gw - 1)} open={!!rev["plan-matches-later"]} onToggle={onRev}>
-          <div data-testid="plan-matches-later">{C.later.map(function (w) { return <div key={"cl" + w.gw} className="dfln"><b>{"GW" + w.gw}</b>{" " + w.text}</div>; })}</div>
-        </Reveal>
-      ) : null}
-      <div className="dim"><Tier k="T0" /> fixtures and tables · <Tier k="model" /> expected points and chances</div>
-      {v.cert && C.ids.length ? (
-        <Reveal id="plan-matches-sure" label="How sure are these chances?" open={!!rev["plan-matches-sure"]} onToggle={onRev}>
-          <div data-testid="plan-matches-sure">
-            {sureP.map(function (m) { return [<div key={"lp" + m.id} className="dim">{"GW" + m.gw + " · " + m.league + " · v " + m.opp}</div>, <CertaintyLine key={"cp" + m.id} entry={m.entry} testid="plan-matches-sure-line" scale={scaleP} />]; })}
-            <CertaintyNote cert={v.cert} testid="plan-matches-note-sure" game="classic" ids={C.ids} labels={C.labels} />
-          </div>
-        </Reveal>
-      ) : null}
-    </div>
-  );
-}
-function MatchesDraft(props) {
-  if (!props || typeof props !== "object" || Array.isArray(props)) throw new TypeError("MatchesDraft: props must be an object");
-  const v = props.view;
-  if (!v || typeof v !== "object" || !v.draft || typeof v.draft !== "object" || !Array.isArray(v.draft.weeks)) throw new TypeError("MatchesDraft: view must be a matchupsView");
-  const rev = props.rev && typeof props.rev === "object" ? props.rev : {}, onRev = typeof props.onRev === "function" ? props.onRev : function () {};
-  const D = v.draft, has = D.ok && D.weeks.length > 0;
-  // how sure each head-to-head printed with a chance is, one line each in the table's order (N5: every printed chance has its line;
-  // 19 Dec 2026's third read found GW19 and GW20 printed with the note alone, the month's and the next week's lines elsewhere on the
-  // tab covering only some, and none once the deadline passed)
-  const sureD = has ? [].concat.apply([], D.weeks.map(function (w) { return w.matches.filter(function (m) { return !!m.entry; }); })) : [], scaleD = v.cert ? v.cert.scale : undefined;
-  const unchanced = has ? D.weeks.map(function (w) { return w.matches.filter(function (m) { return m.why; }).map(function (m) { return "GW" + w.gw + " v " + m.opp + ": " + m.why + "."; }).join(" "); }).filter(Boolean).join(" ") : "";
-  return (
-    <div data-testid="df-matches">
-      <div className="dim" data-testid="df-matches-lede">{"Every head-to-head to win, week by week" + (has ? ", GW" + D.weeks[0].gw + (D.weeks.length > 1 ? " to GW" + D.weeks[D.weeks.length - 1].gw : "") + (D.redraft && D.weeks[D.weeks.length - 1].gw === D.redraft - 1 ? ", the last before the re-draft" : "") : "") + ". Draft only; never added to Classic."}</div>
-      {!D.ok ? <div className="note" data-testid="df-matches-why">{"Not drawn in this build: " + (D.why || "no Draft matches") + "."}</div> : null}
-      {D.ok && !has ? <div className="dim" data-testid="df-matches-why">{D.redraft ? "No head-to-head left before the re-draft." : "No head-to-head left this season."}</div> : null}
-      {has ? (
-        <div className="tbl" data-testid="df-matches-table">
-          <Row head cols={MU_COLS}><span>GW</span><span>Opponent</span><span className="rt">xP</span><span className="rt">Win</span></Row>
-          {D.weeks.map(function (w) { const m = w.matches[0]; return (
-            <Row key={m.key} cols={MU_COLS}>
-              <span>{w.gw}</span><span className="nmw">{m.opp}</span>
-              <span className="rt dim">{muXp(m)}</span><span className={"rt " + muWinTone(m)} data-testid="df-matches-win">{m.pct === null ? "—" : m.pct + "%"}</span>
-            </Row>
-          ); })}
-        </div>
-      ) : null}
-      {has ? <div className="dim" data-testid="df-matches-note">{muNoteText(D)}</div> : null}
-      {unchanced ? <div className="dim" data-testid="df-matches-unchanced">{unchanced}</div> : null}
-      {D.ok && D.record.length ? <div data-testid="df-matches-record">{D.record.map(function (t, i) { return <div key={"dr" + i} className="dfln">{t}</div>; })}</div> : null}
-      {D.ok && D.later.length ? (
-        <Reveal id="df-matches-later" label="Fixtures after the re-draft" open={!!rev["df-matches-later"]} onToggle={onRev}>
-          <div data-testid="df-matches-later">{D.later.map(function (w) { return <div key={"dl" + w.gw} className="dfln"><b>{"GW" + w.gw}</b>{" " + w.text}</div>; })}</div>
-        </Reveal>
-      ) : null}
-      <div className="dim"><Tier k="T0" /> fixtures and table · <Tier k="model" /> expected points and chances</div>
-      {v.cert && D.ids.length ? (
-        <Reveal id="df-matches-sure" label="How sure are these chances?" open={!!rev["df-matches-sure"]} onToggle={onRev}>
-          <div data-testid="df-matches-sure">
-            {sureD.map(function (m) { return [<div key={"ld" + m.id} className="dim">{"GW" + m.gw + " · v " + m.opp}</div>, <CertaintyLine key={"cd" + m.id} entry={m.entry} testid="df-matches-sure-line" scale={scaleD} />]; })}
-            <CertaintyNote cert={v.cert} testid="df-matches-note-sure" game="draft" ids={D.ids} labels={D.labels} />
-          </div>
-        </Reveal>
-      ) : null}
     </div>
   );
 }
@@ -5014,6 +5028,9 @@ function TabPlan(props) {
   const muvP = sec("plan-matches") ? matchupsView(mc) : null;
   return (
     <div>
+      <Section id="plan-matches" game="Classic" title="Matches to win, GW by GW" open={sec("plan-matches")} onToggle={on.sec}>
+        {muvP ? <MatchesPlan view={muvP} rev={rev} onRev={on.rev} /> : null}
+      </Section>
       <Section id="plan-solved" title="The points-maximising plan" open={sec("plan-solved")} onToggle={on.sec}>
         <Guard ctx={ctx} onConfirm={props.onConfirm} where="plan-solved">
         {!sv ? null : sv.state !== "plan" ? <div className="note note-w" data-testid="plan-solved-note">{sv.note}</div> : (
@@ -5230,10 +5247,6 @@ function TabPlan(props) {
       {npC.ok ? <Section id="plan-next" game="Classic" title={npC.title} open={sec("plan-next")} onToggle={on.sec}>
         {sec("plan-next") ? <NextPlanPanel view={npC} check={lockedCheck(mc, "classic", ctx.now)} rev={rev} onRev={on.rev} /> : null}
       </Section> : null}
-
-      <Section id="plan-matches" game="Classic" title="Matches to win, GW by GW" open={sec("plan-matches")} onToggle={on.sec}>
-        {muvP ? <MatchesPlan view={muvP} rev={rev} onRev={on.rev} /> : null}
-      </Section>
 
       <Section id="plan-solio" game="Classic" title="Second view (Solio Analytics)" open={sec("plan-solio")} onToggle={on.sec}>
         {sec("plan-solio") ? <SolioPanel view={solioView(mc, "classic")} game="classic" rev={rev} onRev={on.rev} /> : null}
@@ -7194,6 +7207,9 @@ function TabDraft(props) {
       </Section>
 
 
+      <Section id="df-matches" game="Draft" title="Matches to win, GW by GW" open={sec("df-matches")} onToggle={on.sec}>
+        {sec("df-matches") ? <MatchesDraft view={matchupsView(mc)} rev={dRev} onRev={on.rev} /> : null}
+      </Section>
       <Section id="df-h2h" title="Head to head" open={sec("df-h2h")} onToggle={on.sec}>
         {(function () {
           /* Audit F-05: the build-time head-to-head (the ported engine, tens of thousands of draws) is the figure of record
@@ -7243,10 +7259,6 @@ function TabDraft(props) {
         ) : (
           <div className="dim">{pool ? (h2h && h2h.note ? h2h.note : "No head-to-head fixture for this gameweek.") : "No head-to-head fixture without the draft league id: this week's opponent comes from the league's own fixture list."}</div>
         )}
-      </Section>
-
-      <Section id="df-matches" game="Draft" title="Matches to win, GW by GW" open={sec("df-matches")} onToggle={on.sec}>
-        {sec("df-matches") ? <MatchesDraft view={matchupsView(mc)} rev={dRev} onRev={on.rev} /> : null}
       </Section>
 
       <Section id="df-route" title="Route to the top by GW19" open={sec("df-route")} onToggle={on.sec}>
