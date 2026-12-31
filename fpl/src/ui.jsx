@@ -6469,11 +6469,11 @@ function OpponentPanel({ctx, initial}) {
         </label> : null}
         {row ? <>
           <div className="scout-step">
-            <button aria-label="Previous team" disabled={!index} onClick={() => setKey(found[index-1].key)}>‹</button>
+            <button aria-label="Previous team" onClick={() => { if (index > 0) setKey(found[index-1].key); }}>‹</button>
             <select data-testid="scout-team" aria-label="Opponent" value={row.key} onChange={e => setKey(e.target.value)}>
               {found.map((r,i) => <option key={i} value={r.key}>{label(r)}</option>)}
             </select>
-            <button aria-label="Next team" disabled={index + 1 >= found.length} onClick={() => setKey(found[index+1].key)}>›</button>
+            <button aria-label="Next team" onClick={() => { if (index + 1 < found.length) setKey(found[index+1].key); }}>›</button>
           </div>
           <article data-testid="scout-report" className="scout-report">
             <div className="scout-head">

@@ -40065,9 +40065,13 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
         ] }) : null,
         row ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
           /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "scout-step", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { "aria-label": "Previous team", disabled: !index, onClick: () => setKey(found[index - 1].key), children: "\u2039" }),
+            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { "aria-label": "Previous team", onClick: () => {
+              index > 0 && setKey(found[index - 1].key);
+            }, children: "\u2039" }),
             /* @__PURE__ */ (0, import_jsx_runtime.jsx)("select", { "data-testid": "scout-team", "aria-label": "Opponent", value: row.key, onChange: (e) => setKey(e.target.value), children: found.map((r2, i) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", { value: r2.key, children: label(r2) }, i)) }),
-            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { "aria-label": "Next team", disabled: index + 1 >= found.length, onClick: () => setKey(found[index + 1].key), children: "\u203A" })
+            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { "aria-label": "Next team", onClick: () => {
+              index + 1 < found.length && setKey(found[index + 1].key);
+            }, children: "\u203A" })
           ] }),
           /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("article", { "data-testid": "scout-report", className: "scout-report", children: [
             /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "scout-head", children: [
