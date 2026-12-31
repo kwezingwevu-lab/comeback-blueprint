@@ -1,5 +1,7 @@
 # LEARNINGS.md — gotchas that must never recur (add the day they happen)
 
+- 2026-12-31 — Store only the deadline, ring duration and display size of a rest in tab storage. Replaying a saved number of seconds adds time. Restoring an elapsed deadline must not repeat the vibration or beep. Keep the timer independent of shared training data.
+
 - 2026-12-29 — A dated set addition that starts tomorrow is already on tomorrow’s session. The Lift tab’s preview of that day must dose it at that day’s date (`liftPlanISO()`), not at today, or Friday’s Legs A preview shows 4 sets while Saturday’s plan says 5. Logging still writes under `liftISO()`.
 
 - 2026-12-29 — Continue and Guide me need the same starting point after a reload. Reuse firstUnlogged for the selected day and location. Check Prev against an edited set on the previous exercise.

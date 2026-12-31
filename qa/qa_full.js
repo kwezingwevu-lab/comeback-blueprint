@@ -4270,6 +4270,13 @@ const GOODSLEEP=[{date:'2027-02-15',h:7.6},{date:'2027-02-16',h:7.4},{date:'2027
    T('P3-4b FEEL-02: +15 and -15 move the end by 15 s each way and reschedule the beep on the audio clock with them; End cancels it and hides the pill; -15 does nothing over time',!!r&&!r.err&&r.has&&r.n0===2&&Math.abs(r.at0-r.cur0-10)<0.6&&r.dPlus===15&&r.n1===2&&Math.abs(r.at1-r.at0-15)<0.6&&r.dMinus===-15&&Math.abs(r.at2-r.at0)<0.6&&r.end.n===0&&r.end.at===0&&!r.end.show&&!r.end.html&&r.over.mDis===true&&r.over.dM===0,P3J(r));
    T('P3-4c FEEL-02: a tap on the time opens a bigger timer (aria-expanded, taller pill, more scroll padding, toasts above it) and a second tap puts it back',!!r&&!r.err&&r.big.cls&&r.big.exp==='true'&&r.big.h>=100&&r.big.spb>=r.big.h+148&&r.toastB<=r.pillT&&!r.small.cls&&r.small.spb<r.big.spb,P3J(r&&{big:r.big,small:r.small,toastB:r.toastB,pillT:r.pillT}));
  }catch(e){T('P3-4 ran',false,String(e&&e.message||e).slice(0,200));}finally{if(q)try{await q.__ctx.close();}catch(e){}}}
+ // Reloading an interrupted set keeps the actual deadline, including adjustments.
+ {let q=null;try{q=await ctxPage('2026-12-14',{},RUN);
+   const end=await P3E(q,()=>{startRest(120);document.getElementById("restMinus").click();document.getElementById("restBig").click();return _restEnd;});
+   await q.reload({waitUntil:"load"});
+   const r=await P3E(q,()=>{const o={end:_restEnd,big:_restBig,visible:restShown()};document.getElementById("restEnd").click();o.stopped=!restShown()&&!sessionStorage.getItem(restKey());return o;});
+   T('P3-4R Rest survives a reload at the original deadline and End clears it',!!r&&r.end===end&&r.big&&r.visible&&r.stopped,P3J(r));
+ }catch(e){T('P3-4R ran',false,String(e&&e.message||e).slice(0,200));}finally{if(q)try{await q.__ctx.close();}catch(e){}}}
  // P3-5 a record typed then ticked: the PR is shown on the tick and still reads 1 s and 3.4 s later (the old Set done toast replaced it at once)
  {let q=null;try{const H3=(d,a)=>({id:'s'+d,dateISO:d,day:'legsA',loc:'gym',entries:{ga1:a.map(([r,w,e])=>Object.assign({r:String(r),w:String(w)},e?{rpe:String(e)}:{}))}});
    q=await ctxPage('2027-01-02',{cb2_sessions:[H3('2026-12-12',[[5,100,7],[6,90]]),H3('2026-12-19',[[5,105,7],[6,95]]),H3('2026-12-26',[[4,107.5,8],[6,97.5]])]},'window.__tms=[];document.addEventListener("DOMContentLoaded",function(){var o=window.toast;if(typeof o==="function")window.toast=function(m,c,b,ms){window.__tms.push([String(m),ms||0]);return o.apply(this,arguments);};});');await P3E(q,()=>goToLift());await wait(400);

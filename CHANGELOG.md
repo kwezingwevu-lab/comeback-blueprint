@@ -1,5 +1,10 @@
 # CHANGELOG.md — what has shipped (newest first)
 
+## Unreleased · Rest timer recovery
+
+- Reopening the workout in the same tab resumes the rest countdown at the original deadline. Adjustments and the larger display survive a refresh. A finished rest shows elapsed time silently for up to five minutes.
+- Ending a rest clears its timer. The browser keeps the countdown separate from your training log. If tab storage is blocked, the countdown runs until the page closes. After a reload some browsers need a tap to enable sound.
+
 ## Unreleased · Session previews
 
 - On Friday 1 January 2027 the Legs A preview shows Saturday’s five Romanian Deadlift sets and an estimated 107 minutes. If you log a set on Friday, it stays in Friday’s log.
