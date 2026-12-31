@@ -86,3 +86,9 @@ Compare every player's weekly points to the scratch model before replacing `prev
 
 
 Ship the reviewed month-plan.json and month-calendar.cjs beside weekly.cjs. The monthly file contains proposed player IDs, chip labels, objectives and solver bounds. Check that every score matches the solver bound within 0.001 and replay all routes with the current packet before updating the preview. Run the tests again after replacing the proposals. Never store the response or solver input in the repository. The full monthly forecast expires at the first lock. Rerun the season pipeline before using later weeks as live advice.
+
+### Owner-reported Wildcard
+
+The fixed owner-only host can supply an optional `fpl-reported-wildcard` meta tag alongside `fpl-weekly`. Its content is a base64-encoded JSON object with `chip` equal to `wildcard`, numeric `gw`, the exact `deadline`, a `checked` UTC timestamp and a nonnegative integer `moves` count reported by the owner. Keep the report outside Git. Never emit it to other users.
+
+The report is valid only between the previous lock and the matching Wildcard 1 deadline. It changes the visible Classic options and instructions. It cannot modify the locked squad, prices, budget or history. A reported move count cannot identify transfers. All proposed changes remain relative to the last public lock. Confirm prices and the transfer cost in the official game.

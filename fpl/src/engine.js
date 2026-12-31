@@ -6840,6 +6840,19 @@ function monthChipPolicy(MC, g) {
   return g===jan.start && first ? "wildcard" : "none";
 }
 
+// An owner's pre-lock report is separate from the public roster. Never
+// infer that suggested transfers have been made or change FPL chip history.
+function wildcardReport(mc, report, now) {
+  const open=weeklyWindow(mc,now);
+  if (!open || monthChipPolicy(mc.MC,open.gw)!=="wildcard" ||
+      report?.chip!=="wildcard" || report.gw!==open.gw || report.deadline!==open.deadline ||
+      typeof report.checked!=="string" || !Number.isSafeInteger(report.moves) || report.moves<0) return null;
+  const prev=mc.MC.gw.events.find(e=>e.id===open.gw-1);
+  const reported=Date.parse(report.checked);
+  if (!(reported>=Date.parse(prev?.dl) && reported<=now)) return null;
+  return {gw:open.gw, deadline:open.deadline, checked:report.checked, moves:report.moves};
+}
+
 // Replay every month candidate from the verified lock. Never trust a
 // precomputed score, price, chip multiplier or transfer balance in isolation.
 function monthlyPath(E, MC, sample, path) {
@@ -7039,7 +7052,7 @@ function weeklyPlans(mc, ctx, sample, draft, now, locked) {
 if (typeof module !== "undefined" && module.exports) {
   module.exports = {
     weeklyCandidates, weeklyRisk, weeklyOutlook, weeklyPlans, weeklyWindow, weeklySampleValid, weeklyBenchmarks,
-    weeklyModel, weeklyClaims, weeklyRebuild, weeklyMonth, weeklyArmbands, monthChipPolicy, monthlyPath, monthlyOptions,
+    weeklyModel, weeklyClaims, weeklyRebuild, weeklyMonth, weeklyArmbands, monthChipPolicy, wildcardReport, monthlyPath, monthlyOptions,
     classicOpponentPlans, draftOpponentPlans, knockoutOpponentPlans, poolOpponentPlans,
     ENGINE_VERSION: ENGINE_VERSION, SCORING: SCORING, REFRESH_PAIRS: REFRESH_PAIRS, DECAY: DECAY, PRIOR_PPS: PRIOR_PPS, FORMATIONS: FORMATIONS, SQUAD_SHAPE: SQUAD_SHAPE, POS_NAME: POS_NAME, TOURNAMENT_MODELS: TOURNAMENT_MODELS,
     num: num, intOf: intOf, clamp: clamp, isObj: isObj, kindOf: kindOf, arr: arr, errMsg: errMsg, okCtx: okCtx, idOf: idOf, idList: idList, elMap: elMap, elType: elType, uniq: uniq, sum: sum, sortNum: sortNum, quantile: quantile, nowMs: nowMs, combos: combos,

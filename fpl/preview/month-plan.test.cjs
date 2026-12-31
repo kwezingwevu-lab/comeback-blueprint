@@ -1,7 +1,7 @@
 "use strict";
 const {test}=require("node:test");
 const assert=require("node:assert/strict");
-const {monthChipPolicy, monthlyPath, monthlyOptions}=require("../src/engine.js");
+const {monthChipPolicy, wildcardReport, monthlyPath, monthlyOptions}=require("../src/engine.js");
 const {monthCalendar}=require("./month-calendar.cjs");
 const {plans}=require("./month-plan.json");
 
@@ -114,4 +114,24 @@ test("a moved fixture, changed deadline, changed chip window or missing February
   boot.chips[0].number=2;assert.equal(check(),false);boot.chips[0].number=1;
   boot.phases[1].stop_event++;assert.equal(check(),false);
   boot.phases.pop();assert.equal(check(),false);
+});
+
+test("an owner confirmation applies only inside the reported first Wildcard window",()=>{
+  const {MC}=scenario();
+  const previous="2029-12-27T19:00:00Z", now=Date.parse("2029-12-31T04:30:00Z");
+  MC.asOf=previous;
+  MC.gw.next=18;
+  MC.gw.events.unshift({id:18,dl:previous});
+  const report={gw:19,deadline:MC.gw.events[1].dl,checked:new Date(now-1000).toISOString(),chip:"wildcard",moves:0};
+  const read=(patch={},at=now)=>wildcardReport({MC},{...report,...patch},at);
+  assert.deepEqual(read(),{gw:19,deadline:report.deadline,checked:report.checked,moves:0});
+  assert.equal(read({moves:3}).moves,3);
+  assert.equal(wildcardReport({MC},null,now),null);
+  assert.equal(read({},Date.parse(report.deadline)),null);
+  for(const patch of [{gw:18},{deadline:previous},{moves:-1},{moves:.5},{moves:null},{chip:"freehit"},
+    {checked:new Date(now+1).toISOString()},{checked:"invalid"},{checked:"2029-12-26T19:00:00Z"}]){
+    assert.equal(read(patch),null);
+  }
+  MC.classic.chipWindows.shift();
+  assert.equal(read(),null);
 });

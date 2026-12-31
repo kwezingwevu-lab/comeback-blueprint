@@ -6849,6 +6849,19 @@ function monthChipPolicy(MC, g) {
   return g===jan.start && first ? "wildcard" : "none";
 }
 
+// An owner's pre-lock report is separate from the public roster. Never
+// infer that suggested transfers have been made or change FPL chip history.
+function wildcardReport(mc, report, now) {
+  const open=weeklyWindow(mc,now);
+  if (!open || monthChipPolicy(mc.MC,open.gw)!=="wildcard" ||
+      report?.chip!=="wildcard" || report.gw!==open.gw || report.deadline!==open.deadline ||
+      typeof report.checked!=="string" || !Number.isSafeInteger(report.moves) || report.moves<0) return null;
+  const prev=mc.MC.gw.events.find(e=>e.id===open.gw-1);
+  const reported=Date.parse(report.checked);
+  if (!(reported>=Date.parse(prev?.dl) && reported<=now)) return null;
+  return {gw:open.gw, deadline:open.deadline, checked:report.checked, moves:report.moves};
+}
+
 // Replay every month candidate from the verified lock. Never trust a
 // precomputed score, price, chip multiplier or transfer balance in isolation.
 function monthlyPath(E, MC, sample, path) {
@@ -7048,7 +7061,7 @@ function weeklyPlans(mc, ctx, sample, draft, now, locked) {
 if (typeof module !== "undefined" && module.exports) {
   module.exports = {
     weeklyCandidates, weeklyRisk, weeklyOutlook, weeklyPlans, weeklyWindow, weeklySampleValid, weeklyBenchmarks,
-    weeklyModel, weeklyClaims, weeklyRebuild, weeklyMonth, weeklyArmbands, monthChipPolicy, monthlyPath, monthlyOptions,
+    weeklyModel, weeklyClaims, weeklyRebuild, weeklyMonth, weeklyArmbands, monthChipPolicy, wildcardReport, monthlyPath, monthlyOptions,
     classicOpponentPlans, draftOpponentPlans, knockoutOpponentPlans, poolOpponentPlans,
     ENGINE_VERSION: ENGINE_VERSION, SCORING: SCORING, REFRESH_PAIRS: REFRESH_PAIRS, DECAY: DECAY, PRIOR_PPS: PRIOR_PPS, FORMATIONS: FORMATIONS, SQUAD_SHAPE: SQUAD_SHAPE, POS_NAME: POS_NAME, TOURNAMENT_MODELS: TOURNAMENT_MODELS,
     num: num, intOf: intOf, clamp: clamp, isObj: isObj, kindOf: kindOf, arr: arr, errMsg: errMsg, okCtx: okCtx, idOf: idOf, idList: idList, elMap: elMap, elType: elType, uniq: uniq, sum: sum, sortNum: sortNum, quantile: quantile, nowMs: nowMs, combos: combos,
@@ -13848,12 +13861,21 @@ function useWeeklySnapshot(enabled, windowInfo) {
   return { sample, status, refresh:() => setRetry(n => n+1) };
 }
 
+function ownerWildcard(mc,now) {
+  if (!privateEnabled("fpl-weekly")) return null;
+  try {
+    const note=document.querySelector('meta[name="fpl-reported-wildcard"]')?.content;
+    return note ? wildcardReport(mc,JSON.parse(atob(note)),Math.max(Date.now(),now)) : null;
+  } catch { return null; }
+}
+
 function WeeklyLaunch({mc, now, jump}) {
   const open=weeklyWindow(mc,now);
   if (!open) return null;
   const phase=mc.MC.gw.phases?.find(p=>open.gw>=p.start && open.gw<=p.stop);
+  const reported=ownerWildcard(mc,now);
   return <div className="wk-launch">
-    <b><small>{(phase?.name || "Gameweek") + " · GW" + open.gw}</small>{phase?.start===open.gw && phase.stop===open.gw+4 ? "Maximise "+phase.name+" points" : "Maximise weekly points"}</b>
+    <b><small>{(phase?.name || "Gameweek") + " · GW" + open.gw + (reported?" · Wildcard 1 active":"")}</small>{phase?.start===open.gw && phase.stop===open.gw+4 ? "Maximise "+phase.name+" points" : "Maximise weekly points"}</b>
     <button className="btn-sm" data-weekly="classic" onClick={() => jump("plan-week","plan")}>Classic</button>
     <button className="btn-sm" data-weekly="draft" onClick={() => jump("df-week","draft")}>Draft</button>
   </div>;
@@ -13880,7 +13902,7 @@ function WeeklyClaimsPanel({market, baseline, name}) {
   </div>;
 }
 
-function MonthlyBoard({E, phase, paths, source}) {
+function MonthlyBoard({E, phase, paths, source, report}) {
   const [key, setKey]=React.useState("");
   const [index, setIndex]=React.useState(0);
   const plan=paths.find(item=>item.key===key)||paths[0];
@@ -13911,7 +13933,8 @@ function MonthlyBoard({E, phase, paths, source}) {
       {paths.map(p=><button key={p.key} data-month={p.key} aria-pressed={p===plan} onClick={()=>setKey(p.key)}>
         <span>{p.label}</span><b>{fmt(p.total)}</b></button>)}
     </div>
-    <div className="dim">{"Use the expiring Wildcard for GW"+phase.start+". No other chips through February. "}
+    <div className="dim">{report ? "Free transfers only after GW"+phase.start+" through February. " :
+      "Use the expiring Wildcard for GW"+phase.start+". No other chips through February. "}
       {plan.key==="bank" ? "Save five free transfers for February." : plan.key==="retain" ? "Keep Haaland all month." :
         plan.weeks[0].changes.some(m=>E.P[m.out].n==="Haaland") ? "Sell Haaland to fund the squad. Buying him back later may cost more." : "Maximise the five-week total."}</div>
     <div className="jan-weeks" role="group" aria-label="Select gameweek">
@@ -13924,10 +13947,11 @@ function MonthlyBoard({E, phase, paths, source}) {
       <h3>{player(week.captain)+" ×2"}</h3>
       <div className="dim">{"Vice · "+player(week.vice)}</div>
       <div className="jan-summary">{week.chip==="wildcard" ?
+        report ? "Review the full squad in FPL and check the transfer cost is zero before saving." :
         "Activate Wildcard 1 before confirming these changes. Keep the new chip set for March or later." :
         week.changes.length ? "Use free transfers only. No chip." : "Roll the free transfer."}</div>
       <dl>
-        <div><dt>Transfers</dt><dd>{week.chip==="wildcard" ? week.changes.length+" changes on Wildcard 1" :
+        <div><dt>Transfers</dt><dd>{week.chip==="wildcard" ? week.changes.length+(report?.moves===0 ? " proposed changes" : " changes on Wildcard 1") :
           week.changes.length+" of "+week.free+" free transfers"}{" · "+cash(week.cash)+" left"}</dd></div>
         {week.changes.length ? <div><dt>Out → in</dt><dd>{week.changes.map(m=><div className="wk-pair" key={m.in}>
           <span>{E.P[m.out].n+" → "}<b>{player(m.in)}</b></span><small>{cash(m.sell)+" → "+cash(m.buy)}</small>
@@ -13972,6 +13996,7 @@ function WeeklyPoints({ctx, mc, game, locked}) {
   const gw = windowInfo?.gw, model = active.MC, E = active.E;
   const form=active.attack, phase=model.gw.phases?.find(x=>x.start===gw);
   const [weeklyOnly,setWeeklyOnly]=React.useState(false);
+  const report=draft ? null : ownerWildcard(mc,current);
   const paths=React.useMemo(()=>draft ? [] : monthlyOptions(active,verified,current,locked),[draft,active,verified,locked,gw]);
   const showMonth=paths.length>0 && !weeklyOnly;
   const benchmark = weeklyBenchmarks(mc,verified,draft,gw);
@@ -13980,7 +14005,8 @@ function WeeklyPoints({ctx, mc, game, locked}) {
     if (showMonth || !gw || (checking && !verified)) return null;
     return weeklyPlans(active,ctx,verified,draft,current,locked);
   }, [ctx, model, E, verified, draft, gw, checking, locked,showMonth]);
-  const route = plans?.routes.find(r => r.key === choice) || plans?.routes[0];
+  const routes=(plans?.routes || []).filter(r=>!report || r.key==="wc" || r.key==="month");
+  const route = routes.find(r => r.key === choice) || routes[0];
   const risk = React.useMemo(function () {
     if (!route) return null;
     return weeklyRisk(E,model.players,gw,route.candidates,{draft,target,captains:plans.caps});
@@ -14027,23 +14053,29 @@ function WeeklyPoints({ctx, mc, game, locked}) {
           {enabled ? <button className="btn-sm" onClick={source.refresh} disabled={checking}>Refresh</button> : null}
         </div>
         <div className="scout-source" role="status">{status}</div>
+        {report ? <div className="wk-decision" data-testid="owner-wildcard">
+          <strong>Wildcard 1 active</strong>
+          <div>{"You reported "+report.moves+" confirmed transfers on "+sastDate(report.checked)+" SAST."}</div>
+          <div className="dim">{"Changes below are relative to GW"+(report.gw-1)+". Finalise your squad by "+sastDate(report.deadline)+" SAST."}</div>
+        </div> : null}
         {paths.length ? <div className="scout-modes" role="group" aria-label="Planning horizon">
           <button data-horizon="month" aria-pressed={showMonth} onClick={()=>setWeeklyOnly(false)}>{phase.name+" total"}</button>
           <button data-horizon="week" aria-pressed={!showMonth} onClick={()=>setWeeklyOnly(true)}>{"GW"+gw+" only"}</button>
         </div> : form && !draft ? <div className="note note-w">The full month could not be verified. Only the weekly comparison is available.</div> : null}
-        {showMonth ? <MonthlyBoard E={E} phase={phase} paths={paths} source={verified} /> : null}
+        {showMonth ? <MonthlyBoard E={E} phase={phase} paths={paths} source={verified} report={report} /> : null}
         {draft && form && model.draft.league.redraft?.at && !model.draft.league.redraft.done ? <div className="jan-tip">{"Draft resets for GW"+model.draft.league.redraft.fromGw+". Redraft is scheduled for "+sastDate(model.draft.league.redraft.at)+" SAST. Recheck the new roster before projecting later weeks."}</div> : null}
-        {plans?.reason ? <div className="note note-w">{plans.reason}</div> : null}
+        {plans?.reason ? <div className="note note-w">{plans.reason}</div> :
+          report && plans && !route ? <div className="note note-w">The Wildcard squad needs a fresh check. Reconnect and refresh before making changes.</div> : null}
         {chosen ? <>
           {draft ? (plans.market ? <WeeklyClaimsPanel market={plans.market} baseline={hold} name={name} /> :
             form ? <div className="note">The market is closed or unverified. Refresh after the waiver run.</div> : null) : form ? <div className="wk-decision" data-testid="weekly-direction">
             <div className="scout-kicker">{wildcard ? "Wildcard · " + (route.key==="month"?"Whole month":"This week") : route.label}</div>
             <strong>{name(chosen.captain) + " captain · " + name(chosen.vice) + " vice"}</strong>
             <div>{chosen.moves + " transfers · no hit · £" + fixed((plans.budget-chosen.cost)/10) + "m left"}</div>
-            {wildcard ? <div className="dim">{"Confirm the Wildcard is active before making these moves. It expires at the GW"+verified.classic.wildcardEnd+" deadline on "+sastDate(plans.deadline)+" SAST. Check prices and team news first."}</div> : null}
+            {wildcard ? <div className="dim">{(report ? "Your Wildcard" : "Confirm the Wildcard is active before making these moves. It")+" expires at the GW"+verified.classic.wildcardEnd+" deadline on "+sastDate(plans.deadline)+" SAST. Check prices and team news first."}</div> : null}
           </div> : null}
-          {plans.routes.length > 1 ? <div className="wk-routes" role="group" aria-label="Compare strategies">
-            {plans.routes.map((r,i) => <button key={r.key} data-route={r.key} aria-pressed={r === route}
+          {routes.length > 1 ? <div className="wk-routes" role="group" aria-label="Compare strategies">
+            {routes.map((r,i) => <button key={r.key} data-route={r.key} aria-pressed={r === route}
               onClick={() => {setChoice(r.key); setBold(false);}}>
               <span>{r.label}</span><b>{score(r.candidates[0].net)}</b><small>{r.key==="month" || r.key==="wc"?"Wildcard":r.key==="moves"?"No chip":"Current XI"}{!i?" · Best":""}</small>
             </button>)}
@@ -14091,7 +14123,7 @@ function WeeklyPoints({ctx, mc, game, locked}) {
               <p>Before doubling. The last two columns show the chance of reaching 10 or 15 points in 16,384 simulated matches. The first row is your selected captain.</p>
               {form.second ? <p>{"Solio Analytics checked "+sastDate(form.second.at)+" SAST. A dash means no matching projection."}</p> : null}
             </details> : null}
-            {wildcard && !form ? <div className="note note-w">{regular ? signed(chosen.net-regular.net) + " this week vs " + reference + ". " : ""}
+            {wildcard && !form && !report ? <div className="note note-w">{regular ? signed(chosen.net-regular.net) + " this week vs " + reference + ". " : ""}
               {"This Wildcard expires at the GW" + verified.classic.wildcardEnd + " deadline. These moves assume the Wildcard is active. Check the longer-term cost before deciding."}</div> : null}
             {outlook ? <details className="wk-outlook">
               <summary>{"GW" + gw + "–" + outlook.end + " · " + signed(outlook.gain) + " projected points vs " + reference}</summary>
@@ -14143,6 +14175,7 @@ function WeeklyPoints({ctx, mc, game, locked}) {
             <summary>How the scores were compared</summary>
             <p>Projected points include expected minutes. The range uses shared match outcomes and automatic substitutions. {draft ?
               "The Draft comparison changes starters and bench order only." :
+              report ? "Only Wildcard squads are shown. The comparison uses the last public squad and current price checks." :
               form ? "Classic tests a hold and up to two free transfers. The Wildcard compares the strongest weekly squad with a month-long squad, keeping the designated forward and requiring three recent starts and a 75% start projection for buys. The live check rejects unaffordable or flagged lineups. No points chips are counted." :
               "Classic adds the captain bonus, with vice cover in simulations. The ordinary search considers up to two transfers. The separate Wildcard search is approximate. Points chips are excluded."}</p>
             {risk ? <p>{risk.count + " shortlisted options for this strategy. The upside check ranks the 99th percentile first, then the 90th. A separate set of 4,096 simulations checks the result. Penalty events, own goals and dismissals are omitted."}</p> : null}
@@ -16076,13 +16109,15 @@ function TabChips(props) {
     const jan=props.mc.MC.gw.phases.find(p=>p.name==="January");
     const feb=props.mc.MC.gw.phases.find(p=>p.name==="February");
     const first=props.mc.MC.gw.events.find(g=>g.id===jan.start);
+    const report=policy==="wildcard" && ownerWildcard(props.mc,Number(props.ctx.now));
     return <div className="scout-report" data-testid="chip-commitment">
       <div className="scout-kicker">January and February</div>
-      <h2>{policy==="wildcard" ? "Use Wildcard 1 only" : "Keep all four chips"}</h2>
-      <p>{policy==="wildcard" ? "Confirm Wildcard 1 in the official game by "+sastDate(first.dl)+" SAST. You keep your banked transfers." :
+      <h2>{report ? "Wildcard 1 active" : policy==="wildcard" ? "Use Wildcard 1 only" : "Keep all four chips"}</h2>
+      <p>{report ? "Confirmed by you. Finalise your squad by "+sastDate(first.dl)+" SAST. You keep your banked transfers." :
+        policy==="wildcard" ? "Confirm Wildcard 1 in the official game by "+sastDate(first.dl)+" SAST. You keep your banked transfers." :
         "The first Wildcard deadline has passed."}</p>
       <p>{"GW"+(jan.start+1)+"–"+feb.stop+" · Free transfers only. No Wildcard, Free Hit, Triple Captain or Bench Boost."}</p>
-      <div className="jan-tip">{"Reassess for GW"+(feb.stop+1)+" in March. Nothing is activated here."}</div>
+      <div className="jan-tip">{"Reassess for GW"+(feb.stop+1)+" in March. Mission Control cannot submit moves."}</div>
     </div>;
   }
   const ctx = props.ctx, ui = props.ui, on = props.on, plan = props.plan;
