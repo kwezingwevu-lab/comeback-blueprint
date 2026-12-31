@@ -109,6 +109,7 @@ const EPILOGUE = "\nmodule.exports.__FNS__ = {" +
      the assembled file rather than retyped here, so a tab or a block added to the app is seen by this suite. */
   "module.exports.__MC__ = { MC: (typeof MC !== \"undefined\" ? MC : null), PLAN: (typeof PLAN !== \"undefined\" ? PLAN : null)," +
   " PRE: (typeof PRE !== \"undefined\" ? PRE : null), MCEngine: (typeof MCEngine !== \"undefined\" ? MCEngine : null) };\n" +
+  "module.exports.__WEEKLY__ = (typeof WEEKLY !== \"undefined\" ? WEEKLY : null);\n" +
   "module.exports.__TABS__ = (typeof TABS !== \"undefined\" ? TABS : null);\n" +
   "module.exports.__PRIMARY__ = (typeof PRIMARY !== \"undefined\" ? PRIMARY : null);\n";
 
@@ -142,6 +143,12 @@ const React = appRequire("react");
 const RDS = appRequire("react-dom/server");
 const LIVE = MODULE.exports.__LIVE__;
 const F = function (n) { return FNS[n]; };
+/* E-309 (31 Dec 2026): plan-fb-week is drawn in a transfer week and never in a wildcard week (fbSectionView), so on the GW19 block no
+   fixture drew it and the ownership check went red. The app's own weekly block is turned into a transfer week for the length of one
+   render, then put back. toTransferWeek changes only the plan's kind, its chip and the ledger a wildcard week does not carry. */
+const APP_WEEKLY = MODULE.exports.__WEEKLY__;
+const toTransferWeek = function (W) { const C = W.classic; C.plan = "transfers"; C.chip = null; if (!Number.isFinite(C.ft_before)) C.ft_before = 1; if (!Number.isFinite(C.ft_after)) C.ft_after = 1; if (!Number.isFinite(C.hits)) C.hits = 0; if (!Number.isFinite(C.bank_after)) C.bank_after = 5; return W; };
+const inTransferWeek = function (fn) { const keep = APP_WEEKLY.classic; APP_WEEKLY.classic = JSON.parse(JSON.stringify(keep)); toTransferWeek(APP_WEEKLY); try { return fn(); } finally { APP_WEEKLY.classic = keep; } };
 const COMPONENTS = FN_NAMES.filter(function (n) { return /^[A-Z]/.test(n); });
 
 assert("components-the-assembled-app-evaluates-under-the-real-react",
@@ -1274,6 +1281,15 @@ COMPONENTS.forEach(function (name) {
     if (bad.length) c.aFail++;
     assert("A-" + name + "-variant-" + i + "-markup-is-clean", bad.length === 0, bad.join(" · "));
   });
+  if (name === "TabPlan") {
+    const wcWeek = APP_WEEKLY.classic.plan === "wildcard", rT = inTransferWeek(function () { return tryRender(name, fx.props); }), id = 'data-testid="plan-fb-week"';
+    const day = tryRender(name, fx.props);
+    c.a++;
+    const okT = rT.ok && rT.html.indexOf(id) >= 0 && day.ok && (day.html.indexOf(id) >= 0) === !wcWeek;
+    if (!okT) c.aFail++;
+    assert("E-309-plan-fb-week-is-drawn-in-a-transfer-week-(planted)-and-on-the-day's-block-exactly-when-its-week-is-one", okT, "transfer week " + (rT.ok && rT.html.indexOf(id) >= 0) + ", day " + (day.ok && day.html.indexOf(id) >= 0) + " in a " + APP_WEEKLY.classic.plan + " week");
+    if (rT.ok) union += rT.html;
+  }
   const owned = (OWNED[name] || []).filter(function (id) { return !SSR_UNREACHABLE[id]; });
   if (owned.length) {
     const miss = owned.filter(function (id) { return union.indexOf('data-testid="' + id + '"') < 0; });
@@ -1716,6 +1732,26 @@ console.log("--- v110 D2 · the Classic plan panel ---");
       "expired «" + after + "» used «" + spent + "»");
   }
 
+  /* E-309 (31 Dec 2026): the wildcard-timing line on the last week the chip can be played, and on a week before it, each planted from
+     the day's plan so both are held on every block. Rule: a later week is offered only where one exists. */
+  (function () {
+    const wkL = pl.weeks[pl.weeks.length - 1], gL = Number(wkL.gw);
+    const view = function (end, laterGw, never) {
+      const P9 = JSON.parse(JSON.stringify(SP)), wk = Object.assign({}, P9.plan.weeks[P9.plan.weeks.length - 1], { chip: "wildcard" });
+      const path = function (total, weeks) { return { ok: true, total: total, obj: total + 5, gap: 0.001, weeks: weeks }; };
+      P9.plan = Object.assign({}, P9.plan, { total: 65, weeks: [wk], managerChoice: null, fixedWeek: null });
+      P9.timing = { now: path(65, [wk]), later: path(62, [Object.assign({}, wk, { chip: null })].concat(laterGw ? [Object.assign({}, wk, { gw: laterGw, chip: "wildcard" })] : [])), never: path(never, [Object.assign({}, wk, { chip: null })]) };
+      const E9 = Object.assign({}, EN, { CFG: Object.assign({}, EN.CFG, { classicEnd: end }) });
+      const v = F("solvedPlanView")(Object.assign({}, MCP, { PLAN: P9, E: E9 }), Number(CTX.now), { locked: false, overrides: 0 });
+      return v && v.timing ? v.timing.cases + " " + v.timing.verdict : "";
+    };
+    const rule = function (t, last) { return !!t && (last ? t.indexOf("GW" + gL + " is the last week it can be played") >= 0 && !/later week|Play it later/.test(t) : t.indexOf("Play it later, best week GW" + (gL + 1) + ": 62") >= 0 && t.indexOf("last week it can be played") < 0); };
+    const a = view(gL, 0, 61), b = view(gL + 1, gL + 1, 61), c = view(gL, 0, 64.96);
+    assert("E-309-the-timing-line-offers-a-later-week-only-where-one-exists-(planted-last-week-and-planted-earlier-week)",
+      rule(a, true) && /beats losing it by 4\.0/.test(a) && /the week is settled/.test(a) && rule(b, false) && /beats every later week by 3\.0/.test(b) && rule(c, true) && /treat the two as level/.test(c) && !/settled/.test(c), "last «" + a + "» earlier «" + b + "» level «" + c + "»");
+    assert("E-309-mutation-each-state's-line-read-as-the-other's-is-caught", !rule(a, false) && !rule(b, true) && !rule("Play it in GW" + gL + ": 65. Play it later, best week a later week: 62.", true), "");
+  })();
+
   // (2) the timing verdict: proved worse only on the objective proof, settled only beyond the tolerance
   let tol = 0;
   if (timingDue) {
@@ -1724,16 +1760,18 @@ console.log("--- v110 D2 · the Classic plan panel ---");
     tol = Math.ceil(Math.max(gap(T.now), gap(T.later), gap(T.never)) * pl.total * 10 - 1e-9) / 10;   // rounded up to a tenth, as the app prints it (E-231)
     const bound = function (r) { return isFinite(r.obj) ? r.obj * (1 + gap(r)) : 0; };
     const provedNever = T.now.obj > bound(T.never);
-    const edge = T.now.total - T.later.total, clear = edge > tol;
-    const cEnd = EN.CFG.classicEnd;
+    /* E-309 (31 Dec 2026): on the last week the chip can be played there is no later week; the page then says so and weighs the
+       chip against losing it. Both states are held on planted plans below, whatever the day's block. */
+    const cEnd = EN.CFG.classicEnd, noLater = w.gw >= cEnd;
+    const edge = T.now.total - (noLater ? T.never : T.later).total, clear = edge > tol;
     const lw = (T.later.weeks || []).filter(function (x) { return x && x.chip === "wildcard"; })[0];
     const bad = [];
     if (tim.indexOf("Play it in GW" + w.gw + ": " + f0(T.now.total)) < 0) bad.push("the now case");
-    if (!lw || tim.indexOf("best week GW" + lw.gw + ": " + f0(T.later.total)) < 0) bad.push("the later case");
+    if (noLater ? tim.indexOf("GW" + w.gw + " is the last week it can be played") < 0 || /later week|Play it later/.test(tim) : !lw || tim.indexOf("best week GW" + lw.gw + ": " + f0(T.later.total)) < 0) bad.push("the later case");
     if (tim.indexOf("Keep it unplayed to GW" + cEnd + ": " + f0(T.never.total)) < 0) bad.push("the never case");
     if (/proved worse/.test(tim) !== provedNever) bad.push("'proved worse' shown " + /proved worse/.test(tim) + " with the proof " + provedNever);
     if (/the week is settled/.test(tim) !== clear) bad.push("'settled' shown " + /the week is settled/.test(tim) + " with an edge of " + f1(edge) + " against " + tol);
-    if (/treat the two weeks as level/.test(tim) === clear) bad.push("'level' wording");
+    if ((noLater ? /treat the two as level/ : /treat the two weeks as level/).test(tim) === clear) bad.push("'level' wording");
     if (tim.indexOf("about " + tol + " points") < 0) bad.push("the tolerance, about " + tol + " points");
     if (!clear) {
       const ev = MB.gw.events.filter(function (e) { return e.id === w.gw; })[0] || {};
@@ -3074,7 +3112,7 @@ console.log("--- v110 D3 · the Draft tab ---");
   const outOfOrder = rows.filter(function (x) { const k = S.indexOf(x, at + 1); if (k < 0) return true; at = k; return false; });
   assert("R-route-classic-every-league-row-is-the-snapshot's-gap-shared-over-the-weeks-left-the-leader's-pace-and-chips",
     outOfOrder.length === 0 && rows.length === LIVE.leagues.length, outOfOrder.length ? "missing «" + outOfOrder.join("» «") + "» in «" + S.slice(0, 500) + "»" : "");
-  const headWant = [weeks + " gameweeks to GW" + end + ".", "averaged " + f1(myPace), "the game " + f1(game), "the leaders hold " + held.n + " of their " + held.of + "."]
+  const headWant = [weeks + (weeks === 1 ? " gameweek" : " gameweeks") + " to GW" + end + ".", "averaged " + f1(myPace), "the game " + f1(game), "the leaders hold " + held.n + " of their " + held.of + "."]
     .concat(ppw !== null ? ["The plan of record expects " + f1(ppw) + " a week to then"] : []);
   assert("R-route-classic-the-head-gives-the-weeks-each-pace-and-the-chips-held-on-both-sides",
     headWant.every(function (x) { return S.indexOf(x) >= 0; }), "want «" + headWant.join("» «") + "» in «" + S.slice(0, 400) + "»");
@@ -5092,7 +5130,7 @@ console.log("--- 4D · the pitch view, the season runway and the certainty range
   const same = function (a, b) { return a.length === b.length && a.slice().sort().join("|") === b.slice().sort().join("|"); };
   const SHORT = { wildcard: "WC", freehit: "FH", bboost: "BB", "3xc": "TC" };
   const EN = MCP && MCP.E, PW = MCP && MCP.PLAN && MCP.PLAN.plan && Array.isArray(MCP.PLAN.plan.weeks) ? MCP.PLAN.plan.weeks : [];
-  if (!assert("V4D-0-the-plan-of-record-carries-planned-weeks-and-the-first-week's-fifteen-to-draw", !!(EN && PW.length >= 2 && Array.isArray(PW[0].squad) && PW[0].squad.length === 15),
+  if (!assert("V4D-0-the-plan-of-record-carries-planned-weeks-and-the-first-week's-fifteen-to-draw", !!(EN && PW.length >= 1 && Array.isArray(PW[0].squad) && PW[0].squad.length === 15),
     PW.length + " planned weeks")) return;
 
   // ---- reading what a render drew
@@ -7271,6 +7309,8 @@ console.log("--- E-229 · calibrated chances lead; drawn figures are named ---")
     const own0 = W2.length - short, shape = "a plan of " + own0 + (own0 === 1 ? " week" : " weeks") + (short ? " and " + short + " of its own before " + (own0 === 1 ? "it" : "them") : "");
     if (!(nf && cleanCols && freeWeeks.length >= need.length && PRE2.december && PRE2.december.me && PRE2.season))
       return { built: false, pass: false, short: short, detail: "nowFh " + !!nf + " · free December weeks in both columns " + freeWeeks.length + " for " + need.length + " chips · columns clean " + cleanCols + " · " + shape };
+    // E-309 (31 Dec 2026): the race's chips are this state's as well: on the GW19 block the day's own list held the Wildcard and the line named three
+    PRE2.december.me.chips = (PRE2.december.me.chips || []).filter(function (c) { return c.chip === "freehit" || c.chip === "bboost"; });
     need.forEach(function (k, i) {
       const w = freeWeeks[i]; w.chip = k; nf.weeks.filter(function (v) { return v.gw === w.gw; })[0].chip = k;
       if (k === "freehit") nf.fhGw = w.gw; else nf.bbGw = w.gw;
@@ -7487,7 +7527,9 @@ console.log("--- E-229 · calibrated chances lead; drawn figures are named ---")
     const bank = ok ? Number(st.bank) + C.fallback.moves.reduce(function (a, m) { return a + sell(m.out) - Number(CTX.els[m.in].now_cost); }, 0) : NaN;
     if (ok ? row(v, "Bank after") !== money(bank) : row(v, "Bank after") !== null) bad.push("bank reads «" + row(v, "Bank after") + "», its moves leave " + (ok ? money(bank) : "no bank worked out"));
     return bad; };
-  const chipW = JSON.parse(JSON.stringify(W0)), noChipW = JSON.parse(JSON.stringify(W0));
+  /* E-309 (31 Dec 2026): on a wildcard day both planted copies inherited the wildcard week, so neither transfer state was held. */
+  const baseW = JSON.parse(JSON.stringify(W0)); if (W0.classic.plan === "wildcard" || !isFinite(W0.classic.bank_after)) toTransferWeek(baseW);
+  const chipW = JSON.parse(JSON.stringify(baseW)), noChipW = JSON.parse(JSON.stringify(baseW));
   const live = NAME[W0.classic.chip] ? "chip" : "none";
   if (live === "none") chipW.classic.chip = "freehit"; else noChipW.classic.chip = null;
   /* 22 Dec 2026 (E-262): a hold is a legal fallback (GW17 makes no transfer), so the chip week's moves are planted when the day has
@@ -7502,7 +7544,7 @@ console.log("--- E-229 · calibrated chances lead; drawn figures are named ---")
   const vL = F("fbSectionView")(W0, CTX), vC = F("fbSectionView")(chipW, CTX), vN = F("fbSectionView")(noChipW, CTX);
   const bL = eRule(W0, vL), bC = eRule(chipW, vC), bN = eRule(noChipW, vN);
   assert("E-239-E-a-chip-week's-plan-fb-is-the-no-chip-alternative-with-its-own-hits-free-transfers-and-bank-and-a-transfer-week-renders-as-before",
-    bL.length === 0 && bC.length === 0 && bN.length === 0, (bL.concat(bC, bN).join(" · ") || "this block: " + live + " · " + vL.title + " · " + vL.rows.map(function (r) { return r.k + " " + r.v; }).join(", ")));
+    bL.length === 0 && bC.length === 0 && bN.length === 0 && vC.week === true && vN.week === true, (bL.concat(bC, bN).join(" · ") || "this block: " + live + " · " + vL.title + " · " + vL.rows.map(function (r) { return r.k + " " + r.v; }).join(", ")));
   // rendered: the Plan tab prints the view's title, lead and rows for the block's own week
   const pp = {}; Object.keys(FIX.TabPlan.props).forEach(function (k) { pp[k] = FIX.TabPlan.props[k]; });
   pp.ui = { mode: "full", tab: "plan", open: { "plan-fb": true }, reveals: {} };

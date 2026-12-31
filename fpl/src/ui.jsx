@@ -4463,7 +4463,10 @@ function solvedPlanView(mc, now, setting) {
       const proved = function (r) { return fin(T.now.obj) && T.now.obj > bound(r); };
       const lw = Array.isArray(T.later.weeks) ? T.later.weeks.filter(function (x) { return isO(x) && x.chip === "wildcard"; })[0] : null;
       const lgw = lw && fin(lw.gw) ? "GW" + lw.gw : "a later week";
-      const edge = T.now.total - T.later.total, clear = edge > tol;
+      /* E-309 (31 Dec 2026): in the last week the chip can be played there is no later week, and the "later" solve is then the
+         plan that never plays it. The page offered "Play it later, best week a later week" on the GW19 block. */
+      const noLater = gw >= cEnd, other = noLater ? T.never : T.later;
+      const edge = T.now.total - other.total, clear = edge > tol;
       const tips = [];
       if (!clear) {
         const days = isFinite(dl) && isFinite(t) ? Math.max(0, Math.round((dl - t) / 864e5)) : null;
@@ -4509,11 +4512,14 @@ function solvedPlanView(mc, now, setting) {
         latest: latest,
         latestMore: latestMore,
         head: "Classic wildcard timing, each case solved on its own to about the same tolerance.",
-        cases: "Play it in GW" + gw + ": " + f0(T.now.total) + ". Play it later, best week " + lgw + ": " + f0(T.later.total) + ". Keep it unplayed to GW" + cEnd + ": " + f0(T.never.total) + ".",
+        cases: "Play it in GW" + gw + ": " + f0(T.now.total) + (noLater ? ". GW" + gw + " is the last week it can be played" : ". Play it later, best week " + lgw + ": " + f0(T.later.total)) + ". Keep it unplayed to GW" + cEnd + ": " + f0(T.never.total) + ".",
         never: proved(T.never)
           ? "Holding the chip to GW" + cEnd + " is proved worse: the best plan that never plays it was solved to the end and cannot reach the plan above."
           : "Holding the chip is " + f1(T.now.total - T.never.total) + " behind, which is still inside the proof tolerance.",
-        verdict: clear
+        verdict: noLater
+          ? (clear ? "Playing it beats losing it by " + f1(edge) + ", more than the tolerance of about " + tol + " points, so the week is settled."
+            : "Playing it against losing it is " + sgn(edge) + ", inside the tolerance of about " + tol + " points, so treat the two as level on expected points." + (tips.length ? " What tips it to now: " + tips.join("; ") + "." : ""))
+          : clear
           ? "GW" + gw + " beats every later week by " + f1(edge) + ", more than the tolerance of about " + tol + " points, so the week is settled."
           : (proved(T.later) ? "GW" + gw + " is ahead of every later week in the proof as well, but only just: " + sgn(edge) + " against " + lgw + ", inside the tolerance of about " + tol + " points" : "GW" + gw + " against " + lgw + " is " + sgn(edge) + ", inside the tolerance of about " + tol + " points") +
             ", so treat the two weeks as level on expected points." + (tips.length ? " What tips it to now: " + tips.join("; ") + "." : "")

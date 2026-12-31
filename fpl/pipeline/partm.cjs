@@ -72,7 +72,9 @@ if (choice && T.never) {
     " The proof's tolerance is about " + f1(tol) + " points.";
 } else if (T && T.later && T.never) {
   const lw = (T.later.weeks || []).find((x) => x.chip === "wildcard");
-  timing = (wc ? " Wildcard in GW" + (lw ? lw.gw : "a later week") + " instead: " + f2(T.later.total) + " (" + sgn(T.later.total - pl.total) + ")."
+  // E-309 (31 Dec 2026): in the last week the chip can be played there is no later week to price
+  timing = (wc && gw >= last ? " GW" + gw + " is the last week the wildcard can be played."
+    : wc ? " Wildcard in GW" + (lw ? lw.gw : "a later week") + " instead: " + f2(T.later.total) + " (" + sgn(T.later.total - pl.total) + ")."
     : " The wildcard: " + (wcWeek ? "the plan plays it in GW" + wcWeek.gw : "the plan keeps it to GW" + last) + "; the best plan that holds it until GW" + (gw + 1) + " or later is worth " + f2(T.later.total) + (lw ? " (wildcard GW" + lw.gw + ")" : "") + ".") +
     " Never: " + f2(T.never.total) + " (" + sgn(T.never.total - pl.total) + ")." +
     (T.latest ? " Wildcard as late as the rules allow, GW" + ((T.latest.weeks || []).slice(-1)[0] || {}).gw + ": " + f2(T.latest.total) + " (" + sgn(T.latest.total - pl.total) + "), built from the never plan, a floor." : "") +

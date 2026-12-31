@@ -59,6 +59,7 @@ for part in parts[1:]:
             if ok: rows.append((nm,0,0,'out:'+' '.join(tk[k:])[:40])); break
     for name,pct,mins,kind in rows:
         if name=='Yéremi Pino': name='Yeremy Pino Santos'
+        if name=='Timur Tuterov': name='Tymur Tutierov'      # LikelyXI's spelling of the game's Tutierov (SUN), unmatched on 31 Dec 2026
         toks=set(norm(name).split()); best=None; bs=0
         for e in byclub[code]:
             ft=set(norm(e['first_name']+' '+e['second_name']).split())|set(norm(e['web_name']).split())
