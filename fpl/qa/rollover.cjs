@@ -215,17 +215,20 @@ async function verifyMatchPreview(browser, engineName, root, gw, due) {
       const fifteen = next?.classic?.fifteen;
       const count = fifteen?.filter(id => !owned.has(id)).length;
       const budget = fifteen && { gw: gw + 1, checked: iso(0), fifteen, count, bank: 7, sales: count * 60, purchases: count * 60 };
-      let payload, current, reads = 0, updates = "";
+      let payload, current, reads = 0, updates = "", shell = enabled, matchReads = 0;
       const requestHeaders = [];
       await page.unroute("**/*");
       await page.route("**/*", route => {
         const url = route.request().url();
         if (url === root + "/fpl/") {
           const content = Buffer.from(JSON.stringify(payload)).toString("base64");
-          return route.fulfill({ contentType: "text/html", body: enabled.replace("</head>",
+          return route.fulfill({ contentType: "text/html", body: shell.replace("</head>",
             '<meta name="fpl-locked-check" content="' + content + '">' + updates + '</head>') });
         }
-        if (url === root + "/fpl/status.json") return route.fulfill({ json: good });
+        if (url === root + "/fpl/status.json") {
+          matchReads++;
+          return route.fulfill({ json: good });
+        }
         if (url === root + "/fpl/current.json") {
           reads++;
           requestHeaders.push({ method: route.request().method(), ...route.request().headers() });
@@ -242,6 +245,27 @@ async function verifyMatchPreview(browser, engineName, root, gw, due) {
         await page.goto(root + "/fpl/");
         await panel.getByText("1 of 6 finished · 3 in play").waitFor();
       };
+      // The private static deployment ships the snapshot and worksheet
+      // without a match endpoint. An accidental squad flag cannot start polling.
+      const staticTags = '<meta name="fpl-budget-worksheet" content="enabled">' +
+        '<meta name="fpl-forward-comparison" content="enabled">' +
+        '<meta name="fpl-squad-updates" content="enabled">';
+      shell = html.replace("</head>", staticTags + "</head>");
+      payload = { classic, draft, budget };
+      await page.goto(root + "/fpl/");
+      await test("locked-check").waitFor();
+      assert.match(await test("locked-check").innerText(), /19 pts/);
+      assert.match(await page.locator(".landing").innerText(), /Saved check/);
+      assert.equal(await panel.count(), 0);
+      if (budget) {
+        await page.locator(".landing .forward-check").waitFor();
+        await page.locator(".landing .budget-check:not(.forward-check)").click();
+        await page.waitForURL(root + "/fpl/budget/");
+      }
+      assert.equal(matchReads, 0);
+      assert.equal(reads, 0);
+      console.log("PASS", engineName, "static owner review shows dated scores and budget with no match or squad reads");
+      shell = enabled;
       await open({ classic, draft, budget });
       assert.match(await test("locked-check").innerText(), /19 pts/);
       assert.match(await test("locked-check").innerText(), /11 – 5/);

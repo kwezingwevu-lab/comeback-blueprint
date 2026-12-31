@@ -1984,7 +1984,7 @@ function NextPlanPanel(props) {
    sections of one game (Classic or Draft, never mixed: N3), each a small table whose every cell is the snapshot's, plus its
    notes, the basis line and the snapshot's time. Absent or malformed: ok false and nothing is drawn. */
 function cupNote(mc) {
-  if (!matchPreview()) return "";
+  if (!privateReview()) return "";
   try {
     const note = JSON.parse(atob(document.querySelector('meta[name="fpl-cup-result"]').content));
     const week = mc.MC.gw.events.find(e => e.id === note.gw && e.fin === true && e.dl === note.deadline);
@@ -3056,11 +3056,24 @@ function matchPreview() {
   } catch (e) { return false; }
 }
 
+// The owner-only static site embeds a dated check and a worksheet but
+// has no live routes. A saved note never opts the page into network reads.
+function privateReview() {
+  if (matchPreview()) return true;
+  try {
+    return hostIsDist() && /^https?:$/.test(window.location.protocol) &&
+      !!document.querySelector('meta[name="fpl-budget-worksheet"][content="enabled"]') &&
+      !!document.querySelector('meta[name="fpl-locked-check"][content]');
+  } catch (e) { return false; }
+}
+
 // Only a private server with a verified, fixed manager configuration opts
 // into this feed. A refresh never changes the solver, export or saved team.
 function privateEnabled(feature) {
   try {
-    return matchPreview() && !!document.querySelector('meta[name="' + feature + '"][content="enabled"]');
+    const localLink = feature === "fpl-budget-worksheet" || feature === "fpl-forward-comparison";
+    return (localLink ? privateReview() : matchPreview()) &&
+      !!document.querySelector('meta[name="' + feature + '"][content="enabled"]');
   } catch (e) { return false; }
 }
 
@@ -3182,7 +3195,7 @@ function budgetControl() {
 // The private host can attach a dated public picks check. Keep it separate
 // from the saved squad, the solver's prices and the minute-by-minute fixtures.
 function lockedCheck(mc, game, now) {
-  if (!matchPreview()) return null;
+  if (!privateReview()) return null;
   try {
     const meta = document.querySelector('meta[name="fpl-locked-check"]');
     if (!mc.checkedSquads && !meta) return null;
@@ -3518,7 +3531,7 @@ function GwActionCard(props) {
       .sort(function (a, b) { return msOf(a) - msOf(b); })[0];
     const soon = live && first && msOf(first) > ctx.now;
     const links = typeof props.onJump === "function" ? nextPlanMenu(props.mc, Number(ctx.now)) : [];
-    const preview = matchPreview(), cup = preview ? cupNote(props.mc) : "";
+    const preview = privateReview(), stream = matchPreview(), cup = preview ? cupNote(props.mc) : "";
     const classic = preview ? lockedCheck(props.mc, "classic", ctx.now) : null;
     const draft = preview ? lockedCheck(props.mc, "draft", ctx.now) : null;
     const expired = live ? null : landingPlanView(props.mc, ctx, { locked: !!rev["wc-lock"], overrides: overrideCount(ctx) });
@@ -3529,8 +3542,9 @@ function GwActionCard(props) {
           <div className="dim">{(classic && classic.score) || (draft && draft.score) ? "Provisional scores at the times shown" : "Squads at the deadline"}</div>
           <LockedScores classic={classic} draft={draft} showMissing={privateEnabled("fpl-squad-updates")} />
         </div> : null}
-        {preview && props.mc && props.mc.checkStatus ? <div className="dim squad-status" role="status">{props.mc.checkStatus}</div> : null}
-        {preview ? <MatchStatus key={ev} gw={ev} now={ctx.now} onCheck={props.mc && props.mc.refreshSquads} /> : null}
+        {preview && !stream ? <div className="dim">Saved check. Open the official game for current scores and deadlines.</div> : null}
+        {stream && props.mc && props.mc.checkStatus ? <div className="dim squad-status" role="status">{props.mc.checkStatus}</div> : null}
+        {stream ? <MatchStatus key={ev} gw={ev} now={ctx.now} onCheck={props.mc && props.mc.refreshSquads} /> : null}
         {classic ? <div className="note note-w squad-check" data-testid="check-differences">
           <b>{classic.change || (draft && draft.change) ? "Squad changes at lock" : "Squad checked at lock"}</b>
           {classic.change ? <div>{"Classic · " + classic.change}</div> : null}

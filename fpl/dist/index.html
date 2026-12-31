@@ -34739,7 +34739,7 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
     ] });
   }
   function cupNote(mc) {
-    if (!matchPreview()) return "";
+    if (!privateReview()) return "";
     try {
       let note = JSON.parse(atob(document.querySelector('meta[name="fpl-cup-result"]').content)), week = mc.MC.gw.events.find((e) => e.id === note.gw && e.fin === !0 && e.dl === note.deadline);
       return !week || !Number.isSafeInteger(note.mine) || !Number.isSafeInteger(note.theirs) || typeof note.won != "boolean" || note.mine !== note.theirs && note.mine > note.theirs !== note.won || !(msOf(note.checked) > msOf(week.dl)) || msOf(note.checked) > Date.now() + 6e4 || msOf(note.checked) < msOf(mc.PRE.forecast.dataAt) ? "" : "Overall Cup \xB7 GW" + note.gw + " \xB7 " + (note.won ? "Won " : "Lost ") + note.mine + "\u2013" + note.theirs + (note.mine === note.theirs ? " on a tiebreak" : "") + (note.won ? ". " : ". You are out. ") + "Checked " + sastDate(note.checked) + " SAST.";
@@ -35910,9 +35910,17 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
       return !1;
     }
   }
+  function privateReview() {
+    if (matchPreview()) return !0;
+    try {
+      return hostIsDist() && /^https?:$/.test(window.location.protocol) && !!document.querySelector('meta[name="fpl-budget-worksheet"][content="enabled"]') && !!document.querySelector('meta[name="fpl-locked-check"][content]');
+    } catch {
+      return !1;
+    }
+  }
   function privateEnabled(feature) {
     try {
-      return matchPreview() && !!document.querySelector('meta[name="' + feature + '"][content="enabled"]');
+      return (feature === "fpl-budget-worksheet" || feature === "fpl-forward-comparison" ? privateReview() : matchPreview()) && !!document.querySelector('meta[name="' + feature + '"][content="enabled"]');
     } catch {
       return !1;
     }
@@ -36001,7 +36009,7 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
     ] }) : null;
   }
   function lockedCheck(mc, game, now) {
-    if (!matchPreview()) return null;
+    if (!privateReview()) return null;
     try {
       let meta = document.querySelector('meta[name="fpl-locked-check"]');
       if (!mc.checkedSquads && !meta) return null;
@@ -36247,15 +36255,16 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
         return f && f.kickoff_time;
       }).filter(msOf).sort(function(a, b) {
         return msOf(a) - msOf(b);
-      })[0], soon = live && first && msOf(first) > ctx.now, links = typeof props.onJump == "function" ? nextPlanMenu(props.mc, Number(ctx.now)) : [], preview = matchPreview(), cup = preview ? cupNote(props.mc) : "", classic = preview ? lockedCheck(props.mc, "classic", ctx.now) : null, draft = preview ? lockedCheck(props.mc, "draft", ctx.now) : null, expired = live ? null : landingPlanView(props.mc, ctx, { locked: !!rev["wc-lock"], overrides: overrideCount(ctx) });
+      })[0], soon = live && first && msOf(first) > ctx.now, links = typeof props.onJump == "function" ? nextPlanMenu(props.mc, Number(ctx.now)) : [], preview = privateReview(), stream = matchPreview(), cup = preview ? cupNote(props.mc) : "", classic = preview ? lockedCheck(props.mc, "classic", ctx.now) : null, draft = preview ? lockedCheck(props.mc, "draft", ctx.now) : null, expired = live ? null : landingPlanView(props.mc, ctx, { locked: !!rev["wc-lock"], overrides: overrideCount(ctx) });
       return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "landing card", "data-plan": live ? "live" : "app", "data-window": plan.kind, children: [
         /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "lead", children: live && !soon && !preview ? "Matches are running." : "GW" + ev + " is locked." }),
         classic || draft ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
           /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "dim", children: classic && classic.score || draft && draft.score ? "Provisional scores at the times shown" : "Squads at the deadline" }),
           /* @__PURE__ */ (0, import_jsx_runtime.jsx)(LockedScores, { classic, draft, showMissing: privateEnabled("fpl-squad-updates") })
         ] }) : null,
-        preview && props.mc && props.mc.checkStatus ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "dim squad-status", role: "status", children: props.mc.checkStatus }) : null,
-        preview ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(MatchStatus, { gw: ev, now: ctx.now, onCheck: props.mc && props.mc.refreshSquads }, ev) : null,
+        preview && !stream ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "dim", children: "Saved check. Open the official game for current scores and deadlines." }) : null,
+        stream && props.mc && props.mc.checkStatus ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "dim squad-status", role: "status", children: props.mc.checkStatus }) : null,
+        stream ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(MatchStatus, { gw: ev, now: ctx.now, onCheck: props.mc && props.mc.refreshSquads }, ev) : null,
         classic ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "note note-w squad-check", "data-testid": "check-differences", children: [
           /* @__PURE__ */ (0, import_jsx_runtime.jsx)("b", { children: classic.change || draft && draft.change ? "Squad changes at lock" : "Squad checked at lock" }),
           classic.change ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { children: "Classic \xB7 " + classic.change }) : null,
