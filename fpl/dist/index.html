@@ -32140,6 +32140,57 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
       return [];
     }
   }
+  function monthChipPolicy(MC2, g) {
+    let phases = MC2?.gw?.phases;
+    if (!Array.isArray(phases) || !Number.isInteger(g)) return null;
+    let jan = phases.find((p) => p.name === "January"), feb = phases.find((p) => p.name === "February");
+    if (!jan || !feb || feb.start !== jan.stop + 1 || g < jan.start || g > feb.stop) return null;
+    let first = MC2.classic?.chipWindows?.find((w) => w.name === "wildcard" && w.from <= g && w.to === jan.start);
+    return g === jan.start && first ? "wildcard" : "none";
+  }
+  function monthlyPath(E, MC2, sample, path) {
+    try {
+      let { gw, attack, classic, flagged, prices } = sample, count = attack.through - gw + 1, int = Number.isSafeInteger;
+      if (!Array.isArray(path.weeks) || count !== 5 || path.weeks.length !== count || !classic.wildcard || classic.wildcardEnd !== gw || !int(classic.free) || classic.free < 1 || classic.free > 5 || !int(classic.bank) || classic.bank < 0) return null;
+      let due = (g) => MC2.gw.events.find((e) => e.id === g)?.dl, amount = (v) => int(v) && v >= 20 && v <= 200, weeks = [], blocked = new Set(flagged), current2 = new Map(classic.owned.map((i) => [i, classic.sell[i]]));
+      if (current2.size !== 15 || classic.owned.length !== 15 || [...current2].some(([i, v]) => !E.P[i] || !amount(v) || !amount(prices[i]) || v > prices[i])) return null;
+      let bank = classic.bank, free = classic.free, total = 0, sum2 = (list) => list.reduce((n, v) => n + v, 0);
+      for (let j = 0; j < count; j++) {
+        let g = gw + j, { ids, chip } = path.weeks[j];
+        if (!Array.isArray(ids) || ids.length !== 15 || new Set(ids).size !== 15 || !ids.every((i) => int(i) && i > 0) || !Number.isFinite(Date.parse(due(g))) || j && Date.parse(due(g)) <= Date.parse(due(g - 1)) || chip !== (j ? "none" : "wildcard") || monthChipPolicy(MC2, g) !== chip) return null;
+        let squad = ids.map((i) => E.P[i]), clubs = /* @__PURE__ */ new Map(), role = [0, 0, 0, 0, 0];
+        for (let p of squad) {
+          if (!p || blocked.has(p.id) || p.st !== "a" || p.cop != null && p.cop !== 100 || !amount(prices[p.id]) || ![1, 2, 3].some((k) => p.h?.[gw - k]?.[5] > 0) || !E.parts(p, g).det.some((d) => d.pStart >= 0.5)) return null;
+          clubs.set(p.t, (clubs.get(p.t) || 0) + 1), role[p.p]++;
+        }
+        if (role.join() !== "0,2,5,5,3" || Math.max(...clubs.values()) > 3) return null;
+        let byRole = (a, b) => E.P[a].p - E.P[b].p, out = [...current2.keys()].filter((i) => !ids.includes(i)).sort(byRole), incoming = ids.filter((i) => !current2.has(i)).sort(byRole);
+        if (out.length !== incoming.length || out.some((i, k) => E.P[i].p !== E.P[incoming[k]].p)) return null;
+        let cash = bank + sum2(out.map((i) => current2.get(i))) - sum2(incoming.map((i) => prices[i]));
+        if (cash < 0 || (j === 0 ? !incoming.length : incoming.length > free)) return null;
+        let team = E.bestXI(squad, g), xi = team.xi.map((p) => p.id), bench = team.bench.map((p) => p.id).concat(team.benchGk.id);
+        if (xi.length !== 11 || bench.length !== 4 || new Set(xi.concat(bench)).size !== 15 || xi.concat(bench).some((i) => !ids.includes(i))) return null;
+        let ep = (i) => E.ep(E.P[i], g), ranked = xi.slice().sort((a, b) => ep(b) - ep(a) || a - b), captain = ranked[0], vice = ranked[1], points = sum2(xi.map(ep)) + ep(captain);
+        if (!Number.isFinite(points)) return null;
+        let changes = out.map((id, k) => ({ out: id, in: incoming[k], sell: current2.get(id), buy: prices[incoming[k]] }));
+        total += points, weeks.push({ gw: g, deadline: due(g), chip, xi, bench, captain, vice, points, cash, free, changes, total }), current2 = new Map(ids.map((i) => [i, current2.get(i) ?? prices[i]])), bank = cash, j && (free = Math.min(5, free - incoming.length + 1));
+      }
+      return !int(path.reserve) || path.reserve < 1 || free < path.reserve || path.score != null && (!Number.isFinite(path.score) || Math.abs(path.score - total) > 1e-3) ? null : { weeks, total, bank, free };
+    } catch {
+      return null;
+    }
+  }
+  function monthlyOptions(active, sample, now, locked) {
+    if (locked || !sample?.month || active?.attack !== sample.attack || !sample.attack || !sample.fixturesVerified || sample.month.asOf !== sample.attack.asOf || sample.month.deadline !== sample.deadline || sample.gw !== sample.attack.gw || !weeklySampleValid(sample, weeklyWindow(active, now), now)) return [];
+    let results = [];
+    for (let [key, label] of [["attack", "Max points"], ["retain", "Keep Haaland"], ["bank", "Bank 5 FT"]]) {
+      let plan = sample.month.plans?.[key];
+      if (!plan) continue;
+      let checked = monthlyPath(active.E, active.MC, sample, plan);
+      !checked || key === "bank" && checked.free !== 5 || key === "retain" && !checked.weeks.every((w) => w.xi.concat(w.bench).some((i) => active.E.P[i].n === "Haaland")) || results.push({ ...checked, key, label });
+    }
+    return results.sort((a, b) => b.total - a.total);
+  }
   function weeklyMonth(E, start, end, plan) {
     if (!plan || !Number.isInteger(end) || end < start || end > Math.min(start + 5, 38)) return null;
     let players = plan.xi.concat(plan.bench).map((i) => E.P[i]), weeks = [{ gw: start, points: plan.net, captain: plan.captain }];
@@ -32188,7 +32239,7 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
         }
         return total.get(p.id);
       }, options = { owned, budget, draft, free, canSwap: (out, incoming) => attack || ctx.gwStats?.[out.id]?.starts_last3 === 0 || flagged.has(out.id) || E.P[out.id].st !== "a" || five(incoming) - five(out) > 4 }, regular = weeklyCandidates(players, { ...options, holdOnly: !normal || attack && !free }).filter((c) => !attack || !c.hit), hold = regular.filter((r2) => !r2.moves);
-      if (hold.length && result.routes.push({ label: draft ? "Current roster" : "Hold", key: "hold", candidates: hold }), normal && regular.some((r2) => r2.moves) && result.routes.push({ label: "Transfers", key: "moves", candidates: regular.filter((r2) => r2.moves) }), livePrices && info.wildcard === !0 && !locked && data.classic.chipWindows.some((w) => w.name === "wildcard" && w.from <= gw && gw <= w.to && w.to === info.wildcardEnd)) {
+      if (hold.length && result.routes.push({ label: draft ? "Current roster" : "Hold", key: "hold", candidates: hold }), normal && regular.some((r2) => r2.moves) && result.routes.push({ label: "Transfers", key: "moves", candidates: regular.filter((r2) => r2.moves) }), livePrices && monthChipPolicy(data, gw) !== "none" && info.wildcard === !0 && !locked && data.classic.chipWindows.some((w) => w.name === "wildcard" && w.from <= gw && gw <= w.to && w.to === info.wildcardEnd)) {
         let wcPool2 = players.map((p) => ({ ...p, buy: p.buy && p.pStart >= 0.75 && p.recent >= 3 })), rebuildPool = new Map(wcPool2.map((p) => [p.id, p])), rebuild = weeklyCandidates(wcPool2, { ...options, unlimited: !0 }).filter((r2) => r2.moves && (!attack || r2.xi.concat(r2.bench).every((i) => rebuildPool.get(i).fit && rebuildPool.get(i).pStart >= 0.5)));
         if (attack && info.wildcardEnd === gw) {
           let trial = (ids) => weeklyRebuild(ids, rebuildPool, options, mc.attack.keep), peak = trial(mc.attack.squads.peak), month = trial(mc.attack.squads.month);
@@ -32217,6 +32268,9 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
     weeklyRebuild,
     weeklyMonth,
     weeklyArmbands,
+    monthChipPolicy,
+    monthlyPath,
+    monthlyOptions,
     classicOpponentPlans,
     draftOpponentPlans,
     knockoutOpponentPlans,
@@ -33501,6 +33555,22 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
 .weekly .wk-target form{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:9px}
 .weekly .wk-target input{flex:1;min-width:65px;max-width:116px;background:var(--bg)}
 .weekly .wk-target button{padding:6px 9px;font-size:13px;background:var(--bg)}
+.jan{margin:12px 0;font-variant-numeric:tabular-nums}
+.jan-hero{padding:14px;border-radius:12px;background:linear-gradient(110deg,var(--bg3),var(--bg));border:1px solid var(--line);border-left:3px solid var(--grn)}
+.jan-total{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 9px;color:var(--dim);font-size:13px}
+.jan-total strong{font-size:42px;line-height:1.23;letter-spacing:-1.8px;color:var(--grn)}
+.jan-meta,.jan-tip,.jan-summary{font-size:13px;margin-top:8px;color:var(--dim)}
+.jan-tip{border-left:2px solid var(--amb);padding:6px 10px;background:var(--bg3)}
+.jan-options,.jan-weeks{display:flex;gap:4px;margin:10px 0}
+.jan .jan-options button,.jan .jan-weeks button{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:8px 1px;font-size:12px}
+.jan .jan-options b{font-size:17px}
+.jan-weeks b{font-size:15px}
+.jan .scout-report h3{margin-top:10px;font-size:19px}
+.jan .jan-summary{color:var(--grn)}
+.jan .jan-calendar button{display:flex;width:100%;align-items:center;justify-content:space-between;gap:6px;text-align:left;font-size:13px;margin-bottom:4px}
+.jan-calendar button span+span{text-align:right}
+.jan .scout-report dl>div{grid-template-columns:minmax(88px,20%) 1fr}
+@media(max-width:540px){.jan .scout-report dl>div{grid-template-columns:1fr}.jan .jan-options button{font-size:11px}.jan .jan-weeks b{font-size:13px}}
 .weekly details{color:var(--dim);font-size:13px}
 .wk-launch{padding:12px;background:linear-gradient(112deg,var(--bg3),var(--bg2));border:1px solid var(--line);border-left:3px solid var(--grn);border-radius:12px}
 .wk-launch b{font-size:16px;min-width:142px}
@@ -35530,7 +35600,7 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
       }) : [];
     }, rows4 = "minmax(0,1fr) 44px 44px 58px", rows3 = "30px minmax(0,1fr) 58px 44px";
     return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "npl", "data-testid": id, children: [
-      v.part !== "redraft" && privateEnabled("fpl-weekly") ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "note note-w", children: "Earlier saved plan. Use Maximise weekly points for the latest squad and eligibility checks." }) : null,
+      v.part !== "redraft" && privateEnabled("fpl-weekly") ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "note note-w", children: "Earlier saved plan. Open the points planner for the latest squad and eligibility checks." }) : null,
       props.check ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(PlanCheck, { game: v.part, note: props.check }) : null,
       /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "note note-w", "data-testid": id + "-status", children: str(v.status) + (str(v.made) ? " Decided " + v.made + " SAST" : "") + (str(v.data) ? "; every figure recalculated on the data of " + v.data + " SAST." : ".") }),
       arr2(v.warn).length ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "note note-a", "data-testid": id + "-warn", children: arr2(v.warn).map(function(t, i) {
@@ -37698,7 +37768,7 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
         props.onJump("plan-week", "plan");
       }, children: [
         /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Crosshair, { "aria-hidden": "true" }),
-        "Maximise this gameweek"
+        "Points planner"
       ] }),
       /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", { className: "menu-i", role: "menuitem", "data-menu": "opponents", onClick: function() {
         props.onJump("rv-scout", "rivals");
@@ -37742,8 +37812,13 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
       })
     ] });
   }
+  function chipCommitment(mc, now) {
+    let data = mc?.MC, next = data?.gw?.events?.find((g) => Date.parse(g.dl) > now);
+    return next && monthChipPolicy(data, next.id);
+  }
   function nextPlanMenu(mc, now) {
     return [["classic", "plan-next", "plan", " wildcard"], ["draft", "df-next", "draft", " Draft claims"], ["redraft", "df-redraft", "draft", "Re-draft board"]].map(function(x) {
+      if (x[0] === "classic" && chipCommitment(mc, now)) return null;
       let v = nextPlanView(mc, x[0], now);
       return v.ok ? { id: x[1], tab: x[2], label: x[0] === "redraft" ? x[3] : v.settled ? v.title : "GW" + v.gw + x[3] } : null;
     }).filter(Boolean);
@@ -38985,7 +39060,7 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
       return s + (ctx.els[id] ? Number(ctx.els[id].now_cost) : 0);
     }, 0);
     return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
-      /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Section, { id: "plan-week", title: "Maximise this gameweek", game: "Classic", open: sec("plan-week"), onToggle: on.sec, children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(WeeklyPoints, { ctx, mc, game: "classic", locked: premLocked }) }),
+      /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Section, { id: "plan-week", title: "Points planner", game: "Classic", open: sec("plan-week"), onToggle: on.sec, children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(WeeklyPoints, { ctx, mc, game: "classic", locked: premLocked }) }),
       /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Section, { id: "plan-matches", game: "Classic", title: "Matches to win, GW by GW", open: sec("plan-matches"), onToggle: on.sec, children: muvP ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(MatchesPlan, { view: muvP, rev, onRev: on.rev }) : null }),
       /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Section, { id: "plan-solved", title: "The points-maximising plan", open: sec("plan-solved"), onToggle: on.sec, children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Guard, { ctx, onConfirm: props.onConfirm, where: "plan-solved", children: sv ? sv.state !== "plan" ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "note note-w", "data-testid": "plan-solved-note", children: sv.note }) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { "data-testid": "plan-solved", children: [
         /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "dim", children: [
@@ -39243,7 +39318,7 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
           " prices"
         ] })
       ] }) : null }) }),
-      npC.ok ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Section, { id: "plan-next", game: "Classic", title: npC.title, open: sec("plan-next"), onToggle: on.sec, children: sec("plan-next") ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(NextPlanPanel, { view: npC, check: lockedCheck(mc, "classic", ctx.now), rev, onRev: on.rev }) : null }) : null,
+      npC.ok && !chipCommitment(mc, Number(ctx.now)) ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Section, { id: "plan-next", game: "Classic", title: npC.title, open: sec("plan-next"), onToggle: on.sec, children: sec("plan-next") ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(NextPlanPanel, { view: npC, check: lockedCheck(mc, "classic", ctx.now), rev, onRev: on.rev }) : null }) : null,
       /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Section, { id: "plan-solio", game: "Classic", title: "Second view (Solio Analytics)", open: sec("plan-solio"), onToggle: on.sec, children: sec("plan-solio") ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SolioPanel, { view: solioView(mc, "classic"), game: "classic", rev, onRev: on.rev }) : null }),
       /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Section, { id: "plan-tx", title: "Transfers", open: sec("plan-tx"), onToggle: on.sec, children: [
         /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "dim", children: [
@@ -39925,7 +40000,7 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
     return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "wk-launch", children: [
       /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("b", { children: [
         /* @__PURE__ */ (0, import_jsx_runtime.jsx)("small", { children: (phase?.name || "Gameweek") + " \xB7 GW" + open.gw }),
-        "Maximise weekly points"
+        phase?.start === open.gw && phase.stop === open.gw + 4 ? "Maximise " + phase.name + " points" : "Maximise weekly points"
       ] }),
       /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { className: "btn-sm", "data-weekly": "classic", onClick: () => jump("plan-week", "plan"), children: "Classic" }),
       /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { className: "btn-sm", "data-weekly": "draft", onClick: () => jump("df-week", "draft"), children: "Draft" })
@@ -39963,10 +40038,109 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
       /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "scout-source", children: market.count + " eligible targets checked. Only your confirmed roster scores below." })
     ] }) : null;
   }
+  function MonthlyBoard({ E, phase, paths, source }) {
+    let [key, setKey] = import_react52.default.useState(""), [index, setIndex] = import_react52.default.useState(0), plan = paths.find((item) => item.key === key) || paths[0], week = plan.weeks[index] || plan.weeks[0], reserve = paths.find((p) => p.key === "retain"), best = paths[0], chipLabel = { wildcard: "Wildcard 1", none: "No chip" }, short = { wildcard: "WC1", none: "FT" }, cash = (value) => "\xA3" + (value / 10).toFixed(1) + "m", fmt = (v) => v.toFixed(2), player = (i) => E.P[i].n + " (" + E.P[i].t + ")", ep = (i) => E.ep(E.P[i], week.gw), start = (i) => Math.max(...E.parts(E.P[i], week.gw).det.map((x) => x.pStart)), recent = (i) => [1, 2, 3].filter((k) => E.P[i].h?.[phase.start - k]?.[5] > 0).length, thin = week.xi.concat(week.bench).filter((i) => recent(i) < 2 || start(i) < 0.65), lowCash = Math.min(...plan.weeks.map((w) => w.cash)), hold = source.attack.squads.month, fixed = E.squadValue(hold.map((i) => E.P[i]), phase.start, phase.stop, !0);
+    return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", { className: "jan", "data-testid": "monthly-board", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "jan-hero", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "scout-kicker", children: phase.name + " \xB7 GW" + phase.start + "\u2013" + phase.stop }),
+        /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "jan-total", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("strong", { "data-testid": "month-score", children: fmt(plan.total) }),
+          " projected points"
+        ] }),
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { children: plan === best && reserve && reserve !== plan ? "+" + fmt(plan.total - reserve.total) + " vs keeping Haaland" : plan !== best ? fmt(best.total - plan.total) + " below the highest projection" : "Highest verified projection" }),
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "jan-meta", children: "Wildcard 1 only \xB7 No hits \xB7 " + plan.free + " free transfer" + (plan.free === 1 ? "" : "s") + " for GW" + (phase.stop + 1) })
+      ] }),
+      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "jan-options", role: "group", "aria-label": "January strategies", children: paths.map((p) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", { "data-month": p.key, "aria-pressed": p === plan, onClick: () => setKey(p.key), children: [
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: p.label }),
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("b", { children: fmt(p.total) })
+      ] }, p.key)) }),
+      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "dim", children: [
+        "Use the expiring Wildcard for GW" + phase.start + ". No other chips through February. ",
+        plan.key === "bank" ? "Save five free transfers for February." : plan.key === "retain" ? "Keep Haaland all month." : plan.weeks[0].changes.some((m) => E.P[m.out].n === "Haaland") ? "Sell Haaland to fund the squad. Buying him back later may cost more." : "Maximise the five-week total."
+      ] }),
+      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "jan-weeks", role: "group", "aria-label": "Select gameweek", children: plan.weeks.map((w, j) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", { "data-month-gw": w.gw, "aria-pressed": w === week, onClick: () => setIndex(j), children: [
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("small", { children: "GW" + w.gw }),
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("b", { children: w.points.toFixed(1) }),
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("small", { children: short[w.chip] })
+      ] }, w.gw)) }),
+      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("article", { className: "scout-report", "aria-live": "polite", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "scout-head", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "scout-kicker", children: "GW" + week.gw + " \xB7 " + chipLabel[week.chip] }),
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("b", { children: fmt(week.points) + " pts" })
+        ] }),
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "scout-source", children: sastDate(week.deadline) + " SAST \xB7 " + fmt(week.total) + " cumulative" }),
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", { children: player(week.captain) + " \xD72" }),
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "dim", children: "Vice \xB7 " + player(week.vice) }),
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "jan-summary", children: week.chip === "wildcard" ? "Activate Wildcard 1 before confirming these changes. Keep the new chip set for March or later." : week.changes.length ? "Use free transfers only. No chip." : "Roll the free transfer." }),
+        /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("dl", { children: [
+          /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
+            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dt", { children: "Transfers" }),
+            /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("dd", { children: [
+              week.chip === "wildcard" ? week.changes.length + " changes on Wildcard 1" : week.changes.length + " of " + week.free + " free transfers",
+              " \xB7 " + cash(week.cash) + " left"
+            ] })
+          ] }),
+          week.changes.length ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
+            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dt", { children: "Out \u2192 in" }),
+            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dd", { children: week.changes.map((m) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "wk-pair", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: [
+                E.P[m.out].n + " \u2192 ",
+                /* @__PURE__ */ (0, import_jsx_runtime.jsx)("b", { children: player(m.in) })
+              ] }),
+              /* @__PURE__ */ (0, import_jsx_runtime.jsx)("small", { children: cash(m.sell) + " \u2192 " + cash(m.buy) })
+            ] }, m.in)) })
+          ] }) : null,
+          [1, 2, 3, 4].map((role) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
+            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dt", { children: ["", "Goalkeeper", "Defence", "Midfield", "Forwards"][role] }),
+            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dd", { children: week.xi.filter((i) => E.P[i].p === role).map((i) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "wk-player", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: [
+                player(i),
+                i === week.captain ? " \xB7 C" : i === week.vice ? " \xB7 VC" : "",
+                /* @__PURE__ */ (0, import_jsx_runtime.jsx)("small", { children: E.parts(E.P[i], week.gw).det.map((d) => d.f.o + " (" + d.f.ha + ")").join(" \xB7 ") + " \xB7 " + Math.round(100 * start(i)) + "% start" })
+              ] }),
+              /* @__PURE__ */ (0, import_jsx_runtime.jsx)("b", { children: fmt(ep(i)) })
+            ] }, i)) })
+          ] }, role)),
+          /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
+            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dt", { children: "Bench order" }),
+            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dd", { children: week.bench.map(player).join(", ") })
+          ] })
+        ] }),
+        thin.length ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "jan-tip", children: "Check minutes for " + thin.map((i) => E.P[i].n).join(", ") + ". Fewer than two recent starts or less than 65% projected to start." }) : null,
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "scout-source", children: "Individual projections exclude captain multipliers. Transfers are suggestions only." })
+      ] }),
+      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("details", { className: "jan-calendar", open: !0, children: [
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("summary", { children: "All five deadlines and captains" }),
+        plan.weeks.map((w, j) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", { onClick: () => setIndex(j), "aria-pressed": w === week, children: [
+          /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: [
+            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("b", { children: "GW" + w.gw + " \xB7 " + chipLabel[w.chip] }),
+            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("small", { children: sastDate(w.deadline) + " SAST" })
+          ] }),
+          /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: [
+            E.P[w.captain].n,
+            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("small", { children: fmt(w.points) + " pts" })
+          ] })
+        ] }, w.gw))
+      ] }),
+      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "jan-tip", children: [
+        "Smallest cash buffer \xB7 " + cash(lowCash) + ". ",
+        "Future prices and fitness can change. Recheck the official game before each deadline."
+      ] }),
+      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("details", { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("summary", { children: "How the month was scored" }),
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { children: "Every week counts equally. Only the first Wildcard is used. It preserves your free transfers. We optimise all five lineups, captains and transfers together. We assume flat prices and preserve original selling discounts until a sale. No hits or extra chips." }),
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { children: "Only unflagged players with a recent start and at least a 50% start estimate in the selected week qualify. The projection excludes automatic substitutions and vice-captain cover." }),
+        /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", { children: [
+          Number.isFinite(fixed) ? "The previous fixed Wildcard squad projected " + fmt(fixed) + " across the month with no further transfers or chips." : "",
+          " These are estimates. The full month takes priority over any single gameweek."
+        ] })
+      ] })
+    ] });
+  }
   function WeeklyPoints({ ctx, mc, game, locked }) {
-    let draft = game === "draft", enabled = privateEnabled("fpl-weekly"), now = Number(ctx?.now), windowInfo = weeklyWindow(mc, now), [choice, setChoice] = import_react52.default.useState(""), [custom, setCustom] = import_react52.default.useState(null), [bold, setBold] = import_react52.default.useState(!1), source = useWeeklySnapshot(enabled, windowInfo), current2 = enabled ? Math.max(now, Date.now()) : now, verified = weeklySampleValid(source.sample, windowInfo, current2) ? source.sample : null, checking = source.status.startsWith("Checking"), active = import_react52.default.useMemo(() => weeklyModel(mc, verified, MCEngine.create), [mc.MC, mc.E, verified]), gw = windowInfo?.gw, model = active.MC, E = active.E, form = active.attack, phase = model.gw.phases?.find((x) => x.start === gw), benchmark = weeklyBenchmarks(mc, verified, draft, gw), target = custom || benchmark.target, plans = import_react52.default.useMemo(function() {
-      return !gw || checking && !verified ? null : weeklyPlans(active, ctx, verified, draft, current2, locked);
-    }, [ctx, model, E, verified, draft, gw, checking, locked]), route = plans?.routes.find((r2) => r2.key === choice) || plans?.routes[0], risk = import_react52.default.useMemo(function() {
+    let draft = game === "draft", enabled = privateEnabled("fpl-weekly"), now = Number(ctx?.now), windowInfo = weeklyWindow(mc, now), [choice, setChoice] = import_react52.default.useState(""), [custom, setCustom] = import_react52.default.useState(null), [bold, setBold] = import_react52.default.useState(!1), source = useWeeklySnapshot(enabled, windowInfo), current2 = enabled ? Math.max(now, Date.now()) : now, verified = weeklySampleValid(source.sample, windowInfo, current2) ? source.sample : null, checking = source.status.startsWith("Checking"), active = import_react52.default.useMemo(() => weeklyModel(mc, verified, MCEngine.create), [mc.MC, mc.E, verified]), gw = windowInfo?.gw, model = active.MC, E = active.E, form = active.attack, phase = model.gw.phases?.find((x) => x.start === gw), [weeklyOnly, setWeeklyOnly] = import_react52.default.useState(!1), paths = import_react52.default.useMemo(() => draft ? [] : monthlyOptions(active, verified, current2, locked), [draft, active, verified, locked, gw]), showMonth = paths.length > 0 && !weeklyOnly, benchmark = weeklyBenchmarks(mc, verified, draft, gw), target = custom || benchmark.target, plans = import_react52.default.useMemo(function() {
+      return showMonth || !gw || checking && !verified ? null : weeklyPlans(active, ctx, verified, draft, current2, locked);
+    }, [ctx, model, E, verified, draft, gw, checking, locked, showMonth]), route = plans?.routes.find((r2) => r2.key === choice) || plans?.routes[0], risk = import_react52.default.useMemo(function() {
       return route ? weeklyRisk(E, model.players, gw, route.candidates, { draft, target, captains: plans.caps }) : null;
     }, [plans, route, target]), hi = benchmark.best, mine = benchmark.mine, status = source.status || (verified ? "Sources checked " + sastDate(verified.checked) + " SAST" : "Saved squad only"), selected = risk && (bold ? risk.upside : risk.primary), alternative = risk && risk.primary !== risk.upside, chosen = selected?.candidate || route?.candidates[0], fixed = (v) => v.toFixed(1), score = (v) => v.toFixed(form ? 2 : 1), signed = (v) => (v > 49e-4 ? "+" : "") + score(v), regular = plans?.routes.find((r2) => r2.key === "moves" || r2.key === "hold")?.candidates[0], own = plans?.owned || [], starters = chosen?.xi || [], squad = starters.concat(chosen?.bench || []), ins = squad.filter((n) => !own.includes(n)), outs = own.filter((n) => !squad.includes(n)), hold = plans?.routes.find((r2) => r2.key === "hold")?.candidates[0], wildcard = route?.key === "wc" || route?.key === "month", month = form && chosen && !draft ? weeklyMonth(E, gw, form.through, chosen) : null, compare = form && plans?.routes.find((r2) => r2.key === (route?.key === "month" ? "wc" : "month")), rival = month && compare ? weeklyMonth(E, gw, form.through, compare.candidates[0]) : null, arms = import_react52.default.useMemo(() => form && chosen && !draft ? weeklyArmbands(E, gw, chosen, plans.caps) : [], [E, gw, chosen, form, draft, plans]), fixture = (id) => E.parts(E.P[id], gw).det.map((f) => f.f.o + " (" + f.f.ha + ")").join(" \xB7 "), compareWith = wildcard ? regular : hold, outlook = !draft && chosen?.moves && compareWith ? weeklyOutlook(E, gw, chosen, compareWith) : null, reference = wildcard ? "the best plan without a chip" : "holding", name = (id) => E.P[id].n + " (" + E.P[id].t + ")", ordered = (list) => list.slice().sort((a, b) => E.P[a].p - E.P[b].p), moveList = (list) => ordered(list).map(name).join(", "), hitRate = selected && selected.hits != null ? selected.hits + " of " + selected.n.toLocaleString("en-GB") + " simulations reached " + target + " points." : "", setTarget = (e) => {
       e.preventDefault();
@@ -39976,12 +40150,18 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
     return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "scout weekly", "data-testid": "weekly-points", children: gw ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
       /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "scout-head", children: [
         /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
-          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "scout-kicker", children: form ? "GW" + gw + " \xB7 Maximise points" : (draft ? "Draft" : "Classic") + " \xB7 GW" + gw }),
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "scout-kicker", children: form ? showMonth ? "Five gameweeks \xB7 No hits" : "GW" + gw + " \xB7 Maximise points" : (draft ? "Draft" : "Classic") + " \xB7 GW" + gw }),
           /* @__PURE__ */ (0, import_jsx_runtime.jsx)("h2", { children: form ? phase.name + (draft ? " \xB7 Draft" : " \xB7 Classic") : "Maximise weekly points" })
         ] }),
         enabled ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { className: "btn-sm", onClick: source.refresh, disabled: checking, children: "Refresh" }) : null
       ] }),
       /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "scout-source", role: "status", children: status }),
+      paths.length ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "scout-modes", role: "group", "aria-label": "Planning horizon", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { "data-horizon": "month", "aria-pressed": showMonth, onClick: () => setWeeklyOnly(!1), children: phase.name + " total" }),
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { "data-horizon": "week", "aria-pressed": !showMonth, onClick: () => setWeeklyOnly(!0), children: "GW" + gw + " only" })
+      ] }) : form && !draft ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "note note-w", children: "The full month could not be verified. Only the weekly comparison is available." }) : null,
+      showMonth ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(MonthlyBoard, { E, phase, paths, source: verified }) : null,
+      draft && form && model.draft.league.redraft?.at && !model.draft.league.redraft.done ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "jan-tip", children: "Draft resets for GW" + model.draft.league.redraft.fromGw + ". Redraft is scheduled for " + sastDate(model.draft.league.redraft.at) + " SAST. Recheck the new roster before projecting later weeks." }) : null,
       plans?.reason ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "note note-w", children: plans.reason }) : null,
       chosen ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
         draft ? plans.market ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(WeeklyClaimsPanel, { market: plans.market, baseline: hold, name }) : form ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "note", children: "The market is closed or unverified. Refresh after the waiver run." }) : null : form ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "wk-decision", "data-testid": "weekly-direction", children: [
@@ -42187,6 +42367,17 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
     return out;
   }
   function TabChips(props) {
+    let policy = chipCommitment(props.mc, Number(props.ctx.now));
+    if (policy) {
+      let jan = props.mc.MC.gw.phases.find((p) => p.name === "January"), feb = props.mc.MC.gw.phases.find((p) => p.name === "February"), first = props.mc.MC.gw.events.find((g) => g.id === jan.start);
+      return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "scout-report", "data-testid": "chip-commitment", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "scout-kicker", children: "January and February" }),
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("h2", { children: policy === "wildcard" ? "Use Wildcard 1 only" : "Keep all four chips" }),
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { children: policy === "wildcard" ? "Confirm Wildcard 1 in the official game by " + sastDate(first.dl) + " SAST. You keep your banked transfers." : "The first Wildcard deadline has passed." }),
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { children: "GW" + (jan.start + 1) + "\u2013" + feb.stop + " \xB7 Free transfers only. No Wildcard, Free Hit, Triple Captain or Bench Boost." }),
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "jan-tip", children: "Reassess for GW" + (feb.stop + 1) + " in March. Nothing is activated here." })
+      ] });
+    }
     let ctx = props.ctx, ui = props.ui, on = props.on, plan = props.plan, sec = function(id) {
       return openOf(ui, "chips", id);
     }, w = chipWindows(ctx.live), used = ctx.live.history && ctx.live.history.chips || [], expiry = WEEKLY.chips ? WEEKLY.chips.set1_expires_gw : 19, usedWc = used.find(function(x) {

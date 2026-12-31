@@ -6829,6 +6829,95 @@ function weeklyArmbands(E, gw, plan, eligible) {
   } catch { return []; }
 }
 
+// The opening January deadline is the only exception. Identify chips by
+// window, not activation date, and never spend the second set in Jan/Feb.
+function monthChipPolicy(MC, g) {
+  const phases=MC?.gw?.phases;
+  if (!Array.isArray(phases) || !Number.isInteger(g)) return null;
+  const jan=phases.find(p=>p.name==="January"), feb=phases.find(p=>p.name==="February");
+  if (!jan || !feb || feb.start!==jan.stop+1 || g<jan.start || g>feb.stop) return null;
+  const first=MC.classic?.chipWindows?.find(w=>w.name==="wildcard" && w.from<=g && w.to===jan.start);
+  return g===jan.start && first ? "wildcard" : "none";
+}
+
+// Replay every month candidate from the verified lock. Never trust a
+// precomputed score, price, chip multiplier or transfer balance in isolation.
+function monthlyPath(E, MC, sample, path) {
+  try {
+    const {gw,attack,classic,flagged,prices}=sample;
+    const count=attack.through-gw+1, int=Number.isSafeInteger;
+    if (!Array.isArray(path.weeks) || count!==5 || path.weeks.length!==count ||
+        !classic.wildcard || classic.wildcardEnd!==gw || !int(classic.free) ||
+        classic.free<1 || classic.free>5 || !int(classic.bank) || classic.bank<0) return null;
+    const due=g=>MC.gw.events.find(e=>e.id===g)?.dl;
+    const amount=v=>int(v) && v>=20 && v<=200;
+    const weeks=[], blocked=new Set(flagged);
+    let current=new Map(classic.owned.map(i=>[i,classic.sell[i]]));
+    if (current.size!==15 || classic.owned.length!==15 || [...current].some(([i,v])=>
+        !E.P[i] || !amount(v) || !amount(prices[i]) || v>prices[i])) return null;
+    let bank=classic.bank, free=classic.free, total=0;
+    const sum=list=>list.reduce((n,v)=>n+v,0);
+    for(let j=0;j<count;j++) {
+      const g=gw+j,{ids,chip}=path.weeks[j];
+      if (!Array.isArray(ids) || ids.length!==15 || new Set(ids).size!==15 ||
+          !ids.every(i=>int(i) && i>0) || !Number.isFinite(Date.parse(due(g))) ||
+          (j && Date.parse(due(g))<=Date.parse(due(g-1))) ||
+          chip!==(j?"none":"wildcard") || monthChipPolicy(MC,g)!==chip) return null;
+      const squad=ids.map(i=>E.P[i]), clubs=new Map(), role=[0,0,0,0,0];
+      for (const p of squad) {
+        if(!p || blocked.has(p.id) || p.st!=="a" || (p.cop!=null && p.cop!==100) ||
+            !amount(prices[p.id]) || ![1,2,3].some(k=>p.h?.[gw-k]?.[5]>0) ||
+            !E.parts(p,g).det.some(d=>d.pStart>=.5)) return null;
+        clubs.set(p.t,(clubs.get(p.t)||0)+1);
+        role[p.p]++;
+      }
+      if (role.join()!=="0,2,5,5,3" || Math.max(...clubs.values())>3) return null;
+      const byRole=(a,b)=>E.P[a].p-E.P[b].p;
+      const out=[...current.keys()].filter(i=>!ids.includes(i)).sort(byRole);
+      const incoming=ids.filter(i=>!current.has(i)).sort(byRole);
+      if (out.length!==incoming.length || out.some((i,k)=>E.P[i].p!==E.P[incoming[k]].p)) return null;
+      const cash=bank+sum(out.map(i=>current.get(i)))-sum(incoming.map(i=>prices[i]));
+      if (cash<0) return null;
+      if (j===0 ? !incoming.length : incoming.length>free) return null;
+      const team=E.bestXI(squad,g);
+      const xi=team.xi.map(p=>p.id), bench=team.bench.map(p=>p.id).concat(team.benchGk.id);
+      if (xi.length!==11 || bench.length!==4 || new Set(xi.concat(bench)).size!==15 ||
+          xi.concat(bench).some(i=>!ids.includes(i))) return null;
+      const ep=i=>E.ep(E.P[i],g);
+      const ranked=xi.slice().sort((a,b)=>ep(b)-ep(a)||a-b);
+      const captain=ranked[0], vice=ranked[1];
+      const points=sum(xi.map(ep))+ep(captain);
+      if (!Number.isFinite(points)) return null;
+      const changes=out.map((id,k)=>({out:id,in:incoming[k],sell:current.get(id),buy:prices[incoming[k]]}));
+      total+=points;
+      weeks.push({gw:g,deadline:due(g),chip,xi,bench,captain,vice,points,cash,free,changes,total});
+      current=new Map(ids.map(i=>[i,current.get(i)??prices[i]]));
+      bank=cash;
+      if (j) free=Math.min(5,free-incoming.length+1);
+    }
+    if (!int(path.reserve) || path.reserve<1 || free<path.reserve) return null;
+    if (path.score!=null && (!Number.isFinite(path.score) || Math.abs(path.score-total)>.001)) return null;
+    return {weeks,total,bank,free};
+  } catch { return null; }
+}
+
+function monthlyOptions(active, sample, now, locked) {
+  if (locked || !sample?.month || active?.attack!==sample.attack || !sample.attack ||
+      !sample.fixturesVerified || sample.month.asOf!==sample.attack.asOf ||
+      sample.month.deadline!==sample.deadline || sample.gw!==sample.attack.gw ||
+      !weeklySampleValid(sample,weeklyWindow(active,now),now)) return [];
+  const results=[];
+  for (const [key,label] of [["attack","Max points"],["retain","Keep Haaland"],["bank","Bank 5 FT"]]) {
+    const plan=sample.month.plans?.[key];
+    if (!plan) continue;
+    const checked=monthlyPath(active.E,active.MC,sample,plan);
+    if (!checked || (key==="bank" && checked.free!==5)) continue;
+    if (key==="retain" && !checked.weeks.every(w=>w.xi.concat(w.bench).some(i=>active.E.P[i].n==="Haaland"))) continue;
+    results.push({...checked,key,label});
+  }
+  return results.sort((a,b)=>b.total-a.total);
+}
+
 function weeklyMonth(E, start, end, plan) {
   if(!plan || !Number.isInteger(end) || end<start || end>Math.min(start+5,38)) return null;
   const players=plan.xi.concat(plan.bench).map(i=>E.P[i]);
@@ -6917,7 +7006,7 @@ function weeklyPlans(mc, ctx, sample, draft, now, locked) {
     }
     // A rebuild is a conditional comparison only for an unused Wildcard in
     // the solved window. The calculator cannot activate it.
-    if (livePrices && info.wildcard === true && !locked &&
+    if (livePrices && monthChipPolicy(data,gw)!=="none" && info.wildcard === true && !locked &&
         data.classic.chipWindows.some(w => w.name === "wildcard" && w.from <= gw && gw <= w.to && w.to === info.wildcardEnd)) {
       const wcPool = players.map(p => ({...p, buy:p.buy && p.pStart >= 0.75 && p.recent >= 3}));
       const rebuildPool=new Map(wcPool.map(p=>[p.id,p]));
@@ -6950,7 +7039,7 @@ function weeklyPlans(mc, ctx, sample, draft, now, locked) {
 if (typeof module !== "undefined" && module.exports) {
   module.exports = {
     weeklyCandidates, weeklyRisk, weeklyOutlook, weeklyPlans, weeklyWindow, weeklySampleValid, weeklyBenchmarks,
-    weeklyModel, weeklyClaims, weeklyRebuild, weeklyMonth, weeklyArmbands,
+    weeklyModel, weeklyClaims, weeklyRebuild, weeklyMonth, weeklyArmbands, monthChipPolicy, monthlyPath, monthlyOptions,
     classicOpponentPlans, draftOpponentPlans, knockoutOpponentPlans, poolOpponentPlans,
     ENGINE_VERSION: ENGINE_VERSION, SCORING: SCORING, REFRESH_PAIRS: REFRESH_PAIRS, DECAY: DECAY, PRIOR_PPS: PRIOR_PPS, FORMATIONS: FORMATIONS, SQUAD_SHAPE: SQUAD_SHAPE, POS_NAME: POS_NAME, TOURNAMENT_MODELS: TOURNAMENT_MODELS,
     num: num, intOf: intOf, clamp: clamp, isObj: isObj, kindOf: kindOf, arr: arr, errMsg: errMsg, okCtx: okCtx, idOf: idOf, idList: idList, elMap: elMap, elType: elType, uniq: uniq, sum: sum, sortNum: sortNum, quantile: quantile, nowMs: nowMs, combos: combos,

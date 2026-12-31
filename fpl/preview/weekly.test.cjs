@@ -77,7 +77,8 @@ function scenario() {
   };
   const deps=id=>{
     if(id==="node:https")return transport;
-    if(id==="./weekly-form.json")return {};
+    if(id==="./weekly-form.json" || id==="./month-plan.json")return {};
+    if(id==="./month-calendar.cjs")return require(id);
     assert.equal(id,"./draft-feed.cjs");
     return {fetchDraft:async()=>{
       env.draftCalls++;

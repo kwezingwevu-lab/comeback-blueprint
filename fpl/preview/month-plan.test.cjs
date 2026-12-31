@@ -1,0 +1,117 @@
+"use strict";
+const {test}=require("node:test");
+const assert=require("node:assert/strict");
+const {monthChipPolicy, monthlyPath, monthlyOptions}=require("../src/engine.js");
+const {monthCalendar}=require("./month-calendar.cjs");
+const {plans}=require("./month-plan.json");
+
+function scenario() {
+  const P={};
+  [1,1,2,2,2,2,2,3,3,3,3,3,4,4,4,3,3,3,3,3].forEach((p,k)=>{
+    P[k+1]={id:k+1,p,t:k%8,st:"a",h:{18:[0,0,0,0,0,1]}};
+  });
+  const E={
+    P,parts:()=>({det:[{pStart:.8}]}),ep:p=>p.id===3 ? 10 : 3,
+    bestXI:squad=>{
+      const [g,d,m,f]=[1,2,3,4].map(pos=>squad.filter(p=>p.p===pos));
+      return {xi:[g[0],...d.slice(0,4),...m.slice(0,4),...f.slice(0,2)],bench:[d[4],m[4],f[2]],benchGk:g[1]};
+    }
+  };
+  const events=Array.from({length:5},(_,i)=>({id:19+i,dl:new Date(Date.UTC(2030,0,1+i*7)).toISOString()}));
+  const phases=[{name:"January",start:19,stop:23},{name:"February",start:24,stop:27}];
+  const MC={gw:{phases,events},classic:{chipWindows:[{name:"wildcard",from:2,to:19},{name:"wildcard",from:20,to:38}]}};
+  const owned=Array.from({length:15},(_,i)=>i+1);
+  const prices=Object.fromEntries(Object.keys(P).map(i=>[i,50]));
+  const classic={owned,sell:{...prices},wildcard:true,wildcardEnd:19,free:2,bank:0};
+  const sample={classic,prices,flagged:[],gw:19,attack:{through:23}};
+  const weeks=[1,3,4,4,4].map((n,i)=>({
+    ids:owned.map(id=>id>=8 && id<8+n?id+8:id),chip:i?"none":"wildcard"
+  }));
+  const path={weeks,reserve:1};
+  return {P,E,MC,sample,path,classic,play:()=>monthlyPath(E,MC,sample,path)};
+}
+
+test("GW19 spends Wildcard 1, carries two transfers and awards ordinary captain points",()=>{
+  const {play}=scenario();
+  const {free, total,weeks}=play();
+  assert.deepEqual(weeks.map(w=>w.free),[2,2,1,1,2]);
+  assert.equal(free,3);
+  assert.equal(total,250);
+  assert.ok(weeks.every(w=>w.captain===3 && w.vice!==3 && w.cash===0));
+  assert.deepEqual(weeks.map(w=>w.changes.length),[1,2,1,0,0]);
+});
+test("the expiring chip is mandatory. A second chip is never a January option",()=>{
+  for(const chip of ["none","3xc","bboost","freehit"]){
+    const {path,play}=scenario();
+    path.weeks[0].chip=chip;
+    assert.equal(play(),null);
+  }
+  for(const chip of ["wildcard","3xc","bboost","freehit"]){
+    for(let i=1;i<5;i++){
+      const {path,play}=scenario();
+      path.weeks[i].chip=chip;
+      assert.equal(play(),null);
+    }
+  }
+});
+test("the policy covers February and ends at the first March deadline",()=>{
+  const {MC}=scenario();
+  assert.equal(monthChipPolicy(MC,18),null);
+  assert.equal(monthChipPolicy(MC,19),"wildcard");
+  for(let gw=20;gw<=27;gw++) assert.equal(monthChipPolicy(MC,gw),"none");
+  assert.equal(monthChipPolicy(MC,28),null);
+  MC.classic.chipWindows.shift();
+  assert.equal(monthChipPolicy(MC,19),"none");
+});
+test("replay rejects stale prices, unavailable players, hits, invalid squads and phantom points",()=>{
+  for(const edit of [
+    x=>x.classic.wildcard=false,x=>x.classic.wildcardEnd=38,
+    x=>x.sample.flagged.push(16),x=>x.P[19].st="i",
+    x=>x.P[19].h={},x=>x.E.parts=()=>({det:[{pStart:.49}]}),
+    x=>x.sample.prices[16]++,x=>x.path.weeks[1].ids=x.path.weeks[2].ids,
+    x=>x.path.weeks[0].ids[0]=12,x=>x.path.weeks[0].ids[0]=20,
+    x=>x.P[1].t=x.P[17].t=x.P[3].t=x.P[4].t=99,
+    x=>x.path.reserve=4,x=>x.path.score=900,x=>x.path.weeks.pop(),
+    x=>x.MC.gw.events[2].dl=x.MC.gw.events[1].dl
+  ]){
+    const s=scenario(); edit(s); assert.equal(s.play(),null,String(edit));
+  }
+});
+test("buying back a sold player costs market price",()=>{
+  const {sample,path,play}=scenario();
+  sample.prices[8]=51;
+  assert.ok(play());
+  path.weeks[4].ids[7]=8;
+  assert.equal(play(),null);
+  sample.classic.bank++;
+  assert.equal(play().bank,0);
+});
+test("all shipped routes start with the expiring Wildcard, then use free moves only",()=>{
+  for(const route of ["attack","retain","bank"]){
+    const plan=plans[route];
+    assert.deepEqual(plan.weeks.map(w=>w.chip),["wildcard","none","none","none","none"]);
+    assert.ok(plan.weeks.every(w=>w.ids.length===15 && new Set(w.ids).size===15));
+    assert.ok(Number.isFinite(plan.score) && Math.abs(plan.score-plan.bound)<.001);
+    assert.ok(plans.attack.score>=plan.score);
+  }
+  assert.equal(plans.bank.reserve,5);
+  assert.deepEqual(monthlyOptions({},null,Date.now(),true),[]);
+});
+test("a moved fixture, changed deadline, changed chip window or missing February blocks the monthly route",()=>{
+  const {MC,classic}=scenario();
+  const form={gw:19,through:23};
+  const boot={phases:MC.gw.phases.map(p=>({name:p.name,start_event:p.start,stop_event:p.stop})),
+    chips:[{name:"wildcard",number:1,start_event:2,stop_event:19}],
+    game_settings:{squad_team_limit:3,squad_squadsize:15,squad_squadplay:11,max_extra_free_transfers:4}};
+  const live={events:MC.gw.events.map(e=>({id:e.id,deadline_time:e.dl}))};
+  live.events.push({id:27,deadline_time:"2030-02-26T12:00:00Z"});
+  const weeks=new Map(live.events.map(e=>[e.id,{...e}]));
+  const fixtures=live.events.flatMap(e=>Array.from({length:10},()=>({event:e.id})));
+  const check=()=>monthCalendar(form,boot,weeks,live,fixtures,classic,f=>f.length===10);
+  assert.ok(check());
+  fixtures[49].event=22;assert.equal(check(),false);fixtures[49].event=23;
+  weeks.get(21).deadline_time="";assert.equal(check(),false);weeks.get(21).deadline_time=live.events[2].deadline_time;
+  boot.chips[0].number=2;assert.equal(check(),false);boot.chips[0].number=1;
+  boot.phases[1].stop_event++;assert.equal(check(),false);
+  boot.phases.pop();assert.equal(check(),false);
+});

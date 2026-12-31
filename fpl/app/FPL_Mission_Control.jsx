@@ -6838,6 +6838,95 @@ function weeklyArmbands(E, gw, plan, eligible) {
   } catch { return []; }
 }
 
+// The opening January deadline is the only exception. Identify chips by
+// window, not activation date, and never spend the second set in Jan/Feb.
+function monthChipPolicy(MC, g) {
+  const phases=MC?.gw?.phases;
+  if (!Array.isArray(phases) || !Number.isInteger(g)) return null;
+  const jan=phases.find(p=>p.name==="January"), feb=phases.find(p=>p.name==="February");
+  if (!jan || !feb || feb.start!==jan.stop+1 || g<jan.start || g>feb.stop) return null;
+  const first=MC.classic?.chipWindows?.find(w=>w.name==="wildcard" && w.from<=g && w.to===jan.start);
+  return g===jan.start && first ? "wildcard" : "none";
+}
+
+// Replay every month candidate from the verified lock. Never trust a
+// precomputed score, price, chip multiplier or transfer balance in isolation.
+function monthlyPath(E, MC, sample, path) {
+  try {
+    const {gw,attack,classic,flagged,prices}=sample;
+    const count=attack.through-gw+1, int=Number.isSafeInteger;
+    if (!Array.isArray(path.weeks) || count!==5 || path.weeks.length!==count ||
+        !classic.wildcard || classic.wildcardEnd!==gw || !int(classic.free) ||
+        classic.free<1 || classic.free>5 || !int(classic.bank) || classic.bank<0) return null;
+    const due=g=>MC.gw.events.find(e=>e.id===g)?.dl;
+    const amount=v=>int(v) && v>=20 && v<=200;
+    const weeks=[], blocked=new Set(flagged);
+    let current=new Map(classic.owned.map(i=>[i,classic.sell[i]]));
+    if (current.size!==15 || classic.owned.length!==15 || [...current].some(([i,v])=>
+        !E.P[i] || !amount(v) || !amount(prices[i]) || v>prices[i])) return null;
+    let bank=classic.bank, free=classic.free, total=0;
+    const sum=list=>list.reduce((n,v)=>n+v,0);
+    for(let j=0;j<count;j++) {
+      const g=gw+j,{ids,chip}=path.weeks[j];
+      if (!Array.isArray(ids) || ids.length!==15 || new Set(ids).size!==15 ||
+          !ids.every(i=>int(i) && i>0) || !Number.isFinite(Date.parse(due(g))) ||
+          (j && Date.parse(due(g))<=Date.parse(due(g-1))) ||
+          chip!==(j?"none":"wildcard") || monthChipPolicy(MC,g)!==chip) return null;
+      const squad=ids.map(i=>E.P[i]), clubs=new Map(), role=[0,0,0,0,0];
+      for (const p of squad) {
+        if(!p || blocked.has(p.id) || p.st!=="a" || (p.cop!=null && p.cop!==100) ||
+            !amount(prices[p.id]) || ![1,2,3].some(k=>p.h?.[gw-k]?.[5]>0) ||
+            !E.parts(p,g).det.some(d=>d.pStart>=.5)) return null;
+        clubs.set(p.t,(clubs.get(p.t)||0)+1);
+        role[p.p]++;
+      }
+      if (role.join()!=="0,2,5,5,3" || Math.max(...clubs.values())>3) return null;
+      const byRole=(a,b)=>E.P[a].p-E.P[b].p;
+      const out=[...current.keys()].filter(i=>!ids.includes(i)).sort(byRole);
+      const incoming=ids.filter(i=>!current.has(i)).sort(byRole);
+      if (out.length!==incoming.length || out.some((i,k)=>E.P[i].p!==E.P[incoming[k]].p)) return null;
+      const cash=bank+sum(out.map(i=>current.get(i)))-sum(incoming.map(i=>prices[i]));
+      if (cash<0) return null;
+      if (j===0 ? !incoming.length : incoming.length>free) return null;
+      const team=E.bestXI(squad,g);
+      const xi=team.xi.map(p=>p.id), bench=team.bench.map(p=>p.id).concat(team.benchGk.id);
+      if (xi.length!==11 || bench.length!==4 || new Set(xi.concat(bench)).size!==15 ||
+          xi.concat(bench).some(i=>!ids.includes(i))) return null;
+      const ep=i=>E.ep(E.P[i],g);
+      const ranked=xi.slice().sort((a,b)=>ep(b)-ep(a)||a-b);
+      const captain=ranked[0], vice=ranked[1];
+      const points=sum(xi.map(ep))+ep(captain);
+      if (!Number.isFinite(points)) return null;
+      const changes=out.map((id,k)=>({out:id,in:incoming[k],sell:current.get(id),buy:prices[incoming[k]]}));
+      total+=points;
+      weeks.push({gw:g,deadline:due(g),chip,xi,bench,captain,vice,points,cash,free,changes,total});
+      current=new Map(ids.map(i=>[i,current.get(i)??prices[i]]));
+      bank=cash;
+      if (j) free=Math.min(5,free-incoming.length+1);
+    }
+    if (!int(path.reserve) || path.reserve<1 || free<path.reserve) return null;
+    if (path.score!=null && (!Number.isFinite(path.score) || Math.abs(path.score-total)>.001)) return null;
+    return {weeks,total,bank,free};
+  } catch { return null; }
+}
+
+function monthlyOptions(active, sample, now, locked) {
+  if (locked || !sample?.month || active?.attack!==sample.attack || !sample.attack ||
+      !sample.fixturesVerified || sample.month.asOf!==sample.attack.asOf ||
+      sample.month.deadline!==sample.deadline || sample.gw!==sample.attack.gw ||
+      !weeklySampleValid(sample,weeklyWindow(active,now),now)) return [];
+  const results=[];
+  for (const [key,label] of [["attack","Max points"],["retain","Keep Haaland"],["bank","Bank 5 FT"]]) {
+    const plan=sample.month.plans?.[key];
+    if (!plan) continue;
+    const checked=monthlyPath(active.E,active.MC,sample,plan);
+    if (!checked || (key==="bank" && checked.free!==5)) continue;
+    if (key==="retain" && !checked.weeks.every(w=>w.xi.concat(w.bench).some(i=>active.E.P[i].n==="Haaland"))) continue;
+    results.push({...checked,key,label});
+  }
+  return results.sort((a,b)=>b.total-a.total);
+}
+
 function weeklyMonth(E, start, end, plan) {
   if(!plan || !Number.isInteger(end) || end<start || end>Math.min(start+5,38)) return null;
   const players=plan.xi.concat(plan.bench).map(i=>E.P[i]);
@@ -6926,7 +7015,7 @@ function weeklyPlans(mc, ctx, sample, draft, now, locked) {
     }
     // A rebuild is a conditional comparison only for an unused Wildcard in
     // the solved window. The calculator cannot activate it.
-    if (livePrices && info.wildcard === true && !locked &&
+    if (livePrices && monthChipPolicy(data,gw)!=="none" && info.wildcard === true && !locked &&
         data.classic.chipWindows.some(w => w.name === "wildcard" && w.from <= gw && gw <= w.to && w.to === info.wildcardEnd)) {
       const wcPool = players.map(p => ({...p, buy:p.buy && p.pStart >= 0.75 && p.recent >= 3}));
       const rebuildPool=new Map(wcPool.map(p=>[p.id,p]));
@@ -6959,7 +7048,7 @@ function weeklyPlans(mc, ctx, sample, draft, now, locked) {
 if (typeof module !== "undefined" && module.exports) {
   module.exports = {
     weeklyCandidates, weeklyRisk, weeklyOutlook, weeklyPlans, weeklyWindow, weeklySampleValid, weeklyBenchmarks,
-    weeklyModel, weeklyClaims, weeklyRebuild, weeklyMonth, weeklyArmbands,
+    weeklyModel, weeklyClaims, weeklyRebuild, weeklyMonth, weeklyArmbands, monthChipPolicy, monthlyPath, monthlyOptions,
     classicOpponentPlans, draftOpponentPlans, knockoutOpponentPlans, poolOpponentPlans,
     ENGINE_VERSION: ENGINE_VERSION, SCORING: SCORING, REFRESH_PAIRS: REFRESH_PAIRS, DECAY: DECAY, PRIOR_PPS: PRIOR_PPS, FORMATIONS: FORMATIONS, SQUAD_SHAPE: SQUAD_SHAPE, POS_NAME: POS_NAME, TOURNAMENT_MODELS: TOURNAMENT_MODELS,
     num: num, intOf: intOf, clamp: clamp, isObj: isObj, kindOf: kindOf, arr: arr, errMsg: errMsg, okCtx: okCtx, idOf: idOf, idList: idList, elMap: elMap, elType: elType, uniq: uniq, sum: sum, sortNum: sortNum, quantile: quantile, nowMs: nowMs, combos: combos,
@@ -7690,6 +7779,22 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
 .weekly .wk-target form{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:9px}
 .weekly .wk-target input{flex:1;min-width:65px;max-width:116px;background:var(--bg)}
 .weekly .wk-target button{padding:6px 9px;font-size:13px;background:var(--bg)}
+.jan{margin:12px 0;font-variant-numeric:tabular-nums}
+.jan-hero{padding:14px;border-radius:12px;background:linear-gradient(110deg,var(--bg3),var(--bg));border:1px solid var(--line);border-left:3px solid var(--grn)}
+.jan-total{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 9px;color:var(--dim);font-size:13px}
+.jan-total strong{font-size:42px;line-height:1.23;letter-spacing:-1.8px;color:var(--grn)}
+.jan-meta,.jan-tip,.jan-summary{font-size:13px;margin-top:8px;color:var(--dim)}
+.jan-tip{border-left:2px solid var(--amb);padding:6px 10px;background:var(--bg3)}
+.jan-options,.jan-weeks{display:flex;gap:4px;margin:10px 0}
+.jan .jan-options button,.jan .jan-weeks button{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:8px 1px;font-size:12px}
+.jan .jan-options b{font-size:17px}
+.jan-weeks b{font-size:15px}
+.jan .scout-report h3{margin-top:10px;font-size:19px}
+.jan .jan-summary{color:var(--grn)}
+.jan .jan-calendar button{display:flex;width:100%;align-items:center;justify-content:space-between;gap:6px;text-align:left;font-size:13px;margin-bottom:4px}
+.jan-calendar button span+span{text-align:right}
+.jan .scout-report dl>div{grid-template-columns:minmax(88px,20%) 1fr}
+@media(max-width:540px){.jan .scout-report dl>div{grid-template-columns:1fr}.jan .jan-options button{font-size:11px}.jan .jan-weeks b{font-size:13px}}
 .weekly details{color:var(--dim);font-size:13px}
 .wk-launch{padding:12px;background:linear-gradient(112deg,var(--bg3),var(--bg2));border:1px solid var(--line);border-left:3px solid var(--grn);border-radius:12px}
 .wk-launch b{font-size:16px;min-width:142px}
@@ -9621,7 +9726,7 @@ function NextPlanPanel(props) {
   const rows4 = "minmax(0,1fr) 44px 44px 58px", rows3 = "30px minmax(0,1fr) 58px 44px";
   return (
     <div className="npl" data-testid={id}>
-      {v.part!=="redraft" && privateEnabled("fpl-weekly") ? <div className="note note-w">Earlier saved plan. Use Maximise weekly points for the latest squad and eligibility checks.</div> : null}
+      {v.part!=="redraft" && privateEnabled("fpl-weekly") ? <div className="note note-w">Earlier saved plan. Open the points planner for the latest squad and eligibility checks.</div> : null}
       {props.check ? <PlanCheck game={v.part} note={props.check} /> : null}
       <div className="note note-w" data-testid={id + "-status"}>{str(v.status) + (str(v.made) ? " Decided " + v.made + " SAST" : "") + (str(v.data) ? "; every figure recalculated on the data of " + v.data + " SAST." : ".")}</div>
       {arr(v.warn).length ? <div className="note note-a" data-testid={id + "-warn"}>{arr(v.warn).map(function (t, i) { return <div key={"nw" + i}>{str(t)}</div>; })}</div> : null}
@@ -11651,7 +11756,7 @@ function Menu(props) {
       <button className="menu-i" role="menuitem" data-mode="full" aria-current={props.mode === "full" ? "true" : "false"}
         onClick={function () { props.onMode("full"); }}><Layers aria-hidden="true" />Full</button>
       <div className="mhead">Open</div>
-      <button className="menu-i" role="menuitem" data-menu="weekly" onClick={function () { props.onJump("plan-week","plan"); }}><Crosshair aria-hidden="true" />Maximise this gameweek</button>
+      <button className="menu-i" role="menuitem" data-menu="weekly" onClick={function () { props.onJump("plan-week","plan"); }}><Crosshair aria-hidden="true" />Points planner</button>
       <button className="menu-i" role="menuitem" data-menu="opponents" onClick={function () { props.onJump("rv-scout", "rivals"); }}><Users aria-hidden="true" />Opponent planner</button>
       <button className="menu-i" role="menuitem" data-menu="guide" onClick={function () { props.onJump("lab-guide"); }}><BookOpen aria-hidden="true" />Guide</button>
       <button className="menu-i" role="menuitem" data-menu="glossary" onClick={function () { props.onJump("lab-gloss"); }}><ListChecks aria-hidden="true" />Glossary</button>
@@ -11665,8 +11770,15 @@ function Menu(props) {
 }
 
 /* The menu's way in to the next gameweek's plan: one item for each part that is still ahead of its own deadline. */
+function chipCommitment(mc, now) {
+  const data=mc?.MC;
+  const next=data?.gw?.events?.find(g=>Date.parse(g.dl)>now);
+  return next && monthChipPolicy(data,next.id);
+}
+
 function nextPlanMenu(mc, now) {
   return [["classic", "plan-next", "plan", " wildcard"], ["draft", "df-next", "draft", " Draft claims"], ["redraft", "df-redraft", "draft", "Re-draft board"]].map(function (x) {
+    if (x[0]==="classic" && chipCommitment(mc,now)) return null;
     const v = nextPlanView(mc, x[0], now);
     return v.ok ? { id: x[1], tab: x[2], label: x[0] === "redraft" ? x[3] : v.settled ? v.title : "GW" + v.gw + x[3] } : null;
   }).filter(Boolean);
@@ -12914,7 +13026,7 @@ function TabPlan(props) {
   const fbCost = (WEEKLY.classic.wildcard15 || []).reduce(function (s, id) { return s + (ctx.els[id] ? Number(ctx.els[id].now_cost) : 0); }, 0);
   return (
     <div>
-      <Section id="plan-week" title="Maximise this gameweek" game="Classic" open={sec("plan-week")} onToggle={on.sec}>
+      <Section id="plan-week" title="Points planner" game="Classic" open={sec("plan-week")} onToggle={on.sec}>
         <WeeklyPoints ctx={ctx} mc={mc} game="classic" locked={premLocked} />
       </Section>
       <Section id="plan-matches" game="Classic" title="Matches to win, GW by GW" open={sec("plan-matches")} onToggle={on.sec}>
@@ -13133,7 +13245,7 @@ function TabPlan(props) {
         </Guard>
       </Section>
 
-      {npC.ok ? <Section id="plan-next" game="Classic" title={npC.title} open={sec("plan-next")} onToggle={on.sec}>
+      {npC.ok && !chipCommitment(mc,Number(ctx.now)) ? <Section id="plan-next" game="Classic" title={npC.title} open={sec("plan-next")} onToggle={on.sec}>
         {sec("plan-next") ? <NextPlanPanel view={npC} check={lockedCheck(mc, "classic", ctx.now)} rev={rev} onRev={on.rev} /> : null}
       </Section> : null}
 
@@ -13741,7 +13853,7 @@ function WeeklyLaunch({mc, now, jump}) {
   if (!open) return null;
   const phase=mc.MC.gw.phases?.find(p=>open.gw>=p.start && open.gw<=p.stop);
   return <div className="wk-launch">
-    <b><small>{(phase?.name || "Gameweek") + " · GW" + open.gw}</small>Maximise weekly points</b>
+    <b><small>{(phase?.name || "Gameweek") + " · GW" + open.gw}</small>{phase?.start===open.gw && phase.stop===open.gw+4 ? "Maximise "+phase.name+" points" : "Maximise weekly points"}</b>
     <button className="btn-sm" data-weekly="classic" onClick={() => jump("plan-week","plan")}>Classic</button>
     <button className="btn-sm" data-weekly="draft" onClick={() => jump("df-week","draft")}>Draft</button>
   </div>;
@@ -13768,6 +13880,84 @@ function WeeklyClaimsPanel({market, baseline, name}) {
   </div>;
 }
 
+function MonthlyBoard({E, phase, paths, source}) {
+  const [key, setKey]=React.useState("");
+  const [index, setIndex]=React.useState(0);
+  const plan=paths.find(item=>item.key===key)||paths[0];
+  const week=plan.weeks[index]||plan.weeks[0];
+  const reserve=paths.find(p=>p.key==="retain");
+  const best=paths[0];
+  const chipLabel={wildcard:"Wildcard 1",none:"No chip"};
+  const short={wildcard:"WC1",none:"FT"};
+  const cash=value=>"£"+(value/10).toFixed(1)+"m";
+  const fmt=v=>v.toFixed(2);
+  const player=i=>E.P[i].n+" ("+E.P[i].t+")";
+  const ep=i=>E.ep(E.P[i],week.gw);
+  const start=i=>Math.max(...E.parts(E.P[i],week.gw).det.map(x=>x.pStart));
+  const recent=i=>[1,2,3].filter(k=>E.P[i].h?.[phase.start-k]?.[5]>0).length;
+  const thin=week.xi.concat(week.bench).filter(i=>recent(i)<2 || start(i)<.65);
+  const lowCash=Math.min(...plan.weeks.map(w=>w.cash));
+  const hold=source.attack.squads.month;
+  const fixed=E.squadValue(hold.map(i=>E.P[i]),phase.start,phase.stop,true);
+  return <section className="jan" data-testid="monthly-board">
+    <div className="jan-hero">
+      <div className="scout-kicker">{phase.name+" · GW"+phase.start+"–"+phase.stop}</div>
+      <div className="jan-total"><strong data-testid="month-score">{fmt(plan.total)}</strong> projected points</div>
+      <div>{plan===best && reserve && reserve!==plan ? "+"+fmt(plan.total-reserve.total)+" vs keeping Haaland" :
+        plan!==best ? fmt(best.total-plan.total)+" below the highest projection" : "Highest verified projection"}</div>
+      <div className="jan-meta">{"Wildcard 1 only · No hits · "+plan.free+" free transfer"+(plan.free===1?"":"s")+" for GW"+(phase.stop+1)}</div>
+    </div>
+    <div className="jan-options" role="group" aria-label="January strategies">
+      {paths.map(p=><button key={p.key} data-month={p.key} aria-pressed={p===plan} onClick={()=>setKey(p.key)}>
+        <span>{p.label}</span><b>{fmt(p.total)}</b></button>)}
+    </div>
+    <div className="dim">{"Use the expiring Wildcard for GW"+phase.start+". No other chips through February. "}
+      {plan.key==="bank" ? "Save five free transfers for February." : plan.key==="retain" ? "Keep Haaland all month." :
+        plan.weeks[0].changes.some(m=>E.P[m.out].n==="Haaland") ? "Sell Haaland to fund the squad. Buying him back later may cost more." : "Maximise the five-week total."}</div>
+    <div className="jan-weeks" role="group" aria-label="Select gameweek">
+      {plan.weeks.map((w,j)=><button key={w.gw} data-month-gw={w.gw} aria-pressed={w===week} onClick={()=>setIndex(j)}>
+        <small>{"GW"+w.gw}</small><b>{w.points.toFixed(1)}</b><small>{short[w.chip]}</small></button>)}
+    </div>
+    <article className="scout-report" aria-live="polite">
+      <div className="scout-head"><div className="scout-kicker">{"GW"+week.gw+" · "+chipLabel[week.chip]}</div><b>{fmt(week.points)+" pts"}</b></div>
+      <div className="scout-source">{sastDate(week.deadline)+" SAST · "+fmt(week.total)+" cumulative"}</div>
+      <h3>{player(week.captain)+" ×2"}</h3>
+      <div className="dim">{"Vice · "+player(week.vice)}</div>
+      <div className="jan-summary">{week.chip==="wildcard" ?
+        "Activate Wildcard 1 before confirming these changes. Keep the new chip set for March or later." :
+        week.changes.length ? "Use free transfers only. No chip." : "Roll the free transfer."}</div>
+      <dl>
+        <div><dt>Transfers</dt><dd>{week.chip==="wildcard" ? week.changes.length+" changes on Wildcard 1" :
+          week.changes.length+" of "+week.free+" free transfers"}{" · "+cash(week.cash)+" left"}</dd></div>
+        {week.changes.length ? <div><dt>Out → in</dt><dd>{week.changes.map(m=><div className="wk-pair" key={m.in}>
+          <span>{E.P[m.out].n+" → "}<b>{player(m.in)}</b></span><small>{cash(m.sell)+" → "+cash(m.buy)}</small>
+        </div>)}</dd></div> : null}
+        {[1,2,3,4].map(role=><div key={role}><dt>{["","Goalkeeper","Defence","Midfield","Forwards"][role]}</dt>
+          <dd>{week.xi.filter(i=>E.P[i].p===role).map(i=><div className="wk-player" key={i}>
+            <span>{player(i)}{i===week.captain?" · C":i===week.vice?" · VC":""}
+              <small>{E.parts(E.P[i],week.gw).det.map(d=>d.f.o+" ("+d.f.ha+")").join(" · ")+" · "+Math.round(100*start(i))+"% start"}</small>
+            </span><b>{fmt(ep(i))}</b>
+          </div>)}</dd></div>)}
+        <div><dt>Bench order</dt><dd>{week.bench.map(player).join(", ")}</dd></div>
+      </dl>
+      {thin.length ? <div className="jan-tip">{"Check minutes for "+thin.map(i=>E.P[i].n).join(", ")+". Fewer than two recent starts or less than 65% projected to start."}</div> : null}
+      <div className="scout-source">Individual projections exclude captain multipliers. Transfers are suggestions only.</div>
+    </article>
+    <details className="jan-calendar" open>
+      <summary>All five deadlines and captains</summary>
+      {plan.weeks.map((w,j)=><button key={w.gw} onClick={()=>setIndex(j)} aria-pressed={w===week}>
+        <span><b>{"GW"+w.gw+" · "+chipLabel[w.chip]}</b><small>{sastDate(w.deadline)+" SAST"}</small></span>
+        <span>{E.P[w.captain].n}<small>{fmt(w.points)+" pts"}</small></span></button>)}
+    </details>
+    <div className="jan-tip">{"Smallest cash buffer · "+cash(lowCash)+". "}Future prices and fitness can change. Recheck the official game before each deadline.</div>
+    <details><summary>How the month was scored</summary>
+      <p>Every week counts equally. Only the first Wildcard is used. It preserves your free transfers. We optimise all five lineups, captains and transfers together. We assume flat prices and preserve original selling discounts until a sale. No hits or extra chips.</p>
+      <p>Only unflagged players with a recent start and at least a 50% start estimate in the selected week qualify. The projection excludes automatic substitutions and vice-captain cover.</p>
+      <p>{Number.isFinite(fixed)?"The previous fixed Wildcard squad projected "+fmt(fixed)+" across the month with no further transfers or chips.":""} These are estimates. The full month takes priority over any single gameweek.</p>
+    </details>
+  </section>;
+}
+
 function WeeklyPoints({ctx, mc, game, locked}) {
   const draft = game === "draft", enabled = privateEnabled("fpl-weekly");
   const now = Number(ctx?.now), windowInfo = weeklyWindow(mc, now);
@@ -13781,12 +13971,15 @@ function WeeklyPoints({ctx, mc, game, locked}) {
   const active=React.useMemo(()=>weeklyModel(mc,verified,MCEngine.create),[mc.MC,mc.E,verified]);
   const gw = windowInfo?.gw, model = active.MC, E = active.E;
   const form=active.attack, phase=model.gw.phases?.find(x=>x.start===gw);
+  const [weeklyOnly,setWeeklyOnly]=React.useState(false);
+  const paths=React.useMemo(()=>draft ? [] : monthlyOptions(active,verified,current,locked),[draft,active,verified,locked,gw]);
+  const showMonth=paths.length>0 && !weeklyOnly;
   const benchmark = weeklyBenchmarks(mc,verified,draft,gw);
   const target = custom || benchmark.target;
   const plans = React.useMemo(function () {
-    if (!gw || (checking && !verified)) return null;
+    if (showMonth || !gw || (checking && !verified)) return null;
     return weeklyPlans(active,ctx,verified,draft,current,locked);
-  }, [ctx, model, E, verified, draft, gw, checking, locked]);
+  }, [ctx, model, E, verified, draft, gw, checking, locked,showMonth]);
   const route = plans?.routes.find(r => r.key === choice) || plans?.routes[0];
   const risk = React.useMemo(function () {
     if (!route) return null;
@@ -13829,11 +14022,17 @@ function WeeklyPoints({ctx, mc, game, locked}) {
     <div className="scout weekly" data-testid="weekly-points">
       {!gw ? <div className="note">No open gameweek in this forecast. Refresh the model before planning changes.</div> : <>
         <div className="scout-head">
-          <div><div className="scout-kicker">{form ? "GW"+gw+" · Maximise points" : (draft ? "Draft" : "Classic") + " · GW" + gw}</div>
+          <div><div className="scout-kicker">{form ? showMonth ? "Five gameweeks · No hits" : "GW"+gw+" · Maximise points" : (draft ? "Draft" : "Classic") + " · GW" + gw}</div>
             <h2>{form ? phase.name + (draft ? " · Draft" : " · Classic") : "Maximise weekly points"}</h2></div>
           {enabled ? <button className="btn-sm" onClick={source.refresh} disabled={checking}>Refresh</button> : null}
         </div>
         <div className="scout-source" role="status">{status}</div>
+        {paths.length ? <div className="scout-modes" role="group" aria-label="Planning horizon">
+          <button data-horizon="month" aria-pressed={showMonth} onClick={()=>setWeeklyOnly(false)}>{phase.name+" total"}</button>
+          <button data-horizon="week" aria-pressed={!showMonth} onClick={()=>setWeeklyOnly(true)}>{"GW"+gw+" only"}</button>
+        </div> : form && !draft ? <div className="note note-w">The full month could not be verified. Only the weekly comparison is available.</div> : null}
+        {showMonth ? <MonthlyBoard E={E} phase={phase} paths={paths} source={verified} /> : null}
+        {draft && form && model.draft.league.redraft?.at && !model.draft.league.redraft.done ? <div className="jan-tip">{"Draft resets for GW"+model.draft.league.redraft.fromGw+". Redraft is scheduled for "+sastDate(model.draft.league.redraft.at)+" SAST. Recheck the new roster before projecting later weeks."}</div> : null}
         {plans?.reason ? <div className="note note-w">{plans.reason}</div> : null}
         {chosen ? <>
           {draft ? (plans.market ? <WeeklyClaimsPanel market={plans.market} baseline={hold} name={name} /> :
@@ -15872,6 +16071,20 @@ function chipsTabView(live, nextEvent, mc) {
   return out;
 }
 function TabChips(props) {
+  const policy=chipCommitment(props.mc,Number(props.ctx.now));
+  if (policy) {
+    const jan=props.mc.MC.gw.phases.find(p=>p.name==="January");
+    const feb=props.mc.MC.gw.phases.find(p=>p.name==="February");
+    const first=props.mc.MC.gw.events.find(g=>g.id===jan.start);
+    return <div className="scout-report" data-testid="chip-commitment">
+      <div className="scout-kicker">January and February</div>
+      <h2>{policy==="wildcard" ? "Use Wildcard 1 only" : "Keep all four chips"}</h2>
+      <p>{policy==="wildcard" ? "Confirm Wildcard 1 in the official game by "+sastDate(first.dl)+" SAST. You keep your banked transfers." :
+        "The first Wildcard deadline has passed."}</p>
+      <p>{"GW"+(jan.start+1)+"–"+feb.stop+" · Free transfers only. No Wildcard, Free Hit, Triple Captain or Bench Boost."}</p>
+      <div className="jan-tip">{"Reassess for GW"+(feb.stop+1)+" in March. Nothing is activated here."}</div>
+    </div>;
+  }
   const ctx = props.ctx, ui = props.ui, on = props.on, plan = props.plan;
   const sec = function (id) { return openOf(ui, "chips", id); };
   const w = chipWindows(ctx.live);

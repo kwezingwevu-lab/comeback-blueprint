@@ -4,6 +4,8 @@
 const https = require("node:https");
 const {fetchDraft} = require("./draft-feed.cjs");
 const form = require("./weekly-form.json");
+const month = require("./month-plan.json");
+const {monthCalendar}=require("./month-calendar.cjs");
 const FIVE = 300000;
 const isInt = Number.isSafeInteger;
 const id = n => isInt(n) && n > 0;
@@ -286,10 +288,11 @@ async function load(live,state) {
   try {
     const signal=AbortSignal.timeout(14000), prefix="entry/"+owner+"/";
     const read=p=>request(p,agent,signal).then(r=>r.at>=start?r:null).catch(()=>null);
-    const [root,fixture,personal,results,eleven,moves,d,stats]=await Promise.all([
+    const [root,fixture,personal,results,eleven,moves,d,stats,calendarFeed]=await Promise.all([
       read("bootstrap-static/"), read("fixtures/?event="+gw), read(prefix),
       read(prefix+"history/"), read(prefix+"event/"+event+"/picks/"), read(prefix+"transfers/"),
-      fetchDraft(live).catch(()=>null),read("event/"+event+"/live/")
+      fetchDraft(live).catch(()=>null),read("event/"+event+"/live/"),
+      form.gw===gw ? read("fixtures/") : null
     ]);
     const boot=root.data, weeks=index(boot.events), now=Date.now();
     check(now<end && weeks.size===38 && boot.events.filter(e=>e.is_current).length===1 &&
@@ -312,7 +315,9 @@ async function load(live,state) {
       try {lastMatch=settledMinutes(stats.data,weeks.get(event),boot,live,prices);} catch { /* Optional. */ }
     }
     const scores=finishedScores(weeks,history,live,event);
-    const oldest=Math.min(...[root,fixture,personal,results,eleven,moves,lastMatch && stats].filter(Boolean).map(r=>r.at));
+    const monthReady=calendarFeed && now-calendarFeed.at<FIVE &&
+      month.asOf===form.asOf && month.deadline===deadline && monthCalendar(form,boot,weeks,live,calendarFeed.data,classic,matchesModel);
+    const oldest=Math.min(...[root,fixture,personal,results,eleven,moves,lastMatch && stats,monthReady && calendarFeed].filter(Boolean).map(r=>r.at));
     const until=Math.min(end,oldest+FIVE,draft?Date.parse(draft.checked)+2*FIVE:Infinity,
       draft?.waiverDeadline?instant(draft.waiverDeadline):Infinity);
     check(now<until);
@@ -322,7 +327,7 @@ async function load(live,state) {
       form.deadline===deadline && Date.parse(form.asOf)<=now && Date.parse(form.asOf)>=start ?
       form : undefined;
     const formDue=form.gw===gw && form.deadline===deadline && Date.parse(live.fetched_at)<Date.parse(form.asOf);
-    return {attack:formDue?attack:undefined,formDue,gw,checked:iso(now),asOf:iso(oldest),expires:iso(until),deadline,scores,fixturesVerified,prices,flagged,classic,draft,lastMatch};
+    return {month:attack && monthReady && formDue?month:undefined,attack:formDue?attack:undefined,formDue,gw,checked:iso(now),asOf:iso(oldest),expires:iso(until),deadline,scores,fixturesVerified,prices,flagged,classic,draft,lastMatch};
   } finally {agent.destroy();}
 }
 

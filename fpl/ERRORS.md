@@ -3936,6 +3936,12 @@ CAUSE: The opponent planner needs all unowned players. A waiver also needs a fit
 RULE: Keep ownership and eligibility separate. Refit the XI after each hypothetical signing, reserve all primary choices before alternatives and expire the queue at the waiver cutoff.
 TEST: Collector, cutoff, processing, roster, backup uniqueness and conditional score tests pass.
 
+### E-318 · v110 · January optimisation and the expiring Wildcard (31 Dec 2026)
+
+The first-week comparison held the same squad for the whole month and could favour a different Wildcard. The owner wants the January total with only the expiring Wildcard used. The private preview now optimises five linked squads, spends Wildcard 1 in GW19, preserves free transfers on that deadline and rejects chips through the February phase. Browser replay verifies each squad, sale price, cash balance, transfer allowance, captain and total. A changed fixture, chip window or deadline invalidates the monthly comparison. The historical season record is unchanged.
+
+Tests in preview/month-plan.test.cjs cover the exception, end of the lock, price discounts on repurchase, invalid squads, transfers, the calendar and solver bounds. Browser checks cover all three paths and five weeks, including the separate weekly view and Draft.
+
 ### E-305 · v110 · closed · ownership and flags drifted while GW18 was in play; a full refresh was not yet allowed (31 Dec 2026)
 WHAT: GitHub's `gate` on pull request 30 at 59b1a2d went red at `qa/verify.sh`, 36 of 38: `live-ownership-drift-within-1.5pp` (Evanilson 1.60pp) and `live-plan-player-status-and-chance-match` (Hill status a → d, 75%). The snapshot is still the 29 December 07:10Z pull. By 31 December morning Tavernier's ownership had moved 3.20pp. The manager's rule is one full refresh per gameweek, inside 24 hours of the deadline, and only after Draft waivers. That window opens 31 December 20:30 SAST.
 CAUSE: ownership, status, news and chance keep moving after the deadline. The live checks compare those fields to the saved snapshot. A full chain refresh would also move `next_event` to 19 while GW18 is unfinished.

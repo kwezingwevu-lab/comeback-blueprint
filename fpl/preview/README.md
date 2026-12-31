@@ -43,11 +43,19 @@ On the same private host, create one handler with `require("./preview/opponents.
 
 On the private host only, enable `fpl-points-estimate` and route `/fpl/estimate.json` to the same instance's `estimate(req, res)`. After a 204 from the official score check, the client may request the estimate using `X-FPL-Preview: estimate`. It is available only when the official history and locked picks disagree with the newer entry score in the specific way covered by the estimator, and the independently reconstructed squad score and cumulative points both match that entry. It expires within five minutes of the oldest mutable input. Never use this reading for verified history, prices, an official result or the weekly plan.
 
-## Maximise this gameweek
+## Maximise January points
 
-On the home screen, choose **Classic** or **Draft** under **Maximise weekly points**. The shortcut under **Menu → Maximise this gameweek** opens Classic. Each strategy shows its best projected net score for the open gameweek. The comparison is independent of league position.
+On the owner-only Cloud preview, choose **Classic → January total**. **Max points** optimises the sum of GW19–23. **Keep Haaland** holds him all month. **Bank 5 FT** leaves five free transfers for GW24. Choose any week to see the transfers, bank, XI, captain, vice and bench. The scores assume today's prices and a normal double captain score. Projections can change. Check the official game for late moves, fitness and price changes before every deadline.
 
-- The January comparison ranks the best net score in the opening week first. Holding and up to two verified free transfers compete with two mutually exclusive Wildcard choices. One maximises the opening week and breaks ties by the month total. The other maximises the month. Both hold the resulting squad through the month, choose a fresh XI and attacking captain each week, and keep the designated forward. The search ignores rival ownership for this points objective. No hits, Free Hit or points chips enter this comparison.
+Use **Wildcard 1** before the GW19 deadline on 1 January 2027 at 20:30 SAST. It preserves the current free-transfer balance. From GW20 through GW27 use free transfers only, with no chips or hits. Reassess the new chips in March. The preview cannot activate a chip or confirm a move.
+
+The monthly comparison requires verified Classic inputs, all five official fixture lists and deadlines, a matching chip window and a fresh model. It checks the budget at each step, retains a discount only until the first sale, enforces club and position limits and caps free transfers at five. Each of the fifteen needs at least one start in the last three rounds, a current available status and at least 50% projected start probability for that week. Each captain can come from any starting position. The score is recomputed in the browser before a route appears.
+
+### Single-week comparison
+
+The **GW19 only** comparison is a separate diagnostic. Draft has its own league, waiver checks and XI. The following rules apply to the single-week view.
+
+- The opening-week comparison includes holding, regular free moves and two Wildcard alternatives. Both Wildcards keep the designated forward and hold the same squad for five weeks, with a fresh XI each week. One maximises the first week and the other the sum with a fixed squad. The January total view above allows later transfers.
 - A Wildcard requires an unused chip in a matching window. Every solved squad is rechecked against current flags, prices, the selling budget, protected players, formation and club limits. All fifteen require at least a 50% start projection. Buys need three consecutive starts and a start projection of at least 75%. The browser also checks alternatives with a bounded local search. Changes to prices or availability can invalidate the earlier optimum. The captain table uses 16,384 single-player draws before doubling. Solio Analytics supplies an independent comparison for matched players only.
 - Outside the January update the existing regular search retains its season safeguards and charges four points per transfer beyond the verified allowance. Without a checked roster the saved lineup is illustrative only.
 - Draft shows the confirmed XI separately from conditional signings. Each step chooses the largest remaining improvement to a legal starting XI. The next step assumes that move landed. Up to three distinct claims receive distinct alternatives after first choices are reserved. The waiver queue expires at the official cutoff. Free agents require a fresh reading after processing. No captain bonus, transfers or automatic claims are applied to the confirmed score.
@@ -69,7 +77,12 @@ Keep the issued model and season ledger intact. Use a clean scratch checkout to 
 
 ```sh
 node pipeline/attack_pool.cjs "$FRESH_DATA" "$PRIVATE_PACKET" Haaland > "$TMPDIR/weekly-form.json"
+# With the updated weekly form installed, obtain a fresh private response.
+node pipeline/month_plan.cjs < "$PRIVATE_PACKET" | python3 pipeline/month_plan.py > "$TMPDIR/month-plan.json"
 node --test preview/*.test.cjs qa/*.test.cjs
 ```
 
 Compare every player's weekly points to the scratch model before replacing `preview/weekly-form.json`. This file carries public form changes, team statistics, a dated second opinion and two proposed squads. It contains no private response, roster ledger or account details. Ship it alongside the private weekly handler. The browser applies the update to a separate engine only when the saved model version, event, deadline, fixtures and settled minutes agree. Rebuild the underlying season plan before the next rollover.
+
+
+Ship the reviewed month-plan.json and month-calendar.cjs beside weekly.cjs. The monthly file contains proposed player IDs, chip labels, objectives and solver bounds. Check that every score matches the solver bound within 0.001 and replay all routes with the current packet before updating the preview. Run the tests again after replacing the proposals. Never store the response or solver input in the repository. The full monthly forecast expires at the first lock. Rerun the season pipeline before using later weeks as live advice.
