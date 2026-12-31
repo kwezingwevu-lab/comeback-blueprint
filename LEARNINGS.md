@@ -283,6 +283,15 @@ See CLAUDE.md §6 for the numbered list. Additions:
 - 2026-12-21: "Promise was collected" came through the suite's own catch in both GitHub runs, so it was an awaited page evaluation whose promise the browser's garbage collector took, not a stray rejection. Where it was is still unknown (K85). The crash line added in v19 names the last three checks, which is what was missing on 11 Dec.
 - 2026-12-21: before merging the default branch into a long-lived branch, list what the default branch alone holds (`git rev-list HEAD..origin/main`, `git diff --quiet HEAD origin/main -- fpl`). Here it was one commit on a September copy of the app and nothing under `fpl/`; with anything else there, "keep mine" would have deleted another stream's work at merge time.
 
+## 22 Dec 2026 - v19.4 (K92, a redraw in place)
+
+- Keeping a page in place keeps everything the rebuild used to reset. The rebuild also set the date fields to today; the first version of `trackRefresh()` did not, so after midnight a weigh-in would have replaced yesterday's. Before a rebuild is replaced by a patch, list every value the rebuild set, not only what it drew.
+- `renderHome()` marks the new day as seen, so `dayRoll()` does not fire after a background redraw. Whatever is redrawn in that pass has to handle the new date itself.
+- Do not put a redraw off with a timer. The first version left Regions stale while he typed; the second redrew it 400 ms after he left the field, and that stopped Play, replaced a list he had just opened and cleared a refused number. The third updates what is around the field at once and has nothing to run later.
+- Home and Track > Regions hold blocks of the same id (`gmQuests`, `gmWeeks`); `getElementById` finds Home's. Look them up inside the pane, in the app and in the checks.
+- A list's position number (`data-dell`) is not the row's identity. Match by everything the row says: date and lift alone matched two tests of one day, and Delete took the wrong one.
+- A check for "the row keeps its place" has to add the new row between the first row in sight and the row under test; added at the top, any anchor passes.
+
 ## 22 Dec 2026 - v19.3 (the first build from Claude Code after the move)
 
 - 22 Dec 2026: a count that says "done" must ask for the one item nothing else can stand in for. Race week counted run days against a plan of four and never asked that one of them was the race. For every "n of n" that marks a week complete, name the item that has no substitute and check it by itself.
@@ -310,3 +319,10 @@ See CLAUDE.md §6 for the numbered list. Additions:
 - 22 Dec 2026: a duplicate test on one field lets a mis-read through. "A walk is never a Strava duplicate" would have saved a walk that copies a Strava run's distance and time. A walk is now the same session only when distance and time both match.
 - 22 Dec 2026: what a picture shows is checked like a number. The hand-over file said "Saturday ticked, Sunday open" for a run done on Saturday; the Saturday tick in that picture was the seed's Legs A, and a run never ticks a lift day. The pictures were taken again with a seed written down beside them.
 - 22 Dec 2026: the review of v19.2 came back during the 45-minute full run, so its fixes cost a second full run. Send the diff to review before the long run starts, not beside it.
+- 29 Dec 2026: the page's own Content-Security-Policy blocks what a test page allows. The 3D clips loaded in the bench page and not in the app (`script-src 'unsafe-inline'`). Try a new kind of file in the built app first.
+- 29 Dec 2026: a clip's transform is not a place. Checking "the chest is higher at the top of the lift" on the raw transform gave wrong answers for every part that turns about the standing body; follow a point on the part.
+- 29 Dec 2026: something that is taken away when a load fails must not come back on the next redraw. The mistakes list returned and left again on every Add set without a connection, and moved the page 187 px under the thumb; the failure is remembered until the card is opened anew.
+- 29 Dec 2026: `git diff --exit-code -- dist/` does not see a file that was never added. `git add -N dist` first.
+- 29 Dec 2026: `motionOK()` is false while the page is hidden; anything that stores its answer needs `motionOK(true)`.
+- 29 Dec 2026: fourteen of the reviewer's 21 planted faults passed the first version of V20, most of them about what keeps running or is never let go. For anything with a loop or a GPU context, write those checks first: hidden, off screen, closed, place changed, day changed, taken away.
+- 29 Dec 2026: a GitHub step that downloads can hang for the whole job. Give each try a time limit and repeat it.

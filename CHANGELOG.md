@@ -1,5 +1,27 @@
 # CHANGELOG.md — what has shipped (newest first)
 
+## 29 Dec 2026 - v20: 3D exercise figures in the Lift tab, with the common mistakes
+
+Kwezi, 29 Dec 2026: "https://github.com/cihataykas/talktofit-3d-exercises Incorporate" (LEDGER 53).
+- "Watch the movement" now shows a sculpted 3D body with its bench, bar, dumbbells, cable or machine for the movements listed in `tools/demo3d-map.json` (62 at the gym, 10 at home). The drawn figure starts at once and the 3D one takes its place at the same moment, usually within a few seconds the first time; without a connection, without the clip files or on a phone that cannot draw it, the drawn figure stays.
+- The tempo, the cue line, Pause, Slow, Step and dragging work as before: the clip is driven by the app's own tempo, not by the clip's timing. Gold marks the muscles the card's "Working" line names.
+- New: "Common mistakes". A tap shows the movement done wrong with the place marked in red; a second tap goes back to the correct form.
+- At home only pictures with the kit he owns are used; the other home movements keep the drawn figure (rear foot on the bag, floor flies, roller and the like have no clip that matches).
+- The clips are about 6.7 MB in `demo3d/` beside the app, loaded one movement at a time (about 1 to 1.4 MB the first time, much less after). The app file itself grew by about 55 KB. No library was added.
+- Licence: MIT, (c) 2026 Mustafa Cihat Aykas (movements, body, player) and (c) 2026 devteamdrew (gym machines). Both notices travel in `demo3d/LICENCES.txt`, in the page source and as a credit on the Guide.
+- The page's own security rule now lets it load scripts from its own folder; every other address stays blocked.
+- GitHub's checks: the browser download that hung for an hour on 28 Dec gets three tries of five minutes, and the job may take 80 minutes.
+- Repaired: the drawn figure was an empty box for one picture just after opening (since v19); GitHub's Safari check fell on it once.
+- Checks: section V20 (21 checks), three offline checks and "webkit v20".
+
+## 22 Dec 2026 - v19.4: Track stays where it was when new data arrives (K92)
+
+- A Strava sync, the account copy, another open copy of the app or a restore no longer rebuilds Track from the top while he is on it. The open pane stays open and is redrawn where it stands: the row in sight keeps its place, the focus stays on the same control, and a half-typed weight, tape or test is kept (v19.3 threw it away, which the first note on K92 had missed). `rerenderAll()` calls `trackRefresh()`; if that cannot draw, Track is built again as before.
+- On Regions the past week being replayed stays, and a goal being typed in the Rewards card is not interrupted: the bars and counts update around the card.
+- When the date has moved on since Track was built, the date fields go to the new day, unless he picked another one.
+- In Claude's log, when a new type frees a left-out run and its picker goes, the focus moves to "Put back" (keyboard and VoiceOver).
+- Checks: section V194 (10), a WebKit check, and K3b in the Claude layer. Five of the first six V194 checks fail on v19.3 (the sixth guards what must not change).
+
 ## 22 Dec 2026 - GitHub's checks run once per update (K93)
 
 - `.github/workflows/qa.yml` runs on pull requests and on pushes to `main`; it ran twice for every push to a branch with an open pull request. A newer update cancels the run it replaces. The steps are the same. No app change.

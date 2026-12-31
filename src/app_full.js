@@ -1345,7 +1345,7 @@ async function cloudBoot(){if(!cloudOK())return;
   }
   _cloudReady=true;cloudSaveNow();}
 function reloadDB(){memoBump();DB.profile=load("cb2_profile",DB.profile);DB.sessions=load("cb2_sessions",[]);DB.runs=load("cb2_runs",[]);DB.weight=load("cb2_weight",[]);oldDefW();DB.measure=load("cb2_measure",[]);DB.lifts=load("cb2_lifts",[]);DB.sleep=load("cb2_sleep",[]);DB.rhr=load("cb2_rhr",[]);DB.steps=load("cb2_steps",[]);DB.health=load("cb2_health",HEALTH_DEF());DB.meals=load("cb2_meals",[]);ceilBf=load("cb2_ceilbf",18);LOC=load("cb2_loc","gym");try{bulkMode=load("cb2_bulk",bulkMode);focusLB=load("cb2_focuslb",focusLB);radiusKm=load("cb2_radius",radiusKm);wakeOn=load("cb2_wakelock",wakeOn);}catch(e){}try{liftPhase=DB.profile.phase==="hyper"?"hyper":"build";_liftDayISO=null;}catch(e){}try{warnSync();}catch(e){}}
-function rerenderAll(){try{const act=[...document.querySelectorAll('[id^="view-"]')].find(el=>el.offsetParent!==null);renderHome();updateHeader();if(act&&act.id!=="view-home")switchView(act.id.replace("view-",""));}catch(e){}}
+function rerenderAll(){try{const act=[...document.querySelectorAll('[id^="view-"]')].find(el=>el.offsetParent!==null);renderHome();updateHeader();if(act&&act.id==="view-track"&&trackRefresh())return;if(act&&act.id!=="view-home")switchView(act.id.replace("view-",""));}catch(e){}}
 function thisCopyHTML(){const p=location.protocol;let t;if(inArtifact()){t="this Claude artifact. It saves in this browser"+(cloudOK()?" and in your Claude account, so the same link signed in as you on another device picks your logs up":"")+".";}else if(p==="file:"){const f=decodeURIComponent(String(location.pathname||"").split("/").pop()||"the app file");t="the file <b>"+esc(f)+"</b> opened on this device. Another file, browser or phone keeps its own separate copy.";}else if(/^https?:$/.test(p)){t=(isStandalone()?"the Home Screen app from ":"this browser tab at ")+"<b>"+esc(location.host)+"</b>. "+(isStandalone()?"Safari, another browser or another phone each keep a separate copy.":"The Home Screen app, another browser or another phone each keep a separate copy.");}else t="this viewer. Saving here depends on the viewer.";return `<div id="thisCopy" style="margin-top:6px;font-size:12px;line-height:1.5"><b>This copy:</b> ${t}</div>`;}
 function dataCardHTML(){const empty=dbEmpty();
   return `<div class="card" style="border-color:rgba(255,197,61,.3)"><div role="heading" aria-level="3" class="card-t" style="color:var(--gold)"><span class="ic">${ICON.check}</span>Your Data \u2014 Keep It Safe</div>
@@ -1626,7 +1626,7 @@ function sessionToday(k){const d=GYM[k],s=d&&todaySess(k);if(!s)return null;cons
   const nx=d.ex.find(e=>!has(e));return {n,ex:d.ex.filter(has).length,N:d.ex.length,done:!nx,next:nx?((s.loc==="home"&&HOME_SUB[nx.id])?HOME_SUB[nx.id].n:nx.name):null};}
 /* 4D layer: one motion test. Off under prefers-reduced-motion, in a hidden page, and under the harness flag (one page life, never stored). */
 if(window.__CB_MOTION_OFF)try{document.documentElement.dataset.motion="off";}catch(e){}
-function motionOK(){try{if(document.documentElement.dataset.motion==="off"||document.hidden)return false;return !matchMedia("(prefers-reduced-motion: reduce)").matches;}catch(e){return false;}}
+function motionOK(hid){/* hid: the preference alone, for something opened while the page is hidden and played later */try{if(document.documentElement.dataset.motion==="off"||(!hid&&document.hidden))return false;return !matchMedia("(prefers-reduced-motion: reduce)").matches;}catch(e){return false;}}
 function scrollBeh(){return motionOK()?"smooth":"auto";}
 function goToReview(){const r=document.getElementById("reviewCard");if(r)r.scrollIntoView({block:"start",behavior:scrollBeh()});}
 function homeStale(){if(_rollISO&&_rollISO!==todayISO()){renderHome();toast("A new day has started — Home now shows today’s session.",true);return true;}return false;}
@@ -2236,7 +2236,32 @@ function adoptRow(row,se,ex,i,except){row.classList.remove("pending");delete _pr
    movements (window.EXDEMO.map; key = the exercise id at the gym, "home:"+id for its home version). Without those files the build is as before:
    demoSpec() is null and no card carries a control. One demo at a time, kept in memory only (_demo): no stored key, nothing in BACKUP_KEYS.
    A re-render, another day, the other place, another tab and a hidden page all stop it; a re-render of the same card puts it back. */
-var _demo={id:null,h:null,key:null,sp:null,user:false,slow:false,vis:true,reduced:false,io:null,ph:[],pi:-1};
+var _demo={id:null,h:null,key:null,sp:null,user:false,slow:false,vis:true,reduced:false,io:null,ph:[],pi:-1,d3:false,form:null,no3:false,n:0,want:null};
+/* v20: the 3D figure (src/demo/ex3d.js, window.EX3D; clips in demo3d/ beside the page, loaded when a card is opened). The drawn figure starts at once
+   and is replaced at the same moment of the same tempo when the clip has arrived; with no clip, no WebGL, no connection or a lost picture it simply
+   stays. The 3D figure adds the common mistakes: a tap shows one, a second tap goes back to the correct form. Nothing is stored. */
+function demo3dOK(key){try{return !window.__CB_3D_OFF&&!!(window.EX3D&&EX3D.can(key));}catch(e){return false;}}
+const DEMO_HINT="Drag to turn the figure. An animated guide: the written cue is the rule.";
+function demoForms(key){const M=(window.EX3D_MAP||{})[key];return M?M.x:[];}
+function demoFormHTML(key){const x=demoForms(key);return x.length?'<div class="demo-fx" role="group" aria-label="Common mistakes"><div class="demo-fxh">Common mistakes <span>tap one to see it</span></div>'+x.map(m=>'<button type="button" class="demo-fxb" data-fx="'+esc(m[0])+'" aria-pressed="false" disabled>'+esc(m[1])+'</button>').join("")+'</div>':"";}
+function demoForm(id){const b=document.querySelector("#liftBody .demo-b:not([hidden])");if(!b||!_demo.d3||!_demo.h)return;_demo.form=_demo.form===id?null:id;_demo.h.form(_demo.form);
+  b.querySelectorAll(".demo-fxb").forEach(x=>x.setAttribute("aria-pressed",x.dataset.fx===_demo.form?"true":"false"));
+  const w=b.querySelector(".demo-work"),m=demoForms(_demo.key).find(x=>x[0]===_demo.form);if(w){if(!w.dataset.ok)w.dataset.ok=w.innerHTML;w.classList.toggle("bad",!!m);w.innerHTML=m?"Mistake shown: <b>"+esc(m[1])+"</b>":w.dataset.ok;}}
+/* the 3D figure takes the drawn one's place; h is a figure kept through a re-render, or absent */
+function demo3dOn(box,h){_demo.d3=true;_demo.h=h;const M=(window.EX3D_MAP||{})[_demo.key]||{},n=box.querySelector(".demo-note"),hi=box.querySelector(".demo-hint");
+  if(M.n){if(n)n.textContent=M.n;else{const w=box.querySelector(".demo-work");if(w)w.insertAdjacentHTML("afterend",'<div class="demo-note">'+esc(M.n)+"</div>");}}
+  if(hi)hi.textContent=DEMO_HINT;box.classList.add("d3");box.querySelectorAll(".demo-fxb").forEach(b=>{b.disabled=false;b.addEventListener("click",()=>demoForm(b.dataset.fx));});}
+/* the clip cannot be shown: the drawn figure stays, and this opening of the card does not ask again (a re-render would change the box's height twice under the thumb) */
+function demo3dOff(box){_demo.no3=true;if(!box)return;const f=box.querySelector(".demo-fx"),h=box.querySelector(".demo-hint"),y=box.getBoundingClientRect().bottom;if(f)f.remove();if(h)h.textContent=DEMO_HINT;
+  const d=box.getBoundingClientRect().bottom-y;if(d<-1&&y<window.innerHeight*.6)window.scrollBy(0,d);} // on a weak signal the answer can come while he logs a set below: what he is looking at stays where it is
+function demo3dUp(id,key,label){const n=_demo.n,live=()=>_demo.n===n&&_demo.id===id&&_demo.key===key&&!!_demo.h&&!_demo.d3,box=()=>document.getElementById("demo-"+id);
+  EX3D.load(key).then(set=>{if(!live())return;const b=box(),old=_demo.h,host=b.querySelector(".demo-host"),sp=_demo.sp;let h=null;
+    try{h=EX3D.mount(host,set,{tl:window.ExDemo.timeline(sp),m:sp.m,m2:sp.m2,height:DEMO_H3,time:old.time(),reduced:_demo.reduced,speed:_demo.slow?.5:1,onPhase:demoPhase,label:label,onLost:()=>demo3dLost(id,key)});}catch(x){while(host.childNodes.length>1)host.removeChild(host.lastChild);demo3dOff(b);return;}
+    old.destroy();demo3dOn(b,h);if(_demo.want)demoForm(_demo.want);demoSync();}).catch(()=>{if(live())demo3dOff(box());});}
+/* the phone took the picture's memory back: close and open again on the drawn figure */
+var _demoNo3d=false;
+function demo3dLost(id,key){if(_demo.id!==id||_demo.key!==key||!_demo.d3)return;const o={t:_demo.h.time(),user:_demo.user,slow:_demo.slow};_demoNo3d=true;try{demoOpen(id,o);_demo.no3=true;}finally{_demoNo3d=false;}}
+const DEMO_H=230,DEMO_H3=280;
 function demoLib(){try{return !!(window.ExDemo&&window.EXDEMO&&window.EXDEMO.map);}catch(e){return false;}}
 /* the map key for an exercise: its home movement at home when one exists, else the gym movement */
 function demoKey(e,loc){const id=e&&e.id;if(!id)return "";const hk="home:"+id;return (loc==="home"&&HOME_SUB[id]&&demoLib()&&window.EXDEMO.map[hk])?hk:id;}
@@ -2257,35 +2282,40 @@ function demoPhase(cue,s){const c=document.querySelector("#liftBody .demo-cue");
 function demoSync(){const h=_demo.h;if(!h||_demo.reduced)return;const want=_demo.vis&&!document.hidden&&!_demo.user;if(want&&!h.playing())h.play();else if(!want&&h.playing())h.pause();}
 function demoOpen(id,rs){const tg=document.querySelector('#liftBody .demo-tog[data-demo="'+id+'"]'),box=document.getElementById("demo-"+id),day=GYM[curDay],e=day&&day.ex.find(x=>x.id===id),sp=e&&demoSpec(e,LOC);
   if(!tg||!box||!sp)return false;demoClose();
-  const reduced=!motionOK(),m=(sp.m||[]).join(", "),m2=(sp.m2||[]).join(", ");
+  const reduced=!motionOK(true),k3=demoKey(e,LOC),tall=demo3dOK(k3),can3=tall&&!_demoNo3d&&!(rs&&rs.no3),keep=can3&&rs&&rs.h3&&rs.key===k3&&rs.reduced===reduced?rs.h3:null,m=(sp.m||[]).join(", "),m2=(sp.m2||[]).join(", ");
   box.hidden=false; // visible before the canvas is measured
   box.innerHTML='<div class="demo-host"></div><div class="demo-cue" aria-hidden="true"></div>'
-    +'<div class="demo-work">Working: <b>'+esc(m||"the whole body")+'</b>'+(m2?' · also '+esc(m2):"")+'</div>'+(sp.note?'<div class="demo-note">'+esc(sp.note)+'</div>':"")
+    +'<div class="demo-work" aria-live="polite">Working: <b>'+esc(m||"the whole body")+'</b>'+(m2?' · also '+esc(m2):"")+'</div>'+(sp.note?'<div class="demo-note">'+esc(sp.note)+'</div>':"")
     +'<div class="demo-ctl">'+(reduced?'<button type="button" class="demo-btn" data-dc="step">Step</button>':'<button type="button" class="demo-btn" data-dc="play">Pause</button><button type="button" class="demo-btn" data-dc="slow" aria-pressed="false">Slow</button>')+'</div>'
-    +'<div class="demo-hint">Drag to turn the figure. An animated guide: the written cue is the rule.</div>';
-  _demo.id=id;_demo.key=demoKey(e,LOC);_demo.sp=sp;_demo.reduced=reduced;_demo.user=!!(rs&&rs.user)&&!reduced;_demo.slow=!!(rs&&rs.slow)&&!reduced;_demo.vis=true;_demo.pi=-1;
+    +(can3?demoFormHTML(k3):"")+'<div class="demo-hint">'+(can3&&!keep?"The 3D figure is loading. An animated guide: the written cue is the rule.":DEMO_HINT)+'</div>';
+  if(tall)box.querySelector(".demo-host").style.minHeight=DEMO_H3+"px"; // the box keeps its height when the 3D figure takes over
+  _demo.id=id;_demo.key=demoKey(e,LOC);_demo.sp=sp;_demo.reduced=reduced;_demo.user=!!(rs&&rs.user)&&!reduced;_demo.slow=!!(rs&&rs.slow)&&!reduced;_demo.vis=true;_demo.pi=-1;_demo.no3=!!(rs&&rs.no3);_demo.n++;_demo.want=can3&&!keep&&rs&&rs.form||null;
   tg.setAttribute("aria-expanded","true");tg.classList.add("open");
+  const label="Animated demonstration: "+sp.name+". Tempo: "+demoTempoWords(sp.tempo)+".";
   try{_demo.ph=window.ExDemo.timeline(sp).ph;
-    _demo.h=window.ExDemo.mount(box.querySelector(".demo-host"),sp,{height:230,autoplay:false,reduced:reduced,speed:_demo.slow?.5:1,onPhase:demoPhase,label:"Animated demonstration: "+sp.name+". Tempo: "+demoTempoWords(sp.tempo)+"."});
+    if(keep){box.querySelector(".demo-host").appendChild(keep.canvas);demo3dOn(box,keep);keep.setSpeed(_demo.slow?.5:1);keep.seek(rs.t);if(rs.form){_demo.form=null;demoForm(rs.form);}}
+    else _demo.h=window.ExDemo.mount(box.querySelector(".demo-host"),sp,{height:tall?DEMO_H3:DEMO_H,autoplay:false,reduced:reduced,speed:_demo.slow?.5:1,onPhase:demoPhase,label:label});
   }catch(x){_demo.h=null;box.innerHTML='<div class="demo-hint">The demonstration could not start on this device. The written cue is the rule.</div>';return true;}
   const pp=box.querySelector('[data-dc="play"]'),sl=box.querySelector('[data-dc="slow"]'),st=box.querySelector('[data-dc="step"]');
   if(pp){const lab=()=>{pp.textContent=_demo.user?"Play":"Pause";};lab();pp.addEventListener("click",()=>{_demo.user=!_demo.user;lab();demoSync();});} // the button names the action on offer: Pause while it plays, Play while it is paused
   if(sl){sl.setAttribute("aria-pressed",_demo.slow?"true":"false");sl.addEventListener("click",()=>{_demo.slow=!_demo.slow;sl.setAttribute("aria-pressed",_demo.slow?"true":"false");if(_demo.h)_demo.h.setSpeed(_demo.slow?.5:1);});}
   if(st)st.addEventListener("click",()=>{if(_demo.h)_demo.h.step();});
-  if(rs&&rs.t&&_demo.h)_demo.h.seek(rs.t);
+  if(rs&&rs.t&&_demo.h&&!keep)_demo.h.seek(rs.t);
+  if(can3&&!keep)demo3dUp(id,k3,label);
   try{if(window.IntersectionObserver){_demo.io=new IntersectionObserver(es=>{const en=es[es.length-1];_demo.vis=!!(en&&en.isIntersecting&&en.intersectionRatio>=.2);demoSync();},{threshold:[0,.2,.4,1]});_demo.io.observe(box);}}catch(x){_demo.io=null;}
   demoSync();
   if(!rs){try{const r=box.getBoundingClientRect();if(r.bottom>window.innerHeight)box.scrollIntoView({block:"nearest"});}catch(x){}} // a tap opens it fully in view
   return true;}
-function demoClose(){const id=_demo.id,h=_demo.h;if(_demo.io){try{_demo.io.disconnect();}catch(e){}_demo.io=null;}
-  if(h){try{h.destroy();}catch(e){}}
+function demoClose(keep){const id=_demo.id,h=_demo.h;if(_demo.io){try{_demo.io.disconnect();}catch(e){}_demo.io=null;}
+  if(h&&keep!==true){try{h.destroy();}catch(e){}}
   const box=id&&document.getElementById("demo-"+id),tg=id&&document.querySelector('#liftBody .demo-tog[data-demo="'+id+'"]');
   if(box){box.innerHTML="";box.hidden=true;}if(tg){tg.setAttribute("aria-expanded","false");tg.classList.remove("open");}
-  _demo.h=null;_demo.id=null;_demo.key=null;_demo.sp=null;_demo.user=false;_demo.slow=false;_demo.ph=[];_demo.pi=-1;return id;}
+  _demo.h=null;_demo.id=null;_demo.key=null;_demo.sp=null;_demo.user=false;_demo.slow=false;_demo.ph=[];_demo.pi=-1;_demo.d3=false;_demo.form=null;_demo.no3=false;return id;}
 function demoToggle(tg){const id=tg.dataset.demo;if(_demo.id===id)demoClose();else demoOpen(id);}
 /* a re-render of the day: stop the figure first, and after the redraw put the same exercise's demo back (at the same moment when it is the same movement) */
-function demoDetach(){try{const o=_demo.id&&_demo.h?{id:_demo.id,key:_demo.key,t:_demo.h.time(),user:_demo.user,slow:_demo.slow}:null;demoClose();return o;}catch(x){return null;}}
-function demoAttach(o){try{if(!o||!o.id)return;const e=((GYM[curDay]||{}).ex||[]).find(x=>x.id===o.id);if(!e)return;demoOpen(o.id,demoKey(e,LOC)===o.key?{t:o.t,user:o.user,slow:o.slow}:{user:o.user,slow:o.slow});}catch(x){}}
+function demoDetach(){try{const o=_demo.id&&_demo.h?{id:_demo.id,key:_demo.key,t:_demo.h.time(),user:_demo.user,slow:_demo.slow,form:_demo.form,reduced:_demo.reduced,no3:_demo.no3,h3:_demo.d3?_demo.h:null}:null;if(o&&o.h3){o.h3.pause();demoClose(true);}else demoClose();return o;}catch(x){return null;}}
+function demoAttach(o){try{if(!o||!o.id)return;const e=((GYM[curDay]||{}).ex||[]).find(x=>x.id===o.id);if(e)demoOpen(o.id,demoKey(e,LOC)===o.key?{t:o.t,user:o.user,slow:o.slow,key:o.key,form:o.form,reduced:o.reduced,no3:o.no3,h3:o.h3}:{user:o.user,slow:o.slow});}catch(x){}
+  if(o&&o.h3&&_demo.h!==o.h3)try{o.h3.destroy();}catch(x){}} // a 3D figure that found no card again is let go
 document.addEventListener("visibilitychange",()=>{try{demoSync();}catch(e){}});
 window.addEventListener("pagehide",()=>{try{if(_demo.h)_demo.h.pause();}catch(e){}});window.addEventListener("pageshow",()=>{try{demoSync();}catch(e){}});
 /* erg-08: re-draw the day and put back what the lifter had open (How to do it, Today's rules, the plate calculator) and the place under the finger. */
@@ -2815,6 +2845,25 @@ function renderTrack(){
 }
 var _tpDrawn={};var TP_DRAW={weight:()=>renderWeight(),mileage:()=>{renderMileage();renderPace();},strength:()=>renderStrength(),measure:()=>renderMeasure(),lifts:()=>renderLiftsPane(),regions:()=>renderRegionsPane()};
 function tpDraw(k){if(_tpDrawn[k]||!TP_DRAW[k])return;_tpDrawn[k]=true;TP_DRAW[k]();}
+/* K92 (22 Dec 2026): data that arrives while he is on Track (a Strava sync, the account copy, another open copy, a restore) redraws the open pane where it stands.
+   The page used to be built again from the top: the pane closed onto Weight, the page jumped to its start and a half-typed number was gone. The other panes are
+   drawn afresh when they are opened. A row in sight keeps its place on the screen, so a new row above it cannot slide another row under his finger. */
+function trkKey(e){const D=(e&&e.dataset)||{};if(e&&e.id)return "#"+CSS.escape(e.id);for(const k of ["delr","delw","delme","dk","rg"])if(D[k]!=null)return "[data-"+k+'="'+CSS.escape(D[k])+'"]';return "";}
+function trackRefresh(){try{const pane=document.querySelector("#view-track .track-pane.on"),k=pane?pane.id.slice(3):"";if(!TP_DRAW[k])return false;
+  const a=document.activeElement,inP=!!a&&a!==pane&&pane.contains(a),y=window.scrollY,sw=_gm.sw;
+  const mark=e=>{const q=trkKey(e);if(!q)return ()=>null;const i=[...pane.querySelectorAll(q)].indexOf(e);return ()=>pane.querySelectorAll(q)[i]||null;};
+  const seen=e=>{const r=e.getBoundingClientRect();return r.height>0&&r.top>=0&&r.bottom<=window.innerHeight;};
+  const row=inP&&seen(a)?a:[...pane.querySelectorAll(".log-row .del")].find(seen),top=row?row.getBoundingClientRect().top:0,find=row?mark(row):null,back=inP?mark(a):null;
+  /* past midnight: a date field that still stands on the day the page was built moves to today, or the next weigh-in would be written over yesterday's. A day he picked himself stays. */
+  {const t=todayISO();["wDate","meDate"].forEach(i=>{const e=document.getElementById(i);if(e&&e.max!==t){if(e.value===e.max)e.value=t;e.max=t;}});}
+  _tpDrawn={};
+  if(k==="regions"&&inP&&a.matches('#rwCard input:not([type="checkbox"]),#rwCard select')){ /* he is in a field of the Rewards card, which this pane draws: everything else in it that a log moves is brought up to date around the card, and the whole pane is drawn when it is next opened (Home has blocks of the same id, so they are looked up in the pane) */
+    const g=gmSafe();if(g&&g.started){[["gmQuests",gmQuestHTML],["gmWeeks",gmWeeksHTML]].forEach(([id,f])=>{const e=pane.querySelector("#"+id);if(e)e.outerHTML=f(g);});gmScrubTo(sw||g.wk);}rwRepaintLight();}
+  else{_tpDrawn[k]=true;TP_DRAW[k]();if(k==="regions"&&sw){const sl=document.getElementById("gmWk");if(sl){sl.value=sw;gmScrubTo(sw);}}} /* the past week he was looking at stays */
+  const p=document.getElementById("p22Score");if(p)p.outerHTML=p22ScoreHTML();aiSlotSync("chips:track");
+  if(inP&&!document.contains(a)){const n=back()||document.querySelector('.track-tabs button[data-tp="'+k+'"]');if(n)n.focus({preventScroll:true});}
+  const r2=find?find():null,d=r2?r2.getBoundingClientRect().top-top:y-window.scrollY;if(Math.abs(d)>=1)window.scrollBy(0,d);
+  return true;}catch(e){return false;}}
 function wireTrack(){
   document.getElementById("wAdd").addEventListener("click",()=>{const inp=document.getElementById("wVal"),di=document.getElementById("wDate"),date=di.value||todayISO();if(!String(inp.value).trim()&&performance.now()-_logAt<1500)return;const v=numOK(inp,"Weight",30,250," kg");if(v==null||!dateOK(di,date))return;const prevW=DB.weight.slice(),prevP=DB.profile.weight;DB.weight=DB.weight.filter(x=>x.date!==date);DB.weight.push({date,v});syncWeight();DB.save();inp.value="";_logAt=performance.now();renderWeight();updateHeader();undoToast("Weight logged — "+v+" kg"+(STORAGE_OK?"":" (this session only; saving is blocked here)"),()=>{DB.weight=prevW;DB.profile.weight=prevP;DB.save();renderWeight();updateHeader();});});
   document.getElementById("lAdd").addEventListener("click",()=>{const lift=document.getElementById("lLift").value,wi=document.getElementById("lW"),ri=document.getElementById("lR");if(!String(wi.value).trim()&&!String(ri.value).trim()&&performance.now()-_logAt<1500)return;const w=numOK(wi,"Kg",0,500,"");if(w==null)return;if(!(w>0)){wi.classList.add("bad");toast("Enter the kg you lifted — nothing saved",false,true);return;}const r=numOK(ri,"Reps",1,100,"");if(r==null)return;if(!Number.isInteger(r)){ri.classList.add("bad");toast("Reps are a whole number — nothing saved",false,true);return;}DB.lifts.push({date:todayISO(),lift,w,r});DB.save();wi.value="";ri.value="";_logAt=performance.now();renderStrength();logToast("Logged · 1RM ~"+Math.round(e1rm(w,r))+" kg");});
@@ -2958,7 +3007,7 @@ function renderStrength(){
   const lifts=[...new Set(DB.lifts.map(l=>l.lift))],sel=document.getElementById("liftSel"),cur=sel.value||lifts[0]||"Bench Press";
   sel.innerHTML=lifts.length?lifts.map(l=>`<option${l===cur?" selected":""}>${esc(l)}</option>`).join(""):`<option>Bench Press</option>`;
   sel.onchange=()=>drawLift(sel.value);drawLift(sel.value||cur);
-  document.getElementById("liftList").innerHTML=[...DB.lifts].reverse().slice(0,30).map((l,i)=>`<div class="log-row"><span class="ld">${fmtShort(l.date)}</span><span class="lv">${esc(l.w)}<span style="font-size:11px;color:var(--text-3)">kg</span>×${esc(l.r)}</span><span class="lx">1RM ~${Math.round(e1rm(l.w,l.r))}kg · ${esc(l.lift)}</span><button class="del" data-dell="${DB.lifts.length-1-i}" aria-label="Delete ${esc(l.lift)} test, ${fmtShort(l.date)}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4h8v2m-9 0l1 14h8l1-14" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>`).join("");
+  document.getElementById("liftList").innerHTML=[...DB.lifts].reverse().slice(0,30).map((l,i)=>`<div class="log-row"><span class="ld">${fmtShort(l.date)}</span><span class="lv">${esc(l.w)}<span style="font-size:11px;color:var(--text-3)">kg</span>×${esc(l.r)}</span><span class="lx">1RM ~${Math.round(e1rm(l.w,l.r))}kg · ${esc(l.lift)}</span><button class="del" data-dell="${DB.lifts.length-1-i}" data-dk="${esc([l.date,l.lift,l.w,l.r].join("|"))}" aria-label="Delete ${esc(l.lift)} test, ${fmtShort(l.date)}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4h8v2m-9 0l1 14h8l1-14" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>`).join("");
   document.querySelectorAll("[data-dell]").forEach(b=>b.addEventListener("click",()=>{const prev=DB.lifts.slice();DB.lifts.splice(+b.dataset.dell,1);DB.save();renderStrength();undoToast("Lift deleted",()=>{DB.lifts=prev;DB.save();renderStrength();});}));
 }
 function drawLift(lift){
@@ -3460,7 +3509,8 @@ function renderGuide(){
   <div class="disclaimer"><b>Note:</b> Educational information, not medical advice. Add load gradually, especially on the heavy hinges at 85–100 kg, to protect your joints. See a doctor before an aggressive surplus or any new training load if you have health concerns.</div></div>
   ${aboutTabHTML("guide","The science behind the build — why the structure looks like this, what the ceiling means, and why running is back: small, smart and behind the lifting.")}
   <p class="foot-note">The Comeback Blueprint · Muscle · Strength · Health · FFMI 25 · Day 1 ${DOW[new Date(DAY1_ISO+"T12:00:00").getDay()]} ${fmtDM(DAY1_ISO)} ${DAY1_ISO.slice(0,4)}${DAY1_ISO===START_ISO?" · week 1 starts the same day":DAY1_ISO>START_ISO?" · week 1 from "+dS(START_ISO):" · cycle from "+dS(START_ISO)}</p>
-  <p class="foot-note" id="fontCredit" style="padding-top:0">Type: Manrope (copyright 2018 The Manrope Project Authors), Space Grotesk (copyright 2020 The Space Grotesk Project Authors) and IBM Plex Mono (copyright 2017 IBM Corp., Reserved Font Name “Plex”), all three used under the SIL Open Font License 1.1. The fonts and the full licence travel inside this app file.</p>`;
+  <p class="foot-note" id="fontCredit" style="padding-top:0">Type: Manrope (copyright 2018 The Manrope Project Authors), Space Grotesk (copyright 2020 The Space Grotesk Project Authors) and IBM Plex Mono (copyright 2017 IBM Corp., Reserved Font Name “Plex”), all three used under the SIL Open Font License 1.1. The fonts and the full licence travel inside this app file.</p>
+  ${window.EX3D_CREDIT?`<p class="foot-note" id="demoCredit" style="padding-top:0">3D exercise figure: ${window.EX3D_CREDIT.map(esc).join(" ")}</p>`:""}`;
 }
 /* ===== INIT ===== */
 function safeStep(n,f){try{f();}catch(e){try{window.onerror(n+": "+(e&&e.message||e),"",0,0,e);}catch(_){}}}
@@ -3951,7 +4001,9 @@ function aiRunItemTxt(v){return v.km+" km in "+fmtClock(v.sec)+" · "+v.type+" (
 // His word over the reader's (K91, 22 Dec 2026): the run row of the preview carries a picker of the five types with the read one chosen, and the row is saved as the type it shows.
 // It stays on a row held back as a Strava copy, because calling that row a walk can be the very thing that sets it apart (aiLogDup).
 function aiLogTypeHTML(x,why){return x.k==="run"&&x.ok&&(x.on||why)?'<span class="ai-li-ty"><label for="aiLogType">Type</label><select class="sel" id="aiLogType">'+RUN_TYPES.map(y=>'<option'+(y===x.v.type?" selected":"")+'>'+y+'</option>').join("")+'</select></span>':"";}
-function aiLogSetType(ty){const x=_ai.log.items.find(y=>y.k==="run"&&y.ok);if(!x||RUN_TYPES.indexOf(ty)<0)return;x.v.type=ty;x.txt=aiRunItemTxt(x.v);aiPaint();}
+function aiLogSetType(ty){const x=_ai.log.items.find(y=>y.k==="run"&&y.ok);if(!x||RUN_TYPES.indexOf(ty)<0)return;x.v.type=ty;x.txt=aiRunItemTxt(x.v);const f=document.activeElement,had=!!f&&f.id==="aiLogType";aiPaint();
+  /* a left-out row whose new type frees it loses its picker with this very choice: focus goes on to "Put back", the next thing to press (K92) */
+  if(had&&!document.getElementById("aiLogType")){const b=document.querySelector('#aiLogPrev [data-ai-act="logtog"][data-i="'+_ai.log.items.indexOf(x)+'"]');if(b)b.focus({preventScroll:true});}}
 function aiSetName(id){return (LOC==="home"&&HOME_SUB[id])?HOME_SUB[id].n:EXMAP[id].name;}   // the lift as the Lift tab names it for the place he trains in
 // The run's type as the app files it. One of RUN_TYPES, whatever its case, is that type. Otherwise the words of the name decide (runs of letters, in lower
 // case; a list holding text is read as its text). A word for a run or a jog makes it an easy run ("Walk/run", "Jogged then walk"). With none, a word for a

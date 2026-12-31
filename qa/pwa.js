@@ -40,10 +40,19 @@ T('pwa: all four icons are served as PNG',icons.every(Boolean),JSON.stringify(ic
  T('pwa P7: every iPhone launch screen in the served page answers 200 as a PNG exactly device size x pixel ratio (10 or more sizes)',res.length>=10&&res.length===(head.match(/apple-touch-startup-image/g)||[]).length&&res.every(x=>x.ok),JSON.stringify(res.filter(x=>!x.ok)).slice(0,300)+' n='+res.length);}
 const sw=fs.readFileSync(path.join(DIST,'sw.js'),'utf8');T('pwa: sw.js carries the build stamp',/comeback-[0-9a-f]{12}/.test(sw)&&!/__BUILD__/.test(sw));
 T('pwa: the site root points at the app',await (async()=>{const r=await GET('./');return r.ok&&/ComebackBlueprint\.html/.test(r.text());})());
+// v20: the 3D clips keep a cache of their own: an opened movement is asked for with its version, stays offline, and a new version drops the old files
+const D3=async()=>p.evaluate(async()=>{const W=ms=>new Promise(r=>setTimeout(r,ms));LOC='gym';switchView('lift');curDay='legsA';renderLiftDay();const b=document.querySelector('#liftBody .demo-tog[data-demo="ga1"]');if(b.getAttribute('aria-expanded')==='true')b.click();b.click();for(let i=0;i<200&&!_demo.d3;i++)await W(50);const c=await caches.open('comeback-clips');return {d3:_demo.d3,v:window.EX3D_V,u:(await c.keys()).map(k=>k.url.split('/demo3d/')[1]).sort()};}).catch(e=>({err:e.message}));
+await p.evaluate(async()=>{const c=await caches.open('comeback-clips');await c.put(new Request('demo3d/clip-old.js?v=0000000000'),new Response('x'));});
+const keys3=()=>p.evaluate(async()=>(await (await caches.open('comeback-clips')).keys()).map(k=>k.url.split('/demo3d/')[1]).sort());
+const d3on=await D3();let d3k=[];for(let i=0;i<50;i++){d3k=await keys3();if(d3k.length>=4&&!d3k.some(u=>/clip-old/.test(u)))break;await wait(100);} // stored after the answer, so looked for, not timed
+T('pwa v20: opening the squat in 3D stores its clip, body, hand shape and bar under the clips\' version in their own cache, and files of an older version go',d3on.d3===true&&/^[0-9a-f]{10}$/.test(d3on.v)&&['core','rig-grip','clip-barbell-squat','eq-bar-heavy'].every(n=>d3k.includes(n+'.js?v='+d3on.v))&&!d3k.some(u=>/clip-old/.test(u)),JSON.stringify({d3on,d3k}));
+await p.evaluate(()=>new Promise(r=>{const s=document.createElement('script');s.src='demo3d/clip-barbell-bench-press.js';s.onload=s.onerror=r;document.head.appendChild(s);}));await wait(500);const d3p=await keys3();
+T('pwa v20: a clip asked for without the version (the second try) is not stored and costs no stored file',JSON.stringify(d3p)===JSON.stringify(d3k),JSON.stringify(d3p));
 await new Promise(r=>{srv.close(r);for(const c of sockets)c.destroy();});
 await p.reload({waitUntil:'load'});await wait(900);
 const off=await p.evaluate(()=>({db:typeof DB==='object',len:((document.getElementById('view-home')||{}).innerText||'').length}));
 T('pwa: with the server gone, the app boots from the offline cache',off.db&&off.len>200,JSON.stringify(off));
+const d3off=await D3();T('pwa v20: with the server gone, a movement opened before is still 3D',d3off.d3===true,JSON.stringify(d3off));
 // P1: the typefaces are inlined in the cached page, so with the server gone and Google Fonts unreachable the three families still load.
 const offF=await p.evaluate(async()=>{await document.fonts.ready;return [...new Set([...document.fonts].filter(f=>f.status==='loaded').map(f=>f.family.replace(/['"]/g,'')))];}).catch(e=>['error '+e.message]);
 T('pwa: offline boot draws its own fonts (document.fonts reports IBM Plex Mono, Manrope and Space Grotesk loaded with the server and Google Fonts unreachable)',['IBM Plex Mono','Manrope','Space Grotesk'].every(f=>offF.includes(f)),JSON.stringify(offF));
