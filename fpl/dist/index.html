@@ -31736,7 +31736,364 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
     }
     return rows.sort((a, b) => Number(a.tag.startsWith("Out ")) - Number(b.tag.startsWith("Out ")) || a.label.localeCompare(b.label)), { groups: [{ key: String(pool.id), label: "Survivor", about, rows }] };
   }
+  function weeklyCandidates(players, options) {
+    try {
+      let lineups = function(team, all) {
+        if (!valid(team)) return null;
+        let groups = [[], [], [], [], []];
+        for (let p of team) available(p) && groups[p.p].push(p);
+        for (let q of groups) q.sort(quality);
+        let moves = team.reduce((n, p) => n + +!owned.has(p.id), 0), hit = holdOnly || rebuild ? 0 : 4 * Math.max(0, moves - o.free), cost = expense(team), best = null;
+        for (let form of formations) {
+          if (form.some((n, k) => n > groups[k].length)) continue;
+          let xi = [];
+          for (let k = 1; k <= 4; k++) for (let j = 0; j < form[k]; j++) xi.push(groups[k][j]);
+          let armband = null, extra = -1 / 0, replace = -1;
+          if (!draft) {
+            for (let k of [3, 4]) {
+              let p = groups[k].find(eligible);
+              if (!p) continue;
+              let j = xi.includes(p) ? -1 : k === 3 ? 10 - form[4] : 10, gain = p.ev + (j < 0 ? 0 : p.ev - xi[j].ev);
+              gain > extra && (armband = p, extra = gain, replace = j);
+            }
+            if (!armband) continue;
+            replace >= 0 && (xi[replace] = armband);
+          }
+          let net = xi.reduce((n, p) => n + p.ev, 0) + (armband ? armband.ev : 0) - hit;
+          if (!all && best && net <= best.net) continue;
+          let bench = team.filter((p) => !xi.includes(p)).sort((a, b) => +(a.p === 1) - +(b.p === 1) || Number(available(b)) - Number(available(a)) || quality(a, b)), vice = armband ? xi.filter((p) => p !== armband).sort(quality)[0] : null, row = {
+            xi: xi.map((p) => p.id),
+            bench: bench.map((p) => p.id),
+            captain: armband?.id ?? null,
+            vice: vice?.id ?? null,
+            hit,
+            net,
+            moves,
+            cost
+          };
+          all && remember(row), (!best || order(row, best) < 0) && (best = row);
+        }
+        return !all && best && remember(best), best;
+      }, remember = function(row) {
+        let key = row.xi.slice().sort((a, b) => a - b).join(","), prior = records.get(key);
+        (!prior || order(row, prior) < 0) && records.set(key, row);
+      }, choices = function(list, clubs) {
+        let result = [], low = [{ a: 1 / 0, b: 1 / 0 }, { a: 1 / 0, b: 1 / 0 }];
+        for (let p of list) {
+          if (p.cost > o.budget || clubs.get(p.t) >= 3) continue;
+          let best = low[Number(eligible(p))];
+          p.cost >= best.b || (result.push(p), p.cost < best.a ? (p.t !== best.club && (best.b = best.a), best.a = p.cost, best.club = p.t) : p.t !== best.club && (best.b = p.cost));
+        }
+        return result;
+      }, search = function(team, pairs) {
+        let heldIds = new Set(team.map((p) => p.id)), eligibleOut = team.map((p) => rebuild ? p.sell !== !1 || !owned.has(p.id) : p.sell !== !1), optionsBySlot = team.map((p, i) => eligibleOut[i] ? pool[p.p].filter((q) => !heldIds.has(q.id) && (rebuild || !o.canSwap || o.canSwap(p, q) === !0)) : []), winner = null;
+        for (let i = 0; i < 15; i++) for (let j = i; j < (pairs ? 15 : i + 1); j++) {
+          if (!optionsBySlot[i].length || !optionsBySlot[j].length) continue;
+          let kept = team.filter((p, k) => k !== i && k !== j), spare = o.budget - expense(kept), clubs = byTeam(kept);
+          if (spare <= 0 || [...clubs.values()].some((v) => v > 3)) continue;
+          let first = choices(optionsBySlot[i], clubs), second2 = j === i ? [null] : choices(optionsBySlot[j], clubs), roles = [[], [], [], [], []];
+          for (let p of kept) available(p) && roles[p.p].push(p);
+          for (let q of roles) q.sort(quality);
+          let plain = [-1 / 0, -1 / 0, -1 / 0, -1 / 0], captained = plain.slice();
+          for (let mask = 0; mask < (j === i ? 2 : 4); mask++) for (let f of formations) {
+            let total = 0, bonus = -1 / 0;
+            for (let k = 1; k <= 4; k++) {
+              let n = f[k] - +(!!(mask & 1) && team[i].p === k) - +(!!(mask & 2) && team[j].p === k), q = roles[k];
+              if (n < 0 || n > q.length) {
+                total = -1 / 0;
+                break;
+              }
+              for (let v = 0; v < n; v++) total += q[v].ev;
+              let cap = n > 0 && k >= 3 && q.find(eligible);
+              cap && (bonus = Math.max(bonus, cap.ev + Math.min(0, cap.ev - q[n - 1].ev)));
+            }
+            plain[mask] = Math.max(plain[mask], total), captained[mask] = Math.max(captained[mask], total + bonus);
+          }
+          let top = -1 / 0, min2 = 1 / 0, a = null, b = null;
+          for (let x of first) {
+            if (x.cost > spare) continue;
+            let cx = eligible(x) ? x.ev : -1 / 0, base = Math.max(captained[0], x.ev + Math.max(captained[1], plain[1] + cx));
+            for (let y of second2) {
+              let cost = x.cost + (y ? y.cost : 0);
+              if (cost > spare || x === y || y && x.t === y.t && clubs.get(x.t) >= 2) continue;
+              let score = base;
+              if (y) {
+                let cy = eligible(y) ? y.ev : -1 / 0;
+                score = Math.max(
+                  score,
+                  y.ev + Math.max(captained[2], plain[2] + cy),
+                  x.ev + y.ev + Math.max(captained[3], plain[3] + Math.max(cx, cy))
+                );
+              }
+              (score > top || score === top && cost < min2) && (top = score, min2 = cost, a = x, b = y);
+            }
+          }
+          if (!a || !Number.isFinite(top)) continue;
+          let next = lineups(b ? kept.concat(a, b) : kept.concat(a), !1);
+          next && (!winner || order(next, winner) < 0) && (winner = next);
+        }
+        return winner;
+      }, id = (n) => Number.isSafeInteger(n) && n > 0, money2 = (n) => Number.isSafeInteger(n) && n >= 0 && n <= 1e5, o = options, owned = new Set(o.owned);
+      if (!Array.isArray(players) || players.length > 2e3 || !Array.isArray(o.owned) || o.owned.length !== 15 || owned.size !== 15 || !o.owned.every(id)) return [];
+      for (let k of ["draft", "unlimited", "holdOnly"]) if (o[k] !== void 0 && typeof o[k] != "boolean") return [];
+      let draft = !!o.draft, holdOnly = draft || !!o.holdOnly, rebuild = !holdOnly && !!o.unlimited;
+      if (!draft && (!money2(o.budget) || !holdOnly && !rebuild && (!Number.isSafeInteger(o.free) || o.free < 0 || o.free > 5))) return [];
+      if (!holdOnly && !rebuild && o.canSwap != null && typeof o.canSwap != "function") return [];
+      let by = /* @__PURE__ */ new Map(), pool = [[], [], [], [], []], shape = [0, 2, 5, 5, 3], available = (p) => p.fit && (p.pStart === void 0 || p.pStart >= 0.5), eligible = (p) => p.p >= 3 && p.captain === !0, price = (p) => draft ? 0 : p.cost, quality = (a, b) => b.ev - a.ev || price(a) - price(b) || a.id - b.id;
+      for (let p of players) {
+        if (!p || !id(p.id) || by.has(p.id) || !id(p.p) || p.p > 4 || typeof p.t != "string" || !p.t.trim() || !Number.isFinite(p.ev) || Math.abs(p.ev) > 1e3 || typeof p.fit != "boolean" || !draft && (!money2(p.cost) || !p.cost || typeof p.captain != "boolean") || p.pStart !== void 0 && (!Number.isFinite(p.pStart) || p.pStart < 0 || p.pStart > 1) || p.buy !== void 0 && typeof p.buy != "boolean" || p.sell !== void 0 && typeof p.sell != "boolean") return [];
+        by.set(p.id, p), available(p) && (owned.has(p.id) || p.buy !== !1) && pool[p.p].push(p);
+      }
+      let home = o.owned.map((i) => by.get(i));
+      if (home.some((p) => !p) || shape.some((n, k) => home.filter((p) => p.p === k).length !== n)) return [];
+      let byTeam = (team) => {
+        let counts = /* @__PURE__ */ new Map();
+        for (let p of team) counts.set(p.t, (counts.get(p.t) || 0) + 1);
+        return counts;
+      }, expense = (team) => team.reduce((s, p) => s + price(p), 0), valid = (team) => draft || expense(team) <= o.budget && [...byTeam(team).values()].every((v) => v <= 3);
+      for (let q of pool) q.sort(quality);
+      let formations = [];
+      for (let d = 3; d <= 5; d++) for (let m = 2; m <= 5; m++) {
+        let f = 10 - d - m;
+        f >= 1 && f <= 3 && formations.push([0, 1, d, m, f]);
+      }
+      let order = (a, b) => b.net - a.net || a.moves - b.moves || a.cost - b.cost, records = /* @__PURE__ */ new Map(), held = lineups(home, !0);
+      if (holdOnly) return [...records.values()].sort(order);
+      if (!rebuild) search(home, !0);
+      else {
+        let fixed = home.filter((p) => p.sell === !1), cheap = pool.map((q) => q.slice().sort((a, b) => a.cost - b.cost || quality(a, b))), seeds = [home], seen = /* @__PURE__ */ new Set();
+        for (let orderOfRoles of [[1, 2, 3, 4], [4, 3, 2, 1], [3, 4, 1, 2], [2, 1, 4, 3]]) {
+          let team = fixed.slice(), counts = byTeam(team);
+          for (let k of orderOfRoles) {
+            let missing = shape[k] - fixed.filter((p) => p.p === k).length;
+            for (let p of cheap[k]) {
+              if (!missing) break;
+              counts.get(p.t) >= 3 || fixed.includes(p) || (team.push(p), counts.set(p.t, (counts.get(p.t) || 0) + 1), missing--);
+            }
+          }
+          team.length === 15 && valid(team) && seeds.push(team);
+        }
+        for (let seed2 of seeds) {
+          let team = seed2, prior = lineups(team, !1);
+          for (let step = 0; step < 18; step++) {
+            let sig = team.map((p) => p.id).sort((a, b) => a - b).join(",");
+            if (seen.has(sig)) break;
+            seen.add(sig);
+            let next = search(team, !1);
+            if ((!next || prior && order(next, prior) >= 0) && (next = search(team, !0)), !next || prior && order(next, prior) >= 0) break;
+            prior = next, team = next.xi.concat(next.bench).map((n) => by.get(n));
+          }
+        }
+      }
+      let out = [...records.values()].sort(order);
+      out.length && lineups(out[0].xi.concat(out[0].bench).map((n) => by.get(n)), !0);
+      let ranked = [...records.values()].sort(order).slice(0, 30);
+      return held && !ranked.some((r2) => r2.moves === 0) && (ranked.length === 30 && ranked.pop(), ranked.push(held), ranked.sort(order)), ranked;
+    } catch {
+      return [];
+    }
+  }
+  function weeklyRisk(E, players, gw, candidates, options) {
+    try {
+      let eligible = function(id) {
+        let p = byId.get(id);
+        return p && (p.p === 3 || p.p === 4) && p.st === "a" && (p.cop == null || p.cop === 100) && (!allowed || allowed.has(id));
+      }, evaluate = function(plans, n, seed3) {
+        let player = (id) => byId.get(id), sides = plans.map((c) => ({
+          xi: c.xi.map(player),
+          bench: c.bench.slice(0, 3).map(player),
+          benchGk: player(c.bench[3]),
+          captain: draft ? null : player(c.captain),
+          vice: draft ? null : player(c.vice),
+          tc: !1
+        })), scores = E.simulate(gw, sides, n, seed3);
+        if (!scores || scores.length !== plans.length) throw new Error("Missing simulations");
+        return plans.map((candidate, k) => {
+          let draws = scores[k];
+          if (!draws || draws.length !== n) throw new Error("Incomplete simulations");
+          let net = new Float64Array(n), hits = target == null ? null : 0;
+          for (let i = 0; i < n; i++) {
+            if (!int(draws[i])) throw new Error("Invalid simulation");
+            net[i] = draws[i] - candidate.hit, target != null && net[i] >= target && hits++;
+          }
+          net.sort();
+          let q = (percent) => net[Math.ceil(n * percent / 100) - 1];
+          return {
+            candidate,
+            p10: q(10),
+            p50: q(50),
+            p90: q(90),
+            p99: q(99),
+            above: hits == null ? null : hits / n,
+            hits,
+            n
+          };
+        });
+      }, int = Number.isSafeInteger, finite = Number.isFinite;
+      if (!E || typeof E.simulate != "function" || !Array.isArray(players) || !int(gw) || gw < 1 || gw > 38 || !Array.isArray(candidates) || !candidates.length || !options || typeof options.draft != "boolean") return null;
+      let draft = options.draft, target = options.target;
+      if (target != null && (!int(target) || target < 1)) return null;
+      let byId = /* @__PURE__ */ new Map();
+      for (let p of players) {
+        if (!p || !int(p.id) || p.id < 1 || byId.has(p.id)) return null;
+        byId.set(p.id, p);
+      }
+      let allowed = options.captains == null ? null : new Set(options.captains), base = [], seen = /* @__PURE__ */ new Set(), hold = null;
+      for (let c of candidates) {
+        if (!c || !Array.isArray(c.xi) || !Array.isArray(c.bench) || c.xi.length !== 11 || c.bench.length !== 4 || !finite(c.net) || !int(c.hit) || c.hit < 0 || c.hit % 4 !== 0 || !int(c.moves) || c.moves < 0 || c.moves > 15 || c.hit > 4 * c.moves || (draft ? c.captain !== null || c.vice !== null || c.hit !== 0 || c.moves !== 0 : !eligible(c.captain) || c.captain === c.vice || !c.xi.includes(c.captain) || !c.xi.includes(c.vice))) return null;
+        let ids = c.xi.concat(c.bench), roles = [0, 0, 0, 0, 0];
+        if (new Set(ids).size !== 15) return null;
+        for (let i = 0; i < ids.length; i++) {
+          let p = byId.get(ids[i]);
+          if (!p || !int(p.p) || p.p < 1 || p.p > 4 || (roles[p.p]++, i === 10 && (roles[1] !== 1 || roles[2] < 3 || roles[3] < 2 || roles[4] < 1))) return null;
+        }
+        if (roles.join() !== "0,2,5,5,3" || byId.get(c.bench[3]).p !== 1) return null;
+        !c.moves && !hold && (hold = c);
+        let key = c.xi.slice().sort((a, b) => a - b).join();
+        base.length < 5 && !seen.has(key) && (seen.add(key), base.push(c));
+      }
+      hold && !base.includes(hold) && base.push(hold);
+      let primary = base[0], shortlist = base.slice();
+      if (!draft && typeof E.ep == "function")
+        for (let c of base) {
+          let ev = (id) => E.ep(byId.get(id), gw), reserves = c.xi.filter((id) => id !== c.captain && eligible(id) && finite(ev(id)) && ev(id) > 0).sort((a, b) => ev(b) - ev(a) || a - b).slice(0, 2);
+          if (!finite(ev(c.captain))) return null;
+          for (let next of reserves)
+            shortlist.push({ ...c, captain: next, vice: c.captain, net: c.net + ev(next) - ev(c.captain) });
+        }
+      let seed2 = 71291 + 31 * gw + (draft ? 1 : 0), compare = (a, b) => b.p99 - a.p99 || b.p90 - a.p90 || b.candidate.net - a.candidate.net, contender = shortlist.length === 1 ? primary : evaluate(shortlist, 1024, seed2).sort(compare)[0].candidate, finalists = [...new Set([primary, contender, hold].filter(Boolean))], final = evaluate(finalists, 4096, seed2 + 10007), best = final[0], challenge = final.find((r2) => r2.candidate === contender);
+      return {
+        primary: best,
+        upside: compare(challenge, best) < 0 ? challenge : best,
+        hold: final.find((r2) => r2.candidate === hold) || null,
+        count: shortlist.length
+      };
+    } catch {
+      return null;
+    }
+  }
+  function weeklyWindow(mc, now) {
+    try {
+      let data = mc.MC, first = data.gw.next, weeks = data.gw.events, stamp = (g) => weeks.find((e) => e.id === g)?.dl;
+      if (!Number.isFinite(now) || !Number.isSafeInteger(first) || now < Date.parse(data.asOf) || !Number.isFinite(Date.parse(stamp(first)))) return null;
+      let gw = now < Date.parse(stamp(first)) ? first : first + 1, deadline = stamp(gw);
+      return gw < 1 || gw > 38 || !(Date.parse(deadline) > now) ? null : { gw, deadline };
+    } catch {
+      return null;
+    }
+  }
+  function weeklySampleValid(data, windowInfo, now) {
+    if (!windowInfo || !data || !Number.isFinite(now)) return !1;
+    let stamp = Date.parse(data.checked), expires = Date.parse(data.expires);
+    return data.gw === windowInfo.gw && data.deadline === windowInfo.deadline && stamp <= now + 3e4 && now < expires && expires > stamp && now - stamp < 6e5 && expires <= Date.parse(windowInfo.deadline) && Array.isArray(data.flagged) && Array.isArray(data.scores);
+  }
+  function weeklyBenchmarks(mc, sample, draft, gw) {
+    let empty = { best: null, mine: null, count: 0, target: null };
+    try {
+      let data = mc.MC, rows = [], valid = Number.isSafeInteger;
+      if (draft)
+        for (let r2 of data.draft.matches)
+          r2.fin !== !0 || !valid(r2.gw) || r2.gw >= gw || !valid(r2.ap) || !valid(r2.bp) || rows.push({
+            gw: r2.gw,
+            high: Math.max(r2.ap, r2.bp),
+            mine: r2.a === data.draft.me ? r2.ap : r2.b === data.draft.me ? r2.bp : null
+          });
+      else if (sample) rows.push(...sample.scores);
+      else {
+        let historyByWeek = new Map(data.classic.gws.map((g) => [g.gw, g]));
+        for (let e of data.gw.events) {
+          if (e.fin !== !0) continue;
+          let g = historyByWeek.get(e.id);
+          rows.push({ gw: e.id, high: e.hi, mine: g && valid(g.pts) && valid(g.hit) ? g.pts - g.hit : null });
+        }
+      }
+      let weeks = /* @__PURE__ */ new Set(), best = null, mine = null;
+      for (let r2 of rows)
+        !valid(r2?.gw) || r2.gw <= 0 || r2.gw >= gw || !valid(r2.high) || r2.high <= 0 || (weeks.add(r2.gw), (!best || best.pts < r2.high) && (best = { pts: r2.high, gw: r2.gw }), valid(r2.mine) && (!mine || mine.pts < r2.mine) && (mine = { pts: r2.mine, gw: r2.gw }));
+      return { best, mine, count: weeks.size, target: best ? best.pts + 1 : null };
+    } catch {
+      return empty;
+    }
+  }
+  function weeklyOutlook(E, gw, candidate, baseline) {
+    try {
+      if (!Number.isSafeInteger(gw) || gw < 1 || gw >= 38) return null;
+      let end = Math.min(38, gw + 4), project = (option) => {
+        let ids = option.xi.concat(option.bench);
+        if (!Number.isFinite(option.net) || ids.length !== 15 || new Set(ids).size !== 15) return null;
+        let squad = ids.map((i) => E.P[i]);
+        if (squad.some((p) => !p)) return null;
+        let points = [option.net];
+        for (let g = gw + 1; g <= end; g++) {
+          let eleven = E.bestXI(squad, g);
+          if (!eleven || eleven.xi.length !== 11) return null;
+          let bonus = Math.max(...eleven.xi.filter((p) => p.p >= 3).map((p) => E.ep(p, g)));
+          if (!Number.isFinite(eleven.tot + bonus)) return null;
+          points.push(eleven.tot + bonus);
+        }
+        return points;
+      }, selected = project(candidate), other = project(baseline);
+      if (!selected || !other) return null;
+      let changes = selected.map((v, i) => v - other[i]);
+      return { end, changes, gain: changes.reduce((s, v) => s + v, 0) };
+    } catch {
+      return null;
+    }
+  }
+  function weeklyPlans(mc, ctx, sample, draft, now, locked) {
+    let windowInfo = weeklyWindow(mc, now);
+    if (!windowInfo) return null;
+    let { gw, deadline } = windowInfo, result = { gw, deadline, draft, routes: [], reason: "" }, stop = (reason) => ({ ...result, routes: [], reason }), unavailable = "No legal starting eleven passed the availability and minutes checks.";
+    try {
+      let E = mc.E, data = mc.MC, known = !!sample;
+      if (known && !weeklySampleValid(sample, windowInfo, now)) return stop("The check expired. Refresh before making changes.");
+      if (known && sample.fixturesVerified !== !0) return stop("Fixture changes need a new forecast.");
+      let info = draft ? sample?.draft : sample?.classic;
+      if (known && !info) return stop("The current squad could not be verified. Check the official game.");
+      let saved = !known && (draft ? E.draftRoster(data.draft.me) : E.classicSquad().squad), owned = known ? info.owned : saved.map((p) => p.id), ours = new Set(owned);
+      if (ours.size !== 15 || owned.length !== 15 || owned.some((id) => !E.P[id])) return stop("A squad member is missing from the model.");
+      if (draft) {
+        let due = data.draft.events[gw]?.dl;
+        if (!(Date.parse(due) > now) || known && info.deadline !== due) return stop("Draft deadline closed or changed.");
+        result.deadline = due;
+      }
+      let flagged = new Set(sample?.flagged || []), livePrices = known && !draft, money2 = (v) => Number.isSafeInteger(v) && v > 0 && v < 500, caps = [], players = [], details = /* @__PURE__ */ new Map();
+      for (let p of data.players) {
+        if ((!livePrices || draft) && !ours.has(p.id)) continue;
+        let cost = livePrices ? ours.has(p.id) ? info.sell[p.id] : sample.prices[p.id] : Math.round(p.pr * 10);
+        if (!draft && !money2(cost)) continue;
+        let d = E.parts(p, gw), pStart2 = Math.max(0, ...d.det.map((f) => f.pStart)), fit = p.st === "a" && (p.cop == null || p.cop === 100) && !flagged.has(p.id) && d.det.length > 0, captain = !draft && p.p >= 3 && fit && pStart2 >= 0.5;
+        captain && caps.push(p.id);
+        let recent = ctx.gwStats?.[p.id], crowded = livePrices && convergenceRisk(p.id, ctx).risk, buy = !!(fit && pStart2 >= 0.5 && recent?.starts_last3 > 0 && !crowded), sell = !(locked && crowded) && !recent?.konsa, row = { id: p.id, p: p.p, t: p.t, ev: d.ep, pStart: pStart2, fit, captain, buy, sell, cost };
+        players.push(row), details.set(p.id, row);
+      }
+      if (owned.some((id) => !details.has(id))) return stop("A player price is missing. Check the current squad.");
+      if (livePrices && (!Number.isSafeInteger(info.bank) || info.bank < 0)) return stop("The available bank could not be verified.");
+      let budget = draft ? 0 : owned.reduce((n, id) => n + details.get(id).cost, livePrices ? info.bank : 0), free = livePrices ? info.free : null, normal = Number.isSafeInteger(free) && free >= 0 && free <= 5, total = /* @__PURE__ */ new Map(), five = (p) => {
+        if (!total.has(p.id)) {
+          let sum2 = 0;
+          for (let g = gw; g <= Math.min(38, gw + 4); g++) sum2 += E.ep(E.P[p.id], g);
+          total.set(p.id, sum2);
+        }
+        return total.get(p.id);
+      }, options = { owned, budget, draft, free, canSwap: (out, incoming) => ctx.gwStats?.[out.id]?.starts_last3 === 0 || flagged.has(out.id) || E.P[out.id].st !== "a" || five(incoming) - five(out) > 4 }, regular = weeklyCandidates(players, { ...options, holdOnly: !normal }), hold = regular.filter((r2) => !r2.moves);
+      if (hold.length && result.routes.push({ label: draft ? "Current roster" : "Hold", key: "hold", candidates: hold }), normal && regular.some((r2) => r2.moves) && result.routes.push({ label: "Transfers", key: "moves", candidates: regular.filter((r2) => r2.moves) }), livePrices && info.wildcard === !0 && !locked && data.classic.chipWindows.some((w) => w.name === "wildcard" && w.from <= gw && gw <= w.to && w.to === info.wildcardEnd)) {
+        let wcPool2 = players.map((p) => ({ ...p, buy: p.buy && p.pStart >= 0.75 && ctx.gwStats[p.id]?.starts_last3 >= 3 })), rebuild = weeklyCandidates(wcPool2, { ...options, unlimited: !0 }).filter((r2) => r2.moves);
+        rebuild.length && (!normal || rebuild[0].moves > free) && result.routes.push({ label: "Wildcard", key: "wc", candidates: rebuild });
+      }
+      return result.routes.length ? (result.routes.sort((a, b) => b.candidates[0].net - a.candidates[0].net || a.candidates[0].moves - b.candidates[0].moves), { ...result, owned, details, caps, free, budget, checked: sample?.checked || null, locked }) : stop(unavailable);
+    } catch {
+      return stop("The squad and forecast could not be matched.");
+    }
+  }
   typeof module < "u" && module.exports && (module.exports = {
+    weeklyCandidates,
+    weeklyRisk,
+    weeklyOutlook,
+    weeklyPlans,
+    weeklyWindow,
+    weeklySampleValid,
+    weeklyBenchmarks,
     classicOpponentPlans,
     draftOpponentPlans,
     knockoutOpponentPlans,
@@ -32994,6 +33351,28 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
 textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
 
 .card{background:var(--bg2);border:1px solid var(--line);border-radius:14px;margin:12px 0;overflow:hidden}
+.wk-launch{display:flex;align-items:center;gap:7px;margin:8px 0 10px;flex-wrap:wrap}
+.wk-launch b{flex:1;min-width:84px;font-size:13px;color:var(--text);line-height:1.25}
+.wk-launch .btn-sm{font-size:13px;color:var(--cyn);min-height:44px;padding:6px 12px}
+.weekly .wk-routes,.weekly .wk-band{display:grid;grid-template-columns:repeat(auto-fit,minmax(76px,1fr));margin:12px 0 7px;gap:6px}
+.weekly .wk-routes button{display:flex;flex-direction:column;align-items:center;padding:8px 2px;line-height:1.3;font-size:13px}
+.weekly .wk-routes b{display:block;font-size:20px;letter-spacing:-.4px;font-variant-numeric:tabular-nums}
+.weekly small{display:block;font-size:11px}
+.weekly .wk-main{margin-top:12px}
+.weekly .wk-main .scout-head{flex-wrap:wrap;gap:3px 12px}
+.weekly .wk-score{margin-top:5px;font-size:13px}
+.weekly .wk-score strong{font-size:32px;line-height:1.2;font-variant-numeric:tabular-nums;letter-spacing:-1px}
+.weekly .wk-band{grid-template-columns:repeat(4,1fr);text-align:center;background:var(--bg3);border-radius:8px;padding:9px 3px;color:var(--dim);font-size:12px}
+.weekly .wk-band b{display:block;font-size:18px;color:var(--text);font-variant-numeric:tabular-nums}
+.weekly .wk-band div:last-child b{color:var(--cyn)}
+.weekly .wk-trade,.weekly .wk-hits{color:var(--grn);margin-top:7px;font-size:13px}
+.weekly .wk-player{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:3px 0}
+.weekly .wk-player b{font-variant-numeric:tabular-nums}
+.weekly .wk-target{margin:10px 0;padding:13px;border:1px solid var(--line);border-radius:10px;background:var(--bg3)}
+.weekly .wk-target form{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:9px}
+.weekly .wk-target input{flex:1;min-width:65px;max-width:116px;background:var(--bg)}
+.weekly .wk-target button{padding:6px 9px;font-size:13px;background:var(--bg)}
+.weekly details{color:var(--dim);font-size:13px}
 .scout{font-size:14px;line-height:1.45;overflow-wrap:anywhere;background:var(--bg2)}
 .scout-head,.scout-step,.scout-modes{display:flex;justify-content:space-between;gap:6px;align-items:center}
 .scout h2,.scout h3{margin:2px 0 0;font-size:21px;font-weight:750;letter-spacing:-.4px;line-height:1.22}
@@ -37164,6 +37543,12 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
         }
       ),
       /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "mhead", children: "Open" }),
+      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", { className: "menu-i", role: "menuitem", "data-menu": "weekly", onClick: function() {
+        props.onJump("plan-week", "plan");
+      }, children: [
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Crosshair, { "aria-hidden": "true" }),
+        "Maximise this gameweek"
+      ] }),
       /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", { className: "menu-i", role: "menuitem", "data-menu": "opponents", onClick: function() {
         props.onJump("rv-scout", "rivals");
       }, children: [
@@ -38022,6 +38407,7 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
       return s + (ctx.els[id] ? Number(ctx.els[id].now_cost) : 0);
     }, 0);
     return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Section, { id: "plan-week", title: "Maximise this gameweek", game: "Classic", open: sec("plan-week"), onToggle: on.sec, children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(WeeklyPoints, { ctx, mc, game: "classic", locked: premLocked }) }),
       /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Section, { id: "plan-solved", title: "The points-maximising plan", open: sec("plan-solved"), onToggle: on.sec, children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Guard, { ctx, onConfirm: props.onConfirm, where: "plan-solved", children: sv ? sv.state !== "plan" ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "note note-w", "data-testid": "plan-solved-note", children: sv.note }) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { "data-testid": "plan-solved", children: [
         /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "dim", children: [
           /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "tag tag-s", children: "Classic" }),
@@ -38900,6 +39286,202 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
     });
     if (!response.ok || response.status !== 200) throw new Error("No verified report");
     return response.json();
+  }
+  function useWeeklySnapshot(enabled, windowInfo) {
+    let [sample, setSample] = import_react52.default.useState(null), [status, setStatus] = import_react52.default.useState(enabled ? "Checking the published squad\u2026" : ""), [retry, setRetry] = import_react52.default.useState(0), gw = windowInfo?.gw, end = windowInfo?.deadline;
+    return import_react52.default.useEffect(function() {
+      if (!enabled || !gw) return;
+      let active = !0, due = 0, pending = null, expiry = null;
+      function offline() {
+        pending && pending.abort(), clearTimeout(expiry), pending = null, due = 0, setSample(null), setStatus("Offline. Showing a saved lineup.");
+      }
+      async function refresh() {
+        if (!active || document.hidden || pending) return;
+        if (navigator.onLine === !1) {
+          offline();
+          return;
+        }
+        if (Date.now() < due) return;
+        if (Date.now() >= Date.parse(end)) {
+          setSample(null), setStatus("The deadline has passed.");
+          return;
+        }
+        let request = new AbortController();
+        pending = request;
+        let timer = setTimeout(() => request.abort(), 25e3);
+        setStatus("Checking the published squad\u2026");
+        try {
+          let response = await fetch("/fpl/weekly.json", {
+            headers: { "X-FPL-Preview": "weekly" },
+            mode: "same-origin",
+            referrerPolicy: "no-referrer",
+            credentials: "same-origin",
+            redirect: "error",
+            cache: "no-store",
+            signal: request.signal
+          }), next = response.ok && response.status === 200 ? await response.json() : null;
+          if (!active || pending !== request) return;
+          if (!weeklySampleValid(next, { gw, deadline: end }, Date.now())) throw new Error("No verified squad");
+          setSample(next), setStatus(""), due = Date.parse(next.expires), clearTimeout(expiry), expiry = setTimeout(() => {
+            active && (setSample(null), due = 0, refresh());
+          }, Math.max(0, due - Date.now()));
+        } catch {
+          if (!active || pending !== request) return;
+          setSample(null), setStatus("Live data unavailable. Showing a saved lineup."), due = Date.now() + 6e4;
+        } finally {
+          clearTimeout(timer), pending === request && (pending = null);
+        }
+      }
+      refresh();
+      let poll = setInterval(refresh, 15e3);
+      return document.addEventListener("visibilitychange", refresh), window.addEventListener("online", refresh), window.addEventListener("offline", offline), () => {
+        active = !1, pending && pending.abort(), clearTimeout(expiry), clearInterval(poll), document.removeEventListener("visibilitychange", refresh), window.removeEventListener("online", refresh), window.removeEventListener("offline", offline);
+      };
+    }, [enabled, gw, end, retry]), { sample, status, refresh: () => setRetry((n) => n + 1) };
+  }
+  function WeeklyPoints({ ctx, mc, game, locked }) {
+    let draft = game === "draft", enabled = privateEnabled("fpl-weekly"), now = Number(ctx?.now), windowInfo = weeklyWindow(mc, now), [choice, setChoice] = import_react52.default.useState(""), [custom, setCustom] = import_react52.default.useState(null), [bold, setBold] = import_react52.default.useState(!1), source = useWeeklySnapshot(enabled, windowInfo), current2 = enabled ? Math.max(now, Date.now()) : now, verified = weeklySampleValid(source.sample, windowInfo, current2) ? source.sample : null, checking = source.status.startsWith("Checking"), gw = windowInfo?.gw, model = mc?.MC, E = mc?.E, benchmark = weeklyBenchmarks(mc, verified, draft, gw), target = custom || benchmark.target, plans = import_react52.default.useMemo(function() {
+      return !gw || checking && !verified ? null : weeklyPlans(mc, ctx, verified, draft, current2, locked);
+    }, [ctx, model, E, verified, draft, gw, checking, locked]), route = plans?.routes.find((r2) => r2.key === choice) || plans?.routes[0], risk = import_react52.default.useMemo(function() {
+      return route ? weeklyRisk(E, model.players, gw, route.candidates, { draft, target, captains: plans.caps }) : null;
+    }, [plans, route, target]), hi = benchmark.best, mine = benchmark.mine, status = source.status || (verified ? "Sources checked " + sastDate(verified.checked) + " SAST" : "Saved squad only"), selected = risk && (bold ? risk.upside : risk.primary), alternative = risk && risk.primary !== risk.upside, chosen = selected?.candidate || route?.candidates[0], fixed = (v) => v.toFixed(1), signed = (v) => (v > 0.049 ? "+" : "") + fixed(v), regular = plans?.routes.find((r2) => r2.key !== "wc")?.candidates[0], own = plans?.owned || [], starters = chosen?.xi || [], squad = starters.concat(chosen?.bench || []), ins = squad.filter((n) => !own.includes(n)), outs = own.filter((n) => !squad.includes(n)), hold = plans?.routes.find((r2) => r2.key === "hold")?.candidates[0], wildcard = route?.key === "wc", compareWith = wildcard ? regular : hold, outlook = !draft && chosen?.moves && compareWith ? weeklyOutlook(E, gw, chosen, compareWith) : null, reference = wildcard ? "the best plan without a chip" : "holding", name = (id) => E.P[id].n + " (" + E.P[id].t + ")", moveList = (list) => list.slice().sort((a, b) => E.P[a].p - E.P[b].p).map(name).join(", "), hitRate = selected && selected.hits != null ? selected.hits + " of " + selected.n.toLocaleString("en-GB") + " simulations reached " + target + " points." : "", setTarget = (e) => {
+      e.preventDefault();
+      let value = Number(e.currentTarget.elements.goal.value);
+      Number.isInteger(value) && value >= 1 && value <= 999 && setCustom(value);
+    };
+    return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "scout weekly", "data-testid": "weekly-points", children: gw ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "scout-head", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "scout-kicker", children: (draft ? "Draft" : "Classic") + " \xB7 GW" + gw }),
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("h2", { children: "Maximise weekly points" })
+        ] }),
+        enabled ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { className: "btn-sm", onClick: source.refresh, disabled: checking, children: "Refresh" }) : null
+      ] }),
+      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "scout-source", role: "status", children: status }),
+      plans?.reason ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "note note-w", children: plans.reason }) : null,
+      chosen ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
+        plans.routes.length > 1 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "wk-routes", role: "group", "aria-label": "Compare strategies", children: plans.routes.map((r2, i) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(
+          "button",
+          {
+            "data-route": r2.key,
+            "aria-pressed": r2 === route,
+            onClick: () => {
+              setChoice(r2.key), setBold(!1);
+            },
+            children: [
+              /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: r2.label }),
+              /* @__PURE__ */ (0, import_jsx_runtime.jsx)("b", { children: fixed(r2.candidates[0].net) }),
+              i ? null : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("small", { children: "Best net" })
+            ]
+          },
+          r2.key
+        )) }) : null,
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "dim", children: draft ? "Best XI from this roster. No captain bonus." : verified ? "Ranked by projected net points after transfer costs." : "Last saved fifteen. Live prices and squad checks are required for transfer comparisons." }),
+        alternative ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "scout-modes", role: "group", "aria-label": "Scoring approach", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { "aria-pressed": !bold, onClick: () => setBold(!1), children: "Highest projection" }),
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { "aria-pressed": bold, onClick: () => setBold(!0), children: "Higher upside" })
+        ] }) : null,
+        /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("article", { className: "scout-report wk-main", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "scout-head", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "scout-kicker", children: alternative && bold ? "Higher upside" : route.label }),
+            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "dim", children: sastDate(plans.deadline) + " SAST" })
+          ] }),
+          /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "wk-score", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("strong", { children: fixed(chosen.net) }),
+            " projected net points"
+          ] }),
+          !draft && hold && route.key !== "hold" ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "scout-summary", children: signed(chosen.net - hold.net) + " vs holding" }) : null,
+          selected ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
+            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "wk-band", "aria-label": "Simulated net score percentiles", children: [[10, "Low", selected.p10], [50, "Median", selected.p50], [90, "High", selected.p90], [99, "Top 1%", selected.p99]].map(([pct, label, value]) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
+              /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: label }),
+              /* @__PURE__ */ (0, import_jsx_runtime.jsx)("b", { children: value }),
+              /* @__PURE__ */ (0, import_jsx_runtime.jsx)("small", { children: "P" + pct })
+            ] }, pct)) }),
+            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "dim", children: "The top 1% starts at the 99th percentile in these simulations." }),
+            alternative ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "wk-trade", children: signed(risk.upside.p99 - risk.primary.p99) + " at P99 and " + signed(risk.upside.candidate.net - risk.primary.candidate.net) + " projected points with the higher-upside option." }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "dim", children: "No separate option improved the high-end result in the second simulation." })
+          ] }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "dim", children: "The scoring range could not be verified." }),
+          wildcard ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "note note-w", children: [
+            regular ? signed(chosen.net - regular.net) + " this week vs " + reference + ". " : "",
+            "This Wildcard expires at the GW" + verified.classic.wildcardEnd + " deadline. These moves assume the Wildcard is active. Check the longer-term cost before deciding."
+          ] }) : null,
+          outlook ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("details", { className: "wk-outlook", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("summary", { children: "GW" + gw + "\u2013" + outlook.end + " \xB7 " + signed(outlook.gain) + " projected points vs " + reference }),
+            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { children: "Both squads stay unchanged after this week. The saved model picks a new XI and attacking captain each week. No further transfers or chips." }),
+            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dl", { children: outlook.changes.map((gain, i) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
+              /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dt", { children: "GW" + (gw + i) }),
+              /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dd", { children: signed(gain) })
+            ] }, i)) })
+          ] }) : null,
+          /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("dl", { children: [
+            draft ? null : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
+              /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
+                /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dt", { children: "Captain" }),
+                /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("dd", { children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime.jsx)("b", { children: name(chosen.captain) }),
+                  " \xB7 " + fixed(2 * E.ep(E.P[chosen.captain], gw)) + " with armband"
+                ] })
+              ] }),
+              /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
+                /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dt", { children: "Vice-captain" }),
+                /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dd", { children: name(chosen.vice) })
+              ] }),
+              verified ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
+                /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dt", { children: "Budget" }),
+                /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dd", { children: "\xA3" + fixed((plans.budget - chosen.cost) / 10) + "m left \xB7 " + (route.key === "wc" ? "Wildcard" : Number.isInteger(plans.free) ? plans.free + " free transfers" : "Free transfers unverified") })
+              ] }) : null,
+              /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
+                /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dt", { children: "Moves" }),
+                /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dd", { children: chosen.moves + " transfers \xB7 " + chosen.hit + " points deducted" })
+              ] }),
+              ins.length ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
+                /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dt", { children: "Out" }),
+                  /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dd", { children: moveList(outs) })
+                ] }),
+                /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dt", { children: "In" }),
+                  /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dd", { children: moveList(ins) })
+                ] })
+              ] }) : null
+            ] }),
+            [1, 2, 3, 4].map((role) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
+              /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dt", { children: ["", "Goalkeeper", "Defence", "Midfield", "Forwards"][role] }),
+              /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dd", { children: starters.filter((id) => E.P[id].p === role).map((id) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "wk-player", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: name(id) }),
+                /* @__PURE__ */ (0, import_jsx_runtime.jsx)("b", { children: fixed(E.ep(E.P[id], gw)) })
+              ] }, id)) })
+            ] }, role)),
+            /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
+              /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dt", { children: "Bench order" }),
+              /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dd", { children: chosen.bench.map(name).join(", ") })
+            ] })
+          ] }),
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "dim", children: draft ? "Player projections use the common scoring model. Recheck waivers and your roster before lock." : "Player figures exclude the captain multiplier. Check your selling prices, transfers and injury news before acting." })
+        ] }),
+        hi ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "wk-target", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "scout-kicker", children: "Target \xB7 " + target + " points" }),
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { children: (draft ? "Draft league high " : "Official FPL high ") + hi.pts + " in GW" + hi.gw + " across " + benchmark.count + " completed weeks this season." }),
+          mine ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "dim", children: "Your best net score " + mine.pts + " in GW" + mine.gw + "." }) : null,
+          /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("form", { onSubmit: setTarget, children: [
+            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", { "aria-label": "Target points", type: "number", name: "goal", inputMode: "numeric", required: !0, min: "1", max: "999", step: "1", defaultValue: target }),
+            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { type: "submit", children: "Set target" }),
+            custom ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { type: "button", onClick: () => setCustom(null), children: "Reset" }) : null
+          ] }, target),
+          hitRate ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { role: "status", className: "wk-hits", children: hitRate }) : null,
+          selected?.hits === 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "dim", children: "Rare scores can fall outside the sample." }) : null
+        ] }) : null,
+        /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("details", { children: [
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("summary", { children: "How the scores were compared" }),
+          /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", { children: [
+            "Projected points include expected minutes. The range uses shared match outcomes and automatic substitutions. ",
+            draft ? "The Draft comparison changes starters and bench order only." : "Classic adds the captain bonus, with vice cover in simulations. The ordinary search considers up to two transfers. The separate Wildcard search is approximate. Points chips are excluded."
+          ] }),
+          risk ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { children: risk.count + " shortlisted options for this strategy. The upside check ranks the 99th percentile first, then the 90th. A separate set of 4,096 simulations checks the result. Penalty events, own goals and dismissals are omitted." }) : null,
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { children: "Standings do not affect the ranking. A target measures how often a score was reached. The model cannot predict an all-time record or a guaranteed win." })
+        ] })
+      ] }) : null,
+      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "scout-source", children: "Forecast " + sastDate(model.asOf) + " SAST." + (verified ? " Official FPL inputs as of " + sastDate(verified.asOf) + " SAST. Recheck due by " + sastDate(verified.expires) + " SAST." : "") + (draft ? " Draft highs use saved league results." : " Private changes after the latest lock are unknown.") })
+    ] }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "note", children: "No open gameweek in this forecast. Refresh the model before planning changes." }) });
   }
   function useOpponentBoard(live, enabled) {
     let [board, setBoard] = import_react52.default.useState(null), [status, setStatus] = import_react52.default.useState(""), [retry, setRetry] = import_react52.default.useState(0), event = live.next_event, deadline = (live.events || []).find((e) => e.id === event + 1)?.deadline_time;
@@ -40122,6 +40704,7 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
       ] })
     ] }) : null, [txt, setTxt] = import_react52.default.useState(saved), typed = txt.trim(), parsed = draftLeagueInput(typed), changed = typed !== saved;
     return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Section, { id: "df-week", title: "Maximise this gameweek", game: "Draft", open: sec("df-week"), onToggle: on.sec, children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(WeeklyPoints, { ctx, mc, game: "draft" }) }),
       /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Section, { id: "df-scout", title: "Opponent planner", open: sec("df-scout"), onToggle: on.sec, children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(OpponentPanel, { ctx, initial: "draft" }) }),
       pool ? null : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "note note-w", children: [
         "Roster is ",
@@ -42155,6 +42738,11 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
         routine.msg && !busy ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "note", "data-testid": "routine-note", children: routine.msg }) : null,
         /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Boundary, { children: [
           showLanding ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
+            weeklyWindow(mc, ctx.now) ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "wk-launch", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime.jsx)("b", { children: "Maximise GW" + weeklyWindow(mc, ctx.now).gw + " points" }),
+              /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { className: "btn-sm", "data-weekly": "classic", onClick: () => jump("plan-week", "plan"), children: "Classic" }),
+              /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { className: "btn-sm", "data-weekly": "draft", onClick: () => jump("df-week", "draft"), children: "Draft" })
+            ] }) : null,
             /* @__PURE__ */ (0, import_jsx_runtime.jsx)(GwActionCard, { plan, ctx, onJump: jump, mode: ui.mode, reveals: ui.reveals, onReveal: on.rev, onConfirm, mc }),
             /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "note", "data-testid": "standing", children: [
               ctx.hoursToDeadline <= 0 ? "Saved standings \xB7 " : "",

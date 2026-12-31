@@ -949,6 +949,9 @@ const FIX = {
   SolvedNote: { props: { mc: MCP, ctx: CTX, reveals: {}, where: "chips", text: "What follows is the app's own quick model." }, text: ["where", "text"] },
   PointsEstimate: { props: { value: { gross:39, cost:4, net:35, checked:"2030-01-01T01:00:00Z" } }, text: [],
     variants: [{ value: {gross:42, cost:0, net:42, checked:"2030-01-01T01:30:00Z"} }] },
+  WeeklyPoints: { props: {ctx:CTX, mc:MCP, game:"classic", locked:false}, text: [],
+    variants: ["classic","draft"].map(game => ({mc:MCP, game, locked:false,
+      ctx:Object.assign({},CTX,{now:Date.parse(MCP.MC.gw.events.find(e=>e.id===MCP.MC.gw.next).dl)-3600000})})) },
   OpponentPanel: { props: { ctx:CTX, initial:"classic" }, text: [], variants: [{ ctx:CTX, initial:"draft" }] },
   MatchStatus: { props: { gw: CTX.nextEvent, now: CTX.now }, text: [] },
   LockedScores: {

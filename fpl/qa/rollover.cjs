@@ -554,6 +554,68 @@ async function verifyOpponentPlanner(browser, engineName, root, gw, due) {
   } finally { await page.close(); }
 }
 
+async function verifyWeeklyPoints(browser, engineName, root, gw, due) {
+  const deadline = live.events.find(e => e.id === gw + 1)?.deadline_time;
+  if (!deadline) return;
+  const page = await browser.newPage({viewport:{width:320,height:760},isMobile:true,hasTouch:true,serviceWorkers:"block"});
+  const now = due + 3600000, checked = new Date(now).toISOString();
+  const model = require("../src/mc_engine.js").create(data), saved = model.classicSquad();
+  const tags = '<meta name="fpl-match-status" content="enabled"><meta name="fpl-weekly" content="enabled">';
+  const html = fs.readFileSync(path.join(dist,"index.html"),"utf8").replace("</head>",tags+"</head>");
+  const sample = {gw:gw+1,checked,asOf:checked,expires:new Date(now+300000).toISOString(),deadline,
+    prices:Object.fromEntries(data.players.map(p=>[p.id,Math.round(p.pr*10)])),flagged:[],fixturesVerified:true,
+    scores:[{gw:1,high:138,mine:59}],classic:{owned:saved.squad.map(p=>p.id),bank:Math.round(saved.bank*10),
+      sell:Object.fromEntries(saved.squad.map(p=>[p.id,Math.round(p.sell*10)])),free:1,wildcard:false},
+    draft:{owned:model.draftRoster(data.draft.me).map(p=>p.id),deadline,checked}};
+  const errors = [], panel=page.getByTestId("weekly-points");
+  let reads=0;
+  try {
+    page.setDefaultTimeout(16000);
+    page.on("pageerror",e=>errors.push(e.name));
+    await page.clock.setFixedTime(new Date(now));
+    await page.route("**/*",route=>{
+      const req=route.request(), url=req.url();
+      if (url === root+"/fpl/") return route.fulfill({contentType:"text/html",body:html});
+      if (url === root+"/fpl/status.json") return route.fulfill({status:204});
+      if (url === root+"/fpl/weekly.json") {
+        reads++;
+        if (req.method()!=="GET" || req.headers()["x-fpl-preview"]!=="weekly") errors.push("unexpected weekly request");
+        return route.fulfill({json:sample});
+      }
+      if (!url.startsWith(root+"/")) { errors.push("external request"); return route.abort(); }
+      return route.continue();
+    });
+    await page.goto(root+"/fpl/");
+    const enter=game=>page.locator('[data-weekly="'+game+'"]');
+    await enter("classic").waitFor();
+    assert.equal(reads,0);
+    await enter("classic").click();
+    await panel.locator(".wk-hits").filter({hasText:"reached 139 points"}).waitFor();
+    assert.equal(await panel.locator(".wk-player").count(),11);
+    assert.equal(await panel.locator('[data-route="wc"]').count(),0);
+    assert.match(await panel.innerText(),/Vice-captain/);
+    await panel.locator('input[name="goal"]').fill("75");
+    await panel.getByRole("button",{name:"Set target"}).click();
+    await panel.locator(".wk-hits").filter({hasText:"reached 75 points"}).waitFor();
+    await panel.getByRole("button",{name:"Reset"}).click();
+    assert.equal(await panel.locator('input[name="goal"]').inputValue(),"139");
+    sample.fixturesVerified=false;
+    await panel.getByRole("button",{name:"Refresh",exact:true}).click();
+    await panel.getByText(/Fixture changes/).waitFor();
+    assert.equal(await panel.locator(".wk-player").count(),0);
+    sample.fixturesVerified=true;
+    await page.getByTestId("tab-command").click();
+    await enter("draft").click();
+    await panel.locator(".wk-main").waitFor();
+    assert.equal(await panel.locator(".wk-player").count(),11);
+    assert.doesNotMatch(await panel.innerText(),/Vice-captain|Wildcard|free transfers/);
+    assert.equal(await panel.evaluate(e=>e.scrollWidth<=e.clientWidth+1),true);
+    assert.ok(reads>=3);
+    assert.deepEqual(errors,[]);
+    console.log("PASS",engineName,"weekly net points, record target, changed fixtures and separate Draft XI");
+  } finally {await page.close();}
+}
+
 async function run(engine) {
   const browser = await engine.launch(engine === chromium && process.env.CHROMIUM_PATH
     ? { executablePath: process.env.CHROMIUM_PATH, args: ["--disable-gpu"] } : {});
@@ -698,6 +760,7 @@ async function run(engine) {
     await page.close();
     await verifyMatchPreview(browser, engineName, root, gw, due);
     await verifyOpponentPlanner(browser, engineName, root, gw, due);
+    await verifyWeeklyPoints(browser, engineName, root, gw, due);
   } finally {
     await browser.close();
   }

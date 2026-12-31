@@ -42,3 +42,22 @@ On the same private host, create one handler with `require("./preview/opponents.
 ## Provisional points
 
 On the private host only, enable `fpl-points-estimate` and route `/fpl/estimate.json` to the same instance's `estimate(req, res)`. After a 204 from the official score check, the client may request the estimate using `X-FPL-Preview: estimate`. It is available only when the official history and locked picks disagree with the newer entry score in the specific way covered by the estimator, and the independently reconstructed squad score and cumulative points both match that entry. It expires within five minutes of the oldest mutable input. Never use this reading for verified history, prices, an official result or the weekly plan.
+
+## Maximise this gameweek
+
+On the home screen, choose **Classic** or **Draft** under **Maximise GW points**. The shortcut under **Menu → Maximise this gameweek** opens Classic. Each strategy shows its best projected net score for the open gameweek. The comparison is independent of league position.
+
+- Classic compares holding with up to two regular transfers. Prices are in tenths of a million. The search uses reconstructed selling prices, cash, formation and club limits, eligibility, recent starts, return-from-injury protection and rival ownership constraints. It subtracts four points per transfer beyond the verified allowance. Player estimates already account for minutes.
+- An unused Wildcard appears separately when the official window agrees with the model. This bounded search gives a conditional score, with stricter starting criteria on purchases. It cannot guarantee a global optimum. No points chips or Free Hit are simulated. The expandable outlook keeps both squads after the first week, reselects an XI and attacking captain for each later week from the saved model, and compares up to five weeks. It counts the opening hit once.
+- Draft compares legal lineups and bench order for the current roster, without transfers or a captain multiplier.
+- The target defaults to one above the highest checked score from completed gameweeks this season. Draft uses saved league results. This does not establish a historical world record. Change the target to count outcomes at or above it. A higher-upside option appears only when a separate simulation confirms a better upper tail. The shortlist uses 1,024 shared simulations followed by 4,096 independent evaluation draws. Zero hits in a finite sample do not imply impossibility.
+
+On the owner-only preview host, enable the `fpl-match-status` and `fpl-weekly` meta flags. In the app directory, create a single handler using the following expression.
+
+```js
+require("./preview/weekly.cjs").createWeekly(require("./data/live.json"), require("./state/kwezi.json"))
+```
+
+Route only `GET /fpl/weekly.json` to that handler. The client sends `X-FPL-Preview: weekly` on same-origin requests. Keep the host private. The header is a request check and does not authenticate a user. Never serve the input files or persist responses. The handler reads official public data and has no account actions.
+
+Visible panels recheck at expiry or on reconnect. Reuse ends at the earliest of five minutes from the oldest Classic input, ten minutes from Draft retrieval and the gameweek deadline. A changed fixture list stops the comparison. Offline or failed reads restrict the planner to a dated squad with no new transfers. Private changes after the public lock cannot be seen. Refresh the saved forecast and state after the supported deadline window. The date of the model and times of official checks are displayed separately.

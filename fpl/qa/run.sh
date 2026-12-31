@@ -650,6 +650,10 @@ node_suite preview/locked-check.test.cjs
 node_suite preview/private-check.test.cjs
 node_suite preview/estimate.test.cjs
 node_suite preview/opponents.test.cjs
+node_suite preview/weekly.test.cjs
+node_suite qa/weekly_solver.test.cjs
+node_suite qa/weekly_risk.test.cjs
+node_suite qa/weekly_plan.test.cjs
 node_suite preview/cup-collect.test.cjs
 node_suite qa/classic_opponents.test.cjs
 node_suite qa/draft_opponents.test.cjs
