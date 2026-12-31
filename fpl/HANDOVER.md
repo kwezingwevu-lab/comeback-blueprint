@@ -2,7 +2,7 @@
 
 The undated hand-over file for this build, in the nine headings of `docs/WORKING_ACROSS_APPS.md` (proposed in pull request 7, adopted by the repository owner on 21 December 2026, 22:24 SAST, in his words: "Adopt it"). Dated copies under `fpl/retests/` are history.
 
-Last written: 30 December 2026, 09:05 SAST (07:05 UTC), after the squash of pull request 32 left GitHub's gate red on `main` (E-303). The GW18 lock notes below are otherwise as the Claude Code session left them. Sections 1 to 7 and 9 were brought up to date then; what they said before is in this file's history (d9fcd52). Written so that a session on a new machine can carry on from this file alone.
+Last written: 31 December 2026, 08:35 SAST (06:35 UTC), after the in-play player check and the official-score reconciliation (E-305, E-306). The GW18 lock notes below are otherwise as the Claude Code session left them. Written so that a session on a new machine can carry on from this file alone.
 
 ## 1. Owner
 
