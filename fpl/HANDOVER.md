@@ -2,7 +2,7 @@
 
 The undated hand-over file for this build, in the nine headings of `docs/WORKING_ACROSS_APPS.md` (proposed in pull request 7, adopted by the repository owner on 21 December 2026, 22:24 SAST, in his words: "Adopt it"). Dated copies under `fpl/retests/` are history.
 
-Last written: 31 December 2026, after `main` at a863956 (the in-play player check and the official-score reconciliation, E-305 and E-306) was merged into this completion branch. This branch's own records of the 30 December completion pass and the offline match-count fix, written as E-305 and E-306, are now E-307 and E-308. The GW19 refresh is still Thursday 31 December; no new block was published, and no full snapshot refresh was run. What this file said before is in its history. Written so that a session on a new machine can carry on from this file alone.
+Last written: 31 December 2026, after `main` at 3627985 (pull request 30, with the completion records E-307 and E-308) was merged into `claude/project-thread-3v9a8b`. This branch had already taken `main` at a863956, the in-play player check and the official-score reconciliation (E-305 and E-306), and before that `main` at f90432f. The GW19 refresh is still Thursday 31 December; no new block was published, and no full snapshot refresh was run. What this file said before is in its history. Written so that a session on a new machine can carry on from this file alone.
 
 ## 1. Owner
 
