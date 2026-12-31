@@ -308,6 +308,7 @@ async function verifyMatchPreview(browser, engineName, root, gw, due) {
         assert.match(await test("check-differences").innerText(), /£0.3m left/);
         assert.equal(reads, 1);
         const valid = current;
+        const verifiedTimes = await card.locator("time").allTextContents();
         for (const rejected of [null, { ...valid, draft: {} }, { ...valid, draft: undefined }, { ...valid, budget: { ...valid.budget, bank: 9 } },
             { ...valid, classic: { ...valid.classic, checked: iso(-1), bank: 9 }, budget: { ...valid.budget, bank: 9 } }]) {
           current = rejected;
@@ -315,6 +316,11 @@ async function verifyMatchPreview(browser, engineName, root, gw, due) {
           await test("check-matches").click();
           await response;
           await page.getByText(/Squad refresh unavailable/).waitFor({ timeout: 8000 });
+          if (rejected === null) {
+            assert.match(await test("squad-status").innerText(), /Live scores unconfirmed.*last verified scores/);
+            assert.deepEqual(await card.locator("time").allTextContents(), verifiedTimes);
+            assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+          }
           assert.match(await card.innerText(), /22 pts/);
           assert.match(await test("status").innerText(), /£0.3m at lock/);
         }
@@ -322,6 +328,7 @@ async function verifyMatchPreview(browser, engineName, root, gw, due) {
         await test("check-matches").click();
         await card.getByText("15 – 5").waitFor({ timeout: 8000 });
         assert.equal(reads, 7);
+        assert.equal(await test("squad-status").count(), 0);
         current = { ...valid, classic: { ...valid.classic, gross: 27, total: data.classic.total + 23 }, draft: null };
         await test("check-matches").click();
         await test("draft-unavailable").waitFor({ timeout: 8000 });
@@ -359,6 +366,23 @@ async function verifyMatchPreview(browser, engineName, root, gw, due) {
         assert.equal(page.url(), root + "/fpl/brief/#forwards");
         assert.deepEqual(errors, []);
         console.log("PASS", engineName, "private squad refresh, rejected price mismatch, stale read, recovery and budget navigation");
+        current = null;
+        await open({});
+        await test("squad-status").waitFor();
+        assert.match(await test("squad-status").innerText(), /Check the official game/);
+        assert.equal(await card.count(), 0);
+        if (Date.parse(following.dl) > Date.parse(iso(12))) {
+          await page.clock.setFixedTime(new Date(iso(12)));
+          payload = { classic, draft, budget };
+          await page.goto(root + "/fpl/");
+          await test("squad-status").waitFor();
+          assert.match(await test("squad-status").innerText(), /Check the official game/);
+          assert.doesNotMatch(await card.innerText(), /19 pts|11 – 5/);
+          assert.equal(await card.getByText("Locked", { exact: true }).count(), 2);
+          await page.clock.setFixedTime(new Date(now));
+          console.log("PASS", engineName, "unconfirmed refresh, clear retry, no saved score and 12-hour expiry");
+        }
+        assert.deepEqual(errors, []);
       }
     }
   } finally { await page.close(); }

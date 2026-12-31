@@ -35957,6 +35957,10 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
             redirect: "error",
             signal: request.signal
           });
+          if (r2.status === 204) {
+            alive && controller === request && setStatus("unconfirmed");
+            return;
+          }
           if (!r2.ok) throw new Error("Unavailable");
           let data = await r2.json();
           if (!alive || controller !== request) return;
@@ -36255,15 +36259,15 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
         return f && f.kickoff_time;
       }).filter(msOf).sort(function(a, b) {
         return msOf(a) - msOf(b);
-      })[0], soon = live && first && msOf(first) > ctx.now, links = typeof props.onJump == "function" ? nextPlanMenu(props.mc, Number(ctx.now)) : [], preview = privateReview(), stream = matchPreview(), cup = preview ? cupNote(props.mc) : "", classic = preview ? lockedCheck(props.mc, "classic", ctx.now) : null, draft = preview ? lockedCheck(props.mc, "draft", ctx.now) : null, expired = live ? null : landingPlanView(props.mc, ctx, { locked: !!rev["wc-lock"], overrides: overrideCount(ctx) });
+      })[0], soon = live && first && msOf(first) > ctx.now, links = typeof props.onJump == "function" ? nextPlanMenu(props.mc, Number(ctx.now)) : [], preview = privateReview(), stream = matchPreview(), cup = preview ? cupNote(props.mc) : "", classic = preview ? lockedCheck(props.mc, "classic", ctx.now) : null, draft = preview ? lockedCheck(props.mc, "draft", ctx.now) : null, hasScore = !!(classic && classic.score || draft && draft.score), refreshStatus = stream && props.mc && props.mc.checkStatus, unconfirmed = refreshStatus === "unconfirmed", expired = live ? null : landingPlanView(props.mc, ctx, { locked: !!rev["wc-lock"], overrides: overrideCount(ctx) });
       return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "landing card", "data-plan": live ? "live" : "app", "data-window": plan.kind, children: [
         /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "lead", children: live && !soon && !preview ? "Matches are running." : "GW" + ev + " is locked." }),
         classic || draft ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
-          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "dim", children: classic && classic.score || draft && draft.score ? "Provisional scores at the times shown" : "Squads at the deadline" }),
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "dim", children: hasScore ? "Provisional scores at the times shown" : "Squads at the deadline" }),
           /* @__PURE__ */ (0, import_jsx_runtime.jsx)(LockedScores, { classic, draft, showMissing: privateEnabled("fpl-squad-updates") })
         ] }) : null,
         preview && !stream ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "dim", children: "Saved check. Open the official game for current scores and deadlines." }) : null,
-        stream && props.mc && props.mc.checkStatus ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "dim squad-status", role: "status", children: props.mc.checkStatus }) : null,
+        refreshStatus ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: (unconfirmed ? "note note-w" : "dim") + " squad-status", role: "status", "data-testid": "squad-status", children: unconfirmed ? "Squad refresh unavailable. " + (hasScore ? "Live scores unconfirmed. Showing the last verified scores at the times above." : "Live scores unconfirmed. Check the official game for current points.") : refreshStatus }) : null,
         stream ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(MatchStatus, { gw: ev, now: ctx.now, onCheck: props.mc && props.mc.refreshSquads }, ev) : null,
         classic ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "note note-w squad-check", "data-testid": "check-differences", children: [
           /* @__PURE__ */ (0, import_jsx_runtime.jsx)("b", { children: classic.change || draft && draft.change ? "Squad changes at lock" : "Squad checked at lock" }),

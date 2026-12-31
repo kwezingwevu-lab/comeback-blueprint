@@ -9538,6 +9538,12 @@ function useSquadCheck(input, now) {
           headers: { "X-FPL-Preview": "squads" }, cache: "no-store", mode: "same-origin",
           credentials: "same-origin", referrerPolicy: "no-referrer", redirect: "error", signal: request.signal
         });
+        // A 204 means no verified replacement. It has no JSON body and
+        // cannot supersede the last check or change its expiry time.
+        if (r.status === 204) {
+          if (alive && controller === request) setStatus("unconfirmed");
+          return;
+        }
         if (!r.ok) throw new Error("Unavailable");
         const data = await r.json();
         if (!alive || controller !== request) return;
@@ -9956,16 +9962,23 @@ function GwActionCard(props) {
     const preview = privateReview(), stream = matchPreview(), cup = preview ? cupNote(props.mc) : "";
     const classic = preview ? lockedCheck(props.mc, "classic", ctx.now) : null;
     const draft = preview ? lockedCheck(props.mc, "draft", ctx.now) : null;
+    const hasScore = !!((classic && classic.score) || (draft && draft.score));
+    const refreshStatus = stream && props.mc && props.mc.checkStatus;
+    const unconfirmed = refreshStatus === "unconfirmed";
     const expired = live ? null : landingPlanView(props.mc, ctx, { locked: !!rev["wc-lock"], overrides: overrideCount(ctx) });
     return (
       <div className="landing card" data-plan={live ? "live" : "app"} data-window={plan.kind}>
         <div className="lead">{live && !soon && !preview ? "Matches are running." : "GW" + ev + " is locked."}</div>
         {classic || draft ? <div>
-          <div className="dim">{(classic && classic.score) || (draft && draft.score) ? "Provisional scores at the times shown" : "Squads at the deadline"}</div>
+          <div className="dim">{hasScore ? "Provisional scores at the times shown" : "Squads at the deadline"}</div>
           <LockedScores classic={classic} draft={draft} showMissing={privateEnabled("fpl-squad-updates")} />
         </div> : null}
         {preview && !stream ? <div className="dim">Saved check. Open the official game for current scores and deadlines.</div> : null}
-        {stream && props.mc && props.mc.checkStatus ? <div className="dim squad-status" role="status">{props.mc.checkStatus}</div> : null}
+        {refreshStatus ? <div className={(unconfirmed ? "note note-w" : "dim") + " squad-status"} role="status" data-testid="squad-status">
+          {unconfirmed ? "Squad refresh unavailable. " + (hasScore
+            ? "Live scores unconfirmed. Showing the last verified scores at the times above."
+            : "Live scores unconfirmed. Check the official game for current points.") : refreshStatus}
+        </div> : null}
         {stream ? <MatchStatus key={ev} gw={ev} now={ctx.now} onCheck={props.mc && props.mc.refreshSquads} /> : null}
         {classic ? <div className="note note-w squad-check" data-testid="check-differences">
           <b>{classic.change || (draft && draft.change) ? "Squad changes at lock" : "Squad checked at lock"}</b>
