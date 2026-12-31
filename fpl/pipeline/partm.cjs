@@ -163,7 +163,10 @@ let draft = "**Draft GW" + gw + ": " + (cl.length ? cl.length + (MC.draft.waiver
           : "you claim " + (nr.place_min === nr.place_max ? ordN(nr.place_min) : ordN(nr.place_min) + (nr.place_max === nr.place_min + 1 ? " or " : " to ") + ordN(nr.place_max)) + " of " + nr.of +
             (nr.place_min === nr.place_max ? "" : ", set by the table after GW" + nr.order_after);
         const worth = cs && isFinite(cs.valueAfter) && isFinite(cs.valueNow) ? " Roster " + f1(cs.valueNow) + " today, " + f1(cs.valueAfter) + " after the signings (Draft expected points to GW" + M.CFG.draftEnd + ")." : "";
-        return (cl.length ? "Sign now, as free agents, in this order: " + cl.join("; ") + "." + worth + " " : "Nothing to sign now: no fit free agent raises GW" + gw + "'s best eleven, or is worth a move by GW" + M.CFG.draftEnd + " at no cost to it. ") +
+        const hand = cs && cs.signRecord ? cs.signRecord : null, own0 = hand && Array.isArray(hand.own) && hand.own.length ? hand.own[0] : null;   // E-315
+        return (cl.length ? "Sign now, as free agents, in this order: " + cl.join("; ") + "." + worth + " " + (hand ? "Decided by hand on " + hand.at + ": " + hand.why + " " : "")
+          : hand ? "Sign nobody before the GW" + gw + " deadline. Decided by hand on " + hand.at + ": " + hand.why + (own0 ? " The app's own rule, GW" + gw + " points first, would sign " + nm(own0.add) + " for " + nm(own0.drop) + "." : "") + " "
+          : "Nothing to sign now: no fit free agent raises GW" + gw + "'s best eleven, or is worth a move by GW" + M.CFG.draftEnd + " at no cost to it. ") +
           (nr ? (nx.length ? "Cannot be signed this week, so claim at the next waiver run (" + sast(nr.waivers) + ", " + where + "; each drop assumes the signings above): " + nx.join("; ") + ". "
                            : "Nobody locked is worth a claim at the next waiver run (" + sast(nr.waivers) + (where ? ", where " + where.replace(/^you claim/, "you pick") : "") + "). ") + colTxt
               : "The next waiver run falls after the re-draft. ");

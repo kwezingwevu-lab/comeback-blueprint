@@ -377,7 +377,7 @@ const claimsRules = (BLK, sfx) => {
     C.rule === "week-first" && S.length > 0 && S.every((e) => typeof e.gainWeek === "number" && isFinite(e.gainWeek)), "");
   else {
     // after the run the claims part is buildClaimSheet's B7 horizon sheet on the settled rosters, field for field
-    const strip = (X) => { const Y = JSON.parse(JSON.stringify(X)); ["phase", "now", "next", "heldBack", "valueAfter", "rule", "checked", "weekOnly", "nextChecked"].forEach((k) => { delete Y[k]; }); return JSON.stringify(Y); };
+    const strip = (X) => { const Y = JSON.parse(JSON.stringify(X)); ["phase", "now", "next", "heldBack", "valueAfter", "rule", "checked", "weekOnly", "nextChecked", "signRecord"].forEach((k) => { delete Y[k]; }); return JSON.stringify(Y); };
     const B7 = AN.buildClaimSheet(Mx, MCx, prs, { mc: true, fitOnly: true });
     ok("after the run the claims part of the sheet is buildClaimSheet's horizon sheet (B7) on the settled rosters, field for field", strip(C) === JSON.stringify(B7) && B7.rule === undefined, "");
   }
@@ -803,7 +803,7 @@ const PRE_BLK = LP.preRun(MC), SHIP_PRE = !PRE_BLK.rewound;
     ok("E-263 a list for another gameweek changes nothing, and after the waiver run the gameweek's own list is not read, even one that could no longer be lodged",
       !!T2.S && JSON.stringify(T2.S) === JSON.stringify(T0.S) && !!A0.S && A0.S.phase === "free" && !!A1.S && !!A2.S && JSON.stringify(A1.S) === JSON.stringify(A0.S) && JSON.stringify(A2.S) === JSON.stringify(A0.S), [T2.e, A0.e, A1.e, A2.e].filter(Boolean).join("; "));
     // copies of the builder with the rule broken: the list ignored; the list lodged without the fitness test; the search run on after the list
-    const MUT = { ignored: ["    if (!rec) return own;\n", "    return own;\n"], unfit: ["    if (!open.has(a.id)) no(a.n + \" is not a fit unowned player\");\n", ""], searched: ["for (let it = 0; !given && it < MC_LIST_PASSES; it++) {", "for (let it = 0; it < MC_LIST_PASSES; it++) {"] };
+    const MUT = { ignored: ["    if (!rec) return own;\n", "    return own;\n"], unfit: ["    if (!open.has(a.id)) no(a.n + \" is not \" + o.who);\n", ""], searched: ["for (let it = 0; !given && it < MC_LIST_PASSES; it++) {", "for (let it = 0; it < MC_LIST_PASSES; it++) {"] };
     const AI = mutantAN("handIgnored", MUT.ignored[0], MUT.ignored[1]), AU = mutantAN("handUnfit", MUT.unfit[0], MUT.unfit[1]), AS = mutantAN("handSearched", MUT.searched[0], MUT.searched[1]);
     const rI = AI && LM ? handBad(build(AI, withRec(REC)).S, REC) : [], rU = AU ? build(AU, withRec(NO[0][1])) : { S: null }, rS = AS && LM ? handBad(build(AS, withRec(REC)).S, REC) : [];
     ok("mutation: a builder that ignores the list, one that lodges a flagged player, and one that goes on searching from the list are each caught (" + [rI[0] || "not caught", rU.S ? "the flagged player was lodged" : "not caught", rS[0] || "not caught"].join("; ") + ")",
@@ -1155,7 +1155,27 @@ ok("a settled block whose sign-now part has lines is rebuilt from this one (" + 
   }
   };
   settledPart(MCs, "", true);
-  if (MC.draft.waiversProcessed === true && MCs !== MC) settledPart(MC, " — on the settled block as shipped", false);
+  /* E-315 (31 Dec 2026): the signings can be decided by hand (intel.signings), and an empty list says sign nobody. The rule is held on the block without
+     that list; the list itself is held here: name for name in its order, with the file's date and reason, and the rule's own lines kept beside it as the
+     rule gives them on the same block. A gameweek with none carries no record. */
+  const MCr = LP.byRule(MC);
+  if (MC.draft.waiversProcessed === true && JSON.stringify(MCs) !== JSON.stringify(MCr)) settledPart(MCr, " — on the settled block as shipped", false);
+  if (MC.draft.waiversProcessed === true && PRE.claims.phase === "free") {
+    const Rw = MC.intel && MC.intel.signings ? MC.intel.signings[String(MC.gw.next)] || null : null, nk = (id) => P[id].n + "|" + P[id].t, cp = (x) => JSON.parse(JSON.stringify(x));
+    const Own = AN.buildDraftSheet(ENG.create(MCr), MCr, PLAN.draft.pairs, { mc: true, fitOnly: true });
+    const signsBad = (C0) => { const R0 = C0.signRecord || null, bad = [];
+      if (!Rw) { if (R0) bad.push("a record with no list behind it"); if (JSON.stringify(C0.now) !== JSON.stringify(Own.now)) bad.push("the lines are not the rule's"); return bad; }
+      if (!R0) return ["no record of the list decided by hand"];
+      if (R0.at !== Rw.at || R0.why !== Rw.why) bad.push("not the file's date and reason");
+      if (JSON.stringify(C0.now.map((x) => [nk(x.add), nk(x.drop)])) !== JSON.stringify(Rw.list)) bad.push("the lines are not the list, in its order");
+      if (JSON.stringify(R0.own) !== JSON.stringify(Own.now)) bad.push("the rule's own lines beside it are not the rule's");
+      return bad; };
+    ok("E-315 the sign-now part as shipped " + (Rw ? "is the list decided by hand on " + Rw.at + " (" + (Rw.list.map((q) => q[0].split("|")[0] + " for " + q[1].split("|")[0]).join(", ") || "sign nobody") + "), with the rule's own " + Own.now.length + " beside it" : "is the rule's own, and carries no record"),
+      signsBad(PRE.claims).length === 0, signsBad(PRE.claims).join("; "));
+    const X1 = cp(PRE.claims), X2 = cp(PRE.claims), X3 = cp(PRE.claims); X1.signRecord = Object.assign({}, X1.signRecord || { why: "planted", own: [] }, { at: "1 Jan 2020, 09:00 SAST" });
+    X2.now = X2.now.concat([{ add: M.freeAgents()[0].id, drop: M.draftRoster()[0].id }]); if (X3.signRecord) X3.signRecord.own = X3.signRecord.own.concat([{ add: 1, drop: 2 }]); else X3.now = X3.now.concat([{ add: 1, drop: 2 }]);
+    ok("E-315 mutation: another date, one line more than the list, and one line more in the rule's own are each caught", [X1, X2, X3].every((X) => signsBad(X).length > 0), [X1, X2, X3].map((X) => signsBad(X)[0] || "not caught").join("; "));
+  }
   // the order rule itself, on fixtures: bottom on 7 against 9 in an unplayed match is 1st or 2nd; with every match played
   // it is exact, a tie on points broken by points for; a match in the run's own gameweek does not count
   {
@@ -1210,10 +1230,11 @@ ok("a settled block whose sign-now part has lines is rebuilt from this one (" + 
     return { M: Mt, g: Ht.next, hz: hT, P: Pt, replayT: replayT, roster: Mt.draftRoster(), fa: Mt.freeAgents().filter(fit), lock: Mt.lockedFreeAgents().filter(fit) };
   };
   // (A) the empty sign-now part as shipped
-  if (MC.draft.waiversProcessed === true && PRE.claims.phase === "free" && !PRE.claims.now.length) {
+  const RULED = PRE.claims.signRecord ? PRE.claims.signRecord.own : PRE.claims.now;   // E-315: the rule's own lines, also under a list decided by hand
+  if (MC.draft.waiversProcessed === true && PRE.claims.phase === "free" && !RULED.length) {
     const T = PRE.claims, K = engineOf(MC);
     let nPairs = 0; K.roster.forEach((d) => K.fa.forEach((a) => { if (a.p === d.p) nPairs++; }));
-    const t1 = K.replayT(T.now, K.roster, K.fa, K.g);
+    const t1 = K.replayT(RULED, K.roster, K.fa, K.g);
     ok("the sign-now part as shipped is empty because nothing qualifies: no fit free agent (" + K.fa.length + ", " + nPairs + " like-for-like swaps) raises GW" + K.g + "'s best eleven, or keeps it level and adds +" + MIN + " to GW" + K.hz + ", and the sheet's counts are those",
       t1.bad.length === 0 && !!T.checked && T.checked.agents === K.fa.length && T.checked.pairs === nPairs, t1.bad.slice(0, 2).join("; ") + " " + JSON.stringify(T.checked));
     // mutation: on the roster as it stood before the run, with the run's landed claims back in the pool (the pre-run block), the
@@ -1332,14 +1353,17 @@ ok("a settled block whose sign-now part has lines is rebuilt from this one (" + 
       "How likely each is to land: read the app's Lands column (the record of lodged claims). The model's own land odds are not quoted."];
     const saysOk = (tool) => { const W = saysOf(tool, recT).lines || [], T = saysOf(tool, null), N = T.lines || [], rows = (T.rows || []).map((r) => "  " + r.text), line = "Decided by hand on " + recT.at + ". " + recT.why;
       return rows.length > 0 && JSON.stringify(N) === JSON.stringify(KNOWN.slice(0, 2).concat(rows, KNOWN.slice(2))) && W.filter((l) => l === line).length === 1 && JSON.stringify(W.filter((l) => l !== line)) === JSON.stringify(N); };
-    const rec0 = PRE.claims && PRE.claims.phase !== "free" ? PRE.claims.record : null, liveSays = (live.lines || []).filter((l) => /by hand/i.test(l));
+    const rec0 = PRE.claims ? (PRE.claims.phase !== "free" ? PRE.claims.record : PRE.claims.signRecord) || null : null, liveSays = (live.lines || []).filter((l) => /by hand/i.test(l));
     ok("E-264 the text says that a list was decided by hand, when and why, once and in those words (" + (rec0 ? "the block's: " + rec0.at : "the block has none, and the text says none") + "), and says nothing of it on the builder's own list",
       !!cp && saysOk(ST) && (rec0 ? liveSays.length === 1 && liveSays[0] === "Decided by hand on " + rec0.at + ". " + rec0.why : liveSays.length === 0), liveSays.join(" | ").slice(0, 160));
     const src = fs.readFileSync(STP, "utf8"), mutT = (from, to, tag) => { if (src.split(from).length !== 2) return null; const f = path.join(require("os").tmpdir(), "sheet_text_hand_" + tag + "_" + process.pid + ".cjs");
       fs.writeFileSync(f, src.split(from).join(to).replace(/require\((["'])\.\.?\//g, (m) => m.replace(/\.\.?\/$/, path.join(ROOT, /\.\.\/$/.test(m) ? "" : "pipeline") + "/"))); try { return require(f); } catch (e) { return null; } finally { try { fs.unlinkSync(f); } catch (e) { /* gone already */ } } };
-    const m1 = mutT('"Decided by hand on "', '"Chosen by the app on "', "words"), m2 = mutT('+ C.record.at + ". " + C.record.why', '+ C.record.at + "."', "why");
+    /* E-315: the signings carry the same sentence after the run, once, and a sheet without the record none */
+    { const freeT = (rec) => (ST.sheetText({ claims: Object.assign({ phase: "free", checked: { agents: 1, pairs: 1 }, now: [], next: null }, rec ? { signRecord: Object.assign({ own: [] }, rec) } : {}) }, MC, ENG).lines || []), F1 = freeT(recT), F0 = freeT(null), line = "Decided by hand on " + recT.at + ". " + recT.why;
+      ok("E-315 the text says once, after the run, that the signings were decided by hand, when and why, and says nothing of it without the record", F1.filter((l) => l === line).length === 1 && JSON.stringify(F1.filter((l) => l !== line)) === JSON.stringify(F0) && F0.length > 0, F1.join(" | ").slice(0, 200)); }
+    const m1 = mutT('"Decided by hand on " + C.record.at', '"Chosen by the app on " + C.record.at', "words"), m2 = mutT('+ C.record.at + ". " + C.record.why', '+ C.record.at + "."', "why");
     // the read of this change: a line in other words beside the right one, and one on the builder's own list, passed; and nothing showed that a copy left alone passes
-    const m0 = mutT('"Decided by hand on "', '"Decided by hand on "', "same"), hook = 'lines.push("Before the waiver run: lodge in this order.', m3 = mutT(hook, 'if (isO(C.record)) lines.push("The app ranks this list best."); ' + hook, "beside"), m4 = mutT(hook, 'if (!isO(C.record)) lines.push("Decided by the manager."); ' + hook, "own"), m5 = mutT(hook, 'lines.push("The app ranks this list best."); ' + hook, "always");
+    const m0 = mutT('"Decided by hand on " + C.record.at', '"Decided by hand on " + C.record.at', "same"), hook = 'lines.push("Before the waiver run: lodge in this order.', m3 = mutT(hook, 'if (isO(C.record)) lines.push("The app ranks this list best."); ' + hook, "beside"), m4 = mutT(hook, 'if (!isO(C.record)) lines.push("Decided by the manager."); ' + hook, "own"), m5 = mutT(hook, 'lines.push("The app ranks this list best."); ' + hook, "always");
     ok("mutation: a copy that says the app chose the list, leaves the reason out, adds a line in other words beside it, says on the builder's own list that somebody decided it, or prints one more sentence on every list, is caught, each alone; the same copy with nothing changed passes",
       [m0, m1, m2, m3, m4, m5].every(Boolean) && saysOk(m0) && [m1, m2, m3, m4, m5].every((m) => !saysOk(m)), [["unchanged", m0], ["words", m1], ["reason", m2], ["beside", m3], ["own list", m4], ["every list", m5]].filter((x) => !x[1]).map((x) => "the " + x[0] + " copy did not load").join("; "), true); }
   ok("E-233 before the run the text says how each line is measured, prints no chance of landing (the planted odds are 100% and 0%) and points to the app's Lands column; the next run's time is in South African time",

@@ -209,6 +209,11 @@ try {
   } else { const E0 = MCB.MCEngine.create(MCB.MC); MCP = { MC: MCB.MC, PLAN: F("solioPlanArmbands")(F("c1PlanArmbands")(MCB.PLAN, E0), MCB.PRE), PRE: MCB.PRE, E: E0 }; }
 } catch (e) { MCP = null; MC_PRERUN_NOTE = "threw " + (e && e.message); }
 if (BUILT_SETTLED) console.log("# pre-settle phase: " + MC_PRERUN_NOTE);
+/* E-315 (31 Dec 2026): on a block whose wildcard fifteen was picked for the weeks after it (timing.latest.reshuffle.pinned) the Plan tab and the landing
+   speak of two fifteens for one week. The checks written for two wildcard WEEKS hold their sentences on the same block with that mark taken off (every
+   figure the same); MCP_PIN is the block as it ships, and the E-315 checks further down hold the sentences the mark brings. */
+const MCP_PIN = MCP;
+try { if (MCP && MCP.PLAN.timing.latest.reshuffle.pinned) { MCP = Object.assign({}, MCP, { PLAN: JSON.parse(JSON.stringify(MCP.PLAN)) }); delete MCP.PLAN.timing.latest.reshuffle.pinned; } } catch (e) { /* a block without that plan */ }
 /* E-203 (21 Nov 2026): after the week's waiver run the build writes a two-part Draft sheet (PRE.claims.phase "free": now
    and next). MCP_SETTLED is the same block with waivers processed and that sheet: the shipped PRE when it is already
    two-part, else one built here with the same builder on the flipped copy, so the settled panels are reached whichever
@@ -216,6 +221,8 @@ if (BUILT_SETTLED) console.log("# pre-settle phase: " + MC_PRERUN_NOTE);
 let MCP_SETTLED = null;
 try {
   const MCs = JSON.parse(JSON.stringify(MCB.MC)); MCs.draft.waiversProcessed = true;
+  // E-315: the settled copies hold the app's own rule; a list the week signs by hand is held by its own checks (planted there)
+  if (MCs.intel) delete MCs.intel.signings;
   // E-219: always rebuilt here with this code's buildDraftSheet (the week-first sheet), never the shipped PRE's, so a block baked
   // by an older builder cannot stand in for the rule under test
   const ANs = require(path.join(ROOT, "src", "mc_analysis.js")), Ms = MCB.MCEngine.create(MCs);
@@ -2286,7 +2293,7 @@ console.log("--- v110 D2 · the Classic plan panel ---");
 
   // Part G, measured here on the component alone (the browser gate in smoke.cjs adds the header and the tab strip)
   {
-    const words = wordsOf(h1);
+    const shipped = tryRender("TabPlan", props({ mc: MCP_PIN })), words = shipped.ok ? wordsOf(shipped.html) : -1;   // E-315: the block as it ships, a pinned fifteen's words included
     assert("D2-the-plan-tab-first-paint-stays-under-the-500-word-gate-on-the-component-alone", words > 0 && words < 500, words + " visible words");
   }
 })();
@@ -5543,7 +5550,7 @@ console.log("--- 4D · the pitch view, the season runway and the certainty range
     const hexIn = function (html) { return (stripStyle(html).match(/#[0-9a-fA-F]{3,8}\b/g) || []).length; };
     assert("V4D-gate-no-hex-colour-in-the-new-views'-markup", hexIn(sqR.html) + hexIn(plR.html) + hexIn(drR.html) + hexIn(rPlay.html) === 0, "");
     // first paint: the views sit behind a closed section, a closed reveal and a closed section, so the word counts do not move
-    const fp = function (name, tab) { const r = tryRender(name, tabProps(name, UI(tab))); return r.ok ? { w: wordsOf(r.html), has: /data-testid="(pitch-classic|pitch-draft|plan-runway|sure-bar)"/.test(r.html) } : { w: -1, has: true }; };
+    const fp = function (name, tab) { const r = tryRender(name, tabProps(name, UI(tab), name === "TabPlan" ? { mc: MCP_PIN } : null)); return r.ok ? { w: wordsOf(r.html), has: /data-testid="(pitch-classic|pitch-draft|plan-runway|sure-bar)"/.test(r.html) } : { w: -1, has: true }; };
     const f1s = fp("TabSquad", "squad"), f1p = fp("TabPlan", "plan"), f1d = fp("TabDraft", "draft");
     console.log("       first paint words (components, static render): Squad " + f1s.w + " · Plan " + f1p.w + " · Draft " + f1d.w);
     assert("V4D-gate-first-paint-of-Squad-Plan-and-Draft-is-under-500-words-and-draws-none-of-the-new-views", [f1s, f1p, f1d].every(function (x) { return x.w > 0 && x.w < 500 && !x.has; }), [f1s, f1p, f1d].map(function (x) { return x.w + (x.has ? " (a view drawn)" : ""); }).join(" / "));
@@ -6636,6 +6643,106 @@ if (MCP_SETTLED && MCP_SETTLED.PRE && MCP_SETTLED.PRE.claims && MCP_SETTLED.PRE.
   assert("E-219-the-settled-sheet-is-the-week-first-two-part-sheet", false, "no settled constructed block");
 }
 
+/* E-315 (31 Dec 2026): the free agents to sign after a run, decided by hand for one gameweek (pipeline/intel.js signings, read by
+   recordedSignings in src/mc_analysis.js). That evening the rule of 30 Nov ("this gameweek first") put "Sign Justin, drop Branthwaite" on the
+   front card for a quarter of a point in GW19 that cost more than a point in GW20, against the advice the manager had been sent. Planted here
+   on the settled block whose sheet has lines, so the rule's answer and the hand's are both there in any week. An empty list is a decision. */
+{
+  const B3 = MCP_SETTLED_LINES || MCP_SETTLED, AN3 = require(path.join(ROOT, "src", "mc_analysis.js")), g3 = B3 ? Number(B3.MC.gw.next) : 0, AT3 = "1 Jan 2027, 09:00 SAST", WHY3 = "A reason planted by this check.";
+  const seen3 = {}, key3 = function (p) { return p.n + "|" + p.t; }; if (B3) B3.MC.players.forEach(function (p) { seen3[key3(p)] = (seen3[key3(p)] || 0) + 1; });
+  const plant3 = function (list, over, gw) {
+    const M3 = JSON.parse(JSON.stringify(B3.MC)); M3.intel = Object.assign({}, M3.intel, { signings: {} }); M3.intel.signings[String(gw || g3)] = Object.assign({ at: AT3, why: WHY3, list: list }, over || {});
+    const E3 = MCB.MCEngine.create(M3);
+    try { return { MC: M3, PLAN: B3.PLAN, PRE: Object.assign({}, B3.PRE, { claims: AN3.buildDraftSheet(E3, M3, MCB.PLAN.draft.pairs, { fitOnly: true }) }), E: E3 }; } catch (e) { return { err: String(e && e.message || e) }; }
+  };
+  if (assert("E-315-the-settled-block-to-plant-a-hand-list-on-is-there-and-its-rule-signs-somebody", !!B3 && B3.PRE.claims.now.length > 0, B3 ? B3.PRE.claims.now.length + " lines" : "no block")) {
+    const C3 = B3.PRE.claims, E3 = B3.E, dE3 = E3.CFG.draftEnd, near3 = function (a, b) { return Math.abs(a - b) <= 1e-9; };
+    const wk3 = function (sq) { const x = E3.bestXI(sq, g3); return x ? x.tot : 0; }, lines3 = function (a) { return a.map(function (q) { return q.add + ">" + q.drop; }).join(); };
+    const ros3 = E3.draftRoster(), ids3 = ros3.map(function (p) { return p.id; }), one3 = function (p) { return seen3[key3(p)] === 1; };
+    const free3 = B3.MC.players.filter(function (p) { return p.did && !p.do && p.ds === "a" && one3(p); }), fit3 = free3.filter(function (p) { return p.st === "a"; });
+    // (a) an empty list signs nobody, keeps the rule's own list beside it, and leaves the roster's worth as it is
+    const none3 = plant3([]), emptyOk = function (X) { const C = X.PRE.claims; return C.now.length === 0 && C.weekOnly.length === 0 && !!C.signRecord && C.signRecord.at === AT3 && C.signRecord.why === WHY3 && lines3(C.signRecord.own) === lines3(C3.now) && near3(C.valueAfter, C.valueNow); };
+    assert("E-315-an-empty-list-decided-by-hand-signs-nobody-and-keeps-the-rule's-own-list-beside-it", !none3.err && emptyOk(none3), none3.err || JSON.stringify(none3.PRE.claims.signRecord));
+    assert("E-315-mutation-the-rule's-own-sheet-is-not-read-as-an-empty-list-by-hand", !emptyOk({ PRE: { claims: Object.assign({}, C3, { signRecord: { at: AT3, why: WHY3, own: C3.now } }) } }) && !C3.signRecord, "");
+    // (b) a line the rule did not choose is lodged as given, with the engine's own figures on it, worked out here from the elevens
+    const d3 = ros3.filter(function (d) { return one3(d) && fit3.some(function (a) { return a.p === d.p && !C3.now.some(function (q) { return q.add === a.id; }); }); })[0];
+    const a3 = d3 ? fit3.filter(function (a) { return a.p === d3.p && !C3.now.some(function (q) { return q.add === a.id; }); })[0] : null;
+    const by3 = a3 ? plant3([[key3(a3), key3(d3)]]) : { err: "no other line to plant" }, sq3 = a3 ? ros3.map(function (p) { return p === d3 ? a3 : p; }) : [];
+    const lineOk = function (X) { const C = X.PRE.claims, l = C.now[0]; return C.now.length === 1 && l.add === a3.id && l.drop === d3.id && near3(l.gainWeek, wk3(sq3) - wk3(ros3)) &&
+      near3(l.gain, E3.squadValue(sq3, g3, dE3, false) - E3.squadValue(ros3, g3, dE3, false)) && near3(C.valueAfter, E3.squadValue(sq3, g3, dE3, false)) && C.weekOnly.length === (l.gain < 0 ? 1 : 0); };
+    assert("E-315-a-line-by-hand-is-lodged-as-given-with-the-engine's-own-figures", !by3.err && lineOk(by3), by3.err || a3.n + " for " + d3.n + " " + JSON.stringify(by3.PRE.claims.now[0]));
+    if (!by3.err) { const m3 = JSON.parse(JSON.stringify(by3.PRE.claims)); m3.now[0].gainWeek += 0.1; assert("E-315-mutation-a-wrong-figure-on-a-line-by-hand-is-caught", !lineOk({ PRE: { claims: m3 } }), ""); }
+    // (c) what the game would refuse, or a reader could not follow, stops the build by name
+    const bad3 = free3.filter(function (p) { return p.st !== "a"; })[0], off3 = a3 ? fit3.filter(function (p) { return p.p !== d3.p; })[0] : null, a4 = a3 ? fit3.filter(function (p) { return p.p === d3.p && p.id !== a3.id; })[0] : null;
+    const stops = a3 && off3 && a4 ? [["a player who cannot be signed", bad3 ? [[key3(bad3), key3(d3)]] : [[key3(d3), key3(d3)]], /is not a fit free agent/], ["a drop who is not his", [[key3(a3), key3(a4)]], /is not on the roster/],
+      ["another position", [[key3(off3), key3(d3)]], /is not position for position/], ["one drop for two signings", [[key3(a3), key3(d3)], [key3(a4), key3(d3)]], /is dropped twice/], ["no such player", [["Nobody|XXX", key3(d3)]], /names 0 players/]] : [];
+    const got3 = stops.map(function (x) { return [x[0], plant3(x[1]).err || "built", x[2]]; }).concat([["no reason", plant3([], { why: "" }).err || "built", /no date or no reason/], ["no list", plant3(null).err || "built", /it has no line/]]);
+    assert("E-315-a-list-the-game-would-refuse-or-without-its-reason-is-refused-by-name", stops.length === 5 && got3.every(function (x) { return /signings list decided by hand cannot be lodged/.test(x[1]) && x[2].test(x[1]); }), got3.map(function (x) { return x[0] + ": " + x[1].split(": ").pop(); }).join(" · "));
+    const oth3 = plant3([], null, g3 + 1);
+    assert("E-315-a-list-for-another-gameweek-changes-nothing", !oth3.err && !oth3.PRE.claims.signRecord && lines3(oth3.PRE.claims.now) === lines3(C3.now), oth3.err || "");
+    // (d) the Draft tab and the landing say what was decided, when and why, and what the rule would have done
+    const words3 = function (mc) { const t = tryRender("TabDraft", { ctx: CTX, ui: uiFor("draft", true), on: ON, state: baseState, onLeague: noop, mc: mc }), l = tryRender("GwActionCard", { plan: PLAN, ctx: CTX, mode: "full", reveals: {}, onReveal: noop, onConfirm: noop, mc: mc });
+      const flat = function (r) { return r.ok ? visibleText(String(r.html).replace(/&amp;/g, "&")).replace(/&#x27;|&#39;/g, "'").replace(/\s+/g, " ") : "THREW " + (r.err && r.err.message); }; return { tab: flat(t), land: flat(l) }; };
+    const nm3 = function (id) { return E3.P[id].n; }, q3 = C3.now[0], wN = !none3.err ? words3(none3) : { tab: "", land: "" }, wR = words3(B3), wL = !by3.err ? words3(by3) : { tab: "", land: "" };
+    const saysNone = function (w) { return w.tab.indexOf("Sign nobody before the GW" + g3 + " deadline. Decided by hand on " + AT3 + ". " + WHY3 + " The app's own rule, GW" + g3 + " points first, would sign " + nm3(q3.add) + " for " + nm3(q3.drop) + " (") >= 0 &&
+      /nothing to sign|Sign nobody before/.test(w.land) && w.land.indexOf("Sign " + nm3(q3.add) + ", drop") < 0; };
+    assert("E-315-the-Draft-tab-and-the-landing-say-sign-nobody-with-the-date-the-reason-and-the-rule's-own-pick", saysNone(wN), wN.tab.slice(Math.max(0, wN.tab.indexOf("Sign nobody")), wN.tab.indexOf("Sign nobody") + 260) + " · " + wN.land.slice(0, 200));
+    assert("E-315-mutation-the-rule's-own-sheet-does-not-pass-for-it", !saysNone(wR) && wR.tab.indexOf("Decided by hand") < 0 && wR.land.indexOf("Sign " + nm3(q3.add) + ", drop " + nm3(q3.drop)) >= 0, wR.land.slice(0, 200));
+    assert("E-315-a-line-by-hand-is-the-landing's-instruction-and-never-ranked-by-the-rule's-words", !by3.err && wL.land.indexOf("Sign " + a3.n + ", drop " + d3.n) >= 0 && wL.tab.indexOf("in this order. Decided by hand on " + AT3 + ". " + WHY3) >= 0 && wL.tab.indexOf("Ranked by GW" + g3 + " points first") < 0, wL.land.slice(0, 200));
+  }
+}
+
+/* E-315: the words around a wildcard fifteen picked for the weeks after it. Planted, so any week's block holds them: the plan's first squad, played as the
+   wildcard of a one-week window, against the squad he owns today standing in as the solver's one-week best; the weeks it is worth are summed here from
+   the elevens. The page of 31 Dec said "Wildcard 1 in GW19 instead of GW19", "Waiting for GW19 costs about 2.2 points" and "chasing January costs
+   nothing, so it is a free choice" of two fifteens for the same week. */
+if (assert("E-315-there-is-a-plan-to-plant-a-pinned-fifteen-on", !!(MCP_PIN && MCP_PIN.PLAN && MCP_PIN.PLAN.plan && MCP_PIN.PLAN.plan.weeks.length), "")) {
+  const E5 = MCP_PIN.E, Q5 = MCP_PIN.PLAN, w5 = JSON.parse(JSON.stringify(Q5.plan.weeks[0])), g5 = Number(w5.gw), to5 = g5 + 4, one5 = function (x) { return (Math.round(x * 10) / 10).toFixed(1); }, r5 = function (x) { return String(Math.round(x)); };
+  const own5 = E5.classicSquad().squad.map(function (p) { return p.id; }), mine5 = w5.squad.slice(), men5 = function (a) { return a.map(function (i) { return E5.P[i]; }); };
+  const wk5 = function (a, g) { const x = E5.bestXI(men5(a), g); return x.tot + x.capV; }, held5 = function (a) { let t = 0; for (let g = g5; g <= to5; g++) t += wk5(a, g); return t; };
+  const week5 = function (a, chip) { const x = E5.bestXI(men5(a), g5); return { gw: g5, chip: chip, squad: a.slice(), xi: x.xi.map(function (p) { return p.id; }), bench: x.bench.map(function (p) { return p.id; }), gk2: x.benchGk ? x.benchGk.id : null, cap: x.cap.id, vice: x.vice.id, in: [], out: [], hits: 0, ep: x.tot + x.capV, epNet: x.tot + x.capV }; };
+  const pMine = wk5(mine5, g5), pBest = pMine + 2.3, pNever = pMine - 3.1;   // the solver's one-week figure is planted above the plan's, as on 31 Dec
+  const world5 = function (mark) {
+    const P = JSON.parse(JSON.stringify(Q5)), res = function (t, wks) { return { ok: true, total: t, obj: t, gap: 0, status: "Optimal", weeks: wks }; }, sc = function (v) { return { gameweek: v, month: v, season: v }; };
+    P.plan = Object.assign({}, P.plan, { weeks: [Object.assign({}, w5, week5(mine5, "wildcard"), { in: w5.in || [], out: w5.out || [] })], total: pMine, managerChoice: "wildcard GW" + g5, fixedWeek: null }); delete P.plan.freeHitGw;
+    P.freeHit = []; P.timing = { now: res(pBest, [week5(own5, "wildcard")]), later: res(pNever, [week5(own5, null)]), never: res(pNever, [week5(own5, null)]),
+      latest: Object.assign(res(pMine, [week5(mine5, "wildcard")]), { constructed: true, from: "never", reshuffle: Object.assign({ gw: g5, changes: 9 }, mark ? { weekBest: pBest, pinned: { from: g5, to: to5, cost: 98.2 } } : {}) }) };
+    const first = function (k) { const x = week5(k, "wildcard"); return { gw: g5, chip: "wildcard", cap: x.cap, vice: x.vice, in: [], out: [], hits: 0, xi: x.xi, bench: x.bench, gk2: x.gk2 }; }, ch = [{ gw: g5, chip: "wildcard" }];
+    P.horizons = { month: { id: 7, name: "January", start: g5, stop: to5, banked: 0, bankedWeeks: [] }, seasonBanked: 0, tol: 0, plan: sc(pMine), lenses: {}, best: { gameweek: "now", month: "now", season: "now" },
+      candidates: [{ key: "plan", label: "This plan", score: sc(pMine), first: first(mine5), chips: ch }, { key: "now", label: "The solver's wildcard week", score: sc(pBest), first: first(own5), chips: ch }] };
+    return { MC: MCP_PIN.MC, PLAN: P, PRE: MCP_PIN.PRE, E: E5 };
+  };
+  const flat5 = function (r) { return r.ok ? visibleText(String(r.html).replace(/&amp;/g, "&")).replace(/&#x27;|&#39;/g, "'").replace(/\s+/g, " ") : "THREW " + (r.err && r.err.message); };
+  const tab5 = function (mc, open) { return flat5(tryRender("TabPlan", { ctx: CTX, ui: { mode: "full", tab: "plan", open: {}, reveals: open ? { "pl-choice": true, "pl-horizons": true, "pl-latest": true, "plan-season-how": true } : {} }, on: ON, plan: PLAN, mc: mc })); };
+  const Mk = world5(true), Un = world5(false), pin5 = F("pinnedFifteen")(Mk), j5 = held5(mine5), k5 = held5(own5), near5 = function (a, b) { return Math.abs(a - b) < 1e-6; };
+  assert("E-315-the-two-fifteens-are-valued-over-the-weeks-the-pinned-one-was-picked-for-each-held", !!pin5 && pin5.from === g5 && pin5.to === to5 && near5(pin5.jan, j5) && near5(pin5.rival, k5) && near5(pin5.mine, pMine) && near5(pin5.best, pBest), JSON.stringify(pin5) + " want " + one5(j5) + " and " + one5(k5));
+  assert("E-315-without-the-mark-or-with-another-fifteen-in-the-plan-nothing-is-pinned", F("pinnedFifteen")(Un) === null && F("pinnedFifteen")((function () { const X = world5(true); X.PLAN.plan.weeks[0].squad = X.PLAN.plan.weeks[0].squad.slice(1).concat([-1]); return X; })()) === null && F("pinnedFifteen")(null) === null && F("pinnedFifteen")({ PLAN: {} }) === null, "");
+  const span5 = "GW" + g5 + " to GW" + to5, aheadT = one5(Math.abs(j5 - k5)) + (j5 >= k5 ? " ahead of" : " behind") + " that squad.";
+  const wantAll = ["for GW" + g5 + " alone; yours", "GW" + g5 + " " + one5(pMine) + " " + one5(pBest), "GW" + g5 + "\u2013" + to5 + ", no transfer " + r5(j5) + " " + r5(Math.max(j5, k5)),
+    "This fifteen was picked for " + span5 + ". In GW" + g5 + " it is " + one5(pBest - pMine) + " short of the best squad for that week alone; over " + span5 + " it is " + aheadT,
+    "held with no transfer: your fifteen " + r5(j5) + ", that squad " + r5(k5) + "."];
+  const never5 = /Waiting for GW|free choice|as late as (the rules allow|possible)|instead of GW|short of the best January|To GW\d+ \d+ \(\+/;
+  const once5 = "Its fifteen was picked for " + span5 + ", so it gives up about " + one5(pBest - pMine) + " points in GW" + g5 + " against the best squad for that week alone.";
+  const says5 = function (t) { return wantAll.filter(function (x) { return t.indexOf(x) < 0; }); }, tOpen = tab5(Mk, true), tShut = tab5(Mk, false), tUn = tab5(Un, true);
+  assert("E-315-the-Plan-tab-says-what-the-pinned-fifteen-gives-up-this-week-and-what-it-is-worth-over-its-own-weeks", says5(tOpen).length === 0 && !never5.test(tOpen) && tShut.indexOf("THREW") < 0, (says5(tOpen).length ? "missing \u00ab" + says5(tOpen).join("\u00bb \u00ab") + "\u00bb" : "") + " " + ((never5.exec(tOpen) || [])[0] || ""));
+  /* the 505-word first paint of the evening of 31 Dec: the cost of the pinned fifteen was printed twice, in the horizons' verdict and under the timing.
+     It is said once: under the timing only where the block carries no horizons to say it. */
+  { const Nh = world5(true); delete Nh.PLAN.horizons; const tNh = tab5(Nh, false);
+    assert("E-315-what-the-pinned-fifteen-gives-up-is-said-once", tShut.indexOf(once5) < 0 && tShut.indexOf("This fifteen was picked for " + span5) >= 0 && tNh.indexOf(once5) >= 0 && tNh.indexOf("This fifteen was picked for ") < 0, tNh.indexOf("THREW") >= 0 ? tNh.slice(0, 160) : ""); }
+  assert("E-315-mutation-the-same-plan-without-the-mark-does-not-pass-and-keeps-the-sentences-for-two-weeks", says5(tUn).length > 0 && never5.test(tUn), "missing " + says5(tUn).length);
+  assert("E-315-the-Plan-tab-stays-under-the-500-word-gate-with-the-pinned-fifteen", [tShut, tab5(MCP_PIN, false)].every(function (t) { const n = t.split(" ").filter(Boolean).length; return n > 40 && n < 500; }), [tShut, tab5(MCP_PIN, false)].map(function (t) { return t.split(" ").filter(Boolean).length; }).join(" and ") + " words");
+  const why5 = function (mc) { const v = F("landingPlanView")(mc, CTX); return v && v.whyText ? v.whyText : ""; };
+  assert("E-315-the-landing's-reason-names-the-weeks-the-fifteen-was-picked-for", why5(Mk).indexOf("Classic: the wildcard fifteen is picked for " + span5 + ". It is worth " + r5(pMine) + " expected points in GW" + g5 + ", " + one5(pBest - pMine) + " under the best squad for that week alone, and " + r5(j5) + " over those weeks against " + r5(k5) + " for that squad") === 0 && why5(Un).indexOf("picked for") < 0, why5(Mk).slice(0, 240));
+  /* the season's line, on the block as it ships: only when that block carries the mark and its season was solved for this plan */
+  const sP = F("seasonView")(MCP_PIN), sU = F("seasonView")(MCP), marked = !!F("pinnedFifteen")(MCP_PIN);
+  assert("E-315-the-season-line-sets-the-pinned-fifteen-against-the-squad-for-one-week" + (marked ? "" : " (no pinned fifteen on this block: the line for two weeks stands)"), !sP.ok || (marked ? new RegExp("^Full season, to GW\\d+ \\(model\\)\\. Your fifteen for GW\\d+ to GW\\d+: \\d+, [+\u2212][\\d.]+ against the solver's squad for GW\\d+ alone ").test(sP.line) && !never5.test(sP.line) && !/^Full season.*Your fifteen for/.test(sU.line) : sP.line === sU.line), sP.line);
+  { const tReal = tab5(MCP_PIN, true), hasSeason5 = sP.ok && tReal.indexOf("Best full season, to GW") >= 0;
+    assert("E-315-the-season-lens-calls-two-fifteens-level-and-never-a-free-choice" + (marked && hasSeason5 ? "" : " (no pinned fifteen with a season on this block)"), !(marked && hasSeason5) || !never5.test(tReal), (never5.exec(tReal) || [])[0] || ""); }
+  /* a fresh device reads the price he paid from FPL's own transfer record, so its budget is the solver's */
+  const rec5 = MCB.MC.classic.sell, seed5 = F("seedState")(LIVE), paid5 = seed5.squad.filter(function (x) { return rec5[String(x.id)]; });
+  assert("E-315-a-fresh-device-starts-from-the-prices-he-paid", paid5.length === 15 && paid5.every(function (x) { return x.purchase === Math.round(rec5[String(x.id)].paid * 10); }), paid5.length + " of 15 on FPL's record");
+}
+
 /* The fix of 30 Nov 2026 (CI red on a1c9545): the pre-settle panels, handed the settled two-part sheet, left the rules computing
    "GWundefined expected NaN". Whatever sheet a Draft panel is handed (the other phase's, one without its week figures, one with junk
    in its numbers, an empty one), no Draft panel prints "NaN" or "undefined": it draws its own phase's honest fallback. Every Draft
@@ -6939,13 +7046,29 @@ console.log("--- E-229 · calibrated chances lead; drawn figures are named ---")
   /* NP8: the page follows its data. Each change is planted in a copy of the block and the engine rebuilt on it. */
   const world = function (f) { const M = JSON.parse(JSON.stringify(MCP.MC)), q = {}; M.players.forEach(function (p) { q[p.id] = p; }); f(M, q); return { MC: M, PLAN: MCP.PLAN, PRE: MCP.PRE, E: MCB.MCEngine.create(M) }; };
   const one = N.classic.fifteen.filter(function (i) { return c.xi.indexOf(by[i].n) >= 0; })[0], notMine = N.classic.fifteen.filter(function (i) { return !MCP.E.classicSquad().squad.some(function (p) { return p.id === i; }); })[0];
-  const hurt = V(world(function (M, q) { q[one].st = "i"; q[one].cop = 0; }), "classic", NEXT_T);
+  /* E-314: a start chance on file outranks the game's flag, and the table never lists a flagged player (bake.cjs A7), so a planted injury takes his row off too */
+  const offTable = function (M, p) { Object.keys((M.intel && M.intel.start) || {}).forEach(function (g) { if (Number(g) >= N.gw) delete M.intel.start[g][p.n + "|" + p.t]; }); };
+  const hurt = V(world(function (M, q) { q[one].st = "i"; q[one].cop = 0; offTable(M, q[one]); }), "classic", NEXT_T);
   assert("NP8-an-injury-in-the-data-is-named-and-takes-the-player-out-of-the-eleven", c.warn.join().indexOf(by[one].n + " (0%") < 0 && hurt.ok && hurt.warn.join().indexOf(by[one].n + " (0% to play)") >= 0 && hurt.xi.split(". Captain")[0].split(/[;,] /).indexOf(by[one].n) < 0, hurt.warn.join(" ") + " · " + hurt.xi);
   const dear = V(world(function (M, q) { q[notMine].pr += 3; }), "classic", NEXT_T);
   assert("NP8-a-price-rise-that-breaks-the-budget-is-said", dear.ok && /over what you can spend/.test(dear.warn.join()) && !/over what you can spend/.test(c.warn.join()), dear.warn.join(" "));
   const k0 = N.draft.claims[0], rival = Object.keys(MCP.MC.draft.rosters).filter(function (x) { return x !== MCP.MC.draft.me; })[0];
-  const gone = V(world(function (M, q) { q[k0["in"]].do = rival; }), "draft", NEXT_T), mine = V(world(function (M, q) { q[k0["in"]].do = M.draft.me; M.draft.rosters[M.draft.me] = M.draft.rosters[M.draft.me].filter(function (i) { return i !== k0.out; }).concat([k0["in"]]); }), "draft", NEXT_T);
+  /* E-315 (31 Dec 2026): a block pulled after the run already holds the claims that landed, so each case first puts them all back to before it
+     (the player in the pool, the man he replaced on the roster) and then plants its own */
+  const give = function (M, q, id, who) { Object.keys(M.draft.rosters).forEach(function (r) { M.draft.rosters[r] = M.draft.rosters[r].filter(function (i) { return i !== id; }); }); if (who) { M.draft.rosters[who] = M.draft.rosters[who].concat([id]); q[id].do = who; q[id].ds = "o"; } else { delete q[id].do; q[id].ds = "a"; } };
+  const before = function (M, q) { M.draft.waiversProcessed = false; N.draft.claims.forEach(function (c) { give(M, q, c["in"], null); give(M, q, c.out, M.draft.me); }); };
+  const land = function (M, q, c) { give(M, q, c.out, null); give(M, q, c["in"], M.draft.me); };
+  const gone = V(world(function (M, q) { before(M, q); give(M, q, k0["in"], rival); }), "draft", NEXT_T), mine = V(world(function (M, q) { before(M, q); land(M, q, k0); }), "draft", NEXT_T);
   assert("NP8-a-claim-taken-by-a-rival-and-a-claim-already-landed-are-each-said-and-their-player-is-only-in-the-eleven-when-he-is-his", gone.ok && mine.ok && gone.claims[0].state === "gone" && gone.xi.indexOf(by[k0["in"]].n) < 0 && mine.claims[0].state === "done", gone.claims[0].why + " · " + mine.claims[0].why);
+  /* E-315: once the run has gone, a block pulled after it reports what landed and draws the eleven he owns; a block from before it, read after it,
+     still calls its projection hypothetical */
+  { const wvT = Date.parse(((MCP.MC.draft.events || {})[String(N.gw)] || {}).wv) + 3600000, after = function (f) { return function (M, q) { before(M, q); M.gw.next = N.gw; M.draft.waiversProcessed = true; N.draft.claims.forEach(function (c) { land(M, q, c); }); if (f) f(M, q); }; };
+    const Wa = world(after(null)), va = V(Wa, "draft", wvT), vl = V(world(after(function (M, q) { give(M, q, k0["in"], rival); give(M, q, k0.out, M.draft.me); })), "draft", wvT), vh = V(world(before), "draft", wvT);
+    const own11 = Wa.E.bestXI(Wa.E.draftRoster(), N.gw).xi.map(function (p) { return p.n; }).sort().join(), names = function (v) { return v.xi.replace(/\.$/, "").split(/[;,] /).sort().join(); };
+    const reports = function (v) { return v.ok && !/hypothetical/.test(v.status) && v.settled !== true && v.claims.length === N.draft.claims.length && v.claims.every(function (c) { return c.state === "done" && c.why === "landed, yours now"; }) && names(v) === own11 && !/with every claim|with none/.test(v.lines.join(" ")); };
+    assert("E-315-a-block-pulled-after-the-run-says-what-landed-and-draws-the-eleven-he-owns", isFinite(wvT) && reports(va), va.status + " · " + va.claims.map(function (c) { return c.name + " " + c.why; }).join(", ") + " · " + va.lines.join(" "));
+    assert("E-315-a-claim-a-rival-took-at-the-run-is-said-to-have-gone-to-him", vl.ok && vl.claims[0].state === "gone" && vl.claims[0].why === "went to another team" && names(vl).split(",").indexOf(by[k0["in"]].n) < 0, vl.ok ? vl.claims[0].why : "not drawn");
+    assert("E-315-mutation-a-block-from-before-the-run-read-after-it-is-still-hypothetical-and-does-not-pass", vh.ok && /hypothetical/.test(vh.status) && vh.claims.every(function (c) { return c.state === "closed"; }) && !reports(vh), vh.status); }
   const top = r.board[0], down = V(world(function (M, q) { q[top.id].st = "u"; }), "redraft", NEXT_T);
   assert("NP8-a-player-who-leaves-the-league-leaves-the-board", down.ok && down.board.length === r.board.length && !down.board.some(function (x) { return x.id === top.id; }), down.ok ? down.board[0].name : "");
   assert("NP2-each-part-is-drawn-up-to-its-own-deadline-and-not-from-it", [["classic", N.classic.until], ["draft", N.draft.until], ["redraft", N.redraft.until]].every(function (x) { const t = Date.parse(x[1]); return V(MCP, x[0], t - 1).ok && none(V(MCP, x[0], t)) && none(V(MCP, x[0], NaN)); }), "");

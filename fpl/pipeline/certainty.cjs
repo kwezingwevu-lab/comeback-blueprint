@@ -314,12 +314,17 @@ function build(opts) {
     { key: "latest", id: "c-wc-latest", season: "latest" },
     { key: "never", id: "c-wc-never", season: "never" }
   ];
+  /* E-315: a wildcard fifteen pinned for more weeks than the window (timing.latest.reshuffle.pinned) is played in the solver's own wildcard week, so
+     that path is not "Wildcard 1 now" against a later one: it is the best squad for that week alone against the plan's fifteen. */
+  const pin0 = isO(T.latest) && isO(T.latest.reshuffle) && isO(T.latest.reshuffle.pinned) ? T.latest.reshuffle.pinned : null;
+  const PIN = pin0 && fin(pin0.from) && fin(pin0.to) && pin0.to > pin0.from && weeks0.length === 1 && weeks0[0].chip === "wildcard" && weeks0[0].gw === pin0.from ? pin0 : null;
+  const planLabel = PIN ? "your fifteen for GW" + PIN.from + " to GW" + PIN.to : "the plan of record";
   const labelOf = (k, p) => {
     const g = wcGw(p), held = fhHeld(p) ? ", free hit held" : "";
     if (g === null) return "no Wildcard 1 before GW" + (E.CFG.classicEnd + 1);
+    if (PIN && k === "now" && g === PIN.from) return "the best squad for GW" + g + " alone";
     return "Wildcard 1 " + (g === next ? "now" : "GW" + g) + (k === "nowFh" ? "" : held);
   };
-  const planLabel = "the plan of record";
   const gwsPlan = weeks0.map((w) => w.gw);
   const planSides = {}; let planWhy = null;
   if (!weeks0.length) planWhy = "no plan of record (data/plan.json)";

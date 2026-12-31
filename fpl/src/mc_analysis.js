@@ -372,6 +372,21 @@ function weekFirstSwaps(M, roster, pool, g, g1, opts) {
   }
   return { lines: lines, after: cur, checked: { agents: pool.length, pairs: pairs0 || 0 }, weekOnly: lines.filter(function (l) { return l.gain < 0; }) };
 }
+/* The figures weekFirstSwaps puts on its lines, for a list given in its order (E-315): the gameweek's best eleven, the points to the
+   horizon and to the month's end, each on the roster the lines above it leave. */
+function valuedSwaps(M, roster, list, g, g1, opts) {
+  opts = opts || {};
+  const mEnd = typeof opts.mEnd === "number" && opts.mEnd >= g ? Math.min(opts.mEnd, g1) : null, lines = [];
+  const wk = function (sq) { const x = M.bestXI(sq, g); return x ? x.tot : 0; };
+  let cur = roster.slice();
+  list.forEach(function (q) {
+    const after = cur.map(function (p) { return p.id === q.drop ? M.P[q.add] : p; });
+    const line = { add: q.add, drop: q.drop, gainWeek: wk(after) - wk(cur), gain: M.squadValue(after, g, g1, false) - M.squadValue(cur, g, g1, false) };
+    if (mEnd != null) line.gainMonth = M.squadValue(after, g, mEnd, false) - M.squadValue(cur, g, mEnd, false);
+    lines.push(line); cur = after;
+  });
+  return { lines: lines, after: cur, weekOnly: lines.filter(function (l) { return l.gain < 0; }) };
+}
 /* The most one window alone can reach (the manager's ask of 30 Nov 2026, "most points from any player, in each gameweek, month
    and the full season"): every fit free agent against every same-position original roster player, greedily, each step the swap
    that adds most to the best elevens over [a, b], until none adds more than MC_WEEK_UP. Each add once, each original player
@@ -591,22 +606,33 @@ function weekFirstClaims(M, DATA, pairs, opts) {
    Read back as ids for the data it is built on. Three things stop the build by name: a line the game would refuse, one a reader could not
    follow, and a claimed player the feed has flagged since (D2: no flagged player is lodged), so that the list is read again first. */
 function recordedClaims(M, DATA, gw) {
-  const R = DATA && DATA.intel && DATA.intel.claims ? DATA.intel.claims[String(gw)] : null;
+  return recordedList(M, DATA, gw, { key: "claims", what: "claims list", pool: M.waiverPool(), who: "a fit unowned player", ask: "asked for", none: false });
+}
+/* E-315 (31 Dec 2026): the free agents to sign after the run, decided by hand for one gameweek the same way: signings[gw] = { at, list, why }.
+   The rule of 30 Nov ("this gameweek first") signs a man for a fraction of a point now whatever he costs the week after, and it looks at
+   expected points, never at the two head-to-heads. An empty list is a decision too: sign nobody. The same three stops, by name. */
+function recordedSignings(M, DATA, gw) {
+  return recordedList(M, DATA, gw, { key: "signings", what: "signings list", pool: M.freeAgents(), who: "a fit free agent", ask: "signed", none: true });
+}
+function recordedList(M, DATA, gw, o) {
+  const R = DATA && DATA.intel && DATA.intel[o.key] ? DATA.intel[o.key][String(gw)] : null;
   if (!R) return null;
-  const no = function (why) { throw new Error("the GW" + gw + " claims list decided by hand cannot be lodged: " + why); };
+  const no = function (why) { throw new Error("the GW" + gw + " " + o.what + " decided by hand cannot be lodged: " + why); };
   if (typeof R.at !== "string" || !R.at || typeof R.why !== "string" || !R.why) no("it carries no date or no reason");
-  if (!Array.isArray(R.list) || !R.list.length) no("it has no line");
+  if (!Array.isArray(R.list) || (!R.list.length && !o.none)) no("it has no line");
   const all = Object.keys(M.P).map(function (k) { return M.P[k]; }), mine = new Set(M.draftRoster().map(function (p) { return p.id; }));
-  const open = new Set(M.waiverPool().filter(function (p) { return p.st === "a"; }).map(function (p) { return p.id; })), asked = new Set();
+  const open = new Set(o.pool.filter(function (p) { return p.st === "a"; }).map(function (p) { return p.id; })), asked = new Set(), gone = new Set();
   const one = function (k) { const hit = all.filter(function (p) { return p.n + "|" + p.t === k; }); if (hit.length !== 1) no(k + " names " + hit.length + " players"); return hit[0]; };
   return { at: R.at, why: R.why, list: R.list.map(function (q, i) {
     if (!Array.isArray(q) || q.length !== 2) no("line " + (i + 1) + " is not a player in and a player out");
     const a = one(q[0]), d = one(q[1]);
-    if (!open.has(a.id)) no(a.n + " is not a fit unowned player");
+    if (!open.has(a.id)) no(a.n + " is not " + o.who);
     if (!mine.has(d.id)) no(d.n + " is not on the roster");
     if (a.p !== d.p) no(a.n + " (" + M.POS[a.p] + ") for " + d.n + " (" + M.POS[d.p] + ") is not position for position");
-    if (asked.has(a.id)) no(a.n + " is asked for twice");
-    asked.add(a.id);
+    if (asked.has(a.id)) no(a.n + " is " + o.ask + " twice");
+    // a claim may name one drop on several lines (the backups under it); a signing is made at once, so its drop is gone for the next line
+    if (o.none && gone.has(d.id)) no(d.n + " is dropped twice");
+    asked.add(a.id); gone.add(d.id);
     return { add: a.id, drop: d.id };
   }) };
 }
@@ -625,7 +651,10 @@ function buildDraftSheet(M, DATA, pairs, opts) {
   const H = mcHorizon(M, DATA, opts), next = H.next, dEnd = H.dEnd, P = M.P;
   const fit = function (p) { return !!p && p.st === "a"; };
   // the manager's rule (30 Nov 2026, E-219): this gameweek's points first, the Draft horizon only breaks ties
-  const one = weekFirstSwaps(M, M.draftRoster(), M.freeAgents().filter(fit), next, dEnd, { mEnd: monthEndOf(DATA, next, dEnd) });
+  const mOpt = { mEnd: monthEndOf(DATA, next, dEnd) }, ruled = weekFirstSwaps(M, M.draftRoster(), M.freeAgents().filter(fit), next, dEnd, mOpt);
+  // E-315: a list decided by hand is the sign-now part, valued as the rule values its own; the rule's list is kept beside it
+  const rec = recordedSignings(M, DATA, next), one = rec ? Object.assign(valuedSwaps(M, M.draftRoster(), rec.list, next, dEnd, mOpt), { checked: ruled.checked }) : ruled;
+  if (rec) out.signRecord = { at: rec.at, why: rec.why, own: ruled.lines };
   const run = next + 1, evs = DATA.draft.events || {}, ev = evs[String(run)] || {};
   let nx = null, last = one.after;
   if (run <= dEnd && typeof ev.wv === "string") {
@@ -673,7 +702,7 @@ if (typeof module !== "undefined" && module.exports) {
     mcHorizon: mcHorizon, buildClaimSheet: buildClaimSheet, findTrades: findTrades, tradeGroups: tradeGroups,
     classicReviewSummary: classicReviewSummary, draftReviewSummary: draftReviewSummary, reviewSummary: reviewSummary,
     classicGameweekSim: classicGameweekSim, headToHead: headToHead, greedyTransfers: greedyTransfers, claimability: claimability, claimablePairs: claimablePairs,
-    buildDraftSheet: buildDraftSheet, recordedClaims: recordedClaims, weekFirstSwaps: weekFirstSwaps, weekFirstClaims: weekFirstClaims, MC_WEEK_RUNS: MC_WEEK_RUNS, MC_WEEK_SEED: MC_WEEK_SEED, MC_LIST_STEP: MC_LIST_STEP, MC_LIST_MAX: MC_LIST_MAX, MC_LIST_HZ_STEP: MC_LIST_HZ_STEP, MC_LIST_PASSES: MC_LIST_PASSES, windowBestSwaps: windowBestSwaps, monthEndOf: monthEndOf, MC_WEEK_UP: MC_WEEK_UP, MC_WEEK_TIE: MC_WEEK_TIE, sheetLines: sheetLines, greedySwaps: greedySwaps, waiverPlaceRange: waiverPlaceRange,
+    buildDraftSheet: buildDraftSheet, recordedClaims: recordedClaims, recordedSignings: recordedSignings, valuedSwaps: valuedSwaps, weekFirstSwaps: weekFirstSwaps, weekFirstClaims: weekFirstClaims, MC_WEEK_RUNS: MC_WEEK_RUNS, MC_WEEK_SEED: MC_WEEK_SEED, MC_LIST_STEP: MC_LIST_STEP, MC_LIST_MAX: MC_LIST_MAX, MC_LIST_HZ_STEP: MC_LIST_HZ_STEP, MC_LIST_PASSES: MC_LIST_PASSES, windowBestSwaps: windowBestSwaps, monthEndOf: monthEndOf, MC_WEEK_UP: MC_WEEK_UP, MC_WEEK_TIE: MC_WEEK_TIE, sheetLines: sheetLines, greedySwaps: greedySwaps, waiverPlaceRange: waiverPlaceRange,
     MC_SIGN_MIN_GAIN: MC_SIGN_MIN_GAIN, MC_SIGN_PER_POS: MC_SIGN_PER_POS, MC_PLACE_MAX_OPEN: MC_PLACE_MAX_OPEN,
     MC_SIM_DRAWS: MC_SIM_DRAWS, MC_SIM_SEED: MC_SIM_SEED, MC_H2H_DRAWS: MC_H2H_DRAWS, MC_H2H_SEED: MC_H2H_SEED,
     MC_CLAIM_RUNS: MC_CLAIM_RUNS, MC_CLAIM_SEED: MC_CLAIM_SEED, MC_PILOT_RUNS: MC_PILOT_RUNS, MC_PILOT_SEED: MC_PILOT_SEED,

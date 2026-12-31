@@ -154,7 +154,9 @@ function create(DATA, opts) {
   /* availability for a gameweek: 0..1 */
   function avail(p, gw) {
     const key = p.n + "|" + p.t, S = (DATA.intel && DATA.intel.start) || { 5: (DATA.intel && DATA.intel.start5) || {} }, ov = S[gw] && S[gw][key];
-    if (ov) return { a: null, pStart: ov.p, why: ov.why };
+    // E-314 (31 Dec 2026): a row read from the line-up pages (tab) speaks of a player the game had not flagged that day; once it flags him, the flag stands.
+    // A chance set by hand on dated news (no tab) still outranks the flag, which is what it is for.
+    if (ov && !(ov.tab && p.st !== "a")) return { a: null, pStart: ov.p, why: ov.why };
     if (p.st === "a") return { a: 1 };
     const ref = live >= gw ? live : next;                 // the gameweek the official flag speaks to
     const copNow = gw <= live ? (p.cpt != null ? p.cpt : p.cop) : p.cop;

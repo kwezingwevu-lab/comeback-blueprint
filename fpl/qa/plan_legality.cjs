@@ -402,6 +402,17 @@ if (PF.timing && PF.timing.now && PF.timing.later && PF.timing.never) {
     const mut = Object.assign({}, PF, { plan: Object.assign({}, T.now, { managerChoice: undefined }) });
     ok("E-206 mutation: the solver's own plan (wildcard GW" + wcOf(T.now).join(",") + ") kept as the plan of record goes red", !choiceKept(mut), "");
   }
+  /* E-315 (31 Dec 2026). The window of the GW19 run is GW19 alone, so the solver's wildcard is the best fifteen for one match. When data/next_plan.json
+     holds the fifteen decided for that gameweek and the weeks after it and says "pin", it is the plan of record's wildcard, and the week's own best
+     stays on the file beside it, so the page prints one wildcard and says what the longer view gives up. One function for the check and its mutations. */
+  const NPF = path.join(ROOT, "data", "next_plan.json"), NPJ = fs.existsSync(NPF) ? JSON.parse(fs.readFileSync(NPF, "utf8")) : null, idsOf = (a) => a.slice().sort((x, y) => x - y).join();
+  const pinOf = (np, pf) => { const c = np && np.classic, w = (pf.plan.weeks || []).find((x) => x.chip === "wildcard"); return c && c.pin === true && w && w.gw === np.gw ? { fifteen: c.fifteen, week: w } : null; };
+  const pinKept = (np, pf) => { const q = pinOf(np, pf), r = pf.timing && pf.timing.latest && pf.timing.latest.reshuffle; return !q || (idsOf(q.fifteen) === idsOf(q.week.squad) && !!r && !!r.pinned && typeof r.weekBest === "number" && r.weekBest >= q.week.ep - 0.005); };
+  const pin0 = pinOf(NPJ, PF);
+  ok("E-315: a wildcard fifteen decided for longer than its week is the plan of record's, with the week's own best kept beside it", pinKept(NPJ, PF),
+    pin0 ? "GW" + NPJ.gw + " to GW" + NPJ.classic.to + " · " + PF.plan.total + " this week against " + ((PF.timing.latest.reshuffle || {}).weekBest) + " for the week's own best" : "nothing pinned for this plan's wildcard week");
+  { const wc = (PF.plan.weeks || []).find((x) => x.chip === "wildcard"), np = wc ? { gw: wc.gw, classic: { pin: true, to: wc.gw, fifteen: wc.squad.slice(1).concat([-1]) } } : null;
+    if (np) ok("E-315 mutation: a pinned fifteen the plan of record does not play goes red", !pinKept(np, PF), ""); }
   /* E-209 (30 Nov 2026). The manager's rule: "Wildcard needs to be take for gw19 ... The other chips should be taken in
      December but in the gw that maximises points scored." Under his rules, while the free hit is in hand and the month
      holding the first planned week has a week for it, the plan of record plays the free hit and any bench boost inside
