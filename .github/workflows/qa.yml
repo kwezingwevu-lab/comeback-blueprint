@@ -16,7 +16,7 @@ concurrency:
 jobs:
   qa:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 80
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -24,7 +24,9 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps webkit
+      # the download once hung for the whole hour (28 Dec 2026): each try gets five minutes
+      - name: Install the WebKit browser
+        run: for i in 1 2 3; do timeout 300 npx playwright install --with-deps webkit && exit 0; done; exit 1
       - name: Chromium suite + PWA offline acceptance
         run: bash qa/run.sh
       - name: WebKit (Safari engine) acceptance
@@ -32,7 +34,7 @@ jobs:
       - name: Sweep every view across dates, seeds, modes and routes (390 px)
         run: node qa/sweep.js qa/ComebackBlueprint.html 390
       - name: dist/ is a faithful build of src/ (never hand-edited)
-        run: python3 build.py && git diff --exit-code -- dist/
+        run: python3 build.py && git add -N dist && git diff --exit-code -- dist/
       - uses: actions/upload-artifact@v4
         if: always()
         with:
