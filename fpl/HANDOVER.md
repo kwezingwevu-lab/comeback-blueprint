@@ -2,7 +2,7 @@
 
 The undated hand-over file for this build, in the nine headings of `docs/WORKING_ACROSS_APPS.md` (proposed in pull request 7, adopted by the repository owner on 21 December 2026, 22:24 SAST, in his words: "Adopt it"). Dated copies under `fpl/retests/` are history.
 
-Last written: 30 December 2026, after `claude/project-thread-3v9a8b` was merged onto `main` at f90432f so this branch carries the in-play checks, the origin snapshots and the §7.2 watcher. The GW18 lock notes below are otherwise as the Claude Code session left them. The GW18 lock notes below are otherwise as the Claude Code session left them. Sections 1 to 7 and 9 were brought up to date then; what they said before is in this file's history (d9fcd52). Written so that a session on a new machine can carry on from this file alone.
+Last written: 31 December 2026, after `main` at a863956 (the in-play player check and the official-score reconciliation, E-305 and E-306) was merged into `claude/project-thread-3v9a8b`. This branch had already been brought onto `main` at f90432f on 30 December, with the in-play checks, the origin snapshots and the §7.2 watcher. The GW18 lock notes below are otherwise as the Claude Code session left them. No full snapshot refresh was run. Written so that a session on a new machine can carry on from this file alone.
 
 ## 1. Owner
 

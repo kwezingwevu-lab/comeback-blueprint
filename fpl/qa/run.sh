@@ -17,7 +17,7 @@
 #   3  build           build.cjs → app/ + dist/
 #   4  tdz             the freshly built app
 #   A  cheap + deterministic   privacy · no_frozen · visual
-#   B  data                    validate_live · waiver_log · prices · cup_results · month_standings · verify.sh · pull_guard
+#   B  data                    validate_live · refresh_players · waiver_log · prices · cup_results · month_standings · verify.sh · pull_guard
 #   C  engine + render         unit_engine · components        (node, no browser)
 #   D  browser                 smoke · smoke_wk · realistic · buttons · rollover · webkit · ios · browser.py
 #   E  million-iteration       mc_full · mc_all
@@ -135,7 +135,7 @@ suite order
 
     0 lock · 1 tdz(sources) · 2 esbuild · 3 build · 4 tdz(built app)
     A privacy · no_frozen · visual
-    B validate_live · waiver_log · prices · cup_results · month_standings · verify.sh · pull_guard
+    B validate_live · refresh_players · waiver_log · prices · cup_results · month_standings · verify.sh · pull_guard
     C unit_engine · components
     D smoke · smoke_wk · realistic · buttons · rollover · webkit · ios · browser.py
     E mc_full · mc_all
@@ -635,6 +635,7 @@ node_suite qa/visual.cjs          # the contrast and layout assertions (audit_co
 # and 12.6 s against 74-93 ms for the rest. pull_guard stands up a real HTTP server.
 
 node_suite data/validate_live.cjs # the snapshot against CONTRACT §3 — 74 ms alone, 56 in order
+node_suite qa/refresh_players.cjs # in-play player check guards and official-score reconciliation, with planted faults
 node_suite qa/waiver_log.cjs      # the waiver model reproduces the league's own log, 74/74 (B6, E4) — 73 ms alone, 53 in order
 node_suite qa/prices.cjs          # selling prices against golden.classic.sell (A3) — 93 ms alone, 73 in order
 node_suite qa/parity.cjs          # the v111 engine module against golden.json, solver_in.json and the reference implementation (B1–B9, E2) — 3 611 ms alone
@@ -645,6 +646,7 @@ node_suite qa/certainty.cjs       # E-228: the chance one option beats another: 
 node_suite qa/forecast.cjs        # the finishing forecast stage: its own output on this block, deterministic, the app's schema, Now exact, ordering and monotonicity laws, rivals' chips, N3, privacy, a failed feed said, the record from every deadline (each with a mutation) — about 30 s
 node_suite qa/cup_results.cjs     # Overall Cup vs club cups, anonymisation and preview note
 node_suite qa/month_standings.cjs # due monthly league standings verification
+node_suite qa/matchups.cjs        # E-259: every cup and head-to-head match, week by week, in both games
 node_suite qa/solio.cjs           # E-236: the second view (Solio Analytics): parser total on junk, matching by id, the cutoff, the level rule and every decision kind, the gameweek and deadline guards, the record never overwritten after a deadline, the scoring on hand numbers, the Part J verdict, determinism, the stale path; each rule with a mutation — about 30 s
 node_suite_arg qa/plan_legality.cjs --plan=data/plan.json   # every week of the shipped plan obeys the rules; the ledger replayed, never the solver's fields (E3, C1–C3, C5, §7.1 §7.9 §7.10) — 469 ms alone; a missing plan file is a FAIL, not a skip; golden is not run here because its numbers were recorded on the reference data
 node_suite_args qa/plan_legality.cjs --plan=data/plan_reference.json --data=reference/v109/app/data.json --golden=reference/v109/app/golden.json   # the reference input re-solved by the ported optimiser (proven optimal within 0.5%) against the C acceptance in golden.json; the acceptance is the spec's, with its tolerance, and an objective at least the recorded incumbent's (E-106) — 55/55 on 27 Sep, every acceptance check mutation-proven
