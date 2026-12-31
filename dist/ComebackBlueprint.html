@@ -4086,8 +4086,8 @@ function renderRest(ov){const lab=document.getElementById("restTime"),bar=docume
   if(arc){const rem=_restEnd?Math.max(0,(_restEnd-Date.now())/1000):0,fr=over?1:(_restDur>0?Math.min(1,rem/_restDur):0);arc.style.strokeDashoffset=(REST_RING_C*(1-fr)).toFixed(2);}}
 function restTick(){if(!_restEnd)return;const rem=(_restEnd-Date.now())/1000;
   if(rem>0){_restLeft=Math.ceil(rem);if(_restOver){_restOver=false;}renderRest();return;}
-  _restLeft=0;const ov=Math.floor(-rem);if(!_restOver){_restOver=true;restDone();}
-  if(ov>=REST_OVER_MAX){restStop();return;}renderRest(ov);}
+  _restLeft=0;const ov=Math.floor(-rem);if(ov>=REST_OVER_MAX){restStop();return;}
+  if(!_restOver){_restOver=true;restDone();}renderRest(ov);}
 function restDone(){if(navigator.vibrate)try{navigator.vibrate([120,60,120]);}catch(e){}
   if(_beepNodes.length){window.__beeps=(window.__beeps||0)+1;_beepNodes=[];_beepAt=0;}else restBeep(); // the scheduled beep plays on its own; the counter marks the moment
   const b=document.getElementById("restTimer");if(b){b.classList.remove("flash");void b.offsetWidth;b.classList.add("flash");clearTimeout(_restFlashT);_restFlashT=setTimeout(()=>b.classList.remove("flash"),1300);}}
@@ -4097,16 +4097,60 @@ function restBeep(){window.__beeps=(window.__beeps||0)+1;try{if(!_actx)return;re
 function restBeepCancel(){_beepNodes.forEach(n=>{try{n.g.disconnect();}catch(e){}try{n.o.stop(0);}catch(e){}});_beepNodes=[];_beepAt=0;}
 function restBeepPlan(){restBeepCancel();try{if(!_actx||!_restEnd||_restOver)return;const rem=(_restEnd-Date.now())/1000;if(rem<=0.05)return;const t=_actx.currentTime+rem;_beepNodes=restBeepNodes(t);_beepAt=t;}catch(e){_beepNodes=[];_beepAt=0;}}
 function restHtml(){const h=document.documentElement;h.classList.toggle("rest-on",restShown());h.classList.toggle("rest-big",restShown()&&_restBig);}
-function restStop(){clearInterval(_restInt);restBeepCancel();_restLeft=0;_restEnd=0;_restOver=false;const b=document.getElementById("restTimer");if(b)b.classList.remove("show","over","flash");restHtml();}
-function startRest(sec){const bar=document.getElementById("restTimer");if(!bar)return;_restEnd=Date.now()+sec*1000;_restDur=sec;_restLeft=sec;_restOver=false;bar.classList.remove("over","flash");bar.classList.add("show");restHtml();renderRest();restAudioPrime();restBeepPlan();clearInterval(_restInt);_restInt=setInterval(restTick,500);}
+// A rest belongs to this tab and edition, never to backups or the shared training log.
+// Store the original deadline on user actions only. A reload must not add rest time.
+function restKey(){return "blueprint.rest.v1:"+location.pathname;}
+function restRemember(){
+  try{
+    if(_restEnd)sessionStorage.setItem(restKey(),JSON.stringify({end:_restEnd,dur:_restDur,big:_restBig}));
+    else sessionStorage.removeItem(restKey());
+  }catch(e){/* The live timer still works with storage disabled. */}
+}
+function restUnlock(){
+  document.removeEventListener("pointerdown",restUnlock,true);
+  document.removeEventListener("keydown",restUnlock,true);
+  if(_restEnd>Date.now()){restAudioPrime();restBeepPlan();}
+}
+function restRecover(){
+  let raw=null;
+  try{raw=sessionStorage.getItem(restKey());}catch(e){restResync();return;}
+  if(raw===null){if(_restEnd)restStop();return;}
+  let saved;
+  try{saved=JSON.parse(raw);}catch(e){}
+  const now=Date.now();
+  if(!saved||!Number.isSafeInteger(saved.end)||!Number.isSafeInteger(saved.dur)||saved.dur<1||
+     saved.dur>3600||typeof saved.big!=="boolean"||saved.end>now+saved.dur*1000||
+     now-saved.end>=REST_OVER_MAX*1000){restStop();return;}
+  const bar=document.getElementById("restTimer");if(!bar)return;
+  clearInterval(_restInt);restBeepCancel();
+  _restEnd=saved.end;_restDur=saved.dur;
+  _restOver=_restEnd<=now; // already elapsed, do not replay the alert
+  bar.classList.remove("flash");bar.classList.add("show");
+  restBigSet(saved.big);restTick();
+  if(!_restEnd)return;
+  _restInt=setInterval(restTick,500);
+  if(!_restOver){
+    if(_actx&&_actx.state==="running")restBeepPlan();
+    else{
+      document.addEventListener("pointerdown",restUnlock,true);
+      document.addEventListener("keydown",restUnlock,true);
+    }
+  }
+  restSay(_restOver?"Rest finished":"Rest resumed, "+restMMSS(_restLeft)+" left");
+}
+function restStop(){clearInterval(_restInt);restBeepCancel();_restLeft=0;_restEnd=0;_restOver=false;restUnlock();restRemember();const b=document.getElementById("restTimer");if(b)b.classList.remove("show","over","flash");restHtml();}
+function startRest(sec){const bar=document.getElementById("restTimer");if(!bar)return;_restEnd=Date.now()+sec*1000;_restDur=sec;_restLeft=sec;_restOver=false;bar.classList.remove("over","flash");bar.classList.add("show");restHtml();renderRest();restAudioPrime();restBeepPlan();restRemember();clearInterval(_restInt);_restInt=setInterval(restTick,500);}
 function restResync(){if(_restEnd){restTick();if(_restEnd&&!_restOver)restBeepPlan();}}
-function restShift(d){if(!_restEnd)return;if(_restOver){if(d>0)startRest(d);return;}_restEnd+=d*1000;if(d<0&&_restEnd<Date.now())_restEnd=Date.now(); /* P3V2-1: -15 with less than 15 s left ends the rest at +0:00, never at the overshoot */ if(d>0)_restDur+=d;restBeepCancel();restTick();if(_restEnd&&!_restOver)restBeepPlan();}
+function restShift(d){if(!_restEnd)return;if(_restOver){if(d>0)startRest(d);return;}_restEnd+=d*1000;if(d<0&&_restEnd<Date.now())_restEnd=Date.now(); /* P3V2-1: -15 with less than 15 s left ends the rest at +0:00, never at the overshoot */ if(d>0)_restDur+=d;restRemember();restBeepCancel();restTick();if(_restEnd&&!_restOver)restBeepPlan();}
 function restBigSet(on){_restBig=!!on;const b=document.getElementById("restTimer"),m=document.getElementById("restBig");if(b)b.classList.toggle("big",_restBig);if(m){m.setAttribute("aria-expanded",_restBig?"true":"false");const _bl=document.getElementById("restBigLbl");if(_bl)_bl.textContent=_restBig?"Show the small timer":"Show a bigger timer";}restHtml();}
 function wireRest(){if(_restWired)return;_restWired=true;const end=document.getElementById("restEnd"),plus=document.getElementById("restPlus"),minus=document.getElementById("restMinus"),big=document.getElementById("restBig");
   if(end)end.addEventListener("click",restStop);
   if(plus)plus.addEventListener("click",()=>{if(_restEnd&&!_restOver)restShift(15);else startRest(15);});
   if(minus)minus.addEventListener("click",()=>{if(_restEnd&&!_restOver)restShift(-15);});
-  if(big)big.addEventListener("click",()=>restBigSet(!_restBig));}
+  if(big)big.addEventListener("click",()=>{restBigSet(!_restBig);restRemember();});
+  window.addEventListener("pagehide",restBeepCancel);
+  window.addEventListener("pageshow",e=>{if(e.persisted)restRecover();});
+  restRecover();}
 function restToastBottom(){const b=document.getElementById("restTimer");if(!b||!b.classList.contains("show"))return "";if(_restBig){const r=b.getBoundingClientRect();return Math.round(innerHeight-r.top+10)+"px";}return "calc(150px + env(safe-area-inset-bottom))";}
 /* ===== Tech layer: wake lock, auto-progression, lift analytics, region tracker, Claude check-in, scan body fat ===== */
 var _wl=null,_wlPending=false,wakeOn=load("cb2_wakelock",true),curLiftKey=null;
