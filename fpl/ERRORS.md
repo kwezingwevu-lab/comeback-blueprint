@@ -3994,3 +3994,10 @@ CAUSE: not established. The step imports with the same `python3` the install use
 FIX: `.github/workflows/gate.yml` prints the interpreter used by the step, and installs the same `package.json` pin once if the import fails there. If the import still fails, the step still fails by name. The browser suite itself is unchanged.
 RULE: a check that depends on a package installed by an earlier step should install it itself, from the same pin, and say which interpreter it found.
 TEST: the gate on the pushed commit; read the step's interpreter line in its log.
+
+### E-319 · v110 · closed · the Command tab's full-page histogram moved past its tolerance after the GW19 plan (31 Dec 2026)
+WHAT: `qa/browser.py` failed on the Command tab's full-page luminance histogram on the CI runner and locally (5.09 and 5.59 points against 4.5), dark and light. The screenshot read and looked right: the page is longer because it now shows the GW19 plan.
+CAUSE: expected. qa/browser.py's own notes say that refreshed data and a deliberate change move the histogram and that `--write-baseline` re-records it.
+FIX: `python3 qa/browser.py --write-baseline` on this container, then the suite again: 185 of 185. The new baseline is the only change in qa/browser.py.
+RULE: a baseline is re-recorded only after the screenshot has been looked at and it reads right.
+TEST: qa/browser.py 185/185.
