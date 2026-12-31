@@ -29991,6 +29991,26 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
     }
     return res;
   }
+  function secondSetWindows(live) {
+    let empty = { doubles: [], blanks: [], verified: !1 };
+    try {
+      let ids = new Set(live.teams.map((t) => t.id)), pairs = /* @__PURE__ */ new Set(), matches2 = /* @__PURE__ */ new Set(), weeks = new Map(live.events.map((e) => [e.id, e.deadline_time]));
+      if (ids.size !== 20 || weeks.size !== 38 || live.fixtures.length !== 380) return empty;
+      let undatedWeeks = /* @__PURE__ */ new Set();
+      for (let f of live.fixtures) {
+        let pair = f.team_h + "/" + f.team_a;
+        if (!Number.isInteger(f.id) || matches2.has(f.id) || pairs.has(pair) || f.team_h === f.team_a || !ids.has(f.team_h) || !ids.has(f.team_a) || f.event != null && !weeks.has(f.event)) return empty;
+        matches2.add(f.id), pairs.add(pair), f.event != null && !(Date.parse(f.kickoff_time) > Date.parse(weeks.get(f.event))) && undatedWeeks.add(f.event);
+      }
+      let published = chipWindows(live), eligible = (w) => {
+        let due = weeks.get(w.event), month = new Date(due).getUTCMonth();
+        return w.event >= CHIP_SETS[1].from && w.event <= CHIP_SETS[1].to && month >= 2 && month <= 5 && !undatedWeeks.has(w.event);
+      };
+      return { verified: !0, doubles: published.doubles.filter(eligible), blanks: published.blanks.filter(eligible) };
+    } catch {
+      return empty;
+    }
+  }
   function chipSolver(ctx, opts) {
     var res = {
       ok: !1,
@@ -30026,18 +30046,26 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
           usedChips[st + ":" + nm] = evt, res.used.push({ set: st, chip: nm, event: evt });
         }
       });
-      for (var cand = [], si = 0; si < CHIP_SETS.length; si++) {
+      for (var reserved = gameOnly ? null : secondSetWindows(ctx.live), cand = [], si = 0; si < CHIP_SETS.length; si++) {
         var S = CHIP_SETS[si];
         res.sets.push({ set: S.set, from: S.from, to: S.to });
         for (var ci = 0; ci < CHIP_NAMES.length; ci++) {
           var chip = CHIP_NAMES[ci];
           if (usedChips[S.set + ":" + chip] === void 0) {
             var events = [];
-            chip === "BB" || chip === "TC" ? events = res.doubles.map(function(d) {
+            if (chip === "BB" || chip === "TC" ? events = res.doubles.map(function(d) {
               return d.event;
             }) : chip === "FH" ? events = res.blanks.map(function(b) {
               return b.event;
-            }) : events = [S.set === 1 && !gameOnly ? MANAGER_CHIPS.wc1Gw : ctx.nextEvent];
+            }) : events = [S.set === 1 && !gameOnly ? MANAGER_CHIPS.wc1Gw : ctx.nextEvent], S.set === 2 && !gameOnly) {
+              if (chip === "WC") {
+                res.reasons.push("Wildcard 2 is held for squad setup once doubles or blanks are confirmed.");
+                continue;
+              }
+              events = (chip === "FH" ? reserved.blanks : reserved.doubles).map(function(w2) {
+                return w2.event;
+              });
+            }
             for (var lo = S.set === 1 && !gameOnly ? Math.max(S.from, MANAGER_CHIPS.chipsFrom) : S.from, inSet = [], ei = 0; ei < events.length; ei++) {
               var ev = intOf(events[ei], 0);
               ev >= lo && ev <= S.to && ev >= ctx.nextEvent && inSet.push(ev);
@@ -32144,7 +32172,7 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
     let phases = MC2?.gw?.phases;
     if (!Array.isArray(phases) || !Number.isInteger(g)) return null;
     let jan = phases.find((p) => p.name === "January"), feb = phases.find((p) => p.name === "February");
-    if (!jan || !feb || feb.start !== jan.stop + 1 || g < jan.start || g > feb.stop) return null;
+    if (!jan || !feb || feb.start !== jan.stop + 1 || g < jan.start || g > CHIP_SETS[1].to) return null;
     let first = MC2.classic?.chipWindows?.find((w) => w.name === "wildcard" && w.from <= g && w.to === jan.start);
     return g === jan.start && first ? "wildcard" : "none";
   }
@@ -32277,6 +32305,7 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
     weeklyMonth,
     weeklyArmbands,
     monthChipPolicy,
+    secondSetWindows,
     wildcardReport,
     monthlyPath,
     monthlyOptions,
@@ -40093,7 +40122,7 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
         /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "scout-source", children: sastDate(week.deadline) + " SAST \xB7 " + fmt(week.total) + " cumulative" }),
         /* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", { children: player(week.captain) + " \xD72" }),
         /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "dim", children: "Vice \xB7 " + player(week.vice) }),
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "jan-summary", children: week.chip === "wildcard" ? report ? "Review the full squad in FPL and check the transfer cost is zero before saving." : "Activate Wildcard 1 before confirming these changes. Keep the new chip set for March or later." : week.changes.length ? "Use free transfers only. No chip." : "Roll the free transfer." }),
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "jan-summary", children: week.chip === "wildcard" ? report ? "Review the full squad in FPL and check the transfer cost is zero before saving." : "Activate Wildcard 1 before confirming these changes. Save all four new chips for confirmed doubles and blanks." : week.changes.length ? "Use free transfers only. No chip." : "Roll the free transfer." }),
         /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("dl", { children: [
           /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
             /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dt", { children: "Transfers" }),
@@ -40157,7 +40186,7 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
       ] }),
       /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("details", { children: [
         /* @__PURE__ */ (0, import_jsx_runtime.jsx)("summary", { children: "How the month was scored" }),
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { children: "Every week counts equally. Only the first Wildcard is used. It preserves your free transfers. Only plans with five free transfers for February qualify. We optimise all five lineups, captains and transfers together. We assume flat prices and preserve original selling discounts until a sale. No hits or extra chips." }),
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { children: "Every week counts equally. Only the first Wildcard is used. It preserves your free transfers. Save the full second chip set for the confirmed Double and Blank Gameweek phase after February. Only plans with five free transfers for February qualify. We optimise all five lineups, captains and transfers together. We assume flat prices and preserve original selling discounts until a sale. No hits or extra chips." }),
         /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { children: "Only unflagged players with a recent start and at least a 50% start estimate in the selected week qualify. The projection excludes automatic substitutions and vice-captain cover." }),
         /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", { children: [
           Number.isFinite(fixed) ? "The previous fixed Wildcard squad projected " + fmt(fixed) + " across the month with no further transfers or chips." : "",
@@ -42403,14 +42432,28 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
   function TabChips(props) {
     let policy = chipCommitment(props.mc, Number(props.ctx.now));
     if (policy) {
-      let jan = props.mc.MC.gw.phases.find((p) => p.name === "January"), feb = props.mc.MC.gw.phases.find((p) => p.name === "February"), first = props.mc.MC.gw.events.find((g) => g.id === jan.start), report = policy === "wildcard" && ownerWildcard(props.mc, Number(props.ctx.now));
+      let jan = props.mc.MC.gw.phases.find((p) => p.name === "January"), feb = props.mc.MC.gw.phases.find((p) => p.name === "February"), first = props.mc.MC.gw.events.find((g) => g.id === jan.start), report = policy === "wildcard" && ownerWildcard(props.mc, Number(props.ctx.now)), schedule = secondSetWindows(props.ctx.live), showWindows = (rows, prefix2) => rows.map((w2) => prefix2 + w2.event).join(", "), targets = [showWindows(schedule.doubles, "DGW"), showWindows(schedule.blanks, "BGW")].filter(Boolean).join(" \xB7 "), spent = new Set((props.ctx.live?.history?.chips || []).filter((c) => c.event > jan.start).map((c) => c.name)), chips = [
+        ["wildcard", "Wildcard 2", "Set up the squad once the schedule is confirmed."],
+        ["freehit", "Free Hit", "Cover the blank that costs the most starting places."],
+        ["bboost", "Bench Boost", "Target a double with strong minutes across all 15."],
+        ["3xc", "Triple Captain", "Target a different double with a reliable captain."]
+      ];
       return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "scout-report", "data-testid": "chip-commitment", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "scout-kicker", children: "January and February" }),
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("h2", { children: report ? "Wildcard 1 active" : policy === "wildcard" ? "Use Wildcard 1 only" : "Keep all four chips" }),
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "scout-kicker", children: "Classic \xB7 Chip strategy" }),
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("h2", { children: report ? "Wildcard 1 active" : policy === "wildcard" ? "Use Wildcard 1 only" : "Save chips for doubles and blanks" }),
         /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { children: report ? "Confirmed by you. Finalise your squad by " + sastDate(first.dl) + " SAST. You keep your banked transfers." : policy === "wildcard" ? "Confirm Wildcard 1 in the official game by " + sastDate(first.dl) + " SAST. You keep your banked transfers." : "The first Wildcard deadline has passed." }),
         /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { children: "GW" + (jan.start + 1) + "\u2013" + feb.stop + " \xB7 Free transfers only. No Wildcard, Free Hit, Triple Captain or Bench Boost." }),
         policy === "wildcard" ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { children: "Keep five free transfers for GW" + feb.start + ", the first February deadline." }) : null,
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "jan-tip", children: "Reassess for GW" + (feb.stop + 1) + " in March. Mission Control cannot submit moves." })
+        /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { "data-testid": "chip-reserve", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", { children: "Double and Blank Gameweeks" }),
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { children: "Save the second set for the confirmed DGW and BGW phase after February. Use one chip per gameweek." }),
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "jan-tip", children: schedule.verified ? targets ? "Review these fixture changes before making a decision \xB7 " + targets : "No eligible doubles or blanks in the saved calendar. Hold all remaining chips." : "Fixture list incomplete. Hold all remaining chips." }),
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dl", { children: chips.map(([key, title, advice]) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
+            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dt", { children: title }),
+            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dd", { children: spent.has(key) ? "Already used" : advice })
+          ] }, key)) }),
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("small", { children: "Recheck the official schedule before committing. Mission Control cannot play chips." })
+        ] })
       ] });
     }
     let ctx = props.ctx, ui = props.ui, on = props.on, plan = props.plan, sec = function(id) {

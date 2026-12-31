@@ -6263,7 +6263,7 @@ function MonthlyBoard({E, phase, paths, source, report}) {
       <div className="dim">{"Vice · "+player(week.vice)}</div>
       <div className="jan-summary">{week.chip==="wildcard" ?
         report ? "Review the full squad in FPL and check the transfer cost is zero before saving." :
-        "Activate Wildcard 1 before confirming these changes. Keep the new chip set for March or later." :
+        "Activate Wildcard 1 before confirming these changes. Save all four new chips for confirmed doubles and blanks." :
         week.changes.length ? "Use free transfers only. No chip." : "Roll the free transfer."}</div>
       <dl>
         <div><dt>Transfers</dt><dd>{week.chip==="wildcard" ? week.changes.length+(report?.moves===0 ? " proposed changes" : " changes on Wildcard 1") :
@@ -6297,7 +6297,7 @@ function MonthlyBoard({E, phase, paths, source, report}) {
     </details>
     <div className="jan-tip">{"Smallest cash buffer · "+cash(lowCash)+". "}Future prices and fitness can change. Recheck the official game before each deadline.</div>
     <details><summary>How the month was scored</summary>
-      <p>Every week counts equally. Only the first Wildcard is used. It preserves your free transfers. Only plans with five free transfers for February qualify. We optimise all five lineups, captains and transfers together. We assume flat prices and preserve original selling discounts until a sale. No hits or extra chips.</p>
+      <p>Every week counts equally. Only the first Wildcard is used. It preserves your free transfers. Save the full second chip set for the confirmed Double and Blank Gameweek phase after February. Only plans with five free transfers for February qualify. We optimise all five lineups, captains and transfers together. We assume flat prices and preserve original selling discounts until a sale. No hits or extra chips.</p>
       <p>Only unflagged players with a recent start and at least a 50% start estimate in the selected week qualify. The projection excludes automatic substitutions and vice-captain cover.</p>
       <p>{Number.isFinite(fixed)?"The previous fixed Wildcard squad projected "+fmt(fixed)+" across the month with no further transfers or chips.":""} These are estimates. The full month takes priority over any single gameweek.</p>
     </details>
@@ -8432,15 +8432,32 @@ function TabChips(props) {
     const feb=props.mc.MC.gw.phases.find(p=>p.name==="February");
     const first=props.mc.MC.gw.events.find(g=>g.id===jan.start);
     const report=policy==="wildcard" && ownerWildcard(props.mc,Number(props.ctx.now));
+    const schedule=secondSetWindows(props.ctx.live);
+    const showWindows=(rows,prefix)=>rows.map(w=>prefix+w.event).join(", ");
+    const targets=[showWindows(schedule.doubles,"DGW"),showWindows(schedule.blanks,"BGW")].filter(Boolean).join(" · ");
+    const spent=new Set((props.ctx.live?.history?.chips||[]).filter(c=>c.event>jan.start).map(c=>c.name));
+    const chips=[["wildcard","Wildcard 2","Set up the squad once the schedule is confirmed."],
+      ["freehit","Free Hit","Cover the blank that costs the most starting places."],
+      ["bboost","Bench Boost","Target a double with strong minutes across all 15."],
+      ["3xc","Triple Captain","Target a different double with a reliable captain."]];
     return <div className="scout-report" data-testid="chip-commitment">
-      <div className="scout-kicker">January and February</div>
-      <h2>{report ? "Wildcard 1 active" : policy==="wildcard" ? "Use Wildcard 1 only" : "Keep all four chips"}</h2>
+      <div className="scout-kicker">Classic · Chip strategy</div>
+      <h2>{report ? "Wildcard 1 active" : policy==="wildcard" ? "Use Wildcard 1 only" : "Save chips for doubles and blanks"}</h2>
       <p>{report ? "Confirmed by you. Finalise your squad by "+sastDate(first.dl)+" SAST. You keep your banked transfers." :
         policy==="wildcard" ? "Confirm Wildcard 1 in the official game by "+sastDate(first.dl)+" SAST. You keep your banked transfers." :
         "The first Wildcard deadline has passed."}</p>
       <p>{"GW"+(jan.start+1)+"–"+feb.stop+" · Free transfers only. No Wildcard, Free Hit, Triple Captain or Bench Boost."}</p>
       {policy==="wildcard" ? <p>{"Keep five free transfers for GW"+feb.start+", the first February deadline."}</p> : null}
-      <div className="jan-tip">{"Reassess for GW"+(feb.stop+1)+" in March. Mission Control cannot submit moves."}</div>
+      <div data-testid="chip-reserve">
+        <h3>Double and Blank Gameweeks</h3>
+        <p>Save the second set for the confirmed DGW and BGW phase after February. Use one chip per gameweek.</p>
+        <div className="jan-tip">{!schedule.verified?"Fixture list incomplete. Hold all remaining chips." :
+          targets ? "Review these fixture changes before making a decision · "+targets :
+          "No eligible doubles or blanks in the saved calendar. Hold all remaining chips."}</div>
+        <dl>{chips.map(([key,title,advice])=><div key={key}><dt>{title}</dt>
+          <dd>{spent.has(key)?"Already used":advice}</dd></div>)}</dl>
+        <small>Recheck the official schedule before committing. Mission Control cannot play chips.</small>
+      </div>
     </div>;
   }
   const ctx = props.ctx, ui = props.ui, on = props.on, plan = props.plan;

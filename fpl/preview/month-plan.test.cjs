@@ -1,7 +1,7 @@
 "use strict";
 const {test}=require("node:test");
 const assert=require("node:assert/strict");
-const {monthChipPolicy, wildcardReport, monthlyPath, monthlyOptions}=require("../src/engine.js");
+const {monthChipPolicy, secondSetWindows, wildcardReport, monthlyPath, monthlyOptions}=require("../src/engine.js");
 const {monthCalendar}=require("./month-calendar.cjs");
 const {plans}=require("./month-plan.json");
 
@@ -54,12 +54,13 @@ test("the expiring chip is mandatory. A second chip is never a January option",(
     }
   }
 });
-test("the policy covers February and ends at the first March deadline",()=>{
+test("ordinary weekly recommendations keep the second chip set reserved beyond February",()=>{
   const {MC}=scenario();
   assert.equal(monthChipPolicy(MC,18),null);
   assert.equal(monthChipPolicy(MC,19),"wildcard");
   for(let gw=20;gw<=27;gw++) assert.equal(monthChipPolicy(MC,gw),"none");
-  assert.equal(monthChipPolicy(MC,28),null);
+  for(let gw=28;gw<=38;gw++) assert.equal(monthChipPolicy(MC,gw),"none");
+  assert.equal(monthChipPolicy(MC,39),null);
   MC.classic.chipWindows.shift();
   assert.equal(monthChipPolicy(MC,19),"none");
 });
@@ -178,4 +179,25 @@ test("the planner rejects every older proposal that spends the February reserve"
   assert.equal(proposals()[0].free,5);
   sample.month.plans={bank:path};
   assert.equal(proposals().length,0);
+});
+
+
+test("chip review requires confirmed later doubles and blanks from a complete schedule",()=>{
+  const live=structuredClone(require("../data/live.json"));
+  const home=live.fixtures.find(f=>f.event===32);
+  const away=live.fixtures.find(f=>f.event===33);
+  assert.ok(home && away);
+  const move=(row,gw)=>{
+    row.event=gw;
+    row.kickoff_time=new Date(Date.parse(live.events.find(e=>e.id===gw).deadline_time)+86400000).toISOString();
+  };
+  move(home,33);
+  let review=secondSetWindows(live);
+  assert.ok(review.verified && review.doubles.some(w=>w.event===33) && review.blanks.some(w=>w.event===32));
+  move(away,26);
+  assert.ok(!secondSetWindows(live).doubles.some(w=>w.event===26));
+  home.kickoff_time=null;
+  assert.ok(!secondSetWindows(live).doubles.some(w=>w.event===33));
+  live.fixtures.pop();
+  assert.deepEqual(secondSetWindows(live),{verified:false,doubles:[],blanks:[]});
 });

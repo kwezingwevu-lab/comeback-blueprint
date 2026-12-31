@@ -4229,6 +4229,34 @@ function chipValue(chip, event, ctx, opts) {
   return res;
 }
 
+// Only a complete home-and-away calendar can identify blanks safely.
+// A missing row, a duplicated match or a provisional date is not a chip signal.
+function secondSetWindows(live) {
+  const empty={doubles:[], blanks:[], verified:false};
+  try {
+    const ids=new Set(live.teams.map(t=>t.id)), pairs=new Set(), matches=new Set();
+    const weeks=new Map(live.events.map(e=>[e.id,e.deadline_time]));
+    if(ids.size!==20 || weeks.size!==38 || live.fixtures.length!==380) return empty;
+    const undatedWeeks=new Set();
+    for (const f of live.fixtures) {
+      const pair=f.team_h+"/"+f.team_a;
+      if(!Number.isInteger(f.id) || matches.has(f.id) || pairs.has(pair) || f.team_h===f.team_a ||
+         !ids.has(f.team_h) || !ids.has(f.team_a) || (f.event!=null && !weeks.has(f.event))) return empty;
+      matches.add(f.id);
+      pairs.add(pair);
+      if(f.event!=null && !(Date.parse(f.kickoff_time)>Date.parse(weeks.get(f.event)))) undatedWeeks.add(f.event);
+    }
+    const published=chipWindows(live);
+    const eligible=w=>{
+      const due=weeks.get(w.event);
+      const month=new Date(due).getUTCMonth();
+      return w.event>=CHIP_SETS[1].from && w.event<=CHIP_SETS[1].to &&
+        month>=2 && month<=5 && !undatedWeeks.has(w.event);
+    };
+    return {verified:true,doubles:published.doubles.filter(eligible),blanks:published.blanks.filter(eligible)};
+  } catch {return empty;}
+}
+
 // F8. Enumerate the confirmed doubles and blanks, price every chip in every window it could be
 // played in, then solve the two chip sets JOINTLY: each chip once per set, each set inside its
 // own expiry, never two chips in one gameweek.
@@ -4255,6 +4283,7 @@ function chipSolver(ctx, opts) {
       usedChips[st + ":" + nm] = evt;
       res.used.push({ set: st, chip: nm, event: evt });
     });
+    var reserved = gameOnly ? null : secondSetWindows(ctx.live);
     var cand = [];
     for (var si = 0; si < CHIP_SETS.length; si++) {
       var S = CHIP_SETS[si];
@@ -4266,6 +4295,15 @@ function chipSolver(ctx, opts) {
         if (chip === "BB" || chip === "TC") events = res.doubles.map(function (d) { return d.event; });
         else if (chip === "FH") events = res.blanks.map(function (b) { return b.event; });
         else events = [S.set === 1 && !gameOnly ? MANAGER_CHIPS.wc1Gw : ctx.nextEvent];
+        if (S.set===2 && !gameOnly) {
+          // WC valuation uses the first expiry. Keep WC2 for manual setup
+          // once a genuine window is known, never price it as WC1.
+          if (chip==="WC") {
+            res.reasons.push("Wildcard 2 is held for squad setup once doubles or blanks are confirmed.");
+            continue;
+          }
+          events=(chip==="FH" ? reserved.blanks : reserved.doubles).map(function(w){return w.event;});
+        }
         var lo = S.set === 1 && !gameOnly ? Math.max(S.from, MANAGER_CHIPS.chipsFrom) : S.from;   // E-181: the manager's GW13 floor binds set 1
         var inSet = [];
         for (var ei = 0; ei < events.length; ei++) {
@@ -6830,12 +6868,13 @@ function weeklyArmbands(E, gw, plan, eligible) {
 }
 
 // The opening January deadline is the only exception. Identify chips by
-// window, not activation date, and never spend the second set in Jan/Feb.
+// window. The ordinary weekly planner cannot spend a second-set chip.
+// Only the separate fixture-specific chip review can consider those.
 function monthChipPolicy(MC, g) {
   const phases=MC?.gw?.phases;
   if (!Array.isArray(phases) || !Number.isInteger(g)) return null;
   const jan=phases.find(p=>p.name==="January"), feb=phases.find(p=>p.name==="February");
-  if (!jan || !feb || feb.start!==jan.stop+1 || g<jan.start || g>feb.stop) return null;
+  if (!jan || !feb || feb.start!==jan.stop+1 || g<jan.start || g>CHIP_SETS[1].to) return null;
   const first=MC.classic?.chipWindows?.find(w=>w.name==="wildcard" && w.from<=g && w.to===jan.start);
   return g===jan.start && first ? "wildcard" : "none";
 }
@@ -7056,7 +7095,7 @@ function weeklyPlans(mc, ctx, sample, draft, now, locked) {
 if (typeof module !== "undefined" && module.exports) {
   module.exports = {
     weeklyCandidates, weeklyRisk, weeklyOutlook, weeklyPlans, weeklyWindow, weeklySampleValid, weeklyBenchmarks,
-    weeklyModel, weeklyClaims, weeklyRebuild, weeklyMonth, weeklyArmbands, monthChipPolicy, wildcardReport, monthlyPath, monthlyOptions,
+    weeklyModel, weeklyClaims, weeklyRebuild, weeklyMonth, weeklyArmbands, monthChipPolicy, secondSetWindows, wildcardReport, monthlyPath, monthlyOptions,
     classicOpponentPlans, draftOpponentPlans, knockoutOpponentPlans, poolOpponentPlans,
     ENGINE_VERSION: ENGINE_VERSION, SCORING: SCORING, REFRESH_PAIRS: REFRESH_PAIRS, DECAY: DECAY, PRIOR_PPS: PRIOR_PPS, FORMATIONS: FORMATIONS, SQUAD_SHAPE: SQUAD_SHAPE, POS_NAME: POS_NAME, TOURNAMENT_MODELS: TOURNAMENT_MODELS,
     num: num, intOf: intOf, clamp: clamp, isObj: isObj, kindOf: kindOf, arr: arr, errMsg: errMsg, okCtx: okCtx, idOf: idOf, idList: idList, elMap: elMap, elType: elType, uniq: uniq, sum: sum, sortNum: sortNum, quantile: quantile, nowMs: nowMs, combos: combos,
