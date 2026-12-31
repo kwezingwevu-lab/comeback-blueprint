@@ -272,6 +272,10 @@ jobs:
           test -f qa/browser.py || { echo "FAIL browser.py — qa/browser.py does not exist (suite not written)" 2>&1 | tee -a "$GATE_LOG"; exit 1; }
           command -v python3 >/dev/null || { echo "FAIL browser.py — no python3 on PATH" 2>&1 | tee -a "$GATE_LOG"; exit 1; }
           python3 -c 'import sys; print("interpreter python3 " + sys.version.split()[0])' 2>&1 | tee -a "$GATE_LOG"
+          echo "browser.py interpreter: $(python3 -c 'import sys; print(sys.executable, sys.version.split()[0])')" 2>&1 | tee -a "$GATE_LOG"
+          # E-317: on two runs of f865a7c this step found no Playwright for Python although the install step had just put the same pin in.
+          # The step installs the same pin once if its own interpreter cannot import it; the import check below still fails by name.
+          python3 -c 'import playwright.sync_api' 2>/dev/null || python3 -m pip install --disable-pip-version-check "playwright==$(node -p "require('./package.json').devDependencies.playwright")" 2>&1 | tee -a "$GATE_LOG"
           python3 -c 'import playwright.sync_api' || { echo "FAIL browser.py — Playwright for Python is not importable; the install step above did not take" 2>&1 | tee -a "$GATE_LOG"; exit 1; }
           set +e
           python3 qa/browser.py 2>&1 | tee -a "$GATE_LOG"

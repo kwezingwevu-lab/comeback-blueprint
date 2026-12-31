@@ -621,6 +621,35 @@ if (INTEL) {
     ok("A7 mutation: a list decided by hand with no time, dated after the run, with no reason, with an unknown club or with a line of one player is caught, and a good one passes",
       w({}) === 0 && w({ at: "22 Dec 2026" }) === 1 && w({ at: "25 Dec 2026, 13:01 SAST" }) === 1 && w({ why: "" }) === 1 && w({ list: [["One|ZZZ", "Two|" + club]] }) === 1 && w({ list: [["One|" + club]] }) === 1 && w({ list: [] }) === 1, ""); }
 
+  /* E-314 (31 Dec 2026): the line-up table of 28 December, read on the pull of the 31st, still gave eighteen flagged players the pages' chance to start: five
+     banned men stood at 23% to 92%. The table's rule had always been that a flagged player keeps the game's figure, but it was applied when the table was
+     made and never again. A table row now carries `tab` and the engine lets the game's flag stand over it (avail in src/mc_engine.js); a chance set by hand
+     has no `tab` and still outranks the flag. Checked on a copy of the block with the flag planted. */
+  if (fxBlock) {
+    const EM = require(path.join(ROOT, "src", "mc_engine.js")), nx = Number(fxBlock.gw.next), nameOf = (p) => p.n + "|" + p.t, seen = {}; fxBlock.players.forEach((p) => { seen[nameOf(p)] = (seen[nameOf(p)] || 0) + 1; });
+    const who = fxBlock.players.find((p) => p.st === "a" && seen[nameOf(p)] === 1 && p.mins > 500);
+    const figure = (row, st) => { const D = JSON.parse(JSON.stringify(fxBlock)), q = D.players.find((p) => p.id === who.id); q.st = st; q.cop = st === "a" ? 100 : 0; D.intel = Object.assign({}, D.intel, { start: { [nx]: { [nameOf(q)]: row } } }); const v = EM.create(D).avail(q, nx); return v.pStart != null ? v.pStart : v.a; };
+    const row = { p: 0.66, why: "Predicted line-ups, 28 Dec", tab: true }, hand = { p: 0.66, why: "By hand, 28 Dec" };
+    ok("A7 a start chance read from the line-up pages stands for a player the game has not flagged and gives way once it flags him; one set by hand stands either way (E-314)",
+      !!who && figure(row, "a") === 0.66 && figure(row, "s") === 0 && figure(hand, "a") === 0.66 && figure(hand, "s") === 0.66, who ? [figure(row, "a"), figure(row, "s"), figure(hand, "a"), figure(hand, "s")].join(" ") : "nobody to plant on");
+    const rows = []; Object.keys(INTEL.start || {}).filter((g) => Number(g) >= nx).forEach((g) => Object.keys(INTEL.start[g]).forEach((k) => { const o = INTEL.start[g][k]; if (/^Predicted line-ups:/.test(String(o.why))) rows.push(o); }));
+    ok("A7 every start chance read from the line-up pages for a gameweek still to come carries the mark the flag rule reads — " + rows.length + " rows", rows.every((o) => o.tab === true), rows.filter((o) => o.tab !== true).length + " without it");
+  }
+
+  /* E-315 (31 Dec 2026): a list of signings decided by hand speaks to the days between the run and the deadline, so it is dated between the two. An
+     empty list is a decision (sign nobody) and is held to its date and its reason like any other. */
+  const dlD = {}; { const ev = ((repo || got || {}).draft || {}).events || {}; Object.keys(ev).forEach((g) => { dlD[g] = Date.parse(ev[g] && ev[g].dl); }); }
+  const signBad = (g, c, wv, dl) => { const at = handAt(c && c.at), empty = !!(c && Array.isArray(c.list) && !c.list.length);
+    const bad = handBad(g, empty ? Object.assign({}, c, { list: [["One|" + Array.from(T)[0], "Two|" + Array.from(T)[0]]] }) : c, dl).map((x) => x.replace("'s waiver run", "'s Draft deadline"));
+    if (isFinite(at) && !(isFinite(wv) && at >= wv)) bad.push("dated before GW" + g + "'s waiver run");
+    return bad; };
+  const signs = Object.keys(INTEL.signings || {}), signOff = signs.map((g) => [g, signBad(g, INTEL.signings[g], wvOf[g], dlD[g])]).filter((x) => x[1].length);
+  ok("A7 every Draft signings list decided by hand (E-315) is dated between its gameweek's waiver run and its deadline, gives its reason and names every player by name and club — " + (signs.length ? "gameweeks " + signs.join(",") : "none on file"),
+    signOff.length === 0, signOff.map((x) => "GW" + x[0] + ": " + x[1].join(", ")).join(" · "));
+  { const club = Array.from(T)[0], wv0 = Date.UTC(2026, 11, 25, 11), dl0 = Date.UTC(2026, 11, 26, 11), good = { at: "25 Dec 2026, 15:20 SAST", why: "A reason long enough to read.", list: [] }, w = (o) => signBad(17, Object.assign({}, good, o), wv0, dl0).length;
+    ok("A7 mutation: a signings list dated before the run or after the deadline, with no reason or with a line of one player is caught, and an empty one with its date and reason passes",
+      w({}) === 0 && w({ list: [["One|" + club, "Two|" + club]] }) === 0 && w({ at: "25 Dec 2026, 12:59 SAST" }) === 1 && w({ at: "26 Dec 2026, 13:01 SAST" }) === 1 && w({ why: "" }) === 1 && w({ list: [["One|" + club]] }) === 1 && w({ list: null }) === 1, ""); }
+
   /* E-263 (22 Dec 2026, the independent read): the page prints the desk research baked into its block. A start chance or a claims list edited in
      pipeline/intel.js after the bake stayed out of the page with every suite green, so the block is held to the file as it stands. */
   { const same = (a, b) => JSON.stringify(a) === JSON.stringify(JSON.parse(JSON.stringify(b))), offIn = (I) => Object.keys(Object.assign({}, I, INTEL)).filter((k) => !same(I[k], INTEL[k] === undefined ? null : INTEL[k]) && !(I[k] === undefined && INTEL[k] === undefined));

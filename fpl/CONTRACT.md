@@ -354,11 +354,15 @@ The solve stage (27 Sep 2026) fixes two more facts of this file. First, `data/so
   replaces. `replaced` counts later pre-deadline copies whose figures changed as we read them. `published` is what the last build before the deadline
   printed on every lineup (`publishedOf`: the plan and as-is elevens in Classic, the as-is and field elevens in Draft; one decision printed on two lineups is
   one entry with both sources): an unusable last build, or one with no second view, empties it with a note.
-- **`PRE.nextPlan`** (`data/next_plan.json`, folded by precompute.cjs as it stands; null when absent, unreadable or not schema 2) `{schema 2, made, gw, hash, classic{until, title, status, to, fifteen[id],
+- **`PRE.nextPlan`** (`data/next_plan.json`, folded by precompute.cjs as it stands; null when absent, unreadable or not schema 2) `{schema 2, made, gw, hash, classic{until, title, status, to, pin?, fifteen[id],
   lines[]}, draft{until, title, status, first[{in, out}], claims[{in, out, note}]}, redraft{until, title, status, from, to, size, floors[4], hold{id: points}, rule, rounds[], limits[]}, solved{…}}`: the
   decisions only, for the gameweek after the solved one, written by hand from `handover/gw19-plan`. Classic ids, no rival's name. `nextPlanView(mc, part, now)` works out every figure, eleven, armband,
   bench, warning, claim state and rank with the ported engine on the page's own block; `ok:false` from `until` on, for an id the block lacks and for junk. `NextPlanPanel` draws `plan-next` (Plan),
   `df-next` and `df-redraft` (Draft); `nextPlanMenu(mc, now)` gives the menu's way in from either mode. It never touches the solved plan, the landing card or the claims sheet (components NP6).
+  `classic.pin: true` (E-315) makes that fifteen the wildcard of the week it names: pipeline/latest_wildcard.py fields it, keeps the week's own best as
+  `timing.latest.reshuffle.weekBest` and writes `reshuffle.pinned {from, to, cost}`, which `pinnedFifteen` in src/ui.jsx reads for the page's sentences.
+- **`INTEL.signings[gw]`** (`pipeline/intel.js`, E-315) `{at: "D Mon YYYY, HH:MM SAST", list: [["In|CLB", "Out|CLB"]], why}`, dated between that gameweek's waiver
+  run and its deadline; an empty list means sign nobody. `PRE.claims.signRecord {at, why, own[]}` carries it, `own` being the rule's own lines.
 - **`PRE.solio`** (`fold`, folded by precompute.cjs before the certainty build) `{ok, why, source, buildAsOf, gw, generatedAt, fetchedAt, deadlineIso, blockAsOf, stale,
   usable, unusable, ageH, staleH (stale only, else null), counts, cutoff, topN, boundOk, unknownKeys, players{id: {s, lists}}, level, tol, levelFrom, levelDraft, minGap, disagree, firstGw,
   tbFew, tieBreaks, record{weeks[{gw, generatedAt, hoursBefore, n, solio, ours, lead, scored, oursWhy}], verdict, tbTotals}}`.

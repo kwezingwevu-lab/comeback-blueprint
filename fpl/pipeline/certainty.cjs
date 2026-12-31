@@ -314,12 +314,17 @@ function build(opts) {
     { key: "latest", id: "c-wc-latest", season: "latest" },
     { key: "never", id: "c-wc-never", season: "never" }
   ];
+  /* E-315: a wildcard fifteen pinned for more weeks than the window (timing.latest.reshuffle.pinned) is played in the solver's own wildcard week, so
+     that path is not "Wildcard 1 now" against a later one: it is the best squad for that week alone against the plan's fifteen. */
+  const pin0 = isO(T.latest) && isO(T.latest.reshuffle) && isO(T.latest.reshuffle.pinned) ? T.latest.reshuffle.pinned : null;
+  const PIN = pin0 && fin(pin0.from) && fin(pin0.to) && pin0.to > pin0.from && weeks0.length === 1 && weeks0[0].chip === "wildcard" && weeks0[0].gw === pin0.from ? pin0 : null;
+  const planLabel = PIN ? "your fifteen for GW" + PIN.from + " to GW" + PIN.to : "the plan of record";
   const labelOf = (k, p) => {
     const g = wcGw(p), held = fhHeld(p) ? ", free hit held" : "";
     if (g === null) return "no Wildcard 1 before GW" + (E.CFG.classicEnd + 1);
+    if (PIN && k === "now" && g === PIN.from) return "the best squad for GW" + g + " alone";
     return "Wildcard 1 " + (g === next ? "now" : "GW" + g) + (k === "nowFh" ? "" : held);
   };
-  const planLabel = "the plan of record";
   const gwsPlan = weeks0.map((w) => w.gw);
   const planSides = {}; let planWhy = null;
   if (!weeks0.length) planWhy = "no plan of record (data/plan.json)";
@@ -349,7 +354,12 @@ function build(opts) {
        Set against itself it printed a 50% call with a range of nothing, and its season line carried the two solves' noise.
        Its sides stay in the family above, so every other entry draws exactly as before. */
     const sigOf = (s) => JSON.stringify([s.side.xi.map((p) => p.id), s.side.bench.map((p) => p.id), s.side.benchGk ? s.side.benchGk.id : null, s.side.captain.id, s.side.vice ? s.side.vice.id : null, !!s.side.tc, s.sure]);
+    /* E-312 (31 Dec 2026): nor is a path whose eleven, armbands and hits are the plan's in every week. On the GW19 block the two
+       wildcard solves differed in one bench player and the entry called the plan "likely" the better (0.14 on a mean of 0.03). A
+       Bench Boost week carries its bench in xi (pathSide), so there a bench player still tells two sides apart. */
+    const elevenOf = (s) => JSON.stringify([s.side.xi.map((p) => p.id).sort((x, y) => x - y), s.side.captain.id, s.side.vice ? s.side.vice.id : null, !!s.side.tc, s.sure]);
     if (gwsPlan.every((g) => sigOf(po.ss[g]) === sigOf(planSides[g]))) { const why = "this path is the plan of record"; fail(q.id, "classic", "wildcard-timing", a, planLabel, why, gwsPlan); fail(q.id + "-season", "classic", "wildcard-timing", a, planLabel, why, gwsPlan); return; }
+    if (gwsPlan.every((g) => elevenOf(po.ss[g]) === elevenOf(planSides[g]))) { const why = "this path fields the plan of record's eleven every week; only the bench differs"; fail(q.id, "classic", "wildcard-timing", a, planLabel, why, gwsPlan); fail(q.id + "-season", "classic", "wildcard-timing", a, planLabel, why, gwsPlan); return; }
     const meta = { game: "classic", kind: "wildcard-timing", a, b: planLabel, ka: q.key, kb: "plan", shrink: "searched",
       limits: ["Both paths are scored as fixed line-ups with no re-optimisation as news arrives; the worth of holding the wildcard to react to injuries is not priced."] };
     const sideOf = (g, s) => (s === "a" ? po.ss[g].side : planSides[g].side), sureOf = (g, s) => (s === "a" ? po.ss[g].sure : planSides[g].sure);

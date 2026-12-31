@@ -130,7 +130,7 @@ ok("MCEngine.create(MC) runs and " + played.length + " of " + MC.players.length 
 {
   const S = (MC.intel && MC.intel.start) || {}, bad = []; let n = 0;
   Object.keys(S).forEach((g) => Object.keys(S[g]).forEach((k) => {
-    const p = M.byKey[k]; if (!p) return; n++;
+    const p = M.byKey[k]; if (!p || (S[g][k].tab === true && p.st !== "a")) return; n++;   // E-314: a table row gives way to the game's flag (qa/bake.cjs A7 holds it)
     const other = +g + 20 <= last ? +g + 20 : 1, here = M.avail(p, +g), there = M.avail(p, other);
     if (here.pStart !== S[g][k].p || there.pStart != null) bad.push(k + " GW" + g + " " + here.pStart + " / GW" + other + " " + there.pStart);
   }));
@@ -142,7 +142,7 @@ ok("MCEngine.create(MC) runs and " + played.length + " of " + MC.players.length 
   hurt.forEach((p) => {
     const back = Date.parse(p.ret + "T00:00:00Z");
     for (let g = ref + 1; g <= M.CFG.classicEnd; g++) {
-      if (S[g] && S[g][p.n + "|" + p.t]) continue;           // a dated override speaks for that week instead
+      if (S[g] && S[g][p.n + "|" + p.t] && S[g][p.n + "|" + p.t].tab !== true) continue;           // a dated override set by hand speaks for that week instead
       const dl = Date.parse(M.deadline[g]), prev = Date.parse(M.deadline[g - 1]), a = M.avail(p, g).a;
       if (dl < back) { before++; if (a !== 0) wrong.push(who(p) + " GW" + g + " before " + p.ret + " a " + a); }
       else if (prev >= back) { after++; if (a !== 1) wrong.push(who(p) + " GW" + g + " after " + p.ret + " a " + a); }

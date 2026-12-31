@@ -72,7 +72,9 @@ if (choice && T.never) {
     " The proof's tolerance is about " + f1(tol) + " points.";
 } else if (T && T.later && T.never) {
   const lw = (T.later.weeks || []).find((x) => x.chip === "wildcard");
-  timing = (wc ? " Wildcard in GW" + (lw ? lw.gw : "a later week") + " instead: " + f2(T.later.total) + " (" + sgn(T.later.total - pl.total) + ")."
+  // E-310 (31 Dec 2026): in the last week the chip can be played there is no later week to price
+  timing = (wc && gw >= last ? " GW" + gw + " is the last week the wildcard can be played."
+    : wc ? " Wildcard in GW" + (lw ? lw.gw : "a later week") + " instead: " + f2(T.later.total) + " (" + sgn(T.later.total - pl.total) + ")."
     : " The wildcard: " + (wcWeek ? "the plan plays it in GW" + wcWeek.gw : "the plan keeps it to GW" + last) + "; the best plan that holds it until GW" + (gw + 1) + " or later is worth " + f2(T.later.total) + (lw ? " (wildcard GW" + lw.gw + ")" : "") + ".") +
     " Never: " + f2(T.never.total) + " (" + sgn(T.never.total - pl.total) + ")." +
     (T.latest ? " Wildcard as late as the rules allow, GW" + ((T.latest.weeks || []).slice(-1)[0] || {}).gw + ": " + f2(T.latest.total) + " (" + sgn(T.latest.total - pl.total) + "), built from the never plan, a floor." : "") +
@@ -161,7 +163,10 @@ let draft = "**Draft GW" + gw + ": " + (cl.length ? cl.length + (MC.draft.waiver
           : "you claim " + (nr.place_min === nr.place_max ? ordN(nr.place_min) : ordN(nr.place_min) + (nr.place_max === nr.place_min + 1 ? " or " : " to ") + ordN(nr.place_max)) + " of " + nr.of +
             (nr.place_min === nr.place_max ? "" : ", set by the table after GW" + nr.order_after);
         const worth = cs && isFinite(cs.valueAfter) && isFinite(cs.valueNow) ? " Roster " + f1(cs.valueNow) + " today, " + f1(cs.valueAfter) + " after the signings (Draft expected points to GW" + M.CFG.draftEnd + ")." : "";
-        return (cl.length ? "Sign now, as free agents, in this order: " + cl.join("; ") + "." + worth + " " : "Nothing to sign now: no fit free agent raises GW" + gw + "'s best eleven, or is worth a move by GW" + M.CFG.draftEnd + " at no cost to it. ") +
+        const hand = cs && cs.signRecord ? cs.signRecord : null, own0 = hand && Array.isArray(hand.own) && hand.own.length ? hand.own[0] : null;   // E-315
+        return (cl.length ? "Sign now, as free agents, in this order: " + cl.join("; ") + "." + worth + " " + (hand ? "Decided by hand on " + hand.at + ": " + hand.why + " " : "")
+          : hand ? "Sign nobody before the GW" + gw + " deadline. Decided by hand on " + hand.at + ": " + hand.why + (own0 ? " The app's own rule, GW" + gw + " points first, would sign " + nm(own0.add) + " for " + nm(own0.drop) + "." : "") + " "
+          : "Nothing to sign now: no fit free agent raises GW" + gw + "'s best eleven, or is worth a move by GW" + M.CFG.draftEnd + " at no cost to it. ") +
           (nr ? (nx.length ? "Cannot be signed this week, so claim at the next waiver run (" + sast(nr.waivers) + ", " + where + "; each drop assumes the signings above): " + nx.join("; ") + ". "
                            : "Nobody locked is worth a claim at the next waiver run (" + sast(nr.waivers) + (where ? ", where " + where.replace(/^you claim/, "you pick") : "") + "). ") + colTxt
               : "The next waiver run falls after the re-draft. ");

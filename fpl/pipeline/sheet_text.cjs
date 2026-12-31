@@ -66,6 +66,7 @@ function sheetText(PRE, MC, ENG) {
       const now = Array.isArray(C.now) ? C.now : [], NX = isO(C.next) ? C.next : null, nxt = NX && Array.isArray(NX.claims) ? NX.claims : [];
       lines.push("After the waiver run." + (isO(C.checked) && fin(C.checked.agents) ? " Checked " + C.checked.agents + " fit free agents, " + C.checked.pairs + " swaps." : ""));
       lines.push(now.length ? "Sign now (each line on the roster the lines above leave):" : "Sign now: none.");
+      if (isO(C.signRecord) && typeof C.signRecord.at === "string" && typeof C.signRecord.why === "string") lines.push("Decided by hand on " + C.signRecord.at + ". " + C.signRecord.why);   // E-315
       push("now", now, g);
       if (NX && fin(NX.gw)) {
         // E-255 (18 Dec 2026): the run's gameweek, time and place are said whether or not it holds a claim; with no claim the line used to drop all three.

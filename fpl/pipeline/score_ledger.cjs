@@ -93,7 +93,8 @@ function certaintyRows(pre, ctx, base, skipped) {
       if (opp === null) { skipped.push(id + " (the entry names no opponent)"); return; }
       // a cup tie or a league's knockout round has no draw: the game settles a level score by its tie-break, so the row says so
       const ko = m[1] === "cup" || !!(mt && mt.knockout === true);
-      row({ type: "classic-match", kind: m[1], league: lg, gw: g, opp, ties: ko ? null : "half" }, "Classic GW" + g + ": " + e.a + " beat " + e.b + " in the " + (m[1] === "cup" ? "cup" : "head-to-head league") + " " + lg +
+      // E-312 (31 Dec 2026): the manager's own team is written "your team": its name on the Classic game carries his own, and this file is public
+      row({ type: "classic-match", kind: m[1], league: lg, gw: g, opp, ties: ko ? null : "half" }, "Classic GW" + g + ": your team beat " + e.b + " in the " + (m[1] === "cup" ? "cup" : "head-to-head league") + " " + lg +
         (ko ? " (after hits; a level score goes to the tie-break, never a draw)" : " (after hits; a level score counts half)"), g, "classic-" + m[1] + "-" + lg + "-" + g); return; }
     if ((m = /^c-armband-(\d+)$/.exec(id))) { const g = +m[1], w = planWeek(g); if (!w || !P[w.cap] || !P[w.vice] || String(e.a).indexOf(P[w.cap].n) < 0 || String(e.b).indexOf(P[w.vice].n) < 0) { skipped.push(id + " (its captain is not the plan's)"); return; }
       // the two sides the entry compares: the plan's week with the armband one way and the other (the game's own armband

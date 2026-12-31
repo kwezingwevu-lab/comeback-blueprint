@@ -1,8 +1,4 @@
-weekly.cjs · v110 GW18 · plan 24e00f1caa587297 · transfers (wildcard GW19) · 2 transfer(s), 0 hit(s), FT 2→1, bank 0.1 · captain Haaland, vice Tavernier · second view not used (other-gw) · chips WC GW19 · locks Verbruggen, De Cuyper, Haaland · cost £98.5m of £98.6m · fallback Kinsky→Trafford, Rogers→Gibbs-White (captain Haaland, from the optimiser) · Draft 3 claims (firsts), mean 129.1 p10 127.6 p90 130.4, stress 127.6, all first 130.4, now 127.6
-  1. Mainoo for Madueke (MID), +0.6 Draft expected points in GW18, +1.6 to GW20 on your roster if kept, sign now (a free agent until the GW18 deadline)
-  2. Anderson for Gomez (MID), +0.2 Draft expected points in GW18, -0.6 to GW20 on your roster if kept (costs later: kept for GW18 points first), sign now (a free agent until the GW18 deadline)
-  3. Murillo for Mukiele (DEF), +0.0 Draft expected points in GW18, +1.0 to GW20 on your roster if kept, sign now (a free agent until the GW18 deadline)
-next waiver run GW19 Thu 31 Dec 20:30 SAST, place between 3rd and 5th of 8 (the order is the table after GW18, bottom first, and GW18 is still to be played), 1 claim(s), roster 127.6 → 129.6 to GW20
-  next 1. Justin for Branthwaite (DEF), +0.1 Draft expected points in GW19, -1.4 from GW19 to GW20, locked until the next waiver run, Thu 31 Dec 20:30 SAST, so lodge it as a claim before then
-note: src/engine.js draftEV (five gameweeks) scores 1 of the claims as no gain: Anderson for Gomez -11.93
-wrote data/weekly.js (9571 chars)
+weekly.cjs · v110 GW19 · plan afa4be03a5ec7d73 · wildcard (wildcard GW19) · 8 transfer(s), 0 hit(s), FT 2→2, bank 0.1 · captain Isak, vice Gabriel · second view 0 Classic, 0 Draft tie-break(s) · chips WC GW19 · locks Verbruggen, De Cuyper, Groß · cost £98.7m of £98.8m · fallback  (captain Isak, from the optimiser) · Draft 0 claims (firsts), mean 87.8 p10 87.8 p90 87.8, stress 87.8, all first 87.8, now 87.8
+next waiver run GW20 Mon 4 Jan 20:00 SAST, place 4th or 5th of 8 (the order is the table after GW19, bottom first, and GW19 is still to be played), 0 claim(s), roster 87.8 → 87.8 to GW20
+note: wildcard buys under CLAUDE.md B3's floor (three starts of three, P(start) 0.75, status a): João Pedro (1/3 starts, P(start) 0.34, a), Wirtz (2/3 starts, P(start) 0.78, a), Szoboszlai (3/3 starts, P(start) 0.69, a)
+wrote data/weekly.js (9372 chars)

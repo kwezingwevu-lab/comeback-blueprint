@@ -193,7 +193,7 @@ const claims = settled ? LN.now.map((c) => ({
   out: code(c.drop), in: code(c.add),
   // E-219: ranked by this gameweek's points first, the horizon only breaks ties; a line that costs points later says so
   why: nm(c.add) + " for " + nm(c.drop) + " (" + POS[P[c.add].p] + "), " + sg1(typeof c.gainWeek === "number" ? c.gainWeek : 0) + " Draft expected points in GW" + next + ", " + sg1(c.gain) + " to GW" + dEnd + " on your roster if kept" +
-    (c.gain < 0 ? " (costs later: kept for GW" + next + " points first)" : "") + (c.until ? " (a next-run claim below swaps him out after GW" + c.until + ")" : "") + ", sign now (a free agent until the GW" + next + " deadline)"
+    (c.gain < 0 ? (sheet.signRecord ? " (costs later; decided by hand)" : " (costs later: kept for GW" + next + " points first)") : "") + (c.until ? " (a next-run claim below swaps him out after GW" + c.until + ")" : "") + ", sign now (a free agent until the GW" + next + " deadline)"
 })) : sheet.sheet.map((c) => ({
   out: code(c.drop), in: code(c.add),
   // E-225 (the manager's rule of 30 Nov 2026, "GW13 points above all"): before the run the sheet is week-first too; each line
@@ -333,6 +333,7 @@ if (settled) {
   L("    // buildDraftSheet (src/mc_analysis.js), the same call data/pre.json makes. This gameweek's waivers have settled (E-203): claims");
   L("    // holds only free agents to sign before the deadline, each with the drop that costs least, in this order; next_run holds the");
   L("    // locked players worth a claim at the next waiver run, each drop taken from the roster those signings leave.");
+  if (sheet.signRecord) L("    // The signings were decided by hand on " + sheet.signRecord.at + " (pipeline/intel.js signings, E-315): " + sheet.signRecord.why.replace(/\s+/g, " "));
 } else {
   if (WK && sheet.record) {
     // E-263: the list decided by hand in pipeline/intel.js, lodged as written and valued as the builder values its own
