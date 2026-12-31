@@ -871,28 +871,38 @@ function anchorProblems(M, F, git, today) {
 //            issued-only fit's), and both fits are stored
 //   limit    pipeline/certainty.cjs's first limit states the counts and the window the file holds
 const cp = require("child_process");
+const STORE = require(path.join(ROOT, "pipeline", "origin_store.cjs"));
 const CALM = require(path.join(ROOT, "pipeline", "certainty_cal.cjs"));
 const LIVEF = read("data/live.json"), DEADLINE = {}; LIVEF.events.forEach((e) => { DEADLINE[e.id] = e.deadline_time; });
 const LAST_FINISHED = Math.max.apply(null, LIVEF.events.filter((e) => e.finished).map((e) => e.id));
 const CAL_FLOOR = Number((/g >= (\d+)/.exec(fs.readFileSync(path.join(ROOT, "pipeline", "calibrate.js"), "utf8")) || [])[1]);   // pipeline/calibrate.js starts at the first week with two earlier ones
 const FIT_KEYS_Q = ["beta0", "betaSlope", "betaFloor", "seBeta0", "seBetaSlope", "TP", "TW", "PP", "W0", "W1", "k", "rmse"];
-// git, when the clone has its history (a shallow clone has none: those checks then say so and are not counted)
+// git, when the clone has its history (a shallow clone has none: those checks then say so and are not counted).
+// After a squash merge onto main the origin commits are no longer ancestors of HEAD: the same figures are then
+// read from the committed snapshots in data/origins/, and the checks still run.
 const H = (() => {
   try {
     const out = (args) => cp.execFileSync("git", ["-C", ROOT].concat(args), { maxBuffer: 1 << 29, stdio: ["ignore", "pipe", "pipe"] }).toString();
     if (out(["rev-parse", "--is-shallow-repository"]).trim() === "true") return null;
-    const pre = out(["rev-parse", "--show-prefix"]).trim(), memo = {};
-    const nextOf = (sha) => (memo["n" + sha] = memo["n" + sha] !== undefined ? memo["n" + sha] : JSON.parse(out(["show", sha + ":" + pre + "data/mc_data.json"])).gw.next);
-    const hasEngine = (sha) => { try { out(["cat-file", "-e", sha + ":" + pre + "src/mc_engine.js"]); return true; } catch (e) { return false; } };
-    const first = out(["rev-list", "--reverse", "HEAD", "--", "data/mc_data.json"]).split("\n").filter(Boolean).find(hasEngine);
-    if (!first) return null;
-    return { nextOf, firstNext: nextOf(first), first,
-      lastBefore: (g) => out(["log", "-1", "--format=%H", "--before=" + DEADLINE[g], "--", "data/mc_data.json"]).trim(),
-      anyBefore: (g) => out(["log", "-1", "--format=%H", "--before=" + DEADLINE[g], "--", "data/mc_data.json", "src/mc_engine.js"]).trim() !== "",
-      firstCal: () => { const shas = out(["log", "--diff-filter=A", "--format=%H", "--", "data/certainty_cal.json"]).split("\n").filter(Boolean); return shas.length ? JSON.parse(out(["show", shas[shas.length - 1] + ":" + pre + "data/certainty_cal.json"])) : null; },
-      // every committed version of the constants file (one per commit that touched it), and the one at HEAD
-      everyCal: () => out(["log", "--format=%H", "--", "data/certainty_cal.json"]).split("\n").filter(Boolean).map((sha) => { try { return JSON.parse(out(["show", sha + ":" + pre + "data/certainty_cal.json"])); } catch (e) { return null; } }).filter(Boolean),
-      headCal: () => { try { return JSON.parse(out(["show", "HEAD:" + pre + "data/certainty_cal.json"])); } catch (e) { return null; } } };
+    const memo = {};
+    const nextOf = (sha) => (memo["n" + sha] = memo["n" + sha] !== undefined ? memo["n" + sha] : JSON.parse(STORE.readAtText(ROOT, sha, "data/mc_data.json")).gw.next);
+    const firstInfo = STORE.firstEngineNext(ROOT);
+    if (!firstInfo) return null;
+    return { nextOf, firstNext: firstInfo.next, first: firstInfo.sha,
+      lastBefore: (g) => {
+        let gitLb = "";
+        try { gitLb = out(["log", "-1", "--format=%H", "--before=" + DEADLINE[g], "--", "data/mc_data.json"]).trim(); } catch (e) { gitLb = ""; }
+        if (gitLb) { try { if (nextOf(gitLb) === g) return gitLb; } catch (e) { /* snapshot below */ } }
+        const o = STORE.originForDeadline(ROOT, g, DEADLINE[g]);
+        return o && o.source === "archive" ? o.commit : (gitLb || "");
+      },
+      anyBefore: (g) => {
+        try { if (out(["log", "-1", "--format=%H", "--before=" + DEADLINE[g], "--", "data/mc_data.json", "src/mc_engine.js"]).trim() !== "") return true; } catch (e) { /* snapshot below */ }
+        return STORE.archiveHas(ROOT, g);
+      },
+      firstCal: () => STORE.firstCal(ROOT),
+      everyCal: () => STORE.everyCal(ROOT),
+      headCal: () => STORE.headCal(ROOT) };
   } catch (e) { return null; }
 })();
 function recordProblems(M, F, git) {
@@ -1088,7 +1098,7 @@ const prop17c = (R) => { const es = Object.keys(R.entries).filter((id) => R.entr
       e.basis.limits.some((x) => x.indexOf("the " + want + " class's fit") >= 0 && x.indexOf("(SE " + Math.round(se * 1000) / 1000 + ")") >= 0); }); };
 ok("17 the stage: every head-to-head takes the given class, every move, wildcard path, armband and claim the searched class, and each entry's basis names its class and its shrink", prop17c(R1),
   Object.keys(R1.entries).filter((id) => R1.entries[id].ok).map((id) => id + ":" + (R1.entries[id].basis.shrink || {}).class).slice(0, 6).join(" "));
-bites("a head-to-head passed as a searched choice", () => prop17c(mutant("pipeline/certainty.cjs", 'approx: ["bestXI-sides"], shrink: "given",', 'approx: ["bestXI-sides"], shrink: "searched",').build({ root: ROOT, n: 1000 })));
+bites("a head-to-head passed as a searched choice", () => prop17c(mutant("pipeline/certainty.cjs", 'game: "draft", kind: "h2h", a: me, b: opp, ka: "a", kb: "b", approx: ["bestXI-sides"], shrink: "given",', 'game: "draft", kind: "h2h", a: me, b: opp, ka: "a", kb: "b", approx: ["bestXI-sides"], shrink: "searched",').build({ root: ROOT, n: 1000 })));
 bites("the straight line's SE printed in basis.shrink.se and the limit sentence", () => prop17c(mutant("pipeline/certainty.cjs", "seAt = C.seAt(SK, h0, K.maxH);", "seAt = SK.seBeta0 + SK.seBetaSlope * h0;").build({ root: ROOT, n: 1000 })));
 // the horizon sentence, held (1 Dec 2026: a head-to-head, the given class, printed the searched class's floor, and no check
 // read the sentence). On constants of its own, where the two classes' floors and last standard errors all differ, so the
@@ -1125,7 +1135,7 @@ const prop17e = (R) => { let past = 0; const es = Object.keys(R.entries).filter(
   const raw = (R) => { const e = R.entries["d-h2h-" + next]; return !!e && e.ok && !!e.basis.raw && e.basis.raw.p === H.win && e.basis.limits.some((x) => /bare simulation/.test(x)); };
   if (H && H.game === "draft" && H.gw === next && PRE.hash === PLAN.hash) {
     ok("17 the head-to-head entry names the bare win chance published for the same match (PRE.h2h.win " + H.win + ") as raw, beside its own " + (h && h.p), raw(R1));
-    bites("the raw figure left unnamed", () => raw(mutant("pipeline/certainty.cjs", 'basis: HH ? { raw: { source: "PRE.h2h.win"', 'basis: false ? { raw: { source: "PRE.h2h.win"').build({ root: ROOT, n: 1000 })));
+    bites("the raw figure left unnamed", () => raw(mutant("pipeline/certainty.cjs", 'basis: Object.assign(HH ? { raw: { source: "PRE.h2h.win"', 'basis: Object.assign(false ? { raw: { source: "PRE.h2h.win"').build({ root: ROOT, n: 1000 })));
   } else ok("17 PRE.h2h is not this week's match on this plan's data, so there is no raw twin to name", true);
 }
 // the head-to-head's alternative: the outside measurement on whole elevens (and each end of its interval) in place of the given
@@ -1147,7 +1157,7 @@ const prop17e = (R) => { let past = 0; const es = Object.keys(R.entries).filter(
       /outside measurement/.test(a.source) && e.basis.limits.some((x) => /outside walk-forward on whole elevens/.test(x) && x.indexOf(Math.round(a.p * 100) + "% (" + Math.round(a.lo * 100) + "–" + Math.round(a.hi * 100) + "%)") >= 0); };
   const e13 = R1.entries[id];
   ok("17 the head-to-head stores and prints the chance on the outside slope for whole elevens (" + (OUT && OUT.b) + ", " + (OUT && OUT.ci95.join("–")) + "): " + (e13 && e13.basis.alt ? e13.basis.alt.p + " (" + e13.basis.alt.lo + "–" + e13.basis.alt.hi + ") beside " + e13.p : "none") + ", each recomputed here on the entry's own draws", altOk(R1));
-  bites("the alternative left out", () => altOk(mutant("pipeline/certainty.cjs", "shrink: \"given\", alt: givenAlt,", "shrink: \"given\", alt: null,").build({ root: ROOT, n: 1000 })));
+  bites("the alternative left out", () => altOk(mutant("pipeline/certainty.cjs", 'game: "draft", kind: "h2h", a: me, b: opp, ka: "a", kb: "b", approx: ["bestXI-sides"], shrink: "given", alt: givenAlt,', 'game: "draft", kind: "h2h", a: me, b: opp, ka: "a", kb: "b", approx: ["bestXI-sides"], shrink: "given", alt: null,').build({ root: ROOT, n: 1000 })));
 }
 // a fresh build as precompute runs it (clock frozen, the block without its certainty) gives data/pre.json's entries, id for id
 { const fresh = (Cm) => CERT.build({ root: ROOT, now: () => 0, C: Cm, inputs: { MC, PLAN, PRE: Object.assign({}, PRE, { certainty: null }) } });

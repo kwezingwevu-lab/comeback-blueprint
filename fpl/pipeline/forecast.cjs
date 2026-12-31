@@ -515,6 +515,9 @@ function build(opts) {
   const zg = []; for (let t = -4; t <= 4.0001; t += 0.05) zg.push(t); const wz = zg.map((t) => Math.exp(-t * t / 2)), wzs = sum(wz);
   const expZ = (f) => sum(zg.map((t, i) => wz[i] * f(t))) / wzs;
   const cup = (() => {
+    const confirmed = feed && !feed.why && feed.cup &&
+      require("./cup_results.cjs").result(feed.cup.rounds, ME, LIVE.events);
+    if (confirmed) return confirmed;
     if (!typical.length) return "No ordinary week is left in the season to price a cup match.";
     const lvC = (g) => lvl[g], lvF = () => resR(nMe);
     const pC = expZ((t) => pOne(t, cal, lvC)), pLo = pOne(-1.2816, cal, lvC), pHi = pOne(1.2816, cal, lvC), pF = expZ((t) => pOne(t, rule, lvF));
@@ -523,7 +526,7 @@ function build(opts) {
     const koTxt = koLines.length ? " The one knockout that exists is " + koLines[0] + "'s, above." : "";
     const cu = feed && !feed.why ? feed.cup : null;
     if (!cu) { const why = feedWhy || "the feed carries no cup fields"; gaps.push("cup: " + why); return "The cup's schedule was not read on this refresh: " + why + ". " + odds + koTxt; }
-    if (cu.start === null || cu.start === undefined) return "The FPL cup is not scheduled: FPL has published no start week, qualifying rule or draw, so no cup place can be forecast. " + odds + koTxt;
+    if (cu.start === null || cu.start === undefined) return "This forecast has no verified Overall Cup draw. The odds below are hypothetical. " + odds + koTxt;
     return "The FPL cup starts in GW" + cu.start + "; its draw is not modelled here. " + odds + koTxt;
   })();
 

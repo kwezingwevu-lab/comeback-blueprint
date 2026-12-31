@@ -1,0 +1,89 @@
+{
+ "v": 1,
+ "origins": [
+  {
+   "gw": 6,
+   "commit": "61bc0fd",
+   "blob": "56366de82aa49d7e8814644a931c994564675119",
+   "asOf": "2026-10-09T16:18:55.006Z",
+   "next": 6
+  },
+  {
+   "gw": 7,
+   "commit": "aa7be27",
+   "blob": "32011255c8ee0f3cf4eaa7a3d2eca13c28caa9df",
+   "asOf": "2026-10-16T10:11:01.931Z",
+   "next": 7
+  },
+  {
+   "gw": 8,
+   "commit": "d790a04",
+   "blob": "00714e4caadb6da6f60d3077c12d8d6d7a172f21",
+   "asOf": "2026-10-23T05:38:54.074Z",
+   "next": 8
+  },
+  {
+   "gw": 9,
+   "commit": "4cef5b7",
+   "blob": "17d67a2b3aa71c2cdd8c9df6e899a982e60ba710",
+   "asOf": "2026-10-31T10:08:06.322Z",
+   "next": 9
+  },
+  {
+   "gw": 10,
+   "commit": "0cf58b5",
+   "blob": "d8a9591465e0e3f391ca0ae170de2f9f9a6db488",
+   "asOf": "2026-11-06T15:02:46.508Z",
+   "next": 10
+  },
+  {
+   "gw": 11,
+   "commit": "20351fc",
+   "blob": "448b26dcbaf339a7c6d690d897d2cd04784a8b8b",
+   "asOf": "2026-11-21T06:41:57.602Z",
+   "next": 11
+  },
+  {
+   "gw": 12,
+   "commit": "5a9ea6c",
+   "blob": "aabd85492f0821489123ee41cd6da16be3f501a3",
+   "asOf": "2026-11-27T07:15:00.505Z",
+   "next": 12
+  },
+  {
+   "gw": 13,
+   "commit": "d73d131",
+   "blob": "268b7a63bed431a0983da2db771beb7cdaf49b0c",
+   "asOf": "2026-12-01T15:01:49.464Z",
+   "next": 13
+  },
+  {
+   "gw": 14,
+   "commit": "5bf4419",
+   "blob": "32b8be06d0a3044aa8864e197b9153d293916c9a",
+   "asOf": "2026-12-05T00:13:16.528Z",
+   "next": 14
+  },
+  {
+   "gw": 15,
+   "commit": "70cec9b",
+   "blob": "9341bb98e5aedf27a304ede5127d54b03966c566",
+   "asOf": "2026-12-11T16:12:29.101Z",
+   "next": 15
+  },
+  {
+   "gw": 16,
+   "commit": "66203db",
+   "blob": "fa182407f3da2050392600b8463131529fbf4e75",
+   "asOf": "2026-12-18T12:08:05.469Z",
+   "next": 16
+  },
+  {
+   "gw": 17,
+   "commit": "b1379a1",
+   "blob": "551509c68220ff8adeecad575601885d843dcbaf",
+   "asOf": "2026-12-25T16:22:55.399Z",
+   "next": 17
+  }
+ ]
+}
