@@ -9449,40 +9449,64 @@ function matchStatusValid(s, gw, now) {
 function MatchStatus(props) {
   const [sample, setSample] = React.useState(null);
   const [busy, setBusy] = React.useState(true);
+  const [offline, setOffline] = React.useState(false);
   const check = React.useRef(null);
   const gw = props && Number.isInteger(props.gw) && props.gw > 0 && props.gw <= 38 ? props.gw : null;
   React.useEffect(function () {
     if (gw === null) return undefined;
-    let active = true, controller = null, last = 0;
+    let controller = null, paused = false, last = 0;
+    function cancel() {
+      if (controller) controller.abort();
+      controller = null;
+    }
+    function disconnect() {
+      paused = true;
+      cancel();
+      setSample(null);
+      setBusy(false);
+      setOffline(true);
+    }
+    function reconnect() {
+      paused = false;
+      last = 0; // If hidden, refresh on return even after a short outage.
+      setOffline(false);
+      read();
+    }
     async function read() {
-      if (controller || document.hidden) return;
+      if (paused || controller || document.hidden) return;
       last = Date.now();
-      controller = new AbortController();
-      const timer = setTimeout(function () { if (controller) controller.abort(); }, 12000);
+      const request = new AbortController();
+      controller = request;
+      const timer = setTimeout(function () { request.abort(); }, 12000);
       setBusy(true);
       try {
         const response = await fetch("/fpl/status.json", { cache: "no-store", credentials: "same-origin",
-          referrerPolicy: "no-referrer", mode: "same-origin", redirect: "error", signal: controller.signal });
+          referrerPolicy: "no-referrer", mode: "same-origin", redirect: "error", signal: request.signal });
         const result = response.ok && await response.json();
-        if (active) setSample(matchStatusValid(result, gw, Date.now()) ? result : null);
-      } catch (e) { if (active) setSample(null); }
-      finally { clearTimeout(timer); controller = null; if (active) setBusy(false); }
+        if (controller === request) setSample(matchStatusValid(result, gw, Date.now()) ? result : null);
+      } catch (e) { if (controller === request) setSample(null); }
+      finally {
+        clearTimeout(timer);
+        // An aborted fetch can finish after the reconnect request has started.
+        if (controller === request) { controller = null; setBusy(false); }
+      }
     }
     const resume = function () { if (Date.now() < last || Date.now() - last >= 60000) read(); };
-    check.current = read;
+    check.current = reconnect;
     const interval = setInterval(read, 60000);
     document.addEventListener("visibilitychange", resume);
     window.addEventListener("pageshow", resume);
-    window.addEventListener("online", read);
+    window.addEventListener("offline", disconnect);
+    window.addEventListener("online", reconnect);
     window.addEventListener("focus", resume);
-    read();
+    if (navigator.onLine === false) disconnect(); else read();
     return function () {
-      active = false;
       clearInterval(interval);
-      if (controller) controller.abort();
+      cancel();
       document.removeEventListener("visibilitychange", resume);
       window.removeEventListener("pageshow", resume);
-      window.removeEventListener("online", read);
+      window.removeEventListener("offline", disconnect);
+      window.removeEventListener("online", reconnect);
       window.removeEventListener("focus", resume);
     };
   }, [gw]);
@@ -9503,7 +9527,8 @@ function MatchStatus(props) {
         <div role="status">
           <div className="panel-k">{"GW" + gw + " · Official fixtures"}</div>
           {s ? <b>{s.finished + " of " + s.total + " finished" + (complete ? "" : " · " + (s.started - s.finished) + " in play")}</b>
-            : busy ? "Checking matches…" : "Match status unavailable."}
+            : offline ? "Offline. Matches will refresh when you reconnect."
+              : busy ? "Checking matches…" : "Match status unavailable."}
         </div>
         <button className="btn-sm" data-testid="check-matches" disabled={busy}
           onClick={function () { if (check.current) check.current(); }}>{busy ? "Checking…" : s ? "Refresh" : "Retry"}</button>
@@ -10815,7 +10840,7 @@ function solvedPlanView(mc, now, setting) {
       const bits = [], acts = [], dear = [];
       /* E-239 (C, findings 11 and 27): the candidates leave out Wildcard 1 now with the Free Hit (PLAN.timing.nowFh), the path the
          Wildcard-now table prints on this same tab. Where it beats the plan on a horizon by more than the tolerance, the plan is
-         the best found only under his rule, and the sentence says so with the margin; within the tolerance it says level. */
+         the best found only as the selected plan, and the sentence says so with the margin; within the tolerance it says level. */
       const NFv = nowFhHorizons(PLAN);
       const short = function (c, what, mine, best, hk) {
         if (!c) return;

@@ -2190,9 +2190,14 @@ console.log("--- v110 D2 · the Classic plan panel ---");
         const line = ((pm.stdout || "").split("\n").filter(function (l) { return l.indexOf("**Gameweek, month and season**") === 0; })[0] || "");
         const nfP = nfOf(SP), mText = function (t) { const k = t.indexOf(mName + " ("); return k < 0 ? "" : t.slice(k, t.indexOf(" · ", k) < 0 ? t.length : t.indexOf(" · ", k)); };
         const pmRule = function (t) { if (!nfP) return true; const d = nfP.month - H.plan.month, m = mText(t);
-          return d > hzTol ? m.indexOf("(the best found)") < 0 && (m.indexOf("(the best found") < 0 || (m.indexOf("with Wildcard 1 in GW" + nfP.wc + " (your rule)") >= 0 && m.indexOf(f1(d) + " more") >= 0))
+          return d > hzTol ? m.indexOf("(the best found)") < 0 && (m.indexOf("(the best found") < 0 || (m.indexOf("with Wildcard 1 in GW" + nfP.wc + " (selected plan)") >= 0 && m.indexOf(f1(d) + " more") >= 0))
             : Math.abs(d) <= hzTol ? m.indexOf("(the best found") < 0 && m.indexOf("level with Wildcard 1 now") >= 0 : true; };
-        assert("E-239-C-Part-M-does-not-call-the-plan-the-best-found-for-the-month-without-the-rule-and-the-margin", line.length > 0 && pmRule(line), mText(line));
+        assert("E-239-C-Part-M-does-not-call-the-plan-the-best-found-for-the-month-without-the-rule-and-the-margin", line.length > 0 && pmRule(line) && line.indexOf("(your rule)") < 0, mText(line));
+        const partmSrc = require("fs").readFileSync(path.join(ROOT, "pipeline", "partm.cjs"), "utf8");
+        assert("E-291-Part-M-and-its-source-do-not-call-the-GW19-wildcard-your-rule",
+          line.indexOf("(your rule)") < 0 && partmSrc.indexOf("(your rule)") < 0 && partmSrc.indexOf("(selected plan)") >= 0, mText(line));
+        assert("E-291-mutation-Part-M-calling-the-GW19-wildcard-your-rule-is-caught",
+          partmSrc.replace("(selected plan)", "(your rule)").indexOf("(your rule)") >= 0 && partmSrc.indexOf("(your rule)") < 0, "");
         const dM = nfP ? nfP.month - H.plan.month : null;
         if (dM !== null && (dM > hzTol || Math.abs(dM) <= hzTol)) assert("E-239-C-mutation-Part-M's-old-month-wording-is-caught", !pmRule(line.replace(/\(the best found with Wildcard 1[^)]*\)[^)]*\)|\(level with Wildcard 1 now[^)]*\)/, "(the best found)")), "");
         else console.log("SKIP E-239-C-mutation-Part-M's-old-month-wording-is-caught — Wildcard 1 now is behind the plan in the month on this block, so the old wording stands");

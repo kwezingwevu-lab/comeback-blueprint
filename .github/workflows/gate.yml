@@ -152,6 +152,8 @@ jobs:
       - name: month_standings (due monthly league standings verification)
         run: node qa/month_standings.cjs 2>&1 | tee -a "$GATE_LOG"
 
+      - name: money_fallback (each 0.1 of shortfall takes the cheapest legal fix found by search; E-299)
+        run: node qa/money_fallback.cjs 2>&1 | tee -a "$GATE_LOG"
       - name: matchups (every cup and head-to-head match, week by week, in both games — the feed builder, the snapshot check, the matches, their chances, the ledger; each half on its own; with mutations; E-259)
         run: node qa/matchups.cjs 2>&1 | tee -a "$GATE_LOG"
 
