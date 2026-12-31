@@ -5496,7 +5496,7 @@ function demoOpen(id,rs){const tg=document.querySelector('#liftBody .demo-tog[da
     +'<div class="demo-ctl">'+(reduced?'<button type="button" class="demo-btn" data-dc="step">Step</button>':'<button type="button" class="demo-btn" data-dc="play">Pause</button><button type="button" class="demo-btn" data-dc="slow" aria-pressed="false">Slow</button>')+'</div>'
     +(can3?demoFormHTML(k3):"")+'<div class="demo-hint">'+(can3&&!keep?"The 3D figure is loading. An animated guide: the written cue is the rule.":DEMO_HINT)+'</div>';
   if(tall)box.querySelector(".demo-host").style.minHeight=DEMO_H3+"px"; // the box keeps its height when the 3D figure takes over
-  _demo.id=id;_demo.key=demoKey(e,LOC);_demo.sp=sp;_demo.reduced=reduced;_demo.user=!!(rs&&rs.user)&&!reduced;_demo.slow=!!(rs&&rs.slow)&&!reduced;_demo.vis=true;_demo.pi=-1;_demo.no3=!!(rs&&rs.no3);_demo.n++;_demo.want=can3&&!keep&&rs&&rs.form||null;
+  _demo.id=id;_demo.key=demoKey(e,LOC);_demo.sp=sp;_demo.reduced=reduced;_demo.user=!!(rs&&rs.user);_demo.slow=!!(rs&&rs.slow);_demo.vis=true;_demo.pi=-1;_demo.no3=!!(rs&&rs.no3);_demo.n++;_demo.want=can3&&!keep&&rs&&rs.form||null;
   tg.setAttribute("aria-expanded","true");tg.classList.add("open");
   const label="Animated demonstration: "+sp.name+". Tempo: "+demoTempoWords(sp.tempo)+".";
   try{_demo.ph=window.ExDemo.timeline(sp).ph;
@@ -5523,6 +5523,23 @@ function demoToggle(tg){const id=tg.dataset.demo;if(_demo.id===id)demoClose();el
 function demoDetach(){try{const o=_demo.id&&_demo.h?{id:_demo.id,key:_demo.key,t:_demo.h.time(),user:_demo.user,slow:_demo.slow,form:_demo.form,reduced:_demo.reduced,no3:_demo.no3,h3:_demo.d3?_demo.h:null}:null;if(o&&o.h3){o.h3.pause();demoClose(true);}else demoClose();return o;}catch(x){return null;}}
 function demoAttach(o){try{if(!o||!o.id)return;const e=((GYM[curDay]||{}).ex||[]).find(x=>x.id===o.id);if(e)demoOpen(o.id,demoKey(e,LOC)===o.key?{t:o.t,user:o.user,slow:o.slow,key:o.key,form:o.form,reduced:o.reduced,no3:o.no3,h3:o.h3}:{user:o.user,slow:o.slow});}catch(x){}
   if(o&&o.h3&&_demo.h!==o.h3)try{o.h3.destroy();}catch(x){}} // a 3D figure that found no card again is let go
+/* A live motion preference change replaces the controls. Preserve the exercise,
+   playhead, pause and speed. Keep keyboard focus on the corresponding control. */
+function demoMotionChanged(){
+  if(!_demo.h||_demo.reduced!==motionOK(true))return;
+  const id=_demo.id,box=document.getElementById("demo-"+id),active=document.activeElement;
+  const inside=box&&box.contains(active),seek=inside&&active.classList.contains("demo-seek");
+  demoAttach(demoDetach());
+  if(inside&&_demo.id===id){
+    const control=(seek&&box.querySelector(".demo-seek"))||box.querySelector(_demo.reduced?'[data-dc="step"]':'[data-dc="play"]');
+    if(control)control.focus({preventScroll:true});
+  }
+}
+try{
+  const media=window.matchMedia("(prefers-reduced-motion: reduce)");
+  if(media.addEventListener)media.addEventListener("change",demoMotionChanged);
+  else if(media.addListener)media.addListener(demoMotionChanged);
+}catch(e){}
 document.addEventListener("visibilitychange",()=>{try{demoSync();}catch(e){}});
 window.addEventListener("pagehide",()=>{try{if(_demo.h)_demo.h.pause();}catch(e){}});window.addEventListener("pageshow",()=>{try{demoSync();}catch(e){}});
 /* erg-08: re-draw the day and put back what the lifter had open (How to do it, Today's rules, the plate calculator) and the place under the finger. */
