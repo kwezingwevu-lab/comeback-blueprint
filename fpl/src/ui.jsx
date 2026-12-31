@@ -3526,6 +3526,10 @@ function GwActionCard(props) {
     const live = plan.kind === "live", ev = liveEventOf(ctx) || plan.gw;
     const scores = live && typeof plan.livePts === "number" && isFinite(plan.livePts);
     const pulled = sastDate(ctx.live && ctx.live.fetched_at);
+    const checkedAt = ctx.live && ctx.live.players_checked_at;
+    const playerCheck = msOf(checkedAt) > msOf(ctx.live && ctx.live.fetched_at) &&
+      msOf(checkedAt) <= Number(ctx.now) ? sastDate(checkedAt) : "";
+    const savedFlags = playerCheck ? flagList(ctx, ctx.squadIds) : [];
     const fx = (ctx.fixturesByEvent || {})[ev] || [];
     const first = fx.map(function (f) { return f && f.kickoff_time; }).filter(msOf)
       .sort(function (a, b) { return msOf(a) - msOf(b); })[0];
@@ -3564,6 +3568,16 @@ function GwActionCard(props) {
           {expired && expired.state === "aside" ? <div className="dim" data-testid="ld-aside">{expired.note}</div> : null}
           {pulled ? <div className="dim">{"Data from " + pulled + " SAST."}</div> : null}
         </div>}
+        {playerCheck ? <div className="note" data-testid="player-check">
+          <b>Saved squad availability</b>
+          {savedFlags.map(function (f) {
+            return <div key={f.id}>{f.name + " · " + (f.chance === null ? "Check availability" : f.chance + "% chance of playing") +
+              (f.news ? " · " + f.news : "")}</div>;
+          })}
+          {!savedFlags.length ? <div>No players flagged in the saved squad.</div> : null}
+          <div className="dim">{"Availability and ownership checked " + playerCheck + " SAST."}</div>
+          <div className="dim">{"Plan based on " + pulled + " SAST data. Projections unchanged."}</div>
+        </div> : null}
         {cup ? <div className="note" data-testid="cup-result">{cup}</div> : null}
         <div className="panel">
           <div className="panel-v">{links.length ? "Check your squad and prices before using the provisional plans." : "Check for new data before planning your next moves."}</div>
