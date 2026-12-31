@@ -6912,10 +6912,11 @@ function monthlyPath(E, MC, sample, path) {
       if (!Number.isFinite(points)) return null;
       const changes=out.map((id,k)=>({out:id,in:incoming[k],sell:current.get(id),buy:prices[incoming[k]]}));
       total+=points;
-      weeks.push({gw:g,deadline:due(g),chip,xi,bench,captain,vice,points,cash,free,changes,total});
+      const nextFree=j ? Math.min(5,free-incoming.length+1) : free;
+      weeks.push({gw:g,deadline:due(g),chip,xi,bench,captain,vice,points,cash,free,nextFree,changes,total});
       current=new Map(ids.map(i=>[i,current.get(i)??prices[i]]));
       bank=cash;
-      if (j) free=Math.min(5,free-incoming.length+1);
+      free=nextFree;
     }
     if (!int(path.reserve) || path.reserve<1 || free<path.reserve) return null;
     if (path.score!=null && (!Number.isFinite(path.score) || Math.abs(path.score-total)>.001)) return null;
@@ -6929,11 +6930,14 @@ function monthlyOptions(active, sample, now, locked) {
       sample.month.deadline!==sample.deadline || sample.gw!==sample.attack.gw ||
       !weeklySampleValid(sample,weeklyWindow(active,now),now)) return [];
   const results=[];
-  for (const [key,label] of [["attack","Max points"],["retain","Keep Haaland"],["bank","Bank 5 FT"]]) {
+  for (const [key,label] of [["attack","Max points"],["retain","Keep Haaland"],["bank","Roll all"]]) {
     const plan=sample.month.plans?.[key];
     if (!plan) continue;
     const checked=monthlyPath(active.E,active.MC,sample,plan);
-    if (!checked || (key==="bank" && checked.free!==5)) continue;
+    // The February reserve applies to every route, even if an old
+    // projection with a smaller reserve is served during a rollout.
+    if (!checked || plan.reserve!==5 || checked.free!==5) continue;
+    if (key==="bank" && checked.weeks.slice(1).some(w=>w.changes.length)) continue;
     if (key==="retain" && !checked.weeks.every(w=>w.xi.concat(w.bench).some(i=>active.E.P[i].n==="Haaland"))) continue;
     results.push({...checked,key,label});
   }
@@ -13910,7 +13914,9 @@ function MonthlyBoard({E, phase, paths, source, report}) {
   const reserve=paths.find(p=>p.key==="retain");
   const best=paths[0];
   const chipLabel={wildcard:"Wildcard 1",none:"No chip"};
-  const short={wildcard:"WC1",none:"FT"};
+  const afterWildcard=plan.weeks.slice(1);
+  const allowance=Math.max(0,plan.weeks[0].free+afterWildcard.length-5);
+  const used=afterWildcard.reduce((sum,w)=>sum+w.changes.length,0);
   const cash=value=>"£"+(value/10).toFixed(1)+"m";
   const fmt=v=>v.toFixed(2);
   const player=i=>E.P[i].n+" ("+E.P[i].t+")";
@@ -13935,11 +13941,16 @@ function MonthlyBoard({E, phase, paths, source, report}) {
     </div>
     <div className="dim">{report ? "Free transfers only after GW"+phase.start+" through February. " :
       "Use the expiring Wildcard for GW"+phase.start+". No other chips through February. "}
-      {plan.key==="bank" ? "Save five free transfers for February." : plan.key==="retain" ? "Keep Haaland all month." :
+      {plan.key==="bank" ? "Roll every transfer after the Wildcard." : plan.key==="retain" ? "Keep Haaland all month." :
         plan.weeks[0].changes.some(m=>E.P[m.out].n==="Haaland") ? "Sell Haaland to fund the squad. Buying him back later may cost more." : "Maximise the five-week total."}</div>
+    <div className="jan-tip" data-testid="ft-reserve">
+      <b>{"February target · "+plan.free+" free transfers"}</b>
+      <div>{"The Wildcard carries "+plan.weeks[0].free+" into GW"+(phase.start+1)+". Use at most "+allowance+
+        (allowance===1?" move":" moves")+" by GW"+phase.stop+". This plan uses "+used+"."}</div>
+    </div>
     <div className="jan-weeks" role="group" aria-label="Select gameweek">
       {plan.weeks.map((w,j)=><button key={w.gw} data-month-gw={w.gw} aria-pressed={w===week} onClick={()=>setIndex(j)}>
-        <small>{"GW"+w.gw}</small><b>{w.points.toFixed(1)}</b><small>{short[w.chip]}</small></button>)}
+        <small>{"GW"+w.gw}</small><b>{w.points.toFixed(1)}</b><small>{w.chip==="wildcard"?"WC1":w.changes.length?w.changes.length+" FT":"Roll"}</small></button>)}
     </div>
     <article className="scout-report" aria-live="polite">
       <div className="scout-head"><div className="scout-kicker">{"GW"+week.gw+" · "+chipLabel[week.chip]}</div><b>{fmt(week.points)+" pts"}</b></div>
@@ -13953,6 +13964,13 @@ function MonthlyBoard({E, phase, paths, source, report}) {
       <dl>
         <div><dt>Transfers</dt><dd>{week.chip==="wildcard" ? week.changes.length+(report?.moves===0 ? " proposed changes" : " changes on Wildcard 1") :
           week.changes.length+" of "+week.free+" free transfers"}{" · "+cash(week.cash)+" left"}</dd></div>
+        <div data-testid="ft-balance"><dt>Free transfers</dt>
+          <dd>{week.free+" → "+week.nextFree+" for GW"+(week.gw+1)}
+            <small>{week.chip==="wildcard" ? "Wildcard moves leave your balance unchanged." :
+              week.free===5 && !week.changes.length ? "Already at the five-transfer limit." :
+              week.changes.length+" used · 1 added after the deadline"}</small>
+          </dd>
+        </div>
         {week.changes.length ? <div><dt>Out → in</dt><dd>{week.changes.map(m=><div className="wk-pair" key={m.in}>
           <span>{E.P[m.out].n+" → "}<b>{player(m.in)}</b></span><small>{cash(m.sell)+" → "+cash(m.buy)}</small>
         </div>)}</dd></div> : null}
@@ -13975,7 +13993,7 @@ function MonthlyBoard({E, phase, paths, source, report}) {
     </details>
     <div className="jan-tip">{"Smallest cash buffer · "+cash(lowCash)+". "}Future prices and fitness can change. Recheck the official game before each deadline.</div>
     <details><summary>How the month was scored</summary>
-      <p>Every week counts equally. Only the first Wildcard is used. It preserves your free transfers. We optimise all five lineups, captains and transfers together. We assume flat prices and preserve original selling discounts until a sale. No hits or extra chips.</p>
+      <p>Every week counts equally. Only the first Wildcard is used. It preserves your free transfers. Only plans with five free transfers for February qualify. We optimise all five lineups, captains and transfers together. We assume flat prices and preserve original selling discounts until a sale. No hits or extra chips.</p>
       <p>Only unflagged players with a recent start and at least a 50% start estimate in the selected week qualify. The projection excludes automatic substitutions and vice-captain cover.</p>
       <p>{Number.isFinite(fixed)?"The previous fixed Wildcard squad projected "+fmt(fixed)+" across the month with no further transfers or chips.":""} These are estimates. The full month takes priority over any single gameweek.</p>
     </details>
@@ -16117,6 +16135,7 @@ function TabChips(props) {
         policy==="wildcard" ? "Confirm Wildcard 1 in the official game by "+sastDate(first.dl)+" SAST. You keep your banked transfers." :
         "The first Wildcard deadline has passed."}</p>
       <p>{"GW"+(jan.start+1)+"–"+feb.stop+" · Free transfers only. No Wildcard, Free Hit, Triple Captain or Bench Boost."}</p>
+      {policy==="wildcard" ? <p>{"Keep five free transfers for GW"+feb.start+", the first February deadline."}</p> : null}
       <div className="jan-tip">{"Reassess for GW"+(feb.stop+1)+" in March. Mission Control cannot submit moves."}</div>
     </div>;
   }

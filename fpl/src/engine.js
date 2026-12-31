@@ -6903,10 +6903,11 @@ function monthlyPath(E, MC, sample, path) {
       if (!Number.isFinite(points)) return null;
       const changes=out.map((id,k)=>({out:id,in:incoming[k],sell:current.get(id),buy:prices[incoming[k]]}));
       total+=points;
-      weeks.push({gw:g,deadline:due(g),chip,xi,bench,captain,vice,points,cash,free,changes,total});
+      const nextFree=j ? Math.min(5,free-incoming.length+1) : free;
+      weeks.push({gw:g,deadline:due(g),chip,xi,bench,captain,vice,points,cash,free,nextFree,changes,total});
       current=new Map(ids.map(i=>[i,current.get(i)??prices[i]]));
       bank=cash;
-      if (j) free=Math.min(5,free-incoming.length+1);
+      free=nextFree;
     }
     if (!int(path.reserve) || path.reserve<1 || free<path.reserve) return null;
     if (path.score!=null && (!Number.isFinite(path.score) || Math.abs(path.score-total)>.001)) return null;
@@ -6920,11 +6921,14 @@ function monthlyOptions(active, sample, now, locked) {
       sample.month.deadline!==sample.deadline || sample.gw!==sample.attack.gw ||
       !weeklySampleValid(sample,weeklyWindow(active,now),now)) return [];
   const results=[];
-  for (const [key,label] of [["attack","Max points"],["retain","Keep Haaland"],["bank","Bank 5 FT"]]) {
+  for (const [key,label] of [["attack","Max points"],["retain","Keep Haaland"],["bank","Roll all"]]) {
     const plan=sample.month.plans?.[key];
     if (!plan) continue;
     const checked=monthlyPath(active.E,active.MC,sample,plan);
-    if (!checked || (key==="bank" && checked.free!==5)) continue;
+    // The February reserve applies to every route, even if an old
+    // projection with a smaller reserve is served during a rollout.
+    if (!checked || plan.reserve!==5 || checked.free!==5) continue;
+    if (key==="bank" && checked.weeks.slice(1).some(w=>w.changes.length)) continue;
     if (key==="retain" && !checked.weeks.every(w=>w.xi.concat(w.bench).some(i=>active.E.P[i].n==="Haaland"))) continue;
     results.push({...checked,key,label});
   }

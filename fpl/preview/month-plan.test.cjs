@@ -93,6 +93,15 @@ test("all shipped routes start with the expiring Wildcard, then use free moves o
     assert.ok(plan.weeks.every(w=>w.ids.length===15 && new Set(w.ids).size===15));
     assert.ok(Number.isFinite(plan.score) && Math.abs(plan.score-plan.bound)<.001);
     assert.ok(plans.attack.score>=plan.score);
+    assert.equal(plan.reserve,5);
+    let free=2;
+    for(let i=1;i<plan.weeks.length;i++) {
+      const used=plan.weeks[i].ids.filter(id=>!plan.weeks[i-1].ids.includes(id)).length;
+      if(route==="bank") assert.equal(used,0);
+      assert.ok(used<=free);
+      free=Math.min(5,free-used+1);
+    }
+    assert.equal(free,5);
   }
   assert.equal(plans.bank.reserve,5);
   assert.deepEqual(monthlyOptions({},null,Date.now(),true),[]);
@@ -134,4 +143,39 @@ test("an owner confirmation applies only inside the reported first Wildcard wind
   }
   MC.classic.chipWindows.shift();
   assert.equal(read(),null);
+});
+
+
+test("two after Wildcard 1 allow only one move over four locks to reach five",()=>{
+  const {path,play}=scenario();
+  const start=path.weeks[0].ids;
+  const swap=start.map(id=>id===9?17:id);
+  path.reserve=5;
+  path.weeks[1].ids=start;
+  for(let j=2;j<5;j++) path.weeks[j].ids=swap;
+  assert.deepEqual(play().weeks.map(w=>[w.free,w.nextFree]),[[2,2],[2,3],[3,3],[3,4],[4,5]]);
+  path.weeks[4].ids=swap.map(id=>id===10?18:id);
+  assert.equal(play(),null);
+  path.reserve=4;
+  assert.equal(play().free,4);
+});
+
+test("the planner rejects every older proposal that spends the February reserve",()=>{
+  const {sample,MC,E,path}=scenario();
+  const now=Date.UTC(2029,11,30),asOf=new Date(now-3600000).toISOString();
+  Object.assign(MC,{asOf});MC.gw.next=19;
+  sample.attack={gw:19,through:23,asOf};
+  const deadline=MC.gw.events[0].dl,active={MC,E,attack:sample.attack};
+  Object.assign(sample,{fixturesVerified:true,deadline,checked:new Date(now).toISOString(),
+    expires:new Date(now+120000).toISOString(),scores:[],month:{asOf,deadline,plans:{attack:path}}});
+  const proposals=()=>monthlyOptions(active,sample,now,false);
+  assert.equal(proposals().length,0);
+  for(const w of path.weeks) w.ids=path.weeks[0].ids;
+  assert.equal(proposals().length,0);
+  path.reserve=5;
+  assert.equal(proposals()[0].free,5);
+  path.weeks[4].ids=path.weeks[0].ids.map(i=>i===10?18:i);
+  assert.equal(proposals()[0].free,5);
+  sample.month.plans={bank:path};
+  assert.equal(proposals().length,0);
 });

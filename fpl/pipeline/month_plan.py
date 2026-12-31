@@ -6,8 +6,9 @@ from scipy.optimize import Bounds, LinearConstraint, milp
 from scipy.sparse import coo_matrix
 
 
-def solve(data, reserve=1, keep=(), limit=80):
-    """reserve is the minimum free-transfer balance at the next month's first lock."""
+def solve(data, keep=(), limit=80, hold=False):
+    """All January routes must carry the full five transfers into February."""
+    reserve = 5
     rows = data["rows"]
     n, duration = len(rows), len(data["weeks"])
     price = np.array([p["cost"] for p in rows])
@@ -18,7 +19,8 @@ def solve(data, reserve=1, keep=(), limit=80):
     pos = np.array([p["p"] for p in rows])
     clubs = np.array([p["t"] for p in rows])
     ids = np.array([p["id"] for p in rows])
-    assert np.isfinite(ep).all() and 1 <= reserve <= 5
+    if not (np.isfinite(ep).all() and 1 <= data["free"] <= 5 and duration == 5):
+        raise ValueError("Expected five rounds with a verified free transfer balance")
     obj, integer, ub = [], [], []
     left, right, rr, cc, vv = [], [], [], [], []
 
@@ -41,6 +43,10 @@ def solve(data, reserve=1, keep=(), limit=80):
 
     blank = np.zeros(n)
     squads, moves = [], []
+    # The Wildcard preserves the entry balance. Each of the four
+    # subsequent deadlines earns one transfer, capped at five.
+    if data["free"] + duration - 1 < reserve:
+        raise ValueError("Five free transfers cannot be reached by February")
     prior_discount = None
     for t in range(duration):
         squad = variables(blank, True, bound=(start[t] >= .5) & (recent >= 1))
@@ -77,6 +83,8 @@ def solve(data, reserve=1, keep=(), limit=80):
             # GW19 uses the expiring Wildcard. Unlimited changes leave
             # the same number of available free transfers in GW20.
             continue
+        if hold:
+            count(incoming, 0, 0)
         moves.append(incoming)
         # For each interval, at most the entering bank and one further
         # free move per subsequent week. Enforce the five-transfer cap.
@@ -89,7 +97,7 @@ def solve(data, reserve=1, keep=(), limit=80):
     result = milp(obj, integrality=integer, bounds=Bounds(0, ub),
                   constraints=LinearConstraint(a, left, right),
                   options={"time_limit": limit, "mip_rel_gap": 1e-7})
-    if result.x is None:
+    if not result.success or result.x is None or abs(result.fun-result.mip_dual_bound) > .001:
         raise RuntimeError(result.message)
     return dict(score=-result.fun, bound=-result.mip_dual_bound, reserve=reserve,
                 weeks=[dict(chip="none" if i else "wildcard", ids=ids[result.x[x] > .5].tolist()) for i,x in enumerate(squads)])
@@ -98,9 +106,9 @@ def solve(data, reserve=1, keep=(), limit=80):
 if __name__ == "__main__":
     data = json.load(sys.stdin)
     plans = {}
-    for key, minimum in [("attack", 1), ("bank", 5), ("retain", 1)]:
+    for key in ("attack", "bank", "retain"):
         if key == "retain" and not data.get("keep"):
             continue
-        plans[key] = solve(data, minimum, data["keep"] if key == "retain" else ())
+        plans[key] = solve(data, keep=data["keep"] if key == "retain" else (), hold=key == "bank")
         print(key, plans[key]["score"], plans[key]["bound"], file=sys.stderr, flush=True)
     print(json.dumps({"asOf": data["asOf"], "deadline": data["deadline"], "plans": plans}))
