@@ -84,49 +84,48 @@ else IN=reference/v109/app/solver_in.json; DATA=reference/v109/app/data.json; SR
 [ -f "$DATA" ] || { ok "the data block $DATA beside $IN exists" 1 "missing"; finish; }
 echo "     input $IN on $SRC · hash $(node -e 'process.stdout.write(String(JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).hash))' "$IN") · plan time limit $TL s"
 
-# ---------------------------------------------------------------- the solve, watched while it runs (§7.2)
+# ---------------------------------------------------------------- the solve, observed through its own writes (§7.2)
+# E-262 and E-304 sampled the output file every 0.05 s. The solve now takes about 0.1 s, so a sample never saw a partial stage and the
+# check failed on a file it had caught whole (E-316). solve.py runs unchanged through a wrapper that records every file it moves onto the
+# output path, so the writes are counted rather than sampled.
+WRITES="$T/writes.jsonl"
+cat > "$T/observe.py" <<'PY'
+import json, os, runpy, sys
+# records the top-level keys and the done flag of each file solve.py moves onto the output path, then runs solve.py unchanged
+out, log = os.environ["SOLVE_OUT"], os.environ["SOLVE_WRITES"]
+real_replace = os.replace
+def observed_replace(src, dst):
+    if os.path.abspath(dst) == os.path.abspath(out):
+        try:
+            o = json.load(open(src))
+            rec = {"keys": sorted(o.keys()), "done": bool(o.get("done"))}
+        except Exception:
+            rec = {"keys": None, "done": False}
+        with open(log, "a") as f:
+            f.write(json.dumps(rec) + "\n")
+    real_replace(src, dst)
+os.replace = observed_replace
+sys.argv = ["pipeline/solve.py"] + sys.argv[1:]
+runpy.run_path("pipeline/solve.py", run_name="__main__")
+PY
 S0="$(now)"
-python3 pipeline/solve.py "$TL" --in "$IN" --out "$OUT" --timing "$T/timing.json" --long "$T/long.json" > "$T/solve.log" 2>&1 &
-PID=$!
-FIRST=""; FIRST_KEYS=""; SAW_PLAN=""
-# E-262: a three-week window solves in seconds, so the first write is caught as it lands: a look every 0.05 s, and a copy taken at
-# that moment is what is read (the file itself moves on while the copy is parsed).
-# E-304: keep sampling after the first sighting. On a two-week in-play window the later stages finish in about 0.1 s, so the
-# first copy the watcher managed to parse could already carry done:true even though solve.py had written the plan stage
-# first. The check still requires a copy, taken while the process is alive, that holds the plan and no done flag.
-keys_of() {
-  python3 -c 'import json,sys
-try:
-  o=json.load(open(sys.argv[1]))
-  sys.stdout.write(",".join(sorted(o.keys())) + (" done:true" if o.get("done") else " done:absent"))
-except Exception:
-  sys.stdout.write("unreadable")
-' "$1"
-}
-while kill -0 "$PID" 2>/dev/null; do
-  if [ -f "$OUT" ] && cp "$OUT" "$T/sample.json" 2>/dev/null; then
-    KEYS="$(keys_of "$T/sample.json")"
-    if [ "$KEYS" != "unreadable" ]; then
-      if [ -z "$FIRST" ]; then FIRST="$(now)"; FIRST_KEYS="$KEYS"; cp "$T/sample.json" "$T/first.json"; fi
-      case "$KEYS" in
-        *plan*done:absent*)
-          if [ -z "$SAW_PLAN" ]; then SAW_PLAN="$(now)"; FIRST_KEYS="$KEYS"; cp "$T/sample.json" "$T/first.json"; FIRST="${FIRST:-$SAW_PLAN}"; fi
-          ;;
-      esac
-    fi
-  fi
-  sleep 0.05
-done
-wait "$PID"; RC=$?
+SOLVE_OUT="$OUT" SOLVE_WRITES="$WRITES" python3 "$T/observe.py" "$TL" --in "$IN" --out "$OUT" --timing "$T/timing.json" --long "$T/long.json" > "$T/solve.log" 2>&1
+RC=$?
 S1="$(now)"
 sed 's/^/     solve: /' "$T/solve.log"
 ok "pipeline/solve.py exit 0 in $(since "$S0" "$S1") s with a $TL s plan limit" "$RC" "exit $RC — see the solve log above"
 [ "$RC" -eq 0 ] || finish
-if [ -n "$SAW_PLAN" ]; then
-  ok "the output appeared $(since "$SAW_PLAN" "$S1") s before the run ended, carrying the plan stage and no done flag (§7.2: written after every stage) — keys $FIRST_KEYS" 0
-elif [ -n "$FIRST" ]; then
-  ok "the output appeared before the run ended carrying the plan stage and no done flag (§7.2)" 1 "first seen $(since "$FIRST" "$S1") s before the end with keys $FIRST_KEYS"
-else ok "the output appeared before the run ended (§7.2)" 1 "the file was first seen only after the run finished"; fi
+WRITE_CHECK="$(python3 -c '
+import json, sys
+recs = [json.loads(l) for l in open(sys.argv[1]) if l.strip()]
+first = recs[0] if recs else {}
+last = recs[-1] if recs else {}
+plan_first = "plan" in (first.get("keys") or []) and not first.get("done")
+good = len(recs) >= 2 and plan_first and bool(last.get("done"))
+print(("OK " if good else "BAD ") + str(len(recs)) + " writes; first " + ",".join(first.get("keys") or []) + "; last done " + str(bool(last.get("done"))))
+sys.exit(0 if good else 1)
+' "$WRITES")"; WRC=$?
+ok "pipeline/solve.py wrote the output after every stage (§7.2): the first write holds the plan with no done flag, the last is done — $WRITE_CHECK" "$WRC" "writes: $(head -c 400 "$WRITES" 2>/dev/null)"
 node -e '
 const o = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")), i = JSON.parse(require("fs").readFileSync(process.argv[2], "utf8"));
 const stages = ["plan", "noWildcard", "freeHit", "draft", "draftIfTaken"], missing = stages.filter((k) => !(k in o));
