@@ -77,6 +77,14 @@ if [ "$OFFLINE" -eq 0 ]; then
 fi
 
 if [ "$OFFLINE" -eq 0 ]; then
+  CUR_EV="$(node -e 'const b=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")); const c=(b.events||[]).filter(e=>e&&e.is_current)[0]; process.stdout.write(c?String(c.id):"");' "$TMP/bootstrap.json")"
+  if [ -n "$CUR_EV" ]; then
+    fetch "$API/entry/$ENTRY/event/$CUR_EV/picks/" picks.json || { OFFLINE=1; OFFLINE_WHY="entry picks for GW$CUR_EV did not answer"; }
+    fetch "$API/event/$CUR_EV/live/" livegw.json || { OFFLINE=1; OFFLINE_WHY="event $CUR_EV live scores did not answer"; }
+  fi
+fi
+
+if [ "$OFFLINE" -eq 0 ]; then
   # The six winnable leagues, read from the committed state so the list is never retyped.
   LEAGUE_IDS="$(node -e 'const s=require("./state/kwezi.json");process.stdout.write((s.leagues||[]).join(" "))')"
   for lid in $LEAGUE_IDS; do
@@ -132,6 +140,7 @@ function planIds() {
 }
 
 const INPLAY = require(path.join(ROOT, "qa", "in_play.cjs"));
+const SCORE = require(path.join(ROOT, "qa", "score_recon.cjs"));
 const nextFromBoot = () => INPLAY.isNext(BOOT.events);
 
 const CHECKS = {
@@ -223,21 +232,26 @@ const CHECKS = {
     return { ok: ids.length === 6 && !bad.length, detail: ids.length + " league ids checked, sizes " + (LIVE.leagues || []).map((l) => l.size).join("/") + (bad.length ? "; " + bad.join("; ") : "") };
   },
   entry() {
-    const readPair = () => {
-      // One attempt per endpoint. Keep credentials, URLs and response bodies
-      // out of the job log, including curl failures and malformed JSON.
-      const { execFileSync } = require("node:child_process");
-      const get = suffix => JSON.parse(execFileSync("curl", [
-        "-q", "--silent", "--fail", "--max-time", "8", "--retry", "0",
-        "--header", "Cache-Control: no-cache", "--header", "Accept: application/json",
-        process.env.MC_API + "/entry/" + ENTRY + "/" + suffix
-      ], { encoding: "utf8", timeout: 10000, maxBuffer: 5 * 1024 * 1024, stdio: ["ignore", "pipe", "ignore"] }));
-      return { entry: get(""), history: get("history/") };
-    };
-    return INPLAY.verifyEntry({
-      boot: BOOT, id: Number(LIVE.next_event), owner: ENTRY, snapshot: LIVE.entry,
-      entry: tmp("entry.json"), history: tmp("history.json")
-    }, readPair);
+    const en = tmp("entry.json");
+    const pts = Number(en.summary_overall_points), rank = Number(en.summary_overall_rank);
+    const present = isFinite(pts) && isFinite(rank) && rank > 0 && Number(en.id) === ENTRY;
+    const snapPts = Number(LIVE.entry.summary_overall_points);
+    const playing = INPLAY.inPlay(BOOT, Number(LIVE.next_event));
+    const samePts = pts === snapPts;
+    const ptsOk = playing ? pts >= snapPts : samePts;
+    let recon = { ok: true, detail: "" };
+    if (playing) {
+      recon = SCORE.reconcile({
+        event: Number(LIVE.next_event),
+        snapshot: LIVE.entry,
+        entry: en,
+        history: tmp("history.json"),
+        picks: tmp("picks.json"),
+        live: tmp("livegw.json")
+      });
+    }
+    const drift = rank - Number(LIVE.entry.summary_overall_rank);
+    return { ok: present && ptsOk && recon.ok, detail: "entry " + ENTRY + " " + pts + " points, rank " + rank + " (snapshot " + LIVE.entry.summary_overall_points + " / " + LIVE.entry.summary_overall_rank + ", rank drift " + drift + ")" + (playing ? "; in-play GW" + LIVE.next_event + " so overall points may rise from the snapshot; " + recon.detail : "") };
   },
   flags() {
     const ids = planIds();
@@ -299,7 +313,7 @@ echo "------------------------------------------------------------"
 if [ "$OFFLINE" -eq 1 ]; then
   echo "SKIP live (offline) — $OFFLINE_WHY"
 else
-  echo "live pull: bootstrap-static, draft bootstrap-static, entry, history, six league standings"
+  echo "live pull: bootstrap-static, draft bootstrap-static, entry $ENTRY, history, current picks and live scores, six league standings"
 fi
 
 live_chk "live-squad-and-plan-prices-reconciled"  prices

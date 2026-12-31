@@ -936,6 +936,20 @@ const BBW = (function () {
     return { SP0: SP0, cand: cand, BB_ENTRY: BB_ENTRY, CERT_BB: CERT_BB, mcOf: mcOf, MBB: mcOf(SP0, CERT_BB), real: real };
   } catch (e) { return null; }
 })();
+
+const MU_ENTRY = CERT_FIX && CERT_FIX.entries ? CERT_FIX.entries["c-wc-nowfh"] : null;
+const MU_MATCH = { key: "c1", id: "c-h2h-1-18", gw: 18, kind: "h2h", league: "Head-to-head league", round: "", opp: "Opponent", mine: 50, theirs: 48, pct: 61, why: "held on their last fifteen", entry: MU_ENTRY, swing: ["a player"], held: "held on their last fifteen", chips: "" };
+const MU_FULL_VIEW = {
+  classic: { game: "classic", ok: true, why: "", team: "You", gw: 18, next: 18, horizon: 19, redraft: null,
+    weeks: [{ gw: 18, matches: [MU_MATCH, Object.assign({}, MU_MATCH, { key: "c2", id: "c-cup-1-18", kind: "cup", pct: null, why: "no chance drawn", entry: null })] }],
+    later: [{ gw: 19, n: 1, text: "Head-to-head league v Opponent" }], record: ["Head-to-head league: 1 won, 0 drawn, 0 lost."],
+    unread: ["One league was not read whole."], cal: false, ids: ["c-h2h-1-18"], labels: { "c-h2h-1-18": "GW18" } },
+  draft: { game: "draft", ok: true, why: "", team: "You", gw: 18, next: 18, horizon: 19, redraft: 20,
+    weeks: [{ gw: 18, matches: [Object.assign({}, MU_MATCH, { key: "d1", id: "d-h2h-18" })] }],
+    later: [{ gw: 20, n: 1, text: "v Opponent" }], record: ["1 won, 0 drawn, 0 lost."],
+    unread: [], cal: false, ids: ["d-h2h-18"], labels: { "d-h2h-18": "GW18" } },
+  cert: CERT_FIX
+};
 const FIX = {
   Section: { props: { id: "cmd-stand", title: "Where the season stands", open: true, onToggle: noop, children: KID }, text: ["id", "title", "children"], passthrough: true },
   Reveal: { props: { id: "ld-why", label: "Why this call", open: true, onToggle: noop, children: KID }, text: ["id", "label", "children"], passthrough: true },
@@ -963,6 +977,12 @@ const FIX = {
     props: { game: "classic", note: { gw: CTX.nextEvent, change: "One change.", bank: 8, budget: "£0.4m left", math: "Check selling prices." } },
     variants: [{ game: "draft", note: { gw: CTX.nextEvent, change: "Two changes.", signed: true } }], text: []
   },
+  MatchesWeek: { props: { view: MU_FULL_VIEW, rev: { "cmd-matches-swing": true, "cmd-matches-sure": true }, onRev: noop }, text: [],
+    variants: [{ view: { classic: Object.assign({}, MU_FULL_VIEW.classic, { ok: false, why: "no Classic matches" }), draft: Object.assign({}, MU_FULL_VIEW.draft, { ok: false, why: "no Draft matches" }), cert: null }, rev: {}, onRev: noop }] },
+  MatchesPlan: { props: { view: MU_FULL_VIEW, rev: { "plan-matches-later": true, "plan-matches-sure": true }, onRev: noop }, text: [],
+    variants: [{ view: { classic: Object.assign({}, MU_FULL_VIEW.classic, { ok: false, why: "no Classic matches" }), draft: MU_FULL_VIEW.draft, cert: null }, rev: {}, onRev: noop }] },
+  MatchesDraft: { props: { view: MU_FULL_VIEW, rev: { "df-matches-later": true, "df-matches-sure": true }, onRev: noop }, text: [],
+    variants: [{ view: { classic: MU_FULL_VIEW.classic, draft: Object.assign({}, MU_FULL_VIEW.draft, { ok: false, why: "no Draft matches" }), cert: null }, rev: {}, onRev: noop }] },
   GwActionCard: {
     props: { plan: PLAN, ctx: CTX, mode: "simple", reveals: {}, onReveal: noop, onConfirm: noop, mc: MCP }, text: ["mode"],
     variants: [
@@ -3542,7 +3562,7 @@ console.log("--- v110 D1 · Today: the landing card and the Command tab ---");
     const order = []; let sm; const SRE = /data-testid="sec-(cmd-[a-z]+)" aria-expanded="(true|false)"/g;
     const open = [];
     while ((sm = SRE.exec(c1.html))) { order.push(sm[1]); if (sm[2] === "true") open.push(sm[1]); }
-    const want = ["cmd-last", "cmd-next", "cmd-flags", "cmd-notes", "cmd-stand", "cmd-checks", "cmd-week"];
+    const want = ["cmd-matches", "cmd-last", "cmd-next", "cmd-flags", "cmd-notes", "cmd-stand", "cmd-checks", "cmd-week"];
     const t = plain(c1.html);
     assert("D1-the-Command-tab-adds-last-next-flags-and-notes-before-cmd-stand-which-stays-PRIMARY-and-alone-open",
       order.join(",") === want.join(",") && open.join(",") === "cmd-stand" && APP_PRIMARY.command === "cmd-stand" && t.indexOf("Before GW" + next) >= 0 && wordsOf(c1.html) < 500,

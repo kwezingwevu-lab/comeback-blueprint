@@ -3726,14 +3726,14 @@ FIX: told to the owner in the next reply, about 08:22 SAST, with both six-week f
 RULE: a move is sent with what it uses up (a free transfer, a chip, money in the bank), also where the model has the two sides level.
 TEST: none; it is a rule for the report.
 
-### E-286 · v110 · closed (one part open) · the first plan of two weeks with a fixed first week: nine page checks red and one that stopped the suite, every one a fixture (29 Dec 2026)
+### E-286 · v110 · closed · the first plan of two weeks with a fixed first week: nine page checks red and one that stopped the suite, every one a fixture (29 Dec 2026)
 WHAT: on the GW18 block (GW18 fixed with two transfers, then the wildcard in GW19) `qa/components.cjs` stopped at RW1 with a TypeError and, once past it, read 803 of 812: A-TabPlan (plan-price and plan-week-tb not rendered), BB5, three BB6 lines, BB7, SOL2, SOL3 and SOL11. The page was right in each case. Nothing was pushed or published on the red suite.
 CAUSE: E-242's class, five fixtures that had not met this plan. (1) RW1's mutation swapped the first bar with the third and planted its whole number on the second week; a plan of two weeks has no third bar. (2) The moves world was built only when the plan opened without a transfer. This plan opens with two, neither buy under rise pressure, so the price watch had nothing to draw; and on the day's market no fit player under rise pressure costs as little as a bench player of his position. (3) The Bench Boost world planted its week on the last week after the first that is free of a chip, and there is none; it also kept the mark of the fixed week, under which the armband stays as written, so BB5's defender stayed captain. (4) BB6 read a week's line by its opening words, and a fixed week's line opens with its own. (5) The second-view world was built on the plan as shipped, and a fixed week is never tie-broken, so it took no tie-break.
 CAUGHT: by the quick set on the first build of the block, before the gate (E-278's rule).
 FIX: in the suite only. RW1 swaps the tallest and the shortest of the bars there are (one bar: its height halved) and plants its whole number on the second week, or the only one. The moves world is also built when the shipped first week draws no price watch, and its planted swap may sell an outfield starter who wears no armband. The Bench Boost world and the second-view world drop the mark of the fixed week, as the moves world always has, and the planted Bench Boost takes the last week in its chip's place where no later week is free. BB6 reads both forms of a week's line. What a fixed week does is asserted on the block itself (FX1, with its mutation): it keeps the eleven and the armband it was given through the armband rule and the second view.
 RULE: a fixture that plants a state says what it does when the plan has two weeks, or one, and when its first week is fixed. A world built to show a panel is built whenever the shipped block does not show the panel, not only when the block has the shape the fixture first met.
 TEST: `qa/components.cjs`, FX1 and its mutation. The restated checks keep the mutations they had, but for RW1, whose planted swap is a new one: the tallest and the shortest bar change places with their recorded heights, so only the proportion rule can catch it.
-OPEN: the GW19 block will be a plan of one week (the wildcard). The Bench Boost world then has no week to plant on, and BB6 and BB7 will need a constructed second week.
+CLOSED FOR THE ONE-WEEK PLAN (30 Dec 2026): `plantBenchBoost` keeps a one-week GW19 wildcard and adds a constructed GW20 for the Bench Boost world. BB6-E286 cuts the shipped plan to that one week and holds the first week's fifteen. `qa/components.cjs` 855/855 on this branch. The GW19 block itself is still Thursday's.
 
 ### E-287 · v110 · open · the page says the FPL cup is not scheduled; it has started and he is out (29 Dec 2026)
 WHAT: the Forecast tab's cup line reads "The FPL cup is not scheduled: FPL has published no start week, qualifying rule or draw". The game's entry feed read on 29 December lists one cup match for him: gameweek 17, the game's "Round of 4194304", lost 65 to 81 to entry 4246712. The cup is a knockout, so he is out. The owner was told in the report of 29 December; the page still prints the old line.
@@ -3768,7 +3768,7 @@ FIX: in the suite only. Every week the data does hold must be right, and the thr
 RULE: a check proves its branches on planted cases, never on what the day's data happens to hold.
 TEST: `qa/mc_projections.cjs`, the restated line (15 of 15).
 
-### E-291 · v110 · closed (five parts open) · an independent read of the day's code and test changes: no blocker, twelve findings (29 Dec 2026)
+### E-291 · v110 · closed (four parts open) · an independent read of the day's code and test changes: no blocker, twelve findings (29 Dec 2026)
 WHAT: before the GW18 block was pushed, a reader with no part in the work went over the diff of `pipeline/fixed_week.cjs`, `pipeline/fullchain.sh`, `pipeline/plan.cjs` and the three test suites against E-282 to E-289. It ran no suite. It found no blocker, six points to fix and six minor ones.
 TAKEN, each in the commit that carries this entry:
 - The two planted waiver states of E-288 let any month row wait. They now refuse a waiting row of the planted month whose league is on the block.
@@ -3779,7 +3779,7 @@ TAKEN, each in the commit that carries this entry:
 - The chain's warning of E-289 covered two of the calibration stage's four sentences. It now prints whichever of the four the stage wrote, and the test ties them to the stage's source.
 - E-286's line on mutations, corrected above.
 OPEN:
-- **The page still calls the GW19 wildcard his rule.** `pipeline/plan.cjs` writes `managerChoice` as before and the page prints "your rule" beside Wildcard 1 in GW19 in three places, though he lifted the rule on 29 December and GW19 is now the day's decision on points. The plan and the figures are right; the label is not. It lapses when the wildcard is played on 1 January; not changed here because it is app code and the block was already through its checks.
+- **The page still calls the GW19 wildcard his rule.** Taken 30 December: the Plan tab already said "selected plan" on this branch; `pipeline/partm.cjs` now says the same, and `qa/components.cjs` refuses "(your rule)" in Part M and in that source. Fixed-week lines and the 30 November free-hit line still say "your rule" because those are still his rules.
 - A month row that is due waits without limit (E-288's open item): nothing in the gate goes red if the month table is never fetched. A bound belongs with that fetch.
 - `pipeline/fixed_week.cjs` falls back to the first engine without a line in its output if the second engine throws. The new armband and eleven checks would catch a worse result at LEGAL.
 - The fixed week's eleven is picked on unrounded points and checked on points rounded to three decimals; a near-tie could stop the chain at LEGAL on a correct eleven.
@@ -3847,9 +3847,9 @@ TEST: none in code. The join in the session's scratch script prints `draft#id na
 WHAT: the GW19 plan published on 29 December says: "If prices leave you 0.1 short, take Woodman for Balcombe; if more, Elvedi for Van Hecke." Elvedi for Van Hecke frees 0.6 and costs 1.72 points over GW19 to GW23 on the engine, because Van Hecke starts in GW20, GW22 and GW23. A shortfall of 0.2 is met by a 3.8 keeper for Balcombe (Steele or Palmer) at 0.00 on the eleven and about 0.08 with bench cover counted; 0.3 to 0.5 by adding Hughes for Ahoka, about 0.16 more. The first real cost is at 0.6 short.
 CAUSE: the two fallbacks were single swaps tried by hand when the fifteen was chosen. No search over the bench was run for each size of shortfall.
 CAUGHT: by the budget reader and the challenger of the evening's workflow on 29 December (about 1,650 legal single swaps scored on the live feed), after the owner said "Start plan".
-FIX: he was told the corrected order at about 21:25 SAST the same evening. The page's line stays as published until Thursday's refresh, when the fallbacks are solved again on the new squad; this entry closes then.
+FIX: he was told the corrected order at about 21:25 SAST the same evening. The page's line stays as published until Thursday's refresh, when the fallbacks are solved again on the new squad; this entry closes then. On 30 December the search itself was encoded: `pipeline/money_fallback.cjs` reads the committed block and `data/next_plan.json`, prices owned players at their selling price and buys at the block's live price, and for each 0.1 of shortfall up to 0.6 keeps the cheapest legal single or pair in points. No price is typed in.
 RULE: a money fallback is searched, not picked: for each 0.1 of shortfall up to 0.6 the cheapest legal fix in points is found by search and published with its cost.
-TEST: none in code yet. The searches are in the session's scratch folder.
+TEST: `qa/money_fallback.cjs` 18/18. It recomputes the search, refuses a 0.2 fix that loses more than a cheaper one, and catches the published line that jumps from 0.1 to Elvedi for Van Hecke.
 
 ### E-300 · v110 · closed · the records gave the nightly price change as about 01:30 to 02:30 UTC; the game changes prices at 00:00 UTC (29 Dec 2026)
 WHAT: `fpl/HANDOVER.md` said prices move about 01:30 to 02:30 UTC, and the brief to the price reader on 29 December repeated it. The game's feed lists its change points (`game_config.settings.price_change_deadlines`: 30 December, 31 December and 1 January at 00:00 UTC), its help text says midnight UK time, and its list of 765 changes since 8 October stamps each one seven to nine seconds after 00:00 UTC (after 23:00 UTC while summer time ran).
@@ -3890,38 +3890,61 @@ CAUGHT: by GitHub's gate on that branch, then read against `pipeline/solve.py`'s
 FIX: the watcher keeps sampling while the process is alive and passes when any copy taken in that window holds the plan stage and no `done` flag. It still fails if the file appears only after the run ends, or if every in-run copy already carries `done`. The parse is Python, so a look is not held up by Node startup. The check is not skipped and the 45 s limit is unchanged.
 RULE: §7.2 is proved by observing a partial write while the solve is still running, not by requiring that the first copy the watcher happened to parse is that partial write.
 TEST: `bash qa/solver_smoke.sh` 7/7; a solve that writes only the finished file still fails the §7.2 line.
-### E-305 · v110 · closed · the preview kept showing matches in play after losing connectivity (29 Dec 2026)
-CAUSE: The fixture card listened for a connection returning but never handled a disconnect. A pending request could keep the old reading on screen and block the reconnect request.
-CAUGHT: Chromium on the built page, with a stalled fixture response and a simulated loss of connectivity. The previous count stayed visible and the offline check timed out.
-RULE: Clear the reading and abort the request on disconnect. Suspend polling until retry or reconnect. Only the current request may update the card. A hidden tab refreshes on return.
-TEST: `qa/rollover.cjs` stalls a refresh, simulates disconnection and reconnection, and checks that one fresh response replaces the old match count while the plan stays locked.
-
-### E-306 · v110 · the official entry and history can update at different times (31 Dec 2026)
+### E-309 · v110 · the official entry and history can update at different times (31 Dec 2026)
 CAUSE: During GW18 the entry score and total moved before the matching history and picks rows. A single snapshot could either report a false reconciliation failure or hide the newest score for hours.
 RULE: Retry the pair once. Keep the release check closed on disagreement. Only show a separate provisional estimate when the player breakdown, locked XI, captain multipliers, deductions and prior total independently reproduce the newer figures. Expire it using the oldest mutable input, clear it on disconnect and never use it for plan or budget decisions.
 TEST: `qa/in_play.test.cjs`, `preview/estimate.test.cjs`, `preview/private-check.test.cjs` and `qa/rollover.cjs`.
 
-### E-307 · v110 · opponent checks could cross a refresh boundary (31 Dec 2026)
+### E-310 · v110 · opponent checks could cross a refresh boundary (31 Dec 2026)
 CAUSE: During development an old opponent request could populate a new board's cache or finish after its membership token expired. Paginated standings can also straddle updates.
 RULE: Scope the cache to one board and recheck its validity on response. Validate membership and complete tables. A one-second publication difference requires independent identical repeat reads. Retire aged boards and withhold unavailable competitions.
 TEST: `preview/opponents.test.cjs` checks rotation, expiry, incomplete pages and changed rows. `qa/rollover.cjs` exercises the private and offline planner on the built page.
 
-### E-308 · v110 · the opponent planner bypassed the shared colour palette (31 Dec 2026)
+### E-311 · v110 · the opponent planner bypassed the shared colour palette (31 Dec 2026)
 CAUSE: Four inline colour values and a fluid font rule passed the browser layout checks but failed the visual audit.
 RULE: Use the shared colour tokens and a verifiable type size. Run the visual audit alongside the phone layout checks.
 TEST: `node qa/visual.cjs` covers all 57 visual checks. `qa/rollover.cjs` opens the planner at 320 pixels.
 
-### E-309 · v110 · a fresh H2H table could arrive without its match schedule (31 Dec 2026)
+### E-312 · v110 · a fresh H2H table could arrive without its match schedule (31 Dec 2026)
 CAUSE: The schedule response was over 20 minutes old while both tables were current. The browser correctly flagged missing schedules, but a check for the word “next” elsewhere in each report missed the missing opponent.
 RULE: Revalidate a stale league page once in a shared five-minute window. Do not retry invalid headers or accept a stale replacement. Check the actual scheduled opponent in each competition.
 TEST: `preview/cup-collect.test.cjs` covers a fresh replacement, two stale responses and an invalid age. A private live check recovered 73 fixtures including both GW19 matches.
 
-### E-310 · v110 · weekly points and longer-term decisions can lead to different squads (31 Dec 2026)
+### E-313 · v110 · weekly points and longer-term decisions can lead to different squads (31 Dec 2026)
 CAUSE: A multiweek projection cannot identify the highest projected net score for an individual gameweek. A one-week Wildcard gain can reverse in the following fixtures.
 RULE: Rank feasible strategies on weekly points after transfer costs. Show the chip expiry and a separate comparison over up to five weeks with the original cost counted once. Withhold transfer options when the squad or finances are unverified. Never treat a simulated percentile or a season high as an all-time record.
 TEST: The weekly solver, plan, risk and preview tests cover legal lineups, deadlines, hits, conflicting chip windows, an outlook reversal, Draft isolation and independent evaluation draws. The rollover test changes the target and invalidates the fixture list in a phone viewport.
 
-### E-311 · v110 · the offline benchmark shadowed a local binding (31 Dec 2026)
+### E-314 · v110 · the offline benchmark shadowed a local binding (31 Dec 2026)
 CAUSE: A history map shared a name with the later personal best variable. The static scope check flagged the ambiguous read.
 RULE: Use distinct names for the lookup and the running best. Check the assembled copy as well as the sources.
 TEST: The temporal dead zone check passes and the browser renders saved gameweek comparisons offline.
+
+
+### E-305 · v110 · closed · ownership and flags drifted while GW18 was in play; a full refresh was not yet allowed (31 Dec 2026)
+WHAT: GitHub's `gate` on pull request 30 at 59b1a2d went red at `qa/verify.sh`, 36 of 38: `live-ownership-drift-within-1.5pp` (Evanilson 1.60pp) and `live-plan-player-status-and-chance-match` (Hill status a → d, 75%). The snapshot is still the 29 December 07:10Z pull. By 31 December morning Tavernier's ownership had moved 3.20pp. The manager's rule is one full refresh per gameweek, inside 24 hours of the deadline, and only after Draft waivers. That window opens 31 December 20:30 SAST.
+CAUSE: ownership, status, news and chance keep moving after the deadline. The live checks compare those fields to the saved snapshot. A full chain refresh would also move `next_event` to 19 while GW18 is unfinished.
+FIX: `data/refresh_players.cjs` reads the public Classic bootstrap and updates only ownership, status, injury news and chance of playing. It records `players_checked_at` and leaves `fetched_at`, prices, entry, picks, plan and projections as they were. Four players the game added after the snapshot (ids 692–695) are appended from the same public Classic and Draft bootstraps, with their league ownership rows, so `qa/smoke_wk.cjs` can reconcile the draft-id shift. `qa/refresh_players.cjs` holds the guards. The 1.50pp ownership gate and the status/chance match are unchanged.
+RULE: during the week in play, a live ownership or flag drift is closed by the limited player check, never by loosening the gate and never by a full refresh outside the manager's window.
+TEST: `node qa/refresh_players.cjs`; `bash qa/verify.sh` after the player check.
+
+### E-306 · v110 · closed · official GW18 score feeds disagreed by one point while the week was unfinished (31 Dec 2026)
+WHAT: On 31 December the entry endpoint reported 1040 overall and 56 GW18 points, matching the sum of live player scores. History and picks reported 1041 overall and 57 GW18 points. All ten GW18 fixtures had started, none was finished, and every one was `finished_provisional`. Pull request 29's in-play entry check required entry event points to equal the history row, so `live-entry-3546875-points-and-rank-present` went red on run 52904890977 even though the two checks that had blocked pull request 30 passed.
+CAUSE: the official feeds can lag one another by a point while bonus is provisional. A check that requires every reading to be equal treats that lag as a wrong snapshot. A check that only asks for overall points to be present misses a live total that matches neither official pair.
+FIX: `qa/score_recon.cjs` reconstructs the live GW score from the locked multipliers and `event/{gw}/live/`. History and picks must agree with each other. The live reconstruction must equal the entry event score or the history/picks score. A one-point lag between those two official pairs is named and allowed. A live total that matches neither pair, a history/picks split, or overall points below the snapshot still fails. A full refresh would rewrite the snapshot from the same disagreeing feeds and would not make them equal.
+RULE: while a gameweek is unfinished, official score feeds are reconciled in pairs; a lag between pairs is named, and a figure that stands with neither pair goes red.
+TEST: `node qa/refresh_players.cjs` (agreeing feeds, both lag directions, live matching neither pair, history/picks split, overall below snapshot); `qa/verify.sh` `live-entry-3546875-points-and-rank-present` on the live GW18 feeds.
+
+### E-307 · v110 · closed · the completion pass recorded the post-deadline gate on 9cc4714 as three expected live reds (30 Dec 2026)
+WHAT: Before the review base moved, GitHub's `fpl-gate` on `9cc4714` (run 52613730674) and on `cursor/fpl-complete-c1ba` failed at `qa/verify.sh` 35/38 on the three live checks later named in E-301. The completion pass left those checks unchanged and did not invent a live snapshot. E-286's one-week fixtures, E-291's GW19 label, and E-299's search were finished on this branch. Nothing was published. This entry was written as E-305 on the completion branch; `main` had already used E-305 for the in-play player check, so the merge renumbered it.
+CAUSE: the GW18 deadline had passed and the committed block was still the morning pull.
+CAUGHT: by reading the failed run's log, then by running the same suites locally.
+FIX: the later review-base commits E-301 and E-302 reconciled those live checks for the in-play window. This branch now carries that reconciliation. An unexplained drift still goes red.
+RULE: after a deadline, a live check names the in-play window. A red anywhere else is a real red. Never loosen a check to make the gate green.
+TEST: `qa/verify.sh` and `qa/smoke_wk.cjs` after this merge.
+
+### E-308 · v110 · closed · the preview kept showing matches in play after losing connectivity (29 Dec 2026)
+CAUSE: The fixture card listened for a connection returning but never handled a disconnect. A pending request could keep the old reading on screen and block the reconnect request. This entry was written as E-306 on the completion branch; `main` had already used E-306 for the official-score reconciliation, so the merge renumbered it.
+CAUGHT: Chromium on the built page, with a stalled fixture response and a simulated loss of connectivity. The previous count stayed visible and the offline check timed out.
+RULE: Clear the reading and abort the request on disconnect. Suspend polling until retry or reconnect. Only the current request may update the card. A hidden tab refreshes on return.
+TEST: `qa/rollover.cjs` stalls a refresh, simulates disconnection and reconnection, and checks that one fresh response replaces the old match count while the plan stays locked.
