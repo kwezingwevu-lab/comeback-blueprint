@@ -82,13 +82,14 @@ function note({boot, entry, history, picks}, live, state, now = Date.now()) {
   return {gw, deadline, nextDeadline, checked:new Date(now).toISOString(), bank, gross, cost, total, transfers, ins, outs};
 }
 
-async function generate(live, state) {
+async function generate(live, state, onEstimate) {
   const id = live.entry.id, gw = live.next_event;
   check(Number.isSafeInteger(id) && id > 0 && Number.isInteger(gw) && gw > 1 && gw < 38);
   const lock = time(one(live.events, e => e.id === gw).deadline_time);
   check(lock <= Date.now() && Date.now() < time(one(live.events, e => e.id === gw + 1).deadline_time));
   const agent = new https.Agent({proxyEnv:process.env, maxSockets:4});
   const signal = AbortSignal.timeout(15000);
+  let oldest = Infinity;
   const get = (path, fresh = false) => new Promise((resolve, reject) => {
     const url = "https://fantasy.premierleague.com/api/" + path;
     const req = https.get(url, {agent, signal, headers:{Accept:"application/json"}}, async res => {
@@ -98,6 +99,7 @@ async function generate(live, state) {
         check(Number.isSafeInteger(age) && age >= 0 && stamp <= now + 60000);
         const at = Math.min(stamp, now) - age * 1000;
         check(at >= lock && (!fresh || now - at < 600000));
+        if (fresh) oldest = Math.min(oldest, at);
         const chunks = [];
         let n = 0;
         for await (const chunk of res) {
@@ -116,7 +118,28 @@ async function generate(live, state) {
       get("bootstrap-static/",true), get("entry/"+id+"/",true),
       get("entry/"+id+"/history/"), get("entry/"+id+"/event/"+gw+"/picks/")
     ]);
-    return note({boot, entry, history, picks}, live, state);
+    const source = {boot, entry, history, picks};
+    try {
+      return note(source, live, state);
+    } catch (failure) {
+      // The private preview can show a separate calculation while the official
+      // score feeds disagree. Never resolve this promise with an estimate.
+      if (typeof onEstimate === "function" && entry?.id === id && entry.current_event === gw &&
+          Number.isSafeInteger(picks?.entry_history?.points) &&
+          picks.entry_history.points !== entry.summary_event_points) {
+        try {
+          const event = await get("event/"+gw+"/live/", true);
+          const now = Date.now();
+          check(now >= oldest && now - oldest < 300000);
+          const {computeEstimate} = require("./estimate.cjs");
+          const result = computeEstimate({...source,event}, live, state, now);
+          onEstimate({...result, checked:new Date(oldest).toISOString()});
+        } catch {
+          // No fifth read or calculation error can promote a rejected sample.
+        }
+      }
+      throw failure;
+    }
   } finally { agent.destroy(); }
 }
 if (require.main === module) {

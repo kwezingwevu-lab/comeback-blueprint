@@ -39,11 +39,25 @@ function project(note) {
 function createPrivateCheck({generate, render, week, next, now = Date.now}) {
   const start = Date.parse(week.dl), end = Date.parse(next.dl);
   if (!Number.isInteger(week.id) || next.id !== week.id + 1 || !(start < end)) throw new Error("Invalid gameweek");
-  let pending, cache, until = 0;
+  let pending, cache, provisional, until = 0;
   const active = () => now() >= start && now() < end;
+  // This is the entire provisional response. Never expose raw source rows,
+  // ranks, the squad or an estimate under the verified endpoint.
+  function projectEstimate(value) {
+    if (!value || value.gw !== week.id || typeof value.checked !== "string") return null;
+    const {gw,checked,gross,cost,net} = value;
+    const t = now(), stamp = Date.parse(checked);
+    if (![gross,cost,net].every(Number.isSafeInteger) || gross < -100 || gross > 500 ||
+        cost < 0 || cost > 100 || cost % 4 || net !== gross - cost ||
+        !Number.isFinite(stamp) || stamp < start || stamp > t || t - stamp >= 300000 ||
+        t < start || t >= end) return null;
+    return {gw,deadline:week.dl,nextDeadline:next.dl,checked:new Date(stamp).toISOString(),gross,cost,net};
+  }
   async function refresh() {
+    let candidate = null;
+    provisional = null;
     try {
-      const sample = await generate();
+      const sample = await generate(value => { candidate = projectEstimate(value); });
       const note = project(sample.note);
       const {classic, draft, budget} = note;
       const t = now();
@@ -67,6 +81,7 @@ function createPrivateCheck({generate, render, week, next, now = Date.now}) {
       // Do not convert a failed live read into an apparently current result.
       // The page still has its explicitly dated, independently validated note.
       cache = null;
+      provisional = projectEstimate(candidate);
       until = now() + 60000;
     }
     return cache;
@@ -79,7 +94,7 @@ function createPrivateCheck({generate, render, week, next, now = Date.now}) {
   }
   // The owner feed has no CORS response and requires the same-origin app's
   // request header. A navigation to the raw URL never returns personal data.
-  async function current(req, res) {
+  async function respond(req, res, estimating) {
     res.setHeader("Cache-Control", "private, no-store");
     res.setHeader("Cross-Origin-Resource-Policy", "same-origin");
     res.setHeader("Content-Type", "application/json; charset=utf-8");
@@ -89,14 +104,19 @@ function createPrivateCheck({generate, render, week, next, now = Date.now}) {
       res.writeHead(status);
       res.end(req.method === "HEAD" || !data ? undefined : JSON.stringify(data));
     };
-    if (req.url !== "/fpl/current.json") return finish(404);
+    if (req.url !== (estimating ? "/fpl/estimate.json" : "/fpl/current.json")) return finish(404);
     if (req.method !== "GET" && req.method !== "HEAD") {
       res.setHeader("Allow", "GET, HEAD");
       return finish(405);
     }
     const site = req.headers["sec-fetch-site"];
-    if ((site && site !== "same-origin") || req.headers["x-fpl-preview"] !== "squads") return finish(403);
+    if ((site && site !== "same-origin") || req.headers["x-fpl-preview"] !== (estimating ? "estimate" : "squads")) return finish(403);
     if (req.method === "HEAD") return finish(200);
+    if (estimating) {
+      // The optional read cannot trigger another upstream request.
+      const value = !cache && projectEstimate(provisional);
+      return value ? finish(200, value) : finish(204);
+    }
     const value = await get();
     return value && active() ? finish(200, value.note) : finish(204);
   }
@@ -112,7 +132,7 @@ function createPrivateCheck({generate, render, week, next, now = Date.now}) {
     res.setHeader("Content-Length", Buffer.byteLength(value.html));
     res.end(req.method === "HEAD" ? undefined : value.html);
   }
-  return {current, worksheet};
+  return {current:(req,res) => respond(req,res,false), estimate:(req,res) => respond(req,res,true), worksheet};
 }
 function forSavedPlan() {
   const {generate} = require("./locked-check.cjs");
@@ -120,7 +140,7 @@ function forSavedPlan() {
   const mc = require("../data/mc_data.json");
   const plan = require("../data/next_plan.json");
   const find = id => mc.gw.events.find(e => e.id === id);
-  return createPrivateCheck({generate, render: sample => renderWorksheet(sample, mc, plan),
+  return createPrivateCheck({generate:onEstimate => generate(undefined,onEstimate), render: sample => renderWorksheet(sample, mc, plan),
     week:find(mc.gw.next), next:find(mc.gw.next + 1)});
 }
 module.exports = {createPrivateCheck, forSavedPlan};

@@ -116,3 +116,49 @@ test("only four fixed public reads, no cookies, stale entry and redirect rejecte
   redirect = true;
   await assert.rejects(() => note.generate(live,state));
 });
+
+test("the estimate opt-in makes one fixed live read on a points conflict and still rejects the official note", async t => {
+  t.mock.method(Date, "now", () => clock);
+  const {live,state,source}=sample();
+  source.entry.summary_overall_points++;
+  source.entry.summary_event_points++;
+  const results={elements:[]};
+  const paths=new Map([["bootstrap-static/",source.boot],["entry/8/",source.entry],
+    ["entry/8/history/",source.history],["entry/8/event/6/picks/",source.picks],["event/6/live/",results]]);
+  const reads=[], events=[];
+  let age=4;
+  t.mock.method(https,"get",(url,opts,callback)=>{
+    const prefix="https://fantasy.premierleague.com/api/";
+    assert.ok(url.startsWith(prefix));
+    const path=url.slice(prefix.length);
+    assert.ok(paths.has(path));
+    assert.deepEqual(opts.headers,{Accept:"application/json"});
+    reads.push(path);
+    const res=Readable.from([Buffer.from(JSON.stringify(paths.get(path)))]);
+    Object.assign(res,{statusCode:200,complete:true,headers:{"content-type":"application/json",
+      date:new Date(clock).toUTCString(),age:String(path==="event/6/live/" ? age : path==="bootstrap-static/" ? 10 : 1)}});
+    queueMicrotask(()=>callback(res));
+    return new EventEmitter();
+  });
+  const calc=t.mock.method(require("./estimate.cjs"),"computeEstimate",(feeds,input,config,now)=>{
+    assert.deepEqual(feeds,{...source,event:results});
+    assert.equal(input,live);assert.equal(config,state);assert.equal(now,clock);
+    return {gw:6,gross:16,cost:4,net:12};
+  });
+  await assert.rejects(()=>note.generate(live,state));
+  assert.deepEqual(reads.splice(0),[...paths.keys()].slice(0,4));
+  const capture=value=>events.push(value);
+  await assert.rejects(()=>note.generate(live,state,capture));
+  assert.deepEqual(reads.splice(0),[...paths.keys()]);
+  assert.deepEqual(events,[{gw:6,gross:16,cost:4,net:12,checked:new Date(clock-10000).toISOString()}]);
+  age=300;
+  await assert.rejects(()=>note.generate(live,state,capture));
+  assert.equal(calc.mock.callCount(),1);
+  assert.equal(events.length,1);
+  source.entry.summary_overall_points--;
+  source.entry.summary_event_points--;
+  reads.length=0;
+  assert.deepEqual(await note.generate(live,state,capture),expected);
+  assert.equal(events.length,1);
+  assert.equal(reads.length,4);
+});

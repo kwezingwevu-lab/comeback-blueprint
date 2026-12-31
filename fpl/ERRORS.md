@@ -3895,3 +3895,13 @@ CAUSE: The fixture card listened for a connection returning but never handled a 
 CAUGHT: Chromium on the built page, with a stalled fixture response and a simulated loss of connectivity. The previous count stayed visible and the offline check timed out.
 RULE: Clear the reading and abort the request on disconnect. Suspend polling until retry or reconnect. Only the current request may update the card. A hidden tab refreshes on return.
 TEST: `qa/rollover.cjs` stalls a refresh, simulates disconnection and reconnection, and checks that one fresh response replaces the old match count while the plan stays locked.
+
+### E-306 · v110 · the official entry and history can update at different times (31 Dec 2026)
+CAUSE: During GW18 the entry score and total moved before the matching history and picks rows. A single snapshot could either report a false reconciliation failure or hide the newest score for hours.
+RULE: Retry the pair once. Keep the release check closed on disagreement. Only show a separate provisional estimate when the player breakdown, locked XI, captain multipliers, deductions and prior total independently reproduce the newer figures. Expire it using the oldest mutable input, clear it on disconnect and never use it for plan or budget decisions.
+TEST: `qa/in_play.test.cjs`, `preview/estimate.test.cjs`, `preview/private-check.test.cjs` and `qa/rollover.cjs`.
+
+### E-307 · v110 · opponent checks could cross a refresh boundary (31 Dec 2026)
+CAUSE: During development an old opponent request could populate a new board's cache or finish after its membership token expired. Paginated standings can also straddle updates.
+RULE: Scope the cache to one board and recheck its validity on response. Validate membership and complete tables. A one-second publication difference requires independent identical repeat reads. Retire aged boards and withhold unavailable competitions.
+TEST: `preview/opponents.test.cjs` checks rotation, expiry, incomplete pages and changed rows. `qa/rollover.cjs` exercises the private and offline planner on the built page.

@@ -31430,7 +31430,317 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
     }
     return out;
   }
+  function classicOpponentPlans(live, extra, outlook) {
+    let list = (a) => Array.isArray(a) ? a : [], int = Number.isSafeInteger, valid = (n) => int(n) && n > 0, week = (n) => valid(n) && n <= 38, clean = (s) => typeof s == "string" ? s.replace(/<[^>]*>|[<>\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g, " ").replace(/\s+/g, " ").trim().slice(0, 70) : "", pts = (n) => n + (Math.abs(n) === 1 ? " pt" : " pts"), sign = (n) => (n > 0 ? "+" : "") + pts(n), rank = (n) => valid(n) ? "#" + n : "Unranked", me = live?.entry?.id;
+    if (!valid(me) || !Array.isArray(live.leagues)) return { groups: [] };
+    typeof outlook?.get != "function" && (outlook = null);
+    let base = week(live.current_event) ? live.current_event : 0, fresh = week(extra?.event) && extra.event === base + 1 ? extra.event : 0, completed2 = list(live.events).filter((e) => e?.finished === !0 && week(e.id) && e.id <= base), end = completed2.length ? Math.max(...completed2.map((e) => e.id)) : list(live.events).length ? 0 : base, target = week(extra?.gw) ? extra.gw : fresh ? fresh + 1 : base + 1, deadline = list(live.events).find((e) => e?.id === target), canPlan = week(target) && target > base && (!fresh || target > fresh) && !(Number.isFinite(extra?.now) && Date.parse(deadline?.deadline_time) <= extra.now), clubs = new Map(list(live.teams).map((t) => [t?.id, clean(t?.short_name)])), players = new Map(list(live.elements).map((p) => [p?.id, p])), short = (id) => {
+      let p = players.get(id), f = outlook?.get?.(id), name = clean(f?.name) || clean(p?.web_name), club = clean(f?.club) || clubs.get(p?.team);
+      return name ? name + (club ? " (" + club + ")" : "") : "Unavailable";
+    }, chips = /* @__PURE__ */ new Map([["wildcard", "Wildcard"], ["freehit", "Free Hit"], ["3xc", "Triple Captain"], ["bboost", "Bench Boost"]]);
+    function squad(raw, gw) {
+      let picks = list(raw?.picks || raw);
+      if (!week(gw) || raw?.event != null && raw.event !== gw || picks.length !== 15 || picks.some((p) => !valid(p?.element)) || new Set(picks.map((p) => p.element)).size !== 15) return null;
+      let cap = picks.filter((p) => p.is_captain === !0);
+      return { gw, ids: picks.map((p) => p.element), cap: cap.length === 1 ? cap[0].element : null, chip: raw.active_chip };
+    }
+    function profile(old, prev, next, history) {
+      let a = squad(old, base), b = fresh && squad(next, fresh), current2 = b || a, prior = squad(prev, base - 1), hit = (s) => s && (s.chip === "freehit" || list(history).some((c) => c?.event === s.gw && c.name === "freehit")), before = b ? hit(a) ? prior : a : hit(prior) ? null : prior, temporary = !!hit(current2);
+      return { current: current2, before, temporary, held: temporary ? before : current2 };
+    }
+    let own = profile(live.picks?.[base], live.picks?.[base - 1], extra?.picks, live.history?.chips), scores = (rows) => {
+      let result = /* @__PURE__ */ new Map();
+      for (let row of list(rows)) {
+        let [g, points, cost] = Array.isArray(row) ? row : [row?.event, row?.points, row?.event_transfers_cost];
+        !week(g) || g > end || g <= end - 5 || result.set(g, !result.has(g) && int(points) && int(cost) && cost >= 0 && cost % 4 === 0 ? { net: points - cost, cost } : null);
+      }
+      return result;
+    }, ours = scores(live.history?.current), intel = /* @__PURE__ */ new Map();
+    function scout(id) {
+      if (intel.has(id)) return intel.get(id);
+      let old = live.rivals?.[id], next = extra?.rivals?.[id], prev = old?.prevEvent === base - 1 ? old.prevPicks : null, { current: current2, held, before, temporary } = profile(old, prev, next, old?.chips), facts = [], recent = scores(old?.gws), days = [];
+      for (let g = Math.max(1, end - 4); g <= end; g++) recent.get(g) && ours.get(g) && days.push(g);
+      if (days.length) {
+        let sum2 = (map2, field) => days.reduce((n, g) => n + map2.get(g)[field], 0), theirs = sum2(recent, "net"), mine = sum2(ours, "net");
+        facts.push(
+          ["Net scores", days.map((g) => "GW" + g + " " + recent.get(g).net).join(" \xB7 ")],
+          ["Form \xB7 " + days.length + " GW", pts(theirs) + " vs your " + pts(mine) + " \xB7 you " + sign(mine - theirs)]
+        );
+      }
+      let uses = /* @__PURE__ */ new Map();
+      for (let c of list(old?.chips)) week(c?.event) && c.event <= base && chips.has(c.name) && uses.set(c.event, chips.get(c.name));
+      chips.has(current2?.chip) && uses.set(current2.gw, chips.get(current2.chip)), (uses.size || Array.isArray(old?.chips)) && facts.push(["Chips used", [...uses].sort((a, b) => b[0] - a[0]).slice(0, 4).map(([g, chip]) => chip + " GW" + g).join(" \xB7 ") || "None recorded through GW" + base]);
+      let threat = "", edge = "";
+      if (!current2 && facts.length && facts.push(["Squad", "No verified picks for this team."]), current2) {
+        facts.push(["Captain \xB7 GW" + current2.gw, short(current2.cap)]);
+        let moves = [];
+        if (temporary) moves.push(held ? "Free Hit. Comparing the returning squad." : "Free Hit. Returning squad unavailable.");
+        else if (before) {
+          let added = current2.ids.filter((p) => !before.ids.includes(p)), lost = before.ids.filter((p) => !current2.ids.includes(p)), describe = (ids) => ids.slice(0, 3).map(short).join(", ") + (ids.length > 3 ? " +" + (ids.length - 3) : "");
+          moves.push(added.length ? "In " + describe(added) + " \xB7 Out " + describe(lost) : "Same 15 as GW" + before.gw);
+        } else moves.push("Earlier squad unavailable");
+        days.length && moves.push(pts(days.reduce((n, g) => n + recent.get(g).cost, 0)) + " in hits over " + days.length + " GW"), facts.push(["Squad changes", moves.join(" \xB7 ")]);
+      }
+      if (held && own.held) {
+        let pick = function(ids) {
+          return ids.filter((p) => !shared.includes(p) && outlook?.get?.(p)?.fit === !0 && Number.isFinite(outlook.get(p).ev)).sort((a, b) => outlook.get(b).ev - outlook.get(a).ev)[0];
+        }, shared = held.ids.filter((p) => own.held.ids.includes(p));
+        if (facts.push(["Shared squad", shared.length + " of 15 \xB7 their GW" + held.gw + ", your GW" + own.held.gw]), canPlan) {
+          let opp = pick(held.ids), us = pick(own.held.ids), line = (p) => short(p) + " \xB7 " + outlook.get(p).ev.toFixed(1) + " projected pts";
+          opp && (threat = short(opp), facts.push(["Their edge \xB7 GW" + target, line(opp)])), us && (edge = short(us), facts.push(["Your edge \xB7 GW" + target, line(us)]));
+        }
+      }
+      let report = { facts, threat, edge, sharedAll: held && own.held && held.ids.every((p) => own.held.ids.includes(p)) };
+      return intel.set(id, report), report;
+    }
+    let groups = [];
+    for (let league of live.leagues) {
+      if (!valid(league?.id)) continue;
+      let table = list(league.standings), owners = table.filter((t) => t?.entry === me), owner = owners.length === 1 ? owners[0] : null, event = league.event ?? extra?.standingsEvent ?? base, about = [week(event) ? "GW" + event + " table" : "Saved table", owner ? "You " + rank(owner.rank) : "Your rank unavailable"];
+      int(owner?.total) && about.push(pts(owner.total));
+      let rows = [], seen = /* @__PURE__ */ new Set();
+      for (let t of table) {
+        if (!valid(t?.entry) || t.entry === me || seen.has(t.entry)) continue;
+        seen.add(t.entry);
+        let gap = int(owner?.total) && int(t.total) ? t.total - owner.total : null, label = clean(t.entry_name) || "Unnamed team", tag = gap === null ? "Unconfirmed" : gap > 0 ? "Chase" : gap < 0 ? "Defend" : "Level", position = valid(t.rank) && valid(owner?.rank) ? t.rank - owner.rank : null, summary = [rank(t.rank), int(t.total) ? pts(t.total) : "Points unavailable", gap === null ? "Gap unavailable" : gap === 0 ? "Tied on points" : gap > 0 ? "You trail by " + pts(gap) : "You lead by " + pts(-gap)], report = scout(t.entry), facts = [], actions = [];
+        position !== null && facts.push(["Position", position === 0 ? "Same league rank" : Math.abs(position) + (Math.abs(position) === 1 ? " place " : " places ") + (position < 0 ? "ahead of you" : "behind you")]), report.facts.length || facts.push(["Squad and form", "Only league standings are available."]), gap === null ? actions.push("Confirm both league totals before planning a chase.") : gap >= 0 ? actions.push("Outscore them by " + pts(gap + 1) + " net to move clear. A four-point hit raises the target to " + pts(gap + 5) + ".") : actions.push("Concede at most " + pts(-gap - 1) + " net to stay ahead. Avoid hits for defensive cover alone."), report.sharedAll ? actions.push("All 15 overlap. Prioritise captaincy and bench order before transfers.") : report.edge && actions.push("Check " + report.edge + " for a start before buying another differential."), report.threat && actions.push(gap < 0 ? "Check whether covering " + report.threat + " improves your XI." : "Weigh " + report.threat + " against your best same-position starter. Matching them reduces upside."), actions.length === 1 && actions.push(gap < 0 ? "Back your strongest captain and verify the bench." : "Confirm their latest picks before choosing a different captain."), rows.push({ key: String(t.entry), label, tag, rank: valid(t.rank) ? t.rank : null, gap, summary: summary.join(" \xB7 "), facts: facts.concat(report.facts), actions });
+      }
+      groups.push({ key: String(league.id), label: clean(league.name) || "Classic league", about: about.join(" \xB7 "), rows });
+    }
+    return { groups };
+  }
+  function draftOpponentPlans(live, extra, outlook) {
+    let list = (a) => Array.isArray(a) ? a : [], id = (n) => Number.isSafeInteger(n) && n > 0, clean = (s) => typeof s == "string" ? s.replace(/<[^>]*>|[<>\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g, " ").replace(/\s+/g, " ").trim().slice(0, 70) : "", d = extra?.draft || live?.draft, me = d?.me?.leagueEntryId, gw = extra?.gw ?? live?.next_event;
+    if (!id(me) || me !== live?.draft?.me?.leagueEntryId || !id(gw) || gw > 38 || d.league?.scoring !== "h") return { groups: [] };
+    let entries = list(d.entries).filter((e) => id(e?.leagueEntryId)), people = new Map(entries.map((e) => [e.leagueEntryId, e]));
+    if (people.size !== entries.length || !people.has(me) || entries.length < 2) return { groups: [] };
+    let date2 = (s) => {
+      let t = Date.parse(s);
+      if (!Number.isFinite(t)) return "time unavailable";
+      let dt = new Date(t + 72e5);
+      return dt.getUTCDate() + " " + "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ")[dt.getUTCMonth()] + " " + dt.toISOString().slice(11, 16) + " SAST";
+    }, now = Number.isFinite(extra?.now) ? extra.now : Date.parse(live.players_checked_at || live.fetched_at), asOf = d.fetched_at || extra?.draftFetchedAt || live.fetched_at, calendar2 = new Map(list(d.events).filter((e) => id(e?.id)).map((e) => [e.id, e])), week = calendar2.get(gw), deadline = Date.parse(week?.deadline_time), cut = Date.parse(week?.waivers_time), open = now < deadline && gw === d.game?.next_event && d.game.current_event === gw - 1, fresh = Number.isFinite(Date.parse(asOf)) && Date.parse(asOf) <= now && now - Date.parse(asOf) < 6e5, queue = open && now < cut && d.game.waivers_processed === !1, agency = open && now >= cut && d.game.waivers_processed === !0 && d.league.transaction_mode === "free-agency", order = entries.map((e) => e.waiverPick), priority = order.every((x) => id(x) && x <= entries.length) && new Set(order).size === entries.length, myPick = people.get(me).waiverPick, label = (i) => clean(people.get(i)?.name) || "Rival", positions = [1, 2, 3, 4], roles = ["", "Goalkeepers", "Defenders", "Midfielders", "Forwards"], games = list(d.matches).filter((m) => m && id(m.event) && m.event <= 38 && people.has(m.entry1) && people.has(m.entry2) && m.entry1 !== m.entry2).sort((a, b) => a.event - b.event), fixtures = list(live.fixtures).filter((x) => x?.event === gw && x.started !== !0 && x.finished !== !0), teamNames = new Map(list(live.teams).filter((t) => id(t?.id)).map((t) => [t.id, clean(t.short_name)])), players = /* @__PURE__ */ new Map(), owner = /* @__PURE__ */ new Map(), pool = [];
+    for (let o of list(d.ownership))
+      id(o?.code) && owner.set(o.code, owner.has(o.code) ? null : o);
+    for (let p of list(live.elements)) {
+      if (!id(p?.code) || !id(p.id) || !positions.includes(p.element_type)) continue;
+      let forecast = typeof outlook?.get == "function" ? outlook.get(p.id) : null, pos = p.element_type, club = clean(forecast?.club) || teamNames.get(p.team), vs = fixtures.filter((f) => f.team_h === p.team || f.team_a === p.team).map((f) => f.team_h === p.team ? f.team_a : f.team_h), score = forecast?.draftEv, ready = !!(club && vs.length && forecast?.fit === !0 && forecast.pos === pos && Number.isFinite(score)), name = (clean(forecast?.name) || clean(p.web_name) || "Player") + (club ? " (" + club + ")" : "");
+      players.set(p.code, players.has(p.code) ? null : { name, club, team: p.team, pos, vs, score, ready, flag: forecast?.fit === !1 });
+    }
+    let byScore = (a, b) => b.score - a.score || a.name.localeCompare(b.name), names = (xs) => xs.map((p) => p.name).join(", "), fixture = (p) => p.vs.map((t) => teamNames.get(t)).filter(Boolean).join(" + "), predict = (p) => p.name + " " + p.score.toFixed(1), rolesOf = (team, role) => team.filter((p) => p.pos === role && p.ready).sort(byScore);
+    function roster(i) {
+      let codes = list(d.rosters?.[i]);
+      if (codes.length !== 15 || new Set(codes).size !== 15 || !codes.every((c) => players.get(c) && owner.get(c)?.owner === i && owner.get(c).status === "o")) return [];
+      let group = codes.map((c) => players.get(c));
+      return positions.every((r2) => group.filter((p) => p.pos === r2).length === [0, 2, 5, 5, 3][r2]) ? group : [];
+    }
+    function best(group) {
+      let by = [[], ...positions.map((pos) => rolesOf(group, pos))], answer = null;
+      for (let def = 3; def <= 5; def++) for (let mid = 2; mid <= 5; mid++) {
+        let fwd = 10 - def - mid;
+        if (fwd < 1 || fwd > 3) continue;
+        let count = [0, 1, def, mid, fwd], xi = positions.flatMap((r2) => by[r2].slice(0, count[r2]));
+        if (xi.length !== 11) continue;
+        let score = xi.reduce((s, p) => s + p.score, 0);
+        (!answer || score > answer.score) && (answer = { xi, score, formation: [def, mid, fwd].join("-") });
+      }
+      return answer;
+    }
+    let mine = roster(me), myXI = best(mine), others = entries.filter((e) => e.leagueEntryId !== me), bench = mine.filter((p) => p.ready && p.pos !== 1 && myXI && !myXI.xi.includes(p)).sort(byScore);
+    if (entries.every((e) => roster(e.leagueEntryId).length === 15) && fresh && (queue || agency)) for (let code of new Set(list(d.freeAgents))) {
+      let o = owner.get(code), p = players.get(code);
+      p?.ready && o?.status === "a" && o.owned === !1 && o.owner === null && pool.push(p);
+    }
+    let moves = [];
+    for (let pos of positions) {
+      let out = mine.filter((p) => p.pos === pos && !myXI?.xi.includes(p)).sort((a, b) => Number(b.flag) - Number(a.flag) || Number(a.ready) - Number(b.ready) || a.score - b.score)[0];
+      if (out)
+        for (let add of rolesOf(pool, pos).slice(0, 2)) {
+          let improved = best(mine.filter((p) => p !== out).concat(add));
+          !improved || !improved.xi.includes(add) || myXI && improved.score - myXI.score < 0.1 || moves.push({ pos, out, add, gain: myXI ? improved.score - myXI.score : null });
+        }
+    }
+    moves.sort((a, b) => (b.gain ?? b.add.score) - (a.gain ?? a.add.score));
+    let other = (m, i) => m.entry1 === i ? m.entry2 : m.entry1, schedule = (i) => games.filter((m) => m.entry1 === i || m.entry2 === i), scores = (m, i) => m.entry1 === i ? [m.points1, m.points2] : [m.points2, m.points1], settled = (m) => m.finished === !0 && Number.isSafeInteger(m.points1) && Number.isSafeInteger(m.points2), ahead = (m) => m.event >= gw && m.finished === !1 && !m.started && Date.parse(calendar2.get(m.event)?.deadline_time) > now, rows = [];
+    for (let e of others) {
+      let i = e.leagueEntryId, their = schedule(i), upcoming = their.filter(ahead), meetings = their.filter((m) => other(m, i) === me), next = meetings.find(ahead), direct = next?.event === gw, recent = their.filter(settled).slice(-5), record = meetings.filter(settled), last = record.at(-1), form = (xs, team2) => xs.map((m) => {
+        let [a, b] = scores(m, team2);
+        return a > b ? "W" : a === b ? "D" : "L";
+      }), history = form(record, me), standing = list(d.standings).find((t) => t?.leagueEntry === i), rank = id(standing?.rank) ? standing.rank : null, team = roster(i), rival = best(team), facts = [], actions = [], factsAdd = (k, v) => facts.push([k, v]), match = next ? "GW" + next.event + " \xB7 " + date2(calendar2.get(next.event)?.deadline_time) : "No further meeting on file";
+      if (factsAdd("Next head-to-head", match), factsAdd("Their next fixtures", upcoming.slice(0, 3).map((m) => "GW" + m.event + " v " + (other(m, i) === me ? "you" : label(other(m, i)))).join(" \xB7 ") || "No scheduled games"), factsAdd("Your record", record.length ? ["W", "D", "L"].map((r2) => history.filter((x) => x === r2).length + r2).join(" ") + " \xB7 last GW" + last.event + " " + scores(last, me).join("\u2013") + " (you first)" : "No settled meetings"), recent.length) {
+        let avg = (n) => (recent.reduce((s, m) => s + scores(m, i)[n], 0) / recent.length).toFixed(1);
+        factsAdd("Last " + recent.length + " completed", form(recent, i).join(" ") + " \xB7 " + avg(0) + " scored, " + avg(1) + " conceded per match");
+      }
+      let aheadOfMe = priority && e.waiverPick < myPick;
+      if (factsAdd("Waiver order", priority ? "You " + myPick + " \xB7 " + label(i) + " " + e.waiverPick + " of " + entries.length + " \xB7 " + (aheadOfMe ? "they go first" : "you go first") : "Check order in Draft"), team.length) {
+        for (let pos of positions) {
+          let options = rolesOf(team, pos), count = team.filter((p) => p.pos === pos).length;
+          factsAdd(roles[pos], options.length ? options.slice(0, 2).map(predict).join(" \xB7 ") + " \xB7 " + options.length + "/" + count + " ready" : "No fit projection for GW" + gw);
+        }
+        let flags = team.filter((p) => p.flag);
+        flags.length && factsAdd("Check their flags", names(flags));
+        let stack = [...new Set(team.map((p) => p.club))].map((c) => team.filter((p) => p.club === c && p.ready).sort(byScore)).sort((a, b) => b.length - a.length)[0];
+        stack?.length > 1 && factsAdd("Shared club risk", names(stack) + " depend on the same club result"), rival && myXI && factsAdd("GW" + gw + " model XIs", "You " + myXI.score.toFixed(1) + " \xB7 them " + rival.score.toFixed(1) + " \xB7 fit players only, no bench substitutions");
+      } else factsAdd("Squad", "Incomplete ownership data. Verify the roster in Draft.");
+      let threat = (rival?.xi || team.filter((p) => p.ready)).slice().sort(byScore)[0];
+      if (threat) {
+        let same = mine.filter((p) => p.ready && p.team === threat.team).sort(byScore), against = mine.filter((p) => p.ready && p.vs.includes(threat.team)).sort(byScore);
+        factsAdd("Your fixture exposure", threat.name + (fixture(threat) ? " v " + fixture(threat) : "") + (same.length ? " \xB7 same club " + names(same) : "") + (against.length ? " \xB7 facing them " + names(against) : "") + (!same.length && !against.length ? " \xB7 no fit overlap" : ""));
+      }
+      if (!direct && next && actions.push("Recheck their roster before GW" + next.event + ". GW" + gw + " projections only describe this round."), !open) actions.push("Check the current gameweek in Draft before changing your lineup. The saved schedule may have rolled over.");
+      else if (myXI) {
+        let attack = myXI.xi.filter((p) => p.pos >= 3).sort(byScore), defence = myXI.xi.filter((p) => p.pos < 3), clash = attack.find((p) => team.some((q) => q.ready && q.pos < 3 && p.vs.includes(q.team))), opposing = clash && team.filter((q) => q.ready && q.pos < 3 && clash.vs.includes(q.team)).sort(byScore)[0], cover = threat && myXI.xi.find((p) => p.team === threat.team && p !== threat), blocker = threat && defence.find((p) => p.vs.includes(threat.team)), intro = direct ? "" : "GW" + gw + " comparison. ";
+        clash ? actions.push(intro + "Start " + clash.name + ". A goal against " + opposing.name + " while they are on the pitch can break their clean sheet.") : cover ? actions.push(intro + "Use " + cover.name + " alongside your best XI. Their " + threat.name + " shares that fixture, so both can benefit from a strong team performance.") : blocker && threat.pos >= 3 ? actions.push(intro + "Check " + blocker.name + " before lock. Their " + threat.name + " attacks that clean sheet.") : actions.push(intro + "Start " + attack[0].name + " in the projected " + myXI.formation + "." + (threat ? " Track " + threat.name + " as their leading fit option." : "")), bench.length && actions.push("First outfield reserve \xB7 " + bench[0].name + ". Substitutions must keep a legal formation.");
+      } else actions.push("Check availability in Draft. A full fit XI cannot be projected for GW" + gw + ".");
+      let move = moves[0];
+      if (move && team.length) {
+        let alternate = moves.find((m) => m.pos === move.pos && m.add !== move.add), sameRole = team.filter((p) => p.pos === move.pos && p.flag), risk = sameRole.length ? " " + sameRole[0].name + " is flagged in that role." : "";
+        actions.push((queue ? "Consider a claim by " + date2(week.waivers_time) : "Check free agency before " + date2(week.deadline_time)) + " \xB7 " + move.add.name + " for " + move.out.name + (move.gain === null ? " to complete a fit XI." : " for +" + move.gain.toFixed(1) + " projected XI points.") + risk + (alternate && queue && (aheadOfMe || sameRole.length) ? " If taken, check " + alternate.add.name + " for the same drop." : "") + " Check long-term value before releasing a player.");
+      } else open && actions.push(fresh ? !queue && !agency ? "Check the waiver result before adding a player." : "Keep your squad unless a new same-position option improves the XI." : "Refresh Draft ownership before making claims.");
+      let tag = direct ? "Your GW" + gw + " opponent" : next ? "Meet GW" + next.event : "No meeting scheduled", summary = [rank ? "#" + rank : "", Number.isInteger(standing?.total) ? standing.total + " league pts" : "", threat ? "Watch " + predict(threat) : "Check roster"].filter(Boolean).join(" \xB7 ");
+      rows.push({ key: String(i), label: label(i), tag, summary, rank, facts, actions, meeting: next?.event || null });
+    }
+    return rows.sort((a, b) => (a.meeting ?? 99) - (b.meeting ?? 99) || (a.rank ?? 99) - (b.rank ?? 99)), { groups: [{ key: "draft", label: "Draft head-to-head", about: "GW" + gw + " projected points \xB7 squads and order as of " + date2(asOf) + " \xB7 " + (queue ? "waivers " + date2(week.waivers_time) : "deadline " + date2(week?.deadline_time)) + " \xB7 recheck availability in Draft", rows }] };
+  }
+  function knockoutOpponentPlans(live, extra, outlook) {
+    let source = extra?.fixtures, me = live?.entry?.id, list = (a) => Array.isArray(a) ? a : [], int = Number.isSafeInteger, id = (n) => int(n) && n > 0, week = (n) => id(n) && n <= 38, clean = (s) => typeof s == "string" ? s.replace(/<[^>]*>|[<>\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g, " ").replace(/\s+/g, " ").trim().slice(0, 96) : "", result = { h2h: [], cups: [], pendingCups: [] };
+    if (!id(me) || !week(source?.gw)) return result;
+    let gw = source.gw, target = week(extra?.gw) ? extra.gw : gw + 1, calendar2 = new Map(list(live.events).filter((e) => week(e?.id)).map((e) => [e.id, e.deadline_time])), pts = (n) => n + (Math.abs(n) === 1 ? " pt" : " pts"), stamp = (m) => Date.parse(m.deadline || calendar2.get(m.gw)), open = (m) => m.gw >= target && m.gw > gw && Number.isFinite(extra.now) && Number.isFinite(stamp(m)) && stamp(m) > extra.now && (!calendar2.has(m.gw) || stamp(m) === Date.parse(calendar2.get(m.gw))), when = (m) => {
+      if (!Number.isFinite(stamp(m))) return "GW" + m.gw;
+      let at = new Date(stamp(m) + 72e5).toISOString();
+      return "GW" + m.gw + " \xB7 " + at.slice(0, 10) + " " + at.slice(11, 16) + " SAST";
+    };
+    function settled(m) {
+      return !week(m.gw) || m.gw > gw || !int(m.mine) || !int(m.theirs) || Number.isFinite(extra.now) && stamp(m) > extra.now ? !1 : m.mine === m.theirs ? ["won", "draw", "lost"].includes(m.status) : m.status === (m.mine > m.theirs ? "won" : "lost");
+    }
+    let score = (m) => "GW" + m.gw + " \xB7 " + m.mine + "\u2013" + m.theirs + " \xB7 " + m.status + (m.mine === m.theirs && m.status !== "draw" ? " on a tiebreak" : ""), form = (rows) => rows.map((m) => ({ won: "W", draw: "D", lost: "L" })[m.status]).join(" "), nextFirst = (a, b) => +(b.tag === "Next") - +(a.tag === "Next") || (a.rank || 1 / 0) - (b.rank || 1 / 0), validFixture = (m) => week(m?.gw) && m.opponent !== me && (id(m.opponent) || m.average === !0 && m.opponent == null);
+    for (let table of list(source.tables)) {
+      let label = clean(table?.label);
+      if (!label) continue;
+      let grid = list(table.standings).filter((t) => t && id(t.rank) && int(t.total) && (id(t.entry) || t.average === !0 && t.entry == null)), ids = /* @__PURE__ */ new Set(), repeated = /* @__PURE__ */ new Set();
+      for (let t of grid)
+        ids.has(t.entry) && repeated.add(t.entry), ids.add(t.entry);
+      let pool = grid.filter((t) => !repeated.has(t.entry)), mine = pool.find((t) => t.entry === me), closest = mine && pool.filter((t) => t.entry && t.rank < mine.rank).sort((a, b) => b.rank - a.rank)[0], schedule = list(source.h2h).filter((m) => validFixture(m) && m.label === table.label).sort((a, b) => a.gw - b.gw), recent = schedule.filter(settled).slice(-5), focus = schedule.filter((m) => m.gw === target && m.status === "pending" && open(m)), next = focus.length === 1 ? focus[0] : null, about = [mine ? "You #" + mine.rank + " \xB7 " + pts(mine.total) : "Your position unavailable"];
+      recent.length && about.push("Your last " + recent.length + " \xB7 " + form(recent)), next && about.push("GW" + target + " vs " + (next.average ? "Gameweek average" : clean(next.team) || "assigned rival")), table.complete === !1 && about.push("Partial standings");
+      let rows = [];
+      for (let t of pool) {
+        if (t.entry === me) continue;
+        let average = t.entry == null, fixtures = schedule.filter((m) => average ? m.average : m.opponent === t.entry), past = fixtures.filter(settled), future = fixtures.filter((m) => m.status === "pending" && open(m)), pending = fixtures.filter((m) => m.status === "pending" && !open(m) && m.gw <= gw), direct = !!next && fixtures.includes(next), gap = mine ? t.total - mine.total : null, tag = direct ? "Next" : average ? "Average" : t === closest ? "Target" : gap == null ? "Rival" : gap > 0 ? "Chase" : gap < 0 ? "Defend" : "Level", facts = [], actions = [], summary = ["#" + t.rank, pts(t.total), gap == null ? "Gap unknown" : gap === 0 ? "Level on league points" : pts(Math.abs(gap)) + (gap > 0 ? " ahead" : " behind")];
+        future.length && (summary.push("Meet GW" + future[0].gw), facts.push(["Upcoming meetings", future.map(when).join(" \xB7 ")])), pending.length && facts.push(["Awaiting results", pending.map((m) => "GW" + m.gw).join(", ")]), [t.matches_played, t.matches_won, t.matches_drawn, t.matches_lost].every((n) => int(n) && n >= 0) && t.matches_played === t.matches_won + t.matches_drawn + t.matches_lost && facts.push(["Record", t.matches_won + "W \xB7 " + t.matches_drawn + "D \xB7 " + t.matches_lost + "L in " + t.matches_played]), int(t.points_for) && facts.push(["Points for", pts(t.points_for) + (int(mine?.points_for) ? " vs your " + pts(mine.points_for) : "")]), facts.push(["Your meetings", past.length ? past.map(score).join(" \xB7 ") : "No completed meeting in this schedule"]), id(table.knockoutRounds) && facts.push(["Knockouts", table.knockoutRounds + " rounds \xB7 opponents depend on qualification"]), direct ? (actions.push(average ? "Beat the gameweek average after transfer costs. Prioritise reliable starters and captaincy." : "Beat their net score by 1 point to win. A four-point hit requires a five-point edge before costs if they take no hits."), gap > 0 && gap <= 3 && actions.push("A win from this table " + (gap === 3 ? "levels the league points." : "puts you ahead on league points.")), gap === 0 && actions.push("A draw leaves you level on league points. Check the official order after the round.")) : next && !average && mine && (gap > 0 ? actions.push(gap > 3 ? "One win cannot close this gap. Prioritise your scheduled opponent." : "A win while they lose " + (gap === 3 ? "levels the league points." : "moves you ahead on league points.")) : gap < 0 ? actions.push("Match their league result to retain the gap. Plan against your actual fixture first.") : actions.push("Earn more league points this round to move ahead outright.")), actions.length || actions.push(future.length ? "Recheck the fixture and team news before that deadline." : pending.length ? "Wait for the official result before updating the record." : "No further meeting is confirmed. Check the next draw."), rows.push({
+          key: average ? "average" : String(t.entry),
+          label: average ? "Gameweek average" : clean(t.entry_name) || "Team #" + t.rank,
+          tag,
+          rank: t.rank,
+          summary: summary.join(" \xB7 "),
+          facts,
+          actions
+        });
+      }
+      result.h2h.push({ key: label, label: clean(table.name) || label, about: about.join(" \xB7 "), rows: rows.sort(nextFirst) });
+    }
+    let cups = /* @__PURE__ */ new Map();
+    for (let m of list(source.cups)) {
+      if (!week(m?.gw) || !clean(m.label) || m.opponent === me) continue;
+      let bye = m.status === "bye", final = !bye && settled(m) && m.status !== "draw", upcoming = !bye && !final && m.status === "pending" && open(m), name = clean(m.label);
+      cups.has(name) || cups.set(name, { key: name, label: name, about: "Knockout \xB7 published ties only", rows: [] });
+      let tag = bye ? "Bye" : final ? m.status === "won" ? "Won" : "Out" : upcoming ? "Next" : "Pending", status = bye ? "No opponent this round" : final ? score(m) : upcoming ? "Awaiting kick-off" : "Result unconfirmed", facts = [["Deadline", when(m)], ["Result", status]], actions = [bye ? "No matchup to cover. Wait for the next draw." : final ? m.status === "won" ? "Check for the next published opponent." : "Eliminated from this cup. Focus on your remaining competitions." : upcoming ? "Compare net points after transfer costs. Aim to win outright." : "Picks are locked or timing is unconfirmed. Wait for the published winner."], row = {
+        key: id(m.opponent) ? String(m.opponent) : "round-" + m.gw,
+        label: bye ? "Bye" : clean(m.team) || "Opponent pending",
+        tag,
+        rank: null,
+        summary: ["GW" + m.gw, clean(m.round), final ? m.mine + "\u2013" + m.theirs : status].filter(Boolean).join(" \xB7 "),
+        facts,
+        actions
+      };
+      cups.get(name).rows.push(row);
+    }
+    result.cups = Array.from(cups.values());
+    for (let group of result.cups) group.rows.sort(nextFirst);
+    return result.pendingCups = list(source.pendingCups).map(clean).filter(Boolean), result;
+  }
+  function poolOpponentPlans(live, extra, outlook) {
+    let list = (x) => Array.isArray(x) ? x : [], int = Number.isSafeInteger, id = (n) => int(n) && n > 0, week = (n) => id(n) && n <= 38, pool = live?.survivor, me = live?.entry?.id, from2 = SURVIVOR.from, members = list(pool?.members), none = { groups: [] };
+    if (pool?.id !== SURVIVOR.id || !id(me) || !week(from2) || !week(live.current_event) || members.length < 2 || members.some((m) => !id(m?.entry)) || new Set(members.map((m) => m.entry)).size !== members.length || !members.some((m) => m.entry === me)) return none;
+    let clean = (s) => typeof s == "string" ? s.replace(/<[^>]*>|[<>\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g, " ").replace(/\s+/g, " ").trim().slice(0, 70) : "", names = /* @__PURE__ */ new Map();
+    for (let table of [...list(live.leagues), ...list(extra?.leagues)])
+      for (let r2 of list(table?.standings)) {
+        let name = clean(r2?.entry_name);
+        id(r2?.entry) && name && name !== String(r2.entry) && names.set(r2.entry, name);
+      }
+    let player = new Map(members.map((m) => [m.entry, m])), settled = list(live.events).filter((e) => week(e?.id) && e.id <= live.current_event && e.finished === !0), end = Math.max(0, ...settled.map((e) => e.id)), projected = week(extra?.gw) && extra.gw > end && Number.isFinite(extra.now) && Date.parse(list(live.events).find((e) => e?.id === extra.gw)?.deadline_time) > extra.now, points = (n) => n + (Math.abs(n) === 1 ? " pt" : " pts"), signed = (n) => (n > 0 ? "+" : "") + points(n), rounds = [], out = /* @__PURE__ */ new Map(), alive = members.map((m) => m.entry), missing = 0;
+    for (let g = from2; g <= end && alive.length > 1; g++) {
+      let scores = /* @__PURE__ */ new Map(), active = alive.slice();
+      for (let i of active) {
+        let m = player.get(i), weekScores = list(m.gws).filter((x) => Array.isArray(x) && x[0] === g);
+        if (weekScores.length !== 1) continue;
+        let [, gross, cost] = weekScores[0];
+        if (!int(gross) || !int(cost) || cost < 0 || cost % 4 !== 0 || !int(gross - cost)) continue;
+        let net = survivorNet(m, g);
+        net === gross - cost && scores.set(i, { gross, cost, net });
+      }
+      if (scores.size !== active.length || settled.filter((e) => e.id === g).length !== 1) {
+        missing = g;
+        break;
+      }
+      let low = Math.min(...[...scores.values()].map((x) => x.net)), lowCount = active.filter((i) => scores.get(i).net === low).length, replay = survivorReplay(active.map((i) => player.get(i)), g, g), round2 = { gw: g, scores, low, lowCount, allTied: lowCount === active.length };
+      rounds.push(round2);
+      for (let eliminated of replay.out) out.set(eliminated.entry, round2);
+      alive = replay.alive;
+    }
+    let through = rounds.at(-1)?.gw, ownExit = out.get(me), complete = alive.length === 1, about = [
+      through ? "Replayed through GW" + through : "Eliminations start GW" + from2,
+      missing ? "GW" + missing + " incomplete" : complete ? "One remaining" : alive.length + " of " + members.length + " remain",
+      ownExit ? "You went out GW" + ownExit.gw : missing ? "Your status is pending" : complete ? "You are last standing" : "You are still in",
+      "Lowest weekly net score exits. Tied lows all exit unless everyone ties, when nobody exits. Confirm this assumed rule with the organiser."
+    ].join(" \xB7 ");
+    function squad(raw) {
+      let picks = list(raw?.picks);
+      if (!through || raw?.active_chip === "freehit" || raw?.event != null && raw.event !== through || picks.length !== 15 || picks.some((p) => !id(p?.element))) return null;
+      let ids = new Set(picks.map((p) => p.element));
+      return ids.size === 15 ? ids : null;
+    }
+    let ours = squad(live.picks?.[through]), rows = [];
+    for (let member of members) {
+      let i = member.entry;
+      if (i === me) continue;
+      let exit = out.get(i), history = rounds.filter((r2) => r2.scores.has(i)), latest2 = history.at(-1), recent = history.slice(-5), tag = exit ? "Out GW" + exit.gw : missing ? "Pending" : complete ? "Last standing" : through ? "Still in" : "Awaiting first round", facts = [], actions = [], summary = [];
+      if (latest2) {
+        let mark = latest2.scores.get(i), safe = mark.net - latest2.low;
+        summary.push("GW" + latest2.gw + " \xB7 " + points(mark.net) + " net", latest2.allTied ? "All tied" : exit ? "Lowest score" : signed(safe) + " above low"), facts.push(["GW" + latest2.gw + " breakdown", mark.gross + " gross \u2212 " + mark.cost + " in hits = " + mark.net + " net"]), facts.push(["Pool low", points(latest2.low) + (latest2.allTied ? " \xB7 everyone tied, no exit" : latest2.lowCount > 1 ? " \xB7 " + latest2.lowCount + " tied at the bottom" : " \xB7 one exit")]);
+        let owner = latest2.scores.get(me);
+        owner && facts.push(["Your comparison", points(owner.net) + " net \xB7 " + signed(owner.net - mark.net) + " against this rival"]);
+        let net = recent.map((r2) => r2.scores.get(i).net), avg = net.reduce((a, b) => a + b, 0) / net.length;
+        facts.push(["Last " + recent.length + " active rounds", net.join(" \xB7 ") + " net \xB7 " + avg.toFixed(1) + " average"]), facts.push(["Transfer costs", points(recent.reduce((a, r2) => a + r2.scores.get(i).cost, 0)) + " across these rounds"]);
+        let narrow = recent.filter((r2) => !r2.allTied && r2.scores.get(i).net > r2.low && r2.scores.get(i).net - r2.low <= 4).length;
+        narrow && facts.push(["Close escapes", narrow + " of those rounds within four points of elimination"]);
+      } else summary.push("No complete elimination round");
+      if (exit)
+        actions.push("Under the assumed rule this team left in GW" + exit.gw + ". Do not spend a transfer covering them for Survivor.");
+      else if (ownExit)
+        actions.push("Your replay ended in GW" + ownExit.gw + ". Confirm that result with the organiser before making Survivor moves.");
+      else if (missing || !latest2)
+        actions.push(missing ? "Wait for complete GW" + missing + " results before using the elimination list." : "Wait for the first settled round. League totals do not set the weekly cutoff.");
+      else {
+        let last = live.rivals?.[i], opponent = last?.event === through ? squad(last) : null;
+        if (ours && opponent) {
+          let shared = [...ours].filter((p) => opponent.has(p)).length;
+          if (facts.push(["GW" + through + " overlap", shared + " of 15 players in common"]), projected && typeof outlook?.get == "function") {
+            let edge = [...ours].filter((p) => !opponent.has(p)).map((p) => outlook.get(p)).filter((p) => p?.fit === !0 && Number.isFinite(p.ev) && clean(p.name)).sort((a, b) => b.ev - a.ev)[0];
+            edge && actions.push("Check " + clean(edge.name) + " for a GW" + extra.gw + " start. They were unique to you in this pairing in GW" + through + ".");
+          }
+        }
+        let benchmark = latest2.scores.get(i).net;
+        actions.push("If this rival repeats " + benchmark + " net, " + (benchmark + 1) + " gross without a hit or " + (benchmark + 5) + " with a four-point hit beats them. Use this as a hypothetical benchmark."), actions.push("Beat any one remaining rival on net points to avoid the bottom. Prioritise reliable minutes and bench cover over chasing the leader.");
+      }
+      rows.push({ key: String(i), label: names.get(i) || "Pool team " + (rows.length + 1), tag, rank: null, summary: summary.join(" \xB7 "), facts, actions });
+    }
+    return rows.sort((a, b) => Number(a.tag.startsWith("Out ")) - Number(b.tag.startsWith("Out ")) || a.label.localeCompare(b.label)), { groups: [{ key: String(pool.id), label: "Survivor", about, rows }] };
+  }
   typeof module < "u" && module.exports && (module.exports = {
+    classicOpponentPlans,
+    draftOpponentPlans,
+    knockoutOpponentPlans,
+    poolOpponentPlans,
     ENGINE_VERSION,
     SCORING,
     REFRESH_PAIRS,
@@ -32684,6 +32994,34 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
 textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
 
 .card{background:var(--bg2);border:1px solid var(--line);border-radius:14px;margin:12px 0;overflow:hidden}
+.scout{padding:clamp(12px,2.6vw,22px);font-size:14px;line-height:1.45;overflow-wrap:anywhere;background:linear-gradient(120deg,#15303b55,transparent 320px),var(--bg2)}
+.scout-head,.scout-step,.scout-modes{display:flex;justify-content:space-between;gap:6px;align-items:center}
+.scout h2,.scout h3{margin:2px 0 0;font-size:21px;font-weight:750;letter-spacing:-.4px;line-height:1.22}
+.scout .scout-kicker{color:var(--cyn);font-size:11px;font-weight:750;letter-spacing:1.3px;text-transform:uppercase}
+.scout .scout-modes{padding:3px;margin:12px 0 0;background:var(--bg);border-radius:10px;gap:0}
+.scout button,.scout select,.scout input{min-height:44px;min-width:0;background:var(--bg3);border:1px solid #405069;border-radius:8px;padding:7px 9px;font-size:14px}
+.scout button,.scout summary,.scout select{cursor:pointer}
+.scout .scout-modes button{font-size:clamp(12px,3vw,14px);padding:4px 1px;background:transparent;border:0;color:var(--dim);flex:1 1 auto;font-weight:650}
+.scout button[aria-pressed=true]{background:var(--cyn);color:#09222c}
+.scout button:disabled{opacity:.52;cursor:default}
+.scout .scout-source{margin:9px 0 0;font-size:12px;color:var(--dim);font-variant-numeric:tabular-nums}
+.scout select,.scout input{display:block;width:100%;font-size:16px;color:var(--text);box-sizing:border-box}
+.scout-label{display:block;margin:11px 0 5px;color:var(--dim);font-size:12px;font-weight:550}
+.scout .scout-label select,.scout .scout-label input{margin-top:4px;color:var(--text)}
+.scout .scout-step{margin:8px 0 12px}
+.scout .scout-step button{font-size:24px;line-height:1;flex:0 0 44px}
+.scout-report{padding:14px;background:var(--bg);border-radius:10px;border:1px solid var(--line)}
+.scout-summary{margin-top:4px;font-size:14px;font-weight:550;color:var(--grn)}
+.scout-report ol{margin:12px 0 0;padding:9px 12px 9px 28px;background:#42dda00c;border-left:2px solid var(--grn);border-radius:2px 8px 8px 2px}
+.scout-report li+li{margin-top:5px}
+.scout-report li::marker{color:var(--grn);font-weight:700}
+.scout-report dl,.scout-report dd{margin:0}
+.scout-report dl{margin-top:10px;font-size:13px}
+.scout-report dl>div{display:grid;grid-template-columns:minmax(108px,26%) 1fr;gap:9px;padding:8px 0;border-top:1px solid var(--line)}
+.scout-report dt{color:var(--dim)}
+.scout details{margin-top:12px}
+.scout summary{color:var(--cyn);padding:10px 0}
+@media (max-width:520px){.scout-report dl>div{grid-template-columns:1fr;gap:2px}.scout-report dt{font-size:12px}}
 .section{background:var(--bg2);border:1px solid var(--line);border-radius:12px;margin:10px 0;overflow:hidden;scroll-margin-top:calc(73px + var(--sat))}
 .sec-h{min-height:48px;width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;
   padding:10px 12px;background:var(--bg2);border:0;border-bottom:1px solid var(--line);color:var(--text);font-size:14px;font-weight:600;text-align:left;cursor:pointer}
@@ -32723,6 +33061,11 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
 .squad-check .budget-check{color:var(--wht);display:block;width:100%;margin-top:8px;font-size:13px;min-height:44px}
 .squad-check .forward-check{color:var(--text);background:var(--bg2);border:1px solid var(--line)}
 .squad-status{margin:4px 0 10px}
+.points-estimate{margin:10px 0;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--bg3);font-size:12px;line-height:1.5;color:var(--dim)}
+.points-estimate .estimate-label{color:var(--warn);font-size:13px;font-weight:700}
+.points-estimate .estimate-total{display:flex;align-items:baseline;gap:2px 14px;flex-wrap:wrap;margin:4px 0}
+.points-estimate strong{font-size:26px;line-height:1.2;letter-spacing:-.03em;color:var(--text);font-variant-numeric:tabular-nums}
+.points-estimate time{display:block;margin-top:4px;font-variant-numeric:tabular-nums}
 .match-panel+.squad-check,.squad-check+.note{margin-top:10px}
 .match-panel .panel-k{color:var(--dim)}
 .match-panel .match-head b{font-size:15px;font-variant-numeric:tabular-nums}
@@ -35925,12 +36268,28 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
       return !1;
     }
   }
+  function provisionalPoints(row, week, next, now) {
+    if (!row || !week || !next || row.gw !== week.id || next.id !== week.id + 1 || row.deadline !== week.dl || row.nextDeadline !== next.dl || typeof row.checked != "string" || !/Z$/.test(row.checked)) return null;
+    let { gross, cost, net, checked } = row, at = msOf(checked);
+    return !(at >= msOf(week.dl) && at <= now && now - at < 3e5 && now < msOf(next.dl)) || ![gross, cost, net].every(Number.isSafeInteger) || gross < -100 || gross > 500 || cost < 0 || cost > 100 || cost % 4 || net !== gross - cost ? null : { gross, cost, net, checked, gw: week.id, deadline: week.dl, nextDeadline: next.dl };
+  }
+  function PointsEstimate({ value }) {
+    return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "points-estimate", role: "status", "data-testid": "points-estimate", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "estimate-label", children: "Provisional Classic estimate" }),
+      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "estimate-total", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("strong", { children: value.net + " pts" }),
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: value.cost ? value.gross + " points \u2212 " + value.cost + " transfer points" : "No transfer cost" })
+      ] }),
+      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { children: "Player points match the FPL entry. The gameweek history still differs." }),
+      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("time", { dateTime: value.checked, children: sastDate(value.checked) + " SAST \xB7 Official FPL data" })
+    ] });
+  }
   function useSquadCheck(input, now) {
-    let record = (v) => !!v && typeof v == "object" && !Array.isArray(v), base = record(input) && record(input.MC) ? input : null, [reading, setReading] = import_react52.default.useState(null), [status, setStatus] = import_react52.default.useState(""), refresh = import_react52.default.useRef(null), gw = base && base.MC.gw, week = record(gw) && Number.isInteger(gw.next) && Array.isArray(gw.events) && privateEnabled("fpl-squad-updates") && gw.events.find((e) => record(e) && e.id === gw.next), next = week && gw.events.find((e) => record(e) && e.id === week.id + 1), active = !!(next && Number.isFinite(now) && typeof week.dl == "string" && typeof next.dl == "string" && msOf(week.dl) > 0 && now >= msOf(week.dl) && now < msOf(next.dl));
+    let record = (v) => !!v && typeof v == "object" && !Array.isArray(v), base = record(input) && record(input.MC) ? input : null, [reading, setReading] = import_react52.default.useState(null), [estimate, setEstimate] = import_react52.default.useState(null), [status, setStatus] = import_react52.default.useState(""), refresh = import_react52.default.useRef(null), gw = base && base.MC.gw, week = record(gw) && Number.isInteger(gw.next) && Array.isArray(gw.events) && privateEnabled("fpl-squad-updates") && gw.events.find((e) => record(e) && e.id === gw.next), next = week && gw.events.find((e) => record(e) && e.id === week.id + 1), active = !!(next && Number.isFinite(now) && typeof week.dl == "string" && typeof next.dl == "string" && msOf(week.dl) > 0 && now >= msOf(week.dl) && now < msOf(next.dl));
     return import_react52.default.useEffect(function() {
       if (!active) return;
-      let alive = !0, controller = null, last = 0, paused = !1, recovery = null, pause = function() {
-        paused = !0, controller && controller.abort(), controller = null, setStatus("Offline. Showing the last checked squad."), navigator.onLine === !1 && recovery === null && (recovery = setInterval(resume, 5e3));
+      let alive = !0, controller = null, last = 0, paused = !1, recovery = null, expiry = null, pause = function() {
+        paused = !0, controller && controller.abort(), controller = null, clearTimeout(expiry), setEstimate(null), setStatus("Offline. Scores will refresh when you reconnect."), navigator.onLine === !1 && recovery === null && (recovery = setInterval(resume, 5e3));
       };
       async function check(force) {
         if (!alive || document.hidden || controller) return;
@@ -35946,7 +36305,7 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
         let timer2 = setTimeout(function() {
           request.abort();
         }, 22e3);
-        force && setStatus("Checking both squads\u2026");
+        clearTimeout(expiry), setEstimate(null), force && setStatus("Checking both squads\u2026");
         try {
           let r2 = await fetch("/fpl/current.json", {
             headers: { "X-FPL-Preview": "squads" },
@@ -35958,7 +36317,28 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
             signal: request.signal
           });
           if (r2.status === 204) {
-            alive && controller === request && setStatus("unconfirmed");
+            if (!alive || controller !== request) return;
+            if (privateEnabled("fpl-points-estimate") && !document.hidden) {
+              let response = await fetch("/fpl/estimate.json", {
+                headers: { "X-FPL-Preview": "estimate" },
+                cache: "no-store",
+                mode: "same-origin",
+                credentials: "same-origin",
+                referrerPolicy: "no-referrer",
+                redirect: "error",
+                signal: request.signal
+              }), raw = response.status === 200 ? await response.json() : null;
+              if (!alive || controller !== request) return;
+              let value = provisionalPoints(raw, week, next, Date.now());
+              if (value) {
+                last = Math.min(last, msOf(value.checked)), setEstimate(value);
+                let stop = Math.min(msOf(next.dl), msOf(value.checked) + 3e5);
+                expiry = setTimeout(function() {
+                  alive && setEstimate(null);
+                }, Math.max(0, stop - Date.now()));
+              }
+            }
+            setStatus("unconfirmed");
             return;
           }
           if (!r2.ok) throw new Error("Unavailable");
@@ -35969,7 +36349,7 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
             throw new Error("Unconfirmed");
           setReading((prev) => prev ? msOf(data.classic.checked) < msOf(prev.classic.checked) || msOf(data.budget.checked) < msOf(prev.budget.checked) ? prev : data.draft && prev.draft && msOf(data.draft.checked) < msOf(prev.draft.checked) ? Object.assign({}, data, { draft: prev.draft }) : data : data), setStatus("");
         } catch {
-          alive && controller === request && setStatus("Squad refresh unavailable. Check the dates shown.");
+          alive && controller === request && setStatus("unconfirmed");
         } finally {
           clearTimeout(timer2), controller === request && (controller = null);
         }
@@ -35982,17 +36362,18 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
       };
       let timer = setInterval(resume, 6e4);
       return document.addEventListener("visibilitychange", resume), window.addEventListener("pageshow", resume), window.addEventListener("focus", resume), window.addEventListener("online", resume), window.addEventListener("offline", pause), resume(), function() {
-        alive = !1, refresh.current = null, clearInterval(timer), clearInterval(recovery), controller && controller.abort(), document.removeEventListener("visibilitychange", resume), window.removeEventListener("pageshow", resume), window.removeEventListener("focus", resume), window.removeEventListener("online", resume), window.removeEventListener("offline", pause);
+        alive = !1, refresh.current = null, clearTimeout(expiry), clearInterval(timer), clearInterval(recovery), controller && controller.abort(), document.removeEventListener("visibilitychange", resume), window.removeEventListener("pageshow", resume), window.removeEventListener("focus", resume), window.removeEventListener("online", resume), window.removeEventListener("offline", pause);
       };
     }, [active, base, week, next]), import_react52.default.useMemo(function() {
       return active ? Object.assign({}, base, {
         checkedSquads: reading,
         checkStatus: status,
+        pointsEstimate: status === "unconfirmed" ? provisionalPoints(estimate, week, next, Date.now()) : null,
         refreshSquads: function() {
           refresh.current && refresh.current();
         }
       }) : base;
-    }, [base, active, reading, status]);
+    }, [base, active, reading, status, estimate, week, next]);
   }
   function budgetControl() {
     return privateEnabled("fpl-budget-worksheet") ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
@@ -36200,7 +36581,7 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
         /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "match-track", "aria-hidden": "true", children: Array.from({ length: s.total }, function(_, i) {
           return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("i", { className: i < s.finished ? "done" : i < s.started ? "playing" : void 0 }, i);
         }) }),
-        complete ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "match-result", children: s.settled ? "Results confirmed. Check for a new plan before making changes." : "Waiting for Classic and Draft to confirm the results." }) : null,
+        complete ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "match-result", children: s.settled ? "Fixture results confirmed. Check for a new plan before making changes." : "Waiting for Classic and Draft to confirm the results." }) : null,
         s.nextKickoff && msOf(s.nextKickoff) > t ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "match-kick", children: [
           /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Next kick-off" }),
           /* @__PURE__ */ (0, import_jsx_runtime.jsx)("time", { dateTime: s.nextKickoff, children: sastDate(s.nextKickoff) + " SAST" })
@@ -36259,15 +36640,16 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
         return f && f.kickoff_time;
       }).filter(msOf).sort(function(a, b) {
         return msOf(a) - msOf(b);
-      })[0], soon = live && first && msOf(first) > ctx.now, links = typeof props.onJump == "function" ? nextPlanMenu(props.mc, Number(ctx.now)) : [], preview = privateReview(), stream = matchPreview(), cup = preview ? cupNote(props.mc) : "", classic = preview ? lockedCheck(props.mc, "classic", ctx.now) : null, draft = preview ? lockedCheck(props.mc, "draft", ctx.now) : null, hasScore = !!(classic && classic.score || draft && draft.score), refreshStatus = stream && props.mc && props.mc.checkStatus, unconfirmed = refreshStatus === "unconfirmed", expired = live ? null : landingPlanView(props.mc, ctx, { locked: !!rev["wc-lock"], overrides: overrideCount(ctx) });
+      })[0], soon = live && first && msOf(first) > ctx.now, links = typeof props.onJump == "function" ? nextPlanMenu(props.mc, Number(ctx.now)) : [], preview = privateReview(), stream = matchPreview(), cup = preview ? cupNote(props.mc) : "", classic = preview ? lockedCheck(props.mc, "classic", ctx.now) : null, draft = preview ? lockedCheck(props.mc, "draft", ctx.now) : null, hasScore = !!(classic && classic.score || draft && draft.score), refreshStatus = stream && props.mc && props.mc.checkStatus, unconfirmed = refreshStatus === "unconfirmed", estimate = unconfirmed && props.mc.pointsEstimate, expired = live ? null : landingPlanView(props.mc, ctx, { locked: !!rev["wc-lock"], overrides: overrideCount(ctx) });
       return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "landing card", "data-plan": live ? "live" : "app", "data-window": plan.kind, children: [
         /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "lead", children: live && !soon && !preview ? "Matches are running." : "GW" + ev + " is locked." }),
+        estimate ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(PointsEstimate, { value: estimate }) : null,
         classic || draft ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
-          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "dim", children: hasScore ? "Provisional scores at the times shown" : "Squads at the deadline" }),
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "dim", children: hasScore ? unconfirmed ? "Last verified scores" : "Provisional scores at the times shown" : "Squads at the deadline" }),
           /* @__PURE__ */ (0, import_jsx_runtime.jsx)(LockedScores, { classic, draft, showMissing: privateEnabled("fpl-squad-updates") })
         ] }) : null,
         preview && !stream ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "dim", children: "Saved check. Open the official game for current scores and deadlines." }) : null,
-        refreshStatus ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: (unconfirmed ? "note note-w" : "dim") + " squad-status", role: "status", "data-testid": "squad-status", children: unconfirmed ? "Squad refresh unavailable. " + (hasScore ? "Live scores unconfirmed. Showing the last verified scores at the times above." : "Live scores unconfirmed. Check the official game for current points.") : refreshStatus }) : null,
+        refreshStatus && !estimate ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: (unconfirmed ? "note note-w" : "dim") + " squad-status", role: "status", "data-testid": "squad-status", children: unconfirmed ? "Squad refresh unavailable. " + (hasScore ? "Live scores unconfirmed. Showing the last verified scores at the times above." : "Live scores unconfirmed. Check the official game for current points.") : refreshStatus }) : null,
         stream ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(MatchStatus, { gw: ev, now: ctx.now, onCheck: props.mc && props.mc.refreshSquads }, ev) : null,
         classic ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "note note-w squad-check", "data-testid": "check-differences", children: [
           /* @__PURE__ */ (0, import_jsx_runtime.jsx)("b", { children: classic.change || draft && draft.change ? "Squad changes at lock" : "Squad checked at lock" }),
@@ -36782,6 +37164,12 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
         }
       ),
       /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "mhead", children: "Open" }),
+      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", { className: "menu-i", role: "menuitem", "data-menu": "opponents", onClick: function() {
+        props.onJump("rv-scout", "rivals");
+      }, children: [
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Users, { "aria-hidden": "true" }),
+        "Opponent planner"
+      ] }),
       /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", { className: "menu-i", role: "menuitem", "data-menu": "guide", onClick: function() {
         props.onJump("lab-guide");
       }, children: [
@@ -38498,6 +38886,208 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
     }
     return v;
   }
+  async function readOpponents(token, signal) {
+    let headers = { "X-FPL-Preview": "opponents" };
+    token && (headers["X-FPL-Rival"] = token);
+    let response = await fetch(token ? "/fpl/scout.json" : "/fpl/opponents.json", {
+      headers,
+      signal,
+      mode: "same-origin",
+      credentials: "same-origin",
+      redirect: "error",
+      cache: "no-store",
+      referrerPolicy: "no-referrer"
+    });
+    if (!response.ok || response.status !== 200) throw new Error("No verified report");
+    return response.json();
+  }
+  function useOpponentBoard(live, enabled) {
+    let [board, setBoard] = import_react52.default.useState(null), [status, setStatus] = import_react52.default.useState(""), [retry, setRetry] = import_react52.default.useState(0), event = live.next_event, deadline = (live.events || []).find((e) => e.id === event + 1)?.deadline_time;
+    return import_react52.default.useEffect(function() {
+      if (!enabled) return;
+      let alive = !0, controller = null, due = 0, expiry;
+      function offline() {
+        controller && controller.abort(), controller = null, due = 0, clearTimeout(expiry), setBoard(null), setStatus("Offline");
+      }
+      async function check() {
+        if (!alive || document.hidden || controller) return;
+        if (navigator.onLine === !1) {
+          offline();
+          return;
+        }
+        if (Date.now() < due) return;
+        if (!(Date.now() < Date.parse(deadline))) {
+          setBoard(null), setStatus("Waiting for the next model");
+          return;
+        }
+        let request = new AbortController();
+        controller = request;
+        let stop = setTimeout(() => request.abort(), 42e3);
+        setStatus("Checking competitions\u2026");
+        try {
+          let data = await readOpponents(null, request.signal);
+          if (!alive || controller !== request) return;
+          let t = Date.now(), stamp = Date.parse(data.checked);
+          if (data.event !== event || data.gw !== event + 1 || data.deadline !== deadline || !(t < Date.parse(deadline) && stamp <= t + 6e4 && t - stamp < 9e5) || !Array.isArray(data.leagues) || !data.leagues.every((l) => l && Array.isArray(l.standings)) || !Array.isArray(data.flagged) || !data.tokens) throw new Error("Invalid window");
+          if (due = Math.min(stamp + 9e5, Date.parse(deadline), Date.parse(data.expires)), !(due > t)) throw new Error("Expired report");
+          clearTimeout(expiry), expiry = setTimeout(() => {
+            alive && (setBoard(null), due = 0, check());
+          }, Math.max(0, due - Date.now())), setBoard(data), setStatus("");
+        } catch {
+          if (!alive || controller !== request) return;
+          setBoard(null), setStatus("Live check unavailable"), due = Date.now() + 6e4;
+        } finally {
+          clearTimeout(stop), controller === request && (controller = null);
+        }
+      }
+      check();
+      let tick = setInterval(check, 1e4);
+      return window.addEventListener("offline", offline), window.addEventListener("online", check), document.addEventListener("visibilitychange", check), () => {
+        alive = !1, controller && controller.abort(), clearInterval(tick), clearTimeout(expiry), window.removeEventListener("offline", offline), window.removeEventListener("online", check), document.removeEventListener("visibilitychange", check);
+      };
+    }, [enabled, event, deadline, retry]), { board, status, refresh: () => setRetry((n) => n + 1) };
+  }
+  function useOpponentDetail(token, event) {
+    let [state, set2] = import_react52.default.useState(null), [retry, setRetry] = import_react52.default.useState(0);
+    import_react52.default.useEffect(function() {
+      if (!token) return;
+      let alive = !0, controller = new AbortController(), timer = setTimeout(() => controller.abort(), 18e3);
+      set2(null);
+      let start = setTimeout(async function() {
+        try {
+          let value = await readOpponents(token, controller.signal);
+          if (value.event !== event || value.picks?.event !== event || value.old?.event !== event - 1 || !Array.isArray(value.picks.picks) || value.picks.picks.length !== 15) throw new Error("Wrong week");
+          alive && set2({ token, value });
+        } catch {
+          alive && set2({ token, value: null });
+        } finally {
+          clearTimeout(timer);
+        }
+      }, 240);
+      return () => {
+        alive = !1, clearTimeout(start), clearTimeout(timer), controller.abort();
+      };
+    }, [token, event, retry]);
+    let match = token && state?.token === token;
+    return { detail: match ? state.value : null, pending: token && !match, retry: () => setRetry((n) => n + 1) };
+  }
+  function OpponentPanel({ ctx, initial }) {
+    let live = ctx.live, me = live.entry?.id, [mode, setMode] = import_react52.default.useState(initial), [groupKey, setGroupKey] = import_react52.default.useState(""), [query, setQuery] = import_react52.default.useState(""), [key, setKey] = import_react52.default.useState(""), enabled = privateEnabled("fpl-opponents"), source = useOpponentBoard(live, enabled), now = Math.max(ctx.now || 0, Date.now()), board = source.board && now < Date.parse(source.board.deadline) && now < Date.parse(source.board.expires) && now - Date.parse(source.board.checked) < 9e5 ? source.board : null, next = (live.events || []).find((e) => Date.parse(e.deadline_time) > now), gw = board?.gw || next?.id || live.next_event, active = next && gw <= live.next_event + 1, outlook = import_react52.default.useMemo(function() {
+      let map2 = /* @__PURE__ */ new Map(), flagged = new Set(board?.flagged || []), teams = new Map((live.teams || []).map((t) => [t.id, t.short_name]));
+      if (active) for (let el2 of live.elements || []) {
+        let ev = xpEvent(el2, ctx, gw);
+        map2.set(el2.id, {
+          name: el2.web_name,
+          club: teams.get(el2.team),
+          pos: el2.element_type,
+          ev,
+          draftEv: ev,
+          fit: ev > 0 && !flagInfo(el2).flagged && !flagged.has(el2.id)
+        });
+      }
+      return map2;
+    }, [ctx, board, gw, active]), extra = { ...board, gw, now }, fixtures = mode === "cups" || mode === "h2h" ? knockoutOpponentPlans(live, extra, outlook) : null, hasTables = !!board?.leagues.length, classic = mode === "classic", groups = classic ? (hasTables ? board.leagues : live.leagues || []).map((l) => ({
+      key: String(l.id),
+      label: l.name,
+      table: l,
+      rows: l.standings.filter((t) => t.entry !== me).map((t) => ({ key: String(t.entry), label: t.entry_name || "Unnamed team", rank: t.rank }))
+    })) : mode === "draft" ? draftOpponentPlans(live, extra, outlook).groups : mode === "pools" ? poolOpponentPlans(live, extra, outlook).groups : fixtures[mode], group = groups.find((g) => g.key === groupKey) || groups[0], rows = group?.rows || [], needle = query.trim().toLowerCase(), found = needle ? rows.filter((r2) => r2.label.toLowerCase().includes(needle) || r2.rank && "#" + r2.rank === (needle.startsWith("#") ? needle : "#" + needle)) : rows, index = Math.max(0, found.findIndex((r2) => r2.key === key)), current2 = found[index], token = mode !== "draft" && current2 && board?.tokens[current2.key], { detail, pending, retry } = useOpponentDetail(token, board?.event), row = current2, about = group?.about;
+    if (current2 && mode !== "draft" && /^[1-9][0-9]*$/.test(current2.key)) {
+      let id = Number(current2.key), table = group.table, pair = table ? { ...table, standings: table.standings.filter((t) => t.entry === me || t.entry === id) } : { id: 1, standings: [{ entry: me }, { entry: id, entry_name: current2.label }] }, rivals = detail ? { [id]: detail.old } : live.rivals, report = classicOpponentPlans(
+        { ...live, leagues: [pair], rivals },
+        { ...extra, rivals: detail ? { [id]: detail.picks } : {} },
+        outlook
+      ).groups[0], intel = report?.rows[0];
+      classic ? (row = intel, about = report?.about) : intel && (detail || live.rivals?.[id]) && (row = {
+        ...current2,
+        facts: current2.facts.concat(intel.facts),
+        actions: current2.actions.concat(current2.tag === "Next" ? intel.actions.slice(1) : [])
+      });
+    }
+    function reset(k) {
+      setGroupKey(k), setQuery(""), setKey("");
+    }
+    let date2 = (iso) => sastDate(iso) ? sastDate(iso) + " SAST" : "time unknown", shown = board && (classic ? hasTables : mode === "draft" ? board.draft : mode === "pools" ? !1 : board.fixtures), stamp = shown ? "Checked " + date2(board.checked) : fixtures ? "" : "Saved " + date2(live.fetched_at), progress = board && classic ? board.leagues.length + " of " + board.expected + " tables verified" : "", partial = board && hasTables && classic && board.leagues.length < board.expected, warnings = fixtures ? (board?.fixtures?.coverage || []).filter((s) => /incomplete|unavailable/i.test(s)) : [], draws = mode === "cups" && fixtures?.pendingCups, label = (r2) => (r2.rank ? "#" + r2.rank + " \xB7 " : "") + r2.label;
+    return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", { className: "section scout", "data-section": "rv-scout", "data-testid": "scout", "aria-label": "Opponent planner", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "scout-head", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "scout-kicker", children: active ? "GW" + gw + " \xB7 MATCHUPS" : "COMPETITIONS" }),
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("h2", { children: "Opponent planner" })
+        ] }),
+        enabled ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { className: "btn-sm", onClick: source.refresh, disabled: source.status.startsWith("Checking"), children: "Refresh" }) : null
+      ] }),
+      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "scout-modes", role: "group", "aria-label": "Competition type", children: [["classic", "Classic"], ["draft", "Draft"], ["h2h", "H2H"], ["pools", "Pools"], ["cups", "Cups"]].map(([k, name]) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { "data-testid": "scout-" + k, "aria-pressed": mode === k, onClick: () => {
+        setMode(k), reset("");
+      }, children: name }, k)) }),
+      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "scout-source", role: "status", "data-testid": "scout-source", children: [source.status, stamp, progress, board && shown ? "Refresh by " + date2(board.expires) : ""].filter(Boolean).join(" \xB7 ") }),
+      board && !shown && (mode === "draft" || classic) ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "note note-w", children: [
+        "Current ",
+        classic ? "tables" : "rosters",
+        " unavailable. Showing the saved snapshot."
+      ] }) : null,
+      partial ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "note note-w", children: "Some league pages could not be verified together. Only complete tables are listed." }) : null,
+      warnings.length ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "note note-w", children: warnings.join(" ") }) : null,
+      group ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("label", { className: "scout-label", children: [
+          "Competition",
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("select", { "data-testid": "scout-group", value: group.key, onChange: (e) => reset(e.target.value), children: groups.map((g, i) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", { value: g.key, children: g.label + " (" + g.rows.length + ")" }, i)) })
+        ] }),
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "dim", children: [about, group.table?.at ? "Standings " + date2(group.table.at) : ""].filter(Boolean).join(" \xB7 ") }),
+        rows.length > 1 ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("label", { className: "scout-label", children: [
+          "Find a team",
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+            "input",
+            {
+              type: "search",
+              placeholder: "Team name or #rank",
+              value: query,
+              maxLength: 90,
+              onChange: (e) => {
+                setQuery(e.target.value), setKey("");
+              },
+              "data-testid": "scout-search"
+            }
+          )
+        ] }) : null,
+        row ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
+          /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "scout-step", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { "aria-label": "Previous team", disabled: !index, onClick: () => setKey(found[index - 1].key), children: "\u2039" }),
+            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("select", { "data-testid": "scout-team", "aria-label": "Opponent", value: row.key, onChange: (e) => setKey(e.target.value), children: found.map((r2, i) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", { value: r2.key, children: label(r2) }, i)) }),
+            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { "aria-label": "Next team", disabled: index + 1 >= found.length, onClick: () => setKey(found[index + 1].key), children: "\u203A" })
+          ] }),
+          /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("article", { "data-testid": "scout-report", className: "scout-report", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "scout-head", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "scout-kicker", children: row.tag }),
+              /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { className: "dim", children: [
+                index + 1,
+                " of ",
+                found.length
+              ] })
+            ] }),
+            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", { children: row.label }),
+            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "scout-summary", children: row.summary }),
+            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("ol", { children: row.actions.map((text, i) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("li", { children: text }, i)) }),
+            token ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "scout-source", "data-testid": "scout-detail", role: "status", children: pending ? "Checking published picks\u2026" : detail ? "Picks checked " + date2(detail.checked) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
+              "Latest picks unavailable. ",
+              /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { className: "btn-sm", onClick: retry, children: "Retry" })
+            ] }) }) : null,
+            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dl", { children: row.facts.map(([name, value], i) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
+              /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dt", { children: name }),
+              /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dd", { children: value })
+            ] }, i)) })
+          ] })
+        ] }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { role: "status", children: "No matching opponents. Clear the search or choose another competition." })
+      ] }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { children: source.status.startsWith("Checking") ? "Looking up fixtures\u2026" : fixtures && !board?.fixtures ? "Open the private preview online to check published fixtures." : "No confirmed opponents for this competition." }),
+      draws?.length ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("details", { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("summary", { children: [
+          "Awaiting a draw \xB7 ",
+          draws.length
+        ] }),
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("ul", { children: draws.map((s, i) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("li", { children: s }, i)) })
+      ] }) : null,
+      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "scout-source", children: "Saved model " + date2(live.fetched_at) + ". " + (mode === "draft" ? "Draft estimates use Classic projections without captain bonuses. " : "") + (board ? "Player flags checked " + date2(board.asOf) + ". " : "") + "Future picks are unknown. Check team news before acting." })
+    ] });
+  }
   function TabRivals(props) {
     let ctx = props.ctx, ui = props.ui, on = props.on, plan = props.plan, sec = function(id) {
       return openOf(ui, "rivals", id);
@@ -38519,6 +39109,7 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
       return a + Number(w.epNet);
     }, 0) / PLW.length : null }) : null;
     return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime.jsx)(OpponentPanel, { ctx, initial: "classic" }),
       /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Section, { id: "rv-december", game: "Classic", title: (dv.ok ? dv.month : "The month") + ": who wins each league" + (dv.ok ? " (" + dv.whole + ")" : ""), open: sec("rv-december"), onToggle: on.sec, children: dv.ok ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { "data-testid": "rv-december", children: [
         /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "dim", "data-testid": "rv-december-lead", children: dv.lead + (dv.cal ? " The chances mark your plan down for its record and widen every side's spread; ranges under How sure." : " Chances are as drawn, not calibrated: read them as optimistic.") }),
         /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "tbl", children: [
@@ -39531,6 +40122,7 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
       ] })
     ] }) : null, [txt, setTxt] = import_react52.default.useState(saved), typed = txt.trim(), parsed = draftLeagueInput(typed), changed = typed !== saved;
     return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime.jsx)(OpponentPanel, { ctx, initial: "draft" }),
       pool ? null : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "note note-w", children: [
         "Roster is ",
         roster.length,
@@ -41353,7 +41945,7 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
         let o = {};
         return Object.keys(u.open).forEach(function(k) {
           o[k] = u.open[k];
-        }), o[sectionId] = !0, { mode: "full", tab: tabId === "plan" || tabId === "draft" ? tabId : "lab", open: o, reveals: u.reveals };
+        }), o[sectionId] = !0, { mode: "full", tab: tabId === "plan" || tabId === "draft" || tabId === "rivals" ? tabId : "lab", open: o, reveals: u.reveals };
       });
     }, [setUi]), onConfirm = import_react52.default.useCallback(function() {
       setState(function(s) {

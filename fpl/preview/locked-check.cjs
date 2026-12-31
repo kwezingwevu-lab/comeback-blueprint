@@ -216,7 +216,7 @@ function read(url,agent,signal) {
     req.once("error",reject);
   });
 }
-async function generate(input = saved()) {
+async function generate(input = saved(), onEstimate) {
   const {owner,league,gw} = context(input,Date.now());
   const agent = new https.Agent({proxyEnv:process.env,maxSockets:5});
   const signal = AbortSignal.timeout(15000);
@@ -225,7 +225,7 @@ async function generate(input = saved()) {
   const draft = path => read("https://draft.premierleague.com/api/"+path,agent,draftSignal).catch(() => null);
   try {
     const [classic,boot,calendar,scores,rights,picks] = await Promise.all([
-      entryNote.generate(input.live,input.state),
+      entryNote.generate(input.live,input.state,onEstimate),
       read("https://fantasy.premierleague.com/api/bootstrap-static/",agent,signal),
       draft("bootstrap-static"),draft("league/"+league+"/details"),
       draft("league/"+league+"/element-status"),draft("entry/"+owner+"/event/"+gw)

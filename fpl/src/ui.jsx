@@ -73,6 +73,34 @@ const STYLE = `
 textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
 
 .card{background:var(--bg2);border:1px solid var(--line);border-radius:14px;margin:12px 0;overflow:hidden}
+.scout{padding:clamp(12px,2.6vw,22px);font-size:14px;line-height:1.45;overflow-wrap:anywhere;background:linear-gradient(120deg,#15303b55,transparent 320px),var(--bg2)}
+.scout-head,.scout-step,.scout-modes{display:flex;justify-content:space-between;gap:6px;align-items:center}
+.scout h2,.scout h3{margin:2px 0 0;font-size:21px;font-weight:750;letter-spacing:-.4px;line-height:1.22}
+.scout .scout-kicker{color:var(--cyn);font-size:11px;font-weight:750;letter-spacing:1.3px;text-transform:uppercase}
+.scout .scout-modes{padding:3px;margin:12px 0 0;background:var(--bg);border-radius:10px;gap:0}
+.scout button,.scout select,.scout input{min-height:44px;min-width:0;background:var(--bg3);border:1px solid #405069;border-radius:8px;padding:7px 9px;font-size:14px}
+.scout button,.scout summary,.scout select{cursor:pointer}
+.scout .scout-modes button{font-size:clamp(12px,3vw,14px);padding:4px 1px;background:transparent;border:0;color:var(--dim);flex:1 1 auto;font-weight:650}
+.scout button[aria-pressed=true]{background:var(--cyn);color:#09222c}
+.scout button:disabled{opacity:.52;cursor:default}
+.scout .scout-source{margin:9px 0 0;font-size:12px;color:var(--dim);font-variant-numeric:tabular-nums}
+.scout select,.scout input{display:block;width:100%;font-size:16px;color:var(--text);box-sizing:border-box}
+.scout-label{display:block;margin:11px 0 5px;color:var(--dim);font-size:12px;font-weight:550}
+.scout .scout-label select,.scout .scout-label input{margin-top:4px;color:var(--text)}
+.scout .scout-step{margin:8px 0 12px}
+.scout .scout-step button{font-size:24px;line-height:1;flex:0 0 44px}
+.scout-report{padding:14px;background:var(--bg);border-radius:10px;border:1px solid var(--line)}
+.scout-summary{margin-top:4px;font-size:14px;font-weight:550;color:var(--grn)}
+.scout-report ol{margin:12px 0 0;padding:9px 12px 9px 28px;background:#42dda00c;border-left:2px solid var(--grn);border-radius:2px 8px 8px 2px}
+.scout-report li+li{margin-top:5px}
+.scout-report li::marker{color:var(--grn);font-weight:700}
+.scout-report dl,.scout-report dd{margin:0}
+.scout-report dl{margin-top:10px;font-size:13px}
+.scout-report dl>div{display:grid;grid-template-columns:minmax(108px,26%) 1fr;gap:9px;padding:8px 0;border-top:1px solid var(--line)}
+.scout-report dt{color:var(--dim)}
+.scout details{margin-top:12px}
+.scout summary{color:var(--cyn);padding:10px 0}
+@media (max-width:520px){.scout-report dl>div{grid-template-columns:1fr;gap:2px}.scout-report dt{font-size:12px}}
 .section{background:var(--bg2);border:1px solid var(--line);border-radius:12px;margin:10px 0;overflow:hidden;scroll-margin-top:calc(73px + var(--sat))}
 .sec-h{min-height:48px;width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;
   padding:10px 12px;background:var(--bg2);border:0;border-bottom:1px solid var(--line);color:var(--text);font-size:14px;font-weight:600;text-align:left;cursor:pointer}
@@ -112,6 +140,11 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
 .squad-check .budget-check{color:var(--wht);display:block;width:100%;margin-top:8px;font-size:13px;min-height:44px}
 .squad-check .forward-check{color:var(--text);background:var(--bg2);border:1px solid var(--line)}
 .squad-status{margin:4px 0 10px}
+.points-estimate{margin:10px 0;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--bg3);font-size:12px;line-height:1.5;color:var(--dim)}
+.points-estimate .estimate-label{color:var(--warn);font-size:13px;font-weight:700}
+.points-estimate .estimate-total{display:flex;align-items:baseline;gap:2px 14px;flex-wrap:wrap;margin:4px 0}
+.points-estimate strong{font-size:26px;line-height:1.2;letter-spacing:-.03em;color:var(--text);font-variant-numeric:tabular-nums}
+.points-estimate time{display:block;margin-top:4px;font-variant-numeric:tabular-nums}
 .match-panel+.squad-check,.squad-check+.note{margin-top:10px}
 .match-panel .panel-k{color:var(--dim)}
 .match-panel .match-head b{font-size:15px;font-variant-numeric:tabular-nums}
@@ -3077,11 +3110,38 @@ function privateEnabled(feature) {
   } catch (e) { return false; }
 }
 
+// Display-only. The official check, transfer budget and saved model never
+// consume this value. Use the oldest mutable input as the freshness bound.
+function provisionalPoints(row, week, next, now) {
+  if (!row || !week || !next || row.gw !== week.id || next.id !== week.id + 1 ||
+      row.deadline !== week.dl || row.nextDeadline !== next.dl ||
+      typeof row.checked !== "string" || !/Z$/.test(row.checked)) return null;
+  const {gross, cost, net, checked} = row, at = msOf(checked);
+  if (!(at >= msOf(week.dl) && at <= now && now - at < 300000 && now < msOf(next.dl)) ||
+      ![gross, cost, net].every(Number.isSafeInteger) || gross < -100 || gross > 500 ||
+      cost < 0 || cost > 100 || cost % 4 || net !== gross - cost) return null;
+  return {gross, cost, net, checked, gw: week.id, deadline: week.dl, nextDeadline: next.dl};
+}
+
+function PointsEstimate({ value }) {
+  return (
+    <div className="points-estimate" role="status" data-testid="points-estimate">
+      <div className="estimate-label">Provisional Classic estimate</div>
+      <div className="estimate-total"><strong>{value.net + " pts"}</strong>
+        <span>{value.cost ? value.gross + " points − " + value.cost + " transfer points" : "No transfer cost"}</span>
+      </div>
+      <div>Player points match the FPL entry. The gameweek history still differs.</div>
+      <time dateTime={value.checked}>{sastDate(value.checked) + " SAST · Official FPL data"}</time>
+    </div>
+  );
+}
+
 function useSquadCheck(input, now) {
   // Reject an invalid model without changing hook order or copying a valid plan.
   const record = v => !!v && typeof v === "object" && !Array.isArray(v);
   const base = record(input) && record(input.MC) ? input : null;
   const [reading, setReading] = React.useState(null);
+  const [estimate, setEstimate] = React.useState(null);
   const [status, setStatus] = React.useState("");
   const refresh = React.useRef(null);
   const gw = base && base.MC.gw;
@@ -3093,12 +3153,14 @@ function useSquadCheck(input, now) {
     typeof next.dl === "string" && msOf(week.dl) > 0 && now >= msOf(week.dl) && now < msOf(next.dl));
   React.useEffect(function () {
     if (!active) return undefined;
-    let alive = true, controller = null, last = 0, paused = false, recovery = null;
+    let alive = true, controller = null, last = 0, paused = false, recovery = null, expiry = null;
     const pause = function () {
       paused = true;
       if (controller) controller.abort();
       controller = null;
-      setStatus("Offline. Showing the last checked squad.");
+      clearTimeout(expiry);
+      setEstimate(null);
+      setStatus("Offline. Scores will refresh when you reconnect.");
       if (navigator.onLine === false && recovery === null) recovery = setInterval(resume, 5000);
     };
     async function check(force) {
@@ -3114,6 +3176,8 @@ function useSquadCheck(input, now) {
       const request = new AbortController();
       controller = request;
       const timer = setTimeout(function () { request.abort(); }, 22000);
+      clearTimeout(expiry);
+      setEstimate(null);
       if (force) setStatus("Checking both squads…");
       try {
         const r = await fetch("/fpl/current.json", {
@@ -3123,7 +3187,23 @@ function useSquadCheck(input, now) {
         // A 204 means no verified replacement. It has no JSON body and
         // cannot supersede the last check or change its expiry time.
         if (r.status === 204) {
-          if (alive && controller === request) setStatus("unconfirmed");
+          if (!alive || controller !== request) return;
+          if (privateEnabled("fpl-points-estimate") && !document.hidden) {
+            const response = await fetch("/fpl/estimate.json", {
+              headers: { "X-FPL-Preview": "estimate" }, cache: "no-store", mode: "same-origin",
+              credentials: "same-origin", referrerPolicy: "no-referrer", redirect: "error", signal: request.signal
+            });
+            const raw = response.status === 200 ? await response.json() : null;
+            if (!alive || controller !== request) return;
+            const value = provisionalPoints(raw, week, next, Date.now());
+            if (value) {
+              last = Math.min(last, msOf(value.checked));
+              setEstimate(value);
+              const stop = Math.min(msOf(next.dl), msOf(value.checked) + 300000);
+              expiry = setTimeout(function () { if (alive) setEstimate(null); }, Math.max(0, stop - Date.now()));
+            }
+          }
+          setStatus("unconfirmed");
           return;
         }
         if (!r.ok) throw new Error("Unavailable");
@@ -3151,7 +3231,7 @@ function useSquadCheck(input, now) {
         });
         setStatus("");
       } catch (e) {
-        if (alive && controller === request) setStatus("Squad refresh unavailable. Check the dates shown.");
+        if (alive && controller === request) setStatus("unconfirmed");
       } finally {
         clearTimeout(timer);
         if (controller === request) controller = null;
@@ -3169,6 +3249,7 @@ function useSquadCheck(input, now) {
     return function () {
       alive = false;
       refresh.current = null;
+      clearTimeout(expiry);
       clearInterval(timer);
       clearInterval(recovery);
       if (controller) controller.abort();
@@ -3182,9 +3263,10 @@ function useSquadCheck(input, now) {
   return React.useMemo(function () {
     return active ? Object.assign({}, base, {
       checkedSquads: reading, checkStatus: status,
+      pointsEstimate: status === "unconfirmed" ? provisionalPoints(estimate, week, next, Date.now()) : null,
       refreshSquads: function () { if (refresh.current) refresh.current(); }
     }) : base;
-  }, [base, active, reading, status]);
+  }, [base, active, reading, status, estimate, week, next]);
 }
 
 function budgetControl() {
@@ -3457,7 +3539,7 @@ function MatchStatus(props) {
             return <i key={i} className={i < s.finished ? "done" : i < s.started ? "playing" : undefined} />;
           })}</div>
           {complete ? <div className="match-result">{s.settled
-            ? "Results confirmed. Check for a new plan before making changes."
+            ? "Fixture results confirmed. Check for a new plan before making changes."
             : "Waiting for Classic and Draft to confirm the results."}</div> : null}
           {s.nextKickoff && msOf(s.nextKickoff) > t ? (
             <div className="match-kick"><span>Next kick-off</span><time dateTime={s.nextKickoff}>{sastDate(s.nextKickoff) + " SAST"}</time></div>
@@ -3547,16 +3629,18 @@ function GwActionCard(props) {
     const hasScore = !!((classic && classic.score) || (draft && draft.score));
     const refreshStatus = stream && props.mc && props.mc.checkStatus;
     const unconfirmed = refreshStatus === "unconfirmed";
+    const estimate = unconfirmed && props.mc.pointsEstimate;
     const expired = live ? null : landingPlanView(props.mc, ctx, { locked: !!rev["wc-lock"], overrides: overrideCount(ctx) });
     return (
       <div className="landing card" data-plan={live ? "live" : "app"} data-window={plan.kind}>
         <div className="lead">{live && !soon && !preview ? "Matches are running." : "GW" + ev + " is locked."}</div>
+        {estimate ? <PointsEstimate value={estimate} /> : null}
         {classic || draft ? <div>
-          <div className="dim">{hasScore ? "Provisional scores at the times shown" : "Squads at the deadline"}</div>
+          <div className="dim">{hasScore ? (unconfirmed ? "Last verified scores" : "Provisional scores at the times shown") : "Squads at the deadline"}</div>
           <LockedScores classic={classic} draft={draft} showMissing={privateEnabled("fpl-squad-updates")} />
         </div> : null}
         {preview && !stream ? <div className="dim">Saved check. Open the official game for current scores and deadlines.</div> : null}
-        {refreshStatus ? <div className={(unconfirmed ? "note note-w" : "dim") + " squad-status"} role="status" data-testid="squad-status">
+        {refreshStatus && !estimate ? <div className={(unconfirmed ? "note note-w" : "dim") + " squad-status"} role="status" data-testid="squad-status">
           {unconfirmed ? "Squad refresh unavailable. " + (hasScore
             ? "Live scores unconfirmed. Showing the last verified scores at the times above."
             : "Live scores unconfirmed. Check the official game for current points.") : refreshStatus}
@@ -3923,6 +4007,7 @@ function Menu(props) {
       <button className="menu-i" role="menuitem" data-mode="full" aria-current={props.mode === "full" ? "true" : "false"}
         onClick={function () { props.onMode("full"); }}><Layers aria-hidden="true" />Full</button>
       <div className="mhead">Open</div>
+      <button className="menu-i" role="menuitem" data-menu="opponents" onClick={function () { props.onJump("rv-scout", "rivals"); }}><Users aria-hidden="true" />Opponent planner</button>
       <button className="menu-i" role="menuitem" data-menu="guide" onClick={function () { props.onJump("lab-guide"); }}><BookOpen aria-hidden="true" />Guide</button>
       <button className="menu-i" role="menuitem" data-menu="glossary" onClick={function () { props.onJump("lab-gloss"); }}><ListChecks aria-hidden="true" />Glossary</button>
       <button className="menu-i" role="menuitem" data-menu="export" onClick={function () { props.onJump("lab-export"); }}><Download aria-hidden="true" />Export</button>
@@ -5537,6 +5622,252 @@ function draftRouteView(mc, endGw) {
   return v;
 }
 
+// Each tab has a single visible planner. Its private data is held in memory
+// only. A late response can never replace another opponent's report.
+async function readOpponents(token, signal) {
+  const headers = { "X-FPL-Preview": "opponents" };
+  if (token) headers["X-FPL-Rival"] = token;
+  const response = await fetch(token ? "/fpl/scout.json" : "/fpl/opponents.json", {
+    headers, signal, mode: "same-origin", credentials: "same-origin", redirect: "error",
+    cache: "no-store", referrerPolicy: "no-referrer"
+  });
+  if (!response.ok || response.status !== 200) throw new Error("No verified report");
+  return response.json();
+}
+
+function useOpponentBoard(live, enabled) {
+  const [board, setBoard] = React.useState(null);
+  const [status, setStatus] = React.useState("");
+  const [retry, setRetry] = React.useState(0);
+  const event = live.next_event, deadline = (live.events || []).find(e => e.id === event + 1)?.deadline_time;
+  React.useEffect(function () {
+    if (!enabled) return;
+    let alive = true, controller = null, due = 0, expiry;
+    function offline() {
+      if (controller) controller.abort();
+      controller = null;
+      due = 0;
+      clearTimeout(expiry);
+      setBoard(null);
+      setStatus("Offline");
+    }
+    async function check() {
+      if (!alive || document.hidden || controller) return;
+      if (navigator.onLine === false) { offline(); return; }
+      if (Date.now() < due) return;
+      if (!(Date.now() < Date.parse(deadline))) {
+        setBoard(null);
+        setStatus("Waiting for the next model");
+        return;
+      }
+      const request = new AbortController();
+      controller = request;
+      const stop = setTimeout(() => request.abort(), 42000);
+      setStatus("Checking competitions…");
+      try {
+        const data = await readOpponents(null, request.signal);
+        if (!alive || controller !== request) return;
+        const t = Date.now(), stamp = Date.parse(data.checked);
+        if (data.event !== event || data.gw !== event + 1 || data.deadline !== deadline ||
+            !(t < Date.parse(deadline) && stamp <= t + 60000 && t - stamp < 900000) ||
+            !Array.isArray(data.leagues) || !data.leagues.every(l => l && Array.isArray(l.standings)) ||
+            !Array.isArray(data.flagged) || !data.tokens) throw new Error("Invalid window");
+        due = Math.min(stamp + 900000, Date.parse(deadline), Date.parse(data.expires));
+        if (!(due > t)) throw new Error("Expired report");
+        clearTimeout(expiry);
+        expiry = setTimeout(() => {
+          if (!alive) return;
+          setBoard(null);
+          due = 0;
+          check();
+        }, Math.max(0, due - Date.now()));
+        setBoard(data);
+        setStatus("");
+      } catch (e) {
+        if (!alive || controller !== request) return;
+        setBoard(null);
+        setStatus("Live check unavailable");
+        due = Date.now() + 60000;
+      } finally {
+        clearTimeout(stop);
+        if (controller === request) controller = null;
+      }
+    }
+    check();
+    const tick = setInterval(check, 10000);
+    window.addEventListener("offline", offline);
+    window.addEventListener("online", check);
+    document.addEventListener("visibilitychange", check);
+    return () => {
+      alive = false;
+      if (controller) controller.abort();
+      clearInterval(tick);
+      clearTimeout(expiry);
+      window.removeEventListener("offline", offline);
+      window.removeEventListener("online", check);
+      document.removeEventListener("visibilitychange", check);
+    };
+  }, [enabled, event, deadline, retry]);
+  return { board, status, refresh: () => setRetry(n => n + 1) };
+}
+
+function useOpponentDetail(token, event) {
+  const [state, set] = React.useState(null);
+  const [retry, setRetry] = React.useState(0);
+  React.useEffect(function () {
+    if (!token) return;
+    let alive = true;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 18000);
+    set(null);
+    // Allow arrow keys and text search to settle before opening a report.
+    const start = setTimeout(async function () {
+      try {
+        const value = await readOpponents(token, controller.signal);
+        if (value.event !== event || value.picks?.event !== event || value.old?.event !== event - 1 ||
+            !Array.isArray(value.picks.picks) || value.picks.picks.length !== 15) throw new Error("Wrong week");
+        if (alive) set({token, value});
+      } catch (e) {
+        if (alive) set({token, value: null});
+      } finally { clearTimeout(timer); }
+    }, 240);
+    return () => { alive = false; clearTimeout(start); clearTimeout(timer); controller.abort(); };
+  }, [token, event, retry]);
+  const match = token && state?.token === token;
+  return { detail: match ? state.value : null, pending: token && !match, retry: () => setRetry(n => n + 1) };
+}
+
+function OpponentPanel({ctx, initial}) {
+  const live = ctx.live, me = live.entry?.id;
+  const [mode, setMode] = React.useState(initial);
+  const [groupKey, setGroupKey] = React.useState("");
+  const [query, setQuery] = React.useState("");
+  const [key, setKey] = React.useState("");
+  const enabled = privateEnabled("fpl-opponents");
+  const source = useOpponentBoard(live, enabled);
+  const now = Math.max(ctx.now || 0, Date.now());
+  const board = source.board && now < Date.parse(source.board.deadline) && now < Date.parse(source.board.expires) &&
+    now - Date.parse(source.board.checked) < 900000 ? source.board : null;
+  const next = (live.events || []).find(e => Date.parse(e.deadline_time) > now);
+  const gw = board?.gw || next?.id || live.next_event;
+  const active = next && gw <= live.next_event + 1;
+  const outlook = React.useMemo(function () {
+    const map = new Map(), flagged = new Set(board?.flagged || []);
+    const teams = new Map((live.teams || []).map(t => [t.id, t.short_name]));
+    if (active) for (const el of live.elements || []) {
+      const ev = xpEvent(el, ctx, gw);
+      map.set(el.id, { name: el.web_name, club: teams.get(el.team), pos: el.element_type, ev, draftEv: ev,
+        fit: ev > 0 && !flagInfo(el).flagged && !flagged.has(el.id) });
+    }
+    return map;
+  }, [ctx, board, gw, active]);
+  const extra = { ...board, gw, now };
+  const fixtures = mode === "cups" || mode === "h2h" ? knockoutOpponentPlans(live, extra, outlook) : null;
+  const hasTables = !!board?.leagues.length;
+  const classic = mode === "classic";
+  const groups = classic ? (hasTables ? board.leagues : live.leagues || []).map(l => ({
+    key: String(l.id), label: l.name, table: l, rows: l.standings.filter(t => t.entry !== me).map(t =>
+      ({ key: String(t.entry), label: t.entry_name || "Unnamed team", rank: t.rank }))
+  })) : mode === "draft" ? draftOpponentPlans(live, extra, outlook).groups :
+    mode === "pools" ? poolOpponentPlans(live, extra, outlook).groups : fixtures[mode];
+  const group = groups.find(g => g.key === groupKey) || groups[0];
+  const rows = group?.rows || [];
+  const needle = query.trim().toLowerCase();
+  const found = needle ? rows.filter(r => r.label.toLowerCase().includes(needle) ||
+    (r.rank && "#" + r.rank === (needle.startsWith("#") ? needle : "#" + needle))) : rows;
+  const index = Math.max(0, found.findIndex(r => r.key === key));
+  const current = found[index];
+  const token = mode !== "draft" && current && board?.tokens[current.key];
+  const {detail, pending, retry} = useOpponentDetail(token, board?.event);
+  let row = current, about = group?.about;
+  if (current && mode !== "draft" && /^[1-9][0-9]*$/.test(current.key)) {
+    const id = Number(current.key);
+    const table = group.table;
+    // Compute squad analysis only for the visible team. The other leagues
+    // supply labels and ranks, even when a league has thousands of members.
+    const pair = table ? {...table, standings: table.standings.filter(t => t.entry === me || t.entry === id)}
+      : {id: 1, standings: [{entry:me}, {entry:id, entry_name:current.label}]};
+    const rivals = detail ? {[id]:detail.old} : live.rivals;
+    const report = classicOpponentPlans({...live, leagues:[pair], rivals},
+      {...extra, rivals:detail ? {[id]:detail.picks} : {}}, outlook).groups[0];
+    const intel = report?.rows[0];
+    if (classic) {
+      row = intel;
+      about = report?.about;
+    } else if (intel && (detail || live.rivals?.[id])) {
+      row = {...current, facts: current.facts.concat(intel.facts),
+        actions: current.actions.concat(current.tag === "Next" ? intel.actions.slice(1) : [])};
+    }
+  }
+  function reset(k) { setGroupKey(k); setQuery(""); setKey(""); }
+  const date = iso => sastDate(iso) ? sastDate(iso) + " SAST" : "time unknown";
+  const shown = board && (classic ? hasTables : mode === "draft" ? board.draft : mode === "pools" ? false : board.fixtures);
+  const stamp = shown ? "Checked " + date(board.checked) : fixtures ? "" : "Saved " + date(live.fetched_at);
+  const progress = board && classic ? board.leagues.length + " of " + board.expected + " tables verified" : "";
+  const partial = board && hasTables && classic && board.leagues.length < board.expected;
+  const warnings = fixtures ? (board?.fixtures?.coverage || []).filter(s => /incomplete|unavailable/i.test(s)) : [];
+  const draws = mode === "cups" && fixtures?.pendingCups;
+  const label = r => (r.rank ? "#" + r.rank + " · " : "") + r.label;
+  return (
+    <section className="section scout" data-section="rv-scout" data-testid="scout" aria-label="Opponent planner">
+      <div className="scout-head">
+        <div><div className="scout-kicker">{active ? "GW" + gw + " · MATCHUPS" : "COMPETITIONS"}</div><h2>Opponent planner</h2></div>
+        {enabled ? <button className="btn-sm" onClick={source.refresh} disabled={source.status.startsWith("Checking")}>Refresh</button> : null}
+      </div>
+      <div className="scout-modes" role="group" aria-label="Competition type">
+        {[["classic","Classic"],["draft","Draft"],["h2h","H2H"],["pools","Pools"],["cups","Cups"]].map(([k, name]) =>
+          <button key={k} data-testid={"scout-" + k} aria-pressed={mode === k} onClick={() => { setMode(k); reset(""); }}>{name}</button>)}
+      </div>
+      <div className="scout-source" role="status" data-testid="scout-source">
+        {[source.status, stamp, progress, board && shown ? "Refresh by " + date(board.expires) : ""].filter(Boolean).join(" · ")}
+      </div>
+      {board && !shown && (mode === "draft" || classic) ? <div className="note note-w">Current {classic ? "tables" : "rosters"} unavailable. Showing the saved snapshot.</div> : null}
+      {partial ? <div className="note note-w">Some league pages could not be verified together. Only complete tables are listed.</div> : null}
+      {warnings.length ? <div className="note note-w">{warnings.join(" ")}</div> : null}
+      {group ? <>
+        <label className="scout-label">Competition
+          <select data-testid="scout-group" value={group.key} onChange={e => reset(e.target.value)}>
+            {groups.map((g,i) => <option key={i} value={g.key}>{g.label + " (" + g.rows.length + ")"}</option>)}
+          </select>
+        </label>
+        <div className="dim">{[about, group.table?.at ? "Standings " + date(group.table.at) : ""].filter(Boolean).join(" · ")}</div>
+        {rows.length > 1 ? <label className="scout-label">Find a team
+          <input type="search" placeholder="Team name or #rank" value={query} maxLength={90}
+            onChange={e => {setQuery(e.target.value); setKey("");}} data-testid="scout-search" />
+        </label> : null}
+        {row ? <>
+          <div className="scout-step">
+            <button aria-label="Previous team" disabled={!index} onClick={() => setKey(found[index-1].key)}>‹</button>
+            <select data-testid="scout-team" aria-label="Opponent" value={row.key} onChange={e => setKey(e.target.value)}>
+              {found.map((r,i) => <option key={i} value={r.key}>{label(r)}</option>)}
+            </select>
+            <button aria-label="Next team" disabled={index + 1 >= found.length} onClick={() => setKey(found[index+1].key)}>›</button>
+          </div>
+          <article data-testid="scout-report" className="scout-report">
+            <div className="scout-head">
+              <span className="scout-kicker">{row.tag}</span><span className="dim">{index+1} of {found.length}</span>
+            </div>
+            <h3>{row.label}</h3>
+            <div className="scout-summary">{row.summary}</div>
+            <ol>{row.actions.map((text,i) => <li key={i}>{text}</li>)}</ol>
+            {token ? <div className="scout-source" data-testid="scout-detail" role="status">
+              {pending ? "Checking published picks…" : detail ? "Picks checked " + date(detail.checked) :
+                <>Latest picks unavailable. <button className="btn-sm" onClick={retry}>Retry</button></>}
+            </div> : null}
+            <dl>{row.facts.map(([name,value],i) => <div key={i}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>
+          </article>
+        </> : <p role="status">No matching opponents. Clear the search or choose another competition.</p>}
+      </> : <p>{source.status.startsWith("Checking") ? "Looking up fixtures…" : fixtures && !board?.fixtures ?
+        "Open the private preview online to check published fixtures." : "No confirmed opponents for this competition."}</p>}
+      {draws?.length ? <details><summary>Awaiting a draw · {draws.length}</summary><ul>{draws.map((s,i) => <li key={i}>{s}</li>)}</ul></details> : null}
+      <div className="scout-source">{"Saved model " + date(live.fetched_at) + ". " +
+        (mode === "draft" ? "Draft estimates use Classic projections without captain bonuses. " : "") +
+        (board ? "Player flags checked " + date(board.asOf) + ". " : "") +
+        "Future picks are unknown. Check team news before acting."}</div>
+    </section>
+  );
+}
+
 function TabRivals(props) {
   const ctx = props.ctx, ui = props.ui, on = props.on, plan = props.plan;
   const sec = function (id) { return openOf(ui, "rivals", id); };
@@ -5559,6 +5890,7 @@ function TabRivals(props) {
   const route = sec("rv-route") ? rivalsRouteView(ctx, { end: PLW.length ? PLW[PLW.length - 1].gw : 19, planPerWeek: PLW.length ? PLW.reduce(function (a, w) { return a + Number(w.epNet); }, 0) / PLW.length : null }) : null;
   return (
     <div>
+      <OpponentPanel ctx={ctx} initial="classic" />
       <Section id="rv-december" game="Classic" title={(dv.ok ? dv.month : "The month") + ": who wins each league" + (dv.ok ? " (" + dv.whole + ")" : "")} open={sec("rv-december")} onToggle={on.sec}>
         {!dv.ok ? <div className="note" data-testid="rv-december-none">The month's race is made with each build; this build does not carry one for the plan on the landing card.</div> : (
           <div data-testid="rv-december">
@@ -6564,6 +6896,7 @@ function TabDraft(props) {
   const changed = typed !== saved;
   return (
     <div>
+      <OpponentPanel ctx={ctx} initial="draft" />
       {pool ? null : (
         <div className="note note-w">Roster is {roster.length} of 15 and the free agents are unknown. Save the draft league id and both read from the API.</div>
       )}
@@ -8244,7 +8577,7 @@ export default function App() {
     setUi(function (u) {
       const o = {}; Object.keys(u.open).forEach(function (k) { o[k] = u.open[k]; });
       o[sectionId] = true;
-      return { mode: "full", tab: tabId === "plan" || tabId === "draft" ? tabId : "lab", open: o, reveals: u.reveals };
+      return { mode: "full", tab: tabId === "plan" || tabId === "draft" || tabId === "rivals" ? tabId : "lab", open: o, reveals: u.reveals };
     });
   }, [setUi]);
 

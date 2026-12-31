@@ -223,17 +223,21 @@ const CHECKS = {
     return { ok: ids.length === 6 && !bad.length, detail: ids.length + " league ids checked, sizes " + (LIVE.leagues || []).map((l) => l.size).join("/") + (bad.length ? "; " + bad.join("; ") : "") };
   },
   entry() {
-    const en = tmp("entry.json");
-    const pts = Number(en.summary_overall_points), rank = Number(en.summary_overall_rank);
-    const present = isFinite(pts) && isFinite(rank) && rank > 0 && Number(en.id) === ENTRY;
-    const snapPts = Number(LIVE.entry.summary_overall_points);
-    const playing = INPLAY.inPlay(BOOT, Number(LIVE.next_event));
-    const samePts = pts === snapPts;
-    const ptsOk = playing
-      ? INPLAY.entryReconciles(Number(LIVE.next_event), LIVE.entry, en, tmp("history.json"))
-      : samePts;
-    const drift = rank - Number(LIVE.entry.summary_overall_rank);
-    return { ok: present && ptsOk, detail: "entry " + ENTRY + " " + pts + " points, rank " + rank + " (snapshot " + LIVE.entry.summary_overall_points + " / " + LIVE.entry.summary_overall_rank + ", rank drift " + drift + ")" + (playing ? "; in-play GW" + LIVE.next_event + " requires prior total + live points - transfer costs" : "") };
+    const readPair = () => {
+      // One attempt per endpoint. Keep credentials, URLs and response bodies
+      // out of the job log, including curl failures and malformed JSON.
+      const { execFileSync } = require("node:child_process");
+      const get = suffix => JSON.parse(execFileSync("curl", [
+        "-q", "--silent", "--fail", "--max-time", "8", "--retry", "0",
+        "--header", "Cache-Control: no-cache", "--header", "Accept: application/json",
+        process.env.MC_API + "/entry/" + ENTRY + "/" + suffix
+      ], { encoding: "utf8", timeout: 10000, maxBuffer: 5 * 1024 * 1024, stdio: ["ignore", "pipe", "ignore"] }));
+      return { entry: get(""), history: get("history/") };
+    };
+    return INPLAY.verifyEntry({
+      boot: BOOT, id: Number(LIVE.next_event), owner: ENTRY, snapshot: LIVE.entry,
+      entry: tmp("entry.json"), history: tmp("history.json")
+    }, readPair);
   },
   flags() {
     const ids = planIds();
@@ -277,7 +281,7 @@ const key = process.argv[2];
 const fn = CHECKS[key];
 if (!fn) { console.log("no such check: " + key); process.exit(1); }
 let r;
-try { r = fn(); } catch (e) { console.log("threw: " + (e && e.message ? e.message : String(e))); process.exit(1); }
+try { r = fn(); } catch (e) { console.log(key === "entry" || key === "ft" ? "entry or history data unreadable" : "threw: " + (e && e.message ? e.message : String(e))); process.exit(1); }
 console.log(r.detail);
 process.exit(r.ok ? 0 : 1);
 NODEEOF
@@ -285,7 +289,7 @@ NODEEOF
 live_chk() {  # live_chk <name> <key>
   if [ "$OFFLINE" -eq 1 ]; then skip "$1"; return; fi
   local out rc
-  out="$(MC_ROOT="$ROOT" MC_TMP="$TMP" MC_ENTRY="$ENTRY" node "$TMP/live_checks.cjs" "$2" 2>&1)"
+  out="$(MC_ROOT="$ROOT" MC_TMP="$TMP" MC_ENTRY="$ENTRY" MC_API="$API" node "$TMP/live_checks.cjs" "$2" 2>&1)"
   rc=$?
   out="$(printf '%s' "$out" | tail -1)"
   if [ $rc -eq 0 ]; then ok "$1" "$out"; else bad "$1" "$out"; fi
@@ -295,7 +299,7 @@ echo "------------------------------------------------------------"
 if [ "$OFFLINE" -eq 1 ]; then
   echo "SKIP live (offline) — $OFFLINE_WHY"
 else
-  echo "live pull: bootstrap-static, draft bootstrap-static, entry $ENTRY, history, six league standings"
+  echo "live pull: bootstrap-static, draft bootstrap-static, entry, history, six league standings"
 fi
 
 live_chk "live-squad-and-plan-prices-reconciled"  prices
@@ -304,7 +308,7 @@ live_chk "live-snapshot-freshness-under-7-days"               freshness
 live_chk "live-deadline-matches-plan-event"                deadline
 live_chk "live-next-event-matches"                            nextevent
 live_chk "live-six-league-ids-exist-at-the-same-size"         leagues
-live_chk "live-entry-3546875-points-and-rank-present"         entry
+live_chk "live-entry-points-and-rank-present"               entry
 live_chk "live-plan-player-status-and-chance-match"           flags
 live_chk "live-draft-waivers-time-matches-the-draft-api"      waivers
 live_chk "live-finished-gameweek-count-matches"               finished

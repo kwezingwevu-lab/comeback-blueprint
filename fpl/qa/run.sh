@@ -648,6 +648,13 @@ node_suite preview/status.test.cjs  # public fixture projection, privacy and cac
 node_suite preview/entry-note.test.cjs  # dated public picks checks
 node_suite preview/locked-check.test.cjs
 node_suite preview/private-check.test.cjs
+node_suite preview/estimate.test.cjs
+node_suite preview/opponents.test.cjs
+node_suite preview/cup-collect.test.cjs
+node_suite qa/classic_opponents.test.cjs
+node_suite qa/draft_opponents.test.cjs
+node_suite qa/knockout_opponents.test.cjs
+node_suite qa/pool_opponents.test.cjs
 node_suite preview/worksheet.test.cjs
 node_suite qa/cup_results.cjs     # E-287: Overall Cup vs club cups, anonymisation and the preview note
 node_suite qa/month_standings.cjs # E-288: due monthly league standings verification

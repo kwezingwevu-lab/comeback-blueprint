@@ -151,3 +151,73 @@ test("a cached Draft score expires at twelve hours independently of Classic",asy
   assert.equal((await env.page()).body,"<p>£60</p>");
   assert.equal(env.reads,2);
 });
+
+function estimateEnv() {
+  const env = {t:clock, calls:0, row:{gw:week.id,gross:18,cost:4,net:14,checked:iso(clock),
+    manager:"private", entry:9999, totals:[123]}};
+  const preview = createPrivateCheck({week,next,now:()=>env.t,render:()=>"<p>unused</p>",
+    generate:async publish => {
+      env.calls++;
+      if (env.row) publish(env.row);
+      throw new Error("Unavailable");
+    }});
+  env.read = async (path="estimate",change={}) => {
+    const res={headers:{},setHeader(k,v){this.headers[k]=v;},writeHead(n){this.status=n;return this;},end(body){this.body=body;}};
+    const req={method:"GET",url:"/fpl/"+path+".json",headers:{...headers,"x-fpl-preview":path==="current"?"squads":"estimate"},...change};
+    if (path==="worksheet") await preview.worksheet({...req,url:"/fpl/budget/"},res,()=>res.end("saved"));
+    else await preview[path](req,res);
+    return res;
+  };
+  return env;
+}
+
+test("an estimate is opt-in, redacted and independent of both the official result and worksheet",async()=>{
+  const env=estimateEnv();
+  assert.equal((await env.read()).status,204);
+  assert.equal(env.calls,0);
+  assert.equal((await env.read("current")).status,204);
+  const res=await env.read();
+  assert.equal(res.status,200);
+  assert.equal(res.headers["Cache-Control"],"private, no-store");
+  assert.equal(res.headers["Cross-Origin-Resource-Policy"],"same-origin");
+  assert.equal(res.headers["Access-Control-Allow-Origin"],undefined);
+  assert.deepEqual(JSON.parse(res.body),{gw:week.id,deadline:week.dl,nextDeadline:next.dl,checked:iso(clock),gross:18,cost:4,net:14});
+  assert.equal((await env.read("worksheet")).body,"saved");
+  assert.equal((await env.read("current")).body,undefined);
+  assert.equal(env.calls,1);
+  for (const [change,status] of [[{headers:{}},403],[{headers},403],[{method:"PUT"},405],
+    [{headers:{"x-fpl-preview":"estimate","sec-fetch-site":"cross-site"}},403],
+    [{url:"/fpl/estimate.json?team=4"},404],[{method:"HEAD"},200]]) {
+    const raw=await env.read("estimate",change);
+    assert.equal(raw.status,status);
+    assert.equal(raw.body,undefined);
+  }
+  assert.equal(env.calls,1);
+  env.t+=300000;
+  assert.equal((await env.read()).status,204);
+});
+
+test("no candidate is carried across a failed attempt or a deadline",async()=>{
+  const env=estimateEnv();
+  await env.read("current");
+  assert.equal((await env.read()).status,200);
+  env.row=null;
+  env.t+=60001;
+  await env.read("current");
+  assert.equal(env.calls,2);
+  assert.equal((await env.read()).status,204);
+  const end=estimateEnv();
+  await end.read("current");
+  end.t=Date.parse(next.dl);
+  assert.equal((await end.read()).status,204);
+});
+
+test("invalid, stale and mismatched estimates are omitted",async()=>{
+  for (const patch of [{gw:1},{gross:null},{net:9},{cost:2,net:16},{gross:501,net:497},
+    {checked:iso(clock+1)},{checked:iso(clock-300000)},{checked:"not-a-date"}]) {
+    const env=estimateEnv();
+    Object.assign(env.row,patch);
+    assert.equal((await env.read("current")).status,204);
+    assert.equal((await env.read()).status,204);
+  }
+});
