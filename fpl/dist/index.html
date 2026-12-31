@@ -35882,15 +35882,26 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
     return age >= -6e4 && age < 6e5 && utc(s.classicDeadline) > now && utc(s.draftDeadline) > now && utc(s.waivers) <= utc(s.draftDeadline);
   }
   function MatchStatus(props) {
-    let [sample, setSample] = import_react52.default.useState(null), [busy, setBusy] = import_react52.default.useState(!0), check = import_react52.default.useRef(null), gw = props && Number.isInteger(props.gw) && props.gw > 0 && props.gw <= 38 ? props.gw : null;
+    let [sample, setSample] = import_react52.default.useState(null), [busy, setBusy] = import_react52.default.useState(!0), [offline, setOffline] = import_react52.default.useState(!1), check = import_react52.default.useRef(null), gw = props && Number.isInteger(props.gw) && props.gw > 0 && props.gw <= 38 ? props.gw : null;
     if (import_react52.default.useEffect(function() {
       if (gw === null) return;
-      let active = !0, controller = null, last = 0;
+      let controller = null, paused = !1, last = 0;
+      function cancel() {
+        controller && controller.abort(), controller = null;
+      }
+      function disconnect() {
+        paused = !0, cancel(), setSample(null), setBusy(!1), setOffline(!0);
+      }
+      function reconnect() {
+        paused = !1, last = 0, setOffline(!1), read();
+      }
       async function read() {
-        if (controller || document.hidden) return;
-        last = Date.now(), controller = new AbortController();
+        if (paused || controller || document.hidden) return;
+        last = Date.now();
+        let request = new AbortController();
+        controller = request;
         let timer = setTimeout(function() {
-          controller && controller.abort();
+          request.abort();
         }, 12e3);
         setBusy(!0);
         try {
@@ -35900,22 +35911,22 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
             referrerPolicy: "no-referrer",
             mode: "same-origin",
             redirect: "error",
-            signal: controller.signal
+            signal: request.signal
           }), result = response.ok && await response.json();
-          active && setSample(matchStatusValid(result, gw, Date.now()) ? result : null);
+          controller === request && setSample(matchStatusValid(result, gw, Date.now()) ? result : null);
         } catch {
-          active && setSample(null);
+          controller === request && setSample(null);
         } finally {
-          clearTimeout(timer), controller = null, active && setBusy(!1);
+          clearTimeout(timer), controller === request && (controller = null, setBusy(!1));
         }
       }
       let resume = function() {
         (Date.now() < last || Date.now() - last >= 6e4) && read();
       };
-      check.current = read;
+      check.current = reconnect;
       let interval = setInterval(read, 6e4);
-      return document.addEventListener("visibilitychange", resume), window.addEventListener("pageshow", resume), window.addEventListener("online", read), window.addEventListener("focus", resume), read(), function() {
-        active = !1, clearInterval(interval), controller && controller.abort(), document.removeEventListener("visibilitychange", resume), window.removeEventListener("pageshow", resume), window.removeEventListener("online", read), window.removeEventListener("focus", resume);
+      return document.addEventListener("visibilitychange", resume), window.addEventListener("pageshow", resume), window.addEventListener("offline", disconnect), window.addEventListener("online", reconnect), window.addEventListener("focus", resume), navigator.onLine === !1 ? disconnect() : read(), function() {
+        clearInterval(interval), cancel(), document.removeEventListener("visibilitychange", resume), window.removeEventListener("pageshow", resume), window.removeEventListener("offline", disconnect), window.removeEventListener("online", reconnect), window.removeEventListener("focus", resume);
       };
     }, [gw]), gw === null) return null;
     let t = Number.isFinite(props.now) ? Math.max(props.now, Date.now()) : Date.now(), s = matchStatusValid(sample, gw, t) ? sample : null, complete = s && s.finished === s.total, same = s && s.classicDeadline === s.draftDeadline, rows = s ? [
@@ -35928,7 +35939,7 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
       /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "match-head", children: [
         /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { role: "status", children: [
           /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "panel-k", children: "GW" + gw + " \xB7 Official fixtures" }),
-          s ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("b", { children: s.finished + " of " + s.total + " finished" + (complete ? "" : " \xB7 " + (s.started - s.finished) + " in play") }) : busy ? "Checking matches\u2026" : "Match status unavailable."
+          s ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("b", { children: s.finished + " of " + s.total + " finished" + (complete ? "" : " \xB7 " + (s.started - s.finished) + " in play") }) : offline ? "Offline. Matches will refresh when you reconnect." : busy ? "Checking matches\u2026" : "Match status unavailable."
         ] }),
         /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
           "button",
