@@ -10,7 +10,7 @@
 #
 #   0-4  tdz(sources) · esbuild · build · tdz(built app)
 #   A    cheap and deterministic  privacy · no_frozen · visual
-#   B    data                     validate_live · waiver_log · prices · verify.sh · pull_guard
+#   B    data                     validate_live · refresh_players · waiver_log · prices · verify.sh · pull_guard
 #   C    engine and render        unit_engine · components          (node, no browser)
 #   D    browser                  smoke · smoke_wk · realistic · buttons · webkit · ios · browser.py
 #   E    million-iteration        mc_full · mc_all
@@ -118,6 +118,9 @@ jobs:
 
       - name: validate_live (snapshot shape)
         run: node data/validate_live.cjs 2>&1 | tee -a "$GATE_LOG"
+
+      - name: refresh_players (in-play player check guards and official-score reconciliation)
+        run: node qa/refresh_players.cjs 2>&1 | tee -a "$GATE_LOG"
 
       - name: waiver_log (the waiver model reproduces the league's own log)
         run: node qa/waiver_log.cjs 2>&1 | tee -a "$GATE_LOG"
