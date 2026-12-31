@@ -100,6 +100,8 @@ function offlineFile(url) {
       if (page !== 1) throw new Error(`offline snapshot has only page 1 of league ${m[1]}`);
       return path.join("leagues", `${m[1]}.json`);
     }
+    // E-259: a head-to-head league's table and the entry's fixtures, page 1 of each (optional: without them the matchup
+    // feed carries no head-to-head rows and says so)
     if ((m = p.match(/^\/api\/leagues-h2h\/(\d+)\/standings$/))) {
       if (Number(u.searchParams.get("page_standings") || 1) !== 1) throw new Error(`offline snapshot has only page 1 of head-to-head league ${m[1]}`);
       return path.join("h2h", `${m[1]}_standings.json`);
@@ -574,12 +576,14 @@ async function main() {
   // kind is kept: team names (entry_name) and entry ids only, the overall table as [rank, total, event_total] triples.
   //  - events: the game's own chip counts and ranked entries per finished event (bootstrap, already fetched: no request)
   //  - cup: the FPL cup's schedule fields (bootstrap game_settings) and the entry's cup status (entry, already fetched)
-  //  - h2h: each Classic head-to-head league the entry is in (entry.leagues.h2h, already fetched): its table, every page
-  //    (leagues-h2h/{id}/standings/), and the entry's own fixtures (leagues-h2h-matches/league/{id}/?entry=…)
+  //  - h2h: each Classic head-to-head league the entry is in (entry.leagues.h2h, already fetched): its table, at most ten pages
+  //    (leagues-h2h/{id}/standings/), and the entry's own fixtures, at most three pages (leagues-h2h-matches/league/{id}/?entry=…)
   //  - overall: a handful of pages of the overall table (leagues-classic/314/standings/) at fixed shares of the ranked
   //    entries (OVERALL_SHARES) plus page 1, to place a total among the field
   // About 6 requests for the two head-to-head leagues held today and 17 for the overall table; all through pool()/getJSON().
   const OVERALL_SHARES = [0.0005, 0.002, 0.01, 0.03, 0.06, 0.1, 0.15, 0.22, 0.3, 0.38, 0.46, 0.55, 0.65, 0.75, 0.85, 0.93];
+  // E-259: each league's fixture rows as the feed gave them, kept in memory only for the matchup feed below (read once,
+  // mapped twice); they hold the managers' names beside the team names and are never written as they are
   const h2hRaw = {};
   let forecastFeed = null;
   try {
@@ -599,6 +603,7 @@ async function main() {
     };
     const h2hList = entry.leagues && Array.isArray(entry.leagues.h2h) ? entry.leagues.h2h.filter((l) => Number.isInteger(l.id)) : [];
     ff.h2h = await pool(h2hList, async (lg) => {
+      // E-259: each league through readH2hLeague (above), the code a suite runs; pool() reads up to six leagues at once (CONCURRENCY)
       const r = await readH2hLeague(lg, getF, ENTRY, CLASSIC);
       if (r.raw) h2hRaw[lg.id] = r.raw;
       if (r.warning) warnings.push(r.warning);
@@ -620,6 +625,8 @@ async function main() {
     forecastFeed = ff;
   } catch (e) { forecastFeed = { at: fetched_at, why: e.message }; warnings.push(`forecast feed: ${e.message}`); }
 
+  // E-259: every cup and head-to-head match, and the fifteen of each coming opponent the six leagues do not already
+  // carry. Never fatal: a feed that cannot be built carries its own why and the app says it could not read the matches.
   let matchupFeed = null;
   try {
     matchupFeed = await buildMatchupFeed({ entryId: ENTRY, entry, bootstrap, current_event, next_event, h2hRaw, rivals, get: getJSON, at: fetched_at });
@@ -746,6 +753,7 @@ async function main() {
     `picks GW1-${pickGws.length}, ${leagues.length} leagues, ${Object.keys(rivals).length} rivals (${Object.values(rivals).filter((r) => Array.isArray(r.gws)).length} with their season), ${draft.elements.length} draft elements, ` +
     `draft league ${draft.league_id === null ? "none" : draft.league_id + " (" + draft.counts.entries + " teams, " + draft.counts.freeAgents + " free agents)"}, ` +
     `forecast feed ${forecastFeed && forecastFeed.requests != null ? forecastFeed.requests + " requests" : "not read"}, ` +
+    `matchup feed ${matchupFeed && !matchupFeed.why ? `${matchupFeed.h2h.reduce((s, l) => s + l.rows.length, 0)} head-to-head and ${matchupFeed.cups.reduce((s, c) => s + c.rows.length, 0)} cup rows, ${Object.keys(matchupFeed.opponents).length} opponents read (${matchupFeed.requests} requests)` : "not read" + (matchupFeed && matchupFeed.why ? ` (${matchupFeed.why})` : "")}, ` +
     `ft ${out.ft_available} | fetched_at ${fetched_at} | next_event ${next_event} | deadline ${nextEv ? nextEv.deadline_time : "n/a"} | ` +
     `${Buffer.byteLength(text)} bytes -> ${path.relative(process.cwd(), OUT)}${OFFLINE_DIR ? " (offline)" : ""}`
   );

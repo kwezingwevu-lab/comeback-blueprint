@@ -58,18 +58,11 @@ if (got) {
       !elvedi, "Elvedi is not a legal single on this block");
   }
 
-  const publishedWrong = MF.publishedJumpsPastBench(got.published);
-  if (publishedWrong && searchBeatsElvedi) {
-    assert("E-299-the-published-line-is-not-the-search-result-at-0.2",
-      got.published.indexOf(MF.namesOf(two)) < 0,
-      "published «" + got.published + "» · search " + MF.namesOf(two));
-  } else if (!publishedWrong) {
-    assert("E-299-a-rewritten-published-line-names-0.2-or-says-the-search-will-be-run-again",
-      /0\.2/.test(got.published) || /search/i.test(got.published),
-      "published «" + got.published + "»");
-  } else {
-    assert("E-299-the-published-old-line-is-named-until-Thursday-rewrites-it",
-      publishedWrong, "published «" + got.published + "»");
+  assert("E-299-the-old-shortfall-rule-cannot-return",
+    !MF.publishedJumpsPastBench(got.published), "the published line skips the bench options");
+  if (got.published) {
+    assert("E-299-the-published-line-names-0.2-or-calls-for-a-new-search",
+      /0\.2/.test(got.published) || /search/i.test(got.published), "missing second price step");
   }
 
   const planted = "If prices leave you 0.1 short, take Woodman for Balcombe; if more, Elvedi for Van Hecke.";
@@ -77,6 +70,49 @@ if (got) {
     MF.publishedJumpsPastBench(planted) && !MF.publishedJumpsPastBench("0.1 Woodman; 0.2 a cheaper keeper; 0.3 a bench midfielder; Elvedi only at 0.6"),
     planted);
 }
+
+/* Independent small fixtures: the complete two-swap search must not depend on
+   either move being cheaper or club-legal considered on its own. */
+function fixture(cross) {
+  const positions = [1,1,2,2,2,2,2,3,3,3,3,3,4,4,4];
+  const base = positions.map(function (p, i) {
+    const id = i + 1;
+    const team = cross ? ([1,3,8].includes(id) ? 1 : [2,4,13].includes(id) ? 2 : id + 10) : id;
+    return { id: id, p: p, t: team, pr: 5, st: "a", n: "B" + id, ep: 1 };
+  });
+  const more = cross ? [
+    { id: 101, p: 1, t: 2, pr: 4.7, st: "a", n: "X", ep: 10 },
+    { id: 102, p: 4, t: 1, pr: 4.7, st: "a", n: "Y", ep: 10 }
+  ] : [
+    { id: 101, p: 1, t: 20, pr: 5.2, st: "a", n: "X", ep: 101 },
+    { id: 102, p: 4, t: 21, pr: 4.2, st: "a", n: "Y", ep: 0 }
+  ];
+  const players = base.concat(more);
+  const P = Object.fromEntries(players.map(function (p) { return [p.id, p]; }));
+  return {
+    MC: { players: players },
+    NP: { gw: 19, classic: { to: 19, fifteen: base.map(function (p) { return p.id; }) } },
+    E: {
+      P: P,
+      classicSquad: function () { return { squad: base.map(function (p) { return { id: p.id, sell: 5 }; }), bank: 0 }; },
+      squadValue: function (players) { return players.reduce(function (sum, p) { return sum + p.ep; }, 0); }
+    }
+  };
+}
+
+const offset = MF.search(fixture(false)).rows[5].best;
+assert("E-299-dearer-upgrade-plus-downgrade-is-considered-when-net-cheaper",
+  !!offset && offset.cost === 74.4 && offset.value === 114 &&
+  offset.swaps.length === 2 && offset.swaps.some(function (s) { return s.in === 101; }) &&
+  offset.swaps.some(function (s) { return s.in === 102; }),
+  offset ? "cost " + offset.cost + ", value " + offset.value : "no legal pair");
+
+const exchange = MF.search(fixture(true)).rows[5].best;
+assert("E-299-pair-respects-final-club-cap-even-when-each-single-exceeds-it",
+  !!exchange && exchange.cost === 74.4 && exchange.value === 33 &&
+  exchange.swaps.some(function (s) { return s.out === 1 && s.in === 101; }) &&
+  exchange.swaps.some(function (s) { return s.out === 13 && s.in === 102; }),
+  exchange ? "cost " + exchange.cost + ", value " + exchange.value : "no legal pair");
 
 console.log("SUITE money_fallback " + pass + "/" + (pass + fail));
 process.exit(fail ? 1 : 0);

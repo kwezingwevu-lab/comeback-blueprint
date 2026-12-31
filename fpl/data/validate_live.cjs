@@ -19,6 +19,8 @@ for (const k of KEYS) ok(`key ${k}`, k in L);
 if (L.survivor) ok("survivor block is ids and scores only", Array.isArray(L.survivor.members) && L.survivor.members.every((m) => Object.keys(m).sort().join(",") === "entry,gws" && Number.isInteger(m.entry) && m.gws.every((r) => Array.isArray(r) && r.length === 3 && r.every(Number.isFinite))), String(L.survivor.members && L.survivor.members.length));
 // The finishing forecast's feed (4 Dec 2026, pipeline/forecast.cjs), when a refresh has written it: entry ids, team names and
 // scores only. A feed that failed carries only its time and why; either way no personal name key appears anywhere in it.
+// E-259: a personal-name key is any key that ENDS in one of the three (a fixture row's entry_1_player_name), not only the
+// three whole keys: the whole-key form read a prefixed key as clean.
 const NAMED_KEY = /"(?:[A-Za-z0-9$]+_)*(?:player_first_name|player_last_name|player_name)"\s*:|"short_name"\s*:/;
 if (L.forecastFeed) {
   const F = L.forecastFeed, H2H_ROW = "entry,entry_name,matches_drawn,matches_lost,matches_played,matches_won,points_for,rank,total", MINE_ROW = "bye,event,ko,opp";

@@ -156,10 +156,7 @@ const CHECKS = {
       const snap = Number(l.now_cost), live = Number(b.now_cost);
       if (snap === live) return;
       if (playing) {
-        const startDelta = Number(b.cost_change_start) - Number(l.cost_change_start);
-        const priceDelta = live - snap;
-        const liveOk = Number.isInteger(live) && live > 30 && live < 200;
-        if (liveOk && priceDelta === startDelta) {
+        if (INPLAY.priceReconciles(l, b)) {
           moved.push(nameOf(id) + " " + snap + " → " + live);
           return;
         }
@@ -319,10 +316,10 @@ else
   echo "live pull: bootstrap-static, draft bootstrap-static, entry $ENTRY, history, current picks and live scores, six league standings"
 fi
 
-live_chk "live-prices-exact-for-every-squad-and-plan-player"  prices
+live_chk "live-squad-and-plan-prices-reconciled"  prices
 live_chk "live-ownership-drift-within-1.5pp"                  ownership
 live_chk "live-snapshot-freshness-under-7-days"               freshness
-live_chk "live-deadline-equals-events-is-next"                deadline
+live_chk "live-deadline-matches-plan-event"                deadline
 live_chk "live-next-event-matches"                            nextevent
 live_chk "live-six-league-ids-exist-at-the-same-size"         leagues
 live_chk "live-entry-3546875-points-and-rank-present"         entry

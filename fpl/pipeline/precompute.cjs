@@ -149,7 +149,11 @@ function compute() {
     try { const CB = readJson("data/calibration.json"); calibration = CB && typeof CB === "object" && CB.hash === hash && Array.isArray(CB.rows) ? CB : null; }
     catch (e) { calibration = null; }
   }
-  /* E-259: every cup and head-to-head match, week by week, folded before the certainty build. */
+  /* E-259 (19 Dec 2026, the manager: "winning every weekly fpl cup and H2H game", "a permanent part of the app and GW by GW
+     objectives"): every match, week by week, folded before the certainty build so it can draw the Classic ones. Pure, on a
+     fresh engine; never throws: each half is worked out on its own, and a failure of the stage itself (the module did not load)
+     folds both halves ok false with a plain reason. The raw message goes to this log, never to the page (19 Dec 2026's second
+     read: it can name a file). */
   let matchups = null;
   const muLog = function (m) { console.warn("precompute: " + m); };
   try {

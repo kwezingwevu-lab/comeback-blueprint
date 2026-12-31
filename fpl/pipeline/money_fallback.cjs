@@ -82,43 +82,47 @@ function search(block) {
   }
 
   const pool = MC.players.filter(function (p) { return p && p.st === "a" && PLAN.indexOf(p.id) < 0; });
-  const downs = [];
+  // A legal net-cheaper pair may contain a dearer swap or two swaps that
+  // individually exceed the club cap. Check legality only on the final fifteen.
+  const moves = [];
   PLAN.forEach(function (out) {
     pool.forEach(function (inn) {
       if (inn.p !== P[out].p) return;
-      const ids = apply([[out, inn.id]]);
-      if (!ids) return;
-      const c = costOf(ids);
-      if (c >= baseCost) return;
-      downs.push({ swaps: [[out, inn.id]], ids: ids, cost: c, value: value(ids) });
+      moves.push({ swap: [out, inn.id], delta: price(inn.id) - price(out) });
     });
   });
-  const pairs = [];
-  for (let i = 0; i < downs.length; i++) {
-    for (let j = i + 1; j < downs.length; j++) {
-      const a = downs[i].swaps[0], b = downs[j].swaps[0];
-      if (a[0] === b[0] || a[1] === b[1]) continue;
-      const ids = apply([a, b]);
+  const all = [];
+  moves.forEach(function (m) {
+    if (m.delta >= 0) return;
+    const ids = apply([m.swap]);
+    if (ids) all.push({ swaps: [m.swap], ids: ids, cost: baseCost + m.delta, value: value(ids) });
+  });
+  // Price ordering prunes all more expensive pairs once net saving vanishes.
+  moves.sort(function (a, b) { return a.delta - b.delta; });
+  for (let i = 0; i < moves.length; i++) {
+    for (let j = i + 1; j < moves.length; j++) {
+      const a = moves[i], b = moves[j], delta = a.delta + b.delta;
+      if (delta >= 0) break;
+      if (a.swap[0] === b.swap[0] || a.swap[1] === b.swap[1]) continue;
+      const ids = apply([a.swap, b.swap]);
       if (!ids) continue;
-      const c = costOf(ids);
-      if (c >= baseCost) continue;
-      pairs.push({ swaps: [a, b], ids: ids, cost: c, value: value(ids) });
+      all.push({ swaps: [a.swap, b.swap], ids: ids, cost: baseCost + delta, value: value(ids) });
     }
   }
-  const all = downs.concat(pairs);
 
   const rows = [];
   for (let k = 1; k <= 6; k++) {
     const need = budget - k;
-    const fits = all.filter(function (x) { return x.cost <= need; });
-    fits.sort(function (a, b) {
-      return b.value - a.value || a.swaps.length - b.swaps.length || b.cost - a.cost;
-    });
-    const best = fits[0] || null;
+    let considered = 0, best = null;
+    for (const x of all) {
+      if (x.cost > need) continue;
+      considered++;
+      if (!best || (best.value - x.value || x.swaps.length - best.swaps.length || best.cost - x.cost) < 0) best = x;
+    }
     rows.push({
       shortTenths: k,
       capTenths: need,
-      considered: fits.length,
+      considered: considered,
       best: best && {
         swaps: best.swaps.map(function (pair) {
           return { out: pair[0], in: pair[1], outName: P[pair[0]].n, inName: P[pair[1]].n };

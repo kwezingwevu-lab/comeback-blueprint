@@ -17,7 +17,7 @@
 #   3  build           build.cjs → app/ + dist/
 #   4  tdz             the freshly built app
 #   A  cheap + deterministic   privacy · no_frozen · visual
-#   B  data                    validate_live · refresh_players · waiver_log · prices · cup_results · month_standings · verify.sh · pull_guard
+#   B  data                    validate_live · refresh_players · waiver_log · prices · in_play · preview · cup_results · month_standings · published_budget · money_fallback · verify.sh · pull_guard
 #   C  engine + render         unit_engine · components        (node, no browser)
 #   D  browser                 smoke · smoke_wk · realistic · buttons · rollover · webkit · ios · browser.py
 #   E  million-iteration       mc_full · mc_all
@@ -135,7 +135,7 @@ suite order
 
     0 lock · 1 tdz(sources) · 2 esbuild · 3 build · 4 tdz(built app)
     A privacy · no_frozen · visual
-    B validate_live · refresh_players · waiver_log · prices · cup_results · month_standings · verify.sh · pull_guard
+    B validate_live · refresh_players · waiver_log · prices · in_play · preview · cup_results · month_standings · published_budget · money_fallback · verify.sh · pull_guard
     C unit_engine · components
     D smoke · smoke_wk · realistic · buttons · rollover · webkit · ios · browser.py
     E mc_full · mc_all
@@ -644,10 +644,15 @@ node_suite qa/export_hash.cjs     # the solver input reproduces reference solver
 node_suite qa/calibration.cjs     # the calibrate stage reproduces the kit's model block (A9); PART 2: the walk-forward scorecard and the forecast ledger (E-228), about 25 s
 node_suite qa/certainty.cjs       # E-228: the chance one option beats another: shared draws, ties half, model error once, every property with a mutation that bites, about 4 min (255 s on a 4-core box with another builder running, 11 Dec 2026)
 node_suite qa/forecast.cjs        # the finishing forecast stage: its own output on this block, deterministic, the app's schema, Now exact, ordering and monotonicity laws, rivals' chips, N3, privacy, a failed feed said, the record from every deadline (each with a mutation) — about 30 s
-node_suite qa/cup_results.cjs     # E-287: Overall Cup vs club cups, anonymisation and the preview note
-node_suite qa/month_standings.cjs # E-288: due monthly league standings verification
+node_suite qa/in_play.test.cjs    # locked snapshots must reconcile with official history
+node_suite preview/status.test.cjs  # public fixture projection, privacy and cache expiry
+node_suite preview/entry-note.test.cjs  # dated public picks checks
+node_suite qa/cup_results.cjs     # Overall Cup vs club cups, anonymisation and preview note
+node_suite qa/month_standings.cjs # due monthly league standings verification
+node_suite qa/published_budget.cjs # verify the displayed examples and forecast against the snapshot
 node_suite qa/money_fallback.cjs  # E-299: each 0.1 of shortfall takes the cheapest legal fix found by search
-node_suite qa/matchups.cjs        # E-259: every cup and head-to-head match, week by week, in both games
+
+node_suite qa/matchups.cjs        # E-259: every cup and head-to-head match, week by week, in both games: the feed builder on rows carrying planted personal names and a league not read whole, the fixture-page reader, the snapshot check and ten malformed feeds each held to its own rule, the matches on a feed planted at the snapshot's own next gameweek (the entries its expected() implies), their chances (the given class, the knockout's tie, the alternative), the ledger (ties by kind, series by game); each half on its own; with mutations — about 9 s
 node_suite qa/solio.cjs           # E-236: the second view (Solio Analytics): parser total on junk, matching by id, the cutoff, the level rule and every decision kind, the gameweek and deadline guards, the record never overwritten after a deadline, the scoring on hand numbers, the Part J verdict, determinism, the stale path; each rule with a mutation — about 30 s
 node_suite_arg qa/plan_legality.cjs --plan=data/plan.json   # every week of the shipped plan obeys the rules; the ledger replayed, never the solver's fields (E3, C1–C3, C5, §7.1 §7.9 §7.10) — 469 ms alone; a missing plan file is a FAIL, not a skip; golden is not run here because its numbers were recorded on the reference data
 node_suite_args qa/plan_legality.cjs --plan=data/plan_reference.json --data=reference/v109/app/data.json --golden=reference/v109/app/golden.json   # the reference input re-solved by the ported optimiser (proven optimal within 0.5%) against the C acceptance in golden.json; the acceptance is the spec's, with its tolerance, and an objective at least the recorded incumbent's (E-106) — 55/55 on 27 Sep, every acceptance check mutation-proven
