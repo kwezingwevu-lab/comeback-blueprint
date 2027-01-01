@@ -402,6 +402,17 @@ if (PF.timing && PF.timing.now && PF.timing.later && PF.timing.never) {
     const mut = Object.assign({}, PF, { plan: Object.assign({}, T.now, { managerChoice: undefined }) });
     ok("E-206 mutation: the solver's own plan (wildcard GW" + wcOf(T.now).join(",") + ") kept as the plan of record goes red", !choiceKept(mut), "");
   }
+  /* E-315 (31 Dec 2026). The window of the GW19 run is GW19 alone, so the solver's wildcard is the best fifteen for one match. When data/next_plan.json
+     holds the fifteen decided for that gameweek and the weeks after it and says "pin", it is the plan of record's wildcard, and the week's own best
+     stays on the file beside it, so the page prints one wildcard and says what the longer view gives up. One function for the check and its mutations. */
+  const NPF = path.join(ROOT, "data", "next_plan.json"), NPJ = fs.existsSync(NPF) ? JSON.parse(fs.readFileSync(NPF, "utf8")) : null, idsOf = (a) => a.slice().sort((x, y) => x - y).join();
+  const pinOf = (np, pf) => { const c = np && np.classic, w = (pf.plan.weeks || []).find((x) => x.chip === "wildcard"); return c && c.pin === true && w && w.gw === np.gw ? { fifteen: c.fifteen, week: w } : null; };
+  const pinKept = (np, pf) => { const q = pinOf(np, pf), r = pf.timing && pf.timing.latest && pf.timing.latest.reshuffle; return !q || (idsOf(q.fifteen) === idsOf(q.week.squad) && !!r && !!r.pinned && typeof r.weekBest === "number" && r.weekBest >= q.week.ep - 0.005); };
+  const pin0 = pinOf(NPJ, PF);
+  ok("E-315: a wildcard fifteen decided for longer than its week is the plan of record's, with the week's own best kept beside it", pinKept(NPJ, PF),
+    pin0 ? "GW" + NPJ.gw + " to GW" + NPJ.classic.to + " · " + PF.plan.total + " this week against " + ((PF.timing.latest.reshuffle || {}).weekBest) + " for the week's own best" : "nothing pinned for this plan's wildcard week");
+  { const wc = (PF.plan.weeks || []).find((x) => x.chip === "wildcard"), np = wc ? { gw: wc.gw, classic: { pin: true, to: wc.gw, fifteen: wc.squad.slice(1).concat([-1]) } } : null;
+    if (np) ok("E-315 mutation: a pinned fifteen the plan of record does not play goes red", !pinKept(np, PF), ""); }
   /* E-209 (30 Nov 2026). The manager's rule: "Wildcard needs to be take for gw19 ... The other chips should be taken in
      December but in the gw that maximises points scored." Under his rules, while the free hit is in hand and the month
      holding the first planned week has a week for it, the plan of record plays the free hit and any bench boost inside
@@ -994,10 +1005,34 @@ const earlyAnywhere = (pf) => chipsAnywhere(pf).filter((c) => c.gw < RULES.from 
   }
   /* 5. a second wildcard */
   {
+    const RULE = "each chip is used at most once", NAME = "mutation: a second wildcard goes red on '" + RULE + "'";
     const c = clone(PF), target = c.plan.weeks.find((w) => !w.chip && w !== w0);
-    if (target) target.chip = "wildcard";
-    const res = target ? checkPlan(c, DATA, M) : null, r = res && findPlanCheck(res, "each chip is used at most once");
-    ok("mutation: a second wildcard goes red on 'each chip is used at most once'", !!r && !r.ok, r ? r.detail : "could not build the mutation");
+    if (target && c.plan.weeks.some((w) => w.chip === "wildcard")) {
+      target.chip = "wildcard";
+      const r = findPlanCheck(checkPlan(c, DATA, M), RULE);
+      ok(NAME, !!r && !r.ok, r ? r.detail : "no check");
+    } else {
+      /* E-309 (31 Dec 2026). The mutation relabelled the plan's first chip-free week, so it needed a plan that plays a
+         wildcard AND has a week without a chip. The GW19 plan of 31 Dec 2026 is the wildcard week alone (the chips stop at
+         GW19 and GW19 is the next deadline), the line read "could not build the mutation", and the chain stopped at LEGAL
+         on a correct plan. E-242's rule: take the day's example where there is one, plant one otherwise, and say which.
+         Planted here, and the label says so: where the plan has two chip-free weeks, each is given a wildcard; otherwise
+         a copy of the plan's last week is added one gameweek later, and both it and the week it copies carry a wildcard.
+         Only the rule under test is read, the true plan must pass it, and the detail must name the wildcard. */
+      const sane = findPlanCheck(checkPlan(clone(PF), DATA, M), RULE), free = c.plan.weeks.filter((w) => !w.chip);
+      const last = c.plan.weeks[c.plan.weeks.length - 1], hasNext = !!last && DATA.gw.events.some((e) => e.id === last.gw + 1);
+      let how = null;
+      if (free.length >= 2) { free[0].chip = "wildcard"; free[1].chip = "wildcard"; how = "GW" + free[0].gw + " and GW" + free[1].gw + ", both chip-free in the plan, are each given a wildcard"; }
+      else if (hasNext) {
+        const extra = clone(last); extra.gw = last.gw + 1; extra.chip = "wildcard"; extra.in = []; extra.out = []; extra.used = 0; extra.hits = 0;
+        last.chip = "wildcard"; c.plan.weeks.push(extra);
+        how = "the plan has " + (c.plan.weeks.length - 1) + " week" + (c.plan.weeks.length - 1 === 1 ? "" : "s") + " and no two chip-free ones, so a copy of GW" + last.gw + " is added as GW" + extra.gw + " and both carry a wildcard";
+      }
+      if (how) {
+        const r = findPlanCheck(checkPlan(c, DATA, M), RULE);
+        ok(NAME + " (planted: " + how + ")", !!sane && sane.ok && !!r && !r.ok && r.detail.indexOf("wildcard") >= 0, "the true plan passes " + (sane ? sane.ok : "no check") + " · planted: " + (r ? r.detail : "no check"));
+      } else skip(NAME, "the plan has no two chip-free weeks and no gameweek after GW" + (last ? last.gw : "?") + " to plant a second wildcard in");
+    }
   }
   /* 6. expected points moved */
   {
@@ -1007,9 +1042,11 @@ const earlyAnywhere = (pf) => chipsAnywhere(pf).filter((c) => c.gw < RULES.from 
   }
   /* 7. the solver's own hit count wrong (§7.1: the replay decides, not the solver's field) */
   {
-    const c = clone(PF); c.plan.weeks[1].hits = (w1.hits || 0) + 1;
-    const r = findWeekCheck(checkPlan(c, DATA, M), w1.gw, "hits");
-    ok("mutation: a solver hit count that the replay does not reproduce goes red on 'hits'", !!r && !r.ok, r ? r.detail : "no check");
+    /* E-309: the count was moved on the plan's second week, and a one-week plan has none (a TypeError, not a red line).
+       On a one-week plan the first week's count is moved, and the label says so. */
+    const c = clone(PF), i = c.plan.weeks.length > 1 ? 1 : 0, wk = c.plan.weeks[i]; wk.hits = (wk.hits || 0) + 1;
+    const r = findWeekCheck(checkPlan(c, DATA, M), wk.gw, "hits");
+    ok("mutation: a solver hit count that the replay does not reproduce goes red on 'hits'" + (i === 1 ? "" : " (the plan is one week long, so GW" + wk.gw + "'s own count is moved)"), !!r && !r.ok, r ? r.detail : "no check");
   }
   /* 8. a plan solved on other data */
   {
@@ -1054,8 +1091,13 @@ const earlyAnywhere = (pf) => chipsAnywhere(pf).filter((c) => c.gw < RULES.from 
   /* 8d. the latest wildcard: moved to an earlier week, an earlier week changed, a week the rules do not give, a total that does not add up */
   if (PF.timing && PF.timing.latest && PF.timing.never) {
     const real = latestVerdict(PF, DATA, M), allOk = (v) => !!v && v.every((c) => c.ok);
-    const moved = clone(PF); { const wk = moved.timing.latest.weeks; wk[wk.length - 1].chip = null; wk[0].chip = "wildcard"; }
-    ok("mutation: a 'latest' wildcard moved to the first week goes red", allOk(real) && !latestVerdict(moved, DATA, M)[0].ok, "real " + allOk(real) + " · moved: " + latestVerdict(moved, DATA, M)[0].detail);
+    /* E-309: on a one-week window the first week IS the last, so moving the wildcard there changed nothing and the line went
+       red on a sound block (GW19 alone, 31 Dec 2026). There the wildcard is taken out of the only week instead, which the
+       same rule (exactly one wildcard, in the last week) must refuse, and the label says so. */
+    const oneWeek = PF.timing.latest.weeks.length === 1;
+    const moved = clone(PF); { const wk = moved.timing.latest.weeks; wk[wk.length - 1].chip = null; if (!oneWeek) wk[0].chip = "wildcard"; }
+    ok("mutation: a 'latest' wildcard moved to the first week goes red" + (oneWeek ? " (planted: the window is one week, GW" + PF.timing.latest.weeks[0].gw + ", so there is no earlier week to move it to; the wildcard is taken out of that week instead)" : ""),
+      allOk(real) && !latestVerdict(moved, DATA, M)[0].ok, "real " + allOk(real) + " · moved: " + latestVerdict(moved, DATA, M)[0].detail);
     /* E-260: the edited week was index 2 whatever the window, and on a three-week window (GW17 to GW19) index 2 is the last
        week, which the rule does not hold to the never plan: the mutation could not bite and the line went red on a sound block.
        The week edited is now the last week BEFORE the wildcard week (the third where the window has four or more), and a

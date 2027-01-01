@@ -752,6 +752,15 @@ const APPROX = ["bench-weight-0", "bestXI-sides", "normal-rest", "beta-extrapola
     const seas = Object.keys(R1.entries).filter((id) => /-season$/.test(id) && R1.entries[id].ok).map((id) => R1.entries[id]);
     ok("contract: every season entry says its model figure holds the unsimulated outcome spread of the later weeks", seas.length > 0 && seas.every((e) => e.basis.limits.some((x) => /outcome spread of GW\d+ to GW\d+, which is not simulated/.test(x))));
   } else ok("contract: with no season path the season entry is kept, ok false, with a reason", s && s.ok === false && typeof s.why === "string" && s.why.length > 0);
+  /* E-315: a wildcard fifteen picked for the weeks after its own is set against the best squad for that week alone, and both sides of the entry say so.
+     Without the mark the same two paths are a wildcard week against the plan of record. */
+  { const g = PLAN.plan.weeks[0].gw, T1 = PLAN.timing || {}, one = PLAN.plan.weeks.length === 1 && PLAN.plan.weeks[0].chip === "wildcard" && !!T1.now && !!T1.latest;
+    const names = (to) => { const P2 = JSON.parse(JSON.stringify(PLAN)), r = P2.timing.latest.reshuffle = P2.timing.latest.reshuffle || {}; if (to) r.pinned = { from: g, to }; else delete r.pinned;
+      const e = CERT.build({ root: ROOT, n: 200, inputs: { PLAN: P2 } }).entries["c-wc-now"]; return e.a + " | " + e.b; };
+    if (one) {
+      ok("E-315 a pinned wildcard fifteen is set against the best squad for its week alone, both named for what they are", names(g + 4) === "the best squad for GW" + g + " alone | your fifteen for GW" + g + " to GW" + (g + 4), names(g + 4));
+      ok("E-315 mutation: without the mark the entry names a wildcard week and the plan of record", /^Wildcard 1 now(, free hit held)? \| the plan of record$/.test(names(0)), names(0));
+    } else ok("E-315 the plan is not a one-week wildcard, so there is no pinned fifteen to name", true, "absent"); }
   // the bench flag, by construction: an armband swap keeps the bench; two Draft rosters never share a bench player
   const arm = R1.entries["c-armband-" + PLAN.plan.weeks[0].gw];
   const benchFlag = (R) => { const hh = Object.keys(R.entries).filter((id) => id.startsWith("d-h2h-") && R.entries[id].ok).map((id) => R.entries[id]), a = R.entries["c-armband-" + PLAN.plan.weeks[0].gw];
@@ -1139,12 +1148,13 @@ bites("seLine stored as the straight line's values (planted in the constants thi
 bites("a malformed seLine read instead of refused", () => prop17b(mutant("src/mc_certainty.js", "!S.seLine.every((x) => fin(x) && x >= 0)) return null;", "!S.seLine.every((x) => fin(x) && x >= 0)) return out;")));
 bites("a missing class filled in from the top-level fit", () => prop17b(mutant("src/mc_certainty.js", "if (!S || !SHRINK_KEYS.every((k) => fin(S[k]))) return null;", "if (!S || !SHRINK_KEYS.every((k) => fin(S[k]))) return shrinkOf(cal, null);")));
 const prop17c = (R) => { const es = Object.keys(R.entries).filter((id) => R.entries[id].ok);
-  return es.length > 0 && es.every((id) => { const e = R.entries[id], b = e.basis.shrink, want = /^d-h2h-/.test(id) ? "given" : "searched", S2 = SH[want];
+  return es.length > 0 && es.every((id) => { const e = R.entries[id], b = e.basis.shrink, want = /^[cd]-h2h-/.test(id) ? "given" : "searched", S2 = SH[want];   // E-310 (31 Dec 2026): the Classic head-to-heads (E-259) are given sides as well; the rule knew only the Draft ones
+   
     const se = S2.seLine[Math.min(b.h, K.maxH)];
     return b && b.class === want && Math.abs(b.beta - Math.max(S2.betaFloor, S2.beta0 + S2.betaSlope * b.h)) < 6e-4 && b.se === Math.round(se * 1000) / 1000 &&
       e.basis.limits.some((x) => x.indexOf("the " + want + " class's fit") >= 0 && x.indexOf("(SE " + Math.round(se * 1000) / 1000 + ")") >= 0); }); };
 ok("17 the stage: every head-to-head takes the given class, every move, wildcard path, armband and claim the searched class, and each entry's basis names its class and its shrink", prop17c(R1),
-  Object.keys(R1.entries).filter((id) => R1.entries[id].ok).map((id) => id + ":" + (R1.entries[id].basis.shrink || {}).class).slice(0, 6).join(" "));
+  Object.keys(R1.entries).filter((id) => R1.entries[id].ok).map((id) => id + ":" + (R1.entries[id].basis.shrink || {}).class).join(" "));
 bites("a head-to-head passed as a searched choice", () => prop17c(mutant("pipeline/certainty.cjs", 'game: "draft", kind: "h2h", a: me, b: opp, ka: "a", kb: "b", approx: ["bestXI-sides"], shrink: "given",', 'game: "draft", kind: "h2h", a: me, b: opp, ka: "a", kb: "b", approx: ["bestXI-sides"], shrink: "searched",').build({ root: ROOT, n: 1000 })));
 bites("the straight line's SE printed in basis.shrink.se and the limit sentence", () => prop17c(mutant("pipeline/certainty.cjs", "seAt = C.seAt(SK, h0, K.maxH);", "seAt = SK.seBeta0 + SK.seBetaSlope * h0;").build({ root: ROOT, n: 1000 })));
 // the horizon sentence, held (1 Dec 2026: a head-to-head, the given class, printed the searched class's floor, and no check

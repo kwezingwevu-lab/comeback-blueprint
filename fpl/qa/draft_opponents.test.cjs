@@ -109,7 +109,7 @@ function sample(){
 }
 test("collector uses four fixed official routes, matches rosters and rejects untrusted or partial samples", async t=>{
   t.mock.method(Date,"now",()=>now);
-  let s=sample(), age=0, code=200, staleKey=null, fallbackAge=0;
+  let s=sample(), age=0, code=200, staleKey=null, initialAge=600, fallbackAge=0;
   const seen=[];
   t.mock.method(https,"get",(url,opts,send)=>{
     const origin="https://draft.premierleague.com/api/";
@@ -120,7 +120,7 @@ test("collector uses four fixed official routes, matches rosters and rejects unt
     seen.push(key+(formatted?"":" (revalidated)"));
     assert.deepEqual(opts.headers,{Accept:"application/json"});
     const response=Readable.from([Buffer.from(JSON.stringify(s.feeds[key]))]);
-    Object.assign(response,{statusCode:code,complete:true,headers:{"content-type":"application/json",date:new Date(now).toUTCString(),age:String(staleKey===key?(formatted?600:fallbackAge):age)}});
+    Object.assign(response,{statusCode:code,complete:true,headers:{"content-type":"application/json",date:new Date(now).toUTCString(),age:String(staleKey===key?(formatted?initialAge:fallbackAge):age)}});
     queueMicrotask(()=>send(response));
     return new EventEmitter();
   });
@@ -136,6 +136,18 @@ test("collector uses four fixed official routes, matches rosters and rejects unt
   assert.equal(seen.length,5);
   assert.equal(seen.at(-1),staleKey+" (revalidated)");
   fallbackAge=600;
+  seen.length=0;
+  await assert.rejects(fetchDraft(s.live),/^Error: Draft check unavailable$/);
+  assert.equal(seen.length,5);
+  // The saved model is six minutes old. Seven-minute-old responses pass
+  // the HTTP lifetime alone but must never overrule that newer roster.
+  initialAge=420;
+  fallbackAge=360;
+  seen.length=0;
+  assert.deepEqual((await fetchDraft(s.live)).rosters,d.rosters);
+  assert.equal(seen.length,5);
+  assert.equal(seen.at(-1),staleKey+" (revalidated)");
+  fallbackAge=361;
   seen.length=0;
   await assert.rejects(fetchDraft(s.live),/^Error: Draft check unavailable$/);
   assert.equal(seen.length,5);

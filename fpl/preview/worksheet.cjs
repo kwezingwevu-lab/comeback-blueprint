@@ -243,7 +243,40 @@ footer time{font-weight:600}
 `;
 
 function renderWorksheet(data, mc, next) {
-  const {gw, checked, deadline, count, bank, sales, purchases, selling, buying} = reconcile(data, mc, next);
+  return draw(reconcile(data,mc,next));
+}
+
+// The settled GW18 roster and GW19 plan are now in the same model.
+// Replay the private planner before showing prices for a proposed move.
+function renderCurrent(sample,now=Date.now()) {
+  const core=require('../src/engine.js'),create=require('../src/mc_engine.js').create;
+  const MC=require('../data/mc_data.json'),plan=require('../data/next_plan.json');
+  requireMatch(sample?.fixturesVerified && sample.gw===19 && sample.gw===MC.gw.next &&
+    sample.deadline===plan.classic.until && sample.classic?.wildcard && sample.classic.free===2 &&
+    core.weeklySampleValid(sample,core.weeklyWindow({MC},now),now));
+  const active=core.weeklyModel({MC},sample,create);
+  const best=core.monthlyOptions(active,sample,now,false)[0];
+  requireMatch(best?.key==='priority' && best.free===5);
+  const week=best.weeks[0], {bank,sell,owned}=sample.classic;
+  const target=week.xi.concat(week.bench);
+  sameMembers(unique(target),unique(plan.classic.fifteen));
+  sameMembers(unique(owned),unique(Object.keys(MC.classic.sell).map(Number)));
+  const side=(ids,prices)=>ids.map(id=>{
+    const p=active.E.P[id],price=prices[id];
+    requireMatch(p && Number.isInteger(price) && price>=20 && price<=200);
+    return {name:p.n,club:p.t,position:p.p,price};
+  });
+  const selling=side(owned.filter(i=>!target.includes(i)),sell);
+  const buying=side(target.filter(i=>!owned.includes(i)),sample.prices);
+  const sum=a=>a.reduce((n,p)=>n+p.price,0);
+  const sales=sum(selling),purchases=sum(buying),count=selling.length;
+  requireMatch(count===week.changes.length && count===buying.length &&
+    Number.isSafeInteger(bank) && bank+sales-purchases===week.cash && week.cash>=0);
+  return draw({gw:sample.gw,checked:instant(sample.asOf),deadline:instant(sample.deadline),
+    count,bank,sales,purchases,selling,buying});
+}
+
+function draw({gw, checked, deadline, count, bank, sales, purchases, selling, buying}) {
   const script = '"use strict";\n' + money + "\n" + balance + "\n(" + activate + ")();";
   const hash = createHash("sha256").update(script).digest("base64");
   const time = (id, ms) => '<time id="' + id + '" datetime="' + new Date(ms).toISOString() + '">' + dateLabel(ms) + '</time>';
@@ -299,4 +332,4 @@ ${playerRows("in", buying)}
 </body></html>
 `;
 }
-module.exports = { renderWorksheet };
+module.exports = { renderWorksheet, renderCurrent };

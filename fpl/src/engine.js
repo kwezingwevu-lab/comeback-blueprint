@@ -6763,10 +6763,17 @@ function weeklyModel(mc, sample, create) {
   try {
     const base=mc.MC, gw=sample.gw, prev=gw-1;
     const phase=base.gw.phases.find(p=>p.start===gw);
-    if (base.asOf!==form.base || base.gw.next!==prev || form.gw!==gw ||
-        form.deadline!==sample.deadline || sample.lastMatch?.gw!==prev ||
-        !phase || phase.stop!==form.through || !sample.fixturesVerified ||
-        !(Date.parse(form.asOf)<=Date.parse(sample.checked) && Date.parse(form.asOf)>Date.parse(base.asOf))) return mc;
+    // A full season refresh already contains the last settled week. Only
+    // accept a matching, projection-only form for that exact model.
+    const current=base.gw.next===gw && base.asOf===form.asOf;
+    if (base.asOf!==form.base || form.gw!==gw || form.deadline!==sample.deadline ||
+        sample.lastMatch?.gw!==prev || !phase || phase.stop!==form.through ||
+        !sample.fixturesVerified || !(Date.parse(form.asOf)<=Date.parse(sample.checked))) return mc;
+    if (current) {
+      if (base.gw.lastDone!==prev || base.gw.live!==prev || !base.gw.withData.includes(prev) ||
+          base.gw.events.find(e=>e.id===gw)?.dl!==form.deadline ||
+          !Array.isArray(form.players) || form.players.length || form.teamSeason || form.calib) return mc;
+    } else if (base.gw.next!==prev || !(Date.parse(form.asOf)>Date.parse(base.asOf))) return mc;
     const table=new Map(base.players.map(p=>[p.id,p]));
     const seen=new Set();
     for (const r of form.players) {
@@ -6783,6 +6790,7 @@ function weeklyModel(mc, sample, create) {
       const official=sample.lastMatch.byId[p.id], row=p.h?.[prev];
       if (official && (official.minutes!==(row?.[0]||0) || official.starts!==(row?.[5]||0))) return mc;
     }
+    if (current) return {MC:base,E:mc.E||create(base),attack:form};
     const MC={...base,asOf:form.asOf,players:[...table.values()],teamSeason:form.teamSeason,
       model:{...base.model,calib:form.calib},gw:{...base.gw,next:gw,lastDone:prev,live:prev,
         withData:[...new Set([...base.gw.withData,prev])]}};

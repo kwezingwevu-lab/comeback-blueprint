@@ -31,6 +31,8 @@
  *                    when it is settled and its sheet has lines; otherwise the pre-run block (rewound if need be) marked
  *                    processed, as if the run had passed with no claim landing, so the players it would have taken are
  *                    free agents. Every sheet on it comes from the builder's own call. { MC, M, sheet, source } or null.
+ *                    A block that carries signings decided by hand for the week is read without them (byRule, E-315).
+ *   byRule(MC)       the block without the coming gameweek's signings decided by hand; the block itself when it has none.
  *   processedClaims(MC)  this gameweek's processed waiver claims that landed.
  *   freeMoves(MC)    this gameweek's accepted free-agent moves, every one of them made after the run (E-257).
  *   takenText(pr)    what preRun took back, in the words a check prints (E-257: the free-agent moves are counted too).
@@ -127,11 +129,20 @@ function markProcessed(MC0) {
   return X;
 }
 
-function settledLines(MC0, ENG, AN, pairs) {
+/* E-315 (31 Dec 2026): the signings decided by hand for the coming gameweek (intel.signings) stand in place of the rule's own. A check that asks for the
+   rule's lines reads the block without them; a block that carries none is handed back as it is. */
+function byRule(MC0) {
+  const g = MC0 && MC0.gw ? String(MC0.gw.next) : "", I = MC0 && MC0.intel;
+  if (!(I && I.signings && I.signings[g])) return MC0;
+  const X = clone(MC0); delete X.intel.signings[g]; return X;
+}
+
+function settledLines(MC1, ENG, AN, pairs) {
+  const MC0 = byRule(MC1);
   const build = (X) => { const M = ENG.create(X); return { M: M, sheet: AN.buildDraftSheet(M, X, pairs, { fitOnly: true }) }; };
   if (MC0.draft && MC0.draft.waiversProcessed === true) {
     const b = build(MC0);
-    if (b.sheet.phase === "free" && b.sheet.now.length) return { MC: MC0, M: b.M, sheet: b.sheet, source: "the shipped settled block" };
+    if (b.sheet.phase === "free" && b.sheet.now.length) return { MC: MC0, M: b.M, sheet: b.sheet, source: "the shipped settled block" + (MC0 === MC1 ? "" : " without its signings decided by hand") };
   }
   const pr = preRun(MC0), X = markProcessed(pr.MC), b = build(X);
   return b.sheet.phase === "free" && b.sheet.now.length
@@ -160,4 +171,4 @@ function sameDraft(A, B) {
   return "";
 }
 
-module.exports = { rewindRun: rewindRun, preRun: preRun, markProcessed: markProcessed, settledLines: settledLines, processedClaims: processedClaims, freeMoves: freeMoves, takenText: takenText, TX_WINDOW: TX_WINDOW, sameDraft: sameDraft, plantQualifier: plantQualifier };
+module.exports = { rewindRun: rewindRun, preRun: preRun, markProcessed: markProcessed, settledLines: settledLines, byRule: byRule, processedClaims: processedClaims, freeMoves: freeMoves, takenText: takenText, TX_WINDOW: TX_WINDOW, sameDraft: sameDraft, plantQualifier: plantQualifier };

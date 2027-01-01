@@ -11,12 +11,15 @@ function index(rows, key = "id") {
   }
   return m;
 }
-function request(path,agent,signal,refresh) {
+function request(path,agent,signal,refresh,since) {
   return new Promise((resolve,reject) => {
     // Revalidate an expired response in one shared five-minute window.
     // The browser never supplies paths, IDs or a refresh parameter.
+    // A new snapshot can land in a window already cached by the previous build.
+    const windowId=Math.floor(Date.now()/300000);
+    const key=since>windowId*300000 ? windowId+"-"+since : windowId;
     const url = "https://draft.premierleague.com/api/"+path+"?format=json"+
-      (refresh ? "&_="+Math.floor(Date.now()/300000) : "");
+      (refresh ? "&_="+key : "");
     const req = https.get(url,{agent,signal,headers:{Accept:"application/json"}}, async res => {
       try {
         check(res.statusCode===200 && /^application\/json\b/i.test(res.headers["content-type"]));
@@ -24,9 +27,9 @@ function request(path,agent,signal,refresh) {
         const age=Number(rawAge);
         check(/^\d+$/.test(rawAge) && Number.isSafeInteger(age) && Number.isFinite(stamp) && stamp<=now+60000);
         const at=Math.min(now,stamp)-age*1000;
-        // Only a valid but expired HTTP response qualifies for a retry.
+        // Recheck a valid response that predates the saved roster or has expired.
         // Discard it without reading the stale body or following redirects.
-        if (now-at>=600000) {res.destroy(); resolve(null); return;}
+        if (now-at>=600000 || at<since) {res.destroy(); resolve(null); return;}
         const chunks=[];
         let length=0;
         for await (const chunk of res) {
@@ -41,9 +44,9 @@ function request(path,agent,signal,refresh) {
     req.once("error",reject);
   });
 }
-async function read(path,agent,signal) {
+async function read(path,agent,signal,since) {
   // Keep the original time budget and apply identical validation on retry.
-  const fresh=await request(path,agent,signal,false) || await request(path,agent,signal,true);
+  const fresh=await request(path,agent,signal,false,since) || await request(path,agent,signal,true,since);
   check(fresh);
   return fresh;
 }
@@ -52,12 +55,14 @@ async function fetchDraft(live) {
   try {
     const saved=live.draft, league=saved.league_id, owner=saved.me.leagueEntryId;
     check(id(league) && saved.league.id===league && saved.league.scoring==="h" && id(owner) && id(saved.me.entryId));
+    const since=Date.parse(live.fetched_at);
+    check(Number.isFinite(since) && since<=Date.now());
     const signal=AbortSignal.timeout(12000);
     const reads=await Promise.all(["game","bootstrap-static","league/"+league+"/details",
-      "league/"+league+"/element-status"].map(path=>read(path,agent,signal)));
+      "league/"+league+"/element-status"].map(path=>read(path,agent,signal,since)));
     const [game,boot,details,status]=reads.map(r=>r.data);
     const now=Date.now(), at=Math.min(...reads.map(r=>r.at));
-    check(now-at<600000 && at>=Date.parse(live.fetched_at));
+    check(now-at<600000 && at>=since);
     const gw=game.current_event, next=game.next_event;
     check(id(gw) && gw>=live.current_event && gw<=live.next_event && next===gw+1 &&
       boot.events.current===gw && boot.events.next===next && typeof game.waivers_processed==="boolean");

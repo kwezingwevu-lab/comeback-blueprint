@@ -151,6 +151,12 @@ if __name__ == "__main__":
     plans["bank"] = solve(data, hold=True)
     if data.get("keep"):
         plans["retain"] = solve(data, keep=data["keep"])
+        # One result for identical squads. A solver may return a different
+        # floating point tail for the same optimum under a redundant constraint.
+        if plans["retain"]["weeks"] == plans["attack"]["weeks"]:
+            if abs(plans["attack"]["score"] - plans["retain"]["score"]) > 1e-7:
+                raise RuntimeError("identical monthly squads disagree")
+            plans["retain"]["score"] = plans["attack"]["score"]
     for key, plan in plans.items():
         print(key, plan["score"], plan["bound"], file=sys.stderr, flush=True)
     print(json.dumps({"asOf": data["asOf"], "deadline": data["deadline"], "plans": plans}, indent=1))

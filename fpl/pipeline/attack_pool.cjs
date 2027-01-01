@@ -15,7 +15,13 @@ const now=Date.now(), gw=fresh.gw.next;
 const phase=fresh.gw.phases.find(x=>x.start===gw);
 assert(phase && phase.stop>=gw && phase.stop-gw<6);
 assert.equal(sample.gw,gw);
-assert.equal(base.gw.next,gw-1);
+const current=base.gw.next===gw;
+if(current) {
+  // The full season bake already supplies all histories and model inputs.
+  assert.deepEqual(base,fresh);
+  assert.equal(base.gw.live,gw-1);
+  assert(base.gw.withData.includes(gw-1));
+} else assert.equal(base.gw.next,gw-1);
 assert.equal(fresh.gw.lastDone,gw-1);
 assert.equal(sample.deadline,fresh.gw.events.find(x=>x.id===gw).dl);
 assert(sample.fixturesVerified && Date.parse(sample.expires)>now && Date.parse(sample.checked)<=now+30000);
@@ -31,7 +37,7 @@ for(const p of fresh.players) {
   const patch={id:p.id};
   if(!b) Object.assign(patch,{n:p.n,p:p.p,t:p.t});
   for (const k of fields) if(p[k]!==b?.[k]) patch[k]=p[k]??null;
-  if(p.h?.[gw-1]) patch.last=p.h[gw-1];
+  if(!current && p.h?.[gw-1]) patch.last=p.h[gw-1];
   if (Object.keys(patch).length>1) players.push(patch);
 }
 const E=create(fresh), locked=new Set(sample.classic.owned);
@@ -57,7 +63,9 @@ const source=read(path.join(folder,"solio.json"));
 const second=source.ok && !source.stale && source.gameweek===gw && source.blockAsOf===fresh.asOf ?
   {at:source.fetchedAt,points:Object.fromEntries(source.players.filter(p=>!p.priceDiffers && E.P[p.id]?.t===p.team && Number.isFinite(p.s)).map(p=>[p.id,p.s]))}:null;
 const form={base:base.asOf,asOf:fresh.asOf,gw,deadline:sample.deadline,through:phase.stop,
-  players,teamSeason:fresh.teamSeason,calib:fresh.model.calib,keep,squads,second};
+  players,keep,squads,second};
+if(current) assert.equal(players.length,0);
+else Object.assign(form,{teamSeason:fresh.teamSeason,calib:fresh.model.calib});
 for(const [k,ids] of Object.entries(squads)) {
   const team=ids.map(i=>E.P[i]);
   const points=weeks.map(g=>{

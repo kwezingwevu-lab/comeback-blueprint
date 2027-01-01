@@ -46,9 +46,10 @@ python3 pipeline/polish.py > pipeline/logs/polish.log 2>&1; st POLISH $? pipelin
 if [ -n "$FIXED_WHY" ]; then node pipeline/fixed_week.cjs --in "$FIXED_IN" --out "$FIXED_OUT" --why "$FIXED_WHY" --weeks "${FIXED_WEEKS:-1}" > pipeline/logs/fixed_week.log 2>&1; rc=$?; st FIXED_WEEK $rc pipeline/logs/fixed_week.log; [ $rc -ne 0 ] && exit $rc; tail -1 pipeline/logs/fixed_week.log | sed "s/^/  FIXED_WEEK: /"; fi
 python3 pipeline/free_hit.py > pipeline/logs/free_hit.log 2>&1; st FREEHIT $?
 FH_BASE=now python3 pipeline/free_hit.py > pipeline/logs/free_hit_now.log 2>&1; st FREEHIT_NOW $?
-python3 pipeline/horizons.py season > pipeline/logs/hz_season.log 2>&1 &
-python3 pipeline/horizons.py month > pipeline/logs/hz_month.log 2>&1 &
-python3 pipeline/horizons.py gameweek > pipeline/logs/hz_gw.log 2>&1 &
+# one after another: the three runs read and rewrite data/solver_horizons.json, so run in parallel they lose or corrupt each other's lens (E-316)
+python3 pipeline/horizons.py season > pipeline/logs/hz_season.log 2>&1
+python3 pipeline/horizons.py month > pipeline/logs/hz_month.log 2>&1
+python3 pipeline/horizons.py gameweek > pipeline/logs/hz_gw.log 2>&1
 wait; st HORIZONS done
 node pipeline/plan.cjs > pipeline/logs/plan.log 2>&1; st PLAN $?
 node qa/plan_legality.cjs --plan=data/plan.json > pipeline/logs/legal.log 2>&1; rc=$?; st LEGAL $rc; [ $rc -ne 0 ] && { grep -n "^FAIL" pipeline/logs/legal.log | head -5; exit $rc; }

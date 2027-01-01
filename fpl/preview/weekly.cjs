@@ -344,7 +344,7 @@ function createWeekly(live,state) {
     }).finally(()=>{pending=null;});
     return pending;
   }
-  return async function weekly(req,res) {
+  async function weekly(req,res) {
     res.setHeader("Cache-Control","private, no-store");
     res.setHeader("Content-Type","application/json; charset=utf-8");
     res.setHeader("Cross-Origin-Resource-Policy","same-origin");
@@ -360,6 +360,11 @@ function createWeekly(live,state) {
        (req.headers["sec-fetch-site"] && req.headers["sec-fetch-site"]!=="same-origin")) return send(403);
     const result=await data();
     return result && Date.now()<Date.parse(result.expires)?send(200,result):send(204);
+  }
+  weekly.worksheet=async function() {
+    const sample=await data();
+    return require('./worksheet.cjs').renderCurrent(sample);
   };
+  return weekly;
 }
 module.exports={createWeekly};

@@ -1662,8 +1662,22 @@ async function main() {
         Object.keys(clip).every(function (k) { return clip[k].hits.length === 0; }) && forcedHit.hits.length > 0,
         Object.keys(clip).map(function (k) { return k + " " + (clip[k].hits.join(", ") || "clear"); }).join(" · ") + " · self-test: " + forcedHit.hits.length + " collisions under names forced to 140px on one line");
 
+      /* E-313 (31 Dec 2026): Play needs weeks to play through. A plan of one week (the GW19 block, the last before the chip stop) draws its one
+         bar and no Play, so the two states are planted on a copy of the app whichever one the day's plan is in: at least three weeks for the
+         checks below, one week for the rule that Play is not drawn. */
+      const RWA = "    view.runway = view.weekRows.filter(function (r) { return fin(r.epNum); }).map(function (r) { return { gw: r.gw, ep: r.epNum, chip: r.chip, cap: r.cap }; });";
+      const rwSrc = require("fs").readFileSync(H.APP_PATH || path.join(ROOT, "app", "FPL_Mission_Control.jsx"), "utf8");
+      if (rwSrc.split(RWA).length !== 2) throw new Error("smoke: the runway's anchor is not found once in the app");
+      const rwPage = function (tail) { return H.buildPage({ appSource: rwSrc.replace(RWA, function () { return RWA + tail; }) }); };
+      const htmlRW = PLAN.plan.weeks.length >= 2 ? html : rwPage(" if (view.runway.length === 1) { const r1 = view.runway[0]; view.runway = [r1, 1, 2].map(function (k) { return k === r1 ? r1 : { gw: r1.gw + k, ep: r1.ep - k, chip: \"\", cap: r1.cap }; }); }");
+      const htmlRW1 = PLAN.plan.weeks.length === 1 ? html : rwPage(" view.runway = view.runway.slice(0, 1);");
+      await fresh({ html: htmlRW1, mode: "full", now: NOW, ui: UIS.plan });
+      await page.waitForSelector('[data-testid="plan-runway"]', { timeout: 10000 });
+      const rwOne = await page.evaluate(function () { return { bars: document.querySelectorAll(".rw-bar").length, play: document.querySelectorAll('[data-testid="plan-runway-play"]').length, now: document.querySelectorAll('[data-testid="plan-runway-now"]').length }; });
+      H.assert("E-313-a-plan-of-one-week-draws-its-bar-and-no-Play" + (PLAN.plan.weeks.length === 1 ? "" : "-(planted)"), rwOne.bars === 1 && rwOne.play === 0 && rwOne.now === 0, "bars " + rwOne.bars + ", Play " + rwOne.play + ", line " + rwOne.now);
+
       // Play: the button, its size, its state, its line, its timers
-      await fresh({ html: html, mode: "full", now: NOW, ui: UIS.plan });
+      await fresh({ html: htmlRW, mode: "full", now: NOW, ui: UIS.plan });
       await page.waitForSelector('[data-testid="plan-runway-play"]', { timeout: 10000 });
       await page.evaluate(function () {
         window.__T = { live: {}, set: 0, cleared: 0 };
@@ -1740,11 +1754,11 @@ async function main() {
       const rctx = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: "reduce" });
       const rpage = await rctx.newPage();
       watch(rpage);
-      await H.open(rpage, { html: html, mode: "full", now: NOW, ui: UIS.plan });
+      await H.open(rpage, { html: htmlRW, mode: "full", now: NOW, ui: UIS.plan });
       await rpage.waitForSelector('[data-testid="plan-runway"]', { timeout: 10000 });
       const red = await rpage.evaluate(function () { return { play: document.querySelectorAll('[data-testid="plan-runway-play"]').length, now: document.querySelectorAll('[data-testid="plan-runway-now"]').length, bars: document.querySelectorAll(".rw-bar").length, hl: document.querySelectorAll(".rw-on,.rw-off").length }; });
       await rctx.close();
-      await fresh({ html: html, mode: "full", now: NOW, ui: UIS.plan });
+      await fresh({ html: htmlRW, mode: "full", now: NOW, ui: UIS.plan });
       await page.waitForSelector('[data-testid="plan-runway-play"]', { timeout: 10000 });
       await page.emulateMedia({ reducedMotion: "reduce" });
       await page.waitForFunction(function () { return document.querySelectorAll('[data-testid="plan-runway-play"]').length === 0; }, null, { timeout: 3000 }).catch(function () {});
