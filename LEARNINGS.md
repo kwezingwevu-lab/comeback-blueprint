@@ -1,5 +1,7 @@
 # LEARNINGS.md — gotchas that must never recur (add the day they happen)
 
+- 2027-01-01 — In offline WebKit, reading a Blob stream can fail even when all the data is in memory. Feed the bundled exercise bytes directly to a ReadableStream. Exercise the finder with the browser offline in both training locations. Preserve the open demo when the library finishes loading.
+
 - 2026-12-31 — Store only the deadline, ring duration and display size of a rest in tab storage. Replaying a saved number of seconds adds time. Restoring an elapsed deadline must not repeat the vibration or beep. Keep the timer independent of shared training data.
 
 - 2026-12-29 — A dated set addition that starts tomorrow is already on tomorrow’s session. The Lift tab’s preview of that day must dose it at that day’s date (`liftPlanISO()`), not at today, or Friday’s Legs A preview shows 4 sets while Saturday’s plan says 5. Logging still writes under `liftISO()`.
