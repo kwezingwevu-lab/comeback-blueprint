@@ -547,7 +547,15 @@ fixture("mc_full-exactly-20-junk-kinds", JUNK.length === 20, JUNK.length + " kin
     return F("useSquadCheck")(base, now);
   };
   const invalid = [];
+  const weekly = F("weeklyModel");
+  const baseModel = Object.freeze({ MC: Object.freeze({}) });
+  fixture("mc_full-weeklyModel-preserves-a-valid-base-without-a-feed",
+    weekly(baseModel, null) === baseModel, "no overlay");
+  useHooksOf("opponent-detail-no-token");
+  fixture("mc_full-opponent-detail-is-idle-on-an-invalid-token",
+    F("useOpponentDetail")(NaN, 0).pending === false, "no request without a token");
   for (const j of JUNK) {
+    if (weekly(j.v, null) !== null) invalid.push("weeklyModel: " + j.k);
     if (read(j.v, "x") !== null) invalid.push(j.k);
     if ((j.v === null || typeof j.v !== "object" || Array.isArray(j.v)) &&
         read({ MC: j.v }, 0) !== null) invalid.push("MC: " + j.k);

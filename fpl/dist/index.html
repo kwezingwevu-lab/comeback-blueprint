@@ -32069,6 +32069,8 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
     }
   }
   function weeklyModel(mc, sample, create) {
+    let record = (v) => !!v && typeof v == "object" && !Array.isArray(v);
+    if (!record(mc) || !record(mc.MC)) return null;
     let form = sample?.attack;
     if (!form) return mc;
     try {
@@ -40558,7 +40560,7 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
       };
     }, [token, event, retry]);
     let match = token && state?.token === token;
-    return { detail: match ? state.value : null, pending: token && !match, retry: () => setRetry((n) => n + 1) };
+    return { detail: match ? state.value : null, pending: !!token && !match, retry: () => setRetry((n) => n + 1) };
   }
   function OpponentPanel({ ctx, initial }) {
     let live = ctx.live, me = live.entry?.id, [mode, setMode] = import_react52.default.useState(initial === "draft" ? "draft" : "classic"), [groupKey, setGroupKey] = import_react52.default.useState(""), [query, setQuery] = import_react52.default.useState(""), [key, setKey] = import_react52.default.useState(""), enabled = privateEnabled("fpl-opponents"), source = useOpponentBoard(live, enabled), now = Math.max(ctx.now || 0, Date.now()), board = source.board && now < Date.parse(source.board.deadline) && now < Date.parse(source.board.expires) && now - Date.parse(source.board.checked) < 9e5 ? source.board : null, next = (live.events || []).find((e) => Date.parse(e.deadline_time) > now), gw = board?.gw || next?.id || live.next_event, active = next && gw <= live.next_event + 1, outlook = import_react52.default.useMemo(function() {

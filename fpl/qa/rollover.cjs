@@ -257,8 +257,33 @@ async function verifyMatchPreview(browser, engineName, root, gw, due) {
       const staticTags = '<meta name="fpl-budget-worksheet" content="enabled">' +
         '<meta name="fpl-forward-comparison" content="enabled">' +
         '<meta name="fpl-squad-updates" content="enabled">' + estimateTag;
-      shell = html.replace("</head>", staticTags + "</head>");
       payload = { classic, draft, budget };
+      const withStaticTags = body => body.replace("</head>", staticTags + "</head>");
+      let review = html;
+      if (budget && next.gw !== gw + 1) {
+        // The real plan can still belong to the week that has just locked.
+        // Test its rejection before exercising a future plan in the mock response.
+        shell = withStaticTags(html);
+        await page.goto(root + "/fpl/");
+        await test("locked-check").waitFor();
+        assert.match(await test("locked-check").innerText(), /19 pts/);
+        assert.equal(await page.locator(".landing .budget-check").count(), 0);
+        assert.doesNotMatch(await test("check-differences").innerText(), /Wildcard estimate/);
+        assert.equal(reads + matchReads + estimateHeaders.length, 0);
+        console.log("PASS", engineName, "an expired plan cannot validate a later budget");
+
+        // Keep the real fifteen and all validators. Only advance the embedded
+        // plan's calendar in this intercepted response, never the saved bundle.
+        const calendar = /(nextPlan: \{[^{}]*?\bgw: )(\d+)([^{}]*?classic: \{ until: ")([^"]+)"/g;
+        const matches = Array.from(html.matchAll(calendar));
+        assert.equal(matches.length, 1, "exactly one saved plan calendar");
+        assert.equal(Number(matches[0][2]), next.gw);
+        assert.equal(matches[0][4], next.classic.until);
+        review = html.replace(calendar, (_, before, id, middle) =>
+          before + (gw + 1) + middle + following.dl + '"');
+        assert.notEqual(review, html);
+      }
+      shell = withStaticTags(review);
       await page.goto(root + "/fpl/");
       await test("locked-check").waitFor();
       assert.match(await test("locked-check").innerText(), /19 pts/);
@@ -273,7 +298,7 @@ async function verifyMatchPreview(browser, engineName, root, gw, due) {
       assert.equal(reads, 0);
       assert.equal(estimateHeaders.length, 0);
       console.log("PASS", engineName, "static owner review shows dated scores and budget with no match or squad reads");
-      shell = enabled;
+      shell = review.replace("</head>", '<meta name="fpl-match-status" content="enabled"></head>');
       await open({ classic, draft, budget });
       assert.match(await test("locked-check").innerText(), /19 pts/);
       assert.match(await test("locked-check").innerText(), /11 – 5/);

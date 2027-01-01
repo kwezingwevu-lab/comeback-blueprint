@@ -6694,7 +6694,7 @@ function useOpponentDetail(token, event) {
     return () => { alive = false; clearTimeout(start); clearTimeout(timer); controller.abort(); };
   }, [token, event, retry]);
   const match = token && state?.token === token;
-  return { detail: match ? state.value : null, pending: token && !match, retry: () => setRetry(n => n + 1) };
+  return { detail: match ? state.value : null, pending: !!token && !match, retry: () => setRetry(n => n + 1) };
 }
 
 function OpponentPanel({ctx, initial}) {

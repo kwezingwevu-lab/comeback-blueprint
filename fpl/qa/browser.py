@@ -118,7 +118,9 @@ THE VISUAL REGRESSION GUARD, AND WHAT IT CANNOT DO
     PNGs cannot be committed here (the repository root ignores *.png; qa/shots/*.png is
     ignored on purpose), so the baseline is TEXT, inside this file, between the BASELINE
     markers. Two signatures per tab per theme, both computed from the real screenshot
-    pixels by drawing the PNG into a canvas in a scratch page:
+    pixels by drawing the PNG into a canvas in a scratch page. For tall pages, capture
+    lossless document strips and sum raw counts before rounding. This avoids allocating
+    a canvas taller than the browser supports and keeps the complete full-page PNG.
 
       G — a 6x12 grid of mean luminance (Rec.709 on sRGB bytes, one decimal) over the fixed
           1170x2532 viewport screenshot. 72 numbers.
@@ -234,6 +236,8 @@ import re
 import socketserver
 import subprocess
 import sys
+import struct
+import zlib
 import threading
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -281,9 +285,9 @@ ODDS_TAB = "odds"            # D4: the other tab that lists fixtures, by kick-of
 #   H <tab> <theme> <HIST_BINS area percentages of the full-page shot, two decimals>
 BASELINE = r"""
 G chips dark 35.6,35.6,35.7,40.3,32.7,34.6,25.6,23.7,23.7,40.7,42.7,33.6,29.4,32.5,25.7,23.7,32.7,29.8,37.9,43.5,39.9,36.9,37.7,27.8,31.9,39.8,39.8,38.8,38.8,29.6,27.7,33.7,33.9,33.7,33.7,26.7,27.7,34.7,33.4,32.5,31.4,24.6,32.7,39.7,41.5,40.5,44.5,28.6,31.7,40.5,37.5,36.7,36.7,25.6,30.4,38.7,36.5,34.4,34.5,27.4,24.5,29.4,29.7,29.4,29.7,20.8,27.6,33.7,28.7,23.7,22.7,22.6
-H chips dark 11.91,61.69,20.28,0.35,0.29,0.27,0.57,0.22,0.44,0.39,2.52,0.26,0.03,0.03,0.74,0.01
+H chips dark 34.23,49.09,10.82,0.26,0.30,0.24,0.50,0.27,0.31,0.32,1.68,0.16,0.09,0.11,1.61,0.01
 G chips light 35.6,35.6,35.7,40.3,32.7,34.6,25.6,23.7,23.7,40.7,42.7,33.6,29.4,32.5,25.7,23.7,32.7,29.8,37.9,43.5,39.9,36.9,37.7,27.8,31.9,39.8,39.8,38.8,38.8,29.6,27.7,33.7,33.9,33.7,33.7,26.7,27.7,34.7,33.4,32.5,31.4,24.6,32.7,39.7,41.5,40.5,44.5,28.6,31.7,40.5,37.5,36.7,36.7,25.6,30.4,38.7,36.5,34.4,34.5,27.4,24.5,29.4,29.7,29.4,29.7,20.8,27.6,33.7,28.7,23.7,22.7,22.6
-H chips light 11.91,61.69,20.28,0.35,0.29,0.27,0.57,0.22,0.44,0.39,2.52,0.26,0.03,0.03,0.74,0.01
+H chips light 34.23,49.09,10.82,0.26,0.30,0.24,0.50,0.27,0.31,0.32,1.68,0.16,0.09,0.11,1.61,0.01
 G command dark 42.6,34.6,35.7,35.7,35.9,36.2,30.4,26.4,30.0,38.7,43.0,35.2,30.7,36.4,38.4,37.5,37.3,26.9,28.6,30.4,30.7,34.7,34.7,29.6,29.7,38.4,39.7,39.4,38.5,25.6,27.7,31.4,29.4,30.7,29.4,24.6,25.4,30.4,28.7,28.7,28.7,23.5,33.4,44.5,42.4,40.5,41.5,26.7,31.7,37.7,35.5,36.7,36.4,23.6,31.4,39.4,33.4,31.7,31.4,25.6,29.7,28.7,28.7,28.4,28.7,24.7,28.4,34.7,35.7,31.7,29.4,21.6
 H command dark 8.82,74.38,8.32,0.50,0.40,0.46,0.46,0.32,0.60,0.40,3.11,0.32,0.09,0.10,1.70,0.01
 G command light 42.6,34.6,35.7,35.7,35.9,36.2,30.4,26.4,30.0,38.7,43.0,35.2,30.7,36.4,38.4,37.5,37.3,26.9,28.6,30.4,30.7,34.7,34.7,29.6,29.7,38.4,39.7,39.4,38.5,25.6,27.7,31.4,29.4,30.7,29.4,24.6,25.4,30.4,28.7,28.7,28.7,23.5,33.4,44.5,42.4,40.5,41.5,26.7,31.7,37.7,35.5,36.7,36.4,23.6,31.4,39.4,33.4,31.7,31.4,25.6,29.7,28.7,28.7,28.4,28.7,24.7,28.4,34.7,35.7,31.7,29.4,21.6
@@ -309,9 +313,9 @@ H review dark 7.53,77.02,7.22,0.50,0.40,0.46,0.49,0.32,0.54,0.46,3.63,0.13,0.06,
 G review light 36.7,36.2,35.7,34.7,35.2,37.7,29.6,35.4,36.4,28.7,23.7,21.6,29.6,32.7,29.7,27.7,26.4,23.7,29.6,34.9,33.4,32.5,32.7,22.8,27.7,31.2,29.7,27.7,24.4,21.8,25.6,30.4,30.7,29.4,28.4,23.6,27.7,33.7,33.7,31.7,29.7,24.9,32.9,41.7,41.5,40.5,43.5,29.7,29.7,33.4,30.7,28.7,27.7,24.6,29.4,38.4,29.7,25.7,23.7,22.4,26.7,31.4,33.4,31.4,29.7,23.3,27.4,33.4,33.4,29.7,28.4,23.8
 H review light 7.53,77.02,7.22,0.50,0.40,0.46,0.49,0.32,0.54,0.46,3.63,0.13,0.06,0.07,1.16,0.00
 G rivals dark 37.6,37.6,44.0,35.7,33.4,34.7,34.6,30.4,25.4,24.7,32.7,24.7,35.6,40.7,38.7,28.7,35.7,24.9,33.6,46.8,45.6,46.6,46.6,31.6,35.9,52.6,50.6,51.6,51.6,30.6,27.7,34.7,34.7,33.7,33.7,26.7,29.7,37.5,35.4,33.7,32.4,27.6,36.7,46.5,40.5,40.4,38.5,28.7,33.7,42.5,40.5,40.8,37.7,26.7,32.4,39.5,39.7,38.7,32.7,27.7,34.7,43.5,39.7,38.4,38.7,26.7,32.7,40.5,40.5,39.5,38.7,27.7
-H rivals dark 9.65,77.90,5.98,0.37,0.31,0.35,0.42,0.25,0.47,0.41,2.69,0.10,0.05,0.06,0.98,0.00
+H rivals dark 15.57,71.93,6.48,0.31,0.31,0.27,0.39,0.31,0.41,0.40,2.18,0.23,0.06,0.07,1.08,0.00
 G rivals light 37.6,37.6,44.0,35.7,33.4,34.7,34.6,30.4,25.4,24.7,32.7,24.7,35.6,40.7,38.7,28.7,35.7,24.9,33.6,46.8,45.6,46.6,46.6,31.6,35.9,52.6,50.6,51.6,51.6,30.6,27.7,34.7,34.7,33.7,33.7,26.7,29.7,37.5,35.4,33.7,32.4,27.6,36.7,46.5,40.5,40.4,38.5,28.7,33.7,42.5,40.5,40.8,37.7,26.7,32.4,39.5,39.7,38.7,32.7,27.7,34.7,43.5,39.7,38.4,38.7,26.7,32.7,40.5,40.5,39.5,38.7,27.7
-H rivals light 9.65,77.90,5.98,0.37,0.31,0.35,0.42,0.25,0.47,0.41,2.69,0.10,0.05,0.06,0.98,0.00
+H rivals light 15.57,71.93,6.48,0.31,0.31,0.27,0.39,0.31,0.41,0.40,2.18,0.23,0.06,0.07,1.08,0.00
 G squad dark 36.6,44.7,39.2,34.7,31.7,33.9,24.5,29.6,22.7,21.6,21.6,19.6,28.6,31.7,23.7,24.4,32.5,28.4,24.6,29.4,24.9,24.7,24.7,27.6,40.9,40.7,26.5,23.7,23.7,22.9,33.1,52.0,54.1,52.1,49.4,33.6,37.1,60.7,60.8,58.5,58.5,40.1,40.7,64.1,63.0,62.3,63.4,42.4,45.1,65.2,65.1,65.3,65.3,46.9,24.1,40.9,34.5,32.6,27.6,27.2,18.8,21.6,21.6,21.6,21.6,19.5,29.6,36.4,44.7,40.7,39.4,32.6
 H squad dark 13.97,71.25,4.35,3.72,2.61,0.23,0.41,0.20,0.55,0.19,1.19,0.15,0.05,0.06,1.05,0.01
 G squad light 36.6,44.7,39.2,34.7,31.7,33.9,24.5,29.6,22.7,21.6,21.6,19.6,28.6,31.7,23.7,24.4,32.5,28.4,24.6,29.4,24.9,24.7,24.7,27.6,40.9,40.7,26.5,23.7,23.7,22.9,33.1,52.0,54.1,52.1,49.4,33.6,37.1,60.7,60.8,58.5,58.5,40.1,40.7,64.1,63.0,62.3,63.4,42.4,45.1,65.2,65.1,65.3,65.3,46.9,24.1,40.9,34.5,32.6,27.6,27.2,18.8,21.6,21.6,21.6,21.6,19.5,29.6,36.4,44.7,40.7,39.4,32.6
@@ -612,12 +616,13 @@ async (a) => {
     const d = g.getImageData(0, y, W, h).data;
     const px = W * h;
     for (let i = 0; i < px; i++) {
+      if (d[i * 4 + 3] !== 255) throw new Error("Incomplete screenshot: transparent pixel");
       const l = 0.2126 * d[i * 4] + 0.7152 * d[i * 4 + 1] + 0.0722 * d[i * 4 + 2];
       bins[Math.min(nbins - 1, Math.floor(l / step))]++;
     }
     n += px;
   }
-  return { hist: bins.map((v) => Math.round(v / n * 10000) / 100), w: W, h: H };
+  return { counts: bins, hist: bins.map((v) => Math.round(v / n * 10000) / 100), w: W, h: H };
 }
 """
 
@@ -957,6 +962,85 @@ for _v, _why in (
 
 
 # ---------------------------------------------------------------- baseline text
+
+
+def png_chunk(name, body):
+    return (struct.pack(">I", len(body)) + name + body +
+            struct.pack(">I", zlib.crc32(name + body)))
+
+
+def raster_rows(png, width, height):
+    """Join Chromium's lossless RGB(A) strips without re-quantizing their pixels."""
+    if not png.startswith(b"\x89PNG\r\n\x1a\n"):
+        raise ValueError("expected a PNG screenshot")
+    pos, header, compressed = 8, None, bytearray()
+    while pos < len(png):
+        length, tag = struct.unpack_from(">I4s", png, pos)
+        start = pos + 8
+        pos = start + length + 4
+        body = png[start:start + length]
+        if png_chunk(tag, body) != png[start - 8:pos]:
+            raise ValueError("truncated or corrupt PNG strip")
+        if tag == b"IHDR":
+            header = body
+        elif tag == b"IDAT":
+            compressed.extend(body)
+        elif tag == b"IEND":
+            break
+    w, h, depth, color, comp, filt, interlace = struct.unpack(">IIBBBBB", header)
+    if ((w, h) != (width, height) or depth != 8 or color not in (2, 6)
+            or comp or filt or interlace):
+        raise ValueError("unexpected Chromium screenshot format or dimensions")
+    channels = 3 if color == 2 else 4
+    stride = w * channels + 1
+    rows = bytearray(zlib.decompress(compressed))
+    if len(rows) != h * stride:
+        raise ValueError("incomplete screenshot rows")
+    # A strip starts above an implicit zero row. Up therefore means None,
+    # Paeth means Sub, and Average predicts floor(left/2) on its first row.
+    if rows[0] == 3:
+        for i in range(1 + channels, stride):
+            rows[i] = (rows[i] + rows[i - channels] // 2) % 256
+    rows[0] = {0: 0, 1: 1, 2: 0, 3: 0, 4: 1}[rows[0]]
+    return header[8:], rows
+
+
+def capture_full(page, histogram):
+    """Measure every device pixel, even beyond Chromium's canvas height limit."""
+    width, height = page.evaluate("""() => ['Width', 'Height'].map(axis =>
+      Math.max(...[document.body, document.documentElement].flatMap(el =>
+        ['scroll','offset','client'].map(k => el[k + axis]))))""")
+    # The same viewport and scroll position are used throughout. Capture
+    # document clips, never scaled or overlapping viewport screenshots.
+    if height * DSF <= 12288:
+        shot = page.screenshot(full_page=True)
+        return shot, histogram(shot)
+    counts = [0] * HIST_BINS
+    codec = zlib.compressobj(2)
+    body, fmt = bytearray(), None
+    for y in range(0, height, 4096):
+        h = min(4096, height - y)
+        clip = {"x": 0, "y": y, "width": width, "height": h}
+        png = page.screenshot(full_page=True, clip=clip)
+        spec, rows = raster_rows(png, width * DSF, h * DSF)
+        if fmt and spec != fmt:
+            raise ValueError("pixel format changed between strips")
+        fmt = spec
+        body.extend(codec.compress(rows))
+        stats = histogram(png)
+        if sum(stats["counts"]) != width * h * DSF ** 2:
+            raise ValueError("incomplete histogram strip")
+        counts = [a + b for a, b in zip(counts, stats["counts"])]
+    body.extend(codec.flush())
+    w, h = width * DSF, height * DSF
+    n = w * h
+    if sum(counts) != n:
+        raise ValueError("incomplete full-page histogram")
+    header = struct.pack(">II", w, h) + fmt
+    shot = (b"\x89PNG\r\n\x1a\n" + png_chunk(b"IHDR", header) +
+            png_chunk(b"IDAT", bytes(body)) + png_chunk(b"IEND", b""))
+    hist = [int(v / n * 10000 + 0.5) / 100 for v in counts]
+    return shot, {"w": w, "h": h, "hist": hist}
 
 
 def parse_baseline(text):
@@ -1524,8 +1608,7 @@ def main():
 
                     shot = page.screenshot()
                     grid = sign(shot, GRID_COLS, GRID_ROWS)
-                    full = page.screenshot(full_page=True)
-                    hist = histogram(full)
+                    full, hist = capture_full(page, histogram)
                     shot_path = os.path.join(SHOTS, "browser-%s-%s.png" % (tab, theme))
                     full_path = os.path.join(SHOTS, "browser-%s-%s-full.png" % (tab, theme))
                     with open(shot_path, "wb") as fh:

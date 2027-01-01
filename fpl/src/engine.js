@@ -6758,6 +6758,9 @@ function weeklyOutlook(E, gw, candidate, baseline) {
 // The season ledger is immutable. Overlay the checked round on a separate
 // engine instance for the next open decision, leaving every past forecast intact.
 function weeklyModel(mc, sample, create) {
+  // The no-overlay path must preserve a valid base without echoing malformed input.
+  const record = v => !!v && typeof v === "object" && !Array.isArray(v);
+  if (!record(mc) || !record(mc.MC)) return null;
   const form=sample?.attack;
   if (!form) return mc;
   try {
