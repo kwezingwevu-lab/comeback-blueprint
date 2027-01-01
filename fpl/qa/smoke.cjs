@@ -915,11 +915,22 @@ async function main() {
     /* 29 Dec 2026: the menu also carries the way in to the next gameweek's plan, one item for each part still ahead of its own
        deadline. The expected list is built from data/next_plan.json and the clock, so it is right before, between and after them. */
     const NXP = (function () { const fsN = require("fs"), f = path.join(ROOT, "data", "next_plan.json"); return fsN.existsSync(f) ? JSON.parse(fsN.readFileSync(f, "utf8")) : {}; })();
-    const nextItems = [["classic", "plan-next"], ["draft", "df-next"], ["redraft", "df-redraft"]].filter(function (x) { return NXP[x[0]] && Date.parse(NXP[x[0]].until) > Date.now(); }).map(function (x) { return x[1]; });
+    // NP6/NP7: the January commitment replaces the archived Classic plan.
+    // Use the browser's seeded clock for all three cutoffs, including Draft's independent deadline.
+    const calendar = require(path.join(ROOT, "data", "mc_data.json")).gw;
+    const menuTime = Date.parse(NOW);
+    const upcoming = calendar.events.find(e => Date.parse(e.dl) > menuTime);
+    const jan = calendar.phases.find(p => p.name === "January");
+    const committed = !!(upcoming && jan && upcoming.id >= jan.start);
+    const nextItems = [["classic", "plan-next"], ["draft", "df-next"], ["redraft", "df-redraft"]].filter(function (x) { return NXP[x[0]] && Date.parse(NXP[x[0]].until) > menuTime && !(x[0] === "classic" && committed); }).map(function (x) { return x[1]; });
     H.assert("header-menu-opens-with-2-mode-items-the-6-standing-ones-and-one-for-each-live-part-of-the-next-plan",
       menu.all === 8 + nextItems.length && menu.modes.length === 2 && menu.others.join() === ["weekly", "opponents", "guide", "glossary", "export", "import"].concat(nextItems).join() &&
       menu.modes.indexOf("simple") >= 0 && menu.modes.indexOf("full") >= 0,
       menu.all + " items: modes [" + menu.modes.join(",") + "] plus [" + menu.others.join(",") + "]");
+
+    H.assert("NP7-Classic-menu-entry-is-absent-under-the-chip-commitment-and-present-only-until-its-deadline",
+      menu.others.includes("plan-next") === (!committed && !!NXP.classic && Date.parse(NXP.classic.until) > menuTime),
+      "commitment=" + committed + ", menu=" + menu.others.join(","));
 
     // ---------------------------------------------------------- 8. playbook and glossary from the menu
 
@@ -1256,7 +1267,7 @@ async function main() {
     };
     await fresh({ html: html, mode: "full", state: d3state, now: NOW });
     const d3landing = await landingText(page);
-    const guarded = { plan: ["plan-tx", "plan-wc", "plan-cap", "plan-xi", "plan-time", "plan-fb"], rivals: ["rv-buys", "rv-cap", "rv-sim"], chips: ["ch-now", "ch-regret"] };
+    const guarded = { plan: ["plan-tx", "plan-wc", "plan-cap", "plan-xi", "plan-time", "plan-fb"], rivals: ["rv-buys", "rv-cap", "rv-sim"], chips: ["ch-now", "ch-solver", "ch-regret"] };
     const unblocked = [];
     for (const t of Object.keys(guarded)) {
       await page.click('[data-testid="tab-' + t + '"]');
@@ -1275,7 +1286,7 @@ async function main() {
       /Confirm the squad first/.test(d3landing) && /differ/.test(d3landing) && !/Play Wildcard/.test(d3landing),
       "landing «" + d3landing.replace(/\s+/g, " ").slice(0, 110) + "»");
     H.assert("E012-D3-every-recommendation-panel-is-suppressed-until-confirmed", unblocked.length === 0,
-      unblocked.length ? unblocked.join("; ") : "11 guarded panels (plan x6, rivals x3, chips x2) all showed the block notice, a confirm button and no recommendation rows");
+      unblocked.length ? unblocked.join("; ") : "12 guarded panels (plan x6, rivals x3, chips x3) all showed the block notice, a confirm button and no recommendation rows");
 
     await page.click('[data-testid="tab-plan"]');
     await page.waitForTimeout(150);

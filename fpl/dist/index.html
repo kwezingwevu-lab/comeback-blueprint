@@ -42519,15 +42519,17 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
     return out;
   }
   function TabChips(props) {
-    let policy = chipCommitment(props.mc, Number(props.ctx.now));
-    if (policy) {
+    let ctx = props.ctx, ui = props.ui, on = props.on, plan = props.plan, policy = chipCommitment(props.mc, Number(ctx.now)), sec = function(id) {
+      return openOf(ui, "chips", id);
+    }, commitment = null;
+    if (policy && sec("ch-now") && !ctx.block?.block) {
       let jan = props.mc.MC.gw.phases.find((p) => p.name === "January"), feb = props.mc.MC.gw.phases.find((p) => p.name === "February"), first = props.mc.MC.gw.events.find((g) => g.id === jan.start), history = props.ctx.live?.history?.chips, played = Array.isArray(history) ? history : [], firstUsed = played.find((c) => c?.name === "wildcard" && Number.isInteger(c.event) && c.event > 0 && c.event <= jan.start), report = !firstUsed && policy === "wildcard" && ownerWildcard(props.mc, Number(props.ctx.now)), schedule = secondSetWindows(props.ctx.live), showWindows = (rows, prefix2) => rows.map((w2) => prefix2 + w2.event).join(", "), targets = [showWindows(schedule.doubles, "DGW"), showWindows(schedule.blanks, "BGW")].filter(Boolean).join(" \xB7 "), spent = new Set(played.filter((c) => c?.event > jan.start).map((c) => c.name)), chips = [
         ["wildcard", "Wildcard 2", "Set up the squad once the schedule is confirmed."],
         ["freehit", "Free Hit", "Cover the blank that costs the most starting places."],
         ["bboost", "Bench Boost", "Target a double with strong minutes across all 15."],
         ["3xc", "Triple Captain", "Target a different double with a reliable captain."]
       ];
-      return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "scout-report", "data-testid": "chip-commitment", children: [
+      commitment = /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "scout-report", "data-testid": "chip-commitment", children: [
         /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "scout-kicker", children: "Classic \xB7 Chip strategy" }),
         /* @__PURE__ */ (0, import_jsx_runtime.jsx)("h2", { children: firstUsed ? "Wildcard 1 used in GW" + firstUsed.event : report ? "Wildcard 1 active" : policy === "wildcard" ? "Use Wildcard 1 only" : "Save chips for doubles and blanks" }),
         /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { children: firstUsed ? "Use free transfers only through February." : report ? "Confirmed by you. Finalise your squad by " + sastDate(first.dl) + " SAST. You keep your banked transfers." : policy === "wildcard" ? "Confirm Wildcard 1 in the official game by " + sastDate(first.dl) + " SAST. You keep your banked transfers." : "The first Wildcard deadline has passed." }),
@@ -42545,17 +42547,17 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
         ] })
       ] });
     }
-    let ctx = props.ctx, ui = props.ui, on = props.on, plan = props.plan, sec = function(id) {
-      return openOf(ui, "chips", id);
-    }, w = chipWindows(ctx.live), used = ctx.live.history && ctx.live.history.chips || [], expiry = WEEKLY.chips ? WEEKLY.chips.set1_expires_gw : 19, usedWc = used.find(function(x) {
+    let w = chipWindows(ctx.live), used = ctx.live.history && ctx.live.history.chips || [], expiry = WEEKLY.chips ? WEEKLY.chips.set1_expires_gw : 19, usedWc = used.find(function(x) {
       return x && /^(wildcard|wc)$/i.test(x.name) && Number(x.event) > 0 && Number(x.event) <= expiry;
     }), setEnd = (ctx.live.events || []).find(function(e) {
       return e && Number(e.id) === expiry;
     }), closeAt = setEnd && msOf(setEnd.deadline_time), setClosed = ctx.nextEvent > expiry || !!(closeAt && ctx.now >= closeAt), wcText = usedWc ? "played in GW" + usedWc.event : setClosed ? "window closed" : "planned for GW" + MANAGER_CHIPS.wc1Gw, regrets = sec("ch-regret") ? ["TC", "BB", "FH", "WC"].map(function(c) {
       return chipRegret(c, ctx, {});
-    }) : [], solve = sec("ch-solver") ? chipSolver(ctx, {}) : null, cv = chipsTabView(ctx.live, ctx.nextEvent, props.mc), chipT = sec("ch-now") && landingPlanView(props.mc, ctx, { locked: !!(ui.reveals || {})["wc-lock"], overrides: overrideCount(ctx) }).state === "solved" ? chipTimelineView(props.mc, ctx) : [];
+    }) : [], solve = sec("ch-solver") ? chipSolver(ctx, {}) : null, eligible = function(a) {
+      return !policy || (a.set === 1 ? policy === "wildcard" && a.chip === "WC" && !setClosed && !usedWc : ctx.live.events.some((e) => e.id === a.event && msOf(e.deadline_time) > ctx.now));
+    }, assignments = solve ? solve.plan.filter(eligible) : [], cv = chipsTabView(ctx.live, ctx.nextEvent, props.mc), chipT = !policy && sec("ch-now") && landingPlanView(props.mc, ctx, { locked: !!(ui.reveals || {})["wc-lock"], overrides: overrideCount(ctx) }).state === "solved" ? chipTimelineView(props.mc, ctx) : [];
     return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
-      /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Section, { id: "ch-now", game: "Classic", title: "Chips", open: sec("ch-now"), onToggle: on.sec, children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Guard, { ctx, onConfirm: props.onConfirm, where: "ch-now", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Section, { id: "ch-now", game: "Classic", title: "Chips", open: sec("ch-now"), onToggle: on.sec, children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Guard, { ctx, onConfirm: props.onConfirm, where: "ch-now", children: policy ? commitment : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
         chipT.length ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "panel", "data-testid": "ch-timeline", children: [
           /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "panel-k", children: "The plan's chips, with their deadlines (SAST)" }),
           chipT.map(function(c) {
@@ -42584,19 +42586,20 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
           ];
           return chipT.length ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Reveal, { id: "ch-quick", label: "The quick model's fixture windows", open: !!ui.reveals["ch-quick"], onToggle: on.rev, children: quick }) : quick;
         })()
-      ] }) }),
+      ] }) }) }),
       /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Section, { id: "ch-solver", game: "Classic", title: "Chip solver", open: sec("ch-solver"), onToggle: on.sec, children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Guard, { ctx, onConfirm: props.onConfirm, where: "ch-solver", children: solve ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
         /* @__PURE__ */ (0, import_jsx_runtime.jsx)(KV, { k: "Set one", v: "GW" + solve.sets[0].from + " to the GW" + solve.sets[0].to + " deadline" }),
         /* @__PURE__ */ (0, import_jsx_runtime.jsx)(KV, { k: "Set two", v: "GW" + solve.sets[1].from + " to GW" + solve.sets[1].to }),
+        policy ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "note", children: "Hold set two for confirmed doubles and blanks after February. Review Wildcard 2 separately once the fixtures are confirmed." }) : null,
         /* @__PURE__ */ (0, import_jsx_runtime.jsx)(KV, { k: "Confirmed windows", v: solve.confirmed ? solve.doubles.length + " doubles, " + solve.blanks.length + " blanks" : "none", tone: solve.confirmed ? "go" : "out" }),
-        solve.plan.length ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "tbl", children: [
+        assignments.length ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "tbl", children: [
           /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Row, { head: !0, cols: "44px 44px 52px minmax(0,1fr)", children: [
             /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Chip" }),
             /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "rt", children: "Set" }),
             /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "rt", children: "GW" }),
             /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "rt", children: "Worth" })
           ] }),
-          solve.plan.map(function(a) {
+          assignments.map(function(a) {
             return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Row, { cols: "44px 44px 52px minmax(0,1fr)", children: [
               /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: a.chip }),
               /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "rt dim", children: a.set }),
@@ -42609,9 +42612,9 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
           })
         ] }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "panel-v", children: "Nothing is assigned." }),
         /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "note note-w", children: solve.windowNote }),
-        cv.solverNote ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "note", "data-testid": "ch-solver-spent", children: cv.solverNote }) : null,
+        !policy && cv.solverNote ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "note", "data-testid": "ch-solver-spent", children: cv.solverNote }) : null,
         /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Reveal, { id: "ch-solver-how", label: "How each one is priced", open: !!ui.reveals["ch-solver-how"], onToggle: on.rev, children: [
-          solve.candidates.map(function(c) {
+          solve.candidates.filter(eligible).map(function(c) {
             return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
               c.chip,
               " in GW",
@@ -42645,17 +42648,17 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
             /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "rt", children: "Verdict" })
           ] }),
           regrets.map(function(r2) {
-            let sp = cv.spent[r2.chip], pn = cv.planChip === r2.chip;
+            let sp = cv.spent[r2.chip], pn = cv.planChip === r2.chip && (!policy || policy === "wildcard" && r2.chip === "WC" && !setClosed), hold = policy && !(policy === "wildcard" && r2.chip === "WC" && !setClosed);
             return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Row, { cols: "44px 52px 52px minmax(0,1fr)", children: [
               /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: r2.chip }),
               /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "rt", children: sp || pn ? "\u2014" : one2(r2.useNow) }),
               /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "rt", children: sp || pn ? "\u2014" : one2(r2.bestLater) }),
-              /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "rt " + (r2.verdict === "use" && !sp && !pn ? "go" : "dim"), "data-testid": sp || pn ? "ch-regret-played" : void 0, children: sp ? "played GW" + sp : pn ? "the plan plays it this week" : r2.verdict })
+              /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "rt " + (r2.verdict === "use" && !sp && !pn && !hold ? "go" : "dim"), "data-testid": sp || pn ? "ch-regret-played" : void 0, children: sp ? "played GW" + sp : pn ? "the plan plays it this week" : hold ? "hold" : r2.verdict })
             ] }, r2.chip);
           })
         ] }),
         /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "dim", children: [
-          "Now is what the chip is worth this week; later is the best confirmed window. With no double or blank scheduled, later is zero and holding costs whatever this week was worth." + cv.regretNote,
+          policy ? "These are model estimates. Only Wildcard 1 is eligible before its deadline. Reserve set two for confirmed doubles and blanks after February." : "Now is what the chip is worth this week; later is the best confirmed window. With no double or blank scheduled, later is zero and holding costs whatever this week was worth." + cv.regretNote,
           " ",
           /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Tier, { k: "model" })
         ] })

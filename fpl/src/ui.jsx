@@ -8519,8 +8519,12 @@ function chipsTabView(live, nextEvent, mc) {
   return out;
 }
 function TabChips(props) {
-  const policy=chipCommitment(props.mc,Number(props.ctx.now));
-  if (policy) {
+  const ctx = props.ctx, ui = props.ui, on = props.on, plan = props.plan;
+  const policy = chipCommitment(props.mc, Number(ctx.now));
+  const sec = function (id) { return openOf(ui, "chips", id); };
+  // The commitment replaces the quick advice, not the guarded navigation.
+  let commitment = null;
+  if (policy && sec("ch-now") && !ctx.block?.block) {
     const jan=props.mc.MC.gw.phases.find(p=>p.name==="January");
     const feb=props.mc.MC.gw.phases.find(p=>p.name==="February");
     const first=props.mc.MC.gw.events.find(g=>g.id===jan.start);
@@ -8536,7 +8540,7 @@ function TabChips(props) {
       ["freehit","Free Hit","Cover the blank that costs the most starting places."],
       ["bboost","Bench Boost","Target a double with strong minutes across all 15."],
       ["3xc","Triple Captain","Target a different double with a reliable captain."]];
-    return <div className="scout-report" data-testid="chip-commitment">
+    commitment = <div className="scout-report" data-testid="chip-commitment">
       <div className="scout-kicker">Classic · Chip strategy</div>
       <h2>{firstUsed ? "Wildcard 1 used in GW"+firstUsed.event : report ? "Wildcard 1 active" : policy==="wildcard" ? "Use Wildcard 1 only" : "Save chips for doubles and blanks"}</h2>
       <p>{firstUsed ? "Use free transfers only through February." :
@@ -8557,8 +8561,6 @@ function TabChips(props) {
       </div>
     </div>;
   }
-  const ctx = props.ctx, ui = props.ui, on = props.on, plan = props.plan;
-  const sec = function (id) { return openOf(ui, "chips", id); };
   const w = chipWindows(ctx.live);
   const used = (ctx.live.history && ctx.live.history.chips) || [];
   const expiry = WEEKLY.chips ? WEEKLY.chips.set1_expires_gw : 19;
@@ -8571,12 +8573,20 @@ function TabChips(props) {
   const wcText = usedWc ? "played in GW" + usedWc.event : setClosed ? "window closed" : "planned for GW" + MANAGER_CHIPS.wc1Gw;
   const regrets = sec("ch-regret") ? ["TC", "BB", "FH", "WC"].map(function (c) { return chipRegret(c, ctx, {}); }) : [];
   const solve = sec("ch-solver") ? chipSolver(ctx, {}) : null;
+  // A stale feed can still call GW19 the next week after the deadline.
+  // Keep the solver's second-set fixture checks and retire expired first-set choices.
+  const eligible = function (a) {
+    return !policy || (a.set === 1 ? policy === "wildcard" && a.chip === "WC" && !setClosed && !usedWc :
+      ctx.live.events.some(e => e.id === a.event && msOf(e.deadline_time) > ctx.now));
+  };
+  const assignments = solve ? solve.plan.filter(eligible) : [];
   const cv = chipsTabView(ctx.live, ctx.nextEvent, props.mc);   // page review finding 4
-  const chipT = sec("ch-now") && landingPlanView(props.mc, ctx, { locked: !!(ui.reveals || {})["wc-lock"], overrides: overrideCount(ctx) }).state === "solved" ? chipTimelineView(props.mc, ctx) : [];
+  const chipT = !policy && sec("ch-now") && landingPlanView(props.mc, ctx, { locked: !!(ui.reveals || {})["wc-lock"], overrides: overrideCount(ctx) }).state === "solved" ? chipTimelineView(props.mc, ctx) : [];
   return (
     <div>
       <Section id="ch-now" game="Classic" title="Chips" open={sec("ch-now")} onToggle={on.sec}>
         <Guard ctx={ctx} onConfirm={props.onConfirm} where="ch-now">
+        {policy ? commitment : <>
         {chipT.length ? (
           <div className="panel" data-testid="ch-timeline">
             <div className="panel-k">The plan's chips, with their deadlines (SAST)</div>
@@ -8599,6 +8609,7 @@ function TabChips(props) {
              (which does not know the solver's weeks) sits behind a labelled reveal instead of contradicting it in plain view */
           return chipT.length ? <Reveal id="ch-quick" label="The quick model's fixture windows" open={!!ui.reveals["ch-quick"]} onToggle={on.rev}>{quick}</Reveal> : quick;
         })()}
+        </>}
         </Guard>
       </Section>
 
@@ -8608,13 +8619,14 @@ function TabChips(props) {
           <div>
             <KV k="Set one" v={"GW" + solve.sets[0].from + " to the GW" + solve.sets[0].to + " deadline"} />
             <KV k="Set two" v={"GW" + solve.sets[1].from + " to GW" + solve.sets[1].to} />
+            {policy ? <p className="note">Hold set two for confirmed doubles and blanks after February. Review Wildcard 2 separately once the fixtures are confirmed.</p> : null}
             <KV k="Confirmed windows" v={solve.confirmed ? solve.doubles.length + " doubles, " + solve.blanks.length + " blanks" : "none"} tone={solve.confirmed ? "go" : "out"} />
-            {solve.plan.length ? (
+            {assignments.length ? (
               <div className="tbl">
                 <Row head cols="44px 44px 52px minmax(0,1fr)">
                   <span>Chip</span><span className="rt">Set</span><span className="rt">GW</span><span className="rt">Worth</span>
                 </Row>
-                {solve.plan.map(function (a) {
+                {assignments.map(function (a) {
                   return (
                     <Row key={"cs-" + a.set + a.chip} cols="44px 44px 52px minmax(0,1fr)">
                       <span>{a.chip}</span>
@@ -8627,9 +8639,9 @@ function TabChips(props) {
               </div>
             ) : <div className="panel-v">Nothing is assigned.</div>}
             <div className="note note-w">{solve.windowNote}</div>
-            {cv.solverNote ? <div className="note" data-testid="ch-solver-spent">{cv.solverNote}</div> : null}
+            {!policy && cv.solverNote ? <div className="note" data-testid="ch-solver-spent">{cv.solverNote}</div> : null}
             <Reveal id="ch-solver-how" label="How each one is priced" open={!!ui.reveals["ch-solver-how"]} onToggle={on.rev}>
-              {solve.candidates.map(function (c) {
+              {solve.candidates.filter(eligible).map(function (c) {
                 return <div key={"cw-" + c.set + c.chip + c.event}>{c.chip} in GW{c.event}, set {c.set}: {one(c.value)} points — {c.basis}. {c.detail}.</div>;
               })}
               <div>Bench Boost is the sum of the bench in that gameweek, Triple Captain the extra multiple on the best single fixture, Free Hit the best eleven available in a blank minus your own, and the Wildcard the deficit the timing model already computes. The Free Hit figure is an upper bound: the replacement eleven applies neither the budget nor the three-per-club cap.</div>
@@ -8648,18 +8660,19 @@ function TabChips(props) {
             <span>Chip</span><span className="rt">Now</span><span className="rt">Later</span><span className="rt">Verdict</span>
           </Row>
           {regrets.map(function (r) {
-            const sp = cv.spent[r.chip], pn = cv.planChip === r.chip;
+            const sp = cv.spent[r.chip], pn = cv.planChip === r.chip && (!policy || (policy === "wildcard" && r.chip === "WC" && !setClosed));
+            const hold = policy && !(policy === "wildcard" && r.chip === "WC" && !setClosed);
             return (
               <Row key={r.chip} cols="44px 52px 52px minmax(0,1fr)">
                 <span>{r.chip}</span>
                 <span className="rt">{sp || pn ? "—" : one(r.useNow)}</span>
                 <span className="rt">{sp || pn ? "—" : one(r.bestLater)}</span>
-                <span className={"rt " + (r.verdict === "use" && !sp && !pn ? "go" : "dim")} data-testid={sp || pn ? "ch-regret-played" : undefined}>{sp ? "played GW" + sp : pn ? "the plan plays it this week" : r.verdict}</span>
+                <span className={"rt " + (r.verdict === "use" && !sp && !pn && !hold ? "go" : "dim")} data-testid={sp || pn ? "ch-regret-played" : undefined}>{sp ? "played GW" + sp : pn ? "the plan plays it this week" : hold ? "hold" : r.verdict}</span>
               </Row>
             );
           })}
         </div>
-        <div className="dim">{"Now is what the chip is worth this week; later is the best confirmed window. With no double or blank scheduled, later is zero and holding costs whatever this week was worth." + cv.regretNote} <Tier k="model" /></div>
+        <div className="dim">{policy ? "These are model estimates. Only Wildcard 1 is eligible before its deadline. Reserve set two for confirmed doubles and blanks after February." : "Now is what the chip is worth this week; later is the best confirmed window. With no double or blank scheduled, later is zero and holding costs whatever this week was worth." + cv.regretNote} <Tier k="model" /></div>
         </Guard>
       </Section>
     </div>
