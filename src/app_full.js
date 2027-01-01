@@ -4976,7 +4976,9 @@ function mealsToday(){const t=todayISO();return (DB.meals||[]).filter(x=>x&&x.da
 function mealProTarget(){try{return macros((curPhase==="hyper"||curPhase==="race")?curPhase:"build").pro;}catch(e){return null;}}
 // Today's logged meals: his own data, so it shows whether or not Claude is available in this view.
 function mealsTodayHTML(){const rows=mealsToday();if(!rows.length)return "";const p=Math.round(rows.reduce((a,x)=>a+(+x.p||0),0)),kc=Math.round(rows.reduce((a,x)=>a+(+x.kcal||0),0)),tg=mealProTarget();
-  return '<div class="ai-tally" id="mealTally"><b>Logged today:</b> '+p+' g protein'+(tg?' of '+tg+' g':'')+', about '+kc+' kcal <small>('+ (rows.every(x=>x.src==="diary"||x.src==="label")?"labels":"includes estimates") +')</small></div>'
+  const nLabels=rows.filter(x=>x.src==="label"||x.src==="diary").length;
+  const origin=nLabels===rows.length?"labels":nLabels?"labels and estimates":"estimates";
+  return '<div class="ai-tally" id="mealTally"><b>Logged today:</b> '+p+' g protein'+(tg?' of '+tg+' g':'')+', about '+kc+' kcal <small>('+origin+')</small></div>'
    +rows.map(x=>'<div class="ai-li"><span class="ai-li-t">'+esc(x.name||"Meal")+'</span><span class="ai-li-v">'+Math.round(+x.kcal||0)+' kcal · '+(+x.p||0)+' g'+(x.src==="label"||x.src==="diary"?" · label":"")+'</span><button type="button" class="ai-li-x" data-meal-del="'+esc(String(x.t))+'">Remove<span class="sr-only"> '+esc(x.name||"meal")+'</span></button></div>').join("");}
 function mealsOffHTML(){const h=mealsTodayHTML();return h?'<div class="card" id="mealsOff"><div role="heading" aria-level="3" class="card-t cyan"><span class="ic">'+ICON.check+'</span>Meals logged today</div>'+h+'</div>':"";}
 function mealDel(tk){const prev=(DB.meals||[]).slice(),i=prev.findIndex(x=>x&&String(x.t)===String(tk));if(i<0)return;DB.meals=prev.filter((x,j)=>j!==i);DB.save();aiPaint();undoToast("Meal removed",()=>{DB.meals=prev;DB.save();aiPaint();});}

@@ -33,6 +33,10 @@ module.exports=async function diaryProbe(){
     const row=DB.meals[initial];
     verify(DB.meals.length===initial+1&&row.kcal===290&&row.p===27&&row.c===20&&row.f===13&&row.fibre===null,"Exact portions, single commit, absent fibre stays unknown");
     verify(q("#dj").scrollWidth<=q("#dj").clientWidth+1,"Daily diary fits viewport");
+    verify(mealsTodayHTML().includes("(labels)"),"Diary-only tally");
+    DB.meals.push({date:todayISO(),t:12,kcal:200,p:11,src:"text",name:"Snack"});
+    verify(mealsTodayHTML().includes("(labels and estimates)"),"Mixed meal sources");
+    DB.meals.pop();
     press("remove-"+initial);verify(DB.meals.length===initial,"Remove");
     press("undo");verify(DB.meals.length===initial+1,"Undo");
     press("labels");press("edit-0");set("dj-kcal","85");press("save");
