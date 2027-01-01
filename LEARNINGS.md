@@ -1,5 +1,7 @@
 # LEARNINGS.md — gotchas that must never recur (add the day they happen)
 
+- 1 January 2027 · The GMR1 real figure in `qa/qa_full.js` crashed at edbdc78 on GPU-less Chrome for Testing 160.0.8195.19. With the same fixture Chrome 148 mounted the mesh and Chrome 160 reported WebGL unsupported. Select ANGLE with SwiftShader explicitly for the offline functional suite. Verify GMR1–3 with actual mesh picking and GMR4 with WebGL absent. A failed mount now reports the support result before reading a handle. The application and end-user browser flags stay unchanged.
+
 - 1 January 2027 · The diary change in df87867 changed the legacy estimate-only tally as well. Preserve that wording and distinguish label-only and mixed days. Check `cd qa && AI_ONLY=log AI_BLOCKS=M node ai.js` for M3 and run the shared food diary probe for the other two cases.
 
 - 1 January 2027 · Snapshot the label and consumed amount on every diary meal. Recalculate totals on restore to reject inconsistent rows. Distinguish an explicit zero from a missing ingredient or reading. The shared browser probe `qa/food_diary.cjs` exercises mixed portions, unknowns, editing, removal, health and backups in both engines. When testing local files in WebKit, block external traffic before navigation and enable browser offline mode after loading the file. Offline mode before navigation can prevent WebKit from opening a local file.

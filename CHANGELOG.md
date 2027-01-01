@@ -1,5 +1,9 @@
 # CHANGELOG.md — what has shipped (newest first)
 
+## 1 January 2027 · Chromium test runner
+
+- Set an explicit software graphics backend for the full offline Chromium suite on CPU-only runners. Keep the real 3D picking checks and the separate no-WebGL fallback test.
+
 ## 1 January 2027 · Food diary
 
 - Open Food diary from Home or Fuel, or follow `#food-diary`. Enter one column from your own nutrition label, or paste text and review the values. Save grams, millilitres or a serving. The diary accepts kJ and kcal.
