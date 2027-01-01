@@ -1898,13 +1898,19 @@ const GOODSLEEP=[{date:'2027-02-15',h:7.6},{date:'2027-02-16',h:7.4},{date:'2027
    for(const x of pk.gro){const r=ev.records.find(r=>/grocery/.test(r.role)&&r.item===x.t&&r.shop===x.shop);if(!r||Math.abs(r.lineTotal-x.c)>0.005||Math.abs(r.price*r.qty-x.c)>0.005+1e-9)miss.push('gro '+x.t);}
    if(Math.abs(pk.gro.reduce((a,x)=>a+x.c,0)-ev.weeklyGroceryTotal)>0.005)miss.push('weekly total');
    if(ev.stackMonthly!==pk.best.reduce((a,b)=>a+b.m,0))miss.push('stack total');
-   if(ev.date!=='2026-12-04'||evName!=='2026-12-04.json')miss.push('evidence date '+ev.date);}
- T('AG evidence (4 Dec 2026 live re-read): tools/prices/2026-12-04.json holds every price the Fuel tab and the Guide quote (shop and amount, fetched on the date the price string gives; nothing converted), every monthly cost with its arithmetic and certification check, the stack total and every grocery line',
+   if(ev.date!=='2027-01-01'||evName!=='2027-01-01.json')miss.push('evidence date '+ev.date);}
+ const januaryWhey=ev?.records?.find(x=>x.productId==='PLID53598008'),januaryNpl=ev?.records?.find(x=>x.productId==='PLID46977496');
+ T('AG January Takealot prices use the listed pack sizes and preserve the whey serving size',
+   januaryWhey?.price===729&&januaryWhey.monthly===Math.round(729*32*30/908)&&januaryWhey.fetched==='2027-01-01'&&januaryWhey.title.includes('908 g')&&januaryNpl?.price===319&&januaryNpl.fetched==='2027-01-01'&&januaryNpl.title.includes('240g'));
+ const januaryShelf = [['6009101173105',77.99,155.98],['6005000430219',334.99,334.99],['6009211186484',35.99,35.99],['20087388',29.99,42.84]];
+ T('AG shelf prices match the four January packs and exclude the temporary green bean discount',
+   januaryShelf.every(([id,price,lineTotal])=>{const r=ev?.records?.find(x=>x.productId===id);return r?.shop==='Woolworths'&&r.fetched==='2027-01-01'&&r.price===price&&r.lineTotal===lineTotal&&r.evidence?.regularZAR===price&&(id!=='20087388'||r.evidence.offerZAR===21.99);}));
+ T('AG evidence (1 Jan 2027 shelf prices): tools/prices/2027-01-01.json holds every price the Fuel tab and the Guide quote (shop and amount, fetched on the date the price string gives; nothing converted), every monthly cost with its arithmetic and certification check, the stack total and every grocery line',
    pk&&!pk.err&&ev&&!ev.err&&miss.length===0&&quoted>=20,J({miss:miss.slice(0,4),quoted,err:(ev&&ev.err)||(pk&&pk.err)}));
- // AG-L1 (4 Dec 2026 live re-read): the weekly list totals R2,858.40 (about R408 a day) and every MP_GROCERY row equals its evidence lineTotal
+ // AG-L1 (1 Jan 2027 shelf prices): the weekly list totals R2,931.54 (about R419 a day) and every MP_GROCERY row equals its evidence lineTotal
  {const tot=await tryEvalAG(q,()=>{switchView('fuel');const w=document.getElementById('mealPlanWrap');return {txt:(document.getElementById('groceryTotal')||{}).textContent||'',sum:Math.round(MP_GROCERY.reduce((a,x)=>a+x.c,0)*100)/100,w:w?w.innerText:''};});
   const bad=[];if(ev&&ev.records&&pk&&pk.gro)for(const x of pk.gro){const r=ev.records.find(r=>/grocery/.test(r.role)&&r.item===x.t&&r.shop===x.shop);if(!r||Math.abs(r.lineTotal-x.c)>0.005)bad.push(x.t);}
-  T('AG-L1 grocery total: R2,858.40 (about R408 a day, 4 Dec 2026 live re-read) and every MP_GROCERY row equals its evidence lineTotal',!!tot&&!tot.err&&tot.sum===2858.4&&/R2,?858\.40/.test(tot.txt)&&/408/.test(tot.w)&&ev&&ev.weeklyGroceryTotal===2858.4&&bad.length===0&&!/R689|R849/.test(JSON.stringify(pk&&pk.txt||'')),J({bad,tot:tot&&(tot.txt||tot.err),sum:tot&&tot.sum}));}
+  T('AG-L1 grocery total: R2,931.54 (about R419 a day, 1 Jan 2027 shelf prices) and every MP_GROCERY row equals its evidence lineTotal',!!tot&&!tot.err&&tot.sum===2931.54&&/R2,?931\.54/.test(tot.txt)&&/419/.test(tot.w)&&ev&&ev.weeklyGroceryTotal===2931.54&&bad.length===0&&!/R689|R849/.test(JSON.stringify(pk&&pk.txt||'')),J({bad,tot:tot&&(tot.txt||tot.err),sum:tot&&tot.sum}));}
  // Markup: each supplement sits inside its tier; tier gaps 16 px, item gaps 8 px, at 390 px
  const mk=await tryEvalAG(q,async()=>{const W=ms=>new Promise(r=>setTimeout(r,ms));switchView('fuel');await W(450);document.querySelectorAll('#suppStack .supp-h.open').forEach(h=>h.click());await W(100);
    const tiers=[...document.querySelectorAll('#suppStack > .supp-tier')];const loose=document.querySelectorAll('#suppStack > .supp').length;const per=tiers.map(t=>t.querySelectorAll(':scope > .supp').length);
@@ -2207,7 +2213,7 @@ const GOODSLEEP=[{date:'2027-02-15',h:7.6},{date:'2027-02-16',h:7.4},{date:'2027
  {const r=await hyTxt('2027-01-01',{},()=>{const h=document.getElementById('habitsCard');return {cardio:/Easy cardio/i.test(document.getElementById('view-home').innerHTML),fn:typeof cardioMark,lh:(document.getElementById('lookHealthy')||{}).innerText||'',inH:!!(h&&h.querySelector('#lookHealthy')),title:document.querySelector('.tb-title').textContent};});
   T('HY15 health: Friday is Upper B with no easy-cardio button; "Look healthy" names the waist band, pulling vs pushing, sleep, drinks and daily sunscreen (903 adults, 4.5 years, 24% less skin ageing, beta-carotene no benefit)',r&&!r.cardio&&r.fn==='undefined'&&r.inH&&/Upper B/.test(r.title)&&/limit \+5 cm/.test(r.lh)&&/* 11 Dec 2026, v18.5 (premise change, LEDGER 43): two more Rear-Delt Fly sets on Pull A and two more Dumbbell Lateral Raise sets on Push A after the block (K53), so 38 and 27 are 40 and 29 on Fri 1 Jan 2027 */ /pulling 40 hard sets a week against pushing 29/.test(r.lh)&&/Sleep 7 h/.test(r.lh)&&/903 adults under 55 over 4\.5 years/.test(r.lh)&&/24% less skin ageing/.test(r.lh)&&/beta-carotene arm showed no benefit/.test(r.lh),JSON.stringify(r).slice(0,500));}
  // HY16 Fuel: run-day timing inside the existing windows and meals
- {const r=await hyTxt('2026-12-13',{},()=>{switchView('fuel');return (document.getElementById('runFuel')||{}).innerText||'';});
+ {const r=await hyTxt('2026-12-13',{},()=>{switchView('fuel');OPENALL('fuel');return (document.getElementById('runFuel')||{}).innerText||'';});
   T('HY16 fuel: the run-day card moves carbs toward the run with existing meals, says a run day has no 04:30 stack (as the Coach’s Brief does) and never that a run can go on the 04:30 stack, and adds no product',/A run day has no 04:30 stack/.test(r)&&!/04:30 stack alone|inside the 04:30 window/.test(r)&&/20:00/.test(r)&&/Eggs & Oats/.test(r)&&/Workhorse Plate/.test(r)&&/No new products/.test(r),r.slice(0,300));}
  // HY17 22-day block: on at Day 1 and Day 22 (chip on Home), off at Day 23
  {const d1=await hyTxt('2026-12-05',{},()=>({live:p22Live(),b:currentBlock().name,chip:(document.getElementById('p22Chip')||{}).textContent||''}));const d22=await hyTxt('2026-12-26',{},()=>({live:p22Live(),b:currentBlock().name,chip:(document.getElementById('p22Chip')||{}).textContent||'',bp:!!blockPlan()}));const d23=await hyTxt('2026-12-27',{},()=>({live:p22Live(),b:currentBlock().name,chip:!!document.getElementById('p22Chip'),bp:!!blockPlan()}));
@@ -2396,12 +2402,12 @@ const GOODSLEEP=[{date:'2027-02-15',h:7.6},{date:'2027-02-16',h:7.4},{date:'2027
    o.next=['2026-12-15','2026-12-22','2026-12-29','2027-01-05'].map(d=>{const x=runForDate(d);return x&&x.t+'|'+x.title;});return o;});
   T('HZ2 week-1 Tuesday: Tue 8 Dec is the 1 km check, about 4 km (1.5 km easy, 1 km hard but controlled, 1.5 km easy), talk test until it is logged, no strides; the strip says "Check"; the run card opens on the 1 km check and 4:20 seeds the paces (Check, 260 s); Tue 15 and 22 Dec stay easy + strides, Tue 29 Dec is the first 5 km trial and Tue 5 Jan the one threshold session',
    r&&r.run&&r.run.t==='check'&&r.run.km===4&&/^1 km check — about 4 km$/.test(r.run.title)&&/1\.5 km easy to warm up/.test(r.run.det)&&/1 km hard but controlled/.test(r.run.det)&&/1\.5 km easy to cool down/.test(r.run.det)&&/talk test/.test(r.run.det)&&!/strides/i.test(r.run.title+r.run.det)&&r.title===r.run.title&&/No paces yet/.test(r.body)&&r.strip==='Check'&&r.seed0===null&&/1 km check/.test(r.cta)&&r.type==='km'&&r.seed&&r.seed.t===260&&r.seed.ty==='Check'&&r.seed.dist===1&&r.seed.d==='2026-12-08'&&/10 km pace/.test(r.after)&&r.paces&&r.paces.src.time===260&&/^easy\|Easy run \+ 6 strides/.test(r.next[0])&&/^easy\|Easy run \+ 6 strides/.test(r.next[1])&&/^tt\|5 km time trial/.test(r.next[2])&&/^quality\|3 × 8 min at threshold/.test(r.next[3])&&r.errs===0,JSON.stringify(r).slice(0,900));}
- // HZ3 the block runs Tue 1 - Tue 22 Dec: on at Day 22, off at Day 23; the scoreboard window follows p22End() to Tue 19 Jan 2027
- {const a=await hz('2026-12-26',{},()=>{switchView('track');return {end:p22End(),live:p22Live(),day:p22Day(),b:currentBlock(),sc:(document.getElementById('p22Score')||{}).innerText||''};});
-  const z=await hz('2026-12-27',{},()=>{const o={live:p22Live(),b:currentBlock().name,bp:!!blockPlan(),chip:!!document.getElementById('p22Chip')};switchView('lift');o.note=!!document.getElementById('p22Note');switchView('track');o.sc=(document.getElementById('p22Score')||{}).innerText||'';return o;});
+ // HZ3 the block runs to Sat 26 Dec: on at Day 22, off at Day 23; the scoreboard window follows p22End() to Sat 23 Jan 2027. From 26 Dec 2026 the six rows fold only once the block has ended (K57); the status sentence stays outside the fold.
+ {const a=await hz('2026-12-26',{},()=>{switchView('track');const sc=(document.getElementById('p22Score')||{}).innerText||'';return {end:p22End(),live:p22Live(),day:p22Day(),b:currentBlock(),sc,nofold:!document.getElementById('p22ScoreFold'),rows:/Squat e1RM/.test(sc)};});
+  const z=await hz('2026-12-27',{},()=>{const o={live:p22Live(),b:currentBlock().name,bp:!!blockPlan(),chip:!!document.getElementById('p22Chip')};switchView('lift');o.note=!!document.getElementById('p22Note');switchView('track');const card=document.getElementById('p22Score'),f=document.getElementById('p22ScoreFold');o.sc=card?card.innerText:'';o.closed=!!f&&!f.classList.contains('open')&&!!card&&card.contains(f)&&/Squat e1RM/.test(f.textContent)&&!/Squat e1RM/.test(card.innerText);const h=f&&f.querySelector('.tool-h');if(h)h.click();o.opened=!!f&&f.classList.contains('open')&&/Squat e1RM/.test(card?card.innerText:'');return o;});
   const e1=await hz('2027-01-23',{},()=>{switchView('track');return !!document.getElementById('p22Score');});const e2=await hz('2027-01-24',{},()=>{switchView('track');return !!document.getElementById('p22Score');});
-  T('HZ3 block window: p22End() is Sat 26 Dec 2026; Day 22 (26 Dec) is in the block (span "Sat 5 Dec – Sat 26 Dec 2026", scoreboard "Day 22 of 22"); Day 23 (27 Dec) is out (Base block, no chip, no Lift note, scoreboard "The block ended Sat 26 Dec."); the scoreboard shows to Sat 23 Jan 2027 and is gone on 24 Jan',
-   a&&a.end==='2026-12-26'&&a.live&&a.day===22&&a.b.name==='Legs & back block'&&a.b.span==='Sat 5 Dec – Sat 26 Dec 2026'&&/Day 22 of 22\./.test(a.sc)&&z&&!z.live&&z.b==='Base block'&&!z.bp&&!z.chip&&!z.note&&/The block ended Sat 26 Dec\./.test(z.sc)&&e1.v===true&&e2.v===false&&a.errs+z.errs===0,JSON.stringify({a,z,e1,e2}).slice(0,700));}
+  T('HZ3 block window: p22End() is Sat 26 Dec 2026; Day 22 (26 Dec) is in the block (span "Sat 5 Dec – Sat 26 Dec 2026", scoreboard "Day 22 of 22", rows open, no fold); Day 23 (27 Dec) is out (Base block, no chip, no Lift note, scoreboard "The block ended Sat 26 Dec." outside a closed fold of the six rows, which opens on a tap); the scoreboard shows to Sat 23 Jan 2027 and is gone on 24 Jan',
+   a&&a.end==='2026-12-26'&&a.live&&a.day===22&&a.b.name==='Legs & back block'&&a.b.span==='Sat 5 Dec – Sat 26 Dec 2026'&&/Day 22 of 22\./.test(a.sc)&&a.nofold&&a.rows&&z&&!z.live&&z.b==='Base block'&&!z.bp&&!z.chip&&!z.note&&/The block ended Sat 26 Dec\./.test(z.sc)&&z.closed&&z.opened&&e1.v===true&&e2.v===false&&a.errs+z.errs===0,JSON.stringify({a,z,e1,e2}).slice(0,700));}
  // HZ4 isolation rests 60-75 s in the block (top sets, back-offs and compound accessories untouched), and the measured session lengths
  {const r=await hz('2026-12-17',{},()=>{const est=()=>{const L=LOC;LOC='gym';try{return GYM_ORDER.map(k=>sessionTimeEstimate(k).full).join();}finally{LOC=L;}};const c=document.querySelector('.cta');if(c)c.click();const chip=id=>{const ex=[...document.querySelectorAll('#liftBody .ex')].find(x=>x.querySelector('[data-ex="'+id+'"]')||x.dataset.ex===id||x.innerHTML.indexOf('"'+id+'"')>=0);const ch=ex&&[...ex.querySelectorAll('.chip')].find(x=>/^rest/.test(x.textContent));return ch?ch.textContent:'';};
    const ex=id=>{for(const k of GYM_ORDER){const e=GYM[k].ex.find(x=>x.id===id);if(e)return e;}};return {day:curDay,gb8:chip('gb8'),gb2:chip('gb2'),gb1:chip('gb1'),t8:parseRest(restStr(ex('gb8'),1)),t1top:parseRest(restStr(ex('gb1'),0)),t1bo:parseRest(restStr(ex('gb1'),1)),la8:accRest(ex('la8')),ga7:accRest(ex('ga7')),ga2:accRest(ex('ga2')),est:est(),L:blockLongDays().map(x=>x.n+' ~'+x.m).join(', ')};});
@@ -2517,7 +2523,7 @@ const GOODSLEEP=[{date:'2027-02-15',h:7.6},{date:'2027-02-16',h:7.4},{date:'2027
     const rc=[...gv.querySelectorAll('.card')].find(x=>/Legs & Back Focus/.test((x.querySelector('.card-t')||{}).textContent||''));const rs=regionSets(),order=['calves','hamstrings','glutes','quads','lower back','mid back','upper back'];
     const shown=rc?[...rc.querySelectorAll('span')].filter(s=>!s.children.length&&/^\d+ sets$/.test(s.textContent)).map(s=>parseInt(s.textContent,10)).join():'';
     switchView('track');await W(200);const tb=document.querySelector('.track-tabs button[data-tp="regions"]');if(tb)tb.click();await W(150);const tr=tx('tp-regions');
-    switchView('lift');await W(250);const lt=(document.getElementById('view-lift')||{}).innerHTML||'';switchView('fuel');await W(200);const rf=tx('runFuel');
+    switchView('lift');await W(250);const lt=(document.getElementById('view-lift')||{}).innerHTML||'';switchView('fuel');await W(200);OPENALL('fuel');const rf=tx('runFuel');
     switchView('numbers');await W(200);const hy=tx('calNote');curPhase='build';if(typeof renderMacros==='function')renderMacros();const bd=tx('calNote');curPhase='hyper';if(typeof renderMacros==='function')renderMacros();
     switchView('run');await W(200);const eb=[...document.querySelectorAll('#view-run .eyebrow')].map(e=>e.textContent).join('|');
     return {gt,ghLen:gh.length,peakH:new RegExp('Your long run peaks at '+longRunMaxKm()+' km, past race distance').test(gh),winH:/says a 4–6 week mini-cut is an option\. It starts only when you switch Numbers to Cut/.test(gh)&&!/calls a 4–6 week mini-cut/.test(gh),mode:(document.getElementById('guideMode')||{}).textContent||'',pd:pd?pd.textContent:'',pdWant:GYM_ORDER.filter(x=>ps.byDay[x]>0).length+'lift days out of '+GYM_ORDER.length,nf:tx('raceNotesFor'),nfWant:gr?'For the '+gr.name+', '+gr.d+'.':'',rcTxt:rc?rc.innerText:'',shown,want:order.map(x=>rs[x]||0).join(),tr,lt,rf,hy,bd,eb,home,
@@ -4078,6 +4084,13 @@ const GOODSLEEP=[{date:'2027-02-15',h:7.6},{date:'2027-02-16',h:7.4},{date:'2027
    T('P3-4b FEEL-02: +15 and -15 move the end by 15 s each way and reschedule the beep on the audio clock with them; End cancels it and hides the pill; -15 does nothing over time',!!r&&!r.err&&r.has&&r.n0===2&&Math.abs(r.at0-r.cur0-10)<0.6&&r.dPlus===15&&r.n1===2&&Math.abs(r.at1-r.at0-15)<0.6&&r.dMinus===-15&&Math.abs(r.at2-r.at0)<0.6&&r.end.n===0&&r.end.at===0&&!r.end.show&&!r.end.html&&r.over.mDis===true&&r.over.dM===0,P3J(r));
    T('P3-4c FEEL-02: a tap on the time opens a bigger timer (aria-expanded, taller pill, more scroll padding, toasts above it) and a second tap puts it back',!!r&&!r.err&&r.big.cls&&r.big.exp==='true'&&r.big.h>=100&&r.big.spb>=r.big.h+148&&r.toastB<=r.pillT&&!r.small.cls&&r.small.spb<r.big.spb,P3J(r&&{big:r.big,small:r.small,toastB:r.toastB,pillT:r.pillT}));
  }catch(e){T('P3-4 ran',false,String(e&&e.message||e).slice(0,200));}finally{if(q)try{await q.__ctx.close();}catch(e){}}}
+ // Reloading an interrupted set keeps the actual deadline, including adjustments.
+ {let q=null;try{q=await ctxPage('2026-12-14',{},RUN);
+   const end=await P3E(q,()=>{startRest(120);document.getElementById("restMinus").click();document.getElementById("restBig").click();return _restEnd;});
+   await q.reload({waitUntil:"load"});
+   const r=await P3E(q,()=>{const o={end:_restEnd,big:_restBig,visible:restShown()};document.getElementById("restEnd").click();o.stopped=!restShown()&&!sessionStorage.getItem(restKey());return o;});
+   T('P3-4R Rest survives a reload at the original deadline and End clears it',!!r&&r.end===end&&r.big&&r.visible&&r.stopped,P3J(r));
+ }catch(e){T('P3-4R ran',false,String(e&&e.message||e).slice(0,200));}finally{if(q)try{await q.__ctx.close();}catch(e){}}}
  // P3-5 a record typed then ticked: the PR is shown on the tick and still reads 1 s and 3.4 s later (the old Set done toast replaced it at once)
  {let q=null;try{const H3=(d,a)=>({id:'s'+d,dateISO:d,day:'legsA',loc:'gym',entries:{ga1:a.map(([r,w,e])=>Object.assign({r:String(r),w:String(w)},e?{rpe:String(e)}:{}))}});
    q=await ctxPage('2027-01-02',{cb2_sessions:[H3('2026-12-12',[[5,100,7],[6,90]]),H3('2026-12-19',[[5,105,7],[6,95]]),H3('2026-12-26',[[4,107.5,8],[6,97.5]])]},'window.__tms=[];document.addEventListener("DOMContentLoaded",function(){var o=window.toast;if(typeof o==="function")window.toast=function(m,c,b,ms){window.__tms.push([String(m),ms||0]);return o.apply(this,arguments);};});');await P3E(q,()=>goToLift());await wait(400);
@@ -4657,6 +4670,23 @@ const FXRO="window.addEventListener('error',function(e){if(/ResizeObserver loop/
  const liftQ=async(iso,seed,more,rm)=>{const q=await ctxPage(iso,seed||{},FXH+(more||''));if(rm){await q.emulateMediaFeatures([{name:'prefers-reduced-motion',value:'reduce'}]);await q.reload({waitUntil:'networkidle0'});await wait(900);}await q.evaluate(()=>switchView('lift'));await wait(400);return q;};
  const typeRow=async(q,ex,i,vals,tick)=>q.evaluate(async(ex,i,vals,tick)=>{const W=ms=>new Promise(r=>setTimeout(r,ms));let last=null;for(const [f,v] of vals){const el=document.querySelector('input[data-ex="'+ex+'"][data-i="'+i+'"][data-f="'+f+'"]');if(!el)return {err:'no cell '+ex+' '+i+' '+f};el.focus();el.value=v;el.dispatchEvent(new Event('input',{bubbles:true}));last=el;}
    if(last)last.dispatchEvent(new Event('change',{bubbles:true}));if(tick){const c=document.querySelector('.chk[data-chk="'+ex+'"][data-i="'+i+'"]');if(!c)return {err:'no tick'};c.click();}await W(120);return {t:document.getElementById('toast').innerText};},ex,i,vals,tick);
+ {const q=await ctxPage('2026-12-12',{});await require('./lift_set_recovery')(q,T);await done(q);}
+ // The calendar shows the current day. Set marks count actual logged rows, not the calendar or suggestions.
+ {const q=await ctxPage('2026-12-12',{});const r=await q.evaluate(()=>{
+   const days=[...document.querySelectorAll('#p22Chip .block-days i')];
+   switchView('lift');
+   const card=()=>document.querySelector('.chk[data-chk="ga1"]').closest('.ex');
+   const input=(f,v)=>{const cell=card().querySelector('input[data-i="0"][data-f="'+f+'"]');cell.value=v;cell.dispatchEvent(new Event('input',{bubbles:true}));};
+   const values=[],read=()=>{
+     const el=card().querySelector('.set-track'),rows=card().querySelectorAll('.set-row').length;
+     if(rows!==el.children.length||rows!==+el.getAttribute('aria-valuemax')||el.querySelectorAll('.logged').length!==+el.getAttribute('aria-valuenow'))throw new Error('Set count and grid disagree');
+     values.push(+el.getAttribute('aria-valuenow'));
+   };
+   read();input('r','5');read();input('w','0');read();switchView('lift');read();input('w','');read();
+   return {days:days.length,elapsed:days.filter(el=>el.classList.contains('elapsed')).length,current:days.findIndex(el=>el.classList.contains('current'))+1,values};
+  });const errors=q.__errs.slice();await done(q);
+  T('Home marks day 8 of 22 independently of logged sets',r.days===22&&r.elapsed===8&&r.current===8,JSON.stringify(r));
+  T('Lift set progress counts bodyweight, survives a redraw and reverses on clearing kg',r.values.join()==='0,0,1,1,0'&&!errors.length,JSON.stringify({r,errors}));}
  // 4D-T1 / T2 / T3: the tick draws itself when a set becomes done (a CSS transition on the class change), never again on a re-render; under reduced motion it just appears
  {const f=async()=>{const sel='.chk[data-chk="ga1"][data-i="0"]',c=document.querySelector(sel);if(!c)return {err:'no chk'};const p=c.querySelector('svg path');const was=c.classList.contains('on'),off0=getComputedStyle(p).strokeDashoffset;
     const set=(f,v)=>{const el=document.querySelector('input[data-ex="ga1"][data-i="0"][data-f="'+f+'"]');el.focus();el.value=v;el.dispatchEvent(new Event('input',{bubbles:true}));};set('r','5');set('w','100');
@@ -4866,6 +4896,11 @@ const FXRO="window.addEventListener('error',function(e){if(/ResizeObserver loop/
  {const out={};for(const iso of ['2026-12-06','2026-12-08','2027-02-12']){out[iso]=await fz(iso,async()=>{const W=ms=>new Promise(r=>setTimeout(r,ms));switchView('fuel');await W(350);OPENALL('fuel');const e=document.getElementById('runFuel');return {t:e?e.textContent.replace(/\s+/g,' '):null};});}
   T('V183-1 the #runFuel card on Sun 6 Dec, Tue 8 Dec 2026 and Fri 12 Feb 2027 says "A run day has no 04:30 stack" and "Eggs & Oats or half the Mass Shake 60-90 minutes before", and never "04:30 stack alone" or "inside the 04:30 window" (it told him to run on the 04:30 stack while the Brief says there is none)',
    Object.values(out).every(o=>o&&o.t&&/A run day has no 04:30 stack/.test(o.t)&&/Eggs & Oats or half the Mass Shake 60-90 minutes before/.test(o.t)&&!/04:30 stack alone|inside the 04:30 window/.test(o.t)),J3(out));}
+ {const f=await fz('2026-12-13',async()=>{switchView('fuel');const card=document.getElementById('runFuel'),fold=document.getElementById('runFuelFold'),body=fold&&fold.querySelector(':scope > .tool-b');
+    const closed=!!card&&!!fold&&!fold.classList.contains('open')&&!!body&&getComputedStyle(body).display==='none'&&card.contains(fold)&&/Run days/.test(card.innerText)&&!/A run day has no 04:30 stack/.test(card.innerText)&&/A run day has no 04:30 stack/.test(card.textContent);
+    const h=fold&&fold.querySelector('.tool-h');if(h)h.click();
+    const opened=!!fold&&fold.classList.contains('open')&&/A run day has no 04:30 stack/.test(card.innerText)&&/Race evening/.test(card.innerText);return {closed,opened};});
+  T('K57 the #runFuel card keeps its title in sight and starts with the meals folded; a tap opens "A run day has no 04:30 stack" and the race evening',f&&f.closed&&f.opened,J3(f));}
  // V183-2 .. 6: the Fuel view on Tue 29 Dec 2026 (a trial-run Tuesday), read once
  {const f=await fz('2026-12-29',async()=>{const W=ms=>new Promise(r=>setTimeout(r,ms));switchView('fuel');await W(350);OPENALL('fuel');const v=document.getElementById('view-fuel');
     const mix=[...v.querySelectorAll('.mixcard')].map(c=>({cls:c.className,t:c.querySelector('.mix-t').textContent.trim(),i:c.querySelector('.mix-items').textContent.trim()}));
@@ -4920,13 +4955,29 @@ const FXRO="window.addEventListener('error',function(e){if(/ResizeObserver loop/
   T('V183-11 the Home week strip reads Sun 7 Feb 2027 (race week, an easy 6 km) "Easy", Sun 6 Dec 2026 "Long" and Sun 10 Jan 2027 (the deload long easy run) "Long"',a==='Easy'&&b2==='Long'&&c==='Long',J3({a,b2,c}));}
  // V183-12: Guide, Events and Lift copy (F22, F24, F25, F28, F29, F31)
  {const g=await fz('2026-12-05',async()=>{const W=ms=>new Promise(r=>setTimeout(r,ms));switchView('guide');await W(350);OPENALL('guide');return document.getElementById('view-guide').textContent.replace(/\s+/g,' ');});
-  const ev=await fz('2026-12-05',async()=>{const W=ms=>new Promise(r=>setTimeout(r,ms));switchView('run');await W(350);OPENALL('run');return document.getElementById('view-run').textContent.replace(/\s+/g,' ');});
+  // Read the actual Events fold. Wait for its controls, never for the expected wording.
+  const events=await ctxPage('2026-12-05');
+  let ev,evError='';
+  try{
+    await events.evaluate(()=>switchView('run'));
+    const header=await events.waitForSelector('#view-run.active #about-run .tool-h',{visible:true,timeout:5000});
+    await header.evaluate(h=>{if(!h.parentElement.classList.contains('open'))h.click();});
+    await events.waitForSelector('#view-run.active #about-run.open .calc-note',{visible:true,timeout:5000});
+  }catch(e){evError=String(e.message||e).slice(0,300);}
+  try{
+    ev=await E183(events,()=>{
+      const text=selector=>(document.querySelector(selector)?.textContent||'').replace(/\s+/g,' ').trim();
+      return {about:text('#view-run #about-run .calc-note'),obsolete:/one of them hard/.test(text('#view-run'))};
+    });
+    ev={...ev,err:evError||ev?.err,errors:events.__errs.slice()};
+  }finally{await done(events);}
   const lf=await fz('2026-12-05',async()=>{const W=ms=>new Promise(r=>setTimeout(r,ms));goToExtras();await W(500);return document.getElementById('view-lift').innerHTML;});
   T('V183-12a Guide week line: "Tue run (by the week: the 1 km check, an easy run, a 5 km trial, or threshold or 10 km-pace work)" and "Race week drops Legs B, moves Upper B to Thursday and races on Friday."; no "Tue quality run"',
    /Tue run \(by the week: the 1 km check, an easy run, a 5 km trial, or threshold or 10 km-pace work\)/.test(g)&&/Race week drops Legs B, moves Upper B to Thursday and races on Friday\./.test(g)&&!/Tue quality run/.test(g),'');
   T('V183-12b Guide words: the "quality run" entry starts "A hard Tuesday run, in the weeks the plan has one" and holds "Other Tuesdays hold the 1 km check"; the deload paragraph says "the same movements at about 65% of your last full-week loads, 3+ reps in reserve" (no "half the sets"); the recovery paragraph says "walk and move every day (your daily step target)" (no "on rest days")',
    /A hard Tuesday run, in the weeks the plan has one: threshold or 10 km-pace work\. Other Tuesdays hold the 1 km check/.test(g)&&/every 6th week is a deload — the same movements at about 65% of your last full-week loads, 3\+ reps in reserve/.test(g)&&!/half the sets, lighter loads/.test(g)&&/walk and move every day \(your daily step target\) to pump blood/.test(g)&&!/walk and move on rest days/.test(g),'');
-  /* 11 Dec 2026, v18.5 (premise change, LEDGER 43) */T('V183-12c Events "About this tab": "two runs a week, plus an easy Wednesday walk, and the Tuesday run changes by the week"; no "one of them hard"',/two runs a week, plus an easy Wednesday walk, and the Tuesday run changes by the week/.test(ev)&&!/one of them hard/.test(ev),'');
+  /* 11 Dec 2026, v18.5 (premise change, LEDGER 43) */T('V183-12c Events "About this tab": "two runs a week, plus an easy Wednesday walk, and the Tuesday run changes by the week"; no "one of them hard"',
+   !ev.err&&!ev.errors.length&&/two runs a week, plus an easy Wednesday walk, and the Tuesday run changes by the week/.test(ev.about)&&ev.obsolete===false,J3(ev));
   T('V183-12d Lift > Extras > Face Pull: "fits the optional Extras pump on any day", no "perfect for a rest day"',/fits the optional Extras pump on any day/.test(lf)&&!/perfect for a rest day/.test(lf),'');}
  // V183-13: coachText, the AI context and the day-plan tool follow the plan (F23, F26, F27)
  {const ct=async iso=>fz(iso,()=>({t:coachText().replace(/\s+/g,' '),w:JSON.stringify(aiContext('home')),d:(()=>{const o=window.aiCan;window.aiCan=()=>true;try{const t=aiTools().find(x=>x.name==='get_day_plan');return t?t.description:null;}finally{window.aiCan=o;}})()}));
@@ -5012,13 +5063,13 @@ const FXRO="window.addEventListener('error',function(e){if(/ResizeObserver loop/
  {const r=await fz('2026-12-05',async()=>{const W=ms=>new Promise(r=>setTimeout(r,ms));switchView('fuel');await W(350);OPENALL('fuel');const it=n=>(SUPP_TIERS.flatMap(t=>t.items).find(i=>i.n===n)||{}).best||{},c=it('Caffeine'),z=it('Citrulline Malate');
     const cm=n=>{const e=[...document.querySelectorAll('#suppStack .supp')].find(x=>((x.querySelector('.supp-n')||{}).textContent||'')===n);return e?((e.querySelector('.tk-best .tk-m')||{}).textContent||'').trim():null;};
     return {c:{m:c.m,dose:c.dose,price:c.price},z:{m:z.m,dose:z.dose,price:z.price},cm:cm('Caffeine'),zm:cm('Citrulline Malate'),total:(document.getElementById('stackTotal')||{}).textContent||'',sum:stackSum(),lift:Object.keys(LIFT_DOW).length,old:/26 training days/.test(document.getElementById('view-fuel').textContent)};});
-  let ev=null;try{ev=JSON.parse(fs.readFileSync(path.resolve('..','tools/prices/2026-12-04.json'),'utf8'));}catch(e){}
+  let ev=null;try{ev=JSON.parse(fs.readFileSync(path.resolve('..','tools/prices/2027-01-01.json'),'utf8'));}catch(e){}
   const rec=n=>ev&&ev.records.find(x=>x.item===n&&x.role==='best')||{},eC=rec('Caffeine'),eZ=rec('Citrulline Malate'),hu=x=>Math.floor(x+0.5),days=r&&!r.err?Math.round(r.lift*52/12):0;
   T('V184-5a K67 the cost basis is 22 lift days (five lift days a week × 52 ÷ 12, read from LIFT_DOW): caffeine "two capsules on each of 22 lift days" = R136 a month and citrulline "8 g on each of 22 lift days" = R253, each equal to the shelf price × the amount ÷ the pack, rounded half up; the cards print them; "26 training days" is gone from the Fuel view',
    !r.err&&r.lift===5&&days===22&&r.c.dose==='two capsules on each of 22 lift days'&&r.z.dose==='8 g on each of 22 lift days'&&r.c.m===136&&r.z.m===253&&r.c.m===hu(eC.price*2*days/60)&&r.z.m===hu(eZ.price*8*days/240)
    &&r.cm==='About R136 a month at two capsules on each of 22 lift days'&&r.zm==='About R253 a month at 8 g on each of 22 lift days'&&r.old===false,J4(r));
-  T('V184-5b the stack total is R3,034 a month (#stackTotal and stackSum()), and tools/prices/2026-12-04.json carries the same figures with their arithmetic: caffeine 136 ("44 of 60 capsules"), citrulline 253 ("176 g of the 240 g tub"), stackMonthly 3034; the two shelf prices (R184.99, R344.99) are the ones the app still quotes',
-   !r.err&&String(r.total).trim()==='R3,034'&&r.sum===3034&&ev&&ev.stackMonthly===3034&&eC.monthly===136&&eZ.monthly===253&&/22 lift days/.test(eC.arithmetic||'')&&/44 of 60 capsules/.test(eC.arithmetic||'')&&/22 lift days/.test(eZ.arithmetic||'')&&/176 g of the 240 g tub/.test(eZ.arithmetic||'')
+  T('V184-5b the stack total is R3,119 a month (#stackTotal and stackSum()), and tools/prices/2027-01-01.json carries the same figures with their arithmetic: caffeine 136 ("44 of 60 capsules"), citrulline 253 ("176 g of the 240 g tub"), stackMonthly 3119; the two shelf prices (R184.99, R344.99) are the ones the app still quotes',
+   !r.err&&String(r.total).trim()==='R3,119'&&r.sum===3119&&ev&&ev.stackMonthly===3119&&eC.monthly===136&&eZ.monthly===253&&/22 lift days/.test(eC.arithmetic||'')&&/44 of 60 capsules/.test(eC.arithmetic||'')&&/22 lift days/.test(eZ.arithmetic||'')&&/176 g of the 240 g tub/.test(eZ.arithmetic||'')
    &&eC.price===184.99&&eZ.price===344.99&&/^R184\.99 at /.test(r.c.price||'')&&/^R344\.99 at /.test(r.z.price||'')&&/22 lift days/.test(ev.note||'')&&!/; 26 training days;/.test(ev.note||''),J4({total:r.total&&r.total.slice(0,40),sum:r.sum,ev:ev&&ev.stackMonthly,c:eC.monthly,z:eZ.monthly}));}
  // V184-6 (K68): Sun 21 Feb 2027 is the Sunday of plan week 12, the first deload week after the race
  {const r=await fz('2027-02-21',async()=>{const W=ms=>new Promise(r=>setTimeout(r,ms));const rw=w=>{const x=runWeek(w);return x?x.runs.map(q=>({d:q.d,t:q.t,km:q.km,title:q.title,det:q.det||''})):null;};
@@ -5651,6 +5702,155 @@ const FXRO="window.addEventListener('error',function(e){if(/ResizeObserver loop/
   const af=await vq('2027-03-13',{},async()=>{switchView('run');await new Promise(r=>setTimeout(r,300));return {jb:[...document.querySelectorAll('#view-run .jb')].map(x=>x.textContent).join('|')};});
   T('V193-4d after the race the goal-race card is gone and so is its button',af.jb==='10 weeks|Calendar',JV(af));}
 }
+
+
+// ===== V194. K92: data that arrives while Track is open redraws the open pane in place (22 Dec 2026) =====
+ {const q=await ctxPage('2026-12-23',{});await require('./track_recovery')(q,T);await done(q);}
+ {const q=await ctxPage('2026-12-12',{});await require('./guided_resume')(q,T);await done(q);}
+{const EV=async(q,fn,arg)=>{try{return await q.evaluate(fn,arg);}catch(e){return {err:String(e&&e.message||e).slice(0,240)};}};
+ const JT=o=>JSON.stringify(o===undefined?null:o).slice(0,1500);
+ const tq=async(iso,seed,fn,arg)=>{const q=await ctxPage(iso,seed||{});await wait(250);await EV(q,()=>{window.W=ms=>new Promise(r=>setTimeout(r,ms));window.tab=async k=>{const b=document.querySelector('.track-tabs button[data-tp="'+k+'"]');if(b)b.click();await W(250);};
+   window.openP=()=>[...document.querySelectorAll('.track-pane.on')].map(x=>x.id.slice(3)).join()+'/'+[...document.querySelectorAll('.track-tabs button.on')].map(x=>x.dataset.tp).join();
+   window.sync=async acts=>{LIVE.mcp={callTool:async(s,t)=>({payload:t==='eligibility'?{eligible:true}:acts}),describeTool:async()=>({})};_acctDone=true;_acctFail=false;await stravaSync();await W(150);};});
+   const r=(await EV(q,fn,arg))||{err:'no result'};r.errs=q.__errs.slice();await done(q);return r;};
+ const RT=(d,ty,dist,time)=>({date:d,type:ty||'Easy',dist:dist||5,time:time||1950});
+ const ACT=(id,d,m,s)=>({id,sport_type:'Run',start_date_local:d+'T06:00:00Z',distance:m,moving_time:s});
+ const many=[];for(let i=0;i<14;i++)many.push(RT('2026-12-'+String(5+i).padStart(2,'0'),'Easy',4+i/10,1500+i));
+ const LS=(day,iso,ex)=>({id:'v194-'+iso,dateISO:iso,day,loc:'gym',entries:{[ex]:[{r:'8',w:'40'}]}});
+ const a=await tq('2026-12-23',{cb2_runs:many},async acts=>{const o={};switchView('track');await W(250);await tab('mileage');
+   const row=()=>[...document.querySelectorAll('#runList .del')].find(x=>/^2026-12-10\|/.test(x.dataset.delr));row().scrollIntoView({block:'center'});await W(120);const p0=document.getElementById('tp-mileage');o.y0=Math.round(row().getBoundingClientRect().top);
+   await sync(acts);o.open=openP();o.same=p0===document.getElementById('tp-mileage');o.y1=Math.round(row().getBoundingClientRect().top);await W(200);o.y2=Math.round(row().getBoundingClientRect().top);o.n=document.querySelectorAll('#runList .log-row').length;o.st=LIVE.s.st+LIVE.s.added;
+   row().click();await W(150);o.left=DB.runs.filter(r=>r.date==='2026-12-10').length;o.tot=DB.runs.length;return o;},[ACT(1,'2026-12-22',6000,2100),ACT(2,'2026-12-21',5000,1800)]);
+ T('V194-1a a Strava sync that brings two runs while Track > Runs is open: the pane stays open under its own tab, the two rows are in it, the row in the middle of the screen stands where it stood (within 1 px, 200 ms later as well), and Delete on it removes that run',
+   !a.err&&a.open==='mileage/mileage'&&a.same&&a.n===16&&a.st==='ok2'&&a.y0>0&&Math.abs(a.y1-a.y0)<=1&&Math.abs(a.y2-a.y0)<=1&&a.left===0&&a.tot===15&&a.errs.length===0,JT(a));
+ const seed={cb2_runs:many,cb2_sessions:[LS('legsA','2026-12-05','ga1'),LS('legsA','2026-12-12','ga1'),LS('legsA','2026-12-19','ga1')],cb2_weight:[{date:'2026-12-05',v:83},{date:'2026-12-19',v:83.4}],cb2_measure:[{date:'2026-12-05',waist:88,neck:38}],cb2_lifts:[{date:'2026-12-10',lift:'Squat',w:100,r:3},{date:'2026-12-20',lift:'Deadlift',w:120,r:3}]};
+ const p=await tq('2026-12-23',seed,async acts=>{const o={};let id=10;for(const k of ['weight','lifts','regions','mileage','strength','measure']){switchView('track');await W(120);await tab(k);window.scrollTo(0,140);await W(60);const y=window.scrollY;await sync([Object.assign({},acts[0],{id:id++})]);o[k]=openP()+' '+(Math.abs(window.scrollY-y)<=1)+' '+(document.getElementById('tp-'+k).textContent.trim().length>40);}o.runs=DB.runs.length;return o;},[ACT(1,'2026-12-22',6000,2100)]);
+ T('V194-1b each of the six Track panes stays open and drawn, at the same place on the page, when a sync adds a run',!p.err&&['weight','lifts','regions','mileage','strength','measure'].every(k=>p[k]===k+'/'+k+' true true')&&p.runs===20&&p.errs.length===0,JT(p));
+ const w=await tq('2026-12-23',seed,async acts=>{const o={},v=(i,x)=>{const e=document.getElementById(i);e.value=x;return e;};switchView('track');await W(200);v('wDate','2026-12-22');const e=v('wVal','83,7');e.focus();e.setSelectionRange(2,2);await sync(acts);const f=document.getElementById('wVal');o.w=f.value+'|'+document.getElementById('wDate').value+'|'+(f===e)+'|'+(document.activeElement===e)+'|'+e.selectionStart;document.getElementById('wAdd').click();await W(120);o.saved=(DB.weight.find(x=>x.date==='2026-12-22')||{}).v;
+   await tab('measure');v('meWaist','87');await tab('mileage');DB.runs=DB.runs.filter(r=>!r.sid);DB.save();await sync(acts);await tab('measure');o.me=document.getElementById('meWaist').value;
+   await tab('strength');const ls=document.getElementById('liftSel');ls.value='Deadlift';ls.dispatchEvent(new Event('change'));v('lW','130');DB.runs=DB.runs.filter(r=>!r.sid);DB.save();await sync(acts);o.st=document.getElementById('liftSel').value+'|'+document.getElementById('lW').value;return o;},[ACT(1,'2026-12-22',6000,2100)]);
+ T('V194-1c a number half typed is still there after a sync, with the cursor in it (weight 83,7 for the 22nd, which then logs as 83.7); a waist typed on Tapes survives a sync on another pane; Tests keeps the chosen lift and the typed kg',!w.err&&w.w==='83,7|2026-12-22|true|true|2'&&w.saved===83.7&&w.me==='87'&&w.st==='Deadlift|130'&&w.errs.length===0,JT(w));
+ const f=await tq('2026-12-23',Object.assign({},seed,{cb2_runs:many.concat([many[3]])}),async acts=>{const o={};switchView('track');await W(200);await tab('mileage');const key=document.querySelectorAll('#runList .del')[5].dataset.delr;document.querySelectorAll('#runList .del')[5].focus({preventScroll:true});await sync(acts);o.f=(document.activeElement.dataset||{}).delr===key;o.i=[...document.querySelectorAll('#runList .del')].indexOf(document.activeElement);
+   DB.runs=DB.runs.filter(r=>r.date!==key.slice(0,10));DB.save();rerenderAll();await W(100);o.gone=(document.activeElement.dataset||{}).tp;
+   await tab('weight');o.w0=document.querySelectorAll('#wList .log-row').length;DB.weight.push({date:'2026-12-20',v:83.1});DB.save();await tab('mileage');rerenderAll();await tab('weight');o.w1=document.querySelectorAll('#wList .log-row').length;return o;},[ACT(1,'2026-12-22',6000,2100)]);
+ T('V194-1d the focus stays on the same Delete button after a sync (one row lower), goes to the pane’s own tab when that row is gone, and a pane that was not open is drawn afresh when it is next opened',!f.err&&f.f&&f.i===6&&f.gone==='mileage'&&f.w0===2&&f.w1===3&&f.errs.length===0,JT(f));
+ const g=await tq('2026-12-23',seed,async acts=>{const o={};switchView('track');await W(200);await tab('regions');await W(400);const sl=document.getElementById('gmWk');o.has=!!sl;if(sl){sl.value=2;sl.dispatchEvent(new Event('input',{bubbles:true}));await W(200);}o.a=(document.querySelector('#rgBars [data-rgh]')||{}).textContent;const q=()=>[...document.querySelectorAll('#gmQuests .gm-qi')].length;await sync(acts);await W(200);o.b=(document.querySelector('#rgBars [data-rgh]')||{}).textContent;o.v=(document.getElementById('gmWk')||{}).value;o.cv=document.querySelectorAll('#gmFig-track canvas').length;
+   document.querySelectorAll('#rwCard details').forEach(d=>{d.open=true;});await W(60);const e=document.getElementById('rw-vit-goal');o.e=!!e;if(e){e.focus();e.value='12';DB.runs=DB.runs.filter(r=>!r.sid);DB.save();await sync(acts);o.t=document.activeElement===e&&e.isConnected&&e.value==='12';e.value='';}return o;},[ACT(1,'2026-12-22',6000,2100)]);
+ T('V194-1e on Regions a sync keeps the past week he is replaying, on the slider and over the bars, and a goal half typed in the Rewards card with the cursor in it',!g.err&&g.has&&/week 2/i.test(g.a||'')&&g.a===g.b&&g.v==='2'&&g.cv<=1&&g.e&&g.t&&g.errs.length===0,JT(g));
+ const h=await tq('2026-12-23',seed,async acts=>{const o={};switchView('track');await W(150);await tab('mileage');switchView('home');await W(100);await sync(acts);o.home=(document.querySelector('.view.active')||{}).id;switchView('track');await W(200);o.fresh=openP();switchView('roadmap');await W(150);const rm=document.getElementById('view-roadmap').firstElementChild;rerenderAll();await W(100);o.redrawn=!!rm&&!rm.isConnected;o.other=(document.querySelector('.view.active')||{}).id;
+   switchView('track');await tab('mileage');const T0=TP_DRAW.mileage;let n=0;TP_DRAW.mileage=()=>{n++;if(n===1)throw new Error('x');T0();};rerenderAll();await W(100);TP_DRAW.mileage=T0;o.fall=openP();return o;},[ACT(1,'2026-12-22',6000,2100)]);
+ T('V194-1f a sync from another tab leaves that tab open and draws it afresh, and Track still opens on Weight; if a pane cannot be drawn in place, Track is built again as before',!h.err&&h.home==='view-home'&&h.fresh==='weight/weight'&&h.other==='view-roadmap'&&h.redrawn&&h.fall==='weight/weight'&&h.errs.length===0,JT(h));
+ // the independent review's findings: midnight, the Rewards card while he is in it, one Delete button among several
+ const m=await tq('2026-12-23',Object.assign({},seed,{cb2_weight:[{date:'2026-12-05',v:83},{date:'2026-12-23',v:83.4}]}),async()=>{const o={},day=d=>{const R=Object.getPrototypeOf(Date),f=new R(d+'T00:20:00+02:00').getTime();class M extends R{constructor(...a){if(a.length===0)super(f);else super(...a);}static now(){return f;}}window.Date=M;};
+   switchView('track');await W(200);const w=document.getElementById('wDate'),me=document.getElementById('meDate'),v=document.getElementById('wVal');me.value='2026-12-20';v.focus();day('2026-12-24');o.t=todayISO();dayRoll();reloadDB();rerenderAll();await W(100);o.w=w.value+'|'+w.max+'|'+me.value+'|'+me.max;v.value='84';document.getElementById('wAdd').click();await W(120);o.log=DB.weight.map(x=>x.date.slice(8)+':'+x.v).join();return o;});
+ T('V194-2a data that arrives after midnight with Track open and the cursor in the weight field: the date field moves on to the new day (a day he picked on Tapes stays), and the weigh-in is stored under it with yesterday’s still in the log',!m.err&&m.t==='2026-12-24'&&m.w==='2026-12-24|2026-12-24|2026-12-20|2026-12-24'&&m.log==='05:83,23:83.4,24:84'&&m.errs.length===0,JT(m));
+ const rg=await tq('2026-12-23',seed,async()=>{const o={};switchView('track');await W(200);await tab('regions');document.querySelectorAll('#rwCard details').forEach(d=>{d.open=true;});await W(60);const n=()=>document.querySelector('#rgBars [data-rg="quads"] [data-rgn]').textContent+' '+document.querySelector('#tp-regions #gmQuests .gm-qi b').textContent,e=document.getElementById('rw-vit-goal'),add=(id,day,iso)=>{DB.sessions.push({id,dateISO:iso,day,loc:'gym',entries:{ga1:[{r:'8',w:'40'},{r:'8',w:'40'},{r:'8',w:'40'}]}});DB.save();rerenderAll();};
+   o.a=n();e.focus();e.value='5';add('v194x','pushA','2026-12-22');await W(80);o.b=n();o.held=e.isConnected&&document.activeElement===e&&e.value==='5';e.dispatchEvent(new Event('change',{bubbles:true}));e.blur();await W(600);o.bad=e.isConnected&&e.value==='5'&&e.classList.contains('bad');
+   const se=document.getElementById('rw-vit-route')||document.querySelector('#rwCard select');se.focus();add('v194y','pullA','2026-12-23');await W(500);o.sel=se.isConnected&&document.activeElement===se;o.c=n();se.blur();renderRegionsPane();o.fresh=n();
+   const e2=document.getElementById('rw-vit-goal');document.querySelectorAll('#rwCard details').forEach(d=>{d.open=true;});e2.focus();const p0=document.getElementById('gmTop');rerenderAll();await tab('regions');o.again=!p0.isConnected;return o;});
+ T('V194-2b sets that arrive while he is in a field of the Rewards card: the bars and the Lifts count show them at once and equal a full redraw, the field he types in and a list he has open stay the same, a refused goal keeps its red mark, and the whole pane is drawn when its tab is next tapped',!rg.err&&rg.a!==rg.b&&rg.b!==rg.c&&rg.c===rg.fresh&&rg.held&&rg.bad&&rg.sel&&rg.again&&rg.errs.length===0,JT(rg));
+ const dl=await tq('2026-12-23',Object.assign({},seed,{cb2_runs:many.concat([many[8]])}),async()=>{const o={};switchView('track');await W(200);await tab('strength');const d=()=>document.activeElement.getAttribute('aria-label'),b=[...document.querySelectorAll('#liftList .del')].find(x=>/Deadlift/.test(x.getAttribute('aria-label')));b.focus();o.a=d();DB.lifts.unshift({date:'2026-12-08',lift:'Squat',w:95,r:3});DB.save();rerenderAll();await W(80);o.b=d();DB.lifts.push({date:'2026-12-20',lift:'Deadlift',w:140,r:1});DB.save();rerenderAll();await W(80);document.activeElement.click();await W(80);o.l=DB.lifts.filter(x=>x.lift==='Deadlift').map(x=>x.w).join();
+   await tab('mileage');const L=()=>[...document.querySelectorAll('#runList .del')],k=L().find((x,i,A)=>A.filter(y=>y.dataset.delr===x.dataset.delr).length===2).dataset.delr,two=L().filter(x=>x.dataset.delr===k);two[1].scrollIntoView({block:'center'});two[1].focus({preventScroll:true});await W(80);const y=two[1].getBoundingClientRect().top;/* one day above the pair: under the first row in sight, over the row in focus */stravaMerge([{date:dateAdd(k.slice(0,10),1),type:'Strava run',dist:6,time:2100,sid:'1',src:'strava'}]);rerenderAll();await W(80);const t2=L().filter(x=>x.dataset.delr===k);o.two=t2.indexOf(document.activeElement);o.dy=Math.abs(t2[1].getBoundingClientRect().top-y);
+   const q=()=>document.getElementById('p22Score').textContent;const q0=q();DB.measure.push({date:'2026-12-22',waist:87,thigh:60});DB.save();rerenderAll();await W(60);o.p22=q()!==q0&&/60\.0 cm/.test(q());return o;});
+ T('V194-2c the focus stays on the Deadlift test’s Delete when an older test comes in before it and a heavier one of the same day after it, so the press deletes the test it stood on; and on the second of two runs that are alike, which keeps its place on the screen; the Day 22 scoreboard under the panes takes a new tape',!dl.err&&/Deadlift/.test(dl.a)&&dl.a===dl.b&&dl.l==='140'&&dl.two===1&&dl.dy<=1&&dl.p22&&dl.errs.length===0,JT(dl));
+ const ot=await tq('2026-12-23',seed,async()=>{const o={};switchView('track');await W(200);await tab('measure');document.getElementById('meNeck').value='38,5';const d=JSON.parse(localStorage.getItem('cb2_measure'));d.push({date:'2026-12-21',waist:87.5});localStorage.setItem('cb2_measure',JSON.stringify(d));window.dispatchEvent(new StorageEvent('storage',{key:'cb2_measure',storageArea:localStorage}));await W(600);o.open=openP();o.n=document.querySelectorAll('#meList .log-row').length;o.v=document.getElementById('meNeck').value;return o;});
+ T('V194-2d a tape saved in another open copy of the app shows up in the open Tapes pane, with the neck he had half typed still in its field',!ot.err&&ot.open==='measure/measure'&&ot.n===2&&ot.v==='38,5'&&ot.errs.length===0,JT(ot));
+ const week=await tq('2026-12-11',{cb2_sessions:[LS('legsA','2026-12-06','ga1')]},async()=>{
+   switchView('track');await W(150);await tab('regions');
+   const id=x=>document.getElementById(x),goal=id('rw-vit-goal'),fig=id('gmFig-track');
+   document.querySelectorAll('#rwCard details').forEach(d=>d.open=true);goal.focus();goal.value='83';
+   const advance=d=>{const R=Object.getPrototypeOf(Date),now=new R(d+'T09:00:00+02:00').getTime();
+     window.Date=class extends R{constructor(...x){super(...(x.length?x:[now]));}static now(){return now;}};
+     rerenderAll();};
+   const read=()=>[document.querySelector('#gmTop h3').textContent,document.querySelector('#gmTop .chs').textContent,
+     id('gmWrap-track').classList.contains('lw'),!!document.querySelector('#gmWrap-track .gm-lw:not(.gm-past)'),
+     id('gmWk')?.max,id('gmWk')?.value].join('|');
+   const o={first:!id('gmWk')};advance('2026-12-12');o.second=read();
+   DB.sessions.push({id:'wk2',day:'legsA',loc:'gym',dateISO:'2026-12-12',entries:{ga1:[{r:'8',w:'40'}]}});DB.save();rerenderAll();
+   o.logged=read();o.held=document.activeElement===goal&&goal.value==='83'&&fig===id('gmFig-track');
+   const slider=id('gmWk');if(slider){slider.value='1';slider.dispatchEvent(new Event('input',{bubbles:true}));await W(150);}
+   advance('2026-12-19');o.replay=read();o.past=id('gmPast')?.textContent;
+   if(id('gmNow'))id('gmNow').click();o.live=read();return o;});
+ T('V194-3a a week change during a Rewards edit adds a working replay slider. The first set clears Last week without replacing the figure or the draft',
+   !week.err&&week.first&&week.held&&week.second==='Your body — week 2|last week until your first set|true|true|2|2'&&week.logged==='Your body — week 2|this week|false|false|2|2'&&!week.errs.length,JT(week));
+ T('V194-3b replay keeps the chosen week across another rollover. Back to this week reaches the new end',
+   !week.err&&week.replay==='Your body — week 3|last week until your first set|true|true|3|1'&&/^Week 1 · past/.test(week.past)&&week.live.endsWith('|3|3')&&!week.errs.length,JT(week));
+ // Photos are read from IndexedDB after the synchronous Track redraw. Exercise the keyboard on the new list.
+ const photos=await ctxPage('2026-12-23');
+ await photos.evaluate(async()=>{
+   const c=document.createElement('canvas');c.width=c.height=4;
+   const buf=await new Promise(resolve=>c.toBlob(b=>resolve(b.arrayBuffer()),'image/png'));
+   for(const date of ['2026-12-12','2026-12-19'])await phPut({id:date+'-front',date,pose:'front',w:4,h:4,type:'image/png',buf,bytes:buf.byteLength});
+   switchView('track');document.querySelector('.track-tabs button[data-tp="measure"]').click();
+ });
+ const target='[data-phdel="2026-12-19-front"]';
+ await photos.waitForSelector(target);
+ const y=await photos.evaluate(async selector=>{
+   const del=document.querySelector(selector);del.scrollIntoView({block:'center'});del.focus({preventScroll:true});
+   const y=del.getBoundingClientRect().top;
+   await phPut({...((await phAll())[0]),id:'2026-12-22-front',date:'2026-12-22'});
+   rerenderAll();return y;
+ },target);
+ await photos.waitForSelector('[data-phdel="2026-12-22-front"]');
+ const kept=await photos.evaluate(selector=>({same:document.activeElement===document.querySelector(selector),top:document.querySelector(selector).getBoundingClientRect().top}),target);
+ T('V194-4a a newer photo arrives while Delete has focus. The same photo stays under the cursor and in place',kept.same&&Math.abs(kept.top-y)<=1,JT({y,kept}));
+ await photos.keyboard.press('Enter');
+ const removed=await photos.waitForSelector(target,{hidden:true,timeout:3000}).then(()=>true,()=>false);
+ const left=await photos.evaluate(async()=>({ids:(await phAll()).map(x=>x.id),heading:document.activeElement===document.querySelector('#phCard h3')}));
+ T('V194-4b Enter removes only the focused photo. The heading receives focus instead of the next Delete button',removed&&left.heading&&left.ids.join()==='2026-12-12-front,2026-12-22-front',JT(left));
+ const moved=await photos.evaluate(async()=>{
+   const measure=document.getElementById('meNeck'),share=document.getElementById('phShare');
+   share.focus();rerenderAll();measure.focus();measure.value='38,5';
+   for(let i=0;share.isConnected&&i<100;i++)await new Promise(r=>setTimeout(r,50));
+   return !share.isConnected&&document.activeElement===measure&&measure.value==='38,5';
+ });
+ T('V194-4c the late photo redraw leaves a newer edit alone',moved&&!photos.__errs.length,JT(photos.__errs));
+ const ordered=await photos.evaluate(async()=>{
+   const read=phAll,rows=await read(),pending=[];
+   try{
+     phAll=()=>new Promise(resolve=>pending.push(resolve));
+     renderPhotos();renderPhotos();
+     pending[1](rows);await Promise.resolve();
+     const newest=document.querySelector('#phBody [data-phdel]');
+     pending[0]([]);await Promise.resolve();
+     return newest?.isConnected&&newest.dataset.phdel===rows[rows.length-1].id;
+   }finally{phAll=read;}
+ });
+ T('V194-4d an older read finishing last cannot clear a newer photo list',ordered);
+ await done(photos);
+ // K57 and K92 together. A sync replaces the scoreboard while the user reads it.
+ const score=await tq('2026-12-27',{cb2_measure:[{date:'2026-12-06',waist:88}]},async acts=>{
+   switchView('track');await tab('measure');
+   const fold=()=>document.getElementById('p22ScoreFold'),toggle=()=>fold().querySelector('.tool-h').click();
+   const old=fold(),closed=!old.classList.contains('open');
+   const head=()=>fold().querySelector('.tool-h');
+   head().focus();toggle();
+   const started=document.activeElement===head();
+   DB.measure.push({date:'2026-12-27',waist:87});DB.save();
+   await sync(acts);
+   const fresh=fold(),visible=fresh.classList.contains('open')&&fresh.innerText.includes('88.0 → 87.0 cm');
+   const openPane=openP(),runs=DB.runs.length,kept=document.activeElement===head();
+   toggle();rerenderAll();
+   return {closed,started,kept,visible,openPane,runs,closedFocus:document.activeElement===head(),stillClosed:!fold().classList.contains('open')};
+ },[ACT(3,'2026-12-27',5000,1800)]);
+ T('V194-5 after Day 22 a sync refreshes the scoreboard and preserves keyboard focus with its rows open or closed',
+   !score.err&&score.closed&&score.started&&score.kept&&score.closedFocus&&score.visible&&score.openPane==='measure/measure'&&score.runs===1&&score.stillClosed&&!score.errs.length,JT(score));
+}
+
+// Gym Guide shares one browser probe across both engines.
+{const probe=require('./gym_guide.cjs'),q=await ctxPage('2027-01-06',probe.seed);
+ try{const gg=await q.evaluate(probe);T('Gym Guide: map, filters, controls, session isolation and meals',gg.ok,JSON.stringify(gg));}
+ finally{await done(q);}}
+
+// Check the alternative training week without touching the active programme.
+{const q=await ctxPage('2027-01-06',{});
+ try{const mc=await q.evaluate(require('./muscle_check.cjs'));T('Muscle Check: target selection, 2–5 days, safe splits, sets, export and log isolation',mc.ok,JSON.stringify(mc));}
+ finally{await done(q);}}
+
+// Check the MoveKit reference collection without touching the active programme.
+{const q=await ctxPage('2027-01-06',{});
+ try{const mk=await q.evaluate(require('./movekit.cjs'));T('MoveKit: attribution, offline filters, pagination, preview links and log isolation',mk.ok,JSON.stringify(mk));}
+ finally{await done(q);}}
 
 await b.close();
 const pass=R.filter(x=>x.ok).length;console.log(R.filter(x=>!x.ok).map(x=>'FAIL: '+x.name+' → '+String(x.detail||'').replace(/\s+/g,' ').slice(0,400)).join('\n')||'ALL PASS');NOTES.forEach(n=>console.log('NOTE: '+n));console.log('RESULT:',pass+'/'+R.length);fs.writeFileSync('qa_report.json',JSON.stringify(R,null,1));process.exit(pass===R.length?0:1);})().catch(e=>{const m=String(e&&e.message||e);console.error('QA CRASH after '+R.length+' checks ('+Math.round((Date.now()-T0)/1000)+' s). Last checks recorded: '+R.slice(-3).map(x=>String(x.name).slice(0,100)).join(' | '));if(/detached|Target closed|Session closed|Connection closed|Protocol error/i.test(m))console.error('QA CRASH: the browser went away mid-run ('+m.slice(0,80)+'). The suite takes about ten minutes: a foreground command with a ten-minute limit kills Chromium during section AE. Run qa/run.sh as a background job and poll its output file.');console.error('QA CRASH:',e&&e.stack||e);process.exit(2);});

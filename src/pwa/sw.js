@@ -13,14 +13,15 @@ const FONTS="comeback-fonts";
 self.addEventListener("fetch",e=>{const req=e.request;if(req.method!=="GET")return;const url=new URL(req.url);
   // Google Fonts: stale-while-revalidate in their own long-lived cache, so the installed app keeps its typography offline.
   if(url.hostname==="fonts.googleapis.com"||url.hostname==="fonts.gstatic.com"){e.respondWith(caches.open(FONTS).then(c=>c.match(req).then(hit=>{const net=fetch(req).then(r=>{if(r&&(r.ok||r.type==="opaque"))c.put(req,r.clone());return r;}).catch(()=>hit||Response.error());return hit||net;})));return;}
-  if(url.origin!==self.location.origin)return;
+  // Other apps can share this origin. Only read our own cache and leave their paths alone.
+  if(url.origin!==self.location.origin||!url.pathname.startsWith(new URL(self.registration.scope).pathname))return;
   // Only the app's own response is ever stored under the app key (a cached root redirect once caused an offline reload loop).
   const isApp=url.pathname.endsWith("/ComebackBlueprint.html");
   if(req.mode==="navigate"||isApp){
     const net=fetch(new Request(req.url,{cache:"no-cache",credentials:"same-origin"})).then(r=>{if(isApp&&r&&r.ok&&r.type==="basic"){const cp=r.clone();caches.open(CACHE).then(c=>c.put(APP,cp));}return r;});
     e.waitUntil(net.then(()=>{},()=>{}));
-    e.respondWith((async()=>{const cached=await caches.match(APP);if(!cached)return net;
+    e.respondWith((async()=>{const cached=await caches.match(APP,{cacheName:CACHE});if(!cached)return net;
       const late=new Promise(res=>setTimeout(()=>res(null),3500));
       try{const r=await Promise.race([net,late]);return (r&&r.ok)?r:cached;}catch(err){return cached;}})());
     return;}
-  e.respondWith(caches.match(req).then(m=>m||fetch(req).then(r=>{if(r&&r.ok){const cp=r.clone();caches.open(CACHE).then(c=>c.put(req,cp));}return r;})));});
+  e.respondWith(caches.match(req,{cacheName:CACHE}).then(m=>m||fetch(req).then(r=>{if(r&&r.ok){const cp=r.clone();caches.open(CACHE).then(c=>c.put(req,cp));}return r;})));});

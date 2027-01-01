@@ -4,6 +4,10 @@ The format is the one Kwezi adopted on 21 Dec 2026 ("Adopt it", LEDGER 45): nine
 
 ## 1. Owner
 
+- Codex prepared the combined review branch `codex/fitness-v19-4-integration`. Publishing stays with the owner below.
+- Owner of the K57 folds: the Grok session Kwezi started on Sat 26 Dec 2026 with "Continue all builds" (16:21 SAST). It works on `grok/k57-scoreboard-fold`, off `main`. It builds only this fold. It does not publish the page and it does not merge. A later version still needs his yes before it goes to the page (heading 6).
+- The Claude Code session below remains the session that has published this app. It is not removed. Two sessions must not publish.
+
 - Owner: the Claude Code session that Kwezi started on Tue 22 Dec 2026 to take this app over from Claude Duet (LEDGER 46: "Move the three"). It named itself here at 09:21. It works on the branch `claude/ecstatic-franklin-detuxa`, because its set-up lets it push to that branch only; the branch starts at the Duet branch's head (`609143c`) and its pull request 11 went into that branch, and pull request 3 took both into `main` on 22 Dec (heading 2). Work goes on from `main` now. It is the only session that builds this app and the only one that publishes the app's page.
 - Before it, until it named itself here: the Claude Duet task "Continue the app optimization to a 100/100 score" (owner since Mon 21 Dec 2026, 22:01, on his words "Continue improvements and enhancements"; at 23:44 he added "Continue all 3 builds and improvements in conjunction with the other agents"). It saved v19.2 and stopped on 22 Dec at about 04:10, and it starts nothing new. The one thing that was still its to do is done: on Tue 22 Dec 2026 at 08:43 he answered its publish question with "Update the page" (LEDGER 47). This heading on GitHub still named no Claude Code session, so the task read GitHub's four runs on v19.2 (all passed, heading 3), updated the app's page to v19.2 at 08:48 (heading 2) and recorded it in the commit that last changed this file. It has nothing left to do here and pushes nothing after that commit.
 - Before that: the Claude Code session "App optimization to 100/100 score" (11 Dec, after "Move all now"), which shipped v19. The record shows no push from it after 11 Dec.
@@ -11,16 +15,34 @@ The format is the one Kwezi adopted on 21 Dec 2026 ("Adopt it", LEDGER 45): nine
 
 ## 2. Where the work is
 
+- 29 Dec, Codex review branch only. The manual backup includes edits rejected by a full device store. If another tab saved the same log first, download the backup from the warning tab before reloading. Compare copies before using Restore. The three editions on the same site share a log in one browser profile. Use one at a time. Run `node --test qa/backup_recovery.cjs` for the storage checks.
+
+- 29 Dec, Codex review branch only. Guide me follows Continue to the first exercise without a logged set. Both engines check this path in `qa/guided_resume.js`.
+
+- 29 Dec, Codex review branch only. Track clears all five tape fields after saving and protects later entries during Delete and Undo. Both browser suites run the shared checks in `qa/track_recovery.js`.
+
+- 29 Dec, Codex review branch only. The Lift grid now identifies its removal target and protects later edits during Undo. The shared checks in `qa/lift_set_recovery.js` run in both browser suites. The exercise library, training plan and stored keys are unchanged. Full hosted QA and physical device checks are separate from these focused local checks.
+
 - Repository `kwezingwevu-lab/comeback-blueprint` (public). `main` holds v19.3 since Tue 22 Dec 2026, 11:16 (`6e3c17e`), and passed every step on GitHub there. This session's branch is `claude/ecstatic-franklin-detuxa`; since the merge it holds records only on top of `main`.
 - Head: the commit that last changed this file (records only: the update of the app's page to v19.3). Under it: `358c0c7` (the tested commit; one older check brought up to date), `41f2dfb` (v19.3 as built: the review's fixes and the records), `65286e6` (this session named here) and `769a4d9` (the first build of v19.3). v19.2 is `29cd01a`, v19.1 `210ca79`, v19 `5cbd80b`.
 - Pull requests 11 and 3: merged on 22 Dec 2026 on his "Merge both pull requests" (LEDGER 49): 11 into the Duet branch (`e49436c`), then 3 into `main` (`6e3c17e`). `main` was compared with the tested branch afterwards: no file differs.
 - Pull request 12 (the records, and the K32 test repair): merged on 22 Dec 2026 on his "Yes to both" (`8f7d100`); it had passed every step on GitHub twice.
+- Pull request 13 (K93, one run per update): merged on 22 Dec 2026 at 14:51 on his "Go with your recommendations" (`0775a32`, LEDGER 52).
+- v19.4 (K92) is on this branch, in the open pull request; the app's page and `main` hold v19.3.
 - GitHub Pages publishes `main` to the web, and has since 11 Sep 2026 (runs of "pages build and deployment" on 11 Sep, 13 Dec and 22 Dec). The merge therefore put v19.3 and these records where the September copy was. His logs are not in it: they live in his browser and his Claude account. Whether it stays on is his (heading 6).
 - Before the merge, `main` (`02e4f9b`) held a September copy of this app (its own suite has 159 checks; this branch's has 1,113) plus one later commit, `a1c9e0f`, which rewrote twelve lines of copy to say there is no running. Running came back on 4 Nov 2026 (LEDGER 1, 31, 32), so that edit is superseded here. `main` and this branch are identical under `fpl/`. The merge commit records `main` as merged and keeps this branch's files unchanged, so that pull request 3 can be merged without conflicts; nothing outside the app is lost by it (checked with `git diff --quiet HEAD origin/main -- fpl` and `git rev-list HEAD..origin/main`, 21 Dec 23:40).
 - Closed on his word on 22 Dec 2026 at 11:19, unmerged, their branches kept: 4 `build/fitness-ci`, 6 `copilot/github-pages-pwa`, 9 `build/fitness-full-browser-ci`, 10 `copilot/complete-fitness-backlog`. Each was read first. 4, 6 and 10 hold nothing the app lacks (10's reminder counts down to the March 2027 milestone, retired on 4 Nov 2026); 9 had one idea to keep, queued as K93. Still open: 7 (the hand-over convention, in conflict in `HANDOVER.md`) and 8 (the FPL branch); neither is this session's.
 - The app's page (LEDGER 29) shows v19.3, build `d7ca471458d5`, version `1797930717-2b30`, since Tue 22 Dec 2026 at 11:11, on his "Update the page once everything passes" (LEDGER 48). It is one file, `index.html`, 1,757,472 bytes, SHA-256 `88b081b779811069f484944e921ffe48aa0dee44bc1c6edf19590c0d8a2ed820`, made by `python3 tools/page.py dist/artifact.html <out>` from `358c0c7`. Private to him (`read: owner`), with the same declaration as before (`CLAUDE.md` §2b). Before it: v19.2, build `9345881c070c`, version `1797922139-c94d`.
 
 ## 3. Proven
+
+On the combined review branch, all 17 V194 checks passed in Chromium, including the scoreboard focus check. Six checks for dates, meals and guidance and all 14 offline checks also passed. The WebKit demo check now waits for playback after the initial resize before measuring the same 600 ms of motion.
+
+v19.4 (K92), on 22 Dec 2026 in Claude Code:
+- Section V194 passes 10 of 10. Of its first six checks five fail on v19.3; three of the four added after the review fail on the first build of v19.4, and two, as they stand now, on the second.
+- Planted faults: 21, each caught after three checks were tightened (V194-1f, 2b, 2c). One that got past at first showed a real fault: the patch looked up `#gmQuests` in the whole page and found Home's.
+- Independent review by an agent that wrote none of it: three faults in the first build, one of them serious (after midnight a weigh-in could replace yesterday's), all fixed and each with its check. Its second pass found four in those fixes (one could delete the wrong strength test); two of the fixes were then rewritten rather than patched, and it read them a third time: the four closed, one fault already found by a planted fault, and one rare one left and recorded in K92.
+- The full suite and GitHub's run: see the pull request; they are not written here before they have been read.
 
 v19.3, build `d7ca471458d5`, on 22 Dec 2026 in Claude Code unless a line says GitHub:
 - GitHub on `358c0c7`, both runs (51008979943 on the push, 51008987424 on the pull request), every step passed: `ALL PASS` `RESULT: 1128/1128`, `AI RESULT: 139/139`, `PWA RESULT: 14/14`, both self-tests PASS, `WEBKIT ALL PASS` `WEBKIT RESULT: 106/106` (the real Safari engine), `SWEEP ALL PASS (744 renders at 390 px)`, `dist` equals the build.
@@ -54,6 +76,7 @@ v19.1, build `6b5c2bb70902` (this branch's `dist/`), on 21 and 22 Dec 2026 in th
 
 ## 4. Not proven
 
+- Verify the combined v19.4 Track, scoreboard and run-day changes on an iPhone. The full standalone QA runs for the source branches do not cover the combined tree.
 - **v19.3 opened on the page.** The file, declaration and privacy were checked after the update; nobody has opened it in the claude.ai viewer yet. The nearest checks are the viewer-like frame in `qa/ai.js` and `qa/ai_webkit.js`, which passed. His stored log was not read: it is his health data.
 - **GitHub's runs on the head commit** (records only; the app, test and built files are those of `358c0c7`).
 - **A real iPhone.** Playwright's WebKit is the engine, not iOS Safari.
@@ -63,7 +86,8 @@ v19.1, build `6b5c2bb70902` (this branch's `dist/`), on 21 and 22 Dec 2026 in th
 
 ## 5. In flight
 
-- Nothing. v19.3 is pushed and on the page. GitHub's runs on the head commit (records only): heading 4.
+- The scoreboard fold (26 Dec 2026) and the run-day fold (29 Dec 2026), on `grok/k57-scoreboard-fold`, not on `main` and not on the page. GitHub's QA on the scoreboard commit passed (run 51963380806, 26 Dec). The run-day fold has a browser read here; the full suite on that commit is GitHub's run.
+- v19.3 is on the page. GitHub's runs on the head commit of `main` (records only): heading 4.
 
 ## 6. Waiting on the owner of the repository
 
@@ -83,7 +107,7 @@ Answered since the last hand-over, and done: the app's page shows v19.3 ("Update
 
 ## 7. Next step
 
-Read GitHub's run on pull request 13 (K93, one run per update); merging it is asked for first. Then the open items that need no decision: K92 (a Strava sync closes the open Track > Runs pane), what is left of K57 after the 22-day block ends on 26 Dec, and K85 if a crash names itself again. Everything else waits for his answers in heading 6.
+This review build combines the last v19.4 commit (8c1beb9), Track and Events updates from #15 (ec23e79), and the two K57 folds from #17 (f9433bb). The v20 work is separate. K93 remains on main. Merging and publishing both require the owner's approval. Remaining work includes the #d1Lift note, the Numbers gain-card title, the GUIDE2 fixture and K85 if a crash identifies itself. Other decisions are in heading 6.
 
 ## 8. Needs
 
@@ -95,6 +119,6 @@ Read GitHub's run on pull request 13 (K93, one run per update); merging it is as
 
 ## 9. Runs and schedules
 
-- GitHub's `QA` workflow runs on pull requests and on pushes to `main`, once per update (Chromium suite, Claude layer, install and offline, self-tests, WebKit, the 390 px sweep, `dist` equals the build). About 50 minutes. A newer update cancels the run it replaces, so a cancelled run is not a failure. A branch without a pull request gets no run: open the draft first. (In force on `main` once the pull request that holds K93 is merged.)
+- GitHub's `QA` workflow runs on pull requests and on pushes to `main`, once per update (Chromium suite, Claude layer, install and offline, self-tests, WebKit, the 390 px sweep, `dist` equals the build). About 50 minutes. A newer update cancels the run it replaces, so a cancelled run is not a failure. A branch without a pull request gets no run: open the draft first. In force on `main` since 22 Dec 2026, 14:51 (pull request 13, `0775a32`).
 - This session follows its own open pull request and is woken by its results.
 - No scheduled run is set for this app. Who publishes the app's page: heading 1.

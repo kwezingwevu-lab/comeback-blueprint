@@ -1,6 +1,22 @@
 # LEARNINGS.md — gotchas that must never recur (add the day they happen)
 
+- 1 January 2027 · Keep the MoveKit metadata snapshot separate from the licensed media. `python3 tools/rebuild-movekit.py` validates the pinned upstream hash. Supply a local exercises.json as its argument for offline regeneration. Regular builds use the existing file and make no requests. Test both engines for zero log changes after searching, expanding a result and switching collections.
+
+- 1 January 2027 · WebKit can report a mouse click after a touch pointer event. The Canvas muscle map checks both touch events and coarse pointers. Search at most 12 CSS pixels around missed taps using the rendered canvas scale, and keep direct hits exact. Test at 320 pixels with WebGL off in both browser engines.
+
+- 2027-01-01 — In offline WebKit, reading a Blob stream can fail even when all the data is in memory. Feed the bundled exercise bytes directly to a ReadableStream. Exercise the finder with the browser offline in both training locations. Preserve the open demo when the library finishes loading.
+
+- 2026-12-31 — Store only the deadline, ring duration and display size of a rest in tab storage. Replaying a saved number of seconds adds time. Restoring an elapsed deadline must not repeat the vibration or beep. Keep the timer independent of shared training data.
+
+- 2026-12-29 — Continue and Guide me need the same starting point after a reload. Reuse firstUnlogged for the selected day and location. Check Prev against an edited set on the previous exercise.
+
+- 2026-12-29 — Reset the tape inputs from the same field list that validates them. A second list missed Neck. Bind each Track button to its displayed row, never just a date or array offset. Test Undo after a separate addition and while a storage event is waiting to refresh the list.
+
 See CLAUDE.md §6 for the numbered list. Additions:
+- 2026-12-29 — An exercise snapshot in Undo can silently roll back another set edited while the toast is up. Restore one row in its original session, checking for a replacement first. Use empty objects for skipped rows so JSON round trips preserve the indices. Read the number of visible rows before adding another because the counter for extra blank rows is lost on reload.
+- 2026-12-25 — WebKit can widen the Runs pane to tablet size while its charts still show the previous phone widths. Wait for each SVG to match its new drawing width before measuring the labels. A fixed 600 ms wait read 321 px instead of 560 px on a busy machine.
+- 2026-12-24 — The photo list finishes reading IndexedDB after Track restores focus. Check focus again immediately before replacing the list, identify a photo by its date and pose, and ignore a read that a newer one has overtaken. Browser checks must wait for the original button to leave the page.
+- 2026-12-23 — When keeping a Rewards input mounted during sync, refresh the week heading, badge and replay range along with the bars. Test both the first set and a week change, including the week when the replay slider first appears.
 - 2026-11-17: "import" was both a banned word on the Guide and the name of the health-data Import button on the Guide's watch card. The check leaves that card out by element (as it does the equipment tier), and copy that had to say what excluding imports cost was phrased without the word ("what buying only from South African shops gave up").
 - 2026-11-17: Dis-Chem's JSON-LD offer price is the special (R391.49) while the shelf price is R434.99; a drift tool comparing the offer price would call every special a price change. The evidence records `special`, and a match is a hand check.
 - 2026-11-17: The live drift run on 17 Nov met bot checks at Wellness Warehouse (a "Verifying your connection" page, even for the Shopify .js record), Dis-Chem and Faithful to Nature: those lines are "check by hand", and the Shopify path now says it got a web page instead of crashing on JSON.parse. Woolworths' catalogue search missed a live product (Organic Potatoes 1.5 kg) and reported it missing; the tool now reads the product's own page first.
@@ -282,6 +298,15 @@ See CLAUDE.md §6 for the numbered list. Additions:
 - 2026-12-21: a long run of the suite is started with `QA_TRACE=1` and its stderr kept in a file, so a crash or a slow section has a timeline (one "seconds ok|FAIL name" line a check).
 - 2026-12-21: "Promise was collected" came through the suite's own catch in both GitHub runs, so it was an awaited page evaluation whose promise the browser's garbage collector took, not a stray rejection. Where it was is still unknown (K85). The crash line added in v19 names the last three checks, which is what was missing on 11 Dec.
 - 2026-12-21: before merging the default branch into a long-lived branch, list what the default branch alone holds (`git rev-list HEAD..origin/main`, `git diff --quiet HEAD origin/main -- fpl`). Here it was one commit on a September copy of the app and nothing under `fpl/`; with anything else there, "keep mine" would have deleted another stream's work at merge time.
+
+## 22 Dec 2026 - v19.4 (K92, a redraw in place)
+
+- Keeping a page in place keeps everything the rebuild used to reset. The rebuild also set the date fields to today; the first version of `trackRefresh()` did not, so after midnight a weigh-in would have replaced yesterday's. Before a rebuild is replaced by a patch, list every value the rebuild set, not only what it drew.
+- `renderHome()` marks the new day as seen, so `dayRoll()` does not fire after a background redraw. Whatever is redrawn in that pass has to handle the new date itself.
+- Do not put a redraw off with a timer. The first version left Regions stale while he typed; the second redrew it 400 ms after he left the field, and that stopped Play, replaced a list he had just opened and cleared a refused number. The third updates what is around the field at once and has nothing to run later.
+- Home and Track > Regions hold blocks of the same id (`gmQuests`, `gmWeeks`); `getElementById` finds Home's. Look them up inside the pane, in the app and in the checks.
+- A list's position number (`data-dell`) is not the row's identity. Match by everything the row says: date and lift alone matched two tests of one day, and Delete took the wrong one.
+- A check for "the row keeps its place" has to add the new row between the first row in sight and the row under test; added at the top, any anchor passes.
 
 ## 22 Dec 2026 - v19.3 (the first build from Claude Code after the move)
 

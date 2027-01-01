@@ -6,6 +6,7 @@ cd "$(dirname "$0")/.."
 # The user lives in Johannesburg (UTC+2). Every date the app derives must be right in that zone, so the whole suite runs in it.
 export TZ=Africa/Johannesburg
 node --check src/app_full.js
+node --test qa/backup_recovery.cjs
 python3 build.py
 cp dist/ComebackBlueprint.html qa/ComebackBlueprint.html
 # The whole suite takes about ten minutes. Run it as a background job and poll the output file: a foreground tool call with a ten-minute limit kills Chromium inside section AE ("Navigating frame was detached").
