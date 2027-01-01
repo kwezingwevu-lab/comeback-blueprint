@@ -5587,7 +5587,24 @@ function ggFlat(el,data,onPick){
     if(dead || !id || !rect.width || !rect.height)return;
     const x=Math.floor((e.clientX-rect.left)*w/rect.width),y=Math.floor((e.clientY-rect.top)*h/rect.height);
     if(x<0 || x>=w || y<0 || y>=h)return;
-    const key=keys[id[y*w+x]-1];
+    let key=keys[id[y*w+x]-1];
+    // Keep exact hits. For fingers use the nearest visible muscle within
+    // a 12 CSS pixel circle, independent of the backing canvas density.
+    if((!key || key==="body") && (e.pointerType==="touch" ||
+       (window.matchMedia && window.matchMedia("(pointer: coarse)").matches))){
+      const sx=rect.width/w,sy=rect.height/h,rx=Math.ceil(12/sx),ry=Math.ceil(12/sy);
+      const cx=e.clientX-rect.left,cy=e.clientY-rect.top;
+      let best=12*12;
+      for(let j=Math.max(0,y-ry);j<=Math.min(h-1,y+ry);j++){
+        const dy=(j+.5)*sy-cy;
+        for(let i=Math.max(0,x-rx);i<=Math.min(w-1,x+rx);i++){
+          const candidate=keys[id[j*w+i]-1];
+          if(!candidate || candidate==="body")continue;
+          const dx=(i+.5)*sx-cx,dist=dx*dx+dy*dy;
+          if(dist<=best){best=dist;key=candidate;}
+        }
+      }
+    }
     if(key && key!=="body")onPick(key);
   }
   cv.style.cssText="display:block;width:100%;height:100%;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent";
@@ -5655,9 +5672,9 @@ function fnBtnHTML(slot){return `<button type="button" class="btn btn-ghost fn-o
 function fnBtnTxt(){return _fn.sel?"Exercises for "+fnName(_fn.sel).toLowerCase():"Find an exercise by muscle";}
 function fnBtnSync(){document.querySelectorAll(".fn-open").forEach(b=>b.textContent=fnBtnTxt());}
 function ggEntry(slot){
-  return `<button type="button" class="gg-entry" id="gg-${slot}" onclick="fnOpen(this)" aria-haspopup="dialog">
+  return `<div class="mc-links"><button type="button" class="gg-entry" id="gg-${slot}" onclick="fnOpen(this)" aria-haspopup="dialog">
     <svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="4" r="2"/><path d="M3 5v3l4 3 1 5-1 5m14-16v3l-4 3-1 5 1 5M3 8l4-1 5 2 5-2 4 1M9 21l3-5 3 5m-6-9 3 1 3-1"/></svg>
-    Gym Guide</button>`;
+    Gym Guide</button>${mcEntry(slot)}</div>`;
 }
 function ggTargets(m){
   const ids={quadriceps:REGION.quads,hamstrings:REGION.hamstrings,glutes:REGION.glutes,calves:REGION.calves,
@@ -5723,6 +5740,7 @@ function ggMount(flat){
   const data=_fn.data=gmMeshData();
   const pick=k=>{
     const m=fnMuscleOf(null,k);
+    if(_fn.mc){mcToggle(m,true);return;}
     if(!m||!GG_MUSCLES.includes(m))return;
     _fn.m=m;_fn.all=false;
     ggHighlight(false);fnDraw(true);
@@ -5742,7 +5760,8 @@ function ggMount(flat){
   _fn.map=h;
   ggBy("ggHero").classList.toggle("gg-no-map",!h);
   ggBy("ggTurns").hidden=!h;
-  if(h)ggHighlight(true);
+  if(_fn.mc){ggFace("front");mcMode();}
+  else if(h)ggHighlight(true);
   else ggBy("ggHint").textContent="Choose a muscle from the list.";
 }
 function ggStop(){
@@ -5760,10 +5779,11 @@ function ggLast(e,loc){
   const top=prev.sets.reduce((a,b)=>b.w>a.w||b.w===a.w&&b.r>a.r?b:a);
   return `<p class="gg-last">Last session · ${esc(prev.date)} · ${top.w?top.w+" kg × ":""}${top.r} reps</p>`;
 }
-function ggDemo(el,e,loc){
+function ggDemo(el,e,loc,preview){
   const sp=demoSpec(e,loc),key=demoKey(e,loc),can3=sp&&typeof demo3dOK==="function"&&demo3dOK(key);
-  const cue=loc==="home"&&HOME_SUB[e.id]?HOME_SUB[e.id].h:e.how;
-  el.innerHTML=`<p>${esc(cue||"")}</p>${ggLast(e,loc)}`;
+  const cue=preview?preview.cue:loc==="home"&&HOME_SUB[e.id]?HOME_SUB[e.id].h:e.how;
+  if(sp&&preview)sp.name=preview.n;
+  el.innerHTML=`<p>${esc(cue||"")}</p>${preview?"":ggLast(e,loc)}`;
   if(!sp||(loc==="home"&&HOME_SUB[e.id]&&!key.startsWith("home:")))return;
   const p=_fn.player={el,h:null,obs:null};
   const ui=document.createElement("div");
@@ -5778,7 +5798,7 @@ function ggDemo(el,e,loc){
     host.replaceChildren();
     p.h=window.ExDemo.mount(host,sp,{...opts,speed:slow.classList.contains("on") ? 0.5 : 1});
     play.textContent="Play";if(dim)ggPress(dim,false);
-    caption.textContent=sp.note||"Drag to change the viewing angle.";
+    caption.textContent=(!preview&&sp.note)||"Drag to change the viewing angle.";
   };
   try{basic();}catch(_){ui.remove();ggStop();return;}
   play.onclick=()=>{if(p.h.playing())ggPause();else{p.h.play();play.textContent="Pause";}};
@@ -5795,7 +5815,7 @@ function ggDemo(el,e,loc){
         speed:slow.classList.contains("on") ? 0.5 : 1,onLost:()=>{if(_fn.player===p)basic();}});
       if(!h)throw Error("Missing 3D player");
       old.destroy();p.h=h;ggPress(dim,true);if(was)h.play();
-      caption.textContent=window.EX3D_MAP[key].n||"Drag to change the viewing angle.";
+      caption.textContent=(preview?preview.n:window.EX3D_MAP[key].n)||"Drag to change the viewing angle.";
     }catch(_){
       if(_fn.player===p){while(host.childNodes.length>1)host.lastChild.remove();caption.textContent="3D is unavailable here. The illustrated demo still works.";}
     }finally{dim.disabled=false;}
@@ -5809,7 +5829,7 @@ function fnKey(e){
   const s=ggBy("fnSheet");if(!s)return;
   if(e.key==="Escape"){e.preventDefault();e.stopPropagation();fnClose();return;}
   if(e.key!=="Tab")return;
-  const f=[...s.querySelectorAll('button,select,input,a[href],[tabindex="0"]')].filter(x=>!x.disabled&&x.getClientRects().length);
+  const f=[...s.querySelectorAll('button,select,input,textarea,a[href],[tabindex="0"]')].filter(x=>!x.disabled&&x.getClientRects().length);
   const i=f.indexOf(document.activeElement);
   if(!f.length||(i>=0&&i<f.length-1&&!e.shiftKey)||(i>0&&e.shiftKey))return;
   e.preventDefault();f[e.shiftKey?f.length-1:0].focus();
@@ -5825,6 +5845,7 @@ function ggSheet(){
     </div>
     <div id="ggMain">
       <div class="gg-filters">
+        <button type="button" class="mc-link" id="mcLink">${mcIcon()}Muscle Check <span>Build a week →</span></button>
         <div id="ggHero">
           <div id="ggMap"></div>
           <div class="gg-target">
@@ -5901,6 +5922,7 @@ function ggClick(e){
   const t=e.target,b=t.closest("button");
   if(t===ggBy("fnWrap")||b?.id==="fnClose"){fnClose();return;}
   if(!b)return;
+  if(b.id==="mcLink"){mcFocusFromGuide();return;}
   if(b.dataset.ggTool){ggJump(b.dataset.ggTool);return;}
   if(b.dataset.face){ggTurn(b.dataset.face);return;}
   if(b.matches(".gg-move,.fn-row")){ggToggleRow(b);return;}
@@ -5948,7 +5970,8 @@ function fnClose(){
   document.removeEventListener("keydown",fnKey,true);document.removeEventListener("visibilitychange",ggVisibility);
   ggStop();const map=_fn.map;_fn.map=null;if(map)map.destroy();w.remove();
   if(!ggBy("coachWrap"))document.body.classList.remove("ai-lock");
-  if(location.hash==="#gym-guide"){
+  const ownHash=_fn.mc?"#muscle-check":"#gym-guide";_fn.mc=false;
+  if(location.hash===ownHash){
     try{history.replaceState(history.state,"",location.pathname+location.search);}catch(_){}
   }
   const b=ggBy(_fn.ret);if(b)b.focus({preventScroll:true});
@@ -5992,12 +6015,378 @@ function fnDraw(top,libraryOnly){
 // The optional fragment contains no workout information. Enter on Lift so
 // dismissing the dialog leaves a visible trigger and a keyboard return point.
 function ggFromLink(){
-  if(location.hash!=="#gym-guide"||ggBy("fnWrap")||ggBy("coachWrap"))return;
+  if(!["#gym-guide","#muscle-check"].includes(location.hash)||ggBy("coachWrap"))return;
+  const mc=location.hash==="#muscle-check";
+  if(ggBy("fnWrap")){if(mc===!!_fn.mc)return;fnClose();}
   if(!document.querySelector("#view-lift.active #gg-lift"))switchView("lift");
-  fnOpen(ggBy("gg-lift"));
+  if(mc)mcOpen(ggBy("mc-lift"));else fnOpen(ggBy("gg-lift"));
 }
 window.addEventListener("hashchange",ggFromLink);
-if(location.hash==="#gym-guide")requestAnimationFrame(ggFromLink);
+if(["#gym-guide","#muscle-check"].includes(location.hash))requestAnimationFrame(ggFromLink);
+/* Muscle Check. Build an alternative week in memory, independent of the log,
+   the current split, current loads, cloud storage and the account backup. */
+const MC_AREAS=[
+  ["chest","shoulders","biceps","triceps","forearms","traps","lats","middle back"],
+  ["abdominals","lower back","glutes","quadriceps","hamstrings","calves","abductors","adductors"]
+];
+const MC_ALL=MC_AREAS.flat();
+const MC_BASE=["chest","middle back","quadriceps","glutes","abdominals"];
+const MC_DAY=["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
+const MC_SCHEDULE={2:[0,3],3:[0,2,4],4:[0,1,3,4],5:[0,1,2,4,5]};
+const MC_OPT={goal:["Build muscle","Strength","Get fit"],level:["Beginner","Experienced"],kit:["Bodyweight","Dumbbells","Full gym"],days:[2,3,4,5]};
+const MC_ADVICE=[
+  "Use a steady lowering phase and keep tension through a comfortable range.",
+  "Rest fully between sets. Practise each rep with consistent technique before increasing resistance.",
+  "Keep a steady pace. Take longer rests whenever you need them to maintain good form."
+];
+const MC_HELP=[
+  "Start with 5–10 minutes of easy movement, then practise the first exercise with lighter resistance.",
+  "Use a comfortable range. Finish with 2–3 good reps in reserve. For holds, stop before your form changes.",
+  "Once every set feels controlled at the top of the range, add a little resistance or use a slightly harder variation.",
+  "Keep recovery days easy. Stop if you feel unwell or have sharp pain. Seek qualified advice for injuries or health concerns."
+];
+const MC_URL="https://muscle-check.justabbey64.chatgpt.site/";
+let _mc=null;
+function mcDefaults(focus){
+  return {target:MC_ALL.includes(focus)?[focus]:MC_BASE.slice(),kit:LOC==="home"?1:2,goal:0,level:0,days:3,part:MC_AREAS[1].includes(focus)?1:0};
+}
+function mcBuild(p){
+  const picked=MC_ALL.filter(m=>p.target.includes(m));
+  if(!picked.length||!Object.keys(MC_OPT).every(k=>k==="days"?MC_OPT.days.includes(p.days):Number.isInteger(p[k])&&!!MC_OPT[k][p[k]]))return null;
+  const split=p.days>=4;
+  const week=MC_SCHEDULE[p.days].map((d,i)=>({d,items:[],type:split?(i%2?"Lower body & core":"Upper body"):"Full body"}));
+  const add=(m,limit)=>{
+    const pool=week.filter((day,i)=>(!split||i%2===+MC_AREAS[1].includes(m))&&day.items.length<limit&&!day.items.some(x=>x.m===m));
+    if(!pool.length)return;
+    const day=pool.reduce((x,y)=>x.items.length<=y.items.length?x:y);
+    day.items.push({m,move:MC_MOVES[m][p.kit],focus:picked.includes(m)});
+  };
+  // Distribute every priority once before any repeats. Balance each half of
+  // the split, keeping at least a day between sessions for the same target.
+  const base=split?[...MC_BASE,"shoulders","lats","hamstrings"]:MC_BASE;
+  const all=[...new Set([...picked,...base])];
+  all.forEach(m=>add(m,8));
+  picked.forEach(m=>add(m,5));
+  base.filter(m=>!picked.includes(m)).forEach(m=>add(m,3));
+  const total=Object.fromEntries(all.map(m=>[m,0]));
+  for(const day of week){
+    day.items.sort((a,b)=>Number(!!b.move.compound)-Number(!!a.move.compound)||Number(b.focus)-Number(a.focus));
+    for(const row of day.items){
+      const x=row.move,strong=p.goal===1&&x.compound&&!x.hold;
+      row.sets=row.focus?(p.level&&day.items.length<=5&&p.goal!==2?3:2):(p.level?2:1);
+      row.reps=(x.hold?(p.level?"20–30 sec":"10–20 sec"):strong?(p.level?"5–8 reps":"6–8 reps"):p.goal===1?"6–10 reps":p.goal===2?"10–15 reps":"8–12 reps")+(x.side?" per side":"");
+      row.rest=strong?"2–3 min":p.goal===1?"90–120 sec":p.goal===2?"60 sec":x.compound?"90–120 sec":"60–90 sec";
+      total[row.m]+=row.sets;
+    }
+    day.sets=day.items.reduce((sum,x)=>sum+x.sets,0);
+  }
+  return {week,picked,advice:MC_ADVICE[p.goal],summary:[MC_OPT.goal[p.goal],MC_OPT.level[p.level],MC_OPT.kit[p.kit]].join(" · "),total,sets:week.reduce((s,d)=>s+d.sets,0)};
+}
+function mcDose(x){return x.sets+" × "+x.reps+" · Rest "+x.rest;}
+function mcText(plan){
+  const lines=["MUSCLE CHECK   /   "+plan.week.length+" training days",plan.summary,"Focus on "+plan.picked.map(fnName).join(", "),"",...MC_HELP.slice(0,2),plan.advice];
+  for(const [i,name] of MC_DAY.entries()){
+    const day=plan.week.find(x=>x.d===i);
+    lines.push("",name.toUpperCase()+"  ·  "+(day?day.type:"Recovery"));
+    if(day)day.items.forEach((x,j)=>lines.push((j+1)+". "+x.move.n+"  /  "+fnName(x.m)+(x.focus?"":" (support)"),"   "+mcDose(x),"   "+x.move.kit+" · "+x.move.cue));
+  }
+  lines.push("","DIRECT SETS THIS WEEK  ·  "+plan.sets+" total","Only the primary target counts. Each left/right pair counts as one set.");
+  for(const [m,n] of Object.entries(plan.total))lines.push(fnName(m)+(plan.picked.includes(m)?"":" (support)")+"  "+n);
+  return lines.concat(["",...MC_HELP.slice(2),"","Alternative week. Keep it separate from your regular programme."]).join("\n");
+}
+
+// Each row runs from no equipment to dumbbells to full gym.
+// Demo IDs reference the existing motion library only, never its training loads.
+const MC_MOVES = {
+  chest:[
+    {n:"Floor push-up",kit:"Bodyweight",cue:"Keep your body in a straight line as you lower your chest between your hands. Press back up, using your knees if needed.",id:"pb7"},
+    {n:"Dumbbell floor press",kit:"Two dumbbells",cue:"Lie on your back with knees bent. Pause as your upper arms touch the floor, then press over your chest.",id:"pb3",loc:"home",compound:true},
+    {n:"Machine chest press",kit:"Chest press machine",cue:"Set the handles at mid-chest and keep your back against the pad. Press smoothly and control the return.",id:"pb3",compound:true}
+  ],
+  shoulders:[
+    {n:"Self-resisted lateral raise",kit:"Bodyweight",cue:"Place your opposite palm just above your elbow. Lift your arm out to the side against gentle pressure, stopping below shoulder height.",side:true},
+    {n:"Dumbbell lateral raise",kit:"Two dumbbells",cue:"With soft elbows, lift the weights out and slightly forward. Keep your shoulders down and lower slowly.",id:"pa6"},
+    {n:"Seated shoulder press",kit:"Two dumbbells + bench",cue:"Sit against an upright backrest with wrists above elbows. Press overhead without arching your back.",id:"pb4",compound:true}
+  ],
+  biceps:[
+    {n:"Self-resisted curl",kit:"Bodyweight",cue:"Keep one elbow by your ribs, palm up. Press down gently on that forearm with your other hand as you curl and lower.",side:true},
+    {n:"Standing dumbbell curl",kit:"Two dumbbells",cue:"Start with palms forward and elbows tucked in. Curl without swinging, then lower under control.",id:"ua6",loc:"home"},
+    {n:"EZ-bar curl",kit:"EZ bar",cue:"Hold the angled grips with palms up. Keep elbows beside your waist as you lift and lower the bar.",id:"ua6"}
+  ],
+  triceps:[
+    {n:"Narrow knee push-up",kit:"Bodyweight",cue:"Start on your knees with hands under your shoulders. Keep elbows close as you lower your chest and press back up."},
+    {n:"Overhead triceps extension",kit:"One dumbbell",cue:"Hold one dumbbell securely in both hands overhead. Keep ribs down as you bend your elbows a comfortable distance and straighten them.",id:"pa7",loc:"home"},
+    {n:"Rope pushdown",kit:"High cable + rope",cue:"Pin your elbows to your sides and press the rope toward your thighs. Let your forearms return slowly.",id:"pb6"}
+  ],
+  forearms:[
+    {n:"Wrist extension hold",kit:"Bodyweight",cue:"Keep your elbow bent and palm down. Try to lift the back of your hand into your other palm without moving the wrist.",side:true,hold:true},
+    {n:"Dumbbell reverse curl",kit:"Two dumbbells",cue:"Stand with palms toward your thighs. Curl light weights with your wrists straight and elbows still.",id:"lb7",loc:"home"},
+    {n:"Barbell reverse curl",kit:"Straight bar",cue:"Take a shoulder-width overhand grip. Curl the bar without letting your wrists bend or your torso sway.",id:"lb7"}
+  ],
+  traps:[
+    {n:"Prone Y raise",kit:"Bodyweight",cue:"Lie face down and reach your arms into a Y, thumbs up. Lift your hands slightly while keeping your neck relaxed."},
+    {n:"Dumbbell shrug",kit:"Two dumbbells",cue:"Stand tall with weights by your sides. Raise both shoulders straight up, pause and lower without rolling.",id:"la8",loc:"home"},
+    {n:"Barbell shrug",kit:"Barbell",cue:"Hold the bar in front of your thighs with straight arms. Lift your shoulders vertically, pause and lower slowly.",id:"la8"}
+  ],
+  lats:[
+    {n:"Self-resisted pulldown",kit:"Bodyweight",cue:"Reach one elbow forward to shoulder height and cup it from below with your other hand. Pull the elbow toward your ribs against gentle upward pressure.",side:true},
+    {n:"One-arm dumbbell row",kit:"One dumbbell",cue:"Stagger your feet, hinge forward and brace one hand on your front thigh. Draw the other elbow toward your hip without twisting.",side:true,id:"la3",loc:"home",compound:true},
+    {n:"Straight-arm pulldown",kit:"High cable + bar",cue:"Hinge slightly and keep a soft bend in your elbows. Sweep the bar toward your thighs without rocking.",id:"lb4"}
+  ],
+  "middle back":[
+    {n:"Prone W squeeze",kit:"Bodyweight",cue:"Lie face down with bent elbows forming a W. Lift your hands and elbows slightly as you draw your shoulder blades together."},
+    {n:"Bent-over reverse fly",kit:"Two dumbbells",cue:"Hinge forward with a neutral back. Raise light weights out to the sides, gently bringing your shoulder blades together.",id:"la5"},
+    {n:"Seated cable row",kit:"Seated row cable",cue:"Sit tall and pull the handle toward your lower ribs. Pause with shoulder blades together and return without leaning back.",id:"lb2",compound:true}
+  ],
+  "lower back":[
+    {n:"Bird dog",kit:"Bodyweight",cue:"From hands and knees, reach one arm and the opposite leg away. Keep your hips level and back still as you return.",side:true},
+    {n:"Suitcase hold",kit:"One dumbbell",cue:"Hold the weight at one side and stand tall with shoulders level. Breathe smoothly and resist leaning toward the weight.",side:true,hold:true},
+    {n:"45° back extension",kit:"Back extension bench",cue:"Secure your feet and set the pad just below your hips. Hinge forward, then lift only until your body forms a straight line.",id:"ga8"}
+  ],
+  abdominals:[
+    {n:"Dead bug",kit:"Bodyweight",cue:"Lie on your back with arms up and knees over hips. Lower one heel and the opposite arm only as far as your back stays steady.",side:true},
+    {n:"Dumbbell crunch",kit:"One dumbbell",cue:"Lie with knees bent and hold a light weight against your chest. Exhale as you curl your shoulders just off the floor."},
+    {n:"Kneeling cable crunch",kit:"High cable + rope",cue:"Kneel with rope ends beside your head. Draw your ribs toward your hips while keeping your hips still.",id:"gb7"}
+  ],
+  glutes:[
+    {n:"Glute bridge",kit:"Bodyweight",cue:"Lie on your back with feet flat and knees bent. Push through your feet until hips and shoulders line up with your knees."},
+    {n:"Dumbbell glute bridge",kit:"One dumbbell",cue:"Lie with feet planted and steady a dumbbell across your hips with both hands. Squeeze your glutes to lift without arching your back."},
+    {n:"Barbell hip thrust",kit:"Padded barbell + bench",cue:"Set your upper back on a stable bench and centre the padded bar over your hips. Drive through your feet until your torso is level.",id:"gb3",compound:true}
+  ],
+  abductors:[
+    {n:"Side-lying leg lift",kit:"Bodyweight",cue:"Lie on your side with hips stacked and bottom knee bent. Lift the straight top leg a short distance without turning your toes up.",side:true},
+    {n:"Weighted side leg lift",kit:"One dumbbell",cue:"Lie on your side and steady a light dumbbell against your outer thigh above the knee. Lift the top leg without rolling your hips.",side:true},
+    {n:"Seated hip abduction",kit:"Hip abduction machine",cue:"Sit with the pads outside your thighs. Open your legs through a comfortable range and let the pads return slowly."}
+  ],
+  quadriceps:[
+    {n:"Bodyweight squat",kit:"Bodyweight",cue:"Set your feet about shoulder-width apart and bend hips and knees together. Keep heels grounded and knees tracking over toes."},
+    {n:"Goblet squat",kit:"One dumbbell",cue:"Hold the weight close to your chest. Squat to a comfortable depth, then press through your whole foot to stand.",compound:true},
+    {n:"Leg press",kit:"Leg press machine",cue:"Keep your hips and back against the pad. Lower until just before your pelvis curls, then press without snapping your knees straight.",id:"ga3",compound:true}
+  ],
+  adductors:[
+    {n:"Inner thigh lift",kit:"Bodyweight",cue:"Lie on your side and plant your top foot in front of your bottom knee. Lift the straight bottom leg a little, then lower slowly.",side:true},
+    {n:"Wide goblet squat",kit:"One dumbbell",cue:"Hold a dumbbell at your chest and take a comfortable wide stance. Lower with knees following your toes and stand smoothly.",compound:true},
+    {n:"Seated hip adduction",kit:"Hip adduction machine",cue:"Start with the pads inside your thighs at a comfortable width. Squeeze inward and control the return without forcing a stretch."}
+  ],
+  hamstrings:[
+    {n:"Heel dig bridge hold",kit:"Bodyweight",cue:"Lie on your back with knees bent and heels slightly forward. Lift your hips a little and draw your heels toward you without letting them slide.",hold:true},
+    {n:"Dumbbell Romanian deadlift",kit:"Two dumbbells",cue:"Soften your knees and push your hips back, keeping the weights close to your legs. Stand when you feel tension in your hamstrings.",id:"ga2",loc:"home",compound:true},
+    {n:"Seated leg curl",kit:"Leg curl machine",cue:"Align your knees with the machine pivot and secure the thigh pad. Curl your heels down and return slowly.",id:"ga6"}
+  ],
+  calves:[
+    {n:"Standing calf raise",kit:"Bodyweight",cue:"Stand with feet hip-width apart on level ground. Rise onto the balls of both feet, pause and lower slowly."},
+    {n:"Dumbbell calf raise",kit:"Two dumbbells",cue:"Stand on level ground with a weight at each side. Rise on both feet and lower with even pressure across your toes."},
+    {n:"Standing machine calf raise",kit:"Calf raise machine",cue:"Place the balls of your feet securely on the platform. Keep knees soft as you lift your heels and lower in control.",id:"ga7"}
+  ]
+};
+
+function mcIcon(){
+  return '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-13 5 3 3 5-6"/></svg>';
+}
+function mcEntry(slot){
+  return `<button type="button" id="mc-${slot}" class="gg-entry mc-entry" aria-haspopup="dialog" onclick="mcOpen(this)">${mcIcon()}Muscle Check</button>`;
+}
+function mcOptions(k,label){
+  return `<div class="mc-control"><span>${label}</span><div class="seg" role="group" aria-label="${label}">${MC_OPT[k].map((v,i)=>`<button type="button" data-mc-key="${k}" data-mc-choice="${k==="days"?v:i}">${v}</button>`).join("")}</div></div>`;
+}
+function mcSheet(){
+  return `<div class="coach-sheet mc-sheet" id="fnSheet" role="dialog" aria-modal="true" aria-labelledby="fnTitle" tabindex="-1">
+    <div class="coach-head"><h2 id="fnTitle">Muscle Check</h2>
+      <a href="${MC_URL}"${inArtifact()?"":' target="_blank"'} rel="noopener noreferrer" aria-label="Open the original Muscle Check website" class="gg-site">Source ↗</a>
+      <button type="button" class="coach-x" id="fnClose" aria-label="Close Muscle Check"><svg width="20" height="20" viewBox="0 0 20 20" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 4l12 12M4 16 16 4"/></svg></button>
+    </div>
+    <div id="mcMain">
+      <div id="mcSetup">
+        <section class="mc-targets" aria-label="Select muscle groups">
+          <div class="mc-line"><h3>Target muscles</h3><button type="button" id="mcAll">Full body</button><button type="button" id="mcClear">Clear</button></div>
+          <div class="mc-stage" id="ggHero">
+            <div class="mc-figure">
+              <div id="ggMap"></div>
+              <div id="ggTurns" role="group" aria-label="Viewing angle">${["front","side","back"].map(v=>`<button type="button" data-face="${v}">${fnName(v)}</button>`).join("")}</div>
+            </div>
+            <div class="mc-target-list">
+              <div class="seg mc-part" role="group" aria-label="Choose list"><button type="button" data-part="0">Upper</button><button type="button" data-part="1">Lower + core</button></div>
+              ${MC_AREAS.map((a,i)=>`<div data-area="${i}">${a.map(m=>`<button type="button" data-muscle="${m}">${fnName(m)}<span aria-hidden="true"></span></button>`).join("")}</div>`).join("")}
+            </div>
+          </div>
+          <small id="ggHint">Tap the figure or choose from the list.</small>
+        </section>
+        <section class="mc-routine" aria-label="Routine settings">
+          <h3>Your routine</h3>
+          ${mcOptions("goal","Goal")}${mcOptions("level","Experience")}${mcOptions("kit","Equipment")}${mcOptions("days","Days per week")}
+          <p class="mc-help">Your choices get priority. The plan adds supporting exercises for balance and leaves your current workout unchanged.</p>
+        </section>
+      </div>
+      <div id="mcWeek" hidden></div>
+    </div>
+    <div class="mc-foot" id="mcDraft"><div id="mcCount" role="status"></div><button type="button" id="mcBuild" class="btn btn-gold">Build my week <span aria-hidden="true">→</span></button></div>
+    <div class="mc-foot" id="mcExport" hidden><button type="button" id="mcEdit">Edit plan</button><button type="button" id="mcDownload" class="btn btn-gold">Download plan ↓</button></div>
+  </div>`;
+}
+function mcMode(sel){
+  const a=_mc.target;
+  document.querySelectorAll("#mcSetup [data-mc-key]").forEach(b=>ggPress(b,+b.dataset.mcChoice===_mc[b.dataset.mcKey]));
+  document.querySelectorAll("#mcSetup [data-part]").forEach(b=>ggPress(b,+b.dataset.part===_mc.part));
+  document.querySelectorAll("#mcSetup [data-area]").forEach(el=>el.hidden=+el.dataset.area!==_mc.part);
+  document.querySelectorAll("#mcSetup [data-muscle]").forEach(b=>ggPress(b,a.includes(b.dataset.muscle)));
+  ggBy("mcBuild").disabled=!a.length;
+  ggBy("mcClear").disabled=!a.length;
+  ggBy("mcAll").disabled=a.length===MC_ALL.length;
+  ggBy("mcCount").innerHTML=a.length?`<b>${a.length} selected</b><small>${_mc.days} training days</small>`:"Select a muscle";
+  if(!_fn.map)ggBy("ggHint").textContent="Choose your targets from the list.";
+  if(_fn.map){
+    const keys=_fn.data.groups.filter(g=>a.includes(fnMuscleOf(null,g.key))).map(g=>g.key);
+    if(_fn.map.update){
+      const vals={};
+      for(const g of _fn.data.groups)vals[g.key]={band:keys.includes(g.key)?1:0,t:1};
+      _fn.map.update(vals,"Target muscles · "+(a.map(fnName).join(", ")||"None selected"));
+    }
+    _fn.map.select(keys);
+    if(sel){
+      if(["abductors","adductors"].includes(sel))ggTurn("side");
+      else ggTurn(["triceps","traps","middle back","lower back","lats","hamstrings","glutes","calves"].includes(sel)?"back":"front");
+    }
+    ggBy("ggHint").textContent=a.some(x=>x==="abductors"||x==="adductors")?"Use the list to choose inner thighs and outer hips.":_fn.map.update?"Drag to turn. Tap a muscle or choose from the list.":"Tap a muscle or use the list. Use the buttons to turn.";
+  }
+}
+function mcToggle(m,fromMap){
+  if(!MC_ALL.includes(m))return;
+  const add=!_mc.target.includes(m);
+  _mc.target=add?_mc.target.concat(m):_mc.target.filter(x=>x!==m);
+  _mc.part=MC_AREAS[1].includes(m)?1:0;
+  mcMode(add&&!fromMap?m:null);
+}
+function mcDropMap(){
+  const map=_fn.map;_fn.map=null;
+  if(map)map.destroy();
+}
+function mcShowSetup(){
+  ggStop();
+  ggBy("mcSetup").hidden=ggBy("mcDraft").hidden=false;
+  ggBy("mcWeek").hidden=ggBy("mcExport").hidden=true;
+  ggBy("mcWeek").replaceChildren();
+  ggBy("mcMain").scrollTop=0;
+  const sheet=ggBy("fnSheet");sheet.focus({preventScroll:true});
+  mcMode();
+  requestAnimationFrame(()=>{
+    if(!sheet.isConnected||ggBy("mcSetup").hidden||_fn.map)return;
+    ggMount(false);
+    if(_mc.target.length===1)mcMode(_mc.target[0]);
+  });
+}
+function mcOpen(b){
+  if(ggBy("fnWrap"))return;
+  if(!_mc)_mc=mcDefaults();
+  Object.assign(_fn,{mc:true,ret:b?.id});
+  const w=document.createElement("div");w.id="fnWrap";w.className="coach-wrap";w.innerHTML=mcSheet();
+  document.body.appendChild(w);document.body.classList.add("ai-lock");
+  w.addEventListener("click",mcClick);
+  document.addEventListener("keydown",fnKey,true);document.addEventListener("visibilitychange",ggVisibility);
+  mcShowSetup();
+}
+function mcFocusFromGuide(){
+  const b=ggBy(_fn.ret);
+  const m=_fn.m;
+  fnClose();
+  if(!_mc)_mc=mcDefaults(m);
+  else if(MC_ALL.includes(m)){
+    if(!_mc.target.includes(m))_mc.target.push(m);
+    _mc.part=MC_AREAS[1].includes(m)?1:0;
+  }
+  mcOpen(b);
+}
+function mcDay(n){
+  ggStop();_mc.active=n;
+  const day=_mc.plan.week.find(x=>x.d===n);
+  document.querySelectorAll("#mcDays button").forEach(b=>ggPress(b,n===+b.dataset.day));
+  const box=ggBy("mcSession");
+  box.innerHTML=`<div class="mc-line"><h3>${MC_DAY[n]}</h3><small>${day?day.type+" · "+day.sets+" sets":"Recovery"}</small></div>`+(day?
+    '<p class="mc-help">'+MC_HELP[0]+'</p><ol class="fn-plan">'+day.items.map((x,i)=>`<li>
+    <button type="button" class="gg-move mc-move" data-idx="${i}" aria-expanded="false" aria-controls="mcMove${i}">
+      <i aria-hidden="true">${i+1}</i><span><b>${esc(x.move.n)}</b><small class="mc-dose">${esc(mcDose(x))}</small>
+      <small>${fnName(x.m)} · ${esc(x.move.kit)}${x.focus?"":" · Support"}</small></span>
+      <span class="mc-chevron" aria-hidden="true"></span>
+    </button><div class="gg-extra" id="mcMove${i}" hidden></div></li>`).join("")+"</ol>":
+    '<p class="mc-help">No lifting planned. Rest or choose some easy movement if it feels comfortable.</p>');
+}
+function mcDetails(b){
+  const pane=b.nextElementSibling,opening=pane.hidden;
+  ggStop();
+  document.querySelectorAll('#mcSession [data-idx]').forEach(x=>{
+    x.setAttribute("aria-expanded","false");x.nextElementSibling.hidden=true;x.nextElementSibling.replaceChildren();
+  });
+  if(opening){
+    b.setAttribute("aria-expanded","true");pane.hidden=false;
+    const x=_mc.plan.week.find(x=>x.d===_mc.active).items[+b.dataset.idx].move;
+    if(x.id&&EXMAP[x.id])ggDemo(pane,{id:x.id,name:x.n},x.loc||"gym",x);
+    else pane.innerHTML="<p>"+esc(x.cue)+"</p>";
+    if(pane.getBoundingClientRect().bottom>ggBy("mcMain").getBoundingClientRect().bottom)b.scrollIntoView({block:"start"});
+  }
+}
+function mcShowPlan(){
+  const plan=_mc.plan=mcBuild(_mc);if(!plan)return;
+  mcDropMap();
+  ggBy("mcSetup").hidden=ggBy("mcDraft").hidden=true;
+  ggBy("mcWeek").hidden=ggBy("mcExport").hidden=false;
+  ggBy("mcWeek").innerHTML=`
+    <div class="mc-overview"><small>WEEKLY PREVIEW</small><h3 tabindex="-1" id="mcResultTitle">${plan.week.length} training days · ${plan.sets} sets</h3>
+      <p>${plan.summary}</p><div id="mcDays" role="group" aria-label="Select a day">${MC_DAY.map((name,i)=>{
+      const d=plan.week.find(x=>x.d===i);
+      return `<button type="button" data-day="${i}" aria-label="${name}, ${d?d.sets+" sets":"recovery"}">${name.slice(0,3)}<span>${d?d.sets:"Rest"}</span></button>`;
+    }).join("")}</div></div>
+    <div class="mc-panels"><section id="mcSession" aria-live="polite"></section>
+    <section id="mcTotals"><h3>Weekly focus</h3><p class="mc-help">Direct sets per muscle. Each set counts once. Both sides together count as one set.</p>
+      ${Object.entries(plan.total).map(([m,v])=>`<div class="mc-bar${plan.picked.includes(m)?"":" support"}"><span>${fnName(m)}</span><span><i style="width:${v/Math.max(...Object.values(plan.total))*100}%"></i></span><b>${v}</b></div>`).join("")}
+      <p class="mc-legend">Your targets${Object.keys(plan.total).length>plan.picked.length?"<span>Support</span>":""}</p>
+      <h3>Progress safely</h3>${[plan.advice,...MC_HELP.slice(1)].map(h=>'<p class="mc-help">'+h+'</p>').join("")}
+      <p class="mc-help">This is a separate sample week. Avoid adding it on top of your normal schedule.</p>
+      <button id="mcTextBtn" type="button" aria-expanded="false" aria-controls="mcPlain">View full plan as text</button>
+      <textarea readonly hidden id="mcPlain" rows="10" aria-label="Full plan for copying"></textarea>
+    </section></div>`;
+  mcDay(plan.week[0].d);
+  ggBy("mcMain").scrollTop=0;ggBy("mcResultTitle").focus({preventScroll:true});
+}
+function mcPlain(){
+  const t=ggBy("mcPlain");if(!t)return;
+  t.value=mcText(_mc.plan);t.hidden=false;
+  ggBy("mcTextBtn").setAttribute("aria-expanded","true");
+  t.focus();t.select();t.scrollIntoView({block:"center"});
+}
+async function mcDownload(){
+  const name="Muscle-Check-"+_mc.days+"-days.txt",text=mcText(_mc.plan),w=ggBy("mcWeek");
+  if(inArtifact()){
+    const result=await artifactSave(name,text);
+    if(result!=="saved"&&w.isConnected)mcPlain();
+    return;
+  }
+  try{
+    const a=document.createElement("a");
+    const url=URL.createObjectURL(new Blob([text],{type:"text/plain;charset=utf-8"}));
+    a.href=url;a.download=name;document.body.appendChild(a);
+    try{a.click();}finally{a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);}
+  }catch(_){mcPlain();}
+}
+function mcClick(e){
+  const b=e.target.closest("button");
+  if(e.target===ggBy("fnWrap")||b?.id==="fnClose"){fnClose();return;}
+  if(!b)return;
+  const d=b.dataset;
+  if(d.face)return ggTurn(d.face);
+  if(d.muscle)return mcToggle(d.muscle,false);
+  if(d.day!=null)return mcDay(+d.day);
+  if(d.idx!=null)return mcDetails(b);
+  if(d.mcKey){_mc[d.mcKey]=+d.mcChoice;mcMode();return;}
+  if(d.part!=null){_mc.part=+d.part;mcMode();return;}
+  if(b.id==="mcAll"||b.id==="mcClear"){_mc.target=b.id==="mcAll"?MC_ALL.slice():[];mcMode();return;}
+  if(b.id==="mcBuild")mcShowPlan();
+  if(b.id==="mcEdit")mcShowSetup();
+  if(b.id==="mcDownload")mcDownload();
+  if(b.id==="mcTextBtn"){
+    if(ggBy("mcPlain").hidden)mcPlain();
+    else{ggBy("mcPlain").hidden=true;b.setAttribute("aria-expanded","false");}
+  }
+}
+
 
 function gmPick(k,slot){const g=k?gmOfMesh(k):null;gmSelect(g?g.key:null,slot,k);}
 /* One selection for the figure, the line and the bars: a pick on the figure selects the bar row, a bar row selects the muscle on the figure. */
