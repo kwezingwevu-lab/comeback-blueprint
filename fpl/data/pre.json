@@ -1,5 +1,5 @@
 {
- "at": "2027-01-01T06:40:08.043Z",
+ "at": "2027-01-01T07:38:06.709Z",
  "hash": "0725e2e2c555e0a2",
  "claims": {
   "game": "draft",
@@ -3690,7 +3690,7 @@
     },
     "method": "identity",
     "verdict": "within error",
-    "note": "Inside the central 50 / 80 / 90% ranges as simulated: 49% / 81% / 90%; widened by the spread factor 59% / 88% / 95%, conformal 57% / 87% / 94%. No map: the plain ranges hold. The centre (actual / simulated) over all 816 elevens is 1.016 (0.954 to 1.079), on target; on the 16 top-EP elevens alone it is 0.940, too few to say."
+    "note": "Inside the central 50 / 80 / 90% ranges as simulated: 49% / 81% / 90%; widened by the spread factor 59% / 88% / 95%, conformal 57% / 87% / 94%. No map: the plain ranges hold. The centre (actual / simulated) over all 816 elevens is 1.017 (0.955 to 1.079), on target; on the 16 top-EP elevens alone it is 0.940, too few to say."
    },
    {
     "id": "land-odds",
