@@ -1,5 +1,12 @@
 # CHANGELOG.md — what has shipped (newest first)
 
+## 1 January 2027 · Muscle Check
+
+- Open Muscle Check from Lift, Guide, Gym Guide or `#muscle-check`. Tap the figure, choose muscles by name or select the whole body.
+- Compare a two to five day training week across three goals, two experience levels and bodyweight, dumbbell or full gym equipment. The 16 target groups have 48 exercise options and 24 linked demonstrations.
+- Review training and recovery days, change your selections or download a plain text copy. This preview leaves your existing programme, working weights and workout history untouched.
+- The builder works offline. The optional source link opens a separate site without sending selections or history.
+
 ## 1 January 2027 · Gym Guide
 
 - Open Gym Guide from Lift or Guide, or use the `#gym-guide` link. Tap the figure, turn it or select a muscle by name. The plan comes first, with the day, equipment, coaching cue and heaviest set from the last session for that variation. A demonstration can play at half speed or advance one step at a time.

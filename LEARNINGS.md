@@ -1,5 +1,7 @@
 # LEARNINGS.md — gotchas that must never recur (add the day they happen)
 
+- 1 January 2027 · WebKit can report a mouse click after a touch pointer event. The Canvas muscle map checks both touch events and coarse pointers. Search at most 12 CSS pixels around missed taps using the rendered canvas scale, and keep direct hits exact. Test at 320 pixels with WebGL off in both browser engines.
+
 - 2027-01-01 — In offline WebKit, reading a Blob stream can fail even when all the data is in memory. Feed the bundled exercise bytes directly to a ReadableStream. Exercise the finder with the browser offline in both training locations. Preserve the open demo when the library finishes loading.
 
 - 2026-12-31 — Store only the deadline, ring duration and display size of a rest in tab storage. Replaying a saved number of seconds adds time. Restoring an elapsed deadline must not repeat the vibration or beep. Keep the timer independent of shared training data.

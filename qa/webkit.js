@@ -631,6 +631,8 @@ try{await require('./fx_webkit')((n,ok,d)=>T('webkit 4D: '+n,ok,d));}catch(e){T(
   const g=await c.newPage();g.on('pageerror',e=>pe.push(e.message));try{await g.goto('file://'+file,{waitUntil:'load'});await g.waitForFunction(()=>typeof DB==='object'&&!!document.querySelector('.weekstrip [data-iso]'),null,{timeout:15000});if(offline)await c.setOffline(true);r=await g.evaluate(fn);}catch(e){r={err:String(e&&e.message||e).slice(0,200)};}await c.close();r.pe=pe;return r;};
  const probe=require('./gym_guide.cjs'),guideResult=await go('2027-01-06',probe.seed,probe,true);
  T('webkit Gym Guide: map, filters, controls, session isolation and meals',guideResult.ok&&!guideResult.pe.length,JSON.stringify(guideResult));
+ const mcResult=await go('2027-01-06',{},require('./muscle_check.cjs'),true);
+ T('webkit Muscle Check: week builder and log isolation offline',mcResult.ok&&!mcResult.pe.length,JSON.stringify(mcResult));
  const S=(day,iso,ex)=>({id:'wk-'+day+iso,dateISO:iso,day,loc:'gym',entries:{[ex]:[{r:'8',w:'40'}]}}),N=(date,type,dist,time)=>({date,type,dist:dist||5,time:time||1950});
  const tick=()=>{const q=gmQuests().runs;return {t:[...document.querySelectorAll('.weekstrip .wd.done')].map(x=>x.dataset.iso.slice(8)).join(),q:q.done+'/'+q.planned,c:gmSnapshot().complete};};
  const a=await go('2026-12-23',{cb2_sessions:[S('legsA','2026-12-19','ga1'),S('pushA','2026-12-22','pa1')],cb2_runs:[N('2026-12-19','Easy'),N('2026-12-22','Walk',3,2400)]},tick);
