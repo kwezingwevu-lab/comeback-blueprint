@@ -33846,6 +33846,9 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
 /* Forced colours: the system draws the colours, so a control that has no border must keep an edge of its own. */
 @media (forced-colors: active){
   .reveal,.sec-h,.menu-i{outline:1px solid var(--line);outline-offset:-1px}
+  .scout .scout-modes button{outline:1px solid ButtonText;outline-offset:-1px}
+  .scout .scout-modes button[aria-pressed=true]{outline:3px double Highlight;outline-offset:-3px}
+  .scout .scout-modes button:focus-visible{outline:2px solid Highlight;outline-offset:2px}
 }
 .mini{display:flex;flex-wrap:wrap;gap:8px;font-size:11px;color:var(--dim);line-height:1.5;grid-column:1 / -1}
 .mini b{color:var(--text);font-weight:600}
