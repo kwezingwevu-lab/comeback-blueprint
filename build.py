@@ -87,7 +87,11 @@ if (dm/'exdemo.js').exists():
 if extra:
     APP='<script>'+MARK;assert shell.count(APP)==1,'app script tag'
     shell=shell.replace(APP,'\n'.join(extra)+'\n'+APP)
-out=shell.replace(MARK,js)
+# The attributed, filtered data file is checked in. Offline builds never fetch
+# the upstream catalogue or third-party images, videos or previews.
+metadata=(root/'src/movekit.js').read_text(encoding='ascii')
+assert metadata.startswith('const MK_DATA=[') and '</script' not in metadata.lower()
+out=shell.replace(MARK,js+'\n'+metadata)
 dist=root/'dist';dist.mkdir(exist_ok=True)
 (dist/'ComebackBlueprint.html').write_text(out,encoding='utf-8')
 # dist/demo3d is a plain copy of src/demo3d, file for file; a clip that is no longer used does not stay behind
