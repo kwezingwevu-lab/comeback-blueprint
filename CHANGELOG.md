@@ -28,7 +28,8 @@
 
 - On Friday 1 January 2027 the Legs A preview shows Saturday’s five Romanian Deadlift sets and an estimated 107 minutes. If you log a set on Friday, it stays in Friday’s log.
 - Session Length now shows gym and home estimates together. From 2 January, Legs A takes about 107 minutes at the gym or 115 at home.
-- From 2 January, the check-in and weekly review describe the thickness focus.
+- From 2 January, the check-in and weekly review describe the thickness focus. No set, load or rest changed. Checks K101-6 to K101-8.
+- This work sits on the owner's later Lift recovery and phone-framing commits. The manual-backup and cross-tab save guard is unchanged.
 
 ## Unreleased · Lift
 

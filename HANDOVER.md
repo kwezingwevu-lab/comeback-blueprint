@@ -133,6 +133,7 @@ v19.1, build `6b5c2bb70902` (this branch's `dist/`), on 21 and 22 Dec 2026 in th
 
 ## 4. Not proven
 
+- **As of Wed 30 Dec 2026, about 04:20 SAST.** Pull request 28 head is `4324bd5` (manual backup of failed edits, cross-tab save guard). GitHub `QA` run 52614892776 on `40495a5` was cancelled by that push. GitHub `QA` run 52623720117 on `4324bd5` passed every step (Chromium, WebKit, 390 px sweep, faithful `dist/`). Local work on `cursor/fitness-complete-c1ba` sits on `4324bd5` and keeps the owner's storage changes. On that merged tree: backup recovery 12 of 12, Chromium 1289 of 1289, AI 139 of 139, PWA 19 of 19, WebKit 128 of 128. Still not proven: a real iPhone; the page update; the merge; GitHub's run on the K101 commit, which is not pushed. The score stays 96/100.
 - **As of 29 Dec 2026, about 16:10.** The second reading is done, so the "any second reader" part of the next line is closed; Safari and the sweep passed on `d56e300` (`Safari quick check` 52534939348). Still open: the full run on `d56e300`, and what `qa/v21-bench/review_v21_1.md` lists as not covered.
 - **As of 29 Dec 2026, about 15:30, for the v21.1 join:** the whole suite, WebKit, the sweep and the AI suites (GitHub's runs on this push are the first); any second reader (gotchas 78 and 93: the atlas figure, the nine home figures and the card changes were looked at only by the helpers that made them); the atlas licence document word for word (only a shortening reader's quotes were read: K104); everything a real iPhone decides (an up-and-down pinch in Safari, whether the touch listeners slow one-finger scrolling, shadow precision, memory freed by `quit()`, VoiceOver on the slider's words, the date field's height, the atlas figure and the studio picture on the phone). V20j1's slider and cue-line parts were not proved by a planted fault. Still open from before: the clip files loading inside the page's viewer.
 - **As of 29 Dec 2026, about 12:40: the whole suite, WebKit and the sweeps on this head.** GitHub's run on pull request 18 does all three; read it first.
@@ -155,6 +156,7 @@ v19.1, build `6b5c2bb70902` (this branch's `dist/`), on 21 and 22 Dec 2026 in th
 
 ## 5. In flight
 
+- **As of Wed 30 Dec 2026, about 04:20 SAST.** Nothing is running. Local work on `cursor/fitness-complete-c1ba` keeps `4324bd5` and adds K101 items 8, 10 and 11. The commit is local only: not pushed, not merged, not published.
 - **As of 29 Dec 2026, about 15:30:** nothing is running on any machine for this app. Unfinished: v21.1 (heading 2), the eleven findings of the thickness review (K101, `qa/v21-bench/review_thickness.md`), the home-figure decisions (K102), the licence read and notice (K104).
 - **29 Dec 2026, about 12:40.** GitHub's run on pull request 18 for this head. Nothing else is running. His weekly Claude Duet credit read $427 of $500 at 12:24 and all work stops when it is used (LEDGER 63).
 - Six projects to build in (LEDGER 62, IMPROVEMENTS K99): read, two cloned, Blender working; nothing from them is in the app yet.
@@ -165,7 +167,14 @@ v19.1, build `6b5c2bb70902` (this branch's `dist/`), on 21 and 22 Dec 2026 in th
 
 ## 6. Waiting on the owner of the repository
 
-As of 29 Dec 2026, about 15:30 (newest):
+As of Wed 30 Dec 2026, about 04:20 SAST (newest):
+
+- Updating the app's page. Not asked in this session. K110, the Track recovery work, the backup and cross-tab save guard of `4324bd5`, and the K101 wording of items 8, 10 and 11 are not on the page.
+- Merging pull request 28 into pull request 25, and pull request 25 into `main`. Each needs his yes.
+- Programme questions still his: K69-K71, K78-K83, K88-K89, K97, K102(c).
+- The notice that would state a licence for the app's own code (K104). The atlas credit lines already match the licence document.
+
+As of 29 Dec 2026, about 15:30 (older):
 
 - Decided, not waiting: the atlas's muscle shapes. Asked at 14:08 ("Should I build the atlas's muscle shapes into the body map on its share-alike terms?"); he answered at 14:18 in the task: "Build them in" (LEDGER 67). Do not ask again.
 - Not yet asked: updating the page to v21.1 (a new yes; his 12:51 yes covered v21 only); merging pull request 18 into `main`.
@@ -197,7 +206,13 @@ Answered since the last hand-over, and done: the app's page shows v19.3 ("Update
 
 ## 7. Next step
 
-As of 29 Dec 2026, about 15:30, in this order (newest; it replaces the 12:40 list where they differ):
+As of Wed 30 Dec 2026, about 04:20 SAST, in this order (newest):
+
+1. The local commit on `cursor/fitness-complete-c1ba` is not pushed. Pushing it is a separate decision from publishing or merging.
+2. After a push, read GitHub's `QA` run on that commit. A red one is fixed first.
+3. Ask one question: whether to update the page. Merging pull requests 28 and 25 is a separate question.
+
+As of 29 Dec 2026, about 15:30, in this order (older; it replaces the 12:40 list where they differ):
 
 1. Write your name under heading 1. Read GitHub's two runs on the head of pull request 18 (`QA`, about 50 minutes, and `Safari quick check`, about 10). A red one is fixed first, at its cause.
 2. Before Sat 2 Jan 2027, when the thickness sets start on his page: fix the Guide and Lift sentences that the thickness review found contradicting the plan (K101; P1 items 1 to 4 first). They are wording and count-display fixes, no set changes. The page already carries the thickness sets (v21), so these sentences are on his phone from Saturday; the fix reaches the page only with his yes to an update.

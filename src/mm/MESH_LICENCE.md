@@ -22,8 +22,7 @@ licence. It is given as is, without warranty.
 
 ## The terms, as read
 
-The atlas's `License.txt` states no terms itself and names one document, "Z-LICENSE", for all of them. Read on 29 Dec 2026 through a page reader
-that quotes and condenses (the document's own page needs a browser, so its text was **not** checked word for word):
+The atlas's `License.txt` states no terms itself and names one document, "Z-LICENSE", for all of them. The repository files here do not hold that document. Read on 29 Dec 2026 from the document itself (export of the Google document named by `License.txt`). The credit lines below match it. Earlier the same day it had been read only through a page reader that quotes and condenses:
 
 - "All the code and content shared by 'Z-Anatomy' is under CC-BY-SA 4.0" "(Before 2027) or CC-BY-NC-SA 4.0 license (From 2027)."
 - "the integration of (a part of) the model inside an app made to read it requires sharing the modified model" "and the code of this app."
