@@ -182,6 +182,9 @@ function mount0(el,set,opts,made){var tl=opts.tl,M=set.map,K=set.clip.h,cv=docum
     box.push([0,0,0]);})();
   var lo=[9,9,9],hi=[-9,-9,-9];box.forEach(function(p){for(var c=0;c<3;c++){lo[c]=Math.min(lo[c],p[c]);hi[c]=Math.max(hi[c],p[c]);}});
   var mid=[0,1,2].map(function(c){return (lo[c]+hi[c])/2;}),from=unit(K.from),FOVT=Math.tan(6*Math.PI/360),hw=0,hh=0;
+  /* The flat bench rack extends past the lifter’s head. Aim 16 cm toward it
+     before measuring the turn radius so the outer plate and rack fit on narrow screens. */
+  if(M.c==="barbell-bench-press")mid[2]-=.16;
   /* the size holds for every turn, so the figure does not grow and shrink under the finger */
   box.forEach(function(p){var v=[p[0]-mid[0],p[1]-mid[1],p[2]-mid[2]],l=Math.hypot(v[0],v[2]);hw=Math.max(hw,l);hh=Math.max(hh,Math.abs(v[1])*Math.sqrt(1-from[1]*from[1])+l*Math.abs(from[1]));});
   function camera(){var c=Math.cos(yaw),s=Math.sin(yaw),d=[from[0]*c+from[2]*s,from[1],-from[0]*s+from[2]*c],r=unit(cross([0,1,0],d)),u=cross(d,r),asp=w/h,half=Math.max(hh*1.08,Math.min(hw*1.05,hh*3)/asp),D=half/FOVT,eye=[mid[0]+d[0]*D,mid[1]+d[1]*D,mid[2]+d[2]*D],n=D-4,f=D+4,a=1/(FOVT*asp),b=1/FOVT,A=-(f+n)/(f-n),B=-2*f*n/(f-n),tx=-dot(r,eye),ty=-dot(u,eye),tz=-dot(d,eye);
@@ -191,7 +194,16 @@ function mount0(el,set,opts,made){var tl=opts.tl,M=set.map,K=set.clip.h,cv=docum
     var k=lerp(p.k0,p.k1,ease(p.d?Math.min(1,(x-p.t0)/p.d):1)),home=M.s==="top"?0:1,away=Math.abs(k-home),out=p.k0===p.k1?p.k0!==home:p.k0===home;/* a clip that starts at the bottom, shown from the top: the first lift follows the first lowering, on the next side when the sides alternate */
     return {k:k,phase:p,rep:rep,half:out?(home&&tl.ph[0].k0===0?(2*rep+2)%(2*reps):2*rep):2*rep+1,f:out?away:1-away};}
   function repaint(){var x=formId&&K.guides[formId],mk=null;if(x)mk=skin.spot(x.s,x.r);shown={tint:mk?[1,.14,.09]:hex((opts.colors&&opts.colors.hi)||"#FFC53D"),most:mk?.9:.85,gain:mk?1.2:1};mk=mk||skin.paint(lev);for(var i=0;i<V;i++)markA[i]=mk[W[i]];gl.bindBuffer(gl.ARRAY_BUFFER,markB);gl.bufferSubData(gl.ARRAY_BUFFER,0,markA);}
-  function size(){var r=cv.getBoundingClientRect(),d=Math.min(PX,window.devicePixelRatio||1);w=Math.max(120,Math.round(r.width));h=Math.max(120,Math.round(r.height));if(cv.width!==Math.round(w*d)||cv.height!==Math.round(h*d)){cv.width=Math.round(w*d);cv.height=Math.round(h*d);}}
+  // Let paused poses use native pixels up to 3x. Keep the 2x playback budget.
+  function size(){
+    var r=cv.getBoundingClientRect();
+    w=Math.max(120,Math.round(r.width));h=Math.max(120,Math.round(r.height));
+    var d=Math.min(window.devicePixelRatio||1,on?PX:3,Math.sqrt(3000000/(w*h)));
+    var W=Math.round(w*d),H=Math.round(h*d);
+    if(cv.width===W&&cv.height===H)return false;
+    cv.width=W;cv.height=H;return true;
+  }
+  function refreshDensity(){if(!dead&&window.devicePixelRatio>PX&&cv.clientWidth&&size())paint();}
   function attr(i,b,n,type,norm){gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,n,type||gl.FLOAT,!!norm,0,0);}
   function put(o,m){gl.uniformMatrix4fv(U.mo,false,m);gl.uniform1f(U.rough,o.rough);attr(0,o.p,3);if(o.b)attr(1,o.n,3,gl.BYTE,true);else attr(1,o.n,3);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,o.i);var s=0;o.g.forEach(function(g){gl.uniform3fv(U.col,g[1]);gl.drawElements(gl.TRIANGLES,g[0],gl.UNSIGNED_SHORT,2*s);s+=g[0];});}
   function paint(){if(dead||gl.isContextLost())return;frames++;if(!w)size();var a=at(t),i,k,q;skin.pose(a.half,a.f,forms);if(!shown)repaint();
@@ -210,8 +222,8 @@ function mount0(el,set,opts,made){var tl=opts.tl,M=set.map,K=set.clip.h,cv=docum
   /* thirty pictures a second: the body is posed on the processor, and more would only warm the phone */
   function tick(now){raf=0;if(dead||(!on&&!change))return;if(last&&now-last<30){raf=requestAnimationFrame(tick);return;}var dt=last?Math.min(.1,(now-last)/1000):0;last=now;if(on)t+=dt*(opts.speed||1);morph(dt);paint();raf=requestAnimationFrame(tick);}
   function wake(){if(!raf&&!dead){last=0;raf=requestAnimationFrame(tick);}}
-  function play(){if(on||dead)return;on=true;wake();}
-  function pause(){on=false;if(!change&&raf){cancelAnimationFrame(raf);raf=0;}}
+  function play(){if(on||dead)return;on=true;refreshDensity();wake();}
+  function pause(){var wasOn=on;on=false;if(!change&&raf){cancelAnimationFrame(raf);raf=0;}if(wasOn)refreshDensity();}
   function step(){pause();var cur=at(t).k,i,far=0;t=t-t%tl.total;for(i=0;i<tl.ph.length;i++)if(tl.ph[i].k1!==tl.ph[0].k0){far=tl.ph[i].t0+tl.ph[i].d-1e-4;break;}if(Math.abs(cur-tl.ph[0].k0)<.01)t+=far;else if(reps>1)t=(t+tl.total)%(tl.total*reps);lastCue=null;paint();}
   function form(id){if(id&&!(K.paths[id]&&K.guides[id]))return;id=id||null;if(id===formId)return;formId=id;var to=id||"good";if(opts.reduced){forms={};forms[to]=1;change=null;}else change={from:forms,to:to,t:0};shown=null;if(opts.reduced)paint();else wake();}
   function down(e){drag={x:e.clientX,v:yaw};}function move(e){if(!drag)return;var dx=e.clientX-drag.x;if(Math.abs(dx)<4)return;yaw=drag.v-dx*.0105;if(!on&&!change)paint();}function up(){drag=null;}

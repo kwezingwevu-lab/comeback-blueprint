@@ -13,7 +13,8 @@ const FONTS="comeback-fonts",CLIPS="comeback-clips";
 self.addEventListener("fetch",e=>{const req=e.request;if(req.method!=="GET")return;const url=new URL(req.url);
   // Google Fonts: stale-while-revalidate in their own long-lived cache, so the installed app keeps its typography offline.
   if(url.hostname==="fonts.googleapis.com"||url.hostname==="fonts.gstatic.com"){e.respondWith(caches.open(FONTS).then(c=>c.match(req).then(hit=>{const net=fetch(req).then(r=>{if(r&&(r.ok||r.type==="opaque"))c.put(req,r.clone());return r;}).catch(()=>hit||Response.error());return hit||net;})));return;}
-  if(url.origin!==self.location.origin)return;
+  // Other apps can share this origin. Only read our own cache and leave their paths alone.
+  if(url.origin!==self.location.origin||!url.pathname.startsWith(new URL(self.registration.scope).pathname))return;
   // The 3D exercise clips keep their own cache across builds: an opened movement stays offline. Their address carries a version; a new version drops the old one's files.
   // An address without the version (the page's second try, the licence file) goes straight to the network and is never stored.
   if(url.pathname.indexOf("/demo3d/")>=0){if(url.search.indexOf("?v=")!==0)return;e.respondWith(caches.open(CLIPS).then(c=>c.match(req).then(hit=>hit||fetch(req).then(r=>{if(r&&r.ok){const cp=r.clone();e.waitUntil(c.put(req,cp).then(()=>c.keys()).then(ks=>Promise.all(ks.filter(k=>new URL(k.url).search!==url.search).map(k=>c.delete(k)))).catch(()=>{}));}return r;}))));return;}
@@ -22,8 +23,8 @@ self.addEventListener("fetch",e=>{const req=e.request;if(req.method!=="GET")retu
   if(req.mode==="navigate"||isApp){
     const net=fetch(new Request(req.url,{cache:"no-cache",credentials:"same-origin"})).then(r=>{if(isApp&&r&&r.ok&&r.type==="basic"){const cp=r.clone();caches.open(CACHE).then(c=>c.put(APP,cp));}return r;});
     e.waitUntil(net.then(()=>{},()=>{}));
-    e.respondWith((async()=>{const cached=await caches.match(APP);if(!cached)return net;
+    e.respondWith((async()=>{const cached=await caches.match(APP,{cacheName:CACHE});if(!cached)return net;
       const late=new Promise(res=>setTimeout(()=>res(null),3500));
       try{const r=await Promise.race([net,late]);return (r&&r.ok)?r:cached;}catch(err){return cached;}})());
     return;}
-  e.respondWith(caches.match(req).then(m=>m||fetch(req).then(r=>{if(r&&r.ok){const cp=r.clone();caches.open(CACHE).then(c=>c.put(req,cp));}return r;})));});
+  e.respondWith(caches.match(req,{cacheName:CACHE}).then(m=>m||fetch(req).then(r=>{if(r&&r.ok){const cp=r.clone();caches.open(CACHE).then(c=>c.put(req,cp));}return r;})));});

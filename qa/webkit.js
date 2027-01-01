@@ -106,6 +106,12 @@ T('webkit tech: no manifest or service worker on file:// (install layer is http-
    await c.route(u=>!(u.protocol==='file:'||u.protocol==='data:'||u.protocol==='blob:'),r=>{const f=fonts?fontReply(r.request().url()):null;if(f)r.fulfill({status:f.status,contentType:f.contentType,headers:f.headers,body:f.body});else r.fulfill({status:200,contentType:'text/css',body:''});});
    await c.addInitScript(init);return c;};
  const open=async(c)=>{const pg=await c.newPage();pg.__errs=[];pg.on('pageerror',e=>pg.__errs.push(e.message));pg.on('console',m=>{if(m.type()==='error')pg.__errs.push(m.text());});await pg.goto('file://'+file,{waitUntil:'load'});await wait(1200);return pg;};
+ {const c=await mkctx(MOCKS('2026-12-12')+RAWS({cb2_pure:'true'}));const pg=await open(c);
+  await require('./lift_set_recovery')(pg,(n,ok,d)=>T('webkit '+n,ok,d));await c.close();}
+ {const c=await mkctx(MOCKS('2026-12-23')+RAWS({cb2_pure:'true'}));const pg=await open(c);
+  await require('./track_recovery')(pg,(n,ok,d)=>T('webkit '+n,ok,d));await c.close();}
+ {const c=await mkctx(MOCKS('2026-12-12')+RAWS({cb2_pure:'true'}));const pg=await open(c);
+  await require('./guided_resume')(pg,(n,ok,d)=>T('webkit '+n,ok,d));await c.close();}
  // fonts and the policy
  {const c=await mkctx(MOCKS('2026-12-14')+CSPW,true);const pg=await open(c);let r=null;
   for(let i=0;i<50&&!(r&&r.mano&&r.media==='none');i++){await wait(150);r=await safe(pg,()=>{const L=[...document.fonts].filter(f=>f.status==='loaded').map(f=>f.family.replace(/['"]/g,''));const lk=document.querySelector('link[rel=stylesheet][href*="fonts.googleapis"]');return {mano:L.includes('Manrope'),media:lk?lk.media:'none',csp:window.__csp.length};});}
@@ -601,10 +607,16 @@ try{await require('./fx_webkit')((n,ok,d)=>T('webkit 4D: '+n,ok,d));}catch(e){T(
  }catch(e){r=Object.assign(r||{},{err:String(e&&e.message||e).slice(0,250)});}
  T('webkit v20 the 3D bench press loads from the files beside the app, plays, paints a mistake red, keeps its figure through Add set and is let go on closing, with no page error',!r.err&&r.d3&&r.f>=6&&r.n>2000&&r.moved&&r.r0===0&&r.r1>40&&r.kept&&r.r2>40&&r.left===0&&pe.length===0,JSON.stringify({r,pe:pe.slice(0,3)}));await c.close();}
 // v19.3 (22 Dec 2026, K84, K87, K90): the week strip's ticks, race week's run count and the one-row delete on Safari's engine, each on its own clock and storage
-{const go=async(day,seed,fn)=>{const c=await b.newContext({viewport:{width:390,height:844},timezoneId:'Africa/Johannesburg'}),pe=[];let r;
+{const go=async(day,seed,fn,offline=false)=>{const c=await b.newContext({viewport:{width:390,height:844},timezoneId:'Africa/Johannesburg'}),pe=[];let r;
   await c.route(u=>!(u.protocol==='file:'||u.protocol==='data:'||u.protocol==='blob:'),r=>r.fulfill({status:200,contentType:'text/css',body:''}));
   await c.addInitScript(({day,seed})=>{const R=Date,fixed=new R(day+'T09:00:00+02:00').getTime();class M extends R{constructor(...a){if(a.length===0)super(fixed);else super(...a);}static now(){return fixed;}}window.Date=M;try{localStorage.clear();localStorage.setItem('cb2_pure','true');Object.keys(seed).forEach(k=>localStorage.setItem(k,JSON.stringify(seed[k])));}catch(e){}},{day,seed});
-  const g=await c.newPage();g.on('pageerror',e=>pe.push(e.message));try{await g.goto('file://'+file,{waitUntil:'load'});await g.waitForFunction(()=>typeof DB==='object'&&!!document.querySelector('.weekstrip [data-iso]'),null,{timeout:15000});r=await g.evaluate(fn);}catch(e){r={err:String(e&&e.message||e).slice(0,200)};}await c.close();r.pe=pe;return r;};
+  const g=await c.newPage();g.on('pageerror',e=>pe.push(e.message));try{await g.goto('file://'+file,{waitUntil:'load'});await g.waitForFunction(()=>typeof DB==='object'&&!!document.querySelector('.weekstrip [data-iso]'),null,{timeout:15000});if(offline)await c.setOffline(true);r=await g.evaluate(fn);}catch(e){r={err:String(e&&e.message||e).slice(0,200)};}await c.close();r.pe=pe;return r;};
+ const probe=require('./gym_guide.cjs'),guideResult=await go('2027-01-06',probe.seed,probe,true);
+ T('webkit Gym Guide: map, filters, controls, session isolation and meals',guideResult.ok&&!guideResult.pe.length,JSON.stringify(guideResult));
+ const mcResult=await go('2027-01-06',{},require('./muscle_check.cjs'),true);
+ T('webkit Muscle Check: week builder and log isolation offline',mcResult.ok&&!mcResult.pe.length,JSON.stringify(mcResult));
+ const mkResult=await go('2027-01-06',{},require('./movekit.cjs'),true);
+ T('webkit MoveKit: reference library and log isolation offline',mkResult.ok&&!mkResult.pe.length,JSON.stringify(mkResult));
  const S=(day,iso,ex)=>({id:'wk-'+day+iso,dateISO:iso,day,loc:'gym',entries:{[ex]:[{r:'8',w:'40'}]}}),N=(date,type,dist,time)=>({date,type,dist:dist||5,time:time||1950});
  const tick=()=>{const q=gmQuests().runs;return {t:[...document.querySelectorAll('.weekstrip .wd.done')].map(x=>x.dataset.iso.slice(8)).join(),q:q.done+'/'+q.planned,c:gmSnapshot().complete};};
  const a=await go('2026-12-23',{cb2_sessions:[S('legsA','2026-12-19','ga1'),S('pushA','2026-12-22','pa1')],cb2_runs:[N('2026-12-19','Easy'),N('2026-12-22','Walk',3,2400)]},tick);
