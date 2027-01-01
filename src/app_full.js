@@ -1812,7 +1812,7 @@ function renderLift(){
     <div class="seg" id="locSeg" role="group" aria-label="Where you train" style="margin-top:10px"><button data-loc="gym"${LOC==="gym"?" class=on":""}>Commercial Gym</button><button data-loc="home"${LOC==="home"?" class=on":""}>\ud83c\udfe0 Home Gym</button></div>
     <div class="seg" id="focusSeg" role="group" aria-label="Legs and back focus" style="margin-top:8px"><button data-fx="on"${focusLB?" class=on":""}>Legs & Back focus ON</button><button data-fx="off"${!focusLB?" class=on":""}>Even split</button></div>
     ${("wakeLock" in navigator)?`<div class="seg" id="wakeSeg" role="group" aria-label="Screen behaviour while lifting" style="margin-top:8px"><button data-wk="on"${wakeOn?" class=on":""}>Screen stays awake</button><button data-wk="off"${!wakeOn?" class=on":""}>Normal screen sleep</button></div>`:""}</div></div>`;
-  el.innerHTML=`<h2 class="view-title">${esc(tabLab("lift"))}</h2><p class="view-sub">${purposeTxt("lift")}</p>${runFirst?runSecHTML():""}<div class="pills" id="dayPills" role="group" aria-label="Training day"></div><div id="strTest"></div><div id="liftBody"></div>${p22FoldHTML()}${aiSlot("debrief")}${aiSlot("chips:lift")}${_setUp}${runFirst?"":runSecHTML()}${aboutTabHTML("lift","Lift first, run second. Compound-led, plain-English, only the highest-impact builders — five lifting days and "+runsAWeekTxt()+", every muscle hit twice, legs and back carrying the extra volume. Open <b>Aggressive growth techniques</b> below to train each set harder. Pick your phase, choose the day, log every set.")}`;
+  el.innerHTML=`<div class="gg-heading"><h2 class="view-title">${esc(tabLab("lift"))}</h2>${ggEntry("lift")}</div><p class="view-sub">${purposeTxt("lift")}</p>${runFirst?runSecHTML():""}<div class="pills" id="dayPills" role="group" aria-label="Training day"></div><div id="strTest"></div><div id="liftBody"></div>${p22FoldHTML()}${aiSlot("debrief")}${aiSlot("chips:lift")}${_setUp}${runFirst?"":runSecHTML()}${aboutTabHTML("lift","Lift first, run second. Compound-led, plain-English, only the highest-impact builders — five lifting days and "+runsAWeekTxt()+", every muscle hit twice, legs and back carrying the extra volume. Open <b>Aggressive growth techniques</b> below to train each set harder. Pick your phase, choose the day, log every set.")}`;
   document.getElementById("liftPhaseNote").innerHTML=liftPhase==="build"
     ?"<b>Fallback week (4-day):</b> Push, Pull, Legs and a second Upper day — for a week when life allows only four sessions. Chest, back and shoulders still land twice; legs once, so the Legs &amp; Back focus loses ground. Go back to the Hybrid week the moment the week clears: this is a floor, not the plan."
     :"<b>Hybrid week (full cycle from "+dS(START_ISO)+"):</b> five lift days (Legs A, Push A, Pull A, Legs B, Upper B)"+(wedOpt()?" and three runs":", two runs and an easy walk")+", lifting first, with the Legs &amp; Back focus loading calves, hamstrings, glutes, quads and the whole back hardest. The runs stay small and smart so the recovery goes to the bar.";
@@ -2969,6 +2969,7 @@ function renderFuel(){
       <div class="calc-note" id="whereBuy" style="margin-top:10px">${whereBuyHTML()}</div>
     </div>
 
+    ${likeCardHTML()}
     <div class="eyebrow" style="color:var(--go)">Bedrock Meals — Hit Your Protein</div>
     <div class="card"><div class="card-st" style="margin-bottom:12px">${["Zero","One","Two","Three","Four","Five","Six","Seven","Eight","Nine","Ten","Eleven","Twelve"][MEALS.length]||MEALS.length} repeatable, high-protein meals built around the best version of each food on the list. Rotate them and protein takes care of itself.</div>
       <div class="meal-grid">${MEALS.map(meal=>`<div class="mealcard"><div class="meal-h"><span class="meal-n">${meal.n}</span><span class="meal-p">${meal.p} protein</span></div><div class="meal-d">${meal.d}</div></div>`).join("")}</div>
@@ -2992,6 +2993,21 @@ function renderFuel(){
   document.querySelectorAll("#suppStack .supp-h").forEach(h=>h.addEventListener("click",()=>{document.getElementById("supp-"+h.dataset.supp).classList.toggle("open");h.classList.toggle("open");}));
   renderMealPlan();
 }
+/* Meals from food you like (K108, 29 Dec 2026): tap foods, get the meals of his own plan and the bedrock meals that use them. Tags are read from the plan's
+   meal texts; the bedrock meals carry theirs by hand, because their notes name foods the meal does not hold ("that chicken cannot"). In memory only. */
+var LIKE_F=[["eggs","Eggs",/\beggs?\b/i],["chicken","Chicken",/\bchicken\b/i],["red","Beef or ostrich",/\b(beef|steak|ostrich)\b/i],["fish","Fish",/\b(salmon|pilchards?|trout|tuna)\b/i],["yog","Yoghurt",/\byoghurt\b/i],["whey","Whey",/\bwhey\b/i],["cot","Cottage cheese",/\bcottage\b/i],["oats","Oats",/\boats\b/i],["rice","Rice",/\brice\b/i],["pap","Pap",/\bpap\b/i],["pot","Potato",/\bpotato(es)?\b/i],["bread","Bread",/\bloaf\b/i],["ban","Banana",/\bbanana\b/i],["pb","Peanut butter",/\bpeanut butter\b/i],["nut","Almonds",/\balmonds\b/i],["veg","Vegetables",/\b(veg|spinach|green beans)\b/i]];
+var LIKE_B={"Eggs & Oats":"eggs oats","The Workhorse Plate":"chicken red fish rice pot veg","Mince & Potato":"red pot rice","The Mass Shake":"whey ban oats pb","Tinned Fish on Toast":"fish bread","Yoghurt Power Bowl":"yog nut","Steak & Eggs":"red eggs pot rice","Oily Fish Plate":"fish pot veg","The Pre-Sleep Bowl":"cot"};
+var _like=[];
+function likeMeals(){return MP_DAYS.flatMap(d=>d.meals.map(x=>({n:x.m,w:d.d,q:x.kc+" kcal \u00b7 "+x.p+" g protein",d:x.f,t:LIKE_F.filter(f=>f[2].test(x.f)).map(f=>f[0])}))).concat(MEALS.map(x=>({n:x.n,w:"",q:x.p+" protein",d:x.d,t:(LIKE_B[x.n]||"").split(" ")})));}
+/* every chosen food in the meal; when no meal has them all, the ones with the most of them, and the line says so */
+function likeFind(sel){const M=likeMeals().map(x=>({...x,h:sel.filter(k=>x.t.includes(k)).length})),b=Math.max(0,...M.map(x=>x.h));return {all:b===sel.length,best:b,L:sel.length&&b?M.filter(x=>x.h===b):[]};}
+function likeOutHTML(){if(!_like.length)return `<p class="coach-hint">Tap one or more foods.</p>`;const r=likeFind(_like),nm=k=>LIKE_F.find(f=>f[0]===k)[1].toLowerCase(),n=r.L.length;
+  return `<p class="coach-hint">${r.all?n+(n===1?" meal uses ":" meals use ")+_like.map(nm).join(" and ")+".":"No meal here has all "+nW(_like.length)+". Closest:"}</p>`+r.L.map(x=>`<div class="mealcard"><div class="meal-h"><span class="meal-n">${esc(x.n)}${x.w?" <small>"+esc(x.w)+"</small>":""}</span><span class="meal-p">${esc(x.q)}</span></div><div class="meal-d">${esc(x.d)}</div></div>`).join("");}
+function likeCardHTML(){return `<div class="card" id="likeCard"><div role="heading" aria-level="3" class="card-t" style="color:var(--go)"><span class="ic">${ICON.check}</span>Meals from Food You Like</div>
+      <div class="card-st">Tap what you feel like eating. The meals come from your own plan and the bedrock meals below.</div>
+      <div class="like-chips" role="group" aria-label="Foods">${LIKE_F.map(f=>`<button type="button" data-like="${f[0]}" aria-pressed="${_like.includes(f[0])}" onclick="likeTap(this)">${f[1]}</button>`).join("")}</div>
+      <div id="likeOut" aria-live="polite">${likeOutHTML()}</div></div>`;}
+function likeTap(b){const k=b.dataset.like,i=_like.indexOf(k);if(i<0)_like.push(k);else _like.splice(i,1);b.setAttribute("aria-pressed",i<0);document.getElementById("likeOut").innerHTML=likeOutHTML();}
 /* ===== MEAL PLAN (maximum lean gain, the best version of each food at a trusted South African shop, prices checked from November 2026 to January 2027; tools/prices/2027-01-01.json) ===== */
 const MP_DAYS=[{"d":"Day A","meals":[{"m":"Breakfast","f":"100g By Nature organic rolled oats (Faithful to Nature) cooked in 400ml Woolworths organic full-cream fresh milk + 1 organic banana + 1 tbsp Woolworths organic crunchy peanut butter (100% peanuts), plus 3 Woolworths organic free-range eggs (150 g; mixed-size pack, so weigh them) scrambled","kc":994,"p":47},{"m":"Mid-morning","f":"500g Woolworths Greek-style full-cream plain yoghurt (no additives) + 40g By Nature organic raisins + 30g By Nature raw unpasteurised almonds (Faithful to Nature)","kc":593,"p":31},{"m":"Lunch","f":"150g Woolworths free-range skinless chicken breast fillet + 75g Woolworths brown basmati rice (weighed dry, about 225 g cooked) + 2 handfuls frozen diced veg + 1 tbsp De Rustica extra virgin olive oil","kc":725,"p":51},{"m":"Pre/Post-gym","f":"2 slices (100 g) Woolworths crushed wheat sourdough-culture loaf with organic peanut butter + 1 organic banana + 250ml Woolworths organic full-cream fresh milk","kc":607,"p":20},{"m":"Dinner","f":"200g Woolworths free-range matured rump steak + 2 Woolworths organic potatoes + veg — red meat for creatine, haem iron, zinc, B12","kc":587,"p":45}]},{"d":"Day B","meals":[{"m":"Breakfast","f":"4 Woolworths organic free-range eggs (200 g; mixed-size pack, so weigh them) + 2 slices Woolworths crushed wheat sourdough-culture loaf, toasted + 80g organic rolled oats with Woolworths organic full-cream fresh milk + 1 organic banana","kc":1010,"p":43},{"m":"Mid-morning","f":"1 tin (155 g) Lucky Star pilchards on 2 slices Woolworths crushed wheat sourdough-culture loaf, toasted","kc":507,"p":29},{"m":"Lunch","f":"200g Woolworths free-range lean beef mince + 1½ cups pap (Knysna organic stone-ground maize meal) + 2 fists veg","kc":695,"p":47},{"m":"Pre/Post-gym","f":"Shake: 80g organic rolled oats + 500ml Woolworths organic full-cream fresh milk + 1 organic banana + 1 tbsp organic peanut butter","kc":594,"p":25},{"m":"Dinner","f":"180g Woolworths Norwegian salmon portions + Kara sweet potato + spinach or Woolworths green beans — real EPA/DHA from food (Woolworths rainbow trout portions are the alternative; two 155 g tins of Lucky Star pilchards also work)","kc":772,"p":54}]},{"d":"Day C","meals":[{"m":"Breakfast","f":"100g organic rolled oats + 1 serving whey (or 250ml Woolworths organic full-cream fresh milk) + 1 tbsp organic peanut butter + organic banana","kc":767,"p":40},{"m":"Mid-morning","f":"250g Woolworths Greek-style full-cream plain yoghurt (no additives) + 40g Woolworths high-protein granola + handful of raw unpasteurised almonds + fruit","kc":608,"p":31},{"m":"Lunch","f":"3 Woolworths organic free-range eggs (150 g; mixed-size pack, so weigh them) + 1 tin Lucky Star pilchards + 75g brown basmati rice (weighed dry, about 225 g cooked) + veg","kc":789,"p":50},{"m":"Pre/Post-gym","f":"2 slices (100 g) Woolworths crushed wheat sourdough-culture loaf with organic peanut butter + 250ml Woolworths organic full-cream fresh milk","kc":547,"p":18},{"m":"Dinner","f":"200g Woolworths Extra Lean Ostrich Mince + 2 Woolworths organic potatoes + veg + extra virgin olive oil — lean red meat, 21 g protein per 100 g by the label","kc":633,"p":50}]}];
 const MP_WHY=[{"n":"Eggs and chicken","t":"Woolworths sells the eggs as organic and free range (its listing names no certifier), from hens fed a diet free of animal by-products and fishmeal. The pack is mixed sizes, so each meal gives the eggs by count with the weight beside it: weigh them, and add one if they come in light. The chicken is free range, never given routine antibiotics or growth hormones and fed grains and pulses, by the Woolworths page; no trusted South African shop sells an organic chicken."},{"n":"Beef","t":"Woolworths labels its beef free range, never given routine antibiotics or growth stimulants. The mince is guaranteed at most 10% fat, and its label gives the numbers the plan uses; the rump is matured for at least 35 days. Buy one rump pack of about 700 g and freeze what the week does not use."},{"n":"Salmon, ostrich and tins","t":"By the Woolworths labels the Norwegian salmon carries about two and a half times the omega-3 of the trout (2,363 mg against 906 mg per 100 g). The ostrich is South African, at most 5% fat, never given routine antibiotics. A 155 g pilchard tin gives about 26 g protein."},{"n":"Milk, yoghurt and granola","t":"Certified organic fresh milk from one KZN Midlands farm (Woolworths has no organic long-life milk). The Greek-style yoghurt is plain and full-fat with no additives, with about half again the protein of maas. The granola is kept for its protein (25 g per 100 g), though it carries flavouring and oil with TBHQ, as every Woolworths granola checked does."},{"n":"Bread, rice and pap","t":"The Woolworths crushed wheat loaf is made with an active sourdough culture on locally grown stoneground flour, with no preservative (the Woolworths wholewheat and rye loaves list calcium propionate); it does use yeast and flour improvers. One label slice is 50 g, so two slices are 100 g. Brown basmati keeps the bran, about 6 g of fibre a portion against under 3 g. The Knysna maize meal is organic and wholegrain, but unlike White Star it adds no iron, zinc or B-vitamins."},{"n":"Produce, peanut butter and oil","t":"The peanut butter is 100% peanuts, certified organic by Ecocert. Woolworths lists the potatoes as organic without naming a certifier; the green beans are Class 1 and not organic, because no trusted South African shop sells organic fresh green beans. Faithful to Nature sells the oats, raisins and maize meal as organic and the almonds as raw, by its own pages. The olive oil is a single-cultivar South African extra virgin."},{"n":"Where it comes from","t":"Woolworths is the weekly shop, in a store or online. Faithful to Nature sends the oats, maize meal, raisins and almonds, which keep for weeks, or you collect them at one of its Gauteng shops; the almonds were down to a few in Johannesburg on 17 Nov 2026. Woolworths prices here are its default online list, and the shelf price in your area can differ by a few rand."},{"n":"What it does not buy","t":"None of this builds more muscle than the plain version: protein and calories do that, and the protein per gram is the same. The case for it is how the food is grown and raised and what is not in it."}];
@@ -3671,7 +3687,7 @@ function winTeaserHTML(){
   <div style="margin-top:6px"><button type="button" class="btn-text" onclick="foldGo('gWin','guide')">Open the full plan ›</button></div></div>`;
 }
 function renderGuide(){
-  document.getElementById("view-guide").innerHTML=`<h2 class="view-title">${esc(tabLab("guide"))}</h2>
+  document.getElementById("view-guide").innerHTML=`<div class="gg-heading"><h2 class="view-title">${esc(tabLab("guide"))}</h2>${ggEntry("guide")}</div>
   <p class="view-sub">${purposeTxt("guide")}</p>
   ${foldHTML("gUse","How to use this app","three steps and what each tab is for",howUseHTML(),false)}
   <div class="note gold" style="margin-top:10px" id="guideMode"><b>Mode: Hybrid, lift first</b> — ${liftDaysW()} lifts and ${wedOpt()?"three runs a week":"two runs a week, plus an easy Wednesday walk,"} from ${dSY(DAY1_ISO)}. The lifting sets the week and the runs fit around it.${(g=>g&&!evPast(g)?" The runs build to the "+g.name+", "+g.d+".":"")(goalRace())} Health sits beside both: a daily walk and a yearly check-up.</div>
@@ -4942,7 +4958,7 @@ function gmFigHTML(slot,big){const lw=gmSnapshot().lastWeek;return `<div class="
 function gmCardHTML(){try{const s=gmSnapshot();if(!s.started)return "";
   return `<div class="card gm-card" id="gmCard"><div role="heading" aria-level="3" class="card-t"><span class="ic">${ICON.target}</span>Your body</div>
   <div class="gm-row">${gmFigHTML("home")}<div class="gm-side">${gmWeeksHTML(s)}${gmQuestHTML(s)}${gmNextHTML(s)}</div></div>
-  ${gmFigOK()?gmKeyHTML("home",s):""}${gmNotesHTML(s)}<div class="gm-line" id="gmLine-home" aria-live="polite">${_gm.ui&&_gm.ui.sel?esc(gmDetailTxt(_gm.ui.sel,s)):"Tap a muscle for its numbers, or open Track › Regions."}</div>${gmCrHomeHTML()}</div>`;}catch(e){return planStarted()?gmFailHTML("home"):"";}}
+  ${gmFigOK()?gmKeyHTML("home",s):""}${gmNotesHTML(s)}<div class="gm-line" id="gmLine-home" aria-live="polite">${_gm.ui&&_gm.ui.sel?esc(gmDetailTxt(_gm.ui.sel,s)):"Tap a muscle for its numbers, or open Track › Regions."}</div>${fnBtnHTML("home")}${gmCrHomeHTML()}</div>`;}catch(e){return planStarted()?gmFailHTML("home"):"";}}
 /* The card when the game cannot be worked out (review A-M1): its title and one line, no numbers; the rest of the view is untouched. */
 function gmFailHTML(slot){return slot==="track"?`<div class="chart-card gm-top gm-fail" id="gmTop"><div class="chart-head"><h3>Your body</h3></div><div class="gm-note" id="gmFail-track">The body card could not be worked out from this log.</div></div>`
   :`<div class="card gm-card gm-fail" id="gmCard"><div role="heading" aria-level="3" class="card-t"><span class="ic">${ICON.target}</span>Your body</div><div class="gm-note" id="gmFail-home">The body card could not be worked out from this log.</div></div>`;}
@@ -4958,7 +4974,7 @@ function gmSkipToday(){try{const t=liftISO();return liftKeyFor(t)==="upperB"&&gm
 /* Track > Regions: the figure on top with Front / Back, the line for the chosen muscle, the bars, the rules */
 function gmTrackTopHTML(s){return `<div class="chart-card gm-top" id="gmTop"><div class="chart-head"><h3>Your body — week ${planWeek()}</h3><span class="chs">${s.lastWeek?"last week until your first set":"this week"}</span></div>${gmFigHTML("track",1)}
   <div class="seg gm-view" role="group" aria-label="Turn the figure" id="gmView">${(()=>{const y=_gm.ui&&_gm.ui.yaw_track,bk=isFinite(y)&&Math.abs(Math.atan2(Math.sin(y),Math.cos(y)))>Math.PI/2;return `<button type="button" data-gmv="front" aria-pressed="${bk?"false":"true"}"${bk?"":` class="on"`}>Front</button><button type="button" data-gmv="back" aria-pressed="${bk?"true":"false"}"${bk?` class="on"`:""}>Back</button>`;})()}</div>
-  ${gmScrubHTML(s)}${gmKeyHTML("track",s)}<div class="gm-line" id="gmLine-track" aria-live="polite">${_gm.ui&&_gm.ui.sel?esc(gmDetailTxt(_gm.ui.sel,s)):"Tap a muscle or a bar below for its numbers."}</div>${gmWeeksHTML(s)}${gmQuestHTML(s)}${gmNotesHTML(s)}</div>`;}
+  ${gmScrubHTML(s)}${gmKeyHTML("track",s)}<div class="gm-line" id="gmLine-track" aria-live="polite">${_gm.ui&&_gm.ui.sel?esc(gmDetailTxt(_gm.ui.sel,s)):"Tap a muscle or a bar below for its numbers."}</div>${fnBtnHTML("track")}${gmWeeksHTML(s)}${gmQuestHTML(s)}${gmNotesHTML(s)}</div>`;}
 /* One colour rule for the bars and the body (review B-S1): the percentage of this week's plan, rounded as the bar draws it, picks the band;
    0 steel (under 60%), 1 gold (60% to 99%), 2 green (100%). The figure gets the band (contract v1.2), so its hue is the bar's exactly. */
 function gmPct(d,p){return p?Math.min(100,Math.round(d/p*100)):0;}
@@ -5090,9 +5106,610 @@ function gmTurnOnce(h,slot,mv){if(slot!=="track"||_gm.turned||mv||!motionOK()||(
   const io=new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting)){io.disconnect();if(_gm.h&&_gm.h.track===h&&el.isConnected)try{h.spin();}catch(e){}}},{threshold:0.6});io.observe(el);}
 /* Front / Back follow the figure when a selection turns it (select() turns to a muscle on the far side) */
 function gmViewBtns(bk){document.querySelectorAll("#gmView button").forEach(b=>{const on=(b.dataset.gmv==="back")===bk;b.classList.toggle("on",on);b.setAttribute("aria-pressed",on?"true":"false");});}
+// Setups by exercise slot. The first entry is for the gym, the second for
+// the home substitute. Keep alternatives visible when filtering by one item.
+const GG_SETUP = {
+  pa1:["Barbell + Bench","Dumbbells"],
+  pa2:["Barbell","Dumbbells"],
+  pa3:["Bodyweight + Dip bars","Dumbbells + Power bag"],
+  pa4:["Dumbbells + Bench","Bodyweight + Power bag"],
+  pa5:["Cable","Dumbbells"],
+  pa6:["Dumbbells"],
+  pa7:["Cable or Dumbbells","Dumbbells"],
+  la1:["Barbell","Power bag"],
+  la2:["Pull-up bar or Machine","Dumbbells"],
+  la3:["Machine or Dumbbells + Bench","Dumbbells"],
+  la4:["Cable","Dumbbells"],
+  la5:["Dumbbells or Cable or Machine","Dumbbells"],
+  la6:["Dumbbells + Bench","Dumbbells + Power bag"],
+  la7:["Dumbbells"],
+  la8:["Barbell or Dumbbells","Dumbbells"],
+  la9:["Machine or Dumbbells","Dumbbells"],
+  ga1:["Barbell + Squat rack or Machine","Power bag + Dumbbells"],
+  ga2:["Barbell","Dumbbells"],
+  ga3:["Machine","Dumbbells + Power bag"],
+  ga4:["Dumbbells","Dumbbells"],
+  ga5:["Machine","Bodyweight"],
+  ga6:["Machine","Medicine ball"],
+  ga7:["Machine","Dumbbells"],
+  ga8:["Bodyweight + Back extension bench","Power bag"],
+  pb1:["Barbell","Dumbbells"],
+  pb2:["Barbell + Bench","Dumbbells + Power bag"],
+  pb3:["Machine","Dumbbells"],
+  pb4:["Dumbbells + Bench","Dumbbells"],
+  pb5:["Cable","Dumbbells"],
+  pb6:["Cable","Dumbbells"],
+  pb7:["Bodyweight"],
+  lb1:["Pull-up bar or Machine","Dumbbells + Power bag"],
+  lb2:["Cable","Power bag"],
+  lb3:["Dumbbells + Bench","Dumbbells"],
+  lb4:["Cable","Dumbbells"],
+  lb5:["Cable","Dumbbells"],
+  lb6:["Preacher bench + EZ bar or Cable","Dumbbells"],
+  lb7:["Barbell or Cable","Dumbbells"],
+  lb8:["Dumbbells","Dumbbells"],
+  lb9:["Machine or Dumbbells + Bench","Dumbbells + Power bag"],
+  gb1:["Barbell or Trap bar","Power bag + Dumbbells"],
+  gb2:["Dumbbells + Bench","Dumbbells + Power bag"],
+  gb3:["Barbell + Bench","Power bag"],
+  gb4:["Machine","Medicine ball"],
+  gb5:["Machine","Dumbbells"],
+  gb6:["Machine","Dumbbells + Power bag"],
+  gb7:["Cable or Pull-up bar","Ab roller"],
+  gb8:["Bodyweight + Heel anchor","Bodyweight + Power bag"],
+  gb9:["Bodyweight + Wall","Dumbbells + Power bag"],
+  ua1:["Barbell + Bench","Dumbbells + Power bag"],
+  ua2:["Pull-up bar or Machine","Dumbbells + Power bag"],
+  ua3:["Dumbbells + Bench","Dumbbells"],
+  ua4:["Cable","Power bag"],
+  ua5:["Dumbbells"],
+  ua6:["EZ bar or Cable","Dumbbells"],
+  ua7:["Cable","Dumbbells"],
+  x1:["Cable","Dumbbells"],
+  x2:["Dumbbells"],
+  x3:["Dumbbells + Bench","Dumbbells + Power bag"],
+  x4:["Cable","Dumbbells"],
+  x5:["Machine or Dumbbells + Step","Dumbbells"],
+  x6:["Pull-up bar or Cable","Ab roller or Medicine ball"]
+};
+function ggGearText(e,loc){
+  const row=GG_SETUP[e&&e.id];
+  return Array.isArray(row) ? (loc==="home" && row[1]) || row[0] : "";
+}
+function ggGear(e,loc){
+  const setup=ggGearText(e,loc);
+  return setup ? setup.split(/ \+ | or /) : [];
+}
+
+// Canvas fallback for the bundled Z-Anatomy / BodyParts3D mesh. Rasterise
+// on a turn or resize only. The same depth-tested pixels drive taps and colour.
+function ggFlat(el,data,onPick){
+  if(!el || !data || data.v!==1 || !data.q || !data.n || !data.t)return null;
+  const cv=document.createElement("canvas"), ctx=cv.getContext("2d");
+  if(!ctx)return null;
+  const unpack=(s,Type)=>{
+    const raw=atob(s), bytes=new Uint8Array(raw.length);
+    for(let i=0;i<bytes.length;i++)bytes[i]=raw.charCodeAt(i);
+    return new Type(bytes.buffer);
+  };
+  const pos=unpack(data.pos,Uint16Array), normal=unpack(data.nrm,Int8Array),
+    groups=unpack(data.gid,Uint8Array), ao=data.ao && unpack(data.ao,Uint8Array),
+    tri=unpack(data.idx,data.idx32?Uint32Array:Uint16Array), keys=[];
+  data.groups.forEach(g=>{keys[g.id]=g.key;});
+  const n=data.n, lo=data.q.pmin, scale=data.q.pscale;
+  if(pos.length<3*n || normal.length<3*n || groups.length<n || tri.length<3*data.t)return null;
+  const X=new Float32Array(n),Y=new Float32Array(n),Z=new Float32Array(n),L=new Float32Array(n);
+  let w=0,h=0,angle=0,chosen=[],id,light,glow,img,dead=false,observer;
+  function project(){
+    const co=Math.cos(angle),si=Math.sin(angle),s=Math.min(h*.478,w*1.19);
+    id=new Uint8Array(w*h); // zero for empty, 1 + group ID elsewhere
+    light=new Uint8ClampedArray(w*h);
+    glow=new Uint8Array(w*h);
+    img=ctx.createImageData(w,h);
+    const zbuf=new Float32Array(w*h).fill(-Infinity);
+    for(let hand=1;hand>=(data.mirror?-1:1);hand-=2){
+      for(let i=0;i<n;i++){
+        const j=i*3,x=hand*(lo[0]+pos[j]*scale[0]),y=lo[1]+pos[j+1]*scale[1],z=lo[2]+pos[j+2]*scale[2];
+        X[i]=w*.5+s*(x*co+z*si);
+        Y[i]=h*.5-s*y;
+        Z[i]=z*co-x*si;
+        // Cool overhead key, softer right fill, rim and baked occlusion.
+        const u=hand*normal[j]/127,v=normal[j+1]/127,t=normal[j+2]/127;
+        const a=u*co+t*si,b=t*co-u*si,rim=1-Math.max(0,b);
+        const key=Math.max(0,-.42*a+.64*v+.64*b),fill=Math.max(0,.87*a+.29*v+.39*b);
+        L[i]=(49+145*key+65*fill+54*rim*rim)*(.52+.48*(ao?ao[i]/255:1));
+      }
+      for(let j=0;j<tri.length;j+=3){
+        const a=tri[j],b=tri[j+1],c=tri[j+2],x=X[a],y=Y[a];
+        const ux=X[b]-x,uy=Y[b]-y,vx=X[c]-x,vy=Y[c]-y,area=ux*vy-uy*vx;
+        if(hand*area>=-1e-7)continue;
+        const left=Math.max(0,Math.ceil(Math.min(x,X[b],X[c])-.5)),right=Math.min(w-1,Math.floor(Math.max(x,X[b],X[c])-.5));
+        const top=Math.max(0,Math.ceil(Math.min(y,Y[b],Y[c])-.5)),bottom=Math.min(h-1,Math.floor(Math.max(y,Y[b],Y[c])-.5));
+        for(let py=top;py<=bottom;py++){
+          let u=((left+.5-x)*vy-(py+.5-y)*vx)/area,v=((py+.5-y)*ux-(left+.5-x)*uy)/area;
+          for(let px=left;px<=right;px++,u+=vy/area,v-=uy/area){
+            if(u<0 || v<0 || u+v>1)continue;
+            const p=py*w+px,z=Z[a]+u*(Z[b]-Z[a])+v*(Z[c]-Z[a]);
+            if(z<=zbuf[p])continue;
+            zbuf[p]=z;
+            id[p]=groups[a]+1;
+            light[p]=L[a]+u*(L[b]-L[a])+v*(L[c]-L[a]);
+          }
+        }
+      }
+    }
+    paint();
+  }
+  function paint(){
+    if(!img || dead)return;
+    const pixels=img.data,active=keys.map(k=>k!=="body" && chosen.includes(k));
+    glow.fill(0);
+    const radius=Math.max(2,Math.round(h/39));
+    for(let p=0;p<id.length;p++){
+      const g=id[p];
+      if(!g){pixels[p*4+3]=0;continue;}
+      const i=p*4,edge=id[p-1]!==g||id[p+1]!==g||id[p-w]!==g||id[p+w]!==g;
+      const l=light[p];
+      if(active[g-1]){
+        if(edge)glow[p]=radius;
+        pixels[i]=edge?255:159+l*.69;
+        pixels[i+1]=edge?222:76+l*.77;
+        pixels[i+2]=edge?126:5+l*.31;
+      }else{
+        const v=l*(keys[g-1]==="body" ? .68 : 1)*(edge ? .82 : 1);
+        pixels[i]=v*.82;
+        pixels[i+1]=v*.92+4;
+        pixels[i+2]=v+19;
+      }
+      pixels[i+3]=255;
+    }
+    // Fade the selected rim onto neighbouring surfaces, without changing
+    // the group IDs used for picking or requiring Canvas filter support.
+    if(active.some(Boolean)){
+      for(let i=w;i<glow.length;i++)glow[i]=Math.max(glow[i],glow[i-1]-1,glow[i-w]-1);
+      for(let i=glow.length-w-1;i>=0;i--){
+        const d=glow[i]=Math.max(glow[i],glow[i+1]-1,glow[i+w]-1);
+        if(!d || active[id[i]-1])continue;
+        const j=i*4, f=.34*d*d/(radius*radius);
+        if(!id[i]){
+          pixels[j]=255;pixels[j+1]=169;pixels[j+2]=23;pixels[j+3]=f*255;
+        }else{
+          pixels[j]+=(255-pixels[j])*f;
+          pixels[j+1]+=(210-pixels[j+1])*f;
+          pixels[j+2]*=1-f*.65;
+        }
+      }
+    }
+    ctx.putImageData(img,0,0);
+  }
+  function resize(){
+    if(dead || !el.clientWidth || !el.clientHeight)return;
+    const density=Math.min(Math.max(2,window.devicePixelRatio||1),3,900/el.clientHeight,720/el.clientWidth);
+    const width=Math.max(1,Math.round(el.clientWidth*density)),height=Math.max(1,Math.round(el.clientHeight*density));
+    if(width===w && height===h)return;
+    cv.width=w=width; cv.height=h=height;
+    project();
+  }
+  function pick(e){
+    const rect=cv.getBoundingClientRect();
+    if(dead || !id || !rect.width || !rect.height)return;
+    const x=Math.floor((e.clientX-rect.left)*w/rect.width),y=Math.floor((e.clientY-rect.top)*h/rect.height);
+    if(x<0 || x>=w || y<0 || y>=h)return;
+    const key=keys[id[y*w+x]-1];
+    if(key && key!=="body")onPick(key);
+  }
+  cv.style.cssText="display:block;width:100%;height:100%;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent";
+  cv.setAttribute("role","img");
+  cv.setAttribute("aria-label","Muscle map. Tap a muscle or use the muscle list.");
+  cv.addEventListener("click",pick);
+  el.appendChild(cv);
+  resize();
+  if(window.ResizeObserver){observer=new ResizeObserver(resize);observer.observe(el);}
+  else window.addEventListener("resize",resize);
+  return {
+    view(v){
+      const yaw=v==="back"?Math.PI:(Number.isFinite(v)?v:0);
+      if(dead || yaw===angle)return;
+      angle=yaw;
+      if(w && h)project();
+    },
+    select(k){
+      if(dead)return;
+      chosen=k==null?[]:[].concat(k);
+      paint();
+    },
+    resize,
+    destroy(){
+      dead=true;
+      if(observer)observer.disconnect();
+      else window.removeEventListener("resize",resize);
+      cv.removeEventListener("click",pick);
+      cv.remove();
+      cv.width=cv.height=0;
+      id=light=glow=img=null;
+    }
+  };
+}
+
+/* Gym Guide. The figure, plan, progress and movement demos belong to this app.
+   Public-domain instructions come from the bundled finder pack. The link to
+   the separate site carries no training data and is never loaded on open. */
+var _fn={d:null,p:null,m:"chest",sel:null,ret:null,map:null,player:null};
+var FN_NAME={abdominals:"Abs",abductors:"Outer hips",adductors:"Inner thighs",quadriceps:"Quads"};
+var FN_MESH={quads:"quadriceps",lowerback:"lower back",midback:"middle back",lats:"lats",upperback:"traps",delts:"shoulders",abs:"abdominals",obliques:"abdominals"};
+var FN_GROUP={quads:"quadriceps","mid back":"middle back","upper back":"traps",delts:"shoulders",arms:"biceps"};
+var FN_KIND=["Exercises","Warm-up","Stretch","My plan"];
+const GG_MUSCLES=["chest","shoulders","biceps","triceps","forearms","traps","lats","middle back","lower back","abdominals","glutes","abductors","quadriceps","adductors","hamstrings","calves","neck"];
+const GG_KIT={"body only":"Bodyweight",dumbbell:"Dumbbells","medicine ball":"Medicine ball","ab roller":"Ab roller",barbell:"Barbell","e-z curl bar":"EZ bar",cable:"Cable",machine:"Machine",kettlebells:"Kettlebell"};
+function fnName(m){return m?(FN_NAME[m]||m.charAt(0).toUpperCase()+m.slice(1)):"All muscles";}
+function fnMuscleOf(key,mk){return mk&&mk!=="body"?(FN_MESH[mk]||mk):key?(FN_GROUP[key]||key):null;}
+function fnOK(){return typeof window.FINDER_PACK==="string" && typeof DecompressionStream==="function";}
+function fnLoad(){
+  if(_fn.d)return Promise.resolve(_fn.d);
+  if(_fn.p)return _fn.p;
+  _fn.p=(async()=>{
+    if(!fnOK())throw Error("No offline library");
+    const raw=Uint8Array.from(atob(window.FINDER_PACK),c=>c.charCodeAt(0));
+    // Safari can route Blob.stream() through the network process while offline.
+    const bytes=new ReadableStream({start(c){c.enqueue(raw);c.close();}});
+    const stream=bytes.pipeThrough(new DecompressionStream("deflate-raw"));
+    const d=JSON.parse(await new Response(stream).text());
+    if(!Array.isArray(d.r)||!Array.isArray(d.m)||!Array.isArray(d.e)||!d.r.every(r=>Array.isArray(r)&&typeof r[0]==="string"&&typeof r[6]==="string"&&GG_MUSCLES.includes(d.m[r[1]])&&GG_KIT[d.e[r[3]]]))throw Error("Invalid library");
+    return _fn.d=d;
+  })().catch(err=>{_fn.p=null;throw err;});
+  return _fn.p;
+}
+function fnBtnHTML(slot){return `<button type="button" class="btn btn-ghost fn-open" id="fnOpen-${slot}" onclick="fnOpen(this)" aria-haspopup="dialog">${fnBtnTxt()}</button>`;}
+function fnBtnTxt(){return _fn.sel?"Exercises for "+fnName(_fn.sel).toLowerCase():"Find an exercise by muscle";}
+function fnBtnSync(){document.querySelectorAll(".fn-open").forEach(b=>b.textContent=fnBtnTxt());}
+function ggEntry(slot){
+  return `<button type="button" class="gg-entry" id="gg-${slot}" onclick="fnOpen(this)" aria-haspopup="dialog">
+    <svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="4" r="2"/><path d="M3 5v3l4 3 1 5-1 5m14-16v3l-4 3-1 5 1 5M3 8l4-1 5 2 5-2 4 1M9 21l3-5 3 5m-6-9 3 1 3-1"/></svg>
+    Gym Guide</button>`;
+}
+function ggTargets(m){
+  const ids={quadriceps:REGION.quads,hamstrings:REGION.hamstrings,glutes:REGION.glutes,calves:REGION.calves,
+    "lower back":REGION["lower back"],"middle back":MUSCLE["mid back"],lats:MUSCLE["back width"],traps:REGION["upper back"],
+    chest:MUSCLE.chest,shoulders:[...MUSCLE.delts,"x2"],
+    biceps:[...MUSCLE.arms.filter(i=>/curl/i.test((EXMAP[i]||{}).name)),"x3"],
+    triceps:[...MUSCLE.arms.filter(i=>!/curl/i.test((EXMAP[i]||{}).name)),"x4"],abdominals:["gb7","x6"]};
+  return ids[m]||[];
+}
+function ggClean(s){return String(s).normalize("NFKD").toLowerCase().replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g," ").trim();}
+function ggMatches(n){return !_fn.q||ggClean(n).includes(_fn.q);}
+function ggKitMatch(gear){
+  if(!_fn.gear)return true;
+  return gear.includes(_fn.gear);
+}
+function fnPlan(m,home){
+  const grouped=new Map(),loc=home?"home":"gym",targets=new Set(ggTargets(m));
+  for(const day of liftDayOrder()){
+    if(day==="extras"&&_fn.k!==3)continue;
+    if(_fn.k===3&&_fn.day&&day!==_fn.day)continue;
+    for(const e of GYM[day].ex){
+      if(m&&!targets.has(e.id))continue;
+      const n=home&&HOME_SUB[e.id]?HOME_SUB[e.id].n:e.name;
+      if(!ggMatches(n)||!ggKitMatch(ggGear(e,loc)))continue;
+      const key=_fn.k===3?day+"/"+e.id:n;
+      if(!grouped.has(key))grouped.set(key,{n,e,d:[],day});
+      const d=grouped.get(key).d,title=aiDayName(day);
+      if(!d.includes(title))d.push(title);
+    }
+  }
+  return Array.from(grouped.values());
+}
+function fnRows(){
+  const d=_fn.d;
+  if(!d||_fn.k===3)return [];
+  return d.r.filter(r=>(!_fn.m||d.m[r[1]]===_fn.m)&&r[2]===_fn.k&&(!_fn.home||r[5])&&
+    ggKitMatch([GG_KIT[d.e[r[3]]]])&&ggMatches(r[0]));
+}
+function ggBy(id){return document.getElementById(id);}
+function ggPress(b,on){b.classList.toggle("on",on);b.setAttribute("aria-pressed",String(on));}
+function ggFace(face){
+  _fn.face=face;
+  document.querySelectorAll("#ggTurns button").forEach(b=>ggPress(b,b.dataset.face===face));
+}
+function ggTurn(face){
+  if(_fn.map)_fn.map.view(face==="side"?Math.PI/2:face);
+  ggFace(face);
+}
+function ggHighlight(turn){
+  if(!_fn.map)return;
+  const keys=(_fn.data.groups||[]).filter(g=>_fn.m&&fnMuscleOf(null,g.key)===_fn.m).map(g=>g.key);
+  if(_fn.map.update){
+    const values={};
+    for(const g of _fn.data.groups)values[g.key]={band:keys.includes(g.key)?1:0,t:1};
+    _fn.map.update(values,"Muscles · "+fnName(_fn.m));
+  }
+  _fn.map.select(keys);
+  if(turn)ggTurn(["triceps","traps","lats","middle back","lower back","glutes","hamstrings","calves"].includes(_fn.m)?"back":"front");
+  ggBy("ggHint").textContent=!keys.length&&_fn.m?"Use the menu for this area.":_fn.map.update?"Drag to turn · Tap a muscle":"Tap a muscle or pick one";
+}
+function ggMount(flat){
+  const el=ggBy("ggMap");if(!el)return;
+  const data=_fn.data=gmMeshData();
+  const pick=k=>{
+    const m=fnMuscleOf(null,k);
+    if(!m||!GG_MUSCLES.includes(m))return;
+    _fn.m=m;_fn.all=false;
+    ggHighlight(false);fnDraw(true);
+  };
+  let h=null;
+  if(data&&!flat&&gmFigOK()){
+    try{
+      h=window.MuscleMap.mount(el,{data,colors:{...gmColors(),steel:"#91A6C7",gold:"#FFC44A",body:"#607797",select:"#FFDC86"},
+        onPick:pick,height:"100%",label:"Tap a muscle or use the muscle list",autoRotate:false,reducedMotion:!motionOK(true),
+        onSettle:s=>{if(_fn.map===h)ggFace(Math.abs(Math.cos(s.yaw))<.6?"side":s.front?"front":"back");},
+        onLost:()=>requestAnimationFrame(()=>{if(h&&_fn.map===h){h.destroy();_fn.map=null;ggMount(true);}})});
+    }catch(_){}
+  }
+  if(!h&&data&&typeof ggFlat==="function"){
+    try{el.replaceChildren();h=ggFlat(el,data,pick);}catch(_){}
+  }
+  _fn.map=h;
+  ggBy("ggHero").classList.toggle("gg-no-map",!h);
+  ggBy("ggTurns").hidden=!h;
+  if(h)ggHighlight(true);
+  else ggBy("ggHint").textContent="Choose a muscle from the list.";
+}
+function ggStop(){
+  const p=_fn.player;_fn.player=null;
+  if(p){if(p.obs)p.obs.disconnect();if(p.h)p.h.destroy();}
+}
+function ggPause(){
+  const p=_fn.player;
+  if(p&&p.h){p.h.pause();p.play.textContent="Play";}
+}
+function ggVisibility(){if(document.hidden)ggPause();}
+function ggLast(e,loc){
+  const prev=lastSessionFor(e.id,locKey(e.id,loc));
+  if(!prev||!prev.sets.length)return "";
+  const top=prev.sets.reduce((a,b)=>b.w>a.w||b.w===a.w&&b.r>a.r?b:a);
+  return `<p class="gg-last">Last session · ${esc(prev.date)} · ${top.w?top.w+" kg × ":""}${top.r} reps</p>`;
+}
+function ggDemo(el,e,loc){
+  const sp=demoSpec(e,loc),key=demoKey(e,loc),can3=sp&&typeof demo3dOK==="function"&&demo3dOK(key);
+  const cue=loc==="home"&&HOME_SUB[e.id]?HOME_SUB[e.id].h:e.how;
+  el.innerHTML=`<p>${esc(cue||"")}</p>${ggLast(e,loc)}`;
+  if(!sp||(loc==="home"&&HOME_SUB[e.id]&&!key.startsWith("home:")))return;
+  const p=_fn.player={el,h:null,obs:null};
+  const ui=document.createElement("div");
+  ui.innerHTML=`<div class="gg-demo"></div><div class="gg-tools"><button type="button" data-go>Play</button><button type="button" data-step>Step</button>
+   <button type="button" data-slow aria-pressed="false">½ speed</button>${can3?'<button type="button" data-dim aria-pressed="false">3D</button>':""}</div>
+   <small class="gg-caption"></small>`;
+  el.prepend(ui);
+  const host=ui.querySelector(".gg-demo"),play=p.play=ui.querySelector("[data-go]"),dim=ui.querySelector("[data-dim]"),slow=ui.querySelector("[data-slow]"),caption=ui.querySelector(".gg-caption");
+  const opts={autoplay:false,reduced:!motionOK(true),height:194,label:"Demonstration of "+sp.name};
+  const basic=()=>{
+    if(p.h)p.h.destroy();
+    host.replaceChildren();
+    p.h=window.ExDemo.mount(host,sp,{...opts,speed:slow.classList.contains("on") ? 0.5 : 1});
+    play.textContent="Play";if(dim)ggPress(dim,false);
+    caption.textContent=sp.note||"Drag to change the viewing angle.";
+  };
+  try{basic();}catch(_){ui.remove();ggStop();return;}
+  play.onclick=()=>{if(p.h.playing())ggPause();else{p.h.play();play.textContent="Pause";}};
+  ui.querySelector("[data-step]").onclick=()=>{ggPause();p.h.step();};
+  slow.onclick=()=>{const half=!slow.classList.contains("on");ggPress(slow,half);p.h.setSpeed(half ? 0.5 : 1);};
+  if(dim)dim.onclick=async()=>{
+    if(dim.classList.contains("on")){basic();return;}
+    dim.disabled=true;caption.textContent="Loading 3D…";
+    try{
+      const clip=await window.EX3D.load(key);
+      if(_fn.player!==p||!host.isConnected)return;
+      const old=p.h,was=old.playing();
+      const h=window.EX3D.mount(host,clip,{...opts,tl:window.ExDemo.timeline(sp),m:sp.m,m2:sp.m2,time:old.time(),
+        speed:slow.classList.contains("on") ? 0.5 : 1,onLost:()=>{if(_fn.player===p)basic();}});
+      if(!h)throw Error("Missing 3D player");
+      old.destroy();p.h=h;ggPress(dim,true);if(was)h.play();
+      caption.textContent=window.EX3D_MAP[key].n||"Drag to change the viewing angle.";
+    }catch(_){
+      if(_fn.player===p){while(host.childNodes.length>1)host.lastChild.remove();caption.textContent="3D is unavailable here. The illustrated demo still works.";}
+    }finally{dim.disabled=false;}
+  };
+  if(window.IntersectionObserver){
+    p.obs=new IntersectionObserver(entries=>{if(_fn.player===p&&!entries[0].isIntersecting)ggPause();});
+    p.obs.observe(host);
+  }
+}
+function fnKey(e){
+  const s=ggBy("fnSheet");if(!s)return;
+  if(e.key==="Escape"){e.preventDefault();e.stopPropagation();fnClose();return;}
+  if(e.key!=="Tab")return;
+  const f=[...s.querySelectorAll('button,select,input,a[href],[tabindex="0"]')].filter(x=>!x.disabled&&x.getClientRects().length);
+  const i=f.indexOf(document.activeElement);
+  if(!f.length||(i>=0&&i<f.length-1&&!e.shiftKey)||(i>0&&e.shiftKey))return;
+  e.preventDefault();f[e.shiftKey?f.length-1:0].focus();
+}
+function ggOpt(value,label){return `<option value="${esc(value)}">${esc(label)}</option>`;}
+function ggSheet(){
+  const url="https://thegymguide.github.io/";
+  const attrs=typeof evAttrs==="function"?evAttrs(url):' href="'+url+'"'+(inArtifact()?"":' target="_blank"')+' rel="noopener noreferrer"';
+  return `<div class="coach-sheet" id="fnSheet" role="dialog" aria-modal="true" aria-labelledby="fnTitle" tabindex="-1">
+    <div class="coach-head"><h2 id="fnTitle">Gym Guide</h2>
+      <a${attrs} aria-label="Open the original Gym Guide website" class="gg-site">Open site ↗</a>
+      <button type="button" class="coach-x" id="fnClose" aria-label="Close Gym Guide"><svg width="20" height="20" viewBox="0 0 20 20" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 4l12 12M4 16 16 4"/></svg></button>
+    </div>
+    <div id="ggMain">
+      <div class="gg-filters">
+        <div id="ggHero">
+          <div id="ggMap"></div>
+          <div class="gg-target">
+            <label for="fnMus">Muscle group</label>
+            <select id="fnMus" class="sel">${["",...GG_MUSCLES].map(m=>ggOpt(m,fnName(m))).join("")}</select>
+            <div id="ggTurns" role="group" aria-label="Figure angle">${["front","side","back"].map(v=>`<button type="button" data-face="${v}">${fnName(v)}</button>`).join("")}</div>
+            <small id="ggHint">Choose a muscle from the list.</small>
+          </div>
+        </div>
+        <div class="seg" id="fnKind" role="group" aria-label="Movement type">${[0,1,2,3].map(k=>`<button type="button" data-k="${k}">${FN_KIND[k]}</button>`).join("")}</div>
+        <div class="gg-kit">
+          <div class="seg" id="fnKit" role="group" aria-label="Equipment location"><button type="button" data-h="0">Gym</button><button type="button" data-h="1">Home kit</button></div>
+          <select id="ggGear" class="sel" aria-label="Filter by equipment"></select>
+        </div>
+        <select id="ggDay" class="sel" aria-label="Workout day" hidden>${ggOpt("","All training days")}${liftDayOrder().map(d=>ggOpt(d,aiDayName(d))).join("")}</select>
+        <label class="gg-search"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><path d="M12 12l5 5"/></svg><input type="search" id="ggQuery" autocomplete="off" maxlength="80" placeholder="Search these movements" aria-label="Search filtered movements"></label>
+      </div>
+      <section id="ggResults" aria-label="Matching movements">
+        <div class="gg-count"><div id="ggTotal" role="status">Opening library…</div><button type="button" id="ggReset">Reset</button></div>
+        <div id="fnBody"></div>
+      </section>
+    </div>
+    <nav class="gg-other" aria-label="Training tools">
+      <button type="button" data-gg-tool="lift">Workout</button>
+      <button type="button" data-gg-tool="fuel" aria-label="Meals, open meal finder">Meals</button>
+      <button type="button" data-gg-tool="calories" aria-label="Calories and protein today">Calories</button>
+      <button type="button" data-gg-tool="track" aria-label="Progress on lifts">Progress</button>
+    </nav>
+  </div>`;
+}
+function ggJump(view){
+  fnClose();switchView(view==="calories"?"fuel":view);
+  if(view==="track"){const btn=document.querySelector('#view-track [data-tp="lifts"]');if(btn)btn.click();}
+  const el=ggBy(({fuel:"likeCard",calories:"fuelToday",track:"tp-lifts",lift:"dayPills"})[view]);
+  if(el){focusTarget(el);el.scrollIntoView({block:"start",behavior:scrollBeh()});}
+}
+function ggSetKit(){
+  const kit=new Set();
+  if(_fn.k!==3)for(const r of _fn.d?.r||[]){
+    if((!_fn.home||r[5])&&r[2]===_fn.k)kit.add(GG_KIT[_fn.d.e[r[3]]]);
+  }
+  if(_fn.k===0||_fn.k===3)for(const day of liftDayOrder())for(const e of GYM[day].ex){
+    ggGear(e,_fn.home?"home":"gym").forEach(t=>kit.add(t));
+  }
+  const el=ggBy("ggGear");
+  if(!kit.has(_fn.gear))_fn.gear="";
+  el.innerHTML=ggOpt("","Any equipment")+[...kit].sort().map(t=>ggOpt(t,t)).join("");
+  el.value=_fn.gear;
+}
+function ggChoose(m){
+  _fn.m=m;_fn.all=false;ggHighlight(true);fnDraw(true);
+}
+function ggToggleRow(btn){
+  const pane=btn.nextElementSibling,plan=btn.classList.contains("gg-move"),opening=btn.getAttribute("aria-expanded")!=="true";
+  if(plan){
+    ggStop();
+    document.querySelectorAll('#fnBody .gg-move[aria-expanded="true"]').forEach(b=>{
+      b.setAttribute("aria-expanded","false");b.nextElementSibling.replaceChildren();b.nextElementSibling.hidden=true;
+    });
+  }
+  btn.setAttribute("aria-expanded",String(opening));pane.hidden=!opening;
+  if(opening&&plan){
+    const x=_fn.plan[+btn.dataset.pos];
+    ggDemo(pane,x.e,_fn.home?"home":"gym");
+  }
+  if(opening){
+    const area=ggScroll();
+    if(pane.getBoundingClientRect().bottom>area.getBoundingClientRect().bottom)
+      area.scrollTop+=btn.getBoundingClientRect().top-area.getBoundingClientRect().top-4;
+  }
+}
+function ggScroll(){return getComputedStyle(ggBy("fnBody")).overflowY==="auto"?ggBy("fnBody"):ggBy("ggMain");}
+function ggClick(e){
+  const t=e.target,b=t.closest("button");
+  if(t===ggBy("fnWrap")||b?.id==="fnClose"){fnClose();return;}
+  if(!b)return;
+  if(b.dataset.ggTool){ggJump(b.dataset.ggTool);return;}
+  if(b.dataset.face){ggTurn(b.dataset.face);return;}
+  if(b.matches(".gg-move,.fn-row")){ggToggleRow(b);return;}
+  if(b.id==="fnAll"){
+    _fn.all=true;
+    const n=document.querySelectorAll(".fn-row").length;
+    fnDraw(false);document.querySelectorAll(".fn-row")[n]?.focus();return;
+  }
+  if(b.dataset.k!=null){
+    const k=+b.dataset.k;
+    if(k===3&&_fn.k!==3){_fn.prev=_fn.m;_fn.m="";_fn.day="";ggBy("ggDay").value="";}
+    else if(k!==3&&_fn.k===3){_fn.m=_fn.prev||"";}
+    _fn.k=k;
+  }else if(b.dataset.h!=null){_fn.home=b.dataset.h==="1";}
+  else if(b.id==="ggReset"||b.id==="ggClear"){
+    Object.assign(_fn,{q:"",gear:"",m:"",prev:"",day:"",home:LOC==="home",k:0});
+    ggBy("ggQuery").value="";ggBy("ggDay").value="";
+  }else if(b.id==="ggWide"){_fn.m="";_fn.gear="";_fn.day="";ggBy("ggDay").value="";}
+  else return;
+  _fn.all=false;ggSetKit();ggHighlight(true);fnDraw(true);
+  if(!b.isConnected)ggBy("ggQuery").focus({preventScroll:true});
+}
+function fnOpen(btn){
+  if(ggBy("fnWrap"))return;
+  const fromMap=btn?.classList.contains("fn-open");
+  const m=fromMap&&GG_MUSCLES.includes(_fn.sel)?_fn.sel:"chest";
+  Object.assign(_fn,{m,k:0,prev:m,home:LOC==="home",all:false,q:"",day:"",gear:"",ret:btn?.id,error:false});
+  const w=document.createElement("div");w.id="fnWrap";w.className="coach-wrap";w.innerHTML=ggSheet();
+  document.body.appendChild(w);document.body.classList.add("ai-lock");
+  w.addEventListener("click",ggClick);
+  ggBy("fnMus").onchange=e=>ggChoose(e.target.value);
+  ggBy("ggQuery").oninput=e=>{_fn.q=ggClean(e.target.value);_fn.all=false;fnDraw(true);};
+  ggBy("ggGear").onchange=e=>{_fn.gear=e.target.value;_fn.all=false;fnDraw(true);};
+  ggBy("ggDay").onchange=e=>{_fn.day=e.target.value;fnDraw(true);};
+  document.addEventListener("keydown",fnKey,true);document.addEventListener("visibilitychange",ggVisibility);
+  ggBy("fnSheet").focus({preventScroll:true});
+  ggSetKit();fnDraw(true);
+  requestAnimationFrame(()=>{if(w.isConnected)ggMount(false);});
+  if(!_fn.d)fnLoad().catch(()=>{if(w.isConnected)_fn.error=true;}).then(()=>{
+    if(w.isConnected){ggSetKit();fnDraw(true,true);}
+  });
+}
+function fnClose(){
+  const w=ggBy("fnWrap");if(!w)return;
+  document.removeEventListener("keydown",fnKey,true);document.removeEventListener("visibilitychange",ggVisibility);
+  ggStop();const map=_fn.map;_fn.map=null;if(map)map.destroy();w.remove();
+  if(!ggBy("coachWrap"))document.body.classList.remove("ai-lock");
+  if(location.hash==="#gym-guide"){
+    try{history.replaceState(history.state,"",location.pathname+location.search);}catch(_){}
+  }
+  const b=ggBy(_fn.ret);if(b)b.focus({preventScroll:true});
+}
+function ggPlanRow(x,i){
+  const gear=ggGearText(x.e,_fn.home?"home":"gym");
+  const skipped=x.day==="upperB"&&x.e.id==="lb9"&&gmSkipToday();
+  return `<li><button type="button" class="gg-move" data-pos="${i}" aria-expanded="false" aria-controls="ggMove${i}">
+    <span><b>${esc(x.n)}</b><small>${esc(x.d.join(" · "))} · ${esc(gear)}${skipped?" · Skip today for race week":""}</small></span>
+    <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9.5"/><path d="M10 8l6 4-6 4Z" fill="currentColor" stroke="none"/></svg>
+    </button><div class="gg-extra" id="ggMove${i}" hidden></div></li>`;
+}
+function ggLibraryRow(r,i){
+  const where=_fn.m?"":fnName(_fn.d.m[r[1]])+" · ";
+  return `<button type="button" class="fn-row" aria-expanded="false" aria-controls="ggStep${i}"><span>${esc(r[0])}</span><small>${where}${esc(GG_KIT[_fn.d.e[r[3]]])}${r[4]===2?" · Advanced":""}</small></button>
+    <div class="fn-steps" id="ggStep${i}" hidden><ol>${r[6].split("\n").map(t=>`<li>${esc(t)}</li>`).join("")}</ol></div>`;
+}
+function fnDraw(top,libraryOnly){
+  const el=ggBy("fnBody");if(!el)return;
+  if(!libraryOnly)ggStop();
+  ggBy("fnMus").value=_fn.m;ggBy("ggDay").hidden=_fn.k!==3;
+  document.querySelectorAll("#fnKind button").forEach(b=>ggPress(b,+b.dataset.k===_fn.k));
+  document.querySelectorAll("#fnKit button").forEach(b=>ggPress(b,(b.dataset.h==="1")===_fn.home));
+  const R=fnRows(),P=_fn.plan=(_fn.k===0||_fn.k===3)?fnPlan(_fn.m,_fn.home):[];
+  const show=_fn.all?R:R.slice(0,12),nm=fnName(_fn.m).toLowerCase();
+  ggBy("ggTotal").textContent=[P.length+" in plan",...(_fn.k===3?[]:[_fn.d?R.length+" in library":_fn.error?"Library unavailable":"Loading library…"])].join(" · ");
+  const empty=_fn.k!==3&&_fn.home&&!_fn.q&&!_fn.gear?"Nothing "+(P.length?"else ":"")+"in the collection for "+nm+" fits your home kit without furniture.":"No "+(_fn.k===3?"planned exercises":"library entries")+" match these filters.";
+  // A late library load must leave an open demo and keyboard focus alone.
+  const plan=libraryOnly&&el.querySelector(".fn-plan");
+  if(plan){
+    while(plan.nextSibling)plan.nextSibling.remove();
+  }else el.replaceChildren();
+  el.insertAdjacentHTML("beforeend",(P.length&&!plan?`<h3 class="fn-h">In your plan</h3><ul class="fn-plan">${P.map(ggPlanRow).join("")}</ul>`:"")
+    +(_fn.k!==3&&R.length?`<h3 class="fn-h">Movement library</h3>${show.map(ggLibraryRow).join("")}`:"")
+    +(R.length>show.length?`<button type="button" class="btn btn-ghost" id="fnAll">Show all ${R.length}</button>`:"")
+    +(_fn.error&&_fn.k!==3?'<p class="coach-hint">The exercise list could not be opened on this phone. You can still explore your plan.</p>':
+      !R.length&&(_fn.k===3?!P.length:_fn.d)?`<p class="gg-empty">${esc(empty)}</p>${!P.length?`<button type="button" class="gg-retry" id="${_fn.m||_fn.gear||_fn.day?"ggWide":"ggClear"}">${_fn.m||_fn.gear||_fn.day?"Try all muscles &amp; equipment":"Reset filters"}</button>`:""}`:"")
+    +`<p class="fn-foot">Exploring leaves your programme unchanged. Stop if a movement hurts. Instructions from Free Exercise DB (public domain). Anatomy from Z-Anatomy and BodyParts3D. See Guide for credits.</p>`);
+  if(top&&!libraryOnly)el.scrollTop=0;
+}
+// The optional fragment contains no workout information. Enter on Lift so
+// dismissing the dialog leaves a visible trigger and a keyboard return point.
+function ggFromLink(){
+  if(location.hash!=="#gym-guide"||ggBy("fnWrap")||ggBy("coachWrap"))return;
+  if(!document.querySelector("#view-lift.active #gg-lift"))switchView("lift");
+  fnOpen(ggBy("gg-lift"));
+}
+window.addEventListener("hashchange",ggFromLink);
+if(location.hash==="#gym-guide")requestAnimationFrame(ggFromLink);
+
 function gmPick(k,slot){const g=k?gmOfMesh(k):null;gmSelect(g?g.key:null,slot,k);}
 /* One selection for the figure, the line and the bars: a pick on the figure selects the bar row, a bar row selects the muscle on the figure. */
-function gmSelect(key,from,mk){const ui=_gm.ui||(_gm.ui={});ui.sel=key;const s=gmSafe();
+function gmSelect(key,from,mk){_fn.sel=fnMuscleOf(key,mk);fnBtnSync();const ui=_gm.ui||(_gm.ui={});ui.sel=key;const s=gmSafe();
   ["home","track"].forEach(sl=>{const l=document.getElementById("gmLine-"+sl);if(l)l.textContent=key?(s?(sl==="track"&&gmReplayOn(s)?gmHistDetailTxt(key,s,_gm.sw):gmDetailTxt(key,s)):""):(mk?(mk==="body"?"Not a muscle the game tracks.":(({abs:"Abs",obliques:"Obliques",forearms:"Forearms"})[mk]||mk)+": not tracked by the game."):(sl==="home"?"Tap a muscle for its numbers, or open Track › Regions.":(s&&gmReplayOn(s)?gmScrubSummary(s,_gm.sw):"Tap a muscle or a bar below for its numbers.")));
     const h=_gm.h&&_gm.h[sl],g=key?gmGroup(key):null;let sel=g?g.mesh:null;
     /* on the figure that reported the pick, the picked part goes last: the module's Enter continues from the last selected part, so the keyboard
