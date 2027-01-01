@@ -1,5 +1,7 @@
 # LEARNINGS.md — gotchas that must never recur (add the day they happen)
 
+- 1 January 2027 · Keep the MoveKit metadata snapshot separate from the licensed media. `python3 tools/rebuild-movekit.py` validates the pinned upstream hash. Supply a local exercises.json as its argument for offline regeneration. Regular builds use the existing file and make no requests. Test both engines for zero log changes after searching, expanding a result and switching collections.
+
 - 1 January 2027 · WebKit can report a mouse click after a touch pointer event. The Canvas muscle map checks both touch events and coarse pointers. Search at most 12 CSS pixels around missed taps using the rendered canvas scale, and keep direct hits exact. Test at 320 pixels with WebGL off in both browser engines.
 
 - 2027-01-01 — In offline WebKit, reading a Blob stream can fail even when all the data is in memory. Feed the bundled exercise bytes directly to a ReadableStream. Exercise the finder with the browser offline in both training locations. Preserve the open demo when the library finishes loading.

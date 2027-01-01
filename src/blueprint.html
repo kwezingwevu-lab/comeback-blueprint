@@ -950,6 +950,41 @@ body.ai-lock{overflow:hidden}
  #fnSheet select#fnMus{font-size:16px}
  #fnSheet .seg button{font-size:12px}
 }
+/* Separate offline MoveKit reference. Its source tags never count towards a plan. */
+.mk-tabs{display:flex;flex:none;border-bottom:1px solid var(--line);padding:0 var(--gg-pad);gap:14px}
+.mk-tabs button{flex:1;border:none;border-bottom:2px solid transparent;background:none;color:var(--text-2);font-size:14px;font-weight:700;min-height:43px;cursor:pointer}
+.mk-tabs .on{border-color:var(--gold);color:var(--gold)}
+#mkMain{min-height:0;flex:1;overflow-y:auto;overscroll-behavior:contain;overflow-wrap:anywhere}
+.mk-controls,.mk-results{min-width:0;padding:0 var(--gg-pad)}
+.mk-controls{padding-top:13px;background:radial-gradient(ellipse at 0 0,#31537e55,transparent 76%)}
+.mk-tag{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;font-size:11px;letter-spacing:1.6px;color:var(--gold);font-weight:700}
+.mk-tag span{letter-spacing:.3px;color:#88dfc6;border:1px solid #88dfc647;border-radius:16px;padding:3px 9px}
+.mk-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:8px}
+#fnSheet .mk-filters .sel{font-size:14px}
+.mk-credit,.mk-detail p{margin:10px 0;color:var(--text-2);font-size:12.5px;line-height:1.55}
+#mkMain a{color:var(--gold);text-underline-offset:2px}
+.mk-row{border-bottom:1px solid var(--line);font-size:15px;line-height:1.4}
+.mk-row summary{position:relative;padding:13px 29px 13px 2px;list-style:none;cursor:pointer}
+.mk-row summary::-webkit-details-marker{display:none}
+.mk-row summary:after{content:"+";position:absolute;right:6px;top:50%;transform:translateY(-50%);color:var(--gold);font-size:21px}
+.mk-row[open] summary:after{content:"−"}
+.mk-row[open] strong{color:var(--gold)}
+.mk-row small{display:block;margin-top:3px;color:var(--text-2)}
+.mk-detail{background:var(--panel);padding:12px;border-radius:12px;margin-bottom:12px}
+.mk-detail dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 11px;margin:0;font-size:13px}
+.mk-detail dt{color:var(--text-2)}
+.mk-detail dd{margin:0}
+.mk-detail a,#mkMore{display:flex;align-items:center;justify-content:center;min-height:44px;width:100%;border:1px solid #ffc53d55;border-radius:10px;background:#ffc53d0d;text-decoration:none;text-align:center;padding:6px 10px;font-size:14px;box-sizing:border-box;font-weight:700}
+#mkMore{margin:10px 0;flex:none}
+#mkMain summary:focus-visible{outline:2px solid var(--gold);outline-offset:-2px}
+@media(min-width:700px) and (min-height:585px){
+ #mkMain{display:grid;grid-template-columns:43% 57%;overflow:hidden}
+ .mk-controls{overflow:auto;border-right:1px solid var(--line)}
+ .mk-results{display:flex;flex-direction:column;min-height:0}
+ #mkList{min-height:0;overflow-y:auto;scrollbar-width:thin;overscroll-behavior:contain}
+ .mk-filters{grid-template-columns:1fr}
+ #fnSheet .mk-filters .sel{font-size:16px}
+}
 #fnSheet [hidden]{display:none!important}
 /* Muscle Check */
 .mc-links{display:flex;align-items:center;gap:8px}

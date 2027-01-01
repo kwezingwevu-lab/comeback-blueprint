@@ -5829,12 +5829,84 @@ function fnKey(e){
   const s=ggBy("fnSheet");if(!s)return;
   if(e.key==="Escape"){e.preventDefault();e.stopPropagation();fnClose();return;}
   if(e.key!=="Tab")return;
-  const f=[...s.querySelectorAll('button,select,input,textarea,a[href],[tabindex="0"]')].filter(x=>!x.disabled&&x.getClientRects().length);
+  const f=[...s.querySelectorAll('button,select,input,textarea,summary,a[href],[tabindex="0"]')].filter(x=>!x.disabled&&x.getClientRects().length);
   const i=f.indexOf(document.activeElement);
   if(!f.length||(i>=0&&i<f.length-1&&!e.shiftKey)||(i>0&&e.shiftKey))return;
   e.preventDefault();f[e.shiftKey?f.length-1:0].focus();
 }
 function ggOpt(value,label){return `<option value="${esc(value)}">${esc(label)}</option>`;}
+// MoveKit is a separate reference collection, never a training or energy log.
+// Build the normalized text index only on first use. Search and filters stay local.
+let mkIndex;
+function mkShow(active){
+  if(!ggBy("mkMain"))return;
+  ggPress(ggBy("mkTab"),active);ggPress(ggBy("mkGuide"),!active);
+  ggBy("mkMain").hidden=!active;ggBy("ggMain").hidden=active;
+  const site=document.querySelector("#fnSheet .gg-site");
+  site.href=active?"https://movekit-dev.github.io/exercise-database/":"https://thegymguide.github.io/";
+  site.setAttribute("aria-label",active?"Open the MoveKit database":"Open the original Gym Guide website");
+  if(active){
+    ggPause();
+    if(!ggBy("mkQuery"))mkOpen();
+  }else if(_fn.map)_fn.map.resize?.();else if(!ggBy("ggMap").firstChild)ggMount(false);
+}
+function mkOpen(){
+  const pane=ggBy("mkMain");
+  const filter=(id,title,col)=>{
+    const tags=[...new Set(MK_DATA.flatMap(row=>row[col]))];
+    if(col!==6)tags.sort();
+    else tags.sort((a,b)=>["Beginner","Intermediate","Advanced"].indexOf(a)-["Beginner","Intermediate","Advanced"].indexOf(b));
+    return `<select id="${id}" class="sel" aria-label="${title}">${ggOpt("",title)+tags.map(t=>ggOpt(t,t)).join("")}</select>`;
+  };
+  const link=(url,label)=>`<a href="${esc(url)}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">${esc(label)}</a>`;
+  pane.innerHTML=`<div class="mk-controls">
+    <div class="mk-tag">MOVEMENT ATLAS <span>Offline</span></div>
+    <label class="gg-search"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><path d="M12 12l5 5"/></svg><input type="search" id="mkQuery" maxlength="80" placeholder="Name, alias or muscle" aria-label="Search MoveKit by name, alias or muscle" autocomplete="off"></label>
+    <div class="mk-filters">${filter("mkMus","Primary muscle",3)}${filter("mkKit","Equipment",5)}${filter("mkPattern","Movement",7)}${filter("mkLevel","Difficulty",6)}</div>
+    <p class="mk-credit">Exercise data by ${link("https://movekit.com","MoveKit")}, licensed under ${link("https://creativecommons.org/licenses/by/4.0/","CC BY 4.0")}. Selected entries and fields, reformatted. ${link("https://github.com/movekit-dev/exercise-database","Source ↗")}</p>
+  </div>
+  <section class="mk-results" aria-label="MoveKit matches">
+    <div class="gg-count"><span role="status" id="mkCount"></span><button type="button" class="gg-retry" id="mkReset">Reset</button></div>
+    <div id="mkList"></div><button type="button" class="gg-retry" id="mkMore">Show more</button>
+  </section>`;
+  if(!mkIndex)mkIndex=MK_DATA.map(r=>ggClean(r.slice(1,10).flat().join(" ")));
+  const list=ggBy("mkList"),query=ggBy("mkQuery"),more=ggBy("mkMore");
+  const inputs=[...pane.querySelectorAll("select")];
+  let matches=[],shown=0;
+  function card([slug,name,aliases,main,other,gear,level,pattern,kind,force,oneSide,met]){
+    const line=(label,items)=>items.length?`<dt>${label}</dt><dd>${esc(items.join(" · "))}</dd>`:"";
+    return `<details class="mk-row"><summary><strong>${esc(name)}</strong><small>${esc(main.join(", "))} · ${esc(gear.join(" + "))}</small></summary>
+      <div class="mk-detail">
+        <dl>${line("Level",[level])}${line("Movement",pattern)}${line("Assists",other)}
+        ${line("Mechanics",[kind,force,oneSide?"Unilateral":""].filter(v=>v&&v!=="Unspecified"))}
+        ${line("Also called",aliases)}${met?line("Intensity",[met+" METs (estimate)"]):""}</dl>
+        <p>Reference only. Check the full equipment list and technique before trying a new movement. Your plan stays unchanged.</p>
+        ${link("https://movekit.com/exercises/"+slug,"View "+name+" on MoveKit ↗")}
+      </div></details>`;
+  }
+  function append(next){
+    const start=shown;
+    const chunk=matches.slice(start,start+15);
+    shown+=chunk.length;
+    list.insertAdjacentHTML("beforeend",chunk.map(card).join(""));
+    more.hidden=shown>=matches.length;
+    more.textContent="Show "+Math.min(15,matches.length-shown)+" more";
+    if(next)list.children[start]?.querySelector("summary").focus();
+  }
+  function draw(){
+    const words=ggClean(query.value).split(" ").filter(Boolean);
+    const [mus,kit,pattern,level]=inputs.map(i=>i.value);
+    matches=MK_DATA.filter((r,i)=>(!mus||r[3].includes(mus))&&(!kit||r[5].includes(kit))&&(!pattern||r[7].includes(pattern))&&(!level||r[6]===level)&&words.every(w=>mkIndex[i].includes(w)));
+    ggBy("mkCount").textContent=matches.length+" of "+MK_DATA.length+" exercises";
+    shown=0;list.innerHTML=matches.length?"":'<p class="gg-empty">No matches. Remove a filter or try another name.</p>';
+    append(false);list.scrollTop=0;
+  }
+  query.oninput=draw;
+  for(const el of inputs)el.onchange=draw;
+  ggBy("mkReset").onclick=()=>{for(const el of [query,...inputs])el.value="";draw();query.focus();};
+  more.onclick=()=>append(true);
+  draw();
+}
 function ggSheet(){
   const url="https://thegymguide.github.io/";
   const attrs=typeof evAttrs==="function"?evAttrs(url):' href="'+url+'"'+(inArtifact()?"":' target="_blank"')+' rel="noopener noreferrer"';
@@ -5843,6 +5915,11 @@ function ggSheet(){
       <a${attrs} aria-label="Open the original Gym Guide website" class="gg-site">Open site ↗</a>
       <button type="button" class="coach-x" id="fnClose" aria-label="Close Gym Guide"><svg width="20" height="20" viewBox="0 0 20 20" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 4l12 12M4 16 16 4"/></svg></button>
     </div>
+    <div class="mk-tabs" role="group" aria-label="Exercise collection">
+      <button id="mkGuide" type="button" aria-controls="ggMain" aria-pressed="true" class="on">My guide</button>
+      <button id="mkTab" type="button" aria-controls="mkMain" aria-pressed="false">MoveKit</button>
+    </div>
+    <div id="mkMain" hidden></div>
     <div id="ggMain">
       <div class="gg-filters">
         <button type="button" class="mc-link" id="mcLink">${mcIcon()}Muscle Check <span>Build a week →</span></button>
@@ -5922,6 +5999,7 @@ function ggClick(e){
   const t=e.target,b=t.closest("button");
   if(t===ggBy("fnWrap")||b?.id==="fnClose"){fnClose();return;}
   if(!b)return;
+  if(b.id==="mkTab"||b.id==="mkGuide"){mkShow(b.id==="mkTab");return;}
   if(b.id==="mcLink"){mcFocusFromGuide();return;}
   if(b.dataset.ggTool){ggJump(b.dataset.ggTool);return;}
   if(b.dataset.face){ggTurn(b.dataset.face);return;}
@@ -5960,7 +6038,7 @@ function fnOpen(btn){
   document.addEventListener("keydown",fnKey,true);document.addEventListener("visibilitychange",ggVisibility);
   ggBy("fnSheet").focus({preventScroll:true});
   ggSetKit();fnDraw(true);
-  requestAnimationFrame(()=>{if(w.isConnected)ggMount(false);});
+  requestAnimationFrame(()=>{if(w.isConnected&&!ggBy("ggMain").hidden&&!_fn.map)ggMount(false);});
   if(!_fn.d)fnLoad().catch(()=>{if(w.isConnected)_fn.error=true;}).then(()=>{
     if(w.isConnected){ggSetKit();fnDraw(true,true);}
   });
@@ -5970,7 +6048,7 @@ function fnClose(){
   document.removeEventListener("keydown",fnKey,true);document.removeEventListener("visibilitychange",ggVisibility);
   ggStop();const map=_fn.map;_fn.map=null;if(map)map.destroy();w.remove();
   if(!ggBy("coachWrap"))document.body.classList.remove("ai-lock");
-  const ownHash=_fn.mc?"#muscle-check":"#gym-guide";_fn.mc=false;
+  const ownHash=_fn.mc?"#muscle-check":location.hash==="#movekit"?"#movekit":"#gym-guide";_fn.mc=false;
   if(location.hash===ownHash){
     try{history.replaceState(history.state,"",location.pathname+location.search);}catch(_){}
   }
@@ -6015,14 +6093,14 @@ function fnDraw(top,libraryOnly){
 // The optional fragment contains no workout information. Enter on Lift so
 // dismissing the dialog leaves a visible trigger and a keyboard return point.
 function ggFromLink(){
-  if(!["#gym-guide","#muscle-check"].includes(location.hash)||ggBy("coachWrap"))return;
+  if(!["#gym-guide","#muscle-check","#movekit"].includes(location.hash)||ggBy("coachWrap"))return;
   const mc=location.hash==="#muscle-check";
-  if(ggBy("fnWrap")){if(mc===!!_fn.mc)return;fnClose();}
+  if(ggBy("fnWrap")){if(mc===!!_fn.mc){if(!mc)mkShow(location.hash==="#movekit");return;}fnClose();}
   if(!document.querySelector("#view-lift.active #gg-lift"))switchView("lift");
-  if(mc)mcOpen(ggBy("mc-lift"));else fnOpen(ggBy("gg-lift"));
+  if(mc)mcOpen(ggBy("mc-lift"));else{fnOpen(ggBy("gg-lift"));if(location.hash==="#movekit")mkShow(true);}
 }
 window.addEventListener("hashchange",ggFromLink);
-if(["#gym-guide","#muscle-check"].includes(location.hash))requestAnimationFrame(ggFromLink);
+if(["#gym-guide","#muscle-check","#movekit"].includes(location.hash))requestAnimationFrame(ggFromLink);
 /* Muscle Check. Build an alternative week in memory, independent of the log,
    the current split, current loads, cloud storage and the account backup. */
 const MC_AREAS=[
