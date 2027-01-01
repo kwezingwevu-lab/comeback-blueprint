@@ -1536,6 +1536,67 @@ input[style*="--panel-3"],select[style*="--panel-3"],textarea[style*="--panel-3"
 .set-track i.logged::before{transform:scaleX(1)}
 .set-track[data-full]::after{color:var(--go)}
 .set-row.done .set-no{background:linear-gradient(90deg,#4ade8019,transparent)}
+/* Food diary: a light reading surface with scoped typography & controls. */
+.diaryLaunch{width:100%;margin:0 0 16px;display:flex;align-items:center;gap:14px;border:1px solid var(--line);border-radius:var(--r-lg);background:linear-gradient(115deg,#143439,var(--panel));color:var(--cyan);padding:14px 16px;text-align:left;cursor:pointer;font:inherit}
+.diaryLaunch strong{display:block;color:var(--text);font:700 18px var(--f-display)}
+.diaryLaunch small{display:block;color:var(--read-hi);font-size:12px;margin-top:3px}
+.diaryLaunch svg{flex:none}
+.diaryLaunch b{margin-left:auto;font-size:20px}
+body:has(#dj[open]){overflow:hidden}
+#dj{--accent:#215442;--paper:#faf7ef;--hairline:#dcd8cd;--forest:#173f33;--muted:#615f57;--serif:Georgia,"Times New Roman",serif;position:fixed;inset:0;margin:auto;width:min(100%,540px);height:min(94vh,880px);height:min(94dvh,880px);max-width:100%;max-height:100%;overflow-y:auto;overscroll-behavior:contain;background:var(--paper);color:#201f1a;color-scheme:light;padding:0;border:none;border-radius:22px;box-shadow:var(--sh-lg);font:500 14px/1.5 var(--f-body);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#dj::backdrop{background:rgba(3,10,16,.8)}
+#dj header,#dj .djLine,#dj .djDate{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#dj header{position:sticky;top:0;background:var(--paper);z-index:2;justify-content:space-between;padding:14px 22px 7px}
+#dj h2,#dj h3{font:normal 28px/1.1 var(--serif);color:var(--forest);letter-spacing:-.6px}
+#dj h3{margin:20px 0 10px}
+#djBody{padding:0 22px max(34px,env(safe-area-inset-bottom))}
+#dj button,#dj input,#dj select,#dj textarea{color:var(--forest);background:#fffefa;border:1px solid var(--hairline);border-radius:11px;min-width:0;min-height:44px;padding:8px;font:600 16px/1.35 var(--f-body);max-width:100%}
+#dj textarea,#dj select,#dj input{display:block;width:100%;margin:4px 0 8px}
+#dj textarea{resize:vertical;font-weight:500}
+#dj label{display:block;color:var(--muted);font-size:13px;font-weight:700}
+#dj button,#dj summary{cursor:pointer;font-size:14px;font-weight:700}
+#dj button{padding:8px 13px;line-height:1.3}
+#dj button:hover{background:#eeeae0}
+#dj button:disabled{opacity:.4;cursor:default}
+#dj :focus-visible{outline:3px solid #a44624;outline-offset:1px}
+#dj button.djDanger{color:#96351e}
+#dj button.djPrimary{background:var(--forest);color:white;border-color:var(--forest);flex:1}
+#dj nav.djLine{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-bottom:1px solid var(--hairline);gap:0}
+#dj nav button{color:var(--muted);padding:4px 1px;background:transparent;border:none;border-radius:0;border-bottom:2px solid transparent;font-size:13px}
+#dj nav button[aria-pressed=true]{color:var(--forest);border-color:var(--forest)}
+#dj .djDate{margin:13px 0;gap:5px;flex-wrap:nowrap}
+#dj .djDate input{flex:1;margin:0;padding:7px 0;text-align:center;font-size:14px}
+#dj .djDate button{padding:6px 9px}
+#dj .djDate button[aria-label]{font-size:22px;min-width:39px}
+#djAlert:not(:empty){border-radius:10px;background:#e3e9dd;color:#244738;margin:10px 0;padding:10px;scroll-margin-top:80px}
+#dj .djArc{position:relative;max-width:320px;margin:24px auto 0;border-bottom:1px solid var(--hairline)}
+#dj .djArc svg{display:block;width:100%;height:auto;fill:none;stroke:var(--hairline);stroke-width:2}
+#dj .djArc div{position:absolute;inset:auto 0 10%;text-align:center}
+#dj .djArc strong{display:block;font:normal clamp(46px,13vw,66px)/1.12 var(--serif);letter-spacing:-2px}
+#dj .djTag{color:var(--accent);font:700 11px/1.5 var(--f-body);letter-spacing:1.4px;text-transform:uppercase}
+#dj p{margin:10px 0 15px;font-size:14px;line-height:1.5;color:var(--muted)}
+#dj .djCentre{text-align:center}
+#dj .djGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 16px;margin:12px 0}
+#dj .djMacros{border-block:1px solid var(--hairline);padding:17px 0;gap:18px 22px}
+#dj .djMacros b,#dj .djTrend b{font:normal 30px/1.35 var(--serif);color:var(--accent)}
+#dj .djBar{margin-top:5px;height:4px;background:var(--hairline)}
+#dj .djBar i{display:block;height:100%;background:var(--accent)}
+#dj details,#dj .djTrend{border-top:1px solid var(--hairline);padding:10px 0}
+#dj .djTrend{padding-top:18px}
+#dj summary{color:var(--forest);padding:12px 2px;min-height:44px}
+#dj summary b{float:right;color:var(--muted);font-weight:500;margin-left:6px}
+#dj .djChips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+#dj .djChips button{font-size:13px;padding-inline:9px}
+#dj .djDays,#dj .djChart{display:flex;gap:1px}
+#dj .djDays{font-size:11px;color:var(--muted);text-align:center}
+#dj .djDays span,#dj .djChart span{flex:1;min-width:0}
+#dj .djChart{height:60px;border-bottom:1px solid var(--hairline);align-items:end}
+#dj .djChart span{background:var(--accent);opacity:.55;max-width:6%;margin:auto auto 0}
+#dj .djChart span:last-child{opacity:1}
+#dj .djRecord{display:grid;grid-template-columns:76px 1fr;gap:10px;align-items:center}
+#dj input::placeholder,#dj textarea::placeholder{color:#777064}
+@media(max-width:560px){#dj{height:100%;border-radius:0}#dj header{padding-top:max(12px,env(safe-area-inset-top))}}
+@media(max-width:365px){#djBody{padding-inline:13px}#dj header{padding-inline:13px}#dj .djDate{gap:3px}#dj .djDate button{padding-inline:5px}#dj .djDays{font-size:10px}}
 /* ===== /4D layer: motion off (keep these two rules last) ===== */
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 html[data-motion="off"] *,html[data-motion="off"] *::before,html[data-motion="off"] *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
@@ -3523,6 +3584,28 @@ var _hbStress=null;
 function HEALTH_DEF(){return {hc:{last:null,bp:null,snooze:null,off:false},wk:[]};}
 function thou(n){return String(Math.round(+n||0)).replace(/\B(?=(\d{3})+(?!\d))/g,",");}
 // healthOK: strict (a backup restore) refuses a wrong check-up date or switch; a weekly row with a bad field is dropped and counted; lenient (vault, account copy) resets the bad field to its default.
+// Reusable nutrition labels live alongside the rest of the health log. A
+// meal holds a snapshot, so changing the packet cannot rewrite yesterday.
+function diaryKey(s){return s.trim().replace(/\s+/g," ").toLowerCase();}
+function diaryLabel(x){
+  if(!isObj(x)||!plainTxt(x.name,40)||!/^[\p{L}\p{N}][\p{L}\p{N} .%()’-]*$/u.test(x.name)||/\b(and|with|plus)\b/i.test(x.name))return false;
+  const range=(n,max)=>isNum(n)&&n>=0&&n<=max;
+  return ["g","ml","serving"].includes(x.unit)&&range(x.base,10000)&&x.base>=0.1&&range(x.kcal,10000)&&[x.p,x.c,x.f].every(v=>range(v,1000))&&(x.fibre===null||range(x.fibre,1000));
+}
+function diaryTotal(items){
+  const out={};
+  for(const k of ["kcal","p","c","f","fibre"]){
+    out[k]=items.some(x=>x[k]==null)?null:Math.round(items.reduce((a,x)=>a+x[k]*x.qty/x.base,0)*100)/100;
+  }
+  return out;
+}
+function diaryValid(r){
+  if(r.src!=="diary")return true;
+  if(!Number.isSafeInteger(r.t)||!Array.isArray(r.items)||!r.items.length||r.items.length>16||
+    !r.items.every(x=>diaryLabel(x)&&isNum(x.qty)&&x.qty>0&&x.qty<=10000))return false;
+  const totals=diaryTotal(r.items);
+  return r.kcal<=30000&&r.p<=2000&&Object.keys(totals).every(k=>r[k]===totals[k]);
+}
 function healthOK(v,strict){
   if(!isObj(v))return {err:"not a health log"};
   const out=HEALTH_DEF();let drop=0,err="";
@@ -3544,10 +3627,20 @@ function healthOK(v,strict){
       by[row.wk]=row;});
       out.wk=Object.values(by).sort((a,b)=>a.wk.localeCompare(b.wk));}
   }
+  if(v.labels!=null){
+    const names=new Set();out.labels=[];
+    if(!Array.isArray(v.labels)){drop++;err="invalid nutrition labels";}
+    else for(const x of v.labels){
+      if(!diaryLabel(x)||names.has(diaryKey(x.name))||out.labels.length>=500){drop++;err="invalid or duplicate nutrition label";continue;}
+      names.add(diaryKey(x.name));
+      const {name,unit,base,kcal,p,c,f,fibre}=x;
+      out.labels.push({name,unit,base,kcal,p,c,f,fibre});
+    }
+  }
   if(err&&strict)return {err:err};
   return {v:out,drop};
 }
-var KEYLABEL={cb2_profile:"profile",cb2_sessions:"lift sessions",cb2_runs:"run log",cb2_weight:"weigh-ins",cb2_measure:"tape entries",cb2_lifts:"lift log",cb2_sleep:"sleep log",cb2_rhr:"resting heart rate log",cb2_steps:"step log",cb2_bulk:"nutrition mode",cb2_march:"retired setting",cb2_loc:"training place",cb2_fuelq:"retired setting",cb2_ceilbf:"body-fat ceiling",cb2_radius:"event radius",cb2_ts:"time stamp",cb2_focuslb:"Legs and Back setting",cb2_wakelock:"screen-awake setting",cb2_pure:"programme flag",cb2_health:"health log",cb2_meals:"meal estimates"};
+var KEYLABEL={cb2_profile:"profile",cb2_sessions:"lift sessions",cb2_runs:"run log",cb2_weight:"weigh-ins",cb2_measure:"tape entries",cb2_lifts:"lift log",cb2_sleep:"sleep log",cb2_rhr:"resting heart rate log",cb2_steps:"step log",cb2_bulk:"nutrition mode",cb2_march:"retired setting",cb2_loc:"training place",cb2_fuelq:"retired setting",cb2_ceilbf:"body-fat ceiling",cb2_radius:"event radius",cb2_ts:"time stamp",cb2_focuslb:"Legs and Back setting",cb2_wakelock:"screen-awake setting",cb2_pure:"programme flag",cb2_health:"health log",cb2_meals:"meals"};
 function keyLabel(k){return KEYLABEL[k]||String(k).replace(/^cb2_/,"");}
 function dated(f){return r=>ISO_RE.test(r.date)&&f(r);}
 // plainTxt: short text that can never open a tag or leave an attribute: none of < > " ' & ` \ and no control characters. Set cells typed before the
@@ -3558,7 +3651,7 @@ function sessOK(r){if(!ISO_RE.test(r.dateISO)||!plainTxt(r.day,40))return false;
 var ROWS={cb2_sessions:sessOK,cb2_weight:dated(r=>isNum(r.v)),cb2_sleep:dated(r=>isNum(r.h)),cb2_rhr:dated(r=>isNum(r.bpm)),cb2_steps:dated(r=>isNum(r.n)),
   cb2_measure:dated(r=>["waist","neck","arm","chest","thigh","scanBf"].every(f=>r[f]==null||isNum(r[f]))&&(r.scanKind==null||(isStr(r.scanKind)&&/^[A-Za-z0-9 .+\-]{1,24}$/.test(r.scanKind)))),
   cb2_lifts:dated(r=>isStr(r.lift)&&isNum(r.w)&&isNum(r.r)),cb2_runs:dated(r=>isStr(r.type)&&isNum(r.dist)&&isNum(r.time)),
-  cb2_meals:dated(r=>isNum(r.kcal)&&r.kcal>=0&&r.kcal<=30000&&isNum(r.p)&&r.p>=0&&r.p<=2000&&(r.t==null||isNum(r.t))&&(r.src==null||plainTxt(r.src,12))&&(r.name==null||plainTxt(r.name,80)))};
+  cb2_meals:dated(r=>diaryValid(r)&&isNum(r.kcal)&&r.kcal>=0&&r.kcal<=30000&&isNum(r.p)&&r.p>=0&&r.p<=2000&&(r.t==null||isNum(r.t))&&(r.src==null||plainTxt(r.src,12))&&(r.name==null||plainTxt(r.name,80)))};
 // checkKey(k,v,strict) -> {v:cleaned,drop:n} or {err:"why"}. Lenient (boot, vault, account copy): bad rows/fields are dropped and counted. Strict (Restore): any bad row is an error.
 function checkKey(k,v,strict){
   if(ROWS[k]){if(!Array.isArray(v))return {err:"not a list"};const ok=ROWS[k],out=v.filter(r=>isObj(r)&&ok(r)),drop=v.length-out.length;
@@ -5189,6 +5282,7 @@ function renderHome(){_rollISO=todayISO();
   ${started?`<div class="compbar"><div class="compcard lift"><div class="cc-top"><span class="cc-l">Lifts this week</span><span class="cc-v">${comp.lifts}/${comp.planned}</span></div><div class="dots">${liftDots}</div></div><div class="compcard run"><div class="cc-top"><span class="cc-l">Weigh-ins this week</span><span class="cc-v">${wiCount}/3</span></div><div class="dots">${runDots}</div></div></div>`:""}
   ${started?gmCardHTML():""}
   ${quickLogHTML()}
+  ${diaryLaunch("home")}
   ${milestoneCardHTML()}
   ${coachBriefHTML()}${stillUnprovenHTML()}${weeklyReviewHTML()}${planStarted()?habitsCardHTML():""}${winTeaserHTML()}${dataCardHTML()}`;
   if(started)try{gmMountLater("home");}catch(e){try{gmNoFig("home");}catch(e2){}}
@@ -6548,6 +6642,7 @@ function renderFuel(){
   el.innerHTML=`
     <h2 class="view-title">${esc(tabLab("fuel"))}</h2><p class="view-sub">${purposeTxt("fuel")}</p>${jumpBarHTML([["Meal plan","fPlan"],["Shopping","fShop"],["Supplements","fSupp"]])}
     <div class="note go" id="fuelToday"><b>Today: ${fmtInt(m.cal)} kcal and ${m.pro} g protein.</b>${(()=>{const _d=dayPlan(todayISO());const _t=runCarbTxt(_d);return _t?" "+_t:"";})()} Rotate the three days below for variety.</div>
+    ${diaryLaunch("fuel")}
     <div id="fPlan">${fuelLeaveHTML(m)}<div id="mealPlanWrap"></div></div>${aiSlot("chips:fuel")}${aiSlot("meal")}
     ${runFuelHTML(m)}
     <div class="note go"><b>The 5-second supplement version:</b> Creatine (5 g/day${creLoadDay()?", after this week’s 20 g load":""}) and enough protein are 90% of the benefit. Caffeine at 04:30 on lift days. Everything else is small or situational. Most products in the shop are noise.</div>
@@ -8175,13 +8270,273 @@ function aiMealParse(d,src){if(!d||typeof d!=="object"||Array.isArray(d))return 
   return {kind:"meal",kcal:kc,p,kcalLow:Math.round(kl),kcalHigh:Math.round(kh),pLow:Math.round(pl*10)/10,pHigh:Math.round(ph*10)/10,items:items.map(x=>({name:x.name,kcal:Math.round(x.kcal),p:Math.round(x.p*10)/10})),name:aiClean(d.name,60)||aiClean(items.map(x=>x.name).join(", "),60)||"Meal",src};}
 function aiMealTotals(){const R=_ai.meal.res;if(!R)return null;if(R.kind!=="label")return {kcal:R.kcal,p:R.p};const s=numIn(_ai.meal.serv);if(!aiIn(s,AI_R.serv))return null;return {kcal:Math.round(R.kcal*s),p:Math.round(R.p*s*10)/10};}
 function aiMealTotTxt(){const tot=aiMealTotals();return tot?"That is "+tot.kcal+" kcal · "+tot.p+" g protein":"Servings must be between "+AI_R.serv[0]+" and "+AI_R.serv[1];}
-function aiCtxMealsToday(){const rows=mealsToday();if(!rows.length)return null;return {note:"estimates he added from the Meal check",protein_g:Math.round(rows.reduce((a,x)=>a+(+x.p||0),0)),kcal:Math.round(rows.reduce((a,x)=>a+(+x.kcal||0),0)),protein_target_g:mealProTarget(),meals:rows.map(x=>aiClean(x.name,40)+": "+Math.round(+x.kcal||0)+" kcal, "+(+x.p||0)+" g")};}
+/* ===== Food diary. Local matching only. Keep unresolved food out of the log. ===== */
+function diaryLabels(){return DB.health.labels||[];}
+function diaryTime(){let t=Date.now();while(DB.meals.some(x=>x.t===t))t++;return t;}
+function diaryMatch(note){
+  const items=[],errors=[];
+  const chunks=note.trim().replace(/^(?:i\s+(?:had|ate|drank)|(?:breakfast|lunch|dinner|snack)\s*:)\s*/i,"").replace(/(\d),(\d)/g,"$1.$2").replace(/[.!]+$/,"").split(/\s*(?:[,;+\n]|\b(?:and|with|plus)\b)\s*/i).filter(Boolean);
+  if(!chunks.length||chunks.length>16)return {errors:["List 1 to 16 foods with the amount you ate."]};
+  for(const part of chunks){
+    const text=diaryKey(part).replace(/^(a|an|one|two|three|four|five|six|half)\s+/,(_,n)=>({a:1,an:1,one:1,two:2,three:3,four:4,five:5,six:6,half:0.5}[n])+" ");
+    const m=text.match(/^(\d+(?:\.\d+)?|\.\d+)\s*(?:(kg|g|grams?|ml|millilitres?|l|litres?|servings?|portions?|x|×)\b\s*)?(?:of\s+)?(.+)$/);
+    if(!m){errors.push("Give an amount for “"+part+"”.");continue;}
+    const [,n,u="",name]=m,key=diaryKey(name),labels=diaryLabels();
+    const direct=labels.find(x=>diaryKey(x.name)===key),label=direct||labels.find(x=>diaryKey(x.name)+"s"===key);
+    if(!label){errors.push("Save a label for “"+name+"” first.");continue;}
+    const unit=/^(kg|g|gram)/.test(u)?"g":/^(ml|millilitre|l)/.test(u)?"ml":"serving";
+    const multi=u==="x"||u==="×",qty=+n*(multi?label.base:/^(kg|l|litres?)$/.test(u)?1000:1);
+    if(!multi&&label.unit!==unit){errors.push("Use "+label.unit+" for "+label.name+" or tap its saved portion.");continue;}
+    if(qty<=0||qty>10000){errors.push("Check the amount of "+label.name+".");continue;}
+    items.push({...label,qty});
+  }
+  const totals=diaryTotal(items);
+  if(totals.kcal>30000||totals.p>2000)errors.push("Check the amounts. This meal exceeds the diary limit.");
+  return {items,errors,...totals};
+}
+function diaryBtn(action,label,cls="",extra=""){return `<button type="button" class="${cls}" data-diary="${action}" ${extra}>${label}</button>`;}
+function diaryLaunch(id){
+  return `<button type="button" class="diaryLaunch" id="diary-${id}" onclick="diaryOpen()" aria-haspopup="dialog"><svg width="38" height="38" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="20" cy="20" r="17" opacity=".4"/><path d="M3 20a17 17 0 0 1 32-8" stroke-width="3"/><path d="M13 13v5q3 4 6 0v-5m-3 0v14m10 0V13q-4 3-4 8h4" stroke-linecap="round" stroke-linejoin="round"/></svg><span><strong>Food diary</strong><small>Log a meal · Labels · 90 days of health</small></span><b aria-hidden="true">↗</b></button>`;
+}
+const DIARY_NUTRIENTS=[["p","Protein","#994526"],["c","Carbs","#4c6635"],["f","Fat","#946216"],["fibre","Fibre","#775273"]];
+const DIARY_HEALTH=[["steps","Steps","n","steps","#285849"],["sleep","Sleep","h","h","#4d6387"],["rhr","Resting heart rate","bpm","bpm","#97472d"],["weight","Weight","v","kg","#775273"]];
+function diaryNumber(v){return !isNum(v)?"—":Number(v.toFixed(2)).toLocaleString("en-GB");}
+function diaryAmount(x,v){return diaryNumber(v)+" "+x.unit+(x.unit==="serving"&&v!==1?"s":"");}
+function diaryInfo(x){
+  return diaryNumber(x.kcal)+" kcal · "+DIARY_NUTRIENTS.map(([k,n])=>diaryNumber(x[k])+(x[k]==null?"":" g")+" "+n.toLowerCase()).join(" · ");
+}
+function diaryStats(rows){
+  const totals={};
+  for(const k of ["kcal","p","c","f","fibre"])totals[k]=rows.length&&rows.every(r=>isNum(r[k]))?rows.reduce((a,r)=>a+r[k],0):null;
+  return totals;
+}
+function diaryGauge(rows,date){
+  const m=macros(["hyper","race"].includes(curPhase)?curPhase:"build"),targets={p:m.pro,c:m.carb,f:m.fat},totals=diaryStats(rows);
+  const kcal=totals.kcal||0,pct=Math.min(kcal/m.cal*100,100),today=date===todayISO();
+  const meter=DIARY_NUTRIENTS.map(([k,n,colour])=>{
+    const goal=targets[k],v=totals[k];
+    return `<div style="--accent:${colour}"><span class="djTag">${n}</span><div><b>${diaryNumber(v)}</b> ${goal?"/ "+goal+" ":""}g</div>${goal?`<div class="djBar"><i style="width:${Math.min(100,100*(v||0)/goal)}%"></i></div>`:""}</div>`;
+  }).join("");
+  return `<div class="djArc"><svg viewBox="0 0 310 158" aria-hidden="true"><path d="M5 155a150 150 0 0 1 300 0" pathLength="100"/><path d="M5 155a150 150 0 0 1 300 0" pathLength="100" stroke-dasharray="${pct} 100" style="stroke:#215442;stroke-width:4"/><circle cx="${155-150*Math.cos(pct*Math.PI/100)}" cy="${155-150*Math.sin(pct*Math.PI/100)}" r="6" fill="#aa542e" stroke="#faf7ef" stroke-width="2"/></svg>
+    <div><strong>${diaryNumber(Math.round(today?Math.abs(m.cal-kcal):kcal))}</strong><span class="djTag">${today?(kcal>m.cal?"kcal over target":"kcal remaining"):"kcal logged"}</span></div></div>
+    <p class="djCentre">${diaryNumber(kcal)} kcal logged · ${diaryNumber(m.cal)} current target</p>
+    <div class="djGrid djMacros">${meter}</div>
+    ${rows.length&&DIARY_NUTRIENTS.some(([k])=>totals[k]==null)?'<p>— means a value is missing from at least one meal.</p>':""}
+    ${rows.some(x=>x.src!=="diary"&&x.src!=="label")?"<p>Includes estimates from Meal check.</p>":""}`;
+}
+function diaryRows(rows){
+  return rows.map(({r,i})=>`<details class="djMeal"><summary>${esc(r.name||"Meal")} <b>${diaryNumber(r.kcal)} kcal</b></summary>
+    <p>${r.src==="diary"?"Saved labels":r.src==="label"?"Meal check · label":"Meal check · estimate"}</p>
+    <p>${diaryInfo(r)}</p>${r.src==="diary"?r.items.map(x=>`<p>${esc(x.name)} · ${diaryAmount(x,x.qty)} · ${diaryNumber(x.kcal*x.qty/x.base)} kcal</p>`).join(""):""}
+    ${diaryBtn("remove-"+i,"Remove meal","djDanger")}</details>`).join("");
+}
+function diaryHistory(days,end,healthOnly){
+  const dates=Array.from({length:days},(_,i)=>dateAdd(end,i+1-days));
+  const meals=new Map();
+  for(const r of DB.meals){if(!meals.has(r.date))meals.set(r.date,[]);meals.get(r.date).push(r);}
+  const food=dates.map(d=>diaryStats(meals.get(d)||[]));
+  const metrics=healthOnly?[]:[["Energy","kcal","#215442",food.map(r=>r.kcal)],...DIARY_NUTRIENTS.map(([k,n,c])=>[n,"g",c,food.map(r=>r[k])])];
+  for(const [field,n,key,u,c] of DIARY_HEALTH){
+    const values=new Map(DB[field].map(r=>[r.date,r[key]]));
+    metrics.push([n,u,c,dates.map(d=>values.get(d))]);
+  }
+  return `<h3>${healthOnly?"Health":days+" days"}</h3><p>${fmtDM(dates[0])} – ${fmtDM(end)} · Averages use recorded days only. Gaps are missing readings.</p>`+
+    metrics.map(([n,u,c,list])=>{
+      const values=list.filter(isNum),max=Math.max(...values,1),avg=values.reduce((a,b)=>a+b,0)/values.length;
+      const last=list[list.length-1];
+      return `<section class="djTrend" style="--accent:${c}"><div class="djTag">${n}</div><b>${diaryNumber(last)}</b> ${u} on ${fmtDM(end)}
+        <p>${values.length?"Average "+diaryNumber(avg)+" "+u+" · "+values.length+" of "+days+" days logged":"No readings in this period"}${n==="Steps"?" · Goal "+thou(STEP_TARGET):""}</p>
+        ${values.length?`<div class="djChart" aria-hidden="true">${list.map((v,i)=>`<span style="height:${v==null?0:Math.max(3,100*v/max)}%" title="${fmtDM(dates[i])} · ${diaryNumber(v)}"></span>`).join("")}</div>`:""}
+        ${days===7?`<div class="djDays">${list.map((v,i)=>`<span>${dates[i].slice(-2)}<br>${diaryNumber(v)}</span>`).join("")}</div>`:""}</section>`;
+    }).join("")+`<details><summary>Daily records</summary>${dates.map((d,i)=>`<div class="djRecord">${diaryBtn("day-"+d,fmtDM(d))}<p>${metrics.filter(m=>isNum(m[3][i])).map(([n,u,c,list])=>n+" "+diaryNumber(list[i])+" "+u).join(" · ")||"No logs"}</p></div>`).reverse().join("")}</details>`;
+}
+
+function diaryField(id,label,value="",type="decimal"){
+  return `<label>${label}<input id="dj-${id}" type="text" ${type==="name"?'maxlength="40"':'maxlength="12" inputmode="'+type+'"'} autocomplete="off" value="${esc(value??"")}"></label>`;
+}
+function diaryRead(id){
+  const s=document.getElementById("dj-"+id).value.trim().replace(",",".");
+  return s===""?null:/^(?:\d+(?:\.\d+)?|\.\d+)$/.test(s)?Number(s):NaN;
+}
+function diaryForm(label){
+  const x=label||{base:100};
+  return `<h3>${label?"Edit label":"New label"}</h3>
+    <p>Use one column of the packet. Choose a short food name you’ll use when logging.</p>
+    ${diaryField("name","Food name",x.name,"name")}
+    <details><summary>Fill from copied text</summary>
+      <p>Paste a single column, e.g. 120 kcal, Protein 9 g, Carbs 14 g, Fat 3 g. Check the values and portion before saving.</p>
+      <textarea aria-label="Nutrition text" id="dj-source" rows="4" maxlength="1500"></textarea>${diaryBtn("read","Fill values")}</details>
+    <div class="djGrid">
+      ${diaryField("base","Per",x.base)}
+      <label>Unit<select id="dj-unit">${["g","ml","serving"].map(u=>`<option ${x.unit===u?"selected":""}>${u}</option>`).join("")}</select></label>
+      ${diaryField("kcal","Energy",x.kcal)}
+      <label>Energy unit<select id="dj-energy"><option>kcal</option><option>kJ</option></select></label>
+      ${DIARY_NUTRIENTS.map(([k,n])=>diaryField(k,n+" (g)"+(k==="fibre"?" · optional":""),x[k])).join("")}
+    </div>
+    <div class="djLine">${diaryBtn("save","Save label","djPrimary")}${diaryBtn("labels","Cancel")}</div>`;
+}
+function diaryCopy(text){
+  const match=pattern=>{
+    const all=[...text.matchAll(pattern)];
+    return all.length===1?all[0]:[];
+  };
+  const amount=match(/\bper\s+(\d+(?:[.,]\d+)?)\s*(g|ml|serving)\b/gi);
+  const kcal=match(/(\d+(?:[.,]\d+)?)\s*kcal\b/gi),kj=match(/(\d+(?:[.,]\d+)?)\s*kj\b/gi);
+  const matches={p:match(/\bprotein\s*:?\s*(\d+(?:[.,]\d+)?)\s*g\b/gi),c:match(/\b(?:carbs?|carbohydrates?)\s*:?\s*(\d+(?:[.,]\d+)?)\s*g\b/gi),f:match(/(?:^|[\n,;]|\bg)\s*(?:total\s+)?fat\s*:?\s*(\d+(?:[.,]\d+)?)\s*g\b/gi),fibre:match(/\bfib(?:re|er)\s*:?\s*(\d+(?:[.,]\d+)?)\s*g\b/gi)};
+  const set=(k,v)=>document.getElementById("dj-"+k).value=v||"";
+  set("kcal",kcal[1]||kj[1]);set("energy",!kcal[1]&&kj[1]?"kJ":"kcal");
+  for(const [k,m] of Object.entries(matches))set(k,m[1]);
+  if(amount.length){set("base",amount[1]);set("unit",amount[2].toLowerCase());}
+}
+function diaryHealthForm(date){
+  return `<details id="djHealth"><summary>Update health · ${fmtDM(date)}</summary><p>These readings use the same logs as your health imports. Leave a field blank to keep it unchanged.</p>
+    <div class="djGrid">${DIARY_HEALTH.map(([field,n,key,u])=>diaryField(field,n+(n==="Steps"?"":" ("+u+")"),DB[field].find(x=>x.date===date)?.[key],["steps","rhr"].includes(field)?"numeric":"decimal")).join("")}</div>${diaryBtn("healthSave","Save readings","djPrimary")}</details>`;
+}
+function diaryOpen(){
+  if(document.getElementById("dj"))return;
+  const el=document.createElement("dialog");
+  el.id="dj";el.setAttribute("aria-labelledby","djName");
+  el.innerHTML=`<header><h2 id="djName">Food diary</h2>${diaryBtn("close","Close")}</header>
+    <div id="djBody">
+      <nav aria-label="Diary views" class="djLine">${[["food","Day"],["week","Week"],["health","Health"],["quarter","90 days"]].map(([k,n])=>diaryBtn(k,n)).join("")}</nav>
+      <div class="djDate">${diaryBtn("prev","‹","","aria-label='Previous day'")}<input type="date" id="djDate" aria-label="Diary date" min="2020-01-01">${diaryBtn("next","›","","aria-label='Next day'")}${diaryBtn("today","Today")}</div>
+      <div id="djAlert" role="status"></div><div id="djMain"></div>
+    </div>`;
+  document.body.appendChild(el);
+  const q=id=>el.querySelector("#"+id);
+  const main=q("djMain"),dateInput=q("djDate");
+  let page="food",date=todayISO(),draft="",edit=null,pending=null,undo=null,dirty=false,warning="";
+  function message(t){
+    const box=q("djAlert");box.textContent=[warning,t].filter(Boolean).join(" ");
+    if(box.textContent)box.scrollIntoView({block:"nearest"});
+  }
+  function write(field){
+    dirty=true;
+    warning=DB.save(field)?"":saveFailMsg();
+  }
+  function draw(next,status=""){
+    page=next;pending=null;
+    dateInput.max=todayISO();dateInput.value=date;
+    el.querySelector("[data-diary=prev]").disabled=date===dateInput.min;
+    el.querySelector("[data-diary=next]").disabled=date>=dateInput.max;
+    el.querySelectorAll("nav button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.diary===(["labels","edit"].includes(page)?"food":page))));
+    const labels=diaryLabels();
+    if(page==="edit")main.innerHTML=diaryForm(edit);
+    else if(page==="labels")main.innerHTML=`<h3>Your labels</h3>
+      <p>Use the values printed on your food. The diary works offline and includes saved labels in your backup.</p>
+      <div class="djLine">${diaryBtn("new","New label","djPrimary")}${diaryBtn("food","Back to meal")}</div>
+      ${labels.map((x,i)=>`<section class="djTrend"><b>${esc(x.name)}</b> per ${diaryAmount(x,x.base)}<p>${diaryInfo(x)}</p>
+        <div class="djLine">${diaryBtn("use-"+i,"Use portion")}${diaryBtn("edit-"+i,"Edit")}${diaryBtn("forget-"+i,"Delete","djDanger")}</div></section>`).join("")}`;
+    else if(page==="food"){
+      const rows=DB.meals.map((r,i)=>({r,i})).filter(({r})=>r.date===date);
+      main.innerHTML=`<div class="djLine djTools">${diaryBtn("compose","+ Log meal","djPrimary")}${diaryBtn("labels","Labels · "+labels.length)}</div>
+        ${undo?diaryBtn("undo","Undo removal"):""}
+        ${diaryGauge(rows.map(x=>x.r),date)}
+        <h3>Meals</h3>${rows.length?diaryRows(rows):"<p>No meals logged yet. Add a label once, then tell the diary what you ate.</p>"}
+        ${diaryHealthForm(date)}`;
+    }else if(page==="compose"){
+      main.innerHTML=`<h3>What did you eat?</h3><p>Type or use keyboard dictation. Try “I had 2 eggs and 150 g of yoghurt”. Only saved labels count.</p>
+        <textarea id="djNote" rows="3" maxlength="480" aria-label="What you ate" placeholder="Amounts and food names">${esc(draft)}</textarea>
+        <div class="djChips">${labels.slice(-6).reverse().map(x=>diaryBtn("add-"+labels.indexOf(x),diaryAmount(x,x.base)+" "+esc(x.name))).join("")}</div>
+        <div class="djLine">${diaryBtn("preview","Check meal","djPrimary")}${diaryBtn(labels.length?"labels":"new",labels.length?"Your labels":"New label")}</div>
+        <div id="djPreview" aria-live="polite"></div>`;
+      q("djNote").oninput=e=>{draft=e.target.value;pending=null;q("djPreview").replaceChildren();};
+    }else main.innerHTML=(page==="health"?diaryHealthForm(date):"")+diaryHistory(page==="quarter"?90:7,date,page==="health");
+    el.scrollTop=0;message(status);
+  }
+  function changeDate(value){
+    const problem=dateBad(value);
+    if(problem){dateInput.value=date;return message(problem);}
+    date=value;
+    draw(["labels","edit"].includes(page)?"food":page);
+  }
+  dateInput.onchange=()=>changeDate(dateInput.value);
+  function saveLabel(){
+    const label={name:q("dj-name").value.trim().replace(/\s+/g," "),unit:q("dj-unit").value,base:diaryRead("base"),kcal:diaryRead("kcal"),p:diaryRead("p"),c:diaryRead("c"),f:diaryRead("f"),fibre:diaryRead("fibre")};
+    if(label.kcal!=null&&q("dj-energy").value==="kJ")label.kcal=Math.round(label.kcal/4.184*100)/100;
+    if(!diaryLabel(label))return message("Use a short name without separators such as “and”. Enter a positive portion and non-negative numbers for energy, protein, carbs and fat.");
+    const labels=diaryLabels();
+    if(edit&&!labels.includes(edit))return message("The labels changed. Open Your labels and check this one again.");
+    if(labels.some(x=>x!==edit&&diaryKey(x.name)===diaryKey(label.name)))return message("That name already exists. Edit the saved label or choose another name.");
+    if(!edit&&labels.length>=500)return message("Your 500 labels are full. Remove an old one first.");
+    DB.health.labels=edit?labels.map(x=>x===edit?label:x):labels.concat(label);
+    write("health");draw("labels",warning?"":"Label saved. Use a portion or return to your meal.");
+  }
+  function saveHealth(){
+    const changes=[];
+    for(const [field,n,key] of DIARY_HEALTH){
+      const v=diaryRead(field);if(v===null)continue;
+      const [min,max]=field==="sleep"?[1,16]:HEALTH_RANGE[field];
+      const whole=["rhr","steps"].includes(field);
+      if(!(v>=min&&v<=max)||(whole&&!Number.isInteger(v)))return message(n+" needs "+(whole?"a whole number":"a number")+" from "+min+" to "+max+".");
+      const value=whole?v:Math.round(v*10)/10;
+      if(DB[field].find(r=>r.date===date)?.[key]!==value)changes.push([field,key,value]);
+    }
+    if(!changes.length)return message("Enter at least one new reading.");
+    for(const [field,key,v] of changes)DB[field]=DB[field].filter(r=>r.date!==date).concat({date,[key]:v});
+    if(changes.some(([f])=>f==="weight"))syncWeight();
+    write();draw("health",warning?"":"Readings saved.");
+  }
+  function preview(){
+    const result=diaryMatch(draft),out=q("djPreview");
+    pending=null;
+    if(result.errors.length){
+      out.innerHTML="<p>"+result.errors.map(esc).join("<br>")+"</p>"+diaryBtn("new","Add a label");
+    }else{
+      pending=result;
+      out.innerHTML=`<h3>Check portions</h3>${result.items.map(x=>`<p>${esc(x.name)} · ${diaryAmount(x,x.qty)} · ${diaryNumber(x.kcal*x.qty/x.base)} kcal</p>`).join("")}<p><strong>${diaryInfo(result)}</strong></p>${diaryBtn("log","Log meal · "+fmtDM(date),"djPrimary")}`;
+    }
+    out.scrollIntoView({block:"nearest"});
+  }
+  el.onclick=e=>{
+    const button=e.target.closest("button[data-diary]");if(!button||!el.contains(button))return;
+    const a=button.dataset.diary,[command,id]=a.split("-"),x=diaryLabels()[+id];
+    if(a==="close")return el.close();
+    if(a==="today")return changeDate(todayISO());
+    if(a==="next"||a==="prev")return changeDate(dateAdd(date,a==="next"?1:-1));
+    if(command==="day"){page="food";return changeDate(a.slice(4));}
+    if(a==="new"||command==="edit"){edit=x||null;return draw("edit");}
+    if(a==="read"){diaryCopy(q("dj-source").value);return message("Check every value against the packet. Fill in any gaps.");}
+    if(a==="save")return saveLabel();
+    if(a==="healthSave")return saveHealth();
+    if(command==="forget"&&x){
+      if(button.textContent!=="Confirm"){button.textContent="Confirm";return;}
+      DB.health.labels=diaryLabels().filter(v=>v!==x);write("health");return draw("labels",warning?"":"Label removed. Previous meals are unchanged.");
+    }
+    if(["add","use"].includes(command)&&x){
+      const note=(draft.trim()?draft.trim()+", ":"")+x.base+" "+x.unit+" "+x.name;
+      if(note.length>480)return message("Log this meal first, then add the next portion.");
+      draft=note;return draw("compose");
+    }
+    if(a==="preview")return preview();
+    if(a==="log"){
+      if(!pending||q("djNote").value!==draft||JSON.stringify(pending)!==JSON.stringify(diaryMatch(draft)))return preview();
+      const {errors,...data}=pending;
+      const row={...data,t:diaryTime(),date,src:"diary",name:data.items.map(x=>x.name).join(" + ").slice(0,80)};
+      if(dateBad(date)||!diaryValid(row))return message("Check the portions and date before logging.");
+      DB.meals.push(row);pending=null;draft="";undo=null;write("meals");return draw("food",warning?"":"Meal logged.");
+    }
+    if(command==="remove"){
+      const index=+id,row=DB.meals[index];if(!row||row.date!==date)return;
+      undo={row,index};DB.meals.splice(index,1);write("meals");return draw("food",warning?"":"Meal removed.");
+    }
+    if(a==="undo"&&undo){DB.meals.splice(undo.index,0,undo.row);undo=null;write("meals");return draw("food");}
+    draw(a);
+  };
+  el.onclose=()=>{el.remove();if(dirty)rerenderAll();};
+  el.showModal();draw("food");
+}
+function diaryLink(){if(location.hash==="#food-diary")diaryOpen();}
+window.addEventListener("hashchange",diaryLink);
+if(location.hash==="#food-diary")requestAnimationFrame(diaryLink);
+
+function aiCtxMealsToday(){const rows=mealsToday();if(!rows.length)return null;return {note:"meals he logged, including any Meal check estimates",protein_g:Math.round(rows.reduce((a,x)=>a+(+x.p||0),0)),kcal:Math.round(rows.reduce((a,x)=>a+(+x.kcal||0),0)),protein_target_g:mealProTarget(),meals:rows.map(x=>aiClean(x.name,40)+": "+Math.round(+x.kcal||0)+" kcal, "+(+x.p||0)+" g")};}
 function mealsToday(){const t=todayISO();return (DB.meals||[]).filter(x=>x&&x.date===t);}
 function mealProTarget(){try{return macros((curPhase==="hyper"||curPhase==="race")?curPhase:"build").pro;}catch(e){return null;}}
 // Today's logged meals: his own data, so it shows whether or not Claude is available in this view.
 function mealsTodayHTML(){const rows=mealsToday();if(!rows.length)return "";const p=Math.round(rows.reduce((a,x)=>a+(+x.p||0),0)),kc=Math.round(rows.reduce((a,x)=>a+(+x.kcal||0),0)),tg=mealProTarget();
-  return '<div class="ai-tally" id="mealTally"><b>Logged today:</b> '+p+' g protein'+(tg?' of '+tg+' g':'')+', about '+kc+' kcal <small>(estimates)</small></div>'
-   +rows.map(x=>'<div class="ai-li"><span class="ai-li-t">'+esc(x.name||"Meal")+'</span><span class="ai-li-v">'+Math.round(+x.kcal||0)+' kcal · '+(+x.p||0)+' g'+(x.src==="label"?" · label":"")+'</span><button type="button" class="ai-li-x" data-meal-del="'+esc(String(x.t))+'">Remove<span class="sr-only"> '+esc(x.name||"meal")+'</span></button></div>').join("");}
+  return '<div class="ai-tally" id="mealTally"><b>Logged today:</b> '+p+' g protein'+(tg?' of '+tg+' g':'')+', about '+kc+' kcal <small>('+ (rows.every(x=>x.src==="diary"||x.src==="label")?"labels":"includes estimates") +')</small></div>'
+   +rows.map(x=>'<div class="ai-li"><span class="ai-li-t">'+esc(x.name||"Meal")+'</span><span class="ai-li-v">'+Math.round(+x.kcal||0)+' kcal · '+(+x.p||0)+' g'+(x.src==="label"||x.src==="diary"?" · label":"")+'</span><button type="button" class="ai-li-x" data-meal-del="'+esc(String(x.t))+'">Remove<span class="sr-only"> '+esc(x.name||"meal")+'</span></button></div>').join("");}
 function mealsOffHTML(){const h=mealsTodayHTML();return h?'<div class="card" id="mealsOff"><div role="heading" aria-level="3" class="card-t cyan"><span class="ic">'+ICON.check+'</span>Meals logged today</div>'+h+'</div>':"";}
 function mealDel(tk){const prev=(DB.meals||[]).slice(),i=prev.findIndex(x=>x&&String(x.t)===String(tk));if(i<0)return;DB.meals=prev.filter((x,j)=>j!==i);DB.save();aiPaint();undoToast("Meal removed",()=>{DB.meals=prev;DB.save();aiPaint();});}
 function aiMealResHTML(){const R=_ai.meal.res;if(!R)return "";
@@ -8214,7 +8569,7 @@ async function aiMealRead(file){if(!aiOK()||aiBusy())return;const M=_ai.meal,el=
 function aiMealAdd(){const M=_ai.meal,R=M.res;if(M.st!=="res"||!R)return;
   if(R.kind==="label"){const el=document.getElementById("aiMealServ");if(el)M.serv=el.value;if(numOK(el,"Servings",AI_R.serv[0],AI_R.serv[1],"")==null)return;}
   const tot=aiMealTotals();if(!tot||!aiIn(tot.kcal,[0,AI_R.mealKcal[1]*AI_R.serv[1]])||!aiIn(tot.p,[0,AI_R.mealP[1]*AI_R.serv[1]]))return;
-  const row={date:todayISO(),t:Date.now(),kcal:tot.kcal,p:tot.p,src:R.src,name:R.name};DB.meals=DB.meals||[];DB.meals.push(row);DB.save();
+  const row={date:todayISO(),t:diaryTime(),kcal:tot.kcal,p:tot.p,src:R.src,name:R.name};DB.meals=DB.meals||[];DB.meals.push(row);DB.save();
   _ai.meal={q:"",st:"idle",res:null,note:"",serv:"1"};aiPaint();
   undoToast("Added to today · "+row.kcal+" kcal · "+row.p+" g protein",()=>{DB.meals=(DB.meals||[]).filter(x=>x!==row);DB.save();aiPaint();});}
 

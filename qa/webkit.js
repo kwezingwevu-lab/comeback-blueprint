@@ -645,6 +645,8 @@ try{await require('./fx_webkit')((n,ok,d)=>T('webkit 4D: '+n,ok,d));}catch(e){T(
   await c.route(u=>!(u.protocol==='file:'||u.protocol==='data:'||u.protocol==='blob:'),r=>r.fulfill({status:200,contentType:'text/css',body:''}));
   await c.addInitScript(({day,seed})=>{const R=Date,fixed=new R(day+'T09:00:00+02:00').getTime();class M extends R{constructor(...a){if(a.length===0)super(fixed);else super(...a);}static now(){return fixed;}}window.Date=M;try{localStorage.clear();localStorage.setItem('cb2_pure','true');Object.keys(seed).forEach(k=>localStorage.setItem(k,JSON.stringify(seed[k])));}catch(e){}},{day,seed});
   const g=await c.newPage();g.on('pageerror',e=>pe.push(e.message));try{await g.goto('file://'+file,{waitUntil:'load'});await g.waitForFunction(()=>typeof DB==='object'&&!!document.querySelector('.weekstrip [data-iso]'),null,{timeout:15000});if(offline)await c.setOffline(true);r=await g.evaluate(fn);}catch(e){r={err:String(e&&e.message||e).slice(0,200)};}await c.close();r.pe=pe;return r;};
+ const diary=await go('2027-01-06',{},require('./food_diary.cjs'),true);
+ T('webkit Food diary: labels and health logs offline',diary.ok&&!diary.pe.length,JSON.stringify(diary));
  const probe=require('./gym_guide.cjs'),guideResult=await go('2027-01-06',probe.seed,probe,true);
  T('webkit Gym Guide: map, filters, controls, session isolation and meals',guideResult.ok&&!guideResult.pe.length,JSON.stringify(guideResult));
  const mcResult=await go('2027-01-06',{},require('./muscle_check.cjs'),true);

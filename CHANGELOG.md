@@ -1,5 +1,13 @@
 # CHANGELOG.md — what has shipped (newest first)
 
+## 1 January 2027 · Food diary
+
+- Open Food diary from Home or Fuel, or follow `#food-diary`. Enter one column from your own nutrition label, or paste text and review the values. Save grams, millilitres or a serving. The diary accepts kJ and kcal.
+- Type or dictate amounts with your keyboard. For example, with an egg saved per serving and yoghurt per 100 g, enter “I had two eggs and 150 g of yoghurt”. Check the portions before logging. Unmatched foods and incompatible units block the whole meal. This runs locally without an AI account.
+- See energy and macros against the existing Fuel targets. Missing fibre and other unknown values stay blank. Logged meals retain the original label values after you change a packet.
+- Review the day, week, health readings and a rolling 90 days. Update steps, sleep, resting heart rate and weight in the same logs as the existing health imports. Back up the diary from Data. Apple Health still needs its existing import step.
+- Inspired by [Swaroop Burla’s meal diary](https://x.com/swaroopburla/status/2138945722968113635). No example meals, targets or personal readings come preloaded.
+
 ## 1 January 2027 · MoveKit
 
 - In Gym Guide select MoveKit, or open `#movekit`. Search 841 offline records and 2,600 aliases. Filter by primary muscle, equipment, movement or difficulty. Expand a result for secondary muscles, mechanics and estimated intensity when available.

@@ -1,5 +1,7 @@
 # LEARNINGS.md — gotchas that must never recur (add the day they happen)
 
+- 1 January 2027 · Snapshot the label and consumed amount on every diary meal. Recalculate totals on restore to reject inconsistent rows. Distinguish an explicit zero from a missing ingredient or reading. The shared browser probe `qa/food_diary.cjs` exercises mixed portions, unknowns, editing, removal, health and backups in both engines. When testing local files in WebKit, block external traffic before navigation and enable browser offline mode after loading the file. Offline mode before navigation can prevent WebKit from opening a local file.
+
 - 1 January 2027 · Keep the MoveKit metadata snapshot separate from the licensed media. `python3 tools/rebuild-movekit.py` validates the pinned upstream hash. Supply a local exercises.json as its argument for offline regeneration. Regular builds use the existing file and make no requests. Test both engines for zero log changes after searching, expanding a result and switching collections.
 
 - 1 January 2027 · WebKit can report a mouse click after a touch pointer event. The Canvas muscle map checks both touch events and coarse pointers. Search at most 12 CSS pixels around missed taps using the rendered canvas scale, and keep direct hits exact. Test at 320 pixels with WebGL off in both browser engines.

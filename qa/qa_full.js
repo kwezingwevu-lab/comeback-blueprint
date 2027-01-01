@@ -6571,6 +6571,10 @@ const FXRO="window.addEventListener('error',function(e){if(/ResizeObserver loop/
  T('V20R7 the shadow depth is read through a high-precision sampler where the phone offers one, and a phone that does not gets the plain figure with no such shader; when the studio is given up its five programs, three pictures with their buffers and three meshes are let go at once, the plain figure is still drawn without an error, a studio refused half way leaves nothing behind, and nothing is let go twice, closing included',!w.err&&w.hp===1&&!w.low&&JR(w.no)==='[false,2,false,1]'&&w.st===false&&JR(w.quit.Program)==='[6,5]'&&JR(w.quit.Framebuffer)==='[3,3]'&&JR(w.quit.Renderbuffer)==='[3,3]'&&w.quit.Buffer[1]===3&&JR(w.targets)==='[3,true]'&&w.quit.Texture[1]===3&&w.gl===0&&w.fb&&w.px>.05&&w.lost&&w.twice===0&&JR(w.half.Program)==='[6,5]'&&JR(w.half.Framebuffer)==='[1,1]'&&JR(w.half.Renderbuffer)==='[1,1]'&&JR(w.half2)==='[false,0,0]'&&q.__errs.length===0,JR({w,e:q.__errs.slice(0,2)}));
  await done(q);}
 
+{const q=await ctxPage('2027-01-06',{});
+ try{const diary=await q.evaluate(require('./food_diary.cjs'));T('Food diary: saved labels, natural portions, health history, validation and restore',diary.ok,JSON.stringify(diary));}
+ finally{await done(q);}}
+
 // Gym Guide shares one browser probe across both engines.
 {const probe=require('./gym_guide.cjs'),q=await ctxPage('2027-01-06',probe.seed);
  try{const gg=await q.evaluate(probe);T('Gym Guide: map, filters, controls, session isolation and meals',gg.ok,JSON.stringify(gg));}
