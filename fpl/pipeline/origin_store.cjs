@@ -81,7 +81,7 @@ function blobAt(root, commit, rel) {
 }
 
 function lastBeforeGit(root, iso, rel, fmt) {
-  try { return gitText(root, ["log", "-1", "--before=" + iso, "--format=" + (fmt || "%H"), "--", rel]).trim() || null; } catch (e) { return null; }
+  try { return gitText(root, ["log", "--full-history", "-1", "--before=" + iso, "--format=" + (fmt || "%H"), "HEAD", "--", rel]).trim() || null; } catch (e) { return null; }
 }
 function blockNext(root, commit) {
   try { const M = JSON.parse(readAtText(root, commit, "data/mc_data.json")); return M && M.gw ? M.gw.next : null; } catch (e) { return null; }

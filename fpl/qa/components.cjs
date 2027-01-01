@@ -379,10 +379,12 @@ assert("D-the-ownership-map-covers-every-literal-testid-in-the-source",
   literalIds.every(function (id) { return ownedUnion.indexOf(id) >= 0; }),
   literalIds.filter(function (id) { return ownedUnion.indexOf(id) < 0; }).join(","));
 
-/* Four testids cannot exist in a static first render: each is gated by a component's OWN
-   useState, which only a user event sets. They are not skipped — each one is asserted to be
+/* These testids require browser metadata, a response or a user event. They are not skipped — each one is asserted to be
    exercised by a browser suite that clicks it, so nothing falls between the two. */
 const SSR_UNREACHABLE = {
+  "scout-detail": "An in-memory rival token is required. rollover.cjs selects a team and checks the failed private lookup.",
+  "squad-status": "Only the private preview requests a refresh. rollover.cjs checks the unconfirmed and offline states.",
+  "check-differences": "GwActionCard requires browser-only checked picks metadata. The private preview in rollover.cjs checks the rendered differences and rejects stale and invalid notes.",
   "routine-note": "App's routine note renders only after its own effect has reached the viewer's connector and started a refresh (E-171)",
   "draft-league-save": "TabDraft's Save button appears only once the league input differs from the saved value (local useState `txt`)",
   "import-apply": "TabLab's Apply button appears only once the paste box holds text (local useState `imp`)",
@@ -966,6 +968,54 @@ const MU_FULL_VIEW = {
     unread: [], cal: false, ids: ["d-h2h-18"], labels: { "d-h2h-18": "GW18" } },
   cert: CERT_FIX
 };
+// The January commitment replaces the ordinary chip panel at the GW19 opening.
+// Pin each side of its deadline, with matching chip histories in both feeds.
+const CHIP_TAB_DEADLINE = Date.parse(LIVE.events.find(function (e) { return e.id === 19; }).deadline_time);
+function chipTabFixture(now, spent, legacy) {
+  const chips = LIVE.history.chips.filter(function (x) { return x.event < 19 && !/^(wildcard|wc)$/i.test(x.name); });
+  if (spent) chips.push({ name: "wildcard", event: 17 });
+  const live = Object.assign({}, LIVE, { history: Object.assign({}, LIVE.history, { chips: chips }) });
+  const next = now < CHIP_TAB_DEADLINE ? 19 : 20;
+  // A legacy snapshot lacks the monthly policy and can still say GW19 after lock.
+  const ctx = Object.assign({}, CTX, { live: live, nextEvent: legacy ? 19 : next, now: now });
+  const classic = Object.assign({}, MCP.MC.classic, { chipsUsed: chips.map(function (x) { return { name: x.name, gw: x.event }; }) });
+  const gw = Object.assign({}, MCP.MC.gw, { next: next });
+  const mc = legacy ? null : Object.assign({}, MCP, { MC: Object.assign({}, MCP.MC, { classic: classic, gw: gw }) });
+  return { ctx: ctx, ui: uiFor("chips", false), on: ON, plan: PLAN, onConfirm: noop, mc: mc };
+}
+// Replay the shipped January candidates rather than trusting the saved scores.
+const weeklyFormFixture = require("../preview/weekly-form.json");
+const weeklyNow = Date.parse(weeklyFormFixture.deadline) - 3600000;
+const weeklyActive = Object.assign({}, MCP, { attack: weeklyFormFixture });
+const monthlyFixture = (function () {
+  const { MC, E } = MCP, { sell, gws, ftNext } = MC.classic;
+  const source = {
+    gw: weeklyFormFixture.gw, deadline: weeklyFormFixture.deadline, attack: weeklyFormFixture,
+    month: require("../preview/month-plan.json"), fixturesVerified: true, flagged: [], scores: [],
+    checked: new Date(weeklyNow).toISOString(), expires: new Date(weeklyNow + 300000).toISOString(),
+    prices: Object.fromEntries(MC.players.map(p => [p.id, Math.round(p.pr * 10)])),
+    classic: { owned: Object.keys(sell).map(Number), bank: Math.round(gws.at(-1).bank * 10), free: ftNext,
+      sell: Object.fromEntries(Object.entries(sell).map(([id, p]) => [id, Math.round(p.sell * 10)])),
+      wildcard: true, wildcardEnd: weeklyFormFixture.gw }
+  };
+  const paths = F("monthlyOptions")(weeklyActive, source, weeklyNow, false);
+  return { E, phase: MC.gw.phases.find(p => p.start === source.gw), paths, source, report: null };
+})();
+// A synthetic Draft pool ensures the waiver, fallback and empty market branches
+// are exercised even on a snapshot where no real claim improves the XI.
+const weeklyClaimsFixture = (function () {
+  const players = [1,1,2,2,2,2,2,3,3,3,3,3,4,4,4,1,1].map((p,i) => ({
+    id:i+1, p, t:"Club "+i, ev:i<15 ? 3 : 21-i, pStart:.9, fit:true, recent:3
+  }));
+  const owned = players.slice(0,15).map(p => p.id);
+  const baseline = F("weeklyCandidates")(players.slice(0,15), { draft:true, owned })[0];
+  const { dl:deadline, wv:waiverDeadline } = MCP.MC.draft.events[weeklyFormFixture.gw];
+  const name = id => "Player " + id;
+  const market = F("weeklyClaims")({ deadline, waiverDeadline, waiverPick:2, waivers:[16,17] },
+    players, owned, baseline, Date.parse(waiverDeadline)-3600000);
+  const empty = F("weeklyClaims")({ deadline, available:[] }, players, owned, baseline, weeklyNow);
+  return { props:{ market, baseline, name }, text:[], variants:[{market:empty, baseline, name}] };
+})();
 const FIX = {
   Section: { props: { id: "cmd-stand", title: "Where the season stands", open: true, onToggle: noop, children: KID }, text: ["id", "title", "children"], passthrough: true },
   Reveal: { props: { id: "ld-why", label: "Why this call", open: true, onToggle: noop, children: KID }, text: ["id", "label", "children"], passthrough: true },
@@ -977,7 +1027,26 @@ const FIX = {
   Meter: { props: { pct: 62, label: "Gameweek progress" }, text: ["label"], passthrough: true },
   /* Audit F-02/F-03: the line naming the solved plan above the app's own quick model; it renders only while the plan stands. */
   SolvedNote: { props: { mc: MCP, ctx: CTX, reveals: {}, where: "chips", text: "What follows is the app's own quick model." }, text: ["where", "text"] },
+  PointsEstimate: { props: { value: { gross:39, cost:4, net:35, checked:"2030-01-01T01:00:00Z" } }, text: [],
+    variants: [{ value: {gross:42, cost:0, net:42, checked:"2030-01-01T01:30:00Z"} }] },
+  WeeklyLaunch: { props: {mc:MCP, now:weeklyNow, jump:noop}, text: [] },
+  WeeklyClaimsPanel: weeklyClaimsFixture,
+  MonthlyBoard: { props: monthlyFixture, text: [], variants: [Object.assign({}, monthlyFixture, { report:{moves:0} })] },
+  WeeklyPoints: { props: {ctx:CTX, mc:MCP, game:"classic", locked:false}, text: [],
+    variants: ["classic","draft"].map(game => ({mc:MCP, game, locked:false,
+      ctx:Object.assign({},CTX,{now:Date.parse(MCP.MC.gw.events.find(e=>e.id===MCP.MC.gw.next).dl)-3600000})}))
+      .concat([{mc:weeklyActive, game:"classic", locked:false, ctx:Object.assign({}, CTX, {now:weeklyNow})}]) },
+  OpponentPanel: { props: { ctx:CTX, initial:"classic" }, text: [], variants: [{ ctx:CTX, initial:"draft" }] },
   MatchStatus: { props: { gw: CTX.nextEvent, now: CTX.now }, text: [] },
+  LockedScores: {
+    props: { classic: { score: "15 pts", detail: "No hit", checked: "08:00 SAST" },
+      draft: { score: "11 – 4", detail: "Head to head", checked: "08:03 SAST" } }, text: [],
+    variants: [{ draft: { score: "", detail: "Head to head", checked: "08:00 SAST" } }, { classic: { score: "15 pts", detail: "No hit", checked: "08:00 SAST" }, draft: null, showMissing: true }]
+  },
+  PlanCheck: {
+    props: { game: "classic", note: { gw: CTX.nextEvent, change: "One change.", bank: 8, budget: "£0.4m left", math: "Check selling prices." } },
+    variants: [{ game: "draft", note: { gw: CTX.nextEvent, change: "Two changes.", signed: true } }], text: []
+  },
   MatchesWeek: { props: { view: MU_FULL_VIEW, rev: { "cmd-matches-swing": true, "cmd-matches-sure": true }, onRev: noop }, text: [],
     variants: [{ view: { classic: Object.assign({}, MU_FULL_VIEW.classic, { ok: false, why: "no Classic matches" }), draft: Object.assign({}, MU_FULL_VIEW.draft, { ok: false, why: "no Draft matches" }), cert: null }, rev: {}, onRev: noop }] },
   MatchesPlan: { props: { view: MU_FULL_VIEW, rev: { "plan-matches-later": true, "plan-matches-sure": true }, onRev: noop }, text: [],
@@ -987,6 +1056,9 @@ const FIX = {
   GwActionCard: {
     props: { plan: PLAN, ctx: CTX, mode: "simple", reveals: {}, onReveal: noop, onConfirm: noop, mc: MCP }, text: ["mode"],
     variants: [
+      { plan: { kind:"live", gw:CTX.nextEvent }, mode:"simple", reveals:{}, onReveal:noop, onConfirm:noop, mc:MCP,
+        ctx: Object.assign({}, CTX, { now: Date.parse(CTX.live.fetched_at) + 7200000,
+          live: Object.assign({}, CTX.live, {players_checked_at:new Date(Date.parse(CTX.live.fetched_at) + 3600000).toISOString()}) }) },
       { plan: PLAN, ctx: CTX, mode: "full", reveals: allOpen(), onReveal: noop, onConfirm: noop, mc: MCP },
       { plan: PLAN_LOCKED, ctx: CTX, mode: "full", reveals: allOpen(), onReveal: noop, onConfirm: noop, mc: MCP },
       { plan: PLAN_CHIPUSED, ctx: CTX_CHIPUSED, mode: "full", reveals: allOpen(), onReveal: noop, onConfirm: noop, mc: MCP },
@@ -1135,7 +1207,8 @@ const FIX = {
      aside, and with it the dated chip steps (ch-timeline) and the reveal the quick model moves behind (rev-ch-quick). The
      GW15 plan opens with a Free Hit, so the all-open render alone no longer reached them; the variant opens all but the lock. */
   TabChips: { props: { ctx: CTX, ui: uiFor("chips", true), on: ON, plan: PLAN, onConfirm: noop, mc: MCP }, text: [],
-    variants: [{ ctx: CTX, ui: { mode: "full", tab: "chips", open: allOpen(), reveals: allOpenExcept(["wc-lock"]) }, on: ON, plan: PLAN, onConfirm: noop, mc: MCP }],
+    variants: [{ ctx: CTX, ui: { mode: "full", tab: "chips", open: allOpen(), reveals: allOpenExcept(["wc-lock"]) }, on: ON, plan: PLAN, onConfirm: noop, mc: MCP },
+      chipTabFixture(CHIP_TAB_DEADLINE - 1, false), chipTabFixture(CHIP_TAB_DEADLINE, false), chipTabFixture(CHIP_TAB_DEADLINE - 1, true)],
     fuzz: { ctx: CTX, ui: uiFor("chips", false), on: ON, plan: PLAN, onConfirm: noop, mc: MCP } },
   /* v110 D0: the two tabs the port adds (D4 Odds, D5 Review), scaffolded by the integration in src/mc_ui.jsx and
      filled by the Build phase. Same props as every tab — ctx, ui, on — plus mc, the ported engine and its blocks.
@@ -1222,6 +1295,31 @@ assert("components-every-component-has-a-valid-props-fixture", missingFix.length
 // ---------------------------------------------------------------- 5. render helpers
 
 function render(name, props) { return RDS.renderToStaticMarkup(React.createElement(FNS[name], props)); }
+// Simulate a signed-in preview for a single synchronous render. The clock,
+// DOM and opt-in flags must not leak into the standalone or fuzz cases.
+function withOwnerFixture(fn) {
+  const original = { clock:Date.now, window:global.window, doc:Object.getOwnPropertyDescriptor(global,"document") };
+  const deadline = MCP.MC.gw.events.find(g=>g.id===19).dl;
+  const now = Date.parse(deadline)-60000;
+  const report = {gw:19, chip:"wildcard", moves:0, deadline, checked:new Date(now-60000).toISOString()};
+  const enabled = new Set(['meta[name="fpl-match-status"][content="enabled"]', 'meta[name="fpl-weekly"][content="enabled"]']);
+  try {
+    Date.now = () => now;
+    global.window = { ...original.window, location:{protocol:"https:"}, storage:{__shim:true}, __NOW__:new Date(now).toISOString() };
+    global.document = {querySelector: function (selector) {
+      if (enabled.has(selector)) return {content:"enabled"};
+      if (selector === 'meta[name="fpl-reported-wildcard"]') return {content:Buffer.from(JSON.stringify(report)).toString("base64")};
+      return null;
+    }};
+    const mc = {...MCP, MC:{...MCP.MC, asOf:new Date(now-120000).toISOString(), gw:{...MCP.MC.gw,next:19}}};
+    return fn(mc, now);
+  } finally {
+    Date.now=original.clock;
+    global.window=original.window;
+    if (original.doc) Object.defineProperty(global,"document",original.doc);
+    else delete global.document;
+  }
+}
 function tryRender(name, props) {
   const t0 = Date.now();
   try { return { ok: true, html: render(name, props), ms: Date.now() - t0 }; }
@@ -1301,6 +1399,34 @@ COMPONENTS.forEach(function (name) {
     if (!okT) c.aFail++;
     assert("E-310-plan-fb-week-is-drawn-in-a-transfer-week-(planted)-and-on-the-day's-block-exactly-when-its-week-is-one", okT, "transfer week " + (rT.ok && rT.html.indexOf(id) >= 0) + ", day " + (day.ok && day.html.indexOf(id) >= 0) + " in a " + APP_WEEKLY.classic.plan + " week");
     if (rT.ok) union += rT.html;
+  }
+  if (name === "WeeklyPoints") {
+    const owner = withOwnerFixture((mc, now) => tryRender(name, {...fx.props, mc, ctx:{...CTX, now}}));
+    assert("A-WeeklyPoints-owner-status-is-private", owner.ok && /Wildcard 1 active/.test(owner.html) &&
+      /0 confirmed transfers/.test(owner.html) && !union.includes('data-testid="owner-wildcard"'),
+      "owner status missing or visible in the standalone view");
+    if (owner.ok) union += owner.html;
+  }
+  if (name === "WeeklyLaunch") {
+    assert("A-WeeklyLaunch-opens-both-games", /data-weekly="classic"/.test(union) &&
+      /data-weekly="draft"/.test(union), "one or both game selectors missing");
+  }
+  if (name === "WeeklyClaimsPanel") {
+    assert("A-WeeklyClaimsPanel-queued-and-open-market", union.includes("Waiver priority 2") &&
+      union.includes("Backup · Player 17") && union.includes("Free agents") &&
+      union.includes("No eligible swap improves the current XI."), "missing priority, fallback or empty market");
+  }
+  if (name === "GwActionCard") {
+    const owner = withOwnerFixture((mc, now) => {
+      const current=tryRender(name, {...fx.props, mc, ctx:{...CTX,now}});
+      const expired=tryRender(name, {...fx.props, mc, ctx:{...CTX,now:now+60000}});
+      return {current,expired};
+    });
+    const current=owner.current, expired=owner.expired;
+    assert("GW19-owner-landing-expires-at-deadline", current.ok && expired.ok &&
+      /Wildcard 1 active/.test(current.html) && /0 confirmed transfers/.test(current.html) &&
+      !/current-gw19/.test(expired.html), "owner status missing or visible after the deadline");
+    if (current.ok) union+=current.html;
   }
   const owned = (OWNED[name] || []).filter(function (id) { return !SSR_UNREACHABLE[id]; });
   if (owned.length) {
@@ -1726,13 +1852,9 @@ console.log("--- v110 D2 · the Classic plan panel ---");
     const rc = tryRender("TabChips", { ctx: CTX, ui: uiFor("chips", true), on: ON, plan: PLAN, onConfirm: noop, mc: MCP });
     const rule = rc.ok ? part(rc.html, "ch-rule") : "";
     // E-291. Exercise active, used and expired states even after the season moves to the second set.
-    const end = Date.parse(LIVE.events.find(function (e) { return e.id === 19; }).deadline_time);
+    const end = CHIP_TAB_DEADLINE;
     const trial = function (now, spent) {
-      const chips = (LIVE.history.chips || []).filter(function (x) { return x.name !== "wildcard"; });
-      if (spent) chips.push({ name: "wildcard", event: 17 });
-      const live = Object.assign({}, LIVE, { history: Object.assign({}, LIVE.history, { chips: chips }) });
-      const state = Object.assign({}, CTX, { live: live, nextEvent: 19, now: now });
-      const result = tryRender("TabChips", { ctx: state, ui: uiFor("chips", false), on: ON, plan: PLAN, onConfirm: noop, mc: MCP });
+      const result = tryRender("TabChips", chipTabFixture(now, spent, true));
       return result.ok ? part(result.html, "ch-rule") : "";
     };
     const before = trial(end - 1, false), after = trial(end, false), spent = trial(end - 1, true);
@@ -1742,6 +1864,22 @@ console.log("--- v110 D2 · the Classic plan panel ---");
     assert("E-291-the-Chips-tab-retires-the-planned-wildcard-at-expiry-or-on-use",
       /Wildcard 1 window closed/.test(after) && /Wildcard 1 played in GW17/.test(spent) && !/planned for/.test(after + spent),
       "expired «" + after + "» used «" + spent + "»");
+    const commitment = function (now, used) {
+      const result = tryRender("TabChips", chipTabFixture(now, used));
+      return result.ok ? { text: part(result.html, "chip-commitment"), reserve: part(result.html, "chip-reserve") }
+        : { text: "render failed: " + result.err.message, reserve: "" };
+    };
+    const open = commitment(end - 1, false), closed = commitment(end, false), used = commitment(end - 1, true);
+    assert("E-291-January-commitment-offers-only-the-unused-first-wildcard-before-its-deadline",
+      /Use Wildcard 1 only/.test(open.text) && /first Wildcard deadline has passed/.test(closed.text) && /Wildcard 1 used in GW17/.test(used.text) &&
+      !/(Use|Confirm) Wildcard 1|Wildcard 1 active/.test(closed.text + used.text),
+      [open, closed, used].map(function (v) { return v.text.slice(0, 74); }).join(" | "));
+    assert("E-291-every-January-commitment-reserves-all-four-second-set-chips",
+      [open, closed, used].every(function (v) {
+        const text = v.reserve;
+        return /confirmed DGW and BGW phase after February/.test(text) && /Wildcard 2/.test(text) &&
+          /Free Hit/.test(text) && /Bench Boost/.test(text) && /Triple Captain/.test(text) && !/Already used/.test(text);
+      }), [open, closed, used].map(function (v) { return v.reserve.slice(0, 74); }).join(" | "));
   }
 
   /* E-310 (31 Dec 2026): the wildcard-timing line on the last week the chip can be played, and on a week before it, each planted from
@@ -7036,7 +7174,11 @@ console.log("--- E-229 · calibrated chances lead; drawn figures are named ---")
     const n = [0, 0, 0, 0, 0], club = {}; C.fifteen.forEach(function (i) { n[by[i].p]++; club[by[i].t] = (club[by[i].t] || 0) + 1; });
     return new Set(C.fifteen).size === 15 && n.slice(1).join("-") === "2-5-5-3" && Object.keys(club).every(function (k) { return club[k] <= 3; }); };   // frozen-ok: rules of the game (a squad is 15, 2-5-5-3, 3 a club)
   assert("NP1-the-wildcard-fifteen-is-legal", legal(N.classic), "");
-  assert("NP1-mutation-a-double-player-and-a-keeper-for-a-forward-are-each-caught", !legal({ fifteen: N.classic.fifteen.slice(1).concat([N.classic.fifteen[2]]) }) && !legal({ fifteen: N.classic.fifteen.slice(0, 14).concat([MCP.MC.players.filter(function (p) { return p.p === 1 && N.classic.fifteen.indexOf(p.id) < 0; })[0].id]) }), "");
+  // The solver can list the XI followed by the bench. Mutate by position, keeping the duplicate's position counts legal.
+  const ids = N.classic.fifteen, forwards = ids.filter(function (i) { return by[i].p === 4; });
+  const spare = MCP.MC.players.find(function (p) { return p.p === 1 && !ids.includes(p.id) && !ids.some(function (i) { return by[i].t === p.t; }); });
+  const replaceForward = function (i) { return { fifteen: ids.map(function (id) { return id === forwards[0] ? i : id; }) }; };
+  assert("NP1-mutation-a-double-player-and-a-keeper-for-a-forward-are-each-caught", spare && !legal(replaceForward(forwards[1])) && !legal(replaceForward(spare.id)), "");
   const c = V(MCP, "classic", NEXT_T), d = V(MCP, "draft", NEXT_T), r = V(MCP, "redraft", NEXT_T);
   /* the page's figures against the solver's own answers (kept in `solved`), only on the block it was solved on: on any later block the
      engine's figures are the right ones and `solved` is history */
@@ -7074,8 +7216,25 @@ console.log("--- E-229 · calibrated chances lead; drawn figures are named ---")
   assert("NP2-each-part-is-drawn-up-to-its-own-deadline-and-not-from-it", [["classic", N.classic.until], ["draft", N.draft.until], ["redraft", N.redraft.until]].every(function (x) { const t = Date.parse(x[1]); return V(MCP, x[0], t - 1).ok && none(V(MCP, x[0], t)) && none(V(MCP, x[0], NaN)); }), "");
   const bad = function (part, f) { const M = JSON.parse(JSON.stringify(N)); f(M); return none(V(Object.assign({}, MCP, { PRE: Object.assign({}, MCP.PRE, { nextPlan: M }) }), part, NEXT_T)); };
   assert("NP3-an-id-the-block-does-not-hold-and-floors-that-are-not-four-numbers-draw-nothing", bad("classic", function (M) { M.classic.fifteen[0] = 999999; }) && bad("draft", function (M) { M.draft.claims[0]["in"] = 999999; }) && bad("redraft", function (M) { M.redraft.floors = [1, 2]; }), "");
-  const menu = function (t) { return F("nextPlanMenu")(MCP, t).map(function (x) { return x.tab + ":" + x.id; }).join(); };
-  assert("NP7-the-menu-names-each-part-while-it-is-ahead-of-its-deadline-and-none-after", menu(NEXT_T) === "plan:plan-next,draft:df-next,draft:df-redraft" && menu(Date.parse(N.classic.until)) === "draft:df-redraft" && menu(Date.parse(N.redraft.until)) === "", menu(NEXT_T));
+  // The January chip policy owns Classic while it is in force. Keep the same players and test the uncommitted menu and tab too.
+  const uncommitted = world(function (M) { M.gw.phases = []; });
+  const january = MCP.MC.gw.phases.find(function (p) { return p.name === "January"; });
+  const committed = function (t) { const event = MCP.MC.gw.events.find(function (g) { return Date.parse(g.dl) > t; }); return !!(event && january && event.id >= january.start); };
+  const menu = function (mc, t) { return F("nextPlanMenu")(mc, t).map(function (x) { return x.tab + ":" + x.id; }).join(); };
+  const parts = [["classic", "plan:plan-next"], ["draft", "draft:df-next"], ["redraft", "draft:df-redraft"]];
+  const menuMatches = function (mc, t) {
+    const want = parts.filter(function (x) { return Date.parse(mc.PRE.nextPlan[x[0]].until) > t && !(x[0] === "classic" && mc === MCP && committed(t)); });
+    return menu(mc, t) === want.map(function (x) { return x[1]; }).join();
+  };
+  const deadlines = function (mc) { return menuMatches(mc, NEXT_T) && parts.every(function (x) {
+    const t = Date.parse(mc.PRE.nextPlan[x[0]].until);
+    return menuMatches(mc, t - 1) && menuMatches(mc, t) && menuMatches(mc, t + 1);
+  }); };
+  assert("NP7-the-menu-names-each-part-while-it-is-ahead-of-its-deadline-and-none-after", deadlines(MCP) && deadlines(uncommitted), menu(MCP, NEXT_T));
+  // A shared cutoff cannot detect a menu item wired to the other game's deadline.
+  const split = JSON.parse(JSON.stringify(N));
+  split.draft.until = new Date(Date.parse(split.classic.until) - 60000).toISOString();
+  assert("NP7-Draft-closes-independently-of-Classic", deadlines(Object.assign({}, uncommitted, { PRE: Object.assign({}, MCP.PRE, { nextPlan: split }) })), split.draft.until);
   const words = function (v) { return JSON.stringify(v); };
   assert("NP4-the-Classic-part-says-nothing-of-Draft-and-the-Draft-parts-nothing-of-the-wildcard-or-an-armband", !/\b[Dd]raft\b|waiver/.test(words(c)) && !/[Ww]ildcard|[Aa]rmband|[Cc]aptain|\bbank\b/.test(words(d) + words(r)), "");
   assert("NP4-mutation-a-captain-line-in-the-Draft-part-is-caught", /[Cc]aptain/.test(words(Object.assign({}, d, { xi: d.xi + " Captain Haaland." }))), "");
@@ -7084,8 +7243,13 @@ console.log("--- E-229 · calibrated chances lead; drawn figures are named ---")
   const noN = Object.assign({}, MCP, { PRE: Object.assign({}, MCP.PRE, { nextPlan: null }) });
   const ctxT = Object.assign({}, CTX, { now: NEXT_T }), rP = function (mc, open) { return tryRender("TabPlan", Object.assign({}, FIX.TabPlan.props, { ctx: ctxT, mc: mc, ui: { mode: "full", tab: "plan", open: open, reveals: {} } })); };
   const rD = function (mc, open) { return tryRender("TabDraft", Object.assign({}, FIX.TabDraft.props, { ctx: ctxT, mc: mc, ui: { mode: "full", tab: "draft", open: open, reveals: {} } })); };
-  const p1 = rP(MCP, { "plan-next": true, "plan-solved": true, "plan-wc": true, "plan-cap": true }), p0 = rP(noN, { "plan-solved": true, "plan-wc": true, "plan-cap": true });
-  assert("NP6-the-Plan-tab-is-byte-for-byte-the-old-one-once-its-section-is-taken-out", p1.ok && p0.ok && strip(p1.html, "plan-next") === p0.html, p1.ok ? "" : String(p1.err));
+  const samePlan = function (mc, hidden) {
+    const open = { "plan-solved": true, "plan-wc": true, "plan-cap": true };
+    const p1 = rP(mc, Object.assign({ "plan-next": true }, open)), p0 = rP(Object.assign({}, mc, { PRE: noN.PRE }), open);
+    return p1.ok && p0.ok && (hidden ? strip(p1.html, "plan-next") === null && p1.html === p0.html : strip(p1.html, "plan-next") === p0.html);
+  };
+  assert("NP6-the-Plan-tab-is-byte-for-byte-the-old-one-once-its-section-is-taken-out", samePlan(uncommitted, false), "");
+  assert("NP6-the-live-Plan-tab-respects-the-chip-commitment-without-changing-any-other-section", samePlan(MCP, committed(NEXT_T)), "");
   const d1 = rD(MCP, { "df-next": true, "df-redraft": true, "df-claims": true }), d0 = rD(noN, { "df-claims": true }), s1 = d1.ok ? strip(d1.html, "df-next") : null;
   assert("NP6-the-Draft-tab-is-byte-for-byte-the-old-one-once-its-two-sections-are-taken-out", d1.ok && d0.ok && s1 !== null && strip(s1, "df-redraft") === d0.html, d1.ok ? "" : String(d1.err));
 })((function () { const M = JSON.parse(fs.readFileSync(path.join(ROOT, "data", "mc_data.json"), "utf8")); return { MC: M, PLAN: MCP.PLAN, PRE: MCP.PRE, E: MCB.MCEngine.create(M) }; })());

@@ -2177,7 +2177,7 @@ function mount(el,spec,opts){opts=opts||{};var C={},k,cv=document.createElement(
   function move(e){if(!drag)return;var dx=e.clientX-drag.x;if(Math.abs(dx)<4)return;view=drag.v-dx*.6;if(!on)paint();}
   function up(){drag=null;}
   cv.addEventListener("pointerdown",down);cv.addEventListener("pointermove",move);cv.addEventListener("pointerup",up);cv.addEventListener("pointercancel",up);cv.addEventListener("pointerleave",up);
-  var ro=null;if(window.ResizeObserver){ro=new ResizeObserver(function(){requestAnimationFrame(function(){if(dead)return;size();if(!on)paint();});});ro.observe(cv);}
+  var ro=null;if(window.ResizeObserver){ro=new ResizeObserver(function(){requestAnimationFrame(function(){if(dead)return;size();paint();/* a canvas measured again is empty: draw at once, playing or not */});});ro.observe(cv);}
   size();paint();if(opts.autoplay!==false&&!opts.reduced)play();
   return {play:play,pause:pause,toggle:function(){if(on)pause();else play();return on;},step:step,playing:function(){return on;},spec:spec,canvas:cv,
     setView:function(v){view=v;if(!on)paint();},seek:function(x){t=x;lastCue=null;paint();},setSpeed:function(x){opts.speed=x;},time:function(){return t;},frames:function(){return frames;},

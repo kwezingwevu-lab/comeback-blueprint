@@ -249,7 +249,7 @@ const READ_31DEC = [
   ["Igor Jesus|NFO", 0.69, 0.59, 0.27, "Two readers of the team news of 31 Dec: 70% and 68%; the pages' rule gives 63%. He replaced Ndoye early on 30 December, played 73 minutes and had three shots, two on target (RotoWire, 31 December). Ndoye now misses a couple of games (Nottingham Post, 08:16, 31 December), and most elevens give Igor Jesus the place: Beat FPL 76 per cent, FPL in Five 75, Onside and Premier League News Now. Fantasy Football IQ and forecast.zone leave him out and use a midfielder further forward."],
   ["Jair Cunha|NFO", 0.87, 0.84, 0.87, "One reader of the team news of 31 Dec: 87%; the pages' rule gives 78%. The two pages average 0.775, and he did take a knock at Manchester United (Nottingham Post, 28 December). He then played the full 90 minutes at Newcastle on 30 December, and every eleven I read dated 31 December keeps him, with Beat FPL at 95 per cent and FPL in Five at 91. Premier League News Now (31 December) notes a stoppage for him during that match but still starts him, which is why he is not higher."],
   ["Milenković|NFO", 0.61, 0.47, 0.56, "Two readers of the team news of 31 Dec: 60% and 62%; the pages' rule gives 42%. Focus player in doubt. He twisted his ankle in the warm-up at Newcastle on 30 December but played 90 minutes; Glasner said it was really thick and that he hopes he can play against Fulham (Nottingham Post, 14:00, 31 December). theScore (31 December) expects him to be available and most elevens keep him, but a recovered Diomande would take his place."],
-  ["Murillo|NFO", 0.01, 0.90, 0.92, "Five yellow cards (read 31 Dec 2026): a one-match ban is expected for his club's next game (Fulham, on Friday), and the game's feed does not show it yet, so he is set out for gameweek 19. The readers' 93% for that week is set aside; gameweek 20 on is unchanged."],
+  ["Murillo|NFO", 0.93, 0.90, 0.92, "The 31 December team news estimate stands. FPL history checked 1 January shows booking five in GW15, no minutes in GW16 and 90 in each of GW17 and GW18. FPL lists him as available."],
   ["Muñoz|NFO", 0.23, 0.58, 0.73, "Two readers of the team news of 31 Dec: 25% and 22%; the pages' rule gives 55%. He missed Newcastle on 30 December with a swollen knee, and Glasner only hopes to have him back for Fulham (Nottingham Post, 08:16 and 14:15, 31 December). Neco Williams took his side and Glasner called him incredible. Most elevens dated 31 December leave Muñoz out; Fantasy Football IQ and FPL Copilot are among the few that start him."],
   ["Ndoye|NFO", 0.01, 0.21, 0.83, "Two readers of the team news of 31 Dec: 1% and 1%; the pages' rule gives 21%. He went off early at Newcastle on 30 December and was sent for a scan. Glasner said it is something with his hip flexor and that it looks like he will miss a couple of games (Nottingham Post, 08:16, 31 December). Forest's own site also has him set for a spell out (31 December)."],
   ["Netz|NFO", 0.84, 0.60, 0.24, "One reader of the team news of 31 Dec: 84%; the pages' rule gives 73%. The two pages average 0.725. He has started the last three (83, 90 and 80 minutes), and with Muñoz's knee still swollen (Forest's site, 31 December) RotoWire (31 December, 14:12Z) says Williams on the right and Netz on the left could continue; Beat FPL has 84 per cent, FPL in Five 58, and only FPL Copilot leaves him out."],
@@ -400,9 +400,9 @@ const INTEL = {
      rule's own first pick beside it (recordedSignings in src/mc_analysis.js; held by qa/bake.cjs A7). */
   signings: {
     19: {
-      at: "31 Dec 2026, 21:50 SAST",
+      at: "1 Jan 2027, 03:46 SAST",
       list: [],
-      why: "Drawn 40,000 times with Murillo out for gameweek 19 on his five yellow cards. Justin for Murillo adds about 1.1 expected points in GW19 and costs about 1.7 in GW20, when Murillo is back at about 90%, so the two gameweeks together lose about 0.6. Nobody is signed. Read again on Fri 1 Jan at 14:00 SAST.",
+      why: "All four waivers were accepted. The current squad remains in place. Review free agents separately before the GW19 deadline.",
     },
   },
   notes: [

@@ -1,42 +1,41 @@
 {
  "schema": 2,
- "made": "2026-12-31T19:55:00Z",
+ "made": "2027-01-01T06:33:23.496Z",
  "gw": 19,
- "hash": "afa4be03a5ec7d73",
+ "hash": "0725e2e2c555e0a2",
  "classic": {
   "until": "2027-01-01T18:30:00Z",
   "title": "Wildcard 1, GW19 to GW23",
-  "status": "Second version, solved on Thu 31 Dec on the evening's team news, with Murillo out for GW19. It is confirmed or changed on Fri 1 Jan at 14:00 SAST, after the press conferences. Do not play the wildcard before then.",
+  "status": "GW19 first. Keep Haaland, captain Isak and give Haaland the vice-captaincy. Recheck prices and availability before confirming.",
   "to": 23,
   "pin": true,
   "fifteen": [
    385,
-   109,
-   566,
-   4,
+   472,
    334,
-   112,
-   115,
-   366,
-   480,
+   566,
    368,
+   480,
    124,
-   453,
+   15,
    379,
-   346,
-   165
+   411,
+   106,
+   613,
+   173,
+   304,
+   496
   ],
   "lines": [
-   "January (GW19 to GW23): one free transfer can be used and five are still ready for GW24 on Fri 5 Feb.",
-   "Haaland is sold for January and bought back in GW24.",
-   "The bank after the Wildcard is £0.1m. No name changes unless Friday's prices leave the fifteen more than £0.1m short; then the search is run again.",
-   "Murillo is not in the fifteen: five yellow cards, so a one-match ban is expected for GW19."
+   "Use only the first Wildcard. No hits or further chips through February.",
+   "Make at most one transfer across GW20 to GW23 so that five are available for GW24. Any injury replacement uses that move.",
+   "Save all four later chips for confirmed doubles and blanks after February."
   ]
  },
  "draft": {
   "until": "2027-01-01T18:30:00Z",
   "title": "GW19 eleven",
-  "status": "All four claims landed at the run on Thu 31 Dec at 20:30 SAST. Murillo is out of GW19 (five yellow cards), so the eleven is 4-5-1. Nobody is signed: Justin for Murillo would add about 1.1 in GW19 and cost about 1.7 in GW20. The eleven is checked again on Fri 1 Jan at 14:00 SAST.",
+  "status": "All four waivers were accepted. Murillo received his fifth booking in GW15, missed GW16 and played in GW17 and GW18. The starting eleven uses the current fifteen.",
   "first": [],
   "claims": [
    {
@@ -94,11 +93,11 @@
   ]
  },
  "solved": {
-  "cost": 98.7,
-  "ep": 64.69,
-  "month": 299.51,
-  "draftEp": 45.33,
-  "draftNow": 45.33,
-  "draftOpp": 46.68
+  "cost": 98.6,
+  "ep": 64.9,
+  "month": 292.62,
+  "draftEp": 46.74,
+  "draftNow": 46.74,
+  "draftOpp": 46.42
  }
 }

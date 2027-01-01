@@ -79,6 +79,97 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
 .sec-h{min-height:52px;width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;
   padding:12px;background:var(--bg2);border:0;border-bottom:1px solid var(--bg2);color:var(--text);font-size:15px;font-weight:600;text-align:left;cursor:pointer}
 .sec-h[aria-expanded="true"]{border-bottom-color:var(--line)}
+.wk-launch{display:flex;align-items:center;gap:7px;margin:8px 0 10px;flex-wrap:wrap}
+.wk-launch b{flex:1;min-width:84px;font-size:13px;color:var(--text);line-height:1.25}
+.wk-launch .btn-sm{font-size:13px;color:var(--cyn);min-height:44px;padding:6px 12px}
+.weekly .wk-routes,.weekly .wk-band{display:grid;grid-template-columns:repeat(auto-fit,minmax(76px,1fr));margin:12px 0 7px;gap:6px}
+.weekly .wk-routes button{display:flex;flex-direction:column;align-items:center;padding:8px 2px;line-height:1.3;font-size:13px}
+.weekly .wk-routes b{display:block;font-size:20px;letter-spacing:-.4px;font-variant-numeric:tabular-nums}
+.weekly small{display:block;font-size:11px}
+.weekly .wk-main{margin-top:12px}
+.weekly .wk-main .scout-head{flex-wrap:wrap;gap:3px 12px}
+.weekly .wk-score{margin-top:5px;font-size:13px}
+.weekly .wk-score strong{font-size:32px;line-height:1.2;font-variant-numeric:tabular-nums;letter-spacing:-1px}
+.weekly .wk-band{grid-template-columns:repeat(4,1fr);text-align:center;background:var(--bg3);border-radius:8px;padding:9px 3px;color:var(--dim);font-size:12px}
+.weekly .wk-band b{display:block;font-size:18px;color:var(--text);font-variant-numeric:tabular-nums}
+.weekly .wk-band div:last-child b{color:var(--cyn)}
+.weekly .wk-trade,.weekly .wk-hits{color:var(--grn);margin-top:7px;font-size:13px}
+.weekly .wk-player{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:3px 0}
+.weekly .wk-player b{font-variant-numeric:tabular-nums}
+.weekly .wk-target{margin:10px 0;padding:13px;border:1px solid var(--line);border-radius:10px;background:var(--bg3)}
+.weekly .wk-target form{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:9px}
+.weekly .wk-target input{flex:1;min-width:65px;max-width:116px;background:var(--bg)}
+.weekly .wk-target button{padding:6px 9px;font-size:13px;background:var(--bg)}
+.jan{margin:12px 0;font-variant-numeric:tabular-nums}
+.jan-hero{padding:14px;border-radius:12px;background:linear-gradient(110deg,var(--bg3),var(--bg));border:1px solid var(--line);border-left:3px solid var(--grn)}
+.jan-total{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 9px;color:var(--dim);font-size:13px}
+.jan-total strong{font-size:42px;line-height:1.23;letter-spacing:-1.8px;color:var(--grn)}
+.jan-meta,.jan-tip,.jan-summary{font-size:13px;margin-top:8px;color:var(--dim)}
+.jan-tip{border-left:2px solid var(--amb);padding:6px 10px;background:var(--bg3)}
+.jan-options,.jan-weeks{display:flex;gap:4px;margin:10px 0}
+.jan .jan-options button,.jan .jan-weeks button{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:8px 1px;font-size:12px}
+.jan .jan-options b{font-size:17px}
+.jan .jan-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(105px,45%),1fr))}
+.jan-options button small{font-size:11px;color:inherit}
+.jan-weeks b{font-size:15px}
+.jan .scout-report h3{margin-top:10px;font-size:19px}
+.jan .jan-summary{color:var(--grn)}
+.jan .jan-calendar button{display:flex;width:100%;align-items:center;justify-content:space-between;gap:6px;text-align:left;font-size:13px;margin-bottom:4px}
+.jan-calendar button span+span{text-align:right}
+.jan .scout-report dl>div{grid-template-columns:minmax(88px,20%) 1fr}
+@media(max-width:540px){.jan .scout-report dl>div{grid-template-columns:1fr}.jan .jan-options button{font-size:11px}.jan .jan-weeks b{font-size:13px}}
+.weekly details{color:var(--dim);font-size:13px}
+.wk-launch{padding:12px;background:linear-gradient(112deg,var(--bg3),var(--bg2));border:1px solid var(--line);border-left:3px solid var(--grn);border-radius:12px}
+.wk-launch b{font-size:16px;min-width:142px}
+.wk-launch small{font-size:11px;color:var(--grn);display:block;margin-bottom:4px;letter-spacing:1px;text-transform:uppercase}
+.weekly .wk-decision{border-left:3px solid var(--grn);padding:10px 12px;margin-top:12px;border-radius:4px 12px 12px 4px;background:var(--bg3)}
+.weekly .wk-decision strong{color:var(--grn)}
+.weekly .wk-claims{list-style:none;counter-reset:claim;margin:8px 0;padding:0}
+.weekly .wk-claims li{display:grid;grid-template-columns:22px 1fr auto;gap:2px 6px;border-top:1px solid var(--line);padding:10px 0;font-size:13px}
+.weekly .wk-claims li:before{counter-increment:claim;content:counter(claim);border-radius:6px;background:var(--grn);color:var(--bg);font-weight:800;text-align:center;height:20px}
+.weekly .wk-claims small{grid-column:2/-1;color:var(--dim);font-size:12px}
+.weekly .wk-series{display:flex;align-items:flex-end;gap:4px;padding-top:10px}
+.weekly .wk-series div{flex:1;min-width:0;text-align:center;background:var(--bg3);border-radius:6px;padding:5px 0;font-variant-numeric:tabular-nums}
+.weekly .wk-series div:first-child{color:var(--grn);box-shadow:inset 0 -2px var(--grn)}
+.weekly .wk-series small{line-height:1.3}
+.weekly .wk-series b{display:block;font-size:15px}
+.weekly .wk-arms{width:100%;font-size:12px;border-collapse:collapse;text-align:right;font-variant-numeric:tabular-nums}
+.weekly .wk-arms td,.weekly .wk-arms th{padding:7px 2px;border-bottom:1px solid var(--line)}
+.weekly .wk-arms tr>:first-child{text-align:left}
+.weekly .wk-arms tbody tr:first-child{color:var(--grn)}
+.weekly .wk-player small,.weekly .wk-pair small{color:var(--dim);font-size:12px}
+.weekly .wk-pair{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 6px;margin-bottom:7px}
+.weekly .wk-pair b{color:var(--grn)}
+.weekly .wk-pair small{font-variant-numeric:tabular-nums}
+@media(max-width:470px){.weekly .wk-routes{grid-template-columns:repeat(2,minmax(0,1fr))}.weekly .wk-routes button:only-child{grid-column:1/-1}.wk-launch b{flex-basis:100%}.wk-launch .btn-sm{flex:1}}
+.scout{font-size:14px;line-height:1.45;overflow-wrap:anywhere;background:var(--bg2)}
+.scout-head,.scout-step,.scout-modes{display:flex;justify-content:space-between;gap:6px;align-items:center}
+.scout h2,.scout h3{margin:2px 0 0;font-size:21px;font-weight:750;letter-spacing:-.4px;line-height:1.22}
+.scout .scout-kicker{color:var(--cyn);font-size:11px;font-weight:750;letter-spacing:1.3px;text-transform:uppercase}
+.scout .scout-modes{padding:3px;margin:12px 0 0;background:var(--bg);border-radius:10px;gap:0}
+.scout button,.scout select,.scout input{min-height:44px;min-width:0;background:var(--bg3);border:1px solid var(--line);border-radius:8px;padding:7px 9px;font-size:14px}
+.scout button,.scout summary,.scout select{cursor:pointer}
+.scout .scout-modes button{font-size:13px;padding:4px 1px;background:transparent;border:0;color:var(--dim);flex:1 1 auto;font-weight:650}
+.scout button[aria-pressed=true]{background:var(--cyn);color:var(--bg)}
+.scout button:disabled{opacity:.52;cursor:default}
+.scout .scout-source{margin:9px 0 0;font-size:12px;color:var(--dim);font-variant-numeric:tabular-nums}
+.scout select,.scout input{display:block;width:100%;font-size:16px;color:var(--text);box-sizing:border-box}
+.scout-label{display:block;margin:11px 0 5px;color:var(--dim);font-size:12px;font-weight:550}
+.scout .scout-label select,.scout .scout-label input{margin-top:4px;color:var(--text)}
+.scout .scout-step{margin:8px 0 12px}
+.scout .scout-step button{font-size:24px;line-height:1;flex:0 0 44px}
+.scout-report{padding:14px;background:var(--bg);border-radius:10px;border:1px solid var(--line)}
+.scout-summary{margin-top:4px;font-size:14px;font-weight:550;color:var(--grn)}
+.scout-report ol{margin:12px 0 0;padding:9px 12px 9px 28px;background:var(--bg2);border-left:2px solid var(--grn);border-radius:2px 8px 8px 2px}
+.scout-report li+li{margin-top:5px}
+.scout-report li::marker{color:var(--grn);font-weight:700}
+.scout-report dl,.scout-report dd{margin:0}
+.scout-report dl{margin-top:10px;font-size:13px}
+.scout-report dl>div{display:grid;grid-template-columns:minmax(108px,26%) 1fr;gap:9px;padding:8px 0;border-top:1px solid var(--line)}
+.scout-report dt{color:var(--dim)}
+.scout details{margin-top:12px}
+.scout summary{color:var(--cyn);padding:10px 0}
+@media (max-width:520px){.scout-report dl>div{grid-template-columns:1fr;gap:2px}.scout-report dt{font-size:12px}}
 .sec-h .cv{flex:none;color:var(--dim);transition:transform .15s ease}
 .sec-h[aria-expanded="true"] .cv{transform:rotate(90deg)}
 .sec-h svg{width:18px;height:18px}
@@ -102,6 +193,55 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
 .match-date{flex-wrap:wrap;gap:0 8px;font-size:13px;margin:4px 0}
 .match-date time{font-variant-numeric:tabular-nums;color:var(--cyn)}
 .match-result{color:var(--grn);margin-bottom:9px}
+.locked-read{display:flex;flex-wrap:wrap;background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:10px 0;margin:10px 0;gap:8px 0}
+.locked-read>div{flex:1 1 118px;padding:0 10px;color:var(--dim);font-size:12px;font-variant-numeric:tabular-nums}
+.locked-read>div+div{border-left:1px solid var(--line)}
+.locked-read b{display:block;color:var(--text);font-size:20px;line-height:1.25;margin:2px 0}
+.locked-read time{display:block;font-size:11px;margin-top:4px}
+.note.squad-check{font-size:13px;margin-bottom:10px}
+.squad-check b{color:var(--text)}
+.squad-check>div+div{margin-top:5px}
+.squad-check .price-summary{border-top:1px solid var(--line);padding-top:9px}
+.squad-check .budget-check{color:var(--wht);display:block;width:100%;margin-top:8px;font-size:13px;min-height:44px}
+.squad-check .forward-check{color:var(--text);background:var(--bg2);border:1px solid var(--line)}
+.squad-status{margin:4px 0 10px}
+.points-estimate{margin:10px 0;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--bg3);font-size:12px;line-height:1.5;color:var(--dim)}
+.points-estimate .estimate-label{color:var(--warn);font-size:13px;font-weight:700}
+.points-estimate .estimate-total{display:flex;align-items:baseline;gap:2px 14px;flex-wrap:wrap;margin:4px 0}
+.points-estimate strong{font-size:26px;line-height:1.2;letter-spacing:-.03em;color:var(--text);font-variant-numeric:tabular-nums}
+.points-estimate time{display:block;margin-top:4px;font-variant-numeric:tabular-nums}
+.match-panel+.squad-check,.squad-check+.note{margin-top:10px}
+.match-panel .panel-k{color:var(--dim)}
+.match-panel .match-head b{font-size:15px;font-variant-numeric:tabular-nums}
+.match-panel .match-track{margin:10px 0;height:5px;gap:4px}
+.match-kick{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 8px;font-size:13px;margin:4px 0;color:var(--dim)}
+.match-kick time{color:var(--text);font-weight:600;font-variant-numeric:tabular-nums}
+.fixture-board{border:1px solid var(--line);background:var(--bg2);margin:9px 0 14px;border-radius:10px}
+.fixture-board summary{list-style:none;min-height:46px;padding:8px 12px;display:flex;align-items:center;gap:4px 10px;cursor:pointer;flex-wrap:wrap;font-size:13px;font-weight:600;color:var(--cyn)}
+.fixture-board summary::-webkit-details-marker{display:none}
+.fixture-board summary:focus-visible{outline:2px solid var(--focus);border-radius:8px}
+.fixture-board summary::after{content:"";height:7px;width:7px;border-bottom:2px solid;border-right:2px solid;transform:rotate(45deg);margin:-4px 2px 0 auto}
+.fixture-board[open] summary::after{transform:rotate(225deg);margin-top:3px}
+.fixture-board .fixture-note{color:var(--dim);font-size:12px;font-weight:400}
+.fixture-board .fixture-day{padding:6px 10px;color:var(--dim);background:var(--bg);font-size:11px;font-weight:600;letter-spacing:.04em}
+.fixture-row{min-height:40px;padding:6px 8px;display:grid;grid-template-columns:minmax(3ch,1fr) 5.2em minmax(3ch,1fr) minmax(6em,1.6fr);gap:5px;align-items:center;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
+.fixture-row+.fixture-row{border-top:1px solid var(--line)}
+.fixture-row>span:first-child{text-align:right}
+.fixture-row b{background:var(--bg3);border-radius:5px;text-align:center;padding:4px 0}
+.fixture-row .fixture-state{text-align:right;color:var(--dim);font-size:12px;font-weight:400}
+.fixture-row[data-state="live"] b,.fixture-row[data-state="live"] .fixture-state{color:var(--grn)}
+.fixture-row[data-state="live"] .fixture-state{font-weight:700}
+.fixture-row[data-state="scheduled"] b{color:var(--cyn);background:none}
+.match-panel .match-deadlines{padding:0;margin:4px 0 8px;list-style:none}
+.match-panel .match-date{padding:4px 0;margin:0}
+.match-panel .match-date+.match-date{border-top:1px solid var(--line)}
+.match-date .match-urgent{font-weight:600;color:var(--amb);font-size:12px}
+.match-panel .match-date[data-closed="true"],.match-panel .match-date[data-closed="true"] time{color:var(--dim)}
+@media (max-width:359px){
+  .fixture-row{font-size:12px;gap:4px;padding:6px;grid-template-columns:minmax(3ch,1fr) 4em minmax(3ch,1fr) 5.8em}
+  .fixture-row .fixture-state{font-size:11px}
+  .fixture-board summary{column-gap:7px;padding:8px}
+}
 .landing{padding:16px 14px 14px}
 .lead{font-size:21px;font-weight:800;line-height:1.22;letter-spacing:-.4px}
 .lead .hi{color:var(--grn)}
@@ -199,6 +339,9 @@ textarea.inp{min-height:88px;line-height:1.4;resize:vertical}
 /* Forced colours: the system draws the colours, so a control that has no border must keep an edge of its own. */
 @media (forced-colors: active){
   .reveal,.sec-h,.menu-i{outline:1px solid var(--line);outline-offset:-1px}
+  .scout .scout-modes button{outline:1px solid ButtonText;outline-offset:-1px}
+  .scout .scout-modes button[aria-pressed=true]{outline:3px double Highlight;outline-offset:-3px}
+  .scout .scout-modes button:focus-visible{outline:2px solid Highlight;outline-offset:2px}
 }
 .mini{display:flex;flex-wrap:wrap;gap:8px;font-size:11px;color:var(--dim);line-height:1.5;grid-column:1 / -1}
 .mini b{color:var(--text);font-weight:600}
@@ -1827,6 +1970,8 @@ function SolioPanel(props) {
    nextPlanView(mc, part, now) answers ok false once a part's own deadline has passed, for an unknown player and for junk. Classic and
    Draft are separate parts and never share a figure (N3). Total: never throws. */
 function nextPlanView(mc, part, now) {
+  // Archived recommendations predate the price update and settled roster.
+  if (part!=="redraft" && privateEnabled("fpl-weekly") && mc?.PRE?.nextPlan?.gw===19) return {ok:false};
   const blank = function () { return { ok: false, part: "", gw: 0, title: "", status: "", made: "", data: "", warn: [], rows: [], xi: "", bench: "", lead: "", claims: [], lines: [], rounds: [], board: [], foot: "" }; };
   const out = blank();
   try {
@@ -1847,7 +1992,8 @@ function nextPlanView(mc, part, now) {
       const price = function (p) { return fin(sell[p.id]) ? sell[p.id] : p.pr; }, cost = sq.reduce(function (s, p) { return s + price(p); }, 0);
       const left = own.squad.reduce(function (s, p) { return s + p.sell; }, 0) + own.bank - cost, x = E.bestXI(sq, gw);
       out.rows = sq.map(function (p) { return { id: p.id, name: p.n, sub: sub(p), a: r1(price(p)), b: r1(E.ep(p, gw)), c: r1(total(p, gw, X.to)) }; });
-      out.lead = "Cost \u00a3" + r1(cost) + "m " + (left < -0.05 ? "against \u00a3" + r1(cost + left) + "m to spend" : "with \u00a3" + r1(Math.abs(left)) + "m left") + ", players you own at their selling price. GW" + gw + " " + r1(x.tot + x.capV) + " and January " + Math.round(E.squadValue(sq, gw, X.to, true)) + " expected points.";
+      out.projection = "GW" + gw + " " + r1(x.tot + x.capV) + " and January " + Math.round(E.squadValue(sq, gw, X.to, true)) + " expected points.";
+      out.lead = "Cost \u00a3" + r1(cost) + "m " + (left < -0.05 ? "against \u00a3" + r1(cost + left) + "m to spend" : "with \u00a3" + r1(Math.abs(left)) + "m left") + ", players you own at their selling price. " + out.projection;
       out.xi = line(x.xi) + ". Captain " + x.cap.n + ", vice " + x.vice.n + ".";
       out.bench = x.bench.concat(x.benchGk ? [x.benchGk] : []).map(function (p) { return p.n; }).join(", ") + ".";
       if (left < -0.05) out.warn.push("Prices have moved: the fifteen is \u00a3" + r1(-left) + "m over what you can spend. Use the fallback below.");
@@ -1915,9 +2061,14 @@ function NextPlanPanel(props) {
   const rows4 = "minmax(0,1fr) 44px 44px 58px", rows3 = "30px minmax(0,1fr) 58px 44px";
   return (
     <div className="npl" data-testid={id}>
+      {v.part!=="redraft" && privateEnabled("fpl-weekly") ? <div className="note note-w">Earlier saved plan. Open the points planner for the latest squad and eligibility checks.</div> : null}
+      {props.check ? <PlanCheck game={v.part} note={props.check} /> : null}
       <div className="note note-w" data-testid={id + "-status"}>{str(v.status) + (str(v.made) ? " Decided " + v.made + " SAST" : "") + (str(v.data) ? "; every figure recalculated on the data of " + v.data + " SAST." : ".")}</div>
       {arr(v.warn).length ? <div className="note note-a" data-testid={id + "-warn"}>{arr(v.warn).map(function (t, i) { return <div key={"nw" + i}>{str(t)}</div>; })}</div> : null}
-      {str(v.lead) ? <div className="dfln" data-testid={id + "-lead"}>{v.lead}</div> : null}
+      {str(v.lead) ? <div className="dfln" data-testid={id + "-lead"}>
+        {props.check && v.part === "classic" && str(v.projection) ? "Saved forecast · " + v.projection
+          : props.check && props.check.signed && v.part === "draft" ? "The locked squad matches the starting roster assumed for these claims." : str(v.lead)}
+      </div> : null}
       {arr(v.rows).length ? (
         <div className="tbl" data-testid={id + "-fifteen"}>
           <Row head cols={rows4}><span>Player</span><span className="rt">Cost</span><span className="rt">{"GW" + v.gw}</span><span className="rt">January</span></Row>
@@ -1948,7 +2099,7 @@ function NextPlanPanel(props) {
    sections of one game (Classic or Draft, never mixed: N3), each a small table whose every cell is the snapshot's, plus its
    notes, the basis line and the snapshot's time. Absent or malformed: ok false and nothing is drawn. */
 function cupNote(mc) {
-  if (!matchPreview()) return "";
+  if (!privateReview()) return "";
   try {
     const note = JSON.parse(atob(document.querySelector('meta[name="fpl-cup-result"]').content));
     const week = mc.MC.gw.events.find(e => e.id === note.gw && e.fin === true && e.dl === note.deadline);
@@ -3043,6 +3194,300 @@ function matchPreview() {
   } catch (e) { return false; }
 }
 
+// The owner-only static site embeds a dated check and a worksheet but
+// has no live routes. A saved note never opts the page into network reads.
+function privateReview() {
+  if (matchPreview()) return true;
+  try {
+    return hostIsDist() && /^https?:$/.test(window.location.protocol) &&
+      !!document.querySelector('meta[name="fpl-budget-worksheet"][content="enabled"]') &&
+      !!document.querySelector('meta[name="fpl-locked-check"][content]');
+  } catch (e) { return false; }
+}
+
+// Only a private server with a verified, fixed manager configuration opts
+// into this feed. A refresh never changes the solver, export or saved team.
+function privateEnabled(feature) {
+  try {
+    const localLink = feature === "fpl-budget-worksheet" || feature === "fpl-forward-comparison";
+    return (localLink ? privateReview() : matchPreview()) &&
+      !!document.querySelector('meta[name="' + feature + '"][content="enabled"]');
+  } catch (e) { return false; }
+}
+
+// Display-only. The official check, transfer budget and saved model never
+// consume this value. Use the oldest mutable input as the freshness bound.
+function provisionalPoints(row, week, next, now) {
+  if (!row || !week || !next || row.gw !== week.id || next.id !== week.id + 1 ||
+      row.deadline !== week.dl || row.nextDeadline !== next.dl ||
+      typeof row.checked !== "string" || !/Z$/.test(row.checked)) return null;
+  const {gross, cost, net, checked} = row, at = msOf(checked);
+  if (!(at >= msOf(week.dl) && at <= now && now - at < 300000 && now < msOf(next.dl)) ||
+      ![gross, cost, net].every(Number.isSafeInteger) || gross < -100 || gross > 500 ||
+      cost < 0 || cost > 100 || cost % 4 || net !== gross - cost) return null;
+  return {gross, cost, net, checked, gw: week.id, deadline: week.dl, nextDeadline: next.dl};
+}
+
+function PointsEstimate({ value }) {
+  if (!value || ![value.gross, value.cost, value.net].every(Number.isSafeInteger) ||
+      value.gross - value.cost !== value.net || !sastDate(value.checked)) return null;
+  return (
+    <div className="points-estimate" role="status" data-testid="points-estimate">
+      <div className="estimate-label">Provisional Classic estimate</div>
+      <div className="estimate-total"><strong>{value.net + " pts"}</strong>
+        <span>{value.cost ? value.gross + " points − " + value.cost + " transfer points" : "No transfer cost"}</span>
+      </div>
+      <div>Player points match the FPL entry. The gameweek history still differs.</div>
+      <time dateTime={value.checked}>{sastDate(value.checked) + " SAST · Official FPL data"}</time>
+    </div>
+  );
+}
+
+function useSquadCheck(input, now) {
+  // Reject an invalid model without changing hook order or copying a valid plan.
+  const record = v => !!v && typeof v === "object" && !Array.isArray(v);
+  const base = record(input) && record(input.MC) ? input : null;
+  const [reading, setReading] = React.useState(null);
+  const [estimate, setEstimate] = React.useState(null);
+  const [status, setStatus] = React.useState("");
+  const refresh = React.useRef(null);
+  const gw = base && base.MC.gw;
+  const enabled = record(gw) && Number.isInteger(gw.next) && Array.isArray(gw.events) &&
+    privateEnabled("fpl-squad-updates");
+  const week = enabled && gw.events.find(e => record(e) && e.id === gw.next);
+  const next = week && gw.events.find(e => record(e) && e.id === week.id + 1);
+  const active = !!(next && Number.isFinite(now) && typeof week.dl === "string" &&
+    typeof next.dl === "string" && msOf(week.dl) > 0 && now >= msOf(week.dl) && now < msOf(next.dl));
+  React.useEffect(function () {
+    if (!active) return undefined;
+    let alive = true, controller = null, last = 0, paused = false, recovery = null, expiry = null;
+    const pause = function () {
+      paused = true;
+      if (controller) controller.abort();
+      controller = null;
+      clearTimeout(expiry);
+      setEstimate(null);
+      setStatus("Offline. Scores will refresh when you reconnect.");
+      if (navigator.onLine === false && recovery === null) recovery = setInterval(resume, 5000);
+    };
+    async function check(force) {
+      if (!alive || document.hidden || controller) return;
+      if (navigator.onLine === false) { pause(); return; }
+      const t = Date.now();
+      if (t >= msOf(next.dl) || t < msOf(week.dl)) return;
+      if (!force && !paused && t >= last && t - last < 300000) return;
+      paused = false;
+      clearInterval(recovery);
+      recovery = null;
+      last = t;
+      const request = new AbortController();
+      controller = request;
+      const timer = setTimeout(function () { request.abort(); }, 22000);
+      clearTimeout(expiry);
+      setEstimate(null);
+      if (force) setStatus("Checking both squads…");
+      try {
+        const r = await fetch("/fpl/current.json", {
+          headers: { "X-FPL-Preview": "squads" }, cache: "no-store", mode: "same-origin",
+          credentials: "same-origin", referrerPolicy: "no-referrer", redirect: "error", signal: request.signal
+        });
+        // A 204 means no verified replacement. It has no JSON body and
+        // cannot supersede the last check or change its expiry time.
+        if (r.status === 204) {
+          if (!alive || controller !== request) return;
+          if (privateEnabled("fpl-points-estimate") && !document.hidden) {
+            const response = await fetch("/fpl/estimate.json", {
+              headers: { "X-FPL-Preview": "estimate" }, cache: "no-store", mode: "same-origin",
+              credentials: "same-origin", referrerPolicy: "no-referrer", redirect: "error", signal: request.signal
+            });
+            const raw = response.status === 200 ? await response.json() : null;
+            if (!alive || controller !== request) return;
+            const value = provisionalPoints(raw, week, next, Date.now());
+            if (value) {
+              last = Math.min(last, msOf(value.checked));
+              setEstimate(value);
+              const stop = Math.min(msOf(next.dl), msOf(value.checked) + 300000);
+              expiry = setTimeout(function () { if (alive) setEstimate(null); }, Math.max(0, stop - Date.now()));
+            }
+          }
+          setStatus("unconfirmed");
+          return;
+        }
+        if (!r.ok) throw new Error("Unavailable");
+        const data = await r.json();
+        if (!alive || controller !== request) return;
+        const sample = Object.assign({}, base, { checkedSquads: data });
+        const when = Date.now();
+        const classic = lockedCheck(sample, "classic", when);
+        const draft = lockedCheck(sample, "draft", when);
+        // Only an explicit null means the server verified Classic independently.
+        // Missing fields or an invalid Draft object are still a failed check.
+        if (!data || !classic || (data.draft !== null && !draft) || !classic.budget ||
+            when - msOf(data.classic.checked) > 900000 || when - msOf(data.budget.checked) > 900000) {
+          throw new Error("Unconfirmed");
+        }
+        setReading(prev => {
+          if (!prev) return data;
+          // Separately cached Draft results can predate an earlier response.
+          if (msOf(data.classic.checked) < msOf(prev.classic.checked) ||
+              msOf(data.budget.checked) < msOf(prev.budget.checked)) return prev;
+          if (data.draft && prev.draft && msOf(data.draft.checked) < msOf(prev.draft.checked)) {
+            return Object.assign({}, data, { draft: prev.draft });
+          }
+          return data;
+        });
+        setStatus("");
+      } catch (e) {
+        if (alive && controller === request) setStatus("unconfirmed");
+      } finally {
+        clearTimeout(timer);
+        if (controller === request) controller = null;
+      }
+    }
+    function resume() { check(false); }
+    refresh.current = function () { check(true); };
+    const timer = setInterval(resume, 60000);
+    document.addEventListener("visibilitychange", resume);
+    window.addEventListener("pageshow", resume);
+    window.addEventListener("focus", resume);
+    window.addEventListener("online", resume);
+    window.addEventListener("offline", pause);
+    resume();
+    return function () {
+      alive = false;
+      refresh.current = null;
+      clearTimeout(expiry);
+      clearInterval(timer);
+      clearInterval(recovery);
+      if (controller) controller.abort();
+      document.removeEventListener("visibilitychange", resume);
+      window.removeEventListener("pageshow", resume);
+      window.removeEventListener("focus", resume);
+      window.removeEventListener("online", resume);
+      window.removeEventListener("offline", pause);
+    };
+  }, [active, base, week, next]);
+  return React.useMemo(function () {
+    return active ? Object.assign({}, base, {
+      checkedSquads: reading, checkStatus: status,
+      pointsEstimate: status === "unconfirmed" ? provisionalPoints(estimate, week, next, Date.now()) : null,
+      refreshSquads: function () { if (refresh.current) refresh.current(); }
+    }) : base;
+  }, [base, active, reading, status, estimate, week, next]);
+}
+
+function budgetControl() {
+  if (!privateEnabled("fpl-budget-worksheet")) return null;
+  return <>
+    <button type="button" className="btn btn-go budget-check" onClick={function () {
+      window.location.assign("/fpl/budget/");
+    }}>Check selling prices</button>
+    {privateEnabled("fpl-forward-comparison") ? <button type="button" className="btn budget-check forward-check"
+      onClick={function () { window.location.assign("/fpl/brief/#forwards"); }}>Compare forwards</button> : null}
+  </>;
+}
+
+// The private host can attach a dated public picks check. Keep it separate
+// from the saved squad, the solver's prices and the minute-by-minute fixtures.
+function lockedCheck(mc, game, now) {
+  if (!privateReview()) return null;
+  try {
+    const meta = document.querySelector('meta[name="fpl-locked-check"]');
+    if (!mc.checkedSquads && !meta) return null;
+    const source = mc.checkedSquads || JSON.parse(atob(meta.content)), n = source[game], M = mc.MC;
+    const gw = M.gw.next, t = Math.max(Date.now(), Number(now));
+    const validDate = function (at) {
+      return typeof at === "string" && msOf(at) >= msOf(n.deadline) && msOf(at) >= msOf(M.asOf) &&
+        msOf(at) <= t + 60000 && msOf(at) < msOf(n.nextDeadline);
+    };
+    const integer = function (v, min, max) { return Number.isSafeInteger(v) && v >= min && v <= max; };
+    if (!n || n.gw !== gw || !M.gw.events.some(e => e.id === gw && !e.fin && e.dl === n.deadline) ||
+        !M.gw.events.some(e => e.id === gw + 1 && e.dl === n.nextDeadline) ||
+        !validDate(n.checked) || !(t >= msOf(n.deadline) && t < msOf(n.nextDeadline))) return null;
+    const classic = game === "classic";
+    const prev = classic ? Object.keys(M.classic.sell).map(Number) : M.draft.rosters[M.draft.me];
+    const by = new Map(M.players.map(p => [p.id, p]));
+    const players = function (ids) {
+      return Array.isArray(ids) && ids.length <= 15 && new Set(ids).size === ids.length &&
+        ids.every(id => Number.isSafeInteger(id) && by.has(id));
+    };
+    if (!players(prev) || prev.length !== 15 || !players(n.ins) || !players(n.outs) ||
+        n.ins.length !== n.outs.length || n.ins.some(id => prev.includes(id)) ||
+        n.outs.some(id => !prev.includes(id))) return null;
+    const roles = ids => ids.map(id => by.get(id).p).sort().join(",");
+    if (roles(n.ins) !== roles(n.outs)) return null;
+    if (classic) {
+      if (!integer(n.gross, -100, 500) || !integer(n.cost, 0, 100) || n.cost % 4 ||
+          !integer(n.bank, 0, 1500) || !integer(n.transfers, n.ins.length, 100) || n.cost > n.transfers * 4 ||
+          n.total !== M.classic.total + n.gross - n.cost) return null;
+    } else if (!integer(n.mine, -100, 500) || !integer(n.theirs, -100, 500)) return null;
+    const names = ids => ids.map(id => by.get(id).n).join(", ");
+    const change = n.ins.length ? names(n.ins) + " in. " + names(n.outs) + " out." : "";
+    const view = { gw, bank: n.bank, change, checked: sastDate(n.checked) + " SAST",
+      score: t - msOf(n.checked) >= 12 * 3600000 ? "" : classic ? (n.gross - n.cost) + " pts" : n.mine + " – " + n.theirs,
+      detail: classic ? money(n.bank) + " bank · " + (n.cost ? n.cost + " pt hit" : "no hit") : "Head to head" };
+    const b = source.budget, plan = mc.PRE.nextPlan;
+    // Some Draft plans already simulate the pending signings. Confirm that
+    // starting roster only when every projected move matches the locked picks.
+    if (!classic && plan && plan.gw === gw + 1 && plan.draft && Array.isArray(plan.draft.first)) {
+      const first = plan.draft.first;
+      const same = (rows, ids) => players(rows) && rows.length === ids.length && rows.every(id => ids.includes(id));
+      view.signed = first.length > 0 && same(first.map(c => c.in), n.ins) && same(first.map(c => c.out), n.outs);
+    }
+    if (classic && b && plan && plan.classic && b.gw === gw + 1 && b.gw === plan.gw &&
+        b.bank === n.bank && validDate(b.checked) && t - msOf(b.checked) < 86400000 &&
+        players(b.fifteen) && b.fifteen.length === 15 && players(plan.classic.fifteen) &&
+        plan.classic.fifteen.length === 15 && b.fifteen.every(id => plan.classic.fifteen.includes(id)) &&
+        integer(b.sales, 0, 1800) && integer(b.purchases, 0, 1800) &&
+        b.count === b.fifteen.filter(id => n.outs.includes(id) || (!prev.includes(id) && !n.ins.includes(id))).length &&
+        [b.sales, b.purchases].every(v => v >= b.count * 20 && v <= b.count * 200)) {
+      const spare = b.bank + b.sales - b.purchases;
+      view.budget = money(Math.abs(spare)) + (spare < 0 ? " short" : " left");
+      view.math = money(b.bank) + " bank + " + money(b.sales) + " sales − " + money(b.purchases) +
+        " buys. Checked " + sastDate(b.checked) + " SAST. Assumes saved purchase prices and no further moves.";
+    }
+    return view;
+  } catch (e) { return null; }
+}
+
+function LockedScores({ classic, draft, showMissing }) {
+  const valid = v => v && typeof v === "object" && typeof v.score === "string" &&
+    typeof v.detail === "string" && typeof v.checked === "string";
+  if (!valid(classic) && !valid(draft)) return null;
+  return (
+    <div className="locked-read" data-testid="locked-check">
+      {[classic, draft].map(function (v, i) {
+        if (!valid(v)) return i === 1 && valid(classic) && showMissing ?
+          <div key={i} role="status" data-testid="draft-unavailable">
+            <div className="panel-k">Draft</div>
+            <b>Unavailable</b>
+            <div>Check current picks in Draft.</div>
+          </div> : null;
+        return <div key={i}>
+          <div className="panel-k">{i ? "Draft" : "Classic"}</div>
+          <b>{v.score || "Locked"}</b>
+          <div>{v.detail}</div>
+          <time>{v.checked}</time>
+        </div>;
+      })}
+    </div>
+  );
+}
+
+function PlanCheck({ note, game }) {
+  if (!note || !Number.isInteger(note.gw) || (game !== "classic" && game !== "draft") ||
+      (game === "classic" && !Number.isInteger(note.bank))) return null;
+  return (
+    <div className="note note-w squad-check" data-testid={game + "-check"}>
+      <b>{"GW" + note.gw + " at lock" + (game === "classic" ? " · " + money(note.bank) + " bank" : "")}</b>
+      {note.change ? <div>{note.change}</div> : null}
+      {note.budget ? <div><b>{"Wildcard estimate · " + note.budget + ". "}</b>{note.math}</div> : null}
+      <div>{note.change && !note.signed ? "The saved squad differs. " : ""}Check {game === "classic" ? "selling prices in FPL" : "current ownership"} before acting.</div>
+      {note.budget && game === "classic" ? budgetControl() : null}
+    </div>
+  );
+}
+
 function matchStatusValid(s, gw, now) {
   function utc(iso) {
     if (typeof iso !== "string" || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{3})?Z$/.test(iso)) return NaN;
@@ -3053,6 +3498,38 @@ function matchStatusValid(s, gw, now) {
       !Number.isInteger(s.finished) || !Number.isInteger(s.started) || !Number.isInteger(s.total) ||
       s.finished < 0 || s.finished > s.started || s.started > s.total || s.total < 1 || s.total > 40 ||
       typeof s.settled !== "boolean" || (s.settled && s.finished !== s.total)) return false;
+  // Older preview servers sent counts alone. If they include a fixture board,
+  // its scores, states and cutoff dates must agree with the same reading.
+  if (s.trades != null && !(utc(s.trades) <= utc(s.waivers))) return false;
+  if (s.nextKickoff != null && !(utc(s.nextKickoff) > utc(s.asOf) && s.started < s.total)) return false;
+  if (s.provisional != null && (!Number.isInteger(s.provisional) || s.provisional < 0 ||
+      s.provisional > s.finished || (s.settled && s.provisional !== 0))) return false;
+  if (s.fixtures != null) {
+    if (!Array.isArray(s.fixtures) || s.fixtures.length !== s.total) return false;
+    let started = 0, finished = 0, provisional = 0, prior = 0;
+    const club = function (x) { return typeof x === "string" && /^[A-Z]{3}$/.test(x); };
+    const goal = function (v) { return Number.isInteger(v) && v >= 0 && v <= 99; };
+    const pairs = new Set();
+    for (const f of s.fixtures) {
+      if (!f || !club(f.home) || !club(f.away) || f.home === f.away || pairs.has(f.home + f.away)) return false;
+      pairs.add(f.home + f.away);
+      const kickoff = f.kickoff === null ? Infinity : utc(f.kickoff);
+      if (!(kickoff >= prior)) return false;
+      prior = kickoff;
+      const noScore = f.homeGoals === null && f.awayGoals === null;
+      if (f.state === "scheduled") {
+        if (!noScore) return false;
+        continue;
+      }
+      if (!["live", "provisional", "finished"].includes(f.state) ||
+          !(noScore || (goal(f.homeGoals) && goal(f.awayGoals)))) return false;
+      started++;
+      if (f.state !== "live") finished++;
+      if (f.state === "provisional") provisional++;
+    }
+    if (started !== s.started || finished !== s.finished || provisional !== s.provisional) return false;
+    if (s.nextKickoff && !s.fixtures.some(f => f.state === "scheduled" && f.kickoff === s.nextKickoff)) return false;
+  }
   const age = now - utc(s.asOf);
   return age >= -60000 && age < 600000 && utc(s.classicDeadline) > now &&
     utc(s.draftDeadline) > now && utc(s.waivers) <= utc(s.draftDeadline);
@@ -3066,7 +3543,7 @@ function MatchStatus(props) {
   const gw = props && Number.isInteger(props.gw) && props.gw > 0 && props.gw <= 38 ? props.gw : null;
   React.useEffect(function () {
     if (gw === null) return undefined;
-    let controller = null, paused = false, last = 0;
+    let controller = null, paused = false, last = 0, recovery = null;
     function cancel() {
       if (controller) controller.abort();
       controller = null;
@@ -3077,8 +3554,16 @@ function MatchStatus(props) {
       setSample(null);
       setBusy(false);
       setOffline(true);
+      // A service-worker reload while offline can miss the next online
+      // event in Firefox. Only watch a real offline state, without fetching.
+      if (navigator.onLine === false && recovery === null) recovery = setInterval(recover, 5000);
+    }
+    function recover() {
+      if (paused && recovery !== null && !document.hidden && navigator.onLine === true) reconnect();
     }
     function reconnect() {
+      clearInterval(recovery);
+      recovery = null;
       paused = false;
       last = 0; // If hidden, refresh on return even after a short outage.
       setOffline(false);
@@ -3103,22 +3588,28 @@ function MatchStatus(props) {
         if (controller === request) { controller = null; setBusy(false); }
       }
     }
-    const resume = function () { if (Date.now() < last || Date.now() - last >= 60000) read(); };
+    const resume = function () {
+      if (paused) recover();
+      else if (Date.now() < last || Date.now() - last >= 60000) read();
+    };
+    const online = function () { if (paused) reconnect(); };
     check.current = reconnect;
     const interval = setInterval(read, 60000);
     document.addEventListener("visibilitychange", resume);
     window.addEventListener("pageshow", resume);
     window.addEventListener("offline", disconnect);
-    window.addEventListener("online", reconnect);
+    window.addEventListener("online", online);
     window.addEventListener("focus", resume);
     if (navigator.onLine === false) disconnect(); else read();
     return function () {
       clearInterval(interval);
+      clearInterval(recovery);
+      recovery = null;
       cancel();
       document.removeEventListener("visibilitychange", resume);
       window.removeEventListener("pageshow", resume);
       window.removeEventListener("offline", disconnect);
-      window.removeEventListener("online", reconnect);
+      window.removeEventListener("online", online);
       window.removeEventListener("focus", resume);
     };
   }, [gw]);
@@ -3131,6 +3622,7 @@ function MatchStatus(props) {
     [msOf(s.waivers) <= t ? "Waivers closed" : "Draft waivers", s.waivers],
     [same ? "Both deadlines" : "Classic deadline", s.classicDeadline]
   ] : [];
+  if (s && s.trades) rows.push([msOf(s.trades) <= t ? "Trades closed" : "Draft trades", s.trades]);
   if (s && !same) rows.push(["Draft deadline", s.draftDeadline]);
   rows.sort(function (a, b) { return msOf(a[1]) - msOf(b[1]); });
   return (
@@ -3143,7 +3635,10 @@ function MatchStatus(props) {
               : busy ? "Checking matches…" : "Match status unavailable."}
         </div>
         <button className="btn-sm" data-testid="check-matches" disabled={busy}
-          onClick={function () { if (check.current) check.current(); }}>{busy ? "Checking…" : s ? "Refresh" : "Retry"}</button>
+          onClick={function () {
+            if (check.current) check.current();
+            if (typeof props.onCheck === "function") props.onCheck();
+          }}>{busy ? "Checking…" : s ? "Refresh" : "Retry"}</button>
       </div>
       {s ? (
         <div>
@@ -3151,12 +3646,49 @@ function MatchStatus(props) {
             return <i key={i} className={i < s.finished ? "done" : i < s.started ? "playing" : undefined} />;
           })}</div>
           {complete ? <div className="match-result">{s.settled
-            ? "Results confirmed. Check for a new plan before making changes."
+            ? "Fixture results confirmed. Check for a new plan before making changes."
             : "Waiting for Classic and Draft to confirm the results."}</div> : null}
-          <div className="panel-k">{"GW" + (s.gw + 1) + " · SAST"}</div>
-          {rows.map(function (r) {
-            return <div key={r[0]} className="match-date"><span>{r[0]}</span><time dateTime={r[1]}>{sastDate(r[1])}</time></div>;
-          })}
+          {s.nextKickoff && msOf(s.nextKickoff) > t ? (
+            <div className="match-kick"><span>Next kick-off</span><time dateTime={s.nextKickoff}>{sastDate(s.nextKickoff) + " SAST"}</time></div>
+          ) : null}
+          {s.fixtures ? (
+            <details className="fixture-board">
+              <summary>Scores &amp; fixtures{s.provisional > 0 ?
+                <span className="fixture-note">{s.provisional + " provisional"}</span> : null}</summary>
+              {s.fixtures.map(function (f, i) {
+                const when = sastDate(f.kickoff);
+                const day = when ? when.slice(0, -6) + " · SAST" : "Date to be confirmed";
+                const prev = i && sastDate(s.fixtures[i - 1].kickoff);
+                const showDay = i === 0 || (prev || "").slice(0, -6) !== when.slice(0, -6);
+                const label = f.state === "live" ? "Live" : f.state === "finished" ? "Full time"
+                  : f.state === "provisional" ? "Provisional" : !when ? "Pending"
+                    : msOf(f.kickoff) <= t ? "Awaiting start" : "Kick-off";
+                const score = f.state === "scheduled" ? (when ? when.slice(-5) : "TBC")
+                  : f.homeGoals === null ? "–" : f.homeGoals + " – " + f.awayGoals;
+                return (
+                  <React.Fragment key={f.home + f.away}>
+                    {showDay ? <div className="fixture-day">{day}</div> : null}
+                    <div className="fixture-row" data-state={f.state}>
+                      <span>{f.home}</span><b>{score}</b><span>{f.away}</span>
+                      <span className="fixture-state">{label}</span>
+                    </div>
+                  </React.Fragment>
+                );
+              })}
+            </details>
+          ) : null}
+          <div className="panel-k">{"GW" + (s.gw + 1) + " deadlines · SAST"}</div>
+          <ul className="match-deadlines">
+            {rows.map(function (r) {
+              const mins = Math.ceil((msOf(r[1]) - t) / 60000);
+              const urgent = mins > 0 && mins <= 1440;
+              const left = mins < 60 ? mins + "m" : Math.floor(mins / 60) + "h " + (mins % 60) + "m";
+              return <li key={r[0]} className="match-date" data-closed={mins <= 0 ? "true" : undefined}>
+                <span>{r[0]}{urgent ? <span className="match-urgent">{" · " + left + " left"}</span> : null}</span>
+                <time dateTime={r[1]}>{sastDate(r[1])}</time>
+              </li>;
+            })}
+          </ul>
           <div className="dim">{"Premier League · " + sastDate(s.asOf) + " SAST"}</div>
         </div>
       ) : !busy ? <div className="dim">Check the official game for deadlines. Your saved plan is unchanged.</div> : null}
@@ -3168,6 +3700,15 @@ function GwActionCard(props) {
   const ctx = props.ctx, plan = props.plan, mode = props.mode;
   const rev = props.reveals || {}, onRev = props.onReveal;
   const gw = "GW" + plan.gw;
+  const currentReport = ownerWildcard(props.mc,Number(ctx.now));
+  if (currentReport && currentReport.gw===19) return (
+    <div className="landing card" data-testid="current-gw19">
+      <div className="lead">GW19 · {sastDate(currentReport.deadline)} SAST</div>
+      <p>Wildcard 1 active. You reported {currentReport.moves} confirmed transfers. Open Classic for the proposed changes or Draft for the settled squad.</p>
+      <div className="dim">Protect five free transfers for GW24. One move across GW20–23, including any injury replacement. No hits or further chips through February.</div>
+      <p><button className="btn-sm" type="button" onClick={()=>window.location.assign("/fpl/agent/")}>Latest agent check ↗</button> · <button className="btn-sm" type="button" onClick={()=>window.location.assign("/fpl/brief/")}>January comparison ↗</button></p>
+    </div>
+  );
   if (plan.kind === "nodata") {
     return (
       <div className="landing card">
@@ -3189,19 +3730,47 @@ function GwActionCard(props) {
     const live = plan.kind === "live", ev = liveEventOf(ctx) || plan.gw;
     const scores = live && typeof plan.livePts === "number" && isFinite(plan.livePts);
     const pulled = sastDate(ctx.live && ctx.live.fetched_at);
+    const checkedAt = ctx.live && ctx.live.players_checked_at;
+    const playerCheck = msOf(checkedAt) > msOf(ctx.live && ctx.live.fetched_at) &&
+      msOf(checkedAt) <= Number(ctx.now) ? sastDate(checkedAt) : "";
+    const savedFlags = playerCheck ? flagList(ctx, ctx.squadIds) : [];
     const fx = (ctx.fixturesByEvent || {})[ev] || [];
     const first = fx.map(function (f) { return f && f.kickoff_time; }).filter(msOf)
       .sort(function (a, b) { return msOf(a) - msOf(b); })[0];
     const soon = live && first && msOf(first) > ctx.now;
     const links = typeof props.onJump === "function" ? nextPlanMenu(props.mc, Number(ctx.now)) : [];
-    const preview = matchPreview(), cup = preview ? cupNote(props.mc) : "";
+    const preview = privateReview(), stream = matchPreview(), cup = preview ? cupNote(props.mc) : "";
+    const classic = preview ? lockedCheck(props.mc, "classic", ctx.now) : null;
+    const draft = preview ? lockedCheck(props.mc, "draft", ctx.now) : null;
+    const hasScore = !!((classic && classic.score) || (draft && draft.score));
+    const refreshStatus = stream && props.mc && props.mc.checkStatus;
+    const unconfirmed = refreshStatus === "unconfirmed";
+    const estimate = unconfirmed && props.mc.pointsEstimate;
     const expired = live ? null : landingPlanView(props.mc, ctx, { locked: !!rev["wc-lock"], overrides: overrideCount(ctx) });
     return (
       <div className="landing card" data-plan={live ? "live" : "app"} data-window={plan.kind}>
         <div className="lead">{live && !soon && !preview ? "Matches are running." : "GW" + ev + " is locked."}</div>
-        {preview ? <MatchStatus key={ev} gw={ev} now={ctx.now} /> : null}
-        {cup ? <div className="note" data-testid="cup-result">{cup}</div> : null}
-        <div className="panel">
+        {estimate ? <PointsEstimate value={estimate} /> : null}
+        {classic || draft ? <div>
+          <div className="dim">{hasScore ? (unconfirmed ? "Last verified scores" : "Provisional scores at the times shown") : "Squads at the deadline"}</div>
+          <LockedScores classic={classic} draft={draft} showMissing={privateEnabled("fpl-squad-updates")} />
+        </div> : null}
+        {preview && !stream ? <div className="dim">Saved check. Open the official game for current scores and deadlines.</div> : null}
+        {refreshStatus && !estimate ? <div className={(unconfirmed ? "note note-w" : "dim") + " squad-status"} role="status" data-testid="squad-status">
+          {unconfirmed ? "Squad refresh unavailable. " + (hasScore
+            ? "Live scores unconfirmed. Showing the last verified scores at the times above."
+            : "Live scores unconfirmed. Check the official game for current points.") : refreshStatus}
+        </div> : null}
+        {stream ? <MatchStatus key={ev} gw={ev} now={ctx.now} onCheck={props.mc && props.mc.refreshSquads} /> : null}
+        {classic ? <div className="note note-w squad-check" data-testid="check-differences">
+          <b>{classic.change || (draft && draft.change) ? "Squad changes at lock" : "Squad checked at lock"}</b>
+          {classic.change ? <div>{"Classic · " + classic.change}</div> : null}
+          {draft && draft.change ? <div>{"Draft · " + draft.change}</div> : null}
+          {classic.budget ? <div className="price-summary">
+            <span>{"Wildcard estimate · "}<b>{classic.budget}</b></span>
+            {budgetControl() || <div>Verify selling prices in FPL.</div>}
+          </div> : null}
+        </div> : <div className="panel">
           <div className="panel-k">{"GW" + ev + (preview ? " · Saved Classic plan" : " · Classic")}</div>
           <div className="panel-v">
             {soon ? "First kick-off " + sastDate(first) + " SAST."
@@ -3211,7 +3780,18 @@ function GwActionCard(props) {
           </div>
           {expired && expired.state === "aside" ? <div className="dim" data-testid="ld-aside">{expired.note}</div> : null}
           {pulled ? <div className="dim">{"Data from " + pulled + " SAST."}</div> : null}
-        </div>
+        </div>}
+        {playerCheck ? <div className="note" data-testid="player-check">
+          <b>Saved squad availability</b>
+          {savedFlags.map(function (f) {
+            return <div key={f.id}>{f.name + " · " + (f.chance === null ? "Check availability" : f.chance + "% chance of playing") +
+              (f.news ? " · " + f.news : "")}</div>;
+          })}
+          {!savedFlags.length ? <div>No players flagged in the saved squad.</div> : null}
+          <div className="dim">{"Availability and ownership checked " + playerCheck + " SAST."}</div>
+          <div className="dim">{"Plan based on " + pulled + " SAST data. Projections unchanged."}</div>
+        </div> : null}
+        {cup ? <div className="note" data-testid="cup-result">{cup}</div> : null}
         <div className="panel">
           <div className="panel-v">{links.length ? "Check your squad and prices before using the provisional plans." : "Check for new data before planning your next moves."}</div>
           {links.length ? <div className="upcoming">
@@ -3506,9 +4086,9 @@ function Header(props) {
           <span><b>{(ctx.hoursToDeadline <= 0 ? "Saved GW" : "GW") + ctx.nextEvent}</b></span>
           {draftHours !== null ? <span data-testid="status-draft">{"Draft claims " + leftLine(draftHours)}</span> : null}
           <span>{"Classic " + deadlineLine(ctx.hoursToDeadline)}</span>
-          <span>{typeof ctx.ft === "number" && isFinite(ctx.ft) ? ctx.ft + (ctx.ft === 1 ? " free transfer" : " free transfers") : "free transfers —"}</span>
-          {props.busy ? <span>Refreshing…</span> : <span>{money(ctx.bank) + " in the bank"}</span>}
-          {props.busy ? null : <span className={dataAgeTone(dataAgeH(ctx)) || undefined} data-testid="data-age" aria-label={dataAgeText(dataAgeH(ctx))}>{dataAgeShort(dataAgeH(ctx))}</span>}
+          {props.locked ? <span>{money(props.locked.bank) + " at lock"}</span> : <span>{typeof ctx.ft === "number" && isFinite(ctx.ft) ? ctx.ft + (ctx.ft === 1 ? " free transfer" : " free transfers") : "free transfers —"}</span>}
+          {props.busy ? <span>Refreshing…</span> : props.locked ? null : <span>{money(ctx.bank) + " in the bank"}</span>}
+          {props.busy ? null : <span className={dataAgeTone(dataAgeH(ctx)) || undefined} data-testid="data-age" aria-label={(props.locked ? "Saved plan. " : "") + dataAgeText(dataAgeH(ctx))}>{(props.locked ? "Plan " : "") + dataAgeShort(dataAgeH(ctx))}</span>}
       </div>
       {props.menu || null}
     </div>
@@ -3543,6 +4123,8 @@ function Menu(props) {
       <button className="menu-i" role="menuitem" data-mode="full" aria-current={props.mode === "full" ? "true" : "false"}
         onClick={function () { props.onMode("full"); }}><Layers aria-hidden="true" />Full</button>
       <div className="mhead">Open</div>
+      <button className="menu-i" role="menuitem" data-menu="weekly" onClick={function () { props.onJump("plan-week","plan"); }}><Crosshair aria-hidden="true" />Points planner</button>
+      <button className="menu-i" role="menuitem" data-menu="opponents" onClick={function () { props.onJump("rv-scout", "rivals"); }}><Users aria-hidden="true" />Opponent planner</button>
       <button className="menu-i" role="menuitem" data-menu="guide" onClick={function () { props.onJump("lab-guide"); }}><BookOpen aria-hidden="true" />Guide</button>
       <button className="menu-i" role="menuitem" data-menu="glossary" onClick={function () { props.onJump("lab-gloss"); }}><ListChecks aria-hidden="true" />Glossary</button>
       <button className="menu-i" role="menuitem" data-menu="export" onClick={function () { props.onJump("lab-export"); }}><Download aria-hidden="true" />Export</button>
@@ -3555,8 +4137,15 @@ function Menu(props) {
 }
 
 /* The menu's way in to the next gameweek's plan: one item for each part that is still ahead of its own deadline. */
+function chipCommitment(mc, now) {
+  const data=mc?.MC;
+  const next=data?.gw?.events?.find(g=>Date.parse(g.dl)>now);
+  return next && monthChipPolicy(data,next.id);
+}
+
 function nextPlanMenu(mc, now) {
   return [["classic", "plan-next", "plan", " wildcard"], ["draft", "df-next", "draft", " Draft claims"], ["redraft", "df-redraft", "draft", "Re-draft board"]].map(function (x) {
+    if (x[0]==="classic" && chipCommitment(mc,now)) return null;
     const v = nextPlanView(mc, x[0], now);
     return v.ok ? { id: x[1], tab: x[2], label: x[0] === "redraft" ? x[3] : v.settled ? v.title : "GW" + v.gw + x[3] } : null;
   }).filter(Boolean);
@@ -3932,7 +4521,7 @@ function MatchesDraft(props) {
 
 /* ------------------------------------------------------------------ tab: command */
 
-function openOf(ui, tab, id) { const v = ui && ui.open ? ui.open[id] : undefined; return v === undefined ? PRIMARY[tab] === id : !!v; }
+function openOf(ui, tab, id) { const v = ui && ui.open ? ui.open[id] : undefined; if (v===undefined && privateEnabled("fpl-weekly") && (tab==="plan" || tab==="draft")) return id===(tab==="plan" ? "plan-week" : "df-week"); return v === undefined ? PRIMARY[tab] === id : !!v; }
 
 /* ------------------------------------------------------------------ v110 §5 D1 · Today: the Command tab
 
@@ -4831,10 +5420,13 @@ function TabPlan(props) {
   const fbCost = costedSquad(WEEKLY.classic.wildcard15 || [], ctx).reduce(function (s, x) { const id = x && typeof x === "object" ? x.id : x; return s + (x && typeof x === "object" ? x.purchase : ctx.els[id] ? Number(ctx.els[id].now_cost) : 0); }, 0);
   return (
     <div>
+      <Section id="plan-week" title="Points planner" game="Classic" open={sec("plan-week")} onToggle={on.sec}>
+        <WeeklyPoints ctx={ctx} mc={mc} game="classic" locked={premLocked} />
+      </Section>
       <Section id="plan-matches" game="Classic" title="Matches to win, GW by GW" open={sec("plan-matches")} onToggle={on.sec}>
         {muvP ? <MatchesPlan view={muvP} rev={rev} onRev={on.rev} /> : null}
       </Section>
-      <Section id="plan-solved" title="The points-maximising plan" open={sec("plan-solved")} onToggle={on.sec}>
+      <Section id="plan-solved" title={privateEnabled("fpl-weekly") ? "Earlier season simulation · archived" : "The points-maximising plan"} open={sec("plan-solved")} onToggle={on.sec}>
         <Guard ctx={ctx} onConfirm={props.onConfirm} where="plan-solved">
         {!sv ? null : sv.state !== "plan" ? <div className="note note-w" data-testid="plan-solved-note">{sv.note}</div> : (
           <div data-testid="plan-solved">
@@ -5047,8 +5639,8 @@ function TabPlan(props) {
         </Guard>
       </Section>
 
-      {npC.ok ? <Section id="plan-next" game="Classic" title={npC.title} open={sec("plan-next")} onToggle={on.sec}>
-        {sec("plan-next") ? <NextPlanPanel view={npC} rev={rev} onRev={on.rev} /> : null}
+      {npC.ok && !chipCommitment(mc,Number(ctx.now)) ? <Section id="plan-next" game="Classic" title={npC.title} open={sec("plan-next")} onToggle={on.sec}>
+        {sec("plan-next") ? <NextPlanPanel view={npC} check={lockedCheck(mc, "classic", ctx.now)} rev={rev} onRev={on.rev} /> : null}
       </Section> : null}
 
       <Section id="plan-solio" game="Classic" title="Second view (Solio Analytics)" open={sec("plan-solio")} onToggle={on.sec}>
@@ -5560,6 +6152,685 @@ function draftRouteView(mc, endGw) {
   return v;
 }
 
+// Each tab has a single visible planner. Its private data is held in memory
+// only. A late response can never replace another opponent's report.
+async function readOpponents(token, signal) {
+  const headers = { "X-FPL-Preview": "opponents" };
+  if (token) headers["X-FPL-Rival"] = token;
+  const response = await fetch(token ? "/fpl/scout.json" : "/fpl/opponents.json", {
+    headers, signal, mode: "same-origin", credentials: "same-origin", redirect: "error",
+    cache: "no-store", referrerPolicy: "no-referrer"
+  });
+  if (!response.ok || response.status !== 200) throw new Error("No verified report");
+  return response.json();
+}
+
+// Private rechecks only while the user is looking at the weekly decision.
+// A missing feed can still support a dated, no-transfer comparison.
+function useWeeklySnapshot(enabled, windowInfo) {
+  const [sample, setSample] = React.useState(null);
+  const [status, setStatus] = React.useState(enabled ? "Checking the published squad…" : "");
+  const [retry, setRetry] = React.useState(0);
+  const gw = windowInfo?.gw, end = windowInfo?.deadline;
+  React.useEffect(function () {
+    if (!enabled || !gw) return;
+    let active = true, due = 0, pending = null, expiry = null;
+    function offline() {
+      if (pending) pending.abort();
+      clearTimeout(expiry);
+      pending = null;
+      due = 0;
+      setSample(null);
+      setStatus("Offline. Showing a saved lineup.");
+    }
+    async function refresh() {
+      if (!active || document.hidden || pending) return;
+      if (navigator.onLine === false) { offline(); return; }
+      if (Date.now() < due) return;
+      if (Date.now() >= Date.parse(end)) {
+        setSample(null);
+        setStatus("The deadline has passed.");
+        return;
+      }
+      const request = new AbortController();
+      pending = request;
+      const timer = setTimeout(() => request.abort(), 25000);
+      setStatus("Checking the published squad…");
+      try {
+        const response = await fetch("/fpl/weekly.json", {
+          headers:{"X-FPL-Preview":"weekly"}, mode:"same-origin", referrerPolicy:"no-referrer",
+          credentials:"same-origin", redirect:"error", cache:"no-store", signal:request.signal
+        });
+        const next = response.ok && response.status === 200 ? await response.json() : null;
+        if (!active || pending !== request) return;
+        if (!weeklySampleValid(next,{gw,deadline:end},Date.now())) throw new Error("No verified squad");
+        setSample(next);
+        setStatus("");
+        due = Date.parse(next.expires);
+        clearTimeout(expiry);
+        expiry = setTimeout(() => {
+          if (!active) return;
+          setSample(null);
+          due = 0;
+          refresh();
+        }, Math.max(0,due-Date.now()));
+      } catch (error) {
+        if (!active || pending !== request) return;
+        setSample(null);
+        setStatus("Live data unavailable. Showing a saved lineup.");
+        due = Date.now()+60000;
+      } finally {
+        clearTimeout(timer);
+        if (pending === request) pending = null;
+      }
+    }
+    refresh();
+    const poll = setInterval(refresh,15000);
+    document.addEventListener("visibilitychange",refresh);
+    window.addEventListener("online",refresh);
+    window.addEventListener("offline",offline);
+    return () => {
+      active = false;
+      if (pending) pending.abort();
+      clearTimeout(expiry);
+      clearInterval(poll);
+      document.removeEventListener("visibilitychange",refresh);
+      window.removeEventListener("online",refresh);
+      window.removeEventListener("offline",offline);
+    };
+  },[enabled,gw,end,retry]);
+  return { sample, status, refresh:() => setRetry(n => n+1) };
+}
+
+function ownerWildcard(mc,now) {
+  if (!privateEnabled("fpl-weekly")) return null;
+  try {
+    const note=document.querySelector('meta[name="fpl-reported-wildcard"]')?.content;
+    return note ? wildcardReport(mc,JSON.parse(atob(note)),Math.max(Date.now(),now)) : null;
+  } catch { return null; }
+}
+
+function WeeklyLaunch({mc, now, jump}) {
+  const open=weeklyWindow(mc,now);
+  if (!open) return null;
+  const phase=mc.MC.gw.phases?.find(p=>open.gw>=p.start && open.gw<=p.stop);
+  const reported=ownerWildcard(mc,now);
+  return <div className="wk-launch">
+    <b><small>{(phase?.name || "Gameweek") + " · GW" + open.gw + (reported?" · Wildcard 1 active":"")}</small>{reported ? "Maximise GW"+open.gw+" points" : phase?.start===open.gw && phase.stop===open.gw+4 ? "Maximise "+phase.name+" points" : "Maximise weekly points"}</b>
+    <button className="btn-sm" data-weekly="classic" onClick={() => jump("plan-week","plan")}>Classic</button>
+    <button className="btn-sm" data-weekly="draft" onClick={() => jump("df-week","draft")}>Draft</button>
+  </div>;
+}
+
+function WeeklyClaimsPanel({market, baseline, name}) {
+  if (!market) return null;
+  return <div className="wk-decision" data-testid="weekly-claims">
+    <div className="scout-kicker">{market.queued ? "Waiver priority " + market.pick : "Free agents"}</div>
+    <strong>{market.queued ? "Submit by " : "Act before "}{sastDate(market.until)} SAST</strong>
+    {market.claims.length ? <>
+      <ol className="wk-claims">{market.claims.map(row=><li key={row.in}>
+        <b>{name(row.in)}</b><strong>{"+"+row.gain.toFixed(2)}</strong>
+        <small>{"Drop "+name(row.out)}</small>
+        {row.backup ? <small>{"Backup · "+name(row.backup)+" (+"+row.backupGain.toFixed(2)+")"}</small> : null}
+      </li>)}</ol>
+      <div>{"If all first choices land, "+baseline.net.toFixed(2)+" → "}<strong>{market.net.toFixed(2)} pts</strong></div>
+      <div className="dim">Each gain assumes the earlier moves succeed. Use the same drop for a backup. Check your roster after processing.</div>
+      <details><summary>XI if all first choices land</summary>
+        <p>{market.xi.map(name).join(", ")}</p><p>{"Bench · "+market.bench.map(name).join(", ")}</p>
+      </details>
+    </> : <p>No eligible swap improves the current XI.</p>}
+    <div className="scout-source">{market.count + " eligible targets checked. Only your confirmed roster scores below."}</div>
+  </div>;
+}
+
+function MonthlyBoard({E, phase, paths, source, report}) {
+  const [key, setKey]=React.useState("");
+  const [index, setIndex]=React.useState(0);
+  if (!phase || typeof phase.name!=="string" || !phase.name.trim() ||
+      !Number.isSafeInteger(phase.start) || !Number.isSafeInteger(phase.stop) ||
+      phase.start<1 || phase.stop<phase.start || phase.stop>38 ||
+      !Array.isArray(paths) || !paths.length || paths.some(p=>!Array.isArray(p?.weeks) ||
+        p.weeks.length!==phase.stop-phase.start+1 || p.weeks[0]?.gw!==phase.start)) return null;
+  const plan=paths.find(item=>item.key===key)||paths[0];
+  const week=plan.weeks[index]||plan.weeks[0];
+  const reference=paths.find(p=>p.key==="attack")||paths.reduce((a,b)=>a.total>=b.total?a:b);
+  const delta=week.points-reference.weeks[index].points;
+  const weeklyBest=Math.max(...paths.map(p=>p.weeks[index].points));
+  const chipLabel={wildcard:"Wildcard 1",none:"No chip"};
+  const afterWildcard=plan.weeks.slice(1);
+  const allowance=Math.max(0,plan.weeks[0].free+afterWildcard.length-5);
+  const used=afterWildcard.reduce((sum,w)=>sum+w.changes.length,0);
+  const cash=value=>"£"+(value/10).toFixed(1)+"m";
+  const fmt=v=>v.toFixed(2);
+  const player=i=>E.P[i].n+" ("+E.P[i].t+")";
+  const ep=i=>E.ep(E.P[i],week.gw);
+  const start=i=>Math.max(...E.parts(E.P[i],week.gw).det.map(x=>x.pStart));
+  const recent=i=>[1,2,3].filter(k=>E.P[i].h?.[phase.start-k]?.[5]>0).length;
+  const thin=week.xi.concat(week.bench).filter(i=>recent(i)<2 || start(i)<.65);
+  const lowCash=Math.min(...plan.weeks.map(w=>w.cash));
+  const hold=source.attack.squads.month;
+  const fixed=E.squadValue(hold.map(i=>E.P[i]),phase.start,phase.stop,true);
+  return <section className="jan" data-testid="monthly-board">
+    <div className="jan-hero">
+      <div className="scout-kicker">{"GW"+week.gw+" · "+plan.label}</div>
+      <div className="jan-total"><strong data-testid="week-score">{fmt(week.points)}</strong> projected points</div>
+      <div data-testid="week-comparison">{Math.abs(delta)<.005 ? "Level with the January plan" :
+        (delta>0?"+":"")+fmt(delta)+" vs the January plan"}{" in GW"+week.gw}</div>
+      <div>{phase.name+" · "}<b data-testid="month-score">{fmt(plan.total)}</b>{" projected across GW"+phase.start+"–"+phase.stop}</div>
+      <div className="jan-meta">{"Wildcard 1 only · No hits · "+plan.free+" free transfer"+(plan.free===1?"":"s")+" for GW"+(phase.stop+1)}</div>
+    </div>
+    <div className="jan-options" role="group" aria-label="January strategies">
+      {paths.map(p=><button key={p.key} data-month={p.key} aria-pressed={p===plan} onClick={()=>setKey(p.key)}>
+        <span>{p.label}</span><b>{fmt(p.weeks[index].points)}</b>
+        <small>{weeklyBest-p.weeks[index].points<.005?"Top this GW":"−"+fmt(weeklyBest-p.weeks[index].points)+" this GW"}</small></button>)}
+    </div>
+    <div className="dim">{report ? "Free transfers only after GW"+phase.start+" through February. " :
+      "Use the expiring Wildcard for GW"+phase.start+". No other chips through February. "}
+      {plan.key==="priority" ? "Maximise each gameweek in deadline order. Later weeks break ties." :
+        plan.key==="opening" ? "Maximise the opening week, then the remaining January total." :
+        plan.key==="bank" ? "Roll every transfer after the Wildcard." :
+        plan.key==="retain" ? "Keep Haaland all month." : "Maximise the January total."}
+      {" Compare complete plans from GW"+phase.start+". Switching views does not change your squad."}</div>
+    <div className="jan-tip" data-testid="ft-reserve">
+      <b>{"February target · "+plan.free+" free transfers"}</b>
+      <div>{"The Wildcard carries "+plan.weeks[0].free+" into GW"+(phase.start+1)+". Use at most "+allowance+
+        (allowance===1?" move":" moves")+" by GW"+phase.stop+". This plan uses "+used+"."}</div>
+    </div>
+    <div className="jan-weeks" role="group" aria-label="Select gameweek">
+      {plan.weeks.map((w,j)=><button key={w.gw} data-month-gw={w.gw} aria-pressed={w===week} onClick={()=>setIndex(j)}>
+        <small>{"GW"+w.gw}</small><b>{w.points.toFixed(1)}</b><small>{w.chip==="wildcard"?"WC1":w.changes.length?w.changes.length+" FT":"Roll"}</small></button>)}
+    </div>
+    <article className="scout-report" aria-live="polite">
+      <div className="scout-head"><div className="scout-kicker">{"GW"+week.gw+" · "+chipLabel[week.chip]}</div><b>{fmt(week.points)+" pts"}</b></div>
+      <div className="scout-source">{sastDate(week.deadline)+" SAST · "+fmt(week.total)+" cumulative"}</div>
+      <h3>{player(week.captain)+" ×2"}</h3>
+      <div className="dim">{"Vice · "+player(week.vice)}</div>
+      <div className="jan-summary">{week.chip==="wildcard" ?
+        report ? "Review the full squad in FPL and check the transfer cost is zero before saving." :
+        "Activate Wildcard 1 before confirming these changes. Save all four new chips for confirmed doubles and blanks." :
+        week.changes.length ? "Use free transfers only. No chip." : "Roll the free transfer."}</div>
+      <dl>
+        <div><dt>Transfers</dt><dd>{week.chip==="wildcard" ? week.changes.length+(report?.moves===0 ? " proposed changes" : " changes on Wildcard 1") :
+          week.changes.length+" of "+week.free+" free transfers"}{" · "+cash(week.cash)+" left"}</dd></div>
+        <div data-testid="ft-balance"><dt>Free transfers</dt>
+          <dd>{week.free+" → "+week.nextFree+" for GW"+(week.gw+1)}
+            <small>{week.chip==="wildcard" ? "Wildcard moves leave your balance unchanged." :
+              week.free===5 && !week.changes.length ? "Already at the five-transfer limit." :
+              week.changes.length+" used · 1 added after the deadline"}</small>
+          </dd>
+        </div>
+        {week.changes.length ? <div><dt>Out → in</dt><dd>{week.changes.map(m=><div className="wk-pair" key={m.in}>
+          <span>{E.P[m.out].n+" → "}<b>{player(m.in)}</b></span><small>{cash(m.sell)+" → "+cash(m.buy)+" · "+(m.loss<=0?"+":"−")+fmt(Math.abs(m.loss))+" pts"}</small>
+        </div>)}</dd></div> : null}
+        {[1,2,3,4].map(role=><div key={role}><dt>{["","Goalkeeper","Defence","Midfield","Forwards"][role]}</dt>
+          <dd>{week.xi.filter(i=>E.P[i].p===role).map(i=><div className="wk-player" key={i}>
+            <span>{player(i)}{i===week.captain?" · C":i===week.vice?" · VC":""}
+              <small>{E.parts(E.P[i],week.gw).det.map(d=>d.f.o+" ("+d.f.ha+")").join(" · ")+" · "+Math.round(100*start(i))+"% start"}</small>
+            </span><b>{fmt(ep(i))}</b>
+          </div>)}</dd></div>)}
+        <div><dt>Bench order</dt><dd>{week.bench.map(player).join(", ")}</dd></div>
+      </dl>
+      {thin.length ? <div className="jan-tip">{"Check minutes for "+thin.map(i=>E.P[i].n).join(", ")+". Fewer than two recent starts or less than 65% projected to start."}</div> : null}
+      <div className="scout-source">Individual projections exclude captain multipliers. Transfers are suggestions only.</div>
+    </article>
+    <details className="jan-calendar" open>
+      <summary>All five deadlines and captains</summary>
+      {plan.weeks.map((w,j)=><button key={w.gw} onClick={()=>setIndex(j)} aria-pressed={w===week}>
+        <span><b>{"GW"+w.gw+" · "+chipLabel[w.chip]}</b><small>{sastDate(w.deadline)+" SAST"}</small></span>
+        <span>{E.P[w.captain].n}<small>{fmt(w.points)+" pts"}</small></span></button>)}
+    </details>
+    <div className="jan-tip">{"Smallest cash buffer · "+cash(lowCash)+". "}Future prices and fitness can change. Recheck the official game before each deadline.</div>
+    <details><summary>How the month was scored</summary>
+      <p>Each GW ranks complete plans by the earliest difference in weekly points. January ranks by the five-week sum. The transfer figures compare each player’s remaining January points before captaincy. The most you can give up is five points per swap. Only the first Wildcard is used. It preserves your free transfers. Save the full second chip set for the confirmed Double and Blank Gameweek phase after February. Only plans with five free transfers for February qualify. We optimise all five lineups, captains and transfers together. We assume flat prices and preserve original selling discounts until a sale. No hits or extra chips.</p>
+      <p>Only unflagged players with a recent start and at least a 50% start estimate in the selected week qualify. The projection excludes automatic substitutions and vice-captain cover.</p>
+      <p>{Number.isFinite(fixed)?"The previous fixed Wildcard squad projected "+fmt(fixed)+" across the month with no further transfers or chips.":""} Recheck each deadline. Future lineups are provisional.</p>
+    </details>
+  </section>;
+}
+
+function WeeklyPoints({ctx, mc, game, locked}) {
+  const draft = game === "draft", enabled = privateEnabled("fpl-weekly");
+  const now = Number(ctx?.now), windowInfo = weeklyWindow(mc, now);
+  const [choice, setChoice] = React.useState("");
+  const [custom, setCustom] = React.useState(null);
+  const [bold, setBold] = React.useState(false);
+  const source = useWeeklySnapshot(enabled,windowInfo);
+  const current = enabled ? Math.max(now,Date.now()) : now;
+  const verified = weeklySampleValid(source.sample,windowInfo,current) ? source.sample : null;
+  const checking = source.status.startsWith("Checking");
+  const active=React.useMemo(()=>weeklyModel(mc,verified,MCEngine.create),[mc.MC,mc.E,verified]);
+  const gw = windowInfo?.gw, model = active.MC, E = active.E;
+  const form=active.attack, phase=model.gw.phases?.find(x=>x.start===gw);
+  const [weeklyOnly,setWeeklyOnly]=React.useState(false);
+  const report=draft ? null : ownerWildcard(mc,current);
+  const paths=React.useMemo(()=>draft ? [] : monthlyOptions(active,verified,current,locked),[draft,active,verified,locked,gw]);
+  const showMonth=paths.length>0 && !weeklyOnly;
+  const benchmark = weeklyBenchmarks(mc,verified,draft,gw);
+  const target = custom || benchmark.target;
+  const plans = React.useMemo(function () {
+    if (showMonth || !gw || (checking && !verified)) return null;
+    return weeklyPlans(active,ctx,verified,draft,current,locked);
+  }, [ctx, model, E, verified, draft, gw, checking, locked,showMonth]);
+  const routes=(plans?.routes || []).filter(r=>!report || r.key==="wc" || r.key==="month");
+  const route = routes.find(r => r.key === choice) || routes[0];
+  const risk = React.useMemo(function () {
+    if (!route) return null;
+    return weeklyRisk(E,model.players,gw,route.candidates,{draft,target,captains:plans.caps});
+  }, [plans,route,target]);
+  const hi = benchmark.best, mine = benchmark.mine;
+  const status = source.status || (verified ? "Sources checked " + sastDate(verified.checked) + " SAST" : "Saved squad only");
+  const selected = risk && (bold ? risk.upside : risk.primary);
+  const alternative = risk && risk.primary !== risk.upside;
+  const chosen = selected?.candidate || route?.candidates[0];
+  const fixed = v => v.toFixed(1);
+  const score = v => v.toFixed(form ? 2 : 1);
+  const signed = v => (v > 0.0049 ? "+" : "") + score(v);
+  const regular = plans?.routes.find(r => r.key === "moves" || r.key === "hold")?.candidates[0];
+  const own = plans?.owned || [];
+  const starters = chosen?.xi || [], squad = starters.concat(chosen?.bench || []);
+  const ins = squad.filter(n => !own.includes(n));
+  const outs = own.filter(n => !squad.includes(n));
+  const hold = plans?.routes.find(r => r.key === "hold")?.candidates[0];
+  const wildcard = route?.key === "wc" || route?.key === "month";
+  const month = form && chosen && !draft ? weeklyMonth(E,gw,form.through,chosen) : null;
+  const compare = form && plans?.routes.find(r => r.key===(route?.key==="month"?"wc":"month"));
+  const rival = month && compare ? weeklyMonth(E,gw,form.through,compare.candidates[0]) : null;
+  const arms = React.useMemo(()=>form && chosen && !draft ? weeklyArmbands(E,gw,chosen,plans.caps) : [],[E,gw,chosen,form,draft,plans]);
+  const fixture = id=>E.parts(E.P[id],gw).det.map(f=>f.f.o+" ("+f.f.ha+")").join(" · ");
+  const compareWith = wildcard ? regular : hold;
+  const outlook = !draft && chosen?.moves && compareWith ? weeklyOutlook(E,gw,chosen,compareWith) : null;
+  const reference = wildcard ? "the best plan without a chip" : "holding";
+  const name = id => E.P[id].n + " (" + E.P[id].t + ")";
+  const ordered = list => list.slice().sort((a,b) => E.P[a].p-E.P[b].p);
+  const moveList = list => ordered(list).map(name).join(", ");
+  const hitRate = selected && selected.hits != null ? selected.hits + " of " + selected.n.toLocaleString("en-GB") +
+    " simulations reached " + target + " points." : "";
+  const setTarget = e => {
+    e.preventDefault();
+    const value = Number(e.currentTarget.elements.goal.value);
+    if (Number.isInteger(value) && value >= 1 && value <= 999) setCustom(value);
+  };
+  return (
+    <div className="scout weekly" data-testid="weekly-points">
+      {!gw ? <div className="note">No open gameweek in this forecast. Refresh the model before planning changes.</div> : <>
+        <div className="scout-head">
+          <div><div className="scout-kicker">{form ? showMonth ? "Five gameweeks · No hits" : "GW"+gw+" · Maximise points" : (draft ? "Draft" : "Classic") + " · GW" + gw}</div>
+            <h2>{form ? phase.name + (draft ? " · Draft" : " · Classic") : "Maximise weekly points"}</h2></div>
+          {enabled ? <button className="btn-sm" onClick={source.refresh} disabled={checking}>Refresh</button> : null}
+        </div>
+        <div className="scout-source" role="status">{status}</div>
+        {report ? <div className="wk-decision" data-testid="owner-wildcard">
+          <strong>Wildcard 1 active</strong>
+          <div>{"You reported "+report.moves+" confirmed transfers on "+sastDate(report.checked)+" SAST."}</div>
+          <div className="dim">{"Changes below are relative to GW"+(report.gw-1)+". Finalise your squad by "+sastDate(report.deadline)+" SAST."}</div>
+        </div> : null}
+        {paths.length ? <div className="scout-modes" role="group" aria-label="Planning horizon">
+          <button data-horizon="month" aria-pressed={showMonth} onClick={()=>setWeeklyOnly(false)}>{phase.name+" by GW"}</button>
+          <button data-horizon="week" aria-pressed={!showMonth} onClick={()=>setWeeklyOnly(true)}>{"GW"+gw+" analysis"}</button>
+        </div> : form && !draft ? <div className="note note-w">The full month could not be verified. Only the weekly comparison is available.</div> : null}
+        {!draft && !showMonth && form ? <div className="jan-tip">Single-week comparison only. It does not apply the five-point player limit or check future transfers. Use the verified gameweek plan for moves.</div> : null}
+        {showMonth ? <MonthlyBoard E={E} phase={phase} paths={paths} source={verified} report={report} /> : null}
+        {draft && form && model.draft.league.redraft?.at && !model.draft.league.redraft.done ? <div className="jan-tip">{"Draft resets for GW"+model.draft.league.redraft.fromGw+". Redraft is scheduled for "+sastDate(model.draft.league.redraft.at)+" SAST. Recheck the new roster before projecting later weeks."}</div> : null}
+        {plans?.reason ? <div className="note note-w">{plans.reason}</div> :
+          report && plans && !route ? <div className="note note-w">The Wildcard squad needs a fresh check. Reconnect and refresh before making changes.</div> : null}
+        {chosen ? <>
+          {draft ? (plans.market ? <WeeklyClaimsPanel market={plans.market} baseline={hold} name={name} /> :
+            form ? <div className="note">The market is closed or unverified. Refresh after the waiver run.</div> : null) : form ? <div className="wk-decision" data-testid="weekly-direction">
+            <div className="scout-kicker">{wildcard ? "Wildcard · " + (route.key==="month"?"Whole month":"This week") : route.label}</div>
+            <strong>{name(chosen.captain) + " captain · " + name(chosen.vice) + " vice"}</strong>
+            <div>{chosen.moves + " transfers · no hit · £" + fixed((plans.budget-chosen.cost)/10) + "m left"}</div>
+            {wildcard ? <div className="dim">{(report ? "Your Wildcard" : "Confirm the Wildcard is active before making these moves. It")+" expires at the GW"+verified.classic.wildcardEnd+" deadline on "+sastDate(plans.deadline)+" SAST. Check prices and team news first."}</div> : null}
+          </div> : null}
+          {routes.length > 1 ? <div className="wk-routes" role="group" aria-label="Compare strategies">
+            {routes.map((r,i) => <button key={r.key} data-route={r.key} aria-pressed={r === route}
+              onClick={() => {setChoice(r.key); setBold(false);}}>
+              <span>{r.label}</span><b>{score(r.candidates[0].net)}</b><small>{r.key==="month" || r.key==="wc"?"Wildcard":r.key==="moves"?"No chip":"Current XI"}{!i?" · Best":""}</small>
+            </button>)}
+          </div> : null}
+          <div className="dim">{draft ? "Best XI from this roster. No captain bonus." :
+            form ? "Ranked by projected points this week, after transfer costs." :
+            verified ? "Ranked by projected net points after transfer costs." :
+            "Last saved fifteen. Live prices and squad checks are required for transfer comparisons."}</div>
+          {alternative ? <div className="scout-modes" role="group" aria-label="Scoring approach">
+            <button aria-pressed={!bold} onClick={() => setBold(false)}>Highest projection</button>
+            <button aria-pressed={bold} onClick={() => setBold(true)}>Higher upside</button>
+          </div> : null}
+          <article className="scout-report wk-main">
+            <div className="scout-head">
+              <span className="scout-kicker">{alternative && bold ? "Higher upside" : route.label}</span>
+              <span className="dim">{sastDate(plans.deadline) + " SAST"}</span>
+            </div>
+            <div className="wk-score"><strong>{score(chosen.net)}</strong> projected net points</div>
+            {!draft && hold && route.key !== "hold" ? <div className="scout-summary">{signed(chosen.net-hold.net) + " vs holding"}</div> : null}
+            {selected ? <>
+              <div className="wk-band" aria-label="Simulated net score percentiles">
+                {[[10,"Low",selected.p10],[50,"Median",selected.p50],[90,"High",selected.p90],[99,"Top 1%",selected.p99]].map(([pct,label,value]) =>
+                  <div key={pct}><span>{label}</span><b>{value}</b><small>{"P"+pct}</small></div>)}
+              </div>
+              <div className="dim">{"The top 1% starts at the 99th percentile in these simulations."}</div>
+              {alternative ? <div className="wk-trade">{signed(risk.upside.p99-risk.primary.p99) + " at P99 and " +
+                signed(risk.upside.candidate.net-risk.primary.candidate.net) + " projected points with the higher-upside option."}</div> :
+                <div className="dim">No separate option improved the high-end result in the second simulation.</div>}
+            </> : <div className="dim">The scoring range could not be verified.</div>}
+            {month ? <div className="wk-decision" data-testid="month-totals">
+              <b>{phase.name + " · " + month.total.toFixed(2) + " projected pts"}</b>
+              <div className="wk-series">{month.weeks.map(w=><div key={w.gw}><small>{"GW"+w.gw}</small><b>{fixed(w.points)}</b></div>)}</div>
+              {rival ? <p>{signed(chosen.net-rival.weeks[0].points)+" this week, "+signed(month.total-rival.total)+" over "+phase.name+" vs the "+(compare.key==="month"?"month-first":"week-first")+" Wildcard."}</p> : null}
+              <details><summary>Captain plan for the month</summary>
+                {month.weeks.map(w=><div key={w.gw}>{"GW"+w.gw+" · "+name(w.captain)+" · "+w.points.toFixed(2)}</div>)}
+                <p>No more transfers or chips. Later fixtures and lineups can change.</p>
+              </details>
+            </div> : null}
+            {arms.length ? <details data-testid="weekly-armbands">
+              <summary>Captain upside and second opinion</summary>
+              <table className="wk-arms"><thead><tr><th>Player</th><th>Model</th><th>Solio</th><th>10+</th><th>15+</th></tr></thead>
+                <tbody>{arms.map(a=><tr key={a.id}><td>{E.P[a.id].n}</td><td>{a.net.toFixed(2)}</td>
+                  <td>{form.second?.points[a.id]?.toFixed(2) || "—"}</td>
+                  <td>{fixed(a.ten*100)+"%"}</td><td>{fixed(a.fifteen*100)+"%"}</td></tr>)}</tbody></table>
+              <p>Before doubling. The last two columns show the chance of reaching 10 or 15 points in 16,384 simulated matches. The first row is your selected captain.</p>
+              {form.second ? <p>{"Solio Analytics checked "+sastDate(form.second.at)+" SAST. A dash means no matching projection."}</p> : null}
+            </details> : null}
+            {wildcard && !form && !report ? <div className="note note-w">{regular ? signed(chosen.net-regular.net) + " this week vs " + reference + ". " : ""}
+              {"This Wildcard expires at the GW" + verified.classic.wildcardEnd + " deadline. These moves assume the Wildcard is active. Check the longer-term cost before deciding."}</div> : null}
+            {outlook ? <details className="wk-outlook">
+              <summary>{"GW" + gw + "–" + outlook.end + " · " + signed(outlook.gain) + " projected points vs " + reference}</summary>
+              <p>Both squads stay unchanged after this week. The saved model picks a new XI and attacking captain each week. No further transfers or chips.</p>
+              <dl>{outlook.changes.map((gain,i)=><div key={i}><dt>{"GW" + (gw+i)}</dt><dd>{signed(gain)}</dd></div>)}</dl>
+            </details> : null}
+            <dl>
+              {!draft ? <>
+                <div><dt>Captain</dt><dd><b>{name(chosen.captain)}</b>{" · " + fixed(2*E.ep(E.P[chosen.captain],gw)) + " with armband"}</dd></div>
+                <div><dt>Vice-captain</dt><dd>{name(chosen.vice)}</dd></div>
+                {verified ? <div><dt>Budget</dt><dd>{"£" + fixed((plans.budget-chosen.cost)/10) + "m left · " +
+                  (wildcard ? "Wildcard" : Number.isInteger(plans.free) ? plans.free + " free transfers" : "Free transfers unverified")}</dd></div> : null}
+                <div><dt>Moves</dt><dd>{chosen.moves + " transfers · " + chosen.hit + " points deducted"}</dd></div>
+                {ins.length && form ? <div><dt>Changes</dt><dd>
+                  {ordered(outs).map((out,i)=>{
+                    const incoming=ordered(ins)[i];
+                    const left=plans.details.get(out).cost, right=plans.details.get(incoming).cost;
+                    return <div className="wk-pair" key={out}><span>{E.P[out].n+" → "}<b>{E.P[incoming].n}</b></span>
+                      <small>{"£"+fixed(left/10)+"m → £"+fixed(right/10)+"m"}</small></div>;
+                  })}
+                  <small>Matched by position. Confirm all moves together and use your actual sale prices.</small>
+                </dd></div> : ins.length ? <><div><dt>Out</dt><dd>{moveList(outs)}</dd></div><div><dt>In</dt><dd>{moveList(ins)}</dd></div></> : null}
+              </> : null}
+              {[1,2,3,4].map(role => <div key={role}>
+                <dt>{["","Goalkeeper","Defence","Midfield","Forwards"][role]}</dt>
+                <dd>{starters.filter(id => E.P[id].p === role).map(id =>
+                  <div key={id} className="wk-player"><span>{name(id)}
+                    {form ? <small>{fixture(id)+" · "+Math.round(100*plans.details.get(id).pStart)+"% start"}</small> : null}</span><b>{fixed(E.ep(E.P[id],gw))}</b></div>)}</dd>
+              </div>)}
+              <div><dt>Bench order</dt><dd>{chosen.bench.map(name).join(", ")}</dd></div>
+            </dl>
+            <div className="dim">{draft ? "Player projections use the common scoring model. Recheck waivers and your roster before lock." :
+              "Player figures exclude the captain multiplier. Check your selling prices, transfers and injury news before acting."}</div>
+          </article>
+          {hi ? <div className="wk-target">
+            <div className="scout-kicker">{"Target · " + target + " points"}</div>
+            <div>{(draft ? "Draft league high " : "Official FPL high ") + hi.pts + " in GW" + hi.gw +
+              " across " + benchmark.count + " completed weeks this season."}</div>
+            {mine ? <div className="dim">{"Your best net score " + mine.pts + " in GW" + mine.gw + "."}</div> : null}
+            <form key={target} onSubmit={setTarget}>
+              <input aria-label="Target points" type="number" name="goal" inputMode="numeric" required min="1" max="999" step="1" defaultValue={target} />
+              <button type="submit">Set target</button>
+              {custom ? <button type="button" onClick={() => setCustom(null)}>Reset</button> : null}
+            </form>
+            {hitRate ? <div role="status" className="wk-hits">{hitRate}</div> : null}
+            {selected?.hits === 0 ? <div className="dim">Rare scores can fall outside the sample.</div> : null}
+          </div> : null}
+          <details>
+            <summary>How the scores were compared</summary>
+            <p>Projected points include expected minutes. The range uses shared match outcomes and automatic substitutions. {draft ?
+              "The Draft comparison changes starters and bench order only." :
+              report ? "Only Wildcard squads are shown. The comparison uses the last public squad and current price checks." :
+              form ? "Classic tests a hold and up to two free transfers. The Wildcard compares the strongest weekly squad with a month-long squad, keeping the designated forward and requiring three recent starts and a 75% start projection for buys. The live check rejects unaffordable or flagged lineups. No points chips are counted." :
+              "Classic adds the captain bonus, with vice cover in simulations. The ordinary search considers up to two transfers. The separate Wildcard search is approximate. Points chips are excluded."}</p>
+            {risk ? <p>{risk.count + " shortlisted options for this strategy. The upside check ranks the 99th percentile first, then the 90th. A separate set of 4,096 simulations checks the result. Penalty events, own goals and dismissals are omitted."}</p> : null}
+            <p>Standings do not affect the ranking. A target measures how often a score was reached. The model cannot predict an all-time record or a guaranteed win.</p>
+          </details>
+        </> : null}
+        <div className="scout-source">{"Forecast " + sastDate(model.asOf) + " SAST." +
+          (form ? " Form through GW"+(gw-1)+". Team news assumptions from "+sastDate(model.intel.asOf)+" SAST." : "") +
+          (verified ? " Official FPL inputs as of " + sastDate(verified.asOf) + " SAST. Recheck due by " + sastDate(verified.expires) + " SAST." : "") +
+          (draft ? " Draft highs use saved league results." : " Private changes after the latest lock are unknown.")}</div>
+      </>}
+    </div>
+  );
+}
+
+function useOpponentBoard(live, enabled) {
+  const [board, setBoard] = React.useState(null);
+  const [status, setStatus] = React.useState("");
+  const [retry, setRetry] = React.useState(0);
+  const event = live.next_event, deadline = (live.events || []).find(e => e.id === event + 1)?.deadline_time;
+  React.useEffect(function () {
+    if (!enabled) return;
+    let alive = true, controller = null, due = 0, expiry;
+    function offline() {
+      if (controller) controller.abort();
+      controller = null;
+      due = 0;
+      clearTimeout(expiry);
+      setBoard(null);
+      setStatus("Offline");
+    }
+    async function check() {
+      if (!alive || document.hidden || controller) return;
+      if (navigator.onLine === false) { offline(); return; }
+      if (Date.now() < due) return;
+      if (!(Date.now() < Date.parse(deadline))) {
+        setBoard(null);
+        setStatus("Waiting for the next model");
+        return;
+      }
+      const request = new AbortController();
+      controller = request;
+      const stop = setTimeout(() => request.abort(), 42000);
+      setStatus("Checking competitions…");
+      try {
+        const data = await readOpponents(null, request.signal);
+        if (!alive || controller !== request) return;
+        const t = Date.now(), stamp = Date.parse(data.checked);
+        if (data.event !== event || data.gw !== event + 1 || data.deadline !== deadline ||
+            !(t < Date.parse(deadline) && stamp <= t + 60000 && t - stamp < 900000) ||
+            !Array.isArray(data.leagues) || !data.leagues.every(l => l && Array.isArray(l.standings)) ||
+            !Array.isArray(data.flagged) || !data.tokens) throw new Error("Invalid window");
+        due = Math.min(stamp + 900000, Date.parse(deadline), Date.parse(data.expires));
+        if (!(due > t)) throw new Error("Expired report");
+        clearTimeout(expiry);
+        expiry = setTimeout(() => {
+          if (!alive) return;
+          setBoard(null);
+          due = 0;
+          check();
+        }, Math.max(0, due - Date.now()));
+        setBoard(data);
+        setStatus("");
+      } catch (e) {
+        if (!alive || controller !== request) return;
+        setBoard(null);
+        setStatus("Live check unavailable");
+        due = Date.now() + 60000;
+      } finally {
+        clearTimeout(stop);
+        if (controller === request) controller = null;
+      }
+    }
+    check();
+    const tick = setInterval(check, 10000);
+    window.addEventListener("offline", offline);
+    window.addEventListener("online", check);
+    document.addEventListener("visibilitychange", check);
+    return () => {
+      alive = false;
+      if (controller) controller.abort();
+      clearInterval(tick);
+      clearTimeout(expiry);
+      window.removeEventListener("offline", offline);
+      window.removeEventListener("online", check);
+      document.removeEventListener("visibilitychange", check);
+    };
+  }, [enabled, event, deadline, retry]);
+  return { board, status, refresh: () => setRetry(n => n + 1) };
+}
+
+function useOpponentDetail(token, event) {
+  const [state, set] = React.useState(null);
+  const [retry, setRetry] = React.useState(0);
+  React.useEffect(function () {
+    if (!token) return;
+    let alive = true;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 18000);
+    set(null);
+    // Allow arrow keys and text search to settle before opening a report.
+    const start = setTimeout(async function () {
+      try {
+        const value = await readOpponents(token, controller.signal);
+        if (value.event !== event || value.picks?.event !== event || value.old?.event !== event - 1 ||
+            !Array.isArray(value.picks.picks) || value.picks.picks.length !== 15) throw new Error("Wrong week");
+        if (alive) set({token, value});
+      } catch (e) {
+        if (alive) set({token, value: null});
+      } finally { clearTimeout(timer); }
+    }, 240);
+    return () => { alive = false; clearTimeout(start); clearTimeout(timer); controller.abort(); };
+  }, [token, event, retry]);
+  const match = token && state?.token === token;
+  return { detail: match ? state.value : null, pending: !!token && !match, retry: () => setRetry(n => n + 1) };
+}
+
+function OpponentPanel({ctx, initial}) {
+  const live = ctx.live, me = live.entry?.id;
+  const [mode, setMode] = React.useState(initial === "draft" ? "draft" : "classic");
+  const [groupKey, setGroupKey] = React.useState("");
+  const [query, setQuery] = React.useState("");
+  const [key, setKey] = React.useState("");
+  const enabled = privateEnabled("fpl-opponents");
+  const source = useOpponentBoard(live, enabled);
+  const now = Math.max(ctx.now || 0, Date.now());
+  const board = source.board && now < Date.parse(source.board.deadline) && now < Date.parse(source.board.expires) &&
+    now - Date.parse(source.board.checked) < 900000 ? source.board : null;
+  const next = (live.events || []).find(e => Date.parse(e.deadline_time) > now);
+  const gw = board?.gw || next?.id || live.next_event;
+  const active = next && gw <= live.next_event + 1;
+  const outlook = React.useMemo(function () {
+    const map = new Map(), flagged = new Set(board?.flagged || []);
+    const teams = new Map((live.teams || []).map(t => [t.id, t.short_name]));
+    if (active) for (const el of live.elements || []) {
+      const ev = xpEvent(el, ctx, gw);
+      map.set(el.id, { name: el.web_name, club: teams.get(el.team), pos: el.element_type, ev, draftEv: ev,
+        fit: ev > 0 && !flagInfo(el).flagged && !flagged.has(el.id) });
+    }
+    return map;
+  }, [ctx, board, gw, active]);
+  const extra = { ...board, gw, now };
+  const fixtures = mode === "cups" || mode === "h2h" ? knockoutOpponentPlans(live, extra, outlook) : null;
+  const hasTables = !!board?.leagues.length;
+  const classic = mode === "classic";
+  const groups = classic ? (hasTables ? board.leagues : live.leagues || []).map(l => ({
+    key: String(l.id), label: l.name, table: l, rows: l.standings.filter(t => t.entry !== me).map(t =>
+      ({ key: String(t.entry), label: t.entry_name || "Unnamed team", rank: t.rank }))
+  })) : mode === "draft" ? draftOpponentPlans(live, extra, outlook).groups :
+    mode === "pools" ? poolOpponentPlans(live, extra, outlook).groups : fixtures[mode];
+  const group = groups.find(g => g.key === groupKey) || groups[0];
+  const rows = group?.rows || [];
+  const needle = query.trim().toLowerCase();
+  const found = needle ? rows.filter(r => r.label.toLowerCase().includes(needle) ||
+    (r.rank && "#" + r.rank === (needle.startsWith("#") ? needle : "#" + needle))) : rows;
+  const index = Math.max(0, found.findIndex(r => r.key === key));
+  const current = found[index];
+  const token = mode !== "draft" && current && board?.tokens[current.key];
+  const {detail, pending, retry} = useOpponentDetail(token, board?.event);
+  let row = current, about = group?.about;
+  if (current && mode !== "draft" && /^[1-9][0-9]*$/.test(current.key)) {
+    const id = Number(current.key);
+    const table = group.table;
+    // Compute squad analysis only for the visible team. The other leagues
+    // supply labels and ranks, even when a league has thousands of members.
+    const pair = table ? {...table, standings: table.standings.filter(t => t.entry === me || t.entry === id)}
+      : {id: 1, standings: [{entry:me}, {entry:id, entry_name:current.label}]};
+    const rivals = detail ? {[id]:detail.old} : live.rivals;
+    const report = classicOpponentPlans({...live, leagues:[pair], rivals},
+      {...extra, rivals:detail ? {[id]:detail.picks} : {}}, outlook).groups[0];
+    const intel = report?.rows[0];
+    if (classic) {
+      row = intel;
+      about = report?.about;
+    } else if (intel && (detail || live.rivals?.[id])) {
+      row = {...current, facts: current.facts.concat(intel.facts),
+        actions: current.actions.concat(current.tag === "Next" ? intel.actions.slice(1) : [])};
+    }
+  }
+  function reset(k) { setGroupKey(k); setQuery(""); setKey(""); }
+  const date = iso => sastDate(iso) ? sastDate(iso) + " SAST" : "time unknown";
+  const shown = board && (classic ? hasTables : mode === "draft" ? board.draft : mode === "pools" ? false : board.fixtures);
+  const stamp = shown ? "Checked " + date(board.checked) : fixtures ? "" : "Saved " + date(live.fetched_at);
+  const progress = board && classic ? board.leagues.length + " of " + board.expected + " tables verified" : "";
+  const partial = board && hasTables && classic && board.leagues.length < board.expected;
+  const warnings = fixtures ? (board?.fixtures?.coverage || []).filter(s => /incomplete|unavailable/i.test(s)) : [];
+  const draws = mode === "cups" && fixtures?.pendingCups;
+  const label = r => (r.rank ? "#" + r.rank + " · " : "") + r.label;
+  return (
+    <section className="scout" data-testid="scout" aria-label="Opponent planner">
+      <div className="scout-head">
+        <div><div className="scout-kicker">{active ? "GW" + gw + " · MATCHUPS" : "COMPETITIONS"}</div><h2>Team comparison</h2></div>
+        {enabled ? <button className="btn-sm" onClick={source.refresh} disabled={source.status.startsWith("Checking")}>Refresh</button> : null}
+      </div>
+      <div className="scout-modes" role="group" aria-label="Competition type">
+        {[["classic","Classic"],["draft","Draft"],["h2h","H2H"],["pools","Pools"],["cups","Cups"]].map(([k, name]) =>
+          <button key={k} data-testid={"scout-" + k} aria-pressed={mode === k} onClick={() => { setMode(k); reset(""); }}>{name}</button>)}
+      </div>
+      <div className="scout-source" role="status" data-testid="scout-source">
+        {[source.status, stamp, progress, board && shown ? "Refresh by " + date(board.expires) : ""].filter(Boolean).join(" · ")}
+      </div>
+      {board && !shown && (mode === "draft" || classic) ? <div className="note note-w">Current {classic ? "tables" : "rosters"} unavailable. Showing the saved snapshot.</div> : null}
+      {partial ? <div className="note note-w">Some league pages could not be verified together. Only complete tables are listed.</div> : null}
+      {warnings.length ? <div className="note note-w">{warnings.join(" ")}</div> : null}
+      {group ? <>
+        <label className="scout-label">Competition
+          <select data-testid="scout-group" value={group.key} onChange={e => reset(e.target.value)}>
+            {groups.map((g,i) => <option key={i} value={g.key}>{g.label + " (" + g.rows.length + ")"}</option>)}
+          </select>
+        </label>
+        <div className="dim">{[about, group.table?.at ? "Standings " + date(group.table.at) : ""].filter(Boolean).join(" · ")}</div>
+        {rows.length > 1 ? <label className="scout-label">Find a team
+          <input type="search" placeholder="Team name or #rank" value={query} maxLength={90}
+            onChange={e => {setQuery(e.target.value); setKey("");}} data-testid="scout-search" />
+        </label> : null}
+        {row ? <>
+          <div className="scout-step">
+            <button aria-label="Previous team" onClick={() => { if (index > 0) setKey(found[index-1].key); }}>‹</button>
+            <select data-testid="scout-team" aria-label="Opponent" value={row.key} onChange={e => setKey(e.target.value)}>
+              {found.map((r,i) => <option key={i} value={r.key}>{label(r)}</option>)}
+            </select>
+            <button aria-label="Next team" onClick={() => { if (index + 1 < found.length) setKey(found[index+1].key); }}>›</button>
+          </div>
+          <article data-testid="scout-report" className="scout-report">
+            <div className="scout-head">
+              <span className="scout-kicker">{row.tag}</span><span className="dim">{index+1} of {found.length}</span>
+            </div>
+            <h3>{row.label}</h3>
+            <div className="scout-summary">{row.summary}</div>
+            <ol>{row.actions.map((text,i) => <li key={i}>{text}</li>)}</ol>
+            {token ? <div className="scout-source" data-testid="scout-detail" role="status">
+              {pending ? "Checking published picks…" : detail ? "Picks checked " + date(detail.checked) :
+                <>Latest picks unavailable. <button className="btn-sm" onClick={retry}>Retry</button></>}
+            </div> : null}
+            <dl>{row.facts.map(([name,value],i) => <div key={i}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>
+          </article>
+        </> : <p role="status">No matching opponents. Clear the search or choose another competition.</p>}
+      </> : <p>{source.status.startsWith("Checking") ? "Looking up fixtures…" : fixtures && !board?.fixtures ?
+        "Open the private preview online to check published fixtures." : "No confirmed opponents for this competition."}</p>}
+      {draws?.length ? <details><summary>Awaiting a draw · {draws.length}</summary><ul>{draws.map((s,i) => <li key={i}>{s}</li>)}</ul></details> : null}
+      <div className="scout-source">{"Saved model " + date(live.fetched_at) + ". " +
+        (mode === "draft" ? "Draft estimates use Classic projections without captain bonuses. " : "") +
+        (board ? "Player flags checked " + date(board.asOf) + ". " : "") +
+        "Future picks are unknown. Check team news before acting."}</div>
+    </section>
+  );
+}
+
 function TabRivals(props) {
   const ctx = props.ctx, ui = props.ui, on = props.on, plan = props.plan;
   const sec = function (id) { return openOf(ui, "rivals", id); };
@@ -5582,6 +6853,9 @@ function TabRivals(props) {
   const route = sec("rv-route") ? rivalsRouteView(ctx, { end: PLW.length ? PLW[PLW.length - 1].gw : 19, planPerWeek: PLW.length ? PLW.reduce(function (a, w) { return a + Number(w.epNet); }, 0) / PLW.length : null }) : null;
   return (
     <div>
+      <Section id="rv-scout" title="Opponent planner" open={sec("rv-scout")} onToggle={on.sec}>
+        <OpponentPanel ctx={ctx} initial="classic" />
+      </Section>
       <Section id="rv-december" game="Classic" title={(dv.ok ? dv.month : "The month") + ": who wins each league" + (dv.ok ? " (" + dv.whole + ")" : "")} open={sec("rv-december")} onToggle={on.sec}>
         {!dv.ok ? <div className="note" data-testid="rv-december-none">The month's race is made with each build; this build does not carry one for the plan on the landing card.</div> : (
           <div data-testid="rv-december">
@@ -6598,6 +7872,12 @@ function TabDraft(props) {
   const changed = typed !== saved;
   return (
     <div>
+      <Section id="df-week" title="Maximise this gameweek" game="Draft" open={sec("df-week")} onToggle={on.sec}>
+        <WeeklyPoints ctx={ctx} mc={mc} game="draft" />
+      </Section>
+      <Section id="df-scout" title="Opponent planner" open={sec("df-scout")} onToggle={on.sec}>
+        <OpponentPanel ctx={ctx} initial="draft" />
+      </Section>
       {pool ? null : (
         <div className="note note-w">Roster is {roster.length} of 15 and the free agents are unknown. Save the draft league id and both read from the API.</div>
       )}
@@ -6843,7 +8123,7 @@ function TabDraft(props) {
       </Section>
 
       {npD.ok ? <Section id="df-next" game="Draft" title={npD.title} open={sec("df-next")} onToggle={on.sec}>
-        {sec("df-next") ? <NextPlanPanel view={npD} rev={ui.reveals} onRev={on.rev} /> : null}
+        {sec("df-next") ? <NextPlanPanel view={npD} check={lockedCheck(mc, "draft", ctx.now)} rev={ui.reveals} onRev={on.rev} /> : null}
       </Section> : null}
       {npR.ok ? <Section id="df-redraft" game="Draft" title={npR.title} open={sec("df-redraft")} onToggle={on.sec}>
         {sec("df-redraft") ? <NextPlanPanel view={npR} rev={ui.reveals} onRev={on.rev} /> : null}
@@ -7243,7 +8523,47 @@ function chipsTabView(live, nextEvent, mc) {
 }
 function TabChips(props) {
   const ctx = props.ctx, ui = props.ui, on = props.on, plan = props.plan;
+  const policy = chipCommitment(props.mc, Number(ctx.now));
   const sec = function (id) { return openOf(ui, "chips", id); };
+  // The commitment replaces the quick advice, not the guarded navigation.
+  let commitment = null;
+  if (policy && sec("ch-now") && !ctx.block?.block) {
+    const jan=props.mc.MC.gw.phases.find(p=>p.name==="January");
+    const feb=props.mc.MC.gw.phases.find(p=>p.name==="February");
+    const first=props.mc.MC.gw.events.find(g=>g.id===jan.start);
+    const history=props.ctx.live?.history?.chips;
+    const played=Array.isArray(history) ? history : [];
+    const firstUsed=played.find(c=>c?.name==="wildcard" && Number.isInteger(c.event) && c.event>0 && c.event<=jan.start);
+    const report=!firstUsed && policy==="wildcard" && ownerWildcard(props.mc,Number(props.ctx.now));
+    const schedule=secondSetWindows(props.ctx.live);
+    const showWindows=(rows,prefix)=>rows.map(w=>prefix+w.event).join(", ");
+    const targets=[showWindows(schedule.doubles,"DGW"),showWindows(schedule.blanks,"BGW")].filter(Boolean).join(" · ");
+    const spent=new Set(played.filter(c=>c?.event>jan.start).map(c=>c.name));
+    const chips=[["wildcard","Wildcard 2","Set up the squad once the schedule is confirmed."],
+      ["freehit","Free Hit","Cover the blank that costs the most starting places."],
+      ["bboost","Bench Boost","Target a double with strong minutes across all 15."],
+      ["3xc","Triple Captain","Target a different double with a reliable captain."]];
+    commitment = <div className="scout-report" data-testid="chip-commitment">
+      <div className="scout-kicker">Classic · Chip strategy</div>
+      <h2>{firstUsed ? "Wildcard 1 used in GW"+firstUsed.event : report ? "Wildcard 1 active" : policy==="wildcard" ? "Use Wildcard 1 only" : "Save chips for doubles and blanks"}</h2>
+      <p>{firstUsed ? "Use free transfers only through February." :
+        report ? "Confirmed by you. Finalise your squad by "+sastDate(first.dl)+" SAST. You keep your banked transfers." :
+        policy==="wildcard" ? "Confirm Wildcard 1 in the official game by "+sastDate(first.dl)+" SAST. You keep your banked transfers." :
+        "The first Wildcard deadline has passed."}</p>
+      <p>{"GW"+(jan.start+1)+"–"+feb.stop+" · Free transfers only. No Wildcard, Free Hit, Triple Captain or Bench Boost."}</p>
+      {policy==="wildcard" ? <p>{"Keep five free transfers for GW"+feb.start+", the first February deadline."}</p> : null}
+      <div data-testid="chip-reserve">
+        <h3>Double and Blank Gameweeks</h3>
+        <p>Save the second set for the confirmed DGW and BGW phase after February. Use one chip per gameweek.</p>
+        <div className="jan-tip">{!schedule.verified?"Fixture list incomplete. Hold all remaining chips." :
+          targets ? "Review these fixture changes before making a decision · "+targets :
+          "No eligible doubles or blanks in the saved calendar. Hold all remaining chips."}</div>
+        <dl>{chips.map(([key,title,advice])=><div key={key}><dt>{title}</dt>
+          <dd>{spent.has(key)?"Already used":advice}</dd></div>)}</dl>
+        <small>Recheck the official schedule before committing. Mission Control cannot play chips.</small>
+      </div>
+    </div>;
+  }
   const w = chipWindows(ctx.live);
   const used = (ctx.live.history && ctx.live.history.chips) || [];
   const expiry = WEEKLY.chips ? WEEKLY.chips.set1_expires_gw : 19;
@@ -7256,12 +8576,20 @@ function TabChips(props) {
   const wcText = usedWc ? "played in GW" + usedWc.event : setClosed ? "window closed" : "planned for GW" + MANAGER_CHIPS.wc1Gw;
   const regrets = sec("ch-regret") ? ["TC", "BB", "FH", "WC"].map(function (c) { return chipRegret(c, ctx, {}); }) : [];
   const solve = sec("ch-solver") ? chipSolver(ctx, {}) : null;
+  // A stale feed can still call GW19 the next week after the deadline.
+  // Keep the solver's second-set fixture checks and retire expired first-set choices.
+  const eligible = function (a) {
+    return !policy || (a.set === 1 ? policy === "wildcard" && a.chip === "WC" && !setClosed && !usedWc :
+      ctx.live.events.some(e => e.id === a.event && msOf(e.deadline_time) > ctx.now));
+  };
+  const assignments = solve ? solve.plan.filter(eligible) : [];
   const cv = chipsTabView(ctx.live, ctx.nextEvent, props.mc);   // page review finding 4
-  const chipT = sec("ch-now") && landingPlanView(props.mc, ctx, { locked: !!(ui.reveals || {})["wc-lock"], overrides: overrideCount(ctx) }).state === "solved" ? chipTimelineView(props.mc, ctx) : [];
+  const chipT = !policy && sec("ch-now") && landingPlanView(props.mc, ctx, { locked: !!(ui.reveals || {})["wc-lock"], overrides: overrideCount(ctx) }).state === "solved" ? chipTimelineView(props.mc, ctx) : [];
   return (
     <div>
       <Section id="ch-now" game="Classic" title="Chips" open={sec("ch-now")} onToggle={on.sec}>
         <Guard ctx={ctx} onConfirm={props.onConfirm} where="ch-now">
+        {policy ? commitment : <>
         {chipT.length ? (
           <div className="panel" data-testid="ch-timeline">
             <div className="panel-k">The plan's chips, with their deadlines (SAST)</div>
@@ -7284,6 +8612,7 @@ function TabChips(props) {
              (which does not know the solver's weeks) sits behind a labelled reveal instead of contradicting it in plain view */
           return chipT.length ? <Reveal id="ch-quick" label="The quick model's fixture windows" open={!!ui.reveals["ch-quick"]} onToggle={on.rev}>{quick}</Reveal> : quick;
         })()}
+        </>}
         </Guard>
       </Section>
 
@@ -7293,13 +8622,14 @@ function TabChips(props) {
           <div>
             <KV k="Set one" v={"GW" + solve.sets[0].from + " to the GW" + solve.sets[0].to + " deadline"} />
             <KV k="Set two" v={"GW" + solve.sets[1].from + " to GW" + solve.sets[1].to} />
+            {policy ? <p className="note">Hold set two for confirmed doubles and blanks after February. Review Wildcard 2 separately once the fixtures are confirmed.</p> : null}
             <KV k="Confirmed windows" v={solve.confirmed ? solve.doubles.length + " doubles, " + solve.blanks.length + " blanks" : "none"} tone={solve.confirmed ? "go" : "out"} />
-            {solve.plan.length ? (
+            {assignments.length ? (
               <div className="tbl">
                 <Row head cols="44px 44px 52px minmax(0,1fr)">
                   <span>Chip</span><span className="rt">Set</span><span className="rt">GW</span><span className="rt">Worth</span>
                 </Row>
-                {solve.plan.map(function (a) {
+                {assignments.map(function (a) {
                   return (
                     <Row key={"cs-" + a.set + a.chip} cols="44px 44px 52px minmax(0,1fr)">
                       <span>{a.chip}</span>
@@ -7312,9 +8642,9 @@ function TabChips(props) {
               </div>
             ) : <div className="panel-v">Nothing is assigned.</div>}
             <div className="note note-w">{solve.windowNote}</div>
-            {cv.solverNote ? <div className="note" data-testid="ch-solver-spent">{cv.solverNote}</div> : null}
+            {!policy && cv.solverNote ? <div className="note" data-testid="ch-solver-spent">{cv.solverNote}</div> : null}
             <Reveal id="ch-solver-how" label="How each one is priced" open={!!ui.reveals["ch-solver-how"]} onToggle={on.rev}>
-              {solve.candidates.map(function (c) {
+              {solve.candidates.filter(eligible).map(function (c) {
                 return <div key={"cw-" + c.set + c.chip + c.event}>{c.chip} in GW{c.event}, set {c.set}: {one(c.value)} points — {c.basis}. {c.detail}.</div>;
               })}
               <div>Bench Boost is the sum of the bench in that gameweek, Triple Captain the extra multiple on the best single fixture, Free Hit the best eleven available in a blank minus your own, and the Wildcard the deficit the timing model already computes. The Free Hit figure is an upper bound: the replacement eleven applies neither the budget nor the three-per-club cap.</div>
@@ -7333,18 +8663,19 @@ function TabChips(props) {
             <span>Chip</span><span className="rt">Now</span><span className="rt">Later</span><span className="rt">Verdict</span>
           </Row>
           {regrets.map(function (r) {
-            const sp = cv.spent[r.chip], pn = cv.planChip === r.chip;
+            const sp = cv.spent[r.chip], pn = cv.planChip === r.chip && (!policy || (policy === "wildcard" && r.chip === "WC" && !setClosed));
+            const hold = policy && !(policy === "wildcard" && r.chip === "WC" && !setClosed);
             return (
               <Row key={r.chip} cols="44px 52px 52px minmax(0,1fr)">
                 <span>{r.chip}</span>
                 <span className="rt">{sp || pn ? "—" : one(r.useNow)}</span>
                 <span className="rt">{sp || pn ? "—" : one(r.bestLater)}</span>
-                <span className={"rt " + (r.verdict === "use" && !sp && !pn ? "go" : "dim")} data-testid={sp || pn ? "ch-regret-played" : undefined}>{sp ? "played GW" + sp : pn ? "the plan plays it this week" : r.verdict}</span>
+                <span className={"rt " + (r.verdict === "use" && !sp && !pn && !hold ? "go" : "dim")} data-testid={sp || pn ? "ch-regret-played" : undefined}>{sp ? "played GW" + sp : pn ? "the plan plays it this week" : hold ? "hold" : r.verdict}</span>
               </Row>
             );
           })}
         </div>
-        <div className="dim">{"Now is what the chip is worth this week; later is the best confirmed window. With no double or blank scheduled, later is zero and holding costs whatever this week was worth." + cv.regretNote} <Tier k="model" /></div>
+        <div className="dim">{policy ? "These are model estimates. Only Wildcard 1 is eligible before its deadline. Reserve set two for confirmed doubles and blanks after February." : "Now is what the chip is worth this week; later is the best confirmed window. With no double or blank scheduled, later is zero and holding costs whatever this week was worth." + cv.regretNote} <Tier k="model" /></div>
         </Guard>
       </Section>
     </div>
@@ -8219,7 +9550,8 @@ export default function App() {
      baked block, the solved plan, the build-time searches and the engine instance. src/engine.js keeps driving what it
      drives; where both engines answer one question the panel shows the proven answer and keeps the other in a Reveal. */
   const mce = React.useMemo(function () { return MCEngine.create(MC); }, []);
-  const mc = React.useMemo(function () { return { MC: MC, PLAN: solioPlanArmbands(c1PlanArmbands(PLAN, mce), PRE), PRE: PRE, E: mce }; }, [mce]);
+  const baseMc = React.useMemo(function () { return { MC: MC, PLAN: solioPlanArmbands(c1PlanArmbands(PLAN, mce), PRE), PRE: PRE, E: mce }; }, [mce]);
+  const mc = useSquadCheck(baseMc, Number(ctx.now));
   /* The Odds tab's overrides (state.market) are validated against the engine's own team list, and applied to the
      engine before any child renders, so every panel reading E sees the same prices. PRE stays as built. */
   const known = React.useMemo(function () { return { teams: mce.teamNames }; }, [mce]);
@@ -8280,7 +9612,7 @@ export default function App() {
     setUi(function (u) {
       const o = {}; Object.keys(u.open).forEach(function (k) { o[k] = u.open[k]; });
       o[sectionId] = true;
-      return { mode: "full", tab: tabId === "plan" || tabId === "draft" ? tabId : "lab", open: o, reveals: u.reveals };
+      return { mode: "full", tab: tabId === "plan" || tabId === "draft" || tabId === "rivals" ? tabId : "lab", open: o, reveals: u.reveals };
     });
   }, [setUi]);
 
@@ -8420,6 +9752,7 @@ export default function App() {
      server for a newer build; the artifact keeps the D4 request above. */
   const onCheck = React.useCallback(async function () {
     if (busy) return;
+    if (mc.refreshSquads) mc.refreshSquads();
     setBusy(true); setRefErr(null); setOkMsg(""); setCheckMsg("");
     setMenuOpen(false);
     try {
@@ -8435,7 +9768,7 @@ export default function App() {
     } finally {
       setBusy(false);
     }
-  }, [busy, live]);
+  }, [busy, live, mc]);
 
   const pct = gwProgress(ctx);
   const showLanding = ui.mode === "simple" || ui.tab === "command";
@@ -8459,7 +9792,7 @@ export default function App() {
     <div className="mc-root" data-tokens={TOKENS.length} data-mode={ui.mode} data-view={ui.tab} data-gw={ctx.nextEvent} data-store={boot.save.mode}>
       <style>{STYLE}</style>
       <Announcer text={said} />
-      <Header ctx={ctx} onRefresh={routine.avail ? function () { fireRoutine("the refresh button"); } : isDist ? onCheck : onRefresh} check={isDist && !routine.avail} routine={routine.avail}
+      <Header ctx={ctx} locked={lockedCheck(mc, "classic", ctx.now)} onRefresh={routine.avail ? function () { fireRoutine("the refresh button"); } : isDist ? onCheck : onRefresh} check={isDist && !routine.avail} routine={routine.avail}
         onMenu={function () { setMenuOpen(!menuOpen); }} menuOpen={menuOpen} busy={busy}
         menu={menuOpen ? <Menu mode={ui.mode} onMode={setMode} onJump={jump} plans={nextPlanMenu(mc, Number(ctx.now))} /> : null} />
       {busy ? <div className="refbar" data-testid="refbar"><i /></div> : null}
@@ -8474,6 +9807,7 @@ export default function App() {
         <Boundary key={ui.mode + ui.tab}>
           {showLanding ? (
             <div>
+              <WeeklyLaunch mc={mc} now={ctx.now} jump={jump} />
               <GwActionCard plan={plan} ctx={ctx} onJump={jump} mode={ui.mode} reveals={ui.reveals} onReveal={on.rev} onConfirm={onConfirm} mc={mc} />
               <div className="note" data-testid="standing">
                 {ctx.hoursToDeadline <= 0 ? "Saved standings · " : ""}{standingText(ctx)}

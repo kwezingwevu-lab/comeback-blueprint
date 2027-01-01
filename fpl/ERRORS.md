@@ -4001,3 +4001,59 @@ CAUSE: expected. qa/browser.py's own notes say that refreshed data and a deliber
 FIX: `python3 qa/browser.py --write-baseline` on this container, then the suite again: 185 of 185. The new baseline is the only change in qa/browser.py.
 RULE: a baseline is re-recorded only after the screenshot has been looked at and it reads right.
 TEST: qa/browser.py 185/185.
+
+### E-320 · v110 · the official entry and history can update at different times (31 Dec 2026)
+CAUSE: During GW18 the entry score and total moved before the matching history and picks rows. A single snapshot could either report a false reconciliation failure or hide the newest score for hours.
+RULE: Retry the pair once. Keep the release check closed on disagreement. Only show a separate provisional estimate when the player breakdown, locked XI, captain multipliers, deductions and prior total independently reproduce the newer figures. Expire it using the oldest mutable input, clear it on disconnect and never use it for plan or budget decisions.
+TEST: `qa/in_play.test.cjs`, `preview/estimate.test.cjs`, `preview/private-check.test.cjs` and `qa/rollover.cjs`.
+
+### E-321 · v110 · opponent checks could cross a refresh boundary (31 Dec 2026)
+CAUSE: During development an old opponent request could populate a new board's cache or finish after its membership token expired. Paginated standings can also straddle updates.
+RULE: Scope the cache to one board and recheck its validity on response. Validate membership and complete tables. A one-second publication difference requires independent identical repeat reads. Retire aged boards and withhold unavailable competitions.
+TEST: `preview/opponents.test.cjs` checks rotation, expiry, incomplete pages and changed rows. `qa/rollover.cjs` exercises the private and offline planner on the built page.
+
+### E-322 · v110 · the opponent planner bypassed the shared colour palette (31 Dec 2026)
+CAUSE: Four inline colour values and a fluid font rule passed the browser layout checks but failed the visual audit.
+RULE: Use the shared colour tokens and a verifiable type size. Run the visual audit alongside the phone layout checks.
+TEST: `node qa/visual.cjs` covers all 57 visual checks. `qa/rollover.cjs` opens the planner at 320 pixels.
+
+### E-323 · v110 · a fresh H2H table could arrive without its match schedule (31 Dec 2026)
+CAUSE: The schedule response was over 20 minutes old while both tables were current. The browser correctly flagged missing schedules, but a check for the word “next” elsewhere in each report missed the missing opponent.
+RULE: Revalidate a stale league page once in a shared five-minute window. Do not retry invalid headers or accept a stale replacement. Check the actual scheduled opponent in each competition.
+TEST: `preview/cup-collect.test.cjs` covers a fresh replacement, two stale responses and an invalid age. A private live check recovered 73 fixtures including both GW19 matches.
+
+### E-324 · v110 · weekly points and longer-term decisions can lead to different squads (31 Dec 2026)
+CAUSE: A multiweek projection cannot identify the highest projected net score for an individual gameweek. A one-week Wildcard gain can reverse in the following fixtures.
+RULE: Rank feasible strategies on weekly points after transfer costs. Show the chip expiry and a separate comparison over up to five weeks with the original cost counted once. Withhold transfer options when the squad or finances are unverified. Never treat a simulated percentile or a season high as an all-time record.
+TEST: The weekly solver, plan, risk and preview tests cover legal lineups, deadlines, hits, conflicting chip windows, an outlook reversal, Draft isolation and independent evaluation draws. The rollover test changes the target and invalidates the fixture list in a phone viewport.
+
+### E-325 · v110 · the offline benchmark shadowed a local binding (31 Dec 2026)
+CAUSE: A history map shared a name with the later personal best variable. The static scope check flagged the ambiguous read.
+RULE: Use distinct names for the lookup and the running best. Check the assembled copy as well as the sources.
+TEST: The temporal dead zone check passes and the browser renders saved gameweek comparisons offline.
+
+
+### E-326 · v110 · the independent audit missed forecasts on a pull request merge (31 Dec 2026)
+CAUSE: Git simplified the path history on a merge whose first parent had the same tree. The independent audit lost the published GW6 to GW17 blocks while the calibration code found them.
+RULE: Walk both parents with full history for each deadline query. Limit the search to commits reachable from HEAD and check the gameweek before using the result.
+TEST: The merge fixture checks both sets of paths. Removing full history or widening the search to unrelated tips breaks the check. The proposed merge passed 178 of 178 certainty checks with the fix.
+
+### E-327 · v110 · the January comparison depended on pre-deadline form (31 Dec 2026)
+CAUSE: The saved season forecast ended at GW17. GW18 changed starts, flags and prices. The regular search also excluded popular players even for a points-only decision.
+RULE: Reconcile the finished round against the private read model. Keep January free of hits, test opening-week and whole-month squads independently, and verify all fifteen again before presenting either choice.
+TEST: All 2,980 refreshed player projections agreed with the isolated model. A conflicting form row, price change, unavailable player or locked sale cannot validate a saved option.
+
+### E-328 · v110 · waiver targets and roster ownership need separate checks (31 Dec 2026)
+CAUSE: The opponent planner needs all unowned players. A waiver also needs a fit eligible player in the correct market window. Reserving a fallback too early could displace a stronger first choice.
+RULE: Keep ownership and eligibility separate. Refit the XI after each hypothetical signing, reserve all primary choices before alternatives and expire the queue at the waiver cutoff.
+TEST: Collector, cutoff, processing, roster, backup uniqueness and conditional score tests pass.
+
+### E-329 · v110 · January optimisation and the expiring Wildcard (31 Dec 2026)
+
+The first-week comparison held the same squad for the whole month and could favour a different Wildcard. The owner wants the January total with only the expiring Wildcard used. The private preview now optimises five linked squads, spends Wildcard 1 in GW19, preserves free transfers on that deadline and rejects chips through the February phase. Browser replay verifies each squad, sale price, cash balance, transfer allowance, captain and total. A changed fixture, chip window or deadline invalidates the monthly comparison. The historical season record is unchanged.
+
+Tests in preview/month-plan.test.cjs cover the exception, end of the lock, price discounts on repurchase, invalid squads, transfers, the calendar and solver bounds. Browser checks cover all three paths and five weeks, including the separate weekly view and Draft.
+
+### E-330 · v110 · Draft responses could predate a new build (1 Jan 2027)
+
+A cached response was less than ten minutes old but predated the saved roster. The reader rejected the whole Draft update. It now revalidates the affected feed once within the original timeout. It rejects a second stale response. A new snapshot inside the same five-minute window gets its own cache key. Tests in `qa/draft_opponents.test.cjs` cover both sides of the time boundary.

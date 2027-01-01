@@ -156,10 +156,7 @@ const CHECKS = {
       const snap = Number(l.now_cost), live = Number(b.now_cost);
       if (snap === live) return;
       if (playing) {
-        const startDelta = Number(b.cost_change_start) - Number(l.cost_change_start);
-        const priceDelta = live - snap;
-        const liveOk = Number.isInteger(live) && live > 30 && live < 200;
-        if (liveOk && priceDelta === startDelta) {
+        if (INPLAY.priceReconciles(l, b)) {
           moved.push(nameOf(id) + " " + snap + " → " + live);
           return;
         }
@@ -298,7 +295,7 @@ const key = process.argv[2];
 const fn = CHECKS[key];
 if (!fn) { console.log("no such check: " + key); process.exit(1); }
 let r;
-try { r = fn(); } catch (e) { console.log("threw: " + (e && e.message ? e.message : String(e))); process.exit(1); }
+try { r = fn(); } catch (e) { console.log(key === "entry" || key === "ft" ? "entry or history data unreadable" : "threw: " + (e && e.message ? e.message : String(e))); process.exit(1); }
 console.log(r.detail);
 process.exit(r.ok ? 0 : 1);
 NODEEOF
@@ -306,7 +303,7 @@ NODEEOF
 live_chk() {  # live_chk <name> <key>
   if [ "$OFFLINE" -eq 1 ]; then skip "$1"; return; fi
   local out rc
-  out="$(MC_ROOT="$ROOT" MC_TMP="$TMP" MC_ENTRY="$ENTRY" node "$TMP/live_checks.cjs" "$2" 2>&1)"
+  out="$(MC_ROOT="$ROOT" MC_TMP="$TMP" MC_ENTRY="$ENTRY" MC_API="$API" node "$TMP/live_checks.cjs" "$2" 2>&1)"
   rc=$?
   out="$(printf '%s' "$out" | tail -1)"
   if [ $rc -eq 0 ]; then ok "$1" "$out"; else bad "$1" "$out"; fi
@@ -319,13 +316,13 @@ else
   echo "live pull: bootstrap-static, draft bootstrap-static, entry $ENTRY, history, current picks and live scores, six league standings"
 fi
 
-live_chk "live-prices-exact-for-every-squad-and-plan-player"  prices
+live_chk "live-squad-and-plan-prices-reconciled"  prices
 live_chk "live-ownership-drift-within-1.5pp"                  ownership
 live_chk "live-snapshot-freshness-under-7-days"               freshness
-live_chk "live-deadline-equals-events-is-next"                deadline
+live_chk "live-deadline-matches-plan-event"                deadline
 live_chk "live-next-event-matches"                            nextevent
 live_chk "live-six-league-ids-exist-at-the-same-size"         leagues
-live_chk "live-entry-3546875-points-and-rank-present"         entry
+live_chk "live-entry-points-and-rank-present"               entry
 live_chk "live-plan-player-status-and-chance-match"           flags
 live_chk "live-draft-waivers-time-matches-the-draft-api"      waivers
 live_chk "live-finished-gameweek-count-matches"               finished

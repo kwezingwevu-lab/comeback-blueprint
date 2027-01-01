@@ -474,10 +474,11 @@ function topRow(id, sets, rows, maps, o, kBest, confRandom) {
   const tot = new Float64Array(14); per.forEach((v) => { for (let j = 0; j < 14; j++) tot[j] += v[j]; });
   const cov = (off) => LEVELS.map((L, j) => tot[off + j] / tot[0]), trip = (c) => c.map((x) => pc(x)).join(" / ");
   const raw = bootstrap(per, (s) => s[2] / s[0]), level = bootstrap(per, (s) => s[10] / s[11]);
+  // Format the centre from the same four-place interval stored in the map.
   const nTop = sets.reduce((a, s) => a + s.filter((t) => t.kind === "top-ep").length, 0), topLv = tot[13] > 0 ? tot[12] / tot[13] : null;
   rows.push(rowOf(id, "both", "Team score ranges: top-rated elevens (the top-EP eleven and best elevens of half the pool)", "share of actual scores inside the central 80% range (a tie at the edge split by the simulated mass)", 0.8, raw, null, { weeks: W, obs: n }, "identity", verdictOf(0.8, raw, null),
     "Inside the central 50 / 80 / 90% ranges as simulated: " + trip(cov(1)) + "; widened by the spread factor " + trip(cov(4)) + ", conformal " + trip(cov(7)) + ". No map: the plain ranges " + (inside(0.8, raw) ? "hold" : "miss their 80%") +
-    ". The centre (actual / simulated) over all " + n + " elevens is " + ivs(level) + (inside(1, level) ? ", on target" : level.v < 1 ? ", low" : ", high") + "; on the " + nTop + " top-EP elevens alone it is " + f3(topLv) + ", too few to say."));
+    ". The centre (actual / simulated) over all " + n + " elevens is " + ivs(iv(level)) + (inside(1, level) ? ", on target" : level.v < 1 ? ", low" : ", high") + "; on the " + nTop + " top-EP elevens alone it is " + f3(topLv) + ", too few to say."));
   maps[id] = { method: "identity", params: { coverage: { identity: Object.fromEntries(LEVELS.map((L, j) => [String(Math.round(L.a * 100)), rd(cov(1)[j])])),
       spread: kBest ? Object.fromEntries(LEVELS.map((L, j) => [String(Math.round(L.a * 100)), rd(cov(4)[j])])) : null, conformal: confRandom ? Object.fromEntries(LEVELS.map((L, j) => [String(Math.round(L.a * 100)), rd(cov(7)[j])])) : null },
       widenedBy: { spreadK: kBest ? rd(kBest) : null, from: "range-best's spread factor and range-random's conformal quantiles, fitted on other elevens" }, level: iv(level), topEp: nTop, halfPool: n - nTop,

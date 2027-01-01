@@ -889,6 +889,14 @@ const FIT_KEYS_Q = ["beta0", "betaSlope", "betaFloor", "seBeta0", "seBetaSlope",
 // git, when the clone has its history (a shallow clone has none: those checks then say so and are not counted).
 // After a squash merge onto main the origin commits are no longer ancestors of HEAD: the same figures are then
 // read from the committed snapshots in data/origins/, and the checks still run.
+// Keep this independent of the calibration code. A merge can have the
+// exact tree of its first parent and retain the issued blocks via its other
+// parent. Walk both parents, scoped to HEAD so unrelated tips cannot win.
+function auditBeforeDeadline(readGit, deadline, includeEngine = false) {
+  const paths = ["data/mc_data.json"];
+  if (includeEngine) paths.push("src/mc_engine.js");
+  return readGit(["log", "--full-history", "-1", "--format=%H", "--before=" + deadline, "HEAD", "--", ...paths]).trim();
+}
 const H = (() => {
   try {
     const out = (args) => cp.execFileSync("git", ["-C", ROOT].concat(args), { maxBuffer: 1 << 29, stdio: ["ignore", "pipe", "pipe"] }).toString();
@@ -900,13 +908,13 @@ const H = (() => {
     return { nextOf, firstNext: firstInfo.next, first: firstInfo.sha,
       lastBefore: (g) => {
         let gitLb = "";
-        try { gitLb = out(["log", "-1", "--format=%H", "--before=" + DEADLINE[g], "--", "data/mc_data.json"]).trim(); } catch (e) { gitLb = ""; }
+        try { gitLb = auditBeforeDeadline(out, DEADLINE[g]); } catch (e) { gitLb = ""; }
         if (gitLb) { try { if (nextOf(gitLb) === g) return gitLb; } catch (e) { /* snapshot below */ } }
         const o = STORE.originForDeadline(ROOT, g, DEADLINE[g]);
         return o && o.source === "archive" ? o.commit : (gitLb || "");
       },
       anyBefore: (g) => {
-        try { if (out(["log", "-1", "--format=%H", "--before=" + DEADLINE[g], "--", "data/mc_data.json", "src/mc_engine.js"]).trim() !== "") return true; } catch (e) { /* snapshot below */ }
+        try { if (auditBeforeDeadline(out, DEADLINE[g], true) !== "") return true; } catch (e) { /* snapshot below */ }
         return STORE.archiveHas(ROOT, g);
       },
       firstCal: () => STORE.firstCal(ROOT),
@@ -1021,6 +1029,8 @@ const flat = (P) => [].concat.apply([], Object.keys(P).map((k) => P[k]));
     const D = ["2026-01-10T12:00:00Z", "2026-01-17T12:00:00Z", "2026-01-24T12:00:00Z"];
     fs.writeFileSync(path.join(dir, "data", "live.json"), JSON.stringify({ events: D.map((d, i) => ({ id: i + 1, finished: true, deadline_time: d })) }));
     const commit = (next, at, extra) => { fs.writeFileSync(path.join(dir, "data", "mc_data.json"), JSON.stringify({ gw: { next }, k: at })); if (extra) fs.writeFileSync(path.join(dir, "data", "certainty_cal.json"), JSON.stringify(extra)); g(["add", "-A"]); g(["commit", "-q", "-m", "block " + next + " at " + at], { GIT_AUTHOR_DATE: at, GIT_COMMITTER_DATE: at }); return g(["log", "-1", "--format=%h"]); };
+    fs.mkdirSync(path.join(dir, "src"));
+    fs.writeFileSync(path.join(dir, "src", "mc_engine.js"), "exports.create = () => ({});");
     const c1 = commit(1, "2026-01-10T10:00:00Z");                    // GW1's block before its deadline: the origin
     commit(1, "2026-01-17T09:00:00Z");                               // decoy: last week's block re-committed before GW2's deadline
     const c3 = commit(3, "2026-01-24T14:00:00Z", { commits: { 1: c1, 2: "abcdef1" } });   // decoy: GW3's block after its deadline
@@ -1030,6 +1040,43 @@ const flat = (P) => [].concat.apply([], Object.keys(P).map((k) => P[k]));
     bites("the gameweek guard removed (a block for another gameweek accepted)", () => run(mutant("pipeline/certainty_cal.cjs", "if (M.gw.next !== e.id) {", "if (false) {"), { last: 0 }) === want);
     bites("the after-the-typed-list filter widened (e.id >= last)", () => run(mutant("pipeline/certainty_cal.cjs", "e.finished === true && e.id > last &&", "e.finished === true && e.id >= last &&"), { last: 1 }) === "{}");
     bites("the last block before the deadline read as the first after it", () => run(mutant("pipeline/certainty_cal.cjs", '"--before=" + e.deadline_time', '"--after=" + e.deadline_time'), { last: 0 }) === want);
+    /* Squash the same final tree, then attach the original history as a second parent.
+       The merge itself changes no bytes relative to its first parent. Default path history
+       simplifies away the original commits, but a full-history walk must still find GW1. */
+    const sameTree = g(["rev-parse", "HEAD^{tree}"]), originTip = g(["rev-parse", "HEAD"]);
+    const laterDate = { GIT_AUTHOR_DATE: "2026-01-25T12:00:00Z", GIT_COMMITTER_DATE: "2026-01-25T12:00:00Z" };
+    const squash = g(["commit-tree", sameTree, "-m", "squash equivalent final tree"], laterDate);
+    const joined = g(["commit-tree", sameTree, "-p", squash, "-p", originTip, "-m", "restore original history"], laterDate);
+    g(["update-ref", "HEAD", joined, originTip]);
+    // An independent tip with a newer time than the true GW1 block must not win.
+    const forkDate = { GIT_AUTHOR_DATE: "2026-01-10T11:00:00Z", GIT_COMMITTER_DATE: "2026-01-10T11:00:00Z" };
+    const fork = g(["commit-tree", sameTree, "-m", "unrelated gameweek"], forkDate);
+    g(["update-ref", "refs/heads/unrelated", fork]);
+    const allRefs = g(["log", "--full-history", "-1", "--before=" + D[0], "--format=%H", "--all", "--", "data/mc_data.json"]);
+    const ordinary = g(["log", "-1", "--before=" + D[0], "--format=%h", "--", "data/mc_data.json"]);
+    const parents = g(["show", "-s", "--format=%P", "HEAD"]).split(" ");
+    ok("E-234 record, history-only merge: same first-parent tree, original origin preserved (default path walk omits it)",
+      parents.length === 2 && parents[0] === squash && parents[1] === originTip && g(["rev-parse", "HEAD^{tree}"]) === sameTree &&
+      g(["rev-parse", "HEAD^1^{tree}"]) === sameTree && ordinary === "" && allRefs === fork && run(CALM, { last: 0 }) === want,
+      "default " + (ordinary || "(none)") + " / full " + run(CALM, { last: 0 }));
+    const firstBlock = g(["rev-parse", c1]);
+    const auditFindsOrigin = (readGit) => [false, true].every((engine) =>
+      auditBeforeDeadline(readGit, D[0], engine) === firstBlock);
+    ok("E-315 the independent audit finds the original block behind the history-only merge for both path sets",
+      auditFindsOrigin(g), "expected " + c1);
+    bites("the independent audit prunes the history-only parent", () =>
+      auditFindsOrigin((args) => g(args.filter((arg) => arg !== "--full-history"))));
+    bites("the independent audit includes an unrelated branch", () =>
+      auditFindsOrigin((args) => g(args.map((arg) => arg === "HEAD" ? "--all" : arg))));
+    bites("the full-history walk removed (history-only merge prunes the original origin)", () =>
+      run(mutant("pipeline/certainty_cal.cjs", '"log", "--full-history", "-1"', '"log", "-1"'), { last: 0 }) === want);
+    bites("the walk widened to include an unrelated tip", () =>
+      run(mutant("pipeline/certainty_cal.cjs", '"HEAD", "--", "data/mc_data.json"', '"--all", "--", "data/mc_data.json"'), { last: 0 }) === want);
+    const forecastOrigins = (F) => F.build({ root: dir }).provenance.origins.map((o) => o.commit).join(",");
+    const forecast = forecastOrigins(require(path.join(ROOT, "pipeline", "forecast_cal.cjs")));
+    ok("E-234 record, forecast and certainty recover the same issued origin after the merge", forecast === c1, forecast);
+    bites("the forecast walk drops the second parent", () =>
+      forecastOrigins(mutant("pipeline/origin_store.cjs", '"log", "--full-history", "-1"', '"log", "-1"')) === c1);
     /* a shallow clone of it: no history, so the later origins come back from the file it carries */
     shallow = fs.mkdtempSync(path.join(os.tmpdir(), "e234s-")); fs.rmdirSync(shallow);
     cp.execFileSync("git", ["clone", "-q", "--depth", "1", "file://" + dir, shallow], { stdio: ["ignore", "pipe", "ignore"] });

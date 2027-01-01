@@ -58,18 +58,11 @@ if (got) {
       !elvedi, "Elvedi is not a legal single on this block");
   }
 
-  const publishedWrong = MF.publishedJumpsPastBench(got.published);
-  if (publishedWrong && searchBeatsElvedi) {
-    assert("E-299-the-published-line-is-not-the-search-result-at-0.2",
-      got.published.indexOf(MF.namesOf(two)) < 0,
-      "published «" + got.published + "» · search " + MF.namesOf(two));
-  } else if (!publishedWrong) {
-    assert("E-299-a-rewritten-published-line-names-0.2-or-says-the-search-will-be-run-again",
-      /0\.2/.test(got.published) || /search/i.test(got.published),
-      "published «" + got.published + "»");
-  } else {
-    assert("E-299-the-published-old-line-is-named-until-Thursday-rewrites-it",
-      publishedWrong, "published «" + got.published + "»");
+  assert("E-299-the-old-shortfall-rule-cannot-return",
+    !MF.publishedJumpsPastBench(got.published), "the published line skips the bench options");
+  if (got.published) {
+    assert("E-299-the-published-line-names-0.2-or-calls-for-a-new-search",
+      /0\.2/.test(got.published) || /search/i.test(got.published), "missing second price step");
   }
 
   const planted = "If prices leave you 0.1 short, take Woodman for Balcombe; if more, Elvedi for Van Hecke.";

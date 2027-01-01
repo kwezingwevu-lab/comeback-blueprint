@@ -4229,6 +4229,34 @@ function chipValue(chip, event, ctx, opts) {
   return res;
 }
 
+// Only a complete home-and-away calendar can identify blanks safely.
+// A missing row, a duplicated match or a provisional date is not a chip signal.
+function secondSetWindows(live) {
+  const empty={doubles:[], blanks:[], verified:false};
+  try {
+    const ids=new Set(live.teams.map(t=>t.id)), pairs=new Set(), matches=new Set();
+    const weeks=new Map(live.events.map(e=>[e.id,e.deadline_time]));
+    if(ids.size!==20 || weeks.size!==38 || live.fixtures.length!==380) return empty;
+    const undatedWeeks=new Set();
+    for (const f of live.fixtures) {
+      const pair=f.team_h+"/"+f.team_a;
+      if(!Number.isInteger(f.id) || matches.has(f.id) || pairs.has(pair) || f.team_h===f.team_a ||
+         !ids.has(f.team_h) || !ids.has(f.team_a) || (f.event!=null && !weeks.has(f.event))) return empty;
+      matches.add(f.id);
+      pairs.add(pair);
+      if(f.event!=null && !(Date.parse(f.kickoff_time)>Date.parse(weeks.get(f.event)))) undatedWeeks.add(f.event);
+    }
+    const published=chipWindows(live);
+    const eligible=w=>{
+      const due=weeks.get(w.event);
+      const month=new Date(due).getUTCMonth();
+      return w.event>=CHIP_SETS[1].from && w.event<=CHIP_SETS[1].to &&
+        month>=2 && month<=5 && !undatedWeeks.has(w.event);
+    };
+    return {verified:true,doubles:published.doubles.filter(eligible),blanks:published.blanks.filter(eligible)};
+  } catch {return empty;}
+}
+
 // F8. Enumerate the confirmed doubles and blanks, price every chip in every window it could be
 // played in, then solve the two chip sets JOINTLY: each chip once per set, each set inside its
 // own expiry, never two chips in one gameweek.
@@ -4255,6 +4283,7 @@ function chipSolver(ctx, opts) {
       usedChips[st + ":" + nm] = evt;
       res.used.push({ set: st, chip: nm, event: evt });
     });
+    var reserved = gameOnly ? null : secondSetWindows(ctx.live);
     var cand = [];
     for (var si = 0; si < CHIP_SETS.length; si++) {
       var S = CHIP_SETS[si];
@@ -4266,6 +4295,15 @@ function chipSolver(ctx, opts) {
         if (chip === "BB" || chip === "TC") events = res.doubles.map(function (d) { return d.event; });
         else if (chip === "FH") events = res.blanks.map(function (b) { return b.event; });
         else events = [S.set === 1 && !gameOnly ? MANAGER_CHIPS.wc1Gw : ctx.nextEvent];
+        if (S.set===2 && !gameOnly) {
+          // WC valuation uses the first expiry. Keep WC2 for manual setup
+          // once a genuine window is known, never price it as WC1.
+          if (chip==="WC") {
+            res.reasons.push("Wildcard 2 is held for squad setup once doubles or blanks are confirmed.");
+            continue;
+          }
+          events=(chip==="FH" ? reserved.blanks : reserved.doubles).map(function(w){return w.event;});
+        }
         var lo = S.set === 1 && !gameOnly ? Math.max(S.from, MANAGER_CHIPS.chipsFrom) : S.from;   // E-181: the manager's GW13 floor binds set 1
         var inSet = [];
         for (var ei = 0; ei < events.length; ei++) {
@@ -5776,10 +5814,1317 @@ function survivorView(live, myEntry, nextGw, myMu, lastDone) {
   return out;
 }
 
+// Read-only opponent planning. All joins are competition-specific.
+function classicOpponentPlans(live, extra, outlook) {
+  // Standings are local to a competition. Season scores and projected
+  // points must never change the gap shown by its table.
+  const list = a => Array.isArray(a) ? a : [];
+  const int = Number.isSafeInteger;
+  const valid = n => int(n) && n > 0;
+  const week = n => valid(n) && n <= 38;
+  const clean = s => typeof s === "string" ? s.replace(/<[^>]*>|[<>\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g, " ").replace(/\s+/g, " ").trim().slice(0, 70) : "";
+  const pts = n => n + (Math.abs(n) === 1 ? " pt" : " pts");
+  const sign = n => (n > 0 ? "+" : "") + pts(n);
+  const rank = n => valid(n) ? "#" + n : "Unranked";
+  const me = live?.entry?.id;
+  if (!valid(me) || !Array.isArray(live.leagues)) return { groups: [] };
+  if (typeof outlook?.get !== "function") outlook = null;
+  const base = week(live.current_event) ? live.current_event : 0;
+  const fresh = week(extra?.event) && extra.event === base + 1 ? extra.event : 0;
+  const completed = list(live.events).filter(e => e?.finished === true && week(e.id) && e.id <= base);
+  const end = completed.length ? Math.max(...completed.map(e => e.id)) : list(live.events).length ? 0 : base;
+  const target = week(extra?.gw) ? extra.gw : fresh ? fresh + 1 : base + 1;
+  const deadline = list(live.events).find(e => e?.id === target);
+  const canPlan = week(target) && target > base && (!fresh || target > fresh) && !(Number.isFinite(extra?.now) && Date.parse(deadline?.deadline_time) <= extra.now);
+  const clubs = new Map(list(live.teams).map(t => [t?.id, clean(t?.short_name)]));
+  const players = new Map(list(live.elements).map(p => [p?.id, p]));
+  const short = id => {
+    const p = players.get(id), f = outlook?.get?.(id);
+    const name = clean(f?.name) || clean(p?.web_name);
+    const club = clean(f?.club) || clubs.get(p?.team);
+    return name ? name + (club ? " (" + club + ")" : "") : "Unavailable";
+  };
+  const chips = new Map([["wildcard", "Wildcard"], ["freehit", "Free Hit"], ["3xc", "Triple Captain"], ["bboost", "Bench Boost"]]);
+  function squad(raw, gw) {
+    const picks = list(raw?.picks || raw);
+    if (!week(gw) || (raw?.event != null && raw.event !== gw) || picks.length !== 15 ||
+        picks.some(p => !valid(p?.element)) || new Set(picks.map(p => p.element)).size !== 15) return null;
+    const cap = picks.filter(p => p.is_captain === true);
+    return { gw, ids: picks.map(p => p.element), cap: cap.length === 1 ? cap[0].element : null, chip: raw.active_chip };
+  }
+  function profile(old, prev, next, history) {
+    const a = squad(old, base), b = fresh && squad(next, fresh);
+    const current = b || a;
+    const prior = squad(prev, base - 1);
+    const hit = s => s && (s.chip === "freehit" || list(history).some(c => c?.event === s.gw && c.name === "freehit"));
+    const before = b ? (hit(a) ? prior : a) : hit(prior) ? null : prior;
+    const temporary = !!hit(current);
+    const held = temporary ? before : current;
+    return { current, before, temporary, held };
+  }
+  const own = profile(live.picks?.[base], live.picks?.[base - 1], extra?.picks, live.history?.chips);
+  const scores = rows => {
+    const result = new Map();
+    for (const row of list(rows)) {
+      const [g, points, cost] = Array.isArray(row) ? row : [row?.event, row?.points, row?.event_transfers_cost];
+      if (!week(g) || g > end || g <= end - 5) continue;
+      result.set(g, !result.has(g) && int(points) && int(cost) && cost >= 0 && cost % 4 === 0 ? { net: points - cost, cost } : null);
+    }
+    return result;
+  };
+  const ours = scores(live.history?.current);
+  const intel = new Map();
+  function scout(id) {
+    if (intel.has(id)) return intel.get(id);
+    const old = live.rivals?.[id], next = extra?.rivals?.[id];
+    const prev = old?.prevEvent === base - 1 ? old.prevPicks : null;
+    const { current, held, before, temporary } = profile(old, prev, next, old?.chips);
+    const facts = [], recent = scores(old?.gws), days = [];
+    for (let g = Math.max(1, end - 4); g <= end; g++) if (recent.get(g) && ours.get(g)) days.push(g);
+    if (days.length) {
+      const sum = (map, field) => days.reduce((n, g) => n + map.get(g)[field], 0);
+      const theirs = sum(recent, "net"), mine = sum(ours, "net");
+      facts.push(["Net scores", days.map(g => "GW" + g + " " + recent.get(g).net).join(" · ")],
+        ["Form · " + days.length + " GW", pts(theirs) + " vs your " + pts(mine) + " · you " + sign(mine - theirs)]);
+    }
+    const uses = new Map();
+    for (const c of list(old?.chips)) if (week(c?.event) && c.event <= base && chips.has(c.name)) uses.set(c.event, chips.get(c.name));
+    if (chips.has(current?.chip)) uses.set(current.gw, chips.get(current.chip));
+    if (uses.size || Array.isArray(old?.chips)) facts.push(["Chips used", [...uses].sort((a,b) => b[0] - a[0]).slice(0,4)
+      .map(([g, chip]) => chip + " GW" + g).join(" · ") || "None recorded through GW" + base]);
+    let threat = "", edge = "";
+    if (!current && facts.length) facts.push(["Squad","No verified picks for this team."]);
+    if (current) {
+      facts.push(["Captain · GW" + current.gw, short(current.cap)]);
+      const moves = [];
+      if (temporary) moves.push(held ? "Free Hit. Comparing the returning squad." : "Free Hit. Returning squad unavailable.");
+      else if (before) {
+        const added = current.ids.filter(p => !before.ids.includes(p));
+        const lost = before.ids.filter(p => !current.ids.includes(p));
+        const describe = ids => ids.slice(0, 3).map(short).join(", ") + (ids.length > 3 ? " +" + (ids.length - 3) : "");
+        moves.push(added.length ? "In " + describe(added) + " · Out " + describe(lost) : "Same 15 as GW" + before.gw);
+      } else moves.push("Earlier squad unavailable");
+      if (days.length) moves.push(pts(days.reduce((n, g) => n + recent.get(g).cost, 0)) + " in hits over " + days.length + " GW");
+      facts.push(["Squad changes", moves.join(" · ")]);
+    }
+    if (held && own.held) {
+      const shared = held.ids.filter(p => own.held.ids.includes(p));
+      facts.push(["Shared squad", shared.length + " of 15 · their GW" + held.gw + ", your GW" + own.held.gw]);
+      function pick(ids) {
+        return ids.filter(p => !shared.includes(p) && outlook?.get?.(p)?.fit === true && Number.isFinite(outlook.get(p).ev))
+          .sort((a,b) => outlook.get(b).ev - outlook.get(a).ev)[0];
+      }
+      if (canPlan) {
+        const opp = pick(held.ids), us = pick(own.held.ids);
+        const line = p => short(p) + " · " + outlook.get(p).ev.toFixed(1) + " projected pts";
+        if (opp) { threat = short(opp); facts.push(["Their edge · GW" + target, line(opp)]); }
+        if (us) { edge = short(us); facts.push(["Your edge · GW" + target, line(us)]); }
+      }
+    }
+    const report = { facts, threat, edge, sharedAll: held && own.held && held.ids.every(p => own.held.ids.includes(p)) };
+    intel.set(id, report);
+    return report;
+  }
+  const groups = [];
+  for (const league of live.leagues) {
+    if (!valid(league?.id)) continue;
+    const table = list(league.standings), owners = table.filter(t => t?.entry === me);
+    const owner = owners.length === 1 ? owners[0] : null;
+    const event = league.event ?? extra?.standingsEvent ?? base;
+    const about = [week(event) ? "GW" + event + " table" : "Saved table", owner ? "You " + rank(owner.rank) : "Your rank unavailable"];
+    if (int(owner?.total)) about.push(pts(owner.total));
+    const rows = [], seen = new Set();
+    for (const t of table) {
+      if (!valid(t?.entry) || t.entry === me || seen.has(t.entry)) continue;
+      seen.add(t.entry);
+      const gap = int(owner?.total) && int(t.total) ? t.total - owner.total : null;
+      const label = clean(t.entry_name) || "Unnamed team";
+      const tag = gap === null ? "Unconfirmed" : gap > 0 ? "Chase" : gap < 0 ? "Defend" : "Level";
+      const position = valid(t.rank) && valid(owner?.rank) ? t.rank - owner.rank : null;
+      const summary = [rank(t.rank), int(t.total) ? pts(t.total) : "Points unavailable", gap === null ? "Gap unavailable" :
+        gap === 0 ? "Tied on points" : gap > 0 ? "You trail by " + pts(gap) : "You lead by " + pts(-gap)];
+      const report = scout(t.entry), facts = [], actions = [];
+      if (position !== null) facts.push(["Position", position === 0 ? "Same league rank" :
+        Math.abs(position) + (Math.abs(position) === 1 ? " place " : " places ") + (position < 0 ? "ahead of you" : "behind you")]);
+      if (!report.facts.length) facts.push(["Squad and form", "Only league standings are available."]);
+      if (gap === null) actions.push("Confirm both league totals before planning a chase.");
+      else if (gap >= 0) actions.push("Outscore them by " + pts(gap + 1) + " net to move clear. A four-point hit raises the target to " + pts(gap + 5) + ".");
+      else actions.push("Concede at most " + pts(-gap - 1) + " net to stay ahead. Avoid hits for defensive cover alone.");
+      if (report.sharedAll) actions.push("All 15 overlap. Prioritise captaincy and bench order before transfers.");
+      else if (report.edge) actions.push("Check " + report.edge + " for a start before buying another differential.");
+      if (report.threat) actions.push(gap < 0 ? "Check whether covering " + report.threat + " improves your XI." :
+        "Weigh " + report.threat + " against your best same-position starter. Matching them reduces upside.");
+      if (actions.length === 1) actions.push(gap < 0 ? "Back your strongest captain and verify the bench." :
+        "Confirm their latest picks before choosing a different captain.");
+      rows.push({ key: String(t.entry), label, tag, rank: valid(t.rank) ? t.rank : null, gap, summary: summary.join(" · "), facts: facts.concat(report.facts), actions });
+    }
+    groups.push({ key: String(league.id), label: clean(league.name) || "Classic league", about: about.join(" · "), rows });
+  }
+  return { groups };
+}
+
+function draftOpponentPlans(live, extra, outlook) {
+  // Draft IDs, Classic IDs and the codes shared by both games are distinct.
+  // Only codes cross the ownership boundary. Predictions use Classic IDs.
+  const list = a => Array.isArray(a) ? a : [];
+  const id = n => Number.isSafeInteger(n) && n > 0;
+  const clean = s => typeof s === "string" ? s.replace(/<[^>]*>|[<>\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g," ").replace(/\s+/g," ").trim().slice(0,70) : "";
+  const d = extra?.draft || live?.draft, me = d?.me?.leagueEntryId, gw = extra?.gw ?? live?.next_event;
+  if (!id(me) || me !== live?.draft?.me?.leagueEntryId || !id(gw) || gw > 38 || d.league?.scoring !== "h") return {groups:[]};
+  const entries = list(d.entries).filter(e => id(e?.leagueEntryId)), people = new Map(entries.map(e => [e.leagueEntryId, e]));
+  if (people.size !== entries.length || !people.has(me) || entries.length < 2) return {groups:[]};
+  const date = s => {
+    const t = Date.parse(s);
+    if (!Number.isFinite(t)) return "time unavailable";
+    const dt = new Date(t + 7200000);
+    return dt.getUTCDate() + " " + "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ")[dt.getUTCMonth()] +
+      " " + dt.toISOString().slice(11,16) + " SAST";
+  };
+  const now = Number.isFinite(extra?.now) ? extra.now : Date.parse(live.players_checked_at || live.fetched_at);
+  const asOf = d.fetched_at || extra?.draftFetchedAt || live.fetched_at;
+  const calendar = new Map(list(d.events).filter(e => id(e?.id)).map(e => [e.id,e]));
+  const week = calendar.get(gw), deadline = Date.parse(week?.deadline_time), cut = Date.parse(week?.waivers_time);
+  const open = now < deadline && gw === d.game?.next_event && d.game.current_event === gw - 1;
+  const fresh = Number.isFinite(Date.parse(asOf)) && Date.parse(asOf) <= now && now - Date.parse(asOf) < 600000;
+  const queue = open && now < cut && d.game.waivers_processed === false;
+  const agency = open && now >= cut && d.game.waivers_processed === true && d.league.transaction_mode === "free-agency";
+  const order = entries.map(e => e.waiverPick);
+  const priority = order.every(x => id(x) && x <= entries.length) && new Set(order).size === entries.length;
+  const myPick = people.get(me).waiverPick, label = i => clean(people.get(i)?.name) || "Rival";
+  const positions = [1,2,3,4], roles = ["","Goalkeepers","Defenders","Midfielders","Forwards"];
+  const games = list(d.matches).filter(m => m && id(m.event) && m.event <= 38 && people.has(m.entry1) && people.has(m.entry2) && m.entry1 !== m.entry2)
+    .sort((a,b) => a.event-b.event);
+  const fixtures = list(live.fixtures).filter(x => x?.event===gw && x.started!==true && x.finished!==true);
+  const teamNames = new Map(list(live.teams).filter(t=>id(t?.id)).map(t=>[t.id,clean(t.short_name)]));
+  const players = new Map(), owner = new Map(), pool = [];
+  for (const o of list(d.ownership)) {
+    if (id(o?.code)) owner.set(o.code,owner.has(o.code)?null:o);
+  }
+  for (const p of list(live.elements)) {
+    if (!id(p?.code) || !id(p.id) || !positions.includes(p.element_type)) continue;
+    const forecast = typeof outlook?.get === "function" ? outlook.get(p.id) : null;
+    const pos = p.element_type, club = clean(forecast?.club) || teamNames.get(p.team);
+    const vs = fixtures.filter(f=>f.team_h===p.team || f.team_a===p.team).map(f=>f.team_h===p.team?f.team_a:f.team_h);
+    const score = forecast?.draftEv;
+    const ready = !!(club && vs.length && forecast?.fit===true && forecast.pos===pos && Number.isFinite(score));
+    const name = (clean(forecast?.name) || clean(p.web_name) || "Player") + (club ? " ("+club+")" : "");
+    players.set(p.code, players.has(p.code) ? null : {name,club,team:p.team,pos,vs,score,ready,flag:forecast?.fit===false});
+  }
+  const byScore = (a,b) => b.score-a.score || a.name.localeCompare(b.name);
+  const names = xs => xs.map(p=>p.name).join(", ");
+  const fixture = p => p.vs.map(t=>teamNames.get(t)).filter(Boolean).join(" + ");
+  const predict = p => p.name+" "+p.score.toFixed(1);
+  const rolesOf = (team,role) => team.filter(p=>p.pos===role && p.ready).sort(byScore);
+  function roster(i) {
+    const codes = list(d.rosters?.[i]);
+    if (codes.length!==15 || new Set(codes).size!==15 || !codes.every(c=>players.get(c) && owner.get(c)?.owner===i && owner.get(c).status==="o")) return [];
+    const group = codes.map(c=>players.get(c));
+    return positions.every(r=>group.filter(p=>p.pos===r).length===[0,2,5,5,3][r]) ? group : [];
+  }
+  // Enumerate legal formations, leaving one keeper and three outfielders.
+  function best(group) {
+    const by = [[],...positions.map(pos=>rolesOf(group,pos))];
+    let answer = null;
+    for (let def=3;def<=5;def++) for (let mid=2;mid<=5;mid++) {
+      const fwd=10-def-mid;
+      if (fwd<1 || fwd>3) continue;
+      const count=[0,1,def,mid,fwd];
+      const xi=positions.flatMap(r=>by[r].slice(0,count[r]));
+      if (xi.length!==11) continue;
+      const score=xi.reduce((s,p)=>s+p.score,0);
+      if (!answer || score>answer.score) answer={xi,score,formation:[def,mid,fwd].join("-")};
+    }
+    return answer;
+  }
+  const mine = roster(me), myXI = best(mine), others = entries.filter(e=>e.leagueEntryId!==me);
+  const bench = mine.filter(p=>p.ready && p.pos!==1 && myXI && !myXI.xi.includes(p)).sort(byScore);
+  const complete = entries.every(e=>roster(e.leagueEntryId).length===15);
+  if (complete && fresh && (queue || agency)) for (const code of new Set(list(d.freeAgents))) {
+    const o=owner.get(code), p=players.get(code);
+    if (p?.ready && o?.status==="a" && o.owned===false && o.owner===null) pool.push(p);
+  }
+  // Limit each shortlist to the two best eligible alternatives per role.
+  const moves=[];
+  for (const pos of positions) {
+    const out = mine.filter(p=>p.pos===pos && !myXI?.xi.includes(p))
+      .sort((a,b)=>Number(b.flag)-Number(a.flag) || Number(a.ready)-Number(b.ready) || a.score-b.score)[0];
+    if (!out) continue;
+    for (const add of rolesOf(pool,pos).slice(0,2)) {
+      const improved=best(mine.filter(p=>p!==out).concat(add));
+      if (!improved || !improved.xi.includes(add) || (myXI && improved.score-myXI.score<0.1)) continue;
+      moves.push({pos,out,add,gain:myXI?improved.score-myXI.score:null});
+    }
+  }
+  moves.sort((a,b)=>(b.gain??b.add.score)-(a.gain??a.add.score));
+  const other = (m,i) => m.entry1===i?m.entry2:m.entry1;
+  const schedule = i => games.filter(m=>m.entry1===i || m.entry2===i);
+  const scores = (m,i) => m.entry1===i?[m.points1,m.points2]:[m.points2,m.points1];
+  const settled = m => m.finished===true && Number.isSafeInteger(m.points1) && Number.isSafeInteger(m.points2);
+  const ahead = m => m.event>=gw && m.finished===false && !m.started && Date.parse(calendar.get(m.event)?.deadline_time)>now;
+  const rows=[];
+  for (const e of others) {
+    const i=e.leagueEntryId, their=schedule(i), upcoming=their.filter(ahead), meetings=their.filter(m=>other(m,i)===me);
+    const next=meetings.find(ahead), direct=next?.event===gw;
+    const recent=their.filter(settled).slice(-5), record=meetings.filter(settled), last=record.at(-1);
+    const form = (xs,team) => xs.map(m=>{const [a,b]=scores(m,team);return a>b?"W":a===b?"D":"L";});
+    const history=form(record,me), standing=list(d.standings).find(t=>t?.leagueEntry===i);
+    const rank=id(standing?.rank)?standing.rank:null;
+    const team=roster(i), rival=best(team), facts=[], actions=[];
+    const factsAdd = (k,v) => facts.push([k,v]);
+    const match = next?"GW"+next.event+" · "+date(calendar.get(next.event)?.deadline_time):"No further meeting on file";
+    factsAdd("Next head-to-head",match);
+    factsAdd("Their next fixtures",upcoming.slice(0,3).map(m=>"GW"+m.event+" v "+(other(m,i)===me?"you":label(other(m,i)))).join(" · ") || "No scheduled games");
+    factsAdd("Your record",record.length?["W","D","L"].map(r=>history.filter(x=>x===r).length+r).join(" ") +
+      " · last GW"+last.event+" "+scores(last,me).join("–")+" (you first)":"No settled meetings");
+    if (recent.length) {
+      const avg=n=>(recent.reduce((s,m)=>s+scores(m,i)[n],0)/recent.length).toFixed(1);
+      factsAdd("Last "+recent.length+" completed",form(recent,i).join(" ")+" · "+avg(0)+" scored, "+avg(1)+" conceded per match");
+    }
+    const aheadOfMe=priority && e.waiverPick < myPick;
+    factsAdd("Waiver order",priority?"You "+myPick+" · "+label(i)+" "+e.waiverPick+" of "+entries.length+" · "+(aheadOfMe?"they go first":"you go first"):"Check order in Draft");
+    if (team.length) {
+      for (const pos of positions) {
+        const options=rolesOf(team,pos);
+        const count=team.filter(p=>p.pos===pos).length;
+        factsAdd(roles[pos],options.length?options.slice(0,2).map(predict).join(" · ")+" · "+options.length+"/"+count+" ready":"No fit projection for GW"+gw);
+      }
+      const flags=team.filter(p=>p.flag);
+      if (flags.length) factsAdd("Check their flags",names(flags));
+      const stack=[...new Set(team.map(p=>p.club))].map(c=>team.filter(p=>p.club===c && p.ready).sort(byScore))
+        .sort((a,b)=>b.length-a.length)[0];
+      if (stack?.length>1) factsAdd("Shared club risk",names(stack)+" depend on the same club result");
+      if (rival && myXI) factsAdd("GW"+gw+" model XIs","You "+myXI.score.toFixed(1)+" · them "+rival.score.toFixed(1)+" · fit players only, no bench substitutions");
+    } else factsAdd("Squad","Incomplete ownership data. Verify the roster in Draft.");
+    const threat=(rival?.xi || team.filter(p=>p.ready)).slice().sort(byScore)[0];
+    if (threat) {
+      const same=mine.filter(p=>p.ready && p.team===threat.team).sort(byScore);
+      const against=mine.filter(p=>p.ready && p.vs.includes(threat.team)).sort(byScore);
+      factsAdd("Your fixture exposure",threat.name+(fixture(threat)?" v "+fixture(threat):"")+
+        (same.length?" · same club "+names(same):"")+(against.length?" · facing them "+names(against):"")+
+        (!same.length && !against.length?" · no fit overlap":""));
+    }
+    if (!direct && next) actions.push("Recheck their roster before GW"+next.event+". GW"+gw+" projections only describe this round.");
+    if (!open) actions.push("Check the current gameweek in Draft before changing your lineup. The saved schedule may have rolled over.");
+    else if (myXI) {
+      const attack=myXI.xi.filter(p=>p.pos>=3).sort(byScore), defence=myXI.xi.filter(p=>p.pos<3);
+      const clash=attack.find(p=>team.some(q=>q.ready && q.pos<3 && p.vs.includes(q.team)));
+      const opposing=clash && team.filter(q=>q.ready && q.pos<3 && clash.vs.includes(q.team)).sort(byScore)[0];
+      const cover=threat && myXI.xi.find(p=>p.team===threat.team && p!==threat);
+      const blocker=threat && defence.find(p=>p.vs.includes(threat.team));
+      const intro=direct?"":"GW"+gw+" comparison. ";
+      if (clash) actions.push(intro+"Start "+clash.name+". A goal against "+opposing.name+" while they are on the pitch can break their clean sheet.");
+      else if (cover) actions.push(intro+"Use "+cover.name+" alongside your best XI. Their "+threat.name+" shares that fixture, so both can benefit from a strong team performance.");
+      else if (blocker && threat.pos>=3) actions.push(intro+"Check "+blocker.name+" before lock. Their "+threat.name+" attacks that clean sheet.");
+      else actions.push(intro+"Start "+attack[0].name+" in the projected "+myXI.formation+"."+(threat?" Track "+threat.name+" as their leading fit option.":""));
+      if (bench.length) actions.push("First outfield reserve · "+bench[0].name+". Substitutions must keep a legal formation.");
+    } else actions.push("Check availability in Draft. A full fit XI cannot be projected for GW"+gw+".");
+    const move=moves[0];
+    if (move && team.length) {
+      const alternate=moves.find(m=>m.pos===move.pos && m.add!==move.add);
+      const sameRole=team.filter(p=>p.pos===move.pos && p.flag);
+      const risk=sameRole.length?" "+sameRole[0].name+" is flagged in that role.":"";
+      actions.push((queue?"Consider a claim by "+date(week.waivers_time):"Check free agency before "+date(week.deadline_time))+
+        " · "+move.add.name+" for "+move.out.name+(move.gain===null?" to complete a fit XI.":" for +"+move.gain.toFixed(1)+" projected XI points.")+
+        risk+(alternate && queue && (aheadOfMe || sameRole.length)?" If taken, check "+alternate.add.name+" for the same drop.":"")+" Check long-term value before releasing a player.");
+    } else if (open) actions.push(!fresh?"Refresh Draft ownership before making claims.":!queue&&!agency?"Check the waiver result before adding a player.":"Keep your squad unless a new same-position option improves the XI.");
+    const tag=direct?"Your GW"+gw+" opponent":next?"Meet GW"+next.event:"No meeting scheduled";
+    const summary=[rank?"#"+rank:"",Number.isInteger(standing?.total)?standing.total+" league pts":"",threat?"Watch "+predict(threat):"Check roster"].filter(Boolean).join(" · ");
+    rows.push({key:String(i),label:label(i),tag,summary,rank,facts,actions,meeting:next?.event||null});
+  }
+  rows.sort((a,b)=>(a.meeting??99)-(b.meeting??99) || (a.rank??99)-(b.rank??99));
+  return {groups:[{key:"draft",label:"Draft head-to-head",about:"GW"+gw+" projected points · squads and order as of "+date(asOf)+
+    " · "+(queue?"waivers "+date(week.waivers_time):"deadline "+date(week?.deadline_time))+" · recheck availability in Draft",rows}]};
+}
+
+function knockoutOpponentPlans(live, extra, outlook) {
+  // Keep competition scores separate from squad projections. Fixtures can include
+  // an official league-average side and a cup bye, neither of which has picks.
+  const source = extra?.fixtures, me = live?.entry?.id;
+  const list = a => Array.isArray(a) ? a : [];
+  const int = Number.isSafeInteger, id = n => int(n) && n > 0, week = n => id(n) && n <= 38;
+  const clean = s => typeof s === "string" ? s.replace(/<[^>]*>|[<>\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g, " ").replace(/\s+/g, " ").trim().slice(0, 96) : "";
+  const result = { h2h: [], cups: [], pendingCups: [] };
+  if (!id(me) || !week(source?.gw)) return result;
+  const gw = source.gw, target = week(extra?.gw) ? extra.gw : gw + 1;
+  const calendar = new Map(list(live.events).filter(e => week(e?.id)).map(e => [e.id, e.deadline_time]));
+  const pts = n => n + (Math.abs(n) === 1 ? " pt" : " pts");
+  const stamp = m => Date.parse(m.deadline || calendar.get(m.gw));
+  const open = m => m.gw >= target && m.gw > gw && Number.isFinite(extra.now) &&
+    Number.isFinite(stamp(m)) && stamp(m) > extra.now && (!calendar.has(m.gw) || stamp(m) === Date.parse(calendar.get(m.gw)));
+  const when = m => {
+    if (!Number.isFinite(stamp(m))) return "GW" + m.gw;
+    const at = new Date(stamp(m) + 7200000).toISOString();
+    return "GW" + m.gw + " · " + at.slice(0,10) + " " + at.slice(11,16) + " SAST";
+  };
+  function settled(m) {
+    if (!week(m.gw) || m.gw > gw || !int(m.mine) || !int(m.theirs) ||
+        (Number.isFinite(extra.now) && stamp(m) > extra.now)) return false;
+    return m.mine === m.theirs ? ["won","draw","lost"].includes(m.status) :
+      m.status === (m.mine > m.theirs ? "won" : "lost");
+  }
+  const score = m => "GW" + m.gw + " · " + m.mine + "–" + m.theirs + " · " + m.status +
+    (m.mine === m.theirs && m.status !== "draw" ? " on a tiebreak" : "");
+  const form = rows => rows.map(m => ({won:"W",draw:"D",lost:"L"})[m.status]).join(" ");
+  const nextFirst = (a,b) => Number(b.tag === "Next") - Number(a.tag === "Next") || (a.rank || Infinity) - (b.rank || Infinity);
+  const validFixture = m => week(m?.gw) && m.opponent !== me && (id(m.opponent) || (m.average === true && m.opponent == null));
+  for (const table of list(source.tables)) {
+    const label = clean(table?.label);
+    if (!label) continue;
+    const grid = list(table.standings).filter(t => t && id(t.rank) && int(t.total) && (id(t.entry) || (t.average === true && t.entry == null)));
+    const ids = new Set(), repeated = new Set();
+    for (const t of grid) { if (ids.has(t.entry)) repeated.add(t.entry); ids.add(t.entry); }
+    const pool = grid.filter(t => !repeated.has(t.entry));
+    const mine = pool.find(t => t.entry === me);
+    const closest = mine && pool.filter(t => t.entry && t.rank < mine.rank).sort((a,b) => b.rank-a.rank)[0];
+    const schedule = list(source.h2h).filter(m => validFixture(m) && m.label === table.label).sort((a,b) => a.gw-b.gw);
+    const recent = schedule.filter(settled).slice(-5);
+    const focus = schedule.filter(m => m.gw === target && m.status === "pending" && open(m));
+    const next = focus.length === 1 ? focus[0] : null;
+    const about = [mine ? "You #" + mine.rank + " · " + pts(mine.total) : "Your position unavailable"];
+    if (recent.length) about.push("Your last " + recent.length + " · " + form(recent));
+    if (next) about.push("GW" + target + " vs " + (next.average ? "Gameweek average" : clean(next.team) || "assigned rival"));
+    if (table.complete === false) about.push("Partial standings");
+    const rows = [];
+    for (const t of pool) {
+      if (t.entry === me) continue;
+      const average = t.entry == null;
+      const fixtures = schedule.filter(m => average ? m.average : m.opponent === t.entry);
+      const past = fixtures.filter(settled), future = fixtures.filter(m => m.status === "pending" && open(m));
+      const pending = fixtures.filter(m => m.status === "pending" && !open(m) && m.gw <= gw);
+      const direct = !!next && fixtures.includes(next);
+      const gap = mine ? t.total - mine.total : null;
+      const tag = direct ? "Next" : average ? "Average" : t === closest ? "Target" :
+        gap == null ? "Rival" : gap > 0 ? "Chase" : gap < 0 ? "Defend" : "Level";
+      const facts = [], actions = [];
+      const summary = ["#" + t.rank, pts(t.total), gap == null ? "Gap unknown" :
+        gap === 0 ? "Level on league points" : pts(Math.abs(gap)) + (gap > 0 ? " ahead" : " behind")];
+      if (future.length) {
+        summary.push("Meet GW" + future[0].gw);
+        facts.push(["Upcoming meetings", future.map(when).join(" · ")]);
+      }
+      if (pending.length) facts.push(["Awaiting results", pending.map(m => "GW" + m.gw).join(", ")]);
+      if ([t.matches_played,t.matches_won,t.matches_drawn,t.matches_lost].every(n => int(n) && n >= 0) &&
+          t.matches_played === t.matches_won + t.matches_drawn + t.matches_lost) {
+        facts.push(["Record", t.matches_won + "W · " + t.matches_drawn + "D · " + t.matches_lost + "L in " + t.matches_played]);
+      }
+      if (int(t.points_for)) facts.push(["Points for", pts(t.points_for) + (int(mine?.points_for) ? " vs your " + pts(mine.points_for) : "")]);
+      facts.push(["Your meetings", past.length ? past.map(score).join(" · ") : "No completed meeting in this schedule"]);
+      if (id(table.knockoutRounds)) facts.push(["Knockouts", table.knockoutRounds + " rounds · opponents depend on qualification"]);
+      if (direct) {
+        actions.push(average ? "Beat the gameweek average after transfer costs. Prioritise reliable starters and captaincy." :
+          "Beat their net score by 1 point to win. A four-point hit requires a five-point edge before costs if they take no hits.");
+        if (gap > 0 && gap <= 3) actions.push("A win from this table " + (gap === 3 ? "levels the league points." : "puts you ahead on league points."));
+        if (gap === 0) actions.push("A draw leaves you level on league points. Check the official order after the round.");
+      } else if (next && !average && mine) {
+        if (gap > 0) actions.push(gap > 3 ? "One win cannot close this gap. Prioritise your scheduled opponent." :
+          "A win while they lose " + (gap === 3 ? "levels the league points." : "moves you ahead on league points."));
+        else if (gap < 0) actions.push("Match their league result to retain the gap. Plan against your actual fixture first.");
+        else actions.push("Earn more league points this round to move ahead outright.");
+      }
+      if (!actions.length) actions.push(future.length ? "Recheck the fixture and team news before that deadline." :
+        pending.length ? "Wait for the official result before updating the record." : "No further meeting is confirmed. Check the next draw.");
+      rows.push({key: average ? "average" : String(t.entry), label: average ? "Gameweek average" : clean(t.entry_name) || "Team #" + t.rank,
+        tag, rank:t.rank, summary:summary.join(" · "), facts, actions});
+    }
+    result.h2h.push({key:label, label:clean(table.name) || label, about:about.join(" · "), rows:rows.sort(nextFirst)});
+  }
+  const cups = new Map();
+  for (const m of list(source.cups)) {
+    if (!week(m?.gw) || !clean(m.label) || m.opponent === me) continue;
+    const bye = m.status === "bye", final = !bye && settled(m) && m.status !== "draw";
+    const upcoming = !bye && !final && m.status === "pending" && open(m);
+    const name = clean(m.label);
+    if (!cups.has(name)) cups.set(name, {key:name, label:name, about:"Knockout · published ties only", rows:[]});
+    const tag = bye ? "Bye" : final ? (m.status === "won" ? "Won" : "Out") : upcoming ? "Next" : "Pending";
+    const status = bye ? "No opponent this round" : final ? score(m) : upcoming ? "Awaiting kick-off" : "Result unconfirmed";
+    const facts = [["Deadline",when(m)], ["Result",status]];
+    const actions = [bye ? "No matchup to cover. Wait for the next draw." :
+      final ? (m.status === "won" ? "Check for the next published opponent." : "Eliminated from this cup. Focus on your remaining competitions.") :
+      upcoming ? "Compare net points after transfer costs. Aim to win outright." :
+      "Picks are locked or timing is unconfirmed. Wait for the published winner."];
+    const row = { key:id(m.opponent) ? String(m.opponent) : "round-" + m.gw, label:bye ? "Bye" : clean(m.team) || "Opponent pending",
+      tag, rank:null, summary:["GW" + m.gw,clean(m.round),final ? m.mine+"–"+m.theirs : status].filter(Boolean).join(" · "), facts, actions };
+    cups.get(name).rows.push(row);
+  }
+  result.cups = Array.from(cups.values());
+  for (const group of result.cups) group.rows.sort(nextFirst);
+  result.pendingCups = list(source.pendingCups).map(clean).filter(Boolean);
+  return result;
+}
+
+function poolOpponentPlans(live, extra, outlook) {
+  // Only the reviewed pool supplies membership and results. A public table
+  // can supply a team label, never eligibility or a Survivor score.
+  const list = x => Array.isArray(x) ? x : [];
+  const int = Number.isSafeInteger, id = n => int(n) && n > 0, week = n => id(n) && n <= 38;
+  const pool = live?.survivor, me = live?.entry?.id, from = SURVIVOR.from;
+  const members = list(pool?.members), none = {groups:[]};
+  if (pool?.id !== SURVIVOR.id || !id(me) || !week(from) || !week(live.current_event) ||
+      members.length < 2 || members.some(m=>!id(m?.entry)) || new Set(members.map(m=>m.entry)).size!==members.length ||
+      !members.some(m=>m.entry===me)) return none;
+  const clean = s => typeof s === "string" ? s.replace(/<[^>]*>|[<>\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g," ").replace(/\s+/g," ").trim().slice(0,70) : "";
+  const names = new Map();
+  for (const table of [...list(live.leagues), ...list(extra?.leagues)]) {
+    for (const r of list(table?.standings)) {
+      const name=clean(r?.entry_name);
+      if (id(r?.entry) && name && name!==String(r.entry)) names.set(r.entry,name);
+    }
+  }
+  const player = new Map(members.map(m=>[m.entry,m]));
+  const settled = list(live.events).filter(e=>week(e?.id) && e.id<=live.current_event && e.finished===true);
+  const end = Math.max(0,...settled.map(e=>e.id));
+  const projected = week(extra?.gw) && extra.gw>end && Number.isFinite(extra.now) &&
+    Date.parse(list(live.events).find(e=>e?.id===extra.gw)?.deadline_time)>extra.now;
+  const points = n => n + (Math.abs(n)===1?" pt":" pts");
+  const signed = n => (n>0?"+":"")+points(n);
+  const rounds=[], out=new Map();
+  let alive=members.map(m=>m.entry), missing=0;
+  // The replay skips incomplete rounds. Stop at the first gap, because
+  // later eliminations could change once the missing score arrives.
+  for (let g=from;g<=end && alive.length>1;g++) {
+    const scores=new Map(), active=alive.slice();
+    for (const i of active) {
+      const m=player.get(i), weekScores=list(m.gws).filter(x=>Array.isArray(x) && x[0]===g);
+      if (weekScores.length!==1) continue;
+      const [,gross,cost]=weekScores[0];
+      if (!int(gross) || !int(cost) || cost<0 || cost%4!==0 || !int(gross-cost)) continue;
+      const net=survivorNet(m,g);
+      if (net===gross-cost) scores.set(i,{gross,cost,net});
+    }
+    if (scores.size!==active.length || settled.filter(e=>e.id===g).length!==1) {missing=g; break;}
+    const low=Math.min(...[...scores.values()].map(x=>x.net));
+    const lowCount=active.filter(i=>scores.get(i).net===low).length;
+    const replay=survivorReplay(active.map(i=>player.get(i)),g,g);
+    const round={gw:g,scores,low,lowCount,allTied:lowCount===active.length};
+    rounds.push(round);
+    for (const eliminated of replay.out) out.set(eliminated.entry,round);
+    alive=replay.alive;
+  }
+  const through=rounds.at(-1)?.gw, ownExit=out.get(me), complete=alive.length===1;
+  const about=[
+    through?"Replayed through GW"+through:"Eliminations start GW"+from,
+    missing?"GW"+missing+" incomplete":complete?"One remaining":alive.length+" of "+members.length+" remain",
+    ownExit?"You went out GW"+ownExit.gw:missing?"Your status is pending":complete?"You are last standing":"You are still in",
+    "Lowest weekly net score exits. Tied lows all exit unless everyone ties, when nobody exits. Confirm this assumed rule with the organiser."
+  ].join(" · ");
+  function squad(raw) {
+    const picks=list(raw?.picks);
+    if (!through || raw?.active_chip==="freehit" || (raw?.event!=null && raw.event!==through) ||
+      picks.length!==15 || picks.some(p=>!id(p?.element))) return null;
+    const ids=new Set(picks.map(p=>p.element));
+    return ids.size===15?ids:null;
+  }
+  const ours=squad(live.picks?.[through]);
+  const rows=[];
+  for (const member of members) {
+    const i=member.entry;
+    if (i===me) continue;
+    const exit=out.get(i), history=rounds.filter(r=>r.scores.has(i)), latest=history.at(-1), recent=history.slice(-5);
+    const tag=exit?"Out GW"+exit.gw:missing?"Pending":complete?"Last standing":through?"Still in":"Awaiting first round";
+    const facts=[], actions=[], summary=[];
+    if (latest) {
+      const mark=latest.scores.get(i), safe=mark.net-latest.low;
+      summary.push("GW"+latest.gw+" · "+points(mark.net)+" net",latest.allTied?"All tied":exit?"Lowest score":signed(safe)+" above low");
+      facts.push(["GW"+latest.gw+" breakdown",mark.gross+" gross − "+mark.cost+" in hits = "+mark.net+" net"]);
+      facts.push(["Pool low",points(latest.low)+(latest.allTied?" · everyone tied, no exit":latest.lowCount>1?" · "+latest.lowCount+" tied at the bottom":" · one exit")]);
+      const owner=latest.scores.get(me);
+      if (owner) facts.push(["Your comparison",points(owner.net)+" net · "+signed(owner.net-mark.net)+" against this rival"]);
+      const net=recent.map(r=>r.scores.get(i).net);
+      const avg=net.reduce((a,b)=>a+b,0)/net.length;
+      facts.push(["Last "+recent.length+" active rounds",net.join(" · ")+" net · "+avg.toFixed(1)+" average"]);
+      facts.push(["Transfer costs",points(recent.reduce((a,r)=>a+r.scores.get(i).cost,0))+" across these rounds"]);
+      const narrow=recent.filter(r=>!r.allTied && r.scores.get(i).net>r.low && r.scores.get(i).net-r.low<=4).length;
+      if (narrow) facts.push(["Close escapes",narrow+" of those rounds within four points of elimination"]);
+    } else summary.push("No complete elimination round");
+    if (exit) {
+      actions.push("Under the assumed rule this team left in GW"+exit.gw+". Do not spend a transfer covering them for Survivor.");
+    } else if (ownExit) {
+      actions.push("Your replay ended in GW"+ownExit.gw+". Confirm that result with the organiser before making Survivor moves.");
+    } else if (missing || !latest) {
+      actions.push(missing?"Wait for complete GW"+missing+" results before using the elimination list.":"Wait for the first settled round. League totals do not set the weekly cutoff.");
+    } else {
+      const last=live.rivals?.[i], opponent=last?.event===through?squad(last):null;
+      if (ours && opponent) {
+        const shared=[...ours].filter(p=>opponent.has(p)).length;
+        facts.push(["GW"+through+" overlap",shared+" of 15 players in common"]);
+        if (projected && typeof outlook?.get==="function") {
+          const edge=[...ours].filter(p=>!opponent.has(p)).map(p=>outlook.get(p))
+            .filter(p=>p?.fit===true && Number.isFinite(p.ev) && clean(p.name)).sort((a,b)=>b.ev-a.ev)[0];
+          if (edge) actions.push("Check "+clean(edge.name)+" for a GW"+extra.gw+" start. They were unique to you in this pairing in GW"+through+".");
+        }
+      }
+      const benchmark=latest.scores.get(i).net;
+      actions.push("If this rival repeats "+benchmark+" net, "+(benchmark+1)+" gross without a hit or "+(benchmark+5)+" with a four-point hit beats them. Use this as a hypothetical benchmark.");
+      actions.push("Beat any one remaining rival on net points to avoid the bottom. Prioritise reliable minutes and bench cover over chasing the leader.");
+    }
+    rows.push({key:String(i),label:names.get(i)||"Pool team "+(rows.length+1),tag,rank:null,summary:summary.join(" · "),facts,actions});
+  }
+  rows.sort((a,b)=>Number(a.tag.startsWith("Out ")) - Number(b.tag.startsWith("Out ")) || a.label.localeCompare(b.label));
+  return {groups:[{key:String(pool.id),label:"Survivor",about,rows}]};
+}
+
+// ---------------------------------------------------------------- weekly points
+function weeklyCandidates(players, options) {
+  // Single-week points. Caller supplies expected values with availability
+  // already included, and the selling price for every retained Classic player.
+  try {
+    const id = n => Number.isSafeInteger(n) && n > 0;
+    const money = n => Number.isSafeInteger(n) && n >= 0 && n <= 100000;
+    const o = options, owned = new Set(o.owned);
+    if (!Array.isArray(players) || players.length > 2000 || !Array.isArray(o.owned) ||
+        o.owned.length !== 15 || owned.size !== 15 || !o.owned.every(id)) return [];
+    for (const k of ["draft","unlimited","holdOnly"]) if (o[k] !== undefined && typeof o[k] !== "boolean") return [];
+    const draft = !!o.draft, holdOnly = draft || !!o.holdOnly;
+    const rebuild = !holdOnly && !!o.unlimited;
+    if (!draft && (!money(o.budget) || (!holdOnly && !rebuild &&
+        (!Number.isSafeInteger(o.free) || o.free < 0 || o.free > 5)))) return [];
+    if (!holdOnly && !rebuild && o.canSwap != null && typeof o.canSwap !== "function") return [];
+    const by = new Map(), pool = [[],[],[],[],[]], shape = [0,2,5,5,3];
+    const available = p => p.fit && (p.pStart === undefined || p.pStart >= 0.5);
+    const eligible = p => p.p >= 3 && p.captain === true;
+    const price = p => draft ? 0 : p.cost;
+    const quality = (a,b) => b.ev - a.ev || price(a) - price(b) || a.id - b.id;
+    for (const p of players) {
+      if (!p || !id(p.id) || by.has(p.id) || !id(p.p) || p.p > 4 ||
+          typeof p.t !== "string" || !p.t.trim() || !Number.isFinite(p.ev) || Math.abs(p.ev)>1000 ||
+          typeof p.fit !== "boolean" || (!draft && (!money(p.cost) || !p.cost || typeof p.captain !== "boolean")) ||
+          (p.pStart !== undefined && (!Number.isFinite(p.pStart) || p.pStart < 0 || p.pStart > 1)) ||
+          (p.buy !== undefined && typeof p.buy !== "boolean") ||
+          (p.sell !== undefined && typeof p.sell !== "boolean")) return [];
+      by.set(p.id,p);
+      if (available(p) && (owned.has(p.id) || p.buy !== false)) pool[p.p].push(p);
+    }
+    const home = o.owned.map(i => by.get(i));
+    if (home.some(p => !p) || shape.some((n,k) => home.filter(p => p.p === k).length !== n)) return [];
+    const byTeam = team => {
+      const counts = new Map();
+      for (const p of team) counts.set(p.t, (counts.get(p.t) || 0) + 1);
+      return counts;
+    };
+    const expense = team => team.reduce((s,p) => s + price(p),0);
+    const valid = team => draft || (expense(team) <= o.budget && [...byTeam(team).values()].every(v => v <= 3));
+    for (const q of pool) q.sort(quality);
+    const formations = [];
+    for (let d=3; d<=5; d++) for (let m=2; m<=5; m++) {
+      const f=10-d-m;
+      if (f>=1 && f<=3) formations.push([0,1,d,m,f]);
+    }
+    const order = (a,b) => b.net-a.net || a.moves-b.moves || a.cost-b.cost;
+    const records = new Map();
+    function lineups(team, all) {
+      if (!valid(team)) return null;
+      const groups=[[],[],[],[],[]];
+      for (const p of team) if (available(p)) groups[p.p].push(p);
+      for (const q of groups) q.sort(quality);
+      const moves=team.reduce((n,p)=>n+Number(!owned.has(p.id)),0);
+      const hit=holdOnly || rebuild ? 0 : 4*Math.max(0,moves-o.free);
+      const cost=expense(team);
+      let best=null;
+      for (const form of formations) {
+        if (form.some((n,k)=>n>groups[k].length)) continue;
+        const xi=[];
+        for (let k=1; k<=4; k++) for (let j=0; j<form[k]; j++) xi.push(groups[k][j]);
+        // If the top scorers in a role cannot wear the armband, compare
+        // starting that role's best eligible attacker with the other role.
+        let armband=null, extra=-Infinity, replace=-1;
+        if (!draft) {
+          for (const k of [3,4]) {
+            const p=groups[k].find(eligible);
+            if (!p) continue;
+            const j=xi.includes(p) ? -1 : k===3 ? 10-form[4] : 10;
+            const gain=p.ev+(j<0 ? 0 : p.ev-xi[j].ev);
+            if (gain>extra) { armband=p; extra=gain; replace=j; }
+          }
+          if (!armband) continue;
+          if (replace>=0) xi[replace]=armband;
+        }
+        const net=xi.reduce((n,p)=>n+p.ev,0)+(armband ? armband.ev : 0)-hit;
+        if (!all && best && net<=best.net) continue;
+        const bench=team.filter(p=>!xi.includes(p)).sort((a,b)=>Number(a.p===1)-Number(b.p===1) ||
+          Number(available(b))-Number(available(a)) || quality(a,b));
+        const vice=armband ? xi.filter(p=>p!==armband).sort(quality)[0] : null;
+        const row={xi:xi.map(p=>p.id),bench:bench.map(p=>p.id),captain:armband?.id ?? null,
+          vice:vice?.id ?? null,hit,net,moves,cost};
+        if (all) remember(row);
+        if (!best || order(row,best)<0) best=row;
+      }
+      if (!all && best) remember(best);
+      return best;
+    }
+    function remember(row) {
+      const key=row.xi.slice().sort((a,b)=>a-b).join(",");
+      const prior=records.get(key);
+      if (!prior || order(row,prior)<0) records.set(key,row);
+    }
+    const held=lineups(home,true);
+    if (holdOnly) return [...records.values()].sort(order);
+    // In a two-player exchange the second buy can block at most one
+    // additional club. A candidate dominated on price and expected points
+    // by available replacements from two clubs cannot improve the score.
+    function choices(list,clubs) {
+      const result=[], low=[{a:Infinity,b:Infinity},{a:Infinity,b:Infinity}];
+      for (const p of list) {
+        if (p.cost>o.budget || clubs.get(p.t)>=3) continue;
+        const best=low[Number(eligible(p))];
+        if (p.cost>=best.b) continue;
+        result.push(p);
+        if (p.cost<best.a) {
+          if (p.t!==best.club) best.b=best.a;
+          best.a=p.cost; best.club=p.t;
+        } else if (p.t!==best.club) best.b=p.cost;
+      }
+      return result;
+    }
+    // Compile the eight legal formations once per outgoing set. The
+    // incoming players can contribute from the XI, the bench or as captain.
+    function search(team, pairs) {
+      const heldIds=new Set(team.map(p=>p.id));
+      const eligibleOut=team.map(p => rebuild ? p.sell!==false || !owned.has(p.id) : p.sell!==false);
+      const optionsBySlot=team.map((p,i)=>eligibleOut[i] ? pool[p.p].filter(q=>
+        !heldIds.has(q.id) && (rebuild || !o.canSwap || o.canSwap(p,q)===true)) : []);
+      let winner=null;
+      for (let i=0; i<15; i++) for (let j=i; j<(pairs?15:i+1); j++) {
+        if (!optionsBySlot[i].length || !optionsBySlot[j].length) continue;
+        const kept=team.filter((p,k)=>k!==i && k!==j);
+        const spare=o.budget-expense(kept), clubs=byTeam(kept);
+        if (spare<=0 || [...clubs.values()].some(v=>v>3)) continue;
+        const first=choices(optionsBySlot[i],clubs);
+        const second=j===i ? [null] : choices(optionsBySlot[j],clubs);
+        const roles=[[],[],[],[],[]];
+        for (const p of kept) if (available(p)) roles[p.p].push(p);
+        for (const q of roles) q.sort(quality);
+        const plain=[-Infinity,-Infinity,-Infinity,-Infinity], captained=plain.slice();
+        for (let mask=0;mask<(j===i?2:4);mask++) for (const f of formations) {
+          let total=0, bonus=-Infinity;
+          for (let k=1;k<=4;k++) {
+            const n=f[k]-Number(!!(mask&1)&&team[i].p===k)-Number(!!(mask&2)&&team[j].p===k);
+            const q=roles[k];
+            if (n<0 || n>q.length) { total=-Infinity; break; }
+            for (let v=0;v<n;v++) total+=q[v].ev;
+            const cap=n>0 && k>=3 && q.find(eligible);
+            if (cap) bonus=Math.max(bonus,cap.ev+Math.min(0,cap.ev-q[n-1].ev));
+          }
+          plain[mask]=Math.max(plain[mask],total);
+          captained[mask]=Math.max(captained[mask],total+bonus);
+        }
+        let top=-Infinity, min=Infinity, a=null, b=null;
+        for (const x of first) {
+          if (x.cost>spare) continue;
+          const cx=eligible(x)?x.ev:-Infinity;
+          const base=Math.max(captained[0], x.ev+Math.max(captained[1],plain[1]+cx));
+          for (const y of second) {
+            const cost=x.cost+(y ? y.cost : 0);
+            if (cost>spare || x===y || (y && x.t===y.t && clubs.get(x.t)>=2)) continue;
+            let score=base;
+            if (y) {
+              const cy=eligible(y)?y.ev:-Infinity;
+              score=Math.max(score,y.ev+Math.max(captained[2],plain[2]+cy),
+                x.ev+y.ev+Math.max(captained[3],plain[3]+Math.max(cx,cy)));
+            }
+            if (score>top || (score===top && cost<min)) { top=score; min=cost; a=x; b=y; }
+          }
+        }
+        if (!a || !Number.isFinite(top)) continue;
+        const next=lineups(b ? kept.concat(a,b) : kept.concat(a),false);
+        if (next && (!winner || order(next,winner)<0)) winner=next;
+      }
+      return winner;
+    }
+    if (!rebuild) search(home,true);
+    else {
+      // Unlimited is a bounded search from low-cost and held seeds. This is
+      // a comparison for an already selected chip, never a chip trigger.
+      const fixed=home.filter(p=>p.sell===false);
+      const cheap=pool.map(q=>q.slice().sort((a,b)=>a.cost-b.cost || quality(a,b)));
+      const seeds=[home], seen=new Set();
+      for (const orderOfRoles of [[1,2,3,4],[4,3,2,1],[3,4,1,2],[2,1,4,3]]) {
+        const team=fixed.slice(), counts=byTeam(team);
+        for (const k of orderOfRoles) {
+          let missing=shape[k]-fixed.filter(p=>p.p===k).length;
+          for (const p of cheap[k]) {
+            if (!missing) break;
+            if (counts.get(p.t)>=3 || fixed.includes(p)) continue;
+            team.push(p); counts.set(p.t,(counts.get(p.t)||0)+1); missing--;
+          }
+        }
+        if (team.length===15 && valid(team)) seeds.push(team);
+      }
+      for (const seed of seeds) {
+        let team=seed, prior=lineups(team,false);
+        for (let step=0; step<18; step++) {
+          const sig=team.map(p=>p.id).sort((a,b)=>a-b).join(",");
+          if (seen.has(sig)) break;
+          seen.add(sig);
+          let next=search(team,false);
+          if (!next || (prior && order(next,prior)>=0)) next=search(team,true);
+          if (!next || (prior && order(next,prior)>=0)) break;
+          prior=next;
+          team=next.xi.concat(next.bench).map(n=>by.get(n));
+        }
+      }
+    }
+    const out=[...records.values()].sort(order);
+    if (out.length) lineups(out[0].xi.concat(out[0].bench).map(n=>by.get(n)),true);
+    const ranked=[...records.values()].sort(order).slice(0,30);
+    if (held && !ranked.some(r=>r.moves===0)) {
+      if (ranked.length===30) ranked.pop();
+      ranked.push(held); ranked.sort(order);
+    }
+    return ranked;
+  } catch { return []; }
+}
+
+function weeklyRisk(E, players, gw, candidates, options) {
+  // Use one fixture simulation per pass, shared by the XIs, including subs
+  // and vice fallback. The second pass uses a separate seed so the draws
+  // that picked the challenger are never the draws reported on screen.
+  try {
+    const int = Number.isSafeInteger, finite = Number.isFinite;
+    if (!E || typeof E.simulate !== "function" || !Array.isArray(players) ||
+        !int(gw) || gw < 1 || gw > 38 || !Array.isArray(candidates) || !candidates.length ||
+        !options || typeof options.draft !== "boolean") return null;
+    const draft = options.draft, target = options.target;
+    if (target != null && (!int(target) || target < 1)) return null;
+    const byId = new Map();
+    for (const p of players) {
+      if (!p || !int(p.id) || p.id < 1 || byId.has(p.id)) return null;
+      byId.set(p.id, p);
+    }
+    const allowed = options.captains == null ? null : new Set(options.captains);
+    function eligible(id) {
+      const p = byId.get(id);
+      return p && (p.p === 3 || p.p === 4) && p.st === "a" &&
+        (p.cop == null || p.cop === 100) && (!allowed || allowed.has(id));
+    }
+    const base = [], seen = new Set();
+    let hold = null;
+    for (const c of candidates) {
+      if (!c || !Array.isArray(c.xi) || !Array.isArray(c.bench) ||
+          c.xi.length !== 11 || c.bench.length !== 4 || !finite(c.net) ||
+          !int(c.hit) || c.hit < 0 || c.hit % 4 !== 0 || !int(c.moves) ||
+          c.moves < 0 || c.moves > 15 || c.hit > 4 * c.moves) return null;
+      if (draft ? (c.captain !== null || c.vice !== null || c.hit !== 0 || c.moves !== 0) :
+          (!eligible(c.captain) || c.captain === c.vice || !c.xi.includes(c.captain) ||
+           !c.xi.includes(c.vice))) return null;
+      const ids = c.xi.concat(c.bench), roles = [0,0,0,0,0];
+      if (new Set(ids).size !== 15) return null;
+      for (let i = 0; i < ids.length; i++) {
+        const p = byId.get(ids[i]);
+        if (!p || !int(p.p) || p.p < 1 || p.p > 4) return null;
+        roles[p.p]++;
+        if (i === 10 && (roles[1] !== 1 || roles[2] < 3 || roles[3] < 2 || roles[4] < 1)) return null;
+      }
+      if (roles.join() !== "0,2,5,5,3" || byId.get(c.bench[3]).p !== 1) return null;
+      if (!c.moves && !hold) hold = c;
+      // Reserve a place for the best no-transfer plan even when its mean
+      // ranks below the first five. A different bench alone takes no slot.
+      const key = c.xi.slice().sort((a,b) => a - b).join();
+      if (base.length < 5 && !seen.has(key)) { seen.add(key); base.push(c); }
+    }
+    if (hold && !base.includes(hold)) base.push(hold);
+    const primary = base[0], shortlist = base.slice();
+    if (!draft && typeof E.ep === "function") {
+      for (const c of base) {
+        const ev = id => E.ep(byId.get(id), gw);
+        const reserves = c.xi.filter(id => id !== c.captain && eligible(id) && finite(ev(id)) && ev(id) > 0)
+          .sort((a,b) => ev(b) - ev(a) || a - b).slice(0,2);
+        if (!finite(ev(c.captain))) return null;
+        for (const next of reserves) {
+          // Switch the added captain copy only. Expected points already
+          // include availability, and c.net already includes transfer costs.
+          shortlist.push({...c, captain:next, vice:c.captain, net:c.net + ev(next) - ev(c.captain)});
+        }
+      }
+    }
+    function evaluate(plans, n, seed) {
+      const player = id => byId.get(id);
+      const sides = plans.map(c => ({
+        xi:c.xi.map(player), bench:c.bench.slice(0,3).map(player), benchGk:player(c.bench[3]),
+        captain:draft ? null : player(c.captain), vice:draft ? null : player(c.vice), tc:false
+      }));
+      const scores = E.simulate(gw, sides, n, seed);
+      if (!scores || scores.length !== plans.length) throw new Error("Missing simulations");
+      return plans.map((candidate,k) => {
+        const draws = scores[k];
+        if (!draws || draws.length !== n) throw new Error("Incomplete simulations");
+        const net = new Float64Array(n);
+        let hits = target == null ? null : 0;
+        for (let i = 0; i < n; i++) {
+          if (!int(draws[i])) throw new Error("Invalid simulation");
+          net[i] = draws[i] - candidate.hit;
+          if (target != null && net[i] >= target) hits++;
+        }
+        net.sort();
+        const q = percent => net[Math.ceil(n * percent / 100) - 1];
+        return {candidate, p10:q(10), p50:q(50), p90:q(90), p99:q(99),
+          above:hits == null ? null : hits / n, hits, n};
+      });
+    }
+    const seed = 71291 + 31 * gw + (draft ? 1 : 0);
+    const compare = (a,b) => b.p99 - a.p99 || b.p90 - a.p90 || b.candidate.net - a.candidate.net;
+    const contender = shortlist.length === 1 ? primary : evaluate(shortlist,1024,seed).sort(compare)[0].candidate;
+    const finalists = [...new Set([primary,contender,hold].filter(Boolean))];
+    const final = evaluate(finalists,4096,seed + 10007);
+    const best = final[0], challenge = final.find(r => r.candidate === contender);
+    return {primary:best, upside:compare(challenge,best) < 0 ? challenge : best,
+      hold:final.find(r => r.candidate === hold) || null, count:shortlist.length};
+  } catch (error) { return null; }
+}
+
+function weeklyWindow(mc, now) {
+  try {
+    const data = mc.MC, first = data.gw.next, weeks = data.gw.events;
+    const stamp = g => weeks.find(e => e.id === g)?.dl;
+    if (!Number.isFinite(now) || !Number.isSafeInteger(first) || now < Date.parse(data.asOf) ||
+        !Number.isFinite(Date.parse(stamp(first)))) return null;
+    const gw = now < Date.parse(stamp(first)) ? first : first + 1;
+    const deadline = stamp(gw);
+    if (gw < 1 || gw > 38 || !(Date.parse(deadline) > now)) return null;
+    return {gw, deadline};
+  } catch { return null; }
+}
+
+function weeklySampleValid(data, windowInfo, now) {
+  if (!windowInfo || !data || !Number.isFinite(now)) return false;
+  const stamp = Date.parse(data.checked), expires = Date.parse(data.expires);
+  return data.gw === windowInfo.gw && data.deadline === windowInfo.deadline &&
+    stamp <= now + 30000 && now < expires && expires > stamp &&
+    now - stamp < 600000 && expires <= Date.parse(windowInfo.deadline) &&
+    Array.isArray(data.flagged) && Array.isArray(data.scores);
+}
+
+function weeklyBenchmarks(mc, sample, draft, gw) {
+  // A season's largest official score is a benchmark only. It cannot
+  // establish the highest score across earlier seasons or a future winner.
+  const empty = {best:null, mine:null, count:0, target:null};
+  try {
+    const data = mc.MC, rows = [];
+    const valid = Number.isSafeInteger;
+    if (draft) {
+      for (const r of data.draft.matches) {
+        if (r.fin !== true || !valid(r.gw) || r.gw >= gw || !valid(r.ap) || !valid(r.bp)) continue;
+        rows.push({gw:r.gw, high:Math.max(r.ap,r.bp),
+          mine:r.a === data.draft.me ? r.ap : r.b === data.draft.me ? r.bp : null});
+      }
+    } else if (sample) rows.push(...sample.scores);
+    else {
+      const historyByWeek = new Map(data.classic.gws.map(g => [g.gw,g]));
+      for (const e of data.gw.events) {
+        if (e.fin !== true) continue;
+        const g = historyByWeek.get(e.id);
+        rows.push({gw:e.id, high:e.hi, mine:g && valid(g.pts) && valid(g.hit) ? g.pts-g.hit : null});
+      }
+    }
+    const weeks = new Set();
+    let best = null, mine = null;
+    for (const r of rows) {
+      if (!valid(r?.gw) || r.gw <= 0 || r.gw >= gw || !valid(r.high) || r.high <= 0) continue;
+      weeks.add(r.gw);
+      if (!best || best.pts < r.high) best = {pts:r.high, gw:r.gw};
+      if (valid(r.mine) && (!mine || mine.pts < r.mine)) mine = {pts:r.mine, gw:r.gw};
+    }
+    return {best, mine, count:weeks.size, target:best ? best.pts + 1 : null};
+  } catch { return empty; }
+}
+
+// Show the opportunity cost of a one-week gain. The current plan has
+// already paid its transfer cost. Later XIs use the dated squad model.
+function weeklyOutlook(E, gw, candidate, baseline) {
+  try {
+    if (!Number.isSafeInteger(gw) || gw<1 || gw>=38) return null;
+    const end = Math.min(38,gw+4);
+    const project = option => {
+      const ids = option.xi.concat(option.bench);
+      if (!Number.isFinite(option.net) || ids.length!==15 || new Set(ids).size!==15) return null;
+      const squad = ids.map(i=>E.P[i]);
+      if (squad.some(p=>!p)) return null;
+      const points = [option.net];
+      for (let g=gw+1;g<=end;g++) {
+        const eleven = E.bestXI(squad,g);
+        if (!eleven || eleven.xi.length!==11) return null;
+        const bonus = Math.max(...eleven.xi.filter(p=>p.p>=3).map(p=>E.ep(p,g)));
+        if (!Number.isFinite(eleven.tot+bonus)) return null;
+        points.push(eleven.tot+bonus);
+      }
+      return points;
+    };
+    const selected = project(candidate), other = project(baseline);
+    if (!selected || !other) return null;
+    const changes = selected.map((v,i)=>v-other[i]);
+    return {end,changes,gain:changes.reduce((s,v)=>s+v,0)};
+  } catch { return null; }
+}
+
+// The season ledger is immutable. Overlay the checked round on a separate
+// engine instance for the next open decision, leaving every past forecast intact.
+function weeklyModel(mc, sample, create) {
+  // The no-overlay path must preserve a valid base without echoing malformed input.
+  const record = v => !!v && typeof v === "object" && !Array.isArray(v);
+  if (!record(mc) || !record(mc.MC)) return null;
+  const form=sample?.attack;
+  if (!form) return mc;
+  try {
+    const base=mc.MC, gw=sample.gw, prev=gw-1;
+    const phase=base.gw.phases.find(p=>p.start===gw);
+    // A full season refresh already contains the last settled week. Only
+    // accept a matching, projection-only form for that exact model.
+    const current=base.gw.next===gw && base.asOf===form.asOf;
+    if (base.asOf!==form.base || form.gw!==gw || form.deadline!==sample.deadline ||
+        sample.lastMatch?.gw!==prev || !phase || phase.stop!==form.through ||
+        !sample.fixturesVerified || !(Date.parse(form.asOf)<=Date.parse(sample.checked))) return mc;
+    if (current) {
+      if (base.gw.lastDone!==prev || base.gw.live!==prev || !base.gw.withData.includes(prev) ||
+          base.gw.events.find(e=>e.id===gw)?.dl!==form.deadline ||
+          !Array.isArray(form.players) || form.players.length || form.teamSeason || form.calib) return mc;
+    } else if (base.gw.next!==prev || !(Date.parse(form.asOf)>Date.parse(base.asOf))) return mc;
+    const table=new Map(base.players.map(p=>[p.id,p]));
+    const seen=new Set();
+    for (const r of form.players) {
+      if (!Number.isSafeInteger(r.id) || seen.has(r.id)) return mc;
+      seen.add(r.id);
+      const p=table.get(r.id);
+      if (!p && !(r.n && r.t && r.p)) return mc;
+      const {last,...patch}=r;
+      const hist={...p?.h};
+      if (last) hist[prev]=last;
+      table.set(r.id,{...p,...patch,h:hist});
+    }
+    for (const p of table.values()) {
+      const official=sample.lastMatch.byId[p.id], row=p.h?.[prev];
+      if (official && (official.minutes!==(row?.[0]||0) || official.starts!==(row?.[5]||0))) return mc;
+    }
+    if (current) return {MC:base,E:mc.E||create(base),attack:form};
+    const MC={...base,asOf:form.asOf,players:[...table.values()],teamSeason:form.teamSeason,
+      model:{...base.model,calib:form.calib},gw:{...base.gw,next:gw,lastDone:prev,live:prev,
+        withData:[...new Set([...base.gw.withData,prev])]}};
+    return {MC,E:create(MC),attack:form};
+  } catch { return mc; }
+}
+
+// A claim is worth the change in the best legal XI, not the difference
+// between the two individual cards. Refit after every conditional claim.
+function weeklyClaims(info, players, owned, baseline, now) {
+  if (!info || !baseline || !(now<Date.parse(info.deadline))) return null;
+  const queued=Array.isArray(info.waivers), market=queued?info.waivers:info.available;
+  if (!Array.isArray(market) || (queued && (info.available || !(Date.parse(info.waiverDeadline)>now))) ||
+      new Set(market).size!==market.length || market.some(i=>owned.includes(i))) return null;
+  const by=new Map(players.map(p=>[p.id,p]));
+  const pool=market.map(i=>by.get(i)).filter(p=>p?.fit && p.pStart>=.5 && p.ev>0 && p.recent>0);
+  // At a fixed position only the best and the runner-up can win a
+  // single swap. Keep extra places for later claims and fallbacks.
+  const targets=[];
+  for(let k=1;k<=4;k++) targets.push(...pool.filter(p=>p.p===k).sort((a,b)=>b.ev-a.ev||a.id-b.id).slice(0,6));
+  let roster=owned.slice(), best=baseline;
+  const claims=[], reserved=new Set(), backups=[];
+  for(let i=0;i<3;i++) {
+    const options=[];
+    for(const out of roster) {
+      if (!owned.includes(out)) continue;
+      const drop=by.get(out);
+      for(const buy of targets) {
+        if (reserved.has(buy.id) || buy.p!==drop.p) continue;
+        const team=roster.map(x=>x===out?buy.id:x);
+        const plan=weeklyCandidates(team.map(x=>by.get(x)),{draft:true,owned:team})[0];
+        if (!plan || plan.net<=best.net+1e-6 || !plan.xi.includes(buy.id)) continue;
+        options.push({out,in:buy.id,plan,gain:plan.net-best.net,team,drop:drop.fit?drop.ev:-1});
+      }
+    }
+    options.sort((a,b)=>b.gain-a.gain||a.drop-b.drop||a.in-b.in);
+    const first=options[0];
+    if (!first) break;
+    claims.push({out:first.out,in:first.in,gain:first.gain});
+    backups.push(options.filter(x=>x.out===first.out));
+    reserved.add(first.in);
+    roster=first.team;
+    best=first.plan;
+  }
+  // A fallback must never consume a later first-choice signing.
+  claims.forEach((claim,index)=>{
+    const next=backups[index].find(x=>!reserved.has(x.in));
+    if (next) {
+      reserved.add(next.in);
+      claim.backup=next.in;
+      claim.backupGain=next.gain;
+    }
+  });
+  return {claims,queued,pick:info.waiverPick,until:queued?info.waiverDeadline:info.deadline,
+    net:best.net,xi:best.xi,bench:best.bench,count:pool.length};
+}
+
+// Recheck every proposed squad against the live market. A solved squad
+// never confers eligibility, affordability or permission to spend a chip.
+function weeklyRebuild(ids, pool, options, keep) {
+  if (!Array.isArray(ids) || ids.length!==15 || new Set(ids).size!==15 ||
+      !keep.every(i=>ids.includes(i)) || !options.owned.every(i=>ids.includes(i)||pool.get(i)?.sell===true)) return [];
+  const squad=ids.map(id=>pool.get(id));
+  if(squad.some(p=>!p?.fit || !(p.pStart>=.5) || (!options.owned.includes(p.id)&&!p.buy))) return [];
+  const moves=ids.filter(i=>!options.owned.includes(i)).length;
+  return weeklyCandidates(squad,{budget:options.budget,owned:ids,holdOnly:true}).map(c=>({...c,moves}));
+}
+
+function weeklyArmbands(E, gw, plan, eligible) {
+  try {
+    if (!plan?.captain) return [];
+    const ids=plan.xi.filter(i=>eligible.includes(i)).sort((a,b)=>E.ep(E.P[b],gw)-E.ep(E.P[a],gw));
+    const finalists=[...new Set([plan.captain,...ids])].slice(0,3);
+    const n=16384;
+    const draws=E.simulate(gw,finalists.map(i=>({xi:[E.P[i]]})),n,310126+gw);
+    return finalists.map((id,j)=>{
+      const vals=draws[j];
+      if (vals.length!==n || !vals.every(Number.isFinite)) throw Error("Incomplete armband sample");
+      return {id,net:E.ep(E.P[id],gw),ten:vals.filter(x=>x>=10).length/n,
+        fifteen:vals.filter(x=>x>=15).length/n};
+    });
+  } catch { return []; }
+}
+
+// The opening January deadline is the only exception. Identify chips by
+// window. The ordinary weekly planner cannot spend a second-set chip.
+// Only the separate fixture-specific chip review can consider those.
+function monthChipPolicy(MC, g) {
+  const phases=MC?.gw?.phases;
+  if (!Array.isArray(phases) || !Number.isInteger(g)) return null;
+  const jan=phases.find(p=>p.name==="January"), feb=phases.find(p=>p.name==="February");
+  if (!jan || !feb || feb.start!==jan.stop+1 || g<jan.start || g>CHIP_SETS[1].to) return null;
+  const first=MC.classic?.chipWindows?.find(w=>w.name==="wildcard" && w.from<=g && w.to===jan.start);
+  return g===jan.start && first ? "wildcard" : "none";
+}
+
+// An owner's pre-lock report is separate from the public roster. Never
+// infer that suggested transfers have been made or change FPL chip history.
+function wildcardReport(mc, report, now) {
+  const open=weeklyWindow(mc,now);
+  if (!open || monthChipPolicy(mc.MC,open.gw)!=="wildcard" ||
+      report?.chip!=="wildcard" || report.gw!==open.gw || report.deadline!==open.deadline ||
+      typeof report.checked!=="string" || !Number.isSafeInteger(report.moves) || report.moves<0) return null;
+  const prev=mc.MC.gw.events.find(e=>e.id===open.gw-1);
+  const reported=Date.parse(report.checked);
+  if (!(reported>=Date.parse(prev?.dl) && reported<=now)) return null;
+  return {gw:open.gw, deadline:open.deadline, checked:report.checked, moves:report.moves};
+}
+
+// Replay every month candidate from the verified lock. Never trust a
+// precomputed score, price, chip multiplier or transfer balance in isolation.
+function monthlyPath(E, MC, sample, path) {
+  try {
+    const {gw,attack,classic,flagged,prices}=sample;
+    const count=attack.through-gw+1, int=Number.isSafeInteger;
+    if (!Array.isArray(path.weeks) || count!==5 || path.weeks.length!==count ||
+        !classic.wildcard || classic.wildcardEnd!==gw || !int(classic.free) ||
+        classic.free<1 || classic.free>5 || !int(classic.bank) || classic.bank<0) return null;
+    const due=g=>MC.gw.events.find(e=>e.id===g)?.dl;
+    const amount=v=>int(v) && v>=20 && v<=200;
+    const weeks=[], blocked=new Set(flagged);
+    let current=new Map(classic.owned.map(i=>[i,classic.sell[i]]));
+    if (current.size!==15 || classic.owned.length!==15 || [...current].some(([i,v])=>
+        !E.P[i] || !amount(v) || !amount(prices[i]) || v>prices[i])) return null;
+    let bank=classic.bank, free=classic.free, total=0;
+    const sum=list=>list.reduce((n,v)=>n+v,0);
+    for(let j=0;j<count;j++) {
+      const g=gw+j,{ids,chip}=path.weeks[j];
+      if (!Array.isArray(ids) || ids.length!==15 || new Set(ids).size!==15 ||
+          !ids.every(i=>int(i) && i>0) || !Number.isFinite(Date.parse(due(g))) ||
+          (j && Date.parse(due(g))<=Date.parse(due(g-1))) ||
+          chip!==(j?"none":"wildcard") || monthChipPolicy(MC,g)!==chip) return null;
+      const squad=ids.map(i=>E.P[i]), clubs=new Map(), role=[0,0,0,0,0];
+      for (const p of squad) {
+        if(!p || blocked.has(p.id) || p.st!=="a" || (p.cop!=null && p.cop!==100) ||
+            !amount(prices[p.id]) || ![1,2,3].some(k=>p.h?.[gw-k]?.[5]>0) ||
+            !E.parts(p,g).det.some(d=>d.pStart>=.5)) return null;
+        clubs.set(p.t,(clubs.get(p.t)||0)+1);
+        role[p.p]++;
+      }
+      if (role.join()!=="0,2,5,5,3" || Math.max(...clubs.values())>3) return null;
+      // Pair strongest sale with strongest purchase in each position. This
+      // minimises the largest loss, independent of squad ordering.
+      const remaining=id=>sum(Array.from({length:count-j},(_,k)=>E.ep(E.P[id],g+k)));
+      const byRole=(a,b)=>E.P[a].p-E.P[b].p || remaining(b)-remaining(a) || a-b;
+      const out=[...current.keys()].filter(i=>!ids.includes(i)).sort(byRole);
+      const incoming=ids.filter(i=>!current.has(i)).sort(byRole);
+      if (out.length!==incoming.length || out.some((i,k)=>E.P[i].p!==E.P[incoming[k]].p)) return null;
+      const cash=bank+sum(out.map(i=>current.get(i)))-sum(incoming.map(i=>prices[i]));
+      if (cash<0) return null;
+      if (j===0 ? !incoming.length : incoming.length>free) return null;
+      const team=E.bestXI(squad,g);
+      const xi=team.xi.map(p=>p.id), bench=team.bench.map(p=>p.id).concat(team.benchGk.id);
+      if (xi.length!==11 || bench.length!==4 || new Set(xi.concat(bench)).size!==15 ||
+          xi.concat(bench).some(i=>!ids.includes(i))) return null;
+      const ep=i=>E.ep(E.P[i],g);
+      const ranked=xi.slice().sort((a,b)=>ep(b)-ep(a)||a-b);
+      const captain=ranked[0], vice=ranked[1];
+      const points=sum(xi.map(ep))+ep(captain);
+      if (!Number.isFinite(points)) return null;
+      const changes=out.map((id,k)=>({out:id,in:incoming[k],sell:current.get(id),buy:prices[incoming[k]],
+        loss:remaining(id)-remaining(incoming[k])}));
+      if (changes.some(m=>!Number.isFinite(m.loss) || m.loss>5+1e-8)) return null;
+      total+=points;
+      const nextFree=j ? Math.min(5,free-incoming.length+1) : free;
+      weeks.push({gw:g,deadline:due(g),chip,xi,bench,captain,vice,points,cash,free,nextFree,changes,total});
+      current=new Map(ids.map(i=>[i,current.get(i)??prices[i]]));
+      bank=cash;
+      free=nextFree;
+    }
+    if (!int(path.reserve) || path.reserve<1 || free<path.reserve) return null;
+    if (path.score!=null && (!Number.isFinite(path.score) || Math.abs(path.score-total)>.001)) return null;
+    return {weeks,total,bank,free};
+  } catch { return null; }
+}
+
+function monthlyOptions(active, sample, now, locked) {
+  if (locked || !sample?.month || active?.attack!==sample.attack || !sample.attack ||
+      !sample.fixturesVerified || sample.month.asOf!==sample.attack.asOf ||
+      sample.month.deadline!==sample.deadline || sample.gw!==sample.attack.gw ||
+      !weeklySampleValid(sample,weeklyWindow(active,now),now)) return [];
+  const results=[];
+  for (const [key,label] of [["priority","Each GW"],["opening","Opening XI"],["attack","January"],["retain","Keep Haaland"],["bank","Roll all"]]) {
+    const plan=sample.month.plans?.[key];
+    if (!plan) continue;
+    const checked=monthlyPath(active.E,active.MC,sample,plan);
+    // The February reserve applies to every route, even if an old
+    // projection with a smaller reserve is served during a rollout.
+    if (!checked || plan.reserve!==5 || checked.free!==5) continue;
+    if (key==="priority" && (!Array.isArray(plan.floors) || plan.floors.length!==4 ||
+        plan.floors.some((v,k)=>!Number.isFinite(v) || Math.abs(checked.weeks[k].points-v)>.001))) continue;
+    if (key==="bank" && checked.weeks.slice(1).some(w=>w.changes.length)) continue;
+    if (key==="retain" && !checked.weeks.every(w=>w.xi.concat(w.bench).some(i=>active.E.P[i].n==="Haaland"))) continue;
+    if (key==="retain" && results.some(p=>p.key==="attack" && p.weeks.every((w,j)=>
+        w.xi.concat(w.bench).every(i=>plan.weeks[j].ids.includes(i))))) continue;
+    results.push({...checked,key,label});
+  }
+  // The default is the strongest available round, breaking ties by the
+  // next round. The January sum is never used to outrank an earlier win.
+  return results.sort((a,b)=>{
+    for (let i=0;i<a.weeks.length;i++) {
+      const d=b.weeks[i].points-a.weeks[i].points;
+      if (Math.abs(d)>1e-6) return d;
+    }
+    return 0;
+  });
+}
+
+function weeklyMonth(E, start, end, plan) {
+  if(!plan || !Number.isInteger(end) || end<start || end>Math.min(start+5,38)) return null;
+  const players=plan.xi.concat(plan.bench).map(i=>E.P[i]);
+  const weeks=[{gw:start,points:plan.net,captain:plan.captain}];
+  for(let g=start+1;g<=end;g++) {
+    const xi=E.bestXI(players,g);
+    const cap=xi?.xi.filter(p=>p.p>=3).sort((a,b)=>E.ep(b,g)-E.ep(a,g))[0];
+    if (!cap || !Number.isFinite(xi.tot+E.ep(cap,g))) return null;
+    weeks.push({gw:g,points:xi.tot+E.ep(cap,g),captain:cap.id});
+  }
+  return {weeks,total:weeks.reduce((n,w)=>n+w.points,0)};
+}
+
+function weeklyPlans(mc, ctx, sample, draft, now, locked) {
+  const windowInfo = weeklyWindow(mc, now);
+  if (!windowInfo) return null;
+  const {gw, deadline} = windowInfo;
+  const result = {gw, deadline, draft, routes:[], reason:""};
+  const stop = reason => ({...result, routes:[], reason});
+  const unavailable = "No legal starting eleven passed the availability and minutes checks.";
+  try {
+    const E = mc.E, data = mc.MC;
+    const known = !!sample;
+    const attack = known && mc.attack && mc.attack===sample.attack;
+    if (known && ((sample.attack && !attack) || (sample.formDue && !attack))) return stop("New results do not match the forecast. Recheck before making changes.");
+    if (known && !weeklySampleValid(sample, windowInfo, now)) return stop("The check expired. Refresh before making changes.");
+    if (known && sample.fixturesVerified !== true) return stop("Fixture changes need a new forecast.");
+    const info = draft ? sample?.draft : sample?.classic;
+    if (known && !info) return stop("The current squad could not be verified. Check the official game.");
+    const saved = !known && (draft ? E.draftRoster(data.draft.me) : E.classicSquad().squad);
+    const owned = known ? info.owned : saved.map(p => p.id);
+    const ours = new Set(owned);
+    if (ours.size !== 15 || owned.length !== 15 || owned.some(id => !E.P[id])) return stop("A squad member is missing from the model.");
+    if (draft) {
+      const due = data.draft.events[gw]?.dl;
+      if (!(Date.parse(due) > now) || (known && info.deadline !== due)) return stop("Draft deadline closed or changed.");
+      result.deadline = due;
+    }
+    const flagged = new Set(sample?.flagged || []);
+    const livePrices = known && !draft;
+    const money = v => Number.isSafeInteger(v) && v > 0 && v < 500;
+    const caps = [];
+    const players = [];
+    const details = new Map();
+    for (const p of data.players) {
+      if ((!livePrices || draft) && !ours.has(p.id) && !(draft && attack)) continue;
+      const cost = livePrices ? (ours.has(p.id) ? info.sell[p.id] : sample.prices[p.id]) : Math.round(p.pr * 10);
+      if (!draft && !money(cost)) continue;
+      const d = E.parts(p,gw);
+      const pStart = Math.max(0, ...d.det.map(f => f.pStart));
+      const fit = p.st === "a" && (p.cop == null || p.cop === 100) && !flagged.has(p.id) && d.det.length > 0;
+      const captain = !draft && p.p >= 3 && fit && pStart >= 0.5;
+      if (captain) caps.push(p.id);
+      const recent = ctx.gwStats?.[p.id];
+      const starts = attack ? [1,2,3].filter(k=>p.h?.[gw-k]?.[5]>0).length : recent?.starts_last3;
+      const crowded = livePrices && (!attack || locked) && convergenceRisk(p.id,ctx).risk;
+      const buy = !!(fit && pStart >= 0.5 && starts > 0 && !crowded);
+      const sell = !(locked && crowded) && (attack ? !mc.attack.keep.includes(p.id) : !recent?.konsa);
+      const row = {id:p.id, p:p.p, t:p.t, ev:d.ep, pStart, fit, captain, buy, sell, cost, recent:starts};
+      players.push(row);
+      details.set(p.id,row);
+    }
+    if (owned.some(id => !details.has(id))) return stop("A player price is missing. Check the current squad.");
+    if (livePrices && (!Number.isSafeInteger(info.bank) || info.bank < 0)) return stop("The available bank could not be verified.");
+    const budget = draft ? 0 : owned.reduce((n,id) => n + details.get(id).cost, livePrices ? info.bank : 0);
+    const free = livePrices ? info.free : null;
+    const normal = Number.isSafeInteger(free) && free >= 0 && free <= 5;
+    const total = new Map();
+    const five = p => {
+      if (!total.has(p.id)) {
+        let sum = 0;
+        for (let g=gw; g<=Math.min(38,gw+4); g++) sum+=E.ep(E.P[p.id],g);
+        total.set(p.id,sum);
+      }
+      return total.get(p.id);
+    };
+    const canSwap = (out, incoming) => attack || ctx.gwStats?.[out.id]?.starts_last3 === 0 ||
+      flagged.has(out.id) || E.P[out.id].st !== "a" || five(incoming) - five(out) > 4;
+    const options = {owned, budget, draft, free, canSwap};
+    const regular = weeklyCandidates(players,{...options,holdOnly:!normal || (attack && !free)})
+      .filter(c=>!attack || !c.hit);
+    const hold = regular.filter(r => !r.moves);
+    if (hold.length) result.routes.push({label:draft ? "Current roster" : "Hold", key:"hold", candidates:hold});
+    if (normal && regular.some(r => r.moves)) {
+      result.routes.push({label:"Transfers", key:"moves", candidates:regular.filter(r => r.moves)});
+    }
+    // A rebuild is a conditional comparison only for an unused Wildcard in
+    // the solved window. The calculator cannot activate it.
+    if (livePrices && monthChipPolicy(data,gw)!=="none" && info.wildcard === true && !locked &&
+        data.classic.chipWindows.some(w => w.name === "wildcard" && w.from <= gw && gw <= w.to && w.to === info.wildcardEnd)) {
+      const wcPool = players.map(p => ({...p, buy:p.buy && p.pStart >= 0.75 && p.recent >= 3}));
+      const rebuildPool=new Map(wcPool.map(p=>[p.id,p]));
+      const rebuild = weeklyCandidates(wcPool,{...options, unlimited:true}).filter(r => r.moves &&
+        (!attack || r.xi.concat(r.bench).every(i=>rebuildPool.get(i).fit && rebuildPool.get(i).pStart>=.5)));
+      if (attack && info.wildcardEnd===gw) {
+        const trial=ids=>weeklyRebuild(ids,rebuildPool,options,mc.attack.keep);
+        const peak=trial(mc.attack.squads.peak);
+        const month=trial(mc.attack.squads.month);
+        if (peak[0]?.moves) rebuild.unshift(...peak);
+        rebuild.sort((a,b)=>Math.round((b.net-a.net)*1e7));
+        if (month[0]?.moves && (!normal || month[0].moves>free) &&
+            !month[0].xi.concat(month[0].bench).every(i=>mc.attack.squads.peak.includes(i))) {
+          result.routes.push({label:"Month",key:"month",candidates:month});
+        }
+      }
+      if (rebuild.length && (!normal || rebuild[0].moves > free)) {
+        result.routes.push({label:attack ? "GW"+gw : "Wildcard", key:"wc", candidates:rebuild});
+      }
+    }
+    if (!result.routes.length) return stop(unavailable);
+    result.routes.sort((a,b) => b.candidates[0].net-a.candidates[0].net || a.candidates[0].moves-b.candidates[0].moves);
+    const market=draft && attack ? weeklyClaims(info,players,owned,hold[0],now) : null;
+    return {...result, market, owned, details, caps, free, budget, checked:sample?.checked || null, locked};
+  } catch { return stop("The squad and forecast could not be matched."); }
+}
+
 // ---------------------------------------------------------------- exports
 
 if (typeof module !== "undefined" && module.exports) {
   module.exports = {
+    weeklyCandidates, weeklyRisk, weeklyOutlook, weeklyPlans, weeklyWindow, weeklySampleValid, weeklyBenchmarks,
+    weeklyModel, weeklyClaims, weeklyRebuild, weeklyMonth, weeklyArmbands, monthChipPolicy, secondSetWindows, wildcardReport, monthlyPath, monthlyOptions,
+    classicOpponentPlans, draftOpponentPlans, knockoutOpponentPlans, poolOpponentPlans,
     ENGINE_VERSION: ENGINE_VERSION, SCORING: SCORING, REFRESH_PAIRS: REFRESH_PAIRS, DECAY: DECAY, PRIOR_PPS: PRIOR_PPS, FORMATIONS: FORMATIONS, SQUAD_SHAPE: SQUAD_SHAPE, POS_NAME: POS_NAME, TOURNAMENT_MODELS: TOURNAMENT_MODELS,
     num: num, intOf: intOf, clamp: clamp, isObj: isObj, kindOf: kindOf, arr: arr, errMsg: errMsg, okCtx: okCtx, idOf: idOf, idList: idList, elMap: elMap, elType: elType, uniq: uniq, sum: sum, sortNum: sortNum, quantile: quantile, nowMs: nowMs, combos: combos,
     rowStat: rowStat, pointsFor: pointsFor, draftScoring: draftScoring, gwPoints: gwPoints,

@@ -21,6 +21,17 @@ players, entry, league tables, plan and projections keep their dates. If the
 gameweek closes or player identities change, use the full refresh pipeline. Run
 `node qa/refresh_players.cjs` to check the rollover guards and the score reconciliation.
 
+## During a locked gameweek
+
+After the deadline and before FPL officially closes the saved gameweek, run
+`node data/refresh_players.cjs`, then `node data/validate_live.cjs` and `npm run build`.
+The player check reads the public Classic bootstrap and updates only ownership,
+status, injury news and the chance of playing for existing players. It records
+`players_checked_at` separately. The original snapshot time, prices, entry,
+league tables, plan and projections keep their dates. If the gameweek closes
+or player identities change, use the full refresh pipeline. Run
+`node --test qa/refresh_players.test.cjs` to check the rollover guards.
+
 ## Refresh
 ```
 cd fpl
