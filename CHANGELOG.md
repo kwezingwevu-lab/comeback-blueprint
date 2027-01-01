@@ -1,5 +1,11 @@
 # CHANGELOG.md — what has shipped (newest first)
 
+## 1 January 2027 · MoveKit
+
+- In Gym Guide select MoveKit, or open `#movekit`. Search 841 offline records and 2,600 aliases. Filter by primary muscle, equipment, movement or difficulty. Expand a result for secondary muscles, mechanics and estimated intensity when available.
+- The reference collection stays separate from your personal plan, Muscle Check, exercise counts, session history and calories. Open an exercise on MoveKit for the online preview. No preview media is embedded or fetched by the app.
+- Exercise data by [MoveKit](https://movekit.com), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). [Source and licensing](https://github.com/movekit-dev/exercise-database). We selected and reformatted English fields, omitting eight neck-related movements and one duplicate-named assessment.
+
 ## 1 January 2027 · Muscle Check
 
 - Open Muscle Check from Lift, Guide, Gym Guide or `#muscle-check`. Tap the figure, choose muscles by name or select the whole body.
