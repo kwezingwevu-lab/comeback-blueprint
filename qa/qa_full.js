@@ -5837,5 +5837,10 @@ const FXRO="window.addEventListener('error',function(e){if(/ResizeObserver loop/
    !score.err&&score.closed&&score.started&&score.kept&&score.closedFocus&&score.visible&&score.openPane==='measure/measure'&&score.runs===1&&score.stillClosed&&!score.errs.length,JT(score));
 }
 
+// Gym Guide shares one browser probe across both engines.
+{const probe=require('./gym_guide.cjs'),q=await ctxPage('2027-01-06',probe.seed);
+ try{const gg=await q.evaluate(probe);T('Gym Guide: map, filters, controls, session isolation and meals',gg.ok,JSON.stringify(gg));}
+ finally{await done(q);}}
+
 await b.close();
 const pass=R.filter(x=>x.ok).length;console.log(R.filter(x=>!x.ok).map(x=>'FAIL: '+x.name+' → '+String(x.detail||'').replace(/\s+/g,' ').slice(0,400)).join('\n')||'ALL PASS');NOTES.forEach(n=>console.log('NOTE: '+n));console.log('RESULT:',pass+'/'+R.length);fs.writeFileSync('qa_report.json',JSON.stringify(R,null,1));process.exit(pass===R.length?0:1);})().catch(e=>{const m=String(e&&e.message||e);console.error('QA CRASH after '+R.length+' checks ('+Math.round((Date.now()-T0)/1000)+' s). Last checks recorded: '+R.slice(-3).map(x=>String(x.name).slice(0,100)).join(' | '));if(/detached|Target closed|Session closed|Connection closed|Protocol error/i.test(m))console.error('QA CRASH: the browser went away mid-run ('+m.slice(0,80)+'). The suite takes about ten minutes: a foreground command with a ten-minute limit kills Chromium during section AE. Run qa/run.sh as a background job and poll its output file.');console.error('QA CRASH:',e&&e.stack||e);process.exit(2);});

@@ -689,6 +689,8 @@ html.rest-on.rest-big{scroll-padding-bottom:calc(300px + env(safe-area-inset-bot
 .pt-p{font-family:var(--f-mono);font-size:13px;color:var(--text);text-align:right;min-width:62px}
 .pt-g{font-family:var(--f-mono);font-size:13px;color:var(--go);text-align:right;min-width:62px}.pt-g b{font-weight:600}
 .meal-grid{display:grid;gap:10px}
+.like-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.like-chips button{min-height:44px;padding:8px 14px;border-radius:22px;border:1px solid var(--line);background:var(--panel-3);color:var(--text);font:600 14px/1.2 var(--f-body);cursor:pointer}.like-chips button[aria-pressed="true"]{border-color:var(--go);color:var(--go)}
+#likeOut .mealcard{margin-top:10px}#likeOut .meal-n small{font-weight:500;color:var(--text-2)}
 .mealcard{background:var(--ink-2);border:var(--hair) solid var(--line);border-radius:var(--r);padding:13px 14px}
 .meal-h{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:5px}
 .meal-n{font-size:14px;font-weight:700}
@@ -826,6 +828,105 @@ summary:active,.rw-sw:active{opacity:.75}
 .ai-next .ai-next-t{font-family:var(--f-mono);color:var(--gold)}
 .ai-next small{display:block;font-size:12px;line-height:1.45;color:var(--text-2)}
 body.ai-lock{overflow:hidden}
+/* Gym Guide */
+.gg-heading,.gg-entry,.gg-other,.gg-tools,.gg-count,.gg-search,.gg-move,.fn-row,#ggTurns{display:flex;align-items:center}
+.gg-heading{justify-content:space-between;gap:6px;margin-bottom:6px;flex-wrap:wrap}
+.gg-heading .view-title{margin:0}
+.gg-entry,#fnSheet button,#fnSheet input{font-family:var(--f-body)}
+.gg-entry{min-height:44px;padding:7px 13px;border-radius:13px;gap:8px;border:1px solid #725828;background:linear-gradient(120deg,#392e1a,#221f19);color:var(--gold);font-size:14px;font-weight:800;cursor:pointer}
+.fn-open{margin-top:12px}
+.gg-entry:focus-visible,#fnSheet :is(a,input,button,select,canvas):focus-visible{outline:2px solid var(--gold);outline-offset:1px}
+#fnWrap{padding-top:calc(10px + env(safe-area-inset-top,0px));background:#030610bf;z-index:355}
+#fnSheet{--gg-pad:15px;width:100%;max-width:880px;height:min(94vh,850px);height:min(94dvh,850px);background:var(--ink-2);padding:0;overflow:hidden;color:var(--text);outline:none}
+#fnSheet .coach-head{flex:none;min-height:58px;padding:6px var(--gg-pad);border-bottom:1px solid var(--line)}
+#fnSheet .coach-head h2{font-size:22px;line-height:1.2;margin:0}
+#fnClose{width:42px;height:42px;display:grid;place-items:center;padding:0;border-radius:50%;background:var(--panel-2)}
+.gg-site,#ggReset,.gg-retry{font-size:13px;font-weight:700;color:var(--gold);background:none;border:0;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:0 7px;cursor:pointer}
+#ggMain{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-color:var(--line-2) transparent}
+.gg-filters{display:flex;min-width:0;flex-direction:column;gap:9px;padding:13px var(--gg-pad) 0}
+#ggHero{position:relative;border-radius:18px;display:grid;grid-template-columns:42% 58%;align-items:center;background:radial-gradient(ellipse at 22% 45%,#40537280,transparent 53%),linear-gradient(140deg,#1b283f,#101623);border:1px solid #35425c;overflow:hidden}
+#ggHero:before{content:"";position:absolute;inset:0;background:linear-gradient(#badfff0b 1px,transparent 1px),linear-gradient(90deg,#badfff0b 1px,transparent 1px);background-size:22px 22px;pointer-events:none;mask-image:linear-gradient(to right,#000 25%,transparent 80%)}
+#ggMap{height:195px;position:relative;min-width:0}
+#ggMap canvas{display:block}
+.gg-target{position:relative;min-width:0;padding:14px 12px 13px 0}
+#ggHero.gg-no-map{display:block;padding-left:14px}
+.gg-no-map #ggMap{display:none}
+.gg-target label,.fn-h{color:var(--gold);font-family:var(--f-mono,monospace);font-weight:600;font-size:11.5px;letter-spacing:1.15px;text-transform:uppercase}
+.gg-target label{display:block;margin:0 0 6px}
+#fnSheet select.sel,#fnSheet .seg{margin:0;width:100%;min-width:0}
+#fnSheet select.sel{font-size:16px;font-weight:600;padding:8px 27px 8px 10px;min-height:44px;text-overflow:ellipsis;background-color:var(--panel-3);background-position:right 9px center}
+#fnSheet select#fnMus{font-size:18px;font-family:var(--f-display);font-weight:700;letter-spacing:-.35px;border-color:#465875;background-color:#1c283c}
+#ggTurns{gap:3px;margin:7px 0 3px}
+#ggTurns button,.gg-tools button,.gg-other button{cursor:pointer;color:var(--text-2);border:none;background:none;border-radius:9px;min-height:42px;flex:1;padding:5px 1px;font-size:12.5px;font-weight:700}
+#ggTurns button.on,.gg-tools button.on{color:var(--gold);background:#ffc53d17;box-shadow:inset 0 0 0 1px #ffc53d48}
+#ggHint{display:block;line-height:1.45;color:#b6c6e3;font-size:12px}
+#fnSheet .seg{gap:2px;padding:3px;background:var(--panel)}
+#fnSheet .seg button{padding:4px 2px;min-width:0;white-space:nowrap}
+.gg-kit{display:grid;grid-template-columns:44% minmax(0,1fr);gap:8px}
+.gg-kit #fnKit button:first-child{flex:.66}
+.gg-search{padding:0 12px;gap:10px;min-height:45px;border:1px solid var(--line-2);border-radius:12px;background:var(--panel);color:var(--text-2)}
+.gg-search input{width:100%;min-width:0;flex:1;color:var(--text);border:0;background:none;font-size:16px;min-height:40px}
+.gg-search input::placeholder{color:var(--text-2);opacity:1;font-size:14px}
+#ggResults{min-width:0;padding:1px var(--gg-pad) 10px}
+.gg-count{justify-content:space-between;gap:7px;border-bottom:1px solid var(--line);font-size:13px;color:var(--text-2);font-weight:600}
+#ggReset{margin-right:-6px}
+#fnBody{min-width:0;overflow-wrap:anywhere}
+.fn-h{margin:14px 0 8px}
+.fn-plan{list-style:none;padding:0;margin:0;background:var(--panel);border:1px solid var(--line-2);border-radius:14px;overflow:hidden}
+.fn-plan li+li{border-top:1px solid var(--line)}
+.gg-move,.fn-row{text-align:left;background:none;border:0;color:var(--text);width:100%;gap:10px;cursor:pointer;padding:12px;min-height:54px;line-height:1.4;font-size:14.5px;white-space:normal}
+.gg-move span,.fn-row span{flex:1;min-width:0;font-weight:700}
+.gg-move small,.fn-row small{display:block;font-size:12px;font-weight:500;color:var(--text-2);margin-top:3px}
+.gg-move svg{color:var(--gold);flex:none}
+.gg-move[aria-expanded="true"],.fn-row[aria-expanded="true"]{background:#ffc53d0b;color:var(--gold)}
+.gg-extra{padding:0 12px 12px;font-size:14px;line-height:1.55}
+.gg-extra p{margin:8px 0 0}
+.gg-extra .gg-last{color:var(--cyan);font-weight:700;font-size:13px}
+.gg-tools{gap:5px;margin:7px 0}
+.gg-tools button{background:var(--panel-3);color:var(--text)}
+.gg-tools button:first-child{color:var(--gold)}
+.gg-caption,.fn-foot,.gg-empty{display:block;color:var(--text-2);font-size:12.5px;line-height:1.52}
+.fn-row{padding:10px 5px;border-bottom:1px solid var(--line)}
+.fn-row small{max-width:36%;text-align:right}
+.fn-row:after{content:"";width:7px;height:7px;flex:none;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg);margin:-4px 3px 0 0}
+.fn-row[aria-expanded="true"]:after{transform:rotate(225deg);margin-top:4px}
+.fn-steps ol{margin:12px 0 15px;padding-left:26px;font-size:14px;line-height:1.55}
+.fn-steps li{margin:6px 0}
+.fn-steps li::marker{color:var(--gold)}
+#fnAll{margin-top:12px}
+.fn-foot,.gg-empty{margin:14px 0 4px}
+.gg-other{flex:none;gap:4px;padding:3px 7px calc(4px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line-2);background:var(--panel)}
+.gg-other button{color:var(--text)}
+.gg-other button+button{border-left:1px solid var(--line-2);border-radius:0}
+#likeCard,#tp-lifts{scroll-margin-top:85px}
+@media (hover:hover){.gg-move:hover,.fn-row:hover,#ggTurns button:hover,.gg-other button:hover,.gg-tools button:hover,.gg-entry:hover{background-color:#ffc53d0d;color:var(--gold)}}
+@media(max-width:365px){
+ #fnSheet{--gg-pad:10px}
+ #ggHero{grid-template-columns:39% 61%}
+ #ggMap{height:174px}
+ #fnSheet .seg button,#ggTurns button,.gg-other button{font-size:11.5px}
+ #fnSheet select#fnMus{font-size:16px}
+ .gg-target{padding-right:8px}
+ .gg-kit{grid-template-columns:43% minmax(0,1fr);gap:5px}
+ #fnSheet select.sel{padding-left:7px;padding-right:22px;background-position:right 5px center}
+ #fnSheet .coach-head h2{font-size:20px}
+}
+@media(min-width:700px) and (min-height:585px){
+ #fnWrap{align-items:center;padding:14px}
+ #fnSheet{border-radius:22px;border:1px solid var(--line-2);height:min(91vh,790px)}
+ #ggMain{display:grid;grid-template-columns:43% 57%;overflow:hidden}
+ .gg-filters{overflow-y:auto;min-height:0;border-right:1px solid var(--line);padding-bottom:14px}
+ #ggResults{display:flex;flex-direction:column;min-height:0}
+ #fnBody{overflow-y:auto;flex:1;overscroll-behavior:contain;padding-right:5px;scrollbar-width:thin}
+ #ggHero{flex:1;min-height:216px;display:flex}
+ #ggMap{height:100%;width:50%}
+ .gg-target{flex:1}
+ #ggTurns button{font-size:12px}
+ #fnSheet select#fnMus{font-size:16px}
+ #fnSheet .seg button{font-size:12px}
+}
+#fnSheet [hidden]{display:none!important}
+
 .coach-wrap{position:fixed;left:0;right:0;top:0;height:100%;z-index:320;overscroll-behavior:contain;display:flex;align-items:flex-end;justify-content:center;background:rgba(5,7,12,.72);padding:calc(12px + env(safe-area-inset-top,0px)) env(safe-area-inset-right,0px) 0 env(safe-area-inset-left,0px)}
 .coach-sheet{width:100%;max-width:560px;max-height:100%;display:flex;flex-direction:column;background:var(--panel-2);border:1px solid var(--line-2);border-bottom:0;border-radius:var(--r-lg) var(--r-lg) 0 0;box-shadow:var(--sh-lg);padding:14px 16px calc(12px + env(safe-area-inset-bottom,0px));outline:none}
 .coach-sheet [hidden]{display:none!important}

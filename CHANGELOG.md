@@ -1,5 +1,11 @@
 # CHANGELOG.md — what has shipped (newest first)
 
+## 1 January 2027 · Gym Guide
+
+- Open Gym Guide from Lift or Guide, or use the `#gym-guide` link. Tap the figure, turn it or select a muscle by name. The plan comes first, with the day, equipment, coaching cue and heaviest set from the last session for that variation. A demonstration can play at half speed or advance one step at a time.
+- My plan follows the current training split. Switching between the gym and home kit in this guide leaves the workout and log untouched. The shortcuts lead to the workout, meals, daily calorie and protein targets, and lift progress.
+- Search the bundled Free Exercise DB text across 17 muscle groups. Filter exercises, warm-ups and stretches by equipment. The movement and meal finders work offline. Open site takes you to the separate Gym Guide website only when you choose it.
+
 ## Unreleased · Rest timer recovery
 
 - Reopening the workout in the same tab resumes the rest countdown at the original deadline. Adjustments and the larger display survive a refresh. A finished rest shows elapsed time silently for up to five minutes.
