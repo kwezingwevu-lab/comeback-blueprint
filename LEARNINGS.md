@@ -1,5 +1,21 @@
 # LEARNINGS.md — gotchas that must never recur (add the day they happen)
 
+- 1 January 2027 · Keep the MoveKit metadata snapshot separate from the licensed media. `python3 tools/rebuild-movekit.py` validates the pinned upstream hash. Supply a local exercises.json as its argument for offline regeneration. Regular builds use the existing file and make no requests. Test both engines for zero log changes after searching, expanding a result and switching collections.
+
+- 1 January 2027 · WebKit can report a mouse click after a touch pointer event. The Canvas muscle map checks both touch events and coarse pointers. Search at most 12 CSS pixels around missed taps using the rendered canvas scale, and keep direct hits exact. Test at 320 pixels with WebGL off in both browser engines.
+
+- 2027-01-01 — In offline WebKit, reading a Blob stream can fail even when all the data is in memory. Feed the bundled exercise bytes directly to a ReadableStream. Exercise the finder with the browser offline in both training locations. Preserve the open demo when the library finishes loading.
+
+- 2026-12-31 — Store only the deadline, ring duration and display size of a rest in tab storage. Replaying a saved number of seconds adds time. Restoring an elapsed deadline must not repeat the vibration or beep. Keep the timer independent of shared training data.
+
+- 2026-12-29 — A dated set addition that starts tomorrow is already on tomorrow’s session. The Lift tab’s preview of that day must dose it at that day’s date (`liftPlanISO()`), not at today, or Friday’s Legs A preview shows 4 sets while Saturday’s plan says 5. Logging still writes under `liftISO()`.
+
+- 2026-12-29 — Continue and Guide me need the same starting point after a reload. Reuse firstUnlogged for the selected day and location. Check Prev against an edited set on the previous exercise.
+- 2026-12-29 — An exercise snapshot in Undo can silently roll back another set edited while the toast is up. Restore one row in its original session, checking for a replacement first. Use empty objects for skipped rows so JSON round trips preserve the indices. Read the number of visible rows before adding another because the counter for extra blank rows is lost on reload.
+- 2026-12-29 — The 3D bench press rack sits past the hands. Aim 16 cm toward it before measuring the turn radius, then check the opaque picture margins at both ends of the lift on 320 and 390 px.
+
+- 2026-12-29 — Reset the tape inputs from the same field list that validates them. A second list missed Neck. Bind each Track button to its displayed row, never just a date or array offset. Test Undo after a separate addition and while a storage event is waiting to refresh the list.
+
 See CLAUDE.md §6 for the numbered list. Additions:
 - 2026-11-17: "import" was both a banned word on the Guide and the name of the health-data Import button on the Guide's watch card. The check leaves that card out by element (as it does the equipment tier), and copy that had to say what excluding imports cost was phrased without the word ("what buying only from South African shops gave up").
 - 2026-11-17: Dis-Chem's JSON-LD offer price is the special (R391.49) while the shelf price is R434.99; a drift tool comparing the offer price would call every special a price change. The evidence records `special`, and a match is a hand check.

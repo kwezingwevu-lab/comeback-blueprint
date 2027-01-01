@@ -10,12 +10,19 @@ srv.on('connection',c=>{sockets.add(c);c.on('close',()=>sockets.delete(c));});
 await new Promise(r=>srv.listen(0,'127.0.0.1',r));const base='http://127.0.0.1:'+srv.address().port+'/';
 const b=await puppeteer.launch({headless:'new',args:['--no-sandbox','--no-proxy-server','--host-resolver-rules=MAP fonts.googleapis.com ~NOTFOUND, MAP fonts.gstatic.com ~NOTFOUND']});
 const p=await b.newPage();const errs=[],cspMsgs=[];p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>{if(/Content Security Policy/i.test(m.text()))cspMsgs.push(m.text().slice(0,160));});
+// Seed an unrelated cache first. Unscoped caches.match() would serve this older page offline.
+await p.goto(base+'icon-192.png',{waitUntil:'load'});
+await p.evaluate(async()=>{const c=await caches.open('another-app');await c.put('ComebackBlueprint.html',new Response('other copy'));});
 await p.goto(base+'ComebackBlueprint.html',{waitUntil:'load'});
 const ready=await p.evaluate(async()=>{const r=await Promise.race([navigator.serviceWorker.ready.then(()=>true),new Promise(res=>setTimeout(()=>res(false),15000))]);return {r,mf:!!document.querySelector('link[rel=manifest]'),ic:!!document.querySelector('link[rel="apple-touch-icon"][href="apple-touch-icon.png"]')};});
 T('pwa: service worker installs over http; manifest and PNG touch icon linked',ready.r&&ready.mf&&ready.ic,JSON.stringify(ready));
 await p.reload({waitUntil:'load'});await wait(500);
 T('pwa: after a reload the service worker controls the page',await p.evaluate(()=>!!navigator.serviceWorker.controller));
 MODE='503';await p.reload({waitUntil:'load'});await wait(400);
+T('pwa: another app’s cache survives activation and cannot supply the fallback page',await p.evaluate(async()=>{
+  const r=await caches.match('ComebackBlueprint.html',{cacheName:'another-app'});
+  return typeof DB==='object'&&r&&await r.text()==='other copy';
+}));
 T('pwa: a server error (503) serves the cached app, not an error page',await p.evaluate(()=>typeof DB==='object'));
 MODE='hang';const t0=Date.now();await p.reload({waitUntil:'load',timeout:15000});await wait(300);const dt=Date.now()-t0;
 T('pwa: a stalled connection falls back to the cached app within the 3.5 s budget',await p.evaluate(()=>typeof DB==='object')&&dt<8000,dt+' ms');

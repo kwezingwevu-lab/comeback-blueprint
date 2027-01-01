@@ -1,5 +1,51 @@
 # CHANGELOG.md — what has shipped (newest first)
 
+## 1 January 2027 · MoveKit
+
+- In Gym Guide select MoveKit, or open `#movekit`. Search 841 offline records and 2,600 aliases. Filter by primary muscle, equipment, movement or difficulty. Expand a result for secondary muscles, mechanics and estimated intensity when available.
+- The reference collection stays separate from your personal plan, Muscle Check, exercise counts, session history and calories. Open an exercise on MoveKit for the online preview. No preview media is embedded or fetched by the app.
+- Exercise data by [MoveKit](https://movekit.com), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). [Source and licensing](https://github.com/movekit-dev/exercise-database). We selected and reformatted English fields, omitting eight neck-related movements and one duplicate-named assessment.
+
+## 1 January 2027 · Muscle Check
+
+- Open Muscle Check from Lift, Guide, Gym Guide or `#muscle-check`. Tap the figure, choose muscles by name or select the whole body.
+- Compare a two to five day training week across three goals, two experience levels and bodyweight, dumbbell or full gym equipment. The 16 target groups have 48 exercise options and 24 linked demonstrations.
+- Review training and recovery days, change your selections or download a plain text copy. This preview leaves your existing programme, working weights and workout history untouched.
+- The builder works offline. The optional source link opens a separate site without sending selections or history.
+
+## 1 January 2027 · Gym Guide
+
+- Open Gym Guide from Lift or Guide, or use the `#gym-guide` link. Tap the figure, turn it or select a muscle by name. The plan comes first, with the day, equipment, coaching cue and heaviest set from the last session for that variation. A demonstration can play at half speed or advance one step at a time. Supported lifts also have optional 3D clips.
+- My plan follows the current training split. Switching between the gym and home kit in this guide leaves the workout and log untouched. The shortcuts lead to the workout, meals, daily calorie and protein targets, and lift progress.
+- Search the bundled Free Exercise DB text across 17 muscle groups. Filter exercises, warm-ups and stretches by equipment. The movement and meal finders work offline. Open site takes you to the separate Gym Guide website only when you choose it.
+
+## Unreleased · Rest timer recovery
+
+- Reopening the workout in the same tab resumes the rest countdown at the original deadline. Adjustments and the larger display survive a refresh. A finished rest shows elapsed time silently for up to five minutes.
+- Ending a rest clears its timer. The browser keeps the countdown separate from your training log. If tab storage is blocked, the countdown runs until the page closes. After a reload some browsers need a tap to enable sound.
+
+## Unreleased · Session previews
+
+- On Friday 1 January 2027 the Legs A preview shows Saturday’s five Romanian Deadlift sets and an estimated 107 minutes. If you log a set on Friday, it stays in Friday’s log.
+- Session Length now shows gym and home estimates together. From 2 January, Legs A takes about 107 minutes at the gym or 115 at home.
+- From 2 January, the check-in and weekly review describe the thickness focus.
+
+## Unreleased · Lift
+
+- When you return to a home session, Guide me opens at the first exercise without a logged set. Prev takes you back to review your earlier sets.
+- Lift shows which set Remove will clear, using the same labels as the grid. Add and Remove respond on the first tap even after reopening a longer session.
+- Undo restores just the cleared set. Edits to earlier rows stay in place. If you have reused the cleared row, your new entry takes priority.
+- Imported bodyweight sets keep a visible 0 kg. Their ticks start the rest timer just like sets entered on the phone.
+- Lift shows one mark per set. The count follows the ticks as you log, edit or remove sets.
+- The 3D bench press now keeps both plates and the rack in view on narrow phones.
+
+## Unreleased · Track
+
+- Saving tape measurements clears every field, including Neck. A measurement from the previous day can no longer slip into the next entry.
+- Delete acts on the weigh-in, tape entry or strength test you selected, even when two rows have the same date. Undo keeps later entries. If a newer measurement occupies the same day, the app keeps it and explains why.
+- If a change from another tab is waiting to load, Track refreshes before editing these entries and keeps your unfinished inputs.
+- The offline page and icons load from this build’s cache even if a separate app has a copy of the same file.
+
 ## 29 Dec 2026 - a direct link on every event that has a page (K110; on the app's page since 30 Dec 2026, 00:10; not yet in main)
 
 Kwezi's words are LEDGER 80.

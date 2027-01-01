@@ -11,6 +11,7 @@ node tools/calendar-refresh.js --selftest | tail -1
 # Price drift helper: offline self-test against tools/prices/fixture (the live check is run by hand: node tools/price-refresh.js).
 node tools/price-refresh.js --selftest | tail -1
 node --check src/app_full.js
+node --test qa/backup_recovery.cjs
 python3 build.py
 cp dist/ComebackBlueprint.html qa/ComebackBlueprint.html
 # The whole suite takes about ten minutes. Run it as a background job and poll the output file: a foreground tool call with a ten-minute limit kills Chromium inside section AE ("Navigating frame was detached").

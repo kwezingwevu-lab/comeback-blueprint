@@ -83,33 +83,113 @@ function checkKey(k,v,strict){
   return {v,drop:0};}
 var _bad={},_badHide=false,_storeFail=false,_saveBad=false,_failToastAt=0;
 function noteBad(k,raw,n){if(k in _bad)return;_bad[k]=n;try{let q={};try{q=JSON.parse(localStorage.getItem("cb2_quarantine")||"{}");}catch(e){}if(!isObj(q))q={};if(!(k in q)){q[k]=String(raw);localStorage.setItem("cb2_quarantine",JSON.stringify(q));}}catch(e){}}
-function load(k,d){let raw=null;try{if(!STORAGE_OK)return k in mem?mem[k]:d;raw=localStorage.getItem(k);if(!raw)return d;const c=checkKey(k,JSON.parse(raw),false);if(c.err){noteBad(k,raw,-1);return d;}if(c.drop)noteBad(k,raw,c.drop);return c.v;}catch(e){if(raw)noteBad(k,raw,-1);return d;}}
+function load(k,d,remember){
+  if(!STORAGE_OK)return k in mem?mem[k]:d;
+  let raw,value=d;
+  try{
+    raw=localStorage.getItem(k);
+    if(raw){
+      const c=checkKey(k,JSON.parse(raw),false);
+      if(c.err)noteBad(k,raw,-1);
+      else{if(c.drop)noteBad(k,raw,c.drop);value=c.v;}
+    }
+  }catch(e){if(raw)noteBad(k,raw,-1);}
+  if(remember&&raw!==undefined)logSnapshot.set(k,{raw,value:JSON.stringify(value)});
+  return value;
+}
 // P2 render cost: one memo map per task. It is cleared after the current task (a microtask), by every persist() (DB.save, setPref,
 // Undo all write through it) and by reloadDB(), so a reader can never see a value from before a change. _rawOK keeps the last
 // JSON text each key was written with, so the vault payload is built from stored strings without parsing or validating them.
 var _mz=null,_rawOK={};
 function memoBump(){_mz=null;}
 function memo(k,f){if(!_mz){const m=new Map();_mz=m;Promise.resolve().then(()=>{if(_mz===m)_mz=null;});}const m=_mz;if(m.has(k))return m.get(k);const v=f();if(_mz===m)m.set(k,v);return v;}
-// persist() reports whether the write landed: false when storage is blocked, full or refusing. The value is still parked in memory for this session.
-var _gmRev=0,_tickBlur=false; /* bumped by every write; the game layer keeps its snapshot until it moves (17 Nov 2026) */
-function persist(k,v){_gmRev++;memoBump();try{if(!STORAGE_OK){mem[k]=v;return false;}const _s=JSON.stringify(v);localStorage.setItem(k,_s);_rawOK[k]=_s;return true;}catch(e){mem[k]=v;_storeFail=true;return false;}}
-// keepData: used when the vault or the account copy fills the app. With storage blocked (a viewer that refuses localStorage) persist() parks the value in memory and says false, which is still a restore for this session.
-function keepData(k,v){return persist(k,v)||!STORAGE_OK;}
+// A failed user edit belongs in a manual backup. Never put it in the vault
+// or account payload. Retain the old stored text to detect another tab's save.
+var _gmRev=0,_tickBlur=false; // Every write invalidates the game layer snapshot.
+const pendingBackup=new Map();
+const logSnapshot=new Map();
+function persist(k,v,source){
+  _gmRev++;memoBump();
+  if(!STORAGE_OK){if(source!=="restore")mem[k]=v;return false;}
+  try{
+    const raw=JSON.stringify(v);
+    localStorage.setItem(k,raw);_rawOK[k]=raw;
+    if(source!=="restore"){
+      pendingBackup.delete(k);
+      if(logSnapshot.has(k))logSnapshot.set(k,{raw,value:raw});
+    }
+    return true;
+  }catch(e){
+    _storeFail=true;
+    if(!source){
+      let prior;
+      try{prior=localStorage.getItem(k);}catch(err){}
+      pendingBackup.set(k,{v,prior});
+    }
+    return false;
+  }
+}
+// A rejected vault or account write is never a pending user edit.
+function keepData(k,v){return persist(k,v,"import")||!STORAGE_OK;}
 // A setting counts as a change for freshness (cb2_ts) and goes to the vault and the account copy, like a log does.
 function setPref(k,v){const ok=persist(k,v);persist("cb2_ts",Date.now());cloudQueue();if(STORAGE_OK&&!ok){_storeFail=true;warnSync();refreshDataLives();}return ok;}
 
+// Editions on the same origin share logs. A storage event can arrive after
+// the next keystroke. Compare with the stored text read by this copy, including
+// null for a key that did not exist. A full save must skip stale unchanged keys.
+const logFields=["profile","sessions","runs","weight","measure","lifts","sleep","rhr","steps","health","meals"];
+function loadLog(k,d){return load(k,d,true);}
+function hasLogConflict(){for(const item of pendingBackup.values())if(item.conflict)return true;return false;}
+function conflictMsg(){return "Another tab changed your log. Your edit is in this tab’s backup only. Download it before reloading, then compare the two copies.";}
+function planLogSave(db,only){
+  const writes=[];
+  let conflict=false;
+  for(const field of logFields){
+    if(only&&only!==field)continue;
+    const k="cb2_"+field,v=db[field]||(field==="health"?HEALTH_DEF():[]),old=logSnapshot.get(k);
+    if(old){
+      let raw;
+      try{raw=localStorage.getItem(k);}catch(e){}
+      if(raw!==undefined&&(old.raw!==raw||pendingBackup.get(k)?.conflict)){
+        const value=JSON.stringify(v);
+        if(value===old.value||value===raw)continue;
+        if(raw!==old.raw)conflict=true;
+      }
+    }
+    writes.push([k,v]);
+  }
+  if(!conflict)return writes;
+  // A single action can update more than one log. Keep all its edits out of
+  // durable storage and preserve the user's version for manual export.
+  for(const [k,v] of writes){
+    const value=JSON.stringify(v);
+    if(logSnapshot.get(k)?.value!==value)pendingBackup.set(k,{v:JSON.parse(value),conflict:true});
+  }
+  return null;
+}
 const DB={
-  profile:load("cb2_profile",Object.assign({},PROFILE_DEF)),
-  sessions:load("cb2_sessions",[]),runs:load("cb2_runs",[]),weight:load("cb2_weight",[]),measure:load("cb2_measure",[]),lifts:load("cb2_lifts",[]),
-  save(only){if(only&&_storeFail)only=null;let ok=true;const w=(k,v)=>{if(only&&k!=="cb2_ts"&&k!=="cb2_"+only)return;if(!persist(k,v))ok=false;};w("cb2_profile",this.profile);w("cb2_sessions",this.sessions);w("cb2_runs",this.runs);w("cb2_weight",this.weight);w("cb2_measure",this.measure);w("cb2_lifts",this.lifts);w("cb2_sleep",this.sleep||[]);w("cb2_rhr",this.rhr||[]);w("cb2_steps",this.steps||[]);w("cb2_health",this.health||HEALTH_DEF());w("cb2_meals",this.meals||[]);w("cb2_ts",Date.now());
+  profile:loadLog("cb2_profile",Object.assign({},PROFILE_DEF)),
+  sessions:loadLog("cb2_sessions",[]),runs:loadLog("cb2_runs",[]),weight:loadLog("cb2_weight",[]),measure:loadLog("cb2_measure",[]),lifts:loadLog("cb2_lifts",[]),
+  save(only){
+    if(only&&_storeFail)only=null;
+    const hadConflict=hasLogConflict(),writes=planLogSave(this,only);
+    if(!writes){
+      _saveBad=true;setTimeout(()=>{_saveBad=false;},0);
+      warnSync();toast(conflictMsg(),false,true);
+      return false;
+    }
+    let ok=true;
+    for(const [k,v] of writes)if(!persist(k,v))ok=false;
+    if(!persist("cb2_ts",Date.now()))ok=false;
+    if(hadConflict)warnSync();
     if(STORAGE_OK){if(ok){if(_storeFail){_storeFail=false;warnSync();refreshDataLives();}}else{_storeFail=true;_saveBad=true;setTimeout(()=>{_saveBad=false;},0);warnSync();refreshDataLives();
       // a save that nobody toasts about (typing a set in Lift) must still say so, but not on every keystroke
       try{const t=performance.now();if(!_failToastAt||t-_failToastAt>8000){_failToastAt=t;toast(saveFailMsg(),false,true);}}catch(e){}}}
     cloudQueue(!!only);return ok;}
 };
-DB.sleep=load("cb2_sleep",[]);DB.rhr=load("cb2_rhr",[]);DB.steps=load("cb2_steps",[]);
-DB.health=load("cb2_health",HEALTH_DEF());
-DB.meals=load("cb2_meals",[]); // meal estimates added from the Meal check (12 Nov 2026)
+DB.sleep=loadLog("cb2_sleep",[]);DB.rhr=loadLog("cb2_rhr",[]);DB.steps=loadLog("cb2_steps",[]);
+DB.health=loadLog("cb2_health",HEALTH_DEF());
+DB.meals=loadLog("cb2_meals",[]); // meal estimates added from the Meal check (12 Nov 2026)
 if(!load("cb2_pure",false)){DB.profile.phase="hyper";persist("cb2_profile",DB.profile);persist("cb2_pure",true);}
 if(!load("cb2_locmig",false)){const _L=load("cb2_loc","gym");let _n=0;(DB.sessions||[]).forEach(x=>{if(x&&!x.loc){x.loc=_L;_n++;}});if(_n)persist("cb2_sessions",DB.sessions);persist("cb2_locmig",true);}
 if(DB.profile&&(DB.profile.day1bf==null||DB.profile.day1iso!==DAY1_ISO)){DB.profile.day1bf=parseFloat(DB.profile.bf)||18;DB.profile.day1iso=DAY1_ISO;persist("cb2_profile",DB.profile);} // a snapshot taken for another Day 1 is re-taken once (day1iso)
@@ -295,12 +375,13 @@ function dataLivesHTML(){const lb=load("cb2_lastbackup",0),days=lb?Math.max(0,da
 function refreshDataLives(){const el=document.getElementById("dataLives");if(el)el.outerHTML=dataLivesHTML();}
 document.addEventListener("touchstart",function(){},{passive:true});/* iOS Safari applies :active (the pressed states) only under a touch listener */
 document.addEventListener("input",e=>{const t=e.target;if(t&&t.classList&&t.classList.contains("bad")&&!(t.dataset&&t.dataset.ex))t.classList.remove("bad");});
-function saveFailMsg(){return "Not saved — storage on this phone is full or blocked. Download a backup file now.";}
+function saveFailMsg(){if(hasLogConflict())return conflictMsg();return "Not saved — storage on this phone is full or blocked. Download a backup file now.";}
 function storeFullMsg(){return "Storage on this phone is full or refusing writes, so your last change is not saved. Download a backup file now (Home → Your Data → Download), then free some space.";}
 function badNames(){return Object.keys(_bad).map(k=>keyLabel(k)+(_bad[k]>0?" ("+_bad[k]+" entr"+(_bad[k]===1?"y":"ies")+")":"")).join(", ");}
 // One banner for every storage problem: blocked, full, or stored values the app could not read.
 function warnSync(){try{const el=document.getElementById("storageWarnAll");if(!el)return;const P=[];
   if(!STORAGE_OK)P.push("⚠ "+esc(storageMsg()));else if(_storeFail)P.push("⚠ "+esc(storeFullMsg()));
+  if(hasLogConflict())P.push("⚠ "+esc(conflictMsg()));
   const hasBad=Object.keys(_bad).length>0&&!_badHide;
   if(hasBad)P.push("⚠ Part of what was saved on this phone could not be read and was left out: "+esc(badNames())+". The original is set aside, not deleted.");
   if(!P.length){el.classList.remove("show");el.textContent="";return;}
@@ -740,7 +821,7 @@ function fastTrackHTML(){const f=fastTrackModel();{const _e=fastTrackEarly(f);if
   ${chartHost("ft",_ftDraw)}
   <div class="calc-note" style="margin-top:8px"><b>Green = fast track, grey = contractile tissue only.</b> Three stacked layers, all natural: <b>creatine loading</b> (20 g/day for 5\u20137 days) puts ~1.5 kg of water <i>inside</i> the muscle in a week; <b>full glycogen</b> (carbs 5+ g/kg, never depleted) adds ~0.7 kg over two weeks; <b>contractile tissue</b> arrives at ~0.6 kg/month through the memory window. Counted from Day 1, the 3.3 kg is on the scale <b>${cw}</b>${f.crossWeek!=null?" (week "+f.crossWeek+")":""}; contractile-only, it lands around week ${f.contractileWeek||"24+"}.</div>
   <div class="calc-note" style="margin-top:8px"><b>Then a cut can come sooner, if you choose it.</b> The Weekly Review watches for the sign: when weight-minus-waist says \u2265 3.3 kg of lean is banked <i>and</i> the waist has moved +4 cm, it will suggest a cut. Switch Numbers to <b>Cut</b> for 4\u20136 weeks when you choose${bulkMode==="aggr"&&aggrLive()?", or hold Aggressive to "+dSY(aggrEndISO())+", then Maximum at about 0.31 kg/week":""}. The app never starts a cut by itself. Before week 12 it will not \u2014 the memory window is the fastest muscle of the whole arc, and cutting inside it throws that away. Fastest overall: bank the water-lean now, keep building through the window, cut when the waist says so, resume.</div></div></div>`;}
-function fillFromLast(exId){if(liftStale())return;const e=(GYM[curDay]&&GYM[curDay].ex.find(x=>x.id===exId))||{id:exId},fp=fillPlan(e);if(!fp){toast("No previous session for this exercise");return;}let n=0;fp.sets.forEach((st,i)=>{const r=document.querySelector(`input[data-ex="${exId}"][data-i="${i}"][data-f="r"]`),w=document.querySelector(`input[data-ex="${exId}"][data-i="${i}"][data-f="w"]`);if(r&&w&&!r.value&&!w.value){r.value=st.r;w.value=st.w;[r,w].forEach(c=>c.classList.add("pending"));const _tr=r.closest("tr");if(_tr)_tr.classList.add("pending");_prefill[pfKey(exId,i)]={r:String(st.r),w:String(st.w)};n++;}});if(fp.top)boSync(exId);toast(n?(fp.top?"Filled "+n+" set"+(n===1?"":"s")+" from your next target: a top set, then back-offs. Tick each one as you do it":fp.deload?"Filled "+n+" deload set"+(n===1?"":"s")+" — lighter than your last full week, 3+ reps in reserve. Tick each one as you do it":"Filled "+n+" set"+(n===1?"":"s")+" from last time — tick each one as you do it, and beat at least one of them"):"Rows already filled",!!n);}
+function fillFromLast(exId){if(liftStale())return;const e=(GYM[curDay]&&GYM[curDay].ex.find(x=>x.id===exId))||{id:exId},fp=fillPlan(e);if(!fp){toast("No previous session for this exercise");return;}let n=0;fp.sets.forEach((st,i)=>{const r=document.querySelector(`input[data-ex="${exId}"][data-i="${i}"][data-f="r"]`),w=document.querySelector(`input[data-ex="${exId}"][data-i="${i}"][data-f="w"]`);if(r&&w&&!r.value&&!w.value){r.value=st.r;w.value=st.w;[r,w].forEach(c=>c.classList.add("pending"));const _tr=r.closest("tr");if(_tr)_tr.classList.add("pending");_prefill[pfKey(exId,i)]={r:String(st.r),w:String(st.w)};n++;}});if(fp.top)boSync(exId);const del=document.querySelector('#liftBody [data-del="'+exId+'"]');if(del)liftRemoveLabel(del);toast(n?(fp.top?"Filled "+n+" set"+(n===1?"":"s")+" from your next target: a top set, then back-offs. Tick each one as you do it":fp.deload?"Filled "+n+" deload set"+(n===1?"":"s")+" — lighter than your last full week, 3+ reps in reserve. Tick each one as you do it":"Filled "+n+" set"+(n===1?"":"s")+" from last time — tick each one as you do it, and beat at least one of them"):"Rows already filled",!!n);}
 function normDate(x,mdy){if(!x)return null;x=String(x).trim().replace(/^"|"$/g,"");let m,iso=null;
   if((m=x.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/))||(m=x.match(/^(\d{4})[\/.](\d{1,2})[\/.](\d{1,2})/)))iso=m[1]+"-"+m[2].padStart(2,"0")+"-"+m[3].padStart(2,"0");
   else if((m=x.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})/)))iso=m[3]+"-"+(mdy?m[1]:m[2]).padStart(2,"0")+"-"+(mdy?m[2]:m[1]).padStart(2,"0");
@@ -967,8 +1048,8 @@ function renderRest(ov){const lab=document.getElementById("restTime"),bar=docume
   if(arc){const rem=_restEnd?Math.max(0,(_restEnd-Date.now())/1000):0,fr=over?1:(_restDur>0?Math.min(1,rem/_restDur):0);arc.style.strokeDashoffset=(REST_RING_C*(1-fr)).toFixed(2);}}
 function restTick(){if(!_restEnd)return;const rem=(_restEnd-Date.now())/1000;
   if(rem>0){_restLeft=Math.ceil(rem);if(_restOver){_restOver=false;}renderRest();return;}
-  _restLeft=0;const ov=Math.floor(-rem);if(!_restOver){_restOver=true;restDone();}
-  if(ov>=REST_OVER_MAX){restStop();return;}renderRest(ov);}
+  _restLeft=0;const ov=Math.floor(-rem);if(ov>=REST_OVER_MAX){restStop();return;}
+  if(!_restOver){_restOver=true;restDone();}renderRest(ov);}
 function restDone(){if(navigator.vibrate)try{navigator.vibrate([120,60,120]);}catch(e){}
   if(_beepNodes.length){window.__beeps=(window.__beeps||0)+1;_beepNodes=[];_beepAt=0;}else restBeep(); // the scheduled beep plays on its own; the counter marks the moment
   const b=document.getElementById("restTimer");if(b){b.classList.remove("flash");void b.offsetWidth;b.classList.add("flash");clearTimeout(_restFlashT);_restFlashT=setTimeout(()=>b.classList.remove("flash"),1300);}}
@@ -978,16 +1059,60 @@ function restBeep(){window.__beeps=(window.__beeps||0)+1;try{if(!_actx)return;re
 function restBeepCancel(){_beepNodes.forEach(n=>{try{n.g.disconnect();}catch(e){}try{n.o.stop(0);}catch(e){}});_beepNodes=[];_beepAt=0;}
 function restBeepPlan(){restBeepCancel();try{if(!_actx||!_restEnd||_restOver)return;const rem=(_restEnd-Date.now())/1000;if(rem<=0.05)return;const t=_actx.currentTime+rem;_beepNodes=restBeepNodes(t);_beepAt=t;}catch(e){_beepNodes=[];_beepAt=0;}}
 function restHtml(){const h=document.documentElement;h.classList.toggle("rest-on",restShown());h.classList.toggle("rest-big",restShown()&&_restBig);}
-function restStop(){clearInterval(_restInt);restBeepCancel();_restLeft=0;_restEnd=0;_restOver=false;const b=document.getElementById("restTimer");if(b)b.classList.remove("show","over","flash");restHtml();}
-function startRest(sec){const bar=document.getElementById("restTimer");if(!bar)return;_restEnd=Date.now()+sec*1000;_restDur=sec;_restLeft=sec;_restOver=false;bar.classList.remove("over","flash");bar.classList.add("show");restHtml();renderRest();restAudioPrime();restBeepPlan();clearInterval(_restInt);_restInt=setInterval(restTick,500);}
+// A rest belongs to this tab and edition, never to backups or the shared training log.
+// Store the original deadline on user actions only. A reload must not add rest time.
+function restKey(){return "blueprint.rest.v1:"+location.pathname;}
+function restRemember(){
+  try{
+    if(_restEnd)sessionStorage.setItem(restKey(),JSON.stringify({end:_restEnd,dur:_restDur,big:_restBig}));
+    else sessionStorage.removeItem(restKey());
+  }catch(e){/* The live timer still works with storage disabled. */}
+}
+function restUnlock(){
+  document.removeEventListener("pointerdown",restUnlock,true);
+  document.removeEventListener("keydown",restUnlock,true);
+  if(_restEnd>Date.now()){restAudioPrime();restBeepPlan();}
+}
+function restRecover(){
+  let raw=null;
+  try{raw=sessionStorage.getItem(restKey());}catch(e){restResync();return;}
+  if(raw===null){if(_restEnd)restStop();return;}
+  let saved;
+  try{saved=JSON.parse(raw);}catch(e){}
+  const now=Date.now();
+  if(!saved||!Number.isSafeInteger(saved.end)||!Number.isSafeInteger(saved.dur)||saved.dur<1||
+     saved.dur>3600||typeof saved.big!=="boolean"||saved.end>now+saved.dur*1000||
+     now-saved.end>=REST_OVER_MAX*1000){restStop();return;}
+  const bar=document.getElementById("restTimer");if(!bar)return;
+  clearInterval(_restInt);restBeepCancel();
+  _restEnd=saved.end;_restDur=saved.dur;
+  _restOver=_restEnd<=now; // already elapsed, do not replay the alert
+  bar.classList.remove("flash");bar.classList.add("show");
+  restBigSet(saved.big);restTick();
+  if(!_restEnd)return;
+  _restInt=setInterval(restTick,500);
+  if(!_restOver){
+    if(_actx&&_actx.state==="running")restBeepPlan();
+    else{
+      document.addEventListener("pointerdown",restUnlock,true);
+      document.addEventListener("keydown",restUnlock,true);
+    }
+  }
+  restSay(_restOver?"Rest finished":"Rest resumed, "+restMMSS(_restLeft)+" left");
+}
+function restStop(){clearInterval(_restInt);restBeepCancel();_restLeft=0;_restEnd=0;_restOver=false;restUnlock();restRemember();const b=document.getElementById("restTimer");if(b)b.classList.remove("show","over","flash");restHtml();}
+function startRest(sec){const bar=document.getElementById("restTimer");if(!bar)return;_restEnd=Date.now()+sec*1000;_restDur=sec;_restLeft=sec;_restOver=false;bar.classList.remove("over","flash");bar.classList.add("show");restHtml();renderRest();restAudioPrime();restBeepPlan();restRemember();clearInterval(_restInt);_restInt=setInterval(restTick,500);}
 function restResync(){if(_restEnd){restTick();if(_restEnd&&!_restOver)restBeepPlan();}}
-function restShift(d){if(!_restEnd)return;if(_restOver){if(d>0)startRest(d);return;}_restEnd+=d*1000;if(d<0&&_restEnd<Date.now())_restEnd=Date.now(); /* P3V2-1: -15 with less than 15 s left ends the rest at +0:00, never at the overshoot */ if(d>0)_restDur+=d;restBeepCancel();restTick();if(_restEnd&&!_restOver)restBeepPlan();}
+function restShift(d){if(!_restEnd)return;if(_restOver){if(d>0)startRest(d);return;}_restEnd+=d*1000;if(d<0&&_restEnd<Date.now())_restEnd=Date.now(); /* P3V2-1: -15 with less than 15 s left ends the rest at +0:00, never at the overshoot */ if(d>0)_restDur+=d;restRemember();restBeepCancel();restTick();if(_restEnd&&!_restOver)restBeepPlan();}
 function restBigSet(on){_restBig=!!on;const b=document.getElementById("restTimer"),m=document.getElementById("restBig");if(b)b.classList.toggle("big",_restBig);if(m){m.setAttribute("aria-expanded",_restBig?"true":"false");const _bl=document.getElementById("restBigLbl");if(_bl)_bl.textContent=_restBig?"Show the small timer":"Show a bigger timer";}restHtml();}
 function wireRest(){if(_restWired)return;_restWired=true;const end=document.getElementById("restEnd"),plus=document.getElementById("restPlus"),minus=document.getElementById("restMinus"),big=document.getElementById("restBig");
   if(end)end.addEventListener("click",restStop);
   if(plus)plus.addEventListener("click",()=>{if(_restEnd&&!_restOver)restShift(15);else startRest(15);});
   if(minus)minus.addEventListener("click",()=>{if(_restEnd&&!_restOver)restShift(-15);});
-  if(big)big.addEventListener("click",()=>restBigSet(!_restBig));}
+  if(big)big.addEventListener("click",()=>{restBigSet(!_restBig);restRemember();});
+  window.addEventListener("pagehide",restBeepCancel);
+  window.addEventListener("pageshow",e=>{if(e.persisted)restRecover();});
+  restRecover();}
 function restToastBottom(){const b=document.getElementById("restTimer");if(!b||!b.classList.contains("show"))return "";if(_restBig){const r=b.getBoundingClientRect();return Math.round(innerHeight-r.top+10)+"px";}return "calc(150px + env(safe-area-inset-bottom))";}
 /* ===== Tech layer: wake lock, auto-progression, lift analytics, region tracker, Claude check-in, scan body fat ===== */
 var _wl=null,_wlPending=false,wakeOn=load("cb2_wakelock",true),curLiftKey=null;
@@ -1152,7 +1277,7 @@ function coachText(){const p=DB.profile,c=compute(),g=gainModel("hyper"),mc=macr
   const runPlanTxt=rw.runs.map(x=>x.d+" "+fmtDM(dateForWeekDay(wk,x.d))+": "+x.title).join("; ")+(rw.deload?" (deload week: half the running, no quality session)":""),
     runLogTxt=rl.map(x=>x.date+" "+x.type+" "+x.dist+" km in "+fmtClock(x.time)+" ("+fmtPace(x.time/x.dist)+"/km"+(x.hr?", avg HR "+x.hr:"")+")").join("; ")||"none logged";
   return ["Weekly check-in from The Comeback Blueprint — plan week "+wk+" ("+fmtDM(ws)+" to "+fmtDM(dateAdd(ws,6))+")","",
-  "About me: "+(p.age||38)+"-year-old man, "+(p.height||177)+" cm, natural lifter (no anabolics, by my own rule), returning after a layoff. Goal: FFMI 25 ("+c.ceilLean.toFixed(1)+" kg lean) inside an 18–24% body-fat band. Aggressive runs to "+dSY(aggrEndISO())+", then Maximum (about 0.31 kg/week); a cut only when I switch to it. "+(liftPhase==="build"?"This is a Fallback week: the 4-day split (Push A, Pull A, Legs A, Upper).":"Hybrid week, lifting first: "+(c=>nW(c.l)+" lift days and "+nW(c.r)+" run"+(c.r===1?"":"s")+(c.o?" plus "+nW(c.o)+" optional":"")+(c.w?", plus "+nW(c.w)+" walk"+(c.w===1?"":"s"):""))(weekCounts())+" (lifts: "+[0,1,2,3,4,5,6].map(i=>dateAdd(ws,i)).filter(d=>dayPlan(d).kind==="lift").map(d=>DOW[new Date(d+"T12:00:00").getDay()]+" "+aiDayName(dayPlan(d).key)).join(", ")+"; the runs are under Running below)"+(focusLB?", with extra volume for calves, hamstrings, glutes, quads and the whole back.":", even split (the Legs & Back focus is off).")+(gr&&!evPast(gr)?" Goal race: "+gr.name+", "+gr.d+".":"")),
+  "About me: "+(p.age||38)+"-year-old man, "+(p.height||177)+" cm, natural lifter (no anabolics, by my own rule), returning after a layoff. Goal: FFMI 25 ("+c.ceilLean.toFixed(1)+" kg lean) inside an 18–24% body-fat band. Aggressive runs to "+dSY(aggrEndISO())+", then Maximum (about 0.31 kg/week); a cut only when I switch to it. "+(liftPhase==="build"?"This is a Fallback week: the 4-day split (Push A, Pull A, Legs A, Upper).":"Hybrid week, lifting first: "+(c=>nW(c.l)+" lift days and "+nW(c.r)+" run"+(c.r===1?"":"s")+(c.o?" plus "+nW(c.o)+" optional":"")+(c.w?", plus "+nW(c.w)+" walk"+(c.w===1?"":"s"):""))(weekCounts())+" (lifts: "+[0,1,2,3,4,5,6].map(i=>dateAdd(ws,i)).filter(d=>dayPlan(d).kind==="lift").map(d=>DOW[new Date(d+"T12:00:00").getDay()]+" "+aiDayName(dayPlan(d).key)).join(", ")+"; the runs are under Running below)"+(focusLB?", with extra volume for calves, hamstrings, glutes, quads and the whole back.":", even split (the Legs & Back focus is off).")+(thkOn()?" Thickness focus (your call on "+fmtDM(THK_CALL)+"): "+thkTxt()+".":"")+(gr&&!evPast(gr)?" Goal race: "+gr.name+", "+gr.d+".":"")),
   "Current settings: "+p.weight+" kg, "+p.bf+"% body fat (profile), mode "+modeName(effMode())+(bulkMode==="aggr"&&!aggrLive()&&planStarted()?" (Aggressive, stepped down to Maximum after "+dY(aggrEndISO())+")":"")+", engine target "+sgn(g.rateKgWk,2)+" kg/week, "+mc.cal+" kcal, "+mc.pro+" g protein.","",
   "Weigh-ins (latest 14): "+w,"Tapes and scans (latest 4 days): "+m,"Sleep (latest 7): "+sl,
   "The app’s verdict this week: "+String(r&&r.verdict||"").replace(/<[^>]+>/g,""),
@@ -1169,7 +1294,20 @@ function scanBF(){const rows=(DB.measure||[]).filter(x=>x&&x.scanBf!=null).sort(
 function applyScanBF(){const g=id=>document.getElementById(id);const di=g("scanDate"),d=(di&&di.value)||todayISO(),k=(g("scanKind")&&g("scanKind").value)||"DEXA";const v=numOK(g("scanBf"),"Scan body fat",3,60,"%");if(v==null||!dateOK(di,d))return;const prev=scanBF(),newest=!prev||d>=prev.date;const m=DB.measure.find(x=>x.date===d);if(m){m.scanBf=v;m.scanKind=k;}else DB.measure.push({date:d,scanBf:v,scanKind:k});if(newest)DB.profile.bf=v;DB.save();logToast(newest?"Body fat set to "+v+"% from "+k+" ("+fmtDM(d)+")":"Stored "+k+" "+v+"% ("+fmtDM(d)+") for the record — your newer scan still sets body fat",true);if(typeof renderNumbers==="function")renderNumbers();updateHeader();}
 function scanBFHTML(){const sc=scanBF();return `<div class="calc-note" id="scanCard" style="margin-top:8px"><b>Scan result — DEXA, InBody or Bod Pod.</b> ${sc?"Last scan: <b>"+sc.bf+"%</b> ("+sc.kind+", "+fmtDM(sc.date)+"). ":""}A DEXA is the most precise body-fat number routinely available; the tape formula carries a few points of error. ${todayISO()<=DAY1_ISO?"One scan on Day 1 gives the body-fat baseline, and the tapes keep it honest.":"One scan at the end of each cut keeps the body-fat number honest between checks."}<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px"><select id="scanKind" aria-label="Scan type" style="min-width:0;padding:9px;border-radius:9px;background:var(--panel-3);color:var(--text);border:1px solid var(--line)"><option>DEXA</option><option>InBody</option><option>Bod Pod</option></select><input id="scanBf" aria-label="Scan body fat %" type="text" inputmode="decimal" autocomplete="off" placeholder="body fat %" style="min-width:0;padding:9px;border-radius:9px;background:var(--panel-3);color:var(--text);border:1px solid var(--line)"><input id="scanDate" aria-label="Scan date" type="date" min="2020-01-01" max="${todayISO()}" value="${todayISO()}" style="min-width:0;padding:9px;border-radius:9px;background:var(--panel-3);color:var(--text);border:1px solid var(--line)"><button class="btn btn-gold" id="scanApply" style="width:100%;padding:9px 12px" onclick="applyScanBF()">Use scan</button></div></div>`;}
 /* ===== HOME ===== */
-var BACKUP_KEYS=["cb2_profile","cb2_sessions","cb2_runs","cb2_weight","cb2_measure","cb2_lifts","cb2_bulk","cb2_ceilbf","cb2_pure","cb2_ts","cb2_march","cb2_focuslb","cb2_radius","cb2_sleep","cb2_rhr","cb2_steps","cb2_loc","cb2_fuelq","cb2_wakelock","cb2_health","cb2_meals","cb2_rewards"];function backupJSON(){const keys=BACKUP_KEYS;const o={};keys.forEach(k=>{const v=load(k,null);if(v!=null)o[k]=v;});return JSON.stringify(o);}
+var BACKUP_KEYS=["cb2_profile","cb2_sessions","cb2_runs","cb2_weight","cb2_measure","cb2_lifts","cb2_bulk","cb2_ceilbf","cb2_pure","cb2_ts","cb2_march","cb2_focuslb","cb2_radius","cb2_sleep","cb2_rhr","cb2_steps","cb2_loc","cb2_fuelq","cb2_wakelock","cb2_health","cb2_meals","cb2_rewards"];
+function backupValue(k){
+  const pending=pendingBackup.get(k);
+  if(pending){
+    let current;
+    try{current=localStorage.getItem(k);}catch(e){}
+    if(current===undefined||pending.prior===undefined||current===pending.prior){
+      const checked=checkKey(k,pending.v,false);
+      if(!checked.err)return checked.v;
+    }else pendingBackup.delete(k);
+  }
+  return load(k,null);
+}
+function backupJSON(){const o={};BACKUP_KEYS.forEach(k=>{const v=backupValue(k);if(v!=null)o[k]=v;});return JSON.stringify(o);}
 function showDataBox(val,forRestore){const box=document.getElementById("dataBox"),ta=document.getElementById("dataTa"),ap=document.getElementById("dataApply");box.style.display="block";
   // a copy box is not a restore form: the picker, its label and the "or paste" line only show for Restore
   ["dataLbl","dataFileWrap","dataOr"].forEach(id=>{const e=document.getElementById(id);if(e)e.style.display=forRestore?"":"none";});const cn=document.getElementById("dataCopyNote");if(cn)cn.style.display=forRestore?"none":"block";
@@ -1194,10 +1332,12 @@ function sanitiseState(d){const out={},skipped=[];let n=0,dropped=0;if(!isObj(d)
 // through to the device vault and the account copy before the reload, so neither can bring the older data back at the next launch.
 function applyRestoreText(txt){const P=parseBackup(txt);if(!P.ok){toast(P.msg,false,true);return false;}
   const keys=Object.keys(P.data),prev={};let failed=false;
-  if(STORAGE_OK){try{keys.forEach(k=>{prev[k]=localStorage.getItem(k);});}catch(e){}}
-  keys.forEach(k=>{if(!persist(k,P.data[k]))failed=true;});
-  if(failed){if(STORAGE_OK){keys.forEach(k=>{try{if(prev[k]==null)localStorage.removeItem(k);else localStorage.setItem(k,prev[k]);}catch(e){}});}keys.forEach(k=>{delete mem[k];});
+  if(STORAGE_OK){try{keys.forEach(k=>{prev[k]=localStorage.getItem(k);});}
+    catch(e){toast("Could not read the current log. Restore cancelled.",false,true);return false;}}
+  keys.forEach(k=>{if(!persist(k,P.data[k],"restore"))failed=true;});
+  if(failed){if(STORAGE_OK){keys.forEach(k=>{try{if(prev[k]==null)localStorage.removeItem(k);else localStorage.setItem(k,prev[k]);}catch(e){}});}
     toast(STORAGE_OK?"Not restored — storage on this phone is full, so nothing was changed. Free some space and try again.":"Not restored — saving is blocked here, so nothing was changed.",false,true);return false;}
+  keys.forEach(k=>pendingBackup.delete(k));
   reloadDB();DB.save();
   toast("Restored — reloading…",true);
   const t0=Date.now(),go=()=>setTimeout(()=>location.reload(),Math.max(0,600-(Date.now()-t0)));
@@ -1351,7 +1491,7 @@ async function cloudBoot(){if(!cloudOK())return;
     if(n){if(cts>load("cb2_ts",0))persist("cb2_ts",cts);reloadDB();if(lm.length){const have={};(DB.meals||[]).forEach(x=>{if(x)have[x.t]=1;});const add=lm.filter(x=>x&&!have[x.t]);if(add.length){DB.meals=(DB.meals||[]).concat(add);DB.save();}}rerenderAll();toast("Cloud data loaded"+(S.dropped||S.skipped.length?" — some unreadable entries were left out":""),true);}
   }
   _cloudReady=true;cloudSaveNow();}
-function reloadDB(){memoBump();DB.profile=load("cb2_profile",DB.profile);DB.sessions=load("cb2_sessions",[]);DB.runs=load("cb2_runs",[]);DB.weight=load("cb2_weight",[]);oldDefW();DB.measure=load("cb2_measure",[]);DB.lifts=load("cb2_lifts",[]);DB.sleep=load("cb2_sleep",[]);DB.rhr=load("cb2_rhr",[]);DB.steps=load("cb2_steps",[]);DB.health=load("cb2_health",HEALTH_DEF());DB.meals=load("cb2_meals",[]);ceilBf=load("cb2_ceilbf",18);LOC=load("cb2_loc","gym");try{bulkMode=load("cb2_bulk",bulkMode);focusLB=load("cb2_focuslb",focusLB);radiusKm=load("cb2_radius",radiusKm);wakeOn=load("cb2_wakelock",wakeOn);}catch(e){}try{liftPhase=DB.profile.phase==="hyper"?"hyper":"build";_liftDayISO=null;}catch(e){}try{warnSync();}catch(e){}}
+function reloadDB(){memoBump();DB.profile=loadLog("cb2_profile",DB.profile);DB.sessions=loadLog("cb2_sessions",[]);DB.runs=loadLog("cb2_runs",[]);DB.weight=loadLog("cb2_weight",[]);oldDefW();DB.measure=loadLog("cb2_measure",[]);DB.lifts=loadLog("cb2_lifts",[]);DB.sleep=loadLog("cb2_sleep",[]);DB.rhr=loadLog("cb2_rhr",[]);DB.steps=loadLog("cb2_steps",[]);DB.health=loadLog("cb2_health",HEALTH_DEF());DB.meals=loadLog("cb2_meals",[]);ceilBf=load("cb2_ceilbf",18);LOC=load("cb2_loc","gym");try{bulkMode=load("cb2_bulk",bulkMode);focusLB=load("cb2_focuslb",focusLB);radiusKm=load("cb2_radius",radiusKm);wakeOn=load("cb2_wakelock",wakeOn);}catch(e){}try{liftPhase=DB.profile.phase==="hyper"?"hyper":"build";_liftDayISO=null;}catch(e){}try{warnSync();}catch(e){}}
 function rerenderAll(){try{const act=[...document.querySelectorAll('[id^="view-"]')].find(el=>el.offsetParent!==null);renderHome();updateHeader();if(act&&act.id==="view-track"&&trackRefresh())return;if(act&&act.id!=="view-home")switchView(act.id.replace("view-",""));}catch(e){}}
 function thisCopyHTML(){const p=location.protocol;let t;if(inArtifact()){t="this Claude artifact. It saves in this browser"+(cloudOK()?" and in your Claude account, so the same link signed in as you on another device picks your logs up":"")+".";}else if(p==="file:"){const f=decodeURIComponent(String(location.pathname||"").split("/").pop()||"the app file");t="the file <b>"+esc(f)+"</b> opened on this device. Another file, browser or phone keeps its own separate copy.";}else if(/^https?:$/.test(p)){t=(isStandalone()?"the Home Screen app from ":"this browser tab at ")+"<b>"+esc(location.host)+"</b>. "+(isStandalone()?"Safari, another browser or another phone each keep a separate copy.":"The Home Screen app, another browser or another phone each keep a separate copy.");}else t="this viewer. Saving here depends on the viewer.";return `<div id="thisCopy" style="margin-top:6px;font-size:12px;line-height:1.5"><b>This copy:</b> ${t}</div>`;}
 function dataCardHTML(){const empty=dbEmpty();
@@ -1681,7 +1821,7 @@ function renderLift(){
     <div class="seg" id="locSeg" role="group" aria-label="Where you train" style="margin-top:10px"><button data-loc="gym"${LOC==="gym"?" class=on":""}>Commercial Gym</button><button data-loc="home"${LOC==="home"?" class=on":""}>\ud83c\udfe0 Home Gym</button></div>
     <div class="seg" id="focusSeg" role="group" aria-label="Legs and back focus" style="margin-top:8px"><button data-fx="on"${focusLB?" class=on":""}>Legs & Back focus ON</button><button data-fx="off"${!focusLB?" class=on":""}>Even split</button></div>
     ${("wakeLock" in navigator)?`<div class="seg" id="wakeSeg" role="group" aria-label="Screen behaviour while lifting" style="margin-top:8px"><button data-wk="on"${wakeOn?" class=on":""}>Screen stays awake</button><button data-wk="off"${!wakeOn?" class=on":""}>Normal screen sleep</button></div>`:""}</div></div>`;
-  el.innerHTML=`<h2 class="view-title">${esc(tabLab("lift"))}</h2><p class="view-sub">${purposeTxt("lift")}</p>${runFirst?runSecHTML():""}<div class="pills" id="dayPills" role="group" aria-label="Training day"></div><div id="strTest"></div><div id="liftBody"></div>${p22FoldHTML()}${aiSlot("debrief")}${aiSlot("chips:lift")}${_setUp}${runFirst?"":runSecHTML()}${aboutTabHTML("lift","Lift first, run second. Compound-led, plain-English, only the highest-impact builders — five lifting days and "+runsAWeekTxt()+", every muscle hit twice, legs and back carrying the extra volume. Open <b>Aggressive growth techniques</b> below to train each set harder. Pick your phase, choose the day, log every set.")}`;
+  el.innerHTML=`<div class="gg-heading"><h2 class="view-title">${esc(tabLab("lift"))}</h2>${ggEntry("lift")}</div><p class="view-sub">${purposeTxt("lift")}</p>${runFirst?runSecHTML():""}<div class="pills" id="dayPills" role="group" aria-label="Training day"></div><div id="strTest"></div><div id="liftBody"></div>${p22FoldHTML()}${aiSlot("debrief")}${aiSlot("chips:lift")}${_setUp}${runFirst?"":runSecHTML()}${aboutTabHTML("lift","Lift first, run second. Compound-led, plain-English, only the highest-impact builders — five lifting days and "+runsAWeekTxt()+", every muscle hit twice, legs and back carrying the extra volume. Open <b>Aggressive growth techniques</b> below to train each set harder. Pick your phase, choose the day, log every set.")}`;
   document.getElementById("liftPhaseNote").innerHTML=liftPhase==="build"
     ?"<b>Fallback week (4-day):</b> Push, Pull, Legs and a second Upper day — for a week when life allows only four sessions. Chest, back and shoulders still land twice; legs once, so the Legs &amp; Back focus loses ground. Go back to the Hybrid week the moment the week clears: this is a floor, not the plan."
     :"<b>Hybrid week (full cycle from "+dS(START_ISO)+"):</b> five lift days (Legs A, Push A, Pull A, Legs B, Upper B)"+(wedOpt()?" and three runs":", two runs and an easy walk")+", lifting first, with the Legs &amp; Back focus loading calves, hamstrings, glutes, quads and the whole back hardest. The runs stay small and smart so the recovery goes to the bar.";
@@ -1713,6 +1853,8 @@ function fmtSets(ss){if(!ss||!ss.length)return "";const nw=t=>'<span style="whit
 /* A session that crosses midnight stays one session: the open grid keeps logging to the day it was opened on while
    sets keep coming (within 3 hours). A grid left open overnight is refreshed to today instead of writing into yesterday. */
 function liftISO(){const t=todayISO();return (_gridISO&&_gridISO<t&&Date.now()-_gridTs<3*3600000)?_gridISO:t;}
+/* K101-8: the date whose planned dose the Lift tab should show for this day. Today's own session stays today; another day uses its next planned date, so a Friday preview of Saturday follows Saturday. Logging still writes under liftISO(). */
+function liftPlanISO(key){key=key||curDay;const t=todayISO();if(!key||key==="extras"||!planStarted())return t;if(liftPhase==="build"){if(key===liftKeyToday())return t;try{const days=gmLiftDays(weekStartISO(planWeek()),true)||[];const hit=days.find(x=>x&&x.k===key&&(!x.iso||x.iso>=t))||days.find(x=>x&&x.k===key);if(hit&&hit.iso)return hit.iso;}catch(e){}return t;}if(liftKeyFor(t)===key)return t;for(let i=1;i<=8;i++){const iso=dateAdd(t,i);if(liftKeyFor(iso)===key)return iso;}return t;}
 function liftStale(){if(_gridISO&&_gridISO!==liftISO()){renderLift();toast("A new day has started — the Lift now shows today’s session. Enter that set again.");return true;}_gridTs=Date.now();return false;}
 function liftScrollEx(){const x=document.querySelector("#liftBody .ex");if(!x)return;const h=document.querySelector("header.app"),hb=h?Math.max(0,h.getBoundingClientRect().bottom):0;window.scrollTo(0,Math.max(0,x.getBoundingClientRect().top+window.scrollY-hb-8));}
 function guidedStep(d){const N=(GYM[curDay]&&GYM[curDay].ex.length)||1;focusIdx=Math.max(0,Math.min(N-1,focusIdx+d));renderLiftDay();liftScrollEx();}
@@ -2182,15 +2324,16 @@ function posteriorCardHTML(){
   </div>`;
 }
 /* K101: the days that already run past 80 minutes, by the app’s own estimate, named as the plan he chose */
-function longDaysTxt(){const L=GYM_ORDER.filter(k=>GYM[k]).map(k=>[GYM[k].name,(sessionTimeEstimate(k)||{}).full||0]).filter(x=>x[1]>80);return L.length?" The plan you chose already goes there: "+txtList(L.map(x=>x[0]+" (~"+x[1]+" min)"))+". Add nothing more to "+(L.length>1?"those days":"that day")+".":"";}
+function locMin(k,loc){const L=LOC;LOC=loc;try{return (sessionTimeEstimate(k)||{}).full||0;}finally{LOC=L;}}
+function longDaysTxt(){const L=GYM_ORDER.filter(k=>GYM[k]).map(k=>[GYM[k].name,locMin(k,"gym"),locMin(k,"home")]).filter(x=>x[1]>80||x[2]>80);return L.length?" The plan you chose already goes there: "+txtList(L.map(x=>x[0]+" (~"+x[1]+" min at the gym, ~"+x[2]+" at home)"))+". Add nothing more to "+(L.length>1?"those days":"that day")+".":"";}
 /* K101: muscle groups that pass 10 hard sets in the session on screen */
-function overTenTxt(dayKey){const d=GYM[dayKey];if(!d||dayKey==="extras")return "";const L=Object.keys(MUSCLE).map(g=>[g,d.ex.filter(e=>MUSCLE[g].includes(e.id)).reduce((a,e)=>{const hs=LOC==="home"&&HOME_SUB[e.id];return a+exSets(e,hs?homeRx(e,hs):null);},0)]).filter(x=>x[1]>10);return L.length?" Today the plan you chose passes that for "+txtList(L.map(x=>x[0].replace("&","&amp;")+" ("+x[1]+")"))+", so add nothing on top.":"";}
-function sessionTimeEstimate(dayKey){
+function overTenTxt(dayKey,asOf){const d=GYM[dayKey];if(!d||dayKey==="extras")return "";const L=Object.keys(MUSCLE).map(g=>[g,d.ex.filter(e=>MUSCLE[g].includes(e.id)).reduce((a,e)=>{const hs=LOC==="home"&&HOME_SUB[e.id];return a+exSets(e,hs?homeRx(e,hs):null,asOf);},0)]).filter(x=>x[1]>10);return L.length?" Today the plan you chose passes that for "+txtList(L.map(x=>x[0].replace("&","&amp;")+" ("+x[1]+")"))+", so add nothing on top.":"";}
+function sessionTimeEstimate(dayKey,asOf){
   const d=GYM[dayKey];if(!d)return null;
   const WORK=45; // seconds under the bar per set
   let fullS=0,coreS=0,isoRest=0,isoNames=[];
   d.ex.forEach(e=>{
-    const hs=LOC==="home"&&HOME_SUB[e.id],r=parseRest(accRest(e)),n=exSets(e,hs?homeRx(e,hs):null)+((!hs&&aggrExtra(e,d))?1:0),t=(!hs&&topOn(e))?(WORK+parseRest(e.top.rest))+(n-1)*(WORK+r):n*(WORK+r);
+    const hs=LOC==="home"&&HOME_SUB[e.id],r=parseRest(accRest(e)),n=exSets(e,hs?homeRx(e,hs):null,asOf)+((!hs&&aggrExtra(e,d))?1:0),t=(!hs&&topOn(e))?(WORK+parseRest(e.top.rest))+(n-1)*(WORK+r):n*(WORK+r);
     fullS+=t;
     if(e.cmp)coreS+=t;else{isoRest+=n*r;if(isoNames.length<2)isoNames.push(hs?hs.n:e.name);}
   });
@@ -2199,7 +2342,7 @@ function sessionTimeEstimate(dayKey){
   const save=Math.round(isoRest*0.45/60);
   return {full,core:d.ex.some(e=>e.cmp)?core:full,save,isoNames};
 }
-function renderLiftDay(){_gridISO=liftISO();_gridTs=Date.now();const _dmo=demoDetach();
+function renderLiftDay(){_gridISO=liftISO();_gridTs=Date.now();const _dmo=demoDetach();const _piso=liftPlanISO(curDay);
   const day=GYM[curDay],session=findLiftSession(curDay),dt=dayType(curDay);
   const wIco='<svg class="tic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v6m0 8v6M5 12H2m20 0h-3M6.3 6.3L4 4m16 16l-2.3-2.3M6.3 17.7L4 20M20 4l-2.3 2.3" stroke-linecap="round"/></svg>';
   const pIco='<svg class="tic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="6" width="4" height="12" rx="1"/><rect x="17" y="6" width="4" height="12" rx="1"/><path d="M7 12h10" stroke-linecap="round"/></svg>';
@@ -2225,31 +2368,32 @@ function renderLiftDay(){_gridISO=liftISO();_gridTs=Date.now();const _dmo=demoDe
     html+=`<div class="card" style="border-color:rgba(255,197,61,.35)"><div role="heading" aria-level="3" class="card-t" style="color:var(--gold)"><span class="ic">${ICON.lift}</span>\ud83c\udfe0 Home session \u2014 ${day.name}</div>
     <div class="calc-note"><b>Lay out:</b> ${kit.join(" \u00b7 ")} \u00b7 mat. Rest as listed on each exercise (2\u20133 min on the big lifts); tick a set and the timer starts.</div>
     <div class="calc-note" style="margin-top:8px"><b>3-minute warm-up:</b> 20 bodyweight squats \u2192 10 push-ups \u2192 10 bag good-mornings \u2192 10 overhead presses with the 5 kg bells \u2192 30 s dead-bug. Then straight into exercise 1.</div>
-    ${focusOn?`<div style="display:flex;align-items:center;gap:8px;margin-top:10px"><button class="btn" style="flex:1;padding-left:10px;padding-right:10px;white-space:nowrap;background:var(--panel-3);color:var(--text);border:1px solid var(--line)${cur===0?";opacity:.45":""}"${cur===0?' disabled aria-disabled="true"':""} onclick="guidedStep(-1)">‹ Prev</button><div style="flex:none;text-align:center;font-family:var(--f-mono);font-size:13px;white-space:nowrap;color:var(--gold)">Exercise ${cur+1} of ${N}</div>${cur<N-1?`<button class="btn btn-gold" style="flex:1;padding-left:10px;padding-right:10px;white-space:nowrap" onclick="guidedStep(1)">Next ›</button>`:`<button class="btn btn-gold" style="flex:1;padding-left:10px;padding-right:10px;white-space:nowrap" onclick="finishGuided()">Finish ✓</button>`}</div>`:`<div style="display:flex;gap:8px;margin-top:10px"><button class="btn btn-gold" style="flex:1" onclick="focusOn=true;focusIdx=0;renderLiftDay();liftScrollEx()">▶ Guide me — one exercise at a time</button></div>`}
+    ${focusOn?`<div style="display:flex;align-items:center;gap:8px;margin-top:10px"><button class="btn" style="flex:1;padding-left:10px;padding-right:10px;white-space:nowrap;background:var(--panel-3);color:var(--text);border:1px solid var(--line)${cur===0?";opacity:.45":""}"${cur===0?' disabled aria-disabled="true"':""} onclick="guidedStep(-1)">‹ Prev</button><div style="flex:none;text-align:center;font-family:var(--f-mono);font-size:13px;white-space:nowrap;color:var(--gold)">Exercise ${cur+1} of ${N}</div>${cur<N-1?`<button class="btn btn-gold" style="flex:1;padding-left:10px;padding-right:10px;white-space:nowrap" onclick="guidedStep(1)">Next ›</button>`:`<button class="btn btn-gold" style="flex:1;padding-left:10px;padding-right:10px;white-space:nowrap" onclick="finishGuided()">Finish ✓</button>`}</div>`:`<div style="display:flex;gap:8px;margin-top:10px"><button class="btn btn-gold" style="flex:1" onclick="focusOn=true;focusIdx=firstUnlogged(curDay);renderLiftDay();liftScrollEx()">▶ Guide me — one exercise at a time</button></div>`}
     </div>`;}
   if(isDeloadWeek())html+=`<div class="note gold" style="margin-top:4px"><b>Deload week — roadmap week ${roadmapWeekNow()}.</b> Keep every exercise, cut loads to ~60–70% (or halve the sets), stay 3+ reps from failure, skip top sets. This is the week the last five turn into muscle — full intensity returns next week.</div>`;
   if(bulkMode==="aggr"&&!aggrLive()&&!isDeloadWeek()&&dt!=="extras")notes.push(stepDownNote());
   if(dt!=="extras"&&blockPlan())notes.push(blockNote());
   if(aggrLive()&&!isDeloadWeek()&&dt!=="extras")notes.push(`<div class="note gold" style="margin-top:4px"><b>Aggressive mode${aggrLive()?" \u2014 to "+dSY(aggrEndISO())+"":""}:</b> the last set of <b>every exercise except the six main lifts</b> goes to RIR 0 (squat, deadlift, bench, overhead press, row and the heavy pull-up always keep at least 1 rep in reserve); ${shortNight()?"the extra working set and the set-one load jump are off today (short night, see above).":"the first compound gets <b>one extra working set</b> (already a row below, a back-off on the main lifts); on the other lifts the load goes up the first session you hit the top of the rep range on set one, not on all sets, and on the main lifts the top-set rule decides."} The price: ${aggrBrakeCopy()}; if the Weekly Review flags sleep under 7 h, your next run becomes an easy run or a walk and lights-out gets fixed first. Step down to Maximum in Numbers only if it stays under 7 h. Deload weeks are still honoured.</div>`);
-  const _ps=day.ex.filter(e=>e.post).reduce((a,e)=>{const hs=LOC==="home"&&HOME_SUB[e.id];return a+exSets(e,hs?homeRx(e,hs):null)+(!hs&&aggrLive()&&!isDeloadWeek()&&e===day.ex[0]&&e.cmp&&!shortNight()?1:0);},0); // what the rows below prescribe: focus sets, the home prescription, the aggressive +1
+  const _ps=day.ex.filter(e=>e.post).reduce((a,e)=>{const hs=LOC==="home"&&HOME_SUB[e.id];return a+exSets(e,hs?homeRx(e,hs):null,_piso)+(!hs&&aggrLive()&&!isDeloadWeek()&&e===day.ex[0]&&e.cmp&&!shortNight()?1:0);},0); // what the rows below prescribe: focus sets, the home prescription, the aggressive +1
   if(_ps>0)notes.push(`<div class="note cyan" style="margin-top:4px"><b>Posterior chain today: ${_ps} hard sets</b> — hamstrings, glutes, erectors, lats and traps. Drive these with intent; the back half is where the remaining mass lives.</div>`);
   if(dt!=="extras"&&!isDeloadWeek())notes.push(LOC==="home"
     ? `<div class="note gold" style="margin-top:4px"><b>Home strength rule \u2014 failure is the load:</b> no heavy bar exists here, so your \u201ctop set\u201d is the first exercise\u2019s hardest variation taken to <b>RIR 0 with a 4-second lowering</b>, then the listed back-offs. Beating last week\u2019s reps IS the progressive overload \u2014 log honestly. Heavy strength work, a true top set on the bar, needs the gym.</div>`
     : (day.ex[0]&&day.ex[0].top?`<div class="note gold" style="margin-top:4px"><b>Top set + back-offs — ${day.ex[0].name}:</b> after your ramp-up (about 50%, 70% and 85% of the top-set load for 5, 3 and 2 reps; not logged), set one is the <b>top set: 3-5 reps, ${rampIn()?"3 reps in reserve for weeks 1–3, then 1–2":"1–2 reps in reserve"}</b>, never to failure, rest 3–5 min. Every other set is a back-off: <b>5-8 reps at about 90%</b> of the top-set load, rest about 3 min. The number of sets has not changed. The top set builds strength; the back-offs keep the size stimulus. The load rises when the top set reaches 5 reps with 2+ in reserve: +2.5 kg on bench, press, row and pull-up, +5 kg on squat and deadlift. In a deload week the top set is dropped.</div>`:""));
-  const te=sessionTimeEstimate(curDay);
+  const te=sessionTimeEstimate(curDay,_piso);
   if(te)notes.push(`<div class="note cyan" style="margin-top:8px"><b>Session time — computed from this day\u2019s sets & rests:</b>
     <span style="display:flex;gap:8px;margin:8px 0">
       <span class="dose" style="flex:1"><span class="dn">Full session</span><span class="dv">\u2248${te.full}<small>min \u00b7 incl. warm-up</small></span></span>
       ${GYM[curDay].ex.some(e=>e.cmp)?`<span class="dose" style="flex:1"><span class="dn">Core lifts</span><span class="dv">\u2248${te.core}<small>min \u00b7 ~80% of growth</small></span></span>`:""}
     </span>
-    <b>Where the returns diminish:</b> the compounds above carry most of the stimulus \u2014 past ~10 hard sets per muscle in one session, extra sets add little.${overTenTxt(curDay)} Rushed? Do the core, skip the rest guilt-free.${te.isoNames.length>=2?` <b>Save \u2248${te.save} min:</b> superset ${te.isoNames[0]} + ${te.isoNames[1]} back-to-back (60s rest between pairs).`:""} Let the rest timer police the gaps \u2014 that\u2019s where sessions bloat.</div>`);
-  {const _te=sessionTimeEstimate(curDay);const summ=[aggrLive()&&!isDeloadWeek()&&dt!=="extras"?"Aggressive":(bulkMode==="aggr"&&!isDeloadWeek()&&dt!=="extras"?modeName(effMode()):null),isDeloadWeek()?"Deload":null,_ps>0?_ps+" posterior sets":null,_te?"~"+_te.full+" min":null,blockPlan()?blockPlan().short.toLowerCase()+" block":focusLB?"legs & back focus":null].filter(Boolean).map(x=>'<span style="white-space:nowrap">'+x+'</span>').join(" \u00b7 ");
+    <b>Where the returns diminish:</b> the compounds above carry most of the stimulus \u2014 past ~10 hard sets per muscle in one session, extra sets add little.${overTenTxt(curDay,_piso)} Rushed? Do the core, skip the rest guilt-free.${te.isoNames.length>=2?` <b>Save \u2248${te.save} min:</b> superset ${te.isoNames[0]} + ${te.isoNames[1]} back-to-back (60s rest between pairs).`:""} Let the rest timer police the gaps \u2014 that\u2019s where sessions bloat.</div>`);
+  {const _te=sessionTimeEstimate(curDay,_piso);const summ=[aggrLive()&&!isDeloadWeek()&&dt!=="extras"?"Aggressive":(bulkMode==="aggr"&&!isDeloadWeek()&&dt!=="extras"?modeName(effMode()):null),isDeloadWeek()?"Deload":null,_ps>0?_ps+" posterior sets":null,_te?"~"+_te.full+" min":null,blockPlan()?blockPlan().short.toLowerCase()+" block":focusLB?"legs & back focus":null].filter(Boolean).map(x=>'<span style="white-space:nowrap">'+x+'</span>').join(" \u00b7 ");
   if(notes.length)html+=`<div class="tool" id="rulesTool"><div class="tool-h"><svg class="tic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 13l4 4L19 7" stroke-linecap="round" stroke-linejoin="round"/></svg><h4 aria-level="3">Today\u2019s rules \u2014 ${summ}</h4><span class="chev"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div><div class="tool-b">${notes.join("")}</div></div>`;}
   ((LOC==="home"&&focusOn)?[day.ex[Math.min(focusIdx,day.ex.length-1)]]:day.ex).forEach(e=>{
     const logged=(session&&session.entries[e.id])||[],lt=liftLastTime(e.id),fp=lt?fillPlan(e):null;
     const hsx=(LOC==="home"&&HOME_SUB[e.id])||null,rx=hsx?homeRx(e,hsx):null,exn=esc(hsx?hsx.n:e.name),tm=!hsx&&topOn(e);
     html+=`<div class="ex"><div class="ex-h"><div class="ex-n">${e.n}</div><div class="ex-ti"><div class="ex-nm" role="heading" aria-level="3">${hsx?"\ud83c\udfe0 "+hsx.n:e.name}</div><div class="ex-tag ${e.cmp?"cmp":"iso"}">${hsx?"replaces "+e.name+" \u00b7 "+rx.load:e.tag}</div></div></div>
-      <div class="chips">${hsx?`<span class="chip"><b>${exSets(e,rx)}</b>×<b>${rx.reps}</b>${fxTagHTML(e)}</span><span class="chip">tempo <b>${rx.tempo}</b></span><span class="chip">rest <b>${accRest(e)}</b></span><span class="chip rir">${isDeloadWeek()?"RIR <b>3+</b> deload":"RIR <b>0</b> last set"}</span><span class="chip stretch">${rx.finisher}</span></div>`:`<span class="chip">${tm?`<b>${fxSets(e)}</b> sets: 1×<b>${e.top.reps}</b> top + ${fxSets(e)-1}×<b>${e.backoff.reps}</b> back-off`:`<b>${fxSets(e)}</b>×<b>${e.reps}</b>`}${fxTagHTML(e)}${aggrExtra(e,day)?' <span style="color:var(--gold);font-weight:700">+1</span>':""}</span><span class="chip">tempo <b>${e.tempo}</b></span><span class="chip">rest ${tm?`<b>${e.top.rest}</b> top · <b>${e.backoff.rest}</b> back-off`:`<b>${accRest(e)}</b>`}</span><span class="chip rir">RIR ${tm?(rampIn()?`<b>${topRIR(e)}</b> top · <b>${boRIR()}</b> back-off`:`<b>${e.top.rir}</b> · never 0`):`<b>${isDeloadWeek()?"3+":e.rir}</b>`}</span>${e.stretch?'<span class="chip stretch">stretch focus</span>':''}</div>`}`;
+      <div class="set-track" role="progressbar" aria-label="${exn} sets logged" aria-valuemin="0"></div>
+      <div class="chips">${hsx?`<span class="chip"><b>${exSets(e,rx,_piso)}</b>×<b>${rx.reps}</b>${fxTagHTML(e,_piso)}</span><span class="chip">tempo <b>${rx.tempo}</b></span><span class="chip">rest <b>${accRest(e)}</b></span><span class="chip rir">${isDeloadWeek()?"RIR <b>3+</b> deload":"RIR <b>0</b> last set"}</span><span class="chip stretch">${rx.finisher}</span></div>`:`<span class="chip">${tm?`<b>${fxSets(e,_piso)}</b> sets: 1×<b>${e.top.reps}</b> top + ${fxSets(e,_piso)-1}×<b>${e.backoff.reps}</b> back-off`:`<b>${fxSets(e,_piso)}</b>×<b>${e.reps}</b>`}${fxTagHTML(e,_piso)}${aggrExtra(e,day)?' <span style="color:var(--gold);font-weight:700">+1</span>':""}</span><span class="chip">tempo <b>${e.tempo}</b></span><span class="chip">rest ${tm?`<b>${e.top.rest}</b> top · <b>${e.backoff.rest}</b> back-off`:`<b>${accRest(e)}</b>`}</span><span class="chip rir">RIR ${tm?(rampIn()?`<b>${topRIR(e)}</b> top · <b>${boRIR()}</b> back-off`:`<b>${e.top.rir}</b> · never 0`):`<b>${isDeloadWeek()?"3+":e.rir}</b>`}</span>${e.stretch?'<span class="chip stretch">stretch focus</span>':''}</div>`}`;
     if(!hsx&&e.top)html+=topNoteHTML(e);
     if(e.id==="lb9"&&curDay==="upperB"&&gmSkipToday())html+=`<div class="gm-skip" id="lb9Skip" style="margin:8px 16px 2px;padding:8px 10px;border-left:3px solid var(--gold);background:rgba(255,197,61,.07);border-radius:0 8px 8px 0;font-size:13px;line-height:1.45">Race week: skip these today, as the plan says. They are not in this week’s dose.</div>`;
     if(LOC==="home"&&HOME_SUB[e.id]){const hs=HOME_SUB[e.id];html+=`<div style="margin:8px 16px 2px;padding:8px 10px;border-left:3px solid var(--gold);background:rgba(255,197,61,.07);border-radius:0 8px 8px 0;font-size:13px;line-height:1.45"><b>Cue:</b> ${hs.h}</div>`;}
@@ -2257,19 +2401,24 @@ function renderLiftDay(){_gridISO=liftISO();_gridTs=Date.now();const _dmo=demoDe
     {const pt=progressTarget(e);if(pt)html+=`<div class="lastt nextt" data-kind="${pt.kind}" style="background:rgba(74,222,128,.07);border-color:rgba(74,222,128,.3)"><span style="color:var(--go);font-weight:700">Next target:</span> <b>${pt.bo?"top set ":""}${fmtLoad(pt.w)} × ${pt.reps}</b>${pt.bo?` <span style="color:var(--text-2)">· back-offs about <b>${fmtLoad(pt.bo.w)} × ${pt.bo.reps}</b></span>`:""} <span style="color:var(--text-2)">· ${String(pt.why).replace(/(\S+) (\S+)$/,'<span style="white-space:nowrap">$1 $2</span>')}</span></div>`;}
     if(demoSpec(e,LOC))html+=demoTogHTML(e.id);
     html+=`<button class="hw-tog" data-tg="${e.id}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6" stroke-linecap="round" stroke-linejoin="round"/></svg>How to do it &amp; why it works</button>
-      <div class="hw-b" id="hw-${e.id}"><div class="blk"><div class="lbl how">How To Do It</div><p>${e.how}</p></div><div class="blk"><div class="lbl why">Why It Builds Muscle</div><p>${e.why}${e.id==="la8"&&thkAdd(e)?" That is why your "+nW(thkAdd(e))+" extra sets keep the full one-second hold on every rep: drop the load before you drop the hold.":""}</p></div></div>`;
-    const _aggr1=!hsx&&aggrExtra(e,day)?1:0,base=exSets(e,rx)+_aggr1,xk=liftISO()+"|"+curDay+"|"+e.id;
+      <div class="hw-b" id="hw-${e.id}"><div class="blk"><div class="lbl how">How To Do It</div><p>${e.how}</p></div><div class="blk"><div class="lbl why">Why It Builds Muscle</div><p>${e.why}${e.id==="la8"&&thkAdd(e,_piso)?" That is why your "+nW(thkAdd(e,_piso))+" extra sets keep the full one-second hold on every rep: drop the load before you drop the hold.":""}</p></div></div>`;
+    const _aggr1=!hsx&&aggrExtra(e,day)?1:0,base=exSets(e,rx,_piso)+_aggr1,xk=pfKey(e.id,"");
     const rows=Math.max(base+(_extraRows[xk]||0),logged.length,1);
     html+=`<div class="sets"><table class="set-grid"><thead><tr><th>Set</th><th>Reps</th><th>Kg</th><th>RPE</th><th>1RM</th><th aria-label="Done">✓</th></tr></thead><tbody>`;
-    for(let i=0;i<rows;i++){const st=logged[i]||{},pf=(!st.r&&!st.w&&_prefill[pfKey(e.id,i)])||null,filled=st.r&&st.w,v=e1rm(st.w,st.r);
+    for(let i=0;i<rows;i++){const st=logged[i]||{},pf=(!st.r&&!st.w&&_prefill[pfKey(e.id,i)])||null,filled=okSet(st),v=e1rm(st.w,st.r);
       const sq=tm?(i===0?"top set, ":"back-off, "):"",slab=tm?(i===0?"Top":"B"+i):String(i+1),rph=fp&&fp.sets[i]?fp.sets[i].r:(tm?(i===0?e.top.reps:e.backoff.reps):"—");
       if(tm&&i===0)html+=`<tr class="set-sep" data-kind="top"><td colspan="6"><span class="tg">Top set</span> · ${e.top.reps} reps · ${rampIn()?"RIR 3 (weeks 1–3)":"RIR "+e.top.rir} · rest ${e.top.rest}</td></tr>`;
       if(tm&&i===1)html+=`<tr class="set-sep" data-kind="bo"><td colspan="6"><span class="tg">Back-offs</span> · ${e.backoff.reps} reps · RIR ${boRIR()} · rest ${e.backoff.rest} · <b class="bo-sug" data-ex="${e.id}"></b></td></tr>`;
-      html+=`<tr class="set-row${filled?" done":""}${pf?" pending":""}${tm?(i===0?" top":" bo"):""}"><td class="set-no${tm?" tb":""}">${slab}</td><td><input class="cell${st.r?" filled":""}${pf?" pending":""}" type="text" inputmode="numeric" enterkeyhint="next" autocomplete="off" placeholder="${rph}" value="${esc(st.r||(pf?pf.r:""))}" aria-label="Set ${i+1} reps, ${sq}${exn}" data-ex="${e.id}" data-i="${i}" data-f="r"></td><td><input class="cell${st.w?" filled":""}${pf?" pending":""}" type="text" inputmode="decimal" enterkeyhint="next" autocomplete="off" placeholder="${fp&&fp.sets[i]?fp.sets[i].w:"—"}" value="${esc(st.w||(pf?pf.w:""))}" aria-label="Set ${i+1} weight in kg, ${sq}${exn}" data-ex="${e.id}" data-i="${i}" data-f="w"></td><td><input class="cell${st.rpe?" filled":""}" type="text" inputmode="decimal" enterkeyhint="next" autocomplete="off" placeholder="—" value="${esc(st.rpe||"")}" aria-label="Set ${i+1} RPE, ${sq}${exn}" data-ex="${e.id}" data-i="${i}" data-f="rpe"></td><td class="e1">${v?Math.round(v)+"kg":"—"}</td><td><button class="chk${filled?" on":""}" data-chk="${e.id}" data-i="${i}" aria-label="Set ${i+1} done, ${sq}${exn}" aria-pressed="${filled?"true":"false"}">${ICON.check}</button></td></tr>`;
+      html+=`<tr class="set-row${filled?" done":""}${pf?" pending":""}${tm?(i===0?" top":" bo"):""}"><td class="set-no${tm?" tb":""}">${slab}</td><td><input class="cell${st.r?" filled":""}${pf?" pending":""}" type="text" inputmode="numeric" enterkeyhint="next" autocomplete="off" placeholder="${rph}" value="${esc(st.r||(pf?pf.r:""))}" aria-label="Set ${i+1} reps, ${sq}${exn}" data-ex="${e.id}" data-i="${i}" data-f="r"></td><td><input class="cell${st.w||st.w===0?" filled":""}${pf?" pending":""}" type="text" inputmode="decimal" enterkeyhint="next" autocomplete="off" placeholder="${fp&&fp.sets[i]?fp.sets[i].w:"—"}" value="${esc(st.w===0?0:st.w||(pf?pf.w:""))}" aria-label="Set ${i+1} weight in kg, ${sq}${exn}" data-ex="${e.id}" data-i="${i}" data-f="w"></td><td><input class="cell${st.rpe||st.rpe===0?" filled":""}" type="text" inputmode="decimal" enterkeyhint="next" autocomplete="off" placeholder="—" value="${esc(st.rpe===0?0:st.rpe||"")}" aria-label="Set ${i+1} RPE, ${sq}${exn}" data-ex="${e.id}" data-i="${i}" data-f="rpe"></td><td class="e1">${v?Math.round(v)+"kg":"—"}</td><td><button class="chk${filled?" on":""}" data-chk="${e.id}" data-i="${i}" aria-label="Set ${i+1} done, ${sq}${exn}" aria-pressed="${filled?"true":"false"}">${ICON.check}</button></td></tr>`;
     }
-    html+=`</tbody></table><div class="set-act"><button class="mini" data-add="${e.id}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14" stroke-linecap="round"/></svg>Add set</button><button class="mini" data-del="${e.id}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14" stroke-linecap="round"/></svg>Remove</button></div>${guided?guidedFootHTML():""}</div></div>`;
+    html+=`</tbody></table><div class="set-act" data-base="${base}"><button class="mini" data-add="${e.id}" aria-label="Add set, ${exn}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14" stroke-linecap="round"/></svg>Add set</button><button class="mini" data-del="${e.id}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14" stroke-linecap="round"/></svg><span>Remove</span></button></div>${guided?guidedFootHTML():""}</div></div>`;
   });
-  document.getElementById("liftBody").innerHTML=html;{const _fx=document.querySelector("#liftBody .ex");if(_fx&&!document.getElementById("setHint")){let _tm=false;try{_tm=(GYM[curDay].ex||[]).some(topOn);}catch(e){}_fx.insertAdjacentHTML("beforebegin",setHintHTML(_tm));}}aiSlotSync("debrief");
+  document.getElementById("liftBody").innerHTML=html;
+  document.querySelectorAll("#liftBody .ex").forEach(card=>{
+    syncSetTrack(card);
+    liftRemoveLabel(card.querySelector("[data-del]"));
+  });
+  {const _fx=document.querySelector("#liftBody .ex");if(_fx&&!document.getElementById("setHint")){let _tm=false;try{_tm=(GYM[curDay].ex||[]).some(topOn);}catch(e){}_fx.insertAdjacentHTML("beforebegin",setHintHTML(_tm));}}aiSlotSync("debrief");
   document.querySelectorAll("#liftBody .bo-sug").forEach(x=>boSync(x.dataset.ex));
   document.querySelectorAll("#liftBody .cell").forEach(inp=>{
     // erg-10: a tap on a filled cell selects it, so typing replaces it (iOS ignores a synchronous select); Enter, where a keyboard has it, moves to the next cell
@@ -2278,15 +2427,15 @@ function renderLiftDay(){_gridISO=liftISO();_gridTs=Date.now();const _dmo=demoDe
      inp.addEventListener("mouseup",ev=>{if(fresh()){ev.preventDefault();selAll();}}); // the pointer-up that ends the tap would otherwise put the caret back
      inp.addEventListener("click",()=>{if(fresh())selAll();});}
     inp.addEventListener("keydown",ev=>{if(ev.key!=="Enter")return;ev.preventDefault();const all=[...document.querySelectorAll("#liftBody .cell")],nx=all[all.indexOf(inp)+1];if(nx)nx.focus();else inp.blur();});
-    inp.addEventListener("input",()=>{if(liftStale()){gmDisarm();return;}gmArm();const s=ensureLiftSession(curDay),ex=inp.dataset.ex,i=+inp.dataset.i,f=inp.dataset.f,row=inp.closest("tr");s.entries[ex]=s.entries[ex]||[];s.entries[ex][i]=s.entries[ex][i]||{};const _cv=cellVal(inp);if(_cv===undefined)return;if(_cv===null)cellBad(inp);else inp.classList.remove("bad");if(row.classList.contains("pending")){const _pf=_prefill[pfKey(ex,i)];if(_pf&&_pf.c){if(f==="r"||f==="w")dropCarry(row,ex,i,inp);}else adoptRow(row,s,ex,i,inp); /* P3V2-2: an RPE typed into a carried row keeps the carried reps and kg pending; only reps or kg typed drops them */}s.entries[ex][i][f]=_cv===null?"":_cv;gmSaved(DB.save("sessions"));const st=s.entries[ex][i];inp.classList.toggle("filled",!!inp.value);rowSync(row,st);if(f==="w"&&i===0)boSync(ex);});
+    inp.addEventListener("input",()=>{if(liftStale()){gmDisarm();return;}gmArm();const s=ensureLiftSession(curDay),ex=inp.dataset.ex,i=+inp.dataset.i,f=inp.dataset.f,row=inp.closest("tr");s.entries[ex]=s.entries[ex]||[];ensureLiftRow(s.entries[ex],i);const _cv=cellVal(inp);if(_cv===undefined)return;if(_cv===null)cellBad(inp);else inp.classList.remove("bad");if(row.classList.contains("pending")){const _pf=_prefill[pfKey(ex,i)];if(_pf&&_pf.c){if(f==="r"||f==="w")dropCarry(row,ex,i,inp);}else adoptRow(row,s,ex,i,inp); /* P3V2-2: an RPE typed into a carried row keeps the carried reps and kg pending; only reps or kg typed drops them */}s.entries[ex][i][f]=_cv===null?"":_cv;gmSaved(DB.save("sessions"));const st=s.entries[ex][i];inp.classList.toggle("filled",!!inp.value);rowSync(row,st);if(f==="w"&&i===0)boSync(ex);});
     /* 17 Nov 2026: the cell's change event looks for a level or a complete week; record facts wait for the set's tick (review A-S2). The old "New PR" estimate is gone.
        A stale grid (the day has moved) drops the armed "before" too (review A-N2). */
     inp.addEventListener("change",()=>{vaultNow();if(_tickBlur)return; /* the tick blurs the cell: the tick itself reads the moments, in one toast */if(liftStale()){gmDisarm();return;}const s=findLiftSession(curDay);if(s)gmFire(s.dateISO);else gmDisarm();});
   });
   document.querySelectorAll("#liftBody .chk").forEach(b=>b.addEventListener("click",()=>{if(liftStale()){gmDisarm();return;}gmArm();const ex=b.dataset.chk,i=+b.dataset.i,row=b.closest("tr"),wIn=row&&row.querySelector('input[data-f="w"]'),rIn=row&&row.querySelector('input[data-f="r"]');
     if(wIn&&rIn&&!wIn.value.trim()&&numIn(rIn.value)>0&&wIn.placeholder==="0"){wIn.value="0";wIn.dispatchEvent(new Event("input",{bubbles:true}));} // erg-15: last time was bodyweight, so a blank Kg is 0
-    if(row&&row.classList.contains("pending")){const s0=ensureLiftSession(curDay);s0.entries[ex]=s0.entries[ex]||[];s0.entries[ex][i]=s0.entries[ex][i]||{};adoptRow(row,s0,ex,i,null);gmSaved(DB.save());rowSync(row,s0.entries[ex][i]);} // erg-02: the tick is what makes a prefilled row a logged set
-    const s=findLiftSession(curDay),st=s&&s.entries[ex]&&s.entries[ex][i];if(st&&st.r&&st.w){const exObj=GYM[curDay].ex.find(x=>x.id===ex);const sec=parseRest(restStr(exObj,i));
+    if(row&&row.classList.contains("pending")){const s0=ensureLiftSession(curDay);s0.entries[ex]=s0.entries[ex]||[];ensureLiftRow(s0.entries[ex],i);adoptRow(row,s0,ex,i,null);gmSaved(DB.save());rowSync(row,s0.entries[ex][i]);} // erg-02: the tick is what makes a prefilled row a logged set
+    const s=findLiftSession(curDay),st=s&&s.entries[ex]&&s.entries[ex][i];if(okSet(st)){const exObj=GYM[curDay].ex.find(x=>x.id===ex);const sec=parseRest(restStr(exObj,i));
       /* ---- P3 tick block (FEEL-04, FEEL-06), merged with the game layer 21 Nov 2026: the record line is the game's own moment in the tick's toast (FEEL-03 kept that way: no separate PR toast) ---- */
       {const ae=document.activeElement;if(ae&&ae.classList&&ae.classList.contains("cell")&&ae.closest&&ae.closest("#liftBody")){_tickBlur=true;try{ae.blur();}finally{_tickBlur=false;}}} // FEEL-04: the set counts, so the keyboard goes (the cell's change handler skips the game while the tick blurs)
       startRest(sec);const _lead="Set done · resting "+fmtPace(sec);
@@ -2301,13 +2450,83 @@ function renderLiftDay(){_gridISO=liftISO();_gridTs=Date.now();const _dmo=demoDe
   if(plW){plW.addEventListener("input",drawPlates);plBar.addEventListener("input",drawPlates);}
   document.querySelectorAll("#liftBody .hw-tog").forEach(b=>b.addEventListener("click",()=>{document.getElementById("hw-"+b.dataset.tg).classList.toggle("open");b.classList.toggle("open");}));
   document.querySelectorAll("#liftBody .demo-tog").forEach(b=>b.addEventListener("click",()=>demoToggle(b)));demoAttach(_dmo);
-  document.querySelectorAll("#liftBody [data-add]").forEach(b=>b.addEventListener("click",()=>{if(liftStale())return;const k=liftISO()+"|"+curDay+"|"+b.dataset.add;_extraRows[k]=(_extraRows[k]||0)+1;liftRerender(b,'#liftBody [data-add="'+b.dataset.add+'"]');}));
-  document.querySelectorAll("#liftBody [data-del]").forEach(b=>b.addEventListener("click",()=>{if(liftStale())return;const ex=b.dataset.del,k=liftISO()+"|"+curDay+"|"+ex,_sel='#liftBody [data-del="'+ex+'"]';if((_extraRows[k]||0)>0){_extraRows[k]--;{const _ex=b.closest(".ex"),_n=_ex?_ex.querySelectorAll(".set-row").length:0;if(_n)delete _prefill[pfKey(ex,_n-1)];}liftRerender(b,_sel);return;}
-    let _dc=0;{const pre=pfKey(ex,"");Object.keys(_prefill).forEach(x=>{if(x.indexOf(pre)===0&&_prefill[x]&&_prefill[x].c){delete _prefill[x];_dc++;}});} // P3V-2: a carried suggestion goes with this tap; the tap still clears the logged set below
-    {const pre=pfKey(ex,""),pk=Object.keys(_prefill).filter(x=>x.indexOf(pre)===0).sort((a,c)=>+c.slice(pre.length)-+a.slice(pre.length))[0];if(pk){delete _prefill[pk];liftRerender(b,_sel);return;}} // a prefilled row that was never ticked goes first
-    const s=findLiftSession(curDay),arr=s&&s.entries[ex];if((!arr||!arr.length)&&_dc){liftRerender(b,_sel);return;}if(!arr||!arr.length){toast("Nothing to remove — leave a row empty to skip a set",false,true);return;}
-    const last=arr[arr.length-1];if(!(last&&(last.r||last.w))){arr.pop();DB.save();liftRerender(b,_sel);return;}
-    const prev=arr.map(x=>Object.assign({},x)),n=arr.length,_d=curDay,_i=liftISO(),_l=LOC;arr.pop();DB.save();liftRerender(b,_sel);undoToast("Set "+n+" cleared",()=>{const s2=findSess(_i,_d,_l);if(!s2){toast("Nothing to restore — that day’s log is gone",false,true);return false;}s2.entries[ex]=prev;DB.save();if(curDay===_d&&liftISO()===_i&&LOC===_l&&document.querySelector("#view-lift.active"))liftRerender(null,null);});}));
+  document.querySelectorAll("#liftBody [data-add]").forEach(b=>b.addEventListener("click",()=>{
+    if(liftStale())return;
+    const ex=b.dataset.add,rows=b.closest(".ex").querySelectorAll(".set-row").length;
+    // A saved set may already extend past the prescription after a reload.
+    _extraRows[pfKey(ex,"")]=rows-Number(b.parentElement.dataset.base)+1;
+    liftRerender(b,'#liftBody [data-add="'+ex+'"]');
+  }));
+  document.querySelectorAll("#liftBody [data-del]").forEach(b=>b.addEventListener("click",()=>removeLiftSet(b)));
+}
+// Entering or restoring a later row must not turn unfilled sets into nulls on export.
+function ensureLiftRow(sets,i){
+  for(let j=0;j<=i;j++)if(!sets[j])sets[j]={};
+}
+function liftRowUsed(st){
+  return !!st&&["r","w","rpe"].some(k=>st[k]!=null&&String(st[k]).trim()!=="");
+}
+// The label and the tap use the same rule. An extra row comes first, then an explicit
+// Fill suggestion. A carry from a tick goes away with the last entered set.
+function liftRemoveTarget(b){
+  const ex=b.dataset.del,session=findLiftSession(curDay),arr=session&&session.entries[ex]||[];
+  const rows=b.closest(".ex").querySelectorAll(".set-row").length,base=Number(b.parentElement.dataset.base);
+  const key=pfKey(ex,""),extra=rows-base;
+  let i=rows-1,kind="";
+  if(extra>0)kind=liftRowUsed(arr[i])?"set":"row";
+  else{
+    for(;i>=0;i--){const p=_prefill[key+i];if(p&&!p.c){kind="hint";break;}}
+    if(!kind){
+      for(i=rows-1;i>=0;i--)if(liftRowUsed(arr[i])){kind="set";break;}
+    }
+  }
+  return {ex,session,arr,key,extra,i,kind};
+}
+function liftRemoveLabel(b){
+  if(!b)return;
+  const {i,kind}=liftRemoveTarget(b),n=i+1;
+  const cell=b.closest(".ex").querySelectorAll(".set-no")[i];
+  const ref=cell&&cell.classList.contains("tb")?cell.textContent:"";
+  const text=kind==="set"?"Remove "+(ref||"set "+n):kind==="row"?"Remove row "+(ref||n):kind==="hint"?"Clear hint "+(ref||n):"Remove";
+  // axKey uses data attributes to restore keyboard focus. Only the label changes, never the button's identity.
+  const label=b.querySelector("span"),name=text+(ref?", set "+n:"")+", "+b.closest(".ex").querySelector(".ex-nm").textContent;
+  if(label.textContent!==text)label.textContent=text;
+  if(b.getAttribute("aria-label")!==name)b.setAttribute("aria-label",name);
+}
+function removeLiftSet(b){
+  if(liftStale())return;
+  const {ex,session,arr,key,extra,i,kind}=liftRemoveTarget(b),sel='#liftBody [data-del="'+ex+'"]';
+  const redraw=()=>liftRerender(b,sel);
+  if(extra>0){
+    _extraRows[key]=extra-1;
+    delete _prefill[key+i];
+    if(kind==="row"){
+      if(arr.length===i+1){arr.pop();DB.save();}
+      redraw();return;
+    }
+  }else{
+    let cleared=false;
+    Object.keys(_prefill).forEach(k=>{if(k.startsWith(key)&&_prefill[k].c){delete _prefill[k];cleared=true;}});
+    if(kind==="hint"){delete _prefill[key+i];redraw();return;}
+    if(!kind){if(cleared)redraw();else toast("Nothing to remove — leave a row empty to skip a set",false,true);return;}
+  }
+  const last=Object.assign({},arr[i]),day=curDay,iso=liftISO(),loc=LOC;
+  // Keep every other row at its original index, including the top set and back-offs.
+  arr[i]={};
+  while(arr.length&&!liftRowUsed(arr[arr.length-1]))arr.pop();
+  DB.save();redraw();
+  undoToast("Set "+(i+1)+" cleared",()=>{
+    const live=findSess(iso,day,loc),sets=live&&live.entries[ex];
+    if(!sets||(live!==session&&(!session.id||live.id!==session.id))){
+      toast("Nothing to restore — that day’s log is gone",false,true);return false;
+    }
+    if(liftRowUsed(sets[i])){
+      toast("Set "+(i+1)+" has a new entry. Kept your changes.",false,true);return false;
+    }
+    delete _prefill[key+i];
+    ensureLiftRow(sets,i);sets[i]=last;DB.save();
+    if(curDay===day&&liftISO()===iso&&LOC===loc&&document.querySelector("#view-lift.active"))liftRerender(document.querySelector(sel),sel);
+  });
 }
 /* Rows shared by the tick and the cells: a prefilled row (Fill) is only a suggestion until the lifter ticks it or edits a cell. */
 /* P3 FEEL-03: the PR message, read by the tick and by the cell change (same words as before). */
@@ -2317,7 +2536,25 @@ function liftCarry(row,ex,i,st){try{if(!row||!st||row.classList.contains("top")|
   const nx=rows.slice(k+1).find(r=>{const c=r.querySelector(".cell"),j=c?+c.dataset.i:-1,lg=arr[j];return !(lg&&(lg.r||lg.w||lg.rpe));});if(!nx||nx.classList.contains("top")||nx.classList.contains("bo")||nx.classList.contains("pending"))return;
   const rc=nx.querySelector('.cell[data-f="r"]'),wc=nx.querySelector('.cell[data-f="w"]');if(!rc||!wc||[...nx.querySelectorAll(".cell")].some(c=>c.value.trim()!==""))return;const j=+rc.dataset.i;
   _prefill[pfKey(ex,j)]={r:String(st.r),w:String(st.w),c:1};nx.classList.add("pending");rc.value=String(st.r);wc.value=String(st.w);rc.classList.add("pending");wc.classList.add("pending");}catch(e){}}
-function rowSync(row,st){try{aiSlotSync("debrief");}catch(e){}const v=e1rm(st.w,st.r),e1=row.querySelector(".e1");if(e1)e1.textContent=v?Math.round(v)+"kg":"—";const chk=row.querySelector(".chk");if(!chk)return;const _on=!!(st.r&&st.w);if(chk.classList.contains("on")!==_on)chk.classList.toggle("on",_on);if(row.classList.contains("done")!==_on)row.classList.toggle("done",_on);}
+// The strip mirrors the actual set grid, including extra rows and unaccepted suggestions.
+function syncSetTrack(card){
+  if(!card)return;
+  const track=card.querySelector(".set-track"),rows=card.querySelectorAll(".set-row");
+  if(!track||!rows.length)return;
+  let done=0;
+  rows.forEach((row,i)=>{
+    const bar=track.children[i]||track.appendChild(document.createElement("i"));
+    const logged=row.classList.contains("done");
+    bar.classList.toggle("logged",logged);
+    if(logged)done++;
+  });
+  while(track.children.length>rows.length)track.lastElementChild.remove();
+  track.dataset.count=done+"/"+rows.length;
+  track.toggleAttribute("data-full",done===rows.length);
+  track.setAttribute("aria-valuenow",done);
+  track.setAttribute("aria-valuemax",rows.length);
+}
+function rowSync(row,st){try{aiSlotSync("debrief");}catch(e){}const v=e1rm(st.w,st.r),e1=row.querySelector(".e1");if(e1)e1.textContent=v?Math.round(v)+"kg":"—";const chk=row.querySelector(".chk");if(!chk)return;const _on=okSet(st);if(chk.classList.contains("on")!==_on)chk.classList.toggle("on",_on);if(row.classList.contains("done")!==_on){row.classList.toggle("done",_on);syncSetTrack(row.closest(".ex"));}liftRemoveLabel(row.closest(".ex").querySelector("[data-del]"));}
 /* P3V-1: editing a cell of a carried suggestion (c:1) drops the suggestion instead of adopting it: the other carried cell empties, so only what was typed is logged, as on an empty row. Only the tick adopts a carried set. */
 function dropCarry(row,ex,i,except){row.classList.remove("pending");delete _prefill[pfKey(ex,i)];row.querySelectorAll(".cell").forEach(c=>{if(c===except){c.classList.remove("pending");return;}if(c.classList.contains("pending")){c.classList.remove("pending");c.value="";}});}
 function adoptRow(row,se,ex,i,except){row.classList.remove("pending");delete _prefill[pfKey(ex,i)];row.querySelectorAll(".cell").forEach(c=>{c.classList.remove("pending");if(c===except)return;const v=cellVal(c);if(typeof v==="string"&&v!==""){se.entries[ex][i][c.dataset.f]=v;c.classList.add("filled");}});}
@@ -2416,7 +2653,7 @@ function demoOpen(id,rs){const tg=document.querySelector('#liftBody .demo-tog[da
     +'<div class="demo-work" aria-live="polite">Working: <b>'+esc(m||"the whole body")+'</b>'+(m2?' · also '+esc(m2):"")+'</div>'+(n3?'<div class="demo-note" style="visibility:hidden">'+esc(n3)+'</div>':(sp.note?'<div class="demo-note">'+esc(sp.note)+'</div>':""))
     +(can3?demoFormHTML(k3)+heatHTML():"")+'<div class="demo-hint">'+(can3&&!keep?"The 3D figure is loading. An animated guide: the written cue is the rule.":DEMO_HINT)+'</div>';
   if(tall)box.querySelector(".demo-host").style.minHeight=DEMO_H3+"px"; // the box keeps its height when the 3D figure takes over
-  _demo.id=id;_demo.key=demoKey(e,LOC);_demo.sp=sp;_demo.reduced=reduced;_demo.user=!!(rs&&rs.user)&&!reduced;_demo.slow=!!(rs&&rs.slow)&&!reduced;_demo.vis=true;_demo.pi=-1;_demo.no3=!!(rs&&rs.no3);_demo.n++;_demo.want=can3&&!keep&&rs&&rs.form||null;_demo.hold=0;
+  _demo.id=id;_demo.key=demoKey(e,LOC);_demo.sp=sp;_demo.reduced=reduced;_demo.user=!!(rs&&rs.user);_demo.slow=!!(rs&&rs.slow);_demo.vis=true;_demo.pi=-1;_demo.no3=!!(rs&&rs.no3);_demo.n++;_demo.want=can3&&!keep&&rs&&rs.form||null;_demo.hold=0;
   tg.setAttribute("aria-expanded","true");tg.classList.add("open");
   const label="Animated demonstration: "+sp.name+". Tempo: "+demoTempoWords(sp.tempo)+".";
   try{const TL=window.ExDemo.timeline(sp);_demo.ph=TL.ph;_demo.tot=TL.total>0?TL.total:1;
@@ -2447,10 +2684,25 @@ function demoToggle(tg){const id=tg.dataset.demo;if(_demo.id===id)demoClose();el
 function demoDetach(){try{const o=_demo.id&&_demo.h?{id:_demo.id,key:_demo.key,t:_demo.h.time(),user:_demo.user,slow:_demo.slow,form:_demo.form||_demo.want,reduced:_demo.reduced,no3:_demo.no3,hold:_demo.no3?_demo.hold:0,h3:_demo.d3?_demo.h:null}:null;if(o&&o.h3){o.h3.pause();demoClose(true);}else demoClose();return o;}catch(x){return null;}}
 function demoAttach(o){try{if(!o||!o.id)return;const e=((GYM[curDay]||{}).ex||[]).find(x=>x.id===o.id);if(e)demoOpen(o.id,demoKey(e,LOC)===o.key?{t:o.t,user:o.user,slow:o.slow,key:o.key,form:o.form,reduced:o.reduced,no3:o.no3,hold:o.hold,h3:o.h3}:{user:o.user,slow:o.slow});}catch(x){}
   if(o&&o.h3&&_demo.h!==o.h3)try{o.h3.destroy();}catch(x){}} // a 3D figure that found no card again is let go
+/* A live motion preference change replaces the controls. Preserve the exercise,
+   playhead, pause and speed. Keep keyboard focus on the corresponding control. */
+function demoMotionChanged(){
+  if(!_demo.h||_demo.reduced!==motionOK(true))return;
+  const id=_demo.id,box=document.getElementById("demo-"+id),active=document.activeElement;
+  const inside=box&&box.contains(active),seek=inside&&active.classList.contains("demo-seek");
+  demoAttach(demoDetach());
+  if(inside&&_demo.id===id){
+    const control=(seek&&box.querySelector(".demo-seek"))||box.querySelector(_demo.reduced?'[data-dc="step"]':'[data-dc="play"]');
+    if(control)control.focus({preventScroll:true});
+  }
+}
+try{
+  const media=window.matchMedia("(prefers-reduced-motion: reduce)");
+  if(media.addEventListener)media.addEventListener("change",demoMotionChanged);
+  else if(media.addListener)media.addListener(demoMotionChanged);
+}catch(e){}
 document.addEventListener("visibilitychange",()=>{try{demoSync();}catch(e){}});
 window.addEventListener("pagehide",()=>{try{if(_demo.h)_demo.h.pause();}catch(e){}});window.addEventListener("pageshow",()=>{try{demoSync();}catch(e){}});
-/* reduced motion switched on or off while a figure is open: the card is built again for the new setting, at the same moment */
-try{const mq=window.matchMedia("(prefers-reduced-motion: reduce)"),fn=()=>{try{if(_demo.id&&_demo.reduced===motionOK(true))demoAttach(demoDetach());}catch(e){}};if(mq.addEventListener)mq.addEventListener("change",fn);else if(mq.addListener)mq.addListener(fn);}catch(e){}
 /* erg-08: re-draw the day and put back what the lifter had open (How to do it, Today's rules, the plate calculator) and the place under the finger. */
 function liftRerender(anchor,sel){const open=[...document.querySelectorAll("#liftBody .hw-b.open,#liftBody .tool.open")].map(x=>x.id).filter(Boolean),pw=document.getElementById("plW"),pb=document.getElementById("plBar"),pv=pw?[pw.value,pb?pb.value:""]:null,y0=window.scrollY,top0=anchor?anchor.getBoundingClientRect().top:null;
   renderLiftDay();
@@ -2643,9 +2895,9 @@ function thkGuideHTML(){const ids=Object.keys(THK_ADD);if(!ids.length)return "";
 /* fxSets(e): today's dose. fxSets(e, iso, fo): the dose on the date iso (its own block), with the focus on, off or as set (17 Nov 2026). */
 function fxDelta(e,asOf,fo){if(!(fo==null?focusLB:fo)||blockPlan(asOf,fo))return 0;if(FX_TARGET.has(e.id))return 1;if(FX_TRIM.has(e.id))return -1;return 0;}
 function fxSets(e,asOf,fo){const b=blockDose(e,asOf,fo);if(b)return b.sets;return Math.max(2,(e.sets||3)+k53Add(e,asOf)+thkAdd(e,asOf)+fxDelta(e,asOf,fo));}
-function exSets(e,rx){const b=blockDose(e);if(b)return b.sets;return rx?Math.max(2,rx.sets+k53Add(e)+thkAdd(e)+fxDelta(e)):fxSets(e);}
-function fxTag(e){const b=blockDose(e);if(b)return b.tag;const d=fxDelta(e),k=k53Add(e),h=thkAdd(e);return h?"thickness +"+h:d>0?"focus":k?"delts +"+k:d<0?"trim":"";}
-function fxTagHTML(e){const t=fxTag(e);return (t==="focus"||t==="priority"||t.indexOf("thickness")===0)?' <span style="color:var(--go);font-weight:700">'+t+'</span>':t?' <span style="color:var(--text-3)">'+t+'</span>':"";}
+function exSets(e,rx,asOf){const b=blockDose(e,asOf);if(b)return b.sets;return rx?Math.max(2,rx.sets+k53Add(e,asOf)+thkAdd(e,asOf)+fxDelta(e,asOf)):fxSets(e,asOf);}
+function fxTag(e,asOf){const b=blockDose(e,asOf);if(b)return b.tag;const d=fxDelta(e,asOf),k=k53Add(e,asOf),h=thkAdd(e,asOf);return h?"thickness +"+h:d>0?"focus":k?"delts +"+k:d<0?"trim":"";}
+function fxTagHTML(e,asOf){const t=fxTag(e,asOf);return (t==="focus"||t==="priority"||t.indexOf("thickness")===0)?' <span style="color:var(--go);font-weight:700">'+t+'</span>':t?' <span style="color:var(--text-3)">'+t+'</span>':"";}
 /* Specialisation blocks (weeks 17+), as the Guide states them: each muscle of the block takes 16-20 hard sets a week
    (+30% on its base, never below the base), every other muscle a 6-8-set maintenance dose (8 for legs and back while the
    Legs & Back focus is on). Sets are counted once per exercise, for its main muscle, over the five lift days. A block only ever raises a group: a muscle already above 20 sets keeps its dose (4 Nov 2026). Friday Extras
@@ -2726,11 +2978,11 @@ function renderGauge(){
 const SUPP_TIERS=[
   {tier:"Tier 1 — Proven. Actually worth your money.",cls:"t1",items:[
     {n:"Creatine Monohydrate",hi:{d:"Load 20 g/day (4 \u00d7 5 g) for 7 days, then 0.1 g/kg = ~{CR1} g/day",note:"Above 5 g/day maintenance the extra is mostly wasted once saturated; 0.1 g/kg is the ceiling worth paying for. Safe in healthy people in the long-term studies; tell your doctor you take it before a kidney blood test."},best:{"pick":"Biogen Creatine Monohydrate, unflavoured, 500 g","price":"R434.99 at Dis-Chem (verified 17 Nov 2026)","m":130,"dose":"5 g a day","shop":"Dis-Chem","shops":["Dis-Chem"],"stores":true,"short":"creatine","cert":{"name":"Informed Sport","verified":true,"date":"17 Nov 2026"},"why":"Creatine monohydrate and nothing else, on Informed Sport’s database for Africa, with a batch tested on 6 November 2026. It builds exactly as much muscle as any plain monohydrate; the mark buys a clean test. It is not sold as Creapure, and nothing is lost by that. The loading week uses another 105 g once, about R91.","also":"the same tub from Biogen’s own South African online store, online only (its price was not re-read on 17 Nov 2026)."},tag:"The one non-negotiable",ev:"Strongest evidence of any sports supplement",how:"<b>Fast track: load 20 g/day for 5\u20137 days (4 \u00d7 5 g with meals), then 5 g/day for good.</b> Loading saturates the muscle in a week instead of a month and adds ~1\u20132 kg of water <i>inside</i> the muscle \u2014 lean mass on any scale or DEXA, kept for as long as you keep taking it. Then: <b>5 g every single day</b>, in the 20:00 window, with anything — timing barely matters, consistency does. Without the load, 5 g daily saturates the muscle in ~3 weeks; this plan loads in week 1, as the Coach’s Brief says each morning. Unflavoured powder in water, juice or your shake.",why:"Refills the fast-energy system (ATP) so you get an extra rep or two and recover faster between sets — over months that's real, measurable muscle and strength. Also draws water into the muscle for fuller-looking size. Helps a little for repeated hard efforts on the bike/track too."},
-    {n:"Whey Protein Powder",hi:{d:"Enough to reach 2.4 g/kg total protein (~{PRO24} g/day) \u2014 typically 2 scoops",note:"More protein than 2.4 g/kg builds no more muscle; it just displaces the carbs the surplus needs. Whey has no dose of its own \u2014 it fills the gap to the target."},best:{"pick":"USN BlueLab 100% Whey, unflavoured, 908 g","price":"R649 at Takealot (verified 17 Nov 2026)","m":686,"dose":"one 32 g scoop a day","shop":"Takealot","shops":["Takealot"],"stores":false,"short":"whey","cert":{"name":"Informed Choice","verified":true,"date":"17 Nov 2026"},"why":"A blend of whey isolate, hydrolysate and concentrate with no flavour or sweetener, about 23 g protein in a 32 g scoop by USN’s label, on Informed Choice’s database for Africa (an unflavoured batch tested on 7 August 2026). It builds no more muscle than a plain concentrate. Takealot shows no other seller on this listing, so Takealot itself appears to sell it: that is read from its listing data, and the page does not say it in words.","also":"NutriTech ProSport Premium Whey, Milk Chocolate, 908 g (28 servings): R669 at NutriTech (verified 11 Dec 2026), NutriTech’s own South African online store, online only. Two scoops (about 32 g) give 23 g protein from whey concentrate and isolate, with zero sugar; NutriTech says every batch is tested under Informed Sport (not checked on the Informed Sport register). Only a flavoured version is listed. Skip NutriTech’s Clear Whey: part of its 21 g is collagen, which builds less muscle than whey."},tag:"Convenience, not magic",ev:"Hitting your daily protein is what matters — powder is just an easy way to do it",how:"Use only to <b>fill the gap</b> between what you eat and your daily target ({PRO} g for you). A 30 g scoop = ~24 g protein. One shake post-workout or between meals usually closes it. Whole-food protein works just as well — this is for convenience.",why:"Muscle is built from protein and the training stimulus. If your food already gets you to target, you don't strictly need powder — but most people find one shake a day makes the target painless."},
+    {n:"Whey Protein Powder",hi:{d:"Enough to reach 2.4 g/kg total protein (~{PRO24} g/day) \u2014 typically 2 scoops",note:"More protein than 2.4 g/kg builds no more muscle; it just displaces the carbs the surplus needs. Whey has no dose of its own \u2014 it fills the gap to the target."},best:{"pick":"USN BlueLab 100% Whey, unflavoured, 908 g","price":"R729 at Takealot (verified 1 Jan 2027)","m":771,"dose":"one 32 g scoop a day","shop":"Takealot","shops":["Takealot"],"stores":false,"short":"whey","cert":{"name":"Informed Choice","verified":true,"date":"17 Nov 2026"},"why":"A blend of whey isolate, hydrolysate and concentrate with no flavour or sweetener, about 23 g protein in a 32 g scoop by USN’s label, on Informed Choice’s database for Africa (an unflavoured batch tested on 7 August 2026). It builds no more muscle than a plain concentrate. Takealot shows no other seller on this listing, so Takealot itself appears to sell it: that is read from its listing data, and the page does not say it in words.","also":"NutriTech ProSport Premium Whey, Milk Chocolate, 908 g (28 servings): R669 at NutriTech (verified 11 Dec 2026), NutriTech’s own South African online store, online only. Two scoops (about 32 g) give 23 g protein from whey concentrate and isolate, with zero sugar; NutriTech says every batch is tested under Informed Sport (not checked on the Informed Sport register). Only a flavoured version is listed. Skip NutriTech’s Clear Whey: part of its 21 g is collagen, which builds less muscle than whey."},tag:"Convenience, not magic",ev:"Hitting your daily protein is what matters — powder is just an easy way to do it",how:"Use only to <b>fill the gap</b> between what you eat and your daily target ({PRO} g for you). A 30 g scoop = ~24 g protein. One shake post-workout or between meals usually closes it. Whole-food protein works just as well — this is for convenience.",why:"Muscle is built from protein and the training stimulus. If your food already gets you to target, you don't strictly need powder — but most people find one shake a day makes the target painless."},
     {n:"Caffeine",hi:{d:"3 mg/kg = about {CAF10} mg at {KG} kg, once, in the 04:30 window on lift days (the default). Ceiling only: 5\u20136 mg/kg ({CAF56} mg).",note:"Not if your blood-pressure reading is high or you have heart-rhythm problems; ask your doctor first. The top of the 3–6 mg/kg range the evidence supports is a labelled ceiling, not the default. It is above the 400 mg a day most health guidelines use, so it is one dose on a lift day, never repeated. Very high doses bring side effects without extra benefit."},best:{"pick":"Biogen Edge Pure Caffeine, 100 mg, 60 capsules","price":"R184.99 at Dis-Chem (verified 17 Nov 2026)","m":136,"dose":"two capsules on each of 22 lift days","shop":"Dis-Chem","shops":["Dis-Chem"],"stores":true,"short":"caffeine","cert":null,"why":"100 mg of caffeine a capsule, half of it plain and half delayed release, so take it at 04:30 on a lift day, 45–60 minutes before you lift, and expect it to peak later than plain caffeine. Two capsules are the most the label allows, about 2.4 mg/kg for you: take the two with your morning coffee and you reach roughly the 3 mg/kg on this card. Never take a third capsule. No plain caffeine capsule on a certifier’s database is sold by a trusted South African shop.","also":"HMT Caffeine 200 mg, 60 capsules, R300 at Takealot (verified 17 Nov 2026), a plain single-ingredient capsule sold on Takealot by HMT itself, a small Cape Town brand with no shop of its own."},tag:"Best performance booster there is",ev:"Reliably increases strength, power, endurance & focus",how:"<b>3 mg per kg</b> bodyweight at 04:30 on lift days, ~45–60 min before you lift (for you ≈ {CAF} mg; a strong coffee is ~80–120 mg). Cap it around 400 mg/day. Skip it within ~8 hrs of bed, and the run days are your days off it, so it keeps working.",why:"Blunts perceived effort and fatigue, so you train harder at the same RPE. The single most effective legal performance aid — useful on every heavy lift."}
   ]},
   {tier:"Tier 2 — Situational. Small, specific wins.",cls:"t2",items:[
-    {n:"Citrulline Malate",hi:{d:"8\u201310 g (2:1 malate), 45\u201360 min before a lift, in the 04:30 window",note:"10 g is the top of the studied range; more adds nothing and upsets the stomach. Only worth taking when the lift starts before ~07:00; a run day has no 04:30 stack."},best:{"pick":"NPL Citrulline Malate 2:1, unflavoured, 240 g","price":"R344.99 at Dis-Chem (verified 17 Nov 2026)","m":253,"dose":"8 g on each of 22 lift days","shop":"Dis-Chem","shops":["Dis-Chem"],"stores":true,"short":"citrulline","cert":null,"why":"Plain 2:1 citrulline malate from a South African maker, at a pharmacy chain you can walk into. No 2:1 citrulline malate sold in South Africa is on a certifier’s database, so nothing certified was given up here. It tastes sour, so mix it into juice. Only worth it if you lift before about 07:00.","also":"the same NPL tub, R329.99 at NPL (verified 17 Nov 2026) from NPL’s own online store, or R339 at Takealot (verified 17 Nov 2026), sold by Takealot itself; both online only."},tag:"Pumps & training volume",ev:"Modest help with reps & blood flow",how:"<b>8 g</b> at 04:30 on a lift day, 45–60 min before you lift, in water, and only if you lift before ~07:00 (often already in pre-workouts — check the dose; many under-dose it).",why:"Improves blood flow and slightly delays fatigue, so you may squeeze out a few more reps. Minor but real on hard lifting days."},
+    {n:"Citrulline Malate",hi:{d:"8\u201310 g (2:1 malate), 45\u201360 min before a lift, in the 04:30 window",note:"10 g is the top of the studied range; more adds nothing and upsets the stomach. Only worth taking when the lift starts before ~07:00; a run day has no 04:30 stack."},best:{"pick":"NPL Citrulline Malate 2:1, unflavoured, 240 g","price":"R344.99 at Dis-Chem (verified 17 Nov 2026)","m":253,"dose":"8 g on each of 22 lift days","shop":"Dis-Chem","shops":["Dis-Chem"],"stores":true,"short":"citrulline","cert":null,"why":"Plain 2:1 citrulline malate from a South African maker, at a pharmacy chain you can walk into. No 2:1 citrulline malate sold in South Africa is on a certifier’s database, so nothing certified was given up here. It tastes sour, so mix it into juice. Only worth it if you lift before about 07:00.","also":"the same NPL tub, R329.99 at NPL (verified 17 Nov 2026) from NPL’s own online store, or R319 at Takealot (verified 1 Jan 2027), sold by Takealot itself; both online only."},tag:"Pumps & training volume",ev:"Modest help with reps & blood flow",how:"<b>8 g</b> at 04:30 on a lift day, 45–60 min before you lift, in water, and only if you lift before ~07:00 (often already in pre-workouts — check the dose; many under-dose it).",why:"Improves blood flow and slightly delays fatigue, so you may squeeze out a few more reps. Minor but real on hard lifting days."},
     {n:"Beta-Alanine",hi:{d:"6.4 g/day for the first 4 weeks (lift days: 3.2 g in each window; run days and race day: all of it at 20:00), then 3.2\u20134.8 g/day",note:"6.4 g/day is the fastest loading protocol in the literature; the tingle is harmless, and splitting the dose on lift days tames it. A run day or race day has no 04:30 stack, so the whole amount goes in at 20:00 and the tingle is stronger that evening. Beyond 6.4 g there is no extra saturation."},best:{"pick":"Empyre For Men Strike CarnoSyn Beta-Alanine, 200 g","price":"R899 at Faithful to Nature (verified 17 Nov 2026)","m":432,"dose":"3.2 g a day","shop":"Faithful to Nature","shops":["Faithful to Nature"],"stores":true,"short":"beta-alanine","cert":null,"why":"CarnoSyn beta-alanine and nothing else, the patented form behind most of the research. The label says 3 g a day; this card’s 3.2 g a day, and 6.4 g a day in the first four weeks (that month costs about R834), go above the label’s wording. Faithful to Nature had six left in Johannesburg and six in Cape Town on 17 Nov 2026, so buy it soon. No beta-alanine on a certifier’s database is sold by a trusted South African shop.","also":"if it runs out, NPL Beta Alanine 150 g, a single ingredient at 3 g a scoop, is on the shelf at Dis-Chem (its Dis-Chem price was not re-read on 17 Nov 2026), or R220 at Takealot (verified 17 Nov 2026), sold by Takealot itself. It makes no CarnoSyn claim."},tag:"High-rep sets & finishers",ev:"Helps efforts in the ~1–4 min range",how:"<b>6.4 g a day for four weeks, then 3.2 g</b> (the daily total matters, not the timing). Lift days: half at 04:30 and half at 20:00; the split tames the harmless skin-tingle. Run days and race day: the whole daily amount at 20:00, because those days have no 04:30 stack.{BAL}",why:"Buffers the burn in longer sets — 15–25-rep calf work, 1.5-rep squats, AMRAP finishers. Won't help a heavy triple, will help a brutal set of 20."},
     {n:"Omega-3 (Fish Oil)",hi:{d:"3 g EPA+DHA per day (read the EPA/DHA line, not the capsule weight)",note:"The upper end of the evidence for recovery and inflammation; EFSA considers up to 5 g/day safe. Needs a concentrate \u2014 generic capsules would mean 10 a day."},best:{"pick":"Biomax Purest Omega 3, 60 softgels","price":"R399.95 at Wellness Warehouse (verified 17 Nov 2026)","m":400,"dose":"two softgels (1.4 g EPA+DHA) a day","shop":"Wellness Warehouse","shops":["Wellness Warehouse"],"stores":true,"short":"omega-3","cert":null,"why":"Natural triglyceride fish oil with 400 mg EPA and 300 mg DHA stated per softgel and nothing added but vitamin E, so two with dinner give 1.4 g of EPA+DHA, inside the 1–2 g on this card. No omega-3 on a certifier’s database is sold by a trusted South African shop.","also":"PrimeSelf Essential Omega+, 60 softgels, R389.95 at Wellness Warehouse (verified 17 Nov 2026), with 450 mg EPA and 300 mg DHA a softgel; its IFOS mark covers the raw oil, not the finished capsule."},tag:"Recovery & general health",ev:"Good for health; small recovery upside",how:"<b>1-2 g combined EPA+DHA</b> daily, <b>with a meal</b> (it's fat-soluble). Check the label — you want EPA+DHA totals, not just 'fish oil' weight.",why:"Supports heart, joints and the inflammation balance that helps you recover from training twice as hard as a single-sport athlete."},
     {n:"Vitamin D3",hi:{d:"Ceiling, not a target: 4,000 IU/day is the tolerable upper level. Take 1,000–2,000 IU only if a blood test shows you are low",note:"Higher doses only short-term, with a blood level and a doctor. Above the upper level without testing, calcium climbs and nothing improves. K2 is optional; trials have not shown it matters for healthy adults."},best:{"pick":"NOW Vitamin D3 1,000 IU, 180 softgels","price":"R259.95 at Wellness Warehouse (verified 17 Nov 2026)","m":87,"dose":"two 1,000 IU softgels a day","shop":"Wellness Warehouse","shops":["Wellness Warehouse"],"stores":true,"short":"vitamin D3","cert":null,"why":"Plain D3 dissolved in extra virgin olive oil, with nothing else but the capsule. Two softgels give the 2,000 IU top of this card; one halves the cost. Buy it only after a blood test shows you are low. No vitamin D3 at this strength on a certifier’s database is sold by a trusted South African shop.","also":"Sfera Vitamin D3 1,000 IU with MCT, 60 capsules, R204.95 at Wellness Warehouse (verified 17 Nov 2026): a clean label, in a dry capsule rather than oil."},tag:"Only if you're low — test first",ev:"Fixes a deficiency; no benefit if you're already fine",how:"<b>1,000-2,000 IU</b> daily <b>with a meal</b>, and only if <b>a blood test shows you are low</b>. Plenty of sun in Joburg, so you may not need it.",why:"Low vitamin D hurts strength, mood and immunity. Topping up a deficiency helps; megadosing when you're fine does nothing."},
@@ -2924,11 +3176,11 @@ function likeCardHTML(){return `<div class="card" id="likeCard"><div role="headi
       <div class="like-chips" role="group" aria-label="Foods">${LIKE_F.map(f=>`<button type="button" data-like="${f[0]}" aria-pressed="${_like.includes(f[0])}" onclick="likeTap(this)">${f[1]}</button>`).join("")}</div>
       <div id="likeOut" aria-live="polite">${likeOutHTML()}</div></div>`;}
 function likeTap(b){const k=b.dataset.like,i=_like.indexOf(k);if(i<0)_like.push(k);else _like.splice(i,1);b.setAttribute("aria-pressed",i<0);document.getElementById("likeOut").innerHTML=likeOutHTML();}
-/* ===== MEAL PLAN (maximum lean gain, the best version of each food at a trusted South African shop, prices verified 15 and 17 Nov and 4 Dec 2026; tools/prices/2026-12-04.json) ===== */
+/* ===== MEAL PLAN (maximum lean gain, the best version of each food at a trusted South African shop, prices checked from November 2026 to January 2027; tools/prices/2027-01-01.json) ===== */
 const MP_DAYS=[{"d":"Day A","meals":[{"m":"Breakfast","f":"100g By Nature organic rolled oats (Faithful to Nature) cooked in 400ml Woolworths organic full-cream fresh milk + 1 organic banana + 1 tbsp Woolworths organic crunchy peanut butter (100% peanuts), plus 3 Woolworths organic free-range eggs (150 g; mixed-size pack, so weigh them) scrambled","kc":994,"p":47},{"m":"Mid-morning","f":"500g Woolworths Greek-style full-cream plain yoghurt (no additives) + 40g By Nature organic raisins + 30g By Nature raw unpasteurised almonds (Faithful to Nature)","kc":593,"p":31},{"m":"Lunch","f":"150g Woolworths free-range skinless chicken breast fillet + 75g Woolworths brown basmati rice (weighed dry, about 225 g cooked) + 2 handfuls frozen diced veg + 1 tbsp De Rustica extra virgin olive oil","kc":725,"p":51},{"m":"Pre/Post-gym","f":"2 slices (100 g) Woolworths crushed wheat sourdough-culture loaf with organic peanut butter + 1 organic banana + 250ml Woolworths organic full-cream fresh milk","kc":607,"p":20},{"m":"Dinner","f":"200g Woolworths free-range matured rump steak + 2 Woolworths organic potatoes + veg — red meat for creatine, haem iron, zinc, B12","kc":587,"p":45}]},{"d":"Day B","meals":[{"m":"Breakfast","f":"4 Woolworths organic free-range eggs (200 g; mixed-size pack, so weigh them) + 2 slices Woolworths crushed wheat sourdough-culture loaf, toasted + 80g organic rolled oats with Woolworths organic full-cream fresh milk + 1 organic banana","kc":1010,"p":43},{"m":"Mid-morning","f":"1 tin (155 g) Lucky Star pilchards on 2 slices Woolworths crushed wheat sourdough-culture loaf, toasted","kc":507,"p":29},{"m":"Lunch","f":"200g Woolworths free-range lean beef mince + 1½ cups pap (Knysna organic stone-ground maize meal) + 2 fists veg","kc":695,"p":47},{"m":"Pre/Post-gym","f":"Shake: 80g organic rolled oats + 500ml Woolworths organic full-cream fresh milk + 1 organic banana + 1 tbsp organic peanut butter","kc":594,"p":25},{"m":"Dinner","f":"180g Woolworths Norwegian salmon portions + Kara sweet potato + spinach or Woolworths green beans — real EPA/DHA from food (Woolworths rainbow trout portions are the alternative; two 155 g tins of Lucky Star pilchards also work)","kc":772,"p":54}]},{"d":"Day C","meals":[{"m":"Breakfast","f":"100g organic rolled oats + 1 serving whey (or 250ml Woolworths organic full-cream fresh milk) + 1 tbsp organic peanut butter + organic banana","kc":767,"p":40},{"m":"Mid-morning","f":"250g Woolworths Greek-style full-cream plain yoghurt (no additives) + 40g Woolworths high-protein granola + handful of raw unpasteurised almonds + fruit","kc":608,"p":31},{"m":"Lunch","f":"3 Woolworths organic free-range eggs (150 g; mixed-size pack, so weigh them) + 1 tin Lucky Star pilchards + 75g brown basmati rice (weighed dry, about 225 g cooked) + veg","kc":789,"p":50},{"m":"Pre/Post-gym","f":"2 slices (100 g) Woolworths crushed wheat sourdough-culture loaf with organic peanut butter + 250ml Woolworths organic full-cream fresh milk","kc":547,"p":18},{"m":"Dinner","f":"200g Woolworths Extra Lean Ostrich Mince + 2 Woolworths organic potatoes + veg + extra virgin olive oil — lean red meat, 21 g protein per 100 g by the label","kc":633,"p":50}]}];
 const MP_WHY=[{"n":"Eggs and chicken","t":"Woolworths sells the eggs as organic and free range (its listing names no certifier), from hens fed a diet free of animal by-products and fishmeal. The pack is mixed sizes, so each meal gives the eggs by count with the weight beside it: weigh them, and add one if they come in light. The chicken is free range, never given routine antibiotics or growth hormones and fed grains and pulses, by the Woolworths page; no trusted South African shop sells an organic chicken."},{"n":"Beef","t":"Woolworths labels its beef free range, never given routine antibiotics or growth stimulants. The mince is guaranteed at most 10% fat, and its label gives the numbers the plan uses; the rump is matured for at least 35 days. Buy one rump pack of about 700 g and freeze what the week does not use."},{"n":"Salmon, ostrich and tins","t":"By the Woolworths labels the Norwegian salmon carries about two and a half times the omega-3 of the trout (2,363 mg against 906 mg per 100 g). The ostrich is South African, at most 5% fat, never given routine antibiotics. A 155 g pilchard tin gives about 26 g protein."},{"n":"Milk, yoghurt and granola","t":"Certified organic fresh milk from one KZN Midlands farm (Woolworths has no organic long-life milk). The Greek-style yoghurt is plain and full-fat with no additives, with about half again the protein of maas. The granola is kept for its protein (25 g per 100 g), though it carries flavouring and oil with TBHQ, as every Woolworths granola checked does."},{"n":"Bread, rice and pap","t":"The Woolworths crushed wheat loaf is made with an active sourdough culture on locally grown stoneground flour, with no preservative (the Woolworths wholewheat and rye loaves list calcium propionate); it does use yeast and flour improvers. One label slice is 50 g, so two slices are 100 g. Brown basmati keeps the bran, about 6 g of fibre a portion against under 3 g. The Knysna maize meal is organic and wholegrain, but unlike White Star it adds no iron, zinc or B-vitamins."},{"n":"Produce, peanut butter and oil","t":"The peanut butter is 100% peanuts, certified organic by Ecocert. Woolworths lists the potatoes as organic without naming a certifier; the green beans are Class 1 and not organic, because no trusted South African shop sells organic fresh green beans. Faithful to Nature sells the oats, raisins and maize meal as organic and the almonds as raw, by its own pages. The olive oil is a single-cultivar South African extra virgin."},{"n":"Where it comes from","t":"Woolworths is the weekly shop, in a store or online. Faithful to Nature sends the oats, maize meal, raisins and almonds, which keep for weeks, or you collect them at one of its Gauteng shops; the almonds were down to a few in Johannesburg on 17 Nov 2026. Woolworths prices here are its default online list, and the shelf price in your area can differ by a few rand."},{"n":"What it does not buy","t":"None of this builds more muscle than the plain version: protein and calories do that, and the protein per gram is the same. The case for it is how the food is grown and raised and what is not in it."}];
-// Weekly list: online prices verified 15 or 17 Nov, or 4 Dec 2026 where a price moved (tools/prices/2026-12-04.json holds each line, its date and qty). c is the line cost in rand; shop is where the line is bought.
-const MP_GROCERY=[{"it":"Organic Free Range Mixed Sizes Eggs 6 pk","q":"24 eggs (4 × 6)","c":299.96,"shop":"Woolworths"},{"it":"Organic Full Cream Fresh Milk 1.5 L","q":"4 × 1.5 L","c":171.96,"shop":"Woolworths"},{"it":"Greek Style Full Cream Plain Yoghurt 1 kg","q":"2 × 1 kg","c":135.98,"shop":"Woolworths"},{"it":"Free Range Skinless Chicken Breast Fillets, avg 1.7 kg","q":"~333 g (1 kg every 3 weeks)","c":45.0,"shop":"Woolworths"},{"it":"Free Range Lean Beef Mince 500 g","q":"1 × 500 g","c":84.99,"shop":"Woolworths"},{"it":"Free Range Matured Thick Cut Beef Rump Steak, avg 700 g","q":"500 g (freeze the rest)","c":155.0,"shop":"Woolworths"},{"it":"Norwegian Salmon Portions 400 g","q":"1 × 400 g","c":289.99,"shop":"Woolworths"},{"it":"Extra Lean Ostrich Mince 500 g","q":"1 × 500 g","c":79.99,"shop":"Woolworths"},{"it":"Lucky Star Pilchards in Tomato Sauce 155 g","q":"5 tins","c":109.95,"shop":"Woolworths"},{"it":"By Nature Organic Rolled Oats 1 kg","q":"1 × 1 kg","c":190.0,"shop":"Faithful to Nature"},{"it":"Brown Basmati Rice 2 kg","q":"1 × 2 kg","c":149.99,"shop":"Woolworths"},{"it":"Knysna Grain Mill Organic Maize Meal 500 g","q":"1 × 500 g","c":71.99,"shop":"Faithful to Nature"},{"it":"Organic Potatoes 1.5 kg","q":"2 kg (1⅓ packs)","c":43.99,"shop":"Woolworths"},{"it":"Kara Sweet Potatoes 1 kg","q":"1 × 1 kg","c":34.99,"shop":"Woolworths"},{"it":"Freshly Frozen Diced Vegetable Mix 1 kg","q":"1 × 1 kg","c":66.99,"shop":"Woolworths"},{"it":"Whole Spinach 300 g","q":"1 × 300 g","c":22.99,"shop":"Woolworths"},{"it":"Green Beans 350 g","q":"500 g (about 1½ packs)","c":35.7,"shop":"Woolworths"},{"it":"Organic Crunchy Peanut Butter 500 g","q":"1 × 500 g","c":114.99,"shop":"Woolworths"},{"it":"Organic Bananas 1.2 kg","q":"1 × 1.2 kg","c":42.99,"shop":"Woolworths"},{"it":"Crushed Wheat Loaf 400 g (sourdough culture)","q":"2 loaves","c":115.98,"shop":"Woolworths"},{"it":"By Nature Organic Raisins 500 g","q":"1 × 500 g","c":110.0,"shop":"Faithful to Nature"},{"it":"By Nature Raw Unpasteurised Almonds 100 g","q":"2 × 100 g","c":100.0,"shop":"Faithful to Nature"},{"it":"High Protein Vanilla Flavoured Granola 500 g","q":"1 × 500 g","c":139.99,"shop":"Woolworths"},{"it":"De Rustica Coratina Extra Virgin Olive Oil 500 ml","q":"1 × 500 ml","c":244.99,"shop":"Woolworths"}];
+// Weekly list: prices checked from November 2026 to January 2027 (tools/prices/2027-01-01.json holds each line, its date and qty). c is the line cost in rand; shop is where the line is bought.
+const MP_GROCERY=[{"it":"Organic Free Range Mixed Sizes Eggs 6 pk","q":"24 eggs (4 × 6)","c":299.96,"shop":"Woolworths"},{"it":"Organic Full Cream Fresh Milk 1.5 L","q":"4 × 1.5 L","c":171.96,"shop":"Woolworths"},{"it":"Greek Style Full Cream Plain Yoghurt 1 kg","q":"2 × 1 kg","c":155.98,"shop":"Woolworths"},{"it":"Free Range Skinless Chicken Breast Fillets, avg 1.7 kg","q":"~333 g (1 kg every 3 weeks)","c":45.0,"shop":"Woolworths"},{"it":"Free Range Lean Beef Mince 500 g","q":"1 × 500 g","c":84.99,"shop":"Woolworths"},{"it":"Free Range Matured Thick Cut Beef Rump Steak, avg 700 g","q":"500 g (freeze the rest)","c":155.0,"shop":"Woolworths"},{"it":"Norwegian Salmon Portions 400 g","q":"1 × 400 g","c":334.99,"shop":"Woolworths"},{"it":"Extra Lean Ostrich Mince 500 g","q":"1 × 500 g","c":79.99,"shop":"Woolworths"},{"it":"Lucky Star Pilchards in Tomato Sauce 155 g","q":"5 tins","c":109.95,"shop":"Woolworths"},{"it":"By Nature Organic Rolled Oats 1 kg","q":"1 × 1 kg","c":190.0,"shop":"Faithful to Nature"},{"it":"Brown Basmati Rice 2 kg","q":"1 × 2 kg","c":149.99,"shop":"Woolworths"},{"it":"Knysna Grain Mill Organic Maize Meal 500 g","q":"1 × 500 g","c":71.99,"shop":"Faithful to Nature"},{"it":"Organic Potatoes 1.5 kg","q":"2 kg (1⅓ packs)","c":43.99,"shop":"Woolworths"},{"it":"Kara Sweet Potatoes 1 kg","q":"1 × 1 kg","c":35.99,"shop":"Woolworths"},{"it":"Freshly Frozen Diced Vegetable Mix 1 kg","q":"1 × 1 kg","c":66.99,"shop":"Woolworths"},{"it":"Whole Spinach 300 g","q":"1 × 300 g","c":22.99,"shop":"Woolworths"},{"it":"Green Beans 350 g","q":"500 g (about 1½ packs)","c":42.84,"shop":"Woolworths"},{"it":"Organic Crunchy Peanut Butter 500 g","q":"1 × 500 g","c":114.99,"shop":"Woolworths"},{"it":"Organic Bananas 1.2 kg","q":"1 × 1.2 kg","c":42.99,"shop":"Woolworths"},{"it":"Crushed Wheat Loaf 400 g (sourdough culture)","q":"2 loaves","c":115.98,"shop":"Woolworths"},{"it":"By Nature Organic Raisins 500 g","q":"1 × 500 g","c":110.0,"shop":"Faithful to Nature"},{"it":"By Nature Raw Unpasteurised Almonds 100 g","q":"2 × 100 g","c":100.0,"shop":"Faithful to Nature"},{"it":"High Protein Vanilla Flavoured Granola 500 g","q":"1 × 500 g","c":139.99,"shop":"Woolworths"},{"it":"De Rustica Coratina Extra Virgin Olive Oil 500 ml","q":"1 × 500 ml","c":244.99,"shop":"Woolworths"}];
 /* 4 Dec 2026, Task D lever 1 (a bug fix, not a programme change): at 83 kg the plan said "Drop the mid-morning snack", which took 31 g of protein with it and left the day under his own 3150 kcal and 183 g. A day over the target now loses fats and carbohydrate only, in this order per day, and never a protein food.
    kc and p are about-figures from the portion each line names (1 tbsp oil about 120 kcal; 1 tbsp peanut butter about 95 kcal and 4 g protein; a slice of the sourdough about 125 kcal and 4 g protein; a banana about 105 kcal; 40 g raisins about 120 kcal; 25 g dry rice about 87 kcal; a potato about 150 kcal; 20 g oats about 75 kcal). */
 const MP_TRIMS=[
@@ -2994,7 +3246,7 @@ function renderMealPlan(){
     </div>
 
     <div class="card" id="fShop"><div role="heading" aria-level="3" class="card-t" style="color:var(--go)"><span class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6h15l-1.5 9h-12z" stroke-linecap="round" stroke-linejoin="round"/><circle cx="9" cy="20" r="1"/><circle cx="18" cy="20" r="1"/><path d="M6 6L5 3H3" stroke-linecap="round"/></svg></span>Weekly Shopping List &amp; Cost</div>
-      <div class="card-st">One week of the plan for one person, the best version of each item at the shop named on its line. Prices verified online on 15 or 17 Nov, or 4 Dec 2026 where a price moved; Woolworths prices are its default online list, so the shelf price in your area can differ by a few rand, and Faithful to Nature adds its delivery fee at checkout unless you collect in store. The total is the sum of the lines; the oats, rice, maize meal, peanut butter, granola and olive oil are whole packs that last longer than a week, so most weeks cost less.</div>
+      <div class="card-st">One week of the plan for one person, the best version of each item at the shop named on its line. Woolworths regular prices for yoghurt, salmon, sweet potatoes and green beans were checked on 1 Jan 2027. The other prices are from Nov and Dec 2026. Local prices and delivery fees can vary. Oats, rice, maize meal, peanut butter, granola and olive oil often last longer than a week.</div>
       ${mpWeekHTML(m)}
       <div class="price-tbl" style="margin-top:12px">
         <div class="pt-head"><span>Item · shop</span><span>Qty</span><span>Cost</span></div>
@@ -3068,10 +3320,48 @@ function trackRefresh(){try{const pane=document.querySelector("#view-track .trac
   if(inP&&!document.contains(a)){const n=back()||document.querySelector('.track-tabs button[data-tp="'+k+'"]');if(n)n.focus({preventScroll:true});}
   const r2=find?find():null,d=r2?r2.getBoundingClientRect().top-top:y-window.scrollY;if(Math.abs(d)>=1)window.scrollBy(0,d);
   return true;}catch(e){return false;}}
+// An incoming storage event leaves a short delay before the next redraw. Resolve it before a stale
+// Track action can save this tab's old copy over the other tab. The redraw keeps unfinished inputs.
+function trackPending(){
+  if(_stT==null)return false;
+  clearTimeout(_stT);_stT=null;reloadDB();rerenderAll();
+  toast("Another open copy changed your data. Check the updated list and try again.",true);return true;
+}
+function trackUndoConflict(draw){
+  draw();toast("This log has changed. Check the latest entries.",true);return false;
+}
+// Bind the entry itself when the button is drawn. Backups can contain two entries on the same day.
+// Undo inserts just that entry, leaving later changes in place, including other tests on the same day.
+function wireTrackDelete(selector,rows,key,msg,draw){
+  document.querySelectorAll(selector).forEach((b,i)=>{
+    const row=rows[i];
+    b.addEventListener("click",()=>{
+      if(!b.isConnected||trackPending())return;
+      const at=DB[key].indexOf(row);
+      if(at<0){draw();return;}
+      const save=()=>{if(key==="weight")syncWeight();DB.save();draw();if(key==="weight")updateHeader();};
+      DB[key]=DB[key].filter((x,j)=>j!==at);
+      const sameDay=DB[key].filter(x=>x.date===row.date);
+      save();undoToast(msg,()=>{
+        if(trackPending())return false;
+        if(DB[key].includes(row)||(key!=="lifts"&&DB[key].some(x=>x.date===row.date&&!sameDay.includes(x))))return trackUndoConflict(draw);
+        const next=DB[key].slice();next.splice(Math.min(at,next.length),0,row);DB[key]=next;save();
+      });
+    });
+  });
+}
 function wireTrack(){
-  document.getElementById("wAdd").addEventListener("click",()=>{const inp=document.getElementById("wVal"),di=document.getElementById("wDate"),date=di.value||todayISO();if(!String(inp.value).trim()&&performance.now()-_logAt<1500)return;const v=numOK(inp,"Weight",30,250," kg");if(v==null||!dateOK(di,date))return;const prevW=DB.weight.slice(),prevP=DB.profile.weight;DB.weight=DB.weight.filter(x=>x.date!==date);DB.weight.push({date,v});syncWeight();DB.save();inp.value="";_logAt=performance.now();renderWeight();updateHeader();undoToast("Weight logged — "+v+" kg"+(STORAGE_OK?"":" (this session only; saving is blocked here)"),()=>{DB.weight=prevW;DB.profile.weight=prevP;DB.save();renderWeight();updateHeader();});});
-  document.getElementById("lAdd").addEventListener("click",()=>{const lift=document.getElementById("lLift").value,wi=document.getElementById("lW"),ri=document.getElementById("lR");if(!String(wi.value).trim()&&!String(ri.value).trim()&&performance.now()-_logAt<1500)return;const w=numOK(wi,"Kg",0,500,"");if(w==null)return;if(!(w>0)){wi.classList.add("bad");toast("Enter the kg you lifted — nothing saved",false,true);return;}const r=numOK(ri,"Reps",1,100,"");if(r==null)return;if(!Number.isInteger(r)){ri.classList.add("bad");toast("Reps are a whole number — nothing saved",false,true);return;}DB.lifts.push({date:todayISO(),lift,w,r});DB.save();wi.value="";ri.value="";_logAt=performance.now();renderStrength();logToast("Logged · 1RM ~"+Math.round(e1rm(w,r))+" kg");});
-  document.getElementById("meAdd").addEventListener("click",()=>{const di=document.getElementById("meDate"),date=di.value||todayISO();if(performance.now()-_logAt<1500&&["meWaist","meNeck","meArm","meChest","meThigh"].every(id=>{const el=document.getElementById(id);return !el||!String(el.value).trim();}))return;const F=[["meWaist","waist","Waist"],["meNeck","neck","Neck"],["meArm","arm","Arm"],["meChest","chest","Chest"],["meThigh","thigh","Thigh"]],e={date};for(const [id,k,lab] of F){const el=document.getElementById(id);if(!el||!String(el.value).trim())continue;const v=numOK(el,lab,10,200," cm");if(v==null)return;e[k]=v;}if(Object.keys(e).length===1){toast("Enter at least one tape — nothing saved",false,true);return;}if(!dateOK(di,date))return;const _old=DB.measure.find(x=>x.date===date)||{};DB.measure=DB.measure.filter(x=>x.date!==date);DB.measure.push(Object.assign({},_old,e));DB.save();["meWaist","meArm","meChest","meThigh"].forEach(id=>document.getElementById(id).value="");_logAt=performance.now();renderMeasure();updateHeader();logToast("Tapes saved");});
+  document.getElementById("wAdd").addEventListener("click",()=>{if(trackPending())return;const inp=document.getElementById("wVal"),di=document.getElementById("wDate"),date=di.value||todayISO();if(!String(inp.value).trim()&&performance.now()-_logAt<1500)return;const v=numOK(inp,"Weight",30,250," kg");if(v==null||!dateOK(di,date))return;const prevW=DB.weight.filter(x=>x.date===date),prevP=DB.profile.weight,row={date,v};
+    DB.weight=DB.weight.filter(x=>x.date!==date);DB.weight.push(row);syncWeight();DB.save();inp.value="";_logAt=performance.now();renderWeight();updateHeader();undoToast("Weight logged — "+v+" kg"+(STORAGE_OK?"":" (this session only; saving is blocked here)"),()=>{
+      if(trackPending())return false;
+      const current=DB.weight.filter(x=>x.date===date);
+      if(current.length!==1||current[0]!==row||row.v!==v)return trackUndoConflict(renderWeight);
+      DB.weight=DB.weight.filter(x=>x!==row).concat(prevW);
+      if(DB.profile.weight===v)DB.profile.weight=prevP;
+      syncWeight();DB.save();renderWeight();updateHeader();
+    });});
+  document.getElementById("lAdd").addEventListener("click",()=>{if(trackPending())return;const lift=document.getElementById("lLift").value,wi=document.getElementById("lW"),ri=document.getElementById("lR");if(!String(wi.value).trim()&&!String(ri.value).trim()&&performance.now()-_logAt<1500)return;const w=numOK(wi,"Kg",0,500,"");if(w==null)return;if(!(w>0)){wi.classList.add("bad");toast("Enter the kg you lifted — nothing saved",false,true);return;}const r=numOK(ri,"Reps",1,100,"");if(r==null)return;if(!Number.isInteger(r)){ri.classList.add("bad");toast("Reps are a whole number — nothing saved",false,true);return;}DB.lifts.push({date:todayISO(),lift,w,r});DB.save();wi.value="";ri.value="";_logAt=performance.now();renderStrength();logToast("Logged · 1RM ~"+Math.round(e1rm(w,r))+" kg");});
+  document.getElementById("meAdd").addEventListener("click",()=>{if(trackPending())return;const di=document.getElementById("meDate"),date=di.value||todayISO();if(performance.now()-_logAt<1500&&["meWaist","meNeck","meArm","meChest","meThigh"].every(id=>{const el=document.getElementById(id);return !el||!String(el.value).trim();}))return;const F=[["meWaist","waist","Waist"],["meNeck","neck","Neck"],["meArm","arm","Arm"],["meChest","chest","Chest"],["meThigh","thigh","Thigh"]],e={date};for(const [id,k,lab] of F){const el=document.getElementById(id);if(!el||!String(el.value).trim())continue;const v=numOK(el,lab,10,200," cm");if(v==null)return;e[k]=v;}if(Object.keys(e).length===1){toast("Enter at least one tape — nothing saved",false,true);return;}if(!dateOK(di,date))return;const _old=DB.measure.find(x=>x.date===date)||{};DB.measure=DB.measure.filter(x=>x.date!==date);DB.measure.push(Object.assign({},_old,e));DB.save();F.forEach(([id])=>{const el=document.getElementById(id);if(el)el.value="";});_logAt=performance.now();renderMeasure();updateHeader();logToast("Tapes saved");});
   document.getElementById("phCard").addEventListener("click",phClick);document.getElementById("phFile").addEventListener("change",phPicked);
   document.getElementById("exportBtn").addEventListener("click",()=>downloadBackup());
   document.getElementById("importBtn").addEventListener("click",()=>document.getElementById("importFile").click());
@@ -3185,8 +3475,8 @@ function renderWeight(){
   const arr=[...DB.weight].sort((a,b)=>a.date.localeCompare(b.date)),el=document.getElementById("wChart");
   if(arr.length<1){el.innerHTML=emptyMsg("Log your weight to see your trend against the target band.",["Log today\u2019s weight","trkFocus('wVal')","weight"]);document.getElementById("wSub").textContent="—";}
   else{const start=arr[0].v;const _g=gainModel("hyper"),_rm=bulkMode==="aggr"?buildRoadmap():null,_b0=day1W(),planAt=iso=>{const dd=dayDiff(START_ISO,iso);if(dd<0)return _b0;const wk=Math.floor(dd/7)+1;if(wk>_rm.length)return _rm[_rm.length-1].bw;const a=wk>1?_rm[wk-2].bw:_b0,b=_rm[wk-1].bw;return a+(b-a)*((dd%7)+1)/7;};const _r=_g.rateKgWk,_lo=_r<0?_r*1.5:_r*0.5,_hi=_r<0?_r*0.5:Math.max(_r*0.5+0.05,_g.maxRateKgWk||_r*1.2),_a0=arr.find(p=>p.date>=dateAdd(arr[arr.length-1].date,-56))||arr[0];const band=_rm?arr.map(pt=>{const v=planAt(pt.date);return {x:pt.date,lo:v-0.5,hi:v+0.5};}):arr.filter(pt=>pt.date>=_a0.date).map(pt=>{const wk=dayDiff(_a0.date,pt.date)/7;return {x:pt.date,lo:_a0.v+_lo*wk,hi:_a0.v+_hi*wk};});el.innerHTML=lineChart([{name:"Bodyweight",points:arr.map(p=>({x:p.date,value:p.v})),color:"var(--gold)",band,bandLabel:_rm?"plan range":"target range"}],{dec:1,unit:"kg",label:_rm?"Bodyweight trend with the roadmap’s plan range":"Bodyweight trend with the engine’s target range"});const delta=arr[arr.length-1].v-start;document.getElementById("wSub").textContent=(delta>=0?"+":"")+delta.toFixed(1)+" kg · "+arr.length+(arr.length===1?" log":" logs")+" · target "+(Math.abs(_g.rateKgWk)<0.005?"hold":sgn(_g.rateKgWk,2)+"/wk");}
-  const _wy=yrOff(arr),_wl=document.getElementById("wList");_wl.classList.toggle("yr",_wy);_wl.innerHTML=pageRows([...arr].reverse(),"w").map(w=>`<div class="log-row"><span class="ld">${(_wy?fmtShortY:fmtShort)(w.date)}</span><span class="lv">${(+w.v).toFixed(1)}<span style="font-size:11px;color:var(--text-3)">kg</span></span><span class="lx"></span><button class="del" data-delw="${esc(w.date)}" aria-label="Delete weigh-in, ${(_wy?fmtShortY:fmtShort)(w.date)}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4h8v2m-9 0l1 14h8l1-14" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>`).join("")+moreHTML(arr.length,"w","weigh-ins");wireMore("w",renderWeight);
-  document.querySelectorAll("[data-delw]").forEach(b=>b.addEventListener("click",()=>{const prev=DB.weight.slice();DB.weight=DB.weight.filter(x=>x.date!==b.dataset.delw);syncWeight();DB.save();renderWeight();updateHeader();undoToast("Weigh-in deleted",()=>{DB.weight=prev;syncWeight();DB.save();renderWeight();updateHeader();});}));
+  const _wy=yrOff(arr),_wl=document.getElementById("wList");_wl.classList.toggle("yr",_wy);const visibleRows=pageRows([...arr].reverse(),"w");_wl.innerHTML=visibleRows.map(w=>`<div class="log-row"><span class="ld">${(_wy?fmtShortY:fmtShort)(w.date)}</span><span class="lv">${(+w.v).toFixed(1)}<span style="font-size:11px;color:var(--text-3)">kg</span></span><span class="lx"></span><button class="del" data-delw="${esc(w.date)}" aria-label="Delete weigh-in, ${(_wy?fmtShortY:fmtShort)(w.date)}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4h8v2m-9 0l1 14h8l1-14" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>`).join("")+moreHTML(arr.length,"w","weigh-ins");wireMore("w",renderWeight);
+  wireTrackDelete("#wList [data-delw]",visibleRows,"weight","Weigh-in deleted",renderWeight);
 }
 function renderMileage(){
   const mEl=document.getElementById("mChart"),lrEl=document.getElementById("lrChart");
@@ -3211,8 +3501,8 @@ function renderStrength(){
   const lifts=[...new Set(DB.lifts.map(l=>l.lift))],sel=document.getElementById("liftSel"),cur=sel.value||lifts[0]||"Bench Press";
   sel.innerHTML=lifts.length?lifts.map(l=>`<option${l===cur?" selected":""}>${esc(l)}</option>`).join(""):`<option>Bench Press</option>`;
   sel.onchange=()=>drawLift(sel.value);drawLift(sel.value||cur);
-  document.getElementById("liftList").innerHTML=[...DB.lifts].reverse().slice(0,30).map((l,i)=>`<div class="log-row"><span class="ld">${fmtShort(l.date)}</span><span class="lv">${esc(l.w)}<span style="font-size:11px;color:var(--text-3)">kg</span>×${esc(l.r)}</span><span class="lx">1RM ~${Math.round(e1rm(l.w,l.r))}kg · ${esc(l.lift)}</span><button class="del" data-dell="${DB.lifts.length-1-i}" data-dk="${esc([l.date,l.lift,l.w,l.r].join("|"))}" aria-label="Delete ${esc(l.lift)} test, ${fmtShort(l.date)}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4h8v2m-9 0l1 14h8l1-14" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>`).join("");
-  document.querySelectorAll("[data-dell]").forEach(b=>b.addEventListener("click",()=>{const prev=DB.lifts.slice();DB.lifts.splice(+b.dataset.dell,1);DB.save();renderStrength();undoToast("Lift deleted",()=>{DB.lifts=prev;DB.save();renderStrength();});}));
+  const visibleRows=[...DB.lifts].reverse().slice(0,30);document.getElementById("liftList").innerHTML=visibleRows.map((l,i)=>`<div class="log-row"><span class="ld">${fmtShort(l.date)}</span><span class="lv">${esc(l.w)}<span style="font-size:11px;color:var(--text-3)">kg</span>×${esc(l.r)}</span><span class="lx">1RM ~${Math.round(e1rm(l.w,l.r))}kg · ${esc(l.lift)}</span><button class="del" data-dell="${DB.lifts.length-1-i}" data-dk="${esc([l.date,l.lift,l.w,l.r].join("|"))}" aria-label="Delete ${esc(l.lift)} test, ${fmtShort(l.date)}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4h8v2m-9 0l1 14h8l1-14" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>`).join("");
+  wireTrackDelete("#liftList [data-dell]",visibleRows,"lifts","Lift deleted",renderStrength);
 }
 function drawLift(lift){
   const el=document.getElementById("liftChart"),rows=DB.lifts.filter(l=>l.lift===lift).sort((a,b)=>a.date.localeCompare(b.date)),byDate={};
@@ -3361,8 +3651,8 @@ function renderMeasure(){
   const waist=arr.filter(m=>m.waist!=null).map(m=>({x:m.date,value:m.waist})),arm=arr.filter(m=>m.arm!=null).map(m=>({x:m.date,value:m.arm}));
   const _d=a=>a.length?a.map(p=>({x:p.x,value:+(p.value-a[0].value).toFixed(1)})):a,_sg=v=>(v>0?"+":"")+(+v).toFixed(1);
   el.innerHTML=(waist.length||arm.length)?lineChart([{name:"Waist",points:_d(waist),color:"var(--warn)"},{name:"Arm",points:_d(arm),color:"var(--cyan)"}],{dec:1,unit:"cm",fmt:_sg,noArea:true,label:"Change in waist and arm since the first tape"})+`<div style="display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:6px;font-size:11.5px;color:var(--text-2);white-space:nowrap"><span><i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--warn);margin-right:6px;vertical-align:-1px"></i>Waist ${waist.length?esc(waist[waist.length-1].value)+" cm":"—"}</span><span><i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--cyan);margin-right:6px;vertical-align:-1px"></i>Arm ${arm.length?esc(arm[arm.length-1].value)+" cm":"—"}</span><span style="color:var(--text-3)">change since the first tape</span></div>`:emptyMsg("Log waist and arm to track muscle vs fat.",["Enter today\u2019s tapes","trkFocus('meWaist')","measure"]);
-  const _my=yrOff(arr),_ml=document.getElementById("meList"),f1=v=>(+v).toFixed(1);_ml.classList.toggle("yr",_my);_ml.innerHTML=pageRows([...arr].reverse(),"me").map(m=>{const ex=[];if(m.waist)ex.push("W "+f1(m.waist));if(m.arm)ex.push("A "+f1(m.arm));if(m.chest)ex.push("C "+f1(m.chest));if(m.thigh)ex.push("T "+f1(m.thigh));if(m.neck)ex.push("N "+f1(m.neck));if(m.scanBf!=null)ex.push(esc(m.scanKind||"scan")+" "+esc(m.scanBf)+"%");return `<div class="log-row"><span class="ld">${(_my?fmtShortY:fmtShort)(m.date)}</span><span class="lx me-x">${ex.map(t=>"<span>"+t+"</span>").join("")}</span><button class="del" data-delme="${esc(m.date)}" aria-label="Delete tape measurements, ${fmtShort(m.date)}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4h8v2m-9 0l1 14h8l1-14" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>`;}).join("")+moreHTML(arr.length,"me","tape entries");wireMore("me",renderMeasure);
-  document.querySelectorAll("[data-delme]").forEach(b=>b.addEventListener("click",()=>{const prev=DB.measure.slice();DB.measure=DB.measure.filter(x=>x.date!==b.dataset.delme);DB.save();renderMeasure();undoToast("Tape entry deleted",()=>{DB.measure=prev;DB.save();renderMeasure();});}));
+  const _my=yrOff(arr),_ml=document.getElementById("meList"),f1=v=>(+v).toFixed(1);_ml.classList.toggle("yr",_my);const visibleRows=pageRows([...arr].reverse(),"me");_ml.innerHTML=visibleRows.map(m=>{const ex=[];if(m.waist)ex.push("W "+f1(m.waist));if(m.arm)ex.push("A "+f1(m.arm));if(m.chest)ex.push("C "+f1(m.chest));if(m.thigh)ex.push("T "+f1(m.thigh));if(m.neck)ex.push("N "+f1(m.neck));if(m.scanBf!=null)ex.push(esc(m.scanKind||"scan")+" "+esc(m.scanBf)+"%");return `<div class="log-row"><span class="ld">${(_my?fmtShortY:fmtShort)(m.date)}</span><span class="lx me-x">${ex.map(t=>"<span>"+t+"</span>").join("")}</span><button class="del" data-delme="${esc(m.date)}" aria-label="Delete tape measurements, ${fmtShort(m.date)}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4h8v2m-9 0l1 14h8l1-14" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>`;}).join("")+moreHTML(arr.length,"me","tape entries");wireMore("me",renderMeasure);
+  wireTrackDelete("#meList [data-delme]",visibleRows,"measure","Tape entry deleted",renderMeasure);
   renderPhotos();
 }
 /* ===== GUIDE ===== */
@@ -3608,7 +3898,7 @@ function moneyTiersHTML(tier){const it=suppBought(),cn=it.filter(i=>i.best.cert&
 function productsCardHTML(){
   const tier=(n,t,eff,body)=>`<div style="padding:11px 0;border-bottom:1px solid var(--line)"><div><b>${n}. ${t}</b></div><div style="font-size:11px;font-family:var(--f-mono);margin-top:3px;color:${eff.startsWith("Large")?"var(--go)":eff.startsWith("Small")?"var(--text-3)":"var(--gold)"}">${eff}</div><div style="font-size:13px;color:var(--text-2);line-height:1.55;margin-top:4px">${body}</div></div>`;
   return `<div class="card" style="border-color:rgba(255,197,61,.42)"><div role="heading" aria-level="3" class="card-t" style="color:var(--gold)"><span class="ic">${ICON.check}</span>Where Money Actually Buys Muscle</div>
-  <div class="card-st">Budget is open: since 17 Nov 2026 the Fuel list buys the best pick for every item from a trusted South African shop, in a store or online, price aside. Here is what money actually changes, ranked by effect size: equipment prices as seen in Sep 2026 (verify at checkout), supplement and food prices verified 15 or 17 Nov, or 4 Dec 2026 where a price moved, at the shop named on each. The honest headline: the biggest purchase is not a supplement.</div>
+  <div class="card-st">Budget is open: since 17 Nov 2026 the Fuel list buys the best pick for every item from a trusted South African shop, in a store or online, price aside. Here is what money actually changes, ranked by effect size: equipment prices as seen in Sep 2026 (verify at checkout), supplement and food prices checked in Nov and Dec 2026, with four Woolworths grocery prices and two Takealot prices updated on 1 Jan 2027. The honest headline: the biggest purchase is not a supplement.</div>
   <div style="margin-top:6px">
   <div data-kit="equipment">${tier(1,"Load \u2014 raise the ceiling of the home gym","Large effect · if you train at home 3+ days","Your 15 kg dumbbells are the single hardest limit in this whole system. Failure techniques make them grow muscle; they cannot deliver progressive overload on presses, rows or hinges for an 83 kg intermediate for two years.<br><b>The real upgrade:</b> adjustable dumbbells at <b>40 kg per hand</b> (FitArc, Ligum, 1818 Fitness on Takealot) \u2014 roughly R5,000\u20139,000 a pair (listing prices hidden; verify). Retires most of the home substitutions overnight.<br><b>The budget step:</b> a 40 kg spinlock dumbbell + barbell set (20 kg per hand plus a short bar) \u2014 R480 (DMC Wholesale) to R1,300 (Price Experts). A modest step from 15 kg; the bar is the useful part.<br><b>Then:</b> an adjustable bench \u2014 Everlast Power Core bench with bar and 28 kg of plates R3,500 (Everlast SA), plain benches ~R1,500\u20133,000 est. \u2014 unlocks bench, incline, chest-supported rows and seated presses. A doorway pull-up bar (~R300\u2013600 est.) or power tower (~R2,500\u20134,000 est.) gives the vertical pull the home mode currently fakes with pullovers.<br><b>If you train mostly at the commercial gym, skip this tier entirely.</b> The moment anything arrives, say so \u2014 the home mode gets re-cut to the new kit; nothing here is assumed.")}</div>
   ${moneyTiersHTML(tier)}
@@ -3664,7 +3954,7 @@ function winTeaserHTML(){
   <div style="margin-top:6px"><button type="button" class="btn-text" onclick="foldGo('gWin','guide')">Open the full plan ›</button></div></div>`;
 }
 function renderGuide(){
-  document.getElementById("view-guide").innerHTML=`<h2 class="view-title">${esc(tabLab("guide"))}</h2>
+  document.getElementById("view-guide").innerHTML=`<div class="gg-heading"><h2 class="view-title">${esc(tabLab("guide"))}</h2>${ggEntry("guide")}</div>
   <p class="view-sub">${purposeTxt("guide")}</p>
   ${foldHTML("gUse","How to use this app","three steps and what each tab is for",howUseHTML(),false)}
   <div class="note gold" style="margin-top:10px" id="guideMode"><b>Mode: Hybrid, lift first</b> — ${liftDaysW()} lifts and ${wedOpt()?"three runs a week":"two runs a week, plus an easy Wednesday walk,"} from ${dSY(DAY1_ISO)}. The lifting sets the week and the runs fit around it.${(g=>g&&!evPast(g)?" The runs build to the "+g.name+", "+g.d+".":"")(goalRace())} Health sits beside both: a daily walk and a yearly check-up.</div>
@@ -3798,7 +4088,7 @@ function safeStep(n,f){try{f();}catch(e){try{window.onerror(n+": "+(e&&e.message
 document.addEventListener("visibilitychange",function(){if(document.visibilityState==="hidden"){cloudFlush();_qCloud=false;cloudSaveNow();}});
 // Two open copies of the app on one origin: when the other one saves, take its data instead of overwriting it with ours at the next save.
 var _stT=null;window.addEventListener("storage",e=>{try{if(e.storageArea&&e.storageArea!==window.localStorage)return;if(e.key&&!/^cb2_/.test(e.key))return;if(e.key==="cb2_quarantine")return;if(e.key==="cb2_lastbackup"){refreshDataLives();return;}
-  clearTimeout(_stT);_stT=setTimeout(()=>{reloadDB();rerenderAll();toast("Another open copy of the app changed your data — reloaded it here",true);},250);}catch(err){}});window.addEventListener("pagehide",function(){cloudFlush();_qCloud=false;cloudSaveNow();});
+  clearTimeout(_stT);_stT=setTimeout(()=>{_stT=null;reloadDB();rerenderAll();toast("Another open copy of the app changed your data — reloaded it here",true);},250);}catch(err){}});window.addEventListener("pagehide",function(){cloudFlush();_qCloud=false;cloudSaveNow();});
 /* ===== Round-3 accessibility layer (28-29 Sep 2026) =====
    What a screen reader, a switch or a keyboard needs and a CSS class cannot say. It hangs off ONE observer on <main>, so the state is right after
    any render, toggle or restore and no click handler needs a second job (LEARNINGS 5: the Lift accordions must keep a single click path):
@@ -3964,6 +4254,7 @@ function aiCtxToday(){const t=todayISO(),o={date:t,weekday:DOW[new Date(t+"T12:0
   const dp=dayPlan(t),k=liftPhase==="build"?liftKeyToday():dp.key;o.plan_week=planWeek();o.week_type=liftPhase==="build"?"fallback, 4 lift days":(c=>"hybrid, "+c.l+" lift days and "+c.r+" runs"+(c.o?" plus "+c.o+" optional":"")+(c.w?", plus "+c.w+" walk":""))(weekCounts());o.deload_week=isDeloadWeek();o.kind=dp.kind;
   if(liftPhase==="build"){const ti=weekTemplate().find(z=>z.day===o.weekday);if(ti)o.kind=ti.kind;}
   if(k&&GYM[k])o.lift=GYM[k].name+(GYM[k].sub?" ("+GYM[k].sub+")":"");
+  if(thkOn())o.thickness_focus=thkTxt();
   if(dp.run)o.run={title:dp.run.title,km:dp.run.km||null,type:dp.run.t,how:dp.run.det};
   const b=currentBlock();if(b)o.block={name:b.name,span:b.span,at:b.i+" of "+b.n+(b.days?" days":" weeks")};
   const st=k?sessionToday(k):null;if(st)o.logged_today=st.n+" sets, "+st.ex+" of "+st.N+" exercises";
@@ -4007,7 +4298,7 @@ function aiCtxRuns(){const o={};
   return o;}
 function aiCtxRace(){const g=RACES_12M.find(r=>r.goal);if(!g)return null;const k=evKm(g);return {name:g.name,date:g.d,days_to_go:g.iso?dayDiff(todayISO(),g.iso):null,distance:g.dist,venue:evVenue(g),km_from_home:k,status:g.st,plan_week_of_race:raceWk()};}
 // The lift day on the Lift tab: every exercise with its prescription, the engine's target, last time and what is logged today.
-function aiCtxSession(){const d=GYM[curDay];if(!d)return null;const s=findLiftSession(curDay),tk=planStarted()?(liftPhase==="build"?liftKeyToday():liftKeyFor(todayISO())):null,te=sessionTimeEstimate(curDay);
+function aiCtxSession(){const d=GYM[curDay];if(!d)return null;const s=findLiftSession(curDay),tk=planStarted()?(liftPhase==="build"?liftKeyToday():liftKeyFor(todayISO())):null,te=sessionTimeEstimate(curDay,liftPlanISO(curDay));
   return {day:d.name+(d.sub?" ("+d.sub+")":""),is_todays_session:curDay===tk,place:LOC==="home"?"home gym":"gym",about_min:te?te.full:null,lifts:aiCtxTargets(curDay,true).map((o,i)=>{const e=d.ex[i],lg=aiSetsTxt(((s&&s.entries)||{})[e.id]);o.rest=topOn(e)?e.top.rest+" top, "+e.backoff.rest+" back-off":accRest(e);if(lg)o.today=lg;return o;})};}
 // "A machine is taken": for each exercise of the day on screen, the page's own candidates: exercises from other days that train a shared region, and the home-kit substitute.
 function aiCtxSwaps(){const d=GYM[curDay];if(!d)return null;const inDay=d.ex.map(e=>e.id);
@@ -4107,7 +4398,7 @@ function aiPaint(){try{
 function aiRevInput(){const r=weeklyReview(),ws=weekStartISO(r.wk),we=dateAdd(ws,7),t=todayISO();
   const review={week:r.wk,verdict:aiPlain(r.verdict),rule:r.rule||"none",flagged:r.cls==="warn",lift_sessions:r.lifts,planned:r.planned,due_before_today:r.due,weighins:r.wi,week_mean_kg:aiR(r.avgNow,2),last_week_mean_kg:aiR(r.avgPrev,2),
     rate_kg_per_week:aiR(r.rate,2),rate_source:r.rateSrc||null,target_kg_per_week:aiR(r.target,2),waist_change_cm:aiR(r.waistD,1),waist_limit_cm:waistLimitNow(),prs:r.prs,stalls:r.stalls,deload_week:!!r.deload,
-    sleep_avg_h:aiR(r.sleepAvg,1),stress_1_to_5:r.stress,drinks:r.drinks,steps_avg:r.steps&&r.steps.days?r.steps.avg:null,steps_days:r.steps?r.steps.days:0,steps_target:STEP_TARGET,lean_change_estimate_kg:aiR(r.estLean,1),mode:modeName(effMode())};
+    sleep_avg_h:aiR(r.sleepAvg,1),stress_1_to_5:r.stress,drinks:r.drinks,steps_avg:r.steps&&r.steps.days?r.steps.avg:null,steps_days:r.steps?r.steps.days:0,steps_target:STEP_TARGET,lean_change_estimate_kg:aiR(r.estLean,1),mode:modeName(effMode())};if(thkOn())review.thickness_focus=thkTxt();
   const sess=DB.sessions.filter(x=>x&&x.dateISO>=ws&&x.dateISO<we).map(x=>({d:x.dateISO,day:x.day,n:Object.values(x.entries||{}).reduce((a,arr)=>a+(arr||[]).filter(okSet).length,0)})).filter(x=>x.n>0).sort((a,b)=>a.d.localeCompare(b.d)).map(x=>fmtShort(x.d)+" "+((GYM[x.day]&&GYM[x.day].name)||x.day)+": "+x.n+" sets");
   const _pS=isDeloadISO(dateAdd(ws,-7))?dateAdd(ws,-14):dateAdd(ws,-7),now=bestE1RMByEx(ws,we),prev=bestE1RMByEx(_pS,dateAdd(_pS,7)),e1=Object.keys(now).filter(k=>prev[k]).map(k=>exLabel(k)+" "+Math.round(prev[k])+" → "+Math.round(now[k])).slice(0,10);
   const wi=(DB.weight||[]).filter(x=>x&&x.date>=ws&&x.date<we&&+x.v>0).sort((a,b)=>String(a.date).localeCompare(String(b.date))).map(x=>fmtShort(x.date)+" "+(+x.v)),sl=aiCtxSleep(),rw=(DB.runs||[]).filter(x=>x&&x.date>=ws&&x.date<we).sort((a,b)=>String(a.date).localeCompare(String(b.date))),rn=rw.filter(x=>!isWalkRow(x)).slice(0,6).map(aiRunTxt),wn=rw.filter(isWalkRow).slice(0,3).map(aiRunTxt);
@@ -5107,62 +5398,1076 @@ function gmTurnOnce(h,slot,mv){if(slot!=="track"||_gm.turned||mv||!motionOK()||(
   const io=new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting)){io.disconnect();if(_gm.h&&_gm.h.track===h&&el.isConnected)try{h.spin();}catch(e){}}},{threshold:0.6});io.observe(el);}
 /* Front / Back follow the figure when a selection turns it (select() turns to a muscle on the far side) */
 function gmViewBtns(bk){document.querySelectorAll("#gmView button").forEach(b=>{const on=(b.dataset.gmv==="back")===bk;b.classList.toggle("on",on);b.setAttribute("aria-pressed",on?"true":"false");});}
-function gmPick(k,slot){const g=k?gmOfMesh(k):null;gmSelect(g?g.key:null,slot,k);}
-/* One selection for the figure, the line and the bars: a pick on the figure selects the bar row, a bar row selects the muscle on the figure. */
-/* ===== EXERCISE FINDER (K108, 29 Dec 2026; Kwezi: "https://thegymguide.github.io/ Incorporate") =====
-   Tap a muscle on the body map, then the button under it: the movements for it already in his plan, then warm-ups, exercises and stretches from Free
-   Exercise DB (public domain text, window.FINDER_PACK, written by tools/finder-pack.py). Our own build: nothing is copied from that site. It is for
-   looking things up: it writes nothing and never changes the programme. The home list holds only what his kit can do, with no furniture. */
-var _fn={d:null,p:null,m:"chest",k:0,home:null,all:false,open:null,ret:null};
+// Setups by exercise slot. The first entry is for the gym, the second for
+// the home substitute. Keep alternatives visible when filtering by one item.
+const GG_SETUP = {
+  pa1:["Barbell + Bench","Dumbbells"],
+  pa2:["Barbell","Dumbbells"],
+  pa3:["Bodyweight + Dip bars","Dumbbells + Power bag"],
+  pa4:["Dumbbells + Bench","Bodyweight + Power bag"],
+  pa5:["Cable","Dumbbells"],
+  pa6:["Dumbbells"],
+  pa7:["Cable or Dumbbells","Dumbbells"],
+  la1:["Barbell","Power bag"],
+  la2:["Pull-up bar or Machine","Dumbbells"],
+  la3:["Machine or Dumbbells + Bench","Dumbbells"],
+  la4:["Cable","Dumbbells"],
+  la5:["Dumbbells or Cable or Machine","Dumbbells"],
+  la6:["Dumbbells + Bench","Dumbbells + Power bag"],
+  la7:["Dumbbells"],
+  la8:["Barbell or Dumbbells","Dumbbells"],
+  la9:["Machine or Dumbbells","Dumbbells"],
+  ga1:["Barbell + Squat rack or Machine","Power bag + Dumbbells"],
+  ga2:["Barbell","Dumbbells"],
+  ga3:["Machine","Dumbbells + Power bag"],
+  ga4:["Dumbbells","Dumbbells"],
+  ga5:["Machine","Bodyweight"],
+  ga6:["Machine","Medicine ball"],
+  ga7:["Machine","Dumbbells"],
+  ga8:["Bodyweight + Back extension bench","Power bag"],
+  pb1:["Barbell","Dumbbells"],
+  pb2:["Barbell + Bench","Dumbbells + Power bag"],
+  pb3:["Machine","Dumbbells"],
+  pb4:["Dumbbells + Bench","Dumbbells"],
+  pb5:["Cable","Dumbbells"],
+  pb6:["Cable","Dumbbells"],
+  pb7:["Bodyweight"],
+  lb1:["Pull-up bar or Machine","Dumbbells + Power bag"],
+  lb2:["Cable","Power bag"],
+  lb3:["Dumbbells + Bench","Dumbbells"],
+  lb4:["Cable","Dumbbells"],
+  lb5:["Cable","Dumbbells"],
+  lb6:["Preacher bench + EZ bar or Cable","Dumbbells"],
+  lb7:["Barbell or Cable","Dumbbells"],
+  lb8:["Dumbbells","Dumbbells"],
+  lb9:["Machine or Dumbbells + Bench","Dumbbells + Power bag"],
+  gb1:["Barbell or Trap bar","Power bag + Dumbbells"],
+  gb2:["Dumbbells + Bench","Dumbbells + Power bag"],
+  gb3:["Barbell + Bench","Power bag"],
+  gb4:["Machine","Medicine ball"],
+  gb5:["Machine","Dumbbells"],
+  gb6:["Machine","Dumbbells + Power bag"],
+  gb7:["Cable or Pull-up bar","Ab roller"],
+  gb8:["Bodyweight + Heel anchor","Bodyweight + Power bag"],
+  gb9:["Bodyweight + Wall","Dumbbells + Power bag"],
+  ua1:["Barbell + Bench","Dumbbells + Power bag"],
+  ua2:["Pull-up bar or Machine","Dumbbells + Power bag"],
+  ua3:["Dumbbells + Bench","Dumbbells"],
+  ua4:["Cable","Power bag"],
+  ua5:["Dumbbells"],
+  ua6:["EZ bar or Cable","Dumbbells"],
+  ua7:["Cable","Dumbbells"],
+  x1:["Cable","Dumbbells"],
+  x2:["Dumbbells"],
+  x3:["Dumbbells + Bench","Dumbbells + Power bag"],
+  x4:["Cable","Dumbbells"],
+  x5:["Machine or Dumbbells + Step","Dumbbells"],
+  x6:["Pull-up bar or Cable","Ab roller or Medicine ball"]
+};
+function ggGearText(e,loc){
+  const row=GG_SETUP[e&&e.id];
+  return Array.isArray(row) ? (loc==="home" && row[1]) || row[0] : "";
+}
+function ggGear(e,loc){
+  const setup=ggGearText(e,loc);
+  return setup ? setup.split(/ \+ | or /) : [];
+}
+
+// Canvas fallback for the bundled Z-Anatomy / BodyParts3D mesh. Rasterise
+// on a turn or resize only. The same depth-tested pixels drive taps and colour.
+function ggFlat(el,data,onPick){
+  if(!el || !data || data.v!==1 || !data.q || !data.n || !data.t)return null;
+  const cv=document.createElement("canvas"), ctx=cv.getContext("2d");
+  if(!ctx)return null;
+  const unpack=(s,Type)=>{
+    const raw=atob(s), bytes=new Uint8Array(raw.length);
+    for(let i=0;i<bytes.length;i++)bytes[i]=raw.charCodeAt(i);
+    return new Type(bytes.buffer);
+  };
+  const pos=unpack(data.pos,Uint16Array), normal=unpack(data.nrm,Int8Array),
+    groups=unpack(data.gid,Uint8Array), ao=data.ao && unpack(data.ao,Uint8Array),
+    tri=unpack(data.idx,data.idx32?Uint32Array:Uint16Array), keys=[];
+  data.groups.forEach(g=>{keys[g.id]=g.key;});
+  const n=data.n, lo=data.q.pmin, scale=data.q.pscale;
+  if(pos.length<3*n || normal.length<3*n || groups.length<n || tri.length<3*data.t)return null;
+  const X=new Float32Array(n),Y=new Float32Array(n),Z=new Float32Array(n),L=new Float32Array(n);
+  let w=0,h=0,angle=0,chosen=[],id,light,glow,img,dead=false,observer;
+  function project(){
+    const co=Math.cos(angle),si=Math.sin(angle),s=Math.min(h*.478,w*1.19);
+    id=new Uint8Array(w*h); // zero for empty, 1 + group ID elsewhere
+    light=new Uint8ClampedArray(w*h);
+    glow=new Uint8Array(w*h);
+    img=ctx.createImageData(w,h);
+    const zbuf=new Float32Array(w*h).fill(-Infinity);
+    for(let hand=1;hand>=(data.mirror?-1:1);hand-=2){
+      for(let i=0;i<n;i++){
+        const j=i*3,x=hand*(lo[0]+pos[j]*scale[0]),y=lo[1]+pos[j+1]*scale[1],z=lo[2]+pos[j+2]*scale[2];
+        X[i]=w*.5+s*(x*co+z*si);
+        Y[i]=h*.5-s*y;
+        Z[i]=z*co-x*si;
+        // Cool overhead key, softer right fill, rim and baked occlusion.
+        const u=hand*normal[j]/127,v=normal[j+1]/127,t=normal[j+2]/127;
+        const a=u*co+t*si,b=t*co-u*si,rim=1-Math.max(0,b);
+        const key=Math.max(0,-.42*a+.64*v+.64*b),fill=Math.max(0,.87*a+.29*v+.39*b);
+        L[i]=(49+145*key+65*fill+54*rim*rim)*(.52+.48*(ao?ao[i]/255:1));
+      }
+      for(let j=0;j<tri.length;j+=3){
+        const a=tri[j],b=tri[j+1],c=tri[j+2],x=X[a],y=Y[a];
+        const ux=X[b]-x,uy=Y[b]-y,vx=X[c]-x,vy=Y[c]-y,area=ux*vy-uy*vx;
+        if(hand*area>=-1e-7)continue;
+        const left=Math.max(0,Math.ceil(Math.min(x,X[b],X[c])-.5)),right=Math.min(w-1,Math.floor(Math.max(x,X[b],X[c])-.5));
+        const top=Math.max(0,Math.ceil(Math.min(y,Y[b],Y[c])-.5)),bottom=Math.min(h-1,Math.floor(Math.max(y,Y[b],Y[c])-.5));
+        for(let py=top;py<=bottom;py++){
+          let u=((left+.5-x)*vy-(py+.5-y)*vx)/area,v=((py+.5-y)*ux-(left+.5-x)*uy)/area;
+          for(let px=left;px<=right;px++,u+=vy/area,v-=uy/area){
+            if(u<0 || v<0 || u+v>1)continue;
+            const p=py*w+px,z=Z[a]+u*(Z[b]-Z[a])+v*(Z[c]-Z[a]);
+            if(z<=zbuf[p])continue;
+            zbuf[p]=z;
+            id[p]=groups[a]+1;
+            light[p]=L[a]+u*(L[b]-L[a])+v*(L[c]-L[a]);
+          }
+        }
+      }
+    }
+    paint();
+  }
+  function paint(){
+    if(!img || dead)return;
+    const pixels=img.data,active=keys.map(k=>k!=="body" && chosen.includes(k));
+    glow.fill(0);
+    const radius=Math.max(2,Math.round(h/39));
+    for(let p=0;p<id.length;p++){
+      const g=id[p];
+      if(!g){pixels[p*4+3]=0;continue;}
+      const i=p*4,edge=id[p-1]!==g||id[p+1]!==g||id[p-w]!==g||id[p+w]!==g;
+      const l=light[p];
+      if(active[g-1]){
+        if(edge)glow[p]=radius;
+        pixels[i]=edge?255:159+l*.69;
+        pixels[i+1]=edge?222:76+l*.77;
+        pixels[i+2]=edge?126:5+l*.31;
+      }else{
+        const v=l*(keys[g-1]==="body" ? .68 : 1)*(edge ? .82 : 1);
+        pixels[i]=v*.82;
+        pixels[i+1]=v*.92+4;
+        pixels[i+2]=v+19;
+      }
+      pixels[i+3]=255;
+    }
+    // Fade the selected rim onto neighbouring surfaces, without changing
+    // the group IDs used for picking or requiring Canvas filter support.
+    if(active.some(Boolean)){
+      for(let i=w;i<glow.length;i++)glow[i]=Math.max(glow[i],glow[i-1]-1,glow[i-w]-1);
+      for(let i=glow.length-w-1;i>=0;i--){
+        const d=glow[i]=Math.max(glow[i],glow[i+1]-1,glow[i+w]-1);
+        if(!d || active[id[i]-1])continue;
+        const j=i*4, f=.34*d*d/(radius*radius);
+        if(!id[i]){
+          pixels[j]=255;pixels[j+1]=169;pixels[j+2]=23;pixels[j+3]=f*255;
+        }else{
+          pixels[j]+=(255-pixels[j])*f;
+          pixels[j+1]+=(210-pixels[j+1])*f;
+          pixels[j+2]*=1-f*.65;
+        }
+      }
+    }
+    ctx.putImageData(img,0,0);
+  }
+  function resize(){
+    if(dead || !el.clientWidth || !el.clientHeight)return;
+    const density=Math.min(Math.max(2,window.devicePixelRatio||1),3,900/el.clientHeight,720/el.clientWidth);
+    const width=Math.max(1,Math.round(el.clientWidth*density)),height=Math.max(1,Math.round(el.clientHeight*density));
+    if(width===w && height===h)return;
+    cv.width=w=width; cv.height=h=height;
+    project();
+  }
+  function pick(e){
+    const rect=cv.getBoundingClientRect();
+    if(dead || !id || !rect.width || !rect.height)return;
+    const x=Math.floor((e.clientX-rect.left)*w/rect.width),y=Math.floor((e.clientY-rect.top)*h/rect.height);
+    if(x<0 || x>=w || y<0 || y>=h)return;
+    let key=keys[id[y*w+x]-1];
+    // Keep exact hits. For fingers use the nearest visible muscle within
+    // a 12 CSS pixel circle, independent of the backing canvas density.
+    if((!key || key==="body") && (e.pointerType==="touch" ||
+       (window.matchMedia && window.matchMedia("(pointer: coarse)").matches))){
+      const sx=rect.width/w,sy=rect.height/h,rx=Math.ceil(12/sx),ry=Math.ceil(12/sy);
+      const cx=e.clientX-rect.left,cy=e.clientY-rect.top;
+      let best=12*12;
+      for(let j=Math.max(0,y-ry);j<=Math.min(h-1,y+ry);j++){
+        const dy=(j+.5)*sy-cy;
+        for(let i=Math.max(0,x-rx);i<=Math.min(w-1,x+rx);i++){
+          const candidate=keys[id[j*w+i]-1];
+          if(!candidate || candidate==="body")continue;
+          const dx=(i+.5)*sx-cx,dist=dx*dx+dy*dy;
+          if(dist<=best){best=dist;key=candidate;}
+        }
+      }
+    }
+    if(key && key!=="body")onPick(key);
+  }
+  cv.style.cssText="display:block;width:100%;height:100%;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent";
+  cv.setAttribute("role","img");
+  cv.setAttribute("aria-label","Muscle map. Tap a muscle or use the muscle list.");
+  cv.addEventListener("click",pick);
+  el.appendChild(cv);
+  resize();
+  if(window.ResizeObserver){observer=new ResizeObserver(resize);observer.observe(el);}
+  else window.addEventListener("resize",resize);
+  return {
+    view(v){
+      const yaw=v==="back"?Math.PI:(Number.isFinite(v)?v:0);
+      if(dead || yaw===angle)return;
+      angle=yaw;
+      if(w && h)project();
+    },
+    select(k){
+      if(dead)return;
+      chosen=k==null?[]:[].concat(k);
+      paint();
+    },
+    resize,
+    destroy(){
+      dead=true;
+      if(observer)observer.disconnect();
+      else window.removeEventListener("resize",resize);
+      cv.removeEventListener("click",pick);
+      cv.remove();
+      cv.width=cv.height=0;
+      id=light=glow=img=null;
+    }
+  };
+}
+
+/* Gym Guide. The figure, plan, progress and movement demos belong to this app.
+   Public-domain instructions come from the bundled finder pack. The link to
+   the separate site carries no training data and is never loaded on open. */
+var _fn={d:null,p:null,m:"chest",sel:null,ret:null,map:null,player:null};
 var FN_NAME={abdominals:"Abs",abductors:"Outer hips",adductors:"Inner thighs",quadriceps:"Quads"};
 var FN_MESH={quads:"quadriceps",lowerback:"lower back",midback:"middle back",lats:"lats",upperback:"traps",delts:"shoulders",abs:"abdominals",obliques:"abdominals"};
 var FN_GROUP={quads:"quadriceps","mid back":"middle back","upper back":"traps",delts:"shoulders",arms:"biceps"};
-var FN_KIND=["Exercises","Warm-up","Stretch"];
-function fnName(m){return FN_NAME[m]||m.charAt(0).toUpperCase()+m.slice(1);}
-function fnOK(){return typeof window.FINDER_PACK==="string"&&typeof DecompressionStream==="function";}
-function fnLoad(){if(_fn.d)return Promise.resolve(_fn.d);if(_fn.p)return _fn.p;
-  return _fn.p=(async()=>{const b=atob(window.FINDER_PACK),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);
-    return _fn.d=JSON.parse(await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).text());})().catch(e=>{_fn.p=null;throw e;});}
-/* the muscle the figure or a bar has selected, in the finder's words */
+var FN_KIND=["Exercises","Warm-up","Stretch","My plan"];
+const GG_MUSCLES=["chest","shoulders","biceps","triceps","forearms","traps","lats","middle back","lower back","abdominals","glutes","abductors","quadriceps","adductors","hamstrings","calves","neck"];
+const GG_KIT={"body only":"Bodyweight",dumbbell:"Dumbbells","medicine ball":"Medicine ball","ab roller":"Ab roller",barbell:"Barbell","e-z curl bar":"EZ bar",cable:"Cable",machine:"Machine",kettlebells:"Kettlebell"};
+function fnName(m){return m?(FN_NAME[m]||m.charAt(0).toUpperCase()+m.slice(1)):"All muscles";}
 function fnMuscleOf(key,mk){return mk&&mk!=="body"?(FN_MESH[mk]||mk):key?(FN_GROUP[key]||key):null;}
-/* his own plan's movements for a muscle, each once, in the place he trains */
-function fnPlan(m,home){const G={quadriceps:REGION.quads,hamstrings:REGION.hamstrings,glutes:REGION.glutes,calves:REGION.calves,"lower back":REGION["lower back"],"middle back":MUSCLE["mid back"],lats:MUSCLE["back width"],traps:REGION["upper back"],chest:MUSCLE.chest,shoulders:MUSCLE.delts,biceps:MUSCLE.arms.filter(i=>/curl/i.test((EXMAP[i]||{}).name)),triceps:MUSCLE.arms.filter(i=>!/curl/i.test((EXMAP[i]||{}).name))}[m]||[];
-  const by={};G.forEach(id=>{const x=EXMAP[id];if(!x||!Object.values(LIFT_DOW).includes(x.day))return;const n=home&&HOME_SUB[id]?HOME_SUB[id].n:x.name,d=aiDayName(x.day);(by[n]=by[n]||[]).includes(d)||by[n].push(d);});
-  return Object.keys(by).map(n=>({n,d:by[n]}));}
-function fnBtnHTML(slot){return fnOK()?`<button type="button" class="btn btn-ghost fn-open" id="fnOpen-${slot}" onclick="fnOpen(this)">${fnBtnTxt()}</button>`:"";}
-function fnBtnTxt(){const m=_fn.sel;return m?"Exercises for "+fnName(m).toLowerCase():"Find an exercise by muscle";}
-function fnBtnSync(){document.querySelectorAll(".fn-open").forEach(b=>{b.textContent=fnBtnTxt();});}
-function fnKey(e){const s=document.getElementById("fnSheet");if(!s)return;if(e.key==="Escape"){e.preventDefault();e.stopPropagation();fnClose();return;}
-  if(e.key!=="Tab")return;const f=[...s.querySelectorAll("button,select")].filter(x=>!x.disabled&&x.getClientRects().length),i=f.indexOf(document.activeElement);
-  if(!f.length||(i>=0&&i<f.length-1&&!e.shiftKey)||(i>0&&e.shiftKey))return;e.preventDefault();f[e.shiftKey?f.length-1:0].focus();}
-function fnOpen(btn){if(!fnOK()||document.getElementById("fnWrap"))return;_fn.ret=btn&&btn.id;if(_fn.sel)_fn.m=_fn.sel;_fn.k=0;_fn.all=false;_fn.open=null;_fn.home=LOC==="home";
-  const w=document.createElement("div");w.className="coach-wrap";w.id="fnWrap";
-  w.innerHTML=`<div class="coach-sheet" id="fnSheet" role="dialog" aria-modal="true" aria-labelledby="fnTitle" tabindex="-1"><div class="coach-head"><h2 id="fnTitle">Find an exercise</h2><button type="button" class="coach-x" id="fnClose">Close</button></div>
-    <div class="fn-top"><label class="sr-only" for="fnMus">Muscle</label><select class="sel" id="fnMus"></select><div class="seg" id="fnKind" role="group" aria-label="What to look for">${[1,0,2].map(k=>`<button type="button" data-k="${k}">${FN_KIND[k]}</button>`).join("")}</div>
-    <div class="seg" id="fnKit" role="group" aria-label="Where"><button type="button" data-h="0">Gym</button><button type="button" data-h="1">Home kit</button></div></div>
-    <div class="coach-body" id="fnBody" aria-live="polite"><p class="coach-hint">Loading\u2026</p></div></div>`;
-  w.addEventListener("click",e=>{const t=e.target;if(t===w||t.closest("#fnClose")){fnClose();return;}
-    const k=t.closest("#fnKind button"),h=t.closest("#fnKit button"),r=t.closest(".fn-row"),a=t.closest("#fnAll");
-    if(k){_fn.k=+k.dataset.k;_fn.all=false;_fn.open=null;fnDraw(true);}else if(h){_fn.home=h.dataset.h==="1";_fn.all=false;_fn.open=null;fnDraw(true);}
-    else if(a){_fn.all=true;const n=document.querySelectorAll(".fn-row").length;fnDraw();const x=document.querySelectorAll(".fn-row")[n];if(x)x.focus({preventScroll:true});}
-    else if(r){const b=r.nextElementSibling,on=r.getAttribute("aria-expanded")!=="true";r.setAttribute("aria-expanded",on);if(b)b.hidden=!on;}});
-  w.querySelector("#fnMus").addEventListener("change",e=>{_fn.m=e.target.value;_fn.all=false;fnDraw(true);});
-  document.addEventListener("keydown",fnKey,true);document.body.appendChild(w);document.body.classList.add("ai-lock");
-  try{w.querySelector("#fnSheet").focus({preventScroll:true});}catch(e){}
-  fnLoad().then(()=>{const q=document.getElementById("fnMus");if(!q)return;q.innerHTML=_fn.d.m.map(m=>`<option value="${m}">${fnName(m)}</option>`).join("");fnDraw(true);})
-    .catch(()=>{const b=document.getElementById("fnBody");if(b)b.innerHTML='<p class="coach-hint">The exercise list could not be opened on this phone.</p>';});}
-function fnClose(){const w=document.getElementById("fnWrap");if(!w)return;document.removeEventListener("keydown",fnKey,true);w.remove();if(!document.getElementById("coachWrap"))document.body.classList.remove("ai-lock");
-  const b=document.getElementById(_fn.ret);if(b)try{b.focus({preventScroll:true});}catch(e){}}
-function fnRows(){const mi=_fn.d.m.indexOf(_fn.m);return _fn.d.r.filter(r=>r[1]===mi&&r[2]===_fn.k&&(!_fn.home||r[5]));}
-function fnDraw(top){const el=document.getElementById("fnBody");if(!el||!_fn.d)return;const $=i=>document.getElementById(i);$("fnMus").value=_fn.m;
-  [["fnKind",b=>+b.dataset.k===_fn.k],["fnKit",b=>(b.dataset.h==="1")===_fn.home]].forEach(([i,f])=>[...$(i).children].forEach(b=>{const on=f(b);b.classList.toggle("on",on);b.setAttribute("aria-pressed",on);}));
-  const R=fnRows(),P=_fn.k?[]:fnPlan(_fn.m,_fn.home),show=_fn.all?R:R.slice(0,12),nm=fnName(_fn.m).toLowerCase();
-  el.innerHTML=(P.length?`<h3 class="fn-h">In your plan</h3><ul class="fn-plan">${P.map(x=>`<li><b>${esc(x.n)}</b><span>${esc(x.d.join(", "))}</span></li>`).join("")}</ul><h3 class="fn-h">Others for ${nm}</h3>`:"")
-    +(R.length?show.map(r=>`<button type="button" class="fn-row" aria-expanded="false"><span>${esc(r[0])}</span><small>${esc(({"body only":"bodyweight","e-z curl bar":"EZ bar",kettlebells:"kettlebell"})[_fn.d.e[r[3]]]||_fn.d.e[r[3]])}${r[4]===2?" \u00b7 advanced":""}</small></button><div class="fn-steps" hidden><ol>${r[6].split("\n").map(t=>`<li>${esc(t)}</li>`).join("")}</ol></div>`).join("")
-      :`<p class="coach-hint">${_fn.home?"Nothing "+(P.length?"else ":"")+"in the collection for "+nm+" fits your home kit without furniture. Gym shows the rest.":"Nothing in the collection for "+nm+" here."}</p>`)
+function fnOK(){return typeof window.FINDER_PACK==="string" && typeof DecompressionStream==="function";}
+function fnLoad(){
+  if(_fn.d)return Promise.resolve(_fn.d);
+  if(_fn.p)return _fn.p;
+  _fn.p=(async()=>{
+    if(!fnOK())throw Error("No offline library");
+    const raw=Uint8Array.from(atob(window.FINDER_PACK),c=>c.charCodeAt(0));
+    // Safari can route Blob.stream() through the network process while offline.
+    const bytes=new ReadableStream({start(c){c.enqueue(raw);c.close();}});
+    const stream=bytes.pipeThrough(new DecompressionStream("deflate-raw"));
+    const d=JSON.parse(await new Response(stream).text());
+    if(!Array.isArray(d.r)||!Array.isArray(d.m)||!Array.isArray(d.e)||!d.r.every(r=>Array.isArray(r)&&typeof r[0]==="string"&&typeof r[6]==="string"&&GG_MUSCLES.includes(d.m[r[1]])&&GG_KIT[d.e[r[3]]]))throw Error("Invalid library");
+    return _fn.d=d;
+  })().catch(err=>{_fn.p=null;throw err;});
+  return _fn.p;
+}
+function fnBtnHTML(slot){return `<button type="button" class="btn btn-ghost fn-open" id="fnOpen-${slot}" onclick="fnOpen(this)" aria-haspopup="dialog">${fnBtnTxt()}</button>`;}
+function fnBtnTxt(){return _fn.sel?"Exercises for "+fnName(_fn.sel).toLowerCase():"Find an exercise by muscle";}
+function fnBtnSync(){document.querySelectorAll(".fn-open").forEach(b=>b.textContent=fnBtnTxt());}
+function ggEntry(slot){
+  return `<div class="mc-links"><button type="button" class="gg-entry" id="gg-${slot}" onclick="fnOpen(this)" aria-haspopup="dialog">
+    <svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="4" r="2"/><path d="M3 5v3l4 3 1 5-1 5m14-16v3l-4 3-1 5 1 5M3 8l4-1 5 2 5-2 4 1M9 21l3-5 3 5m-6-9 3 1 3-1"/></svg>
+    Gym Guide</button>${mcEntry(slot)}</div>`;
+}
+function ggTargets(m){
+  const ids={quadriceps:REGION.quads,hamstrings:REGION.hamstrings,glutes:REGION.glutes,calves:REGION.calves,
+    "lower back":REGION["lower back"],"middle back":MUSCLE["mid back"],lats:MUSCLE["back width"],traps:REGION["upper back"],
+    chest:MUSCLE.chest,shoulders:[...MUSCLE.delts,"x2"],
+    biceps:[...MUSCLE.arms.filter(i=>/curl/i.test((EXMAP[i]||{}).name)),"x3"],
+    triceps:[...MUSCLE.arms.filter(i=>!/curl/i.test((EXMAP[i]||{}).name)),"x4"],abdominals:["gb7","x6"]};
+  return ids[m]||[];
+}
+function ggClean(s){return String(s).normalize("NFKD").toLowerCase().replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g," ").trim();}
+function ggMatches(n){return !_fn.q||ggClean(n).includes(_fn.q);}
+function ggKitMatch(gear){
+  if(!_fn.gear)return true;
+  return gear.includes(_fn.gear);
+}
+function fnPlan(m,home){
+  const grouped=new Map(),loc=home?"home":"gym",targets=new Set(ggTargets(m));
+  for(const day of liftDayOrder()){
+    if(day==="extras"&&_fn.k!==3)continue;
+    if(_fn.k===3&&_fn.day&&day!==_fn.day)continue;
+    for(const e of GYM[day].ex){
+      if(m&&!targets.has(e.id))continue;
+      const n=home&&HOME_SUB[e.id]?HOME_SUB[e.id].n:e.name;
+      if(!ggMatches(n)||!ggKitMatch(ggGear(e,loc)))continue;
+      const key=_fn.k===3?day+"/"+e.id:n;
+      if(!grouped.has(key))grouped.set(key,{n,e,d:[],day});
+      const d=grouped.get(key).d,title=aiDayName(day);
+      if(!d.includes(title))d.push(title);
+    }
+  }
+  return Array.from(grouped.values());
+}
+function fnRows(){
+  const d=_fn.d;
+  if(!d||_fn.k===3)return [];
+  return d.r.filter(r=>(!_fn.m||d.m[r[1]]===_fn.m)&&r[2]===_fn.k&&(!_fn.home||r[5])&&
+    ggKitMatch([GG_KIT[d.e[r[3]]]])&&ggMatches(r[0]));
+}
+function ggBy(id){return document.getElementById(id);}
+function ggPress(b,on){b.classList.toggle("on",on);b.setAttribute("aria-pressed",String(on));}
+function ggFace(face){
+  _fn.face=face;
+  document.querySelectorAll("#ggTurns button").forEach(b=>ggPress(b,b.dataset.face===face));
+}
+function ggTurn(face){
+  if(_fn.map)_fn.map.view(face==="side"?Math.PI/2:face);
+  ggFace(face);
+}
+function ggHighlight(turn){
+  if(!_fn.map)return;
+  const keys=(_fn.data.groups||[]).filter(g=>_fn.m&&fnMuscleOf(null,g.key)===_fn.m).map(g=>g.key);
+  if(_fn.map.update){
+    const values={};
+    for(const g of _fn.data.groups)values[g.key]={band:keys.includes(g.key)?1:0,t:1};
+    _fn.map.update(values,"Muscles · "+fnName(_fn.m));
+  }
+  _fn.map.select(keys);
+  if(turn)ggTurn(["triceps","traps","lats","middle back","lower back","glutes","hamstrings","calves"].includes(_fn.m)?"back":"front");
+  ggBy("ggHint").textContent=!keys.length&&_fn.m?"Use the menu for this area.":_fn.map.update?"Drag to turn · Tap a muscle":"Tap a muscle or pick one";
+}
+function ggMount(flat){
+  const el=ggBy("ggMap");if(!el)return;
+  const data=_fn.data=gmMeshData();
+  const pick=k=>{
+    const m=fnMuscleOf(null,k);
+    if(_fn.mc){mcToggle(m,true);return;}
+    if(!m||!GG_MUSCLES.includes(m))return;
+    _fn.m=m;_fn.all=false;
+    ggHighlight(false);fnDraw(true);
+  };
+  let h=null;
+  if(data&&!flat&&gmFigOK()){
+    try{
+      h=window.MuscleMap.mount(el,{data,colors:{...gmColors(),steel:"#91A6C7",gold:"#FFC44A",body:"#607797",select:"#FFDC86"},
+        onPick:pick,height:"100%",label:"Tap a muscle or use the muscle list",autoRotate:false,reducedMotion:!motionOK(true),
+        onSettle:s=>{if(_fn.map===h)ggFace(Math.abs(Math.cos(s.yaw))<.6?"side":s.front?"front":"back");},
+        onLost:()=>requestAnimationFrame(()=>{if(h&&_fn.map===h){h.destroy();_fn.map=null;ggMount(true);}})});
+    }catch(_){}
+  }
+  if(!h&&data&&typeof ggFlat==="function"){
+    try{el.replaceChildren();h=ggFlat(el,data,pick);}catch(_){}
+  }
+  _fn.map=h;
+  ggBy("ggHero").classList.toggle("gg-no-map",!h);
+  ggBy("ggTurns").hidden=!h;
+  if(_fn.mc){ggFace("front");mcMode();}
+  else if(h)ggHighlight(true);
+  else ggBy("ggHint").textContent="Choose a muscle from the list.";
+}
+function ggStop(){
+  const p=_fn.player;_fn.player=null;
+  if(p){if(p.obs)p.obs.disconnect();if(p.h)p.h.destroy();}
+}
+function ggPause(){
+  const p=_fn.player;
+  if(p&&p.h){p.h.pause();p.play.textContent="Play";}
+}
+function ggVisibility(){if(document.hidden)ggPause();}
+function ggLast(e,loc){
+  const prev=lastSessionFor(e.id,locKey(e.id,loc));
+  if(!prev||!prev.sets.length)return "";
+  const top=prev.sets.reduce((a,b)=>b.w>a.w||b.w===a.w&&b.r>a.r?b:a);
+  return `<p class="gg-last">Last session · ${esc(prev.date)} · ${top.w?top.w+" kg × ":""}${top.r} reps</p>`;
+}
+function ggDemo(el,e,loc,preview){
+  const sp=demoSpec(e,loc),key=demoKey(e,loc),can3=sp&&typeof demo3dOK==="function"&&demo3dOK(key);
+  const cue=preview?preview.cue:loc==="home"&&HOME_SUB[e.id]?HOME_SUB[e.id].h:e.how;
+  if(sp&&preview)sp.name=preview.n;
+  el.innerHTML=`<p>${esc(cue||"")}</p>${preview?"":ggLast(e,loc)}`;
+  if(!sp||(loc==="home"&&HOME_SUB[e.id]&&!key.startsWith("home:")))return;
+  const p=_fn.player={el,h:null,obs:null};
+  const ui=document.createElement("div");
+  ui.innerHTML=`<div class="gg-demo"></div><div class="gg-tools"><button type="button" data-go>Play</button><button type="button" data-step>Step</button>
+   <button type="button" data-slow aria-pressed="false">½ speed</button>${can3?'<button type="button" data-dim aria-pressed="false">3D</button>':""}</div>
+   <small class="gg-caption"></small>`;
+  el.prepend(ui);
+  const host=ui.querySelector(".gg-demo"),play=p.play=ui.querySelector("[data-go]"),dim=ui.querySelector("[data-dim]"),slow=ui.querySelector("[data-slow]"),caption=ui.querySelector(".gg-caption");
+  const opts={autoplay:false,reduced:!motionOK(true),height:194,label:"Demonstration of "+sp.name};
+  const basic=()=>{
+    if(p.h)p.h.destroy();
+    host.replaceChildren();
+    p.h=window.ExDemo.mount(host,sp,{...opts,speed:slow.classList.contains("on") ? 0.5 : 1});
+    play.textContent="Play";if(dim)ggPress(dim,false);
+    caption.textContent=(!preview&&sp.note)||"Drag to change the viewing angle.";
+  };
+  try{basic();}catch(_){ui.remove();ggStop();return;}
+  play.onclick=()=>{if(p.h.playing())ggPause();else{p.h.play();play.textContent="Pause";}};
+  ui.querySelector("[data-step]").onclick=()=>{ggPause();p.h.step();};
+  slow.onclick=()=>{const half=!slow.classList.contains("on");ggPress(slow,half);p.h.setSpeed(half ? 0.5 : 1);};
+  if(dim)dim.onclick=async()=>{
+    if(dim.classList.contains("on")){basic();return;}
+    dim.disabled=true;caption.textContent="Loading 3D…";
+    try{
+      const clip=await window.EX3D.load(key);
+      if(_fn.player!==p||!host.isConnected)return;
+      const old=p.h,was=old.playing();
+      const h=window.EX3D.mount(host,clip,{...opts,tl:window.ExDemo.timeline(sp),m:sp.m,m2:sp.m2,time:old.time(),
+        speed:slow.classList.contains("on") ? 0.5 : 1,onLost:()=>{if(_fn.player===p)basic();}});
+      if(!h)throw Error("Missing 3D player");
+      old.destroy();p.h=h;ggPress(dim,true);if(was)h.play();
+      caption.textContent=(preview?preview.n:window.EX3D_MAP[key].n)||"Drag to change the viewing angle.";
+    }catch(_){
+      if(_fn.player===p){while(host.childNodes.length>1)host.lastChild.remove();caption.textContent="3D is unavailable here. The illustrated demo still works.";}
+    }finally{dim.disabled=false;}
+  };
+  if(window.IntersectionObserver){
+    p.obs=new IntersectionObserver(entries=>{if(_fn.player===p&&!entries[0].isIntersecting)ggPause();});
+    p.obs.observe(host);
+  }
+}
+function fnKey(e){
+  const s=ggBy("fnSheet");if(!s)return;
+  if(e.key==="Escape"){e.preventDefault();e.stopPropagation();fnClose();return;}
+  if(e.key!=="Tab")return;
+  const f=[...s.querySelectorAll('button,select,input,textarea,summary,a[href],[tabindex="0"]')].filter(x=>!x.disabled&&x.getClientRects().length);
+  const i=f.indexOf(document.activeElement);
+  if(!f.length||(i>=0&&i<f.length-1&&!e.shiftKey)||(i>0&&e.shiftKey))return;
+  e.preventDefault();f[e.shiftKey?f.length-1:0].focus();
+}
+function ggOpt(value,label){return `<option value="${esc(value)}">${esc(label)}</option>`;}
+// MoveKit is a separate reference collection, never a training or energy log.
+// Build the normalized text index only on first use. Search and filters stay local.
+let mkIndex;
+function mkShow(active){
+  if(!ggBy("mkMain"))return;
+  ggPress(ggBy("mkTab"),active);ggPress(ggBy("mkGuide"),!active);
+  ggBy("mkMain").hidden=!active;ggBy("ggMain").hidden=active;
+  const site=document.querySelector("#fnSheet .gg-site");
+  site.href=active?"https://movekit-dev.github.io/exercise-database/":"https://thegymguide.github.io/";
+  site.setAttribute("aria-label",active?"Open the MoveKit database":"Open the original Gym Guide website");
+  if(active){
+    ggPause();
+    if(!ggBy("mkQuery"))mkOpen();
+  }else if(_fn.map)_fn.map.resize?.();else if(!ggBy("ggMap").firstChild)ggMount(false);
+}
+function mkOpen(){
+  const pane=ggBy("mkMain");
+  const filter=(id,title,col)=>{
+    const tags=[...new Set(MK_DATA.flatMap(row=>row[col]))];
+    if(col!==6)tags.sort();
+    else tags.sort((a,b)=>["Beginner","Intermediate","Advanced"].indexOf(a)-["Beginner","Intermediate","Advanced"].indexOf(b));
+    return `<select id="${id}" class="sel" aria-label="${title}">${ggOpt("",title)+tags.map(t=>ggOpt(t,t)).join("")}</select>`;
+  };
+  const link=(url,label)=>`<a href="${esc(url)}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">${esc(label)}</a>`;
+  pane.innerHTML=`<div class="mk-controls">
+    <div class="mk-tag">MOVEMENT ATLAS <span>Offline</span></div>
+    <label class="gg-search"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><path d="M12 12l5 5"/></svg><input type="search" id="mkQuery" maxlength="80" placeholder="Name, alias or muscle" aria-label="Search MoveKit by name, alias or muscle" autocomplete="off"></label>
+    <div class="mk-filters">${filter("mkMus","Primary muscle",3)}${filter("mkKit","Equipment",5)}${filter("mkPattern","Movement",7)}${filter("mkLevel","Difficulty",6)}</div>
+    <p class="mk-credit">Exercise data by ${link("https://movekit.com","MoveKit")}, licensed under ${link("https://creativecommons.org/licenses/by/4.0/","CC BY 4.0")}. Selected entries and fields, reformatted. ${link("https://github.com/movekit-dev/exercise-database","Source ↗")}</p>
+  </div>
+  <section class="mk-results" aria-label="MoveKit matches">
+    <div class="gg-count"><span role="status" id="mkCount"></span><button type="button" class="gg-retry" id="mkReset">Reset</button></div>
+    <div id="mkList"></div><button type="button" class="gg-retry" id="mkMore">Show more</button>
+  </section>`;
+  if(!mkIndex)mkIndex=MK_DATA.map(r=>ggClean(r.slice(1,10).flat().join(" ")));
+  const list=ggBy("mkList"),query=ggBy("mkQuery"),more=ggBy("mkMore");
+  const inputs=[...pane.querySelectorAll("select")];
+  let matches=[],shown=0;
+  function card([slug,name,aliases,main,other,gear,level,pattern,kind,force,oneSide,met]){
+    const line=(label,items)=>items.length?`<dt>${label}</dt><dd>${esc(items.join(" · "))}</dd>`:"";
+    return `<details class="mk-row"><summary><strong>${esc(name)}</strong><small>${esc(main.join(", "))} · ${esc(gear.join(" + "))}</small></summary>
+      <div class="mk-detail">
+        <dl>${line("Level",[level])}${line("Movement",pattern)}${line("Assists",other)}
+        ${line("Mechanics",[kind,force,oneSide?"Unilateral":""].filter(v=>v&&v!=="Unspecified"))}
+        ${line("Also called",aliases)}${met?line("Intensity",[met+" METs (estimate)"]):""}</dl>
+        <p>Reference only. Check the full equipment list and technique before trying a new movement. Your plan stays unchanged.</p>
+        ${link("https://movekit.com/exercises/"+slug,"View "+name+" on MoveKit ↗")}
+      </div></details>`;
+  }
+  function append(next){
+    const start=shown;
+    const chunk=matches.slice(start,start+15);
+    shown+=chunk.length;
+    list.insertAdjacentHTML("beforeend",chunk.map(card).join(""));
+    more.hidden=shown>=matches.length;
+    more.textContent="Show "+Math.min(15,matches.length-shown)+" more";
+    if(next)list.children[start]?.querySelector("summary").focus();
+  }
+  function draw(){
+    const words=ggClean(query.value).split(" ").filter(Boolean);
+    const [mus,kit,pattern,level]=inputs.map(i=>i.value);
+    matches=MK_DATA.filter((r,i)=>(!mus||r[3].includes(mus))&&(!kit||r[5].includes(kit))&&(!pattern||r[7].includes(pattern))&&(!level||r[6]===level)&&words.every(w=>mkIndex[i].includes(w)));
+    ggBy("mkCount").textContent=matches.length+" of "+MK_DATA.length+" exercises";
+    shown=0;list.innerHTML=matches.length?"":'<p class="gg-empty">No matches. Remove a filter or try another name.</p>';
+    append(false);list.scrollTop=0;
+  }
+  query.oninput=draw;
+  for(const el of inputs)el.onchange=draw;
+  ggBy("mkReset").onclick=()=>{for(const el of [query,...inputs])el.value="";draw();query.focus();};
+  more.onclick=()=>append(true);
+  draw();
+}
+function ggSheet(){
+  const url="https://thegymguide.github.io/";
+  const attrs=typeof evAttrs==="function"?evAttrs(url):' href="'+url+'"'+(inArtifact()?"":' target="_blank"')+' rel="noopener noreferrer"';
+  return `<div class="coach-sheet" id="fnSheet" role="dialog" aria-modal="true" aria-labelledby="fnTitle" tabindex="-1">
+    <div class="coach-head"><h2 id="fnTitle">Gym Guide</h2>
+      <a${attrs} aria-label="Open the original Gym Guide website" class="gg-site">Open site ↗</a>
+      <button type="button" class="coach-x" id="fnClose" aria-label="Close Gym Guide"><svg width="20" height="20" viewBox="0 0 20 20" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 4l12 12M4 16 16 4"/></svg></button>
+    </div>
+    <div class="mk-tabs" role="group" aria-label="Exercise collection">
+      <button id="mkGuide" type="button" aria-controls="ggMain" aria-pressed="true" class="on">My guide</button>
+      <button id="mkTab" type="button" aria-controls="mkMain" aria-pressed="false">MoveKit</button>
+    </div>
+    <div id="mkMain" hidden></div>
+    <div id="ggMain">
+      <div class="gg-filters">
+        <button type="button" class="mc-link" id="mcLink">${mcIcon()}Muscle Check <span>Build a week →</span></button>
+        <div id="ggHero">
+          <div id="ggMap"></div>
+          <div class="gg-target">
+            <label for="fnMus">Muscle group</label>
+            <select id="fnMus" class="sel">${["",...GG_MUSCLES].map(m=>ggOpt(m,fnName(m))).join("")}</select>
+            <div id="ggTurns" role="group" aria-label="Figure angle">${["front","side","back"].map(v=>`<button type="button" data-face="${v}">${fnName(v)}</button>`).join("")}</div>
+            <small id="ggHint">Choose a muscle from the list.</small>
+          </div>
+        </div>
+        <div class="seg" id="fnKind" role="group" aria-label="Movement type">${[0,1,2,3].map(k=>`<button type="button" data-k="${k}">${FN_KIND[k]}</button>`).join("")}</div>
+        <div class="gg-kit">
+          <div class="seg" id="fnKit" role="group" aria-label="Equipment location"><button type="button" data-h="0">Gym</button><button type="button" data-h="1">Home kit</button></div>
+          <select id="ggGear" class="sel" aria-label="Filter by equipment"></select>
+        </div>
+        <select id="ggDay" class="sel" aria-label="Workout day" hidden>${ggOpt("","All training days")}${liftDayOrder().map(d=>ggOpt(d,aiDayName(d))).join("")}</select>
+        <label class="gg-search"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><path d="M12 12l5 5"/></svg><input type="search" id="ggQuery" autocomplete="off" maxlength="80" placeholder="Search these movements" aria-label="Search filtered movements"></label>
+      </div>
+      <section id="ggResults" aria-label="Matching movements">
+        <div class="gg-count"><div id="ggTotal" role="status">Opening library…</div><button type="button" id="ggReset">Reset</button></div>
+        <div id="fnBody"></div>
+      </section>
+    </div>
+    <nav class="gg-other" aria-label="Training tools">
+      <button type="button" data-gg-tool="lift">Workout</button>
+      <button type="button" data-gg-tool="fuel" aria-label="Meals, open meal finder">Meals</button>
+      <button type="button" data-gg-tool="calories" aria-label="Calories and protein today">Calories</button>
+      <button type="button" data-gg-tool="track" aria-label="Progress on lifts">Progress</button>
+    </nav>
+  </div>`;
+}
+function ggJump(view){
+  fnClose();switchView(view==="calories"?"fuel":view);
+  if(view==="track"){const btn=document.querySelector('#view-track [data-tp="lifts"]');if(btn)btn.click();}
+  const el=ggBy(({fuel:"likeCard",calories:"fuelToday",track:"tp-lifts",lift:"dayPills"})[view]);
+  if(el){focusTarget(el);el.scrollIntoView({block:"start",behavior:scrollBeh()});}
+}
+function ggSetKit(){
+  const kit=new Set();
+  if(_fn.k!==3)for(const r of _fn.d?.r||[]){
+    if((!_fn.home||r[5])&&r[2]===_fn.k)kit.add(GG_KIT[_fn.d.e[r[3]]]);
+  }
+  if(_fn.k===0||_fn.k===3)for(const day of liftDayOrder())for(const e of GYM[day].ex){
+    ggGear(e,_fn.home?"home":"gym").forEach(t=>kit.add(t));
+  }
+  const el=ggBy("ggGear");
+  if(!kit.has(_fn.gear))_fn.gear="";
+  el.innerHTML=ggOpt("","Any equipment")+[...kit].sort().map(t=>ggOpt(t,t)).join("");
+  el.value=_fn.gear;
+}
+function ggChoose(m){
+  _fn.m=m;_fn.all=false;ggHighlight(true);fnDraw(true);
+}
+function ggToggleRow(btn){
+  const pane=btn.nextElementSibling,plan=btn.classList.contains("gg-move"),opening=btn.getAttribute("aria-expanded")!=="true";
+  if(plan){
+    ggStop();
+    document.querySelectorAll('#fnBody .gg-move[aria-expanded="true"]').forEach(b=>{
+      b.setAttribute("aria-expanded","false");b.nextElementSibling.replaceChildren();b.nextElementSibling.hidden=true;
+    });
+  }
+  btn.setAttribute("aria-expanded",String(opening));pane.hidden=!opening;
+  if(opening&&plan){
+    const x=_fn.plan[+btn.dataset.pos];
+    ggDemo(pane,x.e,_fn.home?"home":"gym");
+  }
+  if(opening){
+    const area=ggScroll();
+    if(pane.getBoundingClientRect().bottom>area.getBoundingClientRect().bottom)
+      area.scrollTop+=btn.getBoundingClientRect().top-area.getBoundingClientRect().top-4;
+  }
+}
+function ggScroll(){return getComputedStyle(ggBy("fnBody")).overflowY==="auto"?ggBy("fnBody"):ggBy("ggMain");}
+function ggClick(e){
+  const t=e.target,b=t.closest("button");
+  if(t===ggBy("fnWrap")||b?.id==="fnClose"){fnClose();return;}
+  if(!b)return;
+  if(b.id==="mkTab"||b.id==="mkGuide"){mkShow(b.id==="mkTab");return;}
+  if(b.id==="mcLink"){mcFocusFromGuide();return;}
+  if(b.dataset.ggTool){ggJump(b.dataset.ggTool);return;}
+  if(b.dataset.face){ggTurn(b.dataset.face);return;}
+  if(b.matches(".gg-move,.fn-row")){ggToggleRow(b);return;}
+  if(b.id==="fnAll"){
+    _fn.all=true;
+    const n=document.querySelectorAll(".fn-row").length;
+    fnDraw(false);document.querySelectorAll(".fn-row")[n]?.focus();return;
+  }
+  if(b.dataset.k!=null){
+    const k=+b.dataset.k;
+    if(k===3&&_fn.k!==3){_fn.prev=_fn.m;_fn.m="";_fn.day="";ggBy("ggDay").value="";}
+    else if(k!==3&&_fn.k===3){_fn.m=_fn.prev||"";}
+    _fn.k=k;
+  }else if(b.dataset.h!=null){_fn.home=b.dataset.h==="1";}
+  else if(b.id==="ggReset"||b.id==="ggClear"){
+    Object.assign(_fn,{q:"",gear:"",m:"",prev:"",day:"",home:LOC==="home",k:0});
+    ggBy("ggQuery").value="";ggBy("ggDay").value="";
+  }else if(b.id==="ggWide"){_fn.m="";_fn.gear="";_fn.day="";ggBy("ggDay").value="";}
+  else return;
+  _fn.all=false;ggSetKit();ggHighlight(true);fnDraw(true);
+  if(!b.isConnected)ggBy("ggQuery").focus({preventScroll:true});
+}
+function fnOpen(btn){
+  if(ggBy("fnWrap"))return;
+  const fromMap=btn?.classList.contains("fn-open");
+  const m=fromMap&&GG_MUSCLES.includes(_fn.sel)?_fn.sel:"chest";
+  Object.assign(_fn,{m,k:0,prev:m,home:LOC==="home",all:false,q:"",day:"",gear:"",ret:btn?.id,error:false});
+  const w=document.createElement("div");w.id="fnWrap";w.className="coach-wrap";w.innerHTML=ggSheet();
+  document.body.appendChild(w);document.body.classList.add("ai-lock");
+  w.addEventListener("click",ggClick);
+  ggBy("fnMus").onchange=e=>ggChoose(e.target.value);
+  ggBy("ggQuery").oninput=e=>{_fn.q=ggClean(e.target.value);_fn.all=false;fnDraw(true);};
+  ggBy("ggGear").onchange=e=>{_fn.gear=e.target.value;_fn.all=false;fnDraw(true);};
+  ggBy("ggDay").onchange=e=>{_fn.day=e.target.value;fnDraw(true);};
+  document.addEventListener("keydown",fnKey,true);document.addEventListener("visibilitychange",ggVisibility);
+  ggBy("fnSheet").focus({preventScroll:true});
+  ggSetKit();fnDraw(true);
+  requestAnimationFrame(()=>{if(w.isConnected&&!ggBy("ggMain").hidden&&!_fn.map)ggMount(false);});
+  if(!_fn.d)fnLoad().catch(()=>{if(w.isConnected)_fn.error=true;}).then(()=>{
+    if(w.isConnected){ggSetKit();fnDraw(true,true);}
+  });
+}
+function fnClose(){
+  const w=ggBy("fnWrap");if(!w)return;
+  document.removeEventListener("keydown",fnKey,true);document.removeEventListener("visibilitychange",ggVisibility);
+  ggStop();const map=_fn.map;_fn.map=null;if(map)map.destroy();w.remove();
+  if(!ggBy("coachWrap"))document.body.classList.remove("ai-lock");
+  const ownHash=_fn.mc?"#muscle-check":location.hash==="#movekit"?"#movekit":"#gym-guide";_fn.mc=false;
+  if(location.hash===ownHash){
+    try{history.replaceState(history.state,"",location.pathname+location.search);}catch(_){}
+  }
+  const b=ggBy(_fn.ret);if(b)b.focus({preventScroll:true});
+}
+function ggPlanRow(x,i){
+  const gear=ggGearText(x.e,_fn.home?"home":"gym");
+  const skipped=x.day==="upperB"&&x.e.id==="lb9"&&gmSkipToday();
+  return `<li><button type="button" class="gg-move" data-pos="${i}" aria-expanded="false" aria-controls="ggMove${i}">
+    <span><b>${esc(x.n)}</b><small>${esc(x.d.join(" · "))} · ${esc(gear)}${skipped?" · Skip today for race week":""}</small></span>
+    <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9.5"/><path d="M10 8l6 4-6 4Z" fill="currentColor" stroke="none"/></svg>
+    </button><div class="gg-extra" id="ggMove${i}" hidden></div></li>`;
+}
+function ggLibraryRow(r,i){
+  const where=_fn.m?"":fnName(_fn.d.m[r[1]])+" · ";
+  return `<button type="button" class="fn-row" aria-expanded="false" aria-controls="ggStep${i}"><span>${esc(r[0])}</span><small>${where}${esc(GG_KIT[_fn.d.e[r[3]]])}${r[4]===2?" · Advanced":""}</small></button>
+    <div class="fn-steps" id="ggStep${i}" hidden><ol>${r[6].split("\n").map(t=>`<li>${esc(t)}</li>`).join("")}</ol></div>`;
+}
+function fnDraw(top,libraryOnly){
+  const el=ggBy("fnBody");if(!el)return;
+  if(!libraryOnly)ggStop();
+  ggBy("fnMus").value=_fn.m;ggBy("ggDay").hidden=_fn.k!==3;
+  document.querySelectorAll("#fnKind button").forEach(b=>ggPress(b,+b.dataset.k===_fn.k));
+  document.querySelectorAll("#fnKit button").forEach(b=>ggPress(b,(b.dataset.h==="1")===_fn.home));
+  const R=fnRows(),P=_fn.plan=(_fn.k===0||_fn.k===3)?fnPlan(_fn.m,_fn.home):[];
+  const show=_fn.all?R:R.slice(0,12),nm=fnName(_fn.m).toLowerCase();
+  ggBy("ggTotal").textContent=[P.length+" in plan",...(_fn.k===3?[]:[_fn.d?R.length+" in library":_fn.error?"Library unavailable":"Loading library…"])].join(" · ");
+  const empty=_fn.k!==3&&_fn.home&&!_fn.q&&!_fn.gear?"Nothing "+(P.length?"else ":"")+"in the collection for "+nm+" fits your home kit without furniture.":"No "+(_fn.k===3?"planned exercises":"library entries")+" match these filters.";
+  // A late library load must leave an open demo and keyboard focus alone.
+  const plan=libraryOnly&&el.querySelector(".fn-plan");
+  if(plan){
+    while(plan.nextSibling)plan.nextSibling.remove();
+  }else el.replaceChildren();
+  el.insertAdjacentHTML("beforeend",(P.length&&!plan?`<h3 class="fn-h">In your plan</h3><ul class="fn-plan">${P.map(ggPlanRow).join("")}</ul>`:"")
+    +(_fn.k!==3&&R.length?`<h3 class="fn-h">Movement library</h3>${show.map(ggLibraryRow).join("")}`:"")
     +(R.length>show.length?`<button type="button" class="btn btn-ghost" id="fnAll">Show all ${R.length}</button>`:"")
-    +`<p class="fn-foot">For looking things up: your programme stays as written. Stop if something hurts. Exercise text from Free Exercise DB, public domain.</p>`;
-  if(top)el.scrollTop=0;}
+    +(_fn.error&&_fn.k!==3?'<p class="coach-hint">The exercise list could not be opened on this phone. You can still explore your plan.</p>':
+      !R.length&&(_fn.k===3?!P.length:_fn.d)?`<p class="gg-empty">${esc(empty)}</p>${!P.length?`<button type="button" class="gg-retry" id="${_fn.m||_fn.gear||_fn.day?"ggWide":"ggClear"}">${_fn.m||_fn.gear||_fn.day?"Try all muscles &amp; equipment":"Reset filters"}</button>`:""}`:"")
+    +`<p class="fn-foot">Exploring leaves your programme unchanged. Stop if a movement hurts. Instructions from Free Exercise DB (public domain). Anatomy from Z-Anatomy and BodyParts3D. See Guide for credits.</p>`);
+  if(top&&!libraryOnly)el.scrollTop=0;
+}
+// The optional fragment contains no workout information. Enter on Lift so
+// dismissing the dialog leaves a visible trigger and a keyboard return point.
+function ggFromLink(){
+  if(!["#gym-guide","#muscle-check","#movekit"].includes(location.hash)||ggBy("coachWrap"))return;
+  const mc=location.hash==="#muscle-check";
+  if(ggBy("fnWrap")){if(mc===!!_fn.mc){if(!mc)mkShow(location.hash==="#movekit");return;}fnClose();}
+  if(!document.querySelector("#view-lift.active #gg-lift"))switchView("lift");
+  if(mc)mcOpen(ggBy("mc-lift"));else{fnOpen(ggBy("gg-lift"));if(location.hash==="#movekit")mkShow(true);}
+}
+window.addEventListener("hashchange",ggFromLink);
+if(["#gym-guide","#muscle-check","#movekit"].includes(location.hash))requestAnimationFrame(ggFromLink);
+/* Muscle Check. Build an alternative week in memory, independent of the log,
+   the current split, current loads, cloud storage and the account backup. */
+const MC_AREAS=[
+  ["chest","shoulders","biceps","triceps","forearms","traps","lats","middle back"],
+  ["abdominals","lower back","glutes","quadriceps","hamstrings","calves","abductors","adductors"]
+];
+const MC_ALL=MC_AREAS.flat();
+const MC_BASE=["chest","middle back","quadriceps","glutes","abdominals"];
+const MC_DAY=["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
+const MC_SCHEDULE={2:[0,3],3:[0,2,4],4:[0,1,3,4],5:[0,1,2,4,5]};
+const MC_OPT={goal:["Build muscle","Strength","Get fit"],level:["Beginner","Experienced"],kit:["Bodyweight","Dumbbells","Full gym"],days:[2,3,4,5]};
+const MC_ADVICE=[
+  "Use a steady lowering phase and keep tension through a comfortable range.",
+  "Rest fully between sets. Practise each rep with consistent technique before increasing resistance.",
+  "Keep a steady pace. Take longer rests whenever you need them to maintain good form."
+];
+const MC_HELP=[
+  "Start with 5–10 minutes of easy movement, then practise the first exercise with lighter resistance.",
+  "Use a comfortable range. Finish with 2–3 good reps in reserve. For holds, stop before your form changes.",
+  "Once every set feels controlled at the top of the range, add a little resistance or use a slightly harder variation.",
+  "Keep recovery days easy. Stop if you feel unwell or have sharp pain. Seek qualified advice for injuries or health concerns."
+];
+const MC_URL="https://muscle-check.justabbey64.chatgpt.site/";
+let _mc=null;
+function mcDefaults(focus){
+  return {target:MC_ALL.includes(focus)?[focus]:MC_BASE.slice(),kit:LOC==="home"?1:2,goal:0,level:0,days:3,part:MC_AREAS[1].includes(focus)?1:0};
+}
+function mcBuild(p){
+  const picked=MC_ALL.filter(m=>p.target.includes(m));
+  if(!picked.length||!Object.keys(MC_OPT).every(k=>k==="days"?MC_OPT.days.includes(p.days):Number.isInteger(p[k])&&!!MC_OPT[k][p[k]]))return null;
+  const split=p.days>=4;
+  const week=MC_SCHEDULE[p.days].map((d,i)=>({d,items:[],type:split?(i%2?"Lower body & core":"Upper body"):"Full body"}));
+  const add=(m,limit)=>{
+    const pool=week.filter((day,i)=>(!split||i%2===+MC_AREAS[1].includes(m))&&day.items.length<limit&&!day.items.some(x=>x.m===m));
+    if(!pool.length)return;
+    const day=pool.reduce((x,y)=>x.items.length<=y.items.length?x:y);
+    day.items.push({m,move:MC_MOVES[m][p.kit],focus:picked.includes(m)});
+  };
+  // Distribute every priority once before any repeats. Balance each half of
+  // the split, keeping at least a day between sessions for the same target.
+  const base=split?[...MC_BASE,"shoulders","lats","hamstrings"]:MC_BASE;
+  const all=[...new Set([...picked,...base])];
+  all.forEach(m=>add(m,8));
+  picked.forEach(m=>add(m,5));
+  base.filter(m=>!picked.includes(m)).forEach(m=>add(m,3));
+  const total=Object.fromEntries(all.map(m=>[m,0]));
+  for(const day of week){
+    day.items.sort((a,b)=>Number(!!b.move.compound)-Number(!!a.move.compound)||Number(b.focus)-Number(a.focus));
+    for(const row of day.items){
+      const x=row.move,strong=p.goal===1&&x.compound&&!x.hold;
+      row.sets=row.focus?(p.level&&day.items.length<=5&&p.goal!==2?3:2):(p.level?2:1);
+      row.reps=(x.hold?(p.level?"20–30 sec":"10–20 sec"):strong?(p.level?"5–8 reps":"6–8 reps"):p.goal===1?"6–10 reps":p.goal===2?"10–15 reps":"8–12 reps")+(x.side?" per side":"");
+      row.rest=strong?"2–3 min":p.goal===1?"90–120 sec":p.goal===2?"60 sec":x.compound?"90–120 sec":"60–90 sec";
+      total[row.m]+=row.sets;
+    }
+    day.sets=day.items.reduce((sum,x)=>sum+x.sets,0);
+  }
+  return {week,picked,advice:MC_ADVICE[p.goal],summary:[MC_OPT.goal[p.goal],MC_OPT.level[p.level],MC_OPT.kit[p.kit]].join(" · "),total,sets:week.reduce((s,d)=>s+d.sets,0)};
+}
+function mcDose(x){return x.sets+" × "+x.reps+" · Rest "+x.rest;}
+function mcText(plan){
+  const lines=["MUSCLE CHECK   /   "+plan.week.length+" training days",plan.summary,"Focus on "+plan.picked.map(fnName).join(", "),"",...MC_HELP.slice(0,2),plan.advice];
+  for(const [i,name] of MC_DAY.entries()){
+    const day=plan.week.find(x=>x.d===i);
+    lines.push("",name.toUpperCase()+"  ·  "+(day?day.type:"Recovery"));
+    if(day)day.items.forEach((x,j)=>lines.push((j+1)+". "+x.move.n+"  /  "+fnName(x.m)+(x.focus?"":" (support)"),"   "+mcDose(x),"   "+x.move.kit+" · "+x.move.cue));
+  }
+  lines.push("","DIRECT SETS THIS WEEK  ·  "+plan.sets+" total","Only the primary target counts. Each left/right pair counts as one set.");
+  for(const [m,n] of Object.entries(plan.total))lines.push(fnName(m)+(plan.picked.includes(m)?"":" (support)")+"  "+n);
+  return lines.concat(["",...MC_HELP.slice(2),"","Alternative week. Keep it separate from your regular programme."]).join("\n");
+}
+
+// Each row runs from no equipment to dumbbells to full gym.
+// Demo IDs reference the existing motion library only, never its training loads.
+const MC_MOVES = {
+  chest:[
+    {n:"Floor push-up",kit:"Bodyweight",cue:"Keep your body in a straight line as you lower your chest between your hands. Press back up, using your knees if needed.",id:"pb7"},
+    {n:"Dumbbell floor press",kit:"Two dumbbells",cue:"Lie on your back with knees bent. Pause as your upper arms touch the floor, then press over your chest.",id:"pb3",loc:"home",compound:true},
+    {n:"Machine chest press",kit:"Chest press machine",cue:"Set the handles at mid-chest and keep your back against the pad. Press smoothly and control the return.",id:"pb3",compound:true}
+  ],
+  shoulders:[
+    {n:"Self-resisted lateral raise",kit:"Bodyweight",cue:"Place your opposite palm just above your elbow. Lift your arm out to the side against gentle pressure, stopping below shoulder height.",side:true},
+    {n:"Dumbbell lateral raise",kit:"Two dumbbells",cue:"With soft elbows, lift the weights out and slightly forward. Keep your shoulders down and lower slowly.",id:"pa6"},
+    {n:"Seated shoulder press",kit:"Two dumbbells + bench",cue:"Sit against an upright backrest with wrists above elbows. Press overhead without arching your back.",id:"pb4",compound:true}
+  ],
+  biceps:[
+    {n:"Self-resisted curl",kit:"Bodyweight",cue:"Keep one elbow by your ribs, palm up. Press down gently on that forearm with your other hand as you curl and lower.",side:true},
+    {n:"Standing dumbbell curl",kit:"Two dumbbells",cue:"Start with palms forward and elbows tucked in. Curl without swinging, then lower under control.",id:"ua6",loc:"home"},
+    {n:"EZ-bar curl",kit:"EZ bar",cue:"Hold the angled grips with palms up. Keep elbows beside your waist as you lift and lower the bar.",id:"ua6"}
+  ],
+  triceps:[
+    {n:"Narrow knee push-up",kit:"Bodyweight",cue:"Start on your knees with hands under your shoulders. Keep elbows close as you lower your chest and press back up."},
+    {n:"Overhead triceps extension",kit:"One dumbbell",cue:"Hold one dumbbell securely in both hands overhead. Keep ribs down as you bend your elbows a comfortable distance and straighten them.",id:"pa7",loc:"home"},
+    {n:"Rope pushdown",kit:"High cable + rope",cue:"Pin your elbows to your sides and press the rope toward your thighs. Let your forearms return slowly.",id:"pb6"}
+  ],
+  forearms:[
+    {n:"Wrist extension hold",kit:"Bodyweight",cue:"Keep your elbow bent and palm down. Try to lift the back of your hand into your other palm without moving the wrist.",side:true,hold:true},
+    {n:"Dumbbell reverse curl",kit:"Two dumbbells",cue:"Stand with palms toward your thighs. Curl light weights with your wrists straight and elbows still.",id:"lb7",loc:"home"},
+    {n:"Barbell reverse curl",kit:"Straight bar",cue:"Take a shoulder-width overhand grip. Curl the bar without letting your wrists bend or your torso sway.",id:"lb7"}
+  ],
+  traps:[
+    {n:"Prone Y raise",kit:"Bodyweight",cue:"Lie face down and reach your arms into a Y, thumbs up. Lift your hands slightly while keeping your neck relaxed."},
+    {n:"Dumbbell shrug",kit:"Two dumbbells",cue:"Stand tall with weights by your sides. Raise both shoulders straight up, pause and lower without rolling.",id:"la8",loc:"home"},
+    {n:"Barbell shrug",kit:"Barbell",cue:"Hold the bar in front of your thighs with straight arms. Lift your shoulders vertically, pause and lower slowly.",id:"la8"}
+  ],
+  lats:[
+    {n:"Self-resisted pulldown",kit:"Bodyweight",cue:"Reach one elbow forward to shoulder height and cup it from below with your other hand. Pull the elbow toward your ribs against gentle upward pressure.",side:true},
+    {n:"One-arm dumbbell row",kit:"One dumbbell",cue:"Stagger your feet, hinge forward and brace one hand on your front thigh. Draw the other elbow toward your hip without twisting.",side:true,id:"la3",loc:"home",compound:true},
+    {n:"Straight-arm pulldown",kit:"High cable + bar",cue:"Hinge slightly and keep a soft bend in your elbows. Sweep the bar toward your thighs without rocking.",id:"lb4"}
+  ],
+  "middle back":[
+    {n:"Prone W squeeze",kit:"Bodyweight",cue:"Lie face down with bent elbows forming a W. Lift your hands and elbows slightly as you draw your shoulder blades together."},
+    {n:"Bent-over reverse fly",kit:"Two dumbbells",cue:"Hinge forward with a neutral back. Raise light weights out to the sides, gently bringing your shoulder blades together.",id:"la5"},
+    {n:"Seated cable row",kit:"Seated row cable",cue:"Sit tall and pull the handle toward your lower ribs. Pause with shoulder blades together and return without leaning back.",id:"lb2",compound:true}
+  ],
+  "lower back":[
+    {n:"Bird dog",kit:"Bodyweight",cue:"From hands and knees, reach one arm and the opposite leg away. Keep your hips level and back still as you return.",side:true},
+    {n:"Suitcase hold",kit:"One dumbbell",cue:"Hold the weight at one side and stand tall with shoulders level. Breathe smoothly and resist leaning toward the weight.",side:true,hold:true},
+    {n:"45° back extension",kit:"Back extension bench",cue:"Secure your feet and set the pad just below your hips. Hinge forward, then lift only until your body forms a straight line.",id:"ga8"}
+  ],
+  abdominals:[
+    {n:"Dead bug",kit:"Bodyweight",cue:"Lie on your back with arms up and knees over hips. Lower one heel and the opposite arm only as far as your back stays steady.",side:true},
+    {n:"Dumbbell crunch",kit:"One dumbbell",cue:"Lie with knees bent and hold a light weight against your chest. Exhale as you curl your shoulders just off the floor."},
+    {n:"Kneeling cable crunch",kit:"High cable + rope",cue:"Kneel with rope ends beside your head. Draw your ribs toward your hips while keeping your hips still.",id:"gb7"}
+  ],
+  glutes:[
+    {n:"Glute bridge",kit:"Bodyweight",cue:"Lie on your back with feet flat and knees bent. Push through your feet until hips and shoulders line up with your knees."},
+    {n:"Dumbbell glute bridge",kit:"One dumbbell",cue:"Lie with feet planted and steady a dumbbell across your hips with both hands. Squeeze your glutes to lift without arching your back."},
+    {n:"Barbell hip thrust",kit:"Padded barbell + bench",cue:"Set your upper back on a stable bench and centre the padded bar over your hips. Drive through your feet until your torso is level.",id:"gb3",compound:true}
+  ],
+  abductors:[
+    {n:"Side-lying leg lift",kit:"Bodyweight",cue:"Lie on your side with hips stacked and bottom knee bent. Lift the straight top leg a short distance without turning your toes up.",side:true},
+    {n:"Weighted side leg lift",kit:"One dumbbell",cue:"Lie on your side and steady a light dumbbell against your outer thigh above the knee. Lift the top leg without rolling your hips.",side:true},
+    {n:"Seated hip abduction",kit:"Hip abduction machine",cue:"Sit with the pads outside your thighs. Open your legs through a comfortable range and let the pads return slowly."}
+  ],
+  quadriceps:[
+    {n:"Bodyweight squat",kit:"Bodyweight",cue:"Set your feet about shoulder-width apart and bend hips and knees together. Keep heels grounded and knees tracking over toes."},
+    {n:"Goblet squat",kit:"One dumbbell",cue:"Hold the weight close to your chest. Squat to a comfortable depth, then press through your whole foot to stand.",compound:true},
+    {n:"Leg press",kit:"Leg press machine",cue:"Keep your hips and back against the pad. Lower until just before your pelvis curls, then press without snapping your knees straight.",id:"ga3",compound:true}
+  ],
+  adductors:[
+    {n:"Inner thigh lift",kit:"Bodyweight",cue:"Lie on your side and plant your top foot in front of your bottom knee. Lift the straight bottom leg a little, then lower slowly.",side:true},
+    {n:"Wide goblet squat",kit:"One dumbbell",cue:"Hold a dumbbell at your chest and take a comfortable wide stance. Lower with knees following your toes and stand smoothly.",compound:true},
+    {n:"Seated hip adduction",kit:"Hip adduction machine",cue:"Start with the pads inside your thighs at a comfortable width. Squeeze inward and control the return without forcing a stretch."}
+  ],
+  hamstrings:[
+    {n:"Heel dig bridge hold",kit:"Bodyweight",cue:"Lie on your back with knees bent and heels slightly forward. Lift your hips a little and draw your heels toward you without letting them slide.",hold:true},
+    {n:"Dumbbell Romanian deadlift",kit:"Two dumbbells",cue:"Soften your knees and push your hips back, keeping the weights close to your legs. Stand when you feel tension in your hamstrings.",id:"ga2",loc:"home",compound:true},
+    {n:"Seated leg curl",kit:"Leg curl machine",cue:"Align your knees with the machine pivot and secure the thigh pad. Curl your heels down and return slowly.",id:"ga6"}
+  ],
+  calves:[
+    {n:"Standing calf raise",kit:"Bodyweight",cue:"Stand with feet hip-width apart on level ground. Rise onto the balls of both feet, pause and lower slowly."},
+    {n:"Dumbbell calf raise",kit:"Two dumbbells",cue:"Stand on level ground with a weight at each side. Rise on both feet and lower with even pressure across your toes."},
+    {n:"Standing machine calf raise",kit:"Calf raise machine",cue:"Place the balls of your feet securely on the platform. Keep knees soft as you lift your heels and lower in control.",id:"ga7"}
+  ]
+};
+
+function mcIcon(){
+  return '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-13 5 3 3 5-6"/></svg>';
+}
+function mcEntry(slot){
+  return `<button type="button" id="mc-${slot}" class="gg-entry mc-entry" aria-haspopup="dialog" onclick="mcOpen(this)">${mcIcon()}Muscle Check</button>`;
+}
+function mcOptions(k,label){
+  return `<div class="mc-control"><span>${label}</span><div class="seg" role="group" aria-label="${label}">${MC_OPT[k].map((v,i)=>`<button type="button" data-mc-key="${k}" data-mc-choice="${k==="days"?v:i}">${v}</button>`).join("")}</div></div>`;
+}
+function mcSheet(){
+  return `<div class="coach-sheet mc-sheet" id="fnSheet" role="dialog" aria-modal="true" aria-labelledby="fnTitle" tabindex="-1">
+    <div class="coach-head"><h2 id="fnTitle">Muscle Check</h2>
+      <a href="${MC_URL}"${inArtifact()?"":' target="_blank"'} rel="noopener noreferrer" aria-label="Open the original Muscle Check website" class="gg-site">Source ↗</a>
+      <button type="button" class="coach-x" id="fnClose" aria-label="Close Muscle Check"><svg width="20" height="20" viewBox="0 0 20 20" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 4l12 12M4 16 16 4"/></svg></button>
+    </div>
+    <div id="mcMain">
+      <div id="mcSetup">
+        <section class="mc-targets" aria-label="Select muscle groups">
+          <div class="mc-line"><h3>Target muscles</h3><button type="button" id="mcAll">Full body</button><button type="button" id="mcClear">Clear</button></div>
+          <div class="mc-stage" id="ggHero">
+            <div class="mc-figure">
+              <div id="ggMap"></div>
+              <div id="ggTurns" role="group" aria-label="Viewing angle">${["front","side","back"].map(v=>`<button type="button" data-face="${v}">${fnName(v)}</button>`).join("")}</div>
+            </div>
+            <div class="mc-target-list">
+              <div class="seg mc-part" role="group" aria-label="Choose list"><button type="button" data-part="0">Upper</button><button type="button" data-part="1">Lower + core</button></div>
+              ${MC_AREAS.map((a,i)=>`<div data-area="${i}">${a.map(m=>`<button type="button" data-muscle="${m}">${fnName(m)}<span aria-hidden="true"></span></button>`).join("")}</div>`).join("")}
+            </div>
+          </div>
+          <small id="ggHint">Tap the figure or choose from the list.</small>
+        </section>
+        <section class="mc-routine" aria-label="Routine settings">
+          <h3>Your routine</h3>
+          ${mcOptions("goal","Goal")}${mcOptions("level","Experience")}${mcOptions("kit","Equipment")}${mcOptions("days","Days per week")}
+          <p class="mc-help">Your choices get priority. The plan adds supporting exercises for balance and leaves your current workout unchanged.</p>
+        </section>
+      </div>
+      <div id="mcWeek" hidden></div>
+    </div>
+    <div class="mc-foot" id="mcDraft"><div id="mcCount" role="status"></div><button type="button" id="mcBuild" class="btn btn-gold">Build my week <span aria-hidden="true">→</span></button></div>
+    <div class="mc-foot" id="mcExport" hidden><button type="button" id="mcEdit">Edit plan</button><button type="button" id="mcDownload" class="btn btn-gold">Download plan ↓</button></div>
+  </div>`;
+}
+function mcMode(sel){
+  const a=_mc.target;
+  document.querySelectorAll("#mcSetup [data-mc-key]").forEach(b=>ggPress(b,+b.dataset.mcChoice===_mc[b.dataset.mcKey]));
+  document.querySelectorAll("#mcSetup [data-part]").forEach(b=>ggPress(b,+b.dataset.part===_mc.part));
+  document.querySelectorAll("#mcSetup [data-area]").forEach(el=>el.hidden=+el.dataset.area!==_mc.part);
+  document.querySelectorAll("#mcSetup [data-muscle]").forEach(b=>ggPress(b,a.includes(b.dataset.muscle)));
+  ggBy("mcBuild").disabled=!a.length;
+  ggBy("mcClear").disabled=!a.length;
+  ggBy("mcAll").disabled=a.length===MC_ALL.length;
+  ggBy("mcCount").innerHTML=a.length?`<b>${a.length} selected</b><small>${_mc.days} training days</small>`:"Select a muscle";
+  if(!_fn.map)ggBy("ggHint").textContent="Choose your targets from the list.";
+  if(_fn.map){
+    const keys=_fn.data.groups.filter(g=>a.includes(fnMuscleOf(null,g.key))).map(g=>g.key);
+    if(_fn.map.update){
+      const vals={};
+      for(const g of _fn.data.groups)vals[g.key]={band:keys.includes(g.key)?1:0,t:1};
+      _fn.map.update(vals,"Target muscles · "+(a.map(fnName).join(", ")||"None selected"));
+    }
+    _fn.map.select(keys);
+    if(sel){
+      if(["abductors","adductors"].includes(sel))ggTurn("side");
+      else ggTurn(["triceps","traps","middle back","lower back","lats","hamstrings","glutes","calves"].includes(sel)?"back":"front");
+    }
+    ggBy("ggHint").textContent=a.some(x=>x==="abductors"||x==="adductors")?"Use the list to choose inner thighs and outer hips.":_fn.map.update?"Drag to turn. Tap a muscle or choose from the list.":"Tap a muscle or use the list. Use the buttons to turn.";
+  }
+}
+function mcToggle(m,fromMap){
+  if(!MC_ALL.includes(m))return;
+  const add=!_mc.target.includes(m);
+  _mc.target=add?_mc.target.concat(m):_mc.target.filter(x=>x!==m);
+  _mc.part=MC_AREAS[1].includes(m)?1:0;
+  mcMode(add&&!fromMap?m:null);
+}
+function mcDropMap(){
+  const map=_fn.map;_fn.map=null;
+  if(map)map.destroy();
+}
+function mcShowSetup(){
+  ggStop();
+  ggBy("mcSetup").hidden=ggBy("mcDraft").hidden=false;
+  ggBy("mcWeek").hidden=ggBy("mcExport").hidden=true;
+  ggBy("mcWeek").replaceChildren();
+  ggBy("mcMain").scrollTop=0;
+  const sheet=ggBy("fnSheet");sheet.focus({preventScroll:true});
+  mcMode();
+  requestAnimationFrame(()=>{
+    if(!sheet.isConnected||ggBy("mcSetup").hidden||_fn.map)return;
+    ggMount(false);
+    if(_mc.target.length===1)mcMode(_mc.target[0]);
+  });
+}
+function mcOpen(b){
+  if(ggBy("fnWrap"))return;
+  if(!_mc)_mc=mcDefaults();
+  Object.assign(_fn,{mc:true,ret:b?.id});
+  const w=document.createElement("div");w.id="fnWrap";w.className="coach-wrap";w.innerHTML=mcSheet();
+  document.body.appendChild(w);document.body.classList.add("ai-lock");
+  w.addEventListener("click",mcClick);
+  document.addEventListener("keydown",fnKey,true);document.addEventListener("visibilitychange",ggVisibility);
+  mcShowSetup();
+}
+function mcFocusFromGuide(){
+  const b=ggBy(_fn.ret);
+  const m=_fn.m;
+  fnClose();
+  if(!_mc)_mc=mcDefaults(m);
+  else if(MC_ALL.includes(m)){
+    if(!_mc.target.includes(m))_mc.target.push(m);
+    _mc.part=MC_AREAS[1].includes(m)?1:0;
+  }
+  mcOpen(b);
+}
+function mcDay(n){
+  ggStop();_mc.active=n;
+  const day=_mc.plan.week.find(x=>x.d===n);
+  document.querySelectorAll("#mcDays button").forEach(b=>ggPress(b,n===+b.dataset.day));
+  const box=ggBy("mcSession");
+  box.innerHTML=`<div class="mc-line"><h3>${MC_DAY[n]}</h3><small>${day?day.type+" · "+day.sets+" sets":"Recovery"}</small></div>`+(day?
+    '<p class="mc-help">'+MC_HELP[0]+'</p><ol class="fn-plan">'+day.items.map((x,i)=>`<li>
+    <button type="button" class="gg-move mc-move" data-idx="${i}" aria-expanded="false" aria-controls="mcMove${i}">
+      <i aria-hidden="true">${i+1}</i><span><b>${esc(x.move.n)}</b><small class="mc-dose">${esc(mcDose(x))}</small>
+      <small>${fnName(x.m)} · ${esc(x.move.kit)}${x.focus?"":" · Support"}</small></span>
+      <span class="mc-chevron" aria-hidden="true"></span>
+    </button><div class="gg-extra" id="mcMove${i}" hidden></div></li>`).join("")+"</ol>":
+    '<p class="mc-help">No lifting planned. Rest or choose some easy movement if it feels comfortable.</p>');
+}
+function mcDetails(b){
+  const pane=b.nextElementSibling,opening=pane.hidden;
+  ggStop();
+  document.querySelectorAll('#mcSession [data-idx]').forEach(x=>{
+    x.setAttribute("aria-expanded","false");x.nextElementSibling.hidden=true;x.nextElementSibling.replaceChildren();
+  });
+  if(opening){
+    b.setAttribute("aria-expanded","true");pane.hidden=false;
+    const x=_mc.plan.week.find(x=>x.d===_mc.active).items[+b.dataset.idx].move;
+    if(x.id&&EXMAP[x.id])ggDemo(pane,{id:x.id,name:x.n},x.loc||"gym",x);
+    else pane.innerHTML="<p>"+esc(x.cue)+"</p>";
+    if(pane.getBoundingClientRect().bottom>ggBy("mcMain").getBoundingClientRect().bottom)b.scrollIntoView({block:"start"});
+  }
+}
+function mcShowPlan(){
+  const plan=_mc.plan=mcBuild(_mc);if(!plan)return;
+  mcDropMap();
+  ggBy("mcSetup").hidden=ggBy("mcDraft").hidden=true;
+  ggBy("mcWeek").hidden=ggBy("mcExport").hidden=false;
+  ggBy("mcWeek").innerHTML=`
+    <div class="mc-overview"><small>WEEKLY PREVIEW</small><h3 tabindex="-1" id="mcResultTitle">${plan.week.length} training days · ${plan.sets} sets</h3>
+      <p>${plan.summary}</p><div id="mcDays" role="group" aria-label="Select a day">${MC_DAY.map((name,i)=>{
+      const d=plan.week.find(x=>x.d===i);
+      return `<button type="button" data-day="${i}" aria-label="${name}, ${d?d.sets+" sets":"recovery"}">${name.slice(0,3)}<span>${d?d.sets:"Rest"}</span></button>`;
+    }).join("")}</div></div>
+    <div class="mc-panels"><section id="mcSession" aria-live="polite"></section>
+    <section id="mcTotals"><h3>Weekly focus</h3><p class="mc-help">Direct sets per muscle. Each set counts once. Both sides together count as one set.</p>
+      ${Object.entries(plan.total).map(([m,v])=>`<div class="mc-bar${plan.picked.includes(m)?"":" support"}"><span>${fnName(m)}</span><span><i style="width:${v/Math.max(...Object.values(plan.total))*100}%"></i></span><b>${v}</b></div>`).join("")}
+      <p class="mc-legend">Your targets${Object.keys(plan.total).length>plan.picked.length?"<span>Support</span>":""}</p>
+      <h3>Progress safely</h3>${[plan.advice,...MC_HELP.slice(1)].map(h=>'<p class="mc-help">'+h+'</p>').join("")}
+      <p class="mc-help">This is a separate sample week. Avoid adding it on top of your normal schedule.</p>
+      <button id="mcTextBtn" type="button" aria-expanded="false" aria-controls="mcPlain">View full plan as text</button>
+      <textarea readonly hidden id="mcPlain" rows="10" aria-label="Full plan for copying"></textarea>
+    </section></div>`;
+  mcDay(plan.week[0].d);
+  ggBy("mcMain").scrollTop=0;ggBy("mcResultTitle").focus({preventScroll:true});
+}
+function mcPlain(){
+  const t=ggBy("mcPlain");if(!t)return;
+  t.value=mcText(_mc.plan);t.hidden=false;
+  ggBy("mcTextBtn").setAttribute("aria-expanded","true");
+  t.focus();t.select();t.scrollIntoView({block:"center"});
+}
+async function mcDownload(){
+  const name="Muscle-Check-"+_mc.days+"-days.txt",text=mcText(_mc.plan),w=ggBy("mcWeek");
+  if(inArtifact()){
+    const result=await artifactSave(name,text);
+    if(result!=="saved"&&w.isConnected)mcPlain();
+    return;
+  }
+  try{
+    const a=document.createElement("a");
+    const url=URL.createObjectURL(new Blob([text],{type:"text/plain;charset=utf-8"}));
+    a.href=url;a.download=name;document.body.appendChild(a);
+    try{a.click();}finally{a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);}
+  }catch(_){mcPlain();}
+}
+function mcClick(e){
+  const b=e.target.closest("button");
+  if(e.target===ggBy("fnWrap")||b?.id==="fnClose"){fnClose();return;}
+  if(!b)return;
+  const d=b.dataset;
+  if(d.face)return ggTurn(d.face);
+  if(d.muscle)return mcToggle(d.muscle,false);
+  if(d.day!=null)return mcDay(+d.day);
+  if(d.idx!=null)return mcDetails(b);
+  if(d.mcKey){_mc[d.mcKey]=+d.mcChoice;mcMode();return;}
+  if(d.part!=null){_mc.part=+d.part;mcMode();return;}
+  if(b.id==="mcAll"||b.id==="mcClear"){_mc.target=b.id==="mcAll"?MC_ALL.slice():[];mcMode();return;}
+  if(b.id==="mcBuild")mcShowPlan();
+  if(b.id==="mcEdit")mcShowSetup();
+  if(b.id==="mcDownload")mcDownload();
+  if(b.id==="mcTextBtn"){
+    if(ggBy("mcPlain").hidden)mcPlain();
+    else{ggBy("mcPlain").hidden=true;b.setAttribute("aria-expanded","false");}
+  }
+}
+
+
+function gmPick(k,slot){const g=k?gmOfMesh(k):null;gmSelect(g?g.key:null,slot,k);}
+/* One selection for the figure, the line and the bars: a pick on the figure selects the bar row, a bar row selects the muscle on the figure. */
 function gmSelect(key,from,mk){_fn.sel=fnMuscleOf(key,mk);fnBtnSync();const ui=_gm.ui||(_gm.ui={});ui.sel=key;const s=gmSafe();
   ["home","track"].forEach(sl=>{const l=document.getElementById("gmLine-"+sl);if(l)l.textContent=key?(s?(sl==="track"&&gmReplayOn(s)?gmHistDetailTxt(key,s,_gm.sw):gmDetailTxt(key,s)):""):(mk?(mk==="body"?"Not a muscle the game tracks.":(({abs:"Abs",obliques:"Obliques",forearms:"Forearms"})[mk]||mk)+": not tracked by the game."):(sl==="home"?"Tap a muscle for its numbers, or open Track › Regions.":(s&&gmReplayOn(s)?gmScrubSummary(s,_gm.sw):"Tap a muscle or a bar below for its numbers.")));
     const h=_gm.h&&_gm.h[sl],g=key?gmGroup(key):null;let sel=g?g.mesh:null;

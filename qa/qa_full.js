@@ -1899,13 +1899,19 @@ const GOODSLEEP=[{date:'2027-02-15',h:7.6},{date:'2027-02-16',h:7.4},{date:'2027
    for(const x of pk.gro){const r=ev.records.find(r=>/grocery/.test(r.role)&&r.item===x.t&&r.shop===x.shop);if(!r||Math.abs(r.lineTotal-x.c)>0.005||Math.abs(r.price*r.qty-x.c)>0.005+1e-9)miss.push('gro '+x.t);}
    if(Math.abs(pk.gro.reduce((a,x)=>a+x.c,0)-ev.weeklyGroceryTotal)>0.005)miss.push('weekly total');
    if(ev.stackMonthly!==pk.best.reduce((a,b)=>a+b.m,0))miss.push('stack total');
-   if(ev.date!=='2026-12-04'||evName!=='2026-12-04.json')miss.push('evidence date '+ev.date);}
- T('AG evidence (4 Dec 2026 live re-read): tools/prices/2026-12-04.json holds every price the Fuel tab and the Guide quote (shop and amount, fetched on the date the price string gives; nothing converted), every monthly cost with its arithmetic and certification check, the stack total and every grocery line',
+   if(ev.date!=='2027-01-01'||evName!=='2027-01-01.json')miss.push('evidence date '+ev.date);}
+ const januaryWhey=ev?.records?.find(x=>x.productId==='PLID53598008'),januaryNpl=ev?.records?.find(x=>x.productId==='PLID46977496');
+ T('AG January Takealot prices use the listed pack sizes and preserve the whey serving size',
+   januaryWhey?.price===729&&januaryWhey.monthly===Math.round(729*32*30/908)&&januaryWhey.fetched==='2027-01-01'&&januaryWhey.title.includes('908 g')&&januaryNpl?.price===319&&januaryNpl.fetched==='2027-01-01'&&januaryNpl.title.includes('240g'));
+ const januaryShelf = [['6009101173105',77.99,155.98],['6005000430219',334.99,334.99],['6009211186484',35.99,35.99],['20087388',29.99,42.84]];
+ T('AG shelf prices match the four January packs and exclude the temporary green bean discount',
+   januaryShelf.every(([id,price,lineTotal])=>{const r=ev?.records?.find(x=>x.productId===id);return r?.shop==='Woolworths'&&r.fetched==='2027-01-01'&&r.price===price&&r.lineTotal===lineTotal&&r.evidence?.regularZAR===price&&(id!=='20087388'||r.evidence.offerZAR===21.99);}));
+ T('AG evidence (1 Jan 2027 shelf prices): tools/prices/2027-01-01.json holds every price the Fuel tab and the Guide quote (shop and amount, fetched on the date the price string gives; nothing converted), every monthly cost with its arithmetic and certification check, the stack total and every grocery line',
    pk&&!pk.err&&ev&&!ev.err&&miss.length===0&&quoted>=20,J({miss:miss.slice(0,4),quoted,err:(ev&&ev.err)||(pk&&pk.err)}));
- // AG-L1 (4 Dec 2026 live re-read): the weekly list totals R2,858.40 (about R408 a day) and every MP_GROCERY row equals its evidence lineTotal
+ // AG-L1 (1 Jan 2027 shelf prices): the weekly list totals R2,931.54 (about R419 a day) and every MP_GROCERY row equals its evidence lineTotal
  {const tot=await tryEvalAG(q,()=>{switchView('fuel');const w=document.getElementById('mealPlanWrap');return {txt:(document.getElementById('groceryTotal')||{}).textContent||'',sum:Math.round(MP_GROCERY.reduce((a,x)=>a+x.c,0)*100)/100,w:w?w.innerText:''};});
   const bad=[];if(ev&&ev.records&&pk&&pk.gro)for(const x of pk.gro){const r=ev.records.find(r=>/grocery/.test(r.role)&&r.item===x.t&&r.shop===x.shop);if(!r||Math.abs(r.lineTotal-x.c)>0.005)bad.push(x.t);}
-  T('AG-L1 grocery total: R2,858.40 (about R408 a day, 4 Dec 2026 live re-read) and every MP_GROCERY row equals its evidence lineTotal',!!tot&&!tot.err&&tot.sum===2858.4&&/R2,?858\.40/.test(tot.txt)&&/408/.test(tot.w)&&ev&&ev.weeklyGroceryTotal===2858.4&&bad.length===0&&!/R689|R849/.test(JSON.stringify(pk&&pk.txt||'')),J({bad,tot:tot&&(tot.txt||tot.err),sum:tot&&tot.sum}));}
+  T('AG-L1 grocery total: R2,931.54 (about R419 a day, 1 Jan 2027 shelf prices) and every MP_GROCERY row equals its evidence lineTotal',!!tot&&!tot.err&&tot.sum===2931.54&&/R2,?931\.54/.test(tot.txt)&&/419/.test(tot.w)&&ev&&ev.weeklyGroceryTotal===2931.54&&bad.length===0&&!/R689|R849/.test(JSON.stringify(pk&&pk.txt||'')),J({bad,tot:tot&&(tot.txt||tot.err),sum:tot&&tot.sum}));}
  // Markup: each supplement sits inside its tier; tier gaps 16 px, item gaps 8 px, at 390 px
  const mk=await tryEvalAG(q,async()=>{const W=ms=>new Promise(r=>setTimeout(r,ms));switchView('fuel');await W(450);document.querySelectorAll('#suppStack .supp-h.open').forEach(h=>h.click());await W(100);
    const tiers=[...document.querySelectorAll('#suppStack > .supp-tier')];const loose=document.querySelectorAll('#suppStack > .supp').length;const per=tiers.map(t=>t.querySelectorAll(':scope > .supp').length);
@@ -4270,6 +4276,13 @@ const GOODSLEEP=[{date:'2027-02-15',h:7.6},{date:'2027-02-16',h:7.4},{date:'2027
    T('P3-4b FEEL-02: +15 and -15 move the end by 15 s each way and reschedule the beep on the audio clock with them; End cancels it and hides the pill; -15 does nothing over time',!!r&&!r.err&&r.has&&r.n0===2&&Math.abs(r.at0-r.cur0-10)<0.6&&r.dPlus===15&&r.n1===2&&Math.abs(r.at1-r.at0-15)<0.6&&r.dMinus===-15&&Math.abs(r.at2-r.at0)<0.6&&r.end.n===0&&r.end.at===0&&!r.end.show&&!r.end.html&&r.over.mDis===true&&r.over.dM===0,P3J(r));
    T('P3-4c FEEL-02: a tap on the time opens a bigger timer (aria-expanded, taller pill, more scroll padding, toasts above it) and a second tap puts it back',!!r&&!r.err&&r.big.cls&&r.big.exp==='true'&&r.big.h>=100&&r.big.spb>=r.big.h+148&&r.toastB<=r.pillT&&!r.small.cls&&r.small.spb<r.big.spb,P3J(r&&{big:r.big,small:r.small,toastB:r.toastB,pillT:r.pillT}));
  }catch(e){T('P3-4 ran',false,String(e&&e.message||e).slice(0,200));}finally{if(q)try{await q.__ctx.close();}catch(e){}}}
+ // Reloading an interrupted set keeps the actual deadline, including adjustments.
+ {let q=null;try{q=await ctxPage('2026-12-14',{},RUN);
+   const end=await P3E(q,()=>{startRest(120);document.getElementById("restMinus").click();document.getElementById("restBig").click();return _restEnd;});
+   await q.reload({waitUntil:"load"});
+   const r=await P3E(q,()=>{const o={end:_restEnd,big:_restBig,visible:restShown()};document.getElementById("restEnd").click();o.stopped=!restShown()&&!sessionStorage.getItem(restKey());return o;});
+   T('P3-4R Rest survives a reload at the original deadline and End clears it',!!r&&r.end===end&&r.big&&r.visible&&r.stopped,P3J(r));
+ }catch(e){T('P3-4R ran',false,String(e&&e.message||e).slice(0,200));}finally{if(q)try{await q.__ctx.close();}catch(e){}}}
  // P3-5 a record typed then ticked: the PR is shown on the tick and still reads 1 s and 3.4 s later (the old Set done toast replaced it at once)
  {let q=null;try{const H3=(d,a)=>({id:'s'+d,dateISO:d,day:'legsA',loc:'gym',entries:{ga1:a.map(([r,w,e])=>Object.assign({r:String(r),w:String(w)},e?{rpe:String(e)}:{}))}});
    q=await ctxPage('2027-01-02',{cb2_sessions:[H3('2026-12-12',[[5,100,7],[6,90]]),H3('2026-12-19',[[5,105,7],[6,95]]),H3('2026-12-26',[[4,107.5,8],[6,97.5]])]},'window.__tms=[];document.addEventListener("DOMContentLoaded",function(){var o=window.toast;if(typeof o==="function")window.toast=function(m,c,b,ms){window.__tms.push([String(m),ms||0]);return o.apply(this,arguments);};});');await P3E(q,()=>goToLift());await wait(400);
@@ -5264,13 +5277,13 @@ const FXRO="window.addEventListener('error',function(e){if(/ResizeObserver loop/
  {const r=await fz('2026-12-05',async()=>{const W=ms=>new Promise(r=>setTimeout(r,ms));switchView('fuel');await W(350);OPENALL('fuel');const it=n=>(SUPP_TIERS.flatMap(t=>t.items).find(i=>i.n===n)||{}).best||{},c=it('Caffeine'),z=it('Citrulline Malate');
     const cm=n=>{const e=[...document.querySelectorAll('#suppStack .supp')].find(x=>((x.querySelector('.supp-n')||{}).textContent||'')===n);return e?((e.querySelector('.tk-best .tk-m')||{}).textContent||'').trim():null;};
     return {c:{m:c.m,dose:c.dose,price:c.price},z:{m:z.m,dose:z.dose,price:z.price},cm:cm('Caffeine'),zm:cm('Citrulline Malate'),total:(document.getElementById('stackTotal')||{}).textContent||'',sum:stackSum(),lift:Object.keys(LIFT_DOW).length,old:/26 training days/.test(document.getElementById('view-fuel').textContent)};});
-  let ev=null;try{ev=JSON.parse(fs.readFileSync(path.resolve('..','tools/prices/2026-12-04.json'),'utf8'));}catch(e){}
+  let ev=null;try{ev=JSON.parse(fs.readFileSync(path.resolve('..','tools/prices/2027-01-01.json'),'utf8'));}catch(e){}
   const rec=n=>ev&&ev.records.find(x=>x.item===n&&x.role==='best')||{},eC=rec('Caffeine'),eZ=rec('Citrulline Malate'),hu=x=>Math.floor(x+0.5),days=r&&!r.err?Math.round(r.lift*52/12):0;
   T('V184-5a K67 the cost basis is 22 lift days (five lift days a week × 52 ÷ 12, read from LIFT_DOW): caffeine "two capsules on each of 22 lift days" = R136 a month and citrulline "8 g on each of 22 lift days" = R253, each equal to the shelf price × the amount ÷ the pack, rounded half up; the cards print them; "26 training days" is gone from the Fuel view',
    !r.err&&r.lift===5&&days===22&&r.c.dose==='two capsules on each of 22 lift days'&&r.z.dose==='8 g on each of 22 lift days'&&r.c.m===136&&r.z.m===253&&r.c.m===hu(eC.price*2*days/60)&&r.z.m===hu(eZ.price*8*days/240)
    &&r.cm==='About R136 a month at two capsules on each of 22 lift days'&&r.zm==='About R253 a month at 8 g on each of 22 lift days'&&r.old===false,J4(r));
-  T('V184-5b the stack total is R3,034 a month (#stackTotal and stackSum()), and tools/prices/2026-12-04.json carries the same figures with their arithmetic: caffeine 136 ("44 of 60 capsules"), citrulline 253 ("176 g of the 240 g tub"), stackMonthly 3034; the two shelf prices (R184.99, R344.99) are the ones the app still quotes',
-   !r.err&&String(r.total).trim()==='R3,034'&&r.sum===3034&&ev&&ev.stackMonthly===3034&&eC.monthly===136&&eZ.monthly===253&&/22 lift days/.test(eC.arithmetic||'')&&/44 of 60 capsules/.test(eC.arithmetic||'')&&/22 lift days/.test(eZ.arithmetic||'')&&/176 g of the 240 g tub/.test(eZ.arithmetic||'')
+  T('V184-5b the stack total is R3,119 a month (#stackTotal and stackSum()), and tools/prices/2027-01-01.json carries the same figures with their arithmetic: caffeine 136 ("44 of 60 capsules"), citrulline 253 ("176 g of the 240 g tub"), stackMonthly 3119; the two shelf prices (R184.99, R344.99) are the ones the app still quotes',
+   !r.err&&String(r.total).trim()==='R3,119'&&r.sum===3119&&ev&&ev.stackMonthly===3119&&eC.monthly===136&&eZ.monthly===253&&/22 lift days/.test(eC.arithmetic||'')&&/44 of 60 capsules/.test(eC.arithmetic||'')&&/22 lift days/.test(eZ.arithmetic||'')&&/176 g of the 240 g tub/.test(eZ.arithmetic||'')
    &&eC.price===184.99&&eZ.price===344.99&&/^R184\.99 at /.test(r.c.price||'')&&/^R344\.99 at /.test(r.z.price||'')&&/22 lift days/.test(ev.note||'')&&!/; 26 training days;/.test(ev.note||''),J4({total:r.total&&r.total.slice(0,40),sum:r.sum,ev:ev&&ev.stackMonthly,c:eC.monthly,z:eZ.monthly}));}
  // V184-6 (K68): Sun 21 Feb 2027 is the Sunday of plan week 12, the first deload week after the race
  {const r=await fz('2027-02-21',async()=>{const W=ms=>new Promise(r=>setTimeout(r,ms));const rw=w=>{const x=runWeek(w);return x?x.runs.map(q=>({d:q.d,t:q.t,km:q.km,title:q.title,det:q.det||''})):null;};
@@ -5578,7 +5591,7 @@ const FXRO="window.addEventListener('error',function(e){if(/ResizeObserver loop/
  const ROWS=async()=>{const W=ms=>new Promise(r=>setTimeout(r,ms));const o={};for(const k of ['legsA','pullA','legsB']){curDay=k;switchView('lift');curDay=k;renderLiftDay();await W(250);const n=[...document.querySelectorAll('#view-lift .note')].map(x=>x.textContent),p=n.find(x=>/Posterior chain today/.test(x)),t=n.find(x=>/Where the returns diminish/.test(x));let rows=0;GYM[k].ex.filter(e=>e.post).forEach(e=>{rows+=document.querySelectorAll('#liftBody input[data-ex="'+e.id+'"][data-f="r"]').length;});o[k]=[p?+(p.match(/today: (\d+)/)||[])[1]:null,rows,(String(t||'').match(/Today the plan you chose passes that for [^.]*\./)||[''])[0]];}return o;};
  const ka=await fz('2026-12-29',K101),kb=await fz('2027-01-02',K101),kf=await fz('2027-01-02',K101,null,{cb2_profile:{name:'Kwezi',age:38,height:177,phase:'build'}}),hr=await fz('2027-04-10',ROWS,null,{cb2_loc:'home'}),gr6=await fz('2027-01-06',ROWS);
  T('K101-1 from 2 Jan the Guide says Even split leaves the thickness sets on, and the long days are named with their own minutes (Legs A 107, Pull A 102, Legs B 109); on 29 Dec the Even split line is absent and the minutes are 99, 98 and 107; no sentence claims that legs, calves and back stay inside their ranges',
-  ok(ka)&&ok(kb)&&!ka.even&&kb.even&&!ka.ranges&&!kb.ranges&&/Legs A[^(]*\(~107 min\)/.test(kb.long)&&/Pull A[^(]*\(~102 min\)/.test(kb.long)&&/Legs B[^(]*\(~109 min\)/.test(kb.long)&&/\(~99 min\).*\(~98 min\).*\(~107 min\)/.test(ka.long),J([ka,kb]));
+  ok(ka)&&ok(kb)&&!ka.even&&kb.even&&!ka.ranges&&!kb.ranges&&/Legs A[^(]*\(~107 min at the gym/.test(kb.long)&&/Pull A[^(]*\(~102 min at the gym/.test(kb.long)&&/Legs B[^(]*\(~109 min at the gym/.test(kb.long)&&/\(~99 min at the gym,.*\(~98 min at the gym,.*\(~107 min at the gym,/.test(ka.long),J([ka,kb]));
  T('K101-2 the Posterior Chain card counts the planned doses, not the library sets: 70 on 29 Dec and 76 from 2 Jan, Pull A 27 and 29, day by day the sum of fxSets()',
   ok(ka)&&ok(kb)&&ka.ps.post===70&&kb.ps.post===76&&ka.ps.byDay.pullA===27&&kb.ps.byDay.pullA===29&&same(ka.got,ka.want)&&same(kb.got,kb.want)&&/^76/.test(kb.shown),J([ka.ps,kb.ps,kb.shown]));
  T('K101-3 at home inside the Posterior chain block (Sat 10 Apr 2027) the count above the rows is the number of rows, on Legs A, Pull A and Legs B',
@@ -5586,6 +5599,36 @@ const FXRO="window.addEventListener('error',function(e){if(/ResizeObserver loop/
  T('K101-4 a Fallback week on leave: on Sat 2 Jan 2027 with nothing logged the session is Push A, so the Brief names its extra delt sets and no thickness sets (the hybrid day, Legs A, is not today’s)',
   ok(kf)&&kf.key==='pushA'&&/its extra delt sets included/.test(kf.brief)&&!/thickness/.test(kf.brief),J(kf));
  T('K101-5 the ten-set note names the muscles that pass it today: Pull A on Wed 6 Jan says upper back (12)',ok(gr6)&&/upper back \(12\)/.test(gr6.pullA[2]),J(gr6));
+ const K6PV=async()=>{const W=ms=>new Promise(r=>setTimeout(r,ms));switchView('lift');await W(300);const pill=[...document.querySelectorAll('#dayPills .pill')].find(x=>x.textContent==='Legs A');if(pill)pill.click();await W(300);const rows=document.querySelectorAll('#liftBody input[data-ex="ga2"][data-f="r"]').length;const h=document.querySelector('#rulesTool h4');const g=aiCan;aiCan=()=>true;let plan=null;try{const t=aiTools().find(x=>x.name==='get_day_plan');plan=t?t.execute({date:'2027-01-02'}):null;}finally{aiCan=g;}
+   // A preview uses the future prescription, but the row controls and saved log belong to today.
+   const card=()=>document.querySelector('#liftBody [data-add="ga2"]').closest('.ex');
+   const meter=()=>card().querySelector('.set-track').getAttribute('data-count');
+   const before=meter();
+   card().querySelector('[data-add]').click();
+   const added=meter();
+   card().querySelector('[data-del]').click();
+   const removed=meter();
+   for(const [field,value] of [['r','8'],['w','20']]){
+     const input=card().querySelector('.cell[data-f="'+field+'"][data-i="4"]');
+     input.value=value;input.dispatchEvent(new Event('input',{bubbles:true}));
+   }
+   const log=JSON.parse(localStorage.getItem('cb2_sessions')||'[]').filter(s=>s.day==='legsA');
+   return {before,added,removed,logged:meter(),dates:log.map(s=>s.dateISO),weight:log[0]?.entries?.ga2?.[4]?.w,day:curDay,rows,rules:h?h.textContent.replace(/\s+/g,' ').trim():'',plan:(plan&&plan.exercises||[]).filter(x=>/^Romanian/.test(x)),iso:liftPlanISO('legsA'),today:todayISO()};};
+ const k6pv=await fz('2027-01-01',K6PV);
+ T('K101-6 on Fri 1 Jan 2027 the Legs A preview shows Saturday\'s dose: Romanian Deadlift 5 rows and about 107 min, matching get_day_plan for Sat 2 Jan, not Friday\'s 4 sets and 99 min',
+  ok(k6pv)&&k6pv.day==='legsA'&&k6pv.rows===5&&/~107 min/.test(k6pv.rules||'')&&k6pv.plan[0]==='Romanian Deadlift 5×8-12'&&k6pv.iso==='2027-01-02'&&k6pv.today==='2027-01-01',J(k6pv));
+ T('K101-6a the preview meter follows Add and Remove and a fifth set logged on Friday stays in Friday’s log',
+   ok(k6pv)&&k6pv.before==='0/5'&&k6pv.added==='0/6'&&k6pv.removed==='0/5'&&k6pv.logged==='1/5'&&same(k6pv.dates,['2027-01-01'])&&k6pv.weight==='20',J(k6pv));
+ const K7HM=async()=>{switchView('guide');window.OPENALL&&OPENALL('guide');const gv=((document.getElementById('view-guide')||{}).textContent||'').replace(/\s+/g,' ');return {long:(gv.match(/The plan you chose already goes there:.*?Frequency beats/)||[''])[0],home:{legsA:locMin('legsA','home'),pullA:locMin('pullA','home'),legsB:locMin('legsB','home')}};};
+ const k7a=await fz('2026-12-29',K7HM),k7b=await fz('2027-01-02',K7HM);
+ T('K101-7 the Session Length card names home minutes beside the gym ones: on 29 Dec Legs A 99 gym / 107 home, Pull A 98 / 95, Legs B 107 / 106; from 2 Jan 107 / 115, 102 / 100 and 109 / 108',
+  ok(k7a)&&ok(k7b)&&/Legs A \(~99 min at the gym, ~107 at home\)/.test(k7a.long)&&/Pull A \(~98 min at the gym, ~95 at home\)/.test(k7a.long)&&/Legs B \(~107 min at the gym, ~106 at home\)/.test(k7a.long)
+  &&/Legs A \(~107 min at the gym, ~115 at home\)/.test(k7b.long)&&/Pull A \(~102 min at the gym, ~100 at home\)/.test(k7b.long)&&/Legs B \(~109 min at the gym, ~108 at home\)/.test(k7b.long)
+  &&k7a.home.legsA===107&&k7b.home.legsA===115&&k7b.home.pullA===100&&k7b.home.legsB===108,J([k7a,k7b]));
+ const K8CF=async()=>({coach:coachText(),ctx:JSON.stringify(aiContext('home')),rev:JSON.stringify(aiRevInput())});
+ const k8a=await fz('2026-12-29',K8CF),k8b=await fz('2027-01-02',K8CF);
+ T('K101-8 from 2 Jan the Claude check-in, the home context and the weekly-review input name the thickness focus; on 29 Dec they do not',
+  ok(k8a)&&ok(k8b)&&!/Thickness focus/.test(k8a.coach)&&!/thickness_focus/.test(k8a.ctx)&&!/thickness_focus/.test(k8a.rev)&&/Thickness focus \(your call on 29 Dec\)/.test(k8b.coach)&&/thickness_focus/.test(k8b.ctx)&&/thickness_focus/.test(k8b.rev)&&/Heavy Shrug/.test(k8b.coach),J([k8a.coach.slice(0,280),k8b.coach.slice(0,400),k8b.ctx.slice(0,200)]));
 
  // ---- 4. what Claude is told ----
  const AI=()=>{const g=aiCan;aiCan=()=>true;try{const t=aiTools().find(x=>x.name==='get_day_plan');if(!t)return {err:'no get_day_plan tool'};const ex=d=>{const r=t.execute({date:d}),o=typeof r==='string'?JSON.parse(r):r;return (o.exercises||[]).filter(x=>/^(Romanian|Seated Leg|45|Hip Thrust|Heavy Shrug|Deadlift)/.test(x));};const E=id=>{let r=null;Object.keys(GYM).forEach(k=>GYM[k].ex.forEach(e=>{if(e.id===id)r=e;}));return r;};
@@ -6017,6 +6060,9 @@ const FXRO="window.addEventListener('error',function(e){if(/ResizeObserver loop/
 
 
 // ===== V194. K92: data that arrives while Track is open redraws the open pane in place (22 Dec 2026) =====
+ {const q=await ctxPage('2026-12-23',{});await require('./track_recovery')(q,T);await done(q);}
+ {const q=await ctxPage('2026-12-12',{});await require('./guided_resume')(q,T);await done(q);}
+ {const q=await ctxPage('2026-12-12',{});await require('./lift_set_recovery')(q,T);await done(q);}
 {const EV=async(q,fn,arg)=>{try{return await q.evaluate(fn,arg);}catch(e){return {err:String(e&&e.message||e).slice(0,240)};}};
  const JT=o=>JSON.stringify(o===undefined?null:o).slice(0,1500);
  const tq=async(iso,seed,fn,arg)=>{const q=await ctxPage(iso,seed||{});await wait(250);await EV(q,()=>{window.W=ms=>new Promise(r=>setTimeout(r,ms));window.tab=async k=>{const b=document.querySelector('.track-tabs button[data-tp="'+k+'"]');if(b)b.click();await W(250);};
@@ -6235,7 +6281,28 @@ const FXRO="window.addEventListener('error',function(e){if(/ResizeObserver loop/
   T('V20d3 the drawn figure is never an empty box: each of its first twelve pictures holds the figure (the third was blank from v19 on)',!r.err&&r.o.length===12&&r.o.every(Boolean),J20(r));await done(q);}}
  // e. reduced motion; sizes; nothing stored
  if(want('e')){const q=await p20('2026-12-28',{more:'window.__CB_MOTION_OFF=1;'}),r=await EV(q,async()=>{const o={},snap=()=>JSON.stringify(Object.keys(localStorage).sort().map(k=>[k,localStorage[k]]));await W(1200);const s0=snap();tap3('pa1');o.up=await up3();await W(300);const f=_demo.h.frames();await W(500);o.f=_demo.h.frames()-f;o.k0=_demo.h.state().k;const st=document.querySelector('#liftBody [data-dc="step"]');st.click();o.k1=_demo.h.state().k;o.cue1=document.querySelector('#liftBody .demo-cue').textContent;st.click();o.k2=_demo.h.state().k;document.querySelectorAll('#liftBody .demo-fxb')[2].click();o.form=_demo.h.state().forms;const f2=_demo.h.frames();await W(400);o.f2=_demo.h.frames()-f2;st.click();o.k3=_demo.h.state().k;o.form3=_demo.h.state().forms;tap3('pa1');await W(1000);o.same=snap()===s0;return o;});
-  T('V20e1 with reduced motion the 3D figure stands still: Step goes to the far end and back, a mistake is shown without movement and Step keeps it; nothing is stored',!r.err&&r.up&&r.f===0&&r.k0<.01&&r.k1>.99&&r.k2<.01&&J20(r.form)==='{"hips":1}'&&r.f2===0&&r.k3>.99&&J20(r.form3)==='{"hips":1}'&&r.same&&q.__errs.length===0,J20({r,e:q.__errs.slice(0,2)}));await done(q);
+  T('V20e1 with reduced motion the 3D figure stands still: Step goes to the far end and back, a mistake is shown without movement and Step keeps it; nothing is stored',!r.err&&r.up&&r.f===0&&r.k0<.01&&r.k1>.99&&r.k2<.01&&J20(r.form)==='{"hips":1}'&&r.f2===0&&r.k3>.99&&J20(r.form3)==='{"hips":1}'&&r.same&&q.__errs.length===0,J20({r,e:q.__errs.slice(0,2)}));
+  // Check the picture inside the canvas too. The fixed rack extends beyond the hand positions.
+  const framing=[];
+  for(const width of [390,320]){
+    await q.setViewport({width,height:844,deviceScaleFactor:1});
+    framing.push(await EV(q,async()=>{
+      tap3('pa1');if(!await up3())return {err:'3D figure missing'};
+      const h=_demo.h,c=h.canvas,k=document.createElement('canvas'),x=k.getContext('2d');
+      k.width=c.width;k.height=c.height;
+      const edges=()=>{
+        h.seek(h.time());x.drawImage(c,0,0);
+        const d=x.getImageData(0,0,c.width,c.height).data;
+        let left=c.width,right=-1;
+        for(let p=0;p<d.length/4;p++)if(d[4*p+3]>200){const col=p%c.width;left=Math.min(left,col);right=Math.max(right,col);}
+        return {left,right:c.width-1-right,span:right-left+1};
+      };
+      const top=edges();h.step();const bottom=edges();tap3('pa1');
+      return {width:c.width,top,bottom};
+    }));
+  }
+  T('V20e3 the bench, rack and bar fit at both ends of the lift on 320 and 390 px phones',framing.every(f=>!f.err&&[f.top,f.bottom].every(e=>e.left>=3&&e.right>=3&&e.span>f.width*.75)),J20(framing));
+  await done(q);
   const q2=await p20('2026-12-28'),g=[];for(const w of [390,375]){await q2.setViewport({width:w,height:844,deviceScaleFactor:1});await wait(200);g.push(await EV(q2,async()=>{const o=[];for(const id of ['pa1','pa3','pa5']){tap3(id);await up3();const box=document.querySelector('#liftBody .demo-b:not([hidden])'),br=box.getBoundingClientRect();o.push({id,small:[...box.querySelectorAll('button')].filter(b=>b.getBoundingClientRect().height<43.5||b.scrollWidth>b.clientWidth+1).length,out:[...box.querySelectorAll('button,canvas')].filter(b=>{const r=b.getBoundingClientRect();return r.left<br.left||r.right>br.right+.5;}).length,over:document.documentElement.scrollWidth>document.documentElement.clientWidth,n:box.querySelectorAll('button').length});}return o;}));}
   T('V20e2 at 390 and 375 px every control is at least 44 px tall, holds its words, and nothing is wider than the box or the page',g.every(x=>!x.err&&x.every(y=>y.small===0&&y.out===0&&!y.over&&y.n>=4)),J20(g));await done(q2);}
  // f. nothing runs or stays behind the screen; what he set survives the swap and a re-render (the review of 29 Dec 2026)
@@ -6503,6 +6570,21 @@ const FXRO="window.addEventListener('error',function(e){if(/ResizeObserver loop/
    finally{Object.keys(keep).forEach(n=>P[n]=keep[n]);performance.now=pn;}return o;});
  T('V20R7 the shadow depth is read through a high-precision sampler where the phone offers one, and a phone that does not gets the plain figure with no such shader; when the studio is given up its five programs, three pictures with their buffers and three meshes are let go at once, the plain figure is still drawn without an error, a studio refused half way leaves nothing behind, and nothing is let go twice, closing included',!w.err&&w.hp===1&&!w.low&&JR(w.no)==='[false,2,false,1]'&&w.st===false&&JR(w.quit.Program)==='[6,5]'&&JR(w.quit.Framebuffer)==='[3,3]'&&JR(w.quit.Renderbuffer)==='[3,3]'&&w.quit.Buffer[1]===3&&JR(w.targets)==='[3,true]'&&w.quit.Texture[1]===3&&w.gl===0&&w.fb&&w.px>.05&&w.lost&&w.twice===0&&JR(w.half.Program)==='[6,5]'&&JR(w.half.Framebuffer)==='[1,1]'&&JR(w.half.Renderbuffer)==='[1,1]'&&JR(w.half2)==='[false,0,0]'&&q.__errs.length===0,JR({w,e:q.__errs.slice(0,2)}));
  await done(q);}
+
+// Gym Guide shares one browser probe across both engines.
+{const probe=require('./gym_guide.cjs'),q=await ctxPage('2027-01-06',probe.seed);
+ try{const gg=await q.evaluate(probe);T('Gym Guide: map, filters, controls, session isolation and meals',gg.ok,JSON.stringify(gg));}
+ finally{await done(q);}}
+
+// Check the alternative training week without touching the active programme.
+{const q=await ctxPage('2027-01-06',{});
+ try{const mc=await q.evaluate(require('./muscle_check.cjs'));T('Muscle Check: target selection, 2–5 days, safe splits, sets, export and log isolation',mc.ok,JSON.stringify(mc));}
+ finally{await done(q);}}
+
+// Check the MoveKit reference collection without touching the active programme.
+{const q=await ctxPage('2027-01-06',{});
+ try{const mk=await q.evaluate(require('./movekit.cjs'));T('MoveKit: attribution, offline filters, pagination, preview links and log isolation',mk.ok,JSON.stringify(mk));}
+ finally{await done(q);}}
 
 await b.close();
 const pass=R.filter(x=>x.ok).length;console.log(R.filter(x=>!x.ok).map(x=>'FAIL: '+x.name+' → '+String(x.detail||'').replace(/\s+/g,' ').slice(0,400)).join('\n')||'ALL PASS');NOTES.forEach(n=>console.log('NOTE: '+n));console.log('RESULT:',pass+'/'+R.length);fs.writeFileSync('qa_report.json',JSON.stringify(R,null,1));process.exit(pass===R.length?0:1);})().catch(e=>{const m=String(e&&e.message||e);console.error('QA CRASH after '+R.length+' checks ('+Math.round((Date.now()-T0)/1000)+' s). Last checks recorded: '+R.slice(-3).map(x=>String(x.name).slice(0,100)).join(' | '));if(/detached|Target closed|Session closed|Connection closed|Protocol error/i.test(m))console.error('QA CRASH: the browser went away mid-run ('+m.slice(0,80)+'). The suite takes about ten minutes: a foreground command with a ten-minute limit kills Chromium during section AE. Run qa/run.sh as a background job and poll its output file.');console.error('QA CRASH:',e&&e.stack||e);process.exit(2);});
