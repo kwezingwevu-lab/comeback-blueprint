@@ -167,6 +167,7 @@ var off=function(){if(fb)fb.disabled=true;d.documentElement.setAttribute('data-f
 if(all.length&&ok===all.length)off();else if(all.length)Promise.all(all.map(function(f){return f.loaded;})).then(off,function(){});}catch(e){}})();</script>
 <style>
 :root{
+  --gg-pad:15px;
   --ink:#0A0D14;--ink-2:#0E121B;--panel:#141925;--panel-2:#1A2030;--panel-3:#222A3D;
   --line:#2A3346;--line-2:#374257;--steel:#6E7B95;--text:#F3F6FC;--text-2:#9FAAC0;--text-3:#8E99B4;
   --gold:#FFC53D;--gold-2:#FFD970;--gold-deep:#E0A012;          /* STRENGTH pillar */
@@ -977,7 +978,7 @@ body.ai-lock{overflow:hidden}
 .fn-open{margin-top:12px}
 .gg-entry:focus-visible,#fnSheet :is(a,input,button,select,canvas):focus-visible{outline:2px solid var(--gold);outline-offset:1px}
 #fnWrap{padding-top:calc(10px + env(safe-area-inset-top,0px));background:#030610bf;z-index:355}
-#fnSheet{--gg-pad:15px;width:100%;max-width:880px;height:min(94vh,850px);height:min(94dvh,850px);background:var(--ink-2);padding:0;overflow:hidden;color:var(--text);outline:none}
+#fnSheet{width:100%;max-width:880px;height:min(94vh,850px);height:min(94dvh,850px);background:var(--ink-2);padding:0;overflow:hidden;color:var(--text);outline:none}
 #fnSheet .coach-head{flex:none;min-height:58px;padding:6px var(--gg-pad);border-bottom:1px solid var(--line)}
 #fnSheet .coach-head h2{font-size:22px;line-height:1.2;margin:0}
 #fnClose{width:42px;height:42px;display:grid;place-items:center;padding:0;border-radius:50%;background:var(--panel-2)}
