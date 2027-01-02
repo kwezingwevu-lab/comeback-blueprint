@@ -8,7 +8,7 @@ const OFFLINE=async p=>{await p.setRequestInterception(true);p.on('request',r=>{
 async function page(b,iso,extra){const p=await b.newPage();await OFFLINE(p);p.__errs=[];p.on('pageerror',e=>p.__errs.push(e.message));p.on('console',m=>{if(m.type()==='error')p.__errs.push(m.text());});
   await p.evaluateOnNewDocument(MOCK,iso);await p.evaluateOnNewDocument(STORAGE);if(extra)await p.evaluateOnNewDocument(extra);
   await p.goto('file://'+path.resolve('ComebackBlueprint.html'),{waitUntil:'networkidle0'});await p.setViewport({width:390,height:844,deviceScaleFactor:1});await wait(900);return p;}
-(async()=>{const b=await puppeteer.launch({headless:'new',args:['--no-sandbox','--disable-setuid-sandbox']});
+(async()=>{const b=await puppeteer.launch({headless:'new',args:['--no-sandbox','--disable-setuid-sandbox','--use-gl=angle','--use-angle=swiftshader']}); // Explicit software WebGL for offline GPU-less CI, including Chrome 160.
 // ===== A. Boot + all views (Fri 11 Sep) =====
 let p=await page(b,'2026-12-12'); // Sat 12 Dec 2026: the first Legs A after Day 1 (Sun 6 Dec); plan week 2
 for(const v of ['home','lift','run','roadmap','fuel','numbers','track','guide']){await p.evaluate(n=>switchView(n),v);await wait(120);const vis=await p.evaluate(n=>document.getElementById('view-'+n).offsetParent!==null&&document.getElementById('view-'+n).innerHTML.length>500,v);T('view renders: '+v,vis);}
@@ -3391,7 +3391,7 @@ const GOODSLEEP=[{date:'2027-02-15',h:7.6},{date:'2027-02-16',h:7.4},{date:'2027
   const r0=await q.evaluate(()=>{const s=[...document.querySelectorAll('script')],i=s.findIndex(x=>x.id==='mm-data'),j=s.findIndex(x=>/APP LOGIC|function gmSnapshot/.test(x.textContent.slice(0,400))||x.textContent.includes('function gmSnapshot('));return {boot:window.__bigParse,home:document.getElementById('gmFig-home').getAttribute('data-gm'),order:i>=0&&j>i,mmGlobal:typeof window.MM_DATA,sup:MuscleMap.supported(),type:(s[i]||{}).type};});
   await q.evaluate(async()=>{await __toRegions();document.getElementById('gmTop').scrollIntoView();});
   const ready=async(cond,ms)=>{const t0=Date.now();while(Date.now()-t0<(ms||6000)){if(await q.evaluate(cond))return true;await wait(150);}return false;};
-  await ready(()=>!!(_gm.h&&_gm.h.track));
+  if(!await ready(()=>!!(_gm.h&&_gm.h.track)))throw new Error("GMR1: real Track figure did not mount. WebGL support: "+r0.sup);
   const r1=await q.evaluate(()=>{const h=_gm.h.track,d=h.debug(),cv=document.querySelector('#gmFig-track canvas');return {on:document.getElementById('gmFig-track').getAttribute('data-gm'),canvas:!!cv,credit:document.getElementById('gmCredit').textContent,data:__P.call(JSON,document.getElementById('mm-data').textContent).credit,parse:window.__bigParse};});
   const t2=await gmTap(q,'track','quads','GMR2');if(t2.aimed)await ready(()=>/^Quadriceps · /.test(document.getElementById('gmLine-track').textContent),3000);
   const r2=await q.evaluate(()=>({line:document.getElementById('gmLine-track').textContent,row:(document.querySelector('#tp-regions .rg.sel')||{dataset:{}}).dataset.rg||''}));
@@ -6570,6 +6570,10 @@ const FXRO="window.addEventListener('error',function(e){if(/ResizeObserver loop/
    finally{Object.keys(keep).forEach(n=>P[n]=keep[n]);performance.now=pn;}return o;});
  T('V20R7 the shadow depth is read through a high-precision sampler where the phone offers one, and a phone that does not gets the plain figure with no such shader; when the studio is given up its five programs, three pictures with their buffers and three meshes are let go at once, the plain figure is still drawn without an error, a studio refused half way leaves nothing behind, and nothing is let go twice, closing included',!w.err&&w.hp===1&&!w.low&&JR(w.no)==='[false,2,false,1]'&&w.st===false&&JR(w.quit.Program)==='[6,5]'&&JR(w.quit.Framebuffer)==='[3,3]'&&JR(w.quit.Renderbuffer)==='[3,3]'&&w.quit.Buffer[1]===3&&JR(w.targets)==='[3,true]'&&w.quit.Texture[1]===3&&w.gl===0&&w.fb&&w.px>.05&&w.lost&&w.twice===0&&JR(w.half.Program)==='[6,5]'&&JR(w.half.Framebuffer)==='[1,1]'&&JR(w.half.Renderbuffer)==='[1,1]'&&JR(w.half2)==='[false,0,0]'&&q.__errs.length===0,JR({w,e:q.__errs.slice(0,2)}));
  await done(q);}
+
+{const q=await ctxPage('2027-01-06',{});
+ try{const diary=await q.evaluate(require('./food_diary.cjs'));T('Food diary: saved labels, natural portions, health history, validation and restore',diary.ok,JSON.stringify(diary));}
+ finally{await done(q);}}
 
 // Gym Guide shares one browser probe across both engines.
 {const probe=require('./gym_guide.cjs'),q=await ctxPage('2027-01-06',probe.seed);
