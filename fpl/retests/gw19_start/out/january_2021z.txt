@@ -1,0 +1,77 @@
+engine asOf: "2026-12-29T07:10:04.417Z" | engine gw live/next: 17 18 | engine players: 592 | bootstrap elements: 691
+price differences engine vs live: 0 
+status differences engine vs live: 14 Lindelöf(AVL) i->d; Jensen(BRE) a->i; Palestra(CHE) a->i; Chilwell(CRY) i->d; Coyle(HUL) d->i; Giles(HUL) d->a; Emersonn(IPS) d->a; Gudmundsson(LEE) d->a; Stach(LEE) d->a; Mount(MUN) a->d; Zirkzee(MUN) a->d; Tonali(TOT) a->d; Austin(TOT) a->i; Kudus(TOT) a->d
+club differences: 0 
+
+(i) plan fifteen, total GW19-23: 307.79
+ GW19 4-4-2 XI 58.12 + C Isak 6.44 = 64.56 | bench: Barry, Ahoka, Van Hecke | GK2 Balcombe
+ GW20 4-3-3 XI 48.99 + C Gibbs-White 5.45 = 54.44 | bench: Muharemović, Tavernier, Ahoka | GK2 Balcombe
+ GW21 4-3-3 XI 59.93 + C Haaland 7.11 = 67.04 | bench: Van Hecke, Gibbs-White, Ahoka | GK2 Balcombe
+ GW22 4-3-3 XI 52.69 + C Haaland 5.89 = 58.57 | bench: Tavernier, Jacquet, Ahoka | GK2 Balcombe
+ GW23 5-3-2 XI 57.21 + C Silva 5.96 = 63.18 | bench: Barry, Ødegaard, Ahoka | GK2 Balcombe
+(ii) Woodman for Balcombe: 307.79 diff 0.00
+   per GW diff: GW19 -0.00 | GW20 -0.00 | GW21 -0.00 | GW22 0.00 | GW23 -0.00
+(iii) Elvedi for Van Hecke: 306.07 diff -1.72
+   per GW diff: GW19 -0.00 | GW20 -0.75 | GW21 -0.00 | GW22 -0.41 | GW23 -0.56
+(iv) both: 306.07 diff -1.72
+   per GW diff: GW19 -0.00 | GW20 -0.75 | GW21 -0.00 | GW22 -0.41 | GW23 -0.56
+ EP Balcombe: 0.75 0.63 2.21 2.40 2.17 sum 8.16
+ EP Woodman: 0.47 0.46 0.47 0.44 0.47 sum 2.31
+ EP Trafford: 4.64 3.64 4.26 4.01 4.62 sum 21.18
+ EP Van Hecke: 2.93 4.49 4.43 4.53 4.87 sum 21.24
+ EP Elvedi: 4.27 3.20 3.77 3.67 4.31 sum 19.21
+ start model Balcombe GW19 pStart 0.12 why:BELOW the rule's 73%: he stood in for one match while Kelleher was banned (the game's feed, 29 Dec 04:47Z). | GW20 pStart 0.12 why:BELOW the rule's 73%: he stood in for one match while Kelleher was banned (the game's feed, 29 Dec 04:47Z). | GW21 pStart 0.69 | GW22 pStart 0.69 | GW23 pStart 0.69
+ start model Woodman GW19 pStart 0.03 | GW20 pStart 0.03 | GW21 pStart 0.03 | GW22 pStart 0.03 | GW23 pStart 0.03
+
+spare 0.0 (true budget: owned players free their selling price) — candidates 1595, top 6:
+  Wright (AVL GK 4.0, id 667) for Balcombe (frees 4.0; net 0.0): gain 0.00 -> 307.79
+  Steele (BHA GK 3.8, id 111) for Balcombe (frees 4.0; net -0.2): gain 0.00 -> 307.79
+  Sharman-Lowe (CHE GK 3.9, id 669) for Balcombe (frees 4.0; net -0.1): gain 0.00 -> 307.79
+  Bentley (COV GK 3.9, id 623) for Balcombe (frees 4.0; net -0.1): gain 0.00 -> 307.79
+  Matthews (CRY GK 3.9, id 555) for Balcombe (frees 4.0; net -0.1): gain 0.00 -> 307.79
+  Benetton (CRY GK 4.0, id 686) for Balcombe (frees 4.0; net 0.0): gain 0.00 -> 307.79
+
+spare 0.1 (true budget: owned players free their selling price) — candidates 1633, top 6:
+  Wright (AVL GK 4.0, id 667) for Balcombe (frees 4.0; net 0.0): gain 0.00 -> 307.79
+  Steele (BHA GK 3.8, id 111) for Balcombe (frees 4.0; net -0.2): gain 0.00 -> 307.79
+  Sharman-Lowe (CHE GK 3.9, id 669) for Balcombe (frees 4.0; net -0.1): gain 0.00 -> 307.79
+  Bentley (COV GK 3.9, id 623) for Balcombe (frees 4.0; net -0.1): gain 0.00 -> 307.79
+  Matthews (CRY GK 3.9, id 555) for Balcombe (frees 4.0; net -0.1): gain 0.00 -> 307.79
+  Benetton (CRY GK 4.0, id 686) for Balcombe (frees 4.0; net 0.0): gain 0.00 -> 307.79
+
+spare 0.2 (true budget: owned players free their selling price) — candidates 1660, top 6:
+  Wright (AVL GK 4.0, id 667) for Balcombe (frees 4.0; net 0.0): gain 0.00 -> 307.79
+  Steele (BHA GK 3.8, id 111) for Balcombe (frees 4.0; net -0.2): gain 0.00 -> 307.79
+  Sharman-Lowe (CHE GK 3.9, id 669) for Balcombe (frees 4.0; net -0.1): gain 0.00 -> 307.79
+  Bentley (COV GK 3.9, id 623) for Balcombe (frees 4.0; net -0.1): gain 0.00 -> 307.79
+  Matthews (CRY GK 3.9, id 555) for Balcombe (frees 4.0; net -0.1): gain 0.00 -> 307.79
+  Benetton (CRY GK 4.0, id 686) for Balcombe (frees 4.0; net 0.0): gain 0.00 -> 307.79
+
+spare 0.1 LITERAL (live price vs live price) top 3:
+  Wright (AVL GK 4.0, id 667) for Balcombe (frees 4.0; net 0.0): gain 0.00 -> 307.79
+  Steele (BHA GK 3.8, id 111) for Balcombe (frees 4.0; net -0.2): gain 0.00 -> 307.79
+  Sharman-Lowe (CHE GK 3.9, id 669) for Balcombe (frees 4.0; net -0.1): gain 0.00 -> 307.79
+
+spare 0.2 LITERAL (live price vs live price) top 3:
+  Wright (AVL GK 4.0, id 667) for Balcombe (frees 4.0; net 0.0): gain 0.00 -> 307.79
+  Steele (BHA GK 3.8, id 111) for Balcombe (frees 4.0; net -0.2): gain 0.00 -> 307.79
+  Sharman-Lowe (CHE GK 3.9, id 669) for Balcombe (frees 4.0; net -0.1): gain 0.00 -> 307.79
+
+best gain by spare: 0.0 -> 0.00 | 0.1 -> 0.00 | 0.2 -> 0.00
+best swap that actually uses the spare 0.1 (net cost exactly 0.1):
+  Nunes (BRE MID 4.5, id 657) for Ahoka (frees 4.4; net 0.1): gain 0.00 -> 307.79
+  Ibrahim (BHA MID 4.5, id 658) for Ahoka (frees 4.4; net 0.1): gain 0.00 -> 307.79
+  Nicoll-Jazuli (CHE MID 4.5, id 662) for Ahoka (frees 4.4; net 0.1): gain 0.00 -> 307.79
+best swap that actually uses the spare 0.2 (net cost exactly 0.2):
+  Yarmoliuk (BRE MID 4.6, id 102) for Ahoka (frees 4.4; net 0.2): gain 0.00 -> 307.79
+  Andrey Santos (MUN MID 4.6, id 162) for Ahoka (frees 4.4; net 0.2): gain 0.00 -> 307.79
+  Steur (NEW MID 4.6, id 462) for Ahoka (frees 4.4; net 0.2): gain 0.00 -> 307.79
+
+SHORTFALL: best single swap freeing at least k (true budget)
+ short 0.1: Steele (BHA GK 3.8, id 111) for Balcombe (frees 4.0; net -0.2): gain 0.00 -> 307.79  || 2nd: Sharman-Lowe (CHE GK 3.9, id 669) for Balcombe (frees 4.0; net -0.1): gain 0.00 -> 307.79
+ short 0.2: Steele (BHA GK 3.8, id 111) for Balcombe (frees 4.0; net -0.2): gain 0.00 -> 307.79  || 2nd: Palmer (IPS GK 3.8, id 301) for Balcombe (frees 4.0; net -0.2): gain 0.00 -> 307.79
+ short 0.3: Hughes (CRY MID 4.1, id 212) for Ahoka (frees 4.4; net -0.3): gain 0.00 -> 307.79  || 2nd: Bogle (LEE DEF 4.9, id 330) for Jacquet (frees 5.3; net -0.4): gain -1.57 -> 306.22
+ short 0.4: Bogle (LEE DEF 4.9, id 330) for Jacquet (frees 5.3; net -0.4): gain -1.57 -> 306.22  || 2nd: Justin (LEE DEF 4.6, id 332) for Van Hecke (frees 5.1; net -0.5): gain -1.60 -> 306.19
+ short 0.5: Justin (LEE DEF 4.6, id 332) for Van Hecke (frees 5.1; net -0.5): gain -1.60 -> 306.19  || 2nd: Elvedi (LEE DEF 4.5, id 598) for Van Hecke (frees 5.1; net -0.6): gain -1.72 -> 306.07
+ short 0.6: Elvedi (LEE DEF 4.5, id 598) for Van Hecke (frees 5.1; net -0.6): gain -1.72 -> 306.07  || 2nd: Ajayi (HUL DEF 4.2, id 279) for Van Hecke (frees 5.1; net -0.9): gain -2.10 -> 305.69
+ short 0.7: Ajayi (HUL DEF 4.2, id 279) for Van Hecke (frees 5.1; net -0.9): gain -2.10 -> 305.69  || 2nd: Elvedi (LEE DEF 4.5, id 598) for Jacquet (frees 5.3; net -0.8): gain -2.13 -> 305.66

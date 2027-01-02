@@ -1,0 +1,5 @@
+plan window 64.69 + rest 1238.31 = season 1303.00 (GW20-27 518.99 gap 0.0049, GW28-35 524.47 gap 0.0029, GW36-38 194.85 gap 0.0029)
+latest window 64.69 + rest 1238.31 = season 1303.00 (GW20-27 518.99 gap 0.0049, GW28-35 524.47 gap 0.0029, GW36-38 194.85 gap 0.0029)
+solver window 65.94 + rest 1231.32 = season 1297.26 (GW20-27 518.59 gap 0.0024, GW28-35 518.37 gap 0.0049, GW36-38 194.36 gap 0.0048)
+never window 59.51 + rest 1234.35 = season 1293.86 (GW20-27 515.34 gap 0.0050, GW28-35 523.54 gap 0.0033, GW36-38 195.47 gap 0.0043)
+season to GW38: plan +5.74 against the solver's own best, +9.14 against no first wildcard · like for like (no other first-set chip left): Wildcard 1 GW19 +5.74 against the solver's, +9.14 against none; the free hit +0.00 · written to /home/user/comeback-blueprint/fpl/data/solver_season.json

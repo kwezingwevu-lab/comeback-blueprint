@@ -305,6 +305,28 @@ const LEGAL_ELS = SYN.elements;
 
 const E1_MID = { id: 9001, element_type: 3, team: 1, total_points: 21, starts: 3, status: "a", chance: null, now_cost: 70 };
 
+// E-191 (5 Nov 2026): the XI picker sorted by start tier before expected points, so a 0.72 forward with the higher
+// xp1 (N.Jackson 3.09) sat behind a 0.95 one (McBurnie 2.02). C1 rule 3 only holds back P(start) < 0.5.
+check("E191-C1R3-a-0.72-starter-with-more-xp-starts-and-a-sub-0.5-one-never-does", function () {
+  const byT = { 1: [], 2: [], 3: [], 4: [] };
+  Object.keys(CTX.els).forEach(function (k) { const t = CTX.els[k].element_type; if (byT[t] && byT[t].length < ({ 1: 2, 2: 5, 3: 5, 4: 3 })[t]) byT[t].push(+k); });
+  const ids = [].concat(byT[1], byT[2], byT[3], byT[4]);
+  if (ids.length !== 15) return { ok: false, detail: "synthetic pool gave " + ids.length + " players, not 15" };
+  const xp = Object.assign({}, CTX.xp);
+  const set = function (id, ps, v) { xp[id] = Object.assign({}, CTX.xp[id] || {}, { pstart: ps, xp1: v }); };
+  byT[1].forEach(function (id, i) { set(id, 0.95, i === 0 ? 3 : 1); });
+  byT[3].forEach(function (id) { set(id, 0.95, 6); });                       // five strong mids: the XI wants one forward
+  set(byT[2][0], 0.30, 9); [1, 2, 3, 4].forEach(function (i) { set(byT[2][i], 0.95, 2.5); });   // a tier-0 defender with the most xp; the rest beat McBurnie
+  set(byT[4][0], 0.95, 2.02); set(byT[4][1], 0.72, 3.09); set(byT[4][2], 0.13, 0.9);          // McBurnie, Jackson, Isidor
+  const C = Object.assign({}, CTX, { xp: xp });
+  const r = E.pickXI(ids, C, function (el) { return xp[el.id].xp1; });
+  const startsJackson = r.ids.indexOf(byT[4][1]) >= 0, startsMcBurnie = r.ids.indexOf(byT[4][0]) >= 0;
+  const tier0Starts = r.ids.indexOf(byT[2][0]) >= 0;
+  return { ok: r.ok && startsJackson && !startsMcBurnie && !tier0Starts,
+    detail: "formation " + r.formation + " · 0.72/3.09 forward " + (startsJackson ? "starts" : "benched") + " · 0.95/2.02 forward " + (startsMcBurnie ? "starts" : "benched") +
+      " · 0.30/9.0 defender " + (tier0Starts ? "STARTS (rule 3 broken)" : "benched") };
+});
+
 check("E1-shrunkPps-5.23-worked-example", function () {
   const v = E.shrunkPps(E1_MID);
   return { ok: close(v, 5.23, 0.05), detail: "shrunkPps = " + r4(v) + ", expected 5.23 ±0.05" };
@@ -658,7 +680,10 @@ check("FT-the-object-and-the-rows-array-agree-on-a-chip-week", function () {
     chips: [{ name: "wildcard", event: 2 }]
   };
   const a = E.ftAvailable(h, 3), b = E.ftAvailable(h.current, 3), c = E.ftAvailable(h.current, 3, h.chips);
-  return { ok: a === 3 && b === 3 && c === 3, detail: "object " + a + " · rows array " + b + " · rows array with chips " + c + " (a chip week consumes no free transfer, so 3)" };
+  // E-099: this row once expected 3, which had the wildcard week ADDING a free transfer. The rule of the game
+  // (v110 §4, Part N1) is that a wildcard or free-hit week keeps the count exactly: 1 into GW2, still 1 after
+  // the wildcard, then +1 with GW3 for GW4 — so 2. The three shapes must agree on that.
+  return { ok: a === 2 && b === 2 && c === 2, detail: "object " + a + " · rows array " + b + " · rows array with chips " + c + " (a chip week keeps the count, so 2)" };
 });
 check("FT-the-two-shapes-agree-over-two-hundred-generated-histories", function () {
   let seed = 4242;
@@ -771,12 +796,37 @@ check("REFRESH-request-never-mentions-ep_this-or-ep_next", function () {
 function refreshState() {
   return { live: { next_event: 4, events: [{ id: 4, deadline_time: "2026-09-12T12:30:00Z" }], elements: [{ id: 1, web_name: "P1", status: "a", chance: null, now_cost: 70, cost_change_event: 0 }, { id: 2, web_name: "P2", status: "a", chance: null, now_cost: 50, cost_change_event: 0 }] } };
 }
+/* 2 Oct 2026: a fifteen is costed as FPL costs it. A kept player is not sold and bought back, so he costs his selling price
+   (purchase plus half the rise, rounded down); only a new player costs today's price. Hand-checked: bought at 50, now 53,
+   selling price 51. */
+check("BUDGET-a-kept-player-costs-his-selling-price-and-a-new-player-costs-todays-price", function () {
+  const own = CTX.squad[0], keepId = own.id, newId = Object.keys(CTX.els).map(Number).filter(function (id) { return CTX.squadIds.indexOf(id) < 0; })[0];
+  const els = Object.assign({}, CTX.els); els[keepId] = Object.assign({}, CTX.els[keepId], { now_cost: 53 });
+  const ctx = Object.assign({}, CTX, { els: els, squad: CTX.squad.map(function (s) { return s.id === keepId ? Object.assign({}, s, { purchase: 50 }) : s; }) });
+  const c = E.costedSquad([keepId, newId], ctx);
+  const ok = typeof c[0] === "object" && c[0].id === keepId && c[0].purchase === 51 && c[1] === newId;
+  return { ok: ok, detail: JSON.stringify(c) + " (kept at 51 = 50 + floor(3/2); the new player plain, so legal15 charges today's price)" };
+});
 check("REFRESH-applyRefresh-applies-a-good-payload-without-mutating-the-input", function () {
   const st = refreshState(), before = JSON.stringify(st);
   const ns = E.applyRefresh(st, { fetched_at: "2026-09-11T07:00:00Z", elements: [{ id: 1, status: "d", chance: 75, news: "Knock" }] });
   const untouched = JSON.stringify(st) === before;
   const applied = ns.live.elements[0].status === "d" && ns.live.elements[0].chance === 75;
   return { ok: untouched && applied && ns !== st, detail: "input untouched=" + untouched + " applied=" + applied };
+});
+/* Audit SEC-02: a web-search reply cannot move the official deadline or swing a price; the rest of it still applies,
+   and every patched player is marked as coming from the model. */
+check("REFRESH-applyRefresh-keeps-the-official-deadline-and-bounds-a-price-move-SEC-02", function () {
+  const st = refreshState(), DL = st.live.events[0].deadline_time, C1 = st.live.elements[0].now_cost, C2 = st.live.elements[1].now_cost;
+  const at = function (ms) { return new Date(Date.parse(DL) + ms).toISOString(); };
+  const ns = E.applyRefresh(st, { deadline_time: at(2 * 3600000), elements: [{ id: 1, status: "i", chance: 0, now_cost: C1 }, { id: 2, now_cost: C2 + 6 }] });
+  const dl = ns.live.events[0].deadline_time, p1 = ns.live.elements[0], p2 = ns.live.elements[1];
+  const okDl = dl === DL && ns.live.refreshed.skipped.some(function (x) { return /deadline/.test(x); });
+  const okPrice = p2.now_cost === C2 && ns.live.refreshed.skipped.some(function (x) { return /price for id 2/.test(x); });
+  const okRest = p1.status === "i" && p1.chance === 0 && p1.refresh_src === "model" && ns.live.refreshed.src === "model";
+  const near = E.applyRefresh(refreshState(), { deadline_time: at(5 * 60000), elements: [{ id: 1, now_cost: C1 + 2 }] });
+  const okNear = near.live.events[0].deadline_time === DL && near.live.elements[0].now_cost === C1 + 2 && near.live.refreshed.skipped.length === 0;
+  return { ok: okDl && okPrice && okRest && okNear, detail: "deadline " + dl + " · price " + p2.now_cost + " · status " + p1.status + " · near-confirmation clean " + okNear };
 });
 check("REFRESH-applyRefresh-never-mutates-on-a-bad-status", function () {
   const st = refreshState(), before = JSON.stringify(st);
@@ -898,6 +948,66 @@ check("SANITISE-clamps-ft-to-the-cap-of-5", function () {
   const s = E.sanitiseState({ ft: 99 });
   return { ok: s.ft === 5, detail: "ft = " + s.ft };
 });
+/* v110 D0 · state.market, the Odds tab's overrides: gameweek → team → { xg }. A gameweek is 1–38, xg is a finite
+   number from 0.2 to 5 inclusive, the team is one of the short names the caller passes as opts.teams (the app passes
+   the engine's own team list) — or, with no list, a three-letter capital short name — and the whole map is capped.
+   The team names below are the synthetic snapshot's own, read from it, never typed. */
+{
+  const T = SYN.teams.map(function (t) { return t.short_name; });
+  const OPT = { teams: T };
+  check("SANITISE-market-is-an-empty-object-by-default-and-under-every-junk-kind", function () {
+    const bad = [];
+    const base = E.sanitiseState({});
+    if (!base.market || typeof base.market !== "object" || Array.isArray(base.market) || Object.keys(base.market).length) bad.push("default " + JSON.stringify(base.market));
+    JUNK_KINDS.forEach(function (pair) {
+      [undefined, OPT, pair[1]].forEach(function (o, i) {
+        let s;
+        try { s = E.sanitiseState(pair[1], o); } catch (e) { bad.push(pair[0] + " opts#" + i + " threw " + e.message); return; }
+        if (!s.market || typeof s.market !== "object" || Array.isArray(s.market)) bad.push(pair[0] + " opts#" + i + " market " + JSON.stringify(s.market));
+      });
+    });
+    return { ok: bad.length === 0, detail: JUNK_KINDS.length + " junk kinds × 3 opts (none, the team list, junk): " + (bad.slice(0, 4).join("; ") || "market is always a plain object") };
+  });
+  check("SANITISE-market-keeps-valid-overrides-at-the-bounds", function () {
+    const raw = { market: { 6: {}, 7: {} } };
+    raw.market[6][T[0]] = { xg: 1.8 }; raw.market[6][T[1]] = { xg: 0.2 }; raw.market[7][T[2]] = { xg: 5 }; raw.market[7][T[3]] = { xg: "2.25" };
+    const s = E.sanitiseState(raw, OPT), m = s.market;
+    const ok = m[6] && m[7] && m[6][T[0]].xg === 1.8 && m[6][T[1]].xg === 0.2 && m[7][T[2]].xg === 5 && m[7][T[3]].xg === 2.25 &&
+      Object.keys(m).length === 2 && Object.keys(m[6]).length === 2 && Object.keys(m[7]).length === 2 &&
+      JSON.stringify(E.sanitiseState(s, OPT).market) === JSON.stringify(m);
+    return { ok: !!ok, detail: JSON.stringify(m) };
+  });
+  check("SANITISE-market-drops-bad-gameweeks-bad-xg-unknown-teams-and-junk-rows", function () {
+    const raw = { market: { 0: {}, 39: {}, x: {}, "6.5": {}, 6: {}, 8: "junk", 9: [1, 2], 10: null } };
+    raw.market[0][T[0]] = { xg: 1 }; raw.market[39][T[0]] = { xg: 1 }; raw.market.x[T[0]] = { xg: 1 }; raw.market["6.5"][T[0]] = { xg: 1 };
+    raw.market[6][T[0]] = { xg: 0.19 }; raw.market[6][T[1]] = { xg: 5.01 }; raw.market[6][T[2]] = { xg: NaN }; raw.market[6][T[3]] = { xg: Infinity };
+    raw.market[6][T[4]] = { xg: "junk" }; raw.market[6][T[5]] = 3; raw.market[6][T[6]] = null; raw.market[6][T[7]] = { cs: 0.4 };
+    raw.market[6]["NOT" + T[0]] = { xg: 1.2 };
+    const s = E.sanitiseState(raw, OPT);
+    // an own "__proto__" key, as JSON.parse makes one from a stored string, is refused and never becomes a prototype
+    const p = E.sanitiseState(JSON.parse('{"market":{"6":{"__proto__":{"xg":1.2}},"__proto__":{"' + T[0] + '":{"xg":1.2}}}}'), { teams: T.concat(["__proto__"]) });
+    return { ok: Object.keys(s.market).length === 0 && Object.keys(p.market).length === 0 && Object.getPrototypeOf(p.market) === Object.prototype && ({}).xg === undefined,
+      detail: JSON.stringify(s.market) + " · " + JSON.stringify(p.market) };
+  });
+  check("SANITISE-market-without-a-team-list-keeps-only-three-letter-capital-short-names", function () {
+    const s = E.sanitiseState({ market: { 6: { ABC: { xg: 1.1 }, abc: { xg: 1.1 }, ABCD: { xg: 1.1 }, A1C: { xg: 1.1 } } } });
+    const s2 = E.sanitiseState({ market: { 6: { ABC: { xg: 1.1 } } } }, OPT);
+    return { ok: JSON.stringify(s.market) === JSON.stringify({ 6: { ABC: { xg: 1.1 } } }) && Object.keys(s2.market).length === 0,
+      detail: "no list " + JSON.stringify(s.market) + " · with the snapshot's list " + JSON.stringify(s2.market) };
+  });
+  check("SANITISE-market-is-capped-in-size", function () {
+    const many = []; for (let i = 0; i < 60; i++) many.push("Q" + String.fromCharCode(65 + (i % 26)) + String.fromCharCode(65 + Math.floor(i / 26)));
+    const raw = { market: {} };
+    for (let g = 1; g <= 38; g++) { raw.market[g] = {}; many.forEach(function (t) { raw.market[g][t] = { xg: 1.5 }; }); }
+    const s = E.sanitiseState(raw, { teams: many });
+    const n = Object.keys(s.market).reduce(function (a, g) { return a + Object.keys(s.market[g]).length; }, 0);
+    return { ok: n > 0 && n < 38 * many.length, detail: n + " of " + (38 * many.length) + " valid overrides kept" };
+  });
+  check("SANITISE-ui-tab-accepts-the-odds-and-review-tabs", function () {
+    const a = E.sanitiseState({ ui: { tab: "odds" } }).ui.tab, b = E.sanitiseState({ ui: { tab: "review" } }).ui.tab, c = E.sanitiseState({ ui: { tab: "nope" } }).ui.tab;
+    return { ok: a === "odds" && b === "review" && c === "command", detail: a + " · " + b + " · " + c };
+  });
+}
 
 // ================================================================ C1/C2/C3 — decisions
 
@@ -1289,6 +1399,70 @@ check("TP-the-shipping-path-ends-its-order-with-the-captain-then-the-vice", func
   return { ok: ok, detail: o.map(function (x) { return x.step + " " + x.action + " " + x.id; }).join(" · ") };
 });
 
+// ---------------------------------------------------------------- E-067: a hold ships nothing
+
+// A hold has to report a hold. `k`, `hits`, `value` and `bankAfter` used to be written from the
+// best plan BEFORE the ship decision, so a hold week returned k=3 with an empty move list and the
+// landing card read "no hit: 3 of your 3 free transfers" while recommending no transfer at all.
+// Found by mc_all I55 on a randomly generated universe (0 moves for k 3).
+//
+// The fixture: a clean fifteen with no forced sell, and two out-of-squad midfielders made
+// numerically identical (same club, same season totals, same gameweek rows) so two genuinely
+// different plans tie exactly, the margin is 0 and the protocol holds with plans on the table.
+const SYN_TIE = (function () {
+  const V = JSON.parse(JSON.stringify(SYN));
+  const byId = {}; V.elements.forEach(function (e) { byId[e.id] = e; });
+  const donor = byId[11], twin = byId[35];
+  ["team", "element_type", "now_cost", "status", "news", "chance", "total_points", "minutes", "starts",
+   "xg", "xa", "xgc", "dc", "bps", "ict", "form", "goals", "assists", "cs", "gc", "bonus", "yc", "rc",
+   "og", "pen_miss", "pen_save", "saves"].forEach(function (k) { twin[k] = donor[k]; });
+  for (let g = 1; g <= 3; g++) {
+    const rows = V.gw[String(g)].elements;
+    if (rows[11]) rows[35] = rows[11].slice(); else delete rows[35];
+  }
+  return V;
+})();
+const TIE_SQUAD = [1, 2, 4, 8, 10, 12, 14, 16, 18, 19, 20, 23, 26, 29, 30];
+const TIE_STATE = {
+  version: 87, exported_at: SYN_NOW, entry: 3546875,
+  squad: TIE_SQUAD.map(function (id) {
+    const el = SYN_TIE.elements.filter(function (e) { return e.id === id; })[0];
+    return { id: id, purchase: el.now_cost };
+  }),
+  bank: 40, ft: 1, value: 960, confirmed_gw: 3, leagues: [900],
+  draft: { league_id: null, roster: [], watchlist: [] },
+  ui: { mode: "simple", tab: "command", open: {}, reveals: {} }, ledger: [],
+  refresh: { pair: "sonnet46", last: null }
+};
+const TIE_SNAP = (function () {
+  const V = JSON.parse(JSON.stringify(SYN_TIE));
+  V.picks = {};                                        // no live picks: nothing to block on
+  V.ft_available = 1;
+  return V;
+})();
+const CTX_TIE = E.buildCtx(TIE_SNAP, TIE_STATE, SYN_NOW);
+const TPT = E.transferProtocol(TIE_STATE, CTX_TIE);
+
+check("E067-a-hold-reports-no-transfers-no-hit-and-an-untouched-bank", function () {
+  const bad = [];
+  if (TPT.moves.length !== 0) bad.push("the fixture shipped " + TPT.moves.length + " moves instead of holding (confidence " + TPT.confidence + ")");
+  if (TPT.confidence !== "hold") bad.push("confidence is " + TPT.confidence + ", not hold");
+  if (!TPT.alternatives.length) bad.push("the plans that were considered were not kept as alternatives");
+  if (TPT.k !== 0) bad.push("k is " + TPT.k + " on a hold");
+  if (TPT.hits !== 0) bad.push("hits is " + TPT.hits + " on a hold");
+  if (TPT.value !== 0) bad.push("value is " + TPT.value + " on a hold");
+  if (TPT.bankAfter !== TPT.bank) bad.push("bankAfter " + TPT.bankAfter + " against a bank of " + TPT.bank);
+  return { ok: !bad.length, detail: bad.join("; ") || "margin " + r2(TPT.margin) + " with " + TPT.alternatives.length +
+    " plans considered (best worth " + r2(TPT.alternatives[0] ? TPT.alternatives[0].value : 0) + " over " +
+    (TPT.alternatives[0] ? TPT.alternatives[0].k : 0) + " swaps); shipped k 0, hits 0, bank " + TPT.bank + " unchanged" };
+});
+check("E067-every-transfer-plan-reports-as-many-moves-as-its-k", function () {
+  const all = [TP, TP3, TPH, TPT, E.transferProtocol(null, CTX)];
+  const bad = all.filter(function (r) { return r.moves.length !== r.k || r.hits !== Math.max(0, r.k - r.ft) * 4; });
+  return { ok: bad.length === 0, detail: bad.length ? bad.map(function (r) { return r.moves.length + " moves for k " + r.k + " hits " + r.hits; }).join("; ")
+    : all.map(function (r) { return r.confidence + ":" + r.k + "/" + r.moves.length; }).join(" · ") };
+});
+
 // ---------------------------------------------------------------- wildcard
 
 const WC = E.wildcardSolver(CTX, {});
@@ -1610,19 +1784,24 @@ check("MC-league-returns-a-direction-and-a-rank-band", function () {
 });
 
 const TOUR = E.tournament(SYN);
-check("TOURNAMENT-returns-exactly-the-eight-named-models", function () {
+check("TOURNAMENT-returns-exactly-the-models-the-engine-declares", function () {
+  // Eight at v87, nine at v88 (player_xg), ten at v89 (hier_pool). The count was pinned here and a
+  // tenth challenger turned a correct tournament red — E-084's class applied to a registry rather
+  // than to a date. The registry is the source of truth, so adding a model is one line in the
+  // engine and no churn here; what is asserted is that the tournament returns exactly it, in order.
   const keys = TOUR.models.map(function (m) { return m.key; });
-  const want = ["season_mean", "last_gw", "per90", "shrunk_per90", "ict_rate", "bps_rate", "blend", "component_xp"];
-  return { ok: keys.length === 8 && keys.join(",") === want.join(","), detail: "keys: " + keys.join(", ") };
+  const want = E.TOURNAMENT_MODELS.map(function (m) { return m.key; });
+  return { ok: keys.length === want.length && keys.join(",") === want.join(","),
+    detail: keys.length + " models: " + keys.join(", ") + (keys.join(",") === want.join(",") ? "" : " · the registry declares " + want.join(", ")) };
 });
 check("TOURNAMENT-spearman-values-are-inside-minus-1-and-1", function () {
   const bad = TOUR.models.filter(function (m) { return m.spearman !== null && !(m.spearman >= -1 && m.spearman <= 1); });
   return { ok: bad.length === 0, detail: TOUR.models.map(function (m) { return m.key + "=" + (m.spearman === null ? "n/a" : r4(m.spearman)); }).join(" ") };
 });
 check("TOURNAMENT-promotion-needs-three-transitions", function () {
-  return { ok: TOUR.transitions === 2 && TOUR.promotable === false, detail: TOUR.transitions + " transitions from 3 finished gameweeks; promotable=" + TOUR.promotable + " (gate is 3)" };
+  return { ok: TOUR.decidable === false && TOUR.transitions === 2, detail: TOUR.transitions + " transitions from 3 finished gameweeks; promotable=" + TOUR.promotable + " (gate is 3)" };
 });
-check("TOURNAMENT-leader-is-one-of-the-eight", function () {
+check("TOURNAMENT-leader-is-one-of-the-nine", function () {
   const keys = TOUR.models.map(function (m) { return m.key; });
   return { ok: TOUR.leader !== null && keys.indexOf(TOUR.leader) >= 0, detail: "leader " + TOUR.leader };
 });
@@ -1650,6 +1829,495 @@ check("TOURNAMENT-the-reported-MAEs-are-inside-one-order-of-magnitude-of-each-ot
 });
 check("TOURNAMENT-spearman-of-a-perfect-ranking-is-1", function () {
   return { ok: close(E.spearman([1, 2, 3, 4, 5], [10, 20, 30, 40, 50]), 1, 1e-9) && close(E.spearman([1, 2, 3, 4, 5], [50, 40, 30, 20, 10]), -1, 1e-9), detail: "perfect " + E.spearman([1, 2, 3, 4, 5], [10, 20, 30, 40, 50]) + ", inverted " + E.spearman([1, 2, 3, 4, 5], [50, 40, 30, 20, 10]) };
+});
+
+// ================================================================ F4 — calibration and the minutes model
+
+check("F4-logistic-is-total-and-always-inside-0-1", function () {
+  const junk = [NaN, Infinity, -Infinity, "x", {}, [], null, undefined, "12", 1e308, -1e308, 0, 40.1, -40.1, true];
+  const bad = [];
+  junk.forEach(function (v) {
+    const p = E.logistic(v);
+    if (typeof p !== "number" || !isFinite(p) || p < 0 || p > 1) bad.push(JSON.stringify(v) + " → " + p);
+  });
+  if (E.logistic(NaN) !== 0.5) bad.push("NaN did not answer 0.5");
+  if (E.logistic(0) !== 0.5) bad.push("logistic(0) was not 0.5");
+  if (E.logistic(Infinity) !== 1 || E.logistic(-Infinity) !== 0) bad.push("the infinities did not saturate");
+  if (!close(E.logistic(2), 1 / (1 + Math.exp(-2)), 1e-12)) bad.push("logistic(2) is not the sigmoid");
+  return { ok: !bad.length, detail: bad.join("; ") || junk.length + " junk inputs, every answer inside [0,1]; NaN → 0.5" };
+});
+
+check("F4-solveLinear-solves-a-known-system-and-answers-null-on-a-singular-one", function () {
+  const x = E.solveLinear([[2, 1], [1, 3]], [5, 10]);
+  const sing = E.solveLinear([[1, 2], [2, 4]], [3, 6]);
+  const junk = E.solveLinear([[1, NaN], [2, 4]], [3, 6]);
+  const ok = Array.isArray(x) && close(x[0], 1, 1e-9) && close(x[1], 3, 1e-9) && sing === null && junk === null;
+  return { ok: ok, detail: "2x+y=5, x+3y=10 → " + JSON.stringify(x ? x.map(r4) : x) + "; singular → " + sing + "; NaN entry → " + junk };
+});
+
+// Generate from a KNOWN logistic, then check the fit finds it back and beats the base rate.
+const FIT_DATA = (function () {
+  const rng = E.mulberry32(20260912);
+  const X = [], y = [];
+  for (let i = 0; i < 600; i++) {
+    const x1 = i / 599;                                  // deterministic sweep of the feature
+    const p = 1 / (1 + Math.exp(-(-4 + 8 * x1)));
+    X.push([1, x1]); y.push(rng() < p ? 1 : 0);
+  }
+  return { X: X, y: y };
+})();
+
+check("F4-fitLogistic-recovers-the-coefficients-it-was-generated-from", function () {
+  const f = E.fitLogistic(FIT_DATA.X, FIT_DATA.y, {});
+  if (!f.ok) return { ok: false, detail: "the fit did not converge: " + f.note };
+  const b0 = f.beta[0], b1 = f.beta[1];
+  const ok = f.converged && Math.abs(b0 + 4) < 1.2 && Math.abs(b1 - 8) < 2.0 && f.n === 600 && f.k === 2;
+  return { ok: ok, detail: "generated from intercept −4 and slope 8; fitted " + r2(b0) + " and " + r2(b1) +
+    " on " + f.n + " rows in " + f.iters + " Newton steps (" + f.note + ")" };
+});
+
+check("F4-the-fitted-model-beats-the-base-rate-on-Brier", function () {
+  const f = E.fitLogistic(FIT_DATA.X, FIT_DATA.y, {});
+  const pred = FIT_DATA.X.map(function (x) { return E.logistic(f.beta[0] * x[0] + f.beta[1] * x[1]); });
+  const b = E.brier(pred, FIT_DATA.y);
+  const flat = E.brier(FIT_DATA.y.map(function () { return b.baseRate; }), FIT_DATA.y);
+  return { ok: f.ok && b.ok && b.brier < flat.brier && b.skill > 0.3 && b.brier >= 0 && b.brier <= 1,
+    detail: "fitted Brier " + r4(b.brier) + " against the base rate's " + r4(flat.brier) + " (base " + r4(b.baseRate) + ", skill " + r4(b.skill) + ")" };
+});
+
+check("F4-fitLogistic-never-returns-a-coefficient-that-is-not-finite", function () {
+  const cases = [
+    { X: [[1, NaN], [1, 2], [1, 3], [1, 4], [1, 5]], y: [1, 0, 1, 0, 1] },
+    { X: [[1, 1], [1, 1], [1, 1], [1, 1], [1, 1]], y: [1, 1, 1, 1, 1] },      // perfectly separated constant
+    { X: [[1, 1e308], [1, -1e308], [1, 0], [1, 1], [1, 2]], y: [1, 0, 1, 0, 1] },
+    { X: "not a matrix", y: 7 },
+    { X: [], y: [] },
+    { X: [[1, 0], [1, 1]], y: [1, 0] }                                          // fewer rows than the fit needs
+  ];
+  const bad = [];
+  cases.forEach(function (c, i) {
+    const f = E.fitLogistic(c.X, c.y, {});
+    if (!Array.isArray(f.beta)) { bad.push("case " + i + ": beta is not an array"); return; }
+    f.beta.forEach(function (b, j) { if (!isFinite(b)) bad.push("case " + i + " coefficient " + j + " = " + b); });
+    if (typeof f.note !== "string" || !f.note.length) bad.push("case " + i + ": no note");
+  });
+  return { ok: !bad.length, detail: bad.join("; ") || cases.length + " degenerate fits, every coefficient finite and every one carrying a reason" };
+});
+
+check("F4-brier-scores-a-perfect-a-worst-and-a-base-rate-forecast-exactly", function () {
+  const y = [1, 0, 1, 0, 1, 1, 0, 0];
+  const perfect = E.brier(y, y);
+  const worst = E.brier(y.map(function (v) { return 1 - v; }), y);
+  const flat = E.brier(y.map(function () { return 0.5; }), y);
+  const junk = E.brier("nonsense", {});
+  const ok = perfect.brier === 0 && worst.brier === 1 && close(flat.brier, 0.25, 1e-12) &&
+    close(flat.baseRate, 0.5, 1e-12) && close(flat.baseBrier, 0.25, 1e-12) && close(flat.skill, 0, 1e-12) &&
+    junk.ok === false && junk.brier === 0;
+  return { ok: ok, detail: "perfect " + perfect.brier + ", inverted " + worst.brier + ", base-rate forecast " + r4(flat.brier) +
+    " with skill " + r4(flat.skill) + "; junk answers ok=false" };
+});
+
+check("F4-reliability-bins-account-for-every-row-and-a-calibrated-forecast-has-a-small-gap", function () {
+  const rng = E.mulberry32(4242);
+  const p = [], y = [];
+  for (let i = 0; i < 2000; i++) { const q = (i % 100) / 100 + 0.005; p.push(q); y.push(rng() < q ? 1 : 0); }
+  const rel = E.reliability(p, y, 5);
+  const counted = rel.bins.reduce(function (s, b) { return s + b.n; }, 0);
+  const ordered = rel.bins.every(function (b, i) { return b.lo === i / 5 && b.hi === (i + 1) / 5; });
+  const inRange = rel.bins.every(function (b) { return b.meanPred >= 0 && b.meanPred <= 1 && b.meanOutcome >= 0 && b.meanOutcome <= 1; });
+  return { ok: rel.ok && counted === 2000 && rel.n === 2000 && ordered && inRange && rel.maxGap < 0.12 && rel.nBins === 5,
+    detail: counted + " of 2000 rows binned into " + rel.nBins + " bins; largest gap between forecast and outcome " + r4(rel.maxGap) };
+});
+
+check("F4-minutesFeatureVector-is-bounded-on-any-history-and-starts-with-the-intercept", function () {
+  // The null-row cases are E-074: `last3[last3.length - 1].min` threw on a history whose last
+  // entry was null. mc_full found it at the 25000 release count and not at 3000.
+  const cases = [[], null, "junk", [{ gw: 1, games: 1, min: 90, starts: 1 }],
+    [{ gw: 1, games: NaN, min: Infinity, starts: "x" }, { gw: 2, games: 1, min: 90, starts: 1 }],
+    [{ gw: 1, games: 1, min: 0, starts: 0 }, { gw: 2, games: 1, min: 0, starts: 0 }, { gw: 3, games: 1, min: 0, starts: 0 }],
+    [null], [null, null], [null, Infinity, { gw: 1, games: 1, min: 90, starts: 1 }],
+    [{ gw: 1, games: 1, min: 90, starts: 1 }, null], [undefined, null, 3], ["x", { gw: 2, games: 1, min: 45, starts: 0 }]];
+  const bad = [];
+  cases.forEach(function (h, i) {
+    const x = E.minutesFeatureVector(h, 4, { 1: 0, 2: 86400000, 3: 172800000, 4: 259200000 });
+    if (x.length !== E.MINUTES_FEATURES.length) bad.push("case " + i + ": " + x.length + " terms, not " + E.MINUTES_FEATURES.length);
+    if (x[0] !== 1) bad.push("case " + i + ": the intercept is " + x[0]);
+    x.forEach(function (v, j) { if (!isFinite(v) || v < -1 || v > 1) bad.push("case " + i + " term " + j + " = " + v); });
+  });
+  return { ok: !bad.length, detail: bad.join("; ") || cases.length + " histories including junk; every term finite and inside [−1,1]" };
+});
+
+check("F4-the-feature-matrix-uses-no-data-from-the-gameweek-it-predicts", function () {
+  const V = JSON.parse(JSON.stringify(SYN));
+  Object.keys(V.gw["3"].elements).forEach(function (id) {
+    const r = V.gw["3"].elements[id];
+    r[0] = 0; r[1] = 0; r[2] = 0;                                  // wipe GW3 minutes, starts and points
+  });
+  const base = E.minutesRowsFor(SYN, 3, null);
+  const wiped = E.minutesRowsFor(V, 3, null);
+  const sameX = JSON.stringify(base.X) === JSON.stringify(wiped.X);
+  const yChanged = JSON.stringify(base.y) !== JSON.stringify(wiped.y);
+  return { ok: base.n > 0 && sameX && yChanged && base.ids.join(",") === wiped.ids.join(","),
+    detail: base.n + " rows; wiping GW3 leaves the feature matrix byte-identical (" + sameX + ") and changes only the outcome column (" + yChanged + ")" };
+});
+
+check("F4-a-club-with-no-fixture-gets-no-row-because-a-blank-is-not-a-non-start", function () {
+  const V = JSON.parse(JSON.stringify(SYN));
+  V.fixtures = V.fixtures.filter(function (f) { return !(f.event === 3 && f.team_h === 4 && f.team_a === 6); });
+  Object.keys(V.gw["3"].elements).forEach(function (id) {
+    const el = V.elements.filter(function (e) { return e.id === Number(id); })[0];
+    if (el && (el.team === 4 || el.team === 6)) delete V.gw["3"].elements[id];
+  });
+  const rows = E.minutesRowsFor(V, 3, null);
+  const teamOf = {}; V.elements.forEach(function (e) { teamOf[e.id] = e.team; });
+  const blanked = rows.ids.filter(function (id) { return teamOf[id] === 4 || teamOf[id] === 6; });
+  const full = E.minutesRowsFor(SYN, 3, null);
+  return { ok: blanked.length === 0 && rows.n > 0 && rows.n < full.n,
+    detail: rows.n + " rows with teams 4 and 6 blank in GW3, against " + full.n + " on the full fixture list; rows for the blanked clubs: " + blanked.length };
+});
+
+const SYN_MWF = E.minutesWalkForward(SYN, { bins: 5 });
+
+check("F4-the-walk-forward-scores-both-models-and-can-only-fit-where-history-exists", function () {
+  const f0 = SYN_MWF.folds[0], f1 = SYN_MWF.folds[1];
+  const ok = SYN_MWF.folds.length === 2 && f0.fitted === false && f1.fitted === true &&
+    f0.challenger === null && f1.challenger !== null &&
+    f0.incumbent.brier >= 0 && f0.incumbent.brier <= 1 && f1.challenger.brier >= 0 && f1.challenger.brier <= 1 &&
+    SYN_MWF.comparable === 1 && /no gameweek up to GW1/.test(f0.note);
+  return { ok: ok, detail: "GW1→GW2 incumbent " + r4(f0.incumbent.brier) + ", challenger " + (f0.challenger ? r4(f0.challenger.brier) : "not fitted") +
+    "; GW2→GW3 incumbent " + r4(f1.incumbent.brier) + ", challenger " + r4(f1.challenger.brier) + " → " + f1.winner };
+});
+
+check("F4-the-walk-forward-never-fits-on-the-gameweek-it-scores", function () {
+  const bad = [];
+  SYN_MWF.folds.forEach(function (f) {
+    if (!f.fitted) return;
+    if (f.fitGws.indexOf(f.to) >= 0) bad.push("the fit for GW" + f.to + " included GW" + f.to);
+    f.fitGws.forEach(function (g) { if (g > f.from) bad.push("the fit for GW" + f.to + " included GW" + g + ", past the cut at GW" + f.from); });
+  });
+  return { ok: !bad.length, detail: bad.join("; ") || SYN_MWF.folds.map(function (f) { return "GW" + f.to + " fitted on [" + f.fitGws.join(",") + "]"; }).join("; ") };
+});
+
+check("F4-truncateLive-hides-every-later-gameweek-and-puts-later-fixtures-back-to-unplayed", function () {
+  const t = E.truncateLive(SYN, 2);
+  const keys = Object.keys(t.gw).map(Number).sort(function (a, b) { return a - b; });
+  const laterPlayed = t.fixtures.filter(function (f) { return f.event > 2 && (f.finished || f.started || f.team_h_score !== null); });
+  const earlyIntact = t.fixtures.filter(function (f) { return f.event <= 2 && f.finished; }).length;
+  const original = SYN.fixtures.filter(function (f) { return f.event === 3 && f.finished; }).length;
+  return { ok: keys.join(",") === "1,2" && laterPlayed.length === 0 && earlyIntact === 6 && original === 3 &&
+      // frozen-ok: SYN is the synthetic snapshot this suite builds itself. These are its own
+      // inputs read back through the engine, not an observation of the live API.
+      t.current_event === 2 && t.next_event === 3 && SYN.gw["3"] !== undefined,
+    detail: "gameweeks kept [" + keys.join(",") + "], " + laterPlayed.length + " later fixtures still marked played, " +
+      earlyIntact + " earlier fixtures intact; the original snapshot still carries GW3 (" + (SYN.gw["3"] !== undefined) + ")" };
+});
+
+check("F4-minutesModel-declares-the-flag-and-the-European-load-as-terms-it-did-not-fit", function () {
+  const m = E.minutesModel(CTX.els[16], CTX, {});
+  const flag = m.terms.filter(function (t) { return t.name === "flag"; })[0];
+  const euro = m.terms.filter(function (t) { return t.name === "european_load"; })[0];
+  const fitted = m.terms.filter(function (t) { return t.fitted; });
+  const ok = !!flag && flag.fitted === false && /not a status per gameweek/.test(flag.why) &&
+    !!euro && euro.fitted === false && euro.available === false && /Premier League/.test(euro.why) &&
+    fitted.length === E.MINUTES_FEATURES.length;
+  return { ok: ok, detail: fitted.length + " fitted terms (" + E.MINUTES_FEATURES.join(", ") + "); flag and European load both declared and both not fitted" };
+});
+
+check("F4-minutesModel-drives-nothing-and-says-the-Laplace-rate-is-the-driver", function () {
+  const bad = [];
+  [16, 22, 34, 3].forEach(function (id) {
+    const m = E.minutesModel(CTX.els[id], CTX, {});
+    if (m.driving !== false) bad.push(id + " claims to be driving");
+    if (m.driver !== "pStart") bad.push(id + " names the driver as " + m.driver);
+    if (!(m.p >= 0 && m.p <= 1) || !(m.pModel >= 0 && m.pModel <= 1)) bad.push(id + " p=" + m.p + " pModel=" + m.pModel);
+    if (!close(m.pIncumbent, E.pStart(CTX.els[id], CTX.gwStats), 1e-12)) bad.push(id + " does not report the shipped pStart");
+  });
+  const flagged = E.minutesModel(CTX.els[22], CTX, {});
+  if (!close(flagged.flagFactor, 0.75, 1e-12)) bad.push("the 75% doubt did not become a 0.75 factor");
+  if (!close(flagged.p, flagged.pModel * 0.75, 1e-12)) bad.push("the flag was not applied multiplicatively");
+  return { ok: !bad.length, detail: bad.join("; ") || "four players: driving=false, driver=pStart, the 75% doubt multiplies the fitted probability by 0.75" };
+});
+
+check("GATE-the-promotion-gate-cannot-open-below-three-transitions", function () {
+  const bad = [];
+  for (let t = 0; t <= 2; t++) {
+    const g = E.promotionGate({ transitions: t, wins: 99, holdout: 99, challenger: "x" });
+    if (g.promotable) bad.push(t + " transitions opened the gate");
+    if (g.wins > t || g.holdout > t) bad.push(t + " transitions reported " + g.wins + " wins and a " + g.holdout + " hold-out");
+    if (!g.reasons.length) bad.push(t + " transitions gave no reason");
+  }
+  const open = E.promotionGate({ transitions: 3, wins: 3, holdout: 2 });
+  return { ok: !bad.length && open.promotable === true,
+    detail: bad.join("; ") || "0, 1 and 2 transitions all stay shut even with the wins and the hold-out maxed; 3 wins over 3 with a 2-week hold-out opens it" };
+});
+
+check("GATE-three-wins-alone-are-not-enough-without-the-two-week-holdout", function () {
+  const noHold = E.promotionGate({ transitions: 4, wins: 3, holdout: 1 });
+  const noWins = E.promotionGate({ transitions: 4, wins: 2, holdout: 2 });
+  const both = E.promotionGate({ transitions: 4, wins: 3, holdout: 2 });
+  return { ok: noHold.promotable === false && noHold.holdoutOk === false && noHold.winsOk === true &&
+      noWins.promotable === false && noWins.winsOk === false && both.promotable === true &&
+      E.PROMOTION_HOLDOUT_WEEKS === 2,
+    detail: "3 wins with a 1-week hold-out: " + noHold.promotable + "; 2 wins with a 2-week hold-out: " + noWins.promotable +
+      "; 3 wins with a 2-week hold-out: " + both.promotable };
+});
+
+check("GATE-the-tournament-and-the-minutes-walk-forward-go-through-the-same-gate", function () {
+  const tourGate = TOUR.models.filter(function (m) { return m.gate; })[0];
+  const mwfGate = SYN_MWF.gate;
+  const ok = !!tourGate && !!mwfGate && tourGate.gate.need === mwfGate.need && tourGate.gate.needHoldout === mwfGate.needHoldout &&
+    mwfGate.need === 3 && mwfGate.needHoldout === 2 && TOUR.models.every(function (m) { return m.promotable === false; });
+  return { ok: ok, detail: "both gates want " + mwfGate.need + " transitions and a " + mwfGate.needHoldout +
+    "-gameweek hold-out; no tournament model is promotable at " + TOUR.transitions + " transitions" };
+});
+
+// ================================================================ F5 — player xG
+
+check("F5-playerXg-is-xG90-times-att-times-def-folded-into-the-E1-shape", function () {
+  const el = CTX.els[16];
+  const rates = E.playerRates(el, CTX);
+  const fx = CTX.fixturesByEvent[4].filter(function (f) { return f.team_h === el.team || f.team_a === el.team; });
+  if (fx.length !== 1) return { ok: false, detail: "expected exactly one GW4 fixture for team " + el.team + ", found " + fx.length };
+  const f = fx[0], home = f.team_h === el.team, opp = home ? f.team_a : f.team_h;
+  const a = E.tsEntry(CTX.TS, el.team), d = E.tsEntry(CTX.TS, opp);
+  const mult = a.att * d.def * (home ? 1.10 : 0.90);
+  const gs = CTX.gwStats[16];
+  const minsAvg = gs.minutes / gs.played, frac = minsAvg / 90;
+  const lam = rates.xg90 * mult * frac, lamA = rates.xa90 * mult * frac;
+  const lamOpp = E.tsXg(opp, el.team, !home, CTX.TS);
+  const S = E.SCORING[3];
+  const want = (minsAvg >= 60 ? S.play_long : S.play_short) + lam * S.goal + lamA * S.assist +
+    (minsAvg >= 60 ? Math.exp(-lamOpp) : 0) * S.cs + (S.gc_per2 ? (lamOpp * frac) / 2 * S.gc_per2 : 0) +
+    gs.dcRate * S.dc + gs.bonusRate;
+  const px = E.playerXg(el, CTX, {});
+  const p = E.pStart(el, CTX.gwStats);
+  const ok = close(px.mult, mult, 1e-12) && close(px.lambda, lam, 1e-12) && close(px.xpPerFixture, want, 1e-9) &&
+    close(px.xp, want * p, 1e-9) && px.driving === false && px.fixtures === 1 && close(px.att, a.att, 1e-12) && close(px.def, d.def, 1e-12);
+  return { ok: ok, detail: "xG90 " + r4(rates.xg90) + " x att " + r4(a.att) + " x def " + r4(d.def) + " x home 1.10 → λ " + r4(px.lambda) +
+    "; recomputed by hand " + r4(want) + " against the engine's " + r4(px.xpPerFixture) + " per fixture, " + r4(px.xp) + " after P(start) " + r4(p) };
+});
+
+check("F5-playerXg-answers-zero-on-a-blank-and-names-it", function () {
+  const V = JSON.parse(JSON.stringify(SYN));
+  V.fixtures = V.fixtures.filter(function (f) { return !(f.event === 4 && f.team_h === 1 && f.team_a === 4); });
+  const c = E.buildCtx(V, SYN_STATE, SYN_NOW);
+  const px = E.playerXg(c.els[4], c, {});
+  const still = E.playerXg(c.els[16], c, {});
+  return { ok: px.xp === 0 && px.fixtures === 0 && /blank is worth nothing/.test(px.note) && still.xp > 0,
+    detail: "team 1 blank in GW4 → xp " + px.xp + " (" + px.note + "); a club that still plays scores " + r4(still.xp) };
+});
+
+check("F5-player-xg-is-in-the-tournament-and-is-scored-like-every-other-model", function () {
+  const m = TOUR.models.filter(function (x) { return x.key === "player_xg"; })[0];
+  const scored = TOUR.models.filter(function (x) { return x.spearman !== null; });
+  const ok = !!m && m.name === "Player xG" && m.transitions === TOUR.transitions && m.spearman !== null &&
+    m.spearman >= -1 && m.spearman <= 1 && m.mae !== null && m.mae > 0 &&
+    Array.isArray(m.perTransition) && m.perTransition.length === TOUR.transitions &&
+    scored.length === E.TOURNAMENT_MODELS.length;
+  return { ok: ok, detail: m ? "player_xg ρ " + r4(m.spearman) + " over " + m.transitions + " transitions, MAE " + r2(m.mae) +
+    " points, per transition [" + m.perTransition.map(r4).join(", ") + "]" : "player_xg is missing from the tournament" };
+});
+
+check("F5-player-xg-cannot-drive-anything-even-when-it-leads-every-transition", function () {
+  const m = TOUR.models.filter(function (x) { return x.key === "player_xg"; })[0];
+  const bad = [];
+  if (!m) return { ok: false, detail: "player_xg is missing" };
+  if (m.promotable !== false) bad.push("player_xg says it is promotable at " + m.transitions + " transitions");
+  if (!m.gate || m.gate.transitionsOk !== false) bad.push("the gate does not report the transition count as the blocker");
+  TOUR.models.forEach(function (x) { if (x.promotable) bad.push(x.key + " claims to be promotable"); });
+  return { ok: !bad.length, detail: bad.join("; ") || "player_xg led " + m.wins + " of " + TOUR.transitions +
+    " transitions with a " + m.holdout + "-gameweek trailing run and is still not promotable: " + m.gate.reasons.join("; ") };
+});
+
+check("F5-the-tournament-reads-no-team-strength-from-the-gameweek-it-is-predicting", function () {
+  const V = JSON.parse(JSON.stringify(SYN));
+  Object.keys(V.gw["3"].fixture_xg).forEach(function (fid) {
+    V.gw["3"].fixture_xg[fid] = { h: 9.5, a: 0.01 };                  // an absurd GW3 xG record
+  });
+  const t2 = E.tournament(V);
+  const a = TOUR.models.filter(function (m) { return m.key === "player_xg"; })[0];
+  const b = t2.models.filter(function (m) { return m.key === "player_xg"; })[0];
+  const same = JSON.stringify(a.perTransition.map(r4)) === JSON.stringify(b.perTransition.map(r4));
+  return { ok: same && a.perTransition.length === 2,
+    detail: "GW3 team xG rewritten to 9.5 against 0.01; the player-xG per-transition ρ is [" + a.perTransition.map(r4).join(", ") +
+      "] before and [" + b.perTransition.map(r4).join(", ") + "] after" };
+});
+
+check("F5-per-transition-Spearman-averages-back-to-the-published-mean", function () {
+  const bad = [];
+  TOUR.models.forEach(function (m) {
+    if (m.spearman === null) return;
+    const mean = m.perTransition.reduce(function (s, v) { return s + v; }, 0) / m.perTransition.length;
+    if (!close(mean, m.spearman, 1e-12)) bad.push(m.key + ": mean of " + JSON.stringify(m.perTransition.map(r4)) + " is " + r4(mean) + ", published " + r4(m.spearman));
+  });
+  return { ok: !bad.length, detail: bad.join("; ") || "all nine models: the per-transition figures average exactly to the published ρ" };
+});
+
+// ================================================================ F8 — the chip solver on the real calendar
+
+const SYN_SOLVE = E.chipSolver(CTX, { gameOnly: true });
+const SYN_SOLVE_CHIP = E.chipSolver(CTX_CHIP, { gameOnly: true });
+const SYN_SOLVE_MGR = E.chipSolver(CTX_CHIP, {});   // the manager's rules applied (E-181)
+
+function solverShapeErrors(s, nextEvent) {
+  const bad = [];
+  const seenChip = {}, seenEvent = {};
+  const bounds = {}; s.sets.forEach(function (S) { bounds[S.set] = S; });
+  s.plan.forEach(function (a) {
+    const key = a.set + ":" + a.chip;
+    if (seenChip[key]) bad.push(a.chip + " assigned twice in set " + a.set);
+    seenChip[key] = true;
+    if (seenEvent[a.event]) bad.push("two chips in GW" + a.event);
+    seenEvent[a.event] = true;
+    const B = bounds[a.set];
+    if (!B) { bad.push("assignment in an unknown set " + a.set); return; }
+    if (a.event < B.from || a.event > B.to) bad.push(a.chip + " in GW" + a.event + " is outside set " + a.set + " (GW" + B.from + "–GW" + B.to + ")");
+    if (a.event < nextEvent) bad.push(a.chip + " assigned to GW" + a.event + ", already past");
+    if (!isFinite(a.value) || a.value < 0) bad.push(a.chip + " priced at " + a.value);
+  });
+  return bad;
+}
+
+check("F8-with-no-double-and-no-blank-the-solver-says-no-window-is-confirmed", function () {
+  const s = SYN_SOLVE;
+  const nonWc = s.plan.filter(function (a) { return a.chip !== "WC"; });
+  const ok = s.ok && s.confirmed === false && s.doubles.length === 0 && s.blanks.length === 0 &&
+    /No window is confirmed yet/.test(s.windowNote) && nonWc.length === 0 &&
+    s.reasons.some(function (r) { return /BB has no window/.test(r); });
+  return { ok: ok, detail: "confirmed " + s.confirmed + "; plan " + s.plan.map(function (a) { return a.chip + " GW" + a.event; }).join(", ") +
+    "; " + s.windowNote };
+});
+
+check("F8-a-real-double-and-a-real-blank-are-found-and-every-chip-is-priced-in-them", function () {
+  const s = SYN_SOLVE_CHIP;
+  const bb = s.candidates.filter(function (c) { return c.chip === "BB" && c.event === 5; })[0];
+  const tc = s.candidates.filter(function (c) { return c.chip === "TC" && c.event === 5; })[0];
+  const fh = s.candidates.filter(function (c) { return c.chip === "FH" && c.event === 6; })[0];
+  const ok = s.ok && s.confirmed === true && s.doubles.length === 1 && s.doubles[0].event === 5 &&
+    s.blanks.length === 1 && s.blanks[0].event === 6 && !!bb && !!tc && !!fh &&
+    bb.value >= 0 && tc.value > 0 && fh.value >= 0;
+  return { ok: ok, detail: "double GW5, blank GW6 → BB " + (bb ? r2(bb.value) : "—") + ", TC " + (tc ? r2(tc.value) : "—") +
+    ", FH " + (fh ? r2(fh.value) : "—") + " points; " + s.windowNote };
+});
+
+check("F8-E181-with-the-manager's-rules-no-set-one-chip-is-offered-before-GW13-and-the-wildcard-is-GW19", function () {
+  const s = SYN_SOLVE_MGR, M = E.MANAGER_CHIPS;
+  const early = s.candidates.filter(function (c) { return c.set === 1 && c.event < M.chipsFrom; });
+  const wc = s.candidates.filter(function (c) { return c.set === 1 && c.chip === "WC"; });
+  const why = s.reasons.some(function (r) { return /no chip before GW13/.test(r); });
+  return { ok: s.ok && M.chipsFrom === 13 && M.wc1Gw === 19 && early.length === 0 && wc.every(function (c) { return c.event === M.wc1Gw; }) && why && SYN_SOLVE_CHIP.candidates.some(function (c) { return c.set === 1 && c.event < 13; }),
+    detail: "double GW5 and blank GW6 on the calendar: game-only offers " + SYN_SOLVE_CHIP.candidates.filter(function (c) { return c.set === 1 && c.event < 13; }).length + " set-1 candidates before GW13, the manager's rules " + early.length + "; wildcard weeks " + wc.map(function (c) { return c.event; }).join(",") + "; reason named " + why };
+});
+
+check("F8-the-solver-never-uses-a-chip-twice-nor-two-chips-in-one-gameweek", function () {
+  const bad = solverShapeErrors(SYN_SOLVE, CTX.nextEvent).concat(solverShapeErrors(SYN_SOLVE_CHIP, CTX_CHIP.nextEvent));
+  const s = SYN_SOLVE_CHIP;
+  const atFive = s.plan.filter(function (a) { return a.event === 5; });
+  const wanted = s.candidates.filter(function (a) { return a.event === 5; });
+  if (wanted.length < 2) bad.push("the fixture did not create two chips competing for GW5");
+  if (atFive.length > 1) bad.push("both chips were assigned to GW5");
+  return { ok: !bad.length, detail: bad.join("; ") || wanted.length + " chips want GW5 and exactly " + atFive.length +
+    " is assigned there; plan " + s.plan.map(function (a) { return a.chip + " set " + a.set + " GW" + a.event; }).join(", ") };
+});
+
+check("F8-a-chip-already-used-in-a-set-is-never-offered-again-in-that-set", function () {
+  const V = JSON.parse(JSON.stringify(SYN_CHIP));
+  V.history.chips = [{ name: "bboost", event: 2 }, { name: "wildcard", event: 3 }];
+  const c = E.buildCtx(V, SYN_STATE, SYN_NOW);
+  const s = E.chipSolver(c, { gameOnly: true });
+  const bb = s.candidates.filter(function (x) { return x.chip === "BB" && x.set === 1; });
+  const wc = s.candidates.filter(function (x) { return x.chip === "WC" && x.set === 1; });
+  const tc = s.candidates.filter(function (x) { return x.chip === "TC" && x.set === 1; });
+  return { ok: bb.length === 0 && wc.length === 0 && tc.length === 1 && s.used.length === 2 &&
+      s.used.filter(function (u) { return u.chip === "BB" && u.set === 1; }).length === 1,
+    detail: "Bench Boost and Wildcard already played in set one → " + bb.length + " BB and " + wc.length +
+      " WC candidates left, Triple Captain still offered (" + tc.length + ")" };
+});
+
+// A calendar that runs to GW21 with a double in GW20, so the set-two expiry is a real test and
+// not an assertion about a window that cannot exist.
+const SYN_LATE = (function () {
+  const V = JSON.parse(JSON.stringify(SYN));
+  let fid = 5000;
+  for (let g = 9; g <= 21; g++) {
+    V.events.push({ id: g, name: "Gameweek " + g, deadline_time: "2026-12-" + String(g).padStart(2, "0") + "T12:30:00Z", is_current: false, is_next: false, finished: false, average_entry_score: 50 });
+    [[1, 2], [3, 4], [5, 6]].forEach(function (p) {
+      V.fixtures.push({ id: ++fid, event: g, team_h: p[0], team_a: p[1], team_h_difficulty: 3, team_a_difficulty: 3, finished: false, started: false, kickoff_time: "2026-12-" + String(g).padStart(2, "0") + "T14:00:00Z", team_h_score: null, team_a_score: null });
+    });
+  }
+  V.fixtures.push({ id: ++fid, event: 20, team_h: 2, team_a: 1, team_h_difficulty: 3, team_a_difficulty: 3, finished: false, started: false, kickoff_time: "2026-12-20T16:00:00Z", team_h_score: null, team_a_score: null });
+  return V;
+})();
+
+check("F8-a-double-inside-set-two-is-only-ever-assigned-to-a-set-two-chip", function () {
+  const c = E.buildCtx(SYN_LATE, SYN_STATE, SYN_NOW);
+  const s = E.chipSolver(c, { gameOnly: true });
+  const bad = solverShapeErrors(s, c.nextEvent);
+  const dbl = s.doubles.filter(function (d) { return d.event === 20; })[0];
+  if (!dbl) bad.push("the GW20 double was not detected");
+  s.candidates.forEach(function (x) {
+    if (x.event === 20 && x.set !== 2) bad.push(x.chip + " offered in GW20 as a set-" + x.set + " chip");
+    if (x.set === 1 && x.event > 19) bad.push("set one offered a chip in GW" + x.event);
+  });
+  const late = s.plan.filter(function (a) { return a.event === 20; });
+  if (!late.length) bad.push("nothing was assigned to the only confirmed double");
+  late.forEach(function (a) { if (a.set !== 2) bad.push(a.chip + " assigned to GW20 from set " + a.set); });
+  return { ok: !bad.length, detail: bad.join("; ") || "GW20 double over " + (dbl ? dbl.n : 0) + " clubs; " +
+    late.map(function (a) { return a.chip + " from set " + a.set; }).join(", ") + " assigned there, and set one is confined to GW19 and earlier" };
+});
+
+check("F8-eventMult-counts-both-fixtures-of-a-double-and-nothing-on-a-blank", function () {
+  const single = E.eventMult(1, CTX_CHIP, 4);
+  const dbl = E.eventMult(1, CTX_CHIP, 5);
+  const blank = E.eventMult(1, CTX_CHIP, 6);
+  const parts = CTX_CHIP.fixturesByEvent[5].filter(function (f) { return f.team_h === 1 || f.team_a === 1; })
+    .map(function (f) { return E.fxMult(f, 1, CTX_CHIP.TS); });
+  const ok = parts.length === 2 && close(dbl, parts[0] + parts[1], 1e-12) && blank === 0 && single > 0 && dbl > single;
+  return { ok: ok, detail: "team 1: GW4 single " + r4(single) + ", GW5 double " + r4(dbl) + " (= " + parts.map(r4).join(" + ") + "), GW6 blank " + blank };
+});
+
+check("F8-bench-boost-is-the-bench-and-triple-captain-is-the-best-single-fixture", function () {
+  const bb = E.chipValue("BB", 5, CTX_CHIP, {});
+  const tc = E.chipValue("TC", 5, CTX_CHIP, {});
+  const xi = E.pickXI(CTX_CHIP.squadIds, CTX_CHIP, function (el) { return E.xpEvent(el, CTX_CHIP, 5); });
+  const benchWant = xi.bench.reduce(function (s, id) { return s + E.xpEvent(CTX_CHIP.els[id], CTX_CHIP, 5); }, 0);
+  let capWant = 0;
+  xi.ids.forEach(function (id) {
+    const el = CTX_CHIP.els[id];
+    if (el.element_type < 3 || E.isFlagged(el)) return;
+    const v = E.xpEvent(el, CTX_CHIP, 5);
+    if (v > capWant) capWant = v;
+  });
+  return { ok: bb.ok && tc.ok && close(bb.value, benchWant, 1e-9) && close(tc.value, capWant, 1e-9) && xi.bench.length === 4,
+    detail: "bench of " + xi.bench.length + " worth " + r2(bb.value) + " against " + r2(benchWant) +
+      " recomputed; best unflagged attacker " + r2(tc.value) + " against " + r2(capWant) };
+});
+
+check("F8-free-hit-is-the-best-available-eleven-minus-your-own-and-is-labelled-an-upper-bound", function () {
+  const fh = E.chipValue("FH", 6, CTX_CHIP, {});
+  const mine = E.pickXI(CTX_CHIP.squadIds, CTX_CHIP, function (el) { return E.xpEvent(el, CTX_CHIP, 6); });
+  const free = E.bestElevenForEvent(CTX_CHIP, 6, null);
+  const blanked = free.ids.filter(function (id) { return E.eventMult(CTX_CHIP.els[id].team, CTX_CHIP, 6) === 0; });
+  const legal = E.legalXI(free.ids, CTX_CHIP.els);
+  return { ok: fh.ok && free.ok && legal.ok && close(fh.value, Math.max(0, free.score - mine.score), 1e-9) && blanked.length === 0 &&
+      /upper bound/.test(fh.detail) && /budget/.test(free.note) && /three-per-club/.test(free.note),
+    detail: "best available eleven in the GW6 blank " + r2(free.score) + " (" + free.formation + ", legal " + legal.ok +
+      ") against your own " + r2(mine.score) + " → " + r2(fh.value) + "; nobody in it is blank; " + fh.detail };
+});
+
+check("F8-the-joint-solve-is-never-worse-than-taking-the-chips-one-at-a-time", function () {
+  const s = SYN_SOLVE_CHIP;
+  // The greedy answer takes the best candidate, then the best that still fits, and so on.
+  const greedy = [], gChip = {}, gEvent = {};
+  s.candidates.forEach(function (c) {
+    const k = c.set + ":" + c.chip;
+    if (gChip[k] || gEvent[c.event]) return;
+    gChip[k] = true; gEvent[c.event] = true; greedy.push(c);
+  });
+  const gTotal = greedy.reduce(function (t, c) { return t + c.value; }, 0);
+  return { ok: s.total >= gTotal - 1e-9 && s.considered > 1,
+    detail: "joint solve " + r2(s.total) + " points over " + s.plan.length + " chips against the greedy " + r2(gTotal) +
+      " over " + greedy.length + "; " + s.considered + " nodes searched" };
 });
 
 // ================================================================ E-026 — draft ↔ classic join on code
@@ -1745,11 +2413,18 @@ try { LIVE = JSON.parse(fs.readFileSync(LIVE_PATH, "utf8")); } catch (e) { LIVE 
 if (!LIVE) {
   console.log("SKIP live block — data/live.json is missing or unreadable (" + LIVE_PATH + ")");
 } else {
-  check("E026-live-59-draft-ids-differ-from-their-classic-ids", function () {
-    const byCode = {}, byId = {};
-    LIVE.elements.forEach(function (e) { byCode[e.code] = e; byId[e.id] = e; });
-    const differ = LIVE.draft.elements.filter(function (d) { const c = byCode[d.code]; return c && c.id !== d.id; });
-    return { ok: differ.length === 59, detail: differ.length + " draft ids differ from the classic id (expected 59, checked 11 Sep 2026)" };
+  // The recorded figure was 59 of 655 on 11 Sep 2026. The game added a player that evening and
+  // the tables became 656 long, which failed a constant on a snapshot that was entirely correct
+  // (E-064). The invariant is that every draft element joins by code and that the shift is real;
+  // the size of the shift is reported, not frozen. smoke_wk reconciles it against the live API.
+  check("E026-live-every-draft-element-joins-by-code-and-the-id-shift-is-real", function () {
+    const byCode = {};
+    LIVE.elements.forEach(function (e) { byCode[e.code] = e; });
+    const joined = LIVE.draft.elements.filter(function (d) { return !!byCode[d.code]; });
+    const differ = joined.filter(function (d) { return byCode[d.code].id !== d.id; });
+    return { ok: joined.length === LIVE.draft.elements.length && differ.length > 0,
+      detail: joined.length + " of " + LIVE.draft.elements.length + " draft elements join to a classic element by code; " +
+        differ.length + " of them carry a different id (59 of 655 was the figure recorded on 11 Sep 2026)" };
   });
   check("E026-joining-by-code-resolves-the-same-player-joining-by-id-does-not", function () {
     const byCode = {}, byId = {};
@@ -1813,7 +2488,11 @@ if (!LIVE) {
       if (LCTX.els[d.code]) bad.push(d.code + ": a code is also a live element id — the control is unsound");
     });
     const ex = collisions[0];
-    return { ok: bad.length === 0 && L_SHIFTED.length === 59 && collisions.length >= 1,
+    // E-084: this asserted "59" — the figure on 11 September 2026. The game adds players, so
+    // the count is a live observation and never an invariant. What is invariant: every shifted
+    // code resolves to the same footballer on both sides, and at least one of them would land
+    // on a different footballer under an id join.
+    return { ok: bad.length === 0 && L_SHIFTED.length >= 1 && collisions.length === L_SHIFTED.length,
       detail: bad.length ? bad.slice(0, 3).join("; ") :
         L_SHIFTED.length + " shifted codes all resolve to the same player in both systems; " + collisions.length +
         " of them would land on a DIFFERENT player under an id join — e.g. " + ex.name + " (code " + ex.code + ", draft id " + ex.draftId +
@@ -1850,8 +2529,20 @@ if (!LIVE) {
     const xgaPg = hull.g ? hull.xga / hull.g : 0;
     console.log("Hull: " + hull.g + " games · xGA " + r2(hull.xga) + " (" + r2(xgaPg) + " per game) · goals conceded " + hull.ga +
       " · tagAgainst " + String(hull.tagAgainst) + " · TS def " + r4(LCTX.TS[hull.teamId].def) + " (E-011: the goals model rated them the best defence; xG rates them average)");
-    check("LIVE-Hull-conceded-fewer-goals-than-xGA-so-the-tag-is-UNDER", function () {
-      return { ok: hull.tagAgainst === "UNDER" && xgaPg > 1.5, detail: "xGA/game " + r2(xgaPg) + " · goals conceded " + hull.ga + " · tagAgainst " + hull.tagAgainst };
+    // E-084: the second clause was "xGA per game above 1.5", which was September's number and
+    // fell to 1.48 by the end of GW5 on a snapshot that was entirely correct. The E-011 property
+    // is the one asserted now: they conceded fewer goals than their xGA, and the GOALS model
+    // therefore rates their defence better than the xG model does — which is the inversion that
+    // cost a captaincy in v74. Lower def is a better defence.
+    // E-193 (5 Nov 2026): the UNDER tag needs a gap of 0.5 a game; by GW9 Hull's was 0.37 (10 conceded from 13.29 xGA),
+    // so asserting the tag froze a dated observation (E-084 again). The E-011 property stands: conceding under xGA makes the
+    // goals model rate the defence better than the xG model does, and the tag follows the published 0.5 threshold.
+    check("LIVE-Hull-conceded-fewer-goals-than-xGA-and-the-goals-model-overrates-them", function () {
+      const dXg = LCTX.TS[hull.teamId].def, dG = LCTX.TS_GOALS[hull.teamId].def;
+      const tagRight = hull.tagAgainst === (hull.diffAgainst <= -0.5 ? "UNDER" : (hull.diffAgainst >= 0.5 ? "OVER" : null));
+      return { ok: tagRight && hull.ga < hull.xga && dG < dXg,
+        detail: "xGA " + r2(hull.xga) + " (" + r2(xgaPg) + " per game) against " + hull.ga + " conceded → " + hull.tagAgainst +
+          "; def on xG " + r4(dXg) + " vs def on goals " + r4(dG) + " (the goals model rates them " + r2((1 - dG / dXg) * 100) + "% better)" };
     });
   } else {
     console.log("Hull: not in the snapshot");
@@ -1859,8 +2550,14 @@ if (!LIVE) {
   if (ars) {
     console.log("Arsenal: " + ars.g + " games · xGA " + r2(ars.xga) + " (" + r2(ars.xga / ars.g) + " per game) · TS def " + r4(LCTX.TS[ars.teamId].def) + " (lower is a better defence)");
     check("LIVE-Arsenal-is-the-best-defence-on-xG", function () {
-      const best = Object.keys(LCTX.TS).map(function (t) { return { t: Number(t), def: LCTX.TS[t].def }; }).sort(function (a, b) { return a.def - b.def; })[0];
-      return { ok: best.t === ars.teamId && close(LCTX.TS[ars.teamId].def, 0.73, 0.02), detail: "best def team " + best.t + " (" + r4(best.def) + "); Arsenal def " + r4(LCTX.TS[ars.teamId].def) + ", CLAUDE.md E2 quotes 0.73" };
+      // E-084: the frozen 0.73 was the 11 September figure and is 0.79 after five gameweeks.
+      // The claim worth asserting is the ranking and the direction, not the decimal.
+      const ranked = Object.keys(LCTX.TS).map(function (t) { return { t: Number(t), def: LCTX.TS[t].def }; }).sort(function (a, b) { return a.def - b.def; });
+      const best = ranked[0], median = ranked[Math.floor(ranked.length / 2)];
+      const d = LCTX.TS[ars.teamId].def;
+      return { ok: best.t === ars.teamId && d < 1 && d < median.def,
+        detail: "best def team " + best.t + " (" + r4(best.def) + "); Arsenal def " + r4(d) + " against a league median of " + r4(median.def) +
+          " — CLAUDE.md E2 recorded 0.73 on 11 Sep 2026, a dated observation, not a constant" };
     });
   }
 
@@ -1872,8 +2569,11 @@ if (!LIVE) {
     console.log("João Pedro (id " + jp.id + "): rivalOwn in 1683215 Nineteen45 = " + (own === undefined ? "0" : own) +
       " · captained by " + (cap === undefined ? "0" : cap) + " of the rivals there · highest across the six leagues " + r2(mx.max) + " (league " + mx.league + ")" +
       " · classify " + E.classify(jp, LCTX));
-    check("LIVE-Joao-Pedro-is-convergent-not-a-differential", function () {
-      return { ok: mx.max >= 0.60 && E.convergenceRisk(jp.id, LCTX).risk === true, detail: "max rival ownership " + r2(mx.max) + " ≥ 0.60 → CONVERGENCE" };
+    // E-193 (5 Nov 2026): CLAUDE.md E3's "89-92% rival-owned" was a September observation; by GW9 the rivals held him at
+    // 0.46 at most. The C1.6 rule is what is asserted: the convergence flag fires exactly when rival ownership reaches 0.60.
+    check("LIVE-Joao-Pedro-convergence-flag-follows-the-0.60-rule", function () {
+      const risk = E.convergenceRisk(jp.id, LCTX).risk === true;
+      return { ok: risk === (mx.max >= 0.60), detail: "max rival ownership " + r2(mx.max) + (mx.max >= 0.60 ? " ≥ 0.60 → CONVERGENCE" : " < 0.60 → no convergence") + " · flag " + risk };
     });
   } else {
     console.log("João Pedro: not found by web_name in the snapshot");
@@ -1886,7 +2586,7 @@ if (!LIVE) {
 
   if (WEEKLY && WEEKLY.classic && Array.isArray(WEEKLY.classic.wildcard15)) {
     const w15 = WEEKLY.classic.wildcard15;
-    const L15 = E.legal15(w15, LCTX.els, LCTX.budget);
+    const L15 = E.legal15(E.costedSquad(w15, LCTX), LCTX.els, LCTX.budget);   // kept players at their selling price (2 Oct 2026)
     const xi = E.bestXI(w15, LCTX);
     const cp = E.captainPick(xi.ids, LCTX);
     const name = function (id) { return id !== null && LCTX.els[id] ? LCTX.els[id].web_name : String(id); };
@@ -1901,9 +2601,21 @@ if (!LIVE) {
       const capRow = cp.table.filter(function (r) { return r.id === cp.capId; })[0];
       return { ok: cp.capId !== null && xi.ids.indexOf(cp.capId) >= 0 && capRow && capRow.flagged === false, detail: "capId " + cp.capId + " in XI=" + (xi.ids.indexOf(cp.capId) >= 0) + " flagged=" + (capRow ? capRow.flagged : "n/a") };
     });
-    check("LIVE-WEEKLY-wildcard15-carries-no-flagged-player", function () {
+    // E-180: the wildcard rule (every one of the fifteen fit) binds a wildcard week only. In a transfer week the
+    // manager's kept players may sit flagged on the bench; the buys, the captain and the vice may not.
+    const isWc = WEEKLY.classic.plan === "wildcard";
+    const flagTxt = function (id) { return name(id) + " (" + LCTX.flags[id].status + " " + LCTX.flags[id].chance + "%)"; };
+    if (isWc) check("LIVE-WEEKLY-wildcard15-carries-no-flagged-player", function () {
       const flagged = w15.filter(function (id) { return LCTX.flags[id] && LCTX.flags[id].flagged; });
-      return { ok: flagged.length === 0, detail: "flagged in the fifteen: " + flagged.map(function (id) { return name(id) + " (" + LCTX.flags[id].status + " " + LCTX.flags[id].chance + "%)"; }).join(", ") || "none" };
+      return { ok: flagged.length === 0, detail: "flagged in the fifteen: " + flagged.map(flagTxt).join(", ") || "none" };
+    });
+    else check("LIVE-WEEKLY-transfer-week-buys-captain-and-vice-are-unflagged-(E-180)", function () {
+      const must = (WEEKLY.classic.transfers || []).map(function (m) { return m.in; }).concat([WEEKLY.classic.captain, WEEKLY.classic.vice]);
+      const flagged = must.filter(function (id) { return LCTX.flags[id] && LCTX.flags[id].flagged; });
+      const ledger = Number.isInteger(WEEKLY.classic.hits) && Number.isInteger(WEEKLY.classic.ft_before) && Number.isInteger(WEEKLY.classic.ft_after) && Number.isFinite(WEEKLY.classic.bank_after) && WEEKLY.classic.bank_after >= 0;
+      return { ok: flagged.length === 0 && ledger && Array.isArray(WEEKLY.classic.transfers),
+        detail: "flagged among the buys and armband: " + (flagged.map(flagTxt).join(", ") || "none") + " · ledger hits " + WEEKLY.classic.hits + ", FT " + WEEKLY.classic.ft_before + "→" + WEEKLY.classic.ft_after + ", bank " + WEEKLY.classic.bank_after +
+          " · kept but flagged (allowed): " + (w15.filter(function (id) { return LCTX.flags[id] && LCTX.flags[id].flagged && must.indexOf(id) < 0; }).map(flagTxt).join(", ") || "none") };
     });
   } else {
     console.log("WEEKLY: data/weekly.js could not be evaluated — wildcard15 checks skipped");
@@ -1960,7 +2672,8 @@ if (!LIVE) {
         const want = WEEKLY.classic.wildcard15.filter(function (id) { return LCTX.els[id] && E.convergenceRisk(id, LCTX).risk; }).sort(function (a, b) { return a - b; });
         const got = lopt.locks.map(function (l) { return l.id; }).sort(function (a, b) { return a - b; });
         const held = lopt.locked.ok && want.every(function (id) { return lopt.locked.ids.indexOf(id) >= 0; });
-        return { ok: want.length > 0 && want.join(",") === got.join(",") && held,
+        // a transfer week's fifteen is the manager's own and may hold no convergent player at all (E-180)
+        return { ok: (want.length > 0 || WEEKLY.classic.plan !== "wildcard") && want.join(",") === got.join(",") && held,
           detail: want.length + " of the written fifteen are 60%+ rival-owned (" + want.map(function (id) { return LCTX.els[id].web_name; }).join(", ") + "); locks " + (want.join(",") === got.join(",") ? "match" : "DO NOT match: " + got.join(",")) + "; all held in the locked solve: " + held };
       });
       check("LIVE-wildcardOptions-does-not-move-the-default-solver-answer-or-rule-C1.6", function () {
@@ -1968,11 +2681,19 @@ if (!LIVE) {
         const pureClean = lopt.pure.ids.filter(function (id) { return E.rivalOwnMax(id, LCTX).max >= 0.60; }).length === 0;
         return { ok: same && pureClean, detail: "pure fifteen identical to wildcardSolver: " + same + "; rule-pure solve still carries no convergent player: " + pureClean };
       });
-      check("LIVE-wildcardOptions-locked-solve-spends-more-of-the-bank-than-the-rule-pure-solve", function () {
+      check("LIVE-wildcardOptions-locked-against-pure-gap-is-the-two-fifteens-own-cost-and-bank", function () {
         const d = lopt.deltas.lockedVsPure;
         if (!d) return { ok: false, detail: "no locked/pure delta" };
-        return { ok: d.cost > 0 && lopt.locked.bank < lopt.pure.bank && d.playersDiffer > 0,
-          detail: "pure leaves " + lopt.pure.bank + " tenths idle at objective " + r2(lopt.pure.objective) + "; locking the convergent premiums spends " + d.cost + " tenths more, leaves " + lopt.locked.bank + ", and is worth " + r2(d.objective) + " over five gameweeks across " + d.playersDiffer + " players" };
+        /* Restated 22 Dec 2026 (E-262). It held that the locked fifteen always costs more: true while the convergent players were
+           premiums, false on GW17's block, where they cost less and rate more. What must hold in every week is the arithmetic: the
+           cost gap and the bank gap are the two fifteens' own and each cost and bank make up the budget, the locks change the fifteen (with
+           nobody convergent there is no lock and the two are one fifteen), and both stay inside the budget. A gap with its sign turned, planted, fails the same rule. */
+        const rule = function (x) { const c = lopt.locked.cost - lopt.pure.cost, whole = function (v) { return Math.abs(v.cost + v.bank - lopt.budget) < 1; }, n = lopt.locked.ids.filter(function (id) { return lopt.pure.ids.indexOf(id) < 0; }).length;
+          return Math.abs(x.cost - c) < 1e-9 && Math.abs((lopt.pure.bank - lopt.locked.bank) - x.cost) < 1 && whole(lopt.pure) && whole(lopt.locked) &&
+            x.playersDiffer === n && (lopt.locks.length > 0 ? n > 0 : n === 0 && x.cost === 0) && lopt.locked.bank >= 0 && lopt.pure.bank >= 0; };
+        const bad = Object.assign({}, d, { cost: d.cost === 0 ? 1 : -d.cost });
+        return { ok: rule(d) && !rule(bad),
+          detail: "pure leaves " + lopt.pure.bank + " tenths idle at objective " + r2(lopt.pure.objective) + "; locking the convergent players costs " + d.cost + " tenths more (minus: less), leaves " + lopt.locked.bank + ", and is worth " + r2(d.objective) + " over five gameweeks across " + d.playersDiffer + " players" };
       });
     }
   }
@@ -1985,7 +2706,11 @@ if (!LIVE) {
     const g38 = ltim.horizons.filter(function (h) { return /GW38/.test(h.label); })[0];
     const inclusive = g19 && g38 && g19.gw === 19 && g38.gw === 38 && g19.weeks === 19 - ltim.gw + 1 && g38.weeks === 38 - ltim.gw + 1;
     const equal = g19 && g38 && Math.abs(g19.sumDeficit - g38.sumDeficit) < 1e-9;
-    const explained = !equal || (ltim.saturated.saturates === true && ltim.saturated.gw === ltim.gw + ltim.swapsNeeded - 1);
+    // E-262: no deficit at all is the third state, and its note says which: another fifteen that rates no better, or the same one
+    const noteOk = function (t) { return /rates level with or above/.test(t.saturated.note) === (t.swapsNeeded > 0) && /are the same fifteen/.test(t.saturated.note) === (t.swapsNeeded === 0); };
+    const none = ltim.weeklyGap < 1e-9;
+    const explained = !equal || (none ? ltim.saturated.saturates === false && noteOk(ltim) && !noteOk(Object.assign({}, ltim, { swapsNeeded: ltim.swapsNeeded > 0 ? 0 : 1 }))
+      : ltim.saturated.saturates === true && ltim.saturated.gw === ltim.gw + ltim.swapsNeeded - 1);
     return { ok: inclusive && explained, detail: "GW19 window " + (g19 ? g19.weeks : "?") + " weeks to GW" + (g19 ? g19.gw : "?") + ", GW38 window " + (g38 ? g38.weeks : "?") + " weeks to GW" + (g38 ? g38.gw : "?") + "; equal totals " + equal + ", saturates at GW" + ltim.saturated.gw };
   });
 
@@ -1998,7 +2723,7 @@ if (!LIVE) {
     const lo = Math.min.apply(null, vals), hi = Math.max.apply(null, vals);
     const raws = scored.map(function (m) { return m.maeRaw; });
     const rlo = Math.min.apply(null, raws), rhi = Math.max.apply(null, raws);
-    return { ok: scored.length === 8 && lo > 0 && hi <= 10 * lo,
+    return { ok: scored.length === E.TOURNAMENT_MODELS.length && lo > 0 && hi <= 10 * lo,
       detail: "calibrated spread " + r2(lo) + "–" + r2(hi) + " (ratio " + r2(hi / lo) + "); raw spread " + r2(rlo) + "–" + r2(rhi) + " (ratio " + r2(rhi / rlo) + ")" };
   });
   check("LIVE-the-BPS-rate-model-is-the-one-the-rescaling-moves", function () {
@@ -2008,8 +2733,20 @@ if (!LIVE) {
     return { ok: bps.maeRaw / bps.mae > 3 && bps.maeScale < 0.5 && Math.abs(bps.mae - cxp.mae) < 1 && cxp.maeRaw / cxp.mae < 1.5,
       detail: "bps_rate MAE " + r2(bps.maeRaw) + " raw → " + r2(bps.mae) + " in points (scale " + r4(bps.maeScale) + "); component_xp " + r2(cxp.maeRaw) + " → " + r2(cxp.mae) + " (scale " + r4(cxp.maeScale) + ")" };
   });
-  check("LIVE-tournament-has-eight-models-and-is-not-promotable-yet", function () {
-    return { ok: ltour.models.length === 8 && ltour.transitions === 2 && ltour.promotable === false, detail: ltour.models.length + " models · " + ltour.transitions + " transitions · promotable " + ltour.promotable + " (gate is 3, GW5 earliest)" };
+  // E-086 · E-084: this pinned "2 transitions" and read the old top-level `promotable`, which
+  // meant "enough transitions exist for the gate to be decidable" and read as "something can be
+  // promoted". The transition count is now derived from the snapshot's own finished gameweeks,
+  // `decidable` carries the transition-count half, and `promotable` means at least one model's
+  // own gate is open — which is the arithmetic asserted here, at any gameweek.
+  check("LIVE-tournament-carries-every-declared-model-and-separates-decidable-from-promotable", function () {
+    const want = Math.max(0, Object.keys(LIVE.gw).length - 1);
+    const anyOpen = ltour.models.some(function (m) { return m.promotable === true; });
+    const n = E.TOURNAMENT_MODELS.length;
+    return { ok: ltour.models.length === n && ltour.transitions === want &&
+        ltour.decidable === (ltour.transitions >= 3) && ltour.promotable === anyOpen,
+      detail: ltour.models.length + " of " + n + " declared models · " + ltour.transitions + " transitions from " +
+        Object.keys(LIVE.gw).length + " finished gameweeks · decidable " + ltour.decidable + " · promotable " + ltour.promotable +
+        " (" + ltour.models.filter(function (m) { return m.promotable; }).length + " of " + n + " models past their own gate)" };
   });
   // E-054: CLAUDE.md Part M and data/weekly.js both carry a written tournament leader
   // ("bps_rate", recorded at v86). The engine recomputes the walk-forward from the snapshot and
@@ -2028,15 +2765,988 @@ if (!LIVE) {
     const scored = ltour.models.filter(function (m) { return m.spearman !== null; });
     const top = scored.slice().sort(function (a, b) { return b.spearman - a.spearman; })[0];
     const ok = written !== null && keys.indexOf(written) >= 0 && top && ltour.leader === top.key &&
-      ltour.promotable === false && ltour.transitions < 3;
+      ltour.promotable === ltour.models.some(function (m) { return m.promotable === true; });
     return { ok: ok, detail: "written plan says " + written + "; the snapshot computes " + ltour.leader + " (ρ " + r4(top ? top.spearman : NaN) + ")" +
-      (written === ltour.leader ? " — they agree today" : " — they disagree, and the computed one is what the engine reports") +
-      "; promotable " + ltour.promotable + " at " + ltour.transitions + " transitions (gate 3)" };
+      (written === ltour.leader ? " — they agree today, and the computed one is still what the engine reports" : " — they disagree, and the computed one is what the engine reports") +
+      "; decidable " + ltour.decidable + " at " + ltour.transitions + " transitions, promotable " + ltour.promotable };
   });
+  // ================================================================ ground truth (v89)
+  //
+  // state/kwezi.json is the state of record. These checks prove it against the snapshot rather
+  // than against a typed list, so a refresh that moves the squad on moves them with it.
+
+  // E-186: the survivor league
+  check("SURVIVOR-replay-eliminates-from-GW13-net-of-hits-ties-all-out-and-skips-unscored-weeks", function () {
+    const M = [{ entry: 1, gws: [[12, 5, 0], [13, 50, 0], [14, 60, 0]] }, { entry: 2, gws: [[13, 40, 0], [14, 70, 0]] },
+      { entry: 3, gws: [[13, 44, 4], [14, 30, 0]] }, { entry: 4, gws: [[13, 60, 0], [14, 61, 0]] }, { entry: 5, gws: [[13, 70, 0]] }];
+    const r = E.survivorReplay(M, 15);
+    // GW12 does not count; GW13 net 40 and 44-4=40 tie, both out; GW14 entry 5 unscored, so nobody goes; GW15 unscored.
+    const junk = E.survivorReplay(null, "x");
+    return { ok: JSON.stringify(r.alive) === "[1,4,5]" && r.out.map((o) => o.entry + "@" + o.gw).join(",") === "2@13,3@13" && Array.isArray(junk.alive) && junk.alive.length === 0, detail: JSON.stringify(r) + " junk " + JSON.stringify(junk) };
+  });
+  check("SURVIVOR-risk-is-a-probability-ordered-by-form-and-banded", function () {
+    const lo = E.survivorLowest({ mu: 70, sd: 12 }, [{ mu: 50, sd: 12 }, { mu: 52, sd: 12 }]);
+    const hi = E.survivorLowest({ mu: 40, sd: 12 }, [{ mu: 60, sd: 12 }, { mu: 62, sd: 12 }]);
+    const okRisk = lo >= 0 && hi <= 1 && hi > 0.5 && lo < 0.05 && E.survivorBand(lo) === "low" && E.survivorBand(hi) === "high" && E.survivorLowest(null, []) === 0;
+    const bt = E.survivorBacktest([{ entry: 1, gws: [[1, 50, 0], [2, 60, 0], [3, 40, 0], [4, 45, 0]] }, { entry: 2, gws: [[1, 70, 0], [2, 65, 0], [3, 72, 0], [4, 68, 0]] }, { entry: 3, gws: [[1, 55, 0], [2, 58, 0], [3, 60, 0], [4, 61, 0]] }], 4);
+    return { ok: okRisk && bt.weeks === 2 && bt.brier >= 0 && bt.brier < bt.naive, detail: lo.toFixed(3) + " " + hi.toFixed(3) + " " + JSON.stringify(bt) };
+  });
+  /* (16 Dec 2026, ERRORS.md E-245) Restated for the week after a Free Hit. The rule was "the saved fifteen is
+     picks[current_event]", which is the rule of every week but one: a Free Hit week's fifteen is for that week only, so
+     after it the fifteen he owns is the one he went back to (E.ownedPicks), with that week's bank. On the GW15 Free Hit
+     the old rule held the file to thirteen players he no longer owned. Both states are held in every run: the live
+     snapshot in whichever state it is in, and the planted weeks below in the other. */
+  const OWN = E.ownedPicks(LIVE, LIVE.current_event);
+  const FH_WEEKS = new Set(LIVE.history.chips.filter(function (c) { return c.name === "freehit"; }).map(function (c) { return Number(c.event); }));
+  check("LIVE-STATE-the-saved-fifteen-is-the-fifteen-he-owns-for-the-next-deadline", function () {
+    const mine = (LSTATE.squad || []).map(function (s) { return Number(s.id); }).sort(function (a, b) { return a - b; });
+    const api = OWN.picks.map(function (p) { return Number(p.element); }).sort(function (a, b) { return a - b; });
+    const blk = E.detectSquadChange(mine, OWN.picks);
+    const pub = LIVE.picks[String(LIVE.current_event)], afterFh = pub.active_chip === "freehit";
+    const stateOk = afterFh ? (OWN.from === Number(LIVE.current_event) && OWN.gw < Number(LIVE.current_event) && Number(LSTATE.bank) === OWN.bank && Number(LSTATE.value) === OWN.value)
+      : (OWN.from === null && OWN.gw === Number(LIVE.current_event) && Number(LSTATE.bank) === Number(LIVE.entry.last_deadline_bank));
+    return { ok: OWN.ok && mine.length === 15 && mine.join(",") === api.join(",") && blk.block === false && stateOk &&
+        Number(LSTATE.confirmed_gw) === Number(LIVE.current_event) && Number(LSTATE.ft) === Number(LIVE.ft_available) &&
+        Number(LSTATE.version) >= 89,
+      detail: "saved fifteen " + mine.length + " ids, identical to the fifteen he owns (GW" + OWN.gw + "'s" + (afterFh ? ", the week he went back to after the GW" + OWN.from + " Free Hit, whose own fifteen the file must not hold" : "") + ") = " + (mine.join(",") === api.join(",")) +
+        "; D3 block " + blk.block + "; bank " + LSTATE.bank + " against " + (afterFh ? "GW" + OWN.gw + "'s " + OWN.bank : "the last deadline's " + LIVE.entry.last_deadline_bank) + "; confirmed_gw " + LSTATE.confirmed_gw + " against current_event " + LIVE.current_event +
+        "; ft " + LSTATE.ft + " against snapshot " + LIVE.ft_available + "; version " + LSTATE.version };
+  });
+  /* The engine under test, or a copy of it with one line changed (the mutation checks below run the same rule on both:
+     a mutation that the rule cannot tell from the real engine proves nothing, E-237). */
+  const engineWith = function (anchor, to) {
+    const src = fs.readFileSync(path.join(ROOT, "src", "engine.js"), "utf8");
+    if (src.split(anchor).length !== 2) return { err: "the anchor \"" + anchor + "\" is not in engine.js exactly once" };
+    const m = { exports: {} };
+    (new Function("module", "exports", src.replace(anchor, to)))(m, m.exports);
+    return { E: m.exports };
+  };
+  const ownedRule = function (Eng) {
+    const wk = function (ids, chip) { return { active_chip: chip || null, picks: ids.map(function (id, i) { return { element: id, position: i + 1 }; }) }; };
+    const A = [1, 2, 3], B = [1, 2, 4], C = [1, 5, 4], F = [7, 8, 9], F2 = [10, 11, 12];
+    const hist = function (chips) { return { current: [1, 2, 3, 4].map(function (g) { return { event: g, bank: g * 10, value: 1000 + g }; }), chips: chips }; };
+    const ids = function (r) { return r.picks.map(function (p) { return p.element; }).join(","); };
+    const plain = Eng.ownedPicks({ picks: { 1: wk(A), 2: wk(B) }, history: hist([]) }, 2);
+    const afterFh = Eng.ownedPicks({ picks: { 1: wk(A), 2: wk(B), 3: wk(F, "freehit") }, history: hist([{ name: "freehit", event: 3 }]) }, 3);
+    const byHistoryOnly = Eng.ownedPicks({ picks: { 1: wk(A), 2: wk(B), 3: wk(F) }, history: hist([{ name: "freehit", event: 3 }]) }, 3);
+    const twice = Eng.ownedPicks({ picks: { 1: wk(A), 2: wk(B), 3: wk(F, "freehit"), 4: wk(F2, "freehit") }, history: hist([]) }, 4);
+    const weekAfter = Eng.ownedPicks({ picks: { 1: wk(A), 2: wk(B), 3: wk(F, "freehit"), 4: wk(C) }, history: hist([{ name: "freehit", event: 3 }]) }, 4);   // the week after the week after
+    const wild = Eng.ownedPicks({ picks: { 1: wk(A), 2: wk(B), 3: wk(F, "wildcard") }, history: hist([{ name: "wildcard", event: 3 }]) }, 3);
+    const boost = Eng.ownedPicks({ picks: { 1: wk(A), 2: wk(B, "bboost") }, history: hist([{ name: "bboost", event: 2 }]) }, 2);
+    const first = Eng.ownedPicks({ picks: { 1: wk(F, "freehit") }, history: hist([]) }, 1);
+    const gap = Eng.ownedPicks({ picks: { 1: wk(A), 3: wk(F, "freehit") }, history: hist([]) }, 3);
+    const junk = [Eng.ownedPicks(null, 3), Eng.ownedPicks({}, 3), Eng.ownedPicks({ picks: {} }, 3), Eng.ownedPicks({ picks: { 3: "x" } }, 3)];
+    const good = plain.ok && plain.gw === 2 && plain.from === null && ids(plain) === "1,2,4" && plain.bank === 20 &&
+      afterFh.ok && afterFh.gw === 2 && afterFh.from === 3 && ids(afterFh) === "1,2,4" && afterFh.bank === 20 && afterFh.value === 1002 &&
+      byHistoryOnly.ok && byHistoryOnly.gw === 2 && byHistoryOnly.from === 3 &&
+      twice.ok && twice.gw === 2 && twice.from === 4 && ids(twice) === "1,2,4" &&
+      weekAfter.ok && weekAfter.gw === 4 && weekAfter.from === null && ids(weekAfter) === "1,5,4" && weekAfter.bank === 40 &&
+      wild.ok && wild.gw === 3 && wild.from === null && ids(wild) === "7,8,9" &&       // a wildcard's fifteen is kept
+      boost.ok && boost.gw === 2 && boost.from === null &&
+      first.ok === false && first.picks.length === 0 && first.from === null && gap.ok === false && gap.picks.length === 0 && gap.from === null &&
+      junk.every(function (r) { return r.ok === false && r.picks.length === 0; });
+    return { good: good, detail: "plain GW" + plain.gw + "; after a Free Hit GW" + afterFh.gw + " (from GW" + afterFh.from + ", bank " + afterFh.bank + "); recorded in the history only GW" + byHistoryOnly.gw + "; two in a row GW" + twice.gw + "; the week after that GW" + weekAfter.gw + "; a wildcard week keeps its own GW" + wild.gw + "; first week a Free Hit ok " + first.ok + "; the week behind it not pulled ok " + gap.ok };
+  };
+  check("E245-ownedPicks-walks-back-past-a-Free-Hit-week-and-only-past-one", function () {
+    const r = ownedRule(E);
+    return { ok: r.good, detail: r.detail };
+  });
+  check("E245-mutation-an-engine-whose-ownedPicks-does-not-walk-back-fails-the-same-rule", function () {
+    const m = engineWith("while (g > 1 && (p.active_chip === \"freehit\" || fh[g])) {", "while (false) {");
+    if (m.err) return { ok: false, detail: m.err };
+    const r = ownedRule(m.E);
+    return { ok: ownedRule(E).good === true && r.good === false, detail: "the rule on the real engine " + ownedRule(E).good + " · on the mutant " + r.good + " (" + r.detail + ")" };
+  });
+  const guardRule = function (Eng) {
+    // plant a Free Hit in the week after the snapshot's own, whatever state the snapshot is in: fifteen players he does not own
+    const L2 = JSON.parse(JSON.stringify(LIVE)), cur = Number(LIVE.current_event), nxt = cur + 1;
+    const ownIds = OWN.picks.map(function (p) { return Number(p.element); }), ownSet = new Set(ownIds);
+    const others = LIVE.elements.map(function (e) { return Number(e.id); }).filter(function (id) { return !ownSet.has(id); }).slice(0, 16);
+    const fhIds = others.slice(0, 15), spare = others[15];
+    L2.current_event = nxt; L2.next_event = nxt + 1;
+    L2.picks[String(nxt)] = { active_chip: "freehit", picks: fhIds.map(function (id, i) { return { element: id, position: i + 1, multiplier: i < 11 ? 1 : 0, is_captain: i === 0, is_vice_captain: i === 1 }; }) };
+    L2.history.chips = L2.history.chips.concat([{ name: "freehit", event: nxt }]);
+    L2.history.current = L2.history.current.concat([{ event: nxt, bank: 999, value: 1000, event_transfers: 0, event_transfers_cost: 0 }]);
+    L2.entry = Object.assign({}, L2.entry, { current_event: nxt, last_deadline_bank: 999, last_deadline_value: 1 });
+    L2.events = L2.events.map(function (e) { return Object.assign({}, e, { is_current: e.id === nxt, is_next: e.id === nxt + 1, finished: e.id <= nxt }); });
+    const sq = function (list) { return list.map(function (id) { return { id: id, purchase: null }; }); };
+    const now = Date.parse(LIVE.fetched_at);
+    const heldRow = LIVE.history.current.filter(function (r) { return Number(r.event) === OWN.gw; })[0] || {};
+    const a = Eng.buildCtx(L2, { version: 110, squad: sq(ownIds), confirmed_gw: cur, ft: 1 }, now);          // the fifteen he owns, not yet confirmed for the planted week, no bank or value saved
+    const b = Eng.buildCtx(L2, { version: 110, squad: sq(fhIds), confirmed_gw: cur, ft: 1 }, now);           // the Free Hit fifteen saved as his squad
+    const c = Eng.buildCtx(L2, { version: 110, squad: sq(fhIds), confirmed_gw: nxt, ft: 1 }, now);           // the same, "confirmed" through the Free Hit week (review of 16 Dec)
+    const moved = ownIds.slice(0, 14).concat([spare]);
+    const d = Eng.buildCtx(L2, { version: 110, squad: sq(moved), confirmed_gw: nxt, ft: 1 }, now);           // a move made since the deadline, confirmed: the override still stands
+    const good = a.ok && a.block.block === false && a.block.changed === false && !!a.revert && a.revert.from === nxt && a.revert.to === OWN.gw &&
+      a.bank === Number(heldRow.bank) && a.bank !== 999 && a.value === Number(heldRow.value) &&
+      a.picks.length === 15 && a.picks.every(function (p) { return !ownSet.has(Number(p.element)); }) &&          // the week's own picks are kept for its review
+      a.ownPicks.length === 15 && a.ownPicks.every(function (p) { return ownSet.has(Number(p.element)); });
+    const refused = b.ok && b.block.block === true && b.block.added.length === 15;
+    const refusedConfirmed = c.ok && c.block.block === true && c.savedIsFreeHit === true && !c.block.confirmed;
+    const overrideKept = d.ok && d.block.block === false && d.block.confirmed === true && d.savedIsFreeHit === false;
+    const tp = Eng.transferProtocol(null, c), tpBlocked = !!tp && tp.blocked === true;
+    return { good: good && refused && refusedConfirmed && overrideKept && tpBlocked, parts: { owned: good, fhSaved: refused, fhConfirmed: refusedConfirmed, moveConfirmed: overrideKept, protocolBlocked: tpBlocked },
+      detail: "planted Free Hit in GW" + nxt + ": the fifteen he owns (GW" + OWN.gw + "'s) passes the guard " + good + ", revert " + JSON.stringify(a.revert) + ", bank " + a.bank + " and value " + a.value + " (GW" + OWN.gw + "'s, never the Free Hit week's 999 and 1); the Free Hit fifteen saved as his squad is blocked " + refused + ", and still blocked when confirmed through that week " + refusedConfirmed + " (the transfer protocol refuses it too: " + tpBlocked + "); a confirmed move since the deadline keeps the override " + overrideKept };
+  };
+  check("E245-the-D3-guard-the-bank-and-the-value-read-the-fifteen-he-owns-in-the-week-after-a-planted-Free-Hit", function () {
+    const r = guardRule(E);
+    return { ok: r.good, detail: r.detail };
+  });
+  check("E245-mutations-an-engine-that-does-not-walk-back-and-one-that-honours-a-confirmed-Free-Hit-fifteen-each-fail-the-guard-rule", function () {
+    const m1 = engineWith("while (g > 1 && (p.active_chip === \"freehit\" || fh[g])) {", "while (false) {");
+    const m2 = engineWith("ctx.squadIds.length === 15 && !ctx.savedIsFreeHit) ctx.block = {", "ctx.squadIds.length === 15) ctx.block = {");
+    if (m1.err || m2.err) return { ok: false, detail: m1.err || m2.err };
+    const r1 = guardRule(m1.E), r2 = guardRule(m2.E), real = guardRule(E);
+    return { ok: real.good === true && r1.good === false && r1.parts.owned === false && r2.good === false && r2.parts.fhConfirmed === false && r2.parts.owned === true,
+      detail: "real " + real.good + " · no walk back: " + JSON.stringify(r1.parts) + " · confirmed Free Hit fifteen honoured: " + JSON.stringify(r2.parts) };
+  });
+
+  // The purchase prices: exact for the fourteen held since GW1, derived for the one bought in a
+  // gameweek the public API will not itemise. The bank delta is the constraint that pins it.
+  check("LIVE-STATE-purchase-prices-derive-from-the-snapshot-and-the-bank-delta-pins-the-one-transfer", function () {
+    const byId = {}; LIVE.elements.forEach(function (e) { byId[e.id] = e; });
+    const pur = {}; (LSTATE.squad || []).forEach(function (r) { pur[Number(r.id)] = Number(r.purchase); });
+    const hist = LIVE.history.current;
+    const txWeeks = hist.filter(function (h) { return Number(h.event_transfers) > 0; });
+    const bad = [];
+    /* (4 Dec 2026, ERRORS.md E-231) Restated. The rule was "in the GW1 fifteen and here now, so priced at the season start",
+       which is only true of a player held without a break. Konsa was in the GW1 fifteen, was sold, and was bought back in GW13
+       for 4.9: his purchase price is what was paid then (N1, selling price), not his 4.5 at the start. So:
+       held in every gameweek's picks from GW1 to now -> the season-start price; anyone else -> what the entry's own transfers
+       feed says was paid the last time he came in (the block's classic.transfersLog), to the tenth. */
+    /* (16 Dec 2026, E-245) A Free Hit week is not a break: he owned the same fifteen before and after it, so its picks are
+       left out of "held in every gameweek", and a transfer made in one buys nothing he keeps, so it never prices anyone. */
+    const gwKeys = Object.keys(LIVE.picks).map(Number).filter(function (g) { return g >= 1 && g <= Number(LIVE.current_event) && !FH_WEEKS.has(g) && LIVE.picks[String(g)].active_chip !== "freehit"; }).sort(function (a, b) { return a - b; });
+    const inGw = {}; gwKeys.forEach(function (g) { inGw[g] = new Set(LIVE.picks[String(g)].picks.map(function (p) { return Number(p.element); })); });
+    const unbroken = function (id) { return gwKeys.length > 0 && gwKeys[0] === 1 && gwKeys.every(function (g) { return inGw[g].has(id); }); };
+    let TLOG = null; try { TLOG = JSON.parse(fs.readFileSync(path.join(ROOT, "data", "mc_data.json"), "utf8")).classic.transfersLog; } catch (e) { TLOG = null; }
+    const paid = function (id) { const t = (TLOG || []).filter(function (x) { return Number(x.in) === id && !FH_WEEKS.has(Number(x.gw)); }).sort(function (a, b) { return String(a.at) < String(b.at) ? -1 : 1; }).pop(); return t ? Math.round(Number(t.inCost) * 10) : null; };
+    const priceBad = function (PUR) {
+      const out = []; let h = 0, b = 0;
+      Object.keys(PUR).forEach(function (k) {
+        const id = Number(k), el = byId[id];
+        if (unbroken(id)) { h++; const want = Number(el.now_cost) - Number(el.cost_change_start); if (PUR[id] !== want) out.push(el.web_name + " priced " + PUR[id] + ", season start is " + want); return; }
+        const want = paid(id);
+        if (want == null) { if (TLOG) out.push(el.web_name + " was not held throughout and the transfers feed has no purchase for him"); return; }
+        b++; if (PUR[id] !== want) out.push(el.web_name + " priced " + PUR[id] + ", the transfers feed says " + want + " was paid");
+      });
+      return { out: out, held: h, bought: b };
+    };
+    const pb = priceBad(pur); pb.out.forEach(function (x) { bad.push(x); });
+    const held = pb.held;
+    // mutations: a holder moved a tenth, and a bought-back player priced at his season start where that differs from what was paid
+    const holder = Object.keys(pur).map(Number).filter(unbroken)[0];
+    if (holder != null) { const m1 = Object.assign({}, pur); m1[holder] = pur[holder] + 1; if (priceBad(m1).out.length !== pb.out.length + 1) bad.push("mutation missed: a holder's price moved a tenth passed"); }
+    const back = Object.keys(pur).map(Number).filter(function (id) { return !unbroken(id) && paid(id) != null && paid(id) !== Number(byId[id].now_cost) - Number(byId[id].cost_change_start); })[0];
+    if (back != null) { const m2 = Object.assign({}, pur); m2[back] = Number(byId[back].now_cost) - Number(byId[back].cost_change_start); if (priceBad(m2).out.length !== pb.out.length + 1) bad.push("mutation missed: a bought player priced at his season start passed"); }
+    // The one transfer: bank_after - bank_before === sell(out) - buy(in), exactly, with no hit.
+    let pinned = "no single-transfer week to pin";
+    if (txWeeks.length === 1 && Number(txWeeks[0].event_transfers) === 1 && Number(txWeeks[0].event_transfers_cost) === 0) {
+      const ev = Number(txWeeks[0].event);
+      const before = hist.filter(function (h) { return Number(h.event) === ev - 1; })[0];
+      const outId = LIVE.picks[String(ev - 1)].picks.map(function (p) { return Number(p.element); }).filter(function (id) { return !pur[id]; })[0];
+      const inId = LIVE.picks[String(ev)].picks.map(function (p) { return Number(p.element); }).filter(function (id) { return !LIVE.picks[String(ev - 1)].picks.some(function (q) { return Number(q.element) === id; }); })[0];
+      if (before && outId && inId) {
+        const delta = Number(txWeeks[0].bank) - Number(before.bank);
+        const outPur = Number(byId[outId].now_cost) - Number(byId[outId].cost_change_start);
+        const sell = E.sellPrice(Number(byId[outId].now_cost), outPur);
+        if (sell - pur[inId] !== delta) bad.push("the bank delta does not pin the buy: sell(" + byId[outId].web_name + ") " + sell + " - buy " + pur[inId] + " = " + (sell - pur[inId]) + ", bank moved " + delta);
+        pinned = "GW" + ev + ": bank " + before.bank + "→" + txWeeks[0].bank + " (" + delta + "), sell " + byId[outId].web_name + " at " + sell + " → buy " + byId[inId].web_name + " at " + pur[inId];
+      }
+    }
+    // And the reconciliation against the recorded value is signed and bounded by price movement,
+    // never asserted to the tenth: history value is selling value + bank at THAT deadline, and the
+    // snapshot carries one price per player rather than a price history.
+    const purSum = Object.keys(pur).reduce(function (a, k) { return a + pur[k]; }, 0);
+    const last = hist.filter(function (h) { return Number(h.event) === OWN.gw; })[0] || hist[hist.length - 1];   // E-245: the week whose fifteen he owns
+    const gap = purSum + Number(last.bank) - Number(last.value);
+    const move = Object.keys(pur).reduce(function (a, k) { return a + Math.abs(Number(byId[k].now_cost) - pur[k]); }, 0);
+    if (Math.abs(gap) > move) bad.push("the reconciliation gap " + gap + " exceeds the total price movement " + move + " — a price is wrong, not merely stale");
+    return { ok: !bad.length && held >= 1 && Object.keys(pur).length === 15,
+      detail: bad.slice(0, 3).join("; ") || held + " of 15 held without a break since GW1 priced at now_cost - cost_change_start, " + pb.bought + " bought since priced at what the transfers feed says was paid" + (TLOG ? "" : " (no block here, so not checked)") + "; mutations run: a holder moved a tenth " + (holder != null ? "yes" : "no holder to try") + ", a bought-back player at his season start " + (back != null ? "yes" : "none bought back at another price") + "; " + pinned +
+        "; purchase sum " + purSum + " + bank " + last.bank + " = " + (purSum + Number(last.bank)) + " against the GW" + last.event +
+        " value of " + last.value + ", a gap of " + gap + " tenths inside a total price movement of " + move };
+  });
+
+  // The decision ledger (roadmap F6). Its counterfactuals are realised points out of the
+  // event/{gw}/live rows in the snapshot, so they are recomputed here rather than trusted.
+  check("LIVE-LEDGER-every-row-names-a-played-gameweek-and-carries-that-gameweek's-own-points", function () {
+    const rows = E.sanitiseState(LSTATE).ledger;
+    const bad = [];
+    const TYPES = ["chip", "transfer", "captain", "xi"];
+    rows.forEach(function (r, i) {
+      const h = LIVE.history.current.filter(function (x) { return Number(x.event) === Number(r.gw); })[0];
+      if (!h) { bad.push("row " + i + " names GW" + r.gw + ", which has not been played"); return; }
+      if (Number(r.outcome) !== Number(h.points)) bad.push("row " + i + " (GW" + r.gw + " " + r.type + ") outcome " + r.outcome + " against the history's " + h.points);
+      if (TYPES.indexOf(r.type) < 0) bad.push("row " + i + " type " + r.type + " is not one of " + TYPES.join("/"));
+      if (!String(r.pick).length || !String(r.alt).length) bad.push("row " + i + " does not say what was recommended and what was done");
+      if (r.regret !== null && !isFinite(r.regret)) bad.push("row " + i + " regret " + r.regret + " is not a number");
+    });
+    const scored = rows.filter(function (r) { return r.regret !== null; });
+    return { ok: rows.length >= 4 && !bad.length && scored.length >= 3,
+      detail: bad.slice(0, 3).join("; ") || rows.length + " rows over GW" + rows[0].gw + "–GW" + rows[rows.length - 1].gw +
+        ", " + scored.length + " with a measured regret: " + rows.map(function (r) { return "GW" + r.gw + " " + r.type + " " + (r.regret === null ? "—" : r.regret); }).join(" · ") };
+  });
+
+  check("LIVE-LEDGER-the-captain-and-xi-regrets-recompute-from-the-event-live-rows", function () {
+    const rows = E.sanitiseState(LSTATE).ledger;
+    const byId = {}; LIVE.elements.forEach(function (e) { byId[e.id] = e; });
+    const pts = function (gw, id) { const g = LIVE.gw[String(gw)]; const r = g && g.elements[String(id)]; return r ? Number(r[2]) : 0; };
+    // The best legal eleven of a fifteen, scored on what actually happened, with one captain doubled.
+    const best = function (ids, gw, capId) {
+      const by = { 1: [], 2: [], 3: [], 4: [] };
+      ids.forEach(function (id) { const e = byId[id]; if (e) by[e.element_type].push({ id: id, p: pts(gw, id) }); });
+      [1, 2, 3, 4].forEach(function (t) { by[t].sort(function (a, b) { return b.p - a.p; }); });
+      let top = null;
+      E.FORMATIONS.forEach(function (f) {
+        if (by[1].length < 1 || by[2].length < f[0] || by[3].length < f[1] || by[4].length < f[2]) return;
+        let sel = [by[1][0]].concat(by[2].slice(0, f[0]), by[3].slice(0, f[1]), by[4].slice(0, f[2]));
+        if (capId && !sel.some(function (x) { return x.id === capId; })) {
+          const ct = byId[capId].element_type;
+          const inPos = sel.filter(function (x) { return byId[x.id].element_type === ct; });
+          if (!inPos.length) return;
+          const worst = inPos[inPos.length - 1];
+          sel = sel.filter(function (x) { return x.id !== worst.id; }).concat([{ id: capId, p: pts(gw, capId) }]);
+        }
+        let tot = sel.reduce(function (a, x) { return a + x.p; }, 0);
+        if (capId && sel.some(function (x) { return x.id === capId; })) tot += pts(gw, capId);
+        if (top === null || tot > top) top = tot;
+      });
+      return top;
+    };
+    const bad = [];
+    let checked = 0;
+    rows.filter(function (r) { return r.type === "xi" && r.regret !== null; }).forEach(function (r) {
+      const picks = LIVE.picks[String(r.gw)];
+      if (!picks) { bad.push("GW" + r.gw + " has no picks row"); return; }
+      const ids = picks.picks.map(function (p) { return Number(p.element); });
+      const cap = (picks.picks.filter(function (p) { return p.is_captain; })[0] || {}).element;
+      const want = best(ids, r.gw, Number(cap)) - Number(r.outcome);
+      if (want !== Number(r.regret)) bad.push("GW" + r.gw + " xi regret " + r.regret + ", recomputed " + want);
+      checked++;
+    });
+    rows.filter(function (r) { return r.type === "captain" && r.regret !== null; }).forEach(function (r) {
+      // The armband doubles, so swapping it between two players already in the eleven is worth
+      // exactly the difference in their realised points.
+      const picks = LIVE.picks[String(r.gw)];
+      const cap = Number((picks.picks.filter(function (p) { return p.is_captain; })[0] || {}).element);
+      const named = LIVE.elements.filter(function (e) { return e.web_name === String(r.pick); })[0];
+      if (!named) { bad.push("GW" + r.gw + " captain row names " + r.pick + ", who is not in the snapshot"); return; }
+      const want = pts(r.gw, named.id) - pts(r.gw, cap);
+      if (want !== Number(r.regret)) bad.push("GW" + r.gw + " captain regret " + r.regret + ", recomputed " + want + " (" + r.pick + " " + pts(r.gw, named.id) + " against " + byId[cap].web_name + " " + pts(r.gw, cap) + ")");
+      checked++;
+    });
+    return { ok: checked >= 2 && !bad.length,
+      detail: bad.slice(0, 3).join("; ") || checked + " ledger rows recomputed from the snapshot's own event-live rows and every one matched" };
+  });
+
+  // E-088 · open · the Plan tab's fallback panel quotes a cost as a literal in the markup.
+  check("LIVE-the-fallback-panel-quotes-the-written-fifteen's-own-recorded-cost", function () {
+    let ui = "", wk = "";
+    try { ui = fs.readFileSync(path.join(ROOT, "src", "ui.jsx"), "utf8"); } catch (e) { ui = ""; }
+    try { wk = fs.readFileSync(path.join(ROOT, "data", "weekly.js"), "utf8"); } catch (e) { wk = ""; }
+    const quoted = /The written plan quotes \{money\((\d+)\)\}/.exec(ui);
+    const recorded = /wildcard15_cost_written:\s*(\d+)/.exec(wk);
+    const reads = /The written plan quotes \{money\((?!\d)/.test(ui);      // reads it from the block
+    let logged = false;
+    try { logged = /^### E-088\b/m.test(fs.readFileSync(path.join(ROOT, "ERRORS.md"), "utf8")); } catch (e) { logged = false; }
+    const agrees = !!quoted && !!recorded && Number(quoted[1]) === Number(recorded[1]);
+    return { ok: reads || agrees || logged,
+      detail: "src/ui.jsx quotes " + (quoted ? quoted[1] : "nothing") + " tenths, data/weekly.js records " +
+        (recorded ? recorded[1] : "nothing") + (reads ? " — the panel reads the block" : agrees ? " — they agree" :
+        " — they disagree, and E-088 " + (logged ? "records it" : "IS MISSING from ERRORS.md")) };
+  });
+
+  // E-090: the search used to stop at three swaps and SAY SO, under a header reading "FT 4".
+  /* The week's-limit rule, restated on 11 Dec 2026 (the E-193/E-194 class, a second time after E-204).
+     E-204 replaced "four or more swaps at FT4 on the live data" with "four or more at FT4, or four or more with £10m more in the
+     bank". That still pinned a fact of the day: that some fourth swap clears C1 rule 1 once money is no object. On the GW15
+     state none does. With the bank lifted the search makes three swaps and every further one in its reach is refused by a
+     gate of the game or of the manager's own protocol (the sell rule's gain above 4, three per club), none by the bank and
+     none by a count, so the engine stops exactly where it should and the check read that as the E-090 cap.
+     What must hold in every state:
+       (1) structure, per row: the week allows FT + 1 with one hit, capped at five (N1); the exhaustive search is limited to
+           min(week, MAX_SWAPS); the plan never exceeds the week; a hit is 4 per paid swap; and the engine's own cap is five.
+       (2) nothing left on the table: wherever the week's limit is above the search's and the best plan stops short of it,
+           this suite's own count of the single further swaps in the search's stated reach (the eight remaining players it
+           would sell first, the eight best eligible candidates at each one's position) finds none that passes every gate
+           (three per club, two in from one club, C1 rule 1 pair by pair, the bank) and raises the plan's value. A plan
+           that stops with such a swap in reach stopped on a count, which is E-090.
+     The witness the old check wanted from the live data (a plan past three swaps) is now planted: the same live context
+     with his fifteen rated far below every player and a bank that never binds, where a fourth and a fifth swap certainly
+     pay. The real engine must reach past three there, and each mutant below must be caught there. On the live state a
+     mutation is asserted only where the live state can carry it: a mutant that misreports the week's limit is caught there
+     in every state; one that only leaves a paying swap behind needs a plan past three, and otherwise the skip is named. */
+  const WEEK_CAP = 5;                  // a rule of the game (N1): free transfers bank to five, so the week's limit is capped at five
+  const SELL_GAIN = 4, HIT = 4, IN_PER_CLUB = 2, REACH = 8;   // C1 rule 1, a hit, C2's two-in-from-one-club gate, the greedy step's reach
+  const LIFT = 100;                    // £10m in tenths: E-204's probe, never an expectation and never advice
+  const PLANT_XP5 = -100, PLANT_BANK = 1000000;   // planted, not observed: below any player by far more than the sell rule's 4; a bank no plan can exhaust
+  const bestPlan = function (tp) {     // the best plan the search found: the shipped one, or on a hold the one kept at the head of alternatives (E-231)
+    if (tp.moves.length) return { k: tp.k, moves: tp.moves, held: false };
+    return tp.alternatives[0] ? { k: tp.alternatives[0].k, moves: tp.alternatives[0].moves, held: true } : { k: 0, moves: [], held: true };
+  };
+  /* This suite's own count, written from the rules and not from the search: every single further swap on top of `moves`,
+     judged by the gates. Only the gates' inputs come from the engine (who is a forced or protected sell, who is an eligible
+     candidate); which swaps exist, which pass and which pay is counted here. */
+  const furtherSwaps = function (ctx, st, moves) {
+    const squad = st.squad.map(function (s) { return Number(s.id); }), inSquad = {}, pur = {}, forced = {}, prot = {};
+    squad.forEach(function (id) { inSquad[id] = true; });
+    st.squad.forEach(function (s) { pur[Number(s.id)] = s.purchase; });
+    E.sellCandidates(squad, ctx).forEach(function (s) { if (s.forced) forced[s.id] = true; else if (s.konsa) prot[s.id] = true; });
+    const typ = function (id) { return Number(ctx.els[id].element_type); }, xp = function (id) { return ctx.xp[id].xp5; };
+    const FT = Number(st.ft), bank = Number(st.bank), cand = { 1: [], 2: [], 3: [], 4: [] };
+    ctx.elList.forEach(function (el) {
+      if (inSquad[el.id] || !cand[typ(el.id)]) return;
+      const fl = ctx.flags[el.id], gs = ctx.gwStats[el.id];
+      if (fl.status !== "a" || fl.flagged || !gs || gs.starts_last3 === 0 || ctx.xp[el.id].pstart < 0.5 || E.convergenceRisk(el.id, ctx).risk) return;
+      cand[typ(el.id)].push(el.id);
+    });
+    [1, 2, 3, 4].forEach(function (p) { cand[p].sort(function (a, b) { return xp(b) - xp(a); }); });
+    const judge = function (outs, ins) {
+      const after = squad.filter(function (id) { return outs.indexOf(id) < 0; }).concat(ins);
+      if (!E.legal15(after, ctx.els, 1e9).ok) return { why: "club" };
+      const from = {}; ins.forEach(function (id) { const c = ctx.els[id].team; from[c] = (from[c] || 0) + 1; });
+      if (Object.keys(from).some(function (c) { return from[c] > IN_PER_CLUB; })) return { why: "club" };
+      let gain = 0;
+      for (let p = 1; p <= 4; p++) {
+        const byXp = function (a, b) { return xp(a) - xp(b); };
+        const o = outs.filter(function (id) { return typ(id) === p; }).sort(byXp), i = ins.filter(function (id) { return typ(id) === p; }).sort(byXp);
+        if (o.length !== i.length) return { why: "shape" };
+        for (let j = 0; j < o.length; j++) { const g = xp(i[j]) - xp(o[j]); if (!forced[o[j]] && g <= SELL_GAIN) return { why: "sell" }; gain += g; }
+      }
+      let left = bank;
+      outs.forEach(function (id) { left += E.sellPrice(Number(ctx.els[id].now_cost), pur[id]); });
+      ins.forEach(function (id) { left -= Number(ctx.els[id].now_cost); });
+      if (left < 0) return { why: "bank" };
+      return { value: gain - Math.max(0, outs.length - FT) * HIT };
+    };
+    const outs0 = moves.map(function (m) { return m.out; }), ins0 = moves.map(function (m) { return m.in; });
+    const now = moves.length ? judge(outs0, ins0) : { value: 0 };
+    const rest = squad.filter(function (id) { return outs0.indexOf(id) < 0 && !prot[id]; })
+      .sort(function (a, b) { return ((forced[a] ? 0 : 1) - (forced[b] ? 0 : 1)) || (xp(a) - xp(b)); });
+    const tally = { sell: 0, club: 0, bank: 0, shape: 0, nopay: 0, pays: 0 }, pays = [];
+    let beyond = 0, reach = 0;
+    rest.forEach(function (o, oi) {
+      cand[typ(o)].forEach(function (c, ci) {
+        if (ins0.indexOf(c) >= 0) return;
+        const r = judge(outs0.concat([o]), ins0.concat([c]));
+        const why = r.why || (now.why || !(r.value > now.value + 1e-9) ? "nopay" : "pays");
+        if (oi < REACH && ci < REACH) { reach++; tally[why]++; if (why === "pays") pays.push(ctx.els[o].web_name + " for " + ctx.els[c].web_name); }
+        else if (why === "pays") beyond++;
+      });
+    });
+    return { reach: reach, tally: tally, pays: pays, beyond: beyond };
+  };
+  const tallySay = function (f) {
+    return "of the " + f.reach + " further swaps in the search's reach, " + f.tally.sell + " fail the sell rule's gain of " + SELL_GAIN + ", " + f.tally.club + " the club limits, " +
+      f.tally.bank + " the bank" + (f.tally.nopay ? ", " + f.tally.nopay + " do not pay" : "") + " and " + f.tally.pays + " pass and pay" + (f.beyond ? " (" + f.beyond + " more pass beyond its reach: reported, not asserted)" : "");
+  };
+  /* The rule on one engine, one context and one state. `Eng` is the engine under test (a mutant in the mutation checks);
+     the limits it is held to are the game's and the real engine's, never its own. */
+  const weekRule = function (Eng, ctx, st) {
+    const ft = Number(st.ft), tp = Eng.transferProtocol(st, ctx), week = Math.min(ft + 1, WEEK_CAP), best = bestPlan(tp), faults = [];
+    if (tp.weekLimit !== week) faults.push({ code: "week", say: "FT" + ft + " reports a week's limit of " + tp.weekLimit + " where the game allows " + week });
+    if (tp.searchLimit !== Math.min(week, E.MAX_SWAPS)) faults.push({ code: "search", say: "FT" + ft + " search limit " + tp.searchLimit });
+    if (tp.k > week || best.k > week) faults.push({ code: "over", say: "FT" + ft + " plans " + Math.max(tp.k, best.k) + " swaps in a week of " + week });
+    if (tp.hits !== Math.max(0, tp.k - ft) * HIT) faults.push({ code: "hits", say: "FT" + ft + " " + tp.k + " swaps priced at a hit of " + tp.hits });
+    let further = null;
+    if (week > E.MAX_SWAPS && best.k >= 1 && best.k < week) {
+      further = furtherSwaps(ctx, st, best.moves);
+      if (further.pays.length) faults.push({ code: "short", say: "FT" + ft + " stops at " + best.k + " of " + week + " with " + further.pays.length + " further swaps in reach that pass every gate and pay (" + further.pays.slice(0, 2).join("; ") + ")" });
+    }
+    return { ft: ft, tp: tp, week: week, best: best, faults: faults, further: further };
+  };
+  const has = function (r, code) { return r.faults.some(function (f) { return f.code === code; }); };
+  const faultsSay = function (list) { return list.reduce(function (a, r) { return a.concat(r.faults.map(function (f) { return f.say; })); }, []).join("; "); };
+  const plantCtx = function (Eng) {
+    const c = Eng.buildCtx(LIVE, LSTATE, LIVE.fetched_at);
+    (LSTATE.squad || []).forEach(function (s) { c.xp[s.id] = Object.assign({}, c.xp[s.id], { xp5: PLANT_XP5 }); });
+    return c;
+  };
+  const plantState = function (ft) { return Object.assign({}, LSTATE, { ft: ft, bank: PLANT_BANK }); };
+  const mutantEngine = function (anchor, to) {
+    const src = fs.readFileSync(path.join(ROOT, "src", "engine.js"), "utf8");
+    if (src.split(anchor).length !== 2) return { err: "the anchor \"" + anchor + "\" is not in engine.js exactly once" };
+    const m = { exports: {} };
+    (new Function("module", "exports", src.replace(anchor, to)))(m, m.exports);
+    return { E: m.exports };
+  };
+  const liveAt4 = function (Eng, ctx) { return [weekRule(Eng, ctx, Object.assign({}, LSTATE, { ft: 4 })), weekRule(Eng, ctx, Object.assign({}, LSTATE, { ft: 4, bank: Number(LSTATE.bank) + LIFT }))]; };
+  const PCTX = plantCtx(E);
+  // each of these is one fact about the real engine, used by several checks below: worked out once
+  const once = function (fn) { let v, done = false; return function () { if (!done) { v = fn(); done = true; } return v; }; };
+  const realLive4 = once(function () { return liveAt4(E, LCTX); });                                                  // FT4 at his bank, and with £10m more (E-204's probe)
+  const realPlanted = once(function () { return [3, 4, 5].map(function (ft) { return weekRule(E, PCTX, plantState(ft)); }); });
+  check("LIVE-the-transfer-plan-reaches-the-week's-limit-not-the-search's", function () {
+    const rows = [0, 1, 2, 3, 4, 5].map(function (ft) { return ft === 4 ? realLive4()[0] : weekRule(E, LCTX, Object.assign({}, LSTATE, { ft: ft })); });
+    const rich = realLive4()[1];                                                                              // E-204's probe
+    const all = rows.concat([rich]), ok = E.MAX_GREEDY_SWAPS === WEEK_CAP && all.every(function (r) { return r.faults.length === 0; });
+    const at4 = rows[4].best.k > E.MAX_SWAPS ? "at FT4 the plan goes past the search's three"
+      : rich.best.k > E.MAX_SWAPS ? "at FT4 the bank binds: with £10m more the same search makes " + rich.best.k + " swaps"
+      : "at FT4 nothing further pays: at his bank " + (rows[4].further ? tallySay(rows[4].further) : "the plan is at the limit") + "; with £10m more it makes " + rich.best.k + " and " + (rich.further ? tallySay(rich.further) : "is at the limit");
+    console.log("  week's-limit rule (E-090, E-204): " + at4);
+    return { ok: ok, detail: rows.map(function (r) { return "FT" + r.ft + "→" + r.tp.k + "/" + r.week + " (hit " + r.tp.hits + ")"; }).join(" · ") +
+      " · search limit " + E.MAX_SWAPS + ", week limit at FT4 " + rows[4].tp.weekLimit + ", engine cap " + E.MAX_GREEDY_SWAPS + " · " + at4 + (ok ? "" : " · FAULTS: " + faultsSay(all)) };
+  });
+  // The old state, planted: a paying fourth and fifth swap certainly exist, so the real engine must go past the search's three.
+  check("LIVE-planted-a-fifteen-rated-far-below-every-player-with-a-bank-that-never-binds-goes-past-three-swaps", function () {
+    const rows = realPlanted();
+    const ok = rows.every(function (r) { return r.faults.length === 0; }) && rows[1].best.k > E.MAX_SWAPS;
+    return { ok: ok, detail: rows.map(function (r) { return "FT" + r.ft + "→" + r.best.k + "/" + r.week + (r.best.held ? " (held)" : ""); }).join(" · ") +
+      (rows[1].best.k > E.MAX_SWAPS ? "" : rows[1].further && rows[1].further.pays.length ? " · the search stops at " + rows[1].best.k + " where a further swap pays: " + tallySay(rows[1].further)
+        : " · the planted state has no fourth swap that pays, so this fixture has no target: " + (rows[1].further ? tallySay(rows[1].further) : "no plan at all")) +
+      (faultsSay(rows) ? " · FAULTS: " + faultsSay(rows) : "") };
+  });
+  // E-204's mutation: the same rule run on a copy of the engine with the E-090 cap put back (the greedy limit set to
+  // the search limit) must go red: on the planted state always, on its reported limit and on the swaps it leaves in
+  // reach alike. On the live state it has two halves (restated 11 Dec 2026, the review of the GW15 restatement): the
+  // reported limit ("week") applies in every state, because the week's limit is FT + 1 capped at five whatever the squad
+  // holds, so it is run and asserted on both live rows always; the swaps left in reach ("short") apply only where the live
+  // state holds a plan past three (E-204's own assertion), and are a named skip otherwise.
+  check("LIVE-E204-mutation-the-E090-cap-put-back-fails-the-week's-limit-rule", function () {
+    const M = mutantEngine("var MAX_GREEDY_SWAPS = 5;", "var MAX_GREEDY_SWAPS = MAX_SWAPS;");
+    if (M.err) return { ok: false, detail: M.err };
+    const real = realPlanted()[1], mut = weekRule(M.E, plantCtx(M.E), plantState(4));
+    const planted = real.faults.length === 0 && real.best.k > E.MAX_SWAPS && has(mut, "week") && has(mut, "short") && mut.best.k <= E.MAX_SWAPS;
+    const liveReal = realLive4(), target = liveReal.map(function (r) { return r.best.k > E.MAX_SWAPS; });
+    const liveMut = liveAt4(M.E, M.E.buildCtx(LIVE, LSTATE, LIVE.fetched_at));
+    // the "week" half, every state: both live rows (FT4 at his bank, and with £10m more) report the mutant's limit of three
+    // where the game allows five, and the real engine reports none
+    const liveWeek = liveMut.every(function (r) { return has(r, "week"); }) && liveReal.every(function (r) { return !has(r, "week"); });
+    let liveShort = true, liveSay = "; on the live state the mutant reports a week's limit of " + liveMut.map(function (r) { return r.tp.weekLimit; }).join(" and ") + " at FT4 (the game allows " + liveMut[0].week + "): " + (liveWeek ? "caught on both rows" : "NOT caught on both rows");
+    if (target[0] || target[1]) {
+      liveShort = liveMut.every(function (r, i) { return !target[i] || (has(r, "short") && r.best.k <= E.MAX_SWAPS); });
+      liveSay += "; the real engine makes " + liveReal[0].best.k + " (" + liveReal[1].best.k + " with £10m more) and the mutant " + liveMut[0].best.k + " (" + liveMut[1].best.k + "), the swaps it leaves " + (liveShort ? "caught" : "NOT caught");
+    } else {
+      liveSay += "; its \"short\" half skipped by name on the live state";
+      console.log("SKIP LIVE-E204-mutation, the \"short\" half on the live state — at FT4 no plan goes past three swaps, at his bank (" + liveReal[0].best.k + ") or with £10m more (" + liveReal[1].best.k +
+        "), because nothing further pays there, so the cap leaves no paying swap behind; the \"week\" half is asserted on both live rows, and both halves on the planted state");
+    }
+    return { ok: planted && liveWeek && liveShort, detail: "planted, FT4: the real engine makes " + real.best.k + " swaps with " + (real.faults.length ? "faults [" + real.faults.map(function (f) { return f.code; }).join(",") + "]" : "no fault") + "; with the cap put back " + mut.best.k + ", faults [" + mut.faults.map(function (f) { return f.code; }).join(",") + "] (" +
+      (has(mut, "week") && has(mut, "short") ? "red on the limit it reports and on the swaps it leaves, as it must" : "the mutation is NOT caught on both counts") + ")" + liveSay };
+  });
+  // Two mutants the reported limit cannot see: the week's limit still reads five, and the search stops on a count anyway.
+  [["LIVE-planted-mutation-the-greedy-step-switched-off-is-caught-though-the-limit-still-reads-five", "if (weekK > MAX_SWAPS && plans.length) {", "if (false && plans.length) {"],
+    ["LIVE-planted-mutation-the-greedy-step-stopping-one-swap-short-is-caught-though-the-limit-still-reads-five", "for (var step = 0; step < weekK && grown.moves.length < weekK; step++) {", "for (var step = 0; step < weekK && grown.moves.length < weekK - 1; step++) {"]].forEach(function (row) {
+    check(row[0], function () {
+      const M = mutantEngine(row[1], row[2]);
+      if (M.err) return { ok: false, detail: M.err };
+      const real = realPlanted()[1], mut = weekRule(M.E, plantCtx(M.E), plantState(4));
+      const liveMut = liveAt4(M.E, M.E.buildCtx(LIVE, LSTATE, LIVE.fetched_at)), liveReal = realLive4();
+      const sameOnLive = liveMut.every(function (r, i) { return r.best.k === liveReal[i].best.k && r.faults.length === 0; });
+      if (sameOnLive) console.log("SKIP " + row[0] + " on the live state — the mutant makes the engine's own plan there (" + liveReal[0].best.k + " swaps, " + liveReal[1].best.k + " with £10m more): nothing further pays, so there is nothing for it to drop; asserted on the planted state");
+      const ok = real.faults.length === 0 && real.best.k === real.week && !has(mut, "week") && has(mut, "short") && mut.best.k < real.best.k &&
+        (sameOnLive || liveMut.some(function (r) { return has(r, "short"); }));
+      return { ok: ok, detail: "planted, FT4: the real engine makes " + real.best.k + " of " + real.week + (real.best.k === real.week ? "" : " (short of the week's limit, so this mutant has no target on the planted state)") +
+        "; the mutant " + mut.best.k + ", reported limit " + mut.tp.weekLimit + ", faults [" + mut.faults.map(function (f) { return f.code; }).join(",") + "]" +
+        (sameOnLive ? "; live state skipped by name" : "; on the live state the mutant differs and is " + (liveMut.some(function (r) { return has(r, "short"); }) ? "caught" : "NOT caught")) };
+    });
+  });
+  // Greedy has to pay for itself: a plan grown past three swaps never scores worse than the plan
+  // it grew from, or the extension is costing points to look busy.
+  check("LIVE-growing-a-plan-past-three-swaps-never-lowers-its-value", function () {
+    const three = E.transferProtocol(Object.assign({}, LSTATE, { ft: 2 }), LCTX);   // week limit 3
+    const five = E.transferProtocol(Object.assign({}, LSTATE, { ft: 4 }), LCTX);    // week limit 5
+    /* (4 Dec 2026, ERRORS.md E-231) Restated on the plan the search found, not the plan it shipped. C2 step 4 holds when the
+       best plan leads the next genuinely different one by under 0.8, and a hold ships nothing (k 0, value 0), keeping the
+       best plan it considered at the head of `alternatives`. With four free transfers the two best five-swap plans were
+       that close (GW14), so the shipped value was 0 against 18.46 at two free transfers, and this check read a hold as the
+       search losing points. What must not fall as the limit widens is the best plan considered. */
+    const best = function (tp) { return tp.moves.length ? { k: tp.k, value: tp.value, held: false } : tp.alternatives[0] ? { k: tp.alternatives[0].k, value: tp.alternatives[0].value, held: true } : { k: 0, value: 0, held: true }; };
+    const grows = function (a, b) { const x = best(a), y = best(b); return y.k >= x.k && y.value >= x.value - 1e-9 && [a, b].every(function (tp) { return tp.moves.length > 0 || tp.confidence === "hold" || tp.confidence === "LOW"; }); };
+    const b3 = best(three), b5 = best(five);
+    // mutation: the wider search's best plan priced a point under the narrower one's is caught, shipped or held
+    const worse = five.moves.length ? Object.assign({}, five, { value: b3.value - 1 }) : Object.assign({}, five, { alternatives: [Object.assign({}, five.alternatives[0] || { k: b3.k, moves: [] }, { value: b3.value - 1 })].concat(five.alternatives.slice(1)) });
+    const ok = grows(three, five) && !grows(three, worse);
+    return { ok: ok, detail: "at FT2 the best plan is " + b3.k + " swaps worth " + r2(b3.value) + (b3.held ? " (held: margin " + r2(three.margin) + ")" : "") +
+      "; at FT4 " + b5.k + " swaps worth " + r2(b5.value) + (b5.held ? " (held: margin " + r2(five.margin) + ", so nothing is shipped)" : "") + "; a best plan a point lower is caught: " + !grows(three, worse) };
+  });
+  // And a forced sell the plan declines to make is named with its reason, not left silent (E-082).
+  check("LIVE-a-forced-sell-the-plan-keeps-is-named-with-its-reason", function () {
+    const tp = E.transferProtocol(null, LCTX);
+    const soldIds = tp.moves.map(function (m) { return m.out; });
+    const kept = (tp.forced || []).filter(function (f) { return soldIds.indexOf(f.id) < 0; });
+    const named = (tp.keptForced || []).map(function (f) { return f.id; }).sort(function (a, b) { return a - b; }).join(",");
+    const want = kept.map(function (f) { return f.id; }).sort(function (a, b) { return a - b; }).join(",");
+    const onScreen = !kept.length || tp.reasons.some(function (r) { return /kept despite the flag/.test(r); });
+    return { ok: named === want && onScreen,
+      detail: (tp.forced || []).length + " forced, " + kept.length + " kept: " +
+        ((tp.keptForced || []).map(function (f) { return f.name + " (" + f.reason + ")"; }).join(", ") || "none") +
+        (onScreen ? " — on screen" : " — NOT on screen") };
+  });
+
   check("LIVE-deadline-is-read-from-is_next-never-hard-coded", function () {
     const nextEv = LIVE.events.filter(function (e) { return e.is_next; })[0];
     return { ok: !!nextEv && LCTX.deadline === nextEv.deadline_time && LCTX.nextEvent === nextEv.id, detail: "events[is_next] GW" + (nextEv ? nextEv.id : "?") + " " + (nextEv ? nextEv.deadline_time : "?") + " · ctx " + LCTX.nextEvent + " " + LCTX.deadline };
   });
+  // ================================================================ draft league (C5 · F2)
+  //
+  // Driven from qa/fixtures/draft/ — verbatim public responses recorded on 11 Sep 2026 —
+  // through data/draft_league.cjs, the same shaping function data/fetch_live.cjs runs.
+  // No suite touches the network.
+
+  const DF = require("./fixtures/draft_fixture.cjs");
+  const DF_RAW1 = DF.raw(1);
+  const DF_RAW100 = DF.raw(100);
+  const L1 = DF.withLeague(LIVE, 1, { meEntryId: 1 });
+  const L100 = DF.withLeague(LIVE, 100, {});
+  const L1_CTX = E.buildCtx(L1, LSTATE, LIVE.fetched_at);
+  const L100_CTX = E.buildCtx(L100, LSTATE, LIVE.fetched_at);
+  // E-125: "without a league" is constructed, never assumed of the shipped snapshot — which carries the manager's own
+  // league since he supplied it in state/kwezi.json. The league half is emptied with the fetcher's own
+  // emptyDraftLeague() (the exact shape data/fetch_live.cjs writes when no id is known) and the state's league and
+  // entry ids are cleared, so this is the no-league path whatever the snapshot holds.
+  const NO_LEAGUE_LIVE = (function () {
+    const L = JSON.parse(JSON.stringify(LIVE));
+    L.draft = Object.assign({}, L.draft, require(path.join(ROOT, "data", "draft_league.cjs")).emptyDraftLeague(), { league_id: null });
+    return L;
+  })();
+  const NO_LEAGUE_STATE = (function () {
+    const s = JSON.parse(JSON.stringify(LSTATE || {}));
+    s.draft = Object.assign({}, s.draft || {}, { league_id: null, entry_id: null, league_input: null });
+    return s;
+  })();
+  const NO_LEAGUE_CTX = E.buildCtx(NO_LEAGUE_LIVE, NO_LEAGUE_STATE, LIVE.fetched_at);
+
+  check("DRAFT-league-input-reads-an-address-an-id-and-an-entry", function () {
+    const cases = [
+      ["https://draft.premierleague.com/league/1/standings", "league", 1],
+      ["https://draft.premierleague.com/leagues/26474/details", "league", 26474],
+      ["https://draft.premierleague.com/entry/1/event/3", "entry", 1],
+      ["  1234  ", "unknown", 1234],
+      ["league 99 of mine", "unknown", 99]
+    ];
+    const bad = [];
+    cases.forEach(function (c) {
+      const r = E.draftLeagueInput(c[0]);
+      if (!r.ok || r.kind !== c[1] || r.id !== c[2]) bad.push(JSON.stringify(c[0]) + " → " + JSON.stringify(r));
+    });
+    ["", "   ", "no digits here", "12345678901234", new Array(500).join("9")].forEach(function (x) {
+      const r = E.draftLeagueInput(x);
+      if (r.ok) bad.push(JSON.stringify(String(x).slice(0, 20)) + " was accepted: " + JSON.stringify(r));
+    });
+    return { ok: bad.length === 0, detail: bad.join("; ") || cases.length + " accepted forms and 5 rejected ones all read as documented" };
+  });
+
+  check("DRAFT-fixture-league-1-shapes-into-fourteen-fifteens", function () {
+    const d = L1.draft;
+    const sizes = Object.keys(d.rosters).map(function (k) { return d.rosters[k].length; });
+    const ok = d.entries.length === 14 && Object.keys(d.rosters).length === 14 &&
+      sizes.every(function (n) { return n === 15; }) && d.counts.owned === 210 &&
+      d.freeAgents.length === d.counts.freeAgents && d.matches.length > 0 && d.standings.length === 14;
+    return { ok: ok, detail: d.entries.length + " teams, " + Object.keys(d.rosters).length + " rosters of " +
+      (sizes.join("/") || "none") + ", " + d.counts.owned + " owned, " + d.freeAgents.length + " free agents, " +
+      d.matches.length + " fixtures, " + d.standings.length + " standings rows, " + d.unjoined + " draft element(s) the snapshot cannot join" };
+  });
+
+  // E-063. element_status[].owner is an ENTRY id, not a league-entry id. The fixture proves
+  // the trap is live (three owners in league 1 are not league-entry ids at all) and that the
+  // shaped block speaks league-entry ids throughout.
+  check("E063-element-status-owner-is-an-entry-id-and-is-translated", function () {
+    const details = DF_RAW1.details, status = DF_RAW1.status;
+    const leagueEntryIds = {}; details.league_entries.forEach(function (e) { leagueEntryIds[e.id] = true; });
+    const entryToLeagueEntry = {}; details.league_entries.forEach(function (e) { if (e.entry_id) entryToLeagueEntry[e.entry_id] = e.id; });
+    const owners = {}; status.element_status.forEach(function (r) { if (r.owner !== null) owners[r.owner] = true; });
+    const rawOwners = Object.keys(owners).map(Number);
+    const trapped = rawOwners.filter(function (o) { return !leagueEntryIds[o]; });
+    if (!trapped.length) return { ok: false, detail: "the fixture no longer contains an owner that is not a league-entry id, so this check cannot prove the translation" };
+    const bad = [];
+    L1.draft.ownership.forEach(function (row) {
+      if (row.owner === null) return;
+      if (!leagueEntryIds[row.owner]) bad.push("code " + row.code + " owned by " + row.owner + ", which is not a league-entry id");
+    });
+    // and the translation lands on the right team: a trapped entry id maps to its league entry
+    trapped.forEach(function (o) {
+      const want = entryToLeagueEntry[o];
+      const got = L1.draft.rosters[String(want)];
+      if (!got || got.length !== 15) bad.push("entry id " + o + " should become league entry " + want + " with fifteen players");
+    });
+    return { ok: bad.length === 0, detail: bad.join("; ") ||
+      "raw owners " + trapped.join(", ") + " are entry ids and not league-entry ids; all " + L1.draft.ownership.filter(function (r) { return r.owner !== null; }).length +
+      " owned rows carry a league-entry id after shaping" };
+  });
+
+  check("DRAFT-pool-is-free-agents-only-and-excludes-every-rostered-code", function () {
+    const pool = E.draftPool(L1_CTX);
+    const rostered = {};
+    Object.keys(L1_CTX.draft.rosters).forEach(function (k) { L1_CTX.draft.rosters[k].forEach(function (c) { rostered[c] = k; }); });
+    const free = {}; L1_CTX.draft.freeAgents.forEach(function (c) { free[c] = true; });
+    const owned = pool.filter(function (p) { return rostered[p.code]; });
+    const notFree = pool.filter(function (p) { return !free[p.code]; });
+    // element-status "a" is claimability; elements[].status is fitness. A free agent can be
+    // claimable and injured, so the pool membership test is the first and eligibility uses both.
+    const statusBad = pool.filter(function (p) { return p.poolStatus !== "a"; });
+    const unfit = pool.filter(function (p) { return p.status !== "a"; });
+    const unfitEligible = unfit.filter(function (p) { return p.eligible; });
+    const sorted = pool.every(function (p, i) {
+      if (!i) return true;
+      const q = pool[i - 1];
+      return (Number(q.eligible) > Number(p.eligible)) || (q.eligible === p.eligible && q.ev >= p.ev - 1e-9);
+    });
+    const elig = pool.filter(function (p) { return p.eligible; });
+    const eligBad = elig.filter(function (p) { return p.starts_last3 < 3; });
+    return {
+      ok: pool.length > 0 && !owned.length && !notFree.length && !statusBad.length && sorted && !eligBad.length && !unfitEligible.length,
+      detail: pool.length + " free agents, " + elig.length + " of them with three starts of three; " +
+        owned.length + " owned by somebody, " + notFree.length + " outside the free-agent list, " + statusBad.length +
+        " not claimable; " + unfit.length + " claimable but carrying a fitness flag, of which " + unfitEligible.length +
+        " wrongly marked eligible; ranking descending within the eligible groups: " + sorted +
+        "; top three " + pool.slice(0, 3).map(function (p) { return p.web_name + " " + p.ev.toFixed(1); }).join(", ")
+    };
+  });
+
+  // A corrupted snapshot: the freeAgents list is made to contain a player the ownership map
+  // says is rostered. The pool is derived from ownership, so he must not appear — the guard
+  // this proves could not fail while the pool merely read the list (mutation-checked).
+  check("DRAFT-a-wrong-free-agent-list-cannot-put-an-owned-player-in-the-pool", function () {
+    const bent = JSON.parse(JSON.stringify(L1));
+    const victimOwner = Object.keys(bent.draft.rosters)[0];
+    const victim = bent.draft.rosters[victimOwner][0];
+    bent.draft.freeAgents = bent.draft.freeAgents.concat([victim]);
+    const c = E.buildCtx(bent, LSTATE, LIVE.fetched_at);
+    const pool = E.draftPool(c);
+    const claims = E.draftWaivers(null, c);
+    const inPool = pool.filter(function (p) { return p.code === victim; });
+    const claimed = claims.filter(function (x) { return x.in === victim; });
+    return { ok: pool.length > 0 && !inPool.length && !claimed.length,
+      detail: "code " + victim + " (owned by league entry " + victimOwner + ") was pushed into freeAgents; the pool of " +
+        pool.length + " contains him " + inPool.length + " times and the claims " + claimed.length + " times" };
+  });
+
+  check("DRAFT-a-claim-is-never-for-a-player-somebody-owns", function () {
+    const claims = E.draftWaivers(null, L1_CTX);
+    const rostered = {};
+    Object.keys(L1_CTX.draft.rosters).forEach(function (k) { L1_CTX.draft.rosters[k].forEach(function (c) { rostered[c] = Number(k); }); });
+    const me = L1_CTX.draft.me.leagueEntryId;
+    const mine = {}; (L1_CTX.draft.rosters[me] || []).forEach(function (c) { mine[c] = true; });
+    const bad = [];
+    claims.forEach(function (c) {
+      if (rostered[c.in]) bad.push(c.inName + " is owned by league entry " + rostered[c.in]);
+      if (!mine[c.out]) bad.push(c.outName + " is not on your fifteen");
+      if (c.pool !== "api") bad.push(c.inName + " was claimed from the assumed pool while a real one exists");
+      if (c.roster !== "api") bad.push("the roster behind the claim came from " + c.roster);
+    });
+    let seenUnforced = false;
+    claims.forEach(function (c) { if (c.forced && seenUnforced) bad.push("a forced replacement ranks below an upgrade"); if (!c.forced) seenUnforced = true; });
+    return { ok: claims.length > 0 && !bad.length, detail: bad.join("; ") ||
+      claims.length + " claims, all from the real pool: " + claims.map(function (c) { return c.priority + ". " + c.outName + " to " + c.inName + " " + c.gain.toFixed(1) + (c.forced ? " forced" : ""); }).join(" · ") };
+  });
+
+  check("DRAFT-waiver-order-is-the-league-s-own-waiver-pick", function () {
+    const wo = E.waiverOrder(L1_CTX);
+    const want = DF_RAW1.details.league_entries.slice().sort(function (a, b) {
+      const pa = a.waiver_pick === null || a.waiver_pick === undefined ? Infinity : a.waiver_pick;
+      const pb = b.waiver_pick === null || b.waiver_pick === undefined ? Infinity : b.waiver_pick;
+      return (pa - pb) || (a.id - b.id);
+    }).map(function (e) { return e.id; });
+    const got = wo.order.map(function (r) { return r.leagueEntryId; });
+    const meRow = DF_RAW1.details.league_entries.filter(function (e) { return e.id === L1_CTX.draft.me.leagueEntryId; })[0];
+    const minePos = want.indexOf(meRow.id) + 1;
+    const ok = wo.ok && JSON.stringify(got) === JSON.stringify(want) && wo.mine &&
+      wo.mine.position === minePos && wo.mine.of === want.length && wo.mine.waiverPick === meRow.waiver_pick;
+    return { ok: ok, detail: "order " + got.join(",") + " against the API's waiver_pick order " + want.join(",") +
+      "; you claim " + (wo.mine ? wo.mine.position + " of " + wo.mine.of + " on waiver pick " + wo.mine.waiverPick : "unknown") };
+  });
+
+  check("DRAFT-league-100-empty-seat-owns-nothing-and-claims-last", function () {
+    const seat = DF_RAW100.details.league_entries.filter(function (e) { return e.entry_id === null; })[0];
+    if (!seat) return { ok: false, detail: "the league 100 fixture no longer has a team without an entry id" };
+    const wo = E.waiverOrder(L100_CTX);
+    const last = wo.order[wo.order.length - 1];
+    const roster = E.draftRosterOf(seat.id, L100_CTX);
+    const ok = wo.ok && wo.order.length === 10 && last.leagueEntryId === seat.id && roster.length === 0 && !wo.mine;
+    return { ok: ok, detail: "league entry " + seat.id + " has no entry id, owns " + roster.length + " players and sits " +
+      (last ? last.position : "?") + " of " + wo.order.length + "; whose team is whose is unknown, so mine is " + JSON.stringify(wo.mine) };
+  });
+
+  check("DRAFT-h2h-opponent-comes-from-the-league-s-matches", function () {
+    const gw = L1_CTX.nextEvent;
+    const wanted = {};
+    DF_RAW1.details.matches.forEach(function (m) {
+      if (Number(m.event) !== gw) return;
+      wanted[m.league_entry_1] = m.league_entry_2;
+      wanted[m.league_entry_2] = m.league_entry_1;
+    });
+    const bad = [];
+    let n = 0;
+    L1.draft.entries.forEach(function (e) {
+      const snap = DF.asTeam(LIVE, 1, e.leagueEntryId);
+      const c = E.buildCtx(snap, LSTATE, LIVE.fetched_at);
+      const h = E.h2hOpponent(c, gw);
+      n++;
+      if (!h.ok) { bad.push(e.name + ": " + h.note); return; }
+      if (h.opponent.leagueEntryId !== wanted[e.leagueEntryId]) {
+        bad.push(e.name + " → " + h.opponent.leagueEntryId + ", the API says " + wanted[e.leagueEntryId]);
+      }
+    });
+    return { ok: n === 14 && !bad.length, detail: bad.join("; ") || n + " teams, every GW" + gw + " opponent matches the league's own fixture list" };
+  });
+
+  check("DRAFT-h2h-margin-is-antisymmetric-because-the-draws-are-shared", function () {
+    const gw = L1_CTX.nextEvent;
+    const margin = {};
+    L1.draft.entries.forEach(function (e) {
+      const c = E.buildCtx(DF.asTeam(LIVE, 1, e.leagueEntryId), LSTATE, LIVE.fetched_at);
+      const p = E.h2hProjection(c, {});
+      margin[e.leagueEntryId] = p.ok ? { m: p.margin, opp: p.opponent.leagueEntryId, mine: p.mine.mean, theirs: p.theirs.mean, dist: p.marginDist } : null;
+    });
+    const bad = [];
+    Object.keys(margin).forEach(function (k) {
+      const a = margin[k];
+      if (!a) { bad.push(k + " has no projection"); return; }
+      const b = margin[a.opp];
+      if (!b) { bad.push("no projection for opponent " + a.opp); return; }
+      if (Math.abs(a.m + b.m) > 1e-9) bad.push(k + " sees " + a.m.toFixed(3) + " while " + a.opp + " sees " + b.m.toFixed(3));
+      if (Math.abs(a.m - (a.mine - a.theirs)) > 1e-9) bad.push(k + ": the mean margin is not the difference of the means");
+      if (!(a.dist.q10 <= a.dist.q50 && a.dist.q50 <= a.dist.q90)) bad.push(k + ": margin quantiles are out of order");
+    });
+    const sample = margin[1];
+    return { ok: !bad.length, detail: bad.slice(0, 3).join("; ") || "seven fixtures, every margin the exact negative of its mirror; league entry 1 projects " +
+      sample.mine.toFixed(1) + " against " + sample.theirs.toFixed(1) + " (margin " + sample.m.toFixed(2) + ", tenth to ninetieth " + sample.dist.q10.toFixed(1) + " to " + sample.dist.q90.toFixed(1) + ")" };
+  });
+
+  check("DRAFT-C5-variance-rule-leans-up-when-behind-and-down-when-ahead", function () {
+    const bad = [];
+    let tilted = 0, leaned = 0;
+    L1.draft.entries.forEach(function (e) {
+      const c = E.buildCtx(DF.asTeam(LIVE, 1, e.leagueEntryId), LSTATE, LIVE.fetched_at);
+      const roster = E.draftRoster(null, c).codes;
+      const xi = E.draftXI(roster, c);
+      const plain = E.draftXIBase(roster, c);
+      if (!xi.h2h || !xi.h2h.ok) { bad.push(e.name + ": no projection"); return; }
+      const m = xi.h2h.margin;
+      const want = m < -0.5 ? "up" : (m > 0.5 ? "down" : "none");
+      if (xi.lean !== want) bad.push(e.name + ": margin " + m.toFixed(2) + " but lean " + xi.lean);
+      if (xi.lean !== "none") leaned++;
+      const sameXI = xi.ids.slice().sort().join() === plain.ids.slice().sort().join();
+      const sameBench = xi.benchIds.join() === plain.benchIds.join();
+      if (xi.tilted) {
+        tilted++;
+        if (sameXI && sameBench) bad.push(e.name + " is marked tilted but neither the eleven nor the bench changed");
+        if (xi.tiltChangedXI === sameXI) bad.push(e.name + ": tiltChangedXI says " + xi.tiltChangedXI + " while the eleven " + (sameXI ? "did not change" : "changed"));
+        if (E.legalXI(xi.ids, c.els).ok !== true) bad.push(e.name + ": the tilted eleven is not legal");
+      } else if (!sameXI || !sameBench) {
+        bad.push(e.name + " changed its side without being marked tilted");
+      }
+      if (!/(ahead|behind|level)/.test(xi.note)) bad.push(e.name + ": the note does not say which side of the projection he is on — " + xi.note);
+      if (!/(ceiling|floor|highest.expected.points)/.test(xi.note)) bad.push(e.name + ": the note does not name the direction — " + xi.note);
+    });
+    return { ok: !bad.length && leaned > 0, detail: bad.slice(0, 3).join("; ") ||
+      leaned + " of 14 teams separate on the projection and " + tilted + " of those keep a tilted eleven; every one states the direction and the quantile it was judged on" };
+  });
+
+  check("DRAFT-mcDraftXI-applies-no-captain-where-mcSquad-does", function () {
+    const roster = E.draftRoster(null, L1_CTX).codes;
+    const base = E.draftXIBase(roster, L1_CTX);
+    const ids = base.ids.concat(base.benchIds);
+    const draftRun = E.mcDraftXI(base.ids, base.benchIds, L1_CTX, 400, 5);
+    const classicRun = E.mcSquad(base.ids.concat(base.benchIds), base.ids[0], L1_CTX, 400, 5);
+    return {
+      ok: draftRun.ok && draftRun.mean > 0 && classicRun.mean > draftRun.mean && ids.length === 15,
+      detail: "fifteen players; draft run (no captain) " + draftRun.mean.toFixed(2) + ", classic run (captain doubled) " +
+        classicRun.mean.toFixed(2) + " — the captain double is the difference"
+    };
+  });
+
+  check("DRAFT-roster-comes-from-the-api-when-the-league-knows-it", function () {
+    const api = E.draftRoster(null, L1_CTX);
+    const saved = E.draftRoster(null, NO_LEAGUE_CTX);
+    const mine = L1_CTX.draft.rosters[L1_CTX.draft.me.leagueEntryId] || [];
+    return {
+      ok: api.source === "api" && api.complete && api.codes.length === 15 &&
+        JSON.stringify(api.codes) === JSON.stringify(mine) &&
+        saved.source === "saved" && saved.codes.length === (NO_LEAGUE_STATE.draft.roster || []).length,
+      detail: "with a league: " + api.codes.length + " codes from the API (" + api.note + "); without one: " +
+        saved.codes.length + " from the saved state (" + saved.note + ")"
+    };
+  });
+
+  // E-026 again, now on the league path: the 59 shifted ids must survive the ownership join.
+  check("E026-the-code-join-holds-for-every-shifted-draft-id-in-the-league", function () {
+    const byCode = {}; LIVE.elements.forEach(function (el) { byCode[el.code] = el; });
+    const byId = {}; LIVE.elements.forEach(function (el) { byId[el.id] = el; });
+    const draftById = {}; LIVE.draft.elements.forEach(function (d) { draftById[d.id] = d; });
+    const shifted = LIVE.draft.elements.filter(function (d) { const c = byCode[d.code]; return c && Number(c.id) !== Number(d.id); });
+    const ownByCode = {}; L1.draft.ownership.forEach(function (r) { ownByCode[r.code] = r; });
+    const rawByElement = {}; DF_RAW1.status.element_status.forEach(function (r) { rawByElement[r.element] = r; });
+    const bad = [];
+    const addedSinceCapture = [];
+    let checked = 0;
+    shifted.forEach(function (d) {
+      const rawRow = rawByElement[d.id];
+      // E-084: qa/fixtures/draft was captured on 11 September 2026. The game has added players
+      // since, and a player the recorded element-status never saw is not a join failure — it is
+      // the fixture's date. Counted and reported, never silently skipped.
+      if (!rawRow) { addedSinceCapture.push(d.web_name + " (draft id " + d.id + ")"); return; }
+      const shaped = ownByCode[d.code];
+      if (!shaped) { bad.push(d.web_name + ": code " + d.code + " did not survive the join"); return; }
+      // keying on the draft id instead would have named a different footballer
+      const wrong = byId[d.id];
+      if (!wrong || wrong.code === d.code) { bad.push(d.web_name + ": the fixture cannot separate the two joins"); return; }
+      checked++;
+    });
+    return { ok: shifted.length >= 1 && checked >= 1 && checked + addedSinceCapture.length === shifted.length && !bad.length,
+      detail: bad.slice(0, 3).join("; ") || checked + " of " + shifted.length + " shifted draft ids join by code through the league's ownership (" +
+        addedSinceCapture.length + " added to the game after the fixture capture: " + (addedSinceCapture.join(", ") || "none") + "); " +
+        "worked example " + (shifted[0] ? shifted[0].web_name + " draft id " + shifted[0].id + " is classic id " + byCode[shifted[0].code].id + ", where the classic table's id " + shifted[0].id + " is " + byId[shifted[0].id].web_name : "none") };
+  });
+
+  check("DRAFT-without-a-league-id-nothing-changes", function () {
+    const c = NO_LEAGUE_CTX;
+    const pool = E.draftPool(c);
+    const own = E.draftOwnership(c);
+    const wo = E.waiverOrder(c);
+    const h = E.h2hOpponent(c, c.nextEvent);
+    const claims = E.draftWaivers(null, c);
+    const bad = [];
+    if (c.draft.hasPool) bad.push("hasPool is true without a league");
+    if (pool.length) bad.push("the pool is not empty");
+    if (own.ok) bad.push("ownership claims to be known");
+    if (wo.ok) bad.push("a waiver order was produced");
+    if (h.ok) bad.push("an opponent was produced");
+    if (!claims.length) bad.push("the documented fallback produced no claims at all");
+    claims.forEach(function (cl) { if (cl.pool !== "assumed") bad.push("a fallback claim is labelled " + cl.pool); });
+    if (!/no draft league id/.test(c.draft.note)) bad.push("the context does not say why the pool is unknown: " + c.draft.note);
+    return { ok: !bad.length, detail: bad.join("; ") || claims.length + " fallback claims, every one labelled assumed; " + c.draft.note };
+  });
+
+  // ------------------------------------------------------------ F4 / F5 / F8 on the live snapshot
+  const LWF = E.minutesWalkForward(LIVE, { bins: 5 });
+  console.log("");
+  console.log("minutes model (F4), walk-forward on the shipped snapshot:");
+  LWF.folds.forEach(function (f) {
+    console.log("  GW" + f.from + " → GW" + f.to + ": n " + f.n + " · base rate " + r4(f.baseRate) +
+      " · Laplace Brier " + r4(f.incumbent.brier) + " (skill " + r4(f.incumbent.skill) + ")" +
+      " · logistic " + (f.challenger ? r4(f.challenger.brier) + " (skill " + r4(f.challenger.skill) + ")" : "not fitted") +
+      " → " + f.winner);
+    if (f.challenger) console.log("    reliability, 5 bins: " + f.challenger.reliability.bins.map(function (b) {
+      return "[" + r2(b.lo) + "–" + r2(b.hi) + "] n " + b.n + " said " + r2(b.meanPred) + " happened " + r2(b.meanOutcome);
+    }).join(" · "));
+    console.log("    no-flag pair: Laplace " + r4(f.noFlag.incumbent) + " · logistic " + (f.noFlag.challenger === null ? "—" : r4(f.noFlag.challenger)) +
+      " · players seen before: n " + f.seenOnly.n + " Laplace " + r4(f.seenOnly.incumbent) + " logistic " + (f.seenOnly.challenger === null ? "—" : r4(f.seenOnly.challenger)));
+  });
+  console.log("  gate: " + LWF.gate.note);
+
+  // E-084: this pinned "2 folds, 1 fittable, gate shut" — the 11 September arithmetic. Five
+  // finished gameweeks give four folds, three of them fittable, three of them won and a
+  // three-gameweek trailing run, so the gate is OPEN. What is asserted now is the arithmetic
+  // itself, which holds at any gameweek, plus the fact that a fit needs a gameweek of history
+  // before the gameweek it is fitted on (so exactly one fold can never be fitted).
+  check("LIVE-F4-both-models-are-scored-and-the-gate-is-arithmetic", function () {
+    const scored = LWF.folds.filter(function (f) { return f.fitted; });
+    const want = Math.max(0, Object.keys(LIVE.gw).length - 1);
+    const ok = LWF.folds.length === want && LWF.comparable === scored.length && scored.length === Math.max(0, want - 1) &&
+      LWF.gate.promotable === (LWF.comparable >= 3 && LWF.wins >= 3 && LWF.holdout >= 2) &&
+      LWF.folds.every(function (f) { return f.incumbent.brier >= 0 && f.incumbent.brier <= 1; }) &&
+      scored.every(function (f) { return f.challenger.brier >= 0 && f.challenger.brier <= 1; }) &&
+      LWF.driver === "pStart";
+    return { ok: ok, detail: LWF.folds.length + " transitions, " + LWF.comparable + " of them fittable, " + LWF.wins +
+      " won, trailing hold-out " + LWF.holdout + " → gate " + (LWF.gate.promotable ? "OPEN" : "shut") + "; driver " + LWF.driver +
+      "; " + (LWF.gate.reasons.join("; ") || LWF.gate.note) };
+  });
+  // E-087 is closed. The promotion decision is now three separate questions, and the code answers
+  // each rather than typing a verdict: `eligible` is the shared gate AND the tail condition;
+  // `routed` is whether production actually asks the model; `driving` is the conjunction. Reporting
+  // driving:true for a model nothing calls would be E-087 inverted, and no better than E-087.
+  check("LIVE-F4-driving-is-computed-from-eligibility-and-routing-not-typed", function () {
+    const mm = E.minutesModel(LCTX.els[LCTX.squadIds[0]] || LCTX.elList[0], LCTX, {});
+    const pr = E.minutesPromotion(LIVE, {});
+    const ok = pr.eligible === (LWF.gate.promotable && pr.tail.ok) &&
+      pr.driving === (pr.eligible && pr.routed) &&
+      mm.driving === pr.driving &&
+      mm.driver === (pr.driving ? "minutesLogistic" : "pStart") &&
+      pr.routed === E.MINUTES_PRODUCTION_ROUTED;
+    return { ok: ok, detail: "gate " + (LWF.gate.promotable ? "open" : "shut") + " · tail " + (pr.tail.ok ? "holds" : "fails") +
+      " → eligible " + pr.eligible + " · routed " + pr.routed + " → driving " + pr.driving + " · driver " + mm.driver };
+  });
+  // The tail condition is the part a mean-score gate cannot see: a model that gives a good chance
+  // of starting to a player the incumbent has not seen starting will put him in a squad. It binds
+  // on the RAW model probability, because a flag is today's news and it lifts.
+  check("LIVE-F4-the-tail-condition-binds-on-the-raw-probability-of-a-thin-row", function () {
+    const pr = E.minutesPromotion(LIVE, {});
+    const t = pr.tail;
+    const ok = t.thin > 0 && t.checked === t.thin && t.limit === E.MINUTES_TAIL_LIMIT &&
+      t.ok === (t.max <= t.limit) && t.max >= t.maxAdjusted &&
+      Math.abs(t.margin - (t.limit - t.max)) < 1e-9 &&
+      (!t.worst || (t.worst.p === t.max && t.worst.pAdjusted <= t.worst.p));
+    /* Audit G-11: the fields above can only agree with each other. An independent oracle: the worst thin row's raw
+       probability must equal what the production path (minutesModel, on a context built from the same snapshot)
+       gives the same player, the limit must be the 0.50 the ledger names, and the flag can only lower it. */
+    let oracle = "no thin row", oracleOk = true;
+    if (t.worst) {
+      const mm = E.minutesModel(LCTX.els[t.worst.id], LCTX, {});
+      oracleOk = !!mm && mm.fitted === true && Math.abs(mm.pModel - t.worst.p) < 1e-9;
+      oracle = "minutesModel gives " + (mm && isFinite(mm.pModel) ? r4(mm.pModel) : "nothing") + " for the same row";
+    }
+    const okAll = ok && oracleOk && t.limit === 0.5 && t.ok === (t.max <= 0.5);
+    return { ok: okAll, detail: oracle + " · " + t.thin + " players at the incumbent floor · worst raw " +
+      (t.worst ? t.worst.name + " " + r4(t.worst.p) : "none") + " against a limit of " + t.limit +
+      " (margin " + r4(t.margin) + ") · flag-adjusted maximum " + r4(t.maxAdjusted) +
+      " → the condition " + (t.ok ? "holds" : "fails") };
+  });
+  // An eligible model that is not routed is a decision, and a decision that is not written down is
+  // a thing somebody re-discovers. This keeps it tied to its ledger entry the way E-087 was.
+  check("LIVE-F4-an-eligible-model-that-production-does-not-use-is-recorded-in-the-ledger", function () {
+    const pr = E.minutesPromotion(LIVE, {});
+    const pending = pr.eligible && !pr.routed;
+    let logged = false;
+    // The heading, not the string: the entries' bodies name E-087 several times, so a substring
+    // search could never fail (E-066). Mutation-proven by removing the heading.
+    try { logged = /^### E-087\b/m.test(fs.readFileSync(path.join(ROOT, "ERRORS.md"), "utf8")); } catch (e) { logged = false; }
+    return { ok: !pending || logged,
+      detail: pending
+        ? "eligible but not routed, and E-087 " + (logged ? "records the decision with its numbers" : "IS MISSING from ERRORS.md")
+        : "nothing pending: eligible " + pr.eligible + ", routed " + pr.routed };
+  });
+
+  const LPXEL = LCTX.els[LCTX.squadIds[0]] || LCTX.elList[0];
+  const LPX = E.playerXg(LPXEL, LCTX, {});
+  const lpxModel = ltour.models.filter(function (m) { return m.key === "player_xg"; })[0];
+  console.log("");
+  console.log("player xG (F5): ρ " + (lpxModel && lpxModel.spearman !== null ? r4(lpxModel.spearman) : "—") +
+    " · calibrated MAE " + (lpxModel && lpxModel.mae !== null ? r2(lpxModel.mae) + " pts" : "—") +
+    " · per transition [" + (lpxModel ? lpxModel.perTransition.map(r4).join(", ") : "") + "]" +
+    " · led " + (lpxModel ? lpxModel.wins : 0) + " of " + ltour.transitions + " · promotable " + (lpxModel ? lpxModel.promotable : "—"));
+  console.log("  every model, ρ then MAE in points: " + ltour.models.slice().sort(function (a, b) { return (b.spearman || 0) - (a.spearman || 0); })
+    .map(function (m) { return m.key + " " + (m.spearman === null ? "—" : r4(m.spearman)) + "/" + (m.mae === null ? "—" : r2(m.mae)); }).join(" · "));
+  console.log("  worked example: " + (LPXEL ? LPXEL.web_name : "no player") +
+    " xG90 " + r4(LPX.xg90) + " x att " + r4(LPX.att) + " x def " + r4(LPX.def) + " → lambda " + r4(LPX.lambda) + ", xP " + r2(LPX.xp));
+
+  // E-084: this pinned `gate.transitionsOk === false`, which was true at two transitions and is
+  // false at four — the half that is short today is the trailing hold-out, not the count. The
+  // gate is asserted as arithmetic over its own three conditions, so it holds at any gameweek,
+  // and a shut gate must say which condition shut it.
+  check("LIVE-F5-player-xg-is-scored-and-its-gate-is-arithmetic", function () {
+    if (!lpxModel) return { ok: false, detail: "player_xg is not in the live tournament" };
+    const g = lpxModel.gate;
+    const short = ["transitions", "wins", "holdout"].filter(function (k) { return g[k + "Ok"] === false; });
+    return { ok: lpxModel.spearman !== null && g.promotable === (g.transitionsOk && g.winsOk && g.holdoutOk) &&
+        (g.promotable || g.reasons.length > 0) && ltour.promotable === ltour.models.some(function (m) { return m.promotable === true; }),
+      detail: "player_xg ρ " + r4(lpxModel.spearman) + " leading " + lpxModel.wins + " of " + ltour.transitions +
+        " transitions, trailing hold-out " + lpxModel.holdout + " → " + (g.promotable ? "gate OPEN" : "gate shut on " + short.join(" and ")) +
+        "; " + g.reasons.join("; ") };
+  });
+
+  const LCS = E.chipSolver(LCTX, {});
+  console.log("");
+  console.log("chip solver (F8): doubles " + LCS.doubles.length + " · blanks " + LCS.blanks.length +
+    " · confirmed " + LCS.confirmed + " · plan " + (LCS.plan.length ? LCS.plan.map(function (a) { return a.chip + " set " + a.set + " GW" + a.event + " " + r2(a.value); }).join(", ") : "nothing"));
+  console.log("  " + LCS.windowNote);
+
+  check("LIVE-F8-no-window-is-confirmed-on-the-real-calendar", function () {
+    const counts = {};
+    LIVE.fixtures.forEach(function (f) {
+      if (f.event === null || f.event === undefined || f.event < LIVE.next_event) return;
+      counts[f.event + ":" + f.team_h] = (counts[f.event + ":" + f.team_h] || 0) + 1;
+      counts[f.event + ":" + f.team_a] = (counts[f.event + ":" + f.team_a] || 0) + 1;
+    });
+    const doubles = Object.keys(counts).filter(function (k) { return counts[k] >= 2; });
+    const nonWc = LCS.plan.filter(function (a) { return a.chip !== "WC"; });
+    return { ok: LCS.ok && LCS.confirmed === false && doubles.length === 0 && nonWc.length === 0 && /No window is confirmed yet/.test(LCS.windowNote),
+      detail: "every remaining club-gameweek in the published list has exactly one fixture (" + doubles.length +
+        " with two), so no Bench Boost, Triple Captain or Free Hit window exists; the solver assigns " + LCS.plan.length + " chip" + (LCS.plan.length === 1 ? "" : "s") };
+  });
+
   console.log("--- end live sanity ---");
   console.log("");
 }

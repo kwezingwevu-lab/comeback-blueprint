@@ -1,0 +1,6 @@
+plan Optimization terminated successfully. (HiGHS Status 7: Optimal) 0.1 s · gap 0.0008567937429792174 · total 65.94
+no-wildcard 0.0 s · gap 0.0 · total 59.51
+free hit []
+draft 0.0 s · value 87.84 base 87.84 []
+draft if taken 87.84 []
+done in 0.1 s · /home/user/comeback-blueprint/fpl/data/solver_out.json

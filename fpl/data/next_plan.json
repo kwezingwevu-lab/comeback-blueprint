@@ -1,0 +1,103 @@
+{
+ "schema": 2,
+ "made": "2027-01-01T06:33:23.496Z",
+ "gw": 19,
+ "hash": "0725e2e2c555e0a2",
+ "classic": {
+  "until": "2027-01-01T18:30:00Z",
+  "title": "Wildcard 1, GW19 to GW23",
+  "status": "GW19 first. Keep Haaland, captain Isak and give Haaland the vice-captaincy. Recheck prices and availability before confirming.",
+  "to": 23,
+  "pin": true,
+  "fifteen": [
+   385,
+   472,
+   334,
+   566,
+   368,
+   480,
+   124,
+   15,
+   379,
+   411,
+   106,
+   613,
+   173,
+   304,
+   496
+  ],
+  "lines": [
+   "Use only the first Wildcard. No hits or further chips through February.",
+   "Make at most one transfer across GW20 to GW23 so that five are available for GW24. Any injury replacement uses that move.",
+   "Save all four later chips for confirmed doubles and blanks after February."
+  ]
+ },
+ "draft": {
+  "until": "2027-01-01T18:30:00Z",
+  "title": "GW19 eleven",
+  "status": "All four waivers were accepted. Murillo received his fifth booking in GW15, missed GW16 and played in GW17 and GW18. The starting eleven uses the current fifteen.",
+  "first": [],
+  "claims": [
+   {
+    "in": 533,
+    "out": 60,
+    "note": ""
+   },
+   {
+    "in": 372,
+    "out": 105,
+    "note": ""
+   },
+   {
+    "in": 123,
+    "out": 613,
+    "note": ""
+   },
+   {
+    "in": 491,
+    "out": 569,
+    "note": ""
+   }
+  ]
+ },
+ "redraft": {
+  "until": "2027-01-05T20:00:00Z",
+  "title": "Re-draft board, GW21 to GW38",
+  "status": "First version. The re-draft is Tue 5 Jan at 22:00 SAST, after GW20, and the new squads first play GW21. The final board comes that morning.",
+  "from": 21,
+  "to": 38,
+  "size": 128,
+  "floors": [
+   62,
+   58,
+   56,
+   44
+  ],
+  "hold": {
+   "6": 80.8,
+   "12": 87.7,
+   "165": 86,
+   "356": 65.8
+  },
+  "rule": "At every turn take the highest name left that still fits 2 keepers, 5 defenders, 5 midfielders and 3 forwards. After the first keeper, leave the second to round 15.",
+  "rounds": [
+   "Rounds 1 and 2: Isak or Calvert-Lewin, then Barry or Gabriel.",
+   "Rounds 3 to 6: Silva, Gibbs-White, Saka, Hill, Thiago, Saliba.",
+   "Rounds 7 to 9: Jacquet, Branthwaite, Murillo, and Trafford in goal.",
+   "Rounds 10 to 14: Rayan, Doku, Garner, McGinn, Schlager, Tonali, and a third forward.",
+   "Round 15: the second keeper."
+  ],
+  "limits": [
+   "Edge is the forecast points for GW21 to GW38 less a floor for the position, so positions can be compared. Names within about 3 of each other are level.",
+   "The pick is read from today's place in the reversed table, and how rivals will pick is assumed."
+  ]
+ },
+ "solved": {
+  "cost": 98.6,
+  "ep": 64.9,
+  "month": 292.62,
+  "draftEp": 46.74,
+  "draftNow": 46.74,
+  "draftOpp": 46.42
+ }
+}

@@ -2,14 +2,20 @@
  * qa/harness.cjs — shared harness for the browser suites (CONTRACT §8).
  *
  * Exports
- *   buildPage({inlineData})            → complete HTML string (esbuild bundle of
- *                                        app/FPL_Mission_Control.jsx, React from fpl/node_modules)
+ *   buildPage({inlineData, appSource}) → complete HTML string (esbuild bundle of
+ *                                        app/FPL_Mission_Control.jsx, React from fpl/node_modules); appSource,
+ *                                        when given, is bundled in its place (a copy of the app with one data
+ *                                        block planted, E-259), from a temporary file removed straight after
  *   launch()                           → Playwright Chromium browser
  *   open(page, {mode,state,ui,now,mocks}) → seeds storage + __NOW__ before load, then navigates
  *                                        and WAITS for .mc-root; throws when the app never
  *                                        mounts (pass allowNoMount:true to opt out and read
  *                                        page.mcMounted yourself) — E-052
- *   visibleText(page)                  → innerText of .mc-root (never textContent)
+ *   visibleText(page)                  → the text a person can see under .mc-root, from a walk over its
+ *                                        text nodes (IOS27-16: not innerText, which Safari 27 changed to keep
+ *                                        every <option> of a <select>; not a bare textContent, which counts
+ *                                        <style> and hidden nodes)
+ *   visibleWords(page)                 → the number of words in visibleText(page), the count the Part G gates use
  *   assert(name, cond, detail)         → prints "PASS name" / "FAIL name — detail"
  *   done(suite)                        → prints "SUITE <name> <pass>/<total>", exits 1 on any FAIL
  *                                        and on a total of 0 (a suite that asserted nothing) — E-052
@@ -23,12 +29,13 @@
 "use strict";
 
 const fs = require("fs");
+const os = require("os");
 const path = require("path");
 
 const ROOT = path.resolve(__dirname, "..");
 const APP_PATH = path.join(ROOT, "app", "FPL_Mission_Control.jsx");
 const NODE_MODULES = path.join(ROOT, "node_modules");
-const CHROMIUM_PATH = "/opt/pw-browsers/chromium";
+const CHROMIUM_PATH = process.env.CHROMIUM_PATH || "/opt/pw-browsers/chromium";
 const PAGE_URL = "http://mc.test/";
 
 // ---------------------------------------------------------------- counters
@@ -91,9 +98,18 @@ function requireReact() {
 
 // ---------------------------------------------------------------- build the page
 
-function bundleApp() {
+function bundleApp(appSource) {
   requireApp();
   requireReact();
+  // E-259: a copy of the app (one data block planted) is bundled from a temporary file outside the tree; the app imports packages
+  // only, which resolve through nodePaths, and the file is removed whatever the bundle does
+  const planted = typeof appSource === "string";
+  const appFile = planted ? path.join(os.tmpdir(), "fpl-qa-app-" + process.pid + "-" + Date.now() + ".jsx") : APP_PATH;
+  if (planted) fs.writeFileSync(appFile, appSource);
+  try { return bundleFile(appFile, planted ? appSource : fs.readFileSync(APP_PATH, "utf8")); }
+  finally { if (planted) { try { fs.unlinkSync(appFile); } catch (e) { /* already gone */ } } }
+}
+function bundleFile(appFile, appText) {
   let esbuild;
   try {
     esbuild = require("esbuild");
@@ -103,11 +119,11 @@ function bundleApp() {
   // The assembled file is an ES module that only EXPORTS the App component — the same
   // synthetic entry build.cjs uses has to mount it, or the page renders nothing and every
   // suite reports an empty .mc-root instead of the real defect.
-  const hasDefault = /export\s+default/.test(fs.readFileSync(APP_PATH, "utf8"));
+  const hasDefault = /export\s+default/.test(appText);
   const entry = [
     'import React from "react";',
     'import { createRoot } from "react-dom/client";',
-    'import App from "./app/FPL_Mission_Control.jsx";',
+    appFile === APP_PATH ? 'import App from "./app/FPL_Mission_Control.jsx";' : "import App from " + JSON.stringify(appFile) + ";",
     'const el = document.getElementById("root");',
     "createRoot(el).render(React.createElement(App));"
   ].join("\n");
@@ -127,7 +143,7 @@ function bundleApp() {
   try {
     out = esbuild.buildSync(hasDefault
       ? Object.assign({ stdin: { contents: entry, resolveDir: ROOT, sourcefile: "entry.jsx", loader: "jsx" } }, common)
-      : Object.assign({ entryPoints: [APP_PATH] }, common));
+      : Object.assign({ entryPoints: [appFile] }, common));
   } catch (e) {
     const first = (e && Array.isArray(e.errors) && e.errors.length && e.errors[0].text) ? e.errors[0].text : (e && e.message ? e.message : String(e));
     throw new Error("harness: esbuild could not bundle app/FPL_Mission_Control.jsx — " + String(first).split("\n")[0]);
@@ -138,20 +154,27 @@ function bundleApp() {
   return out.outputFiles[0].text;
 }
 
-// A tiny window.storage shim over localStorage (mirrors the one dist/index.html carries),
-// installed only when the page has not already been given one by open().
+// A tiny window.storage over localStorage, installed only when the page has not already been given one by open().
+// It keeps the artifact's contract, which Anthropic documents as text only: set() takes a string and refuses anything
+// else with a TypeError (counted on window.__STORAGE_NONTEXT__, so a suite can assert the app never sends a non-string),
+// get() answers { key, value: <the text> }. Until IOS27-04 every double here JSON-encoded whatever it was given, which
+// is why an app writing objects to a text-only store went unseen (E-135).
 const STORAGE_SHIM = [
   "if (!window.storage) {",
+  "  window.__STORAGE_NONTEXT__ = 0;",
   "  window.storage = {",
-  "    async get(k){ try { const v = localStorage.getItem(k); return v === null ? null : { value: JSON.parse(v) }; } catch (e) { return null; } },",
-  "    async set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} return true; }",
+  "    async get(k){ try { const v = localStorage.getItem(k); return v === null ? null : { key: k, value: v }; } catch (e) { return null; } },",
+  "    async set(k, v){",
+  "      if (typeof v !== 'string') { window.__STORAGE_NONTEXT__++; throw new TypeError('window.storage.set: the value must be a string (artifact storage is text only)'); }",
+  "      try { localStorage.setItem(k, v); } catch (e) {} return { key: k, value: v };",
+  "    }",
   "  };",
   "}"
 ].join("\n");
 
 function buildPage(opts) {
   const o = opts && typeof opts === "object" ? opts : {};
-  const js = bundleApp();
+  const js = bundleApp(typeof o.appSource === "string" ? o.appSource : undefined);
   const inline = o.inlineData === undefined ? null : o.inlineData;
   let inlineScript = "";
   if (inline !== null) {
@@ -174,6 +197,25 @@ function buildPage(opts) {
     "<script>" + js.replace(/<\/script>/gi, "<\\/script>") + "</script>",
     "</body></html>"
   ].join("\n");
+}
+
+/* An init script that records every navigator.serviceWorker.register() call on
+   window.__SWCALLS__ and resolves it locally, so a suite can prove whether the shipped page
+   TRIED to register a worker without one actually being installed (and without depending on
+   an engine's service-worker support in a test browser). Shared by smoke.cjs (Chromium) and
+   webkit.js (Safari engine) so the two measure exactly the same thing. */
+function SW_SPY() {
+  try {
+    window.__SWCALLS__ = [];
+    if (navigator.serviceWorker && typeof navigator.serviceWorker.register === "function") {
+      navigator.serviceWorker.register = function (url) {
+        window.__SWCALLS__.push(String(url));
+        return Promise.resolve({ scope: String(location.href) });
+      };
+    }
+  } catch (e) {
+    window.__SWSPY_ERR__ = String(e && e.message ? e.message : e);
+  }
 }
 
 // ---------------------------------------------------------------- browser
@@ -225,18 +267,22 @@ async function open(page, opts) {
         ui.mode = s.mode;
       }
       if (ui !== null && ui !== undefined) write("mc_ui", ui);
+      /* The seeds above are objects: the copy an older build saved, which the app must still read. Everything the app
+         writes is text, as the artifact's storage requires; a non-string is refused with a TypeError and counted. */
+      window.__STORAGE_NONTEXT__ = 0;
       window.storage = {
         get: async function (k) {
-          if (Object.prototype.hasOwnProperty.call(mem, k)) return { value: mem[k] };
+          if (Object.prototype.hasOwnProperty.call(mem, k)) return { key: k, value: mem[k] };
           try {
             const v = window.localStorage.getItem(k);
-            return v === null ? null : { value: JSON.parse(v) };
+            return v === null ? null : { key: k, value: v };
           } catch (e) { return null; }
         },
         set: async function (k, v) {
+          if (typeof v !== "string") { window.__STORAGE_NONTEXT__++; throw new TypeError("window.storage.set: the value must be a string (artifact storage is text only)"); }
           mem[k] = v;
-          try { window.localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* ignore */ }
-          return true;
+          try { window.localStorage.setItem(k, v); } catch (e) { /* ignore */ }
+          return { key: k, value: v };
         }
       };
     } catch (e) { /* never break page load from the harness */ }
@@ -291,12 +337,68 @@ async function open(page, opts) {
 
 // ---------------------------------------------------------------- reading the page
 
+/* IOS27-16. Word gates (the landing under 110, every tab under 500) count what a person can see, and the count must not
+   move when a WebKit release changes innerText. Safari 27 made innerText keep the text of every <option> inside a
+   <select> (WebKit 175006854), which would add a whole option list to a count that a person reads as one selected value.
+   So this walks the text nodes under .mc-root and keeps a node when
+     - no ancestor is <style>, <script>, <template>, <noscript>, [hidden] or aria-hidden="true",
+     - its parent has client rects and computes visibility:visible,
+     - and, inside a <select>, it is the selected <option> of a select that is itself visible, counted once.
+   Text nodes in one block container are joined without a break and each new block container starts a new line, so the
+   result reads like innerText and splits into the same words. The same walk is qa/ios.cjs's counter, measured equal to it
+   on every tab; innerText is never used to decide. */
 async function visibleText(page) {
   if (!page || typeof page.evaluate !== "function") throw new Error("harness: visibleText(page) needs a Playwright page");
   return page.evaluate(function () {
-    const el = document.querySelector(".mc-root");
-    return el ? el.innerText : "";          // innerText, never textContent (it includes <style>)
+    const root = document.querySelector(".mc-root");
+    if (!root) return "";
+    const skipTag = { STYLE: 1, SCRIPT: 1, TEMPLATE: 1, NOSCRIPT: 1 };
+    const memo = new Map();
+    const hidden = function (el) {
+      if (memo.has(el)) return memo.get(el);
+      let h = false;
+      if (skipTag[el.tagName] || el.hidden === true || (el.getAttribute && el.getAttribute("aria-hidden") === "true")) h = true;
+      else if (el !== root && el.parentElement) h = hidden(el.parentElement);
+      memo.set(el, h);
+      return h;
+    };
+    const blockOf = function (el) {
+      for (let n = el; n; n = n.parentElement) {
+        if (n === root) return root;
+        const d = getComputedStyle(n).display;
+        if (d !== "inline" && d !== "contents") return n;
+      }
+      return root;
+    };
+    const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    const lines = [];
+    let n, last = null;
+    while ((n = tw.nextNode())) {
+      const v = n.nodeValue;
+      if (!v || !v.trim()) continue;
+      const p = n.parentElement;
+      if (!p || hidden(p)) continue;
+      const opt = p.closest("option");
+      let blk;
+      if (opt) {
+        const s = opt.closest("select");
+        if (!s || !opt.selected || hidden(s) || !s.getClientRects().length || getComputedStyle(s).visibility !== "visible") continue;
+        blk = s;
+      } else {
+        if (!p.getClientRects().length || getComputedStyle(p).visibility !== "visible") continue;
+        blk = blockOf(p);
+      }
+      if (blk === last && lines.length) lines[lines.length - 1] += v;
+      else lines.push(v);
+      last = blk;
+    }
+    return lines.map(function (l) { return l.replace(/[ \t\r\n]+/g, " ").trim(); }).filter(Boolean).join("\n");
   });
+}
+
+async function visibleWords(page) {
+  const t = await visibleText(page);
+  return t.split(/\s+/).filter(Boolean).length;
 }
 
 module.exports = {
@@ -311,7 +413,9 @@ module.exports = {
   launch: launch,
   open: open,
   visibleText: visibleText,
+  visibleWords: visibleWords,
   assert: assert,
   done: done,
-  counts: counts
+  counts: counts,
+  SW_SPY: SW_SPY
 };

@@ -465,9 +465,8 @@ T('webkit tech: no manifest or service worker on file:// (install layer is http-
   await c.close();const best=r&&r.s?Math.max(r.s.low||0,r.s.medium||0,r.s.high||0):0;
   T('webkit P7 smoothing: the quality phCanvas sets ("'+(r&&r.own)+'") scores within 0.05 dB of the best of low, medium and high on the 12 MP test photo',
     !!r&&!r.err&&typeof r.app==='number'&&best>0&&r.app>=best-0.05&&r.s[r.own]>=best-0.05,JSON.stringify(r).slice(0,300));}}
-// ResizeObserver schedules each chart's redraw on its next animation frame.
-// Wait for the initial drawing before counting redraws, and for the new drawing
-// after rotation. A resized viewport alone can still show phone-width SVGs.
+// ResizeObserver redraws on the next animation frame. Wait for each chart
+// to match its host before the existing redraw and type-size checks.
 const chartWidthsReady=(pg,width,...ids)=>pg.waitForFunction(({width,ids})=>innerWidth===width&&ids.every(id=>{
   const host=document.getElementById(id),svg=host?.querySelector('svg.chart-svg');
   return svg&&host.clientWidth>0&&svg.viewBox.baseVal.width===Math.min(560,host.clientWidth);
@@ -488,7 +487,7 @@ const chartWidthsReady=(pg,width,...ids)=>pg.waitForFunction(({width,ids})=>inne
   await pg.evaluate(()=>{window.__p6s=document.querySelector('#wChart svg[data-tip]');window.__cd=[];}); /* polish B (P2) draws the Track pane's chart once after switchView; count from here */
   await pg.setViewportSize({width:390,height:700});await wait(300);await pg.evaluate(()=>window.scrollTo(0,document.body.scrollHeight));await wait(200);await pg.evaluate(()=>window.scrollTo(0,0));await pg.setViewportSize({width:390,height:844});await wait(300);
   const h=await pg.evaluate(()=>{const s=document.querySelector('#wChart svg[data-tip]');return (s&&s===window.__p6s&&s.isConnected)?window.__cd.length:'node replaced';});
-  await pg.setViewportSize({width:844,height:390});await chartWidthsReady(pg,844,'wChart');await wait(300);/* a second redraw would come after the first: leave it time to show */const b2=await m();const cd=await pg.evaluate(()=>window.__cd.slice());
+  await pg.setViewportSize({width:844,height:390});await chartWidthsReady(pg,844,'wChart');await wait(600);const b2=await m();const cd=await pg.evaluate(()=>window.__cd.slice());
   r={a,h,b2,cd};}catch(e){r={err:String(e&&e.message||e).slice(0,200)};}
  await c.close();
  T('webkit P6 charts: labels 10.5-12.6 px at 390 and 844, a height-only change and a scroll redraw nothing (same drawing node), a rotation redraws the chart once at 560 and keeps the reading',
@@ -502,9 +501,10 @@ const chartWidthsReady=(pg,width,...ids)=>pg.waitForFunction(({width,ids})=>inne
   await pg.goto('file://'+file,{waitUntil:'load'});await pg.waitForFunction(()=>typeof switchView==='function'&&typeof DB==='object',null,{timeout:15000});await wait(800);
   const m=()=>pg.evaluate(()=>['mChart','lrChart','paceChart'].map(id=>{const s=document.querySelector('#'+id+' svg.chart-svg');if(!s)return {id,none:true};const bb=s.getBoundingClientRect(),vb=s.viewBox.baseVal.width,fs=[...s.querySelectorAll('text')].filter(t=>t.textContent.trim()).map(t=>parseFloat(getComputedStyle(t).fontSize)*bb.width/vb);
    return {id,vb,w:Math.round(bb.width),mn:Math.round(Math.min(...fs)*100)/100,mx:Math.round(Math.max(...fs)*100)/100,host:!!s.closest('.chart-host')};}));
+  await pg.evaluate(()=>{switchView('track');const bt=document.querySelector('.track-tabs button[data-tp="mileage"]');if(bt)bt.click();});
   const ready=width=>chartWidthsReady(pg,width,'mChart','lrChart','paceChart');
-  await pg.evaluate(()=>{switchView('track');const bt=document.querySelector('.track-tabs button[data-tp="mileage"]');if(bt)bt.click();});await ready(390);const a=await m();
-  await pg.setViewportSize({width:820,height:844});await ready(820);const z=await m();r={a,z};}catch(e){r={err:String(e&&e.message||e).slice(0,200)};}
+  await ready(390);await wait(500);const a=await m();
+  await pg.setViewportSize({width:820,height:844});await ready(820);await wait(600);const z=await m();r={a,z};}catch(e){r={err:String(e&&e.message||e).slice(0,200)};}
  await c.close();
  const ok=(L,max)=>Array.isArray(L)&&L.length===3&&L.every(x=>!x.none&&x.host&&Math.abs(x.vb-x.w)<=1&&x.vb>=280&&x.vb<=max&&x.mn>=10.5&&x.mx<=12.6);
  T('webkit P6 Runs tab: the bar chart and both line charts draw at their rendered width (560 at 820), labels 10.5-12.6 px at 390 and 820',
