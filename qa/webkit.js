@@ -8,6 +8,7 @@ const R=[];const T=(n,ok,d)=>R.push({name:n,ok:!!ok,detail:d});
 const b=await webkit.launch();const ctx=await b.newContext({viewport:{width:390,height:844},deviceScaleFactor:2,timezoneId:'Africa/Johannesburg'});
 await ctx.route(u=>!(u.protocol==='file:'||u.protocol==='data:'||u.protocol==='blob:'),r=>r.fulfill({status:200,contentType:'text/css',body:''}));
 await ctx.addInitScript(iso=>{const R=Date;const fixed=new R(iso+'T09:00:00+02:00').getTime();class M extends R{constructor(...a){if(a.length===0)super(fixed);else super(...a);}static now(){return fixed;}}window.Date=M;window.OPENALL=v=>document.querySelectorAll('#view-'+v+' .fold').forEach(f=>f.classList.add('open'));
+  window.__CB_3D_OFF=1; /* the drawn figure here; the 3D one has its own check (webkit v20) on dist/ */
   const store={};window.__cs=store;window.storage={async get(k){if(!(k in store))throw new Error('nf');return{key:k,value:store[k]};},async set(k,v){store[k]=String(v);return{key:k,value:v};},async delete(k){delete store[k];return{key:k}},async list(){return{keys:Object.keys(store)}}};},iso);
 const p=await ctx.newPage();const errs=[];p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>{if(m.type()==='error')errs.push(m.text());});
 const file=fs.existsSync(path.resolve(__dirname,'ComebackBlueprint.html'))?path.resolve(__dirname,'ComebackBlueprint.html'):path.resolve(__dirname,'../dist/ComebackBlueprint.html');
@@ -50,7 +51,14 @@ T('webkit readout: a tap on the roadmap chart prints date, weight and phase',/^\
  const [fc]=await Promise.all([p.waitForEvent('filechooser',{timeout:5000}),p.click('[data-ph="front"]')]);await fc.setFiles(img);for(let i=0;i<80;i++){await wait(100);if(await p.evaluate(()=>/^Saved · /.test(document.getElementById('toast').innerText)))break;}await wait(300);
  const ph=await p.evaluate(async()=>{const a=await phAll();const im=document.querySelector('#phBody .ph-cmp img');const u=a[0]?new Uint8Array(a[0].buf.slice(0,12)):[];const s=String.fromCharCode.apply(null,u);
    return {n:a.length,type:a[0]&&a[0].blob.type,rec:a[0]&&a[0].type,magic:/^RIFF....WEBP/.test(s)?'image/webp':(u[0]===0xFF&&u[1]===0xD8)?'image/jpeg':'?',ok:!!(im&&im.complete&&im.naturalWidth>0)};});
- T('webkit photos: picked photo stored in IndexedDB (bytes, typed by what the encoder wrote) and shown',ph.n===1&&/^image\/(webp|jpeg)$/.test(ph.type)&&ph.rec===ph.type&&ph.magic===ph.type&&ph.ok,JSON.stringify(ph));}
+ T('webkit photos: picked photo stored in IndexedDB (bytes, typed by what the encoder wrote) and shown',ph.n===1&&/^image\/(webp|jpeg)$/.test(ph.type)&&ph.rec===ph.type&&ph.magic===ph.type&&ph.ok,JSON.stringify(ph));
+ const focus=await p.evaluate(async()=>{
+   const previous=document.querySelector('#phBody [data-phdel]');if(!previous)return false;
+   previous.focus();rerenderAll();
+   for(let i=0;previous.isConnected&&i<100;i++)await new Promise(r=>setTimeout(r,50));
+   return !previous.isConnected&&(document.activeElement.dataset||{}).phdel===previous.dataset.phdel;
+ });
+ T('webkit K92 the same photo Delete button has keyboard focus after sync',focus);}
 await p.evaluate(()=>switchView('home'));await wait(300);
 fs.mkdirSync(path.resolve(__dirname,'shots'),{recursive:true});await p.screenshot({path:path.resolve(__dirname,'shots/webkit-home-390.png'),fullPage:false});
 await p.evaluate(()=>switchView('lift'));await wait(300);await p.screenshot({path:path.resolve(__dirname,'shots/webkit-lift-390.png'),fullPage:false});
@@ -105,6 +113,12 @@ T('webkit tech: no manifest or service worker on file:// (install layer is http-
    await c.route(u=>!(u.protocol==='file:'||u.protocol==='data:'||u.protocol==='blob:'),r=>{const f=fonts?fontReply(r.request().url()):null;if(f)r.fulfill({status:f.status,contentType:f.contentType,headers:f.headers,body:f.body});else r.fulfill({status:200,contentType:'text/css',body:''});});
    await c.addInitScript(init);return c;};
  const open=async(c)=>{const pg=await c.newPage();pg.__errs=[];pg.on('pageerror',e=>pg.__errs.push(e.message));pg.on('console',m=>{if(m.type()==='error')pg.__errs.push(m.text());});await pg.goto('file://'+file,{waitUntil:'load'});await wait(1200);return pg;};
+ {const c=await mkctx(MOCKS('2026-12-23')+RAWS({cb2_pure:'true'}));const pg=await open(c);
+  await require('./track_recovery')(pg,(n,ok,d)=>T('webkit '+n,ok,d));await c.close();}
+ {const c=await mkctx(MOCKS('2026-12-12')+RAWS({cb2_pure:'true'}));const pg=await open(c);
+  await require('./guided_resume')(pg,(n,ok,d)=>T('webkit '+n,ok,d));await c.close();}
+ {const c=await mkctx(MOCKS('2026-12-12')+RAWS({cb2_pure:'true'}));const pg=await open(c);
+  await require('./lift_set_recovery')(pg,(n,ok,d)=>T('webkit '+n,ok,d));await c.close();}
  // fonts and the policy
  {const c=await mkctx(MOCKS('2026-12-14')+CSPW,true);const pg=await open(c);let r=null;
   for(let i=0;i<50&&!(r&&r.mano&&r.media==='none');i++){await wait(150);r=await safe(pg,()=>{const L=[...document.fonts].filter(f=>f.status==='loaded').map(f=>f.family.replace(/['"]/g,''));const lk=document.querySelector('link[rel=stylesheet][href*="fonts.googleapis"]');return {mano:L.includes('Manrope'),media:lk?lk.media:'none',csp:window.__csp.length};});}
@@ -588,18 +602,55 @@ try{await require('./fx_webkit')((n,ok,d)=>T('webkit 4D: '+n,ok,d));}catch(e){T(
  try{await p.evaluate(()=>{LOC="gym";curDay="legsA";switchView("lift");});await wait(500);
   const px=()=>p.evaluate(()=>{const cv=document.querySelector("#liftBody .demo-host canvas");if(!cv)return null;const d=cv.getContext("2d").getImageData(0,0,cv.width,cv.height).data,set=new Set();let n=0;for(let i=0;i<d.length;i+=16){if(d[i+3]>0){n++;set.add((d[i]<<16)|(d[i+1]<<8)|d[i+2]);}}return {n,u:set.size,url:cv.toDataURL(),f:_demo.h?_demo.h.frames():-1,pl:_demo.h?_demo.h.playing():null};});
   o.found=await p.evaluate(()=>{const b=document.querySelector('#liftBody .demo-tog[data-demo="ga1"]');if(!b)return false;b.scrollIntoView({block:"center"});b.click();return true;});await wait(700);
-  o.a=await px();await wait(600);o.b=await px();
+  /* the third picture after opening is blank for a moment (the canvas is measured again and drawn on the next one); on a slow machine a single look fell on it, so look until it is drawn, five seconds at most */
+  for(let i=0;i<50;i++){o.a=await px();if(o.a&&o.a.n>200)break;await wait(100);}await wait(600);o.b=await px();
   o.exp=await p.evaluate(()=>document.querySelector('#liftBody .demo-tog[data-demo="ga1"]').getAttribute("aria-expanded"));
   await p.evaluate(()=>document.querySelector('#liftBody .demo-tog[data-demo="ga1"]').click());await wait(300);
   o.after=await p.evaluate(()=>({n:document.querySelectorAll("#liftBody canvas").length,h:_demo.h}));
  }catch(e){o.err=String(e&&e.message||e).slice(0,160);}
  T('webkit v19: the squat demo on Legs A opens a canvas that is not blank, plays (the frame count rises over 600 ms, two pictures differ), and closing leaves no canvas and no handle, with no page error',
    !o.err&&o.found&&o.a&&o.a.n>200&&o.a.u>=4&&o.a.pl===true&&o.b.f>o.a.f+5&&o.a.url!==o.b.url&&o.exp==="true"&&o.after.n===0&&o.after.h===null&&errs.length===e0,JSON.stringify({err:o.err,found:o.found,a:o.a&&{n:o.a.n,u:o.a.u,f:o.a.f,pl:o.a.pl},bf:o.b&&o.b.f,diff:o.a&&o.b&&o.a.url!==o.b.url,after:o.after,errs:errs.slice(e0)}));}
+// v20 (29 Dec 2026): the 3D figure on Safari's engine, from dist/ with its clips beside it: it loads, plays, shows a mistake in red, survives a re-render and is let go
+{const c=await b.newContext({viewport:{width:390,height:844},deviceScaleFactor:2,timezoneId:'Africa/Johannesburg'}),pe=[];let r;
+ await c.route(u=>!(u.protocol==='file:'||u.protocol==='data:'||u.protocol==='blob:'),r=>r.fulfill({status:200,contentType:'text/css',body:''}));
+ await c.addInitScript(()=>{const R=Date,fixed=new R('2026-12-28T09:00:00+02:00').getTime();class M extends R{constructor(...a){if(a.length===0)super(fixed);else super(...a);}static now(){return fixed;}}window.Date=M;try{localStorage.clear();localStorage.setItem('cb2_pure','true');}catch(e){}});
+ const g=await c.newPage();g.on('pageerror',e=>pe.push(e.message));g.on('console',m=>{if(m.type()==='error')pe.push(m.text());});
+ try{await g.goto('file://'+path.resolve(__dirname,'../dist/ComebackBlueprint.html'),{waitUntil:'load'});await wait(1200);
+  r=await g.evaluate(async()=>{const o={},W=ms=>new Promise(r=>setTimeout(r,ms)),pix=()=>{const cv=document.querySelector('#liftBody .demo-host canvas');_demo.h.seek(_demo.h.time());const k=document.createElement('canvas');k.width=cv.width;k.height=cv.height;const x=k.getContext('2d');x.drawImage(cv,0,0);const d=x.getImageData(0,0,k.width,k.height).data;let n=0,red=0;for(let i=0;i<d.length;i+=16){if(d[i+3]>200)n++;if(_demo.form&&d[i]>140&&d[i+1]<90&&d[i+2]<90)red++;}return {n,red,url:k.toDataURL()};};
+    switchView('lift');await W(400);document.querySelector('#liftBody .demo-tog[data-demo="pa1"]').click();for(let i=0;i<200&&!_demo.d3;i++)await W(50);o.d3=_demo.d3;o.can=EX3D.can('pa1');if(!o.d3)return o;const f=_demo.h.frames(),a=pix();await W(800);o.f=_demo.h.frames()-f;const b=pix();o.n=a.n;o.r0=b.red;/* K109 */const hs=x=>{_demo.h.seek(x*_demo.tot);const q=_demo.h.state().heat;return [q.kind,q.load,q.effort,q.rgb];};o.heat=[hs(.35),hs(.9)];o.mets=[...document.querySelectorAll('#liftBody .dh-m')].map(x=>x.getBoundingClientRect().height);o.moved=a.url!==b.url;
+    document.querySelectorAll('#liftBody .demo-fxb')[2].click();await W(1000);o.r1=pix().red;const h=_demo.h;document.querySelector('#liftBody [data-add="pa1"]').click();await W(400);o.kept=_demo.h===h&&h.playing();o.r2=pix().red;document.querySelector('#liftBody .demo-tog[data-demo="pa1"]').click();await W(200);o.left=document.querySelectorAll('#liftBody canvas').length;return o;});
+  await g.evaluate(()=>document.querySelector('#liftBody .demo-tog[data-demo="pa1"]').click());await g.waitForFunction(()=>_demo.d3,null,{timeout:15000});await wait(600);await (await g.$('#demo-pa1')).screenshot({path:path.resolve(__dirname,'shots','demo3d.png')});
+ }catch(e){r=Object.assign(r||{},{err:String(e&&e.message||e).slice(0,250)});}
+ T('webkit v20 the 3D bench press loads from the files beside the app, plays, paints a mistake red, keeps its figure through Add set and is let go on closing, with no page error',!r.err&&r.d3&&r.f>=6&&r.n>2000&&r.moved&&r.r0===0&&r.heat[0][0]==='lower'&&r.heat[0][3][2]>r.heat[0][3][0]&&r.heat[0][2]<r.heat[0][1]&&r.mets.length===2&&r.mets.every(x=>x>20)&&r.r1>40&&r.kept&&r.r2>40&&r.left===0&&pe.length===0,JSON.stringify({r,pe:pe.slice(0,3)}));await c.close();}
+// v20 (29 Dec 2026): the slider and the zoom of the 3D figure on Safari's engine, from dist/, and reduced motion switched on while it plays
+{const c=await b.newContext({viewport:{width:390,height:844},deviceScaleFactor:2,timezoneId:'Africa/Johannesburg',reducedMotion:'no-preference'}),pe=[];let r,m;
+ await c.route(u=>!(u.protocol==='file:'||u.protocol==='data:'||u.protocol==='blob:'),r=>r.fulfill({status:200,contentType:'text/css',body:''}));
+ await c.addInitScript(()=>{const R=Date,fixed=new R('2026-12-28T09:00:00+02:00').getTime();class M extends R{constructor(...a){if(a.length===0)super(fixed);else super(...a);}static now(){return fixed;}}window.Date=M;try{localStorage.clear();localStorage.setItem('cb2_pure','true');}catch(e){}});
+ const g=await c.newPage();g.on('pageerror',e=>pe.push(e.message));g.on('console',m=>{if(m.type()==='error')pe.push(m.text());});
+ try{await g.goto('file://'+path.resolve(__dirname,'../dist/ComebackBlueprint.html'),{waitUntil:'load'});await wait(1200);
+  r=await g.evaluate(async()=>{const o={},W=ms=>new Promise(r=>setTimeout(r,ms)),till=async f=>{let v;for(let i=0;i<200&&!(v=f());i++)await W(50);return !!v;},$=s=>document.querySelector('#liftBody '+s),frac=()=>{const T=ExDemo.timeline(_demo.sp).total;return (_demo.h.time()%T)/T;},z=()=>+_demo.h.state().zoom.toFixed(2);
+    /* what the canvas shows: a count of its solid points, which a zoom changes */
+    const pix=()=>{const cv=$('.demo-host canvas');_demo.h.seek(_demo.h.time());const k=document.createElement('canvas');k.width=cv.width;k.height=cv.height;const x=k.getContext('2d');x.drawImage(cv,0,0);const d=x.getImageData(0,0,k.width,k.height).data;let n=0;for(let i=3;i<d.length;i+=16)if(d[i]>200)n++;return n;};
+    const pt=(t,x,y,id)=>{const cv=_demo.h.canvas,q=cv.getBoundingClientRect();cv.dispatchEvent(new PointerEvent(t,{pointerId:id||1,clientX:q.left+x*q.width,clientY:q.top+y*q.height,bubbles:true,cancelable:true}));},tap=()=>{pt('pointerdown',.35,.45);pt('pointerup',.35,.45);};
+    switchView('lift');await W(400);$('.demo-tog[data-demo="pa1"]').click();o.d3=await till(()=>_demo.d3);if(!o.d3)return o;const sk=$('.demo-seek');o.h=sk?sk.getBoundingClientRect().height:0;if(!sk)return o;const v0=+sk.value;o.moves=await till(()=>+sk.value!==v0);
+    sk.value=700;sk.dispatchEvent(new Event('input',{bubbles:true}));o.at=frac();o.pl=_demo.h.playing();o.btn=$('[data-dc="play"]').textContent;await W(300);o.kept=+sk.value;
+    o.n0=pix();tap();o.one=z();tap();o.zoom=z();o.n1=pix();await W(500);tap();tap();o.back=z();o.n2=pix();_demo.h.zoom(9);o.hi=z();_demo.h.zoom(.2);o.lo=z();
+    pt('pointerdown',.4,.5,11);pt('pointerdown',.6,.5,12);pt('pointermove',.3,.5,11);pt('pointermove',.7,.5,12);o.pinch=z();pt('pointerup',.3,.5,11);pt('pointerup',.7,.5,12);_demo.h.zoom(1);
+    $('[data-dc="play"]').click();o.on=await till(()=>+sk.value!==700);return o;});
+  if(r.d3&&r.h){await g.emulateMedia({reducedMotion:'reduce'});m=await g.evaluate(async()=>{const o={},W=ms=>new Promise(r=>setTimeout(r,ms)),till=async f=>{let v;for(let i=0;i<200&&!(v=f());i++)await W(50);return !!v;};o.red=await till(()=>_demo.reduced&&_demo.d3);o.pl=_demo.h.playing();await W(300);const f=_demo.h.frames();await W(500);o.f=_demo.h.frames()-f;const s=document.querySelector('#liftBody [data-dc="step"]'),k=document.querySelector('#liftBody .demo-seek'),v=+k.value;o.step=!!s;if(s){s.click();o.v=[v,+k.value];}return o;});}
+ }catch(e){r=Object.assign(r||{},{err:String(e&&e.message||e).slice(0,250)});}
+ T('webkit v20 slider and zoom: the slider is 44 px tall and moves with the 3D figure; a hand on it pauses the figure at that moment and Play goes on; a double tap zooms to 2.2 and back, two fingers scale it, and it stays between 1 and 3; reduced motion switched on stops it and Step moves the slider',!r.err&&r.d3&&r.h>=43.5&&r.moves&&Math.abs(r.at-.7)<.002&&r.pl===false&&r.btn==='Play'&&r.kept===700&&r.one===1&&r.zoom===2.2&&Math.abs(r.n1-r.n0)>r.n0*.1&&r.back===1&&Math.abs(r.n2-r.n0)<=r.n0*.01&&r.hi===3&&r.lo===1&&Math.abs(r.pinch-2)<.03&&r.on&&!!m&&m.red&&!m.pl&&m.f===0&&m.step&&m.v[0]!==m.v[1]&&pe.length===0,JSON.stringify({r,m,pe:pe.slice(0,3)}));await c.close();}
 // v19.3 (22 Dec 2026, K84, K87, K90): the week strip's ticks, race week's run count and the one-row delete on Safari's engine, each on its own clock and storage
-{const go=async(day,seed,fn)=>{const c=await b.newContext({viewport:{width:390,height:844},timezoneId:'Africa/Johannesburg'}),pe=[];let r;
+{const go=async(day,seed,fn,offline=false)=>{const c=await b.newContext({viewport:{width:390,height:844},timezoneId:'Africa/Johannesburg'}),pe=[];let r;
   await c.route(u=>!(u.protocol==='file:'||u.protocol==='data:'||u.protocol==='blob:'),r=>r.fulfill({status:200,contentType:'text/css',body:''}));
   await c.addInitScript(({day,seed})=>{const R=Date,fixed=new R(day+'T09:00:00+02:00').getTime();class M extends R{constructor(...a){if(a.length===0)super(fixed);else super(...a);}static now(){return fixed;}}window.Date=M;try{localStorage.clear();localStorage.setItem('cb2_pure','true');Object.keys(seed).forEach(k=>localStorage.setItem(k,JSON.stringify(seed[k])));}catch(e){}},{day,seed});
-  const g=await c.newPage();g.on('pageerror',e=>pe.push(e.message));try{await g.goto('file://'+file,{waitUntil:'load'});await g.waitForFunction(()=>typeof DB==='object'&&!!document.querySelector('.weekstrip [data-iso]'),null,{timeout:15000});r=await g.evaluate(fn);}catch(e){r={err:String(e&&e.message||e).slice(0,200)};}await c.close();r.pe=pe;return r;};
+  const g=await c.newPage();g.on('pageerror',e=>pe.push(e.message));try{await g.goto('file://'+file,{waitUntil:'load'});await g.waitForFunction(()=>typeof DB==='object'&&!!document.querySelector('.weekstrip [data-iso]'),null,{timeout:15000});if(offline)await c.setOffline(true);r=await g.evaluate(fn);}catch(e){r={err:String(e&&e.message||e).slice(0,200)};}await c.close();r.pe=pe;return r;};
+ const probe=require('./gym_guide.cjs'),guideResult=await go('2027-01-06',probe.seed,probe,true);
+ T('webkit Gym Guide: map, filters, controls, session isolation and meals',guideResult.ok&&!guideResult.pe.length,JSON.stringify(guideResult));
+ const mcResult=await go('2027-01-06',{},require('./muscle_check.cjs'),true);
+ T('webkit Muscle Check: week builder and log isolation offline',mcResult.ok&&!mcResult.pe.length,JSON.stringify(mcResult));
+ const mkResult=await go('2027-01-06',{},require('./movekit.cjs'),true);
+ T('webkit MoveKit: reference library and log isolation offline',mkResult.ok&&!mkResult.pe.length,JSON.stringify(mkResult));
  const S=(day,iso,ex)=>({id:'wk-'+day+iso,dateISO:iso,day,loc:'gym',entries:{[ex]:[{r:'8',w:'40'}]}}),N=(date,type,dist,time)=>({date,type,dist:dist||5,time:time||1950});
  const tick=()=>{const q=gmQuests().runs;return {t:[...document.querySelectorAll('.weekstrip .wd.done')].map(x=>x.dataset.iso.slice(8)).join(),q:q.done+'/'+q.planned,c:gmSnapshot().complete};};
  const a=await go('2026-12-23',{cb2_sessions:[S('legsA','2026-12-19','ga1'),S('pushA','2026-12-22','pa1')],cb2_runs:[N('2026-12-19','Easy'),N('2026-12-22','Walk',3,2400)]},tick);
@@ -608,7 +659,24 @@ try{await require('./fx_webkit')((n,ok,d)=>T('webkit 4D: '+n,ok,d));}catch(e){T(
  const r0=await go('2027-02-12',{cb2_sessions:L,cb2_runs:F},tick),r1=await go('2027-02-12',{cb2_sessions:L,cb2_runs:F.concat([N('2027-02-12','Race',10,3300)])},tick);
  T('webkit v19.3 race week reads 3/4 over an open Race tile until the race is logged, then 4/4 and complete',!r0.err&&!r1.err&&r0.q==='3/4'&&r0.c===false&&!/12$/.test(r0.t)&&r1.q==='4/4'&&r1.c===true&&/12$/.test(r1.t)&&r0.pe.concat(r1.pe).length===0,JSON.stringify({r0,r1}));
  const d=await go('2026-12-23',{cb2_runs:[N('2026-12-20','Easy'),N('2026-12-20','Quality'),N('2026-12-22','Easy',6,2100)]},async()=>{const W=ms=>new Promise(r=>setTimeout(r,ms));switchView('track');await W(300);document.querySelector('.track-tabs button[data-tp="mileage"]').click();await W(300);const s=()=>DB.runs.map(x=>x.date.slice(8)+x.type).join(),b=[...document.querySelectorAll('#runList .log-row')].find(x=>/· Quality ·/.test(x.textContent)).querySelector('.del');b.click();await W(200);const o={a:s()};document.querySelector('#toast .undo').click();await W(200);o.b=s();return o;});
- T('webkit v19.3 Delete takes one of two rows with the same date, distance and time, and Undo puts it back in place',!d.err&&d.a==='20Easy,22Easy'&&d.b==='20Easy,20Quality,22Easy'&&d.pe.length===0,JSON.stringify(d));}
+ T('webkit v19.3 Delete takes one of two rows with the same date, distance and time, and Undo puts it back in place',!d.err&&d.a==='20Easy,22Easy'&&d.b==='20Easy,20Quality,22Easy'&&d.pe.length===0,JSON.stringify(d));
+ // K92 (22 Dec 2026): data that arrives while Track is open redraws the open pane in place
+ const L2=[];for(let i=0;i<14;i++)L2.push(N('2026-12-'+String(5+i).padStart(2,'0'),'Easy',4+i/10,1500+i));
+ const k=await go('2026-12-23',{cb2_runs:L2},async()=>{const W=ms=>new Promise(r=>setTimeout(r,ms)),o={},open=()=>[...document.querySelectorAll('.track-pane.on')].map(x=>x.id).join(),add=id=>{stravaMerge([{date:'2026-12-22',type:'Strava run',dist:6,time:2100,sid:id,src:'strava'}]);rerenderAll();};switchView('track');await W(300);document.querySelector('.track-tabs button[data-tp="mileage"]').click();await W(300);const row=()=>[...document.querySelectorAll('#runList .del')].find(x=>/^2026-12-10/.test(x.dataset.delr)),y=()=>Math.round(row().getBoundingClientRect().top);row().scrollIntoView({block:'center'});await W(150);o.y0=y();add('1');await W(250);o.y1=y();o.a=open();
+   document.querySelector('.track-tabs button[data-tp="weight"]').click();await W(200);const v=document.getElementById('wVal');v.focus();v.value='83,7';add('2');await W(200);o.b=open();o.v=document.activeElement===v&&v.isConnected&&v.value;return o;});
+ T('webkit K92 a sync while Track > Runs is open leaves it open with the row in sight where it stood, and a weight half typed stays in its field with the cursor',!k.err&&k.a==='tp-mileage'&&k.y0>0&&Math.abs(k.y1-k.y0)<=1&&k.b==='tp-weight'&&k.v==='83,7'&&k.pe.length===0,JSON.stringify(k));
+ const current=await go('2026-12-23',{cb2_sessions:[S('legsA','2026-12-12','ga1')]},async()=>{
+   const W=ms=>new Promise(r=>setTimeout(r,ms));switchView('track');await W(200);
+   document.querySelector('.track-tabs button[data-tp="regions"]').click();await W(250);
+   document.querySelectorAll('#rwCard details').forEach(d=>d.open=true);
+   const goal=document.getElementById('rw-vit-goal'),wrap=document.getElementById('gmWrap-track'),before=!!wrap.querySelector('.gm-lw');
+   goal.focus();goal.value='83';DB.sessions.push({id:'first',day:'legsA',loc:'gym',dateISO:'2026-12-23',entries:{ga1:[{r:'8',w:'40'}]}});DB.save();rerenderAll();
+   return {before,held:document.activeElement===goal&&goal.value==='83',current:wrap.isConnected&&!wrap.classList.contains('lw')&&!wrap.querySelector('.gm-lw')&&document.querySelector('#gmTop .chs').textContent==='this week'};});
+ T('webkit K92 the first set clears Last week during a Rewards edit',!current.err&&current.before&&current.held&&current.current&&!current.pe.length,JSON.stringify(current));
+ // K108 (29 Dec 2026): the exercise finder unpacks and draws in Safari's engine, and closes clean
+ const fn=await go('2027-01-06',{},async()=>{const W=ms=>new Promise(r=>setTimeout(r,ms)),o={};switchView('home');await W(300);gmSelect('chest','home','chest');const b=document.getElementById('fnOpen-home');b.click();for(let i=0;i<100&&!document.querySelector('.fn-row');i++)await W(50);
+   o.n=document.querySelectorAll('.fn-row').length;o.m=(document.getElementById('fnMus')||{}).value;const s=document.getElementById('fnSheet').getBoundingClientRect();o.fit=s.left>=0&&s.right<=innerWidth+.5&&s.bottom<=innerHeight+.5&&document.documentElement.scrollWidth<=innerWidth;document.querySelector('.fn-row').click();o.steps=document.querySelectorAll('.fn-steps:not([hidden]) li').length;document.getElementById('fnClose').click();o.shut=!document.getElementById('fnWrap');switchView('fuel');await W(300);document.querySelector('[data-like="fish"]').click();o.fish=document.querySelectorAll('#likeOut .mealcard').length;return o;});
+ T('webkit K108 the exercise finder opens on the tapped muscle inside the screen, a row shows its steps and Close shuts it; the food card lists meals',!fn.err&&fn.n===12&&fn.m==='chest'&&fn.fit&&fn.steps>0&&fn.shut&&fn.fish>=4&&!fn.pe.length,JSON.stringify(fn));}
 T('webkit: no page/console errors',errs.length===0,errs.join('|').slice(0,300));
 await b.close();
 const pass=R.filter(x=>x.ok).length;console.log(R.filter(x=>!x.ok).map(x=>'FAIL: '+x.name+' → '+String(x.detail||'').replace(/\s+/g,' ').slice(0,400)).join('\n')||'WEBKIT ALL PASS');NOTES.forEach(n=>console.log('NOTE: '+n));console.log('WEBKIT RESULT:',pass+'/'+R.length);process.exit(pass===R.length?0:1);})().catch(e=>{console.error('WEBKIT CRASH:',e.message);process.exit(2);});

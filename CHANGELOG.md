@@ -1,5 +1,149 @@
 # CHANGELOG.md — what has shipped (newest first)
 
+## 1 January 2027 · MoveKit
+
+- In Gym Guide select MoveKit, or open `#movekit`. Search 841 offline records and 2,600 aliases. Filter by primary muscle, equipment, movement or difficulty. Expand a result for secondary muscles, mechanics and estimated intensity when available.
+- The reference collection stays separate from your personal plan, Muscle Check, exercise counts, session history and calories. Open an exercise on MoveKit for the online preview. No preview media is embedded or fetched by the app.
+- Exercise data by [MoveKit](https://movekit.com), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). [Source and licensing](https://github.com/movekit-dev/exercise-database). We selected and reformatted English fields, omitting eight neck-related movements and one duplicate-named assessment.
+
+## 1 January 2027 · Muscle Check
+
+- Open Muscle Check from Lift, Guide, Gym Guide or `#muscle-check`. Tap the figure, choose muscles by name or select the whole body.
+- Compare a two to five day training week across three goals, two experience levels and bodyweight, dumbbell or full gym equipment. The 16 target groups have 48 exercise options and 24 linked demonstrations.
+- Review training and recovery days, change your selections or download a plain text copy. This preview leaves your existing programme, working weights and workout history untouched.
+- The builder works offline. The optional source link opens a separate site without sending selections or history.
+
+## 1 January 2027 · Gym Guide
+
+- Open Gym Guide from Lift or Guide, or use the `#gym-guide` link. Tap the figure, turn it or select a muscle by name. The plan comes first, with the day, equipment, coaching cue and heaviest set from the last session for that variation. A demonstration can play at half speed or advance one step at a time. Supported lifts also have optional 3D clips.
+- My plan follows the current training split. Switching between the gym and home kit in this guide leaves the workout and log untouched. The shortcuts lead to the workout, meals, daily calorie and protein targets, and lift progress.
+- Search the bundled Free Exercise DB text across 17 muscle groups. Filter exercises, warm-ups and stretches by equipment. The movement and meal finders work offline. Open site takes you to the separate Gym Guide website only when you choose it.
+
+## Unreleased · Rest timer recovery
+
+- Reopening the workout in the same tab resumes the rest countdown at the original deadline. Adjustments and the larger display survive a refresh. A finished rest shows elapsed time silently for up to five minutes.
+- Ending a rest clears its timer. The browser keeps the countdown separate from your training log. If tab storage is blocked, the countdown runs until the page closes. After a reload some browsers need a tap to enable sound.
+
+## Unreleased · Session previews
+
+- On Friday 1 January 2027 the Legs A preview shows Saturday’s five Romanian Deadlift sets and an estimated 107 minutes. If you log a set on Friday, it stays in Friday’s log.
+- Session Length now shows gym and home estimates together. From 2 January, Legs A takes about 107 minutes at the gym or 115 at home.
+- From 2 January, the check-in and weekly review describe the thickness focus.
+
+## Unreleased · Lift
+
+- When you return to a home session, Guide me opens at the first exercise without a logged set. Prev takes you back to review your earlier sets.
+- Lift shows which set Remove will clear, using the same labels as the grid. Add and Remove respond on the first tap even after reopening a longer session.
+- Undo restores just the cleared set. Edits to earlier rows stay in place. If you have reused the cleared row, your new entry takes priority.
+- Imported bodyweight sets keep a visible 0 kg. Their ticks start the rest timer just like sets entered on the phone.
+- Lift shows one mark per set. The count follows the ticks as you log, edit or remove sets.
+- The 3D bench press now keeps both plates and the rack in view on narrow phones.
+
+## Unreleased · Track
+
+- Saving tape measurements clears every field, including Neck. A measurement from the previous day can no longer slip into the next entry.
+- Delete acts on the weigh-in, tape entry or strength test you selected, even when two rows have the same date. Undo keeps later entries. If a newer measurement occupies the same day, the app keeps it and explains why.
+- If a change from another tab is waiting to load, Track refreshes before editing these entries and keeps your unfinished inputs.
+- The offline page and icons load from this build’s cache even if a separate app has a copy of the same file.
+
+## 29 Dec 2026 - a direct link on every event that has a page (K110; on the app's page since 30 Dec 2026, 00:10; not yet in main)
+
+Kwezi's words are LEDGER 80.
+- 80 of the 82 events still to come on the app's own list now carry a link: 31 to an entry page, 11 to the organiser's or venue's page, 36 to the Central Gauteng Athletics fixture list and 2 to a sport's own calendar (HYROX, powerlifting). Two have none: the Arnold Classic (no 2027 page found; one of its old addresses now serves a casino page) and the July RAC 10 km (the only 2027 page is for a May race). The goal race's card has its link too, and so do the six parkruns, parkrun registration, Pirates and Randburg Harriers in the weekly block.
+- The label says what the link is (Entry page, Event page, Fixture list, Calendar), and a line under the calendar counts them.
+- Three notes changed on what the pages said: Biogen's general entries are sold out; Berg en Dal's online entries close on 31 Dec 2026; SAPF shows its Gauteng championships already held in December.
+- Pirates' times now follow the club's own page (Thu 17:45, 17:30 in winter; Sun 06:30), in place of the "Homerun" times no page showed any more.
+
+## 29 Dec 2026 - the 3D figure shows the load through the rep (K109; on the app's page since 21:42; in the open pull request, not yet in main)
+
+Kwezi's words are LEDGER 77.
+- The working muscle changes colour with the load on it: yellow, orange, red while it lifts or holds; cyan, blue, violet while it lowers. Two live meters, Load and Effort, stand under the figure, and a strip over the slider shows the whole rep, so the hardest part can be seen and dragged to. A key and one plain paragraph stand below the mistake buttons.
+- Effort is lower on the way down: the same weight needs less drive to lower than to lift (Duchateau and Baudry, Journal of Applied Physiology, 2014). The share used (70%) is the app's own round figure, and the card says both are estimates from leverage.
+- A mistake on show keeps its red and puts the meters, strip and key away. The slider says the load in words. With motion reduced, Step stops at the start of each direction, so both colours are seen.
+- Two independent reviews before the push: twelve leverage readings were wrong against the clips and were corrected; the strip came back beside a mistake after Add set; the card was too tall for the figure and the mistake buttons to be seen together. All fixed and checked.
+- Only the 3D figures have it. The drawn figures keep their gold.
+- Checks V20i and "webkit v20".
+- GitHub on `67df850`: app 1,260 of 1,260, AI 139 of 139, PWA 18 of 18, Safari engine 112 of 112, sweep 744 renders clean, both tool self-tests, `dist/` a faithful build; Safari quick check green. On the page since 21:42 on his word (LEDGER 78).
+
+## 29 Dec 2026 - an exercise finder on the body map, and meals from food he likes (K108; on the app's page since 21:42; in the open pull request, not yet in main)
+
+Kwezi, 29 Dec 2026: "https://thegymguide.github.io/ Incorporate" (LEDGER 76).
+- Tap a muscle on the body map (Home, or Track, Regions) and the button under it opens a list for that muscle: the movements already in his plan first, then others, with Warm-up, Exercises and Stretch, and Gym or Home kit. A tap on a row shows the steps. 640 movements; 122 of them pass the home kit, with no furniture. It is for looking things up and never changes the programme.
+- Fuel has "Meals from Food You Like": tap foods and the meals of his own plan and the bedrock meals that use them come up.
+- The exercise text is Free Exercise DB, in the public domain (The Unlicense), packed by `tools/finder-pack.py`; its photographs have no clear owner and are left out. Nothing was copied from the site.
+- Not taken over, because the app already does it from his own data: the calorie calculator, the progress chart, the week builder (his programme stays as written) and the dumbbell picker (his kit is known).
+- Checks FN1 to FN5 and "webkit K108". The page grows by about 0.12 MB.
+
+## 29 Dec 2026 - the meal plan and the shopping list follow the calorie target (K106 a; on the app's page since 19:19; in the open pull request, not yet in main)
+
+- A day under the target now says exactly what to add (milk, banana, bread, oats, peanut butter), as a day over it already said what to leave out. Before, it only said "add a 4th shake". Each day lands within 2% of the target or says how far off it is; protein foods are never cut.
+- New on the shopping card: what a week at the current target uses less or more of, by food. At 83 kg (3,150 kcal): about 2.5 tbsp of olive oil, 6 tbsp of peanut butter, 90 g of raisins, 7 slices of bread and 2 bananas less than the list. The rand total stays the price of the whole packs as listed.
+- Checks MPT6 (every day, 72 to 106 kg) and MPT7. No library was added: it is arithmetic on the plan's own figures.
+
+## 29 Dec 2026 - a private copy of the progress photos (K105; on the app's page since 17:31; in the open pull request, not yet in main)
+
+Kwezi, 29 Dec 2026: "For all builds find a solution for storage so it's not a restriction on builds", then "Yes, copy my photos" (LEDGER 71).
+- Inside the Claude app the progress photos are copied to his own part of the page's database, which nobody else can read. The phone stays the master: the copy never changes or deletes a photo there. On a phone or browser that has lost them they come back by themselves, each one checked byte for byte first.
+- A photo he deletes leaves the copy too, also when he deletes it offline; Undo brings back both. The card on Track, Tapes says where the copy stands.
+- Photos may take 60 of the database's 100 MB, so the logs always have room.
+- Read by an independent reviewer in three passes: twelve faults in all, of rare timing, all fixed with a check each (qa PC1 to PC11). Twenty planted faults: seventeen caught, three harmless because a second guard does the same work.
+- Figures that were typed for 83 kg now follow the weight he logs: the whey total, the caffeine and creatine doses and the goal bodyweight in the Guide (K106, "Make all builds as dynamic as possible").
+- v21.1 had its second reading the same afternoon: no fault found (`qa/v21-bench/review_v21_1.md`).
+
+## 29 Dec 2026 - v21.1 (on the app's page since 17:31; in the open pull request, not yet in main)
+
+Built in the afternoon of 29 Dec by three helpers in separate work trees, joined at 15:10 and saved for the move to Claude Code (LEDGER 68). No second reader has seen it, and the whole suite, Safari and the sweep have not run on the join. The page still shows v21.
+
+**Added after the move, by the session that took over at 15:35 (LEDGER 69).** The Guide and Lift sentences that the thickness review found at odds with the plan (K101, items 1 to 7 and 9): the region card says that the thickness sets stay until he asks and that Even split takes off the focus sets only; the Session Length card names the days that already run long, with the app's own minutes (`longDaysTxt()`); the line that legs, calves and back "stay inside their ranges" is gone; the Posterior Chain card counts the planned doses (76 a week from 2 Jan, 70 before; it read 52); at home inside a specialisation block the count above the rows is the number of rows; in a Fallback week on leave the Brief reads today's own session; the ten-set note names the muscles that pass it (`overTenTxt()`). No set, load or rest changed. Checks K101-1 to K101-5 in section THK, each seen failing on a planted fault. K102 (a): the two home figures with sliding cloths are dropped, so 79 of 119 movements have a 3D figure. K103: `qa/run.sh` runs the two helper self-tests first. Nobody but their author has read these changes.
+
+**The body map drawn from the anatomy atlas (K99 stage 2; his "Build them in", LEDGER 67).** `src/mm/mm_data.js` is now written by `tools/anatomy/build_map.py` from the Z-Anatomy atlas (copy of 29 Dec 2026, atlas commit `eac6a02`, CC BY-SA 4.0). As the helper reported it: 60 atlas muscles a side plus nine neutral ones, less two that never show (rhomboid minor, pectoralis minor), over the atlas's own skin, which is true at the head, hands and feet, closed at the eyes, nose and groin, and drawn in under the muscles elsewhere. The covering sheets of the lats and the oblique are cut away along the muscles' outlines, so the erector columns and the real abs show; the iliotibial band is left out so the outer quads show. 495,485 bytes inlined (525,264 before), 60,589 triangles drawn (58,144 before). `src/mm/musclemap.js` is unchanged and contract v1.2 holds. Credit and licence: `src/mm/MESH_LICENCE.md`, `tools/anatomy/LICENCE-NOTICE.md`, the card's credit line ("Anatomy: Z-Anatomy and BodyParts3D."). Checks: GMA1 (size, groups, normals), GMA2 (fifteen real taps over all ten groups; the old figure fails it on the outer quads from behind), GMA3 (no dark strip down the belly); GMB8 and GMR4 moved to the new credit and licence address. The honest look: clearly better large; at phone card size the gain is modest; the lats' lower edge is a clean cut, there is a dark step above the hip bone and thin lines edge the abs.
+
+**3D figures for nine home versions.** Of the 47 home versions that showed the drawn figure, nine have a true match: four on clips already packed (the goblet squat for the bag squat, the Nordic curl, the push-up, the lateral raise) and five on four new clips (the heel-slide curl twice, the dumbbell deadlift, the two-dumbbell row, the kickback), each with a "Shown: ..." note that says what differs. 81 of the 119 movements now have a 3D figure. The other 38 keep the drawn figure, each with its reason in `qa/v21-bench/home_clips.md`: the only clip needs a bench, step, wall or cable machine (most of them), there is no ab-roller model, the movement or the body angle differs, or the clip is barbell-only (six, his to decide). `dist/demo3d/` grows by five files, 100,854 bytes; the 121 before are byte for byte the same. Checks: V20a5 (the furniture audit, by name, contents and height), V20a6 (every close relative says so), V20a7 (counts from the data; table and map agree), V20j1 (every home card with a figure behaves as a gym one); V20a1 and V20b moved from 72 to 81.
+
+**The demo card and the 3D renderer: what the two reviews left open (K95, K96, K100).** Pause and Slow follow the slider in the page itself; a held position reads "Hold" (`demoCue()`), the movement's own word unchanged; Slow, when on, carries a drawn tick, a gold edge and `aria-pressed`; the slider speaks its place ("Lower to mid-chest, 2 of 3 seconds", `demoSay()`), rewritten about once a second; "Reset view" (`demoView()`, `.demo-view`) is on the figure only while it is turned or zoomed. In `src/demo/ex3d.js` the shadow depth is read through a high-precision sampler where the phone offers one, `quit()` frees its programs, targets and meshes at once and each once only, and a two-finger touch on the figure is refused to the page while one finger still scrolls it. Small ones: the Track log row at one height (46 px), one main button on Lift's run card (`pcFirst()`: the pace check on a 1 km check or time-trial day, the run log otherwise), the race milestone note in cyan, line icons (`icS()`) in place of emoji on Home and Roadmap. Checks: V20i1 to i5, V20R7, V21-11, V21-12; V19b ("Hold · 1 s"), V20h1 and the AA sleep chip moved with them.
+
+**The thickness focus read by a second reader** (`qa/v21-bench/review_thickness.md`). The sets are sound on every date and state it tried, at the gym and at home. Four sentences he will read from Sat 2 Jan now contradict the plan (the region card's "switch the focus off", the Session Length card, two adjacent Guide bullets, the Posterior Chain card's frozen counts), with three narrower faults and four small ones: K101, not yet fixed.
+
+**GitHub's full run on the page's version (`e92837a`): everything in the app passed** (1,219 of 1,219, AI 139 of 139, PWA 18 of 18). The run ended red on the calendar helper's self-test, which read the event list without the two constants the Events refresh had put above it. `tools/calendar-refresh.js` now reads them with the list; both helper self-tests pass.
+
+On the joined build, on the Duet machine: V19 31/31, V20 36/36, V20R 7/7, V21 12/12, AB 8/8, P4a-R 3/3, AA 9/9, THK 17/17, every GM check 67/67.
+
+## 29 Dec 2026 - v21 (on the app's page since 14:04; in the open pull request, not yet in main)
+
+**Afternoon of 29 Dec: an independent review of the 3D renderer** (report: `qa/v21-bench/review_ex3d.md`). It found no way to a blank or frozen figure, and three real faults, all fixed in `src/demo/ex3d.js`. (1) The shine could leave its range where a surface faces the camera (a power of a negative number, which GLSL ES leaves undefined, so a real graphics chip may show single pixels that twinkle): both dot products are clamped. (2) A change of gear by the governor that fell on a beat that draws nothing was lost, so at a steady 60 Hz the finer grid was never taken and a fall could be missed: the change is kept (`turn`) and applied before the next picture. (3) One stall while the first picture was weighed cost the studio picture for that figure: the second try is always taken unless the first takes 400 ms or more. Also (4) a third finger laid down during a pinch is left out, so the zoom no longer jumps when one of the first two lifts. Checks: V20R6 and V20h6, both failing on the build before the fixes; V20R 6 of 6 and V20 27 of 27 after. Queued: K100. Stage 1 of the anatomy work is in `tools/anatomy/` (the extraction through Blender and the muscle-to-group table); the mesh itself stays out of the repository until Kwezi decides on the atlas's licence (K99). Kwezi, 12:51: "Update the page" (LEDGER 64): the page is updated when GitHub's full run passes on this build.
+
+**13:55, GitHub's full run on that build: 1,218 of 1,219.** The one failure was mine: the review's raise of the dose boxes' small text to 12.5 px made two Fuel boxes (Citrulline, Protein) leave their grid at 375 px (P4a-R1). The dose boxes are back at 11 px; P4a-R 3 of 3, V21 10 of 10 and AB 8 of 8 here. Because the Safari step sits behind the fifty-minute suite, `.github/workflows/safari-quick.yml` now runs WebKit acceptance and the 390 px sweep side by side in about ten minutes on a push to this branch; the full run still judges the pull request.
+
+Kwezi, 29 Dec 2026: "Continue improvement and upgrades / Also improve and update ux ui and overall visuals and look and feel"; the 3D page's link, twice; "Put hyperfocus on traps lower back glute hamstring calf quad thickness"; "Update “Events” as of right now with live real-time data information events etc"; "Make sure the 3D demos are as realistic as possible" (LEDGER 55 to 61).
+- **Look and feel.** One CSS layer (`v21` in `src/blueprint.html`): one accent a card, notes as neutral panels with a tinted left edge, buttons painted and fields darker than buttons, prose out of the monospace face at 13 to 14.5 px, card radius 20, run types as coloured bars on the week strip, a soft pill behind the active tab. An independent review then measured it: field edges had dropped to 1.07:1 against the card and are back above 3:1; the verdict, last-time and tier labels take the same left-edge note style; static event panels no longer wear the button fill; five 11 px texts are 12.5 px.
+- **3D figure, controls.** A slider under the figure goes to any moment of the movement, on the drawn figure too; a double tap zooms to the tapped spot and a second one zooms out; two fingers pinch; when the 3D files cannot load, the card keeps its height and says so; reduced motion switched on while a demo plays stops it; a chosen mistake survives a redraw of the day.
+- **3D figure, the picture.** The figure stands in a lit studio: warm key, cool fill and a rim light; shadows on the floor and on the body that follow the pose; steel that reflects; a film tone curve. A phone that can afford it draws sixty sharper pictures a second; one that cannot keeps the picture it had. No new meshes or clips.
+- **Fuel and Track fixes.** Run-day fuel and the 22-day score are folds; a sync no longer steals the focus from the photo Delete button or clears a typed field; the 3D credit moved into the Guide's "About this tab" fold.
+- **Events as of 29 Dec 2026.** Every event still to come was looked up again at the organiser's or its entry page, and the final 2027 Central Gauteng Athletics road fixtures (announced 10 Dec 2026) were read one by one: 53 events added for 2027, eight rows changed, five expected rows now dated, 17 unchanged, four with no 2027 date published yet. The goal race is unchanged: Fri 12 Feb 2027, 19:00, Randburg Sports Complex; entries are open and close on 10 Feb. A line under the calendar says when the list was checked and how many rows that covered. Evidence: `tools/events/2026-12-29.json` (83 records).
+- **Thickness focus (not live until he has seen the table).** From Sat 2 Jan 2027: Heavy Shrug 4 to 6 sets (Pull A); Romanian Deadlift, Seated Leg Curl and 45° Back Extension 4 to 5 (Legs A); Hip Thrust 4 to 5 (Legs B). Weekly sets: hamstrings 17 to 19, glutes & lower back 13 to 15, upper back 14 to 16. Quads (24), calves (22) and the deadlift are unchanged. Sessions by the app's estimate: Legs A 99 to 107 min, Pull A 98 to 102, Legs B 107 to 109. `THK_ADD` emptied switches it off. The AI tool `get_day_plan` now doses a date at that date.
+
+## 29 Dec 2026 - v20: 3D exercise figures in the Lift tab, with the common mistakes
+
+Kwezi, 29 Dec 2026: "https://github.com/cihataykas/talktofit-3d-exercises Incorporate" (LEDGER 53).
+- "Watch the movement" now shows a sculpted 3D body with its bench, bar, dumbbells, cable or machine for the movements listed in `tools/demo3d-map.json` (62 at the gym, 10 at home). The drawn figure starts at once and the 3D one takes its place at the same moment, usually within a few seconds the first time; without a connection, without the clip files or on a phone that cannot draw it, the drawn figure stays.
+- The tempo, the cue line, Pause, Slow, Step and dragging work as before: the clip is driven by the app's own tempo, not by the clip's timing. Gold marks the muscles the card's "Working" line names.
+- New: "Common mistakes". A tap shows the movement done wrong with the place marked in red; a second tap goes back to the correct form.
+- At home only pictures with the kit he owns are used; the other home movements keep the drawn figure (rear foot on the bag, floor flies, roller and the like have no clip that matches).
+- The clips are about 6.7 MB in `demo3d/` beside the app, loaded one movement at a time (about 1 to 1.4 MB the first time, much less after). The app file itself grew by about 55 KB. No library was added.
+- Licence: MIT, (c) 2026 Mustafa Cihat Aykas (movements, body, player) and (c) 2026 devteamdrew (gym machines). Both notices travel in `demo3d/LICENCES.txt`, in the page source and as a credit on the Guide.
+- The page's own security rule now lets it load scripts from its own folder; every other address stays blocked.
+- GitHub's checks: the browser download that hung for an hour on 28 Dec gets three tries of five minutes, and the job may take 80 minutes.
+- Repaired: the drawn figure was an empty box for one picture just after opening (since v19); GitHub's Safari check fell on it once.
+- Checks: section V20 (21 checks), three offline checks and "webkit v20".
+
+## 22 Dec 2026 - v19.4: Track stays where it was when new data arrives (K92)
+
+- A Strava sync, the account copy, another open copy of the app or a restore no longer rebuilds Track from the top while he is on it. The open pane stays open and is redrawn where it stands: the row in sight keeps its place, the focus stays on the same control, and a half-typed weight, tape or test is kept (v19.3 threw it away, which the first note on K92 had missed). `rerenderAll()` calls `trackRefresh()`; if that cannot draw, Track is built again as before.
+- On Regions the past week being replayed stays, and a goal being typed in the Rewards card is not interrupted: the bars and counts update around the card.
+- When the date has moved on since Track was built, the date fields go to the new day, unless he picked another one.
+- In Claude's log, when a new type frees a left-out run and its picker goes, the focus moves to "Put back" (keyboard and VoiceOver).
+- Checks: section V194 (10), a WebKit check, and K3b in the Claude layer. Five of the first six V194 checks fail on v19.3 (the sixth guards what must not change).
+
 ## 22 Dec 2026 - GitHub's checks run once per update (K93)
 
 - `.github/workflows/qa.yml` runs on pull requests and on pushes to `main`; it ran twice for every push to a branch with an open pull request. A newer update cancels the run it replaces. The steps are the same. No app change.

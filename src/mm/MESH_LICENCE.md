@@ -2,49 +2,48 @@
 
 ## What the file is
 
-`mm_data.js` is a 3D figure of the human muscles made from BodyParts3D, a database by the Database Center for Life Science (DBCLS),
-Japan. Its meshes were selected, simplified (fewer triangles), cut along the body's midline and mirrored, regrouped into 16 muscle
-groups, scaled to a figure 2 units tall and packed into one data file. Nothing else was added except shading values computed from the
-shapes themselves.
+`mm_data.js` is a 3D figure of the human body made from the **Z-Anatomy atlas** (github.com/Z-Anatomy/Models-of-human-anatomy, commit
+eac6a02, read on 29 Dec 2026), which itself is derived from BodyParts3D. It replaced the figure made straight from BodyParts3D releases 3.0 and
+4.0 on 29 Dec 2026; no mesh of that figure is left in it. It is made by `tools/anatomy/build_map.py`, and anyone can make it again.
 
-## Which parts come from which release
+## What was changed
 
-- Release 4.0 (archive file `isa_BP3D_4.0_obj_99.zip`): every part of the figure except one: head, hands, feet, bones, tendons and all
-  muscles other than the one below. The abs/obliques split is a cut through the release 4.0 external oblique sheath.
-- Release 3.0 (archive file `BodyParts3D_3.0_obj_99.zip`): the latissimus dorsi only (source file `FMA13359.obj`, mirrored for the
-  other side). In the file it is the "lats" group, plus the lower part of its sheet that is shown as "lower back".
+Chosen muscles and the atlas's body surface only. The sheet of the latissimus dorsi over the lower back and the sheet of the external oblique
+over the abs were cut away, so the erector muscles and rectus abdominis show. The body surface was joined into one, closed at the eyes, nose and
+groin, smoothed, and drawn in under the muscles everywhere but at the head, hands and feet. Everything was simplified (fewer triangles), parts
+that cannot be seen were dropped, the left half was kept and is mirrored by the app, and the shapes were regrouped into 16 groups, scaled to a
+figure 2 units tall and packed into one file, with shading values computed from the shapes.
 
-## The two licences, as read at the source
+## The licence
 
-**Release 4.0.** The archive's licence page (dbarchive.biosciencedbc.jp, English, "Last updated : 2025/02/27"; saved copy in
-`raw/pages/`) says: "The license for this database is specified in the Creative Commons Attribution 4.0 International. If you use data
-from this database, please be sure attribute this database as follows: "BodyParts3D, © The Database Center for Life Science licensed
-under CC Attribution 4.0 International"." The release 4.0 README (`raw/bp3d/README_e.html`) says the same.
+The file is adapted from the atlas and is shared under **Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0)**,
+creativecommons.org/licenses/by-sa/4.0. Anyone may use, change and share it with the credit below, and must share changed versions under the same
+licence. It is given as is, without warranty.
 
-**Release 3.0.** Its README (`raw/bp3d30/README_e.html`, section 3.1, read again on 17 Nov 2026) says: "The license for this database is
-the license specified in the Creative Commons Attribution-Share Alike 2.1 Japan. If you use data from this database, please be sure
-attribute this database as follows: "BodyParts3D, Copyright© The Database Center for Life Science licensed by CC Attribution-Share Alike
-2.1 Japan"." and "You must distribute any derivative work based on part or whole of the data from this database under this License."
-The lats file's own header says: "BodyParts3D, Copyright(C) 2010-2011 The Database Center for Life Science licensed under CC
-Attribution-Share Alike 2.1 Japan."
+## The terms, as read
 
-## Terms this derived file is shared under
+The atlas's `License.txt` states no terms itself and names one document, "Z-LICENSE", for all of them. Read on 29 Dec 2026 through a page reader
+that quotes and condenses (the document's own page needs a browser, so its text was **not** checked word for word):
 
-- The parts taken from release 4.0 are shared under **Creative Commons Attribution 4.0 International (CC BY 4.0)**.
-- The latissimus dorsi part, taken from release 3.0, is shared under **Creative Commons Attribution-Share Alike 2.1 Japan
-  (CC BY-SA 2.1 JP)**.
-- To be safe, the combined mesh file as a whole is also shared under **CC BY-SA 2.1 Japan**: anyone who receives it may use, change and
-  share it under that licence, with the credit below, and must share changed versions of it under the same licence.
-- The rest of the app that displays this file is a separate work and is not covered by these terms.
+- "All the code and content shared by 'Z-Anatomy' is under CC-BY-SA 4.0" "(Before 2027) or CC-BY-NC-SA 4.0 license (From 2027)."
+- "the integration of (a part of) the model inside an app made to read it requires sharing the modified model" "and the code of this app."
+- "Derivative works must be shared under CC-BY-SA 4.0."
+- "Attribution: You must credit the authors and provide a link to the license."
+- Credits it lists for the human models: "BodyParts3D" – The Database Center for Life Science – CC-BY 4.0; "Z-Anatomy" – CC-BY-SA 4.0; "3D Models &
+  Anatomy (Human): Kousaku Okubo, Gauthier Kervyn". It lists other sources for the white matter, cranial nerves, inner ear and kidney; none of those
+  parts is used here.
+
+The copy used was taken before 2027. Do not make this file again from a later release of the atlas without reading the terms again.
+
+This file is about the shapes only. It does not state or change a licence for the app's code; the owner's decision of 29 Dec 2026 on that is
+recorded separately.
 
 ## The credit (carried in the file's `credit` field and shown by the app)
 
-BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International. The latissimus dorsi mesh comes
-from release 3.0: BodyParts3D, Copyright© The Database Center for Life Science licensed by CC Attribution-Share Alike 2.1 Japan.
-Meshes simplified, mirrored and regrouped for this app.
+It is kept in `tools/anatomy/groups.json` (`map.credit`) and written into the data by the build script:
 
-The licence texts are published by Creative Commons under the names above (Attribution 4.0 International; Attribution-Share Alike 2.1
-Japan). No warranty is given for the data, by DBCLS or by this app.
+"Z-Anatomy" – CC-BY-SA 4.0. 3D Models & Anatomy (Human): Kousaku Okubo, Gauthier Kervyn. "BodyParts3D" – The Database Center for Life Science –
+CC-BY 4.0. Then the list of changes.
 
 ## The notice the app shows under the credit
 
@@ -53,7 +52,7 @@ build.py reads the lines between the two markers below and writes them, with the
 written out without a scheme and are never links (house rule: no hyperlinks).
 
 <!-- app-notice -->
-Licences: Creative Commons Attribution 4.0 International (creativecommons.org/licenses/by/4.0) and Creative Commons Attribution-Share Alike 2.1 Japan (creativecommons.org/licenses/by-sa/2.1/jp).
+Licences: the figure is shared under Creative Commons Attribution-ShareAlike 4.0 International (creativecommons.org/licenses/by-sa/4.0); BodyParts3D, which it builds on, is under Creative Commons Attribution 4.0 International (creativecommons.org/licenses/by/4.0).
 The mesh is provided as is, without warranty.
-Only the mesh is under these licences; the rest of the app is not.
+Anyone may use, change and share the figure with this credit, under the same licence.
 <!-- /app-notice -->

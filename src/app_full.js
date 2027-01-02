@@ -83,33 +83,113 @@ function checkKey(k,v,strict){
   return {v,drop:0};}
 var _bad={},_badHide=false,_storeFail=false,_saveBad=false,_failToastAt=0;
 function noteBad(k,raw,n){if(k in _bad)return;_bad[k]=n;try{let q={};try{q=JSON.parse(localStorage.getItem("cb2_quarantine")||"{}");}catch(e){}if(!isObj(q))q={};if(!(k in q)){q[k]=String(raw);localStorage.setItem("cb2_quarantine",JSON.stringify(q));}}catch(e){}}
-function load(k,d){let raw=null;try{if(!STORAGE_OK)return k in mem?mem[k]:d;raw=localStorage.getItem(k);if(!raw)return d;const c=checkKey(k,JSON.parse(raw),false);if(c.err){noteBad(k,raw,-1);return d;}if(c.drop)noteBad(k,raw,c.drop);return c.v;}catch(e){if(raw)noteBad(k,raw,-1);return d;}}
+function load(k,d,remember){
+  if(!STORAGE_OK)return k in mem?mem[k]:d;
+  let raw,value=d;
+  try{
+    raw=localStorage.getItem(k);
+    if(raw){
+      const c=checkKey(k,JSON.parse(raw),false);
+      if(c.err)noteBad(k,raw,-1);
+      else{if(c.drop)noteBad(k,raw,c.drop);value=c.v;}
+    }
+  }catch(e){if(raw)noteBad(k,raw,-1);}
+  if(remember&&raw!==undefined)logSnapshot.set(k,{raw,value:JSON.stringify(value)});
+  return value;
+}
 // P2 render cost: one memo map per task. It is cleared after the current task (a microtask), by every persist() (DB.save, setPref,
 // Undo all write through it) and by reloadDB(), so a reader can never see a value from before a change. _rawOK keeps the last
 // JSON text each key was written with, so the vault payload is built from stored strings without parsing or validating them.
 var _mz=null,_rawOK={};
 function memoBump(){_mz=null;}
 function memo(k,f){if(!_mz){const m=new Map();_mz=m;Promise.resolve().then(()=>{if(_mz===m)_mz=null;});}const m=_mz;if(m.has(k))return m.get(k);const v=f();if(_mz===m)m.set(k,v);return v;}
-// persist() reports whether the write landed: false when storage is blocked, full or refusing. The value is still parked in memory for this session.
-var _gmRev=0,_tickBlur=false; /* bumped by every write; the game layer keeps its snapshot until it moves (17 Nov 2026) */
-function persist(k,v){_gmRev++;memoBump();try{if(!STORAGE_OK){mem[k]=v;return false;}const _s=JSON.stringify(v);localStorage.setItem(k,_s);_rawOK[k]=_s;return true;}catch(e){mem[k]=v;_storeFail=true;return false;}}
-// keepData: used when the vault or the account copy fills the app. With storage blocked (a viewer that refuses localStorage) persist() parks the value in memory and says false, which is still a restore for this session.
-function keepData(k,v){return persist(k,v)||!STORAGE_OK;}
+// A failed user edit belongs in a manual backup. Never put it in the vault
+// or account payload. Retain the old stored text to detect another tab's save.
+var _gmRev=0,_tickBlur=false; // Every write invalidates the game layer snapshot.
+const pendingBackup=new Map();
+const logSnapshot=new Map();
+function persist(k,v,source){
+  _gmRev++;memoBump();
+  if(!STORAGE_OK){if(source!=="restore")mem[k]=v;return false;}
+  try{
+    const raw=JSON.stringify(v);
+    localStorage.setItem(k,raw);_rawOK[k]=raw;
+    if(source!=="restore"){
+      pendingBackup.delete(k);
+      if(logSnapshot.has(k))logSnapshot.set(k,{raw,value:raw});
+    }
+    return true;
+  }catch(e){
+    _storeFail=true;
+    if(!source){
+      let prior;
+      try{prior=localStorage.getItem(k);}catch(err){}
+      pendingBackup.set(k,{v,prior});
+    }
+    return false;
+  }
+}
+// A rejected vault or account write is never a pending user edit.
+function keepData(k,v){return persist(k,v,"import")||!STORAGE_OK;}
 // A setting counts as a change for freshness (cb2_ts) and goes to the vault and the account copy, like a log does.
 function setPref(k,v){const ok=persist(k,v);persist("cb2_ts",Date.now());cloudQueue();if(STORAGE_OK&&!ok){_storeFail=true;warnSync();refreshDataLives();}return ok;}
 
+// Editions on the same origin share logs. A storage event can arrive after
+// the next keystroke. Compare with the stored text read by this copy, including
+// null for a key that did not exist. A full save must skip stale unchanged keys.
+const logFields=["profile","sessions","runs","weight","measure","lifts","sleep","rhr","steps","health","meals"];
+function loadLog(k,d){return load(k,d,true);}
+function hasLogConflict(){for(const item of pendingBackup.values())if(item.conflict)return true;return false;}
+function conflictMsg(){return "Another tab changed your log. Your edit is in this tab’s backup only. Download it before reloading, then compare the two copies.";}
+function planLogSave(db,only){
+  const writes=[];
+  let conflict=false;
+  for(const field of logFields){
+    if(only&&only!==field)continue;
+    const k="cb2_"+field,v=db[field]||(field==="health"?HEALTH_DEF():[]),old=logSnapshot.get(k);
+    if(old){
+      let raw;
+      try{raw=localStorage.getItem(k);}catch(e){}
+      if(raw!==undefined&&(old.raw!==raw||pendingBackup.get(k)?.conflict)){
+        const value=JSON.stringify(v);
+        if(value===old.value||value===raw)continue;
+        if(raw!==old.raw)conflict=true;
+      }
+    }
+    writes.push([k,v]);
+  }
+  if(!conflict)return writes;
+  // A single action can update more than one log. Keep all its edits out of
+  // durable storage and preserve the user's version for manual export.
+  for(const [k,v] of writes){
+    const value=JSON.stringify(v);
+    if(logSnapshot.get(k)?.value!==value)pendingBackup.set(k,{v:JSON.parse(value),conflict:true});
+  }
+  return null;
+}
 const DB={
-  profile:load("cb2_profile",Object.assign({},PROFILE_DEF)),
-  sessions:load("cb2_sessions",[]),runs:load("cb2_runs",[]),weight:load("cb2_weight",[]),measure:load("cb2_measure",[]),lifts:load("cb2_lifts",[]),
-  save(only){if(only&&_storeFail)only=null;let ok=true;const w=(k,v)=>{if(only&&k!=="cb2_ts"&&k!=="cb2_"+only)return;if(!persist(k,v))ok=false;};w("cb2_profile",this.profile);w("cb2_sessions",this.sessions);w("cb2_runs",this.runs);w("cb2_weight",this.weight);w("cb2_measure",this.measure);w("cb2_lifts",this.lifts);w("cb2_sleep",this.sleep||[]);w("cb2_rhr",this.rhr||[]);w("cb2_steps",this.steps||[]);w("cb2_health",this.health||HEALTH_DEF());w("cb2_meals",this.meals||[]);w("cb2_ts",Date.now());
+  profile:loadLog("cb2_profile",Object.assign({},PROFILE_DEF)),
+  sessions:loadLog("cb2_sessions",[]),runs:loadLog("cb2_runs",[]),weight:loadLog("cb2_weight",[]),measure:loadLog("cb2_measure",[]),lifts:loadLog("cb2_lifts",[]),
+  save(only){
+    if(only&&_storeFail)only=null;
+    const hadConflict=hasLogConflict(),writes=planLogSave(this,only);
+    if(!writes){
+      _saveBad=true;setTimeout(()=>{_saveBad=false;},0);
+      warnSync();toast(conflictMsg(),false,true);
+      return false;
+    }
+    let ok=true;
+    for(const [k,v] of writes)if(!persist(k,v))ok=false;
+    if(!persist("cb2_ts",Date.now()))ok=false;
+    if(hadConflict)warnSync();
     if(STORAGE_OK){if(ok){if(_storeFail){_storeFail=false;warnSync();refreshDataLives();}}else{_storeFail=true;_saveBad=true;setTimeout(()=>{_saveBad=false;},0);warnSync();refreshDataLives();
       // a save that nobody toasts about (typing a set in Lift) must still say so, but not on every keystroke
       try{const t=performance.now();if(!_failToastAt||t-_failToastAt>8000){_failToastAt=t;toast(saveFailMsg(),false,true);}}catch(e){}}}
     cloudQueue(!!only);return ok;}
 };
-DB.sleep=load("cb2_sleep",[]);DB.rhr=load("cb2_rhr",[]);DB.steps=load("cb2_steps",[]);
-DB.health=load("cb2_health",HEALTH_DEF());
-DB.meals=load("cb2_meals",[]); // meal estimates added from the Meal check (12 Nov 2026)
+DB.sleep=loadLog("cb2_sleep",[]);DB.rhr=loadLog("cb2_rhr",[]);DB.steps=loadLog("cb2_steps",[]);
+DB.health=loadLog("cb2_health",HEALTH_DEF());
+DB.meals=loadLog("cb2_meals",[]); // meal estimates added from the Meal check (12 Nov 2026)
 if(!load("cb2_pure",false)){DB.profile.phase="hyper";persist("cb2_profile",DB.profile);persist("cb2_pure",true);}
 if(!load("cb2_locmig",false)){const _L=load("cb2_loc","gym");let _n=0;(DB.sessions||[]).forEach(x=>{if(x&&!x.loc){x.loc=_L;_n++;}});if(_n)persist("cb2_sessions",DB.sessions);persist("cb2_locmig",true);}
 if(DB.profile&&(DB.profile.day1bf==null||DB.profile.day1iso!==DAY1_ISO)){DB.profile.day1bf=parseFloat(DB.profile.bf)||18;DB.profile.day1iso=DAY1_ISO;persist("cb2_profile",DB.profile);} // a snapshot taken for another Day 1 is re-taken once (day1iso)
@@ -165,7 +245,7 @@ function leaveCardHTML(){const t=todayISO();if(!onLeave(t)||!planStarted())retur
   const runs=[tt&&t<=tt?"the first 5 km trial is "+dS(tt):"",th&&t<=th?"the threshold session "+dS(th):""].filter(Boolean).join(", ");
   const body=`<div class="prose" style="margin-top:8px">
   <p><b>Eat.</b> ${fmtInt(m.cal)} kcal and ${m.pro} g protein every day, weekends and public holidays too: a session keeps building muscle for at least a day after it, so the target does not drop on a run day or in the deload week. Spread the protein over the day: about ${pm} g at each of ${nW(proMeals())} meals, three to four hours apart; the pre-gym meal can be the lighter one. Lunch at about ${MID_WIN} is your midday window on leave: the plan’s own lunch, ${midLunchTxt()}. Then the slow protein at 20:00. On a run day eat the whole plan day; the runs are already in your daily number. At festive meals, protein first, then the rest. Every day on leave has a session, so any drink comes after training, and a heavy night slows muscle repair even with protein in: no heavy nights, and still have the 20:00 protein.</p>
-  <p><b>Train.</b> The same sessions, and leave adds no sets.${k53LeaveTxt()} ${t<=hold?"Top sets stay 3 reps short of failure to "+dS(hold)+". That hold protects your tendons after the layoff, so do not add sets or push them closer.":"Top sets are back at the plan’s 1–2 in reserve."}${p22Live()?" The Legs &amp; back block runs to "+dS(be)+"; its long days fit now, so take your time with them.":""} Train when you are fresh and fed. The 04:30 caffeine works best if you start within about three hours; a later session builds the same muscle without it. Do the whole warm-up and rest the full time the Lift tab shows.${runs?" Mark the dates: "+runs+".":""}${dl&&t<=dl?" Week "+planWeekOf(dl)+" from "+dS(dl)+" is the deload, as planned.":""}</p>
+  <p><b>Train.</b> The same sessions, and leave adds no sets.${planLeaveTxt()} ${t<=hold?"Top sets stay 3 reps short of failure to "+dS(hold)+". That hold protects your tendons after the layoff, so do not add sets or push them closer.":"Top sets are back at the plan’s 1–2 in reserve."}${p22Live()?" The Legs &amp; back block runs to "+dS(be)+"; its long days fit now, so take your time with them.":""} Train when you are fresh and fed. The 04:30 caffeine works best if you start within about three hours; a later session builds the same muscle without it. Do the whole warm-up and rest the full time the Lift tab shows.${runs?" Mark the dates: "+runs+".":""}${dl&&t<=dl?" Week "+planWeekOf(dl)+" from "+dS(dl)+" is the deload, as planned.":""}</p>
   <p><b>Rest.</b> 7–9 hours a night, and leave is the time to get the top of it. Lights out straight after the 20:00 stack gives you eight and a half hours before 04:30; on mornings without a 04:30 stack, sleep until you wake. After a short night, a 30–60 minute nap after lunch helps you feel and train better; no study has shown it builds muscle by itself. Keep walking to 10,000 steps a day for your health; if the scale stalls, the Weekly Review adds food, not fewer steps.</p></div>
   <div class="calc-note" style="margin-top:8px"><b>What leave does not change:</b> sets, reps, rests, the runs, the 04:30 and 20:00 windows and every dose, the deload week, the Aggressive pace and the waist brake. One thing is added while you are home: lunch at about ${MID_WIN} is a midday window, the meal plan’s own lunch (${midLunchTxt()}), with half the beta-alanine on a run day. More food would mostly add fat, which is what the trials of bigger surpluses found, and more sets during the hold would add the fatigue the plan keeps out on purpose.</div>`;
   /* 5 Dec 2026, v18.1: the heading and the span line stay; Eat, Train, Rest and "What does not change" sit in a fold, open on leave day 1 and closed from day 2 (open state in memory only, _foldOpen; no stored key). */
@@ -186,8 +266,8 @@ function leaveReviewHTML(r){const hold=rirHoldEnd(),M={
   stress:"Use the leave to recover from a heavy week: sleep long and keep the sessions as written.",
   stall:todayISO()<=hold?"Top sets are held 3 reps short of failure to "+dS(hold)+", so a flat week is expected. Give it until the hold ends before adding anything.":"On leave: check full rests and the whole warm-up first; then follow the verdict."};
   const s=M[r.rule||""];return s?`<div class="calc-note" id="reviewLeave" style="margin-top:8px">${s}</div>`:"";}
-function leaveBriefTxt(dp){const t=todayISO(),h=LEAVE_HOLS[t.slice(5)],n=leaveDayN(t),L=leaveLen();let s="day "+n+" of "+L+(h?", "+h:"")+". ";
-  if(dp.kind==="lift")s+=isDeloadISO(t)?"Deload day: lighter loads, same movements; the food target holds.":"Train when you are fresh and fed, warm up fully and take the full rests; "+(k53Day(t)?"the plan’s sets, its extra delt sets included, and nothing added for leave":"same sets, nothing added")+(t<=rirHoldEnd()?", top sets 3 in reserve.":".");
+function leaveBriefTxt(dp){const t=todayISO(),lk=liftKeyToday()/* in a Fallback week today’s lift is the next one open, not the hybrid day’s */,h=LEAVE_HOLS[t.slice(5)],n=leaveDayN(t),L=leaveLen();let s="day "+n+" of "+L+(h?", "+h:"")+". ";
+  if(dp.kind==="lift")s+=isDeloadISO(t)?"Deload day: lighter loads, same movements; the food target holds.":"Train when you are fresh and fed, warm up fully and take the full rests; "+(k53Day(t,lk)||thkDay(t,lk)?"the plan’s sets, its extra "+[k53Day(t,lk)?"delt":"",thkDay(t,lk)?"thickness":""].filter(Boolean).join(" and ")+" sets included, and nothing added for leave":"same sets, nothing added")+(t<=rirHoldEnd()?", top sets 3 in reserve.":".");
   else if(dp.kind==="run"&&dp.run)s+=(dp.run.t==="tt"||dp.run.t==="quality")?"A hard run today: Eggs & Oats 60–90 minutes before, as the Fuel tab has it, and the whole plan day after.":"An easy run: eat the whole plan day; the run is already in your daily number.";
   else s+="Eat the whole plan day and sleep long.";
   s+=midBriefTxt(t);if(n===L)s+=" Last day of leave: the plan carries on as written.";return s;}
@@ -295,12 +375,13 @@ function dataLivesHTML(){const lb=load("cb2_lastbackup",0),days=lb?Math.max(0,da
 function refreshDataLives(){const el=document.getElementById("dataLives");if(el)el.outerHTML=dataLivesHTML();}
 document.addEventListener("touchstart",function(){},{passive:true});/* iOS Safari applies :active (the pressed states) only under a touch listener */
 document.addEventListener("input",e=>{const t=e.target;if(t&&t.classList&&t.classList.contains("bad")&&!(t.dataset&&t.dataset.ex))t.classList.remove("bad");});
-function saveFailMsg(){return "Not saved — storage on this phone is full or blocked. Download a backup file now.";}
+function saveFailMsg(){if(hasLogConflict())return conflictMsg();return "Not saved — storage on this phone is full or blocked. Download a backup file now.";}
 function storeFullMsg(){return "Storage on this phone is full or refusing writes, so your last change is not saved. Download a backup file now (Home → Your Data → Download), then free some space.";}
 function badNames(){return Object.keys(_bad).map(k=>keyLabel(k)+(_bad[k]>0?" ("+_bad[k]+" entr"+(_bad[k]===1?"y":"ies")+")":"")).join(", ");}
 // One banner for every storage problem: blocked, full, or stored values the app could not read.
 function warnSync(){try{const el=document.getElementById("storageWarnAll");if(!el)return;const P=[];
   if(!STORAGE_OK)P.push("⚠ "+esc(storageMsg()));else if(_storeFail)P.push("⚠ "+esc(storeFullMsg()));
+  if(hasLogConflict())P.push("⚠ "+esc(conflictMsg()));
   const hasBad=Object.keys(_bad).length>0&&!_badHide;
   if(hasBad)P.push("⚠ Part of what was saved on this phone could not be read and was left out: "+esc(badNames())+". The original is set aside, not deleted.");
   if(!P.length){el.classList.remove("show");el.textContent="";return;}
@@ -323,9 +404,16 @@ const ICON={
   run:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="13" cy="4" r="2"/><path d="M5 21l3-6 4-2-2-4 4 1 2 3M9 13l-2-3" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   rest:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a9 9 0 109 9 7 7 0 01-9-9z" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   check:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M5 13l4 4L19 7" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  ext:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 5h5v5M19 5l-8 8M11 6H7a2 2 0 00-2 2v9a2 2 0 002 2h9a2 2 0 002-2v-4"/></svg>',
   cal:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4" stroke-linecap="round"/><circle cx="8.5" cy="14.5" r="1.2" fill="currentColor" stroke="none"/><circle cx="12" cy="14.5" r="1.2" fill="currentColor" stroke="none"/></svg>',
-  target:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none"/></svg>'
+  target:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none"/></svg>',
+  flag:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 21V4M5 5c4-2.5 8 2.5 14 0v9c-6 2.5-10-2.5-14 0" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  bed:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6v13M3 16h18M21 19v-6a3 3 0 00-3-3h-7v6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="7" cy="12" r="1.8"/></svg>',
+  heart:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20s-7.5-4.7-7.5-10.2A4.3 4.3 0 0112 7.3a4.3 4.3 0 017.5 2.5C19.5 15.3 12 20 12 20z" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  cam:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8h3.5L9 5.5h6L16.5 8H20a1 1 0 011 1v9.5a1 1 0 01-1 1H4a1 1 0 01-1-1V9a1 1 0 011-1z" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="13.5" r="3.5"/></svg>'
 };
+/* a line icon that sits in a line of text, in the text's own colour */
+function icS(k){return '<span class="ic-s" aria-hidden="true">'+ICON[k]+'</span>';}
 /* ===== GYM DATA ===== */
 const GYM={
   pushA:{name:"Push A",sub:"Chest Focus",ex:[
@@ -673,12 +761,12 @@ function buildRoadmap(){
       const phaseStart=(i===0);
       // every milestone in a week is kept, in priority order: phase change > re-test > health
       const tags=[],fam=x=>x.type==="cut"?"cut":"build";
-      if(wk===raceWk())tags.push({t:"🏁 Goal race: "+(g=>g?g.name+", "+g.d:"your 10 km")(goalRace()),m:"race"});
-      if(wk===16)tags.push({t:"📈 Week 16 — base block complete; the specialisation blocks begin",m:"retest"});
+      if(wk===raceWk())tags.push({t:"Goal race: "+(g=>g?g.name+", "+g.d:"your 10 km")(goalRace()),m:"race"});
+      if(wk===16)tags.push({t:"Week 16 — base block complete; the specialisation blocks begin",m:"retest"});
       if(phaseStart&&(si===0||fam(seg[si-1])!==fam(s)||seg[si-1].d!==s.d))tags.push({t:"New phase begins: "+s.phase,m:"phase"});
       if(STRENGTH_TEST_WEEKS.includes(wk))tags.push({t:"Strength test (deload week): squat, bench and deadlift in the Lift tab — logged to Track, Strength",m:"retest"});
       if([58,78,96].includes(wk))tags.push({t:"Re-test your big 5 lifts — log new maxes in Track",m:"retest"});
-      if([26,52,78,104].includes(wk))tags.push({t:"🩺 6-monthly bloodwork & health check",m:"health"});
+      if([26,52,78,104].includes(wk))tags.push({t:"6-monthly bloodwork & health check",m:"health"});
       if(wk===53)tags.push({t:"One year in — compare photos to day one",m:"health"});
       if(wk===66)tags.push({t:"Optional test day — a drug-tested powerlifting meet or HYROX Doubles puts a number on the work",m:"retest"});
       const milestone=tags.length?tags[0].t:null,mType=tags.length?tags[0].m:null;
@@ -729,11 +817,11 @@ function fastTrackHTML(){const f=fastTrackModel();{const _e=fastTrackEarly(f);if
   const nowX=(f.wkNow!=null&&f.wkNow<=maxT)?x(f.wkNow):null;
   const _id="ft"+(++_chartSeq);_tips[_id]={x:f.pts.map(p=>+x(p.t).toFixed(1)),d:f.pts.map(p=>p.t===0?"Day 1":"Week "+p.t),t:pt,b:H-pb,s:[{n:"fast",c:"var(--go)",v:f.pts.map(p=>"+"+(p.lean-f.leanNow).toFixed(1)+(p.t===0?" kg":"")),y:f.pts.map(p=>+y(p.lean).toFixed(1))},{n:"tissue",c:"var(--text-2)",v:f.pts.map(p=>p.t===0?null:"+"+p.con.toFixed(1)+" kg"),y:f.pts.map(p=>p.t===0?null:+y(f.leanNow+p.con).toFixed(1))}]};
   return `${tipReadHTML(_id)}<svg class="chart-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Fast track to the first 3.3 kg of lean mass, Day 1 to week 30" style="margin-top:4px" data-tip="${_id}" tabindex="0"><line x1="${pl}" x2="${W-pr}" y1="${y(tgt).toFixed(1)}" y2="${y(tgt).toFixed(1)}" stroke="var(--gold)" stroke-dasharray="4 4" stroke-width="1.5"/><path d="${P(p=>f.leanNow+p.con)}" fill="none" stroke="var(--text-3)" stroke-width="1.5" stroke-dasharray="2 3"/><path d="${P(p=>p.lean)}" fill="none" stroke="var(--go)" stroke-width="2.5" stroke-linecap="round"/><text x="${W-pr}" y="${(y(tgt)-4).toFixed(1)}" text-anchor="end" font-size="11" fill="var(--gold)" font-family="var(--f-mono)" paint-order="stroke" stroke="var(--panel)" stroke-width="4" stroke-linejoin="round">+3.3 kg lean</text>${f.crossWeek!=null?`<circle cx="${x(f.crossWeek).toFixed(1)}" cy="${y(tgt).toFixed(1)}" r="4" fill="var(--gold)"/>`:""}${nowX!=null?`<line x1="${nowX.toFixed(1)}" x2="${nowX.toFixed(1)}" y1="${pt}" y2="${H-pb}" stroke="var(--text-2)" stroke-width="1" stroke-dasharray="2 3"/><text x="${(nowX+4).toFixed(1)}" y="${pt+10}" font-size="11" fill="var(--text-2)" font-family="var(--f-mono)">now</text>`:""}<text x="${pl}" y="${H-6}" font-size="11" fill="var(--text-3)" font-family="var(--f-mono)">Day 1</text><text x="${W-pr}" y="${H-6}" text-anchor="end" font-size="11" fill="var(--text-3)" font-family="var(--f-mono)">week 30</text>${tipLayer(_tips[_id])}</svg>`;};
-  return `<div class="tool" style="margin-top:12px"><div class="tool-h" onclick="this.parentElement.classList.toggle('open')"><span class="ic">${ICON.check}</span><h4 aria-level="3">\u26a1 Fastest way to the 3.3 kg \u2014 ${cw}${cd?" ("+cd+")":""}</h4><span class="chev"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div><div class="tool-b">
+  return `<div class="tool" style="margin-top:12px"><div class="tool-h" onclick="this.parentElement.classList.toggle('open')"><span class="ic">${ICON.check}</span><h4 aria-level="3">Fastest way to the 3.3 kg \u2014 ${cw}${cd?" ("+cd+")":""}</h4><span class="chev"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div><div class="tool-b">
   ${chartHost("ft",_ftDraw)}
   <div class="calc-note" style="margin-top:8px"><b>Green = fast track, grey = contractile tissue only.</b> Three stacked layers, all natural: <b>creatine loading</b> (20 g/day for 5\u20137 days) puts ~1.5 kg of water <i>inside</i> the muscle in a week; <b>full glycogen</b> (carbs 5+ g/kg, never depleted) adds ~0.7 kg over two weeks; <b>contractile tissue</b> arrives at ~0.6 kg/month through the memory window. Counted from Day 1, the 3.3 kg is on the scale <b>${cw}</b>${f.crossWeek!=null?" (week "+f.crossWeek+")":""}; contractile-only, it lands around week ${f.contractileWeek||"24+"}.</div>
   <div class="calc-note" style="margin-top:8px"><b>Then a cut can come sooner, if you choose it.</b> The Weekly Review watches for the sign: when weight-minus-waist says \u2265 3.3 kg of lean is banked <i>and</i> the waist has moved +4 cm, it will suggest a cut. Switch Numbers to <b>Cut</b> for 4\u20136 weeks when you choose${bulkMode==="aggr"&&aggrLive()?", or hold Aggressive to "+dSY(aggrEndISO())+", then Maximum at about 0.31 kg/week":""}. The app never starts a cut by itself. Before week 12 it will not \u2014 the memory window is the fastest muscle of the whole arc, and cutting inside it throws that away. Fastest overall: bank the water-lean now, keep building through the window, cut when the waist says so, resume.</div></div></div>`;}
-function fillFromLast(exId){if(liftStale())return;const e=(GYM[curDay]&&GYM[curDay].ex.find(x=>x.id===exId))||{id:exId},fp=fillPlan(e);if(!fp){toast("No previous session for this exercise");return;}let n=0;fp.sets.forEach((st,i)=>{const r=document.querySelector(`input[data-ex="${exId}"][data-i="${i}"][data-f="r"]`),w=document.querySelector(`input[data-ex="${exId}"][data-i="${i}"][data-f="w"]`);if(r&&w&&!r.value&&!w.value){r.value=st.r;w.value=st.w;[r,w].forEach(c=>c.classList.add("pending"));const _tr=r.closest("tr");if(_tr)_tr.classList.add("pending");_prefill[pfKey(exId,i)]={r:String(st.r),w:String(st.w)};n++;}});if(fp.top)boSync(exId);toast(n?(fp.top?"Filled "+n+" set"+(n===1?"":"s")+" from your next target: a top set, then back-offs. Tick each one as you do it":fp.deload?"Filled "+n+" deload set"+(n===1?"":"s")+" — lighter than your last full week, 3+ reps in reserve. Tick each one as you do it":"Filled "+n+" set"+(n===1?"":"s")+" from last time — tick each one as you do it, and beat at least one of them"):"Rows already filled",!!n);}
+function fillFromLast(exId){if(liftStale())return;const e=(GYM[curDay]&&GYM[curDay].ex.find(x=>x.id===exId))||{id:exId},fp=fillPlan(e);if(!fp){toast("No previous session for this exercise");return;}let n=0;fp.sets.forEach((st,i)=>{const r=document.querySelector(`input[data-ex="${exId}"][data-i="${i}"][data-f="r"]`),w=document.querySelector(`input[data-ex="${exId}"][data-i="${i}"][data-f="w"]`);if(r&&w&&!r.value&&!w.value){r.value=st.r;w.value=st.w;[r,w].forEach(c=>c.classList.add("pending"));const _tr=r.closest("tr");if(_tr)_tr.classList.add("pending");_prefill[pfKey(exId,i)]={r:String(st.r),w:String(st.w)};n++;}});if(fp.top)boSync(exId);const del=document.querySelector('#liftBody [data-del="'+exId+'"]');if(del)liftRemoveLabel(del);toast(n?(fp.top?"Filled "+n+" set"+(n===1?"":"s")+" from your next target: a top set, then back-offs. Tick each one as you do it":fp.deload?"Filled "+n+" deload set"+(n===1?"":"s")+" — lighter than your last full week, 3+ reps in reserve. Tick each one as you do it":"Filled "+n+" set"+(n===1?"":"s")+" from last time — tick each one as you do it, and beat at least one of them"):"Rows already filled",!!n);}
 function normDate(x,mdy){if(!x)return null;x=String(x).trim().replace(/^"|"$/g,"");let m,iso=null;
   if((m=x.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/))||(m=x.match(/^(\d{4})[\/.](\d{1,2})[\/.](\d{1,2})/)))iso=m[1]+"-"+m[2].padStart(2,"0")+"-"+m[3].padStart(2,"0");
   else if((m=x.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})/)))iso=m[3]+"-"+(mdy?m[1]:m[2]).padStart(2,"0")+"-"+(mdy?m[2]:m[1]).padStart(2,"0");
@@ -774,7 +862,7 @@ function doHealthImport(){const ta=document.getElementById("healthTa");const r=i
 function healthFromFile(inp){const f=inp.files&&inp.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{inp.value="";const res=importHealthText(String(r.result));if(res.n)toast(importMsg(res),!res.skipped,!!res.skipped);else toast(res.skipped?importFail(res):"No readings recognised in that file",false,true);renderHome();updateHeader();};r.readAsText(f);}
 function recoveryHTML(){const last=arr=>[...arr].sort((a,b)=>String(b.date).localeCompare(String(a.date)))[0];const sl=last(DB.sleep),hr=last(DB.rhr),st=last(DB.steps);if(!sl&&!hr&&!st)return "";
   const wk=DB.sleep.filter(x=>x.date>=dateAdd(todayISO(),-7));const avg=wk.length?wk.reduce((a,x)=>a+x.h,0)/wk.length:null;
-  return `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;font-family:var(--f-mono);font-size:12px">${sl?`<span style="padding:5px 9px;border-radius:8px;background:var(--panel-3);color:${sl.h>=7?"var(--go)":"var(--bad)"}">\ud83d\udecc ${sl.h.toFixed(1)} h${avg!=null?" \u00b7 wk "+avg.toFixed(1)+" h":""}</span>`:""}${hr?`<span style="padding:5px 9px;border-radius:8px;background:var(--panel-3);color:var(--text-2)">\u2764 ${esc(hr.bpm)} bpm</span>`:""}${st?`<span style="padding:5px 9px;border-radius:8px;background:var(--panel-3);color:${st.n>=STEP_TARGET?"var(--gold)":"var(--text-2)"}">\ud83d\udc63 Steps ${thou(st.n)} · target ${thou(STEP_TARGET)}${st.n>=STEP_TARGET?" ✓":""}</span>`:""}</div>`;}
+  return `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;font-family:var(--f-mono);font-size:12px">${sl?`<span style="padding:5px 9px;border-radius:8px;background:var(--panel-3);color:${sl.h>=7?"var(--go)":"var(--bad)"}">${icS("bed")}Sleep ${sl.h.toFixed(1)} h${avg!=null?" \u00b7 wk "+avg.toFixed(1)+" h":""}</span>`:""}${hr?`<span style="padding:5px 9px;border-radius:8px;background:var(--panel-3);color:var(--text-2)">${icS("heart")}<span class="sr-only">Resting heart rate </span>${esc(hr.bpm)} bpm</span>`:""}${st?`<span style="padding:5px 9px;border-radius:8px;background:var(--panel-3);color:${st.n>=STEP_TARGET?"var(--gold)":"var(--text-2)"}">${icS("run")}Steps ${thou(st.n)} · target ${thou(STEP_TARGET)}${st.n>=STEP_TARGET?" ✓":""}</span>`:""}</div>`;}
 function quickLogWeight(){const el=document.getElementById("qW");const v=numOK(el,"Weight",30,250," kg");if(v==null)return;const date=todayISO();DB.weight=DB.weight.filter(x=>x.date!==date);DB.weight.push({date,v});syncWeight();DB.save();logToast("Weight logged — "+v+" kg",true);renderHome();updateHeader();}
 function quickLogWaist(){const el=document.getElementById("qWa");const v=numOK(el,"Waist",10,200," cm");if(v==null)return;const date=todayISO();const ex=DB.measure.find(x=>x.date===date)||{date};ex.waist=v;DB.measure=DB.measure.filter(x=>x.date!==date);DB.measure.push(ex);DB.save();logToast("Waist logged — "+v+" cm",true);renderHome();updateHeader();}
 function quickLogSleep(){const el=document.getElementById("qS");const v=numOK(el,"Sleep",1,16," h");if(v==null)return;const date=todayISO(),h=Math.round(v*10)/10;DB.sleep=DB.sleep.filter(x=>x.date!==date);DB.sleep.push({date,h});DB.save();logToast("Sleep logged — "+h+" h",true);renderHome();}
@@ -815,8 +903,8 @@ function cutWaistHTML(){const cs=cutStartCopy(),r=cutRateSince(DB.measure,cs.iso
   const ok=r.perWk<=-0.05;return `<div class="verdict ${ok?"ok":"warn"}" style="margin-top:10px">Cut check — waist ${cs.since}: ${ok?"<b>coming down</b> ("+sgn(r.perWk,2)+" cm/wk). The loss is fat; keep the lifts heavy so the muscle stays.":"<b>not moving yet</b> ("+sgn(r.perWk,2)+" cm/wk). Give it two weeks; if it still holds, trim ~150 kcal."}</div>`;}
 // The fast track is anchored to Day 1. Once its date has passed (or while cutting) it is one line, not a chart that slides with today.
 function fastTrackEarly(f){const line=(h,b)=>`<div class="calc-note" id="fastTrack" style="margin-top:12px"><b>${h}</b> ${b}</div>`;
-  if(effMode()==="cut")return line("⚡ Fast track — paused while you cut.","Creatine and full glycogen stay topped up; new tissue waits for the surplus to come back.");
-  if(f.crossISO&&todayISO()>f.crossISO){const r=weeklyReview();return line("⚡ Fast track — the first 3.3 kg was modelled by "+fmtDM(f.crossISO)+" "+f.crossISO.slice(0,4)+" (week "+f.crossWeek+").",(r.estLean==null?"Log weight and waist to see how much of it is banked.":"Your log says ≈ "+sgn(r.estLean,1)+" kg of lean banked so far (weight minus waist).")+" The Weekly Review suggests a cut once ≥ 3.3 kg is banked and the waist has moved +4 cm; you switch to it when you choose.");}
+  if(effMode()==="cut")return line("Fast track — paused while you cut.","Creatine and full glycogen stay topped up; new tissue waits for the surplus to come back.");
+  if(f.crossISO&&todayISO()>f.crossISO){const r=weeklyReview();return line("Fast track — the first 3.3 kg was modelled by "+fmtDM(f.crossISO)+" "+f.crossISO.slice(0,4)+" (week "+f.crossWeek+").",(r.estLean==null?"Log weight and waist to see how much of it is banked.":"Your log says ≈ "+sgn(r.estLean,1)+" kg of lean banked so far (weight minus waist).")+" The Weekly Review suggests a cut once ≥ 3.3 kg is banked and the waist has moved +4 cm; you switch to it when you choose.");}
   return "";}
 function milestoneCardHTML(){const now=roadmapWeekNow(),n=nextMilestoneCopy(buildRoadmap(),now),live=aggrLive();if(!n)return "";const tags=(n.tags||[]).map(g=>g.t).join(" · ")||n.milestone;const lead=live?"<b>Aggressive is live</b> through Base and Reclaim, to "+dSY(aggrEndISO())+". ":"";return `<div class="card" id="milestoneCard" style="border-color:rgba(255,197,61,.4)"><div role="heading" aria-level="3" class="card-t" style="color:var(--gold)"><span class="ic">${ICON.check}</span><span>${n.wk===now?"This week’s milestone":"Next milestone"} · Week ${n.wk}</span></div><div class="card-st">${lead}<b>${tags}</b> — from ${fmtLong(n.start)}.</div>${n.focus?`<div class="calc-note" style="margin-top:10px">${n.focus}</div>`:""}${baselineRowHTML()}<div style="margin-top:6px"><button type="button" class="btn-text" onclick="switchView('roadmap')">Open the 2-year roadmap ›</button></div></div>`+fastTrackHTML();}
 function etaCardHTML(){
@@ -888,11 +976,11 @@ function renderRoadmap(){
         <div class="lm"><div class="lmv">~${Math.round(compute().ceilLean/0.76)}<span style="font-size:11px">kg</span></div><div class="lml">Ceiling</div><div class="lmd">FFMI 25 · 24%</div></div>
       </div>
     </div>
-    ${nextM?`<div class="note ${nextM.mType==="race"?"red":nextM.mType==="retest"?"gold":"cyan"}"><b>${nextM.wk===now?"This week":"Next milestone"} \u2014 Week ${nextM.wk} (${fmtDM(nextM.start)}):</b> ${(nextM.tags||[]).map(g=>g.t).join(" \u00b7 ")||nextM.milestone}</div>`:""}
+    ${nextM?`<div class="note ${nextM.mType==="retest"?"gold":"cyan"}"><b>${nextM.wk===now?"This week":"Next milestone"} \u2014 Week ${nextM.wk} (${fmtDM(nextM.start)}):</b> ${(nextM.tags||[]).map(g=>g.t).join(" \u00b7 ")||nextM.milestone}</div>`:""}
     <div class="note gold"><b>Reality check:</b> the muscle ceiling is ~${Math.round(compute().ceilLean)} kg lean (FFMI 25) — about ${ceil} kg on the scale at 18%, ${Math.round(compute().ceilLean/0.76)} kg at 24%, the same muscle in a different coat. ${realityPeakCopy(peak)} The plan builds the best version of you that's actually achievable, then holds it.</div>
     <div class="eyebrow" style="margin-top:8px">The 8 Phases</div>
     <div id="rmPhases"></div>
-    <p class="foot-note">Tap a phase to open its weeks. Your current week is highlighted. Deload = lighter recovery week; 📸 = progress photos + measurements.</p>`;
+    <p class="foot-note">Tap a phase to open its weeks. Your current week is highlighted. Deload = lighter recovery week; the camera ${icS("cam")}= progress photos + measurements.</p>`;
   // chart: area-style line of bodyweight across 104 weeks
   drawRoadmapChart(weeks,now);rmLensWire();
   // phases
@@ -905,7 +993,7 @@ function renderRoadmap(){
         <div class="rr-d" style="padding:8px 0 6px;color:var(--text-2)">${ph.focus}</div>
         ${ph.weeks.map(w=>{
           const cur=w.wk===now;
-          const tags=[];(w.tags||[]).forEach(g=>tags.push(`<span class="rm-mile ${g.m}">${g.t}</span>`));if(w.deload)tags.push('<span class="rm-tag deload">Deload week</span>');if(w.photos&&!w.milestone)tags.push('<span class="rm-tag photo">📸 Photos + measure</span>');
+          const tags=[];(w.tags||[]).forEach(g=>tags.push(`<span class="rm-mile ${g.m}">${g.m==="race"?icS("flag"):g.m==="health"?icS("heart"):""}${g.t}</span>`));if(w.deload)tags.push('<span class="rm-tag deload">Deload week</span>');if(w.photos&&!w.milestone)tags.push('<span class="rm-tag photo">'+icS("cam")+'Photos + measure</span>');
           return `<div class="rm-week${cur?" now":""}"><div class="rm-wn"><b>W${w.wk}</b><small>${fmtDM(w.start)}</small></div><div class="rm-wbody"><div class="rm-wtop"><span class="rm-bw" style="color:${t.c}">${w.bw.toFixed(1)} kg</span>${cur?'<span class="rm-here">THIS WEEK</span>':''}</div>${tags.length?`<div class="rm-tags">${tags.join("")}</div>`:""}</div></div>`;
         }).join("")}
       </div>
@@ -960,8 +1048,8 @@ function renderRest(ov){const lab=document.getElementById("restTime"),bar=docume
   if(arc){const rem=_restEnd?Math.max(0,(_restEnd-Date.now())/1000):0,fr=over?1:(_restDur>0?Math.min(1,rem/_restDur):0);arc.style.strokeDashoffset=(REST_RING_C*(1-fr)).toFixed(2);}}
 function restTick(){if(!_restEnd)return;const rem=(_restEnd-Date.now())/1000;
   if(rem>0){_restLeft=Math.ceil(rem);if(_restOver){_restOver=false;}renderRest();return;}
-  _restLeft=0;const ov=Math.floor(-rem);if(!_restOver){_restOver=true;restDone();}
-  if(ov>=REST_OVER_MAX){restStop();return;}renderRest(ov);}
+  _restLeft=0;const ov=Math.floor(-rem);if(ov>=REST_OVER_MAX){restStop();return;}
+  if(!_restOver){_restOver=true;restDone();}renderRest(ov);}
 function restDone(){if(navigator.vibrate)try{navigator.vibrate([120,60,120]);}catch(e){}
   if(_beepNodes.length){window.__beeps=(window.__beeps||0)+1;_beepNodes=[];_beepAt=0;}else restBeep(); // the scheduled beep plays on its own; the counter marks the moment
   const b=document.getElementById("restTimer");if(b){b.classList.remove("flash");void b.offsetWidth;b.classList.add("flash");clearTimeout(_restFlashT);_restFlashT=setTimeout(()=>b.classList.remove("flash"),1300);}}
@@ -971,16 +1059,60 @@ function restBeep(){window.__beeps=(window.__beeps||0)+1;try{if(!_actx)return;re
 function restBeepCancel(){_beepNodes.forEach(n=>{try{n.g.disconnect();}catch(e){}try{n.o.stop(0);}catch(e){}});_beepNodes=[];_beepAt=0;}
 function restBeepPlan(){restBeepCancel();try{if(!_actx||!_restEnd||_restOver)return;const rem=(_restEnd-Date.now())/1000;if(rem<=0.05)return;const t=_actx.currentTime+rem;_beepNodes=restBeepNodes(t);_beepAt=t;}catch(e){_beepNodes=[];_beepAt=0;}}
 function restHtml(){const h=document.documentElement;h.classList.toggle("rest-on",restShown());h.classList.toggle("rest-big",restShown()&&_restBig);}
-function restStop(){clearInterval(_restInt);restBeepCancel();_restLeft=0;_restEnd=0;_restOver=false;const b=document.getElementById("restTimer");if(b)b.classList.remove("show","over","flash");restHtml();}
-function startRest(sec){const bar=document.getElementById("restTimer");if(!bar)return;_restEnd=Date.now()+sec*1000;_restDur=sec;_restLeft=sec;_restOver=false;bar.classList.remove("over","flash");bar.classList.add("show");restHtml();renderRest();restAudioPrime();restBeepPlan();clearInterval(_restInt);_restInt=setInterval(restTick,500);}
+// A rest belongs to this tab and edition, never to backups or the shared training log.
+// Store the original deadline on user actions only. A reload must not add rest time.
+function restKey(){return "blueprint.rest.v1:"+location.pathname;}
+function restRemember(){
+  try{
+    if(_restEnd)sessionStorage.setItem(restKey(),JSON.stringify({end:_restEnd,dur:_restDur,big:_restBig}));
+    else sessionStorage.removeItem(restKey());
+  }catch(e){/* The live timer still works with storage disabled. */}
+}
+function restUnlock(){
+  document.removeEventListener("pointerdown",restUnlock,true);
+  document.removeEventListener("keydown",restUnlock,true);
+  if(_restEnd>Date.now()){restAudioPrime();restBeepPlan();}
+}
+function restRecover(){
+  let raw=null;
+  try{raw=sessionStorage.getItem(restKey());}catch(e){restResync();return;}
+  if(raw===null){if(_restEnd)restStop();return;}
+  let saved;
+  try{saved=JSON.parse(raw);}catch(e){}
+  const now=Date.now();
+  if(!saved||!Number.isSafeInteger(saved.end)||!Number.isSafeInteger(saved.dur)||saved.dur<1||
+     saved.dur>3600||typeof saved.big!=="boolean"||saved.end>now+saved.dur*1000||
+     now-saved.end>=REST_OVER_MAX*1000){restStop();return;}
+  const bar=document.getElementById("restTimer");if(!bar)return;
+  clearInterval(_restInt);restBeepCancel();
+  _restEnd=saved.end;_restDur=saved.dur;
+  _restOver=_restEnd<=now; // already elapsed, do not replay the alert
+  bar.classList.remove("flash");bar.classList.add("show");
+  restBigSet(saved.big);restTick();
+  if(!_restEnd)return;
+  _restInt=setInterval(restTick,500);
+  if(!_restOver){
+    if(_actx&&_actx.state==="running")restBeepPlan();
+    else{
+      document.addEventListener("pointerdown",restUnlock,true);
+      document.addEventListener("keydown",restUnlock,true);
+    }
+  }
+  restSay(_restOver?"Rest finished":"Rest resumed, "+restMMSS(_restLeft)+" left");
+}
+function restStop(){clearInterval(_restInt);restBeepCancel();_restLeft=0;_restEnd=0;_restOver=false;restUnlock();restRemember();const b=document.getElementById("restTimer");if(b)b.classList.remove("show","over","flash");restHtml();}
+function startRest(sec){const bar=document.getElementById("restTimer");if(!bar)return;_restEnd=Date.now()+sec*1000;_restDur=sec;_restLeft=sec;_restOver=false;bar.classList.remove("over","flash");bar.classList.add("show");restHtml();renderRest();restAudioPrime();restBeepPlan();restRemember();clearInterval(_restInt);_restInt=setInterval(restTick,500);}
 function restResync(){if(_restEnd){restTick();if(_restEnd&&!_restOver)restBeepPlan();}}
-function restShift(d){if(!_restEnd)return;if(_restOver){if(d>0)startRest(d);return;}_restEnd+=d*1000;if(d<0&&_restEnd<Date.now())_restEnd=Date.now(); /* P3V2-1: -15 with less than 15 s left ends the rest at +0:00, never at the overshoot */ if(d>0)_restDur+=d;restBeepCancel();restTick();if(_restEnd&&!_restOver)restBeepPlan();}
+function restShift(d){if(!_restEnd)return;if(_restOver){if(d>0)startRest(d);return;}_restEnd+=d*1000;if(d<0&&_restEnd<Date.now())_restEnd=Date.now(); /* P3V2-1: -15 with less than 15 s left ends the rest at +0:00, never at the overshoot */ if(d>0)_restDur+=d;restRemember();restBeepCancel();restTick();if(_restEnd&&!_restOver)restBeepPlan();}
 function restBigSet(on){_restBig=!!on;const b=document.getElementById("restTimer"),m=document.getElementById("restBig");if(b)b.classList.toggle("big",_restBig);if(m){m.setAttribute("aria-expanded",_restBig?"true":"false");const _bl=document.getElementById("restBigLbl");if(_bl)_bl.textContent=_restBig?"Show the small timer":"Show a bigger timer";}restHtml();}
 function wireRest(){if(_restWired)return;_restWired=true;const end=document.getElementById("restEnd"),plus=document.getElementById("restPlus"),minus=document.getElementById("restMinus"),big=document.getElementById("restBig");
   if(end)end.addEventListener("click",restStop);
   if(plus)plus.addEventListener("click",()=>{if(_restEnd&&!_restOver)restShift(15);else startRest(15);});
   if(minus)minus.addEventListener("click",()=>{if(_restEnd&&!_restOver)restShift(-15);});
-  if(big)big.addEventListener("click",()=>restBigSet(!_restBig));}
+  if(big)big.addEventListener("click",()=>{restBigSet(!_restBig);restRemember();});
+  window.addEventListener("pagehide",restBeepCancel);
+  window.addEventListener("pageshow",e=>{if(e.persisted)restRecover();});
+  restRecover();}
 function restToastBottom(){const b=document.getElementById("restTimer");if(!b||!b.classList.contains("show"))return "";if(_restBig){const r=b.getBoundingClientRect();return Math.round(innerHeight-r.top+10)+"px";}return "calc(150px + env(safe-area-inset-bottom))";}
 /* ===== Tech layer: wake lock, auto-progression, lift analytics, region tracker, Claude check-in, scan body fat ===== */
 var _wl=null,_wlPending=false,wakeOn=load("cb2_wakelock",true),curLiftKey=null;
@@ -1145,7 +1277,7 @@ function coachText(){const p=DB.profile,c=compute(),g=gainModel("hyper"),mc=macr
   const runPlanTxt=rw.runs.map(x=>x.d+" "+fmtDM(dateForWeekDay(wk,x.d))+": "+x.title).join("; ")+(rw.deload?" (deload week: half the running, no quality session)":""),
     runLogTxt=rl.map(x=>x.date+" "+x.type+" "+x.dist+" km in "+fmtClock(x.time)+" ("+fmtPace(x.time/x.dist)+"/km"+(x.hr?", avg HR "+x.hr:"")+")").join("; ")||"none logged";
   return ["Weekly check-in from The Comeback Blueprint — plan week "+wk+" ("+fmtDM(ws)+" to "+fmtDM(dateAdd(ws,6))+")","",
-  "About me: "+(p.age||38)+"-year-old man, "+(p.height||177)+" cm, natural lifter (no anabolics, by my own rule), returning after a layoff. Goal: FFMI 25 ("+c.ceilLean.toFixed(1)+" kg lean) inside an 18–24% body-fat band. Aggressive runs to "+dSY(aggrEndISO())+", then Maximum (about 0.31 kg/week); a cut only when I switch to it. "+(liftPhase==="build"?"This is a Fallback week: the 4-day split (Push A, Pull A, Legs A, Upper).":"Hybrid week, lifting first: "+(c=>nW(c.l)+" lift days and "+nW(c.r)+" run"+(c.r===1?"":"s")+(c.o?" plus "+nW(c.o)+" optional":"")+(c.w?", plus "+nW(c.w)+" walk"+(c.w===1?"":"s"):""))(weekCounts())+" (lifts: "+[0,1,2,3,4,5,6].map(i=>dateAdd(ws,i)).filter(d=>dayPlan(d).kind==="lift").map(d=>DOW[new Date(d+"T12:00:00").getDay()]+" "+aiDayName(dayPlan(d).key)).join(", ")+"; the runs are under Running below)"+(focusLB?", with extra volume for calves, hamstrings, glutes, quads and the whole back.":", even split (the Legs & Back focus is off).")+(gr&&!evPast(gr)?" Goal race: "+gr.name+", "+gr.d+".":"")),
+  "About me: "+(p.age||38)+"-year-old man, "+(p.height||177)+" cm, natural lifter (no anabolics, by my own rule), returning after a layoff. Goal: FFMI 25 ("+c.ceilLean.toFixed(1)+" kg lean) inside an 18–24% body-fat band. Aggressive runs to "+dSY(aggrEndISO())+", then Maximum (about 0.31 kg/week); a cut only when I switch to it. "+(liftPhase==="build"?"This is a Fallback week: the 4-day split (Push A, Pull A, Legs A, Upper).":"Hybrid week, lifting first: "+(c=>nW(c.l)+" lift days and "+nW(c.r)+" run"+(c.r===1?"":"s")+(c.o?" plus "+nW(c.o)+" optional":"")+(c.w?", plus "+nW(c.w)+" walk"+(c.w===1?"":"s"):""))(weekCounts())+" (lifts: "+[0,1,2,3,4,5,6].map(i=>dateAdd(ws,i)).filter(d=>dayPlan(d).kind==="lift").map(d=>DOW[new Date(d+"T12:00:00").getDay()]+" "+aiDayName(dayPlan(d).key)).join(", ")+"; the runs are under Running below)"+(focusLB?", with extra volume for calves, hamstrings, glutes, quads and the whole back.":", even split (the Legs & Back focus is off).")+(thkOn()?" Thickness focus (your call on "+fmtDM(THK_CALL)+"): "+thkTxt()+".":"")+(gr&&!evPast(gr)?" Goal race: "+gr.name+", "+gr.d+".":"")),
   "Current settings: "+p.weight+" kg, "+p.bf+"% body fat (profile), mode "+modeName(effMode())+(bulkMode==="aggr"&&!aggrLive()&&planStarted()?" (Aggressive, stepped down to Maximum after "+dY(aggrEndISO())+")":"")+", engine target "+sgn(g.rateKgWk,2)+" kg/week, "+mc.cal+" kcal, "+mc.pro+" g protein.","",
   "Weigh-ins (latest 14): "+w,"Tapes and scans (latest 4 days): "+m,"Sleep (latest 7): "+sl,
   "The app’s verdict this week: "+String(r&&r.verdict||"").replace(/<[^>]+>/g,""),
@@ -1162,7 +1294,20 @@ function scanBF(){const rows=(DB.measure||[]).filter(x=>x&&x.scanBf!=null).sort(
 function applyScanBF(){const g=id=>document.getElementById(id);const di=g("scanDate"),d=(di&&di.value)||todayISO(),k=(g("scanKind")&&g("scanKind").value)||"DEXA";const v=numOK(g("scanBf"),"Scan body fat",3,60,"%");if(v==null||!dateOK(di,d))return;const prev=scanBF(),newest=!prev||d>=prev.date;const m=DB.measure.find(x=>x.date===d);if(m){m.scanBf=v;m.scanKind=k;}else DB.measure.push({date:d,scanBf:v,scanKind:k});if(newest)DB.profile.bf=v;DB.save();logToast(newest?"Body fat set to "+v+"% from "+k+" ("+fmtDM(d)+")":"Stored "+k+" "+v+"% ("+fmtDM(d)+") for the record — your newer scan still sets body fat",true);if(typeof renderNumbers==="function")renderNumbers();updateHeader();}
 function scanBFHTML(){const sc=scanBF();return `<div class="calc-note" id="scanCard" style="margin-top:8px"><b>Scan result — DEXA, InBody or Bod Pod.</b> ${sc?"Last scan: <b>"+sc.bf+"%</b> ("+sc.kind+", "+fmtDM(sc.date)+"). ":""}A DEXA is the most precise body-fat number routinely available; the tape formula carries a few points of error. ${todayISO()<=DAY1_ISO?"One scan on Day 1 gives the body-fat baseline, and the tapes keep it honest.":"One scan at the end of each cut keeps the body-fat number honest between checks."}<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px"><select id="scanKind" aria-label="Scan type" style="min-width:0;padding:9px;border-radius:9px;background:var(--panel-3);color:var(--text);border:1px solid var(--line)"><option>DEXA</option><option>InBody</option><option>Bod Pod</option></select><input id="scanBf" aria-label="Scan body fat %" type="text" inputmode="decimal" autocomplete="off" placeholder="body fat %" style="min-width:0;padding:9px;border-radius:9px;background:var(--panel-3);color:var(--text);border:1px solid var(--line)"><input id="scanDate" aria-label="Scan date" type="date" min="2020-01-01" max="${todayISO()}" value="${todayISO()}" style="min-width:0;padding:9px;border-radius:9px;background:var(--panel-3);color:var(--text);border:1px solid var(--line)"><button class="btn btn-gold" id="scanApply" style="width:100%;padding:9px 12px" onclick="applyScanBF()">Use scan</button></div></div>`;}
 /* ===== HOME ===== */
-var BACKUP_KEYS=["cb2_profile","cb2_sessions","cb2_runs","cb2_weight","cb2_measure","cb2_lifts","cb2_bulk","cb2_ceilbf","cb2_pure","cb2_ts","cb2_march","cb2_focuslb","cb2_radius","cb2_sleep","cb2_rhr","cb2_steps","cb2_loc","cb2_fuelq","cb2_wakelock","cb2_health","cb2_meals","cb2_rewards"];function backupJSON(){const keys=BACKUP_KEYS;const o={};keys.forEach(k=>{const v=load(k,null);if(v!=null)o[k]=v;});return JSON.stringify(o);}
+var BACKUP_KEYS=["cb2_profile","cb2_sessions","cb2_runs","cb2_weight","cb2_measure","cb2_lifts","cb2_bulk","cb2_ceilbf","cb2_pure","cb2_ts","cb2_march","cb2_focuslb","cb2_radius","cb2_sleep","cb2_rhr","cb2_steps","cb2_loc","cb2_fuelq","cb2_wakelock","cb2_health","cb2_meals","cb2_rewards"];
+function backupValue(k){
+  const pending=pendingBackup.get(k);
+  if(pending){
+    let current;
+    try{current=localStorage.getItem(k);}catch(e){}
+    if(current===undefined||pending.prior===undefined||current===pending.prior){
+      const checked=checkKey(k,pending.v,false);
+      if(!checked.err)return checked.v;
+    }else pendingBackup.delete(k);
+  }
+  return load(k,null);
+}
+function backupJSON(){const o={};BACKUP_KEYS.forEach(k=>{const v=backupValue(k);if(v!=null)o[k]=v;});return JSON.stringify(o);}
 function showDataBox(val,forRestore){const box=document.getElementById("dataBox"),ta=document.getElementById("dataTa"),ap=document.getElementById("dataApply");box.style.display="block";
   // a copy box is not a restore form: the picker, its label and the "or paste" line only show for Restore
   ["dataLbl","dataFileWrap","dataOr"].forEach(id=>{const e=document.getElementById(id);if(e)e.style.display=forRestore?"":"none";});const cn=document.getElementById("dataCopyNote");if(cn)cn.style.display=forRestore?"none":"block";
@@ -1187,10 +1332,12 @@ function sanitiseState(d){const out={},skipped=[];let n=0,dropped=0;if(!isObj(d)
 // through to the device vault and the account copy before the reload, so neither can bring the older data back at the next launch.
 function applyRestoreText(txt){const P=parseBackup(txt);if(!P.ok){toast(P.msg,false,true);return false;}
   const keys=Object.keys(P.data),prev={};let failed=false;
-  if(STORAGE_OK){try{keys.forEach(k=>{prev[k]=localStorage.getItem(k);});}catch(e){}}
-  keys.forEach(k=>{if(!persist(k,P.data[k]))failed=true;});
-  if(failed){if(STORAGE_OK){keys.forEach(k=>{try{if(prev[k]==null)localStorage.removeItem(k);else localStorage.setItem(k,prev[k]);}catch(e){}});}keys.forEach(k=>{delete mem[k];});
+  if(STORAGE_OK){try{keys.forEach(k=>{prev[k]=localStorage.getItem(k);});}
+    catch(e){toast("Could not read the current log. Restore cancelled.",false,true);return false;}}
+  keys.forEach(k=>{if(!persist(k,P.data[k],"restore"))failed=true;});
+  if(failed){if(STORAGE_OK){keys.forEach(k=>{try{if(prev[k]==null)localStorage.removeItem(k);else localStorage.setItem(k,prev[k]);}catch(e){}});}
     toast(STORAGE_OK?"Not restored — storage on this phone is full, so nothing was changed. Free some space and try again.":"Not restored — saving is blocked here, so nothing was changed.",false,true);return false;}
+  keys.forEach(k=>pendingBackup.delete(k));
   reloadDB();DB.save();
   toast("Restored — reloading…",true);
   const t0=Date.now(),go=()=>setTimeout(()=>location.reload(),Math.max(0,600-(Date.now()-t0)));
@@ -1307,7 +1454,7 @@ async function claudeStoreBoot0(){try{if(cloudOK()||!(window.claude&&typeof wind
   const [db,user]=await Promise.all([window.claude.use("db"),window.claude.use("user")]);if(!db||!user||cloudOK())return;
   const uid=await user.id();if(!uid){_acctFail=true;return;}const col=db.collection("data/users/"+uid);
   try{await col.doc("cb2_all").get();}catch(e){_acctFail=true;return;}
-  window.storage=acctStore(col);await cloudBoot();rerenderAll();}catch(e){_acctFail=true;}}
+  window.storage=acctStore(col);await cloudBoot();rerenderAll();_phCol=col;setTimeout(phSync,1200);}catch(e){_acctFail=true;}}
 var QUEUE_IDLE_MS=1500,QUEUE_MAX_MS=6000,VAULT_STALE_MS=500,_qW=-1e9,_qT=null,_q0=0,_qIdb=false,_qCloud=false,_qRes=null,_qDB=null,_qDBp=null;
 // Every save is written at once, as before (the vault now, the account copy 250 ms later), except the Lift grid's keystrokes (lazy):
 // the first one after a quiet spell is written at once, and the ones that follow it within 1.5 s of each other are written once,
@@ -1344,8 +1491,8 @@ async function cloudBoot(){if(!cloudOK())return;
     if(n){if(cts>load("cb2_ts",0))persist("cb2_ts",cts);reloadDB();if(lm.length){const have={};(DB.meals||[]).forEach(x=>{if(x)have[x.t]=1;});const add=lm.filter(x=>x&&!have[x.t]);if(add.length){DB.meals=(DB.meals||[]).concat(add);DB.save();}}rerenderAll();toast("Cloud data loaded"+(S.dropped||S.skipped.length?" — some unreadable entries were left out":""),true);}
   }
   _cloudReady=true;cloudSaveNow();}
-function reloadDB(){memoBump();DB.profile=load("cb2_profile",DB.profile);DB.sessions=load("cb2_sessions",[]);DB.runs=load("cb2_runs",[]);DB.weight=load("cb2_weight",[]);oldDefW();DB.measure=load("cb2_measure",[]);DB.lifts=load("cb2_lifts",[]);DB.sleep=load("cb2_sleep",[]);DB.rhr=load("cb2_rhr",[]);DB.steps=load("cb2_steps",[]);DB.health=load("cb2_health",HEALTH_DEF());DB.meals=load("cb2_meals",[]);ceilBf=load("cb2_ceilbf",18);LOC=load("cb2_loc","gym");try{bulkMode=load("cb2_bulk",bulkMode);focusLB=load("cb2_focuslb",focusLB);radiusKm=load("cb2_radius",radiusKm);wakeOn=load("cb2_wakelock",wakeOn);}catch(e){}try{liftPhase=DB.profile.phase==="hyper"?"hyper":"build";_liftDayISO=null;}catch(e){}try{warnSync();}catch(e){}}
-function rerenderAll(){try{const act=[...document.querySelectorAll('[id^="view-"]')].find(el=>el.offsetParent!==null);renderHome();updateHeader();if(act&&act.id!=="view-home")switchView(act.id.replace("view-",""));}catch(e){}}
+function reloadDB(){memoBump();DB.profile=loadLog("cb2_profile",DB.profile);DB.sessions=loadLog("cb2_sessions",[]);DB.runs=loadLog("cb2_runs",[]);DB.weight=loadLog("cb2_weight",[]);oldDefW();DB.measure=loadLog("cb2_measure",[]);DB.lifts=loadLog("cb2_lifts",[]);DB.sleep=loadLog("cb2_sleep",[]);DB.rhr=loadLog("cb2_rhr",[]);DB.steps=loadLog("cb2_steps",[]);DB.health=loadLog("cb2_health",HEALTH_DEF());DB.meals=loadLog("cb2_meals",[]);ceilBf=load("cb2_ceilbf",18);LOC=load("cb2_loc","gym");try{bulkMode=load("cb2_bulk",bulkMode);focusLB=load("cb2_focuslb",focusLB);radiusKm=load("cb2_radius",radiusKm);wakeOn=load("cb2_wakelock",wakeOn);}catch(e){}try{liftPhase=DB.profile.phase==="hyper"?"hyper":"build";_liftDayISO=null;}catch(e){}try{warnSync();}catch(e){}}
+function rerenderAll(){try{const act=[...document.querySelectorAll('[id^="view-"]')].find(el=>el.offsetParent!==null);renderHome();updateHeader();if(act&&act.id==="view-track"&&trackRefresh())return;if(act&&act.id!=="view-home")switchView(act.id.replace("view-",""));}catch(e){}}
 function thisCopyHTML(){const p=location.protocol;let t;if(inArtifact()){t="this Claude artifact. It saves in this browser"+(cloudOK()?" and in your Claude account, so the same link signed in as you on another device picks your logs up":"")+".";}else if(p==="file:"){const f=decodeURIComponent(String(location.pathname||"").split("/").pop()||"the app file");t="the file <b>"+esc(f)+"</b> opened on this device. Another file, browser or phone keeps its own separate copy.";}else if(/^https?:$/.test(p)){t=(isStandalone()?"the Home Screen app from ":"this browser tab at ")+"<b>"+esc(location.host)+"</b>. "+(isStandalone()?"Safari, another browser or another phone each keep a separate copy.":"The Home Screen app, another browser or another phone each keep a separate copy.");}else t="this viewer. Saving here depends on the viewer.";return `<div id="thisCopy" style="margin-top:6px;font-size:12px;line-height:1.5"><b>This copy:</b> ${t}</div>`;}
 function dataCardHTML(){const empty=dbEmpty();
   return `<div class="card" style="border-color:rgba(255,197,61,.3)"><div role="heading" aria-level="3" class="card-t" style="color:var(--gold)"><span class="ic">${ICON.check}</span>Your Data \u2014 Keep It Safe</div>
@@ -1516,7 +1663,7 @@ function renderHome(){_rollISO=todayISO();
   const ctaH=(()=>{const g='class="btn cta" style="background:var(--panel-3);color:var(--text);border:1px solid var(--line)"';
       if(dp.kind==="ramp")return dp.n===1?`<button class="btn btn-gold cta" onclick="switchView('track')">▶ Ramp-in day 1 — log weight, waist and neck</button>`:`<button class="btn btn-cyan cta" onclick="goToRun()">▶ ${dp.n===2?"First easy run — open the run card":"1 km check — open the run card"}</button>`;
       if(!planStarted()){const d1=dayPlan(DAY1_ISO),nm=day1SessTxt()||"the first session";return d1.kind==="lift"?`<button class="btn btn-gold cta" onclick="stripOpen('${DAY1_ISO}')">▶ Preview Day 1: ${esc(nm)}</button>`:`<button class="btn btn-cyan cta" onclick="goToRun()">▶ Preview Day 1: ${esc(nm)}</button>`;}
-      if(dp.kind==="race")return `<button class="btn btn-cyan cta" onclick="goToRun()">🏁 Race day — the race card</button>`;
+      if(dp.kind==="race")return `<button class="btn btn-cyan cta" onclick="goToRun()">${ICON.flag}Race day — the race card</button>`;
       if(dp.kind==="lift"){const k=liftKeyToday()||dp.key,st=sessionToday(k),nm=(GYM[k]&&GYM[k].name)||"Lift";
         if(st&&st.done)return `<button ${g} onclick="goToLift(1)">✓ ${nm} logged — ${st.n} sets · open the log</button>`;
         if(st)return `<button class="btn btn-gold cta" onclick="goToLift(1)">▶ Continue ${nm} — ${st.ex} of ${st.N} exercises</button>`;
@@ -1576,6 +1723,8 @@ function runLogPrefill(r){if(!r)return null;const T={long:"Long",easy:"Easy",opt
 function runTimeIn(v){const p=String(v==null?"":v).trim().replace(/[.,]/g,":").split(":");
   if(p.length===3){if(!/^\d{1,2}$/.test(p[0])||!/^\d{2}$/.test(p[1])||!/^\d{2}$/.test(p[2])||+p[1]>=60||+p[2]>=60)return null;return +p[0]*3600+ +p[1]*60+ +p[2];}
   return p.length<=2?timeIn(v):null;}
+/* one main button on the run card: the pace check on the day of a 1 km check or a time trial, the run log on every other day */
+function pcFirst(){const r=runForDate(todayISO());return !!r&&(r.t==="check"||r.t==="tt");}
 function runLogHTML(){const t=todayISO(),pf=runLogPrefill(runForDate(t));
   return '<div id="runLog" style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line)"><div role="heading" aria-level="4" style="font-weight:700;font-size:15px">Log a run</div>'
    +'<div id="runLogNote" style="font-size:13px;color:var(--text-2);margin-top:3px;line-height:1.45">'+(pf?(pf.note||"Type and distance are filled in from today’s plan. Change whatever differs."):"No run is planned today. If you ran, log it here.")+'</div>'
@@ -1583,7 +1732,7 @@ function runLogHTML(){const t=todayISO(),pf=runLogPrefill(runForDate(t));
    +'<div class="field"><label for="rlType">Type</label><select id="rlType">'+RUN_TYPES.map(x=>'<option'+(pf&&pf.type===x?" selected":"")+'>'+x+'</option>').join("")+'</select></div>'
    +'<div class="field"><label for="rlDist">Distance (km)</label><input type="text" inputmode="decimal" autocomplete="off" id="rlDist" value="'+(pf&&pf.km?pf.km:"")+'" placeholder="7"></div>'
    +'<div class="field"><label for="rlTime">Time (m:ss)</label><input type="text" inputmode="decimal" autocomplete="off" id="rlTime" placeholder="48:30"></div></div>'
-   +'<button class="btn btn-cyan" id="rlSave" style="margin-top:10px" onclick="saveRunLog()">'+ICON.run+'Log this run</button></div>';}
+   +'<button class="btn '+(pcFirst()?"btn-ghost":"btn-cyan")+'" id="rlSave" style="margin-top:10px" onclick="saveRunLog()">'+ICON.run+'Log this run</button></div>';}
 function saveRunLog(){const g=id=>document.getElementById(id),de=g("rlDate"),ty=g("rlType"),di=g("rlDist"),ti=g("rlTime");if(!de||!ty||!di||!ti)return;
   const date=de.value||todayISO();if(!dateOK(de,date))return;
   const dist=numOK(di,"Distance",0.2,60," km");if(dist==null)return;
@@ -1601,7 +1750,7 @@ function savePaceCheck(){const ty=document.getElementById("pcType"),el=document.
 function runSecHTML(){const t=todayISO(),dp=dayPlan(t),r=dp.run,pc=runPaces(),wk=planStarted()?planWeek():1,w=runWeek(wk),cardDay=!!r;
   const paceTxt=pc?"Estimates from your "+(pc.src.type==="Check"?"1 km check":"5 km time trial")+" ("+fmtPace(pc.src.time)+", "+fmtDM(pc.src.date)+"): easy "+fmtPace(pc.easy)+" · long "+fmtPace(pc.long)+" · threshold "+fmtPace(pc.thr)+" · 10 km pace "+fmtPace(pc.p10)+" (5 km pace + 4.5%) · strides "+fmtPace(pc.strides)+", per km. Joburg altitude makes every one of them feel harder; trust effort on hot days.":"No paces yet. Until your 1 km check or a 5 km time trial is logged, run by effort: easy is the talk test (full sentences), threshold is a few words at a time.";
   const list=w.runs.map(x=>'<div style="padding:5px 0;border-bottom:1px solid var(--line)"><b>'+x.d+" "+fmtDM(dateForWeekDay(wk,x.d))+"</b> · "+esc(x.title)+"</div>").join("");
-  const form='<div class="quick" style="margin-top:10px"><div class="field"><label for="pcType">Pace check</label><select id="pcType"><option value="km">1 km check</option><option value="tt">5 km time trial</option></select></div><div class="field"><label for="pcTime">Time (m:ss)</label><input type="text" inputmode="decimal" autocomplete="off" id="pcTime" placeholder="4:30"></div><div class="field"><label for="pcDate">Date</label><input type="date" id="pcDate" value="'+t+'" max="'+t+'"></div></div><button class="btn btn-cyan" id="pcSave" style="margin-top:8px" onclick="savePaceCheck()">'+ICON.run+'Save the pace check</button>';
+  const form='<div class="quick" style="margin-top:10px"><div class="field"><label for="pcType">Pace check</label><select id="pcType"><option value="km">1 km check</option><option value="tt">5 km time trial</option></select></div><div class="field"><label for="pcTime">Time (m:ss)</label><input type="text" inputmode="decimal" autocomplete="off" id="pcTime" placeholder="4:30"></div><div class="field"><label for="pcDate">Date</label><input type="date" id="pcDate" value="'+t+'" max="'+t+'"></div></div><button class="btn '+(pcFirst()?"btn-cyan":"btn-ghost")+'" id="pcSave" style="margin-top:8px" onclick="savePaceCheck()">'+ICON.run+'Save the pace check</button>';
   return '<div class="card" id="runSec" style="border-color:rgba(63,216,200,.35)"><div role="heading" aria-level="3" class="card-t cyan"><span class="ic">'+ICON.run+'</span>'+(cardDay?"Today’s run":"Running this week")+'</div>'
    +(cardDay?'<div class="prose" style="margin-top:6px"><p><b>'+esc(r.title)+'</b></p><p>'+r.det+'</p></div>':'<div class="card-st">'+(dp.kind==="pre"?"Day 1 is "+dS(DAY1_ISO)+". The runs in week 1:":dp.kind==="lift"?"Lift day. The runs this week, lift first:":"No session today. The runs this week:")+'</div>')
    +'<div style="font-size:13px;margin-top:8px">'+(w.deload?'<div class="calc-note">Deload week: half the running, no quality session.</div>':"")+list+'</div>'
@@ -1626,7 +1775,7 @@ function sessionToday(k){const d=GYM[k],s=d&&todaySess(k);if(!s)return null;cons
   const nx=d.ex.find(e=>!has(e));return {n,ex:d.ex.filter(has).length,N:d.ex.length,done:!nx,next:nx?((s.loc==="home"&&HOME_SUB[nx.id])?HOME_SUB[nx.id].n:nx.name):null};}
 /* 4D layer: one motion test. Off under prefers-reduced-motion, in a hidden page, and under the harness flag (one page life, never stored). */
 if(window.__CB_MOTION_OFF)try{document.documentElement.dataset.motion="off";}catch(e){}
-function motionOK(){try{if(document.documentElement.dataset.motion==="off"||document.hidden)return false;return !matchMedia("(prefers-reduced-motion: reduce)").matches;}catch(e){return false;}}
+function motionOK(hid){/* hid: the preference alone, for something opened while the page is hidden and played later */try{if(document.documentElement.dataset.motion==="off"||(!hid&&document.hidden))return false;return !matchMedia("(prefers-reduced-motion: reduce)").matches;}catch(e){return false;}}
 function scrollBeh(){return motionOK()?"smooth":"auto";}
 function goToReview(){const r=document.getElementById("reviewCard");if(r)r.scrollIntoView({block:"start",behavior:scrollBeh()});}
 function homeStale(){if(_rollISO&&_rollISO!==todayISO()){renderHome();toast("A new day has started — Home now shows today’s session.",true);return true;}return false;}
@@ -1672,7 +1821,7 @@ function renderLift(){
     <div class="seg" id="locSeg" role="group" aria-label="Where you train" style="margin-top:10px"><button data-loc="gym"${LOC==="gym"?" class=on":""}>Commercial Gym</button><button data-loc="home"${LOC==="home"?" class=on":""}>\ud83c\udfe0 Home Gym</button></div>
     <div class="seg" id="focusSeg" role="group" aria-label="Legs and back focus" style="margin-top:8px"><button data-fx="on"${focusLB?" class=on":""}>Legs & Back focus ON</button><button data-fx="off"${!focusLB?" class=on":""}>Even split</button></div>
     ${("wakeLock" in navigator)?`<div class="seg" id="wakeSeg" role="group" aria-label="Screen behaviour while lifting" style="margin-top:8px"><button data-wk="on"${wakeOn?" class=on":""}>Screen stays awake</button><button data-wk="off"${!wakeOn?" class=on":""}>Normal screen sleep</button></div>`:""}</div></div>`;
-  el.innerHTML=`<h2 class="view-title">${esc(tabLab("lift"))}</h2><p class="view-sub">${purposeTxt("lift")}</p>${runFirst?runSecHTML():""}<div class="pills" id="dayPills" role="group" aria-label="Training day"></div><div id="strTest"></div><div id="liftBody"></div>${p22FoldHTML()}${aiSlot("debrief")}${aiSlot("chips:lift")}${_setUp}${runFirst?"":runSecHTML()}${aboutTabHTML("lift","Lift first, run second. Compound-led, plain-English, only the highest-impact builders — five lifting days and "+runsAWeekTxt()+", every muscle hit twice, legs and back carrying the extra volume. Open <b>Aggressive growth techniques</b> below to train each set harder. Pick your phase, choose the day, log every set.")}`;
+  el.innerHTML=`<div class="gg-heading"><h2 class="view-title">${esc(tabLab("lift"))}</h2>${ggEntry("lift")}</div><p class="view-sub">${purposeTxt("lift")}</p>${runFirst?runSecHTML():""}<div class="pills" id="dayPills" role="group" aria-label="Training day"></div><div id="strTest"></div><div id="liftBody"></div>${p22FoldHTML()}${aiSlot("debrief")}${aiSlot("chips:lift")}${_setUp}${runFirst?"":runSecHTML()}${aboutTabHTML("lift","Lift first, run second. Compound-led, plain-English, only the highest-impact builders — five lifting days and "+runsAWeekTxt()+", every muscle hit twice, legs and back carrying the extra volume. Open <b>Aggressive growth techniques</b> below to train each set harder. Pick your phase, choose the day, log every set.")}`;
   document.getElementById("liftPhaseNote").innerHTML=liftPhase==="build"
     ?"<b>Fallback week (4-day):</b> Push, Pull, Legs and a second Upper day — for a week when life allows only four sessions. Chest, back and shoulders still land twice; legs once, so the Legs &amp; Back focus loses ground. Go back to the Hybrid week the moment the week clears: this is a floor, not the plan."
     :"<b>Hybrid week (full cycle from "+dS(START_ISO)+"):</b> five lift days (Legs A, Push A, Pull A, Legs B, Upper B)"+(wedOpt()?" and three runs":", two runs and an easy walk")+", lifting first, with the Legs &amp; Back focus loading calves, hamstrings, glutes, quads and the whole back hardest. The runs stay small and smart so the recovery goes to the bar.";
@@ -1704,6 +1853,8 @@ function fmtSets(ss){if(!ss||!ss.length)return "";const nw=t=>'<span style="whit
 /* A session that crosses midnight stays one session: the open grid keeps logging to the day it was opened on while
    sets keep coming (within 3 hours). A grid left open overnight is refreshed to today instead of writing into yesterday. */
 function liftISO(){const t=todayISO();return (_gridISO&&_gridISO<t&&Date.now()-_gridTs<3*3600000)?_gridISO:t;}
+/* K101-8: the date whose planned dose the Lift tab should show for this day. Today's own session stays today; another day uses its next planned date, so a Friday preview of Saturday follows Saturday. Logging still writes under liftISO(). */
+function liftPlanISO(key){key=key||curDay;const t=todayISO();if(!key||key==="extras"||!planStarted())return t;if(liftPhase==="build"){if(key===liftKeyToday())return t;try{const days=gmLiftDays(weekStartISO(planWeek()),true)||[];const hit=days.find(x=>x&&x.k===key&&(!x.iso||x.iso>=t))||days.find(x=>x&&x.k===key);if(hit&&hit.iso)return hit.iso;}catch(e){}return t;}if(liftKeyFor(t)===key)return t;for(let i=1;i<=8;i++){const iso=dateAdd(t,i);if(liftKeyFor(iso)===key)return iso;}return t;}
 function liftStale(){if(_gridISO&&_gridISO!==liftISO()){renderLift();toast("A new day has started — the Lift now shows today’s session. Enter that set again.");return true;}_gridTs=Date.now();return false;}
 function liftScrollEx(){const x=document.querySelector("#liftBody .ex");if(!x)return;const h=document.querySelector("header.app"),hb=h?Math.max(0,h.getBoundingClientRect().bottom):0;window.scrollTo(0,Math.max(0,x.getBoundingClientRect().top+window.scrollY-hb-8));}
 function guidedStep(d){const N=(GYM[curDay]&&GYM[curDay].ex.length)||1;focusIdx=Math.max(0,Math.min(N-1,focusIdx+d));renderLiftDay();liftScrollEx();}
@@ -1771,6 +1922,10 @@ const HOME_SUB={
  lb9:{n:"Seated Calf Raise (sit on the bag, DBs on knees)",h:"Bent knee for the soleus; 2 s pauses top and bottom."}
 };
 function isDeloadWeek(){const k=todayISO()+"|"+bulkMode;if(isDeloadWeek._k===k)return isDeloadWeek._v;let v=false;try{const w=buildRoadmap().find(x=>x.wk===roadmapWeekNow());v=!!(w&&w.deload);}catch(e){v=false;}isDeloadWeek._k=k;isDeloadWeek._v=v;return v;}
+/* The day the bundled events were last read again at their sources. A row that was read that day carries chk with the same date, typed on the row, never copied from here: a later check has to touch each row it claims. */
+var EV_CHECKED_ISO="2026-12-29";
+var CGA_BY="The Central Gauteng Athletics fixture list";
+var CGA_27="On the Central Gauteng Athletics fixture list (read 29 Dec 2026).";
 const RACES_12M=[
  {ym:"2026-09",d:"Every Saturday morning",name:"parkrun — Golden Harvest, Northgate, is the nearest",co:[-26.069,27.954],dist:"5 km · free · timed · walk or run",km:"Golden Harvest, First Ave, Northgate",st:"weekly",type:"walk/run",note:"32 parkruns sit inside 30 km (parkrun’s events list, read 11 Sep 2026). Zero commitment — walk it if you like. Start time is on the event’s own page."},
  {ym:"2026-10",iso:"2026-10-18",d:"Sun 18 Oct 2026",name:"Hope In Motion",co:[-26.16,28.111],dist:"5 km trail",km:"Huddle Park Golf & Recreation, Linksfield",st:"confirmed",type:"trail",note:"From R80. Small, local, flat-ish. Earlier listed here for 6 Sep; RaceSpace shows 18 Oct (checked 26 Sep 2026). Venue coordinates from parkrun’s events list."},
@@ -1795,42 +1950,42 @@ const RACES_12M=[
  {ym:"2026-11",iso:"2026-11-26",isoEnd:"2026-11-29",d:"Thu–Sun 26–29 Nov 2026",name:"Virgin Active HYROX Johannesburg",co:[-26.243,27.98],dist:"8 \u00d7 1 km runs + 8 stations: ski erg, sled push, sled pull, burpee broad jumps, row, farmer\u2019s carry, sandbag lunges, wall balls",km:"Johannesburg Expo Centre, Nasrec",st:"confirmed",type:"fitness",note:"The world’s biggest fitness race. Thursday 26 Nov was added as a race day (organiser, hyroxsa.com). Singles, Doubles or Relay — enter Doubles to share the running and keep the strength."},
  {ym:"2026-12",iso:"2026-12-13",d:"Sun 13 Dec 2026",name:"Joburg Ultra Triathlon",co:[-25.962,27.859],dist:"Sprint / Standard / Ultra triathlon",km:"Cradle Moon Lakeside Game Lodge, Muldersdrift–Krugersdorp",st:"confirmed",type:"tri",note:"Sprint, Standard, Aquabike and Ultra, solo or team. Entries closed on 6 Nov (ultratri.co.za, checked 12 Nov 2026), so this one is to watch. Reference only."},
  {ym:"2026-12",iso:"2026-12-05",isoEnd:"2026-12-06",d:"Sat\u2013Sun 5\u20136 Dec 2026",name:"NPC / IFBB Pro African Championships (bodybuilding)",co:[-26.068,27.829],dist:"Bodybuilding \u00b7 classic physique \u00b7 men\u2019s physique",km:"Silverstar Casino, Mogale City",st:"confirmed",type:"muscle",note:"Spectate. The 6th NPC Worldwide African Championships plus the first IFBB Pro League African Pro — the standard you are building toward. Source: Champagne Productions Africa."},
- {ym:"2027-01",d:"late Jan 2027 (expected)",name:"Gauteng Bench Press & Powerlifting Championships (SA Powerlifting)",co:[-26.13, 28.06],dist:"Squat \u00b7 bench \u00b7 deadlift \u00b7 bench-only",km:"Olympic House, James & Ethel Gray Park, Melrose",st:"expected",type:"muscle",note:"IPF-affiliated and drug-tested \u2014 the natural athlete\u2019s meet, and a real strength benchmark for this plan. 2026 edition ran 24\u201325 Jan; needs an affiliated club (School of Strength hosts here)."},
- {ym:"2027-01",iso:"2027-01-10",d:"Sun 10 Jan 2027",name:"Biogen Half-Marathon",co:[-26.176,28.143],dist:"21.1 / 5 km",km:"Virgin Active Bedfordview",st:"confirmed",type:"road",note:"25th edition, Bedfordview Country Club Athletics. Now dated: the Peak Timing entry page gives Sun 10 Jan 2027, 21.1 km at 06:00 from Riley Road and a 5 km fun run at 06:30 (no 10 km this time). R270 standard entry (verified Nov 2026 at Peak Timing). Normal entries are sold out; only voucher holders can still enter (checked 12 Nov 2026)."},
- {ym:"2027-01",iso:"2027-01-17",d:"Sun 17 Jan 2027",name:"Varsity Kudus 15 km & 10 km Road Race",co:[-26.191,28.028],dist:"15 / 10 km",km:"Wits University, Yale Road, Braamfontein",st:"confirmed",type:"road",note:"Both distances start at 06:30 in Yale Road. Source: the Peak Timing entry page (read 4 Dec 2026). Coordinates are the OpenStreetMap Yale Road street point, not the gate. A 10 km on a Sunday in plan week 7, a possible tune-up in place of that week's long run; Tuesday's intervals would have to move."},
- {ym:"2027-02",iso:"2027-02-07",d:"Sun 7 Feb 2027",name:"Joburg North City Marathon",co:[-26.131,27.975],dist:"42 / 21 / 10 / 5 km",km:"Cresta Shopping Centre, Republic Road",st:"confirmed",type:"road",note:"The venue has moved to Cresta Shopping Centre (Peak Timing listed Marks Park Sports Ground on 12 Nov 2026), with a new single-lap route for the 21 and 42 km. The 42 and 21 km start at 06:00, the 10 and 5 km at 06:15. R350 for the 42 km, R250 for the 21 km, R150 for the 10 km and R100 for the 5 km, online transaction fees extra (verified 5 Dec 2026 at Peak Timing). Entries close at midnight on 3 Feb or at capacity. Race collection is Fri 5 and Sat 6 Feb 2027, 10:00-16:30 at Cresta. A qualifier for Two Oceans and Comrades 2027. Coordinates are the OpenStreetMap point for Cresta Shopping Centre."},
- {ym:"2027-02",iso:"2027-02-07",d:"Sun 7 Feb 2027",name:"Pirara Marathon",co:[-25.793,28.096],dist:"42.2 / 10 / 5 km",km:"Laudium Stadium, Jewel Street, Laudium, Pretoria",st:"confirmed",type:"road",note:"Inaugural edition, Legends Road Runners. 42.2 km at 05:45 (R380), 10 km and 5 km at 06:40 (R180, R120). Entries open 1 Dec 2026. Source: the Peak Timing entry page (read 4 Dec 2026). Coordinates are the OpenStreetMap stadium point. Race week for the 10K plan, so not a tune-up."},
- {ym:"2027-02",iso:"2027-02-12",d:"Fri 12 Feb 2027, 19:00",name:"Randburg Harriers Valentine’s 10K",co:[-26.099,27.985],dist:"10 / 5 km",km:"Randburg Sports Complex, Randburg",st:"confirmed",type:"road",goal:true,note:"Your goal race. Confirmed 12 Nov 2026: the organiser’s entry page on Peak Timing and the race flyer both give Fri 12 Feb 2027 at 19:00 for the 10 km and the 5 km fun run, with entries open until 10 Feb. R220 for the 10 km, R80 for a temporary licence (verified Nov 2026 at Peak Timing). Numbers at the complex on 10 and 11 Feb, 10:00–18:00, or on race day; 21:00 cut-off; wear something reflective. The 2026 edition ran 13 Feb."},
- {ym:"2027-02",iso:"2027-02-14",d:"Sun 14 Feb 2027",name:"Westgate Race",co:[-26.139,27.861],dist:"21 / 10 / 5 km",km:"Westgate Shopping Centre, Entrance 2, Ontdekkers Road, Roodepoort",st:"confirmed",type:"road",note:"Roodepoort Athletics Club; Peak Timing calls it the Westgate Family Run. Now dated: the Peak Timing entry page gives Sun 14 Feb 2027, 06:00 start (5 km at 06:15); R170 for the 10 km (verified Nov 2026 at Peak Timing). Capped fields and no race-day entries. Two days after your goal race, so a spectate, not a run."},
- {ym:"2027-02",iso:"2027-02-20",d:"Sat 20 Feb 2027",name:"Sunrise Monster",co:[-25.768,28.220],dist:"32 / 21.1 / 10 / 5 km",km:"Harlequin Club, 56 Totius Street, Groenkloof, Pretoria",st:"confirmed",type:"road",note:"48th edition, Harlequin Harriers. The flagship starts at official sunrise; the entry page gives no clock times. Source: the Peak Timing entry page (read 4 Dec 2026). Coordinates are the club's own published GPS (quins.co.za). After the goal race."},
- {ym:"2027-02",iso:"2027-02-28",d:"Sun 28 Feb 2027",name:"Cape Gate Vaal Marathon",co:[-26.654,27.958],dist:"42.2 / 21.1 / 10 / 5 km",km:"Dick Fourie Stadium, Klip River Drive, Three Rivers, Vereeniging",st:"confirmed",type:"road",note:"52nd running. 42.2 km and 21.1 km at 06:00, 10 km and 5 km at 06:30; 10 km R180, 5 km R80. Online entries only, except the 5 km, which is also sold on race morning. Source: the Peak Timing entry page (read 4 Dec 2026); the organiser's own site still showed the 2026 edition that day. Coordinates are the Google Maps listing for the stadium. A long way south, outside every radius."},
- {ym:"2027-01",iso:"2027-01-24",d:"Sun 24 Jan 2027",name:"Johnson Crane Hire Marathon",co:[-26.196,28.318],dist:"42.2 / 21.1 / 10 / 5 km",km:"Willowmoore Park Main Stadium, Benoni",st:"confirmed",type:"road",note:"44th edition, hosted by Benoni Harriers. Moved: listed here for 28 Feb (aggregator date); the Peak Timing entry page and RunningCalendar both give Sun 24 Jan 2027 (checked 7 Nov 2026). Numbers collected at Lakeside Mall, 21–23 Jan; none on race day."},
- {ym:"2027-03",iso:"2027-03-07",d:"Sun 7 Mar 2027",name:"StaminoGro Edenvale Marathon",co:[-26.149,28.146],dist:"42.2 km / 10 miles (16 km) / 5 km",km:"Edenvale High School, Cnr First Avenue and 3rd Street, Edenvale",st:"confirmed",type:"road",note:"Edenvale Rand Road Warriors. Fees: 42.2 km R390, 10 miles R280, 5 km R100. Online entries close Sun 28 Feb 2027. Source: the Peak Timing entry page (read 4 Dec 2026); it gives no start times. Number collection is at Edenvale Sports Club on 4-6 Mar, none on race day. Coordinates are the OpenStreetMap school point (Linksfield Road, Dowerglen); check it against the page's corner address."},
- {ym:"2027-03",iso:"2027-03-14",d:"Sun 14 Mar 2027",name:"Johannesburg City Marathon (ex-Jackie Gibson)",co:[-26.312,28.009],dist:"42.2 / 21.1 / 10 km",km:"Klipriviersberg Recreation Centre, Kibler Park",st:"confirmed",type:"road",note:"Joburg’s oldest marathon, Johannesburg Harriers Athletics Club. Confirmed: the Peak Timing entry page gives Sun 14 Mar 2027, 42.2 and 21.1 km at 06:00, 10 km at 07:00 (checked 12 Nov 2026). R190 for the 10 km (verified Nov 2026 at Peak Timing). Distance measured to Kibler Park, not the exact centre."},
- {ym:"2027-03",iso:"2027-03-21",d:"Sun 21 Mar 2027",name:"Alex 10k",co:[-26.100,28.109],dist:"10 / 5 km",km:"Altrec Sports Complex, 386 E Bank Ave, Alexandra",st:"confirmed",type:"road",note:"10 km at 07:00 (R170), 5 km at 07:15 (R120). Entries open 3 Dec 2026, close 14 Mar 2027. Free Gautrain Midibus from Marlboro Station on race day. Source: the Peak Timing entry page (read 4 Dec 2026). Coordinates are the Google Maps listing for the complex."},
- {ym:"2027-03",iso:"2027-03-22",d:"Mon 22 Mar 2027",name:"Qhubeka AC Human Rights Day Half Marathon",co:[-26.261,28.219],dist:"21.1 / 10 / 5 km",km:"School of Achievement, Germiston",st:"confirmed",type:"road",note:"21.1 km and 10 km at 06:00, 5 km at 06:15. 10 km R220, 21.1 km R280, 5 km R120. Pre-entries to 16 Mar 2027 or until the cap. Source: the Peak Timing entry page (read 4 Dec 2026). Coordinates are the OpenStreetMap school point (California Grove Place, Elspark)."},
- {ym:"2027-03",iso:"2027-03-29",d:"Mon 29 Mar 2027",name:"Lesedi Easter Marathon",co:[-26.508,28.389],dist:"42.2 / 21.1 / 10 / 5 / 1 km",km:"Heidelberg Aerodrome, Heidelberg (Poortjie Road)",st:"confirmed",type:"road",note:"3rd edition on Easter Monday, Suikerbosrand Athletics Club. 42.2 km and 21.1 km at 06:00, 10 km and 5 km at 07:00, 1 km Easter Egg Dash at 10:00. Source: the Peak Timing entry page (read 4 Dec 2026). Coordinates are the OpenStreetMap aerodrome point. The page says 50 km from Johannesburg; the distance from home is computed, and it sits outside every radius."},
- {ym:"2027-03",d:"Mar 2027 (expected)",name:"SA Classic Powerlifting Championships / Gauteng Classic Provincials",co:[-26.13, 28.06],dist:"Squat \u00b7 bench \u00b7 deadlift (raw)",km:"Olympic House, Melrose (2026 host)",st:"expected",type:"muscle",note:"2026 nationals ran 19\u201322 Mar in Gauteng; 2027 host province not yet announced. Provincials are the realistic first meet."},
- {ym:"2027-05",d:"late May 2027 (expected)",name:"Virgin Active HYROX Johannesburg \u2014 autumn edition",co:[-26.243,27.98],dist:"8 \u00d7 1 km runs + 8 strength stations",km:"Johannesburg Expo Centre, Nasrec",st:"expected",type:"fitness",note:"2026 ran 30\u201331 May; Johannesburg has hosted two a year."},
- {ym:"2027-03",iso:"2027-03-20",d:"Sat 20 Mar 2027",name:"Trojan Om Die Dam",co:[-25.72,27.878],dist:"50 / 21.1 / 8 km",km:"Hartbeespoort High School, Hartbeespoort",st:"confirmed",type:"road",note:"The 50 km ultra starts at 06:00 (R750, 7 h cut-off, a Comrades qualifier). The 21.1 km half starts at 06:00 from the R511 NECSA Gate 3, point to point (R310). The 8 km fun run starts at 06:45 (R120, untimed). Entries for the 50 and 21 km close 31 Jan 2027 or at the cap, through the Om Die Dam app. Source: the organiser\u2019s site, read 5 Dec 2026. The finish is at the school; the coordinates are the OpenStreetMap point for it."},
- {ym:"2027-05",iso:"2027-05-01",d:"Sat 1 May 2027",name:"Miway Wally Hayward Marathon",co:[-25.86,28.19],dist:"42 / 21 / 10 / 5 km",km:"Centurion",st:"confirmed",type:"road",note:"Runs on 1 May every year; entries close 15 April or at the cap."},
- {ym:"2027-05",d:"May/Jun 2027 (unverified)",name:"Arnold Classic Africa \u2014 Multisport Festival & Expo",co:[-26.107, 28.056],dist:"Bodybuilding \u00b7 raw powerlifting \u00b7 bench-press \u00b7 strongman \u00b7 expo",km:"Sandton Convention Centre (past years; 2022 ran at Ruimsig)",st:"expected",type:"muscle",note:"The one event built around your exact goal. Raw meets historically ~R1,000 entry. Continuity since 2022 is unclear \u2014 verify before planning around it."},
- {ym:"2027-07",d:"mid-Jul 2027 (expected)",name:"RAC 10 km Road Race",co:[-26.09, 27.99],dist:"10 / 5 km",km:"Randburg",st:"expected",type:"road",note:"2026 edition ran 12 Jul."},
- {ym:"2027-07",d:"late Jul 2027 (expected)",name:"Discovery 702 Walk the Talk",co:[-26.15, 28.0],dist:"5 / 8 / 15 km \u2014 walking",km:"Marks Park / Zoo Lake",st:"expected",type:"walk",note:"A walk, not a run \u2014 the one mass event that fits a pure-muscle year at zero recovery cost."},
- {ym:"2027-08",d:"early Aug 2027 (expected)",name:"Old Eds Road Race",co:[-26.16, 28.05],dist:"21 / 10 / 5 km",km:"Houghton",st:"expected",type:"road",note:"2026 edition ran 9 Aug."},
- {ym:"2027-08",d:"mid-Aug 2027 (expected)",name:"The Wedge Road Race",co:[-26.08, 28.06],dist:"10 / 5 km",km:"Morningside",st:"expected",type:"road",note:"2026 edition ran 15 Aug."},
- {ym:"2027-08",d:"late Aug 2027 (expected)",name:"Wanderers Road Race",co:[-26.13, 28.05],dist:"21 / 10 / 5 km",km:"Illovo",st:"expected",type:"road",note:"2026 edition ran 23 Aug."},
- {ym:"2027-08",d:"late Aug 2027 (expected)",name:"Clearwater Mall Race",co:[-26.1, 27.9],dist:"21 / 10 / 5 km",km:"Roodepoort",st:"expected",type:"road",note:"2026 edition ran 22 Aug."},
+ {ym:"2027-01",d:"late Jan 2027 (expected)",name:"Gauteng Bench Press & Powerlifting Championships (SA Powerlifting)",co:[-26.13, 28.06],dist:"Squat \u00b7 bench \u00b7 deadlift \u00b7 bench-only",km:"Olympic House, James & Ethel Gray Park, Melrose",st:"expected",type:"muscle",chk:"2026-12-29",url:"https://new.powerliftingsa.co.za/calendar",urlk:"calendar",note:"IPF-affiliated and drug-tested \u2014 the natural athlete\u2019s meet, and a real strength benchmark for this plan. No Gauteng meet was on the SA Powerlifting calendar on 29 Dec 2026, so treat the slot as last year’s, not as a date. SAPF’s own page shows the Gauteng championships held on 2 to 6 December 2026, with the results filed under 2027, so a January meet looks unlikely. 2026 edition ran 24\u201325 Jan; needs an affiliated club (School of Strength hosts here)."},
+ {ym:"2027-01",iso:"2027-01-10",d:"Sun 10 Jan 2027",name:"Biogen Half-Marathon",co:[-26.176,28.143],dist:"21.1 / 5 km",km:"Virgin Active Bedfordview",st:"confirmed",type:"road",chk:"2026-12-29",url:"https://www.biogen21.co.za/",urlk:"event",note:"25th edition, Bedfordview Country Club Athletics. Now dated: the Peak Timing entry page gives Sun 10 Jan 2027, 21.1 km at 06:00 from Riley Road and a 5 km fun run at 06:30 (no 10 km this time). R270 standard entry (verified Nov 2026 at Peak Timing). General entries are sold out and closed on 21 Dec 2026: the entry page offers limited places to voucher holders only, though the race site still says entries are open (both read 29 Dec 2026)."},
+ {ym:"2027-01",iso:"2027-01-17",d:"Sun 17 Jan 2027",name:"Varsity Kudus 15 km & 10 km Road Race",co:[-26.191,28.028],dist:"15 / 10 km",km:"Wits University, Yale Road, Braamfontein",st:"confirmed",type:"road",chk:"2026-12-29",url:"https://secure.onreg.com/onreg2/front/step1.php?id=8203",urlk:"entry",note:"Both distances start at 06:30 in Yale Road. Source: the Peak Timing entry page (read 29 Dec 2026). Coordinates are the OpenStreetMap Yale Road street point, not the gate. A 10 km on a Sunday in plan week 7, a possible tune-up in place of that week's long run; Tuesday's intervals would have to move."},
+ {ym:"2027-02",iso:"2027-02-07",d:"Sun 7 Feb 2027",name:"Joburg North City Marathon",co:[-26.131,27.975],dist:"42 / 21 / 10 / 5 km",km:"Cresta Shopping Centre, Republic Road",st:"confirmed",type:"road",chk:"2026-12-29",url:"https://secure.onreg.com/onreg2/front/step1.php?id=7790",urlk:"entry",note:"The venue has moved to Cresta Shopping Centre (Peak Timing listed Marks Park Sports Ground on 12 Nov 2026), with a new single-lap route for the 21 and 42 km. The 42 and 21 km start at 06:00, the 10 and 5 km at 06:15. R350 for the 42 km, R250 for the 21 km, R150 for the 10 km and R100 for the 5 km, online transaction fees extra (verified 5 Dec 2026 at Peak Timing). Entries close at midnight on 3 Feb or at capacity. On 29 Dec 2026 the page still gave the same date, times and fees. Race collection is Fri 5 and Sat 6 Feb 2027, 10:00-16:30 at Cresta. A qualifier for Two Oceans and Comrades 2027. Coordinates are the OpenStreetMap point for Cresta Shopping Centre."},
+ {ym:"2027-02",iso:"2027-02-07",d:"Sun 7 Feb 2027",name:"Pirara Marathon",co:[-25.793,28.096],dist:"42.2 / 10 / 5 km",km:"Laudium Stadium, Jewel Street, Laudium, Pretoria",st:"confirmed",type:"road",chk:"2026-12-29",url:"https://secure.onreg.com/onreg2/front/step1.php?id=8206",urlk:"entry",note:"Inaugural edition, Legends Road Runners. 42.2 km at 05:45 (R380), 10 km and 5 km at 06:40 (R180, R120). Entries are open. Source: the Peak Timing entry page (read 29 Dec 2026). Coordinates are the OpenStreetMap stadium point. Race week for the 10K plan, so not a tune-up."},
+ {ym:"2027-02",iso:"2027-02-12",d:"Fri 12 Feb 2027, 19:00",name:"Randburg Harriers Valentine’s 10K",co:[-26.099,27.985],dist:"10 / 5 km",km:"Randburg Sports Complex, Randburg",st:"confirmed",type:"road",goal:true,chk:"2026-12-29",url:"https://secure.onreg.com/onreg2/front/step1.php?id=8148",urlk:"entry",note:"Your goal race. Confirmed 12 Nov 2026 and read again on 29 Dec 2026, nothing changed: the organiser’s entry page on Peak Timing and the race flyer both give Fri 12 Feb 2027 at 19:00 for the 10 km and the 5 km fun run, and the Central Gauteng Athletics fixture list gives the same evening. Entries are open and close on 10 Feb. R220 for the 10 km, R110 for the 5 km, R80 for a temporary licence (verified 29 Dec 2026 at Peak Timing). Numbers at the complex on 10 and 11 Feb or on race day, 10:00–18:00; 21:00 cut-off; wear something reflective; no earphones and no refunds. The 2026 edition ran 13 Feb."},
+ {ym:"2027-02",iso:"2027-02-14",d:"Sun 14 Feb 2027",name:"Westgate Race",co:[-26.139,27.861],dist:"21 / 10 / 5 km",km:"Westgate Shopping Centre, Entrance 2, Ontdekkers Road, Roodepoort",st:"confirmed",type:"road",chk:"2026-12-29",url:"https://secure.onreg.com/onreg2/front/step1.php?id=8142",urlk:"entry",note:"Roodepoort Athletics Club; Peak Timing calls it the Westgate Family Run. Now dated: the Peak Timing entry page gives Sun 14 Feb 2027, 06:00 start (5 km at 06:15); R170 for the 10 km (verified 29 Dec 2026 at Peak Timing). Capped fields and no race-day entries. Numbers from Fri 12 Feb, 17:00. Two days after your goal race, so a spectate, not a run."},
+ {ym:"2027-02",iso:"2027-02-20",d:"Sat 20 Feb 2027",name:"Sunrise Monster",co:[-25.768,28.220],dist:"32 / 21.1 / 10 / 5 km",km:"Harlequin Club, 56 Totius Street, Groenkloof, Pretoria",st:"confirmed",type:"road",chk:"2026-12-29",url:"https://secure.onreg.com/onreg2/front/step1.php?id=8192",urlk:"entry",note:"48th edition, Harlequin Harriers. The flagship starts at official sunrise; the entry page gives no clock times. Source: the Peak Timing entry page (read 29 Dec 2026). Coordinates are the club's own published GPS (quins.co.za). After the goal race."},
+ {ym:"2027-02",iso:"2027-02-28",d:"Sun 28 Feb 2027",name:"Cape Gate Vaal Marathon",co:[-26.654,27.958],dist:"42.2 / 21.1 / 10 / 5 km",km:"Dick Fourie Stadium, Klip River Drive, Three Rivers, Vereeniging",st:"confirmed",type:"road",chk:"2026-12-29",url:"https://secure.onreg.com/onreg2/front/step1.php?id=8191",urlk:"entry",note:"52nd running. 42.2 km and 21.1 km at 06:00, 10 km and 5 km at 06:30; 10 km R180, 5 km R80. Online entries only, except the 5 km, which is also sold on race morning. Source: the Peak Timing entry page (read 29 Dec 2026). Coordinates are the Google Maps listing for the stadium. A long way south, outside every radius."},
+ {ym:"2027-01",iso:"2027-01-24",d:"Sun 24 Jan 2027",name:"Johnson Crane Hire Marathon",co:[-26.196,28.318],dist:"42.2 / 21.1 / 10 / 5 km",km:"Willowmoore Park Main Stadium, Benoni",st:"confirmed",type:"road",chk:"2026-12-29",url:"https://secure.onreg.com/onreg2/front/step1.php?id=8089",urlk:"entry",note:"44th edition, hosted by Benoni Harriers. Moved: listed here for 28 Feb (aggregator date); the Peak Timing entry page and RunningCalendar both give Sun 24 Jan 2027 (checked 7 Nov 2026, the same on 29 Dec). Entries are open. Numbers collected at Lakeside Mall, 21–23 Jan, 09:00–17:00; none on race day."},
+ {ym:"2027-03",iso:"2027-03-07",d:"Sun 7 Mar 2027",name:"StaminoGro Edenvale Marathon",co:[-26.149,28.146],dist:"42.2 km / 10 miles (16 km) / 5 km",km:"Edenvale High School, Cnr First Avenue and 3rd Street, Edenvale",st:"confirmed",type:"road",chk:"2026-12-29",url:"https://secure.onreg.com/onreg2/front/step1.php?id=8179",urlk:"entry",note:"Edenvale Rand Road Warriors. Fees: 42.2 km R390, 10 miles R280, 5 km R100. Online entries close Sun 28 Feb 2027. Source: the Peak Timing entry page (read 29 Dec 2026); it gives no start times, and the Central Gauteng Athletics list gives 06:00 at Edenvale Sports Club, so check the venue before you travel. Number collection is at Edenvale Sports Club on 4-6 Mar, none on race day. Coordinates are the OpenStreetMap school point (Linksfield Road, Dowerglen); check it against the page's corner address."},
+ {ym:"2027-03",iso:"2027-03-14",d:"Sun 14 Mar 2027",name:"Johannesburg City Marathon (ex-Jackie Gibson)",co:[-26.312,28.009],dist:"42.2 / 21.1 / 10 km",km:"Klipriviersberg Recreation Centre, Kibler Park",st:"confirmed",type:"road",chk:"2026-12-29",url:"https://secure.onreg.com/onreg2/front/step1.php?id=8096",urlk:"entry",note:"Joburg’s oldest marathon, Johannesburg Harriers Athletics Club. Confirmed: the Peak Timing entry page gives Sun 14 Mar 2027, 42.2 and 21.1 km at 06:00, 10 km at 07:00 (read 29 Dec 2026). R190 for the 10 km (verified 29 Dec 2026 at Peak Timing). Distance measured to Kibler Park, not the exact centre."},
+ {ym:"2027-03",iso:"2027-03-21",d:"Sun 21 Mar 2027",name:"Alex 10k",co:[-26.100,28.109],dist:"10 / 5 km",km:"Altrec Sports Complex, 386 E Bank Ave, Alexandra",st:"confirmed",type:"road",chk:"2026-12-29",url:"https://secure.onreg.com/onreg2/front/step1.php?id=8218",urlk:"entry",note:"10 km at 07:00 (R170), 5 km at 07:15 (R120). Entries are open and close 14 Mar 2027. Free Gautrain Midibus from Marlboro Station on race day. Source: the Peak Timing entry page (read 29 Dec 2026). Coordinates are the Google Maps listing for the complex."},
+ {ym:"2027-03",iso:"2027-03-22",d:"Mon 22 Mar 2027",name:"Qhubeka AC Human Rights Day Half Marathon",co:[-26.261,28.219],dist:"21.1 / 10 / 5 km",km:"School of Achievement, Germiston",st:"confirmed",type:"road",chk:"2026-12-29",url:"https://secure.onreg.com/onreg2/front/step1.php?id=8204",urlk:"entry",note:"21.1 km and 10 km at 06:00, 5 km at 06:15. 10 km R220, 21.1 km R280, 5 km R120. Pre-entries to 16 Mar 2027 or until the cap. Source: the Peak Timing entry page (read 29 Dec 2026). Coordinates are the OpenStreetMap school point (California Grove Place, Elspark)."},
+ {ym:"2027-03",iso:"2027-03-29",d:"Mon 29 Mar 2027",name:"Lesedi Easter Marathon",co:[-26.508,28.389],dist:"42.2 / 21.1 / 10 / 5 / 1 km",km:"Heidelberg Aerodrome, Heidelberg (Poortjie Road)",st:"confirmed",type:"road",chk:"2026-12-29",url:"https://secure.onreg.com/onreg2/front/step1.php?id=8139",urlk:"entry",note:"3rd edition on Easter Monday, Suikerbosrand Athletics Club. 42.2 km and 21.1 km at 06:00, 10 km and 5 km at 07:00, 1 km Easter Egg Dash at 10:00. Source: the Peak Timing entry page (read 29 Dec 2026). Coordinates are the OpenStreetMap aerodrome point. The page says 50 km from Johannesburg; the distance from home is computed, and it sits outside every radius."},
+ {ym:"2027-03",iso:"2027-03-17",isoEnd:"2027-03-20",d:"Wed–Sat 17–20 Mar 2027",name:"SA Classic Powerlifting Championships",co:[-26.708,27.096],dist:"Squat \u00b7 bench \u00b7 deadlift (raw)",km:"Potchefstroom",st:"confirmed",type:"muscle",chk:"2026-12-29",url:"https://new.powerliftingsa.co.za/events/sa-classic-powerlifting-provincial-championship",urlk:"event",note:"Now dated: the SA Powerlifting calendar gives 17 to 20 March 2027 in Potchefstroom (read 29 Dec 2026). It moves out of Gauteng and outside every radius. A provincial would be the realistic first meet, and no Gauteng one is on that calendar yet. Distance measured to the town centre (OpenStreetMap), because the hall is not named."},
+ {ym:"2027-05",d:"late May 2027 (expected)",name:"Virgin Active HYROX Johannesburg \u2014 autumn edition",co:[-26.243,27.98],dist:"8 \u00d7 1 km runs + 8 strength stations",km:"Johannesburg Expo Centre, Nasrec",st:"expected",type:"fitness",chk:"2026-12-29",url:"https://hyrox.com/find-my-race/",urlk:"calendar",note:"2026 ran 30\u201331 May; Johannesburg has hosted two a year. No 2027 Johannesburg date was announced on 29 Dec 2026; the only South African race on the HYROX list was Cape Town, 25 to 28 March."},
+ {ym:"2027-03",iso:"2027-03-20",d:"Sat 20 Mar 2027",name:"Trojan Om Die Dam",co:[-25.72,27.878],dist:"50 / 21.1 / 8 km",km:"Hartbeespoort High School, Hartbeespoort",st:"confirmed",type:"road",chk:"2026-12-29",url:"https://www.omdiedammarathon.co.za/",urlk:"event",note:"The 50 km ultra starts at 06:00 (R750, 7 h cut-off, a Comrades qualifier). The 21.1 km half starts at 06:00 from the R511 NECSA Gate 3, point to point (R310). The 8 km fun run starts at 06:45 (R120, untimed). Entries for the 50 and 21 km close 31 Jan 2027 or at the cap, through the Om Die Dam app. Source: the organiser\u2019s site, read 5 and 29 Dec 2026. The finish is at the school; the coordinates are the OpenStreetMap point for it."},
+ {ym:"2027-05",iso:"2027-05-01",d:"Sat 1 May 2027",name:"Miway Wally Hayward Marathon",co:[-25.858,28.194],dist:"42 / 21 / 10 / 5 km",km:"Centurion Rugby Club, West Avenue, Centurion",st:"confirmed",type:"road",chk:"2026-12-29",url:"https://racepass.com/za/races/wally-hayward-marathon",urlk:"entry",note:"The 50th edition, on 1 May as every year. Online entries are open, close 18 April or at the cap, and there are none on race day. Source for the date and entries: the organiser’s site (read 29 Dec 2026). The club venue and the distances are RunningCalendar’s, which still copies last year’s details."},
+ {ym:"2027-05",d:"May/Jun 2027 (unverified)",name:"Arnold Classic Africa \u2014 Multisport Festival & Expo",co:[-26.107, 28.056],dist:"Bodybuilding \u00b7 raw powerlifting \u00b7 bench-press \u00b7 strongman \u00b7 expo",km:"Sandton Convention Centre (past years; 2022 ran at Ruimsig)",st:"expected",type:"muscle",chk:"2026-12-29",note:"The one event built around your exact goal. Raw meets historically ~R1,000 entry. Continuity since 2022 is unclear, and no 2027 Johannesburg date could be found on 29 Dec 2026. Do not plan around it."},
+ {ym:"2027-07",d:"mid-Jul 2027 (expected)",name:"RAC 10 km Road Race",co:[-26.09, 27.99],dist:"10 / 5 km",km:"Randburg",st:"expected",type:"road",chk:"2026-12-29",note:"2026 edition ran 12 Jul. Rand Athletic Club had no July 2027 date up on 29 Dec 2026, and the race is not on the Central Gauteng Athletics 2027 list. RunningCalendar shows a separate RAC 21 and 10 km on Sun 23 May 2027 at Ferndale on Republic."},
+ {ym:"2027-07",d:"late Jul 2027 (expected)",name:"Discovery 702 Walk the Talk",co:[-26.197,28.061],dist:"5 / 8 / 15 km \u2014 walking",km:"Ellis Park Stadium, New Doornfontein (2026 venue)",st:"expected",type:"walk",chk:"2026-12-29",url:"https://702walkthetalk.co.za/",urlk:"event",note:"A walk, not a run \u2014 the one mass event that fits a pure-muscle year at zero recovery cost. The 2026 walk was on Sun 26 July from Ellis Park. The organiser’s site says “See You in 2027” with no date yet; RunningCalendar pencils in Sun 25 July (29 Dec 2026)."},
+ {ym:"2027-08",iso:"2027-08-08",d:"Sun 8 Aug 2027",name:"Old Eds Road Race",co:[-26.157,28.063],dist:"21 / 10 / 5 km",km:"Old Eds Sports Club, Houghton",st:"confirmed",by:CGA_BY,type:"road",chk:"2026-12-29",url:"https://centralgautengathletics.co.za/Home/FixtureDetails/137",urlk:"fixture",note:CGA_27+" Start 07:30. 2026 edition ran 9 Aug."},
+ {ym:"2027-08",iso:"2027-08-14",d:"Sat 14 Aug 2027",name:"The Wedge Road Race",co:[-26.075,28.064],dist:"10 / 5 km",km:"255 Rivonia Road, Morningside",st:"confirmed",by:CGA_BY,type:"road",chk:"2026-12-29",url:"https://centralgautengathletics.co.za/Home/FixtureDetails/170",urlk:"fixture",note:CGA_27+" Start 07:00. 2026 edition ran 15 Aug."},
+ {ym:"2027-08",iso:"2027-08-22",d:"Sun 22 Aug 2027",name:"Wanderers Road Race",co:[-26.136,28.053],dist:"21 / 10 / 5 km",km:"Wanderers Club, Illovo",st:"confirmed",by:CGA_BY,type:"road",chk:"2026-12-29",url:"https://centralgautengathletics.co.za/Home/FixtureDetails/140",urlk:"fixture",note:CGA_27+" Start 07:30. 2026 edition ran 23 Aug."},
+ {ym:"2027-08",iso:"2027-08-01",d:"Sun 1 Aug 2027",name:"Clearwater Mall Race",co:[-26.128,27.905],dist:"21 / 10 / 5 km",km:"Clearwater Mall, Roodepoort",st:"confirmed",by:CGA_BY,type:"road",chk:"2026-12-29",url:"https://centralgautengathletics.co.za/Home/FixtureDetails/135",urlk:"fixture",note:CGA_27+" Start 07:00. RunningCalendar still pencils in Sat 28 Aug. 2026 edition ran 22 Aug."},
  {ym:"2026-10",iso:"2026-10-03",d:"Sat 3 Oct 2026",name:"Stronger Fun Run",co:[-26.105,28.063],dist:"8 / 5 km",km:"Mushroom Farm Park, Sandton",st:"confirmed",type:"walk",note:"Community fun run; walking is welcome. Source: Peak Timing."},
  {ym:"2026-10",iso:"2026-10-11",d:"Sun 11 Oct 2026",name:"Fat Cats 10K",co:[-26.015,28.107],dist:"10 / 5 km + kids’ races",km:"Mall of Africa, Waterfall City",st:"confirmed",type:"road",note:"Source: Peak Timing and RaceSpace."},
  {ym:"2026-10",iso:"2026-10-11",d:"Sun 11 Oct 2026",name:"Tommy Malone Road Race",co:[-26.235,28.275],dist:"15 km + fun run",km:"Boksburg City Stadium",st:"confirmed",type:"road",note:"Source: Peak Timing. Venue coordinates from parkrun’s events list."},
  {ym:"2026-10",iso:"2026-10-24",d:"Sat 24 Oct 2026",name:"Rosebank Mall 5 km Pink Run",co:[-26.147,28.041],dist:"5 km",km:"Rosebank Mall, Bath Avenue",st:"confirmed",type:"walk",note:"Source: Peak Timing."},
  {ym:"2026-11",iso:"2026-11-08",d:"Sun 8 Nov 2026",name:"Chillie Runners 5 km & 10 km",co:[-25.961,28.027],dist:"10 / 5 km",km:"Riversands Farm Village, Midrand",st:"confirmed",type:"road",note:"Source: Peak Timing."},
- {ym:"2027-02",iso:"2027-02-27",d:"Sat 27 Feb 2027",name:"Cotlands Run to Play",co:[-26.108,28.019],dist:"8 / 5 / 2 km",km:"Old Parks Sports Club, Bordeaux",st:"confirmed",type:"road",note:"Charity run for Cotlands. Moved: listed here for Sun 15 Nov 2026; the Peak Timing entry page now gives Sat 27 Feb 2027, 8 km and 5 km at 07:30, 2 km at 08:00 (checked 12 Nov 2026). R200 for the 8 km (verified Nov 2026 at Peak Timing)."},
+ {ym:"2027-02",iso:"2027-02-27",d:"Sat 27 Feb 2027",name:"Cotlands Run to Play",co:[-26.108,28.019],dist:"8 / 5 / 2 km",km:"Old Parks Sports Club, Bordeaux",st:"confirmed",type:"road",chk:"2026-12-29",url:"https://secure.onreg.com/onreg2/front/step1.php?id=7920",urlk:"entry",note:"Charity run for Cotlands. Moved: listed here for Sun 15 Nov 2026; the Peak Timing entry page now gives Sat 27 Feb 2027, 8 km and 5 km at 07:30, 2 km at 08:00 (checked 12 Nov 2026). R200 for the 8 km (verified 29 Dec 2026 at Peak Timing)."},
  {ym:"2026-11",iso:"2026-11-21",d:"Sat 21 Nov 2026",name:"Cuba Solidarity Walk",co:[-26.096,28.059],dist:"5 km walk",km:"Sandown High School, Sandton",st:"confirmed",type:"walk",note:"Source: Peak Timing."},
  {ym:"2026-12",iso:"2026-12-13",d:"Sun 13 Dec 2026",name:"Sandton Half Marathon",co:[-26.096,28.059],dist:"21.1 / 10 km",km:"Sandown High School, Sandton",st:"confirmed",type:"road",note:"The 21.1 km and the 10 km both start at 06:00 at Sandown High School. Online entries are now closed; the 10 km (R190) is sold out and only limited voucher entries remain (Peak Timing, read 5 Dec 2026)."},
  {ym:"2026-11",iso:"2026-11-01",d:"Sun 1 Nov 2026",name:"Ryobi Family Fun Trail Run",co:[-25.948,28.188],dist:"15 / 10 / 5 / 2 km trail",km:"Prime View, Olifantsfontein",st:"confirmed",type:"trail",note:"From R100. Source: RaceSpace."},
- {ym:"2027-10",iso:"2027-10-02",d:"Sat 2 Oct 2027",name:"South Africa Day 8 km Fun Run",co:[-26.175,27.976],dist:"8 km",km:"Sophiatown Extreme Park",st:"confirmed",type:"road",note:"Moved: listed here for Sat 14 Nov 2026; the Peak Timing entry page now gives Sat 2 Oct 2027, 07:30 start (checked 12 Nov 2026). Non-competitive. Distance measured to Sophiatown, not the exact park."},
+ {ym:"2027-10",iso:"2027-10-02",d:"Sat 2 Oct 2027",name:"South Africa Day 8 km Fun Run",co:[-26.175,27.976],dist:"8 km",km:"Sophiatown Extreme Park",st:"confirmed",type:"road",chk:"2026-12-29",url:"https://secure.onreg.com/onreg2/front/step1.php?id=8017",urlk:"entry",note:"Moved: listed here for Sat 14 Nov 2026; the Peak Timing entry page now gives Sat 2 Oct 2027, 07:30 start (read 29 Dec 2026). Non-competitive. Distance measured to Sophiatown, not the exact park."},
  {ym:"2026-11",iso:"2026-11-08",d:"Sun 8 Nov 2026",name:"Alberton Road Race",co:[-26.27,28.12],dist:"21.1 / 10 / 5 km",km:"Alberton Rugby Stadium, Elandsfontein Drive",st:"confirmed",type:"road",note:"PPS Alberton 10 & 21 km, Alberton Athletic Club. Sold out per the Peak Timing entry page (checked 7 Nov 2026); the 10 km is walker-friendly. The distance is to the Alberton town centre; the stadium itself is not on the map yet."},
  {ym:"2026-11",iso:"2026-11-14",d:"Sat 14 Nov 2026",name:"Glucose Revolution Family Fun Walk/Run",co:[-26.166,28.038],dist:"8 / 5 km",km:"Johannesburg Zoo",st:"confirmed",type:"walk",note:"World Diabetes Day fun run, 07:00 start. From R150 (verified Nov 2026 at Peak Timing). Coordinates are the GPS point on the entry page."},
  {ym:"2026-11",iso:"2026-11-15",d:"Sun 15 Nov 2026",name:"Diepkloof Half Marathon",co:[-26.261,27.922],dist:"21.1 / 10 / 5 km",km:"UJ Soweto Campus",st:"confirmed",type:"road",note:"Diepkloof Athletics Club, 06:00 start. Online entries have closed (Peak Timing entry page, checked 12 Nov 2026)."},
@@ -1839,11 +1994,65 @@ const RACES_12M=[
  {ym:"2026-12",iso:"2026-12-06",d:"Sun 6 Dec 2026",name:"Katlehong AC Road Race",co:[-26.304,28.158],dist:"21.1 / 10 / 5 km",km:"Huntersfield Stadium, Katlehong",st:"confirmed",type:"road",note:"06:30 start; R200 for the 10 km (verified Nov 2026 at Peak Timing). Source: Peak Timing entry page and RunningCalendar."},
  {ym:"2026-12",iso:"2026-12-06",d:"Sun 6 Dec 2026",name:"Mandela Remembrance Walk & Run",co:[-25.741,28.213],dist:"21 / 10 km run · 5 km walk",km:"Union Buildings, Tshwane",st:"confirmed",type:"road",note:"Nelson Mandela Foundation; runs at 06:30, walk at 08:30. R170 for the 10 km (verified Nov 2026 at Peak Timing). Online entries are now closed (Peak Timing, read 5 Dec 2026)."},
  {ym:"2026-12",iso:"2026-12-16",d:"Wed 16 Dec 2026",name:"Lesedi Reconciliation Day Half-Marathon",co:[-26.354,28.201],dist:"21.1 / 10 / 5 km",km:"Vosloorus Stadium",st:"confirmed",type:"road",note:"Lesedi Athletic Club; 06:15 start. R210 for the 10 km (verified Nov 2026 at Peak Timing). Entries close 12 Dec."},
- {ym:"2027-02",iso:"2027-02-28",d:"Sun 28 Feb 2027",name:"Legends Township Marathon",co:[-26.291,27.9],dist:"42.2 / 21.1 / 10 / 5 km",km:"Eldorado Park Soccer Fields, Eldorado Park",st:"confirmed",type:"road",note:"30th edition, with the Central Gauteng marathon championships. Marathon and half at 05:30, 10 km run at 05:45, 5 km at 06:10. Source: Peak Timing entry page (checked 12 Nov 2026); RunningCalendar now gives the same Sunday. Distance measured to Buckingham Avenue beside the fields, not the fields themselves."}
+ {ym:"2027-02",iso:"2027-02-28",d:"Sun 28 Feb 2027",name:"Legends Township Marathon",co:[-26.291,27.9],dist:"42.2 / 21.1 / 10 / 5 km",km:"Eldorado Park Soccer Fields, Eldorado Park",st:"confirmed",type:"road",chk:"2026-12-29",url:"https://secure.onreg.com/onreg2/front/step1.php?id=8168",urlk:"entry",note:"30th edition, with the Central Gauteng marathon championships. Marathon and half at 05:30, 10 km run at 05:45, 5 km at 06:10. Source: Peak Timing entry page (read 29 Dec 2026). The Central Gauteng Athletics list gives the same Sunday but 06:00 at Eldorado Park Stadium, so check the number collection notice. Distance measured to Buckingham Avenue beside the fields, not the fields themselves."},
+ /* Added 29 Dec 2026: the 2027 fixture list, entry pages and organiser sites; evidence in tools/events/2026-12-29.json */
+ {ym:"2027-01",iso:"2027-01-01",d:"Fri 1 Jan 2027",name:"New Year’s Day parkrun, Bryanston",co:[-26.06,28.047],dist:"5 km · free · timed · walk or run",km:"Bryanston parkrun",st:"confirmed",type:"walk/run",chk:"2026-12-29",url:"https://www.parkrun.co.za/special-events",urlk:"event",note:"Golden Harvest, your nearest parkrun, is not running on New Year’s Day, and neither are Lonehill or Gracepoint. Bryanston, Ruimsig, Delta, Roodepoort and Alberts Farm are, on parkrun’s own list (read 29 Dec 2026). The list gives no start time, so look at the event’s own page the day before."},
+ {ym:"2027-01",iso:"2027-01-06",d:"Wed 6 Jan 2027",name:"Berg en Dal Night Race",co:[-26.098,27.808],dist:"15 / 5 km",km:"Hoërskool Noordheuwel, Krugersdorp",st:"confirmed",by:CGA_BY,type:"road",chk:"2026-12-29",url:"https://racepass.com/za/races/berg-dal-night-race",urlk:"entry",note:CGA_27+" Start 19:00. R180 for the 15 km and R80 for the 5 km on RunningCalendar, which starts the 5 km at 19:15 (read 29 Dec 2026). Online entries close on 31 Dec 2026; late entries at the venue from 16:30 on the day (R200 for the 15 km, R80 for the 5 km)."},
+ {ym:"2027-01",iso:"2027-01-10",d:"Sun 10 Jan 2027",name:"Prime View Trail Run & Walk",co:[-25.948,28.188],dist:"21 / 15 / 10 / 5 / 2 km trail",km:"Prime View Adventure & Leisure, Olifantsfontein",st:"confirmed",type:"trail",chk:"2026-12-29",url:"https://www.entryninja.com/events/85016",urlk:"entry",note:"Starts from 06:30. R80 for the 2 km to R180 for the 21 km, R30 more on the day (verified 29 Dec 2026 at Entry Ninja)."},
+ {ym:"2027-01",iso:"2027-01-17",d:"Sun 17 Jan 2027",name:"TinMan Joburg #1 Triathlon 2027",co:[-25.948,28.188],dist:"Sprint triathlon",km:"Prime View Adventure & Leisure, Olifantsfontein",st:"confirmed",type:"tri",chk:"2026-12-29",url:"https://www.entryninja.com/events/84733",urlk:"entry",note:"Series race; reference only. R395 to R850 by category (verified 29 Dec 2026 at Entry Ninja). Date from the organiser’s site (read 29 Dec 2026)."},
+ {ym:"2027-01",iso:"2027-01-31",d:"Sun 31 Jan 2027",name:"Springs Striders Marathon",co:[-26.238,28.435],dist:"42.2 / 21.1 / 10 / 5 km",km:"Hoërskool Hugenote, Springs",st:"confirmed",type:"road",chk:"2026-12-29",url:"https://www.entryninja.com/events/84637",urlk:"entry",note:"R190 for the 10 km, plus a 9% booking fee (verified 29 Dec 2026 at Entry Ninja). The Central Gauteng Athletics list gives the same Sunday, 06:00, but at Veritas College on Nestor Road, so check the venue before you travel."},
+ {ym:"2027-02",iso:"2027-02-21",d:"Sun 21 Feb 2027",name:"Pirates 21 km Half-Marathon",co:[-26.145,28.016],dist:"21.1 km",km:"Pirates Club, 25 Braeside Road, Greenside",st:"confirmed",type:"road",chk:"2026-12-29",url:"https://secure.onreg.com/onreg2/front/step1.php?id=8200",urlk:"entry",note:"Pirates Running Club. 06:00 start on Cruden Bay Road, over Northcliff Hill with 444 m of climbing. R280, capped at 5,000 entries (verified 29 Dec 2026 at Peak Timing). Nine days after your goal race."},
+ {ym:"2027-02",iso:"2027-02-28",d:"Sun 28 Feb 2027",name:"Balwin Sport Pretoria Marathon",co:[-25.761,28.254],dist:"42.2 / 21.1 / 10 / 5 km",km:"Phobians Club, 378 Queens Crescent, Lynnwood, Pretoria",st:"confirmed",type:"road",chk:"2026-12-29",url:"https://secure.onreg.com/onreg2/front/step1.php?id=8224",urlk:"entry",note:"Balwin Run Series. Marathon and half at 05:30, 10 km at 06:00, 5 km at 06:30. R200 for the 10 km (verified 29 Dec 2026 at Peak Timing)."},
+ {ym:"2027-03",iso:"2027-03-06",isoEnd:"2027-03-07",d:"Sat–Sun 6–7 Mar 2027",name:"Deadly Dozen Fitness Race — Johannesburg, March",co:[-26.175,27.991],dist:"12 × 400 m runs + 12 strength stations",km:"UJ Athletics Track, Gloucester Street, Westdene",st:"confirmed",type:"fitness",chk:"2026-12-29",url:"https://www.deadlydozen.com/deadly-dozen-johannesburg",urlk:"event",note:"The nearest thing to a race for a lifter: most of the twelve stations are loaded work: carries, deadlifts, lunges and presses. Doubles on Saturday; solo, relay and youth on Sunday, both from 09:00. R100 to R1,980 by category (verified 29 Dec 2026 at Webtickets)."},
+ {ym:"2027-03",iso:"2027-03-06",d:"Sat 6 Mar 2027",name:"Cradle Ultra-Trail",co:[-25.922,27.851],dist:"52 / 28 / 15 / 10 / 7 km trail",km:"The Pavilion, Cradle Boutique Hotel, Cradle of Humankind",st:"confirmed",type:"trail",chk:"2026-12-29",url:"https://entrytickets.co.za/cradleultratrail",urlk:"entry",note:"The 10 km starts at 07:15 and the 7 km at 07:30. R435 for the 10 km (verified 29 Dec 2026 on the organiser’s site). Entries close Thu 4 March at noon."},
+ {ym:"2027-03",iso:"2027-03-07",d:"Sun 7 Mar 2027",name:"Westrand Marathon",co:[-26.172,27.691],dist:"21.1 / 10 / 5 km",km:"Tambotie Mall, Randfontein",st:"confirmed",type:"road",chk:"2026-12-29",url:"https://secure.onreg.com/onreg2/front/step1.php?id=8232",urlk:"entry",note:"Called a marathon, but the longest distance is the half. 21.1 and 10 km at 06:30, 5 km at 06:45. R180 for the 10 km, R220 from 21 Feb (verified 29 Dec 2026 at Peak Timing)."},
+ {ym:"2027-03",iso:"2027-03-21",d:"Sun 21 Mar 2027",name:"Goldfields South Deep Road Race",co:[-26.272,27.692],dist:"21 / 10 / 5 km",km:"Donaldson Dam, Westonaria",st:"confirmed",by:CGA_BY,type:"road",chk:"2026-12-29",url:"https://centralgautengathletics.co.za/Home/FixtureDetails/114",urlk:"fixture",note:CGA_27+" Start 06:30."},
+ {ym:"2027-04",iso:"2027-04-10",d:"Sat 10 Apr 2027",name:"Wellness Race",co:[-26.153,28.005],dist:"10 km",km:"Marks Park, Emmarentia",st:"confirmed",by:CGA_BY,type:"road",chk:"2026-12-29",url:"https://centralgautengathletics.co.za/Home/FixtureDetails/118",urlk:"fixture",note:CGA_27+" Start 13:00."},
+ {ym:"2027-04",iso:"2027-04-11",d:"Sun 11 Apr 2027",name:"TinMan Joburg #2 Triathlon 2027",co:[-25.948,28.188],dist:"Sprint triathlon",km:"Prime View Adventure & Leisure, Olifantsfontein",st:"confirmed",type:"tri",chk:"2026-12-29",url:"https://entry.bactive.com/events/84734",urlk:"entry",note:"Series race; reference only. Date from the organiser’s site (read 29 Dec 2026)."},
+ {ym:"2027-04",iso:"2027-04-18",d:"Sun 18 Apr 2027",name:"Benoni Northerns Marathon",co:[-26.156,28.318],dist:"48 / 42 / 21 / 10 / 5 km",km:"Benoni Northerns Sports Club",st:"confirmed",by:CGA_BY,type:"road",chk:"2026-12-29",url:"https://centralgautengathletics.co.za/Home/FixtureDetails/119",urlk:"fixture",note:CGA_27+" Start 06:00."},
+ {ym:"2027-04",iso:"2027-04-25",d:"Sun 25 Apr 2027",name:"Alan Robb Marathon",co:[-26.228,28.175],dist:"42 / 21 / 10 km",km:"Germiston Stadium",st:"confirmed",by:CGA_BY,type:"road",chk:"2026-12-29",url:"https://germistoncallies.co.za/races.html",urlk:"event",note:CGA_27+" Start 06:00."},
+ {ym:"2027-05",iso:"2027-05-01",d:"Sat 1 May 2027",name:"Carnival City Marathon",co:[-26.257,28.313],dist:"42.2 / 21.1 / 10 / 5 km",km:"Carnival City Sports Ground, Brakpan",st:"confirmed",type:"road",chk:"2026-12-29",url:"https://secure.onreg.com/onreg2/front/step1.php?id=8221",urlk:"entry",note:"42 and 21 km at 06:30, 10 and 5 km at 06:45. R200 for the 10 km (verified 29 Dec 2026 at Peak Timing)."},
+ {ym:"2027-05",iso:"2027-05-02",d:"Sun 2 May 2027",name:"Colgate Road Race",co:[-26.235,28.275],dist:"32 / 15 / 5 km",km:"Boksburg City Stadium",st:"confirmed",by:CGA_BY,type:"road",chk:"2026-12-29",url:"https://centralgautengathletics.co.za/Home/FixtureDetails/122",urlk:"fixture",note:CGA_27+" Start 06:00."},
+ {ym:"2027-05",iso:"2027-05-08",d:"Sat 8 May 2027",name:"Cradle of Humankind Race",co:[-26.009,27.753],dist:"32 / 21 / 10 / 5 km",km:"Lotz Kontrei, Krugersdorp",st:"confirmed",by:CGA_BY,type:"road",chk:"2026-12-29",url:"https://centralgautengathletics.co.za/Home/FixtureDetails/123",urlk:"fixture",note:CGA_27+" Start 06:30."},
+ {ym:"2027-05",iso:"2027-05-09",d:"Sun 9 May 2027",name:"Modderfontein Road Race (half marathon)",co:[-26.069,28.133],dist:"21 / 10 / 5 km",km:"Taroko Trail Park, Modderfontein",st:"confirmed",by:CGA_BY,type:"road",chk:"2026-12-29",url:"https://centralgautengathletics.co.za/Home/FixtureDetails/124",urlk:"fixture",note:CGA_27+" Start 07:00."},
+ {ym:"2027-05",iso:"2027-05-16",d:"Sun 16 May 2027",name:"TinMan Joburg #3 Triathlon 2027",co:[-25.948,28.188],dist:"Sprint triathlon",km:"Prime View Adventure & Leisure, Olifantsfontein",st:"confirmed",type:"tri",chk:"2026-12-29",url:"https://www.entryninja.com/events/84735",urlk:"entry",note:"Series race; reference only. Date from the organiser’s site (read 29 Dec 2026)."},
+ {ym:"2027-05",iso:"2027-05-29",d:"Sat 29 May 2027",name:"UJ Future Walk & Run, May",co:[-26.189,28.015],dist:"10 / 5 km",km:"UJ Bunting Road campus, Auckland Park",st:"confirmed",by:CGA_BY,type:"road",chk:"2026-12-29",url:"https://centralgautengathletics.co.za/Home/FixtureDetails/125",urlk:"fixture",note:CGA_27+" Start 07:00."},
+ {ym:"2027-05",iso:"2027-05-30",d:"Sun 30 May 2027",name:"Standard Bank Run",co:[-26.153,28.005],dist:"10 / 5 km",km:"Marks Park, Emmarentia",st:"confirmed",by:CGA_BY,type:"road",chk:"2026-12-29",url:"https://centralgautengathletics.co.za/Home/FixtureDetails/126",urlk:"fixture",note:CGA_27+" Start 07:00. RunningCalendar gives Zoo Lake Sports Club, so check the venue."},
+ {ym:"2027-06",iso:"2027-06-20",d:"Sun 20 Jun 2027",name:"Race Against Cancer",co:[-26.235,27.924],dist:"21 / 10 / 5 km",km:"Orlando Communal Hall, Soweto",st:"confirmed",by:CGA_BY,type:"road",chk:"2026-12-29",url:"https://centralgautengathletics.co.za/Home/FixtureDetails/127",urlk:"fixture",note:CGA_27+" Start 07:00."},
+ {ym:"2027-06",iso:"2027-06-27",d:"Sun 27 Jun 2027",name:"Fat Cats 10 km",co:[-26.015,28.107],dist:"10 / 5 km",km:"Mall of Africa, Waterfall City",st:"confirmed",by:CGA_BY,type:"road",chk:"2026-12-29",url:"https://centralgautengathletics.co.za/Home/FixtureDetails/128",urlk:"fixture",note:CGA_27+" Start 07:00."},
+ {ym:"2027-07",iso:"2027-07-04",d:"Sun 4 Jul 2027",name:"Gallopers 15 km",co:[-26.305,28.182],dist:"15 / 5 km",km:"Laerskool Leondale, Germiston",st:"confirmed",by:CGA_BY,type:"road",chk:"2026-12-29",url:"https://centralgautengathletics.co.za/Home/FixtureDetails/129",urlk:"fixture",note:CGA_27+" Start 07:30."},
+ {ym:"2027-07",iso:"2027-07-11",d:"Sun 11 Jul 2027",name:"Gerald Fox Memorial Race",co:[-26.166,28.038],dist:"21 / 10 / 5 km",km:"Johannesburg Zoo",st:"confirmed",by:CGA_BY,type:"road",chk:"2026-12-29",url:"https://centralgautengathletics.co.za/Home/FixtureDetails/130",urlk:"fixture",note:CGA_27+" Start 07:30."},
+ {ym:"2027-07",iso:"2027-07-18",d:"Sun 18 Jul 2027",name:"Run the North (Northgate Road Race)",co:[-26.061,27.945],dist:"10 / 5 km",km:"Northgate Shopping Centre",st:"confirmed",by:CGA_BY,type:"road",chk:"2026-12-29",url:"https://centralgautengathletics.co.za/Home/FixtureDetails/131",urlk:"fixture",note:CGA_27+" Start 07:00. One of the closest road races to home."},
+ {ym:"2027-07",iso:"2027-07-25",d:"Sun 25 Jul 2027",name:"Randburg Harriers Challenge",co:[-26.099,27.985],dist:"21 / 10 / 5 km",km:"Randburg Sports Complex, Randburg",st:"confirmed",by:CGA_BY,type:"road",chk:"2026-12-29",url:"https://centralgautengathletics.co.za/Home/FixtureDetails/132",urlk:"fixture",note:CGA_27+" Start 07:00. The same club and venue as your goal race."},
+ {ym:"2027-08",iso:"2027-08-01",d:"Sun 1 Aug 2027",name:"Soweto Cabal Challenge",co:[-26.261,27.922],dist:"10 / 5 km",km:"UJ Soweto Campus",st:"confirmed",by:CGA_BY,type:"road",chk:"2026-12-29",url:"https://centralgautengathletics.co.za/Home/FixtureDetails/134",urlk:"fixture",note:CGA_27+" Start 07:00."},
+ {ym:"2027-08",iso:"2027-08-29",d:"Sun 29 Aug 2027",name:"Midrand Striders Chamberlain Country Classic",co:[-25.983,28.075],dist:"21 / 10 / 5 km",km:"Kyalami Corner, Midrand",st:"confirmed",by:CGA_BY,type:"road",chk:"2026-12-29",url:"https://centralgautengathletics.co.za/Home/FixtureDetails/142",urlk:"fixture",note:CGA_27+" Start 06:30."},
+ {ym:"2027-09",iso:"2027-09-05",d:"Sun 5 Sep 2027",name:"Sandton City Marathon",co:[-26.109,28.052],dist:"42 / 21 / 10 / 5 km",km:"Sandton City",st:"confirmed",by:CGA_BY,type:"road",chk:"2026-12-29",url:"https://centralgautengathletics.co.za/Home/FixtureDetails/143",urlk:"fixture",note:CGA_27+" Start 06:00."},
+ {ym:"2027-09",iso:"2027-09-10",d:"Fri 10 Sep 2027",name:"Vitality Chicken Run",co:[-26.197,28.061],dist:"10 / 5 km",km:"Ellis Park, Doornfontein",st:"confirmed",by:CGA_BY,type:"road",chk:"2026-12-29",url:"https://centralgautengathletics.co.za/Home/FixtureDetails/144",urlk:"fixture",note:CGA_27+" Start 17:00. A Friday-evening race."},
+ {ym:"2027-09",iso:"2027-09-12",d:"Sun 12 Sep 2027",name:"TinMan Joburg #4 Triathlon 2027",co:[-25.948,28.188],dist:"Sprint triathlon",km:"Prime View Adventure & Leisure, Olifantsfontein",st:"confirmed",type:"tri",chk:"2026-12-29",url:"https://entry.bactive.com/events/84736",urlk:"entry",note:"Series race; reference only. Date from the organiser’s site (read 29 Dec 2026)."},
+ {ym:"2027-09",iso:"2027-09-12",d:"Sun 12 Sep 2027",name:"Pirates 10 km",co:[-26.145,28.016],dist:"10 km",km:"Pirates Club, 25 Braeside Road, Greenside",st:"confirmed",by:CGA_BY,type:"road",chk:"2026-12-29",url:"https://centralgautengathletics.co.za/Home/FixtureDetails/145",urlk:"fixture",note:CGA_27+" Start 07:00."},
+ {ym:"2027-09",iso:"2027-09-12",d:"Sun 12 Sep 2027",name:"Kham Royal Kingdom Half Marathon",co:[-26.164,27.705],dist:"21 / 10 / 5 km",km:"Greenhills Stadium, Randfontein",st:"confirmed",by:CGA_BY,type:"road",chk:"2026-12-29",url:"https://centralgautengathletics.co.za/Home/FixtureDetails/146",urlk:"fixture",note:CGA_27+" Start 08:00."},
+ {ym:"2027-09",iso:"2027-09-18",d:"Sat 18 Sep 2027",name:"Frontie Fun Run",co:[-26.106,27.984],dist:"10 / 5 km",km:"Laerskool Fontainebleau, Randburg",st:"confirmed",by:CGA_BY,type:"road",chk:"2026-12-29",url:"https://centralgautengathletics.co.za/Home/FixtureDetails/147",urlk:"fixture",note:CGA_27+" Start 07:00."},
+ {ym:"2027-09",iso:"2027-09-19",d:"Sun 19 Sep 2027",name:"Balwin Sport Jeppe Marathon 2027",co:[-26.152,28.127],dist:"42 / 21 / 10 / 5 km",km:"Saheti School, Senderwood",st:"confirmed",by:CGA_BY,type:"road",chk:"2026-12-29",url:"https://jeppemarathon.co.za/",urlk:"event",note:CGA_27+" Start 06:00."},
+ {ym:"2027-09",iso:"2027-09-24",d:"Fri 24 Sep 2027",name:"Absa Run Your City Joburg 10K",co:[-26.203,28.031],dist:"10 km",km:"Mary Fitzgerald Square, Newtown",st:"confirmed",by:CGA_BY,type:"road",chk:"2026-12-29",url:"https://runyourcityseries.com/",urlk:"event",note:CGA_27+" Start 08:00. The organiser’s own site gives the same day and time. It is Heritage Day."},
+ {ym:"2027-09",iso:"2027-09-25",d:"Sat 25 Sep 2027",name:"UJ Future Walk & Run, September",co:[-26.189,28.015],dist:"10 / 5 km",km:"UJ Bunting Road campus, Auckland Park",st:"confirmed",by:CGA_BY,type:"road",chk:"2026-12-29",url:"https://centralgautengathletics.co.za/Home/FixtureDetails/150",urlk:"fixture",note:CGA_27+" Start 08:00."},
+ {ym:"2027-10",iso:"2027-10-10",d:"Sun 10 Oct 2027",name:"TinMan Joburg #5 Triathlon 2027",co:[-25.948,28.188],dist:"Sprint triathlon",km:"Prime View Adventure & Leisure, Olifantsfontein",st:"confirmed",type:"tri",chk:"2026-12-29",url:"https://entry.bactive.com/events/84737-tinman-jhb-5",urlk:"entry",note:"Series race; reference only. Date from the organiser’s site (read 29 Dec 2026)."},
+ {ym:"2027-10",iso:"2027-10-10",d:"Sun 10 Oct 2027",name:"Supa Store Soweto Family Fun Run",co:[-26.26,27.87],dist:"10 / 5 km",km:"Elkah Stadium, Rockville",st:"confirmed",by:CGA_BY,type:"road",chk:"2026-12-29",url:"https://centralgautengathletics.co.za/Home/FixtureDetails/152",urlk:"fixture",note:CGA_27+" Start 07:00. RunningCalendar still pencils in Sat 2 Oct."},
+ {ym:"2027-10",iso:"2027-10-10",d:"Sun 10 Oct 2027",name:"Waterfall City Half Marathon",co:[-26.015,28.107],dist:"42 / 21 / 10 / 5 km",km:"Mall of Africa, Waterfall City",st:"confirmed",by:CGA_BY,type:"road",chk:"2026-12-29",url:"https://centralgautengathletics.co.za/Home/FixtureDetails/153",urlk:"fixture",note:CGA_27+" Start 06:00. RunningCalendar still pencils it in for Sat 11 Sep."},
+ {ym:"2027-10",iso:"2027-10-16",d:"Sat 16 Oct 2027 (preliminary)",name:"Warrior #2 — Cradle 2027",co:[-26.027,27.838],dist:"5 / 8 / 10 km obstacle course",km:"Syringa Park, Avianto, Muldersdrift",st:"expected",type:"obstacle",chk:"2026-12-29",url:"https://warrior.co.za/",urlk:"event",note:"The race format that rewards muscle: carries, climbs and crawls. The organiser marks this date as preliminary, so it stays expected until entries open. Source: warrior.co.za (read 29 Dec 2026)."},
+ {ym:"2027-10",iso:"2027-10-17",d:"Sun 17 Oct 2027",name:"Tommy Malone Road Race 2027",co:[-26.235,28.275],dist:"15 / 5 km",km:"Boksburg City Stadium",st:"confirmed",by:CGA_BY,type:"road",chk:"2026-12-29",url:"https://centralgautengathletics.co.za/Home/FixtureDetails/154",urlk:"fixture",note:CGA_27+" Start 06:30. RunningCalendar still pencils in Sun 10 Oct."},
+ {ym:"2027-10",iso:"2027-10-17",d:"Sun 17 Oct 2027",name:"Renault Diepkloof Half Marathon",co:[-26.242,27.948],dist:"21 / 10 / 5 km",km:"Diepkloof Hall, Zone 3, Soweto",st:"confirmed",by:CGA_BY,type:"road",chk:"2026-12-29",url:"https://centralgautengathletics.co.za/Home/FixtureDetails/155",urlk:"fixture",note:CGA_27+" Start 06:00. RunningCalendar still pencils it in for Sun 14 Nov. Distance measured to the Diepkloof community hall on OpenStreetMap, which may not be the Zone 3 hall."},
+ {ym:"2027-10",iso:"2027-10-20",d:"Wed 20 Oct 2027",name:"Benoni Northerns Night Race",co:[-26.156,28.318],dist:"10 / 5 km",km:"Benoni Northerns Sports Club",st:"confirmed",by:CGA_BY,type:"road",chk:"2026-12-29",url:"https://centralgautengathletics.co.za/Home/FixtureDetails/156",urlk:"fixture",note:CGA_27+" Start 19:00."},
+ {ym:"2027-10",iso:"2027-10-24",d:"Sun 24 Oct 2027",name:"Hollywoodbets Joburg 10 km 2027",co:[-26.243,27.98],dist:"10 / 5 km",km:"Johannesburg Expo Centre, Nasrec",st:"confirmed",by:CGA_BY,type:"road",chk:"2026-12-29",url:"https://centralgautengathletics.co.za/Home/FixtureDetails/157",urlk:"fixture",note:CGA_27+" Start 07:30. RunningCalendar still pencils in Sun 17 Oct."},
+ {ym:"2027-11",iso:"2027-11-06",d:"Sat 6 Nov 2027",name:"Hoka Race",co:[-26.136,28.053],dist:"21 / 10 / 5 km",km:"Wanderers Club rugby fields, Illovo",st:"confirmed",by:CGA_BY,type:"road",chk:"2026-12-29",url:"https://centralgautengathletics.co.za/Home/FixtureDetails/160",urlk:"fixture",note:CGA_27+" Start 07:30. RunningCalendar gives Randburg Sports Complex, so check the venue."},
+ {ym:"2027-11",iso:"2027-11-07",d:"Sun 7 Nov 2027",name:"Chillie Runners 10 km 2027",co:[-25.961,28.027],dist:"10 / 5 km",km:"Riversands Farm Village, Midrand",st:"confirmed",by:CGA_BY,type:"road",chk:"2026-12-29",url:"https://centralgautengathletics.co.za/Home/FixtureDetails/161",urlk:"fixture",note:CGA_27+" Start 06:30."},
+ {ym:"2027-11",iso:"2027-11-13",d:"Sat 13 Nov 2027",name:"Mogale Citizens 10 km",co:[-26.102,27.789],dist:"10 / 5 km",km:"Coronation Park, Krugersdorp",st:"confirmed",by:CGA_BY,type:"road",chk:"2026-12-29",url:"https://centralgautengathletics.co.za/Home/FixtureDetails/162",urlk:"fixture",note:CGA_27+" Start 07:00."},
+ {ym:"2027-11",iso:"2027-11-14",d:"Sun 14 Nov 2027",name:"PPS Alberton Road Race 2027",co:[-26.27,28.12],dist:"21 / 10 / 4 km",km:"Alberton Rugby Stadium",st:"confirmed",by:CGA_BY,type:"road",chk:"2026-12-29",url:"https://centralgautengathletics.co.za/Home/FixtureDetails/163",urlk:"fixture",note:CGA_27+" Start 06:00. Distance measured to the town centre, not the stadium."},
+ {ym:"2027-11",iso:"2027-11-28",d:"Sun 28 Nov 2027",name:"TinMan Joburg #6 Triathlon 2027",co:[-25.948,28.188],dist:"Sprint triathlon",km:"Prime View Adventure & Leisure, Olifantsfontein",st:"confirmed",type:"tri",chk:"2026-12-29",url:"https://entry.bactive.com/events/84738",urlk:"entry",note:"Series race; reference only. Date from the organiser’s site (read 29 Dec 2026)."},
+ {ym:"2027-11",d:"Nov 2027 (expected)",name:"Ride Joburg (the 947) 2027",co:[-25.999,28.062],dist:"Road cycling",km:"Kyalami Grand Prix Circuit, Midrand (2026 finish)",st:"expected",type:"cycle",chk:"2026-12-29",url:"https://ridejoburg.co.za/road.html",urlk:"event",note:"The 2026 ride was on Sun 22 Nov. The organiser says “2027 entries opening soon” with every 2027 date still to come (read 29 Dec 2026). Cycling, not running."}
 ];
 const HOME_LL=[-26.045,27.955];
 // Parkrun venues from parkrun’s own events list (read 11 Sep 2026); distances are computed, never typed.
-const PARKRUNS=[["Golden Harvest",-26.069,27.954],["Lonehill",-26.014,28.028],["Gracepoint",-26.003,28.034],["Bryanston",-26.06,28.047],["Ruimsig",-26.073,27.866],["Delta",-26.125,28.009]];
+const PARKRUNS=[["Golden Harvest",-26.069,27.954,"https://www.parkrun.co.za/goldenharvest/"],["Lonehill",-26.014,28.028,"https://www.parkrun.co.za/lonehill/"],["Gracepoint",-26.003,28.034,"https://www.parkrun.co.za/gracepoint/"],["Bryanston",-26.06,28.047,"https://www.parkrun.co.za/bryanston/"],["Ruimsig",-26.073,27.866,"https://www.parkrun.co.za/ruimsig/"],["Delta",-26.125,28.009,"https://www.parkrun.co.za/delta/"]];
 let radiusKm=load("cb2_radius",30);
 /* ===== Live data on open (4 Nov 2026, LEDGER 33-34) =====
    Connector tools this page calls, and nothing else (artifact manifest, capability "mcp"):
@@ -1907,12 +2116,12 @@ function rcSame(a,b){const A=new Set(a),B=new Set(b);if(!A.size||!B.size)return 
 // updates its date and status; a new one is added with its town-centre distance, or with none.
 // 12 Nov 2026 (LEARNINGS 25, organiser pages beat aggregators): a bundled row marked confirmed keeps its own date, time and status. If the live
 // row carries another date it is recorded as liveISO and shown as one line on the event; a bundled "expected" row still takes the live date.
-function evConflictTxt(r){return r&&r.liveISO&&r.iso?"RunningCalendar lists "+dSY(r.liveISO)+". The organiser’s page says "+String(r.d).replace(/<[^>]+>/g,"")+". Check before you travel.":"";}
+function evConflictTxt(r){return r&&r.liveISO&&r.iso?"RunningCalendar lists "+dSY(r.liveISO)+". "+(r.by||"The organiser’s page")+" says "+String(r.d).replace(/<[^>]+>/g,"")+". Check before you travel.":"";}
 function evConflictHTML(r){const t=evConflictTxt(r);return t?'<div class="ev-conflict" style="font-size:12px;line-height:1.45;color:var(--gold);margin-top:4px">'+esc(t)+'</div>':"";}
 function mergeRaces(live){RACES_12M.length=0;RACES_BUNDLED.forEach(r=>RACES_12M.push(Object.assign({},r)));let m=0,a=0;
   (live||[]).forEach(L=>{if(!L||typeof L.name!=="string"||!/^\d{4}-\d\d$/.test(L.ym||"")||!/^\d{4}-\d\d-\d\d$/.test(L.iso||""))return;const n=rcNorm(L.name);if(raceOff(L.name,L.ym))return;
     const B=RACES_12M.find(r=>!r.live&&r.st!=="weekly"&&r.ym===L.ym&&rcSame(rcNorm(r.name),n));
-    if(B){if(B.st==="confirmed"){if(B.iso&&L.iso!==B.iso&&!(B.isoEnd&&L.iso>=B.iso&&L.iso<=B.isoEnd))B.liveISO=L.iso;B.checked=L.checked;B.liveSeen=true;m++;return;}
+    if(B){if(!evUrl(B)&&evUrl(L)){B.url=L.url;B.urlk="listing";}if(B.st==="confirmed"){if(B.iso&&L.iso!==B.iso&&!(B.isoEnd&&L.iso>=B.iso&&L.iso<=B.isoEnd))B.liveISO=L.iso;B.checked=L.checked;B.liveSeen=true;m++;return;}
       B.iso=L.iso;B.d=esc(L.d);if(L.st!=="listed")B.st=L.st;B.source="RunningCalendar";B.checked=L.checked;B.liveSeen=true;m++;return;}
     const co=Object.prototype.hasOwnProperty.call(TOWN_LL,L.town)?TOWN_LL[L.town]:null;
     RACES_12M.push({ym:L.ym,iso:L.iso,d:esc(L.d),name:esc(L.name),town:esc(L.town),dist:esc(L.dist||"distance not listed"),km:Array.isArray(L.km)?L.km.filter(x=>typeof x==="number"):[],
@@ -2038,19 +2247,36 @@ function goalRace(){return RACES_12M.find(r=>r.goal)||null;}
 function raceWhenTxt(){const g=goalRace(),tm=g&&String(g.d).match(/\b\d{1,2}:\d\d\b/);return dS(RACE_ISO)+(tm?", "+tm[0]:"");} /* "Fri 12 Feb, 19:00": the date from RACE_ISO, the start time from the goal-race row */
 function goalRaceHTML(){const g=RACES_12M.find(r=>r.goal);if(!g||evPast(g))return "";const k=evKm(g),n=dayDiff(todayISO(),g.iso);
   return `<div class="card" id="goalRace" style="border-color:rgba(255,197,61,.45)"><div role="heading" aria-level="3" class="card-t"><span class="ic">${ICON.run}</span><span class="goalbadge" style="display:inline-block;white-space:nowrap;flex:none;letter-spacing:.06em;padding:2px 6px;border-radius:6px;background:var(--gold);color:var(--ink);margin-right:8px">GOAL RACE</span>${g.name}</div>
-  <div class="prose" style="margin-top:6px"><p><b>${g.d}</b> · ${evVenue(g)}${k!=null?" · ~"+k+" km from home (straight line)":""}${n>=0?" · "+(n===0?"today":n+" days to go"):""}</p><p style="font-size:13px;color:var(--text-2)">${g.note}</p>${evConflictHTML(g)}<p style="font-size:13px">Week ${raceWk()} of the plan. Race week: a short Tuesday sharpener, no hard legs within 72 hours, Upper B moves to Thursday, a light shake-out the day before.</p></div></div>`;}
+  <div class="prose" style="margin-top:6px"><p><b>${g.d}</b> · ${evVenue(g)}${k!=null?" · ~"+k+" km from home (straight line)":""}${n>=0?" · "+(n===0?"today":n+" days to go"):""}</p><p style="font-size:13px;color:var(--text-2)">${g.note}</p>${evConflictHTML(g)}${evUrl(g)?'<p class="ev-goal-link">'+evLinkHTML(g)+'</p>':""}<p style="font-size:13px">Week ${raceWk()} of the plan. Race week: a short Tuesday sharpener, no hard legs within 72 hours, Upper B moves to Thursday, a light shake-out the day before.</p></div></div>`;}
 function evKm(r){return r.co?havKm(HOME_LL,r.co):null;}
 function evVenue(r){if(r.live)return "venue on RunningCalendar";return String(r.km||"").replace(/^~\d+\s*km\s*\u00b7\s*/,"").replace(/\s*\(edge of radius\)/,"");}
+/* 29 Dec 2026: a direct link for an event. A bundled row carries url and urlk only for a page that was opened and read (tools/events/2026-12-29-links.json); a live row carries the address of its own listing. https only: a live address comes from outside the app. */
+var EV_LINK_T={entry:"Entry page",event:"Event page",fixture:"Fixture list",listing:"Listing",calendar:"Calendar"};
+function evUrl(r){const u=r&&typeof r.url==="string"?r.url:"";return /^https:\/\/[^\s"'<>\\]+$/.test(u)?u:"";}
+function evKind(r){return r&&Object.prototype.hasOwnProperty.call(EV_LINK_T,r.urlk)?r.urlk:"listing";}
+/* In the Claude app the viewer opens a plain link outside the page; anywhere else it opens in a new tab, so the app stays where it was. */
+function evAttrs(u){return ' href="'+esc(u)+'"'+(inArtifact()?"":' target="_blank"')+' rel="noopener noreferrer"';}
+function evLinkHTML(r){const u=evUrl(r);if(!u)return "";const k=evKind(r),nm=r.live?String(r.name):esc(r.name);
+  return '<a class="ev-link" data-k="'+k+'"'+evAttrs(u)+' aria-label="'+EV_LINK_T[k]+" for "+nm+'">'+EV_LINK_T[k]+icS("ext")+"</a>";}
+function evNameHTML(r){const u=evUrl(r);return u?'<a class="ev-a"'+evAttrs(u)+">"+r.name+"</a>":r.name;}
 function evPast(r){const e=r.isoEnd||r.iso;return !!(e&&dayDiff(todayISO(),e)<0);}
 function evWhen(r){if(!r.iso)return "";const n=dayDiff(todayISO(),r.iso);if(n<0)return (r.isoEnd&&dayDiff(todayISO(),r.isoEnd)>=0)?"on now":"";return n===0?"today":n===1?"tomorrow":n<=90?"in "+n+" days":"";}
 function evAnchors(){return RACES_12M.filter(r=>/^(fitness|muscle|obstacle)$/.test(r.type)&&!evPast(r)&&(evKm(r)==null||evKm(r)<=60)).sort((x,y)=>(x.iso||x.ym+"-99").localeCompare(y.iso||y.ym+"-99"));}
+/* One quiet line under the calendar: what was read on the last check, counted from the bundled rows still to come. */
+function evCheckedTxt(){const a=RACES_BUNDLED.filter(r=>r.st!=="weekly"&&!evPast(r)),c=a.filter(r=>r.chk===EV_CHECKED_ISO).length,k=a.filter(r=>r.st==="confirmed").length;
+  return a.length?"Last checked on "+dSY(EV_CHECKED_ISO)+", when "+c+" of the "+a.length+" events still to come on the app’s own list were looked up again. "+k+" of the "+a.length+" have a published date; the rest are still only expected.":"Last checked on "+dSY(EV_CHECKED_ISO)+".";}
+/* One line that says what the links are, counted from the rows still to come. */
+var EV_LINKS_ISO="2026-12-29";
+function evLinksTxt(){const a=RACES_BUNDLED.filter(r=>r.st!=="weekly"&&!evPast(r)),l=a.filter(r=>evUrl(r)),e=l.filter(r=>evKind(r)==="entry").length,none=a.length-l.length;
+  if(!a.length||!l.length)return "";
+  return "Links were opened and checked on "+dSY(EV_LINKS_ISO)+": "+e+" of the "+a.length+" events still to come on the app’s own list go to an entry page, the others to the organiser’s or venue’s page, a sport’s own calendar, the fixture list or a listing"+(none?", and "+none+(none===1?" has":" have")+" no page yet":"")+". An entry page can still close or fill up.";}
 function raceCalendarHTML(){
   const months=[];const t=todayISO();let y=+t.slice(0,4),m=+t.slice(5,7);
   for(let i=0;i<12;i++){months.push(`${y}-${String(m).padStart(2,"0")}`);m++;if(m>12){m=1;y++;}}
   const names={"01":"Jan","02":"Feb","03":"Mar","04":"Apr","05":"May","06":"Jun","07":"Jul","08":"Aug","09":"Sep","10":"Oct","11":"Nov","12":"Dec"};
   const nowYm=t.slice(0,7);
   const inside=r=>{if(r.nodist)return false;const k=evKm(r);return k==null||k<=radiusKm;};const rows=months.map(ym=>{const ev=RACES_12M.filter(r=>r.ym===ym&&r.st!=="weekly"&&inside(r)&&!evPast(r)).sort((a,b)=>String(a.iso||a.ym+"-99").localeCompare(String(b.iso||b.ym+"-99"))||(evKm(a)||0)-(evKm(b)||0));const cur=ym===nowYm;
-    const chips=ev.length?ev.map(r=>`<div${/^(on now|today)$/.test(evWhen(r))?' class="ev-live"':""} style="margin:6px 0 0;padding:8px 10px;border-radius:9px;background:var(--panel-3);border-left:3px solid ${r.st==="confirmed"?"var(--go)":"var(--gold)"}"><b style="font-size:13px;display:block;line-height:1.35">${r.goal?'<span class="goalbadge" style="display:inline-block;white-space:nowrap;flex:none;letter-spacing:.06em;padding:2px 6px;border-radius:6px;background:var(--gold);color:var(--ink);margin-right:6px;vertical-align:1px">GOAL RACE</span>':""}${r.name}</b><div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:4px"><span class="ev-type" style="padding:2px 7px;border-radius:6px;background:var(--panel-2);color:var(--text-3);font-family:var(--f-mono);white-space:nowrap;letter-spacing:.3px">${(r.type||"road").toUpperCase()}</span><span style="font-size:11px;font-family:var(--f-mono);color:${r.st==="confirmed"?"var(--go)":"var(--gold)"};white-space:nowrap">${r.st==="confirmed"?"CONFIRMED":r.st==="listed"?"LISTED":"EXPECTED"}</span>${evWhen(r)?`<span class="${/^(on now|today)$/.test(evWhen(r))?"ev-now":""}" style="font-size:11px;font-family:var(--f-mono);color:var(--text);white-space:nowrap">${evWhen(r)}</span>`:""}</div><div style="font-size:12px;color:var(--text-2);margin-top:2px">${r.d} \u00b7 ${r.dist}</div><div style="font-size:12px;color:var(--text-2)">${evDistTxt(r)}${evVenue(r)} \u00b7 ${r.note}</div>${evConflictHTML(r)}</div>`).join("")
+    const chips=ev.length?ev.map(r=>`<div${/^(on now|today)$/.test(evWhen(r))?' class="ev-live"':""} style="margin:6px 0 0;padding:8px 10px;border-radius:9px;background:var(--panel-3);border-left:3px solid ${r.st==="confirmed"?"var(--go)":"var(--gold)"}"><b style="font-size:13px;display:block;line-height:1.35">${r.goal?'<span class="goalbadge" style="display:inline-block;white-space:nowrap;flex:none;letter-spacing:.06em;padding:2px 6px;border-radius:6px;background:var(--gold);color:var(--ink);margin-right:6px;vertical-align:1px">GOAL RACE</span>':""}${r.name}</b><div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:4px"><span class="ev-type" style="padding:2px 7px;border-radius:6px;background:var(--panel-2);color:var(--text-3);font-family:var(--f-mono);white-space:nowrap;letter-spacing:.3px">${(r.type||"road").toUpperCase()}</span><span style="font-size:11px;font-family:var(--f-mono);color:${r.st==="confirmed"?"var(--go)":"var(--gold)"};white-space:nowrap">${r.st==="confirmed"?"CONFIRMED":r.st==="listed"?"LISTED":"EXPECTED"}</span>${evWhen(r)?`<span class="${/^(on now|today)$/.test(evWhen(r))?"ev-now":""}" style="font-size:11px;font-family:var(--f-mono);color:var(--text);white-space:nowrap">${evWhen(r)}</span>`:""}${evLinkHTML(r)}</div><div style="font-size:12px;color:var(--text-2);margin-top:2px">${r.d} \u00b7 ${r.dist}</div><div style="font-size:12px;color:var(--text-2)">${evDistTxt(r)}${evVenue(r)} \u00b7 ${r.note}</div>${evConflictHTML(r)}</div>`).join("")
       :`<div style="font-size:12px;color:var(--text-2);margin-top:4px">${cur&&RACES_12M.some(r=>r.ym===ym&&r.st!=="weekly"&&inside(r)&&evPast(r))?"Nothing left this month within "+radiusKm+" km \u2014 this month’s events have already run.":"No published event within "+radiusKm+" km yet \u2014 SA race calendars typically confirm 3\u20136 months out."}</div>`;
     return `<div style="padding:10px 0;border-bottom:1px solid var(--line)"><div style="display:flex;justify-content:space-between;align-items:center"><span style="font-weight:700;color:${cur?"var(--gold)":"var(--text)"}">${names[ym.slice(5)]} ${ym.slice(0,4)}${cur?" \u00b7 now":""}</span><span style="font-family:var(--f-mono);font-size:12px;color:var(--text-3)">${ev.length} event${ev.length===1?"":"s"}</span></div>${chips}</div>`;}).join("");
   const wk=RACES_12M.find(r=>r.st==="weekly");
@@ -2058,25 +2284,27 @@ function raceCalendarHTML(){
   <div id="raceLive" style="font-size:12px;color:var(--text-2);margin-top:6px">${raceLineText()}</div>
   <div class="seg" id="radiusSeg" role="group" aria-label="Search radius" style="margin-top:10px">${[15,30,45,60].map(k=>`<button data-r="${k}"${k===radiusKm?" class=on":""}>${k} km</button>`).join("")}</div>
   <div style="margin-top:10px;padding:10px 12px;border-radius:10px;background:rgba(255,197,61,.08);border:1px solid rgba(255,197,61,.35);font-size:13px;line-height:1.5"><b style="color:var(--gold)">Built for your goal, not for runners:</b> ${(()=>{const a=evAnchors();return a.length?a.map(r=>`${r.name} (${r.d}${evKm(r)!=null?", ~"+evKm(r)+" km":""})`).join(" · ")+". Those are the muscle-relevant anchors; everything else is optional cardio with a medal.":"No muscle-relevant event is published inside 60 km right now.";})()}</div>
-  <div class="card-st">Distances are computed from home in North Riding (straight line; road distance runs 10\u201325% longer). Change the radius above and the calendar re-filters instantly. Sources: RaceSpace Gauteng listings, Peak Timing, Racepass, Webtickets, RunningCalendar and organiser sites, plus parkrun’s own events list for the parkrun distances and OpenStreetMap for venue coordinates (checked 11–26 Sep 2026); cross-checked, nothing invented. Events drop off the day after they run. Green = date published by the organiser. Gold = annual event whose 2027 date is not yet out, shown at its usual slot with last year\u2019s date.</div>
-  <div style="margin-top:10px;padding:8px 10px;border-radius:9px;background:rgba(74,222,128,.08);border:1px solid rgba(74,222,128,.25);font-size:12px"><b>${wk.d}:</b> ${wk.name} \u2014 ${wk.dist} \u00b7 ${wk.km}. ${wk.note} Nearest by straight line: ${PARKRUNS.map(p=>p[0]+" ~"+havKm(HOME_LL,[p[1],p[2]])+" km").join(" · ")}.</div>
-  <div style="margin-top:8px;padding:8px 10px;border-radius:9px;background:rgba(63,216,200,.07);border:1px solid rgba(63,216,200,.25);font-size:12px"><b>Weekly, free, near home:</b> Pirates Club Homerun — Thu 17:45 & Sun 07:00, Braeside Rd, Greenside, ~${havKm(HOME_LL,[-26.144,28.014])} km (non-members welcome) · club time trials at Randburg Harriers (Randburg Sports Complex, ~${havKm(HOME_LL,[-26.099,27.985])} km), Pirates, Rand Athletic Club and Wanderers — 5–8 km, open to all · Nike Run Club, The Zone @ Rosebank, Tue/Wed 17:30 (confirm) · The Social Runners, Central Square Sandton, Wed 17:15 · Tyrone Harriers, Croft & Co Parkview, daily from 05:00. Reference only — walking a time trial is allowed and nobody minds. Distances computed from OpenStreetMap venue points; clubs without a verified point carry none.</div>
-  <div style="margin-top:6px">${rows}</div>${(()=>{const nd=RACES_12M.filter(r=>r.nodist&&!evPast(r)&&months.includes(r.ym)).sort((a,b)=>String(a.iso).localeCompare(String(b.iso)));return nd.length?`<div class="calc-note" id="raceNoDist" style="margin-top:10px">Also listed on RunningCalendar, with no distance because the town is not on the map list, so they sit outside the radius filter: ${nd.slice(0,10).map(r=>r.name+" ("+r.town+", "+r.d+")").join(" · ")}${nd.length>10?" and "+(nd.length-10)+" more":""}.</div>`:"";})()}${(()=>{const off=RACES_OFF.filter(o=>months.includes(o.ym)&&dayDiff(todayISO(),o.iso)>=0);return off.length?`<div class="calc-note" id="raceOff" style="margin-top:10px">Not happening: ${off.map(o=>esc(o.name)+", listed here for "+esc(o.d)+" ("+esc(o.why)+"; checked "+esc(o.checked)+")").join(" · ")}.</div>`:"";})()}
-  <div class="calc-note" style="margin-top:10px">Just outside ${esc(radiusKm)} km, for the record: ${RACES_12M.filter(r=>r.st!=="weekly"&&evKm(r)!=null&&evKm(r)>radiusKm&&evKm(r)<=radiusKm+15&&!evPast(r)&&months.includes(r.ym)).sort((a,b)=>evKm(a)-evKm(b)).map(r=>r.name+" ("+evVenue(r)+", ~"+evKm(r)+" km, "+r.d.replace(/ \(expected\)| \(unverified\)/,"")+")").join(" \u00b7 ")||"nothing"}. Nothing here is a plan \u2014 the plan is in the Lift tab.</div></div>`;
+  <div class="card-st">Distances are computed from home in North Riding (straight line; road distance runs 10\u201325% longer). Change the radius above and the calendar re-filters instantly. Sources: the Central Gauteng Athletics 2027 fixture list, Peak Timing and Entry Ninja entry pages, organiser sites, Webtickets, RaceSpace and RunningCalendar, plus parkrun’s own events list for the parkrun distances and OpenStreetMap for venue coordinates; nothing is invented. Events drop off the day after they run. Green = date published by the organiser or on that fixture list. Gold = an annual event with no final 2027 date yet, shown at its usual slot or at the date its organiser calls preliminary.</div>
+  <div class="ev-wk" style="margin-top:10px;padding:8px 10px;border-radius:9px;background:rgba(74,222,128,.08);border:1px solid rgba(74,222,128,.25);font-size:12px"><b>${wk.d}:</b> ${wk.name} \u2014 ${wk.dist} \u00b7 ${wk.km}. ${wk.note} <a class="ev-a"${evAttrs("https://www.parkrun.co.za/register/")}>Register once, free</a>. Nearest by straight line: ${PARKRUNS.map(p=>'<a class="ev-a"'+evAttrs(p[3])+'>'+p[0]+"</a> ~"+havKm(HOME_LL,[p[1],p[2]])+" km").join(" · ")}.</div>
+  <div class="ev-wk" style="margin-top:8px;padding:8px 10px;border-radius:9px;background:rgba(63,216,200,.07);border:1px solid rgba(63,216,200,.25);font-size:12px"><b>Weekly, free, near home:</b> <a class="ev-a"${evAttrs("https://piratesclub.co.za/sports/running-club")}>Pirates Club runs</a> — Thu 17:45 (17:30 in winter) & Sun 06:30, Braeside Rd, Greenside, ~${havKm(HOME_LL,[-26.144,28.014])} km (club page read 29 Dec 2026) · club time trials at <a class="ev-a"${evAttrs("https://randburgharriers.co.za/time-trials")}>Randburg Harriers</a> (Randburg Sports Complex, ~${havKm(HOME_LL,[-26.099,27.985])} km), Pirates, Rand Athletic Club and Wanderers — 5–8 km, open to all · Nike Run Club, The Zone @ Rosebank, Tue/Wed 17:30 (confirm) · The Social Runners, Central Square Sandton, Wed 17:15 · Tyrone Harriers, Croft & Co Parkview, daily from 05:00. Reference only — walking a time trial is allowed and nobody minds. Distances computed from OpenStreetMap venue points; clubs without a verified point carry none.</div>
+  <div style="margin-top:6px">${rows}</div>${(()=>{const nd=RACES_12M.filter(r=>r.nodist&&!evPast(r)&&months.includes(r.ym)).sort((a,b)=>String(a.iso).localeCompare(String(b.iso)));return nd.length?`<div class="calc-note" id="raceNoDist" style="margin-top:10px">Also listed on RunningCalendar, with no distance because the town is not on the map list, so they sit outside the radius filter: ${nd.slice(0,10).map(r=>evNameHTML(r)+" ("+r.town+", "+r.d+")").join(" · ")}${nd.length>10?" and "+(nd.length-10)+" more":""}.</div>`:"";})()}${(()=>{const off=RACES_OFF.filter(o=>months.includes(o.ym)&&dayDiff(todayISO(),o.iso)>=0);return off.length?`<div class="calc-note" id="raceOff" style="margin-top:10px">Not happening: ${off.map(o=>esc(o.name)+", listed here for "+esc(o.d)+" ("+esc(o.why)+"; checked "+esc(o.checked)+")").join(" · ")}.</div>`:"";})()}
+  <div class="calc-note" id="evChecked" style="margin-top:10px">${evCheckedTxt()}</div>
+  ${evLinksTxt()?'<div class="calc-note" id="evLinks" style="margin-top:10px">'+evLinksTxt()+'</div>':""}
+  <div class="calc-note" style="margin-top:10px">Just outside ${esc(radiusKm)} km, for the record: ${RACES_12M.filter(r=>r.st!=="weekly"&&evKm(r)!=null&&evKm(r)>radiusKm&&evKm(r)<=radiusKm+15&&!evPast(r)&&months.includes(r.ym)).sort((a,b)=>evKm(a)-evKm(b)).map(r=>evNameHTML(r)+" ("+evVenue(r)+", ~"+evKm(r)+" km, "+r.d.replace(/ \(expected\)| \(unverified\)/,"")+")").join(" \u00b7 ")||"nothing"}. Nothing here is a plan \u2014 the plan is in the Lift tab.</div></div>`;
 }
 function posteriorStats(){
   let post=0,total=0,byDay={};
-  GYM_ORDER.forEach(k=>{const d=GYM[k];if(!d)return;let p=0;d.ex.forEach(e=>{total+=e.sets;if(e.post)p+=e.sets;});post+=p;byDay[k]=p;});
+  GYM_ORDER.forEach(k=>{const d=GYM[k];if(!d)return;let p=0;d.ex.forEach(e=>{const n=fxSets(e);total+=n;if(e.post)p+=n;});post+=p;byDay[k]=p;});
   return {post,total,share:total?Math.round(post/total*100):0,byDay};
 }
 function restDoctrineHTML(){return `<div class="calc-note" style="margin-top:10px"><b>Rest — where it lives now.</b> Five lift days and ${runsNTxt()}, with no weekly rest day: the Sunday long run is easy, ${wedOpt()?"the Wednesday run is optional":"Wednesday’s walk is easy"}, and each leg day is at least two days from the Tuesday run. The deload weeks (6, 12, 18 …) halve the running, drop the quality session and are the recovery. Rest <i>between sets</i> is not negotiable: 2–3 minutes on compounds is where the muscle-building sets are earned.</div>`;}
-function regionCardHTML(){const r=regionSets();const order=["calves","hamstrings","glutes","quads","lower back","mid back","upper back"];const mx=Math.max(16,...order.map(k=>r[k]||0));
+function regionCardHTML(){const r=regionSets();const order=["calves","hamstrings","glutes","quads","lower back","mid back","upper back"];const mx=Math.max(16,...order.map(k=>r[k]||0)),_tn=thkOn()?Object.keys(THK_ADD).length:0,_tl=thkOn()?REGION["lower back"].filter(id=>THK_ADD[id]):[];
   const rows=order.map(k=>{const v=r[k]||0;const c=v>=16?"var(--go)":v>=12?"var(--gold)":"var(--bad)";return `<div style="display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid var(--line)"><span style="text-transform:capitalize">${k}</span><span style="display:flex;align-items:center;gap:8px"><span style="width:${Math.round(v/mx*120)}px;height:6px;border-radius:3px;background:${c}"></span><span style="font-family:var(--f-mono);color:${c};min-width:52px;text-align:right">${v} sets</span></span></div>`;}).join("");
   return `<div class="card" style="border-color:rgba(74,222,128,.35)"><div role="heading" aria-level="3" class="card-t" style="color:var(--go)"><span class="ic">${ICON.lift}</span>Legs & Back Focus \u2014 the region map</div>
-  <div class="card-st">Extreme focus, done honestly: a redistribution, not a pile-on. Every lower-body and back exercise carries one extra hard set; chest, shoulder and arm isolations give one up. Total weekly work stays inside what a 38-year-old recovers from.</div>
+  <div class="card-st">Extreme focus, done honestly: a redistribution, not a pile-on. Every lower-body and back exercise carries one extra hard set; chest, shoulder and arm isolations give one up. ${_tn?"On top of that, "+nW(_tn)+" of the leg and back exercises carry the thickness sets since "+dS(THK_FROM)+" (listed in the hybrid card further down). Those are net extra work, and they stay until you ask for them to go.":"Total weekly work stays inside what a 38-year-old recovers from."}</div>
   <div style="margin-top:8px">${rows}</div>
-  <div class="calc-note" style="margin-top:10px"><b>Weekly hard sets per region, overlapping counts${blockPlan()?", in the "+blockPlan().name.replace(/ block$/,"")+" block":focusLB?", with the focus on":" (focus off)"}.</b> A compound counts for every region it trains (a Romanian deadlift is hamstrings, glutes and lower back), so these add up to more than the week’s sets and will not match the per-muscle totals in the hybrid card further down, which count each exercise once.${blockPlan()?(p22Live()?" The block sets the doses until "+dS(p22End())+": its muscles take the extra sets and every other muscle keeps its base dose.":" During a specialisation block the block sets the doses: its muscles take the extra sets and every other muscle keeps its base dose, so these numbers change every six weeks."):""} Green is 16+, the top of the productive range; gold is 12\u201315; red is under-served. Calves now train <b>four days a week</b> \u2014 standing (gastrocnemius) on Legs A and Pull A, seated (soleus) on Legs B and Upper B, and tibialis raises on Legs B for the front of the shin: that is \u201call round\u201d. Lower back rides the deadlift, the 45\u00b0 extension and the RDL — and it is the one region held in the gold band on purpose: the erectors also work isometrically in every squat, row and hinge, and they are the slowest tissue here to recover, so more direct sets is where backs get hurt, not where they grow; mid back is the rows and pullovers; upper back is the shrugs, face pulls and rear-delt work.</div>
-  <div class="calc-note" style="margin-top:10px"><b>The rule that keeps it aggressive instead of stupid:</b> the extra set on a compound is the last set of that exercise (a back-off, never below RIR 1, on the six main lifts); the trimmed set on an isolation is the first one. Switch the focus off in Lift (\u201cEven split\u201d) if the Weekly Review flags stalls or sleep \u2014 the map recomputes instantly.</div></div>`;}
+  <div class="calc-note" style="margin-top:10px"><b>Weekly hard sets per region, overlapping counts${blockPlan()?", in the "+blockPlan().name.replace(/ block$/,"")+" block":focusLB?", with the focus on":" (focus off)"}.</b> A compound counts for every region it trains (a Romanian deadlift is hamstrings, glutes and lower back), so these add up to more than the week’s sets and will not match the per-muscle totals in the hybrid card further down, which count each exercise once.${blockPlan()?(p22Live()?" The block sets the doses until "+dS(p22End())+": its muscles take the extra sets and every other muscle keeps its base dose.":" During a specialisation block the block sets the doses: its muscles take the extra sets and every other muscle keeps its base dose, so these numbers change every six weeks."):""} Green is 16+, the top of the productive range; gold is 12\u201315; red is under-served. Calves now train <b>four days a week</b> \u2014 standing (gastrocnemius) on Legs A and Pull A, seated (soleus) on Legs B and Upper B, and tibialis raises on Legs B for the front of the shin: that is \u201call round\u201d. Lower back rides the deadlift, the 45\u00b0 extension and the RDL — and it is the one region ${(r["lower back"]||0)<16?"held in the gold band":"kept below the others"} on purpose: the erectors also work isometrically in every squat, row and hinge, and they are the slowest tissue here to recover, so ${_tl.length?"the thickness focus adds "+txtList(_tl.map(id=>nW(THK_ADD[id])+" "+thkName(id)+" set"+(THK_ADD[id]===1?"":"s")))+" and stops there: beyond that, more direct sets are":"more direct sets is"} where backs get hurt, not where they grow; mid back is the rows and pullovers; upper back is the shrugs, face pulls and rear-delt work.</div>
+  <div class="calc-note" style="margin-top:10px"><b>The rule that keeps it aggressive instead of stupid:</b> the extra set on a compound is the last set of that exercise (a back-off, never below RIR 1, on the six main lifts); the trimmed set on an isolation is the first one. Switch the focus off in Lift (\u201cEven split\u201d) if the Weekly Review flags stalls or sleep \u2014 the map recomputes instantly.${_tn?" That takes the focus sets off, not the thickness sets.":""}</div></div>`;}
 function posteriorCardHTML(){
   const ps=posteriorStats();
   const rows=GYM_ORDER.map(k=>`<div style="display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--line)"><span style="color:var(--text-2)">${GYM[k].name}</span><span style="font-family:var(--f-mono);color:${ps.byDay[k]>=6?"var(--go)":ps.byDay[k]>0?"var(--gold)":"var(--text-3)"}">${ps.byDay[k]} sets</span></div>`).join("");
@@ -2095,12 +2323,17 @@ function posteriorCardHTML(){
   <div class="calc-note" style="margin-top:10px"><b>Home gym:</b> every one of them has a kit-pure version \u2014 power-bag good mornings, heels-under-the-bag Nordics and heavy dumbbell shrugs. Nothing added assumes equipment you do not own.</div>
   </div>`;
 }
-function sessionTimeEstimate(dayKey){
+/* K101: the days that already run past 80 minutes, by the app’s own estimate, named as the plan he chose */
+function locMin(k,loc){const L=LOC;LOC=loc;try{return (sessionTimeEstimate(k)||{}).full||0;}finally{LOC=L;}}
+function longDaysTxt(){const L=GYM_ORDER.filter(k=>GYM[k]).map(k=>[GYM[k].name,locMin(k,"gym"),locMin(k,"home")]).filter(x=>x[1]>80||x[2]>80);return L.length?" The plan you chose already goes there: "+txtList(L.map(x=>x[0]+" (~"+x[1]+" min at the gym, ~"+x[2]+" at home)"))+". Add nothing more to "+(L.length>1?"those days":"that day")+".":"";}
+/* K101: muscle groups that pass 10 hard sets in the session on screen */
+function overTenTxt(dayKey,asOf){const d=GYM[dayKey];if(!d||dayKey==="extras")return "";const L=Object.keys(MUSCLE).map(g=>[g,d.ex.filter(e=>MUSCLE[g].includes(e.id)).reduce((a,e)=>{const hs=LOC==="home"&&HOME_SUB[e.id];return a+exSets(e,hs?homeRx(e,hs):null,asOf);},0)]).filter(x=>x[1]>10);return L.length?" Today the plan you chose passes that for "+txtList(L.map(x=>x[0].replace("&","&amp;")+" ("+x[1]+")"))+", so add nothing on top.":"";}
+function sessionTimeEstimate(dayKey,asOf){
   const d=GYM[dayKey];if(!d)return null;
   const WORK=45; // seconds under the bar per set
   let fullS=0,coreS=0,isoRest=0,isoNames=[];
   d.ex.forEach(e=>{
-    const hs=LOC==="home"&&HOME_SUB[e.id],r=parseRest(accRest(e)),n=exSets(e,hs?homeRx(e,hs):null)+((!hs&&aggrExtra(e,d))?1:0),t=(!hs&&topOn(e))?(WORK+parseRest(e.top.rest))+(n-1)*(WORK+r):n*(WORK+r);
+    const hs=LOC==="home"&&HOME_SUB[e.id],r=parseRest(accRest(e)),n=exSets(e,hs?homeRx(e,hs):null,asOf)+((!hs&&aggrExtra(e,d))?1:0),t=(!hs&&topOn(e))?(WORK+parseRest(e.top.rest))+(n-1)*(WORK+r):n*(WORK+r);
     fullS+=t;
     if(e.cmp)coreS+=t;else{isoRest+=n*r;if(isoNames.length<2)isoNames.push(hs?hs.n:e.name);}
   });
@@ -2109,7 +2342,7 @@ function sessionTimeEstimate(dayKey){
   const save=Math.round(isoRest*0.45/60);
   return {full,core:d.ex.some(e=>e.cmp)?core:full,save,isoNames};
 }
-function renderLiftDay(){_gridISO=liftISO();_gridTs=Date.now();const _dmo=demoDetach();
+function renderLiftDay(){_gridISO=liftISO();_gridTs=Date.now();const _dmo=demoDetach();const _piso=liftPlanISO(curDay);
   const day=GYM[curDay],session=findLiftSession(curDay),dt=dayType(curDay);
   const wIco='<svg class="tic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v6m0 8v6M5 12H2m20 0h-3M6.3 6.3L4 4m16 16l-2.3-2.3M6.3 17.7L4 20M20 4l-2.3 2.3" stroke-linecap="round"/></svg>';
   const pIco='<svg class="tic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="6" width="4" height="12" rx="1"/><rect x="17" y="6" width="4" height="12" rx="1"/><path d="M7 12h10" stroke-linecap="round"/></svg>';
@@ -2135,31 +2368,32 @@ function renderLiftDay(){_gridISO=liftISO();_gridTs=Date.now();const _dmo=demoDe
     html+=`<div class="card" style="border-color:rgba(255,197,61,.35)"><div role="heading" aria-level="3" class="card-t" style="color:var(--gold)"><span class="ic">${ICON.lift}</span>\ud83c\udfe0 Home session \u2014 ${day.name}</div>
     <div class="calc-note"><b>Lay out:</b> ${kit.join(" \u00b7 ")} \u00b7 mat. Rest as listed on each exercise (2\u20133 min on the big lifts); tick a set and the timer starts.</div>
     <div class="calc-note" style="margin-top:8px"><b>3-minute warm-up:</b> 20 bodyweight squats \u2192 10 push-ups \u2192 10 bag good-mornings \u2192 10 overhead presses with the 5 kg bells \u2192 30 s dead-bug. Then straight into exercise 1.</div>
-    ${focusOn?`<div style="display:flex;align-items:center;gap:8px;margin-top:10px"><button class="btn" style="flex:1;padding-left:10px;padding-right:10px;white-space:nowrap;background:var(--panel-3);color:var(--text);border:1px solid var(--line)${cur===0?";opacity:.45":""}"${cur===0?' disabled aria-disabled="true"':""} onclick="guidedStep(-1)">‹ Prev</button><div style="flex:none;text-align:center;font-family:var(--f-mono);font-size:13px;white-space:nowrap;color:var(--gold)">Exercise ${cur+1} of ${N}</div>${cur<N-1?`<button class="btn btn-gold" style="flex:1;padding-left:10px;padding-right:10px;white-space:nowrap" onclick="guidedStep(1)">Next ›</button>`:`<button class="btn btn-gold" style="flex:1;padding-left:10px;padding-right:10px;white-space:nowrap" onclick="finishGuided()">Finish ✓</button>`}</div>`:`<div style="display:flex;gap:8px;margin-top:10px"><button class="btn btn-gold" style="flex:1" onclick="focusOn=true;focusIdx=0;renderLiftDay();liftScrollEx()">▶ Guide me — one exercise at a time</button></div>`}
+    ${focusOn?`<div style="display:flex;align-items:center;gap:8px;margin-top:10px"><button class="btn" style="flex:1;padding-left:10px;padding-right:10px;white-space:nowrap;background:var(--panel-3);color:var(--text);border:1px solid var(--line)${cur===0?";opacity:.45":""}"${cur===0?' disabled aria-disabled="true"':""} onclick="guidedStep(-1)">‹ Prev</button><div style="flex:none;text-align:center;font-family:var(--f-mono);font-size:13px;white-space:nowrap;color:var(--gold)">Exercise ${cur+1} of ${N}</div>${cur<N-1?`<button class="btn btn-gold" style="flex:1;padding-left:10px;padding-right:10px;white-space:nowrap" onclick="guidedStep(1)">Next ›</button>`:`<button class="btn btn-gold" style="flex:1;padding-left:10px;padding-right:10px;white-space:nowrap" onclick="finishGuided()">Finish ✓</button>`}</div>`:`<div style="display:flex;gap:8px;margin-top:10px"><button class="btn btn-gold" style="flex:1" onclick="focusOn=true;focusIdx=firstUnlogged(curDay);renderLiftDay();liftScrollEx()">▶ Guide me — one exercise at a time</button></div>`}
     </div>`;}
   if(isDeloadWeek())html+=`<div class="note gold" style="margin-top:4px"><b>Deload week — roadmap week ${roadmapWeekNow()}.</b> Keep every exercise, cut loads to ~60–70% (or halve the sets), stay 3+ reps from failure, skip top sets. This is the week the last five turn into muscle — full intensity returns next week.</div>`;
   if(bulkMode==="aggr"&&!aggrLive()&&!isDeloadWeek()&&dt!=="extras")notes.push(stepDownNote());
   if(dt!=="extras"&&blockPlan())notes.push(blockNote());
   if(aggrLive()&&!isDeloadWeek()&&dt!=="extras")notes.push(`<div class="note gold" style="margin-top:4px"><b>Aggressive mode${aggrLive()?" \u2014 to "+dSY(aggrEndISO())+"":""}:</b> the last set of <b>every exercise except the six main lifts</b> goes to RIR 0 (squat, deadlift, bench, overhead press, row and the heavy pull-up always keep at least 1 rep in reserve); ${shortNight()?"the extra working set and the set-one load jump are off today (short night, see above).":"the first compound gets <b>one extra working set</b> (already a row below, a back-off on the main lifts); on the other lifts the load goes up the first session you hit the top of the rep range on set one, not on all sets, and on the main lifts the top-set rule decides."} The price: ${aggrBrakeCopy()}; if the Weekly Review flags sleep under 7 h, your next run becomes an easy run or a walk and lights-out gets fixed first. Step down to Maximum in Numbers only if it stays under 7 h. Deload weeks are still honoured.</div>`);
-  const _ps=day.ex.filter(e=>e.post).reduce((a,e)=>{const hs=LOC==="home"&&HOME_SUB[e.id];return a+(hs?Math.max(2,homeRx(e,hs).sets+k53Add(e)+fxDelta(e)):fxSets(e))+(!hs&&aggrLive()&&!isDeloadWeek()&&e===day.ex[0]&&e.cmp&&!shortNight()?1:0);},0); // what the rows below prescribe: focus sets, the home prescription, the aggressive +1
+  const _ps=day.ex.filter(e=>e.post).reduce((a,e)=>{const hs=LOC==="home"&&HOME_SUB[e.id];return a+exSets(e,hs?homeRx(e,hs):null,_piso)+(!hs&&aggrLive()&&!isDeloadWeek()&&e===day.ex[0]&&e.cmp&&!shortNight()?1:0);},0); // what the rows below prescribe: focus sets, the home prescription, the aggressive +1
   if(_ps>0)notes.push(`<div class="note cyan" style="margin-top:4px"><b>Posterior chain today: ${_ps} hard sets</b> — hamstrings, glutes, erectors, lats and traps. Drive these with intent; the back half is where the remaining mass lives.</div>`);
   if(dt!=="extras"&&!isDeloadWeek())notes.push(LOC==="home"
     ? `<div class="note gold" style="margin-top:4px"><b>Home strength rule \u2014 failure is the load:</b> no heavy bar exists here, so your \u201ctop set\u201d is the first exercise\u2019s hardest variation taken to <b>RIR 0 with a 4-second lowering</b>, then the listed back-offs. Beating last week\u2019s reps IS the progressive overload \u2014 log honestly. Heavy strength work, a true top set on the bar, needs the gym.</div>`
     : (day.ex[0]&&day.ex[0].top?`<div class="note gold" style="margin-top:4px"><b>Top set + back-offs — ${day.ex[0].name}:</b> after your ramp-up (about 50%, 70% and 85% of the top-set load for 5, 3 and 2 reps; not logged), set one is the <b>top set: 3-5 reps, ${rampIn()?"3 reps in reserve for weeks 1–3, then 1–2":"1–2 reps in reserve"}</b>, never to failure, rest 3–5 min. Every other set is a back-off: <b>5-8 reps at about 90%</b> of the top-set load, rest about 3 min. The number of sets has not changed. The top set builds strength; the back-offs keep the size stimulus. The load rises when the top set reaches 5 reps with 2+ in reserve: +2.5 kg on bench, press, row and pull-up, +5 kg on squat and deadlift. In a deload week the top set is dropped.</div>`:""));
-  const te=sessionTimeEstimate(curDay);
+  const te=sessionTimeEstimate(curDay,_piso);
   if(te)notes.push(`<div class="note cyan" style="margin-top:8px"><b>Session time — computed from this day\u2019s sets & rests:</b>
     <span style="display:flex;gap:8px;margin:8px 0">
       <span class="dose" style="flex:1"><span class="dn">Full session</span><span class="dv">\u2248${te.full}<small>min \u00b7 incl. warm-up</small></span></span>
       ${GYM[curDay].ex.some(e=>e.cmp)?`<span class="dose" style="flex:1"><span class="dn">Core lifts</span><span class="dv">\u2248${te.core}<small>min \u00b7 ~80% of growth</small></span></span>`:""}
     </span>
-    <b>Where the returns diminish:</b> the compounds above carry most of the stimulus \u2014 past ~10 hard sets per muscle in one session, extra sets add little. Rushed? Do the core, skip the rest guilt-free.${te.isoNames.length>=2?` <b>Save \u2248${te.save} min:</b> superset ${te.isoNames[0]} + ${te.isoNames[1]} back-to-back (60s rest between pairs).`:""} Let the rest timer police the gaps \u2014 that\u2019s where sessions bloat.</div>`);
-  {const _te=sessionTimeEstimate(curDay);const summ=[aggrLive()&&!isDeloadWeek()&&dt!=="extras"?"Aggressive":(bulkMode==="aggr"&&!isDeloadWeek()&&dt!=="extras"?modeName(effMode()):null),isDeloadWeek()?"Deload":null,_ps>0?_ps+" posterior sets":null,_te?"~"+_te.full+" min":null,blockPlan()?blockPlan().short.toLowerCase()+" block":focusLB?"legs & back focus":null].filter(Boolean).map(x=>'<span style="white-space:nowrap">'+x+'</span>').join(" \u00b7 ");
+    <b>Where the returns diminish:</b> the compounds above carry most of the stimulus \u2014 past ~10 hard sets per muscle in one session, extra sets add little.${overTenTxt(curDay,_piso)} Rushed? Do the core, skip the rest guilt-free.${te.isoNames.length>=2?` <b>Save \u2248${te.save} min:</b> superset ${te.isoNames[0]} + ${te.isoNames[1]} back-to-back (60s rest between pairs).`:""} Let the rest timer police the gaps \u2014 that\u2019s where sessions bloat.</div>`);
+  {const _te=sessionTimeEstimate(curDay,_piso);const summ=[aggrLive()&&!isDeloadWeek()&&dt!=="extras"?"Aggressive":(bulkMode==="aggr"&&!isDeloadWeek()&&dt!=="extras"?modeName(effMode()):null),isDeloadWeek()?"Deload":null,_ps>0?_ps+" posterior sets":null,_te?"~"+_te.full+" min":null,blockPlan()?blockPlan().short.toLowerCase()+" block":focusLB?"legs & back focus":null].filter(Boolean).map(x=>'<span style="white-space:nowrap">'+x+'</span>').join(" \u00b7 ");
   if(notes.length)html+=`<div class="tool" id="rulesTool"><div class="tool-h"><svg class="tic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 13l4 4L19 7" stroke-linecap="round" stroke-linejoin="round"/></svg><h4 aria-level="3">Today\u2019s rules \u2014 ${summ}</h4><span class="chev"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div><div class="tool-b">${notes.join("")}</div></div>`;}
   ((LOC==="home"&&focusOn)?[day.ex[Math.min(focusIdx,day.ex.length-1)]]:day.ex).forEach(e=>{
     const logged=(session&&session.entries[e.id])||[],lt=liftLastTime(e.id),fp=lt?fillPlan(e):null;
     const hsx=(LOC==="home"&&HOME_SUB[e.id])||null,rx=hsx?homeRx(e,hsx):null,exn=esc(hsx?hsx.n:e.name),tm=!hsx&&topOn(e);
     html+=`<div class="ex"><div class="ex-h"><div class="ex-n">${e.n}</div><div class="ex-ti"><div class="ex-nm" role="heading" aria-level="3">${hsx?"\ud83c\udfe0 "+hsx.n:e.name}</div><div class="ex-tag ${e.cmp?"cmp":"iso"}">${hsx?"replaces "+e.name+" \u00b7 "+rx.load:e.tag}</div></div></div>
-      <div class="chips">${hsx?`<span class="chip"><b>${exSets(e,rx)}</b>×<b>${rx.reps}</b>${fxTagHTML(e)}</span><span class="chip">tempo <b>${rx.tempo}</b></span><span class="chip">rest <b>${accRest(e)}</b></span><span class="chip rir">${isDeloadWeek()?"RIR <b>3+</b> deload":"RIR <b>0</b> last set"}</span><span class="chip stretch">${rx.finisher}</span></div>`:`<span class="chip">${tm?`<b>${fxSets(e)}</b> sets: 1×<b>${e.top.reps}</b> top + ${fxSets(e)-1}×<b>${e.backoff.reps}</b> back-off`:`<b>${fxSets(e)}</b>×<b>${e.reps}</b>`}${fxTagHTML(e)}${aggrExtra(e,day)?' <span style="color:var(--gold);font-weight:700">+1</span>':""}</span><span class="chip">tempo <b>${e.tempo}</b></span><span class="chip">rest ${tm?`<b>${e.top.rest}</b> top · <b>${e.backoff.rest}</b> back-off`:`<b>${accRest(e)}</b>`}</span><span class="chip rir">RIR ${tm?(rampIn()?`<b>${topRIR(e)}</b> top · <b>${boRIR()}</b> back-off`:`<b>${e.top.rir}</b> · never 0`):`<b>${isDeloadWeek()?"3+":e.rir}</b>`}</span>${e.stretch?'<span class="chip stretch">stretch focus</span>':''}</div>`}`;
+      <div class="set-track" role="progressbar" aria-label="${exn} sets logged" aria-valuemin="0"></div>
+      <div class="chips">${hsx?`<span class="chip"><b>${exSets(e,rx,_piso)}</b>×<b>${rx.reps}</b>${fxTagHTML(e,_piso)}</span><span class="chip">tempo <b>${rx.tempo}</b></span><span class="chip">rest <b>${accRest(e)}</b></span><span class="chip rir">${isDeloadWeek()?"RIR <b>3+</b> deload":"RIR <b>0</b> last set"}</span><span class="chip stretch">${rx.finisher}</span></div>`:`<span class="chip">${tm?`<b>${fxSets(e,_piso)}</b> sets: 1×<b>${e.top.reps}</b> top + ${fxSets(e,_piso)-1}×<b>${e.backoff.reps}</b> back-off`:`<b>${fxSets(e,_piso)}</b>×<b>${e.reps}</b>`}${fxTagHTML(e,_piso)}${aggrExtra(e,day)?' <span style="color:var(--gold);font-weight:700">+1</span>':""}</span><span class="chip">tempo <b>${e.tempo}</b></span><span class="chip">rest ${tm?`<b>${e.top.rest}</b> top · <b>${e.backoff.rest}</b> back-off`:`<b>${accRest(e)}</b>`}</span><span class="chip rir">RIR ${tm?(rampIn()?`<b>${topRIR(e)}</b> top · <b>${boRIR()}</b> back-off`:`<b>${e.top.rir}</b> · never 0`):`<b>${isDeloadWeek()?"3+":e.rir}</b>`}</span>${e.stretch?'<span class="chip stretch">stretch focus</span>':''}</div>`}`;
     if(!hsx&&e.top)html+=topNoteHTML(e);
     if(e.id==="lb9"&&curDay==="upperB"&&gmSkipToday())html+=`<div class="gm-skip" id="lb9Skip" style="margin:8px 16px 2px;padding:8px 10px;border-left:3px solid var(--gold);background:rgba(255,197,61,.07);border-radius:0 8px 8px 0;font-size:13px;line-height:1.45">Race week: skip these today, as the plan says. They are not in this week’s dose.</div>`;
     if(LOC==="home"&&HOME_SUB[e.id]){const hs=HOME_SUB[e.id];html+=`<div style="margin:8px 16px 2px;padding:8px 10px;border-left:3px solid var(--gold);background:rgba(255,197,61,.07);border-radius:0 8px 8px 0;font-size:13px;line-height:1.45"><b>Cue:</b> ${hs.h}</div>`;}
@@ -2167,19 +2401,24 @@ function renderLiftDay(){_gridISO=liftISO();_gridTs=Date.now();const _dmo=demoDe
     {const pt=progressTarget(e);if(pt)html+=`<div class="lastt nextt" data-kind="${pt.kind}" style="background:rgba(74,222,128,.07);border-color:rgba(74,222,128,.3)"><span style="color:var(--go);font-weight:700">Next target:</span> <b>${pt.bo?"top set ":""}${fmtLoad(pt.w)} × ${pt.reps}</b>${pt.bo?` <span style="color:var(--text-2)">· back-offs about <b>${fmtLoad(pt.bo.w)} × ${pt.bo.reps}</b></span>`:""} <span style="color:var(--text-2)">· ${String(pt.why).replace(/(\S+) (\S+)$/,'<span style="white-space:nowrap">$1 $2</span>')}</span></div>`;}
     if(demoSpec(e,LOC))html+=demoTogHTML(e.id);
     html+=`<button class="hw-tog" data-tg="${e.id}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6" stroke-linecap="round" stroke-linejoin="round"/></svg>How to do it &amp; why it works</button>
-      <div class="hw-b" id="hw-${e.id}"><div class="blk"><div class="lbl how">How To Do It</div><p>${e.how}</p></div><div class="blk"><div class="lbl why">Why It Builds Muscle</div><p>${e.why}</p></div></div>`;
-    const _aggr1=!hsx&&aggrExtra(e,day)?1:0,base=exSets(e,rx)+_aggr1,xk=liftISO()+"|"+curDay+"|"+e.id;
+      <div class="hw-b" id="hw-${e.id}"><div class="blk"><div class="lbl how">How To Do It</div><p>${e.how}</p></div><div class="blk"><div class="lbl why">Why It Builds Muscle</div><p>${e.why}${e.id==="la8"&&thkAdd(e,_piso)?" That is why your "+nW(thkAdd(e,_piso))+" extra sets keep the full one-second hold on every rep: drop the load before you drop the hold.":""}</p></div></div>`;
+    const _aggr1=!hsx&&aggrExtra(e,day)?1:0,base=exSets(e,rx,_piso)+_aggr1,xk=pfKey(e.id,"");
     const rows=Math.max(base+(_extraRows[xk]||0),logged.length,1);
     html+=`<div class="sets"><table class="set-grid"><thead><tr><th>Set</th><th>Reps</th><th>Kg</th><th>RPE</th><th>1RM</th><th aria-label="Done">✓</th></tr></thead><tbody>`;
-    for(let i=0;i<rows;i++){const st=logged[i]||{},pf=(!st.r&&!st.w&&_prefill[pfKey(e.id,i)])||null,filled=st.r&&st.w,v=e1rm(st.w,st.r);
+    for(let i=0;i<rows;i++){const st=logged[i]||{},pf=(!st.r&&!st.w&&_prefill[pfKey(e.id,i)])||null,filled=okSet(st),v=e1rm(st.w,st.r);
       const sq=tm?(i===0?"top set, ":"back-off, "):"",slab=tm?(i===0?"Top":"B"+i):String(i+1),rph=fp&&fp.sets[i]?fp.sets[i].r:(tm?(i===0?e.top.reps:e.backoff.reps):"—");
       if(tm&&i===0)html+=`<tr class="set-sep" data-kind="top"><td colspan="6"><span class="tg">Top set</span> · ${e.top.reps} reps · ${rampIn()?"RIR 3 (weeks 1–3)":"RIR "+e.top.rir} · rest ${e.top.rest}</td></tr>`;
       if(tm&&i===1)html+=`<tr class="set-sep" data-kind="bo"><td colspan="6"><span class="tg">Back-offs</span> · ${e.backoff.reps} reps · RIR ${boRIR()} · rest ${e.backoff.rest} · <b class="bo-sug" data-ex="${e.id}"></b></td></tr>`;
-      html+=`<tr class="set-row${filled?" done":""}${pf?" pending":""}${tm?(i===0?" top":" bo"):""}"><td class="set-no${tm?" tb":""}">${slab}</td><td><input class="cell${st.r?" filled":""}${pf?" pending":""}" type="text" inputmode="numeric" enterkeyhint="next" autocomplete="off" placeholder="${rph}" value="${esc(st.r||(pf?pf.r:""))}" aria-label="Set ${i+1} reps, ${sq}${exn}" data-ex="${e.id}" data-i="${i}" data-f="r"></td><td><input class="cell${st.w?" filled":""}${pf?" pending":""}" type="text" inputmode="decimal" enterkeyhint="next" autocomplete="off" placeholder="${fp&&fp.sets[i]?fp.sets[i].w:"—"}" value="${esc(st.w||(pf?pf.w:""))}" aria-label="Set ${i+1} weight in kg, ${sq}${exn}" data-ex="${e.id}" data-i="${i}" data-f="w"></td><td><input class="cell${st.rpe?" filled":""}" type="text" inputmode="decimal" enterkeyhint="next" autocomplete="off" placeholder="—" value="${esc(st.rpe||"")}" aria-label="Set ${i+1} RPE, ${sq}${exn}" data-ex="${e.id}" data-i="${i}" data-f="rpe"></td><td class="e1">${v?Math.round(v)+"kg":"—"}</td><td><button class="chk${filled?" on":""}" data-chk="${e.id}" data-i="${i}" aria-label="Set ${i+1} done, ${sq}${exn}" aria-pressed="${filled?"true":"false"}">${ICON.check}</button></td></tr>`;
+      html+=`<tr class="set-row${filled?" done":""}${pf?" pending":""}${tm?(i===0?" top":" bo"):""}"><td class="set-no${tm?" tb":""}">${slab}</td><td><input class="cell${st.r?" filled":""}${pf?" pending":""}" type="text" inputmode="numeric" enterkeyhint="next" autocomplete="off" placeholder="${rph}" value="${esc(st.r||(pf?pf.r:""))}" aria-label="Set ${i+1} reps, ${sq}${exn}" data-ex="${e.id}" data-i="${i}" data-f="r"></td><td><input class="cell${st.w||st.w===0?" filled":""}${pf?" pending":""}" type="text" inputmode="decimal" enterkeyhint="next" autocomplete="off" placeholder="${fp&&fp.sets[i]?fp.sets[i].w:"—"}" value="${esc(st.w===0?0:st.w||(pf?pf.w:""))}" aria-label="Set ${i+1} weight in kg, ${sq}${exn}" data-ex="${e.id}" data-i="${i}" data-f="w"></td><td><input class="cell${st.rpe||st.rpe===0?" filled":""}" type="text" inputmode="decimal" enterkeyhint="next" autocomplete="off" placeholder="—" value="${esc(st.rpe===0?0:st.rpe||"")}" aria-label="Set ${i+1} RPE, ${sq}${exn}" data-ex="${e.id}" data-i="${i}" data-f="rpe"></td><td class="e1">${v?Math.round(v)+"kg":"—"}</td><td><button class="chk${filled?" on":""}" data-chk="${e.id}" data-i="${i}" aria-label="Set ${i+1} done, ${sq}${exn}" aria-pressed="${filled?"true":"false"}">${ICON.check}</button></td></tr>`;
     }
-    html+=`</tbody></table><div class="set-act"><button class="mini" data-add="${e.id}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14" stroke-linecap="round"/></svg>Add set</button><button class="mini" data-del="${e.id}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14" stroke-linecap="round"/></svg>Remove</button></div>${guided?guidedFootHTML():""}</div></div>`;
+    html+=`</tbody></table><div class="set-act" data-base="${base}"><button class="mini" data-add="${e.id}" aria-label="Add set, ${exn}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14" stroke-linecap="round"/></svg>Add set</button><button class="mini" data-del="${e.id}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14" stroke-linecap="round"/></svg><span>Remove</span></button></div>${guided?guidedFootHTML():""}</div></div>`;
   });
-  document.getElementById("liftBody").innerHTML=html;{const _fx=document.querySelector("#liftBody .ex");if(_fx&&!document.getElementById("setHint")){let _tm=false;try{_tm=(GYM[curDay].ex||[]).some(topOn);}catch(e){}_fx.insertAdjacentHTML("beforebegin",setHintHTML(_tm));}}aiSlotSync("debrief");
+  document.getElementById("liftBody").innerHTML=html;
+  document.querySelectorAll("#liftBody .ex").forEach(card=>{
+    syncSetTrack(card);
+    liftRemoveLabel(card.querySelector("[data-del]"));
+  });
+  {const _fx=document.querySelector("#liftBody .ex");if(_fx&&!document.getElementById("setHint")){let _tm=false;try{_tm=(GYM[curDay].ex||[]).some(topOn);}catch(e){}_fx.insertAdjacentHTML("beforebegin",setHintHTML(_tm));}}aiSlotSync("debrief");
   document.querySelectorAll("#liftBody .bo-sug").forEach(x=>boSync(x.dataset.ex));
   document.querySelectorAll("#liftBody .cell").forEach(inp=>{
     // erg-10: a tap on a filled cell selects it, so typing replaces it (iOS ignores a synchronous select); Enter, where a keyboard has it, moves to the next cell
@@ -2188,15 +2427,15 @@ function renderLiftDay(){_gridISO=liftISO();_gridTs=Date.now();const _dmo=demoDe
      inp.addEventListener("mouseup",ev=>{if(fresh()){ev.preventDefault();selAll();}}); // the pointer-up that ends the tap would otherwise put the caret back
      inp.addEventListener("click",()=>{if(fresh())selAll();});}
     inp.addEventListener("keydown",ev=>{if(ev.key!=="Enter")return;ev.preventDefault();const all=[...document.querySelectorAll("#liftBody .cell")],nx=all[all.indexOf(inp)+1];if(nx)nx.focus();else inp.blur();});
-    inp.addEventListener("input",()=>{if(liftStale()){gmDisarm();return;}gmArm();const s=ensureLiftSession(curDay),ex=inp.dataset.ex,i=+inp.dataset.i,f=inp.dataset.f,row=inp.closest("tr");s.entries[ex]=s.entries[ex]||[];s.entries[ex][i]=s.entries[ex][i]||{};const _cv=cellVal(inp);if(_cv===undefined)return;if(_cv===null)cellBad(inp);else inp.classList.remove("bad");if(row.classList.contains("pending")){const _pf=_prefill[pfKey(ex,i)];if(_pf&&_pf.c){if(f==="r"||f==="w")dropCarry(row,ex,i,inp);}else adoptRow(row,s,ex,i,inp); /* P3V2-2: an RPE typed into a carried row keeps the carried reps and kg pending; only reps or kg typed drops them */}s.entries[ex][i][f]=_cv===null?"":_cv;gmSaved(DB.save("sessions"));const st=s.entries[ex][i];inp.classList.toggle("filled",!!inp.value);rowSync(row,st);if(f==="w"&&i===0)boSync(ex);});
+    inp.addEventListener("input",()=>{if(liftStale()){gmDisarm();return;}gmArm();const s=ensureLiftSession(curDay),ex=inp.dataset.ex,i=+inp.dataset.i,f=inp.dataset.f,row=inp.closest("tr");s.entries[ex]=s.entries[ex]||[];ensureLiftRow(s.entries[ex],i);const _cv=cellVal(inp);if(_cv===undefined)return;if(_cv===null)cellBad(inp);else inp.classList.remove("bad");if(row.classList.contains("pending")){const _pf=_prefill[pfKey(ex,i)];if(_pf&&_pf.c){if(f==="r"||f==="w")dropCarry(row,ex,i,inp);}else adoptRow(row,s,ex,i,inp); /* P3V2-2: an RPE typed into a carried row keeps the carried reps and kg pending; only reps or kg typed drops them */}s.entries[ex][i][f]=_cv===null?"":_cv;gmSaved(DB.save("sessions"));const st=s.entries[ex][i];inp.classList.toggle("filled",!!inp.value);rowSync(row,st);if(f==="w"&&i===0)boSync(ex);});
     /* 17 Nov 2026: the cell's change event looks for a level or a complete week; record facts wait for the set's tick (review A-S2). The old "New PR" estimate is gone.
        A stale grid (the day has moved) drops the armed "before" too (review A-N2). */
     inp.addEventListener("change",()=>{vaultNow();if(_tickBlur)return; /* the tick blurs the cell: the tick itself reads the moments, in one toast */if(liftStale()){gmDisarm();return;}const s=findLiftSession(curDay);if(s)gmFire(s.dateISO);else gmDisarm();});
   });
   document.querySelectorAll("#liftBody .chk").forEach(b=>b.addEventListener("click",()=>{if(liftStale()){gmDisarm();return;}gmArm();const ex=b.dataset.chk,i=+b.dataset.i,row=b.closest("tr"),wIn=row&&row.querySelector('input[data-f="w"]'),rIn=row&&row.querySelector('input[data-f="r"]');
     if(wIn&&rIn&&!wIn.value.trim()&&numIn(rIn.value)>0&&wIn.placeholder==="0"){wIn.value="0";wIn.dispatchEvent(new Event("input",{bubbles:true}));} // erg-15: last time was bodyweight, so a blank Kg is 0
-    if(row&&row.classList.contains("pending")){const s0=ensureLiftSession(curDay);s0.entries[ex]=s0.entries[ex]||[];s0.entries[ex][i]=s0.entries[ex][i]||{};adoptRow(row,s0,ex,i,null);gmSaved(DB.save());rowSync(row,s0.entries[ex][i]);} // erg-02: the tick is what makes a prefilled row a logged set
-    const s=findLiftSession(curDay),st=s&&s.entries[ex]&&s.entries[ex][i];if(st&&st.r&&st.w){const exObj=GYM[curDay].ex.find(x=>x.id===ex);const sec=parseRest(restStr(exObj,i));
+    if(row&&row.classList.contains("pending")){const s0=ensureLiftSession(curDay);s0.entries[ex]=s0.entries[ex]||[];ensureLiftRow(s0.entries[ex],i);adoptRow(row,s0,ex,i,null);gmSaved(DB.save());rowSync(row,s0.entries[ex][i]);} // erg-02: the tick is what makes a prefilled row a logged set
+    const s=findLiftSession(curDay),st=s&&s.entries[ex]&&s.entries[ex][i];if(okSet(st)){const exObj=GYM[curDay].ex.find(x=>x.id===ex);const sec=parseRest(restStr(exObj,i));
       /* ---- P3 tick block (FEEL-04, FEEL-06), merged with the game layer 21 Nov 2026: the record line is the game's own moment in the tick's toast (FEEL-03 kept that way: no separate PR toast) ---- */
       {const ae=document.activeElement;if(ae&&ae.classList&&ae.classList.contains("cell")&&ae.closest&&ae.closest("#liftBody")){_tickBlur=true;try{ae.blur();}finally{_tickBlur=false;}}} // FEEL-04: the set counts, so the keyboard goes (the cell's change handler skips the game while the tick blurs)
       startRest(sec);const _lead="Set done · resting "+fmtPace(sec);
@@ -2211,13 +2450,83 @@ function renderLiftDay(){_gridISO=liftISO();_gridTs=Date.now();const _dmo=demoDe
   if(plW){plW.addEventListener("input",drawPlates);plBar.addEventListener("input",drawPlates);}
   document.querySelectorAll("#liftBody .hw-tog").forEach(b=>b.addEventListener("click",()=>{document.getElementById("hw-"+b.dataset.tg).classList.toggle("open");b.classList.toggle("open");}));
   document.querySelectorAll("#liftBody .demo-tog").forEach(b=>b.addEventListener("click",()=>demoToggle(b)));demoAttach(_dmo);
-  document.querySelectorAll("#liftBody [data-add]").forEach(b=>b.addEventListener("click",()=>{if(liftStale())return;const k=liftISO()+"|"+curDay+"|"+b.dataset.add;_extraRows[k]=(_extraRows[k]||0)+1;liftRerender(b,'#liftBody [data-add="'+b.dataset.add+'"]');}));
-  document.querySelectorAll("#liftBody [data-del]").forEach(b=>b.addEventListener("click",()=>{if(liftStale())return;const ex=b.dataset.del,k=liftISO()+"|"+curDay+"|"+ex,_sel='#liftBody [data-del="'+ex+'"]';if((_extraRows[k]||0)>0){_extraRows[k]--;{const _ex=b.closest(".ex"),_n=_ex?_ex.querySelectorAll(".set-row").length:0;if(_n)delete _prefill[pfKey(ex,_n-1)];}liftRerender(b,_sel);return;}
-    let _dc=0;{const pre=pfKey(ex,"");Object.keys(_prefill).forEach(x=>{if(x.indexOf(pre)===0&&_prefill[x]&&_prefill[x].c){delete _prefill[x];_dc++;}});} // P3V-2: a carried suggestion goes with this tap; the tap still clears the logged set below
-    {const pre=pfKey(ex,""),pk=Object.keys(_prefill).filter(x=>x.indexOf(pre)===0).sort((a,c)=>+c.slice(pre.length)-+a.slice(pre.length))[0];if(pk){delete _prefill[pk];liftRerender(b,_sel);return;}} // a prefilled row that was never ticked goes first
-    const s=findLiftSession(curDay),arr=s&&s.entries[ex];if((!arr||!arr.length)&&_dc){liftRerender(b,_sel);return;}if(!arr||!arr.length){toast("Nothing to remove — leave a row empty to skip a set",false,true);return;}
-    const last=arr[arr.length-1];if(!(last&&(last.r||last.w))){arr.pop();DB.save();liftRerender(b,_sel);return;}
-    const prev=arr.map(x=>Object.assign({},x)),n=arr.length,_d=curDay,_i=liftISO(),_l=LOC;arr.pop();DB.save();liftRerender(b,_sel);undoToast("Set "+n+" cleared",()=>{const s2=findSess(_i,_d,_l);if(!s2){toast("Nothing to restore — that day’s log is gone",false,true);return false;}s2.entries[ex]=prev;DB.save();if(curDay===_d&&liftISO()===_i&&LOC===_l&&document.querySelector("#view-lift.active"))liftRerender(null,null);});}));
+  document.querySelectorAll("#liftBody [data-add]").forEach(b=>b.addEventListener("click",()=>{
+    if(liftStale())return;
+    const ex=b.dataset.add,rows=b.closest(".ex").querySelectorAll(".set-row").length;
+    // A saved set may already extend past the prescription after a reload.
+    _extraRows[pfKey(ex,"")]=rows-Number(b.parentElement.dataset.base)+1;
+    liftRerender(b,'#liftBody [data-add="'+ex+'"]');
+  }));
+  document.querySelectorAll("#liftBody [data-del]").forEach(b=>b.addEventListener("click",()=>removeLiftSet(b)));
+}
+// Entering or restoring a later row must not turn unfilled sets into nulls on export.
+function ensureLiftRow(sets,i){
+  for(let j=0;j<=i;j++)if(!sets[j])sets[j]={};
+}
+function liftRowUsed(st){
+  return !!st&&["r","w","rpe"].some(k=>st[k]!=null&&String(st[k]).trim()!=="");
+}
+// The label and the tap use the same rule. An extra row comes first, then an explicit
+// Fill suggestion. A carry from a tick goes away with the last entered set.
+function liftRemoveTarget(b){
+  const ex=b.dataset.del,session=findLiftSession(curDay),arr=session&&session.entries[ex]||[];
+  const rows=b.closest(".ex").querySelectorAll(".set-row").length,base=Number(b.parentElement.dataset.base);
+  const key=pfKey(ex,""),extra=rows-base;
+  let i=rows-1,kind="";
+  if(extra>0)kind=liftRowUsed(arr[i])?"set":"row";
+  else{
+    for(;i>=0;i--){const p=_prefill[key+i];if(p&&!p.c){kind="hint";break;}}
+    if(!kind){
+      for(i=rows-1;i>=0;i--)if(liftRowUsed(arr[i])){kind="set";break;}
+    }
+  }
+  return {ex,session,arr,key,extra,i,kind};
+}
+function liftRemoveLabel(b){
+  if(!b)return;
+  const {i,kind}=liftRemoveTarget(b),n=i+1;
+  const cell=b.closest(".ex").querySelectorAll(".set-no")[i];
+  const ref=cell&&cell.classList.contains("tb")?cell.textContent:"";
+  const text=kind==="set"?"Remove "+(ref||"set "+n):kind==="row"?"Remove row "+(ref||n):kind==="hint"?"Clear hint "+(ref||n):"Remove";
+  // axKey uses data attributes to restore keyboard focus. Only the label changes, never the button's identity.
+  const label=b.querySelector("span"),name=text+(ref?", set "+n:"")+", "+b.closest(".ex").querySelector(".ex-nm").textContent;
+  if(label.textContent!==text)label.textContent=text;
+  if(b.getAttribute("aria-label")!==name)b.setAttribute("aria-label",name);
+}
+function removeLiftSet(b){
+  if(liftStale())return;
+  const {ex,session,arr,key,extra,i,kind}=liftRemoveTarget(b),sel='#liftBody [data-del="'+ex+'"]';
+  const redraw=()=>liftRerender(b,sel);
+  if(extra>0){
+    _extraRows[key]=extra-1;
+    delete _prefill[key+i];
+    if(kind==="row"){
+      if(arr.length===i+1){arr.pop();DB.save();}
+      redraw();return;
+    }
+  }else{
+    let cleared=false;
+    Object.keys(_prefill).forEach(k=>{if(k.startsWith(key)&&_prefill[k].c){delete _prefill[k];cleared=true;}});
+    if(kind==="hint"){delete _prefill[key+i];redraw();return;}
+    if(!kind){if(cleared)redraw();else toast("Nothing to remove — leave a row empty to skip a set",false,true);return;}
+  }
+  const last=Object.assign({},arr[i]),day=curDay,iso=liftISO(),loc=LOC;
+  // Keep every other row at its original index, including the top set and back-offs.
+  arr[i]={};
+  while(arr.length&&!liftRowUsed(arr[arr.length-1]))arr.pop();
+  DB.save();redraw();
+  undoToast("Set "+(i+1)+" cleared",()=>{
+    const live=findSess(iso,day,loc),sets=live&&live.entries[ex];
+    if(!sets||(live!==session&&(!session.id||live.id!==session.id))){
+      toast("Nothing to restore — that day’s log is gone",false,true);return false;
+    }
+    if(liftRowUsed(sets[i])){
+      toast("Set "+(i+1)+" has a new entry. Kept your changes.",false,true);return false;
+    }
+    delete _prefill[key+i];
+    ensureLiftRow(sets,i);sets[i]=last;DB.save();
+    if(curDay===day&&liftISO()===iso&&LOC===loc&&document.querySelector("#view-lift.active"))liftRerender(document.querySelector(sel),sel);
+  });
 }
 /* Rows shared by the tick and the cells: a prefilled row (Fill) is only a suggestion until the lifter ticks it or edits a cell. */
 /* P3 FEEL-03: the PR message, read by the tick and by the cell change (same words as before). */
@@ -2227,7 +2536,25 @@ function liftCarry(row,ex,i,st){try{if(!row||!st||row.classList.contains("top")|
   const nx=rows.slice(k+1).find(r=>{const c=r.querySelector(".cell"),j=c?+c.dataset.i:-1,lg=arr[j];return !(lg&&(lg.r||lg.w||lg.rpe));});if(!nx||nx.classList.contains("top")||nx.classList.contains("bo")||nx.classList.contains("pending"))return;
   const rc=nx.querySelector('.cell[data-f="r"]'),wc=nx.querySelector('.cell[data-f="w"]');if(!rc||!wc||[...nx.querySelectorAll(".cell")].some(c=>c.value.trim()!==""))return;const j=+rc.dataset.i;
   _prefill[pfKey(ex,j)]={r:String(st.r),w:String(st.w),c:1};nx.classList.add("pending");rc.value=String(st.r);wc.value=String(st.w);rc.classList.add("pending");wc.classList.add("pending");}catch(e){}}
-function rowSync(row,st){try{aiSlotSync("debrief");}catch(e){}const v=e1rm(st.w,st.r),e1=row.querySelector(".e1");if(e1)e1.textContent=v?Math.round(v)+"kg":"—";const chk=row.querySelector(".chk");if(!chk)return;const _on=!!(st.r&&st.w);if(chk.classList.contains("on")!==_on)chk.classList.toggle("on",_on);if(row.classList.contains("done")!==_on)row.classList.toggle("done",_on);}
+// The strip mirrors the actual set grid, including extra rows and unaccepted suggestions.
+function syncSetTrack(card){
+  if(!card)return;
+  const track=card.querySelector(".set-track"),rows=card.querySelectorAll(".set-row");
+  if(!track||!rows.length)return;
+  let done=0;
+  rows.forEach((row,i)=>{
+    const bar=track.children[i]||track.appendChild(document.createElement("i"));
+    const logged=row.classList.contains("done");
+    bar.classList.toggle("logged",logged);
+    if(logged)done++;
+  });
+  while(track.children.length>rows.length)track.lastElementChild.remove();
+  track.dataset.count=done+"/"+rows.length;
+  track.toggleAttribute("data-full",done===rows.length);
+  track.setAttribute("aria-valuenow",done);
+  track.setAttribute("aria-valuemax",rows.length);
+}
+function rowSync(row,st){try{aiSlotSync("debrief");}catch(e){}const v=e1rm(st.w,st.r),e1=row.querySelector(".e1");if(e1)e1.textContent=v?Math.round(v)+"kg":"—";const chk=row.querySelector(".chk");if(!chk)return;const _on=okSet(st);if(chk.classList.contains("on")!==_on)chk.classList.toggle("on",_on);if(row.classList.contains("done")!==_on){row.classList.toggle("done",_on);syncSetTrack(row.closest(".ex"));}liftRemoveLabel(row.closest(".ex").querySelector("[data-del]"));}
 /* P3V-1: editing a cell of a carried suggestion (c:1) drops the suggestion instead of adopting it: the other carried cell empties, so only what was typed is logged, as on an empty row. Only the tick adopts a carried set. */
 function dropCarry(row,ex,i,except){row.classList.remove("pending");delete _prefill[pfKey(ex,i)];row.querySelectorAll(".cell").forEach(c=>{if(c===except){c.classList.remove("pending");return;}if(c.classList.contains("pending")){c.classList.remove("pending");c.value="";}});}
 function adoptRow(row,se,ex,i,except){row.classList.remove("pending");delete _prefill[pfKey(ex,i)];row.querySelectorAll(".cell").forEach(c=>{c.classList.remove("pending");if(c===except)return;const v=cellVal(c);if(typeof v==="string"&&v!==""){se.entries[ex][i][c.dataset.f]=v;c.classList.add("filled");}});}
@@ -2236,7 +2563,68 @@ function adoptRow(row,se,ex,i,except){row.classList.remove("pending");delete _pr
    movements (window.EXDEMO.map; key = the exercise id at the gym, "home:"+id for its home version). Without those files the build is as before:
    demoSpec() is null and no card carries a control. One demo at a time, kept in memory only (_demo): no stored key, nothing in BACKUP_KEYS.
    A re-render, another day, the other place, another tab and a hidden page all stop it; a re-render of the same card puts it back. */
-var _demo={id:null,h:null,key:null,sp:null,user:false,slow:false,vis:true,reduced:false,io:null,ph:[],pi:-1};
+var _demo={id:null,h:null,key:null,sp:null,user:false,slow:false,vis:true,reduced:false,io:null,ph:[],pi:-1,d3:false,form:null,no3:false,n:0,want:null,hold:0,tot:1,tk:0};
+/* v20: the 3D figure (src/demo/ex3d.js, window.EX3D; clips in demo3d/ beside the page, loaded when a card is opened). The drawn figure starts at once
+   and is replaced at the same moment of the same tempo when the clip has arrived; with no clip, no WebGL, no connection or a lost picture it simply
+   stays. The 3D figure adds the common mistakes: a tap shows one, a second tap goes back to the correct form. Nothing is stored. */
+function demo3dOK(key){try{return !window.__CB_3D_OFF&&!!(window.EX3D&&EX3D.can(key));}catch(e){return false;}}
+const DEMO_HINT="Drag to turn the figure. An animated guide: the written cue is the rule.";
+const DEMO_HINT3="Drag to turn. Double-tap to zoom in or out. The written cue is the rule.";
+const DEMO_GAP="The 3D figure did not load, so the drawn figure stays. Close this card and open it again to try once more.";
+/* the note under the Working line: set, made or taken away */
+function demoNote(box,txt){let n=box.querySelector(".demo-note");if(!txt){if(n)n.remove();return;}if(!n){const w=box.querySelector(".demo-work");if(!w)return;n=document.createElement("div");n.className="demo-note";w.insertAdjacentElement("afterend",n);}n.textContent=txt;n.style.visibility="";}
+/* the box keeps the height H it had: what the 3D figure would have filled becomes a gap, with one line saying why when the line fits */
+function demoHold(box,H){try{let g=box.querySelector(".demo-gap");if(g)g.remove();_demo.hold=0;const d=Math.round(H-box.getBoundingClientRect().height);if(!(H>0)||d<2)return;
+  g=document.createElement("div");g.className="demo-gap";g.style.minHeight=d+"px";g.textContent=DEMO_GAP;const hi=box.querySelector(".demo-hint");if(hi)box.insertBefore(g,hi);else box.appendChild(g);
+  if(box.getBoundingClientRect().height-H>1)g.textContent=""; /* words that need more room than the gap has would move the page */
+  _demo.hold=H;}catch(x){}}
+/* the slider follows the figure: one rep from left to right */
+function demoTick(){try{const h=_demo.h,sk=_demo.id&&document.querySelector("#demo-"+_demo.id+" .demo-seek");if(!h||!sk||document.hidden)return;const T=_demo.tot||1,v=Math.round(((h.time()%T)/T)*1000);if(+sk.value!==v)sk.value=v;demoSay(sk);demoView(sk);heatTick(sk.parentNode);}catch(e){}}
+/* a held position reads "Hold": the word "Pause" belongs to the button. Only what is shown changes, never the movement's own data */
+function demoCue(c){return c==="Pause"?"Hold":(c||"");}
+/* X in the tempo: as fast as he can, so no seconds are shown for that phase */
+function demoFast(p){const slot=p.k0===0&&p.k1===1?0:(p.k0===1&&p.k1===1?1:(p.k0===1&&p.k1===0?2:3));return /x/i.test(String((_demo.sp&&_demo.sp.tempo)||"").split("/")[slot]||"");}
+/* the slider's place in words: the cue and the second of it ("Lower, 2 of 5 seconds"). A short hold with no words of its own belongs to the cue before it, as on the screen */
+function demoPlace(){const P=_demo.ph||[],n=P.length;if(!n||!_demo.h)return "";const x=_demo.h.time()%(_demo.tot||1);let i=P.findIndex(p=>x<p.t0+p.d);if(i<0)i=n-1;let p=P[i],at=x-p.t0;if(!p.cue&&!p.s){p=P[(i+n-1)%n];at=p.d;}
+  const s=Math.round(p.s*10)/10;return (demoCue(p.cue)||"Hold")+(s>0?", "+(demoFast(p)?"fast":Math.min(s,Math.floor(at+1e-6)+1)+" of "+s+(s===1?" second":" seconds")):"")+heatSay();}
+function heatSay(){try{const h=_demo.d3&&_demo.h.state().heat;return h?", load "+heatWord(h.load):"";}catch(e){return "";}}
+/* written only when the words change, about once a second, so a screen reader is not flooded */
+function demoSay(sk){const t=demoPlace();if(t&&sk.getAttribute("aria-valuetext")!==t)sk.setAttribute("aria-valuetext",t);}
+/* the way out of a turned or zoomed 3D view: on the figure's corner, there only while it is needed, and nothing else moves for it */
+function demoView(sk){const box=sk.parentNode,h=_demo.h,on=!!(h.turned&&h.turned());let b=box.querySelector(".demo-view");if(on===!!b)return;if(!on){const f=document.activeElement===b;b.remove();if(f)sk.focus({preventScroll:true});return;}
+  b=document.createElement("button");b.type="button";b.className="demo-view";b.textContent="Reset view";b.addEventListener("click",()=>{if(_demo.h&&_demo.h.reset)_demo.h.reset();demoTick();});sk.insertAdjacentElement("beforebegin",b);}
+/* K109: the load through the rep. A strip over the slider (one rep, left to right) and a key under the cue; both only with the 3D figure, their place is kept while it loads */
+const HEAT_K={lift:"Lifting",lower:"Lowering",hold:"Hold"};
+function heatCss(c){return "rgb("+c.map(x=>Math.round(255*x)).join(",")+")";}
+function heatHTML(){const row=(k,t)=>'<div class="dh-r" data-hk="'+k+'"><span>'+t+'</span><i style="background:linear-gradient(90deg,'+[0,.5,1].map(x=>heatCss(EX3D.ramp(k,x))).join(",")+')"></i></div>';
+  return '<div class="demo-heat" style="visibility:hidden"><div class="dh-key" aria-hidden="true"><div class="dh-r dh-e"><span>Load on the muscle</span><small><span>light</span><span>heavy</span></small></div>'+row("lift","<b>Lifting</b> or holding")+row("lower","<b>Lowering</b>")+'</div><div class="dh-t">The colour shifts as the load on the muscle rises and falls. Effort is how hard the muscle has to be driven: lowering the same weight takes less than lifting it. Both are estimates from leverage, not measured.</div></div>';}
+function heatStrip(box){const s=box.querySelector(".demo-load"),M=(window.EX3D_MAP||{})[_demo.key],T=_demo.tot||1,n=60,st=[];if(!s||!M)return;
+  for(let i=0;i<=n;i++){const h=EX3D.heat(M.c,{ph:_demo.ph,total:T},Math.min(.9999,i/n)*T);if(!h)return;st.push(heatCss(h.rgb)+" "+(100*i/n).toFixed(1)+"%");}
+  s.style.background="linear-gradient(90deg,"+st.join(",")+")";}/* shown and hidden by heatTick alone */
+function heatMeters(){return '<div class="dh-ms" aria-hidden="true" style="visibility:hidden">'+[["load","Load"],["effort","Effort"]].map(m=>'<div class="dh-m" data-hm="'+m[0]+'"><span>'+m[1]+' <b></b></span><i><u></u></i></div>').join("")+'</div>';}
+function heatWord(l,k){return l>=.75?(k==="effort"?"high":"heavy"):l>=.45?"medium":(k==="effort"?"low":"light");}
+function heatTick(box){const e=box.querySelector(".demo-heat"),s=box.querySelector(".demo-load");if(!e||!_demo.d3||!_demo.h||!_demo.h.state)return;const h=_demo.h.state().heat,v=h?"":"hidden";const ms=box.querySelector(".dh-ms");[e,s,ms].forEach(x=>{if(x&&x.style.visibility!==v)x.style.visibility=v;});const w=box.querySelector(".dh-now");if(!h){if(w)w.textContent="";return;}
+  const t=HEAT_K[h.kind];if(ms)ms.querySelectorAll(".dh-m").forEach(m=>{const l=h[m.dataset.hm],b=m.querySelector("b"),u=m.querySelector("u"),x=heatWord(l,m.dataset.hm);if(b.textContent!==x)b.textContent=x;u.style.width=Math.round(100*l)+"%";u.style.background=heatCss(h.rgb);});if(w&&w.textContent!==t){w.textContent=t;e.querySelectorAll("[data-hk]").forEach(x=>x.classList.toggle("on",x.dataset.hk===(h.kind==="lower"?"lower":"lift")));}}
+function demoForms(key){const M=(window.EX3D_MAP||{})[key];return M?M.x:[];}
+function demoFormHTML(key){const x=demoForms(key);return x.length?'<div class="demo-fx" role="group" aria-label="Common mistakes"><div class="demo-fxh">Common mistakes <span>tap one to see it</span></div>'+x.map(m=>'<button type="button" class="demo-fxb" data-fx="'+esc(m[0])+'" aria-pressed="false" disabled>'+esc(m[1])+'</button>').join("")+'</div>':"";}
+function demoForm(id){const b=document.querySelector("#liftBody .demo-b:not([hidden])");if(!b||!_demo.d3||!_demo.h)return;_demo.form=_demo.form===id?null:id;_demo.h.form(_demo.form);
+  b.querySelectorAll(".demo-fxb").forEach(x=>x.setAttribute("aria-pressed",x.dataset.fx===_demo.form?"true":"false"));
+  const w=b.querySelector(".demo-work"),m=demoForms(_demo.key).find(x=>x[0]===_demo.form);if(w){if(!w.dataset.ok)w.dataset.ok=w.innerHTML;w.classList.toggle("bad",!!m);w.innerHTML=m?"Mistake shown: <b>"+esc(m[1])+"</b>":w.dataset.ok;}}
+/* the 3D figure takes the drawn one's place; h is a figure kept through a re-render, or absent */
+function demo3dOn(box,h){_demo.d3=true;_demo.h=h;const M=(window.EX3D_MAP||{})[_demo.key]||{},hi=box.querySelector(".demo-hint");
+  if(M.n)demoNote(box,M.n); /* its place was kept from the opening, so nothing below it moves */
+  if(hi)hi.textContent=DEMO_HINT3;box.classList.add("d3");heatStrip(box);box.querySelectorAll(".demo-fxb").forEach(b=>{b.disabled=false;b.addEventListener("click",()=>demoForm(b.dataset.fx));});}
+/* the clip cannot be shown: the drawn figure stays, and this opening of the card does not ask again (a re-render would change the box's height twice under the thumb) */
+function demo3dOff(box){_demo.no3=true;if(!box)return;const H=box.getBoundingClientRect().height,f=box.querySelector(".demo-fx"),h=box.querySelector(".demo-hint");if(f)f.remove();{const k=box.querySelector(".demo-heat"),s=box.querySelector(".demo-load"),w=box.querySelector(".dh-now"),m=box.querySelector(".dh-ms");if(k)k.remove();if(s)s.style.visibility="hidden";if(m)m.style.visibility="hidden";if(w)w.textContent="";}/* the strip keeps its empty place: Pause and Slow stand under it */if(h)h.textContent=DEMO_HINT;
+  demoNote(box,(_demo.sp&&_demo.sp.note)||"");demoHold(box,H);} /* on a weak signal the answer can come while he logs a set below, or while he watches the figure: the box keeps its height, so nothing on the screen moves */
+function demo3dUp(id,key,label){const n=_demo.n,live=()=>_demo.n===n&&_demo.id===id&&_demo.key===key&&!!_demo.h&&!_demo.d3,box=()=>document.getElementById("demo-"+id);
+  EX3D.load(key).then(set=>{if(!live())return;const b=box(),old=_demo.h,host=b.querySelector(".demo-host"),sp=_demo.sp;let h=null;
+    try{h=EX3D.mount(host,set,{tl:window.ExDemo.timeline(sp),m:sp.m,m2:sp.m2,height:DEMO_H3,time:old.time(),reduced:_demo.reduced,speed:_demo.slow?.5:1,onPhase:demoPhase,label:label,onLost:()=>demo3dLost(id,key)});}catch(x){while(host.childNodes.length>1)host.removeChild(host.lastChild);demo3dOff(b);return;}
+    old.destroy();demo3dOn(b,h);if(_demo.want){const f=_demo.want;_demo.want=null;demoForm(f);}demoSync();demoTick();}).catch(()=>{if(live())demo3dOff(box());});}
+/* the phone took the picture's memory back: close and open again on the drawn figure */
+var _demoNo3d=false;
+function demo3dLost(id,key){if(_demo.id!==id||_demo.key!==key||!_demo.d3)return;const b=document.getElementById("demo-"+id),o={t:_demo.h.time(),user:_demo.user,slow:_demo.slow,hold:b?b.getBoundingClientRect().height:0};_demoNo3d=true;try{demoOpen(id,o);_demo.no3=true;}finally{_demoNo3d=false;}}
+const DEMO_H=230,DEMO_H3=280;
 function demoLib(){try{return !!(window.ExDemo&&window.EXDEMO&&window.EXDEMO.map);}catch(e){return false;}}
 /* the map key for an exercise: its home movement at home when one exists, else the gym movement */
 function demoKey(e,loc){const id=e&&e.id;if(!id)return "";const hk="home:"+id;return (loc==="home"&&HOME_SUB[id]&&demoLib()&&window.EXDEMO.map[hk])?hk:id;}
@@ -2251,41 +2639,68 @@ function demoTogHTML(id){return `<button type="button" class="demo-tog" data-dem
 /* the live cue line: the phase's cue and its seconds from the tempo ("Lower to mid-chest · 3 s"); "fast" for an X */
 function demoPhase(cue,s){const c=document.querySelector("#liftBody .demo-cue");if(!c||(!cue&&!s))return;const ph=_demo.ph||[];let j=-1;
   for(let n=1;n<=ph.length;n++){const i=(_demo.pi+n+ph.length)%ph.length;if(ph[i].cue===cue&&ph[i].s===s){j=i;break;}}
-  if(j>=0)_demo.pi=j;const p=ph[j>=0?j:0]||{},slot=p.k0===0&&p.k1===1?0:(p.k0===1&&p.k1===1?1:(p.k0===1&&p.k1===0?2:3)),part=String((_demo.sp&&_demo.sp.tempo)||"").split("/")[slot],fast=/x/i.test(part||"");
-  c.textContent=(cue||(s?"Hold":""))+(s?" ·\u00a0"+(fast?"fast":(Math.round(s*10)/10)+"\u00a0s"):""); /* no-break spaces: a line may break before the dot, never between the number and its unit */}
+  if(j>=0)_demo.pi=j;const p=ph[j>=0?j:0]||{},fast=demoFast(p);
+  c.textContent=(demoCue(cue)||(s?"Hold":""))+(s?" ·\u00a0"+(fast?"fast":(Math.round(s*10)/10)+"\u00a0s"):""); /* no-break spaces: a line may break before the dot, never between the number and its unit */}
 /* running only while the box is on screen, the page is visible and the lifter has not paused it; under reduced motion it never runs (Step instead) */
 function demoSync(){const h=_demo.h;if(!h||_demo.reduced)return;const want=_demo.vis&&!document.hidden&&!_demo.user;if(want&&!h.playing())h.play();else if(!want&&h.playing())h.pause();}
 function demoOpen(id,rs){const tg=document.querySelector('#liftBody .demo-tog[data-demo="'+id+'"]'),box=document.getElementById("demo-"+id),day=GYM[curDay],e=day&&day.ex.find(x=>x.id===id),sp=e&&demoSpec(e,LOC);
   if(!tg||!box||!sp)return false;demoClose();
-  const reduced=!motionOK(),m=(sp.m||[]).join(", "),m2=(sp.m2||[]).join(", ");
+  const reduced=!motionOK(true),k3=demoKey(e,LOC),tall=demo3dOK(k3),can3=tall&&!_demoNo3d&&!(rs&&rs.no3),keep=can3&&rs&&rs.h3&&rs.key===k3&&rs.reduced===reduced?rs.h3:null,m=(sp.m||[]).join(", "),m2=(sp.m2||[]).join(", "),n3=can3&&!keep?(((window.EX3D_MAP||{})[k3]||{}).n||""):"";
   box.hidden=false; // visible before the canvas is measured
-  box.innerHTML='<div class="demo-host"></div><div class="demo-cue" aria-hidden="true"></div>'
-    +'<div class="demo-work">Working: <b>'+esc(m||"the whole body")+'</b>'+(m2?' · also '+esc(m2):"")+'</div>'+(sp.note?'<div class="demo-note">'+esc(sp.note)+'</div>':"")
+  box.innerHTML='<div class="demo-host"></div>'+(tall?'<div class="dh-now" aria-hidden="true"></div>'+heatMeters()+'<div class="demo-load" aria-hidden="true" style="visibility:hidden"></div>':"")+'<input type="range" class="demo-seek" min="0" max="1000" step="1" value="0" aria-label="Moment in the movement">'
     +'<div class="demo-ctl">'+(reduced?'<button type="button" class="demo-btn" data-dc="step">Step</button>':'<button type="button" class="demo-btn" data-dc="play">Pause</button><button type="button" class="demo-btn" data-dc="slow" aria-pressed="false">Slow</button>')+'</div>'
-    +'<div class="demo-hint">Drag to turn the figure. An animated guide: the written cue is the rule.</div>';
-  _demo.id=id;_demo.key=demoKey(e,LOC);_demo.sp=sp;_demo.reduced=reduced;_demo.user=!!(rs&&rs.user)&&!reduced;_demo.slow=!!(rs&&rs.slow)&&!reduced;_demo.vis=true;_demo.pi=-1;
+    +'<div class="demo-cue" aria-hidden="true"></div>'
+    +'<div class="demo-work" aria-live="polite">Working: <b>'+esc(m||"the whole body")+'</b>'+(m2?' · also '+esc(m2):"")+'</div>'+(n3?'<div class="demo-note" style="visibility:hidden">'+esc(n3)+'</div>':(sp.note?'<div class="demo-note">'+esc(sp.note)+'</div>':""))
+    +(can3?demoFormHTML(k3)+heatHTML():"")+'<div class="demo-hint">'+(can3&&!keep?"The 3D figure is loading. An animated guide: the written cue is the rule.":DEMO_HINT)+'</div>';
+  if(tall)box.querySelector(".demo-host").style.minHeight=DEMO_H3+"px"; // the box keeps its height when the 3D figure takes over
+  _demo.id=id;_demo.key=demoKey(e,LOC);_demo.sp=sp;_demo.reduced=reduced;_demo.user=!!(rs&&rs.user);_demo.slow=!!(rs&&rs.slow);_demo.vis=true;_demo.pi=-1;_demo.no3=!!(rs&&rs.no3);_demo.n++;_demo.want=can3&&!keep&&rs&&rs.form||null;_demo.hold=0;
   tg.setAttribute("aria-expanded","true");tg.classList.add("open");
-  try{_demo.ph=window.ExDemo.timeline(sp).ph;
-    _demo.h=window.ExDemo.mount(box.querySelector(".demo-host"),sp,{height:230,autoplay:false,reduced:reduced,speed:_demo.slow?.5:1,onPhase:demoPhase,label:"Animated demonstration: "+sp.name+". Tempo: "+demoTempoWords(sp.tempo)+"."});
+  const label="Animated demonstration: "+sp.name+". Tempo: "+demoTempoWords(sp.tempo)+".";
+  try{const TL=window.ExDemo.timeline(sp);_demo.ph=TL.ph;_demo.tot=TL.total>0?TL.total:1;
+    if(keep){box.querySelector(".demo-host").appendChild(keep.canvas);demo3dOn(box,keep);keep.setSpeed(_demo.slow?.5:1);keep.seek(rs.t);if(rs.form){_demo.form=null;demoForm(rs.form);}}
+    else _demo.h=window.ExDemo.mount(box.querySelector(".demo-host"),sp,{height:tall?DEMO_H3:DEMO_H,autoplay:false,reduced:reduced,speed:_demo.slow?.5:1,onPhase:demoPhase,label:label});
   }catch(x){_demo.h=null;box.innerHTML='<div class="demo-hint">The demonstration could not start on this device. The written cue is the rule.</div>';return true;}
   const pp=box.querySelector('[data-dc="play"]'),sl=box.querySelector('[data-dc="slow"]'),st=box.querySelector('[data-dc="step"]');
   if(pp){const lab=()=>{pp.textContent=_demo.user?"Play":"Pause";};lab();pp.addEventListener("click",()=>{_demo.user=!_demo.user;lab();demoSync();});} // the button names the action on offer: Pause while it plays, Play while it is paused
   if(sl){sl.setAttribute("aria-pressed",_demo.slow?"true":"false");sl.addEventListener("click",()=>{_demo.slow=!_demo.slow;sl.setAttribute("aria-pressed",_demo.slow?"true":"false");if(_demo.h)_demo.h.setSpeed(_demo.slow?.5:1);});}
-  if(st)st.addEventListener("click",()=>{if(_demo.h)_demo.h.step();});
-  if(rs&&rs.t&&_demo.h)_demo.h.seek(rs.t);
+  if(st)st.addEventListener("click",()=>{if(_demo.h){_demo.h.step();demoTick();}});
+  const sk=box.querySelector(".demo-seek");
+  if(sk)sk.addEventListener("input",()=>{const h=_demo.h;if(!h)return;const T=_demo.tot||1,t=h.time();if(!_demo.reduced&&!_demo.user){_demo.user=true;if(pp)pp.textContent="Play";demoSync();} /* a hand on the slider pauses the figure; Play carries on from that moment */
+    h.seek(t-(t%T)+Math.min(.999,(+sk.value||0)/1000)*T);demoSay(sk);heatTick(box);});
+  if(_demo.tk)clearInterval(_demo.tk);_demo.tk=setInterval(demoTick,100);
+  if(rs&&rs.t&&_demo.h&&!keep)_demo.h.seek(rs.t);
+  if(can3&&!keep)demo3dUp(id,k3,label);
   try{if(window.IntersectionObserver){_demo.io=new IntersectionObserver(es=>{const en=es[es.length-1];_demo.vis=!!(en&&en.isIntersecting&&en.intersectionRatio>=.2);demoSync();},{threshold:[0,.2,.4,1]});_demo.io.observe(box);}}catch(x){_demo.io=null;}
-  demoSync();
+  demoSync();if(rs&&rs.hold&&!can3)demoHold(box,rs.hold);demoTick();
   if(!rs){try{const r=box.getBoundingClientRect();if(r.bottom>window.innerHeight)box.scrollIntoView({block:"nearest"});}catch(x){}} // a tap opens it fully in view
   return true;}
-function demoClose(){const id=_demo.id,h=_demo.h;if(_demo.io){try{_demo.io.disconnect();}catch(e){}_demo.io=null;}
-  if(h){try{h.destroy();}catch(e){}}
+function demoClose(keep){const id=_demo.id,h=_demo.h;if(_demo.io){try{_demo.io.disconnect();}catch(e){}_demo.io=null;}if(_demo.tk){clearInterval(_demo.tk);_demo.tk=0;}
+  if(h&&keep!==true){try{h.destroy();}catch(e){}}
   const box=id&&document.getElementById("demo-"+id),tg=id&&document.querySelector('#liftBody .demo-tog[data-demo="'+id+'"]');
   if(box){box.innerHTML="";box.hidden=true;}if(tg){tg.setAttribute("aria-expanded","false");tg.classList.remove("open");}
-  _demo.h=null;_demo.id=null;_demo.key=null;_demo.sp=null;_demo.user=false;_demo.slow=false;_demo.ph=[];_demo.pi=-1;return id;}
+  _demo.h=null;_demo.id=null;_demo.key=null;_demo.sp=null;_demo.user=false;_demo.slow=false;_demo.ph=[];_demo.pi=-1;_demo.d3=false;_demo.form=null;_demo.no3=false;_demo.hold=0;return id;}
 function demoToggle(tg){const id=tg.dataset.demo;if(_demo.id===id)demoClose();else demoOpen(id);}
 /* a re-render of the day: stop the figure first, and after the redraw put the same exercise's demo back (at the same moment when it is the same movement) */
-function demoDetach(){try{const o=_demo.id&&_demo.h?{id:_demo.id,key:_demo.key,t:_demo.h.time(),user:_demo.user,slow:_demo.slow}:null;demoClose();return o;}catch(x){return null;}}
-function demoAttach(o){try{if(!o||!o.id)return;const e=((GYM[curDay]||{}).ex||[]).find(x=>x.id===o.id);if(!e)return;demoOpen(o.id,demoKey(e,LOC)===o.key?{t:o.t,user:o.user,slow:o.slow}:{user:o.user,slow:o.slow});}catch(x){}}
+function demoDetach(){try{const o=_demo.id&&_demo.h?{id:_demo.id,key:_demo.key,t:_demo.h.time(),user:_demo.user,slow:_demo.slow,form:_demo.form||_demo.want,reduced:_demo.reduced,no3:_demo.no3,hold:_demo.no3?_demo.hold:0,h3:_demo.d3?_demo.h:null}:null;if(o&&o.h3){o.h3.pause();demoClose(true);}else demoClose();return o;}catch(x){return null;}}
+function demoAttach(o){try{if(!o||!o.id)return;const e=((GYM[curDay]||{}).ex||[]).find(x=>x.id===o.id);if(e)demoOpen(o.id,demoKey(e,LOC)===o.key?{t:o.t,user:o.user,slow:o.slow,key:o.key,form:o.form,reduced:o.reduced,no3:o.no3,hold:o.hold,h3:o.h3}:{user:o.user,slow:o.slow});}catch(x){}
+  if(o&&o.h3&&_demo.h!==o.h3)try{o.h3.destroy();}catch(x){}} // a 3D figure that found no card again is let go
+/* A live motion preference change replaces the controls. Preserve the exercise,
+   playhead, pause and speed. Keep keyboard focus on the corresponding control. */
+function demoMotionChanged(){
+  if(!_demo.h||_demo.reduced!==motionOK(true))return;
+  const id=_demo.id,box=document.getElementById("demo-"+id),active=document.activeElement;
+  const inside=box&&box.contains(active),seek=inside&&active.classList.contains("demo-seek");
+  demoAttach(demoDetach());
+  if(inside&&_demo.id===id){
+    const control=(seek&&box.querySelector(".demo-seek"))||box.querySelector(_demo.reduced?'[data-dc="step"]':'[data-dc="play"]');
+    if(control)control.focus({preventScroll:true});
+  }
+}
+try{
+  const media=window.matchMedia("(prefers-reduced-motion: reduce)");
+  if(media.addEventListener)media.addEventListener("change",demoMotionChanged);
+  else if(media.addListener)media.addListener(demoMotionChanged);
+}catch(e){}
 document.addEventListener("visibilitychange",()=>{try{demoSync();}catch(e){}});
 window.addEventListener("pagehide",()=>{try{if(_demo.h)_demo.h.pause();}catch(e){}});window.addEventListener("pageshow",()=>{try{demoSync();}catch(e){}});
 /* erg-08: re-draw the day and put back what the lifter had open (How to do it, Today's rules, the plate calculator) and the place under the finger. */
@@ -2449,14 +2864,40 @@ function k53First(key){let d=dateAdd(p22End(),1);for(let i=0;i<14;i++,d=dateAdd(
 function k53Txt(){const nm=id=>{let r=id;Object.keys(GYM).forEach(k=>GYM[k].ex.forEach(e=>{if(e.id===id)r=e.name;}));return r;},t=todayISO();
   return Object.keys(K53_ADD).map(id=>{const key=k53DayOf(id),d=k53First(key);return nW(K53_ADD[id])+" more "+nm(id)+" sets on "+((GYM[key]&&GYM[key].name)||key)+(t>=d?" since ":" from ")+dS(d);}).join(" and ");}
 /* the day's lift carries a K53 exercise (the leave copy says so, because leave itself adds no sets) */
-function k53Day(iso){iso=iso||todayISO();const key=liftKeyFor(iso);return !!(key&&k53On(iso)&&GYM[key]&&GYM[key].ex.some(e=>K53_ADD[e.id]));}
+function k53Day(iso,k){iso=iso||todayISO();const key=k||liftKeyFor(iso);return !!(key&&k53On(iso)&&GYM[key]&&GYM[key].ex.some(e=>K53_ADD[e.id]));}
 function k53LeaveTxt(){const ds=Object.keys(K53_ADD).map(id=>k53First(k53DayOf(id))).sort();return ds.length&&ds[0]<=LEAVE_TO?" One change is the plan’s own, not a leave extra (your call on 5 Dec): "+k53Txt()+".":"";}
+/* 29 Dec 2026, thickness focus (Kwezi, Tue 29 Dec 2026: "Put hyperfocus on traps lower back glute hamstring calf quad thickness"): two more Heavy Shrug sets on
+   Pull A (la8), one more set each of Romanian Deadlift (ga2), Seated Leg Curl (ga6) and 45-degree Back Extension (ga8) on Legs A, and one more Hip Thrust set
+   on Legs B (gb3), from THK_FROM, the Saturday that opens plan week 5. Built like K53: a dated addition on top of the library sets (GYM is untouched), counted
+   before the focus delta and at home too, and under the 20-set ceiling inside a specialisation block (K76), after K53 has taken its share. Quads and calves
+   already sit above 20 sets a week and the deadlift is the heaviest spinal load, so none of them moves. The switch: empty THK_ADD and nothing here counts or prints. */
+var THK_FROM="2027-01-02",THK_CALL="2026-12-29";
+var THK_ADD={la8:2,ga2:1,ga6:1,ga8:1,gb3:1};
+function thkOn(asOf){return (asOf||todayISO())>=THK_FROM;}
+function thkAdd(e,asOf){return e&&THK_ADD[e.id]&&thkOn(asOf)?THK_ADD[e.id]:0;}
+function thkFirst(key){let d=THK_FROM;for(let i=0;i<14;i++,d=dateAdd(d,1))if(liftKeyFor(d)===key)return d;return THK_FROM;}
+function thkName(id){let r=id;Object.keys(GYM).forEach(k=>GYM[k].ex.forEach(e=>{if(e.id===id)r=e.name.replace(/ \([^)]*\)$/,"");}));return r;}
+function txtList(a){return a.length>1?a.slice(0,-1).join(", ")+" and "+a[a.length-1]:a.join("");}
+/* the added sets as words, one part per lift day in date order, then per set count; the days, names and counts are the plan's own */
+function thkTxt(){const t=todayISO(),by={};GYM_ORDER.forEach(k=>GYM[k].ex.forEach(e=>{const n=THK_ADD[e.id];if(n&&k53DayOf(e.id)===k){by[k]=by[k]||{};(by[k][n]=by[k][n]||[]).push(thkName(e.id));}}));
+  return txtList(Object.keys(by).map(k=>({k,d:thkFirst(k)})).sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:0).map(x=>txtList(Object.keys(by[x.k]).map(n=>{const L=by[x.k][n],w=nW(+n)+" more ";return L.length>1?w+(+n===1?"set":"sets")+" each of "+txtList(L):w+L[0]+(+n===1?" set":" sets");}))+" on "+GYM[x.k].name+(t>=x.d?" since ":" from ")+dS(x.d)));}
+/* the day's lift carries one of the added sets */
+function thkDay(iso,k){iso=iso||todayISO();const key=k||liftKeyFor(iso);return !!(key&&thkOn(iso)&&GYM[key]&&GYM[key].ex.some(e=>THK_ADD[e.id]));}
+/* the leave card's sentence on the plan's own changes: K53 alone while THK_ADD is empty, both in one sentence otherwise */
+function planLeaveTxt(){const ids=Object.keys(THK_ADD);if(!ids.length||ids.map(id=>thkFirst(k53DayOf(id))).sort()[0]>LEAVE_TO)return k53LeaveTxt();
+  const b="for thickness, "+thkTxt()+" (your call on "+fmtDM(THK_CALL)+")";return k53LeaveTxt()?" Two changes are the plan’s own, not leave extras: "+k53Txt()+" (your call on 5 Dec); and, "+b+".":" One change is the plan’s own, not a leave extra: "+b+".";}
+/* the Guide line: weekly counts at the later of today and THK_FROM, each lift counted once under its main muscle (MUSCLE) */
+function thkGuideHTML(){const ids=Object.keys(THK_ADD);if(!ids.length)return "";const t=todayISO(),d=t>THK_FROM?t:THK_FROM,m=muscleSets(d),E=g=>g.replace("&","&amp;");
+  const gs=Object.keys(MUSCLE).map(g=>({g,L:MUSCLE[g].filter(id=>THK_ADD[id])})).filter(x=>x.L.length),over=m.quads>20&&m.calves>20;
+  return '<p id="thkGuide">• <b>Thickness focus (your call, '+fmtDM(THK_CALL)+" "+THK_CALL.slice(0,4)+'):</b> '+thkTxt()+', at home too. With these a full week holds '+txtList(gs.map(x=>m[x.g]+(x===gs[0]?" hard sets":"")+" for "+E(x.g)+" ("+txtList(x.L.map(thkName))+")"))
+    +'. Quads stay at '+m.quads+' and calves at '+m.calves+(over?': both are already above the 20 hard sets a week the plan uses as its ceiling, so more would cost recovery and add little growth':': both are already inside the 16 to 20 hard sets a week the plan aims for')
+    +'. The deadlift gets nothing extra here, because it is the heaviest load on your spine'+(t<=RACE_ISO?' and you are building for a 10 km race':'')+'. The exercises, reps and rests are the same, and a specialisation block keeps its 20-set ceiling with these sets counted in.</p>';}
 /* fxSets(e): today's dose. fxSets(e, iso, fo): the dose on the date iso (its own block), with the focus on, off or as set (17 Nov 2026). */
 function fxDelta(e,asOf,fo){if(!(fo==null?focusLB:fo)||blockPlan(asOf,fo))return 0;if(FX_TARGET.has(e.id))return 1;if(FX_TRIM.has(e.id))return -1;return 0;}
-function fxSets(e,asOf,fo){const b=blockDose(e,asOf,fo);if(b)return b.sets;return Math.max(2,(e.sets||3)+k53Add(e,asOf)+fxDelta(e,asOf,fo));}
-function exSets(e,rx){const b=blockDose(e);if(b)return b.sets;return rx?Math.max(2,rx.sets+k53Add(e)+fxDelta(e)):fxSets(e);}
-function fxTag(e){const b=blockDose(e);if(b)return b.tag;const d=fxDelta(e),k=k53Add(e);return d>0?"focus":k?"delts +"+k:d<0?"trim":"";}
-function fxTagHTML(e){const t=fxTag(e);return (t==="focus"||t==="priority")?' <span style="color:var(--go);font-weight:700">'+t+'</span>':t?' <span style="color:var(--text-3)">'+t+'</span>':"";}
+function fxSets(e,asOf,fo){const b=blockDose(e,asOf,fo);if(b)return b.sets;return Math.max(2,(e.sets||3)+k53Add(e,asOf)+thkAdd(e,asOf)+fxDelta(e,asOf,fo));}
+function exSets(e,rx,asOf){const b=blockDose(e,asOf);if(b)return b.sets;return rx?Math.max(2,rx.sets+k53Add(e,asOf)+thkAdd(e,asOf)+fxDelta(e,asOf)):fxSets(e,asOf);}
+function fxTag(e,asOf){const b=blockDose(e,asOf);if(b)return b.tag;const d=fxDelta(e,asOf),k=k53Add(e,asOf),h=thkAdd(e,asOf);return h?"thickness +"+h:d>0?"focus":k?"delts +"+k:d<0?"trim":"";}
+function fxTagHTML(e,asOf){const t=fxTag(e,asOf);return (t==="focus"||t==="priority"||t.indexOf("thickness")===0)?' <span style="color:var(--go);font-weight:700">'+t+'</span>':t?' <span style="color:var(--text-3)">'+t+'</span>':"";}
 /* Specialisation blocks (weeks 17+), as the Guide states them: each muscle of the block takes 16-20 hard sets a week
    (+30% on its base, never below the base), every other muscle a 6-8-set maintenance dose (8 for legs and back while the
    Legs & Back focus is on). Sets are counted once per exercise, for its main muscle, over the five lift days. A block only ever raises a group: a muscle already above 20 sets keeps its dose (4 Nov 2026). Friday Extras
@@ -2479,12 +2920,13 @@ function blockPlan(asOf,fo){const F=fo==null?focusLB:!!fo,ak=asOf?asOf+"|"+F:nul
     held.forEach((e,j)=>{sets[e.id]=hb[j];tag[e.id]=on?"priority":"";});for(let pass=0;pass<4&&t<T;pass++)for(let j=0;j<ex.length&&t<T;j++){if(n[j]<Math.max(base[j],raw[j]+2)){n[j]++;t++;}}
     ex.forEach((e,j)=>{sets[e.id]=n[j];tag[e.id]=on?"priority":"";});
     if(!lb)ex.forEach(e=>{const k0=K53_ADD[e.id]||0;if(!k0)return;const k=on?Math.max(0,Math.min(k0,20-t)):k0;sets[e.id]+=k;t+=k;}); /* v18.5, K53 inside a specialisation block, under the block's 20-set ceiling (K76) */
+    if(!lb)ex.forEach(e=>{const k0=THK_ADD[e.id]||0;if(!k0)return;const k=on?Math.max(0,Math.min(k0,20-t)):k0;sets[e.id]+=k;t+=k;}); /* thickness focus, the same rule, after K53 (every specialisation block starts after THK_FROM) */
     tot[g]=t;
     ids.forEach(id=>{if(id in sets)return;const u=GYM.upperA&&GYM.upperA.ex.find(x=>x.id===id);if(u){sets[id]=Math.max(nb(u),(u.sets||3)+(on?1:0));tag[id]=on?"priority":"";}});});
   _blkMemo[key]={key,name:b.name,short,emph,sets,tag,tot};if(ak)_blkAt[ak]=_blkMemo[key];return _blkMemo[key];}
 function blockDose(e,asOf,fo){const p=e&&blockPlan(asOf,fo);return p&&(e.id in p.sets)?{sets:p.sets[e.id],tag:p.tag[e.id]}:null;}
 function aggrExtra(e,d){const b=blockDose(e);return aggrLive()&&!isDeloadWeek()&&!!d&&e===d.ex[0]&&!!e.cmp&&!shortNight()&&!(b&&b.tag==="maintenance");}
-function muscleSets(){const o={};Object.keys(MUSCLE).forEach(g=>{o[g]=0;GYM_ORDER.forEach(k=>GYM[k].ex.forEach(e=>{if(MUSCLE[g].includes(e.id))o[g]+=fxSets(e);}));});return o;} // weekly hard sets per MUSCLE group over the five lift days
+function muscleSets(asOf){const o={};Object.keys(MUSCLE).forEach(g=>{o[g]=0;GYM_ORDER.forEach(k=>GYM[k].ex.forEach(e=>{if(MUSCLE[g].includes(e.id))o[g]+=fxSets(e,asOf);}));});return o;} // weekly hard sets per MUSCLE group over the five lift days
 /* regionSets(): the standard week (the Guide card), at today's dose. regionSets(ws): the week that starts on ws as dated, only its own lift days (14 Nov 2026:
    week 1 of the late start has four, race week has no Legs B), for "this week, logged / planned". 17 Nov 2026: each day is dosed at ITS OWN date (the 22-day
    block ends on a Sunday, so week 4's Saturday is at the block dose and the rest of that week is not), and race week's Thursday Upper B skips its calf
@@ -2535,12 +2977,12 @@ function renderGauge(){
    ============================================================ */
 const SUPP_TIERS=[
   {tier:"Tier 1 — Proven. Actually worth your money.",cls:"t1",items:[
-    {n:"Creatine Monohydrate",hi:{d:"Load 20 g/day (4 \u00d7 5 g) for 7 days, then 0.1 g/kg = ~8 g/day",note:"Above 5 g/day maintenance the extra is mostly wasted once saturated; 0.1 g/kg is the ceiling worth paying for. Safe in healthy people in the long-term studies; tell your doctor you take it before a kidney blood test."},best:{"pick":"Biogen Creatine Monohydrate, unflavoured, 500 g","price":"R434.99 at Dis-Chem (verified 17 Nov 2026)","m":130,"dose":"5 g a day","shop":"Dis-Chem","shops":["Dis-Chem"],"stores":true,"short":"creatine","cert":{"name":"Informed Sport","verified":true,"date":"17 Nov 2026"},"why":"Creatine monohydrate and nothing else, on Informed Sport’s database for Africa, with a batch tested on 6 November 2026. It builds exactly as much muscle as any plain monohydrate; the mark buys a clean test. It is not sold as Creapure, and nothing is lost by that. The loading week uses another 105 g once, about R91.","also":"the same tub from Biogen’s own South African online store, online only (its price was not re-read on 17 Nov 2026)."},tag:"The one non-negotiable",ev:"Strongest evidence of any sports supplement",how:"<b>Fast track: load 20 g/day for 5\u20137 days (4 \u00d7 5 g with meals), then 5 g/day for good.</b> Loading saturates the muscle in a week instead of a month and adds ~1\u20132 kg of water <i>inside</i> the muscle \u2014 lean mass on any scale or DEXA, kept for as long as you keep taking it. Then: <b>5 g every single day</b>, in the 20:00 window, with anything — timing barely matters, consistency does. Without the load, 5 g daily saturates the muscle in ~3 weeks; this plan loads in week 1, as the Coach’s Brief says each morning. Unflavoured powder in water, juice or your shake.",why:"Refills the fast-energy system (ATP) so you get an extra rep or two and recover faster between sets — over months that's real, measurable muscle and strength. Also draws water into the muscle for fuller-looking size. Helps a little for repeated hard efforts on the bike/track too."},
-    {n:"Whey Protein Powder",hi:{d:"Enough to reach 2.4 g/kg total protein (~199 g/day) \u2014 typically 2 scoops",note:"More protein than 2.4 g/kg builds no more muscle; it just displaces the carbs the surplus needs. Whey has no dose of its own \u2014 it fills the gap to the target."},best:{"pick":"USN BlueLab 100% Whey, unflavoured, 908 g","price":"R649 at Takealot (verified 17 Nov 2026)","m":686,"dose":"one 32 g scoop a day","shop":"Takealot","shops":["Takealot"],"stores":false,"short":"whey","cert":{"name":"Informed Choice","verified":true,"date":"17 Nov 2026"},"why":"A blend of whey isolate, hydrolysate and concentrate with no flavour or sweetener, about 23 g protein in a 32 g scoop by USN’s label, on Informed Choice’s database for Africa (an unflavoured batch tested on 7 August 2026). It builds no more muscle than a plain concentrate. Takealot shows no other seller on this listing, so Takealot itself appears to sell it: that is read from its listing data, and the page does not say it in words.","also":"NutriTech ProSport Premium Whey, Milk Chocolate, 908 g (28 servings): R669 at NutriTech (verified 11 Dec 2026), NutriTech’s own South African online store, online only. Two scoops (about 32 g) give 23 g protein from whey concentrate and isolate, with zero sugar; NutriTech says every batch is tested under Informed Sport (not checked on the Informed Sport register). Only a flavoured version is listed. Skip NutriTech’s Clear Whey: part of its 21 g is collagen, which builds less muscle than whey."},tag:"Convenience, not magic",ev:"Hitting your daily protein is what matters — powder is just an easy way to do it",how:"Use only to <b>fill the gap</b> between what you eat and your daily target ({PRO} g for you). A 30 g scoop = ~24 g protein. One shake post-workout or between meals usually closes it. Whole-food protein works just as well — this is for convenience.",why:"Muscle is built from protein and the training stimulus. If your food already gets you to target, you don't strictly need powder — but most people find one shake a day makes the target painless."},
-    {n:"Caffeine",hi:{d:"3 mg/kg = about 250 mg at 83 kg, once, in the 04:30 window on lift days (the default). Ceiling only: 5\u20136 mg/kg (415\u2013500 mg).",note:"Not if your blood-pressure reading is high or you have heart-rhythm problems; ask your doctor first. The top of the 3–6 mg/kg range the evidence supports is a labelled ceiling, not the default. It is above the 400 mg a day most health guidelines use, so it is one dose on a lift day, never repeated. Very high doses bring side effects without extra benefit."},best:{"pick":"Biogen Edge Pure Caffeine, 100 mg, 60 capsules","price":"R184.99 at Dis-Chem (verified 17 Nov 2026)","m":136,"dose":"two capsules on each of 22 lift days","shop":"Dis-Chem","shops":["Dis-Chem"],"stores":true,"short":"caffeine","cert":null,"why":"100 mg of caffeine a capsule, half of it plain and half delayed release, so take it at 04:30 on a lift day, 45–60 minutes before you lift, and expect it to peak later than plain caffeine. Two capsules are the most the label allows, about 2.4 mg/kg for you: take the two with your morning coffee and you reach roughly the 3 mg/kg on this card. Never take a third capsule. No plain caffeine capsule on a certifier’s database is sold by a trusted South African shop.","also":"HMT Caffeine 200 mg, 60 capsules, R300 at Takealot (verified 17 Nov 2026), a plain single-ingredient capsule sold on Takealot by HMT itself, a small Cape Town brand with no shop of its own."},tag:"Best performance booster there is",ev:"Reliably increases strength, power, endurance & focus",how:"<b>3 mg per kg</b> bodyweight at 04:30 on lift days, ~45–60 min before you lift (for you ≈ {CAF} mg; a strong coffee is ~80–120 mg). Cap it around 400 mg/day. Skip it within ~8 hrs of bed, and the run days are your days off it, so it keeps working.",why:"Blunts perceived effort and fatigue, so you train harder at the same RPE. The single most effective legal performance aid — useful on every heavy lift."}
+    {n:"Creatine Monohydrate",hi:{d:"Load 20 g/day (4 \u00d7 5 g) for 7 days, then 0.1 g/kg = ~{CR1} g/day",note:"Above 5 g/day maintenance the extra is mostly wasted once saturated; 0.1 g/kg is the ceiling worth paying for. Safe in healthy people in the long-term studies; tell your doctor you take it before a kidney blood test."},best:{"pick":"Biogen Creatine Monohydrate, unflavoured, 500 g","price":"R434.99 at Dis-Chem (verified 17 Nov 2026)","m":130,"dose":"5 g a day","shop":"Dis-Chem","shops":["Dis-Chem"],"stores":true,"short":"creatine","cert":{"name":"Informed Sport","verified":true,"date":"17 Nov 2026"},"why":"Creatine monohydrate and nothing else, on Informed Sport’s database for Africa, with a batch tested on 6 November 2026. It builds exactly as much muscle as any plain monohydrate; the mark buys a clean test. It is not sold as Creapure, and nothing is lost by that. The loading week uses another 105 g once, about R91.","also":"the same tub from Biogen’s own South African online store, online only (its price was not re-read on 17 Nov 2026)."},tag:"The one non-negotiable",ev:"Strongest evidence of any sports supplement",how:"<b>Fast track: load 20 g/day for 5\u20137 days (4 \u00d7 5 g with meals), then 5 g/day for good.</b> Loading saturates the muscle in a week instead of a month and adds ~1\u20132 kg of water <i>inside</i> the muscle \u2014 lean mass on any scale or DEXA, kept for as long as you keep taking it. Then: <b>5 g every single day</b>, in the 20:00 window, with anything — timing barely matters, consistency does. Without the load, 5 g daily saturates the muscle in ~3 weeks; this plan loads in week 1, as the Coach’s Brief says each morning. Unflavoured powder in water, juice or your shake.",why:"Refills the fast-energy system (ATP) so you get an extra rep or two and recover faster between sets — over months that's real, measurable muscle and strength. Also draws water into the muscle for fuller-looking size. Helps a little for repeated hard efforts on the bike/track too."},
+    {n:"Whey Protein Powder",hi:{d:"Enough to reach 2.4 g/kg total protein (~{PRO24} g/day) \u2014 typically 2 scoops",note:"More protein than 2.4 g/kg builds no more muscle; it just displaces the carbs the surplus needs. Whey has no dose of its own \u2014 it fills the gap to the target."},best:{"pick":"USN BlueLab 100% Whey, unflavoured, 908 g","price":"R729 at Takealot (verified 1 Jan 2027)","m":771,"dose":"one 32 g scoop a day","shop":"Takealot","shops":["Takealot"],"stores":false,"short":"whey","cert":{"name":"Informed Choice","verified":true,"date":"17 Nov 2026"},"why":"A blend of whey isolate, hydrolysate and concentrate with no flavour or sweetener, about 23 g protein in a 32 g scoop by USN’s label, on Informed Choice’s database for Africa (an unflavoured batch tested on 7 August 2026). It builds no more muscle than a plain concentrate. Takealot shows no other seller on this listing, so Takealot itself appears to sell it: that is read from its listing data, and the page does not say it in words.","also":"NutriTech ProSport Premium Whey, Milk Chocolate, 908 g (28 servings): R669 at NutriTech (verified 11 Dec 2026), NutriTech’s own South African online store, online only. Two scoops (about 32 g) give 23 g protein from whey concentrate and isolate, with zero sugar; NutriTech says every batch is tested under Informed Sport (not checked on the Informed Sport register). Only a flavoured version is listed. Skip NutriTech’s Clear Whey: part of its 21 g is collagen, which builds less muscle than whey."},tag:"Convenience, not magic",ev:"Hitting your daily protein is what matters — powder is just an easy way to do it",how:"Use only to <b>fill the gap</b> between what you eat and your daily target ({PRO} g for you). A 30 g scoop = ~24 g protein. One shake post-workout or between meals usually closes it. Whole-food protein works just as well — this is for convenience.",why:"Muscle is built from protein and the training stimulus. If your food already gets you to target, you don't strictly need powder — but most people find one shake a day makes the target painless."},
+    {n:"Caffeine",hi:{d:"3 mg/kg = about {CAF10} mg at {KG} kg, once, in the 04:30 window on lift days (the default). Ceiling only: 5\u20136 mg/kg ({CAF56} mg).",note:"Not if your blood-pressure reading is high or you have heart-rhythm problems; ask your doctor first. The top of the 3–6 mg/kg range the evidence supports is a labelled ceiling, not the default. It is above the 400 mg a day most health guidelines use, so it is one dose on a lift day, never repeated. Very high doses bring side effects without extra benefit."},best:{"pick":"Biogen Edge Pure Caffeine, 100 mg, 60 capsules","price":"R184.99 at Dis-Chem (verified 17 Nov 2026)","m":136,"dose":"two capsules on each of 22 lift days","shop":"Dis-Chem","shops":["Dis-Chem"],"stores":true,"short":"caffeine","cert":null,"why":"100 mg of caffeine a capsule, half of it plain and half delayed release, so take it at 04:30 on a lift day, 45–60 minutes before you lift, and expect it to peak later than plain caffeine. Two capsules are the most the label allows, about 2.4 mg/kg for you: take the two with your morning coffee and you reach roughly the 3 mg/kg on this card. Never take a third capsule. No plain caffeine capsule on a certifier’s database is sold by a trusted South African shop.","also":"HMT Caffeine 200 mg, 60 capsules, R300 at Takealot (verified 17 Nov 2026), a plain single-ingredient capsule sold on Takealot by HMT itself, a small Cape Town brand with no shop of its own."},tag:"Best performance booster there is",ev:"Reliably increases strength, power, endurance & focus",how:"<b>3 mg per kg</b> bodyweight at 04:30 on lift days, ~45–60 min before you lift (for you ≈ {CAF} mg; a strong coffee is ~80–120 mg). Cap it around 400 mg/day. Skip it within ~8 hrs of bed, and the run days are your days off it, so it keeps working.",why:"Blunts perceived effort and fatigue, so you train harder at the same RPE. The single most effective legal performance aid — useful on every heavy lift."}
   ]},
   {tier:"Tier 2 — Situational. Small, specific wins.",cls:"t2",items:[
-    {n:"Citrulline Malate",hi:{d:"8\u201310 g (2:1 malate), 45\u201360 min before a lift, in the 04:30 window",note:"10 g is the top of the studied range; more adds nothing and upsets the stomach. Only worth taking when the lift starts before ~07:00; a run day has no 04:30 stack."},best:{"pick":"NPL Citrulline Malate 2:1, unflavoured, 240 g","price":"R344.99 at Dis-Chem (verified 17 Nov 2026)","m":253,"dose":"8 g on each of 22 lift days","shop":"Dis-Chem","shops":["Dis-Chem"],"stores":true,"short":"citrulline","cert":null,"why":"Plain 2:1 citrulline malate from a South African maker, at a pharmacy chain you can walk into. No 2:1 citrulline malate sold in South Africa is on a certifier’s database, so nothing certified was given up here. It tastes sour, so mix it into juice. Only worth it if you lift before about 07:00.","also":"the same NPL tub, R329.99 at NPL (verified 17 Nov 2026) from NPL’s own online store, or R339 at Takealot (verified 17 Nov 2026), sold by Takealot itself; both online only."},tag:"Pumps & training volume",ev:"Modest help with reps & blood flow",how:"<b>8 g</b> at 04:30 on a lift day, 45–60 min before you lift, in water, and only if you lift before ~07:00 (often already in pre-workouts — check the dose; many under-dose it).",why:"Improves blood flow and slightly delays fatigue, so you may squeeze out a few more reps. Minor but real on hard lifting days."},
+    {n:"Citrulline Malate",hi:{d:"8\u201310 g (2:1 malate), 45\u201360 min before a lift, in the 04:30 window",note:"10 g is the top of the studied range; more adds nothing and upsets the stomach. Only worth taking when the lift starts before ~07:00; a run day has no 04:30 stack."},best:{"pick":"NPL Citrulline Malate 2:1, unflavoured, 240 g","price":"R344.99 at Dis-Chem (verified 17 Nov 2026)","m":253,"dose":"8 g on each of 22 lift days","shop":"Dis-Chem","shops":["Dis-Chem"],"stores":true,"short":"citrulline","cert":null,"why":"Plain 2:1 citrulline malate from a South African maker, at a pharmacy chain you can walk into. No 2:1 citrulline malate sold in South Africa is on a certifier’s database, so nothing certified was given up here. It tastes sour, so mix it into juice. Only worth it if you lift before about 07:00.","also":"the same NPL tub, R329.99 at NPL (verified 17 Nov 2026) from NPL’s own online store, or R319 at Takealot (verified 1 Jan 2027), sold by Takealot itself; both online only."},tag:"Pumps & training volume",ev:"Modest help with reps & blood flow",how:"<b>8 g</b> at 04:30 on a lift day, 45–60 min before you lift, in water, and only if you lift before ~07:00 (often already in pre-workouts — check the dose; many under-dose it).",why:"Improves blood flow and slightly delays fatigue, so you may squeeze out a few more reps. Minor but real on hard lifting days."},
     {n:"Beta-Alanine",hi:{d:"6.4 g/day for the first 4 weeks (lift days: 3.2 g in each window; run days and race day: all of it at 20:00), then 3.2\u20134.8 g/day",note:"6.4 g/day is the fastest loading protocol in the literature; the tingle is harmless, and splitting the dose on lift days tames it. A run day or race day has no 04:30 stack, so the whole amount goes in at 20:00 and the tingle is stronger that evening. Beyond 6.4 g there is no extra saturation."},best:{"pick":"Empyre For Men Strike CarnoSyn Beta-Alanine, 200 g","price":"R899 at Faithful to Nature (verified 17 Nov 2026)","m":432,"dose":"3.2 g a day","shop":"Faithful to Nature","shops":["Faithful to Nature"],"stores":true,"short":"beta-alanine","cert":null,"why":"CarnoSyn beta-alanine and nothing else, the patented form behind most of the research. The label says 3 g a day; this card’s 3.2 g a day, and 6.4 g a day in the first four weeks (that month costs about R834), go above the label’s wording. Faithful to Nature had six left in Johannesburg and six in Cape Town on 17 Nov 2026, so buy it soon. No beta-alanine on a certifier’s database is sold by a trusted South African shop.","also":"if it runs out, NPL Beta Alanine 150 g, a single ingredient at 3 g a scoop, is on the shelf at Dis-Chem (its Dis-Chem price was not re-read on 17 Nov 2026), or R220 at Takealot (verified 17 Nov 2026), sold by Takealot itself. It makes no CarnoSyn claim."},tag:"High-rep sets & finishers",ev:"Helps efforts in the ~1–4 min range",how:"<b>6.4 g a day for four weeks, then 3.2 g</b> (the daily total matters, not the timing). Lift days: half at 04:30 and half at 20:00; the split tames the harmless skin-tingle. Run days and race day: the whole daily amount at 20:00, because those days have no 04:30 stack.{BAL}",why:"Buffers the burn in longer sets — 15–25-rep calf work, 1.5-rep squats, AMRAP finishers. Won't help a heavy triple, will help a brutal set of 20."},
     {n:"Omega-3 (Fish Oil)",hi:{d:"3 g EPA+DHA per day (read the EPA/DHA line, not the capsule weight)",note:"The upper end of the evidence for recovery and inflammation; EFSA considers up to 5 g/day safe. Needs a concentrate \u2014 generic capsules would mean 10 a day."},best:{"pick":"Biomax Purest Omega 3, 60 softgels","price":"R399.95 at Wellness Warehouse (verified 17 Nov 2026)","m":400,"dose":"two softgels (1.4 g EPA+DHA) a day","shop":"Wellness Warehouse","shops":["Wellness Warehouse"],"stores":true,"short":"omega-3","cert":null,"why":"Natural triglyceride fish oil with 400 mg EPA and 300 mg DHA stated per softgel and nothing added but vitamin E, so two with dinner give 1.4 g of EPA+DHA, inside the 1–2 g on this card. No omega-3 on a certifier’s database is sold by a trusted South African shop.","also":"PrimeSelf Essential Omega+, 60 softgels, R389.95 at Wellness Warehouse (verified 17 Nov 2026), with 450 mg EPA and 300 mg DHA a softgel; its IFOS mark covers the raw oil, not the finished capsule."},tag:"Recovery & general health",ev:"Good for health; small recovery upside",how:"<b>1-2 g combined EPA+DHA</b> daily, <b>with a meal</b> (it's fat-soluble). Check the label — you want EPA+DHA totals, not just 'fish oil' weight.",why:"Supports heart, joints and the inflammation balance that helps you recover from training twice as hard as a single-sport athlete."},
     {n:"Vitamin D3",hi:{d:"Ceiling, not a target: 4,000 IU/day is the tolerable upper level. Take 1,000–2,000 IU only if a blood test shows you are low",note:"Higher doses only short-term, with a blood level and a doctor. Above the upper level without testing, calcium climbs and nothing improves. K2 is optional; trials have not shown it matters for healthy adults."},best:{"pick":"NOW Vitamin D3 1,000 IU, 180 softgels","price":"R259.95 at Wellness Warehouse (verified 17 Nov 2026)","m":87,"dose":"two 1,000 IU softgels a day","shop":"Wellness Warehouse","shops":["Wellness Warehouse"],"stores":true,"short":"vitamin D3","cert":null,"why":"Plain D3 dissolved in extra virgin olive oil, with nothing else but the capsule. Two softgels give the 2,000 IU top of this card; one halves the cost. Buy it only after a blood test shows you are low. No vitamin D3 at this strength on a certifier’s database is sold by a trusted South African shop.","also":"Sfera Vitamin D3 1,000 IU with MCT, 60 capsules, R204.95 at Wellness Warehouse (verified 17 Nov 2026): a clean label, in a dry capsule rather than oil."},tag:"Only if you're low — test first",ev:"Fixes a deficiency; no benefit if you're already fine",how:"<b>1,000-2,000 IU</b> daily <b>with a meal</b>, and only if <b>a blood test shows you are low</b>. Plenty of sun in Joburg, so you may not need it.",why:"Low vitamin D hurts strength, mood and immunity. Topping up a deficiency helps; megadosing when you're fine does nothing."},
@@ -2576,6 +3018,8 @@ const FUEL_SHOPS=["Woolworths","Checkers","Pick n Pay","Spar","Food Lover's Mark
 const FUEL_BRAND_STORES=["Biogen","USN","NPL","PrimeSelf","Optimum Nutrition","NutriTech"];
 function fuelShopOK(x){return FUEL_SHOPS.includes(x)||FUEL_BRAND_STORES.includes(x);}
 function fmtInt(n){return String(Math.round(+n||0)).replace(/\B(?=(\d{3})+(?!\d))/g,",");}
+/* the doses that hang on his weight, worked out from the weight he last logged */
+function doseFill(t,w){return String(t).replace("{PRO24}",Math.round(w*2.4)).replace("{CAF10}",Math.round(w*.3)*10).replace("{CAF56}",Math.round(w)*5+"\u2013"+Math.round(w*6/5)*5).replace("{KG}",Math.round(w)).replace("~{CR3}","~"+Math.round(w*.3)).replace("{CR1}",Math.round(w*.1));}
 function suppBought(){return SUPP_TIERS.flatMap(t=>t.items).filter(i=>i.best&&!i.best.none);}
 function stackSum(){return suppBought().reduce((a,i)=>a+(+i.best.m||0),0);}
 function pickShops(b){return b.shops&&b.shops.length?b.shops:[b.shop];}
@@ -2591,6 +3035,15 @@ function stackNoteHTML(){const it=suppBought(),cn=it.filter(i=>i.best.cert&&i.be
 function whereBuyHTML(){const it=suppBought(),C=x=>x.charAt(0).toUpperCase()+x.slice(1),off=it.filter(i=>!i.best.stores),tk=it.filter(i=>pickShops(i.best).includes("Takealot"));
   const per=it.map(i=>`<span class="wb-pick" data-pick="${i.n}">${C(i.best.short)}: ${pickShops(i.best).join(" and ")}, ${i.best.stores?"stores and online":"online only"}</span>`).join("; ");
   return `<b>Where to buy:</b> every pick comes from a trusted South African shop, in a store or online, and nothing is shipped from abroad. ${per}. ${off.length?`Online only means no walk-in shop sells the ${off.map(i=>i.best.short).join(" or the ")} on this list; order it a few days ahead. `:""}${tk.length?`Takealot shows no other seller on the ${tk.map(i=>i.best.short).join(" or ")} listing, so Takealot itself appears to be the seller: that is read from its listing data, and the page does not say it in words. `:""}The shops this list may use: ${FUEL_SHOPS.slice(0,-1).join(", ")} and ${FUEL_SHOPS[FUEL_SHOPS.length-1]} (only when Takealot itself or the brand sells the item), and a brand’s own South African store (${FUEL_BRAND_STORES.join(", ")}). Woolworths prices on the shopping list are its default online prices; the shelf price in your area can differ by a few rand. <b>Your essentials-only cart:</b> creatine, and whey only if your food protein falls short. That’s the whole list — the rest is optional.`;}
+/* K57 (29 Dec 2026): the four paragraphs sit in a fold that is open on a run day and on race day, when he needs them, and closed on every other day. A tap wins for the rest of the visit (_foldOpen, no stored key). */
+function runFuelHTML(m){
+  const when=raceWeekISO(todayISO())?"in race week on Sunday, Tuesday and Thursday’s shake-out (the race evening is below)":wedOpt()?"on Sunday, Tuesday and an optional Wednesday run":"on Sunday and Tuesday";
+  const body=`<div class="prose" style="margin-top:6px"><p>Same daily numbers as Numbers (${m.cal} kcal, ${m.carb} g carbs); ${when}, move more of the carbohydrate toward the run. No new products, no dose change.</p>
+      <p><b>Before a morning run:</b> Eggs &amp; Oats or half the Mass Shake 60-90 minutes before; a short easy run can go on water alone. A run day has no 04:30 stack (the Coach’s Brief says so each morning).</p>
+      <p><b>After:</b> Eggs &amp; Oats, the Mass Shake or the Workhorse Plate within about two hours, as the meal plan already has them.</p>
+      <p><b>Race evening (${raceWhenTxt()}):</b> the Workhorse Plate about 3 hours before, the 20:00 window after the race.</p></div>`;
+  return `<div class="card" id="runFuel" style="border-color:rgba(63,216,200,.35)"><div role="heading" aria-level="3" class="card-t cyan"><span class="ic">${ICON.run}</span>Run days — carbs to the run</div>${foldHTML("runFuelFold","How the carbohydrate moves","before, after, and the race evening",body,["run","race"].includes(dayPlan(todayISO()).kind))}</div>`;
+}
 function renderFuel(){
   const el=document.getElementById("view-fuel"),w=parseFloat(DB.profile.weight)||85;
   const m=macros(curPhase==="hyper"?"hyper":curPhase==="race"?"race":"build");
@@ -2598,11 +3051,7 @@ function renderFuel(){
     <h2 class="view-title">${esc(tabLab("fuel"))}</h2><p class="view-sub">${purposeTxt("fuel")}</p>${jumpBarHTML([["Meal plan","fPlan"],["Shopping","fShop"],["Supplements","fSupp"]])}
     <div class="note go" id="fuelToday"><b>Today: ${fmtInt(m.cal)} kcal and ${m.pro} g protein.</b>${(()=>{const _d=dayPlan(todayISO());const _t=runCarbTxt(_d);return _t?" "+_t:"";})()} Rotate the three days below for variety.</div>
     <div id="fPlan">${fuelLeaveHTML(m)}<div id="mealPlanWrap"></div></div>${aiSlot("chips:fuel")}${aiSlot("meal")}
-    <div class="card" id="runFuel" style="border-color:rgba(63,216,200,.35)"><div role="heading" aria-level="3" class="card-t cyan"><span class="ic">${ICON.run}</span>Run days — carbs to the run</div>
-      <div class="prose" style="margin-top:6px"><p>Same daily numbers as Numbers (${m.cal} kcal, ${m.carb} g carbs); ${raceWeekISO(todayISO())?"in race week on Sunday, Tuesday and Thursday’s shake-out (the race evening is below)":wedOpt()?"on Sunday, Tuesday and an optional Wednesday run":"on Sunday and Tuesday"}, move more of the carbohydrate toward the run. No new products, no dose change.</p>
-      <p><b>Before a morning run:</b> Eggs &amp; Oats or half the Mass Shake 60-90 minutes before; a short easy run can go on water alone. A run day has no 04:30 stack (the Coach’s Brief says so each morning).</p>
-      <p><b>After:</b> Eggs &amp; Oats, the Mass Shake or the Workhorse Plate within about two hours, as the meal plan already has them.</p>
-      <p><b>Race evening (${raceWhenTxt()}):</b> the Workhorse Plate about 3 hours before, the 20:00 window after the race.</p></div></div>
+    ${runFuelHTML(m)}
     <div class="note go"><b>The 5-second supplement version:</b> Creatine (5 g/day${creLoadDay()?", after this week’s 20 g load":""}) and enough protein are 90% of the benefit. Caffeine at 04:30 on lift days. Everything else is small or situational. Most products in the shop are noise.</div>
 
     <div class="card"><div role="heading" aria-level="3" class="card-t" style="color:var(--go)"><span class="ic">${ICON.lift}</span>Personalised Doses <span style="font-size:11px;color:var(--text-3);font-weight:600">· at ${w} kg</span></div>
@@ -2688,6 +3137,7 @@ function renderFuel(){
       <div class="calc-note" id="whereBuy" style="margin-top:10px">${whereBuyHTML()}</div>
     </div>
 
+    ${likeCardHTML()}
     <div class="eyebrow" style="color:var(--go)">Bedrock Meals — Hit Your Protein</div>
     <div class="card"><div class="card-st" style="margin-bottom:12px">${["Zero","One","Two","Three","Four","Five","Six","Seven","Eight","Nine","Ten","Eleven","Twelve"][MEALS.length]||MEALS.length} repeatable, high-protein meals built around the best version of each food on the list. Rotate them and protein takes care of itself.</div>
       <div class="meal-grid">${MEALS.map(meal=>`<div class="mealcard"><div class="meal-h"><span class="meal-n">${meal.n}</span><span class="meal-p">${meal.p} protein</span></div><div class="meal-d">${meal.d}</div></div>`).join("")}</div>
@@ -2706,22 +3156,52 @@ function renderFuel(){
     <div class="supp-tier ${tg.cls}"><div class="st-label">${tg.tier}</div>
     ${tg.items.map(it=>`<div class="supp"><div class="supp-h" data-supp="${it.n.replace(/[^a-z0-9]/gi,'')}"><div class="supp-ti"><div class="supp-n">${it.n}</div><div class="supp-tag">${it.tag}</div></div><span class="supp-chev"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div>
       <div class="supp-ev">${it.ev}</div>
-      <div class="supp-b" id="supp-${it.n.replace(/[^a-z0-9]/gi,'')}"><div class="blk"><div class="lbl how">How To Take It</div><p>${String(it.how).replace("{PRO}",m.pro).replace("{CAF}",Math.round(w*3)).replace("{BAL}",midWin()?" On leave (to "+dS(LEAVE_TO)+") a run day splits it: half with lunch at "+MID_WIN+", half at 20:00.":"")}</p></div><div class="blk"><div class="lbl why">What It Does</div><p>${it.why}</p></div>${it.hi?`<div class="blk" style="border-left:3px solid var(--go);padding-left:10px;margin-top:8px"><div class="lbl" style="color:var(--go)">Highest recommended dose</div><div><b>${it.hi.d}</b></div><div style="font-size:13px;color:var(--text-2);line-height:1.5">${it.hi.note}</div></div>`:""}${it.best?bestHTML(it.best):""}</div></div>`).join("")}
+      <div class="supp-b" id="supp-${it.n.replace(/[^a-z0-9]/gi,'')}"><div class="blk"><div class="lbl how">How To Take It</div><p>${String(it.how).replace("{PRO}",m.pro).replace("{CAF}",Math.round(w*3)).replace("{BAL}",midWin()?" On leave (to "+dS(LEAVE_TO)+") a run day splits it: half with lunch at "+MID_WIN+", half at 20:00.":"")}</p></div><div class="blk"><div class="lbl why">What It Does</div><p>${it.why}</p></div>${it.hi?`<div class="blk" style="border-left:3px solid var(--go);padding-left:10px;margin-top:8px"><div class="lbl" style="color:var(--go)">Highest recommended dose</div><div><b>${doseFill(it.hi.d,w)}</b></div><div style="font-size:13px;color:var(--text-2);line-height:1.5">${it.hi.note}</div></div>`:""}${it.best?bestHTML(it.best):""}</div></div>`).join("")}
     </div>`).join("");
   document.querySelectorAll("#suppStack .supp-h").forEach(h=>h.addEventListener("click",()=>{document.getElementById("supp-"+h.dataset.supp).classList.toggle("open");h.classList.toggle("open");}));
   renderMealPlan();
 }
-/* ===== MEAL PLAN (maximum lean gain, the best version of each food at a trusted South African shop, prices verified 15 and 17 Nov and 4 Dec 2026; tools/prices/2026-12-04.json) ===== */
+/* Meals from food you like (K108, 29 Dec 2026): tap foods, get the meals of his own plan and the bedrock meals that use them. Tags are read from the plan's
+   meal texts; the bedrock meals carry theirs by hand, because their notes name foods the meal does not hold ("that chicken cannot"). In memory only. */
+var LIKE_F=[["eggs","Eggs",/\beggs?\b/i],["chicken","Chicken",/\bchicken\b/i],["red","Beef or ostrich",/\b(beef|steak|ostrich)\b/i],["fish","Fish",/\b(salmon|pilchards?|trout|tuna)\b/i],["yog","Yoghurt",/\byoghurt\b/i],["whey","Whey",/\bwhey\b/i],["cot","Cottage cheese",/\bcottage\b/i],["oats","Oats",/\boats\b/i],["rice","Rice",/\brice\b/i],["pap","Pap",/\bpap\b/i],["pot","Potato",/\bpotato(es)?\b/i],["bread","Bread",/\bloaf\b/i],["ban","Banana",/\bbanana\b/i],["pb","Peanut butter",/\bpeanut butter\b/i],["nut","Almonds",/\balmonds\b/i],["veg","Vegetables",/\b(veg|spinach|green beans)\b/i]];
+var LIKE_B={"Eggs & Oats":"eggs oats","The Workhorse Plate":"chicken red fish rice pot veg","Mince & Potato":"red pot rice","The Mass Shake":"whey ban oats pb","Tinned Fish on Toast":"fish bread","Yoghurt Power Bowl":"yog nut","Steak & Eggs":"red eggs pot rice","Oily Fish Plate":"fish pot veg","The Pre-Sleep Bowl":"cot"};
+var _like=[];
+function likeMeals(){return MP_DAYS.flatMap(d=>d.meals.map(x=>({n:x.m,w:d.d,q:x.kc+" kcal \u00b7 "+x.p+" g protein",d:x.f,t:LIKE_F.filter(f=>f[2].test(x.f)).map(f=>f[0])}))).concat(MEALS.map(x=>({n:x.n,w:"",q:x.p+" protein",d:x.d,t:(LIKE_B[x.n]||"").split(" ")})));}
+/* every chosen food in the meal; when no meal has them all, the ones with the most of them, and the line says so */
+function likeFind(sel){const M=likeMeals().map(x=>({...x,h:sel.filter(k=>x.t.includes(k)).length})),b=Math.max(0,...M.map(x=>x.h));return {all:b===sel.length,best:b,L:sel.length&&b?M.filter(x=>x.h===b):[]};}
+function likeOutHTML(){if(!_like.length)return `<p class="coach-hint">Tap one or more foods.</p>`;const r=likeFind(_like),nm=k=>LIKE_F.find(f=>f[0]===k)[1].toLowerCase(),n=r.L.length;
+  return `<p class="coach-hint">${r.all?n+(n===1?" meal uses ":" meals use ")+_like.map(nm).join(" and ")+".":"No meal here has all "+nW(_like.length)+". Closest:"}</p>`+r.L.map(x=>`<div class="mealcard"><div class="meal-h"><span class="meal-n">${esc(x.n)}${x.w?" <small>"+esc(x.w)+"</small>":""}</span><span class="meal-p">${esc(x.q)}</span></div><div class="meal-d">${esc(x.d)}</div></div>`).join("");}
+function likeCardHTML(){return `<div class="card" id="likeCard"><div role="heading" aria-level="3" class="card-t" style="color:var(--go)"><span class="ic">${ICON.check}</span>Meals from Food You Like</div>
+      <div class="card-st">Tap what you feel like eating. The meals come from your own plan and the bedrock meals below.</div>
+      <div class="like-chips" role="group" aria-label="Foods">${LIKE_F.map(f=>`<button type="button" data-like="${f[0]}" aria-pressed="${_like.includes(f[0])}" onclick="likeTap(this)">${f[1]}</button>`).join("")}</div>
+      <div id="likeOut" aria-live="polite">${likeOutHTML()}</div></div>`;}
+function likeTap(b){const k=b.dataset.like,i=_like.indexOf(k);if(i<0)_like.push(k);else _like.splice(i,1);b.setAttribute("aria-pressed",i<0);document.getElementById("likeOut").innerHTML=likeOutHTML();}
+/* ===== MEAL PLAN (maximum lean gain, the best version of each food at a trusted South African shop, prices checked from November 2026 to January 2027; tools/prices/2027-01-01.json) ===== */
 const MP_DAYS=[{"d":"Day A","meals":[{"m":"Breakfast","f":"100g By Nature organic rolled oats (Faithful to Nature) cooked in 400ml Woolworths organic full-cream fresh milk + 1 organic banana + 1 tbsp Woolworths organic crunchy peanut butter (100% peanuts), plus 3 Woolworths organic free-range eggs (150 g; mixed-size pack, so weigh them) scrambled","kc":994,"p":47},{"m":"Mid-morning","f":"500g Woolworths Greek-style full-cream plain yoghurt (no additives) + 40g By Nature organic raisins + 30g By Nature raw unpasteurised almonds (Faithful to Nature)","kc":593,"p":31},{"m":"Lunch","f":"150g Woolworths free-range skinless chicken breast fillet + 75g Woolworths brown basmati rice (weighed dry, about 225 g cooked) + 2 handfuls frozen diced veg + 1 tbsp De Rustica extra virgin olive oil","kc":725,"p":51},{"m":"Pre/Post-gym","f":"2 slices (100 g) Woolworths crushed wheat sourdough-culture loaf with organic peanut butter + 1 organic banana + 250ml Woolworths organic full-cream fresh milk","kc":607,"p":20},{"m":"Dinner","f":"200g Woolworths free-range matured rump steak + 2 Woolworths organic potatoes + veg — red meat for creatine, haem iron, zinc, B12","kc":587,"p":45}]},{"d":"Day B","meals":[{"m":"Breakfast","f":"4 Woolworths organic free-range eggs (200 g; mixed-size pack, so weigh them) + 2 slices Woolworths crushed wheat sourdough-culture loaf, toasted + 80g organic rolled oats with Woolworths organic full-cream fresh milk + 1 organic banana","kc":1010,"p":43},{"m":"Mid-morning","f":"1 tin (155 g) Lucky Star pilchards on 2 slices Woolworths crushed wheat sourdough-culture loaf, toasted","kc":507,"p":29},{"m":"Lunch","f":"200g Woolworths free-range lean beef mince + 1½ cups pap (Knysna organic stone-ground maize meal) + 2 fists veg","kc":695,"p":47},{"m":"Pre/Post-gym","f":"Shake: 80g organic rolled oats + 500ml Woolworths organic full-cream fresh milk + 1 organic banana + 1 tbsp organic peanut butter","kc":594,"p":25},{"m":"Dinner","f":"180g Woolworths Norwegian salmon portions + Kara sweet potato + spinach or Woolworths green beans — real EPA/DHA from food (Woolworths rainbow trout portions are the alternative; two 155 g tins of Lucky Star pilchards also work)","kc":772,"p":54}]},{"d":"Day C","meals":[{"m":"Breakfast","f":"100g organic rolled oats + 1 serving whey (or 250ml Woolworths organic full-cream fresh milk) + 1 tbsp organic peanut butter + organic banana","kc":767,"p":40},{"m":"Mid-morning","f":"250g Woolworths Greek-style full-cream plain yoghurt (no additives) + 40g Woolworths high-protein granola + handful of raw unpasteurised almonds + fruit","kc":608,"p":31},{"m":"Lunch","f":"3 Woolworths organic free-range eggs (150 g; mixed-size pack, so weigh them) + 1 tin Lucky Star pilchards + 75g brown basmati rice (weighed dry, about 225 g cooked) + veg","kc":789,"p":50},{"m":"Pre/Post-gym","f":"2 slices (100 g) Woolworths crushed wheat sourdough-culture loaf with organic peanut butter + 250ml Woolworths organic full-cream fresh milk","kc":547,"p":18},{"m":"Dinner","f":"200g Woolworths Extra Lean Ostrich Mince + 2 Woolworths organic potatoes + veg + extra virgin olive oil — lean red meat, 21 g protein per 100 g by the label","kc":633,"p":50}]}];
 const MP_WHY=[{"n":"Eggs and chicken","t":"Woolworths sells the eggs as organic and free range (its listing names no certifier), from hens fed a diet free of animal by-products and fishmeal. The pack is mixed sizes, so each meal gives the eggs by count with the weight beside it: weigh them, and add one if they come in light. The chicken is free range, never given routine antibiotics or growth hormones and fed grains and pulses, by the Woolworths page; no trusted South African shop sells an organic chicken."},{"n":"Beef","t":"Woolworths labels its beef free range, never given routine antibiotics or growth stimulants. The mince is guaranteed at most 10% fat, and its label gives the numbers the plan uses; the rump is matured for at least 35 days. Buy one rump pack of about 700 g and freeze what the week does not use."},{"n":"Salmon, ostrich and tins","t":"By the Woolworths labels the Norwegian salmon carries about two and a half times the omega-3 of the trout (2,363 mg against 906 mg per 100 g). The ostrich is South African, at most 5% fat, never given routine antibiotics. A 155 g pilchard tin gives about 26 g protein."},{"n":"Milk, yoghurt and granola","t":"Certified organic fresh milk from one KZN Midlands farm (Woolworths has no organic long-life milk). The Greek-style yoghurt is plain and full-fat with no additives, with about half again the protein of maas. The granola is kept for its protein (25 g per 100 g), though it carries flavouring and oil with TBHQ, as every Woolworths granola checked does."},{"n":"Bread, rice and pap","t":"The Woolworths crushed wheat loaf is made with an active sourdough culture on locally grown stoneground flour, with no preservative (the Woolworths wholewheat and rye loaves list calcium propionate); it does use yeast and flour improvers. One label slice is 50 g, so two slices are 100 g. Brown basmati keeps the bran, about 6 g of fibre a portion against under 3 g. The Knysna maize meal is organic and wholegrain, but unlike White Star it adds no iron, zinc or B-vitamins."},{"n":"Produce, peanut butter and oil","t":"The peanut butter is 100% peanuts, certified organic by Ecocert. Woolworths lists the potatoes as organic without naming a certifier; the green beans are Class 1 and not organic, because no trusted South African shop sells organic fresh green beans. Faithful to Nature sells the oats, raisins and maize meal as organic and the almonds as raw, by its own pages. The olive oil is a single-cultivar South African extra virgin."},{"n":"Where it comes from","t":"Woolworths is the weekly shop, in a store or online. Faithful to Nature sends the oats, maize meal, raisins and almonds, which keep for weeks, or you collect them at one of its Gauteng shops; the almonds were down to a few in Johannesburg on 17 Nov 2026. Woolworths prices here are its default online list, and the shelf price in your area can differ by a few rand."},{"n":"What it does not buy","t":"None of this builds more muscle than the plain version: protein and calories do that, and the protein per gram is the same. The case for it is how the food is grown and raised and what is not in it."}];
-// Weekly list: online prices verified 15 or 17 Nov, or 4 Dec 2026 where a price moved (tools/prices/2026-12-04.json holds each line, its date and qty). c is the line cost in rand; shop is where the line is bought.
-const MP_GROCERY=[{"it":"Organic Free Range Mixed Sizes Eggs 6 pk","q":"24 eggs (4 × 6)","c":299.96,"shop":"Woolworths"},{"it":"Organic Full Cream Fresh Milk 1.5 L","q":"4 × 1.5 L","c":171.96,"shop":"Woolworths"},{"it":"Greek Style Full Cream Plain Yoghurt 1 kg","q":"2 × 1 kg","c":135.98,"shop":"Woolworths"},{"it":"Free Range Skinless Chicken Breast Fillets, avg 1.7 kg","q":"~333 g (1 kg every 3 weeks)","c":45.0,"shop":"Woolworths"},{"it":"Free Range Lean Beef Mince 500 g","q":"1 × 500 g","c":84.99,"shop":"Woolworths"},{"it":"Free Range Matured Thick Cut Beef Rump Steak, avg 700 g","q":"500 g (freeze the rest)","c":155.0,"shop":"Woolworths"},{"it":"Norwegian Salmon Portions 400 g","q":"1 × 400 g","c":289.99,"shop":"Woolworths"},{"it":"Extra Lean Ostrich Mince 500 g","q":"1 × 500 g","c":79.99,"shop":"Woolworths"},{"it":"Lucky Star Pilchards in Tomato Sauce 155 g","q":"5 tins","c":109.95,"shop":"Woolworths"},{"it":"By Nature Organic Rolled Oats 1 kg","q":"1 × 1 kg","c":190.0,"shop":"Faithful to Nature"},{"it":"Brown Basmati Rice 2 kg","q":"1 × 2 kg","c":149.99,"shop":"Woolworths"},{"it":"Knysna Grain Mill Organic Maize Meal 500 g","q":"1 × 500 g","c":71.99,"shop":"Faithful to Nature"},{"it":"Organic Potatoes 1.5 kg","q":"2 kg (1⅓ packs)","c":43.99,"shop":"Woolworths"},{"it":"Kara Sweet Potatoes 1 kg","q":"1 × 1 kg","c":34.99,"shop":"Woolworths"},{"it":"Freshly Frozen Diced Vegetable Mix 1 kg","q":"1 × 1 kg","c":66.99,"shop":"Woolworths"},{"it":"Whole Spinach 300 g","q":"1 × 300 g","c":22.99,"shop":"Woolworths"},{"it":"Green Beans 350 g","q":"500 g (about 1½ packs)","c":35.7,"shop":"Woolworths"},{"it":"Organic Crunchy Peanut Butter 500 g","q":"1 × 500 g","c":114.99,"shop":"Woolworths"},{"it":"Organic Bananas 1.2 kg","q":"1 × 1.2 kg","c":42.99,"shop":"Woolworths"},{"it":"Crushed Wheat Loaf 400 g (sourdough culture)","q":"2 loaves","c":115.98,"shop":"Woolworths"},{"it":"By Nature Organic Raisins 500 g","q":"1 × 500 g","c":110.0,"shop":"Faithful to Nature"},{"it":"By Nature Raw Unpasteurised Almonds 100 g","q":"2 × 100 g","c":100.0,"shop":"Faithful to Nature"},{"it":"High Protein Vanilla Flavoured Granola 500 g","q":"1 × 500 g","c":139.99,"shop":"Woolworths"},{"it":"De Rustica Coratina Extra Virgin Olive Oil 500 ml","q":"1 × 500 ml","c":244.99,"shop":"Woolworths"}];
+// Weekly list: prices checked from November 2026 to January 2027 (tools/prices/2027-01-01.json holds each line, its date and qty). c is the line cost in rand; shop is where the line is bought.
+const MP_GROCERY=[{"it":"Organic Free Range Mixed Sizes Eggs 6 pk","q":"24 eggs (4 × 6)","c":299.96,"shop":"Woolworths"},{"it":"Organic Full Cream Fresh Milk 1.5 L","q":"4 × 1.5 L","c":171.96,"shop":"Woolworths"},{"it":"Greek Style Full Cream Plain Yoghurt 1 kg","q":"2 × 1 kg","c":155.98,"shop":"Woolworths"},{"it":"Free Range Skinless Chicken Breast Fillets, avg 1.7 kg","q":"~333 g (1 kg every 3 weeks)","c":45.0,"shop":"Woolworths"},{"it":"Free Range Lean Beef Mince 500 g","q":"1 × 500 g","c":84.99,"shop":"Woolworths"},{"it":"Free Range Matured Thick Cut Beef Rump Steak, avg 700 g","q":"500 g (freeze the rest)","c":155.0,"shop":"Woolworths"},{"it":"Norwegian Salmon Portions 400 g","q":"1 × 400 g","c":334.99,"shop":"Woolworths"},{"it":"Extra Lean Ostrich Mince 500 g","q":"1 × 500 g","c":79.99,"shop":"Woolworths"},{"it":"Lucky Star Pilchards in Tomato Sauce 155 g","q":"5 tins","c":109.95,"shop":"Woolworths"},{"it":"By Nature Organic Rolled Oats 1 kg","q":"1 × 1 kg","c":190.0,"shop":"Faithful to Nature"},{"it":"Brown Basmati Rice 2 kg","q":"1 × 2 kg","c":149.99,"shop":"Woolworths"},{"it":"Knysna Grain Mill Organic Maize Meal 500 g","q":"1 × 500 g","c":71.99,"shop":"Faithful to Nature"},{"it":"Organic Potatoes 1.5 kg","q":"2 kg (1⅓ packs)","c":43.99,"shop":"Woolworths"},{"it":"Kara Sweet Potatoes 1 kg","q":"1 × 1 kg","c":35.99,"shop":"Woolworths"},{"it":"Freshly Frozen Diced Vegetable Mix 1 kg","q":"1 × 1 kg","c":66.99,"shop":"Woolworths"},{"it":"Whole Spinach 300 g","q":"1 × 300 g","c":22.99,"shop":"Woolworths"},{"it":"Green Beans 350 g","q":"500 g (about 1½ packs)","c":42.84,"shop":"Woolworths"},{"it":"Organic Crunchy Peanut Butter 500 g","q":"1 × 500 g","c":114.99,"shop":"Woolworths"},{"it":"Organic Bananas 1.2 kg","q":"1 × 1.2 kg","c":42.99,"shop":"Woolworths"},{"it":"Crushed Wheat Loaf 400 g (sourdough culture)","q":"2 loaves","c":115.98,"shop":"Woolworths"},{"it":"By Nature Organic Raisins 500 g","q":"1 × 500 g","c":110.0,"shop":"Faithful to Nature"},{"it":"By Nature Raw Unpasteurised Almonds 100 g","q":"2 × 100 g","c":100.0,"shop":"Faithful to Nature"},{"it":"High Protein Vanilla Flavoured Granola 500 g","q":"1 × 500 g","c":139.99,"shop":"Woolworths"},{"it":"De Rustica Coratina Extra Virgin Olive Oil 500 ml","q":"1 × 500 ml","c":244.99,"shop":"Woolworths"}];
 /* 4 Dec 2026, Task D lever 1 (a bug fix, not a programme change): at 83 kg the plan said "Drop the mid-morning snack", which took 31 g of protein with it and left the day under his own 3150 kcal and 183 g. A day over the target now loses fats and carbohydrate only, in this order per day, and never a protein food.
    kc and p are about-figures from the portion each line names (1 tbsp oil about 120 kcal; 1 tbsp peanut butter about 95 kcal and 4 g protein; a slice of the sourdough about 125 kcal and 4 g protein; a banana about 105 kcal; 40 g raisins about 120 kcal; 25 g dry rice about 87 kcal; a potato about 150 kcal; 20 g oats about 75 kcal). */
 const MP_TRIMS=[
- {d:"Day A",s:[{t:"halve the olive oil at lunch",kc:60,p:0},{t:"halve the peanut butter at breakfast and on the pre-gym sandwich",kc:96,p:4},{t:"leave out the 40 g of raisins",kc:120,p:1},{t:"take one slice off the pre-gym sandwich",kc:125,p:4},{t:"leave the banana out of the pre-gym meal",kc:105,p:1},{t:"weigh 25 g less dry rice at lunch",kc:87,p:2},{t:"have one potato less at dinner",kc:150,p:3},{t:"use 20 g less oats at breakfast",kc:75,p:2}]},
- {d:"Day B",s:[{t:"halve the peanut butter in the shake",kc:48,p:2},{t:"take one slice off the breakfast toast",kc:125,p:4},{t:"take one slice off the mid-morning toast",kc:125,p:4},{t:"leave the banana out of the shake",kc:105,p:1},{t:"use 20 g less oats in the shake",kc:75,p:2},{t:"have 1 cup of pap instead of 1\u00bd",kc:100,p:2}]},
- {d:"Day C",s:[{t:"halve the olive oil at dinner",kc:60,p:0},{t:"halve the peanut butter at breakfast and on the pre-gym sandwich",kc:96,p:4},{t:"halve the granola",kc:85,p:3},{t:"take one slice off the pre-gym sandwich",kc:125,p:4},{t:"leave the banana out of breakfast",kc:105,p:1},{t:"weigh 25 g less dry rice at lunch",kc:87,p:2},{t:"have one potato less at dinner",kc:150,p:3},{t:"use 20 g less oats at breakfast",kc:75,p:2}]}];
+ {d:"Day A",s:[{t:"halve the olive oil at lunch",kc:60,p:0,u:["olive oil", 0.5, "tbsp"]},{t:"halve the peanut butter at breakfast and on the pre-gym sandwich",kc:96,p:4,u:["peanut butter", 1, "tbsp"]},{t:"leave out the 40 g of raisins",kc:120,p:1,u:["raisins", 40, "g"]},{t:"take one slice off the pre-gym sandwich",kc:125,p:4,u:["sourdough", 1, "slice"]},{t:"leave the banana out of the pre-gym meal",kc:105,p:1,u:["bananas", 1, ""]},{t:"weigh 25 g less dry rice at lunch",kc:87,p:2,u:["rice, weighed dry", 25, "g"]},{t:"have one potato less at dinner",kc:150,p:3,u:["potatoes", 1, ""]},{t:"use 20 g less oats at breakfast",kc:75,p:2,u:["oats", 20, "g"]}]},
+ {d:"Day B",s:[{t:"halve the peanut butter in the shake",kc:48,p:2,u:["peanut butter", 0.5, "tbsp"]},{t:"take one slice off the breakfast toast",kc:125,p:4,u:["sourdough", 1, "slice"]},{t:"take one slice off the mid-morning toast",kc:125,p:4,u:["sourdough", 1, "slice"]},{t:"leave the banana out of the shake",kc:105,p:1,u:["bananas", 1, ""]},{t:"use 20 g less oats in the shake",kc:75,p:2,u:["oats", 20, "g"]},{t:"have 1 cup of pap instead of 1\u00bd",kc:100,p:2,u:["cooked pap", 0.5, "cup"]}]},
+ {d:"Day C",s:[{t:"halve the olive oil at dinner",kc:60,p:0,u:["olive oil", 0.5, "tbsp"]},{t:"halve the peanut butter at breakfast and on the pre-gym sandwich",kc:96,p:4,u:["peanut butter", 1, "tbsp"]},{t:"halve the granola",kc:85,p:3,u:["granola", 20, "g"]},{t:"take one slice off the pre-gym sandwich",kc:125,p:4,u:["sourdough", 1, "slice"]},{t:"leave the banana out of breakfast",kc:105,p:1,u:["bananas", 1, ""]},{t:"weigh 25 g less dry rice at lunch",kc:87,p:2,u:["rice, weighed dry", 25, "g"]},{t:"have one potato less at dinner",kc:150,p:3,u:["potatoes", 1, ""]},{t:"use 20 g less oats at breakfast",kc:75,p:2,u:["oats", 20, "g"]}]}];
+/* 29 Dec 2026 (K106, "Make all builds as dynamic as possible"): a day under the target gains plain foods in this order, by the same about-figures, and
+   the shopping card says what a week at the target uses more or less of. A day never goes past the target by more than 2%. */
+const MP_ADDS=[{t:"add a 250 ml glass of milk",kc:155,p:8,u:["milk",250,"ml"]},{t:"add a banana",kc:105,p:1,u:["bananas",1,""]},{t:"one more slice of the sourdough",kc:125,p:4,u:["sourdough",1,"slice"]},{t:"use 20 g more oats",kc:75,p:2,u:["oats",20,"g"]},{t:"add a tablespoon of peanut butter",kc:95,p:4,u:["peanut butter",1,"tbsp"]},{t:"a second 250 ml glass of milk",kc:155,p:8,u:["milk",250,"ml"]},{t:"a second extra banana",kc:105,p:1,u:["bananas",1,""]}];
+function mpFit(day,m){const sum=k=>day.meals.reduce((s,x)=>s+x[k],0);let kc=sum("kc"),p=sum("p");
+  if(kc>m.cal*1.02)return {...mpTrim(day,m),dir:-1,under:0};
+  const use=[];for(const s of MP_ADDS){if(kc>=m.cal*0.98)break;if(kc+s.kc>m.cal*1.02)continue;kc+=s.kc;p+=s.p;use.push(s);}
+  return {kc,p,steps:use,over:0,dir:use.length?1:0,under:kc<m.cal*0.98?m.cal-kc:0};}
+function mpAddLine(day,m){const r=mpFit(day,m);if(r.dir<0||(!r.steps.length&&!r.under))return "";
+  return `<div class="mp-trim mp-add" data-day="${day.d}" data-kc="${r.kc}" data-p="${r.p}"><b>At your ${fmtInt(m.cal)} kcal:</b> ${r.steps.map(s=>s.t).join(", ")||"nothing here fits"}. That makes the day about ${fmtInt(r.kc)} kcal and ${r.p} g protein.${r.under?" Still about "+Math.round(r.under/10)*10+" kcal short: a bigger helping of rice, pap or potato closes it.":""}${r.p<m.pro?" Protein is about "+(m.pro-r.p)+" g under your "+m.pro+" g; whey closes it.":""}</div>`;}
+/* the week's change by food, each of the three days eaten 7/3 times */
+function mpWeekUse(m){const o={};MP_DAYS.forEach(d=>{const r=mpFit(d,m);r.steps.forEach(s=>{const k=s.u[0];o[k]=o[k]||{n:0,u:s.u[2]};o[k].n+=r.dir*s.u[1]*7/3;});});return o;}
+function mpWeekHTML(m){const o=mpWeekUse(m),q=x=>{const n=Math.abs(x.n);if(x.u==="g"||x.u==="ml")return x.u==="ml"&&n>=1000?(Math.round(n/100)/10)+" litres":Math.round(n/10)*10+" "+x.u;const w=Math.max(x.u==="tbsp"||x.u==="cup"?.5:1,x.u==="tbsp"||x.u==="cup"?Math.round(n*2)/2:Math.round(n));return x.u?w+" "+(x.u==="tbsp"?"tbsp":x.u+(w>1?"s":"")):""+w;};
+  const nm=k=>o[k].u?q(o[k])+" of "+k:q(o[k])+" "+(q(o[k])==="1"?({bananas:"banana",potatoes:"potato"}[k]||k):k),L=Object.keys(o).filter(k=>o[k].n<0),M=Object.keys(o).filter(k=>o[k].n>0);
+  if(!L.length&&!M.length)return `<div class="note go" id="mpWeek" style="margin-top:10px"><b>At your ${fmtInt(m.cal)} kcal:</b> the list below is right as it stands.</div>`;
+  return `<div class="note go" id="mpWeek" style="margin-top:10px"><b>At your ${fmtInt(m.cal)} kcal</b> a week uses about${L.length?" "+L.map(nm).join(", ")+" <b>less</b>":""}${L.length&&M.length?", and about":""}${M.length?" "+M.map(nm).join(", ")+" <b>more</b>":""} than the list below, which covers the plan as written.${L.length?" What is left over carries into the next week.":""}</div>`;}
 function mpTrim(day,m){const sum=(k)=>day.meals.reduce((s,x)=>s+x[k],0);let kc=sum("kc"),p=sum("p");const T=(MP_TRIMS.find(x=>x.d===day.d)||{s:[]}).s,use=[];
   for(const s of T){if(kc<=m.cal*1.02)break;if(kc-s.kc<m.cal*0.98)continue;kc-=s.kc;p-=s.p;use.push(s);}
   return {kc,p,steps:use,over:kc>m.cal*1.02?kc-m.cal:0};}
@@ -2734,10 +3214,10 @@ function renderMealPlan(){
   const _dk=MP_DAYS.map(d=>d.meals.reduce((a,x)=>a+x.kc,0)),_dp=MP_DAYS.map(d=>d.meals.reduce((a,x)=>a+x.p,0));
   const planKc=Math.round(_dk.reduce((a,b)=>a+b,0)/_dk.length/10)*10,planP=Math.round(_dp.reduce((a,b)=>a+b,0)/_dp.length); // averages of the three day plans as written
   const total=Math.round(MP_GROCERY.reduce((s,x)=>s+x.c,0)*100)/100;
-  const planPe=m.cal<planKc?Math.round(MP_DAYS.map(d=>mpTrim(d,m).p).reduce((a,c)=>a+c,0)/MP_DAYS.length):planP; // the protein of the days as trimmed to the target (fats and carbohydrate only)
+  const planPe=Math.round(MP_DAYS.map(d=>mpFit(d,m).p).reduce((a,c)=>a+c,0)/MP_DAYS.length); // the protein of the days as fitted to the target
   const diff=m.cal-planKc,cutting=bulkMode==="cut"||autoCutNow(),ad=Math.abs(diff),scaleMsg=ad<150
-    ?"This plan lands right on your target — eat it as written."
-    :diff>0?`Your target is ~${m.cal} kcal — about ${diff} above this plan. ${diff<=250?"Add a banana and a glass of milk (≈ +250).":diff<=450?"Add a 4th shake: oats + milk + peanut butter (≈ +400).":"Add a 4th shake and an extra sandwich (≈ +800)."}`
+    ?`Your target is ~${m.cal} kcal, close to this plan. A day that is off by more than 2% has a line under it that says what to change; the others are right as written.`
+    :diff>0?`Your target is ~${m.cal} kcal — about ${diff} above this plan. The line under each day says what to add.`
     :cutting?`Cut mode: your target is ~${m.cal} kcal, about ${ad} below this building plan. Trim fats and carbohydrate only (the line under each day says which), keep every protein source, and use whey to hold ${m.pro} g.`
     :`Your target is ~${m.cal} kcal — about ${ad} below this plan as written. Trim fats and carbohydrate, never protein: the line under each day says what to take off, and the protein foods stay as they are.`;
   wrap.innerHTML=`
@@ -2754,7 +3234,7 @@ function renderMealPlan(){
         ${MP_DAYS.map(day=>{const dkc=day.meals.reduce((s,x)=>s+x.kc,0),dp=day.meals.reduce((s,x)=>s+x.p,0);return `
         <div class="mp-day"><div class="mp-dh"><span>${day.d}</span><span class="mp-tot">${dkc} kcal · ${dp}g P</span></div>
           ${day.meals.map(me=>`<div class="mp-meal"><div class="mp-m">${me.m}</div><div class="mp-f">${me.f}</div><div class="mp-macros">${me.kc} kcal · ${me.p}g</div></div>`).join("")}
-          ${diff<0?mpTrimLine(day,m):""}
+          ${mpFit(day,m).dir<0?mpTrimLine(day,m):mpAddLine(day,m)}
         </div>`;}).join("")}
       </div>
       <div class="calc-note" style="margin-top:10px">Rotate the three days for variety; protein lands ~${planPe} g a day${planPe<m.pro?" — about "+(m.pro-planPe)+" g under your "+m.pro+" g target, which one scoop of whey closes":""}. Drink water through the day, and don't skip meals — consistency is what builds the mass.</div>
@@ -2766,7 +3246,8 @@ function renderMealPlan(){
     </div>
 
     <div class="card" id="fShop"><div role="heading" aria-level="3" class="card-t" style="color:var(--go)"><span class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6h15l-1.5 9h-12z" stroke-linecap="round" stroke-linejoin="round"/><circle cx="9" cy="20" r="1"/><circle cx="18" cy="20" r="1"/><path d="M6 6L5 3H3" stroke-linecap="round"/></svg></span>Weekly Shopping List &amp; Cost</div>
-      <div class="card-st">One week of the plan for one person, the best version of each item at the shop named on its line. Prices verified online on 15 or 17 Nov, or 4 Dec 2026 where a price moved; Woolworths prices are its default online list, so the shelf price in your area can differ by a few rand, and Faithful to Nature adds its delivery fee at checkout unless you collect in store. The total is the sum of the lines; the oats, rice, maize meal, peanut butter, granola and olive oil are whole packs that last longer than a week, so most weeks cost less.</div>
+      <div class="card-st">One week of the plan for one person, the best version of each item at the shop named on its line. Woolworths regular prices for yoghurt, salmon, sweet potatoes and green beans were checked on 1 Jan 2027. The other prices are from Nov and Dec 2026. Local prices and delivery fees can vary. Oats, rice, maize meal, peanut butter, granola and olive oil often last longer than a week.</div>
+      ${mpWeekHTML(m)}
       <div class="price-tbl" style="margin-top:12px">
         <div class="pt-head"><span>Item · shop</span><span>Qty</span><span>Cost</span></div>
         ${MP_GROCERY.map(x=>`<div class="pt-row gr-row"><div class="pt-n">${x.it}<small class="gr-shop">${x.shop}</small></div><div class="pt-p" style="color:var(--text-3)">${x.q}</div><div class="pt-g gr-c" style="color:var(--go)">R${x.c.toFixed(2)}</div></div>`).join("")}
@@ -2793,9 +3274,12 @@ function p22Score(){const h=liftHistory(),lifts=P22_LIFTS.map(([id,n])=>{const b
   return {lifts,thigh:tape("thigh"),waist:tape("waist")};}
 function p22ScoreHTML(){const t=todayISO();if(t<DAY1_ISO||t>dateAdd(p22End(),28))return ""; /* shown to Sat 23 Jan 2027: four weeks past the block's last day */const sc=p22Score(),f=v=>v.toFixed(1);
   const row=(n,o,u)=>`<div style="display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)"><span>${n}</span><span style="font-family:var(--f-mono);text-align:right">${o.count===0?"not logged yet":o.count===1?f(o.first)+" "+u+" · one so far":f(o.first)+" → "+f(o.last)+" "+u+" ("+(o.d>=0?"+":"")+f(o.d)+")"}</span></div>`;
+  const rows=`<div style="margin-top:8px;font-size:13px">${sc.lifts.map(o=>row(o.n+" e1RM",o,"kg")).join("")}${row("Thigh",sc.thigh,"cm")}${row("Waist",sc.waist,"cm")}</div>`;
+  /* 26 Dec 2026, rest of K57: the six rows stay open while the block is live. From the day after p22End() they sit in a closed fold. The status sentence stays outside it. No stored key. */
+  const detail=p22Live()?rows:foldHTML("p22ScoreFold","The four lifts and two tapes","",rows,false);
   return `<div class="card" id="p22Score"><div role="heading" aria-level="3" class="card-t" style="color:var(--go)"><span class="ic">${ICON.check}</span>Legs &amp; back block — Day 22 scoreboard</div>
   <div class="card-st">${p22Live()?"Day "+p22Day()+" of 22.":"The block ended "+DOW[new Date(p22End()+"T12:00:00").getDay()]+" "+fmtDM(p22End())+"."} Day 1 against your latest logs: best-set estimated one-rep max on the four main lifts, and two tapes. Measured, not promised.</div>
-  <div style="margin-top:8px;font-size:13px">${sc.lifts.map(o=>row(o.n+" e1RM",o,"kg")).join("")}${row("Thigh",sc.thigh,"cm")}${row("Waist",sc.waist,"cm")}</div></div>`;}
+  ${detail}</div>`;}
 function renderTrack(){
   const el=document.getElementById("view-track");
   el.innerHTML=`<h2 class="view-title">${esc(tabLab("track"))}</h2>
@@ -2808,17 +3292,76 @@ function renderTrack(){
     <div class="track-pane" id="tp-measure"><div class="input-grid"><div class="field"><label for="meDate">Date</label><input type="date" id="meDate" min="2020-01-01" max="${todayISO()}"></div><div class="field"><label for="meWaist">Waist (cm)</label><input type="text" inputmode="decimal" autocomplete="off" id="meWaist" placeholder="—"></div><div class="field"><label for="meNeck">Neck (cm)</label><input type="text" inputmode="decimal" autocomplete="off" id="meNeck" placeholder="—"></div><div class="field"><label for="meArm">Arm (cm)</label><input type="text" inputmode="decimal" autocomplete="off" id="meArm" placeholder="—"></div><div class="field"><label for="meChest">Chest (cm)</label><input type="text" inputmode="decimal" autocomplete="off" id="meChest" placeholder="—"></div><div class="field"><label for="meThigh">Thigh (cm)</label><input type="text" inputmode="decimal" autocomplete="off" id="meThigh" placeholder="—"></div></div><p class="ph-note" style="margin:-2px 0 10px">Neck and waist together give the body-fat estimate.</p><button class="btn btn-gold" id="meAdd" style="margin-bottom:16px">Save</button><div class="chart-card"><div class="chart-head"><h3>Waist vs Arm</h3><span class="chs">arm up, waist stable = winning</span></div><div id="meChart"></div></div><div class="chart-card ph-card" id="phCard"><div class="chart-head"><h3>Progress photos</h3><span class="chs">same light, same spot</span></div><div class="ph-add"><button class="mini" data-ph="front"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8h3l2-3h6l2 3h3v11H4z" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.5"/></svg>Front</button><button class="mini" data-ph="side"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8h3l2-3h6l2 3h3v11H4z" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.5"/></svg>Side</button><button class="mini" data-ph="back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8h3l2-3h6l2 3h3v11H4z" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.5"/></svg>Back</button></div><p class="ph-note">Dated with the Date field above. A second photo of the same pose on the same date replaces the first.</p><input type="file" id="phFile" accept="image/*" hidden><div id="phBody"></div></div><div class="log-list" id="meList"></div></div>
     ${aiSlot("chips:track")}${p22ScoreHTML()}
     <div style="margin-top:18px;display:flex;gap:10px;flex-wrap:wrap"><button class="btn btn-ghost" id="exportBtn" style="flex:1;min-width:150px;white-space:nowrap;padding:14px 12px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0l-4-4m4 4l4-4M5 21h14" stroke-linecap="round" stroke-linejoin="round"/></svg>Export Backup</button><button class="btn btn-ghost" id="importBtn" style="flex:1;min-width:150px;white-space:nowrap;padding:14px 12px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21V9m0 0l-4 4m4-4l4 4M5 3h14" stroke-linecap="round" stroke-linejoin="round"/></svg>Import Backup</button><input type="file" id="importFile" accept="application/json,.json" hidden></div>
-    <p class="foot-note">All data stays private on this phone. Export Backup writes the same file as Home → Data: your logs and settings, not the progress photos. Save those from Tapes with Save photos to Files or iCloud. Keep a backup a week in iCloud Drive or Google Drive.</p>${aboutTabHTML("track","Every set you log in Lift lands here on its own — strength curves per exercise, weekly sets per region, bodyweight and tapes. Log consistently; the charts tell you if it's working.")}`;
+    <p class="foot-note">Your data is private to you: it is on this phone, with a copy in your Claude account when you use the app in Claude. Export Backup writes the same file as Home → Data: your logs and settings, not the progress photos. In the Claude app those have their own private copy in your Claude account; Tapes, Save photos to Files or iCloud makes another. Keep a backup a week in iCloud Drive or Google Drive.</p>${aboutTabHTML("track","Every set you log in Lift lands here on its own — strength curves per exercise, weekly sets per region, bodyweight and tapes. Log consistently; the charts tell you if it's working.")}`;
   ["wDate","meDate"].forEach(id=>{const e=document.getElementById(id);if(e&&!e.value)e.value=todayISO();});
   document.querySelectorAll(".track-tabs button").forEach(b=>b.addEventListener("click",()=>{curTP=b.dataset.tp;document.querySelectorAll(".track-tabs button").forEach(x=>x.classList.toggle("on",x.dataset.tp===curTP));tpDraw(curTP);document.querySelectorAll(".track-pane").forEach(p=>p.classList.toggle("on",p.id==="tp-"+curTP));}));
   wireTrack();_tpDrawn={};tpDraw("weight");
 }
 var _tpDrawn={};var TP_DRAW={weight:()=>renderWeight(),mileage:()=>{renderMileage();renderPace();},strength:()=>renderStrength(),measure:()=>renderMeasure(),lifts:()=>renderLiftsPane(),regions:()=>renderRegionsPane()};
 function tpDraw(k){if(_tpDrawn[k]||!TP_DRAW[k])return;_tpDrawn[k]=true;TP_DRAW[k]();}
+/* K92 (22 Dec 2026): data that arrives while he is on Track (a Strava sync, the account copy, another open copy, a restore) redraws the open pane where it stands.
+   The page used to be built again from the top: the pane closed onto Weight, the page jumped to its start and a half-typed number was gone. The other panes are
+   drawn afresh when they are opened. A row in sight keeps its place on the screen, so a new row above it cannot slide another row under his finger. */
+function trkKey(e){const D=(e&&e.dataset)||{};if(e&&e.id)return "#"+CSS.escape(e.id);for(const k of ["delr","delw","delme","dk","rg","phdel","phv"])if(D[k]!=null)return "[data-"+k+'="'+CSS.escape(D[k])+'"]';return "";}
+function trackRefresh(){try{const pane=document.querySelector("#view-track .track-pane.on"),k=pane?pane.id.slice(3):"";if(!TP_DRAW[k])return false;
+  const a=document.activeElement,inP=!!a&&a!==pane&&pane.contains(a),y=window.scrollY,sw=_gm.sw;
+  const mark=e=>{const q=trkKey(e);if(!q)return ()=>null;const i=[...pane.querySelectorAll(q)].indexOf(e);return ()=>pane.querySelectorAll(q)[i]||null;};
+  const seen=e=>{const r=e.getBoundingClientRect();return r.height>0&&r.top>=0&&r.bottom<=window.innerHeight;};
+  const row=inP&&seen(a)?a:[...pane.querySelectorAll(".log-row .del")].find(seen),top=row?row.getBoundingClientRect().top:0,find=row?mark(row):null,back=inP?mark(a):null;
+  /* past midnight: a date field that still stands on the day the page was built moves to today, or the next weigh-in would be written over yesterday's. A day he picked himself stays. */
+  {const t=todayISO();["wDate","meDate"].forEach(i=>{const e=document.getElementById(i);if(e&&e.max!==t){if(e.value===e.max)e.value=t;e.max=t;}});}
+  _tpDrawn={};
+  if(k==="regions"&&inP&&a.matches('#rwCard input:not([type="checkbox"]),#rwCard select')){ /* he is in a field of the Rewards card, which this pane draws: everything else in it that a log moves is brought up to date around the card, and the whole pane is drawn when it is next opened (Home has blocks of the same id, so they are looked up in the pane) */
+    const g=gmSafe();if(g&&g.started)gmRefreshTrackWeek(pane,g,sw);rwRepaintLight();}
+  else{_tpDrawn[k]=true;TP_DRAW[k]();if(k==="regions"&&sw){const sl=document.getElementById("gmWk");if(sl){sl.value=sw;gmScrubTo(sw);}}} /* the past week he was looking at stays */
+  const p=document.getElementById("p22Score");if(p){const on=!!a&&a.matches("#p22ScoreFold .tool-h");p.outerHTML=p22ScoreHTML();
+    if(on){const f=document.getElementById("p22ScoreFold"),h=f&&f.querySelector(".tool-h");if(h){axSync(f);h.focus({preventScroll:true});}}} /* the header he stands on was replaced: the new one takes the focus, set up as a button first */
+  aiSlotSync("chips:track");
+  if(inP&&!document.contains(a)){const n=back()||document.querySelector('.track-tabs button[data-tp="'+k+'"]');if(n)n.focus({preventScroll:true});}
+  const r2=find?find():null,d=r2?r2.getBoundingClientRect().top-top:y-window.scrollY;if(Math.abs(d)>=1)window.scrollBy(0,d);
+  return true;}catch(e){return false;}}
+// An incoming storage event leaves a short delay before the next redraw. Resolve it before a stale
+// Track action can save this tab's old copy over the other tab. The redraw keeps unfinished inputs.
+function trackPending(){
+  if(_stT==null)return false;
+  clearTimeout(_stT);_stT=null;reloadDB();rerenderAll();
+  toast("Another open copy changed your data. Check the updated list and try again.",true);return true;
+}
+function trackUndoConflict(draw){
+  draw();toast("This log has changed. Check the latest entries.",true);return false;
+}
+// Bind the entry itself when the button is drawn. Backups can contain two entries on the same day.
+// Undo inserts just that entry, leaving later changes in place, including other tests on the same day.
+function wireTrackDelete(selector,rows,key,msg,draw){
+  document.querySelectorAll(selector).forEach((b,i)=>{
+    const row=rows[i];
+    b.addEventListener("click",()=>{
+      if(!b.isConnected||trackPending())return;
+      const at=DB[key].indexOf(row);
+      if(at<0){draw();return;}
+      const save=()=>{if(key==="weight")syncWeight();DB.save();draw();if(key==="weight")updateHeader();};
+      DB[key]=DB[key].filter((x,j)=>j!==at);
+      const sameDay=DB[key].filter(x=>x.date===row.date);
+      save();undoToast(msg,()=>{
+        if(trackPending())return false;
+        if(DB[key].includes(row)||(key!=="lifts"&&DB[key].some(x=>x.date===row.date&&!sameDay.includes(x))))return trackUndoConflict(draw);
+        const next=DB[key].slice();next.splice(Math.min(at,next.length),0,row);DB[key]=next;save();
+      });
+    });
+  });
+}
 function wireTrack(){
-  document.getElementById("wAdd").addEventListener("click",()=>{const inp=document.getElementById("wVal"),di=document.getElementById("wDate"),date=di.value||todayISO();if(!String(inp.value).trim()&&performance.now()-_logAt<1500)return;const v=numOK(inp,"Weight",30,250," kg");if(v==null||!dateOK(di,date))return;const prevW=DB.weight.slice(),prevP=DB.profile.weight;DB.weight=DB.weight.filter(x=>x.date!==date);DB.weight.push({date,v});syncWeight();DB.save();inp.value="";_logAt=performance.now();renderWeight();updateHeader();undoToast("Weight logged — "+v+" kg"+(STORAGE_OK?"":" (this session only; saving is blocked here)"),()=>{DB.weight=prevW;DB.profile.weight=prevP;DB.save();renderWeight();updateHeader();});});
-  document.getElementById("lAdd").addEventListener("click",()=>{const lift=document.getElementById("lLift").value,wi=document.getElementById("lW"),ri=document.getElementById("lR");if(!String(wi.value).trim()&&!String(ri.value).trim()&&performance.now()-_logAt<1500)return;const w=numOK(wi,"Kg",0,500,"");if(w==null)return;if(!(w>0)){wi.classList.add("bad");toast("Enter the kg you lifted — nothing saved",false,true);return;}const r=numOK(ri,"Reps",1,100,"");if(r==null)return;if(!Number.isInteger(r)){ri.classList.add("bad");toast("Reps are a whole number — nothing saved",false,true);return;}DB.lifts.push({date:todayISO(),lift,w,r});DB.save();wi.value="";ri.value="";_logAt=performance.now();renderStrength();logToast("Logged · 1RM ~"+Math.round(e1rm(w,r))+" kg");});
-  document.getElementById("meAdd").addEventListener("click",()=>{const di=document.getElementById("meDate"),date=di.value||todayISO();if(performance.now()-_logAt<1500&&["meWaist","meNeck","meArm","meChest","meThigh"].every(id=>{const el=document.getElementById(id);return !el||!String(el.value).trim();}))return;const F=[["meWaist","waist","Waist"],["meNeck","neck","Neck"],["meArm","arm","Arm"],["meChest","chest","Chest"],["meThigh","thigh","Thigh"]],e={date};for(const [id,k,lab] of F){const el=document.getElementById(id);if(!el||!String(el.value).trim())continue;const v=numOK(el,lab,10,200," cm");if(v==null)return;e[k]=v;}if(Object.keys(e).length===1){toast("Enter at least one tape — nothing saved",false,true);return;}if(!dateOK(di,date))return;const _old=DB.measure.find(x=>x.date===date)||{};DB.measure=DB.measure.filter(x=>x.date!==date);DB.measure.push(Object.assign({},_old,e));DB.save();["meWaist","meArm","meChest","meThigh"].forEach(id=>document.getElementById(id).value="");_logAt=performance.now();renderMeasure();updateHeader();logToast("Tapes saved");});
+  document.getElementById("wAdd").addEventListener("click",()=>{if(trackPending())return;const inp=document.getElementById("wVal"),di=document.getElementById("wDate"),date=di.value||todayISO();if(!String(inp.value).trim()&&performance.now()-_logAt<1500)return;const v=numOK(inp,"Weight",30,250," kg");if(v==null||!dateOK(di,date))return;const prevW=DB.weight.filter(x=>x.date===date),prevP=DB.profile.weight,row={date,v};
+    DB.weight=DB.weight.filter(x=>x.date!==date);DB.weight.push(row);syncWeight();DB.save();inp.value="";_logAt=performance.now();renderWeight();updateHeader();undoToast("Weight logged — "+v+" kg"+(STORAGE_OK?"":" (this session only; saving is blocked here)"),()=>{
+      if(trackPending())return false;
+      const current=DB.weight.filter(x=>x.date===date);
+      if(current.length!==1||current[0]!==row||row.v!==v)return trackUndoConflict(renderWeight);
+      DB.weight=DB.weight.filter(x=>x!==row).concat(prevW);
+      if(DB.profile.weight===v)DB.profile.weight=prevP;
+      syncWeight();DB.save();renderWeight();updateHeader();
+    });});
+  document.getElementById("lAdd").addEventListener("click",()=>{if(trackPending())return;const lift=document.getElementById("lLift").value,wi=document.getElementById("lW"),ri=document.getElementById("lR");if(!String(wi.value).trim()&&!String(ri.value).trim()&&performance.now()-_logAt<1500)return;const w=numOK(wi,"Kg",0,500,"");if(w==null)return;if(!(w>0)){wi.classList.add("bad");toast("Enter the kg you lifted — nothing saved",false,true);return;}const r=numOK(ri,"Reps",1,100,"");if(r==null)return;if(!Number.isInteger(r)){ri.classList.add("bad");toast("Reps are a whole number — nothing saved",false,true);return;}DB.lifts.push({date:todayISO(),lift,w,r});DB.save();wi.value="";ri.value="";_logAt=performance.now();renderStrength();logToast("Logged · 1RM ~"+Math.round(e1rm(w,r))+" kg");});
+  document.getElementById("meAdd").addEventListener("click",()=>{if(trackPending())return;const di=document.getElementById("meDate"),date=di.value||todayISO();if(performance.now()-_logAt<1500&&["meWaist","meNeck","meArm","meChest","meThigh"].every(id=>{const el=document.getElementById(id);return !el||!String(el.value).trim();}))return;const F=[["meWaist","waist","Waist"],["meNeck","neck","Neck"],["meArm","arm","Arm"],["meChest","chest","Chest"],["meThigh","thigh","Thigh"]],e={date};for(const [id,k,lab] of F){const el=document.getElementById(id);if(!el||!String(el.value).trim())continue;const v=numOK(el,lab,10,200," cm");if(v==null)return;e[k]=v;}if(Object.keys(e).length===1){toast("Enter at least one tape — nothing saved",false,true);return;}if(!dateOK(di,date))return;const _old=DB.measure.find(x=>x.date===date)||{};DB.measure=DB.measure.filter(x=>x.date!==date);DB.measure.push(Object.assign({},_old,e));DB.save();F.forEach(([id])=>{const el=document.getElementById(id);if(el)el.value="";});_logAt=performance.now();renderMeasure();updateHeader();logToast("Tapes saved");});
   document.getElementById("phCard").addEventListener("click",phClick);document.getElementById("phFile").addEventListener("change",phPicked);
   document.getElementById("exportBtn").addEventListener("click",()=>downloadBackup());
   document.getElementById("importBtn").addEventListener("click",()=>document.getElementById("importFile").click());
@@ -2932,8 +3475,8 @@ function renderWeight(){
   const arr=[...DB.weight].sort((a,b)=>a.date.localeCompare(b.date)),el=document.getElementById("wChart");
   if(arr.length<1){el.innerHTML=emptyMsg("Log your weight to see your trend against the target band.",["Log today\u2019s weight","trkFocus('wVal')","weight"]);document.getElementById("wSub").textContent="—";}
   else{const start=arr[0].v;const _g=gainModel("hyper"),_rm=bulkMode==="aggr"?buildRoadmap():null,_b0=day1W(),planAt=iso=>{const dd=dayDiff(START_ISO,iso);if(dd<0)return _b0;const wk=Math.floor(dd/7)+1;if(wk>_rm.length)return _rm[_rm.length-1].bw;const a=wk>1?_rm[wk-2].bw:_b0,b=_rm[wk-1].bw;return a+(b-a)*((dd%7)+1)/7;};const _r=_g.rateKgWk,_lo=_r<0?_r*1.5:_r*0.5,_hi=_r<0?_r*0.5:Math.max(_r*0.5+0.05,_g.maxRateKgWk||_r*1.2),_a0=arr.find(p=>p.date>=dateAdd(arr[arr.length-1].date,-56))||arr[0];const band=_rm?arr.map(pt=>{const v=planAt(pt.date);return {x:pt.date,lo:v-0.5,hi:v+0.5};}):arr.filter(pt=>pt.date>=_a0.date).map(pt=>{const wk=dayDiff(_a0.date,pt.date)/7;return {x:pt.date,lo:_a0.v+_lo*wk,hi:_a0.v+_hi*wk};});el.innerHTML=lineChart([{name:"Bodyweight",points:arr.map(p=>({x:p.date,value:p.v})),color:"var(--gold)",band,bandLabel:_rm?"plan range":"target range"}],{dec:1,unit:"kg",label:_rm?"Bodyweight trend with the roadmap’s plan range":"Bodyweight trend with the engine’s target range"});const delta=arr[arr.length-1].v-start;document.getElementById("wSub").textContent=(delta>=0?"+":"")+delta.toFixed(1)+" kg · "+arr.length+(arr.length===1?" log":" logs")+" · target "+(Math.abs(_g.rateKgWk)<0.005?"hold":sgn(_g.rateKgWk,2)+"/wk");}
-  const _wy=yrOff(arr),_wl=document.getElementById("wList");_wl.classList.toggle("yr",_wy);_wl.innerHTML=pageRows([...arr].reverse(),"w").map(w=>`<div class="log-row"><span class="ld">${(_wy?fmtShortY:fmtShort)(w.date)}</span><span class="lv">${(+w.v).toFixed(1)}<span style="font-size:11px;color:var(--text-3)">kg</span></span><span class="lx"></span><button class="del" data-delw="${esc(w.date)}" aria-label="Delete weigh-in, ${(_wy?fmtShortY:fmtShort)(w.date)}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4h8v2m-9 0l1 14h8l1-14" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>`).join("")+moreHTML(arr.length,"w","weigh-ins");wireMore("w",renderWeight);
-  document.querySelectorAll("[data-delw]").forEach(b=>b.addEventListener("click",()=>{const prev=DB.weight.slice();DB.weight=DB.weight.filter(x=>x.date!==b.dataset.delw);syncWeight();DB.save();renderWeight();updateHeader();undoToast("Weigh-in deleted",()=>{DB.weight=prev;syncWeight();DB.save();renderWeight();updateHeader();});}));
+  const _wy=yrOff(arr),_wl=document.getElementById("wList");_wl.classList.toggle("yr",_wy);const visibleRows=pageRows([...arr].reverse(),"w");_wl.innerHTML=visibleRows.map(w=>`<div class="log-row"><span class="ld">${(_wy?fmtShortY:fmtShort)(w.date)}</span><span class="lv">${(+w.v).toFixed(1)}<span style="font-size:11px;color:var(--text-3)">kg</span></span><span class="lx"></span><button class="del" data-delw="${esc(w.date)}" aria-label="Delete weigh-in, ${(_wy?fmtShortY:fmtShort)(w.date)}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4h8v2m-9 0l1 14h8l1-14" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>`).join("")+moreHTML(arr.length,"w","weigh-ins");wireMore("w",renderWeight);
+  wireTrackDelete("#wList [data-delw]",visibleRows,"weight","Weigh-in deleted",renderWeight);
 }
 function renderMileage(){
   const mEl=document.getElementById("mChart"),lrEl=document.getElementById("lrChart");
@@ -2958,8 +3501,8 @@ function renderStrength(){
   const lifts=[...new Set(DB.lifts.map(l=>l.lift))],sel=document.getElementById("liftSel"),cur=sel.value||lifts[0]||"Bench Press";
   sel.innerHTML=lifts.length?lifts.map(l=>`<option${l===cur?" selected":""}>${esc(l)}</option>`).join(""):`<option>Bench Press</option>`;
   sel.onchange=()=>drawLift(sel.value);drawLift(sel.value||cur);
-  document.getElementById("liftList").innerHTML=[...DB.lifts].reverse().slice(0,30).map((l,i)=>`<div class="log-row"><span class="ld">${fmtShort(l.date)}</span><span class="lv">${esc(l.w)}<span style="font-size:11px;color:var(--text-3)">kg</span>×${esc(l.r)}</span><span class="lx">1RM ~${Math.round(e1rm(l.w,l.r))}kg · ${esc(l.lift)}</span><button class="del" data-dell="${DB.lifts.length-1-i}" aria-label="Delete ${esc(l.lift)} test, ${fmtShort(l.date)}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4h8v2m-9 0l1 14h8l1-14" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>`).join("");
-  document.querySelectorAll("[data-dell]").forEach(b=>b.addEventListener("click",()=>{const prev=DB.lifts.slice();DB.lifts.splice(+b.dataset.dell,1);DB.save();renderStrength();undoToast("Lift deleted",()=>{DB.lifts=prev;DB.save();renderStrength();});}));
+  const visibleRows=[...DB.lifts].reverse().slice(0,30);document.getElementById("liftList").innerHTML=visibleRows.map((l,i)=>`<div class="log-row"><span class="ld">${fmtShort(l.date)}</span><span class="lv">${esc(l.w)}<span style="font-size:11px;color:var(--text-3)">kg</span>×${esc(l.r)}</span><span class="lx">1RM ~${Math.round(e1rm(l.w,l.r))}kg · ${esc(l.lift)}</span><button class="del" data-dell="${DB.lifts.length-1-i}" data-dk="${esc([l.date,l.lift,l.w,l.r].join("|"))}" aria-label="Delete ${esc(l.lift)} test, ${fmtShort(l.date)}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4h8v2m-9 0l1 14h8l1-14" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>`).join("");
+  wireTrackDelete("#liftList [data-dell]",visibleRows,"lifts","Lift deleted",renderStrength);
 }
 function drawLift(lift){
   const el=document.getElementById("liftChart"),rows=DB.lifts.filter(l=>l.lift===lift).sort((a,b)=>a.date.localeCompare(b.date)),byDate={};
@@ -2967,7 +3510,7 @@ function drawLift(lift){
   const pts=Object.keys(byDate).sort().map(d=>({x:d,value:Math.round(byDate[d])}));
   el.innerHTML=pts.length>1?lineChart([{name:lift,points:pts,color:"var(--gold)"}],{dec:0,unit:"kg",label:"Estimated one-rep max, "+lift}):emptyMsg("Your session lifts chart themselves under Lifts. Use this pane for a one-off max test: log it here on two or more days to see its curve.",["Log a test","trkFocus('lW')","strength"]);
 }
-/* Progress photos (27 Sep 2026). Kept on this phone in their own IndexedDB store ("cb2-photos"), apart from the data vault,
+/* Progress photos (27 Sep 2026). Kept on this phone in their own IndexedDB store ("cb2-photos"), apart from the data vault (K105: with a private copy in the Claude account),
    and never in the JSON backup (too large). Each photo is shrunk to 1280 px on its long side as a JPEG before it is stored. */
 var _phDB=null,_phPose=null,_phView="front",_phURLs=[];
 var PH_POSES=[["front","Front"],["side","Side"],["back","Back"]];
@@ -2999,39 +3542,117 @@ function phExt(type){return /webp/.test(type||"")?".webp":/png/.test(type||"")?"
 function phClick(e){const b=e.target.closest("[data-ph],[data-phv],[data-phdel],#phShare");if(!b||b.disabled)return;
   if(b.dataset.ph){_phPose=b.dataset.ph;const f=document.getElementById("phFile");f.value="";f.click();}
   else if(b.dataset.phv){_phView=b.dataset.phv;renderPhotos();}
-  else if(b.dataset.phdel){phAll().then(a=>{const rec=a.find(p=>p.id===b.dataset.phdel);if(!rec)return;return phDel(rec.id).then(()=>{renderPhotos();undoToast("Photo deleted",()=>{phPut(rec).then(renderPhotos);},true);});}).catch(()=>toast("Could not delete that photo",false,true));}
+  else if(b.dataset.phdel){phAll().then(a=>{const rec=a.find(p=>p.id===b.dataset.phdel);if(!rec)return;const at=Math.max(Date.now(),(rec.at||0)+1);phDels({id:rec.id,at});return phDel(rec.id).then(()=>{renderPhotos();phSync();undoToast("Photo deleted",()=>{phPut(Object.assign(rec,{at:Math.max(Date.now(),at+1)})).then(()=>{phDels({id:rec.id});_phNew[rec.id]=-1;renderPhotos();phSync();});},true);},e=>{phDels({id:rec.id});throw e;});}).catch(()=>toast("Could not delete that photo",false,true));}
   else if(b.id==="phShare")phShare();}
 async function phPicked(e){const file=e.target.files&&e.target.files[0];if(!file||!_phPose)return;const pose=_phPose;_phPose=null;
   try{await phOpen();}catch(err){toast("Photos can’t be saved here — this browser is blocking storage",false,true);return;}
   let sh;try{sh=await phShrink(file);}catch(err){toast("That photo could not be read. Try it again, or send it as a JPEG.",false,true);return;}
-  try{const date=(document.getElementById("meDate")||{}).value||todayISO(),id=date+"-"+pose;const had=(await phAll()).some(p=>p.id===id);
-    const buf=await new Response(sh.blob).arrayBuffer();await phPut({id,date,pose,w:sh.w,h:sh.h,type:sh.blob.type||"image/jpeg",buf,bytes:buf.byteLength});_phView=pose;
+  try{const date=(document.getElementById("meDate")||{}).value||todayISO(),id=date+"-"+pose;const had=(await phAll()).find(p=>p.id===id);
+    const buf=await new Response(sh.blob).arrayBuffer();await phPut({id,date,pose,w:sh.w,h:sh.h,type:sh.blob.type||"image/jpeg",buf,bytes:buf.byteLength,at:Math.max(Date.now(),had?(had.at||0)+1:0,(phDels()[id]||0)+1)});phDels({id});_phNew[id]=-1;_phView=pose;
     try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});}catch(_){}
-    renderPhotos();toast((had?"Replaced · ":"Saved · ")+phName(pose)+" "+fmtShort(date));}
+    renderPhotos();phSync();toast((had?"Replaced · ":"Saved · ")+phName(pose)+" "+fmtShort(date));}
   catch(err){toast("That photo could not be saved — the phone’s storage may be full",false,true);}}
 async function phShare(){const all=await phAll();if(!all.length)return;const files=all.map(p=>new File([p.blob],"comeback-"+p.date+"-"+p.pose+phExt(p.blob.type),{type:p.blob.type||"image/jpeg"}));
   if(inArtifact()){let n=0,busy=false;for(const f of files){let r=await artifactSave(f.name,f);if(r==="busy"){await new Promise(z=>setTimeout(z,SAVE_BUSY_MS));r=await artifactSave(f.name,f);}if(r==="saved")n++;else{busy=r==="busy";break;}}
     toast(n===files.length?"Saved "+n+" photo"+(n===1?"":"s"):busy?"Saved "+n+" of "+files.length+" photos. "+SAVE_BUSY_TXT+" for the rest":"Saved "+n+" of "+files.length+" photos — tap Save photos again for the rest",n===files.length,n!==files.length);return;}
   try{if(navigator.canShare&&navigator.canShare({files})){await navigator.share({files,title:"Comeback Blueprint photos"});return;}}catch(err){if(err&&err.name==="AbortError")return;}
   files.forEach((f,i)=>setTimeout(()=>{const a=document.createElement("a");a.href=URL.createObjectURL(f);a.download=f.name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},2000);},i*250));}
+/* K105 (29 Dec 2026, Kwezi: "Yes, copy my photos"): a private copy of the progress photos in the viewer's own db subtree
+   (data/users/<id>, the place the logs are copied to; readable by nobody else, the page's other editors included, which the asset
+   store is not). The phone is the master: this code never changes or deletes a photo on it, it only adds one that is missing there.
+   ph_index = {ph:{<photo id>:{at,parts,type,w,h,bytes,sum}}}, or {del:1,at} for a photo he deleted; the bytes are base64 parts
+   "ph~<id>~<at>~<i>". While its parts go up a photo is listed with wip:1 (and old, the copy it replaces), so a page closed half-way leaves
+   nothing unlisted; it counts as a copy only without wip. A deletion always wins over what the account holds, whatever the clocks say.
+   A photo he deletes is noted in cbPh_del until the copy is gone too. An index that could not be read fresh stops the round: it is
+   never taken for an empty one. */
+var _phCol=null,_phSt={s:"off",n:0,of:0},_phRun=null,_phAgain=false;
+/* photos taken or put back in this visit: they win over an older deletion */
+var _phNew={},_phDm={};
+const PH_RAW=135000,PH_CAP=60e6,PH_DELK="cbPh_del",PH_ID=/^\d{4}-\d{2}-\d{2}-(front|side|back)$/;
+function phAcctTxt(){const x=_phSt;return x.s==="off"?"Photos are not in the JSON backup (too large): save a copy here.":x.s==="busy"?"Copying to your Claude account…":x.s==="full"?x.n+" of "+x.of+" are also in your Claude account, and its space for photos is full: save the rest here.":x.s==="on"&&x.n<x.of?x.n+" of "+x.of+" are also in your Claude account. The JSON backup leaves photos out.":x.s==="wait"?"The copy in your Claude account is not finished. It is tried again when you next open the app; you can also save the photos here.":"A private copy is in your Claude account. The JSON backup leaves photos out.";}
+function phSay(s,n,of){_phSt={s,n:n||0,of:of||0};const e=document.getElementById("phAcct");if(e)e.textContent=phAcctTxt();}
+/* phDels() reads the deletions still to be carried out; phDels({id,at}) notes one, phDels({id}) takes it off */
+function phDels(c){const d={};if(c){if(c.at){_phDm[c.id]=c.at;delete _phNew[c.id];}else delete _phDm[c.id];}try{const o=JSON.parse(localStorage.getItem(PH_DELK)||"{}");if(o&&typeof o==="object")Object.keys(o).forEach(k=>{if(PH_ID.test(k)&&+o[k]>0)d[k]=+o[k];});if(c&&!c.at)delete d[c.id];Object.assign(d,_phDm);if(c){if(Object.keys(d).length)localStorage.setItem(PH_DELK,JSON.stringify(d));else localStorage.removeItem(PH_DELK);}}catch(e){}return Object.assign(d,_phDm);}
+function phSum(u){let h=2166136261;for(let i=0;i<u.length;i++)h=Math.imul(h^u[i],16777619);return h>>>0;}
+function phB64(u){let t="";for(let i=0;i<u.length;i+=8190)t+=String.fromCharCode.apply(null,u.subarray(i,i+8190));return btoa(t);}
+async function phCall(fn){const once=()=>{let t;return Promise.race([fn(),new Promise((_,j)=>{t=setTimeout(()=>j(new Error("ph-timeout")),20000);})]).finally(()=>clearTimeout(t));};
+  try{try{return await once();}catch(e){if(e&&e.code==="unavailable"){await new Promise(r=>setTimeout(r,600));return await once();}throw e;}}catch(e){const x=new Error("ph-db");x.phdb=1;throw x;}}
+async function phIdx(){const s=await phCall(()=>_phCol.doc("ph_index").get());if(s.metadata&&s.metadata.fromCache)throw new Error("ph-cache");const o=s.exists&&(s.data()||{}).ph,r={};if(o)Object.keys(o).forEach(k=>{const e=o[k];if(PH_ID.test(k)&&e&&+e.at>0)r[k]=Object.assign({},e);});return r;}
+function phPartId(id,at,i){return "ph~"+id+"~"+at+"~"+i;}
+async function phDrop(id,e){for(const v of [e,e&&e.old])if(v&&!v.del)for(let i=0;i<Math.min(v.parts|0,400);i++)await phCall(()=>_phCol.doc(phPartId(id,v.at,i)).delete());}
+/* The index is read again just before it is written, so another device's entry is kept, and once more after it, because two devices may
+   write at the same moment. A photo never goes over a deletion or a photo newer than itself: then null, and nothing is written. */
+async function phMark(id,e){for(let k=0;k<4;k++){const x=await phIdx(),o=x[id];if(!e.del&&o&&(o.at>e.at||(o.del&&o.at>=e.at)))return null;
+    if(o&&o.at===e.at&&!!o.del===!!e.del&&!!o.wip===!!e.wip&&!!o.old===!!e.old)return x;
+    if(e.del&&o&&!o.del&&o.at>=e.at)e=Object.assign({},e,{at:o.at+1});
+    x[id]=e;await phCall(()=>_phCol.doc("ph_index").set({ph:x}));}throw new Error("ph-race");}
+/* adds a photo only where the phone has none: a photo saved in the same moment stays */
+function phAdd(o){return phReq("readwrite",st=>st.add(o));}
+/* a replaced copy stays listed until its bytes are gone */
+async function phTidy(id,e){if(!e||!e.old)return null;await phDrop(id,e.old);const n=Object.assign({},e);delete n.old;return phMark(id,n);}
+async function phRound(){let idx=await phIdx(),got=0,full=false;const d=phDels();
+  for(const id of Object.keys(d)){const e=idx[id];if(!e||!e.del){await phDrop(id,e);idx=await phMark(id,{del:1,at:Math.max(d[id],e?e.at+1:0)});}if(phDels()[id]===d[id])phDels({id});}
+  const size=e=>e&&!e.del?((+e.bytes||0)+(e.old?+e.old.bytes||0:0))*4/3:0,mine=(await phAll()).filter(p=>PH_ID.test(p.id)),of=mine.length;let used=Object.keys(idx).reduce((a,k)=>a+size(idx[k]),0);
+  for(const p of mine){if(phDels()[p.id])continue;const e=idx[p.id];let at=p.at||1;
+    if(_phNew[p.id]&&e&&e.at>=at){at=e.at+1;p.at=at;await phReq("readwrite",st=>{const g=st.get(p.id);g.onsuccess=()=>{if(g.result)st.put(Object.assign(g.result,{at}));};});}
+    if(e&&!e.wip&&e.at>=at){if(e.old&&!e.del)idx=await phTidy(p.id,e)||idx;continue;}
+    const u=new Uint8Array(p.buf),n=Math.max(1,Math.ceil(u.length/PH_RAW)),was=size(e);if(used-was+u.length*4/3>PH_CAP){full=true;continue;}
+    phSay("busy");if(e&&!e.wip&&!e.del&&e.old)await phDrop(p.id,{at:e.old.at,parts:e.old.parts});const old=e&&!e.del?(e.wip?e.old:{at:e.at,parts:e.parts,type:e.type,w:e.w,h:e.h,bytes:e.bytes,sum:e.sum}):null,ent={at,parts:n,type:p.type||"image/jpeg",w:+p.w||0,h:+p.h||0,bytes:u.length,sum:phSum(u)};
+    if(e&&e.wip&&e.at<at)await phDrop(p.id,{at:e.at,parts:e.parts});
+    const wip=Object.assign({wip:1},ent);if(old&&old.at!==at)wip.old=old;let r=await phMark(p.id,wip);
+    if(r){for(let i=0;i<n;i++)await phCall(()=>_phCol.doc(phPartId(p.id,at,i)).set({v:phB64(u.subarray(i*PH_RAW,(i+1)*PH_RAW))}));r=await phMark(p.id,wip.old?Object.assign({old:wip.old},ent):ent);if(!r)await phDrop(p.id,ent);}
+    if(!r){idx=await phIdx();continue;}
+    idx=r;used+=u.length*4/3-was;delete _phNew[p.id];if(wip.old)idx=await phTidy(p.id,idx[p.id])||idx;}
+  const have={};mine.forEach(p=>{have[p.id]=1;});
+  for(const id of Object.keys(idx)){const x0=idx[id],e=x0.wip?x0.old:x0;   /* cut off while it was being replaced: the copy before it is whole */
+    if(!e||x0.del||have[id]||phDels()[id])continue;
+    try{const N=+e.bytes||0,n=e.parts|0;if(!(N>0&&n>0&&N<=n*PH_RAW&&n<=400))continue;const u=new Uint8Array(N);let k=0,bad=false;
+      for(let i=0;i<n&&!bad;i++){const s=await phCall(()=>_phCol.doc(phPartId(id,e.at,i)).get());const t=s.exists?atob(String((s.data()||{}).v||"")):"";if(!t||k+t.length>N)bad=true;else for(let j=0;j<t.length;j++)u[k++]=t.charCodeAt(j);}
+      if(bad||k!==N||phSum(u)!==e.sum||phDels()[id])continue;
+      await phAdd({id,date:id.slice(0,10),pose:id.slice(11),w:+e.w||0,h:+e.h||0,type:/^image\/(jpeg|webp|png)$/.test(e.type)?e.type:"image/jpeg",buf:u.buffer,bytes:N,at:e.at});
+      if(phDels()[id])await phDel(id);else got++;
+    }catch(x){if(x&&x.phdb)throw x;}}   /* a damaged copy is left out, and the photos after it still come back */
+  const n=mine.filter(p=>{const e=idx[p.id];return e&&!e.del&&!e.wip;}).length;phSay(full?"full":"on",n,of);
+  if(got){renderPhotos();toast(got+(got===1?" photo":" photos")+" brought back from your Claude account",true);}}
+function phSync(){if(!_phCol)return Promise.resolve();if(_phRun){_phAgain=true;return _phRun;}
+  return _phRun=(async()=>{try{do{_phAgain=false;await phRound();}while(_phAgain);}catch(e){phSay("wait");}finally{_phRun=null;}})();}
+window.addEventListener("online",()=>{phSync();});
+/* The IndexedDB read finishes after trackRefresh. Follow the control that has
+   focus when the list changes, even if the user moved on during the read. */
+function phReplace(el,html){
+  const a=document.activeElement,key=el.contains(a)?trkKey(a):"",rect=key&&a.getBoundingClientRect();
+  el.innerHTML=html;
+  if(!key)return;
+  const next=el.querySelector(key);
+  // A removed photo must never transfer a second Enter to a different Delete.
+  if(!next||next.disabled){focusTarget(document.querySelector("#phCard h3"));return;}
+  focusTarget(next);
+  if(rect.height&&rect.top>=0&&rect.bottom<=window.innerHeight){
+    const dy=next.getBoundingClientRect().top-rect.top;
+    if(Math.abs(dy)>=1)window.scrollBy(0,dy);
+  }
+}
+var _phRead=0;
 function renderPhotos(){const el=document.getElementById("phBody");if(!el)return;
-  phAll().then(all=>{_phURLs.forEach(u=>URL.revokeObjectURL(u));_phURLs=[];const url=p=>{const u=URL.createObjectURL(p.blob);_phURLs.push(u);return u;};
-    if(!all.length){el.innerHTML=emptyMsg("No photos yet. Take front, side and back in the same light and spot; the Roadmap marks every photo week.");return;}
+  const read=++_phRead,current=()=>read===_phRead&&el.isConnected;
+  phAll().then(all=>{if(!current())return;
+    _phURLs.forEach(u=>URL.revokeObjectURL(u));_phURLs=[];const url=p=>{const u=URL.createObjectURL(p.blob);_phURLs.push(u);return u;};
+    if(!all.length){phReplace(el,emptyMsg("No photos yet. Take front, side and back in the same light and spot; the Roadmap marks every photo week."));return;}
     const pose=all.some(p=>p.pose===_phView)?_phView:all[all.length-1].pose,mine=all.filter(p=>p.pose===pose),first=mine[0],last=mine[mine.length-1];
     const fig=(p,cap)=>`<figure><img src="${url(p)}" alt="${cap} ${phName(p.pose).toLowerCase()} photo, ${fmtShort(p.date)}"><figcaption><span>${cap}</span><span>${fmtShort(p.date)} ’${p.date.slice(2,4)}</span></figcaption></figure>`;
     const kb=all.reduce((n,p)=>n+(p.bytes||0),0)/1024,size=kb<1024?Math.max(1,Math.round(kb))+" KB":(kb/1024).toFixed(1)+" MB";
-    el.innerHTML=`<div class="seg ph-seg" role="group" aria-label="Photo pose">${PH_POSES.map(([k,l])=>`<button data-phv="${k}"${k===pose?' class="on"':""}${all.some(p=>p.pose===k)?"":" disabled"}>${l}</button>`).join("")}</div>`
+    phReplace(el,`<div class="seg ph-seg" role="group" aria-label="Photo pose">${PH_POSES.map(([k,l])=>`<button data-phv="${k}"${k===pose?' class="on"':""}${all.some(p=>p.pose===k)?"":" disabled"}>${l}</button>`).join("")}</div>`
       +`<div class="ph-cmp">${mine.length>1?fig(first,"First")+fig(last,"Latest"):fig(last,"Latest")+`<div class="ph-wait">Take the next ${phName(pose).toLowerCase()} photo in your next photo week to compare the two side by side.</div>`}</div>`
       +`<div class="log-list ph-list${yrOff(all)?" yr":""}">${[...all].reverse().map(p=>`<div class="log-row"><span class="ph-th"><img src="${url(p)}" alt=""></span><span class="ld">${(yrOff(all)?fmtShortY:fmtShort)(p.date)}</span><span class="lx">${phName(p.pose)}</span><button class="del" data-phdel="${esc(p.id)}" aria-label="Delete ${phName(p.pose).toLowerCase()} photo, ${fmtShort(p.date)}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4h8v2m-9 0l1 14h8l1-14" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>`).join("")}</div>`
-      +`<div class="ph-foot"><span>${all.length} photo${all.length===1?"":"s"} · ${size} on this phone. Photos are not in the JSON backup (too large): save a copy here.</span><button class="btn btn-ghost" id="phShare">Save photos to Files or iCloud</button></div>`;})
-  .catch(()=>{el.innerHTML=emptyMsg("Photos need browser storage, and this browser is blocking it here, so the photo buttons are off.");document.querySelectorAll("#phCard [data-ph]").forEach(b=>{b.disabled=true;});});}
+      +`<div class="ph-foot"><span>${all.length} photo${all.length===1?"":"s"} · ${size} on this phone. <span id="phAcct">${phAcctTxt()}</span></span><button class="btn btn-ghost" id="phShare">Save photos to Files or iCloud</button></div>`);})
+  .catch(()=>{if(!current())return;phReplace(el,emptyMsg("Photos need browser storage, and this browser is blocking it here, so the photo buttons are off."));document.querySelectorAll("#phCard [data-ph]").forEach(b=>{b.disabled=true;});});}
 function renderMeasure(){
   const arr=[...DB.measure].sort((a,b)=>a.date.localeCompare(b.date)),el=document.getElementById("meChart");
   const waist=arr.filter(m=>m.waist!=null).map(m=>({x:m.date,value:m.waist})),arm=arr.filter(m=>m.arm!=null).map(m=>({x:m.date,value:m.arm}));
   const _d=a=>a.length?a.map(p=>({x:p.x,value:+(p.value-a[0].value).toFixed(1)})):a,_sg=v=>(v>0?"+":"")+(+v).toFixed(1);
   el.innerHTML=(waist.length||arm.length)?lineChart([{name:"Waist",points:_d(waist),color:"var(--warn)"},{name:"Arm",points:_d(arm),color:"var(--cyan)"}],{dec:1,unit:"cm",fmt:_sg,noArea:true,label:"Change in waist and arm since the first tape"})+`<div style="display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:6px;font-size:11.5px;color:var(--text-2);white-space:nowrap"><span><i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--warn);margin-right:6px;vertical-align:-1px"></i>Waist ${waist.length?esc(waist[waist.length-1].value)+" cm":"—"}</span><span><i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--cyan);margin-right:6px;vertical-align:-1px"></i>Arm ${arm.length?esc(arm[arm.length-1].value)+" cm":"—"}</span><span style="color:var(--text-3)">change since the first tape</span></div>`:emptyMsg("Log waist and arm to track muscle vs fat.",["Enter today\u2019s tapes","trkFocus('meWaist')","measure"]);
-  const _my=yrOff(arr),_ml=document.getElementById("meList"),f1=v=>(+v).toFixed(1);_ml.classList.toggle("yr",_my);_ml.innerHTML=pageRows([...arr].reverse(),"me").map(m=>{const ex=[];if(m.waist)ex.push("W "+f1(m.waist));if(m.arm)ex.push("A "+f1(m.arm));if(m.chest)ex.push("C "+f1(m.chest));if(m.thigh)ex.push("T "+f1(m.thigh));if(m.neck)ex.push("N "+f1(m.neck));if(m.scanBf!=null)ex.push(esc(m.scanKind||"scan")+" "+esc(m.scanBf)+"%");return `<div class="log-row"><span class="ld">${(_my?fmtShortY:fmtShort)(m.date)}</span><span class="lx me-x">${ex.map(t=>"<span>"+t+"</span>").join("")}</span><button class="del" data-delme="${esc(m.date)}" aria-label="Delete tape measurements, ${fmtShort(m.date)}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4h8v2m-9 0l1 14h8l1-14" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>`;}).join("")+moreHTML(arr.length,"me","tape entries");wireMore("me",renderMeasure);
-  document.querySelectorAll("[data-delme]").forEach(b=>b.addEventListener("click",()=>{const prev=DB.measure.slice();DB.measure=DB.measure.filter(x=>x.date!==b.dataset.delme);DB.save();renderMeasure();undoToast("Tape entry deleted",()=>{DB.measure=prev;DB.save();renderMeasure();});}));
+  const _my=yrOff(arr),_ml=document.getElementById("meList"),f1=v=>(+v).toFixed(1);_ml.classList.toggle("yr",_my);const visibleRows=pageRows([...arr].reverse(),"me");_ml.innerHTML=visibleRows.map(m=>{const ex=[];if(m.waist)ex.push("W "+f1(m.waist));if(m.arm)ex.push("A "+f1(m.arm));if(m.chest)ex.push("C "+f1(m.chest));if(m.thigh)ex.push("T "+f1(m.thigh));if(m.neck)ex.push("N "+f1(m.neck));if(m.scanBf!=null)ex.push(esc(m.scanKind||"scan")+" "+esc(m.scanBf)+"%");return `<div class="log-row"><span class="ld">${(_my?fmtShortY:fmtShort)(m.date)}</span><span class="lx me-x">${ex.map(t=>"<span>"+t+"</span>").join("")}</span><button class="del" data-delme="${esc(m.date)}" aria-label="Delete tape measurements, ${fmtShort(m.date)}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4h8v2m-9 0l1 14h8l1-14" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>`;}).join("")+moreHTML(arr.length,"me","tape entries");wireMore("me",renderMeasure);
+  wireTrackDelete("#meList [data-delme]",visibleRows,"measure","Tape entry deleted",renderMeasure);
   renderPhotos();
 }
 /* ===== GUIDE ===== */
@@ -3076,7 +3697,7 @@ function winPlanHTML(){
     <div class="dose"><div class="dn">Standing at</div><div class="dv">${c.leanNow.toFixed(1)}<small>kg lean · ${h.rem.toFixed(1)} to go</small></div></div>
     <div class="dose"><div class="dn">Honest horizon</div><div class="dv">${h.yFast}–${h.ySlow}<small>years of real training</small></div></div>
   </div>
-  <div class="calc-note" style="margin-top:10px">102 kg on the scale is the <b>wrapper</b>; ${c.ceilLean.toFixed(0)} kg of lean mass is the <b>prize</b>. The horizon is a bracket, not a promise: ${h.fast} months is the arithmetic floor at 0.35 kg of lean a month with no taper, ${h.slow} months is what the same effort looks like once deceleration near the ceiling is priced in. Both are honest. Nobody arrives early.</div>
+  <div class="calc-note" style="margin-top:10px">${(c.ceilLean/0.76).toFixed(0)} kg on the scale is the <b>wrapper</b>; ${c.ceilLean.toFixed(0)} kg of lean mass is the <b>prize</b>. The horizon is a bracket, not a promise: ${h.fast} months is the arithmetic floor at 0.35 kg of lean a month with no taper, ${h.slow} months is what the same effort looks like once deceleration near the ceiling is priced in. Both are honest. Nobody arrives early.</div>
 
   <div class="calc-note" style="margin-top:16px"><b>2 · The five levers, in order of actual power</b></div>
   <div style="margin-top:4px">
@@ -3277,7 +3898,7 @@ function moneyTiersHTML(tier){const it=suppBought(),cn=it.filter(i=>i.best.cert&
 function productsCardHTML(){
   const tier=(n,t,eff,body)=>`<div style="padding:11px 0;border-bottom:1px solid var(--line)"><div><b>${n}. ${t}</b></div><div style="font-size:11px;font-family:var(--f-mono);margin-top:3px;color:${eff.startsWith("Large")?"var(--go)":eff.startsWith("Small")?"var(--text-3)":"var(--gold)"}">${eff}</div><div style="font-size:13px;color:var(--text-2);line-height:1.55;margin-top:4px">${body}</div></div>`;
   return `<div class="card" style="border-color:rgba(255,197,61,.42)"><div role="heading" aria-level="3" class="card-t" style="color:var(--gold)"><span class="ic">${ICON.check}</span>Where Money Actually Buys Muscle</div>
-  <div class="card-st">Budget is open: since 17 Nov 2026 the Fuel list buys the best pick for every item from a trusted South African shop, in a store or online, price aside. Here is what money actually changes, ranked by effect size: equipment prices as seen in Sep 2026 (verify at checkout), supplement and food prices verified 15 or 17 Nov, or 4 Dec 2026 where a price moved, at the shop named on each. The honest headline: the biggest purchase is not a supplement.</div>
+  <div class="card-st">Budget is open: since 17 Nov 2026 the Fuel list buys the best pick for every item from a trusted South African shop, in a store or online, price aside. Here is what money actually changes, ranked by effect size: equipment prices as seen in Sep 2026 (verify at checkout), supplement and food prices checked in Nov and Dec 2026, with four Woolworths grocery prices and two Takealot prices updated on 1 Jan 2027. The honest headline: the biggest purchase is not a supplement.</div>
   <div style="margin-top:6px">
   <div data-kit="equipment">${tier(1,"Load \u2014 raise the ceiling of the home gym","Large effect · if you train at home 3+ days","Your 15 kg dumbbells are the single hardest limit in this whole system. Failure techniques make them grow muscle; they cannot deliver progressive overload on presses, rows or hinges for an 83 kg intermediate for two years.<br><b>The real upgrade:</b> adjustable dumbbells at <b>40 kg per hand</b> (FitArc, Ligum, 1818 Fitness on Takealot) \u2014 roughly R5,000\u20139,000 a pair (listing prices hidden; verify). Retires most of the home substitutions overnight.<br><b>The budget step:</b> a 40 kg spinlock dumbbell + barbell set (20 kg per hand plus a short bar) \u2014 R480 (DMC Wholesale) to R1,300 (Price Experts). A modest step from 15 kg; the bar is the useful part.<br><b>Then:</b> an adjustable bench \u2014 Everlast Power Core bench with bar and 28 kg of plates R3,500 (Everlast SA), plain benches ~R1,500\u20133,000 est. \u2014 unlocks bench, incline, chest-supported rows and seated presses. A doorway pull-up bar (~R300\u2013600 est.) or power tower (~R2,500\u20134,000 est.) gives the vertical pull the home mode currently fakes with pullovers.<br><b>If you train mostly at the commercial gym, skip this tier entirely.</b> The moment anything arrives, say so \u2014 the home mode gets re-cut to the new kit; nothing here is assumed.")}</div>
   ${moneyTiersHTML(tier)}
@@ -3333,7 +3954,7 @@ function winTeaserHTML(){
   <div style="margin-top:6px"><button type="button" class="btn-text" onclick="foldGo('gWin','guide')">Open the full plan ›</button></div></div>`;
 }
 function renderGuide(){
-  document.getElementById("view-guide").innerHTML=`<h2 class="view-title">${esc(tabLab("guide"))}</h2>
+  document.getElementById("view-guide").innerHTML=`<div class="gg-heading"><h2 class="view-title">${esc(tabLab("guide"))}</h2>${ggEntry("guide")}</div>
   <p class="view-sub">${purposeTxt("guide")}</p>
   ${foldHTML("gUse","How to use this app","three steps and what each tab is for",howUseHTML(),false)}
   <div class="note gold" style="margin-top:10px" id="guideMode"><b>Mode: Hybrid, lift first</b> — ${liftDaysW()} lifts and ${wedOpt()?"three runs a week":"two runs a week, plus an easy Wednesday walk,"} from ${dSY(DAY1_ISO)}. The lifting sets the week and the runs fit around it.${(g=>g&&!evPast(g)?" The runs build to the "+g.name+", "+g.d+".":"")(goalRace())} Health sits beside both: a daily walk and a yearly check-up.</div>
@@ -3349,8 +3970,8 @@ function renderGuide(){
     <p>You chose muscle, strength, health, a fast 10 km and a healthy look, together. Hard running alongside hard lifting can blunt some muscle and strength gains (the interference effect), so the plan keeps the lifting in charge and the running small and smart.</p>
     <p>• <b>The week:</b> Sat Legs A · Sun long easy run · Mon Push A · Tue run (by the week: the 1 km check, an easy run, a 5 km trial, or threshold or 10 km-pace work) · Wed Pull A (${wedOpt()?"+ an optional easy run or walk, 6 hours apart":"+ an easy walk"}) · Thu Legs B · Fri Upper B. Race week drops Legs B, moves Upper B to Thursday and races on Friday.</p>
     <p>• <b>Spacing:</b> each leg day is at least two days from the Tuesday run, whatever that week’s Tuesday run is. The Sunday run is easy. The deload weeks halve the running, drop the quality session and are the recovery.</p>
-    <p>• <b>Weekly hard sets (measured):</b> ${(()=>{const m=muscleSets();return "chest "+m.chest+", delts "+m.delts+", arms "+m.arms+"; quads "+m.quads+", hamstrings "+m.hamstrings+", calves "+m.calves+", back width "+m["back width"]+", mid back "+m["mid back"]+", upper back "+m["upper back"];})()}. The upper body sits below the earlier six-day plan, retired on 4 Nov 2026 (chest 20, delts 16, arms 12), because the runs need recovery; legs, calves and back stay inside their ranges.</p>
-    <p id="k53Guide">• <b>More delt work (your call, 5 Dec 2026):</b> ${k53Txt()}, after the Legs &amp; back block ${k53On()?"ended":"ends"} on ${dS(p22End())}. The exercises, reps and rests are the same; in a block that already drives the delts to its 20-set ceiling, the lateral raise takes one more set, not two.</p>
+    <p>• <b>Weekly hard sets (measured):</b> ${(()=>{const m=muscleSets();return "chest "+m.chest+", delts "+m.delts+", arms "+m.arms+"; quads "+m.quads+", hamstrings "+m.hamstrings+", calves "+m.calves+", back width "+m["back width"]+", mid back "+m["mid back"]+", upper back "+m["upper back"];})()}. The upper body sits below the earlier six-day plan, retired on 4 Nov 2026 (chest 20, delts 16, arms 12), because the runs need recovery.</p>
+    <p id="k53Guide">• <b>More delt work (your call, 5 Dec 2026):</b> ${k53Txt()}, after the Legs &amp; back block ${k53On()?"ended":"ends"} on ${dS(p22End())}. The exercises, reps and rests are the same; in a block that already drives the delts to its 20-set ceiling, the lateral raise takes one more set, not two.</p>${thkGuideHTML()}
     <p id="blockGuide">• <b>The 22-day Legs &amp; back block (${p22Span(" to ")}):</b> it only adds sets. Isolation accessories rest 60-75 s in the block; top sets, back-offs and compound accessories keep their full rest. Quads keep 24 and calves 22; the other leg and back groups rise toward 16-20.${(()=>{const L=blockLongDays();return L.length?" <b>Long days in the block:</b> "+L.map(x=>esc(x.n)+" ~"+x.m+" min").join(", ")+" at the gym, over the ~95 min line even with the shorter isolation rests. Keep the top sets and main lifts; if time runs out, the last isolation goes first.":"";})()}</p>
     <p>• <b>Stop rules:</b> sharp pain, not effort, ends a set or a run. A sleep or stress flag in the Weekly Review turns the next run into an easy run or a walk.</p>
     <p><span class="hl">The honest trade-off:</span> faster scale gain brings more fat and a heavier race weight; the 10 km goal is chased at that weight.</p>
@@ -3428,7 +4049,7 @@ function renderGuide(){
     <p>You asked the right question: <span class="hl">when does more gym time stop paying?</span> The honest answer, per session, per muscle: most of the growth stimulus comes from your <b>first ~4-8 hard sets</b>; past <b>~10 hard sets for the same muscle</b>, each extra set adds very little except fatigue. That is exactly why this programme trains every muscle <b>twice a week in focused sessions</b> instead of one marathon day \u2014 you bank the high-value sets, leave, recover, and come back for another round of high-value sets.</p>
     <p><b>The practical sweet spot is ~45-75 minutes</b> \u2014 not because of the old \u201ccortisol spikes at 60 minutes\u201d gym myth (it doesn\u2019t hold up), but because rep quality and focus fade, and each added set is worth less than the one before. The Time panel on every lift day computes your real number from the actual sets and rests.</p>
     <p><b>Three levers that cut time without cutting growth:</b> (1) <b>rest discipline</b> \u2014 2-3 min on compounds, 60-90s on isolations, policed by the rest timer; loose rests are where sessions bloat, not extra exercises. (2) <b>Superset the isolations</b> in non-competing pairs \u2014 saves 10-15 min with no hypertrophy cost. (3) <b>Know your core:</b> the compounds are ~80% of the result \u2014 on a rushed day, do them plus one isolation and leave with almost everything.</p>
-    <p><span class="hlc">What not to do:</span> don\u2019t stretch sessions past ~75-80 min chasing more \u2014 add a set to a lagging muscle on its <i>other</i> weekly session instead. Frequency beats marathon days.</p>
+    <p><span class="hlc">What not to do:</span> don\u2019t add sets to a day that already runs past ~75-80 min \u2014 give a lagging muscle its extra set on its <i>other</i> weekly session instead.${longDaysTxt()} Frequency beats marathon days.</p>
   </div></div>
   <div class="card"><div role="heading" aria-level="3" class="card-t" style="color:var(--gold)"><span class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1v22M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>At Any Legal Cost — What Money Can Actually Buy</div><div class="prose" style="margin-top:6px">
     <p>Every free lever is already pulled — training, food, sleep, creatine. If you genuinely mean <span class="hl">any legal cost</span>, here is what spending adds, ranked by return:</p>
@@ -3458,7 +4079,7 @@ function renderGuide(){
     <div class="r"><b>Riegel (1981)</b> — Endurance time-prediction model, used for the run-pace estimates.</div>
   </div><div class="note cyan" style="margin-top:12px"><b>When to see a doctor.</b> Stop and get medical help today for chest pain or tightness, fainting or near-fainting, a racing or irregular heartbeat during training, or breathlessness out of proportion to the effort. See a doctor this week for yellow eyes or skin, dark urine or itching that will not settle (stop ashwagandha first), joint pain that lasts more than a couple of weeks or wakes you at night, or a blood-pressure reading the pharmacy calls high.</div>
   <div class="disclaimer"><b>Note:</b> Educational information, not medical advice. Add load gradually, especially on the heavy hinges at 85–100 kg, to protect your joints. See a doctor before an aggressive surplus or any new training load if you have health concerns.</div></div>
-  ${aboutTabHTML("guide","The science behind the build — why the structure looks like this, what the ceiling means, and why running is back: small, smart and behind the lifting.")}
+  ${aboutTabHTML("guide","The science behind the build — why the structure looks like this, what the ceiling means, and why running is back: small, smart and behind the lifting."+(window.EX3D_CREDIT?`<p id="demoCredit" style="margin:10px 0 0">3D exercise figure: ${window.EX3D_CREDIT.map(esc).join(" ")}</p>`:""))}
   <p class="foot-note">The Comeback Blueprint · Muscle · Strength · Health · FFMI 25 · Day 1 ${DOW[new Date(DAY1_ISO+"T12:00:00").getDay()]} ${fmtDM(DAY1_ISO)} ${DAY1_ISO.slice(0,4)}${DAY1_ISO===START_ISO?" · week 1 starts the same day":DAY1_ISO>START_ISO?" · week 1 from "+dS(START_ISO):" · cycle from "+dS(START_ISO)}</p>
   <p class="foot-note" id="fontCredit" style="padding-top:0">Type: Manrope (copyright 2018 The Manrope Project Authors), Space Grotesk (copyright 2020 The Space Grotesk Project Authors) and IBM Plex Mono (copyright 2017 IBM Corp., Reserved Font Name “Plex”), all three used under the SIL Open Font License 1.1. The fonts and the full licence travel inside this app file.</p>`;
 }
@@ -3467,7 +4088,7 @@ function safeStep(n,f){try{f();}catch(e){try{window.onerror(n+": "+(e&&e.message
 document.addEventListener("visibilitychange",function(){if(document.visibilityState==="hidden"){cloudFlush();_qCloud=false;cloudSaveNow();}});
 // Two open copies of the app on one origin: when the other one saves, take its data instead of overwriting it with ours at the next save.
 var _stT=null;window.addEventListener("storage",e=>{try{if(e.storageArea&&e.storageArea!==window.localStorage)return;if(e.key&&!/^cb2_/.test(e.key))return;if(e.key==="cb2_quarantine")return;if(e.key==="cb2_lastbackup"){refreshDataLives();return;}
-  clearTimeout(_stT);_stT=setTimeout(()=>{reloadDB();rerenderAll();toast("Another open copy of the app changed your data — reloaded it here",true);},250);}catch(err){}});window.addEventListener("pagehide",function(){cloudFlush();_qCloud=false;cloudSaveNow();});
+  clearTimeout(_stT);_stT=setTimeout(()=>{_stT=null;reloadDB();rerenderAll();toast("Another open copy of the app changed your data — reloaded it here",true);},250);}catch(err){}});window.addEventListener("pagehide",function(){cloudFlush();_qCloud=false;cloudSaveNow();});
 /* ===== Round-3 accessibility layer (28-29 Sep 2026) =====
    What a screen reader, a switch or a keyboard needs and a CSS class cannot say. It hangs off ONE observer on <main>, so the state is right after
    any render, toggle or restore and no click handler needs a second job (LEARNINGS 5: the Lift accordions must keep a single click path):
@@ -3633,6 +4254,7 @@ function aiCtxToday(){const t=todayISO(),o={date:t,weekday:DOW[new Date(t+"T12:0
   const dp=dayPlan(t),k=liftPhase==="build"?liftKeyToday():dp.key;o.plan_week=planWeek();o.week_type=liftPhase==="build"?"fallback, 4 lift days":(c=>"hybrid, "+c.l+" lift days and "+c.r+" runs"+(c.o?" plus "+c.o+" optional":"")+(c.w?", plus "+c.w+" walk":""))(weekCounts());o.deload_week=isDeloadWeek();o.kind=dp.kind;
   if(liftPhase==="build"){const ti=weekTemplate().find(z=>z.day===o.weekday);if(ti)o.kind=ti.kind;}
   if(k&&GYM[k])o.lift=GYM[k].name+(GYM[k].sub?" ("+GYM[k].sub+")":"");
+  if(thkOn())o.thickness_focus=thkTxt();
   if(dp.run)o.run={title:dp.run.title,km:dp.run.km||null,type:dp.run.t,how:dp.run.det};
   const b=currentBlock();if(b)o.block={name:b.name,span:b.span,at:b.i+" of "+b.n+(b.days?" days":" weeks")};
   const st=k?sessionToday(k):null;if(st)o.logged_today=st.n+" sets, "+st.ex+" of "+st.N+" exercises";
@@ -3676,7 +4298,7 @@ function aiCtxRuns(){const o={};
   return o;}
 function aiCtxRace(){const g=RACES_12M.find(r=>r.goal);if(!g)return null;const k=evKm(g);return {name:g.name,date:g.d,days_to_go:g.iso?dayDiff(todayISO(),g.iso):null,distance:g.dist,venue:evVenue(g),km_from_home:k,status:g.st,plan_week_of_race:raceWk()};}
 // The lift day on the Lift tab: every exercise with its prescription, the engine's target, last time and what is logged today.
-function aiCtxSession(){const d=GYM[curDay];if(!d)return null;const s=findLiftSession(curDay),tk=planStarted()?(liftPhase==="build"?liftKeyToday():liftKeyFor(todayISO())):null,te=sessionTimeEstimate(curDay);
+function aiCtxSession(){const d=GYM[curDay];if(!d)return null;const s=findLiftSession(curDay),tk=planStarted()?(liftPhase==="build"?liftKeyToday():liftKeyFor(todayISO())):null,te=sessionTimeEstimate(curDay,liftPlanISO(curDay));
   return {day:d.name+(d.sub?" ("+d.sub+")":""),is_todays_session:curDay===tk,place:LOC==="home"?"home gym":"gym",about_min:te?te.full:null,lifts:aiCtxTargets(curDay,true).map((o,i)=>{const e=d.ex[i],lg=aiSetsTxt(((s&&s.entries)||{})[e.id]);o.rest=topOn(e)?e.top.rest+" top, "+e.backoff.rest+" back-off":accRest(e);if(lg)o.today=lg;return o;})};}
 // "A machine is taken": for each exercise of the day on screen, the page's own candidates: exercises from other days that train a shared region, and the home-kit substitute.
 function aiCtxSwaps(){const d=GYM[curDay];if(!d)return null;const inDay=d.ex.map(e=>e.id);
@@ -3731,7 +4353,7 @@ function aiTools(){if(!aiCan("tools"))return [];
     execute:function(inp){const iso=String(inp&&inp.date||"");if(!isoOK(iso))throw new Error("date must be YYYY-MM-DD, within about two years of today");
       const dp=dayPlan(iso),o={date:iso,weekday:DOW[new Date(iso+"T12:00:00").getDay()],kind:dp.kind};if(iso<DAY1_ISO){o.note="before Day 1 ("+DAY1_ISO+")";return o;}
       o.plan_week=Math.floor(dayDiff(START_ISO,iso)/7)+1;o.deload_week=isDeloadISO(iso);
-      if(dp.key&&GYM[dp.key]){o.lift=GYM[dp.key].name;o.exercises=GYM[dp.key].ex.map(e=>e.name+" "+fxSets(e)+"×"+e.reps);o.note="sets shown are this week's doses";}
+      if(dp.key&&GYM[dp.key]){o.lift=GYM[dp.key].name;o.exercises=GYM[dp.key].ex.map(e=>e.name+" "+fxSets(e,iso)+"×"+e.reps);o.note="sets shown are the doses planned for that date";}
       if(dp.run)o.run={title:dp.run.title,km:dp.run.km||null,type:dp.run.t,how:dp.run.det};
       return aiToolFit(o);}},
    {name:"get_runs",description:"Read-only. Returns the runs he logged in the last N days (date, distance, time, pace, type) and his current pace estimates. Walks he logged come in a separate list, walks, and are not runs. Use it for questions about running progress.",
@@ -3776,7 +4398,7 @@ function aiPaint(){try{
 function aiRevInput(){const r=weeklyReview(),ws=weekStartISO(r.wk),we=dateAdd(ws,7),t=todayISO();
   const review={week:r.wk,verdict:aiPlain(r.verdict),rule:r.rule||"none",flagged:r.cls==="warn",lift_sessions:r.lifts,planned:r.planned,due_before_today:r.due,weighins:r.wi,week_mean_kg:aiR(r.avgNow,2),last_week_mean_kg:aiR(r.avgPrev,2),
     rate_kg_per_week:aiR(r.rate,2),rate_source:r.rateSrc||null,target_kg_per_week:aiR(r.target,2),waist_change_cm:aiR(r.waistD,1),waist_limit_cm:waistLimitNow(),prs:r.prs,stalls:r.stalls,deload_week:!!r.deload,
-    sleep_avg_h:aiR(r.sleepAvg,1),stress_1_to_5:r.stress,drinks:r.drinks,steps_avg:r.steps&&r.steps.days?r.steps.avg:null,steps_days:r.steps?r.steps.days:0,steps_target:STEP_TARGET,lean_change_estimate_kg:aiR(r.estLean,1),mode:modeName(effMode())};
+    sleep_avg_h:aiR(r.sleepAvg,1),stress_1_to_5:r.stress,drinks:r.drinks,steps_avg:r.steps&&r.steps.days?r.steps.avg:null,steps_days:r.steps?r.steps.days:0,steps_target:STEP_TARGET,lean_change_estimate_kg:aiR(r.estLean,1),mode:modeName(effMode())};if(thkOn())review.thickness_focus=thkTxt();
   const sess=DB.sessions.filter(x=>x&&x.dateISO>=ws&&x.dateISO<we).map(x=>({d:x.dateISO,day:x.day,n:Object.values(x.entries||{}).reduce((a,arr)=>a+(arr||[]).filter(okSet).length,0)})).filter(x=>x.n>0).sort((a,b)=>a.d.localeCompare(b.d)).map(x=>fmtShort(x.d)+" "+((GYM[x.day]&&GYM[x.day].name)||x.day)+": "+x.n+" sets");
   const _pS=isDeloadISO(dateAdd(ws,-7))?dateAdd(ws,-14):dateAdd(ws,-7),now=bestE1RMByEx(ws,we),prev=bestE1RMByEx(_pS,dateAdd(_pS,7)),e1=Object.keys(now).filter(k=>prev[k]).map(k=>exLabel(k)+" "+Math.round(prev[k])+" → "+Math.round(now[k])).slice(0,10);
   const wi=(DB.weight||[]).filter(x=>x&&x.date>=ws&&x.date<we&&+x.v>0).sort((a,b)=>String(a.date).localeCompare(String(b.date))).map(x=>fmtShort(x.date)+" "+(+x.v)),sl=aiCtxSleep(),rw=(DB.runs||[]).filter(x=>x&&x.date>=ws&&x.date<we).sort((a,b)=>String(a.date).localeCompare(String(b.date))),rn=rw.filter(x=>!isWalkRow(x)).slice(0,6).map(aiRunTxt),wn=rw.filter(isWalkRow).slice(0,3).map(aiRunTxt);
@@ -3951,7 +4573,9 @@ function aiRunItemTxt(v){return v.km+" km in "+fmtClock(v.sec)+" · "+v.type+" (
 // His word over the reader's (K91, 22 Dec 2026): the run row of the preview carries a picker of the five types with the read one chosen, and the row is saved as the type it shows.
 // It stays on a row held back as a Strava copy, because calling that row a walk can be the very thing that sets it apart (aiLogDup).
 function aiLogTypeHTML(x,why){return x.k==="run"&&x.ok&&(x.on||why)?'<span class="ai-li-ty"><label for="aiLogType">Type</label><select class="sel" id="aiLogType">'+RUN_TYPES.map(y=>'<option'+(y===x.v.type?" selected":"")+'>'+y+'</option>').join("")+'</select></span>':"";}
-function aiLogSetType(ty){const x=_ai.log.items.find(y=>y.k==="run"&&y.ok);if(!x||RUN_TYPES.indexOf(ty)<0)return;x.v.type=ty;x.txt=aiRunItemTxt(x.v);aiPaint();}
+function aiLogSetType(ty){const x=_ai.log.items.find(y=>y.k==="run"&&y.ok);if(!x||RUN_TYPES.indexOf(ty)<0)return;x.v.type=ty;x.txt=aiRunItemTxt(x.v);const f=document.activeElement,had=!!f&&f.id==="aiLogType";aiPaint();
+  /* a left-out row whose new type frees it loses its picker with this very choice: focus goes on to "Put back", the next thing to press (K92) */
+  if(had&&!document.getElementById("aiLogType")){const b=document.querySelector('#aiLogPrev [data-ai-act="logtog"][data-i="'+_ai.log.items.indexOf(x)+'"]');if(b)b.focus({preventScroll:true});}}
 function aiSetName(id){return (LOC==="home"&&HOME_SUB[id])?HOME_SUB[id].n:EXMAP[id].name;}   // the lift as the Lift tab names it for the place he trains in
 // The run's type as the app files it. One of RUN_TYPES, whatever its case, is that type. Otherwise the words of the name decide (runs of letters, in lower
 // case; a list holding text is read as its text). A word for a run or a jog makes it an easy run ("Walk/run", "Jogged then walk"). With none, a word for a
@@ -4601,7 +5225,7 @@ function gmFigHTML(slot,big){const lw=gmSnapshot().lastWeek;return `<div class="
 function gmCardHTML(){try{const s=gmSnapshot();if(!s.started)return "";
   return `<div class="card gm-card" id="gmCard"><div role="heading" aria-level="3" class="card-t"><span class="ic">${ICON.target}</span>Your body</div>
   <div class="gm-row">${gmFigHTML("home")}<div class="gm-side">${gmWeeksHTML(s)}${gmQuestHTML(s)}${gmNextHTML(s)}</div></div>
-  ${gmFigOK()?gmKeyHTML("home",s):""}${gmNotesHTML(s)}<div class="gm-line" id="gmLine-home" aria-live="polite">${_gm.ui&&_gm.ui.sel?esc(gmDetailTxt(_gm.ui.sel,s)):"Tap a muscle for its numbers, or open Track › Regions."}</div>${gmCrHomeHTML()}</div>`;}catch(e){return planStarted()?gmFailHTML("home"):"";}}
+  ${gmFigOK()?gmKeyHTML("home",s):""}${gmNotesHTML(s)}<div class="gm-line" id="gmLine-home" aria-live="polite">${_gm.ui&&_gm.ui.sel?esc(gmDetailTxt(_gm.ui.sel,s)):"Tap a muscle for its numbers, or open Track › Regions."}</div>${fnBtnHTML("home")}${gmCrHomeHTML()}</div>`;}catch(e){return planStarted()?gmFailHTML("home"):"";}}
 /* The card when the game cannot be worked out (review A-M1): its title and one line, no numbers; the rest of the view is untouched. */
 function gmFailHTML(slot){return slot==="track"?`<div class="chart-card gm-top gm-fail" id="gmTop"><div class="chart-head"><h3>Your body</h3></div><div class="gm-note" id="gmFail-track">The body card could not be worked out from this log.</div></div>`
   :`<div class="card gm-card gm-fail" id="gmCard"><div role="heading" aria-level="3" class="card-t"><span class="ic">${ICON.target}</span>Your body</div><div class="gm-note" id="gmFail-home">The body card could not be worked out from this log.</div></div>`;}
@@ -4615,9 +5239,34 @@ function gmBlockNote(ws){try{const st=gmLiftDays(ws,gmFallback()).map(d=>{const 
 /* Race week’s Thursday Upper B, by the grid’s own date: its calf raises are out of the week’s dose (review A-S1). */
 function gmSkipToday(){try{const t=liftISO();return liftKeyFor(t)==="upperB"&&gmSkip("upperB",t,"lb9");}catch(e){return false;}}
 /* Track > Regions: the figure on top with Front / Back, the line for the chosen muscle, the bars, the rules */
-function gmTrackTopHTML(s){return `<div class="chart-card gm-top" id="gmTop"><div class="chart-head"><h3>Your body — week ${planWeek()}</h3><span class="chs">${s.lastWeek?"last week until your first set":"this week"}</span></div>${gmFigHTML("track",1)}
+/* Keep the live figure, replay controls and Rewards draft mounted during a sync.
+   The heading, badge and key must describe the same snapshot as the bars. */
+function gmRefreshTrackWeek(pane,s,sw){
+  const top=pane.querySelector("#gmTop");if(!top)return;
+  if(!top.querySelector("#gmView")){gmScrubTo(sw||s.wk);return;} /* the plain fallback card has no figure or slider to keep: only the bars are brought up to date */
+  const fresh=document.createElement("template");fresh.innerHTML=gmTrackTopHTML(s);
+  const read=q=>fresh.content.querySelector(q);
+  for(const q of [".chart-head","#gmKey-track","#gmWeeks","#gmQuests"]){
+    const old=top.querySelector(q),updated=read(q);if(old&&updated)old.replaceWith(updated);
+  }
+  top.querySelectorAll(".gm-note").forEach(note=>note.remove());
+  top.append(...fresh.content.querySelectorAll(".gm-note"));
+  const wrap=top.querySelector("#gmWrap-track");
+  if(wrap){
+    wrap.classList.toggle("lw",s.lastWeek);
+    wrap.querySelector(".gm-lw:not(.gm-past)")?.remove();
+    const badge=read("#gmWrap-track .gm-lw");if(badge)wrap.append(badge);
+  }
+  const slider=top.querySelector("#gmWk"),controls=read("#gmScrub");
+  if(slider&&!controls){gmPlayStop();top.querySelector("#gmScrub").remove();}
+  else if(!slider&&controls){top.querySelector("#gmView").after(controls);gmScrubWire(pane);}
+  const week=Math.min(sw||s.wk,s.wk),current=top.querySelector("#gmWk");
+  if(current){current.max=s.wk;current.value=week;}
+  gmScrubTo(week);
+}
+function gmTrackTopHTML(s){return `<div class="chart-card gm-top" id="gmTop"><div class="chart-head"><h3>Your body — week ${s.wk}</h3><span class="chs">${s.lastWeek?"last week until your first set":"this week"}</span></div>${gmFigHTML("track",1)}
   <div class="seg gm-view" role="group" aria-label="Turn the figure" id="gmView">${(()=>{const y=_gm.ui&&_gm.ui.yaw_track,bk=isFinite(y)&&Math.abs(Math.atan2(Math.sin(y),Math.cos(y)))>Math.PI/2;return `<button type="button" data-gmv="front" aria-pressed="${bk?"false":"true"}"${bk?"":` class="on"`}>Front</button><button type="button" data-gmv="back" aria-pressed="${bk?"true":"false"}"${bk?` class="on"`:""}>Back</button>`;})()}</div>
-  ${gmScrubHTML(s)}${gmKeyHTML("track",s)}<div class="gm-line" id="gmLine-track" aria-live="polite">${_gm.ui&&_gm.ui.sel?esc(gmDetailTxt(_gm.ui.sel,s)):"Tap a muscle or a bar below for its numbers."}</div>${gmWeeksHTML(s)}${gmQuestHTML(s)}${gmNotesHTML(s)}</div>`;}
+  ${gmScrubHTML(s)}${gmKeyHTML("track",s)}<div class="gm-line" id="gmLine-track" aria-live="polite">${_gm.ui&&_gm.ui.sel?esc(gmDetailTxt(_gm.ui.sel,s)):"Tap a muscle or a bar below for its numbers."}</div>${fnBtnHTML("track")}${gmWeeksHTML(s)}${gmQuestHTML(s)}${gmNotesHTML(s)}</div>`;}
 /* One colour rule for the bars and the body (review B-S1): the percentage of this week's plan, rounded as the bar draws it, picks the band;
    0 steel (under 60%), 1 gold (60% to 99%), 2 green (100%). The figure gets the band (contract v1.2), so its hue is the bar's exactly. */
 function gmPct(d,p){return p?Math.min(100,Math.round(d/p*100)):0;}
@@ -4681,7 +5330,7 @@ function gmRulesHTML(){return `<div class="calc-note gm-rules" id="gmRules"><b>H
 function gmCreditData(){if(_gm.cr!==undefined)return _gm.cr;let d=null;try{const el=document.getElementById("mm-credit");if(el){const x=JSON.parse(el.textContent);if(x&&typeof x.credit==="string")d={credit:x.credit,notice:Array.isArray(x.notice)?x.notice.filter(t=>typeof t==="string"):[]};}}catch(e){d=null;}return _gm.cr=d;}
 function gmCreditHTML(){const d=gmCreditData();return d?[d.credit].concat(d.notice).map(t=>`<div>${esc(t)}</div>`).join(""):"";}
 /* Home's pointer to it, wherever a figure slot is on the card */
-function gmCrHomeHTML(){return gmCreditData()&&gmFigOK()?`<div class="gm-crp" id="gmCrHome">Anatomy: BodyParts3D. Credit and licence on Track, Regions.</div>`:"";}
+function gmCrHomeHTML(){return gmCreditData()&&gmFigOK()?`<div class="gm-crp" id="gmCrHome">Anatomy: Z-Anatomy and BodyParts3D. Credit and licence on Track, Regions.</div>`:"";}
 /* ----- the figure: one instance per slot (home, track); a re-render destroys the old one and keeps the chosen muscle and the turn ----- */
 /* read at mount: a figure mounted while the page is hidden would get reducedMotion:true (mounts only happen on a shown slot) */
 function gmRM(){return !motionOK();}
@@ -4749,9 +5398,1077 @@ function gmTurnOnce(h,slot,mv){if(slot!=="track"||_gm.turned||mv||!motionOK()||(
   const io=new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting)){io.disconnect();if(_gm.h&&_gm.h.track===h&&el.isConnected)try{h.spin();}catch(e){}}},{threshold:0.6});io.observe(el);}
 /* Front / Back follow the figure when a selection turns it (select() turns to a muscle on the far side) */
 function gmViewBtns(bk){document.querySelectorAll("#gmView button").forEach(b=>{const on=(b.dataset.gmv==="back")===bk;b.classList.toggle("on",on);b.setAttribute("aria-pressed",on?"true":"false");});}
+// Setups by exercise slot. The first entry is for the gym, the second for
+// the home substitute. Keep alternatives visible when filtering by one item.
+const GG_SETUP = {
+  pa1:["Barbell + Bench","Dumbbells"],
+  pa2:["Barbell","Dumbbells"],
+  pa3:["Bodyweight + Dip bars","Dumbbells + Power bag"],
+  pa4:["Dumbbells + Bench","Bodyweight + Power bag"],
+  pa5:["Cable","Dumbbells"],
+  pa6:["Dumbbells"],
+  pa7:["Cable or Dumbbells","Dumbbells"],
+  la1:["Barbell","Power bag"],
+  la2:["Pull-up bar or Machine","Dumbbells"],
+  la3:["Machine or Dumbbells + Bench","Dumbbells"],
+  la4:["Cable","Dumbbells"],
+  la5:["Dumbbells or Cable or Machine","Dumbbells"],
+  la6:["Dumbbells + Bench","Dumbbells + Power bag"],
+  la7:["Dumbbells"],
+  la8:["Barbell or Dumbbells","Dumbbells"],
+  la9:["Machine or Dumbbells","Dumbbells"],
+  ga1:["Barbell + Squat rack or Machine","Power bag + Dumbbells"],
+  ga2:["Barbell","Dumbbells"],
+  ga3:["Machine","Dumbbells + Power bag"],
+  ga4:["Dumbbells","Dumbbells"],
+  ga5:["Machine","Bodyweight"],
+  ga6:["Machine","Medicine ball"],
+  ga7:["Machine","Dumbbells"],
+  ga8:["Bodyweight + Back extension bench","Power bag"],
+  pb1:["Barbell","Dumbbells"],
+  pb2:["Barbell + Bench","Dumbbells + Power bag"],
+  pb3:["Machine","Dumbbells"],
+  pb4:["Dumbbells + Bench","Dumbbells"],
+  pb5:["Cable","Dumbbells"],
+  pb6:["Cable","Dumbbells"],
+  pb7:["Bodyweight"],
+  lb1:["Pull-up bar or Machine","Dumbbells + Power bag"],
+  lb2:["Cable","Power bag"],
+  lb3:["Dumbbells + Bench","Dumbbells"],
+  lb4:["Cable","Dumbbells"],
+  lb5:["Cable","Dumbbells"],
+  lb6:["Preacher bench + EZ bar or Cable","Dumbbells"],
+  lb7:["Barbell or Cable","Dumbbells"],
+  lb8:["Dumbbells","Dumbbells"],
+  lb9:["Machine or Dumbbells + Bench","Dumbbells + Power bag"],
+  gb1:["Barbell or Trap bar","Power bag + Dumbbells"],
+  gb2:["Dumbbells + Bench","Dumbbells + Power bag"],
+  gb3:["Barbell + Bench","Power bag"],
+  gb4:["Machine","Medicine ball"],
+  gb5:["Machine","Dumbbells"],
+  gb6:["Machine","Dumbbells + Power bag"],
+  gb7:["Cable or Pull-up bar","Ab roller"],
+  gb8:["Bodyweight + Heel anchor","Bodyweight + Power bag"],
+  gb9:["Bodyweight + Wall","Dumbbells + Power bag"],
+  ua1:["Barbell + Bench","Dumbbells + Power bag"],
+  ua2:["Pull-up bar or Machine","Dumbbells + Power bag"],
+  ua3:["Dumbbells + Bench","Dumbbells"],
+  ua4:["Cable","Power bag"],
+  ua5:["Dumbbells"],
+  ua6:["EZ bar or Cable","Dumbbells"],
+  ua7:["Cable","Dumbbells"],
+  x1:["Cable","Dumbbells"],
+  x2:["Dumbbells"],
+  x3:["Dumbbells + Bench","Dumbbells + Power bag"],
+  x4:["Cable","Dumbbells"],
+  x5:["Machine or Dumbbells + Step","Dumbbells"],
+  x6:["Pull-up bar or Cable","Ab roller or Medicine ball"]
+};
+function ggGearText(e,loc){
+  const row=GG_SETUP[e&&e.id];
+  return Array.isArray(row) ? (loc==="home" && row[1]) || row[0] : "";
+}
+function ggGear(e,loc){
+  const setup=ggGearText(e,loc);
+  return setup ? setup.split(/ \+ | or /) : [];
+}
+
+// Canvas fallback for the bundled Z-Anatomy / BodyParts3D mesh. Rasterise
+// on a turn or resize only. The same depth-tested pixels drive taps and colour.
+function ggFlat(el,data,onPick){
+  if(!el || !data || data.v!==1 || !data.q || !data.n || !data.t)return null;
+  const cv=document.createElement("canvas"), ctx=cv.getContext("2d");
+  if(!ctx)return null;
+  const unpack=(s,Type)=>{
+    const raw=atob(s), bytes=new Uint8Array(raw.length);
+    for(let i=0;i<bytes.length;i++)bytes[i]=raw.charCodeAt(i);
+    return new Type(bytes.buffer);
+  };
+  const pos=unpack(data.pos,Uint16Array), normal=unpack(data.nrm,Int8Array),
+    groups=unpack(data.gid,Uint8Array), ao=data.ao && unpack(data.ao,Uint8Array),
+    tri=unpack(data.idx,data.idx32?Uint32Array:Uint16Array), keys=[];
+  data.groups.forEach(g=>{keys[g.id]=g.key;});
+  const n=data.n, lo=data.q.pmin, scale=data.q.pscale;
+  if(pos.length<3*n || normal.length<3*n || groups.length<n || tri.length<3*data.t)return null;
+  const X=new Float32Array(n),Y=new Float32Array(n),Z=new Float32Array(n),L=new Float32Array(n);
+  let w=0,h=0,angle=0,chosen=[],id,light,glow,img,dead=false,observer;
+  function project(){
+    const co=Math.cos(angle),si=Math.sin(angle),s=Math.min(h*.478,w*1.19);
+    id=new Uint8Array(w*h); // zero for empty, 1 + group ID elsewhere
+    light=new Uint8ClampedArray(w*h);
+    glow=new Uint8Array(w*h);
+    img=ctx.createImageData(w,h);
+    const zbuf=new Float32Array(w*h).fill(-Infinity);
+    for(let hand=1;hand>=(data.mirror?-1:1);hand-=2){
+      for(let i=0;i<n;i++){
+        const j=i*3,x=hand*(lo[0]+pos[j]*scale[0]),y=lo[1]+pos[j+1]*scale[1],z=lo[2]+pos[j+2]*scale[2];
+        X[i]=w*.5+s*(x*co+z*si);
+        Y[i]=h*.5-s*y;
+        Z[i]=z*co-x*si;
+        // Cool overhead key, softer right fill, rim and baked occlusion.
+        const u=hand*normal[j]/127,v=normal[j+1]/127,t=normal[j+2]/127;
+        const a=u*co+t*si,b=t*co-u*si,rim=1-Math.max(0,b);
+        const key=Math.max(0,-.42*a+.64*v+.64*b),fill=Math.max(0,.87*a+.29*v+.39*b);
+        L[i]=(49+145*key+65*fill+54*rim*rim)*(.52+.48*(ao?ao[i]/255:1));
+      }
+      for(let j=0;j<tri.length;j+=3){
+        const a=tri[j],b=tri[j+1],c=tri[j+2],x=X[a],y=Y[a];
+        const ux=X[b]-x,uy=Y[b]-y,vx=X[c]-x,vy=Y[c]-y,area=ux*vy-uy*vx;
+        if(hand*area>=-1e-7)continue;
+        const left=Math.max(0,Math.ceil(Math.min(x,X[b],X[c])-.5)),right=Math.min(w-1,Math.floor(Math.max(x,X[b],X[c])-.5));
+        const top=Math.max(0,Math.ceil(Math.min(y,Y[b],Y[c])-.5)),bottom=Math.min(h-1,Math.floor(Math.max(y,Y[b],Y[c])-.5));
+        for(let py=top;py<=bottom;py++){
+          let u=((left+.5-x)*vy-(py+.5-y)*vx)/area,v=((py+.5-y)*ux-(left+.5-x)*uy)/area;
+          for(let px=left;px<=right;px++,u+=vy/area,v-=uy/area){
+            if(u<0 || v<0 || u+v>1)continue;
+            const p=py*w+px,z=Z[a]+u*(Z[b]-Z[a])+v*(Z[c]-Z[a]);
+            if(z<=zbuf[p])continue;
+            zbuf[p]=z;
+            id[p]=groups[a]+1;
+            light[p]=L[a]+u*(L[b]-L[a])+v*(L[c]-L[a]);
+          }
+        }
+      }
+    }
+    paint();
+  }
+  function paint(){
+    if(!img || dead)return;
+    const pixels=img.data,active=keys.map(k=>k!=="body" && chosen.includes(k));
+    glow.fill(0);
+    const radius=Math.max(2,Math.round(h/39));
+    for(let p=0;p<id.length;p++){
+      const g=id[p];
+      if(!g){pixels[p*4+3]=0;continue;}
+      const i=p*4,edge=id[p-1]!==g||id[p+1]!==g||id[p-w]!==g||id[p+w]!==g;
+      const l=light[p];
+      if(active[g-1]){
+        if(edge)glow[p]=radius;
+        pixels[i]=edge?255:159+l*.69;
+        pixels[i+1]=edge?222:76+l*.77;
+        pixels[i+2]=edge?126:5+l*.31;
+      }else{
+        const v=l*(keys[g-1]==="body" ? .68 : 1)*(edge ? .82 : 1);
+        pixels[i]=v*.82;
+        pixels[i+1]=v*.92+4;
+        pixels[i+2]=v+19;
+      }
+      pixels[i+3]=255;
+    }
+    // Fade the selected rim onto neighbouring surfaces, without changing
+    // the group IDs used for picking or requiring Canvas filter support.
+    if(active.some(Boolean)){
+      for(let i=w;i<glow.length;i++)glow[i]=Math.max(glow[i],glow[i-1]-1,glow[i-w]-1);
+      for(let i=glow.length-w-1;i>=0;i--){
+        const d=glow[i]=Math.max(glow[i],glow[i+1]-1,glow[i+w]-1);
+        if(!d || active[id[i]-1])continue;
+        const j=i*4, f=.34*d*d/(radius*radius);
+        if(!id[i]){
+          pixels[j]=255;pixels[j+1]=169;pixels[j+2]=23;pixels[j+3]=f*255;
+        }else{
+          pixels[j]+=(255-pixels[j])*f;
+          pixels[j+1]+=(210-pixels[j+1])*f;
+          pixels[j+2]*=1-f*.65;
+        }
+      }
+    }
+    ctx.putImageData(img,0,0);
+  }
+  function resize(){
+    if(dead || !el.clientWidth || !el.clientHeight)return;
+    const density=Math.min(Math.max(2,window.devicePixelRatio||1),3,900/el.clientHeight,720/el.clientWidth);
+    const width=Math.max(1,Math.round(el.clientWidth*density)),height=Math.max(1,Math.round(el.clientHeight*density));
+    if(width===w && height===h)return;
+    cv.width=w=width; cv.height=h=height;
+    project();
+  }
+  function pick(e){
+    const rect=cv.getBoundingClientRect();
+    if(dead || !id || !rect.width || !rect.height)return;
+    const x=Math.floor((e.clientX-rect.left)*w/rect.width),y=Math.floor((e.clientY-rect.top)*h/rect.height);
+    if(x<0 || x>=w || y<0 || y>=h)return;
+    let key=keys[id[y*w+x]-1];
+    // Keep exact hits. For fingers use the nearest visible muscle within
+    // a 12 CSS pixel circle, independent of the backing canvas density.
+    if((!key || key==="body") && (e.pointerType==="touch" ||
+       (window.matchMedia && window.matchMedia("(pointer: coarse)").matches))){
+      const sx=rect.width/w,sy=rect.height/h,rx=Math.ceil(12/sx),ry=Math.ceil(12/sy);
+      const cx=e.clientX-rect.left,cy=e.clientY-rect.top;
+      let best=12*12;
+      for(let j=Math.max(0,y-ry);j<=Math.min(h-1,y+ry);j++){
+        const dy=(j+.5)*sy-cy;
+        for(let i=Math.max(0,x-rx);i<=Math.min(w-1,x+rx);i++){
+          const candidate=keys[id[j*w+i]-1];
+          if(!candidate || candidate==="body")continue;
+          const dx=(i+.5)*sx-cx,dist=dx*dx+dy*dy;
+          if(dist<=best){best=dist;key=candidate;}
+        }
+      }
+    }
+    if(key && key!=="body")onPick(key);
+  }
+  cv.style.cssText="display:block;width:100%;height:100%;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent";
+  cv.setAttribute("role","img");
+  cv.setAttribute("aria-label","Muscle map. Tap a muscle or use the muscle list.");
+  cv.addEventListener("click",pick);
+  el.appendChild(cv);
+  resize();
+  if(window.ResizeObserver){observer=new ResizeObserver(resize);observer.observe(el);}
+  else window.addEventListener("resize",resize);
+  return {
+    view(v){
+      const yaw=v==="back"?Math.PI:(Number.isFinite(v)?v:0);
+      if(dead || yaw===angle)return;
+      angle=yaw;
+      if(w && h)project();
+    },
+    select(k){
+      if(dead)return;
+      chosen=k==null?[]:[].concat(k);
+      paint();
+    },
+    resize,
+    destroy(){
+      dead=true;
+      if(observer)observer.disconnect();
+      else window.removeEventListener("resize",resize);
+      cv.removeEventListener("click",pick);
+      cv.remove();
+      cv.width=cv.height=0;
+      id=light=glow=img=null;
+    }
+  };
+}
+
+/* Gym Guide. The figure, plan, progress and movement demos belong to this app.
+   Public-domain instructions come from the bundled finder pack. The link to
+   the separate site carries no training data and is never loaded on open. */
+var _fn={d:null,p:null,m:"chest",sel:null,ret:null,map:null,player:null};
+var FN_NAME={abdominals:"Abs",abductors:"Outer hips",adductors:"Inner thighs",quadriceps:"Quads"};
+var FN_MESH={quads:"quadriceps",lowerback:"lower back",midback:"middle back",lats:"lats",upperback:"traps",delts:"shoulders",abs:"abdominals",obliques:"abdominals"};
+var FN_GROUP={quads:"quadriceps","mid back":"middle back","upper back":"traps",delts:"shoulders",arms:"biceps"};
+var FN_KIND=["Exercises","Warm-up","Stretch","My plan"];
+const GG_MUSCLES=["chest","shoulders","biceps","triceps","forearms","traps","lats","middle back","lower back","abdominals","glutes","abductors","quadriceps","adductors","hamstrings","calves","neck"];
+const GG_KIT={"body only":"Bodyweight",dumbbell:"Dumbbells","medicine ball":"Medicine ball","ab roller":"Ab roller",barbell:"Barbell","e-z curl bar":"EZ bar",cable:"Cable",machine:"Machine",kettlebells:"Kettlebell"};
+function fnName(m){return m?(FN_NAME[m]||m.charAt(0).toUpperCase()+m.slice(1)):"All muscles";}
+function fnMuscleOf(key,mk){return mk&&mk!=="body"?(FN_MESH[mk]||mk):key?(FN_GROUP[key]||key):null;}
+function fnOK(){return typeof window.FINDER_PACK==="string" && typeof DecompressionStream==="function";}
+function fnLoad(){
+  if(_fn.d)return Promise.resolve(_fn.d);
+  if(_fn.p)return _fn.p;
+  _fn.p=(async()=>{
+    if(!fnOK())throw Error("No offline library");
+    const raw=Uint8Array.from(atob(window.FINDER_PACK),c=>c.charCodeAt(0));
+    // Safari can route Blob.stream() through the network process while offline.
+    const bytes=new ReadableStream({start(c){c.enqueue(raw);c.close();}});
+    const stream=bytes.pipeThrough(new DecompressionStream("deflate-raw"));
+    const d=JSON.parse(await new Response(stream).text());
+    if(!Array.isArray(d.r)||!Array.isArray(d.m)||!Array.isArray(d.e)||!d.r.every(r=>Array.isArray(r)&&typeof r[0]==="string"&&typeof r[6]==="string"&&GG_MUSCLES.includes(d.m[r[1]])&&GG_KIT[d.e[r[3]]]))throw Error("Invalid library");
+    return _fn.d=d;
+  })().catch(err=>{_fn.p=null;throw err;});
+  return _fn.p;
+}
+function fnBtnHTML(slot){return `<button type="button" class="btn btn-ghost fn-open" id="fnOpen-${slot}" onclick="fnOpen(this)" aria-haspopup="dialog">${fnBtnTxt()}</button>`;}
+function fnBtnTxt(){return _fn.sel?"Exercises for "+fnName(_fn.sel).toLowerCase():"Find an exercise by muscle";}
+function fnBtnSync(){document.querySelectorAll(".fn-open").forEach(b=>b.textContent=fnBtnTxt());}
+function ggEntry(slot){
+  return `<div class="mc-links"><button type="button" class="gg-entry" id="gg-${slot}" onclick="fnOpen(this)" aria-haspopup="dialog">
+    <svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="4" r="2"/><path d="M3 5v3l4 3 1 5-1 5m14-16v3l-4 3-1 5 1 5M3 8l4-1 5 2 5-2 4 1M9 21l3-5 3 5m-6-9 3 1 3-1"/></svg>
+    Gym Guide</button>${mcEntry(slot)}</div>`;
+}
+function ggTargets(m){
+  const ids={quadriceps:REGION.quads,hamstrings:REGION.hamstrings,glutes:REGION.glutes,calves:REGION.calves,
+    "lower back":REGION["lower back"],"middle back":MUSCLE["mid back"],lats:MUSCLE["back width"],traps:REGION["upper back"],
+    chest:MUSCLE.chest,shoulders:[...MUSCLE.delts,"x2"],
+    biceps:[...MUSCLE.arms.filter(i=>/curl/i.test((EXMAP[i]||{}).name)),"x3"],
+    triceps:[...MUSCLE.arms.filter(i=>!/curl/i.test((EXMAP[i]||{}).name)),"x4"],abdominals:["gb7","x6"]};
+  return ids[m]||[];
+}
+function ggClean(s){return String(s).normalize("NFKD").toLowerCase().replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g," ").trim();}
+function ggMatches(n){return !_fn.q||ggClean(n).includes(_fn.q);}
+function ggKitMatch(gear){
+  if(!_fn.gear)return true;
+  return gear.includes(_fn.gear);
+}
+function fnPlan(m,home){
+  const grouped=new Map(),loc=home?"home":"gym",targets=new Set(ggTargets(m));
+  for(const day of liftDayOrder()){
+    if(day==="extras"&&_fn.k!==3)continue;
+    if(_fn.k===3&&_fn.day&&day!==_fn.day)continue;
+    for(const e of GYM[day].ex){
+      if(m&&!targets.has(e.id))continue;
+      const n=home&&HOME_SUB[e.id]?HOME_SUB[e.id].n:e.name;
+      if(!ggMatches(n)||!ggKitMatch(ggGear(e,loc)))continue;
+      const key=_fn.k===3?day+"/"+e.id:n;
+      if(!grouped.has(key))grouped.set(key,{n,e,d:[],day});
+      const d=grouped.get(key).d,title=aiDayName(day);
+      if(!d.includes(title))d.push(title);
+    }
+  }
+  return Array.from(grouped.values());
+}
+function fnRows(){
+  const d=_fn.d;
+  if(!d||_fn.k===3)return [];
+  return d.r.filter(r=>(!_fn.m||d.m[r[1]]===_fn.m)&&r[2]===_fn.k&&(!_fn.home||r[5])&&
+    ggKitMatch([GG_KIT[d.e[r[3]]]])&&ggMatches(r[0]));
+}
+function ggBy(id){return document.getElementById(id);}
+function ggPress(b,on){b.classList.toggle("on",on);b.setAttribute("aria-pressed",String(on));}
+function ggFace(face){
+  _fn.face=face;
+  document.querySelectorAll("#ggTurns button").forEach(b=>ggPress(b,b.dataset.face===face));
+}
+function ggTurn(face){
+  if(_fn.map)_fn.map.view(face==="side"?Math.PI/2:face);
+  ggFace(face);
+}
+function ggHighlight(turn){
+  if(!_fn.map)return;
+  const keys=(_fn.data.groups||[]).filter(g=>_fn.m&&fnMuscleOf(null,g.key)===_fn.m).map(g=>g.key);
+  if(_fn.map.update){
+    const values={};
+    for(const g of _fn.data.groups)values[g.key]={band:keys.includes(g.key)?1:0,t:1};
+    _fn.map.update(values,"Muscles · "+fnName(_fn.m));
+  }
+  _fn.map.select(keys);
+  if(turn)ggTurn(["triceps","traps","lats","middle back","lower back","glutes","hamstrings","calves"].includes(_fn.m)?"back":"front");
+  ggBy("ggHint").textContent=!keys.length&&_fn.m?"Use the menu for this area.":_fn.map.update?"Drag to turn · Tap a muscle":"Tap a muscle or pick one";
+}
+function ggMount(flat){
+  const el=ggBy("ggMap");if(!el)return;
+  const data=_fn.data=gmMeshData();
+  const pick=k=>{
+    const m=fnMuscleOf(null,k);
+    if(_fn.mc){mcToggle(m,true);return;}
+    if(!m||!GG_MUSCLES.includes(m))return;
+    _fn.m=m;_fn.all=false;
+    ggHighlight(false);fnDraw(true);
+  };
+  let h=null;
+  if(data&&!flat&&gmFigOK()){
+    try{
+      h=window.MuscleMap.mount(el,{data,colors:{...gmColors(),steel:"#91A6C7",gold:"#FFC44A",body:"#607797",select:"#FFDC86"},
+        onPick:pick,height:"100%",label:"Tap a muscle or use the muscle list",autoRotate:false,reducedMotion:!motionOK(true),
+        onSettle:s=>{if(_fn.map===h)ggFace(Math.abs(Math.cos(s.yaw))<.6?"side":s.front?"front":"back");},
+        onLost:()=>requestAnimationFrame(()=>{if(h&&_fn.map===h){h.destroy();_fn.map=null;ggMount(true);}})});
+    }catch(_){}
+  }
+  if(!h&&data&&typeof ggFlat==="function"){
+    try{el.replaceChildren();h=ggFlat(el,data,pick);}catch(_){}
+  }
+  _fn.map=h;
+  ggBy("ggHero").classList.toggle("gg-no-map",!h);
+  ggBy("ggTurns").hidden=!h;
+  if(_fn.mc){ggFace("front");mcMode();}
+  else if(h)ggHighlight(true);
+  else ggBy("ggHint").textContent="Choose a muscle from the list.";
+}
+function ggStop(){
+  const p=_fn.player;_fn.player=null;
+  if(p){if(p.obs)p.obs.disconnect();if(p.h)p.h.destroy();}
+}
+function ggPause(){
+  const p=_fn.player;
+  if(p&&p.h){p.h.pause();p.play.textContent="Play";}
+}
+function ggVisibility(){if(document.hidden)ggPause();}
+function ggLast(e,loc){
+  const prev=lastSessionFor(e.id,locKey(e.id,loc));
+  if(!prev||!prev.sets.length)return "";
+  const top=prev.sets.reduce((a,b)=>b.w>a.w||b.w===a.w&&b.r>a.r?b:a);
+  return `<p class="gg-last">Last session · ${esc(prev.date)} · ${top.w?top.w+" kg × ":""}${top.r} reps</p>`;
+}
+function ggDemo(el,e,loc,preview){
+  const sp=demoSpec(e,loc),key=demoKey(e,loc),can3=sp&&typeof demo3dOK==="function"&&demo3dOK(key);
+  const cue=preview?preview.cue:loc==="home"&&HOME_SUB[e.id]?HOME_SUB[e.id].h:e.how;
+  if(sp&&preview)sp.name=preview.n;
+  el.innerHTML=`<p>${esc(cue||"")}</p>${preview?"":ggLast(e,loc)}`;
+  if(!sp||(loc==="home"&&HOME_SUB[e.id]&&!key.startsWith("home:")))return;
+  const p=_fn.player={el,h:null,obs:null};
+  const ui=document.createElement("div");
+  ui.innerHTML=`<div class="gg-demo"></div><div class="gg-tools"><button type="button" data-go>Play</button><button type="button" data-step>Step</button>
+   <button type="button" data-slow aria-pressed="false">½ speed</button>${can3?'<button type="button" data-dim aria-pressed="false">3D</button>':""}</div>
+   <small class="gg-caption"></small>`;
+  el.prepend(ui);
+  const host=ui.querySelector(".gg-demo"),play=p.play=ui.querySelector("[data-go]"),dim=ui.querySelector("[data-dim]"),slow=ui.querySelector("[data-slow]"),caption=ui.querySelector(".gg-caption");
+  const opts={autoplay:false,reduced:!motionOK(true),height:194,label:"Demonstration of "+sp.name};
+  const basic=()=>{
+    if(p.h)p.h.destroy();
+    host.replaceChildren();
+    p.h=window.ExDemo.mount(host,sp,{...opts,speed:slow.classList.contains("on") ? 0.5 : 1});
+    play.textContent="Play";if(dim)ggPress(dim,false);
+    caption.textContent=(!preview&&sp.note)||"Drag to change the viewing angle.";
+  };
+  try{basic();}catch(_){ui.remove();ggStop();return;}
+  play.onclick=()=>{if(p.h.playing())ggPause();else{p.h.play();play.textContent="Pause";}};
+  ui.querySelector("[data-step]").onclick=()=>{ggPause();p.h.step();};
+  slow.onclick=()=>{const half=!slow.classList.contains("on");ggPress(slow,half);p.h.setSpeed(half ? 0.5 : 1);};
+  if(dim)dim.onclick=async()=>{
+    if(dim.classList.contains("on")){basic();return;}
+    dim.disabled=true;caption.textContent="Loading 3D…";
+    try{
+      const clip=await window.EX3D.load(key);
+      if(_fn.player!==p||!host.isConnected)return;
+      const old=p.h,was=old.playing();
+      const h=window.EX3D.mount(host,clip,{...opts,tl:window.ExDemo.timeline(sp),m:sp.m,m2:sp.m2,time:old.time(),
+        speed:slow.classList.contains("on") ? 0.5 : 1,onLost:()=>{if(_fn.player===p)basic();}});
+      if(!h)throw Error("Missing 3D player");
+      old.destroy();p.h=h;ggPress(dim,true);if(was)h.play();
+      caption.textContent=(preview?preview.n:window.EX3D_MAP[key].n)||"Drag to change the viewing angle.";
+    }catch(_){
+      if(_fn.player===p){while(host.childNodes.length>1)host.lastChild.remove();caption.textContent="3D is unavailable here. The illustrated demo still works.";}
+    }finally{dim.disabled=false;}
+  };
+  if(window.IntersectionObserver){
+    p.obs=new IntersectionObserver(entries=>{if(_fn.player===p&&!entries[0].isIntersecting)ggPause();});
+    p.obs.observe(host);
+  }
+}
+function fnKey(e){
+  const s=ggBy("fnSheet");if(!s)return;
+  if(e.key==="Escape"){e.preventDefault();e.stopPropagation();fnClose();return;}
+  if(e.key!=="Tab")return;
+  const f=[...s.querySelectorAll('button,select,input,textarea,summary,a[href],[tabindex="0"]')].filter(x=>!x.disabled&&x.getClientRects().length);
+  const i=f.indexOf(document.activeElement);
+  if(!f.length||(i>=0&&i<f.length-1&&!e.shiftKey)||(i>0&&e.shiftKey))return;
+  e.preventDefault();f[e.shiftKey?f.length-1:0].focus();
+}
+function ggOpt(value,label){return `<option value="${esc(value)}">${esc(label)}</option>`;}
+// MoveKit is a separate reference collection, never a training or energy log.
+// Build the normalized text index only on first use. Search and filters stay local.
+let mkIndex;
+function mkShow(active){
+  if(!ggBy("mkMain"))return;
+  ggPress(ggBy("mkTab"),active);ggPress(ggBy("mkGuide"),!active);
+  ggBy("mkMain").hidden=!active;ggBy("ggMain").hidden=active;
+  const site=document.querySelector("#fnSheet .gg-site");
+  site.href=active?"https://movekit-dev.github.io/exercise-database/":"https://thegymguide.github.io/";
+  site.setAttribute("aria-label",active?"Open the MoveKit database":"Open the original Gym Guide website");
+  if(active){
+    ggPause();
+    if(!ggBy("mkQuery"))mkOpen();
+  }else if(_fn.map)_fn.map.resize?.();else if(!ggBy("ggMap").firstChild)ggMount(false);
+}
+function mkOpen(){
+  const pane=ggBy("mkMain");
+  const filter=(id,title,col)=>{
+    const tags=[...new Set(MK_DATA.flatMap(row=>row[col]))];
+    if(col!==6)tags.sort();
+    else tags.sort((a,b)=>["Beginner","Intermediate","Advanced"].indexOf(a)-["Beginner","Intermediate","Advanced"].indexOf(b));
+    return `<select id="${id}" class="sel" aria-label="${title}">${ggOpt("",title)+tags.map(t=>ggOpt(t,t)).join("")}</select>`;
+  };
+  const link=(url,label)=>`<a href="${esc(url)}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">${esc(label)}</a>`;
+  pane.innerHTML=`<div class="mk-controls">
+    <div class="mk-tag">MOVEMENT ATLAS <span>Offline</span></div>
+    <label class="gg-search"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><path d="M12 12l5 5"/></svg><input type="search" id="mkQuery" maxlength="80" placeholder="Name, alias or muscle" aria-label="Search MoveKit by name, alias or muscle" autocomplete="off"></label>
+    <div class="mk-filters">${filter("mkMus","Primary muscle",3)}${filter("mkKit","Equipment",5)}${filter("mkPattern","Movement",7)}${filter("mkLevel","Difficulty",6)}</div>
+    <p class="mk-credit">Exercise data by ${link("https://movekit.com","MoveKit")}, licensed under ${link("https://creativecommons.org/licenses/by/4.0/","CC BY 4.0")}. Selected entries and fields, reformatted. ${link("https://github.com/movekit-dev/exercise-database","Source ↗")}</p>
+  </div>
+  <section class="mk-results" aria-label="MoveKit matches">
+    <div class="gg-count"><span role="status" id="mkCount"></span><button type="button" class="gg-retry" id="mkReset">Reset</button></div>
+    <div id="mkList"></div><button type="button" class="gg-retry" id="mkMore">Show more</button>
+  </section>`;
+  if(!mkIndex)mkIndex=MK_DATA.map(r=>ggClean(r.slice(1,10).flat().join(" ")));
+  const list=ggBy("mkList"),query=ggBy("mkQuery"),more=ggBy("mkMore");
+  const inputs=[...pane.querySelectorAll("select")];
+  let matches=[],shown=0;
+  function card([slug,name,aliases,main,other,gear,level,pattern,kind,force,oneSide,met]){
+    const line=(label,items)=>items.length?`<dt>${label}</dt><dd>${esc(items.join(" · "))}</dd>`:"";
+    return `<details class="mk-row"><summary><strong>${esc(name)}</strong><small>${esc(main.join(", "))} · ${esc(gear.join(" + "))}</small></summary>
+      <div class="mk-detail">
+        <dl>${line("Level",[level])}${line("Movement",pattern)}${line("Assists",other)}
+        ${line("Mechanics",[kind,force,oneSide?"Unilateral":""].filter(v=>v&&v!=="Unspecified"))}
+        ${line("Also called",aliases)}${met?line("Intensity",[met+" METs (estimate)"]):""}</dl>
+        <p>Reference only. Check the full equipment list and technique before trying a new movement. Your plan stays unchanged.</p>
+        ${link("https://movekit.com/exercises/"+slug,"View "+name+" on MoveKit ↗")}
+      </div></details>`;
+  }
+  function append(next){
+    const start=shown;
+    const chunk=matches.slice(start,start+15);
+    shown+=chunk.length;
+    list.insertAdjacentHTML("beforeend",chunk.map(card).join(""));
+    more.hidden=shown>=matches.length;
+    more.textContent="Show "+Math.min(15,matches.length-shown)+" more";
+    if(next)list.children[start]?.querySelector("summary").focus();
+  }
+  function draw(){
+    const words=ggClean(query.value).split(" ").filter(Boolean);
+    const [mus,kit,pattern,level]=inputs.map(i=>i.value);
+    matches=MK_DATA.filter((r,i)=>(!mus||r[3].includes(mus))&&(!kit||r[5].includes(kit))&&(!pattern||r[7].includes(pattern))&&(!level||r[6]===level)&&words.every(w=>mkIndex[i].includes(w)));
+    ggBy("mkCount").textContent=matches.length+" of "+MK_DATA.length+" exercises";
+    shown=0;list.innerHTML=matches.length?"":'<p class="gg-empty">No matches. Remove a filter or try another name.</p>';
+    append(false);list.scrollTop=0;
+  }
+  query.oninput=draw;
+  for(const el of inputs)el.onchange=draw;
+  ggBy("mkReset").onclick=()=>{for(const el of [query,...inputs])el.value="";draw();query.focus();};
+  more.onclick=()=>append(true);
+  draw();
+}
+function ggSheet(){
+  const url="https://thegymguide.github.io/";
+  const attrs=typeof evAttrs==="function"?evAttrs(url):' href="'+url+'"'+(inArtifact()?"":' target="_blank"')+' rel="noopener noreferrer"';
+  return `<div class="coach-sheet" id="fnSheet" role="dialog" aria-modal="true" aria-labelledby="fnTitle" tabindex="-1">
+    <div class="coach-head"><h2 id="fnTitle">Gym Guide</h2>
+      <a${attrs} aria-label="Open the original Gym Guide website" class="gg-site">Open site ↗</a>
+      <button type="button" class="coach-x" id="fnClose" aria-label="Close Gym Guide"><svg width="20" height="20" viewBox="0 0 20 20" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 4l12 12M4 16 16 4"/></svg></button>
+    </div>
+    <div class="mk-tabs" role="group" aria-label="Exercise collection">
+      <button id="mkGuide" type="button" aria-controls="ggMain" aria-pressed="true" class="on">My guide</button>
+      <button id="mkTab" type="button" aria-controls="mkMain" aria-pressed="false">MoveKit</button>
+    </div>
+    <div id="mkMain" hidden></div>
+    <div id="ggMain">
+      <div class="gg-filters">
+        <button type="button" class="mc-link" id="mcLink">${mcIcon()}Muscle Check <span>Build a week →</span></button>
+        <div id="ggHero">
+          <div id="ggMap"></div>
+          <div class="gg-target">
+            <label for="fnMus">Muscle group</label>
+            <select id="fnMus" class="sel">${["",...GG_MUSCLES].map(m=>ggOpt(m,fnName(m))).join("")}</select>
+            <div id="ggTurns" role="group" aria-label="Figure angle">${["front","side","back"].map(v=>`<button type="button" data-face="${v}">${fnName(v)}</button>`).join("")}</div>
+            <small id="ggHint">Choose a muscle from the list.</small>
+          </div>
+        </div>
+        <div class="seg" id="fnKind" role="group" aria-label="Movement type">${[0,1,2,3].map(k=>`<button type="button" data-k="${k}">${FN_KIND[k]}</button>`).join("")}</div>
+        <div class="gg-kit">
+          <div class="seg" id="fnKit" role="group" aria-label="Equipment location"><button type="button" data-h="0">Gym</button><button type="button" data-h="1">Home kit</button></div>
+          <select id="ggGear" class="sel" aria-label="Filter by equipment"></select>
+        </div>
+        <select id="ggDay" class="sel" aria-label="Workout day" hidden>${ggOpt("","All training days")}${liftDayOrder().map(d=>ggOpt(d,aiDayName(d))).join("")}</select>
+        <label class="gg-search"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><path d="M12 12l5 5"/></svg><input type="search" id="ggQuery" autocomplete="off" maxlength="80" placeholder="Search these movements" aria-label="Search filtered movements"></label>
+      </div>
+      <section id="ggResults" aria-label="Matching movements">
+        <div class="gg-count"><div id="ggTotal" role="status">Opening library…</div><button type="button" id="ggReset">Reset</button></div>
+        <div id="fnBody"></div>
+      </section>
+    </div>
+    <nav class="gg-other" aria-label="Training tools">
+      <button type="button" data-gg-tool="lift">Workout</button>
+      <button type="button" data-gg-tool="fuel" aria-label="Meals, open meal finder">Meals</button>
+      <button type="button" data-gg-tool="calories" aria-label="Calories and protein today">Calories</button>
+      <button type="button" data-gg-tool="track" aria-label="Progress on lifts">Progress</button>
+    </nav>
+  </div>`;
+}
+function ggJump(view){
+  fnClose();switchView(view==="calories"?"fuel":view);
+  if(view==="track"){const btn=document.querySelector('#view-track [data-tp="lifts"]');if(btn)btn.click();}
+  const el=ggBy(({fuel:"likeCard",calories:"fuelToday",track:"tp-lifts",lift:"dayPills"})[view]);
+  if(el){focusTarget(el);el.scrollIntoView({block:"start",behavior:scrollBeh()});}
+}
+function ggSetKit(){
+  const kit=new Set();
+  if(_fn.k!==3)for(const r of _fn.d?.r||[]){
+    if((!_fn.home||r[5])&&r[2]===_fn.k)kit.add(GG_KIT[_fn.d.e[r[3]]]);
+  }
+  if(_fn.k===0||_fn.k===3)for(const day of liftDayOrder())for(const e of GYM[day].ex){
+    ggGear(e,_fn.home?"home":"gym").forEach(t=>kit.add(t));
+  }
+  const el=ggBy("ggGear");
+  if(!kit.has(_fn.gear))_fn.gear="";
+  el.innerHTML=ggOpt("","Any equipment")+[...kit].sort().map(t=>ggOpt(t,t)).join("");
+  el.value=_fn.gear;
+}
+function ggChoose(m){
+  _fn.m=m;_fn.all=false;ggHighlight(true);fnDraw(true);
+}
+function ggToggleRow(btn){
+  const pane=btn.nextElementSibling,plan=btn.classList.contains("gg-move"),opening=btn.getAttribute("aria-expanded")!=="true";
+  if(plan){
+    ggStop();
+    document.querySelectorAll('#fnBody .gg-move[aria-expanded="true"]').forEach(b=>{
+      b.setAttribute("aria-expanded","false");b.nextElementSibling.replaceChildren();b.nextElementSibling.hidden=true;
+    });
+  }
+  btn.setAttribute("aria-expanded",String(opening));pane.hidden=!opening;
+  if(opening&&plan){
+    const x=_fn.plan[+btn.dataset.pos];
+    ggDemo(pane,x.e,_fn.home?"home":"gym");
+  }
+  if(opening){
+    const area=ggScroll();
+    if(pane.getBoundingClientRect().bottom>area.getBoundingClientRect().bottom)
+      area.scrollTop+=btn.getBoundingClientRect().top-area.getBoundingClientRect().top-4;
+  }
+}
+function ggScroll(){return getComputedStyle(ggBy("fnBody")).overflowY==="auto"?ggBy("fnBody"):ggBy("ggMain");}
+function ggClick(e){
+  const t=e.target,b=t.closest("button");
+  if(t===ggBy("fnWrap")||b?.id==="fnClose"){fnClose();return;}
+  if(!b)return;
+  if(b.id==="mkTab"||b.id==="mkGuide"){mkShow(b.id==="mkTab");return;}
+  if(b.id==="mcLink"){mcFocusFromGuide();return;}
+  if(b.dataset.ggTool){ggJump(b.dataset.ggTool);return;}
+  if(b.dataset.face){ggTurn(b.dataset.face);return;}
+  if(b.matches(".gg-move,.fn-row")){ggToggleRow(b);return;}
+  if(b.id==="fnAll"){
+    _fn.all=true;
+    const n=document.querySelectorAll(".fn-row").length;
+    fnDraw(false);document.querySelectorAll(".fn-row")[n]?.focus();return;
+  }
+  if(b.dataset.k!=null){
+    const k=+b.dataset.k;
+    if(k===3&&_fn.k!==3){_fn.prev=_fn.m;_fn.m="";_fn.day="";ggBy("ggDay").value="";}
+    else if(k!==3&&_fn.k===3){_fn.m=_fn.prev||"";}
+    _fn.k=k;
+  }else if(b.dataset.h!=null){_fn.home=b.dataset.h==="1";}
+  else if(b.id==="ggReset"||b.id==="ggClear"){
+    Object.assign(_fn,{q:"",gear:"",m:"",prev:"",day:"",home:LOC==="home",k:0});
+    ggBy("ggQuery").value="";ggBy("ggDay").value="";
+  }else if(b.id==="ggWide"){_fn.m="";_fn.gear="";_fn.day="";ggBy("ggDay").value="";}
+  else return;
+  _fn.all=false;ggSetKit();ggHighlight(true);fnDraw(true);
+  if(!b.isConnected)ggBy("ggQuery").focus({preventScroll:true});
+}
+function fnOpen(btn){
+  if(ggBy("fnWrap"))return;
+  const fromMap=btn?.classList.contains("fn-open");
+  const m=fromMap&&GG_MUSCLES.includes(_fn.sel)?_fn.sel:"chest";
+  Object.assign(_fn,{m,k:0,prev:m,home:LOC==="home",all:false,q:"",day:"",gear:"",ret:btn?.id,error:false});
+  const w=document.createElement("div");w.id="fnWrap";w.className="coach-wrap";w.innerHTML=ggSheet();
+  document.body.appendChild(w);document.body.classList.add("ai-lock");
+  w.addEventListener("click",ggClick);
+  ggBy("fnMus").onchange=e=>ggChoose(e.target.value);
+  ggBy("ggQuery").oninput=e=>{_fn.q=ggClean(e.target.value);_fn.all=false;fnDraw(true);};
+  ggBy("ggGear").onchange=e=>{_fn.gear=e.target.value;_fn.all=false;fnDraw(true);};
+  ggBy("ggDay").onchange=e=>{_fn.day=e.target.value;fnDraw(true);};
+  document.addEventListener("keydown",fnKey,true);document.addEventListener("visibilitychange",ggVisibility);
+  ggBy("fnSheet").focus({preventScroll:true});
+  ggSetKit();fnDraw(true);
+  requestAnimationFrame(()=>{if(w.isConnected&&!ggBy("ggMain").hidden&&!_fn.map)ggMount(false);});
+  if(!_fn.d)fnLoad().catch(()=>{if(w.isConnected)_fn.error=true;}).then(()=>{
+    if(w.isConnected){ggSetKit();fnDraw(true,true);}
+  });
+}
+function fnClose(){
+  const w=ggBy("fnWrap");if(!w)return;
+  document.removeEventListener("keydown",fnKey,true);document.removeEventListener("visibilitychange",ggVisibility);
+  ggStop();const map=_fn.map;_fn.map=null;if(map)map.destroy();w.remove();
+  if(!ggBy("coachWrap"))document.body.classList.remove("ai-lock");
+  const ownHash=_fn.mc?"#muscle-check":location.hash==="#movekit"?"#movekit":"#gym-guide";_fn.mc=false;
+  if(location.hash===ownHash){
+    try{history.replaceState(history.state,"",location.pathname+location.search);}catch(_){}
+  }
+  const b=ggBy(_fn.ret);if(b)b.focus({preventScroll:true});
+}
+function ggPlanRow(x,i){
+  const gear=ggGearText(x.e,_fn.home?"home":"gym");
+  const skipped=x.day==="upperB"&&x.e.id==="lb9"&&gmSkipToday();
+  return `<li><button type="button" class="gg-move" data-pos="${i}" aria-expanded="false" aria-controls="ggMove${i}">
+    <span><b>${esc(x.n)}</b><small>${esc(x.d.join(" · "))} · ${esc(gear)}${skipped?" · Skip today for race week":""}</small></span>
+    <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9.5"/><path d="M10 8l6 4-6 4Z" fill="currentColor" stroke="none"/></svg>
+    </button><div class="gg-extra" id="ggMove${i}" hidden></div></li>`;
+}
+function ggLibraryRow(r,i){
+  const where=_fn.m?"":fnName(_fn.d.m[r[1]])+" · ";
+  return `<button type="button" class="fn-row" aria-expanded="false" aria-controls="ggStep${i}"><span>${esc(r[0])}</span><small>${where}${esc(GG_KIT[_fn.d.e[r[3]]])}${r[4]===2?" · Advanced":""}</small></button>
+    <div class="fn-steps" id="ggStep${i}" hidden><ol>${r[6].split("\n").map(t=>`<li>${esc(t)}</li>`).join("")}</ol></div>`;
+}
+function fnDraw(top,libraryOnly){
+  const el=ggBy("fnBody");if(!el)return;
+  if(!libraryOnly)ggStop();
+  ggBy("fnMus").value=_fn.m;ggBy("ggDay").hidden=_fn.k!==3;
+  document.querySelectorAll("#fnKind button").forEach(b=>ggPress(b,+b.dataset.k===_fn.k));
+  document.querySelectorAll("#fnKit button").forEach(b=>ggPress(b,(b.dataset.h==="1")===_fn.home));
+  const R=fnRows(),P=_fn.plan=(_fn.k===0||_fn.k===3)?fnPlan(_fn.m,_fn.home):[];
+  const show=_fn.all?R:R.slice(0,12),nm=fnName(_fn.m).toLowerCase();
+  ggBy("ggTotal").textContent=[P.length+" in plan",...(_fn.k===3?[]:[_fn.d?R.length+" in library":_fn.error?"Library unavailable":"Loading library…"])].join(" · ");
+  const empty=_fn.k!==3&&_fn.home&&!_fn.q&&!_fn.gear?"Nothing "+(P.length?"else ":"")+"in the collection for "+nm+" fits your home kit without furniture.":"No "+(_fn.k===3?"planned exercises":"library entries")+" match these filters.";
+  // A late library load must leave an open demo and keyboard focus alone.
+  const plan=libraryOnly&&el.querySelector(".fn-plan");
+  if(plan){
+    while(plan.nextSibling)plan.nextSibling.remove();
+  }else el.replaceChildren();
+  el.insertAdjacentHTML("beforeend",(P.length&&!plan?`<h3 class="fn-h">In your plan</h3><ul class="fn-plan">${P.map(ggPlanRow).join("")}</ul>`:"")
+    +(_fn.k!==3&&R.length?`<h3 class="fn-h">Movement library</h3>${show.map(ggLibraryRow).join("")}`:"")
+    +(R.length>show.length?`<button type="button" class="btn btn-ghost" id="fnAll">Show all ${R.length}</button>`:"")
+    +(_fn.error&&_fn.k!==3?'<p class="coach-hint">The exercise list could not be opened on this phone. You can still explore your plan.</p>':
+      !R.length&&(_fn.k===3?!P.length:_fn.d)?`<p class="gg-empty">${esc(empty)}</p>${!P.length?`<button type="button" class="gg-retry" id="${_fn.m||_fn.gear||_fn.day?"ggWide":"ggClear"}">${_fn.m||_fn.gear||_fn.day?"Try all muscles &amp; equipment":"Reset filters"}</button>`:""}`:"")
+    +`<p class="fn-foot">Exploring leaves your programme unchanged. Stop if a movement hurts. Instructions from Free Exercise DB (public domain). Anatomy from Z-Anatomy and BodyParts3D. See Guide for credits.</p>`);
+  if(top&&!libraryOnly)el.scrollTop=0;
+}
+// The optional fragment contains no workout information. Enter on Lift so
+// dismissing the dialog leaves a visible trigger and a keyboard return point.
+function ggFromLink(){
+  if(!["#gym-guide","#muscle-check","#movekit"].includes(location.hash)||ggBy("coachWrap"))return;
+  const mc=location.hash==="#muscle-check";
+  if(ggBy("fnWrap")){if(mc===!!_fn.mc){if(!mc)mkShow(location.hash==="#movekit");return;}fnClose();}
+  if(!document.querySelector("#view-lift.active #gg-lift"))switchView("lift");
+  if(mc)mcOpen(ggBy("mc-lift"));else{fnOpen(ggBy("gg-lift"));if(location.hash==="#movekit")mkShow(true);}
+}
+window.addEventListener("hashchange",ggFromLink);
+if(["#gym-guide","#muscle-check","#movekit"].includes(location.hash))requestAnimationFrame(ggFromLink);
+/* Muscle Check. Build an alternative week in memory, independent of the log,
+   the current split, current loads, cloud storage and the account backup. */
+const MC_AREAS=[
+  ["chest","shoulders","biceps","triceps","forearms","traps","lats","middle back"],
+  ["abdominals","lower back","glutes","quadriceps","hamstrings","calves","abductors","adductors"]
+];
+const MC_ALL=MC_AREAS.flat();
+const MC_BASE=["chest","middle back","quadriceps","glutes","abdominals"];
+const MC_DAY=["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
+const MC_SCHEDULE={2:[0,3],3:[0,2,4],4:[0,1,3,4],5:[0,1,2,4,5]};
+const MC_OPT={goal:["Build muscle","Strength","Get fit"],level:["Beginner","Experienced"],kit:["Bodyweight","Dumbbells","Full gym"],days:[2,3,4,5]};
+const MC_ADVICE=[
+  "Use a steady lowering phase and keep tension through a comfortable range.",
+  "Rest fully between sets. Practise each rep with consistent technique before increasing resistance.",
+  "Keep a steady pace. Take longer rests whenever you need them to maintain good form."
+];
+const MC_HELP=[
+  "Start with 5–10 minutes of easy movement, then practise the first exercise with lighter resistance.",
+  "Use a comfortable range. Finish with 2–3 good reps in reserve. For holds, stop before your form changes.",
+  "Once every set feels controlled at the top of the range, add a little resistance or use a slightly harder variation.",
+  "Keep recovery days easy. Stop if you feel unwell or have sharp pain. Seek qualified advice for injuries or health concerns."
+];
+const MC_URL="https://muscle-check.justabbey64.chatgpt.site/";
+let _mc=null;
+function mcDefaults(focus){
+  return {target:MC_ALL.includes(focus)?[focus]:MC_BASE.slice(),kit:LOC==="home"?1:2,goal:0,level:0,days:3,part:MC_AREAS[1].includes(focus)?1:0};
+}
+function mcBuild(p){
+  const picked=MC_ALL.filter(m=>p.target.includes(m));
+  if(!picked.length||!Object.keys(MC_OPT).every(k=>k==="days"?MC_OPT.days.includes(p.days):Number.isInteger(p[k])&&!!MC_OPT[k][p[k]]))return null;
+  const split=p.days>=4;
+  const week=MC_SCHEDULE[p.days].map((d,i)=>({d,items:[],type:split?(i%2?"Lower body & core":"Upper body"):"Full body"}));
+  const add=(m,limit)=>{
+    const pool=week.filter((day,i)=>(!split||i%2===+MC_AREAS[1].includes(m))&&day.items.length<limit&&!day.items.some(x=>x.m===m));
+    if(!pool.length)return;
+    const day=pool.reduce((x,y)=>x.items.length<=y.items.length?x:y);
+    day.items.push({m,move:MC_MOVES[m][p.kit],focus:picked.includes(m)});
+  };
+  // Distribute every priority once before any repeats. Balance each half of
+  // the split, keeping at least a day between sessions for the same target.
+  const base=split?[...MC_BASE,"shoulders","lats","hamstrings"]:MC_BASE;
+  const all=[...new Set([...picked,...base])];
+  all.forEach(m=>add(m,8));
+  picked.forEach(m=>add(m,5));
+  base.filter(m=>!picked.includes(m)).forEach(m=>add(m,3));
+  const total=Object.fromEntries(all.map(m=>[m,0]));
+  for(const day of week){
+    day.items.sort((a,b)=>Number(!!b.move.compound)-Number(!!a.move.compound)||Number(b.focus)-Number(a.focus));
+    for(const row of day.items){
+      const x=row.move,strong=p.goal===1&&x.compound&&!x.hold;
+      row.sets=row.focus?(p.level&&day.items.length<=5&&p.goal!==2?3:2):(p.level?2:1);
+      row.reps=(x.hold?(p.level?"20–30 sec":"10–20 sec"):strong?(p.level?"5–8 reps":"6–8 reps"):p.goal===1?"6–10 reps":p.goal===2?"10–15 reps":"8–12 reps")+(x.side?" per side":"");
+      row.rest=strong?"2–3 min":p.goal===1?"90–120 sec":p.goal===2?"60 sec":x.compound?"90–120 sec":"60–90 sec";
+      total[row.m]+=row.sets;
+    }
+    day.sets=day.items.reduce((sum,x)=>sum+x.sets,0);
+  }
+  return {week,picked,advice:MC_ADVICE[p.goal],summary:[MC_OPT.goal[p.goal],MC_OPT.level[p.level],MC_OPT.kit[p.kit]].join(" · "),total,sets:week.reduce((s,d)=>s+d.sets,0)};
+}
+function mcDose(x){return x.sets+" × "+x.reps+" · Rest "+x.rest;}
+function mcText(plan){
+  const lines=["MUSCLE CHECK   /   "+plan.week.length+" training days",plan.summary,"Focus on "+plan.picked.map(fnName).join(", "),"",...MC_HELP.slice(0,2),plan.advice];
+  for(const [i,name] of MC_DAY.entries()){
+    const day=plan.week.find(x=>x.d===i);
+    lines.push("",name.toUpperCase()+"  ·  "+(day?day.type:"Recovery"));
+    if(day)day.items.forEach((x,j)=>lines.push((j+1)+". "+x.move.n+"  /  "+fnName(x.m)+(x.focus?"":" (support)"),"   "+mcDose(x),"   "+x.move.kit+" · "+x.move.cue));
+  }
+  lines.push("","DIRECT SETS THIS WEEK  ·  "+plan.sets+" total","Only the primary target counts. Each left/right pair counts as one set.");
+  for(const [m,n] of Object.entries(plan.total))lines.push(fnName(m)+(plan.picked.includes(m)?"":" (support)")+"  "+n);
+  return lines.concat(["",...MC_HELP.slice(2),"","Alternative week. Keep it separate from your regular programme."]).join("\n");
+}
+
+// Each row runs from no equipment to dumbbells to full gym.
+// Demo IDs reference the existing motion library only, never its training loads.
+const MC_MOVES = {
+  chest:[
+    {n:"Floor push-up",kit:"Bodyweight",cue:"Keep your body in a straight line as you lower your chest between your hands. Press back up, using your knees if needed.",id:"pb7"},
+    {n:"Dumbbell floor press",kit:"Two dumbbells",cue:"Lie on your back with knees bent. Pause as your upper arms touch the floor, then press over your chest.",id:"pb3",loc:"home",compound:true},
+    {n:"Machine chest press",kit:"Chest press machine",cue:"Set the handles at mid-chest and keep your back against the pad. Press smoothly and control the return.",id:"pb3",compound:true}
+  ],
+  shoulders:[
+    {n:"Self-resisted lateral raise",kit:"Bodyweight",cue:"Place your opposite palm just above your elbow. Lift your arm out to the side against gentle pressure, stopping below shoulder height.",side:true},
+    {n:"Dumbbell lateral raise",kit:"Two dumbbells",cue:"With soft elbows, lift the weights out and slightly forward. Keep your shoulders down and lower slowly.",id:"pa6"},
+    {n:"Seated shoulder press",kit:"Two dumbbells + bench",cue:"Sit against an upright backrest with wrists above elbows. Press overhead without arching your back.",id:"pb4",compound:true}
+  ],
+  biceps:[
+    {n:"Self-resisted curl",kit:"Bodyweight",cue:"Keep one elbow by your ribs, palm up. Press down gently on that forearm with your other hand as you curl and lower.",side:true},
+    {n:"Standing dumbbell curl",kit:"Two dumbbells",cue:"Start with palms forward and elbows tucked in. Curl without swinging, then lower under control.",id:"ua6",loc:"home"},
+    {n:"EZ-bar curl",kit:"EZ bar",cue:"Hold the angled grips with palms up. Keep elbows beside your waist as you lift and lower the bar.",id:"ua6"}
+  ],
+  triceps:[
+    {n:"Narrow knee push-up",kit:"Bodyweight",cue:"Start on your knees with hands under your shoulders. Keep elbows close as you lower your chest and press back up."},
+    {n:"Overhead triceps extension",kit:"One dumbbell",cue:"Hold one dumbbell securely in both hands overhead. Keep ribs down as you bend your elbows a comfortable distance and straighten them.",id:"pa7",loc:"home"},
+    {n:"Rope pushdown",kit:"High cable + rope",cue:"Pin your elbows to your sides and press the rope toward your thighs. Let your forearms return slowly.",id:"pb6"}
+  ],
+  forearms:[
+    {n:"Wrist extension hold",kit:"Bodyweight",cue:"Keep your elbow bent and palm down. Try to lift the back of your hand into your other palm without moving the wrist.",side:true,hold:true},
+    {n:"Dumbbell reverse curl",kit:"Two dumbbells",cue:"Stand with palms toward your thighs. Curl light weights with your wrists straight and elbows still.",id:"lb7",loc:"home"},
+    {n:"Barbell reverse curl",kit:"Straight bar",cue:"Take a shoulder-width overhand grip. Curl the bar without letting your wrists bend or your torso sway.",id:"lb7"}
+  ],
+  traps:[
+    {n:"Prone Y raise",kit:"Bodyweight",cue:"Lie face down and reach your arms into a Y, thumbs up. Lift your hands slightly while keeping your neck relaxed."},
+    {n:"Dumbbell shrug",kit:"Two dumbbells",cue:"Stand tall with weights by your sides. Raise both shoulders straight up, pause and lower without rolling.",id:"la8",loc:"home"},
+    {n:"Barbell shrug",kit:"Barbell",cue:"Hold the bar in front of your thighs with straight arms. Lift your shoulders vertically, pause and lower slowly.",id:"la8"}
+  ],
+  lats:[
+    {n:"Self-resisted pulldown",kit:"Bodyweight",cue:"Reach one elbow forward to shoulder height and cup it from below with your other hand. Pull the elbow toward your ribs against gentle upward pressure.",side:true},
+    {n:"One-arm dumbbell row",kit:"One dumbbell",cue:"Stagger your feet, hinge forward and brace one hand on your front thigh. Draw the other elbow toward your hip without twisting.",side:true,id:"la3",loc:"home",compound:true},
+    {n:"Straight-arm pulldown",kit:"High cable + bar",cue:"Hinge slightly and keep a soft bend in your elbows. Sweep the bar toward your thighs without rocking.",id:"lb4"}
+  ],
+  "middle back":[
+    {n:"Prone W squeeze",kit:"Bodyweight",cue:"Lie face down with bent elbows forming a W. Lift your hands and elbows slightly as you draw your shoulder blades together."},
+    {n:"Bent-over reverse fly",kit:"Two dumbbells",cue:"Hinge forward with a neutral back. Raise light weights out to the sides, gently bringing your shoulder blades together.",id:"la5"},
+    {n:"Seated cable row",kit:"Seated row cable",cue:"Sit tall and pull the handle toward your lower ribs. Pause with shoulder blades together and return without leaning back.",id:"lb2",compound:true}
+  ],
+  "lower back":[
+    {n:"Bird dog",kit:"Bodyweight",cue:"From hands and knees, reach one arm and the opposite leg away. Keep your hips level and back still as you return.",side:true},
+    {n:"Suitcase hold",kit:"One dumbbell",cue:"Hold the weight at one side and stand tall with shoulders level. Breathe smoothly and resist leaning toward the weight.",side:true,hold:true},
+    {n:"45° back extension",kit:"Back extension bench",cue:"Secure your feet and set the pad just below your hips. Hinge forward, then lift only until your body forms a straight line.",id:"ga8"}
+  ],
+  abdominals:[
+    {n:"Dead bug",kit:"Bodyweight",cue:"Lie on your back with arms up and knees over hips. Lower one heel and the opposite arm only as far as your back stays steady.",side:true},
+    {n:"Dumbbell crunch",kit:"One dumbbell",cue:"Lie with knees bent and hold a light weight against your chest. Exhale as you curl your shoulders just off the floor."},
+    {n:"Kneeling cable crunch",kit:"High cable + rope",cue:"Kneel with rope ends beside your head. Draw your ribs toward your hips while keeping your hips still.",id:"gb7"}
+  ],
+  glutes:[
+    {n:"Glute bridge",kit:"Bodyweight",cue:"Lie on your back with feet flat and knees bent. Push through your feet until hips and shoulders line up with your knees."},
+    {n:"Dumbbell glute bridge",kit:"One dumbbell",cue:"Lie with feet planted and steady a dumbbell across your hips with both hands. Squeeze your glutes to lift without arching your back."},
+    {n:"Barbell hip thrust",kit:"Padded barbell + bench",cue:"Set your upper back on a stable bench and centre the padded bar over your hips. Drive through your feet until your torso is level.",id:"gb3",compound:true}
+  ],
+  abductors:[
+    {n:"Side-lying leg lift",kit:"Bodyweight",cue:"Lie on your side with hips stacked and bottom knee bent. Lift the straight top leg a short distance without turning your toes up.",side:true},
+    {n:"Weighted side leg lift",kit:"One dumbbell",cue:"Lie on your side and steady a light dumbbell against your outer thigh above the knee. Lift the top leg without rolling your hips.",side:true},
+    {n:"Seated hip abduction",kit:"Hip abduction machine",cue:"Sit with the pads outside your thighs. Open your legs through a comfortable range and let the pads return slowly."}
+  ],
+  quadriceps:[
+    {n:"Bodyweight squat",kit:"Bodyweight",cue:"Set your feet about shoulder-width apart and bend hips and knees together. Keep heels grounded and knees tracking over toes."},
+    {n:"Goblet squat",kit:"One dumbbell",cue:"Hold the weight close to your chest. Squat to a comfortable depth, then press through your whole foot to stand.",compound:true},
+    {n:"Leg press",kit:"Leg press machine",cue:"Keep your hips and back against the pad. Lower until just before your pelvis curls, then press without snapping your knees straight.",id:"ga3",compound:true}
+  ],
+  adductors:[
+    {n:"Inner thigh lift",kit:"Bodyweight",cue:"Lie on your side and plant your top foot in front of your bottom knee. Lift the straight bottom leg a little, then lower slowly.",side:true},
+    {n:"Wide goblet squat",kit:"One dumbbell",cue:"Hold a dumbbell at your chest and take a comfortable wide stance. Lower with knees following your toes and stand smoothly.",compound:true},
+    {n:"Seated hip adduction",kit:"Hip adduction machine",cue:"Start with the pads inside your thighs at a comfortable width. Squeeze inward and control the return without forcing a stretch."}
+  ],
+  hamstrings:[
+    {n:"Heel dig bridge hold",kit:"Bodyweight",cue:"Lie on your back with knees bent and heels slightly forward. Lift your hips a little and draw your heels toward you without letting them slide.",hold:true},
+    {n:"Dumbbell Romanian deadlift",kit:"Two dumbbells",cue:"Soften your knees and push your hips back, keeping the weights close to your legs. Stand when you feel tension in your hamstrings.",id:"ga2",loc:"home",compound:true},
+    {n:"Seated leg curl",kit:"Leg curl machine",cue:"Align your knees with the machine pivot and secure the thigh pad. Curl your heels down and return slowly.",id:"ga6"}
+  ],
+  calves:[
+    {n:"Standing calf raise",kit:"Bodyweight",cue:"Stand with feet hip-width apart on level ground. Rise onto the balls of both feet, pause and lower slowly."},
+    {n:"Dumbbell calf raise",kit:"Two dumbbells",cue:"Stand on level ground with a weight at each side. Rise on both feet and lower with even pressure across your toes."},
+    {n:"Standing machine calf raise",kit:"Calf raise machine",cue:"Place the balls of your feet securely on the platform. Keep knees soft as you lift your heels and lower in control.",id:"ga7"}
+  ]
+};
+
+function mcIcon(){
+  return '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-13 5 3 3 5-6"/></svg>';
+}
+function mcEntry(slot){
+  return `<button type="button" id="mc-${slot}" class="gg-entry mc-entry" aria-haspopup="dialog" onclick="mcOpen(this)">${mcIcon()}Muscle Check</button>`;
+}
+function mcOptions(k,label){
+  return `<div class="mc-control"><span>${label}</span><div class="seg" role="group" aria-label="${label}">${MC_OPT[k].map((v,i)=>`<button type="button" data-mc-key="${k}" data-mc-choice="${k==="days"?v:i}">${v}</button>`).join("")}</div></div>`;
+}
+function mcSheet(){
+  return `<div class="coach-sheet mc-sheet" id="fnSheet" role="dialog" aria-modal="true" aria-labelledby="fnTitle" tabindex="-1">
+    <div class="coach-head"><h2 id="fnTitle">Muscle Check</h2>
+      <a href="${MC_URL}"${inArtifact()?"":' target="_blank"'} rel="noopener noreferrer" aria-label="Open the original Muscle Check website" class="gg-site">Source ↗</a>
+      <button type="button" class="coach-x" id="fnClose" aria-label="Close Muscle Check"><svg width="20" height="20" viewBox="0 0 20 20" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 4l12 12M4 16 16 4"/></svg></button>
+    </div>
+    <div id="mcMain">
+      <div id="mcSetup">
+        <section class="mc-targets" aria-label="Select muscle groups">
+          <div class="mc-line"><h3>Target muscles</h3><button type="button" id="mcAll">Full body</button><button type="button" id="mcClear">Clear</button></div>
+          <div class="mc-stage" id="ggHero">
+            <div class="mc-figure">
+              <div id="ggMap"></div>
+              <div id="ggTurns" role="group" aria-label="Viewing angle">${["front","side","back"].map(v=>`<button type="button" data-face="${v}">${fnName(v)}</button>`).join("")}</div>
+            </div>
+            <div class="mc-target-list">
+              <div class="seg mc-part" role="group" aria-label="Choose list"><button type="button" data-part="0">Upper</button><button type="button" data-part="1">Lower + core</button></div>
+              ${MC_AREAS.map((a,i)=>`<div data-area="${i}">${a.map(m=>`<button type="button" data-muscle="${m}">${fnName(m)}<span aria-hidden="true"></span></button>`).join("")}</div>`).join("")}
+            </div>
+          </div>
+          <small id="ggHint">Tap the figure or choose from the list.</small>
+        </section>
+        <section class="mc-routine" aria-label="Routine settings">
+          <h3>Your routine</h3>
+          ${mcOptions("goal","Goal")}${mcOptions("level","Experience")}${mcOptions("kit","Equipment")}${mcOptions("days","Days per week")}
+          <p class="mc-help">Your choices get priority. The plan adds supporting exercises for balance and leaves your current workout unchanged.</p>
+        </section>
+      </div>
+      <div id="mcWeek" hidden></div>
+    </div>
+    <div class="mc-foot" id="mcDraft"><div id="mcCount" role="status"></div><button type="button" id="mcBuild" class="btn btn-gold">Build my week <span aria-hidden="true">→</span></button></div>
+    <div class="mc-foot" id="mcExport" hidden><button type="button" id="mcEdit">Edit plan</button><button type="button" id="mcDownload" class="btn btn-gold">Download plan ↓</button></div>
+  </div>`;
+}
+function mcMode(sel){
+  const a=_mc.target;
+  document.querySelectorAll("#mcSetup [data-mc-key]").forEach(b=>ggPress(b,+b.dataset.mcChoice===_mc[b.dataset.mcKey]));
+  document.querySelectorAll("#mcSetup [data-part]").forEach(b=>ggPress(b,+b.dataset.part===_mc.part));
+  document.querySelectorAll("#mcSetup [data-area]").forEach(el=>el.hidden=+el.dataset.area!==_mc.part);
+  document.querySelectorAll("#mcSetup [data-muscle]").forEach(b=>ggPress(b,a.includes(b.dataset.muscle)));
+  ggBy("mcBuild").disabled=!a.length;
+  ggBy("mcClear").disabled=!a.length;
+  ggBy("mcAll").disabled=a.length===MC_ALL.length;
+  ggBy("mcCount").innerHTML=a.length?`<b>${a.length} selected</b><small>${_mc.days} training days</small>`:"Select a muscle";
+  if(!_fn.map)ggBy("ggHint").textContent="Choose your targets from the list.";
+  if(_fn.map){
+    const keys=_fn.data.groups.filter(g=>a.includes(fnMuscleOf(null,g.key))).map(g=>g.key);
+    if(_fn.map.update){
+      const vals={};
+      for(const g of _fn.data.groups)vals[g.key]={band:keys.includes(g.key)?1:0,t:1};
+      _fn.map.update(vals,"Target muscles · "+(a.map(fnName).join(", ")||"None selected"));
+    }
+    _fn.map.select(keys);
+    if(sel){
+      if(["abductors","adductors"].includes(sel))ggTurn("side");
+      else ggTurn(["triceps","traps","middle back","lower back","lats","hamstrings","glutes","calves"].includes(sel)?"back":"front");
+    }
+    ggBy("ggHint").textContent=a.some(x=>x==="abductors"||x==="adductors")?"Use the list to choose inner thighs and outer hips.":_fn.map.update?"Drag to turn. Tap a muscle or choose from the list.":"Tap a muscle or use the list. Use the buttons to turn.";
+  }
+}
+function mcToggle(m,fromMap){
+  if(!MC_ALL.includes(m))return;
+  const add=!_mc.target.includes(m);
+  _mc.target=add?_mc.target.concat(m):_mc.target.filter(x=>x!==m);
+  _mc.part=MC_AREAS[1].includes(m)?1:0;
+  mcMode(add&&!fromMap?m:null);
+}
+function mcDropMap(){
+  const map=_fn.map;_fn.map=null;
+  if(map)map.destroy();
+}
+function mcShowSetup(){
+  ggStop();
+  ggBy("mcSetup").hidden=ggBy("mcDraft").hidden=false;
+  ggBy("mcWeek").hidden=ggBy("mcExport").hidden=true;
+  ggBy("mcWeek").replaceChildren();
+  ggBy("mcMain").scrollTop=0;
+  const sheet=ggBy("fnSheet");sheet.focus({preventScroll:true});
+  mcMode();
+  requestAnimationFrame(()=>{
+    if(!sheet.isConnected||ggBy("mcSetup").hidden||_fn.map)return;
+    ggMount(false);
+    if(_mc.target.length===1)mcMode(_mc.target[0]);
+  });
+}
+function mcOpen(b){
+  if(ggBy("fnWrap"))return;
+  if(!_mc)_mc=mcDefaults();
+  Object.assign(_fn,{mc:true,ret:b?.id});
+  const w=document.createElement("div");w.id="fnWrap";w.className="coach-wrap";w.innerHTML=mcSheet();
+  document.body.appendChild(w);document.body.classList.add("ai-lock");
+  w.addEventListener("click",mcClick);
+  document.addEventListener("keydown",fnKey,true);document.addEventListener("visibilitychange",ggVisibility);
+  mcShowSetup();
+}
+function mcFocusFromGuide(){
+  const b=ggBy(_fn.ret);
+  const m=_fn.m;
+  fnClose();
+  if(!_mc)_mc=mcDefaults(m);
+  else if(MC_ALL.includes(m)){
+    if(!_mc.target.includes(m))_mc.target.push(m);
+    _mc.part=MC_AREAS[1].includes(m)?1:0;
+  }
+  mcOpen(b);
+}
+function mcDay(n){
+  ggStop();_mc.active=n;
+  const day=_mc.plan.week.find(x=>x.d===n);
+  document.querySelectorAll("#mcDays button").forEach(b=>ggPress(b,n===+b.dataset.day));
+  const box=ggBy("mcSession");
+  box.innerHTML=`<div class="mc-line"><h3>${MC_DAY[n]}</h3><small>${day?day.type+" · "+day.sets+" sets":"Recovery"}</small></div>`+(day?
+    '<p class="mc-help">'+MC_HELP[0]+'</p><ol class="fn-plan">'+day.items.map((x,i)=>`<li>
+    <button type="button" class="gg-move mc-move" data-idx="${i}" aria-expanded="false" aria-controls="mcMove${i}">
+      <i aria-hidden="true">${i+1}</i><span><b>${esc(x.move.n)}</b><small class="mc-dose">${esc(mcDose(x))}</small>
+      <small>${fnName(x.m)} · ${esc(x.move.kit)}${x.focus?"":" · Support"}</small></span>
+      <span class="mc-chevron" aria-hidden="true"></span>
+    </button><div class="gg-extra" id="mcMove${i}" hidden></div></li>`).join("")+"</ol>":
+    '<p class="mc-help">No lifting planned. Rest or choose some easy movement if it feels comfortable.</p>');
+}
+function mcDetails(b){
+  const pane=b.nextElementSibling,opening=pane.hidden;
+  ggStop();
+  document.querySelectorAll('#mcSession [data-idx]').forEach(x=>{
+    x.setAttribute("aria-expanded","false");x.nextElementSibling.hidden=true;x.nextElementSibling.replaceChildren();
+  });
+  if(opening){
+    b.setAttribute("aria-expanded","true");pane.hidden=false;
+    const x=_mc.plan.week.find(x=>x.d===_mc.active).items[+b.dataset.idx].move;
+    if(x.id&&EXMAP[x.id])ggDemo(pane,{id:x.id,name:x.n},x.loc||"gym",x);
+    else pane.innerHTML="<p>"+esc(x.cue)+"</p>";
+    if(pane.getBoundingClientRect().bottom>ggBy("mcMain").getBoundingClientRect().bottom)b.scrollIntoView({block:"start"});
+  }
+}
+function mcShowPlan(){
+  const plan=_mc.plan=mcBuild(_mc);if(!plan)return;
+  mcDropMap();
+  ggBy("mcSetup").hidden=ggBy("mcDraft").hidden=true;
+  ggBy("mcWeek").hidden=ggBy("mcExport").hidden=false;
+  ggBy("mcWeek").innerHTML=`
+    <div class="mc-overview"><small>WEEKLY PREVIEW</small><h3 tabindex="-1" id="mcResultTitle">${plan.week.length} training days · ${plan.sets} sets</h3>
+      <p>${plan.summary}</p><div id="mcDays" role="group" aria-label="Select a day">${MC_DAY.map((name,i)=>{
+      const d=plan.week.find(x=>x.d===i);
+      return `<button type="button" data-day="${i}" aria-label="${name}, ${d?d.sets+" sets":"recovery"}">${name.slice(0,3)}<span>${d?d.sets:"Rest"}</span></button>`;
+    }).join("")}</div></div>
+    <div class="mc-panels"><section id="mcSession" aria-live="polite"></section>
+    <section id="mcTotals"><h3>Weekly focus</h3><p class="mc-help">Direct sets per muscle. Each set counts once. Both sides together count as one set.</p>
+      ${Object.entries(plan.total).map(([m,v])=>`<div class="mc-bar${plan.picked.includes(m)?"":" support"}"><span>${fnName(m)}</span><span><i style="width:${v/Math.max(...Object.values(plan.total))*100}%"></i></span><b>${v}</b></div>`).join("")}
+      <p class="mc-legend">Your targets${Object.keys(plan.total).length>plan.picked.length?"<span>Support</span>":""}</p>
+      <h3>Progress safely</h3>${[plan.advice,...MC_HELP.slice(1)].map(h=>'<p class="mc-help">'+h+'</p>').join("")}
+      <p class="mc-help">This is a separate sample week. Avoid adding it on top of your normal schedule.</p>
+      <button id="mcTextBtn" type="button" aria-expanded="false" aria-controls="mcPlain">View full plan as text</button>
+      <textarea readonly hidden id="mcPlain" rows="10" aria-label="Full plan for copying"></textarea>
+    </section></div>`;
+  mcDay(plan.week[0].d);
+  ggBy("mcMain").scrollTop=0;ggBy("mcResultTitle").focus({preventScroll:true});
+}
+function mcPlain(){
+  const t=ggBy("mcPlain");if(!t)return;
+  t.value=mcText(_mc.plan);t.hidden=false;
+  ggBy("mcTextBtn").setAttribute("aria-expanded","true");
+  t.focus();t.select();t.scrollIntoView({block:"center"});
+}
+async function mcDownload(){
+  const name="Muscle-Check-"+_mc.days+"-days.txt",text=mcText(_mc.plan),w=ggBy("mcWeek");
+  if(inArtifact()){
+    const result=await artifactSave(name,text);
+    if(result!=="saved"&&w.isConnected)mcPlain();
+    return;
+  }
+  try{
+    const a=document.createElement("a");
+    const url=URL.createObjectURL(new Blob([text],{type:"text/plain;charset=utf-8"}));
+    a.href=url;a.download=name;document.body.appendChild(a);
+    try{a.click();}finally{a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);}
+  }catch(_){mcPlain();}
+}
+function mcClick(e){
+  const b=e.target.closest("button");
+  if(e.target===ggBy("fnWrap")||b?.id==="fnClose"){fnClose();return;}
+  if(!b)return;
+  const d=b.dataset;
+  if(d.face)return ggTurn(d.face);
+  if(d.muscle)return mcToggle(d.muscle,false);
+  if(d.day!=null)return mcDay(+d.day);
+  if(d.idx!=null)return mcDetails(b);
+  if(d.mcKey){_mc[d.mcKey]=+d.mcChoice;mcMode();return;}
+  if(d.part!=null){_mc.part=+d.part;mcMode();return;}
+  if(b.id==="mcAll"||b.id==="mcClear"){_mc.target=b.id==="mcAll"?MC_ALL.slice():[];mcMode();return;}
+  if(b.id==="mcBuild")mcShowPlan();
+  if(b.id==="mcEdit")mcShowSetup();
+  if(b.id==="mcDownload")mcDownload();
+  if(b.id==="mcTextBtn"){
+    if(ggBy("mcPlain").hidden)mcPlain();
+    else{ggBy("mcPlain").hidden=true;b.setAttribute("aria-expanded","false");}
+  }
+}
+
+
 function gmPick(k,slot){const g=k?gmOfMesh(k):null;gmSelect(g?g.key:null,slot,k);}
 /* One selection for the figure, the line and the bars: a pick on the figure selects the bar row, a bar row selects the muscle on the figure. */
-function gmSelect(key,from,mk){const ui=_gm.ui||(_gm.ui={});ui.sel=key;const s=gmSafe();
+function gmSelect(key,from,mk){_fn.sel=fnMuscleOf(key,mk);fnBtnSync();const ui=_gm.ui||(_gm.ui={});ui.sel=key;const s=gmSafe();
   ["home","track"].forEach(sl=>{const l=document.getElementById("gmLine-"+sl);if(l)l.textContent=key?(s?(sl==="track"&&gmReplayOn(s)?gmHistDetailTxt(key,s,_gm.sw):gmDetailTxt(key,s)):""):(mk?(mk==="body"?"Not a muscle the game tracks.":(({abs:"Abs",obliques:"Obliques",forearms:"Forearms"})[mk]||mk)+": not tracked by the game."):(sl==="home"?"Tap a muscle for its numbers, or open Track › Regions.":(s&&gmReplayOn(s)?gmScrubSummary(s,_gm.sw):"Tap a muscle or a bar below for its numbers.")));
     const h=_gm.h&&_gm.h[sl],g=key?gmGroup(key):null;let sel=g?g.mesh:null;
     /* on the figure that reported the pick, the picked part goes last: the module's Enter continues from the last selected part, so the keyboard

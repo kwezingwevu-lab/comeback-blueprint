@@ -1,0 +1,42 @@
+# A short run for the branch the app's page is built from: WebKit (Safari engine) acceptance and the 390 px sweep, side by side, about ten minutes.
+# Added 29 Dec 2026 so that a page update need not wait fifty minutes for the Safari step of the full QA run, which still runs on the pull request.
+# By hand too (Actions tab, "Run workflow").
+name: Safari quick check
+on:
+  push:
+    branches: ['claude/app-optimization-duet-5qk975', 'claude/elegant-hypatia-8rh507']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: quick-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  webkit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Install the WebKit browser
+        run: for i in 1 2 3; do timeout 300 npx playwright install --with-deps webkit && exit 0; done; exit 1
+      - name: WebKit (Safari engine) acceptance
+        run: cp dist/ComebackBlueprint.html qa/ComebackBlueprint.html && node qa/webkit.js
+  sweep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Sweep every view across dates, seeds, modes and routes (390 px)
+        run: cp dist/ComebackBlueprint.html qa/ComebackBlueprint.html && node qa/sweep.js qa/ComebackBlueprint.html 390
+      - name: dist/ is a faithful build of src/ (never hand-edited)
+        run: python3 build.py && git add -N dist && git diff --exit-code -- dist/

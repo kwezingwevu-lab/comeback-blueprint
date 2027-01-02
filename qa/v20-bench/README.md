@@ -1,0 +1,4 @@
+Work-in-progress helpers from the Claude Code session that built v20 (29 Dec 2026). Not part of the app or of `qa/run.sh`. They carry that machine's paths (`/home/user/comeback-blueprint`, `/tmp/claude-0/...`): change `R` and `S` first.
+- `v20.sh <part>`: runs one part (a to g) of section V20 on its own; `SEC=V19` for V19. Copy `dist/ComebackBlueprint.html` to `qa/` first.
+- `mut.py`: planted faults. As saved it runs only the two named in the `if n not in` line; take that line out for all 13. The entry "start swapped" is a placeholder and is always skipped.
+- `my.js`: contact sheets of the 3D movements. `view.js`: the page in a viewer-like sandboxed frame. `acc.js`, `spd.js`: clip accuracy and speed. `blank.js`: which of the first pictures are blank. `full.sh`: the steps of `qa/run.sh` side by side, on a clone.
